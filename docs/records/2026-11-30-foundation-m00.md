@@ -424,6 +424,9 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 提交 `1400e3bc` 的[五项 Linux 复验](https://github.com/synchronized/caors-core/actions/runs/46452761722)
 全部通过，覆盖 JSON 与 MessagePack 的 UTF-8 回归。P03 属性冻结原型位于后续提交。
 
+提交 `50bb14a2` 的[五项 Linux 检查](https://github.com/synchronized/caors-core/actions/runs/46457716651)
+全部通过，包含 P03 的逐分配点回滚和旧代并发读取。
+
 ### Windows 常规矩阵
 
 `7273d5c9` 补充 SDT05 的旧格式 UTF-8 回归。修复前 MSVC 的序列化核心测试出现 7 个
