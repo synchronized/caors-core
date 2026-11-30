@@ -53,21 +53,21 @@ jobs:
       - name: 插件卸载压力测试
         run: >-
           ctest --test-dir build/linux-clang-asan
-          --output-on-failure
+          --output-on-failure --no-tests=error
           --repeat until-fail:20
-          -R '^(caors\.plugins\.(scope|protocol|resource_lifetime)|caors\.meta\.plugin_identity)$'
+          -R '^(caors[.]plugins[.](scope|protocol)|caors[.]meta[.]plugin_identity)$'
       - name: 临时内存与 MessagePack 压力测试
         run: >-
           ctest --test-dir build/linux-clang-asan
-          --output-on-failure
+          --output-on-failure --no-tests=error
           --repeat until-fail:10
-          -R '^(caors\.memory\.|caors\.serialization\.messagepack$)'
-      - name: VFS 与异步加载压力测试
+          -R '^(caors[.]memory[.]|caors[.]serialization[.]messagepack$)'
+      - name: 任务与插件压力测试
         run: >-
           ctest --test-dir build/linux-clang-asan
-          --output-on-failure
+          --output-on-failure --no-tests=error
           --repeat until-fail:20
-          -R '^(caors\.io|caors\.assets\.asset_manager|caors\.resources\.(async|provider))$'
+          -R '^(caors[.]tasks[.].*|caors[.]plugins[.].*)$'
       - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v6

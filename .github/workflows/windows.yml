@@ -58,7 +58,7 @@ jobs:
             -DCAORS_SHARED=${{ matrix.shared }} `
             -P cmake/caors_verify_installed_package.cmake
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: 来源快照基准可运行性（不作为性能验收）
+      - name: 通用基准可运行性（不作为性能验收）
         if: matrix.preset == 'windows-msvc-release'
         shell: pwsh
         run: |
@@ -66,21 +66,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --preset windows-msvc-release -DCAORS_BUILD_BENCHMARKS=ON
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake --build --preset windows-msvc-release --target caors_provider_snapshot_benchmarks caors_benchmarks
+          cmake --build --preset windows-msvc-release --target caors_benchmarks
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $env:PATH = (Resolve-Path build/windows-msvc-release/src).Path + ';' + $env:PATH
           & build/windows-msvc-release/benchmarks/caors_benchmarks.exe 1 > build/ctrack-smoke.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --preset windows-msvc-release -DCAORS_DEPENDENCY_OFFLINE=ON
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & build/windows-msvc-release/benchmarks/caors_provider_snapshot_benchmarks.exe 3 1000 build/snapshot-smoke-raw.csv > build/snapshot-smoke.csv
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: 上传快照基准 smoke 数据
+      - name: 上传通用基准 smoke 日志
         if: matrix.preset == 'windows-msvc-release'
         uses: actions/upload-artifact@v6
         with:
-          name: windows-snapshot-smoke
-          path: build/snapshot-smoke*.csv
+          name: windows-benchmark-smoke
+          path: build/ctrack-smoke.log
       - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v6
