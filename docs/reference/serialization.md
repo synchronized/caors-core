@@ -678,6 +678,7 @@ MessagePack 规定的大端字节序处理。
 `encode_messagepack(value, result_resource)` 的返回 buffer 及 `parse_messagepack()` 返回的 DOM
 使用结果资源。parser 的流输入缓冲、map 转换暂存和 writer 容器帧使用调用方提供的 scratch 资源；
 为空时使用当前线程的库 scratch 资源。返回 buffer 和 DOM 不引用 scratch 资源。
+根值之后存在多余字节时，`parse_messagepack()` 返回 `invalid_argument`，并在返回前释放已解析的根值。
 
 带 `serialization::context` 的 JSON/DOM 便利入口同样使用
 `context.effective_scratch_resource()`：JSON reader 的字段、数组和字典扫描帧，JSON writer 的容器帧，

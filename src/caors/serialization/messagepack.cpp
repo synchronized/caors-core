@@ -196,7 +196,7 @@ public:
   [[nodiscard]] variant_result parse() {
     variant_result result = parse_value(0);
     if (result.succeeded() && position_ != bytes_.size()) {
-      result.status = invalid_messagepack();
+      return caors::fail<variant>(invalid_messagepack());
     }
     return result;
   }

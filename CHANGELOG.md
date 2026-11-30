@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 修复 MessagePack 输入有多余尾部字节时，失败结果仍持有已解析根值的问题。
+
 - `string_name_hash` 现在按文本内容哈希。使用 `std::equal_to<>` 的哈希表可以用 `string_view` 查询。
   使用旧头文件构建的哈希表消费者需重新编译，以免同一容器混用两种哈希。
 

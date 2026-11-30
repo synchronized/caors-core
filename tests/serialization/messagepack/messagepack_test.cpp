@@ -231,11 +231,14 @@ TEST_CASE("serialization - MessagePack rejects truncated unsupported and trailin
   CHECK(binary_result.status ==
         caors::error{caors::error_domain::serialization, caors::errc::unsupported});
 
-  const std::array trailing{std::byte{0xC0}, std::byte{0xC0}};
+  caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
+  const std::array trailing{std::byte{0x91}, std::byte{0x01}, std::byte{0xC0}};
   const caors::serialization::variant_result trailing_result =
-      caors::serialization::parse_messagepack(trailing);
-  CHECK(trailing_result.status ==
+      caors::serialization::parse_messagepack(trailing, {}, &result_resource);
+  CHECK(trailing_result.error() ==
         caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(result_resource.statistics().allocation_count > 0);
+  CHECK(result_resource.statistics().bytes_in_use == 0);
 }
 
 TEST_CASE("serialization - MessagePack enforces parser limits", "[serialization][messagepack]") {
