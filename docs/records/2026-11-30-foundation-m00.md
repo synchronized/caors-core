@@ -25,8 +25,9 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档的测试族保留来源文档
 及范围；原文未逐号定义的场景仍按组追踪。v0.10 验收表的 14 项均已按来源和编号接入，
 其中 MRT01 对应 M04，SPT01 和 SDT、SET、SFT 对应 M05。MRT01 与早期 Meta Registry
-专题的 MRT01–18 保留各自来源。追踪表另按设计分组覆盖 SA01–28、SB01–28、SC01–22
-和 SP01–20，各组均已与[序列化设计](../plans/foundation/serialization.md)核对。
+专题的 MRT01–18 保留各自来源。追踪表另按[序列化设计](../plans/foundation/serialization.md)
+的原始分组覆盖 SA01–28、SB01–28、SC01–22、SD01–55、SE01–17、SF01–18 和 SP01–20。
+展开范围后共 188 个决策编号，每项均有对应验收场景或待验测试。
 
 [旧计划去向表](foundation-m00-historical-plans.csv)与 `git ls-tree --name-only ee680d5e:docs/plans`
 核对，覆盖除目录索引外的全部 46 份计划。去向用于查找迁移任务，原计划中的历史结果和延期状态保留。
@@ -223,9 +224,10 @@ v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，
 | --- | --- | --- |
 | P01 | 同一宿主与两个 DLL 查询相同/不同原生类型；验证跨 TU、身份冲突与模块代码寿命；记录编译器、CRT 和导出配置 | 相同类型身份不同、不同类型静默合并、身份依赖已失效模块地址 |
 | P02 | 宿主提供计数 PMR，DLL 构造嵌套容器后由匹配资源释放；覆盖异常、对齐及非传播 copy/move/swap | 资源不对称释放、嵌套分配逃逸、泄漏或对齐错误 |
+| P03 | 候选记录扩容、冻结后索引借用、失败重试和跨代继承访问 | 代理错位、旧代被改写或继承路径定位错误 |
 | P04 | 拥有存储分别容纳小对象、过对齐对象和不可移动对象；验证移动、显式 clone 失败及多继承借用地址 | 移动后借用规则不明、地址调整错误、重复销毁或失败路径泄漏 |
 
-P01、P02 与 P04 的首项实测见下文。
+P01–P04 的原型范围和实测结果见下文。
 
 ### P01 显式共享身份与登记失败
 
@@ -390,6 +392,9 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 
 提交 `3206c7f6` 的[五项 Linux 复验](https://github.com/synchronized/caors-core/actions/runs/46445384231)
 全部通过，包含 P01 双索引、JSON 字段策略的结果资源修复和数学剪切基线。
+
+提交 `1400e3bc` 的[五项 Linux 复验](https://github.com/synchronized/caors-core/actions/runs/46452761722)
+全部通过，覆盖 JSON 与 MessagePack 的 UTF-8 回归。P03 属性冻结原型位于后续提交。
 
 ### Windows 常规矩阵
 

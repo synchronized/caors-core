@@ -129,5 +129,10 @@ caors-serialization-codec-v0.01.md#R07C,SC19–21,M05,声明子计划、Schema �
 caors-serialization-codec-v0.01.md#R07C,SC22,M05,构造绑定唯一，冲突失败且不回退,待检查仅捕获计划无需构造
 serialization.md#专题 04,SP01–09,M05,节点稳定拥有、占位递归及冻结前检查策略和链接,SPT01 待验证扩容后的链接与表示循环拒绝
 serialization.md#专题 04,SP10–20,M05,构造种类与策略一致、参数缓存及剩余字段,SPT01 待验证已消费字段不重复恢复以及四种操作各自资格
+serialization.md#专题 05 统一执行协议,SD01–28、SD54–55,M05,按计划执行和受限 Codec 使用同一逻辑协议与预算,对应 SDT06；待检查子计划执行及跨 Registry 拒绝
+serialization.md#专题 05 Reader / Writer,SD29–38、SD53,M05,可重复读取的借用节点和单根流式 writer 的结构检查,对应 SDT01–02；新 reader 的父子寿命和 writer 完整交付待验
+serialization.md#专题 05 Format,SD39–52,M05,两种格式 profile、格式信封、拒绝有损输入及独立预算,对应 SDT03–05；现有 JSON 与 MessagePack 已查 UTF-8，逻辑格式全量往返待验
+serialization.md#专题 06,SE01–17,M05,Schema 脱离原生环境持久化及验证，保留稳定身份、依赖版本和 opaque 状态,对应 SET01–03；待用历史图验证独立读取和递归节点链接
+serialization.md#专题 07,SF01–18,M05,逐相邻版本迁移并核对中间 Schema，失败时保留原值且不交付部分结果,对应 SFT01–03；待验证保守转换、子树单次迁移与四种路径映射状态
 migration-and-validation.md#v0.10,MRT01,M04,Record vector 扩容时 proxy 索引有效、冻结后指针稳定及继承 cast path,tests/meta/builder/freeze_test.cpp 已验证属性记录、两代并存及两步基类转换；正式 Registry 待复验
 migration-and-validation.md#v0.10,SPT01,M05,递归计划预留与共享子节点、拒绝表示循环并核对构造绑定索引,P06 待验证冻结后的子链接与字段索引
