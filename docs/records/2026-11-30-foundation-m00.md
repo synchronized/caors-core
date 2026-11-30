@@ -368,6 +368,9 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 全部通过，覆盖上述变更、MessagePack 尾部失败清理及 P01 退出探针。P02 的额外跨标签
 统计检查与后续序列化字段访问迁移在此之后提交。
 
+提交 `3206c7f6` 的[五项 Linux 复验](https://github.com/synchronized/caors-core/actions/runs/46445384231)
+全部通过，包含 P01 双索引、JSON 字段策略的结果资源修复和数学剪切基线。
+
 ### Windows 常规矩阵
 
 `ead2661c` 的 MSVC Release 在编译 P04 测试时报告 C4702：
