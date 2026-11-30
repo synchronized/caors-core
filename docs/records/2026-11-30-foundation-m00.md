@@ -45,7 +45,7 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
-清单已分类 137 项，其余 460 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+清单已分类 154 项，其余 443 项仍为 PENDING；`REMOVE` 表示迁移完成后的
 删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
 
 ### Math 与 Events 的迁移条件
@@ -97,6 +97,15 @@ v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，
 - `cmake/dependencies/granit_version.cmake` 默认锁定 Granit `c0bf848bdd8c19f98e85556c41047252b8e906ea`。
 - `cmake/testing/check_core_boundary.cmake` 明确拒绝 `caors/` include 与 `::caors::` 使用。
 - `engine/base` 保留带 CAORS 版权的身份和值基础代码；版权来源不能视为实时链接依赖。
+- `engine/src/function/scene/detail/world_factory.cpp` 的 `create_native` 需要已冻结的
+  Gneiss Registry，`world_deleter` 在所属线程销毁具体世界对象。
+  `tests/engine/scene/native_world_lifecycle_test.cpp` 创建两个 World，验证从另一个
+  World 查找实体时得不到有效句柄。M04/M05 需提供 Registry 及构造能力，
+  World、Entity ID 的归属和跨 World 检查仍应由宿主维护。
+- `engine/async/include/gneiss/async/scheduler.hpp` 单列 full、stopped 两类拒绝，
+  提供 thread_pool 与 cooperative 两种驱动模式。`engine/async/src/scheduler.cpp`
+  含 `cancel_scope` 路径。M09 需要在真实宿主证明关闭后回调已退出，并验证回到
+  World 所属线程发布的边界；上述调用点仅是下游源码审计。
 
 因此，M09 要求的 CAORS 垂直链路尚无当前接入证据，需要明确从宿主自有实现/Granit
 转接到目标 CAORS 的边界，并同步处理下游架构检查。M00 后续继续审计宿主对象、插件和
