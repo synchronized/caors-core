@@ -114,6 +114,20 @@ allocator、固定默认资源、过对齐、跨标签等价和其他工具链�
 
 文档检查：`git diff --check`、本批 Markdown 的相对文件链接及 LF 检查通过；不包含锚点自动验证。`foundation-m00-inventory.csv` 覆盖上述命令返回的 597 个跟踪文件，无重复路径。
 
+### 严格构建修复后复验
+
+提交 `a1771d2a` 将普通序列和 forward_list 扩容时的资源构造放进互斥编译分支，
+移除 Meta 测试断言后的不可达返回，并使协程测试通过异常指针触发未处理异常。
+两个 Debug 缓存的 `CAORS_WARNINGS_AS_ERRORS` 均为 ON。
+
+| MSVC x64 配置 | 构建与 CTest | 本机日志（build/m00-evidence） |
+| --- | --- | --- |
+| windows-msvc-debug，共享 | 83/83 通过，含 P02 跨 DLL 子项和原有插件测试 | shared-verified-build.log、shared-verified-test.log |
+| windows-msvc-static-debug，静态 | 80/80 通过 | static-verified-build.log、static-verified-test.log |
+
+使用 `scripts/msvc.ps1` 分别执行两个 preset 的 build（Jobs 4）和 test。
+这组结果建立了本次修复后的 MSVC 回归基线。其他必需平台和后续 Foundation 新契约另行验收。
+
 ## 尚未完成与恢复条件
 
 逐 API 分类、完整需求到实现/测试覆盖表、所有历史计划去向、include 依赖图、
