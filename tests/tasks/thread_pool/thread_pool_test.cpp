@@ -8,6 +8,7 @@
 #include <atomic>
 #include <catch2/catch_all.hpp>
 #include <condition_variable>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -106,13 +107,17 @@ TEST_CASE("tasks - thread pool cancel discards queued tasks", "[tasks]") {
   bool started = false;
   bool release = false;
   std::atomic<int> executed = 0;
+  auto running_owner = std::make_shared<int>(1);
+  auto queued_owner = std::make_shared<int>(1);
+  std::weak_ptr<int> running_capture = running_owner;
+  std::weak_ptr<int> queued_capture = queued_owner;
 
-  REQUIRE_FALSE(executor.post(caors::tasks::task{[&] {
+  REQUIRE_FALSE(executor.post(caors::tasks::task{[&, owner = std::move(running_owner)] {
     std::unique_lock lock{mutex};
     started = true;
     condition.notify_all();
     condition.wait(lock, [&] { return release; });
-    executed.fetch_add(1);
+    executed.fetch_add(*owner);
   }}));
 
   {
@@ -120,14 +125,23 @@ TEST_CASE("tasks - thread pool cancel discards queued tasks", "[tasks]") {
     condition.wait(lock, [&] { return started; });
   }
   for (int index = 0; index < 8; ++index) {
-    REQUIRE_FALSE(executor.post(caors::tasks::task{[&] { executed.fetch_add(1); }}));
+    REQUIRE_FALSE(executor.post(
+        caors::tasks::task{[&, owner = queued_owner] { executed.fetch_add(*owner); }}));
   }
+  queued_owner.reset();
   CHECK(pool.pending() == 8);
+  CHECK_FALSE(queued_capture.expired());
 
-  std::jthread shutdown_thread{[&] { pool.shutdown(caors::tasks::shutdown_mode::cancel); }};
+  bool captures_released_at_shutdown = false;
+  std::jthread shutdown_thread{[&] {
+    pool.shutdown(caors::tasks::shutdown_mode::cancel);
+    captures_released_at_shutdown = running_capture.expired() && queued_capture.expired();
+  }};
   while (!pool.stopping()) {
     std::this_thread::yield();
   }
+  CHECK(pool.pending() == 0);
+  CHECK_FALSE(running_capture.expired());
   {
     std::lock_guard lock{mutex};
     release = true;
@@ -135,6 +149,7 @@ TEST_CASE("tasks - thread pool cancel discards queued tasks", "[tasks]") {
   condition.notify_all();
   shutdown_thread.join();
 
+  CHECK(captures_released_at_shutdown);
   CHECK(executed.load() == 1);
   CHECK(pool.pending() == 0);
 }
