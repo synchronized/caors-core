@@ -62,3 +62,15 @@ migration-and-validation.md#v0.10,SET03,M05,guided format 使用源 Schema 和�
 migration-and-validation.md#v0.10,SFT01,M05,相邻迁移链、缺失步骤和历史版本,P07 待验证每个中间版本与目标版本
 migration-and-validation.md#v0.10,SFT02,M05,自动迁移边界、显式规则及递归预算,待验证嵌套迁移只执行一次
 migration-and-validation.md#v0.10,SFT03,M05,迁移失败时原值保留及路径映射四状态,待验证候选未交付并核对每个映射状态
+caors-meta-review-v0.01.md#R06 Review,MRV01,M04,延迟描述符解析及递归模板首次访问,P03/P05 待验证递归类型在不同翻译单元首次解析
+caors-meta-review-v0.01.md#R06 Review,MRV02,M04,子 builder 在主构建状态结束后销毁候选,P03 待验证候选不使用已释放的 arena
+caors-meta-review-v0.01.md#R06 Review,MRV03,M04,Any 析构独立于 Registry,P04 需验证代码和资源仍存活时可以析构且失效 Registry 无法反射
+caors-meta-review-v0.01.md#R06 Review,MRV04,M04,消费可移动 Locator 的只读降级,需编译检查移动权限以及普通借用视图的复制降级
+caors-meta-review-v0.01.md#R06 Review,MRV05,M04,先确定写入路径再选择复制或移动,待区分预检失败与执行失败的拥有状态及禁止回退重试
+caors-meta-review-v0.01.md#R06 Review,MRV06,M04,借用参数与临时对象的引用返回边界,待编译测试临时参数便利调用拒绝返回借用引用
+caors-meta-review-v0.01.md#R06 Review,MRV07,M04,发布后 Metadata 与 Binding 深层不可变,P03 需验证构建侧别名无法修改已发布数据
+caors-meta-review-v0.01.md#R06 Review,MRV08,M04,Intrinsic 能力装配,P05 待覆盖代理元素、递归节点、外部类型和跨 DLL
+caors-meta-review-v0.01.md#R06 Review,MRV09,M04,按具体类型在最终 Owner 构造并保留基址调整,P04 有多继承地址基线；多态 thunk 与失败回滚待测
+caors-meta-review-v0.01.md#R06 Review,MRV10,M04/M05,Serialization 单向依赖 Meta 和 Core Value,待以独立头编译验证 Meta 无反向持久化依赖
+caors-meta-review-v0.01.md#R06 Review,MRV11,M04/M08,跨库操作函数与 allocator 的代码寿命,P01/P02 已有子项；最终 Generation 与回调清理仍待验
+caors-meta-review-v0.01.md#R06 Review,MRV12,M00/M04/M09,对照宿主原文的旧契约覆盖,已固定 Gneiss 源码版本；逐条差异需与实现及 M09 实际链路核对

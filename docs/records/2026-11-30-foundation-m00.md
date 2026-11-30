@@ -162,6 +162,23 @@ v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，
 因此，M09 要求的 CAORS 垂直链路尚无当前接入证据，需要明确从宿主自有实现/Granit
 转接到目标 CAORS 的边界，并同步处理下游架构检查。仓内迁移条件见下文。
 
+### 原始宿主设计的覆盖与差异
+
+在同一宿主提交中读取 `docs/design/r09/meta-refactoring-design-v0.07.md` 和
+`serialization-refactoring-design-v0.06.md`。两份文档均将历史附录与现行修订分开。
+下表只使用现行章节，记录容易影响 CAORS 实施的边界。
+
+| 原文位置 | CAORS 目标与验收 |
+| --- | --- |
+| Meta §1–5、§8 的类型身份、Registry 与发布 | 保持身份与登记记录分离。旧文禁止 Registry 原地动态增删。Foundation 的新 Generation 独立构建并冻结，旧使用者仍持有原快照。P03 分别验证构建失败与新旧使用者并存。 |
+| Meta §6–7、§10–11 的属性、Metadata、Capability 和访问 | 对照候选写回、只读降级、稳定逻辑名称与拥有资源，再按 CAORS MRV01–12 的修订实现。宿主领域属性不进入 Base。 |
+| Meta R08M 与 R09 的内存和访问寿命 | 借用不延长原生对象或模块代码的寿命。M04 需验证异线程最后释放与资源匹配，并验证失效上下文不能继续反射。 |
+| Serialization R05-03/04、R07-11/12 的 root 收集 | 原文有从显式 record contract 收集的早期描述。现行 CAORS SA26 仅从 root 标记或显式 add_root 建立入口。需用已授权、未标 root 的类型验证隔离。 |
+| Serialization R05-05、R07/R08 的构造、引用和路径 | 保留 Construct/RestoreInto/Replace 的不同失败保证。CAORS 提供显式解析和诊断，读取引用时的资源加载、覆盖和 World 管理由宿主决定。 |
+| Serialization R08M 与 R09 的暂存和发布 | Reader 借用、候选存储及 Registry/plan_set 分别核对寿命。宿主发布新的组合后，既有读取仍使用它取得的 Registry 和计划集。 |
+
+需求表已登记 MRV01–12。以上是源码与设计对照，M09 仍需真实宿主运行结果。
+
 ## 首批原型任务与失败标准
 
 | 原型 | 最小工作包 | 失败标准 |
@@ -297,6 +314,10 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 五项通过：GCC Release、Clang Release、Clang 静态 Release、Clang ASan 与 Clang UBSan。
 此前 ASan 配置在覆盖检查阶段发现独立测试目标缺少插桩，修复见 `9d9553e4`。
 该次运行早于 StringName、Events、矩阵 JSON 和线程池测试变更。
+
+提交 `1e91b7bc` 的[五项 Linux 复验](https://github.com/synchronized/caors-core/actions/runs/46435410788)
+全部通过，覆盖上述变更、MessagePack 尾部失败清理及 P01 退出探针。P02 的额外跨标签
+统计检查与后续序列化字段访问迁移在此之后提交。
 
 ### Windows 常规矩阵
 
