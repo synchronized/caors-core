@@ -20,7 +20,7 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 | 入口 | 初步差距与处理方向 | 后续批次 |
 | --- | --- | --- |
 | `include/caors/meta/type_id.h`、`core/type_guid.h` | 当前运行期 ID 由共享 runtime 按 canonical 名称分配，稳定 GUID 与其分开；必须逐项对照 Native Identity，不能直接替换为名称哈希 | M01 / P01 |
-| `include/caors/memory/resource.h`、`pmr.h` | 当前自有 memory_resource 与标准 PMR 通过非拥有视图互通；标准 PMR 目标需要审计适配器寿命和所有分配消费者 | M01 / P02 |
+| `include/caors/memory/resource.h`、`pmr.h` | 现有 allocator 使用 `uninitialized_construct_using_allocator` 构造嵌套元素，移动赋值传播源资源。迁移要保留嵌套构造，并验证不等价资源间移动赋值保留目标资源。双向 PMR 视图仍有非拥有寿命约束 | M01 / P02 |
 | `include/caors/meta/value/any.h` | 当前 any 仍声明拷贝构造和赋值；目标只移动 Any 与显式 clone 存在源码迁移 | M02/M04 / P04 |
 | `src/CMakeLists.txt` | 当前单一 caors 目标、caors::caors 别名、C++20；保留交付形态，逻辑模块边界另建映射 | M00/M08 |
 | `tests/meta/plugin_identity`、`tests/meta/identity` | 已有身份回归可作为基线；不能替代新 Native Identity 契约原型 | M01 / P01 |
@@ -67,7 +67,34 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 | P02 | 宿主提供计数 PMR，DLL 构造嵌套容器后由匹配资源释放；覆盖异常、对齐及非传播 copy/move/swap | 资源不对称释放、嵌套分配逃逸、泄漏或对齐错误 |
 | P04 | 拥有存储分别容纳小对象、过对齐对象和不可移动对象；验证移动、显式 clone 失败及多继承借用地址 | 移动后借用规则不明、地址调整错误、重复销毁或失败路径泄漏 |
 
-三个原型均尚未执行。先固定目标契约和独立测试出口，再实施原型；不得将现有 API 测试通过记作原型通过。
+P01、P04 待执行。P02 的首项实测见下文。
+
+### P02 标准 PMR 跨库子项
+
+在 Windows x64、MSVC 19.41、Debug、动态 CRT 下，独立构建
+`tests/memory/pmr_boundary` 的生产者 DLL 和宿主。DLL 用宿主资源构造一行含两个长字符串的
+PMR vector/pair，宿主析构容器，逐块核对释放指针、大小和对齐。另测不等价资源间移动赋值，
+目标容器和两个字符串均使用目标资源。逐次令长字符串的载荷分配抛出 bad_alloc，异常返回后
+宿主资源无活动分配。`ctest --test-dir build/m00-p02 -R caors.memory.pmr_boundary --output-on-failure`
+通过，日志为本机 `build/m00-evidence/p02-payload.log`。
+
+首次对所有分配逐次注入失败时，MSVC 调试 STL 在第一个 16 字节代理分配抛出异常后终止了进程。
+该次构造经过 noexcept 接口，不能假设所有 STL 内部分配失败都能被调用方捕获。
+回归用例限定在可抛出异常的字符串载荷增长（本例至少 256 字节）。M01 仍需验证目标 CAORS
+allocator、固定默认资源、过对齐、跨标签等价和其他工具链，并明确调试 STL 的失败行为。
+
+### Object 与 Plugin 的仓内消费者
+
+- `src/caors/serialization/polymorphic.cpp` 在写入派生对象时检查基类关系，再查
+  `object_factory_capability`。M05 将该路径迁移到显式序列化计划时，要同时覆盖缺失工厂、
+  类型不匹配和动态 GUID 往返。`include/caors/object/serialization.h` 另有对象 manager 与外部引用的适配，
+  其中持久 GUID 和进程内整数 ID 的表示须分别迁移。
+- `src/caors/plugins/plugin_manager.cpp` 加载时把 DLL 租约绑定到 Registry 层，
+  初始化时发布该层。卸载时检查清理结果、活动调用和租约数量。M04 改用不可变 Generation 时，
+  已发布的回调必须在对应代码有效期内可调用；旧卸载流程的删除条件包括替代这项寿命保证。
+- `src/caors/plugins/registration_scope.cpp` 的清理会断开事件、取消请求。任务已接纳的
+  callable 仍可能引用插件代码。M06/M07 的 drain 验证应覆盖“已取消但回调仍存活”，
+  并在宿主释放代码前证明最后一个回调已清理。
 
 ## 基线执行
 
