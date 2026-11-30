@@ -37,3 +37,28 @@ execution-async-jobs.md#验收,JV04,M07,改变执行时序后固定分块归约�
 execution-async-jobs.md#验收,JV05,M07,比较 work stealing 调度成本与收益,首版固定 DAG 和有限 pump；启用窃取设计再测收益；此比较不阻塞首版
 execution-async-jobs.md#验收,JV06,M07,显式 help_until 执行其他 run 时允许重入且无自等待,P11 待测嵌套帮助；普通 wait 必须保持纯阻塞
 execution-async-jobs.md#验收,JV07,M07/M08,Web manual executor 有限 pump 后把控制权还给宿主,P11/P12 待交错驱动多图和非 Jobs 工作
+caors-validation-v0.08.md#验收,BT01–17,M01/M08,Result 分支、身份、驻留名称、跨库及退出顺序,P01 原型和 result 调用方已有证据；正式 ABI、GUID 向量及产品退出语义待验
+caors-validation-v0.08.md#验收,MT01–20,M01/M02,分配传播、对齐、失败、arena 标记、跟踪、透明查找与容器,P02 候选已覆盖跨库与嵌套；正式固定资源、Tag 与 arena 待验
+caors-validation-v0.08.md#验收,CT01–22,M02,存储、稳定拥有、可调用对象、事件、字节缓冲和并发预算,P04 原型与旧 signal 异常回归已执行；正式存储、预算和缓冲待验
+caors-value-v0.01.md#验收,VT01–20,M03,不可变值、身份序列、严格路径及 Patch/Diff,需构造独立于 Meta 的 Value；旧 variant 测试只能提供输入
+caors-meta-registry-v0.02.md#迁移与验收,MRT01–18,M04,构建与冻结失败原子、Generation 稳定、前向引用和基类调整,复用 tests/meta/registry 的输入；P03/P05 待执行
+caors-meta-any-v0.01.md#验收,MAT01–08,M04,内联与堆存储、显式 clone、临时借用拒绝、跨 Registry 与 DLL,P04 已有地址和析构对账；在正式 Any 中复验并验证借用权限
+caors-meta-value-ref-v0.02.md#验收,MVT01–18,M04,Property/Locator 的直接借用、候选编辑及嵌套安装,tests/meta/property 与容器视图有旧用例；新 Locator 失效及写回待验
+caors-meta-method-v0.02.md#验收,MIT01–18,M04,Method/Constructor 绑定、消费参数、引用返回与失败,tests/meta/method 和 type_creation 可复用；新绑定和临时引用约束待验
+caors-meta-capability-v0.02.md#验收,MCT01–25,M04,内建形状、只读与安装、跨模块能力与表示,tests/meta/capability 与 plugin_identity 作基线；P05 和新操作表待验
+caors-meta-registration-v0.01.md#验收,MDT01–20,M04,批次注册、Adapter 扩展、Metadata 寿命、NTTP 与原子提交,tests/registration 复用现有 fixture；新 DSL 的失败事务与深层不可变待验
+caors-serialization-plan-v0.02.md#验收,SAT01–20,M05,显式授权、策略唯一性、递归节点、根资格和并发读取,P06 待验证编译失败不发布、类型递归与表示循环
+caors-serialization-execution-v0.01.md#验收,SBT01–28,M05,Capture/Construct/RestoreInto/Replace 的地址和失败语义,旧 non_default_value 及 polymorphic fixture 可复用；P06 候选析构与执行状态待验
+caors-serialization-codec-v0.01.md#验收,SCT01–18,M05,构造绑定、Factory slot、显式 Codec、最终拥有对象及借用,旧 codec 与工厂 fixture 提供基线；P06/P07 待验证执行资格及失败清理
+migration-and-validation.md#v0.10,SDT01,M05,重复读取及乱序字段并区分缺失和 null,待实现 reader_node；复验父节点和借用寿命
+migration-and-validation.md#v0.10,SDT02,M05,writer 单根、计数和重复项规则,用 value_writer 检查失败时无法取出部分结果
+migration-and-validation.md#v0.10,SDT03,M05,两种格式 profile 的完整逻辑值往返,P07 待补 64 位数、浮点、GUID、Binary、空身份序列和 Tag
+migration-and-validation.md#v0.10,SDT04,M05,格式信封与业务字段同名、未知字段策略,P07 待构造同名字段并分别验证 reject 与 ignore
+migration-and-validation.md#v0.10,SDT05,M05,输入及执行限制、长度溢出、UTF-8 及错误寿命,现有 MessagePack 限制测试可复用；新格式和执行预算独立验证
+migration-and-validation.md#v0.10,SDT06,M05,计划执行与 Codec 共用预算且无隐式编译,P06 待在执行期间检查无全局 context 或计划补编译
+migration-and-validation.md#v0.10,SET01,M05,不依赖 Native 类型的历史 Schema 导入与导出,P07 待测节点表链接、递归与无效引用
+migration-and-validation.md#v0.10,SET02,M05,Schema 的必填字段、Tag、枚举、Map、Sequence 和 opaque,待核对 opaque 的不完整验证状态
+migration-and-validation.md#v0.10,SET03,M05,guided format 使用源 Schema 和明确依赖版本,在当前 Registry 已移除旧类型时验证历史数据读取
+migration-and-validation.md#v0.10,SFT01,M05,相邻迁移链、缺失步骤和历史版本,P07 待验证每个中间版本与目标版本
+migration-and-validation.md#v0.10,SFT02,M05,自动迁移边界、显式规则及递归预算,待验证嵌套迁移只执行一次
+migration-and-validation.md#v0.10,SFT03,M05,迁移失败时原值保留及路径映射四状态,待验证候选未交付并核对每个映射状态

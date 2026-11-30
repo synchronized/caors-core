@@ -12,28 +12,25 @@
 
 namespace {
 
+enum class probe_tag : std::size_t { untagged, first, second };
+
 // 固定槽位避免观察工具自身分配；释放时同时核对原指针、大小和对齐。
 class observed_resource final : public std::pmr::memory_resource {
 public:
   std::size_t fail_at = 0;
   std::size_t payload_allocations = 0;
   std::size_t live = 0;
+  std::array<std::size_t, 3> bytes_by_tag{};
+  std::size_t cross_tag_frees = 0;
 
-private:
-  struct allocation {
-    void* pointer{};
-    std::size_t bytes{};
-    std::size_t alignment{};
-  };
-  std::array<allocation, 16> slots_{};
-
-  void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+  void* allocate_tagged(std::size_t bytes, std::size_t alignment, probe_tag tag) {
     if (bytes >= 256 && ++payload_allocations == fail_at) {
       throw std::bad_alloc{};
     }
     for (auto& slot : slots_) {
       if (!slot.pointer) {
-        slot = {std::pmr::new_delete_resource()->allocate(bytes, alignment), bytes, alignment};
+        slot = {std::pmr::new_delete_resource()->allocate(bytes, alignment), bytes, alignment, tag};
+        bytes_by_tag[static_cast<std::size_t>(tag)] += bytes;
         ++live;
         return slot.pointer;
       }
@@ -41,10 +38,14 @@ private:
     throw std::bad_alloc{};
   }
 
-  void do_deallocate(void* pointer, std::size_t bytes, std::size_t alignment) override {
+  void deallocate_tagged(void* pointer, std::size_t bytes, std::size_t alignment, probe_tag tag) {
     for (auto& slot : slots_) {
       if (slot.pointer == pointer && slot.bytes == bytes && slot.alignment == alignment) {
         std::pmr::new_delete_resource()->deallocate(pointer, bytes, alignment);
+        // 即使释放方使用另一标签，统计仍归还给分配时的原标签。
+        bytes_by_tag[static_cast<std::size_t>(slot.origin)] -= bytes;
+        if (slot.origin != tag)
+          ++cross_tag_frees;
         slot = {};
         --live;
         return;
@@ -53,6 +54,20 @@ private:
     std::abort();
   }
 
+private:
+  struct allocation {
+    void* pointer{};
+    std::size_t bytes{};
+    std::size_t alignment{};
+    probe_tag origin{};
+  };
+  std::array<allocation, 16> slots_{};
+  void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+    return allocate_tagged(bytes, alignment, probe_tag::untagged);
+  }
+  void do_deallocate(void* pointer, std::size_t bytes, std::size_t alignment) override {
+    deallocate_tagged(pointer, bytes, alignment, probe_tag::untagged);
+  }
   bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
     return this == &other;
   }
@@ -61,33 +76,41 @@ private:
 // 两个 PMR 视图都把分配交给同一资源，因此能替对方释放。
 class equivalent_view final : public std::pmr::memory_resource {
 public:
-  explicit equivalent_view(observed_resource& backend) : backend_(backend) {}
+  equivalent_view(observed_resource& backend, probe_tag tag) : backend_(backend), tag_(tag) {}
 
 private:
   void* do_allocate(std::size_t size, std::size_t alignment) override {
-    return backend_.allocate(size, alignment);
+    return backend_.allocate_tagged(size, alignment, tag_);
   }
   void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) override {
-    backend_.deallocate(ptr, size, alignment);
+    backend_.deallocate_tagged(ptr, size, alignment, tag_);
   }
   bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
     auto* view = dynamic_cast<const equivalent_view*>(&other);
     return view && &view->backend_ == &backend_;
   }
   observed_resource& backend_;
+  probe_tag tag_;
 };
 } // namespace
 
 TEST_CASE("P02 - equivalent resources exchange DLL buffers without exchanging allocators") {
   using namespace pmr_probe;
   observed_resource backend;
-  equivalent_view first(backend);
-  equivalent_view second(backend);
+  equivalent_view first(backend, probe_tag::first);
+  equivalent_view second(backend, probe_tag::second);
+  observed_resource separate_backend;
+  equivalent_view foreign(separate_backend, probe_tag::first);
+  REQUIRE(first == second);
+  CHECK(first != foreign);
   {
     auto a = make_allocated_rows(allocator<entry>{first});
     allocated_rows b{allocator<entry>{second}};
     const auto* original = a.data();
+    const auto before = backend.bytes_by_tag;
+    CHECK(before[static_cast<std::size_t>(probe_tag::first)] >= 768);
     a.swap(b);
+    CHECK(backend.bytes_by_tag == before);
     CHECK(a.get_allocator().resource() == &first);
     CHECK(b.get_allocator().resource() == &second);
     CHECK(b.data() == original);
@@ -95,6 +118,8 @@ TEST_CASE("P02 - equivalent resources exchange DLL buffers without exchanging al
     CHECK(b.front().first.get_allocator().resource() == &first);
   }
   CHECK(backend.live == 0);
+  CHECK(backend.cross_tag_frees > 0);
+  CHECK(backend.bytes_by_tag == std::array<std::size_t, 3>{});
 }
 
 TEST_CASE("P02 - candidate allocator respects object alignment and propagates payload failure") {

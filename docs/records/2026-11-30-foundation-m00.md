@@ -21,6 +21,10 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 验收场景和当前缺口。Execution、Async、Jobs 的 EV01–05、AV01–12、JV01–07
 已逐项接入，并区分可复用的旧测试和新契约缺口。其他专题仍需逐项接入。
 
+Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档的测试族保留来源文档
+及范围；原文未逐号定义的场景仍按组追踪。格式、Schema 和迁移表内单列的 SDT、SET、SFT
+共 12 项已按编号对应 M05 的验收任务。
+
 [旧计划去向表](foundation-m00-historical-plans.csv)与 `git ls-tree --name-only ee680d5e:docs/plans`
 核对，覆盖除目录索引外的全部 46 份计划。去向用于查找迁移任务，原计划中的历史结果和延期状态保留。
 
@@ -230,6 +234,12 @@ allocator、固定默认资源、过对齐、跨标签等价和其他工具链�
 另外覆盖 128 字节对齐和第二次字符串载荷分配失败后的清理。
 MSVC 19.41 与 clang-cl 23.1.6 的共享 Debug 专项均通过。这里使用固定的 new/delete
 资源与测试用等价视图；生产 Tag0、原始 Tag 的统计归属及跨标签释放仍待 M01 验证。
+
+随后扩展固定槽位的观察资源，将分配来源标签与指针、大小、对齐一起记录。同一 backend
+的两个标签可以交换来自 DLL 的容器 buffer，交换前后各标签的活动字节不变。在宿主析构时
+确实发生跨标签释放，两份余额均归零。相同标签名在不同 backend 的视图互不等价。
+MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定长测试账本用于
+验证归属规则，生产分配头布局、跨线程统计和标签登记仍待实现。
 
 ### Object 与 Plugin 的仓内消费者
 
