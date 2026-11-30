@@ -13,3 +13,27 @@ caors-requirements-v0.02.md,CR11,M02,锁定 GLM 后验证 TRS、负缩放与深�
 caors-requirements-v0.02.md,CR12,M01/M04/M08,共享 Runtime、静态安装、Generation 与模块代码寿命,单目标构建已核实；重构后的跨模块验证待执行
 caors-requirements-v0.02.md,CR13,M00/M08,同机比较分配数、峰值、延迟、WASM 体积与编译成本,固定环境测量和阈值待建立
 caors-requirements-v0.02.md,CR14,M08/M09,平台分层验证与真实宿主从场景构造到取消并清理,P12 和真实下游验收待执行
+execution-async-jobs.md#验收,EV01,M06,普通队列填满后拒绝新工作；预留续体可在关闭中入队,P08 待实现；external_executor_test 只覆盖提交与关闭竞争
+execution-async-jobs.md#验收,EV02,M06,队列为空时 producer 仍持有许可；释放后才能 drained,3e4e6c4d 已覆盖旧线程池在途回调；跨域 producer 许可待测
+execution-async-jobs.md#验收,EV03,M06/M07,跨 DLL 创建和销毁协程帧并核对资源,P09 待建跨 DLL frame fixture；P02 的一般内存释放不足以覆盖
+execution-async-jobs.md#验收,EV04,M06,宿主与 DLL 读取同一 current_executor 并在嵌套调用后恢复,待实现 Runtime TLS；P01 只验证类型身份
+execution-async-jobs.md#验收,EV05,M06/M07,两个 runtime 共用 executor 时分别 close 和 drain,待构造两个 runtime 并核对对方仍可完成
+execution-async-jobs.md#验收,AV01,M07,外部完成与 await_suspend 交错且只恢复一次,schedule_test 有提前完成基线；P10 待测外部操作协议
+execution-async-jobs.md#验收,AV02,M07,取消与成功同时发生并只发布一个终态,request_test 有取消基线；待核对 producer 清理和新结果语义
+execution-async-jobs.md#验收,AV03,M07,scope 关闭后拒绝 start 并 join 已接纳子任务和异常,spawn_test 有异常转换基线；结构化 scope 待测
+execution-async-jobs.md#验收,AV04,M07,深层子协程通过 symmetric transfer 完成且栈有界,P09 待执行；旧 schedule 测试未覆盖深层链
+execution-async-jobs.md#验收,AV05,M07,共享结果中注销等待者并验证其余等待者和结果寿命,wait_test 有多等待者基线；注销与恢复竞争待测
+execution-async-jobs.md#验收,AV06,M07/M08,Web 单线程 poll 驱动挂起协程在正确 executor 恢复,P12 待验证新 Async 的恢复链
+execution-async-jobs.md#验收,AV07,M07,并发 close 和 start 的接纳边界清晰且可 join,P10 待检查已接纳计数和被拒任务的清理
+execution-async-jobs.md#验收,AV08,M07,子 task 继承执行上下文并显式切换执行器,schedule_test 有目标线程检查；父子继承待测
+execution-async-jobs.md#验收,AV09,M07,发起取消后等待外部 producer 停止访问再报告 drained,P10 待覆盖迟到回调与资源释放
+execution-async-jobs.md#验收,AV10,M07,成功、拒绝和取消路径中帧与状态按来源资源释放,spawn_test 有帧销毁基线；P09 待对账帧与状态分配
+execution-async-jobs.md#验收,AV11,M07,拒绝直接等待其他 runtime 中的操作,待实现 runtime 身份检查及失败用例
+execution-async-jobs.md#验收,AV12,M07,活动操作等待自身 runtime 排空时得到诊断,待实现自等待检测；覆盖单线程驱动避免死锁
+execution-async-jobs.md#验收,JV01,M07,前驱写入普通内存后所有后继均可见,P11 待构造菱形依赖并在多 worker 重复执行
+execution-async-jobs.md#验收,JV02,M07,取消运行中图使未启动后继最终进入取消终态,P11 待覆盖取消与节点发布交错
+execution-async-jobs.md#验收,JV03,M07,有限 pump 预算下不同 run 持续取得进展,P11 待验证长队列与短任务并存
+execution-async-jobs.md#验收,JV04,M07,改变执行时序后固定分块归约仍产生相同结果,待验证固定划分和合并顺序
+execution-async-jobs.md#验收,JV05,M07,比较 work stealing 调度成本与收益,首版固定 DAG 和有限 pump；启用窃取设计再测收益；此比较不阻塞首版
+execution-async-jobs.md#验收,JV06,M07,显式 help_until 执行其他 run 时允许重入且无自等待,P11 待测嵌套帮助；普通 wait 必须保持纯阻塞
+execution-async-jobs.md#验收,JV07,M07/M08,Web manual executor 有限 pump 后把控制权还给宿主,P11/P12 待交错驱动多图和非 Jobs 工作
