@@ -32,7 +32,7 @@ namespace caors::serialization::detail {
       return encoded;
     }
 
-    elements.push_back(std::move(encoded.value));
+    elements.push_back(*std::move(encoded));
   }
 
   return {{}, variant::array(std::move(elements))};
@@ -70,7 +70,7 @@ namespace caors::serialization::detail {
       return encoded;
     }
 
-    elements.push_back(std::move(encoded.value));
+    elements.push_back(*std::move(encoded));
   }
 
   return {{}, variant::array(std::move(elements))};
@@ -116,7 +116,7 @@ namespace caors::serialization::detail {
     }
 
     entries.push_back(
-        meta::variant_entry{std::move(encoded_key.value), std::move(encoded_value.value)});
+        meta::variant_entry{*std::move(encoded_key), *std::move(encoded_value)});
   }
 
   return {{}, variant::dictionary(std::move(entries))};
@@ -151,8 +151,8 @@ namespace caors::serialization::detail {
 
   variant::array_type elements;
   elements.reserve(2);
-  elements.push_back(std::move(encoded_first.value));
-  elements.push_back(std::move(encoded_second.value));
+  elements.push_back(*std::move(encoded_first));
+  elements.push_back(*std::move(encoded_second));
 
   return {{}, variant::array(std::move(elements))};
 }
@@ -182,7 +182,7 @@ namespace caors::serialization::detail {
       return encoded;
     }
 
-    elements.push_back(std::move(encoded.value));
+    elements.push_back(*std::move(encoded));
   }
 
   return {{}, variant::array(std::move(elements))};
@@ -213,7 +213,7 @@ namespace caors::serialization::detail {
   variant::array_type elements;
   elements.reserve(2);
   elements.push_back(variant::from(static_cast<std::uint64_t>(*active)));
-  elements.push_back(std::move(encoded.value));
+  elements.push_back(*std::move(encoded));
 
   return {{}, variant::array(std::move(elements))};
 }

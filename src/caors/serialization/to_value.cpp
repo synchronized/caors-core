@@ -108,7 +108,7 @@ variant_result to_serialization_value(const serialization::context& context, con
     members.push_back(meta::variant_member{
         serialization::detail::serialized_field_name(field),
         field.field_id,
-        std::move(serialized.value),
+        *std::move(serialized),
     });
   }
 

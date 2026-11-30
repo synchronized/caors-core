@@ -257,7 +257,7 @@ private:
       if (element.failed()) {
         return element;
       }
-      values.push_back(std::move(element.value));
+      values.push_back(*std::move(element));
     }
     return {{}, variant::array(std::move(values))};
   }
@@ -282,8 +282,8 @@ private:
       if (value.failed()) {
         return value;
       }
-      all_string_keys = all_string_keys && key.value.is_string();
-      entries.push_back({std::move(key.value), std::move(value.value)});
+      all_string_keys = all_string_keys && key->is_string();
+      entries.push_back({*std::move(key), *std::move(value)});
     }
 
     if (!all_string_keys) {
@@ -540,9 +540,9 @@ public:
     if (frames_.empty()) {
       byte_buffer_result encoded = encode_messagepack(value, output_->get_allocator().resource());
       if (encoded.failed()) {
-        return encoded.status;
+        return encoded.error();
       }
-      *output_ = std::move(encoded.value);
+      *output_ = *std::move(encoded);
       root_written_ = true;
       return {};
     }

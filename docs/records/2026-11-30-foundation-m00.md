@@ -88,6 +88,14 @@ Generation 读取完整记录。P01 跨 DLL 身份验证与 Registry 发布属�
 保留 328 字节。提交 `3d0892c6` 改为返回单独的失败结果，原树在函数返回时释放；
 MSVC 和 clang-cl 的 `caors.serialization.messagepack` 均通过。
 
+在基线的 23 个 `src/caors/serialization/**/*.cpp` 翻译单元中，用 libclang 的
+`MemberRefExpr` 对照被引用声明的位置，只统计声明在 `caors/result.h` 的字段，
+且访问表达式位于该主源文件中。共 43 处：12 处访问 `status`、31 处访问 `value`。
+MessagePack 的上述修复与多态读取迁移后余 17 处。继续迁移 JSON、MessagePack、容器
+构造及 `to_value` 路径后，以相同条件复扫为零。MSVC 与 clang-cl 共享 Debug 均通过
+全部九个 `caors.serialization.*` CTest 目标。这个统计不覆盖公共头里的模板表达式、
+聚合初始化、其他模块及下游消费者。
+
 ### Math 与 Events 的迁移条件
 
 v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，

@@ -390,7 +390,7 @@ private:
         return value;
       }
 
-      status = add_object_member(members, name, std::move(value.value));
+      status = add_object_member(members, name, *std::move(value));
       if (status) {
         return {status, {}};
       }
@@ -433,7 +433,7 @@ private:
         return value;
       }
 
-      values.push_back(std::move(value.value));
+      values.push_back(*std::move(value));
       input_.skip_space();
       if (input_.consume(']')) {
         break;
