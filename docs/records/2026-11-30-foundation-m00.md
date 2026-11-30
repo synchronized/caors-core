@@ -45,7 +45,7 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
-清单已分类 154 项，其余 443 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+清单已分类 226 项，其余 371 项仍为 PENDING；`REMOVE` 表示迁移完成后的
 删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
 
 ### Math 与 Events 的迁移条件
@@ -108,8 +108,7 @@ v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，
   World 所属线程发布的边界；上述调用点仅是下游源码审计。
 
 因此，M09 要求的 CAORS 垂直链路尚无当前接入证据，需要明确从宿主自有实现/Granit
-转接到目标 CAORS 的边界，并同步处理下游架构检查。M00 后续继续审计宿主对象、插件和
-任务调用点，不能因当前禁止 CAORS 依赖而推断对应能力无人使用或可以删除。
+转接到目标 CAORS 的边界，并同步处理下游架构检查。仓内迁移条件见下文。
 
 ## 首批原型任务与失败标准
 
@@ -180,6 +179,12 @@ MSVC 19.41 与 clang-cl 23.1.6 的共享 Debug 专项均通过。这里使用固
 
 ### Object 与 Plugin 的仓内消费者
 
+按[Core 迁移契约](../plans/foundation/core.md)与上述宿主调用点确定归属。具体对象的稳定拥有、
+基类视图和析构操作留在 CAORS Core/Meta；世界实体的分配、句柄索引、延迟销毁由宿主负责。
+基础动态库加载和同 Runtime 的跨 DLL 验证留在 CAORS；插件发现、清单依赖拓扑、
+宿主扩展协商及运行期卸载管理退出 Foundation 公共面。文件级替代和删除条件已写入清单。
+这些决策只确定迁移去向，实际删除须等下面的消费者完成迁移。
+
 - `src/caors/serialization/polymorphic.cpp` 在写入派生对象时检查基类关系，再查
   `object_factory_capability`。M05 将该路径迁移到显式序列化计划时，要同时覆盖缺失工厂、
   类型不匹配和动态 GUID 往返。`include/caors/object/serialization.h` 另有对象 manager 与外部引用的适配，
@@ -238,7 +243,7 @@ MSVC 19.41 与 clang-cl 23.1.6 的共享 Debug 专项均通过。这里使用固
 ## 尚未完成与恢复条件
 
 逐 API 分类、完整需求到实现/测试覆盖表、所有历史计划去向、include 依赖图、
-Object/Plugin 最终归属及 P0 原型尚未完成，继续阻塞 M00 出口和依赖批次启动。
+Object/Plugin 跨模块调用点的逐 API 迁移条件及 P0 原型尚未全部核实，继续阻塞 M00 出口和依赖批次启动。
 已记录[驻留名称查询的同机基准](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)。
 完整性能基线、TSan/LSan 专项及重构后的安装消费仍需独立证据；已有平台结果对应上文列出的提交。
 后续基于本清单逐项补齐消费者和测试；真实下游改动需要在 Gneiss 独立分支实施并验收。
