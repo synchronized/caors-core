@@ -16,7 +16,7 @@
 | [Emscripten](../../.github/workflows/emscripten.yml) | 手动；每周一北京时间 02:00 | 单组静态 Release：完整库、公共头、Node 协议测试、浏览器与安装迁移 consumer |
 | [Linux Stress](../../.github/workflows/linux-stress.yml) | 手动 | Clang Shared ASan；插件卸载 20 轮；内存与 MessagePack 10 轮 |
 | [MSVC 包装脚本](../../scripts/msvc.ps1) | 本地调用 | 初始化 Visual Studio 环境，按 preset 配置、构建与测试 |
-| [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Tasks、Tasks coroutine、Resources coroutine、共享宿主、静态宿主六类 consumer，原始与迁移前缀 |
+| [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Tasks、Tasks coroutine、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
 
 当前没有 Documentation 或 Release workflow，没有版本准备和正式发布脚本。
 普通分支 push、PR 更新及 main push 不自动运行 Linux/Windows CI；本页不引入新的自动触发。
@@ -75,14 +75,14 @@ gh run list --workflow linux.yml --branch <branch>
 
 自动化目标与未实施项见[发布自动化计划](../plans/release-automation.md)。
 
-## 快照基准可运行性
+## 通用基准可运行性
 
-既有 linux-clang-release 和 windows-msvc-release 任务复用已构建库，额外编译
-caors_provider_snapshot_benchmarks，并运行 1000 绑定、3 样本的最小 smoke，上传汇总与逐次 CSV。
-不增加常规矩阵组合，不设耗时阈值；这些数据只证明程序可运行，不能代替固定环境性能验收。
+linux-clang-release 和 windows-msvc-release 复用已构建库，额外构建 caors_benchmarks，
+运行单轮 smoke 并上传日志，再检查开发依赖离线配置。来源快照专用基准已随资源模块删除。
+不增加矩阵组合，不设耗时阈值；smoke 仅证明程序可运行，不作为性能验收。
 
 ## 开发依赖缓存
 
 常规与压力任务仅缓存 vendor/cache 的 archives/sources，键包含平台、依赖集合及清单/缓存实现摘要；
 避免只含 Catch2 的缓存抢先保存后，完整基准缓存无法更新；不缓存锁、staging 或编译产物。既有 Linux Clang Release 与 Windows MSVC Release 任务同时
-构建两类基准，执行最小 smoke 并重新离线配置，验证 ctrack 和 Catch2 缓存完整；不新增矩阵组合。
+构建通用基准，执行最小 smoke 并重新离线配置，验证 ctrack 和 Catch2 缓存完整；不新增矩阵组合。
