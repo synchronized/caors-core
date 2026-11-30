@@ -20,15 +20,15 @@
 
 ## 当前版本
 
-v0.8.0 [底座职责收缩](versions/v0.8.0.md)正在发布验收，尚未公开；实际结果见[发布记录](records/2026-11-30-v0.8.0-acceptance.md)。
+当前发布 v0.8.0 [底座职责收缩](versions/v0.8.0.md)，alpha 源码和公开下载复核已完成；最终提交与证据见[发布记录](records/2026-11-30-v0.8.0-acceptance.md)。
 
 上一发布 [v0.7.0：Emscripten 单线程平台接入](versions/v0.7.0.md)的 CAORS 平台集成已完成，已发布独立平台 alpha 源码，Gneiss 联调延期；构建与调度见 [Web 指南](guides/emscripten.md)，验收进展见[集成记录](records/2026-10-20-emscripten-integration.md)。
 
 依赖的首次获取、离线和恢复见[第三方依赖指南](guides/third-party-dependencies.md)。
 
-上一版本 [v0.6.0：依赖源码缓存与构建诊断治理](versions/v0.6.0.md)已发布 alpha 源码，最终验收与公开下载复核通过。
+历史版本 [v0.6.0：依赖源码缓存与构建诊断治理](versions/v0.6.0.md)已发布 alpha 源码，最终验收与公开下载复核通过。
 
-上一版本 [v0.5.0：资源显式刷新与分块读取](versions/v0.5.0.md)已发布 alpha 源码并完成最终验收与公开下载复核；固定 Linux 性能复验延期，设计见关联开发计划。
+历史版本 [v0.5.0：资源显式刷新与分块读取](versions/v0.5.0.md)已发布 alpha 源码并完成最终验收与公开下载复核；固定 Linux 性能复验延期，设计见关联开发计划。
 
 [v0.4.0：统一 VFS 与异步范围读取](versions/v0.4.0.md)已发布 alpha 源码并完成最终验收与公开下载复核；设计与范围见[实施计划](plans/asynchronous-vfs.md)。
 原宿主原生 I/O 接入仅保留历史入口，当前迁移见[退出指南](guides/application-modules-removal.md)。
