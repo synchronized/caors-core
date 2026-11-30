@@ -15,7 +15,8 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 [跟踪文件清单](foundation-m00-inventory.csv)由 `git ls-files include/caors src tests examples benchmarks cmake`
 生成，包含公共头、实现、自有消费者、基准及构建文件。清单固定在基线版本，
 本分支随后新增的代码和验收证据在各批次的记录中追踪。
-共 597 个文件；清单不包含第三方源码、构建输出或未跟踪附件。逐 API 审计单独进行。
+共 597 个文件；清单不包含第三方源码、构建输出或未跟踪附件。
+[逐声明审计](foundation-m00-api.md)单独维护源码位置、具体消费者和迁移条件。
 
 [需求追踪表](foundation-m00-requirements.csv)覆盖原始架构需求 CR01–CR14，列出对应批次、
 验收场景和当前缺口。Execution、Async、Jobs 的 EV01–05、AV01–12、JV01–07
@@ -57,7 +58,8 @@ Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档�
 共享库消费配置和定义 `CAORS_STATIC_DEFINE` 的静态配置各得到 229 个 CAORS 头、749 条不同的内部直接边。
 两种配置均命中上述 748 条边，额外一条是生成头 `caors/version.h` 包含 `caors/export.h`。
 先前标记为待解析的 `plugin_binary.h` 依赖也定位到该生成头。两个包含环在这两种配置下都存在。
-Linux、Web 和独立入口的条件组合仍待核实。
+Web 另用 Emscripten 5.0.6 的 `em++ -std=c++20 -fexceptions -DCAORS_STATIC_DEFINE -E -dI`
+复查同一组基线入口，得到相同的 229 个头和 749 条边。Linux 和独立入口的条件组合仍待核实。
 
 597 项均已给出文件级迁移方向和批次。`REMOVE` 表示迁移完成后的删除方向，
 尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。

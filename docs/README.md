@@ -21,6 +21,7 @@
 ## 后续规划
 
 [v0.9.0 Foundation 重构](versions/v0.9.0.md)已启动 M00 基线审计；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
+按旧 API 查找仓内消费者和迁移条件，见[M00 逐声明审计](records/foundation-m00-api.md)。
 
 ## 当前版本
 
