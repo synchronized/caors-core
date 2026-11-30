@@ -220,9 +220,15 @@ MSVC 19.41 与 clang-cl 23.1.6 的共享 Debug 专项均通过。这里使用固
 此前 ASan 配置在覆盖检查阶段发现独立测试目标缺少插桩，修复见 `9d9553e4`。
 该次运行早于 StringName、Events、矩阵 JSON 和线程池测试变更。
 
+### Web 单线程基线
+
+提交 `7be743dd` 的[Emscripten 5.0.6 工作流](https://github.com/synchronized/caors-core/actions/runs/46428549827)
+通过静态 Release、公共头、Node 协议、拒绝动态库与 pthread 配置、安装和迁移消费端、
+浏览器跨事件循环生命周期检查。P12 还需用新 Execution、Async 和 Jobs 驱动完整链路。
+
 ## 尚未完成与恢复条件
 
 逐 API 分类、完整需求到实现/测试覆盖表、所有历史计划去向、include 依赖图、
 Object/Plugin 最终归属及 P0 原型尚未完成，继续阻塞 M00 出口和依赖批次启动。
-Web、性能、TSan/LSan 专项及最终安装消费仍需独立证据；已有平台结果对应上文列出的提交。
+性能、TSan/LSan 专项及重构后的安装消费仍需独立证据；已有平台结果对应上文列出的提交。
 后续基于本清单逐项补齐消费者和测试；真实下游改动需要在 Gneiss 独立分支实施并验收。
