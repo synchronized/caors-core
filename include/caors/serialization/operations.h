@@ -8,7 +8,6 @@
 #include "caors/meta/property.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
-#include "caors/object.h"
 #include "caors/serialization/bytes.h"
 #include "caors/serialization/codec.h"
 #include "caors/serialization/detail/operations.h"

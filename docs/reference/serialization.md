@@ -3,6 +3,9 @@
 
 # Serialization
 
+`caors/serialization.h` 提供通用读写接口。使用旧 Object 的外部引用解析器或
+对象多态工厂适配器时，另行包含 `caors/object/serialization.h`。
+
 本文档说明 CAORS 序列化层的当前实现边界。当前实现提供基于反射字段的文本/JSON 读写、`variant`
 DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，用于连接 `meta::registry`、反射字段访问、
 运行期值系统、资源系统和统一错误模型。

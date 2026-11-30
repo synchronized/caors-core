@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/object.h"
+#include "caors/object/serialization.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
 

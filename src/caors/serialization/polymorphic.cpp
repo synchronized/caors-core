@@ -8,6 +8,7 @@
 #include "caors/meta/object.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
+#include "caors/object/object_factory_capability.h"
 #include "caors/serialization/detail/scratch_memory.h"
 
 #include <utility>

@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 通用序列化头文件已移除对旧 Object 管理和引用适配器的传递包含。使用对象引用 resolver 或对象多态工厂适配器时，请显式包含 `caors/object/serialization.h`。
+
 - JSON 和 MessagePack 在读写字符串或字段名时拒绝非法 UTF-8。MessagePack 编码失败会释放已写入的临时缓冲区。
 
 - `read_json_from` 在字段策略或迁移需要先构建 DOM 时使用上下文指定的结果内存资源。
