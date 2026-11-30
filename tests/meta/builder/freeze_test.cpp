@@ -1,21 +1,36 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../../failing_resource.h"
+#include "caors/config.h"
+
 #include <catch2/catch_all.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <memory_resource>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
+
+#if CAORS_HAS_BACKGROUND_THREADS
+#include <latch>
+#include <thread>
+#endif
 
 namespace {
 
 struct property_record {
-  std::string name;
+  using allocator_type = std::pmr::polymorphic_allocator<char>;
+
+  property_record(std::string_view text, int version) : name(text), revision(version) {}
+  property_record(const property_record& source, allocator_type allocator)
+      : name(source.name, allocator), revision(source.revision) {}
+
+  std::pmr::string name;
   int revision{};
 };
 
@@ -26,11 +41,11 @@ struct property_proxy {
   std::weak_ptr<candidate> state;
   std::size_t index;
 
-  bool rename(std::string name) const {
+  bool rename(std::string_view name) const {
     const auto record = state.lock();
     if (!record || index >= record->size())
       return false;
-    (*record)[index].name = std::move(name);
+    (*record)[index].name = name;
     return true;
   }
 };
@@ -67,36 +82,44 @@ struct effective_property {
 
 class generation {
 public:
-  explicit generation(const candidate& state) : declarations_(state) {}
+  generation(const candidate& state, std::pmr::memory_resource* resource)
+      : declarations_(state.begin(), state.end(), resource), effective_(state.size(), resource) {
+    // 冻结后只读，排序索引直接定长构造；调试 STL 在部分空容器的 noexcept 构造内会分配代理。
+    for (std::size_t i = 0; i < declarations_.size(); ++i)
+      effective_[i] = {&declarations_[i],
+                       {cast_base<host, intermediate>, cast_base<intermediate, declaring_base>}};
+    std::ranges::sort(effective_, {}, name_of);
+  }
 
-  static bool publish(std::shared_ptr<candidate>& state,
-                      std::shared_ptr<const generation>& current) {
+  static bool publish(std::shared_ptr<candidate>& state, std::shared_ptr<const generation>& current,
+                      std::pmr::memory_resource* resource = std::pmr::new_delete_resource()) {
     if (!state)
       return false;
     // 在独立候选中完成布局和索引；任一步失败均保留旧代和可修正的构建状态。
-    auto next = std::make_shared<generation>(*state);
-    for (const auto& record : next->declarations_) {
-      const effective_property entry{
-          &record, {cast_base<host, intermediate>, cast_base<intermediate, declaring_base>}};
-      if (!next->effective_.emplace(record.name, entry).second)
-        return false;
-    }
+    auto next = std::allocate_shared<generation>(
+        std::pmr::polymorphic_allocator<generation>{resource}, *state, resource);
+    if (std::ranges::adjacent_find(next->effective_, {}, name_of) != next->effective_.end())
+      return false;
     current = std::move(next);
     state.reset();
     return true;
   }
 
   const effective_property* find(std::string_view name) const {
-    const auto it = effective_.find(name);
-    return it == effective_.end() ? nullptr : &it->second;
+    const auto it = std::ranges::lower_bound(effective_, name, {}, name_of);
+    return it != effective_.end() && name_of(*it) == name ? &*it : nullptr;
   }
 
 private:
   generation(const generation&) = delete;
   generation& operator=(const generation&) = delete;
 
-  const candidate declarations_;
-  std::unordered_map<std::string_view, effective_property> effective_;
+  static std::string_view name_of(const effective_property& item) noexcept {
+    return item.declaration->name;
+  }
+
+  const std::pmr::vector<property_record> declarations_;
+  std::pmr::vector<effective_property> effective_;
 };
 
 } // namespace
@@ -145,3 +168,82 @@ TEST_CASE("meta prototype - freeze keeps indexed records and inherited access ac
   CHECK(declaration->revision == 1);
   CHECK(original->owner(instance) == expected);
 }
+
+TEST_CASE("meta prototype - every failed freeze allocation preserves the published generation",
+          "[meta][foundation]") {
+  auto initial = std::make_shared<candidate>(candidate{{"old", 1}});
+  std::shared_ptr<const generation> previous;
+  REQUIRE(generation::publish(initial, previous));
+  const std::string long_name(192, 'x');
+  const candidate input{{long_name, 2}, {"second", 3}};
+  caors::tests::failing_resource observed;
+  {
+    auto state = std::make_shared<candidate>(input);
+    auto current = previous;
+    REQUIRE(generation::publish(state, current, &observed));
+    REQUIRE(current->find(long_name));
+  }
+  REQUIRE(observed.allocations > 0);
+  REQUIRE(observed.bytes_in_use == 0);
+  for (std::size_t step = 1; step <= observed.allocations; ++step) {
+    CAPTURE(step);
+    caors::tests::failing_resource resource;
+    resource.fail_at = step;
+    auto state = std::make_shared<candidate>(input);
+    const property_proxy proxy{state, 0};
+    auto current = previous;
+    REQUIRE_THROWS_AS(generation::publish(state, current, &resource), std::bad_alloc);
+    CHECK(current == previous);
+    CHECK(current->find("old"));
+    CHECK_FALSE(current->find(long_name));
+    CHECK(resource.bytes_in_use == 0);
+    REQUIRE(proxy.rename("retry"));
+    REQUIRE(generation::publish(state, current, &resource));
+    REQUIRE(current->find("retry"));
+    CHECK(current->find("retry")->declaration->revision == 2);
+    CHECK_FALSE(proxy.rename("expired"));
+    current.reset();
+    CHECK(resource.bytes_in_use == 0);
+  }
+}
+
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("meta prototype - concurrent readers retain their generation across publication",
+          "[meta][foundation]") {
+  std::shared_ptr<const generation> current;
+  auto state = std::make_shared<candidate>(candidate{{"field", 1}});
+  REQUIRE(generation::publish(state, current));
+  const std::weak_ptr<const generation> previous = current;
+  std::array<bool, 2> valid{};
+  std::latch ready{static_cast<std::ptrdiff_t>(valid.size())};
+  {
+    std::array<std::jthread, 2> readers;
+    for (std::size_t i = 0; i < readers.size(); ++i) {
+      readers[i] = std::jthread([snapshot = current, &ready, &valid, i](std::stop_token stop) {
+        const auto* original = snapshot->find("field");
+        const auto still_valid = [&] {
+          return original && original == snapshot->find("field") &&
+                 original->declaration->revision == 1 && !snapshot->find("new");
+        };
+        ready.count_down();
+        bool ok = true;
+        while (!stop.stop_requested() && ok) {
+          ok = still_valid();
+          std::this_thread::yield();
+        }
+        valid[i] = ok && still_valid();
+      });
+    }
+    ready.wait();
+    state = std::make_shared<candidate>(candidate{{"field", 2}, {"new", 3}});
+    REQUIRE(generation::publish(state, current));
+    REQUIRE(current->find("new"));
+    REQUIRE(current->find("field"));
+    CHECK(current->find("field")->declaration->revision == 2);
+    CHECK_FALSE(previous.expired());
+  }
+  CHECK(valid[0]);
+  CHECK(valid[1]);
+  CHECK(previous.expired());
+}
+#endif

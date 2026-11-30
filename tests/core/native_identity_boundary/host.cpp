@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../../failing_resource.h"
 #include "identity.h"
 #include "registry.h"
 
 #include <catch2/catch_all.hpp>
 
 #include <barrier>
-#include <limits>
 #include <thread>
 #include <vector>
 
@@ -23,24 +23,7 @@ static_assert(!identifiable<local>);
 static_assert(!identifiable<local*>);
 static_assert(!identifiable<decltype([] {})>);
 
-class failing_resource final : public std::pmr::memory_resource {
-public:
-  std::size_t allocations{};
-  std::size_t fail_at = std::numeric_limits<std::size_t>::max();
-
-private:
-  void* do_allocate(std::size_t bytes, std::size_t alignment) override {
-    if (++allocations == fail_at)
-      throw std::bad_alloc{};
-    return std::pmr::new_delete_resource()->allocate(bytes, alignment);
-  }
-  void do_deallocate(void* ptr, std::size_t bytes, std::size_t alignment) override {
-    std::pmr::new_delete_resource()->deallocate(ptr, bytes, alignment);
-  }
-  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
-    return this == &other;
-  }
-};
+using caors::tests::failing_resource;
 
 TEST_CASE("P01 - failure at each registration allocation publishes neither key nor GUID") {
   const descriptor first{8, 8, 1, guid{1}};

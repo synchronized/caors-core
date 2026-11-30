@@ -48,7 +48,7 @@ caors-validation-v0.08.md#验收,BT01–17,M01/M08,Result 分支、身份、驻�
 caors-validation-v0.08.md#验收,MT01–20,M01/M02,分配传播、对齐、失败、arena 标记、跟踪、透明查找与容器,P02 候选已覆盖跨库与嵌套；正式固定资源、Tag 与 arena 待验
 caors-validation-v0.08.md#验收,CT01–22,M02,存储、稳定拥有、可调用对象、事件、字节缓冲和并发预算,P04 原型与旧 signal 异常回归已执行；正式存储、预算和缓冲待验
 caors-value-v0.01.md#验收,VT01–20,M03,不可变值、身份序列、严格路径及 Patch/Diff,需构造独立于 Meta 的 Value；旧 variant 测试只能提供输入
-caors-meta-registry-v0.02.md#迁移与验收,MRT01–18,M04,构建与冻结失败原子、Generation 稳定、前向引用和基类调整,P03 已验证属性索引冲突重试和两代并存；前向引用及跨 DLL 等仍待验
+caors-meta-registry-v0.02.md#迁移与验收,MRT01–18,M04,构建与冻结失败原子、Generation 稳定、前向引用和基类调整,P03 已验证逐分配点回滚、重名修正重试及持有旧代的并发读者；前向引用及跨 DLL 等仍待验
 caors-meta-any-v0.01.md#验收,MAT01–08,M04,内联与堆存储、显式 clone、临时借用拒绝、跨 Registry 与 DLL,P04 已有地址和析构对账；在正式 Any 中复验并验证借用权限
 caors-meta-value-ref-v0.02.md#验收,MVT01–18,M04,Property/Locator 的直接借用、候选编辑及嵌套安装,tests/meta/property 与容器视图有旧用例；新 Locator 失效及写回待验
 caors-meta-method-v0.02.md#验收,MIT01–18,M04,Method/Constructor 绑定、消费参数、引用返回与失败,tests/meta/method 和 type_creation 可复用；新绑定和临时引用约束待验
