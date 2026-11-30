@@ -1,0 +1,30 @@
+宏,基线定义位置,去向,迁移条件,其他文本命中文件数,文本命中示例
+CAORS_API,"include/caors/export.h:9,11,13,18,20,22",RETAIN,平台配置,78,include/caors/core/guid.h:24
+CAORS_HAS_BACKGROUND_THREADS,"include/caors/config.h:23,26",RETAIN,平台配置,4,include/caors/config.h:33 | src/caors/tasks/thread_pool.cpp:7 | tests/core/shared_snapshot/shared_snapshot_test.cpp:54
+CAORS_HAS_DYNAMIC_LIBRARIES,"include/caors/config.h:24,27",RETAIN,平台配置,2,include/caors/config.h:35 | src/caors/platform/shared_library.cpp:8
+CAORS_HAS_EXCEPTIONS,"include/caors/config.h:10,12,14",RETAIN,平台配置,34,include/caors/adapters/stl_sequence_traits.h:40 | src/caors/memory/debug_tracking.cpp:354 | tests/config/exception_test.cpp:8
+CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE,include/caors/config.h:18,REMOVE,固定默认资源,5,benchmarks/meta/wrapper_samples.cpp:210 | include/caors/config.h:17 | src/caors/memory/resource.cpp:172 | tests/config/allocation_policy_test.cpp:9
+CAORS_LOCAL,"include/caors/export.h:15,25,27",RETAIN,平台配置,0,
+CAORS_META_DEF_FREE_TYPE_DISPATCH,include/caors/meta/proxy.h:690,REFACTOR,能力装配,1,tests/meta/capability/capability_test.cpp:187
+CAORS_META_DEF_MEM_DISPATCH,include/caors/meta/proxy.h:629,REFACTOR,能力装配,2,tests/meta/capability/capability_test.cpp:182
+CAORS_META_DEF_TYPE_DISPATCH,include/caors/meta/proxy.h:659,REFACTOR,能力装配,1,tests/meta/capability/capability_test.cpp:186
+CAORS_META_REGISTRATION,include/caors/meta/registration.h:46,REMOVE,批量注册,2,include/caors/meta/registration.h:21 | tests/registration/init/init_test.cpp:23
+CAORS_PLUGIN_ABI_VERSION,include/caors/plugins/abi.h:25,REMOVE,插件协议,8,src/caors/plugins/plugin_binary.cpp:111 | tests/plugins/protocol/bad_abi_plugin.cpp:14
+CAORS_PLUGIN_BUILD_ENVIRONMENT_INITIALIZER,include/caors/plugins/abi.h:151,REMOVE,插件协议,5,src/caors/plugins/plugin_binary.cpp:23 | tests/plugins/protocol/failure_plugin.cpp:39
+CAORS_PLUGIN_BUILD_EXTENSION_ID,include/caors/plugins/abi.h:29,REMOVE,插件协议,5,src/caors/plugins/plugin_binary.cpp:149 | tests/plugins/protocol/failure_plugin.cpp:41
+CAORS_PLUGIN_BUILD_EXTENSION_VERSION,include/caors/plugins/abi.h:30,REMOVE,插件协议,5,src/caors/plugins/plugin_binary.cpp:150 | tests/plugins/protocol/failure_plugin.cpp:38
+CAORS_PLUGIN_CALL,"include/caors/plugins/abi.h:12,15,18",REMOVE,插件协议,12,include/caors/plugins/abi.h:168 | src/caors/plugins/plugin_host.cpp:56 | tests/plugins/host/plugin_host_test.cpp:18
+CAORS_PLUGIN_CURRENT_ABI_VERSION,"include/caors/plugins/abi.h:87,91,97,102,106",REMOVE,插件协议,2,include/caors/plugins/abi.h:154 | tests/plugins/protocol/incompatible_build_plugin.cpp:14
+CAORS_PLUGIN_CURRENT_ARCHITECTURE,"include/caors/plugins/abi.h:130,132,134,136,138",REMOVE,插件协议,2,include/caors/plugins/abi.h:158 | tests/plugins/protocol/incompatible_build_plugin.cpp:19
+CAORS_PLUGIN_CURRENT_COMPILER,"include/caors/plugins/abi.h:83,89,93,99,104",REMOVE,插件协议,2,include/caors/plugins/abi.h:152 | tests/plugins/protocol/incompatible_build_plugin.cpp:13
+CAORS_PLUGIN_CURRENT_COMPILER_VERSION,"include/caors/plugins/abi.h:84,90,94,100,105",REMOVE,插件协议,2,include/caors/plugins/abi.h:153 | tests/plugins/protocol/incompatible_build_plugin.cpp:13
+CAORS_PLUGIN_CURRENT_CRT_MODE,"include/caors/plugins/abi.h:110,112,114,116,118",REMOVE,插件协议,2,include/caors/plugins/abi.h:155 | tests/plugins/protocol/incompatible_build_plugin.cpp:15
+CAORS_PLUGIN_CURRENT_ITERATOR_DEBUG_LEVEL,"include/caors/plugins/abi.h:122,124,126",REMOVE,插件协议,2,include/caors/plugins/abi.h:156 | tests/plugins/protocol/incompatible_build_plugin.cpp:18
+CAORS_PLUGIN_ENTRY_SYMBOL,include/caors/plugins/abi.h:26,REMOVE,插件协议,1,src/caors/plugins/plugin_binary.cpp:104
+CAORS_PLUGIN_EXPORT,"include/caors/plugins/abi.h:11,14,17",REMOVE,插件协议,7,tests/plugins/protocol/bad_abi_plugin.cpp:26
+CAORS_PLUGIN_META_REGISTRATION_EXTENSION_ID,include/caors/plugins/abi.h:33,REMOVE,插件协议,2,include/caors/plugins/meta_registration.h:23 | src/caors/plugins/plugin_host.cpp:188
+CAORS_PLUGIN_META_REGISTRATION_EXTENSION_VERSION,include/caors/plugins/abi.h:34,REMOVE,插件协议,2,include/caors/plugins/meta_registration.h:25 | src/caors/plugins/plugin_host.cpp:189
+CAORS_PLUGIN_RUNTIME_EXTENSION_ID,include/caors/plugins/abi.h:27,REMOVE,插件协议,3,src/caors/plugins/plugin_host.cpp:180 | tests/plugins/host/plugin_host_test.cpp:31
+CAORS_PLUGIN_RUNTIME_EXTENSION_VERSION,include/caors/plugins/abi.h:28,REMOVE,插件协议,3,src/caors/plugins/plugin_host.cpp:181 | tests/plugins/host/plugin_host_test.cpp:32
+CAORS_PLUGIN_SERVICES_EXTENSION_ID,include/caors/plugins/abi.h:31,REMOVE,插件协议,2,src/caors/plugins/plugin_host.cpp:184 | tests/plugins/host/plugin_host_test.cpp:80
+CAORS_PLUGIN_SERVICES_EXTENSION_VERSION,include/caors/plugins/abi.h:32,REMOVE,插件协议,2,src/caors/plugins/plugin_host.cpp:185 | tests/plugins/host/plugin_host_test.cpp:81
