@@ -52,6 +52,13 @@ Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档�
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
+另用 Clang 的 Windows x64 MSVC 目标对基线的 228 个头执行 C++20 预处理。
+在同一翻译单元包含所有跟踪头，用 `-E -dI` 保留生效的 include 指令，按行标记还原发起包含的文件。
+共享库消费配置和定义 `CAORS_STATIC_DEFINE` 的静态配置各得到 229 个 CAORS 头、749 条不同的内部直接边。
+两种配置均命中上述 748 条边，额外一条是生成头 `caors/version.h` 包含 `caors/export.h`。
+先前标记为待解析的 `plugin_binary.h` 依赖也定位到该生成头。两个包含环在这两种配置下都存在。
+Linux、Web 和独立入口的条件组合仍待核实。
+
 597 项均已给出文件级迁移方向和批次。`REMOVE` 表示迁移完成后的删除方向，
 尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
 
@@ -95,6 +102,13 @@ MessagePack 的上述修复与多态读取迁移后余 17 处。继续迁移 JSO
 构造及 `to_value` 路径后，以相同条件复扫为零。MSVC 与 clang-cl 共享 Debug 均通过
 全部九个 `caors.serialization.*` CTest 目标。这个统计不覆盖公共头里的模板表达式、
 聚合初始化、其他模块及下游消费者。
+
+提交 `8654ea45` 迁移了公共头中 JSON 字段策略读取和两个 MessagePack 读取重载的结果访问，
+并修复 JSON 构造 DOM 时绕过上下文结果资源的问题。修复前，读入截断的嵌套数组时自定义
+资源的分配次数为零。修复后同一测试观察到分配，返回时占用为零且目标字段保持原值；
+有效输入另行检查了根对象、嵌套数组和字符串的资源。MSVC 共享 Debug 全量 86/86，
+原安装前缀和新前缀的独立消费者分别 5/5。提交 `3261bf85` 迁移数学序列化、持久对象引用示例，
+在 MSVC Debug 下分别运行并核对了解码结果；`caors.error` 通过仅移动值的成功和回退路径。
 
 ### Math 与 Events 的迁移条件
 
@@ -284,6 +298,19 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 - `src/caors/plugins/registration_scope.cpp` 的清理会断开事件、取消请求。任务已接纳的
   callable 仍可能引用插件代码。M06/M07 的 drain 验证应覆盖“已取消但回调仍存活”，
   并在宿主释放代码前证明最后一个回调已清理。
+
+对照 `plugins/registration_scope.h`、实现及 `tests/plugins/scope/registration_scope_test.cpp`，
+下列入口随宿主卸载策略迁出 Foundation，删除前分别满足对应条件。
+
+| 旧入口 | 仓内消费者与删除条件 |
+| --- | --- |
+| `plugin_registration_scope` 的构造、析构和禁用复制移动 | `plugin_manager` 在稳定的 node 地址创建 scope。替代宿主必须让 owner 和 host 活到最后一次清理结束。 |
+| `publish_service` | scope 测试发布借用服务，清理后查询为空。迁移时核实同 owner 的服务全部撤销。 |
+| `track(events::connection)` | 现有测试在清理前后各广播一次并检查调用次数。替代连接必须在代码释放前断开。 |
+| `track(tasks::request)` | holding executor 的测试断言取消计数及 `pending_task`。后续需在执行器仍持有 callable 时保持模块存活，待释放后再验证卸载。 |
+| `record_plugin_owned_value`、`release_plugin_owned_value` | scope 测试保留一个需插件析构的值，检查 `plugin_owned_value` 阻止原因。迁移需证明最后一个值的具体析构函数执行完毕。 |
+| `cleanup`、`result`、`plugin_cleanup_result` 各字段及 `can_unload` | 当前第一次清理后缓存诊断；manager 读取清理结果决定是否卸载。宿主替代需保留重复清理的计数语义，并独立验证服务、事件、请求与擦除值的寿命。 |
+| `plugin_unload_blocker`、`operator\|`、`has_blocker` | manager 单独处理 `pinned_process`，scope 汇总 `pending_task` 与 `plugin_owned_value`，用 `none` 表示无标志。宿主诊断需区分这三类阻止原因。 |
 
 ## 基线执行
 
