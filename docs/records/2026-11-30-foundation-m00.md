@@ -44,8 +44,19 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
-清单已分类 32 项，其余 565 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+清单已分类 76 项，其余 521 项仍为 PENDING；`REMOVE` 表示迁移完成后的
 删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
+
+### 内存资源的迁移条件
+
+| 旧入口 | 当前消费者及约束 | 迁移与验收 |
+| --- | --- | --- |
+| `get_default_memory_resource`、`set_default_memory_resource` | allocator、block、small_vector 的回归及内存和 Meta 基准会更换或观察默认资源 | M01 将普通默认构造绑定 Tag0；基准改为显式注入统计资源，保留修改标准 PMR 默认值的反例测试 |
+| `allocate`、`deallocate`、`allocate_block` | 系统 backend 示例按大小、对齐释放，memory_block 在移动后保存原资源 | 普通堆迁移到指针释放；PMR 路径继续使用匹配的大小、对齐和资源。先标出调用点属于哪条路径再改签名 |
+| `allocator::construct`、`make`、`destroy` | 现有实现向嵌套元素传 allocator；构造抛出时由原资源释放裸块 | M01 保留异常路径，覆盖 pair 两个元素的资源及不等价资源的移动赋值 |
+| `stack_resource::mark/rewind/trim`、`monotonic_resource::reset` | Meta 的 temporary_memory_scope 与序列化的 scratch_memory_scope 对 stack_resource 建立回滚范围，既有测试还检查 rewind 释放大块 | M02 迁移两个作用域并测试 LIFO、线程退出、外部块及异常路径；按新约定分别检查 reset 后可复用与 release 后已归还 |
+| `fixed_block_pool`、`size_class_pool` | 仓内有资源策略与 size class 专项测试，pool_bench 覆盖尺寸组合和容量峰值 | 保留历史负载，用标准 PMR 池复测。固定池按真实固定容量需求决定，自研 size class 在标准池存在已量化缺口时重审。两者均不阻塞通用 PMR 池验收 |
+| `erased_deleter`、`memory::unique_ptr` | StringName 表和 Meta Registry 均保存带具体删除器的拥有指针 | 用稳定拥有存储迁移时，先验证不可移动对象、派生析构、模块代码与资源寿命，再删除旧持有方式 |
 
 ## Gneiss 实际边界
 
