@@ -122,6 +122,21 @@ TEST_CASE("math - transforms use row-major storage and column-vector semantics",
       caors::math::vec3{0.0F, 1.0F, 0.0F}));
 }
 
+TEST_CASE("math - parent scale and child rotation produce a reflected sheared world matrix",
+          "[math]") {
+  using namespace caors::math;
+  const mat4 parent = trs(vec3{10, 20, 30}, quat::identity(), vec3{-2, 1, 0.5F});
+  const mat4 local = trs(vec3{1, 2, 3}, quat::from_axis_angle(vec3{0, 0, 1}, radians(45.0F)),
+                         vec3{1, 1, 1});
+  const mat4 world = parent * local;
+  CHECK(nearly_equal(transform_point(world, vec3{}), vec3{8, 22, 31.5F}));
+
+  const vec3 world_x = transform_vector(world, vec3{1, 0, 0});
+  const vec3 world_y = transform_vector(world, vec3{0, 1, 0});
+  CHECK(dot(world_x, world_y) == Catch::Approx(-1.5F));
+  CHECK(cross(world_x, world_y).z == Catch::Approx(-2.0F));
+}
+
 TEST_CASE("math - projection templates map depth by handedness and clip range", "[math]") {
   constexpr float near_z = 1.0F;
   constexpr float far_z = 10.0F;
