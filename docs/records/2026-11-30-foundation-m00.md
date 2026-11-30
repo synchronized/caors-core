@@ -28,6 +28,22 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 
 上述为模块级初步判断，尚未授权整体删除 Object/Plugin，也不等于逐 API 审计完成。
 
+### 公共头依赖扫描
+
+对跟踪的 228 个 `.h` / `.hpp` 公共头提取显式 `#include caors/...`，
+得到 [748 条包含边](foundation-m00-include-edges.csv)。以头文件为节点执行强连通分量检查，
+发现两组相互包含：
+
+- `meta/type.h`、`meta/type_ops.h` 与 `meta/ops/{container,indirect,pair,tuple,variant}_ops.h`。
+- `meta/registry.h` 与 `meta/detail/registry_templates.h`。
+
+这是文本包含关系，尚未展开预处理条件，也不等于编译错误；后续 M04 必须重新设计边界，
+并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
+扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
+
+清单已按本节源码核对结果分类 9 项，其余 588 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
+
 ## Gneiss 实际边界
 
 检查本机相邻仓库 `synchronized/gneiss`，分支 `feature/engine-module-layout`，
