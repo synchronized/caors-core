@@ -136,3 +136,31 @@ serialization.md#专题 06,SE01–17,M05,Schema 脱离原生环境持久化及�
 serialization.md#专题 07,SF01–18,M05,逐相邻版本迁移并核对中间 Schema，失败时保留原值且不交付部分结果,对应 SFT01–03；待验证保守转换、子树单次迁移与四种路径映射状态
 migration-and-validation.md#v0.10,MRT01,M04,Record vector 扩容时 proxy 索引有效、冻结后指针稳定及继承 cast path,tests/meta/builder/freeze_test.cpp 已验证属性记录、两代并存及两步基类转换；正式 Registry 待复验
 migration-and-validation.md#v0.10,SPT01,M05,递归计划预留与共享子节点、拒绝表示循环并核对构造绑定索引,P06 待验证冻结后的子链接与字段索引
+architecture.md#决策分组,CA01–12,M00/M08,所有权与可移动性逐 API 审计、受控破坏性迁移,基线声明和消费者已盘点；M08 复核替代入口与安装使用方
+architecture.md#决策分组,CA13–28,M01/M02/M04/M05/M09,对象管理与资源域迁至宿主，保留基础所有权、数学和独立 Schema,Object 索引回滚与旧格式已有样本；实际宿主生命周期待验
+architecture.md#决策分组,CA29–42,M01/M06/M08,单 Runtime 的类型身份和线程状态，静态 Web 与共享库部署,P01/P02 已有跨 DLL 子项；M08 复核最终安装组合
+architecture.md#决策分组,CA43–54,M04/M08/M09,启动加载模块，完整冻结新代后发布，宿主保活原生代码,P03 已验证属性记录；真实模块注册及进程退出待验
+architecture.md#决策分组,CA55–70,M06/M07/M09,宿主显式拥有执行域，Async 与 Jobs 独立消费 Execution,P08–P12 待测外部完成、工作泵及宿主收尾
+base.md#Base 重构设计,B01–16、CB01–06、CB24,M01/M08,结果互斥存储、GUID 标准向量、断言求值、模块错误和时间来源,BT01–17；非默认构造值、异常及各平台导出待验
+base.md#原生身份与驻留名称,CB07–24,M01,共享类型显式登记、局部类型拒绝、驻留名称透明查询与进程退出,P01 及驻留名称基准已登记；模板组合键和 Tag 归属待验
+base.md#Memory 重构设计,CM01–CM27,M01/M02,标准 PMR 与普通堆各自释放，Tag 归属、资源等价及 Arena 生命周期,MT01–20；P02 已验证嵌套与跨标签释放，正式固定资源待验
+base.md#Container 与 Allocator,Allocator／容器,M01,复制、移动赋值保留目标资源，嵌套 pair 传播与不等价资源的异常,P02 已有跨 DLL 嵌套样本；small_vector 及安装消费者待复验
+core.md#Core 重构设计,CC01–CC21,M02,稳定拥有与擦除存储、借用 delegate、同步信号、字节预算和缓冲,CT01–22；P04 与旧信号重入已测，新的 owning callable 与预算待验
+core.md#模型与所有权,CV01–04,M03,13 类逻辑值与不可变共享，持有子值的复制与移动,VT01–20；需独立编译确认 Core 不依赖 Meta
+core.md#结构,CV05–09,M03,记录名、键种类、空身份序列及全局与局部标签,VT01–20；待验证身份唯一、规范排序及未知名称未驻留
+core.md#构建与相等,CV10–12,M03,发布后不可变、严格数值边界、同种 NaN 与有符号零的相等及哈希,VT01–20；待在临时资源销毁后读取结果
+core.md#Path / Patch / Diff,CV13–17,M03,严格路径及八种操作，补丁失败不改原树，逆补丁和确定性 diff 往返,VT01–20；待验证子树共享及身份序列重排
+core.md#边界及实现,CV18–20,M03/M05/M09,直接格式与逻辑 Value 等价，领域 Override 与 Rebase 归宿主,P07 与 M09 待验证具有身份的场景数据
+math.md#迁移补充,CMATH01–14,M02/M05/M09,GLM 别名、非均匀缩放、剪切及逻辑持久化,原矩阵和四元数格式有基线；GLM 布局与宿主转换待验
+execution-async-jobs.md#R08,EX01–07,M06,非拥有 executor、move-only 工作项、有界接纳及拒绝时所有权,EV01–05；旧 executor 按值接管任务，P08 待核对失败不消费
+execution-async-jobs.md#R08,EX08–10、EX15,M06,续体许可独立于普通队列，关闭后完成已接纳操作,P08 待覆盖满队列、清理续体与最终 drain
+execution-async-jobs.md#R08,EX11–14,M06,嵌套 TLS 恢复、timer 取消和 Web 单线程推进,EV01–05；待验证取消与到期竞争
+execution-async-jobs.md#R09,AS01–09,M07,惰性单消费者、挂起与恢复、深链 symmetric transfer,P09 待测未启动帧和消费后的帧析构
+execution-async-jobs.md#R09,AS10–17,M07,结构化取消、scope/join、一次外部完成与多等待者,P10 待测提前完成、注销和 producer 放弃
+execution-async-jobs.md#R09,AS18-R、AS21–31,M07,启动时绑定显式 runtime，关闭期间清理及跨 runtime 拒绝,AV07–12；待核对独立实例与外部生产者确认
+execution-async-jobs.md#R09,AS19-R,M07,await 返回值与异常，取消传播及显式 as_result,AV01–12；待验证业务 Result 与异步错误分别传递
+execution-async-jobs.md#R09,AS20,M07,帧的分配释放及模块代码寿命，超时后等待真实收尾,P09/P10 待核对取消期间仍在使用的外部缓冲
+execution-async-jobs.md#R10,JB01–05,M07,静态 DAG 构建拒绝无效边与循环，限制同一图并发运行,P11 待测重复边、自环和可变 callable 捕获
+execution-async-jobs.md#R10,JB06–10,M07,前驱结果可见、就绪队列、有限 worker pump,JV01、JV03；待验证已接纳图不受后续普通队列满的影响
+execution-async-jobs.md#R10,JB11–20,M07,运行中与未启动节点取消、终态收口和外部等待,JV02、JV06、JV07；待覆盖依赖后继和手动推进
+execution-async-jobs.md#R10,JB21–25,M07,共享或独立执行池、静态图、阻塞 wait 与显式 help 分离,P11 待验证帮助执行的重入边界和公平性
