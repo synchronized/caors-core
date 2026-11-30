@@ -61,7 +61,7 @@ migration-and-validation.md#v0.10,SDT01,M05,重复读取及乱序字段并区分
 migration-and-validation.md#v0.10,SDT02,M05,writer 单根、计数和重复项规则,用 value_writer 检查失败时无法取出部分结果
 migration-and-validation.md#v0.10,SDT03,M05,两种格式 profile 的完整逻辑值往返,P07 待补 64 位数、浮点、GUID、Binary、空身份序列和 Tag
 migration-and-validation.md#v0.10,SDT04,M05,格式信封与业务字段同名、未知字段策略,P07 待构造同名字段并分别验证 reject 与 ignore
-migration-and-validation.md#v0.10,SDT05,M05,输入及执行限制、长度溢出、UTF-8 及错误寿命,现有 MessagePack 限制测试可复用；新格式和执行预算独立验证
+migration-and-validation.md#v0.10,SDT05,M05,输入及执行限制、长度溢出、UTF-8 及错误寿命,tests/serialization/core/utf8_test.cpp 已覆盖旧格式字符串与字段名；新格式、执行预算与错误寿命待验
 migration-and-validation.md#v0.10,SDT06,M05,计划执行与 Codec 共用预算且无隐式编译,P06 待在执行期间检查无全局 context 或计划补编译
 migration-and-validation.md#v0.10,SET01,M05,不依赖 Native 类型的历史 Schema 导入与导出,P07 待测节点表链接、递归与无效引用
 migration-and-validation.md#v0.10,SET02,M05,Schema 的必填字段、Tag、枚举、Map、Sequence 和 opaque,待核对 opaque 的不完整验证状态
@@ -81,3 +81,53 @@ caors-meta-review-v0.01.md#R06 Review,MRV09,M04,按具体类型在最终 Owner �
 caors-meta-review-v0.01.md#R06 Review,MRV10,M04/M05,Serialization 单向依赖 Meta 和 Core Value,待以独立头编译验证 Meta 无反向持久化依赖
 caors-meta-review-v0.01.md#R06 Review,MRV11,M04/M08,跨库操作函数与 allocator 的代码寿命,P01/P02 已有子项；最终 Generation 与回调清理仍待验
 caors-meta-review-v0.01.md#R06 Review,MRV12,M00/M04/M09,对照宿主原文的旧契约覆盖,已固定 Gneiss 源码版本；逐条差异需与实现及 M09 实际链路核对
+caors-serialization-plan-v0.02.md#R07A,SA01,M05,独立授予 Native、反射、序列化与编辑资格,P06 待验证仅可反射的类型不能隐式持久化
+caors-serialization-plan-v0.02.md#R07A,SA02–03,M05,以类型安全 Metadata 注册记录与字段策略,待用独立编译检查 Meta 与序列化的依赖方向
+caors-serialization-plan-v0.02.md#R07A,SA04–05,M05,逐字段验证 explicit_only、all 和覆盖规则,待覆盖显式选中不可用字段时构建失败
+caors-serialization-plan-v0.02.md#R07A,SA06,M05,分别处理必需字段缺失、非必需缺失和 Null,需同时验证原地恢复和新构造的初值
+caors-serialization-plan-v0.02.md#R07A,SA07,M05,字段按稳定名称匹配，重命名时迁移持久路径,P07 待核对旧路径映射
+caors-serialization-plan-v0.02.md#R07A,SA08–09,M05,逐项验证十四种策略的逻辑表达,P06 待检查选定节点及其逻辑值
+caors-serialization-plan-v0.02.md#R07A,SA10–11,M05,显式策略、禁止策略和默认候选的优先级,待验证候选歧义与选中策略失败均不回退
+caors-serialization-plan-v0.02.md#R07A,SA12,M05,指针、借用视图和运行期句柄默认不可持久化,待逐类检查默认策略
+caors-serialization-plan-v0.02.md#R07A,SA13–14,M05,Plan 借用不可变集合，集合保活 Registry,P06 待检查最后一个集合释放之前的 Registry 寿命
+caors-serialization-plan-v0.02.md#R07A,SA15–16,M05,显式根与声明根只在构建期收集可达节点,待检查执行期无编译及未登记根处理
+caors-serialization-plan-v0.02.md#R07A,SA17,M05,递归占位、结构递归与纯表示循环,待验证合法共享链接及非法循环诊断
+caors-serialization-plan-v0.02.md#R07A,SA18–19,M05,四种操作独立判定根资格,待分别构建仅捕获与要求替换的根
+caors-serialization-plan-v0.02.md#R07A,SA20,M05,节点缓存选定字段、绑定、子计划与构造操作,P06 待检查执行时不重复选择策略
+caors-serialization-plan-v0.02.md#R07A,SA21,M05,拒绝跨 Registry 上下文的类型,待使用两代 Registry 交叉查询
+caors-serialization-plan-v0.02.md#R07A,SA22,M05,三态 nullability 与透明 Optional 的内部约束,待验证不可区分的嵌套空值在构建期被拒绝
+caors-serialization-plan-v0.02.md#R07A,SA23,M05,Key 原生等价关系、确定性排序与 Set 的 Null 值,待覆盖键转换冲突与错误 Set 值
+caors-serialization-plan-v0.02.md#R07A,SA24,M05,格式独立计划可直接读写,P07 待以同一计划驱动不同后端
+caors-serialization-plan-v0.02.md#R07A,SA25,M05,新环境构建成功后发布，失败保留旧环境,待注入构建失败并从旧环境再次读取
+caors-serialization-plan-v0.02.md#R07A,SA26,M05,区别持久化类型和根，合并重复根操作要求,待分别检查显式与声明根
+caors-serialization-plan-v0.02.md#R07A,SA27,M05,按类型、ID 或 GUID 查询稳定的可达节点,待验证缺失返回无效及跨上下文拒绝
+caors-serialization-plan-v0.02.md#R07A,SA28,M05,按计划执行，缓存只在所属集合存活期间有效,依 SD54–55 待验证切换代际后重新查询及实际安装资格
+caors-serialization-execution-v0.01.md#R07B,SB01–02,M05,四种执行入口按计划分别交付结果,P06 待验证借用和返回值契约
+caors-serialization-execution-v0.01.md#R07B,SB03–04,M05,优先常量借用捕获全部选中字段,待验证 Getter 失败不回退且不交付部分记录
+caors-serialization-execution-v0.01.md#R07B,SB05–06,M05,构造失败回收候选，原地恢复保持根地址,待对账候选析构并核对成功恢复的根地址
+caors-serialization-execution-v0.01.md#R07B,SB07–08,M05,恢复前检查记录形状、字段身份及必需项,待验证缺失可选字段保留初值或现值
+caors-serialization-execution-v0.01.md#R07B,SB09–10,M05,按借用、Setter 和候选选择恢复路径,待验证部分 Setter 写回保留未给出的字段
+caors-serialization-execution-v0.01.md#R07B,SB11–12,M05,替换前先构造候选并检查安装条件,待验证不等价 allocator 与失败安装
+caors-serialization-execution-v0.01.md#R07B,SB13–14,M05,序列完整恢复并保留目标资源与逻辑顺序,待验证固定长度、重复身份及 nil 身份
+caors-serialization-execution-v0.01.md#R07B,SB15,M05,Map 与 Set 整体恢复并验证键等价,待验证原生等价冲突及 Set 非 Null 值
+caors-serialization-execution-v0.01.md#R07B,SB16–17,M05,按 Null 和稳定标签恢复 Optional 与 Variant,待验证未知标签与 valueless 状态
+caors-serialization-execution-v0.01.md#R07B,SB18,M05,直接在候选 Owner 中构造实际派生对象,P04 有地址基线；与 P06 联合核对失败析构
+caors-serialization-execution-v0.01.md#R07B,SB19–20,M05,表示整体构造，身份引用读写 GUID,待验证身份引用的读入不触发加载
+caors-serialization-execution-v0.01.md#R07B,SB21–22,M05,执行状态传播 scratch 和结果资源,待回收 scratch 后访问正式结果
+caors-serialization-execution-v0.01.md#R07B,SB23–24,M05,显式选择驻留与未知字段策略,待验证 existing_only 及 reject、ignore
+caors-serialization-execution-v0.01.md#R07B,SB25,M05,Value Patch 后由领域选择如何同步原生对象,待以显式恢复路径验证变化
+caors-serialization-execution-v0.01.md#R07B,SB26–27,M05,错误拥有路径和消息，执行受各项预算限制,SDT05 已有旧格式输入子项；执行预算与错误寿命待验
+caors-serialization-execution-v0.01.md#R07B,SB28,M05,执行期间不自动完成业务激活,待使用带外部副作用的模型核对调用记录
+caors-serialization-codec-v0.01.md#R07C,SC01–03,M05,表达和构造策略独立，支持原生默认构造,P06 待验证无已注册构造函数时的默认资格
+caors-serialization-codec-v0.01.md#R07C,SC04–06,M05,构造参数有序绑定当前记录的直接字段,待验证局部索引、参数模式及剩余字段表
+caors-serialization-codec-v0.01.md#R07C,SC07–09,M05,构造必需字段只消费一次，限制借用参数类型,待核对消费计数及被拒绝的形参
+caors-serialization-codec-v0.01.md#R07C,SC10–11,M05,Factory 绑定支持值和可安装的 Result,待验证不可移动结果的安装资格
+caors-serialization-codec-v0.01.md#R07C,SC12–13,M05,受控 slot 在最终位置构造一次,待验证重复构造拒绝及失败后的析构次数
+caors-serialization-codec-v0.01.md#R07C,SC14–16,M05,区分原生表示转换与逻辑 Codec,P07 待对照直接格式与 Value adapter
+caors-serialization-codec-v0.01.md#R07C,SC17–18,M05,显式 Codec 分别声明读写和恢复资格,待构建只写 Codec 并验证各操作
+caors-serialization-codec-v0.01.md#R07C,SC19–21,M05,声明子计划、Schema 与引用扫描语义,待覆盖 opaque、显式依赖及 GUID 普通字段
+caors-serialization-codec-v0.01.md#R07C,SC22,M05,构造绑定唯一，冲突失败且不回退,待检查仅捕获计划无需构造
+serialization.md#专题 04,SP01–09,M05,节点稳定拥有、占位递归及冻结前检查策略和链接,SPT01 待验证扩容后的链接与表示循环拒绝
+serialization.md#专题 04,SP10–20,M05,构造种类与策略一致、参数缓存及剩余字段,SPT01 待验证已消费字段不重复恢复以及四种操作各自资格
+migration-and-validation.md#v0.10,MRT01,M04,Record vector 扩容时 proxy 索引有效、冻结后指针稳定及继承 cast path,P03 待同时验证索引与多继承转换
+migration-and-validation.md#v0.10,SPT01,M05,递归计划预留与共享子节点、拒绝表示循环并核对构造绑定索引,P06 待验证冻结后的子链接与字段索引

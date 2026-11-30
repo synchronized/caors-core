@@ -23,8 +23,10 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 已逐项接入，并区分可复用的旧测试和新契约缺口。其他专题仍需逐项接入。
 
 Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档的测试族保留来源文档
-及范围；原文未逐号定义的场景仍按组追踪。格式、Schema 和迁移表内单列的 SDT、SET、SFT
-共 12 项已按编号对应 M05 的验收任务。
+及范围；原文未逐号定义的场景仍按组追踪。v0.10 验收表的 14 项均已按来源和编号接入，
+其中 MRT01 对应 M04，SPT01 和 SDT、SET、SFT 对应 M05。MRT01 与早期 Meta Registry
+专题的 MRT01–18 保留各自来源。追踪表另按设计分组覆盖 SA01–28、SB01–28、SC01–22
+和 SP01–20，各组均已与[序列化设计](../plans/foundation/serialization.md)核对。
 
 [旧计划去向表](foundation-m00-historical-plans.csv)与 `git ls-tree --name-only ee680d5e:docs/plans`
 核对，覆盖除目录索引外的全部 46 份计划。去向用于查找迁移任务，原计划中的历史结果和延期状态保留。
@@ -59,7 +61,14 @@ Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档�
 两种配置均命中上述 748 条边，额外一条是生成头 `caors/version.h` 包含 `caors/export.h`。
 先前标记为待解析的 `plugin_binary.h` 依赖也定位到该生成头。两个包含环在这两种配置下都存在。
 Web 另用 Emscripten 5.0.6 的 `em++ -std=c++20 -fexceptions -DCAORS_STATIC_DEFINE -E -dI`
-复查同一组基线入口，得到相同的 229 个头和 749 条边。Linux 和独立入口的条件组合仍待核实。
+复查同一组基线入口，得到相同的 229 个头和 749 条边。
+
+Linux x64 使用 Clang 的 `x86_64-linux-gnu` 目标，配合 Debian bookworm 的 glibc 2.36
+与 libstdc++ 12.2 头文件，复查共享和静态两种配置。随后在 Windows x64、Linux x64
+各自的共享与静态配置，以及 Emscripten 单线程静态配置下，对每个基线头及生成的版本头
+分别执行 C++20 预处理。五种配置各检查 229 个独立入口，分别合并直接包含边并逐对比较，
+均得到相同的 749 条边。此项只检查这五种配置中的 CAORS 头文件依赖。Linux 原生构建与
+运行证据另见下文。
 
 597 项均已给出文件级迁移方向和批次。`REMOVE` 表示迁移完成后的删除方向，
 尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
@@ -373,6 +382,12 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 
 ### Windows 常规矩阵
 
+`7273d5c9` 补充 SDT05 的旧格式 UTF-8 回归。修复前 MSVC 的序列化核心测试出现 7 个
+失败断言。修复后，JSON 直接读取与 DOM 解析、MessagePack 解码、两种 writer 及
+MessagePack DOM 编码均覆盖非法字节；还验证了合法码点边界、字段写入失败后重试和失败
+缓冲区的资源释放。本机 MSVC 与 clang-cl 共享 Debug 全套 CTest 各 86/86 通过。
+新逻辑格式、执行预算和错误路径寿命仍按 SDT05 跟踪。
+
 `ead2661c` 的 MSVC Release 在编译 P04 测试时报告 C4702：
 测试类型的复制构造始终抛出，使通用复制回调的成功返回不可达。
 提交 `5f6448a4` 改为可控制失败的复制构造，先检查异常回滚，再检查同一源对象成功重试。
@@ -388,7 +403,7 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 
 ## 尚未完成与恢复条件
 
-逐 API 分类、完整需求到实现/测试覆盖表、预处理后的 include 依赖分析、
+逐 API 迁移条件、完整需求到实现/测试覆盖表、
 Object/Plugin 跨模块调用点的逐 API 迁移条件及 P0 原型尚未全部核实，继续阻塞 M00 出口和依赖批次启动。
 已记录[驻留名称查询的同机基准](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)。
 完整性能基线、TSan/LSan 专项及重构后的安装消费仍需独立证据；已有平台结果对应上文列出的提交。
