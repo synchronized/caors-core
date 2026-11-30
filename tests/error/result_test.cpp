@@ -2,15 +2,13 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/error.h"
-#include "caors/meta.h"
-#include "caors/object.h"
-#include "caors/meta.h"
 #include "caors/result.h"
 
 #include <catch2/catch_all.hpp>
 
+#include <memory>
 #include <string>
-#include <system_error>
+#include <utility>
 
 TEST_CASE("result - carries value or error status", "[error]") {
   caors::result<int> ok = caors::ok(42);
@@ -18,7 +16,6 @@ TEST_CASE("result - carries value or error status", "[error]") {
   CHECK(ok.succeeded());
   CHECK_FALSE(ok.failed());
   CHECK(ok.has_value());
-  CHECK_FALSE(ok.error());
   CHECK(*ok == 42);
   CHECK(ok.value_or(7) == 42);
 
@@ -44,11 +41,27 @@ TEST_CASE("result - provides pointer-like value access", "[error]") {
   CHECK(moved == "caors");
 }
 
+TEST_CASE("result - value_or moves only the selected pointer", "[error]") {
+  auto value = caors::ok(std::make_unique<int>(42));
+  auto fallback = std::make_unique<int>(7);
+  const int* original = value->get();
+  const int* alternative = fallback.get();
+
+  const auto selected = std::move(value).value_or(std::move(fallback));
+  CHECK(selected.get() == original);
+  CHECK(fallback.get() == alternative);
+
+  auto failed = caors::fail<std::unique_ptr<int>>(
+      caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  const auto recovered = std::move(failed).value_or(std::move(fallback));
+  CHECK(recovered.get() == alternative);
+  CHECK_FALSE(fallback);
+}
+
 TEST_CASE("result - supports void result helpers", "[error]") {
   caors::result<void> ok = caors::ok();
   CHECK(ok);
   CHECK(ok.has_value());
-  CHECK_FALSE(ok.error());
 
   caors::result<void> failed =
       caors::fail(caors::error{caors::error_domain::core, caors::errc::unsupported});

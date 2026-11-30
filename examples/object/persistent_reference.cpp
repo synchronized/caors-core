@@ -70,13 +70,13 @@ int main() {
   }
 
   party_slot decoded{};
-  if (caors::read_json_from(context, decoded, json.value)) {
+  if (caors::read_json_from(context, decoded, *json)) {
     return 1;
   }
 
   std::cout << "runtime object id: " << player->id().value() << '\n';
   std::cout << "persistent guid: " << player_guid.string() << '\n';
-  std::cout << "serialized slot: " << json.value << '\n';
+  std::cout << "serialized slot: " << *json << '\n';
   std::cout << "decoded matched: " << (decoded.leader.get() == player) << '\n';
 
   manager.destroy(player);

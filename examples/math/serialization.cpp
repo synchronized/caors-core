@@ -58,14 +58,16 @@ int main() {
 
   const caors::serialization::serialization_text_result text =
       caors::serialization::to_text(config);
-  if (!check(text.status, "serialize camera_config")) {
+  if (!text) {
+    std::cerr << "serialize camera_config failed: " << static_cast<int>(text.error().value())
+              << '\n';
     return 1;
   }
 
-  std::cout << text.value << "\n";
+  std::cout << *text << "\n";
 
   camera_config decoded{};
-  if (!check(caors::read_json_from(decoded, text.value), "deserialize camera_config")) {
+  if (!check(caors::read_json_from(decoded, *text), "deserialize camera_config")) {
     return 1;
   }
 
