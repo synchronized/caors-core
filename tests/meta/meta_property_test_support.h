@@ -342,7 +342,6 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
   }
 
   FAIL("unknown test type name");
-  return caors::type_id::invalid();
 }
 
 [[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {

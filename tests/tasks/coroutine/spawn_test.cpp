@@ -9,6 +9,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <exception>
 #include <memory>
 #include <stdexcept>
 #include <thread>
@@ -35,8 +36,10 @@ caors::tasks::async_operation switch_and_succeed(caors::tasks::executor target,
 }
 
 #if CAORS_HAS_EXCEPTIONS
-caors::tasks::async_operation throw_failure() {
-  throw std::runtime_error{"coroutine 失败"};
+caors::tasks::async_operation finish_with_exception(std::exception_ptr failure) {
+  if (failure) {
+    std::rethrow_exception(failure);
+  }
   co_return caors::error{};
 }
 #endif
@@ -127,10 +130,11 @@ TEST_CASE("tasks - discarded spawn fails request and destroys frame", "[tasks][c
 }
 
 #if CAORS_HAS_EXCEPTIONS
-TEST_CASE("tasks - spawn converts unhandled exception to backend failure",
-          "[tasks][coroutine]") {
+TEST_CASE("tasks - spawn converts unhandled exception to backend failure", "[tasks][coroutine]") {
   caors::tasks::executor executor = caors::tasks::inline_executor();
-  caors::tasks::request request = caors::tasks::spawn(executor, throw_failure());
+  caors::tasks::request request = caors::tasks::spawn(
+      executor,
+      finish_with_exception(std::make_exception_ptr(std::runtime_error{"coroutine 失败"})));
 
   CHECK(request.failed());
   CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::backend_failure});

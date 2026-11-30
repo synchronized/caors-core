@@ -86,24 +86,24 @@ template <typename Container>
       (void)resource;
       values.resize(size);
       return true;
-    }
+    } else {
+      if (resource == nullptr) {
+        values.resize(size);
+        return true;
+      }
 
-    if (resource == nullptr) {
-      values.resize(size);
+      const std::size_t original_size = values.size();
+      while (values.size() < size) {
+        if (!emplace_default_with_resource<element_type>(resource, [&values](auto&&... args) {
+              values.emplace_back(std::forward<decltype(args)>(args)...);
+            })) {
+          values.resize(original_size);
+          return false;
+        }
+      }
+
       return true;
     }
-
-    const std::size_t original_size = values.size();
-    while (values.size() < size) {
-      if (!emplace_default_with_resource<element_type>(resource, [&values](auto&&... args) {
-            values.emplace_back(std::forward<decltype(args)>(args)...);
-          })) {
-        values.resize(original_size);
-        return false;
-      }
-    }
-
-    return true;
   }
 }
 
@@ -467,31 +467,32 @@ template <typename T, typename Allocator> struct sequence_traits<std::forward_li
         (void)resource;
         values.resize(size);
         return true;
-      }
+      } else {
+        if (resource == nullptr) {
+          values.resize(size);
+          return true;
+        }
 
-      if (resource == nullptr) {
-        values.resize(size);
+        auto before_end = values.before_begin();
+        for (auto current = values.begin(); current != values.end(); ++current) {
+          ++before_end;
+        }
+
+        std::size_t appended = current_size;
+        while (appended < size) {
+          if (!detail::emplace_default_with_resource<element_type>(
+                  resource, [&values, &before_end](auto&&... args) {
+                    before_end =
+                        values.emplace_after(before_end, std::forward<decltype(args)>(args)...);
+                  })) {
+            detail::trim_forward_list(values, current_size);
+            return false;
+          }
+          ++appended;
+        }
+
         return true;
       }
-
-      auto before_end = values.before_begin();
-      for (auto current = values.begin(); current != values.end(); ++current) {
-        ++before_end;
-      }
-
-      std::size_t appended = current_size;
-      while (appended < size) {
-        if (!detail::emplace_default_with_resource<element_type>(resource, [&values, &before_end](
-                                                                               auto&&... args) {
-              before_end = values.emplace_after(before_end, std::forward<decltype(args)>(args)...);
-            })) {
-          detail::trim_forward_list(values, current_size);
-          return false;
-        }
-        ++appended;
-      }
-
-      return true;
     }
   }
 
