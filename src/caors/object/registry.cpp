@@ -4,7 +4,7 @@
 #include "caors/object/registry.h"
 
 #include "caors/meta/capability_traits.h"
-#include "caors/registration.h"
+#include "caors/object/registration.h"
 
 namespace caors::objects {
 namespace {
@@ -19,7 +19,7 @@ namespace detail {
 
 error ensure_object_base_registered(meta::registry& registry) {
   meta::context context{registry};
-  const error status = registration::type_<object>(context, object::static_type_name()).commit();
+  const error status = object_type<object>(context, object::static_type_name()).commit();
   return status.value() == errc::duplicate_id ? error{} : status;
 }
 

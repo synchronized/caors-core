@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_object_weak_ref_test.cpp
 
+#include "caors/object/registration.h"
 #include "serialization_test_support.h"
 
 #include "caors/object.h"
@@ -34,7 +35,7 @@ struct object_weak_ref_actor {
 };
 
 void require_weak_object_ref_target_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<weak_object_ref_target>()
+  REQUIRE(registration_result_ok(caors::objects::object_type<weak_object_ref_target>()
                                      .meta()
                                      .property("value", &weak_object_ref_target::value)
                                      .serialization()

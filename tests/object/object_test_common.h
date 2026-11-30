@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/object/registration.h"
 #include "caors/object.h"
 #include "caors/registration.h"
 
@@ -187,7 +188,7 @@ constexpr caors::object_guid test_object_guid_b{caors::guid::from_bytes(
 template <typename T>
 [[nodiscard]] caors::error
 register_object_test_type(caors::type_id parent_id = caors::type_id::invalid()) {
-  auto builder = caors::registration::type_<T>();
+  auto builder = caors::objects::object_type<T>();
   if (parent_id) {
     builder.parent(parent_id);
   }
@@ -199,7 +200,7 @@ template <typename T>
 [[nodiscard]] caors::error
 register_object_test_type(std::string_view name,
                           caors::type_id parent_id = caors::type_id::invalid()) {
-  auto builder = caors::registration::type_<T>(name);
+  auto builder = caors::objects::object_type<T>(name);
   if (parent_id) {
     builder.parent(parent_id);
   }

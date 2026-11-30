@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/object/registration.h"
 #include "caors/meta.h"
 #include "caors/object.h"
 #include "caors/registration.h"
@@ -78,7 +79,7 @@ TEST_CASE("object - pointer and handle expose public capability facades", "[obje
 }
 
 TEST_CASE("object - factory facade is exposed as object capability", "[object]") {
-  REQUIRE(caors::registration::type_<capability_registered_object>(
+  REQUIRE(caors::objects::object_type<capability_registered_object>(
               capability_registered_object::object_type_name)
               .commit()
               .succeeded());

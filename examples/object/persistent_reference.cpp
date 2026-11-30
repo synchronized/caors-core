@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/object/registration.h"
 #include "caors/meta.h"
 #include "caors/object.h"
 #include "caors/object/serialization.h"
@@ -25,11 +26,11 @@ struct party_slot {
 };
 
 int main() {
-  if (caors::registration::type_<persistent_actor>().commit()) {
+  if (caors::objects::object_type<persistent_actor>().commit()) {
     return 1;
   }
 
-  if (caors::registration::type_<persistent_player>().commit()) {
+  if (caors::objects::object_type<persistent_player>().commit()) {
     return 1;
   }
 

@@ -3,6 +3,7 @@
 
 // 原测试文件：object_registry_direct_creation_supports_constructor_arguments_test.cpp
 
+#include "caors/object/registration.h"
 #include "object_test_common.h"
 
 using namespace caors::tests::object;
@@ -136,7 +137,7 @@ TEST_CASE("object - registry reports duplicate type guid", "[object]") {
 using namespace caors::tests::object;
 
 TEST_CASE("object - registry reports registration errors", "[object]") {
-  CHECK(caors::rethrow_as(caors::registration::type_<error_actor>(error_actor::object_type_name)
+  CHECK(caors::rethrow_as(caors::objects::object_type<error_actor>(error_actor::object_type_name)
                               .parent(caors::type_id{std::numeric_limits<std::uint64_t>::max()})
                               .commit(),
                           caors::error_domain::object) ==

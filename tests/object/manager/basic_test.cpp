@@ -3,6 +3,7 @@
 
 // 原测试文件：object_manager_basic_manager_clear_releases_objects_and_invalidates_handles_test.cpp
 
+#include "caors/object/registration.h"
 #include "object_test_common.h"
 
 using namespace caors::tests::object;
@@ -147,7 +148,7 @@ TEST_CASE("object - manager can use explicit meta type context", "[object]") {
   caors::meta::registry registry;
   caors::meta::context context{registry};
 
-  REQUIRE(caors::registration::type_<local_context_managed_actor>(
+  REQUIRE(caors::objects::object_type<local_context_managed_actor>(
               context, local_context_managed_actor::object_type_name)
               .commit() == caors::error{});
 

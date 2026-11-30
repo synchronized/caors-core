@@ -11,7 +11,7 @@ CAORS 对象系统第一阶段只解决几件事：
 
 - 对象实例有运行期唯一标识。
 - 对象类型复用 `meta::type`，包含类型标识、名称、稳定 GUID、大小、对齐和父类型。
-- 对象类型通过 `registration::type_<T>()` 写入 `meta::registry`。
+- 对象类型通过 `objects::object_type<T>()` 写入 `meta::registry`。
 - 对象模块提供按类型创建和销毁默认构造对象的语义入口。
 - 对象创建和销毁可以接入 `memory_resource`。
 - 对象生命周期管理器可以持有实例、按 `object_id` 查找对象，并解析弱句柄和序列化引用。
@@ -420,7 +420,7 @@ public:
 
 `static_type_guid` 是可选静态成员。运行期临时对象可以不声明，`meta::type::guid()` 会保持 nil；可序列化、可反射或跨插件暴露的对象类型建议显式声明稳定 GUID。
 
-`static_type_id()` 返回 C++ 类型 id；对象类型尚未通过 `registration::type_<T>().commit()`
+`static_type_id()` 返回 C++ 类型 id；对象类型尚未通过 `objects::object_type<T>().commit()`
 注册时，`objects::find<T>()`、对象工厂、类型名、GUID 和父类型关系仍不可用。对象类型应在启动注册阶段
 一次性写入同一个 `meta::context` 对应的元数据注册表。
 
@@ -434,9 +434,8 @@ object.type_name(); // "game.player"
 
 ### 对象类型 API
 
-对象模块不维护独立 registry。对象类型通过 `registration::type_<T>()` 或
-`registration::type_<T>(context, name)` 注册到 `meta::registry`；只要 `T` 继承自
-`meta::object`，`commit()` 会自动写入对象工厂能力。注册后通过 `objects::find()`、
+显式包含 `caors/object/registration.h` 后，对象类型通过 `objects::object_type<T>()` 或
+`objects::object_type<T>(context, name)` 注册到 `meta::registry`。该适配器在校验或提交时准备对象基类和工厂能力。注册后通过 `objects::find()`、
 `objects::id()`、`objects::is_a()`、`objects::create()` 和 `objects::destroy()` 使用对象语义入口。
 无 context 重载使用 `meta::default_context()`；需要隔离注册表时显式传入同一个 `meta::context`。
 
@@ -447,15 +446,15 @@ object.type_name(); // "game.player"
 或其派生类型，不表示一定可默认构造。
 
 ```cpp
-if (caors::registration::type_<actor>().commit()) {
+if (caors::objects::object_type<actor>().commit()) {
   // 处理注册失败。
 }
 
-caors::error result = caors::registration::type_<player>().commit();
+caors::error result = caors::objects::object_type<player>().commit();
 ```
 
-无参 `registration::type_<T>()` 会读取 `T::object_type_name`。需要非常规显式覆盖类型名时，可以使用
-`registration::type_<T>("custom.name")`；常规对象类型不应重复传入 `T::object_type_name`。
+无参 `objects::object_type<T>()` 会读取 `T::object_type_name`。需要非常规显式覆盖类型名时，可以使用
+`objects::object_type<T>("custom.name")`；常规对象类型不应重复传入 `T::object_type_name`。
 
 注册后可以查询类型：
 
@@ -559,7 +558,7 @@ manager.destroy(instance);
 - `objects::ref<T>`：引用计数对象的强引用，只管理 `objects::make_ref<T>()` 创建的对象。
 - `objects::weak_ref<T>`：引用计数对象的弱引用，可通过 `lock()` 尝试提升为强引用。
 - `objects::make_ref<T>()`：接入 `memory_resource` 创建引用计数对象并返回强引用。
-- `registration::type_<T>()`：对象类型链式注册入口。
+- `objects::object_type<T>()`：对象类型链式注册入口。
 - `objects::id()` / `objects::find()` / `objects::is_a()`：对象类型查询入口；`objects::find()` 未命中时返回无效
   `meta::type`。
 - `objects::create<T>()` / `objects::destroy<T>()`：接入 `memory_resource` 的直接对象创建和销毁入口。

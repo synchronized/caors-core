@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/object/registration.h"
 #include "caors/adapters/stl.h"
 #include "caors/object.h"
 #include "caors/plugins/abi.h"
@@ -137,7 +138,7 @@ int32_t CAORS_PLUGIN_CALL initialize(void* data) {
           caors::plugins::find_registration_registry(&self.host, data);
       registry != nullptr) {
     caors::meta::context context{*registry};
-    if (caors::registration::type_<plugin_object>(context, plugin_object::object_type_name)
+    if (caors::objects::object_type<plugin_object>(context, plugin_object::object_type_name)
             .commit() ||
         caors::registration::enum_<plugin_enum>(context, "caors.test.plugin.enum")
             .value("value", plugin_enum::value)

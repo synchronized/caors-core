@@ -12,14 +12,11 @@
 #include "caors/meta/detail/static_type_record_model.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/method_registration.h"
-#include "caors/meta/object.h"
 #include "caors/meta/property.h"
 #include "caors/meta/proxy.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
-#include "caors/object/factory.h"
-#include "caors/object/registry.h"
 #include "caors/serialization/schema_query.h"
 #include "caors/serialization/schema_registration.h"
 #include "caors/traits/type_identity.h"
@@ -35,6 +32,8 @@ template <typename T> class meta_section;
 template <typename T> class serialization_section;
 
 namespace detail {
+
+struct object_type_initializer;
 
 template <typename Member> struct member_object_pointer_traits;
 
@@ -111,7 +110,7 @@ template <typename Child, typename Parent>
  * @brief 跨模块类型注册构建器。
  *
  * builder 在注册阶段持有独立的 `pending_type_record`，meta 属性/方法、serialization schema 和
- * object capability 都写入 pending 记录；`commit()` 校验成功后一次性发布为 registry 内的
+ * 显式能力都写入 pending 记录；`commit()` 校验成功后一次性发布为 registry 内的
  * `type_record`。
  */
 template <typename T> class type_builder {
@@ -208,6 +207,7 @@ public:
 private:
   friend class meta_section<T>;
   friend class serialization_section<T>;
+  friend struct detail::object_type_initializer;
 
   /** @brief 注册默认 factory。 */
   type_builder& register_factory() {
@@ -220,9 +220,9 @@ private:
       return status_;
     }
 
-    enable_object_if_needed();
-    if (status_) {
-      return status_;
+    if (auto prepare = std::exchange(prepare_, nullptr)) {
+      if (const error status = prepare(*registry_, pending_); status)
+        return status;
     }
 
     const meta::detail::type_record* fallback =
@@ -415,35 +415,6 @@ private:
               : error{error_domain::meta, errc::unsupported};
     }
     return *this;
-  }
-
-  void enable_object_if_needed() {
-    if constexpr (std::is_base_of_v<meta::object, value_type>) {
-      if (object_enabled_) {
-        return;
-      }
-
-      object_enabled_ = true;
-      using base_type = typename meta::detail::object_base_type_traits<value_type>::type;
-      if constexpr (!std::is_same_v<value_type, meta::object>) {
-        if (registry_ != nullptr) {
-          status_ = objects::detail::ensure_object_base_registered(*registry_);
-        }
-        if (!status_ && !pending_.parent_id() && registry_ != nullptr &&
-            registry_->template find_type<base_type>()) {
-          parent<base_type>();
-        }
-      }
-
-      const objects::detail::object_factory_ops* factory =
-          objects::detail::object_factory_ops_ptr_of<value_type>();
-      if (factory != nullptr &&
-          !pending_.contains_capability(
-              meta::capability_key_of<objects::detail::object_factory_ops>())) {
-        status_ = pending_.add_capability(
-            meta::capability_key_of<objects::detail::object_factory_ops>(), factory);
-      }
-    }
   }
 
   template <typename Member>
@@ -696,7 +667,7 @@ private:
   meta::type committed_type_{};
   serialization::type_schema serialization_schema_{};
   bool serialization_enabled_ = false;
-  bool object_enabled_ = false;
+  error (*prepare_)(meta::registry&, meta::detail::pending_type_record&) = nullptr;
   error status_{};
 };
 
@@ -898,9 +869,8 @@ template <typename T> [[nodiscard]] type_builder<T> type_(std::string_view name)
   return type_<T>(meta::default_context(), name);
 }
 
-/** @brief 使用对象静态身份声明的类型名创建跨模块注册构建器。 */
+/** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */
 template <typename T>
-  requires(std::is_base_of_v<meta::object, T>)
 [[nodiscard]] type_builder<T> type_() {
   return type_<T>(traits::type_identity<T>::name());
 }

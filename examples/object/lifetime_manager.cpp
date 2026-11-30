@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/object/registration.h"
 #include "caors/object.h"
 #include "caors/object/serialization.h"
 #include "caors/registration.h"
@@ -20,11 +21,11 @@ public:
 };
 
 int main() {
-  if (caors::registration::type_<managed_actor>().commit()) {
+  if (caors::objects::object_type<managed_actor>().commit()) {
     return 1;
   }
 
-  if (caors::registration::type_<managed_player>().commit()) {
+  if (caors::objects::object_type<managed_player>().commit()) {
     return 1;
   }
 

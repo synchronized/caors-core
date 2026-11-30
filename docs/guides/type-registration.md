@@ -7,16 +7,17 @@
 
 ## 公共 API
 
-一个类型如果要同时参与 meta、对象和序列化，推荐使用 `caors::registration::type_<T>(name)`
-作为跨模块聚合入口。它把类型名、属性、方法、序列化 schema 和对象能力集中到同一条注册链路，
-避免业务代码直接关心各模块 capability data 的挂载顺序。
+`caors::registration::type_<T>(name)` 将类型名、反射属性、方法和序列化 schema 收集到同一条注册链路。
+需要让旧对象管理器通过工厂创建实例时，使用 `caors::objects::object_type<T>(...)`，
+其返回的 builder 支持相同的属性、方法和序列化配置。
 
 当前公共注册入口如下：
 
 | 入口 | 用途 |
 | --- | --- |
-| `registration::type_<T>(name)` | 注册普通 C++ 类型，并在同一条 builder 链路中收集 meta、serialization、object 和 capability 数据。 |
-| `registration::type_<T>()` | 注册 `meta::object` 派生类型时读取 `T::object_type_name`，并自动写入对象能力。 |
+| `registration::type_<T>(name)` | 使用指定名称注册普通 C++ 类型，并收集 meta、serialization 和显式 capability 数据。 |
+| `registration::type_<T>()` | 使用 `traits::type_identity<T>::name()` 提供的名称进行普通注册。 |
+| `objects::object_type<T>(...)` | 显式包含 `caors/object/registration.h`，为旧对象管理器补齐已注册父类型和对象工厂。支持默认上下文、显式上下文或批次。 |
 | `registration::enum_<T>(name)` | 注册枚举类型和枚举项。 |
 | `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(name)(...)`。 |
 | `registration::batch(ctx)` / `registration::batch()` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
@@ -84,8 +85,9 @@ caors::error register_game_types(caors::meta::context& ctx) {
 `type_record` 不会再通过 `registration::type_<T>(name)` 或 `registration::enum_<T>(name)` 修改；重复提交
 同一个类型会返回 `errc::duplicate_id`，并保留已有注册数据。
 
-业务类型注册统一使用 `registration::type_<T>(name)`。object 和 serialization 不再提供独立公共
-builder；当 `T` 继承自 `meta::object` 时，`commit()` 会自动写入对象能力。序列化 schema 通过
+一般业务类型使用 `registration::type_<T>(name)`。仍通过旧 Object 工厂创建实例的调用方改用
+`objects::object_type<T>(context, name)`。批量注册时可用 `objects::object_type<T>(batch, name)`，
+沿用批次的校验、提交和错误报告。序列化 schema 通过
 `.serialization()` 写入，同一次 `commit()` 发布完整 `type_record`。显式序列化字段会在提交阶段绑定到
 已注册属性，未显式填写字段时会按当前属性列表生成默认 schema。`meta::init_registry()` 仍负责执行
 延迟注册函数并校验注册表。

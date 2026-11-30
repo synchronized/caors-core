@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/object/registration.h"
 #include "serialization_test_support.h"
 
 #include <string_view>
@@ -43,14 +44,14 @@ public:
 }
 
 inline void require_metadata() {
-  REQUIRE(object_result_ok(caors::registration::type_<actor>().serialization().commit()));
-  REQUIRE(object_result_ok(caors::registration::type_<player>()
+  REQUIRE(object_result_ok(caors::objects::object_type<actor>().serialization().commit()));
+  REQUIRE(object_result_ok(caors::objects::object_type<player>()
                                .meta()
                                .property("level", &player::level)
                                .property("name", &player::name)
                                .serialization()
                                .commit()));
-  REQUIRE(object_result_ok(caors::registration::type_<enemy>()
+  REQUIRE(object_result_ok(caors::objects::object_type<enemy>()
                                .meta()
                                .property("danger", &enemy::danger)
                                .serialization()

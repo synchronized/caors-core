@@ -8,7 +8,6 @@
 #include "caors/error.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/context.h"
-#include "caors/meta/object.h"
 #include "caors/meta/type_id.h"
 #include "caors/registration/enum_builder.h"
 #include "caors/registration/type_builder.h"
@@ -81,9 +80,8 @@ public:
     return result;
   }
 
-  /** @brief 追加使用对象静态身份名称的注册项。 */
+  /** @brief 追加使用类型身份名称的普通注册项。 */
   template <typename T>
-    requires(std::is_base_of_v<meta::object, T>)
   type_builder<T>& type_() {
     return type_<T>(traits::type_identity<T>::name());
   }

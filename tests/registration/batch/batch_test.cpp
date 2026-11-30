@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta.h"
 #include "caors/registration.h"
+
+#if defined(CAORS_OBJECT_FACTORY_H_) || defined(CAORS_OBJECT_REGISTRY_H_)
+#error "普通注册入口不能引入旧 Object 工厂或注册适配器"
+#endif
+
+#include "caors/meta.h"
 #include "caors/serialization.h"
 
 #include <catch2/catch_all.hpp>
