@@ -7,6 +7,7 @@ endif()
 
 add_library(caors_pmr_boundary_producer SHARED producer.cpp)
 target_compile_features(caors_pmr_boundary_producer PUBLIC cxx_std_20)
+caors_target_asan(caors_pmr_boundary_producer PUBLIC)
 target_compile_definitions(caors_pmr_boundary_producer PRIVATE CAORS_PMR_PROBE_BUILD)
 caors_target_compile_warnings(caors_pmr_boundary_producer)
 

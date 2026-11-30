@@ -7,6 +7,7 @@ endif()
 
 add_library(caors_identity_probe_runtime SHARED runtime.cpp)
 target_compile_features(caors_identity_probe_runtime PUBLIC cxx_std_20)
+caors_target_asan(caors_identity_probe_runtime PUBLIC)
 
 foreach(peer IN ITEMS a b)
   add_library(caors_identity_probe_${peer} SHARED peer.cpp)

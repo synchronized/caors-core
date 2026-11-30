@@ -84,6 +84,7 @@ set(
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(caors_warnings)
+include(caors_sanitizers)
 include(caors_verify_memory_domains)
 
 caors_verify_memory_domains()
