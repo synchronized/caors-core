@@ -21,6 +21,8 @@
 
 ## 测量记录
 
+- [Windows MSVC 原生身份登记表规模基线](2026-11-30-windows-msvc-native-identity.md)
+
 - [Windows MSVC 驻留名称查询基线](2026-11-30-windows-msvc-string-name.md)
 
 - [2026-10-20-windows-clang-provider-snapshot](2026-10-20-windows-clang-provider-snapshot.md)：Windows Release 三轮对比；固定 Linux 性能复验未完成。

@@ -12,6 +12,11 @@ CAORS 使用 `ctrack` 作为轻量 benchmark / profiling 工具，按需从锁�
 
 ## 构建和运行
 
+原生平台同时启用 `CAORS_BUILD_TESTING` 和 `CAORS_BUILD_BENCHMARKS` 时可构建
+`caors_identity_probe_benchmark`。从构建目录的 `tests/core/native_identity_boundary/`
+运行该程序，输出类型数、单次登记与查询的平均纳秒数。输入和测量范围见
+[P01 基线](../../benchmarks/results/2026-11-30-windows-msvc-native-identity.md)。
+
 benchmark 默认关闭，避免影响普通开发构建：
 
 ```sh

@@ -234,8 +234,15 @@ P01、P02 与 P04 的首项实测见下文。
 宿主仍须保活 Runtime 代码。MSVC x64 共享/静态 Debug 与 clang-cl 共享 Debug 的
 `caors.core.native_identity_exit` 通过，两种共享配置也通过宿主与两 DLL 的身份专项。
 
+提交 `73f4fdd9` 将原型的类型键和非空 GUID 分别索引。已有类型用借用文本查询，新条目的
+拥有型键与两个索引使用同一 PMR。测试逐次在新长键登记所经的每个资源分配点抛出异常，
+每次先核实已有 ID，再用另一个键和原 GUID 登记并取得连续 ID，最后以原键和空 GUID 重试。
+同键重复查询未触发资源分配。MSVC 共享 Debug、Release 及 clang-cl 共享 Debug 的
+身份边界与进程退出专项均通过。[规模基线](../../benchmarks/results/2026-11-30-windows-msvc-native-identity.md)
+给出 64、1024 和 8192 项时的首次登记和重复查询成本。
+
 M01 还需接入 CAORS Runtime 及实际 traits，确定内置类型与模板、ABI 标记来源，
-并验证正式运行时的退出顺序、跨平台和登记索引性能。显式键和布局相符本身无法证明类型满足 ODR。
+并验证正式运行时的退出顺序、跨平台和并发查询开销。显式键和布局相符本身无法证明类型满足 ODR。
 
 ### P04 稳定对象与类型擦除存储
 
