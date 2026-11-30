@@ -732,23 +732,16 @@ context.resolvers.external_refs.resolver = &resolver;
 该 resolver 只解析 manager 当前仍持有的对象。对象销毁后，同一个 `object_id` 会解析失败并返回
 `errc::not_found`。
 
-如果对象需要跨存档或跨运行期稳定引用，应让 manager 关联 `objects::object_index`，并使用持久
-resolver。该模式会把非空对象引用写成 GUID 字符串，空引用写成 `null`：
+跨存档引用由宿主管理。原有存档以 GUID 字符串表示目标，以 `null` 表示空引用。宿主可以用
+`std::optional<caors::guid>` 映射原字段，读回后在自己的对象表中查找 GUID。旧格式读取器还接受
+全零 GUID 表示空引用；再次写出时可将这种输入归一为 `std::nullopt`。查找、目标类型检查
+和对象寿命由宿主负责。[持久引用示例](../../examples/object/persistent_reference.cpp)读取旧存档，
+访问宿主持有的对象，并在删除目标后报告 `not_found`。
 
-```cpp
-caors::objects::object_index index;
-caors::objects::manager manager(index);
-
-player* instance = manager.create_with_guid<player>(persistent_guid);
-
-caors::objects::object_ref_resolver resolver = caors::objects::make_persistent_object_ref_resolver(manager);
-caors::serialization::context context{};
-context.resolvers.external_refs.resolver = &resolver;
-```
-
-持久 resolver 写出时通过 `manager.guid_of(instance->id())` 查找 `object_guid`，读入时通过
-`manager.find(object_guid)` 解析对象。对象销毁或 manager 清空后，对应 GUID 会从 index 解绑，
-再次读入该 GUID 会返回 `errc::not_found`。
+仍使用 `object_ptr<T>` 字段的宿主可以给上下文绑定自己的 `external_ref_resolver_ops`：
+选择 `external_ref_identity::guid`，在 encode 回调中映射到已绑定的 GUID，
+在 resolve 回调中校验引用域并返回存活对象的 `objects::object*` 基类地址。
+宿主表和回调需要在整个读写期间保持有效。
 
 失败策略：
 

@@ -1,45 +1,41 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/object/registration.h"
-#include "caors/meta.h"
-#include "caors/object.h"
-#include "caors/object/serialization.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
 
 #include <iostream>
+#include <optional>
 #include <string_view>
+#include <unordered_map>
 
-class persistent_actor : public caors::object_base<persistent_actor> {
-public:
-  static constexpr std::string_view object_type_name = "example.persistent_actor";
-};
+namespace {
 
-class persistent_player : public caors::object_base<persistent_player, persistent_actor> {
-public:
-  static constexpr std::string_view object_type_name = "example.persistent_player";
+struct player {
+  int score;
 };
 
 struct party_slot {
-  caors::object_ptr<persistent_player> leader{};
+  std::optional<caors::guid> leader{};
 };
 
+using roster = std::unordered_map<caors::guid, player, caors::guid_hash>;
+
+// 存档只保存身份，由读取该存档的宿主决定对象是否仍然存在。
+caors::result<const player*> resolve(const roster& players, const party_slot& slot) {
+  if (!slot.leader || !*slot.leader) {
+    return caors::ok(static_cast<const player*>(nullptr));
+  }
+  const auto found = players.find(*slot.leader);
+  if (found == players.end()) {
+    return caors::fail<const player*>({caors::error_domain::serialization, caors::errc::not_found});
+  }
+  return caors::ok(&found->second);
+}
+
+} // namespace
+
 int main() {
-  if (caors::objects::object_type<persistent_actor>().commit()) {
-    return 1;
-  }
-
-  if (caors::objects::object_type<persistent_player>().commit()) {
-    return 1;
-  }
-
-  if (caors::registration::type_<caors::object_ptr<persistent_player>>(
-          "caors.object_ptr<example.persistent_player>")
-          .commit()) {
-    return 1;
-  }
-
   if (caors::registration::type_<party_slot>("example.party_slot")
           .meta()
           .property("leader", &party_slot::leader)
@@ -48,41 +44,34 @@ int main() {
     return 1;
   }
 
-  const caors::object_guid player_guid{caors::guid::from_bytes(
-      caors::guid::byte_array{0x60, 0x13, 0x54, 0x9d, 0x91, 0xf7, 0x40, 0x9b, 0xb9, 0x2e, 0x10,
-                              0x3d, 0xf4, 0x2c, 0x0c, 0x6a})};
-
-  caors::objects::object_index index;
-  caors::objects::manager manager(index);
-
-  persistent_player* player = manager.create_with_guid<persistent_player>(player_guid);
-  if (player == nullptr) {
+  constexpr std::string_view saved = R"({"leader":"6013549d-91f7-409b-b92e-103df42c0c6a"})";
+  const auto id = caors::guid::parse("6013549d-91f7-409b-b92e-103df42c0c6a");
+  roster players;
+  if (!id) {
     return 1;
   }
-
-  const caors::objects::object_ref_resolver resolver =
-      caors::objects::make_persistent_object_ref_resolver(manager);
-  caors::serialization::context context{};
-  context.resolvers.external_refs.resolver = &resolver;
-
-  const party_slot slot{caors::object_ptr<persistent_player>{player}};
-  const caors::serialization::serialization_text_result json = caors::to_json(context, slot);
-  if (json.failed()) {
-    return 1;
-  }
-
+  const auto [entry, inserted] = players.emplace(*id, player{42});
   party_slot decoded{};
-  if (caors::read_json_from(context, decoded, *json)) {
+  if (!inserted || caors::read_json_from(decoded, saved)) {
     return 1;
   }
 
-  std::cout << "runtime object id: " << player->id().value() << '\n';
-  std::cout << "persistent guid: " << player_guid.string() << '\n';
-  std::cout << "serialized slot: " << *json << '\n';
-  std::cout << "decoded matched: " << (decoded.leader.get() == player) << '\n';
+  const auto leader = resolve(players, decoded);
+  const auto encoded = caors::to_json(decoded);
+  if (!leader || *leader != &entry->second || !encoded || std::string_view{*encoded} != saved) {
+    return 1;
+  }
+  std::cout << "serialized slot: " << *encoded << '\n';
+  std::cout << "leader score: " << (*leader)->score << '\n';
 
-  manager.destroy(player);
-  std::cout << "guid alive after destroy: " << (manager.find(player_guid) != nullptr) << '\n';
-
-  return 0;
+  players.erase(entry);
+  const auto missing = resolve(players, decoded);
+  if (missing || missing.error().value() != caors::errc::not_found) {
+    return 1;
+  }
+  if (caors::read_json_from(decoded, R"({"leader":null})")) {
+    return 1;
+  }
+  const auto empty = resolve(players, decoded);
+  return empty && *empty == nullptr ? 0 : 1;
 }

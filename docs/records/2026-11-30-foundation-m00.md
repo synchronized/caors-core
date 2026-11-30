@@ -387,6 +387,16 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 其中 `caors.plugins.protocol` 仍实际加载测试 DLL。安装消费工程包含 `caors/plugins.h`，
 在编译时检查两个旧头均不可见。全新安装和迁移安装前缀后各通过 5/5 项消费测试。
 
+### Object 持久 GUID 引用迁移
+
+在 `e2b2ce07` 运行旧持久引用示例，得到 `{"leader":"6013549d-91f7-409b-b92e-103df42c0c6a"}`。
+[新示例](../../examples/object/persistent_reference.cpp)使用普通反射字段和宿主对象表，读入该文本，
+找到对应玩家并写回相同内容；移除玩家后查找得到 `not_found`，空引用读回成功。
+旧指针字段的回归使用宿主提供的 GUID 回调，验证对象图中重复引用、空元素及失效目标。
+本批删除 `make_persistent_object_ref_resolver(manager)`。运行期整数 ID 适配和多态对象工厂另行迁移。
+Windows MSVC 共享 Debug 的 CTest 通过 85/85，clang-cl 共享 Debug 的
+`caors.serialization.object` 专项通过。两套工具链均实际运行新示例并成功退出。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：

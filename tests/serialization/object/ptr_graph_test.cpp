@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_object_ptr_graph_roundtrips_object_pointer_graphs_through_persistent_guids_test.cpp
 
+#include "persistent_target_table.h"
 #include "serialization_object_ptr_graph_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -22,15 +23,11 @@ TEST_CASE("serialization - roundtrips object pointer graphs through persistent g
   const std::string primary_guid_text = primary_guid.string();
   const std::string secondary_guid_text = secondary_guid.string();
 
-  caors::objects::object_index index;
-  caors::objects::manager manager(index);
-  object_ptr_target* primary = manager.create_with_guid<object_ptr_target>(primary_guid);
-  object_ptr_target* secondary = manager.create_with_guid<object_ptr_target>(secondary_guid);
-  REQUIRE(primary != nullptr);
-  REQUIRE(secondary != nullptr);
+  persistent_target_table targets;
+  object_ptr_target* primary = &targets[primary_guid];
+  object_ptr_target* secondary = &targets[secondary_guid];
 
-  const caors::objects::object_ref_resolver resolver =
-      caors::objects::make_persistent_object_ref_resolver(manager);
+  const auto resolver = persistent_target_resolver(targets);
   caors::serialization::context context{};
   context.resolvers.external_refs.resolver = &resolver;
 
@@ -49,7 +46,7 @@ TEST_CASE("serialization - roundtrips object pointer graphs through persistent g
   CHECK(std::string_view{json.value.data(), json.value.size()} == std::string_view{expected_json});
 
   object_ptr_graph_actor decoded{};
-  const caors::error result = caors::read_json_from(context, decoded, json.value);
+  const caors::error result = caors::read_json_from(context, decoded, expected_json);
   REQUIRE(result.succeeded());
   CHECK(decoded.primary.get() == primary);
   CHECK(decoded.secondary.get() == secondary);
@@ -58,7 +55,7 @@ TEST_CASE("serialization - roundtrips object pointer graphs through persistent g
   CHECK(decoded.related[1].get() == nullptr);
   CHECK(decoded.related[2].get() == decoded.primary.get());
 
-  REQUIRE(manager.destroy(secondary->id()));
+  REQUIRE(targets.erase(secondary_guid) == 1);
 
   object_ptr_graph_actor missing{};
   const caors::error missing_result = caors::read_json_from(context, missing, json.value);

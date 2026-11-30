@@ -86,29 +86,6 @@ template <typename T>
   return true;
 }
 
-[[nodiscard]] inline bool manager_object_to_persistent_ref(const void* instance, type_id type,
-                                                           serialization::external_ref& ref,
-                                                           void* user_data) noexcept {
-  ref = objects::make_object_external_ref(object_guid{}, type);
-  if (instance == nullptr) {
-    return true;
-  }
-
-  auto* manager = static_cast<objects::manager*>(user_data);
-  auto* object = static_cast<const objects::object*>(instance);
-  if (manager == nullptr || manager->find(object->id()) != object) {
-    return false;
-  }
-
-  const object_guid guid = manager->guid_of(object->id());
-  if (!guid) {
-    return false;
-  }
-
-  ref = objects::make_object_external_ref(guid, type);
-  return true;
-}
-
 [[nodiscard]] inline void* manager_object_ref_resolve(const serialization::external_ref& ref,
                                                       void* user_data) noexcept {
   if (ref.domain != objects::object_ref_domain()) {
@@ -431,17 +408,6 @@ template <typename T>
       &manager,
       serialization::external_ref_identity::integer,
       &detail::manager_object_to_runtime_ref,
-  }};
-}
-
-/** @brief 使用对象生命周期管理器和对象索引创建持久 GUID 形式的对象引用 resolver。 */
-[[nodiscard]] inline object_ref_resolver
-make_persistent_object_ref_resolver(objects::manager& manager) {
-  return object_ref_resolver{serialization::external_ref_resolver_ops{
-      &detail::manager_object_ref_resolve,
-      &manager,
-      serialization::external_ref_identity::guid,
-      &detail::manager_object_to_persistent_ref,
   }};
 }
 

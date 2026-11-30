@@ -564,9 +564,7 @@ manager.destroy(instance);
 - `objects::create<T>()` / `objects::destroy<T>()`：接入 `memory_resource` 的直接对象创建和销毁入口。
 - `objects::make_object_ref_resolver(objects::manager&)`：为对象引用序列化创建基于运行期
   `object_id` 的 manager resolver，并挂到 `serialization::context::resolvers.external_refs.resolver`。
-- `objects::make_persistent_object_ref_resolver(objects::manager&)`：为对象引用序列化创建基于
-  `object_guid` 的 manager resolver，需要 manager 关联 `object_index`，同样通过
-  `serialization::context::resolvers.external_refs.resolver` 接入。
+- 持久对象引用由宿主按 GUID 解析，迁移步骤见[对象引用序列化](serialization.md#object-pointers)。
 - `objects::make_object_factory(objects::manager&)`：返回对象语义的 `objects::object_polymorphic_factory`，
   为多态对象反序列化创建通用类型工厂，并挂到
   `serialization::context::resolvers.factories.polymorphic_factory`。

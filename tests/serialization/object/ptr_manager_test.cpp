@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_object_ptr_manager_serialization_object_manager_can_resolve_object_pointers_test.cpp
 
+#include "persistent_target_table.h"
 #include "serialization_object_ptr_manager_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -45,7 +46,7 @@ TEST_CASE("serialization - object manager can resolve object pointers", "[serial
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::object_ptr_manager;
-TEST_CASE("serialization - object manager can resolve persistent object guid references",
+TEST_CASE("serialization - host table resolves legacy persistent object guid references",
           "[serialization]") {
   require_object_ptr_actor_metadata();
 
@@ -54,13 +55,10 @@ TEST_CASE("serialization - object manager can resolve persistent object guid ref
                               0x3d, 0xf4, 0x2c, 0x0c, 0x6a})};
   const std::string target_guid_text = target_guid.string();
 
-  caors::objects::object_index index;
-  caors::objects::manager manager(index);
-  object_ptr_target* target = manager.create_with_guid<object_ptr_target>(target_guid);
-  REQUIRE(target != nullptr);
+  persistent_target_table targets;
+  object_ptr_target* target = &targets[target_guid];
 
-  const caors::objects::object_ref_resolver resolver =
-      caors::objects::make_persistent_object_ref_resolver(manager);
+  const auto resolver = persistent_target_resolver(targets);
   caors::serialization::context context{};
   context.resolvers.external_refs.resolver = &resolver;
   const object_ptr_actor actor{caors::object_ptr<object_ptr_target>{target}};
@@ -81,7 +79,7 @@ TEST_CASE("serialization - object manager can resolve persistent object guid ref
         std::string_view{target_guid_text});
 
   object_ptr_actor decoded{};
-  const caors::error result = caors::read_json_from(context, decoded, json.value);
+  const caors::error result = caors::read_json_from(context, decoded, expected_json);
   REQUIRE(result.succeeded());
   CHECK(decoded.target.get() == target);
 
@@ -90,7 +88,7 @@ TEST_CASE("serialization - object manager can resolve persistent object guid ref
   REQUIRE(null_result.succeeded());
   CHECK(cleared.target.get() == nullptr);
 
-  REQUIRE(manager.destroy(target->id()));
+  REQUIRE(targets.erase(target_guid) == 1);
 
   object_ptr_actor missing{};
   const caors::error missing_result = caors::read_json_from(context, missing, json.value);

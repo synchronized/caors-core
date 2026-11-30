@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除 `objects::make_persistent_object_ref_resolver(manager)`。持久对象引用可直接读为可空 GUID，由宿主解析。保留旧指针字段时，宿主可提供 GUID 映射回调。[迁移示例](examples/object/persistent_reference.cpp)
+
 - 移除插件清单解析、插件语义版本及依赖排序接口。宿主负责解释清单并确定库路径与加载顺序，见[插件集成](docs/guides/plugin-integration.md)。
 
 - 通用类型注册改为显式选择旧 Object 工厂。原先依赖自动对象注册的调用方需要包含 `caors/object/registration.h`，将注册入口替换为 `objects::object_type<T>(...)`。普通反射类型继续使用 `registration::type_<T>(...)`。
