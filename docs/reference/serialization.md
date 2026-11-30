@@ -607,6 +607,9 @@ migration、缺失字段宽松策略或未知字段保留/严格拒绝时，会�
 
 ### JSON
 
+JSON 字符串和字段名必须是有效 UTF-8。直接读取和 DOM 解析都检查原始字节与转义字符。
+向 `json_writer` 写入非法字符串或字段名会返回错误，调用者可以在同一位置重试。
+
 JSON 写出入口：
 
 ```cpp
@@ -653,6 +656,9 @@ caors::serialize(context, object, writer);
 ```
 
 ### MessagePack
+
+MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法文本会返回错误；
+`encode_messagepack` 失败时释放临时缓冲区，结果中的字节序列为空。
 
 MessagePack 后端不依赖第三方库。`messagepack_writer` 实现通用 `serialization::writer`，对象字段按
 序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。typed 便捷 API 复用与 JSON 相同的

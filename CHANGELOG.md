@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- JSON 和 MessagePack 在读写字符串或字段名时拒绝非法 UTF-8。MessagePack 编码失败会释放已写入的临时缓冲区。
+
 - `read_json_from` 在字段策略或迁移需要先构建 DOM 时使用上下文指定的结果内存资源。
   直接解析 JSON 时也可通过 `parse_json(text, options, result_resource)` 指定资源。
 

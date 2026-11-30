@@ -3,6 +3,7 @@
 
 #include "caors/serialization/operations.h"
 #include "detail/internal.h"
+#include "detail/utf8.h"
 
 #include <array>
 #include <charconv>
@@ -77,7 +78,7 @@ error serialization::json_writer::begin_field(const serialization::field_schema&
   }
 
   const core::string_name name = detail::serialized_field_name(field);
-  if (name.empty()) {
+  if (name.empty() || !detail::is_valid_utf8(name.view())) {
     return {error_domain::serialization, errc::invalid_field};
   }
 
@@ -265,6 +266,8 @@ error serialization::json_writer::write_f64(double value) {
 }
 
 error serialization::json_writer::write_string(std::string_view value) {
+  if (!detail::is_valid_utf8(value))
+    return {error_domain::serialization, errc::invalid_argument};
   error status = prepare_value();
   if (status) {
     return status;

@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/memory/tracking.h"
+#include "caors/serialization/operations.h"
+
+#include <catch2/catch_all.hpp>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+namespace {
+
+caors::serialization::byte_buffer fixstr(std::string_view bytes) {
+  auto result = caors::serialization::make_byte_buffer();
+  result.push_back(static_cast<std::byte>(0xA0U + bytes.size()));
+  for (const char byte : bytes)
+    result.push_back(static_cast<std::byte>(static_cast<unsigned char>(byte)));
+  return result;
+}
+
+} // namespace
+
+TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[serialization]") {
+  using namespace caors::serialization;
+  for (const std::string_view bytes :
+       {"\x80", "\xC0\xAF", "\xC2", "\xE0\x9F\x80", "\xED\xA0\x80", "\xF0\x8F\xBF\xBF",
+        "\xF4\x90\x80\x80", "\xF5\x80\x80\x80", "\xE2\x28\xA1"}) {
+    const std::string text = "\"" + std::string(bytes) + "\"";
+    CHECK(parse_json(text).failed());
+    json_reader direct{text};
+    caors::string decoded{"unchanged"};
+    CHECK(direct.read_string(decoded).failed());
+    CHECK(decoded == "unchanged");
+    CHECK(parse_messagepack(fixstr(bytes)).failed());
+    CHECK(encode_messagepack(caors::variant::from(bytes)).failed());
+
+    json_writer json;
+    CHECK(json.write_string(bytes).failed());
+    REQUIRE(json.write_string("ok").succeeded());
+    CHECK(json.text() == R"("ok")");
+    messagepack_writer packed;
+    CHECK(packed.write_string(bytes).failed());
+    REQUIRE(packed.write_string("ok").succeeded());
+    CHECK(packed.bytes() == fixstr("ok"));
+  }
+}
+
+TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary scalars",
+          "[serialization]") {
+  using namespace caors::serialization;
+  using namespace std::string_view_literals;
+  const auto bytes = "\0\x7F\xC2\x80\xDF\xBF\xE0\xA0\x80\xED\x9F\xBF"
+                     "\xEE\x80\x80\xEF\xBF\xBF\xF0\x90\x80\x80\xF4\x8F\xBF\xBF"sv;
+  json_writer json;
+  REQUIRE(json.write_string(bytes).succeeded());
+  const auto dom = parse_json(json.text());
+  REQUIRE(dom.succeeded());
+  CHECK(dom->as_string() == bytes);
+  caors::string decoded;
+  json_reader direct{json.text()};
+  REQUIRE(direct.read_string(decoded).succeeded());
+  CHECK(decoded == bytes);
+
+  const auto packed = encode_messagepack(caors::variant::from(bytes));
+  REQUIRE(packed.succeeded());
+  CHECK(*packed == fixstr(bytes));
+  const auto unpacked = parse_messagepack(*packed);
+  REQUIRE(unpacked.succeeded());
+  CHECK(unpacked->as_string() == bytes);
+}
+
+TEST_CASE("serialization - rejected text leaves the writer field available", "[serialization]") {
+  using namespace caors::serialization;
+  const std::string invalid_object = "{\"\x80\":null}";
+  CHECK(parse_json(invalid_object).failed());
+  json_reader reader{invalid_object};
+  CHECK(reader.begin_object({}).failed());
+  auto invalid_map = fixstr("\x80");
+  invalid_map.insert(invalid_map.begin(), std::byte{0x81});
+  invalid_map.push_back(std::byte{0xC0});
+  CHECK(parse_messagepack(invalid_map).failed());
+  json_writer json;
+  messagepack_writer packed;
+  field_schema field{};
+  for (writer* output : {static_cast<writer*>(&json), static_cast<writer*>(&packed)}) {
+    REQUIRE(output->begin_object({}).succeeded());
+    field.field_name = caors::string_name{"first"};
+    REQUIRE(output->begin_field(field).succeeded());
+    REQUIRE(output->write_null().succeeded());
+    REQUIRE(output->end_field().succeeded());
+    field.field_name = caors::string_name{"\x80"};
+    CHECK(output->begin_field(field).failed());
+    field.field_name = caors::string_name{"second"};
+    REQUIRE(output->begin_field(field).succeeded());
+    CHECK(output->write_string("\x80").failed());
+    REQUIRE(output->write_string("ok").succeeded());
+    REQUIRE(output->end_field().succeeded());
+    REQUIRE(output->end_object().succeeded());
+  }
+  CHECK(json.text() == R"({"first":null,"second":"ok"})");
+  const auto expected = parse_json(json.text());
+  REQUIRE(expected.succeeded());
+  const auto encoded = encode_messagepack(*expected);
+  REQUIRE(encoded.succeeded());
+  CHECK(packed.bytes() == *encoded);
+}
+
+TEST_CASE("serialization - failed MessagePack encoding releases the partial buffer",
+          "[serialization]") {
+  using namespace caors::serialization;
+  auto value = caors::variant::array({});
+  REQUIRE(value.push_back(caors::variant::from(std::string_view{"prefix"})));
+  REQUIRE(value.push_back(caors::variant::from(std::string_view{"\x80"})));
+  caors::tracking_resource resource;
+  caors::tracking_resource baseline;
+  {
+    // MSVC 调试迭代器会为空 vector 分配代理，按同配置的空缓冲区对账。
+    const auto empty = make_byte_buffer(&baseline);
+    const auto encoded = encode_messagepack(value, &resource);
+    REQUIRE(encoded.failed());
+    CHECK(encoded.value.empty());
+    CHECK(encoded.value.capacity() == empty.capacity());
+    CHECK(encoded.value.get_allocator().resource() == &resource);
+    CHECK(resource.statistics().peak_bytes_in_use > baseline.statistics().peak_bytes_in_use);
+    CHECK(resource.statistics().bytes_in_use == baseline.statistics().bytes_in_use);
+  }
+  CHECK(resource.statistics().bytes_in_use == 0);
+}

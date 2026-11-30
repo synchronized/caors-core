@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "internal.h"
+#include "utf8.h"
 
 #include <charconv>
 #include <cmath>
@@ -67,6 +68,8 @@ public:
     while (!eof()) {
       const char character = text_[position_++];
       if (character == '"') {
+        if (!is_valid_utf8(output))
+          return {error_domain::serialization, errc::invalid_argument};
         return {};
       }
 

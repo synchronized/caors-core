@@ -5,6 +5,7 @@
 
 #include "caors/core/string_name.h"
 #include "caors/memory/stack.h"
+#include "detail/utf8.h"
 
 #include <array>
 #include <bit>
@@ -95,6 +96,8 @@ error append_size(byte_buffer& output, std::size_t size, std::uint8_t fixed_mark
 }
 
 error append_string(byte_buffer& output, std::string_view value) {
+  if (!detail::is_valid_utf8(value))
+    return invalid_messagepack();
   if (value.size() <= 31U) {
     append_byte(output, static_cast<std::uint8_t>(0xA0U | value.size()));
   } else if (value.size() <= std::numeric_limits<std::uint8_t>::max()) {
@@ -231,8 +234,11 @@ private:
       return {invalid_messagepack(), {}};
     }
     const char* data = reinterpret_cast<const char*>(bytes_.data() + position_);
+    const std::string_view text{data, size};
+    if (!detail::is_valid_utf8(text))
+      return {invalid_messagepack(), {}};
     position_ += size;
-    return {{}, variant::from(std::string_view{data, size}, result_resource_)};
+    return {{}, variant::from(text, result_resource_)};
   }
 
   [[nodiscard]] bool valid_container_size(std::size_t size) const noexcept {
@@ -633,10 +639,11 @@ error messagepack_writer::begin_field(const field_schema& field) {
   if (current.kind != implementation::frame_kind::object || current.slot_open) {
     return invalid_messagepack();
   }
-  current.field_name = field.serialized_name.empty() ? field.field_name : field.serialized_name;
-  if (current.field_name.empty()) {
+  const auto name = field.serialized_name.empty() ? field.field_name : field.serialized_name;
+  if (name.empty() || !detail::is_valid_utf8(name.view())) {
     return invalid_messagepack();
   }
+  current.field_name = name;
   current.slot_open = true;
   current.slot_written = false;
   return {};
@@ -767,6 +774,8 @@ error messagepack_writer::write_f64(double value) {
 }
 
 error messagepack_writer::write_string(std::string_view value) {
+  if (!detail::is_valid_utf8(value))
+    return invalid_messagepack();
   return implementation_->accept_value(variant::from(value, implementation_->scratch_resource_));
 }
 
@@ -817,8 +826,9 @@ void messagepack_writer::reset() { implementation_->reset(); }
 
 byte_buffer_result encode_messagepack(const variant& value, memory_resource* result_resource) {
   byte_buffer bytes = make_byte_buffer(result_resource);
-  error status = append_value(bytes, value);
-  return {status, std::move(bytes)};
+  if (const error status = append_value(bytes, value); status)
+    return {status, make_byte_buffer(result_resource)};
+  return {{}, std::move(bytes)};
 }
 
 variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options) {

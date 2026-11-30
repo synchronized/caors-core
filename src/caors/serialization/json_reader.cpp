@@ -4,6 +4,7 @@
 #include "caors/serialization/json_reader.h"
 
 #include "detail/polymorphic.h"
+#include "detail/utf8.h"
 
 #include <charconv>
 #include <cmath>
@@ -85,7 +86,7 @@ public:
     while (!eof()) {
       const char character = text_[position_++];
       if (character == '"') {
-        return {};
+        return detail::is_valid_utf8(output) ? error{} : invalid_json();
       }
 
       if (character != '\\') {
