@@ -340,10 +340,10 @@ error variant_reader::read_polymorphic_type_guid(const serialization::context& c
 
   result<type_guid> parsed = detail::read_polymorphic_type_guid(*current, context);
   if (parsed.failed()) {
-    return parsed.status;
+    return parsed.error();
   }
 
-  value = parsed.value;
+  value = *parsed;
   return {};
 }
 

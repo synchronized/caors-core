@@ -96,10 +96,10 @@ result<meta::type> resolve_polymorphic_meta_type(type_id declared_base, const va
 
   result<type_guid> guid = read_polymorphic_type_guid(envelope, context);
   if (guid.failed()) {
-    return {guid.status, {}};
+    return {guid.error(), {}};
   }
 
-  return resolve_polymorphic_meta_type(context, declared_base, guid.value);
+  return resolve_polymorphic_meta_type(context, declared_base, *guid);
 }
 
 result<meta::type> resolve_polymorphic_meta_type(const serialization::context& context,

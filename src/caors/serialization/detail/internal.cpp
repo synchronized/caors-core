@@ -215,7 +215,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
     return value;
   }
 
-  return make_polymorphic_envelope(dynamic_type, std::move(value.value), context);
+  return make_polymorphic_envelope(dynamic_type, *std::move(value), context);
 }
 
 [[nodiscard]] error read_polymorphic_indirect_value(reader& reader,
@@ -235,21 +235,21 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   result<meta::type> dynamic_type =
       resolve_polymorphic_meta_type(context, indirect.get_value_type().id(), dynamic_guid);
   if (dynamic_type.failed()) {
-    return dynamic_type.status;
+    return dynamic_type.error();
   }
 
-  if (!dynamic_type.value) {
+  if (!*dynamic_type) {
     return {error_domain::serialization, errc::unsupported};
   }
 
   owned_constructed_value instance =
-      construct_polymorphic_value(dynamic_type.value, indirect, context);
+      construct_polymorphic_value(*dynamic_type, indirect, context);
   if (!instance.valid()) {
     return {error_domain::serialization, errc::unsupported};
   }
 
   const meta::type reflected_dynamic_type =
-      meta::find(context.effective_type_context(), dynamic_type.value.id());
+      meta::find(context.effective_type_context(), dynamic_type->id());
   if (!reflected_dynamic_type) {
     return {error_domain::serialization, errc::not_found};
   }
@@ -309,7 +309,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
         &destroy_polymorphic_constructed_value,
         resource,
     };
-    if (!indirect.set_value(dynamic_type.value.id(), instance.data(), set_context)) {
+    if (!indirect.set_value(dynamic_type->id(), instance.data(), set_context)) {
       memory::destroy(destroy_context, destroy_context->allocation_resource);
       return {error_domain::serialization, errc::invalid_field};
     }
@@ -318,7 +318,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
     return {};
   }
 
-  if (!indirect.set_value(dynamic_type.value.id(), instance.data())) {
+  if (!indirect.set_value(dynamic_type->id(), instance.data())) {
     return {error_domain::serialization, errc::invalid_field};
   }
 
@@ -426,7 +426,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   if (polymorphic.succeeded()) {
     return polymorphic;
   }
-  if (polymorphic.status.value() != errc::unsupported) {
+  if (polymorphic.error().value() != errc::unsupported) {
     return polymorphic;
   }
 
@@ -456,10 +456,10 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
 
   variant_result polymorphic = make_polymorphic_indirect_value(indirect, nested_context);
   if (polymorphic.succeeded()) {
-    return serialization::write_value_to(writer, polymorphic.value);
+    return serialization::write_value_to(writer, *polymorphic);
   }
-  if (polymorphic.status.value() != errc::unsupported) {
-    return polymorphic.status;
+  if (polymorphic.error().value() != errc::unsupported) {
+    return polymorphic.error();
   }
 
   const any_ref value = indirect.value_ref();

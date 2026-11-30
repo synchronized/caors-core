@@ -58,7 +58,7 @@ variant_result to_polymorphic_object_serialization_value(const serialization::co
     return value;
   }
 
-  return make_polymorphic_envelope(dynamic_type.guid(), dynamic_type.name(), std::move(value.value),
+  return make_polymorphic_envelope(dynamic_type.guid(), dynamic_type.name(), *std::move(value),
                                    context);
 }
 
@@ -66,10 +66,10 @@ error serialize_polymorphic_object(const serialization::context& context, type_i
                                    const meta::object& object, writer& writer) {
   variant_result value = to_polymorphic_object_serialization_value(context, declared_id, object);
   if (value.failed()) {
-    return value.status;
+    return value.error();
   }
 
-  return serialization::write_value_to(writer, value.value);
+  return serialization::write_value_to(writer, *value);
 }
 
 bool is_polymorphic_value(const serialization::context& context, const variant& value) noexcept {
@@ -81,10 +81,10 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
                                           const variant& value) {
   result<meta::type> dynamic_type = resolve_polymorphic_meta_type(declared_id, value, context);
   if (dynamic_type.failed()) {
-    return dynamic_type.status;
+    return dynamic_type.error();
   }
 
-  if (object.type_id() != dynamic_type.value.id()) {
+  if (object.type_id() != dynamic_type->id()) {
     return {error_domain::serialization, errc::invalid_type};
   }
 
@@ -96,7 +96,7 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
   detail::scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
   variant_reader reader{*stored_value, scratch_scope.resource()};
   const meta::type reflected_dynamic_type =
-      meta::find(context.effective_type_context(), dynamic_type.value.id());
+      meta::find(context.effective_type_context(), dynamic_type->id());
   if (!reflected_dynamic_type) {
     return {error_domain::serialization, errc::not_found};
   }
@@ -116,10 +116,10 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
   result<meta::type> dynamic_type =
       resolve_polymorphic_meta_type(context, declared_id, dynamic_guid);
   if (dynamic_type.failed()) {
-    return dynamic_type.status;
+    return dynamic_type.error();
   }
 
-  if (object.type_id() != dynamic_type.value.id()) {
+  if (object.type_id() != dynamic_type->id()) {
     return {error_domain::serialization, errc::invalid_type};
   }
 
@@ -129,7 +129,7 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
   }
 
   const meta::type reflected_dynamic_type =
-      meta::find(context.effective_type_context(), dynamic_type.value.id());
+      meta::find(context.effective_type_context(), dynamic_type->id());
   if (!reflected_dynamic_type) {
     (void)reader.end_polymorphic_value();
     return {error_domain::serialization, errc::not_found};
