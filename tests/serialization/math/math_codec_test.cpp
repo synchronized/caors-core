@@ -143,6 +143,9 @@ TEST_CASE("serialization - math codecs roundtrip registered object fields",
   actor.viewport = {{10.0F, 20.0F}, {800.0F, 600.0F}};
   actor.bounds = {{-1.0F, -2.0F, -3.0F}, {1.0F, 2.0F, 3.0F}};
   actor.transform = caors::math::mat4::identity();
+  actor.transform(0, 1) = 2.0F;
+  actor.transform(0, 3) = 7.0F;
+  actor.transform(2, 3) = -3.0F;
   actor.ray = {{0.0F, 1.0F, 2.0F}, {0.0F, 0.0F, -1.0F}};
   actor.sphere = {{1.0F, 2.0F, 3.0F}, 4.0F};
   actor.plane = {{0.0F, 1.0F, 0.0F}, 0.0F};
@@ -157,7 +160,8 @@ TEST_CASE("serialization - math codecs roundtrip registered object fields",
   CHECK(contains(output, R"("rotation":[0,0,0,1])"));
   CHECK(contains(output, R"("viewport":{"position":[10,20],"size":[800,600]})"));
   CHECK(contains(output, R"("bounds":{"min":[-1,-2,-3],"max":[1,2,3]})"));
-  CHECK(contains(output, R"("transform":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])"));
+  // 非对称矩阵能检测行列互换；单位矩阵无法区分两种编码。
+  CHECK(contains(output, R"("transform":[1,2,0,7,0,1,0,0,0,0,1,-3,0,0,0,1])"));
   CHECK(contains(output, R"("ray":{"origin":[0,1,2],"direction":[0,0,-1]})"));
   CHECK(contains(output, R"("sphere":{"center":[1,2,3],"radius":4})"));
   CHECK(contains(output, R"("plane":{"normal":[0,1,0],"distance":0})"));
