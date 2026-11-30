@@ -67,7 +67,7 @@ M00 为**实施中**，M01–M09 均未开始；表内验收项是要求，不�
 
 ## P0 原型门槛
 
-编号沿用[来源原型表](foundation/migration-and-validation.md)。P02 已执行 Windows MSVC 的标准 PMR 跨 DLL 子项，调试 STL 的分配失败边界见[M00 记录](../records/2026-11-30-foundation-m00.md)。其余原型待执行。
+编号沿用[来源原型表](foundation/migration-and-validation.md)。P02 已执行标准 PMR 跨 DLL 子项，P04 已执行稳定对象、内联及堆存储子项。工具链、失败边界及剩余验证见[M00 记录](../records/2026-11-30-foundation-m00.md)。其余原型待执行。
 每项必须提交最小代码、失败路径测试、工具链配置、观察结果与决策；仅“可编译”不足以解除门槛。
 
 | 编号 | 必须解决的问题 | 阻塞批次 |

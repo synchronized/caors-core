@@ -1,8 +1,8 @@
 来源,需求,实施批次,验收场景,当前证据与缺口
 caors-requirements-v0.02.md,CR01,M00/M08,父项目仅链接 caors::caors 并独立消费安装包,src/CMakeLists.txt 有目标别名；重构后安装消费待测
 caors-requirements-v0.02.md,CR02,M08,必需工具链完整构建及 Web 单线程执行,本机 MSVC 基线；新契约平台矩阵待测
-caors-requirements-v0.02.md,CR03,M01/M02/M04,不可复制对象的拥有及显式 clone，非法构造编译拒绝,P04 待执行
-caors-requirements-v0.02.md,CR04,M02/M04/M06/M07,对象移动后的借用、回调寿命和关闭时清理,P04/P08/P09/P10 待执行
+caors-requirements-v0.02.md,CR03,M01/M02/M04,不可复制对象的拥有及显式 clone，非法构造编译拒绝,P04 非复制对象与 clone 失败已验证；Meta 集成待测
+caors-requirements-v0.02.md,CR04,M02/M04/M06/M07,对象移动后的借用、回调寿命和关闭时清理,P04 原型验证移动地址与析构；借用协议及 P08–P10 待测
 caors-requirements-v0.02.md,CR05,M01/M02,跨 DLL 的 PMR 分配释放、嵌套资源、对齐与 Tag 等价,P02 标准 PMR 子项见 M00 记录；CAORS 固定资源和 Tag 未实现
 caors-requirements-v0.02.md,CR06,M01/M04,跨 DLL 身份一致、冲突诊断和 GUID 持久化,tests/meta/plugin_identity 为旧契约；P01 待执行
 caors-requirements-v0.02.md,CR07,M04,freeze 后的稳定地址、方法调用和跨 DLL Capability,P03/P05 待执行
