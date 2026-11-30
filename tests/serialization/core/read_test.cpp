@@ -208,6 +208,41 @@ TEST_CASE("serialization - json reader deserializes unordered fields directly", 
   CHECK(actor.name == "Ada");
 }
 
+TEST_CASE("serialization - json DOM retains its result resource in nested values",
+          "[serialization]") {
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  {
+    const auto parsed = caors::serialization::parse_json(R"({"items":["Alice"]})", {}, &tracking);
+    REQUIRE(parsed.succeeded());
+    CHECK(parsed->resource() == &tracking);
+    const auto* items = parsed->find_member_variant(caors::string_name{"items"});
+    REQUIRE(items != nullptr);
+    CHECK(items->resource() == &tracking);
+    REQUIRE(items->as_array().size() == 1);
+    CHECK(items->as_array().front().resource() == &tracking);
+    CHECK(items->as_array().front().as_string() == "Alice");
+    CHECK(tracking.statistics().bytes_in_use > 0);
+  }
+  CHECK(tracking.statistics().bytes_in_use == 0);
+}
+
+TEST_CASE("serialization - schema json reader releases partial DOM on the context resource",
+          "[serialization]") {
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::serialization::context context{};
+  context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
+  context.resolvers.memory.result_resource = &tracking;
+  reader_actor actor{};
+  actor.id = 7;
+
+  const caors::error result = caors::read_json_from(context, actor, R"({"id":8,"items":[1,2,)");
+
+  REQUIRE(result.value() == caors::errc::invalid_argument);
+  CHECK(actor.id == 7);
+  CHECK(tracking.statistics().allocation_count > 0);
+  CHECK(tracking.statistics().bytes_in_use == 0);
+}
+
 TEST_CASE("serialization - json text reader applies duplicate key policy", "[serialization]") {
   require_reader_actor_metadata();
 

@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- `read_json_from` 在字段策略或迁移需要先构建 DOM 时使用上下文指定的结果内存资源。
+  直接解析 JSON 时也可通过 `parse_json(text, options, result_resource)` 指定资源。
+
 - 修复 MessagePack 输入有多余尾部字节时，失败结果仍持有已解析根值的问题。
 
 - `string_name_hash` 现在按文本内容哈希。使用 `std::equal_to<>` 的哈希表可以用 `string_view` 查询。

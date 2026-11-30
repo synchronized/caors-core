@@ -498,7 +498,12 @@ error serialization::json_writer::write_newline_and_indent(std::size_t depth) {
 variant_result parse_json(std::string_view text) { return parse_json(text, json_options{}); }
 
 variant_result parse_json(std::string_view text, json_options options) {
-  return detail::parse_json_value(text, options);
+  return parse_json(text, options, nullptr);
+}
+
+variant_result parse_json(std::string_view text, json_options options,
+                          memory_resource* result_resource) {
+  return detail::parse_json_value(text, options, result_resource);
 }
 
 } // namespace caors::serialization

@@ -96,6 +96,10 @@ template <typename T>
 /** @brief 按格式选项解析 JSON 文本为序列化 DOM 中间值。 */
 [[nodiscard]] CAORS_API variant_result parse_json(std::string_view text, json_options options);
 
+/** @brief 使用指定资源构造返回的 DOM 值。资源须比使用它的值长寿，传入空指针使用默认资源。 */
+[[nodiscard]] CAORS_API variant_result parse_json(std::string_view text, json_options options,
+                                                  memory_resource* result_resource);
+
 namespace detail {
 
 [[nodiscard]] inline core::string_name
@@ -513,12 +517,12 @@ template <typename T>
   if (context.config.schema.unknown_fields != unknown_field_policy::ignore ||
       context.config.schema.missing_fields != missing_field_policy::reject ||
       (migration != nullptr && migration->valid())) {
-    variant_result value = parse_json(text, options);
+    variant_result value = parse_json(text, options, context.effective_result_resource());
     if (value.failed()) {
-      return value.status;
+      return value.error();
     }
 
-    return read_dom_value_from(context, object, value.value);
+    return read_dom_value_from(context, object, *value);
   }
 
   const meta::type type = find_registered_type<value_type>(context);
@@ -800,7 +804,7 @@ template <typename T>
 [[nodiscard]] error read_messagepack_from(T& object, std::span<const std::byte> bytes,
                                           messagepack_options options = {}) {
   variant_result value = parse_messagepack(bytes, options);
-  return value.failed() ? value.status : read_value_from(object, value.value);
+  return value.failed() ? value.error() : read_value_from(object, *value);
 }
 
 /** @brief 按上下文从一个完整 MessagePack 根值读回对象。 */
@@ -810,7 +814,7 @@ template <typename T>
                                           messagepack_options options = {}) {
   variant_result value = parse_messagepack(bytes, options, context.effective_result_resource(),
                                            context.effective_scratch_resource());
-  return value.failed() ? value.status : read_value_from(context, object, value.value);
+  return value.failed() ? value.error() : read_value_from(context, object, *value);
 }
 
 } // namespace caors::serialization
