@@ -65,6 +65,25 @@ M00 为**实施中**，M01–M09 均未开始；表内验收项是要求，不�
 
 详细候选签名与测试清单由[各专题](foundation/README.md)维护，本页不建立第二套 API 声明。
 
+### 迁移目录草案
+
+沿用单一 `caors::caors` 安装目标。下表是迁移目的地，尚未创建的入口随实现和消费者一起加入。
+目录分别相对于 `include/caors/`、`src/caors/` 和 `tests/`；生成版本头继续由现有 CMake 目标管理。
+
+| 逻辑模块 | 公共头及实现目录 | 主要验证位置与依赖 |
+| --- | --- | --- |
+| Base | `base/`，收拢身份、错误、内存和容器 | `tests/base/`；保留现有跨 DLL 身份、PMR 夹具。Base 不引入上层模块 |
+| Core | `core/`，其中 `core/value/` 维护不可变值、Path 和 Patch | `tests/core/`；覆盖所有权、事件、值树及与 Base 的资源契约 |
+| Math | `math/` | `tests/math/`；依赖 Base 与锁定的 GLM，格式适配在 Serialization 侧验证 |
+| Meta | `meta/` | `tests/meta/`；显式 Registry 依赖 Core/Base，不反向引入持久化策略 |
+| Serialization | `serialization/` | `tests/serialization/`；计划执行依赖 Meta/Core，历史 Schema 可脱离当前 Registry 读取 |
+| Execution | `execution/` | `tests/execution/`；从 Tasks 拆出投递、定时器和排空，依赖 Core/Base |
+| Async | `async/` | `tests/async/`；依赖 Execution，单测独立驱动 runtime 与外部 producer |
+| Jobs | `jobs/` | `tests/jobs/`；依赖 Execution，静态 DAG 不调用 Async；组合测试由上层驱动 |
+
+跨库、安装消费和 Web 测试保留独立目标。每批移动后检查公共头独立包含及安装导出，
+执行跨库夹具时由宿主与插件加载同一共享 Runtime。
+
 ## P0 原型门槛
 
 编号沿用[来源原型表](foundation/migration-and-validation.md)。P01 已执行宿主与两个 DLL 的共享身份、冲突和失败重试子项，P02 已执行标准 PMR 跨 DLL 子项，P04 已执行稳定对象、内联及堆存储子项。工具链、失败边界及剩余验证见[M00 记录](../records/2026-11-30-foundation-m00.md)。其余原型待执行。

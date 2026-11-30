@@ -8,18 +8,21 @@
 2026-11-30 启动 M00，源码基线为 `ee680d5e4bd2468e67cc7f8834d066513f3e0032`。
 实施分支为 `feature/foundation-redesign`；接入设计的提交为 `1bbc03f1`，未修改产品实现。
 Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
-本记录仅覆盖首次盘点与本机基线，不能作为 M00 完成或 P0 原型通过的证明。
+本记录保存 M00 的盘点、平台基线和原型子项证据；各项验证均以其实际提交和配置为准。
 
 ## 文件清单与迁移审计
 
 [跟踪文件清单](foundation-m00-inventory.csv)由 `git ls-files include/caors src tests examples benchmarks cmake`
 生成，包含公共头、实现、自有消费者、基准及构建文件。清单固定在基线版本，
 本分支随后新增的代码和验收证据在各批次的记录中追踪。
-共 597 个文件；清单不包含第三方源码、构建输出或未跟踪附件，也尚未展开到逐 API。
+共 597 个文件；清单不包含第三方源码、构建输出或未跟踪附件。逐 API 审计单独进行。
 
 [需求追踪表](foundation-m00-requirements.csv)覆盖原始架构需求 CR01–CR14，列出对应批次、
 验收场景和当前缺口。Execution、Async、Jobs 的 EV01–05、AV01–12、JV01–07
 已逐项接入，并区分可复用的旧测试和新契约缺口。其他专题仍需逐项接入。
+
+[旧计划去向表](foundation-m00-historical-plans.csv)与 `git ls-tree --name-only ee680d5e:docs/plans`
+核对，覆盖除目录索引外的全部 46 份计划。去向用于查找迁移任务，原计划中的历史结果和延期状态保留。
 
 | 入口 | 初步差距与处理方向 | 后续批次 |
 | --- | --- | --- |
@@ -58,6 +61,28 @@ Generation 读取完整记录。P01 跨 DLL 身份验证与 Registry 发布属�
 容器 traits、能力模型、`any_ref` 和可写视图由模板共同组成。迁移时须保留集合元素、
 属性及方法返回值的真实拥有者，同时检查对象移动或容器扩容后的借用有效期。
 只转发其他头的入口也列入文件清单，删除前要检查独立包含及安装消费者。
+
+### Result 的逐 API 审计
+
+以 `ee680d5e` 的 `include/caors/result.h` 为准，在 Windows x64 用 Clang 23 的 C++20
+语法树提取并对照源码，共 32 个显式声明，包含主模板、void 特化、别名与重载。
+下面按语义合并重载。M01 的目标见[Base 契约](../plans/foundation/base.md)。
+
+| 旧声明 | 去向 | 已查调用点与迁移条件 |
+| --- | --- | --- |
+| `result<T,E>`、`result<void,E>` | REPLACE | 当前通过 `bool(status)` 表达状态，非 void 同时构造 T。目标以互斥分支表达成功或失败；验证不可默认构造 T、仅移动 T 及构造抛出。 |
+| `value_type`、`error_type` | RETAIN | 保留两种特化的类型信息。用编译期断言检查 void、值类型和自定义 E。 |
+| `status`、`value` 数据成员 | REMOVE | `serialization/interfaces.cpp` 使用 `parsed.status` 和 `parsed.value`，持久引用示例直接读取 `json.value`。先按分支迁成 `error()` 和解引用；逐处识别写入状态后仍持有值的代码。 |
+| `succeeded()`、`failed()`、`has_value()`、`operator bool` | REFACTOR | 查询统一依据当前活动分支；现有 `tests/error/result_test.cpp` 覆盖成功和失败，旧便利查询的调用者优先迁移到 `has_value()` 或布尔判断。 |
+| `error()` 的 const/非 const 重载 | REFACTOR | 目标仅在失败时可取 E。现有测试对成功的非 void 和 void 均调用 `ok.error()`，须改为验证成功分支，错误路径继续验证 domain 和错误码。 |
+| `operator*`、`operator->` | RETAIN | 保留解引用的 cv/ref 限定、成员访问和右值移动。测试先验证成功再访问；失败路径由受检查的取值接口单独覆盖。 |
+| `value_or` 的 const 左值和右值重载 | REFACTOR | 成功时分别复制或移动，失败时转换 fallback。补充右值 move-only 用例及 fallback 构造异常。 |
+| `ok(T&&)`、`ok()`、`fail<T,E>(E)` | REFACTOR | 将聚合构造调用迁到相应分支；创建失败不能要求 T 默认构造。错误值本身无需转为 bool 才能区分分支。 |
+
+审计发现 MessagePack parser 在成功读出第一棵树后发现尾部字节，原先只改写
+`result.status`。使用输入 `91 01 C0` 时，旧 MSVC Debug 在失败结果仍存活期间
+保留 328 字节。提交 `3d0892c6` 改为返回单独的失败结果，原树在函数返回时释放；
+MSVC 和 clang-cl 的 `caors.serialization.messagepack` 均通过。
 
 ### Math 与 Events 的迁移条件
 
@@ -257,6 +282,15 @@ MSVC 19.41 与 clang-cl 23.1.6 的共享 Debug 专项均通过。这里使用固
 此前 ASan 配置在覆盖检查阶段发现独立测试目标缺少插桩，修复见 `9d9553e4`。
 该次运行早于 StringName、Events、矩阵 JSON 和线程池测试变更。
 
+### Windows 常规矩阵
+
+`ead2661c` 的 MSVC Release 在编译 P04 测试时报告 C4702：
+测试类型的复制构造始终抛出，使通用复制回调的成功返回不可达。
+提交 `5f6448a4` 改为可控制失败的复制构造，先检查异常回滚，再检查同一源对象成功重试。
+本机严格 MSVC Release 的 P04 通过；随后该提交的[Windows 完整矩阵](https://github.com/synchronized/caors-core/actions/runs/46432112341)
+三项通过，包括 MSVC Release、Clang Release 和 Clang 静态 Release 的安装与迁移消费。
+本机首次复用的旧 Release 目录曾混入已删除的 IO 目标而链接失败，本机结论取自本次创建的独立 Release 构建目录。
+
 ### Web 单线程基线
 
 提交 `7be743dd` 的[Emscripten 5.0.6 工作流](https://github.com/synchronized/caors-core/actions/runs/46428549827)
@@ -265,7 +299,7 @@ MSVC 19.41 与 clang-cl 23.1.6 的共享 Debug 专项均通过。这里使用固
 
 ## 尚未完成与恢复条件
 
-逐 API 分类、完整需求到实现/测试覆盖表、所有历史计划去向、include 依赖图、
+逐 API 分类、完整需求到实现/测试覆盖表、预处理后的 include 依赖分析、
 Object/Plugin 跨模块调用点的逐 API 迁移条件及 P0 原型尚未全部核实，继续阻塞 M00 出口和依赖批次启动。
 已记录[驻留名称查询的同机基准](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)。
 完整性能基线、TSan/LSan 专项及重构后的安装消费仍需独立证据；已有平台结果对应上文列出的提交。
