@@ -151,16 +151,22 @@ TEST_CASE("P04 - inline relocation changes address and heap transfer retains it"
 
 #if CAORS_HAS_EXCEPTIONS
 struct alignas(64) throwing_copy {
-  throwing_copy() = default;
-  throwing_copy(const throwing_copy&) { throw std::runtime_error("copy failed"); }
+  explicit throwing_copy(const bool& flag) noexcept : fail(flag) {}
+  throwing_copy(const throwing_copy& other) : fail(other.fail) {
+    if (fail) {
+      throw std::runtime_error("copy failed");
+    }
+  }
+  const bool& fail;
 };
 
 TEST_CASE("P04 - failed explicit clone preserves source and destination") {
   caors::tracking_resource tracking;
   caors::pmr_resource_view resource(tracking);
   {
+    bool fail = true;
     storage_probe source(resource);
-    source.emplace<throwing_copy>();
+    source.emplace<throwing_copy>(fail);
     storage_probe destination(resource);
     destination.emplace<int>(31);
     const void* original = source.data();
@@ -171,6 +177,11 @@ TEST_CASE("P04 - failed explicit clone preserves source and destination") {
     const auto after = tracking.statistics();
     CHECK(after.bytes_in_use == before.bytes_in_use);
     CHECK(after.deallocation_count == before.deallocation_count + 1);
+    fail = false;
+    REQUIRE(source.clone_into(destination));
+    CHECK(source.data() == original);
+    CHECK(destination.data() != original);
+    CHECK_FALSE(static_cast<const throwing_copy*>(destination.data())->fail);
   }
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
