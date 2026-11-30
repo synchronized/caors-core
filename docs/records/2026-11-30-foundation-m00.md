@@ -44,7 +44,7 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
-清单已按本节源码核对结果分类 9 项，其余 588 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+清单已分类 32 项，其余 565 项仍为 PENDING；`REMOVE` 表示迁移完成后的
 删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
 
 ## Gneiss 实际边界
@@ -70,7 +70,22 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 | P02 | 宿主提供计数 PMR，DLL 构造嵌套容器后由匹配资源释放；覆盖异常、对齐及非传播 copy/move/swap | 资源不对称释放、嵌套分配逃逸、泄漏或对齐错误 |
 | P04 | 拥有存储分别容纳小对象、过对齐对象和不可移动对象；验证移动、显式 clone 失败及多继承借用地址 | 移动后借用规则不明、地址调整错误、重复销毁或失败路径泄漏 |
 
-P01 待执行。P02 与 P04 的首项实测见下文。
+P01、P02 与 P04 的首项实测见下文。
+
+### P01 显式共享身份与登记失败
+
+[身份原型](../../tests/core/native_identity_boundary/)由一个登记 DLL、两个调用 DLL、一个宿主组成。
+宿主启动 12 个线程从三个模块同时登记同一类型，检查返回同一个非零 ID。
+显式声明控制参与范围，编译期检查覆盖未声明类型、指向未声明类型的指针及 lambda。
+原型按类型结构组合键：原子编码含字节长度，指针编码保留目标 cv，pair 编码保留两个类型参数的次序。
+顶层 cv/ref 规整后身份相同。注册表拥有键文本并在单一临界区内检查 GUID、大小、对齐和 ABI 标记。
+
+同键布局或 GUID 不一致和异键重复 GUID 均被拒绝。对首次表扩容注入 bad_alloc 后，
+另一键可用同一 GUID 重试，取得 ID 1。Windows x64 的 MSVC 19.41 与 clang-cl 23.1.6 共享 Debug 均通过三个用例。
+构建目标为 `caors_identity_boundary_test`，CTest 名称为 `caors.core.native_identity_boundary`。
+
+M01 还需接入 CAORS Runtime 及实际 traits，确定支持的内置类型与模板、ABI 标记来源，
+并验证进程退出顺序、跨平台和正式登记索引性能。显式键和布局相符本身无法证明类型满足 ODR。
 
 ### P04 稳定对象与类型擦除存储
 
@@ -145,6 +160,8 @@ allocator、固定默认资源、过对齐、跨标签等价和其他工具链�
 | windows-msvc-static-debug，静态 | 80/80 通过 | static-verified-build.log、static-verified-test.log |
 
 使用 `scripts/msvc.ps1` 分别执行两个 preset 的 build（Jobs 4）和 test。
+随后在提交 `b33fbb52` 对应的 clang-cl 23.1.6 共享 Debug 构建上运行全套 CTest，84/84 通过，日志为 `clang-cl-full-build.log` 和 `clang-cl-full-test.log`。P01 是此后单独构建和验证的新增目标。
+
 这组结果建立了本次修复后的 MSVC 回归基线。其他必需平台和后续 Foundation 新契约另行验收。
 
 ## 尚未完成与恢复条件

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+if(NOT CAORS_BUILD_SHARED)
+  return()
+endif()
+
+add_library(caors_identity_probe_runtime SHARED runtime.cpp)
+target_compile_features(caors_identity_probe_runtime PUBLIC cxx_std_20)
+
+foreach(peer IN ITEMS a b)
+  add_library(caors_identity_probe_${peer} SHARED peer.cpp)
+  target_compile_definitions(caors_identity_probe_${peer} PRIVATE CAORS_PROBE_ENTRY=probe_${peer})
+  target_link_libraries(caors_identity_probe_${peer} PRIVATE caors_identity_probe_runtime)
+endforeach()
+
+foreach(target IN ITEMS caors_identity_probe_runtime caors_identity_probe_a caors_identity_probe_b)
+  set_target_properties(${target} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON CXX_VISIBILITY_PRESET default)
+  caors_target_compile_warnings(${target})
+  target_compile_options(${target} PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+endforeach()
+
+add_executable(caors_identity_boundary_test host.cpp)
+target_link_libraries(caors_identity_boundary_test PRIVATE caors_identity_probe_runtime
+  caors_identity_probe_a caors_identity_probe_b Catch2::Catch2WithMain)
+target_compile_options(caors_identity_boundary_test PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+caors_target_compile_warnings(caors_identity_boundary_test)
+add_test(NAME caors.core.native_identity_boundary COMMAND caors_identity_boundary_test)
