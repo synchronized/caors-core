@@ -10,13 +10,13 @@
 以下保留删除前的设计与阶段状态，仅用于历史追溯，不代表当前 API 或后续承诺。
 
 依据 2026-11-20 用户确认的宿主环境控制、路径或 GUID 资源键、网络异步加载和动态多层依赖需求编写。
-本文描述最终目标；已实现的宿主键接口由[资源参考](../reference/resources.md)维护，未实现流程不得作为当前能力。
+本文描述最终目标；已实现的宿主键接口由[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)维护，未实现流程不得作为当前能力。
 开发已从边界基线启动；不指定新版本号、发布日期或标签。版本范围在原型证明可行后单独编制。
 
 本计划取代旧 [IO/资源收敛方案](io-assets-api-consolidation.md)及
 [VFS 收敛方案](vfs-api-consolidation.md)中继续扩展文件服务、整理 IO 目录和长期保留完整文件子系统的后续方向。
-已实现接口与历史验收仍有效；当前行为继续以[资源参考](../reference/resources.md)、
-[资产参考](../reference/assets.md)和[IO 参考](../reference/io.md)为准。
+已实现接口与历史验收仍有效；当前行为继续以[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)、
+[资产参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/assets.md)和[IO 参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/io.md)为准。
 
 ## 问题与源码基线
 
@@ -118,7 +118,7 @@ P3 因此需要把当前类型存储保活扩展为编排状态与注册信息�
 
 ## 拟议使用方式
 
-当前单资源装配与调用方式由[资源参考](../reference/resources.md)维护；
+当前单资源装配与调用方式由[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)维护；
 以下场景内的动态依赖请求仍为 P3 目标，不代表当前已经提供对应上下文方法。
 
 宿主 scene_loader 异步下载并解析，使用当前上下文请求预制体依赖；依赖完成后创建 scene 并交付完成凭证。

@@ -245,8 +245,8 @@ cmake -S <consumer-source> -B <consumer-build> \
 cmake --build <consumer-build>
 ```
 
-`caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。当前安装契约通过六类独立
-consumer 覆盖基础 API 与序列化、核心 tasks、tasks coroutine、resources coroutine、共享宿主及静态宿主，并验证安装前缀移动后的
+`caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。当前安装契约通过五类独立
+consumer 覆盖基础 API 与序列化、核心 tasks、tasks coroutine、共享宿主及静态宿主，并验证安装前缀移动后的
 重新配置。普通 consumer 不需要包含 `caors/tasks/coroutine.h`，内置调度后端仅依赖 C++ 标准库和平台线程支持，不再引入 Asio。
 具体已执行的配置与结果见[验收记录索引](../records/README.md)。
 
@@ -280,8 +280,7 @@ cmake \
 
 脚本会重新创建四个显式输出目录，执行 install、两轮独立 consumer configure/build/run，并检查
 迁移后的配置不引用旧前缀。为避免误删，所有输出目录必须是当前仓库 `build/` 下彼此不嵌套的具体
-子目录。consumer 当前覆盖基础库、tasks executor、tasks coroutine，以及通过公开 database 和双
-executor 实际加载资源的 resources coroutine API。
+子目录。consumer 当前覆盖基础库与序列化、tasks executor、tasks coroutine、共享宿主及静态宿主。
 
 常见问题：
 

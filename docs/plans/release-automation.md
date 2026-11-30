@@ -11,7 +11,7 @@
 
 ## 已有基础
 
-唯一版本模块、生成头与运行时版本查询、安装导出、四类独立 consumer、Linux/Stress workflow、
+唯一版本模块、生成头与运行时版本查询、安装导出、五类独立 consumer、Linux/Stress workflow、
 本地 MSVC 包装脚本。版本准备只修改 [caors_version.cmake](../../cmake/caors_version.cmake)；根 CMake 读取该模块，不维护第二份版本值。
 
 ## 实施顺序

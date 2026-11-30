@@ -36,12 +36,19 @@ assets/resources/io 目录及三个聚合头，消费端同时编译旧头不存
 ## 平台 CI 与范围
 
 - [Web 45919841654](https://github.com/synchronized/caors-core/actions/runs/45919841654)：d25fe36c 全部通过，包含公共头、Node、浏览器及安装/重定位消费。
-- [Linux 45920160524](https://github.com/synchronized/caors-core/actions/runs/45920160524)：a1fcedaa，执行中。
-- [Windows 45920164711](https://github.com/synchronized/caors-core/actions/runs/45920164711)：a1fcedaa，执行中。
+- [Linux 45920160524](https://github.com/synchronized/caors-core/actions/runs/45920160524)：a1fcedaa，旧工作流失败，不能记为整体通过。
+- [Windows 45920164711](https://github.com/synchronized/caors-core/actions/runs/45920164711)：a1fcedaa，旧工作流失败，不能记为整体通过。
 
 原生首次 d25fe36c 的工作流在发现插件测试残留后取消，不能记为通过。
 后续增量为原生测试诊断、测试进程输出编码和文档清理，没有修改 Web 或剩余库实现；
 上述平台结果分别关联其实际提交，不能将旧平台绿色结果当作新增测试全部已经跨平台验收。
 
-[PR #59](https://github.com/synchronized/caors-core/pull/59) 保持草稿，取代已关闭的 #58；
-代码删除及本机验证已完成，原生矩阵仍待结束，未合并或发布。
+2026-11-30 补验：[Linux Clang Release](https://github.com/synchronized/caors-core/actions/runs/46340507936)
+在 80e9c8ca 通过；[Windows MSVC Release](https://github.com/synchronized/caors-core/actions/runs/46341693168)
+在 504bde60 通过。修复旧基准入口与测试变量遮蔽，保持告警即错误；本机通用基准 smoke、MSVC
+变更单元语法检查及插件协议复验通过。验证分支仅缩小矩阵，MSVC 的库和测试源码与功能头一致；
+Linux 通过后仅作测试局部变量机械改名，本机专项再次通过。
+
+[PR #59](https://github.com/synchronized/caors-core/pull/59) 已合入 main，合并提交 a46dcc987b5a12c5da42ab36578b17673dcf0ca2，
+取代已关闭的 #58。随后 v0.8.0 的最终 SHA 验收和发布由[发布记录](2026-11-30-v0.8.0-acceptance.md)维护，
+本记录不把不同提交的组合验证记为最终发布提交已验证。

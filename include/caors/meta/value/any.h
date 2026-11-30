@@ -188,8 +188,9 @@ void swap(owned_value& lhs, owned_value& rhs) noexcept;
 /**
  * @brief 运行期 C++ 类型值。
  *
- * `any` 持有一份对象拷贝，并保存对应的运行期类型信息。它不引用原对象，因此可以安全地
- * 脱离属性所属对象生命周期使用。第一版只支持可拷贝类型；不可拷贝对象会产生无效 `any`。
+ * `any` 拥有一个对象并保存运行期类型信息。`from()` 要求可复制类型；运行期构造和所有权接管
+ * 可持有不可复制对象。当前复制缺少 clone 的值会得到无效 `any`，复制赋值可能清空目标原值；
+ * 此类值应通过移动或 `any_ref` 借用传递。
  */
 class CAORS_API any final {
 public:

@@ -3,6 +3,10 @@
 
 # 来源快照复制成本评估与复用边界
 
+> 当前状态：已取代。v0.8.0 整体移除资源、资产及 IO，下文只保留原设计和历史阶段；
+> 原未完成项取消，不再排期，也不阻塞本次源码交付。当前职责见[迁移指南](../guides/application-modules-removal.md)。
+
+
 ## 状态与已知事实
 
 已完成限定范围，另有延期复验，C51-10，目标范围见 [v0.5.0](../versions/v0.5.0.md)。Windows Release 基线与同次捕获优化已测量；固定 Linux 性能复验尚未完成。
@@ -10,7 +14,7 @@ provider::snapshot 遍历全部 GUID 绑定，复制位置并捕获路由，成�
 普通单资源 request_load 的 cache 命中及在途共享先于快照捕获；database 的两类 preload
 在仍有待处理项时捕获批次快照；全缓存命中的批次提前返回。已在途项仍可触发批次捕获，
 这些路径须分开测量。该边界已由基准 smoke 调用计数补正，不以入口位置推断全部路径。
-现有实现与契约见[资源参考](../reference/resources.md)。
+现有实现与契约见[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)。
 
 ## 基准计划
 

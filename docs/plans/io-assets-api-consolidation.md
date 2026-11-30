@@ -3,6 +3,10 @@
 
 # IO、VFS 与资源加载 API 收敛方案
 
+> 当前状态：已取代。v0.8.0 整体移除资源、资产及 IO，下文只保留原设计和历史阶段；
+> 原未完成项取消，不再排期，也不阻塞本次源码交付。当前职责见[迁移指南](../guides/application-modules-removal.md)。
+
+
 > 状态：后续方向已取代。2026-11-20 起以[宿主驱动资源加载计划](host-driven-resource-loading.md)为唯一后续开发入口；本文以下保留此前范围、设计与历史进展，不作为继续扩展 IO 的要求。
 
 ## 状态与范围
@@ -10,13 +14,13 @@
 实施中，首批快照解耦与工程装配入口迁移已完成验收；2026-10-22 基于 main 3b543eb1 的公开接口审计。用户要求先整理 API 对照与调用示例，
 首批平台验证和安装迁移证据见[原型记录](../records/2026-10-22-load-snapshot-prototype.md)。
 后续接口统一分批实施，不宣布 v0.8.0 排期，不修改已发布 v0.7.0 的标签或制品。
-当前行为见 [IO 参考](../reference/io.md)、[资源参考索引](../reference/README.md)及公共头。
+当前行为见 [IO 参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/io.md)、[资源参考索引](../reference/README.md)及公共头。
 本页为后续收敛方案的维护入口，之前 VFS/异步 loader 计划仍保留其已实现设计和历史证据。
 
 目标是减少普通调用者必须理解的概念、等价入口和跨层参数，不以移动目录或新增包装类作为完成标准。
 优先处理资源加载主线；文件写入、目录访问等既有能力不得因统一异步而无声丢失。
 
-字节读取批新增统一 reader、VFS 编排适配和显式 JSON 异步接入，当前 API 见[资源参考](../reference/resources.md)。
+字节读取批新增统一 reader、VFS 编排适配和显式 JSON 异步接入，当前 API 见[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)。
 本批实现与验证见[字节读取记录](../records/2026-10-22-byte-reader-protocol.md)。
 默认 JSON 工厂已迁移到异步 loader，旧 JSON 实现显式更名 sync_loader，见[迁移记录](../records/2026-10-22-json-factory-migration.md)；manager/database 旧同步执行入口及双注册槽已移除；低层同步组合仅接受显式 adapter，见[收口记录](../records/2026-10-22-single-load-entry.md)。远端验收和最终范围审计仍待完成，不记为整个重构完成。
 
@@ -186,7 +190,7 @@ loader 的宿主依赖在构造时注入；不得让 manager 解释宿主路径�
 ### 独立文件访问
 
 文件访问签名已在 [VFS 专项计划](vfs-api-consolidation.md)中确定并实施，
-当前 API 以 [IO 参考](../reference/io.md)为唯一说明入口。
+当前 API 以 [IO 参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/io.md)为唯一说明入口。
 不再保留 open_read 等旧候选示例；统一使用 open，并通过选项表达后续访问模式。
 
 ## 必须保留的行为
