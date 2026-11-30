@@ -1,0 +1,131 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# Foundation 重构开发计划
+
+## 状态与维护边界
+
+状态：讨论中，目标方向已接受，实施尚未开始。本轮完成设计导入和任务拆分，没有完成源码审计、原型或新契约测试。
+源码基线为 `ee680d5e4bd2468e67cc7f8834d066513f3e0032`；工程版本仍为 v0.8.0。
+本页是活动任务、依赖和实施状态的唯一维护入口；[v0.9.0](../versions/v0.9.0.md)维护版本范围与发布出口。
+
+详细目标契约见[设计索引](foundation/README.md)，来源及映射见[导入记录](../records/2026-11-30-foundation-design-import.md)。
+设计内保留的历史阶段、候选 API 和测试编号不代表当前实现。遇到修订冲突先检查明确的覆盖说明；仍冲突时登记决策，不能为通过编译擅自更改公共契约。
+
+## 实施原则
+
+逻辑划分为 Base、Core、Math、Meta、Serialization、Execution、Async、Jobs，物理交付保持单一 `caors::caors` Runtime。
+服务显式实例化，长寿命池与 TLS 由统一 Runtime 管理。Meta 不依赖 Serialization；Async 与 Jobs 分别依赖 Execution，彼此不依赖。
+宿主负责 IO、资源、ECS、World、帧调度和领域策略。
+
+采用附件已选方向：显式 async_runtime；await 直接返回 T、取消和异常沿既定异常通道传播，按需显式 as_result；
+Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与主动帮助执行分开。
+不保留旧 Gneiss API 兼容层。跨模块承诺限定于一致工具链和 ABI 配置，不扩展为跨编译器或跨版本 ABI。
+
+每个批次先完成替代实现、迁移消费者和验证，再删除旧入口。Plugin/Object 的最终去留必须由 M00 的真实消费者审计决定，不能仅凭模块名称整体删除。
+现有对象、容器、分配器与性能计划先逐项关联；未完成事项不能因导入新设计而自动记为完成或取消。
+
+## 批次与依赖
+
+主线为 M00 → M01 → M02 → M03 → M04 → M05；Math 可在 Base 就绪后推进。
+M06 在 Base/Core 对应契约就绪后可与 Meta/Serialization 分开实施；M07 的 Async、Jobs 分别依赖 M06。
+M08 汇总所有分支的专项验证，M09 完成实际 Gneiss 接入后才能进入版本收口。
+以下批次均为**未开始**，表内验收项是要求，不是结果。
+
+| 批次 | 任务与交付物 | 依赖及出口 |
+| --- | --- | --- |
+| M00 基线审计 | 固定头文件、实现、测试、示例、基准与 Gneiss 调用点清单；逐 API 分类；需求覆盖表、冲突清单、基线测试记录与迁移目录草案 | 首批入口；每项有去向及证据，决定 Plugin/Object 归属并定位所有 P0 风险 |
+| M01 Base | 统一 result/error、Native TypeID、StringName；标准 PMR、固定默认资源、allocator 传播和嵌套容器；基础资源生命周期 | M00；P01/P02 通过，跨 DLL 分配和释放、异常清理及嵌套分配通过 |
+| M02 Core/Math | memory_block、erased_storage、owned_object、unique_function/delegate/signal、字节缓冲与预算、arena 标记与失效及 pool；引入固定版本 GLM 和 TRS 约定 | M01；P04 的基础存储原型通过；所有权、借用失效、重入及数学边界测试通过 |
+| M03 Value | 13 类不可变 Value；独立于 Meta；共享树、严格相等/哈希、身份序列；Path/Patch/Diff | M02；补丁失败不发布部分结果，路径与身份冲突可诊断，值树无 Meta 依赖 |
+| M04 Meta | native_descriptor、Registry builder/freeze/generation；纯拥有且只移动的 Any、显式 clone、借用 Ref/Locator；Property/Method/Capability 与 DSL | M02/M03；P03/P04/P05 通过；内部按目标文档 M0–M8 顺序推进，不能与本表批次混用 |
+| M05 Serialization | 显式授权和策略选择；提前编译 plan_set；Capture/Construct/RestoreInto/Replace；Reader/Writer；JSON/MessagePack；Data Schema、相邻版本迁移及 Path Mapping | M03/M04；P06/P07 通过，失败候选销毁、递归计划、格式与历史 Schema 测试闭环 |
+| M06 Execution | executor_ref/work_item、有限队列、串行与手动执行；接纳/continuation 许可；accepting/draining/stopped；timer 与 Web poll | M01/M02；P08 通过，投递失败不消费任务、不在提交栈内执行，已接纳工作能收口 |
+| M07 Async/Jobs | Async：惰性单消费者 task、scope/join、外部 completion、取消与超时；Jobs：同步 noexcept CPU job、静态 DAG、有限 pump 和取消终态 | M06；两条路径分别通过 P09/P10 与 P11，再完成组合测试，不建立模块互依赖 |
+| M08 清理与全量验收 | 迁移自有消费者、删除替代完成的旧入口；公共头/安装消费、共享与静态链接、DLL、sanitizer、平台、性能和文档 | M01–M07；P12 及所需平台通过，无已知严重生命周期或并发缺陷，迁移清单无悬空项 |
+| M09 Gneiss 验收 | 实际下游完成 Schema→场景对象→异步资源→Jobs Transform→Game executor 发布→destroyWorld 取消与 drain | M05/M07/M08；真实集成证据齐全，CAORS 内部 mock 不能代替此出口 |
+
+### M00 首批工作包
+
+1. 将上述源码 SHA、工具链、链接模式、依赖版本与测试命令写入独立 Record。复跑实际基线；v0.8.0 历史发布结果只作参考。
+2. 从 `include/caors/{core,memory,math,meta,object,plugins,serialization,tasks,events,value,registration,traits,platform,adapters}` 及对应实现、测试、示例、CMake/安装入口建立清单。该列表只是审计入口，不等于未来目录方案。
+3. 对每项使用 RETAIN、REFACTOR、REPLACE、MOVE、REMOVE、DEFER、ADD 分类，填写来源、消费者、替代物、迁移批次、测试与删除条件。检查 Gneiss 的实际版本和调用点，确认 Object/Plugin 能力保留或退出的理由。
+4. 建立“来源文档 ID + 章节 + 原测试 ID → 实现任务 → 测试 → 证据”覆盖表。保留历史测试编号；不同文档的重号不合并。逐项追溯历史需求，未覆盖项显式列出。
+5. 固定逻辑模块到公共头、实现、测试和 CMake 目标的映射，检查 include 环、Runtime 唯一性、导出符号及宿主边界。先设计再迁移，不预设八个独立动态库。
+6. 输出首批 P01/P02/P04 原型任务、失败标准与后续决策入口。基础契约未稳定前，不启动依赖它们的大范围替换。
+
+### 各批内部实施顺序
+
+- Base/Core：先身份与内存，再拥有存储和可调用对象，再缓冲与预算。allocator-aware pair/嵌套对象、非传播 copy/move/swap、跨 DLL 释放必须单独验证。
+- Math：先锁定 GLM 版本和公共宏，再别名与几何辅助，最后迁移调用点。固定右手系、列向量、Local T*R*S、World parent*local 与深度范围；覆盖负缩放、非均匀缩放、剪切和非有限值。
+- Value：先基本类型和共享不可变存储，再集合/身份序列，再路径和原子补丁，最后 diff。字段名由值拥有，不加入 field GUID。
+- Meta：先描述符和注册存储，再 freeze 与记录稳定性，再 Any/Ref，再能力和属性/方法，最后 DSL 与迁移。Any 拷贝删除，clone 失败显式返回；不可移动对象和多继承视图地址必须覆盖。
+- Serialization：先策略和计划图，再构造/恢复执行，再格式与 Schema，最后迁移。执行期不隐式编译计划；策略已选择后验证失败不悄悄换路径；区分类型递归和表示循环。
+- Execution/Async/Jobs：先投递与许可状态机，再各自操作生命周期，最后取消、提前完成、关闭与 Web。timeout 触发取消并等待清理，不强制销毁仍可能被回调访问的帧。
+
+详细候选签名与测试清单由[各专题](foundation/README.md)维护，本页不建立第二套 API 声明。
+
+## P0 原型门槛
+
+编号沿用[来源原型表](foundation/migration-and-validation.md)，所有原型当前均未执行。
+每项必须提交最小代码、失败路径测试、工具链配置、观察结果与决策；仅“可编译”不足以解除门槛。
+
+| 编号 | 必须解决的问题 | 阻塞批次 |
+| --- | --- | --- |
+| P01 | 跨 TU/DLL Native Identity 与碰撞/共享规则 | M01 及后续 Meta |
+| P02 | 跨 DLL PMR 与嵌套分配、对称释放 | M01/M02 |
+| P03 | Registry freeze 事务、稳定地址与 Generation | M04 |
+| P04 | Any/Owned Object、SBO、不可移动类型和多继承 | M02/M04 |
+| P05 | Capability 跨 DLL 与静态初始化 | M04 |
+| P06 | 递归计划、构造绑定与失败清理 | M05 |
+| P07 | 格式/Schema 完整逻辑往返 | M05 |
+| P08 | Executor 接纳、continuation 与 drain | M06 |
+| P09 | 协程帧寿命与 symmetric transfer | M07 Async |
+| P10 | completion、取消和提前完成竞争 | M07 Async |
+| P11 | DAG 内存可见性、取消和 pump | M07 Jobs |
+| P12 | Web 单线程完整执行链路 | M08/M09 |
+
+## 待解决事项与决策出口
+
+以下是实施前的明确问题，不是默认延期。未解决时阻塞对应批次；本轮不凭候选文本宣告冻结。
+
+| 问题 | 处理方式及恢复条件 |
+| --- | --- |
+| Plugin/Object 与历史计划归属 | M00 核实真实消费者，形成保留/替换/删除清单；决定后才执行删除 |
+| result/expected、身份算法、PMR 标签/相等语义 | M01 对比标准能力与现有实现，结合 P01/P02 固定契约及 ABI 配置 |
+| SBO 尺寸、移位与借用失效、signal 嵌套 emit | M02/M04 按最新修订制作 P04 和重入原型；32 字节只作候选，不能提前写成 ABI 承诺 |
+| GLM 与可选分配后端 | GLM 引入前记录用途、替代方案、锁定版本和构建影响；mimalloc 非默认新增依赖，自定义 size_class_pool 后续范围按审计确认 |
+| MessagePack 扩展、JSON 非有限值/64 位整数、历史 Schema | M05 固定精确编码、golden fixtures 与 Schema 快照依赖，再完成往返和迁移测试 |
+| continuation 许可、关闭接纳边界、完成竞争、Jobs 公平性 | P08–P11 验证既接纳工作和外部回调在关闭时的清理路径，不能用普通队列容量代替续体保证 |
+| 性能阈值 | M00/M08 建立可复现基线后确定预算与退化阈值；没有数据时不承诺具体提升比例 |
+| macOS、Web pthread、sanitizer 支持 | macOS ARM64 待环境可用后验证；Web pthread 不在本次范围。逐工具记录支持性与替代验证，不记为已通过 |
+| Gneiss 领域细节 | M09 开始前与实际下游实现对齐；领域设计未定或仓库不可用时记录阻塞，不用模拟接入替代发布门槛 |
+
+已接受方向若需要改变，应补充独立 ADR 并更新相关契约；同等优先级的冲突须明确决策后继续。
+
+## 验证与完成标准
+
+按 L0 公共头/安装消费编译、L1 契约、L2 模块组合、L3 ABI/平台、L4 性能、L5 Gneiss 分层验证。
+新行为增加对应测试；机械迁移复用有效测试，不为每个包装函数堆叠重复测试。
+保留来源 BT/MT/CT/VT、Meta、Serialization 与 EV/AV/JV 等测试族的完整追踪，具体编号以专题契约为准。
+
+必须覆盖 Windows x64 MSVC 与 clang-cl、Linux x64 GCC 与 Clang、Emscripten 单线程。
+现有 windows-clang preset 使用的编译器身份需实际核实，不能以名称代替 clang-cl 验证。
+共享/静态、跨 DLL、分配器与插件代码寿命、关闭竞争及适用的 ASan/UBSan/TSan/LSan 各写专项证据。
+首轮不支持任意运行时插件卸载；Registry/能力回调引用的模块代码保持有效直到约定结束。
+
+性能结果放在 `benchmarks/results/`，同时记录 v0.8.0 与直接 C++/适当对照的成本，包含分配数、峰值内存、尾延迟、争用、WASM 体积和编译成本。
+延期必须写清未完成项、原因、恢复条件和是否阻塞；必需平台、P0 和真实 Gneiss 门槛不因环境不足自动豁免。
+
+每批完成后更新当前 Reference、公共头注释、示例与必要的迁移说明；详细命令和结果另建 Record。
+只有任务交付物、相应验证和消费者迁移均完成，才能将本页批次改为已完成。
+
+## 分支与交付节奏
+
+本轮仅在 `docs/v0.9.0-foundation-plan` 提交规划。
+实施启动后从最新 main 建立 `feature/foundation-redesign` 临时集成分支，按上述批次提交可评审变更；需要隔离时使用短期子分支，不建立长期 develop。
+保持每个落入 main 的批次可构建、可测试，避免长期同时公开两套拥有/异步语义。
+高风险批次在合并前完成专项和受影响平台常规 CI，不为每个中间提交重复运行全矩阵。
+
+功能进入 main 且满足[版本门槛](../versions/v0.9.0.md)后，才建立 `release/0.9.0` 收口版本元数据、CHANGELOG 和发布证据。
+不提前修改工程版本、打标签或声称发布；实际操作遵守[开发流程](../guides/development.md)与[发布流程](../guides/release.md)。
