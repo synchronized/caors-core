@@ -271,6 +271,6 @@ registry。`get_*_type()` 系列接口返回 `meta::type`；调用方需要 `typ
 
 ## 后续规划
 
-数学值快路径的候选范围见[统一路线图](../roadmap.md#05-math-基础数学类型)，
+数学值快路径的候选范围见[统一路线图](../roadmap.md#foundation-重构主线)，
 测量方法见[Benchmark 指南](../guides/benchmarking.md#math-fast-path-判断)。本页只维护当前值类型契约；
 原规划说明保留在[整理前基线](../records/history/2026-10-19-roadmap-baseline.md)。

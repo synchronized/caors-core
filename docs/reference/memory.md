@@ -593,7 +593,7 @@ runtime 并注入不同 registry resource。type/capability identity 与 `string
 
 ## 后续路线图
 
-后续方向见[统一路线图](../roadmap.md#2-定制化分配器)，分级池的验收与延期范围由
+后续方向见[统一路线图](../roadmap.md#foundation-重构主线)，分级池的验收与延期范围由
 [对应计划](../plans/size-class-pool.md)维护。原规划清单保留在
 [整理前基线](../records/history/2026-10-19-roadmap-baseline.md)。
 

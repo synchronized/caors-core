@@ -9,6 +9,10 @@
 
 - [资源、资产与 IO 移除记录](2026-11-27-application-modules-removal.md)。
 
+## 设计导入
+
+- [Foundation v0.12 设计导入](2026-11-30-foundation-design-import.md)：来源、文件映射和文档检查，仅为规划证据。
+
 ## 版本验收
 
 - [v0.8.0 发布验收](2026-11-30-v0.8.0-acceptance.md)：最终提交验收、alpha 源码发布及公开下载复核通过。
