@@ -44,8 +44,23 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
-清单已分类 76 项，其余 521 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+清单已分类 107 项，其余 490 项仍为 PENDING；`REMOVE` 表示迁移完成后的
 删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
+
+### Math 与 Events 的迁移条件
+
+v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，
+数学 codec 按 `values` 顺序写出 16 个标量。提交 `8e475b8f` 在
+[`math_codec_test.cpp`](../../tests/serialization/math/math_codec_test.cpp)中固定了一组不对称输入，
+首行为 `[1,2,0,7]`，第三行为 `[0,0,1,-3]`。M05 读取该历史格式时需要把系数写入
+`m[column][row]` 的对应位置。旧四元数顺序是 x/y/z/w，GLM 构造顺序应有独立断言。
+旧 rect/irect 已用于 viewport 和编解码用例，目标设计未确定替代类型，其去留阻塞旧接口删除。
+
+现有 signal 复制借用型 delegate 后调用，每一轮 emit 只访问开始时已存在的槽。
+提交 `8e18f724` 以作用域清理恢复嵌套派发深度，测试让内层监听者断开自身并抛出异常，
+确认捕获后重复订阅仍能复用原槽容量。两项改动通过 MSVC 19.41 与 clang-cl 23.1.6 的
+`caors.events.core`、`caors.serialization.math` 专项。M02 的 owning callable 仍需处理
+回调执行期间扩容的对象地址稳定性，connection 也需在 signal 销毁后安全失效。
 
 ### 内存资源的迁移条件
 
