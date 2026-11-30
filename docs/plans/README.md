@@ -13,6 +13,11 @@
 
 ## 状态索引
 
+### Foundation 重构（规划中）
+
+- [活动开发计划](foundation-redesign.md)：M00–M09 任务、依赖、P0 原型与验收，实施未开始。
+- [目标设计索引](foundation/README.md)：附件 v0.12 按主题归档，目标软件范围见 [v0.9.0](../versions/v0.9.0.md)。
+
 ### 宿主驱动资源加载（已取代）
 
 - [宿主驱动的资源加载与 IO 退出](host-driven-resource-loading.md)：已停止，改为整体移除资源、资产及 IO；见[退出指南](../guides/application-modules-removal.md)。

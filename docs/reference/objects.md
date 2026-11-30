@@ -574,7 +574,7 @@ manager.destroy(instance);
 
 ## 后续路线图
 
-对象图存档和并发容器等后续方向由[统一路线图](../roadmap.md#3-对象系统)维护。
+对象图存档和并发容器等后续方向由[统一路线图](../roadmap.md#foundation-重构主线)维护。
 原完成清单保留在[整理前基线](../records/history/2026-10-19-roadmap-baseline.md)。
 
 ## 相关入口

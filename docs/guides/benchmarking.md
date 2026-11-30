@@ -164,7 +164,7 @@ math benchmark 分成两类：
   是否值得加入 `meta::value` fast path。
 
 当前数学值的存储契约见[math 参考](../reference/math.md#与-metavalue-fast-path-的关系)，
-候选范围与启动条件统一见[路线图](../roadmap.md#05-math-基础数学类型)。
+候选范围与启动条件统一见[路线图](../roadmap.md#foundation-重构主线)。
 
 
 ## 后续适合拆分的专项

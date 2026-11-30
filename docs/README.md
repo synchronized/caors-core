@@ -18,6 +18,10 @@
 资源、资产和 IO 已退出底座；接入与破坏性变化见[退出指南](guides/application-modules-removal.md)。
 原宿主资源加载计划已停止，历史版本的资源和文件能力不代表当前工作树仍提供这些接口。
 
+## 后续规划
+
+[v0.9.0 Foundation 重构](versions/v0.9.0.md)处于规划阶段；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
+
 ## 当前版本
 
 当前发布 v0.8.0 [底座职责收缩](versions/v0.8.0.md)，alpha 源码和公开下载复核已完成；最终提交与证据见[发布记录](records/2026-11-30-v0.8.0-acceptance.md)。
