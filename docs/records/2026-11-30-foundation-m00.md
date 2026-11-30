@@ -44,7 +44,7 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
-清单已分类 107 项，其余 490 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+清单已分类 137 项，其余 460 项仍为 PENDING；`REMOVE` 表示迁移完成后的
 删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
 
 ### Math 与 Events 的迁移条件
@@ -61,6 +61,19 @@ v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，
 确认捕获后重复订阅仍能复用原槽容量。两项改动通过 MSVC 19.41 与 clang-cl 23.1.6 的
 `caors.events.core`、`caors.serialization.math` 专项。M02 的 owning callable 仍需处理
 回调执行期间扩容的对象地址稳定性，connection 也需在 signal 销毁后安全失效。
+
+### Tasks 的迁移条件
+
+旧 `executor::post(task)` 按值接管任务，宿主允许同步执行。M06 的 `try_post` 拒绝时
+必须让调用者保留工作，接受后也要脱离提交调用栈。这会影响依赖任务析构通知丢弃的
+`submit_request`、`schedule` 和 `spawn`。改造这些调用方时，应分别检查拒绝、
+接受后取消，以及其他线程在提交返回前执行完毕。
+
+`execution_context::drain` 重启并处理队列快照，回调重新投递的工作可以留到下一轮。
+线程池的 `shutdown(cancel)` 则先摘下排队任务，再等待 worker 退出。提交
+`3e4e6c4d` 在单 worker 仍被阻塞时观察到队列长度为零且回调捕获仍存活，并在关闭
+返回处确认已排队和已运行的两类捕获均已释放。MSVC 与 clang-cl 的
+`caors.tasks.thread_pool` 各连续通过八次。外部 producer 和预留续体仍须由 P08/P10 验证。
 
 ### 内存资源的迁移条件
 
@@ -199,9 +212,16 @@ MSVC 19.41 与 clang-cl 23.1.6 的共享 Debug 专项均通过。这里使用固
 
 这组结果建立了本次修复后的 MSVC 回归基线。其他必需平台和后续 Foundation 新契约另行验收。
 
+### Linux 常规矩阵
+
+提交 `e021a4cd` 的[Linux 工作流](https://github.com/synchronized/caors-core/actions/runs/46426639301)
+五项通过：GCC Release、Clang Release、Clang 静态 Release、Clang ASan 与 Clang UBSan。
+此前 ASan 配置在覆盖检查阶段发现独立测试目标缺少插桩，修复见 `9d9553e4`。
+该次运行早于 StringName、Events、矩阵 JSON 和线程池测试变更。
+
 ## 尚未完成与恢复条件
 
 逐 API 分类、完整需求到实现/测试覆盖表、所有历史计划去向、include 依赖图、
 Object/Plugin 最终归属及 P0 原型尚未完成，继续阻塞 M00 出口和依赖批次启动。
-Linux、clang-cl、Web、sanitizer、安装消费与性能基线本轮尚未执行，不能引用旧发布结果替代。
+Web、性能、TSan/LSan 专项及最终安装消费仍需独立证据；已有平台结果对应上文列出的提交。
 后续基于本清单逐项补齐消费者和测试；真实下游改动需要在 Gneiss 独立分支实施并验收。
