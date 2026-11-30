@@ -2,10 +2,15 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/plugins.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
 #include "caors/version.h"
 #include "removed_io_api.h"
+
+#if __has_include(<caors/plugins/manifest.h>) || __has_include(<caors/plugins/semantic_version.h>)
+#error "宿主负责的插件清单和版本范围头不应随 CAORS 安装"
+#endif
 
 #include <iostream>
 #include <memory>

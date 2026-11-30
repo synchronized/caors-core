@@ -376,6 +376,17 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 旧 scope 清理会跳过已终态的请求，`submit_request` 又可在执行器销毁任务包装前设置终态。
 宿主迁移验收须单独观察最后一个任务捕获的析构，以及执行器退出插件调用的时刻。
 
+### 首批删除：插件清单与依赖排序
+
+删除前的代码与四个专用用例保存在 `4937ee5c` 的 `tests/plugins/manifest/manifest_test.cpp`。
+这些用例覆盖版本范围、清单 JSON、加载与停止次序，以及缺失、冲突和环。盘点发现仓内只有这组测试
+调用解析和排序接口，插件管理器直接接收库路径。上述 Gneiss 快照中也未找到这些 CAORS 接口的调用。
+本批移除这两个公共头、对应实现及专用测试。继续使用清单的宿主按[插件集成指南](../guides/plugin-integration.md)自行解释原有字段。
+
+删除后，Windows MSVC 共享 Debug 构建和 CTest 通过 85/85（此前 86 项包含清单专测），
+其中 `caors.plugins.protocol` 仍实际加载测试 DLL。安装消费工程包含 `caors/plugins.h`，
+在编译时检查两个旧头均不可见。全新安装和迁移安装前缀后各通过 5/5 项消费测试。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：

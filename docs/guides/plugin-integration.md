@@ -8,6 +8,11 @@
 
 ## 推荐拓扑
 
+从 v0.8.0 迁移时，将 `plugins::parse_plugin_manifest`、`plugins::semantic_version`、
+`plugins::version_range` 和 `plugins::resolve_plugin_dependencies` 的调用移至宿主自有实现。
+宿主读取清单、检查必选依赖和版本范围、检测依赖环，再按依赖顺序将具体库路径传给
+`plugin_manager::load(path)`。使用旧清单的宿主可继续读取原有 JSON 字段。
+
 宿主与插件共享唯一动态 CAORS runtime，native C++ ABI 的共同前置条件统一由
 [模块边界](../concepts/module-boundary.md#唯一-caors-runtime)维护，本页说明插件接入和加载/卸载 API。
 
@@ -143,7 +148,7 @@ CAORS 插件使用 `caors/plugins/abi.h` 中的纯 C ABI，并只导出
 版本化 extension 查询。
 
 `plugin_binary` 只是协议和单插件生命周期基础设施；单独使用它时，不能把“生命周期停止”解释为
-“可以安全卸载 DLL”。完整卸载流程由 `plugin_manager` 负责，它会处理依赖、registration scope、
+“可以安全卸载 DLL”。单个插件的卸载流程由 `plugin_manager` 负责，它会处理 registration scope、
 registry layer detach、旧 lease 和 in-flight 调用；任一前置条件未满足时不会关闭动态库。
 
 ## 验证

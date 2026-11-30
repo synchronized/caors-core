@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除插件清单解析、插件语义版本及依赖排序接口。宿主负责解释清单并确定库路径与加载顺序，见[插件集成](docs/guides/plugin-integration.md)。
+
 - 通用类型注册改为显式选择旧 Object 工厂。原先依赖自动对象注册的调用方需要包含 `caors/object/registration.h`，将注册入口替换为 `objects::object_type<T>(...)`。普通反射类型继续使用 `registration::type_<T>(...)`。
 
 - 通用序列化头文件已移除对旧 Object 管理和引用适配器的传递包含。使用对象引用 resolver 或对象多态工厂适配器时，请显式包含 `caors/object/serialization.h`。

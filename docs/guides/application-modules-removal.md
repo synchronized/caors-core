@@ -13,8 +13,7 @@ CAORS 不再接管应用的资源与文件策略。resources、assets 和 io 的
 - JSON 接收完整内存文本；输出可使用 to_json 或写入调用者的 caors::string。
 - MessagePack 接收 std::span<const std::byte>；编码输出为 serialization::byte_buffer / byte_buffer_result。
   宿主取得内存结果后自行发送或保存；原 io::byte_buffer 类型及流入口移除。
-- 插件保留 platform::shared_library、协议、注册及模块寿命管理。
-  宿主读取清单后调用 plugins::parse_plugin_manifest(text)，load_plugin_manifest(path) 已删除。
+- 宿主负责读取和解释插件清单，按所选顺序加载动态库。加载入口及寿命约束见[插件集成](plugin-integration.md)。
 - 内存、反射、对象、事件、数学和基础任务调度继续保留。通用序列化 resolver 与对象身份协议
   有独立用途，不因资源模块退出而删除。
 
