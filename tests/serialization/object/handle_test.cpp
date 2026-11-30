@@ -3,6 +3,13 @@
 
 // 原测试文件：serialization_object_handle_serialization_deserializes_object_handles_without_resolving_objects_test.cpp
 
+#include "caors/object/serialization.h"
+
+#ifdef CAORS_OBJECT_MANAGER_H_
+#error "旧对象引用的编解码头不能隐式引入生命周期管理器"
+#endif
+
+#include "caors/object/manager.h"
 #include "serialization_object_handle_test_support.h"
 
 using namespace caors::tests::serialization;

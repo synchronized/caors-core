@@ -3,8 +3,7 @@
 
 # Serialization
 
-`caors/serialization.h` 提供通用读写接口。使用旧 Object 的外部引用解析器或
-对象多态工厂适配器时，另行包含 `caors/object/serialization.h`。
+`caors/serialization.h` 提供通用读写接口。使用旧 Object 指针、弱引用或句柄的 codec 时，另行包含 `caors/object/serialization.h`。
 
 本文档说明 CAORS 序列化层的当前实现边界。当前实现提供基于反射字段的文本/JSON 读写、`variant`
 DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，用于连接 `meta::registry`、反射字段访问、
@@ -33,7 +32,7 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 - 提供 `serialization::codec_traits<T>` 和 `meta::type` codec capability，允许把特定 C++ 类型作为原子序列化值读写。
 - 支持已注册反射和序列化元信息的值类型结构体字段递归序列化和 DOM 反序列化。
 - 提供基于 traits 的顺序容器、集合容器、关联容器、pair、tuple 和 variant 访问，支持标量、wrapper、对象引用和已注册结构体元素。
-- 通过 `objects::object_ref_resolver` 支持 `caors::objects::ptr<T>` 对象指针字段。
+- 通过 `serialization::external_ref_resolver_ops` 支持 `caors::objects::ptr<T>` 对象指针字段。
 - 普通序列化入口会在 `caors::meta::object` 派生对象的运行期类型不同于声明类型时自动写出多态 envelope。
 - 通过默认 `$type` / `$value` envelope 支持 `std::unique_ptr<Base>`、`caors::memory::unique_ptr<Base>`、
   `std::shared_ptr<Base>` 和 `objects::ref<Base>` 字段持有派生类对象，并支持显式 factory 构造策略。
@@ -122,7 +121,6 @@ buffer：
 | `context.config.fields` | schema version 字段过滤 | `0` 表示不启用版本过滤 |
 | `context.config.schema` | schema 兼容策略 | 控制未知字段忽略、保留或严格拒绝 |
 | `context.resolvers.external_refs` | 通用外部引用 resolver、解析策略和依赖收集 | 资源、对象等上层引用可共享该入口 |
-| `context.resolvers.factories` | 多态读入时使用的通用类型工厂 | 只在需要从 envelope 创建运行期实例时使用 |
 | `context.resolvers.construction` | 反序列化新建运行期值时使用的构造策略 | 可按字段、容器元素、wrapper 内部值和 variant 候选定制 |
 | `context.resolvers.memory` | 多态值、空拥有型 wrapper 和容器新增元素的运行期构造资源 | 不强行替换已有容器 allocator |
 | `context.state.storage` | 借用视图读回所需外部存储 | 主要用于 `std::string_view` |
@@ -161,7 +159,7 @@ caors::read_json_from(context, object, text);
 ```
 
 `serialization::context` 不再提供旧式扁平配置字段。调用方应按职责写入
-`context.config.fields`、`context.resolvers.external_refs`、`context.resolvers.factories`、
+`context.config.fields`、`context.resolvers.external_refs`、
 `context.resolvers.construction`、`context.resolvers.memory`、`context.state.storage` 和
 `context.config.limits` 等分组字段。
 
@@ -245,9 +243,8 @@ caors::serialization::serialization_text_result json = caors::to_json(context, b
 `context.type_context` 指向的 meta registry 中查找类型，并校验动态类型是声明基类的派生类型。如果目标对象
 当前运行期类型和 type 字段一致，则把 value 字段写入这个已有对象；如果没有 type 字段，则按普通声明类型读入。
 
-当前不再提供单独的 `deserialize_polymorphic_*` 兼容入口。需要从 envelope 新建对象的场景应走更高层的
-runtime、对象或智能指针 codec 路径，由对应模块在内部使用 `context.resolvers.factories.polymorphic_factory`
-负责分配和销毁。
+宿主可先构造具体对象，再将数据读入该对象。拥有型智能指针的读入可通过
+`context.resolvers.construction` 定制新值的创建和失败清理，见本文的构造策略说明。
 
 读入流程：
 
@@ -260,7 +257,7 @@ runtime、对象或智能指针 codec 路径，由对应模块在内部使用 `c
 当前边界：
 
 - 只支持 `meta::object` 派生类型。
-- 写入已有对象不需要对象工厂；需要新建对象的高层路径必须提供匹配的对象或类型工厂。
+- 旧 Object 的派生实例经基类视图写出时仍检查动态类型的 `object_factory_capability`。读入已有实例要求运行期类型匹配。
 - 类型身份只写稳定 `type_guid`，不写运行期 `type_id`。
 - 不自动接管裸指针、`std::shared_ptr<Base>` 等字段的所有权；这类字段仍按现有指针/wrapper 规则处理。
 - 不保留对象图中的共享实例身份和循环引用；需要对象引用时继续使用 `objects::ptr<T>` 和 resolver。
@@ -707,7 +704,7 @@ MessagePack typed 读入先完整解析 `variant` DOM，再复用 `variant_reade
 对象引用 resolver，并挂到通用外部引用入口：
 
 ```cpp
-caors::objects::object_ref_resolver resolver = make_custom_object_ref_resolver(...);
+caors::serialization::external_ref_resolver_ops resolver = make_custom_object_ref_resolver(...);
 caors::serialization::context context{};
 context.resolvers.external_refs.resolver = &resolver;
 ```
@@ -720,17 +717,9 @@ resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>
 同一个对象被多个字段或容器元素引用时会重复写出同一个 id / GUID，读回后 resolver 会把它们解析回同一个
 运行期对象指针。循环引用也应按身份引用处理，而不是通过普通 inline value 递归展开。
 
-如果对象由 `objects::manager` 管理，可以直接创建基于 manager 的 resolver：
-
-```cpp
-caors::objects::manager manager;
-caors::objects::object_ref_resolver resolver = caors::objects::make_object_ref_resolver(manager);
-caors::serialization::context context{};
-context.resolvers.external_refs.resolver = &resolver;
-```
-
-该 resolver 只解析 manager 当前仍持有的对象。对象销毁后，同一个 `object_id` 会解析失败并返回
-`errc::not_found`。
+运行期整数引用由宿主对象表解析。选择 `external_ref_identity::integer`，encode 回调写入
+目标在该表内的 ID，resolve 回调只从同一引用域查找仍然存活的对象。销毁目标后，读回旧 ID
+会得到 `errc::not_found`。宿主需要保证已有引用有效期间 ID 不会复用于其他对象。
 
 跨存档引用由宿主管理。原有存档以 GUID 字符串表示目标，以 `null` 表示空引用。宿主可以用
 `std::optional<caors::guid>` 映射原字段，读回后在自己的对象表中查找 GUID。旧格式读取器还接受
@@ -995,7 +984,7 @@ template <> struct codec_traits<custom_value> {
   `optional` 会按当前构造策略创建下一层；裸指针仍要求目标已经指向有效对象。
 - `std::weak_ptr<T>` 仍不作为普通 value 序列化；`objects::weak_ref<T>` 通过
   `context.resolvers.external_refs.resolver` 按对象身份读写，不展开对象本体。
-- `caors::objects::ptr<T>` 不走内部 value 语义，仍通过 `objects::object_ref_resolver` 写出和读入对象 id 或持久 GUID。
+- `caors::objects::ptr<T>` 不走内部 value 语义，仍通过 `serialization::external_ref_resolver_ops` 写出和读入对象 id 或持久 GUID。
 - 当 `std::unique_ptr<Base>`、`caors::memory::unique_ptr<Base>`、`std::shared_ptr<Base>`
   或 `objects::ref<Base>`
   实际持有已注册派生类对象时，序列化层会写出多态 envelope，默认字段名为 `$type` / `$value`。读回时要求派生类型可通过

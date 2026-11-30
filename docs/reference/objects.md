@@ -174,7 +174,7 @@ caors::objects::ptr<actor> ptr{&instance};
 caors::object_id id = ptr.id();
 ```
 
-它适合表达运行期对象关系。序列化时需要通过 `objects::object_ref_resolver` 把对象指针转换为
+它适合表达运行期对象关系。序列化时需要通过 `serialization::external_ref_resolver_ops` 把对象指针转换为
 `object_id` 或 `object_guid`，反序列化时再解析回对象指针。`object_id` 本身仍是运行期标识，跨存档稳定
 引用应使用 `object_guid`。
 
@@ -236,7 +236,7 @@ caors::objects::handle handle{instance.id(), instance.type_id()};
 
 `objects::typed_handle<T>` 是类型化身份句柄，内部同样只保存 `objects::handle`。它不会延长对象生命周期，
 也不会隐式查询全局对象表；需要解析时应显式传给 `objects::manager` 或上层对象数据库。当前阶段如果需要把对象关系序列化为运行期对象 id，可以使用 `objects::ptr<T>` 和
-`objects::object_ref_resolver`，也可以从 `objects::manager` 创建 resolver。
+`serialization::external_ref_resolver_ops`，由宿主提供整数 ID 与存活对象之间的映射。
 
 两者共享相同的身份语义：`objects::handle` 是非类型化身份，`objects::typed_handle<T>` 是带
 C++ 编译期类型约束的公开句柄类型。类型化句柄可以从非类型化句柄构造，也可以通过 `.handle()` 取回
@@ -562,12 +562,8 @@ manager.destroy(instance);
 - `objects::id()` / `objects::find()` / `objects::is_a()`：对象类型查询入口；`objects::find()` 未命中时返回无效
   `meta::type`。
 - `objects::create<T>()` / `objects::destroy<T>()`：接入 `memory_resource` 的直接对象创建和销毁入口。
-- `objects::make_object_ref_resolver(objects::manager&)`：为对象引用序列化创建基于运行期
-  `object_id` 的 manager resolver，并挂到 `serialization::context::resolvers.external_refs.resolver`。
-- 持久对象引用由宿主按 GUID 解析，迁移步骤见[对象引用序列化](serialization.md#object-pointers)。
-- `objects::make_object_factory(objects::manager&)`：返回对象语义的 `objects::object_polymorphic_factory`，
-  为多态对象反序列化创建通用类型工厂，并挂到
-  `serialization::context::resolvers.factories.polymorphic_factory`。
+- 运行期整数 ID 和持久 GUID 由宿主对象表解析，回调与数据格式见[对象引用序列化](serialization.md#object-pointers)。
+- 读入已有多态实例时由宿主负责其所有权。创建新值可使用序列化上下文的 `resolvers.construction`。
 
 ## 后续路线图
 

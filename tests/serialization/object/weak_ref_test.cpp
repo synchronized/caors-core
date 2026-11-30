@@ -61,7 +61,7 @@ TEST_CASE("serialization - object weak refs use external reference identity", "[
   actor.observer = owner;
 
   object_ptr_resolver_data resolver_data{caors::object_id{72}, owner.get()};
-  const caors::objects::object_ref_resolver resolver = make_test_object_ref_resolver(resolver_data);
+  const auto resolver = make_test_object_ref_resolver(resolver_data);
   caors::serialization::context context;
   context.resolvers.external_refs.resolver = &resolver;
 
@@ -99,7 +99,7 @@ TEST_CASE("serialization - expired object weak refs serialize as null", "[serial
 
   object_weak_ref_actor actor{};
   object_ptr_resolver_data resolver_data{caors::object_id{72}, nullptr};
-  const caors::objects::object_ref_resolver resolver = make_test_object_ref_resolver(resolver_data);
+  const auto resolver = make_test_object_ref_resolver(resolver_data);
   caors::serialization::context context;
   context.resolvers.external_refs.resolver = &resolver;
 
@@ -122,7 +122,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
 
   weak_object_ref_target unmanaged;
   object_ptr_resolver_data unmanaged_data{caors::object_id{73}, &unmanaged};
-  const caors::objects::object_ref_resolver unmanaged_resolver =
+  const auto unmanaged_resolver =
       make_test_object_ref_resolver(unmanaged_data);
   caors::serialization::context unmanaged_context;
   unmanaged_context.resolvers.external_refs.resolver = &unmanaged_resolver;
@@ -137,7 +137,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
   const caors::objects::ref<other_weak_object_ref_target> other =
       caors::objects::make_ref<other_weak_object_ref_target>();
   object_ptr_resolver_data wrong_type_data{caors::object_id{74}, other.get()};
-  const caors::objects::object_ref_resolver wrong_type_resolver =
+  const auto wrong_type_resolver =
       make_test_object_ref_resolver(wrong_type_data);
   caors::serialization::context wrong_type_context;
   wrong_type_context.resolvers.external_refs.resolver = &wrong_type_resolver;
@@ -150,7 +150,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
   CHECK(actor.observer.lock().get() == owner.get());
 
   object_ptr_resolver_data missing_data{caors::object_id{75}, nullptr};
-  const caors::objects::object_ref_resolver missing_resolver =
+  const auto missing_resolver =
       make_test_object_ref_resolver(missing_data);
   caors::serialization::context missing_context;
   missing_context.resolvers.external_refs.resolver = &missing_resolver;

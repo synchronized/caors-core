@@ -24,30 +24,6 @@ namespace caors::serialization {
 
 struct context;
 
-/** @brief 按运行期类型构造和销毁实例的函数表。 */
-struct polymorphic_factory_ops {
-  using create_fn = void* (*)(type_id type, memory::memory_resource* resource, void* user_data);
-  using destroy_fn = void (*)(void* instance, void* user_data) noexcept;
-
-  create_fn create = nullptr;
-  destroy_fn destroy = nullptr;
-  void* user_data = nullptr;
-
-  [[nodiscard]] constexpr bool can_create() const noexcept { return create != nullptr; }
-  [[nodiscard]] constexpr bool can_destroy() const noexcept { return destroy != nullptr; }
-  [[nodiscard]] constexpr bool valid() const noexcept { return can_create() && can_destroy(); }
-
-  [[nodiscard]] void* create_type(type_id type, memory::memory_resource* resource) const {
-    return create != nullptr ? create(type, resource, user_data) : nullptr;
-  }
-
-  void destroy_type(void* instance) const noexcept {
-    if (destroy != nullptr && instance != nullptr) {
-      destroy(instance, user_data);
-    }
-  }
-};
-
 inline constexpr std::size_t construction_request_no_index = static_cast<std::size_t>(-1);
 
 /** @brief 序列化读入时需要新建运行期值的位置。 */
@@ -228,11 +204,6 @@ private:
   list<string> values_;
 };
 
-/** @brief 运行期工厂相关的序列化语义选项。 */
-struct factory_options {
-  const polymorphic_factory_ops* polymorphic_factory = nullptr;
-};
-
 /**
  * @brief 反序列化需要创建运行期值时使用的构造策略。
  *
@@ -317,7 +288,6 @@ struct context_config {
 /** @brief 单次序列化调度可使用的外部服务和解析器。 */
 struct context_resolvers {
   external_ref_options external_refs{};
-  factory_options factories{};
   construction_options construction{};
   operation_memory memory{};
 };
@@ -396,11 +366,6 @@ struct context {
       return false;
     }
     return false;
-  }
-
-  [[nodiscard]] const serialization::polymorphic_factory_ops*
-  effective_polymorphic_factory() const noexcept {
-    return resolvers.factories.polymorphic_factory;
   }
 
   [[nodiscard]] memory::memory_resource* effective_result_resource() const noexcept {

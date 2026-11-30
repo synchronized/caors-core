@@ -9,13 +9,16 @@
 
 ## Unreleased
 
+- 移除 `objects::make_object_ref_resolver(manager)`、`objects::object_ref_resolver` 和旧 manager 多态工厂适配器。整数 ID 的读写由宿主提供 `serialization::external_ref_resolver_ops`；原有数字和空值表示继续可读。
+- 删除序列化执行路径未使用的 `context.resolvers.factories`、`effective_polymorphic_factory()` 和 `polymorphic_factory_ops`。定制反序列化构造使用 `context.resolvers.construction`。上下文布局已变，宿主与插件须使用同一版本头文件重新编译。
+
 - 移除 `objects::make_persistent_object_ref_resolver(manager)`。持久对象引用可直接读为可空 GUID，由宿主解析。保留旧指针字段时，宿主可提供 GUID 映射回调。[迁移示例](examples/object/persistent_reference.cpp)
 
 - 移除插件清单解析、插件语义版本及依赖排序接口。宿主负责解释清单并确定库路径与加载顺序，见[插件集成](docs/guides/plugin-integration.md)。
 
 - 通用类型注册改为显式选择旧 Object 工厂。原先依赖自动对象注册的调用方需要包含 `caors/object/registration.h`，将注册入口替换为 `objects::object_type<T>(...)`。普通反射类型继续使用 `registration::type_<T>(...)`。
 
-- 通用序列化头文件已移除对旧 Object 管理和引用适配器的传递包含。使用对象引用 resolver 或对象多态工厂适配器时，请显式包含 `caors/object/serialization.h`。
+- 通用序列化头文件已移除对旧 Object 管理和引用适配器的传递包含。使用旧 Object 指针或句柄的 codec 时，请显式包含 `caors/object/serialization.h`。
 
 - JSON 和 MessagePack 在读写字符串或字段名时拒绝非法 UTF-8。MessagePack 编码失败会释放已写入的临时缓冲区。
 

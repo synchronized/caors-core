@@ -3,9 +3,6 @@
 
 #include "caors/object/registration.h"
 #include "caors/object.h"
-#include "caors/object/serialization.h"
-#include "caors/registration.h"
-#include "caors/serialization.h"
 
 #include <iostream>
 #include <string_view>
@@ -41,22 +38,14 @@ int main() {
     return 1;
   }
 
-  const caors::objects::object_ref_resolver resolver =
-      caors::objects::make_object_ref_resolver(manager);
-  caors::serialization::external_ref ref{};
-  if (!resolver.encode_ref(player, player->type_id(), ref)) {
-    return 1;
-  }
-
-  const caors::object_id id{ref.integer_id};
-  auto* resolved = static_cast<caors::object*>(resolver(ref));
-
+  const auto id = player->id();
   std::cout << "managed object id: " << id.value() << '\n';
   std::cout << "typed handle alive: " << (manager.find(typed) != nullptr) << '\n';
-  std::cout << "resolver matched: " << (resolved == player) << '\n';
 
-  manager.destroy(id);
+  if (manager.find(typed) != player || !manager.destroy(id)) {
+    return 1;
+  }
   std::cout << "typed handle alive after destroy: " << (manager.find(typed) != nullptr) << '\n';
 
-  return 0;
+  return manager.find(typed) == nullptr ? 0 : 1;
 }

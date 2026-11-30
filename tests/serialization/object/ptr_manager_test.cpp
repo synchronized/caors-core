@@ -3,36 +3,33 @@
 
 // 原测试文件：serialization_object_ptr_manager_serialization_object_manager_can_resolve_object_pointers_test.cpp
 
-#include "persistent_target_table.h"
+#include "target_table.h"
 #include "serialization_object_ptr_manager_test_support.h"
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::object_ptr_manager;
-TEST_CASE("serialization - object manager can resolve object pointers", "[serialization]") {
+TEST_CASE("serialization - host resolves runtime object identifiers", "[serialization]") {
   require_object_ptr_actor_metadata();
 
-  caors::objects::manager manager;
-  object_ptr_target* target = manager.create<object_ptr_target>();
-  REQUIRE(target != nullptr);
-
-  const caors::object_id target_id = target->id();
-  const caors::objects::object_ref_resolver resolver =
-      caors::objects::make_object_ref_resolver(manager);
+  runtime_target_table targets;
+  const caors::object_id target_id{73};
+  auto* target = &targets[target_id];
+  const auto resolver = target_resolver(targets);
   caors::serialization::context context{};
   context.resolvers.external_refs.resolver = &resolver;
   const object_ptr_actor actor{caors::object_ptr<object_ptr_target>{target}};
 
   const caors::serialization::serialization_text_result json = caors::to_json(context, actor);
   REQUIRE(json.succeeded());
-  const std::string expected_json = "{\"target\":" + std::to_string(target_id.value()) + "}";
+  constexpr std::string_view expected_json = R"({"target":73})";
   CHECK(std::string_view{json.value.data(), json.value.size()} == std::string_view{expected_json});
 
   object_ptr_actor decoded{};
-  const caors::error result = caors::read_json_from(context, decoded, json.value);
+  const caors::error result = caors::read_json_from(context, decoded, expected_json);
   REQUIRE(result.succeeded());
   CHECK(decoded.target.get() == target);
 
-  REQUIRE(manager.destroy(target_id));
+  REQUIRE(targets.erase(target_id) == 1);
 
   object_ptr_actor missing{};
   const caors::error missing_result = caors::read_json_from(context, missing, json.value);
@@ -58,7 +55,7 @@ TEST_CASE("serialization - host table resolves legacy persistent object guid ref
   persistent_target_table targets;
   object_ptr_target* target = &targets[target_guid];
 
-  const auto resolver = persistent_target_resolver(targets);
+  const auto resolver = target_resolver(targets);
   caors::serialization::context context{};
   context.resolvers.external_refs.resolver = &resolver;
   const object_ptr_actor actor{caors::object_ptr<object_ptr_target>{target}};

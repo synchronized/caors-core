@@ -834,7 +834,7 @@ TEST_CASE("serialization - MessagePack typed APIs preserve external references",
 
   object_ptr_target target;
   object_ptr_resolver_data resolver_data{caors::object_id{77}, &target};
-  const caors::objects::object_ref_resolver resolver = make_test_object_ref_resolver(resolver_data);
+  const auto resolver = make_test_object_ref_resolver(resolver_data);
   caors::serialization::context context;
   context.resolvers.external_refs.resolver = &resolver;
 

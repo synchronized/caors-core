@@ -6,7 +6,6 @@
 
 #include "caors/meta/query.h"
 #include "caors/object/handle.h"
-#include "caors/object/manager.h"
 #include "caors/object/ptr.h"
 #include "caors/object/ref_counted.h"
 #include "caors/serialization/codec.h"
@@ -17,30 +16,6 @@
 #include <string_view>
 
 namespace caors::objects {
-
-/** @brief 对象引用序列化 resolver，适配 serialization 的通用外部引用机制。 */
-struct object_ref_resolver final : serialization::external_ref_resolver_ops {
-  using base_type = serialization::external_ref_resolver_ops;
-
-  object_ref_resolver() noexcept = default;
-  object_ref_resolver(
-      base_type::resolve_fn resolve, void* user_data = nullptr,
-      serialization::external_ref_identity identity = serialization::external_ref_identity::guid,
-      base_type::encode_fn encode = nullptr) noexcept
-      : base_type{resolve, user_data, identity, encode} {}
-  explicit object_ref_resolver(base_type value) noexcept : base_type(value) {}
-};
-
-/** @brief 对象多态反序列化工厂，使用对象 manager 创建和销毁对象。 */
-struct object_polymorphic_factory final : serialization::polymorphic_factory_ops {
-  using base_type = serialization::polymorphic_factory_ops;
-
-  object_polymorphic_factory() noexcept = default;
-  object_polymorphic_factory(base_type::create_fn create, base_type::destroy_fn destroy,
-                             void* user_data = nullptr) noexcept
-      : base_type{create, destroy, user_data} {}
-  explicit object_polymorphic_factory(base_type value) noexcept : base_type(value) {}
-};
 
 /** @brief 对象引用在通用外部引用系统中的 domain。 */
 [[nodiscard]] inline string_name object_ref_domain() { return string_name{"object"}; }
@@ -66,60 +41,6 @@ namespace detail {
 template <typename T>
 [[nodiscard]] inline type_id object_declared_type_id(const serialization::context& context) {
   return meta::resolve<T>(context.effective_type_context()).id();
-}
-
-[[nodiscard]] inline bool manager_object_to_runtime_ref(const void* instance, type_id type,
-                                                        serialization::external_ref& ref,
-                                                        void* user_data) noexcept {
-  ref = objects::make_object_external_ref(object_id{}, type);
-  if (instance == nullptr) {
-    return true;
-  }
-
-  auto* manager = static_cast<objects::manager*>(user_data);
-  auto* object = static_cast<const objects::object*>(instance);
-  if (manager == nullptr || manager->find(object->id()) != object) {
-    return false;
-  }
-
-  ref = objects::make_object_external_ref(object->id(), type);
-  return true;
-}
-
-[[nodiscard]] inline void* manager_object_ref_resolve(const serialization::external_ref& ref,
-                                                      void* user_data) noexcept {
-  if (ref.domain != objects::object_ref_domain()) {
-    return nullptr;
-  }
-
-  auto* manager = static_cast<objects::manager*>(user_data);
-  if (manager == nullptr) {
-    return nullptr;
-  }
-
-  if (ref.identity == serialization::external_ref_identity::integer) {
-    return manager->find(object_id{ref.integer_id});
-  }
-
-  return manager->find(object_guid{ref.id});
-}
-
-[[nodiscard]] inline void* manager_object_create(type_id type, memory::memory_resource*,
-                                                 void* user_data) {
-  auto* manager = static_cast<objects::manager*>(user_data);
-  return manager != nullptr ? manager->create(type) : nullptr;
-}
-
-inline void manager_object_destroy(void* instance, void* user_data) noexcept {
-  auto* manager = static_cast<objects::manager*>(user_data);
-  if (manager != nullptr && instance != nullptr) {
-    (void)manager->destroy(static_cast<objects::object*>(instance));
-  }
-}
-
-[[nodiscard]] inline const serialization::external_ref_resolver_ops*
-active_object_ref_resolver(const serialization::context& context) noexcept {
-  return context.effective_external_ref_resolver();
 }
 
 [[nodiscard]] inline serialization::external_ref read_runtime_object_ref(std::uint64_t encoded_id,
@@ -248,7 +169,7 @@ read_persistent_object_ref(std::string_view encoded_guid, type_id type, error& s
 template <typename T>
 [[nodiscard]] serialization::variant_result
 make_object_ptr_value(const serialization::context& context, const objects::ptr<T>& value) {
-  const serialization::external_ref_resolver_ops* resolver = active_object_ref_resolver(context);
+  const serialization::external_ref_resolver_ops* resolver = context.effective_external_ref_resolver();
   if (resolver == nullptr || !resolver->can_encode()) {
     return {{error_domain::serialization, errc::invalid_argument}, {}};
   }
@@ -273,7 +194,7 @@ make_object_ptr_value(const serialization::context& context, const objects::ptr<
 template <typename T>
 [[nodiscard]] error write_object_ptr(const serialization::context& context,
                                      serialization::writer& writer, const objects::ptr<T>& value) {
-  const serialization::external_ref_resolver_ops* resolver = active_object_ref_resolver(context);
+  const serialization::external_ref_resolver_ops* resolver = context.effective_external_ref_resolver();
   if (resolver == nullptr || !resolver->can_encode()) {
     return {error_domain::serialization, errc::invalid_argument};
   }
@@ -298,7 +219,7 @@ template <typename T>
 template <typename T>
 [[nodiscard]] error read_object_ptr(const serialization::context& context,
                                     serialization::reader& reader, objects::ptr<T>& value) {
-  const serialization::external_ref_resolver_ops* resolver = active_object_ref_resolver(context);
+  const serialization::external_ref_resolver_ops* resolver = context.effective_external_ref_resolver();
   if (resolver == nullptr || !resolver->can_resolve()) {
     return {error_domain::serialization, errc::invalid_argument};
   }
@@ -400,26 +321,6 @@ template <typename T>
 }
 
 } // namespace detail
-
-/** @brief 使用对象生命周期管理器创建运行期 id 形式的对象引用 resolver。 */
-[[nodiscard]] inline object_ref_resolver make_object_ref_resolver(objects::manager& manager) {
-  return object_ref_resolver{serialization::external_ref_resolver_ops{
-      &detail::manager_object_ref_resolve,
-      &manager,
-      serialization::external_ref_identity::integer,
-      &detail::manager_object_to_runtime_ref,
-  }};
-}
-
-/** @brief 使用对象生命周期管理器创建通用运行期类型工厂。 */
-[[nodiscard]] inline object_polymorphic_factory
-make_object_factory(objects::manager& manager) noexcept {
-  return object_polymorphic_factory{serialization::polymorphic_factory_ops{
-      &detail::manager_object_create,
-      &detail::manager_object_destroy,
-      &manager,
-  }};
-}
 
 } // namespace caors::objects
 
