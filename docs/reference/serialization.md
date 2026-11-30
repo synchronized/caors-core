@@ -257,7 +257,7 @@ caors::serialization::serialization_text_result json = caors::to_json(context, b
 当前边界：
 
 - 只支持 `meta::object` 派生类型。
-- 旧 Object 的派生实例经基类视图写出时仍检查动态类型的 `object_factory_capability`。读入已有实例要求运行期类型匹配。
+- 经基类引用读写已有派生对象时，用普通类型注册声明字段、稳定 GUID 及 `.parent<Base>()`。当前注册表中的 C++ 实际类型须与对象报告的类型 ID 一致。多继承时按完整派生对象地址访问字段。读入已有实例还会核对数据中的类型 GUID。
 - 类型身份只写稳定 `type_guid`，不写运行期 `type_id`。
 - 不自动接管裸指针、`std::shared_ptr<Base>` 等字段的所有权；这类字段仍按现有指针/wrapper 规则处理。
 - 不保留对象图中的共享实例身份和循环引用；需要对象引用时继续使用 `objects::ptr<T>` 和 resolver。

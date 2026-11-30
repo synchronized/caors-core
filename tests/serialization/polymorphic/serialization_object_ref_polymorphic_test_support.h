@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "caors/object/registration.h"
 #include "serialization_test_support.h"
 
 #include "caors/object.h"
@@ -60,18 +59,19 @@ constexpr caors::type_guid polymorphic_object_ref_enemy_guid{caors::guid::from_b
                             0xd5, 0x84, 0x10, 0x03})};
 
 inline void require_polymorphic_object_ref_metadata() {
-  REQUIRE(type_result_ok(caors::objects::object_type<polymorphic_object_ref_actor>()
+  REQUIRE(type_result_ok(caors::registration::type_<polymorphic_object_ref_actor>()
                              .guid(polymorphic_object_ref_actor_guid)
                              .serialization()
                              .commit()));
-  REQUIRE(type_result_ok(caors::objects::object_type<polymorphic_object_ref_player>()
+  REQUIRE(type_result_ok(caors::registration::type_<polymorphic_object_ref_player>()
+                             .parent<polymorphic_object_ref_actor>()
                              .guid(polymorphic_object_ref_player_guid)
                              .meta()
                              .property("level", &polymorphic_object_ref_player::level)
                              .property("name", &polymorphic_object_ref_player::name)
                              .serialization()
                              .commit()));
-  REQUIRE(type_result_ok(caors::objects::object_type<polymorphic_object_ref_enemy>()
+  REQUIRE(type_result_ok(caors::registration::type_<polymorphic_object_ref_enemy>()
                              .guid(polymorphic_object_ref_enemy_guid)
                              .meta()
                              .property("danger", &polymorphic_object_ref_enemy::danger)

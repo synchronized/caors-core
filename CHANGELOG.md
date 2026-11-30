@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 经基类引用读写已有派生对象可使用普通反射注册，支持多继承中位于非零偏移的对象基类。使用多态封装时，宿主须在本次上下文注册实际 C++ 派生类型。未注册的子类沿用父类逻辑 ID 时，写出会报告 `missing_type`，读入已有目标会报告 `invalid_type`。
+
 - 移除 `objects::make_object_ref_resolver(manager)`、`objects::object_ref_resolver` 和旧 manager 多态工厂适配器。整数 ID 的读写由宿主提供 `serialization::external_ref_resolver_ops`；原有数字和空值表示继续可读。
 - 删除序列化执行路径未使用的 `context.resolvers.factories`、`effective_polymorphic_factory()` 和 `polymorphic_factory_ops`。定制反序列化构造使用 `context.resolvers.construction`。上下文布局已变，宿主与插件须使用同一版本头文件重新编译。
 

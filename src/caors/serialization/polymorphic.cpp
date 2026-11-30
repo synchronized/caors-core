@@ -8,14 +8,27 @@
 #include "caors/meta/object.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
-#include "caors/object/object_factory_capability.h"
 #include "caors/serialization/detail/scratch_memory.h"
 
+#include <typeinfo>
 #include <utility>
 
 namespace caors::serialization {
 
 namespace detail {
+namespace {
+
+// 字段访问器接收动态类型的地址；多继承时 object 子对象可以位于非零偏移处。
+void* polymorphic_target_address(const serialization::context& context, meta::object& object,
+                                 const meta::type& expected) {
+  const auto actual = context.effective_type_context().get_registry().find_type(typeid(object));
+  if (!actual || actual.id() != expected.id() || object.type_id() != expected.id()) {
+    return nullptr;
+  }
+  return dynamic_cast<void*>(&object);
+}
+
+} // namespace
 
 bool object_requires_polymorphic_envelope(type_id declared_id,
                                           const meta::object& object) noexcept {
@@ -31,31 +44,18 @@ variant_result to_polymorphic_object_serialization_value(const serialization::co
     return {{error_domain::serialization, errc::invalid_type}, {}};
   }
 
-  if (dynamic_id == declared_id) {
-    const meta::type declared_type = meta::find(context.effective_type_context(), declared_id);
-    if (!declared_type) {
-      return {{error_domain::serialization, errc::not_found}, {}};
-    }
-
-    return to_serialization_value(context, declared_type, &object);
-  }
-
-  if (!meta::is_a(context.effective_type_context(), dynamic_id, declared_id)) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
-  }
-
-  const meta::type dynamic_type = meta::find(context.effective_type_context(), dynamic_id);
+  const auto& registry = context.effective_type_context().get_registry();
+  const meta::type dynamic_type = registry.find_type(typeid(object));
   if (!dynamic_type) {
     return {{error_domain::serialization, errc::missing_type}, {}};
   }
-
-  const objects::object_factory_capability factory{dynamic_type};
-  if (!factory) {
-    return {{error_domain::serialization, errc::not_found}, {}};
+  if (dynamic_type.id() != dynamic_id || !registry.is_a(dynamic_id, declared_id)) {
+    return {{error_domain::serialization, errc::invalid_type}, {}};
   }
 
-  variant_result value = to_serialization_value(context, dynamic_type, &object);
-  if (value.failed()) {
+  variant_result value =
+      to_serialization_value(context, dynamic_type, dynamic_cast<const void*>(&object));
+  if (value.failed() || dynamic_id == declared_id) {
     return value;
   }
 
@@ -85,7 +85,8 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
     return dynamic_type.error();
   }
 
-  if (object.type_id() != dynamic_type->id()) {
+  void* target = polymorphic_target_address(context, object, *dynamic_type);
+  if (target == nullptr) {
     return {error_domain::serialization, errc::invalid_type};
   }
 
@@ -96,13 +97,7 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
 
   detail::scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
   variant_reader reader{*stored_value, scratch_scope.resource()};
-  const meta::type reflected_dynamic_type =
-      meta::find(context.effective_type_context(), dynamic_type->id());
-  if (!reflected_dynamic_type) {
-    return {error_domain::serialization, errc::not_found};
-  }
-
-  return deserialize(context, reflected_dynamic_type, &object, reader);
+  return deserialize(context, *dynamic_type, target, reader);
 }
 
 error deserialize_polymorphic_object_into(const serialization::context& context,
@@ -120,7 +115,8 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
     return dynamic_type.error();
   }
 
-  if (object.type_id() != dynamic_type->id()) {
+  void* target = polymorphic_target_address(context, object, *dynamic_type);
+  if (target == nullptr) {
     return {error_domain::serialization, errc::invalid_type};
   }
 
@@ -129,14 +125,7 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
     return status;
   }
 
-  const meta::type reflected_dynamic_type =
-      meta::find(context.effective_type_context(), dynamic_type->id());
-  if (!reflected_dynamic_type) {
-    (void)reader.end_polymorphic_value();
-    return {error_domain::serialization, errc::not_found};
-  }
-
-  status = deserialize(context, reflected_dynamic_type, &object, reader);
+  status = deserialize(context, *dynamic_type, target, reader);
   if (status) {
     (void)reader.end_polymorphic_value();
     return status;

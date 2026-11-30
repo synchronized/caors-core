@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "caors/object/registration.h"
 #include "serialization_test_support.h"
 
 #include <string_view>
@@ -18,7 +17,12 @@ public:
                               0x37, 0x8d, 0xe5, 0x10, 0x01})};
 };
 
-class player : public caors::object_base<player, actor> {
+struct player_prefix {
+  virtual ~player_prefix() = default;
+  int marker = 93;
+};
+
+class player : public player_prefix, public caors::object_base<player, actor> {
 public:
   static constexpr std::string_view object_type_name = "caors.test.serialization.poly.player";
   static constexpr caors::type_guid static_type_guid{caors::guid::from_bytes(
@@ -44,14 +48,15 @@ public:
 }
 
 inline void require_metadata() {
-  REQUIRE(object_result_ok(caors::objects::object_type<actor>().serialization().commit()));
-  REQUIRE(object_result_ok(caors::objects::object_type<player>()
+  REQUIRE(object_result_ok(caors::registration::type_<actor>().serialization().commit()));
+  REQUIRE(object_result_ok(caors::registration::type_<player>()
+                               .parent<actor>()
                                .meta()
                                .property("level", &player::level)
                                .property("name", &player::name)
                                .serialization()
                                .commit()));
-  REQUIRE(object_result_ok(caors::objects::object_type<enemy>()
+  REQUIRE(object_result_ok(caors::registration::type_<enemy>()
                                .meta()
                                .property("danger", &enemy::danger)
                                .serialization()

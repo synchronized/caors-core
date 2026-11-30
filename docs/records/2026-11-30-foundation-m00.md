@@ -407,6 +407,14 @@ manager 的引用解析器与多态工厂适配；寿命示例直接通过 manag
 本批删除该配置，同时验证实际使用的构造策略、多态读回和资源释放。MSVC 共享 Debug 全量
 CTest 通过 85/85；使用新头文件与库的安装消费及迁移前缀消费各通过 5/5。上下文布局变化要求下游重新编译。
 
+### 既有多态对象的字段访问
+
+删除旧工厂能力检查后，仓内序列化实现不再包含 `caors/object/` 下的头文件。
+多态对象与拥有型引用的测试通过普通注册声明父类。多继承回归从非零偏移的基类引用访问派生字段，
+覆盖 JSON 读写和显式注册表的 DOM 读写；缺少真实 C++ 动态类型记录时，读入在修改字段前失败。
+Windows MSVC 共享 Debug 的 CTest 通过 85/85，clang-cl 共享 Debug 的
+`caors.serialization.polymorphic` 专项通过。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：
@@ -457,6 +465,9 @@ CTest 通过 85/85；使用新头文件与库的安装消费及迁移前缀消�
 
 提交 `50bb14a2` 的[五项 Linux 检查](https://github.com/synchronized/caors-core/actions/runs/46457716651)
 全部通过，包含 P03 的逐分配点回滚和旧代并发读取。
+
+提交 `2b3d006f` 的[五项 Linux 检查](https://github.com/synchronized/caors-core/actions/runs/46466659894)
+全部通过，包含插件清单退出与持久 GUID 引用迁移。
 
 ### Windows 常规矩阵
 

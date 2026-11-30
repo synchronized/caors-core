@@ -7,6 +7,42 @@
 
 using namespace caors::tests::serialization::polymorphic_object;
 
+TEST_CASE("serialization - restores an existing derived subobject in an explicit registry",
+          "[serialization]") {
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  caors::serialization::context context{};
+  context.type_context = &types;
+  REQUIRE(caors::registration::type_<actor>(types, actor::object_type_name).commit().succeeded());
+  REQUIRE(caors::registration::type_<player>(types, player::object_type_name)
+              .parent<actor>()
+              .meta()
+              .property("local_level", &player::level)
+              .serialization()
+              .commit()
+              .succeeded());
+
+  player source{};
+  source.level = 42;
+  const auto saved = caors::to_value(context, static_cast<const actor&>(source));
+  REQUIRE(saved.succeeded());
+  const auto* data = saved->find_member_variant(caors::string_name{"$value"});
+  REQUIRE(data != nullptr);
+  REQUIRE(data->find_member_variant(caors::string_name{"local_level"}) != nullptr);
+  player target{};
+  REQUIRE(caors::read_value_from(context, static_cast<actor&>(target), *saved).succeeded());
+  CHECK(target.level == 42);
+  CHECK(target.marker == 93);
+
+  // 继承的逻辑 ID 相同，实际 C++ 类型未注册，不能用 player 的字段布局访问它。
+  struct unregistered_player : player {};
+  unregistered_player other{};
+  actor& other_view = other;
+  CHECK(caors::to_value(context, other_view).error().value() == caors::errc::missing_type);
+  CHECK(caors::read_value_from(context, other_view, *saved).value() == caors::errc::invalid_type);
+  CHECK(other.level == 0);
+}
+
 TEST_CASE("serialization - polymorphic object rejects wrong declared base", "[serialization]") {
   require_metadata();
 
@@ -67,6 +103,7 @@ TEST_CASE("serialization - ordinary object API reads runtime type envelopes", "[
   source.level = 11;
   source.name = "Ren";
   const actor& source_actor = source;
+  REQUIRE(static_cast<const void*>(&source_actor) != static_cast<const void*>(&source));
 
   const caors::serialization::serialization_text_result json = caors::to_json(source_actor);
   REQUIRE(json.succeeded());
@@ -77,6 +114,7 @@ TEST_CASE("serialization - ordinary object API reads runtime type envelopes", "[
   REQUIRE(status.succeeded());
   CHECK(target.level == 11);
   CHECK(target.name == "Ren");
+  CHECK(target.marker == 93);
 
   actor wrong_target{};
   const caors::error wrong_status = caors::read_json_from(wrong_target, json.value);
