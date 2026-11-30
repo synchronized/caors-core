@@ -17,6 +17,9 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 不是新增迁移分类；完成审计后必须改为活动计划规定的七种分类，并补充消费者、批次与证据。
 共 597 个文件；清单不包含第三方源码、构建输出或未跟踪附件，也尚未展开到逐 API。
 
+[需求追踪表](foundation-m00-requirements.csv)覆盖原始架构需求 CR01–CR14，列出对应批次、
+验收场景和当前缺口。各专题的细化需求与测试编号仍需逐项接入。
+
 | 入口 | 初步差距与处理方向 | 后续批次 |
 | --- | --- | --- |
 | `include/caors/meta/type_id.h`、`core/type_guid.h` | 当前运行期 ID 由共享 runtime 按 canonical 名称分配，稳定 GUID 与其分开；必须逐项对照 Native Identity，不能直接替换为名称哈希 | M01 / P01 |

@@ -1,0 +1,15 @@
+来源,需求,实施批次,验收场景,当前证据与缺口
+caors-requirements-v0.02.md,CR01,M00/M08,父项目仅链接 caors::caors 并独立消费安装包,src/CMakeLists.txt 有目标别名；重构后安装消费待测
+caors-requirements-v0.02.md,CR02,M08,必需工具链完整构建及 Web 单线程执行,本机 MSVC 基线；新契约平台矩阵待测
+caors-requirements-v0.02.md,CR03,M01/M02/M04,不可复制对象的拥有及显式 clone，非法构造编译拒绝,P04 待执行
+caors-requirements-v0.02.md,CR04,M02/M04/M06/M07,对象移动后的借用、回调寿命和关闭时清理,P04/P08/P09/P10 待执行
+caors-requirements-v0.02.md,CR05,M01/M02,跨 DLL 的 PMR 分配释放、嵌套资源、对齐与 Tag 等价,P02 标准 PMR 子项见 M00 记录；CAORS 固定资源和 Tag 未实现
+caors-requirements-v0.02.md,CR06,M01/M04,跨 DLL 身份一致、冲突诊断和 GUID 持久化,tests/meta/plugin_identity 为旧契约；P01 待执行
+caors-requirements-v0.02.md,CR07,M04,freeze 后的稳定地址、方法调用和跨 DLL Capability,P03/P05 待执行
+caors-requirements-v0.02.md,CR08,M03,不可变值树的路径、身份及补丁冲突，失败不发布部分值,VT01–20 待关联测试
+caors-requirements-v0.02.md,CR09,M05,独立 Schema、相邻版本迁移和 JSON/MessagePack 往返,P06/P07 待执行
+caors-requirements-v0.02.md,CR10,M06/M07,投递及 drain、scope 取消清理、静态 DAG 可见性,P08–P11 待执行
+caors-requirements-v0.02.md,CR11,M02,锁定 GLM 后验证 TRS、负缩放与深度范围,旧 tests/math 为对照；新约定待测
+caors-requirements-v0.02.md,CR12,M01/M04/M08,共享 Runtime、静态安装、Generation 与模块代码寿命,单目标构建已核实；重构后的跨模块验证待执行
+caors-requirements-v0.02.md,CR13,M00/M08,同机比较分配数、峰值、延迟、WASM 体积与编译成本,固定环境测量和阈值待建立
+caors-requirements-v0.02.md,CR14,M08/M09,平台分层验证与真实宿主从场景构造到取消并清理,P12 和真实下游验收待执行
