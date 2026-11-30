@@ -45,7 +45,7 @@ Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
 并继续用公共头独立包含测试核实。唯一不在跟踪头清单中的目标为 CMake 生成的 `caors/version.h`。
 扫描未覆盖宏生成 include、标准库及外部依赖，不能据此宣称完整模块图无环。
 
-清单已分类 226 项，其余 371 项仍为 PENDING；`REMOVE` 表示迁移完成后的
+清单已分类 319 项，其余 278 项仍为 PENDING；`REMOVE` 表示迁移完成后的
 删除方向，尤其 PMR 视图必须等全部消费者迁移和 P02 通过后才可删除。
 
 ### Math 与 Events 的迁移条件
@@ -75,6 +75,18 @@ v0.8 的 `mat4_t::operator()(row,column)` 索引 `values[row*4+column]`，
 `3e4e6c4d` 在单 worker 仍被阻塞时观察到队列长度为零且回调捕获仍存活，并在关闭
 返回处确认已排队和已运行的两类捕获均已释放。MSVC 与 clang-cl 的
 `caors.tasks.thread_pool` 各连续通过八次。外部 producer 和预留续体仍须由 P08/P10 验证。
+
+### Serialization 的迁移条件
+
+- `context::effective_type_context()` 在调用方未设置类型上下文时返回默认 Meta context。
+  现有 schema 查询和注册也依赖运行时类型。M05 将当前类型与独立历史 Data Schema 分开：
+  读取历史版本的验收场景须覆盖历史类型已从当前 Registry 移除的情况。
+- `detail::owned_constructed_value` 持有具体构造结果及销毁上下文。迁移时要分别验证
+  工厂失败、候选构造成功但字段恢复失败、安装到间接容器失败，以及成功交付；
+  每条路径都需对账候选对象和销毁上下文。旧非默认构造和多态工厂测试可作输入样本。
+- 当前 Reader/Writer 支持字典和基本标量。新逻辑协议还需要 Binary、Tagged、
+  带身份的 Sequence 及对应的重复项和限额诊断。旧 MessagePack marker 测试保留作格式
+  基线，P07 需另行提供完整逻辑往返和历史 Schema 样本。
 
 ### 内存资源的迁移条件
 
