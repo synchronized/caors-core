@@ -458,13 +458,15 @@ int main(int argc, char** argv) {
     }
     auto module = std::move(*loaded);
     auto pin = module.library_lease();
-    const auto* answer = static_cast<const int*>(module.get_extension("caors.test.answer", 1));
-    if (!answer || !pin.valid()) {
+    const auto* queued_answer =
+        static_cast<const int*>(module.get_extension("caors.test.answer", 1));
+    if (!queued_answer || !pin.valid()) {
       return fail("缺少通用扩展或模块租约");
     }
     bool callback_ran = false;
-    caors::tasks::task queued{
-        [pin, answer, &callback_ran] { callback_ran = pin.valid() && *answer == 42; }};
+    caors::tasks::task queued{[pin, queued_answer, &callback_ran] {
+      callback_ran = pin.valid() && *queued_answer == 42;
+    }};
     module = {};
     pin = {};
     if (queued.run() || !callback_ran) {
