@@ -180,8 +180,14 @@ P01、P02 与 P04 的首项实测见下文。
 另一键可用同一 GUID 重试，取得 ID 1。Windows x64 的 MSVC 19.41 与 clang-cl 23.1.6 共享 Debug 均通过三个用例。
 构建目标为 `caors_identity_boundary_test`，CTest 名称为 `caors.core.native_identity_boundary`。
 
-M01 还需接入 CAORS Runtime 及实际 traits，确定支持的内置类型与模板、ABI 标记来源，
-并验证进程退出顺序、跨平台和正式登记索引性能。显式键和布局相符本身无法证明类型满足 ODR。
+进程退出子项在独立进程先登记 `atexit` 回调，再首次使用原型身份表。
+退出回调再次登记第二个已存在的类型键，要求得到此前的 ID。测试与原型 Runtime 实现在同一模块，
+使逆序退出可观察。原型惰性创建进程寿命表，在静态析构阶段继续保留条目。
+宿主仍须保活 Runtime 代码。MSVC x64 共享/静态 Debug 与 clang-cl 共享 Debug 的
+`caors.core.native_identity_exit` 通过，两种共享配置也通过宿主与两 DLL 的身份专项。
+
+M01 还需接入 CAORS Runtime 及实际 traits，确定内置类型与模板、ABI 标记来源，
+并验证正式运行时的退出顺序、跨平台和登记索引性能。显式键和布局相符本身无法证明类型满足 ODR。
 
 ### P04 稳定对象与类型擦除存储
 

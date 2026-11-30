@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 CAORS contributors
 
+add_executable(caors_identity_exit_test exit_test.cpp runtime.cpp)
+target_compile_features(caors_identity_exit_test PRIVATE cxx_std_20)
+target_compile_options(caors_identity_exit_test PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
+caors_target_compile_warnings(caors_identity_exit_test)
+caors_target_asan(caors_identity_exit_test PRIVATE)
+add_test(NAME caors.core.native_identity_exit COMMAND caors_identity_exit_test)
+
 if(NOT CAORS_BUILD_SHARED)
   return()
 endif()
