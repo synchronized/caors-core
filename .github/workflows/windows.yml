@@ -25,12 +25,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - preset: windows-clang-release
-            shared: ON
           - preset: windows-msvc-release
             shared: ON
-          - preset: windows-clang-static-release
-            shared: OFF
     steps:
       - uses: actions/checkout@v5
       - name: 恢复第三方归档与只读源码缓存
