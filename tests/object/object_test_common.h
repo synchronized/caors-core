@@ -99,49 +99,6 @@ public:
   int value = 0;
 };
 
-class managed_actor : public caors::object_base<managed_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.managed_actor";
-
-  int value = 0;
-};
-
-class managed_player : public caors::object_base<managed_player, managed_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.managed_player";
-};
-
-class managed_other_actor : public caors::object_base<managed_other_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.managed_other_actor";
-};
-
-class managed_non_default_object : public caors::object_base<managed_non_default_object> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.managed_non_default";
-
-  explicit managed_non_default_object(int value) : value(value) {}
-
-  int value = 0;
-};
-
-class unregistered_managed_actor : public caors::object_base<unregistered_managed_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.unregistered_managed";
-};
-
-class destruction_observer : public caors::object_base<destruction_observer> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.destruction_observer";
-
-  ~destruction_observer() override {
-    invisible_during_destruction = manager != nullptr && manager->find(id()) == nullptr;
-  }
-
-  inline static caors::objects::manager* manager = nullptr;
-  inline static bool invisible_during_destruction = false;
-};
-
 class delayed_destroy_actor : public caors::object_base<delayed_destroy_actor> {
 public:
   static constexpr std::string_view object_type_name = "caors.test.object.delayed_destroy_actor";
@@ -172,14 +129,6 @@ public:
 
   inline static int destroyed_count = 0;
 };
-
-constexpr caors::object_guid test_object_guid_a{caors::guid::from_bytes(
-    caors::guid::byte_array{0x18, 0x50, 0xf2, 0x4f, 0x4f, 0xf8, 0x47, 0x66, 0x9f, 0x38, 0x2b, 0x79,
-                            0xc9, 0xd7, 0x3a, 0x01})};
-
-constexpr caors::object_guid test_object_guid_b{caors::guid::from_bytes(
-    caors::guid::byte_array{0x18, 0x50, 0xf2, 0x4f, 0x4f, 0xf8, 0x47, 0x66, 0x9f, 0x38, 0x2b, 0x79,
-                            0xc9, 0xd7, 0x3a, 0x02})};
 
 [[nodiscard]] constexpr caors::error object_error(caors::errc code) noexcept {
   return {caors::error_domain::object, code};

@@ -14,12 +14,11 @@ CAORS 对象系统第一阶段只解决几件事：
 - 对象类型通过 `objects::object_type<T>()` 写入 `meta::registry`。
 - 对象模块提供按类型创建和销毁默认构造对象的语义入口。
 - 对象创建和销毁可以接入 `memory_resource`。
-- 对象生命周期管理器可以持有实例、按 `object_id` 查找对象，并解析弱句柄和序列化引用。
+- 宿主拥有对象，并按其生命周期规则查询和移除实例。
 
 当前不会实现：
 
 - GC。
-- manager 感知的引用计数回收策略。
 - 脚本绑定。
 - 信号事件系统。
 - 对象模块自行维护一套独立属性 / 方法反射。
@@ -35,15 +34,14 @@ resolver、构造策略和格式后端仍由 `serialization` 模块负责。
 最小对象身份定义位于 `caors::meta` 命名空间，例如 `meta::object`、`meta::object_id` 和
 `meta::object_base<T>`。`objects` 模块在此基础上只提供对象生命周期、句柄、引用和对象工厂等组合能力，例如
 `objects::handle`、`objects::typed_handle<T>`、`objects::ptr<T>`、`objects::ref_counted`、
-`objects::ref<T>`、`objects::weak_ref<T>`、`objects::object_index` 和 `objects::manager`。
+`objects::ref<T>` 和 `objects::weak_ref<T>`。
 
 属性、方法、metadata、schema 和动态调用能力都归属 `meta`。对象模块不再维护独立反射数据，也不把
 `meta::detail` 的对象 traits 作为对象模块公共扩展点转发；对象注册器内部直接复用 `meta` 的对象类型信息。
 
 为了保持常用 API 简洁，根命名空间保留带对象语义的别名：`caors::object`、`caors::object_id`、
 `caors::type_id`、`caors::object_base<T>`、`caors::object_ptr<T>`、`caors::object_handle`、
-`caors::typed_object_handle<T>`、`caors::object_ref<T>` 和 `caors::object_weak_ref<T>`。对象 manager、
-object_index、序列化 resolver 和工厂 helper 等低频组合件统一使用 `caors::objects::*`。
+`caors::typed_object_handle<T>`、`caors::object_ref<T>` 和 `caors::object_weak_ref<T>`。对象工厂位于 `caors::objects`。
 
 `objects::ptr<T>`、`objects::handle` 和 `objects::typed_handle<T>` 的运行期读写函数表作为
 `meta::capabilities` 模块静态能力声明，并接入 `meta::type` 静态能力查询链路。
@@ -54,8 +52,7 @@ object_index、序列化 resolver 和工厂 helper 等低频组合件统一使�
 ### object_id
 
 `object_id` 是运行期对象实例标识。`0` 保留为无效值。普通对象构造时会通过
-`meta::generate_object_id()` 从 CAORS 核心库中的全局原子生成器取得新 id；`objects::manager`
-只负责持有和索引对象，不负责生成 id。
+`meta::generate_object_id()` 从 CAORS 核心库中的全局原子生成器取得新 id。
 
 ```cpp
 actor instance;
@@ -67,23 +64,12 @@ caors::object_id id = instance.id();
 持久对象引用时，后续应使用显式 `object_guid` / 业务持久 id，再在加载时映射到运行期 `object_id`。
 `generate_object_id()` 内部使用原子计数器，可以从多个线程并发调用。
 
-### object_guid 和 object_index
+### object_guid
 
 `object_guid` 是对象系统里对 `core::guid` 的语义别名，用于表达跨存档、资源、网络或场景文件稳定的
 对象身份。CAORS 不自动生成持久 GUID；调用方应从资源数据库、场景文件或编辑器保存的数据中提供。
 
-`objects::object_index` 保存 `object_guid <-> object_id` 的双向映射，但不拥有对象：
-
-```cpp
-caors::objects::object_index index;
-
-index.bind(persistent_guid, instance.id());
-caors::object_id runtime_id = index.find(persistent_guid);
-caors::object_guid guid = index.guid_of(runtime_id);
-```
-
-同一个 GUID 和 id 重复绑定到同一对值会视为成功；同一个 GUID 或 id 试图绑定到另一个值会失败。
-nil GUID 和无效 `object_id` 不能绑定。索引不提供内部同步，跨线程访问时调用方需要自行加锁。
+宿主负责将持久 GUID 映射到存活对象，见[持久引用示例](../../examples/object/persistent_reference.cpp)。
 
 ### 线程安全边界
 
@@ -92,8 +78,7 @@ nil GUID 和无效 `object_id` 不能绑定。索引不提供内部同步，跨�
 
 其他对象系统组件默认不提供内部同步：
 
-- `objects::manager`：创建、销毁、查找、遍历和 `object_index` 联动都需要调用方保证外部同步。
-- `objects::object_index`：绑定、解绑和查询需要和对应对象生命周期保持一致，跨线程访问时由调用方加锁。
+- 宿主负责同步活动对象表与 GUID 绑定的变更，读者访问对象期间须维持其寿命。
 - `objects::ptr<T>`、`objects::handle` 和 `objects::typed_handle<T>`：只是轻量引用或身份描述，不延长对象生命周期，也不隐式保证对象仍然存活。
 - 对象类型注册应在启动注册阶段完成；运行期并发注册和查询的策略由上层调度保证。
 
@@ -223,7 +208,7 @@ caors::object* target = object.get_ptr("target");
 如果 `objects::ptr<T>` / `objects::handle` 作为反射属性或容器元素使用，属性和容器元素 `any_ref`
 会携带声明类型的 `meta::type`，属性读写和序列化路径不需要手动注册动态 capability。
 
-它表达的是“当前已经拿到了对象地址”。如果对象由 `objects::manager`、场景树或其他上层容器拥有，
+它表达的是“当前已经拿到了对象地址”。如果对象由场景树或其他上层容器拥有，
 调用方必须保证 `ptr<T>` 的使用时间不超过对象生命周期；对象销毁后已有 `ptr<T>` 不会自动置空。
 
 ### objects::handle 和 objects::typed_handle
@@ -235,7 +220,7 @@ caors::objects::handle handle{instance.id(), instance.type_id()};
 ```
 
 `objects::typed_handle<T>` 是类型化身份句柄，内部同样只保存 `objects::handle`。它不会延长对象生命周期，
-也不会隐式查询全局对象表；需要解析时应显式传给 `objects::manager` 或上层对象数据库。当前阶段如果需要把对象关系序列化为运行期对象 id，可以使用 `objects::ptr<T>` 和
+也不会隐式查询全局对象表；需要解析时应显式传给宿主对象数据库。当前阶段如果需要把对象关系序列化为运行期对象 id，可以使用 `objects::ptr<T>` 和
 `serialization::external_ref_resolver_ops`，由宿主提供整数 ID 与存活对象之间的映射。
 
 两者共享相同的身份语义：`objects::handle` 是非类型化身份，`objects::typed_handle<T>` 是带
@@ -243,12 +228,8 @@ C++ 编译期类型约束的公开句柄类型。类型化句柄可以从非类�
 非类型化句柄：
 
 ```cpp
-caors::objects::handle handle = manager.handle_of(instance->id());
-caors::objects::typed_handle<player> typed{handle};
-
-if (player* current = manager.find(typed)) {
-  // 使用 current。
-}
+caors::objects::typed_handle<player> typed{instance};
+caors::objects::handle handle = typed.handle();
 ```
 
 因此三类对象引用语义的边界是：
@@ -263,7 +244,7 @@ if (player* current = manager.find(typed)) {
 
 - `objects::ptr<T>` 继续表示非拥有裸引用，不增加引用计数。
 - `objects::handle` / `objects::typed_handle<T>` 继续表示可解析身份，不隐式访问全局对象表，也不延长生命周期。
-- `objects::manager` 继续作为明确拥有者，负责按创建时记录的 `memory_resource` 销毁对象。
+- 宿主通过 `memory::unique_ptr<T>` 持有独占对象，删除器记录创建时使用的内存资源。
 - `objects::ptr<T>`、`objects::handle` 和 `objects::typed_handle<T>` 这类对象身份引用继续写出
   `object_id` 或 `object_guid`，不延长对象生命周期。
 - `objects::ref<T>` 作为拥有型 inline value 序列化内部对象值，空引用写 `null`，不序列化运行期引用计数。
@@ -312,92 +293,27 @@ weak.lock();  // 返回空强引用。
 `memory_resource` 释放。控制块中的强/弱计数使用原子变量，保证引用增减和 `weak_ref<T>::lock()`
 可跨线程执行；这只保证生命周期控制，不表示对象内部状态可以并发读写。
 
-引用计数和 manager 托管对象不应隐式混用。`objects::ref<T>` 只管理由 `objects::make_ref<T>()`
-创建的对象，不接管 `objects::manager` 已拥有的对象。若某个对象由 `objects::manager` 拥有，manager
-仍是销毁入口；不能让普通 `objects::ptr<T>`、`objects::handle` 或强引用包装偷偷接管对象所有权。
-如果在事件派发、对象遍历或上层场景更新中不能立即释放对象，应使用 manager 的延迟销毁队列，而不是让
-`objects::ref<T>` 接管 manager 对象。
+由 `objects::make_ref<T>()` 创建的对象由强引用共同拥有。宿主独占的对象由宿主决定何时停止查找与析构。
 
 `objects::weak_ref<T>` 和 `objects::typed_handle<T>` 解决的问题不同：
 
 - `objects::weak_ref<T>` 面向引用计数对象，可以通过控制块安全判断对象是否仍由强引用持有。
 - `objects::typed_handle<T>` 面向 manager / world 托管对象，只保存 `object_id` 和类型，必须显式通过
-  `objects::manager` 或上层对象数据库解析。
+  宿主对象数据库解析。
 
 因此场景树、world 或 manager 拥有的对象关系仍优先使用 `objects::ptr<T>` / `objects::typed_handle<T>`；
 临时共享对象、资源对象或不挂在 manager 下的对象可以使用 `objects::ref<T>` / `objects::weak_ref<T>`。
 
-### objects::manager
+### 宿主对象所有权
 
-`objects::manager` 是对象实例生命周期管理器。它拥有通过自身创建的对象，记录对象 id、注册类型和创建时使用的
-`memory_resource`，并在 `destroy()`、`flush_destroy_queue()`、`clear()` 或析构时释放对象：
+从 v0.8.0 迁移时，将原 `objects::manager` 持有的实例转入宿主的活动对象表。通过
+`memory::make_unique<T>(resource, args...)` 创建对象，其删除器会用相同资源执行具体类型的析构与释放。
+资源本身须存活到最后一个对象销毁。解析旧句柄时同时检查 ID 和声明类型，按宿主规则处理子类型。
 
-```cpp
-caors::objects::manager manager;
-
-player* instance = manager.create<player>();
-caors::objects::handle handle = manager.handle_of(instance->id());
-
-player* resolved = manager.find<player>(handle);
-manager.destroy(handle.id());
-```
-
-如果希望 manager 在创建和销毁对象时同步维护持久 GUID 映射，可以传入 `object_index`：
-
-```cpp
-caors::objects::object_index index;
-caors::objects::manager manager(index);
-
-player* instance = manager.create_with_guid<player>(persistent_guid);
-player* resolved = static_cast<player*>(manager.find(persistent_guid));
-
-manager.destroy(instance);
-```
-
-也可以创建已注册但非默认构造的对象：
-
-```cpp
-enemy* instance = manager.create<enemy>(spawn_level, spawn_position);
-```
-
-`manager.create(type_id)` 只支持已注册且默认构造的对象类型；`manager.create<T>(args...)`
-要求 `T` 已注册，但允许构造参数。对象销毁时会使用 manager 记录的注册类型和内存资源，因此不依赖对象虚函数返回的类型 id。
-
-类型化身份句柄不会自动解引用，必须显式通过 manager 查询：
-
-```cpp
-caors::objects::typed_handle<player> typed = manager.handle_of<player>(instance->id());
-
-if (player* current = manager.find(typed)) {
-  // 使用 current。
-}
-```
-
-`manager` 当前不提供内部同步。创建、销毁、查找和遍历存活对象数量如果跨线程并发使用，调用方需要自行加锁。
-`destroy()` 后，已有裸指针、`objects::ptr<T>` 和类型化身份句柄都不会再指向存活对象；类型化身份句柄可以再次通过
-`manager.find()` 检测是否仍可解析。
-
-需要延迟释放对象时，可以调用 `destroy_later()`。它会立即把对象从 manager 查找表和 `object_index`
-中移除，使 `handle` / `typed_handle<T>` 逻辑失效；对象实例本身会进入销毁队列，直到调用
-`flush_destroy_queue()`、`clear()` 或 manager 析构时才真正析构和释放：
-
-```cpp
-caors::objects::handle handle = manager.handle_of(instance->id());
-
-manager.destroy_later(instance);
-
-manager.find(handle);           // 返回 nullptr，逻辑上已经失效。
-manager.pending_destroy_count(); // 返回等待物理释放的对象数量。
-
-manager.flush_destroy_queue();  // 真正析构并释放延迟队列中的对象。
-```
-
-延迟销毁只解决 manager 拥有对象的“逻辑失效”和“物理释放”分离问题，不提供引用计数，也不保证裸指针安全。
-调用方如果在 `destroy_later()` 后临时保留原始指针，只能在明确知道 `flush_destroy_queue()` 尚未执行时使用；
-更推荐用 `handle` 重新解析对象，并把无法解析视为对象已经死亡。
-
-当 manager 关联了 `object_index` 时，`destroy()`、`destroy_later()` 和 `clear()` 会自动解除对象 id 对应的持久 GUID
-绑定。未通过 manager 持有的对象不能通过 `manager.bind_guid()` 绑定。
+需要延迟销毁时，先使 ID 和 GUID 查询失效，在宿主允许释放的时刻销毁独占指针。
+[对象所有权示例](../../examples/object/host_ownership.cpp)通过提取容器节点分开这两个时刻。
+若还要将节点存入可能分配失败的延迟队列，先准备队列空间，再从活动表移除对象。
+迁移原 `object_index` 的宿主应拒绝重复绑定到不同对象的 GUID，并在维护双向索引时保证两边同时成功或回滚。
 
 ### object_base
 
@@ -509,8 +425,7 @@ player* instance = caors::objects::create<player>(&tracking);
 caors::objects::destroy(instance, &tracking);
 ```
 
-`objects::destroy()` 需要传回与创建时一致的内存资源。对象本身不保存分配来源；如果希望由库记录分配来源，
-应优先使用 `objects::manager`。
+`objects::destroy()` 需要传回与创建时一致的内存资源。使用 `memory::make_unique<T>()` 可将分配资源保存在删除器中。
 
 对于需要构造参数的类型，可以直接使用模板入口：
 
@@ -522,25 +437,12 @@ caors::objects::destroy(instance, &resource);
 非默认构造类型仍可注册类型描述，但不能通过 `objects::create(meta::type)`、`objects::create(type_id)`
 或对象类型名默认创建。
 
-生命周期管理器适合应用层持有运行期对象：
-
-```cpp
-caors::tracking_resource tracking(&caors::get_system_memory_resource());
-caors::objects::manager manager(&tracking);
-
-player* instance = manager.create<player>();
-caors::objects::typed_handle<player> typed = manager.handle_of<player>(instance->id());
-
-manager.destroy(instance);
-```
-
 ## 当前已实现能力
 
 - `object_id`：运行期对象实例标识。
 - `meta::generate_object_id()`：全进程运行期对象 id 生成入口，正常返回非 0 且不复用的
   `object_id`。
 - `object_guid`：对象系统对 `guid` 的语义别名，用于持久对象身份。
-- `objects::object_index`：持久对象 GUID 和运行期对象 id 的双向索引。
 - `type_id`：运行期对象类型标识。
 - `object`：基础对象身份和类型查询入口。
 - `object_base<Derived, Base>`：CRTP 类型查询辅助。
@@ -552,8 +454,6 @@ manager.destroy(instance);
   查询对象类型语义和对象工厂能力。
 - `caors::error`：明确对象类型注册失败原因和错误来源域。
 - `objects::create()` / `objects::destroy()`：基于 `meta::type` 和对象工厂能力的默认构造工厂入口。
-- `objects::manager`：对象实例生命周期管理器，持有对象、按 `object_id` 查找和销毁对象，可选同步
-  `object_index`，支持延迟销毁队列，并解析 `objects::handle` / `objects::typed_handle<T>`。
 - `objects::ref_counted`：可选侵入式引用计数基类。
 - `objects::ref<T>`：引用计数对象的强引用，只管理 `objects::make_ref<T>()` 创建的对象。
 - `objects::weak_ref<T>`：引用计数对象的弱引用，可通过 `lock()` 尝试提升为强引用。

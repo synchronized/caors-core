@@ -264,7 +264,7 @@ caors::serialization::serialization_text_result json = caors::to_json(context, b
 
 ### 拥有型多态 wrapper
 
-对于不走 `objects::manager` 托管的拥有型 wrapper 字段，序列化层支持一版明确边界的多态值语义：
+对于拥有型 wrapper 字段，序列化层支持一版明确边界的多态值语义：
 
 - 支持 `std::unique_ptr<Base>`、`caors::memory::unique_ptr<Base>`、`std::shared_ptr<Base>`
   和 `objects::ref<Base>`。
@@ -752,21 +752,9 @@ resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>
 }
 ```
 
-反序列化时只恢复身份，不自动查询全局对象表，也不保证对象仍然存活。调用方需要显式交给
-`objects::manager` 或宿主身份索引解析：
-
-```cpp
-caors::objects::typed_handle<player> target;
-caors::read_json_from(target_holder, text);
-
-if (player* current = manager.find(target)) {
-  // 句柄当前仍可解析。
-}
-```
-
-`objects::typed_handle<T>` 的反序列化行为和 `objects::handle` 一样，只写回 `{id,type}`。类型兼容性
-在后续解析阶段由 `objects::manager::find(typed_handle<T>)` 或上层 resolver 判断。这样可以避免读入
-数据时隐式访问全局状态，也避免序列化层决定对象生命周期。
+读回 `objects::handle` 或 `objects::typed_handle<T>` 后得到原有的 `{id,type}`。
+宿主使用自己的活动对象表查找 ID 并校验类型。已经删除的对象在解析时报告未命中。
+对象的存活时间与销毁时机见[宿主对象所有权](objects.md#宿主对象所有权)。
 
 ### serialization codec
 

@@ -339,7 +339,7 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 这些决策只确定迁移去向，实际删除须等下面的消费者完成迁移。
 
 `manager::bind_guid` 先查对象是否归本 manager 所有，再委托 `object_index::bind`
-同时写入两个方向。后一个方向分配失败时，原实现撤回前一次插入；[索引回归](../../tests/object/index/index_test.cpp)
+同时写入两个方向。后一个方向分配失败时，原实现撤回前一次插入；[索引回归](https://github.com/synchronized/caors-core/blob/43bf84468358aa6f0046125aadbf1459f1f14a9d/tests/object/index/index_test.cpp)
 以一条已存在的绑定作对照，逐个注入第二条绑定的分配失败，验证两侧查询、重试与资源余额。
 宿主迁移还需区分两个时刻：`destroy_later` 成功入队后立即解绑并移出活动表，
 `flush_destroy_queue` 才实际析构对象。队列插入失败时原对象继续可查。
@@ -414,6 +414,18 @@ CTest 通过 85/85；使用新头文件与库的安装消费及迁移前缀消�
 覆盖 JSON 读写和显式注册表的 DOM 读写；缺少真实 C++ 动态类型记录时，读入在修改字段前失败。
 Windows MSVC 共享 Debug 的 CTest 通过 85/85，clang-cl 共享 Debug 的
 `caors.serialization.polymorphic` 专项通过。
+
+### 对象管理器与 GUID 索引退出
+
+删除前的实现与专测保存在 `43bf8446`。此时 CAORS 的序列化实现已无 manager 消费者，
+Gneiss 的上述快照也没有包含这两个公共头或调用这两个 CAORS 类型。剩余自有示例和跨模块测试
+改用宿主活动对象表。[所有权示例](../../examples/object/host_ownership.cpp)提取表节点后，ID 即时失效；
+释放节点后实际析构一次，跟踪内存归零。句柄回归读回原有 `{id,type}`，检查宿主按 ID 和类型解析，
+类型不匹配或目标移除时返回空指针。
+
+移除 `objects::manager`、`objects::object_index`、对应导出实现与两个专用测试目标。
+Windows MSVC 共享 Debug 全量通过 83/83。全新安装和迁移前缀各通过 5/5 项消费测试，
+其中编译检查确认聚合头可用、两个旧公共头均未安装。真实下游集成仍由 M09 验收。
 
 ## 基线执行
 

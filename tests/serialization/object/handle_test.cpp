@@ -3,14 +3,9 @@
 
 // 原测试文件：serialization_object_handle_serialization_deserializes_object_handles_without_resolving_objects_test.cpp
 
-#include "caors/object/serialization.h"
-
-#ifdef CAORS_OBJECT_MANAGER_H_
-#error "旧对象引用的编解码头不能隐式引入生命周期管理器"
-#endif
-
-#include "caors/object/manager.h"
 #include "serialization_object_handle_test_support.h"
+
+#include <unordered_map>
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::object_handle;
@@ -34,17 +29,21 @@ TEST_CASE("serialization - deserializes object handles without resolving objects
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::object_handle;
-TEST_CASE("serialization - object manager resolves deserialized typed handles", "[serialization]") {
-  require_object_handle_target_metadata();
+TEST_CASE("serialization - host resolves deserialized handles by type and id", "[serialization]") {
   require_object_handle_actor_metadata();
 
-  caors::objects::manager manager;
-  object_ptr_target* target = manager.create<object_ptr_target>();
-  REQUIRE(target != nullptr);
+  std::unordered_map<caors::object_id, object_ptr_target> active;
+  const caors::object_id id{77};
+  auto& target = active[id];
+  const auto type = caors::meta::id_of<object_ptr_target>();
+  auto resolve = [&](caors::object_handle handle) -> object_ptr_target* {
+    const auto found = active.find(handle.id());
+    return handle.type() == type && found != active.end() ? &found->second : nullptr;
+  };
 
   object_handle_actor actor{};
-  actor.target = manager.handle_of(target->id());
-  actor.typed = manager.handle_of<object_ptr_target>(target->id());
+  actor.target = caors::object_handle{id, type};
+  actor.typed = caors::typed_object_handle<object_ptr_target>{actor.target};
   REQUIRE(actor.target);
   REQUIRE(actor.typed);
 
@@ -57,12 +56,13 @@ TEST_CASE("serialization - object manager resolves deserialized typed handles", 
 
   CHECK(decoded.target == actor.target);
   CHECK(decoded.typed == actor.typed);
-  CHECK(manager.find(decoded.target) == target);
-  CHECK(manager.find(decoded.typed) == target);
+  CHECK(resolve(decoded.target) == &target);
+  CHECK(resolve(decoded.typed.handle()) == &target);
+  CHECK(resolve({id, caors::meta::id_of<int>()}) == nullptr);
 
-  REQUIRE(manager.destroy(target));
-  CHECK(manager.find(decoded.target) == nullptr);
-  CHECK(manager.find(decoded.typed) == nullptr);
+  REQUIRE(active.erase(id) == 1);
+  CHECK(resolve(decoded.target) == nullptr);
+  CHECK(resolve(decoded.typed.handle()) == nullptr);
 }
 
 // 原测试文件：serialization_object_handle_serialization_serializes_object_handles_as_identity_objects_test.cpp

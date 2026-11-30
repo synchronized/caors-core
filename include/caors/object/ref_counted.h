@@ -176,8 +176,7 @@ private:
 /**
  * @brief 引用计数对象的强引用。
  *
- * `ref<T>` 只管理由 `objects::make_ref<T>()` 创建的对象。它不会接管 `objects::manager`
- * 已经拥有的对象，也不会改变 `objects::ptr<T>`、`objects::handle` 或
+ * `ref<T>` 只管理由 `objects::make_ref<T>()` 创建的对象。宿主持有的独占对象保持原有所有权，也不会改变 `objects::ptr<T>`、`objects::handle` 或
  * `objects::typed_handle<T>` 的非拥有语义。
  */
 template <typename T> class ref {

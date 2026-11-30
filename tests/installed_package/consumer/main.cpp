@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/object.h"
 #include "caors/plugins.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
@@ -10,6 +11,10 @@
 
 #if __has_include(<caors/plugins/manifest.h>) || __has_include(<caors/plugins/semantic_version.h>)
 #error "宿主负责的插件清单和版本范围头不应随 CAORS 安装"
+#endif
+
+#if __has_include(<caors/object/manager.h>) || __has_include(<caors/object/index.h>)
+#error "宿主负责的对象管理器及 GUID 索引不应随 CAORS 安装"
 #endif
 
 #include <iostream>

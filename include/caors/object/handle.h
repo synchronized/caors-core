@@ -53,7 +53,7 @@ private:
  * @brief 类型化对象身份句柄。
  *
  * 该类型只保存对象身份，不拥有对象、不延长生命周期，也不隐式解析指针。它适合表达 manager / world
- * 托管对象的弱身份，需要显式交给 `objects::manager` 或上层对象数据库解析。
+ * 托管对象的弱身份，由宿主对象数据库校验身份与类型后解析。
  */
 template <typename T> class typed_handle {
   static_assert(std::is_base_of_v<meta::object, T>, "T must derive from caors::meta::object");

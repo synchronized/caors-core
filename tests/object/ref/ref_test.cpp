@@ -4,6 +4,7 @@
 // 原测试文件：object_ref_locked_weak_refs_keep_intrusive_ref_counted_objects_alive_test.cpp
 
 #include "object_test_common.h"
+#include "caors/memory/unique_ptr.h"
 
 using namespace caors::tests::object;
 
@@ -67,29 +68,23 @@ TEST_CASE("object - ptr handle and ref keep separate lifetime semantics", "[obje
   caors::objects::destroy(raw, &tracking);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
-  const caors::error actor_status = register_object_test_type<managed_actor>();
-  REQUIRE(
-      (actor_status == caors::error{} || actor_status == object_error(caors::errc::duplicate_id)));
+  delayed_destroy_actor::destroyed_count = 0;
+  auto actor_owner = caors::memory::make_unique<delayed_destroy_actor>(&tracking);
+  REQUIRE(actor_owner);
+  const caors::objects::typed_handle<delayed_destroy_actor> typed{*actor_owner};
+  std::unordered_map<caors::object_id, decltype(actor_owner)> active;
+  active.emplace(typed.id(), std::move(actor_owner));
+  REQUIRE(active.at(typed.id())->type_id() == typed.type());
 
   {
-    caors::objects::manager manager(&tracking);
-    managed_actor* managed = manager.create<managed_actor>();
-    REQUIRE(managed != nullptr);
-
-    const caors::objects::handle handle = manager.handle_of(managed->id());
-    const caors::objects::typed_handle<managed_actor> typed =
-        manager.handle_of<managed_actor>(managed->id());
-
-    REQUIRE(handle);
-    REQUIRE(typed);
-    CHECK(manager.find(handle) == managed);
-    CHECK(manager.find(typed) == managed);
-
-    CHECK(manager.destroy(managed));
-    CHECK_FALSE(manager.alive(handle));
-    CHECK(manager.find(typed) == nullptr);
+    auto retired = active.extract(typed.id());
+    REQUIRE_FALSE(retired.empty());
+    CHECK_FALSE(active.contains(typed.id()));
+    CHECK(retired.mapped()->id() == typed.id());
+    CHECK(delayed_destroy_actor::destroyed_count == 0);
+    CHECK(tracking.statistics().bytes_in_use > 0);
   }
-
+  CHECK(delayed_destroy_actor::destroyed_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
   counted_actor::destroyed_count = 0;

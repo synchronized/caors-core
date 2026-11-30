@@ -8,7 +8,7 @@
 ## 公共 API
 
 `caors::registration::type_<T>(name)` 将类型名、反射属性、方法和序列化 schema 收集到同一条注册链路。
-需要让旧对象管理器通过工厂创建实例时，使用 `caors::objects::object_type<T>(...)`，
+需要按运行期类型调用旧 Object 工厂创建实例时，使用 `caors::objects::object_type<T>(...)`，
 其返回的 builder 支持相同的属性、方法和序列化配置。
 
 当前公共注册入口如下：
@@ -17,7 +17,7 @@
 | --- | --- |
 | `registration::type_<T>(name)` | 使用指定名称注册普通 C++ 类型，并收集 meta、serialization 和显式 capability 数据。 |
 | `registration::type_<T>()` | 使用 `traits::type_identity<T>::name()` 提供的名称进行普通注册。 |
-| `objects::object_type<T>(...)` | 显式包含 `caors/object/registration.h`，为旧对象管理器补齐已注册父类型和对象工厂。支持默认上下文、显式上下文或批次。 |
+| `objects::object_type<T>(...)` | 显式包含 `caors/object/registration.h`，为类型补齐已注册父类型和对象工厂。支持默认上下文、显式上下文或批次。 |
 | `registration::enum_<T>(name)` | 注册枚举类型和枚举项。 |
 | `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(name)(...)`。 |
 | `registration::batch(ctx)` / `registration::batch()` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |

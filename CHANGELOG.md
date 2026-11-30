@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除 `objects::manager`、`objects::object_index` 以及对应公共头和导出符号。宿主接管实例、ID/GUID 映射与延迟销毁，旧句柄的 `{id,type}` 和持久引用的 GUID 数据格式继续可读。[所有权迁移](docs/reference/objects.md#宿主对象所有权)
+
 - 经基类引用读写已有派生对象可使用普通反射注册，支持多继承中位于非零偏移的对象基类。使用多态封装时，宿主须在本次上下文注册实际 C++ 派生类型。未注册的子类沿用父类逻辑 ID 时，写出会报告 `missing_type`，读入已有目标会报告 `invalid_type`。
 
 - 移除 `objects::make_object_ref_resolver(manager)`、`objects::object_ref_resolver` 和旧 manager 多态工厂适配器。整数 ID 的读写由宿主提供 `serialization::external_ref_resolver_ops`；原有数字和空值表示继续可读。
