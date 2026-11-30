@@ -20,7 +20,7 @@
 
 ## 后续规划
 
-[v0.9.0 Foundation 重构](versions/v0.9.0.md)处于规划阶段；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
+[v0.9.0 Foundation 重构](versions/v0.9.0.md)已启动 M00 基线审计；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
 
 ## 当前版本
 

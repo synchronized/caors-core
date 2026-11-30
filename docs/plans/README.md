@@ -13,9 +13,9 @@
 
 ## 状态索引
 
-### Foundation 重构（规划中）
+### Foundation 重构（M00 实施中）
 
-- [活动开发计划](foundation-redesign.md)：M00–M09 任务、依赖、P0 原型与验收，实施未开始。
+- [活动开发计划](foundation-redesign.md)：M00–M09 任务、依赖、P0 原型与验收，M00 审计已启动，后续批次未开始。
 - [目标设计索引](foundation/README.md)：附件 v0.12 按主题归档，目标软件范围见 [v0.9.0](../versions/v0.9.0.md)。
 
 ### 宿主驱动资源加载（已取代）

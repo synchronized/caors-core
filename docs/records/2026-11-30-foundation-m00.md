@@ -1,0 +1,76 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# Foundation M00 首批审计记录
+
+## 范围与环境
+
+2026-11-30 启动 M00，源码基线为 `ee680d5e4bd2468e67cc7f8834d066513f3e0032`。
+实施分支为 `feature/foundation-redesign`；接入设计的提交为 `1bbc03f1`，未修改产品实现。
+Windows x64，Visual Studio 2022，MSVC 19.41.34123.0。
+本记录仅覆盖首次盘点与本机基线，不能作为 M00 完成或 P0 原型通过的证明。
+
+## 文件清单与迁移审计
+
+[跟踪文件清单](foundation-m00-inventory.csv)由 `git ls-files include/caors src tests examples benchmarks cmake`
+生成，包含公共头、实现、自有消费者、基准及构建文件。`PENDING` 表示尚未逐项判定，
+不是新增迁移分类；完成审计后必须改为活动计划规定的七种分类，并补充消费者、批次与证据。
+共 597 个文件；清单不包含第三方源码、构建输出或未跟踪附件，也尚未展开到逐 API。
+
+| 入口 | 初步差距与处理方向 | 后续批次 |
+| --- | --- | --- |
+| `include/caors/meta/type_id.h`、`core/type_guid.h` | 当前运行期 ID 由共享 runtime 按 canonical 名称分配，稳定 GUID 与其分开；必须逐项对照 Native Identity，不能直接替换为名称哈希 | M01 / P01 |
+| `include/caors/memory/resource.h`、`pmr.h` | 当前自有 memory_resource 与标准 PMR 通过非拥有视图互通；标准 PMR 目标需要审计适配器寿命和所有分配消费者 | M01 / P02 |
+| `include/caors/meta/value/any.h` | 当前 any 仍声明拷贝构造和赋值；目标只移动 Any 与显式 clone 存在源码迁移 | M02/M04 / P04 |
+| `src/CMakeLists.txt` | 当前单一 caors 目标、caors::caors 别名、C++20；保留交付形态，逻辑模块边界另建映射 | M00/M08 |
+| `tests/meta/plugin_identity`、`tests/meta/identity` | 已有身份回归可作为基线；不能替代新 Native Identity 契约原型 | M01 / P01 |
+| `tests/meta/value/any_test.cpp`、`any_ref_test.cpp` | 迁移时区分现有拥有、复制与借用行为；补充不可移动对象和多继承场景 | M02/M04 / P04 |
+
+上述为模块级初步判断，尚未授权整体删除 Object/Plugin，也不等于逐 API 审计完成。
+
+## Gneiss 实际边界
+
+检查本机相邻仓库 `synchronized/gneiss`，分支 `feature/engine-module-layout`，
+提交 `3395556c0e0a18f83a9886696e3546e4ac4fc0c4`。这是本地快照，未声称对应远端最新状态。
+未修改该仓库；其未跟踪附件保持原样。
+
+- 根 CMake 调用 `gneiss_resolve_granit_runtime()`，依赖入口为 `cmake/dependencies/granit.cmake`。
+- `cmake/dependencies/granit_version.cmake` 默认锁定 Granit `c0bf848bdd8c19f98e85556c41047252b8e906ea`。
+- `cmake/testing/check_core_boundary.cmake` 明确拒绝 `caors/` include 与 `::caors::` 使用。
+- `engine/base` 保留带 CAORS 版权的身份和值基础代码；版权来源不能视为实时链接依赖。
+
+因此，M09 要求的 CAORS 垂直链路尚无当前接入证据，需要明确从宿主自有实现/Granit
+转接到目标 CAORS 的边界，并同步处理下游架构检查。M00 后续继续审计宿主对象、插件和
+任务调用点，不能因当前禁止 CAORS 依赖而推断对应能力无人使用或可以删除。
+
+## 首批原型任务与失败标准
+
+| 原型 | 最小工作包 | 失败标准 |
+| --- | --- | --- |
+| P01 | 同一宿主与两个 DLL 查询相同/不同原生类型；验证跨 TU、身份冲突与模块代码寿命；记录编译器、CRT 和导出配置 | 相同类型身份不同、不同类型静默合并、身份依赖已失效模块地址 |
+| P02 | 宿主提供计数 PMR，DLL 构造嵌套容器后由匹配资源释放；覆盖异常、对齐及非传播 copy/move/swap | 资源不对称释放、嵌套分配逃逸、泄漏或对齐错误 |
+| P04 | 拥有存储分别容纳小对象、过对齐对象和不可移动对象；验证移动、显式 clone 失败及多继承借用地址 | 移动后借用规则不明、地址调整错误、重复销毁或失败路径泄漏 |
+
+三个原型均尚未执行。先固定目标契约和独立测试出口，再实施原型；不得将现有 API 测试通过记作原型通过。
+
+## 基线执行
+
+使用仓库包装脚本初始化 Visual Studio 开发环境：
+
+```powershell
+.\scripts\msvc.ps1 -Preset windows-msvc-debug -Jobs 1
+.\scripts\msvc.ps1 -Preset windows-msvc-static-debug -Jobs 4
+```
+
+原始日志位于本机 `build/m00-evidence/windows-msvc-debug.log` 与
+`build/m00-evidence/windows-msvc-static-debug.log`，构建输出不纳入版本控制。
+静态 Debug 配置通过，构建失败（退出码 2）：`examples/meta/capability_facade.cpp` 实例化顺序容器适配时，`include/caors/adapters/stl_sequence_traits.h:91` 起触发 C4702，不可达代码警告被 `/WX` 转为 C2220。`resize_back_sequence` 在不带资源 allocator 的 constexpr 分支返回后仍编译后续语句，需要另行修复并复验。不是 OOM，不通过关闭警告或移除示例绕过；脚本未进入 CTest。动态 Debug 首次配置继承旧缓存 `CAORS_WARNINGS_AS_ERRORS=OFF`，发现后主动停止，不能算作通过。通过 `cmake -S . -B build/windows-msvc-debug -DCAORS_WARNINGS_AS_ERRORS=ON` 恢复严格警告后，使用 `scripts/msvc.ps1 -Preset windows-msvc-debug -Action build -Jobs 4` 复验同样失败，退出码 2，仍为上述 C4702/C2220。严格复验日志为 `build/m00-evidence/windows-msvc-debug-strict.log`。动态和静态均未进入 CTest；新契约原型尚未执行。`cmake --version` 为 4.5.1。
+
+文档检查：`git diff --check`、本批 Markdown 的相对文件链接及 LF 检查通过；不包含锚点自动验证。`foundation-m00-inventory.csv` 覆盖上述命令返回的 597 个跟踪文件，无重复路径。
+
+## 尚未完成与恢复条件
+
+逐 API 分类、完整需求到实现/测试覆盖表、所有历史计划去向、include 依赖图、
+Object/Plugin 最终归属及 P0 原型尚未完成，继续阻塞 M00 出口和依赖批次启动。
+Linux、clang-cl、Web、sanitizer、安装消费与性能基线本轮尚未执行，不能引用旧发布结果替代。
+后续基于本清单逐项补齐消费者和测试；真实下游改动需要在 Gneiss 独立分支实施并验收。

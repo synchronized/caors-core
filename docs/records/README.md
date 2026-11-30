@@ -9,6 +9,10 @@
 
 - [资源、资产与 IO 移除记录](2026-11-27-application-modules-removal.md)。
 
+## Foundation 实施
+
+- [M00 首批审计](2026-11-30-foundation-m00.md)：文件盘点、Gneiss 边界与本机基线，完整审计和原型待完成。
+
 ## 设计导入
 
 - [Foundation v0.12 设计导入](2026-11-30-foundation-design-import.md)：来源、文件映射和文档检查，仅为规划证据。
