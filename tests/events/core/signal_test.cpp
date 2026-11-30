@@ -2,8 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/events.h"
+#include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
+#include <stdexcept>
 
 namespace {
 
@@ -16,6 +18,31 @@ struct counter {
 };
 
 } // namespace
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("events - nested emit compacts disconnected slots after a listener throws", "[events]") {
+  caors::tracking_resource tracking;
+  caors::events::signal<void(bool)> signal{&tracking};
+  caors::events::connection current;
+  auto listener = [&](bool nested) {
+    if (!nested) {
+      signal.emit(true);
+      return;
+    }
+    REQUIRE(current.disconnect());
+    throw std::runtime_error("listener failed");
+  };
+
+  current = signal.connect(listener);
+  const auto initial_allocations = tracking.statistics().allocation_count;
+  for (int i = 0; i < 8; ++i) {
+    REQUIRE_THROWS_AS(signal.emit(false), std::runtime_error);
+    REQUIRE(signal.empty());
+    current = signal.connect(listener);
+  }
+  CHECK(tracking.statistics().allocation_count == initial_allocations);
+}
+#endif
 
 TEST_CASE("events - signal emits listeners in connection order", "[events]") {
   caors::events::signal<void(int&)> value_changed;

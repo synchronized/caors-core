@@ -112,20 +112,23 @@ public:
     slots_.clear();
   }
 
-  /** @brief 按连接顺序同步广播。 */
+  /** @brief 按连接顺序同步广播。监听者异常会向上传播，已断开的槽在最外层广播退出时清理。 */
   void emit(Args... args) {
     ++emitting_;
+    struct emit_scope {
+      signal& owner;
+      ~emit_scope() {
+        if (--owner.emitting_ == 0 && owner.dirty_) {
+          owner.compact();
+        }
+      }
+    } scope{*this};
     const std::size_t initial_size = slots_.size();
     for (std::size_t index = 0; index < initial_size; ++index) {
       if (slots_[index].connected) {
         delegate_type callback = slots_[index].callback;
         callback(args...);
       }
-    }
-    --emitting_;
-
-    if (emitting_ == 0 && dirty_) {
-      compact();
     }
   }
 

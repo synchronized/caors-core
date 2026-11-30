@@ -143,6 +143,7 @@ changed.emit(20); // listener 已断开。
 - `connection` 和 `scoped_connection` 必须在对应 signal 存活期间使用。
 - `connection::release()` 和 `scoped_connection::release()` 只释放句柄所有权，不会主动断开订阅。
 - emit 期间断开连接会延迟清理；emit 期间新增的监听者从下一次 emit 开始生效。
+- 监听者抛出异常时，本轮后续监听者不会执行。异常向调用方传播，最外层 emit 退出时仍会清理已断开的槽；捕获异常后可以继续连接和广播。
 - 大对象参数建议使用 `const T&` 作为 signal 签名，避免多监听者广播时发生不必要拷贝。
 
 ## sink
