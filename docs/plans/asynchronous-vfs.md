@@ -3,10 +3,14 @@
 
 # 统一 VFS 与异步范围读取开发计划
 
+> 当前状态：已取代。v0.8.0 整体移除资源、资产及 IO，下文只保留原设计和历史阶段；
+> 原未完成项取消，不再排期，也不阻塞本次源码交付。当前职责见[迁移指南](../guides/application-modules-removal.md)。
+
+
 ## 状态与范围
 
 状态：已完成，目标版本见 [v0.4.0](../versions/v0.4.0.md)。本计划维护已确认决策、实施任务和验收要求；
-当前 API 只由 [IO 参考](../reference/io.md)和公共头维护，未勾选任务不代表已经可用。
+当前 API 只由 [IO 参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/io.md)和公共头维护，未勾选任务不代表已经可用。
 用户已逐项确认下列方案并授权实施；精确公开命名在对应批次结合现有代码收口。
 需求来源为 Gneiss 的 C51-07 上游交接草案（UPSTREAM-051-caors-async-vfs.md），
 本仓库维护 CAORS 自身方案，不修改 Gneiss 文档或替其声明已经接入。

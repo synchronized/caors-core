@@ -3,6 +3,10 @@
 
 # 共享资源请求的独立订阅取消计划
 
+> 当前状态：已取代。v0.8.0 整体移除资源、资产及 IO，下文只保留原设计和历史阶段；
+> 原未完成项取消，不再排期，也不阻塞本次源码交付。当前职责见[迁移指南](../guides/application-modules-removal.md)。
+
+
 ## 状态与范围
 
 状态：已完成，对应 C51-05。版本归属见 [v0.2.0](../versions/v0.2.0.md)，寿命约束复用
@@ -33,7 +37,7 @@ Windows/Linux、ASan/UBSan 与重复竞争测试无永久 pending、重复完成
 
 ## 已确定取舍
 
-复用现有请求类型，每次加载/重载调用返回独立订阅，普通复制共享订阅，`cancel_shared()` 表达全局取消。普通 load_request 析构不自动取消，最后订阅退出后拒绝旧操作吸收新消费者；缓存提交开始后不回滚。当前契约和迁移规则见[资源参考](../reference/resources.md)。
+复用现有请求类型，每次加载/重载调用返回独立订阅，普通复制共享订阅，`cancel_shared()` 表达全局取消。普通 load_request 析构不自动取消，最后订阅退出后拒绝旧操作吸收新消费者；缓存提交开始后不回滚。当前契约和迁移规则见[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)。
 
 ## 验收收口
 

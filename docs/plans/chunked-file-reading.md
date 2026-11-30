@@ -3,12 +3,16 @@
 
 # 串行分块聚合与逐块消费
 
+> 当前状态：已取代。v0.8.0 整体移除资源、资产及 IO，下文只保留原设计和历史阶段；
+> 原未完成项取消，不再排期，也不阻塞本次源码交付。当前职责见[迁移指南](../guides/application-modules-removal.md)。
+
+
 ## 状态与当前能力
 
 已完成，C51-09，目标范围见 [v0.5.0](../versions/v0.5.0.md)。用户已确认采用新增 helper、串行同步消费及背压方案；具体签名由公共头维护。
 当前 read_all_bounded 把打开时文件长度作为一次 request_read 长度；有总结果上限但不自动分块。
 request_read 已具备精确范围校验、短段累积和通知协议，继续复用；不新增路由或文件打开体系。
-当前契约见[IO 参考](../reference/io.md)。
+当前契约见[IO 参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/io.md)。
 
 ## 候选方案
 

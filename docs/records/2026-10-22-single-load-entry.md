@@ -17,7 +17,7 @@
 - 删除同步类型分派函数表，预加载规划检查统一 request_load 能力。保留类型别名和稳定 type_guid 分派。
 - 迁移剩余 manager/database 调用测试；保留低层显式同步适配测试、序列化与写入能力。
 
-当前行为维护于[资源参考](../reference/resources.md)和[assets 参考](../reference/assets.md)。
+当前行为维护于[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)和[assets 参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/assets.md)。
 
 ## 本机验证
 

@@ -20,7 +20,9 @@
 
 ## 当前版本
 
-当前版本 [v0.7.0：Emscripten 单线程平台接入](versions/v0.7.0.md)的 CAORS 平台集成已完成，已发布独立平台 alpha 源码，Gneiss 联调延期；构建与调度见 [Web 指南](guides/emscripten.md)，验收进展见[集成记录](records/2026-10-20-emscripten-integration.md)。
+v0.8.0 [底座职责收缩](versions/v0.8.0.md)正在发布验收，尚未公开；实际结果见[发布记录](records/2026-11-30-v0.8.0-acceptance.md)。
+
+上一发布 [v0.7.0：Emscripten 单线程平台接入](versions/v0.7.0.md)的 CAORS 平台集成已完成，已发布独立平台 alpha 源码，Gneiss 联调延期；构建与调度见 [Web 指南](guides/emscripten.md)，验收进展见[集成记录](records/2026-10-20-emscripten-integration.md)。
 
 依赖的首次获取、离线和恢复见[第三方依赖指南](guides/third-party-dependencies.md)。
 

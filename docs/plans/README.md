@@ -23,7 +23,7 @@
 
 - [VFS 文件访问接口收敛](vfs-api-consolidation.md)：保留统一文件服务、路由独立及同步存储收缩的设计和验收；后续方向已取代。
 
-- [IO、VFS 与资源加载 API 收敛](io-assets-api-consolidation.md)：保留快照解耦、工程装配迁移及原始审计依据；未完成后续由新计划维护。
+- [IO、VFS 与资源加载 API 收敛](io-assets-api-consolidation.md)：保留快照解耦、工程装配迁移及原始审计依据；未完成后续已取消，由宿主负责。
 
 ### v0.7.0 独立平台范围已完成
 
@@ -70,8 +70,9 @@
 
 ### 延期复验
 
-- [asio-task-redesign.md](asio-task-redesign.md)、
-  [resource-coroutine-pipeline.md](resource-coroutine-pipeline.md)：迁移、Windows 八组验证、Linux 完整
+资源协程与来源快照的后续复验已因模块删除取消；以下仅保留仍存续基础模块的验证边界。
+
+- [asio-task-redesign.md](asio-task-redesign.md)：迁移、Windows 八组验证、Linux 完整
   CI、ASan/UBSan、安装包及 Windows 调度/等待基准已完成；固定 Linux 环境正式性能复验、
   真实业务负载和完整无异常运行矩阵保留为后续扩展验证。
 

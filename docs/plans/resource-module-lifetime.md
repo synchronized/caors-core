@@ -3,6 +3,10 @@
 
 # 资源、allocator 与模块寿命计划
 
+> 当前状态：已取代。v0.8.0 整体移除资源、资产及 IO，下文只保留原设计和历史阶段；
+> 原未完成项取消，不再排期，也不阻塞本次源码交付。当前职责见[迁移指南](../guides/application-modules-removal.md)。
+
+
 ## 状态与范围
 
 状态：已完成，对应 C51-02，P0；版本与依赖见 [v0.2.0](../versions/v0.2.0.md)。
@@ -32,7 +36,7 @@ Windows/Linux 共享库用例配合 ASan/UBSan 与确定性同步压力测试；
 
 ## 已确定取舍
 
-选择宿主显式持有 `plugin_library_lease` 并对卸载入口设门禁，不向通用 handle 注入自动租约。强引用、弱控制块、allocator 对象、后台工作及回调必须先于 pin 清理。代码保活不替代服务对象寿命；协议见[插件指南](../guides/plugin-integration.md#宿主显式保活资源模块)。
+选择宿主显式持有 `plugin_library_lease` 并对卸载入口设门禁，不向通用 handle 注入自动租约。强引用、弱控制块、allocator 对象、后台工作及回调必须先于 pin 清理。代码保活不替代服务对象寿命；协议见[插件指南](../guides/plugin-integration.md#宿主显式保活插件对象)。
 
 ## 验收收口
 

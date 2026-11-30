@@ -9,12 +9,21 @@
 
 ## Unreleased
 
+暂无未发布条目。
+
+## v0.8.0 — 2026-11-30（alpha，候选）
+
 ### 破坏性变更
 
 - 移除 resources、assets 及 io 模块和专用示例/消费；宿主负责资源与文件策略。
 - 序列化保留内存接口，删除文件/流入口；MessagePack 字节结果使用 serialization 命名空间。
 - 插件清单由宿主读取，保留文本解析及平台动态库加载。
 - 迁移见[退出指南](docs/guides/application-modules-removal.md)。
+
+### 验证与已知限制
+
+- CI 基准入口迁移到保留的通用基准；压力检查显式拒绝零匹配用例。
+- any 复制语义未修改；不可复制值应移动或借用，限制见[值参考](docs/reference/meta-values.md#当前-any-的复制限制)。
 
 ### 其他
 

@@ -3,6 +3,10 @@
 
 # VFS 文件访问接口收敛计划
 
+> 当前状态：已取代。v0.8.0 整体移除资源、资产及 IO，下文只保留原设计和历史阶段；
+> 原未完成项取消，不再排期，也不阻塞本次源码交付。当前职责见[迁移指南](../guides/application-modules-removal.md)。
+
+
 > 状态：后续方向已取代。2026-11-20 起以[宿主驱动资源加载计划](host-driven-resource-loading.md)为唯一后续开发入口；下文保留此前范围与验收，不再以继续整理 IO 目录或长期保留文件系统为目标。
 
 ## 状态与范围
@@ -12,7 +16,7 @@
 
 只读访问、可写句柄、整体操作与独立路由已有验收证据；当前任务是减少重复职责和兼容转换。
 2026-10-23 按用户确认修订目标：不再以删除 file_system 类作为验收条件。
-同步工具和保存可继续复用现有实现，设计依据见[IO 职责与实现复用](../concepts/io-boundaries.md)。
+同步工具和保存可继续复用现有实现，设计依据见[IO 职责与实现复用](https://github.com/synchronized/caors-core/blob/c912d089/docs/concepts/io-boundaries.md)。
 
 ## 已确认需求
 
@@ -65,7 +69,7 @@
 ## 职责收敛（实施中）
 
 此前要求彻底删除 file_system 的方案已由本节取代；历史实施记录保留当时范围。
-底层能力、异步适配与路由的分工以[职责说明](../concepts/io-boundaries.md)为唯一设计入口。
+底层能力、异步适配与路由的分工以[职责说明](https://github.com/synchronized/caors-core/blob/c912d089/docs/concepts/io-boundaries.md)为唯一设计入口。
 
 | 批次 | 当前状态 | 后续动作与出口 |
 | --- | --- | --- |
