@@ -6,6 +6,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <string>
+#include <unordered_set>
 
 TEST_CASE("core - string names are interned", "[core]") {
   const caors::string_name first{"caors.test.sample"};
@@ -39,4 +40,18 @@ TEST_CASE("core - interned names keep their own bytes through table growth", "[c
   REQUIRE(name.view() == expected);
   CHECK(caors::string_name::find(expected) == name);
   CHECK_FALSE(caors::string_name::find(std::string_view{expected}.substr(0, 100)).has_value());
+}
+
+TEST_CASE("core - text queries use the cached string name hash without interning", "[core]") {
+  const std::string_view text{"actor\0state", 11};
+  const std::string_view miss{"actor\0other", 11};
+  const caors::string_name name{text};
+  std::unordered_set<caors::string_name, caors::string_name_hash, std::equal_to<>> names{
+      caors::string_name{}, name};
+
+  CHECK(std::hash<caors::string_name>{}(name) == caors::string_name_hash{}(text));
+  CHECK(names.contains(text));
+  CHECK(names.contains(std::string_view{}));
+  CHECK_FALSE(names.contains(miss));
+  CHECK_FALSE(caors::string_name::find(miss).has_value());
 }

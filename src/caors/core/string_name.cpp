@@ -16,9 +16,10 @@ namespace detail {
 
 struct string_name_entry {
   string_name_entry(memory::memory_resource* resource, std::string_view value)
-      : text(value, allocator<char>{resource}) {}
+      : text(value, allocator<char>{resource}), hash(string_name_hash{}(value)) {}
 
   const string text;
+  const std::size_t hash;
 };
 
 } // namespace detail
@@ -98,6 +99,10 @@ caors::core::string string_name::string(memory::memory_resource* resource) const
 }
 
 std::string string_name::to_string() const { return std::string{view()}; }
+
+std::size_t string_name_hash::operator()(string_name name) const noexcept {
+  return name.entry_ != nullptr ? name.entry_->hash : (*this)(std::string_view{});
+}
 
 bool operator==(string_name lhs, std::string_view rhs) { return lhs.view() == rhs; }
 

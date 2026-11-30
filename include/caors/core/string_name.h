@@ -57,10 +57,15 @@ private:
   const detail::string_name_entry* entry_ = nullptr;
 };
 
-/** @brief `string_name` 的运行期哈希函数。 */
+/** @brief 按文本内容计算运行期哈希，可配合 std::equal_to<> 直接用文本查询。 */
 struct string_name_hash {
-  [[nodiscard]] std::size_t operator()(string_name name) const noexcept {
-    return std::hash<const detail::string_name_entry*>{}(name.entry_);
+  using is_transparent = void;
+
+  /** @brief 返回驻留名称缓存的内容哈希；空名称与空文本具有相同哈希。 */
+  [[nodiscard]] CAORS_API std::size_t operator()(string_name name) const noexcept;
+  /** @brief 计算借用文本的内容哈希，查询时不会驻留文本。 */
+  [[nodiscard]] std::size_t operator()(std::string_view text) const noexcept {
+    return std::hash<std::string_view>{}(text);
   }
 };
 

@@ -44,6 +44,8 @@ std::string std_text = first.to_string();    // 使用标准库字符串
 
 - `string_name` 不承诺跨进程、跨版本或跨动态库边界稳定。
 - `string_name` 不暴露运行期 id；比较和哈希只适合当前进程内使用。
+- 驻留时缓存文本哈希。`string_name_hash` 与 `std::equal_to<>` 搭配时，
+  哈希容器可直接接受 `std::string_view` 查询，查找缺失的键不会向字符串表添加条目。
 - 序列化和资源引用应使用显式 `type_guid` 或业务自己的稳定 GUID。
 
 ## guid
