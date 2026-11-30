@@ -6,6 +6,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <new>
 
@@ -57,7 +58,106 @@ private:
   }
 };
 
+// 两个 PMR 视图都把分配交给同一资源，因此能替对方释放。
+class equivalent_view final : public std::pmr::memory_resource {
+public:
+  explicit equivalent_view(observed_resource& backend) : backend_(backend) {}
+
+private:
+  void* do_allocate(std::size_t size, std::size_t alignment) override {
+    return backend_.allocate(size, alignment);
+  }
+  void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) override {
+    backend_.deallocate(ptr, size, alignment);
+  }
+  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
+    auto* view = dynamic_cast<const equivalent_view*>(&other);
+    return view && &view->backend_ == &backend_;
+  }
+  observed_resource& backend_;
+};
 } // namespace
+
+TEST_CASE("P02 - equivalent resources exchange DLL buffers without exchanging allocators") {
+  using namespace pmr_probe;
+  observed_resource backend;
+  equivalent_view first(backend);
+  equivalent_view second(backend);
+  {
+    auto a = make_allocated_rows(allocator<entry>{first});
+    allocated_rows b{allocator<entry>{second}};
+    const auto* original = a.data();
+    a.swap(b);
+    CHECK(a.get_allocator().resource() == &first);
+    CHECK(b.get_allocator().resource() == &second);
+    CHECK(b.data() == original);
+    REQUIRE(b.size() == 1);
+    CHECK(b.front().first.get_allocator().resource() == &first);
+  }
+  CHECK(backend.live == 0);
+}
+
+TEST_CASE("P02 - candidate allocator respects object alignment and propagates payload failure") {
+  struct alignas(128) aligned_value {
+    std::byte value{};
+  };
+  observed_resource resource;
+  {
+    std::vector<aligned_value, pmr_probe::allocator<aligned_value>> values{
+        pmr_probe::allocator<aligned_value>{resource}};
+    values.resize(3);
+    CHECK(reinterpret_cast<std::uintptr_t>(values.data()) % alignof(aligned_value) == 0);
+  }
+  CHECK(resource.live == 0);
+  observed_resource failing;
+  failing.fail_at = 2;
+  REQUIRE_THROWS_AS(pmr_probe::make_allocated_rows(pmr_probe::allocator<pmr_probe::entry>{failing}),
+                    std::bad_alloc);
+  CHECK(failing.live == 0);
+}
+
+TEST_CASE("P02 - candidate allocator propagates into pairs and preserves assignment resources") {
+  using namespace pmr_probe;
+  using traits = std::allocator_traits<allocator<entry>>;
+  static_assert(!traits::propagate_on_container_copy_assignment::value);
+  static_assert(!traits::propagate_on_container_move_assignment::value);
+  static_assert(!traits::propagate_on_container_swap::value);
+  static_assert(!traits::is_always_equal::value);
+  observed_resource a;
+  observed_resource b;
+  {
+    const auto verify = [](const allocated_rows& list, std::pmr::memory_resource* resource) {
+      REQUIRE(list.size() == 1);
+      CHECK(list.get_allocator().resource() == resource);
+      CHECK(list.front().first.get_allocator().resource() == resource);
+      CHECK(list.front().second.get_allocator().resource() == resource);
+      CHECK(list.front().first.size() == 256);
+      CHECK(list.front().second.size() == 512);
+    };
+    auto original = make_allocated_rows(allocator<entry>{a});
+    verify(original, &a);
+    // 改变标准默认资源，验证隐式复制仍选择库固定资源。先恢复，再运行断言。
+    struct restore_default {
+      std::pmr::memory_resource* previous;
+      ~restore_default() { std::pmr::set_default_resource(previous); }
+    };
+    auto copy = [&] {
+      restore_default restore{std::pmr::set_default_resource(&b)};
+      return allocated_rows(original);
+    }();
+    verify(copy, fixed_resource());
+    allocated_rows specified(original, allocator<entry>{b});
+    verify(specified, &b);
+    auto moved = std::move(original);
+    verify(moved, &a);
+    specified = moved;
+    verify(specified, &b);
+    specified = std::move(moved);
+    verify(specified, &b);
+  }
+  CHECK(a.live == 0);
+  CHECK(b.live == 0);
+}
 
 TEST_CASE("P02 - host releases nested PMR allocations made in shared library") {
   observed_resource resource;
