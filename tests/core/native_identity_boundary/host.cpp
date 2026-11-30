@@ -7,6 +7,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <barrier>
+#include <limits>
 #include <thread>
 #include <vector>
 
@@ -24,11 +25,12 @@ static_assert(!identifiable<decltype([] {})>);
 
 class failing_resource final : public std::pmr::memory_resource {
 public:
-  bool reject = false;
+  std::size_t allocations{};
+  std::size_t fail_at = std::numeric_limits<std::size_t>::max();
 
 private:
   void* do_allocate(std::size_t bytes, std::size_t alignment) override {
-    if (reject)
+    if (++allocations == fail_at)
       throw std::bad_alloc{};
     return std::pmr::new_delete_resource()->allocate(bytes, alignment);
   }
@@ -40,17 +42,32 @@ private:
   }
 };
 
-TEST_CASE("P01 - failed table growth publishes neither ID nor GUID") {
-  failing_resource resource;
-  registry table(&resource);
-  const descriptor spec{8, 8, 1, guid{7}};
-  resource.reject = true;
-  REQUIRE_THROWS_AS(table.insert("original", spec), std::bad_alloc);
-  resource.reject = false;
-  const auto retry = table.insert("replacement", spec);
-  REQUIRE(retry.outcome == status::ok);
-  CHECK(retry.id == 1);
-  CHECK(table.insert("original", spec).outcome == status::duplicate_guid);
+TEST_CASE("P01 - failure at each registration allocation publishes neither key nor GUID") {
+  const descriptor first{8, 8, 1, guid{1}};
+  const descriptor candidate{8, 8, 1, guid{7}};
+  const std::string key(192, 'k');
+  failing_resource observed;
+  registry reference(&observed);
+  REQUIRE(reference.insert("first", first).id == 1);
+  const auto baseline = observed.allocations;
+  REQUIRE(reference.insert(key, candidate).id == 2);
+  const auto steps = observed.allocations - baseline;
+  REQUIRE(steps > 0);
+  REQUIRE(reference.insert(key, candidate).id == 2);
+  CHECK(observed.allocations == baseline + steps);
+
+  for (std::size_t step = 1; step <= steps; ++step) {
+    CAPTURE(step);
+    failing_resource resource;
+    registry table(&resource);
+    REQUIRE(table.insert("first", first).id == 1);
+    resource.fail_at = resource.allocations + step;
+    REQUIRE_THROWS_AS(table.insert(key, candidate), std::bad_alloc);
+    CHECK(table.insert("first", first).id == 1);
+    REQUIRE(table.insert("replacement", candidate).id == 2);
+    CHECK(table.insert(key, candidate).outcome == status::duplicate_guid);
+    CHECK(table.insert(key, descriptor{8, 8, 1, {}}).id == 3);
+  }
 }
 
 TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
