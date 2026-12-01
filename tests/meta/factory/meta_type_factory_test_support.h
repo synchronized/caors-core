@@ -44,10 +44,6 @@ struct owned_value_custom_destroy_type {
   int value = 0;
 };
 
-[[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {
-  return {caors::error_domain::meta, code};
-}
-
 inline void* construct_custom_factory_type(caors::memory_resource* resource) {
   if (resource != nullptr) {
     return caors::memory::make<custom_factory_type>(resource, 23);

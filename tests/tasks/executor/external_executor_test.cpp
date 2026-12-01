@@ -17,7 +17,7 @@ public:
   caors::error post(caors::tasks::task next) override {
     std::lock_guard lock{mutex};
     if (closed) {
-      return {caors::error_domain::core, caors::errc::frozen};
+      return {caors::errc::frozen};
     }
     queue.push_back(std::move(next));
     return {};
@@ -64,12 +64,11 @@ TEST_CASE("tasks - external executor closes requests and late handles", "[tasks]
     owner.close();
     CHECK(dropped.done());
     auto refused = caors::tasks::submit_request(late, caors::tasks::task{[] {}});
-    CHECK(refused.error() == caors::error{caors::error_domain::core, caors::errc::frozen});
+    CHECK(refused.error() == caors::error{caors::errc::frozen});
   }
   CHECK(calls == 1);
   CHECK_FALSE(late.valid());
-  CHECK(late.post(caors::tasks::task{[] {}}) ==
-        caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(late.post(caors::tasks::task{[] {}}) == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - external submission races shutdown without pending requests", "[tasks]") {
@@ -97,7 +96,7 @@ TEST_CASE("tasks - external inline executor permits nested submission", "[tasks]
   public:
     caors::error post(caors::tasks::task next) override {
       std::lock_guard lock{mutex};
-      return closed ? caors::error{caors::error_domain::core, caors::errc::frozen} : next.run();
+      return closed ? caors::error{caors::errc::frozen} : next.run();
     }
     void close() noexcept override {
       std::lock_guard lock{mutex};

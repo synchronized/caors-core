@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/meta/error.h"
 #include "serialization_test_support.h"
 
 #include <string_view>
@@ -44,7 +45,7 @@ public:
 };
 
 [[nodiscard]] inline bool object_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_id;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 inline void require_metadata() {

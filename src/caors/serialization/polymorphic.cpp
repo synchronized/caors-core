@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 
 #include "detail/polymorphic.h"
@@ -41,16 +42,16 @@ variant_result to_polymorphic_object_serialization_value(const serialization::co
                                                          const meta::object& object) {
   const meta::type_id dynamic_id = object.type_id();
   if (!declared_id || !dynamic_id) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+    return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
   const auto& registry = context.effective_type_context().get_registry();
   const meta::type dynamic_type = registry.find_type(typeid(object));
   if (!dynamic_type) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
+    return caors::unexpected{caors::error{errc::missing_type}};
   }
   if (dynamic_type.id() != dynamic_id || !registry.is_a(dynamic_id, declared_id)) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+    return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
   variant_result value =
@@ -87,12 +88,12 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
 
   void* target = polymorphic_target_address(context, object, *dynamic_type);
   if (target == nullptr) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
 
   const variant* stored_value = read_polymorphic_value(value, context);
   if (stored_value == nullptr) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   detail::scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
@@ -117,7 +118,7 @@ error deserialize_polymorphic_object_into(const serialization::context& context,
 
   void* target = polymorphic_target_address(context, object, *dynamic_type);
   if (target == nullptr) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
 
   status = reader.begin_polymorphic_value(context);

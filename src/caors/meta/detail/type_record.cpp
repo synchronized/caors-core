@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/detail/type_record.h"
+#include "caors/meta/error.h"
 
 #include "caors/core/containers.h"
 #include "caors/memory/resource.h"
@@ -420,15 +421,15 @@ bool type_record::contains_nested_type(type_id id) const noexcept {
 
 error type_record::add_nested_type(nested_type_data nested_type) {
   if (!nested_type.valid()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (find_nested_type_ptr(nested_type.name) != nullptr) {
-    return {error_domain::meta, errc::duplicate_name};
+    return {registration_errc::duplicate_name};
   }
 
   if (contains_nested_type(nested_type.nested_type)) {
-    return {error_domain::meta, errc::duplicate_id};
+    return {registration_errc::duplicate_id};
   }
 
   ensure_details().nested_types.push_back(std::move(nested_type));
@@ -577,11 +578,11 @@ std::size_t type_record::capability_count() const noexcept {
 
 error type_record::add_capability(capability_key key, const void* capability) {
   if (!key || capability == nullptr) {
-    return {error_domain::meta, errc::invalid_argument};
+    return {registration_errc::invalid_argument};
   }
 
   if (contains_capability(key)) {
-    return {error_domain::meta, errc::duplicate_component};
+    return {registration_errc::duplicate_component};
   }
 
   capability_data data{};
@@ -594,11 +595,11 @@ error type_record::add_capability(capability_key key, const void* capability) {
 error type_record::add_owned_capability(capability_key key,
                                         memory::unique_ptr<owned_capability_base> capability) {
   if (!key || capability == nullptr || capability->data() == nullptr) {
-    return {error_domain::meta, errc::invalid_argument};
+    return {registration_errc::invalid_argument};
   }
 
   if (contains_capability(key)) {
-    return {error_domain::meta, errc::duplicate_component};
+    return {registration_errc::duplicate_component};
   }
 
   capability_data data{};

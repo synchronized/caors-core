@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/module.h"
+#include "caors/meta/error.h"
 
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/module_access.h"
@@ -108,11 +109,11 @@ const property_record* module_record::find_property_ptr(core::string_name name) 
 
 error module_record::add_property(property_record property) {
   if (!property.valid()) {
-    return {error_domain::meta, errc::invalid_argument};
+    return {registration_errc::invalid_argument};
   }
 
   if (find_property_ptr(property.name()) != nullptr) {
-    return {error_domain::meta, errc::duplicate_field};
+    return {registration_errc::duplicate_field};
   }
 
   properties_.push_back(std::move(property));
@@ -230,13 +231,13 @@ method_set module_view::find_method(std::string_view name) const {
 module_builder::module_builder(std::string_view name) : name_(core::string_name::intern(name)) {
   refresh();
   if (module_ == nullptr) {
-    status_ = {error_domain::meta, errc::invalid_argument};
+    status_ = {registration_errc::invalid_argument};
   }
 }
 
 error module_builder::add_property(detail::property_record property) {
   if (module_ == nullptr) {
-    return {error_domain::meta, errc::invalid_argument};
+    return {registration_errc::invalid_argument};
   }
 
   return module_->add_property(std::move(property));
@@ -244,7 +245,7 @@ error module_builder::add_property(detail::property_record property) {
 
 error module_builder::add_method(detail::method_record method) {
   if (module_ == nullptr || !module_->add_method(std::move(method)).has_value()) {
-    return {error_domain::meta, errc::duplicate_method};
+    return {registration_errc::duplicate_method};
   }
 
   return {};

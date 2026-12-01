@@ -109,7 +109,7 @@ public:
    */
   [[nodiscard]] error run() {
     if (object_ == nullptr || !ops_.valid()) {
-      return {error_domain::core, errc::invalid_argument};
+      return {caors::errc::invalid_argument};
     }
 
     return ops_.run(object_);

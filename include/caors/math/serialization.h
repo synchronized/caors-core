@@ -6,6 +6,7 @@
 
 #include "caors/math.h"
 #include "caors/serialization/codec.h"
+#include "caors/serialization/error.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -55,7 +56,7 @@ template <typename T> [[nodiscard]] inline error read_signed_integer(reader& rea
   }
   if (raw < static_cast<std::int64_t>(std::numeric_limits<T>::min()) ||
       raw > static_cast<std::int64_t>(std::numeric_limits<T>::max())) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {serialization::errc::invalid_argument};
   }
 
   value = static_cast<T>(raw);
@@ -69,7 +70,7 @@ template <typename T> [[nodiscard]] inline error read_unsigned_integer(reader& r
     return status;
   }
   if (raw > static_cast<std::uint64_t>(std::numeric_limits<T>::max())) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {serialization::errc::invalid_argument};
   }
 
   value = static_cast<T>(raw);
@@ -148,7 +149,7 @@ template <typename T>
   }
 
   if (size != expected) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {serialization::errc::invalid_argument};
   }
 
   for (std::size_t index = 0; index < size; ++index) {

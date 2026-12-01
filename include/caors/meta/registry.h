@@ -5,9 +5,9 @@
 #define CAORS_META_REGISTRY_H_
 
 #include "caors/adapters/stl_wrapper.h"
-#include "caors/error.h"
 #include "caors/export.h"
 #include "caors/meta/detail/parent_cast_ops.h"
+#include "caors/meta/error.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/type.h"
 
@@ -109,7 +109,8 @@ public:
   [[nodiscard]] error add_registration(registration_fn fn);
   [[nodiscard]] error run_registrations();
   [[nodiscard]] error init();
-  /** @brief 执行延迟注册、校验并冻结 primary registry，冻结后 primary 写入返回 `errc::frozen`。 */
+  /** @brief 执行延迟注册、校验并冻结 primary registry，冻结后 primary 写入返回
+   * `registration_errc::frozen`。 */
   [[nodiscard]] error freeze();
   [[nodiscard]] error validate() const;
   /** @brief 查询 primary registry 是否已经冻结。 */

@@ -20,15 +20,14 @@ TEST_CASE("result - carries value or error status", "[error]") {
   CHECK(*ok == 42);
   CHECK(ok.value_or(7) == 42);
 
-  caors::result<int> failed =
-      caors::fail<int>(caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  caors::result<int> failed = caors::fail<int>(caors::error{caors::errc::invalid_argument});
   CHECK_FALSE(failed);
   CHECK_FALSE(failed.succeeded());
   CHECK(failed.failed());
   CHECK_FALSE(failed.has_value());
   CHECK(failed.error());
-  CHECK(failed.error().domain() == caors::error_domain::core);
-  CHECK(failed.error().value() == caors::errc::invalid_argument);
+  CHECK(failed.error().code().category() == caors::error_category());
+  CHECK(failed.error() == caors::errc::invalid_argument);
   CHECK(failed.value_or(7) == 7);
 }
 
@@ -52,8 +51,7 @@ TEST_CASE("result - value_or moves only the selected pointer", "[error]") {
   CHECK(selected.get() == original);
   CHECK(fallback.get() == alternative);
 
-  auto failed = caors::fail<std::unique_ptr<int>>(
-      caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  auto failed = caors::fail<std::unique_ptr<int>>(caors::error{caors::errc::invalid_argument});
   const auto recovered = std::move(failed).value_or(std::move(fallback));
   CHECK(recovered.get() == alternative);
   CHECK_FALSE(fallback);
@@ -64,13 +62,12 @@ TEST_CASE("result - supports void result helpers", "[error]") {
   CHECK(ok);
   CHECK(ok.has_value());
 
-  caors::result<void> failed =
-      caors::fail(caors::error{caors::error_domain::core, caors::errc::unsupported});
+  caors::result<void> failed = caors::fail(caors::error{caors::errc::unsupported});
   CHECK_FALSE(failed);
   CHECK_FALSE(failed.has_value());
   CHECK(failed.error());
-  CHECK(failed.error().domain() == caors::error_domain::core);
-  CHECK(failed.error().value() == caors::errc::unsupported);
+  CHECK(failed.error().code().category() == caors::error_category());
+  CHECK(failed.error() == caors::errc::unsupported);
 }
 
 namespace {

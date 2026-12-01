@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_sequence_deserializes_list_fields_from_arrays_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include "caors/memory/stack.h"
@@ -91,8 +92,8 @@ TEST_CASE("serialization - rejects std array length mismatch", "[serialization]"
   const caors::error result = caors::read_json_from(actor, R"({"scores":[5,6]})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_argument);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_argument);
   CHECK(actor.scores == std::array<int, 3>{1, 2, 3});
 }
 
@@ -112,8 +113,8 @@ TEST_CASE("serialization - rejects std span deserialization by default", "[seria
   const caors::error result = caors::read_json_from(actor, R"({"scores":[5,6,7]})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::unsupported);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::unsupported);
   CHECK(storage == std::array<int, 3>{1, 2, 3});
 }
 
@@ -133,8 +134,8 @@ TEST_CASE("serialization - rejects std span length mismatch without writing stor
   const caors::error result = caors::read_json_from(actor, R"({"scores":[5,6]})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::unsupported);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::unsupported);
   CHECK(storage == std::array<int, 3>{1, 2, 3});
 }
 
@@ -187,7 +188,7 @@ TEST_CASE("serialization - validates std span caller buffer length before writin
   context.config.borrowed_views.allow_caller_buffer_write = true;
 
   const caors::error result = caors::read_json_from(context, actor, R"({"scores":[5,6]})");
-  CHECK(result == caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(result == caors::error{caors::serialization::errc::invalid_argument});
   CHECK(storage == std::array<int, 3>{1, 2, 3});
 }
 

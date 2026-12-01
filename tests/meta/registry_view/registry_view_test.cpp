@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_registry_registration_can_attach_to_explicit_meta_type_test.cpp
 
+#include "caors/meta/error.h"
 #include "meta_registry_view_test_support.h"
 
 using namespace test_meta;
@@ -31,8 +32,8 @@ TEST_CASE("meta - registration builder requires a name", "[meta]") {
                                   .commit();
 
   CHECK(status.failed());
-  CHECK(status.domain() == caors::error_domain::meta);
-  CHECK(status.value() == caors::errc::invalid_argument);
+  CHECK(status.code().category() == caors::meta::error_category());
+  CHECK(status == caors::meta::registration_errc::invalid_argument);
 }
 
 // 原测试文件：meta_registry_registry_registers_and_finds_types_test.cpp
@@ -64,7 +65,7 @@ using namespace test_meta;
 
 TEST_CASE("meta - registry registers child type with parent", "[meta]") {
   const auto registration_ok = [](caors::error status) {
-    return status == caors::error{} || status == meta_error(caors::errc::duplicate_id);
+    return status == caors::error{} || status == caors::meta::registration_errc::duplicate_id;
   };
 
   REQUIRE(registration_ok(caors::registration::type_<parent_actor>("caors.test.meta.parent_actor")
@@ -89,7 +90,7 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
 
 TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   const auto registration_ok = [](caors::error status) {
-    return status == caors::error{} || status == meta_error(caors::errc::duplicate_id);
+    return status == caors::error{} || status == caors::meta::registration_errc::duplicate_id;
   };
 
   REQUIRE(registration_ok(caors::registration::type_<parent_actor>("caors.test.meta.parent_actor")
@@ -153,7 +154,7 @@ TEST_CASE("meta - registry reports duplicate field", "[meta]") {
   CHECK(caors::registration::type_<duplicate_actor>("caors.test.meta.duplicate_actor")
             .meta()
             .property("id", &duplicate_actor::id)
-            .commit() == meta_error(caors::errc::duplicate_id));
+            .commit() == caors::meta::registration_errc::duplicate_id);
 }
 
 // 原测试文件：meta_registry_registry_returns_type_and_property_views_test.cpp
@@ -165,7 +166,7 @@ using namespace test_meta;
 TEST_CASE("meta - registry returns type and property views", "[meta]") {
   const caors::error register_status = register_view_actor();
   REQUIRE((register_status == caors::error{} ||
-           register_status == meta_error(caors::errc::duplicate_id)));
+           register_status == caors::meta::registration_errc::duplicate_id));
 
   auto reflected = caors::meta::find("caors.test.meta.view_actor");
   REQUIRE(reflected);
@@ -221,7 +222,7 @@ TEST_CASE("meta - registry validates duplicate fields", "[meta]") {
             .meta()
             .property("id", &duplicate_field_owner::id)
             .property("id", &duplicate_field_owner::health)
-            .commit() == meta_error(caors::errc::duplicate_field));
+            .commit() == caors::meta::registration_errc::duplicate_field);
 }
 
 // 原测试文件：meta_registry_views_remain_valid_for_append_only_registry_test.cpp
@@ -233,7 +234,7 @@ using namespace test_meta;
 TEST_CASE("meta - views remain valid for append-only registry", "[meta]") {
   const caors::error register_status = register_view_actor();
   REQUIRE((register_status == caors::error{} ||
-           register_status == meta_error(caors::errc::duplicate_id)));
+           register_status == caors::meta::registration_errc::duplicate_id));
 
   auto reflected = caors::meta::find("caors.test.meta.view_actor");
   REQUIRE(reflected);
@@ -243,7 +244,7 @@ TEST_CASE("meta - views remain valid for append-only registry", "[meta]") {
   CHECK(reflected.valid());
   CHECK(field.valid());
 
-  CHECK(register_view_actor() == meta_error(caors::errc::duplicate_id));
+  CHECK(register_view_actor() == caors::meta::registration_errc::duplicate_id);
 
   CHECK(reflected.valid());
   CHECK(field.valid());

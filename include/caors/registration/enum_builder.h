@@ -8,6 +8,7 @@
 #include "caors/meta/detail/enum_value_record.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/error.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/proxy.h"
 #include "caors/meta/query.h"
@@ -60,7 +61,7 @@ public:
       : registry_(&ctx.get_registry()),
         pending_(meta::detail::static_type_id<value_type>(), core::string_name{name}) {
     if (name.empty()) {
-      status_ = {error_domain::meta, errc::invalid_argument};
+      status_ = {meta::registration_errc::invalid_argument};
     }
   }
 
@@ -100,27 +101,29 @@ public:
       using ops_type = typename model_type::ops_type;
       const ops_type* ops = model_type::get();
       status_ = ops != nullptr ? pending_.add_capability(meta::capability_key_of<ops_type>(), ops)
-                               : error{error_domain::meta, errc::unsupported};
+                               : error{meta::registration_errc::unsupported};
     } else if constexpr (meta::detail::has_capability_auto_model_v<capability_type, value_type>) {
       using model_type = typename capability_type::template model<value_type>;
       using ops_type = typename model_type::ops_type;
       const ops_type* ops = model_type::get();
       status_ = ops != nullptr ? pending_.add_capability(meta::capability_key_of<ops_type>(), ops)
-                               : error{error_domain::meta, errc::unsupported};
+                               : error{meta::registration_errc::unsupported};
     } else {
       const capability_type* capability = meta::capabilities::get<capability_type, value_type>();
       status_ =
           capability != nullptr
               ? pending_.add_capability(meta::capability_key_of<capability_type>(), capability)
-              : error{error_domain::meta, errc::unsupported};
+              : error{meta::registration_errc::unsupported};
     }
     return *this;
   }
 
-  /** @brief 注册枚举项。重复名称返回 `errc::duplicate_name`，重复数值允许作为别名。 */
+  /** @brief 注册枚举项。重复名称返回
+   * `meta::registration_errc::duplicate_name`，重复数值允许作为别名。 */
   enum_value_bind<T> value(std::string_view name, T enum_value);
 
-  /** @brief 注册枚举项。重复名称返回 `errc::duplicate_name`，重复数值允许作为别名。 */
+  /** @brief 注册枚举项。重复名称返回
+   * `meta::registration_errc::duplicate_name`，重复数值允许作为别名。 */
   enum_value_bind<T> value(string_name name, T enum_value);
 
   /** @brief 写入枚举类型 metadata。 */
@@ -135,7 +138,7 @@ public:
     }
 
     if (!key) {
-      status_ = {error_domain::meta, errc::invalid_type};
+      status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
 
@@ -214,7 +217,8 @@ private:
     }
 
     if (!name || pending_.find_enum_value_ptr(name) != nullptr) {
-      status_ = {error_domain::meta, !name ? errc::invalid_type : errc::duplicate_name};
+      status_ = {!name ? meta::registration_errc::invalid_type
+                       : meta::registration_errc::duplicate_name};
       return *this;
     }
 
@@ -232,7 +236,7 @@ private:
     }
 
     if (!key || !value_name) {
-      status_ = {error_domain::meta, errc::invalid_type};
+      status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
 
@@ -248,7 +252,7 @@ private:
     const meta::detail::type_record* fallback =
         meta::detail::static_type_record_ptr_of<value_type>();
     if (fallback == nullptr || !fallback->valid() || !fallback->value_ops().valid()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {meta::registration_errc::invalid_type};
     }
 
     return pending_.set_static_data(fallback);

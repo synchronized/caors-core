@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/memory/tracking.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 
 #include <catch2/catch_all.hpp>
@@ -116,7 +117,7 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
   caors::tracking_resource resource;
   const auto encoded = encode_messagepack(value, &resource);
   REQUIRE(encoded.failed());
-  CHECK(encoded.error().value() == caors::errc::invalid_argument);
+  CHECK(encoded.error() == caors::serialization::errc::invalid_argument);
   CHECK(resource.statistics().peak_bytes_in_use > 0);
   CHECK(resource.statistics().bytes_in_use == 0);
 }
@@ -147,7 +148,7 @@ TEST_CASE("JSON 重复字段按解码文本比较，未驻留的键仍可区分"
   REQUIRE(distinct.begin_object({}).succeeded());
   CHECK(distinct.end_object().succeeded());
   json_reader duplicate{R"({"caors.input.aaa":0,"caors.input.aa\u0061":1})", options};
-  CHECK(duplicate.begin_object({}).value() == caors::errc::duplicate_name);
+  CHECK(duplicate.begin_object({}) == caors::serialization::errc::duplicate_name);
   CHECK_FALSE(caors::string_name::find("caors.input.aaa"));
   CHECK_FALSE(caors::string_name::find("caors.input.bbb"));
 }

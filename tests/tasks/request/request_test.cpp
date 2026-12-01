@@ -22,7 +22,7 @@ public:
 
   [[nodiscard]] caors::error run_once() {
     if (context.poll_one() == 0) {
-      return {caors::error_domain::core, caors::errc::invalid_argument};
+      return {caors::errc::invalid_argument};
     }
     return {};
   }
@@ -52,15 +52,13 @@ TEST_CASE("tasks - request reports callable errors", "[tasks]") {
   caors::tasks::executor executor = caors::tasks::inline_executor();
 
   caors::tasks::request request = caors::tasks::submit_request(
-      executor, caors::tasks::task{[] {
-        return caors::error{caors::error_domain::core, caors::errc::unsupported};
-      }});
+      executor, caors::tasks::task{[] { return caors::error{caors::errc::unsupported}; }});
 
   REQUIRE(request);
   CHECK(request.failed());
   CHECK(request.done());
-  CHECK(request.error() == caors::error{caors::error_domain::core, caors::errc::unsupported});
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::unsupported});
+  CHECK(request.error() == caors::error{caors::errc::unsupported});
+  CHECK(request.result() == caors::error{caors::errc::unsupported});
 }
 
 TEST_CASE("tasks - request reports invalid and rejected submissions", "[tasks]") {
@@ -68,7 +66,7 @@ TEST_CASE("tasks - request reports invalid and rejected submissions", "[tasks]")
 
   caors::tasks::request invalid = caors::tasks::submit_request(inline_target, caors::tasks::task{});
   CHECK(invalid.failed());
-  CHECK(invalid.error() == caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  CHECK(invalid.error() == caors::error{caors::errc::invalid_argument});
 
   caors::tasks::thread_pool pool{1};
   pool.shutdown();
@@ -76,7 +74,7 @@ TEST_CASE("tasks - request reports invalid and rejected submissions", "[tasks]")
   caors::tasks::request rejected =
       caors::tasks::submit_request(pool.get_executor(), caors::tasks::task{[] {}});
   CHECK(rejected.failed());
-  CHECK(rejected.error() == caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(rejected.error() == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - request can be cancelled before held task runs", "[tasks]") {
@@ -88,12 +86,12 @@ TEST_CASE("tasks - request can be cancelled before held task runs", "[tasks]") {
 
   REQUIRE(request);
   CHECK(request.status() == caors::tasks::request_status::queued);
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::pending});
+  CHECK(request.result() == caors::error{caors::errc::pending});
 
   REQUIRE(request.cancel());
   CHECK(request.cancelled());
   CHECK(request.done());
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::cancelled});
+  CHECK(request.result() == caors::error{caors::errc::cancelled});
 
   CHECK_FALSE(executor.run_once());
   CHECK(value == 0);
@@ -166,7 +164,7 @@ TEST_CASE("tasks - cancelling a running request does not interrupt its callable"
 
   CHECK(observed.load() == 1);
   CHECK(request.cancelled());
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::cancelled});
+  CHECK(request.result() == caors::error{caors::errc::cancelled});
 }
 
 #if CAORS_HAS_EXCEPTIONS
@@ -176,8 +174,8 @@ TEST_CASE("tasks - request converts callable exceptions to backend failure", "[t
       executor, caors::tasks::task{[] { throw std::runtime_error{"任务失败"}; }});
 
   CHECK(request.failed());
-  CHECK(request.error() == caors::error{caors::error_domain::core, caors::errc::backend_failure});
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::backend_failure});
+  CHECK(request.error() == caors::error{caors::errc::backend_failure});
+  CHECK(request.result() == caors::error{caors::errc::backend_failure});
 }
 #endif
 
@@ -186,7 +184,7 @@ TEST_CASE("tasks - request factories expose terminal and empty states", "[tasks]
   CHECK_FALSE(empty.valid());
   CHECK(empty.cancelled());
   CHECK(empty.done());
-  CHECK(empty.error() == caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  CHECK(empty.error() == caors::error{caors::errc::invalid_argument});
 
   caors::tasks::request completed = caors::tasks::request::make_completed();
   CHECK(completed.completed());
@@ -194,7 +192,7 @@ TEST_CASE("tasks - request factories expose terminal and empty states", "[tasks]
 
   caors::tasks::request failed = caors::tasks::request::make_failed({});
   CHECK(failed.failed());
-  CHECK(failed.error() == caors::error{caors::error_domain::core, caors::errc::backend_failure});
+  CHECK(failed.error() == caors::error{caors::errc::backend_failure});
   CHECK_FALSE(failed.cancel());
 }
 

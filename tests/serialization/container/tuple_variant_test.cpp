@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_tuple_variant_rejects_std_pair_length_mismatch_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -15,8 +16,8 @@ TEST_CASE("serialization - rejects std pair length mismatch", "[serialization]")
   const caors::error result = caors::read_json_from(actor, R"({"entry":[9]})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_argument);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_argument);
   CHECK(actor.entry.first == 7);
   CHECK(actor.entry.second == "seven");
 }
@@ -35,8 +36,8 @@ TEST_CASE("serialization - rejects std tuple length mismatch", "[serialization]"
   const caors::error result = caors::read_json_from(actor, R"({"entry":[9,"nine"]})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_argument);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_argument);
   CHECK(std::get<0>(actor.entry) == 7);
   CHECK(std::get<1>(actor.entry) == "seven");
   CHECK(std::get<2>(actor.entry) == 1.5F);
@@ -57,16 +58,16 @@ TEST_CASE("serialization - rejects std variant invalid data", "[serialization]")
   const caors::error invalid_index = caors::read_json_from(actor, R"({"entry":[9,"bad"]})");
 
   CHECK(invalid_index.failed());
-  CHECK(invalid_index.domain() == caors::error_domain::serialization);
-  CHECK(invalid_index.value() == caors::errc::invalid_argument);
+  CHECK(invalid_index.code().category() == caors::serialization::error_category());
+  CHECK(invalid_index == caors::serialization::errc::invalid_argument);
   REQUIRE(std::holds_alternative<caors::string>(actor.entry));
   CHECK(std::get<caors::string>(actor.entry) == "seven");
 
   const caors::error invalid_length = caors::read_json_from(actor, R"({"entry":[1]})");
 
   CHECK(invalid_length.failed());
-  CHECK(invalid_length.domain() == caors::error_domain::serialization);
-  CHECK(invalid_length.value() == caors::errc::invalid_argument);
+  CHECK(invalid_length.code().category() == caors::serialization::error_category());
+  CHECK(invalid_length == caors::serialization::errc::invalid_argument);
   REQUIRE(std::holds_alternative<caors::string>(actor.entry));
   CHECK(std::get<caors::string>(actor.entry) == "seven");
 }

@@ -3,8 +3,9 @@
 
 // 原测试文件：serialization_object_ptr_manager_serialization_object_manager_can_resolve_object_pointers_test.cpp
 
-#include "target_table.h"
+#include "caors/serialization/error.h"
 #include "serialization_object_ptr_manager_test_support.h"
+#include "target_table.h"
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::object_ptr_manager;
@@ -34,7 +35,7 @@ TEST_CASE("serialization - host resolves runtime object identifiers", "[serializ
   object_ptr_actor missing{};
   const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
-  CHECK(missing_result.value() == caors::errc::not_found);
+  CHECK(missing_result == caors::serialization::errc::not_found);
 }
 
 // 原测试文件：serialization_object_ptr_manager_serialization_object_manager_can_resolve_persistent_object_guid_references_test.cpp
@@ -90,5 +91,5 @@ TEST_CASE("serialization - host table resolves legacy persistent object guid ref
   object_ptr_actor missing{};
   const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
-  CHECK(missing_result.value() == caors::errc::not_found);
+  CHECK(missing_result == caors::serialization::errc::not_found);
 }

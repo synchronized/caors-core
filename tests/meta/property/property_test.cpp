@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_property_property_view_describes_composite_traits_test.cpp
 
+#include "caors/meta/error.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/serialization/schema_query.h"
 #include "meta_property_test_support.h"
@@ -464,7 +465,8 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   enum_builder.value("idle", property_conversion_state::idle)
       .value("running", property_conversion_state::running);
   const caors::error enum_result = enum_builder.commit();
-  REQUIRE((enum_result == caors::error{} || enum_result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((enum_result == caors::error{} ||
+           enum_result == caors::meta::registration_errc::duplicate_id));
 
   REQUIRE(caors::registration::type_<property_conversion_extended_actor>(
               "caors.test.meta.property_conversion_extended_actor")

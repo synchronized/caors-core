@@ -38,10 +38,10 @@ executor::~executor() noexcept { detail::release_executor_control(control_); }
 
 error executor::post(task next) const {
   if (!next) {
-    return {error_domain::core, errc::invalid_argument};
+    return {caors::errc::invalid_argument};
   }
   if (control_ == nullptr || control_->post == nullptr) {
-    return {error_domain::core, errc::frozen};
+    return {caors::errc::frozen};
   }
   return control_->post(control_, std::move(next));
 }

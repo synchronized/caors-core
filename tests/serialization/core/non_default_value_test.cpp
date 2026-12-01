@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_non_default_value_rejects_empty_non_default_constructible_unique_pointers_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include <memory>
@@ -19,8 +20,8 @@ TEST_CASE("serialization - rejects empty non default constructible unique pointe
   const caors::error result = caors::read_json_from(actor, R"({"value":{"value":7}})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_type);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_type);
   CHECK(actor.value == nullptr);
 }
 
@@ -47,8 +48,8 @@ TEST_CASE("serialization - rejects empty non default optional values without con
   const caors::error result = caors::read_json_from(actor, R"({"value":{"value":7}})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_type);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_type);
   CHECK_FALSE(actor.value.has_value());
 }
 
@@ -77,8 +78,8 @@ TEST_CASE("serialization - destroys constructed values when wrapper takeover fai
   const caors::error result = caors::read_json_from(context, actor, R"({"value":{"value":7}})");
 
   REQUIRE(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_field);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_field);
   CHECK(actor.value.value == nullptr);
   CHECK(takeover_rollback_value::constructed_count == 1);
   CHECK(takeover_rollback_value::destroyed_count == 1);
@@ -107,8 +108,8 @@ TEST_CASE("serialization - rejects non default constructible sequence elements",
   const caors::error result = caors::read_json_from(actor, R"({"values":[{"value":7}]})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_type);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_type);
   REQUIRE(actor.values.size() == 1);
   CHECK(actor.values[0].value == 1);
 }
@@ -147,8 +148,8 @@ TEST_CASE("serialization - rejects switching to non default constructible varian
   const caors::error result = caors::read_json_from(actor, R"({"value":[1,{"value":7}]})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_type);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_type);
   REQUIRE(std::holds_alternative<int>(actor.value));
   CHECK(std::get<int>(actor.value) == 3);
 }

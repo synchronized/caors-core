@@ -8,6 +8,7 @@
 #include "caors/error.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/context.h"
+#include "caors/meta/error.h"
 #include "caors/meta/type_id.h"
 #include "caors/registration/enum_builder.h"
 #include "caors/registration/type_builder.h"
@@ -242,14 +243,14 @@ private:
                                  const core::vector<core::string_name>& seen_names) {
     for (type_id seen_id : seen_ids) {
       if (seen_id == item.id()) {
-        return {error_domain::meta, errc::duplicate_id};
+        return {meta::registration_errc::duplicate_id};
       }
     }
 
     if (item.name()) {
       for (core::string_name seen_name : seen_names) {
         if (seen_name == item.name()) {
-          return {error_domain::meta, errc::duplicate_name};
+          return {meta::registration_errc::duplicate_name};
         }
       }
     }

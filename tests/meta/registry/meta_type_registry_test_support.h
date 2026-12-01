@@ -31,8 +31,4 @@ struct relation_parent_type {};
 
 struct relation_child_type : relation_parent_type {};
 
-[[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {
-  return {caors::error_domain::meta, code};
-}
-
 } // namespace caors::tests::meta_type_registry

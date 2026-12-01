@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/error.h"
 #include "caors/platform/shared_library.h"
 
 #include "caors/memory/tracking.h"
@@ -343,7 +344,8 @@ int main(int argc, char** argv) {
   caors::meta::registry pinned_registry{};
   auto pinned = register_module(observation, pinned_registry, argv[1],
                                 caors::meta::registry_layer_lifetime::pinned_process);
-  if (!pinned || pinned_registry.detach_layer(*pinned->layer).value() != caors::errc::unsupported ||
+  if (!pinned ||
+      pinned_registry.detach_layer(*pinned->layer) != caors::meta::registration_errc::unsupported ||
       !pinned_registry.find_type("caors.test.plugin.reflected")) {
     return fail("固定层未能保持插件注册或拒绝提前分离");
   }

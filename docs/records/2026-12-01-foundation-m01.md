@@ -75,3 +75,13 @@ Windows x64 的 MSVC 共享和静态 Debug 均编译链接了容器、Meta 顺�
 Windows x64 MSVC 共享 Debug 的平台加载器、回调寿命、Meta 注册层寿命和插件身份目标，以及静态 Debug 的加载器目标均编译链接通过。两套构建分别安装到新前缀，独立消费者均通过编译链接。PE 导入表确认共享消费者从 caors.dll 引用平台的 `make_error_code(library_errc)`。Emscripten 5.0.6 编译了 Web 平台测试翻译单元，并在 C++20、关闭异常与 RTTI 下将加载器实现和独立调用方链接为 Wasm。
 
 本批遵循本地编译范围，未执行测试程序或 Wasm。动态加载、关闭与跨 DLL 生命周期仍须阶段运行。当前机器的 WSL 组件不可用，本批未编译 POSIX 原生加载分支，须由具备原生 POSIX 工具链的阶段构建验证。
+
+## 开放错误分类与注册失败传递
+
+以 `b3ed7dd3` 为起点，将 Meta 类型、枚举、注册层、属性及批量注册的失败改为 `meta::registration_errc`，将 schema、读写器、codec 及 Math/Object 序列化适配改为 `serialization::errc`。Base 只保存分类和数值，来源模块负责标准错误分类。混合 builder、回调和结果透传原分类，普通成功状态无需查询分类。移除了封闭的域列表及通用换域函数，各模块保留原有错误原因的数值。
+
+安装包消费者使用公开枚举比较同名错误。跨 DLL 注册夹具把完整错误写回宿主提供的状态对象，宿主按分类检查类型模型冲突和重复编号。批量注册与 schema 用例分别检查冲突原因和首个失败项。标准分类适配覆盖相同数值的不同来源与外部 std::error_code，Web 独立调用方在关闭异常和 RTTI 的 C++20 配置下编译并链接为 Wasm。
+
+本机 Windows x64 的 MSVC 共享 Debug 全工程编译链接通过。静态 Debug 编译链接了错误、Meta registry、注册 builder 与 batch、序列化核心及任务请求目标。两套安装包各自在新前缀完成独立消费者编译链接，共享消费者的 PE 导入表包含 Meta 和 Serialization 两个模块的错误转换符号。Emscripten 5.0.6 的 Release 配置构建了完整 CAORS 静态库，独立调用方也链接该库生成了 Wasm。逐项对照迁移前枚举，Base 保留的 8 个值、Meta 的 18 个值和序列化的 11 个值均与原编号一致。
+
+上述证据仅覆盖本机编译、链接、符号及编号。跨 DLL 分类判等、失败现场和序列化回退的运行结果在阶段验收时执行，当前仍未验证。

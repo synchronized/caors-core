@@ -3,6 +3,7 @@
 
 #include "caors/registration.h"
 #include "caors/serialization.h"
+#include "caors/serialization/error.h"
 
 #include <iostream>
 #include <optional>
@@ -28,7 +29,7 @@ caors::result<const player*> resolve(const roster& players, const party_slot& sl
   }
   const auto found = players.find(*slot.leader);
   if (found == players.end()) {
-    return caors::fail<const player*>({caors::error_domain::serialization, caors::errc::not_found});
+    return caors::fail<const player*>({caors::serialization::errc::not_found});
   }
   return caors::ok(&found->second);
 }
@@ -66,7 +67,7 @@ int main() {
 
   players.erase(entry);
   const auto missing = resolve(players, decoded);
-  if (missing || missing.error().value() != caors::errc::not_found) {
+  if (missing || missing.error() != caors::serialization::errc::not_found) {
     return 1;
   }
   if (caors::read_json_from(decoded, R"({"leader":null})")) {

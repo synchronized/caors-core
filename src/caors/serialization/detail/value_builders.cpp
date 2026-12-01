@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "helpers.h"
 
 #include "caors/meta/value/associative_entry_ref.h"
@@ -11,7 +12,7 @@ namespace caors::serialization::detail {
                                                  const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   variant::array_type elements;
@@ -19,7 +20,7 @@ namespace caors::serialization::detail {
   for (std::size_t index = 0; index < *size; ++index) {
     any_ref element = view.element_ref(index);
     if (!element.valid()) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+      return caors::unexpected{caors::error{errc::unsupported}};
     }
 
     serialization::context nested_context{};
@@ -42,7 +43,7 @@ namespace caors::serialization::detail {
                                             const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   variant::array_type elements;
@@ -51,13 +52,13 @@ namespace caors::serialization::detail {
   auto current = view.begin();
   auto last = view.end();
   if (*size != 0 && current == last) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   for (; current != last; ++current) {
     any_ref element = *current;
     if (!element.valid()) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+      return caors::unexpected{caors::error{errc::unsupported}};
     }
 
     serialization::context nested_context{};
@@ -80,7 +81,7 @@ namespace caors::serialization::detail {
                                                     const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   variant::dictionary_type entries;
@@ -89,7 +90,7 @@ namespace caors::serialization::detail {
   auto current = view.begin();
   auto last = view.end();
   if (*size != 0 && current == last) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   for (; current != last; ++current) {
@@ -97,7 +98,7 @@ namespace caors::serialization::detail {
     any_ref key = entry.key();
     any_ref value = entry.value();
     if (!key.valid() || !value.valid()) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+      return caors::unexpected{caors::error{errc::unsupported}};
     }
 
     serialization::context nested_context{};
@@ -125,13 +126,13 @@ namespace caors::serialization::detail {
 [[nodiscard]] variant_result make_pair_value(const meta::pair_view& view,
                                              const serialization::context& context) {
   if (!view.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   any_ref first = view.first_ref();
   any_ref second = view.second_ref();
   if (!first.valid() || !second.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   serialization::context nested_context{};
@@ -160,7 +161,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] variant_result make_tuple_value(const meta::tuple_view& view,
                                               const serialization::context& context) {
   if (!view.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   variant::array_type elements;
@@ -169,7 +170,7 @@ namespace caors::serialization::detail {
   for (std::size_t index = 0; index < size; ++index) {
     any_ref element = view.element_ref(index);
     if (!element.valid()) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+      return caors::unexpected{caors::error{errc::unsupported}};
     }
 
     serialization::context nested_context{};
@@ -192,12 +193,12 @@ namespace caors::serialization::detail {
                                                 const serialization::context& context) {
   const std::optional<std::size_t> active = view.index();
   if (!view.valid() || !active.has_value()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   any_ref value = view.value_ref();
   if (!value.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   serialization::context nested_context{};

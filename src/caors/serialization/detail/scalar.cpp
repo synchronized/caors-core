@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "internal.h"
 
 #include <string_view>
@@ -92,7 +93,7 @@ variant_result make_scalar_value(const any_ref& data) {
 
 variant_result make_scalar_value(const any_ref& data, const meta::scalar_ops* ops) {
   if (ops == nullptr) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   switch (ops->kind) {
@@ -136,7 +137,7 @@ variant_result make_scalar_value(const any_ref& data, const meta::scalar_ops* op
     break;
   }
 
-  return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+  return caors::unexpected{caors::error{errc::unsupported}};
 }
 
 error read_scalar_value(reader& reader, const any_ref& target,
@@ -147,7 +148,7 @@ error read_scalar_value(reader& reader, const any_ref& target,
 error read_scalar_value(reader& reader, const any_ref& target,
                         const serialization::context& context, const meta::scalar_ops* ops) {
   if (ops == nullptr) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   bool written = false;
@@ -208,7 +209,7 @@ error read_scalar_value(reader& reader, const any_ref& target,
     break;
   }
 
-  return written ? error{} : error{error_domain::serialization, errc::unsupported};
+  return written ? error{} : error{errc::unsupported};
 }
 
 } // namespace caors::serialization::detail

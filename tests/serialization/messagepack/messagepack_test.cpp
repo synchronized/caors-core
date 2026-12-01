@@ -3,6 +3,7 @@
 
 #include "../polymorphic/serialization_polymorphic_object_test_support.h"
 #include "caors/memory.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/messagepack.h"
 #include "caors/serialization/operations.h"
 #include "serialization_test_support.h"
@@ -104,7 +105,7 @@ void require_messagepack_schema_actor_metadata() {
 migrate_messagepack_schema_actor(const caors::serialization::schema_migration_request& request,
                                  caors::variant& value, void*) {
   if (request.source_version != 1 || request.target_version != 2) {
-    return {caors::error_domain::serialization, caors::errc::unsupported};
+    return {caors::serialization::errc::unsupported};
   }
 
   caors::variant::object_type* members = value.try_mutable_object();
@@ -222,21 +223,18 @@ TEST_CASE("serialization - MessagePack rejects truncated unsupported and trailin
   const std::array truncated{std::byte{0xDA}, std::byte{0x00}};
   const caors::serialization::variant_result truncated_result =
       caors::serialization::parse_messagepack(truncated);
-  CHECK(truncated_result.error() ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(truncated_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array binary{std::byte{0xC4}, std::byte{0x00}};
   const caors::serialization::variant_result binary_result =
       caors::serialization::parse_messagepack(binary);
-  CHECK(binary_result.error() ==
-        caors::error{caors::error_domain::serialization, caors::errc::unsupported});
+  CHECK(binary_result.error() == caors::error{caors::serialization::errc::unsupported});
 
   caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
   const std::array trailing{std::byte{0x91}, std::byte{0x01}, std::byte{0xC0}};
   const caors::serialization::variant_result trailing_result =
       caors::serialization::parse_messagepack(trailing, {}, &result_resource);
-  CHECK(trailing_result.error() ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(trailing_result.error() == caors::error{caors::serialization::errc::invalid_argument});
   CHECK(result_resource.statistics().allocation_count > 0);
   CHECK(result_resource.statistics().bytes_in_use == 0);
 }
@@ -247,31 +245,27 @@ TEST_CASE("serialization - MessagePack enforces parser limits", "[serialization]
   depth_options.max_parse_depth = 1;
   const caors::serialization::variant_result depth_result =
       caors::serialization::parse_messagepack(nested, depth_options);
-  CHECK(depth_result.error() ==
-        caors::error{caors::error_domain::serialization, caors::errc::recursion_limit});
+  CHECK(depth_result.error() == caors::error{caors::serialization::errc::recursion_limit});
 
   const std::array text{std::byte{0xA2}, std::byte{'o'}, std::byte{'k'}};
   caors::serialization::messagepack_options string_options;
   string_options.max_string_size = 1;
   const caors::serialization::variant_result string_result =
       caors::serialization::parse_messagepack(text, string_options);
-  CHECK(string_result.error() ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(string_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array array{std::byte{0x92}, std::byte{0xC0}, std::byte{0xC0}};
   caors::serialization::messagepack_options container_options;
   container_options.max_container_size = 1;
   const caors::serialization::variant_result array_result =
       caors::serialization::parse_messagepack(array, container_options);
-  CHECK(array_result.error() ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(array_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array map{std::byte{0x82}, std::byte{0xC0}, std::byte{0xC0}, std::byte{0xC0},
                        std::byte{0xC0}};
   const caors::serialization::variant_result map_result =
       caors::serialization::parse_messagepack(map, container_options);
-  CHECK(map_result.error() ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(map_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   container_options.max_container_size = 2;
   CHECK(caors::serialization::parse_messagepack(array, container_options).succeeded());
@@ -542,7 +536,7 @@ TEST_CASE("serialization - MessagePack typed APIs round trip reflected objects",
   const reader_actor previous = decoded;
   const std::array truncated{std::byte{0x81}, std::byte{0xA2}, std::byte{'i'}};
   const caors::error status = caors::read_messagepack_from(decoded, truncated);
-  CHECK(status == caors::error{caors::error_domain::serialization, caors::errc::invalid_argument});
+  CHECK(status == caors::error{caors::serialization::errc::invalid_argument});
   CHECK(decoded.id == previous.id);
   CHECK(decoded.health == previous.health);
   CHECK(decoded.active == previous.active);
@@ -560,8 +554,8 @@ TEST_CASE("serialization - MessagePack typed APIs preserve context semantics",
   REQUIRE(encoded.succeeded());
 
   codec_string_view_actor rejected{};
-  CHECK(caors::read_messagepack_from(rejected, encoded.value()).value() ==
-        caors::errc::unsupported);
+  CHECK(caors::read_messagepack_from(rejected, encoded.value()) ==
+        caors::serialization::errc::unsupported);
 
   caors::serialization::string_storage storage;
   caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
@@ -660,7 +654,7 @@ TEST_CASE("serialization - MessagePack typed APIs preserve unknown field policie
   reject_context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
   reader_unknown_field_actor rejected{};
   CHECK(caors::read_messagepack_from(reject_context, rejected, encoded.value()) ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_field});
+        caors::error{caors::serialization::errc::invalid_field});
 
   caors::variant::object_type preserved_fields;
   caors::serialization::context preserve_context;
@@ -866,7 +860,7 @@ TEST_CASE("serialization - MessagePack typed read failures stop at the failing f
   reader_actor target{7, 95.5F, true, "original"};
   const caors::error status = caors::read_messagepack_from(target, encoded.value());
   REQUIRE(status.failed());
-  CHECK(status.domain() == caors::error_domain::serialization);
+  CHECK(status.code().category() == caors::serialization::error_category());
   CHECK(target.id == 99);
   CHECK(target.health == 95.5F);
   CHECK(target.active);

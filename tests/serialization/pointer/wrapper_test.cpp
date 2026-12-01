@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_pointer_wrapper_deserializes_non_null_values_into_empty_wrappers_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include <memory>
@@ -167,8 +168,8 @@ TEST_CASE("serialization - rejects non-null values for empty raw pointers", "[se
       R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})");
 
   REQUIRE(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_field);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_field);
   CHECK(actor.raw == nullptr);
   CHECK(actor.shared == nullptr);
   CHECK(actor.unique == nullptr);
@@ -191,8 +192,8 @@ TEST_CASE("serialization - rejects null reference wrapper fields", "[serializati
   const caors::error result = caors::read_json_from(actor, R"({"value":null})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_field);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_field);
   CHECK(actor.storage == 7);
 }
 
@@ -370,8 +371,8 @@ TEST_CASE("serialization - stops raw pointer inline recursion at configured dept
       caors::serialization::to_text(context, node);
 
   REQUIRE(text.failed());
-  CHECK(text.error().domain() == caors::error_domain::serialization);
-  CHECK(text.error().value() == caors::errc::recursion_limit);
+  CHECK(text.error().code().category() == caors::serialization::error_category());
+  CHECK(text.error() == caors::serialization::errc::recursion_limit);
 }
 
 TEST_CASE("serialization - stops wrapper inline recursion at configured depth", "[serialization]") {
@@ -390,8 +391,8 @@ TEST_CASE("serialization - stops wrapper inline recursion at configured depth", 
   node->next.reset();
 
   REQUIRE(text.failed());
-  CHECK(text.error().domain() == caors::error_domain::serialization);
-  CHECK(text.error().value() == caors::errc::recursion_limit);
+  CHECK(text.error().code().category() == caors::serialization::error_category());
+  CHECK(text.error() == caors::serialization::errc::recursion_limit);
 }
 
 TEST_CASE("serialization - stops raw pointer deserialization recursion at configured depth",
@@ -411,8 +412,8 @@ TEST_CASE("serialization - stops raw pointer deserialization recursion at config
       context, root, R"({"value":1,"next":{"value":2,"next":{"value":3,"next":null}}})");
 
   REQUIRE(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::recursion_limit);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::recursion_limit);
 }
 
 TEST_CASE("serialization - can disable inline recursion depth limit", "[serialization]") {

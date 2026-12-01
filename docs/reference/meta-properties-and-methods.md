@@ -803,21 +803,21 @@ auto reflected = caors::meta::find("game.actor");
 属性/方法注册推荐在启动期或模块加载期完成，并在进入运行期前调用 `meta::init_registry()` 做延迟注册和一致性校验。
 `init_registry()` 不会冻结注册表；如果后续继续注册属性或方法，调用方需要自行保证没有并发读取依赖中的半成品类型。
 如果应用进入主循环后不再允许 primary registry 写入，可以调用 `meta::freeze_registry()`；冻结后新的属性/方法注册会返回
-`errc::frozen`，插件或模块热加载应通过 registry layer 发布。
+`meta::registration_errc::frozen`，插件或模块热加载应通过 registry layer 发布。
 
 `meta::registry` 由库内部管理；注册后不提供清理和撤销入口。
 
-注册失败会返回 `caors::error`，`domain()` 为 `error_domain::meta`，`value()` 为明确的通用错误码：
+注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 
-- `errc::invalid_type`：类型描述无效。
-- `errc::invalid_field`：属性描述无效。
-- `errc::duplicate_id`：同一个运行期类型 id 已注册。
-- `errc::duplicate_name`：同一个名称已注册。
-- `errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
-- `errc::duplicate_field`：同一个类型内存在重复属性名。
-- `errc::duplicate_method`：同一个类型内存在重复方法名。
-- `errc::inconsistent_type`：目标类型已存在，但 meta 类型信息不一致。
-- `errc::missing_parent`：父类型未注册。
+- `meta::registration_errc::invalid_type`：类型描述无效。
+- `meta::registration_errc::invalid_field`：属性描述无效。
+- `meta::registration_errc::duplicate_id`：同一个运行期类型 id 已注册。
+- `meta::registration_errc::duplicate_name`：同一个名称已注册。
+- `meta::registration_errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
+- `meta::registration_errc::duplicate_field`：同一个类型内存在重复属性名。
+- `meta::registration_errc::duplicate_method`：同一个类型内存在重复方法名。
+- `meta::registration_errc::inconsistent_type`：目标类型已存在，但 meta 类型信息不一致。
+- `meta::registration_errc::missing_parent`：父类型未注册。
 
 重复注册同一个类型时，如果 meta 类型信息一致通常返回 `duplicate_id` 或成功保留已有数据；
 如果属性或方法名重复，会返回 `duplicate_field` / `duplicate_method`；如果同名、同 GUID

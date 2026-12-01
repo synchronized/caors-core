@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_object_weak_ref_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include "caors/object.h"
@@ -85,12 +86,12 @@ TEST_CASE("serialization - object weak refs require an external reference resolv
   const caors::serialization::serialization_text_result json = caors::to_json(actor);
 
   CHECK(json.failed());
-  CHECK(json.error().domain() == caors::error_domain::serialization);
-  CHECK(json.error().value() == caors::errc::invalid_argument);
+  CHECK(json.error().code().category() == caors::serialization::error_category());
+  CHECK(json.error() == caors::serialization::errc::invalid_argument);
 
   object_weak_ref_actor decoded{};
   const caors::error read = caors::read_json_from(decoded, R"({"observer":72})");
-  CHECK(read == caors::error{caors::error_domain::serialization, caors::errc::unsupported});
+  CHECK(read == caors::error{caors::serialization::errc::unsupported});
 }
 
 TEST_CASE("serialization - expired object weak refs serialize as null", "[serialization]") {
@@ -127,8 +128,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
 
   const caors::error unmanaged_result =
       caors::read_json_from(unmanaged_context, actor, R"({"observer":73})");
-  CHECK(unmanaged_result ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_type});
+  CHECK(unmanaged_result == caors::error{caors::serialization::errc::invalid_type});
   REQUIRE(actor.observer.lock());
   CHECK(actor.observer.lock().get() == owner.get());
 
@@ -141,8 +141,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
 
   const caors::error wrong_type_result =
       caors::read_json_from(wrong_type_context, actor, R"({"observer":74})");
-  CHECK(wrong_type_result ==
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_type});
+  CHECK(wrong_type_result == caors::error{caors::serialization::errc::invalid_type});
   REQUIRE(actor.observer.lock());
   CHECK(actor.observer.lock().get() == owner.get());
 
@@ -153,7 +152,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
 
   const caors::error missing_result =
       caors::read_json_from(missing_context, actor, R"({"observer":75})");
-  CHECK(missing_result == caors::error{caors::error_domain::serialization, caors::errc::not_found});
+  CHECK(missing_result == caors::error{caors::serialization::errc::not_found});
   REQUIRE(actor.observer.lock());
   CHECK(actor.observer.lock().get() == owner.get());
 }

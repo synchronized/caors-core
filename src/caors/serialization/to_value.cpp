@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 
 #include "caors/meta/property.h"
@@ -33,13 +34,13 @@ field_to_serialization_value(const serialization::detail::field_runtime_schema& 
   }
 
   if (!field.uses_direct_value) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   field_ref = serialization::detail::get_field_ref(field, object);
 
   if (!field_ref.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   return serialization::detail::make_serialized_value(field_ref, nested_context, &field);
@@ -53,7 +54,7 @@ variant_result to_variant(const any& data) {
 
 variant_result to_variant(const any_ref& data) {
   if (!data.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+    return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
   return serialization::detail::make_serialized_value(data, serialization::context{});
@@ -64,27 +65,27 @@ namespace detail {
 variant_result to_serialization_value(const serialization::context& context, const meta::type& type,
                                       const void* object) {
   if (!type.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+    return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
   if (object == nullptr) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+    return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
   const serialization::schema_view schema_view =
       type.get_capability<serialization::schema_capability>();
   const serialization::type_schema* schema = schema_view.raw();
   if (schema == nullptr) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
+    return caors::unexpected{caors::error{errc::missing_type}};
   }
 
   if (!schema_view.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+    return caors::unexpected{caors::error{errc::invalid_type}};
   }
   const serialization::detail::type_runtime_schema* runtime =
       serialization::detail::runtime_schema(*schema);
   if (runtime == nullptr || runtime->fields.size() != schema->fields.size()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+    return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
   variant::object_type members;
@@ -97,7 +98,7 @@ variant_result to_serialization_value(const serialization::context& context, con
     }
 
     if (!runtime_field.valid()) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
+      return caors::unexpected{caors::error{errc::not_found}};
     }
 
     variant_result serialized = field_to_serialization_value(runtime_field, object, context);

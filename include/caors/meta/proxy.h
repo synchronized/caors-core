@@ -6,6 +6,7 @@
 
 #include "caors/meta/capability_facade.h"
 #include "caors/meta/detail/call_guard.h"
+#include "caors/meta/error.h"
 #include "caors/meta/type.h"
 
 #include <cstddef>
@@ -559,7 +560,7 @@ template <typename Capability, typename T> [[nodiscard]] error register_capabili
 
   const ops_type* ops = model_type::get();
   if (ops == nullptr) {
-    return {error_domain::meta, errc::unsupported};
+    return {registration_errc::unsupported};
   }
 
   return register_capability_for_type<ops_type, value_type>(ops);
@@ -578,7 +579,7 @@ template <typename Capability, typename T>
 
   const ops_type* ops = model_type::get();
   if (ops == nullptr) {
-    return {error_domain::meta, errc::unsupported};
+    return {registration_errc::unsupported};
   }
 
   return register_capability_for_type<ops_type, value_type>(registry, ops);
@@ -597,7 +598,7 @@ template <typename Capability, typename T>
 
   const ops_type* ops = model_type::get();
   if (ops == nullptr) {
-    return {error_domain::meta, errc::unsupported};
+    return {registration_errc::unsupported};
   }
 
   return register_capability_for_type<ops_type, value_type>(ops);
@@ -616,7 +617,7 @@ template <typename Capability, typename T>
 
   const ops_type* ops = model_type::get();
   if (ops == nullptr) {
-    return {error_domain::meta, errc::unsupported};
+    return {registration_errc::unsupported};
   }
 
   return register_capability_for_type<ops_type, value_type>(registry, ops);

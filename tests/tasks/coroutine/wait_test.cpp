@@ -23,8 +23,8 @@ TEST_CASE("tasks - multiple coroutines await one shared request", "[tasks][corou
   caors::tasks::executor start = caors::tasks::inline_executor();
   caors::tasks::request source =
       caors::tasks::submit_request(source_context.get_executor(), caors::tasks::task{[] {}});
-  caors::error first_status{caors::error_domain::core, caors::errc::pending};
-  caors::error second_status{caors::error_domain::core, caors::errc::pending};
+  caors::error first_status{caors::errc::pending};
+  caors::error second_status{caors::errc::pending};
 
   caors::tasks::request first = caors::tasks::spawn(start, wait_and_record(source, &first_status));
   caors::tasks::request second =
@@ -44,16 +44,15 @@ TEST_CASE("tasks - async wait preserves source failure", "[tasks][coroutine]") {
   caors::tasks::execution_context source_context;
   caors::tasks::executor start = caors::tasks::inline_executor();
   caors::tasks::request source = caors::tasks::submit_request(
-      source_context.get_executor(), caors::tasks::task{[] {
-        return caors::error{caors::error_domain::core, caors::errc::unsupported};
-      }});
+      source_context.get_executor(),
+      caors::tasks::task{[] { return caors::error{caors::errc::unsupported}; }});
   caors::error observed;
   caors::tasks::request waiting = caors::tasks::spawn(start, wait_and_record(source, &observed));
 
   CHECK(source_context.poll() == 1);
   CHECK(source.failed());
   CHECK(waiting.completed());
-  CHECK(observed == caors::error{caors::error_domain::core, caors::errc::unsupported});
+  CHECK(observed == caors::error{caors::errc::unsupported});
 }
 
 TEST_CASE("tasks - async wait resumes when source is cancelled", "[tasks][coroutine]") {
@@ -64,7 +63,7 @@ TEST_CASE("tasks - async wait resumes when source is cancelled", "[tasks][corout
 
   REQUIRE(source.cancel());
   CHECK(waiting.completed());
-  CHECK(observed == caors::error{caors::error_domain::core, caors::errc::cancelled});
+  CHECK(observed == caors::error{caors::errc::cancelled});
 }
 
 TEST_CASE("tasks - async wait does not suspend for terminal request", "[tasks][coroutine]") {
@@ -72,7 +71,7 @@ TEST_CASE("tasks - async wait does not suspend for terminal request", "[tasks][c
   caors::tasks::executor start = caors::tasks::inline_executor();
   caors::tasks::request source = caors::tasks::request::make_completed(&tracking);
   const caors::memory_statistics baseline = tracking.statistics();
-  caors::error observed{caors::error_domain::core, caors::errc::pending};
+  caors::error observed{caors::errc::pending};
   caors::tasks::request waiting = caors::tasks::spawn(start, wait_and_record(source, &observed));
 
   CHECK(waiting.completed());

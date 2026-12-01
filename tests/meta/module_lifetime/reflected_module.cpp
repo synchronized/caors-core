@@ -5,6 +5,7 @@
 #include "caors/object.h"
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"
+#include "caors/serialization/error.h"
 #include "fixture.h"
 
 #include <atomic>
@@ -76,16 +77,14 @@ caors::serialization::variant_result make_codec_value(const caors::serialization
                                                       const caors::meta::any& source) {
   const auto* value = source.try_get<plugin_reflected_type>();
   return value != nullptr ? caors::ok(caors::variant::from(static_cast<std::int64_t>(value->value)))
-                          : caors::fail<caors::variant>(
-                                {caors::error_domain::serialization, caors::errc::invalid_type});
+                          : caors::fail<caors::variant>({caors::serialization::errc::invalid_type});
 }
 
 caors::serialization::variant_result make_codec_value_ref(const caors::serialization::context&,
                                                           const caors::meta::any_ref& source) {
   const auto* value = source.try_get<plugin_reflected_type>();
   return value != nullptr ? caors::ok(caors::variant::from(static_cast<std::int64_t>(value->value)))
-                          : caors::fail<caors::variant>(
-                                {caors::error_domain::serialization, caors::errc::invalid_type});
+                          : caors::fail<caors::variant>({caors::serialization::errc::invalid_type});
 }
 
 const caors::serialization::codec_ops test_codec{

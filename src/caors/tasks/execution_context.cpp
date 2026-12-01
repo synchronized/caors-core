@@ -30,13 +30,13 @@ struct context_control final : detail::executor_control_block {
 #endif
       std::lock_guard lock{control->mutex};
       if (!control->accepting) {
-        return {error_domain::core, errc::frozen};
+        return {caors::errc::frozen};
       }
       control->queue.push_back(std::move(next));
       return {};
 #if CAORS_HAS_EXCEPTIONS
     } catch (...) {
-      return {error_domain::core, errc::out_of_memory};
+      return {caors::errc::out_of_memory};
     }
 #endif
   }

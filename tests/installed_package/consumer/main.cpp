@@ -80,6 +80,11 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  const caors::error duplicate = caors::meta::registration_errc::duplicate_name;
+  if (duplicate.code() != caors::meta::registration_errc::duplicate_name ||
+      duplicate == caors::serialization::errc::duplicate_name) {
+    return 1;
+  }
   const auto library = caors::platform::shared_library::open({});
   if (library || std::error_code{library.error()} != caors::platform::library_errc::invalid_path) {
     return 1;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/error.h"
+#include "caors/base/error.h"
 
 namespace caors {
 namespace {
@@ -16,50 +16,16 @@ public:
       return "success";
     case errc::invalid_argument:
       return "invalid argument";
-    case errc::invalid_type:
-      return "invalid type";
-    case errc::invalid_field:
-      return "invalid field";
-    case errc::missing_type:
-      return "missing type";
-    case errc::not_found:
-      return "not found";
-    case errc::already_exists:
-      return "already exists";
-    case errc::duplicate_id:
-      return "duplicate id";
-    case errc::duplicate_name:
-      return "duplicate name";
-    case errc::duplicate_guid:
-      return "duplicate guid";
-    case errc::duplicate_component:
-      return "duplicate component";
-    case errc::duplicate_field:
-      return "duplicate field";
-    case errc::duplicate_method:
-      return "duplicate method";
-    case errc::inconsistent_type:
-      return "inconsistent type";
-    case errc::inconsistent_type_model:
-      return "inconsistent type model";
-    case errc::missing_parent:
-      return "missing parent";
     case errc::frozen:
       return "frozen";
     case errc::pending:
       return "pending";
     case errc::cancelled:
       return "cancelled";
-    case errc::cycle_detected:
-      return "cycle detected";
-    case errc::recursion_limit:
-      return "recursion limit";
     case errc::unsupported:
       return "unsupported";
     case errc::out_of_memory:
       return "out of memory";
-    case errc::type_id_exhausted:
-      return "type id exhausted";
     case errc::backend_failure:
       return "backend failure";
     }

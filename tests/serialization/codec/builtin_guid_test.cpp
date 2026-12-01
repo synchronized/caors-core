@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_builtin_guid_codec_built_in_codecs_deserialize_guid_and_type_guid_from_strings_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include <optional>
@@ -105,8 +106,8 @@ TEST_CASE("serialization - built in codecs reject invalid guid text", "[serializ
       caors::read_value_from(actor, caors::variant::object(std::move(members)));
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_argument);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_argument);
 }
 
 // 原测试文件：serialization_builtin_guid_codec_built_in_codecs_serialize_guid_and_type_guid_as_scalar_strings_test.cpp

@@ -9,6 +9,8 @@
 DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，用于连接 `meta::registry`、反射字段访问、
 运行期值系统、资源系统和统一错误模型。
 
+公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
+
 ## 设计目标
 
 当前已覆盖：
@@ -164,7 +166,7 @@ caors::read_json_from(context, object, text);
 `context.config.limits` 等分组字段。
 
 `context.config.limits.max_depth` 限制对象字段、容器元素、指针和 wrapper 内部值的递归展开深度，
-默认值为 `64`。超过限制时返回 `errc::recursion_limit`；设置为 `0` 表示关闭该保护。
+默认值为 `64`。超过限制时返回 `serialization::errc::recursion_limit`；设置为 `0` 表示关闭该保护。
 这个限制只是防止意外无限递归的安全网，不提供对象图身份追踪、共享实例去重或循环引用恢复。
 当前测试覆盖裸指针自环、指针读入深链、拥有型 wrapper 自环和多层 pointer / wrapper
 逐层展开路径。
@@ -381,14 +383,14 @@ caors::error status = caors::read_json_from(context, holder, json);
 
 构造失败和边界错误按以下语义返回：
 
-- 输入形态不符合约定时返回 `errc::invalid_argument`，例如固定长度数组、pair、tuple 或 variant
+- 输入形态不符合约定时返回 `serialization::errc::invalid_argument`，例如固定长度数组、pair、tuple 或 variant
   envelope 的数组长度不匹配，或者 variant 下标越界。
 - 目标字段不可写、裸指针为空且需要写入非空值、引用 wrapper 不能置空或重绑定时返回
-  `errc::invalid_field`。
+  `serialization::errc::invalid_field`。
 - 需要序列化层创建新对象但没有可用构造策略、factory、constructor 或默认构造能力时返回
-  `errc::invalid_type`。
+  `serialization::errc::invalid_type`。
 - 借用视图缺少所需 storage / 调用方缓冲区策略、弱引用缺少 resolver，以及当前刻意禁止的类型形态
-  返回 `errc::unsupported`；已提供对应 context 条件后，支持的非拥有类型按各自策略读回。
+  返回 `serialization::errc::unsupported`；已提供对应 context 条件后，支持的非拥有类型按各自策略读回。
 
 当前不支持：
 
@@ -416,7 +418,7 @@ caors::registration::type_<actor>("game.actor")
 用户注册时通过 `serialization::field_options` 按字段名引用 meta 属性。公共注册入口会在同一次
 `commit()` 中发布 meta 属性和 serialization schema；提交时会校验显式字段配置能解析到对应属性。
 运行期读写时，序列化 detail 会基于 `meta::type` 和 `field_schema` 临时编译字段访问、codec
-和标量调度缓存。如果显式字段配置找不到对应属性，`commit()` 会返回 `errc::not_found`。
+和标量调度缓存。如果显式字段配置找不到对应属性，`commit()` 会返回 `serialization::errc::not_found`。
 
 如果 `serialization::type_schema::fields` 为空，`commit()` 会按当前类型已注册属性生成默认字段；
 `has_explicit_fields == false` 用于保留默认字段读取语义。
@@ -448,7 +450,7 @@ if (schema) {
 - `field_id`：稳定字段编号，供紧凑二进制、数字键 msgpack 等不写字段名的格式使用。
 - `legacy_field_id`：读入时接受的旧字段编号；写出仍使用当前 `field_id`。
 - `version_added` / `version_removed`：配合 `serialization::context::config.fields.schema_version` 做字段版本过滤。
-- `required`：反序列化时缺失该字段会返回 `errc::not_found`。
+- `required`：反序列化时缺失该字段会返回 `serialization::errc::not_found`。
 - `skipped`：序列化和反序列化时跳过该字段。
 
 `serialization::field_schema` 继承这组配置，不暴露 `meta::property`、codec ops 或字段调度标记。
@@ -553,8 +555,8 @@ caors::error status = caors::read_value_from(instance, *value);
 
 - 显式配置字段且 `required == false` 时，缺失字段会被跳过；如果对应 `meta::property_schema`
   配置了 `default_value`，读入时会写入默认值，否则目标对象保留已有值。
-- 显式配置字段且 `required == true` 时，缺失字段返回 `errc::not_found`。
-- 未显式配置字段时，反序列化按全部反射字段读入，缺失字段返回 `errc::not_found`。
+- 显式配置字段且 `required == true` 时，缺失字段返回 `serialization::errc::not_found`。
+- 未显式配置字段时，反序列化按全部反射字段读入，缺失字段返回 `serialization::errc::not_found`。
 - DOM 中存在但未被目标类型声明的未知字段默认忽略。
 
 普通反序列化默认要求输入完整。配置对象等“先有默认值、再用输入局部覆盖”的场景，可以把
@@ -569,7 +571,7 @@ caors::error status = caors::read_value_from(instance, *value);
   `context.state.schema.preserved_unknown_fields` 指向的兼容列表；如果提供
   `context.state.schema.preserved_unknown_field_entries`，还会记录未知字段所在对象路径、目标 owner type
   和未知 member 本身。两个列表都未提供时等价于忽略。
-- `unknown_field_policy::reject`：遇到未知成员立即返回 `errc::invalid_field`。
+- `unknown_field_policy::reject`：遇到未知成员立即返回 `serialization::errc::invalid_field`。
 
 未知字段策略会递归检查已注册 schema 的嵌套对象、顺序容器、集合容器和关联容器 mapped value。
 路径中的 `member` 片段表示对象字段，`element` 表示数组元素，`dictionary_value` 表示字典条目的 value；
@@ -675,7 +677,7 @@ if (bytes.succeeded()) {
 
 `messagepack_options` 是 parser 自己持有的格式层限制，不进入 `serialization::context`。当前支持
 null、bool、整数、float32/float64、字符串、数组和 map；写出浮点统一使用 float64。bin、extension 和
-timestamp extension 尚未实现，遇到这些标记会返回 `errc::unsupported`。
+timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
 
 MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲区；不提供文件或流接口。
 
@@ -721,7 +723,7 @@ resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>
 
 运行期整数引用由宿主对象表解析。选择 `external_ref_identity::integer`，encode 回调写入
 目标在该表内的 ID，resolve 回调只从同一引用域查找仍然存活的对象。销毁目标后，读回旧 ID
-会得到 `errc::not_found`。宿主需要保证已有引用有效期间 ID 不会复用于其他对象。
+会得到 `serialization::errc::not_found`。宿主需要保证已有引用有效期间 ID 不会复用于其他对象。
 
 跨存档引用由宿主管理。原有存档以 GUID 字符串表示目标，以 `null` 表示空引用。宿主可以用
 `std::optional<caors::guid>` 映射原字段，读回后在自己的对象表中查找 GUID。旧格式读取器还接受
@@ -736,9 +738,9 @@ resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>
 
 失败策略：
 
-- 未提供 resolver 或 resolver 缺少对应方向函数时返回 `errc::invalid_argument`。
-- 非空引用写出时无法映射到 id，或读入 id 找不到对象时返回 `errc::not_found`。
-- 读入对象不能转换为 `T*` 时返回 `errc::invalid_type`。
+- 未提供 resolver 或 resolver 缺少对应方向函数时返回 `serialization::errc::invalid_argument`。
+- 非空引用写出时无法映射到 id，或读入 id 找不到对象时返回 `serialization::errc::not_found`。
+- 读入对象不能转换为 `T*` 时返回 `serialization::errc::invalid_type`。
 
 ### object handles
 
@@ -959,7 +961,7 @@ template <> struct codec_traits<custom_value> {
 - 空裸指针、空智能指针、空 `optional` 或空 `objects::ref<T>` 写出为 `null`；
   `std::reference_wrapper<T>` 不表示空值。
 - 读入 `null` 会重置裸指针、`std::unique_ptr<T>`、`std::shared_ptr<T>`、`std::optional<T>`
-  和 `objects::ref<T>`；写入 `std::reference_wrapper<T>` 时返回 `errc::invalid_field`。
+  和 `objects::ref<T>`；写入 `std::reference_wrapper<T>` 时返回 `serialization::errc::invalid_field`。
 - 读入非空值时，裸指针要求目标指针已经指向有效对象，不会自动分配内存。
 - 读入非空值时，`std::unique_ptr<T>`、`std::shared_ptr<T>` 和 `objects::ref<T>` 会在内部为空时尝试使用上下文构造策略、factory、
   constructor 或默认构造创建 `T` 并让 wrapper 接管新对象；`std::optional<T>` 会按同一构造策略创建临时
@@ -968,7 +970,7 @@ template <> struct codec_traits<custom_value> {
   factory / constructor 能创建 `T` 时才会读回成功；空 `optional<T>` 读入不可默认构造 `T` 也遵循同一规则。
 - 裸指针、`std::reference_wrapper<T>` 和普通 inline wrapper 都按借用值递归处理。字段形成父指针、
   双向链表、自环或共享对象图时，调用方应跳过反向字段或改用显式引用；`context.config.limits.max_depth`
-  只负责在递归过深时返回 `errc::recursion_limit`。
+  只负责在递归过深时返回 `serialization::errc::recursion_limit`。
 - 多层组合会逐层通过 `indirect_view` 展开，例如 `std::optional<std::optional<T>>` 和
   `std::shared_ptr<std::optional<T>>` 会最终读写内部 `T`。遇到空中间层时，拥有型 wrapper 和
   `optional` 会按当前构造策略创建下一层；裸指针仍要求目标已经指向有效对象。
@@ -1012,10 +1014,10 @@ template <> struct codec_traits<custom_value> {
 | `objects::weak_ref<T>` | 弱引用本身不暴露普通 inline value | 通过 resolver 写出 `object_id` 或 `object_guid`；空或已失效引用写 `null` / `0` | 通过 resolver 找到仍由 `objects::ref<T>` 管理的对象并恢复弱引用 |
 | `objects::ptr<T>` | 作为对象指针类型，可通过 `any_ref::get_capability<objects::ptr_capability>()` 识别 | 通过 resolver 写出 `object_id` 或 `object_guid` | 通过 resolver 从 `object_id` 或 `object_guid` 写回引用 |
 | `objects::handle`、`objects::typed_handle<T>` | 作为对象身份句柄，可通过 `any_ref::get_capability<objects::handle_capability>()` 识别 | 写出 `{id,type}`，不访问 resolver | 读回 `{id,type}`，只恢复身份，不自动解析对象 |
-| 顺序容器、集合、关联容器 | 通过 `sequence_view`、`set_view`、`associative_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `errc::invalid_type`；借用视图默认拒绝 |
+| 顺序容器、集合、关联容器 | 通过 `sequence_view`、`set_view`、`associative_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
 | `std::span<T>` / `std::span<T, N>` | 借用顺序视图，元素是否可写由 `T` 和字段可写性决定 | 支持，按数组写出 | 默认拒绝；显式允许调用方缓冲区写入后，长度完全一致的可写 span 可以读回 |
-| `std::array<T, N>` | 固定长度顺序视图 | 支持 | 支持，但输入长度必须等于 `N`；长度不匹配返回 `errc::invalid_argument` |
-| `std::pair`、`std::tuple`、`std::variant` | 通过 pair / tuple / variant 视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |
+| `std::array<T, N>` | 固定长度顺序视图 | 支持 | 支持，但输入长度必须等于 `N`；长度不匹配返回 `serialization::errc::invalid_argument` |
+| `std::pair`、`std::tuple`、`std::variant` | 通过 pair / tuple / variant 视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `serialization::errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |
 
 - `std::string_view` 默认拒绝反序列化写回，避免把临时字符串读入成悬空引用。调用方如果提供
   `serialization::context::state.storage.string_view_storage`，序列化层会把每个读入文本追加为独立字符串，再让字段
@@ -1041,29 +1043,29 @@ template <> struct codec_traits<custom_value> {
   GUID、多态构造或对象工厂，仍应作为业务类型显式注册。
 - 多层指针 / wrapper 组合按每一层 `indirect_view` 递归展开，受
   `context.config.limits.max_depth` 保护。空裸指针、不可写引用 wrapper、弱引用或所有权不明确的中间层仍会返回
-  `errc::invalid_field` 或 `errc::unsupported`，不会隐式分配 backing storage 或决定弱引用语义。
+  `serialization::errc::invalid_field` 或 `serialization::errc::unsupported`，不会隐式分配 backing storage 或决定弱引用语义。
 - `std::array<T, N>` 已支持固定长度数组读写；反序列化时数组长度必须等于 `N`，长度不匹配会返回
-  `errc::invalid_argument`。
+  `serialization::errc::invalid_argument`。
 - `std::span<T>` / `std::span<T, N>` 已支持按借用数组视图写出和反射访问；默认不支持反序列化写回。
   调用方显式开启 `context.config.borrowed_views.allow_caller_buffer_write` 后，只允许写入长度完全一致的
   `std::span<T>`；所有元素会先读入暂存值，读取失败不会部分修改调用方缓冲区。
   `std::span<const T>` 始终拒绝读回。
 - 不可默认构造类型可以作为已有直接字段、已持有 wrapper 内部值或 `variant` 当前候选被写入；需要序列化层自动实例化对象时，
   可以通过 `context.resolvers.construction`、`registration::type_<T>(name).meta().factory()` 或空参数
-  `registration::type_<T>(name).meta().constructor<>()` 提供构造能力。没有可用构造策略时仍返回 `errc::invalid_type`。
+  `registration::type_<T>(name).meta().constructor<>()` 提供构造能力。没有可用构造策略时仍返回 `serialization::errc::invalid_type`。
 - `serialization::context::resolvers.memory.result_resource` 会用于资源感知 `any` 默认构造、空 `std::shared_ptr<T>`、
   空 `caors::memory::unique_ptr<T>`、空 `objects::ref<T>` 的内部值创建、顺序容器新增元素、
   `std::variant` 切换候选、关联容器 key/value 临时值，以及普通类多态值 factory。容器最终存储仍由目标容器
   自身 allocator 管理；上下文不会替换已存在容器的 allocator。标准顺序容器适配会把该资源传给新增的
   allocator-aware 元素。
 - `std::pair<T, U>` 已支持按二元素数组 `[first, second]` 读写；反序列化时数组长度必须等于 2，
-  否则返回 `errc::invalid_argument`。
+  否则返回 `serialization::errc::invalid_argument`。
 - `std::tuple<...>` 已支持按元素数组 `[v0, v1, ...]` 读写；反序列化时数组长度必须等于 tuple
-  元素数量，否则返回 `errc::invalid_argument`。
+  元素数量，否则返回 `serialization::errc::invalid_argument`。
 - `std::variant<...>` 已支持按 tagged union 数组 `[index, value]` 读写；反序列化时数组长度必须等于 2，
-  `index` 必须在候选范围内，否则返回 `errc::invalid_argument`。相同候选会更新已有值；切换候选时目标候选
+  `index` 必须在候选范围内，否则返回 `serialization::errc::invalid_argument`。相同候选会更新已有值；切换候选时目标候选
   需要可通过上下文构造策略、factory、空参数 constructor 或默认构造创建，否则返回
-  `errc::invalid_type`。处于无值状态的 variant 当前返回不支持。
+  `serialization::errc::invalid_type`。处于无值状态的 variant 当前返回不支持。
 - 直接值字段仍按字段声明静态类型处理；运行期动态类型记录发生在 `meta::object`
   声明类型和真实类型不一致时，以及拥有型智能指针 wrapper envelope 上。
 - JSON 文本 reader 已支持按字段直接读入；当启用 schema migration、缺失字段宽松策略、未知字段保留或严格拒绝时会先走
@@ -1133,7 +1135,7 @@ caors::serialization::variant_result value = caors::serialization::to_variant(ca
 
 `serialization::to_variant(any)` 不要求基础标量或字符串预先注册到 meta；它会先查询 serialization codec，
 再回退到内置标量和字符串转换。`serialization::to_variant(any_ref)`
-会先尝试复制引用指向的对象；不可拷贝引用会返回 `errc::unsupported`。
+会先尝试复制引用指向的对象；不可拷贝引用会返回 `serialization::errc::unsupported`。
 
 ### 高级用法：序列化 schema 注册
 
@@ -1161,11 +1163,11 @@ caors::serialization::schema_view schema = caors::serialization::find_schema(typ
 
 热点路径查询序列化 schema 时使用 `serialization::find_schema()` 或
 `type.get_capability<serialization::schema_capability>()`，这两个入口都不会复制 schema。重复注册同一个
-类型会返回 `errc::duplicate_id`，已有注册数据保持不变。显式 `.field()` 必须能在提交时解析到
+类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式 `.field()` 必须能在提交时解析到
 对应属性；未显式填写字段时会按当前属性列表生成默认 schema。序列化 schema capability 注册推荐在启动期或
 模块加载期完成；`meta::init_registry()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
 进入只读运行期后可以调用 `meta::freeze_registry()` 冻结 primary 写入层，之后新的 schema 注册会返回
-`errc::frozen`；插件 schema 应通过 registry layer 发布。
+`meta::registration_errc::frozen`；插件 schema 应通过 registry layer 发布。
 
 ### serialization::to_text
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 
 #include "detail/internal.h"
@@ -145,7 +146,7 @@ error write_value_to(writer& writer, const variant& value) {
   }
   }
 
-  return {error_domain::serialization, errc::invalid_argument};
+  return {errc::invalid_argument};
 }
 
 } // namespace caors::serialization

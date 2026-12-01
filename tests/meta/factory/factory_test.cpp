@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_type_factory_meta_type_default_factory_rejects_non_default_constructible_types_test.cpp
 
+#include "caors/meta/error.h"
 #include "meta_type_factory_test_support.h"
 
 using namespace caors::tests::meta_type_factory;
@@ -11,7 +12,7 @@ TEST_CASE("meta type - default factory rejects non-default-constructible types",
       "caors.test.type.factory_missing_default");
   builder.meta().factory();
 
-  CHECK(builder.commit() == meta_error(caors::errc::invalid_type));
+  CHECK(builder.commit() == caors::meta::registration_errc::invalid_type);
   CHECK_FALSE(caors::meta::find<missing_default_factory_type>());
 }
 
@@ -52,7 +53,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   auto duplicate =
       caors::registration::type_<custom_factory_type>("caors.test.type.factory_custom");
   duplicate.meta().factory(&construct_custom_factory_type, &destroy_custom_factory_type);
-  CHECK(duplicate.commit() == meta_error(caors::errc::duplicate_id));
+  CHECK(duplicate.commit() == caors::meta::registration_errc::duplicate_id);
 }
 
 TEST_CASE("meta type - owned value release exposes manual destruction", "[meta]") {

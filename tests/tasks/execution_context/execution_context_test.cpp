@@ -32,16 +32,14 @@ TEST_CASE("tasks - executor remains safely invalid after context destruction", "
   }
 
   CHECK_FALSE(executor.valid());
-  CHECK(executor.post(caors::tasks::task{[] {}}) ==
-        caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(executor.post(caors::tasks::task{[] {}}) == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - empty executor rejects submissions", "[tasks]") {
   caors::tasks::executor executor;
 
   CHECK_FALSE(executor.valid());
-  CHECK(executor.post(caors::tasks::task{[] {}}) ==
-        caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(executor.post(caors::tasks::task{[] {}}) == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - execution context supports stop and restart", "[tasks]") {

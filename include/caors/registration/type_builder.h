@@ -10,6 +10,7 @@
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
 #include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/error.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/property.h"
@@ -17,6 +18,7 @@
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/schema_query.h"
 #include "caors/serialization/schema_registration.h"
 #include "caors/traits/type_identity.h"
@@ -120,7 +122,7 @@ public:
         pending_(meta::detail::static_type_id<value_type>(), core::string_name::intern(name),
                  registry_->state_resource_) {
     if (name.empty()) {
-      status_ = {error_domain::meta, errc::invalid_argument};
+      status_ = {meta::registration_errc::invalid_argument};
     }
   }
 
@@ -220,7 +222,7 @@ private:
     const meta::detail::type_record* fallback =
         meta::detail::static_type_record_ptr_of<value_type>();
     if (fallback == nullptr || !fallback->valid() || !fallback->value_ops().valid()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {meta::registration_errc::invalid_type};
     }
 
     error result = pending_.set_static_data(fallback);
@@ -237,7 +239,7 @@ private:
     }
 
     if (!serialization_schema_.valid()) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {serialization::errc::invalid_field};
     }
 
     if (serialization_schema_.fields.empty()) {
@@ -253,7 +255,7 @@ private:
           parent_type && static_cast<bool>(parent_type.find_property(
                              field.field_name, meta::member_search::include_bases));
       if (!local_property && !inherited_property) {
-        return {error_domain::serialization, errc::not_found};
+        return {serialization::errc::not_found};
       }
     }
 
@@ -265,7 +267,7 @@ private:
                                  meta::factory_ops::destroy_fn destroy) {
     const meta::factory_ops ops{construct, destroy};
     if (!ops.valid()) {
-      status_ = {error_domain::meta, errc::invalid_type};
+      status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
 
@@ -280,7 +282,7 @@ private:
     const meta::constructor_ops ops =
         meta::detail::make_constructor_ops<value_type, Arguments...>();
     if (!ops.valid()) {
-      status_ = {error_domain::meta, errc::invalid_type};
+      status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
 
@@ -298,7 +300,7 @@ private:
   /** @brief 写入类型 metadata。 */
   template <typename Value> type_builder& register_metadata(core::string_name key, Value&& value) {
     if (!key) {
-      status_ = {error_domain::meta, errc::invalid_type};
+      status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
 
@@ -348,7 +350,7 @@ private:
     } else {
       (void)ops;
       (void)data;
-      status_ = {error_domain::meta, errc::unsupported};
+      status_ = {meta::registration_errc::unsupported};
     }
     return *this;
   }
@@ -362,7 +364,7 @@ private:
       status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), data);
     } else {
       (void)data;
-      status_ = {error_domain::meta, errc::unsupported};
+      status_ = {meta::registration_errc::unsupported};
     }
     return *this;
   }
@@ -379,7 +381,7 @@ private:
                                                          pending_.resource()));
     } else {
       (void)data;
-      status_ = {error_domain::meta, errc::unsupported};
+      status_ = {meta::registration_errc::unsupported};
     }
     return *this;
   }
@@ -392,19 +394,19 @@ private:
       using ops_type = typename model_type::ops_type;
       const ops_type* ops = model_type::get();
       status_ = ops != nullptr ? pending_.add_capability(meta::capability_key_of<ops_type>(), ops)
-                               : error{error_domain::meta, errc::unsupported};
+                               : error{meta::registration_errc::unsupported};
     } else if constexpr (meta::detail::has_capability_auto_model_v<capability_type, value_type>) {
       using model_type = typename capability_type::template model<value_type>;
       using ops_type = typename model_type::ops_type;
       const ops_type* ops = model_type::get();
       status_ = ops != nullptr ? pending_.add_capability(meta::capability_key_of<ops_type>(), ops)
-                               : error{error_domain::meta, errc::unsupported};
+                               : error{meta::registration_errc::unsupported};
     } else {
       const capability_type* capability = meta::capabilities::get<capability_type, value_type>();
       status_ =
           capability != nullptr
               ? pending_.add_capability(meta::capability_key_of<capability_type>(), capability)
-              : error{error_domain::meta, errc::unsupported};
+              : error{meta::registration_errc::unsupported};
     }
     return *this;
   }
@@ -425,7 +427,7 @@ private:
                   "Property member pointer owner must match builder type");
 
     if (type_name.empty() && !caors::meta::resolve<property_type>()) {
-      status_ = {error_domain::meta, errc::invalid_field};
+      status_ = {meta::registration_errc::invalid_field};
       return {};
     }
 
@@ -433,8 +435,8 @@ private:
         meta::detail::make_property_record<value_type, typename traits_type::property_type>(
             name, type_name, meta::detail::member_offset(member), pending_.resource());
     if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
-      status_ = {error_domain::meta,
-                 property.valid() ? errc::duplicate_field : errc::invalid_field};
+      status_ = {property.valid() ? meta::registration_errc::duplicate_field
+                                  : meta::registration_errc::invalid_field};
       return {};
     }
 
@@ -467,7 +469,7 @@ private:
   type_builder& set_property_entry(core::string_name property_name, meta::metadata_key key,
                                    meta::metadata_value value) {
     if (!key || !property_name) {
-      status_ = {error_domain::meta, errc::invalid_field};
+      status_ = {meta::registration_errc::invalid_field};
       return *this;
     }
 
@@ -478,7 +480,7 @@ private:
   type_builder& set_property_schema_entry(core::string_name property_name,
                                           meta::registration::property_schema_entry entry) {
     if (!property_name) {
-      status_ = {error_domain::meta, errc::invalid_field};
+      status_ = {meta::registration_errc::invalid_field};
       return *this;
     }
 
@@ -502,8 +504,8 @@ private:
         meta::detail::make_accessor_property_record<value_type>(name, getter, setter,
                                                                 pending_.resource());
     if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
-      status_ = {error_domain::meta,
-                 property.valid() ? errc::duplicate_field : errc::invalid_field};
+      status_ = {property.valid() ? meta::registration_errc::duplicate_field
+                                  : meta::registration_errc::invalid_field};
       return {};
     }
 
@@ -526,8 +528,8 @@ private:
     meta::detail::property_record property =
         meta::detail::make_readonly_property_record<value_type>(name, getter, pending_.resource());
     if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
-      status_ = {error_domain::meta,
-                 property.valid() ? errc::duplicate_field : errc::invalid_field};
+      status_ = {property.valid() ? meta::registration_errc::duplicate_field
+                                  : meta::registration_errc::invalid_field};
       return {};
     }
 
@@ -554,14 +556,14 @@ private:
     meta::detail::method_record method =
         meta::detail::make_method_record<value_type>(name, member, pending_.resource());
     if (!method.valid()) {
-      status_ = {error_domain::meta, errc::invalid_field};
+      status_ = {meta::registration_errc::invalid_field};
       return {};
     }
 
     const core::string_name method_name = method.name();
     const std::optional<std::size_t> overload_index = pending_.add_method(std::move(method));
     if (!overload_index.has_value()) {
-      status_ = {error_domain::meta, errc::duplicate_method};
+      status_ = {meta::registration_errc::duplicate_method};
       return {};
     }
 
@@ -575,7 +577,7 @@ private:
     }
 
     if (name.empty() || !nested_type.registered() || nested_type.id() == pending_.id()) {
-      status_ = {error_domain::meta, errc::invalid_type};
+      status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
 
@@ -589,7 +591,7 @@ private:
     meta::type nested =
         registry_ != nullptr ? registry_->template find_type<nested_type>() : meta::type{};
     if (!nested.registered()) {
-      status_ = {error_domain::meta, errc::missing_type};
+      status_ = {meta::registration_errc::missing_type};
       return *this;
     }
 
@@ -624,7 +626,7 @@ private:
   type_builder& set_method_metadata(core::string_name method_name, std::size_t overload_index,
                                     meta::metadata_key key, meta::metadata_value value) {
     if (!key || !method_name || overload_index == static_cast<std::size_t>(-1)) {
-      status_ = {error_domain::meta, errc::invalid_field};
+      status_ = {meta::registration_errc::invalid_field};
       return *this;
     }
 
@@ -635,7 +637,7 @@ private:
   type_builder& add_method_default_argument(core::string_name method_name,
                                             std::size_t overload_index, meta::any value) {
     if (!value || !method_name || overload_index == static_cast<std::size_t>(-1)) {
-      status_ = {error_domain::meta, errc::invalid_field};
+      status_ = {meta::registration_errc::invalid_field};
       return *this;
     }
 
@@ -646,7 +648,7 @@ private:
   type_builder& add_method_parameter_name(core::string_name method_name, std::size_t overload_index,
                                           core::string_name name) {
     if (!name || !method_name || overload_index == static_cast<std::size_t>(-1)) {
-      status_ = {error_domain::meta, errc::invalid_field};
+      status_ = {meta::registration_errc::invalid_field};
       return *this;
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/error.h"
 #include "plugin_identity_test_support.h"
 
 #include "caors/core/string_name.h"
@@ -80,10 +81,13 @@ int main(int argc, char** argv) {
     return fail("无法查找插件类型注册函数");
   }
 
-  if (plugin_a_register() != static_cast<int>(caors::errc::success)) {
+  caors::error registration_status;
+  plugin_a_register(&registration_status);
+  if (registration_status) {
     return fail("plugin A 无法注册基础静态类型模型");
   }
-  if (plugin_b_register() != static_cast<int>(caors::errc::inconsistent_type_model)) {
+  plugin_b_register(&registration_status);
+  if (registration_status != caors::meta::registration_errc::inconsistent_type_model) {
     return fail("不同插件中的冲突静态类型模型没有被诊断");
   }
 
@@ -107,10 +111,12 @@ int main(int argc, char** argv) {
   if (plugin_a_capability_key() != plugin_b_capability_key()) {
     return fail("相同 capability 类型没有获得统一的 runtime key");
   }
-  if (plugin_a_register_consistent() != static_cast<int>(caors::errc::success)) {
+  plugin_a_register_consistent(&registration_status);
+  if (registration_status) {
     return fail("plugin A 无法注册一致静态类型模型");
   }
-  if (plugin_b_register_consistent() != static_cast<int>(caors::errc::duplicate_id)) {
+  plugin_b_register_consistent(&registration_status);
+  if (registration_status != caors::meta::registration_errc::duplicate_id) {
     return fail("相同静态类型模型被错误诊断为冲突");
   }
 

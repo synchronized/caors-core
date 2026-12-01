@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 #include "detail/internal.h"
 #include "detail/utf8.h"
@@ -74,12 +75,12 @@ error serialization::json_writer::begin_object(const serialization::type_schema&
 
 error serialization::json_writer::begin_field(const serialization::field_schema& field) {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   const core::string_name name = detail::serialized_field_name(field);
   if (name.empty() || !detail::is_valid_utf8(name.view())) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   context& current = contexts_.back();
@@ -131,7 +132,7 @@ error serialization::json_writer::begin_array(std::size_t) {
 
 error serialization::json_writer::begin_element(std::size_t) {
   if (contexts_.empty() || contexts_.back().kind != context_kind::array || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   context& current = contexts_.back();
@@ -204,7 +205,7 @@ error serialization::json_writer::write_i64(std::int64_t value) {
   std::array<char, 32> buffer{};
   const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
   if (result.ec != std::errc{}) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   status = write_text(
@@ -225,7 +226,7 @@ error serialization::json_writer::write_u64(std::uint64_t value) {
   std::array<char, 32> buffer{};
   const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
   if (result.ec != std::errc{}) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   status = write_text(
@@ -244,7 +245,7 @@ error serialization::json_writer::write_f64(double value) {
   }
 
   if (!std::isfinite(value)) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   std::array<char, 64> buffer{};
@@ -267,7 +268,7 @@ error serialization::json_writer::write_f64(double value) {
 
 error serialization::json_writer::write_string(std::string_view value) {
   if (!detail::is_valid_utf8(value))
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   error status = prepare_value();
   if (status) {
     return status;
@@ -297,7 +298,7 @@ error serialization::json_writer::write_null() {
 
 error serialization::json_writer::end_element() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::array || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   return {};
@@ -305,7 +306,7 @@ error serialization::json_writer::end_element() {
 
 error serialization::json_writer::end_array() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::array || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   const context current = contexts_.back();
@@ -325,7 +326,7 @@ error serialization::json_writer::end_array() {
 
 error serialization::json_writer::end_field() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   return {};
@@ -333,7 +334,7 @@ error serialization::json_writer::end_field() {
 
 error serialization::json_writer::end_object() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   const context current = contexts_.back();
@@ -361,14 +362,14 @@ void serialization::json_writer::reset() {
 error serialization::json_writer::prepare_value() {
   if (contexts_.empty()) {
     if (root_written_) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     return {};
   }
 
   if (!expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   return {};

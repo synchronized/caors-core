@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/capability_facade.h"
+#include "caors/meta/error.h"
 #include "caors/meta/value/any.h"
 #include "object_test_common.h"
 
@@ -47,8 +48,7 @@ TEST_CASE("对象声明的持久 GUID 在普通注册中保持唯一", "[object]
           .commit());
   CHECK(caors::registration::type_<duplicate_guid_player>(context,
                                                           duplicate_guid_player::object_type_name)
-            .commit()
-            .value() == caors::errc::duplicate_guid);
+            .commit() == caors::meta::registration_errc::duplicate_guid);
   CHECK(registry.find_type(guid_owner_actor::static_type_guid).id() ==
         guid_owner_actor::static_type_id());
 }

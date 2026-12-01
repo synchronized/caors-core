@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/capability.h"
+#include "caors/meta/error.h"
 
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/registry.h"
@@ -34,21 +35,21 @@ const void* find_type_static_capability(const meta::type& type, capability_key k
 error register_capability(registry& registry, type_id id, capability_key key,
                           const void* capability) {
   if (!id) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (!key || capability == nullptr) {
-    return {error_domain::meta, errc::invalid_argument};
+    return {registration_errc::invalid_argument};
   }
 
   registry_state* state = registry_access::state(registry);
   std::lock_guard lock(state->mutex);
   if (state->frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
   type_record* type = find_type_record(*state, id);
   if (type == nullptr) {
-    return {error_domain::meta, errc::missing_type};
+    return {registration_errc::missing_type};
   }
 
   return type->add_capability(key, capability);
@@ -61,21 +62,21 @@ error register_capability(type_id id, capability_key key, const void* capability
 error register_owned_capability(registry& registry, type_id id, capability_key key,
                                 memory::unique_ptr<owned_capability_base> capability) {
   if (!id) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (!key || capability == nullptr || capability->data() == nullptr) {
-    return {error_domain::meta, errc::invalid_argument};
+    return {registration_errc::invalid_argument};
   }
 
   registry_state* state = registry_access::state(registry);
   std::lock_guard lock(state->mutex);
   if (state->frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
   type_record* type = find_type_record(*state, id);
   if (type == nullptr) {
-    return {error_domain::meta, errc::missing_type};
+    return {registration_errc::missing_type};
   }
 
   return type->add_owned_capability(key, std::move(capability));

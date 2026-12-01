@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_type_basic_meta_type_built_in_c_types_have_default_names_test.cpp
 
+#include "caors/meta/error.h"
 #include "meta_type_basic_test_support.h"
 
 using namespace caors::tests::meta_type_basic;
@@ -22,7 +23,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   const caors::error conflict =
       caors::registration::type_<declared_identity_type>("caors.test.type.wrong_identity").commit();
   REQUIRE(conflict);
-  CHECK(conflict.value() == caors::errc::inconsistent_type);
+  CHECK(conflict == caors::meta::registration_errc::inconsistent_type);
   CHECK_FALSE(caors::meta::find<declared_identity_type>());
 
   constexpr caors::type_guid conflicting_guid{
@@ -33,7 +34,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
           .guid(conflicting_guid)
           .commit();
   REQUIRE(guid_conflict);
-  CHECK(guid_conflict.value() == caors::errc::inconsistent_type);
+  CHECK(guid_conflict == caors::meta::registration_errc::inconsistent_type);
   CHECK_FALSE(caors::meta::find<declared_identity_type>());
 
   REQUIRE(caors::registration::type_<declared_identity_type>("caors.test.type.declared_identity")
@@ -187,19 +188,19 @@ TEST_CASE("meta type - registration rejects invalid nested type relationships", 
             .meta()
             .nested<nested_duplicate_name_type>("same")
             .nested<nested_duplicate_id_type>("same")
-            .commit() == caors::error{caors::error_domain::meta, caors::errc::duplicate_name});
+            .commit() == caors::error{caors::meta::registration_errc::duplicate_name});
 
   CHECK(caors::registration::type_<nested_duplicate_id_owner_type>(
             "caors.test.type.nested_owner_duplicate_id")
             .meta()
             .nested<nested_duplicate_name_type>("first")
             .nested<nested_duplicate_name_type>("second")
-            .commit() == caors::error{caors::error_domain::meta, caors::errc::duplicate_id});
+            .commit() == caors::error{caors::meta::registration_errc::duplicate_id});
 
   CHECK(
       caors::registration::type_<nested_missing_owner_type>("caors.test.type.nested_owner_missing")
           .meta()
           .nested<nested_missing_type>("missing")
-          .commit() == caors::error{caors::error_domain::meta, caors::errc::missing_type});
+          .commit() == caors::error{caors::meta::registration_errc::missing_type});
   CHECK_FALSE(caors::meta::find<nested_missing_owner_type>());
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "internal.h"
 #include "utf8.h"
 
@@ -61,7 +62,7 @@ public:
 
   [[nodiscard]] error parse_string(core::string& output) {
     if (!consume('"')) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     output.clear();
@@ -69,20 +70,20 @@ public:
       const char character = text_[position_++];
       if (character == '"') {
         if (!is_valid_utf8(output))
-          return {error_domain::serialization, errc::invalid_argument};
+          return {errc::invalid_argument};
         return {};
       }
 
       if (character != '\\') {
         if (static_cast<unsigned char>(character) < 0x20U) {
-          return {error_domain::serialization, errc::invalid_argument};
+          return {errc::invalid_argument};
         }
         output.push_back(character);
         continue;
       }
 
       if (eof()) {
-        return {error_domain::serialization, errc::invalid_argument};
+        return {errc::invalid_argument};
       }
 
       const char escaped = text_[position_++];
@@ -115,28 +116,28 @@ public:
         break;
       }
       default:
-        return {error_domain::serialization, errc::invalid_argument};
+        return {errc::invalid_argument};
       }
     }
 
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   [[nodiscard]] variant_result parse_number(memory::memory_resource* result_resource) {
     const std::size_t begin = position_;
     if (consume('-')) {
       if (peek() < '0' || peek() > '9') {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
     }
 
     if (consume('0')) {
       if (peek() >= '0' && peek() <= '9') {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
     } else {
       if (peek() < '1' || peek() > '9') {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
       while (peek() >= '0' && peek() <= '9') {
         ++position_;
@@ -147,7 +148,7 @@ public:
     if (consume('.')) {
       floating = true;
       if (peek() < '0' || peek() > '9') {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
       while (peek() >= '0' && peek() <= '9') {
         ++position_;
@@ -161,7 +162,7 @@ public:
         ++position_;
       }
       if (peek() < '0' || peek() > '9') {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
       while (peek() >= '0' && peek() <= '9') {
         ++position_;
@@ -175,7 +176,7 @@ public:
       char* end = nullptr;
       value = std::strtod(text.c_str(), &end);
       if (end != text.c_str() + text.size() || !std::isfinite(value)) {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
       return variant::from(value, result_resource);
     }
@@ -184,7 +185,7 @@ public:
       std::int64_t value = 0;
       const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
       if (ec != std::errc{}) {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
       return variant::from(value, result_resource);
     }
@@ -192,7 +193,7 @@ public:
     std::uint64_t value = 0;
     const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
     if (ec != std::errc{}) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+      return caors::unexpected{caors::error{errc::invalid_argument}};
     }
     return variant::from(value, result_resource);
   }
@@ -262,28 +263,27 @@ private:
   [[nodiscard]] error parse_unicode_escape(core::string& output) {
     std::uint32_t value = 0;
     if (!parse_hex4(value)) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     if (is_high_surrogate(value)) {
       if (position_ + 6U > text_.size() || text_[position_] != '\\' ||
           text_[position_ + 1U] != 'u') {
-        return {error_domain::serialization, errc::invalid_argument};
+        return {errc::invalid_argument};
       }
 
       position_ += 2U;
       std::uint32_t low = 0;
       if (!parse_hex4(low) || !is_low_surrogate(low)) {
-        return {error_domain::serialization, errc::invalid_argument};
+        return {errc::invalid_argument};
       }
 
       value = 0x10000U + (((value - 0xD800U) << 10U) | (low - 0xDC00U));
     } else if (is_low_surrogate(value)) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
-    return append_utf8(output, value) ? error{}
-                                      : error{error_domain::serialization, errc::invalid_argument};
+    return append_utf8(output, value) ? error{} : error{errc::invalid_argument};
   }
 
   std::string_view text_{};
@@ -309,7 +309,7 @@ public:
     }
 
     if (!input_.eof()) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+      return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
     return value;
@@ -325,12 +325,12 @@ private:
     switch (input_.peek()) {
     case '{':
       if (at_container_depth_limit(depth)) {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
+        return caors::unexpected{caors::error{errc::recursion_limit}};
       }
       return parse_object(depth + 1U);
     case '[':
       if (at_container_depth_limit(depth)) {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
+        return caors::unexpected{caors::error{errc::recursion_limit}};
       }
       return parse_array(depth + 1U);
     case '"': {
@@ -363,12 +363,12 @@ private:
       break;
     }
 
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+    return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
   [[nodiscard]] variant_result parse_object(std::uint32_t depth) {
     if (!input_.consume('{')) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+      return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
     variant::object_type members{variant::object_type::allocator_type{result_resource_}};
@@ -387,7 +387,7 @@ private:
 
       input_.skip_space();
       if (!input_.consume(':')) {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
 
       variant_result value = parse_value(depth);
@@ -406,14 +406,13 @@ private:
       }
 
       if (!input_.consume(',')) {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
 
       input_.skip_space();
       if (input_.consume('}')) {
         if (!options_.allow_trailing_commas) {
-          return caors::unexpected{
-              caors::error{error_domain::serialization, errc::invalid_argument}};
+          return caors::unexpected{caors::error{errc::invalid_argument}};
         }
         break;
       }
@@ -424,7 +423,7 @@ private:
 
   [[nodiscard]] variant_result parse_array(std::uint32_t depth) {
     if (!input_.consume('[')) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+      return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
     variant::array_type values{variant::array_type::allocator_type{result_resource_}};
@@ -446,14 +445,13 @@ private:
       }
 
       if (!input_.consume(',')) {
-        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+        return caors::unexpected{caors::error{errc::invalid_argument}};
       }
 
       input_.skip_space();
       if (input_.consume(']')) {
         if (!options_.allow_trailing_commas) {
-          return caors::unexpected{
-              caors::error{error_domain::serialization, errc::invalid_argument}};
+          return caors::unexpected{caors::error{errc::invalid_argument}};
         }
         break;
       }
@@ -478,7 +476,7 @@ private:
         member.value = std::move(value);
         return {};
       case json_duplicate_key_policy::reject:
-        return {error_domain::serialization, errc::duplicate_name};
+        return {errc::duplicate_name};
       }
       break;
     }

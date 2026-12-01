@@ -3,123 +3,31 @@
 
 # Error
 
-本文档说明 CAORS 的错误状态和结果类型。Meta 和 Serialization 目前使用通用错误。动态库和显式原生身份登记各自使用独立的错误枚举。
+Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认构造或数值为零表示成功，布尔值为真表示失败。`status.code()` 取得 `std::error_code`，供日志和跨模块诊断使用。分类由提供它的 Runtime 或动态库拥有，在使用错误期间须保持加载。宿主与模块共用同一个 CAORS Runtime，才能按同一个 CAORS 分类判等。
 
-## 设计目标
+## 错误分类与迁移
 
-第一阶段解决几件事：
+| 调用来源 | 失败类型 | 示例 |
+| --- | --- | --- |
+| 基础设施和现有任务接口 | `caors::errc` | `pending`、`cancelled`、`out_of_memory` |
+| 类型、枚举、注册层及成员校验 | `caors::meta::registration_errc` | `duplicate_name`、`duplicate_guid`、`inconsistent_type_model` |
+| 读写、codec 和注册时的 schema 校验 | `caors::serialization::errc` | `invalid_field`、`not_found`、`recursion_limit` |
+| 动态库加载与关闭 | `caors::platform::library_errc` | `invalid_path`、`load_failed` |
 
-- 用 `caors::errc` 表达跨模块通用错误码。
-- 用 `caors::error_domain` 保留错误来源模块。
-- 用 `caors::error` 表达轻量错误状态，不分配动态消息。
-- 用 `caors::result<T>` 表达携带值的轻量返回结果。
-- 用 `caors::result<void>` 表达需要统一 `result` 流程但没有返回值的结果。
-- 让 `caors::errc` 可以转换为 `std::error_code`，方便接入标准库生态。
-
-详细诊断由调用层单独保存。
-
-## 核心概念
-
-### errc
-
-`errc` 是 CAORS 的通用错误码，类似 `std::errc` 的项目内版本：
-
-```cpp
-std::error_code code = caors::errc::invalid_type;
-```
-
-转换后的 `std::error_code` 使用 `caors::error_category()`。这适合和标准库、日志系统或上层工具链
-互操作。
-
-### error_domain
-
-`error_domain` 描述错误来源：
-
-```cpp
-caors::error error{caors::error_domain::meta, caors::errc::invalid_field};
-```
-
-同一个通用错误码在不同模块可能有不同含义。比如 `duplicate_name` 可能来自 meta 类型注册，也可能
-来自对象类型或序列化 schema 注册。`error_domain` 用来保留这层边界。
-
-### error
-
-`error` 是不分配内存的轻量状态对象。布尔上下文中 `true` 表示失败，`false` 表示成功：
-
-```cpp
-caors::error status = caors::registration::type_<actor>("game.actor").commit();
-
-if (status) {
-  std::error_code code = status.code();
-}
-```
-
-默认构造的 `error` 表示成功。`succeeded()` / `failed()` 仍可用于需要显式表达状态的代码。
+Base 状态入口是 `caors/base/error.h`，原 `caors/error.h` 转发到同一类型。Meta 与序列化分别提供 `caors/meta/error.h` 和 `caors/serialization/error.h`。跨模块 API 可直接返回收到的 `caors::error`，应用定义的标准错误分类也可通过 `std::error_code` 传入。旧版的 `error_domain` 和 `rethrow_as` 已移除。需要转换含义时，比较来源枚举后显式返回目标枚举。
 
 ### 公共注册 API
 
-公共注册 API 统一返回 `caors::error`：
+`commit()`、`validate()` 和批量注册返回的状态保留最先报告的失败。一个注册调用既可能遇到 Meta 身份冲突，也可能遇到序列化字段校验失败。旧代码中的 `status.domain()` 和 `status.value() == caors::errc::…` 应合为带分类的比较。单独的 `value()` 是该分类内的数字，不能用于跨分类判等。
 
 ```cpp
 caors::error status = caors::registration::type_<actor>("game.actor").commit();
-
-if (status.domain() == caors::error_domain::meta &&
-    status.value() == caors::errc::duplicate_name) {
-  // 处理 meta 类型重名。
+if (status == caors::meta::registration_errc::duplicate_name) {
+  // 处理已被其他类型使用的名称。
 }
 ```
 
-重复注册同一个稳定名称会返回 `errc::duplicate_name`：
-
-```cpp
-caors::registration::type_<actor>("game.actor").commit();
-caors::error status = caors::registration::type_<enemy>("game.actor").commit();
-// status.value() == caors::errc::duplicate_name
-```
-
-异步或跨阶段 API 可以用 `errc::pending` 表示结果尚未完成，用 `errc::cancelled`
-表示调用方已取消请求：
-
-```cpp
-caors::error status = request.result();
-if (status.value() == caors::errc::pending) {
-  // 稍后再查询。
-}
-```
-
-序列化按 inline value 展开对象、容器、指针和 wrapper 时，如果超过
-`serialization::context::limits.max_depth`，会返回 `errc::recursion_limit`：
-
-```cpp
-caors::serialization::context context{};
-context.config.limits.max_depth = 8;
-
-auto result = caors::to_json(context, node);
-if (result.failed() && result.error().value() == caors::errc::recursion_limit) {
-  // 检查是否存在自环、父指针或过深嵌套。
-}
-```
-
-### rethrow_as
-
-跨模块 API 边界可以用 `rethrow_as()` 保留底层错误码，并替换为当前模块的错误来源域：
-
-```cpp
-caors::error status = caors::registration::type_<actor>("game.actor")
-                          .serialization()
-                          .field("id")
-                          .commit();
-return caors::rethrow_as(status, caors::error_domain::serialization);
-```
-
-如果底层错误码在当前模块有更准确的对外语义，可以只声明这一处差异：
-
-```cpp
-return caors::rethrow_as(status,
-                         caors::error_domain::serialization,
-                         caors::errc::duplicate_component,
-                         caors::errc::duplicate_field);
-```
+Base 枚举构造仍支持常量求值。模块枚举转换为状态时取得对应 Runtime 的分类。保留的错误原因沿用原来的数值，错误分类和 `caors::error` 布局已变动，宿主、插件及使用这些类型的消费者须一起重编译。持久数据或外部协议应定义自己的错误编码。
 
 ### result
 
@@ -173,11 +81,6 @@ if (!loaded) {
 ```
 
 错误分类由提供加载接口的 Runtime 拥有，保存并使用错误码期间该 Runtime 须保持加载。
-
-## 后续方向
-
-- 模块可用独立错误类型表达本域失败，通过 `result<T, E>` 跨调用层传递。
-- 需要详细诊断的工具链 API 可以在 `error` 之外增加诊断对象，避免让底层热路径默认承担分配成本。
 
 ## 相关入口
 

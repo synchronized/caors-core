@@ -5,6 +5,7 @@
 #define CAORS_TESTS_META_PROPERTY_TEST_SUPPORT_H_
 #include "caors/adapters/stl.h"
 #include "caors/meta.h"
+#include "caors/meta/error.h"
 #include "caors/object/base.h"
 #include "caors/object/ptr.h"
 #include "caors/registration.h"
@@ -344,10 +345,6 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
   FAIL("unknown test type name");
 }
 
-[[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {
-  return {caors::error_domain::meta, code};
-}
-
 [[nodiscard]] inline caors::meta::type require_property_traits_owner_meta() {
   const caors::error status =
       caors::registration::type_<field_traits_owner>("caors.test.meta.field_traits_owner")
@@ -369,13 +366,13 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
           .property("variant", &field_traits_owner::variant)
           .commit();
 
-  REQUIRE((status == caors::error{} || status == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((status == caors::error{} || status == caors::meta::registration_errc::duplicate_id));
   return require_reflected("caors.test.meta.field_traits_owner");
 }
 
 template <typename T> void require_registered_type(std::string_view name) {
   const caors::error status = caors::registration::type_<T>(name).commit();
-  REQUIRE((status == caors::error{} || status == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((status == caors::error{} || status == caors::meta::registration_errc::duplicate_id));
 }
 
 template <typename T> void register_common_type(std::string_view name) {

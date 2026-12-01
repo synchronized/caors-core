@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "helpers.h"
 
 #include "caors/meta/value/associative_entry_ref.h"
@@ -11,7 +12,7 @@ namespace caors::serialization::detail {
                                          const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   error status = writer.begin_array(*size);
@@ -27,7 +28,7 @@ namespace caors::serialization::detail {
 
     any_ref element = view.element_ref(index);
     if (!element.valid()) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     serialization::context nested_context{};
@@ -53,7 +54,7 @@ namespace caors::serialization::detail {
                                     const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   error status = output.begin_array(*size);
@@ -64,7 +65,7 @@ namespace caors::serialization::detail {
   auto current = view.begin();
   auto last = view.end();
   if (*size != 0 && current == last) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   std::size_t index = 0;
@@ -76,7 +77,7 @@ namespace caors::serialization::detail {
 
     any_ref element = *current;
     if (!element.valid()) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     serialization::context nested_context{};
@@ -104,7 +105,7 @@ namespace caors::serialization::detail {
                                             const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   error status = output.begin_dictionary(*size);
@@ -115,7 +116,7 @@ namespace caors::serialization::detail {
   auto current = view.begin();
   auto last = view.end();
   if (*size != 0 && current == last) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   std::size_t index = 0;
@@ -124,7 +125,7 @@ namespace caors::serialization::detail {
     any_ref key = entry.key();
     any_ref value = entry.value();
     if (!key.valid() || !value.valid()) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     status = output.begin_entry(index);
@@ -181,7 +182,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error write_pair_value(writer& writer, const meta::pair_view& view,
                                      const serialization::context& context) {
   if (!view.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   error status = writer.begin_array(2);
@@ -196,7 +197,7 @@ namespace caors::serialization::detail {
 
   any_ref first = view.first_ref();
   if (!first.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   serialization::context nested_context{};
@@ -221,7 +222,7 @@ namespace caors::serialization::detail {
 
   any_ref second = view.second_ref();
   if (!second.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   status = write_serialized_value(writer, second, nested_context);
@@ -240,7 +241,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error write_tuple_value(writer& writer, const meta::tuple_view& view,
                                       const serialization::context& context) {
   if (!view.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   const std::size_t size = view.size();
@@ -257,7 +258,7 @@ namespace caors::serialization::detail {
 
     any_ref element = view.element_ref(index);
     if (!element.valid()) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     serialization::context nested_context{};
@@ -283,7 +284,7 @@ namespace caors::serialization::detail {
                                         const serialization::context& context) {
   const std::optional<std::size_t> active = view.index();
   if (!view.valid() || !active.has_value()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   error status = writer.begin_array(2);
@@ -313,7 +314,7 @@ namespace caors::serialization::detail {
 
   any_ref value = view.value_ref();
   if (!value.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   serialization::context nested_context{};

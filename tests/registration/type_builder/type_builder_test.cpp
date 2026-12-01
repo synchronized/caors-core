@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/error.h"
 #include "caors/object/base.h"
 #include "caors/registration.h"
+#include "caors/serialization/error.h"
 
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
@@ -102,7 +104,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
           .field("second")
           .commit();
   REQUIRE(duplicate_status);
-  CHECK(duplicate_status.value() == caors::errc::duplicate_id);
+  CHECK(duplicate_status == caors::meta::registration_errc::duplicate_id);
 
   const caors::meta::type meta_type = caors::meta::find<duplicate_actor>();
   REQUIRE(meta_type.registered());
@@ -146,8 +148,8 @@ TEST_CASE("registration - type builder validate catches schema errors before pub
 
   const caors::error status = builder.validate();
   REQUIRE(status);
-  CHECK(status.domain() == caors::error_domain::serialization);
-  CHECK(status.value() == caors::errc::not_found);
+  CHECK(status.code().category() == caors::serialization::error_category());
+  CHECK(status == caors::serialization::errc::not_found);
   CHECK_FALSE(caors::meta::find<registration_invalid_schema_type>());
 }
 
@@ -162,7 +164,7 @@ TEST_CASE("registration - type builder validate reports frozen registry", "[regi
 
   const caors::error status = builder.validate();
   REQUIRE(status);
-  CHECK(status.domain() == caors::error_domain::meta);
-  CHECK(status.value() == caors::errc::frozen);
+  CHECK(status.code().category() == caors::meta::error_category());
+  CHECK(status == caors::meta::registration_errc::frozen);
   CHECK_FALSE(caors::meta::find<registration_frozen_validate_type>(context));
 }

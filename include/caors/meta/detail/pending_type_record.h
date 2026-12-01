@@ -8,6 +8,7 @@
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_record.h"
+#include "caors/meta/error.h"
 #include "caors/meta/metadata.h"
 
 namespace caors::meta::detail {
@@ -38,18 +39,18 @@ public:
   void set_parent_id(type_id parent_id) { data_.set_parent_id(parent_id); }
   [[nodiscard]] error set_static_data(const type_record* fallback) noexcept {
     if (fallback == nullptr || !fallback->valid() || fallback->id() != data_.id()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     if (data_.name() && fallback->name() && data_.name() != fallback->name()) {
-      return {error_domain::meta, errc::inconsistent_type};
+      return {registration_errc::inconsistent_type};
     }
     if (!data_.name()) {
       data_.set_name(fallback->name());
     }
 
     if (data_.guid() && fallback->guid() && data_.guid() != fallback->guid()) {
-      return {error_domain::meta, errc::inconsistent_type};
+      return {registration_errc::inconsistent_type};
     }
     if (!data_.guid()) {
       data_.set_guid(fallback->guid());
@@ -71,7 +72,7 @@ public:
                                             metadata_value value) {
     property_record* property = data_.mutable_find_property_ptr(name);
     if (property == nullptr || !key) {
-      return {error_domain::meta, errc::invalid_field};
+      return {registration_errc::invalid_field};
     }
     property->set_metadata(key, std::move(value));
     return {};
@@ -80,7 +81,7 @@ public:
                                                   registration::property_schema_entry entry) {
     property_record* property = data_.mutable_find_property_ptr(name);
     if (property == nullptr) {
-      return {error_domain::meta, errc::invalid_field};
+      return {registration_errc::invalid_field};
     }
     property->apply_schema_entry(std::move(entry));
     return {};
@@ -93,7 +94,7 @@ public:
     method_record* method =
         method_set != nullptr ? method_set->mutable_overload_at(overload_index) : nullptr;
     if (method == nullptr || !key) {
-      return {error_domain::meta, errc::invalid_field};
+      return {registration_errc::invalid_field};
     }
     method->set_metadata(key, std::move(value));
     return {};
@@ -104,7 +105,7 @@ public:
     method_record* method =
         method_set != nullptr ? method_set->mutable_overload_at(overload_index) : nullptr;
     if (method == nullptr || !method->add_default_argument(std::move(value))) {
-      return {error_domain::meta, errc::invalid_field};
+      return {registration_errc::invalid_field};
     }
     return {};
   }
@@ -114,7 +115,7 @@ public:
     method_record* method =
         method_set != nullptr ? method_set->mutable_overload_at(overload_index) : nullptr;
     if (method == nullptr || !method->add_parameter_name(name)) {
-      return {error_domain::meta, errc::invalid_field};
+      return {registration_errc::invalid_field};
     }
     return {};
   }
@@ -133,7 +134,7 @@ public:
                                               metadata_value value) {
     enum_value_record* enum_value = data_.mutable_find_enum_value_ptr(name);
     if (enum_value == nullptr || !key) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
     enum_value->set_metadata(key, std::move(value));
     return {};
@@ -153,7 +154,7 @@ public:
 
   [[nodiscard]] error set_type_metadata(metadata_key key, metadata_value value) {
     if (!key) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
     data_.set_metadata(key, std::move(value));
     return {};

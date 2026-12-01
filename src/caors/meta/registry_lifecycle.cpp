@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/error.h"
 #include "caors/meta/registry.h"
 #include "caors/runtime.h"
 #include "detail/registry_state.h"
@@ -97,18 +98,18 @@ bool registry::frozen() const noexcept {
 
 error registry::add_registration(registration_fn fn) {
   if (fn == nullptr) {
-    return {error_domain::meta, errc::invalid_argument};
+    return {registration_errc::invalid_argument};
   }
 
   bool run_now = false;
   {
     std::lock_guard lock(state_->mutex);
     if (state_->frozen) {
-      return {error_domain::meta, errc::frozen};
+      return {registration_errc::frozen};
     }
     for (const registration_fn existing : state_->registrations) {
       if (existing == fn) {
-        return {error_domain::meta, errc::already_exists};
+        return {registration_errc::already_exists};
       }
     }
 
@@ -124,7 +125,7 @@ error registry::run_registrations() {
   {
     std::lock_guard lock(state_->mutex);
     if (state_->frozen) {
-      return {error_domain::meta, errc::frozen};
+      return {registration_errc::frozen};
     }
     if (state_->registrations_ran) {
       return {};
@@ -136,7 +137,7 @@ error registry::run_registrations() {
 
   for (const registration_fn fn : registrations) {
     if (fn == nullptr) {
-      return {error_domain::meta, errc::invalid_argument};
+      return {registration_errc::invalid_argument};
     }
 
     const error status = fn();

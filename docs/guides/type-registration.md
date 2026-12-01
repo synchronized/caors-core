@@ -82,7 +82,7 @@ caors::error register_game_types(caors::meta::context& ctx) {
 当前聚合入口使用 registry pending model：builder 在注册阶段收集 meta 属性/方法、序列化 schema、
 显式工厂和其他类型能力，`commit()` 时一次性发布完整 `type_record`。发布后的
 `type_record` 不会再通过 `registration::type_<T>(name)` 或 `registration::enum_<T>(name)` 修改；重复提交
-同一个类型会返回 `errc::duplicate_id`，并保留已有注册数据。
+同一个类型会返回 `meta::registration_errc::duplicate_id`，并保留已有注册数据。
 
 注册到局部上下文的完整示例见[按名称创建对象](../../examples/object/basic_object.cpp)。仅需字段读写的类型可直接配置属性并通过 `.serialization()` 写入 schema，同一次 `commit()` 发布完整 `type_record`。显式序列化字段会在提交阶段绑定到
 已注册属性，未显式填写字段时会按当前属性列表生成默认 schema。`meta::init_registry()` 仍负责执行
@@ -204,7 +204,7 @@ CAORS_META_REGISTRATION(register_actor) {
 - 静态库中未被最终程序引用的翻译单元可能不会参与链接，因此注册函数也不会进入队列。
 - 多个翻译单元之间的注册函数执行顺序不应被依赖。
 - 如果 `init_registry()` 后又加载了带注册函数的模块，新注册函数会立即执行；调用方仍需保证此时没有其他线程并发读取依赖中的半成品类型。
-- 如果已经调用 `meta::freeze_registry()`，后续延迟注册和直接注册都会返回 `errc::frozen`；插件或模块热加载应通过
+- 如果已经调用 `meta::freeze_registry()`，后续延迟注册和直接注册都会返回 `meta::registration_errc::frozen`；插件或模块热加载应通过
   独立 registry layer 发布。
 
 如果类型之间有明确依赖，优先使用显式 `register_all()`。
@@ -218,7 +218,7 @@ CAORS_META_REGISTRATION(register_actor) {
 - 不冻结注册表，也不阻止后续注册。
 
 `meta::freeze_registry()` 会执行尚未运行的延迟注册函数、校验注册表，并冻结全局 registry 的 primary 写入层。
-冻结后 primary 上的类型、枚举、metadata 和 capability data 注册返回 `errc::frozen`；已发布插件 layer
+冻结后 primary 上的类型、枚举、metadata 和 capability data 注册返回 `meta::registration_errc::frozen`；已发布插件 layer
 仍可以按生命周期参与查询和 detach。
 
 `meta::validate_registry()` 只做一致性校验，不执行延迟注册函数。
@@ -231,11 +231,11 @@ manager 分配的独立 layer；脚本类型和编辑器热替换仍应使用独
 
 注册 API 返回 `caors::error`：
 
-- `errc::duplicate_id`：同一个运行期类型 id 已经注册。测试和初始化代码可按需视为成功。
-- `errc::duplicate_name` / `errc::duplicate_guid`：名称或稳定 GUID 冲突，应修正类型声明。
-- `errc::missing_type`：nested 类型或其它被引用类型尚未注册。
-- `errc::missing_parent`：父类型尚未注册。
-- `errc::invalid_field`：meta 属性描述无效、属性名冲突，或属性类型无法生成有效 `meta::type` 能力。
+- `meta::registration_errc::duplicate_id`：同一个运行期类型 id 已经注册。测试和初始化代码可按需视为成功。
+- `meta::registration_errc::duplicate_name` / `meta::registration_errc::duplicate_guid`：名称或稳定 GUID 冲突，应修正类型声明。
+- `meta::registration_errc::missing_type`：nested 类型或其它被引用类型尚未注册。
+- `meta::registration_errc::missing_parent`：父类型尚未注册。
+- `meta::registration_errc::invalid_field`：meta 属性描述无效、属性名冲突，或属性类型无法生成有效 `meta::type` 能力。
 
 公共业务代码使用 `registration::type_<T>(name)` 完成跨模块注册。用户代码不应直接调用各模块的
 `detail` 命名空间函数。属性和方法直接通过 meta 注册能力写入，不再保留独立 reflection 注册入口；

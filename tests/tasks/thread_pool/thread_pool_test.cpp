@@ -35,14 +35,12 @@ TEST_CASE("tasks - thread pool executor reports invalid and frozen submissions",
   caors::tasks::thread_pool pool{1};
   caors::tasks::executor executor = pool.get_executor();
 
-  CHECK(executor.post(caors::tasks::task{}) ==
-        caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  CHECK(executor.post(caors::tasks::task{}) == caors::error{caors::errc::invalid_argument});
 
   pool.shutdown();
 
   CHECK(pool.stopping());
-  CHECK(executor.post(caors::tasks::task{[] {}}) ==
-        caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(executor.post(caors::tasks::task{[] {}}) == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - thread pool executor can post back to execution context", "[tasks]") {
@@ -163,8 +161,7 @@ TEST_CASE("tasks - thread pool executor remains safely invalid after pool destru
   }
 
   CHECK_FALSE(executor.valid());
-  CHECK(executor.post(caors::tasks::task{[] {}}) ==
-        caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(executor.post(caors::tasks::task{[] {}}) == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - standard pool accepts concurrent producers and concurrent close", "[tasks]") {

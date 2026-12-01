@@ -21,9 +21,7 @@ caors::tasks::async_operation succeed(int* observed) {
   co_return caors::error{};
 }
 
-caors::tasks::async_operation fail() {
-  co_return caors::error{caors::error_domain::core, caors::errc::unsupported};
-}
+caors::tasks::async_operation fail() { co_return caors::error{caors::errc::unsupported}; }
 
 caors::tasks::async_operation switch_and_succeed(caors::tasks::executor target,
                                                  std::thread::id* observed) {
@@ -67,7 +65,7 @@ TEST_CASE("tasks - spawn preserves coroutine error", "[tasks][coroutine]") {
   caors::tasks::request request = caors::tasks::spawn(executor, fail());
 
   CHECK(request.failed());
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::unsupported});
+  CHECK(request.result() == caors::error{caors::errc::unsupported});
 }
 
 TEST_CASE("tasks - spawn owns frame across executor switch", "[tasks][coroutine]") {
@@ -90,11 +88,11 @@ TEST_CASE("tasks - spawn rejects invalid operation and executor", "[tasks][corou
   caors::tasks::request invalid =
       caors::tasks::spawn(inline_target, caors::tasks::async_operation{});
   CHECK(invalid.failed());
-  CHECK(invalid.result() == caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  CHECK(invalid.result() == caors::error{caors::errc::invalid_argument});
 
   caors::tasks::request rejected = caors::tasks::spawn({}, succeed(nullptr));
   CHECK(rejected.failed());
-  CHECK(rejected.result() == caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(rejected.result() == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - spawn cancellation before start destroys frame", "[tasks][coroutine]") {
@@ -124,7 +122,7 @@ TEST_CASE("tasks - discarded spawn fails request and destroys frame", "[tasks][c
   }
 
   CHECK(request.failed());
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(request.result() == caors::error{caors::errc::frozen});
   CHECK(observed == 0);
   CHECK(weak.expired());
 }
@@ -137,6 +135,6 @@ TEST_CASE("tasks - spawn converts unhandled exception to backend failure", "[tas
       finish_with_exception(std::make_exception_ptr(std::runtime_error{"coroutine 失败"})));
 
   CHECK(request.failed());
-  CHECK(request.result() == caors::error{caors::error_domain::core, caors::errc::backend_failure});
+  CHECK(request.result() == caors::error{caors::errc::backend_failure});
 }
 #endif

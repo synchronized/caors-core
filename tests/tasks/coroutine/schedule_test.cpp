@@ -26,9 +26,7 @@ public:
     [[nodiscard]] std::suspend_never initial_suspend() const noexcept { return {}; }
     [[nodiscard]] std::suspend_always final_suspend() const noexcept { return {}; }
     void return_value(caors::error value) noexcept { status = value; }
-    void unhandled_exception() noexcept {
-      status = {caors::error_domain::core, caors::errc::backend_failure};
-    }
+    void unhandled_exception() noexcept { status = {caors::errc::backend_failure}; }
 
     caors::error status{};
   };
@@ -87,7 +85,7 @@ TEST_CASE("tasks - schedule reports invalid executor without suspending",
   probe_coroutine operation = switch_to({});
 
   CHECK(operation.done());
-  CHECK(operation.result() == caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(operation.result() == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - schedule resumes frozen when context discards pending work",
@@ -98,7 +96,7 @@ TEST_CASE("tasks - schedule resumes frozen when context discards pending work",
   }();
 
   CHECK(operation.done());
-  CHECK(operation.result() == caors::error{caors::error_domain::core, caors::errc::frozen});
+  CHECK(operation.result() == caors::error{caors::errc::frozen});
 }
 
 TEST_CASE("tasks - schedule tolerates coroutine frame destruction while pending",

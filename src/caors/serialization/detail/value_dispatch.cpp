@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "helpers.h"
 
 #include "caors/meta/detail/call_guard.h"
@@ -63,21 +64,19 @@ namespace {
 
   meta::value value{};
   if (!metadata_to_value(*default_value, value)) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   const meta::instance instance{
       meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, true)};
-  return field.try_set_value(instance, value)
-             ? error{}
-             : error{error_domain::serialization, errc::invalid_field};
+  return field.try_set_value(instance, value) ? error{} : error{errc::invalid_field};
 }
 
 [[nodiscard]] variant_result make_value_with_codec_ops(const serialization::codec_ops* ops,
                                                        const serialization::context& context,
                                                        const any_ref& value) {
   if (!codec_can_make_value(ops)) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   if (ops->make_value_ref != nullptr) {
@@ -86,7 +85,7 @@ namespace {
 
   any copied = value.to_any();
   if (!copied.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   return ops->make_value(context, copied);
@@ -96,7 +95,7 @@ namespace {
                                          const serialization::context& context, writer& writer,
                                          const any_ref& value) {
   if (!codec_can_write(ops)) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   if (ops->write_ref != nullptr) {
@@ -105,7 +104,7 @@ namespace {
 
   any copied = value.to_any();
   if (!copied.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   return ops->write(context, writer, copied);
@@ -116,7 +115,7 @@ namespace {
                                         const any_ref& target) {
   return codec_can_read(ops) && context.satisfies(ops->requirement)
              ? ops->read(context, reader, target)
-             : error{error_domain::serialization, errc::unsupported};
+             : error{errc::unsupported};
 }
 
 [[nodiscard]] const serialization::codec_ops* cached_codec_ops(const field_runtime_schema* field,
@@ -136,7 +135,7 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   const meta::type& operations_type = field != nullptr ? field->declared_type : type;
   const meta::detail::layer_call_guard guard{operations_type};
   if (!guard) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
   const serialization::codec_ops* codec = cached_codec_ops(field, type);
   if (codec_can_make_value(codec)) {
@@ -164,7 +163,7 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   const meta::type& operations_type = field != nullptr ? field->declared_type : type;
   const meta::detail::layer_call_guard guard{operations_type};
   if (!guard) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
   const serialization::codec_ops* codec = cached_codec_ops(field, type);
   if (codec_can_write(codec)) {
@@ -173,9 +172,7 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
 
   const meta::scalar_ops* scalar = cached_scalar_ops(field, type);
   if (scalar != nullptr) {
-    return try_write_scalar_value(writer, value, scalar)
-               ? error{}
-               : error{error_domain::serialization, errc::unsupported};
+    return try_write_scalar_value(writer, value, scalar) ? error{} : error{errc::unsupported};
   }
 
   const type_id value_type = type.id();
@@ -185,7 +182,7 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   }
 
   if (!try_write_scalar_value(writer, value)) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   return {};
@@ -198,7 +195,7 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   const meta::type& operations_type = field != nullptr ? field->declared_type : type;
   const meta::detail::layer_call_guard guard{operations_type};
   if (!guard) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
   const serialization::codec_ops* codec = cached_codec_ops(field, type);
   if (codec_can_read(codec)) {
@@ -261,7 +258,7 @@ error compile_type_schema(const meta::type& owner_type, serialization::type_sche
   for (const serialization::field_schema& field : schema.fields) {
     field_runtime_schema compiled = compile_field_schema(owner_type, field);
     if (!compiled.valid()) {
-      return {error_domain::serialization, errc::not_found};
+      return {errc::not_found};
     }
     runtime->fields.push_back(std::move(compiled));
   }
@@ -296,7 +293,7 @@ any_ref get_field_ref(const field_runtime_schema& field_schema, void* object) {
 
 variant_result make_serialized_value(const any& data) {
   if (!data.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   return make_serialized_value(data.ref(), serialization::context{});
@@ -309,7 +306,7 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
 variant_result make_serialized_value(const any_ref& value, const serialization::context& context,
                                      const field_runtime_schema* field) {
   if (!value.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   switch (value.get_type().kind()) {
@@ -332,48 +329,42 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
 
   case meta::type_kind::sequence: {
     meta::sequence_view sequence = value.get_capability<meta::sequence_capability>();
-    return sequence.valid()
-               ? make_sequence_value(sequence, context)
-               : caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return sequence.valid() ? make_sequence_value(sequence, context)
+                            : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::set: {
     meta::set_view set = value.get_capability<meta::set_capability>();
-    return set.valid()
-               ? make_set_value(set, context)
-               : caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return set.valid() ? make_set_value(set, context)
+                       : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::associative: {
     meta::associative_view associative = value.get_capability<meta::associative_capability>();
-    return associative.valid()
-               ? make_associative_value(associative, context)
-               : caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return associative.valid() ? make_associative_value(associative, context)
+                               : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::pair: {
     meta::pair_view pair = value.get_capability<meta::pair_capability>();
-    return pair.valid()
-               ? make_pair_value(pair, context)
-               : caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return pair.valid() ? make_pair_value(pair, context)
+                        : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::tuple: {
     meta::tuple_view tuple = value.get_capability<meta::tuple_capability>();
-    return tuple.valid()
-               ? make_tuple_value(tuple, context)
-               : caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return tuple.valid() ? make_tuple_value(tuple, context)
+                         : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::variant: {
     meta::variant_view variant = value.get_capability<meta::variant_capability>();
-    return variant.valid()
-               ? make_variant_value(variant, context)
-               : caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return variant.valid() ? make_variant_value(variant, context)
+                           : caors::unexpected{caors::error{errc::unsupported}};
   }
   }
 
-  return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+  return caors::unexpected{caors::error{errc::unsupported}};
 }
 
 error write_serialized_value(writer& writer, const any_ref& value,
@@ -385,7 +376,7 @@ error write_serialized_value(writer& writer, const any_ref& value,
                              const serialization::context& context,
                              const field_runtime_schema* field) {
   if (!value.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   switch (value.get_type().kind()) {
@@ -409,41 +400,38 @@ error write_serialized_value(writer& writer, const any_ref& value,
   case meta::type_kind::sequence: {
     meta::sequence_view sequence = value.get_capability<meta::sequence_capability>();
     return sequence.valid() ? write_sequence_value(writer, sequence, context)
-                            : error{error_domain::serialization, errc::unsupported};
+                            : error{errc::unsupported};
   }
 
   case meta::type_kind::set: {
     meta::set_view set = value.get_capability<meta::set_capability>();
-    return set.valid() ? write_set_value(writer, set, context)
-                       : error{error_domain::serialization, errc::unsupported};
+    return set.valid() ? write_set_value(writer, set, context) : error{errc::unsupported};
   }
 
   case meta::type_kind::associative: {
     meta::associative_view associative = value.get_capability<meta::associative_capability>();
     return associative.valid() ? write_associative_value(writer, associative, context)
-                               : error{error_domain::serialization, errc::unsupported};
+                               : error{errc::unsupported};
   }
 
   case meta::type_kind::pair: {
     meta::pair_view pair = value.get_capability<meta::pair_capability>();
-    return pair.valid() ? write_pair_value(writer, pair, context)
-                        : error{error_domain::serialization, errc::unsupported};
+    return pair.valid() ? write_pair_value(writer, pair, context) : error{errc::unsupported};
   }
 
   case meta::type_kind::tuple: {
     meta::tuple_view tuple = value.get_capability<meta::tuple_capability>();
-    return tuple.valid() ? write_tuple_value(writer, tuple, context)
-                         : error{error_domain::serialization, errc::unsupported};
+    return tuple.valid() ? write_tuple_value(writer, tuple, context) : error{errc::unsupported};
   }
 
   case meta::type_kind::variant: {
     meta::variant_view variant = value.get_capability<meta::variant_capability>();
     return variant.valid() ? write_variant_value(writer, variant, context)
-                           : error{error_domain::serialization, errc::unsupported};
+                           : error{errc::unsupported};
   }
   }
 
-  return {error_domain::serialization, errc::unsupported};
+  return {errc::unsupported};
 }
 
 error read_serialized_value(reader& reader, const any_ref& target,
@@ -455,7 +443,7 @@ error read_serialized_value(reader& reader, const any_ref& target,
                             const serialization::context& context,
                             const field_runtime_schema* field) {
   if (!target.valid() || !target.writable() || target.mutable_data() == nullptr) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   switch (target.get_type().kind()) {
@@ -479,42 +467,42 @@ error read_serialized_value(reader& reader, const any_ref& target,
   case meta::type_kind::sequence:
     return target.get_capability<meta::sequence_capability>().valid()
                ? read_sequence_value(reader, target, context)
-               : error{error_domain::serialization, errc::unsupported};
+               : error{errc::unsupported};
 
   case meta::type_kind::set:
     return target.get_capability<meta::set_capability>().valid()
                ? read_set_value(reader, target, context)
-               : error{error_domain::serialization, errc::unsupported};
+               : error{errc::unsupported};
 
   case meta::type_kind::associative:
     return target.get_capability<meta::associative_capability>().valid()
                ? read_associative_value(reader, target, context)
-               : error{error_domain::serialization, errc::unsupported};
+               : error{errc::unsupported};
 
   case meta::type_kind::pair:
     return target.get_capability<meta::pair_capability>().valid()
                ? read_pair_value(reader, target, context)
-               : error{error_domain::serialization, errc::unsupported};
+               : error{errc::unsupported};
 
   case meta::type_kind::tuple:
     return target.get_capability<meta::tuple_capability>().valid()
                ? read_tuple_value(reader, target, context)
-               : error{error_domain::serialization, errc::unsupported};
+               : error{errc::unsupported};
 
   case meta::type_kind::variant:
     return target.get_capability<meta::variant_capability>().valid()
                ? read_variant_value(reader, target, context)
-               : error{error_domain::serialization, errc::unsupported};
+               : error{errc::unsupported};
   }
 
-  return {error_domain::serialization, errc::unsupported};
+  return {errc::unsupported};
 }
 
 error write_field(writer& writer, const void* object, const field_runtime_schema& field_schema,
                   const serialization::context& context) {
   const meta::property& field = field_schema.property;
   if (!field.valid()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   const bool uses_indirect_value = field_schema.uses_inline_indirect_value;
@@ -522,11 +510,11 @@ error write_field(writer& writer, const void* object, const field_runtime_schema
   if (field_schema.uses_direct_value) {
     field_value = get_field_ref(field_schema, object);
   } else if (!uses_indirect_value) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   if (!uses_indirect_value && !field_value.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   error status = validate_field_for_writer(field_schema.schema, writer.features());
@@ -558,11 +546,11 @@ error read_field(reader& reader, void* object, const field_runtime_schema& field
                  const serialization::context& context) {
   const meta::property& field = field_schema.property;
   if (!field.valid()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   if (!field.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   error status = validate_field_for_reader(field_schema.schema, reader.features());
@@ -575,12 +563,12 @@ error read_field(reader& reader, void* object, const field_runtime_schema& field
   if (field_schema.uses_direct_value) {
     target = get_field_ref(field_schema, object);
   } else if (!uses_indirect_value) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   if (!uses_indirect_value &&
       (!target.valid() || !target.writable() || target.mutable_data() == nullptr)) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   status = reader.begin_field(field_schema.schema);
@@ -610,7 +598,7 @@ error read_field(reader& reader, void* object, const field_runtime_schema& field
 error read_configured_field(reader& reader, void* object, const field_runtime_schema& field_schema,
                             const serialization::context& context) {
   const error status = read_field(reader, object, field_schema, context);
-  if (status.value() == errc::not_found && !field_schema.schema.required) {
+  if (status == errc::not_found && !field_schema.schema.required) {
     return apply_field_default(field_schema, object);
   }
 
@@ -621,7 +609,7 @@ error read_missing_tolerant_field(reader& reader, void* object,
                                   const field_runtime_schema& field_schema,
                                   const serialization::context& context) {
   const error status = read_field(reader, object, field_schema, context);
-  if (status.value() != errc::not_found) {
+  if (status != errc::not_found) {
     return status;
   }
 

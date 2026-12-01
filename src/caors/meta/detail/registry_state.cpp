@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "registry_state.h"
+#include "caors/meta/error.h"
 
 #include "caors/meta/detail/type_access.h"
 
@@ -119,25 +120,25 @@ namespace {
 error validate_registry(const registry_state& state, const registry_snapshot* snapshot) {
   for (const auto& [raw_id, stored] : state.types) {
     if (stored == nullptr || !stored->registered() || stored->id().value() != raw_id) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     if (stored->parent_id() && !state.types.contains(stored->parent_id().value()) &&
         !snapshot_contains(snapshot, stored->parent_id())) {
-      return {error_domain::meta, errc::missing_parent};
+      return {registration_errc::missing_parent};
     }
 
     if (stored->name()) {
       const auto name_position = state.names.find(stored->name());
       if (name_position == state.names.end() || name_position->second != stored.get()) {
-        return {error_domain::meta, errc::inconsistent_type};
+        return {registration_errc::inconsistent_type};
       }
     }
 
     if (stored->guid()) {
       const auto guid_position = state.guids.find(stored->guid().value);
       if (guid_position == state.guids.end() || guid_position->second != stored.get()) {
-        return {error_domain::meta, errc::inconsistent_type};
+        return {registration_errc::inconsistent_type};
       }
     }
 
@@ -145,21 +146,21 @@ error validate_registry(const registry_state& state, const registry_snapshot* sn
     if (cast != nullptr && (!cast->valid() || cast->parent != stored->parent_id() ||
                             (!state.types.contains(cast->parent.value()) &&
                              !snapshot_contains(snapshot, cast->parent)))) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     if (!stored->members_valid()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     for (std::size_t index = 0; index < stored->nested_type_count(); ++index) {
       const nested_type_data* nested_type = stored->nested_type_at(index);
       if (nested_type == nullptr || !nested_type->valid()) {
-        return {error_domain::meta, errc::invalid_type};
+        return {registration_errc::invalid_type};
       }
       if (!state.types.contains(nested_type->nested_type.value()) &&
           !snapshot_contains(snapshot, nested_type->nested_type)) {
-        return {error_domain::meta, errc::missing_type};
+        return {registration_errc::missing_type};
       }
     }
   }
@@ -167,19 +168,19 @@ error validate_registry(const registry_state& state, const registry_snapshot* sn
   for (const auto& [index, stored] : state.cpp_types) {
     (void)index;
     if (stored == nullptr || find_type_record(state, stored->id()) != stored) {
-      return {error_domain::meta, errc::inconsistent_type};
+      return {registration_errc::inconsistent_type};
     }
   }
 
   for (const auto& [name, stored] : state.names) {
     if (stored == nullptr || stored->name() != name) {
-      return {error_domain::meta, errc::inconsistent_type};
+      return {registration_errc::inconsistent_type};
     }
   }
 
   for (const auto& [guid_value, stored] : state.guids) {
     if (stored == nullptr || stored->guid().value != guid_value) {
-      return {error_domain::meta, errc::inconsistent_type};
+      return {registration_errc::inconsistent_type};
     }
   }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "internal.h"
 
 namespace caors::serialization::detail {
@@ -31,12 +32,12 @@ error validate_field_for_writer(const serialization::field_schema& field,
                                 serialization::format_features features) {
   if (serialization::has_feature(features, serialization::format_features::named_fields) &&
       serialized_field_name(field).empty()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   if (serialization::has_feature(features, serialization::format_features::numeric_fields) &&
       field.field_id == 0) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   return {};
@@ -52,7 +53,7 @@ error validate_field_for_reader(const serialization::field_schema& field,
       field.field_id != 0;
 
   if (!can_use_name && !can_use_id) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   return {};

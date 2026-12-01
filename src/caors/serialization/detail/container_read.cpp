@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "helpers.h"
 
 #include "caors/serialization/detail/scratch_memory.h"
@@ -14,16 +15,16 @@ namespace caors::serialization::detail {
                                             std::size_t size) noexcept {
   const std::size_t fixed_size = view.fixed_size();
   if (fixed_size != meta::dynamic_sequence_size && fixed_size != size) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
-  return {error_domain::serialization, errc::invalid_type};
+  return {errc::invalid_type};
 }
 
 [[nodiscard]] error read_sequence_in_place(reader& reader, const meta::sequence_view& view,
                                            const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   std::size_t size = 0;
@@ -34,7 +35,7 @@ namespace caors::serialization::detail {
 
   const std::optional<std::size_t> target_size = view.size();
   if (!target_size.has_value() || *target_size != size) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
@@ -43,12 +44,12 @@ namespace caors::serialization::detail {
   for (std::size_t index = 0; index < size; ++index) {
     any_ref target = view.element_ref(index);
     if (!target.valid() || !target.assignable()) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     any decoded = target.to_any();
     if (!decoded.valid()) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     status = reader.begin_element(index);
@@ -80,7 +81,7 @@ namespace caors::serialization::detail {
 
   for (std::size_t index = 0; index < size; ++index) {
     if (!view.element_ref(index).try_set(staged[index])) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
   }
   return {};
@@ -89,7 +90,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error read_sequence_into_view(reader& reader, const meta::sequence_view& view,
                                             const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   std::size_t size = 0;
@@ -101,12 +102,12 @@ namespace caors::serialization::detail {
   if (view.read_in_place()) {
     const std::optional<std::size_t> target_size = view.size();
     if (!target_size.has_value() || *target_size != size) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
   }
 
   if (!view.clear()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   if (view.resize(size, context.effective_result_resource())) {
@@ -118,7 +119,7 @@ namespace caors::serialization::detail {
 
       any_ref element = view.element_ref(index);
       if (!element.valid() || !element.writable()) {
-        return {error_domain::serialization, errc::invalid_field};
+        return {errc::invalid_field};
       }
 
       serialization::context nested_context{};
@@ -141,7 +142,7 @@ namespace caors::serialization::detail {
   }
 
   const error resize_error = sequence_resize_failure(view, size);
-  if (resize_error.value() == errc::invalid_argument) {
+  if (resize_error == errc::invalid_argument) {
     return resize_error;
   }
 
@@ -154,7 +155,7 @@ namespace caors::serialization::detail {
     any element =
         construct_value(view.get_value_type(), context, construction_site::sequence_element, index);
     if (!element.valid()) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {errc::invalid_type};
     }
 
     serialization::context nested_context{};
@@ -168,7 +169,7 @@ namespace caors::serialization::detail {
     }
 
     if (!view.append_value(element)) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     status = reader.end_element();
@@ -184,11 +185,11 @@ namespace caors::serialization::detail {
                                         const serialization::context& context) {
   const meta::sequence_view target_view = target.get_capability<meta::sequence_capability>();
   if (!target_view.can_read()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
   if (target_view.read_in_place() &&
       !context.satisfies(serialization::decode_requirement::caller_buffer)) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
   if (target_view.read_in_place()) {
     return read_sequence_in_place(reader, target_view, context);
@@ -204,7 +205,7 @@ namespace caors::serialization::detail {
       }
 
       if (!target.try_set(decoded)) {
-        return {error_domain::serialization, errc::invalid_field};
+        return {errc::invalid_field};
       }
 
       return {};
@@ -217,7 +218,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error read_set_into_view(reader& reader, const meta::set_view& view,
                                        const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   std::size_t size = 0;
@@ -227,7 +228,7 @@ namespace caors::serialization::detail {
   }
 
   if (!view.clear()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   for (std::size_t index = 0; index < size; ++index) {
@@ -239,7 +240,7 @@ namespace caors::serialization::detail {
     any element =
         construct_value(view.get_value_type(), context, construction_site::set_element, index);
     if (!element.valid()) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {errc::invalid_type};
     }
 
     serialization::context nested_context{};
@@ -253,7 +254,7 @@ namespace caors::serialization::detail {
     }
 
     if (!view.insert_value(element)) {
-      return {error_domain::serialization, errc::already_exists};
+      return {errc::already_exists};
     }
 
     status = reader.end_element();
@@ -277,7 +278,7 @@ namespace caors::serialization::detail {
       }
 
       if (!target.try_set(decoded)) {
-        return {error_domain::serialization, errc::invalid_field};
+        return {errc::invalid_field};
       }
 
       return {};
@@ -290,7 +291,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error read_associative_into_view(reader& reader, const meta::associative_view& view,
                                                const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   std::size_t size = 0;
@@ -300,7 +301,7 @@ namespace caors::serialization::detail {
   }
 
   if (!view.clear()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   for (std::size_t index = 0; index < size; ++index) {
@@ -314,7 +315,7 @@ namespace caors::serialization::detail {
     any value = construct_value(view.get_value_type(), context,
                                 construction_site::associative_value, index);
     if (!key.valid() || !value.valid()) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {errc::invalid_type};
     }
 
     status = reader.begin_key();
@@ -353,7 +354,7 @@ namespace caors::serialization::detail {
     }
 
     if (!view.insert_value(key, value)) {
-      return {error_domain::serialization, errc::already_exists};
+      return {errc::already_exists};
     }
 
     status = reader.end_entry();
@@ -377,7 +378,7 @@ namespace caors::serialization::detail {
       }
 
       if (!target.try_set(decoded)) {
-        return {error_domain::serialization, errc::invalid_field};
+        return {errc::invalid_field};
       }
 
       return {};
@@ -391,7 +392,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error read_pair_into_view(reader& reader, const meta::pair_view& view,
                                         const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   std::size_t size = 0;
@@ -401,7 +402,7 @@ namespace caors::serialization::detail {
   }
 
   if (size != 2) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   status = reader.begin_element(0);
@@ -411,7 +412,7 @@ namespace caors::serialization::detail {
 
   any_ref first = view.first_ref();
   if (!first.valid() || !first.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   serialization::context nested_context{};
@@ -436,7 +437,7 @@ namespace caors::serialization::detail {
 
   any_ref second = view.second_ref();
   if (!second.valid() || !second.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   status = read_serialized_value(reader, second, nested_context);
@@ -464,7 +465,7 @@ namespace caors::serialization::detail {
       }
 
       if (!target.try_set(decoded)) {
-        return {error_domain::serialization, errc::invalid_field};
+        return {errc::invalid_field};
       }
 
       return {};
@@ -477,7 +478,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error read_tuple_into_view(reader& reader, const meta::tuple_view& view,
                                          const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   std::size_t size = 0;
@@ -487,7 +488,7 @@ namespace caors::serialization::detail {
   }
 
   if (size != view.size()) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   for (std::size_t index = 0; index < size; ++index) {
@@ -498,7 +499,7 @@ namespace caors::serialization::detail {
 
     any_ref element = view.element_ref(index);
     if (!element.valid() || !element.writable()) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     serialization::context nested_context{};
@@ -532,7 +533,7 @@ namespace caors::serialization::detail {
       }
 
       if (!target.try_set(decoded)) {
-        return {error_domain::serialization, errc::invalid_field};
+        return {errc::invalid_field};
       }
 
       return {};
@@ -545,7 +546,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] error read_variant_into_view(reader& reader, const meta::variant_view& view,
                                            const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   std::size_t size = 0;
@@ -555,7 +556,7 @@ namespace caors::serialization::detail {
   }
 
   if (size != 2) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   status = reader.begin_element(0);
@@ -570,7 +571,7 @@ namespace caors::serialization::detail {
   }
 
   if (active >= view.size()) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   status = reader.end_element();
@@ -591,7 +592,7 @@ namespace caors::serialization::detail {
   if (view.emplace(active, context.effective_result_resource())) {
     any_ref value = view.value_ref();
     if (!value.valid() || !value.writable()) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     status = read_serialized_value(reader, value, nested_context);
@@ -601,13 +602,13 @@ namespace caors::serialization::detail {
   } else {
     const std::optional<meta::type> alternative_type = view.get_alternative_type(active);
     if (!alternative_type.has_value()) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     any decoded =
         construct_value(*alternative_type, context, construction_site::variant_alternative, active);
     if (!decoded.valid()) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {errc::invalid_type};
     }
 
     status = read_serialized_value(reader, decoded.ref(), nested_context);
@@ -616,7 +617,7 @@ namespace caors::serialization::detail {
     }
 
     if (!view.set_value(active, decoded)) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
   }
 
@@ -644,7 +645,7 @@ namespace caors::serialization::detail {
       }
 
       if (!target.try_set(decoded)) {
-        return {error_domain::serialization, errc::invalid_field};
+        return {errc::invalid_field};
       }
 
       return {};

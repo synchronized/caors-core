@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_write_builds_variant_from_reflected_object_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include "caors/serialization/json_writer.h"
@@ -95,7 +96,7 @@ TEST_CASE("serialization - converts runtime values to variant", "[serialization]
   caors::serialization::variant_result invalid_result =
       caors::serialization::to_variant(caors::any_ref{});
   CHECK(invalid_result.failed());
-  CHECK(invalid_result.error().value() == caors::errc::invalid_argument);
+  CHECK(invalid_result.error() == caors::serialization::errc::invalid_argument);
 }
 
 TEST_CASE("serialization - scalar strings keep concrete target types", "[serialization]") {

@@ -9,6 +9,7 @@
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/serialization/codec_ops.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/reader.h"
 #include "caors/serialization/writer.h"
 
@@ -61,7 +62,7 @@ namespace detail {
 
   const std::optional<guid> parsed = guid::parse(std::string_view{text.data(), text.size()});
   if (!parsed.has_value()) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   value = *parsed;
@@ -103,7 +104,7 @@ namespace detail {
   }
 
   if (unsigned_value > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   value = static_cast<std::int64_t>(unsigned_value);
@@ -121,7 +122,7 @@ template <typename Duration>
   using rep = typename Duration::rep;
   if (count < static_cast<std::int64_t>(std::numeric_limits<rep>::min()) ||
       count > static_cast<std::int64_t>(std::numeric_limits<rep>::max())) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   value = Duration{static_cast<rep>(count)};
@@ -372,7 +373,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                 serialization::writer& writer, const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {serialization::errc::invalid_type};
     }
 
     return Codec::write(context, writer, *stored);
@@ -383,7 +384,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                     const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {serialization::errc::invalid_type};
     }
 
     return Codec::write(context, writer, *stored);
@@ -394,7 +395,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                    const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {serialization::errc::invalid_type};
     }
 
     return Codec::write(writer, *stored);
@@ -405,7 +406,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                        const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {serialization::errc::invalid_type};
     }
 
     return Codec::write(writer, *stored);
@@ -421,7 +422,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     }
 
     if (!target.try_set<type>(decoded)) {
-      return {error_domain::serialization, errc::unsupported};
+      return {serialization::errc::unsupported};
     }
 
     return {};
@@ -437,7 +438,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     }
 
     if (!target.try_set<type>(decoded)) {
-      return {error_domain::serialization, errc::unsupported};
+      return {serialization::errc::unsupported};
     }
 
     return {};
@@ -447,7 +448,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                               const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+      return caors::unexpected{caors::error{serialization::errc::invalid_type}};
     }
 
     return Codec::make_value(context, *stored);
@@ -457,7 +458,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   make_value_ref_with_context(const serialization::context& context, const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+      return caors::unexpected{caors::error{serialization::errc::invalid_type}};
     }
 
     return Codec::make_value(context, *stored);
@@ -467,7 +468,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                                  const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+      return caors::unexpected{caors::error{serialization::errc::invalid_type}};
     }
 
     return Codec::make_value(*stored);
@@ -477,7 +478,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                                      const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+      return caors::unexpected{caors::error{serialization::errc::invalid_type}};
     }
 
     return Codec::make_value(*stored);

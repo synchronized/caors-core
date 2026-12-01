@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_polymorphic_object_error_polymorphic_object_rejects_wrong_declared_base_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_polymorphic_object_test_support.h"
 
 using namespace caors::tests::serialization::polymorphic_object;
@@ -38,8 +39,9 @@ TEST_CASE("serialization - restores an existing derived subobject in an explicit
   struct unregistered_player : player {};
   unregistered_player other{};
   actor& other_view = other;
-  CHECK(caors::to_value(context, other_view).error().value() == caors::errc::missing_type);
-  CHECK(caors::read_value_from(context, other_view, *saved).value() == caors::errc::invalid_type);
+  CHECK(caors::to_value(context, other_view).error() == caors::serialization::errc::missing_type);
+  CHECK(caors::read_value_from(context, other_view, *saved) ==
+        caors::serialization::errc::invalid_type);
   CHECK(other.level == 0);
 }
 
@@ -58,7 +60,7 @@ TEST_CASE("serialization - polymorphic object rejects wrong declared base", "[se
   enemy target{};
   caors::error status = caors::read_value_from(context, target, value.value());
   CHECK(status.failed());
-  CHECK(status.value() == caors::errc::invalid_type);
+  CHECK(status == caors::serialization::errc::invalid_type);
 }
 
 // 原测试文件：serialization_polymorphic_object_error_polymorphic_object_rolls_back_failed_reads_test.cpp
@@ -119,7 +121,7 @@ TEST_CASE("serialization - ordinary object API reads runtime type envelopes", "[
   actor wrong_target{};
   const caors::error wrong_status = caors::read_json_from(wrong_target, json.value());
   CHECK(wrong_status.failed());
-  CHECK(wrong_status.value() == caors::errc::invalid_type);
+  CHECK(wrong_status == caors::serialization::errc::invalid_type);
 }
 
 // 原测试文件：serialization_polymorphic_object_read_polymorphic_object_roundtrips_through_ordinary_api_test.cpp

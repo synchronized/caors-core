@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_object_ptr_resolver_serialization_deserializes_object_pointers_through_resolver_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_object_ptr_resolver_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -50,7 +51,7 @@ TEST_CASE("serialization - object pointer resolver failures are reported", "[ser
   const caors::serialization::serialization_text_result missing_resolver =
       caors::serialization::to_text(actor);
   CHECK(missing_resolver.failed());
-  CHECK(missing_resolver.error().value() == caors::errc::invalid_argument);
+  CHECK(missing_resolver.error() == caors::serialization::errc::invalid_argument);
 
   object_ptr_resolver_data resolver_data{caors::object_id{99}, nullptr};
   const auto resolver = make_test_object_ref_resolver(resolver_data);
@@ -68,7 +69,7 @@ TEST_CASE("serialization - object pointer resolver failures are reported", "[ser
   const caors::error missing_object =
       caors::read_value_from(context, decoded, caors::variant::object(std::move(members)));
   CHECK(missing_object.failed());
-  CHECK(missing_object.value() == caors::errc::not_found);
+  CHECK(missing_object == caors::serialization::errc::not_found);
 
   other_object_ptr_target other;
   object_ptr_resolver_data wrong_type_data{caors::object_id{100}, &other};
@@ -87,7 +88,7 @@ TEST_CASE("serialization - object pointer resolver failures are reported", "[ser
   const caors::error wrong_type = caors::read_value_from(
       wrong_type_context, decoded, caors::variant::object(std::move(wrong_type_members)));
   CHECK(wrong_type.failed());
-  CHECK(wrong_type.value() == caors::errc::invalid_type);
+  CHECK(wrong_type == caors::serialization::errc::invalid_type);
 }
 
 // 原测试文件：serialization_object_ptr_resolver_serialization_serializes_object_pointers_through_resolver_test.cpp

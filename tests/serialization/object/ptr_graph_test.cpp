@@ -3,8 +3,9 @@
 
 // 原测试文件：serialization_object_ptr_graph_roundtrips_object_pointer_graphs_through_persistent_guids_test.cpp
 
-#include "target_table.h"
+#include "caors/serialization/error.h"
 #include "serialization_object_ptr_graph_test_support.h"
+#include "target_table.h"
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::object_ptr_graph;
@@ -59,7 +60,7 @@ TEST_CASE("serialization - roundtrips object pointer graphs through persistent g
   object_ptr_graph_actor missing{};
   const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
-  CHECK(missing_result.value() == caors::errc::not_found);
+  CHECK(missing_result == caors::serialization::errc::not_found);
 }
 
 // 原测试文件：serialization_object_ptr_graph_roundtrips_object_pointer_graphs_through_runtime_ids_test.cpp
@@ -111,5 +112,5 @@ TEST_CASE("serialization - roundtrips object pointer graphs through runtime ids"
   object_ptr_graph_actor missing{};
   const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
-  CHECK(missing_result.value() == caors::errc::not_found);
+  CHECK(missing_result == caors::serialization::errc::not_found);
 }

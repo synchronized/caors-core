@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_method_registration_rejects_duplicate_method_names_test.cpp
 
+#include "caors/meta/error.h"
 #include "meta_method_test_support.h"
 
 using namespace test_meta;
@@ -24,7 +25,7 @@ TEST_CASE("meta - class builder rejects duplicate method signatures", "[meta]") 
             .meta()
             .method("update", &duplicate_method_actor::first)
             .method("update", &duplicate_method_actor::second)
-            .commit() == meta_error(caors::errc::duplicate_method));
+            .commit() == caors::meta::registration_errc::duplicate_method);
 }
 
 // 原测试文件：meta_method_method_view_describes_member_function_signatures_test.cpp
@@ -69,7 +70,7 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
           .method("update", static_cast<int (overloaded_method_actor::*)() const>(
                                 &overloaded_method_actor::update))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_method)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_method));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.overloaded_method_actor");
   REQUIRE(reflected);
@@ -117,7 +118,7 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
           .method("read", static_cast<int (const_context_overload_actor::*)() const>(
                               &const_context_overload_actor::read))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.const_context_overload_actor");
@@ -178,7 +179,7 @@ TEST_CASE("meta - method view invokes rvalue reference parameters through argume
           .meta()
           .method("take", &rvalue_method_actor::take)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_method)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_method));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.rvalue_method_actor");
   REQUIRE(reflected);
@@ -208,7 +209,7 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
           .method("ref", &invoke_result_actor::ref)
           .method("cref", &invoke_result_actor::cref)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.invoke_result_actor");
   REQUIRE(reflected);
@@ -256,7 +257,7 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
           .method("add", &default_argument_actor::add,
                   caors::meta::registration::default_argument(8))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.default_argument_actor");
   REQUIRE(reflected);
@@ -302,7 +303,7 @@ TEST_CASE("meta - method default arguments reject mismatched values", "[meta]") 
                                           caors::meta::registration::default_argument(1.0F))
                                   .commit();
 
-  CHECK(result == meta_error(caors::errc::invalid_field));
+  CHECK(result == caors::meta::registration_errc::invalid_field);
 }
 
 TEST_CASE("meta - method named arguments require explicit match option", "[meta]") {
@@ -313,7 +314,7 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
                   caors::meta::registration::parameter_name("left"),
                   caors::meta::registration::parameter_name("right"))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.named_argument_actor");
   REQUIRE(reflected);
@@ -354,7 +355,7 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
                                           caors::meta::registration::parameter_name("scale"),
                                           caors::meta::registration::default_argument(2))
                                   .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.named_default_argument_actor");
@@ -393,7 +394,7 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
                                           caors::meta::registration::parameter_name("scale"),
                                           caors::meta::registration::default_argument(2))
                                   .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.named_default_conversion_actor");
@@ -439,7 +440,7 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
                       &default_argument_overload_actor::choose),
                   caors::meta::registration::default_argument(1))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.default_argument_overload_actor");
@@ -464,7 +465,7 @@ TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]
           .meta()
           .method("make", &move_only_return_actor::make)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.move_only_return_actor");
   REQUIRE(reflected);
@@ -488,7 +489,7 @@ TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", 
           .meta()
           .method("make", &immovable_return_actor::make)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.immovable_return_actor");
   REQUIRE(reflected);
@@ -519,7 +520,7 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
                                   .method("take_i64", &numeric_conversion_actor::take_i64)
                                   .method("take_double", &numeric_conversion_actor::take_double)
                                   .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.numeric_conversion_actor");
   REQUIRE(reflected);
@@ -561,7 +562,7 @@ TEST_CASE("meta - method numeric safe conversion rejects narrowing", "[meta]") {
           .meta()
           .method("take_i64", &numeric_narrowing_actor::take_i64)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.numeric_narrowing_actor");
   REQUIRE(reflected);
@@ -585,7 +586,7 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
           .method("select", static_cast<int (numeric_conversion_overload_actor::*)(long long)>(
                                 &numeric_conversion_overload_actor::select))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.numeric_conversion_overload_actor");
@@ -617,7 +618,7 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
           .method("select", static_cast<int (numeric_conversion_ambiguous_actor::*)(double)>(
                                 &numeric_conversion_ambiguous_actor::select))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.numeric_conversion_ambiguous_actor");
@@ -650,7 +651,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.string_parse_conversion_actor");
@@ -704,7 +705,7 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::method_set take_int =
       caors::meta::find("caors.test.meta.string_parse_conversion_actor").find_method("take_int");
@@ -738,7 +739,7 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.string_parse_conversion_actor");
@@ -769,7 +770,7 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
           .method("select", static_cast<int (string_parse_ambiguous_actor::*)(bool)>(
                                 &string_parse_ambiguous_actor::select))
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.string_parse_ambiguous_actor");
@@ -802,7 +803,7 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.string_parse_conversion_actor");
@@ -829,7 +830,8 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   enum_builder.value("idle", string_parse_state::idle)
       .value("running", string_parse_state::running);
   const caors::error enum_result = enum_builder.commit();
-  REQUIRE((enum_result == caors::error{} || enum_result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((enum_result == caors::error{} ||
+           enum_result == caors::meta::registration_errc::duplicate_id));
 
   const caors::error actor_result =
       caors::registration::type_<string_parse_extended_actor>(
@@ -840,8 +842,8 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
           .method("take_type_guid", &string_parse_extended_actor::take_type_guid)
           .method("take_state", &string_parse_extended_actor::take_state)
           .commit();
-  REQUIRE(
-      (actor_result == caors::error{} || actor_result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((actor_result == caors::error{} ||
+           actor_result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.string_parse_extended_actor");
@@ -891,16 +893,16 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
           .meta()
           .capability(custom_argument_value_conversion)
           .commit();
-  REQUIRE(
-      (source_result == caors::error{} || source_result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((source_result == caors::error{} ||
+           source_result == caors::meta::registration_errc::duplicate_id));
 
   const caors::error actor_result = caors::registration::type_<custom_argument_conversion_actor>(
                                         "caors.test.meta.custom_argument_conversion_actor")
                                         .meta()
                                         .method("take", &custom_argument_conversion_actor::take)
                                         .commit();
-  REQUIRE(
-      (actor_result == caors::error{} || actor_result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((actor_result == caors::error{} ||
+           actor_result == caors::meta::registration_errc::duplicate_id));
 
   const caors::meta::type reflected =
       caors::meta::find("caors.test.meta.custom_argument_conversion_actor");

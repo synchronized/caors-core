@@ -13,6 +13,7 @@
 #include "caors/serialization/detail/operations.h"
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/dom_reader.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/json_reader.h"
 #include "caors/serialization/json_writer.h"
 #include "caors/serialization/messagepack.h"
@@ -44,7 +45,7 @@ template <typename T> [[nodiscard]] error serialize(const T& object, writer& wri
   serialization::context context{};
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -56,7 +57,7 @@ template <typename T> [[nodiscard]] error serialize(const T& object, writer& wri
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   return detail::serialize(context, meta_type, &object, writer);
@@ -68,7 +69,7 @@ template <typename T>
                               writer& writer) {
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -80,7 +81,7 @@ template <typename T>
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   return detail::serialize(context, meta_type, &object, writer);
@@ -197,7 +198,7 @@ find_schema_member_field(const serialization::type_schema& schema,
 [[nodiscard]] inline error schema_check_path_depth(const serialization::context& context,
                                                    const schema_path& path) noexcept {
   return context.config.limits.max_depth != 0 && path.size() >= context.config.limits.max_depth
-             ? error{error_domain::serialization, errc::recursion_limit}
+             ? error{errc::recursion_limit}
              : error{};
 }
 
@@ -341,11 +342,11 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
       type.get_capability<serialization::schema_capability>();
   const serialization::type_schema* schema = schema_view.raw();
   if (schema == nullptr) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   if (!schema_view.valid()) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
 
   for (const meta::variant_member& member : value.as_object()) {
@@ -382,7 +383,7 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
       }
       break;
     case unknown_field_policy::reject:
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
   }
 
@@ -452,7 +453,7 @@ template <typename T>
     if (detail::is_polymorphic_value(context, value)) {
       const meta::type type = find_registered_type<value_type>(context);
       if (!type.registered()) {
-        return {error_domain::serialization, errc::missing_type};
+        return {errc::missing_type};
       }
 
       return detail::deserialize_polymorphic_object_into(context, type.id(), object, value);
@@ -461,12 +462,12 @@ template <typename T>
 
   const meta::type type = find_registered_type<value_type>(context);
   if (!type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   const meta::type meta_type = find_registered_type(context, type.id());
   if (!meta_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   if (context.config.schema.unknown_fields != unknown_field_policy::ignore && value.is_object()) {
@@ -491,12 +492,12 @@ template <typename T>
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   const meta::type type = find_registered_type<value_type>(context);
   if (!type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   const meta::type meta_type = find_registered_type(context, type.id());
   if (!meta_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   variant migrated = value;
@@ -526,7 +527,7 @@ template <typename T>
 
   const meta::type type = find_registered_type<value_type>(context);
   if (!type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
@@ -539,7 +540,7 @@ template <typename T>
 
   const meta::type meta_type = find_registered_type(context, type.id());
   if (!meta_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   return deserialize(context, meta_type, &object, reader);
@@ -552,12 +553,12 @@ template <typename T> [[nodiscard]] error deserialize(T& object, reader& reader)
   serialization::context context{};
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   return detail::deserialize(context, meta_type, &object, reader);
@@ -568,12 +569,12 @@ template <typename T>
 [[nodiscard]] error deserialize(const serialization::context& context, T& object, reader& reader) {
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   return detail::deserialize(context, meta_type, &object, reader);
@@ -621,7 +622,7 @@ template <typename T> [[nodiscard]] variant_result to_value(const T& object) {
   serialization::context context{};
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
+    return caors::unexpected{caors::error{errc::missing_type}};
   }
 
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -633,7 +634,7 @@ template <typename T> [[nodiscard]] variant_result to_value(const T& object) {
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
+    return caors::unexpected{caors::error{errc::not_found}};
   }
 
   return detail::to_serialization_value(context, meta_type, &object);
@@ -644,7 +645,7 @@ template <typename T>
 [[nodiscard]] variant_result to_value(const serialization::context& context, const T& object) {
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
+    return caors::unexpected{caors::error{errc::missing_type}};
   }
 
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -656,7 +657,7 @@ template <typename T>
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
+    return caors::unexpected{caors::error{errc::not_found}};
   }
 
   return detail::to_serialization_value(context, meta_type, &object);

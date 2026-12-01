@@ -3,6 +3,7 @@
 
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/types.h"
 #include "fixture.h"
 
@@ -18,8 +19,7 @@ caors::serialization::variant_result make_value(const caors::serialization::cont
                                                 const caors::meta::any_ref& source) {
   const auto* value = source.try_get<second_plugin_type>();
   if (value == nullptr) {
-    return caors::fail<caors::variant>(
-        {caors::error_domain::serialization, caors::errc::invalid_type});
+    return caors::fail<caors::variant>({caors::serialization::errc::invalid_type});
   }
   return caors::ok(
       caors::variant::from(std::string_view{"second-plugin-result-requires-owned-storage"},

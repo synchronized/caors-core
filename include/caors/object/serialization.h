@@ -9,6 +9,7 @@
 #include "caors/object/ptr.h"
 #include "caors/object/ref_counted.h"
 #include "caors/serialization/codec.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/types.h"
 
 #include <optional>
@@ -52,7 +53,7 @@ template <typename T>
 read_persistent_object_ref(std::string_view encoded_guid, type_id type, error& status) {
   const std::optional<object_guid> parsed = object_guid::parse(encoded_guid);
   if (!parsed.has_value()) {
-    status = {error_domain::serialization, errc::invalid_argument};
+    status = {serialization::errc::invalid_argument};
     return {};
   }
 
@@ -171,12 +172,12 @@ template <typename T>
 make_object_ptr_value(const serialization::context& context, const objects::ptr<T>& value) {
   const serialization::external_ref_resolver_ops* resolver = context.effective_external_ref_resolver();
   if (resolver == nullptr || !resolver->can_encode()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
+    return caors::unexpected{caors::error{serialization::errc::invalid_argument}};
   }
 
   serialization::external_ref ref{};
   if (!resolver->encode_ref(value.get(), object_declared_type_id<T>(context), ref)) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
+    return caors::unexpected{caors::error{serialization::errc::not_found}};
   }
 
   if (ref.identity == serialization::external_ref_identity::guid) {
@@ -196,12 +197,12 @@ template <typename T>
                                      serialization::writer& writer, const objects::ptr<T>& value) {
   const serialization::external_ref_resolver_ops* resolver = context.effective_external_ref_resolver();
   if (resolver == nullptr || !resolver->can_encode()) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {serialization::errc::invalid_argument};
   }
 
   serialization::external_ref ref{};
   if (!resolver->encode_ref(value.get(), object_declared_type_id<T>(context), ref)) {
-    return {error_domain::serialization, errc::not_found};
+    return {serialization::errc::not_found};
   }
 
   if (ref.identity == serialization::external_ref_identity::guid) {
@@ -221,7 +222,7 @@ template <typename T>
                                     serialization::reader& reader, objects::ptr<T>& value) {
   const serialization::external_ref_resolver_ops* resolver = context.effective_external_ref_resolver();
   if (resolver == nullptr || !resolver->can_resolve()) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {serialization::errc::invalid_argument};
   }
 
   serialization::external_ref ref{};
@@ -269,12 +270,12 @@ template <typename T>
   void* resolved = (*resolver)(ref);
   auto* object = static_cast<objects::object*>(resolved);
   if (object == nullptr) {
-    return {error_domain::serialization, errc::not_found};
+    return {serialization::errc::not_found};
   }
 
   auto* typed = dynamic_cast<T*>(object);
   if (typed == nullptr) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {serialization::errc::invalid_type};
   }
 
   value.reset(typed);
@@ -313,7 +314,7 @@ template <typename T>
 
   objects::weak_ref<T> observed = objects::weak_ref<T>::try_observe(resolved.get());
   if (!observed) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {serialization::errc::invalid_type};
   }
 
   value = std::move(observed);

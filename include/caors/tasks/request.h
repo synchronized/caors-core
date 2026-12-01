@@ -184,8 +184,7 @@ public:
       }
 
       state->status = request_status::failed;
-      state->status_error =
-          status ? status : caors::error{error_domain::core, errc::backend_failure};
+      state->status_error = status ? status : caors::error{caors::errc::backend_failure};
       waiters.swap(state->waiters);
     }
 
@@ -206,7 +205,7 @@ public:
       }
 
       state->status = request_status::cancelled;
-      state->status_error = {error_domain::core, errc::cancelled};
+      state->status_error = {caors::errc::cancelled};
       waiters.swap(state->waiters);
     }
 
@@ -268,7 +267,7 @@ inline request_status request::status() const {
 
 inline caors::error request::error() const {
   if (state_ == nullptr) {
-    return {error_domain::core, errc::invalid_argument};
+    return {caors::errc::invalid_argument};
   }
 
   std::lock_guard lock{state_->mutex};
@@ -277,7 +276,7 @@ inline caors::error request::error() const {
 
 inline caors::error request::result() const {
   if (state_ == nullptr) {
-    return {error_domain::core, errc::invalid_argument};
+    return {caors::errc::invalid_argument};
   }
 
   std::lock_guard lock{state_->mutex};
@@ -285,16 +284,15 @@ inline caors::error request::result() const {
   case request_status::completed:
     return {};
   case request_status::failed:
-    return state_->status_error ? state_->status_error
-                                : caors::error{error_domain::core, errc::backend_failure};
+    return state_->status_error ? state_->status_error : caors::error{caors::errc::backend_failure};
   case request_status::cancelled:
-    return {error_domain::core, errc::cancelled};
+    return {caors::errc::cancelled};
   case request_status::queued:
   case request_status::running:
-    return {error_domain::core, errc::pending};
+    return {caors::errc::pending};
   }
 
-  return {error_domain::core, errc::backend_failure};
+  return {caors::errc::backend_failure};
 }
 
 inline bool request::done() const {
@@ -314,16 +312,15 @@ inline bool request::cancel() const { return detail::request_access::cancel(stat
 [[nodiscard]] inline request submit_request(executor target, task next,
                                             memory_resource* resource = nullptr) {
   if (!next) {
-    return request::make_failed({error_domain::core, errc::invalid_argument}, resource);
+    return request::make_failed({caors::errc::invalid_argument}, resource);
   }
 
   request current = request::make(resource != nullptr ? resource : next.resource());
   std::shared_ptr<detail::request_state> state = detail::request_access::state(current);
   auto abandonment = std::allocate_shared<detail::abandonment>(
       allocator<detail::abandonment>{current.resource()},
-      task{current.resource(), [state]() noexcept {
-             detail::request_access::fail(state, {error_domain::core, errc::cancelled});
-           }});
+      task{current.resource(),
+           [state]() noexcept { detail::request_access::fail(state, {caors::errc::cancelled}); }});
   task wrapped{resource != nullptr ? resource : next.resource(),
                [state, next = std::move(next),
                 abandoned = detail::abandon_guard{abandonment}]() mutable -> error {
@@ -345,7 +342,7 @@ inline bool request::cancel() const { return detail::request_access::cancel(stat
                    return {};
 #if CAORS_HAS_EXCEPTIONS
                  } catch (...) {
-                   const error status{error_domain::core, errc::backend_failure};
+                   const error status{caors::errc::backend_failure};
                    detail::request_access::fail(state, status);
                    return status;
                  }

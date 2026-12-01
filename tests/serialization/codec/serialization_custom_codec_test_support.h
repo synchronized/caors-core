@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include <limits>
@@ -59,7 +60,7 @@ template <> struct codec_traits<caors::tests::serialization::policy_custom_codec
       }
 
       if (unsigned_decoded > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-        return {caors::error_domain::serialization, caors::errc::invalid_argument};
+        return {caors::serialization::errc::invalid_argument};
       }
 
       decoded = static_cast<std::int64_t>(unsigned_decoded);
@@ -96,7 +97,7 @@ template <> struct codec_traits<caors::tests::serialization::static_codec_value>
       }
 
       if (unsigned_decoded > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-        return {caors::error_domain::serialization, caors::errc::invalid_argument};
+        return {caors::serialization::errc::invalid_argument};
       }
 
       decoded = static_cast<std::int64_t>(unsigned_decoded);

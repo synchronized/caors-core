@@ -47,7 +47,7 @@ struct schedule_handler final {
 
   ~schedule_handler() noexcept {
     if (active) {
-      complete_schedule(state, {error_domain::core, errc::frozen});
+      complete_schedule(state, {caors::errc::frozen});
     }
   }
 
@@ -90,7 +90,7 @@ public:
 
   [[nodiscard]] bool await_ready() noexcept {
     if (!target_.valid()) {
-      state_->status = {error_domain::core, errc::frozen};
+      state_->status = {caors::errc::frozen};
       state_->phase.store(detail::schedule_phase::completed, std::memory_order_relaxed);
       return true;
     }
@@ -190,10 +190,10 @@ public:
 #if CAORS_HAS_EXCEPTIONS
     } catch (...) {
       if (state_ != nullptr) {
-        state_->registration_error = {error_domain::core, errc::out_of_memory};
+        state_->registration_error = {caors::errc::out_of_memory};
         state_->phase.store(detail::schedule_phase::completed, std::memory_order_release);
       } else {
-        registration_error_ = {error_domain::core, errc::out_of_memory};
+        registration_error_ = {caors::errc::out_of_memory};
       }
       return false;
     }
@@ -257,7 +257,7 @@ public:
     }
 
     void unhandled_exception() noexcept {
-      detail::request_access::fail(state, {error_domain::core, errc::backend_failure});
+      detail::request_access::fail(state, {caors::errc::backend_failure});
     }
 
     std::shared_ptr<detail::request_state> state;
@@ -316,7 +316,7 @@ struct spawn_handler final {
 
   ~spawn_handler() noexcept {
     if (handle != nullptr) {
-      request_access::fail(state, {error_domain::core, errc::frozen});
+      request_access::fail(state, {caors::errc::frozen});
       handle.destroy();
     }
   }
@@ -338,7 +338,7 @@ struct spawn_handler final {
 
 inline request spawn(executor target, async_operation operation, memory_resource* resource) {
   if (!operation) {
-    return request::make_failed({error_domain::core, errc::invalid_argument}, resource);
+    return request::make_failed({caors::errc::invalid_argument}, resource);
   }
 
   request current = request::make(resource);

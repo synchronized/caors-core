@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "construction.h"
 #include "helpers.h"
 #include "polymorphic.h"
@@ -58,7 +59,7 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
   std::uint64_t unsigned_value = 0;
   if (reader.read_u64(unsigned_value).succeeded()) {
     if (unsigned_value > static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max())) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     value = static_cast<std::size_t>(unsigned_value);
@@ -69,7 +70,7 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
   if (reader.read_i64(signed_value).failed() || signed_value < 0 ||
       static_cast<std::uint64_t>(signed_value) >
           static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max())) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   value = static_cast<std::size_t>(signed_value);
@@ -95,19 +96,19 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
   const meta::enum_ops* data = enum_ops(value);
   if (value.get_type().kind() != meta::type_kind::enumeration || data == nullptr ||
       value.data() == nullptr) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   if (data->is_signed) {
     if (data->to_i64 == nullptr) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+      return caors::unexpected{caors::error{errc::unsupported}};
     }
 
     return variant::from(data->to_i64(value.data()));
   }
 
   if (data->to_u64 == nullptr) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   return variant::from(data->to_u64(value.data()));
@@ -117,19 +118,19 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
   const meta::enum_ops* data = enum_ops(value);
   if (value.get_type().kind() != meta::type_kind::enumeration || data == nullptr ||
       value.data() == nullptr) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   if (data->is_signed) {
     if (data->to_i64 == nullptr) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     return writer.write_i64(data->to_i64(value.data()));
   }
 
   if (data->to_u64 == nullptr) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   return writer.write_u64(data->to_u64(value.data()));
@@ -139,75 +140,71 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
   const meta::enum_ops* data = enum_ops(target);
   if (target.get_type().kind() != meta::type_kind::enumeration || data == nullptr ||
       target.mutable_data() == nullptr || data->from_i64 == nullptr || data->from_u64 == nullptr) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   if (data->is_signed) {
     std::int64_t signed_value = 0;
     if (reader.read_i64(signed_value).succeeded()) {
-      return data->from_i64(target.mutable_data(), signed_value)
-                 ? error{}
-                 : error{error_domain::serialization, errc::invalid_argument};
+      return data->from_i64(target.mutable_data(), signed_value) ? error{}
+                                                                 : error{errc::invalid_argument};
     }
 
     std::uint64_t unsigned_value = 0;
     if (reader.read_u64(unsigned_value).succeeded()) {
-      return data->from_u64(target.mutable_data(), unsigned_value)
-                 ? error{}
-                 : error{error_domain::serialization, errc::invalid_argument};
+      return data->from_u64(target.mutable_data(), unsigned_value) ? error{}
+                                                                   : error{errc::invalid_argument};
     }
 
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   std::uint64_t unsigned_value = 0;
   if (reader.read_u64(unsigned_value).succeeded()) {
-    return data->from_u64(target.mutable_data(), unsigned_value)
-               ? error{}
-               : error{error_domain::serialization, errc::invalid_argument};
+    return data->from_u64(target.mutable_data(), unsigned_value) ? error{}
+                                                                 : error{errc::invalid_argument};
   }
 
   std::int64_t signed_value = 0;
   if (reader.read_i64(signed_value).succeeded()) {
-    return data->from_i64(target.mutable_data(), signed_value)
-               ? error{}
-               : error{error_domain::serialization, errc::invalid_argument};
+    return data->from_i64(target.mutable_data(), signed_value) ? error{}
+                                                               : error{errc::invalid_argument};
   }
 
-  return {error_domain::serialization, errc::unsupported};
+  return {errc::unsupported};
 }
 
 [[nodiscard]] variant_result
 make_polymorphic_indirect_value(const meta::indirect_view& indirect,
                                 const serialization::context& context) {
   if (!indirect.valid() || !indirect.has_value() || !indirect.can_set_value()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   const type_id declared_type = indirect.get_value_type().id();
   const type_id dynamic_type_id = indirect.get_dynamic_value_type().id();
   if (!declared_type) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
   if (!dynamic_type_id) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
+    return caors::unexpected{caors::error{errc::missing_type}};
   }
   if (dynamic_type_id == declared_type) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   if (!meta::is_a(context.effective_type_context(), dynamic_type_id, declared_type)) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+    return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
   const meta::type dynamic_type = meta::find(context.effective_type_context(), dynamic_type_id);
   if (!dynamic_type || !dynamic_type.guid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
+    return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
   const any_ref dynamic_value = indirect.dynamic_value_ref();
   if (!dynamic_value.valid() || dynamic_value.get_type().id() != dynamic_type_id) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   variant_result value = make_serialized_value(dynamic_value, context);
@@ -223,7 +220,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
                                                     const serialization::context& context) {
   if (!indirect.valid() || !indirect.writable() ||
       (!indirect.can_set_value() && !indirect.can_set_value_with_context())) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   type_guid dynamic_guid{};
@@ -239,23 +236,23 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   }
 
   if (!*dynamic_type) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   owned_constructed_value instance =
       construct_polymorphic_value(*dynamic_type, indirect, context);
   if (!instance.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   const meta::type reflected_dynamic_type =
       meta::find(context.effective_type_context(), dynamic_type->id());
   if (!reflected_dynamic_type) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   status = reader.begin_polymorphic_value(context);
-  if (status.value() == errc::unsupported) {
+  if (status == errc::unsupported) {
     const variant* current = reader.current_variant();
     if (current == nullptr || !is_polymorphic_envelope(*current, context)) {
       return status;
@@ -263,7 +260,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
 
     const variant* stored_value = read_polymorphic_value(*current, context);
     if (stored_value == nullptr) {
-      return {error_domain::serialization, errc::not_found};
+      return {errc::not_found};
     }
 
     scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
@@ -290,13 +287,13 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   if (instance.uses_resource_destroy()) {
     memory::memory_resource* resource = context.effective_result_resource();
     if (resource == nullptr) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     void* context_storage = resource->try_allocate(sizeof(polymorphic_destroy_context),
                                                    alignof(polymorphic_destroy_context));
     if (context_storage == nullptr) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     auto* destroy_context = ::new (context_storage) polymorphic_destroy_context{
@@ -311,7 +308,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
     };
     if (!indirect.set_value(dynamic_type->id(), instance.data(), set_context)) {
       memory::destroy(destroy_context, destroy_context->allocation_resource);
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     instance.release();
@@ -319,7 +316,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   }
 
   if (!indirect.set_value(dynamic_type->id(), instance.data())) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   instance.release();
@@ -332,7 +329,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   const meta::type value_type = indirect.get_value_type();
   if (!value_type || (!indirect.can_emplace_value() && !indirect.can_set_value() &&
                       !indirect.can_set_value_with_context())) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
 
   serialization::context construction_context = context;
@@ -347,12 +344,12 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
       construct_owned_value(value_type, construction_context, construction_site::indirect_value,
                             construction_request_no_index, true, can_transfer_destroy_context);
   if (!instance.valid()) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
 
   any_ref value = meta::detail::any_ref_access::from_erased(value_type, instance.data(), true);
   if (!value.valid() || !value.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   error status = read_serialized_value(reader, value, context);
@@ -363,13 +360,13 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   if (instance.uses_resource_destroy()) {
     memory::memory_resource* resource = context.effective_result_resource();
     if (resource == nullptr) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     void* context_storage = resource->try_allocate(sizeof(polymorphic_destroy_context),
                                                    alignof(polymorphic_destroy_context));
     if (context_storage == nullptr) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     auto* destroy_context = ::new (context_storage) polymorphic_destroy_context{
@@ -384,7 +381,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
     };
     if (!indirect.set_value(value_type.id(), instance.data(), set_context)) {
       memory::destroy(destroy_context, destroy_context->allocation_resource);
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     instance.release();
@@ -393,14 +390,14 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
 
   if (indirect.can_emplace_value()) {
     if (!indirect.emplace_value(value_type.id(), instance.data())) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     return {};
   }
 
   if (!indirect.set_value(value_type.id(), instance.data())) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   instance.release();
@@ -410,7 +407,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
 [[nodiscard]] variant_result make_indirect_serialized_value(const meta::indirect_view& indirect,
                                                             const serialization::context& context) {
   if (!indirect.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   if (!indirect.has_value()) {
@@ -426,13 +423,13 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   if (polymorphic.succeeded()) {
     return polymorphic;
   }
-  if (polymorphic.error().value() != errc::unsupported) {
+  if (polymorphic.error() != errc::unsupported) {
     return polymorphic;
   }
 
   const any_ref value = indirect.value_ref();
   if (!value.valid()) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   return make_serialized_value(value, nested_context);
@@ -442,7 +439,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
                                                     const meta::indirect_view& indirect,
                                                     const serialization::context& context) {
   if (!indirect.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   if (!indirect.has_value()) {
@@ -458,13 +455,13 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   if (polymorphic.succeeded()) {
     return serialization::write_value_to(writer, *polymorphic);
   }
-  if (polymorphic.error().value() != errc::unsupported) {
+  if (polymorphic.error() != errc::unsupported) {
     return polymorphic.error();
   }
 
   const any_ref value = indirect.value_ref();
   if (!value.valid()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   return write_serialized_value(writer, value, nested_context);
@@ -474,12 +471,12 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
                                                    const meta::indirect_view& indirect,
                                                    const serialization::context& context) {
   if (!indirect.valid() || !indirect.writable()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   if (reader.is_null()) {
     if (!indirect.reset()) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     return {};
@@ -500,12 +497,12 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
       return read_constructed_indirect_value(reader, indirect, nested_context);
     }
 
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   any_ref value = indirect.value_ref();
   if (!value.valid() || !value.writable() || value.mutable_data() == nullptr) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   return read_serialized_value(reader, value, nested_context);

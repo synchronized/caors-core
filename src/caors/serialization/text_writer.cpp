@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/writer.h"
 
 #include <sstream>
@@ -70,12 +71,12 @@ error text_writer::begin_object(const type_schema&) {
 
 error text_writer::begin_field(const field_schema& field) {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   const core::string_name name = serialized_field_name(field);
   if (name.empty()) {
-    return {error_domain::serialization, errc::invalid_field};
+    return {errc::invalid_field};
   }
 
   context& current = contexts_.back();
@@ -104,7 +105,7 @@ error text_writer::begin_array(std::size_t) {
 
 error text_writer::begin_element(std::size_t) {
   if (contexts_.empty() || contexts_.back().kind != context_kind::array || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   context& current = contexts_.back();
@@ -217,7 +218,7 @@ error text_writer::write_null() {
 
 error text_writer::end_element() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::array || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   return {};
@@ -225,7 +226,7 @@ error text_writer::end_element() {
 
 error text_writer::end_array() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::array || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   output().push_back(']');
@@ -235,7 +236,7 @@ error text_writer::end_array() {
 
 error text_writer::end_field() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   return {};
@@ -243,7 +244,7 @@ error text_writer::end_field() {
 
 error text_writer::end_object() {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   output().push_back('}');
@@ -261,14 +262,14 @@ void text_writer::reset() {
 error text_writer::prepare_value() {
   if (contexts_.empty()) {
     if (root_written_) {
-      return {error_domain::serialization, errc::invalid_argument};
+      return {errc::invalid_argument};
     }
 
     return {};
   }
 
   if (!expecting_value_) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   return {};

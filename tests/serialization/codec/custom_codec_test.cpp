@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_custom_codec_specialization_uses_static_capability_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_custom_codec_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -153,7 +154,7 @@ TEST_CASE("serialization - codec validates decode requirements before dispatch",
       caors::serialization::decode_requirement::borrowed_storage));
   caors::serialization::json_reader rejected_reader{"17"};
   const caors::error rejected = view.read(missing_storage_context, rejected_reader);
-  CHECK(rejected == caors::error{caors::error_domain::serialization, caors::errc::unsupported});
+  CHECK(rejected == caors::error{caors::serialization::errc::unsupported});
   CHECK(value.value == 0);
 
   caors::serialization::string_storage storage;
@@ -171,7 +172,7 @@ TEST_CASE("serialization - codec validates decode requirements before dispatch",
       "caors.test.serialization.borrowed_codec_actor", "value", &borrowed_codec_actor::value);
 
   borrowed_codec_actor actor{};
-  CHECK(caors::read_json_from(actor, R"({"value":23})").value() == caors::errc::unsupported);
+  CHECK(caors::read_json_from(actor, R"({"value":23})") == caors::serialization::errc::unsupported);
   REQUIRE(caors::read_json_from(context, actor, R"({"value":23})").succeeded());
   CHECK(actor.value.value == 23);
 }
@@ -196,6 +197,6 @@ TEST_CASE("serialization - writer features validate required field identifiers",
   const caors::error result = caors::serialize(actor, writer);
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_field);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_field);
 }

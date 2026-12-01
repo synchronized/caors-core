@@ -7,6 +7,7 @@
 #include "caors/error.h"
 #include "caors/meta/capability_traits.h"
 #include "caors/meta/detail/capability_data.h"
+#include "caors/meta/error.h"
 #include "caors/meta/type_id.h"
 
 #include <cstddef>
@@ -193,7 +194,7 @@ template <typename Capability, typename T> [[nodiscard]] error register_static_c
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   const capability_type* capability = capabilities::get<capability_type, value_type>();
   if (capability == nullptr) {
-    return {error_domain::meta, errc::unsupported};
+    return {registration_errc::unsupported};
   }
 
   return register_capability_for_type<capability_type, value_type>(capability);
@@ -206,7 +207,7 @@ template <typename Capability, typename T>
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   const capability_type* capability = capabilities::get<capability_type, value_type>();
   if (capability == nullptr) {
-    return {error_domain::meta, errc::unsupported};
+    return {registration_errc::unsupported};
   }
 
   return register_capability_for_type<capability_type, value_type>(registry, capability);

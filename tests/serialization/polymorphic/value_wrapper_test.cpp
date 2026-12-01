@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_polymorphic_value_wrapper_polymorphic_value_envelope_names_are_configurable_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_polymorphic_value_wrapper_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -99,7 +100,7 @@ TEST_CASE("serialization - polymorphic value wrappers reject unrelated dynamic t
       caors::read_value_from(decoded, caors::variant::object(std::move(holder_fields)));
 
   CHECK(status.failed());
-  CHECK(status.value() == caors::errc::invalid_type);
+  CHECK(status == caors::serialization::errc::invalid_type);
   CHECK(decoded.owner == nullptr);
 }
 

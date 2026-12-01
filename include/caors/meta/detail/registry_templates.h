@@ -5,6 +5,7 @@
 #define CAORS_META_DETAIL_REGISTRY_TEMPLATES_H_
 
 #include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/error.h"
 #include "caors/meta/registry.h"
 
 #include <type_traits>
@@ -17,11 +18,11 @@ template <typename T>
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   const type_id expected_id = detail::static_type_id<value_type>();
   if (!expected_id) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   const error status = register_type(expected_id, name, guid, parent_id);
-  if (status && status.value() != errc::duplicate_id) {
+  if (status && status != registration_errc::duplicate_id) {
     return status;
   }
 
@@ -32,7 +33,7 @@ template <typename T>
 
   const detail::type_record* fallback = detail::static_type_record_ptr_of<value_type>();
   if (fallback == nullptr || !fallback->valid() || !fallback->value_ops().valid()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   const error static_data_status = ensure_static_type_record(*fallback);

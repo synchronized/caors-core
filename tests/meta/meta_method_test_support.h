@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/meta/error.h"
 #include "meta_property_test_support.h"
 
 #include "caors/meta/detail/method_record.h"
@@ -293,7 +294,7 @@ inline const caors::meta::argument_conversion_ops custom_argument_value_conversi
           .method("add_to", &method_actor::add_to)
           .method("score", &method_actor::score)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
   auto reflected = caors::meta::find("caors.test.meta.method_actor");
   REQUIRE(reflected);

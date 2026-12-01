@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include <limits>
@@ -62,7 +63,7 @@ template <> struct codec_traits<caors::tests::serialization::api::context_codec_
       }
 
       if (unsigned_decoded > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-        return {error_domain::serialization, errc::invalid_argument};
+        return {caors::serialization::errc::invalid_argument};
       }
 
       decoded = static_cast<std::int64_t>(unsigned_decoded);
@@ -196,8 +197,8 @@ TEST_CASE("serialization - context can use an explicit type context", "[serializ
 
   const context_local_actor actor{42};
   caors::string json_output;
-  CHECK(caors::serialization::write_json_to(actor, json_output).value() ==
-        caors::errc::missing_type);
+  CHECK(caors::serialization::write_json_to(actor, json_output) ==
+        caors::serialization::errc::missing_type);
 
   caors::serialization::context context{};
   context.type_context = &type_context;

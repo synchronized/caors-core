@@ -4,9 +4,11 @@
 #pragma once
 
 #include "caors/meta.h"
+#include "caors/meta/error.h"
 #include "caors/object/serialization.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
+#include "caors/serialization/error.h"
 #include "caors/traits/type_name.h"
 
 #include <catch2/catch_all.hpp>
@@ -354,21 +356,21 @@ struct object_ptr_resolver_data {
 };
 
 [[nodiscard]] inline bool reflection_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_field ||
-         result.value() == caors::errc::duplicate_method;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_field ||
+         result == caors::meta::registration_errc::duplicate_method;
 }
 
 [[nodiscard]] inline bool serialization_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_component ||
-         result.value() == caors::errc::duplicate_id;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_component ||
+         result == caors::meta::registration_errc::duplicate_id;
 }
 
 [[nodiscard]] inline bool registration_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_id;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 [[nodiscard]] inline bool type_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_id;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 template <typename T, typename Member>
@@ -666,7 +668,7 @@ public:
 
   [[nodiscard]] caors::error begin_field(const caors::serialization::field_schema& field) override {
     if (field.field_id == 0) {
-      return {caors::error_domain::serialization, caors::errc::invalid_field};
+      return {caors::serialization::errc::invalid_field};
     }
 
     last_field_id = field.field_id;

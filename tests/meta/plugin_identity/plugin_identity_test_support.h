@@ -4,6 +4,8 @@
 #ifndef CAORS_TESTS_META_PLUGIN_IDENTITY_TEST_SUPPORT_H_
 #define CAORS_TESTS_META_PLUGIN_IDENTITY_TEST_SUPPORT_H_
 
+#include "caors/base/error.h"
+
 #include <cstdint>
 
 namespace caors::tests::plugin_identity {
@@ -17,7 +19,7 @@ struct consistent_plugin_type final {
 };
 
 using type_id_fn = std::uint64_t (*)() noexcept;
-using register_type_fn = int (*)() noexcept;
+using register_type_fn = void (*)(caors::error*) noexcept;
 using capability_key_fn = std::uint64_t (*)() noexcept;
 
 struct conflicting_static_capability final {

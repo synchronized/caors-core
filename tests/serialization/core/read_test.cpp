@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include "caors/memory/tracking.h"
@@ -139,7 +140,7 @@ void require_schema_partial_actor_metadata() {
 migrate_schema_policy_actor(const caors::serialization::schema_migration_request& request,
                             caors::variant& value, void*) {
   if (request.source_version != 1 || request.target_version != 2) {
-    return {caors::error_domain::serialization, caors::errc::unsupported};
+    return {caors::serialization::errc::unsupported};
   }
 
   caors::variant::object_type* members = value.try_mutable_object();
@@ -237,7 +238,7 @@ TEST_CASE("serialization - schema json reader releases partial DOM on the contex
 
   const caors::error result = caors::read_json_from(context, actor, R"({"id":8,"items":[1,2,)");
 
-  REQUIRE(result.value() == caors::errc::invalid_argument);
+  REQUIRE(result == caors::serialization::errc::invalid_argument);
   CHECK(actor.id == 7);
   CHECK(tracking.statistics().allocation_count > 0);
   CHECK(tracking.statistics().bytes_in_use == 0);
@@ -262,7 +263,7 @@ TEST_CASE("serialization - json text reader applies duplicate key policy", "[ser
       rejected, R"({"id":1,"id":2,"health":3.5,"active":true,"name":"Ada"})", options);
 
   REQUIRE(result.failed());
-  CHECK(result.value() == caors::errc::duplicate_name);
+  CHECK(result == caors::serialization::errc::duplicate_name);
 }
 
 TEST_CASE("serialization - rejects invalid char and enum values", "[serialization]") {
@@ -273,13 +274,13 @@ TEST_CASE("serialization - rejects invalid char and enum values", "[serializatio
   const caors::error invalid_char =
       caors::read_json_from(actor, R"({"code":"AB","color":1,"state":-1})");
   REQUIRE(invalid_char.failed());
-  CHECK(invalid_char.domain() == caors::error_domain::serialization);
+  CHECK(invalid_char.code().category() == caors::serialization::error_category());
 
   const caors::error invalid_enum =
       caors::read_json_from(actor, R"({"code":"A","color":300,"state":-1})");
   REQUIRE(invalid_enum.failed());
-  CHECK(invalid_enum.domain() == caors::error_domain::serialization);
-  CHECK(invalid_enum.value() == caors::errc::invalid_argument);
+  CHECK(invalid_enum.code().category() == caors::serialization::error_category());
+  CHECK(invalid_enum == caors::serialization::errc::invalid_argument);
 }
 
 // 原测试文件：serialization_read_rejects_invalid_json_test.cpp
@@ -293,8 +294,8 @@ TEST_CASE("serialization - rejects invalid json", "[serialization]") {
       caors::serialization::parse_json(R"({"id":1,})");
 
   CHECK(parsed.failed());
-  CHECK(parsed.error().domain() == caors::error_domain::serialization);
-  CHECK(parsed.error().value() == caors::errc::invalid_argument);
+  CHECK(parsed.error().code().category() == caors::serialization::error_category());
+  CHECK(parsed.error() == caors::serialization::errc::invalid_argument);
 }
 
 TEST_CASE("serialization - json parser applies parser side options", "[serialization]") {
@@ -315,14 +316,14 @@ TEST_CASE("serialization - json parser applies parser side options", "[serializa
   caors::serialization::variant_result too_deep =
       caors::serialization::parse_json(R"([[1]])", options);
   REQUIRE(too_deep.failed());
-  CHECK(too_deep.error().value() == caors::errc::recursion_limit);
+  CHECK(too_deep.error() == caors::serialization::errc::recursion_limit);
 
   options = {};
   options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::reject;
   caors::serialization::variant_result duplicate =
       caors::serialization::parse_json(R"({"id":1,"id":2})", options);
   REQUIRE(duplicate.failed());
-  CHECK(duplicate.error().value() == caors::errc::duplicate_name);
+  CHECK(duplicate.error() == caors::serialization::errc::duplicate_name);
 
   options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::use_last;
   duplicate = caors::serialization::parse_json(R"({"id":1,"id":2})", options);
@@ -352,7 +353,7 @@ TEST_CASE("serialization - json parser decodes unicode escapes as utf8", "[seria
   const caors::serialization::variant_result invalid =
       caors::serialization::parse_json(R"({"text":"\ud83d"})");
   REQUIRE(invalid.failed());
-  CHECK(invalid.error().value() == caors::errc::invalid_argument);
+  CHECK(invalid.error() == caors::serialization::errc::invalid_argument);
 }
 
 TEST_CASE("serialization - config validation uses builtin property schema", "[serialization]") {
@@ -578,8 +579,8 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
       context_v3, missing_required, caors::variant::object(std::move(missing_required_members)));
 
   CHECK(missing_required_result.failed());
-  CHECK(missing_required_result.domain() == caors::error_domain::serialization);
-  CHECK(missing_required_result.value() == caors::errc::not_found);
+  CHECK(missing_required_result.code().category() == caors::serialization::error_category());
+  CHECK(missing_required_result == caors::serialization::errc::not_found);
 }
 
 // 原测试文件：serialization_reader_variant_reader_applies_required_optional_and_skipped_policies_test.cpp
@@ -733,8 +734,8 @@ TEST_CASE("serialization - schema policies support legacy fields and unknown mem
   reject_context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
   const caors::error rejected_status = caors::read_value_from(reject_context, rejected, value);
   REQUIRE(rejected_status.failed());
-  CHECK(rejected_status.domain() == caors::error_domain::serialization);
-  CHECK(rejected_status.value() == caors::errc::invalid_field);
+  CHECK(rejected_status.code().category() == caors::serialization::error_category());
+  CHECK(rejected_status == caors::serialization::errc::invalid_field);
 
   schema_policy_actor preserved{};
   caors::variant::object_type preserved_unknown_fields;
@@ -873,8 +874,8 @@ TEST_CASE("serialization - schema unknown field rejection checks nested objects"
       caors::read_value_from(context, actor, caors::variant::object(std::move(members)));
 
   REQUIRE(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::invalid_field);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::invalid_field);
 }
 
 TEST_CASE("serialization - json reader accepts legacy field names", "[serialization]") {
@@ -1029,8 +1030,8 @@ TEST_CASE("serialization - variant reader reports missing fields", "[serializati
   const caors::error result = caors::read_value_from(actor, caors::variant::object({}));
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::not_found);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::not_found);
 }
 
 // 原测试文件：serialization_reader_variant_reader_reports_missing_required_fields_test.cpp
@@ -1062,6 +1063,6 @@ TEST_CASE("serialization - variant reader reports missing required fields", "[se
   const caors::error result = caors::read_value_from(actor, caors::variant::object({}));
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::not_found);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::not_found);
 }

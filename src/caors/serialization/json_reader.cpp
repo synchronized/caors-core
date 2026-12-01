@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/json_reader.h"
+#include "caors/serialization/error.h"
 
 #include "detail/polymorphic.h"
 #include "detail/utf8.h"
@@ -15,7 +16,7 @@
 namespace caors::serialization {
 namespace {
 
-[[nodiscard]] error invalid_json() { return {error_domain::serialization, errc::invalid_argument}; }
+[[nodiscard]] error invalid_json() { return {errc::invalid_argument}; }
 
 [[nodiscard]] core::string_name serialized_field_name(const field_schema& field) noexcept {
   return field.serialized_name.empty() ? field.field_name : field.serialized_name;
@@ -145,7 +146,7 @@ public:
     switch (peek()) {
     case '{':
       if (at_container_depth_limit(depth)) {
-        return {error_domain::serialization, errc::recursion_limit};
+        return {errc::recursion_limit};
       }
       if (const error status = skip_object(depth + 1U); status) {
         return status;
@@ -153,7 +154,7 @@ public:
       break;
     case '[':
       if (at_container_depth_limit(depth)) {
-        return {error_domain::serialization, errc::recursion_limit};
+        return {errc::recursion_limit};
       }
       if (const error status = skip_array(depth + 1U); status) {
         return status;
@@ -628,7 +629,7 @@ error json_reader::begin_field(const field_schema& field) {
     }
   }
 
-  return {error_domain::serialization, errc::not_found};
+  return {errc::not_found};
 }
 
 error json_reader::begin_array(std::size_t& size) {
@@ -762,7 +763,7 @@ error json_reader::read_bool(bool& value) {
     return {};
   }
 
-  return {error_domain::serialization, errc::unsupported};
+  return {errc::unsupported};
 }
 
 error json_reader::read_i64(std::int64_t& value) {
@@ -778,11 +779,11 @@ error json_reader::read_i64(std::int64_t& value) {
     return status;
   }
   if (floating) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
-  return ec == std::errc{} ? error{} : error{error_domain::serialization, errc::unsupported};
+  return ec == std::errc{} ? error{} : error{errc::unsupported};
 }
 
 error json_reader::read_u64(std::uint64_t& value) {
@@ -798,11 +799,11 @@ error json_reader::read_u64(std::uint64_t& value) {
     return status;
   }
   if (floating || (!number.empty() && number.front() == '-')) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
-  return ec == std::errc{} ? error{} : error{error_domain::serialization, errc::unsupported};
+  return ec == std::errc{} ? error{} : error{errc::unsupported};
 }
 
 error json_reader::read_f64(double& value) {
@@ -823,7 +824,7 @@ error json_reader::read_f64(double& value) {
   const char* const end = begin + number.size();
   const auto [parsed_end, ec] = std::from_chars(begin, end, value);
   if (ec != std::errc{} || parsed_end != end || !std::isfinite(value)) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   return {};
@@ -894,13 +895,13 @@ error json_reader::read_polymorphic_type_guid(const serialization::context& cont
 
     const std::optional<guid> parsed = guid::parse(std::string_view{text.data(), text.size()});
     if (!parsed.has_value()) {
-      return {error_domain::serialization, errc::invalid_type};
+      return {errc::invalid_type};
     }
     value = type_guid{*parsed};
-    return value ? error{} : error{error_domain::serialization, errc::invalid_type};
+    return value ? error{} : error{errc::invalid_type};
   }
 
-  return {error_domain::serialization, errc::not_found};
+  return {errc::not_found};
 }
 
 error json_reader::begin_polymorphic_value(const serialization::context& context) {
@@ -924,7 +925,7 @@ error json_reader::begin_polymorphic_value(const serialization::context& context
     }
   }
 
-  return {error_domain::serialization, errc::not_found};
+  return {errc::not_found};
 }
 
 error json_reader::end_polymorphic_value() {
@@ -1032,7 +1033,7 @@ error json_reader::scan_object(json_span span, vector<object_member>& members,
             member.value = json_span{value.begin, value.end, value.valid};
             return {};
           case json_duplicate_key_policy::reject:
-            return {error_domain::serialization, errc::duplicate_name};
+            return {errc::duplicate_name};
           }
           break;
         }

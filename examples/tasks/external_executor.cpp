@@ -14,7 +14,7 @@ public:
   caors::error post(caors::tasks::task next) override {
     std::lock_guard lock{mutex_};
     if (closed_) {
-      return {caors::error_domain::core, caors::errc::frozen};
+      return {caors::errc::frozen};
     }
     tasks_.push_back(std::move(next));
     return {};

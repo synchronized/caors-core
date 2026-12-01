@@ -17,8 +17,7 @@ TEST_CASE("tasks - inline executor runs submitted task immediately", "[tasks]") 
 TEST_CASE("tasks - inline executor reports empty task", "[tasks]") {
   caors::tasks::executor executor = caors::tasks::inline_executor();
 
-  CHECK(executor.post(caors::tasks::task{}) ==
-        caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  CHECK(executor.post(caors::tasks::task{}) == caors::error{caors::errc::invalid_argument});
 }
 
 TEST_CASE("tasks - executor interfaces are available from module namespace", "[tasks]") {

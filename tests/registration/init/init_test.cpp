@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/meta/error.h"
 #include "caors/registration.h"
 
 #include <catch2/catch_all.hpp>
@@ -14,10 +15,6 @@ struct macro_actor {};
 
 struct late_actor {};
 
-[[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {
-  return {caors::error_domain::meta, code};
-}
-
 } // namespace
 
 CAORS_META_REGISTRATION(register_init_macro_actor) {
@@ -27,7 +24,7 @@ CAORS_META_REGISTRATION(register_init_macro_actor) {
     return status;
   }
   const caors::meta::type type = caors::meta::find<macro_actor>();
-  return type.valid() ? caors::error{} : meta_error(caors::errc::invalid_type);
+  return type.valid() ? caors::error{} : caors::meta::registration_errc::invalid_type;
 }
 
 TEST_CASE("registration - meta registry init runs registrations without becoming read only",

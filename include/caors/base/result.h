@@ -4,7 +4,7 @@
 #ifndef CAORS_BASE_RESULT_H_
 #define CAORS_BASE_RESULT_H_
 
-#include "caors/error.h"
+#include "caors/base/error.h"
 
 #include <memory>
 #include <type_traits>

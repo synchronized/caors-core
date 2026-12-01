@@ -12,6 +12,7 @@
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/value.h"
+#include "caors/serialization/error.h"
 
 #include <optional>
 #include <string>
@@ -57,7 +58,7 @@ inline void append_reason(config_validation_result& result, core::string_name fi
   core::string reason = make_config_validation_reason(resource);
   reason.assign(text.begin(), text.end());
   result.diagnostics.push_back({field, std::move(reason)});
-  result.status = {error_domain::serialization, errc::invalid_argument};
+  result.status = {errc::invalid_argument};
 }
 
 [[nodiscard]] inline std::optional<double>
@@ -211,7 +212,7 @@ inline void validate_config_field(config_validation_result& result, const meta::
     reason.assign("配置字段无法读取：");
     append_field_name(reason, field.name());
     result.diagnostics.push_back({field.name(), std::move(reason)});
-    result.status = {error_domain::serialization, errc::invalid_argument};
+    result.status = {errc::invalid_argument};
     return;
   }
 
@@ -224,7 +225,7 @@ inline void validate_config_field(config_validation_result& result, const meta::
     reason.assign(required ? "配置字段缺少有效值：" : "配置字段不能为空：");
     append_field_name(reason, field.name());
     result.diagnostics.push_back({field.name(), std::move(reason)});
-    result.status = {error_domain::serialization, errc::invalid_argument};
+    result.status = {errc::invalid_argument};
   }
 
   const std::optional<double> min = schema_number(schema.range_min_value());
@@ -238,7 +239,7 @@ inline void validate_config_field(config_validation_result& result, const meta::
       reason.assign("配置字段超出范围：");
       append_field_name(reason, field.name());
       result.diagnostics.push_back({field.name(), std::move(reason)});
-      result.status = {error_domain::serialization, errc::invalid_argument};
+      result.status = {errc::invalid_argument};
     }
   }
 
@@ -248,7 +249,7 @@ inline void validate_config_field(config_validation_result& result, const meta::
     reason.assign("配置字段不是允许值：");
     append_field_name(reason, field.name());
     result.diagnostics.push_back({field.name(), std::move(reason)});
-    result.status = {error_domain::serialization, errc::invalid_argument};
+    result.status = {errc::invalid_argument};
   }
 }
 
@@ -260,14 +261,12 @@ inline error apply_config_default_field(const meta::property& field, void* objec
 
   const std::optional<meta::value> runtime_value = metadata_to_runtime_value(*default_value);
   if (!runtime_value.has_value()) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   meta::instance instance{
       meta::detail::any_ref_access::from_erased(field.get_owner_type(), object, true)};
-  return field.try_set_value(instance, *runtime_value)
-             ? error{}
-             : error{error_domain::serialization, errc::invalid_field};
+  return field.try_set_value(instance, *runtime_value) ? error{} : error{errc::invalid_field};
 }
 
 } // namespace detail
@@ -278,18 +277,18 @@ template <typename T>
                                           memory_resource* = nullptr) {
   const meta::type meta_type = meta::find<T>(type_context);
   if (!meta_type.registered()) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   const meta::type reflected = meta::find(type_context, meta_type.id());
   if (!reflected) {
-    return {error_domain::serialization, errc::not_found};
+    return {errc::not_found};
   }
 
   for (std::size_t index = 0; index < reflected.property_count(); ++index) {
     const meta::property field = reflected.property_at(index);
     if (!field) {
-      return {error_domain::serialization, errc::invalid_field};
+      return {errc::invalid_field};
     }
 
     const error status = detail::apply_config_default_field(field, &object);
@@ -314,20 +313,20 @@ template <typename T>
   config_validation_result result{result_resource};
   const meta::type meta_type = meta::find<T>(type_context);
   if (!meta_type.registered()) {
-    result.status = {error_domain::serialization, errc::missing_type};
+    result.status = {errc::missing_type};
     return result;
   }
 
   const meta::type reflected = meta::find(type_context, meta_type.id());
   if (!reflected) {
-    result.status = {error_domain::serialization, errc::not_found};
+    result.status = {errc::not_found};
     return result;
   }
 
   for (std::size_t index = 0; index < reflected.property_count(); ++index) {
     const meta::property field = reflected.property_at(index);
     if (!field) {
-      result.status = {error_domain::serialization, errc::invalid_field};
+      result.status = {errc::invalid_field};
       return result;
     }
 

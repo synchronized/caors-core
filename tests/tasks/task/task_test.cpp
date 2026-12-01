@@ -21,16 +21,15 @@ TEST_CASE("tasks - task runs move only callable", "[tasks]") {
 }
 
 TEST_CASE("tasks - task returns callable error", "[tasks]") {
-  caors::tasks::task current{
-      [] { return caors::error{caors::error_domain::core, caors::errc::unsupported}; }};
+  caors::tasks::task current{[] { return caors::error{caors::errc::unsupported}; }};
 
-  CHECK(current.run() == caors::error{caors::error_domain::core, caors::errc::unsupported});
+  CHECK(current.run() == caors::error{caors::errc::unsupported});
 }
 
 TEST_CASE("tasks - empty task reports invalid argument", "[tasks]") {
   caors::tasks::task current;
 
-  CHECK(current.run() == caors::error{caors::error_domain::core, caors::errc::invalid_argument});
+  CHECK(current.run() == caors::error{caors::errc::invalid_argument});
 }
 
 TEST_CASE("tasks - task uses configured memory resource", "[tasks]") {

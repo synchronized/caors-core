@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 
 #include "caors/meta/property.h"
@@ -13,27 +14,27 @@ namespace caors::serialization::detail {
 error deserialize(const serialization::context& context, const meta::type& type, void* object,
                   reader& reader) {
   if (!type.valid()) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
 
   if (object == nullptr) {
-    return {error_domain::serialization, errc::invalid_argument};
+    return {errc::invalid_argument};
   }
 
   const serialization::schema_view schema_view =
       type.get_capability<serialization::schema_capability>();
   const serialization::type_schema* schema = schema_view.raw();
   if (schema == nullptr) {
-    return {error_domain::serialization, errc::missing_type};
+    return {errc::missing_type};
   }
 
   if (!schema_view.valid()) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
   const serialization::detail::type_runtime_schema* runtime =
       serialization::detail::runtime_schema(*schema);
   if (runtime == nullptr || runtime->fields.size() != schema->fields.size()) {
-    return {error_domain::serialization, errc::invalid_type};
+    return {errc::invalid_type};
   }
 
   error status = reader.begin_object(*schema);
@@ -48,7 +49,7 @@ error deserialize(const serialization::context& context, const meta::type& type,
     }
 
     if (!runtime_field.valid()) {
-      return {error_domain::serialization, errc::not_found};
+      return {errc::not_found};
     }
 
     serialization::context nested_context{};

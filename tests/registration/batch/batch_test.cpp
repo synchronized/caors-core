@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/error.h"
 #include "caors/registration.h"
 
 #if defined(CAORS_OBJECT_FACTORY_H_) || defined(CAORS_OBJECT_REGISTRY_H_)
@@ -127,7 +128,7 @@ TEST_CASE("registration batch - stops at first failed item and records diagnosti
 
   const caors::error status = batch.commit();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_id);
+  CHECK(status == caors::meta::registration_errc::duplicate_id);
 
   const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
@@ -158,7 +159,7 @@ TEST_CASE("registration batch - records enum item failure and stops following it
 
   const caors::error status = batch.commit();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_name);
+  CHECK(status == caors::meta::registration_errc::duplicate_name);
 
   const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
@@ -212,7 +213,7 @@ TEST_CASE("registration batch - keeps prior commits when a later item fails", "[
 
   const caors::error status = batch.commit();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_id);
+  CHECK(status == caors::meta::registration_errc::duplicate_id);
 
   const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
@@ -241,7 +242,7 @@ TEST_CASE("registration batch - validate_all catches batch-local duplicates with
 
   const caors::error status = batch.validate_all();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_name);
+  CHECK(status == caors::meta::registration_errc::duplicate_name);
   CHECK(batch.failed_index() == 1);
   CHECK(batch.failed_kind() == caors::registration::batch_item_kind::type);
   CHECK_FALSE(caors::meta::find<batch_validate_duplicate_first_type>());
@@ -261,7 +262,7 @@ TEST_CASE("registration batch - validate_all catches registry conflicts before p
 
   const caors::error status = batch.validate_all();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_id);
+  CHECK(status == caors::meta::registration_errc::duplicate_id);
   CHECK(batch.failed_index() == 1);
   CHECK_FALSE(caors::meta::find<batch_validate_after_existing_type>());
 }

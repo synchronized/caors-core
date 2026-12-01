@@ -35,20 +35,17 @@ CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_b_type_id() noexcept {
       .value();
 }
 
-CAORS_TEST_PLUGIN_EXPORT int caors_test_plugin_b_register_type() noexcept {
-  const caors::error status =
-      caors::registration::type_<caors::tests::plugin_identity::shared_plugin_type>(
-          "caors.test.plugin_identity.shared")
-          .commit();
-  return static_cast<int>(status.value());
+CAORS_TEST_PLUGIN_EXPORT void caors_test_plugin_b_register_type(caors::error* status) noexcept {
+  *status = caors::registration::type_<caors::tests::plugin_identity::shared_plugin_type>(
+                "caors.test.plugin_identity.shared")
+                .commit();
 }
 
-CAORS_TEST_PLUGIN_EXPORT int caors_test_plugin_b_register_consistent_type() noexcept {
-  const caors::error status =
-      caors::registration::type_<caors::tests::plugin_identity::consistent_plugin_type>(
-          "caors.test.plugin_identity.consistent")
-          .commit();
-  return static_cast<int>(status.value());
+CAORS_TEST_PLUGIN_EXPORT void
+caors_test_plugin_b_register_consistent_type(caors::error* status) noexcept {
+  *status = caors::registration::type_<caors::tests::plugin_identity::consistent_plugin_type>(
+                "caors.test.plugin_identity.consistent")
+                .commit();
 }
 
 CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_b_capability_key() noexcept {

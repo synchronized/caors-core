@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/meta/error.h"
 #include "serialization_test_support.h"
 
 #include "caors/memory.h"
@@ -41,7 +42,7 @@ constexpr caors::type_guid factory_player_guid{caors::guid::from_bytes(
                             0x5c, 0xb7, 0x21, 0x02})};
 
 [[nodiscard]] inline bool type_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_id;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 inline void* construct_factory_player(caors::memory_resource* resource) {

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/messagepack.h"
+#include "caors/serialization/error.h"
 
 #include "caors/core/string_name.h"
 #include "caors/memory/stack.h"
@@ -22,13 +23,9 @@
 namespace caors::serialization {
 namespace {
 
-constexpr error invalid_messagepack() noexcept {
-  return {error_domain::serialization, errc::invalid_argument};
-}
+error invalid_messagepack() noexcept { return {errc::invalid_argument}; }
 
-constexpr error unsupported_messagepack() noexcept {
-  return {error_domain::serialization, errc::unsupported};
-}
+error unsupported_messagepack() noexcept { return {errc::unsupported}; }
 
 void append_byte(byte_buffer& output, std::uint8_t value) {
   output.push_back(static_cast<std::byte>(value));
@@ -251,7 +248,7 @@ private:
 
   [[nodiscard]] variant_result parse_array(std::size_t size, std::uint32_t depth) {
     if (!valid_depth(depth)) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
+      return caors::unexpected{caors::error{errc::recursion_limit}};
     }
     if (!valid_container_size(size)) {
       return caors::unexpected{invalid_messagepack()};
@@ -270,7 +267,7 @@ private:
 
   [[nodiscard]] variant_result parse_map(std::size_t size, std::uint32_t depth) {
     if (!valid_depth(depth)) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
+      return caors::unexpected{caors::error{errc::recursion_limit}};
     }
     if (!valid_container_size(size)) {
       return caors::unexpected{invalid_messagepack()};

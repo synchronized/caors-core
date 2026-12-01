@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_builtin_string_view_codec_built_in_codecs_reject_string_view_deserialization_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 #include <string_view>
@@ -25,8 +26,8 @@ TEST_CASE("serialization - built in codecs reject string view deserialization", 
   const caors::error result = caors::read_json_from(actor, R"({"name":"Ada"})");
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::unsupported);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::unsupported);
   CHECK(actor.name == "original");
 }
 

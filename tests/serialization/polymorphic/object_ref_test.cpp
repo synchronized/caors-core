@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_object_ref_polymorphic_polymorphic_object_refs_reject_unrelated_dynamic_types_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_object_ref_polymorphic_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -43,7 +44,7 @@ TEST_CASE("serialization - polymorphic object refs reject unrelated dynamic type
       caors::read_value_from(decoded, caors::variant::object(std::move(holder_fields)));
 
   CHECK(status.failed());
-  CHECK(status.value() == caors::errc::invalid_type);
+  CHECK(status == caors::serialization::errc::invalid_type);
   CHECK(decoded.owner == nullptr);
 }
 

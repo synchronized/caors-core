@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/codec.h"
+#include "caors/serialization/error.h"
 
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/type.h"
@@ -36,11 +37,11 @@ decode_requirement codec_capability::requirement() const noexcept {
 error codec_view::write(const serialization::context& context, writer& writer) const {
   const meta::detail::layer_call_guard guard{meta::detail::type_access::layer_of(raw_type())};
   if (!guard) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
   const codec_ops* operations = ops();
   if (operations == nullptr) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   const any_ref data = source();
@@ -51,26 +52,26 @@ error codec_view::write(const serialization::context& context, writer& writer) c
   if (operations->write != nullptr) {
     any copied = data.to_any();
     if (!copied.valid()) {
-      return {error_domain::serialization, errc::unsupported};
+      return {errc::unsupported};
     }
 
     return operations->write(context, writer, copied);
   }
 
-  return {error_domain::serialization, errc::unsupported};
+  return {errc::unsupported};
 }
 
 error codec_view::read(const serialization::context& context, reader& reader) const {
   const meta::detail::layer_call_guard guard{meta::detail::type_access::layer_of(raw_type())};
   if (!guard) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
   const codec_ops* operations = ops();
   if (!writable() || operations == nullptr || operations->read == nullptr) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
   if (!context.satisfies(operations->requirement)) {
-    return {error_domain::serialization, errc::unsupported};
+    return {errc::unsupported};
   }
 
   return operations->read(context, reader, source());
@@ -79,11 +80,11 @@ error codec_view::read(const serialization::context& context, reader& reader) co
 variant_result codec_view::make_value(const serialization::context& context) const {
   const meta::detail::layer_call_guard guard{meta::detail::type_access::layer_of(raw_type())};
   if (!guard) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
   const codec_ops* operations = ops();
   if (operations == nullptr) {
-    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+    return caors::unexpected{caors::error{errc::unsupported}};
   }
 
   const any_ref data = source();
@@ -94,13 +95,13 @@ variant_result codec_view::make_value(const serialization::context& context) con
   if (operations->make_value != nullptr) {
     any copied = data.to_any();
     if (!copied.valid()) {
-      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+      return caors::unexpected{caors::error{errc::unsupported}};
     }
 
     return operations->make_value(context, copied);
   }
 
-  return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
+  return caors::unexpected{caors::error{errc::unsupported}};
 }
 
 codec_capability find_codec(meta::type type) { return codec_capability{type}; }

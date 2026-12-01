@@ -5,13 +5,13 @@
 #define CAORS_SERIALIZATION_TYPES_H_
 
 #include "caors/core/containers.h"
-#include "caors/error.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/variant.h"
 #include "caors/result.h"
 #include "caors/serialization/codec_ops.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/external_ref.h"
 #include "caors/serialization/type_schema.h"
 
@@ -400,7 +400,7 @@ struct context {
   /** @brief 创建下一层嵌套上下文，失败时不修改输出参数。 */
   [[nodiscard]] error enter_nested_value(context& nested) const noexcept {
     if (at_depth_limit()) {
-      return {error_domain::serialization, errc::recursion_limit};
+      return {errc::recursion_limit};
     }
 
     nested = *this;

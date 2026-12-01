@@ -373,7 +373,7 @@ caors::meta::type inner_type = outer_type.find_nested("inner");
 
 `nested_count()` / `nested_name_at(index)` / `nested_at(index)` 用于遍历本类型声明的 nested 列表；
 `find_nested(name)` 按 owner 内部使用的短名查询。nested 目标必须已经注册，否则提交返回
-`errc::missing_type`。nested 关系不会把 owner 和 nested 类型合并成同一个生命周期单元，也不会隐式注册
+`meta::registration_errc::missing_type`。nested 关系不会把 owner 和 nested 类型合并成同一个生命周期单元，也不会隐式注册
 nested 类型。
 
 如果类型需要在运行期由序列化层创建，可以注册资源感知 factory：
@@ -496,10 +496,10 @@ static capability 依赖模板特化可见性。用户类型及其 `codec_traits
 显式注册后，registry 中的 `type_record` 复制这些固有字段，并增加属性、方法和动态扩展详情。
 静态名称和稳定 GUID 统一由 `traits::type_identity<T>` 提供；默认名称兼容
 `traits::type_name<T>`，object 模块将 `object_type_name/static_type_guid` 适配到同一入口。
-显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `errc::inconsistent_type`，不会发布部分记录。
+显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `meta::registration_errc::inconsistent_type`，不会发布部分记录。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义、builtin 分支和
-静态 capability；模型不同返回 `errc::inconsistent_type_model`，一致模型保持
-`errc::duplicate_id` 语义。
+静态 capability；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
+`meta::registration_errc::duplicate_id` 语义。
 普通用户通过 `meta::type`、`meta::resolve<T>()`
 和 `meta::type::get_capability<T>()` 查询公开能力；需要实现自定义 facade、序列化桥接、编辑器适配或
 性能敏感路径时，可以使用高级扩展入口 `get_raw_ops<T>()` 查询 raw ops 函数表。
@@ -706,7 +706,7 @@ CAORS_META_REGISTRATION(register_actor_meta) {
 
 如果应用希望进入只读查询阶段，可以显式调用 `meta::freeze_registry()` 或
 `meta::get_registry().freeze()`。`freeze()` 会执行尚未运行的延迟注册函数、校验 registry，然后冻结
-primary 写入层；之后直接向 primary 提交类型、枚举、metadata 或 capability data 会返回 `errc::frozen`。
+primary 写入层；之后直接向 primary 提交类型、枚举、metadata 或 capability data 会返回 `meta::registration_errc::frozen`。
 `registry::create_layer()`、`publish_layer()` 和 `detach_layer()` 仍可用于插件或模块热加载场景；已发布 layer
 按各自生命周期参与 snapshot 查询，detach 后从新 snapshot 中移除。
 
@@ -732,14 +732,14 @@ registry 的长期内存按 layer 隔离。`registry_options::internal_resource`
 - `type_name -> type_id`：名称查询索引，可选。
 - `type_guid -> type_id`：稳定身份查询索引，可选。
 
-注册失败会返回 `caors::error`，`domain()` 为 `error_domain::meta`，`value()` 为明确的通用错误码：
+注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 
-- `errc::invalid_type`：类型描述无效。
-- `errc::duplicate_id`：同一个运行期类型记录已注册。
-- `errc::duplicate_name`：同一个名称已注册。
-- `errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
-- `errc::missing_parent`：父类型未注册。
-- `errc::missing_type`：nested 类型或其它被引用类型未注册。
+- `meta::registration_errc::invalid_type`：类型描述无效。
+- `meta::registration_errc::duplicate_id`：同一个运行期类型记录已注册。
+- `meta::registration_errc::duplicate_name`：同一个名称已注册。
+- `meta::registration_errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
+- `meta::registration_errc::missing_parent`：父类型未注册。
+- `meta::registration_errc::missing_type`：nested 类型或其它被引用类型未注册。
 
 业务代码使用 registration builder 注册类型数据和模块扩展：
 
@@ -914,7 +914,7 @@ caors::meta::enum_value hidden = values.find_value("hidden");
 
 枚举项按注册顺序保存，通过 `meta::enum_capability` 查询：
 `values.value_count()`、`values.value_at(index)`、`values.find_value(name)` 或
-`values.find_value(enum_value)`。重复枚举项名称返回 `errc::duplicate_name`；重复数值允许作为别名，
+`values.find_value(enum_value)`。重复枚举项名称返回 `meta::registration_errc::duplicate_name`；重复数值允许作为别名，
 按数值查询时返回第一条注册项。`meta::type` 本身不暴露枚举专用 API，具体类型级行为统一走
 `get_capability<Capability>()`。
 

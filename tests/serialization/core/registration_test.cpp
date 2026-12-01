@@ -3,6 +3,8 @@
 
 // 原测试文件：serialization_registration_type_builder_can_attach_to_explicit_meta_type_test.cpp
 
+#include "caors/meta/error.h"
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 namespace {
@@ -79,8 +81,8 @@ TEST_CASE("serialization - rejects weak pointer deserialization", "[serializatio
   const caors::error result = caors::read_json_from(actor, R"({"value":7})");
 
   REQUIRE(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::unsupported);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::unsupported);
   CHECK(actor.value.expired());
 }
 
@@ -100,8 +102,8 @@ TEST_CASE("serialization - reports missing configured reflection field", "[seria
           .commit();
 
   CHECK(status.failed());
-  CHECK(status.domain() == caors::error_domain::serialization);
-  CHECK(status.value() == caors::errc::not_found);
+  CHECK(status.code().category() == caors::serialization::error_category());
+  CHECK(status == caors::serialization::errc::not_found);
 }
 
 // 原测试文件：serialization_registration_error_reports_missing_serialization_metadata_test.cpp
@@ -122,8 +124,8 @@ TEST_CASE("serialization - reports missing serialization metadata", "[serializat
       caors::serialization::to_text(actor);
 
   REQUIRE(result.failed());
-  CHECK(result.error().domain() == caors::error_domain::serialization);
-  CHECK(result.error().value() == caors::errc::missing_type);
+  CHECK(result.error().code().category() == caors::serialization::error_category());
+  CHECK(result.error() == caors::serialization::errc::missing_type);
   CHECK_THROWS_AS(result.value(), std::bad_variant_access);
 }
 
@@ -146,8 +148,8 @@ TEST_CASE("serialization - reports unsupported reflected field kind", "[serializ
       caors::serialization::to_text(actor);
 
   REQUIRE(result.failed());
-  CHECK(result.error().domain() == caors::error_domain::serialization);
-  CHECK(result.error().value() == caors::errc::unsupported);
+  CHECK(result.error().code().category() == caors::serialization::error_category());
+  CHECK(result.error() == caors::serialization::errc::unsupported);
 }
 
 // 原测试文件：serialization_registration_error_reports_unsupported_weak_pointer_fields_test.cpp
@@ -170,8 +172,8 @@ TEST_CASE("serialization - reports unsupported weak pointer fields", "[serializa
       caors::serialization::to_text(actor);
 
   REQUIRE(result.failed());
-  CHECK(result.error().domain() == caors::error_domain::serialization);
-  CHECK(result.error().value() == caors::errc::unsupported);
+  CHECK(result.error().code().category() == caors::serialization::error_category());
+  CHECK(result.error() == caors::serialization::errc::unsupported);
 }
 
 // 原测试文件：serialization_registration_explicit_registration_reports_missing_meta_type_test.cpp
@@ -185,8 +187,8 @@ TEST_CASE("serialization - registration requires a valid named type", "[serializ
       caors::registration::type_<explicit_meta_serialization_actor>("").serialization().commit();
 
   CHECK(status.failed());
-  CHECK(status.domain() == caors::error_domain::meta);
-  CHECK(status.value() == caors::errc::invalid_argument);
+  CHECK(status.code().category() == caors::meta::error_category());
+  CHECK(status == caors::meta::registration_errc::invalid_argument);
 }
 
 // 原测试文件：serialization_registration_metadata_renames_and_skips_fields_test.cpp
@@ -246,8 +248,8 @@ TEST_CASE("serialization - registers type schema capability", "[serialization]")
           .serialization()
           .commit();
   CHECK(duplicate.failed());
-  CHECK(duplicate.domain() == caors::error_domain::meta);
-  CHECK(duplicate.value() == caors::errc::duplicate_id);
+  CHECK(duplicate.code().category() == caors::meta::error_category());
+  CHECK(duplicate == caors::meta::registration_errc::duplicate_id);
 }
 
 TEST_CASE("serialization - schema capability data coexists with type metadata", "[serialization]") {

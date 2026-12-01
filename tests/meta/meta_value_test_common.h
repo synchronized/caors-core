@@ -6,6 +6,7 @@
 #include "caors/adapters/stl.h"
 #include "caors/memory.h"
 #include "caors/meta.h"
+#include "caors/meta/error.h"
 #include "caors/meta/value/capabilities.h"
 #include "caors/registration.h"
 
@@ -86,7 +87,7 @@ struct indirect_value_holder {
 };
 
 [[nodiscard]] inline bool type_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_id;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
 }
 
 template <typename T> void require_registered_type(std::string_view name) {

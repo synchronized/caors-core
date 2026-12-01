@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/error.h"
 #include "detail/registry_state.h"
 
 #include "caors/meta/detail/pending_type_record.h"
@@ -21,7 +22,7 @@ namespace {
 
   const auto merge_candidate = [&](const detail::type_record* candidate, error result) {
     if (candidate == nullptr || !candidate->id()) {
-      conflict = {error_domain::meta, errc::invalid_type};
+      conflict = {registration_errc::invalid_type};
       return false;
     }
 
@@ -38,7 +39,7 @@ namespace {
   if (type.id()) {
     const auto position = state.types.find(type.id().value());
     if (position != state.types.end() &&
-        !merge_candidate(position->second.get(), {error_domain::meta, errc::duplicate_id})) {
+        !merge_candidate(position->second.get(), {registration_errc::duplicate_id})) {
       return std::nullopt;
     }
   }
@@ -46,7 +47,7 @@ namespace {
   if (type.name()) {
     const auto name_position = state.names.find(type.name());
     if (name_position != state.names.end() &&
-        !merge_candidate(name_position->second, {error_domain::meta, errc::duplicate_name})) {
+        !merge_candidate(name_position->second, {registration_errc::duplicate_name})) {
       return std::nullopt;
     }
   }
@@ -54,7 +55,7 @@ namespace {
   if (type.guid()) {
     const auto guid_position = state.guids.find(type.guid().value);
     if (guid_position != state.guids.end() &&
-        !merge_candidate(guid_position->second, {error_domain::meta, errc::duplicate_guid})) {
+        !merge_candidate(guid_position->second, {registration_errc::duplicate_guid})) {
       return std::nullopt;
     }
   }
@@ -68,7 +69,7 @@ namespace {
     const auto name_position = state.names.find(type.name());
     if (name_position != state.names.end() && name_position->second != nullptr &&
         name_position->second->id() == existing_id) {
-      return {error_domain::meta, errc::duplicate_name};
+      return {registration_errc::duplicate_name};
     }
   }
 
@@ -76,29 +77,29 @@ namespace {
     const auto guid_position = state.guids.find(type.guid().value);
     if (guid_position != state.guids.end() && guid_position->second != nullptr &&
         guid_position->second->id() == existing_id) {
-      return {error_domain::meta, errc::duplicate_guid};
+      return {registration_errc::duplicate_guid};
     }
   }
 
-  return {error_domain::meta, errc::invalid_type};
+  return {registration_errc::invalid_type};
 }
 
 [[nodiscard]] error merge_type_record(detail::registry_state& state, detail::type_record& stored,
                                       const detail::type_record& incoming,
                                       bool dependencies_valid) {
   if (!incoming.valid() || !incoming.id() || incoming.id() != stored.id()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   bool changed = false;
 
   if (incoming.parent_id()) {
     if (!state.types.contains(incoming.parent_id().value()) && !dependencies_valid) {
-      return {error_domain::meta, errc::missing_parent};
+      return {registration_errc::missing_parent};
     }
 
     if (stored.parent_id() && stored.parent_id() != incoming.parent_id()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     if (!stored.parent_id()) {
@@ -110,11 +111,11 @@ namespace {
   if (incoming.name()) {
     const auto name_position = state.names.find(incoming.name());
     if (name_position != state.names.end() && name_position->second != &stored) {
-      return {error_domain::meta, errc::duplicate_name};
+      return {registration_errc::duplicate_name};
     }
 
     if (stored.name() && stored.name() != incoming.name()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     if (!stored.name()) {
@@ -127,11 +128,11 @@ namespace {
   if (incoming.guid()) {
     const auto guid_position = state.guids.find(incoming.guid().value);
     if (guid_position != state.guids.end() && guid_position->second != &stored) {
-      return {error_domain::meta, errc::duplicate_guid};
+      return {registration_errc::duplicate_guid};
     }
 
     if (stored.guid() && stored.guid() != incoming.guid()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     if (!stored.guid()) {
@@ -141,41 +142,41 @@ namespace {
     }
   }
 
-  return changed ? error{} : error{error_domain::meta, errc::duplicate_id};
+  return changed ? error{} : error{registration_errc::duplicate_id};
 }
 
 [[nodiscard]] error store_new_type(detail::registry_state& state, detail::type_record&& incoming,
                                    type_id* stored_id = nullptr, bool dependencies_valid = false) {
   if (!incoming.valid() || !incoming.id()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (state.types.contains(incoming.id().value())) {
-    return {error_domain::meta, errc::duplicate_id};
+    return {registration_errc::duplicate_id};
   }
 
   if (incoming.parent_id() && !state.types.contains(incoming.parent_id().value()) &&
       !dependencies_valid) {
-    return {error_domain::meta, errc::missing_parent};
+    return {registration_errc::missing_parent};
   }
 
   for (std::size_t index = 0; index < incoming.nested_type_count(); ++index) {
     const detail::nested_type_data* nested_type = incoming.nested_type_at(index);
     if (nested_type == nullptr || !nested_type->valid()) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     if (!state.types.contains(nested_type->nested_type.value()) && !dependencies_valid) {
-      return {error_domain::meta, errc::missing_type};
+      return {registration_errc::missing_type};
     }
   }
 
   if (incoming.name() && state.names.contains(incoming.name())) {
-    return {error_domain::meta, errc::duplicate_name};
+    return {registration_errc::duplicate_name};
   }
 
   if (incoming.guid() && state.guids.contains(incoming.guid().value)) {
-    return {error_domain::meta, errc::duplicate_guid};
+    return {registration_errc::duplicate_guid};
   }
 
   incoming.rebind_resource(state.resource);
@@ -184,7 +185,7 @@ namespace {
   auto [position, inserted] = state.types.try_emplace(
       id.value(), memory::make_unique<detail::type_record>(state.resource, std::move(incoming)));
   if (!inserted) {
-    return {error_domain::meta, errc::duplicate_id};
+    return {registration_errc::duplicate_id};
   }
 
   detail::type_record* stored = position->second.get();
@@ -206,31 +207,31 @@ namespace {
 [[nodiscard]] error store_static_type_record(detail::registry_state& state,
                                              const detail::type_record& fallback) {
   if (!fallback.valid() || !fallback.id() || !fallback.value_ops().valid()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   detail::type_record* stored = detail::find_type_record(state, fallback.id());
   if (stored == nullptr) {
-    return {error_domain::meta, errc::missing_type};
+    return {registration_errc::missing_type};
   }
 
   if (stored->name() && fallback.name() && stored->name() != fallback.name()) {
-    return {error_domain::meta, errc::inconsistent_type};
+    return {registration_errc::inconsistent_type};
   }
   if (stored->guid() && fallback.guid() && stored->guid() != fallback.guid()) {
-    return {error_domain::meta, errc::inconsistent_type};
+    return {registration_errc::inconsistent_type};
   }
 
   if (!stored->name() && fallback.name()) {
     if (state.names.contains(fallback.name())) {
-      return {error_domain::meta, errc::duplicate_name};
+      return {registration_errc::duplicate_name};
     }
     stored->set_name(fallback.name());
     state.names.emplace(stored->name(), stored);
   }
   if (!stored->guid() && fallback.guid()) {
     if (state.guids.contains(fallback.guid().value)) {
-      return {error_domain::meta, errc::duplicate_guid};
+      return {registration_errc::duplicate_guid};
     }
     stored->set_guid(fallback.guid());
     state.guids.emplace(stored->guid().value, stored);
@@ -238,7 +239,7 @@ namespace {
 
   if (stored->value_ops().valid()) {
     if (!stored->static_model_matches(fallback)) {
-      return {error_domain::meta, errc::inconsistent_type_model};
+      return {registration_errc::inconsistent_type_model};
     }
 
     return {};
@@ -252,12 +253,12 @@ namespace {
                                        type_id* stored_id = nullptr,
                                        bool dependencies_valid = false) {
   if (!type.valid() || !type.id()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   std::lock_guard lock(state.mutex);
   if (state.frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
   error conflict{};
   const std::optional<type_id> existing_id = find_existing_type_id(state, type, conflict);
@@ -268,11 +269,11 @@ namespace {
   if (existing_id.has_value()) {
     detail::type_record* existing = detail::find_type_record(state, *existing_id);
     if (existing == nullptr) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
 
     const error status = merge_type_record(state, *existing, type, dependencies_valid);
-    if (status.value() == errc::invalid_type) {
+    if (status == registration_errc::invalid_type) {
       return duplicate_identity_error(state, type, *existing_id);
     }
 
@@ -291,35 +292,36 @@ namespace {
                                                  const std::type_info& cpp_type,
                                                  bool dependencies_valid) {
   if (!candidate.valid() || !candidate.id()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (state.frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
 
   if (!dependencies_valid) {
-    return {error_domain::meta, candidate.parent_id() ? errc::missing_parent : errc::missing_type};
+    return {candidate.parent_id() ? registration_errc::missing_parent
+                                  : registration_errc::missing_type};
   }
 
   if (state.types.contains(candidate.id().value())) {
     const detail::type_record* existing = detail::find_type_record(state, candidate.id());
     return existing != nullptr && !existing->static_model_matches(candidate)
-               ? error{error_domain::meta, errc::inconsistent_type_model}
-               : error{error_domain::meta, errc::duplicate_id};
+               ? error{registration_errc::inconsistent_type_model}
+               : error{registration_errc::duplicate_id};
   }
 
   const std::type_index cpp_index{cpp_type};
   if (state.cpp_types.contains(cpp_index)) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (candidate.name() && state.names.contains(candidate.name())) {
-    return {error_domain::meta, errc::duplicate_name};
+    return {registration_errc::duplicate_name};
   }
 
   if (candidate.guid() && state.guids.contains(candidate.guid().value)) {
-    return {error_domain::meta, errc::duplicate_guid};
+    return {registration_errc::duplicate_guid};
   }
 
   return {};
@@ -330,7 +332,7 @@ namespace {
 error registry::register_type(type_id id, string_name name, type_guid guid, type_id parent_id) {
   const bool dependencies_valid = !parent_id || contains(parent_id);
   if (!dependencies_valid) {
-    return {error_domain::meta, errc::missing_parent};
+    return {registration_errc::missing_parent};
   }
   return register_type_impl(*state_, detail::type_record{id, name, guid, parent_id}, nullptr,
                             dependencies_valid);
@@ -369,9 +371,9 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
     dependencies_valid = nested != nullptr && nested->valid() && contains(nested->nested_type);
   }
   if (!dependencies_valid) {
-    return {error_domain::meta, candidate.parent_id() && !contains(candidate.parent_id())
-                                    ? errc::missing_parent
-                                    : errc::missing_type};
+    return {candidate.parent_id() && !contains(candidate.parent_id())
+                ? registration_errc::missing_parent
+                : registration_errc::missing_type};
   }
 
   std::lock_guard lock(state_->mutex);
@@ -389,7 +391,7 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
 
   detail::type_record* stored = detail::find_type_record(*state_, expected_id);
   if (stored == nullptr) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   state_->cpp_types.emplace(cpp_index, stored);
@@ -400,10 +402,10 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
 error registry::ensure_static_type_record(const detail::type_record& fallback) {
   std::lock_guard lock(state_->mutex);
   if (state_->frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
   if (!fallback.valid() || !fallback.id()) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   return store_static_type_record(*state_, fallback);
@@ -411,29 +413,29 @@ error registry::ensure_static_type_record(const detail::type_record& fallback) {
 
 error registry::set_type_guid(type_id id, type_guid guid) {
   if (!id) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   std::lock_guard lock(state_->mutex);
   if (state_->frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
   detail::type_record* stored = detail::find_type_record(*state_, id);
   if (stored == nullptr) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (!guid) {
-    return {error_domain::meta, errc::duplicate_id};
+    return {registration_errc::duplicate_id};
   }
 
   if (stored->guid()) {
-    return stored->guid() == guid ? error{error_domain::meta, errc::duplicate_id}
-                                  : error{error_domain::meta, errc::invalid_type};
+    return stored->guid() == guid ? error{registration_errc::duplicate_id}
+                                  : error{registration_errc::invalid_type};
   }
 
   if (state_->guids.contains(guid.value)) {
-    return {error_domain::meta, errc::duplicate_guid};
+    return {registration_errc::duplicate_guid};
   }
 
   stored->set_guid(guid);
@@ -443,15 +445,15 @@ error registry::set_type_guid(type_id id, type_guid guid) {
 
 error registry::register_cpp_type_info(const std::type_info& info, type_id id) {
   if (!id) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   std::lock_guard lock(state_->mutex);
   if (state_->frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
   if (!state_->types.contains(id.value())) {
-    return {error_domain::meta, errc::missing_type};
+    return {registration_errc::missing_type};
   }
 
   const std::type_index index{info};
@@ -459,12 +461,12 @@ error registry::register_cpp_type_info(const std::type_info& info, type_id id) {
   if (position != state_->cpp_types.end()) {
     return position->second != nullptr && position->second->id() == id
                ? error{}
-               : error{error_domain::meta, errc::invalid_type};
+               : error{registration_errc::invalid_type};
   }
 
   detail::type_record* stored = detail::find_type_record(*state_, id);
   if (stored == nullptr) {
-    return {error_domain::meta, errc::missing_type};
+    return {registration_errc::missing_type};
   }
 
   state_->cpp_types.emplace(index, stored);
@@ -477,30 +479,30 @@ error registry::set_type_parent(type_id id, type_id parent_id) {
 
 error registry::set_type_parent(type_id id, type_id parent_id, detail::parent_cast_ops cast) {
   if (!id) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (!parent_id || !contains(parent_id)) {
-    return {error_domain::meta, errc::missing_parent};
+    return {registration_errc::missing_parent};
   }
 
   std::lock_guard lock(state_->mutex);
   if (state_->frozen) {
-    return {error_domain::meta, errc::frozen};
+    return {registration_errc::frozen};
   }
   detail::type_record* stored = detail::find_type_record(*state_, id);
   if (stored == nullptr) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   if (cast.parent && cast.parent != parent_id) {
-    return {error_domain::meta, errc::invalid_type};
+    return {registration_errc::invalid_type};
   }
 
   bool changed = false;
   if (stored->parent_id()) {
     if (stored->parent_id() != parent_id) {
-      return {error_domain::meta, errc::invalid_type};
+      return {registration_errc::invalid_type};
     }
   } else {
     stored->set_parent_id(parent_id);
@@ -512,7 +514,7 @@ error registry::set_type_parent(type_id id, type_id parent_id, detail::parent_ca
     if (existing_cast != nullptr) {
       if (existing_cast->parent != parent_id || existing_cast->const_upcast != cast.const_upcast ||
           existing_cast->mutable_upcast != cast.mutable_upcast) {
-        return {error_domain::meta, errc::invalid_type};
+        return {registration_errc::invalid_type};
       }
     } else {
       stored->set_parent_cast(cast);
@@ -520,7 +522,7 @@ error registry::set_type_parent(type_id id, type_id parent_id, detail::parent_ca
     }
   }
 
-  return changed ? error{} : error{error_domain::meta, errc::duplicate_id};
+  return changed ? error{} : error{registration_errc::duplicate_id};
 }
 
 } // namespace caors::meta

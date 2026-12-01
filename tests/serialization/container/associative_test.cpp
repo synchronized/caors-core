@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_associative_deserializes_hash_map_fields_from_dictionaries_test.cpp
 
+#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -157,8 +158,8 @@ TEST_CASE("serialization - hash set reader rejects duplicate elements", "[serial
       caors::read_value_from(actor, caors::variant::object(std::move(members)));
 
   CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::already_exists);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::already_exists);
 }
 
 // 原测试文件：serialization_associative_roundtrips_std_map_fields_test.cpp

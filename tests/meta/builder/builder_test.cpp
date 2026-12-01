@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_type_builder_meta_type_builder_commits_complete_type_record_test.cpp
 
+#include "caors/meta/error.h"
 #include "meta_type_builder_test_support.h"
 
 #include <array>
@@ -29,7 +30,7 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
   auto duplicate =
       caors::registration::type_<stable_builder_type>("caors.test.type.stable_builder");
   duplicate.guid(caors::type_guid{*guid});
-  CHECK(duplicate.commit() == caors::error{caors::error_domain::meta, caors::errc::duplicate_id});
+  CHECK(duplicate.commit() == caors::error{caors::meta::registration_errc::duplicate_id});
   CHECK(caors::meta::find<stable_builder_type>().guid() == caors::type_guid{*guid});
 }
 
@@ -40,7 +41,7 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - builder without name does not register type", "[meta]") {
   auto builder = caors::registration::type_<lazy_meta_builder_type>("");
-  CHECK(builder.commit() == caors::error{caors::error_domain::meta, caors::errc::invalid_argument});
+  CHECK(builder.commit() == caors::error{caors::meta::registration_errc::invalid_argument});
   CHECK(caors::meta::resolve<lazy_meta_builder_type>());
   CHECK_FALSE(caors::meta::resolve<lazy_meta_builder_type>().registered());
   CHECK_FALSE(caors::meta::find<lazy_meta_builder_type>());
@@ -188,7 +189,7 @@ TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {
   REQUIRE(builder.succeeded());
 
   const auto duplicate = builder.value("same", duplicate_meta_state::second);
-  CHECK(duplicate.result() == caors::error{caors::error_domain::meta, caors::errc::duplicate_name});
-  CHECK(builder.commit() == caors::error{caors::error_domain::meta, caors::errc::duplicate_name});
+  CHECK(duplicate.result() == caors::error{caors::meta::registration_errc::duplicate_name});
+  CHECK(builder.commit() == caors::error{caors::meta::registration_errc::duplicate_name});
   CHECK_FALSE(caors::meta::find<duplicate_meta_state>());
 }

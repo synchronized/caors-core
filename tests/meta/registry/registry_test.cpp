@@ -6,6 +6,7 @@
 #include "caors/memory/tracking.h"
 #include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/type_access.h"
+#include "caors/meta/error.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/runtime.h"
 #include "meta_type_registry_test_support.h"
@@ -130,7 +131,7 @@ TEST_CASE("meta type - global registry registers and finds types", "[meta]") {
   CHECK(caors::registration::type_<registry_parent_type>("caors.test.type.registry_parent")
             .commit() == caors::error{});
   CHECK(caors::registration::type_<registry_parent_type>("caors.test.type.registry_parent")
-            .commit() == meta_error(caors::errc::duplicate_id));
+            .commit() == caors::meta::registration_errc::duplicate_id);
 
   auto type = caors::meta::find("caors.test.type.registry_parent");
   REQUIRE(type);
@@ -154,14 +155,14 @@ using namespace caors::tests::meta_type_registry;
 TEST_CASE("meta type - global registry reports registration errors", "[meta]") {
   CHECK(caors::registration::type_<error_child_type>("caors.test.type.missing_parent_child")
             .parent(caors::type_id{std::numeric_limits<std::uint64_t>::max()})
-            .commit() == meta_error(caors::errc::missing_parent));
+            .commit() == caors::meta::registration_errc::missing_parent);
   CHECK_FALSE(caors::meta::find<error_child_type>());
 
   REQUIRE(caors::registration::type_<error_parent_type>("caors.test.type.error_parent").commit() ==
           caors::error{});
 
   CHECK(caors::registration::type_<error_child_type>("caors.test.type.error_parent").commit() ==
-        meta_error(caors::errc::duplicate_name));
+        caors::meta::registration_errc::duplicate_name);
 
   const auto guid = caors::guid::parse("c9e7a3da-2cc0-4048-97ef-d9327f71b09e");
   REQUIRE(guid.has_value());
@@ -171,7 +172,7 @@ TEST_CASE("meta type - global registry reports registration errors", "[meta]") {
 
   CHECK(caors::registration::type_<duplicate_guid_type>("caors.test.type.duplicate_guid")
             .guid(caors::type_guid{*guid})
-            .commit() == meta_error(caors::errc::duplicate_guid));
+            .commit() == caors::meta::registration_errc::duplicate_guid);
   CHECK_FALSE(caors::meta::find<duplicate_guid_type>());
 }
 
@@ -204,7 +205,7 @@ TEST_CASE("meta registry layer 隔离 draft 并在发布后冻结") {
   CHECK_FALSE(registry.validate());
   CHECK(caors::registration::type_<overlay_frozen_type>(layer_context,
                                                         "caors.test.meta.overlay_frozen")
-            .commit() == caors::error{caors::error_domain::meta, caors::errc::frozen});
+            .commit() == caors::error{caors::meta::registration_errc::frozen});
 }
 
 TEST_CASE("meta registry layer 冲突失败不会污染当前 snapshot") {
@@ -220,7 +221,7 @@ TEST_CASE("meta registry layer 冲突失败不会污染当前 snapshot") {
                     layer_context, "caors.test.meta.overlay_conflict")
                     .commit());
   CHECK(registry.publish_layer(*layer) ==
-        caors::error{caors::error_domain::meta, caors::errc::duplicate_name});
+        caors::error{caors::meta::registration_errc::duplicate_name});
   CHECK_FALSE(layer->published());
   CHECK_FALSE(caors::meta::find<overlay_conflict_type>(base_context));
 }
@@ -247,8 +248,7 @@ TEST_CASE("meta registry detach 让旧 type 失效并由 lease 保活 layer") {
     CHECK_FALSE(layer->active());
     CHECK_FALSE(caors::meta::find<overlay_draft_type>(context));
     CHECK_FALSE(stale);
-    CHECK(registry.detach_layer(*layer) ==
-          caors::error{caors::error_domain::meta, caors::errc::not_found});
+    CHECK(registry.detach_layer(*layer) == caors::error{caors::meta::registration_errc::not_found});
   }
 
   CHECK_FALSE(stale);
@@ -524,7 +524,7 @@ TEST_CASE("meta registry frozen_read_optimized 在 init 后冻结 primary layer"
   CHECK(registry.size() == 1);
   CHECK(caors::registration::type_<overlay_frozen_policy_late_type>(
             context, "caors.test.meta.frozen_policy_late")
-            .commit() == caors::error{caors::error_domain::meta, caors::errc::frozen});
+            .commit() == caors::error{caors::meta::registration_errc::frozen});
 }
 
 TEST_CASE("meta registry 显式 freeze 冻结 primary 但允许发布和 detach layer") {
@@ -540,7 +540,7 @@ TEST_CASE("meta registry 显式 freeze 冻结 primary 但允许发布和 detach 
   CHECK(caors::meta::find<overlay_explicit_freeze_type>(context));
   CHECK(caors::registration::type_<overlay_explicit_freeze_late_type>(
             context, "caors.test.meta.explicit_freeze_late")
-            .commit() == caors::error{caors::error_domain::meta, caors::errc::frozen});
+            .commit() == caors::error{caors::meta::registration_errc::frozen});
 
   auto layer = registry.create_layer();
   caors::meta::context layer_context{layer->get_registry()};
@@ -569,7 +569,7 @@ TEST_CASE("meta registry layer lifetime 控制 detach 和 call guard") {
   REQUIRE_FALSE(registry.publish_layer(*pinned));
   CHECK(pinned->lifetime() == caors::meta::registry_layer_lifetime::pinned_process);
   CHECK(registry.detach_layer(*pinned) ==
-        caors::error{caors::error_domain::meta, caors::errc::unsupported});
+        caors::error{caors::meta::registration_errc::unsupported});
   CHECK(pinned->active());
   CHECK(caors::meta::find<overlay_pinned_layer_type>(context));
 
