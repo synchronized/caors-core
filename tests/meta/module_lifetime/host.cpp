@@ -171,7 +171,8 @@ int main(int argc, char** argv) {
   auto proxy_view = owned.ref().get_capability<module_proxy_capability>();
   auto reflected_object = registry.find_type("caors.test.plugin.object");
   auto object_factory = reflected_object.get_capability<caors::meta::factory_capability>();
-  auto created_owner = object_factory.construct();
+  caors::tracking_resource object_resource{&caors::get_system_memory_resource()};
+  auto created_owner = object_factory.construct(&object_resource);
   auto* created_object = static_cast<caors::object*>(registry.upcast(
       reflected_object.id(), caors::meta::id_of<caors::object>(), created_owner.mutable_data()));
   const caors::object_handle created_handle{
@@ -182,7 +183,6 @@ int main(int argc, char** argv) {
                                   pointer.get() == nullptr;
   const bool handle_round_trip =
       created_object != nullptr && handle.set(created_handle) && handle.get() == created_handle;
-  created_owner.reset();
   auto factory = reflected.get_capability<caors::meta::factory_capability>();
   auto factory_owned = factory.construct();
   auto constructor = reflected.get_capability<caors::meta::constructor_capability>();
@@ -236,8 +236,8 @@ int main(int argc, char** argv) {
       registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
       reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
       object || object_facade || factory || factory_owned || constructor || constructor_owned ||
-      codec || codec_view || reflected_object || object_factory || pointer || handle ||
-      enum_value || schema || schema.raw() != nullptr || proxy_capability || proxy_view ||
+      codec || codec_view || reflected_object || object_factory || created_owner || pointer ||
+      handle || enum_value || schema || schema.raw() != nullptr || proxy_capability || proxy_view ||
       sequence || set || associative || pair || tuple || variant || indirect) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
@@ -289,8 +289,15 @@ int main(int argc, char** argv) {
   reflected_object = {};
   object_factory = {};
   reflected = {};
-  if (!first_owner.expired()) {
-    return fail("最后一个旧视图释放后仍持有动态库");
+  // 旧视图均已释放，只有尚待析构的对象持有模块代码。
+  if (first_owner.expired() || observation.object_destructions.load() != 0 ||
+      object_resource.statistics().bytes_in_use == 0) {
+    return fail("对象释放前未保活动态库或原始分配");
+  }
+  created_owner.reset();
+  if (observation.object_destructions.load() != 1 ||
+      object_resource.statistics().bytes_in_use != 0 || !first_owner.expired()) {
+    return fail("最后一个工厂对象释放后析构次数、资源余额或动态库寿命有误");
   }
 
   auto failed = register_module(observation, registry, argv[3]);

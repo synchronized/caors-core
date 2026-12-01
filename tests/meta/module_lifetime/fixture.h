@@ -15,6 +15,7 @@ struct module_observation {
   std::atomic<bool> entered{false};
   std::atomic<bool> release{false};
   std::atomic<int> destructions{0};
+  std::atomic<int> object_destructions{0};
 };
 
 struct module_capability {

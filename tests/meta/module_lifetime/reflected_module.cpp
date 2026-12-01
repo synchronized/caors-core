@@ -22,6 +22,7 @@ namespace {
 class plugin_object final : public caors::object_base<plugin_object> {
 public:
   static constexpr std::string_view object_type_name = "caors.test.plugin.object";
+  ~plugin_object() override;
 };
 
 enum class plugin_enum : int {
@@ -53,6 +54,10 @@ struct plugin_reflected_type {
 };
 
 module_observation* observed = nullptr;
+
+plugin_object::~plugin_object() {
+  observed->object_destructions.fetch_add(1, std::memory_order_relaxed);
+}
 
 plugin_reflected_type::~plugin_reflected_type() {
   observed->destructions.fetch_add(1, std::memory_order_relaxed);
