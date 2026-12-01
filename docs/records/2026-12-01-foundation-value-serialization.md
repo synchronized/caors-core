@@ -28,6 +28,10 @@ Windows x64，`windows-msvc-debug`。通过 `scripts/msvc.ps1 -Action configure`
 
 本机 `windows-msvc-debug` 以 5 个并行作业成功编译、链接 Runtime 以及 `caors_serialization_value_test`、`caors_serialization_core_test`、`caors_meta_property_test`、`caors_meta_value_test`，构建退出码为 0。新增夹具覆盖嵌套只读字段、移动参数、不可移动结果、零参数工厂、冲突与错配、错误传播和异常清理。此批只验证编译链接，参数生存期、错误路径、失败时的分配释放及运行时行为仍待执行验证。
 
+## 整值替换与属性位置
+
+同一 Windows x64 主机以 `windows-msvc-debug` 编译、链接 Runtime 和上述四个 Meta、Serialization 目标，退出码为 0。新增用例覆盖直接赋值、只移动对象、跨 PMR 资源安装、消费自身拒绝、跨注册代和只读位置的预检、工厂失败、右值 setter 拒绝及失败编辑跳过写回。本批只完成编译链接，调用次数、内存资源归属和失败后的原值均待阶段运行验证。
+
 ## 待验范围
 
-按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。整值安装与容器恢复仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。
+按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。容器恢复仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。

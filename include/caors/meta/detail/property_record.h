@@ -52,6 +52,8 @@ struct property_storage_info {
   bool mutable_borrow = false;
   bool has_setter = false;
   const registry* context = nullptr;
+  bool copy_setter = false;
+  bool move_setter = false;
 };
 
 struct property_const_data_request {
@@ -85,6 +87,8 @@ struct property_set_any_request {
   void* object = nullptr;
   const any* source = nullptr;
   bool result = false;
+  const void* exact_copy = nullptr;
+  void* exact_move = nullptr;
 };
 
 /** @brief 拥有具体属性模型的最小类型擦除 wrapper。 */
@@ -294,7 +298,10 @@ public:
   }
 
   bool try_set_value(void* object, const any& source) const {
-    property_set_any_request request{object, &source};
+    return try_set_value(property_set_any_request{object, &source});
+  }
+
+  bool try_set_value(property_set_any_request request) const {
     return wrapper_.invoke(property_request_kind::set_any, request_payload{request}) &&
            request.result;
   }

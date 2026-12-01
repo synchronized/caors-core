@@ -4,7 +4,9 @@
 #ifndef CAORS_META_DETAIL_PROPERTY_MODEL_H_
 #define CAORS_META_DETAIL_PROPERTY_MODEL_H_
 
+#include "caors/meta/detail/constructor_access.h"
 #include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/value_ops_model.h"
 
 #include <functional>
 #include <memory>
@@ -171,6 +173,21 @@ struct accessor_property_model {
   using return_type = typename getter_traits::return_type;
   using value_type = typename getter_traits::value_type;
 
+  static constexpr bool copy_setter = [] {
+    if constexpr (!std::is_invocable_v<Setter, Class&, const value_type&>)
+      return false;
+    else
+      return std::is_reference_v<typename member_setter_traits<Setter>::argument_type> ||
+             meta_copy_constructible<value_type>::value;
+  }();
+  static constexpr bool move_setter = [] {
+    if constexpr (std::is_same_v<Setter, std::nullptr_t>)
+      return false;
+    else
+      return !std::is_lvalue_reference_v<typename member_setter_traits<Setter>::argument_type> &&
+             std::is_invocable_v<Setter, Class&, value_type&&>;
+  }();
+
   Getter getter;
   Setter setter;
 
@@ -201,6 +218,9 @@ struct accessor_property_model {
           std::is_lvalue_reference_v<return_type>,
           false,
           writable(),
+          nullptr,
+          copy_setter,
+          move_setter,
       };
       return true;
     case property_request_kind::const_data: {
@@ -227,10 +247,14 @@ struct accessor_property_model {
     case property_request_kind::get_any: {
       auto& request = payload.get<property_get_any_request>();
       if (request.object != nullptr) {
-        const auto& value = model.get(request.object);
-        request.result = any::copy_from_raw(request.value_type ? request.value_type
-                                                               : meta::resolve<value_type>(),
-                                            std::addressof(value), request.resource);
+        auto type = request.value_type ? request.value_type : meta::resolve<value_type>();
+        if constexpr (!std::is_reference_v<return_type>) {
+          request.result = constructor_access::generate<value_type>(
+              type, request.resource, [&]() -> value_type { return model.get(request.object); });
+        } else {
+          request.result =
+              any::copy_from_raw(type, std::addressof(model.get(request.object)), request.resource);
+        }
       }
       return true;
     }
@@ -266,21 +290,33 @@ struct accessor_property_model {
         using setter_traits = member_setter_traits<Setter>;
         using setter_return = typename setter_traits::return_type;
         using argument_type = typename setter_traits::argument_type;
-        static_assert(!std::is_rvalue_reference_v<argument_type>);
+        static_assert(copy_setter || move_setter);
         static_assert(!std::is_lvalue_reference_v<argument_type> ||
                       std::is_const_v<std::remove_reference_t<argument_type>>);
         static_assert(std::is_void_v<setter_return> || std::is_same_v<setter_return, bool>);
 
-        const value_type* value =
-            request.source != nullptr ? request.source->template try_get<value_type>() : nullptr;
-        if (request.object != nullptr && value != nullptr) {
+        if (!request.object)
+          return true;
+        auto apply = [&](auto&& value) {
           auto& object = *static_cast<Class*>(request.object);
           if constexpr (std::is_void_v<setter_return>) {
-            std::invoke(model.setter, object, *value);
-            request.result = true;
+            std::invoke(model.setter, object, std::forward<decltype(value)>(value));
+            return true;
           } else {
-            request.result = std::invoke(model.setter, object, *value);
+            return std::invoke(model.setter, object, std::forward<decltype(value)>(value));
           }
+        };
+        if constexpr (move_setter) {
+          if (request.exact_move) {
+            request.result = apply(std::move(*static_cast<value_type*>(request.exact_move)));
+            return true;
+          }
+        }
+        if constexpr (copy_setter) {
+          const auto* value = request.source ? request.source->template try_get<value_type>()
+                                             : static_cast<const value_type*>(request.exact_copy);
+          if (value)
+            request.result = apply(*value);
         }
       }
       return true;

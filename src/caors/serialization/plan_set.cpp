@@ -199,7 +199,7 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
 error plan_set_builder::add_root(meta::type type, plan_operation operations) {
   if (!registry_.owns(type))
     return errc::invalid_type;
-  if (static_cast<unsigned>(operations) == 0 || (static_cast<unsigned>(operations) & ~7U))
+  if (static_cast<unsigned>(operations) == 0 || (static_cast<unsigned>(operations) & ~15U))
     return errc::invalid_argument;
   for (auto& [root, requested] : roots_) {
     if (root.id() == type.id()) {

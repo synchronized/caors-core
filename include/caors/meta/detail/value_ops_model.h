@@ -7,6 +7,7 @@
 #include "caors/meta/value_ops.h"
 #include "caors/traits/container.h"
 
+#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -219,6 +220,38 @@ template <typename T> [[nodiscard]] meta::destroy_fn value_destroy_fn_of() noexc
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (std::is_destructible_v<type>) {
     return &destroy_value<type>;
+  } else {
+    return nullptr;
+  }
+}
+
+// 非传播分配器可能要求在目标资源上逐个搬迁元素。
+template <typename T> consteval bool meta_move_assignable() {
+  if constexpr (!std::is_move_assignable_v<T>)
+    return false;
+  else if constexpr (requires {
+                       typename T::allocator_type;
+                       typename T::value_type;
+                     }) {
+    using alloc = std::allocator_traits<typename T::allocator_type>;
+    if constexpr (!alloc::propagate_on_container_move_assignment::value &&
+                  !alloc::is_always_equal::value) {
+      using element = typename T::value_type;
+      if constexpr (traits::sequence_traits<T>::is_sequence)
+        return std::is_move_constructible_v<element> && meta_move_assignable<element>();
+      else
+        return std::is_move_constructible_v<element>;
+    }
+  }
+  return true;
+}
+
+template <typename T> [[nodiscard]] value_ops::move_assign_fn value_move_assign_fn_of() noexcept {
+  if constexpr (meta_move_assignable<T>()) {
+    return [](void* dest, void* source) {
+      *static_cast<T*>(dest) = std::move(*static_cast<T*>(source));
+      return true;
+    };
   } else {
     return nullptr;
   }

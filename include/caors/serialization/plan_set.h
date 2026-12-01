@@ -6,7 +6,7 @@
 
 #include "caors/core/value/value.h"
 #include "caors/meta/registry_ref.h"
-#include "caors/meta/value/any_ref.h"
+#include "caors/meta/value/value_ref.h"
 
 namespace caors::serialization {
 
@@ -50,7 +50,7 @@ struct plan_set_data;
 }
 
 /** @brief 根需要的操作，可在注册时组合。 */
-enum class plan_operation : unsigned { capture = 1, construct = 2, restore_into = 4 };
+enum class plan_operation : unsigned { capture = 1, construct = 2, restore_into = 4, replace = 8 };
 constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept {
   return static_cast<plan_operation>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
@@ -76,6 +76,10 @@ public:
   /** @brief 值构造并恢复新对象。Any 拥有对象，反射查询仍借用注册代。 */
   [[nodiscard]] CAORS_API result<meta::any, plan_error>
   construct(const core::value& input, execution_options options = {}) const;
+  /** @brief 构造完整候选并写入同代位置。候选失败保留目标，安装遵循目标的原生保证。 */
+  [[nodiscard]] CAORS_API result<void, plan_error> replace(const meta::value_ref& target,
+                                                           const core::value& input,
+                                                           execution_options options = {}) const;
   /** @brief 就地恢复，结构或数值预检失败保留原对象。原生 setter 失败可能留下先前写入。 */
   [[nodiscard]] CAORS_API result<void, plan_error>
   restore_into(const meta::any_ref& target, const core::value& input,

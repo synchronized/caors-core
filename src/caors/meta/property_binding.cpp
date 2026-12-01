@@ -26,14 +26,13 @@ result<property_binding> property_binding::bind(const registry_ref& registry, co
   reader.value_type_ = storage.value_type;
   reader.const_borrow_ = storage.const_borrow;
   reader.mutable_borrow_ = storage.mutable_borrow;
-  reader.setter_ = storage.has_setter;
+  reader.copy_setter_ = storage.copy_setter;
+  reader.move_setter_ = storage.move_setter;
   return reader;
 }
 
 bool property_binding::accepts(const any_ref& object) const noexcept {
-  const auto actual = object.get_type();
-  return object && owner_ && actual.id() == owner_.id() &&
-         detail::type_access::registry_of(actual) == detail::type_access::registry_of(owner_);
+  return object && owner_.same_context_type(object.get_type());
 }
 
 any_ref property_binding::borrow(const any_ref& object) const {
@@ -52,12 +51,23 @@ any_ref property_binding::borrow_mutable(const any_ref& object) const {
 }
 
 bool property_binding::set(const any_ref& object, const any& value) const {
-  if (!setter_ || !accepts(object) || !object.mutable_data() || !value ||
-      value.get_type().id() != value_type_.id() ||
-      detail::type_access::registry_of(value.get_type()) !=
-          detail::type_access::registry_of(value_type_))
+  return set_copy(object, value.ref());
+}
+
+bool property_binding::set_copy(const any_ref& object, const any_ref& source) const {
+  if (!copy_setter_ || !object.mutable_data() || !accepts(object) ||
+      !value_type_.same_context_type(source.get_type()))
     return false;
-  return detail::property_access::data_of(property_)->try_set_value(object.mutable_data(), value);
+  return detail::property_access::data_of(property_)->try_set_value(
+      {.object = object.mutable_data(), .exact_copy = source.data()});
+}
+
+bool property_binding::set_move(const any_ref& object, any& source) const {
+  if (!move_setter_ || !object.mutable_data() || !accepts(object) ||
+      !value_type_.same_context_type(source.get_type()))
+    return false;
+  return detail::property_access::data_of(property_)->try_set_value(
+      {.object = object.mutable_data(), .exact_move = source.mutable_data()});
 }
 
 any property_binding::read(const any_ref& object, memory_resource* resource) const {

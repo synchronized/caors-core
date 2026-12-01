@@ -21,7 +21,14 @@ public:
   /** @brief 借用返回引用的属性；引用随对象失效。 */
   [[nodiscard]] CAORS_API any_ref borrow(const any_ref& object) const;
   [[nodiscard]] bool can_borrow_mutable() const noexcept { return mutable_borrow_; }
-  [[nodiscard]] bool can_set() const noexcept { return setter_; }
+  [[nodiscard]] bool can_set() const noexcept { return copy_setter_ || move_setter_; }
+  [[nodiscard]] bool can_set_copy() const noexcept { return copy_setter_; }
+  [[nodiscard]] bool can_set_move() const noexcept { return move_setter_; }
+  /** @brief 检查宿主类型及注册代，不执行 getter。 */
+  [[nodiscard]] CAORS_API bool accepts(const any_ref& object) const noexcept;
+  /** @brief 通过 setter 复制或移动借用的源对象。移动失败后源对象可能已改变。 */
+  [[nodiscard]] CAORS_API bool set_copy(const any_ref& object, const any_ref& source) const;
+  [[nodiscard]] CAORS_API bool set_move(const any_ref& object, any& source) const;
   /** @brief 直接借用可写属性，源对象必须可写。 */
   [[nodiscard]] CAORS_API any_ref borrow_mutable(const any_ref& object) const;
   /** @brief 通过登记的 setter 安装同代同类型候选。 */
@@ -31,13 +38,13 @@ public:
                                    memory_resource* resource = nullptr) const;
 
 private:
-  bool accepts(const any_ref& object) const noexcept;
   property property_{};
   type owner_{};
   type value_type_{};
   bool const_borrow_ = false;
   bool mutable_borrow_ = false;
-  bool setter_ = false;
+  bool copy_setter_ = false;
+  bool move_setter_ = false;
 };
 
 } // namespace caors::meta

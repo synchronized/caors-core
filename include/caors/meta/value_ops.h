@@ -45,6 +45,8 @@ struct value_ops {
   assign_fn assign = nullptr;
   resource_construct_fn resource_construct = nullptr;
   resource_destroy_fn resource_destroy = nullptr;
+  using move_assign_fn = bool (*)(void*, void*);
+  move_assign_fn move_assign = nullptr;
 };
 
 /** @brief C++ 值的编译期特征摘要。 */

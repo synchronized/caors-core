@@ -70,14 +70,13 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     const auto* storage = child.native.get_raw_ops<meta::value_storage_ops>();
     auto child_operation = plan_operation::restore_into;
     if (operation == plan_operation::capture) {
-      if (!field.binding.can_borrow() && (!storage || !storage->ops.clone))
-        return at_field(plan_error{errc::unsupported}, field.name);
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
-          (child.scalar ? !can_construct(child.native) : !storage->ops.clone))
+          (child.scalar ? !can_construct(child.native)
+                        : field.binding.can_borrow() && !storage->ops.clone))
         return at_field(plan_error{errc::unsupported}, field.name);
     }
     auto checked = qualify(plans, field.child, seen, depth + 1, child_operation);
@@ -241,8 +240,13 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto restored = restore(plans, field.child, child, value, options);
     if (!restored)
       return at_field(std::move(restored).error(), field.name);
-    if (candidate && !field.binding.set(target, candidate))
-      return at_field(plan_error{errc::invalid_field}, field.name);
+    if (candidate) {
+      const bool installed = field.binding.can_set_move()
+                                 ? field.binding.set_move(target, candidate)
+                                 : field.binding.set(target, candidate);
+      if (!installed)
+        return at_field(plan_error{errc::invalid_field}, field.name);
+    }
   }
   return {};
 }
@@ -291,16 +295,26 @@ status validate_input(const plan_set_data& data, std::size_t index, const core::
   return preflight(data, index, input, options, 1, remaining, construct);
 }
 
+result<meta::any, plan_error> construct_checked(const plan_set_data& data, std::size_t index,
+                                                const core::value& input,
+                                                const execution_options& options) {
+  auto checked = validate_input(data, index, input, options, true);
+  if (!checked)
+    return unexpected{std::move(checked).error()};
+  return construct_node(data, index, input, options);
+}
+
 } // namespace
 
 result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, std::size_t index,
                                                     plan_operation requested) {
   base::vector<unsigned> seen(plans.nodes.size());
-  for (auto op :
-       {plan_operation::capture, plan_operation::construct, plan_operation::restore_into}) {
+  for (auto op : {plan_operation::capture, plan_operation::construct, plan_operation::restore_into,
+                  plan_operation::replace}) {
     if ((static_cast<unsigned>(requested) & static_cast<unsigned>(op)) == 0)
       continue;
-    auto checked = qualify(plans, index, seen, 1, op);
+    auto checked = qualify(plans, index, seen, 1,
+                           op == plan_operation::replace ? plan_operation::construct : op);
     if (!checked)
       return checked;
   }
@@ -311,10 +325,24 @@ result<meta::any, plan_error> plan::construct(const core::value& input,
                                               execution_options options) const {
   if (!permits(plan_operation::construct))
     return failure(errc::unsupported);
-  auto checked = validate_input(*data_, index_, input, options, true);
-  if (!checked)
-    return unexpected{std::move(checked).error()};
-  return construct_node(*data_, index_, input, options);
+  return construct_checked(*data_, index_, input, options);
+}
+
+result<void, plan_error> plan::replace(const meta::value_ref& target, const core::value& input,
+                                       execution_options options) const {
+  if (!permits(plan_operation::replace))
+    return failure(errc::unsupported);
+  if (!data_->nodes[index_].native.same_context_type(target.get_type()))
+    return failure(errc::invalid_type);
+  if (!target.writable())
+    return failure(errc::invalid_field);
+  auto candidate = construct_checked(*data_, index_, input, options);
+  if (!candidate)
+    return unexpected{std::move(candidate).error()};
+  auto installed = target.set(std::move(*candidate));
+  if (!installed)
+    return failure(installed.error());
+  return {};
 }
 
 result<void, plan_error> plan::restore_into(const meta::any_ref& target, const core::value& input,

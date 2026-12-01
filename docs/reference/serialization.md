@@ -50,7 +50,14 @@ auto restored = root.restore_into(ref, saved);
 
 记录字段使用 `field{.required = true}` 声明必须出现。可选字段缺失时保留目标现值或新对象的初值。写入前会预检整棵记录的 GUID、字段与标量，包括同符号整数的原生范围和浮点宽度。未知字段默认报错，`execution_options::ignore_unknown_fields` 可显式忽略。`string_name` 默认只恢复已经驻留的名称，显式设置 `allow_intern` 方可新增名称。
 
-`.property<&T::get, &T::set>("name", field{})` 可登记 getter 和 setter。部分嵌套记录通过 setter 写回时，先读取已有子对象的副本，更新输入里出现的字段，再调用一次 setter。结构预检失败发生在原生写入之前。业务 setter 拒绝或抛异常时，构造候选由 RAII 销毁；就地恢复可能已写入先前字段。没有默认构造函数的现有对象仍可登记就地恢复。整值安装及容器恢复仍在开发计划中。
+`.property<&T::get, &T::set>("name", field{})` 可登记 getter 和 setter。部分嵌套记录通过 setter 写回时，先读取已有子对象的副本，更新输入里出现的字段，再调用一次 setter。结构预检失败发生在原生写入之前。业务 setter 拒绝或抛异常时，构造候选由 RAII 销毁；就地恢复可能已写入先前字段。没有默认构造函数的现有对象仍可登记就地恢复。
+
+需要用完整输入替换原值时，在根上登记 `plan_operation::replace`，然后调用
+`root.replace(meta::value_ref::direct(ref), input)`。若目标是属性，可用
+`meta::value_ref::property(binding, host)` 定位。执行先检查目标注册代、原生类型和写入权限，
+再构造独立候选。缺失的可选字段沿用候选的构造初值。构造失败会返回原始错误，目标保持原值。
+安装调用一次原生赋值或登记的 setter，目标属性的 getter 不参与此步骤。原生写入失败时，
+目标状态遵循该赋值或 setter 的保证。容器恢复仍待接入。
 
 没有默认构造函数或带只读字段的记录可显式选择构造函数。以下注册把存档字段 `id` 传给构造函数。构建计划时就会校验字段名和原生参数类型。
 

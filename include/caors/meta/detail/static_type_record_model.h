@@ -89,6 +89,7 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
           value_assign_fn_of<type>(),
           resource_default_construct_fn_of<type>(),
           resource_destroy_fn_of<type>(),
+          value_move_assign_fn_of<type>(),
       },
       meta::value_traits{
           std::is_trivially_copyable_v<type>,

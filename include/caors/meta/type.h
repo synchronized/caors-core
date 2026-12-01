@@ -93,6 +93,10 @@ public:
   [[nodiscard]] bool registered() const noexcept;
 
   [[nodiscard]] type_id id() const noexcept;
+  /** @brief 两个有效视图是否属于同一注册表且指向相同原生类型。 */
+  [[nodiscard]] bool same_context_type(const type& other) const noexcept {
+    return valid() && other.valid() && registry_ == other.registry_ && id() == other.id();
+  }
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] type_guid guid() const noexcept;
   [[nodiscard]] type_id parent_id() const noexcept;
