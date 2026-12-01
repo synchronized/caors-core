@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/allocator.h"
 #include "caors/meta.h"
 #include "caors/object.h"
 #include "caors/platform/shared_library.h"
@@ -44,6 +45,7 @@
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -74,6 +76,10 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  std::vector<int, caors::base::allocator<int>> values{1, 2};
+  if (values.get_allocator().resource() != &caors::base::default_resource() || values.back() != 2) {
+    return 1;
+  }
   const caors::version linked_version = caors::get_version();
   if (linked_version != caors::k_version ||
       caors::get_version_string() != caors::k_version_string) {

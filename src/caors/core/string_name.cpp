@@ -5,22 +5,23 @@
 
 #include "../detail/process_lifetime.h"
 
+#include "caors/base/allocator.h"
 #include "caors/memory/resource.h"
-#include "caors/memory/unique_ptr.h"
 
 #include <mutex>
 #include <string_view>
-#include <utility>
+#include <unordered_set>
 
 namespace caors::core {
 
 namespace detail {
 
 struct string_name_entry {
-  string_name_entry(memory::memory_resource* resource, std::string_view value)
-      : text(value, allocator<char>{resource}), hash(string_name_hash{}(value)) {}
+  explicit string_name_entry(std::string_view value)
+      : text(value), hash(string_name_hash{}(value)) {}
 
-  const string text;
+  operator std::string_view() const noexcept { return text; }
+  const std::basic_string<char, std::char_traits<char>, base::allocator<char>> text;
   const std::size_t hash;
 };
 
@@ -28,45 +29,52 @@ struct string_name_entry {
 
 namespace {
 
+struct entry_hash : string_name_hash {
+  using string_name_hash::operator();
+  std::size_t operator()(const detail::string_name_entry& entry) const noexcept {
+    return entry.hash;
+  }
+};
+
+struct entry_equal {
+  using is_transparent = void;
+  bool operator()(std::string_view left, std::string_view right) const noexcept {
+    return left == right;
+  }
+};
+
 class string_name_table {
 public:
-  string_name_table()
-      : resource_(&memory::process_resource()),
-        entries_by_text_(entry_map::allocator_type{resource_}) {}
-
   [[nodiscard]] const detail::string_name_entry* intern(std::string_view text) {
     if (text.empty()) {
       return nullptr;
     }
 
     std::lock_guard lock(mutex_);
-    const auto existing = entries_by_text_.find(text);
-    if (existing != entries_by_text_.end()) {
-      return existing->second.get();
+    const auto existing = entries_.find(text);
+    if (existing != entries_.end()) {
+      return &*existing;
     }
 
-    auto entry = memory::make_unique<detail::string_name_entry>(resource_, resource_, text);
-    const detail::string_name_entry* stored = entry.get();
-    entries_by_text_.emplace(std::string_view{stored->text}, std::move(entry));
-    return stored;
+    return &*entries_.emplace(text).first;
   }
 
   [[nodiscard]] const detail::string_name_entry* find_entry(std::string_view text) const {
     std::lock_guard lock(mutex_);
-    const auto position = entries_by_text_.find(text);
-    if (position == entries_by_text_.end()) {
+    const auto position = entries_.find(text);
+    if (position == entries_.end()) {
       return nullptr;
     }
 
-    return position->second.get();
+    return &*position;
   }
 
 private:
   mutable std::mutex mutex_;
-  memory::memory_resource* resource_ = nullptr;
-  // 键借用同一节点所拥有的不可变文本。重排哈希桶只移动指针，文本地址保持稳定。
-  using entry_map = hash_map<std::string_view, memory::unique_ptr<detail::string_name_entry>>;
-  entry_map entries_by_text_;
+  // 节点拥有文本，rehash 保留其地址。查找已有名称时直接使用借用的文本。
+  std::unordered_set<detail::string_name_entry, entry_hash, entry_equal,
+                     base::allocator<detail::string_name_entry>>
+      entries_;
 };
 
 [[nodiscard]] string_name_table& get_string_name_table() {

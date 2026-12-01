@@ -5,6 +5,12 @@
 
 本文档说明 CAORS 内存层的当前设计边界、已实现能力和后续扩展方向。当前实现仍处于基础阶段，聚合入口为 `caors/memory.h`。
 
+## Base 的固定 PMR 资源
+
+调用 `caors::base::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 或旧 CAORS 默认资源时，Base 仍使用同一资源。
+
+`caors::base::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/base/allocator.h)。
+
 ## 设计目标
 
 CAORS 内存层希望同时支持两类用法：
@@ -187,7 +193,7 @@ tracking.deallocate(ptr, 128, 64);
 
 ### 内部全局分配策略
 
-类型注册表、`string_name` 表、反射数据和序列化 schema capability 数据等内部全局数据，默认不跟随
+类型注册表、反射数据和序列化 schema capability 数据等内部全局数据，默认不跟随
 `default_resource`，而是固定使用 `system_memory_resource`。原因是这些数据可能在静态初始化阶段被创建，
 此时应用通常还没有机会调用 `set_default_memory_resource()`；如果让它们隐式捕获默认资源，容易产生初始化顺序
 依赖。
@@ -550,7 +556,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 
 | 内存域 | 典型数据 | 生命周期与释放 | 默认来源 |
 |---|---|---|---|
-| process | 字符串驻留、type/capability identity、全局模块索引 | 随进程结束，不支持运行期整体回收 | `process_resource()` |
+| process | type/capability identity、全局模块索引 | 随进程结束，不支持运行期整体回收 | `process_resource()` |
 | registry layer | primary 或单个插件 layer 的类型记录、属性、方法和 capability | primary 随 runtime；插件 layer 在 detach 且最后一个 lease 释放后销毁 | registry/layer 的 `internal_resource` |
 | scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `library_temporary_resource()` |
 | result/user | 返回容器、DOM、拥有型值和调用方对象 | 由返回值或所属子系统决定 | 显式 `result_resource`，为空时由具体 API 解析默认资源 |
@@ -558,7 +564,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
 更久。scratch 只适合同步、栈式嵌套工作；返回值、registry 数据和异步任务不得引用 scratch 内存。
 
-`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如 `string_name` 驻留表、
+`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如
 type/capability identity 和全局 module 索引。它默认固定使用 system resource；只有构建时启用
 `CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=1` 才会跟随默认资源。
 

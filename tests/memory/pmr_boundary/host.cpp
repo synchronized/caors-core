@@ -122,7 +122,7 @@ TEST_CASE("P02 - equivalent resources exchange DLL buffers without exchanging al
   CHECK(backend.bytes_by_tag == std::array<std::size_t, 3>{});
 }
 
-TEST_CASE("P02 - candidate allocator respects object alignment and propagates payload failure") {
+TEST_CASE("P02 - Base allocator respects object alignment and propagates payload failure") {
   struct alignas(128) aligned_value {
     std::byte value{};
   };
@@ -141,7 +141,7 @@ TEST_CASE("P02 - candidate allocator respects object alignment and propagates pa
   CHECK(failing.live == 0);
 }
 
-TEST_CASE("P02 - candidate allocator propagates into pairs and preserves assignment resources") {
+TEST_CASE("P02 - Base allocator propagates into pairs and preserves assignment resources") {
   using namespace pmr_probe;
   using traits = std::allocator_traits<allocator<entry>>;
   static_assert(!traits::propagate_on_container_copy_assignment::value);
@@ -166,11 +166,12 @@ TEST_CASE("P02 - candidate allocator propagates into pairs and preserves assignm
       std::pmr::memory_resource* previous;
       ~restore_default() { std::pmr::set_default_resource(previous); }
     };
-    auto copy = [&] {
+    auto [copy, from_dll] = [&] {
       restore_default restore{std::pmr::set_default_resource(&b)};
-      return allocated_rows(original);
+      return std::pair{allocated_rows(original), make_default_rows()};
     }();
-    verify(copy, fixed_resource());
+    verify(copy, &caors::base::default_resource());
+    verify(from_dll, &caors::base::default_resource());
     allocated_rows specified(original, allocator<entry>{b});
     verify(specified, &b);
     auto moved = std::move(original);
