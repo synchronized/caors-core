@@ -65,6 +65,12 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return failure(errc::unsupported);
   if (operation != plan_operation::capture && node.scalar && !scalar_writable(node.native))
     return failure(errc::unsupported);
+  if (node.optional) {
+    if (operation != plan_operation::capture && (!node.optional->reset || !node.optional->emplace))
+      return failure(errc::unsupported);
+    return qualify(plans, node.element_node, seen, depth + 1,
+                   operation == plan_operation::capture ? operation : plan_operation::construct);
+  }
   if (node.keyed) {
     if (operation != plan_operation::capture &&
         (!node.keyed->first_duplicate || !node.keyed->replace))
@@ -187,8 +193,12 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
     return failure(errc::recursion_limit);
   if (!remaining)
     return failure(std::make_error_code(std::errc::value_too_large));
-  --remaining;
   const auto& node = plans.nodes[index];
+  if (node.optional && input.kind() != core::value_kind::null)
+    return preflight(plans, node.element_node, input, options, depth, remaining, true);
+  --remaining;
+  if (node.optional)
+    return {};
   if (node.scalar) {
     if (auto cause = scalar_value(node, input, nullptr, options))
       return failure(cause);
@@ -293,6 +303,19 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   const auto& node = plans.nodes[index];
   if (!target.mutable_data())
     return failure(errc::invalid_field);
+  if (node.optional) {
+    if (input.kind() == core::value_kind::null) {
+      if (!node.optional->reset(target.mutable_data()))
+        return failure(errc::invalid_field);
+      return {};
+    }
+    auto candidate = construct_node(plans, node.element_node, input, options);
+    if (!candidate)
+      return unexpected{std::move(candidate).error()};
+    if (!node.optional->emplace(target.mutable_data(), candidate->mutable_data()))
+      return failure(errc::invalid_field);
+    return {};
+  }
   if (node.scalar) {
     if (auto cause = scalar_value(node, input, target.mutable_data(), options))
       return failure(cause);

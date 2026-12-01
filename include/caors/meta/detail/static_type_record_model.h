@@ -7,6 +7,7 @@
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/cap/map/model.h"
 #include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/optional/model.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/sequence_identity/model.h"
@@ -84,33 +85,25 @@ template <typename T> [[nodiscard]] type_semantics static_type_semantics() {
   return result;
 }
 
-template <typename T> const auto& intrinsic_entries() {
+template <typename C, typename T>
+using intrinsic_model = cap::capability_model<C, typename C::template traits_type<T>>;
+template <typename C, typename T>
+inline constexpr bool has_intrinsic_model = requires { intrinsic_model<C, T>::make(); };
+
+template <typename T, typename... Contracts> const auto& intrinsic_entries() {
   constexpr auto legacy = meta::capabilities::static_capabilities_size<T>();
-  constexpr bool sequence = cap::sequence_traits<T>::enabled;
-  constexpr bool identified = cap::sequence_identity_traits<T>::enabled;
-  constexpr bool map = requires { cap::capability_model<cap::map, cap::map_traits<T>>::make(); };
-  constexpr bool set = requires { cap::capability_model<cap::set, cap::set_traits<T>>::make(); };
-  static_assert(!identified || sequence);
+  static_assert(!cap::sequence_identity_traits<T>::enabled || cap::sequence_traits<T>::enabled);
   static const auto entries = [] {
-    std::array<capability_entry, legacy + sequence + identified + map + set> out{};
-    if constexpr (legacy != 0)
+    std::array<capability_entry, (legacy + ... + has_intrinsic_model<Contracts, T>)> out{};
+    if constexpr (legacy)
       std::copy_n(meta::capabilities::static_capabilities_data<T>(), legacy, out.begin());
-    if constexpr (sequence)
-      out[legacy] = {cap::contract_id<cap::sequence>(),
-                     &cap::detail::intrinsic_binding<cap::sequence, cap::sequence_traits<T>>()};
-    if constexpr (identified)
-      out[legacy + sequence] = {
-          cap::contract_id<cap::sequence_identity>(),
-          &cap::detail::intrinsic_binding<cap::sequence_identity,
-                                          cap::sequence_identity_traits<T>>()};
-    if constexpr (map)
-      out[legacy + sequence + identified] = {
-          cap::contract_id<cap::map>(),
-          &cap::detail::intrinsic_binding<cap::map, cap::map_traits<T>>()};
-    if constexpr (set)
-      out[legacy + sequence + identified + map] = {
-          cap::contract_id<cap::set>(),
-          &cap::detail::intrinsic_binding<cap::set, cap::set_traits<T>>()};
+    std::size_t index = legacy;
+    auto add = [&]<typename C>() {
+      if constexpr (has_intrinsic_model<C, T>)
+        out[index++] = {cap::contract_id<C>(),
+                        &cap::detail::intrinsic_binding<C, typename C::template traits_type<T>>()};
+    };
+    (add.template operator()<Contracts>(), ...);
     return out;
   }();
   return entries;
@@ -136,6 +129,8 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
           std::is_trivially_default_constructible_v<type>,
       },
   };
+  const auto& entries = intrinsic_entries<type, cap::sequence, cap::sequence_identity, cap::map,
+                                          cap::set, cap::optional>();
   return type_record{
       static_type_id<type>(),
       static_type_name<type>(),
@@ -143,8 +138,8 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
       value,
       static_type_semantics<type>(),
       builtin_ops_of<type>(),
-      intrinsic_entries<type>().data(),
-      intrinsic_entries<type>().size(),
+      entries.data(),
+      entries.size(),
       false,
   };
 }

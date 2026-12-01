@@ -6,6 +6,7 @@
 
 // 原生描述符统一从此处装配内置适配，调用方的包含顺序不参与选择。
 #include "caors/meta/cap/map/std.h"
+#include "caors/meta/cap/optional/std.h"
 #include "caors/meta/cap/pair/std.h"
 #include "caors/meta/cap/sequence/identified_sequence.h"
 #include "caors/meta/cap/sequence/small_vector.h"

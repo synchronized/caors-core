@@ -18,10 +18,12 @@ struct sequence_identity_ops {
   bool (*insert)(void*, std::size_t, base::guid, void*) = nullptr;
   bool (*replace)(void*, std::span<const base::guid>, std::span<void* const>) = nullptr;
 };
+template <typename T> struct sequence_identity_traits;
 class sequence_identity_facade;
 template <access> class sequence_identity_view;
 /** @brief 依赖 sequence 的独立协议。可读身份与可写能力分别查询。 */
 struct sequence_identity {
+  template <typename T> using traits_type = sequence_identity_traits<T>;
   using ops_type = sequence_identity_ops;
   using data_type = empty_data;
   using facade_type = sequence_identity_facade;

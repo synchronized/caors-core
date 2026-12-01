@@ -11,6 +11,7 @@
 #include "detail/utf8.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 
 namespace caors::serialization {
@@ -112,18 +113,37 @@ public:
     const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
     const auto* map = meta::detail::selected_binding<meta::cap::map>(type);
     const auto* set = meta::detail::selected_binding<meta::cap::set>(type);
+    const auto* optional = meta::detail::selected_binding<meta::cap::optional>(type);
     if (identity && !seq)
       return failure(errc::unsupported);
-    if (!policy && !ctor && !factory &&
-        (int(bool(scalar)) + int(seq != nullptr) + int(map != nullptr) + int(set != nullptr) > 1))
+    const std::array strategies{bool(scalar), seq != nullptr, map != nullptr, set != nullptr,
+                                optional != nullptr};
+    if (!policy && !ctor && !factory && std::ranges::count(strategies, true) > 1)
       return failure(errc::invalid_type);
     if (scalar) {
       if (policy || ctor || factory)
         return failure(errc::invalid_type);
+      plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = scalar;
       return index;
     }
+    if (!policy && !ctor && !factory && optional) {
+      plans_.nodes[index].nullability = detail::plan_nullability::may_be_null;
+      const auto element = optional->data.value_type(type);
+      if (!plans_.registry.owns(element))
+        return failure(errc::invalid_type);
+      auto child = compile(element, depth + 1);
+      if (!child)
+        return child;
+      // 内外层均可产生 Null 时，透明表示无法恢复原来的持值层级。
+      if (plans_.nodes[*child].nullability != detail::plan_nullability::never_null)
+        return failure(errc::unsupported);
+      plans_.nodes[index].optional = &optional->ops;
+      plans_.nodes[index].element_node = *child;
+      return index;
+    }
     if (!policy && !ctor && !factory && seq) {
+      plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       const auto* sequence = &seq->ops;
       const auto element = seq->data.element_type(type);
       if (!sequence->owns_elements || !sequence->complete_coverage ||
@@ -138,6 +158,7 @@ public:
       return index;
     }
     if (!policy && !ctor && !factory && (map || set)) {
+      plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       const meta::keyed_container_ops* keyed =
           map ? static_cast<const meta::keyed_container_ops*>(&map->ops) : &set->ops;
       const auto key = map ? map->data.key_type(type) : set->data.key_type(type);
@@ -164,6 +185,7 @@ public:
     }
     if (!policy || !type.guid() || type.kind() != meta::type_kind::value || type.is_scalar())
       return failure(errc::unsupported);
+    plans_.nodes[index].nullability = detail::plan_nullability::never_null;
     plans_.nodes[index].guid = type.guid().value;
 
     base::set<std::string_view> names;
@@ -226,6 +248,13 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
+  if (node.optional) {
+    if (!node.optional->has_value(source.data()))
+      return core::value{};
+    auto child = meta::detail::any_ref_access::from_erased(
+        plans.nodes[node.element_node].native, node.optional->value(source.data()), false);
+    return capture_node(plans, node.element_node, child, depth, budget);
+  }
   if (node.scalar)
     return node.scalar(source, budget);
   if (node.keyed) {

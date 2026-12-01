@@ -11,6 +11,12 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## Plan 中的可空值
+
+`meta::cap::optional` 在计划中透明编码。空值写为 Null，有值时直接写内部值。
+只有内部策略确定无法产生 Null 时才能构建该计划；嵌套的透明 Optional 无法区分两层空值。
+恢复 Null 会清空目标。恢复非空输入时先构造内部候选，再重建目标元素。
+
 ## 从原生记录采集不可变值
 
 `meta::registry_builder` 构建一代独立的反射描述。直接在原生类型和属性上附加 Serialization 定义的 `record`、`field`。默认只采集标记的属性，`record_policy::all` 可显式选择本地实例属性。`field` 的 `name` 决定存储名称，业务字段可使用 `$type` 等名称。

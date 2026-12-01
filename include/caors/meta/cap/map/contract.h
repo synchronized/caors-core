@@ -22,10 +22,12 @@ struct map_data {
   meta::type (*key_type)(const meta::type&) noexcept = nullptr;
   meta::type (*mapped_type)(const meta::type&) noexcept = nullptr;
 };
+template <typename T> struct map_traits;
 class map_facade;
 template <access> class map_view;
 /** @brief 使用原生键等价关系的映射协议。 */
 struct map {
+  template <typename T> using traits_type = map_traits<T>;
   using ops_type = map_ops;
   using data_type = map_data;
   using facade_type = map_facade;

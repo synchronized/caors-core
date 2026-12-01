@@ -45,10 +45,12 @@ struct sequence_data {
   /** @brief 在宿主所属的注册代解析元素描述。 */
   meta::type (*element_type)(const meta::type&) noexcept = nullptr;
 };
+template <typename T> struct sequence_traits;
 class sequence_facade;
 template <access> class sequence_view;
 /** @brief 顺序容器协议。实例操作绑定宿主，元素信息可由 Facade 查询。 */
 struct sequence {
+  template <typename T> using traits_type = sequence_traits<T>;
   using ops_type = sequence_ops;
   using data_type = sequence_data;
   using facade_type = sequence_facade;

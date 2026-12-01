@@ -7,6 +7,7 @@
 #include "caors/config.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
+#include "caors/meta/cap/optional/std.h"
 #include "caors/meta/cap/wrapper/traits.h"
 
 #include <functional>
@@ -344,24 +345,15 @@ template <typename T> struct wrapper_traits<std::optional<T>> {
   using wrapped_type = std::remove_cv_t<T>;
 };
 
-template <typename T> struct wrapper_access<std::optional<T>> {
+template <typename T> struct wrapper_access<std::optional<T>> : optional_traits<std::optional<T>> {
   using wrapped_type = std::remove_cv_t<T>;
+  using adapter = optional_traits<std::optional<T>>;
 
-  [[nodiscard]] static const wrapped_type* value(const std::optional<T>& source) noexcept {
-    return source.has_value() ? std::addressof(*source) : nullptr;
-  }
-
-  [[nodiscard]] static wrapped_type* mutable_value(std::optional<T>& source) noexcept {
-    return source.has_value() ? std::addressof(*source) : nullptr;
-  }
-
-  [[nodiscard]] static bool has_value(const std::optional<T>& source) noexcept {
-    return source.has_value();
-  }
-
-  static bool reset(std::optional<T>& source) noexcept {
-    source.reset();
-    return true;
+  static wrapped_type* mutable_value(std::optional<T>& source) noexcept {
+    if constexpr (std::is_const_v<T>)
+      return nullptr;
+    else
+      return adapter::mutable_value(source);
   }
 
   static bool ensure_value(std::optional<T>& source) {

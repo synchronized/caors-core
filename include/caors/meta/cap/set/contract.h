@@ -19,10 +19,12 @@ struct set_ops : keyed_container_ops {
 struct set_data {
   meta::type (*key_type)(const meta::type&) noexcept = nullptr;
 };
+template <typename T> struct set_traits;
 class set_facade;
 template <access> class set_view;
 /** @brief 使用原生键等价关系的集合协议。 */
 struct set {
+  template <typename T> using traits_type = set_traits<T>;
   using ops_type = set_ops;
   using data_type = set_data;
   using facade_type = set_facade;

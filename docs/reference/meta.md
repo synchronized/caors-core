@@ -28,6 +28,13 @@
 `visit` 同步传递只读借用，回调返回 false 停止，遍历期间禁止修改容器结构。
 可写映射的 `insert(key, std::move(candidate))` 在成功时消费候选，可写集合的 `insert(key)` 复制键。
 
+## 可空值
+
+`caors/meta/cap/optional.h` 提供 `meta::cap::optional`。通过该协议取得的
+`view.value()` 保存元素位置，即使宿主为空也可创建。位置的 `set` 仅修改已有值。
+`view.emplace(std::move(candidate))` 重建元素，成功后清空候选。`view.reset()` 销毁当前元素。
+重建后应从位置重新取得借用，先前的指针随原元素寿命结束而失效。
+
 ## 设计目标
 
 `meta` 第一阶段解决几件事：

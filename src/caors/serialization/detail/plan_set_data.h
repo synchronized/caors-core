@@ -6,6 +6,7 @@
 
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
+#include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"
@@ -25,7 +26,11 @@ struct plan_field {
 using scalar_reader = result<core::value, plan_error> (*)(const meta::any_ref&,
                                                           const execution_options&);
 
+enum class plan_nullability { unknown, never_null, may_be_null };
+
 struct plan_node {
+  plan_nullability nullability = plan_nullability::unknown;
+  const meta::cap::optional_ops* optional = nullptr;
   meta::type native;
   base::guid guid{};
   scalar_reader scalar = nullptr;
@@ -35,7 +40,7 @@ struct plan_node {
   const meta::keyed_container_ops* keyed = nullptr;
   std::size_t key_node = 0;
   std::optional<std::size_t> mapped_node;
-  bool complete_value() const noexcept { return scalar || sequence || keyed; }
+  bool complete_value() const noexcept { return scalar || sequence || keyed || optional; }
   base::vector<plan_field> fields{};
   const meta::native_construction* construction{};
   base::vector<std::size_t> argument_fields{};

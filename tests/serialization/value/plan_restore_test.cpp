@@ -176,4 +176,34 @@ TEST_CASE("驻留名称恢复显式授权，未知输入失败后不产生驻留
   REQUIRE(root.restore_into(target, input, {.allow_intern = true}));
   CHECK(name.view() == text);
 }
+TEST_CASE("透明可空字段按一个值计费，区分 Null 和内部值", "[serialization][capability]") {
+  using native = std::optional<int>;
+  auto registry = meta::registry_builder{}.build().value();
+  auto type = registry.resolve<native>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::construct |
+                                           plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(type).value();
+  execution_options one;
+  one.max_depth = one.max_nodes = 1;
+  native target;
+  auto host = meta::any_ref::from(type, &target);
+  CHECK(root.capture(host, one).value().kind() == core::value_kind::null);
+  REQUIRE(root.restore_into(host, core::value{21}, one));
+  CHECK(root.capture(host, one).value() == core::value{21});
+  CHECK_FALSE(root.restore_into(host, core::value{true}, one));
+  CHECK(target.value() == 21);
+  REQUIRE(root.restore_into(host, core::value{}, one));
+  CHECK_FALSE(target);
+  auto built = root.construct(core::value{7}, one);
+  REQUIRE(built);
+  REQUIRE(built->try_get<native>());
+  CHECK(built->try_get<native>()->value() == 7);
+  plan_set_builder nested{registry};
+  REQUIRE_FALSE(
+      nested.add_root(registry.resolve<std::optional<native>>(), plan_operation::capture));
+  CHECK_FALSE(nested.build());
+}
+
 } // namespace

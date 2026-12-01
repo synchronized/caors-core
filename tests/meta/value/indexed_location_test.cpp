@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/optional.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/value/value_ref.h"
 
@@ -72,3 +73,31 @@ TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta
   CHECK(*copy->try_get<int>() == 9);
 }
 } // namespace
+
+TEST_CASE("可空值位置在元素重建后重新定位，写入不创建元素", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  std::optional<int> host;
+  auto ref = caors::meta::any_ref::from(host);
+  auto view = ref.capability<cap::optional, cap::access::read_write>();
+  REQUIRE(view);
+  auto location = view->value();
+  REQUIRE(location.valid());
+  CHECK_FALSE(location.available());
+  auto candidate = caors::meta::any::from(24);
+  CHECK_FALSE(location.set(std::move(candidate)));
+  REQUIRE(candidate);
+  CHECK_FALSE(host);
+  REQUIRE(view->emplace(std::move(candidate)));
+  CHECK_FALSE(candidate);
+  REQUIRE(location.try_borrow().try_set(31));
+  CHECK(host.value() == 31);
+  auto readonly = view->as_const().value();
+  CHECK_FALSE(readonly.try_borrow_const().writable());
+  REQUIRE(view->reset());
+  CHECK_FALSE(readonly.available());
+  auto wrong = caors::meta::any::from(true);
+  CHECK_FALSE(view->emplace(std::move(wrong)));
+  CHECK(wrong);
+  host.emplace(49);
+  CHECK(location.try_borrow_const().data() == std::addressof(*host));
+}

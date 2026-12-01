@@ -5,6 +5,7 @@
 #define CAORS_META_DETAIL_VALUE_OPS_MODEL_H_
 
 #include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/optional/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/set/traits.h"
@@ -87,6 +88,8 @@ template <typename T> [[nodiscard]] consteval bool meta_copy_constructible_value
     return pair_meta_copy_constructible<T>::value;
   } else if constexpr (cap::variant_traits<T>::is_variant) {
     return variant_meta_copy_constructible<T>::value;
+  } else if constexpr (cap::optional_traits<T>::enabled) {
+    return meta_copy_constructible<typename cap::optional_traits<T>::element_type>::value;
   } else {
     return true;
   }
@@ -131,7 +134,7 @@ template <typename T> struct meta_copy_assignable {
   static constexpr bool value = [] {
     if constexpr (cap::sequence_traits<type>::enabled || cap::set_traits<type>::is_set ||
                   cap::map_traits<type>::is_associative || cap::pair_traits<type>::is_pair ||
-                  cap::variant_traits<type>::is_variant) {
+                  cap::variant_traits<type>::is_variant || cap::optional_traits<type>::enabled) {
       if constexpr (!meta_copy_constructible<type>::value ||
                     !keyed_policy_supports<type, std::is_copy_assignable>()) {
         return false;

@@ -6,6 +6,7 @@
 
 #include "caors/core/erased_storage.h"
 #include "caors/meta/cap/map/contract.h"
+#include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/property_binding.h"
@@ -209,6 +210,9 @@ public:
 
 private:
   template <bool> friend class basic_value_ref;
+  template <cap::access> friend class cap::optional_view;
+  static CAORS_API basic_value_ref
+  bound_optional(any_ref host, const cap::capability_binding<cap::optional>* binding);
   template <cap::access> friend class cap::map_view;
   static CAORS_API basic_value_ref bound_mapped(any_ref host,
                                                 const cap::capability_binding<cap::map>* binding,
