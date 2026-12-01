@@ -3,6 +3,8 @@
 
 #include "caors/core/string_name.h"
 
+#include "caors/base/memory_resource.h"
+
 #include <catch2/catch_all.hpp>
 
 #include <string>
@@ -54,4 +56,20 @@ TEST_CASE("core - text queries use the cached string name hash without interning
   CHECK(names.contains(std::string_view{}));
   CHECK_FALSE(names.contains(miss));
   CHECK_FALSE(caors::string_name::find(miss).has_value());
+}
+
+TEST_CASE("驻留表对节点与长文本计费，命中后查询无需再次分配", "[core]") {
+  const auto tag = caors::base::register_memory_tag("caors.string_name");
+  std::string text = "caors.test.string_name.tag.";
+  text.append(2048, 'x');
+  while (caors::string_name::find(text)) {
+    text += 'x';
+  }
+  const auto before = caors::base::statistics(tag);
+  const caors::string_name stored{text};
+  const auto after = caors::base::statistics(tag);
+  CHECK(after.live_bytes >= before.live_bytes + text.size());
+  REQUIRE(caors::string_name::find(text) == stored);
+  CHECK(caors::string_name{text} == stored);
+  CHECK(caors::base::statistics(tag).allocation_count == after.allocation_count);
 }

@@ -17,11 +17,12 @@ namespace caors::core {
 namespace detail {
 
 struct string_name_entry {
-  explicit string_name_entry(std::string_view value)
-      : text(value), hash(string_name_hash{}(value)) {}
+  using allocator_type = base::allocator<char>;
+  string_name_entry(std::allocator_arg_t, allocator_type storage, std::string_view value)
+      : text(value, storage), hash(string_name_hash{}(value)) {}
 
   operator std::string_view() const noexcept { return text; }
-  const std::basic_string<char, std::char_traits<char>, base::allocator<char>> text;
+  const std::basic_string<char, std::char_traits<char>, allocator_type> text;
   const std::size_t hash;
 };
 
@@ -72,9 +73,9 @@ public:
 private:
   mutable std::mutex mutex_;
   // 节点拥有文本，rehash 保留其地址。查找已有名称时直接使用借用的文本。
-  std::unordered_set<detail::string_name_entry, entry_hash, entry_equal,
-                     base::allocator<detail::string_name_entry>>
-      entries_;
+  using entry_allocator = base::allocator<detail::string_name_entry>;
+  std::unordered_set<detail::string_name_entry, entry_hash, entry_equal, entry_allocator> entries_{
+      entry_allocator{base::resource(base::register_memory_tag("caors.string_name"))}};
 };
 
 [[nodiscard]] string_name_table& get_string_name_table() {

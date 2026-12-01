@@ -8,6 +8,7 @@
 #include <memory>
 #include <memory_resource>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -33,5 +34,6 @@ using entry = std::pair<text, text>;
 using allocated_rows = std::vector<entry, allocator<entry>>;
 CAORS_PMR_PROBE_API allocated_rows make_allocated_rows(allocator<entry> storage);
 CAORS_PMR_PROBE_API allocated_rows make_default_rows();
+CAORS_PMR_PROBE_API allocated_rows make_tagged_rows(std::string_view name);
 
 } // namespace pmr_probe

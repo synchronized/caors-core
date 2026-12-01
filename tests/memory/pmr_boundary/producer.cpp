@@ -15,6 +15,11 @@ allocated_rows make_allocated_rows(allocator<entry> storage) {
 
 allocated_rows make_default_rows() { return make_allocated_rows({}); }
 
+allocated_rows make_tagged_rows(std::string_view name) {
+  return make_allocated_rows(
+      allocator<entry>{caors::base::resource(caors::base::register_memory_tag(name))});
+}
+
 rows make_rows(std::pmr::memory_resource& resource) {
   rows result{&resource};
   result.reserve(1);

@@ -8,7 +8,9 @@
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <new>
+#include <thread>
 
 namespace {
 
@@ -224,4 +226,61 @@ TEST_CASE("P02 - move assignment retains the destination resource across the bou
   }
   CHECK(source_resource.live == 0);
   CHECK(destination_resource.live == 0);
+}
+
+TEST_CASE("Base 标签在宿主和 DLL 共享编号，交换不改变原始分配归属", "[base]") {
+  using namespace caors::base;
+  const auto first = register_memory_tag("caors.test.pmr.named.producer");
+  const auto second = register_memory_tag("caors.test.pmr.named.host");
+  const auto before = statistics(first);
+  const auto other_before = statistics(second);
+  REQUIRE(first != second);
+  REQUIRE(resource(first) == resource(second));
+  REQUIRE(default_resource() == resource(first));
+  CHECK_FALSE(resource(first) == *std::pmr::new_delete_resource());
+  CHECK(&resource(register_memory_tag({})) == &default_resource());
+  {
+    std::string name = "caors.test.pmr.named.producer";
+    auto rows = pmr_probe::make_tagged_rows(name);
+    name.clear();
+    REQUIRE(rows.get_allocator().resource() == &resource(first));
+    pmr_probe::allocated_rows receiver{pmr_probe::allocator<pmr_probe::entry>{resource(second)}};
+    const auto* original = rows.data();
+    const auto live = statistics(first).live_bytes;
+    REQUIRE(live >= before.live_bytes + 768);
+    receiver.swap(rows);
+    CHECK(receiver.data() == original);
+    CHECK(receiver.get_allocator().resource() == &resource(second));
+    CHECK(receiver.front().first.get_allocator().resource() == &resource(first));
+    CHECK(statistics(first).live_bytes == live);
+  }
+  const auto after = statistics(first);
+  CHECK(after.live_bytes == before.live_bytes);
+  CHECK(after.allocation_count - before.allocation_count ==
+        after.deallocation_count - before.deallocation_count);
+  CHECK(statistics(second).live_bytes == other_before.live_bytes);
+}
+
+TEST_CASE("Base 标签支持跨线程过对齐释放，拒绝溢出后余额不变", "[base]") {
+  using namespace caors::base;
+  const auto source = register_memory_tag("caors.test.pmr.thread.source");
+  const auto releasing = register_memory_tag("caors.test.pmr.thread.release");
+  auto& from = resource(source);
+  auto& to = resource(releasing);
+  const auto before = statistics(source);
+  const auto other = statistics(releasing);
+  void* block = from.allocate(301, 256);
+  CHECK(reinterpret_cast<std::uintptr_t>(block) % 256 == 0);
+  CHECK(statistics(source).live_bytes == before.live_bytes + 301);
+  std::thread([&to, block] { to.deallocate(block, 301, 256); }).join();
+  void* empty = from.allocate(0, 64);
+  to.deallocate(empty, 0, 64);
+  REQUIRE_THROWS_AS((void)from.allocate(std::numeric_limits<std::size_t>::max(), 256),
+                    std::bad_alloc);
+  const auto after = statistics(source);
+  CHECK(after.live_bytes == before.live_bytes);
+  CHECK(after.peak_bytes >= before.live_bytes + 301);
+  CHECK(after.allocation_count == before.allocation_count + 2);
+  CHECK(after.deallocation_count == before.deallocation_count + 2);
+  CHECK(statistics(releasing).deallocation_count == other.deallocation_count);
 }

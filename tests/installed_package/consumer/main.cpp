@@ -76,8 +76,16 @@ struct consumer_record {
 } // namespace
 
 int main() {
-  std::vector<int, caors::base::allocator<int>> values{1, 2};
-  if (values.get_allocator().resource() != &caors::base::default_resource() || values.back() != 2) {
+  const auto tag = caors::base::register_memory_tag("caors.test.installed.pmr");
+  const auto initial = caors::base::statistics(tag);
+  {
+    using alloc = caors::base::allocator<int>;
+    std::vector<int, alloc> values{{1, 2}, alloc{caors::base::resource(tag)}};
+    if (*values.get_allocator().resource() != caors::base::default_resource() || values.back() != 2) {
+      return 1;
+    }
+  }
+  if (caors::base::statistics(tag).live_bytes != initial.live_bytes) {
     return 1;
   }
   const caors::version linked_version = caors::get_version();
