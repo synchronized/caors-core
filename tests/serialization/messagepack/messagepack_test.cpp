@@ -337,10 +337,10 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
   }
   CHECK(result_tracking.statistics().bytes_in_use == 0);
 
-  encoded.pop_back();
   {
+    const auto truncated = encoded.view().first(encoded.size() - 1);
     const caors::serialization::variant_result decoded =
-        caors::serialization::parse_messagepack(encoded, options, &result_tracking, &temporary);
+        caors::serialization::parse_messagepack(truncated, options, &result_tracking, &temporary);
     CHECK(decoded.failed());
     CHECK(temporary.active_scope_count() == 0);
   }
@@ -360,7 +360,7 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
   encoded.push_back(std::byte{0x00});
   encoded.push_back(std::byte{0x10});
   encoded.push_back(std::byte{0x00});
-  encoded.insert(encoded.end(), element_count, std::byte{0x00});
+  encoded.resize(encoded.size() + element_count);
 
   caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
   caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
