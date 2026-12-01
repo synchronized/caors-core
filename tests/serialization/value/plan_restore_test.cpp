@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/meta/registry_builder.h"
+#include "caors/serialization/plan_set.h"
+#include <array>
+#include <catch2/catch_all.hpp>
+
+namespace {
+using namespace caors;
+using namespace caors::serialization;
+
+struct coordinates {
+  int x = 11;
+  int y = 22;
+};
+struct saved_player {
+  inline static int alive = 0;
+  std::int8_t level = 3;
+  coordinates point{};
+  unsigned writes = 0;
+  saved_player() { ++alive; }
+  saved_player(const saved_player& other)
+      : level(other.level), point(other.point), writes(other.writes) {
+    ++alive;
+  }
+  saved_player& operator=(const saved_player&) = default;
+  ~saved_player() { --alive; }
+  coordinates position() const { return point; }
+  bool set_position(const coordinates& next) {
+    ++writes;
+    if (next.x < 0)
+      return false;
+    point = next;
+    return true;
+  }
+};
+constexpr auto player_id = guid::literal("181c02a6-a7e1-4503-ac9f-7225b47a1e10");
+constexpr auto point_id = guid::literal("181c02a6-a7e1-4503-ac9f-7225b47a1e11");
+
+core::value data(guid id, std::initializer_list<core::record_field> fields) {
+  return core::value::record(id, {fields.begin(), fields.size()}).value();
+}
+
+meta::registry_ref game_types() {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<coordinates>(point_id)
+                    .metadata(record{record_policy::all})
+                    .property<&coordinates::x>("x")
+                    .property<&coordinates::y>("y")
+                    .commit());
+  REQUIRE_FALSE(
+      types.type<saved_player>(player_id)
+          .metadata(record{})
+          .property<&saved_player::level>("level", field{.required = true})
+          .property<&saved_player::position, &saved_player::set_position>("position", field{})
+          .commit());
+  return types.build().value();
+}
+
+TEST_CASE("原生构造保留初值，部分 setter 恢复保留未提供的成员", "[serialization]") {
+  auto types = game_types();
+  const auto type = types.resolve<saved_player>();
+  plan_set_builder builder{types};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::construct | plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(type).value();
+  const auto input = data(player_id, {{"level", core::value{7}},
+                                      {"position", data(point_id, {{"x", core::value{5}}})}});
+  auto native = root.construct(input);
+  REQUIRE(native);
+  auto* player = native->try_get_mutable<saved_player>();
+  REQUIRE(player);
+  CHECK(player->level == 7);
+  CHECK(player->point.y == 22);
+  CHECK(player->writes == 1);
+  player->point.y = 99;
+  REQUIRE(root.restore_into(native->ref(), input));
+  CHECK(player->point.y == 99);
+  CHECK(player->writes == 2);
+  CHECK_FALSE(root.capture(native->ref()));
+}
+
+TEST_CASE("先预检完整输入，原生 setter 拒绝时析构新构造的候选", "[serialization]") {
+  auto types = game_types();
+  const auto type = types.resolve<saved_player>();
+  plan_set_builder builder{types};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::restore_into));
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::construct));
+  auto plans = builder.build().value();
+  auto root = plans.find(type).value();
+  saved_player player;
+  auto ref = meta::any_ref::from(type, &player);
+  auto invalid = data(player_id, {{"level", core::value{5}},
+                                  {"position", data(point_id, {{"x", core::value{true}}})}});
+  auto failed = root.restore_into(ref, invalid);
+  REQUIRE_FALSE(failed);
+  CHECK(failed.error().path == base::vector<base::string>{"position", "x"});
+  CHECK(player.level == 3);
+  CHECK(player.writes == 0);
+  CHECK_FALSE(root.restore_into(ref, data(player_id, {{"level", core::value{128}}})));
+  CHECK_FALSE(root.restore_into(ref, data(player_id, {{"level", core::value{2U}}})));
+  CHECK_FALSE(root.restore_into(ref, data(player_id, {})));
+  CHECK_FALSE(root.restore_into(ref, data(point_id, {})));
+  auto extras = data(player_id, {{"level", core::value{6}}, {"extra", core::value{}}});
+  CHECK_FALSE(root.restore_into(ref, extras));
+  REQUIRE(root.restore_into(ref, extras, {.ignore_unknown_fields = true}));
+  CHECK(player.level == 6);
+  const auto rejected = data(player_id, {{"level", core::value{5}},
+                                         {"position", data(point_id, {{"x", core::value{-1}}})}});
+  int before = saved_player::alive;
+  CHECK_FALSE(root.construct(rejected));
+  CHECK(saved_player::alive == before);
+  CHECK_FALSE(root.restore_into(meta::any_ref::from(type, &std::as_const(player)), rejected));
+}
+
+TEST_CASE("构建时独立校验只读字段的操作资格", "[serialization]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<saved_player>(player_id)
+                    .metadata(record{record_policy::all})
+                    .property<&saved_player::position>("position")
+                    .commit());
+  REQUIRE_FALSE(types.type<coordinates>(point_id)
+                    .metadata(record{record_policy::all})
+                    .property<&coordinates::x>("x")
+                    .commit());
+  auto registry = types.build().value();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<saved_player>());
+  REQUIRE(builder.build());
+  REQUIRE_FALSE(builder.add_root<saved_player>(plan_operation::restore_into));
+  auto failed = builder.build();
+  REQUIRE_FALSE(failed);
+  CHECK(failed.error().path == base::vector<base::string>{"position"});
+}
+struct external_counter {
+  explicit external_counter(int initial) : value(initial) {}
+  int value;
+};
+TEST_CASE("无默认构造的根仍可就地恢复，构造需求独立校验", "[serialization]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<external_counter>(point_id)
+                    .metadata(record{record_policy::all})
+                    .property<&external_counter::value>("value")
+                    .commit());
+  auto registry = types.build().value();
+  auto type = registry.resolve<external_counter>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::restore_into));
+  auto set = builder.build().value();
+  auto root = set.find(type).value();
+  external_counter counter{9};
+  const auto input = data(point_id, {{"value", core::value{15}}});
+  REQUIRE(root.restore_into(meta::any_ref::from(type, &counter), input));
+  CHECK(counter.value == 15);
+  CHECK_FALSE(root.construct(input));
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::construct));
+  CHECK_FALSE(builder.build());
+}
+
+TEST_CASE("驻留名称恢复显式授权，未知输入失败后不产生驻留项", "[serialization]") {
+  meta::registry_builder types;
+  auto registry = types.build().value();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<base::string_name>(plan_operation::restore_into));
+  auto set = builder.build().value();
+  auto type = registry.resolve<base::string_name>();
+  auto root = set.find(type).value();
+  base::string_name name{};
+  auto target = meta::any_ref::from(type, &name);
+  const auto text = guid::v4().value().string();
+  core::value input{std::string_view{text}};
+  REQUIRE_FALSE(base::string_name::find(text));
+  CHECK_FALSE(root.restore_into(target, input));
+  CHECK_FALSE(base::string_name::find(text));
+  REQUIRE(root.restore_into(target, input, {.allow_intern = true}));
+  CHECK(name.view() == text);
+}
+} // namespace

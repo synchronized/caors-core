@@ -48,6 +48,9 @@ struct scalar_ops {
   from_u64_fn from_u64 = nullptr;
   from_f64_fn from_f64 = nullptr;
   from_string_fn from_string = nullptr;
+  /** @brief 以原生类型的取值范围预检同符号整数，不接触目标对象。 */
+  bool (*accept_i64)(std::int64_t) noexcept = nullptr;
+  bool (*accept_u64)(std::uint64_t) noexcept = nullptr;
 
   [[nodiscard]] bool valid() const noexcept { return kind != scalar_kind::none; }
 };

@@ -9,7 +9,7 @@
 
 ## Unreleased
 
-- 新增独立注册代的记录采集 API，允许宿主按字段授权并生成不可变值。`caors.value` v1 的 JSON 读写入口可保留严格类型与序列身份。旧格式迁移须明确选择对应读写入口。[原生记录与 JSON](docs/reference/serialization.md#从原生记录采集不可变值)
+- 新增独立注册代的原生记录计划，支持采集、默认构造、就地恢复和 `caors.value` v1 自描述 JSON 读写。开发版调用方通过 `plans.find(type)` 取得根计划，按需登记操作。属性可显式设置必需字段和 setter。[原生记录迁移与用法](docs/reference/serialization.md#从原生记录采集不可变值)
 
 - MessagePack 输出改用只移动的 `core::byte_buffer`。读取方可借用 `view()`，需要长期共享的结果可冻结或显式复制。Core 还新增独立于反射的不可变 `value`、路径读取和替换。[字节缓冲与不可变值](docs/reference/core.md#字节缓冲和不可变值)
 

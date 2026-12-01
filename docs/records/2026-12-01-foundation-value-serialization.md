@@ -18,6 +18,12 @@ Windows x64，`windows-msvc-debug`。通过 `scripts/msvc.ps1 -Action configure`
 
 编译暴露了旧 MessagePack 无效 UTF-8 夹具对字节缓冲头部插入的依赖，夹具现按实际字节顺序追加。新夹具覆盖同代和跨代输入、嵌套成员与按值 getter、十三类值、保留名称、重复字段、严格数值、预算和错误字节位置。
 
+## 原生构造与就地恢复批次
+
+同一台 Windows x64 主机以 `windows-msvc-debug`、5 个并行作业集中编译链接 Runtime 和 5 个目标，最终构建退出码为 0。目标为 `caors_serialization_value_test`、`caors_serialization_core_test`、`caors_core_value_test`、`caors_meta_property_test`、`caors_meta_value_test`。
+
+新增用例涉及按值 getter 与 setter 的部分记录、必需字段、同符号整数范围、错误路径、只读输入、候选析构、缺少默认构造和名称驻留权限。所有用例只编译链接。运行期副作用、析构次数和内存资源归属仍需阶段实测。
+
 ## 待验范围
 
-按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。下一批继续原生构造与恢复。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。
+按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。显式构造参数绑定、整值安装与容器恢复仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。

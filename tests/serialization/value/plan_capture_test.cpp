@@ -45,13 +45,15 @@ TEST_CASE("从本代显式根采集授权字段并写出自描述文档", "[seri
   REQUIRE_FALSE(plans.add_root<actor>());
   auto compiled = plans.build();
   REQUIRE(compiled);
+  auto plan = compiled->find(registry.resolve<actor>());
+  REQUIRE(plan);
   actor source{{1.25F}, 6};
-  auto value = compiled->capture(meta::any_ref::from(registry.resolve<actor>(), &source));
+  auto value = plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source));
   REQUIRE(value);
   CHECK_FALSE(
-      compiled->capture(meta::any_ref::from(registry.resolve<actor>(), &source), {.max_depth = 2}));
+      plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source), {.max_depth = 2}));
   CHECK_FALSE(
-      compiled->capture(meta::any_ref::from(registry.resolve<actor>(), &source), {.max_nodes = 3}));
+      plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source), {.max_nodes = 3}));
   source.transient = 0;
   auto encoded = serialization::encode_value_json(*value);
   REQUIRE(encoded);
@@ -61,11 +63,10 @@ TEST_CASE("从本代显式根采集授权字段并写出自描述文档", "[seri
   auto decoded = serialization::decode_value_json(*encoded);
   REQUIRE(decoded);
   CHECK(*decoded == *value);
-  CHECK_FALSE(
-      compiled->capture(meta::any_ref::from(registry.resolve<position>(), &source.location)));
+  CHECK_FALSE(plan->capture(meta::any_ref::from(registry.resolve<position>(), &source.location)));
   auto other = generation();
   CHECK(plans.add_root(other.resolve<actor>()));
-  CHECK_FALSE(compiled->capture(meta::any_ref::from(other.resolve<actor>(), &source)));
+  CHECK_FALSE(plan->capture(meta::any_ref::from(other.resolve<actor>(), &source)));
 }
 
 TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置", "[serialization]") {

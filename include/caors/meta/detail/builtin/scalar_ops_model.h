@@ -21,8 +21,7 @@ template <typename T> using scalar_type = std::remove_cv_t<std::remove_reference
 
 template <typename T>
 inline constexpr bool owning_scalar_string_v =
-    std::is_same_v<scalar_type<T>, base::string> ||
-    std::is_same_v<scalar_type<T>, std::string>;
+    std::is_same_v<scalar_type<T>, base::string> || std::is_same_v<scalar_type<T>, std::string>;
 
 template <typename T>
 inline constexpr bool scalar_string_v =
@@ -153,6 +152,10 @@ struct scalar_ops_model<
       &from_u64,
       nullptr,
       nullptr,
+      [](std::int64_t n) noexcept {
+        return n >= std::numeric_limits<type>::min() && n <= std::numeric_limits<type>::max();
+      },
+      nullptr,
   };
 };
 
@@ -202,6 +205,8 @@ struct scalar_ops_model<
       &from_u64,
       nullptr,
       nullptr,
+      nullptr,
+      [](std::uint64_t n) noexcept { return n <= std::numeric_limits<type>::max(); },
   };
 };
 

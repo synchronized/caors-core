@@ -26,9 +26,33 @@ auto status = types.type<player>(player_id)
     .commit();
 ```
 
-检查 `status` 后，依次调用 `types.build()`、`serialization::plan_set_builder{registry}`、`add_root<player>()` 和 `build()`。计划集拥有冻结的注册结果，构建时会校验所有可达字段。只有显式根可单独采集。使用 `meta::any_ref::from(registry.resolve<player>(), &source)` 构造同代输入，再调用计划集的 `capture()`。源对象须活过这次采集。数据成员与返回引用的 getter 只读借用，按值返回的 getter 在该字段采集期间保有临时结果。失败返回错误和字段路径。
+注册成功后，冻结类型并选择根需要的操作。每个 `result` 都应先检查；下面用 `.value()` 简写成功路径。
 
-这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`capture_limits` 独立控制原生采集的深度与节点数。采用该格式的读写双方需同时切换入口。原先 `to_json()` 生成的普通业务 JSON 仍使用对应的旧读取入口。
+```cpp
+using namespace caors::serialization;
+auto registry = types.build().value();
+auto type = registry.resolve<player>();
+plan_set_builder builder{registry};
+auto registration = builder.add_root(type, plan_operation::capture |
+                                           plan_operation::construct |
+                                           plan_operation::restore_into);
+// 检查 registration 后再构建。
+auto plans = builder.build().value();
+auto root = plans.find(type).value();
+player source{12, 5};
+auto ref = caors::meta::any_ref::from(type, &source);
+auto saved = root.capture(ref).value();
+auto candidate = root.construct(saved).value();
+auto restored = root.restore_into(ref, saved);
+```
+
+计划集拥有冻结注册代，`find()` 返回的根计划借用计划集。构建时逐项检查申请的操作；仅登记采集时允许只读 getter。数据成员在采集时只读借用，按值返回的 getter 只求值一次。`construct()` 值初始化同类型对象，成功时交付拥有对象的 `meta::any`。对象反射查询期间须保持注册代有效。`restore_into()` 需要同代、同类型的可写目标并保持根对象地址。
+
+记录字段使用 `field{.required = true}` 声明必须出现。可选字段缺失时保留目标现值或新对象的初值。写入前会预检整棵记录的 GUID、字段与标量，包括同符号整数的原生范围和浮点宽度。未知字段默认报错，`execution_options::ignore_unknown_fields` 可显式忽略。`string_name` 默认只恢复已经驻留的名称，显式设置 `allow_intern` 方可新增名称。
+
+`.property<&T::get, &T::set>("name", field{})` 可登记 getter 和 setter。部分嵌套记录通过 setter 写回时，先读取已有子对象的副本，更新输入里出现的字段，再调用一次 setter。结构预检失败发生在原生写入之前。业务 setter 拒绝或抛异常时，构造候选由 RAII 销毁；就地恢复可能已写入先前字段。没有默认构造函数的现有对象仍可登记就地恢复。显式构造参数绑定、整值安装及容器恢复仍在开发计划中。
+
+这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。原先 `to_json()` 生成的普通业务 JSON 仍使用对应的旧读取入口。
 
 ## 设计目标
 

@@ -25,7 +25,7 @@ public:
     type_registration& operator=(const type_registration&) = delete;
 
     /** @brief 绑定原生数据成员或 const 无参 getter，成员指针直接作用于实际对象。 */
-    template <auto Member, typename... M>
+    template <auto Member, auto Setter = nullptr, typename... M>
     type_registration& property(std::string_view name, M... annotations) {
       if (status_)
         return *this;
@@ -38,6 +38,7 @@ public:
 
       detail::property_record property;
       if constexpr (std::is_member_object_pointer_v<decltype(Member)>) {
+        static_assert(std::is_same_v<decltype(Setter), std::nullptr_t>);
         using P = std::remove_reference_t<decltype(std::declval<T&>().*Member)>;
         using model = detail::member_property_model<T, P, Member>;
         property = detail::property_record{
@@ -47,10 +48,10 @@ public:
         using getter = decltype(Member);
         static_assert(
             std::same_as<typename detail::const_member_getter_traits<getter>::class_type, T>);
-        using model = detail::accessor_property_model<T, getter>;
+        using model = detail::accessor_property_model<T, getter, decltype(Setter)>;
         property = detail::property_record{key,
                                            detail::make_property_wrapper_with_resource<model>(
-                                               pending_.resource(), model{Member, nullptr}),
+                                               pending_.resource(), model{Member, Setter}),
                                            pending_.resource()};
       }
       if constexpr (sizeof...(M) > 0) {

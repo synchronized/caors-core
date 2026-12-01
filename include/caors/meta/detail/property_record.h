@@ -49,6 +49,8 @@ struct property_storage_info {
   meta::type value_type{};
   bool writable = false;
   bool const_borrow = false;
+  bool mutable_borrow = false;
+  bool has_setter = false;
   const registry* context = nullptr;
 };
 
@@ -66,6 +68,7 @@ struct property_get_any_request {
   const void* object = nullptr;
   any result{};
   meta::type value_type{};
+  memory_resource* resource = nullptr;
 };
 
 struct property_get_const_ref_request {
@@ -260,8 +263,9 @@ public:
                : nullptr;
   }
 
-  [[nodiscard]] any get_value(const void* object, meta::type value_type = {}) const {
-    property_get_any_request request{object, {}, std::move(value_type)};
+  [[nodiscard]] any get_value(const void* object, meta::type value_type = {},
+                              memory_resource* resource = nullptr) const {
+    property_get_any_request request{object, {}, std::move(value_type), resource};
     (void)wrapper_.invoke(property_request_kind::get_any, request_payload{request});
     return std::move(request.result);
   }

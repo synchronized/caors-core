@@ -84,6 +84,8 @@ struct member_property_model {
           storage_value_type<value_type>(payload.get<property_storage_info>()),
           !std::is_const_v<Property>,
           true,
+          !std::is_const_v<Property>,
+          false,
       };
       return true;
     case property_request_kind::const_data: {
@@ -197,6 +199,8 @@ struct accessor_property_model {
           storage_value_type<value_type>(payload.get<property_storage_info>()),
           writable(),
           std::is_lvalue_reference_v<return_type>,
+          false,
+          writable(),
       };
       return true;
     case property_request_kind::const_data: {
@@ -226,7 +230,7 @@ struct accessor_property_model {
         const auto& value = model.get(request.object);
         request.result = any::copy_from_raw(request.value_type ? request.value_type
                                                                : meta::resolve<value_type>(),
-                                            std::addressof(value));
+                                            std::addressof(value), request.resource);
       }
       return true;
     }
@@ -308,6 +312,8 @@ template <typename Property> struct global_property_model {
           storage_value_type<value_type>(payload.get<property_storage_info>()),
           !std::is_const_v<Property>,
           true,
+          !std::is_const_v<Property>,
+          false,
       };
       return true;
     case property_request_kind::const_data:

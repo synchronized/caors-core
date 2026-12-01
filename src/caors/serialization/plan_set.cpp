@@ -3,37 +3,13 @@
 
 #include "caors/serialization/plan_set.h"
 
-#include "caors/meta/property_reader.h"
 #include "caors/serialization/error.h"
+#include "detail/plan_set_data.h"
 #include "detail/utf8.h"
 
 #include <algorithm>
 
 namespace caors::serialization {
-namespace detail {
-
-struct plan_field {
-  base::string name;
-  meta::property_reader reader;
-  std::size_t child;
-};
-
-using scalar_reader = result<core::value, plan_error> (*)(const meta::any_ref&);
-
-struct plan_node {
-  base::guid guid{};
-  scalar_reader scalar = nullptr;
-  base::vector<plan_field> fields{};
-};
-
-struct plan_set_data {
-  meta::registry_ref registry;
-  base::vector<plan_node> nodes{};
-  base::map<std::uint64_t, std::size_t> roots{};
-};
-
-} // namespace detail
-
 namespace {
 
 unexpected<plan_error> failure(error cause) { return unexpected{plan_error{cause}}; }
@@ -44,15 +20,21 @@ unexpected<plan_error> at_field(plan_error reason, std::string_view name) {
 }
 
 template <typename T, auto Convert>
-result<core::value, plan_error> read_scalar(const meta::any_ref& input) {
+result<core::value, plan_error> read_scalar(const meta::any_ref& input,
+                                            const execution_options& options) {
   const auto* ops = input.get_type().get_raw_ops<meta::scalar_ops>();
   T value{};
   if (!ops || !(ops->*Convert) || !(ops->*Convert)(input.data(), value))
     return failure(errc::invalid_type);
+  if constexpr (std::same_as<T, std::string_view>) {
+    if (value.size() > options.max_string_bytes)
+      return failure(std::make_error_code(std::errc::value_too_large));
+  }
   return core::value{value};
 }
 
-template <typename T> result<core::value, plan_error> read_exact(const meta::any_ref& input) {
+template <typename T>
+result<core::value, plan_error> read_exact(const meta::any_ref& input, const execution_options&) {
   return core::value{*static_cast<const T*>(input.data())};
 }
 
@@ -101,7 +83,7 @@ public:
       return failure(errc::recursion_limit);
     const auto index = plans_.nodes.size();
     indices_.emplace(type.id().value(), index);
-    plans_.nodes.emplace_back();
+    plans_.nodes.emplace_back().native = type;
     const auto* policy = type.get_raw_ops<record>();
     auto scalar = scalar_strategy(type);
     if (scalar) {
@@ -128,14 +110,16 @@ public:
         return at_field(plan_error{errc::invalid_field}, name);
       if (!names.insert(name).second)
         return at_field(plan_error{errc::duplicate_name}, name);
-      auto reader = meta::property_reader::bind(plans_.registry, type, property.name());
+      auto reader = meta::property_binding::bind(plans_.registry, type, property.name());
       if (!reader)
         return at_field(plan_error{reader.error()}, name);
       auto child = compile(reader->value_type(), depth + 1);
       if (!child)
         return at_field(std::move(child).error(), name);
-      plans_.nodes[index].fields.push_back({base::string{name}, std::move(*reader), *child});
+      plans_.nodes[index].fields.push_back(
+          {base::string{name}, std::move(*reader), *child, option && option->required});
     }
+    std::ranges::sort(plans_.nodes[index].fields, {}, &detail::plan_field::name);
     return index;
   }
 
@@ -146,16 +130,17 @@ private:
 
 result<core::value, plan_error> capture_node(const detail::plan_set_data& plans, std::size_t index,
                                              const meta::any_ref& source, std::size_t depth,
-                                             capture_limits& budget) {
+                                             execution_options& budget) {
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
   if (node.scalar)
-    return node.scalar(source);
-  base::vector<core::record_field> fields;
+    return node.scalar(source, budget);
+  base::vector<core::record_field> fields{
+      base::allocator<core::record_field>{budget.scratch_resource}};
   if (!node.fields.empty() && depth >= budget.max_depth)
     return at_field(plan_error{errc::recursion_limit}, node.fields.front().name);
-  if (node.fields.size() > budget.max_nodes)
+  if (node.fields.size() > budget.max_nodes || node.fields.size() > budget.max_container_items)
     return failure(std::make_error_code(std::errc::value_too_large));
   // 先为所有直属字段预留节点，避免在预算不足时执行用户 getter。
   budget.max_nodes -= node.fields.size();
@@ -163,10 +148,10 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   for (const auto& field : node.fields) {
     meta::any owned;
     meta::any_ref child;
-    if (field.reader.can_borrow()) {
-      child = field.reader.borrow(source);
+    if (field.binding.can_borrow()) {
+      child = field.binding.borrow(source);
     } else {
-      owned = field.reader.read(source);
+      owned = field.binding.read(source, budget.scratch_resource);
       child = std::as_const(owned).ref();
     }
     auto value = capture_node(plans, field.child, child, depth + 1, budget);
@@ -182,11 +167,18 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
 
 } // namespace
 
-error plan_set_builder::add_root(meta::type type) {
+error plan_set_builder::add_root(meta::type type, plan_operation operations) {
   if (!registry_.owns(type))
     return errc::invalid_type;
-  if (std::ranges::none_of(roots_, [&](const meta::type& root) { return root.id() == type.id(); }))
-    roots_.push_back(std::move(type));
+  if (static_cast<unsigned>(operations) == 0 || (static_cast<unsigned>(operations) & ~7U))
+    return errc::invalid_argument;
+  for (auto& [root, requested] : roots_) {
+    if (root.id() == type.id()) {
+      requested = requested | operations;
+      return {};
+    }
+  }
+  roots_.emplace_back(std::move(type), operations);
   return {};
 }
 
@@ -196,22 +188,34 @@ result<plan_set_ref, plan_error> plan_set_builder::build() const {
   auto plans = std::make_shared<detail::plan_set_data>();
   plans->registry = registry_;
   plan_compiler compiler{*plans};
-  for (const auto& root : roots_) {
+  for (const auto& [root, requested] : roots_) {
     auto index = compiler.compile(root, 1);
     if (!index)
       return unexpected{std::move(index).error()};
-    plans->roots.emplace(root.id().value(), *index);
+    auto checked = detail::qualify_operations(*plans, *index, requested);
+    if (!checked)
+      return unexpected{std::move(checked).error()};
+    plans->roots.emplace(root.id().value(), std::pair{*index, requested});
   }
   return plan_set_ref{std::move(plans)};
 }
 
-result<core::value, plan_error> plan_set_ref::capture(const meta::any_ref& root,
-                                                      capture_limits limits) const {
-  if (!data_ || !root || !data_->registry.owns(root.get_type()))
+result<plan, plan_error> plan_set_ref::find(meta::type type) const {
+  if (!data_ || !data_->registry.owns(type))
     return failure(errc::invalid_type);
-  const auto node = data_->roots.find(root.get_type().id().value());
-  if (node == data_->roots.end())
+  const auto found = data_->roots.find(type.id().value());
+  if (found == data_->roots.end())
     return failure(errc::not_found);
+  return plan{data_.get(), found->second.first, found->second.second};
+}
+
+result<core::value, plan_error> plan::capture(const meta::any_ref& root,
+                                              execution_options limits) const {
+  if (!permits(plan_operation::capture))
+    return failure(errc::unsupported);
+  if (!root || !data_->registry.owns(root.get_type()) ||
+      root.get_type().id() != data_->nodes[index_].native.id())
+    return failure(errc::invalid_type);
   if (limits.max_depth > 256)
     return failure(errc::invalid_argument);
   if (!limits.max_depth)
@@ -219,7 +223,7 @@ result<core::value, plan_error> plan_set_ref::capture(const meta::any_ref& root,
   if (!limits.max_nodes)
     return failure(std::make_error_code(std::errc::value_too_large));
   --limits.max_nodes;
-  return capture_node(*data_, node->second, root, 1, limits);
+  return capture_node(*data_, index_, root, 1, limits);
 }
 
 } // namespace caors::serialization

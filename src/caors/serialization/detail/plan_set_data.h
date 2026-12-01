@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#ifndef CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
+#define CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
+
+#include "caors/meta/property_binding.h"
+#include "caors/serialization/plan_set.h"
+
+namespace caors::serialization::detail {
+
+struct plan_field {
+  base::string name;
+  meta::property_binding binding;
+  std::size_t child;
+  bool required;
+};
+
+using scalar_reader = result<core::value, plan_error> (*)(const meta::any_ref&,
+                                                          const execution_options&);
+
+struct plan_node {
+  meta::type native;
+  base::guid guid{};
+  scalar_reader scalar = nullptr;
+  base::vector<plan_field> fields{};
+};
+
+struct plan_set_data {
+  meta::registry_ref registry;
+  base::vector<plan_node> nodes{};
+  base::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
+};
+
+result<void, plan_error> qualify_operations(const plan_set_data& plans, std::size_t index,
+                                            plan_operation requested);
+} // namespace caors::serialization::detail
+
+#endif

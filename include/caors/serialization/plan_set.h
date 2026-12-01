@@ -19,6 +19,7 @@ enum class field_policy { inherit, include, exclude };
 struct field {
   base::string name{};
   field_policy policy = field_policy::include;
+  bool required = false;
 };
 
 /** @brief 挂载到反射类型上的显式记录授权。 */
@@ -36,18 +37,55 @@ namespace detail {
 struct plan_set_data;
 }
 
-/** @brief 原生采集预算，根深度为 1，max_depth 最高为 256。 */
-struct capture_limits {
+/** @brief 根需要的操作，可在注册时组合。 */
+enum class plan_operation : unsigned { capture = 1, construct = 2, restore_into = 4 };
+constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept {
+  return static_cast<plan_operation>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+
+/** @brief 原生执行选项。根深度为 1；指定的资源须活过依赖它的临时对象或结果。 */
+struct execution_options {
   std::size_t max_depth = 64;
   std::size_t max_nodes = 1024U * 1024U;
+  std::size_t max_container_items = 1024U * 1024U;
+  std::size_t max_string_bytes = 64U * 1024U * 1024U;
+  bool ignore_unknown_fields = false;
+  bool allow_intern = false;
+  memory_resource* scratch_resource = nullptr;
+  memory_resource* result_resource = nullptr;
 };
 
-/** @brief 强持有所属注册代及不可变的采集计划，可并发用于独立输入。 */
+/** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
+class plan final {
+public:
+  /** @brief 从同代同类型的原生根采集不可变值。 */
+  [[nodiscard]] CAORS_API result<core::value, plan_error>
+  capture(const meta::any_ref& root, execution_options options = {}) const;
+  /** @brief 值构造并恢复新对象。Any 拥有对象，反射查询仍借用注册代。 */
+  [[nodiscard]] CAORS_API result<meta::any, plan_error>
+  construct(const core::value& input, execution_options options = {}) const;
+  /** @brief 就地恢复，结构或数值预检失败保留原对象。原生 setter 失败可能留下先前写入。 */
+  [[nodiscard]] CAORS_API result<void, plan_error>
+  restore_into(const meta::any_ref& target, const core::value& input,
+               execution_options options = {}) const;
+
+private:
+  friend class plan_set_ref;
+  plan(const detail::plan_set_data* data, std::size_t index, plan_operation operations)
+      : data_(data), index_(index), operations_(operations) {}
+  bool permits(plan_operation operation) const noexcept {
+    return (static_cast<unsigned>(operations_) & static_cast<unsigned>(operation)) != 0;
+  }
+  const detail::plan_set_data* data_;
+  std::size_t index_;
+  plan_operation operations_;
+};
+
+/** @brief 共享持有注册代和不可变计划。可并发查询及执行。 */
 class plan_set_ref final {
 public:
-  /** @brief 从显式根采集不可变值；源对象须在调用期间有效且可读。 */
-  [[nodiscard]] CAORS_API result<core::value, plan_error> capture(const meta::any_ref& root,
-                                                                  capture_limits limits = {}) const;
+  /** @brief 查询同代的显式根，子计划不能隐式提升为根。 */
+  [[nodiscard]] CAORS_API result<plan, plan_error> find(meta::type type) const;
 
 private:
   friend class plan_set_builder;
@@ -56,18 +94,22 @@ private:
   std::shared_ptr<const detail::plan_set_data> data_;
 };
 
-/** @brief 只为显式根和可达属性编译采集计划。失败时不发布部分结果。 */
+/** @brief 为显式根和可达属性编译请求的操作。失败时不发布部分结果。 */
 class plan_set_builder final {
 public:
   explicit plan_set_builder(meta::registry_ref registry) : registry_(std::move(registry)) {}
-  /** @brief 添加同代类型作为可独立采集的根。重复登记同一类型幂等。 */
-  [[nodiscard]] CAORS_API error add_root(meta::type type);
-  template <typename T> [[nodiscard]] error add_root() { return add_root(registry_.resolve<T>()); }
+  /** @brief 添加同代类型作为可独立采集的根。重复登记会合并操作要求。 */
+  [[nodiscard]] CAORS_API error add_root(meta::type type,
+                                         plan_operation operations = plan_operation::capture);
+  template <typename T>
+  [[nodiscard]] error add_root(plan_operation operations = plan_operation::capture) {
+    return add_root(registry_.resolve<T>(), operations);
+  }
   [[nodiscard]] CAORS_API result<plan_set_ref, plan_error> build() const;
 
 private:
   meta::registry_ref registry_;
-  base::vector<meta::type> roots_;
+  base::vector<std::pair<meta::type, plan_operation>> roots_;
 };
 
 } // namespace caors::serialization
