@@ -3,7 +3,13 @@
 
 #include "boundary.h"
 
+#include "caors/base/heap.h"
+
 namespace pmr_probe {
+
+void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag) {
+  return caors::base::allocate(bytes, 128, tag);
+}
 
 allocated_rows make_allocated_rows(allocator<entry> storage) {
   allocated_rows result{storage};

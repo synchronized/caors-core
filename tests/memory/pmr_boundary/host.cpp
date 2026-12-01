@@ -3,6 +3,8 @@
 
 #include "boundary.h"
 
+#include "caors/base/heap.h"
+
 #include <catch2/catch_all.hpp>
 
 #include <array>
@@ -283,4 +285,18 @@ TEST_CASE("Base 标签支持跨线程过对齐释放，拒绝溢出后余额不�
   CHECK(after.allocation_count == before.allocation_count + 2);
   CHECK(after.deallocation_count == before.deallocation_count + 2);
   CHECK(statistics(releasing).deallocation_count == other.deallocation_count);
+}
+
+TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
+  const auto tag = caors::base::register_memory_tag("caors.test.heap.dll");
+  const auto before = caors::base::statistics(tag);
+  auto* ptr = pmr_probe::make_heap_block(513, tag);
+  REQUIRE(ptr != nullptr);
+  CHECK(reinterpret_cast<std::uintptr_t>(ptr) % 128 == 0);
+  CHECK(caors::base::statistics(tag).live_bytes == before.live_bytes + 513);
+  std::thread worker{[ptr] { caors::base::deallocate(ptr); }};
+  worker.join();
+  const auto after = caors::base::statistics(tag);
+  CHECK(after.live_bytes == before.live_bytes);
+  CHECK(after.deallocation_count == before.deallocation_count + 1);
 }

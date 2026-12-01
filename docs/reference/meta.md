@@ -97,7 +97,9 @@ inline auto player_identity() {
 
 `shared_key` 必须是非空常量字符串。可选的 `guid()` 返回 `caors::type_guid`，全零表示未指定。未指定 `abi_revision` 时使用 1。库内置算术类型和 `std::nullptr_t`，支持由共享类型组成的指针和 `std::pair`。查询忽略顶层 cv/ref，保留指针目标和模板实参的 cv。登记组合类型时先检查组成类型。
 
-各模块须链接同一份 Runtime。首次成功登记复制键。大小、对齐、ABI 修订号或 GUID 不同的同键声明返回 `incompatible`，其他键占用同一非空 GUID 时返回 `duplicate_guid`。内存分配失败抛出 `std::bad_alloc`，该条目不会占用编号，之前已成功登记的组成类型继续有效。布局检查只覆盖提供的描述，调用方仍须统一类型定义及工具链 ABI。Meta 调试快照对显式共享类型返回编码键，分配编号和键编码只供进程内使用。
+各模块须链接同一份 Runtime。首次成功登记复制键。大小、对齐、ABI 修订号或 GUID 不同的同键声明返回 `incompatible`，其他键占用同一非空 GUID 时返回 `duplicate_guid`。内存分配失败抛出 `std::bad_alloc`，该条目不会占用编号，之前已成功登记的组成类型继续有效。
+
+需要处理冲突的宿主应先调用 Base 并检查登记结果。迁移期 Meta 的旧初始化路径保留 `noexcept`，登记失败会终止进程。布局检查只覆盖提供的描述，调用方仍须统一类型定义及工具链 ABI。Meta 调试快照对显式共享类型返回编码键，分配编号和键编码只供进程内使用。
 
 ```cpp
 caors::registration::type_<player>("game.player");

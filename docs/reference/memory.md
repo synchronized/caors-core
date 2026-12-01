@@ -5,6 +5,14 @@
 
 本文档说明 CAORS 内存层的当前设计边界、已实现能力和后续扩展方向。当前实现仍处于基础阶段，聚合入口为 `caors/memory.h`。
 
+## Base 普通堆
+
+包含 `caors/base/heap.h` 后，使用 `caors::base::allocate(bytes, alignment, tag)` 分配原始存储。省略对齐时使用 `alignof(std::max_align_t)`，省略标签时使用 Tag0。对齐须为非零的二次幂，大小溢出或分配失败抛出 `std::bad_alloc`。零长度请求也返回可释放的指针，统计载荷为零。
+
+普通堆的配对释放接口为 `caors::base::deallocate(ptr)`，允许传入空指针。宿主和 DLL 链接同一 Runtime 时，任一方都可在其他线程释放；调用方须保证最后一次访问先于释放。普通堆和标准 PMR 各自使用配对的释放接口，统计均按原标签归属。
+
+单个对象可使用 `caors::base::create<T>(tag, args...)` 和 `caors::base::destroy(ptr)`。构造抛出时自动释放存储。传给 `destroy` 的指针须指向原始完整对象并保留原始对象类型，相关模块代码须存活至析构结束。
+
 ## Base 的固定 PMR 资源
 
 调用 `caors::base::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 或旧 CAORS 默认资源时，Base 仍使用同一资源。

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/memory_resource.h"
+#include "caors/base/heap.h"
 
 #include "../detail/process_lifetime.h"
 
@@ -45,45 +45,77 @@ public:
             allocations_.load(std::memory_order_relaxed), frees_.load(std::memory_order_relaxed)};
   }
 
+  [[nodiscard]] void* allocate_heap(std::size_t bytes, std::size_t alignment) {
+    return allocate_block(bytes, alignment, heap_header{this, bytes, alignment});
+  }
+
+  static void free_heap(void* ptr) noexcept {
+    if (ptr) {
+      const auto header = block_header<heap_header>(ptr);
+      release_block<heap_header>(ptr, header.bytes, header.alignment, header.origin);
+    }
+  }
+
 private:
-  struct header {
+  struct pmr_header {
     tagged_resource* origin;
   };
 
-  // PMR 释放时带回原大小和对齐，头只需记录原标签。补齐前缀后载荷仍满足过对齐要求。
-  static std::size_t prefix_size(std::size_t alignment) noexcept {
-    return (sizeof(header) + alignment - 1) & ~(alignment - 1);
+  struct heap_header {
+    tagged_resource* origin;
+    std::size_t bytes;
+    std::size_t alignment;
+  };
+
+  template <typename Header> static Header& block_header(void* ptr) noexcept {
+    return *std::launder(reinterpret_cast<Header*>(static_cast<std::byte*>(ptr) - sizeof(Header)));
   }
 
-  void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+  template <typename Header> static std::size_t prefix_size(std::size_t alignment) noexcept {
+    return (sizeof(Header) + alignment - 1) & ~(alignment - 1);
+  }
+
+  // 头紧邻载荷，其前面允许存在对齐填充。普通堆从头恢复大小和对齐，PMR 由释放者传回。
+  template <typename Header>
+  void* allocate_block(std::size_t bytes, std::size_t alignment, Header header) {
     if (!std::has_single_bit(alignment)) {
       allocation_failure();
     }
-    alignment = std::max(alignment, alignof(header));
-    const auto prefix = prefix_size(alignment);
+    alignment = std::max(alignment, alignof(Header));
+    const auto prefix = prefix_size<Header>(alignment);
     const auto payload = std::max(bytes, std::size_t{1});
     if (payload > std::numeric_limits<std::size_t>::max() - prefix) {
       allocation_failure();
     }
     void* block = std::pmr::new_delete_resource()->allocate(prefix + payload, alignment);
-    ::new (block) header{this};
+    auto* ptr = static_cast<std::byte*>(block) + prefix;
+    ::new (static_cast<void*>(ptr - sizeof(Header))) Header(header);
     allocations_.fetch_add(1, std::memory_order_relaxed);
     const auto live = live_.fetch_add(bytes, std::memory_order_relaxed) + bytes;
     auto peak = peak_.load(std::memory_order_relaxed);
     while (peak < live && !peak_.compare_exchange_weak(peak, live, std::memory_order_relaxed)) {
     }
-    return static_cast<std::byte*>(block) + prefix;
+    return ptr;
   }
 
-  void do_deallocate(void* ptr, std::size_t bytes, std::size_t alignment) override {
-    alignment = std::max(alignment, alignof(header));
-    const auto prefix = prefix_size(alignment);
+  template <typename Header>
+  static void release_block(void* ptr, std::size_t bytes, std::size_t alignment,
+                            tagged_resource* origin) noexcept {
+    alignment = std::max(alignment, alignof(Header));
+    const auto prefix = prefix_size<Header>(alignment);
     void* block = static_cast<std::byte*>(ptr) - prefix;
-    auto* origin = static_cast<header*>(block)->origin;
     origin->live_.fetch_sub(bytes, std::memory_order_relaxed);
     origin->frees_.fetch_add(1, std::memory_order_relaxed);
     std::pmr::new_delete_resource()->deallocate(block, prefix + std::max(bytes, std::size_t{1}),
                                                 alignment);
+  }
+
+  void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+    return allocate_block(bytes, alignment, pmr_header{this});
+  }
+
+  void do_deallocate(void* ptr, std::size_t bytes, std::size_t alignment) override {
+    release_block<pmr_header>(ptr, bytes, alignment, block_header<pmr_header>(ptr).origin);
   }
 
   bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
@@ -157,6 +189,12 @@ tagged_resource& tag_resource(memory_tag tag) {
 }
 
 } // namespace
+
+void* allocate(std::size_t bytes, std::size_t alignment, memory_tag tag) {
+  return tag_resource(tag).allocate_heap(bytes, alignment);
+}
+
+void deallocate(void* ptr) noexcept { tagged_resource::free_heap(ptr); }
 
 memory_tag register_memory_tag(std::string_view name) {
   if (name.empty()) {

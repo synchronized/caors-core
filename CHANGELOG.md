@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 新增 `caors::base::allocate/deallocate` 和 `create/destroy`。普通堆分配可以在共享同一 Runtime 的另一模块或线程仅凭指针释放，统计归入原标签。[普通堆使用说明](docs/reference/memory.md#base-普通堆)
+
 - 新增 Base 显式原生类型身份。各模块在共享头中声明相同键即可经同一 Runtime 登记；声明冲突可通过返回状态识别。Meta 对这些类型使用同一编号，调试查询返回编码键。使用进程内编号的宿主和动态库须一起重新编译。[类型身份与迁移](docs/reference/meta.md#type_id)
 
 - 新增 Base 固定 PMR 资源、按原标签统计的等价资源及非传播分配器。字符串驻留表现使用固定资源，`string_name::string(resource)` 仍按调用方指定的资源返回文本。[内存资源参考](docs/reference/memory.md#base-的固定-pmr-资源)

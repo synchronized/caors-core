@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/allocator.h"
+#include "caors/base/heap.h"
 #include "caors/base/native_identity.h"
 #include "caors/meta.h"
 #include "caors/object.h"
@@ -84,6 +85,8 @@ int main() {
   }
   const auto tag = caors::base::register_memory_tag("caors.test.installed.pmr");
   const auto initial = caors::base::statistics(tag);
+  auto* owned = caors::base::create<consumer_record>(tag, 42, 7);
+  caors::base::destroy(owned);
   {
     using alloc = caors::base::allocator<int>;
     std::vector<int, alloc> values{{1, 2}, alloc{caors::base::resource(tag)}};
