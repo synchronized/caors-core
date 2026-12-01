@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/core/erased_storage.h"
+#include "caors/core/unique_function.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
@@ -89,3 +90,26 @@ TEST_CASE("P04 - failed emplacement preserves source and destination") {
 #endif
 
 } // namespace
+
+namespace {
+struct return_value {
+  int operator()() const { return 1; }
+};
+static_assert(!std::is_constructible_v<caors::core::unique_function<const int&()>, return_value>);
+static_assert(!std::is_copy_constructible_v<caors::core::unique_function<int()>>);
+}
+
+TEST_CASE("Core 回调转发引用和只移动参数，空函数指针创建空句柄", "[core]") {
+  caors::core::unique_function<void()> empty{static_cast<void (*)()>(nullptr)};
+  CHECK_FALSE(empty);
+  int observed = 0;
+  caors::core::unique_function<int&()> reference{[&]() -> int& { return observed; }};
+  reference() = 42;
+  CHECK(observed == 42);
+  caors::core::unique_function<std::unique_ptr<int>(std::unique_ptr<int>)> transfer{
+      [](std::unique_ptr<int> p) { return p; }};
+  auto owned = std::make_unique<int>(7);
+  auto* address = owned.get();
+  auto moved = transfer(std::move(owned));
+  CHECK(moved.get() == address);
+}

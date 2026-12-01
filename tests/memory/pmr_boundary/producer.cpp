@@ -19,6 +19,19 @@ void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag) {
   return caors::base::allocate(bytes, 128, tag);
 }
 
+caors::core::unique_function<int()> make_callback(std::pmr::memory_resource& resource,
+                                                  int& destructions) {
+  struct alignas(64) callback {
+    explicit callback(int& counter) : destroyed(counter) {}
+    callback(callback&&) = delete;
+    ~callback() { ++destroyed; }
+    int operator()() { return ++calls; }
+    int& destroyed;
+    int calls = 0;
+  };
+  return {resource, std::in_place_type<callback>, destructions};
+}
+
 inline_rows make_inline_rows(std::pmr::memory_resource& resource) {
   inline_rows result(resource);
   result.emplace_back("first", "inline");

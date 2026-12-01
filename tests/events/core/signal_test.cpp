@@ -5,6 +5,7 @@
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
+#include <memory>
 #include <stdexcept>
 
 namespace {
@@ -34,13 +35,13 @@ TEST_CASE("events - nested emit compacts disconnected slots after a listener thr
   };
 
   current = signal.connect(listener);
-  const auto initial_allocations = tracking.statistics().allocation_count;
+  const auto connected_bytes = tracking.statistics().bytes_in_use;
   for (int i = 0; i < 8; ++i) {
     REQUIRE_THROWS_AS(signal.emit(false), std::runtime_error);
     REQUIRE(signal.empty());
     current = signal.connect(listener);
   }
-  CHECK(tracking.statistics().allocation_count == initial_allocations);
+  CHECK(tracking.statistics().bytes_in_use == connected_bytes);
 }
 #endif
 
@@ -139,4 +140,69 @@ TEST_CASE("events - signal defers disconnect cleanup while emitting", "[events]"
   CHECK(changed.size() == 1);
 
   CHECK(second_connection.disconnect());
+}
+
+TEST_CASE("Core 信号在嵌套广播中看到新增订阅并保留正在执行的目标", "[events]") {
+  caors::core::signal<void(bool)> signal;
+  int nested_calls = 0;
+  int late_calls = 0;
+  const void* active_member = nullptr;
+  auto first = signal.connect([&, state = std::make_unique<int>(41)](bool nested) mutable {
+    if (nested) {
+      CHECK(active_member == std::addressof(state));
+      ++nested_calls;
+      ++*state;
+      return;
+    }
+    active_member = std::addressof(state);
+    for (int i = 0; i < 64; ++i) {
+      (void)signal.connect([&](bool) { ++late_calls; });
+    }
+    signal.emit(true);
+    CHECK(active_member == std::addressof(state));
+    CHECK(*state == 42);
+  });
+  signal.emit(false);
+  CHECK(nested_calls == 1);
+  CHECK(late_calls == 64);
+  CHECK(first.disconnect());
+}
+
+TEST_CASE("信号销毁后连接可晚于信号资源释放", "[events]") {
+  caors::core::connection manual;
+  caors::core::scoped_connection scoped;
+  {
+    caors::tracking_resource resource;
+    {
+      caors::core::signal<void()> signal(&resource);
+      manual = signal.connect([] {});
+      scoped.reset(signal.connect([] {}));
+      CHECK(manual);
+      CHECK(scoped);
+    }
+    CHECK(resource.statistics().bytes_in_use == 0);
+  }
+  CHECK_FALSE(manual);
+  CHECK_FALSE(scoped);
+  CHECK_FALSE(manual.disconnect());
+  CHECK_FALSE(scoped.disconnect());
+}
+
+TEST_CASE("Core 信号复制左值并允许显式借用同一个函数对象", "[events]") {
+  struct listener {
+    int calls = 0;
+    void operator()() { ++calls; }
+  } source;
+  caors::core::signal<void()> signal;
+  auto owned = signal.connect(source);
+  caors::core::delegate<void()> borrowed;
+  borrowed.connect(source);
+  auto external = signal.connect(borrowed);
+  signal.emit();
+  CHECK(source.calls == 1);
+  signal.disconnect_all();
+  signal.emit();
+  CHECK(source.calls == 1);
+  CHECK_FALSE(owned.disconnect());
+  CHECK_FALSE(external.disconnect());
 }

@@ -15,15 +15,16 @@ namespace {
 class host_queue final : public caors::tasks::external_executor_context {
 public:
   caors::error post(caors::tasks::task next) override {
+    auto incoming = std::make_unique<caors::tasks::task>(std::move(next));
     std::lock_guard lock{mutex};
     if (closed) {
       return {caors::errc::frozen};
     }
-    queue.push_back(std::move(next));
+    queue.push_back(std::move(incoming));
     return {};
   }
   void close() noexcept override {
-    std::vector<caors::tasks::task> discarded;
+    std::vector<std::unique_ptr<caors::tasks::task>> discarded;
     {
       std::lock_guard lock{mutex};
       closed = true;
@@ -31,20 +32,20 @@ public:
     }
   }
   void run() {
-    std::vector<caors::tasks::task> ready;
+    std::vector<std::unique_ptr<caors::tasks::task>> ready;
     {
       std::lock_guard lock{mutex};
       ready.swap(queue);
     }
     for (auto& next : ready) {
-      CHECK_FALSE(next.run());
+      CHECK_FALSE(next->run());
     }
   }
 
 private:
   std::mutex mutex;
   bool closed = false;
-  std::vector<caors::tasks::task> queue;
+  std::vector<std::unique_ptr<caors::tasks::task>> queue;
 };
 }
 

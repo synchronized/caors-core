@@ -101,6 +101,12 @@ caors::type_guid id{*parsed};
 
 `core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
 
+## 可调用对象
+
+`core::unique_function<R(Args...)>` 独占调用目标。它支持只移动的捕获、可变函数对象，以及用 `std::in_place_type<T>` 直接构造的不可移动目标。调用会转发实参、返回值和目标异常。对空句柄调用会触发 `CAORS_FATAL`。后备资源和保存目标代码的模块都须活过目标。[可调用对象公共头](../../include/caors/core/unique_function.h)
+
+同步订阅支持拥有回调和显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
+
 ## 基础容器
 
 `caors/core/containers.h` 提供使用 CAORS allocator 的轻量别名，以及带内联存储的

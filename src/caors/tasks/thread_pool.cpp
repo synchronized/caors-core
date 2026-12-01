@@ -46,7 +46,7 @@ struct pool_control final : detail::executor_control_block {
 
   void run_worker() noexcept {
     for (;;) {
-      task next;
+      task_queue::entry_owner next;
       {
         std::unique_lock lock{mutex};
         condition.wait(lock, [this] { return is_stopping || !queue.empty(); });
@@ -58,7 +58,7 @@ struct pool_control final : detail::executor_control_block {
 #if CAORS_HAS_EXCEPTIONS
       try {
 #endif
-        (void)next.run();
+        (void)next->next_task.run();
 #if CAORS_HAS_EXCEPTIONS
       } catch (...) {
         // 单个任务抛出异常不能终止 worker 或遗留队列中的其他请求。
@@ -72,12 +72,16 @@ struct pool_control final : detail::executor_control_block {
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif
+      if (!is_valid(control)) {
+        return {caors::errc::frozen};
+      }
+      auto entry = control->queue.prepare(std::move(next));
       {
         std::lock_guard lock{control->mutex};
         if (control->is_stopping) {
           return {caors::errc::frozen};
         }
-        control->queue.push_back(std::move(next));
+        control->queue.push_back(std::move(entry));
       }
       control->condition.notify_one();
       return {};

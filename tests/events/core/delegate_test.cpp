@@ -21,7 +21,7 @@ template <typename Target>
 concept accepts_temporary_callable = requires(Target& target) { target.connect([] {}); };
 
 static_assert(!accepts_temporary_callable<caors::events::delegate<void()>>);
-static_assert(!accepts_temporary_callable<caors::events::signal<void()>>);
+static_assert(accepts_temporary_callable<caors::events::signal<void()>>);
 
 } // namespace
 

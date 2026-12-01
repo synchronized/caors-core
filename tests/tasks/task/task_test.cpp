@@ -7,6 +7,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <array>
 #include <memory>
 
 TEST_CASE("tasks - task runs move only callable", "[tasks]") {
@@ -38,7 +39,13 @@ TEST_CASE("tasks - task uses configured memory resource", "[tasks]") {
   {
     caors::tasks::task current{&tracking, [] {}};
     CHECK(current.resource() == &tracking);
-    CHECK(tracking.statistics().bytes_in_use > 0);
+    CHECK(tracking.statistics().allocation_count == 0);
+    current.reset(&tracking, [data = std::array<int, 64>{}]() mutable { ++data.front(); });
+    CHECK(tracking.statistics().bytes_in_use >= sizeof(std::array<int, 64>));
+    caors::tasks::task moved = std::move(current);
+    CHECK_FALSE(current);
+    CHECK(current.resource() == nullptr);
+    CHECK_FALSE(moved.run());
   }
 
   CHECK(tracking.statistics().bytes_in_use == 0);

@@ -4,8 +4,10 @@
 #ifndef CAORS_SRC_TASKS_TASK_QUEUE_H_
 #define CAORS_SRC_TASKS_TASK_QUEUE_H_
 
+#include "caors/base/assert.h"
 #include "caors/tasks/task.h"
 
+#include <memory>
 #include <utility>
 
 namespace caors::tasks::detail {
@@ -13,7 +15,7 @@ namespace caors::tasks::detail {
 // 调用方负责同步；空队列及摘取整批任务均不分配，关闭路径不依赖额外可用内存。
 class task_queue final {
   struct node final {
-    explicit node(task value) : next_task(std::move(value)) {}
+    explicit node(task&& value) : next_task(std::move(value)) {}
     task next_task;
     node* next = nullptr;
   };
@@ -27,8 +29,19 @@ public:
   bool empty() const noexcept { return head_ == nullptr; }
   std::size_t size() const noexcept { return count_; }
 
-  void push_back(task&& next) {
-    auto* entry = caors::make<node>(resource_, std::move(next));
+  struct node_deleter {
+    memory_resource* resource{};
+    void operator()(node* value) const noexcept { memory::destroy(value, resource); }
+  };
+  using entry_owner = std::unique_ptr<node, node_deleter>;
+
+  // 在锁外构造和销毁回调，锁内仅摘挂节点。
+  [[nodiscard]] entry_owner prepare(task&& next) const {
+    return entry_owner{memory::make<node>(resource_, std::move(next)), node_deleter{resource_}};
+  }
+
+  void push_back(entry_owner prepared) noexcept {
+    auto* entry = prepared.release();
     if (tail_ != nullptr) {
       tail_->next = entry;
     } else {
@@ -38,23 +51,21 @@ public:
     ++count_;
   }
 
-  task take_front() noexcept {
+  entry_owner take_front() noexcept {
     node* entry = head_;
     head_ = entry->next;
     if (head_ == nullptr) {
       tail_ = nullptr;
     }
     --count_;
-    task result = std::move(entry->next_task);
-    caors::destroy(entry, resource_);
-    return result;
+    return entry_owner{entry, node_deleter{resource_}};
   }
 
   void swap(task_queue& other) noexcept {
+    CAORS_ASSERT(resource_ == other.resource_);
     std::swap(head_, other.head_);
     std::swap(tail_, other.tail_);
     std::swap(count_, other.count_);
-    std::swap(resource_, other.resource_);
   }
 
   void clear() noexcept {
@@ -64,7 +75,7 @@ public:
   }
 
 private:
-  memory_resource* resource_;
+  memory_resource* const resource_;
   node* head_ = nullptr;
   node* tail_ = nullptr;
   std::size_t count_ = 0;

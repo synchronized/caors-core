@@ -28,11 +28,15 @@ struct context_control final : detail::executor_control_block {
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif
+      if (!is_valid(control)) {
+        return {caors::errc::frozen};
+      }
+      auto entry = control->queue.prepare(std::move(next));
       std::lock_guard lock{control->mutex};
       if (!control->accepting) {
         return {caors::errc::frozen};
       }
-      control->queue.push_back(std::move(next));
+      control->queue.push_back(std::move(entry));
       return {};
 #if CAORS_HAS_EXCEPTIONS
     } catch (...) {
@@ -54,7 +58,7 @@ struct context_control final : detail::executor_control_block {
   }
 
   std::size_t execute_one() {
-    task next;
+    task_queue::entry_owner next;
     {
       std::lock_guard lock{mutex};
       if (is_stopped) {
@@ -66,7 +70,7 @@ struct context_control final : detail::executor_control_block {
       }
       next = queue.take_front();
     }
-    (void)next.run();
+    (void)next->next_task.run();
     return 1;
   }
 

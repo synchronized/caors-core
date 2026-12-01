@@ -6,6 +6,7 @@
 #include "caors/base/containers.h"
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
+#include "caors/core/unique_function.h"
 #include "caors/memory/resource.h"
 
 #include <memory>
@@ -33,6 +34,8 @@ CAORS_PMR_PROBE_API caors::base::string_name intern_name(std::string_view text);
 CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API caors::memory_block make_resource_block(std::pmr::memory_resource& resource);
+CAORS_PMR_PROBE_API caors::core::unique_function<int()>
+make_callback(std::pmr::memory_resource& resource, int& destructions);
 using caors::base::allocator;
 
 using text = caors::base::string;

@@ -147,3 +147,16 @@ TEST_CASE("tasks - run consumes nested work until exhaustion", "[tasks]") {
   CHECK(context.run_one() == 1);
   CHECK(completed == 3);
 }
+
+TEST_CASE("内联任务移动时可查询正在接纳任务的队列", "[tasks]") {
+  struct reentrant {
+    explicit reentrant(caors::tasks::execution_context& target) : context(&target) {}
+    reentrant(reentrant&& other) noexcept : context(other.context) { (void)context->pending(); }
+    void operator()() {}
+    caors::tasks::execution_context* context;
+  };
+  caors::tasks::execution_context context;
+  REQUIRE_FALSE(context.get_executor().post(caors::tasks::task{reentrant{context}}));
+  CHECK(context.run_one() == 1);
+  CHECK(context.pending() == 0);
+}

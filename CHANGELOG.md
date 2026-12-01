@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Core 新增只移动的 `unique_function`，任务回调可使用内联存储。同步信号默认拥有监听者；原来要求修改同一个函数对象的代码请显式绑定 `delegate`。连接句柄可晚于信号销毁。使用任务或信号的宿主与动态库须一起重编译。[信号迁移](docs/reference/events.md#signal)
+
 - `caors::allocator<T>` 和旧 Core 容器统一到 Base。普通复制构造选择固定默认资源，移动赋值保留目标资源。若要让新容器借用指定资源，请在构造时传入分配器。Base 与 Core 字符串的反射名统一为 `caors.string`，使用开发版名称 `caors.base.string` 的代码需更新。宿主和动态库须一起重编译。[容器迁移说明](docs/reference/memory.md#基础容器适配)
 
 - `caors::memory_resource` 现为标准 PMR 的别名。宿主与动态库须一起重编译。移除两种资源适配器、`caors/memory/pmr.h` 和通用裸指针 `try_allocate()`，旧资源获取入口使用 Base 标签 0。注册表、容器及裸内存块可直接借用标准 PMR。[迁移说明](docs/reference/memory.md#标准-pmr-迁移)

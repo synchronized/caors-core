@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/assert.h"
+#include "caors/core/unique_function.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -37,4 +38,10 @@ TEST_CASE("base - verify reports a false condition and evaluates it once", "[con
 TEST_CASE("base - fatal terminates after reporting its location", "[.fatal-probe]") {
   std::set_terminate([] { std::_Exit(73); });
   CAORS_FATAL("fatal probe");
+}
+
+TEST_CASE("Core 空可调用对象触发致命诊断", "[.empty-function-probe]") {
+  std::set_terminate([] { std::_Exit(73); });
+  caors::core::unique_function<void()> empty;
+  empty();
 }

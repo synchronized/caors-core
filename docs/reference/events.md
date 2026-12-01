@@ -25,14 +25,13 @@
 
 - 跨线程同步。
 - 自动持有对象生命周期。
-- 拥有型 lambda / 函数对象存储。
 - 后台异步调度、优先级队列或线程切换。
 
 这些能力后续应在资源重载通知、对象生命周期和线程模型明确后逐步补充。
 
 ## 命名空间和头文件
 
-事件模块定义位于 `caors::events` 命名空间：
+同步订阅类型定义在 `caors::core`，对应公共头在 `caors/core/` 下。旧包含路径和下列 Events 名称仍可用：
 
 - `events::delegate<Signature>`
 - `events::signal<Signature>`
@@ -139,10 +138,10 @@ changed.emit(20); // listener 已断开。
 
 - signal 按连接顺序同步调用监听者。
 - signal 不做线程同步；跨线程连接、断开或 emit 时调用方需要自行加锁。
-- signal 不拥有监听对象，也不延长对象生命周期。
-- `connection` 和 `scoped_connection` 必须在对应 signal 存活期间使用。
+- `connect(f)` 复制左值、移动右值，保存的回调可以持有只移动的捕获。需要订阅原对象时，用 `core::delegate<void(...)>` 绑定左值再传给 `connect`。成员函数入口同样借用实例，目标须活过订阅。
+- `connection` 和 `scoped_connection` 弱引用信号。信号销毁后句柄查询为假，断开返回 false，RAII 析构安全。
 - `connection::release()` 和 `scoped_connection::release()` 只释放句柄所有权，不会主动断开订阅。
-- emit 期间断开连接会延迟清理；emit 期间新增的监听者从下一次 emit 开始生效。
+- emit 期间断开连接会延迟清理；新增的监听者从下一轮广播起可见，包括当前回调发起的嵌套广播。禁止在广播或清理回调期间销毁信号。
 - 监听者抛出异常时，本轮后续监听者不会执行。异常向调用方传播，最外层 emit 退出时仍会清理已断开的槽；捕获异常后可以继续连接和广播。
 - 大对象参数建议使用 `const T&` 作为 signal 签名，避免多监听者广播时发生不必要拷贝。
 
@@ -198,7 +197,7 @@ events.update<resource_reloaded>(); // 派发这一类事件。
 - 第一版不做跨线程同步；跨线程入队、连接或派发时调用方需要自行加锁。
 - `update<Event>()` 派发期间新增的同类事件会留到下一次 `update<Event>()`。
 - 单个事件类型内部按入队顺序派发；`update()` 的跨类型顺序按事件类型首次使用顺序执行，不表达优先级。
-- dispatcher 不拥有监听对象，也不延长对象生命周期。
+- dispatcher 的订阅入口沿用 signal 的目标所有权规则。
 - 事件类型 key 只用于当前进程内队列索引，不是稳定类型 ID，不能用于序列化或跨模块协议。
 
 ## 应用事件

@@ -41,17 +41,11 @@ public:
     requires std::is_nothrow_destructible_v<T> && std::is_object_v<T> && (!std::is_array_v<T>) &&
              std::is_same_v<T, std::remove_cv_t<T>>
   T& emplace(Args&&... args) {
-    erased_storage candidate(*resource_);
-    if constexpr (fits_inline<T>) {
-      candidate.data_ =
-          std::construct_at(reinterpret_cast<T*>(candidate.bytes_), std::forward<Args>(args)...);
-    } else {
-      auto block = memory::allocate_block(sizeof(T), alignof(T), resource_);
-      candidate.data_ =
-          std::construct_at(static_cast<T*>(block.data()), std::forward<Args>(args)...);
-      (void)block.release();
+    if (!ops_) {
+      return construct<T>(std::forward<Args>(args)...);
     }
-    candidate.ops_ = &model<T>;
+    erased_storage candidate(*resource_);
+    candidate.construct<T>(std::forward<Args>(args)...);
     reset();
     take(candidate);
     return *static_cast<T*>(data_);
@@ -63,6 +57,8 @@ public:
       ops->destroy(std::exchange(data_, nullptr), *resource_);
     }
   }
+  /** @brief 返回由当前句柄借用的堆存储资源。 */
+  [[nodiscard]] memory_resource& resource() const noexcept { return *resource_; }
   /** @brief 返回当前对象的借用指针，空存储返回空指针。 */
   [[nodiscard]] void* data() noexcept { return data_; }
   /** @brief 返回当前对象的只读借用指针，空存储返回空指针。 */
@@ -78,24 +74,38 @@ private:
     void (*destroy)(void*, memory_resource&) noexcept;
     void* (*transfer)(void*, std::byte*) noexcept;
   };
-  template <typename T>
-  static constexpr operations model{
-      [](void* address, [[maybe_unused]] memory_resource& resource) noexcept {
-        std::destroy_at(static_cast<T*>(address));
-        if constexpr (!fits_inline<T>) {
-          resource.deallocate(address, sizeof(T), alignof(T));
-        }
-      },
-      [](void* address, [[maybe_unused]] std::byte* bytes) noexcept -> void* {
-        if constexpr (fits_inline<T>) {
-          auto* source = static_cast<T*>(address);
-          T* target = std::construct_at(reinterpret_cast<T*>(bytes), std::move(*source));
-          std::destroy_at(source);
-          return target;
-        } else {
-          return address;
-        }
-      }};
+  template <typename T> static const operations& model() noexcept {
+    static constexpr operations table{
+        [](void* address, [[maybe_unused]] memory_resource& resource) noexcept {
+          std::destroy_at(static_cast<T*>(address));
+          if constexpr (!fits_inline<T>) {
+            resource.deallocate(address, sizeof(T), alignof(T));
+          }
+        },
+        [](void* address, [[maybe_unused]] std::byte* bytes) noexcept -> void* {
+          if constexpr (fits_inline<T>) {
+            auto* source = static_cast<T*>(address);
+            T* target = std::construct_at(reinterpret_cast<T*>(bytes), std::move(*source));
+            std::destroy_at(source);
+            return target;
+          } else {
+            return address;
+          }
+        }};
+    return table;
+  }
+
+  template <typename T, typename... Args> T& construct(Args&&... args) {
+    if constexpr (fits_inline<T>) {
+      data_ = std::construct_at(reinterpret_cast<T*>(bytes_), std::forward<Args>(args)...);
+    } else {
+      auto block = memory::allocate_block(sizeof(T), alignof(T), resource_);
+      data_ = std::construct_at(static_cast<T*>(block.data()), std::forward<Args>(args)...);
+      (void)block.release();
+    }
+    ops_ = &model<T>();
+    return *static_cast<T*>(data_);
+  }
 
   void take(erased_storage& other) noexcept {
     ops_ = std::exchange(other.ops_, nullptr);

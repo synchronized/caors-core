@@ -129,14 +129,14 @@ caors::tasks::task current{[] {
 
 ```cpp
 caors::tasks::task current{resource, [] {
-  // callable 存储使用 resource 分配。
+  // 大型或不能无异常移动的目标使用指定资源。
 }};
 ```
 
 需要注意：
 
 - 空任务调用 `run()` 会返回 `errc::invalid_argument`。
-- `task` 不可拷贝，只能移动。
+- `task` 通过 Core 的 `unique_function` 保存目标。小型且可无异常移动的目标内联，其他目标借用任务指定的资源。多线程投递时，共享资源须支持相应的并发分配与释放。手动队列和线程池在队列锁外构造、移动和销毁任务目标。
 - `task` 不捕获 callable 抛出的异常；需要异常隔离时在 callable 内部处理，或由后续具体 executor 策略处理。
 - `task` 可以重复执行，但 callable 是否适合重复执行由调用方保证。
 

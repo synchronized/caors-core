@@ -369,3 +369,17 @@ TEST_CASE("Base small_vector 跨资源移动遇到分配失败后可再次使用
   CHECK(target_resource.live == 0);
 }
 #endif
+
+TEST_CASE("宿主调用并释放 DLL 构造的不可移动回调", "[core]") {
+  observed_resource resource;
+  int destructions = 0;
+  auto source = pmr_probe::make_callback(resource, destructions);
+  REQUIRE(resource.live == 1);
+  auto callback = std::move(source);
+  REQUIRE_FALSE(source);
+  CHECK(callback() == 1);
+  CHECK(callback() == 2);
+  callback.reset();
+  CHECK(destructions == 1);
+  CHECK(resource.live == 0);
+}
