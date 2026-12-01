@@ -109,6 +109,15 @@ caors::type_guid id{*parsed};
 
 `core::read_path` 返回拥有的子值，`core::replace_path` 返回新根。字段、序列位置、元素身份、映射键与分支标记均严格匹配；失败结果记录具体步序和原因。空路径指向整棵树。[路径公共头](../../include/caors/core/value/path.h)
 
+`core::diff(before, after)` 生成确定性的补丁，`apply_patch(before, patch)` 返回修改后的新根。
+需要撤销时使用 `apply_patch_with_inverse`，将返回的 `inverse` 应用于同次返回的 `output`。
+批中任一步失败，错误包含从零开始的操作序号和路径步序，原树保持有效。
+
+八种操作覆盖整值替换、记录字段和映射键的插入与移除，以及序列元素的插入、移除和移动。
+容器操作的路径指向容器；替换的路径指向被替换值。源元素在位置序列中按下标、在身份序列中按 GUID 定位。
+每步均使用先前步骤生效后的顺序。插入允许使用末尾下标，移动的目的下标表示元素在移动完成后的位置。
+例如，长度为 3 的序列从 0 移到 2，会把首项放在末尾。[补丁公共头](../../include/caors/core/value/patch.h)
+
 ## 可调用对象
 
 `core::unique_function<R(Args...)>` 独占调用目标。它支持只移动的捕获、可变函数对象，以及用 `std::in_place_type<T>` 直接构造的不可移动目标。调用会转发实参、返回值和目标异常。对空句柄调用会触发 `CAORS_FATAL`。后备资源和保存目标代码的模块都须活过目标。[可调用对象公共头](../../include/caors/core/unique_function.h)

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/core/value/value.h"
+#include "map_key_order.h"
 
 #include <algorithm>
 #include <cmath>
@@ -11,24 +12,6 @@ namespace caors::core {
 namespace {
 template <typename T, typename... Args> std::shared_ptr<const T> publish(Args&&... args) {
   return std::allocate_shared<T>(base::allocator<T>{}, std::forward<Args>(args)...);
-}
-bool key_less(const value& a, const value& b) noexcept {
-  if (a.kind() != b.kind())
-    return a.kind() < b.kind();
-  switch (a.kind()) {
-  case value_kind::boolean:
-    return *a.get_if<bool>() < *b.get_if<bool>();
-  case value_kind::int64:
-    return *a.get_if<std::int64_t>() < *b.get_if<std::int64_t>();
-  case value_kind::uint64:
-    return *a.get_if<std::uint64_t>() < *b.get_if<std::uint64_t>();
-  case value_kind::guid:
-    return *a.get_if<base::guid>() < *b.get_if<base::guid>();
-  case value_kind::string:
-    return *a.as_string() < *b.as_string();
-  default:
-    return false;
-  }
 }
 template <typename Float> bool same_float(Float a, Float b) noexcept {
   return a == b || (std::isnan(a) && std::isnan(b));
@@ -74,7 +57,7 @@ result<value> value::map(std::span<const map_entry> entries) {
   for (const auto& item : node.entries)
     if (!item.key.is_map_key())
       return unexpected{error{errc::invalid_argument}};
-  std::ranges::sort(node.entries, key_less, &map_entry::key);
+  std::ranges::sort(node.entries, detail::map_key_less, &map_entry::key);
   if (std::ranges::adjacent_find(node.entries, {}, &map_entry::key) != node.entries.end())
     return unexpected{error{errc::invalid_argument}};
   return value{publish<value_map>(std::move(node))};

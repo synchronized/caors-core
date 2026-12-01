@@ -31,7 +31,7 @@ using value_step = std::variant<property_step, index_step, identity_step, key_st
 using value_path = base::vector<value_step>;
 
 /** @brief 路径错误的步序从零开始。 */
-enum class path_errc { wrong_kind, missing, invalid_key, tag_mismatch };
+enum class path_errc { wrong_kind, missing, invalid_key, tag_mismatch, duplicate };
 struct path_error {
   std::size_t step;
   path_errc reason;
