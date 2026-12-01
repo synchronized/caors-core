@@ -50,6 +50,10 @@ Windows x64，`windows-msvc-debug`。通过 `scripts/msvc.ps1 -Action configure`
 
 随后执行 `scripts/msvc.ps1 -Action build -Preset windows-msvc-debug -Jobs 5` 对全部默认目标做增量编译链接。首次止于两个 MessagePack 旧夹具调用已移除的字节缓冲接口。改为借用截短视图及扩容补零后，同一命令退出码为 0。构建覆盖示例、公共头自包含、测试程序及跨 DLL 目标；本批未执行 CTest、基准或远端工作流。
 
+## 唯一键映射与集合
+
+初版在 Windows x64 编译链接了 Meta Value、Serialization Value、Core 与 Container 四个测试目标。增加运行时比较器夹具后，MSVC 的构造类型特征对捕获 lambda 给出了错误的肯定结果。策略检查改用实际值初始化表达式，最终只复编了该夹具的目标文件，退出码为 0。最终源码的整体链接、比较器等价冲突、失败时的工厂调用次数和资源归属，均待迁移结束时集中验证。
+
 ## 待验范围
 
-按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。身份序列、映射和集合等容器的冻结计划仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。
+按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。身份序列等策略仍待继续集成。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。

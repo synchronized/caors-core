@@ -5,6 +5,7 @@
 #define CAORS_META_DETAIL_BUILTIN_ASSOCIATIVE_OPS_MODEL_H_
 
 #include "caors/meta/detail/builtin/container_iterator_ops_model.h"
+#include "caors/meta/detail/builtin/keyed_ops_model.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/traits/container.h"
@@ -49,9 +50,14 @@ template <typename T> struct associative_ops_model {
       return false;
     }
 
-    return traits::associative_traits<type>::insert(*static_cast<type*>(storage),
-                                                    *static_cast<const key_type*>(key),
-                                                    *static_cast<const mapped_type*>(mapped));
+    if constexpr (meta_copy_constructible<key_type>::value &&
+                  meta_copy_constructible<mapped_type>::value) {
+      return traits::associative_traits<type>::insert(*static_cast<type*>(storage),
+                                                      *static_cast<const key_type*>(key),
+                                                      *static_cast<const mapped_type*>(mapped));
+    } else {
+      return false;
+    }
   }
 
   static void fill_iterator_ops(associative_ops& result) noexcept {
@@ -85,6 +91,10 @@ template <typename T> struct associative_ops_model {
     }
 
     result.get_key_type = &get_key_type;
+    if constexpr (requires { traits::associative_traits<type>::standard_unique_keys; }) {
+      if constexpr (traits::associative_traits<type>::standard_unique_keys)
+        result.keyed = &standard_keyed_ops<type>();
+    }
     result.get_value_type = &get_value_type;
     return result;
   }

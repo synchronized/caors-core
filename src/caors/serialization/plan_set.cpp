@@ -73,6 +73,17 @@ detail::scalar_reader scalar_strategy(const meta::type& type) {
   return nullptr;
 }
 
+bool key_strategy(const meta::type& key) {
+  if (key.id() == meta::detail::static_type_id<base::guid>())
+    return true;
+  const auto* scalar = key.get_raw_ops<meta::scalar_ops>();
+  if (!scalar || scalar->string_borrows_input)
+    return false;
+  using enum meta::scalar_kind;
+  return scalar->kind == boolean || scalar->kind == signed_integer ||
+         scalar->kind == unsigned_integer || scalar->kind == string || scalar->kind == character;
+}
+
 class plan_compiler {
 public:
   explicit plan_compiler(detail::plan_set_data& plans) : plans_(plans) {}
@@ -112,6 +123,34 @@ public:
         return child;
       plans_.nodes[index].sequence = sequence;
       plans_.nodes[index].element_node = *child;
+      return index;
+    }
+    if (!policy && !ctor && !factory &&
+        (type.kind() == meta::type_kind::associative || type.kind() == meta::type_kind::set)) {
+      const bool map = type.kind() == meta::type_kind::associative;
+      const auto* assoc = map ? type.get_raw_ops<meta::associative_ops>() : nullptr;
+      const auto* set = map ? nullptr : type.get_raw_ops<meta::set_ops>();
+      const auto* keyed = assoc ? assoc->keyed : (set ? set->keyed : nullptr);
+      const auto key = map ? type.get_key_type() : type.get_value_type();
+      if (!keyed || !keyed->owns_elements || !keyed->complete_coverage || !keyed->size ||
+          !keyed->visit || !plans_.registry.owns(key) || !key_strategy(key))
+        return failure(errc::unsupported);
+      auto key_index = compile(key, depth + 1);
+      if (!key_index)
+        return key_index;
+      if (!plans_.nodes[*key_index].scalar)
+        return failure(errc::unsupported);
+      plans_.nodes[index].keyed = keyed;
+      plans_.nodes[index].key_node = *key_index;
+      if (map) {
+        const auto mapped = type.get_value_type();
+        if (!plans_.registry.owns(mapped))
+          return failure(errc::invalid_type);
+        auto child = compile(mapped, depth + 1);
+        if (!child)
+          return child;
+        plans_.nodes[index].mapped_node = *child;
+      }
       return index;
     }
     if (!policy || !type.guid() || type.kind() != meta::type_kind::value || type.is_scalar())
@@ -180,6 +219,57 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   const auto& node = plans.nodes[index];
   if (node.scalar)
     return node.scalar(source, budget);
+  if (node.keyed) {
+    const auto count = node.keyed->size(source.data());
+    if (count && depth >= budget.max_depth)
+      return detail::at_entry(plan_error{errc::recursion_limit}, 0, true);
+    if (count > budget.max_container_items || count > budget.max_nodes / 2)
+      return failure(std::make_error_code(std::errc::value_too_large));
+    budget.max_nodes -= 2 * count;
+    base::vector<core::map_entry> entries{
+        base::allocator<core::map_entry>{budget.scratch_resource}};
+    entries.reserve(count);
+    std::optional<plan_error> issue;
+    auto entry = [&](const void* k, const void* v) {
+      if (entries.size() == count) {
+        issue = plan_error{errc::invalid_argument};
+        return false;
+      }
+      auto capture = [&](std::size_t child, const void* storage) {
+        auto ref =
+            meta::detail::any_ref_access::from_erased(plans.nodes[child].native, storage, false);
+        return capture_node(plans, child, ref, depth + 1, budget);
+      };
+      auto key = capture(node.key_node, k);
+      if (!key) {
+        issue = detail::at_entry(std::move(key).error(), entries.size(), true).reason;
+        return false;
+      }
+      core::value mapped;
+      if (node.mapped_node) {
+        auto value = capture(*node.mapped_node, v);
+        if (!value) {
+          issue = detail::at_entry(std::move(value).error(), entries.size(), false).reason;
+          return false;
+        }
+        mapped = std::move(*value);
+      }
+      entries.push_back({std::move(*key), std::move(mapped)});
+      return true;
+    };
+    const bool visited =
+        node.keyed->visit(source.data(), &entry, [](void* fn, const void* k, const void* v) {
+          return (*static_cast<decltype(entry)*>(fn))(k, v);
+        });
+    if (issue)
+      return unexpected{std::move(*issue)};
+    if (!visited || entries.size() != count)
+      return failure(errc::invalid_argument);
+    auto map = core::value::map(entries);
+    if (!map)
+      return failure(map.error());
+    return std::move(*map);
+  }
   if (node.sequence) {
     const auto count = node.sequence->size(source.data());
     if (count && depth >= budget.max_depth)
@@ -239,6 +329,11 @@ unexpected<plan_error> detail::at_index(plan_error reason, std::size_t index) {
   const auto end = std::to_chars(std::begin(digits), std::end(digits), index).ptr;
   reason.path.insert(reason.path.begin(), base::string{digits, end});
   return unexpected{std::move(reason)};
+}
+
+unexpected<plan_error> detail::at_entry(plan_error reason, std::size_t index, bool key) {
+  reason.path.emplace(reason.path.begin(), key ? "key" : "value");
+  return at_index(std::move(reason), index);
 }
 
 error plan_set_builder::add_root(meta::type type, plan_operation operations) {

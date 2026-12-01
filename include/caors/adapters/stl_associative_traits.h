@@ -18,6 +18,7 @@ namespace caors::traits {
 template <typename K, typename V, typename Hash, typename Equal, typename Allocator>
 struct associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>> {
   static constexpr bool is_associative = true;
+  static constexpr bool standard_unique_keys = true;
   using key_type = std::remove_cv_t<K>;
   using mapped_type = std::remove_cv_t<V>;
   using map_type = std::unordered_map<K, V, Hash, Equal, Allocator>;
@@ -43,6 +44,7 @@ struct associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>> {
 template <typename K, typename V, typename Compare, typename Allocator>
 struct associative_traits<std::map<K, V, Compare, Allocator>> {
   static constexpr bool is_associative = true;
+  static constexpr bool standard_unique_keys = true;
   using key_type = std::remove_cv_t<K>;
   using mapped_type = std::remove_cv_t<V>;
   using map_type = std::map<K, V, Compare, Allocator>;

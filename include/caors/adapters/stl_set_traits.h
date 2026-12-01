@@ -18,6 +18,7 @@ namespace caors::traits {
 template <typename T, typename Hash, typename Equal, typename Allocator>
 struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>> {
   static constexpr bool is_set = true;
+  static constexpr bool standard_unique_keys = true;
   using element_type = std::remove_cv_t<T>;
   using set_type = std::unordered_set<T, Hash, Equal, Allocator>;
 
@@ -42,6 +43,7 @@ struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>> {
 template <typename T, typename Compare, typename Allocator>
 struct set_traits<std::set<T, Compare, Allocator>> {
   static constexpr bool is_set = true;
+  static constexpr bool standard_unique_keys = true;
   using element_type = std::remove_cv_t<T>;
   using set_type = std::set<T, Compare, Allocator>;
 

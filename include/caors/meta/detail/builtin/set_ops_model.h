@@ -5,6 +5,7 @@
 #define CAORS_META_DETAIL_BUILTIN_SET_OPS_MODEL_H_
 
 #include "caors/meta/detail/builtin/container_iterator_ops_model.h"
+#include "caors/meta/detail/builtin/keyed_ops_model.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/traits/container.h"
@@ -22,7 +23,8 @@ template <typename T> struct set_ops_model {
   using element_type = typename traits::set_traits<type>::element_type;
 
   [[nodiscard]] static meta::type get_value_type() noexcept {
-    return make_type_view(static_type_id<element_type>(), static_type_record_ptr_of<element_type>());
+    return make_type_view(static_type_id<element_type>(),
+                          static_type_record_ptr_of<element_type>());
   }
 
   [[nodiscard]] static std::size_t size(const void* storage) noexcept {
@@ -44,8 +46,12 @@ template <typename T> struct set_ops_model {
       return false;
     }
 
-    return traits::set_traits<type>::insert(*static_cast<type*>(storage),
-                                            *static_cast<const element_type*>(element));
+    if constexpr (meta_copy_constructible<element_type>::value) {
+      return traits::set_traits<type>::insert(*static_cast<type*>(storage),
+                                              *static_cast<const element_type*>(element));
+    } else {
+      return false;
+    }
   }
 
   static void fill_iterator_ops(set_ops& result) noexcept {
@@ -76,6 +82,10 @@ template <typename T> struct set_ops_model {
       fill_iterator_ops(result);
     }
 
+    if constexpr (requires { traits::set_traits<type>::standard_unique_keys; }) {
+      if constexpr (traits::set_traits<type>::standard_unique_keys)
+        result.keyed = &standard_keyed_ops<type>();
+    }
     result.get_value_type = &get_value_type;
     return result;
   }

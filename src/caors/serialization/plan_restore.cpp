@@ -65,6 +65,17 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return failure(errc::unsupported);
   if (operation != plan_operation::capture && node.scalar && !scalar_writable(node.native))
     return failure(errc::unsupported);
+  if (node.keyed) {
+    if (operation != plan_operation::capture &&
+        (!node.keyed->first_duplicate || !node.keyed->replace))
+      return failure(errc::unsupported);
+    const auto child_op =
+        operation == plan_operation::capture ? operation : plan_operation::construct;
+    auto key = qualify(plans, node.key_node, seen, depth + 1, child_op);
+    if (!key || !node.mapped_node)
+      return key;
+    return qualify(plans, *node.mapped_node, seen, depth + 1, child_op);
+  }
   if (node.sequence) {
     if (operation != plan_operation::capture && !node.sequence->replace_elements)
       return failure(errc::unsupported);
@@ -81,8 +92,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
-          ((child.scalar || child.sequence) ? !can_construct(child.native)
-                                            : field.binding.can_borrow() && !storage->ops.clone))
+          (child.complete_value() ? !can_construct(child.native)
+                                  : field.binding.can_borrow() && !storage->ops.clone))
         return at_field(plan_error{errc::unsupported}, field.name);
     }
     auto checked = qualify(plans, field.child, seen, depth + 1, child_operation);
@@ -181,6 +192,30 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
       return failure(cause);
     return {};
   }
+  if (node.keyed) {
+    const auto* map = input.as_map();
+    if (!map)
+      return failure(errc::invalid_type);
+    if (map->entries.size() > options.max_container_items || map->entries.size() > remaining / 2)
+      return failure(std::make_error_code(std::errc::value_too_large));
+    for (std::size_t i = 0; i < map->entries.size(); ++i) {
+      const auto& entry = map->entries[i];
+      auto key = preflight(plans, node.key_node, entry.key, options, depth + 1, remaining, true);
+      if (!key)
+        return detail::at_entry(std::move(key).error(), i, true);
+      if (node.mapped_node) {
+        auto checked =
+            preflight(plans, *node.mapped_node, entry.content, options, depth + 1, remaining, true);
+        if (!checked)
+          return detail::at_entry(std::move(checked).error(), i, false);
+      } else {
+        if (entry.content.kind() != core::value_kind::null)
+          return detail::at_entry(plan_error{errc::invalid_type}, i, false);
+        --remaining;
+      }
+    }
+    return {};
+  }
   if (node.sequence) {
     const auto* seq = input.as_sequence();
     if (!seq || seq->mode != core::sequence_mode::positional)
@@ -233,6 +268,21 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
                                              const core::value& input,
                                              const execution_options& options);
 
+// 占位完成后才保存 Any 内部地址，确保小对象也能跨所有候选的构造稳定存活。
+struct native_candidates {
+  native_candidates(std::size_t count, memory_resource* resource)
+      : values(base::allocator<meta::any>{resource}), addresses(base::allocator<void*>{resource}) {
+    values.reserve(count);
+    addresses.reserve(count);
+  }
+  void append(meta::any value) {
+    values.push_back(std::move(value));
+    addresses.push_back(values.back().mutable_data());
+  }
+  base::vector<meta::any> values;
+  base::vector<void*> addresses;
+};
+
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
                const core::value& input, const execution_options& options,
                bool after_constructor = false) {
@@ -244,21 +294,43 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       return failure(cause);
     return {};
   }
+  if (node.keyed) {
+    const auto& entries = input.as_map()->entries;
+    native_candidates keys(entries.size(), options.scratch_resource);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+      auto key = construct_node(plans, node.key_node, entries[i].key, options);
+      if (!key)
+        return detail::at_entry(std::move(key).error(), i, true);
+      keys.append(std::move(*key));
+    }
+    // 不同逻辑键在宿主上可能等价，先用目标的比较策略检查，再调用映射值的工厂。
+    const auto conflict =
+        node.keyed->first_duplicate(target.data(), keys.addresses, options.scratch_resource);
+    if (conflict < entries.size())
+      return detail::at_entry(plan_error{errc::already_exists}, conflict, true);
+    native_candidates mapped(node.mapped_node ? entries.size() : 0, options.scratch_resource);
+    if (node.mapped_node) {
+      for (std::size_t i = 0; i < entries.size(); ++i) {
+        auto value = construct_node(plans, *node.mapped_node, entries[i].content, options);
+        if (!value)
+          return detail::at_entry(std::move(value).error(), i, false);
+        mapped.append(std::move(*value));
+      }
+    }
+    if (!node.keyed->replace(target.mutable_data(), keys.addresses, mapped.addresses))
+      return failure(errc::invalid_field);
+    return {};
+  }
   if (node.sequence) {
     const auto& items = input.as_sequence()->elements;
-    base::vector<meta::any> candidates{base::allocator<meta::any>{options.scratch_resource}};
-    base::vector<void*> addresses{base::allocator<void*>{options.scratch_resource}};
-    // 内联 Any 在搬迁时地址会改变，先固定暂存数组，再收集指针。
-    candidates.reserve(items.size());
-    addresses.reserve(items.size());
+    native_candidates candidates(items.size(), options.scratch_resource);
     for (std::size_t i = 0; i < items.size(); ++i) {
       auto built = construct_node(plans, node.element_node, items[i].content, options);
       if (!built)
         return detail::at_index(std::move(built).error(), i);
-      candidates.push_back(std::move(*built));
-      addresses.push_back(candidates.back().mutable_data());
+      candidates.append(std::move(*built));
     }
-    if (!node.sequence->replace_elements(target.mutable_data(), addresses))
+    if (!node.sequence->replace_elements(target.mutable_data(), candidates.addresses))
       return failure(errc::invalid_field);
     return {};
   }
@@ -278,7 +350,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       child = field.binding.borrow_mutable(target);
     } else {
       candidate =
-          (plans.nodes[field.child].scalar || plans.nodes[field.child].sequence)
+          plans.nodes[field.child].complete_value()
               ? meta::any::default_construct(field.binding.value_type(), options.result_resource)
               : field.binding.read(target, options.result_resource);
       child = candidate.ref();

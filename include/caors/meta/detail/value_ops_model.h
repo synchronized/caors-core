@@ -94,6 +94,33 @@ template <typename T> struct meta_copy_constructible {
   static constexpr bool value = meta_copy_constructible_value<type>();
 };
 
+// 标准关联容器的构造与赋值声明可能存在，但操作体仍依赖比较器或散列策略。
+template <typename T, template <typename> class Property> consteval bool keyed_policy_supports() {
+  if constexpr (
+      requires { traits::associative_traits<T>::standard_unique_keys; } ||
+      requires { traits::set_traits<T>::standard_unique_keys; }) {
+    if constexpr (requires { typename T::hasher; })
+      return Property<typename T::hasher>::value && Property<typename T::key_equal>::value;
+    else
+      return Property<typename T::key_compare>::value;
+  }
+  return true;
+}
+
+template <typename T> struct policy_value_initializable : std::bool_constant < requires {
+  T{};
+}>{};
+
+template <typename T> consteval bool meta_default_constructible() {
+  if constexpr (
+      requires { traits::associative_traits<T>::standard_unique_keys; } ||
+      requires { traits::set_traits<T>::standard_unique_keys; })
+    return std::is_default_constructible_v<typename T::allocator_type> &&
+           keyed_policy_supports<T, policy_value_initializable>() &&
+           std::is_default_constructible_v<T>;
+  return std::is_default_constructible_v<T>;
+}
+
 template <typename T> struct meta_copy_assignable {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
 
@@ -101,7 +128,8 @@ template <typename T> struct meta_copy_assignable {
     if constexpr (traits::sequence_traits<type>::is_sequence || traits::set_traits<type>::is_set ||
                   traits::associative_traits<type>::is_associative ||
                   traits::pair_traits<type>::is_pair || traits::variant_traits<type>::is_variant) {
-      if constexpr (!meta_copy_constructible<type>::value) {
+      if constexpr (!meta_copy_constructible<type>::value ||
+                    !keyed_policy_supports<type, std::is_copy_assignable>()) {
         return false;
       } else {
         return std::is_assignable_v<type&, const type&>;
@@ -114,7 +142,7 @@ template <typename T> struct meta_copy_assignable {
 
 template <typename T> void* default_construct_value() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_default_constructible_v<type>) {
+  if constexpr (meta_default_constructible<type>()) {
     return new type();
   } else {
     return nullptr;
@@ -164,7 +192,7 @@ template <typename T> void destroy_value(void* value) noexcept {
 
 template <typename T> void* resource_default_construct_value(memory::memory_resource* resource) {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_default_constructible_v<type>) {
+  if constexpr (meta_default_constructible<type>()) {
     using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
     if constexpr (std::uses_allocator_v<type, pmr_allocator> &&
                   !std::uses_allocator_v<type, base::allocator<std::byte>> &&
@@ -197,7 +225,7 @@ template <typename T> bool assign_value(void* target, const void* source) {
 template <typename T>
 [[nodiscard]] value_ops::default_construct_fn default_construct_fn_of() noexcept {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_default_constructible_v<type>) {
+  if constexpr (meta_default_constructible<type>()) {
     return &default_construct_value<type>;
   } else {
     return nullptr;
@@ -234,7 +262,8 @@ template <typename T> [[nodiscard]] meta::destroy_fn value_destroy_fn_of() noexc
 
 // 非传播分配器可能要求在目标资源上逐个搬迁元素。
 template <typename T> consteval bool meta_move_assignable() {
-  if constexpr (!std::is_move_assignable_v<T>)
+  if constexpr (!std::is_move_assignable_v<T> ||
+                !keyed_policy_supports<T, std::is_move_assignable>())
     return false;
   else if constexpr (requires {
                        typename T::allocator_type;
@@ -276,7 +305,7 @@ template <typename T> [[nodiscard]] value_ops::assign_fn value_assign_fn_of() no
 template <typename T>
 [[nodiscard]] value_ops::resource_construct_fn resource_default_construct_fn_of() noexcept {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_default_constructible_v<type>) {
+  if constexpr (meta_default_constructible<type>()) {
     return &resource_default_construct_value<type>;
   } else {
     return nullptr;

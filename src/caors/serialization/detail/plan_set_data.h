@@ -8,6 +8,8 @@
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"
 
+#include <optional>
+
 namespace caors::serialization::detail {
 
 struct plan_field {
@@ -27,6 +29,10 @@ struct plan_node {
   scalar_reader scalar = nullptr;
   const meta::sequence_ops* sequence = nullptr;
   std::size_t element_node = 0;
+  const meta::keyed_container_ops* keyed = nullptr;
+  std::size_t key_node = 0;
+  std::optional<std::size_t> mapped_node;
+  bool complete_value() const noexcept { return scalar || sequence || keyed; }
   base::vector<plan_field> fields{};
   const meta::native_construction* construction{};
   base::vector<std::size_t> argument_fields{};
@@ -39,6 +45,7 @@ struct plan_set_data {
   base::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
 };
 
+unexpected<plan_error> at_entry(plan_error reason, std::size_t index, bool key);
 unexpected<plan_error> at_index(plan_error reason, std::size_t index);
 
 result<void, plan_error> qualify_operations(const plan_set_data& plans, std::size_t index,
