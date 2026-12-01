@@ -17,6 +17,10 @@
 #error "插件资源清理作用域已迁出 CAORS"
 #endif
 
+#if __has_include(<caors/plugins/plugin_library_lease.h>)
+#error "宿主共享动态库所有权后不应再安装专用租约头"
+#endif
+
 #if __has_include(<caors/object/manager.h>) || __has_include(<caors/object/index.h>)
 #error "宿主负责的对象管理器及 GUID 索引不应随 CAORS 安装"
 #endif
@@ -24,6 +28,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <utility>
 
 namespace {
 
@@ -62,6 +67,20 @@ int main() {
   }
 
   if (!register_consumer_record()) {
+    return 1;
+  }
+
+  auto owner = std::make_shared<int>(0);
+  std::weak_ptr<const void> observed = owner;
+  auto layer = caors::meta::registry::instance().create_layer(
+      caors::meta::registry_layer_options{.lifetime_owner = std::move(owner)});
+  if (observed.expired()) {
+    std::cerr << "安装包注册层未持有宿主资源\n";
+    return 1;
+  }
+  layer.reset();
+  if (!observed.expired()) {
+    std::cerr << "安装包注册层未释放宿主资源\n";
     return 1;
   }
 

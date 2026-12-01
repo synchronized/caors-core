@@ -439,6 +439,21 @@ manager 创建的私有 scope 没有任务登记入口。宿主接纳跨库任�
 旧反射视图和在途调用延迟库释放期间，新查询已无法获取该服务。Windows MSVC 共享 Debug
 全量通过 83/83，全新安装与迁移安装前缀各通过 5/5，消费端同时检查已删除的公共头。
 
+### 注册层的宿主所有权
+
+删除前 `plugin_library_lease::bind` 是 Meta 私有保活入口的唯一调用方。现在由宿主在创建草稿层时
+传入 `registry_layer_options::lifetime_owner`。层拥有的注册记录先析构，随后释放宿主所有者。
+插件二进制直接拥有平台库句柄，宿主可共享整个二进制对象。Meta 不再声明插件租约类型。
+
+[注册层回归](../../tests/meta/registry/registry_test.cpp)用弱引用观察宿主资源。
+detach 后查询已失效，草稿层对象销毁后旧类型视图仍保活资源，释放最后一个视图才使弱引用过期。
+[协议测试](../../tests/plugins/protocol/plugin_binary_test.cpp)另外覆盖宿主释放自己的二进制引用后
+通过注册层安全访问 DLL 数据，以及真实反射调用和擦除值的析构路径。
+此处的旧视图继续持有层，是现有 API 的迁移保证。M04 按 [Meta 寿命契约](../plans/foundation/meta.md)
+改为由宿主显式持有冻结 Registry 并独立管理代码寿命，仍需验证对应的新视图。
+Windows MSVC 严格共享 Debug 全量通过 83/83，全新安装与迁移前缀各通过 5/5。
+消费端在安装头和链接库之间传递宿主所有者，验证注册层释放后弱引用过期。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：
@@ -495,6 +510,9 @@ manager 创建的私有 scope 没有任务登记入口。宿主接纳跨库任�
 
 提交 `43bf8446` 的[五项 Linux 检查](https://github.com/synchronized/caors-core/actions/runs/46469721939)
 全部通过，覆盖既有多态对象字段访问。对象管理器与插件资源清理作用域的删除在此之后。
+
+提交 `711f6226` 的[五项 Linux 检查](https://github.com/synchronized/caors-core/actions/runs/46542867555)
+全部通过，覆盖对象管理器退出、插件服务撤销、排队任务的载荷析构及动态库卸载顺序。
 
 ### Windows 常规矩阵
 

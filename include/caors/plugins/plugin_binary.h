@@ -7,7 +7,6 @@
 #include "caors/core/guid.h"
 #include "caors/export.h"
 #include "caors/plugins/abi.h"
-#include "caors/plugins/plugin_library_lease.h"
 #include "caors/result.h"
 #include "caors/version.h"
 
@@ -110,8 +109,6 @@ public:
   [[nodiscard]] const std::filesystem::path& path() const noexcept;
   /** @brief 返回插件入口声明的实例标识，仅用于宿主生命周期绑定。 */
   [[nodiscard]] void* owner_token() const noexcept;
-  /** @brief 获取一份保持当前插件动态库已加载的共享租约。 */
-  [[nodiscard]] plugin_library_lease library_lease() const noexcept;
 
   [[nodiscard]] error initialize() noexcept;
   [[nodiscard]] error start() noexcept;

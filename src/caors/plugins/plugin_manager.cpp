@@ -32,7 +32,7 @@ public:
   plugin_unload_diagnostic unload_diagnostic{};
   bool busy = false;
   bool layer_published = false;
-  plugin_binary binary{};
+  std::shared_ptr<plugin_binary> binary{};
   std::unique_ptr<meta::registry_layer> layer{};
 };
 
@@ -163,7 +163,7 @@ const void* plugin::get_extension(std::string_view id, std::uint32_t version) co
     }
     data_->busy = true;
   }
-  const void* extension = data_->binary.get_extension(id, version);
+  const void* extension = data_->binary->get_extension(id, version);
   {
     std::lock_guard lock{data_->mutex};
     data_->busy = false;
@@ -213,26 +213,29 @@ result<plugin> plugin_manager::load(const std::filesystem::path& path,
     }
   }
 
-  auto node = std::shared_ptr<detail::managed_plugin>{new (std::nothrow) detail::managed_plugin{}};
-  if (node == nullptr) {
+  std::shared_ptr<detail::managed_plugin> node;
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    node = std::make_shared<detail::managed_plugin>();
+    node->binary = std::make_shared<plugin_binary>(std::move(*loaded));
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
     return fail<plugin>({error_domain::plugins, errc::out_of_memory});
   }
-  node->binary = std::move(*loaded);
-  node->descriptor = node->binary.descriptor();
-  node->path = node->binary.path();
+#endif
+  node->descriptor = node->binary->descriptor();
+  node->path = node->binary->path();
   node->generation = next_plugin_generation.fetch_add(1, std::memory_order_relaxed);
   node->state = plugin_state::loaded;
   node->lifetime = options.lifetime;
-  node->layer =
-      data_->registry->create_layer(options.lifetime == plugin_lifetime_policy::pinned_process
-                                        ? meta::registry_layer_lifetime::pinned_process
-                                        : meta::registry_layer_lifetime::detachable);
+  node->layer = data_->registry->create_layer(meta::registry_layer_options{
+      .lifetime = options.lifetime == plugin_lifetime_policy::pinned_process
+                      ? meta::registry_layer_lifetime::pinned_process
+                      : meta::registry_layer_lifetime::detachable,
+      .lifetime_owner = node->binary});
   if (node->layer == nullptr) {
     return fail<plugin>({error_domain::plugins, errc::out_of_memory});
-  }
-  const error bind_status = node->binary.library_lease().bind(*node->layer);
-  if (bind_status) {
-    return fail<plugin>(bind_status);
   }
   {
     std::lock_guard lock{data_->mutex};
@@ -261,7 +264,7 @@ error plugin_manager::initialize(guid id) {
     return status;
   }
 
-  void* const owner = node->binary.owner_token();
+  void* const owner = node->binary->owner_token();
   if (owner != nullptr) {
     status = data_->host.bind_registration_context(owner, &node->layer->get_registry());
     if (status) {
@@ -269,14 +272,14 @@ error plugin_manager::initialize(guid id) {
       return status;
     }
   }
-  status = node->binary.initialize();
+  status = node->binary->initialize();
   data_->host.unbind_registration_context(owner);
   if (!status && node->layer->local_size() != 0) {
     status = data_->registry->publish_layer(*node->layer);
     node->layer_published = !status;
   }
   if (status) {
-    (void)node->binary.shutdown();
+    (void)node->binary->shutdown();
     data_->host.remove_services(owner);
     node->layer.reset();
     finish_operation(node, plugin_state::failed);
@@ -293,7 +296,7 @@ error plugin_manager::start(guid id) {
   if (begin) {
     return begin;
   }
-  const error status = node->binary.start();
+  const error status = node->binary->start();
   finish_operation(node, status ? plugin_state::failed : plugin_state::running);
   return status;
 }
@@ -304,7 +307,7 @@ error plugin_manager::stop(guid id) {
   if (begin) {
     return begin;
   }
-  const error status = node->binary.stop();
+  const error status = node->binary->stop();
   finish_operation(node, status ? plugin_state::failed : plugin_state::stopped);
   return status;
 }
@@ -337,13 +340,13 @@ error plugin_manager::unload(guid id) {
 
   error status{};
   if (state == plugin_state::running) {
-    status = node->binary.stop();
+    status = node->binary->stop();
     state = status ? plugin_state::failed : plugin_state::stopped;
   }
   if (!status &&
       (state == plugin_state::initialized || state == plugin_state::stopped ||
-       (state == plugin_state::failed && node->binary.state() != plugin_state::loaded))) {
-    status = node->binary.shutdown();
+       (state == plugin_state::failed && node->binary->state() != plugin_state::loaded))) {
+    status = node->binary->shutdown();
     state = status ? plugin_state::failed : plugin_state::loaded;
   }
   if (status) {
@@ -351,7 +354,7 @@ error plugin_manager::unload(guid id) {
     return status;
   }
 
-  data_->host.remove_services(node->binary.owner_token());
+  data_->host.remove_services(node->binary->owner_token());
   if (node->layer_published) {
     status = data_->registry->detach_layer(*node->layer);
     if (status && status.value() != errc::not_found) {

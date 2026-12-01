@@ -11,6 +11,7 @@
 #include "meta_type_registry_test_support.h"
 
 #include <future>
+#include <memory>
 #include <type_traits>
 
 namespace {
@@ -228,8 +229,12 @@ TEST_CASE("meta registry detach 让旧 type 失效并由 lease 保活 layer") {
   caors::meta::registry registry{};
   caors::meta::context context{registry};
   caors::meta::type stale{};
+  std::weak_ptr<const void> lifetime;
   {
-    auto layer = registry.create_layer();
+    auto owner = std::make_shared<int>(0);
+    lifetime = owner;
+    auto layer = registry.create_layer(caors::meta::registry_layer_options{
+        .lifetime_owner = std::move(owner)});
     caors::meta::context layer_context{layer->get_registry()};
     REQUIRE_FALSE(caors::registration::type_<overlay_draft_type>(layer_context,
                                                                  "caors.test.meta.overlay_detach")
@@ -247,6 +252,9 @@ TEST_CASE("meta registry detach 让旧 type 失效并由 lease 保活 layer") {
   }
 
   CHECK_FALSE(stale);
+  CHECK_FALSE(lifetime.expired());
+  stale = {};
+  CHECK(lifetime.expired());
 }
 
 TEST_CASE("meta registry detach 让旧 property method 和 accessor 失效") {

@@ -20,12 +20,10 @@ registry::registry(registry_options options)
       state_(&primary_layer_->state()) {}
 
 registry::registry(std::shared_ptr<detail::registry_snapshot> base_snapshot,
-                   registry_layer_lifetime layer_lifetime,
-                   memory::memory_resource* internal_resource)
-    : state_resource_(internal_resource != nullptr ? internal_resource
-                                                   : &memory::process_resource()),
-      primary_layer_(
-          std::make_shared<detail::registry_layer_state>(state_resource_, layer_lifetime)),
+                   registry_layer_options options)
+    : state_resource_(options.internal_resource),
+      primary_layer_(std::make_shared<detail::registry_layer_state>(
+          state_resource_, options.lifetime, std::move(options.lifetime_owner))),
       state_(&primary_layer_->state()) {
   core::vector<std::shared_ptr<detail::registry_layer_state>> layers{
       core::vector<std::shared_ptr<detail::registry_layer_state>>::allocator_type{
@@ -41,9 +39,8 @@ registry::registry(std::shared_ptr<detail::registry_snapshot> base_snapshot,
 registry::~registry() = default;
 
 registry_layer::registry_layer(std::shared_ptr<detail::registry_snapshot> base_snapshot,
-                               registry_layer_lifetime lifetime,
-                               memory::memory_resource* internal_resource)
-    : registry_(new registry{std::move(base_snapshot), lifetime, internal_resource}) {}
+                               registry_layer_options options)
+    : registry_(new registry{std::move(base_snapshot), std::move(options)}) {}
 
 registry_layer::~registry_layer() { delete registry_; }
 
@@ -78,13 +75,6 @@ std::size_t registry_layer::lease_count() const noexcept {
   return registry_ != nullptr ? registry_->primary_layer_.use_count() : 0;
 }
 
-error registry_layer::attach_lifetime(std::shared_ptr<void> owner) {
-  if (registry_ == nullptr || published_) {
-    return {error_domain::meta, errc::frozen};
-  }
-  return registry_->primary_layer_->attach_lifetime(std::move(owner));
-}
-
 std::unique_ptr<registry_layer> registry::create_layer() const {
   return create_layer(registry_layer_lifetime::detachable);
 }
@@ -94,10 +84,11 @@ std::unique_ptr<registry_layer> registry::create_layer(registry_layer_lifetime l
 }
 
 std::unique_ptr<registry_layer> registry::create_layer(registry_layer_options options) const {
-  memory::memory_resource* resource =
-      options.internal_resource != nullptr ? options.internal_resource : state_resource_;
+  if (options.internal_resource == nullptr) {
+    options.internal_resource = state_resource_;
+  }
   return std::unique_ptr<registry_layer>{
-      new registry_layer{capture_snapshot(), options.lifetime, resource}};
+      new registry_layer{capture_snapshot(), std::move(options)}};
 }
 
 std::shared_ptr<detail::registry_snapshot> registry::capture_snapshot() const noexcept {

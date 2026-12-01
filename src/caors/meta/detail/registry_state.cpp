@@ -15,9 +15,11 @@ std::atomic<std::uint64_t> next_layer_generation{1};
 } // namespace
 
 registry_layer_state::registry_layer_state(memory::memory_resource* resource,
-                                           registry_layer_lifetime lifetime)
+                                           registry_layer_lifetime lifetime,
+                                           std::shared_ptr<const void> lifetime_owner)
     : resource_(resource != nullptr ? resource : &memory::process_resource()),
       state_(memory::make<registry_state>(resource_, resource_)), lifetime_(lifetime),
+      lifetime_owner_(std::move(lifetime_owner)),
       generation_(next_layer_generation.fetch_add(1, std::memory_order_relaxed)) {}
 
 registry_layer_state::~registry_layer_state() {
@@ -53,23 +55,6 @@ void registry_layer_state::leave_call() noexcept {
 
 std::size_t registry_layer_state::in_flight_calls() const noexcept {
   return in_flight_calls_.load(std::memory_order_acquire);
-}
-
-error registry_layer_state::attach_lifetime(std::shared_ptr<void> owner) {
-  if (owner == nullptr) {
-    return {error_domain::meta, errc::invalid_argument};
-  }
-
-  std::lock_guard lock{state_->mutex};
-  if (frozen_ || state_->frozen) {
-    return {error_domain::meta, errc::frozen};
-  }
-  if (lifetime_owner_ != nullptr) {
-    return {error_domain::meta, errc::already_exists};
-  }
-
-  lifetime_owner_ = std::move(owner);
-  return {};
 }
 
 layer_call_guard::layer_call_guard(std::shared_ptr<registry_layer_state> layer) noexcept

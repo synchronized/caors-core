@@ -49,7 +49,8 @@ class registry_layer_state final {
 public:
   explicit registry_layer_state(
       memory::memory_resource* resource,
-      registry_layer_lifetime lifetime = registry_layer_lifetime::detachable);
+      registry_layer_lifetime lifetime = registry_layer_lifetime::detachable,
+      std::shared_ptr<const void> lifetime_owner = {});
   ~registry_layer_state();
 
   registry_layer_state(const registry_layer_state&) = delete;
@@ -66,7 +67,6 @@ public:
   [[nodiscard]] bool try_enter_call() noexcept;
   void leave_call() noexcept;
   [[nodiscard]] std::size_t in_flight_calls() const noexcept;
-  [[nodiscard]] error attach_lifetime(std::shared_ptr<void> owner);
 
 private:
   memory::memory_resource* resource_ = nullptr;
@@ -75,7 +75,7 @@ private:
   std::atomic<bool> active_{true};
   std::atomic<std::size_t> in_flight_calls_{0};
   /** @brief 保持注册代码所属模块存活；必须晚于 state_ 所有 record 和 wrapper 释放。 */
-  std::shared_ptr<void> lifetime_owner_{};
+  std::shared_ptr<const void> lifetime_owner_{};
   std::uint64_t generation_ = 0;
   bool frozen_ = false;
 };

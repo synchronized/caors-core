@@ -34,12 +34,6 @@ class registry_layer;
 
 } // namespace caors::meta
 
-namespace caors::plugins {
-
-class plugin_library_lease;
-
-} // namespace caors::plugins
-
 namespace caors::meta::detail {
 
 class registry_state;
@@ -90,6 +84,8 @@ struct registry_layer_options {
   registry_layer_lifetime lifetime = registry_layer_lifetime::detachable;
   /** @brief layer 完整注册数据使用的资源；为空时继承宿主 registry 资源。 */
   memory::memory_resource* internal_resource = nullptr;
+  /** @brief 与注册记录共享寿命的宿主资源。最后一次记录析构返回后释放。 */
+  std::shared_ptr<const void> lifetime_owner{};
 };
 
 /**
@@ -155,7 +151,7 @@ private:
   friend class registry_layer;
 
   registry(std::shared_ptr<detail::registry_snapshot> base_snapshot,
-           registry_layer_lifetime layer_lifetime, memory::memory_resource* internal_resource);
+           registry_layer_options options);
 
   [[nodiscard]] error register_type(type_id id, string_name name, type_guid guid,
                                     type_id parent_id);
@@ -204,11 +200,8 @@ public:
 
 private:
   friend class registry;
-  friend class ::caors::plugins::plugin_library_lease;
   registry_layer(std::shared_ptr<detail::registry_snapshot> base_snapshot,
-                 registry_layer_lifetime lifetime, memory::memory_resource* internal_resource);
-
-  [[nodiscard]] error attach_lifetime(std::shared_ptr<void> owner);
+                 registry_layer_options options);
 
   registry* registry_ = nullptr;
   bool published_ = false;

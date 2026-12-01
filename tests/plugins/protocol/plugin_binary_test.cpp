@@ -25,7 +25,6 @@
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"
 #include "caors/serialization/type_schema.h"
-#include "caors/tasks/task.h"
 #include "plugin_protocol_test_extension.h"
 
 #include <array>
@@ -34,6 +33,7 @@
 #include <filesystem>
 #include <future>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -70,33 +70,31 @@ int main(int argc, char** argv) {
               << ", 插件编译器=" << build_diagnostic.plugin.compiler_version << '\n';
     return fail("无法加载有效插件");
   }
-  auto plugin = std::move(*good_result);
-  const std::filesystem::path plugin_path = plugin.path();
-  caors::plugins::plugin_library_lease library_lease = plugin.library_lease();
-  if (!plugin.valid() || plugin.state() != caors::plugins::plugin_state::loaded || !library_lease ||
-      library_lease.path() != plugin_path || library_lease.use_count() < 2 ||
-      plugin.descriptor().name != "caors.test.good" ||
-      plugin.descriptor().display_name != "CAORS 测试插件" ||
-      plugin.descriptor().plugin_version != caors::version{1, 2, 3} ||
+  auto plugin = std::make_shared<caors::plugins::plugin_binary>(std::move(*good_result));
+  if (!plugin->valid() || plugin->state() != caors::plugins::plugin_state::loaded ||
+      plugin->path() != std::filesystem::path{argv[1]} ||
+      plugin->descriptor().name != "caors.test.good" ||
+      plugin->descriptor().display_name != "CAORS 测试插件" ||
+      plugin->descriptor().plugin_version != caors::version{1, 2, 3} ||
       log_message != "插件已协商宿主扩展") {
     return fail("有效插件描述信息不正确");
   }
 
-  if (plugin.start().value() != caors::errc::invalid_argument || plugin.initialize() ||
-      plugin.state() != caors::plugins::plugin_state::initialized || plugin.start() ||
-      plugin.state() != caors::plugins::plugin_state::running) {
+  if (plugin->start().value() != caors::errc::invalid_argument || plugin->initialize() ||
+      plugin->state() != caors::plugins::plugin_state::initialized || plugin->start() ||
+      plugin->state() != caors::plugins::plugin_state::running) {
     return fail("插件初始化或启动状态转换失败");
   }
 
-  const auto* answer = static_cast<const int*>(plugin.get_extension("caors.test.answer", 1));
+  const auto* answer = static_cast<const int*>(plugin->get_extension("caors.test.answer", 1));
   if (answer == nullptr || *answer != 42 ||
-      plugin.get_extension("caors.test.answer", 2) != nullptr) {
+      plugin->get_extension("caors.test.answer", 2) != nullptr) {
     return fail("插件 extension 查询失败");
   }
 
-  if (plugin.shutdown().value() != caors::errc::invalid_argument || plugin.stop() ||
-      plugin.state() != caors::plugins::plugin_state::stopped || plugin.shutdown() ||
-      plugin.state() != caors::plugins::plugin_state::loaded) {
+  if (plugin->shutdown().value() != caors::errc::invalid_argument || plugin->stop() ||
+      plugin->state() != caors::plugins::plugin_state::stopped || plugin->shutdown() ||
+      plugin->state() != caors::plugins::plugin_state::loaded) {
     return fail("插件停止或关闭状态转换失败");
   }
 
@@ -107,17 +105,15 @@ int main(int argc, char** argv) {
           .commit()) {
     return fail("host primary 类型注册失败");
   }
-  auto layer = registry.create_layer();
-  if (library_lease.bind(*layer)) {
-    return fail("无法将 library lease 绑定到 registry layer");
-  }
-  plugin = {};
-  if (!library_lease || library_lease.path() != plugin_path || library_lease.use_count() != 2) {
-    return fail("插件二进制释放后 registry layer 没有继续保持动态库");
+  std::weak_ptr<const void> module_owner = plugin;
+  auto layer = registry.create_layer(caors::meta::registry_layer_options{.lifetime_owner = plugin});
+  plugin.reset();
+  if (module_owner.expired() || *answer != 42) {
+    return fail("注册层未保活动态库");
   }
   layer.reset();
-  if (library_lease.use_count() != 1) {
-    return fail("registry layer 释放后没有归还动态库租约");
+  if (!module_owner.expired()) {
+    return fail("注册层释放后仍持有动态库");
   }
 
   const auto bad_abi = caors::plugins::plugin_binary::load(argv[3]);
@@ -455,31 +451,6 @@ int main(int argc, char** argv) {
       pinned_diagnostic.lifetime != caors::plugins::plugin_lifetime_policy::pinned_process ||
       pinned_manager.size() != 1) {
     return fail("pinned 插件没有拒绝提前 unload 或诊断不正确");
-  }
-
-  // 排队任务保存模块租约，避免宿主入口先释放后读取插件静态数据。
-  {
-    auto loaded = caors::plugins::plugin_binary::load(argv[1], &host.abi());
-    if (!loaded) {
-      return fail("排队任务寿命测试无法加载插件");
-    }
-    auto module = std::move(*loaded);
-    auto pin = module.library_lease();
-    const auto* queued_answer =
-        static_cast<const int*>(module.get_extension("caors.test.answer", 1));
-    if (!queued_answer || !pin.valid()) {
-      return fail("缺少通用扩展或模块租约");
-    }
-    bool callback_ran = false;
-    caors::tasks::task queued{[pin, queued_answer, &callback_ran] {
-      callback_ran = pin.valid() && *queued_answer == 42;
-    }};
-    module = {};
-    pin = {};
-    if (queued.run() || !callback_ran) {
-      return fail("模块保活未覆盖排队回调");
-    }
-    queued.reset();
   }
 
   return 0;
