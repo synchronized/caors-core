@@ -101,6 +101,14 @@ caors::type_guid id{*parsed};
 
 `core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
 
+## 字节缓冲和不可变值
+
+`core::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Base 长期堆时，`std::move(bytes).freeze()` 将完整分配交给 `shared_byte_buffer`，切片继续持有同一分配。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
+
+`core::value` 保存 null、布尔、有符号和无符号整数、两种浮点宽度、GUID、字符串、二进制、记录、序列、映射和带标记的值。记录按拥有的名称排序；映射采用严格类型键；身份序列要求每项具有唯一非 nil GUID。构造函数复制借用文本和输入集合，子值可以独立持有。结构相等与进程内哈希区分数值种类，同种浮点的 NaN 相等。[值类型公共头](../../include/caors/core/value/value.h)
+
+`core::read_path` 返回拥有的子值，`core::replace_path` 返回新根。字段、序列位置、元素身份、映射键与分支标记均严格匹配；失败结果记录具体步序和原因。空路径指向整棵树。[路径公共头](../../include/caors/core/value/path.h)
+
 ## 可调用对象
 
 `core::unique_function<R(Args...)>` 独占调用目标。它支持只移动的捕获、可变函数对象，以及用 `std::in_place_type<T>` 直接构造的不可移动目标。调用会转发实参、返回值和目标异常。对空句柄调用会触发 `CAORS_FATAL`。后备资源和保存目标代码的模块都须活过目标。[可调用对象公共头](../../include/caors/core/unique_function.h)

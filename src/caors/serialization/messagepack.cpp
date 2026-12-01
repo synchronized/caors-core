@@ -111,7 +111,7 @@ error append_string(byte_buffer& output, std::string_view value) {
   }
 
   const auto* begin = reinterpret_cast<const std::byte*>(value.data());
-  output.insert(output.end(), begin, begin + value.size());
+  output.append({begin, value.size()});
   return {};
 }
 
@@ -531,7 +531,7 @@ public:
     }
 
     if (frames_.empty()) {
-      byte_buffer_result encoded = encode_messagepack(value, output_->get_allocator().resource());
+      byte_buffer_result encoded = encode_messagepack(value, &output_->resource());
       if (encoded.failed()) {
         return encoded.error();
       }
