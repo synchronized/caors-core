@@ -3,7 +3,6 @@
 
 // 原测试文件：serialization_object_weak_ref_test.cpp
 
-#include "caors/object/registration.h"
 #include "serialization_test_support.h"
 
 #include "caors/object.h"
@@ -35,7 +34,7 @@ struct object_weak_ref_actor {
 };
 
 void require_weak_object_ref_target_metadata() {
-  REQUIRE(registration_result_ok(caors::objects::object_type<weak_object_ref_target>()
+  REQUIRE(registration_result_ok(caors::registration::type_<weak_object_ref_target>()
                                      .meta()
                                      .property("value", &weak_object_ref_target::value)
                                      .serialization()
@@ -122,8 +121,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
 
   weak_object_ref_target unmanaged;
   object_ptr_resolver_data unmanaged_data{caors::object_id{73}, &unmanaged};
-  const auto unmanaged_resolver =
-      make_test_object_ref_resolver(unmanaged_data);
+  const auto unmanaged_resolver = make_test_object_ref_resolver(unmanaged_data);
   caors::serialization::context unmanaged_context;
   unmanaged_context.resolvers.external_refs.resolver = &unmanaged_resolver;
 
@@ -137,8 +135,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
   const caors::objects::ref<other_weak_object_ref_target> other =
       caors::objects::make_ref<other_weak_object_ref_target>();
   object_ptr_resolver_data wrong_type_data{caors::object_id{74}, other.get()};
-  const auto wrong_type_resolver =
-      make_test_object_ref_resolver(wrong_type_data);
+  const auto wrong_type_resolver = make_test_object_ref_resolver(wrong_type_data);
   caors::serialization::context wrong_type_context;
   wrong_type_context.resolvers.external_refs.resolver = &wrong_type_resolver;
 
@@ -150,8 +147,7 @@ TEST_CASE("serialization - object weak ref resolver failures preserve the existi
   CHECK(actor.observer.lock().get() == owner.get());
 
   object_ptr_resolver_data missing_data{caors::object_id{75}, nullptr};
-  const auto missing_resolver =
-      make_test_object_ref_resolver(missing_data);
+  const auto missing_resolver = make_test_object_ref_resolver(missing_data);
   caors::serialization::context missing_context;
   missing_context.resolvers.external_refs.resolver = &missing_resolver;
 

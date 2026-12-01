@@ -31,6 +31,11 @@
 #error "宿主共享动态库所有权后不应再安装专用租约头"
 #endif
 
+#if __has_include(<caors/object/registry.h>) || __has_include(<caors/object/factory.h>) || \
+    __has_include(<caors/object/registration.h>) || __has_include(<caors/object/object_factory_capability.h>)
+#error "旧对象注册与工厂头不应随 CAORS 安装"
+#endif
+
 #if __has_include(<caors/object/manager.h>) || __has_include(<caors/object/index.h>)
 #error "宿主负责的对象管理器及 GUID 索引不应随 CAORS 安装"
 #endif

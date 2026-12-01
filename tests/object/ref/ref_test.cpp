@@ -3,8 +3,8 @@
 
 // 原测试文件：object_ref_locked_weak_refs_keep_intrusive_ref_counted_objects_alive_test.cpp
 
-#include "object_test_common.h"
 #include "caors/memory/unique_ptr.h"
+#include "object_test_common.h"
 
 using namespace caors::tests::object;
 
@@ -54,7 +54,7 @@ using namespace caors::tests::object;
 TEST_CASE("object - ptr handle and ref keep separate lifetime semantics", "[object]") {
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
 
-  direct_non_default_object* raw = caors::objects::create<direct_non_default_object>(&tracking, 11);
+  direct_non_default_object* raw = caors::make<direct_non_default_object>(&tracking, 11);
   REQUIRE(raw != nullptr);
 
   {
@@ -65,7 +65,7 @@ TEST_CASE("object - ptr handle and ref keep separate lifetime semantics", "[obje
   }
 
   CHECK(tracking.statistics().bytes_in_use > 0);
-  caors::objects::destroy(raw, &tracking);
+  caors::destroy(raw, &tracking);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
   delayed_destroy_actor::destroyed_count = 0;

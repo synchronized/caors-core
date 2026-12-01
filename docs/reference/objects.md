@@ -11,8 +11,8 @@ CAORS 对象系统第一阶段只解决几件事：
 
 - 对象实例有运行期唯一标识。
 - 对象类型复用 `meta::type`，包含类型标识、名称、稳定 GUID、大小、对齐和父类型。
-- 对象类型通过 `objects::object_type<T>()` 写入 `meta::registry`。
-- 对象模块提供按类型创建和销毁默认构造对象的语义入口。
+- 对象类型通过 `registration::type_<T>()` 写入 `meta::registry`。
+- 需要按运行期类型创建对象时，注册 Meta 工厂，由返回的拥有值管理实例。
 - 对象创建和销毁可以接入 `memory_resource`。
 - 宿主拥有对象，并按其生命周期规则查询和移除实例。
 
@@ -32,16 +32,16 @@ resolver、构造策略和格式后端仍由 `serialization` 模块负责。
 ### 命名空间
 
 最小对象身份定义位于 `caors::meta` 命名空间，例如 `meta::object`、`meta::object_id` 和
-`meta::object_base<T>`。`objects` 模块在此基础上只提供对象生命周期、句柄、引用和对象工厂等组合能力，例如
+`meta::object_base<T>`。`objects` 模块在此基础上只提供对象生命周期、句柄和引用等组合能力，例如
 `objects::handle`、`objects::typed_handle<T>`、`objects::ptr<T>`、`objects::ref_counted`、
 `objects::ref<T>` 和 `objects::weak_ref<T>`。
 
 属性、方法、metadata、schema 和动态调用能力都归属 `meta`。对象模块不再维护独立反射数据，也不把
-`meta::detail` 的对象 traits 作为对象模块公共扩展点转发；对象注册器内部直接复用 `meta` 的对象类型信息。
+`meta::detail` 的对象 traits 作为对象模块公共扩展点转发。
 
 为了保持常用 API 简洁，根命名空间保留带对象语义的别名：`caors::object`、`caors::object_id`、
 `caors::type_id`、`caors::object_base<T>`、`caors::object_ptr<T>`、`caors::object_handle`、
-`caors::typed_object_handle<T>`、`caors::object_ref<T>` 和 `caors::object_weak_ref<T>`。对象工厂位于 `caors::objects`。
+`caors::typed_object_handle<T>`、`caors::object_ref<T>` 和 `caors::object_weak_ref<T>`。
 
 `objects::ptr<T>`、`objects::handle` 和 `objects::typed_handle<T>` 的运行期读写函数表作为
 `meta::capabilities` 模块静态能力声明，并接入 `meta::type` 静态能力查询链路。
@@ -336,106 +336,21 @@ public:
 
 `static_type_guid` 是可选静态成员。运行期临时对象可以不声明，`meta::type::guid()` 会保持 nil；可序列化、可反射或跨插件暴露的对象类型建议显式声明稳定 GUID。
 
-`static_type_id()` 返回 C++ 类型 id；对象类型尚未通过 `objects::object_type<T>().commit()`
-注册时，`objects::find<T>()`、对象工厂、类型名、GUID 和父类型关系仍不可用。对象类型应在启动注册阶段
-一次性写入同一个 `meta::context` 对应的元数据注册表。
-
-这样通过基类引用也能查询真实类型：
-
-```cpp
-caors::object& object = player_instance;
-object.type_id();   // player::static_type_id()
-object.type_name(); // "game.player"
-```
+对象实例的 `id()`、`type_id()` 和 `type_name()` 可在注册前使用。按名称或 GUID 查找类型、查询反射属性和沿注册继承链转换指针，都需要使用保存相应记录的注册表。
 
 ### 对象类型 API
 
-显式包含 `caors/object/registration.h` 后，对象类型通过 `objects::object_type<T>()` 或
-`objects::object_type<T>(context, name)` 注册到 `meta::registry`。该适配器在校验或提交时准备对象基类和工厂能力。注册后通过 `objects::find()`、
-`objects::id()`、`objects::is_a()`、`objects::create()` 和 `objects::destroy()` 使用对象语义入口。
-无 context 重载使用 `meta::default_context()`；需要隔离注册表时显式传入同一个 `meta::context`。
+使用 `registration::type_<T>(context, name)` 注册到指定上下文。需要沿继承链查询或转换时，先注册基类，再在派生类上声明 `.parent<Base>()`。需要使用 `type.is_object()` 时，注册链应包含 `caors::object`。
 
-对外查询直接返回 `meta::type` 只读视图。调用方可以通过 `id()`、`name()`、`guid()`、`size()`、
-`alignment()`、`parent_id()` 和 `is_object()` 查询对象类型信息；对象生命周期和工厂能力通过
-`objects::contains(type)`、`objects::factory(type)` 和 `objects::constructible(type)` 查询。`meta::type`
-仍然不能直接修改注册表内部数据。`type.is_object()` 只表达该类型是否是已注册 `meta::object`
-或其派生类型，不表示一定可默认构造。
-
-```cpp
-if (caors::objects::object_type<actor>().commit()) {
-  // 处理注册失败。
-}
-
-caors::error result = caors::objects::object_type<player>().commit();
-```
-
-无参 `objects::object_type<T>()` 会读取 `T::object_type_name`。需要非常规显式覆盖类型名时，可以使用
-`objects::object_type<T>("custom.name")`；常规对象类型不应重复传入 `T::object_type_name`。
-
-注册后可以查询类型：
-
-```cpp
-auto type = caors::objects::find<player>();
-
-caors::meta::registry local_registry;
-caors::meta::context local_context{local_registry};
-auto local_type = caors::objects::find<player>(local_context);
-```
-
-也可以检查继承关系：
-
-```cpp
-caors::objects::is_a(player::static_type_id(), actor::static_type_id());
-```
-
-注册失败会返回 `caors::error`，`domain()` 为 `error_domain::object`，`value()` 为明确的通用错误码：
-
-- `errc::invalid_type`：类型描述无效。
-- `errc::duplicate_id`：同一个运行期对象类型 id 已注册。
-- `errc::duplicate_name`：同一个名称已注册。
-- `errc::duplicate_guid`：同一个非 nil 稳定 GUID 已注册。
-- `errc::missing_parent`：父类型未注册。
+| 原入口 | 迁移方式 |
+| --- | --- |
+| `objects::object_type<T>()` | 使用普通类型注册；按需声明父类型、属性和工厂。 |
+| `objects::find()`、`objects::is_a()` | 使用目标注册表的 `find_type()`、`is_a()`。未找到时类型视图无效。 |
+| `objects::create<T>()`、`objects::destroy<T>()` | 已知具体类型时使用 `caors::memory::make_unique<T>(resource)` 管理资源，或用同一资源配对调用 `caors::make<T>()` 和 `caors::destroy()`。 |
 
 ## 创建和销毁
 
-对象语义 API 优先支持按 `meta::type` 创建默认构造对象：
-
-```cpp
-caors::meta::type player_type = caors::objects::find<player>();
-caors::object* instance = caors::objects::create(player_type);
-caors::objects::destroy(player_type, instance);
-```
-
-也可以把 `type_id` 或对象类型名作为便捷入口传入，内部会先查询同一个 `meta::context`
-中的 `meta::type`。
-
-也可以直接使用 C++ 类型创建已注册对象：
-
-```cpp
-player* instance = caors::objects::create<player>();
-caors::objects::destroy(instance);
-```
-
-也可以显式传入内存资源：
-
-```cpp
-caors::tracking_resource tracking(&caors::get_system_memory_resource());
-
-player* instance = caors::objects::create<player>(&tracking);
-caors::objects::destroy(instance, &tracking);
-```
-
-`objects::destroy()` 需要传回与创建时一致的内存资源。使用 `memory::make_unique<T>()` 可将分配资源保存在删除器中。
-
-对于需要构造参数的类型，可以直接使用模板入口：
-
-```cpp
-auto* instance = caors::objects::create<player>(&resource, constructor_arg);
-caors::objects::destroy(instance, &resource);
-```
-
-非默认构造类型仍可注册类型描述，但不能通过 `objects::create(meta::type)`、`objects::create(type_id)`
-或对象类型名默认创建。
+需要按注册名创建实例时，在具体类型的注册链上调用 `.meta().factory()`。从类型视图取得 `meta::factory_capability` 后，`construct(resource)` 返回拥有实例的 `meta::any`。先检查拥有值，再用 `registry.upcast()` 获取已登记基类的借用指针。拥有值析构时释放实例，调用方须让指定的内存资源存活至释放完成。完整示例见[按名称创建对象](../../examples/object/basic_object.cpp)。
 
 ## 当前已实现能力
 
@@ -447,21 +362,10 @@ caors::objects::destroy(instance, &resource);
 - `object`：基础对象身份和类型查询入口。
 - `object_base<Derived, Base>`：CRTP 类型查询辅助。
 - `meta::type` / `meta::registry`：对象系统和 meta 属性/方法共享的全局类型视图和元数据注册表。
-- `objects::object_factory_capability`：对象工厂公开 facade，保存默认构造、创建和销毁能力；底层 raw
-  ops 保存在 `objects::detail::object_factory_ops`，在 object 子类提交注册时自动挂载，不作为
-  未注册类型的 static capability 或普通公开入口。
-- `objects::contains(meta::type)` / `objects::factory()` / `objects::constructible()`：基于 `meta::type`
-  查询对象类型语义和对象工厂能力。
-- `caors::error`：明确对象类型注册失败原因和错误来源域。
-- `objects::create()` / `objects::destroy()`：基于 `meta::type` 和对象工厂能力的默认构造工厂入口。
 - `objects::ref_counted`：可选侵入式引用计数基类。
 - `objects::ref<T>`：引用计数对象的强引用，只管理 `objects::make_ref<T>()` 创建的对象。
 - `objects::weak_ref<T>`：引用计数对象的弱引用，可通过 `lock()` 尝试提升为强引用。
 - `objects::make_ref<T>()`：接入 `memory_resource` 创建引用计数对象并返回强引用。
-- `objects::object_type<T>()`：对象类型链式注册入口。
-- `objects::id()` / `objects::find()` / `objects::is_a()`：对象类型查询入口；`objects::find()` 未命中时返回无效
-  `meta::type`。
-- `objects::create<T>()` / `objects::destroy<T>()`：接入 `memory_resource` 的直接对象创建和销毁入口。
 - 运行期整数 ID 和持久 GUID 由宿主对象表解析，回调与数据格式见[对象引用序列化](serialization.md#object-pointers)。
 - 读入已有多态实例时由宿主负责其所有权。创建新值可使用序列化上下文的 `resolvers.construction`。
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/object/registration.h"
+#include "caors/object/base.h"
 #include "caors/registration.h"
 
 #include "caors/meta/method.h"
@@ -31,28 +31,6 @@ struct registration_frozen_validate_type {
 
 } // namespace
 
-TEST_CASE("registration - Object factory participation is explicit and scoped to its registry",
-          "[registration]") {
-  caors::meta::registry plain_registry;
-  caors::meta::context plain{plain_registry};
-  REQUIRE(caors::registration::type_<registration_actor>(plain, "plain.actor").commit().succeeded());
-  const auto reflected = caors::meta::find<registration_actor>(plain);
-  REQUIRE(reflected.registered());
-  CHECK_FALSE(reflected.get_capability<caors::objects::object_factory_capability>());
-  CHECK_FALSE(caors::meta::find<caors::meta::object>(plain));
-
-  caors::meta::registry object_registry;
-  caors::meta::context legacy{object_registry};
-  caors::registration::batch_builder batch{legacy};
-  caors::objects::object_type<registration_actor>(batch, "legacy.actor");
-  CHECK_FALSE(caors::meta::find<caors::meta::object>(legacy));
-  REQUIRE(batch.commit().succeeded());
-  const auto registered = caors::objects::find<registration_actor>(legacy);
-  REQUIRE(registered);
-  CHECK(caors::objects::constructible(registered));
-  CHECK_FALSE(caors::meta::find<caors::meta::object>(plain));
-}
-
 TEST_CASE("registration - type builder registers meta serialization and object together",
           "[registration]") {
   const caors::meta::type fallback = caors::meta::resolve<registration_actor>();
@@ -63,7 +41,7 @@ TEST_CASE("registration - type builder registers meta serialization and object t
   REQUIRE(fallback_value_ops != nullptr);
 
   const caors::error status =
-      caors::objects::object_type<registration_actor>("caors.test.registration.actor")
+      caors::registration::type_<registration_actor>("caors.test.registration.actor")
           .meta()
           .property("value", &registration_actor::value)
           .method("set_value", &registration_actor::set_value)
@@ -95,10 +73,6 @@ TEST_CASE("registration - type builder registers meta serialization and object t
   REQUIRE(field != nullptr);
   CHECK(field->field_name == caors::core::string_name{"value"});
   CHECK(static_cast<bool>(meta_type.find_property(field->field_name)));
-
-  const caors::meta::type object_type = caors::objects::find<registration_actor>();
-  REQUIRE(object_type);
-  CHECK(object_type.name() == caors::core::string_name{"caors.test.registration.actor"});
 }
 
 TEST_CASE("registration - duplicate type builder commit does not mutate registered data",

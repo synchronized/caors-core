@@ -485,6 +485,17 @@ Windows MSVC 严格共享 Debug 编译通过，全量 CTest 83/83；全新安装
 使用同一构建的全新安装前缀，独立工程 `caors_installed_consumer` 编译和链接通过，
 其编译检查覆盖已移除的公共头。本批按阶段安排仅验证编译，跨库运行、压力与平台结果待验。
 
+### Object 类型工厂退出
+
+`26bf26b2` 保留迁移前的专用注册、类型查询、工厂与配对销毁接口。字段序列化使用普通注册，
+引用计数对象继续由 `make_ref` 绑定控制块。按运行期类型创建实例的[示例](../../examples/object/basic_object.cpp)
+和[跨库宿主](../../tests/meta/module_lifetime/host.cpp)改用 Meta 工厂，由返回的拥有值负责销毁。
+[继承与工厂用例](../../tests/object/registry/registry_test.cpp)覆盖显式父链、基类地址、分配资源和重复 GUID。
+
+本机 Windows x64 的 `windows-msvc-debug` 共享构建启用严格警告，库、公共头独立编译目标、示例、
+测试宿主与 DLL 均编译链接完成。使用全新前缀安装后，独立工程 `caors_installed_consumer` 编译链接通过，
+并在编译期检查四个旧公共头均已退出。阶段运行验收仍需执行上述用例以及对象引用序列化回归。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：

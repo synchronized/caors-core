@@ -6,10 +6,6 @@
 using namespace caors::tests::object;
 
 TEST_CASE("object - handles carry identity without owning instances", "[object]") {
-  const caors::error register_status = register_object_test_type<runtime_actor>();
-  REQUIRE((register_status == caors::error{} ||
-           register_status == object_error(caors::errc::duplicate_id)));
-
   runtime_actor instance;
 
   const caors::objects::handle handle{instance.id(), instance.type_id()};

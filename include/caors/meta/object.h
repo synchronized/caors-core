@@ -40,18 +40,6 @@ private:
   object_id id_;
 };
 
-namespace detail {
-
-template <typename T, typename = void> struct object_base_type_traits {
-  using type = object;
-};
-
-template <typename T> struct object_base_type_traits<T, std::void_t<typename T::base_type>> {
-  using type = typename T::base_type;
-};
-
-} // namespace detail
-
 /**
  * @brief 为派生对象提供默认运行期类型名实现。
  *

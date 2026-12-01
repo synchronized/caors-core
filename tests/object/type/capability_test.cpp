@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/object/registration.h"
 #include "caors/meta.h"
 #include "caors/object.h"
 #include "caors/registration.h"
@@ -11,18 +10,6 @@
 namespace {
 
 struct capability_target : caors::object {};
-
-class capability_registered_object : public caors::object_base<capability_registered_object> {
-public:
-  static constexpr std::string_view object_type_name =
-      "caors.test.object.capability_registered_object";
-};
-
-class capability_meta_only_object : public caors::object_base<capability_meta_only_object> {
-public:
-  static constexpr std::string_view object_type_name =
-      "caors.test.object.capability_meta_only_object";
-};
 
 struct capability_owner {
   caors::object_ptr<capability_target> pointer{};
@@ -76,35 +63,6 @@ TEST_CASE("object - pointer and handle expose public capability facades", "[obje
       typed_handle_type.get_capability<caors::objects::handle_capability>();
   REQUIRE(typed_handle_capability);
   CHECK(typed_handle_capability.bind(caors::any_ref::from(typed_handle)));
-}
-
-TEST_CASE("object - factory facade is exposed as object capability", "[object]") {
-  REQUIRE(caors::objects::object_type<capability_registered_object>(
-              capability_registered_object::object_type_name)
-              .commit()
-              .succeeded());
-
-  const caors::meta::type meta = caors::meta::resolve<capability_registered_object>();
-  REQUIRE(meta.registered());
-  const caors::objects::object_factory_capability factory =
-      meta.get_capability<caors::objects::object_factory_capability>();
-  REQUIRE(factory);
-  CHECK(factory.constructible());
-
-  caors::object* instance = factory.try_create();
-  REQUIRE(instance != nullptr);
-  CHECK(instance->type_id() == capability_registered_object::static_type_id());
-  CHECK(factory.destroy(instance));
-}
-
-TEST_CASE("object - unregistered object type does not expose factory capability", "[object]") {
-  const caors::meta::type meta = caors::meta::resolve<capability_meta_only_object>();
-  CHECK_FALSE(meta.get_capability<caors::objects::object_factory_capability>());
-
-  CHECK_FALSE(meta.is_object());
-  CHECK_FALSE(caors::objects::contains(meta.id()));
-  CHECK_FALSE(caors::objects::contains(meta));
-  CHECK_FALSE(caors::objects::find<capability_meta_only_object>());
 }
 
 TEST_CASE("object - static type data exposes object capabilities", "[object]") {

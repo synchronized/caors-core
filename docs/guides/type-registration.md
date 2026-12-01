@@ -8,8 +8,7 @@
 ## 公共 API
 
 `caors::registration::type_<T>(name)` 将类型名、反射属性、方法和序列化 schema 收集到同一条注册链路。
-需要按运行期类型调用旧 Object 工厂创建实例时，使用 `caors::objects::object_type<T>(...)`，
-其返回的 builder 支持相同的属性、方法和序列化配置。
+对象类型也使用这个入口。若宿主需要按运行期类型创建实例，在注册链上显式调用 `.meta().factory()`。
 
 当前公共注册入口如下：
 
@@ -17,7 +16,7 @@
 | --- | --- |
 | `registration::type_<T>(name)` | 使用指定名称注册普通 C++ 类型，并收集 meta、serialization 和显式 capability 数据。 |
 | `registration::type_<T>()` | 使用 `traits::type_identity<T>::name()` 提供的名称进行普通注册。 |
-| `objects::object_type<T>(...)` | 显式包含 `caors/object/registration.h`，为类型补齐已注册父类型和对象工厂。支持默认上下文、显式上下文或批次。 |
+| `registration::type_<T>(context, name)` | 将类型注册到指定上下文；使用 `.parent<Base>()` 声明可查询的继承关系。 |
 | `registration::enum_<T>(name)` | 注册枚举类型和枚举项。 |
 | `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(name)(...)`。 |
 | `registration::batch(ctx)` / `registration::batch()` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
@@ -81,14 +80,11 @@ caors::error register_game_types(caors::meta::context& ctx) {
 ## 内部实现边界
 
 当前聚合入口使用 registry pending model：builder 在注册阶段收集 meta 属性/方法、序列化 schema、
-对象 factory capability 和其他类型能力，`commit()` 时一次性发布完整 `type_record`。发布后的
+显式工厂和其他类型能力，`commit()` 时一次性发布完整 `type_record`。发布后的
 `type_record` 不会再通过 `registration::type_<T>(name)` 或 `registration::enum_<T>(name)` 修改；重复提交
 同一个类型会返回 `errc::duplicate_id`，并保留已有注册数据。
 
-一般业务类型使用 `registration::type_<T>(name)`。仍通过旧 Object 工厂创建实例的调用方改用
-`objects::object_type<T>(context, name)`。批量注册时可用 `objects::object_type<T>(batch, name)`，
-沿用批次的校验、提交和错误报告。序列化 schema 通过
-`.serialization()` 写入，同一次 `commit()` 发布完整 `type_record`。显式序列化字段会在提交阶段绑定到
+注册到局部上下文的完整示例见[按名称创建对象](../../examples/object/basic_object.cpp)。仅需字段读写的类型可直接配置属性并通过 `.serialization()` 写入 schema，同一次 `commit()` 发布完整 `type_record`。显式序列化字段会在提交阶段绑定到
 已注册属性，未显式填写字段时会按当前属性列表生成默认 schema。`meta::init_registry()` 仍负责执行
 延迟注册函数并校验注册表。
 

@@ -170,9 +170,10 @@ int main(int argc, char** argv) {
   auto proxy_capability = reflected.get_capability<module_proxy_capability>();
   auto proxy_view = owned.ref().get_capability<module_proxy_capability>();
   auto reflected_object = registry.find_type("caors.test.plugin.object");
-  auto object_factory =
-      reflected_object.get_capability<caors::objects::object_factory_capability>();
-  caors::object* created_object = object_factory.try_create();
+  auto object_factory = reflected_object.get_capability<caors::meta::factory_capability>();
+  auto created_owner = object_factory.construct();
+  auto* created_object = static_cast<caors::object*>(registry.upcast(
+      reflected_object.id(), caors::meta::id_of<caors::object>(), created_owner.mutable_data()));
   const caors::object_handle created_handle{
       created_object != nullptr ? created_object->id() : caors::object_id{},
       created_object != nullptr ? created_object->type_id() : caors::type_id{}};
@@ -181,7 +182,7 @@ int main(int argc, char** argv) {
                                   pointer.get() == nullptr;
   const bool handle_round_trip =
       created_object != nullptr && handle.set(created_handle) && handle.get() == created_handle;
-  const bool object_destroyed = created_object != nullptr && object_factory.destroy(created_object);
+  created_owner.reset();
   auto factory = reflected.get_capability<caors::meta::factory_capability>();
   auto factory_owned = factory.construct();
   auto constructor = reflected.get_capability<caors::meta::constructor_capability>();
@@ -209,8 +210,7 @@ int main(int argc, char** argv) {
       variant.value_ref().try_get<int>() == nullptr || *variant.value_ref().try_get<int>() != 9 ||
       !indirect || !indirect.has_value() || indirect.value_ref().try_get<int>() == nullptr ||
       *indirect.value_ref().try_get<int>() != 10 || !pointer || !handle || !reflected_object ||
-      !object_factory || !object_factory.constructible() || !pointer_round_trip ||
-      !handle_round_trip || !object_destroyed || !enum_value ||
+      !object_factory || !pointer_round_trip || !handle_round_trip || !enum_value ||
       enum_value.to_i64() != std::optional<std::int64_t>{12} || !schema ||
       schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
       !proxy_view || proxy_view.proxy_value() != 42 || !codec || !constructor ||

@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "caors/object/registration.h"
 #include "caors/object.h"
 #include "caors/registration.h"
 
@@ -29,29 +28,6 @@ public:
   static constexpr std::string_view object_type_name = "caors.test.object.runtime_player";
 };
 
-class registry_actor : public caors::object_base<registry_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.registry_actor";
-};
-
-class persistent_actor : public caors::object_base<persistent_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.persistent_actor";
-  static constexpr caors::type_guid static_type_guid{caors::guid::from_bytes(
-      caors::guid::byte_array{0x92, 0x8d, 0x35, 0x70, 0x54, 0x68, 0x46, 0x5c, 0x9d, 0xc4, 0x30,
-                              0x7f, 0xb7, 0x45, 0xf2, 0x2c})};
-};
-
-class error_actor : public caors::object_base<error_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.error_actor";
-};
-
-class error_player : public caors::object_base<error_player, error_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.error_player";
-};
-
 class guid_owner_actor : public caors::object_base<guid_owner_actor> {
 public:
   static constexpr std::string_view object_type_name = "caors.test.object.guid_owner_actor";
@@ -74,20 +50,6 @@ public:
 class relation_player : public caors::object_base<relation_player, relation_actor> {
 public:
   static constexpr std::string_view object_type_name = "caors.test.object.relation_player";
-};
-
-class factory_actor : public caors::object_base<factory_actor> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.factory_actor";
-};
-
-class registered_non_default_object : public caors::object_base<registered_non_default_object> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.object.registered_non_default";
-
-  explicit registered_non_default_object(int value) : value(value) {}
-
-  int value = 0;
 };
 
 class direct_non_default_object : public caors::object_base<direct_non_default_object> {
@@ -129,32 +91,5 @@ public:
 
   inline static int destroyed_count = 0;
 };
-
-[[nodiscard]] constexpr caors::error object_error(caors::errc code) noexcept {
-  return {caors::error_domain::object, code};
-}
-
-template <typename T>
-[[nodiscard]] caors::error
-register_object_test_type(caors::type_id parent_id = caors::type_id::invalid()) {
-  auto builder = caors::objects::object_type<T>();
-  if (parent_id) {
-    builder.parent(parent_id);
-  }
-
-  return caors::rethrow_as(builder.commit(), caors::error_domain::object);
-}
-
-template <typename T>
-[[nodiscard]] caors::error
-register_object_test_type(std::string_view name,
-                          caors::type_id parent_id = caors::type_id::invalid()) {
-  auto builder = caors::objects::object_type<T>(name);
-  if (parent_id) {
-    builder.parent(parent_id);
-  }
-
-  return caors::rethrow_as(builder.commit(), caors::error_domain::object);
-}
 
 } // namespace caors::tests::object

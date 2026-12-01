@@ -1187,9 +1187,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 
 全局 `meta::registry` 是共享元数据层：
 
-- 对象类型复用 meta 类型记录，再给同一个 `type_id` 挂载
-  `objects::object_factory_capability`；对象模块通过 `objects::find()` 返回只读
-  `meta::type` 视图，对象专有语义通过 `objects::factory()` 等 helper 查询。
+- 对象类型通过普通类型注册声明继承和可选工厂。需要动态创建实例的宿主从注册类型获取 `meta::factory_capability`。[对象类型 API](objects.md#对象类型-api)
 - 属性和方法直接保存在 meta 类型记录关联的数据中，并通过 `meta::type` / `meta::property` / `meta::method` 对外查询；
   `meta::type` / `meta::property` 是兼容视图。
 - 序列化 schema 作为 capability data 保存在全局 meta 类型记录中；它由统一

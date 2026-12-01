@@ -4,7 +4,8 @@
 #ifndef CAORS_OBJECT_REF_COUNTED_H_
 #define CAORS_OBJECT_REF_COUNTED_H_
 
-#include "caors/object/factory.h"
+#include "caors/memory.h"
+#include "caors/object/base.h"
 #include "caors/traits/wrapper.h"
 
 #include <atomic>
@@ -33,8 +34,7 @@ struct ref_lifetime_ops {
 
 struct ref_control_block {
   ref_control_block(memory_resource* object_resource, memory_resource* control_resource,
-                    ref_lifetime_ops ops,
-                    traits::wrapper_set_context destroy_context = {}) noexcept
+                    ref_lifetime_ops ops, traits::wrapper_set_context destroy_context = {}) noexcept
       : object_resource(object_resource), control_resource(control_resource), ops(ops),
         destroy_context(destroy_context) {}
 
@@ -115,7 +115,7 @@ inline void release_weak_ref(ref_control_block* control) noexcept {
 template <typename T>
 void destroy_ref_counted_instance(void* instance, memory_resource* resource,
                                   const traits::wrapper_set_context&) noexcept {
-  objects::destroy(static_cast<T*>(instance), resource);
+  caors::destroy(static_cast<T*>(instance), resource);
 }
 
 template <typename T>
@@ -176,7 +176,8 @@ private:
 /**
  * @brief 引用计数对象的强引用。
  *
- * `ref<T>` 只管理由 `objects::make_ref<T>()` 创建的对象。宿主持有的独占对象保持原有所有权，也不会改变 `objects::ptr<T>`、`objects::handle` 或
+ * `ref<T>` 只管理由 `objects::make_ref<T>()`
+ * 创建的对象。宿主持有的独占对象保持原有所有权，也不会改变 `objects::ptr<T>`、`objects::handle` 或
  * `objects::typed_handle<T>` 的非拥有语义。
  */
 template <typename T> class ref {
@@ -565,7 +566,7 @@ template <typename T, typename... Args>
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
-    T* instance = objects::create<T>(resolved, std::forward<Args>(args)...);
+    T* instance = caors::make<T>(resolved, std::forward<Args>(args)...);
     instance->bind_control_block(control);
     control->instance = instance;
     return ref<T>{instance, control, typename ref<T>::adopt_tag{}};

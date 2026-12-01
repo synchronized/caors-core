@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除 Object 专用注册、查询、工厂头文件和对应导出符号。动态创建实例改用显式 Meta 工厂，返回值拥有实例。使用旧入口的消费者须迁移后重编译。[对象迁移说明](docs/reference/objects.md#对象类型-api)
+
 - 删除公共 Plugin 模块及 `error_domain::plugins`。使用 `caors/platform/shared_library.h` 加载动态库；宿主自行提供插件 ABI、版本协商和服务协议。旧二进制插件迁移时须核对 Runtime 与 ABI 兼容性。[迁移指南](docs/guides/plugin-integration.md)
 
 - 删除 `plugins::plugin_manager`、其只读句柄 `plugins::plugin` 及卸载诊断。插件索引、启动和关闭顺序迁到宿主，注册层通过宿主传入的共享所有者保活动态库。[迁移步骤](docs/guides/plugin-integration.md#注册与卸载)

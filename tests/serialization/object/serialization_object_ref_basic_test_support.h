@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "caors/object/registration.h"
 #include "serialization_test_support.h"
 
 #include "caors/object.h"
@@ -25,7 +24,7 @@ struct object_ref_owner_actor {
 };
 
 inline void require_object_ref_target_metadata() {
-  REQUIRE(registration_result_ok(caors::objects::object_type<object_ref_target>()
+  REQUIRE(registration_result_ok(caors::registration::type_<object_ref_target>()
                                      .meta()
                                      .property("value", &object_ref_target::value)
                                      .serialization()

@@ -3,7 +3,6 @@
 
 #include "caors/adapters/stl.h"
 #include "caors/object.h"
-#include "caors/object/registration.h"
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"
 #include "fixture.h"
@@ -94,7 +93,12 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
                                        module_observation& observation) {
   observed = &observation;
   caors::meta::context context{draft};
-  if (caors::objects::object_type<plugin_object>(context, plugin_object::object_type_name)
+  if (caors::registration::type_<caors::object>(context, caors::object::static_type_name())
+          .commit() ||
+      caors::registration::type_<plugin_object>(context, plugin_object::object_type_name)
+          .parent<caors::object>()
+          .meta()
+          .factory()
           .commit() ||
       caors::registration::enum_<plugin_enum>(context, "caors.test.plugin.enum")
           .value("value", plugin_enum::value)

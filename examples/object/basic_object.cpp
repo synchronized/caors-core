@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/object/registration.h"
+#include "caors/meta/capability_facade.h"
+#include "caors/meta/value/any.h"
 #include "caors/object.h"
 #include "caors/registration.h"
 
@@ -19,33 +20,25 @@ public:
 };
 
 int main() {
-  if (caors::objects::object_type<actor>().commit()) {
+  caors::meta::registry registry;
+  caors::meta::context context{registry};
+  if (caors::registration::type_<actor>(context, actor::object_type_name).commit() ||
+      caors::registration::type_<player>(context, player::object_type_name)
+          .parent<actor>()
+          .meta()
+          .factory()
+          .commit()) {
     return 1;
   }
 
-  if (caors::objects::object_type<player>().commit()) {
-    return 1;
-  }
-
-  const auto actor_type = caors::objects::find<actor>();
-  if (!actor_type) {
-    return 1;
-  }
-
-  const auto player_type = caors::objects::find<player>();
-  if (!player_type) {
-    return 1;
-  }
-
-  caors::object* instance = caors::objects::create(player_type);
+  auto type = registry.find_type(player::object_type_name);
+  auto owner = type.get_capability<caors::meta::factory_capability>().construct();
+  auto* instance = static_cast<actor*>(
+      registry.upcast(type.id(), actor::static_type_id(), owner.mutable_data()));
   if (instance == nullptr) {
     return 1;
   }
-
   std::cout << "object id: " << instance->id().value() << '\n';
   std::cout << "type name: " << instance->type_name() << '\n';
-  std::cout << "is actor: " << caors::objects::is_a(instance->type_id(), actor_type.id()) << '\n';
-
-  caors::objects::destroy(player_type, instance);
   return 0;
 }

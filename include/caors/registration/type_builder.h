@@ -33,8 +33,6 @@ template <typename T> class serialization_section;
 
 namespace detail {
 
-struct object_type_initializer;
-
 template <typename Member> struct member_object_pointer_traits;
 
 template <typename Class, typename Property>
@@ -207,7 +205,6 @@ public:
 private:
   friend class meta_section<T>;
   friend class serialization_section<T>;
-  friend struct detail::object_type_initializer;
 
   /** @brief 注册默认 factory。 */
   type_builder& register_factory() {
@@ -218,11 +215,6 @@ private:
   [[nodiscard]] error prepare_for_commit() {
     if (status_) {
       return status_;
-    }
-
-    if (auto prepare = std::exchange(prepare_, nullptr)) {
-      if (const error status = prepare(*registry_, pending_); status)
-        return status;
     }
 
     const meta::detail::type_record* fallback =
@@ -667,7 +659,6 @@ private:
   meta::type committed_type_{};
   serialization::type_schema serialization_schema_{};
   bool serialization_enabled_ = false;
-  error (*prepare_)(meta::registry&, meta::detail::pending_type_record&) = nullptr;
   error status_{};
 };
 
@@ -870,8 +861,7 @@ template <typename T> [[nodiscard]] type_builder<T> type_(std::string_view name)
 }
 
 /** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */
-template <typename T>
-[[nodiscard]] type_builder<T> type_() {
+template <typename T> [[nodiscard]] type_builder<T> type_() {
   return type_<T>(traits::type_identity<T>::name());
 }
 
