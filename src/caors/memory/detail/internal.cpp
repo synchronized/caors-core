@@ -12,11 +12,6 @@
 #include <stdexcept>
 
 namespace caors::memory::detail {
-namespace {
-
-std::atomic<memory_resource*> default_resource{nullptr};
-
-} // namespace
 
 bool is_power_of_two(std::size_t value) noexcept {
   return value != 0 && (value & (value - 1)) == 0;
@@ -130,17 +125,7 @@ memory_resource& system_resource_instance() noexcept {
 }
 
 memory_resource& resolve_resource(memory_resource* resource) noexcept {
-  if (resource != nullptr) {
-    return *resource;
-  }
-
-  memory_resource* current = default_resource.load(std::memory_order_acquire);
-  return current != nullptr ? *current : system_resource_instance();
-}
-
-memory_resource* replace_default_resource(memory_resource* resource) noexcept {
-  memory_resource* old = default_resource.exchange(resource, std::memory_order_acq_rel);
-  return old != nullptr ? old : &system_resource_instance();
+  return resource ? *resource : system_resource_instance();
 }
 
 } // namespace caors::memory::detail

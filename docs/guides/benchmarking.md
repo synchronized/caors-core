@@ -54,18 +54,7 @@ build/linux-clang-benchmark/benchmarks/caors_benchmarks 100000
 当前 registry 查询快路径的 release 摘要见
 `benchmarks/results/2026-07-27-windows-clang-benchmark-7015a59.md`。
 
-Meta wrapper 的布局样本会随普通 benchmark 输出。注册分配统计需要让
-`memory::library_resource()` 临时跟随默认资源，必须使用独立构建目录，不能复用正式耗时构建：
-
-```sh
-cmake --preset windows-clang-benchmark \
-  -B build/windows-clang-benchmark-allocations \
-  -DCAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=ON
-cmake --build build/windows-clang-benchmark-allocations --target caors_benchmarks
-build/windows-clang-benchmark-allocations/benchmarks/caors_benchmarks 1000
-```
-
-该构建只用于统计分配次数、字节数和退出后的存活内存，不用于耗时对比。
+Meta wrapper 的布局与注册分配样本随普通 benchmark 输出。每个样本向独立 registry 注入跟踪资源，输出空 registry 的基线、注册增量和销毁后的存活字节。JSON DOM 样本向解析结果注入跟踪资源。历史样本的统计范围可能不同，比较时须核对资源来源。
 
 ## 独立调度器目标
 

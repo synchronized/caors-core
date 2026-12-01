@@ -5,6 +5,7 @@
 
 ## 文档状态
 
+- 下述默认资源切换方案记录的是当时的测量口径。Foundation 版本改为显式注入 registry 资源，复测命令和统计范围见[基准指南](../guides/benchmarking.md)。
 - 当前状态：Windows 评估与阶段性结论已完成；Linux 正式性能复验等待固定环境；
 - 上游计划：[meta-erased-wrapper-redesign.md](meta-erased-wrapper-redesign.md)；
 - 目标：量化 property/method wrapper 迁移后的布局、注册分配和运行时调用成本，并据此决定是否优化；

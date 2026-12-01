@@ -56,18 +56,15 @@ void print_allocation_samples() {
 
   {
     caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-    caors::memory_resource* previous = caors::set_default_memory_resource(&tracking);
     for (std::size_t index = 0; index < iterations; ++index) {
       caors::serialization::variant_result result =
-          caors::serialization::parse_json(benchmark_actor_json);
+          caors::serialization::parse_json(benchmark_actor_json, {}, &tracking);
       if (result.failed()) {
         std::cerr << "统计 parse_json 分配失败\n";
-        (void)caors::set_default_memory_resource(previous);
         std::exit(EXIT_FAILURE);
       }
       consume_value(result.value());
     }
-    (void)caors::set_default_memory_resource(previous);
     print_memory_statistics("serialization.parse_json", tracking.statistics(), iterations);
   }
 

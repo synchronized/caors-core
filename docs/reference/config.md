@@ -11,8 +11,6 @@
 当前已实现：
 
 - `caors::config::has_exceptions`：当前编译单元是否启用 C++ 异常。
-- `caors::config::internal_allocations_use_default_resource`：库内部全局对象是否使用 CAORS 默认
-  `memory_resource`。
 - `caors::config::default_new_alignment`：当前标准库默认 `operator new` 对齐值。
 
 ## 异常检测
@@ -30,29 +28,6 @@ if constexpr (caors::config::has_exceptions) {
 - 该值描述当前编译配置，不在运行期变化。
 - CAORS 公共 API 仍优先返回 `caors::error` 或 `caors::result<T>` 表达失败。
 - 禁用异常时，调用方不应依赖抛异常路径处理错误。
-
-## 内部分配策略
-
-`internal_allocations_use_default_resource` 来自 `CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE`：
-
-```cpp
-static_assert(!caors::config::internal_allocations_use_default_resource);
-```
-
-默认值为 `false`。使用旧进程资源入口的全局索引默认采用内部系统资源，
-不跟随运行期 `set_default_memory_resource()` 切换，避免静态初始化阶段或销毁阶段出现分配和释放资源不匹配。
-
-如果项目明确希望内部全局对象也走 CAORS 默认资源，可以在所有 CAORS 目标编译前统一定义：
-
-```cmake
-target_compile_definitions(your_target PRIVATE CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=1)
-```
-
-需要注意：
-
-- 该宏必须在编译 CAORS 及使用相关头文件的目标时保持一致。
-- 类型身份表、能力身份表和字符串驻留表均使用 Base 的独立标签资源。对仍使用旧进程资源入口的对象，启用此选项时，宿主须保持选中的资源存活至最后一次退出回调结束；切换默认资源只影响后续选择资源的对象。
-- 一般应用不建议开启，除非已经明确掌控静态初始化、关闭顺序和默认资源生命周期。
 
 ## 默认 new 对齐
 

@@ -161,20 +161,10 @@ memory_resource& get_system_memory_resource() noexcept {
 }
 
 memory_resource* get_default_memory_resource() noexcept {
-  return &detail::resolve_resource(nullptr);
+  return &get_system_memory_resource();
 }
 
-memory_resource* set_default_memory_resource(memory_resource* resource) noexcept {
-  return detail::replace_default_resource(resource);
-}
-
-memory_resource& process_resource() noexcept {
-#if CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE
-  return *get_default_memory_resource();
-#else
-  return get_system_memory_resource();
-#endif
-}
+memory_resource& process_resource() noexcept { return get_system_memory_resource(); }
 
 memory_resource& library_resource() noexcept { return process_resource(); }
 

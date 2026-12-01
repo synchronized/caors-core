@@ -34,25 +34,22 @@ TEST_CASE("memory - allocator adapts resources for standard containers", "[memor
 
 #include <string_view>
 
-TEST_CASE("memory - caors container factories follow caors default resource", "[memory]") {
+TEST_CASE("memory - container factories select a resource explicitly", "[memory]") {
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::memory_resource* old_resource = caors::set_default_memory_resource(&tracking);
 
   {
-    caors::vector<int> values = caors::make_vector<int>();
+    caors::vector<int> values = caors::make_vector<int>(&tracking);
     values.reserve(8);
     values.push_back(42);
 
-    caors::string text = caors::make_string();
+    caors::string text = caors::make_string(&tracking);
     text.assign(std::string_view{"tracked"});
 
     CHECK(values[0] == 42);
     CHECK(text == "tracked");
   }
 
-  caors::memory_resource* replaced_resource = caors::set_default_memory_resource(old_resource);
-
-  CHECK(replaced_resource == &tracking);
+  CHECK(caors::make_vector<int>().get_allocator().resource() == caors::get_default_memory_resource());
   CHECK(tracking.statistics().allocation_count > 0);
   CHECK(tracking.statistics().bytes_in_use == 0);
 }

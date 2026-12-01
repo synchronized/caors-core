@@ -3,7 +3,6 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/config.h"
 #include "caors/meta/context.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
@@ -41,17 +40,6 @@ template <std::size_t Index> struct method_registration_sample {
   [[nodiscard]] int add(int argument) noexcept { return value + argument; }
   [[nodiscard]] int add(int left, int right) const noexcept { return value + left + right; }
   void reset() noexcept { value = 0; }
-};
-
-struct default_resource_scope final {
-  explicit default_resource_scope(memory_resource* resource) noexcept
-      : previous(set_default_memory_resource(resource)) {}
-
-  default_resource_scope(const default_resource_scope&) = delete;
-  default_resource_scope& operator=(const default_resource_scope&) = delete;
-  ~default_resource_scope() { (void)set_default_memory_resource(previous); }
-
-  memory_resource* previous = nullptr;
 };
 
 [[nodiscard]] std::string_view make_type_name(std::span<char> buffer, std::string_view prefix,
@@ -134,8 +122,7 @@ template <typename Register>
 [[nodiscard]] memory_statistics measure_registration_allocations(Register&& register_samples) {
   tracking_resource tracking{&get_system_memory_resource()};
   {
-    default_resource_scope resource_scope{&tracking};
-    meta::registry registry{};
+    meta::registry registry{meta::registry_options{.internal_resource = &tracking}};
     meta::context context{registry};
     const error status = std::forward<Register>(register_samples)(context);
     if (status.failed()) {
@@ -204,12 +191,6 @@ void print_meta_wrapper_layout_samples() {
 
 void print_meta_wrapper_registration_samples() {
   std::cout << "\nMeta wrapper registration allocation samples\n";
-  if constexpr (!config::internal_allocations_use_default_resource) {
-    std::cout
-        << "disabled: configure with "
-           "CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=ON to collect registration samples\n";
-    return;
-  }
 
   (void)string_name{"member"};
   (void)string_name{"accessor"};

@@ -121,14 +121,9 @@ private:
                                         const memory_resource& rhs) noexcept;
 
 [[nodiscard]] CAORS_API memory_resource& get_system_memory_resource() noexcept;
+/** @brief 旧资源接口的固定默认值，与 get_system_memory_resource() 指向同一实例。 */
 [[nodiscard]] CAORS_API memory_resource* get_default_memory_resource() noexcept;
-CAORS_API memory_resource* set_default_memory_resource(memory_resource* resource) noexcept;
-/**
- * @brief CAORS 进程级永久数据使用的内存资源。
- *
- * 默认固定使用 system resource，供类型身份等全局表在静态初始化期间分配。需要调试内部元数据分配时，可以在编译期定义
- * `CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=1`，让内部表跟随当前默认资源。
- */
+/** @brief 旧资源接口中用于进程寿命数据的固定系统资源。 */
 [[nodiscard]] CAORS_API memory_resource& process_resource() noexcept;
 /**
  * @brief 兼容旧代码的库内部资源入口。
@@ -271,7 +266,6 @@ using memory::operator!=;
 using memory::operator==;
 using memory::allocate;
 using memory::allocate_block;
-using memory::set_default_memory_resource;
 using memory::system_memory_resource;
 using memory::try_allocate;
 using memory::try_allocate_block;

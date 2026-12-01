@@ -62,6 +62,10 @@
 
 namespace {
 
+template <typename R>
+concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };
+static_assert(!replaceable_default_resource<caors::memory_resource>);
+
 struct consumer_record {
   int id = 0;
   int count = 0;

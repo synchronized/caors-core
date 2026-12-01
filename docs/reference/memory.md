@@ -15,7 +15,7 @@
 
 ## Base 的固定 PMR 资源
 
-调用 `caors::base::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 或旧 CAORS 默认资源时，Base 仍使用同一资源。
+调用 `caors::base::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 时，Base 仍使用同一资源。
 
 `caors::base::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/base/allocator.h)。
 
@@ -39,7 +39,7 @@ CAORS 内存层希望同时支持两类用法：
 - 性能敏感或生命周期明确的模块可以显式传入 `memory_resource`，让不同系统使用不同分配策略。
 
 这套设计接近标准库 allocator/resource 分层：资源负责分配策略，`allocator<T>` 和 CAORS 基础容器负责把资源接入对象与容器。
-同时保留一组全局默认入口，方便后续在引擎或应用初始化阶段统一替换默认分配器。
+未指定资源的旧内存入口固定使用系统资源。
 
 依赖方向固定为：
 
@@ -135,45 +135,18 @@ caors::memory::callback_memory_resource resource(&allocate_fn, &deallocate_fn, u
 
 如果未来 CAORS 提供专用 `jemalloc_memory_resource` 或 `mimalloc_memory_resource`，`callback_memory_resource` 仍然可以作为低成本扩展点保留。
 
-### default_resource
+### 固定默认资源与迁移
 
-`default_resource` 是默认路由指针，不是分配策略本身。
+旧内存接口的 `get_default_memory_resource()` 固定指向 `get_system_memory_resource()`。Base 的标准 PMR 入口见[Base 容器](#base-容器)。
 
-当调用方没有显式传入资源时：
-
-```cpp
-void* ptr = caors::allocate(128);
-```
-
-内部会按以下顺序选择资源：
-
-```text
-显式传入的 resource
-  -> default_resource
-  -> system_memory_resource
-```
-
-也就是说，`default_resource` 的作用是决定“不指定资源时走谁”。
-
-应用可以在初始化阶段替换默认资源：
+原来调用 `set_default_memory_resource()` 的代码应在分配点注入资源。注册表使用 `meta::registry_options::internal_resource`，JSON DOM 使用 `parse_json(text, options, resource)`，旧容器工厂接受资源指针。需要跨作用域释放裸内存时，可使用记录原资源的 `memory_block`。
 
 ```cpp
-caors::set_default_memory_resource(&resource);
+caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+auto storage = caors::allocate_block(128, 64, &tracking);
 ```
 
-之后没有显式传入资源的 `caors::allocate()` 调用都会走新的默认资源。
-
-安全规则：
-
-- `set_default_memory_resource()` 适合启动期配置默认资源，不应作为运行期频繁切换开关。
-- 通过 `caors::make<T>()` 创建的裸指针，如果没有显式传入资源，销毁时 `caors::destroy(ptr)`
-  会读取当前默认资源。若中间切换过默认资源，可能出现分配和释放资源不配套。需要跨越切换点时，应显式使用
-  `caors::make<T>(&resource)` 和 `caors::destroy(ptr, &resource)`，或使用 `memory::make_unique()` 保存匹配销毁回调。
-- 通过 `caors::allocate()` 分配的裸内存也应在释放时传回同一个资源、大小和对齐。不要依赖切换后的默认资源释放旧分配。
-- 不要把栈上的临时 `memory_resource` 设置成长期默认资源。`allocator<T>`、`object_manager`、`memory::unique_ptr`
-  和 `meta::any` 等类型可能保存 `memory_resource*`，它们不拥有资源对象，调用方必须保证资源生命周期更长。
-- 多线程运行中不应切换默认资源。默认资源指针使用原子变量只能避免数据竞争，不能保证同一块内存的分配和释放走同一个资源。
-  需要切换时，应在明确的停机点完成，并保证没有跨越切换点存活的默认资源分配。
+跟踪资源须活过使用它的分配。手动释放时须提供匹配的资源、大小和对齐。
 
 ### memory_block
 
@@ -213,19 +186,7 @@ tracking.deallocate(ptr, 128, 64);
 
 ### 内部全局分配策略
 
-类型注册表、反射数据和序列化 schema capability 数据等内部全局数据，默认不跟随
-`default_resource`，而是固定使用 `system_memory_resource`。原因是这些数据可能在静态初始化阶段被创建，
-此时应用通常还没有机会调用 `set_default_memory_resource()`；如果让它们隐式捕获默认资源，容易产生初始化顺序
-依赖。
-
-需要调试内部全局元数据分配时，可以在编译 CAORS 前定义：
-
-```cpp
-#define CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE 1
-```
-
-开启后，内部全局数据会使用访问时的 CAORS 默认资源。该选项适合测试和诊断；正式使用时仍建议保持默认值，
-让这些 append-only 全局表使用稳定的系统资源。
+进程寿命的旧索引固定使用系统资源。测量单个注册表、解析操作或结果值的分配时，向目标显式传入跟踪资源。各域的默认来源见[生命周期资源入口](#生命周期资源入口)。
 
 ### 基础容器适配
 
@@ -294,8 +255,7 @@ values.push_back(42);
 适配器不增加同步，线程安全性继承底层资源。PMR 分配只有抛出式入口；开启异常时，
 `caors_resource_view::try_allocate()` 会捕获底层 PMR 分配异常并返回 `nullptr`。
 
-CAORS 默认资源与 `std::pmr` 默认资源保持独立，适配器不会调用
-`set_default_memory_resource()` 或 `std::pmr::set_default_resource()`。PMR 类型属于原生 C++ ABI，
+CAORS 的固定默认资源独立于标准库默认 PMR。PMR 类型属于原生 C++ ABI，
 不得通过 面向独立模块的稳定 C ABI 传递；插件卸载前必须销毁所有引用插件资源的 view、allocator、容器和
 分配结果。
 
@@ -543,28 +503,7 @@ debug.deallocate(ptr, 128, 64);
 
 ## 线程安全
 
-当前 `default_resource` 使用 `std::atomic<memory_resource*>` 保存。
-
-这只保证默认资源指针本身在多线程读写时不会产生 data race，例如：
-
-```text
-线程 A：caors::allocate()
-线程 B：caors::set_default_memory_resource(&resource)
-```
-
-但它不保证指针指向的资源本身线程安全。
-
-例如，未来如果某个 `fixed_block_pool` 默认不是线程安全的，那么多个线程同时通过它分配和释放仍然需要额外同步。这个问题应由资源本身或调用方在更高层解决。
-
-边界可以这样理解：
-
-```text
-atomic default_resource
-  保护默认 resource 指针读写
-
-backend / strategy resource
-  各自声明并保证自己的线程安全边界
-```
+不同线程可以同时使用固定系统资源。显式注入的资源由其自身决定并发约束。例如，同一 `stack_resource` 的分配和回滚需要在所属线程上依次进行；资源必须活过所有借用方。
 
 ## 生命周期资源入口
 
@@ -580,8 +519,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
 更久。scratch 只适合同步、栈式嵌套工作；返回值、registry 数据和异步任务不得引用 scratch 内存。
 
-`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如全局 module 索引。类型及能力身份表分别使用 Base 的 `caors.type_identity` 和 `caors.capability_identity` 标签。旧的进程资源入口按以下配置选取后端。它默认固定使用 system resource；只有构建时启用
-`CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=1` 才会跟随默认资源。
+`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如全局 module 索引。类型及能力身份表分别使用 Base 的 `caors.type_identity` 和 `caors.capability_identity` 标签。旧的进程资源入口固定使用系统资源。
 
 `library_resource()` 保留为兼容入口，当前与 `process_resource()` 返回同一资源。新代码不应把它当作
 通用内部分配器：registry/type 数据应使用所属 layer 注入资源，单次操作使用 scratch，返回对象使用
@@ -606,7 +544,7 @@ runtime 并注入不同 registry resource。type/capability identity 与 `string
 - 作用域临时策略：`stack_resource` / `stack_scope` / `library_temporary_resource()`
 - 固定块策略：`fixed_block_pool`
 - 分级块策略：`size_class_pool_resource`
-- 默认资源入口：`get_default_memory_resource()` / `set_default_memory_resource()`
+- 固定默认资源入口：`get_default_memory_resource()`
 - 进程永久数据入口：`process_resource()`；`library_resource()` 仅作为兼容别名
 - 全局分配入口：`try_allocate()` / `allocate()` / `deallocate()`
 - 基础对齐分配
