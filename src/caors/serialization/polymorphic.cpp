@@ -41,16 +41,16 @@ variant_result to_polymorphic_object_serialization_value(const serialization::co
                                                          const meta::object& object) {
   const meta::type_id dynamic_id = object.type_id();
   if (!declared_id || !dynamic_id) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
   const auto& registry = context.effective_type_context().get_registry();
   const meta::type dynamic_type = registry.find_type(typeid(object));
   if (!dynamic_type) {
-    return {{error_domain::serialization, errc::missing_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
   }
   if (dynamic_type.id() != dynamic_id || !registry.is_a(dynamic_id, declared_id)) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
   variant_result value =

@@ -25,10 +25,9 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
 
   const caors::serialization::variant_result value = caors::to_value(context, holder);
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
+  REQUIRE(value->is_object());
 
-  const caors::meta::variant_member* owner_member =
-      value.value.find_member(caors::string_name{"owner"});
+  const caors::meta::variant_member* owner_member = value->find_member(caors::string_name{"owner"});
   REQUIRE(owner_member != nullptr);
   REQUIRE(owner_member->value.is_object());
 
@@ -44,12 +43,12 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
 
   const caors::serialization::serialization_text_result json = caors::to_json(context, holder);
   REQUIRE(json.succeeded());
-  CHECK(json.value.find("kind") != caors::string::npos);
-  CHECK(json.value.find("data") != caors::string::npos);
-  CHECK(json.value.find("debug_type") != caors::string::npos);
+  CHECK(json->find("kind") != caors::string::npos);
+  CHECK(json->find("data") != caors::string::npos);
+  CHECK(json->find("debug_type") != caors::string::npos);
 
   polymorphic_value_holder decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, json.value);
+  const caors::error status = caors::read_json_from(context, decoded, json.value());
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
@@ -130,7 +129,7 @@ TEST_CASE("serialization - polymorphic value wrappers roundtrip derived values",
   REQUIRE(json.succeeded());
 
   polymorphic_value_holder decoded{};
-  const caors::error status = caors::read_json_from(decoded, json.value);
+  const caors::error status = caors::read_json_from(decoded, json.value());
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
@@ -167,10 +166,9 @@ TEST_CASE("serialization - polymorphic value wrappers write type envelopes", "[s
 
   const caors::serialization::variant_result value = caors::to_value(holder);
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
+  REQUIRE(value->is_object());
 
-  const caors::meta::variant_member* owner_member =
-      value.value.find_member(caors::string_name{"owner"});
+  const caors::meta::variant_member* owner_member = value->find_member(caors::string_name{"owner"});
   REQUIRE(owner_member != nullptr);
   REQUIRE(owner_member->value.is_object());
 

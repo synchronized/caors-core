@@ -24,14 +24,13 @@ TEST_CASE("serialization - built in codecs roundtrip chrono values as integers",
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"timeout":2500,"timestamp":1700000000123})");
+  CHECK(text.value() == R"({"timeout":2500,"timestamp":1700000000123})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* timeout =
-      value.value.find_member(caors::string_name{"timeout"});
+  const caors::meta::variant_member* timeout = value->find_member(caors::string_name{"timeout"});
   const caors::meta::variant_member* timestamp =
-      value.value.find_member(caors::string_name{"timestamp"});
+      value->find_member(caors::string_name{"timestamp"});
   REQUIRE(timeout != nullptr);
   REQUIRE(timestamp != nullptr);
   REQUIRE(timeout->value.try_as_i64() != nullptr);
@@ -63,11 +62,11 @@ TEST_CASE("serialization - built in codecs roundtrip filesystem paths as strings
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"path":"assets/textures/albedo.png"})");
+  CHECK(text.value() == R"({"path":"assets/textures/albedo.png"})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* path = value.value.find_member(caors::string_name{"path"});
+  const caors::meta::variant_member* path = value->find_member(caors::string_name{"path"});
   REQUIRE(path != nullptr);
   REQUIRE(path->value.try_as_string() != nullptr);
   CHECK(*path->value.try_as_string() == "assets/textures/albedo.png");
@@ -115,7 +114,7 @@ TEST_CASE("serialization - built in codecs survive late meta type registration",
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"timeout":42})");
+  CHECK(text.value() == R"({"timeout":42})");
 
   late_builtin_codec_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"timeout":7})");

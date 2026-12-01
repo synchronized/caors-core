@@ -60,11 +60,11 @@ TEST_CASE("serialization - math codecs are available without math type registrat
   const caors::serialization::variant_result encoded =
       caors::serialization::to_variant(caors::any::from(caors::math::vec3{1.0F, 2.0F, 3.0F}));
   REQUIRE(encoded.succeeded());
-  REQUIRE(encoded.value.is_array());
-  REQUIRE(encoded.value.as_array().size() == 3);
-  CHECK(encoded.value.as_array()[0].as_f64() == 1.0);
-  CHECK(encoded.value.as_array()[1].as_f64() == 2.0);
-  CHECK(encoded.value.as_array()[2].as_f64() == 3.0);
+  REQUIRE(encoded->is_array());
+  REQUIRE(encoded->as_array().size() == 3);
+  CHECK(encoded->as_array()[0].as_f64() == 1.0);
+  CHECK(encoded->as_array()[1].as_f64() == 2.0);
+  CHECK(encoded->as_array()[2].as_f64() == 3.0);
 }
 
 TEST_CASE("serialization - math codecs support template scalar aliases", "[serialization][math]") {
@@ -97,10 +97,10 @@ TEST_CASE("serialization - math codecs support template scalar aliases", "[seria
   const caors::serialization::variant_result precise =
       caors::serialization::to_variant(caors::any::from(caors::math::dvec2{1.5, 2.25}));
   REQUIRE(precise.succeeded());
-  REQUIRE(precise.value.is_array());
-  REQUIRE(precise.value.as_array().size() == 2);
-  CHECK(precise.value.as_array()[0].as_f64() == 1.5);
-  CHECK(precise.value.as_array()[1].as_f64() == 2.25);
+  REQUIRE(precise->is_array());
+  REQUIRE(precise->as_array().size() == 2);
+  CHECK(precise->as_array()[0].as_f64() == 1.5);
+  CHECK(precise->as_array()[1].as_f64() == 2.25);
 
   caors::string sphere_text;
   caors::serialization::text_writer sphere_writer{sphere_text};
@@ -155,7 +155,7 @@ TEST_CASE("serialization - math codecs roundtrip registered object fields",
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
 
-  const std::string_view output{text.value.data(), text.value.size()};
+  const std::string_view output{text->data(), text->size()};
   CHECK(contains(output, R"("position":[1,2,3])"));
   CHECK(contains(output, R"("rotation":[0,0,0,1])"));
   CHECK(contains(output, R"("viewport":{"position":[10,20],"size":[800,600]})"));
@@ -169,12 +169,12 @@ TEST_CASE("serialization - math codecs roundtrip registered object fields",
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::variant* position = value.value.find_member_variant(caors::string_name{"position"});
+  const caors::variant* position = value->find_member_variant(caors::string_name{"position"});
   REQUIRE(position != nullptr);
   REQUIRE(position->is_array());
   CHECK(position->as_array().size() == 3);
 
-  const caors::variant* viewport = value.value.find_member_variant(caors::string_name{"viewport"});
+  const caors::variant* viewport = value->find_member_variant(caors::string_name{"viewport"});
   REQUIRE(viewport != nullptr);
   REQUIRE(viewport->is_object());
   REQUIRE(viewport->find_member_variant(caors::string_name{"position"}) != nullptr);

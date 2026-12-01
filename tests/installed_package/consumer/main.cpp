@@ -79,8 +79,7 @@ struct consumer_record {
 
 int main() {
   const auto native = caors::base::type_id_of<const int&>();
-  if (native.outcome != caors::base::native_identity_status::ok ||
-      native.id != caors::meta::id_of<int>()) {
+  if (!native || *native != caors::meta::id_of<int>()) {
     return 1;
   }
   const auto tag = caors::base::register_memory_tag("caors.test.installed.pmr");

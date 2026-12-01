@@ -46,12 +46,11 @@ TEST_CASE("serialization - serializes object pointers inside vectors", "[seriali
 
   const caors::serialization::serialization_text_result text = caors::to_json(context, actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"targets":[77,0]})");
+  CHECK(text.value() == R"({"targets":[77,0]})");
 
   const caors::serialization::variant_result value = caors::to_value(context, actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* targets =
-      value.value.find_member(caors::string_name{"targets"});
+  const caors::meta::variant_member* targets = value->find_member(caors::string_name{"targets"});
   REQUIRE(targets != nullptr);
   REQUIRE(targets->value.is_array());
   REQUIRE(targets->value.as_array().size() == 2);

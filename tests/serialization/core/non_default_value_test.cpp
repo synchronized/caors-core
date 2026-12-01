@@ -102,7 +102,7 @@ TEST_CASE("serialization - rejects non default constructible sequence elements",
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"values":[{"value":1}]})");
+  CHECK(text.value() == R"({"values":[{"value":1}]})");
 
   const caors::error result = caors::read_json_from(actor, R"({"values":[{"value":7}]})");
 
@@ -230,7 +230,7 @@ TEST_CASE("serialization - updates non default constructible direct fields", "[s
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"value":{"value":1}})");
+  CHECK(text.value() == R"({"value":{"value":1}})");
 
   const caors::error result = caors::read_json_from(actor, R"({"value":{"value":7}})");
 

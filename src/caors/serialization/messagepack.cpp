@@ -231,14 +231,14 @@ private:
 
   [[nodiscard]] variant_result parse_string(std::size_t size) {
     if ((options_.max_string_size != 0 && size > options_.max_string_size) || !available(size)) {
-      return {invalid_messagepack(), {}};
+      return caors::unexpected{invalid_messagepack()};
     }
     const char* data = reinterpret_cast<const char*>(bytes_.data() + position_);
     const std::string_view text{data, size};
     if (!detail::is_valid_utf8(text))
-      return {invalid_messagepack(), {}};
+      return caors::unexpected{invalid_messagepack()};
     position_ += size;
-    return {{}, variant::from(text, result_resource_)};
+    return variant::from(text, result_resource_);
   }
 
   [[nodiscard]] bool valid_container_size(std::size_t size) const noexcept {
@@ -251,10 +251,10 @@ private:
 
   [[nodiscard]] variant_result parse_array(std::size_t size, std::uint32_t depth) {
     if (!valid_depth(depth)) {
-      return {{error_domain::serialization, errc::recursion_limit}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
     }
     if (!valid_container_size(size)) {
-      return {invalid_messagepack(), {}};
+      return caors::unexpected{invalid_messagepack()};
     }
     variant::array_type values{variant::array_type::allocator_type{result_resource_}};
     values.reserve(size);
@@ -265,15 +265,15 @@ private:
       }
       values.push_back(*std::move(element));
     }
-    return {{}, variant::array(std::move(values))};
+    return variant::array(std::move(values));
   }
 
   [[nodiscard]] variant_result parse_map(std::size_t size, std::uint32_t depth) {
     if (!valid_depth(depth)) {
-      return {{error_domain::serialization, errc::recursion_limit}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
     }
     if (!valid_container_size(size)) {
-      return {invalid_messagepack(), {}};
+      return caors::unexpected{invalid_messagepack()};
     }
 
     variant::dictionary_type entries{variant::dictionary_type::allocator_type{scratch_resource_}};
@@ -299,7 +299,7 @@ private:
       for (meta::variant_entry& entry : entries) {
         result_entries.push_back({std::move(entry.key), std::move(entry.value)});
       }
-      return {{}, variant::dictionary(std::move(result_entries))};
+      return variant::dictionary(std::move(result_entries));
     }
 
     variant::object_type members{variant::object_type::allocator_type{result_resource_}};
@@ -309,17 +309,17 @@ private:
       members.push_back(
           {string_name{std::string_view{key.data(), key.size()}}, 0, std::move(entry.value)});
     }
-    return {{}, variant::object(std::move(members))};
+    return variant::object(std::move(members));
   }
 
   [[nodiscard]] variant_result parse_value(std::uint32_t parent_depth) {
     std::uint8_t marker = 0;
     if (!read_byte(marker)) {
-      return {invalid_messagepack(), {}};
+      return caors::unexpected{invalid_messagepack()};
     }
 
     if (marker <= 0x7FU) {
-      return {{}, variant::from(static_cast<std::uint64_t>(marker), result_resource_)};
+      return variant::from(static_cast<std::uint64_t>(marker), result_resource_);
     }
     if ((marker & 0xF0U) == 0x80U) {
       return parse_map(marker & 0x0FU, parent_depth + 1U);
@@ -331,9 +331,8 @@ private:
       return parse_string(marker & 0x1FU);
     }
     if (marker >= 0xE0U) {
-      return {{},
-              variant::from(static_cast<std::int64_t>(static_cast<std::int8_t>(marker)),
-                            result_resource_)};
+      return variant::from(static_cast<std::int64_t>(static_cast<std::int8_t>(marker)),
+                           result_resource_);
     }
 
     std::uint8_t u8 = 0;
@@ -342,86 +341,77 @@ private:
     std::uint64_t u64 = 0;
     switch (marker) {
     case 0xC0U:
-      return {{}, variant::null(result_resource_)};
+      return variant::null(result_resource_);
     case 0xC2U:
-      return {{}, variant::from(false, result_resource_)};
+      return variant::from(false, result_resource_);
     case 0xC3U:
-      return {{}, variant::from(true, result_resource_)};
+      return variant::from(true, result_resource_);
     case 0xCAU:
       if (!read_big_endian(u32)) {
-        return {invalid_messagepack(), {}};
+        return caors::unexpected{invalid_messagepack()};
       }
-      return {{}, variant::from(static_cast<double>(std::bit_cast<float>(u32)), result_resource_)};
+      return variant::from(static_cast<double>(std::bit_cast<float>(u32)), result_resource_);
     case 0xCBU:
       if (!read_big_endian(u64)) {
-        return {invalid_messagepack(), {}};
+        return caors::unexpected{invalid_messagepack()};
       }
-      return {{}, variant::from(std::bit_cast<double>(u64), result_resource_)};
+      return variant::from(std::bit_cast<double>(u64), result_resource_);
     case 0xCCU:
       return read_big_endian(u8)
-                 ? variant_result{{},
-                                  variant::from(static_cast<std::uint64_t>(u8), result_resource_)}
-                 : variant_result{invalid_messagepack(), {}};
+                 ? variant_result{variant::from(static_cast<std::uint64_t>(u8), result_resource_)}
+                 : caors::unexpected{invalid_messagepack()};
     case 0xCDU:
       return read_big_endian(u16)
-                 ? variant_result{{},
-                                  variant::from(static_cast<std::uint64_t>(u16), result_resource_)}
-                 : variant_result{invalid_messagepack(), {}};
+                 ? variant_result{variant::from(static_cast<std::uint64_t>(u16), result_resource_)}
+                 : caors::unexpected{invalid_messagepack()};
     case 0xCEU:
       return read_big_endian(u32)
-                 ? variant_result{{},
-                                  variant::from(static_cast<std::uint64_t>(u32), result_resource_)}
-                 : variant_result{invalid_messagepack(), {}};
+                 ? variant_result{variant::from(static_cast<std::uint64_t>(u32), result_resource_)}
+                 : caors::unexpected{invalid_messagepack()};
     case 0xCFU:
-      return read_big_endian(u64) ? variant_result{{}, variant::from(u64, result_resource_)}
-                                  : variant_result{invalid_messagepack(), {}};
+      return read_big_endian(u64) ? variant_result{variant::from(u64, result_resource_)}
+                                  : caors::unexpected{invalid_messagepack()};
     case 0xD0U:
-      return read_big_endian(u8) ? variant_result{{},
-                                                  variant::from(static_cast<std::int64_t>(
-                                                                    static_cast<std::int8_t>(u8)),
-                                                                result_resource_)}
-                                 : variant_result{invalid_messagepack(), {}};
+      return read_big_endian(u8)
+                 ? variant_result{variant::from(
+                       static_cast<std::int64_t>(static_cast<std::int8_t>(u8)), result_resource_)}
+                 : caors::unexpected{invalid_messagepack()};
     case 0xD1U:
       return read_big_endian(u16)
-                 ? variant_result{{},
-                                  variant::from(
-                                      static_cast<std::int64_t>(static_cast<std::int16_t>(u16)),
-                                      result_resource_)}
-                 : variant_result{invalid_messagepack(), {}};
+                 ? variant_result{variant::from(
+                       static_cast<std::int64_t>(static_cast<std::int16_t>(u16)), result_resource_)}
+                 : caors::unexpected{invalid_messagepack()};
     case 0xD2U:
       return read_big_endian(u32)
-                 ? variant_result{{},
-                                  variant::from(
-                                      static_cast<std::int64_t>(static_cast<std::int32_t>(u32)),
-                                      result_resource_)}
-                 : variant_result{invalid_messagepack(), {}};
+                 ? variant_result{variant::from(
+                       static_cast<std::int64_t>(static_cast<std::int32_t>(u32)), result_resource_)}
+                 : caors::unexpected{invalid_messagepack()};
     case 0xD3U:
       return read_big_endian(u64)
-                 ? variant_result{{},
-                                  variant::from(static_cast<std::int64_t>(u64), result_resource_)}
-                 : variant_result{invalid_messagepack(), {}};
+                 ? variant_result{variant::from(static_cast<std::int64_t>(u64), result_resource_)}
+                 : caors::unexpected{invalid_messagepack()};
     case 0xD9U:
-      return read_big_endian(u8) ? parse_string(u8) : variant_result{invalid_messagepack(), {}};
+      return read_big_endian(u8) ? parse_string(u8) : caors::unexpected{invalid_messagepack()};
     case 0xDAU:
-      return read_big_endian(u16) ? parse_string(u16) : variant_result{invalid_messagepack(), {}};
+      return read_big_endian(u16) ? parse_string(u16) : caors::unexpected{invalid_messagepack()};
     case 0xDBU:
-      return read_big_endian(u32) ? parse_string(u32) : variant_result{invalid_messagepack(), {}};
+      return read_big_endian(u32) ? parse_string(u32) : caors::unexpected{invalid_messagepack()};
     case 0xDCU:
       return read_big_endian(u16) ? parse_array(u16, parent_depth + 1U)
-                                  : variant_result{invalid_messagepack(), {}};
+                                  : caors::unexpected{invalid_messagepack()};
     case 0xDDU:
       return read_big_endian(u32) ? parse_array(u32, parent_depth + 1U)
-                                  : variant_result{invalid_messagepack(), {}};
+                                  : caors::unexpected{invalid_messagepack()};
     case 0xDEU:
       return read_big_endian(u16) ? parse_map(u16, parent_depth + 1U)
-                                  : variant_result{invalid_messagepack(), {}};
+                                  : caors::unexpected{invalid_messagepack()};
     case 0xDFU:
       return read_big_endian(u32) ? parse_map(u32, parent_depth + 1U)
-                                  : variant_result{invalid_messagepack(), {}};
+                                  : caors::unexpected{invalid_messagepack()};
     case 0xC1U:
-      return {invalid_messagepack(), {}};
+      return caors::unexpected{invalid_messagepack()};
     default:
-      return {unsupported_messagepack(), {}};
+      return caors::unexpected{unsupported_messagepack()};
     }
   }
 
@@ -827,8 +817,8 @@ void messagepack_writer::reset() { implementation_->reset(); }
 byte_buffer_result encode_messagepack(const variant& value, memory_resource* result_resource) {
   byte_buffer bytes = make_byte_buffer(result_resource);
   if (const error status = append_value(bytes, value); status)
-    return {status, make_byte_buffer(result_resource)};
-  return {{}, std::move(bytes)};
+    return caors::unexpected{status};
+  return bytes;
 }
 
 variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options) {

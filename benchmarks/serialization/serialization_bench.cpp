@@ -42,7 +42,7 @@ void benchmark_serialization(std::size_t iterations) {
     std::exit(EXIT_FAILURE);
   }
   const caors::serialization::variant_result parsed_actor_messagepack =
-      caors::serialization::parse_messagepack(encoded_actor_messagepack.value);
+      caors::serialization::parse_messagepack(encoded_actor_messagepack.value());
   if (parsed_actor_messagepack.failed()) {
     std::cerr << "解析 benchmark MessagePack 输入失败\n";
     std::exit(EXIT_FAILURE);
@@ -56,7 +56,7 @@ void benchmark_serialization(std::size_t iterations) {
         std::cerr << "序列化 benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
       }
-      consume_value(result.value);
+      consume_value(result.value());
     }
   }
 
@@ -126,10 +126,10 @@ void benchmark_serialization(std::size_t iterations) {
         std::cerr << "字段 ref 转 DOM benchmark 失败\n";
         std::exit(EXIT_FAILURE);
       }
-      consume_value(id.value);
-      consume_value(health.value);
-      consume_value(active.value);
-      consume_value(name.value);
+      consume_value(id.value());
+      consume_value(health.value());
+      consume_value(active.value());
+      consume_value(name.value());
     }
   }
 
@@ -199,7 +199,7 @@ void benchmark_serialization(std::size_t iterations) {
         std::cerr << "JSON 序列化 benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
       }
-      consume_value(result.value);
+      consume_value(result.value());
     }
   }
 
@@ -212,7 +212,7 @@ void benchmark_serialization(std::size_t iterations) {
         std::cerr << "JSON parse benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
       }
-      consume_value(result.value);
+      consume_value(result.value());
     }
   }
 
@@ -220,7 +220,7 @@ void benchmark_serialization(std::size_t iterations) {
     CTRACK_NAME("serialization.deserialize_from_variant");
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
-      const caors::error status = caors::read_value_from(target, parsed_actor_json.value);
+      const caors::error status = caors::read_value_from(target, parsed_actor_json.value());
       if (status.failed()) {
         std::cerr << "DOM 反序列化 benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
@@ -233,12 +233,12 @@ void benchmark_serialization(std::size_t iterations) {
     CTRACK_NAME("serialization.parse_messagepack");
     for (std::size_t index = 0; index < iterations; ++index) {
       caors::serialization::variant_result result =
-          caors::serialization::parse_messagepack(encoded_actor_messagepack.value);
+          caors::serialization::parse_messagepack(encoded_actor_messagepack.value());
       if (result.failed()) {
         std::cerr << "MessagePack parse benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
       }
-      consume_value(result.value);
+      consume_value(result.value());
     }
   }
 
@@ -246,7 +246,7 @@ void benchmark_serialization(std::size_t iterations) {
     CTRACK_NAME("serialization.deserialize_from_messagepack_variant");
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
-      const caors::error status = caors::read_value_from(target, parsed_actor_messagepack.value);
+      const caors::error status = caors::read_value_from(target, parsed_actor_messagepack.value());
       if (status.failed()) {
         std::cerr << "MessagePack DOM 反序列化 benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
@@ -260,7 +260,7 @@ void benchmark_serialization(std::size_t iterations) {
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
       const caors::error status =
-          caors::read_messagepack_from(target, encoded_actor_messagepack.value);
+          caors::read_messagepack_from(target, encoded_actor_messagepack.value());
       if (status.failed()) {
         std::cerr << "MessagePack typed benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);

@@ -43,3 +43,11 @@ Base 提供共享键、可选 GUID 与 ABI 修订号的登记。指针及 pair �
 Windows x64 MSVC 共享 Debug 全工程、静态 Debug 内存后端和身份退出目标编译链接通过；两种安装包均通过独立消费者的编译链接。PE 导入表显示两个身份 DLL 均从 caors.dll 导入生产登记函数，普通堆生产者与宿主分别导入 Base 分配与释放函数。clang-cl 对普通堆实现关闭异常及 RTTI 的语法编译通过。
 
 阶段运行时复验 `caors_memory_backend_test` 普通堆用例和 `caors.memory.pmr_boundary`，并检查释放后的原标签余额。迁移完成后的性能复测继续使用既有环境。
+
+## Result 互斥存储与调用方迁移
+
+以 `76c81699` 为起点，使用 C++20 的 `std::variant` 实现值和错误的互斥生命周期，沿用 `caors::result` 及原有包含路径。赋值切换分支时按类型的无异常移动能力暂存新值或保留旧分支。序列化的 JSON、DOM、MessagePack、内置和自定义 codec，以及 Math/Object 适配均按分支构造。MessagePack 的失败用例改为在结果仍存活时检查临时缓冲区余额为零。显式类型身份使用 `result<type_id, native_identity_status>`；旧 Meta 初始化入口维持原失败策略。
+
+编译期断言覆盖同型值和错误、零值错误、void 和不可复制值。clang-cl 在 C++20、无异常、无 RTTI 模式下通过分支的常量求值；编译引用值的独立反例在预期的约束处报错。本机 MinGW g++ 无法识别 C++20 标准开关，GCC 留待受支持的工具链验证。两侧载荷构造失败的回滚、MessagePack 临时分配和跨模块返回仍须阶段运行。
+
+Windows x64、MSVC 19.41 下，共享 Debug 全工程和静态 Debug 的错误处理、序列化核心、身份退出目标均编译链接成功。两种配置分别安装到新前缀，独立消费者均通过编译链接。原有 Release 增量目录链接到旧 Object 符号；其 `type_record.cpp.obj` 的 Ninja 头依赖数为零。使用仓库离线依赖在全新 Release 目录配置后，`caors_benchmarks` 编译链接通过。此次仅采用干净 Release 构建作为证据，本机该配置的增量头依赖跟踪仍待修复。未运行测试或基准。

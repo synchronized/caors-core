@@ -33,8 +33,8 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   const caors::serialization::variant_result ref_value =
       ref_codec.make_value(caors::serialization::context{});
   REQUIRE(ref_value.succeeded());
-  REQUIRE(ref_value.value.try_as_i64() != nullptr);
-  CHECK(*ref_value.value.try_as_i64() == 106);
+  REQUIRE(ref_value->try_as_i64() != nullptr);
+  CHECK(*ref_value->try_as_i64() == 106);
 
   caors::string ref_text;
   caors::serialization::text_writer ref_writer{ref_text};
@@ -47,8 +47,8 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   const caors::serialization::variant_result capability_value =
       owned_codec.make_value(caors::serialization::context{});
   REQUIRE(capability_value.succeeded());
-  REQUIRE(capability_value.value.try_as_i64() != nullptr);
-  CHECK(*capability_value.value.try_as_i64() == 105);
+  REQUIRE(capability_value->try_as_i64() != nullptr);
+  CHECK(*capability_value->try_as_i64() == 105);
 
   const policy_custom_codec_value readonly_source{8};
   const caors::serialization::codec_view readonly_codec =
@@ -89,14 +89,14 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"value":142})");
+  CHECK(text.value() == R"({"value":142})");
 
   const caors::serialization::variant_result value =
       caors::serialization::to_variant(caors::any::from(actor.value));
 
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.try_as_i64() != nullptr);
-  CHECK(*value.value.try_as_i64() == 142);
+  REQUIRE(value->try_as_i64() != nullptr);
+  CHECK(*value->try_as_i64() == 142);
 
   policy_custom_codec_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"value":107})");
@@ -113,8 +113,8 @@ TEST_CASE("serialization - static codec handles erased values without registrati
   const caors::serialization::variant_result erased =
       caors::serialization::to_variant(caors::any::from(value));
   REQUIRE(erased.succeeded());
-  REQUIRE(erased.value.try_as_i64() != nullptr);
-  CHECK(*erased.value.try_as_i64() == 209);
+  REQUIRE(erased->try_as_i64() != nullptr);
+  CHECK(*erased->try_as_i64() == 209);
 
   REQUIRE(registration_result_ok(
       caors::registration::type_<static_codec_value>("caors.test.serialization.static_codec_value")
@@ -126,7 +126,7 @@ TEST_CASE("serialization - static codec handles erased values without registrati
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"value":211})");
+  CHECK(text.value() == R"({"value":211})");
 
   static_codec_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"value":207})");

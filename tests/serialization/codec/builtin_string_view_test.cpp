@@ -45,7 +45,7 @@ TEST_CASE("serialization - built in codecs serialize string view fields", "[seri
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"name":"Ada"})");
+  CHECK(text.value() == R"({"name":"Ada"})");
 }
 
 // 原测试文件：serialization_builtin_string_view_codec_string_view_deserialization_can_use_explicit_backing_storage_test.cpp

@@ -212,7 +212,7 @@ TEST_CASE("serialization - serializes and deserializes reference wrapper fields"
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"value":7})");
+  CHECK(text.value() == R"({"value":7})");
 
   const caors::error result = caors::read_json_from(actor, R"({"value":11})");
 
@@ -238,17 +238,16 @@ TEST_CASE("serialization - serializes empty pointer and wrapper fields as null",
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
+  CHECK(text.value() == R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
 
-  const caors::meta::variant_member* raw = value.value.find_member(caors::string_name{"raw"});
-  const caors::meta::variant_member* shared = value.value.find_member(caors::string_name{"shared"});
-  const caors::meta::variant_member* unique = value.value.find_member(caors::string_name{"unique"});
-  const caors::meta::variant_member* optional =
-      value.value.find_member(caors::string_name{"optional"});
-  const caors::meta::variant_member* stats = value.value.find_member(caors::string_name{"stats"});
+  const caors::meta::variant_member* raw = value->find_member(caors::string_name{"raw"});
+  const caors::meta::variant_member* shared = value->find_member(caors::string_name{"shared"});
+  const caors::meta::variant_member* unique = value->find_member(caors::string_name{"unique"});
+  const caors::meta::variant_member* optional = value->find_member(caors::string_name{"optional"});
+  const caors::meta::variant_member* stats = value->find_member(caors::string_name{"stats"});
   REQUIRE(raw != nullptr);
   REQUIRE(shared != nullptr);
   REQUIRE(unique != nullptr);
@@ -284,16 +283,16 @@ TEST_CASE("serialization - serializes pointer and wrapper fields as inline value
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value ==
+  CHECK(text.value() ==
         R"({"raw":7,"shared":8,"unique":9,"optional":10,"stats":{"level":2,"score":3.5}})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* shared = value.value.find_member(caors::string_name{"shared"});
+  const caors::meta::variant_member* shared = value->find_member(caors::string_name{"shared"});
   REQUIRE(shared != nullptr);
   CHECK(shared->value.as_i64() == 8);
 
-  const caors::meta::variant_member* nested = value.value.find_member(caors::string_name{"stats"});
+  const caors::meta::variant_member* nested = value->find_member(caors::string_name{"stats"});
   REQUIRE(nested != nullptr);
   REQUIRE(nested->value.is_object());
   const caors::meta::variant_member* level = nested->value.find_member(caors::string_name{"level"});
@@ -311,14 +310,14 @@ TEST_CASE("serialization - expands nested inline wrapper values", "[serializatio
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"nested_optional":12,"shared_optional":34})");
+  CHECK(text.value() == R"({"nested_optional":12,"shared_optional":34})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
   const caors::meta::variant_member* nested =
-      value.value.find_member(caors::string_name{"nested_optional"});
+      value->find_member(caors::string_name{"nested_optional"});
   const caors::meta::variant_member* shared =
-      value.value.find_member(caors::string_name{"shared_optional"});
+      value->find_member(caors::string_name{"shared_optional"});
   REQUIRE(nested != nullptr);
   REQUIRE(shared != nullptr);
   CHECK(nested->value.as_i64() == 12);
@@ -371,8 +370,8 @@ TEST_CASE("serialization - stops raw pointer inline recursion at configured dept
       caors::serialization::to_text(context, node);
 
   REQUIRE(text.failed());
-  CHECK(text.status.domain() == caors::error_domain::serialization);
-  CHECK(text.status.value() == caors::errc::recursion_limit);
+  CHECK(text.error().domain() == caors::error_domain::serialization);
+  CHECK(text.error().value() == caors::errc::recursion_limit);
 }
 
 TEST_CASE("serialization - stops wrapper inline recursion at configured depth", "[serialization]") {
@@ -391,8 +390,8 @@ TEST_CASE("serialization - stops wrapper inline recursion at configured depth", 
   node->next.reset();
 
   REQUIRE(text.failed());
-  CHECK(text.status.domain() == caors::error_domain::serialization);
-  CHECK(text.status.value() == caors::errc::recursion_limit);
+  CHECK(text.error().domain() == caors::error_domain::serialization);
+  CHECK(text.error().value() == caors::errc::recursion_limit);
 }
 
 TEST_CASE("serialization - stops raw pointer deserialization recursion at configured depth",
@@ -429,5 +428,5 @@ TEST_CASE("serialization - can disable inline recursion depth limit", "[serializ
       caors::serialization::to_text(context, root);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"value":1,"next":{"value":2,"next":null}})");
+  CHECK(text.value() == R"({"value":1,"next":{"value":2,"next":null}})");
 }

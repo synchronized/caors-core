@@ -4,6 +4,7 @@
 #ifndef CAORS_BASE_NATIVE_IDENTITY_H_
 #define CAORS_BASE_NATIVE_IDENTITY_H_
 
+#include "caors/base/result.h"
 #include "caors/base/type_id.h"
 #include "caors/export.h"
 
@@ -26,10 +27,7 @@ namespace caors::base {
 enum class native_identity_status { ok, invalid, incompatible, duplicate_guid };
 
 /** @brief 显式共享类型的进程编号及登记结果。 */
-struct native_type_registration {
-  type_id id;
-  native_identity_status outcome;
-};
+using native_type_registration = result<type_id, native_identity_status>;
 
 namespace detail {
 
@@ -171,7 +169,9 @@ concept shared_native_type = detail::encodable<std::remove_cvref_t<T>>;
 /** @brief 登记显式共享键，或返回本模块缓存的结果。首次登记可能抛出分配异常，随后可以重试。 */
 template <shared_native_type T> [[nodiscard]] native_type_registration type_id_of() {
   const auto result = detail::register_type<std::remove_cvref_t<T>>();
-  return {type_id{result.id}, result.outcome};
+  if (result.outcome != native_identity_status::ok)
+    return unexpected{result.outcome};
+  return type_id{result.id};
 }
 
 } // namespace caors::base

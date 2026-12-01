@@ -41,7 +41,7 @@ TEST_CASE("meta - cross module view supports unified meta and serialization regi
   const caors::serialization::serialization_text_result result =
       caors::serialization::to_text(instance);
   REQUIRE(result.succeeded());
-  CHECK(result.value == R"({"actor_id":42})");
+  CHECK(result.value() == R"({"actor_id":42})");
 }
 
 // 原测试文件：cross_module_meta_view_finds_types_with_meta_properties_and_serialization_schema_capability_test.cpp

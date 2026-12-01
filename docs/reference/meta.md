@@ -75,7 +75,7 @@ std::string_view view = name.view();
 
 ### type_id
 
-`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Base 和 Meta 共享同一类型编号表。Base 的 `type_id_of<T>()` 只接受 `shared_native_type`，返回包含 `id` 和 `outcome` 的登记结果。Meta 查询已声明的类型时复用同一编号，其余类型在迁移期继续按编译器生成的 canonical C++ 名登记。
+`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Base 和 Meta 共享同一类型编号表。Base 的 `type_id_of<T>()` 只接受 `shared_native_type`，返回 `result<type_id, native_identity_status>`。成功时解引用取得编号，失败时用 `error()` 取得登记状态。Meta 查询已声明的类型时复用同一编号，其余类型在迁移期继续按编译器生成的 canonical C++ 名登记。
 
 在各模块共同包含的头中声明类型，例如：
 

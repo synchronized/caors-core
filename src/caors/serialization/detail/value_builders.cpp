@@ -11,7 +11,7 @@ namespace caors::serialization::detail {
                                                  const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   variant::array_type elements;
@@ -19,12 +19,12 @@ namespace caors::serialization::detail {
   for (std::size_t index = 0; index < *size; ++index) {
     any_ref element = view.element_ref(index);
     if (!element.valid()) {
-      return {{error_domain::serialization, errc::unsupported}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
     }
 
     serialization::context nested_context{};
     if (const error status = context.enter_nested_value(nested_context); status) {
-      return {status, {}};
+      return caors::unexpected{status};
     }
 
     variant_result encoded = make_serialized_value(element, nested_context);
@@ -35,14 +35,14 @@ namespace caors::serialization::detail {
     elements.push_back(*std::move(encoded));
   }
 
-  return {{}, variant::array(std::move(elements))};
+  return variant::array(std::move(elements));
 }
 
 [[nodiscard]] variant_result make_set_value(const meta::set_view& view,
                                             const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   variant::array_type elements;
@@ -51,18 +51,18 @@ namespace caors::serialization::detail {
   auto current = view.begin();
   auto last = view.end();
   if (*size != 0 && current == last) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   for (; current != last; ++current) {
     any_ref element = *current;
     if (!element.valid()) {
-      return {{error_domain::serialization, errc::unsupported}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
     }
 
     serialization::context nested_context{};
     if (const error status = context.enter_nested_value(nested_context); status) {
-      return {status, {}};
+      return caors::unexpected{status};
     }
 
     variant_result encoded = make_serialized_value(element, nested_context);
@@ -73,14 +73,14 @@ namespace caors::serialization::detail {
     elements.push_back(*std::move(encoded));
   }
 
-  return {{}, variant::array(std::move(elements))};
+  return variant::array(std::move(elements));
 }
 
 [[nodiscard]] variant_result make_associative_value(const meta::associative_view& view,
                                                     const serialization::context& context) {
   const std::optional<std::size_t> size = view.size();
   if (!view.valid() || !size.has_value()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   variant::dictionary_type entries;
@@ -89,7 +89,7 @@ namespace caors::serialization::detail {
   auto current = view.begin();
   auto last = view.end();
   if (*size != 0 && current == last) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   for (; current != last; ++current) {
@@ -97,12 +97,12 @@ namespace caors::serialization::detail {
     any_ref key = entry.key();
     any_ref value = entry.value();
     if (!key.valid() || !value.valid()) {
-      return {{error_domain::serialization, errc::unsupported}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
     }
 
     serialization::context nested_context{};
     if (const error status = context.enter_nested_value(nested_context); status) {
-      return {status, {}};
+      return caors::unexpected{status};
     }
 
     variant_result encoded_key = make_serialized_value(key, nested_context);
@@ -119,24 +119,24 @@ namespace caors::serialization::detail {
         meta::variant_entry{*std::move(encoded_key), *std::move(encoded_value)});
   }
 
-  return {{}, variant::dictionary(std::move(entries))};
+  return variant::dictionary(std::move(entries));
 }
 
 [[nodiscard]] variant_result make_pair_value(const meta::pair_view& view,
                                              const serialization::context& context) {
   if (!view.valid()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   any_ref first = view.first_ref();
   any_ref second = view.second_ref();
   if (!first.valid() || !second.valid()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   serialization::context nested_context{};
   if (const error status = context.enter_nested_value(nested_context); status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
   variant_result encoded_first = make_serialized_value(first, nested_context);
@@ -154,13 +154,13 @@ namespace caors::serialization::detail {
   elements.push_back(*std::move(encoded_first));
   elements.push_back(*std::move(encoded_second));
 
-  return {{}, variant::array(std::move(elements))};
+  return variant::array(std::move(elements));
 }
 
 [[nodiscard]] variant_result make_tuple_value(const meta::tuple_view& view,
                                               const serialization::context& context) {
   if (!view.valid()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   variant::array_type elements;
@@ -169,12 +169,12 @@ namespace caors::serialization::detail {
   for (std::size_t index = 0; index < size; ++index) {
     any_ref element = view.element_ref(index);
     if (!element.valid()) {
-      return {{error_domain::serialization, errc::unsupported}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
     }
 
     serialization::context nested_context{};
     if (const error status = context.enter_nested_value(nested_context); status) {
-      return {status, {}};
+      return caors::unexpected{status};
     }
 
     variant_result encoded = make_serialized_value(element, nested_context);
@@ -185,24 +185,24 @@ namespace caors::serialization::detail {
     elements.push_back(*std::move(encoded));
   }
 
-  return {{}, variant::array(std::move(elements))};
+  return variant::array(std::move(elements));
 }
 
 [[nodiscard]] variant_result make_variant_value(const meta::variant_view& view,
                                                 const serialization::context& context) {
   const std::optional<std::size_t> active = view.index();
   if (!view.valid() || !active.has_value()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   any_ref value = view.value_ref();
   if (!value.valid()) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   serialization::context nested_context{};
   if (const error status = context.enter_nested_value(nested_context); status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
   variant_result encoded = make_serialized_value(value, nested_context);
@@ -215,7 +215,7 @@ namespace caors::serialization::detail {
   elements.push_back(variant::from(static_cast<std::uint64_t>(*active)));
   elements.push_back(*std::move(encoded));
 
-  return {{}, variant::array(std::move(elements))};
+  return variant::array(std::move(elements));
 }
 
 } // namespace caors::serialization::detail

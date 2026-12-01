@@ -73,7 +73,7 @@ TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
           ids[i] = probe_b(false);
           break;
         default:
-          ids[i] = type_id_of<shared_value>().id.value();
+          ids[i] = type_id_of<shared_value>().value().value();
         }
       });
     }
@@ -82,41 +82,45 @@ TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
   for (auto id : ids)
     CHECK(id == ids.front());
   CHECK(caors::meta::id_of<shared_value>().value() == ids.front());
-  const auto pointer = type_id_of<shared_value*>().id.value();
+  const auto pointer = type_id_of<shared_value*>().value().value();
   REQUIRE(pointer != 0);
   CHECK(pointer != ids.front());
-  CHECK(pointer == type_id_of<shared_value* const&>().id.value());
-  CHECK(pointer != type_id_of<const shared_value*>().id.value());
+  CHECK(pointer == type_id_of<shared_value* const&>().value().value());
+  CHECK(pointer != type_id_of<const shared_value*>().value().value());
   using pair = std::pair<shared_value, shared_value*>;
   using reverse = std::pair<shared_value*, shared_value>;
   const auto composed = type_id_of<pair>();
-  REQUIRE(composed.outcome == status::ok);
-  CHECK(composed.id.value() != type_id_of<reverse>().id.value());
-  CHECK(composed.id.value() == type_id_of<const pair&>().id.value());
+  REQUIRE(composed.has_value());
+  CHECK(composed->value() != type_id_of<reverse>().value().value());
+  CHECK(composed->value() == type_id_of<const pair&>().value().value());
 }
 
 TEST_CASE("P01 - 跨库组合身份保留模板实参和指针目标的限定符") {
   using key_value = std::pair<const shared_value, const volatile shared_value*>;
   const auto qualified = type_id_of<key_value>();
-  REQUIRE(qualified.outcome == status::ok);
-  REQUIRE(qualified.id);
-  CHECK(probe_a(true) == qualified.id.value());
-  CHECK(probe_b(true) == qualified.id.value());
-  CHECK(type_id_of<const key_value&>().id.value() == qualified.id.value());
+  REQUIRE(qualified.has_value());
+  REQUIRE(*qualified);
+  CHECK(probe_a(true) == qualified->value());
+  CHECK(probe_b(true) == qualified->value());
+  CHECK(type_id_of<const key_value&>().value().value() == qualified->value());
   const auto mutable_key = type_id_of<std::pair<shared_value, const volatile shared_value*>>();
   const auto immutable_pointer =
       type_id_of<std::pair<const shared_value, shared_value* const volatile>>();
-  REQUIRE(mutable_key.outcome == status::ok);
-  REQUIRE(immutable_pointer.outcome == status::ok);
-  CHECK(mutable_key.id != qualified.id);
-  CHECK(immutable_pointer.id != qualified.id);
+  REQUIRE(mutable_key.has_value());
+  REQUIRE(immutable_pointer.has_value());
+  CHECK(*mutable_key != *qualified);
+  CHECK(*immutable_pointer != *qualified);
 }
 
 TEST_CASE("P01 - 即使只查询指针或组合类型也检查成员的共享声明") {
-  REQUIRE(type_id_of<shared_value*>().outcome == status::ok);
-  CHECK(type_id_of<incompatible_value*>().outcome == status::incompatible);
+  REQUIRE(type_id_of<shared_value*>().has_value());
+  const auto pointer = type_id_of<incompatible_value*>();
+  REQUIRE(pointer.failed());
+  CHECK(pointer.error() == status::incompatible);
   using composite = std::pair<int, const incompatible_value*>;
-  CHECK(type_id_of<composite>().outcome == status::incompatible);
+  const auto pair = type_id_of<composite>();
+  REQUIRE(pair.failed());
+  CHECK(pair.error() == status::incompatible);
 }
 
 TEST_CASE("P01 - conflicting declarations leave the original identity intact") {

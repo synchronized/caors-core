@@ -54,7 +54,7 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[4,5]})");
+  CHECK(text.value() == R"({"scores":[4,5]})");
 
   caors::variant::array_type values;
   values.push_back(caors::variant::from(std::int64_t{8}));
@@ -221,7 +221,7 @@ TEST_CASE("serialization - roundtrips std array fields", "[serialization]") {
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[1,2,3]})");
+  CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   array_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"scores":[5,6,7]})");
@@ -247,7 +247,7 @@ TEST_CASE("serialization - roundtrips std deque fields", "[serialization]") {
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[1,2,3]})");
+  CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   deque_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"scores":[5,6]})");
@@ -273,7 +273,7 @@ TEST_CASE("serialization - roundtrips std forward list fields", "[serialization]
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[1,2,3]})");
+  CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   forward_list_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"scores":[5,6]})");
@@ -306,11 +306,11 @@ TEST_CASE("serialization - serializes list fields as arrays", "[serialization]")
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[1,2,3]})");
+  CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* scores = value.value.find_member(caors::string_name{"scores"});
+  const caors::meta::variant_member* scores = value->find_member(caors::string_name{"scores"});
   REQUIRE(scores != nullptr);
   REQUIRE(scores->value.is_array());
   REQUIRE(scores->value.as_array().size() == 3);
@@ -332,5 +332,5 @@ TEST_CASE("serialization - serializes std span fields as borrowed views", "[seri
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[1,2,3]})");
+  CHECK(text.value() == R"({"scores":[1,2,3]})");
 }

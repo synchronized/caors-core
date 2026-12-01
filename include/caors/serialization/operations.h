@@ -621,7 +621,7 @@ template <typename T> [[nodiscard]] variant_result to_value(const T& object) {
   serialization::context context{};
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return {{error_domain::serialization, errc::missing_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
   }
 
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -633,7 +633,7 @@ template <typename T> [[nodiscard]] variant_result to_value(const T& object) {
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return {{error_domain::serialization, errc::not_found}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
   }
 
   return detail::to_serialization_value(context, meta_type, &object);
@@ -644,7 +644,7 @@ template <typename T>
 [[nodiscard]] variant_result to_value(const serialization::context& context, const T& object) {
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
-    return {{error_domain::serialization, errc::missing_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
   }
 
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -656,7 +656,7 @@ template <typename T>
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
-    return {{error_domain::serialization, errc::not_found}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
   }
 
   return detail::to_serialization_value(context, meta_type, &object);
@@ -681,10 +681,10 @@ template <typename T> [[nodiscard]] serialization_text_result to_text(const T& o
   string output;
   const error status = write_text_to(object, output);
   if (status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
-  return {{}, std::move(output)};
+  return output;
 }
 
 /** @brief 按上下文把对象转换为简单文本。 */
@@ -694,10 +694,10 @@ template <typename T>
   string output;
   const error status = write_text_to(context, object, output);
   if (status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
-  return {{}, std::move(output)};
+  return output;
 }
 
 /** @brief 把对象写入 JSON buffer。 */
@@ -736,10 +736,10 @@ template <typename T> [[nodiscard]] serialization_text_result to_json(const T& o
   string output;
   const error status = write_json_to(object, output);
   if (status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
-  return {{}, std::move(output)};
+  return output;
 }
 
 /** @brief 按 JSON 格式选项把对象转换为 JSON 字符串。 */
@@ -748,10 +748,10 @@ template <typename T>
   string output;
   const error status = write_json_to(object, output, options);
   if (status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
-  return {{}, std::move(output)};
+  return output;
 }
 
 /** @brief 按上下文把对象转换为 JSON 字符串。 */
@@ -761,10 +761,10 @@ template <typename T>
   string output;
   const error status = write_json_to(context, object, output);
   if (status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
-  return {{}, std::move(output)};
+  return output;
 }
 
 /** @brief 按上下文和 JSON 格式选项把对象转换为 JSON 字符串。 */
@@ -774,10 +774,10 @@ template <typename T>
   string output;
   const error status = write_json_to(context, object, output, options);
   if (status) {
-    return {status, {}};
+    return caors::unexpected{status};
   }
 
-  return {{}, std::move(output)};
+  return output;
 }
 
 /** @brief 把对象编码为 MessagePack 字节。 */
@@ -785,7 +785,10 @@ template <typename T> [[nodiscard]] byte_buffer_result to_messagepack(const T& o
   byte_buffer output = make_byte_buffer();
   messagepack_writer writer{output};
   const error status = serialize(object, writer);
-  return {status, std::move(output)};
+  if (status) {
+    return caors::unexpected{status};
+  }
+  return output;
 }
 
 /** @brief 按上下文把对象编码为 MessagePack 字节。 */
@@ -795,7 +798,10 @@ template <typename T>
   byte_buffer output = make_byte_buffer(context.effective_result_resource());
   messagepack_writer writer{output, context.effective_scratch_resource()};
   const error status = serialize(context, object, writer);
-  return {status, std::move(output)};
+  if (status) {
+    return caors::unexpected{status};
+  }
+  return output;
 }
 
 /** @brief 从一个完整 MessagePack 根值读回对象。 */

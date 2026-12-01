@@ -178,7 +178,7 @@ template <typename T>
   for (std::size_t index = 0; index < size; ++index) {
     elements.push_back(make_scalar_value(values[index]));
   }
-  return {{}, variant::array(std::move(elements))};
+  return variant::array(std::move(elements));
 }
 
 [[nodiscard]] inline const type_schema& rect_schema() {
@@ -459,9 +459,9 @@ template <typename T> struct codec_traits<math::rect_t<T>> {
 
     variant::object_type members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"position"}, 0, std::move(position.value)});
-    members.push_back(meta::variant_member{string_name{"size"}, 0, std::move(size.value)});
-    return {{}, variant::object(std::move(members))};
+    members.push_back(meta::variant_member{string_name{"position"}, 0, *std::move(position)});
+    members.push_back(meta::variant_member{string_name{"size"}, 0, *std::move(size)});
+    return variant::object(std::move(members));
   }
 };
 
@@ -555,9 +555,9 @@ template <typename T> struct codec_traits<math::aabb_t<T>> {
 
     variant::object_type members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"min"}, 0, std::move(min.value)});
-    members.push_back(meta::variant_member{string_name{"max"}, 0, std::move(max.value)});
-    return {{}, variant::object(std::move(members))};
+    members.push_back(meta::variant_member{string_name{"min"}, 0, *std::move(min)});
+    members.push_back(meta::variant_member{string_name{"max"}, 0, *std::move(max)});
+    return variant::object(std::move(members));
   }
 };
 
@@ -651,10 +651,9 @@ template <typename T> struct codec_traits<math::ray_t<T>> {
 
     variant::object_type members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"origin"}, 0, std::move(origin.value)});
-    members.push_back(
-        meta::variant_member{string_name{"direction"}, 0, std::move(direction.value)});
-    return {{}, variant::object(std::move(members))};
+    members.push_back(meta::variant_member{string_name{"origin"}, 0, *std::move(origin)});
+    members.push_back(meta::variant_member{string_name{"direction"}, 0, *std::move(direction)});
+    return variant::object(std::move(members));
   }
 };
 
@@ -744,10 +743,10 @@ template <typename T> struct codec_traits<math::sphere_t<T>> {
 
     variant::object_type members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"center"}, 0, std::move(center.value)});
+    members.push_back(meta::variant_member{string_name{"center"}, 0, *std::move(center)});
     members.push_back(meta::variant_member{string_name{"radius"}, 0,
                                            ::caors::math::detail::make_scalar_value(value.radius)});
-    return {{}, variant::object(std::move(members))};
+    return variant::object(std::move(members));
   }
 };
 
@@ -837,10 +836,10 @@ template <typename T> struct codec_traits<math::plane_t<T>> {
 
     variant::object_type members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"normal"}, 0, std::move(normal.value)});
+    members.push_back(meta::variant_member{string_name{"normal"}, 0, *std::move(normal)});
     members.push_back(meta::variant_member{
         string_name{"distance"}, 0, ::caors::math::detail::make_scalar_value(value.distance)});
-    return {{}, variant::object(std::move(members))};
+    return variant::object(std::move(members));
   }
 };
 
@@ -1054,13 +1053,13 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
 
     variant::object_type members;
     members.reserve(6);
-    members.push_back(meta::variant_member{string_name{"left"}, 0, std::move(left.value)});
-    members.push_back(meta::variant_member{string_name{"right"}, 0, std::move(right.value)});
-    members.push_back(meta::variant_member{string_name{"bottom"}, 0, std::move(bottom.value)});
-    members.push_back(meta::variant_member{string_name{"top"}, 0, std::move(top.value)});
-    members.push_back(meta::variant_member{string_name{"near"}, 0, std::move(near_plane.value)});
-    members.push_back(meta::variant_member{string_name{"far"}, 0, std::move(far_plane.value)});
-    return {{}, variant::object(std::move(members))};
+    members.push_back(meta::variant_member{string_name{"left"}, 0, *std::move(left)});
+    members.push_back(meta::variant_member{string_name{"right"}, 0, *std::move(right)});
+    members.push_back(meta::variant_member{string_name{"bottom"}, 0, *std::move(bottom)});
+    members.push_back(meta::variant_member{string_name{"top"}, 0, *std::move(top)});
+    members.push_back(meta::variant_member{string_name{"near"}, 0, *std::move(near_plane)});
+    members.push_back(meta::variant_member{string_name{"far"}, 0, *std::move(far_plane)});
+    return variant::object(std::move(members));
   }
 };
 

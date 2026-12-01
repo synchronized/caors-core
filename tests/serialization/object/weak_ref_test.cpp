@@ -66,7 +66,7 @@ TEST_CASE("serialization - object weak refs use external reference identity", "[
 
   const caors::serialization::serialization_text_result json = caors::to_json(context, actor);
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"observer":72})");
+  CHECK(json.value() == R"({"observer":72})");
 
   object_weak_ref_actor decoded{};
   REQUIRE(caors::read_json_from(context, decoded, R"({"observer":72})").succeeded());
@@ -85,8 +85,8 @@ TEST_CASE("serialization - object weak refs require an external reference resolv
   const caors::serialization::serialization_text_result json = caors::to_json(actor);
 
   CHECK(json.failed());
-  CHECK(json.status.domain() == caors::error_domain::serialization);
-  CHECK(json.status.value() == caors::errc::invalid_argument);
+  CHECK(json.error().domain() == caors::error_domain::serialization);
+  CHECK(json.error().value() == caors::errc::invalid_argument);
 
   object_weak_ref_actor decoded{};
   const caors::error read = caors::read_json_from(decoded, R"({"observer":72})");
@@ -104,7 +104,7 @@ TEST_CASE("serialization - expired object weak refs serialize as null", "[serial
 
   const caors::serialization::serialization_text_result json = caors::to_json(context, actor);
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"observer":0})");
+  CHECK(json.value() == R"({"observer":0})");
 
   object_weak_ref_actor decoded{};
   REQUIRE(caors::read_json_from(context, decoded, R"({"observer":0})").succeeded());

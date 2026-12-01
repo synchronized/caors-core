@@ -658,7 +658,7 @@ caors::serialize(context, object, writer);
 ### MessagePack
 
 MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法文本会返回错误；
-`encode_messagepack` 失败时释放临时缓冲区，结果中的字节序列为空。
+`encode_messagepack` 失败时释放临时缓冲区，结果只保存错误。
 
 MessagePack 后端不依赖第三方库。`messagepack_writer` 实现通用 `serialization::writer`，对象字段按
 序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。typed 便捷 API 复用与 JSON 相同的
@@ -667,7 +667,7 @@ schema、context、codec 和 `variant_reader` 读入路径：
 ```cpp
 caors::serialization::byte_buffer_result bytes = caors::to_messagepack(context, object);
 if (bytes.succeeded()) {
-  caors::error status = caors::read_messagepack_from(context, decoded, bytes.value);
+  caors::error status = caors::read_messagepack_from(context, decoded, *bytes);
 }
 ```
 

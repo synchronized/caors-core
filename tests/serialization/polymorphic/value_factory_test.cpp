@@ -114,7 +114,7 @@ TEST_CASE("serialization - polymorphic value factory roundtrips unique pointer",
   REQUIRE(json.succeeded());
 
   polymorphic_factory_unique_holder decoded{};
-  const caors::error status = caors::read_json_from(decoded, json.value);
+  const caors::error status = caors::read_json_from(decoded, json.value());
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_factory_player*>(decoded.owner.get());
@@ -137,7 +137,7 @@ TEST_CASE("serialization - polymorphic value factory reads envelope through read
   const caors::serialization::variant_result value = caors::to_value(holder);
   REQUIRE(value.succeeded());
 
-  envelope_reader reader{value.value};
+  envelope_reader reader{value.value()};
   polymorphic_factory_unique_holder decoded{};
   const caors::error status = caors::deserialize(decoded, reader);
   REQUIRE(status.succeeded());
@@ -174,7 +174,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource for un
   context.resolvers.memory.result_resource = &tracking;
 
   polymorphic_factory_unique_holder decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, json.value);
+  const caors::error status = caors::read_json_from(context, decoded, json.value());
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_factory_player*>(decoded.owner.get());
@@ -213,7 +213,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource", "[se
   context.resolvers.memory.result_resource = &tracking;
 
   polymorphic_factory_holder decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, json.value);
+  const caors::error status = caors::read_json_from(context, decoded, json.value());
   REQUIRE(status.succeeded());
 
   auto* decoded_shared = dynamic_cast<polymorphic_factory_player*>(decoded.shared.get());

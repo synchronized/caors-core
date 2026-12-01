@@ -36,9 +36,9 @@ template <typename T> [[nodiscard]] inline type_id type_id_of_cpp_type() noexcep
   if constexpr (base::shared_native_type<type>) {
     // 旧接口承诺 noexcept；与其原有初始化失败行为保持一致。
     const auto result = base::type_id_of<type>();
-    if (!result.id)
+    if (!result)
       std::terminate();
-    return result.id;
+    return *result;
   } else {
     constexpr std::string_view canonical_name = canonical_cpp_type_name<type>();
     static const type_id id = get_or_create_type_id(canonical_name.data(), canonical_name.size());

@@ -22,7 +22,7 @@ TEST_CASE("serialization - host resolves runtime object identifiers", "[serializ
   const caors::serialization::serialization_text_result json = caors::to_json(context, actor);
   REQUIRE(json.succeeded());
   constexpr std::string_view expected_json = R"({"target":73})";
-  CHECK(std::string_view{json.value.data(), json.value.size()} == std::string_view{expected_json});
+  CHECK(std::string_view{json->data(), json->size()} == std::string_view{expected_json});
 
   object_ptr_actor decoded{};
   const caors::error result = caors::read_json_from(context, decoded, expected_json);
@@ -32,7 +32,7 @@ TEST_CASE("serialization - host resolves runtime object identifiers", "[serializ
   REQUIRE(targets.erase(target_id) == 1);
 
   object_ptr_actor missing{};
-  const caors::error missing_result = caors::read_json_from(context, missing, json.value);
+  const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
   CHECK(missing_result.value() == caors::errc::not_found);
 }
@@ -63,12 +63,12 @@ TEST_CASE("serialization - host table resolves legacy persistent object guid ref
   const caors::serialization::serialization_text_result json = caors::to_json(context, actor);
   REQUIRE(json.succeeded());
   const std::string expected_json = "{\"target\":\"" + target_guid_text + "\"}";
-  CHECK(std::string_view{json.value.data(), json.value.size()} == std::string_view{expected_json});
+  CHECK(std::string_view{json->data(), json->size()} == std::string_view{expected_json});
 
   const caors::serialization::variant_result value = caors::to_value(context, actor);
   REQUIRE(value.succeeded());
   const caors::meta::variant_member* target_member =
-      value.value.find_member(caors::string_name{"target"});
+      value->find_member(caors::string_name{"target"});
   REQUIRE(target_member != nullptr);
   CHECK(target_member->value.is_string());
   CHECK(std::string_view{target_member->value.as_string().data(),
@@ -88,7 +88,7 @@ TEST_CASE("serialization - host table resolves legacy persistent object guid ref
   REQUIRE(targets.erase(target_guid) == 1);
 
   object_ptr_actor missing{};
-  const caors::error missing_result = caors::read_json_from(context, missing, json.value);
+  const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
   CHECK(missing_result.value() == caors::errc::not_found);
 }

@@ -75,9 +75,8 @@ template <> struct codec_traits<caors::tests::serialization::api::context_codec_
 
   [[nodiscard]] static variant_result make_value(const serialization::context& context,
                                                  const value_type& value) {
-    return {{},
-            variant::from(static_cast<std::int64_t>(value.value) +
-                          caors::tests::serialization::api::context_offset(context))};
+    return variant::from(static_cast<std::int64_t>(value.value) +
+                         caors::tests::serialization::api::context_offset(context));
   }
 };
 
@@ -101,16 +100,16 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
 
   caors::serialization::serialization_text_result json = caors::to_json(context, actor);
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"value":507})");
+  CHECK(json.value() == R"({"value":507})");
 
   caors::serialization::serialization_text_result text =
       caors::serialization::to_text(context, actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"value":507})");
+  CHECK(text.value() == R"({"value":507})");
 
   caors::serialization::variant_result value = caors::to_value(context, actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* member = value.value.find_member(caors::string_name{"value"});
+  const caors::meta::variant_member* member = value->find_member(caors::string_name{"value"});
   REQUIRE(member != nullptr);
   REQUIRE(member->value.try_as_i64() != nullptr);
   CHECK(*member->value.try_as_i64() == 507);

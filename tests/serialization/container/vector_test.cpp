@@ -55,7 +55,7 @@ TEST_CASE("serialization - vector fields use sequence view instead of container 
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[1,2]})");
+  CHECK(text.value() == R"({"scores":[1,2]})");
 
   sequence_view_vector_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"scores":[3,4]})");
@@ -90,7 +90,7 @@ TEST_CASE("serialization - recursively serializes codec values inside vectors", 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
   CHECK(
-      text.value ==
+      text.value() ==
       R"({"ids":["2f6d1f64-7a3a-4db2-9a2d-123456789abc","5ed39a97-7b20-4d87-86ac-e62a4a615b10"]})");
 
   guid_vector_actor decoded{};
@@ -121,11 +121,11 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"groups":[[1,2],[3]]})");
+  CHECK(text.value() == R"({"groups":[[1,2],[3]]})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* groups = value.value.find_member(caors::string_name{"groups"});
+  const caors::meta::variant_member* groups = value->find_member(caors::string_name{"groups"});
   REQUIRE(groups != nullptr);
   REQUIRE(groups->value.is_array());
   REQUIRE(groups->value.as_array().size() == 2);
@@ -165,7 +165,7 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
+  CHECK(text.value() == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
 
   caors::variant::object_type first_stats;
   first_stats.push_back(caors::meta::variant_member{
@@ -215,11 +215,11 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
 
   const caors::serialization::serialization_text_result text = caors::to_json(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"values":[7,null,9]})");
+  CHECK(text.value() == R"({"values":[7,null,9]})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* values = value.value.find_member(caors::string_name{"values"});
+  const caors::meta::variant_member* values = value->find_member(caors::string_name{"values"});
   REQUIRE(values != nullptr);
   REQUIRE(values->value.is_array());
   REQUIRE(values->value.as_array().size() == 3);
@@ -255,11 +255,11 @@ TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"scores":[1,2,3]})");
+  CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* scores = value.value.find_member(caors::string_name{"scores"});
+  const caors::meta::variant_member* scores = value->find_member(caors::string_name{"scores"});
   REQUIRE(scores != nullptr);
   REQUIRE(scores->value.is_array());
   REQUIRE(scores->value.as_array().size() == 3);

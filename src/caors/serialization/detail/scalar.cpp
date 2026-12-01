@@ -92,14 +92,14 @@ variant_result make_scalar_value(const any_ref& data) {
 
 variant_result make_scalar_value(const any_ref& data, const meta::scalar_ops* ops) {
   if (ops == nullptr) {
-    return {{error_domain::serialization, errc::unsupported}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
   }
 
   switch (ops->kind) {
   case meta::scalar_kind::boolean: {
     bool value = false;
     if (ops->to_bool != nullptr && ops->to_bool(data.data(), value)) {
-      return {{}, variant::from(value)};
+      return variant::from(value);
     }
     break;
   }
@@ -107,28 +107,28 @@ variant_result make_scalar_value(const any_ref& data, const meta::scalar_ops* op
   case meta::scalar_kind::string: {
     std::string_view value;
     if (ops->to_string != nullptr && ops->to_string(data.data(), value)) {
-      return {{}, variant::from(value)};
+      return variant::from(value);
     }
     break;
   }
   case meta::scalar_kind::signed_integer: {
     std::int64_t value = 0;
     if (ops->to_i64 != nullptr && ops->to_i64(data.data(), value)) {
-      return {{}, variant::from(value)};
+      return variant::from(value);
     }
     break;
   }
   case meta::scalar_kind::unsigned_integer: {
     std::uint64_t value = 0;
     if (ops->to_u64 != nullptr && ops->to_u64(data.data(), value)) {
-      return {{}, variant::from(value)};
+      return variant::from(value);
     }
     break;
   }
   case meta::scalar_kind::floating_point: {
     double value = 0.0;
     if (ops->to_f64 != nullptr && ops->to_f64(data.data(), value)) {
-      return {{}, variant::from(value)};
+      return variant::from(value);
     }
     break;
   }
@@ -136,7 +136,7 @@ variant_result make_scalar_value(const any_ref& data, const meta::scalar_ops* op
     break;
   }
 
-  return {{error_domain::serialization, errc::unsupported}, {}};
+  return caors::unexpected{caors::error{error_domain::serialization, errc::unsupported}};
 }
 
 error read_scalar_value(reader& reader, const any_ref& target,

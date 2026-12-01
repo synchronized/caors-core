@@ -56,7 +56,7 @@ TEST_CASE("serialization - polymorphic object rejects wrong declared base", "[se
   caors::serialization::context context{};
 
   enemy target{};
-  caors::error status = caors::read_value_from(context, target, value.value);
+  caors::error status = caors::read_value_from(context, target, value.value());
   CHECK(status.failed());
   CHECK(status.value() == caors::errc::invalid_type);
 }
@@ -77,7 +77,7 @@ TEST_CASE("serialization - polymorphic object rolls back failed reads", "[serial
   caors::serialization::variant_result value = caors::to_value(actor_value);
   REQUIRE(value.succeeded());
 
-  caors::meta::variant_member* stored_value = value.value.find_member(caors::string_name{"$value"});
+  caors::meta::variant_member* stored_value = value->find_member(caors::string_name{"$value"});
   REQUIRE(stored_value != nullptr);
   caors::meta::variant_member* level = stored_value->value.find_member(caors::string_name{"level"});
   REQUIRE(level != nullptr);
@@ -86,7 +86,7 @@ TEST_CASE("serialization - polymorphic object rolls back failed reads", "[serial
   caors::serialization::context context{};
   player target{};
   actor& target_actor = target;
-  const caors::error failed = caors::read_value_from(context, target_actor, value.value);
+  const caors::error failed = caors::read_value_from(context, target_actor, value.value());
   CHECK(failed.failed());
 }
 
@@ -110,14 +110,14 @@ TEST_CASE("serialization - ordinary object API reads runtime type envelopes", "[
 
   player target{};
   actor& target_actor = target;
-  const caors::error status = caors::read_json_from(target_actor, json.value);
+  const caors::error status = caors::read_json_from(target_actor, json.value());
   REQUIRE(status.succeeded());
   CHECK(target.level == 11);
   CHECK(target.name == "Ren");
   CHECK(target.marker == 93);
 
   actor wrong_target{};
-  const caors::error wrong_status = caors::read_json_from(wrong_target, json.value);
+  const caors::error wrong_status = caors::read_json_from(wrong_target, json.value());
   CHECK(wrong_status.failed());
   CHECK(wrong_status.value() == caors::errc::invalid_type);
 }
@@ -143,7 +143,7 @@ TEST_CASE("serialization - polymorphic object roundtrips through ordinary API", 
 
   player decoded_player{};
   actor& decoded_actor = decoded_player;
-  const caors::error status = caors::read_json_from(context, decoded_actor, json.value);
+  const caors::error status = caors::read_json_from(context, decoded_actor, json.value());
   REQUIRE(status.succeeded());
   CHECK(decoded_player.type_id() == player::static_type_id());
   CHECK(decoded_player.level == 9);
@@ -166,10 +166,9 @@ TEST_CASE("serialization - ordinary object API writes runtime type envelopes", "
 
   const caors::serialization::variant_result value = caors::to_value(actor_value);
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
+  REQUIRE(value->is_object());
 
-  const caors::meta::variant_member* type_member =
-      value.value.find_member(caors::string_name{"$type"});
+  const caors::meta::variant_member* type_member = value->find_member(caors::string_name{"$type"});
   REQUIRE(type_member != nullptr);
   REQUIRE(type_member->value.is_string());
   CHECK(std::string_view{type_member->value.as_string().data(),
@@ -177,7 +176,7 @@ TEST_CASE("serialization - ordinary object API writes runtime type envelopes", "
         std::string_view{player::static_type_guid.value.string()});
 
   const caors::meta::variant_member* stored_value =
-      value.value.find_member(caors::string_name{"$value"});
+      value->find_member(caors::string_name{"$value"});
   REQUIRE(stored_value != nullptr);
   REQUIRE(stored_value->value.is_object());
   CHECK(stored_value->value.find_member(caors::string_name{"level"}) != nullptr);
@@ -185,9 +184,9 @@ TEST_CASE("serialization - ordinary object API writes runtime type envelopes", "
 
   const caors::serialization::serialization_text_result json = caors::to_json(actor_value);
   REQUIRE(json.succeeded());
-  CHECK(json.value.find("$type") != caors::string::npos);
-  CHECK(json.value.find("$value") != caors::string::npos);
-  CHECK(json.value.find("level") != caors::string::npos);
+  CHECK(json->find("$type") != caors::string::npos);
+  CHECK(json->find("$value") != caors::string::npos);
+  CHECK(json->find("level") != caors::string::npos);
 }
 
 // 原测试文件：serialization_polymorphic_object_write_polymorphic_object_envelope_names_are_configurable_test.cpp
@@ -212,13 +211,12 @@ TEST_CASE("serialization - polymorphic object envelope names are configurable", 
 
   const caors::serialization::variant_result value = caors::to_value(context, actor_value);
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
+  REQUIRE(value->is_object());
 
-  CHECK(value.value.find_member(caors::string_name{"$type"}) == nullptr);
-  CHECK(value.value.find_member(caors::string_name{"$value"}) == nullptr);
+  CHECK(value->find_member(caors::string_name{"$type"}) == nullptr);
+  CHECK(value->find_member(caors::string_name{"$value"}) == nullptr);
 
-  const caors::meta::variant_member* type_member =
-      value.value.find_member(caors::string_name{"kind"});
+  const caors::meta::variant_member* type_member = value->find_member(caors::string_name{"kind"});
   REQUIRE(type_member != nullptr);
   REQUIRE(type_member->value.is_string());
   CHECK(std::string_view{type_member->value.as_string().data(),
@@ -226,14 +224,13 @@ TEST_CASE("serialization - polymorphic object envelope names are configurable", 
         std::string_view{player::static_type_guid.value.string()});
 
   const caors::meta::variant_member* type_name_member =
-      value.value.find_member(caors::string_name{"debug_type"});
+      value->find_member(caors::string_name{"debug_type"});
   REQUIRE(type_name_member != nullptr);
   REQUIRE(type_name_member->value.is_string());
   CHECK(std::string_view{type_name_member->value.as_string().data(),
                          type_name_member->value.as_string().size()} == player::object_type_name);
 
-  const caors::meta::variant_member* stored_value =
-      value.value.find_member(caors::string_name{"data"});
+  const caors::meta::variant_member* stored_value = value->find_member(caors::string_name{"data"});
   REQUIRE(stored_value != nullptr);
   REQUIRE(stored_value->value.is_object());
   CHECK(stored_value->value.find_member(caors::string_name{"level"}) != nullptr);
@@ -241,13 +238,13 @@ TEST_CASE("serialization - polymorphic object envelope names are configurable", 
 
   const caors::serialization::serialization_text_result json = caors::to_json(context, actor_value);
   REQUIRE(json.succeeded());
-  CHECK(json.value.find("kind") != caors::string::npos);
-  CHECK(json.value.find("data") != caors::string::npos);
-  CHECK(json.value.find("debug_type") != caors::string::npos);
+  CHECK(json->find("kind") != caors::string::npos);
+  CHECK(json->find("data") != caors::string::npos);
+  CHECK(json->find("debug_type") != caors::string::npos);
 
   player target{};
   actor& target_actor = target;
-  const caors::error status = caors::read_json_from(context, target_actor, json.value);
+  const caors::error status = caors::read_json_from(context, target_actor, json.value());
   REQUIRE(status.succeeded());
   CHECK(target.level == 13);
   CHECK(target.name == "Kai");
@@ -269,10 +266,9 @@ TEST_CASE("serialization - polymorphic object writes type envelope", "[serializa
 
   const caors::serialization::variant_result value = caors::to_value(actor_value);
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
+  REQUIRE(value->is_object());
 
-  const caors::meta::variant_member* type_member =
-      value.value.find_member(caors::string_name{"$type"});
+  const caors::meta::variant_member* type_member = value->find_member(caors::string_name{"$type"});
   REQUIRE(type_member != nullptr);
   REQUIRE(type_member->value.is_string());
   CHECK(std::string_view{type_member->value.as_string().data(),
@@ -280,7 +276,7 @@ TEST_CASE("serialization - polymorphic object writes type envelope", "[serializa
         std::string_view{player::static_type_guid.value.string()});
 
   const caors::meta::variant_member* stored_value =
-      value.value.find_member(caors::string_name{"$value"});
+      value->find_member(caors::string_name{"$value"});
   REQUIRE(stored_value != nullptr);
   REQUIRE(stored_value->value.is_object());
   CHECK(stored_value->value.find_member(caors::string_name{"level"}) != nullptr);

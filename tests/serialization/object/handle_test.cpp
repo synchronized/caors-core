@@ -51,7 +51,7 @@ TEST_CASE("serialization - host resolves deserialized handles by type and id", "
   REQUIRE(json.succeeded());
 
   object_handle_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, json.value);
+  const caors::error result = caors::read_json_from(decoded, json.value());
   REQUIRE(result.succeeded());
 
   CHECK(decoded.target == actor.target);
@@ -78,7 +78,7 @@ TEST_CASE("serialization - serializes object handles as identity objects", "[ser
   const caors::serialization::variant_result direct =
       caors::serialization::to_variant(caors::any_ref::from_const(handle));
   REQUIRE(direct.succeeded());
-  require_handle_value(direct.value, handle.id(), handle.type());
+  require_handle_value(direct.value(), handle.id(), handle.type());
 
   const object_handle_actor actor{
       handle,
@@ -87,14 +87,14 @@ TEST_CASE("serialization - serializes object handles as identity objects", "[ser
 
   const caors::serialization::serialization_text_result json = caors::to_json(actor);
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"target":{"id":42,"type":84},"typed":{"id":42,"type":84}})");
+  CHECK(json.value() == R"({"target":{"id":42,"type":84},"typed":{"id":42,"type":84}})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
+  REQUIRE(value->is_object());
 
-  const caors::meta::variant_member* target = value.value.find_member(caors::string_name{"target"});
-  const caors::meta::variant_member* typed = value.value.find_member(caors::string_name{"typed"});
+  const caors::meta::variant_member* target = value->find_member(caors::string_name{"target"});
+  const caors::meta::variant_member* typed = value->find_member(caors::string_name{"typed"});
   REQUIRE(target != nullptr);
   REQUIRE(typed != nullptr);
   require_handle_value(target->value, handle.id(), handle.type());

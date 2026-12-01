@@ -73,7 +73,7 @@ TEST_CASE("serialization - polymorphic object refs roundtrip derived values", "[
   context.resolvers.memory.result_resource = &tracking;
 
   polymorphic_object_ref_holder decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, json.value);
+  const caors::error status = caors::read_json_from(context, decoded, json.value());
 
   REQUIRE(status.succeeded());
   REQUIRE(decoded.owner);
@@ -113,9 +113,9 @@ TEST_CASE("serialization - polymorphic object refs write type envelopes", "[seri
   const caors::serialization::variant_result value = caors::to_value(holder);
 
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
+  REQUIRE(value->is_object());
 
-  const caors::meta::variant_member* owner = value.value.find_member(caors::string_name{"owner"});
+  const caors::meta::variant_member* owner = value->find_member(caors::string_name{"owner"});
   REQUIRE(owner != nullptr);
   REQUIRE(owner->value.is_object());
 

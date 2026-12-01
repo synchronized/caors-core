@@ -126,17 +126,17 @@ public:
     const std::size_t begin = position_;
     if (consume('-')) {
       if (peek() < '0' || peek() > '9') {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
     }
 
     if (consume('0')) {
       if (peek() >= '0' && peek() <= '9') {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
     } else {
       if (peek() < '1' || peek() > '9') {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
       while (peek() >= '0' && peek() <= '9') {
         ++position_;
@@ -147,7 +147,7 @@ public:
     if (consume('.')) {
       floating = true;
       if (peek() < '0' || peek() > '9') {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
       while (peek() >= '0' && peek() <= '9') {
         ++position_;
@@ -161,7 +161,7 @@ public:
         ++position_;
       }
       if (peek() < '0' || peek() > '9') {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
       while (peek() >= '0' && peek() <= '9') {
         ++position_;
@@ -175,26 +175,26 @@ public:
       char* end = nullptr;
       value = std::strtod(text.c_str(), &end);
       if (end != text.c_str() + text.size() || !std::isfinite(value)) {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
-      return {{}, variant::from(value, result_resource)};
+      return variant::from(value, result_resource);
     }
 
     if (!number.empty() && number.front() == '-') {
       std::int64_t value = 0;
       const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
       if (ec != std::errc{}) {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
-      return {{}, variant::from(value, result_resource)};
+      return variant::from(value, result_resource);
     }
 
     std::uint64_t value = 0;
     const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
     if (ec != std::errc{}) {
-      return {{error_domain::serialization, errc::invalid_argument}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
     }
-    return {{}, variant::from(value, result_resource)};
+    return variant::from(value, result_resource);
   }
 
 private:
@@ -305,11 +305,11 @@ public:
 
     input_.skip_space();
     if (input_.status()) {
-      return {input_.status(), {}};
+      return caors::unexpected{input_.status()};
     }
 
     if (!input_.eof()) {
-      return {{error_domain::serialization, errc::invalid_argument}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
     }
 
     return value;
@@ -325,33 +325,35 @@ private:
     switch (input_.peek()) {
     case '{':
       if (at_container_depth_limit(depth)) {
-        return {{error_domain::serialization, errc::recursion_limit}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
       }
       return parse_object(depth + 1U);
     case '[':
       if (at_container_depth_limit(depth)) {
-        return {{error_domain::serialization, errc::recursion_limit}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::recursion_limit}};
       }
       return parse_array(depth + 1U);
     case '"': {
       core::string value;
       const error status = input_.parse_string(value);
-      return status ? variant_result{status, {}}
-                    : variant_result{{}, variant::from(value, result_resource_)};
+      if (status) {
+        return caors::unexpected{status};
+      }
+      return variant::from(value, result_resource_);
     }
     case 't':
       if (input_.consume_text("true")) {
-        return {{}, variant::from(true, result_resource_)};
+        return variant::from(true, result_resource_);
       }
       break;
     case 'f':
       if (input_.consume_text("false")) {
-        return {{}, variant::from(false, result_resource_)};
+        return variant::from(false, result_resource_);
       }
       break;
     case 'n':
       if (input_.consume_text("null")) {
-        return {{}, variant::null(result_resource_)};
+        return variant::null(result_resource_);
       }
       break;
     default:
@@ -361,31 +363,31 @@ private:
       break;
     }
 
-    return {{error_domain::serialization, errc::invalid_argument}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
   }
 
   [[nodiscard]] variant_result parse_object(std::uint32_t depth) {
     if (!input_.consume('{')) {
-      return {{error_domain::serialization, errc::invalid_argument}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
     }
 
     variant::object_type members{variant::object_type::allocator_type{result_resource_}};
     input_.skip_space();
     if (input_.consume('}')) {
-      return {{}, variant::object(std::move(members))};
+      return variant::object(std::move(members));
     }
 
     while (true) {
       core::string name_text;
       error status = input_.parse_string(name_text);
       if (status) {
-        return {status, {}};
+        return caors::unexpected{status};
       }
       core::string_name name{name_text};
 
       input_.skip_space();
       if (!input_.consume(':')) {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
 
       variant_result value = parse_value(depth);
@@ -395,7 +397,7 @@ private:
 
       status = add_object_member(members, name, *std::move(value));
       if (status) {
-        return {status, {}};
+        return caors::unexpected{status};
       }
 
       input_.skip_space();
@@ -404,30 +406,31 @@ private:
       }
 
       if (!input_.consume(',')) {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
 
       input_.skip_space();
       if (input_.consume('}')) {
         if (!options_.allow_trailing_commas) {
-          return {{error_domain::serialization, errc::invalid_argument}, {}};
+          return caors::unexpected{
+              caors::error{error_domain::serialization, errc::invalid_argument}};
         }
         break;
       }
     }
 
-    return {{}, variant::object(std::move(members))};
+    return variant::object(std::move(members));
   }
 
   [[nodiscard]] variant_result parse_array(std::uint32_t depth) {
     if (!input_.consume('[')) {
-      return {{error_domain::serialization, errc::invalid_argument}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
     }
 
     variant::array_type values{variant::array_type::allocator_type{result_resource_}};
     input_.skip_space();
     if (input_.consume(']')) {
-      return {{}, variant::array(std::move(values))};
+      return variant::array(std::move(values));
     }
 
     while (true) {
@@ -443,19 +446,20 @@ private:
       }
 
       if (!input_.consume(',')) {
-        return {{error_domain::serialization, errc::invalid_argument}, {}};
+        return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
       }
 
       input_.skip_space();
       if (input_.consume(']')) {
         if (!options_.allow_trailing_commas) {
-          return {{error_domain::serialization, errc::invalid_argument}, {}};
+          return caors::unexpected{
+              caors::error{error_domain::serialization, errc::invalid_argument}};
         }
         break;
       }
     }
 
-    return {{}, variant::array(std::move(values))};
+    return variant::array(std::move(values));
   }
 
   [[nodiscard]] error add_object_member(variant::object_type& members, core::string_name name,

@@ -25,7 +25,7 @@ TEST_CASE("serialization - json handles nested structs arrays and schema context
 
   const caors::serialization::serialization_text_result json = caors::to_json(actor);
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
+  CHECK(json.value() == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
 }
 
 // 原测试文件：serialization_nested_struct_recursively_deserializes_nested_reflected_structs_test.cpp
@@ -110,12 +110,12 @@ TEST_CASE("serialization - recursively serializes nested reflected structs", "[s
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
 
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"id":7,"stats":{"level":3,"score":12.5}})");
+  CHECK(text.value() == R"({"id":7,"stats":{"level":3,"score":12.5}})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  REQUIRE(value.value.is_object());
-  const caors::meta::variant_member* stats = value.value.find_member(caors::string_name{"stats"});
+  REQUIRE(value->is_object());
+  const caors::meta::variant_member* stats = value->find_member(caors::string_name{"stats"});
   REQUIRE(stats != nullptr);
   REQUIRE(stats->value.is_object());
   const caors::meta::variant_member* level = stats->value.find_member(caors::string_name{"level"});

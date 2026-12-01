@@ -34,10 +34,10 @@ TEST_CASE("serialization - small vector JSON roundtrip preserves container resou
 
   const caors::serialization::serialization_text_result encoded = caors::to_json(source);
   REQUIRE(encoded.succeeded());
-  CHECK(encoded.value == R"({"values":["Ada","Grace"]})");
+  CHECK(encoded.value() == R"({"values":["Ada","Grace"]})");
 
   small_vector_actor decoded{&tracking};
-  REQUIRE(caors::read_json_from(decoded, encoded.value).succeeded());
+  REQUIRE(caors::read_json_from(decoded, encoded.value()).succeeded());
   CHECK(decoded.values.resource() == &tracking);
   REQUIRE(decoded.values.size() == 2);
   CHECK(decoded.values[0] == "Ada");
@@ -59,7 +59,7 @@ TEST_CASE("serialization - small vector MessagePack roundtrip hides storage mode
   REQUIRE(encoded.succeeded());
 
   small_vector_actor decoded{&tracking};
-  REQUIRE(caors::read_messagepack_from(decoded, encoded.value).succeeded());
+  REQUIRE(caors::read_messagepack_from(decoded, encoded.value()).succeeded());
   CHECK(decoded.values.resource() == &tracking);
   REQUIRE(decoded.values.size() == 2);
   CHECK(decoded.values[0] == "inline");

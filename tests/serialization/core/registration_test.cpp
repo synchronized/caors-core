@@ -78,7 +78,7 @@ TEST_CASE("serialization - rejects weak pointer deserialization", "[serializatio
   weak_ptr_actor actor{};
   const caors::error result = caors::read_json_from(actor, R"({"value":7})");
 
-  CHECK(result.failed());
+  REQUIRE(result.failed());
   CHECK(result.domain() == caors::error_domain::serialization);
   CHECK(result.value() == caors::errc::unsupported);
   CHECK(actor.value.expired());
@@ -121,10 +121,10 @@ TEST_CASE("serialization - reports missing serialization metadata", "[serializat
   const caors::serialization::serialization_text_result result =
       caors::serialization::to_text(actor);
 
-  CHECK(result.failed());
+  REQUIRE(result.failed());
   CHECK(result.error().domain() == caors::error_domain::serialization);
   CHECK(result.error().value() == caors::errc::missing_type);
-  CHECK(result->empty());
+  CHECK_THROWS_AS(result.value(), std::bad_variant_access);
 }
 
 // 原测试文件：serialization_registration_error_reports_unsupported_reflected_field_kind_test.cpp
@@ -145,7 +145,7 @@ TEST_CASE("serialization - reports unsupported reflected field kind", "[serializ
   const caors::serialization::serialization_text_result result =
       caors::serialization::to_text(actor);
 
-  CHECK(result.failed());
+  REQUIRE(result.failed());
   CHECK(result.error().domain() == caors::error_domain::serialization);
   CHECK(result.error().value() == caors::errc::unsupported);
 }
@@ -169,7 +169,7 @@ TEST_CASE("serialization - reports unsupported weak pointer fields", "[serializa
   const caors::serialization::serialization_text_result result =
       caors::serialization::to_text(actor);
 
-  CHECK(result.failed());
+  REQUIRE(result.failed());
   CHECK(result.error().domain() == caors::error_domain::serialization);
   CHECK(result.error().value() == caors::errc::unsupported);
 }

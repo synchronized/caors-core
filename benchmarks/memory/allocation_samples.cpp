@@ -30,7 +30,7 @@ void print_allocation_samples() {
         std::cerr << "统计 to_value 分配失败\n";
         std::exit(EXIT_FAILURE);
       }
-      consume_value(result.value);
+      consume_value(result.value());
     }
     print_memory_statistics("serialization.to_value", tracking.statistics(), iterations);
   }
@@ -65,7 +65,7 @@ void print_allocation_samples() {
         (void)caors::set_default_memory_resource(previous);
         std::exit(EXIT_FAILURE);
       }
-      consume_value(result.value);
+      consume_value(result.value());
     }
     (void)caors::set_default_memory_resource(previous);
     print_memory_statistics("serialization.parse_json", tracking.statistics(), iterations);
@@ -82,7 +82,7 @@ void print_allocation_samples() {
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
       const caors::error status =
-          caors::read_messagepack_from(context, target, encoded_actor_messagepack.value);
+          caors::read_messagepack_from(context, target, encoded_actor_messagepack.value());
       if (status.failed()) {
         std::cerr << "统计 read_messagepack_from 分配失败\n";
         std::exit(EXIT_FAILURE);

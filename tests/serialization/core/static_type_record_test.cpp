@@ -62,14 +62,14 @@ TEST_CASE("serialization - static enum data handles unregistered enum values", "
   const caors::serialization::variant_result ref_value =
       caors::serialization::to_variant(caors::any_ref::from(color));
   REQUIRE(ref_value.succeeded());
-  REQUIRE(ref_value.value.try_as_u64() != nullptr);
-  CHECK(ref_value.value.as_u64() == 2U);
+  REQUIRE(ref_value->try_as_u64() != nullptr);
+  CHECK(ref_value->as_u64() == 2U);
 
   const caors::serialization::variant_result owned_value =
       caors::serialization::to_variant(caors::any::from(color));
   REQUIRE(owned_value.succeeded());
-  REQUIRE(owned_value.value.try_as_u64() != nullptr);
-  CHECK(owned_value.value.as_u64() == 2U);
+  REQUIRE(owned_value->try_as_u64() != nullptr);
+  CHECK(owned_value->as_u64() == 2U);
 
   require_serializable_property_type<static_enum_actor>(
       "caors.test.serialization.static_enum_actor", "colors", &static_enum_actor::colors);
@@ -77,7 +77,7 @@ TEST_CASE("serialization - static enum data handles unregistered enum values", "
   const static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
   const caors::serialization::serialization_text_result text = caors::to_json(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"colors":[2,1]})");
+  CHECK(text.value() == R"({"colors":[2,1]})");
 
   static_enum_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"colors":[1,2]})");

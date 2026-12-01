@@ -62,7 +62,7 @@ TEST_CASE("serialization - serializes empty object refs as null", "[serializatio
   const caors::serialization::serialization_text_result json = caors::to_json(actor);
 
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"owner":null})");
+  CHECK(json.value() == R"({"owner":null})");
 }
 
 // 原测试文件：serialization_object_ref_basic_serialization_serializes_object_refs_as_inline_values_test.cpp
@@ -81,5 +81,5 @@ TEST_CASE("serialization - serializes object refs as inline values", "[serializa
   const caors::serialization::serialization_text_result json = caors::to_json(actor);
 
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"owner":{"value":42}})");
+  CHECK(json.value() == R"({"owner":{"value":42}})");
 }

@@ -59,26 +59,26 @@ bool is_polymorphic_envelope(const variant& source,
 result<type_guid> read_polymorphic_type_guid(const variant& envelope,
                                              const serialization::context& context) {
   if (!envelope.is_object()) {
-    return {{error_domain::serialization, errc::invalid_argument}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
   }
 
   const meta::variant_member* type_member = envelope.find_member(polymorphic_type_field(context));
   if (type_member == nullptr || !type_member->value.is_string()) {
-    return {{error_domain::serialization, errc::not_found}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
   }
 
   const string& text = type_member->value.as_string();
   const std::optional<guid> parsed = guid::parse(std::string_view{text.data(), text.size()});
   if (!parsed.has_value()) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
   type_guid result{*parsed};
   if (!result) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
-  return {{}, result};
+  return result;
 }
 
 const variant* read_polymorphic_value(const variant& envelope,
@@ -91,12 +91,12 @@ const variant* read_polymorphic_value(const variant& envelope,
 result<meta::type> resolve_polymorphic_meta_type(type_id declared_base, const variant& envelope,
                                                  const serialization::context& context) {
   if (!declared_base || !envelope.is_object()) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
   result<type_guid> guid = read_polymorphic_type_guid(envelope, context);
   if (guid.failed()) {
-    return {guid.error(), {}};
+    return caors::unexpected{guid.error()};
   }
 
   return resolve_polymorphic_meta_type(context, declared_base, *guid);
@@ -105,26 +105,26 @@ result<meta::type> resolve_polymorphic_meta_type(type_id declared_base, const va
 result<meta::type> resolve_polymorphic_meta_type(const serialization::context& context,
                                                  type_id declared_base, type_guid dynamic_guid) {
   if (!declared_base || !dynamic_guid) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
   const meta::type dynamic_type = meta::find(context.effective_type_context(), dynamic_guid);
   if (!dynamic_type) {
-    return {{error_domain::serialization, errc::missing_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::missing_type}};
   }
 
   if (!meta::is_a(context.effective_type_context(), dynamic_type.id(), declared_base)) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
-  return {{}, dynamic_type};
+  return dynamic_type;
 }
 
 variant_result make_polymorphic_envelope(type_guid guid, core::string_name type_name,
                                          variant stored_value,
                                          const serialization::context& context) {
   if (!guid) {
-    return {{error_domain::serialization, errc::invalid_type}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
   }
 
   variant::object_type members;
@@ -147,7 +147,7 @@ variant_result make_polymorphic_envelope(type_guid guid, core::string_name type_
       std::move(stored_value),
   });
 
-  return {{}, variant::object(std::move(members))};
+  return variant::object(std::move(members));
 }
 
 variant_result make_polymorphic_envelope(const meta::type& dynamic_type, variant stored_value,

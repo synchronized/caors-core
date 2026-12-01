@@ -50,7 +50,7 @@ TEST_CASE("serialization - object pointer resolver failures are reported", "[ser
   const caors::serialization::serialization_text_result missing_resolver =
       caors::serialization::to_text(actor);
   CHECK(missing_resolver.failed());
-  CHECK(missing_resolver.status.value() == caors::errc::invalid_argument);
+  CHECK(missing_resolver.error().value() == caors::errc::invalid_argument);
 
   object_ptr_resolver_data resolver_data{caors::object_id{99}, nullptr};
   const auto resolver = make_test_object_ref_resolver(resolver_data);
@@ -109,17 +109,17 @@ TEST_CASE("serialization - serializes object pointers through resolver", "[seria
   const caors::serialization::serialization_text_result text =
       caors::serialization::to_text(context, actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"target":77})");
+  CHECK(text.value() == R"({"target":77})");
 
   const caors::serialization::variant_result value = caors::to_value(context, actor);
   REQUIRE(value.succeeded());
   const caors::meta::variant_member* target_member =
-      value.value.find_member(caors::string_name{"target"});
+      value->find_member(caors::string_name{"target"});
   REQUIRE(target_member != nullptr);
   CHECK(target_member->value.is_u64());
   CHECK(target_member->value.as_u64() == 77);
 
   const caors::serialization::serialization_text_result json = caors::to_json(context, actor);
   REQUIRE(json.succeeded());
-  CHECK(json.value == R"({"target":77})");
+  CHECK(json.value() == R"({"target":77})");
 }

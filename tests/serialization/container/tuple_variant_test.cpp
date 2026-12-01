@@ -85,7 +85,7 @@ TEST_CASE("serialization - roundtrips std pair fields", "[serialization]") {
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"entry":[7,"seven"]})");
+  CHECK(text.value() == R"({"entry":[7,"seven"]})");
 
   pair_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"entry":[9,"nine"]})");
@@ -96,7 +96,7 @@ TEST_CASE("serialization - roundtrips std pair fields", "[serialization]") {
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* entry = value.value.find_member(caors::string_name{"entry"});
+  const caors::meta::variant_member* entry = value->find_member(caors::string_name{"entry"});
   REQUIRE(entry != nullptr);
   REQUIRE(entry->value.is_array());
   REQUIRE(entry->value.as_array().size() == 2);
@@ -118,7 +118,7 @@ TEST_CASE("serialization - roundtrips std tuple fields", "[serialization]") {
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"entry":[7,"seven",1.5]})");
+  CHECK(text.value() == R"({"entry":[7,"seven",1.5]})");
 
   tuple_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"entry":[9,"nine",2.5]})");
@@ -130,7 +130,7 @@ TEST_CASE("serialization - roundtrips std tuple fields", "[serialization]") {
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* entry = value.value.find_member(caors::string_name{"entry"});
+  const caors::meta::variant_member* entry = value->find_member(caors::string_name{"entry"});
   REQUIRE(entry != nullptr);
   REQUIRE(entry->value.is_array());
   REQUIRE(entry->value.as_array().size() == 3);
@@ -154,7 +154,7 @@ TEST_CASE("serialization - roundtrips std variant fields", "[serialization]") {
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"entry":[1,"seven"]})");
+  CHECK(text.value() == R"({"entry":[1,"seven"]})");
 
   variant_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"entry":[2,2.5]})");
@@ -165,7 +165,7 @@ TEST_CASE("serialization - roundtrips std variant fields", "[serialization]") {
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* entry = value.value.find_member(caors::string_name{"entry"});
+  const caors::meta::variant_member* entry = value->find_member(caors::string_name{"entry"});
   REQUIRE(entry != nullptr);
   REQUIRE(entry->value.is_array());
   REQUIRE(entry->value.as_array().size() == 2);

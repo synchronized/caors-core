@@ -70,7 +70,7 @@ template <> struct codec_traits<caors::tests::serialization::policy_custom_codec
   }
 
   [[nodiscard]] static caors::serialization::variant_result make_value(const value_type& value) {
-    return {{}, caors::variant::from(static_cast<std::int64_t>(value.value + 100))};
+    return caors::variant::from(static_cast<std::int64_t>(value.value + 100));
   }
 };
 
@@ -107,7 +107,7 @@ template <> struct codec_traits<caors::tests::serialization::static_codec_value>
   }
 
   [[nodiscard]] static caors::serialization::variant_result make_value(const value_type& value) {
-    return {{}, caors::variant::from(static_cast<std::int64_t>(value.value + 200))};
+    return caors::variant::from(static_cast<std::int64_t>(value.value + 200));
   }
 };
 

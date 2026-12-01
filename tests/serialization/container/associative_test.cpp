@@ -53,7 +53,7 @@ TEST_CASE("serialization - deserializes hash map fields from pair arrays", "[ser
   REQUIRE(parsed.succeeded());
 
   map_actor actor{};
-  const caors::error result = caors::read_value_from(actor, parsed.value);
+  const caors::error result = caors::read_value_from(actor, parsed.value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.labels.size() == 1);
@@ -107,7 +107,7 @@ TEST_CASE("serialization - generic associative traits work without type registra
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"labels":[[6,"six"]]})");
+  CHECK(text.value() == R"({"labels":[[6,"six"]]})");
 
   caors::variant::dictionary_type entries;
   entries.push_back(caors::meta::variant_entry{
@@ -177,7 +177,7 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"labels":[[1,"one"],[2,"two"]]})");
+  CHECK(text.value() == R"({"labels":[[1,"one"],[2,"two"]]})");
 
   ordered_map_actor decoded{};
   const caors::error result =
@@ -205,7 +205,7 @@ TEST_CASE("serialization - roundtrips std set fields", "[serialization]") {
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"ids":[1,3]})");
+  CHECK(text.value() == R"({"ids":[1,3]})");
 
   ordered_set_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"ids":[2,4]})");
@@ -231,11 +231,11 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"labels":[[7,"seven"]]})");
+  CHECK(text.value() == R"({"labels":[[7,"seven"]]})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* labels = value.value.find_member(caors::string_name{"labels"});
+  const caors::meta::variant_member* labels = value->find_member(caors::string_name{"labels"});
   REQUIRE(labels != nullptr);
   REQUIRE(labels->value.is_dictionary());
   REQUIRE(labels->value.as_dictionary().size() == 1);
@@ -258,11 +258,11 @@ TEST_CASE("serialization - serializes hash set fields as arrays", "[serializatio
 
   const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
   REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"ids":[7]})");
+  CHECK(text.value() == R"({"ids":[7]})");
 
   const caors::serialization::variant_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* ids = value.value.find_member(caors::string_name{"ids"});
+  const caors::meta::variant_member* ids = value->find_member(caors::string_name{"ids"});
   REQUIRE(ids != nullptr);
   REQUIRE(ids->value.is_array());
   REQUIRE(ids->value.as_array().size() == 1);

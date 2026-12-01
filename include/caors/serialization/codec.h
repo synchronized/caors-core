@@ -157,7 +157,7 @@ template <> struct codec_traits<string> {
   }
 
   [[nodiscard]] static variant_result make_value(const string& value) {
-    return {{}, variant::from(value)};
+    return variant::from(value);
   }
 };
 
@@ -176,7 +176,7 @@ template <> struct codec_traits<std::string> {
   }
 
   [[nodiscard]] static variant_result make_value(const std::string& value) {
-    return {{}, variant::from(value)};
+    return variant::from(value);
   }
 };
 
@@ -191,7 +191,7 @@ template <> struct codec_traits<std::string_view> {
   }
 
   [[nodiscard]] static variant_result make_value(std::string_view value) {
-    return {{}, variant::from(value)};
+    return variant::from(value);
   }
 };
 
@@ -210,7 +210,7 @@ template <> struct codec_traits<guid> {
   }
 
   [[nodiscard]] static variant_result make_value(guid value) {
-    return {{}, variant::from(value.string())};
+    return variant::from(value.string());
   }
 };
 
@@ -229,7 +229,7 @@ template <> struct codec_traits<type_guid> {
   }
 
   [[nodiscard]] static variant_result make_value(type_guid value) {
-    return {{}, variant::from(value.value.string())};
+    return variant::from(value.value.string());
   }
 };
 
@@ -248,7 +248,7 @@ template <> struct codec_traits<std::filesystem::path> {
   }
 
   [[nodiscard]] static variant_result make_value(const std::filesystem::path& value) {
-    return {{}, variant::from(value.generic_string())};
+    return variant::from(value.generic_string());
   }
 };
 
@@ -266,7 +266,7 @@ template <typename Duration> struct chrono_duration_codec_traits {
   }
 
   [[nodiscard]] static variant_result make_value(const Duration& value) {
-    return {{}, variant::from(static_cast<std::int64_t>(value.count()))};
+    return variant::from(static_cast<std::int64_t>(value.count()));
   }
 };
 
@@ -307,7 +307,7 @@ template <> struct codec_traits<std::chrono::system_clock::time_point> {
   make_value(const std::chrono::system_clock::time_point& value) {
     const auto milliseconds =
         std::chrono::duration_cast<std::chrono::milliseconds>(value.time_since_epoch());
-    return {{}, variant::from(static_cast<std::int64_t>(milliseconds.count()))};
+    return variant::from(static_cast<std::int64_t>(milliseconds.count()));
   }
 };
 
@@ -447,7 +447,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                               const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {{error_domain::serialization, errc::invalid_type}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
     }
 
     return Codec::make_value(context, *stored);
@@ -457,7 +457,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   make_value_ref_with_context(const serialization::context& context, const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {{error_domain::serialization, errc::invalid_type}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
     }
 
     return Codec::make_value(context, *stored);
@@ -467,7 +467,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                                  const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {{error_domain::serialization, errc::invalid_type}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
     }
 
     return Codec::make_value(*stored);
@@ -477,7 +477,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
                                                                      const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
-      return {{error_domain::serialization, errc::invalid_type}, {}};
+      return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_type}};
     }
 
     return Codec::make_value(*stored);

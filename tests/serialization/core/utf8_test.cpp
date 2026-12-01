@@ -114,17 +114,9 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
   REQUIRE(value.push_back(caors::variant::from(std::string_view{"prefix"})));
   REQUIRE(value.push_back(caors::variant::from(std::string_view{"\x80"})));
   caors::tracking_resource resource;
-  caors::tracking_resource baseline;
-  {
-    // MSVC 调试迭代器会为空 vector 分配代理，按同配置的空缓冲区对账。
-    const auto empty = make_byte_buffer(&baseline);
-    const auto encoded = encode_messagepack(value, &resource);
-    REQUIRE(encoded.failed());
-    CHECK(encoded.value.empty());
-    CHECK(encoded.value.capacity() == empty.capacity());
-    CHECK(encoded.value.get_allocator().resource() == &resource);
-    CHECK(resource.statistics().peak_bytes_in_use > baseline.statistics().peak_bytes_in_use);
-    CHECK(resource.statistics().bytes_in_use == baseline.statistics().bytes_in_use);
-  }
+  const auto encoded = encode_messagepack(value, &resource);
+  REQUIRE(encoded.failed());
+  CHECK(encoded.error().value() == caors::errc::invalid_argument);
+  CHECK(resource.statistics().peak_bytes_in_use > 0);
   CHECK(resource.statistics().bytes_in_use == 0);
 }

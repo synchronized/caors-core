@@ -42,7 +42,7 @@ TEST_CASE("serialization - roundtrips object pointer graphs through persistent g
   const std::string expected_json = "{\"primary\":\"" + primary_guid_text + "\",\"secondary\":\"" +
                                     secondary_guid_text + "\",\"related\":[\"" +
                                     secondary_guid_text + "\",null,\"" + primary_guid_text + "\"]}";
-  CHECK(std::string_view{json.value.data(), json.value.size()} == std::string_view{expected_json});
+  CHECK(std::string_view{json->data(), json->size()} == std::string_view{expected_json});
 
   object_ptr_graph_actor decoded{};
   const caors::error result = caors::read_json_from(context, decoded, expected_json);
@@ -57,7 +57,7 @@ TEST_CASE("serialization - roundtrips object pointer graphs through persistent g
   REQUIRE(targets.erase(secondary_guid) == 1);
 
   object_ptr_graph_actor missing{};
-  const caors::error missing_result = caors::read_json_from(context, missing, json.value);
+  const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
   CHECK(missing_result.value() == caors::errc::not_found);
 }
@@ -93,7 +93,7 @@ TEST_CASE("serialization - roundtrips object pointer graphs through runtime ids"
   const caors::serialization::serialization_text_result json = caors::to_json(context, graph);
   REQUIRE(json.succeeded());
   constexpr std::string_view expected_json = R"({"primary":17,"secondary":29,"related":[17,29,17,0]})";
-  CHECK(std::string_view{json.value.data(), json.value.size()} == std::string_view{expected_json});
+  CHECK(std::string_view{json->data(), json->size()} == std::string_view{expected_json});
 
   object_ptr_graph_actor decoded{};
   const caors::error result = caors::read_json_from(context, decoded, expected_json);
@@ -109,7 +109,7 @@ TEST_CASE("serialization - roundtrips object pointer graphs through runtime ids"
   REQUIRE(targets.erase(secondary_id) == 1);
 
   object_ptr_graph_actor missing{};
-  const caors::error missing_result = caors::read_json_from(context, missing, json.value);
+  const caors::error missing_result = caors::read_json_from(context, missing, json.value());
   CHECK(missing_result.failed());
   CHECK(missing_result.value() == caors::errc::not_found);
 }

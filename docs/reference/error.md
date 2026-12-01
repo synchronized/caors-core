@@ -3,8 +3,7 @@
 
 # Error
 
-本文档说明 CAORS 的统一错误模型。当前错误层目标是为 io、meta、object、resources 和
-serialization 等模块提供一致的跨模块错误表达。
+本文档说明 CAORS 的错误状态和结果类型。Meta、Serialization 和平台加载接口使用通用错误，显式原生身份登记使用独立的错误枚举。
 
 ## 设计目标
 
@@ -17,13 +16,7 @@ serialization 等模块提供一致的跨模块错误表达。
 - 用 `caors::result<void>` 表达需要统一 `result` 流程但没有返回值的结果。
 - 让 `caors::errc` 可以转换为 `std::error_code`，方便接入标准库生态。
 
-当前不会包含：
-
-- 动态错误消息。
-- 调用栈或诊断上下文。
-- 需要抛异常的返回值封装。
-
-这些能力可以在序列化和跨模块 API 稳定后再评估。
+详细诊断由调用层单独保存。
 
 ## 核心概念
 
@@ -88,19 +81,9 @@ caors::error status = caors::registration::type_<enemy>("game.actor").commit();
 表示调用方已取消请求：
 
 ```cpp
-auto result = request.result();
-if (result.error().value() == caors::errc::pending) {
+caors::error status = request.result();
+if (status.value() == caors::errc::pending) {
   // 稍后再查询。
-}
-```
-
-依赖图、预加载、打包等需要拓扑顺序的流程可以用 `errc::cycle_detected`
-表示发现循环依赖：
-
-```cpp
-auto plan = database.plan_preload<texture>(texture_id);
-if (plan.error().value() == caors::errc::cycle_detected) {
-  // plan.cycle 保存一个闭合依赖路径。
 }
 ```
 
@@ -112,7 +95,7 @@ caors::serialization::context context{};
 context.config.limits.max_depth = 8;
 
 auto result = caors::to_json(context, node);
-if (result.error().value() == caors::errc::recursion_limit) {
+if (result.failed() && result.error().value() == caors::errc::recursion_limit) {
   // 检查是否存在自环、父指针或过深嵌套。
 }
 ```
@@ -140,34 +123,25 @@ return caors::rethrow_as(status,
 
 ### result
 
-需要同时返回错误状态和值的 API 可以使用 `caors::result<T>`：
+通过 `<caors/base/result.h>` 或 `<caors/result.h>` 使用 `caors::result<T, E>`。结果只构造成功值或错误中的一个。默认错误类型为 `caors::error`，也可以直接使用模块自己的枚举或对象。错误值无需可转换为 bool；分支由构造方式决定。
 
 ```cpp
-caors::result<caors::string> result = caors::ok(caors::string{"text"});
+enum class parse_error { missing, invalid };
 
-if (result.has_value()) {
-  caors::string text = *result;
+caors::result<int, parse_error> read_count(bool present) {
+  if (!present) {
+    return caors::unexpected{parse_error::missing};
+  }
+  return 42;
 }
 ```
 
-失败结果可以用 `fail<T>()` 构造，避免调用点手写 `{status, value}` 聚合初始化：
+- `has_value()`、`succeeded()` 和布尔转换检查成功分支。先检查 `failed()` 再用 `error()` 取回错误。
+- `value()` 检查分支，失败时抛出 `std::bad_variant_access`。禁用异常的标准库会终止程序。`*` 和 `->` 要求成功。
+- `value_or(fallback)` 在失败时返回备用值，对右值结果可以移出成功值。构造、复制和移动期间，值或错误抛出的异常直接传给调用方。
+- `std::in_place` 支持原地构造不可移动的值。T 可以没有默认构造函数；T 和 E 均不可为引用。跨分支赋值要求值或错误至少一方可无异常移动构造，以便在另一方构造失败时保留原分支。
 
-```cpp
-caors::result<caors::string> result =
-    caors::fail<caors::string>(
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_type});
-```
-
-`result<T>` 提供接近 `expected<T, error>` 的访问方式：
-
-- `has_value()` / `operator bool()`：是否成功并拥有可用值。
-- `error()`：失败状态，返回 `caors::error`。
-- `operator*` / `operator->`：访问结果值。
-- `value_or(fallback)`：失败时返回备用值。
-
-`result<T>` 目前仍保留 `status` 和 `value` 聚合字段，方便内部和历史调用点逐步迁移。新代码优先使用
-上面的访问器，避免继续扩散字段名依赖。布尔上下文中 `true` 表示成功且有可用值，
-这和 `caors::error` 的布尔语义相反：`error` 的 `true` 表示失败。
+旧调用方请将成功返回 `{{}, value}` 改为 `return value;`，失败返回 `{status, {}}` 改为 `return caors::unexpected{status};`。读旧 `.status` 字段的代码应先检查分支；成功时用 `value()` 或解引用，失败时用 `error()`。原有 `ok` 和 `fail<T>` 工厂继续可用。跨动态库传递结果的宿主和模块需要一起重编译。
 
 ### result<void>
 
@@ -186,8 +160,7 @@ if (!status) {
 
 ## 后续方向
 
-- 新模块和新的公共注册入口优先返回或暴露统一 `caors::error`。
-- `result<T>` 后续可继续评估是否隐藏聚合字段、增加 `and_then` / `transform` 等组合操作。
+- 模块可用独立错误类型表达本域失败，通过 `result<T, E>` 跨调用层传递。
 - 需要详细诊断的工具链 API 可以在 `error` 之外增加诊断对象，避免让底层热路径默认承担分配成本。
 
 ## 相关入口

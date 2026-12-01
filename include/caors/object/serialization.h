@@ -81,7 +81,7 @@ read_persistent_object_ref(std::string_view encoded_guid, type_id type, error& s
       variant::from(value.type().value()),
   });
 
-  return {{}, variant::object(std::move(members))};
+  return variant::object(std::move(members));
 }
 
 [[nodiscard]] inline error write_object_handle(serialization::writer& writer,
@@ -171,24 +171,24 @@ template <typename T>
 make_object_ptr_value(const serialization::context& context, const objects::ptr<T>& value) {
   const serialization::external_ref_resolver_ops* resolver = context.effective_external_ref_resolver();
   if (resolver == nullptr || !resolver->can_encode()) {
-    return {{error_domain::serialization, errc::invalid_argument}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::invalid_argument}};
   }
 
   serialization::external_ref ref{};
   if (!resolver->encode_ref(value.get(), object_declared_type_id<T>(context), ref)) {
-    return {{error_domain::serialization, errc::not_found}, {}};
+    return caors::unexpected{caors::error{error_domain::serialization, errc::not_found}};
   }
 
   if (ref.identity == serialization::external_ref_identity::guid) {
     if (!ref.id) {
-      return {{}, variant::null()};
+      return variant::null();
     }
 
     const std::string text = ref.id.string();
-    return {{}, variant::from(std::string_view{text.data(), text.size()})};
+    return variant::from(std::string_view{text.data(), text.size()});
   }
 
-  return {{}, variant::from(ref.integer_id)};
+  return variant::from(ref.integer_id);
 }
 
 template <typename T>
