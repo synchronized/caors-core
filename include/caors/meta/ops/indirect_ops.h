@@ -5,9 +5,9 @@
 #define CAORS_META_OPS_INDIRECT_OPS_H_
 
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/type.h"
 #include "caors/meta/type_id.h"
-#include "caors/traits/wrapper.h"
 
 namespace caors::meta {
 
@@ -25,7 +25,7 @@ struct indirect_ops {
   using emplace_value_fn = bool (*)(void*, void*);
   using set_value_fn = bool (*)(void*, void*) noexcept;
   using set_value_with_context_fn = bool (*)(void*, void*,
-                                             const traits::wrapper_set_context&) noexcept;
+                                             const cap::wrapper_set_context&) noexcept;
 
   const_value_fn value = nullptr;
   mutable_value_fn mutable_value = nullptr;

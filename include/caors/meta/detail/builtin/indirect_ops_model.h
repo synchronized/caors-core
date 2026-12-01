@@ -5,9 +5,9 @@
 #define CAORS_META_DETAIL_BUILTIN_INDIRECT_OPS_MODEL_H_
 
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
-#include "caors/traits/wrapper.h"
 
 #include <type_traits>
 #include <typeinfo>
@@ -112,7 +112,7 @@ template <typename T> struct raw_pointer_ops_model {
 
 template <typename Wrapper> struct wrapper_ops_model {
   using type = std::remove_cv_t<std::remove_reference_t<Wrapper>>;
-  using value_type = std::remove_cv_t<typename traits::wrapper_traits<type>::wrapped_type>;
+  using value_type = std::remove_cv_t<typename cap::wrapper_traits<type>::wrapped_type>;
 
   [[nodiscard]] static meta::type get_value_type() noexcept {
     return make_type_view(static_type_id<value_type>(), static_type_record_ptr_of<value_type>());
@@ -123,7 +123,7 @@ template <typename Wrapper> struct wrapper_ops_model {
       return nullptr;
     }
 
-    return traits::wrapper_access<type>::value(*static_cast<const type*>(storage));
+    return cap::wrapper_access<type>::value(*static_cast<const type*>(storage));
   }
 
   [[nodiscard]] static void* mutable_value(void* storage) noexcept {
@@ -131,7 +131,7 @@ template <typename Wrapper> struct wrapper_ops_model {
       return nullptr;
     }
 
-    return traits::wrapper_access<type>::mutable_value(*static_cast<type*>(storage));
+    return cap::wrapper_access<type>::mutable_value(*static_cast<type*>(storage));
   }
 
   [[nodiscard]] static bool has_value(const void* storage) noexcept {
@@ -139,7 +139,7 @@ template <typename Wrapper> struct wrapper_ops_model {
       return false;
     }
 
-    return traits::wrapper_access<type>::has_value(*static_cast<const type*>(storage));
+    return cap::wrapper_access<type>::has_value(*static_cast<const type*>(storage));
   }
 
   [[nodiscard]] static type_id dynamic_type(const void* storage) noexcept {
@@ -186,7 +186,7 @@ template <typename Wrapper> struct wrapper_ops_model {
       return false;
     }
 
-    return traits::wrapper_access<type>::reset(*static_cast<type*>(storage));
+    return cap::wrapper_access<type>::reset(*static_cast<type*>(storage));
   }
 
   static bool ensure_value(void* storage, memory::memory_resource* resource) {
@@ -195,13 +195,13 @@ template <typename Wrapper> struct wrapper_ops_model {
     }
 
     if constexpr (requires(type& source, memory::memory_resource* value_resource) {
-                    traits::wrapper_access<type>::ensure_value(source, value_resource);
+                    cap::wrapper_access<type>::ensure_value(source, value_resource);
                   }) {
-      return traits::wrapper_access<type>::ensure_value(*static_cast<type*>(storage), resource);
+      return cap::wrapper_access<type>::ensure_value(*static_cast<type*>(storage), resource);
     } else if constexpr (requires(type& source) {
-                           traits::wrapper_access<type>::ensure_value(source);
+                           cap::wrapper_access<type>::ensure_value(source);
                          }) {
-      return traits::wrapper_access<type>::ensure_value(*static_cast<type*>(storage));
+      return cap::wrapper_access<type>::ensure_value(*static_cast<type*>(storage));
     } else {
       return false;
     }
@@ -213,10 +213,10 @@ template <typename Wrapper> struct wrapper_ops_model {
     }
 
     if constexpr (requires(type& source, value_type* stored) {
-                    traits::wrapper_access<type>::set_value(source, stored);
+                    cap::wrapper_access<type>::set_value(source, stored);
                   }) {
-      return traits::wrapper_access<type>::set_value(*static_cast<type*>(storage),
-                                                     static_cast<value_type*>(object));
+      return cap::wrapper_access<type>::set_value(*static_cast<type*>(storage),
+                                                  static_cast<value_type*>(object));
     } else {
       return false;
     }
@@ -228,27 +228,27 @@ template <typename Wrapper> struct wrapper_ops_model {
     }
 
     if constexpr (requires(type& source, value_type* stored) {
-                    traits::wrapper_access<type>::emplace_value(source, stored);
+                    cap::wrapper_access<type>::emplace_value(source, stored);
                   }) {
-      return traits::wrapper_access<type>::emplace_value(*static_cast<type*>(storage),
-                                                         static_cast<value_type*>(object));
+      return cap::wrapper_access<type>::emplace_value(*static_cast<type*>(storage),
+                                                      static_cast<value_type*>(object));
     } else {
       return false;
     }
   }
 
   static bool set_value_with_context(void* storage, void* object,
-                                     const traits::wrapper_set_context& context) noexcept {
+                                     const cap::wrapper_set_context& context) noexcept {
     if (storage == nullptr || object == nullptr) {
       return false;
     }
 
     if constexpr (requires(type& source, value_type* stored,
-                           const traits::wrapper_set_context& set_context) {
-                    traits::wrapper_access<type>::set_value(source, stored, set_context);
+                           const cap::wrapper_set_context& set_context) {
+                    cap::wrapper_access<type>::set_value(source, stored, set_context);
                   }) {
-      return traits::wrapper_access<type>::set_value(*static_cast<type*>(storage),
-                                                     static_cast<value_type*>(object), context);
+      return cap::wrapper_access<type>::set_value(*static_cast<type*>(storage),
+                                                  static_cast<value_type*>(object), context);
     } else {
       return false;
     }
@@ -256,8 +256,7 @@ template <typename Wrapper> struct wrapper_ops_model {
 
   [[nodiscard]] static indirect_ops make() {
     indirect_ops result{};
-    if constexpr (traits::wrapper_traits<type>::semantics !=
-                  traits::wrapper_semantics::unsupported) {
+    if constexpr (cap::wrapper_traits<type>::semantics != cap::wrapper_semantics::unsupported) {
       result.value = &value;
       result.mutable_value = &mutable_value;
       result.dynamic_type = &dynamic_type;
@@ -267,7 +266,7 @@ template <typename Wrapper> struct wrapper_ops_model {
       result.reset = &reset;
       result.ensure_value = &ensure_value;
       if constexpr (requires(type& source, value_type* stored) {
-                      traits::wrapper_access<type>::emplace_value(source, stored);
+                      cap::wrapper_access<type>::emplace_value(source, stored);
                     }) {
         result.emplace_value = &emplace_value;
       }
@@ -289,7 +288,7 @@ template <typename T> struct indirect_ops_model {
     if constexpr (std::is_pointer_v<type>) {
       using value_type = std::remove_pointer_t<type>;
       return raw_pointer_ops_model<value_type>::value_ops;
-    } else if constexpr (traits::wrapper_traits<type>::is_wrapper) {
+    } else if constexpr (cap::wrapper_traits<type>::is_wrapper) {
       return wrapper_ops_model<type>::value_ops;
     } else {
       return {};
@@ -303,7 +302,7 @@ template <typename T> [[nodiscard]] const indirect_ops* indirect_ops_ptr_of() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (std::is_pointer_v<type>) {
     return indirect_ops_model<type>::value.valid() ? &indirect_ops_model<type>::value : nullptr;
-  } else if constexpr (traits::wrapper_traits<type>::is_wrapper) {
+  } else if constexpr (cap::wrapper_traits<type>::is_wrapper) {
     static const indirect_ops ops = wrapper_ops_model<type>::make();
     return ops.get_value_type != nullptr ? &ops : nullptr;
   } else {

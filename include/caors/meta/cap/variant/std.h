@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_ADAPTERS_STL_VARIANT_TRAITS_H_
-#define CAORS_ADAPTERS_STL_VARIANT_TRAITS_H_
+#ifndef CAORS_META_CAP_VARIANT_STD_H_
+#define CAORS_META_CAP_VARIANT_STD_H_
 
 #include "caors/memory/resource.h"
-#include "caors/traits/container.h"
+#include "caors/meta/cap/variant/traits.h"
 
 #include <cstddef>
 #include <string_view>
 #include <type_traits>
 #include <variant>
 
-namespace caors::traits {
+namespace caors::meta::cap {
 /** @brief `std::variant` 的 variant-like 反射适配。 */
 template <typename... Types> struct variant_traits<std::variant<Types...>> {
   static constexpr bool is_variant = true;
@@ -93,6 +93,6 @@ template <typename... Types> struct variant_traits<std::variant<Types...>> {
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 #endif

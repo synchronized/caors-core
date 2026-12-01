@@ -5,7 +5,13 @@
 #define CAORS_META_DETAIL_STATIC_TYPE_NAME_H_
 
 #include "caors/core/string_name.h"
-#include "caors/traits/container.h"
+#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/pair/traits.h"
+#include "caors/meta/cap/sequence/traits.h"
+#include "caors/meta/cap/set/traits.h"
+#include "caors/meta/cap/tuple/traits.h"
+#include "caors/meta/cap/variant/traits.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/traits/type_identity.h"
 
 #include <cstddef>
@@ -19,9 +25,9 @@ template <typename T> [[nodiscard]] std::string static_type_name_text();
 
 template <typename T> [[nodiscard]] std::string sequence_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using element_type = typename traits::sequence_traits<type>::element_type;
+  using element_type = typename cap::sequence_traits<type>::element_type;
 
-  std::string text{traits::sequence_traits<type>::type_name_prefix()};
+  std::string text{cap::sequence_traits<type>::type_name_prefix()};
   std::string element = static_type_name_text<element_type>();
   if (text.empty() || element.empty()) {
     return {};
@@ -29,12 +35,12 @@ template <typename T> [[nodiscard]] std::string sequence_type_name_text() {
 
   text += "<";
   text += element;
-  if constexpr (requires { traits::sequence_traits<type>::fixed_size; }) {
+  if constexpr (requires { cap::sequence_traits<type>::fixed_size; }) {
     text += ",";
-    text += std::to_string(traits::sequence_traits<type>::fixed_size);
-  } else if constexpr (requires { traits::sequence_traits<type>::inline_capacity; }) {
+    text += std::to_string(cap::sequence_traits<type>::fixed_size);
+  } else if constexpr (requires { cap::sequence_traits<type>::inline_capacity; }) {
     text += ",";
-    text += std::to_string(traits::sequence_traits<type>::inline_capacity);
+    text += std::to_string(cap::sequence_traits<type>::inline_capacity);
   }
   text += ">";
   return text;
@@ -42,9 +48,9 @@ template <typename T> [[nodiscard]] std::string sequence_type_name_text() {
 
 template <typename T> [[nodiscard]] std::string set_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using element_type = typename traits::set_traits<type>::element_type;
+  using element_type = typename cap::set_traits<type>::element_type;
 
-  std::string text{traits::set_traits<type>::type_name_prefix()};
+  std::string text{cap::set_traits<type>::type_name_prefix()};
   std::string element = static_type_name_text<element_type>();
   if (text.empty() || element.empty()) {
     return {};
@@ -58,10 +64,10 @@ template <typename T> [[nodiscard]] std::string set_type_name_text() {
 
 template <typename T> [[nodiscard]] std::string associative_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using key_type = typename traits::associative_traits<type>::key_type;
-  using mapped_type = typename traits::associative_traits<type>::mapped_type;
+  using key_type = typename cap::map_traits<type>::key_type;
+  using mapped_type = typename cap::map_traits<type>::mapped_type;
 
-  std::string text{traits::associative_traits<type>::type_name_prefix()};
+  std::string text{cap::map_traits<type>::type_name_prefix()};
   std::string key = static_type_name_text<key_type>();
   std::string mapped = static_type_name_text<mapped_type>();
   if (text.empty() || key.empty() || mapped.empty()) {
@@ -78,10 +84,10 @@ template <typename T> [[nodiscard]] std::string associative_type_name_text() {
 
 template <typename T> [[nodiscard]] std::string pair_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using first_type = typename traits::pair_traits<type>::first_type;
-  using second_type = typename traits::pair_traits<type>::second_type;
+  using first_type = typename cap::pair_traits<type>::first_type;
+  using second_type = typename cap::pair_traits<type>::second_type;
 
-  std::string text{traits::pair_traits<type>::type_name_prefix()};
+  std::string text{cap::pair_traits<type>::type_name_prefix()};
   std::string first = static_type_name_text<first_type>();
   std::string second = static_type_name_text<second_type>();
   if (text.empty() || first.empty() || second.empty()) {
@@ -103,7 +109,7 @@ template <typename Tuple, std::size_t... Indices>
   bool first = true;
   (void)(([&] {
            using element_type =
-               typename traits::tuple_traits<tuple_type>::template element_type<Indices>;
+               typename cap::tuple_traits<tuple_type>::template element_type<Indices>;
            std::string name = static_type_name_text<element_type>();
            if (name.empty()) {
              ok = false;
@@ -121,14 +127,14 @@ template <typename Tuple, std::size_t... Indices>
 
 template <typename T> [[nodiscard]] std::string tuple_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  std::string text{traits::tuple_traits<type>::type_name_prefix()};
+  std::string text{cap::tuple_traits<type>::type_name_prefix()};
   if (text.empty()) {
     return {};
   }
 
   text += "<";
-  if (!append_tuple_type_names<type>(
-          text, std::make_index_sequence<traits::tuple_traits<type>::size>{})) {
+  if (!append_tuple_type_names<type>(text,
+                                     std::make_index_sequence<cap::tuple_traits<type>::size>{})) {
     return {};
   }
   text += ">";
@@ -142,7 +148,7 @@ template <typename Variant, std::size_t... Indices>
   bool first = true;
   (void)(([&] {
            using alternative_type =
-               typename traits::variant_traits<variant_type>::template alternative_type<Indices>;
+               typename cap::variant_traits<variant_type>::template alternative_type<Indices>;
            std::string name = static_type_name_text<alternative_type>();
            if (name.empty()) {
              ok = false;
@@ -160,14 +166,14 @@ template <typename Variant, std::size_t... Indices>
 
 template <typename T> [[nodiscard]] std::string variant_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  std::string text{traits::variant_traits<type>::type_name_prefix()};
+  std::string text{cap::variant_traits<type>::type_name_prefix()};
   if (text.empty()) {
     return {};
   }
 
   text += "<";
   if (!append_variant_type_names<type>(
-          text, std::make_index_sequence<traits::variant_traits<type>::size>{})) {
+          text, std::make_index_sequence<cap::variant_traits<type>::size>{})) {
     return {};
   }
   text += ">";
@@ -189,17 +195,17 @@ template <typename T> [[nodiscard]] std::string static_type_name_text() {
     }
     text += "*";
     return text;
-  } else if constexpr (traits::sequence_traits<type>::is_sequence) {
+  } else if constexpr (cap::sequence_traits<type>::enabled) {
     return sequence_type_name_text<type>();
-  } else if constexpr (traits::set_traits<type>::is_set) {
+  } else if constexpr (cap::set_traits<type>::is_set) {
     return set_type_name_text<type>();
-  } else if constexpr (traits::associative_traits<type>::is_associative) {
+  } else if constexpr (cap::map_traits<type>::is_associative) {
     return associative_type_name_text<type>();
-  } else if constexpr (traits::pair_traits<type>::is_pair) {
+  } else if constexpr (cap::pair_traits<type>::is_pair) {
     return pair_type_name_text<type>();
-  } else if constexpr (traits::tuple_traits<type>::is_tuple) {
+  } else if constexpr (cap::tuple_traits<type>::is_tuple) {
     return tuple_type_name_text<type>();
-  } else if constexpr (traits::variant_traits<type>::is_variant) {
+  } else if constexpr (cap::variant_traits<type>::is_variant) {
     return variant_type_name_text<type>();
   } else {
     return {};

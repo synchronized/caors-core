@@ -8,6 +8,18 @@
 再通过上层 resolver 统一查询。`string_name` 定义在 `caors/core/string_name.h`，完整说明见
 [core.md](core.md)。
 
+## 序列能力的查询与装配
+
+包含 `caors/meta/cap/sequence.h` 后，`type.capability<meta::cap::sequence>()` 返回
+`sequence_facade`。它可查询元素类型和固定长度。Facade 绑定同一注册代、同一原生类型的
+`any_ref` 后得到 `sequence_view<Access>`，其 `at(i)` 返回按下标重新定位的元素位置。
+`as_const()` 保留同一份绑定并降为只读。也可直接使用 `host.capability<meta::cap::sequence>()`。
+
+稳定 GUID 由 `caors/meta/cap/sequence_identity.h` 中的独立协议提供。普通序列只需实现
+`sequence`。适配者在对应能力目录提供强类型 Traits，通过 `capability_model<C, Traits>`
+生成绑定。注册表可为同一协议整体覆盖固有绑定。其余内置能力的迁移范围见
+[Meta 设计](../plans/foundation/meta.md)。
+
 ## 设计目标
 
 `meta` 第一阶段解决几件事：
@@ -41,8 +53,8 @@
 - `caors/meta/identity_id.h`：`type_id` / `capability_key` 的进程内 identity 调试查询。
 - `caors/core/type_guid.h`：`type_guid` 稳定类型标识。
 - `caors/traits/type_name.h`：`traits::type_name<T>` 默认类型名映射。
-- `caors/traits/wrapper.h`：`traits::wrapper_traits<T>` 和 `traits::wrapper_access<T>` 主模板。
-- `caors/traits/container.h`：顺序、集合、关联、pair、tuple 和 variant 类型语义 traits 主模板。
+- `caors/meta/cap/wrapper/traits.h`：`meta::cap::wrapper_traits<T>` 和 `meta::cap::wrapper_access<T>` 主模板。
+- 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/type_creation.h`：调用 `meta::type::create()` / `create_value()` 时需要的完整依赖头。
 - `caors/meta/context.h`：`meta::context` 和 `meta::default_context()` 注册表定位入口。
@@ -57,7 +69,7 @@
 - `caors/meta/value_ops.h`：值布局、生命周期、factory 和 constructor 的底层 ops 结构体。
 - `caors/meta/value.h`：`meta::value`、`meta::any`、`meta::any_ref`、运行期容器 view 和
   `meta::variant` 聚合头。
-- `caors/adapters/stl_traits.h`、`caors/adapters/stl_wrapper.h`：STL/CAORS 类型的默认 traits 特化。
+- `caors/meta/cap/intrinsic_traits.h`、`caors/meta/cap/wrapper/std.h`：STL/CAORS 类型的默认 traits 特化。
 - `caors/meta/registry.h`：`meta::registry`、注册错误状态和注册 helper。
 
 ## 核心概念
@@ -562,7 +574,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 `type_semantics` 描述以下语义：
 
 - `kind`：值、枚举、裸指针、wrapper、顺序容器、集合容器、关联容器、二元组、tuple-like 或 variant-like 类型。
-- `traits::wrapper_semantics`：wrapper 或裸指针的处理语义，例如内联值或不支持。
+- `meta::cap::wrapper_semantics`：wrapper 或裸指针的处理语义，例如内联值或不支持。
 - `indirect`：该类型是否具备一层间接值语义，例如裸指针或 wrapper。
 - `nullable`：运行期值是否可能为空。
 
@@ -1225,8 +1237,8 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - `meta::id()`：根据已注册类型名查询运行期类型标识。
 - `traits::type_name<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部静态 `type_record` 节点：布局、值操作、类型语义、内置 ops 和静态能力表，不属于公开 API。
-- `traits::wrapper_traits<T>` / `traits::wrapper_access<T>`：wrapper 类型语义和内部值访问扩展点。
-- `traits::sequence_traits<T>` / `traits::set_traits<T>` / `traits::associative_traits<T>` / `traits::pair_traits<T>` / `traits::tuple_traits<T>` / `traits::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
+- `meta::cap::wrapper_traits<T>` / `meta::cap::wrapper_access<T>`：wrapper 类型语义和内部值访问扩展点。
+- `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::map_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。
 - `registration::type_<T>("name")`：跨模块链式元类型注册入口；调用 `.commit()` 后发布类型数据。
 - `registration::type_<T>("name")`：推荐的显式命名注册入口。

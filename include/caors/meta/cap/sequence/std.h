@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_ADAPTERS_STL_SEQUENCE_TRAITS_H_
-#define CAORS_ADAPTERS_STL_SEQUENCE_TRAITS_H_
+#ifndef CAORS_META_CAP_SEQUENCE_STD_H_
+#define CAORS_META_CAP_SEQUENCE_STD_H_
 
 #include "caors/core/containers.h"
-#include "caors/traits/container.h"
+#include "caors/meta/cap/sequence/traits.h"
 
 #include <array>
 #include <cstddef>
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 
-namespace caors::traits {
+namespace caors::meta::cap {
 namespace detail {
 
 template <typename Container>
@@ -124,22 +124,24 @@ template <typename ForwardList> void trim_forward_list(ForwardList& values, std:
 
 /** @brief `std::vector` / `caors::vector` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::vector<T, Allocator>> {
-  static constexpr bool is_sequence = true;
+  using value_type = std::vector<T, Allocator>;
+  static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
   // vector<bool> 返回代理，本适配仅覆盖可借用真实元素的向量。
   static constexpr bool complete_coverage = !std::is_same_v<T, bool>;
 
-  static bool replace_elements(std::vector<T, Allocator>& dest, std::span<void* const> sources)
+  template <typename Elements>
+  static bool replace_elements(std::vector<T, Allocator>& dest, Elements sources)
     requires(complete_coverage &&
              (std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>))
   {
     std::vector<T, Allocator> candidate(dest.get_allocator());
     candidate.reserve(sources.size());
-    for (void* source : sources) {
+    for (T& source : sources) {
       if constexpr (std::is_move_constructible_v<T>)
-        candidate.emplace_back(std::move(*static_cast<T*>(source)));
+        candidate.emplace_back(std::move(source));
       else
-        candidate.emplace_back(*static_cast<const T*>(source));
+        candidate.emplace_back(std::as_const(source));
     }
     // 候选与目标从同一个 allocator 构造，可安全交换缓冲区。
     dest.swap(candidate);
@@ -204,20 +206,22 @@ template <typename T, typename Allocator> struct sequence_traits<std::vector<T, 
 
 /** @brief `std::array` 的固定长度顺序容器反射适配。 */
 template <typename T, std::size_t Size> struct sequence_traits<std::array<T, Size>> {
-  static constexpr bool is_sequence = true;
+  using value_type = std::array<T, Size>;
+  static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
 
-  static bool replace_elements(std::array<T, Size>& dest, std::span<void* const> sources)
+  template <typename Elements>
+  static bool replace_elements(std::array<T, Size>& dest, Elements sources)
     requires(std::is_move_assignable_v<T> || std::is_copy_assignable_v<T>)
   {
     if (sources.size() != Size)
       return false;
     for (std::size_t i = 0; i < Size; ++i) {
       if constexpr (std::is_move_assignable_v<T>)
-        dest[i] = std::move(*static_cast<T*>(sources[i]));
+        dest[i] = std::move(sources[i]);
       else
-        dest[i] = *static_cast<const T*>(sources[i]);
+        dest[i] = std::as_const(sources[i]);
     }
     return true;
   }
@@ -259,7 +263,8 @@ template <typename T, std::size_t Size> struct sequence_traits<std::array<T, Siz
 
 /** @brief `std::span` 的借用顺序容器反射适配。 */
 template <typename T> struct sequence_traits<std::span<T, std::dynamic_extent>> {
-  static constexpr bool is_sequence = true;
+  using value_type = std::span<T, std::dynamic_extent>;
+  static constexpr bool enabled = true;
   static constexpr bool can_read = !std::is_const_v<T>;
   static constexpr bool read_in_place = true;
   using element_type = std::remove_cv_t<T>;
@@ -301,7 +306,8 @@ template <typename T> struct sequence_traits<std::span<T, std::dynamic_extent>> 
 
 /** @brief 固定长度 `std::span` 的借用顺序容器反射适配。 */
 template <typename T, std::size_t Extent> struct sequence_traits<std::span<T, Extent>> {
-  static constexpr bool is_sequence = true;
+  using value_type = std::span<T, Extent>;
+  static constexpr bool enabled = true;
   static constexpr bool can_read = !std::is_const_v<T>;
   static constexpr bool read_in_place = true;
   static constexpr std::size_t fixed_size = Extent;
@@ -342,7 +348,8 @@ template <typename T, std::size_t Extent> struct sequence_traits<std::span<T, Ex
 
 /** @brief `std::deque` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::deque<T, Allocator>> {
-  static constexpr bool is_sequence = true;
+  using value_type = std::deque<T, Allocator>;
+  static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
@@ -391,7 +398,8 @@ template <typename T, typename Allocator> struct sequence_traits<std::deque<T, A
 
 /** @brief `std::list` / `caors::list` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::list<T, Allocator>> {
-  static constexpr bool is_sequence = true;
+  using value_type = std::list<T, Allocator>;
+  static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
   using list_type = std::list<T, Allocator>;
 
@@ -455,7 +463,8 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
 
 /** @brief `std::forward_list` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::forward_list<T, Allocator>> {
-  static constexpr bool is_sequence = true;
+  using value_type = std::forward_list<T, Allocator>;
+  static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
   using list_type = std::forward_list<T, Allocator>;
 
@@ -558,6 +567,6 @@ template <typename T, typename Allocator> struct sequence_traits<std::forward_li
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 #endif

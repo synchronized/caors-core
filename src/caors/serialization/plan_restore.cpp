@@ -77,7 +77,9 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return qualify(plans, *node.mapped_node, seen, depth + 1, child_op);
   }
   if (node.sequence) {
-    if (operation != plan_operation::capture && !node.sequence->replace_elements)
+    const bool installable = node.sequence_identity ? node.sequence_identity->replace != nullptr
+                                                    : node.sequence->replace_elements != nullptr;
+    if (operation != plan_operation::capture && !installable)
       return failure(errc::unsupported);
     return qualify(plans, node.element_node, seen, depth + 1,
                    operation == plan_operation::capture ? operation : plan_operation::construct);
@@ -218,7 +220,9 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   }
   if (node.sequence) {
     const auto* seq = input.as_sequence();
-    if (!seq || seq->mode != core::sequence_mode::positional)
+    const auto mode =
+        node.sequence_identity ? core::sequence_mode::identified : core::sequence_mode::positional;
+    if (!seq || seq->mode != mode)
       return failure(errc::invalid_type);
     const auto count = seq->elements.size();
     if (node.sequence->fixed_size != meta::dynamic_sequence_size &&
@@ -329,6 +333,15 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       if (!built)
         return detail::at_index(std::move(built).error(), i);
       candidates.append(std::move(*built));
+    }
+    if (const auto* identity = node.sequence_identity) {
+      base::vector<base::guid> ids{base::allocator<base::guid>{options.scratch_resource}};
+      ids.reserve(items.size());
+      for (const auto& item : items)
+        ids.push_back(item.identity);
+      if (!identity->replace(target.mutable_data(), ids, candidates.addresses))
+        return failure(errc::invalid_field);
+      return {};
     }
     if (!node.sequence->replace_elements(target.mutable_data(), candidates.addresses))
       return failure(errc::invalid_field);

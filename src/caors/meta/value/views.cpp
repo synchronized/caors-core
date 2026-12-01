@@ -7,6 +7,7 @@
 #include "caors/meta/query.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/associative_entry_ref.h"
+#include "caors/meta/value/capabilities/sequence_capability.h"
 
 #include "../detail/registry_state.h"
 
@@ -40,12 +41,7 @@ indirect_view make_indirect_view(any_ref source) noexcept {
 }
 
 sequence_view make_sequence_view(any_ref source) noexcept {
-  const meta::type type = source.get_type();
-  if (!source.valid() || !has_raw_ops<meta::sequence_ops>(type)) {
-    return {};
-  }
-
-  return sequence_view{type, source.data(), source.writable()};
+  return sequence_capability{source.get_type()}.bind(source);
 }
 
 set_view make_set_view(any_ref source) noexcept {
@@ -257,7 +253,7 @@ bool indirect_view::set_value(type_id dynamic_type, void* value) const {
 }
 
 bool indirect_view::set_value(type_id dynamic_type, void* value,
-                              const traits::wrapper_set_context& context) const {
+                              const cap::wrapper_set_context& context) const {
   const auto guard = call_guard_for(type_);
   if (!guard) {
     return false;
@@ -695,12 +691,7 @@ meta::type sequence_view::get_value_type() const noexcept {
   if (!guard) {
     return {};
   }
-  const meta::sequence_ops* info = data();
-  if (!valid())
-    return {};
-  if (type_.kind() == type_kind::sequence)
-    return type_.get_value_type();
-  return info->get_value_type();
+  return valid() ? element_ : meta::type{};
 }
 
 std::optional<std::size_t> sequence_view::size() const {
@@ -794,11 +785,12 @@ bool sequence_view::append_value(const any& value) const {
   return info->append(const_cast<void*>(storage_), value.data());
 }
 
-sequence_view::sequence_view(meta::type type, const void* storage, bool writable) noexcept
-    : type_(type), storage_(storage), writable_(writable) {}
+sequence_view::sequence_view(meta::type type, const sequence_ops* ops, meta::type element,
+                             const void* storage, bool writable) noexcept
+    : ops_(ops), element_(element), type_(type), storage_(storage), writable_(writable) {}
 
 const meta::sequence_ops* sequence_view::data() const noexcept {
-  return type_.get_raw_ops<meta::sequence_ops>();
+  return type_.valid() ? ops_ : nullptr;
 }
 
 set_view::iterator::iterator(const iterator& other) : type_(other.type_), ops_(other.ops_) {

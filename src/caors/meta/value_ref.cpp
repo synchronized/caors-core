@@ -51,27 +51,46 @@ bool contains_host(const any& owner, const void* host) {
 }
 
 struct indexed_location {
-  sequence_view view;
-  const void* host;
+  any_ref host;
+  type element;
+  const cap::sequence_ops* sequence;
+  const cap::sequence_identity_ops* identity;
   std::size_t index;
+  base::guid id;
 
-  location_access access() const { return direct_location{view.element_ref(index)}.access(); }
-  any_ref borrow_const() const { return view.element_ref(index); }
-  any_ref borrow_mutable() const { return view.element_ref(index); }
+  any_ref current() const {
+    if (!host.valid())
+      return {};
+    auto position = index;
+    if (identity) {
+      auto found = identity->find_index(host.data(), id);
+      if (!found)
+        return {};
+      position = *found;
+    }
+    if (host.writable() && sequence->mutable_element) {
+      if (auto* value = sequence->mutable_element(host.mutable_data(), position))
+        return detail::any_ref_access::from_erased(element, value, true);
+    }
+    return detail::any_ref_access::from_erased(element, sequence->element(host.data(), position),
+                                               false);
+  }
+
+  location_access access() const { return direct_location{current()}.access(); }
+  any_ref borrow_const() const { return current(); }
+  any_ref borrow_mutable() const { return current(); }
   bool aliases_owner(const any& owner) const {
-    return contains_host(owner, host) || owner.data() == view.element_ref(index).data();
+    return contains_host(owner, host.data()) || owner.data() == current().data();
   }
-  result<any> read(memory_resource* r) const {
-    return direct_location{view.element_ref(index)}.read(r);
-  }
+  result<any> read(memory_resource* r) const { return direct_location{current()}.read(r); }
   result<void> write_copy(const any_ref& source) const {
-    auto target = view.element_ref(index);
+    auto target = current();
     if (!target.mutable_data())
       return written(false);
     return direct_location{target}.write_copy(source);
   }
   result<void> write_move(any& source) const {
-    auto target = view.element_ref(index);
+    auto target = current();
     if (!target.mutable_data())
       return written(false);
     return direct_location{target}.write_move(source);
@@ -132,12 +151,33 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::property(property_binding bin
 template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::sequence_element(any_ref host,
                                                                     std::size_t index) {
-  auto view = make_sequence_view(host);
-  auto element = view.get_value_type();
-  if (!element || detail::type_access::registry_of(host.get_type()) !=
-                      detail::type_access::registry_of(element))
+  return bound_element(host, detail::selected_binding<cap::sequence>(host.get_type()), nullptr,
+                       index, {});
+}
+
+template <bool Mutable>
+basic_value_ref<Mutable> basic_value_ref<Mutable>::identified_element(any_ref host, base::guid id) {
+  if (!id)
     return {};
-  return locate(element, indexed_location{std::move(view), host.data(), index});
+  return bound_element(host, detail::selected_binding<cap::sequence>(host.get_type()),
+                       detail::selected_binding<cap::sequence_identity>(host.get_type()), 0, id);
+}
+
+template <bool Mutable>
+basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_element(
+    any_ref host, const cap::capability_binding<cap::sequence>* sequence,
+    const cap::capability_binding<cap::sequence_identity>* identity, std::size_t index,
+    base::guid id) {
+  if (!host.valid() || !sequence || (id && !identity))
+    return {};
+  auto element = sequence->data.element_type(host.get_type());
+  if (!element || detail::type_access::registry_of(element) !=
+                      detail::type_access::registry_of(host.get_type()))
+    return {};
+  if constexpr (!Mutable)
+    host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
+  return locate(element, indexed_location{host, element, &sequence->ops,
+                                          identity ? &identity->ops : nullptr, index, id});
 }
 
 template class basic_value_ref<true>;

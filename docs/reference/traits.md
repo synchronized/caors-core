@@ -3,23 +3,14 @@
 
 # Traits
 
-本文档说明 CAORS 的底层扩展点。`traits` 模块只定义协议和主模板；标准库、第三方库或
-CAORS 自身类型的具体适配放在 `adapters` 或对应主题模块中。
+类型名称和对象指针的扩展点位于 `caors::traits`。反射能力的强类型适配位于 `caors::meta::cap`。
 
 ## 头文件边界
 
-- `caors/traits.h`：聚合 traits 主模板。
-- `caors/traits/type_name.h`：C++ 类型到 CAORS 类型名的默认映射。
-- `caors/traits/wrapper.h`：wrapper 类型语义和内部值访问扩展点。
-- `caors/traits/container.h`：顺序容器、集合、关联容器、pair、tuple 和 variant 语义扩展点。
-- `caors/traits/object_ptr.h`：对象指针类型语义和访问扩展点。
-- `caors/adapters/stl.h`：标准库类型 traits 和 wrapper 适配聚合入口。
-- `caors/adapters/stl_traits.h`：标准库容器、pair、tuple 和 variant 的 traits 特化。
-- `caors/adapters/stl_wrapper.h`：标准库智能指针、`std::optional` 和
-  `std::reference_wrapper` 的 wrapper traits 特化。
-
-新代码应直接包含 `caors/traits/*.h` 或 `caors/adapters/*.h`。旧的 `meta` / `adapters`
-转发头已经移除，避免用户在错误命名空间里特化 traits。
+- `caors/traits/type_name.h` 和 `caors/traits/object_ptr.h` 提供类型名称和对象指针的主模板。
+- `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
+- 各能力子目录的 `traits.h` 定义适配主模板，`std.h` 提供相应的标准库特化。例如顺序容器使用 `caors/meta/cap/sequence/traits.h` 和 `caors/meta/cap/sequence/std.h`。
+- `caors/meta/cap/intrinsic_traits.h` 汇集描述符装配使用的内置适配。
 
 ## type_name<T>
 
@@ -44,10 +35,10 @@ caors::registration::type_<game::actor>("game.actor");
 
 ## wrapper_traits<T>
 
-`traits::wrapper_traits<T>` 描述某个类型是否是 wrapper，以及它的序列化语义。
+`meta::cap::wrapper_traits<T>` 描述某个类型是否是 wrapper，以及它的序列化语义。
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T>
 struct wrapper_traits<game::box<T>> {
@@ -57,7 +48,7 @@ struct wrapper_traits<game::box<T>> {
   using wrapped_type = T;
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 ```
 
 `wrapper_semantics` 当前含义：
@@ -68,11 +59,11 @@ struct wrapper_traits<game::box<T>> {
 
 ## wrapper_access<T>
 
-`traits::wrapper_access<T>` 是可选访问适配。只要系统需要读取、修改、重置或按需构造 wrapper
+`meta::cap::wrapper_access<T>` 是可选访问适配。只要系统需要读取、修改、重置或按需构造 wrapper
 内部值，就应同时特化它。
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T>
 struct wrapper_access<game::box<T>> {
@@ -86,7 +77,7 @@ struct wrapper_access<game::box<T>> {
   static bool ensure_value(game::box<T>& source, caors::memory_resource* resource);
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 ```
 
 第二个 `ensure_value` 重载是可选的。反序列化上下文提供 `memory_resource` 时，序列化层会优先调用
@@ -145,15 +136,14 @@ struct object_ptr_access<game::actor_ptr> {
 
 容器 traits 用于让 meta、serialization 和 object 等上层模块以统一方式识别容器形态。
 
-- `traits::sequence_traits<T>`：顺序容器，例如 vector、array、span。
-- `traits::set_traits<T>`：集合容器，例如 unordered_set、set。
-- `traits::associative_traits<T>`：关联容器，例如 unordered_map、map。
-- `traits::pair_traits<T>`：二元组，例如 pair。
-- `traits::tuple_traits<T>`：tuple-like 类型。
-- `traits::variant_traits<T>`：variant-like 类型。
+- `meta::cap::sequence_traits<T>`：顺序容器，例如 vector、array、span。
+- `meta::cap::set_traits<T>`：集合容器，例如 unordered_set、set。
+- `meta::cap::map_traits<T>`：关联容器，例如 unordered_map、map。
+- `meta::cap::pair_traits<T>`：二元组，例如 pair。
+- `meta::cap::tuple_traits<T>`：tuple-like 类型。
+- `meta::cap::variant_traits<T>`：variant-like 类型。
 
-主模板放在 `traits` 模块中，具体特化应写在 `caors::traits` 命名空间下。标准库特化由
-`caors/adapters/stl_traits.h` 提供。
+容器主模板及其特化位于 `caors::meta::cap`，标准库适配按能力组织。
 
 顺序容器如果支持读入时调整大小，应提供 `resize(values, size)`。如果新增元素需要接收
 `serialization::context::resolvers.memory.result_resource`，可以额外提供资源感知重载：
@@ -175,7 +165,7 @@ allocator-aware 元素。该资源不会替换已经存在的容器 allocator，
 
 ```cpp
 template <>
-struct caors::traits::set_traits<my_set> {
+struct caors::meta::cap::set_traits<my_set> {
   static constexpr bool is_set = true;
   using element_type = int;
   using const_iterator = my_set::const_iterator;
@@ -195,7 +185,7 @@ struct caors::traits::set_traits<my_set> {
 
 ```cpp
 template <>
-struct caors::traits::associative_traits<my_map> {
+struct caors::meta::cap::map_traits<my_map> {
   static constexpr bool is_associative = true;
   using key_type = int;
   using mapped_type = caors::string;

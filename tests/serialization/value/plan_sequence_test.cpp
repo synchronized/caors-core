@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/identified_sequence.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
@@ -156,4 +157,29 @@ TEST_CASE("固定序列检查长度和模式，借用序列缺少默认持久化
   REQUIRE_FALSE(proxy.add_root<std::vector<bool>>());
   CHECK_FALSE(proxy.build());
 }
+TEST_CASE("序列计划独立选择身份协议并保留 GUID 和顺序", "[serialization][capability]") {
+  using container = core::identified_sequence<int>;
+  constexpr auto a = guid::literal("04b5cdec-ba91-4339-b4cf-1cdfca8eef4b");
+  constexpr auto b = guid::literal("499718ae-67ea-49d4-8869-e61ed02752d7");
+  auto registry = meta::registry_builder{}.build().value();
+  auto native = registry.resolve<container>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(native).value();
+  const auto input = core::value::sequence(core::sequence_mode::identified,
+                                           std::array{core::sequence_element{b, core::value{22}},
+                                                      core::sequence_element{a, core::value{11}}})
+                         .value();
+  container dest;
+  auto host = meta::any_ref::from(native, &dest);
+  REQUIRE(root.restore_into(host, input));
+  REQUIRE(dest.size() == 2);
+  CHECK(dest.identity_at(0) == b);
+  CHECK(dest.identity_at(1) == a);
+  CHECK(root.capture(host).value() == input);
+  CHECK_FALSE(root.restore_into(host, items({})));
+  CHECK(root.capture(host).value() == input);
+}
+
 } // namespace

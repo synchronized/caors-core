@@ -3,6 +3,9 @@
 
 // 原测试文件：meta_sequence_custom_sequence_traits_expose_sequence_view_test.cpp
 
+#include "caors/meta/cap/sequence/model.h"
+#include "caors/meta/cap/sequence_identity.h"
+#include "caors/meta/registry_builder.h"
 #include "meta_property_test_support.h"
 
 #include "caors/meta/value/associative_entry_ref.h"
@@ -19,16 +22,17 @@ struct move_only_sequence : custom_sequence<int> {
 
 } // namespace
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <>
 struct sequence_traits<move_only_sequence> : sequence_traits<test_meta::custom_sequence<int>> {
+  using value_type = move_only_sequence;
   static constexpr std::string_view type_name_prefix() noexcept {
     return "test.move_only_sequence";
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
   move_only_sequence source;
@@ -347,4 +351,61 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   CHECK(sequence.resize(3));
   CHECK_FALSE(sequence.resize(2));
   CHECK_FALSE(sequence.append_value(caors::any::from(13)));
+}
+
+TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  using native = std::vector<int>;
+  auto binding = cap::capability_model<cap::sequence, cap::sequence_traits<native>>::make();
+  binding.ops.fixed_size = 1;
+  binding.ops.size = [](const void*) noexcept -> std::size_t { return 1; };
+  binding.ops.element = [](const void* p, std::size_t i) noexcept -> const void* {
+    const auto& values = *static_cast<const native*>(p);
+    return i == 0 && !values.empty() ? &values.back() : nullptr;
+  };
+  binding.ops.mutable_element = nullptr;
+  constexpr auto id = caors::guid::literal("65993271-36be-4bcf-991d-6078c3aca623");
+  caors::meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<native>(id).capability<cap::sequence>(binding).commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<native>();
+  native values{11, 22};
+  auto host = caors::meta::any_ref::from(type, &values);
+  auto facade = type.capability<cap::sequence>();
+  REQUIRE(facade);
+  CHECK(facade.fixed_extent() == 1);
+  CHECK(registry.owns(facade.element_type()));
+  auto view = facade.bind<cap::access::read_write>(host);
+  REQUIRE(view);
+  CHECK(view->size() == 1);
+  auto location = view->at(0);
+  CHECK(location.try_borrow_const().data() == &values.back());
+  CHECK_FALSE(location.borrowable());
+  CHECK(view->as_const().at(0).try_borrow_const().data() == &values.back());
+  CHECK_FALSE(facade.bind<cap::access::read_write>(
+      caors::meta::any_ref::from(type, &std::as_const(values))));
+  auto other = caors::meta::registry_builder{}.build().value();
+  CHECK_FALSE(facade.bind(caors::meta::any_ref::from(other.resolve<native>(), &values)));
+  CHECK_FALSE(type.capability<cap::sequence_identity>());
+}
+
+TEST_CASE("身份定位随 GUID 移动并在同一身份重插后恢复", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  using native = caors::core::identified_sequence<int>;
+  constexpr auto a = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
+  constexpr auto b = caors::guid::literal("5c73dfeb-22d3-43d0-9a5f-b20c7714595b");
+  native values;
+  REQUIRE(values.emplace(0, a, 10));
+  REQUIRE(values.emplace(1, b, 20));
+  auto host = caors::meta::any_ref::from(values);
+  auto identity = host.capability<cap::sequence_identity>();
+  REQUIRE(identity);
+  auto location = identity->find(a);
+  REQUIRE(values.move(a, 1));
+  CHECK(identity->find_index(a) == 1);
+  CHECK(location.try_borrow_const().data() == values.find(a));
+  REQUIRE(values.erase(a));
+  CHECK_FALSE(location.available());
+  REQUIRE(values.emplace(0, a, 30));
+  CHECK(location.try_borrow_const().data() == values.find(a));
 }

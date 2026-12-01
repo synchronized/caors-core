@@ -4,15 +4,22 @@
 #ifndef CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 #define CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 
-#include "caors/adapters/small_vector_traits.h"
-#include "caors/adapters/stl_traits.h"
+#include "caors/meta/cap/intrinsic_traits.h"
+#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/pair/traits.h"
+#include "caors/meta/cap/sequence/traits.h"
+#include "caors/meta/cap/sequence_identity/model.h"
+#include "caors/meta/cap/set/traits.h"
+#include "caors/meta/cap/tuple/traits.h"
+#include "caors/meta/cap/variant/traits.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/detail/builtin_ops_model.h"
 #include "caors/meta/detail/static_type_name.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/detail/value_ops_model.h"
 #include "caors/meta/type_semantics.h"
-#include "caors/traits/container.h"
-#include "caors/traits/wrapper.h"
+#include <algorithm>
+#include <array>
 
 #include <type_traits>
 
@@ -37,35 +44,33 @@ template <typename T> [[nodiscard]] type_semantics static_type_semantics() {
     result.value_type = static_type_relation<value_type>();
     result.indirect = true;
     result.nullable = true;
-  } else if constexpr (traits::sequence_traits<type>::is_sequence) {
+  } else if constexpr (cap::sequence_traits<type>::enabled) {
     result.kind = type_kind::sequence;
-    result.value_type =
-        static_type_relation<typename traits::sequence_traits<type>::element_type>();
-  } else if constexpr (traits::set_traits<type>::is_set) {
+    result.value_type = static_type_relation<typename cap::sequence_traits<type>::element_type>();
+  } else if constexpr (cap::set_traits<type>::is_set) {
     result.kind = type_kind::set;
-    result.value_type = static_type_relation<typename traits::set_traits<type>::element_type>();
-  } else if constexpr (traits::associative_traits<type>::is_associative) {
+    result.value_type = static_type_relation<typename cap::set_traits<type>::element_type>();
+  } else if constexpr (cap::map_traits<type>::is_associative) {
     result.kind = type_kind::associative;
-    result.key_type = static_type_relation<typename traits::associative_traits<type>::key_type>();
-    result.value_type =
-        static_type_relation<typename traits::associative_traits<type>::mapped_type>();
-  } else if constexpr (traits::pair_traits<type>::is_pair) {
+    result.key_type = static_type_relation<typename cap::map_traits<type>::key_type>();
+    result.value_type = static_type_relation<typename cap::map_traits<type>::mapped_type>();
+  } else if constexpr (cap::pair_traits<type>::is_pair) {
     result.kind = type_kind::pair;
-    result.key_type = static_type_relation<typename traits::pair_traits<type>::first_type>();
-    result.value_type = static_type_relation<typename traits::pair_traits<type>::second_type>();
-  } else if constexpr (traits::tuple_traits<type>::is_tuple) {
+    result.key_type = static_type_relation<typename cap::pair_traits<type>::first_type>();
+    result.value_type = static_type_relation<typename cap::pair_traits<type>::second_type>();
+  } else if constexpr (cap::tuple_traits<type>::is_tuple) {
     result.kind = type_kind::tuple;
-  } else if constexpr (traits::variant_traits<type>::is_variant) {
+  } else if constexpr (cap::variant_traits<type>::is_variant) {
     result.kind = type_kind::variant;
-  } else if constexpr (traits::wrapper_traits<type>::is_wrapper) {
-    using wrapped_type = typename traits::wrapper_traits<type>::wrapped_type;
+  } else if constexpr (cap::wrapper_traits<type>::is_wrapper) {
+    using wrapped_type = typename cap::wrapper_traits<type>::wrapped_type;
     using value_type = std::remove_cv_t<wrapped_type>;
 
     result.kind = type_kind::wrapper;
-    result.wrapper = traits::wrapper_traits<type>::semantics;
+    result.wrapper = cap::wrapper_traits<type>::semantics;
     result.value_type = static_type_relation<value_type>();
     result.indirect = true;
-    result.nullable = traits::wrapper_traits<type>::nullable;
+    result.nullable = cap::wrapper_traits<type>::nullable;
   } else {
     if constexpr (std::is_enum_v<type>) {
       result.kind = type_kind::enumeration;
@@ -75,6 +80,28 @@ template <typename T> [[nodiscard]] type_semantics static_type_semantics() {
   }
 
   return result;
+}
+
+template <typename T> const auto& intrinsic_entries() {
+  constexpr auto legacy = meta::capabilities::static_capabilities_size<T>();
+  constexpr bool sequence = cap::sequence_traits<T>::enabled;
+  constexpr bool identified = cap::sequence_identity_traits<T>::enabled;
+  static_assert(!identified || sequence);
+  static const auto entries = [] {
+    std::array<capability_entry, legacy + sequence + identified> out{};
+    if constexpr (legacy != 0)
+      std::copy_n(meta::capabilities::static_capabilities_data<T>(), legacy, out.begin());
+    if constexpr (sequence)
+      out[legacy] = {cap::contract_id<cap::sequence>(),
+                     &cap::detail::intrinsic_binding<cap::sequence, cap::sequence_traits<T>>()};
+    if constexpr (identified)
+      out[legacy + sequence] = {
+          cap::contract_id<cap::sequence_identity>(),
+          &cap::detail::intrinsic_binding<cap::sequence_identity,
+                                          cap::sequence_identity_traits<T>>()};
+    return out;
+  }();
+  return entries;
 }
 
 template <typename T> [[nodiscard]] type_record make_static_type_record() {
@@ -104,8 +131,8 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
       value,
       static_type_semantics<type>(),
       builtin_ops_of<type>(),
-      meta::capabilities::static_capabilities_data<type>(),
-      meta::capabilities::static_capabilities_size<type>(),
+      intrinsic_entries<type>().data(),
+      intrinsic_entries<type>().size(),
       false,
   };
 }

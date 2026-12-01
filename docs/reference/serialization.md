@@ -167,7 +167,7 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
 - `caors/object/serialization.h`：对象指针、对象句柄、对象工厂和对象引用 resolver 的序列化适配。
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
-- `caors/adapters/stl.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
+- `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
 
 实现文件按 registry、codec、text writer、JSON writer/parser、DOM/value、writer 接口、DOM
 写出、对象序列化、对象反序列化、字段读写、容器读写、中间值构造和文本便捷入口拆分在
@@ -463,7 +463,7 @@ caors::error status = caors::read_json_from(context, holder, json);
 构造优先级是：字段或 view 已持有目标值时直接写入已有对象；需要新建对象时，先使用
 `context.resolvers.construction` 自定义构造策略，再使用 meta factory、空参数 constructor，最后回退到
 类型默认构造能力或 traits 的资源重载。自定义顺序容器可以通过
-`traits::sequence_traits<T>::resize(values, size, resource)` 接入 resize 路径；如果 resize 无法创建默认元素，
+`meta::cap::sequence_traits<T>::resize(values, size, resource)` 接入 resize 路径；如果 resize 无法创建默认元素，
 序列化层会尝试逐个构造临时元素并追加。
 
 构造失败和边界错误按以下语义返回：
@@ -905,18 +905,18 @@ codec 和 meta 类型系统的边界：
 - `caors::math::ray_t<T>` / `sphere_t<T>` / `plane_t<T>` / `frustum_t<T>`：按命名对象读写，分别使用
   `origin/direction`、`center/radius`、`normal/distance` 和 `left/right/bottom/top/near/far` 字段。
   默认短名 `vec2`、`vec3`、`mat4` 等仍是 float 别名，double/int/uint 常用别名也走同一套 codec。
-- `caors::vector<T>` / `std::vector<T>`：通过 `traits::sequence_traits<T>` 和 `sequence_view` 输出为数组。
-- `caors::list<T>` / `std::list<T>`：通过 `traits::sequence_traits<T>` 和 `sequence_view` 输出为数组。
-- `std::forward_list<T>`：通过 `traits::sequence_traits<T>` 和 `sequence_view` 输出为数组；反射随机访问需要线性遍历。
-- `std::deque<T>`：通过 `traits::sequence_traits<T>` 和 `sequence_view` 输出为数组。
-- `std::array<T, N>`：通过 `traits::sequence_traits<T>` 和 `sequence_view` 输出为数组；读入长度必须等于 `N`。
-- `std::span<T>` / `std::span<T, N>`：通过 `traits::sequence_traits<T>` 输出为数组；默认拒绝读回，
+- `caors::vector<T>` / `std::vector<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组。
+- `caors::list<T>` / `std::list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组。
+- `std::forward_list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组；反射随机访问需要线性遍历。
+- `std::deque<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组。
+- `std::array<T, N>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组；读入长度必须等于 `N`。
+- `std::span<T>` / `std::span<T, N>`：通过 `meta::cap::sequence_traits<T>` 输出为数组；默认拒绝读回，
   显式开启 `context.config.borrowed_views.allow_caller_buffer_write` 后可写入长度完全一致的可写 span。
-- `caors::hash_set<T>` / `std::unordered_set<T>` / `std::set<T>`：通过 `traits::set_traits<T>` 和 `set_view`
+- `caors::hash_set<T>` / `std::unordered_set<T>` / `std::set<T>`：通过 `meta::cap::set_traits<T>` 和 `set_view`
   输出为数组，读入时拒绝重复元素。
 - `caors::hash_map<K, V>` / `std::unordered_map<K, V>` / `std::map<K, V>`：通过
-  `traits::associative_traits<T>` 和 `associative_view` 输出为字典 pair 数组。
-- `std::variant<Ts...>`：通过 `traits::variant_traits<T>` 输出为 tagged union 数组 `[index, value]`。
+  `meta::cap::map_traits<T>` 和 `associative_view` 输出为字典 pair 数组。
+- `std::variant<Ts...>`：通过 `meta::cap::variant_traits<T>` 输出为 tagged union 数组 `[index, value]`。
 
 `caors/serialization.h` 会包含 STL 容器 traits 适配和 math codec 适配，常见容器字段和内建 math
 字段不需要额外 include。自定义容器只需要在
@@ -934,8 +934,8 @@ codec 和 meta 类型系统的边界：
 
 反射字段中的容器、pair、tuple、variant、裸指针和普通 wrapper 不要求显式调用
 额外 codec 注册，也不要求每一种容器模板组合都注册为 meta 类型。字段类型会根据
-`traits::sequence_traits<T>`、`traits::set_traits<T>`、`traits::associative_traits<T>`、`traits::pair_traits<T>`、`traits::tuple_traits<T>` 或
-`traits::variant_traits<T>` 生成运行期访问能力，序列化层随后按元素、key、first、候选下标和 value 递归处理。
+`meta::cap::sequence_traits<T>`、`meta::cap::set_traits<T>`、`meta::cap::map_traits<T>`、`meta::cap::pair_traits<T>`、`meta::cap::tuple_traits<T>` 或
+`meta::cap::variant_traits<T>` 生成运行期访问能力，序列化层随后按元素、key、first、候选下标和 value 递归处理。
 递归用到的业务类型如果需要稳定名称、GUID、反射字段、多态构造或对象工厂，仍应通过
 `registration::type_<T>("name")` 显式注册。自定义容器扩展示例：
 
@@ -984,11 +984,12 @@ caors::serialization::config_validation_result result =
 跨字段关系、条件约束和更完整 schema 策略仍放在后续路线图中。
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T>
 struct sequence_traits<my_sequence<T>> {
-  static constexpr bool is_sequence = true;
+  using value_type = my_sequence<T>;
+  static constexpr bool enabled = true;
   using element_type = T;
 
   static std::size_t size(const my_sequence<T>& values) noexcept;

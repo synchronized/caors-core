@@ -4,6 +4,7 @@
 #ifndef CAORS_META_VALUE_ANY_REF_H_
 #define CAORS_META_VALUE_ANY_REF_H_
 
+#include "caors/meta/cap/access.h"
 #include "caors/meta/value/any.h"
 
 namespace caors::meta {
@@ -80,6 +81,13 @@ public:
 
       return from_erased(runtime_type, source, !std::is_const_v<T>);
     }
+  }
+
+  /** @brief 取得对象的协议视图。动态权限的 any_ref 默认绑定只读视图，可显式请求可写。 */
+  template <typename C, cap::access A = cap::access::read_only>
+    requires requires { typename C::template view_type<A>; }
+  [[nodiscard]] auto capability() const {
+    return get_type().template capability<C>().template bind<A>(*this);
   }
 
   [[nodiscard]] bool valid() const noexcept;

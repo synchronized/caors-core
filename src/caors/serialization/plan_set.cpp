@@ -112,16 +112,21 @@ public:
       plans_.nodes[index].scalar = scalar;
       return index;
     }
-    if (!policy && !ctor && !factory && type.kind() == meta::type_kind::sequence) {
-      const auto* sequence = type.get_raw_ops<meta::sequence_ops>();
-      const auto element = type.get_value_type();
-      if (!sequence || !sequence->valid() || !sequence->owns_elements ||
-          !sequence->complete_coverage || !plans_.registry.owns(element))
+    const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
+    const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
+    if (identity && !seq)
+      return failure(errc::unsupported);
+    if (!policy && !ctor && !factory && seq) {
+      const auto* sequence = &seq->ops;
+      const auto element = seq->data.element_type(type);
+      if (!sequence->owns_elements || !sequence->complete_coverage ||
+          !plans_.registry.owns(element))
         return failure(errc::unsupported);
       auto child = compile(element, depth + 1);
       if (!child)
         return child;
       plans_.nodes[index].sequence = sequence;
+      plans_.nodes[index].sequence_identity = identity ? &identity->ops : nullptr;
       plans_.nodes[index].element_node = *child;
       return index;
     }
@@ -277,7 +282,10 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     if (count > budget.max_nodes || count > budget.max_container_items)
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= count;
-    core::sequence_builder result{core::sequence_mode::positional, budget.scratch_resource};
+    const auto* identity = node.sequence_identity;
+    base::vector<core::sequence_element> result{
+        base::allocator<core::sequence_element>{budget.scratch_resource}};
+    result.reserve(count);
     const auto native = plans.nodes[node.element_node].native;
     for (std::size_t i = 0; i < count; ++i) {
       auto child = meta::detail::any_ref_access::from_erased(
@@ -285,10 +293,11 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
       auto value = capture_node(plans, node.element_node, child, depth + 1, budget);
       if (!value)
         return detail::at_index(std::move(value).error(), i);
-      if (auto added = result.append({{}, std::move(*value)}); !added)
-        return detail::at_index(plan_error{added.error()}, i);
+      const auto id = identity ? identity->identity_at(source.data(), i) : base::guid{};
+      result.push_back({id, std::move(*value)});
     }
-    auto published = std::move(result).build();
+    const auto mode = identity ? core::sequence_mode::identified : core::sequence_mode::positional;
+    auto published = core::value::sequence(mode, result);
     if (!published)
       return failure(published.error());
     return std::move(*published);

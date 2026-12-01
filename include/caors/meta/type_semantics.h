@@ -4,7 +4,7 @@
 #ifndef CAORS_META_TYPE_SEMANTICS_H_
 #define CAORS_META_TYPE_SEMANTICS_H_
 
-#include "caors/traits/wrapper.h"
+#include "caors/meta/cap/wrapper/traits.h"
 
 #include <type_traits>
 
@@ -12,7 +12,7 @@ namespace caors::meta {
 
 template <typename T>
 inline constexpr bool is_supported_wrapper_v =
-    traits::wrapper_traits<std::remove_cv_t<T>>::is_wrapper;
+    caors::meta::cap::wrapper_traits<std::remove_cv_t<T>>::is_wrapper;
 
 template <typename T>
 inline constexpr bool is_nested_type_indirection_v =

@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_ADAPTERS_SMALL_VECTOR_TRAITS_H_
-#define CAORS_ADAPTERS_SMALL_VECTOR_TRAITS_H_
+#ifndef CAORS_META_CAP_SEQUENCE_SMALL_VECTOR_H_
+#define CAORS_META_CAP_SEQUENCE_SMALL_VECTOR_H_
 
 #include "caors/base/small_vector.h"
-#include "caors/traits/container.h"
+#include "caors/meta/cap/sequence/traits.h"
 
 #include <cstddef>
 #include <string_view>
 #include <type_traits>
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 /** @brief `caors::base::small_vector` 的顺序容器反射适配。 */
 template <typename T, std::size_t InlineCapacity>
 struct sequence_traits<base::small_vector<T, InlineCapacity>> {
-  static constexpr bool is_sequence = true;
+  using value_type = base::small_vector<T, InlineCapacity>;
+  static constexpr bool enabled = true;
   static constexpr std::size_t inline_capacity = InlineCapacity;
   using element_type = std::remove_cv_t<T>;
 
@@ -62,6 +63,6 @@ struct sequence_traits<base::small_vector<T, InlineCapacity>> {
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 #endif

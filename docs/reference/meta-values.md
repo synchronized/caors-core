@@ -252,7 +252,7 @@ caors::meta::indirect_view indirect =
 如果调用方先拿到的是类型视图，可以使用类型级 `*_capability` facade，再把它绑定到具体实例：
 
 ```cpp
-#include <caors/adapters/stl_traits.h>
+#include <caors/meta/cap/intrinsic_traits.h>
 #include <caors/meta/value.h>
 
 #include <vector>

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_ADAPTERS_STL_WRAPPER_H_
-#define CAORS_ADAPTERS_STL_WRAPPER_H_
+#ifndef CAORS_META_CAP_WRAPPER_STD_H_
+#define CAORS_META_CAP_WRAPPER_STD_H_
 
 #include "caors/config.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
-#include "caors/traits/wrapper.h"
+#include "caors/meta/cap/wrapper/traits.h"
 
 #include <functional>
 #include <memory>
@@ -17,7 +17,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 namespace detail {
 
@@ -484,6 +484,6 @@ template <typename T> struct wrapper_access<std::reference_wrapper<T>> {
   static bool ensure_value(std::reference_wrapper<T>&) { return true; }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 #endif

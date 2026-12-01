@@ -82,19 +82,19 @@ caors::registration::type_<actor>("game.actor")
   回退到默认显示名；这只是调试/展示名称，不等价于该类型已经注册到 meta。
 - 容器、指针、wrapper、pair、tuple 和 variant 等结构类型可以由 `meta::type` 能力描述，不要求每一种
   模板组合都显式注册到 meta。
-- 如果属性类型满足 `traits::sequence_traits<T>::is_sequence`，属性类型能力会同步记录元素类型语义。
+- 如果属性类型满足 `meta::cap::sequence_traits<T>::is_sequence`，属性类型能力会同步记录元素类型语义。
   内置特化支持 `caors::vector<T>`、
   `std::vector<T, Allocator>`、`caors::list<T>`、`std::list<T, Allocator>`、`std::deque<T, Allocator>`、
   `std::array<T, N>` 和 `std::span<T, Extent>`。
-- 如果属性类型满足 `traits::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::hash_set<T>`、
+- 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::hash_set<T>`、
   `std::unordered_set<T, ...>` 和 `std::set<T, ...>`。
-- 如果属性类型满足 `traits::associative_traits<T>::is_associative`，属性类型能力会同步记录 key/value 类型语义。内置特化支持
+- 如果属性类型满足 `meta::cap::map_traits<T>::is_associative`，属性类型能力会同步记录 key/value 类型语义。内置特化支持
   `caors::hash_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
-- 如果属性类型满足 `traits::pair_traits<T>::is_pair`，属性类型能力会同步记录 first/value 类型语义。
+- 如果属性类型满足 `meta::cap::pair_traits<T>::is_pair`，属性类型能力会同步记录 first/value 类型语义。
   内置特化支持 `std::pair<T, U>`。
-- 如果属性类型满足 `traits::tuple_traits<T>::is_tuple`，属性类型能力会同步记录每个元素类型语义。
+- 如果属性类型满足 `meta::cap::tuple_traits<T>::is_tuple`，属性类型能力会同步记录每个元素类型语义。
   内置特化支持 `std::tuple<Ts...>`。
-- 如果属性类型满足 `traits::variant_traits<T>::is_variant`，属性类型能力会同步记录每个候选类型语义。
+- 如果属性类型满足 `meta::cap::variant_traits<T>::is_variant`，属性类型能力会同步记录每个候选类型语义。
   内置特化支持 `std::variant<Ts...>`。
 - 属性类型语义最多支持一层裸指针或 wrapper；`T**`、`std::unique_ptr<T*>`、
   `std::optional<std::shared_ptr<T>>` 这类嵌套组合会触发静态断言。
@@ -104,32 +104,32 @@ caors::registration::type_<actor>("game.actor")
 - `T`：`meta::type_kind::value`，`value_type` 为 `T`。
 - `enum`：`meta::type_kind::enumeration`，`value_type` 为枚举类型。
 - `T*`：`meta::type_kind::raw_pointer`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `traits::wrapper_semantics` 为 `inline_value`。
+  `meta::cap::wrapper_semantics` 为 `inline_value`。
 - `std::unique_ptr<T>` / `caors::memory::unique_ptr<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `traits::wrapper_semantics` 为 `inline_value`。
+  `meta::cap::wrapper_semantics` 为 `inline_value`。
 - `std::shared_ptr<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `traits::wrapper_semantics` 为 `inline_value`。
+  `meta::cap::wrapper_semantics` 为 `inline_value`。
 - `std::weak_ptr<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `traits::wrapper_semantics` 为 `unsupported`，不默认展开内部值。
+  `meta::cap::wrapper_semantics` 为 `unsupported`，不默认展开内部值。
 - `std::optional<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `traits::wrapper_semantics` 为 `inline_value`。
+  `meta::cap::wrapper_semantics` 为 `inline_value`。
 - `std::reference_wrapper<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，不表示空值，
-  `traits::wrapper_semantics` 为 `inline_value`。
+  `meta::cap::wrapper_semantics` 为 `inline_value`。
 - `caors::objects::ptr<T>`：`meta::type_kind::value`，对象指针能力通过 `meta::type` 静态能力查询，
   并优先使用 `any_ref::get_capability<objects::ptr_capability>()` 查询；`objects::make_ptr_view(any_ref)`
   是高级适配层使用的显式 view 工厂。
-- `traits::sequence_traits<T>` 顺序容器：`meta::type_kind::sequence`，value 类型为元素类型；`get_element_type()`
+- `meta::cap::sequence_traits<T>` 顺序容器：`meta::type_kind::sequence`，value 类型为元素类型；`get_element_type()`
   是对外语义别名。属性视图可以查询元素数量、访问元素引用，并在 traits 支持时执行清空、调整大小和追加元素。内置 `caors::vector<T>` 会生成
   `caors.vector<T>` 类型名。
-- `traits::set_traits<T>` 集合容器：`meta::type_kind::set`，value 类型为元素类型；`get_element_type()` 是对外语义别名。内置
+- `meta::cap::set_traits<T>` 集合容器：`meta::type_kind::set`，value 类型为元素类型；`get_element_type()` 是对外语义别名。内置
   `caors::hash_set<T>` 会生成 `caors.hash_set<T>` 类型名。
-- `traits::associative_traits<T>` 关联容器：`meta::type_kind::associative`，`key_type` 为 key 类型，`value_type` 为
+- `meta::cap::map_traits<T>` 关联容器：`meta::type_kind::associative`，`key_type` 为 key 类型，`value_type` 为
   mapped/value 类型；`get_mapped_type()` 是对外语义别名。内置 `caors::hash_map<K, V>` 会生成 `caors.hash_map<K,V>` 类型名。
-- `traits::pair_traits<T>` 二元组：`meta::type_kind::pair`，`key_type` 为 first 类型，`value_type` 为 second 类型；
+- `meta::cap::pair_traits<T>` 二元组：`meta::type_kind::pair`，`key_type` 为 first 类型，`value_type` 为 second 类型；
   `get_first_type()` / `get_second_type()` 是对外语义别名。内置 `std::pair<T, U>` 会生成 `std.pair<T,U>` 类型名。
-- `traits::tuple_traits<T>` tuple-like 类型：`meta::type_kind::tuple`，元素类型由 `tuple_view::get_element_type(index)` 查询。
+- `meta::cap::tuple_traits<T>` tuple-like 类型：`meta::type_kind::tuple`，元素类型由 `tuple_view::get_element_type(index)` 查询。
   内置 `std::tuple<Ts...>` 会生成 `std.tuple<Ts...>` 类型名。
-- `traits::variant_traits<T>` variant-like 类型：`meta::type_kind::variant`，候选类型由
+- `meta::cap::variant_traits<T>` variant-like 类型：`meta::type_kind::variant`，候选类型由
   `variant_view::get_alternative_type(index)` 查询，当前值类型由 `variant_view::get_value_type()` 查询。
   内置 `std::variant<Ts...>` 会生成 `std.variant<Ts...>` 类型名。
 
@@ -230,10 +230,10 @@ auto result = caors::meta::find<actor>()
                   .invoke_result_of(caors::meta::view(instance), args, options);
 ```
 
-wrapper 识别通过 `traits::wrapper_traits<T>` 扩展，而不是固定写死所有 wrapper 类型：
+wrapper 识别通过 `meta::cap::wrapper_traits<T>` 扩展，而不是固定写死所有 wrapper 类型：
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T>
 struct wrapper_traits<my_box<T>> {
@@ -253,24 +253,25 @@ struct wrapper_access<my_box<T>> {
   static bool reset(my_box<T>& source) noexcept;
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 ```
 
-`traits::wrapper_access<T>` 是可选扩展点。只需要识别 wrapper 形态时可以只特化 `traits::wrapper_traits<T>`；如果希望
+`meta::cap::wrapper_access<T>` 是可选扩展点。只需要识别 wrapper 形态时可以只特化 `meta::cap::wrapper_traits<T>`；如果希望
 `any_ref::get_capability<meta::indirect_capability>()` 能访问内部值，则需要同时特化
-`traits::wrapper_access<T>`。内置适配支持裸指针、`std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、
+`meta::cap::wrapper_access<T>`。内置适配支持裸指针、`std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、
 `std::shared_ptr<T>`、`std::optional<T>` 和 `std::reference_wrapper<T>` 的内部值访问；`std::weak_ptr<T>` 只提供 unsupported
 wrapper 语义，当前没有默认内部值访问，避免返回可能悬空的引用。`caors::objects::ptr<T>` 通过
 `any_ref::get_capability<objects::ptr_capability>()` 按对象指针语义访问，不再作为 wrapper 语义处理。
 
-顺序容器识别通过 `traits::sequence_traits<T>` 扩展。traits 需要提供元素类型、类型名前缀和基础元素访问函数：
+顺序容器识别通过 `meta::cap::sequence_traits<T>` 扩展。traits 需要提供元素类型、类型名前缀和基础元素访问函数：
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T>
 struct sequence_traits<my_sequence<T>> {
-  static constexpr bool is_sequence = true;
+  using value_type = my_sequence<T>;
+  static constexpr bool enabled = true;
   using element_type = T;
 
   static constexpr std::string_view type_name_prefix() noexcept { return "my.sequence"; }
@@ -296,11 +297,11 @@ struct sequence_traits<my_sequence<T>> {
 反射访问和序列化写出；调用方在序列化 context 中显式允许缓冲区写入后，可将等长数组事务式读入可写 span，
 任一元素失败时保持原缓冲区不变。`std::span<const T>` 始终禁止读回。
 
-集合容器识别通过 `traits::set_traits<T>` 扩展。集合只有元素，没有 mapped value；序列化层会按数组读写，
+集合容器识别通过 `meta::cap::set_traits<T>` 扩展。集合只有元素，没有 mapped value；序列化层会按数组读写，
 反序列化时遇到重复元素会返回失败：
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T>
 struct set_traits<my_set<T>> {
@@ -320,14 +321,14 @@ struct set_traits<my_set<T>> {
 }
 ```
 
-关联容器识别通过 `traits::associative_traits<T>` 扩展。traits 用于描述 key/value 类型、生成容器类型名，
+关联容器识别通过 `meta::cap::map_traits<T>` 扩展。traits 用于描述 key/value 类型、生成容器类型名，
 并为通用 serialization codec 提供遍历和插入入口：
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename K, typename V>
-struct associative_traits<my_map<K, V>> {
+struct map_traits<my_map<K, V>> {
   static constexpr bool is_associative = true;
   using key_type = K;
   using mapped_type = V;
@@ -345,11 +346,11 @@ struct associative_traits<my_map<K, V>> {
 }
 ```
 
-二元组识别通过 `traits::pair_traits<T>` 扩展。traits 用于描述 first/second 类型、生成类型名，并给
+二元组识别通过 `meta::cap::pair_traits<T>` 扩展。traits 用于描述 first/second 类型、生成类型名，并给
 `pair_view` 和序列化层提供访问入口：
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename A, typename B>
 struct pair_traits<my_pair<A, B>> {
@@ -369,11 +370,11 @@ struct pair_traits<my_pair<A, B>> {
 
 内置适配已覆盖 `std::pair<T, U>`。pair 默认按二元素数组 `[first, second]` 序列化；反序列化时数组长度必须为 2。
 
-tuple-like 类型识别通过 `traits::tuple_traits<T>` 扩展。traits 用于描述元素数量、元素类型、生成类型名，并给
+tuple-like 类型识别通过 `meta::cap::tuple_traits<T>` 扩展。traits 用于描述元素数量、元素类型、生成类型名，并给
 `tuple_view` 和序列化层提供按下标访问入口：
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename... Ts>
 struct tuple_traits<my_tuple<Ts...>> {
@@ -397,11 +398,11 @@ struct tuple_traits<my_tuple<Ts...>> {
 
 内置适配已覆盖 `std::tuple<Ts...>`。tuple 默认按数组 `[v0, v1, ...]` 序列化；反序列化时数组长度必须等于 tuple 元素数量。
 
-variant-like 类型识别通过 `traits::variant_traits<T>` 扩展。traits 用于描述候选类型、生成类型名，并给
+variant-like 类型识别通过 `meta::cap::variant_traits<T>` 扩展。traits 用于描述候选类型、生成类型名，并给
 `variant_view` 和序列化层提供当前候选访问与切换入口：
 
 ```cpp
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename... Ts>
 struct variant_traits<my_variant<Ts...>> {
@@ -430,7 +431,7 @@ struct variant_traits<my_variant<Ts...>> {
 内置适配已覆盖 `std::variant<Ts...>`。variant 默认按 tagged union 数组 `[index, value]` 序列化；
 反序列化时数组长度必须等于 2，`index` 必须落在候选类型范围内。切换到某个候选类型时，候选类型需要支持默认构造。
 
-`traits::wrapper_semantics` 当前含义：
+`meta::cap::wrapper_semantics` 当前含义：
 
 - `none`：不是 wrapper，也不是需要特殊处理的指针。
 - `inline_value`：序列化时按包装的 `T` 本体处理。`T*`、标准智能指针和 `optional<T>`
@@ -691,7 +692,7 @@ overload 合并进同一个 `method_set`。
 - `get_value_type()`：查询元素类型信息。
 - `get_element_type()`：查询元素类型信息，是 `get_value_type()` 的语义别名。
 - `size()` / `element_ref()` / `begin()` / `end()`：查询和访问顺序容器元素。可写视图返回的元素引用也可写。
-- `clear()` / `resize()` / `append_value()`：通过 `traits::sequence_traits` 修改顺序容器。只有可写视图允许修改。
+- `clear()` / `resize()` / `append_value()`：通过 `meta::cap::sequence_traits` 修改顺序容器。只有可写视图允许修改。
 
 `set_view` 当前提供：
 
@@ -699,7 +700,7 @@ overload 合并进同一个 `method_set`。
 - `get_value_type()`：查询元素类型信息。
 - `get_element_type()`：查询元素类型信息，是 `get_value_type()` 的语义别名。
 - `size()` / `begin()` / `end()`：查询和遍历集合。集合元素按 key 语义暴露为只读 `any_ref`。
-- `clear()` / `insert_value()`：通过 `traits::set_traits` 修改集合。只有可写视图允许修改。
+- `clear()` / `insert_value()`：通过 `meta::cap::set_traits` 修改集合。只有可写视图允许修改。
 
 `associative_view` 当前提供：
 
@@ -707,7 +708,7 @@ overload 合并进同一个 `method_set`。
 - `get_key_type()` / `get_value_type()`：查询 key/value 类型信息。
 - `get_mapped_type()`：查询 mapped/value 类型信息，是 `get_value_type()` 的语义别名。
 - `size()` / `begin()` / `end()`：查询和遍历关联容器。iterator 解引用返回 `associative_entry_ref`，其中 key/value 都是只读 `any_ref`。
-- `clear()` / `insert_value()`：通过 `traits::associative_traits` 修改关联容器。只有可写视图允许修改；插入时
+- `clear()` / `insert_value()`：通过 `meta::cap::map_traits` 修改关联容器。只有可写视图允许修改；插入时
   key 和 value 必须与类型级关联容器 metadata 记录的 `type_id` 一致。
 
 `set_view` 和 `associative_view` 的 iterator 不拥有底层容器，也不延长 view 或容器对象生命周期。
@@ -845,9 +846,9 @@ auto reflected = caors::meta::find("game.actor");
 - `include/caors/object/ptr.h` 提供 `objects::ptr<T>` 和对象指针 trait；
   `include/caors/object/ptr_view.h` 提供 `objects::ptr_view` 和显式 `objects::make_ptr_view(any_ref)`
   工厂；普通访问优先使用 `any_ref::get_capability<objects::ptr_capability>()`。
-- `include/caors/adapters/stl_traits.h` 和 `include/caors/adapters/stl_wrapper.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
+- `include/caors/meta/cap/intrinsic_traits.h` 和 `include/caors/meta/cap/wrapper/std.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
   `std::pair`、`std::tuple`、`std::variant`、`std::set`、`std::unordered_set`、`std::map`、`std::unordered_map` 以及 CAORS 容器别名的默认 traits 特化。
-- `include/caors/adapters/stl.h` 是 STL/CAORS 容器、wrapper 和反射 traits 适配的聚合入口，不包含序列化 codec。
+- `include/caors/meta/cap/intrinsic_traits.h` 是 STL/CAORS 容器、wrapper 和反射 traits 适配的聚合入口，不包含序列化 codec。
 - `include/caors/meta/value.h` 是 meta value umbrella 头，提供 `any`、各类运行期 view 和
   `caors::variant` DOM 值；具体 view 头位于 `include/caors/meta/value/`。
 - 相关可运行示例位于 `examples/meta/` 和 `examples/serialization/`，示例组织规则见

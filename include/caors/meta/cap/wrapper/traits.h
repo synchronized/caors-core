@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TRAITS_WRAPPER_H_
-#define CAORS_TRAITS_WRAPPER_H_
+#ifndef CAORS_META_CAP_WRAPPER_TRAITS_H_
+#define CAORS_META_CAP_WRAPPER_TRAITS_H_
 
 #include "caors/base/memory_resource.h"
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 /** @brief wrapper 接管外部构造值时可选的销毁回调上下文。 */
 struct wrapper_set_context {
@@ -44,6 +44,6 @@ template <typename T> struct wrapper_access {
   static bool ensure_value(T&) { return false; }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 #endif

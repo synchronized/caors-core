@@ -6,8 +6,9 @@
 
 #include "caors/config.h"
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/set/traits.h"
 #include "caors/meta/type_ops.h"
-#include "caors/traits/container.h"
 
 #include <new>
 #include <type_traits>
@@ -236,7 +237,7 @@ template <typename Container, typename Iterator>
     return nullptr;
   }
 
-  using traits_type = traits::set_traits<Container>;
+  using traits_type = cap::set_traits<Container>;
   const auto* holder = static_cast<const container_iterator_holder<Iterator>*>(iterator);
   if constexpr (requires(const Iterator& current) { traits_type::value(current); }) {
     return traits_type::value(holder->iterator);
@@ -271,7 +272,7 @@ template <typename Container, typename Iterator>
     return nullptr;
   }
 
-  using traits_type = traits::associative_traits<Container>;
+  using traits_type = cap::map_traits<Container>;
   const auto* holder = static_cast<const container_iterator_holder<Iterator>*>(iterator);
   if constexpr (requires(const Iterator& current) { traits_type::key(current); }) {
     return traits_type::key(holder->iterator);
@@ -286,7 +287,7 @@ template <typename Container, typename Iterator>
     return nullptr;
   }
 
-  using traits_type = traits::associative_traits<Container>;
+  using traits_type = cap::map_traits<Container>;
   const auto* holder = static_cast<const container_iterator_holder<Iterator>*>(iterator);
   if constexpr (requires(const Iterator& current) { traits_type::mapped(current); }) {
     return traits_type::mapped(holder->iterator);

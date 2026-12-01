@@ -67,6 +67,21 @@ public:
       return *this;
     }
 
+    /** @brief 为本代安装完整协议绑定，覆盖固有绑定。重复登记同一协议返回错误。 */
+    template <typename C> type_registration& capability(cap::capability_binding<C> binding) {
+      if (!status_) {
+        if constexpr (requires { C::validate(binding); }) {
+          if (!C::validate(binding)) {
+            status_ = registration_errc::invalid_argument;
+            return *this;
+          }
+        }
+        status_ = pending_.add_owned_capability(
+            cap::contract_id<C>(), detail::make_owned_capability<cap::capability_binding<C>>(
+                                       std::move(binding), pending_.resource()));
+      }
+      return *this;
+    }
     /** @brief 类型拥有该类型化扩展值，多个模块可独立挂载各自定义的元信息。 */
     template <typename M> type_registration& metadata(M value) {
       if (!status_)

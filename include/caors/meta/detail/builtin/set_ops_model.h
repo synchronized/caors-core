@@ -4,11 +4,11 @@
 #ifndef CAORS_META_DETAIL_BUILTIN_SET_OPS_MODEL_H_
 #define CAORS_META_DETAIL_BUILTIN_SET_OPS_MODEL_H_
 
+#include "caors/meta/cap/set/traits.h"
 #include "caors/meta/detail/builtin/container_iterator_ops_model.h"
 #include "caors/meta/detail/builtin/keyed_ops_model.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
-#include "caors/traits/container.h"
 
 #include <cstddef>
 #include <type_traits>
@@ -20,7 +20,7 @@ using meta::set_ops;
 
 template <typename T> struct set_ops_model {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using element_type = typename traits::set_traits<type>::element_type;
+  using element_type = typename cap::set_traits<type>::element_type;
 
   [[nodiscard]] static meta::type get_value_type() noexcept {
     return make_type_view(static_type_id<element_type>(),
@@ -32,12 +32,12 @@ template <typename T> struct set_ops_model {
       return 0;
     }
 
-    return traits::set_traits<type>::size(*static_cast<const type*>(storage));
+    return cap::set_traits<type>::size(*static_cast<const type*>(storage));
   }
 
   static void clear(void* storage) noexcept {
     if (storage != nullptr) {
-      traits::set_traits<type>::clear(*static_cast<type*>(storage));
+      cap::set_traits<type>::clear(*static_cast<type*>(storage));
     }
   }
 
@@ -47,15 +47,15 @@ template <typename T> struct set_ops_model {
     }
 
     if constexpr (meta_copy_constructible<element_type>::value) {
-      return traits::set_traits<type>::insert(*static_cast<type*>(storage),
-                                              *static_cast<const element_type*>(element));
+      return cap::set_traits<type>::insert(*static_cast<type*>(storage),
+                                           *static_cast<const element_type*>(element));
     } else {
       return false;
     }
   }
 
   static void fill_iterator_ops(set_ops& result) noexcept {
-    using traits_type = traits::set_traits<type>;
+    using traits_type = cap::set_traits<type>;
     if constexpr (has_traits_const_iterator_v<traits_type, type>) {
       const auto* iterator = traits_container_iterator_ops_ptr_of<type, traits_type>();
       result.iterator = *iterator;
@@ -77,13 +77,13 @@ template <typename T> struct set_ops_model {
         &insert,
     };
 
-    if constexpr (has_traits_const_iterator_v<traits::set_traits<type>, type> ||
+    if constexpr (has_traits_const_iterator_v<cap::set_traits<type>, type> ||
                   has_const_container_iterator_v<type>) {
       fill_iterator_ops(result);
     }
 
-    if constexpr (requires { traits::set_traits<type>::standard_unique_keys; }) {
-      if constexpr (traits::set_traits<type>::standard_unique_keys)
+    if constexpr (requires { cap::set_traits<type>::standard_unique_keys; }) {
+      if constexpr (cap::set_traits<type>::standard_unique_keys)
         result.keyed = &standard_keyed_ops<type>();
     }
     result.get_value_type = &get_value_type;
@@ -95,7 +95,7 @@ template <typename T> struct set_ops_model {
 
 template <typename T> [[nodiscard]] const set_ops* set_ops_ptr_of() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (traits::set_traits<type>::is_set) {
+  if constexpr (cap::set_traits<type>::is_set) {
     return set_ops_model<type>::value.valid() ? &set_ops_model<type>::value : nullptr;
   } else {
     return nullptr;

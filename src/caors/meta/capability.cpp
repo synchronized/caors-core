@@ -110,6 +110,15 @@ const void* find_capability(type_id id, capability_key key) noexcept {
   return find_capability(get_registry(), id, key);
 }
 
+const void* find_contract_binding(const meta::type& owner, capability_id id) noexcept {
+  const auto* record = type_access::data_of(owner);
+  if (!record || !id)
+    return nullptr;
+  if (const auto* binding = record->find_capability(id))
+    return binding;
+  return record->find_static_capability(id);
+}
+
 const void* find_type_capability(const meta::type& type, capability_key key) noexcept {
   if (!type || !key) {
     return nullptr;

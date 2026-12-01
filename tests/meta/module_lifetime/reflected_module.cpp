@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/adapters/stl.h"
+#include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/object.h"
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"

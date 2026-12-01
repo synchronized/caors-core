@@ -3,8 +3,8 @@
 
 #ifndef CAORS_TESTS_META_PROPERTY_TEST_SUPPORT_H_
 #define CAORS_TESTS_META_PROPERTY_TEST_SUPPORT_H_
-#include "caors/adapters/stl.h"
 #include "caors/meta.h"
+#include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
 #include "caors/object/base.h"
 #include "caors/object/ptr.h"
@@ -47,7 +47,7 @@ template <typename T> struct custom_sequence {
 
 } // namespace test_meta
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T> struct wrapper_traits<test_meta::custom_inline_wrapper<T>> {
   static constexpr bool is_wrapper = true;
@@ -56,16 +56,21 @@ template <typename T> struct wrapper_traits<test_meta::custom_inline_wrapper<T>>
   using wrapped_type = T;
 };
 
+} // namespace caors::meta::cap
+
+namespace caors::traits {
+
 template <> struct type_name<test_meta::named_field_value> {
   static constexpr std::string_view value = "caors.test.meta.named_field_value";
 };
 
 } // namespace caors::traits
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T> struct sequence_traits<test_meta::custom_sequence<T>> {
-  static constexpr bool is_sequence = true;
+  using value_type = test_meta::custom_sequence<T>;
+  static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
@@ -108,7 +113,7 @@ template <typename T> struct sequence_traits<test_meta::custom_sequence<T>> {
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 namespace test_meta {
 

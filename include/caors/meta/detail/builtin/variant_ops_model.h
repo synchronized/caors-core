@@ -6,9 +6,9 @@
 
 #include "caors/core/containers.h"
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
-#include "caors/traits/container.h"
 
 #include <cstddef>
 #include <type_traits>
@@ -21,7 +21,7 @@ using meta::variant_ops;
 
 template <typename Variant, std::size_t Index> struct variant_alternative_ops_model {
   using type = std::remove_cv_t<std::remove_reference_t<Variant>>;
-  using alternative_type = typename traits::variant_traits<type>::template alternative_type<Index>;
+  using alternative_type = typename cap::variant_traits<type>::template alternative_type<Index>;
 
   [[nodiscard]] static meta::type get_value_type() noexcept {
     return make_type_view(static_type_id<alternative_type>(),
@@ -33,7 +33,7 @@ template <typename Variant, std::size_t Index> struct variant_alternative_ops_mo
       return nullptr;
     }
 
-    return traits::variant_traits<type>::template alternative<Index>(
+    return cap::variant_traits<type>::template alternative<Index>(
         *static_cast<const type*>(storage));
   }
 
@@ -42,7 +42,7 @@ template <typename Variant, std::size_t Index> struct variant_alternative_ops_mo
       return nullptr;
     }
 
-    return traits::variant_traits<type>::template mutable_alternative<Index>(
+    return cap::variant_traits<type>::template mutable_alternative<Index>(
         *static_cast<type*>(storage));
   }
 
@@ -52,13 +52,13 @@ template <typename Variant, std::size_t Index> struct variant_alternative_ops_mo
     }
 
     if constexpr (requires(type& values, memory::memory_resource* emplace_resource) {
-                    traits::variant_traits<type>::template emplace<Index>(values, emplace_resource);
+                    cap::variant_traits<type>::template emplace<Index>(values, emplace_resource);
                   }) {
-      return traits::variant_traits<type>::template emplace<Index>(*static_cast<type*>(storage),
-                                                                   resource);
+      return cap::variant_traits<type>::template emplace<Index>(*static_cast<type*>(storage),
+                                                                resource);
     } else {
       (void)resource;
-      return traits::variant_traits<type>::template emplace<Index>(*static_cast<type*>(storage));
+      return cap::variant_traits<type>::template emplace<Index>(*static_cast<type*>(storage));
     }
   }
 
@@ -70,9 +70,9 @@ template <typename Variant, std::size_t Index> struct variant_alternative_ops_mo
     if constexpr (!std::is_copy_constructible_v<alternative_type>) {
       return false;
     } else if constexpr (requires(type& variant, const alternative_type& alternative) {
-                           traits::variant_traits<type>::template set<Index>(variant, alternative);
+                           cap::variant_traits<type>::template set<Index>(variant, alternative);
                          }) {
-      return traits::variant_traits<type>::template set<Index>(
+      return cap::variant_traits<type>::template set<Index>(
           *static_cast<type*>(storage), *static_cast<const alternative_type*>(source));
     } else if constexpr (requires(type& variant, const alternative_type& alternative) {
                            variant.template emplace<Index>(alternative);
@@ -98,7 +98,7 @@ template <typename T> struct variant_ops_model {
       return static_cast<std::size_t>(-1);
     }
 
-    return traits::variant_traits<type>::index(*static_cast<const type*>(storage));
+    return cap::variant_traits<type>::index(*static_cast<const type*>(storage));
   }
 
   template <std::size_t... Indices>
@@ -111,12 +111,12 @@ template <typename T> struct variant_ops_model {
   }
 
   inline static const variant_ops value =
-      make(std::make_index_sequence<traits::variant_traits<type>::size>{});
+      make(std::make_index_sequence<cap::variant_traits<type>::size>{});
 };
 
 template <typename T> [[nodiscard]] const variant_ops* variant_ops_ptr_of() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (traits::variant_traits<type>::is_variant) {
+  if constexpr (cap::variant_traits<type>::is_variant) {
     return variant_ops_model<type>::value.valid() ? &variant_ops_model<type>::value : nullptr;
   } else {
     return nullptr;

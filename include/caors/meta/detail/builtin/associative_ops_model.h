@@ -4,11 +4,11 @@
 #ifndef CAORS_META_DETAIL_BUILTIN_ASSOCIATIVE_OPS_MODEL_H_
 #define CAORS_META_DETAIL_BUILTIN_ASSOCIATIVE_OPS_MODEL_H_
 
+#include "caors/meta/cap/map/traits.h"
 #include "caors/meta/detail/builtin/container_iterator_ops_model.h"
 #include "caors/meta/detail/builtin/keyed_ops_model.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
-#include "caors/traits/container.h"
 
 #include <cstddef>
 #include <type_traits>
@@ -20,8 +20,8 @@ using meta::associative_ops;
 
 template <typename T> struct associative_ops_model {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using key_type = typename traits::associative_traits<type>::key_type;
-  using mapped_type = typename traits::associative_traits<type>::mapped_type;
+  using key_type = typename cap::map_traits<type>::key_type;
+  using mapped_type = typename cap::map_traits<type>::mapped_type;
 
   [[nodiscard]] static meta::type get_key_type() noexcept {
     return make_type_view(static_type_id<key_type>(), static_type_record_ptr_of<key_type>());
@@ -36,12 +36,12 @@ template <typename T> struct associative_ops_model {
       return 0;
     }
 
-    return traits::associative_traits<type>::size(*static_cast<const type*>(storage));
+    return cap::map_traits<type>::size(*static_cast<const type*>(storage));
   }
 
   static void clear(void* storage) noexcept {
     if (storage != nullptr) {
-      traits::associative_traits<type>::clear(*static_cast<type*>(storage));
+      cap::map_traits<type>::clear(*static_cast<type*>(storage));
     }
   }
 
@@ -52,16 +52,16 @@ template <typename T> struct associative_ops_model {
 
     if constexpr (meta_copy_constructible<key_type>::value &&
                   meta_copy_constructible<mapped_type>::value) {
-      return traits::associative_traits<type>::insert(*static_cast<type*>(storage),
-                                                      *static_cast<const key_type*>(key),
-                                                      *static_cast<const mapped_type*>(mapped));
+      return cap::map_traits<type>::insert(*static_cast<type*>(storage),
+                                           *static_cast<const key_type*>(key),
+                                           *static_cast<const mapped_type*>(mapped));
     } else {
       return false;
     }
   }
 
   static void fill_iterator_ops(associative_ops& result) noexcept {
-    using traits_type = traits::associative_traits<type>;
+    using traits_type = cap::map_traits<type>;
     if constexpr (has_traits_const_iterator_v<traits_type, type>) {
       const auto* iterator = traits_container_iterator_ops_ptr_of<type, traits_type>();
       result.iterator = *iterator;
@@ -85,14 +85,14 @@ template <typename T> struct associative_ops_model {
         &insert,
     };
 
-    if constexpr (has_traits_const_iterator_v<traits::associative_traits<type>, type> ||
+    if constexpr (has_traits_const_iterator_v<cap::map_traits<type>, type> ||
                   has_const_container_iterator_v<type>) {
       fill_iterator_ops(result);
     }
 
     result.get_key_type = &get_key_type;
-    if constexpr (requires { traits::associative_traits<type>::standard_unique_keys; }) {
-      if constexpr (traits::associative_traits<type>::standard_unique_keys)
+    if constexpr (requires { cap::map_traits<type>::standard_unique_keys; }) {
+      if constexpr (cap::map_traits<type>::standard_unique_keys)
         result.keyed = &standard_keyed_ops<type>();
     }
     result.get_value_type = &get_value_type;
@@ -104,7 +104,7 @@ template <typename T> struct associative_ops_model {
 
 template <typename T> [[nodiscard]] const associative_ops* associative_ops_ptr_of() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (traits::associative_traits<type>::is_associative) {
+  if constexpr (cap::map_traits<type>::is_associative) {
     return associative_ops_model<type>::value.valid() ? &associative_ops_model<type>::value
                                                       : nullptr;
   } else {

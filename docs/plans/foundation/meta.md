@@ -309,7 +309,7 @@ Property/Method/Constructor/Enum Value Proxy 统一 operator()(Entries...)，明
 ### MD14–17 扩展与能力
 extend<T>() 可先于正式声明；添加类型/声明属性 Metadata、Capability，不改 GUID/name/结构/Getter/Setter，不覆盖、不对继承属性做 overlay。Freeze 解析目标。capability<C>()、capability<C,Traits>()、capability<C>(binding)；Registry 拥有 Binding，不公开裸指针注册。Enum 便利 Builder 共享 Type Builder 事务和 enumeration Binding，value(name, enum)(Entries...)。
 ### MD18–20 Adapter
-Intrinsic 规范装配、Registry 显式适配（GLM）、领域 Adapter 分离；meta/cap/<name>/{contract,traits,model}.h，公共 cap/<name>.h；adapters/std、adapters/caors、math_meta.h 为候选。registration/{type_builder,extension_builder,enumeration,proxy,options}.h。禁止 Include 顺序改变 Descriptor，外部额外能力显式 Registry 安装；跨 TU/DLL 原型必做。
+Intrinsic 规范装配、Registry 显式适配（GLM）、领域 Adapter 分离；meta/cap/<name>/{contract,traits,model}.h，公共 cap/<name>.h；标准库和 CAORS 自有类型适配分别归入对应能力目录（例如 sequence/std.h、sequence/small_vector.h），同属 caors::meta::cap；math_meta.h 为候选。registration/{type_builder,extension_builder,enumeration,proxy,options}.h。禁止 Include 顺序改变 Descriptor，外部额外能力显式 Registry 安装；跨 TU/DLL 原型必做。
 ### MD21–24 模块与诊断
 删除 batch_builder，显式 result<void> register_x(registry_builder&)；宿主失败丢弃候选，旧 Registry 不受影响。无静态自动注册，允许纯声明 Traits 宏。Fluent 首错误保留，后续不修改，commit 不部分提交；诊断含目标、名称、关系。静态/DLL 同一显式入口，模块代码保活，遵守 Runtime ABI。
 ### 验收

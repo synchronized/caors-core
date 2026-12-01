@@ -301,7 +301,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
         instance.resource(),
         instance.resource_destroy(),
     };
-    const traits::wrapper_set_context set_context{
+    const caors::meta::cap::wrapper_set_context set_context{
         destroy_context,
         &destroy_polymorphic_constructed_value,
         resource,
@@ -374,7 +374,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
         instance.resource(),
         instance.resource_destroy(),
     };
-    const traits::wrapper_set_context set_context{
+    const caors::meta::cap::wrapper_set_context set_context{
         destroy_context,
         &destroy_polymorphic_constructed_value,
         resource,

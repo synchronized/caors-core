@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_ADAPTERS_STL_SET_TRAITS_H_
-#define CAORS_ADAPTERS_STL_SET_TRAITS_H_
+#ifndef CAORS_META_CAP_SET_STD_H_
+#define CAORS_META_CAP_SET_STD_H_
 
 #include "caors/core/containers.h"
-#include "caors/traits/container.h"
+#include "caors/meta/cap/set/traits.h"
 
 #include <set>
 #include <string_view>
@@ -13,7 +13,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace caors::traits {
+namespace caors::meta::cap {
 /** @brief `std::unordered_set` / `caors::hash_set` 的集合容器反射适配。 */
 template <typename T, typename Hash, typename Equal, typename Allocator>
 struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>> {
@@ -58,6 +58,6 @@ struct set_traits<std::set<T, Compare, Allocator>> {
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 #endif

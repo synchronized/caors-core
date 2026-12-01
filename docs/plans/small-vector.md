@@ -130,7 +130,7 @@ using small_vector = core::small_vector<T, InlineCapacity>;
 
 - `include/caors/core/small_vector.h`：header-only 模板实现；
 - `include/caors/core/containers.h`：聚合、别名和 `make_small_vector`；
-- `include/caors/adapters/small_vector_traits.h`：meta 顺序容器适配；
+- `include/caors/meta/cap/sequence/small_vector.h`：meta 顺序容器适配；
 - `tests/core/containers/small_vector_test.cpp`：容器语义与资源测试；
 - `tests/serialization/container/small_vector_test.cpp`：反射与序列化测试；
 - `benchmarks/core/small_vector_bench.cpp`：小规模构造、追加、溢出和低命中 workload。

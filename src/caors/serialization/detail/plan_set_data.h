@@ -5,6 +5,7 @@
 #define CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
 
 #include "caors/meta/annotated_construction.h"
+#include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"
 
@@ -28,6 +29,7 @@ struct plan_node {
   base::guid guid{};
   scalar_reader scalar = nullptr;
   const meta::sequence_ops* sequence = nullptr;
+  const meta::cap::sequence_identity_ops* sequence_identity = nullptr;
   std::size_t element_node = 0;
   const meta::keyed_container_ops* keyed = nullptr;
   std::size_t key_node = 0;

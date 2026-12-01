@@ -5,6 +5,8 @@
 #define CAORS_META_VALUE_VALUE_REF_H_
 
 #include "caors/core/erased_storage.h"
+#include "caors/meta/cap/sequence/contract.h"
+#include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/property_binding.h"
 
 namespace caors::meta {
@@ -42,6 +44,9 @@ public:
 
   /** @brief 按下标定位序列。每次操作重新查找，越界时暂不可用，原宿主须继续存活。 */
   [[nodiscard]] static CAORS_API basic_value_ref sequence_element(any_ref host, std::size_t index);
+
+  /** @brief 按 GUID 定位身份序列元素。重排后随身份移动，删除后暂不可用。 */
+  [[nodiscard]] static CAORS_API basic_value_ref identified_element(any_ref host, base::guid id);
 
   /** @brief 拥有自定义定位模型。模型在每次操作时定位对象，宿主和资源须活过句柄。
    * 只读模型提供 access、borrow_const、read。可写模型另提供 borrow_mutable、write_copy 和
@@ -203,6 +208,12 @@ public:
 
 private:
   template <bool> friend class basic_value_ref;
+  template <cap::access> friend class cap::sequence_view;
+  template <cap::access> friend class cap::sequence_identity_view;
+  static CAORS_API basic_value_ref
+  bound_element(any_ref host, const cap::capability_binding<cap::sequence>* sequence,
+                const cap::capability_binding<cap::sequence_identity>* identity, std::size_t index,
+                base::guid id);
   location_access access() const {
     return valid() ? ops_->access(storage_.data()) : location_access{};
   }

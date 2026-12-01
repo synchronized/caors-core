@@ -4,9 +4,11 @@
 #ifndef CAORS_META_VALUE_SEQUENCE_VIEW_H_
 #define CAORS_META_VALUE_SEQUENCE_VIEW_H_
 
+#include "caors/base/guid.h"
 #include "caors/meta/value/fwd.h"
 
 namespace caors::meta {
+template <typename, typename> struct capability_bind_traits;
 
 /**
  * @brief 顺序容器运行期视图。
@@ -84,7 +86,12 @@ private:
   friend class any_ref;
   friend CAORS_API sequence_view make_sequence_view(any_ref source) noexcept;
 
-  sequence_view(meta::type type, const void* storage, bool writable) noexcept;
+  friend class sequence_capability;
+  friend struct capability_bind_traits<sequence_view, void>;
+  sequence_view(meta::type type, const sequence_ops* ops, meta::type element, const void* storage,
+                bool writable) noexcept;
+  const sequence_ops* ops_ = nullptr;
+  meta::type element_{};
 
   [[nodiscard]] const meta::sequence_ops* data() const noexcept;
 

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/adapters/stl.h"
 #include "caors/memory.h"
 #include "caors/meta.h"
+#include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
 #include "caors/meta/value/capabilities.h"
 #include "caors/registration.h"

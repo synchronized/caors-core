@@ -5,15 +5,18 @@
 #define CAORS_META_OPS_CONTAINER_OPS_H_
 
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/type.h"
 
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <span>
 
 namespace caors::meta {
 
-inline constexpr std::size_t dynamic_sequence_size = std::numeric_limits<std::size_t>::max();
+using cap::dynamic_sequence_size;
+using cap::sequence_ops;
 
 /** @brief 容器只读迭代器的类型擦除操作表。 */
 struct container_iterator_ops {
@@ -33,36 +36,6 @@ struct container_iterator_ops {
   [[nodiscard]] bool valid() const noexcept {
     return begin != nullptr && end != nullptr && clone != nullptr && destroy != nullptr &&
            advance != nullptr && equal != nullptr;
-  }
-};
-
-/** @brief 顺序容器运行期访问操作表。 */
-struct sequence_ops {
-  using get_value_type_fn = type (*)() noexcept;
-  using size_fn = std::size_t (*)(const void*) noexcept;
-  using const_element_fn = const void* (*)(const void*, std::size_t) noexcept;
-  using mutable_element_fn = void* (*)(void*, std::size_t) noexcept;
-  using clear_fn = void (*)(void*) noexcept;
-  using resize_fn = bool (*)(void*, std::size_t, memory::memory_resource*);
-  using append_fn = bool (*)(void*, const void*);
-
-  size_fn size = nullptr;
-  const_element_fn element = nullptr;
-  mutable_element_fn mutable_element = nullptr;
-  clear_fn clear = nullptr;
-  resize_fn resize = nullptr;
-  append_fn append = nullptr;
-  bool can_read = true;
-  bool read_in_place = false;
-  get_value_type_fn get_value_type = nullptr;
-  std::size_t fixed_size = dynamic_sequence_size;
-  bool owns_elements = false;
-  bool complete_coverage = false;
-  /** @brief 用同类型的独占元素候选完整恢复集合；分配器由目标保留。 */
-  bool (*replace_elements)(void*, std::span<void* const>) = nullptr;
-
-  [[nodiscard]] bool valid() const noexcept {
-    return get_value_type != nullptr && size != nullptr && element != nullptr;
   }
 };
 

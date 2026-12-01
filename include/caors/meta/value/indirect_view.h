@@ -5,8 +5,8 @@
 #define CAORS_META_VALUE_INDIRECT_VIEW_H_
 
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/value/fwd.h"
-#include "caors/traits/wrapper.h"
 
 namespace caors::meta {
 
@@ -54,7 +54,7 @@ public:
 
   /** @brief 让 wrapper 接管一个按真实类型构造出的内部值，并保存销毁回调上下文。 */
   bool set_value(type_id dynamic_type, void* value,
-                 const traits::wrapper_set_context& context) const;
+                 const caors::meta::cap::wrapper_set_context& context) const;
 
   /** @brief 重置 wrapper 或裸指针为空。 */
   bool reset() const;

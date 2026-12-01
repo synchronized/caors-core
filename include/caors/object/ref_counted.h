@@ -5,8 +5,8 @@
 #define CAORS_OBJECT_REF_COUNTED_H_
 
 #include "caors/memory.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/object/base.h"
-#include "caors/traits/wrapper.h"
 
 #include <atomic>
 #include <cstddef>
@@ -25,7 +25,7 @@ namespace detail {
 
 struct ref_lifetime_ops {
   using destroy_fn = void (*)(void* instance, memory_resource* resource,
-                              const traits::wrapper_set_context& context) noexcept;
+                              const caors::meta::cap::wrapper_set_context& context) noexcept;
 
   destroy_fn destroy = nullptr;
 
@@ -34,7 +34,8 @@ struct ref_lifetime_ops {
 
 struct ref_control_block {
   ref_control_block(memory_resource* object_resource, memory_resource* control_resource,
-                    ref_lifetime_ops ops, traits::wrapper_set_context destroy_context = {}) noexcept
+                    ref_lifetime_ops ops,
+                    caors::meta::cap::wrapper_set_context destroy_context = {}) noexcept
       : object_resource(object_resource), control_resource(control_resource), ops(ops),
         destroy_context(destroy_context) {}
 
@@ -43,14 +44,14 @@ struct ref_control_block {
   memory_resource* object_resource = nullptr;
   memory_resource* control_resource = nullptr;
   ref_lifetime_ops ops{};
-  traits::wrapper_set_context destroy_context{};
+  caors::meta::cap::wrapper_set_context destroy_context{};
   void* instance = nullptr;
 };
 
 [[nodiscard]] inline ref_control_block*
 try_make_ref_control_block(memory_resource* object_resource, memory_resource* control_resource,
                            ref_lifetime_ops ops,
-                           traits::wrapper_set_context destroy_context = {}) noexcept {
+                           caors::meta::cap::wrapper_set_context destroy_context = {}) noexcept {
   if (!ops.valid()) {
     return nullptr;
   }
@@ -115,19 +116,20 @@ inline void release_weak_ref(ref_control_block* control) noexcept {
 
 template <typename T>
 void destroy_ref_counted_instance(void* instance, memory_resource* resource,
-                                  const traits::wrapper_set_context&) noexcept {
+                                  const caors::meta::cap::wrapper_set_context&) noexcept {
   caors::destroy(static_cast<T*>(instance), resource);
 }
 
 template <typename T>
 void delete_ref_counted_instance(void* instance, memory_resource*,
-                                 const traits::wrapper_set_context&) noexcept {
+                                 const caors::meta::cap::wrapper_set_context&) noexcept {
   delete static_cast<T*>(instance);
 }
 
 template <typename T>
-void destroy_ref_counted_context_instance(void* instance, memory_resource*,
-                                          const traits::wrapper_set_context& context) noexcept {
+void destroy_ref_counted_context_instance(
+    void* instance, memory_resource*,
+    const caors::meta::cap::wrapper_set_context& context) noexcept {
   if (instance == nullptr || !context.valid()) {
     return;
   }
@@ -300,7 +302,7 @@ public:
 private:
   template <typename U> friend class ref;
   template <typename U> friend class weak_ref;
-  template <typename U> friend struct caors::traits::wrapper_access;
+  template <typename U> friend struct caors::meta::cap::wrapper_access;
 
   template <typename Object, typename... Args>
   friend ref<Object> make_ref(memory_resource* resource, Args&&... args);
@@ -603,7 +605,7 @@ template <typename T> using object_weak_ref = objects::weak_ref<T>;
 
 } // namespace caors
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 /** @brief `objects::ref<T>` 按拥有型 inline wrapper 序列化内部对象。 */
 template <typename T> struct wrapper_traits<caors::objects::ref<T>> {
@@ -738,6 +740,6 @@ template <typename T> struct wrapper_traits<caors::objects::weak_ref<T>> {
   using wrapped_type = std::remove_cv_t<T>;
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 #endif

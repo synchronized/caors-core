@@ -7,13 +7,14 @@
 #include "caors/base/memory_resource.h"
 #include "caors/core/string_name.h"
 #include "caors/export.h"
+#include "caors/meta/cap/binding.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/capability.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/ops/scalar_ops.h"
 #include "caors/meta/type_id.h"
 #include "caors/meta/type_ops.h"
 #include "caors/meta/value_ops.h"
-#include "caors/traits/wrapper.h"
 
 #include <cstddef>
 #include <memory>
@@ -35,7 +36,10 @@ struct associative_ops;
 struct enum_ops;
 struct indirect_ops;
 struct pair_ops;
+namespace cap {
 struct sequence_ops;
+}
+using cap::sequence_ops;
 struct set_ops;
 struct tuple_ops;
 struct variant_ops;
@@ -76,7 +80,7 @@ enum class member_search {
   include_bases,
 };
 
-using wrapper_semantics = traits::wrapper_semantics;
+using wrapper_semantics = caors::meta::cap::wrapper_semantics;
 
 /**
  * @brief 元类型只读视图。
@@ -156,6 +160,12 @@ public:
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
   [[nodiscard]] type find_nested(std::string_view name) const;
 
+  /** @brief 按协议选择本类型的完整绑定。能力缺失时返回空 Facade。 */
+  template <cap::capability_contract C>
+  [[nodiscard]] typename C::facade_type capability() const noexcept {
+    return typename C::facade_type{*this, detail::selected_binding<C>(*this)};
+  }
+
   /**
    * @brief 查询该类型视图具备的能力。
    *
@@ -182,12 +192,20 @@ public:
    */
   template <typename Ops> [[nodiscard]] const Ops* get_raw_ops() const noexcept {
     using ops_type = std::remove_cv_t<std::remove_reference_t<Ops>>;
-    if constexpr (std::is_same_v<ops_type, value_storage_ops> ||
-                  std::is_same_v<ops_type, scalar_ops> || std::is_same_v<ops_type, enum_ops> ||
-                  std::is_same_v<ops_type, indirect_ops> ||
-                  std::is_same_v<ops_type, sequence_ops> || std::is_same_v<ops_type, set_ops> ||
-                  std::is_same_v<ops_type, associative_ops> || std::is_same_v<ops_type, pair_ops> ||
-                  std::is_same_v<ops_type, tuple_ops> || std::is_same_v<ops_type, variant_ops>) {
+    if constexpr (std::is_same_v<ops_type, sequence_ops>) {
+      if (const auto* binding = detail::selected_binding<cap::sequence>(*this))
+        return &binding->ops;
+      return static_cast<const ops_type*>(
+          detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
+    } else if constexpr (std::is_same_v<ops_type, value_storage_ops> ||
+                         std::is_same_v<ops_type, scalar_ops> ||
+                         std::is_same_v<ops_type, enum_ops> ||
+                         std::is_same_v<ops_type, indirect_ops> ||
+                         std::is_same_v<ops_type, set_ops> ||
+                         std::is_same_v<ops_type, associative_ops> ||
+                         std::is_same_v<ops_type, pair_ops> ||
+                         std::is_same_v<ops_type, tuple_ops> ||
+                         std::is_same_v<ops_type, variant_ops>) {
       return static_cast<const ops_type*>(
           detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
     } else {

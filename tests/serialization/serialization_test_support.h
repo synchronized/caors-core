@@ -713,7 +713,7 @@ template <> struct type_name<caors::tests::serialization::nested_stats> {
 
 } // namespace caors::traits
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <> struct wrapper_traits<caors::tests::serialization::failing_takeover_wrapper> {
   static constexpr bool is_wrapper = true;
@@ -749,7 +749,8 @@ template <> struct wrapper_access<caors::tests::serialization::failing_takeover_
 };
 
 template <typename T> struct sequence_traits<caors::tests::serialization::custom_sequence<T>> {
-  static constexpr bool is_sequence = true;
+  using value_type = caors::tests::serialization::custom_sequence<T>;
+  static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
@@ -790,8 +791,7 @@ template <typename T> struct sequence_traits<caors::tests::serialization::custom
   }
 };
 
-template <typename K, typename V>
-struct associative_traits<caors::tests::serialization::custom_map<K, V>> {
+template <typename K, typename V> struct map_traits<caors::tests::serialization::custom_map<K, V>> {
   static constexpr bool is_associative = true;
   using key_type = std::remove_cv_t<K>;
   using mapped_type = std::remove_cv_t<V>;
@@ -829,6 +829,6 @@ struct associative_traits<caors::tests::serialization::custom_map<K, V>> {
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 namespace caors::tests::serialization {} // namespace caors::tests::serialization
