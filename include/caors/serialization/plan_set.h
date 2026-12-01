@@ -27,6 +27,12 @@ struct record {
   record_policy policy = record_policy::explicit_only;
 };
 
+/** @brief Variant 的持久化授权。非 nil 域内的稳定 ID 按原生分支下标排列，允许零值。 */
+struct variant_schema {
+  base::guid domain;
+  base::vector<std::uint32_t> alternative_ids;
+};
+
 /** @brief 显式构造参数对应的直接字段逻辑名，按原生参数顺序排列。 */
 struct constructor_binding {
   base::vector<base::string> fields;

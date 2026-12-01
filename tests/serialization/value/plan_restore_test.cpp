@@ -206,4 +206,41 @@ TEST_CASE("透明可空字段按一个值计费，区分 Null 和内部值", "[s
   CHECK_FALSE(nested.build());
 }
 
+TEST_CASE("分支计划按域和稳定 ID 恢复重复类型，拒绝未知标记", "[serialization][capability]") {
+  using native = std::variant<int, int>;
+  constexpr auto type_id = guid::literal("c3f5b000-84e2-49e4-87af-f1dc23e5e922");
+  constexpr auto domain = guid::literal("6981ce45-9563-406c-8c30-2369191c033c");
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<native>(type_id).metadata(variant_schema{domain, {91, 0}}).commit());
+  auto registry = types.build().value();
+  auto type = registry.resolve<native>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::construct |
+                                           plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(type).value();
+  native dest(std::in_place_index<0>, 7);
+  auto host = meta::any_ref::from(type, &dest);
+  auto encoded = [](guid domain, std::uint32_t id, int n) {
+    return core::value::tagged(core::scoped_tag{domain, id}, core::value{n}).value();
+  };
+  CHECK(root.capture(host).value() == encoded(domain, 91, 7));
+  REQUIRE(root.restore_into(host, encoded(domain, 0, 42)));
+  REQUIRE(dest.index() == 1);
+  CHECK(std::get<1>(dest) == 42);
+  CHECK_FALSE(root.restore_into(host, encoded(domain, 1, 37)));
+  CHECK_FALSE(root.restore_into(host, encoded(type_id, 0, 37)));
+  CHECK_FALSE(root.restore_into(host, core::value{}));
+  CHECK(root.capture(host).value() == encoded(domain, 0, 42));
+  auto built = root.construct(encoded(domain, 91, 53));
+  REQUIRE(built);
+  CHECK(std::get<0>(*built->try_get<native>()) == 53);
+  meta::registry_builder bad;
+  REQUIRE_FALSE(bad.type<native>(type_id).metadata(variant_schema{domain, {5, 5}}).commit());
+  auto duplicate = bad.build().value();
+  plan_set_builder invalid{duplicate};
+  REQUIRE_FALSE(invalid.add_root(duplicate.resolve<native>(), plan_operation::capture));
+  CHECK_FALSE(invalid.build());
+}
+
 } // namespace

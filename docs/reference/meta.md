@@ -35,6 +35,13 @@
 `view.emplace(std::move(candidate))` 重建元素，成功后清空候选。`view.reset()` 销毁当前元素。
 重建后应从位置重新取得借用，先前的指针随原元素寿命结束而失效。
 
+## 分支值
+
+`caors/meta/cap/variant.h` 提供 `meta::cap::variant`。Facade 按下标查询候选类型。
+View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支的下标。
+`alternative(i)` 可在该分支尚未激活时创建位置。切换分支后，原位置暂不可用；
+切回同一下标后可从位置重新借用当前值。所有候选均能安装时，标准适配才提供切换操作。
+
 ## 设计目标
 
 `meta` 第一阶段解决几件事：

@@ -14,6 +14,7 @@
 #include "caors/meta/cap/set/model.h"
 #include "caors/meta/cap/set/traits.h"
 #include "caors/meta/cap/tuple/traits.h"
+#include "caors/meta/cap/variant/model.h"
 #include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/detail/builtin_ops_model.h"
@@ -130,7 +131,7 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
       },
   };
   const auto& entries = intrinsic_entries<type, cap::sequence, cap::sequence_identity, cap::map,
-                                          cap::set, cap::optional>();
+                                          cap::set, cap::optional, cap::variant>();
   return type_record{
       static_type_id<type>(),
       static_type_name<type>(),

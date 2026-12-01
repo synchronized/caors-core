@@ -65,6 +65,18 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return failure(errc::unsupported);
   if (operation != plan_operation::capture && node.scalar && !scalar_writable(node.native))
     return failure(errc::unsupported);
+  if (node.variant) {
+    if (operation != plan_operation::capture && !node.variant->emplace)
+      return failure(errc::unsupported);
+    for (const auto& alt : node.alternatives) {
+      auto ok =
+          qualify(plans, alt.child, seen, depth + 1,
+                  operation == plan_operation::capture ? operation : plan_operation::construct);
+      if (!ok)
+        return detail::at_index(std::move(ok).error(), alt.id);
+    }
+    return {};
+  }
   if (node.optional) {
     if (operation != plan_operation::capture && (!node.optional->reset || !node.optional->emplace))
       return failure(errc::unsupported);
@@ -186,6 +198,19 @@ error scalar_value(const plan_node& node, const core::value& input, void* dest,
   }
 }
 
+result<std::size_t, plan_error> tagged_index(const plan_node& node,
+                                             const core::tagged_value* tagged) {
+  if (!tagged)
+    return failure(errc::invalid_type);
+  const auto* tag = std::get_if<core::scoped_tag>(&tagged->tag);
+  if (!tag || tag->domain != node.guid)
+    return failure(errc::invalid_type);
+  const auto at = std::ranges::find(node.alternatives, tag->id, &detail::plan_alternative::id);
+  if (at == node.alternatives.end())
+    return detail::at_index(plan_error{errc::not_found}, tag->id);
+  return static_cast<std::size_t>(at - node.alternatives.begin());
+}
+
 status preflight(const plan_set_data& plans, std::size_t index, const core::value& input,
                  const execution_options& options, std::size_t depth, std::size_t& remaining,
                  bool construct) {
@@ -197,6 +222,18 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (node.optional && input.kind() != core::value_kind::null)
     return preflight(plans, node.element_node, input, options, depth, remaining, true);
   --remaining;
+  if (node.variant) {
+    const auto* tagged = input.as_tagged();
+    auto selected = tagged_index(node, tagged);
+    if (!selected)
+      return unexpected{std::move(selected).error()};
+    const auto& alt = node.alternatives[*selected];
+    auto checked =
+        preflight(plans, alt.child, tagged->content, options, depth + 1, remaining, true);
+    if (!checked)
+      return detail::at_index(std::move(checked).error(), alt.id);
+    return {};
+  }
   if (node.optional)
     return {};
   if (node.scalar) {
@@ -303,6 +340,19 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   const auto& node = plans.nodes[index];
   if (!target.mutable_data())
     return failure(errc::invalid_field);
+  if (node.variant) {
+    const auto* tagged = input.as_tagged();
+    auto selected = tagged_index(node, tagged);
+    if (!selected)
+      return unexpected{std::move(selected).error()};
+    const auto& alt = node.alternatives[*selected];
+    auto candidate = construct_node(plans, alt.child, tagged->content, options);
+    if (!candidate)
+      return detail::at_index(std::move(candidate).error(), alt.id);
+    if (!node.variant->emplace(target.mutable_data(), *selected, candidate->mutable_data()))
+      return detail::at_index(plan_error{errc::invalid_field}, alt.id);
+    return {};
+  }
   if (node.optional) {
     if (input.kind() == core::value_kind::null) {
       if (!node.optional->reset(target.mutable_data()))

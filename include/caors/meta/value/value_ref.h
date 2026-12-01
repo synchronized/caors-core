@@ -9,6 +9,7 @@
 #include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
+#include "caors/meta/cap/variant/contract.h"
 #include "caors/meta/property_binding.h"
 
 namespace caors::meta {
@@ -210,6 +211,9 @@ public:
 
 private:
   template <bool> friend class basic_value_ref;
+  template <cap::access> friend class cap::variant_view;
+  static CAORS_API basic_value_ref bound_variant(
+      any_ref host, const cap::capability_binding<cap::variant>* binding, std::size_t index);
   template <cap::access> friend class cap::optional_view;
   static CAORS_API basic_value_ref
   bound_optional(any_ref host, const cap::capability_binding<cap::optional>* binding);

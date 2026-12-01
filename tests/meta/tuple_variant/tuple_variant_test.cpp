@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_tuple_variant_view_std_pair_view_exposes_first_and_second_values_test.cpp
 
+#include "caors/meta/cap/variant.h"
 #include "meta_property_test_support.h"
 
 #include "caors/meta/value/associative_entry_ref.h"
@@ -164,4 +165,72 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   REQUIRE(active.valid());
   CHECK(active.try_set(caors::string{"nine"}));
   CHECK(std::get<caors::string>(instance.value) == "nine");
+}
+
+TEST_CASE("重复原生类型按分支下标定位，切回时重新借用", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  std::variant<int, int> source(std::in_place_index<0>, 4);
+  auto host = caors::meta::any_ref::from(source);
+  auto view = host.capability<cap::variant, cap::access::read_write>();
+  REQUIRE(view);
+  auto facade = host.get_type().capability<cap::variant>();
+  CHECK(facade.alternative_count() == 2);
+  CHECK(facade.alternative_type(0).same_context_type(facade.alternative_type(1)));
+  auto first = view->value();
+  auto second = view->alternative(1);
+  CHECK(first.available());
+  CHECK_FALSE(second.available());
+  auto candidate = caors::meta::any::from(8);
+  CHECK_FALSE(view->emplace(2, std::move(candidate)));
+  REQUIRE(candidate);
+  REQUIRE(view->emplace(1, std::move(candidate)));
+  CHECK_FALSE(candidate);
+  CHECK(view->index() == 1);
+  CHECK_FALSE(first.available());
+  CHECK(second.try_borrow().data() == std::get_if<1>(&source));
+  CHECK_FALSE(view->as_const().value().try_borrow_const().writable());
+  source.emplace<0>(12);
+  CHECK(first.try_borrow().data() == std::get_if<0>(&source));
+  CHECK_FALSE(second.available());
+}
+
+#if CAORS_HAS_EXCEPTIONS
+namespace {
+struct failed_alternative {
+  failed_alternative() = default;
+  failed_alternative(const failed_alternative&) = delete;
+  failed_alternative(failed_alternative&&) { throw 1; }
+  failed_alternative& operator=(failed_alternative&&) = default;
+};
+}
+TEST_CASE("失败的分支移动使 valueless 可见", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  using native = std::variant<int, failed_alternative>;
+  native source(std::in_place_index<0>, 7), incoming(std::in_place_index<1>);
+  auto view = caors::meta::any_ref::from(source).capability<cap::variant>();
+  REQUIRE(view);
+  auto old = view->value();
+  REQUIRE_THROWS(source = std::move(incoming));
+  REQUIRE(source.valueless_by_exception());
+  CHECK_FALSE(view->index().has_value());
+  CHECK_FALSE(view->value().valid());
+  CHECK_FALSE(old.available());
+}
+#endif
+
+TEST_CASE("不可安装的候选使通用分支适配仅提供只读元素", "[meta][capability]") {
+  struct stationary {
+    stationary() = default;
+    stationary(const stationary&) = delete;
+    stationary(stationary&&) = delete;
+  };
+  namespace cap = caors::meta::cap;
+  std::variant<int, stationary> host;
+  auto view = caors::meta::any_ref::from(host).capability<cap::variant, cap::access::read_write>();
+  REQUIRE(view);
+  CHECK(view->value().readable());
+  CHECK_FALSE(view->value().borrowable());
+  auto candidate = caors::meta::any::from(17);
+  CHECK_FALSE(view->emplace(0, std::move(candidate)));
+  CHECK(candidate);
 }

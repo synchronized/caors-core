@@ -11,6 +11,13 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## Plan 中的 Variant
+
+通过 `variant_schema{domain, alternative_ids}` 为每个原生分支提供稳定的 32 位 ID。
+表按原生下标排列，域 GUID 必须非空，ID 必须唯一，零是有效 ID。构建计划会检查分支数量和各子计划。
+采集产生 scoped Tagged，恢复时同时匹配域与 ID。valueless、未知 ID、错误的域和裸 Null 均被拒绝。
+调整原生候选顺序时，应将原有稳定 ID 随对应分支一起调整。
+
 ## Plan 中的可空值
 
 `meta::cap::optional` 在计划中透明编码。空值写为 Null，有值时直接写内部值。

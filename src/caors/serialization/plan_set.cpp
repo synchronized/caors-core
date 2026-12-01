@@ -108,6 +108,10 @@ public:
     if (type.get_raw_ops<meta::annotated_constructor<factory_binding>>() ||
         type.get_raw_ops<meta::annotated_factory<constructor_binding>>())
       return failure(errc::invalid_argument);
+    const auto* schema = type.get_raw_ops<variant_schema>();
+    const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
+    if (schema && (!variant || policy || ctor || factory))
+      return failure(errc::invalid_type);
     const auto scalar = scalar_strategy(type);
     const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
     const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
@@ -116,8 +120,8 @@ public:
     const auto* optional = meta::detail::selected_binding<meta::cap::optional>(type);
     if (identity && !seq)
       return failure(errc::unsupported);
-    const std::array strategies{bool(scalar), seq != nullptr, map != nullptr, set != nullptr,
-                                optional != nullptr};
+    const std::array strategies{bool(scalar),   seq != nullptr,      map != nullptr,
+                                set != nullptr, optional != nullptr, schema != nullptr};
     if (!policy && !ctor && !factory && std::ranges::count(strategies, true) > 1)
       return failure(errc::invalid_type);
     if (scalar) {
@@ -125,6 +129,28 @@ public:
         return failure(errc::invalid_type);
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = scalar;
+      return index;
+    }
+    if (schema) {
+      if (!schema->domain || schema->alternative_ids.size() != variant->data.count)
+        return failure(errc::invalid_argument);
+      base::set<std::uint32_t> ids;
+      plans_.nodes[index].nullability = detail::plan_nullability::never_null;
+      plans_.nodes[index].variant = &variant->ops;
+      plans_.nodes[index].guid = schema->domain;
+      plans_.nodes[index].alternatives.reserve(variant->data.count);
+      for (std::size_t i = 0; i < variant->data.count; ++i) {
+        const auto id = schema->alternative_ids[i];
+        if (!ids.insert(id).second)
+          return failure(errc::already_exists);
+        const auto native = variant->data.alternative_type(type, i);
+        if (!plans_.registry.owns(native))
+          return failure(errc::invalid_type);
+        auto child = compile(native, depth + 1);
+        if (!child)
+          return child;
+        plans_.nodes[index].alternatives.push_back({id, *child});
+      }
       return index;
     }
     if (!policy && !ctor && !factory && optional) {
@@ -248,6 +274,28 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
+  if (node.variant) {
+    const auto selected = node.variant->index(source.data());
+    if (!selected || *selected >= node.alternatives.size())
+      return failure(errc::invalid_type);
+    const auto& alternative = node.alternatives[*selected];
+    if (depth >= budget.max_depth)
+      return detail::at_index(plan_error{errc::recursion_limit}, alternative.id);
+    if (!budget.max_nodes)
+      return failure(std::make_error_code(std::errc::value_too_large));
+    --budget.max_nodes;
+    auto ref = meta::detail::any_ref_access::from_erased(
+        plans.nodes[alternative.child].native, node.variant->value(source.data(), *selected),
+        false);
+    auto child = capture_node(plans, alternative.child, ref, depth + 1, budget);
+    if (!child)
+      return detail::at_index(std::move(child).error(), alternative.id);
+    auto tagged =
+        core::value::tagged(core::scoped_tag{node.guid, alternative.id}, std::move(*child));
+    if (!tagged)
+      return failure(tagged.error());
+    return std::move(*tagged);
+  }
   if (node.optional) {
     if (!node.optional->has_value(source.data()))
       return core::value{};

@@ -93,6 +93,22 @@ struct optional_address {
   }
 };
 
+struct variant_address {
+  any_ref host;
+  type element;
+  const cap::variant_ops* ops;
+  std::size_t index;
+  any_ref current() const {
+    if (!host.valid() || ops->index(host.data()) != index)
+      return {};
+    if (host.writable() && ops->mutable_value) {
+      if (auto* value = ops->mutable_value(host.mutable_data(), index))
+        return detail::any_ref_access::from_erased(element, value, true);
+    }
+    return detail::any_ref_access::from_erased(element, ops->value(host.data(), index), false);
+  }
+};
+
 struct mapped_address {
   any_ref host;
   type element;
@@ -249,6 +265,20 @@ basic_value_ref<Mutable>::bound_optional(any_ref host,
   if constexpr (!Mutable)
     host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
   return locate(element, located_element<optional_address>{{host, element, &binding->ops}});
+}
+
+template <bool Mutable>
+basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_variant(
+    any_ref host, const cap::capability_binding<cap::variant>* binding, std::size_t index) {
+  if (!binding || !host.valid() || index >= binding->data.count)
+    return {};
+  auto element = binding->data.alternative_type(host.get_type(), index);
+  if (!element || detail::type_access::registry_of(element) !=
+                      detail::type_access::registry_of(host.get_type()))
+    return {};
+  if constexpr (!Mutable)
+    host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
+  return locate(element, located_element<variant_address>{{host, element, &binding->ops, index}});
 }
 
 template class basic_value_ref<true>;
