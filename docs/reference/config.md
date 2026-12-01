@@ -39,7 +39,7 @@ if constexpr (caors::config::has_exceptions) {
 static_assert(!caors::config::internal_allocations_use_default_resource);
 ```
 
-默认值为 `false`。这意味着 类型身份表、全局注册表等内部长期存活对象默认使用内部系统资源，
+默认值为 `false`。使用旧进程资源入口的全局索引默认采用内部系统资源，
 不跟随运行期 `set_default_memory_resource()` 切换，避免静态初始化阶段或销毁阶段出现分配和释放资源不匹配。
 
 如果项目明确希望内部全局对象也走 CAORS 默认资源，可以在所有 CAORS 目标编译前统一定义：
@@ -51,7 +51,7 @@ target_compile_definitions(your_target PRIVATE CAORS_INTERNAL_ALLOCATIONS_USE_DE
 需要注意：
 
 - 该宏必须在编译 CAORS 及使用相关头文件的目标时保持一致。
-- 类型及能力身份表保留首次使用时的资源。字符串驻留表使用 Base 的独立标签资源。启用此选项时，宿主须保持该资源存活至最后一次退出回调结束；切换默认资源只影响后续选择资源的对象。
+- 类型身份表、能力身份表和字符串驻留表均使用 Base 的独立标签资源。对仍使用旧进程资源入口的对象，启用此选项时，宿主须保持选中的资源存活至最后一次退出回调结束；切换默认资源只影响后续选择资源的对象。
 - 一般应用不建议开启，除非已经明确掌控静态初始化、关闭顺序和默认资源生命周期。
 
 ## 默认 new 对齐

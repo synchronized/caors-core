@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../../../src/caors/base/detail/native_identity_table.h"
 #include "../../failing_resource.h"
 #include "identity.h"
-#include "registry.h"
+
+#include "caors/meta/query.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -30,7 +32,7 @@ TEST_CASE("P01 - failure at each registration allocation publishes neither key n
   const descriptor candidate{8, 8, 1, guid{7}};
   const std::string key(192, 'k');
   failing_resource observed;
-  registry reference(&observed);
+  caors::base::detail::native_identity_table reference(&observed);
   REQUIRE(reference.insert("first", first).id == 1);
   const auto baseline = observed.allocations;
   REQUIRE(reference.insert(key, candidate).id == 2);
@@ -42,10 +44,12 @@ TEST_CASE("P01 - failure at each registration allocation publishes neither key n
   for (std::size_t step = 1; step <= steps; ++step) {
     CAPTURE(step);
     failing_resource resource;
-    registry table(&resource);
+    caors::base::detail::native_identity_table table(&resource);
     REQUIRE(table.insert("first", first).id == 1);
     resource.fail_at = resource.allocations + step;
     REQUIRE_THROWS_AS(table.insert(key, candidate), std::bad_alloc);
+    CHECK(table.find_id(key) == 0);
+    CHECK(table.find_name(2).empty());
     CHECK(table.insert("first", first).id == 1);
     REQUIRE(table.insert("replacement", candidate).id == 2);
     CHECK(table.insert(key, candidate).outcome == status::duplicate_guid);
@@ -69,7 +73,7 @@ TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
           ids[i] = probe_b(false);
           break;
         default:
-          ids[i] = type_id_of<shared_value>().id;
+          ids[i] = type_id_of<shared_value>().id.value();
         }
       });
     }
@@ -77,27 +81,28 @@ TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
   REQUIRE(ids.front() != 0);
   for (auto id : ids)
     CHECK(id == ids.front());
-  const auto pointer = type_id_of<shared_value*>().id;
+  CHECK(caors::meta::id_of<shared_value>().value() == ids.front());
+  const auto pointer = type_id_of<shared_value*>().id.value();
   REQUIRE(pointer != 0);
   CHECK(pointer != ids.front());
-  CHECK(pointer == type_id_of<shared_value* const&>().id);
-  CHECK(pointer != type_id_of<const shared_value*>().id);
+  CHECK(pointer == type_id_of<shared_value* const&>().id.value());
+  CHECK(pointer != type_id_of<const shared_value*>().id.value());
   using pair = std::pair<shared_value, shared_value*>;
   using reverse = std::pair<shared_value*, shared_value>;
   const auto composed = type_id_of<pair>();
   REQUIRE(composed.outcome == status::ok);
-  CHECK(composed.id != type_id_of<reverse>().id);
-  CHECK(composed.id == type_id_of<const pair&>().id);
+  CHECK(composed.id.value() != type_id_of<reverse>().id.value());
+  CHECK(composed.id.value() == type_id_of<const pair&>().id.value());
 }
 
 TEST_CASE("P01 - 跨库组合身份保留模板实参和指针目标的限定符") {
   using key_value = std::pair<const shared_value, const volatile shared_value*>;
   const auto qualified = type_id_of<key_value>();
   REQUIRE(qualified.outcome == status::ok);
-  REQUIRE(qualified.id != 0);
-  CHECK(probe_a(true) == qualified.id);
-  CHECK(probe_b(true) == qualified.id);
-  CHECK(type_id_of<const key_value&>().id == qualified.id);
+  REQUIRE(qualified.id);
+  CHECK(probe_a(true) == qualified.id.value());
+  CHECK(probe_b(true) == qualified.id.value());
+  CHECK(type_id_of<const key_value&>().id.value() == qualified.id.value());
   const auto mutable_key = type_id_of<std::pair<shared_value, const volatile shared_value*>>();
   const auto immutable_pointer =
       type_id_of<std::pair<const shared_value, shared_value* const volatile>>();
@@ -107,20 +112,27 @@ TEST_CASE("P01 - 跨库组合身份保留模板实参和指针目标的限定符
   CHECK(immutable_pointer.id != qualified.id);
 }
 
+TEST_CASE("P01 - 即使只查询指针或组合类型也检查成员的共享声明") {
+  REQUIRE(type_id_of<shared_value*>().outcome == status::ok);
+  CHECK(type_id_of<incompatible_value*>().outcome == status::incompatible);
+  using composite = std::pair<int, const incompatible_value*>;
+  CHECK(type_id_of<composite>().outcome == status::incompatible);
+}
+
 TEST_CASE("P01 - conflicting declarations leave the original identity intact") {
   const descriptor original{4, 4, 1, guid{9}};
-  std::string key = "A4:test";
-  const auto first = intern(key.data(), key.size(), original);
+  std::string key = "!A4:test";
+  const auto first = intern_native_identity(key.data(), key.size(), original);
   REQUIRE(first.outcome == status::ok);
   key.clear();
   for (auto changed : {descriptor{8, 4, 1, guid{9}}, descriptor{4, 8, 1, guid{9}},
                        descriptor{4, 4, 2, guid{9}}, descriptor{4, 4, 1, guid{8}}}) {
-    const auto rejected = intern("A4:test", 7, changed);
+    const auto rejected = intern_native_identity("!A4:test", 8, changed);
     CHECK(rejected.id == 0);
     CHECK(rejected.outcome == status::incompatible);
   }
-  CHECK(intern("A5:other", 8, original).outcome == status::duplicate_guid);
-  CHECK(intern("A4:test", 7, original).id == first.id);
-  CHECK(intern(nullptr, 0, original).outcome == status::invalid);
+  CHECK(intern_native_identity("!A5:other", 9, original).outcome == status::duplicate_guid);
+  CHECK(intern_native_identity("!A4:test", 8, original).id == first.id);
+  CHECK(intern_native_identity(nullptr, 0, original).outcome == status::invalid);
 }
 } // namespace

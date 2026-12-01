@@ -99,7 +99,7 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
   return type_record{
       static_type_id<type>(),
       static_type_name<type>(),
-      traits::type_identity<type>::guid(),
+      traits::declared_type_guid<type>(),
       value,
       static_type_semantics<type>(),
       builtin_ops_of<type>(),

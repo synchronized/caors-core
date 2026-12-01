@@ -862,7 +862,7 @@ template <typename T> [[nodiscard]] type_builder<T> type_(std::string_view name)
 
 /** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */
 template <typename T> [[nodiscard]] type_builder<T> type_() {
-  return type_<T>(traits::type_identity<T>::name());
+  return type_<T>(traits::declared_type_name<T>());
 }
 
 } // namespace caors::registration

@@ -13,7 +13,7 @@
 `meta` 第一阶段解决几件事：
 
 - 用 `string_name` 保存运行期去重后的类型名。
-- 用 `type_id` 表示共享 CAORS runtime 按 canonical C++ 类型名称分配的进程内类型句柄。
+- 用 `type_id` 表示共享 CAORS Runtime 分配的进程内类型句柄。
 - 用 `type_guid` 保存可选的稳定类型标识。
 - 用注册表内部 meta 类型记录保存类型名、稳定 GUID、父类型、属性和成员方法。
 - 用 `meta::type` 暴露 C++ 类型布局、默认构造、复制、析构、赋值和运行期视图能力。
@@ -75,9 +75,29 @@ std::string_view view = name.view();
 
 ### type_id
 
-`type_id` 是运行期类型标识。`0` 保留为无效值。对于 C++ 类型，共享 CAORS runtime 按编译器
-生成的 canonical C++ 类型名称去重并顺序分配非零 ID。它只保证同一 runtime 实例内可用于
-注册表索引，不承诺跨进程或跨版本稳定。
+`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Base 和 Meta 共享同一类型编号表。Base 的 `type_id_of<T>()` 只接受 `shared_native_type`，返回包含 `id` 和 `outcome` 的登记结果。Meta 查询已声明的类型时复用同一编号，其余类型在迁移期继续按编译器生成的 canonical C++ 名登记。
+
+在各模块共同包含的头中声明类型，例如：
+
+```cpp
+#include <caors/base/native_identity.h>
+#include <caors/traits/type_identity.h>
+
+struct player { int score; };
+
+template <> struct caors::traits::type_identity<player> {
+  static constexpr std::string_view shared_key = "game.player";
+  static constexpr std::uint32_t abi_revision = 1;
+};
+
+inline auto player_identity() {
+  return caors::base::type_id_of<player>();
+}
+```
+
+`shared_key` 必须是非空常量字符串。可选的 `guid()` 返回 `caors::type_guid`，全零表示未指定。未指定 `abi_revision` 时使用 1。库内置算术类型和 `std::nullptr_t`，支持由共享类型组成的指针和 `std::pair`。查询忽略顶层 cv/ref，保留指针目标和模板实参的 cv。登记组合类型时先检查组成类型。
+
+各模块须链接同一份 Runtime。首次成功登记复制键。大小、对齐、ABI 修订号或 GUID 不同的同键声明返回 `incompatible`，其他键占用同一非空 GUID 时返回 `duplicate_guid`。内存分配失败抛出 `std::bad_alloc`，该条目不会占用编号，之前已成功登记的组成类型继续有效。布局检查只覆盖提供的描述，调用方仍须统一类型定义及工具链 ABI。Meta 调试快照对显式共享类型返回编码键，分配编号和键编码只供进程内使用。
 
 ```cpp
 caors::registration::type_<player>("game.player");

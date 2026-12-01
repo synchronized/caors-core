@@ -4,6 +4,7 @@
 #ifndef CAORS_META_TYPE_ID_H_
 #define CAORS_META_TYPE_ID_H_
 
+#include "caors/base/native_identity.h"
 #include "caors/core/type_guid.h"
 #include "caors/export.h"
 #include "caors/meta/detail/canonical_type_name.h"
@@ -15,31 +16,6 @@
 #include <typeinfo>
 
 namespace caors::meta {
-
-/**
- * @brief 运行期类型标识。
- *
- * 对于 C++ 类型，类型标识由共享 CAORS runtime 按 canonical C++ 类型名称分配，适合当前进程
- * 内的注册表索引。它不是类型名 hash，也不是跨进程或跨版本序列化 ID。
- */
-class type_id {
-public:
-  constexpr type_id() noexcept = default;
-  explicit constexpr type_id(std::uint64_t value) noexcept : value_(value) {}
-
-  [[nodiscard]] static constexpr type_id invalid() noexcept { return type_id{}; }
-  [[nodiscard]] constexpr std::uint64_t value() const noexcept { return value_; }
-  [[nodiscard]] explicit constexpr operator bool() const noexcept { return value_ != 0; }
-
-  friend constexpr bool operator==(type_id lhs, type_id rhs) noexcept {
-    return lhs.value_ == rhs.value_;
-  }
-
-  friend constexpr bool operator!=(type_id lhs, type_id rhs) noexcept { return !(lhs == rhs); }
-
-private:
-  std::uint64_t value_ = 0;
-};
 
 using type_guid = core::type_guid;
 
@@ -57,9 +33,17 @@ namespace detail {
 
 template <typename T> [[nodiscard]] inline type_id type_id_of_cpp_type() noexcept {
   using type = std::remove_cvref_t<T>;
-  constexpr std::string_view canonical_name = canonical_cpp_type_name<type>();
-  static const type_id id = get_or_create_type_id(canonical_name.data(), canonical_name.size());
-  return id;
+  if constexpr (base::shared_native_type<type>) {
+    // 旧接口承诺 noexcept；与其原有初始化失败行为保持一致。
+    const auto result = base::type_id_of<type>();
+    if (!result.id)
+      std::terminate();
+    return result.id;
+  } else {
+    constexpr std::string_view canonical_name = canonical_cpp_type_name<type>();
+    static const type_id id = get_or_create_type_id(canonical_name.data(), canonical_name.size());
+    return id;
+  }
 }
 
 /** @brief 按已注册 C++ RTTI 查询当前进程内类型 id。 */
@@ -68,11 +52,5 @@ template <typename T> [[nodiscard]] inline type_id type_id_of_cpp_type() noexcep
 } // namespace detail
 
 } // namespace caors::meta
-
-namespace caors {
-
-using type_id = meta::type_id;
-
-} // namespace caors
 
 #endif

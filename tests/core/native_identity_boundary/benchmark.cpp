@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "registry.h"
+#include "identity.h"
+
+#include "../../../src/caors/base/detail/native_identity_table.h"
 
 #include <chrono>
 #include <cstdint>
@@ -25,7 +27,7 @@ bool measure(unsigned count) {
     descriptors.push_back(
         {8, 8, 1, {static_cast<std::uint8_t>(code), static_cast<std::uint8_t>(code >> 8)}});
   }
-  identity_probe::registry table{std::pmr::new_delete_resource()};
+  caors::base::detail::native_identity_table table{std::pmr::new_delete_resource()};
   const auto start = clock::now();
   for (unsigned i = 0; i < count; ++i) {
     if (table.insert(keys[i], descriptors[i]).id != i + 1)

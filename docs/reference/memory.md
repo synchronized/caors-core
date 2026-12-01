@@ -562,7 +562,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 
 | 内存域 | 典型数据 | 生命周期与释放 | 默认来源 |
 |---|---|---|---|
-| process | type/capability identity、全局模块索引 | 随进程结束，不支持运行期整体回收 | `process_resource()` |
+| process | 全局模块索引、身份表及字符串驻留表 | 随进程结束，不支持运行期整体回收 | 模块索引用 `process_resource()`，身份表与驻留表用 Base 标签 |
 | registry layer | primary 或单个插件 layer 的类型记录、属性、方法和 capability | primary 随 runtime；插件 layer 在 detach 且最后一个 lease 释放后销毁 | registry/layer 的 `internal_resource` |
 | scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `library_temporary_resource()` |
 | result/user | 返回容器、DOM、拥有型值和调用方对象 | 由返回值或所属子系统决定 | 显式 `result_resource`，为空时由具体 API 解析默认资源 |
@@ -570,8 +570,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
 更久。scratch 只适合同步、栈式嵌套工作；返回值、registry 数据和异步任务不得引用 scratch 内存。
 
-`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如
-type/capability identity 和全局 module 索引。它默认固定使用 system resource；只有构建时启用
+`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如全局 module 索引。类型及能力身份表分别使用 Base 的 `caors.type_identity` 和 `caors.capability_identity` 标签。旧的进程资源入口按以下配置选取后端。它默认固定使用 system resource；只有构建时启用
 `CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=1` 才会跟随默认资源。
 
 `library_resource()` 保留为兼容入口，当前与 `process_resource()` 返回同一资源。新代码不应把它当作

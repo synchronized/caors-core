@@ -177,7 +177,7 @@ template <typename T> [[nodiscard]] std::string variant_type_name_text() {
 template <typename T> [[nodiscard]] std::string static_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
 
-  const std::string_view declared_name = traits::type_identity<type>::name();
+  const std::string_view declared_name = traits::declared_type_name<type>();
   if (!declared_name.empty()) {
     return std::string{declared_name};
   }

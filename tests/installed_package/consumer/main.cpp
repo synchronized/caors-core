@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/allocator.h"
+#include "caors/base/native_identity.h"
 #include "caors/meta.h"
 #include "caors/object.h"
 #include "caors/platform/shared_library.h"
@@ -76,6 +77,11 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  const auto native = caors::base::type_id_of<const int&>();
+  if (native.outcome != caors::base::native_identity_status::ok ||
+      native.id != caors::meta::id_of<int>()) {
+    return 1;
+  }
   const auto tag = caors::base::register_memory_tag("caors.test.installed.pmr");
   const auto initial = caors::base::statistics(tag);
   {

@@ -83,7 +83,7 @@ public:
   /** @brief 追加使用类型身份名称的普通注册项。 */
   template <typename T>
   type_builder<T>& type_() {
-    return type_<T>(traits::type_identity<T>::name());
+    return type_<T>(traits::declared_type_name<T>());
   }
 
   /** @brief 追加枚举类型注册项。 */

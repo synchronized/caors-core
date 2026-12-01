@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 新增 Base 显式原生类型身份。各模块在共享头中声明相同键即可经同一 Runtime 登记；声明冲突可通过返回状态识别。Meta 对这些类型使用同一编号，调试查询返回编码键。使用进程内编号的宿主和动态库须一起重新编译。[类型身份与迁移](docs/reference/meta.md#type_id)
+
 - 新增 Base 固定 PMR 资源、按原标签统计的等价资源及非传播分配器。字符串驻留表现使用固定资源，`string_name::string(resource)` 仍按调用方指定的资源返回文本。[内存资源参考](docs/reference/memory.md#base-的固定-pmr-资源)
 
 - 修复 Meta 为禁止复制的自定义序列生成复制函数导致的编译错误。此类序列可通过反射视图借用访问。[值与视图](docs/reference/meta-values.md#当前-any-的复制限制)

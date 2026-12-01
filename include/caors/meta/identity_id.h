@@ -57,11 +57,11 @@ identity_debug_snapshot(identity_debug_domain domain);
 /** @brief 返回所有已分配 identity 记录快照。 */
 [[nodiscard]] CAORS_API vector<identity_debug_record> identity_debug_snapshot();
 
-/** @brief 按进程内 ID 反查 canonical name；未命中返回空视图。 */
+/** @brief 按进程内 ID 反查登记键（显式共享键编码或旧 canonical name）；未命中返回空视图。 */
 [[nodiscard]] CAORS_API std::string_view find_identity_debug_name(identity_debug_domain domain,
                                                                   std::uint64_t id) noexcept;
 
-/** @brief 按 canonical name 反查进程内 ID；未命中返回 0。 */
+/** @brief 按调试查询返回的登记键反查进程内 ID；未命中返回 0。 */
 [[nodiscard]] CAORS_API std::uint64_t
 find_identity_debug_id(identity_debug_domain domain, std::string_view canonical_name) noexcept;
 
