@@ -4,6 +4,7 @@
 #ifndef CAORS_META_DETAIL_BUILTIN_SCALAR_OPS_MODEL_H_
 #define CAORS_META_DETAIL_BUILTIN_SCALAR_OPS_MODEL_H_
 
+#include "caors/base/string.h"
 #include "caors/config.h"
 #include "caors/core/containers.h"
 #include "caors/core/string_name.h"
@@ -19,9 +20,13 @@ namespace caors::meta::detail {
 template <typename T> using scalar_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
 template <typename T>
+inline constexpr bool owning_scalar_string_v =
+    std::is_same_v<scalar_type<T>, base::string> || std::is_same_v<scalar_type<T>, core::string> ||
+    std::is_same_v<scalar_type<T>, std::string>;
+
+template <typename T>
 inline constexpr bool scalar_string_v =
-    std::is_same_v<scalar_type<T>, core::string> || std::is_same_v<scalar_type<T>, std::string> ||
-    std::is_same_v<scalar_type<T>, std::string_view> ||
+    owning_scalar_string_v<T> || std::is_same_v<scalar_type<T>, std::string_view> ||
     std::is_same_v<scalar_type<T>, core::string_name>;
 
 template <typename T>
@@ -246,7 +251,7 @@ template <typename T> struct scalar_ops_model<T, std::enable_if_t<scalar_string_
   using type = scalar_type<T>;
 
   [[nodiscard]] static bool to_string(const void* object, std::string_view& result) noexcept {
-    if constexpr (std::is_same_v<type, core::string> || std::is_same_v<type, std::string>) {
+    if constexpr (owning_scalar_string_v<type>) {
       const auto& text = *static_cast<const type*>(object);
       result = std::string_view{text.data(), text.size()};
     } else if constexpr (std::is_same_v<type, std::string_view>) {
@@ -261,7 +266,7 @@ template <typename T> struct scalar_ops_model<T, std::enable_if_t<scalar_string_
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif
-      if constexpr (std::is_same_v<type, core::string> || std::is_same_v<type, std::string>) {
+      if constexpr (owning_scalar_string_v<type>) {
         static_cast<type*>(object)->assign(source.data(), source.size());
       } else if constexpr (std::is_same_v<type, std::string_view>) {
         *static_cast<type*>(object) = source;

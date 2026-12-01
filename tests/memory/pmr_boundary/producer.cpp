@@ -15,6 +15,13 @@ void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag) {
   return caors::base::allocate(bytes, 128, tag);
 }
 
+inline_rows make_inline_rows(std::pmr::memory_resource& resource) {
+  inline_rows result(resource);
+  result.emplace_back("first", "inline");
+  result.emplace_back("second", "overflow").second.assign(256, 'x');
+  return result;
+}
+
 allocated_rows make_allocated_rows(allocator<entry> storage) {
   allocated_rows result{storage};
   auto& [first, second] = result.emplace_back();

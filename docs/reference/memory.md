@@ -23,6 +23,8 @@
 
 `caors/base/string.h` 提供 `base::string` 和可指定分配器的 `base::basic_string`。`caors/base/containers.h` 提供 `vector`、`deque`、`list`、`map`、`set`、`unordered_map` 和 `unordered_set`，均在 `caors::base` 下。容器沿用标准模板参数顺序，默认使用 Base 分配器；可显式指定其他满足标准协议的分配器。普通复制选择固定资源、赋值保留目标资源等规则适用于默认的 Base 分配器。
 
+`base::small_vector<T, N>` 使用同一 Base 分配器。可传入标准 PMR 引用构造空容器，或在复制、移动、区间、初始化列表构造时显式传入 `allocator_type`。普通复制选择固定默认资源，普通移动继承源资源。复制和移动赋值都保留目标资源。不等价资源间的移动会在目标资源上逐元素构造，可能抛出异常。交换要求两端资源等价；若接管整个动态缓冲区，其中的嵌套元素可能继续借用原资源，原资源须活过这些元素。
+
 ### 标签与分配归属
 
 `register_memory_tag(name)` 登记并复制名称，相同文本在同一 Runtime 内取得相同的 32 位编号。空名称对应默认标签 0。`resource(tag)` 返回该标签的稳定 PMR，宿主与 DLL 可共用。使用相同 Runtime 的两个标签资源等价，容器可以在满足其余标准前置条件时交换缓冲区。
@@ -238,16 +240,12 @@ values.push_back(42);
 
 auto names = caors::make_hash_map<int, caors::string>(&tracking);
 names.emplace(1, caors::string{"player", caors::allocator<char>{&tracking}});
-
-auto recent = caors::make_small_vector<int, 8>(&tracking);
-recent.push_back(42); // 内联容量内不向 tracking 请求动态缓冲区
 ```
 
-`caors::string`、`caors::vector<T>`、`caors::small_vector<T, N>`、`caors::hash_map<K, V>` 和
+`caors::string`、`caors::vector<T>`、`caors::hash_map<K, V>` 和
 `caors::hash_set<T>` 都使用
 `caors::allocator`。默认构造时，allocator 会捕获当前 CAORS 默认 `memory_resource`；显式资源可以通过
-allocator 构造参数或对应 `make_*` 工厂传入。`small_vector` 的资源指针同样非拥有，溢出动态存储及
-资源感知元素都使用容器捕获的资源。
+allocator 构造参数或对应 `make_*` 工厂传入。内联容器的资源选择见[Base 容器](#base-容器)。
 
 `caors::make<T>(resource, ...)` 会使用标准 uses-allocator construction 构造对象。对
 `caors::vector<T>`、`caors::string`、`caors::hash_map<K, V>` 等 allocator-aware 类型，传入的

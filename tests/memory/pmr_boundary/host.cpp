@@ -317,3 +317,44 @@ TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
   CHECK(remote.view().data() == local.view().data());
   CHECK(caors::base::string_name::find(text) == remote);
 }
+
+TEST_CASE("Base small_vector 的 DLL 溢出缓冲区可在等价宿主资源释放") {
+  using namespace pmr_probe;
+  observed_resource backend;
+  equivalent_view first(backend, probe_tag::first);
+  equivalent_view second(backend, probe_tag::second);
+  {
+    auto rows = make_inline_rows(first);
+    const auto* original = rows.data();
+    inline_rows target(second);
+    target = std::move(rows);
+    CHECK(target.resource() == &second);
+    CHECK(target.data() == original);
+    REQUIRE(target.size() == 2);
+    CHECK(target.back().second.size() == 256);
+    CHECK(target.back().second.get_allocator().resource() == &first);
+  }
+  CHECK(backend.live == 0);
+  CHECK(backend.cross_tag_frees > 0);
+}
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("Base small_vector 跨资源移动遇到分配失败后可再次使用") {
+  using namespace pmr_probe;
+  observed_resource source_resource;
+  observed_resource target_resource;
+  {
+    auto source = make_inline_rows(source_resource);
+    inline_rows target(target_resource);
+    target.emplace_back("old", "row");
+    target_resource.fail_at = 1;
+    CHECK_THROWS_AS(target = std::move(source), std::bad_alloc);
+    CHECK(target.resource() == &target_resource);
+    CHECK(target.empty());
+    target.emplace_back("after", "failure");
+    CHECK(target.front().second == "failure");
+  }
+  CHECK(source_resource.live == 0);
+  CHECK(target_resource.live == 0);
+}
+#endif

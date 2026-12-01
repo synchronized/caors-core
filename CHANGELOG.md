@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- `small_vector` 移入 Base，旧头和类型名称仍可用。原来传入旧资源指针的代码须改传标准 PMR 引用，显式复制或移动构造可传 `allocator_type`。普通复制改用固定默认资源，移动赋值保留目标资源，交换前两端资源须等价。使用该类型的宿主和动态库须一起重编译。[内联容器与资源传播](docs/reference/memory.md#base-容器)
+
 - 驻留名称移入 Base。将 `string_name_hash` 改为 `string_name::hash`；`find("")` 返回空名称，文本排序按字节字典序。原 `name.string(resource_pointer)` 请改传标准 PMR 引用，或从 `view()` 复制到旧资源。宿主和使用名称的动态库须一起重编译。[驻留名称参考](docs/reference/core.md#string_name)
 - 新增使用 Base 分配器的标准容器别名。类型化 JSON reader 的对象字段名使用读取期间的暂存资源，扫描未登记字段时不再扩充名称池。[Base 容器](docs/reference/memory.md#base-容器)
 

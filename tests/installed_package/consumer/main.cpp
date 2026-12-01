@@ -4,6 +4,7 @@
 #include "caors/base/containers.h"
 #include "caors/base/heap.h"
 #include "caors/base/native_identity.h"
+#include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
 #include "caors/meta.h"
 #include "caors/object.h"
@@ -95,6 +96,12 @@ int main() {
   auto* owned = caors::base::create<consumer_record>(tag, 42, 7);
   caors::base::destroy(owned);
   {
+    caors::base::small_vector<caors::base::string, 1> words(caors::base::resource(tag));
+    words.emplace_back("inline");
+    words.emplace_back(256, 's');
+    if (words.uses_inline_storage() || words.back().get_allocator().resource() != words.resource()) {
+      return 1;
+    }
     using alloc = caors::base::allocator<int>;
     caors::base::vector<int> values{{1, 2}, alloc{caors::base::resource(tag)}};
     if (*values.get_allocator().resource() != caors::base::default_resource() || values.back() != 2) {

@@ -93,7 +93,7 @@ caors::hash_map<int, caors::string> names;
 caors::small_vector<int, 8> recent_values;
 ```
 
-这些别名使用 `caors::allocator<T>`，不会修改进程级 `std::pmr` 默认资源，也不会影响宿主程序或其他库。
+上述标准容器别名使用 `caors::allocator<T>`，不会修改进程级 `std::pmr` 默认资源，也不会影响宿主程序或其他库。
 直接默认构造 `caors::vector<T>` / `caors::list<T>` / `caors::string` / `caors::hash_map<K, V>` 时会捕获当前
 CAORS 默认 `memory_resource`。
 
@@ -107,13 +107,14 @@ auto default_values = caors::make_vector<int>();
 auto queue = caors::make_list<int>(&tracking);
 auto text = caors::make_string(&tracking);
 auto map = caors::make_hash_map<int, caors::string>(&tracking);
-auto recent_values = caors::make_small_vector<int, 8>(&tracking);
+std::pmr::monotonic_buffer_resource scratch;
+auto recent_values = caors::make_small_vector<int, 8>(scratch);
 ```
 
-`small_vector<T, N>` 在不超过 `N` 个元素时使用对象内联存储，溢出后通过容器绑定的
-`memory_resource` 分配连续缓冲区。它支持常用 vector-like 修改操作、区间构造和资源感知复制/移动；
-扩容、插入、收缩及交换都可能使引用和迭代器失效。容器对象布局包含内联区，不能按值穿过稳定 C ABI，
-也不得比其非拥有 `memory_resource*` 存活更久。
+三个名称 `caors::small_vector`、`core::small_vector` 和 `base::small_vector` 指向同一类型。
+直接包含 `caors/base/small_vector.h` 即可使用 Base 入口。默认构造时可在对象内追加前 `N` 个元素，
+溢出时通过绑定的标准 PMR 分配连续缓冲区。扩容、插入、收缩和交换都可能使引用和迭代器失效。
+宿主与动态库须使用匹配的 C++ ABI，资源须活过借用它的容器和元素。复制、移动与交换规则见[Base 容器](memory.md#base-容器)。
 
 Meta 将它识别为顺序容器，类型身份包含元素类型和内联容量，例如
 `caors.small_vector<int,8>`。JSON 和 MessagePack 只保存元素序列，不保存容量或当前存储模式。

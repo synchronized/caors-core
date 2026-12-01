@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/base/containers.h"
+#include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
 
 #include <memory>
@@ -35,6 +36,8 @@ using caors::base::allocator;
 using text = caors::base::string;
 using entry = std::pair<text, text>;
 using allocated_rows = caors::base::vector<entry>;
+using inline_rows = caors::base::small_vector<entry, 1>;
+CAORS_PMR_PROBE_API inline_rows make_inline_rows(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API allocated_rows make_allocated_rows(allocator<entry> storage);
 CAORS_PMR_PROBE_API allocated_rows make_default_rows();
 CAORS_PMR_PROBE_API allocated_rows make_tagged_rows(std::string_view name);

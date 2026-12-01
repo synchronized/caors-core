@@ -4,6 +4,7 @@
 #ifndef CAORS_TRAITS_TYPE_NAME_H_
 #define CAORS_TRAITS_TYPE_NAME_H_
 
+#include "caors/base/string.h"
 #include "caors/core/containers.h"
 #include "caors/core/type_guid.h"
 
@@ -85,6 +86,10 @@ template <> struct type_name<long double> {
 
 template <> struct type_name<std::string> {
   inline static constexpr std::string_view value = "std.string";
+};
+
+template <> struct type_name<base::string> {
+  inline static constexpr std::string_view value = "caors.base.string";
 };
 
 template <> struct type_name<core::string> {

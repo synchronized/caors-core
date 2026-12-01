@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory.h"
+#include "caors/base/small_vector.h"
+#include "caors/base/string.h"
 #include "serialization_test_support.h"
 
 namespace {
 
 struct small_vector_actor {
   small_vector_actor() = default;
-  explicit small_vector_actor(caors::memory_resource* resource) : values(resource) {}
+  explicit small_vector_actor(std::pmr::memory_resource& resource) : values(resource) {}
 
-  caors::small_vector<caors::string, 1> values{};
+  caors::base::small_vector<caors::base::string, 1> values{};
 };
 
 void require_small_vector_actor_metadata() {
@@ -27,8 +28,8 @@ void require_small_vector_actor_metadata() {
 TEST_CASE("serialization - small vector JSON roundtrip preserves container resource",
           "[serialization][small_vector]") {
   require_small_vector_actor_metadata();
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-  small_vector_actor source{&tracking};
+  std::pmr::monotonic_buffer_resource tracking;
+  small_vector_actor source{tracking};
   source.values.emplace_back("Ada");
   source.values.emplace_back("Grace");
 
@@ -36,7 +37,7 @@ TEST_CASE("serialization - small vector JSON roundtrip preserves container resou
   REQUIRE(encoded.succeeded());
   CHECK(encoded.value() == R"({"values":["Ada","Grace"]})");
 
-  small_vector_actor decoded{&tracking};
+  small_vector_actor decoded{tracking};
   REQUIRE(caors::read_json_from(decoded, encoded.value()).succeeded());
   CHECK(decoded.values.resource() == &tracking);
   REQUIRE(decoded.values.size() == 2);
@@ -49,8 +50,8 @@ TEST_CASE("serialization - small vector JSON roundtrip preserves container resou
 TEST_CASE("serialization - small vector MessagePack roundtrip hides storage mode",
           "[serialization][messagepack][small_vector]") {
   require_small_vector_actor_metadata();
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-  small_vector_actor source{&tracking};
+  std::pmr::monotonic_buffer_resource tracking;
+  small_vector_actor source{tracking};
   source.values.emplace_back("inline");
   source.values.emplace_back("dynamic");
   REQUIRE_FALSE(source.values.uses_inline_storage());
@@ -58,7 +59,7 @@ TEST_CASE("serialization - small vector MessagePack roundtrip hides storage mode
   const caors::serialization::byte_buffer_result encoded = caors::to_messagepack(source);
   REQUIRE(encoded.succeeded());
 
-  small_vector_actor decoded{&tracking};
+  small_vector_actor decoded{tracking};
   REQUIRE(caors::read_messagepack_from(decoded, encoded.value()).succeeded());
   CHECK(decoded.values.resource() == &tracking);
   REQUIRE(decoded.values.size() == 2);

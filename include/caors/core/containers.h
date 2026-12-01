@@ -43,11 +43,11 @@ template <typename T> [[nodiscard]] vector<T> make_vector(memory_resource* resou
   return vector<T>{allocator<T>{resource}};
 }
 
-/** @brief 使用指定 CAORS 资源创建内联动态数组。 */
+/** @brief 使用指定标准 PMR 创建内联动态数组，默认使用 Base 固定资源。 */
 template <typename T, std::size_t InlineCapacity>
 [[nodiscard]] small_vector<T, InlineCapacity>
-make_small_vector(memory_resource* resource = nullptr) {
-  return small_vector<T, InlineCapacity>{resource};
+make_small_vector(std::pmr::memory_resource& resource = base::default_resource()) {
+  return small_vector<T, InlineCapacity>(resource);
 }
 
 /** @brief 使用指定 CAORS 资源创建双向链表。 */
