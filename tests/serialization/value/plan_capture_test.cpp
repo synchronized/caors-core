@@ -1,11 +1,38 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/identity_reference.h"
+#include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
 #include "caors/serialization/value_json.h"
+#include "caors/traits/type_identity.h"
 
 #include <catch2/catch_all.hpp>
+
+namespace identity_reference_test {
+struct domain {};
+struct target {};
+struct reference {
+  caors::base::guid id{};
+};
+struct adapter {
+  static constexpr bool enabled = true;
+  using value_type = reference;
+  using target_type = target;
+  using domain_type = domain;
+  static caors::base::guid read(const reference& r) { return r.id; }
+  static bool write(reference& r, caors::base::guid id) {
+    r.id = id;
+    return true;
+  }
+};
+} // namespace identity_reference_test
+namespace caors::traits {
+template <> struct type_identity<identity_reference_test::domain> {
+  static constexpr std::string_view shared_key = "test.caors.reference.domain";
+};
+} // namespace caors::traits
 
 namespace {
 struct position {
@@ -85,3 +112,63 @@ TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置
   CHECK(plans.error().path == base::vector<base::string>{"location"});
 }
 } // namespace
+
+TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][serialization][capability]") {
+  using namespace caors;
+  using namespace caors::serialization;
+  using native = identity_reference_test::reference;
+  using contract = meta::cap::identity_reference;
+  using model = meta::cap::capability_model<contract, identity_reference_test::adapter>;
+  constexpr auto type_id = guid::literal("5e368754-da98-4fac-9392-5279a977ece0");
+  constexpr auto absent = guid::literal("1058d744-12c8-4f32-8690-7813f1c703ba");
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<native>(type_id).capability<contract>(model::make()).commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<native>();
+  auto facade = type.capability<contract>();
+  REQUIRE(facade);
+  CHECK(facade.domain() == base::type_id_of<identity_reference_test::domain>().value());
+  CHECK(
+      facade.target_type().same_context_type(registry.resolve<identity_reference_test::target>()));
+  native ref;
+  auto host = meta::any_ref::from(type, &ref);
+  auto view = host.capability<contract, meta::cap::access::read_write>();
+  REQUIRE(view);
+  CHECK(view->as_const().read().value() == guid{});
+  REQUIRE(view->write(absent));
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::construct |
+                                         plan_operation::restore_into));
+  auto root = plans.build().value().find(type).value();
+  CHECK(root.capture(host).value() == core::value{absent});
+  auto built = root.construct(core::value{absent});
+  REQUIRE(built);
+  CHECK(built->try_get<native>()->id == absent);
+  CHECK_FALSE(root.restore_into(host, core::value{}));
+  CHECK(ref.id == absent);
+  REQUIRE(root.restore_into(host, core::value{guid{}}));
+  CHECK(view->read().value() == guid{});
+  CHECK(root.capture(host).value() == core::value{guid{}});
+  const auto other = meta::registry_builder{}.build().value();
+  CHECK_FALSE(facade.bind(meta::any_ref::from(other.resolve<native>(), &ref)));
+}
+
+TEST_CASE("只读引用绑定支持采集，拒绝要求写入的计划", "[serialization][capability]") {
+  using namespace caors;
+  using namespace caors::serialization;
+  using native = identity_reference_test::reference;
+  using contract = meta::cap::identity_reference;
+  auto binding = meta::cap::capability_model<contract, identity_reference_test::adapter>::make();
+  binding.ops.write = nullptr;
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<native>(guid::literal("efb25603-f331-4ddc-aa08-9a3885190c40"))
+                    .capability<contract>(binding)
+                    .commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<native>();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture));
+  REQUIRE(plans.build());
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::restore_into));
+  CHECK_FALSE(plans.build());
+}

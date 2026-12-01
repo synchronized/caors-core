@@ -65,6 +65,11 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return failure(errc::unsupported);
   if (operation != plan_operation::capture && node.scalar && !scalar_writable(node.native))
     return failure(errc::unsupported);
+  if (node.reference) {
+    if (operation != plan_operation::capture && !node.reference->ops.write)
+      return failure(errc::unsupported);
+    return {};
+  }
   if (node.variant) {
     if (operation != plan_operation::capture && !node.variant->emplace)
       return failure(errc::unsupported);
@@ -222,6 +227,11 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (node.optional && input.kind() != core::value_kind::null)
     return preflight(plans, node.element_node, input, options, depth, remaining, true);
   --remaining;
+  if (node.reference) {
+    if (!input.get_if<base::guid>())
+      return failure(errc::invalid_type);
+    return {};
+  }
   if (node.variant) {
     const auto* tagged = input.as_tagged();
     auto selected = tagged_index(node, tagged);
@@ -340,6 +350,14 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   const auto& node = plans.nodes[index];
   if (!target.mutable_data())
     return failure(errc::invalid_field);
+  if (node.reference) {
+    const auto* id = input.get_if<base::guid>();
+    if (!id)
+      return failure(errc::invalid_type);
+    if (!node.reference->ops.write(target.mutable_data(), *id))
+      return failure(errc::invalid_field);
+    return {};
+  }
   if (node.variant) {
     const auto* tagged = input.as_tagged();
     auto selected = tagged_index(node, tagged);

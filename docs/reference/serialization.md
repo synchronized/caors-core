@@ -11,6 +11,12 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## Plan 中的身份引用
+
+显式适配 `meta::cap::identity_reference` 的宿主以 GUID 持久化。空引用编码为 nil GUID。
+引用域和声明目标保留在绑定中，采集和恢复均无须加载目标。构造引用时使用宿主的默认构造和
+GUID 写入操作；仅支持读取的绑定可以构建采集计划。
+
 ## Plan 中的 Variant
 
 通过 `variant_schema{domain, alternative_ids}` 为每个原生分支提供稳定的 32 位 ID。

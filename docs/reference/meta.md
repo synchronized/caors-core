@@ -42,6 +42,14 @@ View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支�
 `alternative(i)` 可在该分支尚未激活时创建位置。切换分支后，原位置暂不可用；
 切回同一下标后可从位置重新借用当前值。所有候选均能安装时，标准适配才提供切换操作。
 
+## 身份引用
+
+`caors/meta/cap/identity_reference.h` 提供单 GUID 引用协议。领域适配声明宿主类型、
+具有共享原生身份的域标记类型、声明目标类型及强类型读写函数。通过
+`capability_model<identity_reference, Traits>::make()` 生成绑定，使用 Registry Builder 显式登记。
+Facade 的 `domain()` 返回进程内共享类型 ID，`target_type()` 在宿主注册代内查询声明目标。
+View 读取或写入宿主保存的 GUID，nil 表示空引用；目标解析与加载由领域处理。
+
 ## 设计目标
 
 `meta` 第一阶段解决几件事：

@@ -6,6 +6,7 @@
 
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
+#include "caors/meta/cap/identity_reference/contract.h"
 #include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
@@ -35,6 +36,7 @@ struct plan_alternative {
 };
 
 struct plan_node {
+  const meta::cap::capability_binding<meta::cap::identity_reference>* reference = nullptr;
   const meta::cap::variant_ops* variant = nullptr;
   base::vector<plan_alternative> alternatives;
   plan_nullability nullability = plan_nullability::unknown;
@@ -49,7 +51,7 @@ struct plan_node {
   std::size_t key_node = 0;
   std::optional<std::size_t> mapped_node;
   bool complete_value() const noexcept {
-    return scalar || sequence || keyed || optional || variant;
+    return scalar || sequence || keyed || optional || variant || reference;
   }
   base::vector<plan_field> fields{};
   const meta::native_construction* construction{};

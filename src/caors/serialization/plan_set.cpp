@@ -118,10 +118,12 @@ public:
     const auto* map = meta::detail::selected_binding<meta::cap::map>(type);
     const auto* set = meta::detail::selected_binding<meta::cap::set>(type);
     const auto* optional = meta::detail::selected_binding<meta::cap::optional>(type);
+    const auto* reference = meta::detail::selected_binding<meta::cap::identity_reference>(type);
     if (identity && !seq)
       return failure(errc::unsupported);
-    const std::array strategies{bool(scalar),   seq != nullptr,      map != nullptr,
-                                set != nullptr, optional != nullptr, schema != nullptr};
+    const std::array strategies{bool(scalar),        seq != nullptr,      map != nullptr,
+                                set != nullptr,      optional != nullptr, schema != nullptr,
+                                reference != nullptr};
     if (!policy && !ctor && !factory && std::ranges::count(strategies, true) > 1)
       return failure(errc::invalid_type);
     if (scalar) {
@@ -129,6 +131,14 @@ public:
         return failure(errc::invalid_type);
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = scalar;
+      return index;
+    }
+    if (!policy && !ctor && !factory && reference) {
+      if (!reference->data.domain || !plans_.registry.owns(reference->data.target_type(type)))
+        return failure(errc::invalid_type);
+      // GUID 的 nil 是普通 GUID 值。目标类型只用于描述引用，不递归编译目标计划。
+      plans_.nodes[index].nullability = detail::plan_nullability::never_null;
+      plans_.nodes[index].reference = reference;
       return index;
     }
     if (schema) {
@@ -274,6 +284,8 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
+  if (node.reference)
+    return core::value{node.reference->ops.read(source.data())};
   if (node.variant) {
     const auto selected = node.variant->index(source.data());
     if (!selected || *selected >= node.alternatives.size())
