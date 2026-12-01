@@ -8,7 +8,6 @@
 #include "caors/export.h"
 #include "caors/plugins/plugin_binary.h"
 #include "caors/plugins/plugin_host.h"
-#include "caors/plugins/registration_scope.h"
 #include "caors/result.h"
 
 #include <cstddef>
@@ -44,6 +43,17 @@ enum class plugin_lifetime_policy {
 struct plugin_load_options {
   plugin_lifetime_policy lifetime = plugin_lifetime_policy::detachable;
 };
+
+/** @brief 由旧 manager 的生命周期策略产生的卸载限制。 */
+enum class plugin_unload_blocker : std::uint32_t {
+  none = 0,
+  pinned_process = 1u << 3u,
+};
+
+[[nodiscard]] constexpr bool has_blocker(plugin_unload_blocker value,
+                                         plugin_unload_blocker blocker) noexcept {
+  return (static_cast<std::uint32_t>(value) & static_cast<std::uint32_t>(blocker)) != 0;
+}
 
 /** @brief plugin_manager 最近一次卸载尝试的结构化诊断。 */
 struct plugin_unload_diagnostic {

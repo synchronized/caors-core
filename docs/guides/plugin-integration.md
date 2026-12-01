@@ -97,8 +97,8 @@ detachable 插件卸载前必须保证：
 - 不再存在由插件模型创建并需要插件析构代码的擦除值；
 - 其他线程不再执行插件注册或反射调用。
 
-`plugin_manager::unload()` 会执行 stop/shutdown、scope cleanup、registry layer detach 和 lease
-检查。仍有旧 view、owning value、in-flight call 或 scope blocker 时返回 `errc::pending`，插件状态为
+`plugin_manager::unload()` 在 stop/shutdown 后按插件的 ABI owner 撤销服务，再 detach registry layer 并检查 lease。
+仍有旧 view、owning value 或 in-flight call 时返回 `errc::pending`，插件状态为
 `detached_pending_release`；调用方可以通过 `plugin::unload_diagnostic()` 查看 generation、layer
 lease、in-flight 调用数、本地注册类型数量和阻止原因。
 
@@ -147,9 +147,8 @@ CAORS 插件使用 `caors/plugins/abi.h` 中的纯 C ABI，并只导出
 `struct_size` 和 ABI 版本，然后提供 `initialize()`、`start()`、`stop()`、`shutdown()` 以及
 版本化 extension 查询。
 
-`plugin_binary` 只是协议和单插件生命周期基础设施；单独使用它时，不能把“生命周期停止”解释为
-“可以安全卸载 DLL”。单个插件的卸载流程由 `plugin_manager` 负责，它会处理 registration scope、
-registry layer detach、旧 lease 和 in-flight 调用；任一前置条件未满足时不会关闭动态库。
+宿主负责切断事件订阅，并在停止插件之前排空依赖其运行期服务的任务。
+`plugin_manager` 跟踪 registry layer、旧 lease 和进行中的反射调用。宿主自己的执行器和擦除值由宿主跟踪。
 
 ## 验证
 
@@ -158,6 +157,11 @@ registry layer detach、旧 lease 和 in-flight 调用；任一前置条件未�
 extension 查询一致性。共享构建建议使用 `--parallel 1`，避免大型模板测试并行编译导致内存不足。
 
 ## 宿主显式保活插件对象
+
+从 `plugin_registration_scope` 迁移时，将事件连接保存在宿主，在关闭时断开；请求由宿主取消并排空执行器。
+将动态库句柄和待执行载荷放在同一宿主对象中，先声明库句柄，再声明载荷。即使排队请求已取消，
+销毁包装器时仍会运行载荷的插件析构代码。宿主线程应在该调用返回后释放最后一个库句柄。
+[动态库回调回归](../../tests/platform/callback_lifetime/host.cpp)覆盖正常执行和排队后取消两条路径。
 
 应用对象若依赖插件实现，宿主须维持模块租约到对象析构及分配器清理完成；库不再提供资源句柄。
 宿主在模块对象或 allocator 进入外部缓存前获取 `plugin_binary::library_lease()`；不要在收到卸载请求后才获取。

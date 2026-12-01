@@ -13,6 +13,10 @@
 #error "宿主负责的插件清单和版本范围头不应随 CAORS 安装"
 #endif
 
+#if __has_include(<caors/plugins/registration_scope.h>)
+#error "插件资源清理作用域已迁出 CAORS"
+#endif
+
 #if __has_include(<caors/object/manager.h>) || __has_include(<caors/object/index.h>)
 #error "宿主负责的对象管理器及 GUID 索引不应随 CAORS 安装"
 #endif

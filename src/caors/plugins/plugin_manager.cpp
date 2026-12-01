@@ -4,7 +4,6 @@
 #include "caors/plugins/plugin_manager.h"
 
 #include "caors/meta/registry.h"
-#include "caors/plugins/registration_scope.h"
 
 #include <atomic>
 #include <mutex>
@@ -35,7 +34,6 @@ public:
   bool layer_published = false;
   plugin_binary binary{};
   std::unique_ptr<meta::registry_layer> layer{};
-  std::unique_ptr<plugin_registration_scope> scope{};
 };
 
 } // namespace detail
@@ -236,12 +234,6 @@ result<plugin> plugin_manager::load(const std::filesystem::path& path,
   if (bind_status) {
     return fail<plugin>(bind_status);
   }
-  node->scope = std::unique_ptr<plugin_registration_scope>{
-      new (std::nothrow) plugin_registration_scope{data_->host, node.get()}};
-  if (node->scope == nullptr) {
-    return fail<plugin>({error_domain::plugins, errc::out_of_memory});
-  }
-
   {
     std::lock_guard lock{data_->mutex};
     if (data_->plugins.contains(node->descriptor.id)) {
@@ -285,7 +277,7 @@ error plugin_manager::initialize(guid id) {
   }
   if (status) {
     (void)node->binary.shutdown();
-    node->scope.reset();
+    data_->host.remove_services(owner);
     node->layer.reset();
     finish_operation(node, plugin_state::failed);
     return status;
@@ -359,18 +351,7 @@ error plugin_manager::unload(guid id) {
     return status;
   }
 
-  if (node->scope != nullptr) {
-    const plugin_cleanup_result cleanup = node->scope->cleanup();
-    if (!cleanup.can_unload()) {
-      {
-        std::lock_guard lock{node->mutex};
-        node->state = plugin_state::detached_pending_release;
-        store_unload_diagnostic(*node, cleanup.blockers);
-        node->busy = false;
-      }
-      return {error_domain::plugins, errc::pending};
-    }
-  }
+  data_->host.remove_services(node->binary.owner_token());
   if (node->layer_published) {
     status = data_->registry->detach_layer(*node->layer);
     if (status && status.value() != errc::not_found) {
@@ -390,7 +371,6 @@ error plugin_manager::unload(guid id) {
     return {error_domain::plugins, errc::pending};
   }
 
-  node->scope.reset();
   node->layer.reset();
   node->binary = {};
   finish_operation(node, plugin_state::unloaded);

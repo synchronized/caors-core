@@ -427,6 +427,18 @@ Gneiss 的上述快照也没有包含这两个公共头或调用这两个 CAORS 
 Windows MSVC 共享 Debug 全量通过 83/83。全新安装和迁移前缀各通过 5/5 项消费测试，
 其中编译检查确认聚合头可用、两个旧公共头均未安装。真实下游集成仍由 M09 验收。
 
+### 插件回调、载荷析构与动态库卸载
+
+删除前的 `plugin_registration_scope` 保存在 `ec7cda43`。只有专测直接向 scope 登记请求，
+manager 创建的私有 scope 没有任务登记入口。宿主接纳跨库任务时，随排队回调持有动态库句柄。
+[平台回归](../../tests/platform/callback_lifetime/host.cpp)分别覆盖取消和正常执行。取消请求立即进入终态，
+此时回调仍在队列中，载荷和动态库都存活。排空队列后，两条路径均在插件内析构一次载荷，
+随后宿主释放最后一个句柄；动态库卸载时观察到载荷已析构。
+
+[协议回归](../../tests/plugins/protocol/plugin_binary_test.cpp)验证按插件 ABI 的 owner 撤销服务，
+旧反射视图和在途调用延迟库释放期间，新查询已无法获取该服务。Windows MSVC 共享 Debug
+全量通过 83/83，全新安装与迁移安装前缀各通过 5/5，消费端同时检查已删除的公共头。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：
@@ -480,6 +492,9 @@ Windows MSVC 共享 Debug 全量通过 83/83。全新安装和迁移前缀各通
 
 提交 `2b3d006f` 的[五项 Linux 检查](https://github.com/synchronized/caors-core/actions/runs/46466659894)
 全部通过，包含插件清单退出与持久 GUID 引用迁移。
+
+提交 `43bf8446` 的[五项 Linux 检查](https://github.com/synchronized/caors-core/actions/runs/46469721939)
+全部通过，覆盖既有多态对象字段访问。对象管理器与插件资源清理作用域的删除在此之后。
 
 ### Windows 常规矩阵
 

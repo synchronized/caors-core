@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除 `plugin_registration_scope`、`plugin_cleanup_result` 及其任务和擦除值阻止标志。宿主接管事件断开、请求取消及执行器清理。旧插件管理器按 ABI owner 撤销已发布服务，仍通过 registry layer 跟踪旧视图和在途反射调用。[迁移说明](docs/guides/plugin-integration.md#宿主显式保活插件对象)
+
 - 移除 `objects::manager`、`objects::object_index` 以及对应公共头和导出符号。宿主接管实例、ID/GUID 映射与延迟销毁，旧句柄的 `{id,type}` 和持久引用的 GUID 数据格式继续可读。[所有权迁移](docs/reference/objects.md#宿主对象所有权)
 
 - 经基类引用读写已有派生对象可使用普通反射注册，支持多继承中位于非零偏移的对象基类。使用多态封装时，宿主须在本次上下文注册实际 C++ 派生类型。未注册的子类沿用父类逻辑 ID 时，写出会报告 `missing_type`，读入已有目标会报告 `invalid_type`。

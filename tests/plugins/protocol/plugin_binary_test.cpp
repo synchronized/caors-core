@@ -295,6 +295,12 @@ int main(int argc, char** argv) {
       manager.start(managed_id) || managed.state() != caors::plugins::plugin_state::running) {
     return fail("插件反射类型、method 或测试控制扩展没有发布");
   }
+  // 服务使用插件 ABI 的 owner；关闭后即使 registry 层仍被旧视图持有也必须撤销。
+  const auto service_id = caors::guid::parse("424d823f-d793-4870-b7b0-0432e8e539a1");
+  if (!service_id || manager.host().publish_service(*service_id, 1, control, control->context) ||
+      manager.host().find_service(*service_id, 1, 1) != control) {
+    return fail("无法为插件 owner 注册测试服务");
+  }
   control->reset(control->context);
   auto invocation = std::async(std::launch::async, [reflected_method, object] {
     return reflected_method.invoke_result_of(object);
@@ -313,6 +319,7 @@ int main(int argc, char** argv) {
   const caors::plugins::plugin_unload_diagnostic pending_diagnostic = managed.unload_diagnostic();
   if (pending_unload != caors::error{caors::error_domain::plugins, caors::errc::pending} ||
       managed.state() != caors::plugins::plugin_state::detached_pending_release ||
+      manager.host().find_service(*service_id, 1, 1) != nullptr ||
       pending_diagnostic.id != managed_id || pending_diagnostic.generation != first_generation ||
       pending_diagnostic.state != caors::plugins::plugin_state::detached_pending_release ||
       pending_diagnostic.lifetime != caors::plugins::plugin_lifetime_policy::detachable ||
