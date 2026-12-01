@@ -3,6 +3,8 @@
 
 #include "caors/core/string_name.h"
 
+#include "../detail/process_lifetime.h"
+
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 
@@ -68,8 +70,7 @@ private:
 };
 
 [[nodiscard]] string_name_table& get_string_name_table() {
-  static string_name_table table;
-  return table;
+  return ::caors::detail::process_lifetime_instance<string_name_table>();
 }
 
 } // namespace

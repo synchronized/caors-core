@@ -8,6 +8,15 @@ caors_target_compile_warnings(caors_identity_exit_test)
 caors_target_asan(caors_identity_exit_test PRIVATE)
 add_test(NAME caors.core.native_identity_exit COMMAND caors_identity_exit_test)
 
+add_executable(caors_runtime_identity_exit_test runtime_exit_test.cpp)
+target_link_libraries(caors_runtime_identity_exit_test PRIVATE caors::caors)
+caors_target_compile_warnings(caors_runtime_identity_exit_test)
+add_test(NAME caors.core.runtime_identity_exit COMMAND caors_runtime_identity_exit_test)
+if(WIN32 AND CAORS_BUILD_SHARED)
+  set_tests_properties(caors.core.runtime_identity_exit PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
+endif()
+
 if(CAORS_BUILD_BENCHMARKS)
   add_executable(caors_identity_probe_benchmark benchmark.cpp)
   target_compile_features(caors_identity_probe_benchmark PRIVATE cxx_std_20)

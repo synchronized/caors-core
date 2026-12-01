@@ -42,6 +42,7 @@ std::string std_text = first.to_string();    // 使用标准库字符串
 
 需要注意：
 
+- 字符串表保留到进程结束。静态析构期间可继续查询或驻留名称，宿主须保持 CAORS Runtime 及表使用的内存资源存活。
 - `string_name` 不承诺跨进程、跨版本或跨动态库边界稳定。
 - `string_name` 不暴露运行期 id；比较和哈希只适合当前进程内使用。
 - 驻留时缓存文本哈希。`string_name_hash` 与 `std::equal_to<>` 搭配时，

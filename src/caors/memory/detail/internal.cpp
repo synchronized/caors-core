@@ -3,6 +3,8 @@
 
 #include "internal.h"
 
+#include "../../detail/process_lifetime.h"
+
 #include "caors/config.h"
 
 #include <cstdlib>
@@ -124,8 +126,7 @@ void subtract_saturating(std::atomic<std::size_t>& value, std::size_t amount) no
 }
 
 memory_resource& system_resource_instance() noexcept {
-  static system_memory_resource system_resource;
-  return system_resource;
+  return ::caors::detail::process_lifetime_instance<system_memory_resource>();
 }
 
 memory_resource& resolve_resource(memory_resource* resource) noexcept {

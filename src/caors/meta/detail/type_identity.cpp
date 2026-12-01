@@ -3,6 +3,8 @@
 
 #include "caors/meta/detail/type_identity.h"
 
+#include "../../detail/process_lifetime.h"
+
 #include "caors/core/containers.h"
 #include "caors/meta/capability_traits.h"
 #include "caors/meta/identity_id.h"
@@ -153,8 +155,7 @@ private:
 };
 
 [[nodiscard]] identity_state& global_identity_state() {
-  static identity_state state;
-  return state;
+  return ::caors::detail::process_lifetime_instance<identity_state>();
 }
 
 } // namespace

@@ -268,6 +268,12 @@ P01–P04 的原型范围和实测结果见下文。
 M01 还需接入 CAORS Runtime 及实际 traits，确定内置类型与模板、ABI 标记来源，
 并验证正式运行时的退出顺序、跨平台和并发查询开销。显式键和布局相符本身无法证明类型满足 ODR。
 
+正式 Runtime 的类型/能力身份表、字符串驻留表及其系统内存资源现采用进程寿命存储。
+[独立退出用例](../../tests/core/native_identity_boundary/runtime_exit_test.cpp)直接链接 `caors::caors`，
+先登记退出回调，再在主函数中创建身份与名称。回调核对旧名称的地址和双向身份查询，并首次登记另一名称及两种身份。
+本机 MSVC x64 共享 Debug 全工程与静态 Debug 的 `caors_runtime_identity_exit_test` 均编译链接通过。
+新用例 `caors.core.runtime_identity_exit` 的实际退出顺序和跨平台运行待阶段验收。
+
 ### P03 冻结、属性记录与继承访问
 
 [属性冻结原型](../../tests/meta/builder/freeze_test.cpp)以构建期间的局部索引定位属性，
