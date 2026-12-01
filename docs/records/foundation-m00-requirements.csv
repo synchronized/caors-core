@@ -180,3 +180,14 @@ caors-meta-capability-v0.02.md#R06E,MC24–30,M04,Contract、Traits 与 Model �
 caors-meta-registration-v0.01.md#R06F,MD01–08,M04,子 Builder 独立候选、显式原子 commit、Proxy 绑定到正确声明,MDT01–20；待测主 Builder 移动或过期后的提交及选项适用目标
 caors-meta-registration-v0.01.md#R06F,MD09–20,M04,深层不可变 Metadata、前向扩展、能力整表及三种适配归属,MDT01–20；待测重复键、不可移动条目、扩展冲突及跨 TU 装配
 caors-meta-registration-v0.01.md#R06F,MD21–24,M04,模块显式注册、失败丢弃候选、诊断定位到目标和关系,tests/meta/module_lifetime 已迁到显式草稿入口；新注册 DSL 的静态与共享组合仍待验
+gneiss-integration.md#R13,Reflection Generation,M04/M05/M09,同一次发布包含冻结 Registry、计划及独立 Schema，编译失败时继续使用旧组合,P03/P06/P07；当前宿主有冻结 Registry，组合发布与离线 Schema 读取待验
+gneiss-integration.md#R13,Scene 与 Prefab,M03/M05/M09,按源 Schema 解码并迁移，再构造组件并由 World 建立父子关系,gneiss 的 scene_instantiation_test.cpp 有组件 GUID 和资源引用输入；使用 CAORS 的迁移和失败回滚待验
+gneiss-integration.md#R13,IO 与 Asset,M05/M06/M07/M09,异步加载 Mesh/Texture，缓存命中可复用，操作取消后保留其他请求的寿命,gneiss 的 texture_load_application_test.cpp 有混合请求、独立请求及取消；CAORS completion 和资源释放待验
+gneiss-integration.md#R13,Transform 与发布,M02/M06/M07/M09,Jobs 计算父子变换后在 Game executor 发布，Web 经有限 poll 推进,gneiss 的 scene_tree_transform_test.cpp 有多级局部变换；新 DAG 的可见性和所属线程发布待验
+gneiss-integration.md#R13,World 销毁与排空,M06/M07/M09,停止接纳并交错排空外部 producer、Async 和 Jobs，最后归还资源,gneiss 的 native_world_lifecycle_test.cpp 检查线程归属；真实关闭期间的回调、帧和预算余额待验
+execution-async-jobs.md#R09,D01,M07,选 B，显式 Async Runtime 借用 Executor，多实例独立关闭,AS18-R、AV07–12；P09/P10 待运行
+execution-async-jobs.md#R09,D02,M07,选 A，await 返回值，异常和取消按对应通道传播，可显式取得 Result,AS19-R；待用原生异常、取消及正常业务失败分别验证
+execution-async-jobs.md#R10,D03–05,M07,选 A，由宿主选择执行池，首版静态 DAG，阻塞等待和显式帮助分开,JB21–25；JV03、JV06、JV07 待验
+architecture.md#v0.12 最终设计状态,D06,M08/M09,P0、平台和真实宿主验收后准备 v0.9.0,发布前固定最终提交并完成发布清单
+gneiss-integration.md#R13,D07,M08/M09,宿主统一迁移到验证过的 CAORS 版本，不建立旧 API 兼容层,当前 Gneiss 边界检查仍拒绝 CAORS；在下游接入后执行纵向验收
+core.md#Signal,F07（历史）,M02,旧禁止同 signal 重入的约束由 CC14 覆盖，嵌套派发有独立轮次,旧 signal 已有嵌套断开与异常基线；拥有回调存储稳定性仍待验

@@ -23,7 +23,7 @@ CAORS 独立 Web 平台已交付；Gneiss 联调继续由关联计划跟踪，�
 
 下一目标为 [v0.9.0](versions/v0.9.0.md)，以附件 v0.12 目标设计为依据。
 [开发计划](plans/foundation-redesign.md)维护 M00–M09 依赖与状态：先审计与原型，再推进 Base/Core/Value、Meta/Serialization 和 Execution/Async/Jobs，最后平台与实际 Gneiss 验收。
-M00 审计已启动，后续实现尚未开始；当前 API 继续以 [Reference](reference/README.md) 为准。
+基线审计已交付，当前批次由开发计划维护。当前 API 继续以 [Reference](reference/README.md) 为准。
 
 原有 Math 快路径、对象图、分配器等候选方向需要在 M00 逐项对照，不能直接沿用为并行架构承诺。
 已有计划和测试保留历史证据，是否复用、替代或延期由活动计划审计决定。
