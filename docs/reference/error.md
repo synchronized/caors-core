@@ -82,6 +82,12 @@ if (!loaded) {
 
 错误分类由提供加载接口的 Runtime 拥有，保存并使用错误码期间该 Runtime 须保持加载。
 
+## 不变量与诊断
+
+`caors/base/assert.h` 提供三个宏。`CAORS_ASSERT(condition)` 在启用断言时求值一次，失败会终止进程。调用方定义 `NDEBUG` 时跳过整个表达式。必需的操作应放在断言外。
+
+`CAORS_VERIFY(condition)` 在所有配置中求值一次并返回布尔结果。条件为假时，它向标准错误输出表达式、调用文件和行号，调用方可以根据返回值决定如何继续。`CAORS_FATAL(message)` 输出调用位置和以零结尾的消息，刷新标准错误后调用 `std::terminate()`。三个宏均可用于仅依赖 Base 的代码。
+
 ## 相关入口
 
 - 公共头文件：`include/caors/error.h`。

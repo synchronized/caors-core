@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Base 新增 `CAORS_ASSERT`、`CAORS_VERIFY` 和 `CAORS_FATAL`。需要在 Release 中执行的检查可用 `CAORS_VERIFY` 取得布尔结果。[求值与失败行为](docs/reference/error.md#不变量与诊断)
+
 - 移除 `caors/core/locator.h` 和 `locator<T>`。将原来的 `get()` 改为使用宿主传入的服务引用，可选服务用指针表示。原来用 `with()` 注入测试服务的调用方可直接传入测试实例。升级安装包时使用干净前缀，避免继续包含旧头文件。
 
 - `guid` 和 `type_guid` 移入 Base，新增 UUIDv4、UUIDv5、编译期字面量、按字节排序和写入调用方缓冲区的格式化接口。旧 Core 头文件和持久化格式继续可用，宿主与动态库须一起重编译。[GUID 迁移与用法](docs/reference/core.md#guid)

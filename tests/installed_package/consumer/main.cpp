@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/assert.h"
 #include "caors/base/containers.h"
 #include "caors/base/guid.h"
 #include "caors/base/heap.h"
@@ -89,7 +90,7 @@ int main() {
   constexpr auto dns = caors::base::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
   const auto generated = caors::base::guid::v5(dns, "www.example.com");
   std::array<char, caors::base::guid::text_size> buffer;
-  if (!caors::base::guid::v4() ||
+  if (!CAORS_VERIFY(caors::base::guid::v4()) ||
       generated.format_to(buffer) != "2ed6657d-e927-568b-95e1-2665a8aea6a2") {
     return 1;
   }

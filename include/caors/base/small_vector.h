@@ -5,10 +5,10 @@
 #define CAORS_BASE_SMALL_VECTOR_H_
 
 #include "caors/base/allocator.h"
+#include "caors/base/assert.h"
 #include "caors/config.h"
 
 #include <algorithm>
-#include <cassert>
 #include <compare>
 #include <concepts>
 #include <cstddef>
@@ -445,7 +445,7 @@ public:
     if (this == &other) {
       return;
     }
-    assert(allocator_ == other.allocator_);
+    CAORS_ASSERT(allocator_ == other.allocator_);
     small_vector temporary(std::move(*this));
     *this = std::move(other);
     other = std::move(temporary);

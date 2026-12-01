@@ -146,3 +146,11 @@ foreach(CAORS_TEST_DIRECTORY IN LISTS CAORS_TEST_DIRECTORIES)
     caors_add_test_tree("${CAORS_TEST_DIRECTORY}")
   endif()
 endforeach()
+
+add_test(NAME caors.config.fatal
+  COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:caors_config_test>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/config/check-fatal.cmake")
+if(WIN32 AND CAORS_BUILD_SHARED)
+  set_tests_properties(caors.config.fatal PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
+endif()

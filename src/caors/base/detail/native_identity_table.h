@@ -3,12 +3,12 @@
 
 #pragma once
 
+#include "caors/base/assert.h"
 #include "caors/base/containers.h"
 #include "caors/base/native_identity.h"
 #include "caors/config.h"
 
 #include <bit>
-#include <exception>
 #include <memory_resource>
 #include <mutex>
 #include <string_view>
@@ -32,10 +32,10 @@ public:
 
   [[nodiscard]] std::uint64_t insert_legacy(std::string_view name) {
     if (name.empty() || name.front() == '!')
-      std::terminate();
+      CAORS_FATAL("原生类型的兼容名称为空或使用了保留前缀");
     const auto result = insert_entry(name, {});
     if (result.outcome != native_identity_status::ok)
-      std::terminate();
+      CAORS_FATAL("原生类型的兼容名称登记冲突");
     return result.id;
   }
 
