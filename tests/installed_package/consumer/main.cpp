@@ -15,6 +15,10 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 
+#if __has_include(<caors/core/locator.h>)
+#error "Foundation 安装包不再提供进程级服务定位器"
+#endif
+
 #if __has_include(<caors/plugins.h>) || __has_include(<caors/plugins/abi.h>) ||                    \
     __has_include(<caors/plugins/plugin_host.h>) || __has_include(<caors/plugins/plugin_binary.h>) || \
     __has_include(<caors/plugins/meta_registration.h>)

@@ -9,7 +9,7 @@
 
 ## 基础设施
 
-- [Core](core.md)：string_name、GUID、基础容器和非拥有 locator。
+- [Core](core.md) 介绍 string_name、GUID 和基础容器。
 - [编译期配置](config.md)：异常检测、内部分配策略和默认 new 对齐。
 - [统一错误](error.md)：Base 状态、模块错误分类、result 和 std::error_code 适配。
 - [内存系统](memory.md)：resource、allocator、策略、调试与线程约束。
