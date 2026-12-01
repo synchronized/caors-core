@@ -507,6 +507,11 @@ Windows MSVC 严格共享 Debug 编译通过，全量 CTest 83/83；全新安装
 检查模块仍存活且原始分配仍在；释放拥有值后，检查 DLL 内的具体析构恰执行一次、宿主资源余额归零且模块所有者已释放。
 修改后的宿主与三个 DLL 已在同一配置编译链接，运行结果待阶段验证。
 
+本机重新生成 Clang 共享 ASan 的 Ninja 构建图，发现三个反射夹具使用 `CXX_MODULE_LIBRARY_LINKER`。
+[ASan 配置检查](../../scripts/verify_asan_coverage.py)现覆盖该规则及 Windows 路径。
+完整配置通过；在临时构建图中分别移除三个夹具的 ASan 链接选项，每种路径分隔符均准确报告缺失的目标。
+本次检查验证编译和链接选项，ASan 运行留待阶段验收。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：

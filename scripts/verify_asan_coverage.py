@@ -47,10 +47,13 @@ def verify_link_commands(build_dir: Path) -> list[str]:
 
     for block in re.split(r"(?m)(?=^build )", content):
         first_line = block.partition("\n")[0]
-        if not re.search(r": CXX_(?:EXECUTABLE|SHARED_LIBRARY)_LINKER", first_line):
+        rule = re.match(
+            r"^build (.+?): CXX_(?:EXECUTABLE|SHARED_LIBRARY|MODULE_LIBRARY)_LINKER", first_line
+        )
+        if not rule:
             continue
 
-        output = first_line.removeprefix("build ").partition(":")[0]
+        output = rule.group(1).replace("\\", "/")
         if not (output.startswith("src/") or output.startswith("tests/")):
             continue
 
