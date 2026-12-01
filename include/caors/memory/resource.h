@@ -4,15 +4,12 @@
 #ifndef CAORS_MEMORY_RESOURCE_H_
 #define CAORS_MEMORY_RESOURCE_H_
 
-#include "caors/base/memory_resource.h"
+#include "caors/base/allocator.h"
 #include "caors/config.h"
 #include "caors/export.h"
 
 #include <cstddef>
-#include <cstdlib>
-#include <limits>
 #include <memory>
-#include <new>
 #include <type_traits>
 #include <utility>
 
@@ -122,63 +119,9 @@ try_allocate_block(std::size_t size, std::size_t alignment = default_memory_alig
 allocate_block(std::size_t size, std::size_t alignment = default_memory_alignment,
                memory_resource* resource = nullptr);
 
-template <typename T> class allocator {
-public:
-  using value_type = T;
-  using propagate_on_container_move_assignment = std::true_type;
-  using is_always_equal = std::false_type;
-
-  allocator() noexcept : resource_(get_default_memory_resource()) {}
-
-  explicit allocator(memory_resource* resource) noexcept
-      : resource_(resource != nullptr ? resource : get_default_memory_resource()) {}
-
-  template <typename U>
-  allocator(const allocator<U>& other) noexcept : resource_(other.resource()) {}
-
-  [[nodiscard]] T* allocate(std::size_t count) {
-    if (count > max_size()) {
-#if CAORS_HAS_EXCEPTIONS
-      throw std::bad_array_new_length();
-#else
-      std::abort();
-#endif
-    }
-
-    return static_cast<T*>(resource_->allocate(sizeof(T) * count, alignof(T)));
-  }
-
-  void deallocate(T* ptr, std::size_t count) noexcept {
-    resource_->deallocate(ptr, sizeof(T) * count, alignof(T));
-  }
-
-  template <typename U, typename... Args> void construct(U* ptr, Args&&... args) {
-    std::uninitialized_construct_using_allocator(ptr, allocator<U>{*this},
-                                                 std::forward<Args>(args)...);
-  }
-
-  template <typename U> void destroy(U* ptr) noexcept { std::destroy_at(ptr); }
-
-  [[nodiscard]] memory_resource* resource() const noexcept { return resource_; }
-  [[nodiscard]] static constexpr std::size_t max_size() noexcept {
-    return std::numeric_limits<std::size_t>::max() / sizeof(T);
-  }
-
-private:
-  template <typename> friend class allocator;
-
-  memory_resource* resource_ = nullptr;
-};
-
-template <typename T, typename U>
-[[nodiscard]] bool operator==(const allocator<T>& lhs, const allocator<U>& rhs) noexcept {
-  return *lhs.resource() == *rhs.resource();
-}
-
-template <typename T, typename U>
-[[nodiscard]] bool operator!=(const allocator<T>& lhs, const allocator<U>& rhs) noexcept {
-  return !(lhs == rhs);
-}
+using base::allocator;
+using base::operator!=;
+using base::operator==;
 
 template <typename T, typename... Args>
 [[nodiscard]] T* make(memory_resource* resource, Args&&... args) {
@@ -240,8 +183,6 @@ using memory::operator==;
 using memory::allocate;
 using memory::allocate_block;
 using memory::try_allocate_block;
-
-template <typename T> using allocator = memory::allocator<T>;
 
 } // namespace caors
 

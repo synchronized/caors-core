@@ -14,6 +14,7 @@
 #include "caors/registration/type_builder.h"
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -66,7 +67,14 @@ public:
   batch_builder(const batch_builder&) = delete;
   batch_builder& operator=(const batch_builder&) = delete;
   batch_builder(batch_builder&&) noexcept = default;
-  batch_builder& operator=(batch_builder&&) noexcept = default;
+  batch_builder& operator=(batch_builder&& other) noexcept {
+    if (this != &other) {
+      // 注册资源与其容器一起转移，保证后续写入使用同一资源。
+      std::destroy_at(this);
+      std::construct_at(this, std::move(other));
+    }
+    return *this;
+  }
 
   /** @brief 追加普通类型注册项。 */
   template <typename T> type_builder<T>& type_(std::string_view name) {

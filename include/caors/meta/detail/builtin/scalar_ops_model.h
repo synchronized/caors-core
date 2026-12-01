@@ -21,7 +21,7 @@ template <typename T> using scalar_type = std::remove_cv_t<std::remove_reference
 
 template <typename T>
 inline constexpr bool owning_scalar_string_v =
-    std::is_same_v<scalar_type<T>, base::string> || std::is_same_v<scalar_type<T>, core::string> ||
+    std::is_same_v<scalar_type<T>, base::string> ||
     std::is_same_v<scalar_type<T>, std::string>;
 
 template <typename T>

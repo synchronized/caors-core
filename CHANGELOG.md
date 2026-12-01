@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- `caors::allocator<T>` 和旧 Core 容器统一到 Base。普通复制构造选择固定默认资源，移动赋值保留目标资源。若要让新容器借用指定资源，请在构造时传入分配器。Base 与 Core 字符串的反射名统一为 `caors.string`，使用开发版名称 `caors.base.string` 的代码需更新。宿主和动态库须一起重编译。[容器迁移说明](docs/reference/memory.md#基础容器适配)
+
 - `caors::memory_resource` 现为标准 PMR 的别名。宿主与动态库须一起重编译。移除两种资源适配器、`caors/memory/pmr.h` 和通用裸指针 `try_allocate()`，旧资源获取入口使用 Base 标签 0。注册表、容器及裸内存块可直接借用标准 PMR。[迁移说明](docs/reference/memory.md#标准-pmr-迁移)
 
 - 移除 `set_default_memory_resource()` 和诊断构建选项 `CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE`。旧内存接口未指定资源时固定使用系统资源。原先全局安装跟踪资源的代码请改为在 registry、JSON DOM 或容器构造时注入。[迁移示例](docs/reference/memory.md#固定默认资源与迁移)

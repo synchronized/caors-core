@@ -3,6 +3,7 @@
 
 #include "caors/meta/value/variant.h"
 
+#include <memory>
 #include <utility>
 
 namespace caors::meta {
@@ -23,7 +24,15 @@ variant::variant(variant&& other) noexcept = default;
 
 variant& variant::operator=(const variant& other) = default;
 
-variant& variant::operator=(variant&& other) noexcept = default;
+variant& variant::operator=(variant&& other) noexcept {
+  if (this != &other) {
+    // 来源可能是当前 DOM 的子节点，先接管它，再释放原树。
+    variant incoming(std::move(other));
+    std::destroy_at(this);
+    std::construct_at(this, std::move(incoming));
+  }
+  return *this;
+}
 
 variant variant::null() { return {}; }
 

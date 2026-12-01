@@ -51,6 +51,7 @@ public:
   variant(const variant& other);
   variant(variant&& other) noexcept;
   variant& operator=(const variant& other);
+  /** @brief 接管整个 DOM 及其借用的资源，资源须活过目标值。 */
   variant& operator=(variant&& other) noexcept;
 
   [[nodiscard]] static variant null();

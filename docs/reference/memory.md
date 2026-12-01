@@ -194,10 +194,7 @@ auto names = caors::make_hash_map<int, caors::string>(&tracking);
 names.emplace(1, caors::string{"player", caors::allocator<char>{&tracking}});
 ```
 
-`caors::string`、`caors::vector<T>`、`caors::hash_map<K, V>` 和
-`caors::hash_set<T>` 都使用
-`caors::allocator`。默认构造时，allocator 会捕获当前 CAORS 默认 `memory_resource`；显式资源可以通过
-allocator 构造参数或对应 `make_*` 工厂传入。内联容器的资源选择见[Base 容器](#base-容器)。
+`caors::allocator<T>`、`caors::memory::allocator<T>` 和 `caors::base::allocator<T>` 是同一类型。引用和非空指针借用指定资源，空指针选择固定默认资源。Core 容器和 `make_*` 工厂沿用 [Base 容器](#base-容器)的复制、移动和交换规则。需要保留源资源的独立副本时，显式传入分配器，例如 `caors::vector<int> copy(source, source.get_allocator());`。
 
 `caors::make<T>(resource, ...)` 会使用标准 uses-allocator construction 构造对象。对
 `caors::vector<T>`、`caors::string`、`caors::hash_map<K, V>` 等 allocator-aware 类型，传入的

@@ -110,3 +110,19 @@ TEST_CASE("serialization - propagates context resource through allocator aware v
   CHECK(statistics.bytes_in_use == 0);
   CHECK(statistics.allocation_count == statistics.deallocation_count);
 }
+
+TEST_CASE("DOM 子节点移动到根时保留结果资源与字符串存储", "[serialization]") {
+  caors::tracking_resource storage;
+  {
+    auto root = caors::variant::array({});
+    constexpr std::string_view text = "long string payload exceeding the small string capacity";
+    REQUIRE(root.push_back(caors::variant::from(text, &storage)));
+    const char* payload = root.as_array().front().as_string().data();
+    root = std::move(root.mutable_array().front());
+    REQUIRE(root.is_string());
+    CHECK(root.resource() == &storage);
+    CHECK(root.as_string().data() == payload);
+    CHECK(root.as_string() == text);
+  }
+  CHECK(storage.statistics().bytes_in_use == 0);
+}

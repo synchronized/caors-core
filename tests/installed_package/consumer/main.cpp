@@ -71,6 +71,12 @@ namespace {
 template <typename R>
 concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };
 static_assert(!replaceable_default_resource<caors::memory::callback_memory_resource>);
+static_assert(std::is_same_v<caors::allocator<int>, caors::base::allocator<int>>);
+static_assert(std::is_same_v<caors::memory::allocator<int>, caors::allocator<int>>);
+static_assert(std::is_same_v<caors::string, caors::base::string>);
+static_assert(std::is_same_v<caors::core::vector<int>, caors::base::vector<int>>);
+static_assert(std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
+static_assert(caors::traits::type_name<caors::base::string>::value == "caors.string");
 static_assert(std::is_same_v<caors::base::memory_resource, caors::memory_resource>);
 static_assert(std::is_same_v<caors::memory::memory_resource, std::pmr::memory_resource>);
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);

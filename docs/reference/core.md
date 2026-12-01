@@ -58,7 +58,7 @@ if (existing && *existing == actor) {
 
 `string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
-`name.string()` 返回拥有文本的 `caors::base::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。原来用旧资源指针的代码可以从 `name.view()` 和旧分配器显式构造 `caors::core::string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
+`name.string()` 返回拥有文本的 `caors::base::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。`caors::core::string` 与返回类型相同，Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
 
 ## guid
 
@@ -95,6 +95,12 @@ caors::type_guid id{*parsed};
 
 相关测试位于 `tests/core/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
 
+## 对象所有权与擦除存储
+
+`core::make_owned<T>(args...)` 在 Base 固定堆上直接构造对象，`core::make_owned_as<Base, Derived>(args...)` 返回基类视图。移动 `owned_object` 保留完整对象的地址，销毁句柄时调用具体类型的析构函数。借用在销毁或重置时失效。[对象所有权公共头](../../include/caors/core/owned_object.h)
+
+`core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
+
 ## 基础容器
 
 `caors/core/containers.h` 提供使用 CAORS allocator 的轻量别名，以及带内联存储的
@@ -108,9 +114,7 @@ caors::hash_map<int, caors::string> names;
 caors::small_vector<int, 8> recent_values;
 ```
 
-上述标准容器别名使用 `caors::allocator<T>`，不会修改进程级 `std::pmr` 默认资源，也不会影响宿主程序或其他库。
-直接默认构造 `caors::vector<T>` / `caors::list<T>` / `caors::string` / `caors::hash_map<K, V>` 时会捕获当前
-CAORS 默认 `memory_resource`。
+Core 与根命名空间的容器名指向对应的 Base 容器。默认分配器使用固定 CAORS 资源，跨资源赋值和显式复制的行为见[内存参考](memory.md#base-容器)。
 
 需要显式资源时，可以直接传入 `caors::allocator<T>`，或使用工厂函数传入 `memory_resource`：
 

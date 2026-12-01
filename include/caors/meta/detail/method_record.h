@@ -286,7 +286,13 @@ public:
   method_record(const method_record&) = delete;
   method_record& operator=(const method_record&) = delete;
   method_record(method_record&&) noexcept = default;
-  method_record& operator=(method_record&&) noexcept = default;
+  method_record& operator=(method_record&& other) noexcept {
+    if (this != &other) {
+      std::destroy_at(this);
+      std::construct_at(this, std::move(other));
+    }
+    return *this;
+  }
   ~method_record() = default;
 
   [[nodiscard]] bool valid() const noexcept { return !name_.empty() && wrapper_.valid(); }

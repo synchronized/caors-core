@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/containers.h"
+#include "caors/core/containers.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -37,5 +38,21 @@ TEST_CASE("Base 映射将分配器传入键和值，普通复制使用固定资�
   const auto [entry, ok] = values.try_emplace(5, 128, 'v');
   REQUIRE(ok);
   CHECK(entry->second.get_allocator().resource() == &storage);
+}
+TEST_CASE("旧容器在不等价资源间赋值时保留目标分配器", "[memory]") {
+  std::pmr::monotonic_buffer_resource first;
+  std::pmr::monotonic_buffer_resource second;
+  auto source = caors::make_vector<caors::string>(&first);
+  source.emplace_back(256, 'x');
+  const auto copy = source;
+  REQUIRE(copy.size() == 1);
+  CHECK(copy.front().get_allocator().resource() == &base::default_resource());
+
+  auto target = caors::make_vector<caors::string>(&second);
+  target = std::move(source);
+  REQUIRE(target.size() == 1);
+  CHECK(target.get_allocator().resource() == &second);
+  CHECK(target.front().get_allocator().resource() == &second);
+  CHECK(target.front() == copy.front());
 }
 } // namespace

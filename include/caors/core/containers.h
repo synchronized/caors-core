@@ -4,34 +4,25 @@
 #ifndef CAORS_CORE_CONTAINERS_H_
 #define CAORS_CORE_CONTAINERS_H_
 
+#include "caors/base/containers.h"
 #include "caors/core/small_vector.h"
 #include "caors/memory/resource.h"
 
-#include <functional>
-#include <list>
-#include <string>
-#include <unordered_map>
-#include <unordered_set>
-#include <vector>
-
 namespace caors::core {
 
-/** @brief 使用 CAORS allocator 的动态数组别名。 */
-template <typename T> using vector = std::vector<T, allocator<T>>;
+using base::list;
+using base::string;
+using base::vector;
 
-/** @brief 使用 CAORS allocator 的双向链表别名。 */
-template <typename T> using list = std::list<T, allocator<T>>;
+/** @brief 基于 Base 无序映射的哈希表别名。 */
+template <typename K, typename V, typename Hash = std::hash<K>, typename Equal = std::equal_to<K>,
+          typename Alloc = allocator<std::pair<const K, V>>>
+using hash_map = base::unordered_map<K, V, Hash, Equal, Alloc>;
 
-/** @brief 使用 CAORS allocator 的字符串别名。 */
-using string = std::basic_string<char, std::char_traits<char>, allocator<char>>;
-
-/** @brief 使用 CAORS allocator 的哈希表别名。 */
-template <typename K, typename V, typename Hash = std::hash<K>, typename Equal = std::equal_to<K>>
-using hash_map = std::unordered_map<K, V, Hash, Equal, allocator<std::pair<const K, V>>>;
-
-/** @brief 使用 CAORS allocator 的哈希集合别名。 */
-template <typename T, typename Hash = std::hash<T>, typename Equal = std::equal_to<T>>
-using hash_set = std::unordered_set<T, Hash, Equal, allocator<T>>;
+/** @brief 基于 Base 无序集合的哈希集合别名。 */
+template <typename T, typename Hash = std::hash<T>, typename Equal = std::equal_to<T>,
+          typename Alloc = allocator<T>>
+using hash_set = base::unordered_set<T, Hash, Equal, Alloc>;
 
 /** @brief 使用指定 CAORS 资源创建字符串。 */
 [[nodiscard]] inline string make_string(memory_resource* resource = nullptr) {
@@ -72,15 +63,12 @@ template <typename T, typename Hash = std::hash<T>, typename Equal = std::equal_
 
 namespace caors {
 
-template <typename T> using vector = core::vector<T>;
-template <typename T, std::size_t InlineCapacity>
-using small_vector = core::small_vector<T, InlineCapacity>;
-template <typename T> using list = core::list<T>;
-using string = core::string;
-template <typename K, typename V, typename Hash = std::hash<K>, typename Equal = std::equal_to<K>>
-using hash_map = core::hash_map<K, V, Hash, Equal>;
-template <typename T, typename Hash = std::hash<T>, typename Equal = std::equal_to<T>>
-using hash_set = core::hash_set<T, Hash, Equal>;
+using core::hash_map;
+using core::hash_set;
+using core::list;
+using core::small_vector;
+using core::string;
+using core::vector;
 
 using core::make_hash_map;
 using core::make_hash_set;

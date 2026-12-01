@@ -89,10 +89,6 @@ template <> struct type_name<std::string> {
 };
 
 template <> struct type_name<base::string> {
-  inline static constexpr std::string_view value = "caors.base.string";
-};
-
-template <> struct type_name<core::string> {
   inline static constexpr std::string_view value = "caors.string";
 };
 
