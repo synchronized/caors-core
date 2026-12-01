@@ -85,3 +85,11 @@ Windows x64 MSVC 共享 Debug 的平台加载器、回调寿命、Meta 注册层
 本机 Windows x64 的 MSVC 共享 Debug 全工程编译链接通过。静态 Debug 编译链接了错误、Meta registry、注册 builder 与 batch、序列化核心及任务请求目标。两套安装包各自在新前缀完成独立消费者编译链接，共享消费者的 PE 导入表包含 Meta 和 Serialization 两个模块的错误转换符号。Emscripten 5.0.6 的 Release 配置构建了完整 CAORS 静态库，独立调用方也链接该库生成了 Wasm。逐项对照迁移前枚举，Base 保留的 8 个值、Meta 的 18 个值和序列化的 11 个值均与原编号一致。
 
 上述证据仅覆盖本机编译、链接、符号及编号。跨 DLL 分类判等、失败现场和序列化回退的运行结果在阶段验收时执行，当前仍未验证。
+
+## 稳定 GUID 生成与格式化
+
+以 `64092718` 为起点，将 `guid` 和 `type_guid` 迁至 Base，原 Core 头及根别名转发。标准文本与 16 字节存储顺序保持一致，序列化 writer、variant 与多态对象信封改用调用方缓冲区。RFC 9562 附录 A.3 的版本及变体掩码和 A.4 的完整 UUIDv5 结果均由生成实现的编译期断言覆盖。
+
+Windows x64 MSVC Debug 的共享与静态配置均编译链接 GUID、序列化 codec、多态序列化测试目标。两套安装包分别在新前缀编译链接独立消费者。共享消费者的 PE 导入表包含 Base 的 `v4`、`v5` 和 `format_to`。Emscripten 5.0.6 构建完整 Release 静态库，关闭异常与 RTTI 的独立调用方链接为 Wasm。编译器按预期拒绝非法 GUID 字面量。
+
+空名称、含零字节名称、SHA-1 填充及多块边界、缓冲区尾部保护与实际系统随机源用例已编译。上述用例及 Wasm 的运行留到阶段验收；当前机器未编译原生 Linux 分支。

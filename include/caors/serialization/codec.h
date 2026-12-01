@@ -13,6 +13,7 @@
 #include "caors/serialization/reader.h"
 #include "caors/serialization/writer.h"
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <limits>
@@ -203,7 +204,8 @@ template <> struct codec_traits<guid> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, guid value) {
-    return writer.write_string(value.string());
+    std::array<char, guid::text_size> buffer;
+    return writer.write_string(value.format_to(buffer));
   }
 
   [[nodiscard]] static error read(reader& reader, guid& value) {
@@ -211,7 +213,8 @@ template <> struct codec_traits<guid> {
   }
 
   [[nodiscard]] static variant_result make_value(guid value) {
-    return variant::from(value.string());
+    std::array<char, guid::text_size> buffer;
+    return variant::from(value.format_to(buffer));
   }
 };
 
@@ -222,7 +225,7 @@ template <> struct codec_traits<type_guid> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, type_guid value) {
-    return writer.write_string(value.value.string());
+    return codec_traits<guid>::write(writer, value.value);
   }
 
   [[nodiscard]] static error read(reader& reader, type_guid& value) {
@@ -230,7 +233,7 @@ template <> struct codec_traits<type_guid> {
   }
 
   [[nodiscard]] static variant_result make_value(type_guid value) {
-    return variant::from(value.value.string());
+    return codec_traits<guid>::make_value(value.value);
   }
 };
 

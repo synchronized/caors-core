@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/containers.h"
+#include "caors/base/guid.h"
 #include "caors/base/heap.h"
 #include "caors/base/native_identity.h"
 #include "caors/base/small_vector.h"
@@ -45,6 +46,7 @@
 #error "宿主负责的对象管理器及 GUID 索引不应随 CAORS 安装"
 #endif
 
+#include <array>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -80,6 +82,13 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  constexpr auto dns = caors::base::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+  const auto generated = caors::base::guid::v5(dns, "www.example.com");
+  std::array<char, caors::base::guid::text_size> buffer;
+  if (!caors::base::guid::v4() ||
+      generated.format_to(buffer) != "2ed6657d-e927-568b-95e1-2665a8aea6a2") {
+    return 1;
+  }
   const caors::error duplicate = caors::meta::registration_errc::duplicate_name;
   if (duplicate.code() != caors::meta::registration_errc::duplicate_name ||
       duplicate == caors::serialization::errc::duplicate_name) {

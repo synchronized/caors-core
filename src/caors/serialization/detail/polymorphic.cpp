@@ -6,6 +6,7 @@
 
 #include "caors/meta/query.h"
 
+#include <array>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -130,10 +131,11 @@ variant_result make_polymorphic_envelope(type_guid guid, core::string_name type_
 
   variant::object_type members;
   members.reserve(context.config.polymorphic.write_type_name && type_name ? 3 : 2);
+  std::array<char, guid::text_size> buffer;
   members.push_back(meta::variant_member{
       polymorphic_type_field(context),
       0,
-      variant::from(guid.value.string()),
+      variant::from(guid.value.format_to(buffer)),
   });
   if (context.config.polymorphic.write_type_name && type_name) {
     members.push_back(meta::variant_member{

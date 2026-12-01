@@ -10,8 +10,8 @@
 当前已实现：
 
 - `caors/base/string_name.h`：运行期字符串名。旧包含路径 `caors/core/string_name.h` 转发到同一类型。
-- `caors/core/guid.h`：128-bit 稳定标识值类型。
-- `caors/core/type_guid.h`：基于 `guid` 的稳定类型标识。
+- `caors/base/guid.h` 提供 128 位稳定标识值类型。
+- `caors/base/type_guid.h` 提供基于 `guid` 的稳定类型标识。
 - `caors/core/containers.h`：基于 CAORS allocator 的基础容器和容器别名。
 - `caors/core/locator.h`：非拥有的进程级服务定位器。
 
@@ -41,30 +41,24 @@ if (existing && *existing == actor) {
 
 ## guid
 
-`guid` 是通用 128-bit 值类型，用于需要跨进程、跨版本稳定识别的场景：
+`caors/base/guid.h` 提供 `caors::base::guid`。它按标准文本顺序保存 16 字节，默认值为全零，比较按字节字典序进行。
 
 ```cpp
-auto parsed = caors::guid::parse("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
-if (parsed) {
-  std::string text = parsed->string();
-}
-
-constexpr caors::guid stable = caors::guid::from_bytes(caors::guid::byte_array{
-    0x2f, 0x6d, 0x1f, 0x64, 0x7a, 0x3a, 0x4d, 0xb2,
-    0x9a, 0x2d, 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc,
-});
+constexpr auto dns = caors::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+auto id = caors::guid::v5(dns, "www.example.com");
+std::array<char, caors::guid::text_size> buffer;
+auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 ```
 
-需要注意：
+`literal()` 在编译期检查文本。`parse()` 接受同样的 8-4-4-4-12 格式，允许大小写十六进制，失败时返回 `std::nullopt`。`from_bytes()` 按调用方给定的字节顺序构造。`format_to()` 输出 36 个小写标准格式字符，末尾不写零。需要拥有文本时使用 `string()`。
 
-- 默认构造得到 nil GUID：`00000000-0000-0000-0000-000000000000`。
-- `guid::from_bytes()` 可用于声明编译期稳定 GUID。
-- `guid::parse()` 只接受标准 8-4-4-4-12 格式，失败时返回 `std::nullopt`。
-- `guid::string()` 输出小写标准格式。
+`v4()` 从平台随机源取熵，失败时返回 `std::nullopt`。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
+
+旧 Core 头文件、`caors::core::guid` 和根命名空间别名仍可使用。宿主和传递 GUID 的动态库升级时须一起重编译。已有持久化文本和字节数组可直接读取。
 
 ## type_guid
 
-`type_guid` 是专门用于类型身份的稳定 GUID 包装。它定义在 `caors/core/type_guid.h`，根命名空间下保留
+`type_guid` 是专门用于类型身份的稳定 GUID 包装。它定义在 `caors/base/type_guid.h`，旧 Core 头文件可继续使用，根命名空间下保留
 `caors::type_guid` 作为常用值类型别名：
 
 ```cpp

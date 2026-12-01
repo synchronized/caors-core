@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- `guid` 和 `type_guid` 移入 Base，新增 UUIDv4、UUIDv5、编译期字面量、按字节排序和写入调用方缓冲区的格式化接口。旧 Core 头文件和持久化格式继续可用，宿主与动态库须一起重编译。[GUID 迁移与用法](docs/reference/core.md#guid)
+
 - Base 错误状态改为保存标准错误分类和值。Meta 注册失败请比较 `meta::registration_errc`，序列化读写与 schema 校验失败请比较 `serialization::errc`。旧 `error_domain`、`domain()` 和 `rethrow_as` 已移除，`value()` 返回分类内的整数。宿主和动态库须一起重编译。[错误迁移说明](docs/reference/error.md#错误分类与迁移)
 
 - 动态库加载和关闭改用 `platform::library_errc`，移除 `error_domain::platform`。调用方可直接转换为 `std::error_code`；检查 `close()` 失败时请改用 `if (!status)`。使用这些接口的宿主与动态库须一起重编译。[动态库错误迁移](docs/reference/error.md#动态库错误)
