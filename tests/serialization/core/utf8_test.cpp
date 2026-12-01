@@ -78,8 +78,9 @@ TEST_CASE("serialization - rejected text leaves the writer field available", "[s
   CHECK(parse_json(invalid_object).failed());
   json_reader reader{invalid_object};
   CHECK(reader.begin_object({}).failed());
-  auto invalid_map = fixstr("\x80");
-  invalid_map.insert(invalid_map.begin(), std::byte{0x81});
+  auto invalid_map = make_byte_buffer();
+  invalid_map.push_back(std::byte{0x81});
+  invalid_map.append(fixstr("\x80").view());
   invalid_map.push_back(std::byte{0xC0});
   CHECK(parse_messagepack(invalid_map).failed());
   json_writer json;

@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/serialization/error.h"
+#include "caors/serialization/value_json.h"
+#include "detail/json_cursor.h"
+
+#include <array>
+#include <charconv>
+#include <cmath>
+#include <limits>
+
+namespace caors::serialization {
+namespace {
+
+struct token {
+  std::string_view raw;
+  std::size_t next;
+};
+
+class decoder {
+public:
+  decoder(std::string_view input, value_json_limits limits)
+      : input_(input), cursor_(input, 0, input.size()), limits_(limits) {}
+
+  result<core::value, value_json_error> decode() {
+    if (limits_.max_depth > 256)
+      return unexpected{value_json_error{errc::invalid_argument, 0}};
+    if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
+      return unexpected{value_json_error{too_large(), 0}};
+    if (!index_document())
+      return unexpected{error_};
+    envelope doc;
+    if (!members(0, doc) || !shape(0, doc, {"$format", "$version", "$value"}))
+      return unexpected{error_};
+    base::string format;
+    if (!string_at(doc.at("$format"), format))
+      return unexpected{error_};
+    if (format != "caors.value" || raw(doc.at("$version")) != "1")
+      return unexpected{value_json_error{
+          errc::unsupported,
+          offset(format != "caors.value" ? doc.at("$format") : doc.at("$version"))}};
+    core::value value;
+    if (!node(doc.at("$value"), 1, value))
+      return unexpected{error_};
+    return value;
+  }
+
+private:
+  struct frame {
+    std::size_t first;
+    char close;
+  };
+  using envelope = base::map<base::string, std::size_t, std::less<>>;
+  static error too_large() { return std::make_error_code(std::errc::value_too_large); }
+  bool fail_at(std::size_t position, error cause = errc::invalid_argument) {
+    error_ = {cause, position};
+    return false;
+  }
+  bool fail(std::size_t i, error cause = errc::invalid_argument) {
+    return fail_at(offset(i), cause);
+  }
+  std::string_view raw(std::size_t i) const { return tokens_[i].raw; }
+  std::size_t offset(std::size_t i) const {
+    return static_cast<std::size_t>(raw(i).data() - input_.data());
+  }
+
+  bool add_token(std::size_t start) {
+    // 一个逻辑节点最多包含标签、序列身份或映射对的固定数量包装。
+    if (tokens_.size() > 12 && (tokens_.size() - 12) / 16 >= limits_.max_nodes)
+      return fail_at(start, too_large());
+    tokens_.push_back({input_.substr(start, cursor_.position() - start), tokens_.size() + 1});
+    return true;
+  }
+
+  bool string_token() {
+    const auto start = cursor_.position();
+    if (auto e = cursor_.parse_string(scratch_))
+      return fail_at(start, e);
+    return add_token(start);
+  }
+
+  bool key() {
+    if (!string_token())
+      return false;
+    cursor_.skip_space();
+    if (!cursor_.consume(':'))
+      return fail_at(cursor_.position());
+    cursor_.skip_space();
+    return true;
+  }
+
+  // 一次扫描建立子树终点索引。即使 $kind 在载荷后，也不必反复扫描整个子树。
+  bool index_document() {
+    base::vector<frame> stack;
+    cursor_.skip_space();
+    for (;;) {
+      const auto start = cursor_.position();
+      const char c = cursor_.peek();
+      if (c == '{' || c == '[') {
+        if (stack.size() >= 3 * limits_.max_depth + 3)
+          return fail_at(start, errc::recursion_limit);
+        (void)cursor_.consume(c);
+        const auto first = tokens_.size();
+        if (!add_token(start))
+          return false;
+        const char close = c == '{' ? '}' : ']';
+        cursor_.skip_space();
+        if (!cursor_.consume(close)) {
+          stack.push_back({first, close});
+          if (c == '{' && !key())
+            return false;
+          continue;
+        }
+      } else if (c == '"') {
+        if (!string_token())
+          return false;
+      } else {
+        if (c == '-' || (c >= '0' && c <= '9')) {
+          if (auto e = cursor_.skip_number())
+            return fail_at(start, e);
+        } else if (!(cursor_.consume_text("true") || cursor_.consume_text("false") ||
+                     cursor_.consume_text("null")))
+          return fail_at(start);
+        if (!add_token(start))
+          return false;
+      }
+      for (;;) {
+        cursor_.skip_space();
+        if (stack.empty())
+          return cursor_.eof() || fail_at(cursor_.position());
+        const auto parent = stack.back();
+        if (cursor_.consume(parent.close)) {
+          tokens_[parent.first].next = tokens_.size();
+          stack.pop_back();
+          continue;
+        }
+        if (!cursor_.consume(','))
+          return fail_at(cursor_.position());
+        cursor_.skip_space();
+        if (parent.close == '}' && !key())
+          return false;
+        break;
+      }
+    }
+  }
+
+  bool string_at(std::size_t i, base::string& out) {
+    detail::json_cursor cursor{raw(i), 0, raw(i).size()};
+    if (auto e = cursor.parse_string(out))
+      return fail(i, e);
+    return true;
+  }
+
+  bool members(std::size_t i, envelope& out) {
+    if (raw(i) != "{")
+      return fail(i);
+    for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k + 1].next) {
+      base::string name;
+      if (!string_at(k, name))
+        return false;
+      if (out.size() >= 4 || !out.emplace(std::move(name), k + 1).second)
+        return fail(k);
+    }
+    return true;
+  }
+
+  bool shape(std::size_t i, const envelope& env, std::initializer_list<std::string_view> keys) {
+    if (env.size() != keys.size())
+      return fail(i);
+    for (auto key : keys)
+      if (!env.contains(key))
+        return fail(i);
+    return true;
+  }
+
+  bool uuid(std::size_t i, base::guid& id) {
+    base::string text;
+    if (!string_at(i, text))
+      return false;
+    auto parsed = base::guid::parse(text);
+    if (!parsed)
+      return fail(i);
+    id = *parsed;
+    return true;
+  }
+
+  template <typename T> bool numeric(std::size_t i, std::string_view text, T& output) {
+    auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), output);
+    return (ec == std::errc{} && end == text.data() + text.size()) || fail(i);
+  }
+
+  template <typename T> bool integer(std::size_t i, core::value& result) {
+    base::string text;
+    if (!string_at(i, text))
+      return false;
+    std::string_view digits{text};
+    if (digits.starts_with('-'))
+      digits.remove_prefix(1);
+    if (digits.empty() || (digits.size() > 1 && digits.front() == '0'))
+      return fail(i);
+    T n{};
+    if (!numeric(i, text, n))
+      return false;
+    result = core::value{n};
+    return true;
+  }
+
+  template <typename T> bool floating(std::size_t i, core::value& result) {
+    T n{};
+    if (raw(i).starts_with('"')) {
+      base::string text;
+      if (!string_at(i, text))
+        return false;
+      if (text == "nan")
+        n = std::numeric_limits<T>::quiet_NaN();
+      else if (text == "+inf")
+        n = std::numeric_limits<T>::infinity();
+      else if (text == "-inf")
+        n = -std::numeric_limits<T>::infinity();
+      else
+        return fail(i);
+    } else if (!numeric(i, raw(i), n) || !std::isfinite(n)) {
+      return fail(i);
+    }
+    result = core::value{n};
+    return true;
+  }
+
+  bool binary(std::size_t i, core::value& result) {
+    base::string text;
+    if (!string_at(i, text))
+      return false;
+    if (text.size() % 4 != 0)
+      return fail(i);
+    const auto padding = text.ends_with("==") ? 2U : text.ends_with('=') ? 1U : 0U;
+    const auto bytes = text.size() / 4 * 3 - padding;
+    if (bytes > limits_.max_binary_bytes)
+      return fail(i, too_large());
+    constexpr std::string_view alphabet =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    core::byte_buffer buffer;
+    buffer.reserve(bytes);
+    unsigned bits = 0, count = 0;
+    for (std::size_t j = 0; j < text.size() - padding; ++j) {
+      const auto digit = alphabet.find(text[j]);
+      if (digit == std::string_view::npos)
+        return fail(i);
+      bits = (bits << 6) | static_cast<unsigned>(digit);
+      count += 6;
+      if (count >= 8) {
+        count -= 8;
+        buffer.push_back(static_cast<std::byte>((bits >> count) & 0xffU));
+      }
+    }
+    if ((bits & ((1U << count) - 1U)) != 0 || buffer.size() != bytes)
+      return fail(i);
+    auto frozen = std::move(buffer).freeze();
+    if (!frozen)
+      return fail(i, frozen.error());
+    result = core::value{std::move(*frozen)};
+    return true;
+  }
+
+  bool publish(std::size_t i, result<core::value> value, core::value& out) {
+    if (!value)
+      return fail(i, value.error());
+    out = std::move(*value);
+    return true;
+  }
+
+  bool record(std::size_t i, const envelope& env, std::size_t depth, core::value& out) {
+    const auto typed = env.contains("$type");
+    if (!(typed ? shape(i, env, {"$kind", "$type", "$value"}) : shape(i, env, {"$kind", "$value"})))
+      return false;
+    base::guid type;
+    if (typed && (!uuid(env.at("$type"), type) || !type))
+      return fail(env.at("$type"));
+    const auto payload = env.at("$value");
+    if (raw(payload) != "{")
+      return fail(payload);
+    base::vector<core::record_field> fields;
+    for (auto k = payload + 1; k < tokens_[payload].next; k = tokens_[k + 1].next) {
+      if (fields.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      auto& f = fields.emplace_back();
+      if (!string_at(k, f.name))
+        return false;
+      if (f.name.size() > limits_.max_string_bytes)
+        return fail(k, too_large());
+      if (!node(k + 1, depth + 1, f.content))
+        return false;
+    }
+    return publish(payload, core::value::record(type, fields), out);
+  }
+
+  bool sequence(std::size_t i, const envelope& env, std::size_t depth, core::value& out) {
+    if (!shape(i, env, {"$kind", "$mode", "$value"}))
+      return false;
+    base::string mode;
+    if (!string_at(env.at("$mode"), mode))
+      return false;
+    const bool identified = mode == "identified";
+    if (!identified && mode != "positional")
+      return fail(env.at("$mode"));
+    const auto payload = env.at("$value");
+    if (raw(payload) != "[")
+      return fail(payload);
+    base::vector<core::sequence_element> elements;
+    for (auto k = payload + 1; k < tokens_[payload].next; k = tokens_[k].next) {
+      if (elements.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      auto& element = elements.emplace_back();
+      auto child = k;
+      if (identified) {
+        envelope entry;
+        if (!members(k, entry) || !shape(k, entry, {"$id", "$value"}) ||
+            !uuid(entry.at("$id"), element.identity))
+          return false;
+        child = entry.at("$value");
+      }
+      if (!node(child, depth + 1, element.content))
+        return false;
+    }
+    return publish(payload,
+                   core::value::sequence(identified ? core::sequence_mode::identified
+                                                    : core::sequence_mode::positional,
+                                         elements),
+                   out);
+  }
+
+  bool map(std::size_t i, std::size_t depth, core::value& out) {
+    if (raw(i) != "[")
+      return fail(i);
+    base::vector<core::map_entry> entries;
+    for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k].next) {
+      if (entries.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      auto key = k + 1;
+      if (raw(k) != "[" || key >= tokens_[k].next)
+        return fail(k);
+      auto value = tokens_[key].next;
+      if (value >= tokens_[k].next || tokens_[value].next != tokens_[k].next)
+        return fail(k);
+      auto& entry = entries.emplace_back();
+      if (!node(key, depth + 1, entry.key) || !node(value, depth + 1, entry.content))
+        return false;
+    }
+    return publish(i, core::value::map(entries), out);
+  }
+
+  bool tagged(std::size_t i, const envelope& env, std::size_t depth, core::value& out) {
+    core::value_tag tag;
+    base::guid id;
+    if (env.contains("$type")) {
+      if (!shape(i, env, {"$kind", "$type", "$value"}) || !uuid(env.at("$type"), id))
+        return false;
+      tag = core::global_tag{id};
+    } else {
+      if (!shape(i, env, {"$kind", "$domain", "$case", "$value"}) || !uuid(env.at("$domain"), id))
+        return false;
+      std::uint32_t n{};
+      if (!numeric(env.at("$case"), raw(env.at("$case")), n))
+        return false;
+      tag = core::scoped_tag{id, n};
+    }
+    core::value value;
+    if (!node(env.at("$value"), depth + 1, value))
+      return false;
+    return publish(i, core::value::tagged(tag, std::move(value)), out);
+  }
+
+  bool node(std::size_t i, std::size_t depth, core::value& out) {
+    if (depth > limits_.max_depth)
+      return fail(i, errc::recursion_limit);
+    if (nodes_++ == limits_.max_nodes)
+      return fail(i, too_large());
+    envelope env;
+    if (!members(i, env))
+      return false;
+    if (!env.contains("$kind"))
+      return fail(i);
+    base::string kind;
+    if (!string_at(env.at("$kind"), kind))
+      return false;
+    if (kind == "null")
+      return shape(i, env, {"$kind"});
+    if (kind == "record")
+      return record(i, env, depth, out);
+    if (kind == "sequence")
+      return sequence(i, env, depth, out);
+    if (kind == "tagged")
+      return tagged(i, env, depth, out);
+    if (!shape(i, env, {"$kind", "$value"}))
+      return false;
+    const auto v = env.at("$value");
+    if (kind == "bool") {
+      if (raw(v) != "true" && raw(v) != "false")
+        return fail(v);
+      out = core::value{raw(v) == "true"};
+    } else if (kind == "i64")
+      return integer<std::int64_t>(v, out);
+    else if (kind == "u64")
+      return integer<std::uint64_t>(v, out);
+    else if (kind == "f32")
+      return floating<float>(v, out);
+    else if (kind == "f64")
+      return floating<double>(v, out);
+    else if (kind == "guid") {
+      base::guid id;
+      if (!uuid(v, id))
+        return false;
+      out = core::value{id};
+    } else if (kind == "string") {
+      base::string text;
+      if (!string_at(v, text))
+        return false;
+      if (text.size() > limits_.max_string_bytes)
+        return fail(v, too_large());
+      out = core::value{std::string_view{text}};
+    } else if (kind == "binary")
+      return binary(v, out);
+    else if (kind == "map")
+      return map(v, depth, out);
+    else
+      return fail(env.at("$kind"), errc::unsupported);
+    return true;
+  }
+
+  std::string_view input_;
+  detail::json_cursor cursor_;
+  value_json_limits limits_;
+  base::vector<token> tokens_;
+  base::string scratch_;
+  std::size_t nodes_ = 0;
+  value_json_error error_{};
+};
+} // namespace
+
+result<core::value, value_json_error> decode_value_json(std::string_view text,
+                                                        value_json_limits limits) {
+  return decoder{text, limits}.decode();
+}
+} // namespace caors::serialization

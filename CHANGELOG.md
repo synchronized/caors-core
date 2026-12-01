@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 新增独立注册代的记录采集 API，允许宿主按字段授权并生成不可变值。`caors.value` v1 的 JSON 读写入口可保留严格类型与序列身份。旧格式迁移须明确选择对应读写入口。[原生记录与 JSON](docs/reference/serialization.md#从原生记录采集不可变值)
+
 - MessagePack 输出改用只移动的 `core::byte_buffer`。读取方可借用 `view()`，需要长期共享的结果可冻结或显式复制。Core 还新增独立于反射的不可变 `value`、路径读取和替换。[字节缓冲与不可变值](docs/reference/core.md#字节缓冲和不可变值)
 
 - Core 新增只移动的 `unique_function`，任务回调可使用内联存储。同步信号默认拥有监听者；原来要求修改同一个函数对象的代码请显式绑定 `delegate`。连接句柄可晚于信号销毁。使用任务或信号的宿主与动态库须一起重编译。[信号迁移](docs/reference/events.md#signal)

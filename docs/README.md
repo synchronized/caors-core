@@ -51,7 +51,7 @@
 | concepts | runtime、模块协作和 ABI 原理 | [架构与原理](concepts/README.md) |
 | checklists | 如何重复执行检查，哪些条件必须满足 | [验收清单](checklists/README.md) |
 | plans | 单项工作怎样设计、实施和验收 | [计划索引](plans/README.md) |
-| records | 实际执行、审计与历史证据 | [记录索引](records/README.md) |
+| records | 实际执行、审计与历史证据 | [记录索引](records/README.md)、[原生记录与不可变值链路](records/2026-12-01-foundation-value-serialization.md) |
 | versions | 单次版本的固定范围、依赖与出口 | [版本规划](versions/README.md) |
 | templates | 创建版本与验收文档需要哪些字段 | [文档模板](templates/README.md) |
 

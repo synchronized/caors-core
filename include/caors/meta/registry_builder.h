@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#ifndef CAORS_META_REGISTRY_BUILDER_H_
+#define CAORS_META_REGISTRY_BUILDER_H_
+
+#include "caors/base/result.h"
+#include "caors/meta/detail/pending_type_record.h"
+#include "caors/meta/detail/property_model.h"
+#include "caors/meta/registry_ref.h"
+
+namespace caors::meta {
+
+/** @brief 单线程构建独立的一代类型信息，成功冻结后可跨线程只读共享。 */
+class registry_builder final {
+public:
+  registry_builder() = default;
+  registry_builder(const registry_builder&) = delete;
+  registry_builder& operator=(const registry_builder&) = delete;
+
+  /** @brief 单个类型的待提交描述。注册失败保留第一个错误。 */
+  template <typename T> class type_registration final {
+  public:
+    type_registration(const type_registration&) = delete;
+    type_registration& operator=(const type_registration&) = delete;
+
+    /** @brief 绑定原生数据成员或 const 无参 getter，成员指针直接作用于实际对象。 */
+    template <auto Member, typename... M>
+    type_registration& property(std::string_view name, M... annotations) {
+      if (status_)
+        return *this;
+      const string_name key{name};
+      if (key.empty() || pending_.find_property_ptr(key)) {
+        status_ =
+            key.empty() ? registration_errc::invalid_field : registration_errc::duplicate_field;
+        return *this;
+      }
+
+      detail::property_record property;
+      if constexpr (std::is_member_object_pointer_v<decltype(Member)>) {
+        using P = std::remove_reference_t<decltype(std::declval<T&>().*Member)>;
+        using model = detail::member_property_model<T, P, Member>;
+        property = detail::property_record{
+            key, detail::make_property_wrapper_with_resource<model>(pending_.resource(), model{}),
+            pending_.resource()};
+      } else {
+        using getter = decltype(Member);
+        static_assert(
+            std::same_as<typename detail::const_member_getter_traits<getter>::class_type, T>);
+        using model = detail::accessor_property_model<T, getter>;
+        property = detail::property_record{key,
+                                           detail::make_property_wrapper_with_resource<model>(
+                                               pending_.resource(), model{Member, nullptr}),
+                                           pending_.resource()};
+      }
+      if constexpr (sizeof...(M) > 0) {
+        auto add = [&](auto& annotation) {
+          if (!status_)
+            status_ = property.add_annotation(std::move(annotation));
+        };
+        (add(annotations), ...);
+      }
+      if (!status_)
+        pending_.add_property(std::move(property));
+      return *this;
+    }
+
+    /** @brief 类型拥有该类型化扩展值，多个模块可独立挂载各自定义的元信息。 */
+    template <typename M> type_registration& metadata(M value) {
+      if (!status_)
+        status_ = pending_.add_owned_capability(
+            capability_key_of<M>(),
+            detail::make_owned_capability<M>(std::move(value), pending_.resource()));
+      return *this;
+    }
+
+    /** @brief 一次性提交完整类型及其属性。 */
+    [[nodiscard]] error commit() {
+      if (status_)
+        return status_;
+      if (!registry_)
+        return registration_errc::invalid_argument;
+      auto* target = std::exchange(registry_, nullptr);
+      return target->commit_type(std::move(pending_), typeid(T));
+    }
+
+  private:
+    friend class registry_builder;
+    type_registration(registry& target, base::guid guid, std::string_view name)
+        : registry_(&target),
+          pending_(detail::static_type_id<T>(), string_name{name}, target.internal_resource()) {
+      pending_.set_guid(type_guid{guid});
+      status_ = pending_.set_static_data(detail::static_type_record_ptr_of<T>());
+    }
+    registry* registry_;
+    detail::pending_type_record pending_;
+    error status_;
+  };
+
+  /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
+  template <typename T>
+  [[nodiscard]] type_registration<T>
+  type(base::guid guid, std::string_view name = detail::canonical_cpp_type_name<T>()) {
+    return type_registration<T>{*registry_, guid, name};
+  }
+  /** @brief 执行注册校验并发布，共享句柄独立于构建器寿命。 */
+  [[nodiscard]] result<registry_ref> build() {
+    if (auto status = registry_->freeze())
+      return unexpected{status};
+    return registry_ref{registry_};
+  }
+
+private:
+  std::shared_ptr<registry> registry_ = std::make_shared<registry>();
+};
+
+} // namespace caors::meta
+
+#endif

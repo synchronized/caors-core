@@ -15,6 +15,8 @@
 #include "caors/serialization/json_writer.h"
 #include "caors/serialization/messagepack.h"
 #include "caors/serialization/operations.h"
+#include "caors/serialization/plan_set.h"
+#include "caors/serialization/value_json.h"
 #include "caors/serialization/reader.h"
 #include "caors/serialization/schema_query.h"
 #include "caors/serialization/types.h"

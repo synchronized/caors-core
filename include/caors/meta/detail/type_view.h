@@ -14,6 +14,8 @@ namespace caors::meta::detail {
 /** @brief 使用指定注册表创建 C++ 类型的内部只读视图。 */
 [[nodiscard]] CAORS_API type make_type_view(registry& registry, type_id id,
                                             const type_record* fallback) noexcept;
+[[nodiscard]] CAORS_API type make_type_view(const registry& registry, type_id id,
+                                            const type_record* fallback) noexcept;
 
 } // namespace caors::meta::detail
 

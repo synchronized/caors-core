@@ -150,6 +150,7 @@ private:
   template <typename T> friend class ::caors::registration::type_builder;
   friend class detail::registry_access;
   friend class registry_layer;
+  friend class registry_builder;
 
   registry(std::shared_ptr<detail::registry_snapshot> base_snapshot,
            registry_layer_options options);

@@ -38,16 +38,29 @@ template <typename Value>
   }
 }
 
-template <typename Class, typename Property> struct member_property_model {
+// 在计划所属的一代中解析属性类型，允许未注册的内建类型使用其静态描述。
+template <typename T> meta::type storage_value_type(const property_storage_info& request) {
+  if (request.context)
+    return make_type_view(*request.context, static_type_id<T>(), static_type_record_ptr_of<T>());
+  return meta::resolve<T>();
+}
+
+template <typename Class, typename Property, Property Class::* Member = nullptr>
+struct member_property_model {
   std::size_t offset = 0;
 
   [[nodiscard]] const void* data(const void* object) const noexcept {
-    return object != nullptr ? static_cast<const unsigned char*>(object) + offset : nullptr;
+    if constexpr (Member != nullptr)
+      return object ? std::addressof(static_cast<const Class*>(object)->*Member) : nullptr;
+    else
+      return object != nullptr ? static_cast<const unsigned char*>(object) + offset : nullptr;
   }
 
   [[nodiscard]] void* mutable_data(void* object) const noexcept {
     if constexpr (std::is_const_v<Property>) {
       return nullptr;
+    } else if constexpr (Member != nullptr) {
+      return object ? std::addressof(static_cast<Class*>(object)->*Member) : nullptr;
     } else {
       return object != nullptr ? static_cast<unsigned char*>(object) + offset : nullptr;
     }
@@ -66,10 +79,11 @@ template <typename Class, typename Property> struct member_property_model {
       return true;
     case property_request_kind::storage_info:
       payload.get<property_storage_info>() = property_storage_info{
-          property_storage_kind::member,
+          Member == nullptr ? property_storage_kind::member : property_storage_kind::accessor,
           model.offset,
-          meta::resolve<value_type>(),
+          storage_value_type<value_type>(payload.get<property_storage_info>()),
           !std::is_const_v<Property>,
+          true,
       };
       return true;
     case property_request_kind::const_data: {
@@ -180,8 +194,9 @@ struct accessor_property_model {
       payload.get<property_storage_info>() = property_storage_info{
           property_storage_kind::accessor,
           0,
-          meta::resolve<value_type>(),
+          storage_value_type<value_type>(payload.get<property_storage_info>()),
           writable(),
+          std::is_lvalue_reference_v<return_type>,
       };
       return true;
     case property_request_kind::const_data: {
@@ -207,7 +222,12 @@ struct accessor_property_model {
     }
     case property_request_kind::get_any: {
       auto& request = payload.get<property_get_any_request>();
-      request.result = request.object != nullptr ? any::from(model.get(request.object)) : any{};
+      if (request.object != nullptr) {
+        const auto& value = model.get(request.object);
+        request.result = any::copy_from_raw(request.value_type ? request.value_type
+                                                               : meta::resolve<value_type>(),
+                                            std::addressof(value));
+      }
       return true;
     }
     case property_request_kind::get_const_ref: {
@@ -285,8 +305,9 @@ template <typename Property> struct global_property_model {
       payload.get<property_storage_info>() = property_storage_info{
           property_storage_kind::global,
           0,
-          meta::resolve<value_type>(),
+          storage_value_type<value_type>(payload.get<property_storage_info>()),
           !std::is_const_v<Property>,
+          true,
       };
       return true;
     case property_request_kind::const_data:

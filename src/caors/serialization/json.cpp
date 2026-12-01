@@ -4,6 +4,7 @@
 #include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 #include "detail/internal.h"
+#include "detail/json_string.h"
 #include "detail/utf8.h"
 
 #include <array>
@@ -15,20 +16,6 @@
 #include <system_error>
 
 namespace caors::serialization {
-namespace {
-
-[[nodiscard]] bool needs_json_escape(std::string_view value) noexcept {
-  for (const unsigned char character : value) {
-    if (character == '"' || character == '\\' || character < 0x20U) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-} // namespace
-
 serialization::json_writer::json_writer() noexcept
     : text_(&owned_text_), contexts_(memory::allocator<context>{nullptr}) {}
 
@@ -395,87 +382,11 @@ error serialization::json_writer::write_text(std::string_view value) {
 }
 
 error serialization::json_writer::write_json_string(std::string_view value) {
-  error status = write_char('"');
-  if (status) {
-    return status;
-  }
-
-  if (!needs_json_escape(value)) {
-    status = write_text(value);
-    if (status) {
-      return status;
-    }
-    return write_char('"');
-  }
-
-  constexpr char digits[] = "0123456789abcdef";
-  std::size_t segment_begin = 0;
-  for (std::size_t index = 0; index < value.size(); ++index) {
-    const auto character = static_cast<unsigned char>(value[index]);
-    std::string_view escaped{};
-    char unicode_escape[6]{};
-
-    switch (character) {
-    case '"':
-      escaped = "\\\"";
-      break;
-    case '\\':
-      escaped = "\\\\";
-      break;
-    case '\b':
-      escaped = "\\b";
-      break;
-    case '\f':
-      escaped = "\\f";
-      break;
-    case '\n':
-      escaped = "\\n";
-      break;
-    case '\r':
-      escaped = "\\r";
-      break;
-    case '\t':
-      escaped = "\\t";
-      break;
-    default:
-      if (character < 0x20U) {
-        unicode_escape[0] = '\\';
-        unicode_escape[1] = 'u';
-        unicode_escape[2] = '0';
-        unicode_escape[3] = '0';
-        unicode_escape[4] = digits[(character >> 4U) & 0x0FU];
-        unicode_escape[5] = digits[character & 0x0FU];
-        escaped = std::string_view{unicode_escape, sizeof(unicode_escape)};
-      }
-      break;
-    }
-
-    if (escaped.empty()) {
-      continue;
-    }
-
-    if (segment_begin < index) {
-      status = write_text(value.substr(segment_begin, index - segment_begin));
-      if (status) {
-        return status;
-      }
-    }
-
-    status = write_text(escaped);
-    if (status) {
-      return status;
-    }
-    segment_begin = index + 1;
-  }
-
-  if (segment_begin < value.size()) {
-    status = write_text(value.substr(segment_begin));
-    if (status) {
-      return status;
-    }
-  }
-
-  return write_char('"');
+  detail::append_json_string(value, [this](std::string_view part) {
+    output().append(part);
+    return true;
+  });
+  return {};
 }
 
 error serialization::json_writer::write_newline_and_indent(std::size_t depth) {

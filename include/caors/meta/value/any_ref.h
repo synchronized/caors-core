@@ -71,8 +71,8 @@ public:
     if constexpr (std::is_volatile_v<T>) {
       return {};
     } else {
-      const meta::type expected = meta::resolve<value_type>();
-      if (source == nullptr || !runtime_type || !expected || runtime_type.id() != expected.id() ||
+      if (source == nullptr || !runtime_type ||
+          runtime_type.id() != detail::static_type_id<value_type>() ||
           runtime_type.size() != sizeof(value_type) ||
           runtime_type.alignment() != alignof(value_type)) {
         return {};

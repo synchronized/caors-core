@@ -11,6 +11,8 @@
 
 ## Foundation 实施
 
+- [原生记录与不可变值链路](2026-12-01-foundation-value-serialization.md)记录本机集中编译范围及待运行项。
+
 - [M01 实施记录](2026-12-01-foundation-m01.md)记录正式 Runtime 的迁移与验证。
 - [M00 基线审计](2026-11-30-foundation-m00.md)记录文件盘点、Gneiss 边界、基线和原型实测。
 - [M00 公共声明与仓内调用点](foundation-m00-api.md)按源码位置追踪消费者、迁移条件和未决入口。

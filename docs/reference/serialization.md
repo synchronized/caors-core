@@ -11,6 +11,25 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## 从原生记录采集不可变值
+
+`meta::registry_builder` 构建一代独立的反射描述。直接在原生类型和属性上附加 Serialization 定义的 `record`、`field`。默认只采集标记的属性，`record_policy::all` 可显式选择本地实例属性。`field` 的 `name` 决定存储名称，业务字段可使用 `$type` 等名称。
+
+```cpp
+struct player { int score; int temporary; };
+constexpr auto player_id = caors::guid::literal("a52f08d7-5c5f-4dcc-9e71-776acf39c757");
+caors::meta::registry_builder types;
+auto status = types.type<player>(player_id)
+    .metadata(caors::serialization::record{})
+    .property<&player::score>("score", caors::serialization::field{})
+    .property<&player::temporary>("temporary")
+    .commit();
+```
+
+检查 `status` 后，依次调用 `types.build()`、`serialization::plan_set_builder{registry}`、`add_root<player>()` 和 `build()`。计划集拥有冻结的注册结果，构建时会校验所有可达字段。只有显式根可单独采集。使用 `meta::any_ref::from(registry.resolve<player>(), &source)` 构造同代输入，再调用计划集的 `capture()`。源对象须活过这次采集。数据成员与返回引用的 getter 只读借用，按值返回的 getter 在该字段采集期间保有临时结果。失败返回错误和字段路径。
+
+这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`capture_limits` 独立控制原生采集的深度与节点数。采用该格式的读写双方需同时切换入口。原先 `to_json()` 生成的普通业务 JSON 仍使用对应的旧读取入口。
+
 ## 设计目标
 
 当前已覆盖：

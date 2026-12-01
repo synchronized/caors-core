@@ -5,6 +5,7 @@
 #define CAORS_META_DETAIL_PROPERTY_RECORD_H_
 
 #include "caors/memory/unique_ptr.h"
+#include "caors/meta/detail/capability_data.h"
 #include "caors/meta/detail/request_payload.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/property_schema.h"
@@ -47,6 +48,8 @@ struct property_storage_info {
   std::size_t offset = 0;
   meta::type value_type{};
   bool writable = false;
+  bool const_borrow = false;
+  const registry* context = nullptr;
 };
 
 struct property_const_data_request {
@@ -62,6 +65,7 @@ struct property_mutable_data_request {
 struct property_get_any_request {
   const void* object = nullptr;
   any result{};
+  meta::type value_type{};
 };
 
 struct property_get_const_ref_request {
@@ -184,6 +188,26 @@ public:
     return metadata_ != nullptr ? meta::find_metadata(*metadata_, key) : nullptr;
   }
 
+  [[nodiscard]] const void* annotation(capability_key key) const noexcept {
+    if (!annotations_)
+      return nullptr;
+    for (const auto& entry : *annotations_)
+      if (entry.key == key)
+        return entry.data;
+    return nullptr;
+  }
+
+  template <typename M> error add_annotation(M value) {
+    const auto key = capability_key_of<M>();
+    if (annotation(key))
+      return registration_errc::already_exists;
+    auto owned = make_owned_capability<M>(std::move(value), resource_);
+    if (!annotations_)
+      annotations_ = memory::make_unique<base::vector<capability_data>>(resource_);
+    annotations_->push_back({key, owned->data(), std::move(owned)});
+    return {};
+  }
+
   void set_metadata(meta::metadata_key key, meta::metadata_value value) {
     if (metadata_ == nullptr) {
       metadata_ =
@@ -210,8 +234,10 @@ public:
                : meta::type{};
   }
 
-  [[nodiscard]] property_storage_info storage_info() const noexcept {
+  [[nodiscard]] property_storage_info
+  storage_info(const registry* context = nullptr) const noexcept {
     property_storage_info request{};
+    request.context = context;
     (void)wrapper_.invoke(property_request_kind::storage_info, request_payload{request});
     return request;
   }
@@ -234,8 +260,8 @@ public:
                : nullptr;
   }
 
-  [[nodiscard]] any get_value(const void* object) const {
-    property_get_any_request request{object};
+  [[nodiscard]] any get_value(const void* object, meta::type value_type = {}) const {
+    property_get_any_request request{object, {}, std::move(value_type)};
     (void)wrapper_.invoke(property_request_kind::get_any, request_payload{request});
     return std::move(request.result);
   }
@@ -285,6 +311,7 @@ private:
   memory::unique_ptr<meta::metadata_map> metadata_{};
   memory::memory_resource* resource_ = &memory::process_resource();
   property_wrapper wrapper_{};
+  memory::unique_ptr<base::vector<capability_data>> annotations_{};
 };
 
 } // namespace caors::meta::detail

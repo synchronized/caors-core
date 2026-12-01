@@ -83,6 +83,10 @@ public:
   [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] bool writable() const noexcept;
   [[nodiscard]] const meta::property_schema& schema() const noexcept;
+  /** @brief 取得随本属性注册的类型化元信息。返回指针借用注册结果。 */
+  template <typename M> [[nodiscard]] const M* annotation() const noexcept {
+    return static_cast<const M*>(find_annotation(capability_key_of<M>()));
+  }
   [[nodiscard]] const meta::metadata_map& metadata() const noexcept;
   [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;
   [[nodiscard]] std::size_t offset() const noexcept;
@@ -194,6 +198,8 @@ private:
   property(const detail::property_record* reflected_property,
            std::shared_ptr<detail::registry_layer_state> layer) noexcept;
   [[nodiscard]] const detail::property_record* info() const noexcept;
+
+  const void* find_annotation(capability_key key) const noexcept;
 
   const detail::property_record* property_ = nullptr;
   std::shared_ptr<detail::registry_layer_state> layer_{};

@@ -198,6 +198,11 @@ meta::type property::get_owner_type() const noexcept {
   return property != nullptr ? property->get_owner_type() : meta::type{};
 }
 
+const void* property::find_annotation(capability_key key) const noexcept {
+  const auto* record = info();
+  return record ? record->annotation(key) : nullptr;
+}
+
 meta::type property::get_type() const noexcept {
   const detail::property_record* property = info();
   return property != nullptr ? property->get_type() : meta::type{};

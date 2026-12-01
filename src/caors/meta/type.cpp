@@ -338,6 +338,10 @@ type make_type_view(type_id id, const type_record* fallback) noexcept {
 }
 
 type make_type_view(registry& registry, type_id id, const type_record* fallback) noexcept {
+  return make_type_view(std::as_const(registry), id, fallback);
+}
+
+type make_type_view(const registry& registry, type_id id, const type_record* fallback) noexcept {
   if (id) {
     meta::type registered = registry.find_type(id);
     if (registered) {
