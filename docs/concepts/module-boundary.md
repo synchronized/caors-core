@@ -87,7 +87,7 @@ host 复制字符串和 descriptor 数据。
 
 因此 `meta::type` 可以在同一 runtime、同一进程、插件 layer 活着时短期传递；不能当作跨 DLL 稳定
 ABI 数据包。需要跨边界持久表达类型时，传 `type_guid`、注册名或短期 `type_id`，使用时重新查询。
-插件注册必须写入 宿主为当前插件创建的 draft layer，不允许使用默认 context 向
+插件注册必须写入宿主为当前插件创建的 draft layer，不允许使用默认 context 向
 primary 或其他外部 registry 注册；`pinned_process` 也不例外。
 
 `meta::any` 和 `meta::any_ref` 的风险更高：`any_ref` 引用外部对象，`any` 可能拥有对象并在析构时调用
@@ -105,8 +105,7 @@ runtime 的 capability key，不是插件协议身份。
 `meta` 不再提供注册类型上的独立 extension 数据槽。需要挂在类型上的行为或动态数据应使用
 capability / capability data；只读标签和工具提示使用 metadata；需要批量扫描或替换策略时由模块维护自己的索引。
 
-插件 host extension 是 C ABI 中的宿主服务查询机制，仍通过字符串 ID 和版本查询。它不等同于
-`meta::type` 上的数据挂载。
+插件服务发现由宿主协议定义，宿主可以按服务 ID 和版本查询。
 
 ## 插件卸载约束
 

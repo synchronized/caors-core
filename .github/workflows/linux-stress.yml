@@ -55,7 +55,7 @@ jobs:
           ctest --test-dir build/linux-clang-asan
           --output-on-failure --no-tests=error
           --repeat until-fail:20
-          -R '^(caors[.]plugins[.](scope|protocol)|caors[.]meta[.]plugin_identity)$'
+          -R '^(caors[.]meta[.](module_lifetime|plugin_identity))$'
       - name: 临时内存与 MessagePack 压力测试
         run: >-
           ctest --test-dir build/linux-clang-asan
@@ -67,7 +67,7 @@ jobs:
           ctest --test-dir build/linux-clang-asan
           --output-on-failure --no-tests=error
           --repeat until-fail:20
-          -R '^(caors[.]tasks[.].*|caors[.]plugins[.].*)$'
+          -R '^(caors[.]tasks[.].*|caors[.]platform[.]callback_lifetime)$'
       - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v6

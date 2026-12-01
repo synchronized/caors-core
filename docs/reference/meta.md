@@ -1156,8 +1156,7 @@ caors::registration::type_<actor>("game.actor")
 - metadata：只表达工具、编辑器提示、配置标签等轻量只读信息时使用；
 - 模块自己的索引：需要批量扫描、热重载替换或复杂生命周期时由上层模块管理。
 
-这样可以避免 type extension 与 capability data 重复表达“给类型挂一份动态数据”。插件 C ABI 中的
-`plugin_host` extension 是另一套宿主服务查询机制，仍然保留。
+这样可以避免 type extension 与 capability data 重复表达“给类型挂一份动态数据”。模块间的服务发现由宿主协议管理。
 
 容器类型能力会在 `meta::type` 视图中按需提供，用于 `set_view` 和 `associative_view`
 的 range-for 遍历。运行期遍历统一通过 iterator 完成；自定义容器如果需要暴露集合或关联容器遍历能力，应在对应

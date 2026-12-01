@@ -29,6 +29,9 @@ Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档�
 的原始分组覆盖 SA01–28、SB01–28、SC01–22、SD01–55、SE01–17、SF01–18 和 SP01–20。
 展开范围后共 188 个决策编号，每项均有对应验收场景或待验测试。
 
+Meta 的 R06A–F 按来源分组追踪 MR01–17、MA01–17、MV01–23、MI01–21、MC01–30 和
+MD01–24。表内保留各专题的测试族编号，并标明跨库旧层与未来冻结 Registry 的证据边界。
+
 [旧计划去向表](foundation-m00-historical-plans.csv)与 `git ls-tree --name-only ee680d5e:docs/plans`
 核对，覆盖除目录索引外的全部 46 份计划。去向用于查找迁移任务，原计划中的历史结果和延期状态保留。
 
@@ -369,7 +372,7 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 | `plugin_unload_blocker`、`operator\|`、`has_blocker` | manager 单独处理 `pinned_process`，scope 汇总 `pending_task` 与 `plugin_owned_value`，用 `none` 表示无标志。宿主诊断需区分这三类阻止原因。 |
 
 另核对 `plugin_binary::library_lease`、`plugin_library_lease::bind`、
-`plugin_manager::unload` 和 [DLL 协议测试](../../tests/plugins/protocol/plugin_binary_test.cpp)。
+`plugin_manager::unload` 和 [DLL 协议测试](https://github.com/synchronized/caors-core/blob/cec54f1c/tests/plugins/protocol/plugin_binary_test.cpp)。
 旧层通过 `attach_lifetime` 持有动态库；释放二进制对象后，记录所在层仍可保活代码。
 迁移时须为旧代读者、正在执行的调用、尚待析构的值分别确定代码拥有者。
 `use_count` 只能描述当时的租约数；固定的旧层计数不能移作新 Generation 的卸载条件。
@@ -435,7 +438,7 @@ manager 创建的私有 scope 没有任务登记入口。宿主接纳跨库任�
 此时回调仍在队列中，载荷和动态库都存活。排空队列后，两条路径均在插件内析构一次载荷，
 随后宿主释放最后一个句柄；动态库卸载时观察到载荷已析构。
 
-[协议回归](../../tests/plugins/protocol/plugin_binary_test.cpp)验证按插件 ABI 的 owner 撤销服务，
+[协议回归](https://github.com/synchronized/caors-core/blob/711f6226/tests/plugins/protocol/plugin_binary_test.cpp)验证按插件 ABI 的 owner 撤销服务，
 旧反射视图和在途调用延迟库释放期间，新查询已无法获取该服务。Windows MSVC 共享 Debug
 全量通过 83/83，全新安装与迁移安装前缀各通过 5/5，消费端同时检查已删除的公共头。
 
@@ -447,7 +450,7 @@ manager 创建的私有 scope 没有任务登记入口。宿主接纳跨库任�
 
 [注册层回归](../../tests/meta/registry/registry_test.cpp)用弱引用观察宿主资源。
 detach 后查询已失效，草稿层对象销毁后旧类型视图仍保活资源，释放最后一个视图才使弱引用过期。
-[协议测试](../../tests/plugins/protocol/plugin_binary_test.cpp)另外覆盖宿主释放自己的二进制引用后
+[协议测试](https://github.com/synchronized/caors-core/blob/cec54f1c/tests/plugins/protocol/plugin_binary_test.cpp)另外覆盖宿主释放自己的二进制引用后
 通过注册层安全访问 DLL 数据，以及真实反射调用和擦除值的析构路径。
 此处的旧视图继续持有层，是现有 API 的迁移保证。M04 按 [Meta 寿命契约](../plans/foundation/meta.md)
 改为由宿主显式持有冻结 Registry 并独立管理代码寿命，仍需验证对应的新视图。
@@ -458,7 +461,7 @@ Windows MSVC 严格共享 Debug 全量通过 83/83，全新安装与迁移前缀
 
 `cec54f1c` 保留了删除前的管理器、只读插件句柄和诊断实现。仓内唯一调用方是跨 DLL 协议测试。
 在上述 Gneiss 固定快照的 C++ 和 CMake 文件中检索旧公共头、管理器和卸载诊断的限定名，均无匹配。
-新版[协议测试](../../tests/plugins/protocol/plugin_binary_test.cpp)由宿主直接加载两个模块，绑定各自的草稿，
+新版[协议测试](https://github.com/synchronized/caors-core/blob/24ffb5a751591d4970ca092000d69a2120dda1ce/tests/plugins/protocol/plugin_binary_test.cpp)由宿主直接加载两个模块，绑定各自的草稿，
 成功后发布到同一注册表。失败插件确实在草稿里写入了一个类型，宿主能丢弃草稿并保持主表无此记录。
 
 宿主在一次真实 DLL 方法调用期间撤销服务、分离注册层，检查旧视图失效，再放行已经进入的调用。
@@ -467,6 +470,20 @@ Windows MSVC 严格共享 Debug 全量通过 83/83，全新安装与迁移前缀
 旧索引、重载代号、卸载诊断和只供旧管理器使用的两个注册层计数已随管理器删除。
 Windows MSVC 严格共享 Debug 编译通过，全量 CTest 83/83；全新安装和迁移前缀分别通过 5/5。
 检查当前 DLL 导出表，仍可找到 `plugin_binary`，管理器及两个旧计数导出均已消失。
+
+### 宿主协议退出公共面
+
+旧 C 入口、构建环境协商、服务表和二进制生命周期实现保存在 `24ffb5a7`。这些接口的仓内消费者
+仅有宿主协议专测、跨模块夹具及安装消费工程。Foundation 现保留 `platform::shared_library`。
+宿主接管兼容性协商、服务查询及清理，迁移方式见[接入指南](../guides/plugin-integration.md)。
+
+[跨库反射夹具](../../tests/meta/module_lifetime/host.cpp)通过私有入口传入草稿层，直接使用宿主提供的观察对象记录
+在途调用与析构次数。成功模块、提供 codec 的第二个模块和写入草稿后失败的模块共用一个动态 Runtime。
+针对旧协议的版本拒绝、服务表与启停状态机专测随旧实现移除。阶段运行验收需重新执行
+`caors.meta.module_lifetime`、`caors.meta.plugin_identity` 及 `caors.platform.callback_lifetime`。
+本机 `windows-msvc-debug` 在严格警告下完成全工程编译和链接，生成测试宿主及三个 DLL。
+使用同一构建的全新安装前缀，独立工程 `caors_installed_consumer` 编译和链接通过，
+其编译检查覆盖已移除的公共头。本批按阶段安排仅验证编译，跨库运行、压力与平台结果待验。
 
 ## 基线执行
 

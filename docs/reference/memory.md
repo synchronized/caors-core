@@ -274,7 +274,7 @@ values.push_back(42);
 
 CAORS 默认资源与 `std::pmr` 默认资源保持独立，适配器不会调用
 `set_default_memory_resource()` 或 `std::pmr::set_default_resource()`。PMR 类型属于原生 C++ ABI，
-不得通过 CAORS 稳定插件 C ABI 传递；插件卸载前必须销毁所有引用插件资源的 view、allocator、容器和
+不得通过 面向独立模块的稳定 C ABI 传递；插件卸载前必须销毁所有引用插件资源的 view、allocator、容器和
 分配结果。
 
 ### memory::unique_ptr

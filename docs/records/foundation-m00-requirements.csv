@@ -17,7 +17,7 @@ caors-math-v0.01.md#Geometry,M06,M02,覆盖空或零体积包围盒及非单位�
 caors-math-v0.01.md#布局与 SIMD,M07,M02/M08,编译期核实 packed CPU 类型尺寸并对照各工具链,旧类型的标量别名不能证明 GLM 布局；渲染侧另验 GPU 布局
 caors-math-v0.01.md#Meta 与 Serialization,M08,M04/M05,别名共用原生身份；具名数学字段及固定矩阵列序可持久化,现有 math_codec 测试有不对称旧矩阵输入；新记录与迁移待测
 caors-math-v0.01.md#目录及实施,M09,M02/M08/M09,分阶段验证布局、投影、几何、Meta 和宿主渲染,前三类旧测试已定位；锁版后需复跑并完成新契约与真实宿主验证
-caors-requirements-v0.02.md,CR12,M01/M04/M08,共享 Runtime、静态安装、Generation 与模块代码寿命,tests/platform/callback_lifetime 和 tests/plugins/protocol 覆盖跨库回调及旧层分离；新 Generation、静态安装与最终平台组合仍待验
+caors-requirements-v0.02.md,CR12,M01/M04/M08,共享 Runtime、静态安装、Generation 与模块代码寿命,tests/platform/callback_lifetime 和 tests/meta/module_lifetime 覆盖跨库回调及旧层分离；新 Generation、静态安装与最终平台组合仍待验
 caors-requirements-v0.02.md,CR13,M00/M08,同机比较分配数、峰值、延迟、WASM 体积与编译成本,固定环境测量和阈值待建立
 caors-requirements-v0.02.md,CR14,M08/M09,平台分层验证与真实宿主从场景构造到取消并清理,P12 和真实下游验收待执行
 execution-async-jobs.md#验收,EV01,M06,普通队列填满后拒绝新工作；预留续体可在关闭中入队,P08 待实现；external_executor_test 只覆盖提交与关闭竞争
@@ -164,3 +164,19 @@ execution-async-jobs.md#R10,JB01–05,M07,静态 DAG 构建拒绝无效边与循
 execution-async-jobs.md#R10,JB06–10,M07,前驱结果可见、就绪队列、有限 worker pump,JV01、JV03；待验证已接纳图不受后续普通队列满的影响
 execution-async-jobs.md#R10,JB11–20,M07,运行中与未启动节点取消、终态收口和外部等待,JV02、JV06、JV07；待覆盖依赖后继和手动推进
 execution-async-jobs.md#R10,JB21–25,M07,共享或独立执行池、静态图、阻塞 wait 与显式 help 分离,P11 待验证帮助执行的重入边界和公平性
+caors-meta-registry-v0.02.md#R06A,MR01–05,M01/M04,无 Registry 的原生描述与显式登记后的类型视图,MRT01–18；P01 的跨库身份可复用，待验证 fallback 和显式重绑定
+caors-meta-registry-v0.02.md#R06A,MR06–12,M04,局部提交与冻结失败保留候选，仅同步发布完整新代,P03 已有故障注入原型；待用正式主子 Builder 及显式 registry_ref 验证旧代寿命
+caors-meta-registry-v0.02.md#R06A,MR13–17,M04,继承转换按路径调整指针，原生操作和依赖 Registry 的操作分别校验,P03 已覆盖两段继承转换；待验证虚菱形拒绝、同上下文绑定及默认 Registry 退出
+caors-meta-any-v0.01.md#R06B,MA01–09,M04,只移动拥有值与显式 clone，读写权限降级、精确 cast 和别名安装,MAT01–08；P04 提供不可移动对象与 clone 对照，临时借用和自别名仍待验证
+caors-meta-any-v0.01.md#R06B,MA10–17,M02/M04,内联与堆存储均使旧借用在移动后失效，直接构造及独立分配资源,MAT01–08；待在正式 Any 上检查生成不可移动值、析构及移除 instance 后的调用点
+caors-meta-value-ref-v0.02.md#R06C,MV01–12,M04,绑定逻辑位置、正式 Setter 优先、直接编辑与候选写回,MVT01–18；待验证只写属性和 Setter 拒绝时目标未改，按 MRV04/05 复核权限
+caors-meta-value-ref-v0.02.md#R06C,MV13–23,M04,Locator 拥有键并重定位，嵌套路径编辑成功才逐层写回,MVT01–18；待测身份排序、Map 删除再插入、临时 Getter 寿命和 scalar_convert
+caors-meta-method-v0.02.md#R06D,MI01–13,M04,实参借用、准备期不消费、精确重载和基类宿主调整,MIT01–18；tests/meta/method 是旧调用基线，新 Call Frame 和歧义诊断待验
+caors-meta-method-v0.02.md#R06D,MI14–21,M04,返回 void、拥有值或受限引用，构造到最终存储并区分用户异常,MIT01–18；待验证临时参数引用逃逸在调用前拒绝及不可移动结果
+caors-meta-capability-v0.02.md#R06E,MC01–09,M04,显式注册的完整 Binding 优先，Facade 与 View 共用绑定且不可提升权限,MCT01–25；待验证跨上下文拒绝、递归描述与冻结校验
+caors-meta-capability-v0.02.md#R06E,MC10–17,M03/M04,标量和枚举精确访问，容器位置重定位、身份唯一和可选分支失效,MCT01–25；旧容器视图可对照，新身份序列、代理元素与只读适配待验
+caors-meta-capability-v0.02.md#R06E,MC18–23,M04/M05,动态拥有对象完整地址、单步表示和身份引用，按声明执行安装,P04 及已有多基类读写可对照；P05/P06 待测最终位置构造、表示循环及禁止隐式解析
+caors-meta-capability-v0.02.md#R06E,MC24–30,M04,Contract、Traits 与 Model 分工，外部能力显式安装且头顺序不改变描述,MCT01–25 及组织规则编译探针；待测跨 TU/DLL 和无 View 能力的约束
+caors-meta-registration-v0.01.md#R06F,MD01–08,M04,子 Builder 独立候选、显式原子 commit、Proxy 绑定到正确声明,MDT01–20；待测主 Builder 移动或过期后的提交及选项适用目标
+caors-meta-registration-v0.01.md#R06F,MD09–20,M04,深层不可变 Metadata、前向扩展、能力整表及三种适配归属,MDT01–20；待测重复键、不可移动条目、扩展冲突及跨 TU 装配
+caors-meta-registration-v0.01.md#R06F,MD21–24,M04,模块显式注册、失败丢弃候选、诊断定位到目标和关系,tests/meta/module_lifetime 已迁到显式草稿入口；新注册 DSL 的静态与共享组合仍待验

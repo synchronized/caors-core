@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 删除公共 Plugin 模块及 `error_domain::plugins`。使用 `caors/platform/shared_library.h` 加载动态库；宿主自行提供插件 ABI、版本协商和服务协议。旧二进制插件迁移时须核对 Runtime 与 ABI 兼容性。[迁移指南](docs/guides/plugin-integration.md)
+
 - 删除 `plugins::plugin_manager`、其只读句柄 `plugins::plugin` 及卸载诊断。插件索引、启动和关闭顺序迁到宿主，注册层通过宿主传入的共享所有者保活动态库。[迁移步骤](docs/guides/plugin-integration.md#注册与卸载)
 - 移除仅供旧管理器诊断使用的 `registry_layer::lease_count()` 和 `local_size()`。宿主可通过弱引用观察模块所有者是否已释放。
 

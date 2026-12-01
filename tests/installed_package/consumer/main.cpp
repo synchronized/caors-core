@@ -3,11 +3,17 @@
 
 #include "caors/meta.h"
 #include "caors/object.h"
-#include "caors/plugins.h"
+#include "caors/platform/shared_library.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
 #include "caors/version.h"
 #include "removed_io_api.h"
+
+#if __has_include(<caors/plugins.h>) || __has_include(<caors/plugins/abi.h>) ||                    \
+    __has_include(<caors/plugins/plugin_host.h>) || __has_include(<caors/plugins/plugin_binary.h>) || \
+    __has_include(<caors/plugins/meta_registration.h>)
+#error "宿主的插件协议不应随 Foundation 安装"
+#endif
 
 #if __has_include(<caors/plugins/plugin_manager.h>)
 #error "宿主负责的插件管理器不应随 CAORS 安装"
