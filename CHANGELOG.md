@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- `caors::memory_resource` 现为标准 PMR 的别名。宿主与动态库须一起重编译。移除两种资源适配器、`caors/memory/pmr.h` 和通用裸指针 `try_allocate()`，旧资源获取入口使用 Base 标签 0。注册表、容器及裸内存块可直接借用标准 PMR。[迁移说明](docs/reference/memory.md#标准-pmr-迁移)
+
 - 移除 `set_default_memory_resource()` 和诊断构建选项 `CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE`。旧内存接口未指定资源时固定使用系统资源。原先全局安装跟踪资源的代码请改为在 registry、JSON DOM 或容器构造时注入。[迁移示例](docs/reference/memory.md#固定默认资源与迁移)
 
 - Base 新增 SHA-256 内容摘要及标准单调、系统时钟入口。系统时间点继续按 Unix epoch 毫秒保存，超出本机时钟范围的输入会返回错误。[内容摘要与时钟](docs/reference/core.md#内容摘要)

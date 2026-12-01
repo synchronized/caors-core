@@ -213,6 +213,17 @@ TEST_CASE("P02 - host releases nested PMR allocations made in shared library") {
   }
 }
 
+TEST_CASE("P02 - DLL returns a block borrowing the host's standard resource") {
+  observed_resource host;
+  auto block = pmr_probe::make_resource_block(host);
+  REQUIRE(block.resource() == &host);
+  REQUIRE(block.size() == 320);
+  REQUIRE(block.alignment() == 128);
+  REQUIRE(host.live == 1);
+  block.reset();
+  CHECK(host.live == 0);
+}
+
 TEST_CASE("P02 - move assignment retains the destination resource across the boundary") {
   observed_resource source_resource;
   observed_resource destination_resource;

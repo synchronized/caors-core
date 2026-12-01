@@ -73,7 +73,7 @@ public:
   small_vector() noexcept : small_vector(allocator_type{}) {}
 
   /** @brief 借用指定 PMR；资源须活过容器及其资源感知元素。 */
-  explicit small_vector(std::pmr::memory_resource& resource) noexcept
+  explicit small_vector(memory_resource& resource) noexcept
       : small_vector(allocator_type{resource}) {}
 
   /** @brief 绑定指定分配器，同时用于动态存储和内联元素的构造。 */
@@ -151,9 +151,7 @@ public:
   }
 
   /** @brief 返回容器捕获的内存资源。 */
-  [[nodiscard]] std::pmr::memory_resource* resource() const noexcept {
-    return allocator_.resource();
-  }
+  [[nodiscard]] memory_resource* resource() const noexcept { return allocator_.resource(); }
 
   /** @brief 返回绑定到容器资源的 allocator。 */
   [[nodiscard]] allocator_type get_allocator() const noexcept { return allocator_; }

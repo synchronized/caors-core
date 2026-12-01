@@ -43,7 +43,7 @@ public:
   /** @brief 借用不可变字节，视图在共享 Runtime 存活期间有效。 */
   [[nodiscard]] std::string_view view() const noexcept;
   /** @brief 将文本复制到给定 PMR；资源须活过返回字符串。 */
-  [[nodiscard]] base::string string(std::pmr::memory_resource& resource = default_resource()) const;
+  [[nodiscard]] base::string string(memory_resource& resource = default_resource()) const;
   [[nodiscard]] std::string to_string() const;
 
   friend constexpr bool operator==(string_name lhs, string_name rhs) noexcept {

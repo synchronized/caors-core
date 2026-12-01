@@ -73,7 +73,19 @@ void fixed_block_pool::release() noexcept {
   ++statistics_.release_count;
 }
 
-void* fixed_block_pool::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
+void* fixed_block_pool::do_allocate(std::size_t size, std::size_t alignment) {
+  void* ptr = try_allocate(size, alignment);
+  if (ptr == nullptr) {
+    detail::fail_bad_alloc();
+  }
+  return ptr;
+}
+
+void* fixed_block_pool::try_allocate(std::size_t size, std::size_t alignment) noexcept {
+  if (!detail::is_power_of_two(alignment)) {
+    return nullptr;
+  }
+  size = detail::normalize_size(size);
   if (size > block_size_ || alignment > block_alignment_) {
     ++statistics_.rejected_request_count;
     return nullptr;
@@ -103,7 +115,9 @@ void fixed_block_pool::do_deallocate(void* ptr, std::size_t, std::size_t) noexce
   ++statistics_.deallocation_count;
 }
 
-bool fixed_block_pool::do_is_equal(const memory_resource&) const noexcept { return false; }
+bool fixed_block_pool::do_is_equal(const memory_resource& other) const noexcept {
+  return this == &other;
+}
 
 bool fixed_block_pool::try_add_chunk() noexcept {
   std::size_t bytes = 0;
@@ -111,12 +125,13 @@ bool fixed_block_pool::try_add_chunk() noexcept {
     return false;
   }
 
-  auto* new_chunk = static_cast<chunk*>(upstream_->try_allocate(sizeof(chunk), alignof(chunk)));
+  auto* new_chunk =
+      static_cast<chunk*>(detail::try_resource_allocate(*upstream_, sizeof(chunk), alignof(chunk)));
   if (new_chunk == nullptr) {
     return false;
   }
 
-  void* chunk_memory = upstream_->try_allocate(bytes, block_alignment_);
+  void* chunk_memory = detail::try_resource_allocate(*upstream_, bytes, block_alignment_);
   if (chunk_memory == nullptr) {
     upstream_->deallocate(new_chunk, sizeof(chunk), alignof(chunk));
     return false;

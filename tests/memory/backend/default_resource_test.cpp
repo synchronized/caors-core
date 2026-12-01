@@ -9,6 +9,7 @@ TEST_CASE("memory - default allocations use the fixed system resource", "[memory
   caors::memory::callback_memory_resource resource(&test_allocate, &test_deallocate, &state);
 
   CHECK(caors::get_default_memory_resource() == &caors::get_system_memory_resource());
+  CHECK(caors::get_default_memory_resource() == &caors::base::default_resource());
   CHECK(&caors::process_resource() == &caors::get_system_memory_resource());
   auto owned = caors::allocate_block(24, 32);
   CHECK(owned.resource() == caors::get_default_memory_resource());

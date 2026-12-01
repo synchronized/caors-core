@@ -17,7 +17,6 @@ namespace caors::memory::detail {
 [[noreturn]] void fail_bad_alloc();
 [[noreturn]] void fail_invalid_argument(const char* message);
 void validate_alignment_or_fail(std::size_t alignment);
-[[nodiscard]] bool needs_aligned_new(std::size_t alignment) noexcept;
 [[nodiscard]] bool try_checked_add(std::size_t lhs, std::size_t rhs, std::size_t& result) noexcept;
 [[nodiscard]] bool try_checked_multiply(std::size_t lhs, std::size_t rhs,
                                         std::size_t& result) noexcept;
@@ -30,7 +29,6 @@ void validate_alignment_or_fail(std::size_t alignment);
                                         std::uintptr_t& result) noexcept;
 void update_peak(std::atomic<std::size_t>& peak, std::size_t value) noexcept;
 void subtract_saturating(std::atomic<std::size_t>& value, std::size_t amount) noexcept;
-[[nodiscard]] memory_resource& system_resource_instance() noexcept;
 [[nodiscard]] memory_resource& resolve_resource(memory_resource* resource) noexcept;
 
 } // namespace caors::memory::detail

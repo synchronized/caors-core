@@ -68,8 +68,6 @@ meta / serialization / object
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
 - `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
 - `caors/memory/monotonic.h`：线性分配策略资源。
-- `caors/memory/pmr.h`：CAORS `memory_resource` 与标准 `std::pmr::memory_resource` 的双向
-  非拥有适配。
 - `caors/memory/stack.h`：支持嵌套标记和作用域回滚的线程局部临时资源。
 - `caors/memory/fixed_block_pool.h`：固定块池策略资源。
 - `caors/memory/size_class_pool.h`：面向中小型混合分配的分级块池策略资源。
@@ -83,7 +81,7 @@ meta / serialization / object
 
 ### memory_resource
 
-`memory_resource` 是所有内存资源的统一抽象，负责定义分配、释放和资源等价性判断接口。
+包含 `caors/base/memory_resource.h` 即可使用 `caors::memory_resource`。Base 在此将 `base::memory_resource` 定义为 `std::pmr::memory_resource` 的别名；根命名空间和旧的 `caors::memory::memory_resource` 共用该定义。CAORS 内存、Meta、对象、序列化和任务 API 可直接接收外部标准 PMR。
 
 调用者可以直接使用某个资源：
 
@@ -100,20 +98,13 @@ void* ptr = caors::allocate(128, 64, &resource);
 caors::deallocate(ptr, 128, 64, &resource);
 ```
 
-分配失败有两类入口：
+标准 PMR 的 `allocate(bytes, alignment)` 要求非零的二次幂对齐，分配失败可抛出异常。释放时传回原大小、原对齐和与分配方等价的资源。向外部 PMR 发出的零字节请求在释放时也传零。CAORS 的 `allocate()` 和 `allocate_block()` 全局入口在进入 PMR 前检查对齐。
 
-- `try_allocate()`：不抛异常，失败返回 `nullptr`。非法对齐、上游耗尽、后端返回空指针都会走这个路径。
-- `allocate()`：易用包装。启用异常时失败抛出异常；关闭异常时触发 fail-fast。
+固定块池、分级块池和调试资源提供专用尝试分配入口。`try_allocate_block()` 在对齐无效或标准资源抛出分配异常时返回空句柄。关闭异常的构建中，上游 PMR 的致命分配失败会终止进程。
 
-释放入口 `deallocate()` 保持 `noexcept`，调用方需要传回与分配时一致的大小和对齐。
+### 系统资源
 
-### system_memory_resource
-
-`system_memory_resource` 是当前内置系统后端。
-
-它使用 C++ `operator new` / `operator delete` 分配内存；当请求对齐大于 `caors::config::default_new_alignment` 时，使用对齐版本的 `operator new` / `operator delete`。
-
-这个资源适合作为默认后端，优点是没有额外依赖，跨平台行为稳定。
+`get_system_memory_resource()`、`*get_default_memory_resource()` 和 `process_resource()` 共享 Base 标签 0 的固定标准 PMR。需要显式选择标准库的原始系统资源时，可传入 `std::pmr::new_delete_resource()`。
 
 ### callback_memory_resource
 
@@ -216,48 +207,18 @@ allocator-aware 类型可以继续向内传播资源。
 
 CAORS 不会调用 `std::pmr::set_default_resource()`，避免库代码修改进程级全局状态。
 
-### 标准 PMR 适配
+### 标准 PMR 迁移
 
-`caors/memory/pmr.h` 提供两个可选的非拥有 view：
-
-- `pmr_resource_view`：把 CAORS `memory_resource` 暴露为 `std::pmr::memory_resource`；
-- `caors_resource_view`：把外部 `std::pmr::memory_resource` 暴露为 CAORS
-  `memory_resource`。
-
-标准 PMR 容器可以复用 CAORS tracking、monotonic、stack 等资源：
-
-```cpp
-caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-caors::pmr_resource_view pmr_view{tracking};
-
-std::pmr::vector<int> values{&pmr_view};
-values.push_back(42);
-```
-
-反方向也可以让 CAORS allocator 使用标准 PMR 资源：
+删除 `caors/memory/pmr.h` 的包含。原来传 `pmr_resource_view` 或 `caors_resource_view` 的位置直接传底层资源。宿主和传递资源指针的动态库须一起重编译。资源由调用方借用，必须活过容器及所有尚未释放的分配。
 
 ```cpp
 std::pmr::unsynchronized_pool_resource pool;
-caors::caors_resource_view caors_view{pool};
-
-caors::vector<int> values{caors::allocator<int>{&caors_view}};
-values.push_back(42);
+caors::tracking_resource tracked{&pool};
+std::pmr::vector<int> values{&tracked};
+auto block = caors::allocate_block(128, 64, &pool);
 ```
 
-两个 view 都不拥有底层资源。销毁顺序必须是：
-
-```text
-使用资源的容器和分配结果
-  -> 资源 view
-  -> 底层 memory_resource
-```
-
-适配器不增加同步，线程安全性继承底层资源。PMR 分配只有抛出式入口；开启异常时，
-`caors_resource_view::try_allocate()` 会捕获底层 PMR 分配异常并返回 `nullptr`。
-
-CAORS 的固定默认资源独立于标准库默认 PMR。PMR 类型属于原生 C++ ABI，
-不得通过 面向独立模块的稳定 C ABI 传递；插件卸载前必须销毁所有引用插件资源的 view、allocator、容器和
-分配结果。
+自定义资源直接派生自 `std::pmr::memory_resource`，覆盖 `do_allocate`、`do_deallocate` 和 `do_is_equal`。原来在 `do_try_allocate` 返回空指针的分支应改为报告分配失败，例如抛出 `std::bad_alloc`。按实例区分的资源在 `do_is_equal` 中比较地址。线程安全与跨线程释放能力取决于底层资源。
 
 ### memory::unique_ptr
 
@@ -356,7 +317,7 @@ caors::vector<caors::memory::memory_debug_record> records =
 
 当前已实现：
 
-- `system_memory_resource`
+- `base::default_resource()`
 - `callback_memory_resource`
 
 未来可能增加：
@@ -463,7 +424,7 @@ process、registry layer、scratch 与 result/user 四个域的统一统计口�
 - `tracking_resource`：记录分配次数、释放次数、累计字节数、当前使用字节数和峰值使用字节数。
 - `debug_tracking_resource`：记录存活分配、标签、调用位置、非法释放和释放参数不匹配。
 
-暂不默认提供同步包装器。`system_memory_resource`、jemalloc、mimalloc 这类后端应由后端自身负责线程安全和线程局部优化；对 strategy resource 强行套锁容易变成负优化。
+暂不默认提供同步包装器。默认系统资源、jemalloc、mimalloc 这类后端应由后端自身负责线程安全和线程局部优化；对 strategy resource 强行套锁容易变成负优化。
 
 示例组合：
 
@@ -472,7 +433,7 @@ caors::allocate()
   -> default_resource
   -> tracking_resource
   -> size_class_pool_resource
-  -> system_memory_resource
+  -> base::default_resource()
 ```
 
 ### debug_tracking_resource
@@ -536,7 +497,7 @@ runtime 并注入不同 registry resource。type/capability identity 与 `string
 - STL 适配：`allocator<T>`
 - 基础容器：`string` / `vector` / `hash_map` / `hash_set`
 - 对象入口：`make<T>()` / `destroy<T>()`
-- 系统后端：`system_memory_resource`
+- 系统后端：`get_system_memory_resource()`
 - 回调后端：`callback_memory_resource`
 - 统计包装：`tracking_resource`
 - 调试包装：`debug_tracking_resource`，支持存活记录、guard、分配/释放填充和违规回调
@@ -546,7 +507,7 @@ runtime 并注入不同 registry resource。type/capability identity 与 `string
 - 分级块策略：`size_class_pool_resource`
 - 固定默认资源入口：`get_default_memory_resource()`
 - 进程永久数据入口：`process_resource()`；`library_resource()` 仅作为兼容别名
-- 全局分配入口：`try_allocate()` / `allocate()` / `deallocate()`
+- 全局分配入口：`allocate()` / `deallocate()`
 - 基础对齐分配
 - 基础配置常量：`caors::config::default_new_alignment` / `caors::config::has_exceptions`
 

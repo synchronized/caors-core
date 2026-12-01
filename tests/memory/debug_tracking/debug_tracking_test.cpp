@@ -235,7 +235,7 @@ TEST_CASE("memory debug tracking - rejects guard layout overflow before upstream
   options.guard_size = std::numeric_limits<std::size_t>::max();
   caors::memory::debug_tracking_resource debug(&upstream, options);
 
-  CHECK(debug.try_allocate(16, 16) == nullptr);
+  CHECK(debug.try_allocate_debug(16, 16, nullptr) == nullptr);
   CHECK(state.allocate_count == 0);
   CHECK(debug.live_allocation_count() == 0);
 }

@@ -4,6 +4,7 @@
 #ifndef CAORS_META_VALUE_FWD_H_
 #define CAORS_META_VALUE_FWD_H_
 
+#include "caors/base/memory_resource.h"
 #include "caors/core/string_name.h"
 #include "caors/meta/type.h"
 #include "caors/meta/type_id.h"
@@ -24,12 +25,6 @@ struct tuple_ops;
 struct variant_ops;
 
 } // namespace caors::meta
-
-namespace caors::memory {
-
-class memory_resource;
-
-} // namespace caors::memory
 
 namespace caors::meta {
 

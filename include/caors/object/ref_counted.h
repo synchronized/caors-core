@@ -57,7 +57,8 @@ try_make_ref_control_block(memory_resource* object_resource, memory_resource* co
 
   memory_resource* resolved =
       control_resource != nullptr ? control_resource : get_default_memory_resource();
-  void* storage = resolved->try_allocate(sizeof(ref_control_block), alignof(ref_control_block));
+  void* storage = ::caors::memory::detail::try_resource_allocate(
+      *resolved, sizeof(ref_control_block), alignof(ref_control_block));
   if (storage == nullptr) {
     return nullptr;
   }

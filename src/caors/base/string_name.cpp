@@ -106,7 +106,7 @@ std::string_view string_name::view() const noexcept {
   return entry_ != nullptr ? std::string_view{entry_->text} : std::string_view{};
 }
 
-base::string string_name::string(std::pmr::memory_resource& resource) const {
+base::string string_name::string(memory_resource& resource) const {
   return base::string{view(), allocator<char>{resource}};
 }
 

@@ -156,7 +156,19 @@ void stack_resource::reset_statistics() noexcept {
   statistics_.peak_chunk_count = chunk_count;
 }
 
-void* stack_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
+void* stack_resource::do_allocate(std::size_t size, std::size_t alignment) {
+  void* ptr = try_allocate(size, alignment);
+  if (ptr == nullptr) {
+    detail::fail_bad_alloc();
+  }
+  return ptr;
+}
+
+void* stack_resource::try_allocate(std::size_t size, std::size_t alignment) noexcept {
+  if (!detail::is_power_of_two(alignment)) {
+    return nullptr;
+  }
+  size = detail::normalize_size(size);
   chunk* candidate = current_ != nullptr ? current_ : chunks_;
   for (; candidate != nullptr; candidate = candidate->next) {
     if (void* result = try_allocate_from(*candidate, size, alignment); result != nullptr) {
@@ -185,15 +197,18 @@ void* stack_resource::do_try_allocate(std::size_t size, std::size_t alignment) n
 
 void stack_resource::do_deallocate(void*, std::size_t, std::size_t) noexcept {}
 
-bool stack_resource::do_is_equal(const memory_resource&) const noexcept { return false; }
+bool stack_resource::do_is_equal(const memory_resource& other) const noexcept {
+  return this == &other;
+}
 
 bool stack_resource::try_add_chunk(std::size_t capacity, bool large) noexcept {
-  auto* added = static_cast<chunk*>(upstream_->try_allocate(sizeof(chunk), alignof(chunk)));
+  auto* added =
+      static_cast<chunk*>(detail::try_resource_allocate(*upstream_, sizeof(chunk), alignof(chunk)));
   if (added == nullptr) {
     return false;
   }
 
-  void* memory = upstream_->try_allocate(capacity, default_memory_alignment);
+  void* memory = detail::try_resource_allocate(*upstream_, capacity, default_memory_alignment);
   if (memory == nullptr) {
     upstream_->deallocate(added, sizeof(chunk), alignof(chunk));
     return false;

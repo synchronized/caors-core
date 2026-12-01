@@ -18,6 +18,10 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 
+#if __has_include(<caors/memory/pmr.h>)
+#error "标准 PMR 直接接入，不再安装双向适配头"
+#endif
+
 #if __has_include(<caors/core/locator.h>)
 #error "Foundation 安装包不再提供进程级服务定位器"
 #endif
@@ -56,7 +60,9 @@
 #include <array>
 #include <iostream>
 #include <memory>
+#include <memory_resource>
 #include <optional>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -64,7 +70,10 @@ namespace {
 
 template <typename R>
 concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };
-static_assert(!replaceable_default_resource<caors::memory_resource>);
+static_assert(!replaceable_default_resource<caors::memory::callback_memory_resource>);
+static_assert(std::is_same_v<caors::base::memory_resource, caors::memory_resource>);
+static_assert(std::is_same_v<caors::memory::memory_resource, std::pmr::memory_resource>);
+static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 struct consumer_record {
   int id = 0;
@@ -93,6 +102,20 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  std::array<std::byte, 512> storage;
+  std::pmr::monotonic_buffer_resource arena{storage.data(), storage.size()};
+  caors::tracking_resource allocations{&arena};
+  {
+    std::pmr::vector<int> values{&allocations};
+    values.push_back(42);
+    auto block = caors::allocate_block(32, 32, &arena);
+    if (block.resource() != &arena || values.back() != 42) {
+      return 1;
+    }
+  }
+  if (allocations.statistics().bytes_in_use != 0) {
+    return 1;
+  }
   static_assert(caors::base::steady_clock::is_steady);
   caors::base::sha256_hasher content;
   constexpr std::array payload{std::byte{'a'}, std::byte{'b'}, std::byte{'c'}};

@@ -7,6 +7,10 @@
 
 namespace pmr_probe {
 
+caors::memory_block make_resource_block(std::pmr::memory_resource& resource) {
+  return caors::allocate_block(320, 128, &resource);
+}
+
 caors::base::string_name intern_name(std::string_view text) {
   return caors::base::string_name::intern(text);
 }

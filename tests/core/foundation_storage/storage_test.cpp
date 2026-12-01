@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/pmr.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
@@ -68,10 +67,9 @@ static_assert(!std::has_virtual_destructor_v<second_base>);
 
 TEST_CASE("P04 - moving ownership retains adjusted base view and destroys the complete object") {
   caors::tracking_resource tracking;
-  caors::pmr_resource_view resource(tracking);
   int destructions = 0;
   {
-    auto first = owner::make<immovable>(resource, destructions);
+    auto first = owner::make<immovable>(tracking, destructions);
     auto* base = first.get();
     const void* complete = first.complete_address();
     REQUIRE(static_cast<const void*>(base) != complete);
@@ -80,7 +78,7 @@ TEST_CASE("P04 - moving ownership retains adjusted base view and destroys the co
     auto second = std::move(first);
     CHECK(first.get() == nullptr);
     CHECK(second.get() == base);
-    auto third = owner::make<immovable>(resource, destructions);
+    auto third = owner::make<immovable>(tracking, destructions);
     third = std::move(second);
     CHECK(second.get() == nullptr);
     REQUIRE(third.get() == base);
@@ -101,8 +99,7 @@ struct throwing_object : second_base {
 
 TEST_CASE("P04 - failed in-place construction releases the original allocation") {
   caors::tracking_resource tracking;
-  caors::pmr_resource_view resource(tracking);
-  REQUIRE_THROWS_AS(owner::make<throwing_object>(resource), std::runtime_error);
+  REQUIRE_THROWS_AS(owner::make<throwing_object>(tracking), std::runtime_error);
   CHECK(tracking.statistics().allocation_count == 1);
   CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);

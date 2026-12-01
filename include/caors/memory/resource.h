@@ -4,6 +4,7 @@
 #ifndef CAORS_MEMORY_RESOURCE_H_
 #define CAORS_MEMORY_RESOURCE_H_
 
+#include "caors/base/memory_resource.h"
 #include "caors/config.h"
 #include "caors/export.h"
 
@@ -19,31 +20,6 @@ namespace caors::memory {
 
 inline constexpr std::size_t default_memory_alignment = alignof(std::max_align_t);
 
-class CAORS_API memory_resource {
-public:
-  virtual ~memory_resource() = default;
-
-  [[nodiscard]] void* try_allocate(std::size_t size,
-                                   std::size_t alignment = default_memory_alignment) noexcept;
-  [[nodiscard]] void* allocate(std::size_t size, std::size_t alignment = default_memory_alignment);
-  void deallocate(void* ptr, std::size_t size,
-                  std::size_t alignment = default_memory_alignment) noexcept;
-
-  [[nodiscard]] bool is_equal(const memory_resource& other) const noexcept;
-
-private:
-  virtual void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept = 0;
-  virtual void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept = 0;
-  virtual bool do_is_equal(const memory_resource& other) const noexcept = 0;
-};
-
-class CAORS_API system_memory_resource final : public memory_resource {
-private:
-  void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept override;
-  void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept override;
-  bool do_is_equal(const memory_resource& other) const noexcept override;
-};
-
 class CAORS_API callback_memory_resource final : public memory_resource {
 public:
   using allocate_fn = void* (*)(std::size_t size, std::size_t alignment, void* user_data);
@@ -58,7 +34,7 @@ public:
   [[nodiscard]] void* user_data() const noexcept;
 
 private:
-  void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept override;
+  void* do_allocate(std::size_t size, std::size_t alignment) override;
   void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept override;
   bool do_is_equal(const memory_resource& other) const noexcept override;
 
@@ -115,11 +91,6 @@ private:
   memory_resource* resource_ = nullptr;
 };
 
-[[nodiscard]] CAORS_API bool operator==(const memory_resource& lhs,
-                                        const memory_resource& rhs) noexcept;
-[[nodiscard]] CAORS_API bool operator!=(const memory_resource& lhs,
-                                        const memory_resource& rhs) noexcept;
-
 [[nodiscard]] CAORS_API memory_resource& get_system_memory_resource() noexcept;
 /** @brief 旧资源接口的固定默认值，与 get_system_memory_resource() 指向同一实例。 */
 [[nodiscard]] CAORS_API memory_resource* get_default_memory_resource() noexcept;
@@ -132,9 +103,12 @@ private:
  */
 [[nodiscard]] CAORS_API memory_resource& library_resource() noexcept;
 
-[[nodiscard]] CAORS_API void* try_allocate(std::size_t size,
-                                           std::size_t alignment = default_memory_alignment,
-                                           memory_resource* resource = nullptr) noexcept;
+namespace detail {
+// 供明确返回空值的分配路径使用，调用方提供有效的 PMR 对齐。
+[[nodiscard]] CAORS_API void* try_resource_allocate(memory_resource& resource, std::size_t size,
+                                                    std::size_t alignment) noexcept;
+} // namespace detail
+
 [[nodiscard]] CAORS_API void* allocate(std::size_t size,
                                        std::size_t alignment = default_memory_alignment,
                                        memory_resource* resource = nullptr);
@@ -260,14 +234,11 @@ using memory::get_system_memory_resource;
 using memory::library_resource;
 using memory::make;
 using memory::memory_block;
-using memory::memory_resource;
 using memory::process_resource;
 using memory::operator!=;
 using memory::operator==;
 using memory::allocate;
 using memory::allocate_block;
-using memory::system_memory_resource;
-using memory::try_allocate;
 using memory::try_allocate_block;
 
 template <typename T> using allocator = memory::allocator<T>;

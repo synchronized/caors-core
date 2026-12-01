@@ -77,6 +77,7 @@ TEST_CASE("memory - fixed block pool reports block and chunk statistics", "[memo
   CHECK(statistics.peak_used_block_count == 3);
   CHECK(statistics.release_count == 1);
 
+#if CAORS_HAS_EXCEPTIONS
   caors::memory::callback_memory_resource failing_upstream{
       [](std::size_t, std::size_t, void*) -> void* { return nullptr; },
       [](void*, std::size_t, std::size_t, void*) {}};
@@ -84,6 +85,7 @@ TEST_CASE("memory - fixed block pool reports block and chunk statistics", "[memo
   CHECK(failing_pool.try_allocate(sizeof(int), alignof(int)) == nullptr);
   CHECK(failing_pool.statistics().allocation_failure_count == 1);
   CHECK(failing_pool.statistics().chunk_count == 0);
+#endif
 }
 
 TEST_CASE("memory - fixed block pool resets counters without changing current watermarks",

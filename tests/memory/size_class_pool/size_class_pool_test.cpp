@@ -108,6 +108,7 @@ TEST_CASE("memory - size class pool resets counters and keeps watermarks", "[mem
   pool.deallocate(ptr, 24, 8);
 }
 
+#if CAORS_HAS_EXCEPTIONS
 TEST_CASE("memory - size class pool reports upstream allocation failure", "[memory][size_class]") {
   caors::memory::callback_memory_resource failing{
       [](std::size_t, std::size_t, void*) -> void* { return nullptr; },
@@ -122,6 +123,7 @@ TEST_CASE("memory - size class pool reports upstream allocation failure", "[memo
   CHECK(pool.try_allocate(8192, 8) == nullptr);
   CHECK(pool.statistics().allocation_failure_count == 2);
 }
+#endif
 
 TEST_CASE("memory - size class pool grows multiple chunks", "[memory][size_class]") {
   caors::size_class_pool_options options{};

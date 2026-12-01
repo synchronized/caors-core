@@ -46,7 +46,7 @@ template <typename T> [[nodiscard]] vector<T> make_vector(memory_resource* resou
 /** @brief 使用指定标准 PMR 创建内联动态数组，默认使用 Base 固定资源。 */
 template <typename T, std::size_t InlineCapacity>
 [[nodiscard]] small_vector<T, InlineCapacity>
-make_small_vector(std::pmr::memory_resource& resource = base::default_resource()) {
+make_small_vector(base::memory_resource& resource = base::default_resource()) {
   return small_vector<T, InlineCapacity>(resource);
 }
 

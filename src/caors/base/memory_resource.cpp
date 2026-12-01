@@ -203,11 +203,11 @@ memory_tag register_memory_tag(std::string_view name) {
   return memory_tag{caors::detail::process_lifetime_instance<tag_registry>().intern(name)};
 }
 
-std::pmr::memory_resource& default_resource() noexcept {
+memory_resource& default_resource() noexcept {
   return caors::detail::process_lifetime_instance<tagged_resource>();
 }
 
-std::pmr::memory_resource& resource(memory_tag tag) { return tag_resource(tag); }
+memory_resource& resource(memory_tag tag) { return tag_resource(tag); }
 
 memory_tag_statistics statistics(memory_tag tag) { return tag_resource(tag).statistics(); }
 

@@ -59,7 +59,19 @@ void monotonic_resource::reset() noexcept {
   ++statistics_.reset_count;
 }
 
-void* monotonic_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
+void* monotonic_resource::do_allocate(std::size_t size, std::size_t alignment) {
+  void* ptr = try_allocate(size, alignment);
+  if (ptr == nullptr) {
+    detail::fail_bad_alloc();
+  }
+  return ptr;
+}
+
+void* monotonic_resource::try_allocate(std::size_t size, std::size_t alignment) noexcept {
+  if (!detail::is_power_of_two(alignment)) {
+    return nullptr;
+  }
+  size = detail::normalize_size(size);
   const auto allocate_from_chunks = [this, size, alignment]() noexcept -> void* {
     for (chunk* current = chunks_; current != nullptr; current = current->next) {
       const auto base = reinterpret_cast<std::uintptr_t>(current->memory);
@@ -117,15 +129,18 @@ void* monotonic_resource::do_try_allocate(std::size_t size, std::size_t alignmen
 
 void monotonic_resource::do_deallocate(void*, std::size_t, std::size_t) noexcept {}
 
-bool monotonic_resource::do_is_equal(const memory_resource&) const noexcept { return false; }
+bool monotonic_resource::do_is_equal(const memory_resource& other) const noexcept {
+  return this == &other;
+}
 
 bool monotonic_resource::try_add_chunk(std::size_t capacity) noexcept {
-  auto* new_chunk = static_cast<chunk*>(upstream_->try_allocate(sizeof(chunk), alignof(chunk)));
+  auto* new_chunk =
+      static_cast<chunk*>(detail::try_resource_allocate(*upstream_, sizeof(chunk), alignof(chunk)));
   if (new_chunk == nullptr) {
     return false;
   }
 
-  void* memory = upstream_->try_allocate(capacity, default_memory_alignment);
+  void* memory = detail::try_resource_allocate(*upstream_, capacity, default_memory_alignment);
   if (memory == nullptr) {
     upstream_->deallocate(new_chunk, sizeof(chunk), alignof(chunk));
     return false;

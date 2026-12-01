@@ -26,7 +26,7 @@ public:
   /** @brief 使用共享 Runtime 的固定默认资源。 */
   allocator() noexcept : allocator(default_resource()) {}
   /** @brief 借用调用方指定的资源。 */
-  explicit allocator(std::pmr::memory_resource& resource) noexcept : resource_(&resource) {}
+  explicit allocator(memory_resource& resource) noexcept : resource_(&resource) {}
   /** @brief 转换元素类型时保留原资源。 */
   template <typename U>
   allocator(const allocator<U>& other) noexcept : resource_(other.resource()) {}
@@ -49,7 +49,7 @@ public:
   /** @brief 返回独立复制容器时使用的分配器。 */
   [[nodiscard]] allocator select_on_container_copy_construction() const noexcept { return {}; }
   /** @brief 返回借用的非空资源。 */
-  [[nodiscard]] std::pmr::memory_resource* resource() const noexcept { return resource_; }
+  [[nodiscard]] memory_resource* resource() const noexcept { return resource_; }
 
   /** @brief 判断两个分配器是否可相互归还存储。 */
   template <typename U> bool operator==(const allocator<U>& other) const noexcept {
@@ -57,7 +57,7 @@ public:
   }
 
 private:
-  std::pmr::memory_resource* resource_;
+  memory_resource* resource_;
 };
 
 } // namespace caors::base

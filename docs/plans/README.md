@@ -142,8 +142,7 @@
   工作区与用户结果内存的统一生命周期域计划。
 - [scoped-temporary-memory.md](scoped-temporary-memory.md)：支持嵌套 checkpoint/rewind 的
   线程局部临时资源，以及 serialization 双资源接入计划。
-- [pmr-resource-adapters.md](pmr-resource-adapters.md)：CAORS 与标准 PMR 资源的双向
-  非拥有适配、失败语义和生命周期边界计划。
+- [PMR 适配器历史计划](pmr-resource-adapters.md) 已由标准 PMR 的直接接入取代。现行用法见[内存参考](../reference/memory.md#标准-pmr-迁移)。
 - [memory-debug-guards.md](memory-debug-guards.md)：显式调试资源的前后越界检测、分配/释放填充和
   违规报告计划。
 - [size-class-pool.md](size-class-pool.md)：面向中小型混合分配的非线程安全分级块池、上游回退和

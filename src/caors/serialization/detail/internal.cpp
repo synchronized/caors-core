@@ -290,8 +290,8 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
       return {errc::invalid_argument};
     }
 
-    void* context_storage = resource->try_allocate(sizeof(polymorphic_destroy_context),
-                                                   alignof(polymorphic_destroy_context));
+    void* context_storage = ::caors::memory::detail::try_resource_allocate(
+        *resource, sizeof(polymorphic_destroy_context), alignof(polymorphic_destroy_context));
     if (context_storage == nullptr) {
       return {errc::unsupported};
     }
@@ -363,8 +363,8 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
       return {errc::invalid_argument};
     }
 
-    void* context_storage = resource->try_allocate(sizeof(polymorphic_destroy_context),
-                                                   alignof(polymorphic_destroy_context));
+    void* context_storage = ::caors::memory::detail::try_resource_allocate(
+        *resource, sizeof(polymorphic_destroy_context), alignof(polymorphic_destroy_context));
     if (context_storage == nullptr) {
       return {errc::unsupported};
     }

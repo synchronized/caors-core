@@ -44,11 +44,14 @@ public:
   void reset_statistics() noexcept;
   void release() noexcept;
 
+  /** @brief 尝试从池分配，容量不足或对齐无效时返回空。 */
+  [[nodiscard]] void* try_allocate(std::size_t size, std::size_t alignment) noexcept;
+
 private:
   struct chunk;
   struct free_block;
 
-  void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept override;
+  void* do_allocate(std::size_t size, std::size_t alignment) override;
   void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept override;
   bool do_is_equal(const memory_resource& other) const noexcept override;
 

@@ -3,6 +3,7 @@
 
 #include "caors/memory/resource.h"
 
+#include "caors/base/memory_resource.h"
 #include "caors/config.h"
 #include "detail/internal.h"
 
@@ -10,56 +11,17 @@
 
 namespace caors::memory {
 
-void* memory_resource::try_allocate(std::size_t size, std::size_t alignment) noexcept {
-  if (!detail::is_power_of_two(alignment)) {
+void* detail::try_resource_allocate(memory_resource& resource, std::size_t size,
+                                    std::size_t alignment) noexcept {
+#if CAORS_HAS_EXCEPTIONS
+  try {
+    return resource.allocate(size, alignment);
+  } catch (...) {
     return nullptr;
   }
-
-  return do_try_allocate(detail::normalize_size(size), alignment);
-}
-
-void* memory_resource::allocate(std::size_t size, std::size_t alignment) {
-  detail::validate_alignment_or_fail(alignment);
-
-  void* ptr = do_try_allocate(detail::normalize_size(size), alignment);
-  if (ptr == nullptr) {
-    detail::fail_bad_alloc();
-  }
-
-  return ptr;
-}
-
-void memory_resource::deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept {
-  if (ptr == nullptr) {
-    return;
-  }
-
-  do_deallocate(ptr, detail::normalize_size(size), alignment);
-}
-
-bool memory_resource::is_equal(const memory_resource& other) const noexcept {
-  return this == &other || do_is_equal(other);
-}
-
-void* system_memory_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
-  if (detail::needs_aligned_new(alignment)) {
-    return ::operator new(size, std::align_val_t{alignment}, std::nothrow);
-  }
-
-  return ::operator new(size, std::nothrow);
-}
-
-void system_memory_resource::do_deallocate(void* ptr, std::size_t, std::size_t alignment) noexcept {
-  if (detail::needs_aligned_new(alignment)) {
-    ::operator delete(ptr, std::align_val_t{alignment});
-    return;
-  }
-
-  ::operator delete(ptr);
-}
-
-bool system_memory_resource::do_is_equal(const memory_resource& other) const noexcept {
-  return dynamic_cast<const system_memory_resource*>(&other) != nullptr;
+#else
+  return resource.allocate(size, alignment);
+#endif
 }
 
 callback_memory_resource::callback_memory_resource(allocate_fn allocate_fn,
@@ -81,21 +43,17 @@ callback_memory_resource::deallocate_callback() const noexcept {
 
 void* callback_memory_resource::user_data() const noexcept { return user_data_; }
 
-void* callback_memory_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
-#if CAORS_HAS_EXCEPTIONS
-  try {
-    return allocate_fn_(size, alignment, user_data_);
-  } catch (...) {
-    return nullptr;
+void* callback_memory_resource::do_allocate(std::size_t size, std::size_t alignment) {
+  void* ptr = allocate_fn_(detail::normalize_size(size), alignment, user_data_);
+  if (ptr == nullptr) {
+    detail::fail_bad_alloc();
   }
-#else
-  return allocate_fn_(size, alignment, user_data_);
-#endif
+  return ptr;
 }
 
 void callback_memory_resource::do_deallocate(void* ptr, std::size_t size,
                                              std::size_t alignment) noexcept {
-  deallocate_fn_(ptr, size, alignment, user_data_);
+  deallocate_fn_(ptr, detail::normalize_size(size), alignment, user_data_);
 }
 
 bool callback_memory_resource::do_is_equal(const memory_resource& other) const noexcept {
@@ -148,17 +106,7 @@ void memory_block::reset() noexcept {
   resource_ = nullptr;
 }
 
-bool operator==(const memory_resource& lhs, const memory_resource& rhs) noexcept {
-  return lhs.is_equal(rhs);
-}
-
-bool operator!=(const memory_resource& lhs, const memory_resource& rhs) noexcept {
-  return !(lhs == rhs);
-}
-
-memory_resource& get_system_memory_resource() noexcept {
-  return detail::system_resource_instance();
-}
+memory_resource& get_system_memory_resource() noexcept { return base::default_resource(); }
 
 memory_resource* get_default_memory_resource() noexcept {
   return &get_system_memory_resource();
@@ -168,17 +116,16 @@ memory_resource& process_resource() noexcept { return get_system_memory_resource
 
 memory_resource& library_resource() noexcept { return process_resource(); }
 
-void* try_allocate(std::size_t size, std::size_t alignment, memory_resource* resource) noexcept {
-  return detail::resolve_resource(resource).try_allocate(size, alignment);
-}
-
 void* allocate(std::size_t size, std::size_t alignment, memory_resource* resource) {
+  detail::validate_alignment_or_fail(alignment);
   return detail::resolve_resource(resource).allocate(size, alignment);
 }
 
 void deallocate(void* ptr, std::size_t size, std::size_t alignment,
                 memory_resource* resource) noexcept {
-  detail::resolve_resource(resource).deallocate(ptr, size, alignment);
+  if (ptr != nullptr) {
+    detail::resolve_resource(resource).deallocate(ptr, size, alignment);
+  }
 }
 
 memory_block try_allocate_block(std::size_t size, std::size_t alignment,
@@ -188,7 +135,7 @@ memory_block try_allocate_block(std::size_t size, std::size_t alignment,
   }
 
   memory_resource& resolved = detail::resolve_resource(resource);
-  void* ptr = resolved.try_allocate(size, alignment);
+  void* ptr = detail::try_resource_allocate(resolved, size, alignment);
   return ptr != nullptr ? memory_block{ptr, size, alignment, &resolved} : memory_block{};
 }
 

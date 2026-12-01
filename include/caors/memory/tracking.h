@@ -29,7 +29,7 @@ public:
   void reset_statistics() noexcept;
 
 private:
-  void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept override;
+  void* do_allocate(std::size_t size, std::size_t alignment) override;
   void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept override;
   bool do_is_equal(const memory_resource& other) const noexcept override;
 

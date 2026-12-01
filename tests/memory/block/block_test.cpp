@@ -103,6 +103,7 @@ TEST_CASE("memory - move assignment releases each block through its owner", "[me
 #include "memory_block_test_support.h"
 
 using namespace caors::tests::memory_block;
+#if CAORS_HAS_EXCEPTIONS
 TEST_CASE("memory - try allocate block returns empty on failure", "[memory]") {
   callback_memory_state state;
   caors::memory::callback_memory_resource resource(&test_failed_allocate, &test_deallocate, &state);
@@ -116,3 +117,4 @@ TEST_CASE("memory - try allocate block returns empty on failure", "[memory]") {
   CHECK(state.allocate_count == 1);
   CHECK(state.deallocate_count == 0);
 }
+#endif

@@ -150,7 +150,8 @@ endforeach()
 add_test(NAME caors.config.fatal
   COMMAND "${CMAKE_COMMAND}" "-DPROBE=$<TARGET_FILE:caors_config_test>"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/config/check-fatal.cmake")
+add_test(NAME caors.memory.backend.pmr_failure COMMAND caors_memory_backend_test "[.pmr-oom]")
 if(WIN32 AND CAORS_BUILD_SHARED)
-  set_tests_properties(caors.config.fatal PROPERTIES
+  set_tests_properties(caors.config.fatal caors.memory.backend.pmr_failure PROPERTIES
     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
 endif()

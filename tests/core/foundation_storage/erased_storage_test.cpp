@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/pmr.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
@@ -122,10 +121,9 @@ struct heap_only {
 
 TEST_CASE("P04 - inline relocation changes address and heap transfer retains it") {
   caors::tracking_resource tracking;
-  caors::pmr_resource_view resource(tracking);
   int destroyed = 0;
   {
-    storage_probe source(resource);
+    storage_probe source(tracking);
     source.emplace<int>(17);
     const void* original = source.data();
     storage_probe destination(std::move(source));
@@ -162,12 +160,11 @@ struct alignas(64) throwing_copy {
 
 TEST_CASE("P04 - failed explicit clone preserves source and destination") {
   caors::tracking_resource tracking;
-  caors::pmr_resource_view resource(tracking);
   {
     bool fail = true;
-    storage_probe source(resource);
+    storage_probe source(tracking);
     source.emplace<throwing_copy>(fail);
-    storage_probe destination(resource);
+    storage_probe destination(tracking);
     destination.emplace<int>(31);
     const void* original = source.data();
     const auto before = tracking.statistics();

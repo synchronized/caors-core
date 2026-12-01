@@ -4,9 +4,7 @@
 #ifndef CAORS_TRAITS_WRAPPER_H_
 #define CAORS_TRAITS_WRAPPER_H_
 
-namespace caors::memory {
-class memory_resource;
-} // namespace caors::memory
+#include "caors/base/memory_resource.h"
 
 namespace caors::traits {
 

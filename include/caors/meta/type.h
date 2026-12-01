@@ -4,6 +4,7 @@
 #ifndef CAORS_META_TYPE_H_
 #define CAORS_META_TYPE_H_
 
+#include "caors/base/memory_resource.h"
 #include "caors/core/string_name.h"
 #include "caors/export.h"
 #include "caors/meta/capability.h"
@@ -19,10 +20,6 @@
 #include <span>
 #include <string_view>
 #include <type_traits>
-
-namespace caors::memory {
-class memory_resource;
-} // namespace caors::memory
 
 namespace caors::meta {
 

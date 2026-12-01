@@ -206,8 +206,8 @@ void* debug_tracking_resource::allocate_debug(std::size_t size, const char* labe
   return allocate_debug(size, default_memory_alignment, label, location);
 }
 
-void* debug_tracking_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
-  return try_allocate_recorded(size, alignment, nullptr, std::source_location{});
+void* debug_tracking_resource::do_allocate(std::size_t size, std::size_t alignment) {
+  return allocate_debug(size, alignment, nullptr, std::source_location{});
 }
 
 void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
@@ -297,7 +297,9 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
   }
 }
 
-bool debug_tracking_resource::do_is_equal(const memory_resource&) const noexcept { return false; }
+bool debug_tracking_resource::do_is_equal(const memory_resource& other) const noexcept {
+  return this == &other;
+}
 
 void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size_t alignment,
                                                      const char* label,
@@ -315,7 +317,7 @@ void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size
   debug_allocation_layout layout;
   layout.raw_size = raw_size;
   layout.raw_alignment = alignment;
-  layout.raw_ptr = state_->upstream->try_allocate(raw_size, alignment);
+  layout.raw_ptr = detail::try_resource_allocate(*state_->upstream, raw_size, alignment);
   if (layout.raw_ptr == nullptr ||
       !try_compute_user_pointer(layout.raw_ptr, state_->options.guard_size, alignment,
                                 layout.user_ptr)) {

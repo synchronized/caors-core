@@ -3,7 +3,6 @@
 
 #include "caors/base/containers.h"
 #include "caors/core/containers.h"
-#include "caors/memory/pmr.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
@@ -116,8 +115,7 @@ static_assert(caors::core::small_vector<int, 0>::inline_capacity() == 0);
 static_assert(caors::core::small_vector<int, 4>::inline_capacity() == 4);
 
 TEST_CASE("core small vector - empty container uses inline storage", "[core][small_vector]") {
-  caors::tracking_resource counter{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view tracking{counter};
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
   caors::core::small_vector<int, 4> values(tracking);
 
   CHECK(values.empty());
@@ -128,7 +126,7 @@ TEST_CASE("core small vector - empty container uses inline storage", "[core][sma
   CHECK(values.uses_inline_storage());
   CHECK(values.resource() == &tracking);
   CHECK(values.get_allocator().resource() == &tracking);
-  CHECK(counter.statistics().allocation_count == 0);
+  CHECK(tracking.statistics().allocation_count == 0);
 }
 
 TEST_CASE("core small vector - zero inline capacity is valid", "[core][small_vector]") {
@@ -150,8 +148,7 @@ TEST_CASE("core small vector - factory binds the requested resource", "[core][sm
 }
 
 TEST_CASE("core small vector - stays inline until capacity is exceeded", "[core][small_vector]") {
-  caors::tracking_resource counter{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view tracking{counter};
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
 
   {
     caors::small_vector<int, 4> values(tracking);
@@ -163,7 +160,7 @@ TEST_CASE("core small vector - stays inline until capacity is exceeded", "[core]
     CHECK(values.size() == 4);
     CHECK(values.capacity() == 4);
     CHECK(values.uses_inline_storage());
-    CHECK(counter.statistics().allocation_count == 0);
+    CHECK(tracking.statistics().allocation_count == 0);
 
     values.push_back(5);
 
@@ -171,18 +168,17 @@ TEST_CASE("core small vector - stays inline until capacity is exceeded", "[core]
     CHECK(values.capacity() >= 5);
     CHECK_FALSE(values.uses_inline_storage());
     CHECK(std::ranges::equal(values, std::initializer_list<int>{1, 2, 3, 4, 5}));
-    CHECK(counter.statistics().allocation_count == 1);
+    CHECK(tracking.statistics().allocation_count == 1);
   }
 
-  const auto statistics = counter.statistics();
+  const auto statistics = tracking.statistics();
   CHECK(statistics.deallocation_count == statistics.allocation_count);
   CHECK(statistics.bytes_in_use == 0);
 }
 
 TEST_CASE("core small vector - zero inline capacity grows from the resource",
           "[core][small_vector]") {
-  caors::tracking_resource counter{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view tracking{counter};
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
   caors::small_vector<int, 0> values(tracking);
 
   values.emplace_back(42);
@@ -190,13 +186,12 @@ TEST_CASE("core small vector - zero inline capacity grows from the resource",
   REQUIRE(values.size() == 1);
   CHECK(values.front() == 42);
   CHECK_FALSE(values.uses_inline_storage());
-  CHECK(counter.statistics().allocation_count == 1);
+  CHECK(tracking.statistics().allocation_count == 1);
 }
 
 TEST_CASE("core small vector - reserve relocates live elements", "[core][small_vector]") {
   lifetime_value::reset();
-  caors::tracking_resource counter{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view tracking{counter};
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
 
   {
     caors::small_vector<lifetime_value, 2> values(tracking);
@@ -214,7 +209,7 @@ TEST_CASE("core small vector - reserve relocates live elements", "[core][small_v
   }
 
   CHECK(lifetime_value::alive == 0);
-  CHECK(counter.statistics().bytes_in_use == 0);
+  CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
 TEST_CASE("core small vector - clear pop and resize balance lifetimes", "[core][small_vector]") {
@@ -293,8 +288,7 @@ TEST_CASE("core small vector - nested small vectors inherit the outer resource",
 
 TEST_CASE("core small vector - inline storage preserves element alignment",
           "[core][small_vector]") {
-  caors::tracking_resource counter{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view tracking{counter};
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
   caors::core::small_vector<over_aligned_value, 2> values(tracking);
   const auto inline_address = reinterpret_cast<std::uintptr_t>(values.data());
 
@@ -306,7 +300,7 @@ TEST_CASE("core small vector - inline storage preserves element alignment",
 
   CHECK(dynamic_address % alignof(over_aligned_value) == 0);
   CHECK_FALSE(values.uses_inline_storage());
-  CHECK(counter.statistics().allocation_count == 1);
+  CHECK(tracking.statistics().allocation_count == 1);
 }
 
 TEST_CASE("small vector - default construction uses the fixed Base resource",
@@ -526,8 +520,7 @@ TEST_CASE("core small vector - at reports an empty range", "[core][small_vector]
 
 TEST_CASE("core small vector - failed relocation keeps the original inline state",
           "[core][small_vector]") {
-  caors::tracking_resource counter{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view tracking{counter};
+  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
   caors::small_vector<throwing_copy_value, 2> values(tracking);
   values.emplace_back(3);
   values.emplace_back(5);
@@ -541,7 +534,7 @@ TEST_CASE("core small vector - failed relocation keeps the original inline state
   CHECK(values.uses_inline_storage());
   CHECK(values[0].value == 3);
   CHECK(values[1].value == 5);
-  const auto statistics = counter.statistics();
+  const auto statistics = tracking.statistics();
   CHECK(statistics.allocation_count == 1);
   CHECK(statistics.deallocation_count == 1);
   CHECK(statistics.bytes_in_use == 0);

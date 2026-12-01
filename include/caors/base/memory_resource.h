@@ -13,6 +13,9 @@
 
 namespace caors::base {
 
+/** @brief CAORS 资源接口，与标准 PMR 是同一类型。资源由调用方管理寿命。 */
+using memory_resource = std::pmr::memory_resource;
+
 /** @brief 单一 Runtime 内的分配用途标识。默认构造表示通用堆标签 0。 */
 class memory_tag {
 public:
@@ -39,14 +42,22 @@ struct memory_tag_statistics {
 [[nodiscard]] CAORS_API memory_tag register_memory_tag(std::string_view name);
 
 /** @brief 获取给定标签的进程寿命 PMR。相同 Runtime 的标签资源可按原大小和对齐相互释放。 */
-[[nodiscard]] CAORS_API std::pmr::memory_resource& resource(memory_tag tag);
+[[nodiscard]] CAORS_API memory_resource& resource(memory_tag tag);
 
 /** @brief 读取原始分配标签的载荷及计数；经其他标签释放仍计入原标签。 */
 [[nodiscard]] CAORS_API memory_tag_statistics statistics(memory_tag tag);
 
 /** @brief 返回共享 Runtime 的固定默认 PMR 资源。支持并发分配，地址在 Runtime 存活期间稳定。 */
-[[nodiscard]] CAORS_API std::pmr::memory_resource& default_resource() noexcept;
+[[nodiscard]] CAORS_API memory_resource& default_resource() noexcept;
 
 } // namespace caors::base
+
+namespace caors {
+using base::memory_resource;
+} // namespace caors
+
+namespace caors::memory {
+using base::memory_resource;
+} // namespace caors::memory
 
 #endif
