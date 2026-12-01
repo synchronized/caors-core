@@ -44,6 +44,12 @@ Windows x64，`windows-msvc-debug`。通过 `scripts/msvc.ps1 -Action configure`
 
 `windows-msvc-debug` 成功编译链接 Runtime、`caors_meta_value_test`、`caors_serialization_value_test` 和 `caors_serialization_core_test`。新用例覆盖扩容与插入后的下标重定位、清空后重新可用、只读元素的 span 和只读自定义模型。尚未执行运行断言。
 
+## 位置序列的采集与恢复
+
+本机 `windows-msvc-debug` 编译链接 Runtime、`caors_serialization_value_test`、`caors_serialization_core_test`、`caors_core_value_test` 和 `caors_meta_value_test`。新增夹具覆盖移动元素的工厂绑定、固定长度、错误下标、字段 setter、目标资源保留以及排除借用序列。编译链接通过，错误路径、容器安装和资源归属仍待运行验证。
+
+随后执行 `scripts/msvc.ps1 -Action build -Preset windows-msvc-debug -Jobs 5` 对全部默认目标做增量编译链接。首次止于两个 MessagePack 旧夹具调用已移除的字节缓冲接口。改为借用截短视图及扩容补零后，同一命令退出码为 0。构建覆盖示例、公共头自包含、测试程序及跨 DLL 目标；本批未执行 CTest、基准或远端工作流。
+
 ## 待验范围
 
-按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。容器恢复仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。
+按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。身份序列、映射和集合等容器的冻结计划仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。

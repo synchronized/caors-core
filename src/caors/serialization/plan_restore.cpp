@@ -65,6 +65,12 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return failure(errc::unsupported);
   if (operation != plan_operation::capture && node.scalar && !scalar_writable(node.native))
     return failure(errc::unsupported);
+  if (node.sequence) {
+    if (operation != plan_operation::capture && !node.sequence->replace_elements)
+      return failure(errc::unsupported);
+    return qualify(plans, node.element_node, seen, depth + 1,
+                   operation == plan_operation::capture ? operation : plan_operation::construct);
+  }
   for (const auto& field : node.fields) {
     const auto& child = plans.nodes[field.child];
     const auto* storage = child.native.get_raw_ops<meta::value_storage_ops>();
@@ -75,8 +81,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
-          (child.scalar ? !can_construct(child.native)
-                        : field.binding.can_borrow() && !storage->ops.clone))
+          ((child.scalar || child.sequence) ? !can_construct(child.native)
+                                            : field.binding.can_borrow() && !storage->ops.clone))
         return at_field(plan_error{errc::unsupported}, field.name);
     }
     auto checked = qualify(plans, field.child, seen, depth + 1, child_operation);
@@ -175,6 +181,24 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
       return failure(cause);
     return {};
   }
+  if (node.sequence) {
+    const auto* seq = input.as_sequence();
+    if (!seq || seq->mode != core::sequence_mode::positional)
+      return failure(errc::invalid_type);
+    const auto count = seq->elements.size();
+    if (node.sequence->fixed_size != meta::dynamic_sequence_size &&
+        count != node.sequence->fixed_size)
+      return failure(errc::invalid_argument);
+    if (count > options.max_container_items || count > remaining)
+      return failure(std::make_error_code(std::errc::value_too_large));
+    for (std::size_t i = 0; i < count; ++i) {
+      auto checked = preflight(plans, node.element_node, seq->elements[i].content, options,
+                               depth + 1, remaining, true);
+      if (!checked)
+        return detail::at_index(std::move(checked).error(), i);
+    }
+    return {};
+  }
   const auto* record = input.as_record();
   if (!record || record->type != node.guid)
     return failure(errc::invalid_type);
@@ -205,6 +229,10 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   return {};
 }
 
+result<meta::any, plan_error> construct_node(const plan_set_data& data, std::size_t index,
+                                             const core::value& input,
+                                             const execution_options& options);
+
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
                const core::value& input, const execution_options& options,
                bool after_constructor = false) {
@@ -214,6 +242,24 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   if (node.scalar) {
     if (auto cause = scalar_value(node, input, target.mutable_data(), options))
       return failure(cause);
+    return {};
+  }
+  if (node.sequence) {
+    const auto& items = input.as_sequence()->elements;
+    base::vector<meta::any> candidates{base::allocator<meta::any>{options.scratch_resource}};
+    base::vector<void*> addresses{base::allocator<void*>{options.scratch_resource}};
+    // 内联 Any 在搬迁时地址会改变，先固定暂存数组，再收集指针。
+    candidates.reserve(items.size());
+    addresses.reserve(items.size());
+    for (std::size_t i = 0; i < items.size(); ++i) {
+      auto built = construct_node(plans, node.element_node, items[i].content, options);
+      if (!built)
+        return detail::at_index(std::move(built).error(), i);
+      candidates.push_back(std::move(*built));
+      addresses.push_back(candidates.back().mutable_data());
+    }
+    if (!node.sequence->replace_elements(target.mutable_data(), addresses))
+      return failure(errc::invalid_field);
     return {};
   }
   const auto& fields = input.as_record()->fields;
@@ -232,9 +278,9 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       child = field.binding.borrow_mutable(target);
     } else {
       candidate =
-          plans.nodes[field.child].scalar
-              ? meta::any::default_construct(field.binding.value_type(), options.scratch_resource)
-              : field.binding.read(target, options.scratch_resource);
+          (plans.nodes[field.child].scalar || plans.nodes[field.child].sequence)
+              ? meta::any::default_construct(field.binding.value_type(), options.result_resource)
+              : field.binding.read(target, options.result_resource);
       child = candidate.ref();
     }
     auto restored = restore(plans, field.child, child, value, options);

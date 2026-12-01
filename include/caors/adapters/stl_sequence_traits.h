@@ -125,6 +125,27 @@ template <typename ForwardList> void trim_forward_list(ForwardList& values, std:
 /** @brief `std::vector` / `caors::vector` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::vector<T, Allocator>> {
   static constexpr bool is_sequence = true;
+  static constexpr bool owns_elements = true;
+  // vector<bool> 返回代理，本适配仅覆盖可借用真实元素的向量。
+  static constexpr bool complete_coverage = !std::is_same_v<T, bool>;
+
+  static bool replace_elements(std::vector<T, Allocator>& dest, std::span<void* const> sources)
+    requires(complete_coverage &&
+             (std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>))
+  {
+    std::vector<T, Allocator> candidate(dest.get_allocator());
+    candidate.reserve(sources.size());
+    for (void* source : sources) {
+      if constexpr (std::is_move_constructible_v<T>)
+        candidate.emplace_back(std::move(*static_cast<T*>(source)));
+      else
+        candidate.emplace_back(*static_cast<const T*>(source));
+    }
+    // 候选与目标从同一个 allocator 构造，可安全交换缓冲区。
+    dest.swap(candidate);
+    return true;
+  }
+
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
@@ -141,12 +162,18 @@ template <typename T, typename Allocator> struct sequence_traits<std::vector<T, 
 
   [[nodiscard]] static const element_type* element(const std::vector<T, Allocator>& values,
                                                    std::size_t index) noexcept {
-    return index < values.size() ? &values[index] : nullptr;
+    if constexpr (std::is_same_v<T, bool>)
+      return nullptr;
+    else
+      return index < values.size() ? &values[index] : nullptr;
   }
 
   [[nodiscard]] static element_type* mutable_element(std::vector<T, Allocator>& values,
                                                      std::size_t index) noexcept {
-    return index < values.size() ? &values[index] : nullptr;
+    if constexpr (std::is_same_v<T, bool>)
+      return nullptr;
+    else
+      return index < values.size() ? &values[index] : nullptr;
   }
 
   static void clear(std::vector<T, Allocator>& values) { values.clear(); }
@@ -178,6 +205,23 @@ template <typename T, typename Allocator> struct sequence_traits<std::vector<T, 
 /** @brief `std::array` 的固定长度顺序容器反射适配。 */
 template <typename T, std::size_t Size> struct sequence_traits<std::array<T, Size>> {
   static constexpr bool is_sequence = true;
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+
+  static bool replace_elements(std::array<T, Size>& dest, std::span<void* const> sources)
+    requires(std::is_move_assignable_v<T> || std::is_copy_assignable_v<T>)
+  {
+    if (sources.size() != Size)
+      return false;
+    for (std::size_t i = 0; i < Size; ++i) {
+      if constexpr (std::is_move_assignable_v<T>)
+        dest[i] = std::move(*static_cast<T*>(sources[i]));
+      else
+        dest[i] = *static_cast<const T*>(sources[i]);
+    }
+    return true;
+  }
+
   static constexpr std::size_t fixed_size = Size;
   using element_type = std::remove_cv_t<T>;
 
@@ -196,7 +240,10 @@ template <typename T, std::size_t Size> struct sequence_traits<std::array<T, Siz
 
   [[nodiscard]] static element_type* mutable_element(std::array<T, Size>& values,
                                                      std::size_t index) noexcept {
-    return index < Size ? &values[index] : nullptr;
+    if constexpr (std::is_const_v<T>)
+      return nullptr;
+    else
+      return index < Size ? &values[index] : nullptr;
   }
 
   static void clear(std::array<T, Size>&) noexcept {}

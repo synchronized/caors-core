@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <limits>
+#include <span>
 
 namespace caors::meta {
 
@@ -55,6 +56,10 @@ struct sequence_ops {
   bool read_in_place = false;
   get_value_type_fn get_value_type = nullptr;
   std::size_t fixed_size = dynamic_sequence_size;
+  bool owns_elements = false;
+  bool complete_coverage = false;
+  /** @brief 用同类型的独占元素候选完整恢复集合；分配器由目标保留。 */
+  bool (*replace_elements)(void*, std::span<void* const>) = nullptr;
 
   [[nodiscard]] bool valid() const noexcept {
     return get_value_type != nullptr && size != nullptr && element != nullptr;

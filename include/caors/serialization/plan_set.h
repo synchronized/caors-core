@@ -39,7 +39,7 @@ struct factory_binding {
   factory_binding(std::initializer_list<base::string> names) : fields(names) {}
 };
 
-/** @brief 计划构建或采集失败的位置。路径从根到出错字段，独立拥有名称。 */
+/** @brief 计划构建或采集失败的位置。路径从根到出错位置，字段名或十进制元素下标均由错误拥有。 */
 struct plan_error {
   error cause;
   base::vector<base::string> path{};

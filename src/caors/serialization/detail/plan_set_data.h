@@ -25,6 +25,8 @@ struct plan_node {
   meta::type native;
   base::guid guid{};
   scalar_reader scalar = nullptr;
+  const meta::sequence_ops* sequence = nullptr;
+  std::size_t element_node = 0;
   base::vector<plan_field> fields{};
   const meta::native_construction* construction{};
   base::vector<std::size_t> argument_fields{};
@@ -36,6 +38,8 @@ struct plan_set_data {
   base::vector<plan_node> nodes{};
   base::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
 };
+
+unexpected<plan_error> at_index(plan_error reason, std::size_t index);
 
 result<void, plan_error> qualify_operations(const plan_set_data& plans, std::size_t index,
                                             plan_operation requested);

@@ -165,7 +165,14 @@ template <typename T> void destroy_value(void* value) noexcept {
 template <typename T> void* resource_default_construct_value(memory::memory_resource* resource) {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (std::is_default_constructible_v<type>) {
-    return memory::make<type>(resource);
+    using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
+    if constexpr (std::uses_allocator_v<type, pmr_allocator> &&
+                  !std::uses_allocator_v<type, base::allocator<std::byte>> &&
+                  std::is_constructible_v<type, pmr_allocator>)
+      return memory::make<type>(resource,
+                                pmr_allocator{resource ? resource : &base::default_resource()});
+    else
+      return memory::make<type>(resource);
   } else {
     return nullptr;
   }

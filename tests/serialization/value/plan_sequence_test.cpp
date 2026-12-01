@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/memory/tracking.h"
+#include "caors/meta/registry_builder.h"
+#include "caors/serialization/plan_set.h"
+
+#include <array>
+#include <catch2/catch_all.hpp>
+#include <vector>
+
+namespace {
+using namespace caors;
+using namespace caors::serialization;
+
+constexpr auto id = guid::literal("769e0644-f4f7-492b-9c6e-287b764ae880");
+struct item {
+  explicit item(int n) : number(n) {}
+  item(item&&) noexcept = default;
+  item& operator=(item&&) noexcept = default;
+  int number;
+};
+int calls = 0;
+result<item> make_item(int n) {
+  ++calls;
+  if (n < 0)
+    return caors::unexpected{error{std::make_error_code(std::errc::result_out_of_range)}};
+  return item{n};
+}
+
+meta::registry_ref types() {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<item>(id)
+                    .metadata(record{record_policy::all})
+                    .property<&item::number>("n")
+                    .factory<&make_item>(factory_binding{"n"})
+                    .commit());
+  return types.build().value();
+}
+core::value row(int n) {
+  return core::value::record(id, std::array{core::record_field{"n", core::value{n}}}).value();
+}
+core::value items(std::initializer_list<core::value> values) {
+  base::vector<core::sequence_element> seq;
+  for (const auto& v : values)
+    seq.push_back({{}, v});
+  return core::value::sequence(core::sequence_mode::positional, seq).value();
+}
+
+TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源", "[serialization]") {
+  using container = std::pmr::vector<item>;
+  auto registry = types();
+  auto native = registry.resolve<container>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+                                             plan_operation::replace |
+                                             plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(native).value();
+  memory::tracking_resource scratch, output, target;
+  auto options = execution_options{.scratch_resource = &scratch, .result_resource = &output};
+  auto input = items({row(1), row(2)});
+  auto value = root.construct(input, options);
+  REQUIRE(value);
+  CHECK(value->try_get<container>()->get_allocator().resource() == &output);
+  auto captured = root.capture(value->ref());
+  REQUIRE(captured);
+  CHECK(*captured == input);
+  container dest(&target);
+  dest.emplace_back(9);
+  auto ref = meta::any_ref::from(native, &dest);
+  calls = 0;
+  auto invalid = root.restore_into(ref, items({row(1), core::value{2}}), options);
+  REQUIRE_FALSE(invalid);
+  CHECK(calls == 0);
+  REQUIRE(invalid.error().path.size() == 1);
+  CHECK(invalid.error().path.front() == "1");
+  auto rejected = root.restore_into(ref, items({row(1), row(-1)}), options);
+  CHECK_FALSE(rejected);
+  REQUIRE(dest.size() == 1);
+  CHECK(dest.front().number == 9);
+  REQUIRE(root.restore_into(ref, input, options));
+  CHECK(dest.get_allocator().resource() == &target);
+  CHECK(dest.size() == 2);
+  REQUIRE(root.replace(meta::value_ref::direct(ref), items({row(8)}), options));
+  REQUIRE(dest.size() == 1);
+  CHECK(dest.front().number == 8);
+  CHECK(dest.get_allocator().resource() == &target);
+  CHECK(scratch.statistics().bytes_in_use == 0);
+}
+
+struct roster {
+  mutable unsigned reads{};
+  unsigned writes{};
+  std::vector<int> numbers{1, 2};
+  const std::vector<int>& values() const {
+    ++reads;
+    return numbers;
+  }
+  void install(std::vector<int>&& next) {
+    ++writes;
+    numbers = std::move(next);
+  }
+};
+
+TEST_CASE("记录内的集合 setter 接收完整候选，出错时报告字段和元素下标", "[serialization]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<roster>(id)
+                    .metadata(record{record_policy::all})
+                    .property<&roster::values, &roster::install>("items")
+                    .commit());
+  auto registry = types.build().value();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<roster>(plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto type = registry.resolve<roster>();
+  auto root = plans.find(type).value();
+  roster dest;
+  auto ref = meta::any_ref::from(type, &dest);
+  auto data = [](core::value seq) {
+    return core::value::record(id, std::array{core::record_field{"items", std::move(seq)}}).value();
+  };
+  auto invalid = root.restore_into(ref, data(items({core::value{3}, core::value{false}})));
+  REQUIRE_FALSE(invalid);
+  REQUIRE(invalid.error().path.size() == 2);
+  CHECK(invalid.error().path[0] == "items");
+  CHECK(invalid.error().path[1] == "1");
+  CHECK(dest.writes == 0);
+  REQUIRE(root.restore_into(ref, data(items({core::value{7}}))));
+  CHECK(dest.reads == 0);
+  CHECK(dest.writes == 1);
+  REQUIRE(dest.numbers.size() == 1);
+  CHECK(dest.numbers.front() == 7);
+}
+
+TEST_CASE("固定序列检查长度和模式，借用序列缺少默认持久化资格", "[serialization]") {
+  using pair = std::array<int, 2>;
+  auto registry = types();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<pair>(plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto native = registry.resolve<pair>();
+  auto root = plans.find(native).value();
+  pair dest{1, 2};
+  auto ref = meta::any_ref::from(native, &dest);
+  CHECK_FALSE(root.restore_into(ref, items({core::value{3}})));
+  CHECK_FALSE(
+      root.restore_into(ref, core::value::sequence(core::sequence_mode::identified, {}).value()));
+  CHECK(dest[0] == 1);
+  REQUIRE(root.restore_into(ref, items({core::value{4}, core::value{5}})));
+  CHECK(dest[1] == 5);
+  plan_set_builder borrowed{registry};
+  REQUIRE_FALSE(borrowed.add_root<std::span<int>>());
+  CHECK_FALSE(borrowed.build());
+  plan_set_builder proxy{registry};
+  REQUIRE_FALSE(proxy.add_root<std::vector<bool>>());
+  CHECK_FALSE(proxy.build());
+}
+} // namespace

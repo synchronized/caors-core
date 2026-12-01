@@ -23,7 +23,8 @@ template <typename T> struct sequence_ops_model {
   using element_type = typename traits::sequence_traits<type>::element_type;
 
   [[nodiscard]] static meta::type get_value_type() noexcept {
-    return make_type_view(static_type_id<element_type>(), static_type_record_ptr_of<element_type>());
+    return make_type_view(static_type_id<element_type>(),
+                          static_type_record_ptr_of<element_type>());
   }
 
   [[nodiscard]] static std::size_t size(const void* storage) noexcept {
@@ -98,6 +99,18 @@ template <typename T> struct sequence_ops_model {
       result.fixed_size = traits::sequence_traits<type>::fixed_size;
     }
 
+    using adapter = traits::sequence_traits<type>;
+    if constexpr (requires { adapter::owns_elements; })
+      result.owns_elements = adapter::owns_elements;
+    if constexpr (requires { adapter::complete_coverage; })
+      result.complete_coverage = adapter::complete_coverage;
+    if constexpr (requires(type& target, std::span<void* const> elements) {
+                    adapter::replace_elements(target, elements);
+                  }) {
+      result.replace_elements = [](void* target, std::span<void* const> elements) {
+        return adapter::replace_elements(*static_cast<type*>(target), elements);
+      };
+    }
     result.get_value_type = &get_value_type;
     return result;
   }

@@ -9,6 +9,7 @@
 #include "detail/utf8.h"
 
 #include <algorithm>
+#include <charconv>
 
 namespace caors::serialization {
 namespace {
@@ -100,6 +101,19 @@ public:
       plans_.nodes[index].scalar = scalar;
       return index;
     }
+    if (!policy && !ctor && !factory && type.kind() == meta::type_kind::sequence) {
+      const auto* sequence = type.get_raw_ops<meta::sequence_ops>();
+      const auto element = type.get_value_type();
+      if (!sequence || !sequence->valid() || !sequence->owns_elements ||
+          !sequence->complete_coverage || !plans_.registry.owns(element))
+        return failure(errc::unsupported);
+      auto child = compile(element, depth + 1);
+      if (!child)
+        return child;
+      plans_.nodes[index].sequence = sequence;
+      plans_.nodes[index].element_node = *child;
+      return index;
+    }
     if (!policy || !type.guid() || type.kind() != meta::type_kind::value || type.is_scalar())
       return failure(errc::unsupported);
     plans_.nodes[index].guid = type.guid().value;
@@ -166,6 +180,29 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   const auto& node = plans.nodes[index];
   if (node.scalar)
     return node.scalar(source, budget);
+  if (node.sequence) {
+    const auto count = node.sequence->size(source.data());
+    if (count && depth >= budget.max_depth)
+      return detail::at_index(plan_error{errc::recursion_limit}, 0);
+    if (count > budget.max_nodes || count > budget.max_container_items)
+      return failure(std::make_error_code(std::errc::value_too_large));
+    budget.max_nodes -= count;
+    core::sequence_builder result{core::sequence_mode::positional, budget.scratch_resource};
+    const auto native = plans.nodes[node.element_node].native;
+    for (std::size_t i = 0; i < count; ++i) {
+      auto child = meta::detail::any_ref_access::from_erased(
+          native, node.sequence->element(source.data(), i), false);
+      auto value = capture_node(plans, node.element_node, child, depth + 1, budget);
+      if (!value)
+        return detail::at_index(std::move(value).error(), i);
+      if (auto added = result.append({{}, std::move(*value)}); !added)
+        return detail::at_index(plan_error{added.error()}, i);
+    }
+    auto published = std::move(result).build();
+    if (!published)
+      return failure(published.error());
+    return std::move(*published);
+  }
   core::record_builder fields{node.guid, budget.scratch_resource};
   if (!node.fields.empty() && depth >= budget.max_depth)
     return at_field(plan_error{errc::recursion_limit}, node.fields.front().name);
@@ -196,6 +233,13 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
 }
 
 } // namespace
+
+unexpected<plan_error> detail::at_index(plan_error reason, std::size_t index) {
+  char digits[std::numeric_limits<std::size_t>::digits10 + 2];
+  const auto end = std::to_chars(std::begin(digits), std::end(digits), index).ptr;
+  reason.path.insert(reason.path.begin(), base::string{digits, end});
+  return unexpected{std::move(reason)};
+}
 
 error plan_set_builder::add_root(meta::type type, plan_operation operations) {
   if (!registry_.owns(type))
