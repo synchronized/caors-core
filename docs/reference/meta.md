@@ -20,6 +20,14 @@
 生成绑定。注册表可为同一协议整体覆盖固有绑定。其余内置能力的迁移范围见
 [Meta 设计](../plans/foundation/meta.md)。
 
+## 映射与集合
+
+`meta::cap::map` 和 `meta::cap::set` 的公共入口分别为 `caors/meta/cap/map.h` 和
+`caors/meta/cap/set.h`。两者都支持按宿主的比较器或哈希等价关系检查键，键必须与绑定的原生类型和注册代相符。
+映射的 `find(key)` 返回拥有键副本的位置。删除键后位置暂不可用，重插等价键后可重新访问。
+`visit` 同步传递只读借用，回调返回 false 停止，遍历期间禁止修改容器结构。
+可写映射的 `insert(key, std::move(candidate))` 在成功时消费候选，可写集合的 `insert(key)` 复制键。
+
 ## 设计目标
 
 `meta` 第一阶段解决几件事：

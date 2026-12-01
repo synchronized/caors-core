@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/memory/tracking.h"
+#include "caors/meta/cap/set/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
 
@@ -150,4 +151,23 @@ TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null"
   REQUIRE_FALSE(unsupported.add_root<std::set<double>>());
   CHECK_FALSE(unsupported.build());
 }
+TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构建恢复计划",
+          "[serialization][capability]") {
+  namespace cap = caors::meta::cap;
+  using native = std::set<int>;
+  auto binding = cap::capability_model<cap::set, cap::set_traits<native>>::make();
+  binding.ops.replace = nullptr;
+  meta::registry_builder builder;
+  constexpr auto id = guid::literal("87696e28-1d58-4031-9589-8b8cbb470abf");
+  REQUIRE_FALSE(builder.type<native>(id).capability<cap::set>(binding).commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<native>();
+  plan_set_builder capture{registry};
+  REQUIRE_FALSE(capture.add_root(type, plan_operation::capture));
+  REQUIRE(capture.build());
+  plan_set_builder restore{registry};
+  REQUIRE_FALSE(restore.add_root(type, plan_operation::restore_into));
+  CHECK_FALSE(restore.build());
+}
+
 } // namespace

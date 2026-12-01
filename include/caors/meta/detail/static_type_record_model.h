@@ -5,10 +5,12 @@
 #define CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 
 #include "caors/meta/cap/intrinsic_traits.h"
+#include "caors/meta/cap/map/model.h"
 #include "caors/meta/cap/map/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/sequence_identity/model.h"
+#include "caors/meta/cap/set/model.h"
 #include "caors/meta/cap/set/traits.h"
 #include "caors/meta/cap/tuple/traits.h"
 #include "caors/meta/cap/variant/traits.h"
@@ -86,9 +88,11 @@ template <typename T> const auto& intrinsic_entries() {
   constexpr auto legacy = meta::capabilities::static_capabilities_size<T>();
   constexpr bool sequence = cap::sequence_traits<T>::enabled;
   constexpr bool identified = cap::sequence_identity_traits<T>::enabled;
+  constexpr bool map = requires { cap::capability_model<cap::map, cap::map_traits<T>>::make(); };
+  constexpr bool set = requires { cap::capability_model<cap::set, cap::set_traits<T>>::make(); };
   static_assert(!identified || sequence);
   static const auto entries = [] {
-    std::array<capability_entry, legacy + sequence + identified> out{};
+    std::array<capability_entry, legacy + sequence + identified + map + set> out{};
     if constexpr (legacy != 0)
       std::copy_n(meta::capabilities::static_capabilities_data<T>(), legacy, out.begin());
     if constexpr (sequence)
@@ -99,6 +103,14 @@ template <typename T> const auto& intrinsic_entries() {
           cap::contract_id<cap::sequence_identity>(),
           &cap::detail::intrinsic_binding<cap::sequence_identity,
                                           cap::sequence_identity_traits<T>>()};
+    if constexpr (map)
+      out[legacy + sequence + identified] = {
+          cap::contract_id<cap::map>(),
+          &cap::detail::intrinsic_binding<cap::map, cap::map_traits<T>>()};
+    if constexpr (set)
+      out[legacy + sequence + identified + map] = {
+          cap::contract_id<cap::set>(),
+          &cap::detail::intrinsic_binding<cap::set, cap::set_traits<T>>()};
     return out;
   }();
   return entries;

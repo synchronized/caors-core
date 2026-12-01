@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_BUILTIN_KEYED_OPS_MODEL_H_
-#define CAORS_META_DETAIL_BUILTIN_KEYED_OPS_MODEL_H_
+#ifndef CAORS_META_CAP_DETAIL_KEYED_OPS_MODEL_H_
+#define CAORS_META_CAP_DETAIL_KEYED_OPS_MODEL_H_
 
+#include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/detail/value_ops_model.h"
-#include "caors/meta/ops/container_ops.h"
 
 #include <set>
 #include <unordered_set>
 
-namespace caors::meta::detail {
+namespace caors::meta::cap::detail {
 
 template <typename C> const keyed_container_ops& standard_keyed_ops() {
   using key = typename C::key_type;
@@ -18,19 +18,6 @@ template <typename C> const keyed_container_ops& standard_keyed_ops() {
   constexpr bool hashed = requires { typename C::hasher; };
   static const auto ops = [] {
     keyed_container_ops result{};
-    result.owns_elements = result.complete_coverage = true;
-    result.size = [](const void* host) { return static_cast<const C*>(host)->size(); };
-    result.visit = [](const void* host, void* context, keyed_container_ops::visitor visit) {
-      for (const auto& item : *static_cast<const C*>(host)) {
-        if constexpr (map) {
-          if (!visit(context, std::addressof(item.first), std::addressof(item.second)))
-            return false;
-        } else if (!visit(context, std::addressof(item), nullptr)) {
-          return false;
-        }
-      }
-      return true;
-    };
     result.first_duplicate = [](const void* host, std::span<void* const> keys,
                                 memory_resource* resource) {
       const auto& source = *static_cast<const C*>(host);
@@ -58,11 +45,11 @@ template <typename C> const keyed_container_ops& standard_keyed_ops() {
     constexpr bool installable = [] {
       if constexpr (map)
         return std::is_move_constructible_v<typename C::mapped_type> ||
-               meta_copy_constructible<typename C::mapped_type>::value;
+               meta::detail::meta_copy_constructible<typename C::mapped_type>::value;
       else
         return true;
     }();
-    if constexpr (meta_copy_constructible<key>::value && installable) {
+    if constexpr (meta::detail::meta_copy_constructible<key>::value && installable) {
       result.replace = [](void* host, std::span<void* const> keys, std::span<void* const> values) {
         auto& target = *static_cast<C*>(host);
         if (values.size() != (map ? keys.size() : 0))
@@ -92,7 +79,7 @@ template <typename C> const keyed_container_ops& standard_keyed_ops() {
             return false;
           }
         }
-        if constexpr (keyed_policy_supports<C, std::is_nothrow_swappable>()) {
+        if constexpr (meta::detail::keyed_policy_supports<C, std::is_nothrow_swappable>()) {
           target.swap(staged);
         } else {
           // 无法无异常交换比较器时保留原策略对象，逐个转移同一分配器的节点。
@@ -108,6 +95,6 @@ template <typename C> const keyed_container_ops& standard_keyed_ops() {
   return ops;
 }
 
-} // namespace caors::meta::detail
+} // namespace caors::meta::cap::detail
 
 #endif

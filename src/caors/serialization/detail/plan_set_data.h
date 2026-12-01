@@ -5,6 +5,7 @@
 #define CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
 
 #include "caors/meta/annotated_construction.h"
+#include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"

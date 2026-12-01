@@ -6,9 +6,9 @@
 
 #include "caors/meta/cap/set/traits.h"
 #include "caors/meta/detail/builtin/container_iterator_ops_model.h"
-#include "caors/meta/detail/builtin/keyed_ops_model.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/value_ops_model.h"
 
 #include <cstddef>
 #include <type_traits>
@@ -82,10 +82,6 @@ template <typename T> struct set_ops_model {
       fill_iterator_ops(result);
     }
 
-    if constexpr (requires { cap::set_traits<type>::standard_unique_keys; }) {
-      if constexpr (cap::set_traits<type>::standard_unique_keys)
-        result.keyed = &standard_keyed_ops<type>();
-    }
     result.get_value_type = &get_value_type;
     return result;
   }

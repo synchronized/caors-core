@@ -5,11 +5,11 @@
 #define CAORS_META_CAP_SEQUENCE_MODEL_H_
 
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/detail/builtin/ops.h"
-#include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
 #include <ranges>
 
@@ -135,14 +135,7 @@ struct capability_model<sequence, Traits> {
   }
 
   static capability_binding<sequence> make() {
-    return {make_ops(), {[](const meta::type& owner) noexcept {
-              const auto* registry = meta::detail::type_access::registry_of(owner);
-              if (!registry)
-                return meta::type{};
-              return meta::detail::make_type_view(
-                  *registry, meta::detail::static_type_id<element_type>(),
-                  meta::detail::static_type_record_ptr_of<element_type>());
-            }}};
+    return {make_ops(), {&detail::related_type<element_type>}};
   }
 };
 } // namespace caors::meta::cap

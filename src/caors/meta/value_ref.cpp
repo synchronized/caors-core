@@ -50,7 +50,7 @@ bool contains_host(const any& owner, const void* host) {
   return address >= start && address - start < owner.size();
 }
 
-struct indexed_location {
+struct indexed_address {
   any_ref host;
   type element;
   const cap::sequence_ops* sequence;
@@ -75,22 +75,42 @@ struct indexed_location {
     return detail::any_ref_access::from_erased(element, sequence->element(host.data(), position),
                                                false);
   }
+};
 
-  location_access access() const { return direct_location{current()}.access(); }
-  any_ref borrow_const() const { return current(); }
-  any_ref borrow_mutable() const { return current(); }
-  bool aliases_owner(const any& owner) const {
-    return contains_host(owner, host.data()) || owner.data() == current().data();
+struct mapped_address {
+  any_ref host;
+  type element;
+  const cap::map_ops* ops;
+  any key;
+
+  any_ref current() const {
+    if (!host.valid())
+      return {};
+    if (host.writable() && ops->find_mutable) {
+      if (auto* value = ops->find_mutable(host.mutable_data(), key.data()))
+        return detail::any_ref_access::from_erased(element, value, true);
+    }
+    return detail::any_ref_access::from_erased(element, ops->find(host.data(), key.data()), false);
   }
-  result<any> read(memory_resource* r) const { return direct_location{current()}.read(r); }
+};
+
+template <typename Address> struct located_element {
+  Address address;
+  location_access access() const { return direct_location{address.current()}.access(); }
+  any_ref borrow_const() const { return address.current(); }
+  any_ref borrow_mutable() const { return address.current(); }
+  bool aliases_owner(const any& owner) const {
+    return contains_host(owner, address.host.data()) || owner.data() == address.current().data();
+  }
+  result<any> read(memory_resource* r) const { return direct_location{address.current()}.read(r); }
   result<void> write_copy(const any_ref& source) const {
-    auto target = current();
+    auto target = address.current();
     if (!target.mutable_data())
       return written(false);
     return direct_location{target}.write_copy(source);
   }
   result<void> write_move(any& source) const {
-    auto target = current();
+    auto target = address.current();
     if (!target.mutable_data())
       return written(false);
     return direct_location{target}.write_move(source);
@@ -176,8 +196,28 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_element(
     return {};
   if constexpr (!Mutable)
     host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
-  return locate(element, indexed_location{host, element, &sequence->ops,
-                                          identity ? &identity->ops : nullptr, index, id});
+  return locate(element,
+                located_element<indexed_address>{{host, element, &sequence->ops,
+                                                  identity ? &identity->ops : nullptr, index, id}});
+}
+
+template <bool Mutable>
+basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_mapped(
+    any_ref host, const cap::capability_binding<cap::map>* binding, any_ref key) {
+  if (!binding || !host.valid() || !key.valid() ||
+      !binding->data.key_type(host.get_type()).same_context_type(key.get_type()))
+    return {};
+  auto element = binding->data.mapped_type(host.get_type());
+  if (!element || detail::type_access::registry_of(element) !=
+                      detail::type_access::registry_of(host.get_type()))
+    return {};
+  auto owned = any::copy_from_raw(key.get_type(), key.data());
+  if (!owned)
+    return {};
+  if constexpr (!Mutable)
+    host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
+  return locate(element,
+                located_element<mapped_address>{{host, element, &binding->ops, std::move(owned)}});
 }
 
 template class basic_value_ref<true>;

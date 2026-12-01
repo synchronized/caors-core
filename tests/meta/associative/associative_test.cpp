@@ -3,6 +3,10 @@
 
 // 原测试文件：meta_associative_associative_view_exposes_key_and_value_metadata_test.cpp
 
+#include "caors/meta/cap/map.h"
+#include "caors/meta/cap/set.h"
+#include "caors/meta/registry_builder.h"
+
 #include "meta_property_test_support.h"
 
 #include "caors/meta/value/associative_entry_ref.h"
@@ -208,4 +212,67 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
 
   CHECK(set.clear());
   CHECK(instance.values.empty());
+}
+
+TEST_CASE("映射位置拥有键副本并按宿主等价关系重新定位", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  auto less = [width = 10](int a, int b) { return a / width < b / width; };
+  using map_type = std::map<int, int, decltype(less)>;
+  map_type map(less);
+  auto registry = caors::meta::registry_builder{}.build().value();
+  const auto native = registry.resolve<map_type>();
+  const auto integer = registry.resolve<int>();
+  auto facade = native.capability<cap::map>();
+  REQUIRE(facade);
+  CHECK(integer.same_context_type(facade.mapped_type()));
+  auto view = facade.bind<cap::access::read_write>(caors::meta::any_ref::from(native, &map));
+  REQUIRE(view);
+  int k = 12, v = 47;
+  auto key = caors::meta::any_ref::from(integer, &k);
+  auto location = view->find(key);
+  CHECK_FALSE(location.available());
+  auto candidate = caors::meta::any::copy_from_raw(integer, &v);
+  REQUIRE(view->insert(key, std::move(candidate)));
+  CHECK_FALSE(candidate);
+  k = 19;
+  candidate = caors::meta::any::copy_from_raw(integer, &v);
+  CHECK_FALSE(view->insert(key, std::move(candidate)));
+  CHECK(candidate);
+  k = 52;
+  CHECK(location.try_borrow().data() == &map.at(11));
+  map.clear();
+  CHECK_FALSE(location.available());
+  map.emplace(18, 93);
+  CHECK(location.try_borrow().data() == &map.at(12));
+  std::size_t count = 0;
+  CHECK(view->visit([&](auto observed_key, auto observed_value) {
+    ++count;
+    CHECK_FALSE(observed_key.writable());
+    CHECK_FALSE(observed_value.writable());
+    return true;
+  }));
+  CHECK(count == 1);
+  auto other = caors::meta::registry_builder{}.build().value();
+  auto foreign_key = caors::meta::any_ref::from(other.resolve<int>(), &k);
+  CHECK_FALSE(view->find(foreign_key).valid());
+}
+
+TEST_CASE("集合复制键并通过只读引用访问", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  std::set<int> set;
+  auto view = caors::meta::any_ref::from(set).capability<cap::set, cap::access::read_write>();
+  REQUIRE(view);
+  int k = 4;
+  auto key = caors::meta::any_ref::from(k);
+  REQUIRE(view->insert(key));
+  CHECK_FALSE(view->insert(key));
+  auto readonly = view->as_const();
+  CHECK(readonly.contains(key));
+  CHECK_FALSE(readonly.visit([](auto value) {
+    CHECK_FALSE(value.writable());
+    return false;
+  }));
+  REQUIRE(view->erase(key));
+  CHECK_FALSE(view->erase(key));
+  CHECK(readonly.size() == 0);
 }

@@ -8,6 +8,7 @@ namespace caors::meta::cap {
 
 /** @brief 关联容器类型语义 traits。 */
 template <typename T> struct map_traits {
+  static constexpr bool enabled = false;
   static constexpr bool is_associative = false;
 };
 

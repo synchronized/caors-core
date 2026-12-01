@@ -4,6 +4,8 @@
 #include "caors/serialization/plan_set.h"
 
 #include "caors/core/value/builder.h"
+#include "caors/meta/cap/map/contract.h"
+#include "caors/meta/cap/set/contract.h"
 #include "caors/serialization/error.h"
 #include "detail/plan_set_data.h"
 #include "detail/utf8.h"
@@ -105,17 +107,22 @@ public:
     if (type.get_raw_ops<meta::annotated_constructor<factory_binding>>() ||
         type.get_raw_ops<meta::annotated_factory<constructor_binding>>())
       return failure(errc::invalid_argument);
-    auto scalar = scalar_strategy(type);
+    const auto scalar = scalar_strategy(type);
+    const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
+    const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
+    const auto* map = meta::detail::selected_binding<meta::cap::map>(type);
+    const auto* set = meta::detail::selected_binding<meta::cap::set>(type);
+    if (identity && !seq)
+      return failure(errc::unsupported);
+    if (!policy && !ctor && !factory &&
+        (int(bool(scalar)) + int(seq != nullptr) + int(map != nullptr) + int(set != nullptr) > 1))
+      return failure(errc::invalid_type);
     if (scalar) {
       if (policy || ctor || factory)
         return failure(errc::invalid_type);
       plans_.nodes[index].scalar = scalar;
       return index;
     }
-    const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
-    const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
-    if (identity && !seq)
-      return failure(errc::unsupported);
     if (!policy && !ctor && !factory && seq) {
       const auto* sequence = &seq->ops;
       const auto element = seq->data.element_type(type);
@@ -130,13 +137,10 @@ public:
       plans_.nodes[index].element_node = *child;
       return index;
     }
-    if (!policy && !ctor && !factory &&
-        (type.kind() == meta::type_kind::associative || type.kind() == meta::type_kind::set)) {
-      const bool map = type.kind() == meta::type_kind::associative;
-      const auto* assoc = map ? type.get_raw_ops<meta::associative_ops>() : nullptr;
-      const auto* set = map ? nullptr : type.get_raw_ops<meta::set_ops>();
-      const auto* keyed = assoc ? assoc->keyed : (set ? set->keyed : nullptr);
-      const auto key = map ? type.get_key_type() : type.get_value_type();
+    if (!policy && !ctor && !factory && (map || set)) {
+      const meta::keyed_container_ops* keyed =
+          map ? static_cast<const meta::keyed_container_ops*>(&map->ops) : &set->ops;
+      const auto key = map ? map->data.key_type(type) : set->data.key_type(type);
       if (!keyed || !keyed->owns_elements || !keyed->complete_coverage || !keyed->size ||
           !keyed->visit || !plans_.registry.owns(key) || !key_strategy(key))
         return failure(errc::unsupported);
@@ -148,7 +152,7 @@ public:
       plans_.nodes[index].keyed = keyed;
       plans_.nodes[index].key_node = *key_index;
       if (map) {
-        const auto mapped = type.get_value_type();
+        const auto mapped = map->data.mapped_type(type);
         if (!plans_.registry.owns(mapped))
           return failure(errc::invalid_type);
         auto child = compile(mapped, depth + 1);
