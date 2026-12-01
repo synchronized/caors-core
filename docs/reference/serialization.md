@@ -808,7 +808,7 @@ codec 和 meta 类型系统的边界：
 - `std::filesystem::path`：按通用路径字符串读写，写出使用 `/` 分隔的 `generic_string()`。
 - `std::chrono::nanoseconds` / `microseconds` / `milliseconds` / `seconds` / `minutes` / `hours`：
   按对应 duration 的整数 `count()` 读写。
-- `std::chrono::system_clock::time_point`：按毫秒 epoch 整数读写，不包含时区或格式化字符串策略。
+- `std::chrono::system_clock::time_point` 与 `caors::base::system_clock::time_point` 是同一类型。写出 Unix epoch 毫秒整数，亚毫秒向零截断。读取超出本机时钟可表示范围的毫秒值时返回 `serialization::errc::invalid_argument`，保留原时间点。
 - `caors::guid`：按标准 UUID/GUID 字符串读写。
 - `caors::type_guid`：按内部 `guid` 的标准字符串读写。
 - `caors::resource_guid`：按标准 UUID/GUID 字符串读写。

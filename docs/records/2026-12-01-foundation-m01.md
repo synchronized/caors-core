@@ -103,3 +103,9 @@ Windows x64 MSVC Debug 的共享与静态配置均编译链接 GUID、序列化 
 以 `c1b3ec91` 为起点接入 `CAORS_ASSERT`、`CAORS_VERIFY` 和 `CAORS_FATAL`。内联容器的交换前置条件与原生身份兼容登记的致命分支使用同一套诊断。单独注册的 CTest 子进程用例检查 FATAL 的调用文件、行号、消息及终止处理器退出码。
 
 Windows x64 MSVC 共享 Debug 的配置、容器测试目标和安装包独立消费者已编译链接，消费者的 PE 导入表包含 VERIFY 的失败报告函数。Emscripten 5.0.6 编译完整 Release 静态库，独立调用方链接为 Wasm。关闭异常与 RTTI 后，分别在定义和不定义 `NDEBUG` 的配置下编译链接断言探针，编译期断言检查了 ASSERT 的零次或一次求值，以及 VERIFY 成功时的一次求值。失败诊断的标准错误输出、VERIFY 的失败返回与 FATAL 的实际退出留到阶段运行。
+
+## 内容摘要与时钟
+
+以 `6338dff4` 为起点，接入 SHA-256 一次性计算与可复制的分块状态。Web 和 Windows 的编译期断言均校验了消息 `abc` 的完整 32 字节结果。行为测试覆盖空输入、55/56/63/64/65 字节填充边界、全部字节值、不同分块位置、分叉状态和一百万个 `a`。Base 时钟直接使用标准时钟类型，系统时间点的 codec 在毫秒转换前检查目标范围，测试覆盖两端可表示值和相邻越界值。
+
+Windows x64 MSVC 共享与静态 Debug 均编译链接 `caors_base_sha256_test`、`caors_serialization_codec_test` 和各自新安装包的独立消费者。共享消费者的 PE 导入表包含一次性摘要、追加和获取摘要的符号。Emscripten 5.0.6 Release 编译完整静态库，关闭异常与 RTTI 的调用方使用该库链接为 Wasm。行为测试、原生 Linux 构建和外部下游消费仍待阶段验证。

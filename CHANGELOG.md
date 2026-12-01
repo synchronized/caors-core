@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Base 新增 SHA-256 内容摘要及标准单调、系统时钟入口。系统时间点继续按 Unix epoch 毫秒保存，超出本机时钟范围的输入会返回错误。[内容摘要与时钟](docs/reference/core.md#内容摘要)
+
 - Base 新增 `CAORS_ASSERT`、`CAORS_VERIFY` 和 `CAORS_FATAL`。需要在 Release 中执行的检查可用 `CAORS_VERIFY` 取得布尔结果。[求值与失败行为](docs/reference/error.md#不变量与诊断)
 
 - 移除 `caors/core/locator.h` 和 `locator<T>`。将原来的 `get()` 改为使用宿主传入的服务引用，可选服务用指针表示。原来用 `with()` 注入测试服务的调用方可直接传入测试实例。升级安装包时使用干净前缀，避免继续包含旧头文件。

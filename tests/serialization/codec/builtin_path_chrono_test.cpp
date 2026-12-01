@@ -5,6 +5,42 @@
 
 #include "serialization_builtin_path_chrono_codec_test_support.h"
 
+#include "caors/base/clock.h"
+#include "caors/serialization/dom_reader.h"
+
+#include <limits>
+#include <type_traits>
+
+static_assert(std::is_same_v<caors::base::steady_clock, std::chrono::steady_clock>);
+static_assert(caors::base::steady_clock::is_steady);
+static_assert(std::is_same_v<caors::base::system_clock, std::chrono::system_clock>);
+
+TEST_CASE("serialization - epoch milliseconds must fit the system clock", "[serialization]") {
+  using clock = caors::base::system_clock;
+  using unit = std::chrono::milliseconds;
+  clock::time_point value{};
+  const auto read = [&](std::int64_t count) {
+    const auto stored = caors::variant::from(count);
+    caors::serialization::variant_reader reader{stored};
+    return caors::serialization::codec_traits<clock::time_point>::read(reader, value);
+  };
+  constexpr auto first = std::chrono::duration_cast<unit>(clock::duration::min()).count();
+  constexpr auto last = std::chrono::duration_cast<unit>(clock::duration::max()).count();
+  for (auto count : {first, last}) {
+    REQUIRE(read(count).succeeded());
+    CHECK(value.time_since_epoch() == unit{count});
+  }
+  const auto original = value;
+  if constexpr (first > std::numeric_limits<std::int64_t>::min()) {
+    CHECK(read(first - 1) == caors::serialization::errc::invalid_argument);
+    CHECK(value == original);
+  }
+  if constexpr (last < std::numeric_limits<std::int64_t>::max()) {
+    CHECK(read(last + 1) == caors::serialization::errc::invalid_argument);
+    CHECK(value == original);
+  }
+}
+
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::builtin_path_chrono;
 TEST_CASE("serialization - built in codecs roundtrip chrono values as integers",

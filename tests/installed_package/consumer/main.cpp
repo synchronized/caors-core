@@ -2,10 +2,12 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/assert.h"
+#include "caors/base/clock.h"
 #include "caors/base/containers.h"
 #include "caors/base/guid.h"
 #include "caors/base/heap.h"
 #include "caors/base/native_identity.h"
+#include "caors/base/sha256.h"
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
 #include "caors/meta.h"
@@ -87,6 +89,13 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  static_assert(caors::base::steady_clock::is_steady);
+  caors::base::sha256_hasher content;
+  constexpr std::array payload{std::byte{'a'}, std::byte{'b'}, std::byte{'c'}};
+  const auto digest = caors::base::sha256(payload);
+  if (!digest || content.update(payload) || content.digest() != *digest) {
+    return 1;
+  }
   constexpr auto dns = caors::base::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
   const auto generated = caors::base::guid::v5(dns, "www.example.com");
   std::array<char, caors::base::guid::text_size> buffer;

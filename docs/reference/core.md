@@ -12,12 +12,34 @@
 - `caors/base/string_name.h`：运行期字符串名。旧包含路径 `caors/core/string_name.h` 转发到同一类型。
 - `caors/base/guid.h` 提供 128 位稳定标识值类型。
 - `caors/base/type_guid.h` 提供基于 `guid` 的稳定类型标识。
+- `caors/base/sha256.h` 提供一次性和分块的内容摘要。
+- `caors/base/clock.h` 提供标准单调时钟和系统时钟的别名。
 - `caors/core/containers.h`：基于 CAORS allocator 的基础容器和容器别名。
 
 后续可以按需要扩展：
 
-- 基础 hash 工具。
+- 容器与运行期查找使用的快速哈希。
 - 与 CAORS 内存系统适配的更多基础容器，例如 `stable_vector`。
+
+## 内容摘要
+
+使用 `caors::base::sha256(bytes)` 计算连续字节的摘要。输入按原始字节处理，空输入也有确定的摘要。返回的 `sha256_digest` 含标准顺序的 32 字节。要计算多段数据，可让同一个 `sha256_hasher` 依次接收各段。
+
+```cpp
+caors::base::sha256_hasher hash;
+for (std::span<const std::byte> chunk : chunks) {
+  if (auto status = hash.update(chunk)) {
+    return caors::unexpected{status};
+  }
+}
+return hash.digest();
+```
+
+`digest()` 读取当前摘要，随后可继续追加。复制对象可以从共同前缀分叉计算。调用结束后即可释放输入，哈希器只保存固定大小的状态。同一对象的写入需要外部同步。累计超过 `2^61 - 1` 字节时，追加操作返回 `errc::invalid_argument` 并保留原状态。持久化结构化数据的摘要时，调用方需固定编码和版本。[SHA-256 规范](https://doi.org/10.6028/NIST.FIPS.180-4)
+
+## 时钟
+
+计算耗时、超时或截止时间使用 `caors::base::steady_clock`。记录日历时间使用 `caors::base::system_clock`，读数可随系统校时变化。两者直接使用对应的 C++20 `std::chrono` 类型，可与已有 duration、time_point 和标准库 API 配合。序列化系统时间点时按 Unix epoch 毫秒保存。[时间序列化](serialization.md)
 
 ## string_name
 

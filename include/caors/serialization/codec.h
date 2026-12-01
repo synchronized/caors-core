@@ -4,6 +4,7 @@
 #ifndef CAORS_SERIALIZATION_CODEC_H_
 #define CAORS_SERIALIZATION_CODEC_H_
 
+#include "caors/base/clock.h"
 #include "caors/meta/capability_bind.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
@@ -131,14 +132,23 @@ template <typename Duration>
 }
 
 [[nodiscard]] inline error read_system_time_point(reader& reader,
-                                                  std::chrono::system_clock::time_point& value) {
+                                                  base::system_clock::time_point& value) {
   std::int64_t milliseconds = 0;
   const error status = read_i64_or_u64(reader, milliseconds);
   if (status) {
     return status;
   }
 
-  value = std::chrono::system_clock::time_point{std::chrono::milliseconds{milliseconds}};
+  using clock = base::system_clock;
+  using std::chrono::duration_cast;
+  using unit = std::chrono::milliseconds;
+  // 先将可表示范围缩到毫秒，再向原生时钟精度转换，避免有符号乘法溢出。
+  constexpr auto first = duration_cast<unit>(clock::duration::min()).count();
+  constexpr auto last = duration_cast<unit>(clock::duration::max()).count();
+  if (milliseconds < first || milliseconds > last) {
+    return errc::invalid_argument;
+  }
+  value = clock::time_point{unit{milliseconds}};
   return {};
 }
 
