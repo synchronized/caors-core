@@ -11,6 +11,12 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## Plan 中的原生表达
+
+原生类型可通过 `meta::cap::representation` 显式声明单步表达类型。采集要求正向转换，
+构造要求反向转换且表达值可构造；原地恢复还要求目标能够安装完整候选。计划支持多步表达链，
+直接复用最终表达类型的逻辑形态及空值规则。转换失败向调用方传递错误。
+
 ## Plan 中的身份引用
 
 显式适配 `meta::cap::identity_reference` 的宿主以 GUID 持久化。空引用编码为 nil GUID。

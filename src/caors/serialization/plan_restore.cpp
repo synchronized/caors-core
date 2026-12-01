@@ -61,6 +61,21 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   seen[index] |= bit;
   const auto& node = plans.nodes[index];
   const bool construct = operation == plan_operation::construct;
+  if (node.representation) {
+    if (operation == plan_operation::capture) {
+      if (!node.representation.can_encode())
+        return failure(errc::unsupported);
+      return qualify(plans, node.element_node, seen, depth + 1, operation);
+    }
+    if (!node.representation.can_decode())
+      return failure(errc::unsupported);
+    if (operation == plan_operation::restore_into) {
+      const auto* storage = node.native.get_raw_ops<meta::value_storage_ops>();
+      if (!storage || (!storage->ops.assign && !storage->ops.move_assign))
+        return failure(errc::unsupported);
+    }
+    return qualify(plans, node.element_node, seen, depth + 1, plan_operation::construct);
+  }
   if (construct && !node.construction && !can_construct(node.native))
     return failure(errc::unsupported);
   if (operation != plan_operation::capture && node.scalar && !scalar_writable(node.native))
@@ -114,6 +129,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     if (operation == plan_operation::capture) {
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
+      child_operation = plan_operation::construct;
+    } else if (child.representation && field.binding.can_set()) {
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
@@ -224,6 +241,8 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (!remaining)
     return failure(std::make_error_code(std::errc::value_too_large));
   const auto& node = plans.nodes[index];
+  if (node.representation)
+    return preflight(plans, node.element_node, input, options, depth, remaining, true);
   if (node.optional && input.kind() != core::value_kind::null)
     return preflight(plans, node.element_node, input, options, depth, remaining, true);
   --remaining;
@@ -350,6 +369,21 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   const auto& node = plans.nodes[index];
   if (!target.mutable_data())
     return failure(errc::invalid_field);
+  if (node.representation) {
+    auto candidate = construct_node(plans, index, input, options);
+    if (!candidate)
+      return unexpected{std::move(candidate).error()};
+    const auto* storage = node.native.get_raw_ops<meta::value_storage_ops>();
+    if (!storage)
+      return failure(errc::unsupported);
+    const bool installed =
+        storage->ops.move_assign
+            ? storage->ops.move_assign(target.mutable_data(), candidate->mutable_data())
+            : storage->ops.assign && storage->ops.assign(target.mutable_data(), candidate->data());
+    if (!installed)
+      return failure(errc::invalid_field);
+    return {};
+  }
   if (node.reference) {
     const auto* id = input.get_if<base::guid>();
     if (!id)
@@ -448,6 +482,17 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     if (incoming == fields.end() || incoming->name != field.name)
       continue;
     const auto& value = (incoming++)->content;
+    if (plans.nodes[field.child].representation && field.binding.can_set()) {
+      auto candidate = construct_node(plans, field.child, value, options);
+      if (!candidate)
+        return at_field(std::move(candidate).error(), field.name);
+      const bool installed = field.binding.can_set_move()
+                                 ? field.binding.set_move(target, *candidate)
+                                 : field.binding.set(target, *candidate);
+      if (!installed)
+        return at_field(plan_error{errc::invalid_field}, field.name);
+      continue;
+    }
     meta::any candidate;
     meta::any_ref child;
     if (field.binding.can_borrow_mutable()) {
@@ -478,6 +523,15 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
                                              const core::value& input,
                                              const execution_options& options) {
   const auto& node = data.nodes[index];
+  if (node.representation) {
+    auto encoded = construct_node(data, node.element_node, input, options);
+    if (!encoded)
+      return unexpected{std::move(encoded).error()};
+    auto decoded = node.representation.from_representation(encoded->ref(), options.result_resource);
+    if (!decoded)
+      return failure(decoded.error());
+    return std::move(*decoded);
+  }
   meta::any candidate;
   if (node.construction) {
     base::vector<meta::any> arguments{base::allocator<meta::any>{options.scratch_resource}};

@@ -4,6 +4,8 @@
 #ifndef CAORS_META_DETAIL_CONSTRUCTOR_ACCESS_H_
 #define CAORS_META_DETAIL_CONSTRUCTOR_ACCESS_H_
 
+#include "caors/base/result.h"
+#include "caors/meta/error.h"
 #include "caors/meta/value/any.h"
 
 namespace caors::meta {
@@ -41,6 +43,27 @@ private:
     ::new (storage.data()) T(generate());
     result.data_ = storage.release();
     return result;
+  }
+
+public:
+  /** @brief 校验目标原生类型后，在最终存储上直接构造转换结果。 */
+  template <typename T, typename Generate>
+  static result<any> convert(meta::type type, memory_resource* r, Generate&& fn) {
+    if (!type || type.id() != static_type_id<T>())
+      return unexpected{error{registration_errc::invalid_type}};
+    using R = std::invoke_result_t<Generate&>;
+    if constexpr (std::same_as<R, T>) {
+      return generate<T>(std::move(type), r, std::forward<Generate>(fn));
+    } else {
+      static_assert(std::same_as<R, result<T, typename R::error_type>>);
+      auto value = fn();
+      if (!value)
+        return unexpected{error{std::move(value).error()}};
+      if constexpr (std::is_move_constructible_v<T>)
+        return emplace<T>(std::move(type), r, std::move(*value));
+      else
+        return emplace<T>(std::move(type), r, std::as_const(*value));
+    }
   }
 };
 

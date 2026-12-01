@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/representation.h"
+#include "caors/meta/cap/representation/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
 #include <array>
@@ -241,6 +243,106 @@ TEST_CASE("分支计划按域和稳定 ID 恢复重复类型，拒绝未知标�
   plan_set_builder invalid{duplicate};
   REQUIRE_FALSE(invalid.add_root(duplicate.resolve<native>(), plan_operation::capture));
   CHECK_FALSE(invalid.build());
+}
+
+struct ticks {
+  int count;
+};
+struct length {
+  explicit length(int n) : value(n) {}
+  int value;
+};
+struct to_ticks {
+  static constexpr bool enabled = true;
+  using value_type = length;
+  using representation_type = ticks;
+  static ticks to_representation(const length& l) { return {l.value}; }
+  static result<length> from_representation(const ticks& t) {
+    if (t.count < 0)
+      return unexpected{error{errc::invalid_argument}};
+    return length(t.count);
+  }
+};
+struct to_count {
+  static constexpr bool enabled = true;
+  using value_type = ticks;
+  using representation_type = int;
+  static int to_representation(const ticks& t) { return t.count; }
+  static ticks from_representation(const int& n) { return {n}; }
+};
+struct ticks_to_length {
+  static constexpr bool enabled = true;
+  using value_type = ticks;
+  using representation_type = length;
+  static length to_representation(const ticks& t) { return length(t.count); }
+};
+
+template <typename C>
+concept has_host_query = requires(meta::any_ref host) { host.template capability<C>(); };
+static_assert(!has_host_query<meta::cap::representation>);
+
+TEST_CASE("表达链逐步构造非默认原生对象且失败不写入", "[serialization][capability]") {
+  namespace cap = caors::meta::cap;
+  constexpr auto a = guid::literal("ee630302-3e66-4b85-bc32-0bb890462808");
+  constexpr auto b = guid::literal("44ec2c6c-c351-4b48-9e0c-035bc166658e");
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<length>(a)
+                    .capability<cap::representation>(
+                        cap::capability_model<cap::representation, to_ticks>::make())
+                    .commit());
+  REQUIRE_FALSE(builder.type<ticks>(b)
+                    .capability<cap::representation>(
+                        cap::capability_model<cap::representation, to_count>::make())
+                    .commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<length>();
+  auto facade = type.capability<cap::representation>();
+  REQUIRE(facade);
+  auto other = meta::registry_builder{}.build().value();
+  ticks foreign{17};
+  CHECK_FALSE(facade.from_representation(meta::any_ref::from(other.resolve<ticks>(), &foreign)));
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::construct |
+                                         plan_operation::restore_into));
+  auto root = plans.build().value().find(type).value();
+  length value{37};
+  auto host = meta::any_ref::from(type, &value);
+  CHECK(root.capture(host).value() == core::value{37});
+  auto candidate = root.construct(core::value{51});
+  REQUIRE(candidate);
+  CHECK(candidate->try_get<length>()->value == 51);
+  CHECK_FALSE(root.restore_into(host, core::value{-1}));
+  CHECK(value.value == 37);
+  REQUIRE(root.restore_into(host, core::value{41}));
+  CHECK(value.value == 41);
+
+  meta::registry_builder cycle;
+  REQUIRE_FALSE(cycle.type<length>(a)
+                    .capability<cap::representation>(
+                        cap::capability_model<cap::representation, to_ticks>::make())
+                    .commit());
+  REQUIRE_FALSE(cycle.type<ticks>(b)
+                    .capability<cap::representation>(
+                        cap::capability_model<cap::representation, ticks_to_length>::make())
+                    .commit());
+  CHECK_FALSE(cycle.build());
+}
+
+TEST_CASE("单向表达绑定按每个根操作分别检查资格", "[serialization][capability]") {
+  namespace cap = caors::meta::cap;
+  auto binding = cap::capability_model<cap::representation, to_count>::make();
+  binding.ops.from = nullptr;
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<ticks>(guid::literal("e262fb3b-a5ef-455c-b820-d984f03d43de"))
+                    .capability<cap::representation>(binding)
+                    .commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<ticks>();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture));
+  REQUIRE(plans.build());
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::construct));
+  CHECK_FALSE(plans.build());
 }
 
 } // namespace

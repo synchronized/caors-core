@@ -119,11 +119,12 @@ public:
     const auto* set = meta::detail::selected_binding<meta::cap::set>(type);
     const auto* optional = meta::detail::selected_binding<meta::cap::optional>(type);
     const auto* reference = meta::detail::selected_binding<meta::cap::identity_reference>(type);
+    const auto* rep_binding = meta::detail::selected_binding<meta::cap::representation>(type);
     if (identity && !seq)
       return failure(errc::unsupported);
-    const std::array strategies{bool(scalar),        seq != nullptr,      map != nullptr,
-                                set != nullptr,      optional != nullptr, schema != nullptr,
-                                reference != nullptr};
+    const std::array strategies{bool(scalar),         seq != nullptr,        map != nullptr,
+                                set != nullptr,       optional != nullptr,   schema != nullptr,
+                                reference != nullptr, rep_binding != nullptr};
     if (!policy && !ctor && !factory && std::ranges::count(strategies, true) > 1)
       return failure(errc::invalid_type);
     if (scalar) {
@@ -131,6 +132,17 @@ public:
         return failure(errc::invalid_type);
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = scalar;
+      return index;
+    }
+    if (!policy && !ctor && !factory && rep_binding) {
+      auto facade = type.capability<meta::cap::representation>();
+      if (!facade)
+        return failure(errc::invalid_type);
+      plans_.nodes[index].representation = facade;
+      auto child = compile(facade.representation_type(), depth + 1);
+      if (!child)
+        return child;
+      plans_.nodes[index].element_node = *child;
       return index;
     }
     if (!policy && !ctor && !factory && reference) {
@@ -171,9 +183,6 @@ public:
       auto child = compile(element, depth + 1);
       if (!child)
         return child;
-      // 内外层均可产生 Null 时，透明表示无法恢复原来的持值层级。
-      if (plans_.nodes[*child].nullability != detail::plan_nullability::never_null)
-        return failure(errc::unsupported);
       plans_.nodes[index].optional = &optional->ops;
       plans_.nodes[index].element_node = *child;
       return index;
@@ -278,12 +287,40 @@ private:
   base::map<std::uint64_t, std::size_t> indices_{};
 };
 
+// 图的递归边可先指向占位节点，待节点全部填充再判定透明链的最终形态。
+error resolve_nullability(detail::plan_set_data& plans) {
+  using state = detail::plan_nullability;
+  base::vector<std::size_t> path;
+  for (std::size_t i = 0; i < plans.nodes.size(); ++i) {
+    auto at = i;
+    while (plans.nodes[at].nullability == state::unknown) {
+      if (!plans.nodes[at].representation || path.size() >= plans.nodes.size())
+        return errc::invalid_type;
+      path.push_back(at);
+      at = plans.nodes[at].element_node;
+    }
+    for (auto index : path)
+      plans.nodes[index].nullability = plans.nodes[at].nullability;
+    path.clear();
+  }
+  for (const auto& node : plans.nodes)
+    if (node.optional && plans.nodes[node.element_node].nullability != state::never_null)
+      return errc::unsupported;
+  return {};
+}
+
 result<core::value, plan_error> capture_node(const detail::plan_set_data& plans, std::size_t index,
                                              const meta::any_ref& source, std::size_t depth,
                                              execution_options& budget) {
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
+  if (node.representation) {
+    auto converted = node.representation.to_representation(source, budget.scratch_resource);
+    if (!converted)
+      return failure(converted.error());
+    return capture_node(plans, node.element_node, converted->ref(), depth, budget);
+  }
   if (node.reference)
     return core::value{node.reference->ops.read(source.data())};
   if (node.variant) {
@@ -468,6 +505,8 @@ result<plan_set_ref, plan_error> plan_set_builder::build() const {
       return unexpected{std::move(checked).error()};
     plans->roots.emplace(root.id().value(), std::pair{*index, requested});
   }
+  if (auto status = resolve_nullability(*plans))
+    return failure(status);
   return plan_set_ref{std::move(plans)};
 }
 

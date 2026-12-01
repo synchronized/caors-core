@@ -2,7 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "registry_state.h"
+#include "caors/meta/cap/representation/contract.h"
 #include "caors/meta/error.h"
+#include <unordered_map>
 
 #include "caors/meta/detail/type_access.h"
 
@@ -115,6 +117,47 @@ namespace {
   return false;
 }
 
+// validate_registry 已持有各层锁；只读登记描述中的目标 ID，避免进入公开查询或调用用户代码。
+error validate_representations(const registry_state& state, const registry_snapshot* snapshot) {
+  const auto contract = cap::contract_id<cap::representation>();
+  std::unordered_map<const type_record*, bool> complete;
+  std::vector<const type_record*> path;
+  auto lookup = [&](type_id id) -> const type_record* {
+    if (auto* local = find_type_record(state, id))
+      return local;
+    if (snapshot)
+      for (const auto& layer : snapshot->layers())
+        if (auto* found = find_type_record(layer->state(), id))
+          return found;
+    return nullptr;
+  };
+  for (const auto& entry : state.types) {
+    const type_record* record = entry.second.get();
+    while (record) {
+      auto* raw = record->find_capability(contract);
+      if (!raw)
+        raw = record->find_static_capability(contract);
+      if (!raw)
+        break;
+      auto [it, added] = complete.try_emplace(record, false);
+      if (!added) {
+        if (!it->second)
+          return {registration_errc::inconsistent_type};
+        break;
+      }
+      path.push_back(record);
+      const auto& binding = *static_cast<const cap::capability_binding<cap::representation>*>(raw);
+      if (!cap::representation::validate(binding))
+        return {registration_errc::invalid_argument};
+      record = lookup(binding.data.native_id);
+    }
+    for (auto* done : path)
+      complete[done] = true;
+    path.clear();
+  }
+  return {};
+}
+
 } // namespace
 
 error validate_registry(const registry_state& state, const registry_snapshot* snapshot) {
@@ -184,7 +227,7 @@ error validate_registry(const registry_state& state, const registry_snapshot* sn
     }
   }
 
-  return {};
+  return validate_representations(state, snapshot);
 }
 
 } // namespace caors::meta::detail

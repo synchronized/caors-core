@@ -50,6 +50,13 @@ View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支�
 Facade 的 `domain()` 返回进程内共享类型 ID，`target_type()` 在宿主注册代内查询声明目标。
 View 读取或写入宿主保存的 GUID，nil 表示空引用；目标解析与加载由领域处理。
 
+## 原生表达
+
+`caors/meta/cap/representation.h` 提供纯类型级协议。用 `type.capability<meta::cap::representation>()` 取得
+Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `to_representation` 或
+`from_representation` 时传入同代、精确原生类型的借用，返回拥有转换结果的 Any。
+强类型适配可返回原生值或 `result<T>`。显式登记的表示类型链在注册表冻结时检查循环。
+
 ## 设计目标
 
 `meta` 第一阶段解决几件事：

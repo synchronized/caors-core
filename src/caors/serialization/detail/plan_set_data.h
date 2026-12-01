@@ -8,6 +8,7 @@
 #include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/cap/identity_reference/contract.h"
 #include "caors/meta/cap/optional/contract.h"
+#include "caors/meta/cap/representation.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
 #include "caors/meta/property_binding.h"
@@ -36,6 +37,7 @@ struct plan_alternative {
 };
 
 struct plan_node {
+  meta::cap::representation_facade representation;
   const meta::cap::capability_binding<meta::cap::identity_reference>* reference = nullptr;
   const meta::cap::variant_ops* variant = nullptr;
   base::vector<plan_alternative> alternatives;
@@ -51,7 +53,7 @@ struct plan_node {
   std::size_t key_node = 0;
   std::optional<std::size_t> mapped_node;
   bool complete_value() const noexcept {
-    return scalar || sequence || keyed || optional || variant || reference;
+    return scalar || sequence || keyed || optional || variant || reference || representation;
   }
   base::vector<plan_field> fields{};
   const meta::native_construction* construction{};
