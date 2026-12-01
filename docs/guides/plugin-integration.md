@@ -3,7 +3,7 @@
 
 # 动态模块接入与生命周期
 
-Foundation 提供 `platform::shared_library` 打开动态库、查找符号和释放库引用。模块发现、ABI 协商、服务表和生命周期由宿主定义。Web 单线程目标对非空的原生库路径返回 `errc::unsupported`。
+Foundation 提供 `platform::shared_library` 打开动态库、查找符号和释放库引用。模块发现、ABI 协商、服务表和生命周期由宿主定义。宿主可通过 `platform::library_errc` 判断失败原因。[动态库错误](../reference/error.md#动态库错误)
 
 ## 从 v0.8.0 迁移
 

@@ -80,6 +80,10 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  const auto library = caors::platform::shared_library::open({});
+  if (library || std::error_code{library.error()} != caors::platform::library_errc::invalid_path) {
+    return 1;
+  }
   const auto name = caors::base::string_name::intern("caors.test.installed.name");
   caors::base::unordered_set<caors::base::string_name, caors::base::string_name::hash,
                              std::equal_to<>>

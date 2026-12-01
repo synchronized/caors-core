@@ -5,10 +5,10 @@
 
 #include "caors/config.h"
 
-#if CAORS_HAS_DYNAMIC_LIBRARIES
 #include <string>
 #include <utility>
 
+#if CAORS_HAS_DYNAMIC_LIBRARIES
 #if defined(_WIN32)
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -17,24 +17,40 @@
 #else
 #include <dlfcn.h>
 #endif
+#endif
 
 namespace caors::platform {
 namespace {
 
-[[nodiscard]] error open_error(const std::filesystem::path& path) noexcept {
-  if (path.empty()) {
-    return {error_domain::platform, errc::invalid_argument};
-  }
+class library_error_category final : public std::error_category {
+public:
+  const char* name() const noexcept override { return "caors.platform.library"; }
 
-  std::error_code status;
-  if (!std::filesystem::exists(path, status)) {
-    return {error_domain::platform, status ? errc::backend_failure : errc::not_found};
+  std::string message(int value) const override {
+    switch (static_cast<library_errc>(value)) {
+    case library_errc::success:
+      return "success";
+    case library_errc::invalid_path:
+      return "invalid library path";
+    case library_errc::not_found:
+      return "library file not found";
+    case library_errc::load_failed:
+      return "library load failed";
+    case library_errc::close_failed:
+      return "library close failed";
+    case library_errc::unsupported:
+      return "dynamic loading is unsupported";
+    }
+    return "unknown library error";
   }
-
-  return {error_domain::platform, errc::backend_failure};
-}
+};
 
 } // namespace
+
+std::error_code make_error_code(library_errc code) noexcept {
+  static const library_error_category category;
+  return {static_cast<int>(code), category};
+}
 
 shared_library::shared_library(shared_library&& other) noexcept
     : handle_(std::exchange(other.handle_, nullptr)), path_(std::move(other.path_)) {
@@ -46,7 +62,9 @@ shared_library& shared_library::operator=(shared_library&& other) noexcept {
     return *this;
   }
 
-  static_cast<void>(close());
+  if (!close()) {
+    return *this;
+  }
   handle_ = std::exchange(other.handle_, nullptr);
   path_ = std::move(other.path_);
   other.path_.clear();
@@ -55,29 +73,40 @@ shared_library& shared_library::operator=(shared_library&& other) noexcept {
 
 shared_library::~shared_library() { static_cast<void>(close()); }
 
-result<shared_library> shared_library::open(const std::filesystem::path& path,
-                                            library_load_mode mode) {
-  if (path.empty()) {
-    return fail<shared_library>({error_domain::platform, errc::invalid_argument});
+result<shared_library, library_errc> shared_library::open(const std::filesystem::path& path,
+                                                          library_load_mode mode) {
+  if (path.empty() || path.native().find(std::filesystem::path::value_type{}) !=
+                          std::filesystem::path::string_type::npos) {
+    return unexpected{library_errc::invalid_path};
   }
 
+#if CAORS_HAS_DYNAMIC_LIBRARIES
+  // 路径复制可能抛出；在取得原生句柄前完成复制，之后只移动所有权。
+  auto owned_path = path;
 #if defined(_WIN32)
   static_cast<void>(mode);
-  HMODULE native = LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+  HMODULE native = LoadLibraryExW(owned_path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
   void* handle = reinterpret_cast<void*>(native);
 #else
   const int flags = RTLD_NOW | (mode == library_load_mode::global ? RTLD_GLOBAL : RTLD_LOCAL);
-  void* handle = dlopen(path.c_str(), flags);
+  void* handle = dlopen(owned_path.c_str(), flags);
 #endif
 
   if (handle == nullptr) {
-    return fail<shared_library>(open_error(path));
+    std::error_code status;
+    const bool exists = std::filesystem::exists(owned_path, status);
+    return unexpected{!exists && !status ? library_errc::not_found : library_errc::load_failed};
   }
 
-  return ok(shared_library{handle, path});
+  return shared_library{handle, std::move(owned_path)};
+#else
+  static_cast<void>(mode);
+  return unexpected{library_errc::unsupported};
+#endif
 }
 
 void* shared_library::find_symbol(std::string_view name) const {
+#if CAORS_HAS_DYNAMIC_LIBRARIES
   if (!loaded() || name.empty() || name.find('\0') != std::string_view::npos) {
     return nullptr;
   }
@@ -89,9 +118,14 @@ void* shared_library::find_symbol(std::string_view name) const {
 #else
   return dlsym(handle_, terminated.c_str());
 #endif
+#else
+  static_cast<void>(name);
+  return nullptr;
+#endif
 }
 
-error shared_library::close() noexcept {
+result<void, library_errc> shared_library::close() noexcept {
+#if CAORS_HAS_DYNAMIC_LIBRARIES
   if (!loaded()) {
     path_.clear();
     return {};
@@ -103,26 +137,13 @@ error shared_library::close() noexcept {
   const bool succeeded = dlclose(handle_) == 0;
 #endif
   if (!succeeded) {
-    return {error_domain::platform, errc::backend_failure};
+    return unexpected{library_errc::close_failed};
   }
 
   handle_ = nullptr;
   path_.clear();
+#endif
   return {};
 }
 
 } // namespace caors::platform
-
-#else
-namespace caors::platform {
-shared_library::shared_library(shared_library&& other) noexcept = default;
-shared_library& shared_library::operator=(shared_library&& other) noexcept = default;
-shared_library::~shared_library() = default;
-result<shared_library> shared_library::open(const std::filesystem::path& path, library_load_mode) {
-  return fail<shared_library>(
-      {error_domain::platform, path.empty() ? errc::invalid_argument : errc::unsupported});
-}
-void* shared_library::find_symbol(std::string_view) const { return nullptr; }
-error shared_library::close() noexcept { return {}; }
-} // namespace caors::platform
-#endif

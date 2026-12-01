@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 动态库加载和关闭改用 `platform::library_errc`，移除 `error_domain::platform`。调用方可直接转换为 `std::error_code`；检查 `close()` 失败时请改用 `if (!status)`。使用这些接口的宿主与动态库须一起重编译。[动态库错误迁移](docs/reference/error.md#动态库错误)
+
 - `small_vector` 移入 Base，旧头和类型名称仍可用。原来传入旧资源指针的代码须改传标准 PMR 引用，显式复制或移动构造可传 `allocator_type`。普通复制改用固定默认资源，移动赋值保留目标资源，交换前两端资源须等价。使用该类型的宿主和动态库须一起重编译。[内联容器与资源传播](docs/reference/memory.md#base-容器)
 
 - 驻留名称移入 Base。将 `string_name_hash` 改为 `string_name::hash`；`find("")` 返回空名称，文本排序按字节字典序。原 `name.string(resource_pointer)` 请改传标准 PMR 引用，或从 `view()` 复制到旧资源。宿主和使用名称的动态库须一起重编译。[驻留名称参考](docs/reference/core.md#string_name)

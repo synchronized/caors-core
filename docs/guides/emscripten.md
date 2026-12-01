@@ -39,8 +39,7 @@ thread_pool 默认线程数为 0，构造抛出 operation_not_supported 的 syst
 库不安装浏览器主循环，不自动启用 Asyncify；fetch/libuv 等加载适配仍由宿主提供。
 
 
-config::has_dynamic_libraries 为 false，shared_library::open 对非空路径返回 platform/unsupported；
-空路径仍为 invalid_argument。静态类型注册与 meta 继续可用。
+`config::has_dynamic_libraries` 为 false。`shared_library::open` 对有效路径返回 `platform::library_errc::unsupported`，对空路径或含零字符的路径返回 `invalid_path`。静态类型注册与 meta 继续可用。
 
 共享快照依照标准特性宏选择原子 shared_ptr；缺少特化时使用互斥保护的 shared_ptr 槽。
 CAS 比较地址和拥有者，旧快照保活；旧值和失败 expected 在解锁后释放，避免析构重入死锁。

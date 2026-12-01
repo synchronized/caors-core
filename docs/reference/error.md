@@ -3,7 +3,7 @@
 
 # Error
 
-本文档说明 CAORS 的错误状态和结果类型。Meta、Serialization 和平台加载接口使用通用错误，显式原生身份登记使用独立的错误枚举。
+本文档说明 CAORS 的错误状态和结果类型。Meta 和 Serialization 目前使用通用错误。动态库和显式原生身份登记各自使用独立的错误枚举。
 
 ## 设计目标
 
@@ -157,6 +157,22 @@ if (!status) {
 
 如果一个 API 只表达“成功或失败”，没有结果值、没有后续组合流程，仍优先直接返回 `caors::error`。
 `result<void>` 更适合需要和泛型 `result<T>` 统一处理的场景，例如批处理步骤、异步流程节点或后续可能扩展值结果的 API。
+
+## 动态库错误
+
+`platform::shared_library::open` 返回 `result<shared_library, platform::library_errc>`。空路径和含零字符的路径返回 `invalid_path`。原生加载失败时，若确认指定文件不存在，返回 `not_found`；其余加载失败返回 `load_failed`。禁用动态加载的目标对有效路径返回 `unsupported`。
+
+`close()` 返回 `result<void, platform::library_errc>`。成功或已关闭时结果为真，卸载失败时错误为 `close_failed`，库对象保留句柄和路径。原来用 `if (status)` 检查旧 `error` 失败的代码应改为 `if (!status)`。宿主可直接比较枚举，也可用标准错误码统一报告不同模块的失败。
+
+```cpp
+auto loaded = caors::platform::shared_library::open(path);
+if (!loaded) {
+  std::error_code code = loaded.error();
+  report(code);
+}
+```
+
+错误分类由提供加载接口的 Runtime 拥有，保存并使用错误码期间该 Runtime 须保持加载。
 
 ## 后续方向
 

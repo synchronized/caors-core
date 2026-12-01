@@ -16,7 +16,7 @@ TEST_CASE("Web 显式拒绝后台线程和动态加载", "[web]") {
   REQUIRE_THROWS_AS(caors::tasks::thread_pool{}, std::system_error);
   auto library = caors::platform::shared_library::open("module.wasm");
   REQUIRE_FALSE(library);
-  REQUIRE(library.error().value() == caors::errc::unsupported);
+  REQUIRE(library.error() == caors::platform::library_errc::unsupported);
 }
 TEST_CASE("Web 保留浮点文本解析边界", "[web]") {
   long double value = 0;

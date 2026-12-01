@@ -5,6 +5,8 @@
 
 ## 文档状态
 
+本页保留旧版本实施记录。v0.9.0 已移除公共插件协议和旧平台错误域，现行入口见[动态模块迁移指南](../guides/plugin-integration.md)。
+
 - 当前状态：阶段 0 至阶段 6F 已完成；
 - 第一阶段范围：跨平台动态库封装、稳定插件 C ABI、描述信息、加载与生命周期；
 - 已实施范围：依赖图、服务扩展、registration scope、registry layer/snapshot 和安全卸载；

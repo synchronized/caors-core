@@ -50,14 +50,14 @@ struct registered_module {
 };
 
 // 两个测试 DLL 都向自己的草稿层注册。宿主只发布初始化成功的层。
-caors::result<registered_module>
+caors::result<registered_module, std::error_code>
 register_module(module_observation& observation, caors::meta::registry& registry,
                 const std::filesystem::path& path,
                 caors::meta::registry_layer_lifetime lifetime =
                     caors::meta::registry_layer_lifetime::detachable) {
   auto loaded = caors::platform::shared_library::open(path);
   if (!loaded) {
-    return caors::fail<registered_module>(loaded.error());
+    return caors::unexpected{std::error_code{loaded.error()}};
   }
   auto binary = std::make_shared<caors::platform::shared_library>(std::move(*loaded));
   auto layer = registry.create_layer(
@@ -65,16 +65,15 @@ register_module(module_observation& observation, caors::meta::registry& registry
   auto register_types =
       binary->find_function<decltype(&register_fixture_types)>("register_fixture_types");
   if (!register_types) {
-    return caors::fail<registered_module>({caors::error_domain::platform, caors::errc::not_found});
+    return caors::unexpected{std::make_error_code(std::errc::function_not_supported)};
   }
   if (!register_types(layer->get_registry(), observation)) {
-    return caors::fail<registered_module>(
-        {caors::error_domain::meta, caors::errc::backend_failure});
+    return caors::unexpected{caors::make_error_code(caors::errc::backend_failure)};
   }
   if (auto status = registry.publish_layer(*layer)) {
-    return caors::fail<registered_module>(status);
+    return caors::unexpected{status.code()};
   }
-  return caors::ok(registered_module{std::move(binary), std::move(layer)});
+  return registered_module{std::move(binary), std::move(layer)};
 }
 
 } // namespace
@@ -301,7 +300,7 @@ int main(int argc, char** argv) {
   }
 
   auto failed = register_module(observation, registry, argv[3]);
-  if (failed || failed.error().value() != caors::errc::backend_failure ||
+  if (failed || failed.error() != caors::errc::backend_failure ||
       registry.find_type("caors.test.plugin.failed_draft")) {
     return fail("初始化失败的草稿污染了主注册表或错误原因丢失");
   }
