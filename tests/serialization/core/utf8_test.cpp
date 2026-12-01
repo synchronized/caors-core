@@ -120,3 +120,34 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
   CHECK(resource.statistics().peak_bytes_in_use > 0);
   CHECK(resource.statistics().bytes_in_use == 0);
 }
+
+TEST_CASE("JSON 类型化读取不会驻留输入字段名", "[serialization]") {
+  using caors::base::string_name;
+  constexpr std::string_view unknown = "caors.test.transient.input.member";
+  REQUIRE_FALSE(string_name::find(unknown));
+  caors::serialization::field_schema field{};
+  field.field_name = string_name::intern("known");
+  caors::serialization::json_reader reader{
+      R"({"caors.test.transient.input.member":0,"kn\u006fwn":17})"};
+  REQUIRE(reader.begin_object({}).succeeded());
+  REQUIRE(reader.begin_field(field).succeeded());
+  std::int64_t number{};
+  REQUIRE(reader.read_i64(number).succeeded());
+  CHECK(number == 17);
+  REQUIRE(reader.end_field().succeeded());
+  REQUIRE(reader.end_object().succeeded());
+  CHECK_FALSE(string_name::find(unknown));
+}
+
+TEST_CASE("JSON 重复字段按解码文本比较，未驻留的键仍可区分", "[serialization]") {
+  using namespace caors::serialization;
+  json_options options{};
+  options.duplicate_key_policy = json_duplicate_key_policy::reject;
+  json_reader distinct{R"({"caors.input.aaa":0,"caors.input.bbb":1})", options};
+  REQUIRE(distinct.begin_object({}).succeeded());
+  CHECK(distinct.end_object().succeeded());
+  json_reader duplicate{R"({"caors.input.aaa":0,"caors.input.aa\u0061":1})", options};
+  CHECK(duplicate.begin_object({}).value() == caors::errc::duplicate_name);
+  CHECK_FALSE(caors::string_name::find("caors.input.aaa"));
+  CHECK_FALSE(caors::string_name::find("caors.input.bbb"));
+}

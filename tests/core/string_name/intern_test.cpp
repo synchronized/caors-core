@@ -7,6 +7,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <set>
 #include <string>
 #include <unordered_set>
 
@@ -48,10 +49,10 @@ TEST_CASE("core - text queries use the cached string name hash without interning
   const std::string_view text{"actor\0state", 11};
   const std::string_view miss{"actor\0other", 11};
   const caors::string_name name{text};
-  std::unordered_set<caors::string_name, caors::string_name_hash, std::equal_to<>> names{
+  std::unordered_set<caors::string_name, caors::string_name::hash, std::equal_to<>> names{
       caors::string_name{}, name};
 
-  CHECK(std::hash<caors::string_name>{}(name) == caors::string_name_hash{}(text));
+  CHECK(std::hash<caors::string_name>{}(name) == caors::string_name::hash{}(text));
   CHECK(names.contains(text));
   CHECK(names.contains(std::string_view{}));
   CHECK_FALSE(names.contains(miss));
@@ -72,4 +73,23 @@ TEST_CASE("驻留表对节点与长文本计费，命中后查询无需再次分
   REQUIRE(caors::string_name::find(text) == stored);
   CHECK(caors::string_name{text} == stored);
   CHECK(caors::base::statistics(tag).allocation_count == after.allocation_count);
+}
+
+TEST_CASE("驻留名称的空值与二进制文本遵循字节字典序", "[core]") {
+  using caors::base::string_name;
+  const auto empty = string_name::find({});
+  REQUIRE(empty.has_value());
+  CHECK(empty->empty());
+  CHECK(string_name::intern({}) == *empty);
+  const auto prefix = string_name::intern("a");
+  const auto longer = string_name::intern(std::string_view{"a\0x", 3});
+  const auto high = string_name::intern(std::string_view{"\xff", 1});
+  std::set<string_name, std::less<>> ordered{high, longer, *empty, prefix};
+  CHECK(*ordered.begin() == *empty);
+  CHECK(prefix < longer);
+  CHECK(longer < high);
+  CHECK(ordered.contains(std::string_view{"a\0x", 3}));
+  const std::string_view miss = "caors.test.string_name.ordered.miss";
+  CHECK_FALSE(ordered.contains(miss));
+  CHECK_FALSE(string_name::find(miss));
 }

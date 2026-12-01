@@ -227,7 +227,7 @@ method_set module_view::find_method(std::string_view name) const {
   return interned_name.has_value() ? find_method(*interned_name) : method_set{};
 }
 
-module_builder::module_builder(std::string_view name) : name_(name) {
+module_builder::module_builder(std::string_view name) : name_(core::string_name::intern(name)) {
   refresh();
   if (module_ == nullptr) {
     status_ = {error_domain::meta, errc::invalid_argument};

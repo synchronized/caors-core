@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include "caors/base/allocator.h"
+#include "caors/base/containers.h"
+#include "caors/base/string_name.h"
 
 #include <memory>
 #include <memory_resource>
@@ -26,13 +27,14 @@ using rows = std::pmr::vector<std::pair<std::pmr::string, std::pmr::string>>;
 #else
 #define CAORS_PMR_PROBE_API __attribute__((visibility("default")))
 #endif
+CAORS_PMR_PROBE_API caors::base::string_name intern_name(std::string_view text);
 CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);
 using caors::base::allocator;
 
-using text = std::basic_string<char, std::char_traits<char>, allocator<char>>;
+using text = caors::base::string;
 using entry = std::pair<text, text>;
-using allocated_rows = std::vector<entry, allocator<entry>>;
+using allocated_rows = caors::base::vector<entry>;
 CAORS_PMR_PROBE_API allocated_rows make_allocated_rows(allocator<entry> storage);
 CAORS_PMR_PROBE_API allocated_rows make_default_rows();
 CAORS_PMR_PROBE_API allocated_rows make_tagged_rows(std::string_view name);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/meta/identity_id.h"
 
 #include <cstdlib>
@@ -47,7 +47,14 @@ int main() {
   if (std::atexit(check_at_exit) != 0) {
     return EXIT_FAILURE;
   }
-  original_text = caors::string_name{first}.view();
+  const auto tag = caors::base::register_memory_tag("caors.string_name");
+  const auto before = caors::base::statistics(tag);
+  const auto empty = caors::string_name::find({});
+  if (!empty || !empty->empty() || caors::string_name::find(first) ||
+      caors::base::statistics(tag).allocation_count != before.allocation_count) {
+    return EXIT_FAILURE;
+  }
+  original_text = caors::string_name::intern(first).view();
   original_type = get_or_create_identity_id(identity_domain::type, first.data(), first.size());
   original_capability =
       get_or_create_identity_id(identity_domain::capability, first.data(), first.size());

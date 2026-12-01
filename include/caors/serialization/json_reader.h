@@ -55,7 +55,7 @@ private:
   };
 
   struct object_member {
-    string_name name{};
+    core::string name;
     json_span value{};
   };
 

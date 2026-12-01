@@ -21,7 +21,8 @@ namespace {
   return field.serialized_name.empty() ? field.field_name : field.serialized_name;
 }
 
-[[nodiscard]] bool member_name_matches_field(string_name name, const field_schema& field) noexcept {
+[[nodiscard]] bool member_name_matches_field(std::string_view name,
+                                             const field_schema& field) noexcept {
   const string_name current = serialized_field_name(field);
   return (!current.empty() && name == current) ||
          (!field.legacy_serialized_name.empty() && name == field.legacy_serialized_name);
@@ -197,7 +198,8 @@ public:
   }
 
   template <typename AddMember>
-  [[nodiscard]] error scan_object_members(AddMember&& add_member, std::size_t depth) {
+  [[nodiscard]] error scan_object_members(AddMember&& add_member, std::size_t depth,
+                                          memory::memory_resource* scratch) {
     skip_space();
     if (!consume('{')) {
       return invalid_json();
@@ -210,12 +212,11 @@ public:
     }
 
     while (true) {
-      core::string name_text;
-      error status = parse_string(name_text);
+      auto name = core::make_string(scratch);
+      error status = parse_string(name);
       if (status) {
         return status;
       }
-      core::string_name name{name_text};
 
       skip_space();
       if (!consume(':')) {
@@ -228,7 +229,7 @@ public:
         return status;
       }
 
-      status = add_member(name, value);
+      status = add_member(std::move(name), value);
       if (status) {
         return status;
       }
@@ -1016,7 +1017,7 @@ error json_reader::scan_object(json_span span, vector<object_member>& members,
                                std::size_t depth) const {
   json_span_cursor cursor{text_, options_, span.begin, span.end};
   return cursor.scan_object_members(
-      [&](string_name name, parsed_json_span value) -> error {
+      [&](core::string&& name, parsed_json_span value) -> error {
         for (object_member& member : members) {
           if (member.name != name) {
             continue;
@@ -1036,10 +1037,11 @@ error json_reader::scan_object(json_span span, vector<object_member>& members,
           break;
         }
 
-        members.push_back(object_member{name, json_span{value.begin, value.end, value.valid}});
+        members.push_back(
+            object_member{std::move(name), json_span{value.begin, value.end, value.valid}});
         return {};
       },
-      depth);
+      depth, scratch_resource_);
 }
 
 error json_reader::scan_array(json_span span, vector<json_span>& elements,

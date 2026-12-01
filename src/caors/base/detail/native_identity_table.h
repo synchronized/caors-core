@@ -3,16 +3,14 @@
 
 #pragma once
 
+#include "caors/base/containers.h"
 #include "caors/base/native_identity.h"
 #include "caors/config.h"
 
 #include <bit>
 #include <exception>
-#include <map>
 #include <memory_resource>
 #include <mutex>
-#include <set>
-#include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
@@ -22,7 +20,9 @@ namespace caors::base::detail {
 class native_identity_table {
 public:
   explicit native_identity_table(std::pmr::memory_resource* resource)
-      : entries_(resource), names_(resource), guids_(resource) {}
+      : entries_(decltype(entries_)::allocator_type{*resource}),
+        names_(decltype(names_)::allocator_type{*resource}),
+        guids_(decltype(guids_)::allocator_type{*resource}) {}
 
   [[nodiscard]] native_registration insert(std::string_view key, native_identity_descriptor spec) {
     if (key.empty() || spec.size == 0 || !std::has_single_bit(spec.alignment))
@@ -100,9 +100,9 @@ private:
   }
 
   mutable std::mutex mutex_;
-  std::pmr::map<std::pmr::string, entry, std::less<>> entries_;
-  std::pmr::vector<std::string_view> names_;
-  std::pmr::set<std::array<std::uint8_t, 16>> guids_;
+  base::map<base::string, entry, std::less<>> entries_;
+  base::vector<std::string_view> names_;
+  base::set<std::array<std::uint8_t, 16>> guids_;
 };
 
 [[nodiscard]] native_identity_table& type_identity_table();

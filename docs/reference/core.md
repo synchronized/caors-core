@@ -9,7 +9,7 @@
 
 当前已实现：
 
-- `caors/core/string_name.h`：运行期字符串名。
+- `caors/base/string_name.h`：运行期字符串名。旧包含路径 `caors/core/string_name.h` 转发到同一类型。
 - `caors/core/guid.h`：128-bit 稳定标识值类型。
 - `caors/core/type_guid.h`：基于 `guid` 的稳定类型标识。
 - `caors/core/containers.h`：基于 CAORS allocator 的基础容器和容器别名。
@@ -22,32 +22,22 @@
 
 ## string_name
 
-`string_name` 会把文本加入进程内字符串表，相同文本共享同一个运行期 entry：
+通过 `<caors/base/string_name.h>` 使用 `caors::base::string_name`。Meta 注册类型或字段时可显式驻留名称；按外部文本查询时使用 `find`，首次查询也无需分配。
 
 ```cpp
-caors::string_name first{"game.actor"};
-caors::string_name second{"game.actor"};
-
-first == second; // true
+using caors::base::string_name;
+const auto actor = string_name::intern("game.actor");
+const auto existing = string_name::find("game.actor");
+if (existing && *existing == actor) {
+  std::string_view bytes = actor.view();
+}
 ```
 
-它适合用于类型名、字段名、方法名、属性名等运行期名称比较和查找。
+空文本对应空名称，`find("")` 返回含空名称的 optional。未登记的非空文本返回 `std::nullopt`。文本可以包含零字节。相同字节在同一共享 Runtime 内对应同一条目；名称和 `view()` 借用的字符在 Runtime 存活期间有效。宿主与动态库需要链接同一份 Runtime。持久化时保存文本。
 
-需要取回字符串时：
+`string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
-```cpp
-caors::string text = first.string(resource); // 使用 CAORS allocator
-std::string std_text = first.to_string();    // 使用标准库字符串
-```
-
-需要注意：
-
-- 字符串表通过 Base 的 `caors.string_name` 标签资源存储节点与文本，保留到进程结束。静态析构期间可继续查询或驻留名称，宿主须保持 CAORS Runtime 及表使用的内存资源存活。
-- `string_name` 不承诺跨进程、跨版本或跨动态库边界稳定。
-- `string_name` 不暴露运行期 id；比较和哈希只适合当前进程内使用。
-- 驻留时缓存文本哈希。`string_name_hash` 与 `std::equal_to<>` 搭配时，
-  哈希容器可直接接受 `std::string_view` 查询，查找缺失的键不会向字符串表添加条目。
-- 序列化和资源引用应使用显式 `type_guid` 或业务自己的稳定 GUID。
+`name.string()` 返回拥有文本的 `caors::base::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。原来用旧资源指针的代码可以从 `name.view()` 和旧分配器显式构造 `caors::core::string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
 
 ## guid
 

@@ -64,14 +64,7 @@
 
 ### string_name
 
-`string_name` 是运行期字符串名。相同文本会共享同一个运行期 entry，适合名称比较和查找：
-
-```cpp
-caors::string_name name{"game.player"};
-std::string_view view = name.view();
-```
-
-`string_name` 不暴露运行期 id，不承诺跨进程或跨版本稳定。
+Meta 注册使用 `string_name::intern(text)` 保存名称，按文本查找已有类型、属性和方法使用 `string_name::find(text)`。查找未登记的文本不会扩大进程驻留池。名称的所有权、排序以及跨 DLL 使用约束见[驻留名称参考](core.md#string_name)。
 
 ### type_id
 

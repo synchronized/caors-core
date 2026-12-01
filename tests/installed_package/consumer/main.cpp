@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/allocator.h"
+#include "caors/base/containers.h"
 #include "caors/base/heap.h"
 #include "caors/base/native_identity.h"
+#include "caors/base/string_name.h"
 #include "caors/meta.h"
 #include "caors/object.h"
 #include "caors/platform/shared_library.h"
@@ -78,6 +79,13 @@ struct consumer_record {
 } // namespace
 
 int main() {
+  const auto name = caors::base::string_name::intern("caors.test.installed.name");
+  caors::base::unordered_set<caors::base::string_name, caors::base::string_name::hash,
+                             std::equal_to<>>
+      names{name};
+  if (!names.contains(name.view()) || caors::base::string_name::find(name.view()) != name) {
+    return 1;
+  }
   const auto native = caors::base::type_id_of<const int&>();
   if (!native || *native != caors::meta::id_of<int>()) {
     return 1;
@@ -88,7 +96,7 @@ int main() {
   caors::base::destroy(owned);
   {
     using alloc = caors::base::allocator<int>;
-    std::vector<int, alloc> values{{1, 2}, alloc{caors::base::resource(tag)}};
+    caors::base::vector<int> values{{1, 2}, alloc{caors::base::resource(tag)}};
     if (*values.get_allocator().resource() != caors::base::default_resource() || values.back() != 2) {
       return 1;
     }

@@ -19,6 +19,10 @@
 
 `caors::base::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/base/allocator.h)。
 
+### Base 容器
+
+`caors/base/string.h` 提供 `base::string` 和可指定分配器的 `base::basic_string`。`caors/base/containers.h` 提供 `vector`、`deque`、`list`、`map`、`set`、`unordered_map` 和 `unordered_set`，均在 `caors::base` 下。容器沿用标准模板参数顺序，默认使用 Base 分配器；可显式指定其他满足标准协议的分配器。普通复制选择固定资源、赋值保留目标资源等规则适用于默认的 Base 分配器。
+
 ### 标签与分配归属
 
 `register_memory_tag(name)` 登记并复制名称，相同文本在同一 Runtime 内取得相同的 32 位编号。空名称对应默认标签 0。`resource(tag)` 返回该标签的稳定 PMR，宿主与 DLL 可共用。使用相同 Runtime 的两个标签资源等价，容器可以在满足其余标准前置条件时交换缓冲区。

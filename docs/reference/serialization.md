@@ -655,6 +655,8 @@ caors::serialization::json_writer writer{output, options};
 caors::serialize(context, object, writer);
 ```
 
+类型化 `json_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称、别名和重复键的过程不会将输入文本写入进程驻留池。构造通用 DOM 的 `parse_json` 与 `parse_messagepack` 当前仍沿用 Variant 的字段名表示。
+
 ### MessagePack
 
 MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法文本会返回错误；

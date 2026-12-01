@@ -7,6 +7,10 @@
 
 namespace pmr_probe {
 
+caors::base::string_name intern_name(std::string_view text) {
+  return caors::base::string_name::intern(text);
+}
+
 void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag) {
   return caors::base::allocate(bytes, 128, tag);
 }

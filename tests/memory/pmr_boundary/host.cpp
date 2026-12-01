@@ -8,6 +8,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <array>
+#include <barrier>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
@@ -299,4 +300,20 @@ TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
   const auto after = caors::base::statistics(tag);
   CHECK(after.live_bytes == before.live_bytes);
   CHECK(after.deallocation_count == before.deallocation_count + 1);
+}
+
+TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
+  constexpr std::string_view text = "caors.test.pmr.concurrent.shared.name";
+  caors::base::string_name remote;
+  std::barrier start{2};
+  std::jthread worker{[&] {
+    start.arrive_and_wait();
+    remote = pmr_probe::intern_name(text);
+  }};
+  start.arrive_and_wait();
+  const auto local = caors::base::string_name::intern(text);
+  worker.join();
+  REQUIRE(remote == local);
+  CHECK(remote.view().data() == local.view().data());
+  CHECK(caors::base::string_name::find(text) == remote);
 }

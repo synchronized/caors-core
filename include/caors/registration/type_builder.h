@@ -117,7 +117,7 @@ public:
 
   type_builder(meta::context& ctx, std::string_view name)
       : registry_(&ctx.get_registry()),
-        pending_(meta::detail::static_type_id<value_type>(), core::string_name{name},
+        pending_(meta::detail::static_type_id<value_type>(), core::string_name::intern(name),
                  registry_->state_resource_) {
     if (name.empty()) {
       status_ = {error_domain::meta, errc::invalid_argument};
@@ -292,7 +292,7 @@ private:
 
   /** @brief 写入类型 metadata。 */
   template <typename Value> type_builder& register_metadata(std::string_view key, Value&& value) {
-    return register_metadata(core::string_name{key}, std::forward<Value>(value));
+    return register_metadata(core::string_name::intern(key), std::forward<Value>(value));
   }
 
   /** @brief 写入类型 metadata。 */
@@ -580,7 +580,7 @@ private:
     }
 
     status_ = pending_.add_nested_type(
-        meta::detail::nested_type_data{core::string_name{name}, nested_type.id()});
+        meta::detail::nested_type_data{core::string_name::intern(name), nested_type.id()});
     return *this;
   }
 
