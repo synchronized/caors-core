@@ -696,7 +696,11 @@ meta::type sequence_view::get_value_type() const noexcept {
     return {};
   }
   const meta::sequence_ops* info = data();
-  return valid() && info->get_value_type != nullptr ? info->get_value_type() : meta::type{};
+  if (!valid())
+    return {};
+  if (type_.kind() == type_kind::sequence)
+    return type_.get_value_type();
+  return info->get_value_type();
 }
 
 std::optional<std::size_t> sequence_view::size() const {
@@ -736,9 +740,9 @@ any_ref sequence_view::element_ref(std::size_t index) const {
   if (writable() && info->mutable_element != nullptr) {
     element = info->mutable_element(const_cast<void*>(storage_), index);
     element_writable = element != nullptr;
-  } else {
-    element = info->element(storage_, index);
   }
+  if (!element)
+    element = info->element(storage_, index);
 
   if (element == nullptr) {
     return {};

@@ -40,27 +40,45 @@ public:
   /** @brief 定位本地实例属性。宿主类型或注册代不匹配时返回空位置。 */
   [[nodiscard]] static CAORS_API basic_value_ref property(property_binding binding, any_ref host);
 
+  /** @brief 按下标定位序列。每次操作重新查找，越界时暂不可用，原宿主须继续存活。 */
+  [[nodiscard]] static CAORS_API basic_value_ref sequence_element(any_ref host, std::size_t index);
+
   /** @brief 拥有自定义定位模型。模型在每次操作时定位对象，宿主和资源须活过句柄。
-   * 模型提供 access、borrow_const、borrow_mutable、read、write_copy、write_move。
-   * 若候选可能拥有宿主，模型须提供 aliases_owner(any) 检查。写入模型只修改对象，
+   * 只读模型提供 access、borrow_const、read。可写模型另提供 borrow_mutable、write_copy 和
+   * write_move。 若候选可能拥有宿主，模型须提供 aliases_owner(any) 检查。写入模型只修改对象，
    * 句柄负责在成功后消费候选。
    */
   template <typename Model>
   [[nodiscard]] static basic_value_ref
   locate(type native, Model model, memory_resource& resource = base::default_resource()) {
-    static constexpr detail::location_ops ops{
-        [](const void* p) { return static_cast<const Model*>(p)->access(); },
-        [](const void* p) { return static_cast<const Model*>(p)->borrow_const(); },
-        [](const void* p) { return static_cast<const Model*>(p)->borrow_mutable(); },
-        [](const void* p, const any& owner) {
+    static constexpr auto ops = [] {
+      detail::location_ops table{};
+      table.access = [](const void* p) { return static_cast<const Model*>(p)->access(); };
+      table.borrow_const = [](const void* p) {
+        return static_cast<const Model*>(p)->borrow_const();
+      };
+      table.read = [](const void* p, memory_resource* r) {
+        return static_cast<const Model*>(p)->read(r);
+      };
+      if constexpr (Mutable) {
+        table.borrow_mutable = [](const void* p) {
+          return static_cast<const Model*>(p)->borrow_mutable();
+        };
+        table.aliases_owner = [](const void* p, const any& owner) {
           if constexpr (requires(const Model& m) { m.aliases_owner(owner); })
             return static_cast<const Model*>(p)->aliases_owner(owner);
           else
             return false;
-        },
-        [](const void* p, memory_resource* r) { return static_cast<const Model*>(p)->read(r); },
-        [](const void* p, const any_ref& v) { return static_cast<const Model*>(p)->write_copy(v); },
-        [](const void* p, any& v) { return static_cast<const Model*>(p)->write_move(v); }};
+        };
+        table.write_copy = [](const void* p, const any_ref& v) {
+          return static_cast<const Model*>(p)->write_copy(v);
+        };
+        table.write_move = [](const void* p, any& v) {
+          return static_cast<const Model*>(p)->write_move(v);
+        };
+      }
+      return table;
+    }();
     basic_value_ref ref;
     if (native) {
       ref.storage_ = core::erased_storage(resource);

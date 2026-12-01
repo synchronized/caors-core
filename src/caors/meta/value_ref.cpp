@@ -2,6 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/value/value_ref.h"
+#include "caors/meta/detail/type_access.h"
+#include "caors/meta/value/view_factory.h"
 
 namespace caors::meta {
 namespace {
@@ -42,6 +44,40 @@ struct direct_location {
   }
 };
 
+bool contains_host(const any& owner, const void* host) {
+  const auto address = reinterpret_cast<std::uintptr_t>(host);
+  const auto start = reinterpret_cast<std::uintptr_t>(owner.data());
+  return address >= start && address - start < owner.size();
+}
+
+struct indexed_location {
+  sequence_view view;
+  const void* host;
+  std::size_t index;
+
+  location_access access() const { return direct_location{view.element_ref(index)}.access(); }
+  any_ref borrow_const() const { return view.element_ref(index); }
+  any_ref borrow_mutable() const { return view.element_ref(index); }
+  bool aliases_owner(const any& owner) const {
+    return contains_host(owner, host) || owner.data() == view.element_ref(index).data();
+  }
+  result<any> read(memory_resource* r) const {
+    return direct_location{view.element_ref(index)}.read(r);
+  }
+  result<void> write_copy(const any_ref& source) const {
+    auto target = view.element_ref(index);
+    if (!target.mutable_data())
+      return written(false);
+    return direct_location{target}.write_copy(source);
+  }
+  result<void> write_move(any& source) const {
+    auto target = view.element_ref(index);
+    if (!target.mutable_data())
+      return written(false);
+    return direct_location{target}.write_move(source);
+  }
+};
+
 struct property_location {
   property_binding binding;
   any_ref host;
@@ -60,9 +96,7 @@ struct property_location {
   }
   bool aliases_owner(const any& owner) const {
     // 宿主也可能是候选对象中的基类或成员子对象。
-    const auto address = reinterpret_cast<std::uintptr_t>(host.data());
-    const auto start = reinterpret_cast<std::uintptr_t>(owner.data());
-    return address >= start && address - start < owner.size();
+    return contains_host(owner, host.data());
   }
   any_ref borrow_const() const { return binding.borrow(host); }
   any_ref borrow_mutable() const { return binding.borrow_mutable(host); }
@@ -93,6 +127,17 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::property(property_binding bin
     return {};
   auto native = binding.value_type();
   return locate(std::move(native), property_location{std::move(binding), std::move(host)});
+}
+
+template <bool Mutable>
+basic_value_ref<Mutable> basic_value_ref<Mutable>::sequence_element(any_ref host,
+                                                                    std::size_t index) {
+  auto view = make_sequence_view(host);
+  auto element = view.get_value_type();
+  if (!element || detail::type_access::registry_of(host.get_type()) !=
+                      detail::type_access::registry_of(element))
+    return {};
+  return locate(element, indexed_location{std::move(view), host.data(), index});
 }
 
 template class basic_value_ref<true>;
