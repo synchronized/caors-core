@@ -4,6 +4,7 @@
 #ifndef CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
 #define CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
 
+#include "caors/meta/annotated_construction.h"
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"
 
@@ -14,6 +15,7 @@ struct plan_field {
   meta::property_binding binding;
   std::size_t child;
   bool required;
+  bool constructor_argument = false;
 };
 
 using scalar_reader = result<core::value, plan_error> (*)(const meta::any_ref&,
@@ -24,6 +26,9 @@ struct plan_node {
   base::guid guid{};
   scalar_reader scalar = nullptr;
   base::vector<plan_field> fields{};
+  const meta::native_construction* construction{};
+  base::vector<std::size_t> argument_fields{};
+  base::vector<std::size_t> remaining_fields{};
 };
 
 struct plan_set_data {

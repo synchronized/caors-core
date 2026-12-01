@@ -27,6 +27,18 @@ struct record {
   record_policy policy = record_policy::explicit_only;
 };
 
+/** @brief 显式构造参数对应的直接字段逻辑名，按原生参数顺序排列。 */
+struct constructor_binding {
+  base::vector<base::string> fields;
+  constructor_binding(std::initializer_list<base::string> names) : fields(names) {}
+};
+
+/** @brief 显式工厂的参数字段，以其签名顺序列出。 */
+struct factory_binding {
+  base::vector<base::string> fields;
+  factory_binding(std::initializer_list<base::string> names) : fields(names) {}
+};
+
 /** @brief 计划构建或采集失败的位置。路径从根到出错字段，独立拥有名称。 */
 struct plan_error {
   error cause;

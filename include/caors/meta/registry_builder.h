@@ -5,6 +5,7 @@
 #define CAORS_META_REGISTRY_BUILDER_H_
 
 #include "caors/base/result.h"
+#include "caors/meta/annotated_construction.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
 #include "caors/meta/registry_ref.h"
@@ -73,6 +74,17 @@ public:
             capability_key_of<M>(),
             detail::make_owned_capability<M>(std::move(value), pending_.resource()));
       return *this;
+    }
+
+    /** @brief 在指定构造签名上登记类型化元信息；同种注解只能选择一个签名。 */
+    template <typename... A, typename M> type_registration& constructor(M annotation) {
+      return metadata(annotated_constructor<M>::template make<T, A...>(std::move(annotation)));
+    }
+
+    /** @brief 登记返回 T 或 result<T,E> 的自由函数或静态工厂，E 可转换为 caors::error。 */
+    template <auto Factory, typename M> type_registration& factory(M annotation) {
+      return metadata(
+          annotated_factory<M>::template make_factory<T, Factory>(std::move(annotation), Factory));
     }
 
     /** @brief 一次性提交完整类型及其属性。 */

@@ -85,9 +85,16 @@ public:
     indices_.emplace(type.id().value(), index);
     plans_.nodes.emplace_back().native = type;
     const auto* policy = type.get_raw_ops<record>();
+    const auto* ctor = type.get_raw_ops<meta::annotated_constructor<constructor_binding>>();
+    const auto* factory = type.get_raw_ops<meta::annotated_factory<factory_binding>>();
+    if (ctor && factory)
+      return failure(errc::invalid_argument);
+    if (type.get_raw_ops<meta::annotated_constructor<factory_binding>>() ||
+        type.get_raw_ops<meta::annotated_factory<constructor_binding>>())
+      return failure(errc::invalid_argument);
     auto scalar = scalar_strategy(type);
     if (scalar) {
-      if (policy)
+      if (policy || ctor || factory)
         return failure(errc::invalid_type);
       plans_.nodes[index].scalar = scalar;
       return index;
@@ -119,7 +126,29 @@ public:
       plans_.nodes[index].fields.push_back(
           {base::string{name}, std::move(*reader), *child, option && option->required});
     }
-    std::ranges::sort(plans_.nodes[index].fields, {}, &detail::plan_field::name);
+    auto& node = plans_.nodes[index];
+    std::ranges::sort(node.fields, {}, &detail::plan_field::name);
+    if (ctor || factory) {
+      node.construction = ctor ? &ctor->signature() : &factory->signature();
+      const auto& fields = ctor ? ctor->annotation().fields : factory->annotation().fields;
+      const auto parameters = node.construction->parameters();
+      if (node.construction->owner() != type.id() || fields.size() != parameters.size())
+        return failure(errc::invalid_argument);
+      for (std::size_t i = 0; i < fields.size(); ++i) {
+        auto field =
+            std::ranges::lower_bound(node.fields, fields[i], {}, &detail::plan_field::name);
+        if (field == node.fields.end() || field->name != fields[i] || field->constructor_argument)
+          return at_field(plan_error{errc::invalid_field}, fields[i]);
+        if (field->binding.value_type().id() != parameters[i].native)
+          return at_field(plan_error{errc::invalid_type}, fields[i]);
+        node.argument_fields.push_back(static_cast<std::size_t>(field - node.fields.begin()));
+        field->constructor_argument = true;
+      }
+      for (std::size_t i = 0; i < node.fields.size(); ++i) {
+        if (!node.fields[i].constructor_argument)
+          node.remaining_fields.push_back(i);
+      }
+    }
     return index;
   }
 

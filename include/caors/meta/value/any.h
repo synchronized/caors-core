@@ -17,6 +17,9 @@
 #include <utility>
 
 namespace caors::meta {
+namespace detail {
+struct constructor_access;
+}
 
 [[nodiscard]] owned_value make_owned_value(meta::type type, void* value,
                                            memory::memory_resource* resource,
@@ -338,6 +341,7 @@ public:
 
 private:
   friend class any_ref;
+  friend struct detail::constructor_access;
 
   enum class storage_mode : unsigned char {
     empty,

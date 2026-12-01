@@ -50,7 +50,26 @@ auto restored = root.restore_into(ref, saved);
 
 记录字段使用 `field{.required = true}` 声明必须出现。可选字段缺失时保留目标现值或新对象的初值。写入前会预检整棵记录的 GUID、字段与标量，包括同符号整数的原生范围和浮点宽度。未知字段默认报错，`execution_options::ignore_unknown_fields` 可显式忽略。`string_name` 默认只恢复已经驻留的名称，显式设置 `allow_intern` 方可新增名称。
 
-`.property<&T::get, &T::set>("name", field{})` 可登记 getter 和 setter。部分嵌套记录通过 setter 写回时，先读取已有子对象的副本，更新输入里出现的字段，再调用一次 setter。结构预检失败发生在原生写入之前。业务 setter 拒绝或抛异常时，构造候选由 RAII 销毁；就地恢复可能已写入先前字段。没有默认构造函数的现有对象仍可登记就地恢复。显式构造参数绑定、整值安装及容器恢复仍在开发计划中。
+`.property<&T::get, &T::set>("name", field{})` 可登记 getter 和 setter。部分嵌套记录通过 setter 写回时，先读取已有子对象的副本，更新输入里出现的字段，再调用一次 setter。结构预检失败发生在原生写入之前。业务 setter 拒绝或抛异常时，构造候选由 RAII 销毁；就地恢复可能已写入先前字段。没有默认构造函数的现有对象仍可登记就地恢复。整值安装及容器恢复仍在开发计划中。
+
+没有默认构造函数或带只读字段的记录可显式选择构造函数。以下注册把存档字段 `id` 传给构造函数。构建计划时就会校验字段名和原生参数类型。
+
+```cpp
+struct ticket {
+  explicit ticket(int input) : id(input) {}
+  const int id;
+};
+auto status = types.type<ticket>(ticket_id)
+    .metadata(caors::serialization::record{caors::serialization::record_policy::all})
+    .property<&ticket::id>("id")
+    .constructor<int>(caors::serialization::constructor_binding{"id"})
+    .commit();
+```
+
+绑定使用直接字段的逻辑名，列表按签名参数顺序排列。每个绑定字段在构造时必须出现，不能重复，且原生类型必须精确匹配。参数支持按值、`const T&` 和 `T&&` 传递。构造函数和工厂均不得保存对临时参数的引用。未绑定的字段在构造之后恢复，缺失的可选字段保留构造初值。记录含只读字段时可单独申请 `construct`。
+
+使用工厂时改为 `.factory<&make_ticket>(caors::serialization::factory_binding{"id"})`。同一类型只能选择一个持久化构造入口。返回 `T` 的工厂可在最终地址生成不可移动对象；返回 `result<T,E>` 时，成功值须可移动或复制到目标，`E` 须可转换为 `caors::error`。工厂失败保留错误分类及所在字段路径，原生异常传播。参数句柄容器使用暂存资源，可转入最终对象的参数值使用结果资源。
+
 
 这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。原先 `to_json()` 生成的普通业务 JSON 仍使用对应的旧读取入口。
 

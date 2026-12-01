@@ -24,6 +24,10 @@ Windows x64，`windows-msvc-debug`。通过 `scripts/msvc.ps1 -Action configure`
 
 新增用例涉及按值 getter 与 setter 的部分记录、必需字段、同符号整数范围、错误路径、只读输入、候选析构、缺少默认构造和名称驻留权限。所有用例只编译链接。运行期副作用、析构次数和内存资源归属仍需阶段实测。
 
+## 显式构造函数与工厂批次
+
+本机 `windows-msvc-debug` 以 5 个并行作业成功编译、链接 Runtime 以及 `caors_serialization_value_test`、`caors_serialization_core_test`、`caors_meta_property_test`、`caors_meta_value_test`，构建退出码为 0。新增夹具覆盖嵌套只读字段、移动参数、不可移动结果、零参数工厂、冲突与错配、错误传播和异常清理。此批只验证编译链接，参数生存期、错误路径、失败时的分配释放及运行时行为仍待执行验证。
+
 ## 待验范围
 
-按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。显式构造参数绑定、整值安装与容器恢复仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。
+按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。整值安装与容器恢复仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。
