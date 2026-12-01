@@ -41,7 +41,7 @@ Base、Memory、Core、Value、Meta 和 Serialization 中以编号范围归档�
 | `tests/meta/plugin_identity`、`tests/meta/identity` | 已有身份回归可作为基线；不能替代新 Native Identity 契约原型 | M01 / P01 |
 | `tests/meta/value/any_test.cpp`、`any_ref_test.cpp` | 迁移时区分现有拥有、复制与借用行为；补充不可移动对象和多继承场景 | M02/M04 / P04 |
 
-上述为模块级初步判断，尚未授权整体删除 Object/Plugin，也不等于逐 API 审计完成。
+上表记录基线时的初步判断。Object 与 Plugin 的实际删除范围及替代验证见本页后续批次。
 
 ### 公共头依赖扫描
 
@@ -454,6 +454,20 @@ detach 后查询已失效，草稿层对象销毁后旧类型视图仍保活资�
 Windows MSVC 严格共享 Debug 全量通过 83/83，全新安装与迁移前缀各通过 5/5。
 消费端在安装头和链接库之间传递宿主所有者，验证注册层释放后弱引用过期。
 
+### 插件管理器退出
+
+`cec54f1c` 保留了删除前的管理器、只读插件句柄和诊断实现。仓内唯一调用方是跨 DLL 协议测试。
+在上述 Gneiss 固定快照的 C++ 和 CMake 文件中检索旧公共头、管理器和卸载诊断的限定名，均无匹配。
+新版[协议测试](../../tests/plugins/protocol/plugin_binary_test.cpp)由宿主直接加载两个模块，绑定各自的草稿，
+成功后发布到同一注册表。失败插件确实在草稿里写入了一个类型，宿主能丢弃草稿并保持主表无此记录。
+
+宿主在一次真实 DLL 方法调用期间撤销服务、分离注册层，检查旧视图失效，再放行已经进入的调用。
+调用返回后释放宿主对层和二进制的引用，三个擦除值仍能执行插件析构，释放最后一个视图后
+模块所有者的弱引用过期。再次加载覆盖并发查询与固定层的提前分离限制。
+旧索引、重载代号、卸载诊断和只供旧管理器使用的两个注册层计数已随管理器删除。
+Windows MSVC 严格共享 Debug 编译通过，全量 CTest 83/83；全新安装和迁移前缀分别通过 5/5。
+检查当前 DLL 导出表，仍可找到 `plugin_binary`，管理器及两个旧计数导出均已消失。
+
 ## 基线执行
 
 使用仓库包装脚本初始化 Visual Studio 开发环境：
@@ -530,6 +544,9 @@ MessagePack DOM 编码均覆盖非法字节；还验证了合法码点边界、�
 本机首次复用的旧 Release 目录曾混入已删除的 IO 目标而链接失败，本机结论取自本次创建的独立 Release 构建目录。
 
 ### Web 单线程基线
+
+提交 `cec54f1c` 的[Web 回归](https://github.com/synchronized/caors-core/actions/runs/46544197235)
+通过，覆盖注册层宿主所有权改动后的 Web 构建与该工作流的消费验证。原生 DLL 的实际卸载由原生平台单独测试。
 
 提交 `7be743dd` 的[Emscripten 5.0.6 工作流](https://github.com/synchronized/caors-core/actions/runs/46428549827)
 通过静态 Release、公共头、Node 协议、拒绝动态库与 pthread 配置、安装和迁移消费端、

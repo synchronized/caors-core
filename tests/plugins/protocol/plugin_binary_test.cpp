@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/plugins/plugin_binary.h"
-#include "caors/plugins/plugin_manager.h"
 
 #include "caors/memory/tracking.h"
 #include "caors/meta/capability_facade.h"
@@ -35,6 +34,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -49,6 +49,41 @@ struct host_primary_type {};
 void CAORS_PLUGIN_CALL capture_log(void* context, std::uint32_t, const char* message,
                                    std::size_t size) {
   static_cast<std::string*>(context)->assign(message, size);
+}
+
+struct registered_module {
+  std::shared_ptr<caors::plugins::plugin_binary> binary;
+  std::unique_ptr<caors::meta::registry_layer> layer;
+};
+
+// 两个测试 DLL 都向自己的草稿层注册。宿主只发布初始化成功的层。
+caors::result<registered_module>
+register_module(caors::plugins::plugin_host& host, caors::meta::registry& registry,
+                const std::filesystem::path& path,
+                caors::meta::registry_layer_lifetime lifetime =
+                    caors::meta::registry_layer_lifetime::detachable) {
+  auto loaded = caors::plugins::plugin_binary::load(path, &host.abi());
+  if (!loaded) {
+    return caors::fail<registered_module>(loaded.error());
+  }
+  auto binary = std::make_shared<caors::plugins::plugin_binary>(std::move(*loaded));
+  auto layer = registry.create_layer(
+      caors::meta::registry_layer_options{.lifetime = lifetime, .lifetime_owner = binary});
+  void* owner = binary->owner_token();
+  if (const auto status = host.bind_registration_context(owner, &layer->get_registry())) {
+    return caors::fail<registered_module>(status);
+  }
+  auto status = binary->initialize();
+  host.unbind_registration_context(owner);
+  if (!status) {
+    status = registry.publish_layer(*layer);
+  }
+  if (status) {
+    (void)binary->shutdown();
+    host.remove_services(owner);
+    return caors::fail<registered_module>(status);
+  }
+  return caors::ok(registered_module{std::move(binary), std::move(layer)});
 }
 
 } // namespace
@@ -128,14 +163,24 @@ int main(int argc, char** argv) {
     return fail("缺少入口的动态库没有被拒绝");
   }
 
-  auto failure_result = caors::plugins::plugin_binary::load(argv[5]);
+  auto failure_result = caors::plugins::plugin_binary::load(argv[5], &host.abi());
   if (!failure_result) {
     return fail("无法加载生命周期失败插件");
   }
-  auto failure = std::move(*failure_result);
-  if (!failure.initialize() || failure.state() != caors::plugins::plugin_state::failed ||
-      failure.shutdown() || failure.state() != caors::plugins::plugin_state::loaded) {
-    return fail("插件生命周期失败没有进入 failed 状态");
+  {
+    auto failure = std::make_shared<caors::plugins::plugin_binary>(std::move(*failure_result));
+    auto draft =
+        registry.create_layer(caors::meta::registry_layer_options{.lifetime_owner = failure});
+    if (host.bind_registration_context(failure->owner_token(), &draft->get_registry())) {
+      return fail("失败插件未取得独立草稿");
+    }
+    const auto status = failure->initialize();
+    host.unbind_registration_context(failure->owner_token());
+    if (!status || failure->state() != caors::plugins::plugin_state::failed ||
+        !draft->get_registry().find_type("caors.test.plugin.failed_draft") ||
+        registry.find_type("caors.test.plugin.failed_draft") || failure->shutdown()) {
+      return fail("失败前写入的类型未隔离在草稿内或插件无法关闭");
+    }
   }
 
   caors::plugins::plugin_build_compatibility_diagnostic incompatible_diagnostic{};
@@ -161,31 +206,13 @@ int main(int argc, char** argv) {
     return fail("缺失 build extension 的插件没有被拒绝或诊断不正确");
   }
 
-  caors::plugins::plugin_manager manager{registry};
-  auto managed_result = manager.load(argv[1]);
-  if (!managed_result) {
-    return fail("plugin manager 无法加载有效插件");
+  auto first = register_module(host, registry, argv[1]);
+  if (!first) {
+    return fail("首个插件注册失败");
   }
-  const caors::plugins::plugin managed = *managed_result;
-  const caors::guid managed_id = managed.id();
-  const std::uint64_t first_generation = managed.generation();
-  if (!managed || manager.size() != 1 ||
-      manager.find(managed_id).generation() != first_generation ||
-      manager.load(argv[1]).error() !=
-          caors::error{caors::error_domain::plugins, caors::errc::duplicate_id}) {
-    return fail("plugin manager 索引或重复 ID 校验错误");
-  }
-  if (manager.initialize(managed_id) ||
-      managed.state() != caors::plugins::plugin_state::initialized) {
-    return fail("plugin manager 初始化或 layer 发布失败");
-  }
-  auto second_result = manager.load(argv[2]);
-  if (!second_result) {
-    return fail("plugin manager 无法加载第二个有效插件");
-  }
-  const caors::plugins::plugin second = *second_result;
-  const caors::guid second_id = second.id();
-  if (manager.initialize(second_id) || manager.size() != 2 ||
+  std::weak_ptr<const void> first_owner = first->binary;
+  auto second = register_module(host, registry, argv[2]);
+  if (!second || first->binary->descriptor().id == second->binary->descriptor().id ||
       !registry.find_type("caors.test.plugin.host_primary") ||
       !registry.find_type("caors.test.plugin.reflected")) {
     return fail("host primary 与两个 plugin layer 未能同时发布");
@@ -208,8 +235,13 @@ int main(int argc, char** argv) {
   second_codec = {};
   second_owned.reset();
   second_type = {};
-  if (manager.unload(second_id) || manager.size() != 1 || second ||
-      result_tracking.statistics().bytes_in_use != 0 ||
+  std::weak_ptr<const void> second_owner = second->binary;
+  if (registry.detach_layer(*second->layer) || second->binary->shutdown()) {
+    return fail("第二个插件分离或关闭失败");
+  }
+  second->layer.reset();
+  second->binary.reset();
+  if (!second_owner.expired() || result_tracking.statistics().bytes_in_use != 0 ||
       registry.find_type("caors.test.plugin.second") ||
       !registry.find_type("caors.test.plugin.host_primary")) {
     return fail("第二个 plugin layer 卸载或 result resource 释放失败");
@@ -263,7 +295,7 @@ int main(int argc, char** argv) {
   auto codec_view = codec.bind(owned.ref());
   const auto codec_value = codec_view.make_value(caors::serialization::context{});
   const auto* control =
-      static_cast<const caors_plugin_protocol_test_extension*>(managed.get_extension(
+      static_cast<const caors_plugin_protocol_test_extension*>(first->binary->get_extension(
           CAORS_PLUGIN_PROTOCOL_TEST_EXTENSION_ID, CAORS_PLUGIN_PROTOCOL_TEST_EXTENSION_VERSION));
   if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
       !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
@@ -288,13 +320,13 @@ int main(int argc, char** argv) {
       constructor.argument_count() != 1 || !constructor_owned || constructed_value == nullptr ||
       *constructed_value != 88 || !codec.can_make_value() || !codec_view || !codec_value ||
       control == nullptr || control->struct_size < sizeof(caors_plugin_protocol_test_extension) ||
-      manager.start(managed_id) || managed.state() != caors::plugins::plugin_state::running) {
+      first->binary->start() || first->binary->state() != caors::plugins::plugin_state::running) {
     return fail("插件反射类型、method 或测试控制扩展没有发布");
   }
   // 服务使用插件 ABI 的 owner；关闭后即使 registry 层仍被旧视图持有也必须撤销。
   const auto service_id = caors::guid::parse("424d823f-d793-4870-b7b0-0432e8e539a1");
-  if (!service_id || manager.host().publish_service(*service_id, 1, control, control->context) ||
-      manager.host().find_service(*service_id, 1, 1) != control) {
+  if (!service_id || host.publish_service(*service_id, 1, control, control->context) ||
+      host.find_service(*service_id, 1, 1) != control) {
     return fail("无法为插件 owner 注册测试服务");
   }
   control->reset(control->context);
@@ -311,22 +343,16 @@ int main(int argc, char** argv) {
     (void)invocation.get();
     return fail("插件 method 没有进入 in-flight 状态");
   }
-  const caors::error pending_unload = manager.unload(managed_id);
-  const caors::plugins::plugin_unload_diagnostic pending_diagnostic = managed.unload_diagnostic();
-  if (pending_unload != caors::error{caors::error_domain::plugins, caors::errc::pending} ||
-      managed.state() != caors::plugins::plugin_state::detached_pending_release ||
-      manager.host().find_service(*service_id, 1, 1) != nullptr ||
-      pending_diagnostic.id != managed_id || pending_diagnostic.generation != first_generation ||
-      pending_diagnostic.state != caors::plugins::plugin_state::detached_pending_release ||
-      pending_diagnostic.lifetime != caors::plugins::plugin_lifetime_policy::detachable ||
-      pending_diagnostic.in_flight_calls == 0 || pending_diagnostic.layer_lease_count <= 2 ||
-      pending_diagnostic.local_type_count == 0 || !pending_diagnostic.blocked() ||
-      registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
-      reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
-      object || object_facade || factory || factory_owned || constructor || constructor_owned ||
-      codec || codec_view || reflected_object || object_factory || pointer || handle ||
-      enum_value || schema || schema.raw() != nullptr || proxy_capability || proxy_view ||
-      sequence || set || associative || pair || tuple || variant || indirect) {
+  // 先关闭新入口；已经进入插件的调用仍可完成，并保留所需服务到它返回。
+  if (host.remove_services(first->binary->owner_token()) != 1 ||
+      host.find_service(*service_id, 1, 1) != nullptr || registry.detach_layer(*first->layer) ||
+      first->layer->in_flight_calls() == 0 || registry.find_type("caors.test.plugin.reflected") ||
+      reflected || reflected_property || reflected_accessor || reflected_method ||
+      reflected_overload || reflected_nested || owned || object || object_facade || factory ||
+      factory_owned || constructor || constructor_owned || codec || codec_view ||
+      reflected_object || object_factory || pointer || handle || enum_value || schema ||
+      schema.raw() != nullptr || proxy_capability || proxy_view || sequence || set || associative ||
+      pair || tuple || variant || indirect) {
     control->release(control->context);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
@@ -336,6 +362,14 @@ int main(int argc, char** argv) {
     return fail("detach 前已进入的 method 没有安全完成");
   }
   invocation = {};
+  if (first->layer->in_flight_calls() != 0 || first->binary->stop() || first->binary->shutdown()) {
+    return fail("在途调用返回后插件未能停止并关闭");
+  }
+  first->layer.reset();
+  first->binary.reset();
+  if (first_owner.expired()) {
+    return fail("旧视图与擦除值未能保活动态库");
+  }
   object = {};
   object_facade = {};
   sequence = {};
@@ -369,36 +403,20 @@ int main(int argc, char** argv) {
   reflected_object = {};
   object_factory = {};
   reflected = {};
-  if (manager.unload(managed_id)) {
-    return fail("释放旧反射视图后 plugin manager 仍无法完成卸载");
-  }
-  if (managed || managed.state() != caors::plugins::plugin_state::unloaded || manager.size() != 0 ||
-      manager.find(managed_id)) {
-    return fail("plugin manager 卸载后旧句柄没有失效");
+  if (!first_owner.expired()) {
+    return fail("最后一个旧视图释放后仍持有动态库");
   }
 
-  auto reloaded_result = manager.load(argv[1]);
-  if (!reloaded_result || reloaded_result->generation() == first_generation ||
-      manager.unload(reloaded_result->id())) {
-    return fail("plugin manager 重新加载没有生成新的 generation");
+  auto failed = register_module(host, registry, argv[5]);
+  if (failed || failed.error().value() != caors::errc::backend_failure ||
+      registry.find_type("caors.test.plugin.failed_draft")) {
+    return fail("初始化失败的草稿污染了主注册表或错误原因丢失");
   }
 
-  auto failed_managed_result = manager.load(argv[5]);
-  if (!failed_managed_result) {
-    return fail("plugin manager 无法加载 initialize 失败插件");
-  }
-  const caors::plugins::plugin failed_managed = *failed_managed_result;
-  if (!manager.initialize(failed_managed.id()) ||
-      failed_managed.state() != caors::plugins::plugin_state::failed ||
-      registry.find_type("caors.test.plugin.failed_draft") || manager.unload(failed_managed.id())) {
-    return fail("initialize 失败的 draft 污染了主 registry 或无法清理");
-  }
-
-  auto concurrent_result = manager.load(argv[1]);
-  if (!concurrent_result || manager.initialize(concurrent_result->id())) {
+  auto concurrent = register_module(host, registry, argv[1]);
+  if (!concurrent) {
     return fail("无法为并发查询测试重新加载插件");
   }
-  const caors::guid concurrent_id = concurrent_result->id();
   std::atomic<bool> stop_queries{false};
   std::atomic<std::size_t> valid_queries{0};
   std::atomic<std::size_t> absent_queries{0};
@@ -416,7 +434,7 @@ int main(int argc, char** argv) {
          std::chrono::steady_clock::now() < query_deadline) {
     std::this_thread::yield();
   }
-  const caors::error concurrent_unload = manager.unload(concurrent_id);
+  const caors::error detached = registry.detach_layer(*concurrent->layer);
   while (absent_queries.load(std::memory_order_acquire) == 0 &&
          std::chrono::steady_clock::now() < query_deadline) {
     std::this_thread::yield();
@@ -424,33 +442,19 @@ int main(int argc, char** argv) {
   stop_queries.store(true, std::memory_order_release);
   querying.get();
   if (valid_queries.load(std::memory_order_acquire) == 0 ||
-      absent_queries.load(std::memory_order_acquire) == 0 ||
-      (concurrent_unload &&
-       concurrent_unload != caors::error{caors::error_domain::plugins, caors::errc::pending}) ||
-      (concurrent_unload && manager.unload(concurrent_id))) {
+      absent_queries.load(std::memory_order_acquire) == 0 || detached ||
+      concurrent->binary->shutdown()) {
     return fail("并发查询没有一致观察 publish/detach snapshot");
   }
+  concurrent->layer.reset();
+  concurrent->binary.reset();
 
   caors::meta::registry pinned_registry{};
-  caors::plugins::plugin_manager pinned_manager{pinned_registry};
-  auto pinned_result = pinned_manager.load(
-      argv[1],
-      caors::plugins::plugin_load_options{caors::plugins::plugin_lifetime_policy::pinned_process});
-  if (!pinned_result ||
-      pinned_result->lifetime() != caors::plugins::plugin_lifetime_policy::pinned_process ||
-      pinned_manager.initialize(pinned_result->id())) {
-    return fail("pinned 插件无法按 pinned_process 策略加载");
-  }
-  const caors::error pinned_unload = pinned_manager.unload(pinned_result->id());
-  const caors::plugins::plugin_unload_diagnostic pinned_diagnostic =
-      pinned_result->unload_diagnostic();
-  if (pinned_unload != caors::error{caors::error_domain::plugins, caors::errc::unsupported} ||
-      pinned_result->state() != caors::plugins::plugin_state::initialized ||
-      !caors::plugins::has_blocker(pinned_diagnostic.blockers,
-                                   caors::plugins::plugin_unload_blocker::pinned_process) ||
-      pinned_diagnostic.lifetime != caors::plugins::plugin_lifetime_policy::pinned_process ||
-      pinned_manager.size() != 1) {
-    return fail("pinned 插件没有拒绝提前 unload 或诊断不正确");
+  auto pinned = register_module(host, pinned_registry, argv[1],
+                                caors::meta::registry_layer_lifetime::pinned_process);
+  if (!pinned || pinned_registry.detach_layer(*pinned->layer).value() != caors::errc::unsupported ||
+      !pinned_registry.find_type("caors.test.plugin.reflected") || pinned->binary->shutdown()) {
+    return fail("固定层未能保持插件注册或拒绝提前分离");
   }
 
   return 0;

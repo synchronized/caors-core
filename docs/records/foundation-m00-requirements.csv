@@ -17,7 +17,7 @@ caors-math-v0.01.md#Geometry,M06,M02,覆盖空或零体积包围盒及非单位�
 caors-math-v0.01.md#布局与 SIMD,M07,M02/M08,编译期核实 packed CPU 类型尺寸并对照各工具链,旧类型的标量别名不能证明 GLM 布局；渲染侧另验 GPU 布局
 caors-math-v0.01.md#Meta 与 Serialization,M08,M04/M05,别名共用原生身份；具名数学字段及固定矩阵列序可持久化,现有 math_codec 测试有不对称旧矩阵输入；新记录与迁移待测
 caors-math-v0.01.md#目录及实施,M09,M02/M08/M09,分阶段验证布局、投影、几何、Meta 和宿主渲染,前三类旧测试已定位；锁版后需复跑并完成新契约与真实宿主验证
-caors-requirements-v0.02.md,CR12,M01/M04/M08,共享 Runtime、静态安装、Generation 与模块代码寿命,单目标构建已核实；重构后的跨模块验证待执行
+caors-requirements-v0.02.md,CR12,M01/M04/M08,共享 Runtime、静态安装、Generation 与模块代码寿命,tests/platform/callback_lifetime 和 tests/plugins/protocol 覆盖跨库回调及旧层分离；新 Generation、静态安装与最终平台组合仍待验
 caors-requirements-v0.02.md,CR13,M00/M08,同机比较分配数、峰值、延迟、WASM 体积与编译成本,固定环境测量和阈值待建立
 caors-requirements-v0.02.md,CR14,M08/M09,平台分层验证与真实宿主从场景构造到取消并清理,P12 和真实下游验收待执行
 execution-async-jobs.md#验收,EV01,M06,普通队列填满后拒绝新工作；预留续体可在关闭中入队,P08 待实现；external_executor_test 只覆盖提交与关闭竞争

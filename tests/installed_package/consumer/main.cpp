@@ -9,6 +9,10 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 
+#if __has_include(<caors/plugins/plugin_manager.h>)
+#error "宿主负责的插件管理器不应随 CAORS 安装"
+#endif
+
 #if __has_include(<caors/plugins/manifest.h>) || __has_include(<caors/plugins/semantic_version.h>)
 #error "宿主负责的插件清单和版本范围头不应随 CAORS 安装"
 #endif

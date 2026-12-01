@@ -9,9 +9,12 @@
 
 ## Unreleased
 
+- 删除 `plugins::plugin_manager`、其只读句柄 `plugins::plugin` 及卸载诊断。插件索引、启动和关闭顺序迁到宿主，注册层通过宿主传入的共享所有者保活动态库。[迁移步骤](docs/guides/plugin-integration.md#注册与卸载)
+- 移除仅供旧管理器诊断使用的 `registry_layer::lease_count()` 和 `local_size()`。宿主可通过弱引用观察模块所有者是否已释放。
+
 - 移除 `plugins::plugin_library_lease` 和 `plugin_binary::library_lease()`。创建注册层时，宿主通过 `meta::registry_layer_options::lifetime_owner` 传入共享所有者，注册记录析构后释放。使用注册层选项的二进制须重新编译。[迁移说明](docs/guides/plugin-integration.md#宿主显式保活插件对象)
 
-- 移除 `plugin_registration_scope`、`plugin_cleanup_result` 及其任务和擦除值阻止标志。宿主接管事件断开、请求取消及执行器清理。旧插件管理器按 ABI owner 撤销已发布服务，仍通过 registry layer 跟踪旧视图和在途反射调用。[迁移说明](docs/guides/plugin-integration.md#宿主显式保活插件对象)
+- 移除 `plugin_registration_scope`、`plugin_cleanup_result` 及其任务和擦除值阻止标志。宿主接管事件断开、请求取消及执行器清理。宿主按 ABI owner 撤销已发布服务，仍通过 registry layer 跟踪旧视图和在途反射调用。[迁移说明](docs/guides/plugin-integration.md#宿主显式保活插件对象)
 
 - 移除 `objects::manager`、`objects::object_index` 以及对应公共头和导出符号。宿主接管实例、ID/GUID 映射与延迟销毁，旧句柄的 `{id,type}` 和持久引用的 GUID 数据格式继续可读。[所有权迁移](docs/reference/objects.md#宿主对象所有权)
 

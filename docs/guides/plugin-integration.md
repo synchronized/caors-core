@@ -11,7 +11,7 @@
 从 v0.8.0 迁移时，将 `plugins::parse_plugin_manifest`、`plugins::semantic_version`、
 `plugins::version_range` 和 `plugins::resolve_plugin_dependencies` 的调用移至宿主自有实现。
 宿主读取清单、检查必选依赖和版本范围、检测依赖环，再按依赖顺序将具体库路径传给
-`plugin_manager::load(path)`。使用旧清单的宿主可继续读取原有 JSON 字段。
+`plugins::plugin_binary::load(path, &host.abi())`。使用旧清单的宿主可继续读取原有 JSON 字段。
 
 宿主与插件共享唯一动态 CAORS runtime，native C++ ABI 的共同前置条件统一由
 [模块边界](../concepts/module-boundary.md#唯一-caors-runtime)维护，本页说明插件接入和加载/卸载 API。
@@ -84,23 +84,14 @@ C ABI 服务查询机制，使用字符串 ID 和版本，不使用 `capability_
 默认 context，也不得直接向 primary registry 注册。同一 `type_id` 的类型模型不一致会返回
 `errc::inconsistent_type_model`，常见原因是不同模块看到的 traits、adapter 或静态能力特化不一致。
 
-`plugin_manager::load(path)` 默认按 `detachable` 策略创建插件 registry layer。调用方也可以传入
-`plugin_load_options{plugin_lifetime_policy::pinned_process}`，表示该插件钉在 manager 或进程生命周期内，
-显式 `unload()` 会返回 `errc::unsupported` 并给出 `pinned_process` 诊断，不提前关闭动态库。
-无论使用 `detachable` 还是 `pinned_process`，插件都只能写入 manager 为其创建的 draft layer，
-不得绕过 layer 写入 primary 或其他外部 registry。`pinned_process` 只改变卸载和调用 guard 策略，
-不放宽注册目标约束。
+从 `plugins::plugin_manager` 迁移的宿主接管插件索引、重复 ID 策略、重载代号及卸载诊断。
+使用现有二进制协议时，可按以下顺序接入。完整示例见[协议测试](../../tests/plugins/protocol/plugin_binary_test.cpp)。
 
-detachable 插件卸载前必须保证：
-
-- registry、property、method、capability 和擦除值不再持有插件代码中的函数指针；
-- 不再存在由插件模型创建并需要插件析构代码的擦除值；
-- 其他线程不再执行插件注册或反射调用。
-
-`plugin_manager::unload()` 在 stop/shutdown 后按插件的 ABI owner 撤销服务，再 detach registry layer 并检查 lease。
-仍有旧 view、owning value 或 in-flight call 时返回 `errc::pending`，插件状态为
-`detached_pending_release`；调用方可以通过 `plugin::unload_diagnostic()` 查看 generation、layer
-lease、in-flight 调用数、本地注册类型数量和阻止原因。
+1. 用宿主的 `plugin_host::abi()` 加载二进制。让 `plugin_host` 活到所有插件引用释放。
+2. 调用 `registry::create_layer` 创建草稿，在 `lifetime_owner` 中保存二进制的共享引用。需要固定到注册表寿命时选择 `registry_layer_lifetime::pinned_process`，该层拒绝提前分离。
+3. 调用 `bind_registration_context` 将二进制的 `owner_token()` 与草稿关联，执行 `initialize()` 后立即解除绑定。只发布成功初始化的草稿；失败时清理插件和借用服务，丢弃草稿。
+4. 卸载可分离层时先关闭宿主的新工作入口，按 owner 撤销服务、分离注册层，等待在途调用和任务返回。已借出的服务对象仍需保持有效。宿主根据插件约定安排停止、关闭和对象析构，最后释放动态库。
+5. 需要区分“已分离”和“已释放”时，在宿主记录状态。可以通过 `registry_layer::in_flight_calls()` 观察在途反射调用，并以共享所有者的弱引用观察最后一次释放。
 
 ### 插件内存域
 
@@ -148,7 +139,7 @@ CAORS 插件使用 `caors/plugins/abi.h` 中的纯 C ABI，并只导出
 版本化 extension 查询。
 
 宿主负责切断事件订阅，并在停止插件之前排空依赖其运行期服务的任务。
-`plugin_manager` 跟踪 registry layer、旧 lease 和进行中的反射调用。宿主自己的执行器和擦除值由宿主跟踪。
+宿主在分离注册层后仍需管理执行器、擦除值以及已经借出的服务。
 
 ## 验证
 
@@ -176,7 +167,7 @@ extension 查询一致性。共享构建建议使用 `--parallel 1`，避免大�
 3. 销毁仍引用模块函数和 allocator 的回调、任务、适配上下文，再销毁 allocator/服务。
 4. 由宿主释放最后 pin 并完成插件卸载，不从插件内部最后一条执行路径自行卸载代码。
 
-`plugin_manager` 无法自动枚举宿主的通用资源和弱引用，宿主必须在调用卸载流程前执行该门禁。
+
 仅保存 library lease 不代表插件逻辑服务可以提前 shutdown；它只保证动态库代码仍映射。
 创建/加载失败用 RAII 回收临时 pin，长期 pin 由宿主统一持有，避免反向所有权循环。
 跨 CRT 对象仍使用兼容构建和创建方释放协议，普通 DLL 不自动获得插件构建环境检查。

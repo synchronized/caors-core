@@ -18,8 +18,8 @@ namespace caors::plugins {
 /**
  * @brief 插件宿主 ABI、扩展和借用型服务的所有者。
  *
- * `plugin_host` 必须比使用其 `abi()` 的所有 `plugin_binary` 活得更久。该类不是进程级全局对象；
- * manager 后续以显式成员持有它。扩展和服务的发布、移除与查询可并发调用。
+ * 宿主必须让此对象比使用其 `abi()` 的所有 `plugin_binary` 活得更久。
+ * 扩展和服务的发布、移除与查询可并发调用。
  */
 class CAORS_API plugin_host final {
 public:

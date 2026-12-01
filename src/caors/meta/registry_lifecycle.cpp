@@ -63,18 +63,6 @@ std::size_t registry_layer::in_flight_calls() const noexcept {
   return registry_ != nullptr ? registry_->primary_layer_->in_flight_calls() : 0;
 }
 
-std::size_t registry_layer::local_size() const noexcept {
-  if (registry_ == nullptr) {
-    return 0;
-  }
-  return detail::read_layer_state(*registry_->primary_layer_,
-                                  [](const auto& state) { return state.types.size(); });
-}
-
-std::size_t registry_layer::lease_count() const noexcept {
-  return registry_ != nullptr ? registry_->primary_layer_.use_count() : 0;
-}
-
 std::unique_ptr<registry_layer> registry::create_layer() const {
   return create_layer(registry_layer_lifetime::detachable);
 }

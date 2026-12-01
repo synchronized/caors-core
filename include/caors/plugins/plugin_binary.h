@@ -23,8 +23,7 @@ enum class plugin_state {
   initialized,
   running,
   stopped,
-  detached_pending_release,
-  failed,
+  failed = 6,
 };
 
 /** @brief host 与 plugin 构建环境不兼容字段。 */
