@@ -265,6 +265,10 @@ P01–P04 的原型范围和实测结果见下文。
 身份边界与进程退出专项均通过。[规模基线](../../benchmarks/results/2026-11-30-windows-msvc-native-identity.md)
 给出 64、1024 和 8192 项时的首次登记和重复查询成本。
 
+组合键原型已能表示常见的 `pair<const K, V>`。最外层的 cv/ref 规整，内部实参各自编码：
+`pair<const T, const volatile T*>`、可写键和指针自身带限定符的组合具有不同键。
+宿主和两个 DLL 的新用例在 MSVC 共享 Debug 下编译链接通过，跨库取值断言留待阶段运行。
+
 M01 还需接入 CAORS Runtime 及实际 traits，确定内置类型与模板、ABI 标记来源，
 并验证正式运行时的退出顺序、跨平台和并发查询开销。显式键和布局相符本身无法证明类型满足 ODR。
 

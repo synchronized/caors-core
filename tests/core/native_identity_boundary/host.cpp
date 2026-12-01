@@ -11,8 +11,8 @@
 #include <thread>
 #include <vector>
 
-extern "C" std::uint64_t probe_a();
-extern "C" std::uint64_t probe_b();
+extern "C" std::uint64_t probe_a(bool composite);
+extern "C" std::uint64_t probe_b(bool composite);
 
 namespace {
 using namespace identity_probe;
@@ -63,10 +63,10 @@ TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
         start.arrive_and_wait();
         switch (i % 3) {
         case 0:
-          ids[i] = probe_a();
+          ids[i] = probe_a(false);
           break;
         case 1:
-          ids[i] = probe_b();
+          ids[i] = probe_b(false);
           break;
         default:
           ids[i] = type_id_of<shared_value>().id;
@@ -88,6 +88,23 @@ TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
   REQUIRE(composed.outcome == status::ok);
   CHECK(composed.id != type_id_of<reverse>().id);
   CHECK(composed.id == type_id_of<const pair&>().id);
+}
+
+TEST_CASE("P01 - 跨库组合身份保留模板实参和指针目标的限定符") {
+  using key_value = std::pair<const shared_value, const volatile shared_value*>;
+  const auto qualified = type_id_of<key_value>();
+  REQUIRE(qualified.outcome == status::ok);
+  REQUIRE(qualified.id != 0);
+  CHECK(probe_a(true) == qualified.id);
+  CHECK(probe_b(true) == qualified.id);
+  CHECK(type_id_of<const key_value&>().id == qualified.id);
+  const auto mutable_key = type_id_of<std::pair<shared_value, const volatile shared_value*>>();
+  const auto immutable_pointer =
+      type_id_of<std::pair<const shared_value, shared_value* const volatile>>();
+  REQUIRE(mutable_key.outcome == status::ok);
+  REQUIRE(immutable_pointer.outcome == status::ok);
+  CHECK(mutable_key.id != qualified.id);
+  CHECK(immutable_pointer.id != qualified.id);
 }
 
 TEST_CASE("P01 - conflicting declarations leave the original identity intact") {

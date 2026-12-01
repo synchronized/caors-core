@@ -54,23 +54,28 @@ template <declared T> struct identity_key<T> {
 };
 template <typename T>
 concept encodable = requires { identity_key<T>::encode(); };
-template <encodable First, encodable Second> struct identity_key<std::pair<First, Second>> {
-  static std::string encode() {
-    return "T2" + identity_key<First>::encode() + identity_key<Second>::encode();
-  }
+// 模板实参和指针目标都保留各自的 cv；只有最外层类型允许规整。
+template <typename T>
+  requires encodable<std::remove_cv_t<T>>
+std::string qualified_key() {
+  std::string key;
+  if constexpr (std::is_const_v<T>)
+    key += 'C';
+  if constexpr (std::is_volatile_v<T>)
+    key += 'V';
+  return key + identity_key<std::remove_cv_t<T>>::encode();
+}
+
+template <typename First, typename Second>
+  requires encodable<std::remove_cv_t<First>> && encodable<std::remove_cv_t<Second>>
+struct identity_key<std::pair<First, Second>> {
+  static std::string encode() { return "T2" + qualified_key<First>() + qualified_key<Second>(); }
   static constexpr guid stable{};
 };
 template <typename T>
   requires encodable<std::remove_cv_t<T>>
 struct identity_key<T*> {
-  static std::string encode() {
-    std::string key{"P"};
-    if constexpr (std::is_const_v<T>)
-      key += 'C';
-    if constexpr (std::is_volatile_v<T>)
-      key += 'V';
-    return key + identity_key<std::remove_cv_t<T>>::encode();
-  }
+  static std::string encode() { return "P" + qualified_key<T>(); }
   static constexpr guid stable{};
 };
 
