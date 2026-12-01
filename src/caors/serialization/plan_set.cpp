@@ -3,6 +3,7 @@
 
 #include "caors/serialization/plan_set.h"
 
+#include "caors/core/value/builder.h"
 #include "caors/serialization/error.h"
 #include "detail/plan_set_data.h"
 #include "detail/utf8.h"
@@ -165,8 +166,7 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   const auto& node = plans.nodes[index];
   if (node.scalar)
     return node.scalar(source, budget);
-  base::vector<core::record_field> fields{
-      base::allocator<core::record_field>{budget.scratch_resource}};
+  core::record_builder fields{node.guid, budget.scratch_resource};
   if (!node.fields.empty() && depth >= budget.max_depth)
     return at_field(plan_error{errc::recursion_limit}, node.fields.front().name);
   if (node.fields.size() > budget.max_nodes || node.fields.size() > budget.max_container_items)
@@ -186,9 +186,10 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     auto value = capture_node(plans, field.child, child, depth + 1, budget);
     if (!value)
       return at_field(std::move(value).error(), field.name);
-    fields.push_back({field.name, std::move(*value)});
+    if (auto inserted = fields.insert(field.name, std::move(*value)); !inserted)
+      return at_field(plan_error{inserted.error()}, field.name);
   }
-  auto value = core::value::record(node.guid, fields);
+  auto value = std::move(fields).build();
   if (!value)
     return failure(value.error());
   return std::move(*value);

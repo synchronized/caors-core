@@ -36,6 +36,10 @@ Windows x64，`windows-msvc-debug`。通过 `scripts/msvc.ps1 -Action configure`
 
 在同一 Windows x64 主机上用 `windows-msvc-debug` 编译链接 Runtime、`caors_core_value_test` 和 `caors_serialization_value_test`，退出码为 0。新增用例覆盖八种操作、后续操作失败时保留原树、按键种类区分映射项、身份序列的重排与内容修改、逆补丁与差异往返。阶段运行验证待执行，大序列重排的性能尚未测量。
 
+## 可变构建器与精确数值转换
+
+`windows-msvc-debug` 编译链接 Runtime、`caors_core_value_test` 和 `caors_serialization_value_test`，退出码为 0。原生记录采集已从临时字段数组切换到记录构建器。新增夹具覆盖字段名所有权、临时资源释放、身份冲突、映射键种类，以及有符号和无符号 64 位端点、单精度有效位、次正规数、非有限值转整数。以上断言等待运行验证。
+
 ## 待验范围
 
 按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。容器恢复仍待实现。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。

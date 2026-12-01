@@ -107,6 +107,14 @@ caors::type_guid id{*parsed};
 
 `core::value` 保存 null、布尔、有符号和无符号整数、两种浮点宽度、GUID、字符串、二进制、记录、序列、映射和带标记的值。记录按拥有的名称排序；映射采用严格类型键；身份序列要求每项具有唯一非 nil GUID。构造函数复制借用文本和输入集合，子值可以独立持有。结构相等与进程内哈希区分数值种类，同种浮点的 NaN 相等。[值类型公共头](../../include/caors/core/value/value.h)
 
+需要逐项编辑时使用 `record_builder`、`sequence_builder` 或 `map_builder`。记录构建器拥有字段名称，
+插入重复项或修改缺失项时返回错误。序列构建器按位置编辑并校验元素身份。映射严格区分有符号和无符号键。
+`std::move(builder).build()` 在校验后发布独立值并清空构建器；发布后的值可活过暂存资源。[构建器公共头](../../include/caors/core/value/builder.h)
+
+`numeric_cast<T>(value)` 可显式转换四种数值。只有目标类型能精确表示输入时才成功；
+调用方可区分错误种类、越界、精度损失、带小数部分和非有限值转整数。整数转浮点按有效位判断，
+例如 16,777,217 转成 `float` 会返回精度错误，16,777,218 可以精确表示。[数值转换公共头](../../include/caors/core/value/numeric.h)
+
 `core::read_path` 返回拥有的子值，`core::replace_path` 返回新根。字段、序列位置、元素身份、映射键与分支标记均严格匹配；失败结果记录具体步序和原因。空路径指向整棵树。[路径公共头](../../include/caors/core/value/path.h)
 
 `core::diff(before, after)` 生成确定性的补丁，`apply_patch(before, patch)` 返回修改后的新根。
