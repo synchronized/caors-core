@@ -10,6 +10,40 @@
 
 using namespace test_meta;
 
+namespace {
+
+struct move_only_sequence : custom_sequence<int> {
+  move_only_sequence() = default;
+  move_only_sequence(move_only_sequence&&) = default;
+};
+
+} // namespace
+
+namespace caors::traits {
+
+template <>
+struct sequence_traits<move_only_sequence> : sequence_traits<test_meta::custom_sequence<int>> {
+  static constexpr std::string_view type_name_prefix() noexcept {
+    return "test.move_only_sequence";
+  }
+};
+
+} // namespace caors::traits
+
+TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
+  move_only_sequence source;
+  source.values.push_back(17);
+  const auto type = caors::meta::resolve<move_only_sequence>();
+  REQUIRE(type.kind() == caors::meta::type_kind::sequence);
+  CHECK_FALSE(caors::any::copy_from_raw(type, &source));
+  auto view = caors::meta::any_ref::from(source).get_capability<caors::meta::sequence_capability>();
+  REQUIRE(view);
+  CHECK(view.size() == 1);
+  const auto element = view.element_ref(0);
+  REQUIRE(element.try_get<int>() != nullptr);
+  CHECK(*element.try_get<int>() == 17);
+}
+
 TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta]") {
   using small_type = caors::small_vector<int, 4>;
   const caors::meta::type type = caors::meta::resolve<small_type>();

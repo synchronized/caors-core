@@ -70,7 +70,9 @@ template <typename T> struct variant_meta_copy_constructible<T, true> {
 };
 
 template <typename T> [[nodiscard]] consteval bool meta_copy_constructible_value() {
-  if constexpr (traits::sequence_traits<T>::is_sequence) {
+  if constexpr (!std::is_copy_constructible_v<T>) {
+    return false;
+  } else if constexpr (traits::sequence_traits<T>::is_sequence) {
     return sequence_meta_copy_constructible<T>::value;
   } else if constexpr (traits::set_traits<T>::is_set) {
     return set_meta_copy_constructible<T>::value;
@@ -81,7 +83,7 @@ template <typename T> [[nodiscard]] consteval bool meta_copy_constructible_value
   } else if constexpr (traits::variant_traits<T>::is_variant) {
     return variant_meta_copy_constructible<T>::value;
   } else {
-    return std::is_copy_constructible_v<T>;
+    return true;
   }
 }
 
