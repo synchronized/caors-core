@@ -33,6 +33,10 @@ template <typename Contract> auto selected_bulk(const capability_binding<Contrac
 }
 } // namespace caors::meta::cap
 
+namespace caors::meta {
+class type;
+}
+
 namespace caors::meta::detail {
 [[nodiscard]] CAORS_API const void* find_contract_binding(const meta::type& owner,
                                                           capability_id id) noexcept;

@@ -5,7 +5,7 @@
 #define CAORS_META_DETAIL_CAPABILITY_DATA_H_
 
 #include "caors/memory/unique_ptr.h"
-#include "caors/meta/capability_traits.h"
+#include "caors/meta/cap/identity.h"
 
 #include <type_traits>
 #include <utility>

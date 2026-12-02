@@ -31,6 +31,7 @@ template <typename Capability, typename = void>
 struct is_bindable_type_capability : std::false_type {};
 
 template <typename Capability>
+  requires(!requires { typename Capability::template view_type<cap::access::read_only>; })
 struct is_bindable_type_capability<
     Capability,
     std::void_t<typename std::remove_cv_t<std::remove_reference_t<Capability>>::view_type,

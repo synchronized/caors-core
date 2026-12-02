@@ -4,7 +4,7 @@
 #ifndef CAORS_META_CAP_CONTRACT_H_
 #define CAORS_META_CAP_CONTRACT_H_
 
-#include "caors/meta/capability_traits.h"
+#include "caors/meta/cap/identity.h"
 
 namespace caors::meta::cap {
 namespace detail {

@@ -199,6 +199,11 @@ int main(int argc, char** argv) {
     return fail("无法绑定枚举");
   auto enum_value = std::move(*bound_enum);
   auto schema = reflected.get_capability<caors::serialization::schema_capability>();
+  auto proxy_facade = reflected.capability<module_proxy_capability>();
+  auto proxy_result = owned.ref().capability<module_proxy_capability>();
+  if (!proxy_result)
+    return fail("插件 Proxy 绑定失败");
+  auto typed_proxy = std::move(*proxy_result);
   auto proxy_capability = reflected.get_capability<module_proxy_capability>();
   auto proxy_view = owned.ref().get_capability<module_proxy_capability>();
   auto reflected_object = registry.find_type("caors.test.plugin.object");
@@ -233,7 +238,8 @@ int main(int argc, char** argv) {
       !reflected_object || !created_owner.get_type().same_context_type(reflected_object) ||
       !enum_value || enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} ||
       !schema || schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
-      !proxy_view || proxy_view.proxy_value() != 42 || !codec || !reflected.constructible(1) ||
+      !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 || !proxy_view ||
+      proxy_view.proxy_value() != 42 || !codec || !reflected.constructible(1) ||
       !constructor_owned || constructed_value == nullptr || *constructed_value != 88 ||
       !codec.can_make_value() || !codec_view || !codec_value) {
     return fail("插件反射类型、方法或能力没有发布");
@@ -258,9 +264,10 @@ int main(int argc, char** argv) {
       object || reflected.create_owned(caors::meta::construction_source::factory) ||
       factory_owned || constructor_owned || codec || codec_view || reflected_object ||
       created_owner || enum_value || schema || schema.raw() != nullptr || proxy_capability ||
-      proxy_view || sequence || set || associative || *key_iterator || (*map_iterator).first ||
-      key_iterator != set.end() || pair || tuple || variant || variant_value.available() ||
-      optional->valid() || optional_value.available()) {
+      proxy_facade || typed_proxy || typed_proxy.proxy_value() != 0 || proxy_view || sequence ||
+      set || associative || *key_iterator || (*map_iterator).first || key_iterator != set.end() ||
+      pair || tuple || variant || variant_value.available() || optional->valid() ||
+      optional_value.available()) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
@@ -294,6 +301,8 @@ int main(int argc, char** argv) {
   schema = {};
   proxy_capability = {};
   proxy_view = {};
+  typed_proxy = {};
+  proxy_facade = {};
   codec_view = {};
   codec = {};
   constructor_owned.reset();

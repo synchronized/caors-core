@@ -4,10 +4,13 @@
 #ifndef CAORS_META_PROXY_H_
 #define CAORS_META_PROXY_H_
 
-#include "caors/meta/capability_facade.h"
+#include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/detail/call_guard.h"
+#include "caors/meta/detail/capability_data.h"
 #include "caors/meta/error.h"
+#include "caors/meta/static_capability.h"
 #include "caors/meta/type.h"
+#include "caors/meta/value/any_ref.h"
 
 #include <cstddef>
 #include <tuple>
@@ -15,9 +18,6 @@
 #include <utility>
 
 namespace caors::meta {
-
-template <typename Ops> class capability_view_base;
-template <typename Ops, typename View> class type_capability_base;
 
 /**
  * @brief C++ 类型到 capability ops 的声明式 model 扩展点。
@@ -324,44 +324,55 @@ template <std::size_t Index, typename Dispatch, typename Signature, typename Vie
 struct view_mixin_for<indexed_convention<Index, Dispatch, Signature>, View>
     : Dispatch::template view_mixin<indexed_convention<Index, Dispatch, Signature>, View> {};
 
-template <typename Ops, typename... IndexedConventions>
-class convention_view
-    : public meta::capability_view_base<Ops>,
-      public view_mixin_for<IndexedConventions, convention_view<Ops, IndexedConventions...>>... {
-public:
-  using base_type = meta::capability_view_base<Ops>;
-  using base_type::base_type;
+template <typename... I> class convention_capability;
 
-  convention_view() noexcept = default;
+/** @brief 绑定到宿主的 Proxy 视图。宿主必须活过视图，模块失效后跳过调用。 */
+template <cap::access A, typename Ops, typename... IndexedConventions>
+class basic_convention_view
+    : public view_mixin_for<IndexedConventions,
+                            basic_convention_view<A, Ops, IndexedConventions...>>... {
+public:
+  using ops_type = Ops;
+  basic_convention_view() noexcept = default;
+  basic_convention_view(
+      any_ref host,
+      const cap::capability_binding<convention_capability<IndexedConventions...>>* binding) noexcept
+      : basic_convention_view(host.get_type(), binding ? &binding->ops : nullptr, host) {}
+  basic_convention_view(meta::type owner, const Ops* ops, any_ref source) noexcept {
+    if (owner.same_context_type(source.get_type())) {
+      host_ = A == cap::access::read_only
+                  ? meta::detail::any_ref_access::read_only(source.as_const())
+                  : source;
+      ops_ = ops;
+    }
+  }
+  [[nodiscard]] bool valid() const noexcept {
+    const meta::detail::layer_call_guard guard{host_.get_type()};
+    return guard && host_ && ops_ && ops_->valid();
+  }
+  explicit operator bool() const noexcept { return valid(); }
+  [[nodiscard]] meta::type get_type() const noexcept {
+    return valid() ? host_.get_type() : meta::type{};
+  }
+  [[nodiscard]] bool writable() const noexcept { return valid() && host_.writable(); }
 
   template <typename Convention, typename R, typename... Args>
   R invoke(Args&&... args) const noexcept(Convention::is_noexcept) {
-    const meta::detail::layer_call_guard guard{this->raw_type()};
-    if (!guard) {
-      if constexpr (!std::is_void_v<R>) {
-        return R{};
-      } else {
-        return;
-      }
-    }
-    const Ops* ops = this->ops();
-    if (ops == nullptr) {
-      if constexpr (!std::is_void_v<R>) {
-        return R{};
-      }
-    } else {
+    const meta::detail::layer_call_guard guard{host_.get_type()};
+    const Ops* ops = guard && host_ ? ops_ : nullptr;
+    if (ops && ops->valid()) {
       const auto& slot = ops->template get<Convention::index>();
       if (slot.const_call != nullptr) {
         if constexpr (std::is_void_v<R>) {
-          slot.const_call(this->data(), std::forward<Args>(args)...);
+          slot.const_call(host_.data(), std::forward<Args>(args)...);
         } else {
-          return slot.const_call(this->data(), std::forward<Args>(args)...);
+          return slot.const_call(host_.data(), std::forward<Args>(args)...);
         }
-      } else if (slot.mutable_call != nullptr) {
+      } else if (slot.mutable_call != nullptr && host_.writable()) {
         if constexpr (std::is_void_v<R>) {
-          slot.mutable_call(this->mutable_data(), std::forward<Args>(args)...);
+          slot.mutable_call(host_.mutable_data(), std::forward<Args>(args)...);
         } else {
-          return slot.mutable_call(this->mutable_data(), std::forward<Args>(args)...);
+          return slot.mutable_call(host_.mutable_data(), std::forward<Args>(args)...);
         }
       }
     }
@@ -370,7 +381,14 @@ public:
       return R{};
     }
   }
+
+private:
+  any_ref host_{};
+  const Ops* ops_ = nullptr;
 };
+
+template <typename Ops, typename... I>
+using convention_view = basic_convention_view<cap::access::read_write, Ops, I...>;
 
 template <typename Dispatch, typename IndexedConvention, typename Facade, typename = void>
 struct type_facade_mixin_selector {};
@@ -399,41 +417,32 @@ template <typename Capability, typename T> struct convention_model {
     return ops;
   }();
 
-  [[nodiscard]] static const ops_type* get() noexcept {
-    return meta::detail::capability_ops_valid(&value) ? &value : nullptr;
-  }
+  /** @brief 为独立注册代生成一份完整绑定。 */
+  [[nodiscard]] static cap::capability_binding<Capability> make() { return {value, {}}; }
+  [[nodiscard]] static const ops_type* get() noexcept { return value.valid() ? &value : nullptr; }
 };
 
-template <typename... IndexedConventions>
-class convention_capability final
-    : public meta::type_capability_base<
-          convention_ops<IndexedConventions...>,
-          convention_view<convention_ops<IndexedConventions...>, IndexedConventions...>>,
-      public type_facade_mixin_for<IndexedConventions,
-                                   convention_capability<IndexedConventions...>>... {
+/** @brief Proxy 的类型级视图。冻结后的函数表由注册代或模块持有。 */
+template <typename... I>
+class convention_facade : public cap::type_capability_base<convention_capability<I...>>,
+                          public type_facade_mixin_for<I, convention_facade<I...>>... {
 public:
-  using ops_type = convention_ops<IndexedConventions...>;
-  using view_type = convention_view<ops_type, IndexedConventions...>;
-  using base_type = meta::type_capability_base<ops_type, view_type>;
-  using base_type::base_type;
-
-  convention_capability() noexcept = default;
-
-  template <typename T> struct model : convention_model<convention_capability, T> {};
-
-  template <typename T> static void apply_conventions(ops_type& ops) {
-    caors::meta::proxy::apply_conventions<T, ops_type, IndexedConventions...>(ops);
-  }
-
+  using contract = convention_capability<I...>;
+  using ops_type = convention_ops<I...>;
+  using base_type = cap::type_capability_base<contract>;
+  convention_facade() noexcept = default;
+  convention_facade(meta::type owner, const cap::capability_binding<contract>* binding) noexcept
+      : base_type(owner, binding) {}
   template <typename Convention, typename R, typename... Args>
   R invoke_type(Args&&... args) const noexcept(Convention::is_noexcept) {
-    const meta::detail::layer_call_guard guard{this->type_};
-    if (!guard || !this->valid()) {
+    const meta::detail::layer_call_guard guard{this->owner_};
+    const auto* ops = guard && this->owner_ ? operations() : nullptr;
+    if (!ops || !ops->valid()) {
       if constexpr (!std::is_void_v<R>) {
         return R{};
       }
     } else {
-      const auto& slot = this->ops_->template get<Convention::index>();
+      const auto& slot = ops->template get<Convention::index>();
       if (slot.call != nullptr) {
         if constexpr (std::is_void_v<R>) {
           slot.call(std::forward<Args>(args)...);
@@ -446,6 +455,52 @@ public:
     if constexpr (!std::is_void_v<R>) {
       return R{};
     }
+  }
+
+protected:
+  const ops_type* operations() const noexcept {
+    return this->binding_ ? &this->binding_->ops : legacy_ops_;
+  }
+  // 仅旧 get_capability 的手工 raw ops 注册使用此后备入口。
+  const ops_type* legacy_ops_ = nullptr;
+};
+
+template <typename... I> class convention_capability final : public convention_facade<I...> {
+public:
+  using facade_type = convention_facade<I...>;
+  using ops_type = convention_ops<I...>;
+  template <cap::access A> using view_type = basic_convention_view<A, ops_type, I...>;
+  template <typename T> struct model : convention_model<convention_capability, T> {};
+  template <typename T> static void apply_conventions(ops_type& ops) {
+    proxy::apply_conventions<T, ops_type, I...>(ops);
+  }
+  static bool validate(const cap::capability_binding<convention_capability>& binding) noexcept {
+    return binding.ops.valid();
+  }
+
+  convention_capability() = default;
+  explicit convention_capability(meta::type type) noexcept {
+    this->owner_ = type;
+    this->binding_ = meta::detail::selected_binding<convention_capability>(type);
+    if (!this->binding_ && type)
+      this->legacy_ops_ = static_cast<const ops_type*>(
+          meta::detail::find_type_capability(type, capability_key_of<ops_type>()));
+  }
+  [[nodiscard]] bool valid() const noexcept {
+    const meta::detail::layer_call_guard guard{this->owner_};
+    const auto* ops = guard && this->owner_ ? this->operations() : nullptr;
+    return ops && ops->valid();
+  }
+  explicit operator bool() const noexcept { return valid(); }
+  [[nodiscard]] meta::type get_type() const noexcept {
+    return valid() ? this->owner_ : meta::type{};
+  }
+  /** @brief 旧查询保留宿主的动态读写权限。 */
+  [[nodiscard]] convention_view<ops_type, I...> bind(any_ref host) const noexcept {
+    const meta::detail::layer_call_guard guard{this->owner_};
+    if (!guard || !this->owner_)
+      return {};
+    return {this->owner_, this->operations(), host};
   }
 };
 
@@ -484,6 +539,37 @@ template <typename... Conventions> struct capability_builder_state {
 };
 
 } // namespace proxy
+
+// 旧查询从同一份协议绑定取得函数表，也接受仅以 ops key 登记的历史扩展。
+template <typename... I> struct type_capability_traits<proxy::convention_ops<I...>> {
+  using ops_type = proxy::convention_ops<I...>;
+  using result_type = const ops_type*;
+  static result_type get_raw(const type& owner) noexcept {
+    if (!owner)
+      return nullptr;
+    if (auto* binding = detail::selected_binding<proxy::convention_capability<I...>>(owner))
+      return &binding->ops;
+    return static_cast<result_type>(
+        detail::find_type_capability(owner, capability_key_of<ops_type>()));
+  }
+  static result_type get(const type& owner) noexcept { return get_raw(owner); }
+  static bool has(const type& owner) noexcept { return get_raw(owner) != nullptr; }
+};
+
+template <typename... I> struct type_capability_traits<proxy::convention_capability<I...>> {
+  using result_type = proxy::convention_capability<I...>;
+  static result_type get(const type& owner) noexcept { return result_type{owner}; }
+  static auto get_raw(const type& owner) noexcept {
+    return owner.template get_raw_ops<typename result_type::ops_type>();
+  }
+  static bool has(const type& owner) noexcept { return get(owner).valid(); }
+};
+template <typename... I> struct capability_view_traits<proxy::convention_capability<I...>> {
+  using contract = proxy::convention_capability<I...>;
+  using result_type = proxy::convention_view<typename contract::ops_type, I...>;
+  static constexpr bool supported = true;
+  static result_type bind(any_ref host) { return contract{host.get_type()}.bind(host); }
+};
 
 /**
  * @brief Proxy 风格 capability 构建器。
@@ -548,79 +634,36 @@ struct has_capability_auto_model<
 template <typename Capability, typename T>
 inline constexpr bool has_capability_auto_model_v = has_capability_auto_model<Capability, T>::value;
 
-/** @brief 把 `capability_model<Capability, T>` 生成的 ops 挂到注册类型数据。内部入口。 */
-template <typename Capability, typename T> [[nodiscard]] error register_capability_model_for() {
-  using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using model_type = capability_model<capability_type, value_type>;
-  using ops_type = typename model_type::ops_type;
+template <typename C> inline constexpr bool is_proxy_capability = false;
+template <typename... I>
+inline constexpr bool is_proxy_capability<proxy::convention_capability<I...>> = true;
 
-  static_assert(std::is_same_v<ops_type, typename capability_type::ops_type>,
-                "capability_model ops_type must match Capability::ops_type");
-
-  const ops_type* ops = model_type::get();
-  if (ops == nullptr) {
-    return {registration_errc::unsupported};
+// 两个旧注册 builder 共享相同的模型优先级，Proxy 按协议键发布整份绑定。
+template <typename C, typename T, typename Pending>
+error add_inferred_capability(Pending& pending) {
+  if constexpr (has_capability_model_v<C, T> || has_capability_auto_model_v<C, T>) {
+    const typename C::ops_type* ops = [] {
+      if constexpr (has_capability_model_v<C, T>)
+        return capability_model<C, T>::get();
+      else
+        return C::template model<T>::get();
+    }();
+    if (!ops)
+      return registration_errc::unsupported;
+    if constexpr (is_proxy_capability<C>) {
+      cap::capability_binding<C> binding{*ops, {}};
+      if (!C::validate(binding))
+        return registration_errc::unsupported;
+      return pending.add_owned_capability(
+          cap::contract_id<C>(), make_owned_capability(std::move(binding), pending.resource()));
+    } else {
+      return pending.add_capability(capability_key_of<typename C::ops_type>(), ops);
+    }
+  } else {
+    const C* data = capabilities::get<C, T>();
+    return data ? pending.add_capability(capability_key_of<C>(), data)
+                : error{registration_errc::unsupported};
   }
-
-  return register_capability_for_type<ops_type, value_type>(ops);
-}
-
-/** @brief 把 `capability_model<Capability, T>` 生成的 ops 挂到指定注册表。内部入口。 */
-template <typename Capability, typename T>
-[[nodiscard]] error register_capability_model_for(registry& registry) {
-  using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using model_type = capability_model<capability_type, value_type>;
-  using ops_type = typename model_type::ops_type;
-
-  static_assert(std::is_same_v<ops_type, typename capability_type::ops_type>,
-                "capability_model ops_type must match Capability::ops_type");
-
-  const ops_type* ops = model_type::get();
-  if (ops == nullptr) {
-    return {registration_errc::unsupported};
-  }
-
-  return register_capability_for_type<ops_type, value_type>(registry, ops);
-}
-
-/** @brief 把 capability 自身声明的自动 model 生成的 ops 挂到注册类型数据。内部入口。 */
-template <typename Capability, typename T>
-[[nodiscard]] error register_capability_auto_model_for() {
-  using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using model_type = typename capability_type::template model<value_type>;
-  using ops_type = typename model_type::ops_type;
-
-  static_assert(std::is_same_v<ops_type, typename capability_type::ops_type>,
-                "capability auto model ops_type must match Capability::ops_type");
-
-  const ops_type* ops = model_type::get();
-  if (ops == nullptr) {
-    return {registration_errc::unsupported};
-  }
-
-  return register_capability_for_type<ops_type, value_type>(ops);
-}
-
-/** @brief 把 capability 自身声明的自动 model 生成的 ops 挂到指定注册表。内部入口。 */
-template <typename Capability, typename T>
-[[nodiscard]] error register_capability_auto_model_for(registry& registry) {
-  using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using model_type = typename capability_type::template model<value_type>;
-  using ops_type = typename model_type::ops_type;
-
-  static_assert(std::is_same_v<ops_type, typename capability_type::ops_type>,
-                "capability auto model ops_type must match Capability::ops_type");
-
-  const ops_type* ops = model_type::get();
-  if (ops == nullptr) {
-    return {registration_errc::unsupported};
-  }
-
-  return register_capability_for_type<ops_type, value_type>(registry, ops);
 }
 
 } // namespace detail

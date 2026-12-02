@@ -102,25 +102,7 @@ public:
     if (status_)
       return *this;
     using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if constexpr (meta::detail::has_capability_model_v<capability_type, value_type>) {
-      using model_type = meta::capability_model<capability_type, value_type>;
-      using ops_type = typename model_type::ops_type;
-      const ops_type* ops = model_type::get();
-      status_ = ops != nullptr ? pending_.add_capability(meta::capability_key_of<ops_type>(), ops)
-                               : error{meta::registration_errc::unsupported};
-    } else if constexpr (meta::detail::has_capability_auto_model_v<capability_type, value_type>) {
-      using model_type = typename capability_type::template model<value_type>;
-      using ops_type = typename model_type::ops_type;
-      const ops_type* ops = model_type::get();
-      status_ = ops != nullptr ? pending_.add_capability(meta::capability_key_of<ops_type>(), ops)
-                               : error{meta::registration_errc::unsupported};
-    } else {
-      const capability_type* capability = meta::capabilities::get<capability_type, value_type>();
-      status_ =
-          capability != nullptr
-              ? pending_.add_capability(meta::capability_key_of<capability_type>(), capability)
-              : error{meta::registration_errc::unsupported};
-    }
+    status_ = meta::detail::add_inferred_capability<capability_type, value_type>(pending_);
     return *this;
   }
 

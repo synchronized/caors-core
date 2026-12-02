@@ -4,10 +4,10 @@
 #ifndef CAORS_META_CAPABILITY_TRAITS_H_
 #define CAORS_META_CAPABILITY_TRAITS_H_
 
-#include "caors/base/guid.h"
 #include "caors/base/export.h"
-#include "caors/meta/detail/canonical_type_name.h"
-#include "caors/meta/identity_id.h"
+#include "caors/base/guid.h"
+#include "caors/meta/cap/access.h"
+#include "caors/meta/cap/identity.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -22,8 +22,6 @@ namespace detail {
 
 [[nodiscard]] CAORS_API const void* find_type_capability(const meta::type& type,
                                                          capability_key key) noexcept;
-[[nodiscard]] CAORS_API capability_id get_or_create_capability_id(const char* canonical_name,
-                                                                  std::size_t length) noexcept;
 
 } // namespace detail
 
@@ -37,23 +35,6 @@ struct capability_info {
   [[nodiscard]] bool valid() const noexcept { return static_cast<bool>(key); }
   [[nodiscard]] bool named() const noexcept { return !name.empty(); }
 };
-
-/** @brief 一条静态能力记录。 */
-struct capability_entry {
-  capability_key key{};
-  const void* data = nullptr;
-
-  [[nodiscard]] bool valid() const noexcept { return key && data != nullptr; }
-};
-
-/** @brief 返回能力类型在当前进程内的唯一 key。 */
-template <typename Capability> [[nodiscard]] capability_key capability_key_of() noexcept {
-  using capability_type = std::remove_cvref_t<Capability>;
-  constexpr std::string_view canonical_name = detail::canonical_cpp_type_name<capability_type>();
-  static const capability_key key =
-      detail::get_or_create_capability_id(canonical_name.data(), canonical_name.size());
-  return key;
-}
 
 /**
  * @brief 能力类型的描述信息扩展点。
@@ -99,6 +80,7 @@ template <typename Capability, typename = void> struct capability_view_type {
 };
 
 template <typename Capability>
+  requires(!requires { typename Capability::template view_type<cap::access::read_only>; })
 struct capability_view_type<
     Capability,
     std::void_t<typename std::remove_cv_t<std::remove_reference_t<Capability>>::view_type>> {

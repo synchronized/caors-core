@@ -3,6 +3,7 @@
 
 #include "caors/meta.h"
 #include "caors/meta/cap/sequence.h"
+#include "caors/meta/registry_builder.h"
 #include "caors/registration.h"
 
 #include "caors/meta/cap/intrinsic_traits.h"
@@ -427,6 +428,75 @@ TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]
   CHECK(view.columns() == 2);
   CHECK(view.get(1, 1) == 73);
   CHECK(matrix.values[3] == 73);
+
+  using C = builder_matrix_capability;
+  namespace cap = caors::meta::cap;
+  const auto facade = type.capability<C>();
+  REQUIRE(facade);
+  CHECK(facade.create().values[0] == 5);
+  const auto host = caors::meta::any_ref::from(matrix);
+  auto reader = host.capability<C>();
+  REQUIRE(reader);
+  reader->set(1, 1, 12);
+  CHECK(reader->get(1, 1) == 73);
+  auto writer = host.capability<C, cap::access::read_write>();
+  REQUIRE(writer);
+  writer->set(1, 1, 21);
+  CHECK(view.get(1, 1) == 21);
+  REQUIRE(type.get_raw_ops<C::ops_type>());
+  CHECK_FALSE(caors::meta::detail::find_type_capability(
+      type, caors::meta::capability_key_of<C::ops_type>()));
+}
+
+TEST_CASE("Proxy 绑定校验函数表、宿主权限和注册代", "[meta]") {
+  using namespace caors;
+  using C = builder_matrix_capability;
+  constexpr auto id = guid::literal("114d3a0f-6a22-4fd3-8bc6-43bd644bbe7c");
+  meta::registry_builder first, second;
+  REQUIRE(
+      first.type<builder_proxy_matrix>(id).capability(meta::cap::capability_binding<C>{}).commit());
+  REQUIRE_FALSE(first.type<builder_proxy_matrix>(id)
+                    .capability(C::model<builder_proxy_matrix>::make())
+                    .commit());
+  REQUIRE_FALSE(second.type<builder_proxy_matrix>(id)
+                    .capability(C::model<builder_proxy_matrix>::make())
+                    .commit());
+  auto registry = first.build().value();
+  auto other = second.build().value();
+  auto owner = registry.resolve<builder_proxy_matrix>();
+  auto facade = owner.capability<C>();
+  REQUIRE(facade);
+  builder_proxy_matrix matrix{};
+  CHECK_FALSE(facade.bind(meta::any_ref::from(other.resolve<builder_proxy_matrix>(), &matrix)));
+  const auto reader = facade.bind(meta::any_ref::from(owner, &matrix).as_const());
+  REQUIRE(reader);
+  CHECK(reader->rows() == 2);
+  auto readonly = meta::any_ref::from(owner, &std::as_const(matrix));
+  CHECK_FALSE(facade.bind<meta::cap::access::read_write>(readonly));
+}
+
+TEST_CASE("Proxy 兼容手工登记的旧函数表", "[meta]") {
+  using namespace caors;
+  using C = builder_matrix_capability;
+  meta::registry registry;
+  meta::context ctx{registry};
+  const auto* ops = C::model<builder_proxy_matrix>::get();
+  REQUIRE(registration::type_<builder_proxy_matrix>(ctx, "legacy.matrix")
+              .meta()
+              .capability(ops)
+              .commit()
+              .succeeded());
+  const auto owner = meta::resolve<builder_proxy_matrix>(ctx);
+  CHECK(owner.get_raw_ops<C::ops_type>() == ops);
+  const auto legacy = owner.get_capability<C>();
+  REQUIRE(legacy);
+  CHECK(legacy.create().values[0] == 5);
+  builder_proxy_matrix matrix{};
+  auto view = legacy.bind(meta::any_ref::from(owner, &matrix));
+  REQUIRE(view);
+  view.set(0, 1, 42);
+  CHECK(matrix.values[1] == 42);
+  CHECK_FALSE(owner.capability<C>());
 }
 
 TEST_CASE("meta - type capability facade binds built in value views", "[meta]") {

@@ -1127,26 +1127,31 @@ using matrix_capability =
                     add_type_convention<matrix_create, matrix()>::
                         add_type_convention<matrix_make, matrix()>::build;
 
-caors::registration::type_<matrix>("game.matrix")
-    .capability<matrix_capability>()
-    .commit();
-
-auto type = caors::meta::resolve<matrix>();
-auto capability = type.get_capability<matrix_capability>();
+caors::meta::registry_builder builder;
+auto status = builder.type<matrix>(caors::guid::literal("c27008ca-233a-405d-811d-8509dc983758"))
+    .capability(matrix_capability::model<matrix>::make()).commit();
+// 以下假定注册和冻结均成功。
+auto registry = builder.build().value();
+auto type = registry.resolve<matrix>();
+auto capability = type.capability<matrix_capability>();
 auto created = capability.create();
 auto made = capability.make();
 
 matrix value{};
-auto view = caors::meta::any_ref::from(value)
-    .get_capability<matrix_capability>();
-
-view.set(1, 1, 42);
+auto host = caors::meta::any_ref::from(type, &value);
+auto view = host.capability<matrix_capability, caors::meta::cap::access::read_write>();
+if (view) view->set(1, 1, 42);
 ```
 
 `CAORS_META_DEF_MEM_DISPATCH(dispatch_type, member_name)` 会定义一个 dispatch 类型。`add_convention`
 使用该 dispatch 和 `R(Args...)` / `R(Args...) noexcept` 签名生成 capability。注册时如果目标
 C++ 类型存在同名成员函数，`registration::type_<T>("name").meta().capability<Capability>()` 会自动生成并注册
-对应 ops；实例访问时 `any_ref::get_capability<Capability>()` 返回绑定后的 view。
+对应的协议绑定。新旧查询共用这份绑定。仅手工登记旧函数表的扩展仍可通过
+`get_capability<C>()` 查询，迁到 `capability<C>()` 时需按上例注册完整绑定。
+
+实例查询 `host.capability<C>()` 默认只读。Proxy 保留约定声明的成员名，只读视图调用需要可写宿主的成员时，
+跳过调用并返回默认值（`void` 直接返回）。需要写入时显式请求 `cap::access::read_write` 并检查绑定结果。
+显式命名生成的视图时使用 `C::view_type<A>`。旧 `get_capability<C>()` 仍沿用宿主的运行期读写权限。
 
 `CAORS_META_DEF_TYPE_DISPATCH(dispatch_type, member_name)` 定义类型级 dispatch。`add_type_convention`
 会把同名静态成员函数接到类型级 facade 上，适合 `create()`、固定形状、类型级配置查询这类不需要绑定实例的能力。

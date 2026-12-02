@@ -4,11 +4,11 @@
 #ifndef CAORS_META_STATIC_CAPABILITY_H_
 #define CAORS_META_STATIC_CAPABILITY_H_
 
+#include "caors/base/type_id.h"
 #include "caors/error.h"
-#include "caors/meta/capability_traits.h"
+#include "caors/meta/cap/identity.h"
 #include "caors/meta/detail/capability_data.h"
 #include "caors/meta/error.h"
-#include "caors/base/type_id.h"
 
 #include <cstddef>
 #include <type_traits>

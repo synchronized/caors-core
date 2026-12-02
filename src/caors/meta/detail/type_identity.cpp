@@ -9,7 +9,7 @@
 #include "caors/base/memory_resource.h"
 
 #include "caors/core/containers.h"
-#include "caors/meta/capability_traits.h"
+#include "caors/meta/cap/identity.h"
 #include "caors/meta/identity_id.h"
 
 #include <exception>
