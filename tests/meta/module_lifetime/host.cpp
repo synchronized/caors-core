@@ -6,6 +6,7 @@
 
 #include "caors/memory/tracking.h"
 #include "caors/meta/cap/map.h"
+#include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/variant.h"
@@ -176,6 +177,10 @@ int main(int argc, char** argv) {
   auto variant = std::move(*bound_variant);
   auto variant_value = variant.value();
   auto indirect = object.get_ref("optional").get_capability<caors::meta::indirect_capability>();
+  auto optional = object.get_ref("optional").capability<caors::meta::cap::optional>();
+  if (!optional)
+    return fail("无法绑定 optional");
+  auto optional_value = optional->value();
   auto enum_value = object.get_ref("enum").get_capability<caors::meta::enum_capability>();
   auto schema = reflected.get_capability<caors::serialization::schema_capability>();
   auto proxy_capability = reflected.get_capability<module_proxy_capability>();
@@ -208,11 +213,12 @@ int main(int argc, char** argv) {
       *tuple.element_ref(1).try_get<int>() != 80 || !variant ||
       variant.index() != std::optional<std::size_t>{0} ||
       variant_value.try_borrow_const().try_get<int>() == nullptr ||
-      *variant_value.try_borrow_const().try_get<int>() != 9 || !indirect || !indirect.has_value() ||
-      indirect.value_ref().try_get<int>() == nullptr ||
-      *indirect.value_ref().try_get<int>() != 10 || !created_owner || !reflected_object ||
-      !object_factory || !created_owner.get_type().same_context_type(reflected_object) ||
-      !enum_value || enum_value.to_i64() != std::optional<std::int64_t>{12} || !schema ||
+      *variant_value.try_borrow_const().try_get<int>() != 9 || !indirect.has_value() ||
+      !optional->has_value() || optional_value.try_borrow_const().try_get<int>() == nullptr ||
+      *optional_value.try_borrow_const().try_get<int>() != 10 || !created_owner ||
+      !reflected_object || !object_factory ||
+      !created_owner.get_type().same_context_type(reflected_object) || !enum_value ||
+      enum_value.to_i64() != std::optional<std::int64_t>{12} || !schema ||
       schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
       !proxy_view || proxy_view.proxy_value() != 42 || !codec || !constructor ||
       constructor.argument_count() != 1 || !constructor_owned || constructed_value == nullptr ||
@@ -240,7 +246,8 @@ int main(int argc, char** argv) {
       codec_view || reflected_object || object_factory || created_owner || enum_value || schema ||
       schema.raw() != nullptr || proxy_capability || proxy_view || sequence || set || associative ||
       *key_iterator || (*map_iterator).first || key_iterator != set.end() || pair || tuple ||
-      variant || variant_value.available() || indirect) {
+      variant || variant_value.available() || indirect || optional->valid() ||
+      optional_value.available()) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
@@ -268,6 +275,8 @@ int main(int argc, char** argv) {
   tuple = {};
   variant_value = {};
   variant = {};
+  optional_value = {};
+  *optional = {};
   indirect = {};
   enum_value = {};
   schema = {};

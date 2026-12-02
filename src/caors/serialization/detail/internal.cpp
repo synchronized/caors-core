@@ -6,6 +6,7 @@
 #include "helpers.h"
 #include "polymorphic.h"
 
+#include "caors/meta/cap/optional.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value.h"
@@ -404,8 +405,24 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   return {};
 }
 
-[[nodiscard]] variant_result make_indirect_serialized_value(const meta::indirect_view& indirect,
-                                                            const serialization::context& context) {
+[[nodiscard]] variant_result make_inline_value(const any_ref& host,
+                                               const serialization::context& context) {
+  const meta::detail::layer_call_guard guard{host.get_type()};
+  if (!guard)
+    return caors::unexpected{caors::error{errc::unsupported}};
+  if (meta::detail::selected_binding<meta::cap::optional>(host.get_type())) {
+    auto view = host.capability<meta::cap::optional>();
+    if (!view)
+      return caors::unexpected{caors::error{errc::unsupported}};
+    if (!view->has_value())
+      return variant::null();
+    serialization::context nested{};
+    if (auto status = context.enter_nested_value(nested))
+      return caors::unexpected{status};
+    return make_serialized_value(view->value().try_borrow_const(), nested);
+  }
+
+  const auto indirect = host.get_capability<meta::indirect_capability>();
   if (!indirect.valid()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }
@@ -435,9 +452,24 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   return make_serialized_value(value, nested_context);
 }
 
-[[nodiscard]] error write_indirect_serialized_value(writer& writer,
-                                                    const meta::indirect_view& indirect,
-                                                    const serialization::context& context) {
+[[nodiscard]] error write_inline_value(writer& writer, const any_ref& host,
+                                       const serialization::context& context) {
+  const meta::detail::layer_call_guard guard{host.get_type()};
+  if (!guard)
+    return errc::unsupported;
+  if (meta::detail::selected_binding<meta::cap::optional>(host.get_type())) {
+    auto view = host.capability<meta::cap::optional>();
+    if (!view)
+      return errc::unsupported;
+    if (!view->has_value())
+      return writer.write_null();
+    serialization::context nested{};
+    if (auto status = context.enter_nested_value(nested))
+      return status;
+    return write_serialized_value(writer, view->value().try_borrow_const(), nested);
+  }
+
+  const auto indirect = host.get_capability<meta::indirect_capability>();
   if (!indirect.valid()) {
     return {errc::unsupported};
   }
@@ -467,9 +499,37 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   return write_serialized_value(writer, value, nested_context);
 }
 
-[[nodiscard]] error read_indirect_serialized_value(reader& reader,
-                                                   const meta::indirect_view& indirect,
-                                                   const serialization::context& context) {
+[[nodiscard]] error read_inline_value(reader& reader, const any_ref& host,
+                                      const serialization::context& context) {
+  const meta::detail::layer_call_guard guard{host.get_type()};
+  if (!guard)
+    return errc::unsupported;
+  if (const auto* binding = meta::detail::selected_binding<meta::cap::optional>(host.get_type())) {
+    const auto facade = host.get_type().capability<meta::cap::optional>();
+    auto view = facade.bind<meta::cap::access::read_write>(host);
+    if (!view)
+      return errc::invalid_field;
+    if (reader.is_null())
+      return view->reset() ? error{} : error{errc::invalid_field};
+    serialization::context nested{};
+    if (auto status = context.enter_nested_value(nested))
+      return status;
+    if (view->has_value()) {
+      auto value = view->value().try_borrow();
+      return value ? read_serialized_value(reader, value, nested) : error{errc::invalid_field};
+    }
+    if (!binding->ops.emplace)
+      return errc::invalid_field;
+    const auto element = facade.value_type();
+    auto candidate = construct_value(element, nested, construction_site::indirect_value);
+    if (!element.same_context_type(candidate.get_type()))
+      return errc::invalid_type;
+    if (auto status = read_serialized_value(reader, candidate.ref(), nested))
+      return status;
+    return view->emplace(std::move(candidate)) ? error{} : error{errc::invalid_field};
+  }
+
+  const auto indirect = host.get_capability<meta::indirect_capability>();
   if (!indirect.valid() || !indirect.writable()) {
     return {errc::invalid_field};
   }

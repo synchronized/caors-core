@@ -322,10 +322,7 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
       return make_value_or_object_serialized_value(value, context, field);
     }
 
-    {
-      const meta::indirect_view indirect = value.get_capability<meta::indirect_capability>();
-      return make_indirect_serialized_value(indirect, context);
-    }
+    return make_inline_value(value, context);
 
   case meta::type_kind::sequence: {
     const meta::detail::layer_call_guard guard{value.get_type()};
@@ -403,10 +400,7 @@ error write_serialized_value(writer& writer, const any_ref& value,
       return write_value_or_object_serialized_value(writer, value, context, field);
     }
 
-    {
-      const meta::indirect_view indirect = value.get_capability<meta::indirect_capability>();
-      return write_indirect_serialized_value(writer, indirect, context);
-    }
+    return write_inline_value(writer, value, context);
 
   case meta::type_kind::sequence: {
     const meta::detail::layer_call_guard guard{value.get_type()};
@@ -480,10 +474,7 @@ error read_serialized_value(reader& reader, const any_ref& target,
       return read_value_or_object_serialized_value(reader, target, context, field);
     }
 
-    {
-      const meta::indirect_view indirect = target.get_capability<meta::indirect_capability>();
-      return read_indirect_serialized_value(reader, indirect, context);
-    }
+    return read_inline_value(reader, target, context);
 
   case meta::type_kind::sequence:
     return read_sequence_value(reader, target, context);
@@ -541,9 +532,7 @@ error write_field(writer& writer, const void* object, const field_runtime_schema
   }
 
   if (uses_indirect_value) {
-    status = write_indirect_serialized_value(
-        writer, get_field_ref(field_schema, object).get_capability<meta::indirect_capability>(),
-        context);
+    status = write_inline_value(writer, get_field_ref(field_schema, object), context);
   } else {
     status = write_serialized_value(writer, field_value, context, &field_schema);
   }
@@ -590,9 +579,7 @@ error read_field(reader& reader, void* object, const field_runtime_schema& field
   }
 
   if (uses_indirect_value) {
-    status = read_indirect_serialized_value(
-        reader, get_field_ref(field_schema, object).get_capability<meta::indirect_capability>(),
-        context);
+    status = read_inline_value(reader, get_field_ref(field_schema, object), context);
     if (status) {
       return status;
     }

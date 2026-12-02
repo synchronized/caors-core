@@ -431,3 +431,22 @@ TEST_CASE("serialization - can disable inline recursion depth limit", "[serializ
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"value":1,"next":{"value":2,"next":null}})");
 }
+
+TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]") {
+  require_multi_wrapper_actor_metadata();
+  multi_wrapper_actor actor{};
+  REQUIRE(caors::read_json_from(actor, R"({"nested_optional":"invalid"})").failed());
+  CHECK_FALSE(actor.nested_optional.has_value());
+
+  actor.nested_optional.emplace();
+  auto invalid = caors::variant::object({});
+  REQUIRE(invalid.add_member(caors::string_name{"nested_optional"}, 0,
+                             caors::variant::from(std::string_view{"invalid"})));
+  REQUIRE(caors::read_value_from(actor, invalid).failed());
+  REQUIRE(actor.nested_optional.has_value());
+  CHECK_FALSE(actor.nested_optional->has_value());
+
+  REQUIRE(caors::read_json_from(actor, R"({"nested_optional":17})").succeeded());
+  REQUIRE(actor.nested_optional->has_value());
+  CHECK(**actor.nested_optional == 17);
+}

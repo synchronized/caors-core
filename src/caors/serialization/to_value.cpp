@@ -8,7 +8,6 @@
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
-#include "caors/meta/value/indirect_view.h"
 
 #include "detail/helpers.h"
 #include "detail/internal.h"
@@ -28,9 +27,8 @@ field_to_serialization_value(const serialization::detail::field_runtime_schema& 
 
   any_ref field_ref{};
   if (field.uses_inline_indirect_value) {
-    const meta::indirect_view indirect = serialization::detail::get_field_ref(field, object)
-                                             .get_capability<meta::indirect_capability>();
-    return serialization::detail::make_indirect_serialized_value(indirect, nested_context);
+    return serialization::detail::make_inline_value(
+        serialization::detail::get_field_ref(field, object), nested_context);
   }
 
   if (!field.uses_direct_value) {

@@ -21,14 +21,12 @@ namespace caors::serialization::detail {
 [[nodiscard]] variant_result make_enum_value(const any_ref& value);
 [[nodiscard]] error write_enum_value(writer& writer, const any_ref& value);
 [[nodiscard]] error read_enum_value(reader& reader, const any_ref& target);
-[[nodiscard]] variant_result make_indirect_serialized_value(const meta::indirect_view& indirect,
-                                                            const serialization::context& context);
-[[nodiscard]] error write_indirect_serialized_value(writer& writer,
-                                                    const meta::indirect_view& indirect,
-                                                    const serialization::context& context);
-[[nodiscard]] error read_indirect_serialized_value(reader& reader,
-                                                   const meta::indirect_view& indirect,
-                                                   const serialization::context& context);
+[[nodiscard]] variant_result make_inline_value(const any_ref& host,
+                                               const serialization::context& context);
+[[nodiscard]] error write_inline_value(writer& writer, const any_ref& host,
+                                       const serialization::context& context);
+[[nodiscard]] error read_inline_value(reader& reader, const any_ref& host,
+                                      const serialization::context& context);
 
 // 可寻址元素直接借用，代理值由调用方的临时 Any 保活到本次元素编码结束。
 [[nodiscard]] inline any_ref

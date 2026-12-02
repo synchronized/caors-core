@@ -1082,7 +1082,7 @@ template <> struct codec_traits<custom_value> {
 - 裸指针、`std::reference_wrapper<T>` 和普通 inline wrapper 都按借用值递归处理。字段形成父指针、
   双向链表、自环或共享对象图时，调用方应跳过反向字段或改用显式引用；`context.config.limits.max_depth`
   只负责在递归过深时返回 `serialization::errc::recursion_limit`。
-- 多层组合会逐层通过 `indirect_view` 展开，例如 `std::optional<std::optional<T>>` 和
+- 多层组合按宿主绑定逐层展开，Optional 使用 `cap::optional`，指针使用 `indirect_view`，例如 `std::optional<std::optional<T>>` 和
   `std::shared_ptr<std::optional<T>>` 会最终读写内部 `T`。遇到空中间层时，拥有型 wrapper 和
   `optional` 会按当前构造策略创建下一层；裸指针仍要求目标已经指向有效对象。
 - `std::weak_ptr<T>` 仍不作为普通 value 序列化；`objects::weak_ref<T>` 通过
@@ -1096,8 +1096,8 @@ template <> struct codec_traits<custom_value> {
   `caors::memory::unique_ptr<T>` 和 `objects::ref<T>` 可以保存运行期销毁回调，让资源分配和释放匹配。普通
   `std::unique_ptr<T>` 使用标准 deleter，不能安全接管资源构造出的运行期派生对象，因此会回退到
   默认 `new/delete` 或非资源 factory 路径。
-- `std::optional<T>` 在读入非空值且内部为空时不会接管外部分配出的指针，只会从临时 `T`
-  按值写入自身；如果 move/copy 到 optional 失败，原临时对象会被匹配销毁函数清理。
+- 传统读取器向空 `std::optional<T>` 读入非空值时，先在独立的 `T` 候选中解码，再按值安装。
+  载荷解码失败时宿主仍为空。安装要求元素支持移动或复制构造，已有的可写元素可直接更新。
 - `objects::ref<T>` 读入非空普通值且内部为空时会通过
   `objects::make_ref<T>(context.resolvers.memory.result_resource)` 创建对象；引用计数本身不写入存档。
   读入多态 envelope 时会按 `$type` 构造真实派生对象，并让 `objects::ref<Base>` 接管对应控制块和销毁回调。
@@ -1118,7 +1118,8 @@ template <> struct codec_traits<custom_value> {
 | `guid`、`type_guid`、`resource_guid` | 作为普通值类型 | 支持，按字符串写出 | 支持，从字符串解析 |
 | `resource_ref<T>` | 保存稳定资源 GUID 和可选已解析资源指针；资源序列化适配只处理 GUID | 空值写 `null`，非空写 `resource_guid` 字符串，不展开资源对象；可收集依赖 | `null` 会清空引用；非空字符串默认只恢复未解析 GUID，也可通过 `context.resolvers.external_refs.resolver` 按策略解析 |
 | 裸指针 `T*` | 通过 `indirect_view` 访问已指向的 `T` | 空值写 `null`，非空展开内部值 | `null` 可重置；非空要求目标已经指向有效对象 |
-| `std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、`std::shared_ptr<T>`、`std::optional<T>` | 通过 `indirect_view` 访问内部 `T` | 空值写 `null`，非空展开内部值；拥有型智能指针可写出普通类多态 envelope | `null` 可重置；拥有型智能指针非空读入可通过上下文构造策略、factory、空参数 constructor 或默认构造创建内部值并接管所有权；`std::optional<T>` 非空读入会用同一构造策略创建临时值，再按值 move/copy 到 optional；空 wrapper 读入非空值但 `T` 不可构造时返回错误；需要 `memory_resource` 托管 unique pointer 时使用 `caors::memory::unique_ptr<T>` |
+| `std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、`std::shared_ptr<T>` | 通过 `indirect_view` 访问内部 `T` | 空值写 `null`，非空展开内部值，支持普通类多态 envelope | `null` 重置指针。空指针读入非空值时，按构造策略创建内部值并接管所有权。需要 `memory_resource` 托管的 unique pointer 使用 `caors::memory::unique_ptr<T>`。 |
+| `std::optional<T>` | 通过 `cap::optional` 访问内联元素 | 空值写 `null`，非空展开内部值 | `null` 清空宿主。非空载荷更新已有值，空宿主在候选解码成功后安装。 |
 | `objects::ref<T>` | 通过 `indirect_view` 访问引用计数对象内部 `T` | 空值写 `null`，非空展开内部值，不写引用计数；`ref<Base>` 持有派生对象时可写出多态 envelope | `null` 可重置；普通非空值可在 `T` 默认可构造时通过 `objects::make_ref<T>(context.resolvers.memory.result_resource)` 创建对象；多态 envelope 可构造真实派生对象并接管匹配销毁回调 |
 | `std::reference_wrapper<T>` | 通过 `indirect_view` 访问已绑定的 `T` | 按内部 `T` 写出 | 只能写入已绑定对象，不能置空或重绑定 |
 | `std::weak_ptr<T>` | 只标记为不支持 wrapper，不展开 | 不支持 | 不支持 |
@@ -1152,7 +1153,7 @@ template <> struct codec_traits<custom_value> {
 - 容器、指针、wrapper、pair、tuple 和 variant 通过 `meta::type` 生成运行期视图，不要求每一种
   `std::vector<T>`、`std::map<K, V>` 或嵌套组合都注册为 meta 类型。元素或候选值如果需要稳定名称、
   GUID、多态构造或对象工厂，仍应作为业务类型显式注册。
-- 多层指针 / wrapper 组合按每一层 `indirect_view` 递归展开，受
+- 多层指针 / wrapper 组合逐层借用内部值并递归展开，受
   `context.config.limits.max_depth` 保护。空裸指针、不可写引用 wrapper、弱引用或所有权不明确的中间层仍会返回
   `serialization::errc::invalid_field` 或 `serialization::errc::unsupported`，不会隐式分配 backing storage 或决定弱引用语义。
 - `std::array<T, N>` 已支持固定长度数组读写；反序列化时数组长度必须等于 `N`，长度不匹配会返回
