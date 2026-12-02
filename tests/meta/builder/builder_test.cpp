@@ -113,10 +113,10 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   const auto* type_names = type.metadata().find<caors::meta::metadata_map>();
   REQUIRE(type_names);
   CHECK(caors::meta::find_metadata(*type_names, category_key) == type.find_metadata(category_key));
-  CHECK(type.find_metadata(category_key)->as_string() == "gameplay");
+  CHECK(*type.find_metadata(category_key)->as_string() == "gameplay");
   const caors::string_name display_name_key{"display_name"};
   REQUIRE(type.find_metadata(display_name_key) != nullptr);
-  CHECK(type.find_metadata(display_name_key)->as_string() == "Actor");
+  CHECK(*type.find_metadata(display_name_key)->as_string() == "Actor");
 
   const caors::meta::property health = type.find_property("health");
   REQUIRE(health);
@@ -129,7 +129,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   REQUIRE(health_names);
   CHECK(caors::meta::find_metadata(*health_names, display_key) ==
         health.find_metadata(display_key));
-  CHECK(health.find_metadata(display_key)->as_string() == "Health");
+  CHECK(*health.find_metadata(display_key)->as_string() == "Health");
 
   reflected_meta_actor actor{};
   CHECK(health.try_set(caors::meta::make_any_ref(actor), 20));
@@ -144,7 +144,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   REQUIRE(add_health_names);
   CHECK(caors::meta::find_metadata(*add_health_names, scriptable_key) ==
         add_health.find_metadata(scriptable_key));
-  CHECK(add_health.find_metadata(scriptable_key)->as_bool());
+  CHECK(*add_health.find_metadata(scriptable_key)->get_if<bool>());
 
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(delta)};
@@ -189,7 +189,7 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
   REQUIRE(named);
   const auto* flag = caors::meta::find_metadata(*named, caors::string_name{"editor_hidden"});
   REQUIRE(flag);
-  CHECK(flag->as_bool());
+  CHECK(*flag->get_if<bool>());
 }
 
 TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {
@@ -227,7 +227,7 @@ TEST_CASE("冻结注册的属性约束按端点登记并保留显式 null 默认
       builder.type<annotated_sample>(guid::literal("ab9a662d-b7cf-4b58-8114-c703d413bd04"));
   auto first = entry.property<&annotated_sample::field>("first");
   SECTION("组合范围与单独登记的端点可以按相同类型查询") {
-    first(reg::range(1, 4), reg::required(false), reg::default_value(meta::metadata_value::null()));
+    first(reg::range(1, 4), reg::required(false), reg::default_value(meta::metadata_value{}));
     REQUIRE_FALSE(
         entry.property<&annotated_sample::other>("other")(reg::range_max(4), reg::range_min(1))
             .commit());
@@ -239,16 +239,16 @@ TEST_CASE("冻结注册的属性约束按端点登记并保留显式 null 默认
       const auto* max = annotations.find<meta::property_maximum>();
       REQUIRE(min);
       REQUIRE(max);
-      REQUIRE(min->value.try_as_i64());
-      REQUIRE(max->value.try_as_i64());
-      CHECK(*min->value.try_as_i64() == 1);
-      CHECK(*max->value.try_as_i64() == 4);
+      REQUIRE(min->value.get_if<std::int64_t>());
+      REQUIRE(max->value.get_if<std::int64_t>());
+      CHECK(*min->value.get_if<std::int64_t>() == 1);
+      CHECK(*max->value.get_if<std::int64_t>() == 4);
     }
     const auto& annotations = type.find_property("first").metadata();
     REQUIRE(annotations.find<meta::property_required>());
     CHECK_FALSE(annotations.find<meta::property_required>()->enabled);
     REQUIRE(annotations.find<meta::property_default>());
-    CHECK(annotations.find<meta::property_default>()->value.is_null());
+    CHECK(annotations.find<meta::property_default>()->value.kind() == caors::core::value_kind::null);
     CHECK_FALSE(type.find_property("other").metadata().find<meta::property_default>());
   }
   SECTION("重复上界使整份类型提交失败") {

@@ -5,9 +5,9 @@
 #define CAORS_SERIALIZATION_CODEC_OPS_H_
 
 #include "caors/base/export.h"
+#include "caors/core/value/value.h"
 #include "caors/error.h"
 #include "caors/meta/value/any_ref_fwd.h"
-#include "caors/meta/value/variant.h"
 #include "caors/result.h"
 
 namespace caors::meta {
@@ -37,10 +37,10 @@ struct codec_ops {
                                  const meta::any_ref& data);
   using read_fn = error (*)(const serialization::context& context, reader& reader,
                             const meta::any_ref& target);
-  using value_fn = result<variant> (*)(const serialization::context& context,
-                                       const meta::any& data);
-  using value_ref_fn = result<variant> (*)(const serialization::context& context,
-                                           const meta::any_ref& data);
+  using value_fn = result<core::value> (*)(const serialization::context& context,
+                                           const meta::any& data);
+  using value_ref_fn = result<core::value> (*)(const serialization::context& context,
+                                               const meta::any_ref& data);
 
   write_fn write = nullptr;
   write_ref_fn write_ref = nullptr;

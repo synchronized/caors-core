@@ -31,11 +31,11 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   REQUIRE(ref_codec);
   CHECK(ref_codec.writable());
 
-  const caors::serialization::variant_result ref_value =
+  const auto ref_value =
       ref_codec.make_value(caors::serialization::context{});
   REQUIRE(ref_value.succeeded());
-  REQUIRE(ref_value->try_as_i64() != nullptr);
-  CHECK(*ref_value->try_as_i64() == 106);
+  REQUIRE(ref_value->get_if<std::int64_t>() != nullptr);
+  CHECK(*ref_value->get_if<std::int64_t>() == 106);
 
   caors::string ref_text;
   caors::serialization::text_writer ref_writer{ref_text};
@@ -45,11 +45,11 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   caors::any owned_source = caors::any::from(policy_custom_codec_value{5});
   const caors::serialization::codec_view owned_codec = capability.bind(owned_source.ref());
   REQUIRE(owned_codec);
-  const caors::serialization::variant_result capability_value =
+  const auto capability_value =
       owned_codec.make_value(caors::serialization::context{});
   REQUIRE(capability_value.succeeded());
-  REQUIRE(capability_value->try_as_i64() != nullptr);
-  CHECK(*capability_value->try_as_i64() == 105);
+  REQUIRE(capability_value->get_if<std::int64_t>() != nullptr);
+  CHECK(*capability_value->get_if<std::int64_t>() == 105);
 
   const policy_custom_codec_value readonly_source{8};
   const caors::serialization::codec_view readonly_codec =

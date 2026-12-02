@@ -4,7 +4,8 @@
 #ifndef CAORS_SERIALIZATION_WRITER_H_
 #define CAORS_SERIALIZATION_WRITER_H_
 
-#include "caors/serialization/types.h"
+#include "caors/base/error.h"
+#include "caors/serialization/type_schema.h"
 
 #include <cstddef>
 #include <cstdint>

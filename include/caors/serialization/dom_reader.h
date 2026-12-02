@@ -5,6 +5,7 @@
 #define CAORS_SERIALIZATION_DOM_READER_H_
 
 #include "caors/serialization/reader.h"
+#include "caors/meta/value/variant.h"
 
 namespace caors::serialization {
 
@@ -34,7 +35,6 @@ public:
   [[nodiscard]] error read_f64(double& value) override;
   [[nodiscard]] error read_string(string& value) override;
   [[nodiscard]] bool is_null() const noexcept override;
-  [[nodiscard]] const variant* current_variant() const noexcept override;
   [[nodiscard]] bool
   is_polymorphic_envelope(const serialization::context& context) const noexcept override;
   [[nodiscard]] error read_polymorphic_type_guid(const serialization::context& context,

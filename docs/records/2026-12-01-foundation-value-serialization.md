@@ -115,3 +115,13 @@ Windows MSVC Debug 共享库与静态库各通过 `caors.serialization.math` 和
 Windows MSVC Debug 下构建并运行 `caors_benchmarks 3`。普通 JSON、MessagePack 和原生对象产生相等的角色记录，分配样本完成各 1,000 次操作。此次运行用于验证基准入口与资源作用域，未生成耗时基线。[样本统计范围](../guides/benchmarking.md#分配统计)
 
 旧 JSON DOM 与按计划读取普通 JSON 共用词法游标。Windows MSVC Debug 的共享库与静态库均通过 Serialization 的 API、Container、Core、Math、MessagePack 和 Value 六组 CTest。旧 DOM 的用例覆盖 64 位整数端点、指数表示、溢出和非法数字，同时复验 Unicode 代理对、重复键、深度和尾逗号策略。[旧 JSON 读取回归](../../tests/serialization/core/read_test.cpp)
+
+## 2026-12-03 移除 Meta 元数据、Codec 和常用读取路径的旧 DOM 依赖
+
+命名元数据、属性默认值和传统 Codec 的采集结果使用 `core::value`。共享库模块生命周期用例在卸载提供 Codec 的插件后继续访问已返回的字符串。[模块用例](../../tests/meta/module_lifetime/host.cpp)
+
+带 context 的 MessagePack 默认先索引并校验原始字节，再向宿主写入。旧 DOM 解析器也复用此索引，只在整份输入合法后分配结果。JSON 的缺字段宽松策略直接使用文本 reader。固定样本覆盖首次出现的重复字段、未知子树中的重复键与数值溢出、深度上限，以及格式非法时目标保留原值。上述普通读取对结果内存资源的分配次数为零。[MessagePack 用例](../../tests/serialization/messagepack/messagepack_test.cpp) · [JSON 用例](../../tests/serialization/core/read_test.cpp)
+
+Windows x64 MSVC Debug 共享库全量构建通过，81 组 CTest 全部通过。静态库通过 11 组相关 CTest，覆盖 Meta 构建器和属性、Registration 初始化，以及 Serialization 的 API、Codec、容器、Core、Math、MessagePack、多态和值。共享库基准可执行程序以 3 次迭代完成运行，此次仅验证入口。
+
+显式 DOM 的查询、按字段 ID 修改旧对象、保留未知字段，以及宿主的可变迁移回调仍使用旧类型。这些接口的退役范围决定最终删除条件。仓内历史样本来自测试夹具，宿主实际资产尚未核对。

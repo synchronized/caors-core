@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 命名元数据、属性默认值和传统 Codec 的 `make_value` 改用不可变的 `core::value`。自定义多态 Reader 通过载荷接口读取，原先重写 `current_variant()` 的后端需要迁移。宿主及插件需一起重编译。[接口迁移](docs/reference/serialization.md)
+
 - 容器批量读写由所选能力绑定提供，多能力类型可以为不同视图提供各自的恢复操作。能力绑定布局已变更，宿主、共享库和插件须一同重新编译。[Meta 参考](docs/reference/meta.md)
 
 - 冻结 Plan 可用普通 JSON 和 MessagePack 保存多态对象、身份序列、关联容器及自定义 Codec。离线工具可用 `plan.export_schema()` 保存资产契约，读取旧配置，按版本链同步升级字段和持久化路径。新增自描述 MessagePack v1，保留整数符号、浮点宽度、序列身份和分支标记。[格式与迁移](docs/reference/serialization.md#离线契约与格式往返)

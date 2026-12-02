@@ -5,8 +5,6 @@
 #include "caors/serialization/reader.h"
 #include "caors/serialization/writer.h"
 
-#include "detail/polymorphic.h"
-
 namespace caors::serialization {
 
 writer::~writer() = default;
@@ -53,26 +51,10 @@ error reader::end_dictionary() { return {errc::unsupported}; }
 
 bool reader::is_null() const noexcept { return false; }
 
-const variant* reader::current_variant() const noexcept { return nullptr; }
+bool reader::is_polymorphic_envelope(const serialization::context&) const noexcept { return false; }
 
-bool reader::is_polymorphic_envelope(const serialization::context& context) const noexcept {
-  const variant* current = current_variant();
-  return current != nullptr && detail::is_polymorphic_envelope(*current, context);
-}
-
-error reader::read_polymorphic_type_guid(const serialization::context& context, type_guid& value) {
-  const variant* current = current_variant();
-  if (current == nullptr) {
-    return {errc::unsupported};
-  }
-
-  result<type_guid> parsed = detail::read_polymorphic_type_guid(*current, context);
-  if (parsed.failed()) {
-    return parsed.error();
-  }
-
-  value = *parsed;
-  return {};
+error reader::read_polymorphic_type_guid(const serialization::context&, type_guid&) {
+  return {errc::unsupported};
 }
 
 error reader::begin_polymorphic_value(const serialization::context&) { return {errc::unsupported}; }

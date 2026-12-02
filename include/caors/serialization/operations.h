@@ -26,6 +26,12 @@
 
 namespace caors::serialization {
 
+/** @brief 把运行期 C++ 值转换为序列化中间值。 */
+[[nodiscard]] CAORS_API variant_result to_variant(const any& data);
+
+/** @brief 把运行期 C++ 引用转换为序列化中间值。不可拷贝引用会返回不支持。 */
+[[nodiscard]] CAORS_API variant_result to_variant(const any_ref& data);
+
 namespace detail {
 
 template <typename T>
@@ -375,7 +381,6 @@ template <typename T>
 
   const serialization::schema_migration_ops* migration = context.effective_schema_migration();
   if (context.config.schema.unknown_fields != unknown_field_policy::ignore ||
-      context.config.schema.missing_fields != missing_field_policy::reject ||
       (migration != nullptr && migration->valid())) {
     variant_result value = parse_json(text, options, context.effective_result_resource());
     if (value.failed()) {
@@ -385,13 +390,15 @@ template <typename T>
     return read_dom_value_from(context, object, *value);
   }
 
-  const meta::type type = find_registered_type<value_type>(context);
-  if (!type.registered()) {
-    return {errc::missing_type};
-  }
-
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
   serialization::json_reader reader{text, options, scratch_scope.resource()};
+  if (context.config.schema.missing_fields != missing_field_policy::reject) {
+    if (auto status = reader.validate())
+      return status;
+  }
+  const meta::type type = find_registered_type<value_type>(context);
+  if (!type.registered())
+    return {errc::missing_type};
   const meta::type meta_type = find_registered_type(context, type.id());
   if (!meta_type) {
     return {errc::not_found};
@@ -645,22 +652,27 @@ template <typename T>
   return output;
 }
 
-/** @brief 从一个完整 MessagePack 根值读回对象。 */
-template <typename T>
-[[nodiscard]] error read_messagepack_from(T& object, std::span<const std::byte> bytes,
-                                          messagepack_options options = {}) {
-  variant_result value = parse_messagepack(bytes, options);
-  return value.failed() ? value.error() : read_value_from(object, *value);
-}
-
 /** @brief 按上下文从一个完整 MessagePack 根值读回对象。 */
 template <typename T>
 [[nodiscard]] error read_messagepack_from(const serialization::context& context, T& object,
                                           std::span<const std::byte> bytes,
                                           messagepack_options options = {}) {
+  const auto* migration = context.effective_schema_migration();
+  if (context.config.schema.unknown_fields == unknown_field_policy::ignore &&
+      (!migration || !migration->valid())) {
+    return detail::read_indexed_messagepack(context, detail::find_registered_type<T>(context),
+                                            &object, bytes, options);
+  }
   variant_result value = parse_messagepack(bytes, options, context.effective_result_resource(),
                                            context.effective_scratch_resource());
   return value.failed() ? value.error() : read_value_from(context, object, *value);
+}
+
+/** @brief 从一个完整 MessagePack 根值读回对象。 */
+template <typename T>
+[[nodiscard]] error read_messagepack_from(T& object, std::span<const std::byte> bytes,
+                                          messagepack_options options = {}) {
+  return read_messagepack_from(serialization::context{}, object, bytes, options);
 }
 
 } // namespace caors::serialization

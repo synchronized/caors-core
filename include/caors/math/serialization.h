@@ -19,7 +19,7 @@ using serialization::make_field;
 using serialization::make_type_schema;
 using serialization::reader;
 using serialization::type_schema;
-using serialization::variant_result;
+
 using serialization::writer;
 
 template <typename T> [[nodiscard]] inline error read_floating(reader& reader, T& value) {
@@ -100,15 +100,15 @@ template <typename T> [[nodiscard]] inline error write_scalar(writer& writer, T 
   }
 }
 
-template <typename T> [[nodiscard]] inline variant make_scalar_value(T value) {
+template <typename T> [[nodiscard]] inline core::value make_scalar_value(T value) {
   static_assert(std::is_arithmetic_v<T>, "math codec only supports arithmetic scalar types");
 
   if constexpr (std::is_floating_point_v<T>) {
-    return variant::from(static_cast<double>(value));
+    return core::value{static_cast<double>(value)};
   } else if constexpr (std::is_signed_v<T>) {
-    return variant::from(static_cast<std::int64_t>(value));
+    return core::value{static_cast<std::int64_t>(value)};
   } else {
-    return variant::from(static_cast<std::uint64_t>(value));
+    return core::value{static_cast<std::uint64_t>(value)};
   }
 }
 
@@ -172,13 +172,13 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] inline variant_result make_scalar_array(const T* values, std::size_t size) {
-  variant::array_type elements;
+[[nodiscard]] inline result<core::value> make_scalar_array(const T* values, std::size_t size) {
+  base::vector<core::sequence_element> elements;
   elements.reserve(size);
   for (std::size_t index = 0; index < size; ++index) {
-    elements.push_back(make_scalar_value(values[index]));
+    elements.push_back({{}, make_scalar_value(values[index])});
   }
-  return variant::array(std::move(elements));
+  return core::value::sequence(core::sequence_mode::positional, elements);
 }
 
 [[nodiscard]] inline const type_schema& rect_schema() {
@@ -241,7 +241,7 @@ template <typename T> struct codec_traits<math::vec2_t<T>> {
     return {};
   }
 
-  [[nodiscard]] static variant_result make_value(math::vec2_t<T> value) {
+  [[nodiscard]] static result<core::value> make_value(math::vec2_t<T> value) {
     const T values[2]{value.x, value.y};
     return ::caors::math::detail::make_scalar_array(values, 2);
   }
@@ -269,7 +269,7 @@ template <typename T> struct codec_traits<math::vec3_t<T>> {
     return {};
   }
 
-  [[nodiscard]] static variant_result make_value(math::vec3_t<T> value) {
+  [[nodiscard]] static result<core::value> make_value(math::vec3_t<T> value) {
     const T values[3]{value.x, value.y, value.z};
     return ::caors::math::detail::make_scalar_array(values, 3);
   }
@@ -297,7 +297,7 @@ template <typename T> struct codec_traits<math::vec4_t<T>> {
     return {};
   }
 
-  [[nodiscard]] static variant_result make_value(math::vec4_t<T> value) {
+  [[nodiscard]] static result<core::value> make_value(math::vec4_t<T> value) {
     const T values[4]{value.x, value.y, value.z, value.w};
     return ::caors::math::detail::make_scalar_array(values, 4);
   }
@@ -325,7 +325,7 @@ template <typename T> struct codec_traits<math::quat_t<T>> {
     return {};
   }
 
-  [[nodiscard]] static variant_result make_value(math::quat_t<T> value) {
+  [[nodiscard]] static result<core::value> make_value(math::quat_t<T> value) {
     const T values[4]{value.x, value.y, value.z, value.w};
     return ::caors::math::detail::make_scalar_array(values, 4);
   }
@@ -345,7 +345,7 @@ template <typename T> struct codec_traits<math::mat3_t<T>> {
     return ::caors::math::detail::read_scalar_array(reader, value.values, 9);
   }
 
-  [[nodiscard]] static variant_result make_value(const math::mat3_t<T>& value) {
+  [[nodiscard]] static result<core::value> make_value(const math::mat3_t<T>& value) {
     return ::caors::math::detail::make_scalar_array(value.values, 9);
   }
 };
@@ -364,7 +364,7 @@ template <typename T> struct codec_traits<math::mat4_t<T>> {
     return ::caors::math::detail::read_scalar_array(reader, value.values, 16);
   }
 
-  [[nodiscard]] static variant_result make_value(const math::mat4_t<T>& value) {
+  [[nodiscard]] static result<core::value> make_value(const math::mat4_t<T>& value) {
     return ::caors::math::detail::make_scalar_array(value.values, 16);
   }
 };
@@ -447,21 +447,21 @@ template <typename T> struct codec_traits<math::rect_t<T>> {
     return reader.end_object();
   }
 
-  [[nodiscard]] static variant_result make_value(const math::rect_t<T>& value) {
-    variant_result position = codec_traits<math::vec2_t<T>>::make_value(value.position);
+  [[nodiscard]] static result<core::value> make_value(const math::rect_t<T>& value) {
+    result<core::value> position = codec_traits<math::vec2_t<T>>::make_value(value.position);
     if (position.failed()) {
       return position;
     }
-    variant_result size = codec_traits<math::vec2_t<T>>::make_value(value.size);
+    result<core::value> size = codec_traits<math::vec2_t<T>>::make_value(value.size);
     if (size.failed()) {
       return size;
     }
 
-    variant::object_type members;
+    base::vector<core::record_field> members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"position"}, 0, *std::move(position)});
-    members.push_back(meta::variant_member{string_name{"size"}, 0, *std::move(size)});
-    return variant::object(std::move(members));
+    members.push_back(core::record_field{"position", *std::move(position)});
+    members.push_back(core::record_field{"size", *std::move(size)});
+    return core::value::record({}, members);
   }
 };
 
@@ -543,21 +543,21 @@ template <typename T> struct codec_traits<math::aabb_t<T>> {
     return reader.end_object();
   }
 
-  [[nodiscard]] static variant_result make_value(const math::aabb_t<T>& value) {
-    variant_result min = codec_traits<math::vec3_t<T>>::make_value(value.min);
+  [[nodiscard]] static result<core::value> make_value(const math::aabb_t<T>& value) {
+    result<core::value> min = codec_traits<math::vec3_t<T>>::make_value(value.min);
     if (min.failed()) {
       return min;
     }
-    variant_result max = codec_traits<math::vec3_t<T>>::make_value(value.max);
+    result<core::value> max = codec_traits<math::vec3_t<T>>::make_value(value.max);
     if (max.failed()) {
       return max;
     }
 
-    variant::object_type members;
+    base::vector<core::record_field> members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"min"}, 0, *std::move(min)});
-    members.push_back(meta::variant_member{string_name{"max"}, 0, *std::move(max)});
-    return variant::object(std::move(members));
+    members.push_back(core::record_field{"min", *std::move(min)});
+    members.push_back(core::record_field{"max", *std::move(max)});
+    return core::value::record({}, members);
   }
 };
 
@@ -639,21 +639,21 @@ template <typename T> struct codec_traits<math::ray_t<T>> {
     return reader.end_object();
   }
 
-  [[nodiscard]] static variant_result make_value(const math::ray_t<T>& value) {
-    variant_result origin = codec_traits<math::vec3_t<T>>::make_value(value.origin);
+  [[nodiscard]] static result<core::value> make_value(const math::ray_t<T>& value) {
+    result<core::value> origin = codec_traits<math::vec3_t<T>>::make_value(value.origin);
     if (origin.failed()) {
       return origin;
     }
-    variant_result direction = codec_traits<math::vec3_t<T>>::make_value(value.direction);
+    result<core::value> direction = codec_traits<math::vec3_t<T>>::make_value(value.direction);
     if (direction.failed()) {
       return direction;
     }
 
-    variant::object_type members;
+    base::vector<core::record_field> members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"origin"}, 0, *std::move(origin)});
-    members.push_back(meta::variant_member{string_name{"direction"}, 0, *std::move(direction)});
-    return variant::object(std::move(members));
+    members.push_back(core::record_field{"origin", *std::move(origin)});
+    members.push_back(core::record_field{"direction", *std::move(direction)});
+    return core::value::record({}, members);
   }
 };
 
@@ -735,18 +735,18 @@ template <typename T> struct codec_traits<math::sphere_t<T>> {
     return reader.end_object();
   }
 
-  [[nodiscard]] static variant_result make_value(const math::sphere_t<T>& value) {
-    variant_result center = codec_traits<math::vec3_t<T>>::make_value(value.center);
+  [[nodiscard]] static result<core::value> make_value(const math::sphere_t<T>& value) {
+    result<core::value> center = codec_traits<math::vec3_t<T>>::make_value(value.center);
     if (center.failed()) {
       return center;
     }
 
-    variant::object_type members;
+    base::vector<core::record_field> members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"center"}, 0, *std::move(center)});
-    members.push_back(meta::variant_member{string_name{"radius"}, 0,
-                                           ::caors::math::detail::make_scalar_value(value.radius)});
-    return variant::object(std::move(members));
+    members.push_back(core::record_field{"center", *std::move(center)});
+    members.push_back(
+        core::record_field{"radius", ::caors::math::detail::make_scalar_value(value.radius)});
+    return core::value::record({}, members);
   }
 };
 
@@ -828,18 +828,18 @@ template <typename T> struct codec_traits<math::plane_t<T>> {
     return reader.end_object();
   }
 
-  [[nodiscard]] static variant_result make_value(const math::plane_t<T>& value) {
-    variant_result normal = codec_traits<math::vec3_t<T>>::make_value(value.normal);
+  [[nodiscard]] static result<core::value> make_value(const math::plane_t<T>& value) {
+    result<core::value> normal = codec_traits<math::vec3_t<T>>::make_value(value.normal);
     if (normal.failed()) {
       return normal;
     }
 
-    variant::object_type members;
+    base::vector<core::record_field> members;
     members.reserve(2);
-    members.push_back(meta::variant_member{string_name{"normal"}, 0, *std::move(normal)});
-    members.push_back(meta::variant_member{
-        string_name{"distance"}, 0, ::caors::math::detail::make_scalar_value(value.distance)});
-    return variant::object(std::move(members));
+    members.push_back(core::record_field{"normal", *std::move(normal)});
+    members.push_back(
+        core::record_field{"distance", ::caors::math::detail::make_scalar_value(value.distance)});
+    return core::value::record({}, members);
   }
 };
 
@@ -1025,41 +1025,41 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
     return reader.end_object();
   }
 
-  [[nodiscard]] static variant_result make_value(const math::frustum_t<T>& value) {
-    variant_result left = codec_traits<math::plane_t<T>>::make_value(value.left);
+  [[nodiscard]] static result<core::value> make_value(const math::frustum_t<T>& value) {
+    result<core::value> left = codec_traits<math::plane_t<T>>::make_value(value.left);
     if (left.failed()) {
       return left;
     }
-    variant_result right = codec_traits<math::plane_t<T>>::make_value(value.right);
+    result<core::value> right = codec_traits<math::plane_t<T>>::make_value(value.right);
     if (right.failed()) {
       return right;
     }
-    variant_result bottom = codec_traits<math::plane_t<T>>::make_value(value.bottom);
+    result<core::value> bottom = codec_traits<math::plane_t<T>>::make_value(value.bottom);
     if (bottom.failed()) {
       return bottom;
     }
-    variant_result top = codec_traits<math::plane_t<T>>::make_value(value.top);
+    result<core::value> top = codec_traits<math::plane_t<T>>::make_value(value.top);
     if (top.failed()) {
       return top;
     }
-    variant_result near_plane = codec_traits<math::plane_t<T>>::make_value(value.near_plane);
+    result<core::value> near_plane = codec_traits<math::plane_t<T>>::make_value(value.near_plane);
     if (near_plane.failed()) {
       return near_plane;
     }
-    variant_result far_plane = codec_traits<math::plane_t<T>>::make_value(value.far_plane);
+    result<core::value> far_plane = codec_traits<math::plane_t<T>>::make_value(value.far_plane);
     if (far_plane.failed()) {
       return far_plane;
     }
 
-    variant::object_type members;
+    base::vector<core::record_field> members;
     members.reserve(6);
-    members.push_back(meta::variant_member{string_name{"left"}, 0, *std::move(left)});
-    members.push_back(meta::variant_member{string_name{"right"}, 0, *std::move(right)});
-    members.push_back(meta::variant_member{string_name{"bottom"}, 0, *std::move(bottom)});
-    members.push_back(meta::variant_member{string_name{"top"}, 0, *std::move(top)});
-    members.push_back(meta::variant_member{string_name{"near"}, 0, *std::move(near_plane)});
-    members.push_back(meta::variant_member{string_name{"far"}, 0, *std::move(far_plane)});
-    return variant::object(std::move(members));
+    members.push_back(core::record_field{"left", *std::move(left)});
+    members.push_back(core::record_field{"right", *std::move(right)});
+    members.push_back(core::record_field{"bottom", *std::move(bottom)});
+    members.push_back(core::record_field{"top", *std::move(top)});
+    members.push_back(core::record_field{"near", *std::move(near_plane)});
+    members.push_back(core::record_field{"far", *std::move(far_plane)});
+    return core::value::record({}, members);
   }
 };
 

@@ -1034,6 +1034,28 @@ TEST_CASE("serialization - json text can keep existing values for missing auto s
   CHECK_FALSE(actor.enabled);
 }
 
+TEST_CASE("缺字段策略先校验未知子树再覆盖 JSON 配置", "[serialization][json]") {
+  require_schema_partial_actor_metadata();
+  caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
+  caors::serialization::context context;
+  context.config.schema.missing_fields = caors::serialization::missing_field_policy::keep_existing;
+  context.resolvers.memory.result_resource = &result_resource;
+  caors::serialization::json_options options;
+  options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::reject;
+  schema_partial_actor actor;
+  actor.priority = 42;
+  CHECK(caors::read_json_from(context, actor, R"({"priority":3,"extra":[{"a":1,"a":2}]})",
+                              options) == caors::serialization::errc::duplicate_name);
+  CHECK(actor.priority == 42);
+  CHECK(caors::read_json_from(context, actor, R"({"priority":3,"extra":[1e999]})", options) ==
+        caors::serialization::errc::invalid_argument);
+  CHECK(actor.priority == 42);
+  REQUIRE(caors::read_json_from(context, actor, R"({"priority":3,"extra":[1e-999]})", options)
+              .succeeded());
+  CHECK(actor.priority == 3);
+  CHECK(result_resource.statistics().allocation_count == 0);
+}
+
 // 原测试文件：serialization_reader_variant_reader_reports_missing_fields_test.cpp
 
 #include "serialization_test_support.h"

@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include <caors/serialization/codec.h>
+#include <caors/serialization/reader.h>
+#include <caors/serialization/writer.h>
+
+#ifdef CAORS_META_VALUE_VARIANT_H_
+#error "Codec 与流式读写协议不应引入旧 DOM"
+#endif
+
 #include <caors/serialization.h>
 
 #if defined(CAORS_OBJECT_H_) || defined(CAORS_OBJECT_SERIALIZATION_H_) ||                          \

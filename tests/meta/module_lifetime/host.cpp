@@ -126,16 +126,11 @@ int main(int argc, char** argv) {
     return fail("插件逻辑 Codec 写出了错误的值");
   auto second_codec = caors::serialization::find_codec(second_type);
   auto second_codec_view = second_codec.bind(second_owned.ref());
-  caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
-  caors::serialization::context serialization_context{};
-  serialization_context.resolvers.memory.result_resource = &result_tracking;
-  auto second_value = second_codec_view.make_value(serialization_context);
+  auto second_value = second_codec_view.make_value({});
   if (!second_type || !second_owned || !second_codec || !second_codec_view || !second_value ||
-      second_value->resource() != &result_tracking ||
-      result_tracking.statistics().bytes_in_use == 0) {
-    return fail("多 plugin layer 场景没有使用调用方 result resource");
+      !second_value->as_string()) {
+    return fail("插件 Codec 生成独立字符串失败");
   }
-  second_value = {};
   second_codec_view = {};
   second_codec = {};
 
@@ -150,10 +145,11 @@ int main(int argc, char** argv) {
   second_owned.reset();
   second->layer.reset();
   second->binary.reset();
-  if (!second_owner.expired() || result_tracking.statistics().bytes_in_use != 0 ||
+  if (!second_owner.expired() ||
+      *second_value->as_string() != "second-plugin-result-requires-owned-storage" ||
       registry.find_type("caors.test.plugin.second") ||
       !registry.find_type("caors.test.plugin.host_primary")) {
-    return fail("第二个 plugin layer 卸载或 result resource 释放失败");
+    return fail("第二个插件卸载后 Codec 字符串失效或注册项错误");
   }
   auto reflected = registry.find_type("caors.test.plugin.reflected");
   auto reflected_property = reflected.find_property("value");

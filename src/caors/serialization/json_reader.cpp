@@ -5,8 +5,9 @@
 #include "caors/serialization/error.h"
 
 #include "detail/polymorphic.h"
-#include "detail/json_cursor.h"
+#include "detail/json_number.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -37,8 +38,10 @@ struct parsed_json_span {
 
 class json_span_cursor : public detail::json_cursor {
 public:
-  json_span_cursor(std::string_view text, json_options options, std::size_t begin, std::size_t end) noexcept
-      : json_cursor(text, begin, end), options_(options) {}
+  json_span_cursor(std::string_view text, json_options options, std::size_t begin, std::size_t end,
+                   memory_resource* scratch, bool validate_all = false) noexcept
+      : json_cursor(text, begin, end), options_(options), scratch_(scratch),
+        validate_all_(validate_all) {}
 
   [[nodiscard]] error skip_value(std::size_t depth, parsed_json_span* span = nullptr) {
     skip_space();
@@ -61,7 +64,7 @@ public:
       }
       break;
     case '"': {
-      core::string ignored;
+      auto ignored = core::make_string(scratch_);
       if (const error status = parse_string(ignored); status) {
         return status;
       }
@@ -86,6 +89,11 @@ public:
       if (peek() == '-' || (peek() >= '0' && peek() <= '9')) {
         if (const error status = skip_number(); status) {
           return status;
+        }
+        if (validate_all_) {
+          auto number = detail::decode_json_number(text_.substr(begin, position_ - begin));
+          if (!number)
+            return number.error();
         }
         break;
       }
@@ -201,53 +209,11 @@ public:
 
   [[nodiscard]] error read_number(bool& floating, std::string_view& value) {
     skip_space();
-    const std::size_t begin = position_;
-    floating = false;
-
-    if (consume('-')) {
-      if (peek() < '0' || peek() > '9') {
-        return invalid_json();
-      }
-    }
-
-    if (consume('0')) {
-      if (peek() >= '0' && peek() <= '9') {
-        return invalid_json();
-      }
-    } else {
-      if (peek() < '1' || peek() > '9') {
-        return invalid_json();
-      }
-      while (peek() >= '0' && peek() <= '9') {
-        ++position_;
-      }
-    }
-
-    if (consume('.')) {
-      floating = true;
-      if (peek() < '0' || peek() > '9') {
-        return invalid_json();
-      }
-      while (peek() >= '0' && peek() <= '9') {
-        ++position_;
-      }
-    }
-
-    if (peek() == 'e' || peek() == 'E') {
-      floating = true;
-      ++position_;
-      if (peek() == '+' || peek() == '-') {
-        ++position_;
-      }
-      if (peek() < '0' || peek() > '9') {
-        return invalid_json();
-      }
-      while (peek() >= '0' && peek() <= '9') {
-        ++position_;
-      }
-    }
-
+    const auto begin = position_;
+    if (auto status = skip_number())
+      return status;
     value = text_.substr(begin, position_ - begin);
+    floating = value.find_first_of(".eE") != std::string_view::npos;
     skip_space();
     return eof() ? error{} : invalid_json();
   }
@@ -267,9 +233,10 @@ private:
       return {};
     }
 
+    vector<core::string> names{allocator<core::string>{scratch_}};
     while (true) {
-      core::string ignored;
-      error status = parse_string(ignored);
+      auto name = core::make_string(scratch_);
+      error status = parse_string(name);
       if (status) {
         return status;
       }
@@ -282,6 +249,12 @@ private:
       status = skip_value(depth);
       if (status) {
         return status;
+      }
+
+      if (validate_all_ && options_.duplicate_key_policy == json_duplicate_key_policy::reject) {
+        if (std::find(names.begin(), names.end(), name) != names.end())
+          return errc::duplicate_name;
+        names.push_back(std::move(name));
       }
 
       skip_space();
@@ -333,6 +306,8 @@ private:
   }
 
   json_options options_{};
+  memory_resource* scratch_;
+  bool validate_all_;
 };
 
 } // namespace
@@ -353,6 +328,14 @@ json_reader::json_reader(std::string_view text, json_options options,
   const auto first = text.find_first_not_of(whitespace);
   if (first != std::string_view::npos)
     root_ = {first, text.find_last_not_of(whitespace) + 1, true};
+}
+
+error json_reader::validate() const {
+  json_span_cursor cursor{text_, options_, 0, text_.size(), scratch_resource_, true};
+  if (auto status = cursor.skip_value(0))
+    return status;
+  cursor.skip_space();
+  return cursor.eof() ? error{} : invalid_json();
 }
 
 format_features json_reader::features() const noexcept {
@@ -596,11 +579,17 @@ error json_reader::read_f64(double& value) {
   if (status) {
     return status;
   }
-  (void)floating;
 
   const char* const begin = number.data();
   const char* const end = begin + number.size();
   const auto [parsed_end, ec] = std::from_chars(begin, end, value);
+  if (floating && ec == std::errc::result_out_of_range) {
+    auto parsed = detail::decode_json_number(number);
+    if (parsed) {
+      value = std::get<double>(*parsed);
+      return {};
+    }
+  }
   if (ec != std::errc{} || parsed_end != end || !std::isfinite(value)) {
     return {errc::unsupported};
   }
@@ -794,7 +783,7 @@ const json_reader::json_span* json_reader::current_span() const noexcept {
 
 error json_reader::scan_object(json_span span, vector<object_member>& members,
                                std::size_t depth) const {
-  json_span_cursor cursor{text_, options_, span.begin, span.end};
+  json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   return cursor.scan_object_members(
       [&](core::string&& name, parsed_json_span value) -> error {
         for (object_member& member : members) {
@@ -826,7 +815,7 @@ error json_reader::scan_object(json_span span, vector<object_member>& members,
 error json_reader::scan_array(json_span span, vector<json_span>& elements,
                               std::size_t depth) const {
   vector<parsed_json_span> parsed_elements{memory::allocator<parsed_json_span>{scratch_resource_}};
-  json_span_cursor cursor{text_, options_, span.begin, span.end};
+  json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   const error status = cursor.scan_array_elements(parsed_elements, depth);
   if (status) {
     return status;
@@ -866,7 +855,7 @@ error json_reader::scan_dictionary(json_span span, vector<dictionary_entry>& ent
 
 error json_reader::read_string_span(json_span span, string& value) const {
   core::string decoded;
-  json_span_cursor cursor{text_, options_, span.begin, span.end};
+  json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   error status = cursor.parse_string(decoded);
   if (status) {
     return status;
@@ -881,7 +870,7 @@ error json_reader::read_string_span(json_span span, string& value) const {
 }
 
 error json_reader::read_number_span(json_span span, bool& floating, std::string_view& value) const {
-  json_span_cursor cursor{text_, options_, span.begin, span.end};
+  json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   return cursor.read_number(floating, value);
 }
 

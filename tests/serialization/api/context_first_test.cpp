@@ -75,9 +75,9 @@ template <> struct codec_traits<caors::tests::serialization::api::context_codec_
     return {};
   }
 
-  [[nodiscard]] static variant_result make_value(const serialization::context& context,
+  [[nodiscard]] static result<core::value> make_value(const serialization::context& context,
                                                  const value_type& value) {
-    return variant::from(static_cast<std::int64_t>(value.value) +
+    return core::value(static_cast<std::int64_t>(value.value) +
                          caors::tests::serialization::api::context_offset(context));
   }
 };

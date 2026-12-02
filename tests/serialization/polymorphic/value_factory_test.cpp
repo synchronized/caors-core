@@ -64,9 +64,6 @@ public:
   }
 
   [[nodiscard]] bool is_null() const noexcept override { return reader_.is_null(); }
-  [[nodiscard]] const caors::meta::variant* current_variant() const noexcept override {
-    return nullptr;
-  }
 
   [[nodiscard]] bool
   is_polymorphic_envelope(const caors::serialization::context& context) const noexcept override {

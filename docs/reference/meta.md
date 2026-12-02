@@ -105,7 +105,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
 - `caors/meta/value_ops.h`：值布局、生命周期、factory 和 constructor 的底层 ops 结构体。
 - `caors/meta/value.h`：`meta::value`、`meta::any`、`meta::any_ref`、运行期容器 view 和
-  `meta::variant` 聚合头。
+  相关值接口的聚合头。
 - `caors/meta/cap/intrinsic_traits.h`、`caors/meta/cap/wrapper/std.h`：STL/CAORS 类型的默认 traits 特化。
 - `caors/meta/registry.h`：`meta::registry`、注册错误状态和注册 helper。
 
@@ -861,7 +861,7 @@ const auto* minimum = property.metadata().find<caors::meta::property_minimum>();
 `metadata().find<M>()` 查询。不同签名可各自登记同类型注解。相同参数类型和传递方式的构造函数、
 同一个工厂或同一签名上的重复注解会使整份类型提交失败。调用签名时须持有并传入其所属注册代。
 
-字符串键和 `meta::variant` 值保存在集合的一项 `meta::metadata_map` 中。以前直接遍历 `metadata()`
+字符串键和不可变的 `core::value` 值保存在集合的一项 `meta::metadata_map` 中。以前直接遍历 `metadata()`
 的调用方可用 `metadata().find<meta::metadata_map>()` 取得命名表。类型、属性和方法还可用
 `find_metadata(key)` 直接读取其中一个值：
 
@@ -1249,7 +1249,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - `meta::registry`：全局 meta 类型注册、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
 - `meta::value`：高频动态运行期值，内联保存常见标量、`string_name` 和 `meta::object*`，
   通过 `any_ref` 表达非拥有 C++ 引用，通过 `any` 兜底表达拥有的精确 C++ 类型值；它面向脚本、
-  编辑器、消息和动态调用，可持久化数据树仍使用 `meta::variant`。`property::get_value()`、
+  编辑器、消息和动态调用，可持久化数据树使用 `core::value`。`property::get_value()`、
   `property::try_set_value(meta::value)`、`method::invoke()`、`method_set::invoke()`
   是当前高层动态调用入口；常见标量、字符串和对象指针会优先走 tagged value fast path。需要精确 C++
   拷贝或引用参数时使用 `property::get_any()` 和 `method::invoke_result_of()`。

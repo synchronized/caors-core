@@ -17,6 +17,9 @@ public:
   explicit json_reader(std::string_view text, json_options options = {},
                        memory::memory_resource* scratch_resource = nullptr);
 
+  /** @brief 校验完整输入、数值范围和各层重复键策略；调用后仍可从根读取。 */
+  [[nodiscard]] error validate() const;
+
   [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object(const type_schema& type) override;
   [[nodiscard]] result<std::string_view> field_name_at(std::size_t index) const override;

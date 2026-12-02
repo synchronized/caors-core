@@ -252,7 +252,7 @@ TEST_CASE("serialization - MessagePack rejects truncated unsupported and trailin
   const caors::serialization::variant_result trailing_result =
       caors::serialization::parse_messagepack(trailing, {}, &result_resource);
   CHECK(trailing_result.error() == caors::error{caors::serialization::errc::invalid_argument});
-  CHECK(result_resource.statistics().allocation_count > 0);
+  CHECK(result_resource.statistics().allocation_count == 0);
   CHECK(result_resource.statistics().bytes_in_use == 0);
 }
 
@@ -701,6 +701,33 @@ TEST_CASE("serialization - nested MessagePack codec preserves outer temporary fr
 
   temporary_resource.reset();
   CHECK(temporary_tracking.statistics().bytes_in_use == 0);
+}
+
+TEST_CASE("MessagePack 类型化读取在写入前验证整份输入并按首次出现的字段匹配",
+          "[serialization][messagepack]") {
+  require_messagepack_schema_actor_metadata();
+  // 未知数组位于两个同名字段之前，其中的嵌套 map 使用整数键。
+  const std::array<std::uint8_t, 20> data{
+      0x83, 0xa5, 'e', 'x', 't', 'r', 'a', 0x91, 0x81, 0x01, 0x90,
+      0xa2, 'i', 'd', 7, 0xa2, 'i', 'd', 8, 0xc1};
+  const auto bytes = std::as_bytes(std::span{data});
+  caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
+  caors::serialization::context context;
+  context.resolvers.memory.result_resource = &result_resource;
+  reader_unknown_field_actor target{};
+  REQUIRE(caors::read_messagepack_from(context, target, bytes.first(bytes.size() - 1)).succeeded());
+  CHECK(target.id == 7);
+  CHECK(result_resource.statistics().allocation_count == 0);
+
+  target.id = 42;
+  CHECK(caors::read_messagepack_from(context, target, bytes) ==
+        caors::serialization::errc::invalid_argument);
+  CHECK(target.id == 42);
+  caors::serialization::messagepack_options limits;
+  limits.max_parse_depth = 2;
+  CHECK(caors::read_messagepack_from(context, target, bytes.first(bytes.size() - 1), limits) ==
+        caors::serialization::errc::recursion_limit);
+  CHECK(target.id == 42);
 }
 
 TEST_CASE("serialization - MessagePack typed APIs preserve unknown field policies",

@@ -23,15 +23,13 @@ struct logical_codec {
   }
 };
 
-caors::serialization::variant_result make_value(const caors::serialization::context& context,
-                                                const caors::meta::any_ref& source) {
+caors::result<caors::core::value> make_value(const caors::serialization::context&,
+                                             const caors::meta::any_ref& source) {
   const auto* value = source.try_get<second_plugin_type>();
   if (value == nullptr) {
-    return caors::fail<caors::variant>({caors::serialization::errc::invalid_type});
+    return caors::fail<caors::core::value>({caors::serialization::errc::invalid_type});
   }
-  return caors::ok(
-      caors::variant::from(std::string_view{"second-plugin-result-requires-owned-storage"},
-                           context.effective_result_resource()));
+  return caors::core::value{std::string_view{"second-plugin-result-requires-owned-storage"}};
 }
 
 const caors::serialization::codec_ops legacy_ops{nullptr, nullptr, nullptr, nullptr, &make_value};

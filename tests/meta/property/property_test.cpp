@@ -143,17 +143,17 @@ TEST_CASE("属性约束使用类型化 metadata 并保留旧登记的覆盖顺�
   CHECK(annotations.find<meta::property_non_empty>()->enabled);
   const auto* choices = annotations.find<meta::property_choices>();
   REQUIRE(choices);
-  const auto* allowed = choices->values.try_as_array();
+  const auto* allowed = choices->values.as_sequence();
   REQUIRE(allowed);
-  REQUIRE(allowed->size() == 2);
-  REQUIRE((*allowed)[0].try_as_string());
-  REQUIRE((*allowed)[1].try_as_string());
-  CHECK(*(*allowed)[0].try_as_string() == "json");
-  CHECK(*(*allowed)[1].try_as_string() == "binary");
+  REQUIRE(allowed->elements.size() == 2);
+  REQUIRE(allowed->elements[0].content.as_string());
+  REQUIRE(allowed->elements[1].content.as_string());
+  CHECK(*allowed->elements[0].content.as_string() == "json");
+  CHECK(*allowed->elements[1].content.as_string() == "binary");
   const auto* text = annotations.find<meta::property_default>();
   REQUIRE(text);
-  REQUIRE(text->value.try_as_string());
-  CHECK(*text->value.try_as_string() == "json");
+  REQUIRE(text->value.as_string());
+  CHECK(*text->value.as_string() == "json");
 
   const auto& bounds = require_property(reflected, "priority").metadata();
   const auto* min = bounds.find<meta::property_minimum>();
@@ -162,12 +162,12 @@ TEST_CASE("属性约束使用类型化 metadata 并保留旧登记的覆盖顺�
   REQUIRE(min);
   REQUIRE(max);
   REQUIRE(initial);
-  REQUIRE(min->value.try_as_i64());
-  REQUIRE(max->value.try_as_i64());
-  REQUIRE(initial->value.try_as_i64());
-  CHECK(*min->value.try_as_i64() == 1);
-  CHECK(*max->value.try_as_i64() == 100);
-  CHECK(*initial->value.try_as_i64() == 10);
+  REQUIRE(min->value.get_if<std::int64_t>());
+  REQUIRE(max->value.get_if<std::int64_t>());
+  REQUIRE(initial->value.get_if<std::int64_t>());
+  CHECK(*min->value.get_if<std::int64_t>() == 1);
+  CHECK(*max->value.get_if<std::int64_t>() == 100);
+  CHECK(*initial->value.get_if<std::int64_t>() == 10);
   CHECK_FALSE(bounds.find<meta::property_required>());
 }
 

@@ -3,6 +3,7 @@
 
 #include "caors/serialization/codec.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/types.h"
 
 #include "caors/meta/detail/call_guard.h"
 
@@ -91,7 +92,7 @@ error codec_view::read(const serialization::context& context, reader& reader) co
   return ops_->read(context, reader, source_);
 }
 
-variant_result codec_view::make_value(const serialization::context& context) const {
+result<core::value> codec_view::make_value(const serialization::context& context) const {
   const meta::detail::layer_call_guard codec_guard{owner_};
   const meta::detail::layer_call_guard host_guard{source_.get_type()};
   if (!codec_guard || !host_guard || !matches_host()) {

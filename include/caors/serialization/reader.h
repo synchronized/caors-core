@@ -4,11 +4,15 @@
 #ifndef CAORS_SERIALIZATION_READER_H_
 #define CAORS_SERIALIZATION_READER_H_
 
-#include "caors/serialization/types.h"
+#include "caors/base/type_guid.h"
+#include "caors/base/result.h"
+#include "caors/serialization/type_schema.h"
 
 #include <cstdint>
 
 namespace caors::serialization {
+
+struct context;
 
 /** @brief 序列化读入后端接口。 */
 class CAORS_API reader {
@@ -42,7 +46,6 @@ public:
   [[nodiscard]] virtual error read_f64(double& value) = 0;
   [[nodiscard]] virtual error read_string(string& value) = 0;
   [[nodiscard]] virtual bool is_null() const noexcept;
-  [[nodiscard]] virtual const variant* current_variant() const noexcept;
   [[nodiscard]] virtual bool
   is_polymorphic_envelope(const serialization::context& context) const noexcept;
   [[nodiscard]] virtual error read_polymorphic_type_guid(const serialization::context& context,

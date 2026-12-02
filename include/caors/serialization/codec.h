@@ -141,8 +141,8 @@ template <> struct codec_traits<string> {
     return detail::read_caors_string(reader, value);
   }
 
-  [[nodiscard]] static variant_result make_value(const string& value) {
-    return variant::from(value);
+  [[nodiscard]] static result<core::value> make_value(const string& value) {
+    return core::value{value};
   }
 };
 
@@ -160,8 +160,8 @@ template <> struct codec_traits<std::string> {
     return detail::read_std_string(reader, value);
   }
 
-  [[nodiscard]] static variant_result make_value(const std::string& value) {
-    return variant::from(value);
+  [[nodiscard]] static result<core::value> make_value(const std::string& value) {
+    return core::value{value};
   }
 };
 
@@ -175,8 +175,8 @@ template <> struct codec_traits<std::string_view> {
     return writer.write_string(value);
   }
 
-  [[nodiscard]] static variant_result make_value(std::string_view value) {
-    return variant::from(value);
+  [[nodiscard]] static result<core::value> make_value(std::string_view value) {
+    return core::value{value};
   }
 };
 
@@ -195,9 +195,9 @@ template <> struct codec_traits<guid> {
     return detail::read_guid(reader, value);
   }
 
-  [[nodiscard]] static variant_result make_value(guid value) {
+  [[nodiscard]] static result<core::value> make_value(guid value) {
     std::array<char, guid::text_size> buffer;
-    return variant::from(value.format_to(buffer));
+    return core::value{value.format_to(buffer)};
   }
 };
 
@@ -215,7 +215,7 @@ template <> struct codec_traits<type_guid> {
     return detail::read_type_guid(reader, value);
   }
 
-  [[nodiscard]] static variant_result make_value(type_guid value) {
+  [[nodiscard]] static result<core::value> make_value(type_guid value) {
     return codec_traits<guid>::make_value(value.value);
   }
 };
@@ -234,8 +234,8 @@ template <> struct codec_traits<std::filesystem::path> {
     return detail::read_filesystem_path(reader, value);
   }
 
-  [[nodiscard]] static variant_result make_value(const std::filesystem::path& value) {
-    return variant::from(value.generic_string());
+  [[nodiscard]] static result<core::value> make_value(const std::filesystem::path& value) {
+    return core::value{value.generic_string()};
   }
 };
 
@@ -252,8 +252,8 @@ template <typename Duration> struct chrono_duration_codec_traits {
     return detail::read_chrono(reader, value);
   }
 
-  [[nodiscard]] static variant_result make_value(const Duration& value) {
-    return variant::from(static_cast<std::int64_t>(value.count()));
+  [[nodiscard]] static result<core::value> make_value(const Duration& value) {
+    return core::value{static_cast<std::int64_t>(value.count())};
   }
 };
 
@@ -289,9 +289,9 @@ template <> struct codec_traits<std::chrono::system_clock::time_point> {
     return detail::read_chrono(reader, value);
   }
 
-  [[nodiscard]] static variant_result
+  [[nodiscard]] static result<core::value>
   make_value(const std::chrono::system_clock::time_point& value) {
-    return variant::from(cap::detail::chrono_count<base::system_clock::time_point>::encode(value));
+    return core::value{cap::detail::chrono_count<base::system_clock::time_point>::encode(value)};
   }
 };
 
@@ -314,8 +314,8 @@ public:
   /** @brief 读入当前绑定值；只读 view 返回不支持。 */
   [[nodiscard]] error read(const serialization::context& context, reader& reader) const;
 
-  /** @brief 从当前绑定值构造序列化中间值。 */
-  [[nodiscard]] variant_result make_value(const serialization::context& context) const;
+  /** @brief 采集独立的不可变值；字符串和复合载荷可在注册层分离后继续使用。 */
+  [[nodiscard]] result<core::value> make_value(const serialization::context& context) const;
 
 private:
   [[nodiscard]] bool matches_host() const noexcept;
@@ -351,11 +351,7 @@ private:
   const codec_ops* ops_{};
 };
 
-/** @brief 把运行期 C++ 值转换为序列化中间值。 */
-[[nodiscard]] CAORS_API variant_result to_variant(const any& data);
 
-/** @brief 把运行期 C++ 引用转换为序列化中间值。不可拷贝引用会返回不支持。 */
-[[nodiscard]] CAORS_API variant_result to_variant(const any_ref& data);
 
 /** @brief 按 meta 类型查询 codec capability。 */
 [[nodiscard]] CAORS_API codec_capability find_codec(meta::type type);
@@ -465,7 +461,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     return {};
   }
 
-  [[nodiscard]] static variant_result make_value_with_context(const serialization::context& context,
+  [[nodiscard]] static result<core::value> make_value_with_context(const serialization::context& context,
                                                               const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
@@ -475,7 +471,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     return Codec::make_value(context, *stored);
   }
 
-  [[nodiscard]] static variant_result
+  [[nodiscard]] static result<core::value>
   make_value_ref_with_context(const serialization::context& context, const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
@@ -485,7 +481,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     return Codec::make_value(context, *stored);
   }
 
-  [[nodiscard]] static variant_result make_value_without_context(const serialization::context&,
+  [[nodiscard]] static result<core::value> make_value_without_context(const serialization::context&,
                                                                  const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
@@ -495,7 +491,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     return Codec::make_value(*stored);
   }
 
-  [[nodiscard]] static variant_result make_value_ref_without_context(const serialization::context&,
+  [[nodiscard]] static result<core::value> make_value_ref_without_context(const serialization::context&,
                                                                      const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {

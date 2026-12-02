@@ -285,5 +285,5 @@ TEST_CASE("serialization - schema capability data coexists with type metadata", 
 
   const caors::meta::metadata_value* category = type.find_metadata(caors::string_name{"category"});
   REQUIRE(category != nullptr);
-  CHECK(category->as_string() == "serialization");
+  CHECK(*category->as_string() == "serialization");
 }

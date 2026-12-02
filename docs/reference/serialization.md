@@ -7,6 +7,8 @@
 
 未传 Plan 的旧格式入口沿用原有反射调度，`to_value` 和 `parse_messagepack` 返回 `meta::variant`。[旧格式入口](../../include/caors/serialization/operations.h)
 
+静态 Codec 的 `make_value` 回调返回 `result<core::value>`。旧 `to_value` 在输出边界将可表示的标量、匿名记录、位置序列和映射转换为物理 DOM。使用 `codec_ops` 的宿主和插件需一起重编译。
+
 ## 用冻结 Plan 读写普通配置
 
 根登记 `plan_operation::capture | plan_operation::restore_into` 后，从计划集取出 `plan`，用同代的 `meta::any_ref` 绑定宿主。下面的 `host` 指向一个已存在的配置对象。
@@ -502,8 +504,7 @@ caors::serialization::serialization_text_result json = caors::to_json(context, b
 - 写出时通过 RTTI 查询真实动态类型，动态类型必须已经注册到当前序列化上下文使用的 meta registry。
 - 派生类必须通过 typed parent 注册，例如 `.parent<Base>()`，这样注册表同时保存继承关系和安全 upcast 回调。
 - 动态类型必须拥有稳定 `type_guid`，并完成 meta 字段和 serialization 注册。
-- 读入时优先走 `reader` 的多态 envelope 接口；DOM/JSON 路径由 `variant_reader` 内置支持。自定义 reader
-  如果不暴露 `current_variant()`，也可以通过重写 `is_polymorphic_envelope()`、`read_polymorphic_type_guid()`、
+- 读入时通过 `reader` 的多态 envelope 接口访问载荷。`json_reader` 和 `variant_reader` 各自实现这一协议。自定义 reader 可通过重写 `is_polymorphic_envelope()`、`read_polymorphic_type_guid()`、
   `begin_polymorphic_value()` 和 `end_polymorphic_value()` 接入同一语义。
 
 示例：
@@ -753,9 +754,7 @@ caors::error status = caors::serialization::write_json_to(context, instance, out
   `named_fields | ordered_fields | self_describing`；对象/数组只缓存成员或元素的文本范围，不构造
   `variant` DOM。
 
-reader 还可以选择支持多态 envelope 读入。默认实现会尝试通过 `current_variant()` 识别 DOM envelope；
-如果 reader 只暴露 `current_variant()`，序列化层仍可回退到临时 `variant_reader` 读取 `$value`。
-真正的流式 reader 可以不暴露 DOM，只重写以下接口：
+自定义 reader 需要读入多态对象时实现以下接口。读入过程中由同一个 reader 管理载荷位置和生命周期。
 
 - `is_polymorphic_envelope(context)`：判断当前位置是否是 `$type/$value` 结构。
 - `read_polymorphic_type_guid(context, guid)`：读取动态类型 GUID。
@@ -826,8 +825,7 @@ caors::read_value_from(context, object, value);
 ```
 
 迁移函数只在 DOM 路径生效，并会按已注册 schema 的对象树递归调度：根对象先迁移，然后进入已知字段中的
-嵌套对象、容器元素和关联容器 mapped value。`read_json_from(text)` 默认仍走直接 JSON reader；当启用
-migration、缺失字段宽松策略或未知字段保留/严格拒绝时，会先解析为 DOM，再应用迁移、缺失字段和未知字段策略。
+嵌套对象、容器元素和关联容器 mapped value。启用迁移回调或要求保留、拒绝未知字段时，JSON 读入会先解析为 DOM。仅配置缺失字段保留原值或应用默认值时，JSON reader 先校验整份输入，再直接恢复已出现的字段。
 
 ### JSON
 
@@ -888,7 +886,7 @@ MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法�
 
 MessagePack 后端不依赖第三方库。`messagepack_writer` 实现通用 `serialization::writer`，对象字段按
 序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。带 `serialization::context` 的便捷 API 复用与 JSON 相同的
-schema、context、codec 和 `variant_reader` 读入路径：
+schema 和 Codec。典型读写如下。
 
 ```cpp
 caors::serialization::byte_buffer_result bytes = caors::to_messagepack(context, object);
@@ -908,8 +906,8 @@ MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲�
 MessagePack 规定的大端字节序处理。
 
 `encode_messagepack(value, result_resource)` 的返回 buffer 及 `parse_messagepack()` 返回的 DOM
-使用结果资源。解析游标借用输入字节。旧 DOM 解析的 map 暂存和 writer 容器帧使用调用方提供的 scratch 资源，缺省使用线程局部临时资源。结果与临时帧共用同一栈资源时，由调用方在结果寿命结束后回滚该栈。
-根值之后存在多余字节时，`parse_messagepack()` 返回 `invalid_argument`，并在返回前释放已解析的根值。
+使用结果资源。解析游标借用输入字节。MessagePack 读入索引和 writer 容器帧使用调用方提供的 scratch 资源，缺省使用线程局部临时资源。结果与临时帧共用同一栈资源时，由调用方在结果寿命结束后回滚该栈。
+根值之后存在多余字节时，`parse_messagepack()` 返回 `invalid_argument`，在分配结果 DOM 前结束。
 
 带 `serialization::context` 的 JSON/DOM 便利入口同样使用
 `context.effective_scratch_resource()`：JSON reader 的字段、数组和字典扫描帧，JSON writer 的容器帧，
@@ -917,10 +915,7 @@ MessagePack 规定的大端字节序处理。
 构造函数最后一个参数显式传入 scratch 资源；此时调用方必须保证资源覆盖后端对象生命周期。输出字符串、
 DOM 和目标对象仍属于结果/调用方资源，不引用 scratch scope。
 
-带 `serialization::context` 的 MessagePack 读入先完整解析 `variant` DOM，再复用 `variant_reader`，因此 schema migration、
-未知字段策略、多态 envelope 和 external-ref resolver 与 JSON/DOM 路径一致。格式解析完成前不会修改
-目标；进入 typed 字段写入后按字段顺序提交，后续字段失败不会回滚此前字段。整对象事务读取需要单独设计
-通用 clone/commit，不属于格式后端职责。
+带 `serialization::context` 的 MessagePack 在默认未知字段策略下，先校验完整输入并在 scratch 资源上建立索引，再按登记字段名或旧名读取。字符串借用输入直到本次读入结束，字段乱序和重复键保留旧格式的首次匹配语义。启用旧迁移回调或要求保留、拒绝未知字段时，仍先解析可变 DOM。两条路径均在格式校验通过后才写入目标。开始恢复后按字段提交，后续字段失败时已写入的字段保留新值。
 
 ### object pointers
 
@@ -1164,7 +1159,7 @@ auto status = caors::registration::type_<entry>(types, name)
 外部类型可以通过特化 `serialization::codec_traits<T>` 把某个类型作为原子值处理。编译期已知 `T`
 时可直接使用 `serialization::codec_of<T>()`；运行期已持有 `meta::type` 时可使用
 `serialization::find_codec(type)` 或 `type.get_capability<serialization::codec_capability>()`。
-codec 可以分别提供 writer、reader 和 DOM 构造函数；没有提供的方向会继续走默认逻辑或返回不支持。
+Codec 可分别提供写出、读入和采集不可变值的函数。未登记的方向走默认逻辑或返回不支持。
 带 context 的 codec 扩展点同样使用 context-first 形式；如果 codec 只需要上下文路径，可以只提供
 context-first 版本：
 
@@ -1182,7 +1177,7 @@ template <> struct codec_traits<custom_value> {
   static caors::error read(const serialization::context& context,
                            reader& reader,
                            custom_value& value);
-  static variant_result make_value(const serialization::context& context,
+  static result<core::value> make_value(const serialization::context& context,
                                    const custom_value& value);
 };
 

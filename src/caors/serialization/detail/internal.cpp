@@ -303,37 +303,14 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
   }
 
   status = reader.begin_polymorphic_value(context);
-  if (status == errc::unsupported) {
-    const variant* current = reader.current_variant();
-    if (current == nullptr || !is_polymorphic_envelope(*current, context)) {
-      return status;
-    }
-
-    const variant* stored_value = read_polymorphic_value(*current, context);
-    if (stored_value == nullptr) {
-      return {errc::not_found};
-    }
-
-    scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-    variant_reader value_reader{*stored_value, scratch_scope.resource()};
-    status = deserialize(context, reflected_dynamic_type, instance.data(), value_reader);
-    if (status) {
-      return status;
-    }
-  } else {
-    if (status) {
-      return status;
-    }
-
-    status = deserialize(context, reflected_dynamic_type, instance.data(), reader);
-    const error end_status = reader.end_polymorphic_value();
-    if (status) {
-      return status;
-    }
-    if (end_status) {
-      return end_status;
-    }
-  }
+  if (status)
+    return status;
+  status = deserialize(context, reflected_dynamic_type, instance.data(), reader);
+  const error end_status = reader.end_polymorphic_value();
+  if (status)
+    return status;
+  if (end_status)
+    return end_status;
 
   if (instance.uses_resource_destroy()) {
     memory::memory_resource* resource = context.effective_result_resource();

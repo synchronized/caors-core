@@ -11,7 +11,7 @@ meta value 子模块负责运行期值访问和数据中间表示，是 `meta` �
 - `any_ref`：非拥有 C++ 对象引用，用于属性、容器元素和外部对象的零拷贝访问。
 - `argument`：反射方法调用参数，能表达左值、const 左值和显式右值参数。
 - 各类 view：把指针、wrapper、sequence、set、associative、pair、tuple 和 variant-like 类型按统一接口访问。
-- `variant`：脱离精确 C++ 类型的数据 DOM，主要用于序列化、配置和跨格式转换。
+- `variant`：旧序列化上下文使用的物理 DOM，须显式包含其头文件。命名元数据和冻结计划使用 `core::value`。
 
 旧的 `caors/value*.h` 头文件和 `caors::value::*` 命名空间兼容层已经删除；新代码统一使用
 `caors/meta/value*.h` 和 `caors::meta::*`。
@@ -124,8 +124,8 @@ if (view) {
 ```cpp
 #include <caors/meta/value.h>
 
-caors::variant data = caors::variant::object({});
-caors::any value = caors::any::from(7);
+caors::meta::value number{7};
+caors::any owned = caors::any::from(7);
 ```
 
 ## any

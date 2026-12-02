@@ -67,13 +67,15 @@ schema_number(const meta::metadata_value* value) noexcept {
     return std::nullopt;
   }
 
-  if (const std::int64_t* number = value->try_as_i64()) {
+  if (const std::int64_t* number = value->get_if<std::int64_t>()) {
     return static_cast<double>(*number);
   }
-  if (const std::uint64_t* number = value->try_as_u64()) {
+  if (const std::uint64_t* number = value->get_if<std::uint64_t>()) {
     return static_cast<double>(*number);
   }
-  if (const double* number = value->try_as_f64()) {
+  if (const float* number = value->get_if<float>())
+    return *number;
+  if (const double* number = value->get_if<double>()) {
     return *number;
   }
 
@@ -82,22 +84,24 @@ schema_number(const meta::metadata_value* value) noexcept {
 
 [[nodiscard]] inline std::optional<meta::value>
 metadata_to_runtime_value(const meta::metadata_value& value) {
-  if (value.is_null()) {
+  if (value.kind() == core::value_kind::null) {
     return meta::value::null();
   }
-  if (const bool* data = value.try_as_bool()) {
+  if (const bool* data = value.get_if<bool>()) {
     return meta::value{*data};
   }
-  if (const std::int64_t* data = value.try_as_i64()) {
+  if (const std::int64_t* data = value.get_if<std::int64_t>()) {
     return meta::value{*data};
   }
-  if (const std::uint64_t* data = value.try_as_u64()) {
+  if (const std::uint64_t* data = value.get_if<std::uint64_t>()) {
     return meta::value{*data};
   }
-  if (const double* data = value.try_as_f64()) {
+  if (const float* data = value.get_if<float>())
+    return meta::value{*data};
+  if (const double* data = value.get_if<double>()) {
     return meta::value{*data};
   }
-  if (const core::string* data = value.try_as_string()) {
+  if (const core::string* data = value.as_string()) {
     return meta::value{*data};
   }
 
@@ -176,8 +180,8 @@ metadata_to_runtime_value(const meta::metadata_value& value) {
 
 [[nodiscard]] inline bool allowed_by_one_of(any_ref value,
                                             const meta::metadata_value& one_of) noexcept {
-  const meta::metadata_value::array_type* allowed = one_of.try_as_array();
-  if (allowed == nullptr || allowed->empty()) {
+  const auto* allowed = one_of.as_sequence();
+  if (allowed == nullptr || allowed->elements.empty()) {
     return true;
   }
 
@@ -186,8 +190,8 @@ metadata_to_runtime_value(const meta::metadata_value& value) {
     return false;
   }
 
-  for (const meta::metadata_value& item : *allowed) {
-    const core::string* allowed_text = item.try_as_string();
+  for (const auto& item : allowed->elements) {
+    const core::string* allowed_text = item.content.as_string();
     if (allowed_text != nullptr &&
         *text == std::string_view{allowed_text->data(), allowed_text->size()}) {
       return true;

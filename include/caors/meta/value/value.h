@@ -22,7 +22,7 @@ namespace caors::meta {
  * @brief 高频运行期动态值分类。
  *
  * `value` 面向脚本、编辑器、消息和动态方法调用等运行期热路径；需要可持久化数据树时使用
- * `meta::variant`，需要保留精确 C++ 类型拥有值时使用 `meta::any`，需要引用外部 C++ 对象时使用
+ * `core::value`，需要保留精确 C++ 类型拥有值时使用 `meta::any`，需要引用外部 C++ 对象时使用
  * `meta::any_ref`。
  */
 enum class value_kind {

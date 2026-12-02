@@ -311,8 +311,6 @@ bool variant_reader::is_null() const noexcept {
   return current != nullptr && current->is_null();
 }
 
-const variant* variant_reader::current_variant() const noexcept { return current_value(); }
-
 bool variant_reader::is_polymorphic_envelope(const serialization::context& context) const noexcept {
   const variant* current = current_value();
   return current != nullptr && detail::is_polymorphic_envelope(*current, context);

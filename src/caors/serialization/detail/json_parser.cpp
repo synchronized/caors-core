@@ -3,14 +3,10 @@
 
 #include "caors/serialization/error.h"
 #include "internal.h"
-#include "json_cursor.h"
+#include "json_number.h"
 
-#include <charconv>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -44,32 +40,10 @@ private:
     if (auto status = skip_number())
       return unexpected{status};
     const std::string_view number = text_.substr(begin, position_ - begin);
-    if (number.find_first_of(".eE") != std::string_view::npos) {
-      double value = 0.0;
-      const std::string text{number};
-      char* end = nullptr;
-      value = std::strtod(text.c_str(), &end);
-      if (end != text.c_str() + text.size() || !std::isfinite(value)) {
-        return caors::unexpected{caors::error{errc::invalid_argument}};
-      }
-      return variant::from(value, result_resource_);
-    }
-
-    if (!number.empty() && number.front() == '-') {
-      std::int64_t value = 0;
-      const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
-      if (ec != std::errc{}) {
-        return caors::unexpected{caors::error{errc::invalid_argument}};
-      }
-      return variant::from(value, result_resource_);
-    }
-
-    std::uint64_t value = 0;
-    const auto [_, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
-    if (ec != std::errc{}) {
-      return caors::unexpected{caors::error{errc::invalid_argument}};
-    }
-    return variant::from(value, result_resource_);
+    auto parsed = decode_json_number(number);
+    if (!parsed)
+      return unexpected{parsed.error()};
+    return std::visit([this](auto n) { return variant::from(n, result_resource_); }, *parsed);
   }
 
   [[nodiscard]] bool at_container_depth_limit(std::uint32_t depth) const noexcept {

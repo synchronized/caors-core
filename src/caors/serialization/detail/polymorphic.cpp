@@ -90,20 +90,6 @@ const variant* read_polymorphic_value(const variant& envelope,
   return value_member != nullptr ? &value_member->value : nullptr;
 }
 
-result<meta::type> resolve_polymorphic_meta_type(type_id declared_base, const variant& envelope,
-                                                 const serialization::context& context) {
-  if (!declared_base || !envelope.is_object()) {
-    return caors::unexpected{caors::error{errc::invalid_type}};
-  }
-
-  result<type_guid> guid = read_polymorphic_type_guid(envelope, context);
-  if (guid.failed()) {
-    return caors::unexpected{guid.error()};
-  }
-
-  return resolve_polymorphic_meta_type(context, declared_base, *guid);
-}
-
 result<meta::type> resolve_polymorphic_meta_type(const serialization::context& context,
                                                  type_id declared_base, type_guid dynamic_guid) {
   if (!declared_base || !dynamic_guid) {

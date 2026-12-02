@@ -3,6 +3,10 @@
 
 #include <caors/meta/value.h>
 
+#ifdef CAORS_META_VALUE_VARIANT_H_
+#error "Meta 值入口不应引入旧序列化 DOM"
+#endif
+
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("headers - meta value umbrella exposes complete value module", "[headers]") {
@@ -13,7 +17,7 @@ TEST_CASE("headers - meta value umbrella exposes complete value module", "[heade
   REQUIRE(ref.valid());
   CHECK(ref.matches_type(value));
 
-  caors::meta::variant data = caors::meta::variant::from(true);
-  CHECK(data.is_bool());
-  CHECK(data.as_bool());
+  const caors::meta::value data{true};
+  REQUIRE(data.try_as_bool());
+  CHECK(*data.try_as_bool());
 }

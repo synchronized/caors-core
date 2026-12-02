@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/operations.h"
+#include "caors/serialization/plan_io.h"
+#include "caors/serialization/reader.h"
 
-#include "caors/memory/stack.h"
 #include "caors/serialization/value_messagepack.h"
 #include "detail/messagepack_cursor.h"
 #include "detail/plan_set_data.h"
 
-#include <bit>
 #include <optional>
-#include <type_traits>
 #include <variant>
 
 namespace caors::serialization {
@@ -22,108 +20,6 @@ using detail::mp::array_header;
 using detail::mp::map_header;
 using detail::mp::token;
 using cursor = detail::mp::basic_cursor<false>;
-
-class parser {
-public:
-  parser(std::span<const std::byte> bytes, messagepack_options options,
-         memory_resource* result_resource, memory_resource* scratch_resource)
-      : input_(bytes, options.max_string_size ? options.max_string_size : SIZE_MAX,
-               options.max_container_size ? options.max_container_size : SIZE_MAX),
-        options_(options),
-        result_resource_(result_resource ? result_resource : get_default_memory_resource()),
-        scratch_resource_(scratch_resource) {}
-
-  variant_result parse() {
-    auto result = parse_value(0);
-    if (result && !input_.empty())
-      return unexpected{invalid_messagepack()};
-    return result;
-  }
-
-private:
-  bool valid_depth(std::uint32_t depth) const noexcept {
-    return options_.max_parse_depth == 0 || depth <= options_.max_parse_depth;
-  }
-  [[nodiscard]] variant_result parse_array(std::size_t size, std::uint32_t depth) {
-    if (!valid_depth(depth)) {
-      return caors::unexpected{caors::error{errc::recursion_limit}};
-    }
-    variant::array_type values{variant::array_type::allocator_type{result_resource_}};
-    values.reserve(size);
-    for (std::size_t index = 0; index < size; ++index) {
-      variant_result element = parse_value(depth);
-      if (element.failed()) {
-        return element;
-      }
-      values.push_back(*std::move(element));
-    }
-    return variant::array(std::move(values));
-  }
-
-  [[nodiscard]] variant_result parse_map(std::size_t size, std::uint32_t depth) {
-    if (!valid_depth(depth)) {
-      return caors::unexpected{caors::error{errc::recursion_limit}};
-    }
-
-    variant::dictionary_type entries{variant::dictionary_type::allocator_type{scratch_resource_}};
-    entries.reserve(size);
-    bool all_string_keys = true;
-    for (std::size_t index = 0; index < size; ++index) {
-      variant_result key = parse_value(depth);
-      if (key.failed()) {
-        return key;
-      }
-      variant_result value = parse_value(depth);
-      if (value.failed()) {
-        return value;
-      }
-      all_string_keys = all_string_keys && key->is_string();
-      entries.push_back({*std::move(key), *std::move(value)});
-    }
-
-    if (!all_string_keys) {
-      variant::dictionary_type result_entries{
-          variant::dictionary_type::allocator_type{result_resource_}};
-      result_entries.reserve(entries.size());
-      for (meta::variant_entry& entry : entries) {
-        result_entries.push_back({std::move(entry.key), std::move(entry.value)});
-      }
-      return variant::dictionary(std::move(result_entries));
-    }
-
-    variant::object_type members{variant::object_type::allocator_type{result_resource_}};
-    members.reserve(entries.size());
-    for (meta::variant_entry& entry : entries) {
-      const string& key = entry.key.as_string();
-      members.push_back(
-          {string_name{std::string_view{key.data(), key.size()}}, 0, std::move(entry.value)});
-    }
-    return variant::object(std::move(members));
-  }
-
-  [[nodiscard]] variant_result parse_value(std::uint32_t parent_depth) {
-    auto item = input_.next();
-    if (!item)
-      return unexpected{item.error()};
-    return std::visit(
-        [&](auto payload) -> variant_result {
-          using T = decltype(payload);
-          if constexpr (std::same_as<T, map_header>)
-            return parse_map(payload.count, parent_depth + 1);
-          else if constexpr (std::same_as<T, array_header>)
-            return parse_array(payload.count, parent_depth + 1);
-          else if constexpr (std::same_as<T, std::monostate>)
-            return variant::null(result_resource_);
-          else
-            return variant::from(payload, result_resource_);
-        },
-        *item);
-  }
-  cursor input_;
-  messagepack_options options_;
-  memory_resource* result_resource_ = nullptr;
-  memory_resource* scratch_resource_ = nullptr;
-};
 
 // 仅供配置 Plan 顺序消费。字段名借用输入，未被 Plan 选中的字段在枚举下一项时跳过。
 class config_input final : public reader {
@@ -297,28 +193,6 @@ result<void, plan_error> read_messagepack_from(const plan& compiled, const meta:
   if (auto status = input.start())
     return unexpected{plan_error{status}};
   return compiled.restore_into(target, input, options);
-}
-
-variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options) {
-  return parse_messagepack(bytes, options, nullptr, nullptr);
-}
-
-variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options,
-                                 memory_resource* result_resource) {
-  return parse_messagepack(bytes, options, result_resource, nullptr);
-}
-
-variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options,
-                                 memory_resource* result_resource,
-                                 memory_resource* scratch_resource) {
-  memory_resource* resolved_scratch =
-      scratch_resource != nullptr ? scratch_resource : &memory::library_temporary_resource();
-  std::optional<memory::stack_scope> scratch_scope;
-  if (auto* stack = dynamic_cast<memory::stack_resource*>(resolved_scratch);
-      stack && (!result_resource || !stack->is_equal(*result_resource))) {
-    scratch_scope.emplace(*stack);
-  }
-  return parser{bytes, options, result_resource, resolved_scratch}.parse();
 }
 
 } // namespace caors::serialization
