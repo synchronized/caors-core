@@ -7,17 +7,13 @@
 #include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/cap/scalar/std.h"
 #include "caors/meta/detail/builtin/keyed_storage_model.h"
-#include "caors/meta/detail/builtin/pair_ops_model.h"
 #include "caors/meta/detail/builtin/sequence_storage_model.h"
-#include "caors/meta/detail/builtin/tuple_ops_model.h"
 #include "caors/meta/detail/builtin/wrapper_storage_model.h"
 
 #include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/optional/std.h"
-#include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/set/traits.h"
-#include "caors/meta/cap/tuple/traits.h"
 #include "caors/meta/cap/wrapper/traits.h"
 
 #include <type_traits>
@@ -34,10 +30,6 @@ template <typename T> [[nodiscard]] builtin_ops builtin_ops_of() {
     return sequence_storage_of<type>();
   } else if constexpr (has_keyed_storage<type>) {
     return &standard_keyed_storage<type>();
-  } else if constexpr (cap::pair_traits<type>::is_pair) {
-    return pair_ops_ptr_of<type>();
-  } else if constexpr (cap::tuple_traits<type>::is_tuple) {
-    return tuple_ops_ptr_of<type>();
   } else if constexpr (cap::wrapper_traits<type>::is_wrapper &&
                        !cap::optional_traits<type>::enabled) {
     return wrapper_storage_of<type>();

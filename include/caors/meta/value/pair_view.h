@@ -4,7 +4,7 @@
 #ifndef CAORS_META_VALUE_PAIR_VIEW_H_
 #define CAORS_META_VALUE_PAIR_VIEW_H_
 
-#include "caors/meta/value/fwd.h"
+#include "caors/meta/value/tuple_view.h"
 
 namespace caors::meta {
 
@@ -20,7 +20,7 @@ public:
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] bool writable() const noexcept { return valid() && writable_; }
+  [[nodiscard]] bool writable() const noexcept { return positions_.writable(); }
 
   /** @brief 查询 first 类型。 */
   [[nodiscard]] meta::type get_first_type() const noexcept;
@@ -47,17 +47,9 @@ public:
   bool set_second(const any& value) const;
 
 private:
-  friend class any;
-  friend class any_ref;
   friend CAORS_API pair_view make_pair_view(any_ref source) noexcept;
-
-  pair_view(meta::type type, const void* storage, bool writable) noexcept;
-
-  [[nodiscard]] const detail::pair_storage* data() const noexcept;
-
-  meta::type type_{};
-  const void* storage_ = nullptr;
-  bool writable_ = false;
+  explicit pair_view(tuple_view positions) noexcept : positions_(std::move(positions)) {}
+  tuple_view positions_{};
 };
 
 } // namespace caors::meta

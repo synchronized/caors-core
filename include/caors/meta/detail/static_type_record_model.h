@@ -4,10 +4,10 @@
 #ifndef CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 #define CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 
-#include "caors/meta/cap/enumeration/model.h"
-#include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/cap/associative/model.h"
 #include "caors/meta/cap/associative/traits.h"
+#include "caors/meta/cap/enumeration/model.h"
+#include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/cap/optional/model.h"
 #include "caors/meta/cap/owned_object/model.h"
 #include "caors/meta/cap/pair/traits.h"
@@ -16,7 +16,7 @@
 #include "caors/meta/cap/sequence_identity/model.h"
 #include "caors/meta/cap/set/model.h"
 #include "caors/meta/cap/set/traits.h"
-#include "caors/meta/cap/tuple/traits.h"
+#include "caors/meta/cap/tuple/model.h"
 #include "caors/meta/cap/variant/model.h"
 #include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/cap/wrapper/traits.h"
@@ -133,8 +133,10 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
           std::is_trivially_default_constructible_v<type>,
       },
   };
-  const auto& entries = intrinsic_entries<type, cap::scalar, cap::enumeration, cap::sequence, cap::sequence_identity, cap::associative,
-                                          cap::set, cap::optional, cap::variant, cap::owned_object>();
+  const auto& entries =
+      intrinsic_entries<type, cap::scalar, cap::enumeration, cap::sequence, cap::sequence_identity,
+                        cap::associative, cap::set, cap::tuple, cap::optional, cap::variant,
+                        cap::owned_object>();
   return type_record{
       static_type_id<type>(),
       static_type_name<type>(),

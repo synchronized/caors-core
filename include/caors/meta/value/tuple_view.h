@@ -4,7 +4,7 @@
 #ifndef CAORS_META_VALUE_TUPLE_VIEW_H_
 #define CAORS_META_VALUE_TUPLE_VIEW_H_
 
-#include "caors/meta/value/fwd.h"
+#include "caors/meta/value/any_ref.h"
 
 namespace caors::meta {
 
@@ -20,7 +20,7 @@ public:
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] bool writable() const noexcept { return valid() && writable_; }
+  [[nodiscard]] bool writable() const noexcept { return valid() && host_.writable(); }
 
   /** @brief 查询 tuple 元素数量。 */
   [[nodiscard]] std::size_t size() const noexcept;
@@ -35,17 +35,9 @@ public:
   bool set_element(std::size_t index, const any& value) const;
 
 private:
-  friend class any;
-  friend class any_ref;
   friend CAORS_API tuple_view make_tuple_view(any_ref source) noexcept;
-
-  tuple_view(meta::type type, const void* storage, bool writable) noexcept;
-
-  [[nodiscard]] const detail::tuple_storage* data() const noexcept;
-
-  meta::type type_{};
-  const void* storage_ = nullptr;
-  bool writable_ = false;
+  explicit tuple_view(any_ref host) noexcept : host_(std::move(host)) {}
+  any_ref host_{};
 };
 
 } // namespace caors::meta

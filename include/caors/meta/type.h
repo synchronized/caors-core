@@ -7,6 +7,7 @@
 #include "caors/base/export.h"
 #include "caors/base/memory_resource.h"
 #include "caors/base/string_name.h"
+#include "caors/base/type_guid.h"
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"

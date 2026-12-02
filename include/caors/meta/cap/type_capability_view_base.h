@@ -8,6 +8,7 @@
 #include "caors/meta/value/any_ref.h"
 
 namespace caors::meta::cap {
+template <typename C> class type_capability_base;
 /** @brief 对象级句柄，借用真实宿主与 Facade 选择的同一绑定，不拥有两者。 */
 template <typename C, cap::access A> class type_capability_view_base {
   template <typename> friend class type_capability_base;

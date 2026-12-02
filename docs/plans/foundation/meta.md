@@ -252,6 +252,10 @@ MC20 Identity Reference：Domain 为共享 runtime type_id，Target 为声明目
 
 2026-12-02 的命名决定将 CAORS 唯一键到值的映射协议定名为 `meta::cap::associative`，适配有序和无序映射，与 `type_kind::associative` 一致。早期设计稿中的 `cap::map` 均指此协议，后续实现和验收以本节为准。仅存键的集合使用独立的 `cap::set`。Core Value 的逻辑种类与序列化格式仍称 Map。
 
+#### 固定位置的 Tuple 协议
+
+`meta::cap::tuple` 为 tuple-like 类型提供固定元数和逐位置的原生类型与借用。零元组是有效绑定；每个位置遵守宿主和元素的读写权限。已有 pair 适配通过同一协议提供第 0、1 项，旧 `pair_view`、`tuple_view` 转发到此协议。`std::array` 沿用 Sequence。Tuple 的存在本身不选择持久化策略。
+
 ### MC21–23 安装、持久化、扩展
 所有普通安装用 any&&；成功清空，预检查失败保持，进入原生操作后失败/异常仍拥有但值可能改变。Set Key 复制，Owned Object 直接构造例外。无通用不可移动元素原地构造；已有值修改由 Value Ref 负责。只读 View 不开放修改。ownership 与 coverage 独立，标准拥有容器 complete，自定义默认 partial；complete 非持久化授权，Serialization 独立选择唯一合法策略。外部 Contract 可通过 Builder 注册，不依赖领域模块，不是 Service Locator。
 

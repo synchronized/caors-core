@@ -13,11 +13,6 @@
 #include <iterator>
 #include <optional>
 
-namespace caors::meta::detail {
-struct pair_storage;
-struct tuple_storage;
-} // namespace caors::meta::detail
-
 namespace caors::meta {
 
 class any;

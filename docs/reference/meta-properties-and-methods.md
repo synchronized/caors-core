@@ -382,7 +382,9 @@ struct pair_traits<my_pair<A, B>> {
 }
 ```
 
-内置适配已覆盖 `std::pair<T, U>`。pair 默认按二元素数组 `[first, second]` 序列化；反序列化时数组长度必须为 2。
+`std::pair<T, U>` 与 `std::tuple<Ts...>` 共用 `meta::cap::tuple`。类型级 `size()`、`element_type(i)` 可在绑定宿主前查询；绑定后的 `at(i)` 借用真实元素，越界返回无效引用。只读宿主的所有位置只读，可写宿主仍遵守各元素的 const 限制。零元组可正常绑定。旧 `pair_view` 和 `tuple_view` 经此协议访问元素。
+
+旧序列化器将 pair 按二元素数组 `[first, second]` 序列化；反序列化时数组长度必须为 2。
 
 tuple-like 类型识别通过 `meta::cap::tuple_traits<T>` 扩展。traits 用于描述元素数量、元素类型、生成类型名，并给
 `tuple_view` 和序列化层提供按下标访问入口：
@@ -410,7 +412,7 @@ struct tuple_traits<my_tuple<Ts...>> {
 }
 ```
 
-内置适配已覆盖 `std::tuple<Ts...>`。tuple 默认按数组 `[v0, v1, ...]` 序列化；反序列化时数组长度必须等于 tuple 元素数量。
+内置适配已覆盖 `std::tuple<Ts...>`。旧序列化器将 tuple 按数组 `[v0, v1, ...]` 序列化；反序列化时数组长度必须等于 tuple 元素数量。
 
 variant-like 类型识别通过 `meta::cap::variant_traits<T>` 扩展。traits 用于描述候选类型、生成类型名，并给
 `cap::variant_view` 和序列化层提供当前候选访问与切换入口：
