@@ -16,7 +16,7 @@
 #include "caors/meta/method_registration.h"
 #include "caors/meta/module.h"
 #include "caors/meta/property.h"
-#include "caors/meta/property_schema.h"
+#include "caors/meta/property_constraints.h"
 #include "caors/meta/proxy.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"

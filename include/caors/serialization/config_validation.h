@@ -8,6 +8,7 @@
 #include "caors/meta/instance.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/property.h"
+#include "caors/meta/property_constraints.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
@@ -175,12 +176,8 @@ metadata_to_runtime_value(const meta::metadata_value& value) {
 }
 
 [[nodiscard]] inline bool allowed_by_one_of(any_ref value,
-                                            const meta::metadata_value* one_of) noexcept {
-  if (one_of == nullptr) {
-    return true;
-  }
-
-  const meta::metadata_value::array_type* allowed = one_of->try_as_array();
+                                            const meta::metadata_value& one_of) noexcept {
+  const meta::metadata_value::array_type* allowed = one_of.try_as_array();
   if (allowed == nullptr || allowed->empty()) {
     return true;
   }
@@ -216,9 +213,11 @@ inline void validate_config_field(config_validation_result& result, const meta::
     return;
   }
 
-  const meta::property_schema& schema = field.schema();
-  const bool required = schema.required;
-  const bool non_empty = schema.non_empty;
+  const auto& annotations = field.metadata();
+  const auto* required_value = annotations.find<meta::property_required>();
+  const auto* non_empty_value = annotations.find<meta::property_non_empty>();
+  const bool required = required_value && required_value->enabled;
+  const bool non_empty = non_empty_value && non_empty_value->enabled;
   if ((required || non_empty) && ref_empty(value)) {
     core::string reason =
         make_config_validation_reason(result.diagnostics.get_allocator().resource());
@@ -228,8 +227,10 @@ inline void validate_config_field(config_validation_result& result, const meta::
     result.status = {errc::invalid_argument};
   }
 
-  const std::optional<double> min = schema_number(schema.range_min_value());
-  const std::optional<double> max = schema_number(schema.range_max_value());
+  const auto* minimum = annotations.find<meta::property_minimum>();
+  const auto* maximum = annotations.find<meta::property_maximum>();
+  const auto min = schema_number(minimum ? &minimum->value : nullptr);
+  const auto max = schema_number(maximum ? &maximum->value : nullptr);
   if (min.has_value() || max.has_value()) {
     const std::optional<double> number = ref_number(value);
     if (!number.has_value() || (min.has_value() && *number < *min) ||
@@ -243,7 +244,8 @@ inline void validate_config_field(config_validation_result& result, const meta::
     }
   }
 
-  if (!allowed_by_one_of(value, schema.one_of_value())) {
+  const auto* choices = annotations.find<meta::property_choices>();
+  if (choices && !allowed_by_one_of(value, choices->values)) {
     core::string reason =
         make_config_validation_reason(result.diagnostics.get_allocator().resource());
     reason.assign("配置字段不是允许值：");
@@ -254,12 +256,12 @@ inline void validate_config_field(config_validation_result& result, const meta::
 }
 
 inline error apply_config_default_field(const meta::property& field, void* object) {
-  const meta::metadata_value* default_value = field.schema().default_value_ptr();
+  const auto* default_value = field.metadata().find<meta::property_default>();
   if (default_value == nullptr) {
     return {};
   }
 
-  const std::optional<meta::value> runtime_value = metadata_to_runtime_value(*default_value);
+  const std::optional<meta::value> runtime_value = metadata_to_runtime_value(default_value->value);
   if (!runtime_value.has_value()) {
     return {errc::unsupported};
   }
@@ -271,7 +273,7 @@ inline error apply_config_default_field(const meta::property& field, void* objec
 
 } // namespace detail
 
-/** @brief 按属性 schema 中声明的默认值填充配置对象。 */
+/** @brief 按属性注解中声明的默认值填充配置对象。 */
 template <typename T>
 [[nodiscard]] error apply_config_defaults(meta::context& type_context, T& object,
                                           memory_resource* = nullptr) {
@@ -300,13 +302,13 @@ template <typename T>
   return {};
 }
 
-/** @brief 使用默认类型上下文按属性 schema 中声明的默认值填充配置对象。 */
+/** @brief 使用默认类型上下文按属性注解中声明的默认值填充配置对象。 */
 template <typename T>
 [[nodiscard]] error apply_config_defaults(T& object, memory_resource* result_resource = nullptr) {
   return apply_config_defaults(meta::default_context(), object, result_resource);
 }
 
-/** @brief 使用反射属性 schema 校验配置对象。 */
+/** @brief 使用反射属性注解校验配置对象。 */
 template <typename T>
 [[nodiscard]] config_validation_result validate_config(meta::context& type_context, const T& object,
                                                        memory_resource* result_resource = nullptr) {

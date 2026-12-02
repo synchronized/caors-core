@@ -664,8 +664,7 @@ caors::error status = caors::read_value_from(instance, *value);
 
 反序列化缺失字段策略：
 
-- 显式配置字段且 `required == false` 时，缺失字段会被跳过；如果对应 `meta::property_schema`
-  配置了 `default_value`，读入时会写入默认值，否则目标对象保留已有值。
+- 显式配置字段且 `required == false` 时，缺失字段会被跳过；如果属性登记了 `meta::property_default` 注解，读入时会写入默认值，否则目标对象保留已有值。
 - 显式配置字段且 `required == true` 时，缺失字段返回 `serialization::errc::not_found`。
 - 未显式配置字段时，反序列化按全部反射字段读入，缺失字段返回 `serialization::errc::not_found`。
 - DOM 中存在但未被目标类型声明的未知字段默认忽略。
@@ -967,7 +966,7 @@ codec 和 meta 类型系统的边界：
 
 ### 配置校验 schema
 
-`serialization/config_validation.h` 提供基于反射属性 schema 的 typed config 校验。推荐流程是先把
+`serialization/config_validation.h` 提供基于属性约束注解的配置校验。推荐流程是先把
 `variant` / JSON 反序列化成明确的配置结构体，再调用 `serialization::validate_config(config)`：
 
 ```cpp
@@ -1005,8 +1004,7 @@ caors::serialization::config_validation_result result =
 - `one_of`：字符串字段允许值数组。
 - `default_value`：通过 `apply_config_defaults(config)` 显式写回默认值。
 
-校验结果会一次收集多条 `config_validation_diagnostic`。这套机制适合资源 factory options、导入配置、
-编辑器面板和工具配置。`validate_config()` 只读取 `meta::property_schema`，不再识别旧 metadata key。
+校验结果会一次收集多条 `config_validation_diagnostic`。校验器从属性的类型化 metadata 中读取约束，见[属性约束](meta.md#属性约束)。
 跨字段关系、条件约束和更完整 schema 策略仍放在后续路线图中。
 
 ```cpp

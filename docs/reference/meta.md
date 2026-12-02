@@ -830,47 +830,31 @@ module 和 class 的边界：
   `method_set::invoke(span<const meta::value>)` 这类高层 `meta::value` 入口。
 - 调用结果统一使用 `meta::invoke_result` 表达，可以区分调用失败、`void` 成功、拥有值返回和引用返回。
 
-### 属性 schema
+### 属性约束
 
-`meta::property_schema` 是属性自带的通用约束，直接保存在属性数据中。它适合表达配置、编辑器和工具层都能
-理解的稳定语义，不用于描述具体序列化格式：
+内置属性约束定义在 `caors/meta/property_constraints.h`，与自定义注解共用 `property.metadata()`。每个属性只存储实际登记的注解。旧登记接口和冻结注册接口都支持 `meta::registration` 的便利函数。
 
 ```cpp
-struct texture_config {
-  caors::string format;
-  int priority = 1;
-};
-
-caors::registration::type_<texture_config>("game.texture_config")
-    .meta()
-    .property("format", &texture_config::format,
-              caors::meta::registration::required(),
-              caors::meta::registration::non_empty(),
-              caors::meta::registration::one_of({"json", "binary"}),
-              caors::meta::registration::default_value("json"))
-    .property("priority", &texture_config::priority,
-              caors::meta::registration::range(1, 100),
-              caors::meta::registration::default_value(1))
+namespace reg = caors::meta::registration;
+builder.type<texture_config>(texture_guid)
+    .property<&texture_config::priority>("priority")(reg::range(1, 100), reg::default_value(1))
     .commit();
 
-caors::meta::property format =
-    caors::meta::find<texture_config>().find_property("format");
-const caors::meta::property_schema& schema = format.schema();
+const auto property = registry.resolve<texture_config>().find_property("priority");
+const auto* minimum = property.metadata().find<caors::meta::property_minimum>();
 ```
 
-当前内置属性 schema 包括：
+示例中的 `registry` 来自 `builder.build()`。查询返回只读借用，缺少对应约束时返回空指针。
 
-属性 schema 的注册 token 位于 `meta::registration` 命名空间：
+| 登记函数 | 用 `metadata().find<T>()` 查询的类型 | 含义 |
+| --- | --- | --- |
+| `required(bool)` | `meta::property_required` | 配置值必须有效，`enabled` 记录开关 |
+| `non_empty(bool)` | `meta::property_non_empty` | 文本配置值必须非空 |
+| `range_min(value)`、`range_max(value)` | `meta::property_minimum`、`meta::property_maximum` | 包含端点的数值范围，两个端点可独立声明 |
+| `one_of({...})` | `meta::property_choices` | 允许的字符串集合 |
+| `default_value(value)` | `meta::property_default` | 默认值，存在此注解时其载荷也可以是 null |
 
-- `registration::required()`：属性必须有有效值。
-- `registration::non_empty()`：属性不能为空，主要用于字符串、`string_name` 等文本属性。
-- `registration::range_min(value)` / `registration::range_max(value)` /
-  `registration::range(min, max)`：属性数值范围。
-- `registration::one_of({...})`：属性允许值集合。
-- `registration::default_value(value)`：属性默认值，由上层配置或工具流程显式应用。
-
-属性 schema 只放常见、跨模块可理解的约束。序列化属性名、属性 id、版本迁移、跳过属性等格式或持久化
-策略应由 serialization 模块自己的 options 处理；不通用的工具扩展继续使用 metadata。
+`range(min, max)` 一次登记两个端点。旧 `registration::type_<T>()` 对重复约束沿用最后一次声明的值；冻结注册接口对同一属性重复登记同一端点或其他同类注解会拒绝提交。持久化字段在输入中是否必须出现，由 Serialization 的 `field::required` 决定。
 
 ### metadata
 
@@ -972,9 +956,7 @@ if (view) {
 `read()` 保留底层符号并允许未命名值。`write()` 检查符号和底层范围，非作用域枚举还要求数值已登记。
 反射属性和方法参数按名称解析时都接受同值别名。手工提供的绑定须声明 `data.underlying_type` 和与规范数值一致的 `data.is_signed`，使用 `capability_model` 时由模型填充。
 
-metadata 不参与类型身份，不替代 `type_name` / `type_guid` / capability。需要决定运行期行为时，优先使用
-明确的 capability、反射属性、属性 schema、序列化 options 或资源配置对象；metadata 只承载可选标签和
-非标准工具提示。
+类型名称与 GUID 表达类型身份。注解的使用方定义其语义，例如配置校验器读取属性约束，序列化 Plan 读取记录和字段策略。
 
 ## 高级扩展
 

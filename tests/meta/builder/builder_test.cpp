@@ -219,6 +219,46 @@ struct immovable_label {
 };
 } // namespace
 
+TEST_CASE("冻结注册的属性约束按端点登记并保留显式 null 默认值", "[meta][registry]") {
+  using namespace caors;
+  namespace reg = caors::meta::registration;
+  meta::registry_builder builder;
+  auto entry =
+      builder.type<annotated_sample>(guid::literal("ab9a662d-b7cf-4b58-8114-c703d413bd04"));
+  auto first = entry.property<&annotated_sample::field>("first");
+  SECTION("组合范围与单独登记的端点可以按相同类型查询") {
+    first(reg::range(1, 4), reg::required(false), reg::default_value(meta::metadata_value::null()));
+    REQUIRE_FALSE(
+        entry.property<&annotated_sample::other>("other")(reg::range_max(4), reg::range_min(1))
+            .commit());
+    auto registry = builder.build().value();
+    auto type = registry.resolve<annotated_sample>();
+    for (const auto name : {"first", "other"}) {
+      const auto& annotations = type.find_property(name).metadata();
+      const auto* min = annotations.find<meta::property_minimum>();
+      const auto* max = annotations.find<meta::property_maximum>();
+      REQUIRE(min);
+      REQUIRE(max);
+      REQUIRE(min->value.try_as_i64());
+      REQUIRE(max->value.try_as_i64());
+      CHECK(*min->value.try_as_i64() == 1);
+      CHECK(*max->value.try_as_i64() == 4);
+    }
+    const auto& annotations = type.find_property("first").metadata();
+    REQUIRE(annotations.find<meta::property_required>());
+    CHECK_FALSE(annotations.find<meta::property_required>()->enabled);
+    REQUIRE(annotations.find<meta::property_default>());
+    CHECK(annotations.find<meta::property_default>()->value.is_null());
+    CHECK_FALSE(type.find_property("other").metadata().find<meta::property_default>());
+  }
+  SECTION("重复上界使整份类型提交失败") {
+    auto status = first(reg::range_max(8), reg::range(1, 4)).commit();
+    CHECK(status == meta::registration_errc::duplicate_component);
+    auto registry = builder.build().value();
+    CHECK_FALSE(registry.resolve<annotated_sample>().registered());
+  }
+}
+
 TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒绝整个类型", "[meta][registry]") {
   using namespace caors;
   constexpr auto id = guid::literal("4aebb860-d359-4893-a475-4108ab500625");

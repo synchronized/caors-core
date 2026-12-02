@@ -119,7 +119,7 @@ struct schema_actor {
 
 } // namespace
 
-TEST_CASE("meta - property view exposes builtin schema", "[meta]") {
+TEST_CASE("属性约束使用类型化 metadata 并保留旧登记的覆盖顺序", "[meta]") {
   REQUIRE(caors::registration::type_<schema_actor>("caors.test.meta.schema_actor")
               .meta()
               .property("format", &schema_actor::format, caors::meta::registration::required(),
@@ -127,41 +127,48 @@ TEST_CASE("meta - property view exposes builtin schema", "[meta]") {
                         caors::meta::registration::one_of({"json", "binary"}),
                         caors::meta::registration::default_value("json"))
               .property("priority", &schema_actor::priority,
-                        caors::meta::registration::range(1, 100),
+                        caors::meta::registration::range(0, 100),
+                        caors::meta::registration::range_min(1),
                         caors::meta::registration::default_value(10))
               .commit() == caors::error{});
 
   const caors::meta::type reflected = require_reflected("caors.test.meta.schema_actor");
 
   const caors::meta::property format = require_property(reflected, "format");
-  const caors::meta::property_schema& format_schema = format.schema();
-  CHECK(format_schema.required);
-  CHECK(format_schema.non_empty);
-  REQUIRE(format_schema.one_of_value() != nullptr);
-  const caors::meta::metadata_value::array_type* allowed =
-      format_schema.one_of_value()->try_as_array();
-  REQUIRE(allowed != nullptr);
+  namespace meta = caors::meta;
+  const auto& annotations = format.metadata();
+  REQUIRE(annotations.find<meta::property_required>());
+  CHECK(annotations.find<meta::property_required>()->enabled);
+  REQUIRE(annotations.find<meta::property_non_empty>());
+  CHECK(annotations.find<meta::property_non_empty>()->enabled);
+  const auto* choices = annotations.find<meta::property_choices>();
+  REQUIRE(choices);
+  const auto* allowed = choices->values.try_as_array();
+  REQUIRE(allowed);
   REQUIRE(allowed->size() == 2);
-  REQUIRE((*allowed)[0].try_as_string() != nullptr);
-  REQUIRE((*allowed)[1].try_as_string() != nullptr);
+  REQUIRE((*allowed)[0].try_as_string());
+  REQUIRE((*allowed)[1].try_as_string());
   CHECK(*(*allowed)[0].try_as_string() == "json");
   CHECK(*(*allowed)[1].try_as_string() == "binary");
-  REQUIRE(format_schema.default_value_ptr() != nullptr);
-  REQUIRE(format_schema.default_value_ptr()->try_as_string() != nullptr);
-  CHECK(*format_schema.default_value_ptr()->try_as_string() == "json");
+  const auto* text = annotations.find<meta::property_default>();
+  REQUIRE(text);
+  REQUIRE(text->value.try_as_string());
+  CHECK(*text->value.try_as_string() == "json");
 
-  const caors::meta::property priority = require_property(reflected, "priority");
-  const caors::meta::property_schema& priority_schema = priority.schema();
-  CHECK(priority_schema.has_range());
-  REQUIRE(priority_schema.range_min_value() != nullptr);
-  REQUIRE(priority_schema.range_max_value() != nullptr);
-  REQUIRE(priority_schema.range_min_value()->try_as_i64() != nullptr);
-  REQUIRE(priority_schema.range_max_value()->try_as_i64() != nullptr);
-  CHECK(*priority_schema.range_min_value()->try_as_i64() == 1);
-  CHECK(*priority_schema.range_max_value()->try_as_i64() == 100);
-  REQUIRE(priority_schema.default_value_ptr() != nullptr);
-  REQUIRE(priority_schema.default_value_ptr()->try_as_i64() != nullptr);
-  CHECK(*priority_schema.default_value_ptr()->try_as_i64() == 10);
+  const auto& bounds = require_property(reflected, "priority").metadata();
+  const auto* min = bounds.find<meta::property_minimum>();
+  const auto* max = bounds.find<meta::property_maximum>();
+  const auto* initial = bounds.find<meta::property_default>();
+  REQUIRE(min);
+  REQUIRE(max);
+  REQUIRE(initial);
+  REQUIRE(min->value.try_as_i64());
+  REQUIRE(max->value.try_as_i64());
+  REQUIRE(initial->value.try_as_i64());
+  CHECK(*min->value.try_as_i64() == 1);
+  CHECK(*max->value.try_as_i64() == 100);
+  CHECK(*initial->value.try_as_i64() == 10);
+  CHECK_FALSE(bounds.find<meta::property_required>());
 }
 
 // 原测试文件：meta_property_property_view_describes_indirect_wrapper_traits_test.cpp

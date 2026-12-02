@@ -8,7 +8,6 @@
 #include "caors/meta/detail/request_payload.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
-#include "caors/meta/property_schema.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
 
@@ -192,8 +191,6 @@ public:
     return metadata_ ? *metadata_ : empty_metadata_set();
   }
 
-  [[nodiscard]] const meta::property_schema& schema() const noexcept { return schema_; }
-
   [[nodiscard]] metadata_set& mutable_metadata() {
     if (!metadata_)
       metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
@@ -202,10 +199,6 @@ public:
 
   void set_metadata(meta::metadata_key key, meta::metadata_value value) {
     set_named_metadata(mutable_metadata(), key, std::move(value), resource_);
-  }
-
-  void apply_schema_entry(meta::registration::property_schema_entry entry) {
-    meta::registration::apply_property_schema_entry(schema_, std::move(entry));
   }
 
   [[nodiscard]] meta::type get_owner_type() const noexcept {
@@ -293,7 +286,6 @@ public:
 
 private:
   string_name name_{};
-  meta::property_schema schema_{};
   memory::unique_ptr<metadata_set> metadata_{};
   memory::memory_resource* resource_ = &memory::process_resource();
   property_wrapper wrapper_{};

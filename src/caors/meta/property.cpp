@@ -41,11 +41,6 @@ bind_ref_to_layer(any_ref source,
   return detail::any_ref_access::from_erased(bound_type, source.data(), source.writable());
 }
 
-[[nodiscard]] const meta::property_schema& empty_property_schema() noexcept {
-  static const meta::property_schema empty{};
-  return empty;
-}
-
 [[nodiscard]] bool should_try_property_conversion(property_write_options options) noexcept {
   return options.conversion_policy != argument_conversion_policy::exact_only ||
          options.allow_custom_conversions;
@@ -224,11 +219,6 @@ bool property::nullable() const noexcept { return get_type().nullable(); }
 bool property::writable() const noexcept {
   const detail::property_record* property = info();
   return property != nullptr && property->writable();
-}
-
-const meta::property_schema& property::schema() const noexcept {
-  const detail::property_record* property = info();
-  return property != nullptr ? property->schema() : empty_property_schema();
 }
 
 const metadata_set& property::metadata() const noexcept {

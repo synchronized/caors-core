@@ -105,7 +105,7 @@ enum class missing_field_policy {
   reject,
   /** @brief 缺失字段保留目标对象当前值，适合配置对象先应用默认值再局部覆盖。 */
   keep_existing,
-  /** @brief 缺失字段优先写入 `meta::property_schema::default_value`，没有默认值时保留当前值。 */
+  /** @brief 缺失字段优先写入 `meta::property_default`，没有默认值时保留当前值。 */
   apply_default,
 };
 

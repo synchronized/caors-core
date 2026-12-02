@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 属性约束改为按需存储的类型化注解。使用 `property.schema()` 的调用方可按约束类型迁移至 `property.metadata().find<T>()` 并重新编译。现有范围、默认值等登记写法继续可用。[迁移对照](docs/reference/meta.md#属性约束)
+
 - 工厂和构造登记统一保存在 `type.constructions()`。旧 facade 调用可改为 `type.create()` 或按来源调用 `type.create_owned()`，转移所有权时保留结果资源和原始销毁函数。[构造与工厂](docs/reference/meta.md)
 
 - 标量查询统一使用 `meta::cap::scalar`。原先读取标量 raw ops 的调用方可通过 facade 查询分类、通过绑定视图读写规范值。[反射参考](docs/reference/meta.md)

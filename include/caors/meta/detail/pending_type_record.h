@@ -9,6 +9,7 @@
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/error.h"
 #include "caors/meta/metadata.h"
+#include "caors/meta/property_constraints.h"
 
 namespace caors::meta::detail {
 
@@ -79,14 +80,12 @@ public:
     property->set_metadata(key, std::move(value));
     return {};
   }
-  [[nodiscard]] error apply_property_schema_entry(string_name name,
-                                                  registration::property_schema_entry entry) {
-    property_record* property = data_.mutable_find_property_ptr(name);
-    if (property == nullptr) {
-      return {registration_errc::invalid_field};
-    }
-    property->apply_schema_entry(std::move(entry));
-    return {};
+  template <property_constraint_entry C>
+  [[nodiscard]] error set_property_constraint(string_name name, C&& entry) {
+    auto* property = data_.mutable_find_property_ptr(name);
+    if (!property)
+      return registration_errc::invalid_field;
+    return store_property_constraint(property->mutable_metadata(), std::forward<C>(entry), true);
   }
   void add_property(property_record property) { data_.add_property(std::move(property)); }
 

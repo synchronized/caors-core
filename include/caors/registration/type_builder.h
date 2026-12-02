@@ -76,7 +76,7 @@ struct member_function_pointer_traits<Return (Class::*)(Arguments...) const noex
 template <typename Entry>
 inline constexpr bool is_property_entry_v =
     std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::metadata_entry> ||
-    std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::property_schema_entry>;
+    meta::detail::property_constraint_entry<Entry>;
 
 template <typename Entry>
 inline constexpr bool is_method_entry_v =
@@ -457,14 +457,13 @@ private:
     return set_property_entry(property_name, entry.key, std::move(entry.value));
   }
 
-  type_builder& apply_property_entry(base::string_name property_name,
-                                     const meta::registration::property_schema_entry& entry) {
-    return set_property_schema_entry(property_name, entry);
-  }
-
-  type_builder& apply_property_entry(base::string_name property_name,
-                                     meta::registration::property_schema_entry&& entry) {
-    return set_property_schema_entry(property_name, std::move(entry));
+  template <meta::detail::property_constraint_entry C>
+  type_builder& apply_property_entry(base::string_name property_name, C&& entry) {
+    if (status_)
+      return *this;
+    status_ = meta::registration_errc::invalid_argument;
+    status_ = pending_.set_property_constraint(property_name, std::forward<C>(entry));
+    return *this;
   }
 
   type_builder& set_property_entry(base::string_name property_name, meta::metadata_key key,
@@ -475,17 +474,6 @@ private:
     }
 
     status_ = pending_.set_property_metadata(property_name, key, std::move(value));
-    return *this;
-  }
-
-  type_builder& set_property_schema_entry(base::string_name property_name,
-                                          meta::registration::property_schema_entry entry) {
-    if (!property_name) {
-      status_ = {meta::registration_errc::invalid_field};
-      return *this;
-    }
-
-    status_ = pending_.apply_property_schema_entry(property_name, std::move(entry));
     return *this;
   }
 

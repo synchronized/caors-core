@@ -4,10 +4,10 @@
 #ifndef CAORS_META_REGISTRATION_H_
 #define CAORS_META_REGISTRATION_H_
 
-#include "caors/error.h"
 #include "caors/base/export.h"
+#include "caors/error.h"
 #include "caors/meta/metadata.h"
-#include "caors/meta/property_schema.h"
+#include "caors/meta/property_constraints.h"
 
 #include <string_view>
 

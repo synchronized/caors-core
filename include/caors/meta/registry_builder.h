@@ -13,6 +13,7 @@
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
 #include "caors/meta/method_registration.h"
+#include "caors/meta/property_constraints.h"
 #include "caors/meta/registration/proxy.h"
 #include "caors/meta/registry_ref.h"
 
@@ -249,8 +250,11 @@ public:
         else
           return method.mutable_metadata().template emplace<M>(std::forward<M>(entry));
       } else if constexpr (Target == detail::proxy_target::property) {
-        return pending_.mutable_property_at(index)->mutable_metadata().template emplace<M>(
-            std::forward<M>(entry));
+        auto& metadata = pending_.mutable_property_at(index)->mutable_metadata();
+        if constexpr (std::same_as<entry_type, registration::property_range>)
+          return detail::store_property_constraint(metadata, std::forward<M>(entry), false);
+        else
+          return metadata.template emplace<M>(std::forward<M>(entry));
       } else if constexpr (Target == detail::proxy_target::construction) {
         return pending_.construction_metadata(index).template emplace<M>(std::forward<M>(entry));
       } else {

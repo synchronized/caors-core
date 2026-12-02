@@ -6,7 +6,7 @@
 
 #include "caors/base/export.h"
 #include "caors/meta/argument.h"
-#include "caors/meta/property_schema.h"
+#include "caors/meta/metadata.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/value.h"
@@ -82,7 +82,6 @@ public:
   [[nodiscard]] bool indirect() const noexcept;
   [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] bool writable() const noexcept;
-  [[nodiscard]] const meta::property_schema& schema() const noexcept;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;

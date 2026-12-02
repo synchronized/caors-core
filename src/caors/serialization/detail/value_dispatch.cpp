@@ -7,6 +7,7 @@
 #include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/property_access.h"
 #include "caors/meta/detail/type_access.h"
+#include "caors/meta/property_constraints.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value.h"
@@ -82,13 +83,13 @@ private:
 
 [[nodiscard]] error apply_field_default(const field_runtime_schema& field_schema, void* object) {
   const meta::property& field = field_schema.property;
-  const meta::metadata_value* default_value = field.schema().default_value_ptr();
+  const auto* default_value = field.metadata().find<meta::property_default>();
   if (default_value == nullptr) {
     return {};
   }
 
   meta::value value{};
-  if (!metadata_to_value(*default_value, value)) {
+  if (!metadata_to_value(default_value->value, value)) {
     return {errc::unsupported};
   }
 
