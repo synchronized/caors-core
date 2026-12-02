@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/serialization/error.h"
+#include "detail/plan_set_data.h"
+#include "detail/utf8.h"
+
+namespace caors::serialization::detail {
+namespace {
+using kind = core::value_kind;
+
+error too_large() { return std::make_error_code(std::errc::value_too_large); }
+
+error check_text(std::string_view text, const execution_options& options) {
+  if (text.size() > options.max_string_bytes)
+    return too_large();
+  if (!is_valid_utf8(text))
+    return errc::invalid_argument;
+  return {};
+}
+
+struct frame {
+  frame(kind category, std::size_t declared, memory_resource* r)
+      : type(category), count(declared), fields(base::allocator<core::record_field>{r}),
+        elements(base::allocator<core::sequence_element>{r}),
+        entries(base::allocator<core::map_entry>{r}) {}
+  kind type;
+  std::size_t count;
+  std::size_t written = 0;
+  base::guid id{};
+  core::sequence_mode mode{};
+  core::value_tag tag{};
+  std::optional<base::string> name;
+  std::optional<core::value> key;
+  core::value content;
+  base::vector<core::record_field> fields;
+  base::vector<core::sequence_element> elements;
+  base::vector<core::map_entry> entries;
+
+  bool expects_value() const noexcept {
+    if (written >= count)
+      return false;
+    switch (type) {
+    case kind::record:
+      return name.has_value();
+    case kind::sequence:
+      return mode == core::sequence_mode::positional || bool(id);
+    case kind::map:
+      return key.has_value();
+    default:
+      return true;
+    }
+  }
+  void append(core::value v) {
+    switch (type) {
+    case kind::record:
+      fields.push_back({std::move(*name), std::move(v)});
+      name.reset();
+      break;
+    case kind::sequence:
+      elements.push_back({std::exchange(id, {}), std::move(v)});
+      break;
+    case kind::map:
+      entries.push_back({std::move(*key), std::move(v)});
+      key.reset();
+      break;
+    default:
+      content = std::move(v);
+      break;
+    }
+    ++written;
+  }
+  result<core::value> finish() {
+    switch (type) {
+    case kind::record:
+      return core::value::record(id, fields);
+    case kind::sequence:
+      return core::value::sequence(mode, elements);
+    case kind::map:
+      return core::value::map(entries);
+    default:
+      return core::value::tagged(tag, std::move(content));
+    }
+  }
+};
+
+// 父计划已经计入根节点。每个子事件先检查限额，再复制数据，首个错误一直保留到 finish。
+class value_output final : public logical::writer {
+public:
+  value_output(execution_options& budget, std::size_t depth)
+      : budget_(budget), depth_(depth), stack_(base::allocator<frame>{budget.scratch_resource}) {}
+  result<core::value, plan_error> finish(error status, bool nullable) {
+    if (error_)
+      return unexpected{plan_error{error_}};
+    if (status)
+      return unexpected{plan_error{status}};
+    if (!root_ || !stack_.empty() || (!nullable && root_->kind() == kind::null))
+      return unexpected{plan_error{errc::invalid_argument}};
+    return std::move(*root_);
+  }
+  error write_null() override { return atom(core::value{}); }
+  error write_bool(bool v) override { return atom(core::value{v}); }
+  error write_i64(std::int64_t v) override { return atom(core::value{v}); }
+  error write_u64(std::uint64_t v) override { return atom(core::value{v}); }
+  error write_f32(float v) override { return atom(core::value{v}); }
+  error write_f64(double v) override { return atom(core::value{v}); }
+  error write_guid(base::guid v) override { return atom(core::value{v}); }
+  error write_string(std::string_view s) override {
+    if (!start())
+      return error_;
+    if (auto e = check_text(s, budget_))
+      return fail(e);
+    append(core::value{s});
+    return {};
+  }
+  error write_binary(std::span<const std::byte> b) override {
+    if (!start())
+      return error_;
+    if (b.size() > budget_.max_binary_bytes)
+      return fail(too_large());
+    append(core::value{core::shared_byte_buffer::copy(b)});
+    return {};
+  }
+  error begin_record(base::guid id, std::size_t n) override {
+    if (begin(kind::record, n))
+      stack_.back().id = id;
+    return error_;
+  }
+  error field(std::string_view name) override {
+    if (!at(kind::record) || stack_.back().name)
+      return fail(errc::invalid_argument);
+    if (auto e = check_text(name, budget_))
+      return fail(e);
+    stack_.back().name.emplace(name);
+    return {};
+  }
+  error end_record() override { return end(kind::record); }
+  error begin_sequence(core::sequence_mode mode, std::size_t n) override {
+    if (mode != core::sequence_mode::positional && mode != core::sequence_mode::identified)
+      return fail(errc::invalid_argument);
+    if (begin(kind::sequence, n))
+      stack_.back().mode = mode;
+    return error_;
+  }
+  error element_identity(base::guid id) override {
+    if (!at(kind::sequence) || stack_.back().mode != core::sequence_mode::identified || !id ||
+        stack_.back().id)
+      return fail(errc::invalid_argument);
+    stack_.back().id = id;
+    return {};
+  }
+  error end_sequence() override { return end(kind::sequence); }
+  error begin_map(std::size_t n) override {
+    begin(kind::map, n);
+    return error_;
+  }
+  error key(const core::value& k) override {
+    if (!at(kind::map) || stack_.back().key || !k.is_map_key())
+      return fail(errc::invalid_argument);
+    if (!child())
+      return error_;
+    if (auto* text = k.as_string()) {
+      if (auto e = check_text(*text, budget_))
+        return fail(e);
+    }
+    stack_.back().key = k;
+    return {};
+  }
+  error end_map() override { return end(kind::map); }
+  error begin_tagged(core::value_tag tag) override {
+    if (begin(kind::tagged, 1))
+      stack_.back().tag = tag;
+    return error_;
+  }
+  error end_tagged() override { return end(kind::tagged); }
+
+private:
+  error fail(error e) {
+    if (!error_)
+      error_ = e;
+    return error_;
+  }
+  bool at(kind k) const {
+    return !error_ && !stack_.empty() && stack_.back().type == k &&
+           stack_.back().written < stack_.back().count;
+  }
+  bool child() {
+    if (stack_.size() > budget_.max_depth - depth_) {
+      fail(errc::recursion_limit);
+      return false;
+    }
+    if (!budget_.max_nodes) {
+      fail(too_large());
+      return false;
+    }
+    --budget_.max_nodes;
+    return true;
+  }
+  bool start() {
+    if (error_)
+      return false;
+    if (root_ || (!stack_.empty() && !stack_.back().expects_value())) {
+      fail(errc::invalid_argument);
+      return false;
+    }
+    return stack_.empty() || child();
+  }
+  void append(core::value value) {
+    if (stack_.empty())
+      root_ = std::move(value);
+    else
+      stack_.back().append(std::move(value));
+  }
+  error atom(core::value value) {
+    if (start())
+      append(std::move(value));
+    return error_;
+  }
+  bool begin(kind type, std::size_t n) {
+    if (!start())
+      return false;
+    if ((type != kind::tagged && n > budget_.max_container_items) ||
+        n > budget_.max_nodes / (type == kind::map ? 2 : 1)) {
+      fail(too_large());
+      return false;
+    }
+    stack_.emplace_back(type, n, budget_.scratch_resource);
+    return true;
+  }
+  error end(kind k) {
+    if (error_ || stack_.empty() || stack_.back().type != k ||
+        stack_.back().written != stack_.back().count)
+      return fail(errc::invalid_argument);
+    auto v = stack_.back().finish();
+    if (!v)
+      return fail(v.error());
+    stack_.pop_back();
+    append(std::move(*v));
+    return {};
+  }
+  execution_options& budget_;
+  std::size_t depth_;
+  base::vector<frame> stack_;
+  std::optional<core::value> root_;
+  error error_{};
+};
+} // namespace
+
+result<core::value, plan_error> capture_codec(const plan_codec& codec, const meta::any_ref& source,
+                                              std::size_t depth, execution_options& options) {
+  value_output out{options, depth};
+  auto status = codec.write(out, source.data());
+  return out.finish(status, codec.nullable);
+}
+
+// 输入已经由 Core 验证结构唯一性。这里只检查执行预算，不调用原生 Codec。
+result<void, plan_error> check_codec_input(const core::value& value, const execution_options& opts,
+                                           std::size_t depth, std::size_t& remaining) {
+  if (depth > opts.max_depth)
+    return unexpected{plan_error{errc::recursion_limit}};
+  if (!remaining)
+    return unexpected{plan_error{too_large()}};
+  --remaining;
+  if (auto* s = value.as_string()) {
+    if (auto e = check_text(*s, opts))
+      return unexpected{plan_error{e}};
+  } else if (auto* b = value.get_if<core::shared_byte_buffer>()) {
+    if (b->view().size() > opts.max_binary_bytes)
+      return unexpected{plan_error{too_large()}};
+  } else if (auto* r = value.as_record()) {
+    if (r->fields.size() > opts.max_container_items)
+      return unexpected{plan_error{too_large()}};
+    for (const auto& field : r->fields) {
+      if (auto e = check_text(field.name, opts))
+        return unexpected{plan_error{e}};
+      auto ok = check_codec_input(field.content, opts, depth + 1, remaining);
+      if (!ok) {
+        auto issue = std::move(ok).error();
+        issue.path.insert(issue.path.begin(), field.name);
+        return unexpected{std::move(issue)};
+      }
+    }
+  } else if (auto* sequence = value.as_sequence()) {
+    if (sequence->elements.size() > opts.max_container_items)
+      return unexpected{plan_error{too_large()}};
+    for (std::size_t i = 0; i < sequence->elements.size(); ++i) {
+      auto ok = check_codec_input(sequence->elements[i].content, opts, depth + 1, remaining);
+      if (!ok)
+        return at_index(std::move(ok).error(), i);
+    }
+  } else if (auto* m = value.as_map()) {
+    if (m->entries.size() > opts.max_container_items)
+      return unexpected{plan_error{too_large()}};
+    for (std::size_t i = 0; i < m->entries.size(); ++i) {
+      auto k = check_codec_input(m->entries[i].key, opts, depth + 1, remaining);
+      if (!k)
+        return at_entry(std::move(k).error(), i, true);
+      auto v = check_codec_input(m->entries[i].content, opts, depth + 1, remaining);
+      if (!v)
+        return at_entry(std::move(v).error(), i, false);
+    }
+  } else if (auto* t = value.as_tagged()) {
+    return check_codec_input(t->content, opts, depth + 1, remaining);
+  }
+  return {};
+}
+} // namespace caors::serialization::detail

@@ -17,6 +17,38 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 构造要求反向转换且表达值可构造；原地恢复还要求目标能够安装完整候选。计划支持多步表达链，
 直接复用最终表达类型的逻辑形态及空值规则。转换失败向调用方传递错误。
 
+## Plan 中的自定义 Codec
+
+为类型登记 `serialization::codec_of<T, Codec>()` 后，Plan 通过 Codec 的静态函数处理该类型。
+三个方向按根请求分别检查。采集调用 `write(logical::writer&, const T&)`，构造调用
+`construct(logical::reader_node)`，就地更新调用 `restore_into(logical::reader_node, T&)`。
+整值替换先构造候选，成功后才安装。Codec 可同时用于记录字段和容器元素。
+
+```cpp
+struct distance { std::int64_t metres; };
+struct distance_codec {
+  static constexpr bool nullable = false;
+  static caors::error write(caors::serialization::logical::writer& out, const distance& d) {
+    return out.write_i64(d.metres);
+  }
+  static caors::result<distance> construct(caors::serialization::logical::reader_node in) {
+    if (const auto* n = in.get_if<std::int64_t>()) return distance{*n};
+    return caors::unexpected{caors::error{caors::serialization::errc::invalid_type}};
+  }
+};
+auto status = types.type<distance>(distance_guid)
+    .metadata(caors::serialization::codec_of<distance, distance_codec>())
+    .commit();
+```
+
+这个 Codec 支持采集、构造和整值替换。额外请求就地恢复会使计划构建失败。显式 Codec 优先于
+原生类型的默认编码，同时登记 `record`、`variant_schema` 或带持久化绑定的构造签名会使构建失败。
+透明 Optional 的内部 Codec 须声明 `nullable = false`，执行时也会拒绝其读写 Null。
+
+写出端接受一个完整逻辑值的事件，记录、序列、映射须给出实际项数。读入端可按字段名或下标
+借用子节点，借用仅在回调期间有效。Plan 的 Core Value 适配检查深度、节点、容器项数、
+文本和二进制字节限制。自定义读取错误会传给调用方，并保留外层记录字段或容器元素的路径。
+
 ## Plan 中的身份引用
 
 显式适配 `meta::cap::identity_reference` 的宿主以 GUID 持久化。空引用编码为 nil GUID。

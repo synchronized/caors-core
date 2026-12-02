@@ -7,6 +7,7 @@
 #include "caors/core/value/value.h"
 #include "caors/meta/registry_ref.h"
 #include "caors/meta/value/value_ref.h"
+#include "caors/serialization/plan_codec.h"
 
 namespace caors::serialization {
 
@@ -71,6 +72,8 @@ struct execution_options {
   bool allow_intern = false;
   memory_resource* scratch_resource = nullptr;
   memory_resource* result_resource = nullptr;
+  /** @brief 单个逻辑二进制值的最大字节数。 */
+  std::size_t max_binary_bytes = 64U * 1024U * 1024U;
 };
 
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */

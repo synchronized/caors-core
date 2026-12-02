@@ -78,6 +78,8 @@ std::optional<detail::scalar_reader> scalar_strategy(const meta::type& type,
 }
 
 bool key_strategy(const meta::type& key) {
+  if (key.metadata().find<detail::plan_codec>())
+    return false;
   if (const auto* e = meta::detail::selected_binding<meta::cap::enumeration>(key);
       e && !e->data.entries.empty())
     return true;
@@ -120,6 +122,15 @@ public:
       bound_fields = ctor ? ctor->fields : factory->fields;
     }
     const auto* schema = type.metadata().find<variant_schema>();
+    if (const auto* codec = type.metadata().find<detail::plan_codec>()) {
+      if (codec->owner != type.id() || policy || schema || construction ||
+          !(codec->write || codec->construct || codec->restore_into))
+        return failure(errc::invalid_argument);
+      plans_.nodes[index].codec = codec;
+      plans_.nodes[index].nullability = codec->nullable ? detail::plan_nullability::may_be_null
+                                                        : detail::plan_nullability::never_null;
+      return index;
+    }
     const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
     if (schema && (!variant || policy || construction))
       return failure(errc::invalid_type);
@@ -370,6 +381,8 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
+  if (node.codec)
+    return detail::capture_codec(*node.codec, source, depth, budget);
   if (node.representation) {
     auto converted = node.representation.to_representation(source, budget.scratch_resource);
     if (!converted)

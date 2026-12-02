@@ -61,6 +61,13 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   seen[index] |= bit;
   const auto& node = plans.nodes[index];
   const bool construct = operation == plan_operation::construct;
+  if (node.codec) {
+    if ((operation == plan_operation::capture && !node.codec->write) ||
+        (construct && !node.codec->construct) ||
+        (operation == plan_operation::restore_into && !node.codec->restore_into))
+      return failure(errc::unsupported);
+    return {};
+  }
   if (node.representation) {
     if (operation == plan_operation::capture) {
       if (!node.representation.can_encode())
@@ -168,7 +175,7 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
       child_operation = plan_operation::construct;
-    } else if (child.representation && field.binding.can_set()) {
+    } else if (detail::constructs_for_setter(child, field.binding)) {
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
@@ -315,6 +322,11 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (!remaining)
     return failure(std::make_error_code(std::errc::value_too_large));
   const auto& node = plans.nodes[index];
+  if (node.codec) {
+    if (!node.codec->nullable && input.kind() == core::value_kind::null)
+      return failure(errc::invalid_type);
+    return detail::check_codec_input(input, options, depth, remaining);
+  }
   if (node.representation)
     return preflight(plans, node.element_node, input, options, depth, remaining, true);
   if (node.optional && input.kind() != core::value_kind::null)
@@ -458,6 +470,11 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   const auto& node = plans.nodes[index];
   if (!target.mutable_data())
     return failure(errc::invalid_field);
+  if (node.codec) {
+    if (auto cause = node.codec->restore_into(logical::reader_node{input}, target.mutable_data()))
+      return failure(cause);
+    return {};
+  }
   if (node.representation) {
     auto candidate = construct_node(plans, index, input, options);
     if (!candidate)
@@ -633,7 +650,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     if (incoming == fields.end() || incoming->name != field.name)
       continue;
     const auto& value = (incoming++)->content;
-    if (plans.nodes[field.child].representation && field.binding.can_set()) {
+    if (detail::constructs_for_setter(plans.nodes[field.child], field.binding)) {
       auto candidate = construct_node(plans, field.child, value, options);
       if (!candidate)
         return at_field(std::move(candidate).error(), field.name);
@@ -674,6 +691,13 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
                                              const core::value& input,
                                              const execution_options& options) {
   const auto& node = data.nodes[index];
+  if (node.codec) {
+    auto value =
+        node.codec->construct(node.native, logical::reader_node{input}, options.result_resource);
+    if (!value)
+      return failure(value.error());
+    return std::move(*value);
+  }
   if (node.representation) {
     auto encoded = construct_node(data, node.element_node, input, options);
     if (!encoded)
