@@ -251,7 +251,11 @@ template <typename Wrapper> struct wrapper_ops_model {
         result.emplace_value = &emplace_value;
       }
       result.set_value = &set_value;
-      result.set_value_with_context = &set_value_with_context;
+      if constexpr (requires(type& source, value_type* stored,
+                             const cap::wrapper_set_context& context) {
+                      cap::wrapper_access<type>::set_value(source, stored, context);
+                    })
+        result.set_value_with_context = &set_value_with_context;
     }
 
     return result;

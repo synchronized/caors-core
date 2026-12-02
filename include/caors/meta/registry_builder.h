@@ -90,8 +90,11 @@ public:
 
     /** @brief 绑定具体成员方法。重载用成员指针类型选择，代理只修改本次声明的重载。 */
     template <auto Method>
-      requires(std::same_as<typename detail::callable_signature<decltype(Method)>::class_type, T> &&
-               Method != nullptr)
+      requires(
+          std::same_as<
+              typename detail::callable_signature<std::remove_cv_t<decltype(Method)>>::class_type,
+              T> &&
+          Method != nullptr)
     method_proxy method(std::string_view name) {
       if (!can_edit())
         return {*this, {}};
@@ -299,9 +302,14 @@ public:
   };
 
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
+  template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
+    const auto name = detail::static_type_record_ptr_of<T>()->name();
+    return type<T>(guid, name ? name.view() : detail::canonical_cpp_type_name<T>());
+  }
+
+  /** @brief 使用显式名称登记原生类型。 */
   template <typename T>
-  [[nodiscard]] type_registration<T>
-  type(base::guid guid, std::string_view name = detail::canonical_cpp_type_name<T>()) {
+  [[nodiscard]] type_registration<T> type(base::guid guid, std::string_view name) {
     return type_registration<T>{*registry_, guid, name};
   }
   /** @brief 执行注册校验并发布，共享句柄独立于构建器寿命。 */

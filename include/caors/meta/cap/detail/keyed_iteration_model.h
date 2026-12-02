@@ -50,8 +50,11 @@ template <typename Traits, bool Map, keyed_visit Visit> const keyed_iteration* i
                                            return {Traits::value(i), nullptr};
                                        }};
       return &ops;
+    } else {
+      return nullptr;
     }
+  } else {
+    return nullptr;
   }
-  return nullptr;
 }
 } // namespace caors::meta::cap::detail

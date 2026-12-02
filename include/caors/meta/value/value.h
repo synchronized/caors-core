@@ -102,9 +102,9 @@ public:
       return value_kind::string_name;
     case 6:
       return value_kind::string;
-    case 8:
+    case 7:
       return value_kind::reference;
-    case 9:
+    case 8:
       return value_kind::any;
     default:
       return value_kind::null;

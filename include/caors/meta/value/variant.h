@@ -94,6 +94,13 @@ public:
   [[nodiscard]] const array_type& as_array() const noexcept { return array_value_; }
   [[nodiscard]] const dictionary_type& as_dictionary() const noexcept { return dictionary_value_; }
 
+  /** @brief 借用对象成员列表。 */
+  [[nodiscard]] const object_type& as_object() const noexcept { return object_value_; }
+  /** @brief 对象返回成员列表，其他种类返回空指针。 */
+  [[nodiscard]] const object_type* try_as_object() const noexcept {
+    return is_object() ? &object_value_ : nullptr;
+  }
+
   [[nodiscard]] const bool* try_as_bool() const noexcept {
     return is_bool() ? &bool_value_ : nullptr;
   }

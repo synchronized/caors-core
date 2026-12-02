@@ -92,7 +92,7 @@ TEST_CASE("原生路径保活临时 getter，解析持久位置要求中间节�
   log.clear();
   auto reject = [](meta::any_ref number) -> result<void> {
     number.try_set(9);
-    return unexpected{error{meta::registration_errc::invalid_argument}};
+    return caors::unexpected{error{meta::registration_errc::invalid_argument}};
   };
   CHECK_FALSE(meta::modify_path(r, object, path, reject));
   CHECK(host.child.child.number == 3);

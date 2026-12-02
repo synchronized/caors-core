@@ -123,7 +123,7 @@ TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[seriali
   CHECK(caors::read_json_from(object, R"({"flag":3})") ==
         caors::serialization::errc::invalid_argument);
   CHECK(object.flag == running);
-  CHECK(caors::read_json_from(object, R"({"value":-1})") ==
+  CHECK(caors::read_json_from(object, R"({"flag":2,"value":-1})") ==
         caors::serialization::errc::invalid_argument);
   CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
 

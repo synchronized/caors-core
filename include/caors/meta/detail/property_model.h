@@ -257,7 +257,9 @@ struct accessor_property_model {
       auto& request = payload.get<property_get_any_request>();
       if constexpr (std::is_same_v<Getter, std::nullptr_t>)
         return false;
-      else if (request.object != nullptr) {
+      else {
+        if (!request.object)
+          return true;
         auto type = request.value_type ? request.value_type : meta::resolve<value_type>();
         if constexpr (!std::is_reference_v<return_type>) {
           request.result = constructor_access::generate<value_type>(
@@ -266,8 +268,8 @@ struct accessor_property_model {
           request.result =
               any::copy_from_raw(type, std::addressof(model.get(request.object)), request.resource);
         }
+        return true;
       }
-      return true;
     }
     case property_request_kind::get_const_ref: {
       auto& request = payload.get<property_get_const_ref_request>();

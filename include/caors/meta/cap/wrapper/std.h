@@ -102,7 +102,18 @@ template <typename T, typename Deleter> struct wrapper_traits<std::unique_ptr<T,
 
 template <typename T, typename Deleter>
 struct wrapper_access<std::unique_ptr<T, Deleter>>
-    : detail::unique_ptr_wrapper_access_base<T, Deleter> {};
+    : detail::unique_ptr_wrapper_access_base<T, Deleter> {
+  // 临时构造物可能由 PMR 分配。普通 unique_ptr 在自己的分配域中安装值。
+  static bool emplace_value(std::unique_ptr<T, Deleter>& target, T* source)
+    requires(std::is_same_v<Deleter, std::default_delete<T>> &&
+             (std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>))
+  {
+    if (!source)
+      return false;
+    target = std::make_unique<T>(std::move_if_noexcept(*source));
+    return true;
+  }
+};
 
 template <typename T>
 struct wrapper_access<std::unique_ptr<T, caors::memory::erased_deleter<T>>>

@@ -22,7 +22,8 @@ std::atomic<std::uint64_t> next_layer_generation{1};
 void registry_state::freeze() {
   if (frozen.load(std::memory_order_relaxed))
     return;
-  decltype(owned_candidates) index{owned_candidates.get_allocator()};
+  // 按元素数量构造，允许调试迭代器控制块的分配失败向调用方传播。
+  decltype(owned_candidates) index(0, owned_candidates.get_allocator());
   using declarations = cap::detail::owned_candidate_declarations;
   const auto key = capability_key_of<declarations>();
   for (const auto& entry : types) {

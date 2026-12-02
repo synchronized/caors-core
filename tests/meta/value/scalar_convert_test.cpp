@@ -42,7 +42,7 @@ struct quantity_traits {
   }
   static result<quantity> construct(canonical_type value) {
     if (value < 0)
-      return unexpected{error{meta::registration_errc::invalid_argument}};
+      return caors::unexpected{error{meta::registration_errc::invalid_argument}};
     return quantity{value};
   }
 };

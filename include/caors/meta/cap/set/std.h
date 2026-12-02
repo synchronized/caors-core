@@ -20,6 +20,7 @@ template <typename C> struct standard_set_access {
   using key = typename C::key_type;
   static constexpr bool enabled = std::is_copy_constructible_v<key>;
   static constexpr bool owns_elements = true;
+  static constexpr bool standard_unique_keys = true;
   static constexpr bool complete_coverage = true;
   using const_iterator = typename C::const_iterator;
   static const_iterator begin(const C& c) { return c.begin(); }

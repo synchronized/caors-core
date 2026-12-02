@@ -131,8 +131,7 @@ void destroy_polymorphic_constructed_value(void* user_data, void* value) noexcep
 construct_polymorphic_value(const meta::type& dynamic_type, const inline_wrapper& indirect,
                             const serialization::context& context) {
   serialization::context construction_context = context;
-  const bool can_transfer_destroy_context =
-      context.effective_result_resource() != nullptr && indirect.can_set_value_with_context();
+  const bool can_transfer_destroy_context = indirect.can_set_value_with_context();
   if (!can_transfer_destroy_context) {
     construction_context.resolvers.memory.result_resource = nullptr;
   }
@@ -340,9 +339,8 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
 
   if (instance.uses_resource_destroy()) {
     memory::memory_resource* resource = context.effective_result_resource();
-    if (resource == nullptr) {
-      return {errc::invalid_argument};
-    }
+    if (!resource)
+      resource = memory::get_default_memory_resource();
 
     void* context_storage = ::caors::memory::detail::try_resource_allocate(
         *resource, sizeof(polymorphic_destroy_context), alignof(polymorphic_destroy_context));
@@ -369,7 +367,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     return {};
   }
 
-  if (!indirect.set_value(dynamic_type->id(), instance.data())) {
+  if (instance.resource_destroy() || !indirect.set_value(dynamic_type->id(), instance.data())) {
     return {errc::invalid_field};
   }
 
@@ -387,8 +385,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
 
   serialization::context construction_context = context;
   const bool can_emplace_constructed_value = indirect.can_emplace_value();
-  const bool can_transfer_destroy_context =
-      context.effective_result_resource() != nullptr && indirect.can_set_value_with_context();
+  const bool can_transfer_destroy_context = indirect.can_set_value_with_context();
   if (!can_transfer_destroy_context && !can_emplace_constructed_value) {
     construction_context.resolvers.memory.result_resource = nullptr;
   }
@@ -412,9 +409,8 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
 
   if (instance.uses_resource_destroy()) {
     memory::memory_resource* resource = context.effective_result_resource();
-    if (resource == nullptr) {
-      return {errc::invalid_argument};
-    }
+    if (!resource)
+      resource = memory::get_default_memory_resource();
 
     void* context_storage = ::caors::memory::detail::try_resource_allocate(
         *resource, sizeof(polymorphic_destroy_context), alignof(polymorphic_destroy_context));
@@ -449,7 +445,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     return {};
   }
 
-  if (!indirect.set_value(value_type.id(), instance.data())) {
+  if (instance.resource_destroy() || !indirect.set_value(value_type.id(), instance.data())) {
     return {errc::invalid_field};
   }
 

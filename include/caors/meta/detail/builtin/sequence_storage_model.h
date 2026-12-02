@@ -128,6 +128,22 @@ template <typename T> struct native_sequence_access<core::identified_sequence<T>
   }
 };
 
+template <typename T> T& unpack_sequence_element(void* value) { return *static_cast<T*>(value); }
+
+template <typename C>
+bool replace_sequence_elements(void* target, std::span<void* const> values)
+  requires requires(C& dest) {
+    native_sequence_access<C>::replace_elements(
+        dest,
+        values | std::views::transform(
+                     unpack_sequence_element<typename cap::sequence_traits<C>::element_type>));
+  }
+{
+  using element = typename cap::sequence_traits<C>::element_type;
+  return native_sequence_access<C>::replace_elements(
+      *static_cast<C*>(target), values | std::views::transform(unpack_sequence_element<element>));
+}
+
 template <typename native> const sequence_storage* sequence_storage_of() {
   using Traits = native_sequence_access<native>;
   using element = typename cap::sequence_traits<native>::element_type;
@@ -143,16 +159,8 @@ template <typename native> const sequence_storage* sequence_storage_of() {
           return visit(context, std::addressof(e));
         });
       };
-    static constexpr auto unpack = [](void* value) -> element& {
-      return *static_cast<element*>(value);
-    };
-    if constexpr (requires(native& c, std::span<void* const> values) {
-                    Traits::replace_elements(c, values | std::views::transform(unpack));
-                  })
-      result.replace = [](void* p, std::span<void* const> values) {
-        return Traits::replace_elements(*static_cast<native*>(p),
-                                        values | std::views::transform(unpack));
-      };
+    if constexpr (requires { &replace_sequence_elements<native>; })
+      result.replace = &replace_sequence_elements<native>;
     return result;
   }();
   return &storage;
