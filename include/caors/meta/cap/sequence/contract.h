@@ -51,6 +51,10 @@ struct sequence_ops {
   /** @brief 将元素移动到最终下标，其余元素的相对顺序保持不变。 */
   bool (*move)(void*, std::size_t, std::size_t) = nullptr;
 
+  using visit_fn = bool (*)(void*, const void*);
+  /** @brief 可选的顺序遍历。与按下标访问的顺序和值一致，回调返回 false 时立即停止。 */
+  bool (*walk_elements)(const sequence_ops&, const void*, std::size_t, void*, visit_fn) = nullptr;
+
   /** @brief 通过同一个入口访问真实元素或临时代理值。回调不得保存元素地址。 */
   template <typename Visit>
   [[nodiscard]] bool visit_element(const void* host, std::size_t index, Visit&& visit) const {
@@ -66,6 +70,31 @@ struct sequence_ops {
     if (!value)
       return false;
     visit(value);
+    return true;
+  }
+
+  /** @brief 按顺序借用元素。count 为调用前取得的长度，回调期间不得改变宿主结构。 */
+  template <typename Visit>
+  [[nodiscard]] bool visit_elements(const void* host, std::size_t count, Visit&& visit) const {
+    if (!host)
+      return false;
+    auto invoke = [&](const void* value) { return visit(value); };
+    return (walk_elements ? walk_elements : &visit_by_index)(
+        *this, host, count, &invoke, [](void* context, const void* value) {
+          return (*static_cast<decltype(invoke)*>(context))(value);
+        });
+  }
+
+  /** @brief 使用当前绑定的下标映射遍历，兼容显式覆盖的元素和代理读取操作。 */
+  static bool visit_by_index(const sequence_ops& ops, const void* host, std::size_t count,
+                             void* context, visit_fn visit) {
+    for (std::size_t i = 0; i < count; ++i) {
+      bool keep_going = false;
+      if (!ops.visit_element(host, i,
+                             [&](const void* value) { keep_going = visit(context, value); }) ||
+          !keep_going)
+        return false;
+    }
     return true;
   }
 

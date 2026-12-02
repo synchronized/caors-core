@@ -115,6 +115,18 @@ struct capability_model<sequence, Traits> {
       if constexpr (requires(type& c) { Traits::mutable_element(c, std::size_t{}); })
         result.mutable_element = &mutable_element;
     }
+    if constexpr (requires(const type& c, bool (*visit)(const element_type&)) {
+                    Traits::element(c, std::size_t{});
+                    Traits::visit_elements(c, visit);
+                  })
+      result.walk_elements = [](const sequence_ops& ops, const void* host, std::size_t count,
+                                void* context, sequence_ops::visit_fn visit) {
+        if (ops.size != &size || ops.element != &element || ops.read_proxy)
+          return sequence_ops::visit_by_index(ops, host, count, context, visit);
+        return Traits::visit_elements(
+            *static_cast<const type*>(host),
+            [&](const element_type& value) { return visit(context, std::addressof(value)); });
+      };
     if constexpr (requires(type& c) { Traits::clear(c); })
       result.clear = &clear;
     if constexpr (

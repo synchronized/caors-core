@@ -20,8 +20,26 @@ struct sequence_traits<base::small_vector<T, InlineCapacity>>
     : detail::indexed_edit<base::small_vector<T, InlineCapacity>> {
   using value_type = base::small_vector<T, InlineCapacity>;
   static constexpr bool enabled = true;
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
   static constexpr std::size_t inline_capacity = InlineCapacity;
   using element_type = std::remove_cv_t<T>;
+
+  template <typename Elements>
+  static bool replace_elements(value_type& dest, Elements sources)
+    requires(std::is_move_constructible_v<T> || meta::detail::meta_copy_constructible<T>::value)
+  {
+    value_type candidate(dest.get_allocator());
+    candidate.reserve(sources.size());
+    for (T& source : sources) {
+      if constexpr (std::is_move_constructible_v<T>)
+        candidate.emplace_back(std::move(source));
+      else
+        candidate.emplace_back(std::as_const(source));
+    }
+    dest = std::move(candidate);
+    return true;
+  }
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
     return "caors.small_vector";
@@ -56,7 +74,7 @@ struct sequence_traits<base::small_vector<T, InlineCapacity>>
 
   [[nodiscard]] static bool append(base::small_vector<T, InlineCapacity>& values,
                                    const element_type& value) {
-    if constexpr (std::is_copy_constructible_v<T>) {
+    if constexpr (meta::detail::meta_copy_constructible<T>::value) {
       values.push_back(value);
       return true;
     } else {

@@ -122,6 +122,36 @@ template <typename ForwardList> void trim_forward_list(ForwardList& values, std:
   values.erase_after(before, values.end());
 }
 
+// 区间构造按输入顺序接收候选。相同的 allocator 允许完整构造后一次交换。
+template <typename Container> struct owning_std_sequence {
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+  template <typename Elements>
+  static bool replace_elements(Container& dest, Elements sources)
+    requires(std::is_move_constructible_v<typename Container::value_type> ||
+             meta::detail::meta_copy_constructible<typename Container::value_type>::value)
+  {
+    if constexpr (std::is_move_constructible_v<typename Container::value_type>) {
+      Container candidate(std::make_move_iterator(sources.begin()),
+                          std::make_move_iterator(sources.end()), dest.get_allocator());
+      dest.swap(candidate);
+    } else {
+      Container candidate(sources.begin(), sources.end(), dest.get_allocator());
+      dest.swap(candidate);
+    }
+    return true;
+  }
+};
+
+template <typename Container> struct linked_sequence : owning_std_sequence<Container> {
+  template <typename Visit> static bool visit_elements(const Container& values, Visit visit) {
+    for (const auto& value : values)
+      if (!visit(value))
+        return false;
+    return true;
+  }
+};
+
 template <typename Container, typename T, std::size_t N> struct fixed_sequence_edit {
 private:
   using leaf_type = std::remove_all_extents_t<T>;
@@ -164,29 +194,10 @@ public:
 /** @brief `std::vector` / `caors::vector` 的顺序容器反射适配。 */
 template <typename T, typename Allocator>
 struct sequence_traits<std::vector<T, Allocator>>
-    : detail::indexed_edit<std::vector<T, Allocator>> {
+    : detail::indexed_edit<std::vector<T, Allocator>>,
+      detail::owning_std_sequence<std::vector<T, Allocator>> {
   using value_type = std::vector<T, Allocator>;
   static constexpr bool enabled = true;
-  static constexpr bool owns_elements = true;
-  static constexpr bool complete_coverage = true;
-
-  template <typename Elements>
-  static bool replace_elements(std::vector<T, Allocator>& dest, Elements sources)
-    requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)
-  {
-    std::vector<T, Allocator> candidate(dest.get_allocator());
-    candidate.reserve(sources.size());
-    for (T& source : sources) {
-      if constexpr (std::is_move_constructible_v<T>)
-        candidate.emplace_back(std::move(source));
-      else
-        candidate.emplace_back(std::as_const(source));
-    }
-    // 候选与目标从同一个 allocator 构造，可安全交换缓冲区。
-    dest.swap(candidate);
-    return true;
-  }
-
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
@@ -244,7 +255,7 @@ struct sequence_traits<std::vector<T, Allocator>>
   }
 
   [[nodiscard]] static bool append(std::vector<T, Allocator>& values, const element_type& value) {
-    if constexpr (std::is_copy_constructible_v<T>) {
+    if constexpr (meta::detail::meta_copy_constructible<T>::value) {
       values.push_back(value);
       return true;
     } else {
@@ -412,7 +423,9 @@ struct sequence_traits<std::span<T, Extent>> : detail::indexed_reorder<std::span
 
 /** @brief `std::deque` 的顺序容器反射适配。 */
 template <typename T, typename Allocator>
-struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deque<T, Allocator>> {
+struct sequence_traits<std::deque<T, Allocator>>
+    : detail::indexed_edit<std::deque<T, Allocator>>,
+      detail::owning_std_sequence<std::deque<T, Allocator>> {
   using value_type = std::deque<T, Allocator>;
   static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
@@ -452,7 +465,7 @@ struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deq
   }
 
   [[nodiscard]] static bool append(std::deque<T, Allocator>& values, const element_type& value) {
-    if constexpr (std::is_copy_constructible_v<T>) {
+    if constexpr (meta::detail::meta_copy_constructible<T>::value) {
       values.push_back(value);
       return true;
     } else {
@@ -462,7 +475,8 @@ struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deq
 };
 
 /** @brief `std::list` / `caors::list` 的顺序容器反射适配。 */
-template <typename T, typename Allocator> struct sequence_traits<std::list<T, Allocator>> {
+template <typename T, typename Allocator>
+struct sequence_traits<std::list<T, Allocator>> : detail::linked_sequence<std::list<T, Allocator>> {
   using value_type = std::list<T, Allocator>;
   static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
@@ -538,7 +552,7 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
   }
 
   [[nodiscard]] static bool append(list_type& values, const element_type& value) {
-    if constexpr (std::is_copy_constructible_v<T>) {
+    if constexpr (meta::detail::meta_copy_constructible<T>::value) {
       values.push_back(value);
       return true;
     } else {
@@ -548,7 +562,9 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
 };
 
 /** @brief `std::forward_list` 的顺序容器反射适配。 */
-template <typename T, typename Allocator> struct sequence_traits<std::forward_list<T, Allocator>> {
+template <typename T, typename Allocator>
+struct sequence_traits<std::forward_list<T, Allocator>>
+    : detail::linked_sequence<std::forward_list<T, Allocator>> {
   using value_type = std::forward_list<T, Allocator>;
   static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
@@ -662,7 +678,7 @@ template <typename T, typename Allocator> struct sequence_traits<std::forward_li
   }
 
   [[nodiscard]] static bool append(list_type& values, const element_type& value) {
-    if constexpr (std::is_copy_constructible_v<T>) {
+    if constexpr (meta::detail::meta_copy_constructible<T>::value) {
       auto before_end = values.before_begin();
       for (auto current = values.begin(); current != values.end(); ++current) {
         ++before_end;

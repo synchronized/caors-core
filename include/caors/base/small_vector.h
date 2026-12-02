@@ -24,13 +24,17 @@ namespace caors::base {
 
 namespace detail {
 
-// 与 allocator::construct 的复制路径一致，嵌套容器可据此为只能移动的元素选择移动。
+// 按 allocator::construct 实际采用的构造函数判断是否能从指定引用类型构造元素。
+template <typename T, typename Alloc, typename Source>
+inline constexpr bool small_vector_insertable_from_v =
+    std::uses_allocator_v<T, Alloc>
+        ? (std::is_constructible_v<T, std::allocator_arg_t, const Alloc&, Source> ||
+           std::is_constructible_v<T, Source, const Alloc&>)
+        : std::is_constructible_v<T, Source>;
+
 template <typename T, typename Alloc>
 inline constexpr bool small_vector_copy_insertable_v =
-    std::uses_allocator_v<T, Alloc>
-        ? (std::is_constructible_v<T, std::allocator_arg_t, const Alloc&, const T&> ||
-           std::is_constructible_v<T, const T&, const Alloc&>)
-        : std::is_copy_constructible_v<T>;
+    small_vector_insertable_from_v<T, Alloc, const T&>;
 
 template <typename A, typename B, typename Alloc>
 inline constexpr bool small_vector_copy_insertable_v<std::pair<A, B>, Alloc> =
@@ -678,7 +682,11 @@ private:
     try {
 #endif
       while (size_ < other.size_) {
-        allocator_.construct(data_ + size_, std::move(other.data_[size_]));
+        if constexpr (detail::small_vector_insertable_from_v<T, allocator_type, T&&> ||
+                      !detail::small_vector_copy_insertable_v<T, allocator_type>)
+          allocator_.construct(data_ + size_, std::move(other.data_[size_]));
+        else
+          allocator_.construct(data_ + size_, std::as_const(other.data_[size_]));
         ++size_;
       }
 #if CAORS_HAS_EXCEPTIONS

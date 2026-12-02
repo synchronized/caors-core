@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/small_vector.h"
 #include "caors/core/identified_sequence.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/registry_builder.h"
@@ -10,6 +11,10 @@
 #include <algorithm>
 #include <array>
 #include <catch2/catch_all.hpp>
+#include <deque>
+#include <forward_list>
+#include <list>
+#include <string>
 #include <vector>
 
 namespace {
@@ -90,6 +95,103 @@ TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源
   CHECK(dest.front().number == 8);
   CHECK(dest.get_allocator().resource() == &target);
   CHECK(scratch.statistics().bytes_in_use == 0);
+}
+
+TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留目标", "[serialization]") {
+  auto registry = types();
+  const auto input = items({row(4), row(1), row(4)});
+  memory::tracking_resource target, output;
+
+  auto check = [&]<typename C>(C& values) {
+    const auto native = registry.resolve<C>();
+    plan_set_builder builder{registry};
+    REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+                                               plan_operation::restore_into));
+    auto plans = builder.build().value();
+    auto root = plans.find(native).value();
+    auto ref = meta::any_ref::from(native, &values);
+    const execution_options options{.result_resource = &output};
+    REQUIRE(root.restore_into(ref, input, options));
+    CHECK(std::ranges::equal(values, std::array{4, 1, 4}, {}, &item::number));
+    CHECK(values.get_allocator().resource() == &target);
+    CHECK(root.capture(ref).value() == input);
+
+    auto rejected = root.restore_into(ref, items({row(9), row(-1)}), options);
+    REQUIRE_FALSE(rejected);
+    REQUIRE(rejected.error().path.size() == 1);
+    CHECK(rejected.error().path.front() == "1");
+    CHECK(std::ranges::equal(values, std::array{4, 1, 4}, {}, &item::number));
+    auto built = root.construct(input, options);
+    REQUIRE(built);
+    const auto* owned = built->template try_get<C>();
+    REQUIRE(owned);
+    CHECK(owned->get_allocator().resource() == &output);
+    CHECK(root.capture(built->ref()).value() == input);
+    built->reset();
+    REQUIRE(root.restore_into(ref, items({}), options));
+    CHECK(values.empty());
+    CHECK(output.statistics().bytes_in_use == 0);
+  };
+
+  std::pmr::deque<item> deque(&target);
+  std::pmr::list<item> list(&target);
+  std::pmr::forward_list<item> forward(&target);
+  base::small_vector<item, 2> small(target);
+  check(deque);
+  check(list);
+  check(forward);
+  check(small);
+  auto type = registry.resolve<decltype(small)>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(type).value();
+  REQUIRE(root.restore_into(meta::any_ref::from(type, &small), items({row(3)})));
+  REQUIRE(small.uses_inline_storage());
+  CHECK(small.front().number == 3);
+}
+
+struct copy_only_item {
+  int number = 0;
+  copy_only_item() = default;
+  copy_only_item(const copy_only_item&) = default;
+  copy_only_item(copy_only_item&&) = delete;
+  copy_only_item& operator=(const copy_only_item&) = default;
+};
+
+TEST_CASE("small_vector 从候选恢复显式删除移动构造的内联元素", "[serialization]") {
+  using container = base::small_vector<copy_only_item, 2>;
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<copy_only_item>(id)
+                    .metadata(record{record_policy::all})
+                    .property<&copy_only_item::number>("n")
+                    .commit());
+  auto registry = types.build().value();
+  auto native = registry.resolve<container>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(native, plan_operation::restore_into));
+  auto plans = builder.build().value();
+  container values;
+  REQUIRE(plans.find(native).value().restore_into(meta::any_ref::from(native, &values),
+                                                  items({row(7)})));
+  REQUIRE(values.size() == 1);
+  CHECK(values.front().number == 7);
+  CHECK(values.uses_inline_storage());
+}
+
+TEST_CASE("链表采集保留失败节点的下标", "[serialization]") {
+  auto registry = types();
+  std::forward_list<std::string> source{"a", "too long", "z"};
+  auto native = registry.resolve<decltype(source)>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture));
+  auto plans = builder.build().value();
+  auto root = plans.find(native).value();
+  auto failed = root.capture(meta::any_ref::from(native, &source), {.max_string_bytes = 1});
+  REQUIRE_FALSE(failed);
+  CHECK(failed.error().cause.code() == std::make_error_code(std::errc::value_too_large));
+  REQUIRE(failed.error().path.size() == 1);
+  CHECK(failed.error().path.front() == "1");
 }
 
 struct roster {

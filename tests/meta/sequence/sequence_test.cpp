@@ -469,6 +469,37 @@ TEST_CASE("动态序列按最终下标移动并在插入成功时消费候选", 
   check(caors::small_vector<int, 2>{1, 2, 3, 4});
 }
 
+TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta][capability]") {
+  auto check = []<typename C>(const C& values) {
+    auto binding = cap::capability_model<cap::sequence, cap::sequence_traits<C>>::make();
+    REQUIRE(binding.ops.walk_elements);
+    auto next = values.begin();
+    std::size_t visited = 0;
+    const bool complete = binding.ops.visit_elements(&values, 3, [&](const void* value) {
+      REQUIRE(next != values.end());
+      CHECK(value == std::addressof(*next));
+      ++next;
+      return ++visited < 2;
+    });
+    CHECK_FALSE(complete);
+    CHECK(visited == 2);
+    binding.ops.size = [](const void*) noexcept -> std::size_t { return 1; };
+    binding.ops.element = [](const void* p, std::size_t index) noexcept -> const void* {
+      const auto& list = *static_cast<const C*>(p);
+      return index == 0 ? std::addressof(*std::next(list.begin())) : nullptr;
+    };
+    visited = 0;
+    REQUIRE(binding.ops.visit_elements(&values, binding.ops.size(&values), [&](const void* value) {
+      ++visited;
+      CHECK(*static_cast<const int*>(value) == 1);
+      return true;
+    }));
+    CHECK(visited == 1);
+  };
+  check(std::list<int>{5, 1, 3});
+  check(std::forward_list<int>{5, 1, 3});
+}
+
 TEST_CASE("定长数组和借用区间按元素可写性声明重排能力", "[meta][capability]") {
   using namespace caors::meta;
   std::array<int, 3> storage{1, 2, 3};

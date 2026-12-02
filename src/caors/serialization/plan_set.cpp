@@ -483,18 +483,29 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
         base::allocator<core::sequence_element>{budget.scratch_resource}};
     result.reserve(count);
     const auto native = plans.nodes[node.element_node].native;
-    for (std::size_t i = 0; i < count; ++i) {
-      caors::result<core::value, plan_error> value;
-      if (!node.sequence->visit_element(source.data(), i, [&](const void* data) {
-            auto child = meta::detail::any_ref_access::from_erased(native, data, false);
-            value = capture_node(plans, node.element_node, child, depth + 1, budget);
-          }))
-        return detail::at_index(plan_error{errc::invalid_field}, i);
-      if (!value)
-        return detail::at_index(std::move(value).error(), i);
+    std::optional<plan_error> issue;
+    const bool visited = node.sequence->visit_elements(source.data(), count, [&](const void* data) {
+      const auto i = result.size();
+      if (issue)
+        return false;
+      if (i == count || !data) {
+        issue = detail::at_index(plan_error{errc::invalid_field}, i).reason;
+        return false;
+      }
+      auto child = meta::detail::any_ref_access::from_erased(native, data, false);
+      auto value = capture_node(plans, node.element_node, child, depth + 1, budget);
+      if (!value) {
+        issue = detail::at_index(std::move(value).error(), i).reason;
+        return false;
+      }
       const auto id = identity ? identity->identity_at(source.data(), i) : base::guid{};
       result.push_back({id, std::move(*value)});
-    }
+      return true;
+    });
+    if (issue)
+      return unexpected{std::move(*issue)};
+    if (!visited || result.size() != count)
+      return detail::at_index(plan_error{errc::invalid_field}, result.size());
     const auto mode = identity ? core::sequence_mode::identified : core::sequence_mode::positional;
     auto published = core::value::sequence(mode, result);
     if (!published)
