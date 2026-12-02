@@ -272,3 +272,55 @@ TEST_CASE("meta type creation - keeps factory before zero argument constructor",
   REQUIRE(created != nullptr);
   CHECK(created->value == 44);
 }
+
+TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta][type_creation]") {
+  struct picked {
+    explicit picked(int& source) : value(++source) {}
+    explicit picked(float&& source) : value(static_cast<int>(source)) {}
+    int value;
+  };
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  REQUIRE_FALSE(caors::registration::type_<picked>(types, "local.picked")
+                    .meta()
+                    .constructor<int&>()
+                    .constructor<float&&>()
+                    .commit());
+  auto type = caors::meta::find<picked>(types);
+  REQUIRE(type.constructions().size() == 2);
+  CHECK(type.constructions()[0].parameters()[0].mode ==
+        caors::meta::constructor_parameter_mode::mutable_reference);
+
+  int input = 4;
+  std::array borrowed{caors::arg(input)};
+  auto first = type.create(borrowed);
+  REQUIRE(first.try_get<picked>());
+  CHECK(first.try_get<picked>()->value == 5);
+  CHECK(input == 5);
+
+  const int readonly = 4;
+  std::array rejected{caors::arg(readonly)};
+  CHECK_FALSE(type.create(rejected));
+
+  std::array moved{caors::move_arg(12.0F)};
+  auto second = type.create(moved);
+  REQUIRE(second.try_get<picked>());
+  CHECK(second.try_get<picked>()->value == 12);
+  CHECK(moved.front().consumed());
+}
+
+TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {
+  struct picked {
+    explicit picked(const int&) {}
+  };
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  REQUIRE_FALSE(caors::registration::type_<picked>(types, "local.ambiguous")
+                    .meta()
+                    .constructor<const int&>()
+                    .constructor<int&&>()
+                    .commit());
+  std::array args{caors::move_arg(7)};
+  CHECK_FALSE(caors::meta::find<picked>(types).create(args));
+  CHECK_FALSE(args.front().consumed());
+}

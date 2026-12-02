@@ -145,6 +145,7 @@ public:
 
 private:
   friend class any;
+  friend struct detail::constructor_access;
   friend owned_value make_owned_value(meta::type, void*, memory::memory_resource*,
                                       meta::resource_destroy_fn) noexcept;
   friend owned_value make_owned_value(meta::type, void*, meta::destroy_fn) noexcept;

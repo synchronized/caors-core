@@ -4,6 +4,7 @@
 #include "caors/memory/tracking.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
+#include <array>
 #include <stdexcept>
 
 #include <catch2/catch_all.hpp>
@@ -70,6 +71,15 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   auto candidate = root.construct(data(7));
   REQUIRE(candidate);
   CHECK(candidate->try_get<key>()->value == 8);
+
+  int input = 7;
+  const auto type = registry.resolve<key>();
+  std::array foreign{meta::arg(input)};
+  CHECK_FALSE(type.create_owned(meta::construction_source::factory, foreign));
+  std::array local{meta::arg(meta::any_ref::from(registry.resolve<int>(), &input))};
+  auto owned = type.create_owned(meta::construction_source::factory, local);
+  REQUIRE(owned.ref().try_get<key>());
+  CHECK(owned.ref().try_get<key>()->value == 8);
 }
 
 TEST_CASE("失败工厂保留错误分类，成功工厂只消费一次参数", "[serialization]") {

@@ -33,7 +33,7 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
   REQUIRE(registry.is_a(type.id(), runtime_type_of<actor>()));
   tracking_resource resource{&get_system_memory_resource()};
   {
-    auto owner = type.get_capability<meta::factory_capability>().construct(&resource);
+    auto owner = type.create_owned(meta::construction_source::factory, {}, &resource);
     REQUIRE(owner);
     auto* native = static_cast<player*>(owner.mutable_data());
     auto* adjusted = registry.upcast(type.id(), runtime_type_of<actor>(), native);

@@ -5,6 +5,7 @@
 #define CAORS_META_TYPE_CREATION_H_
 
 #include "caors/memory/resource.h"
+#include "caors/meta/annotated_construction.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"

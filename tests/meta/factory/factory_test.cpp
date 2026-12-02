@@ -26,12 +26,12 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   builder.meta().factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   REQUIRE(builder.commit() == caors::error{});
 
-  const caors::meta::factory_capability factory =
-      builder.get().get_capability<caors::meta::factory_capability>();
-  REQUIRE(factory);
-  REQUIRE(factory.valid());
+  REQUIRE(builder.get().constructions().size() == 1);
+  CHECK(builder.get().constructions().front().source() ==
+        caors::meta::construction_source::factory);
 
-  caors::owned_value constructed = factory.construct_owned();
+  caors::owned_value constructed =
+      builder.get().create_owned(caors::meta::construction_source::factory);
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.ref().try_get_mutable<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
@@ -44,7 +44,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   REQUIRE(moved_value != nullptr);
   CHECK(moved_value->value == 23);
 
-  caors::any owned = factory.construct();
+  caors::any owned = builder.get().create();
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_get_mutable<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
@@ -155,13 +155,12 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   const caors::meta::type type = builder.get();
   REQUIRE(type.valid());
 
-  const caors::meta::factory_capability factory =
-      type.get_capability<caors::meta::factory_capability>();
-  REQUIRE(factory);
-  REQUIRE(factory.valid());
+  REQUIRE(type.constructions().size() == 1);
+  CHECK(type.constructions().front().source() == caors::meta::construction_source::factory);
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::owned_value constructed = factory.construct_owned(&tracking);
+  caors::owned_value constructed =
+      type.create_owned(caors::meta::construction_source::factory, {}, &tracking);
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.ref().try_get_mutable<default_factory_type>();
   REQUIRE(constructed_value != nullptr);
@@ -181,7 +180,7 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
-  caors::any owned = factory.construct(&tracking);
+  caors::any owned = type.create(&tracking);
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_get_mutable<default_factory_type>();
   REQUIRE(owned_value != nullptr);

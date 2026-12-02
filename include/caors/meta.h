@@ -9,7 +9,6 @@
 #include "caors/meta/cap/scalar.h"
 #include "caors/meta/capability.h"
 #include "caors/meta/capability_facade.h"
-#include "caors/meta/constructor.h"
 #include "caors/meta/context.h"
 #include "caors/meta/instance.h"
 #include "caors/meta/metadata.h"

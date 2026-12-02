@@ -65,33 +65,6 @@ struct value_storage_ops {
   [[nodiscard]] bool valid() const noexcept { return layout.valid(); }
 };
 
-/** @brief 类型运行期创建能力，负责按资源构造并销毁对象。 */
-struct factory_ops {
-  using construct_fn = value_ops::resource_construct_fn;
-  using destroy_fn = meta::resource_destroy_fn;
-
-  construct_fn construct = nullptr;
-  destroy_fn destroy = nullptr;
-
-  [[nodiscard]] constexpr bool valid() const noexcept {
-    return construct != nullptr && destroy != nullptr;
-  }
-};
-
-/** @brief 带参数运行期构造能力，负责按运行期参数列表构造并销毁对象。 */
-struct constructor_ops {
-  using construct_fn = void* (*)(memory::memory_resource*, std::span<const argument>);
-  using destroy_fn = meta::resource_destroy_fn;
-
-  construct_fn construct = nullptr;
-  destroy_fn destroy = nullptr;
-  std::size_t argument_count = 0;
-
-  [[nodiscard]] constexpr bool valid() const noexcept {
-    return construct != nullptr && destroy != nullptr;
-  }
-};
-
 } // namespace caors::meta
 
 #endif

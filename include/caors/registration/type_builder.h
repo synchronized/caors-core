@@ -4,7 +4,8 @@
 #ifndef CAORS_REGISTRATION_TYPE_BUILDER_H_
 #define CAORS_REGISTRATION_TYPE_BUILDER_H_
 
-#include "caors/meta/constructor.h"
+#include "caors/core/type_identity.h"
+#include "caors/meta/annotated_construction.h"
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/pending_type_record.h"
@@ -21,7 +22,6 @@
 #include "caors/serialization/error.h"
 #include "caors/serialization/schema_query.h"
 #include "caors/serialization/schema_registration.h"
-#include "caors/core/type_identity.h"
 
 #include <string_view>
 #include <type_traits>
@@ -263,32 +263,33 @@ private:
   }
 
   /** @brief 注册自定义 factory。 */
-  type_builder& register_factory(meta::factory_ops::construct_fn construct,
-                                 meta::factory_ops::destroy_fn destroy) {
-    const meta::factory_ops ops{construct, destroy};
-    if (!ops.valid()) {
+  type_builder& register_factory(meta::value_ops::resource_construct_fn construct,
+                                 meta::resource_destroy_fn destroy) {
+    if (!construct || !destroy) {
       status_ = {meta::registration_errc::invalid_type};
-      return *this;
+    } else if (!pending_.add_construction(
+                   meta::native_construction::make_resource_factory<value_type>(
+                       *pending_.resource(), construct, destroy))) {
+      status_ = {meta::registration_errc::duplicate_component};
     }
-
-    status_ = pending_.add_owned_capability(
-        meta::capability_key_of<meta::factory_ops>(),
-        meta::detail::make_owned_capability<meta::factory_ops>(ops, pending_.resource()));
     return *this;
   }
 
-  /** @brief 注册运行期构造参数。 */
+  /** @brief 登记可由运行期参数调用的原生构造签名。 */
   template <typename... Arguments> type_builder& register_constructor() {
-    const meta::constructor_ops ops =
-        meta::detail::make_constructor_ops<value_type, Arguments...>();
-    if (!ops.valid()) {
+    if constexpr (std::is_constructible_v<value_type, Arguments...> &&
+                  std::is_nothrow_destructible_v<value_type> &&
+                  ((!std::is_volatile_v<std::remove_reference_t<Arguments>> &&
+                    !(std::is_rvalue_reference_v<Arguments> &&
+                      std::is_const_v<std::remove_reference_t<Arguments>>)) &&
+                   ...)) {
+      if (!pending_.add_construction(
+              meta::native_construction::make_constructor<value_type, Arguments...>(
+                  *pending_.resource())))
+        status_ = {meta::registration_errc::duplicate_component};
+    } else {
       status_ = {meta::registration_errc::invalid_type};
-      return *this;
     }
-
-    status_ = pending_.add_owned_capability(
-        meta::capability_key_of<meta::constructor_ops>(),
-        meta::detail::make_owned_capability<meta::constructor_ops>(ops, pending_.resource()));
     return *this;
   }
 
@@ -694,8 +695,8 @@ public:
     return *this;
   }
 
-  meta_section& factory(meta::factory_ops::construct_fn construct,
-                        meta::factory_ops::destroy_fn destroy) {
+  meta_section& factory(meta::value_ops::resource_construct_fn construct,
+                        meta::resource_destroy_fn destroy) {
     owner_->register_factory(construct, destroy);
     return *this;
   }

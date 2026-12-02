@@ -98,50 +98,6 @@ struct type_capability_traits<Capability,
   [[nodiscard]] static bool has(const type& source) noexcept { return get(source).valid(); }
 };
 
-/** @brief 类型运行期创建能力的公开 facade。 */
-class CAORS_API factory_capability final : public type_capability_base<factory_ops> {
-public:
-  using base_type = type_capability_base<factory_ops>;
-
-  factory_capability() noexcept = default;
-  explicit factory_capability(meta::type type) noexcept : base_type(type) {}
-
-  /** @brief 使用注册工厂构造并返回拥有对象生命周期的 `any`。 */
-  [[nodiscard]] any construct(memory::memory_resource* result_resource = nullptr) const;
-
-  /** @brief 使用注册工厂构造并返回可显式转移所有权的运行期值。 */
-  [[nodiscard]] owned_value
-  construct_owned(memory::memory_resource* result_resource = nullptr) const;
-};
-
-/** @brief 类型运行期带参构造能力的公开 facade。 */
-class CAORS_API constructor_capability final : public type_capability_base<constructor_ops> {
-public:
-  using base_type = type_capability_base<constructor_ops>;
-
-  constructor_capability() noexcept = default;
-  explicit constructor_capability(meta::type type) noexcept : base_type(type) {}
-
-  /** @brief 返回当前构造函数接受的参数数量。 */
-  [[nodiscard]] std::size_t argument_count() const noexcept {
-    return valid() ? ops_->argument_count : 0;
-  }
-
-  /** @brief 判断给定参数数量是否匹配当前构造函数。 */
-  [[nodiscard]] bool matches(std::size_t count) const noexcept {
-    return valid() && ops_->argument_count == count;
-  }
-
-  /** @brief 使用注册构造函数构造并返回拥有对象生命周期的 `any`。 */
-  [[nodiscard]] any construct(std::span<const argument> arguments,
-                              memory::memory_resource* result_resource = nullptr) const;
-
-  /** @brief 使用注册构造函数构造并返回可显式转移所有权的运行期值。 */
-  [[nodiscard]] owned_value
-  construct_owned(std::span<const argument> arguments,
-                  memory::memory_resource* result_resource = nullptr) const;
-};
-
 } // namespace caors::meta
 
 #endif

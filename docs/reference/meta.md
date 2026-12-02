@@ -67,7 +67,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - 用注册表内部 meta 类型记录保存类型名、稳定 GUID、父类型、属性和成员方法。
 - 用 `meta::type` 暴露 C++ 类型布局、默认构造、复制、析构、赋值和运行期视图能力。
 - 用 `meta::type` 暴露类型形态、通用类型关系和具体访问能力。
-- 用可选 factory capability 保存资源感知构造策略，供普通类多态反序列化等需要运行期创建值的路径使用。
+- 在原生工厂签名中登记资源感知构造和销毁回调，供普通类多态反序列化等需要运行期创建值的路径使用。
 - 用 `meta::type` 作为对外只读类型视图，避免直接暴露注册表内部数据。
 - 用 `meta::context` 定位当前使用的 `meta::registry`，默认上下文覆盖普通全局用法。
 - 用 `meta::registry` 集中处理 meta 类型注册、查找、继承关系判断和 capability / metadata 查询。
@@ -439,16 +439,9 @@ caors::registration::type_<player>("game.player")
 
 `.factory()` 无参数重载使用 `memory::make<T>()` / `memory::destroy<T>()` 注册默认构造策略，要求 `T`
 可默认构造。带函数指针的重载用于不可默认构造类型，`destroy` 必须匹配 `construct` 的分配策略。
-应用层需要创建运行期值时优先使用 `meta::type::create()`，它会先通过
-`meta::type::get_capability<meta::factory_capability>()` 查询这里注册的 factory，再回退到静态类型节点的
-默认构造。如果确实只需要 meta 层创建结果，可以使用 `factory_capability::construct(resource)` 直接返回
-拥有生命周期的 `meta::any`；需要先填充对象再转移所有权时，使用
-`factory_capability::construct_owned(resource)` 返回 `meta::owned_value`。裸指针构造和销毁只存在于底层
-`factory_ops` / ops/model 实现中；需要把外部高级构造结果转成 RAII 句柄时，使用
-`meta::make_owned_value()`。公开 facade 不暴露 `void*`，`any::default_construct()` 只表达静态
-`value_ops` 的默认构造能力，不查询 factory。
+无参 `type.create(resource)` 依次尝试已登记工厂、无参构造签名和原生默认构造，返回拥有对象的 `meta::any`。需要把对象交给 wrapper 时，调用 `type.create_owned(meta::construction_source::factory, {}, resource)`，返回的 `meta::owned_value` 同时携带结果资源与匹配的销毁函数。
 
-如果类型需要按运行期参数列表构造，可以注册 constructor capability：
+需要按参数创建实例时，可以登记构造签名：
 
 ```cpp
 struct actor {
@@ -457,6 +450,7 @@ struct actor {
 };
 
 caors::registration::type_<actor>("game.actor")
+    .meta()
     .constructor<int>()
     .commit();
 ```
@@ -464,11 +458,7 @@ caors::registration::type_<actor>("game.actor")
 `constructor<Args...>()` 使用 `std::span<const meta::argument>` 参数列表做精确匹配：参数数量必须一致，
 参数类型必须和 `Args...` 去 cv/ref 后一致；非 const 左值引用参数要求通过 `caors::arg(ref)`
 传入可写引用。
-`meta::type::create(arguments)` 会在 factory 之后查询 constructor，构造成功后同样由 `any`
-保存匹配的内部销毁策略。也可以使用 `constructor_capability::construct(arguments, resource)` 直接获得
-`meta::any`，或使用 `constructor_capability::construct_owned(arguments, resource)` 获得可延迟转移的
-`meta::owned_value`。当前版本只支持一个 constructor 能力，右值引用参数需要通过
-`caors::move_arg(...)` 显式传入；构造函数重载、默认参数和隐式类型转换后续再扩展。
+`type.create(arguments)` 返回拥有值。`type.create_owned(meta::construction_source::constructor, arguments, resource)` 返回可转移所有权的句柄。一个类型可登记多个构造签名；指定来源中恰有一个签名匹配时才调用，匹配失败或歧义返回空句柄。右值引用参数通过 `caors::move_arg(...)` 传入。冻结注册代要求参数类型也来自同一代，可用 `type.constructions()` 查看各签名及其注解。
 
 `caors::meta::resolve<T>()` 是 C++ 类型到 `meta::type` 视图的入口；类型未显式注册时仍可能返回有效
 `meta::type`，但 `registered()` 为 false。`caors::meta::find<T>()` 是 C++ 类型到已注册类型的入口，
@@ -508,8 +498,6 @@ caors::registration::type_<actor>("game.actor")
 - dynamic capability 用于用户或插件扩展能力。它挂在已注册类型的 `type_record` 上，
   适合矩阵、图、脚本桥接、编辑器扩展等 CAORS 不内置的 concept table。公开写入入口是
   `registration::type_<T>("name").meta().capability(ops)`，由 CAORS 持有 `ops` 生命周期。
-  `registration::type_<T>("name").meta().factory()` 也是该机制的高级封装，会把构造策略注册为内部
-  `meta::factory_ops`，公开查询时返回 `meta::factory_capability`。
 
 默认查询顺序是：`meta::type::get_capability<C>()` 先查静态能力，再回退到
 注册类型数据上的动态能力。普通调用方应使用这个统一入口，不直接关心能力来自 C++ 类型事实
@@ -554,8 +542,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 - `type_layout`：保存 `size` 和 `alignment`。
 - `value_ops`：保存默认构造、复制、析构和赋值的类型擦除函数；相关函数指针类型嵌套在
-  `value_ops` / `factory_ops` 内部，定义在 `meta/value_ops.h`，公开 factory 查询使用
-  `factory_capability`。
+  `value_ops` 内部，定义在 `meta/value_ops.h`。
 - `type_semantics`：保存该类型在反射、序列化和 value 模块中的运行期形态。
 - `builtin_ops`：保存一个固定内置互斥函数表，例如间接值、容器存储、pair 或 tuple。
 - `static_capabilities`：保存模块声明的静态能力表，例如对象指针、对象句柄访问函数表和
@@ -584,7 +571,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
   `any_ref.get_capability<objects::ptr_capability>()`。`*_ops` 是 raw ops 函数表，面向高级扩展与内部适配，
   不作为普通业务代码的首选入口。
 - `*_fn` 类型别名应尽量嵌套在对应 `*_ops` 内，例如 `value_ops::assign_fn`、
-  `factory_ops::construct_fn`、`codec_ops::write_fn` 和 `objects::detail::ptr_ops::get_fn`；除
+  `value_ops::resource_construct_fn`、`codec_ops::write_fn` 和 `objects::detail::ptr_ops::get_fn`；除
   `registration_fn` 这类独立回调外，不在模块命名空间顶层继续暴露函数指针别名。
 - `*_ops_model<T>` 表示针对具体 C++ 类型 `T` 生成 `*_ops` 的 model 层。model 负责把 `T`
   的成员函数、traits 或 codec 策略转换成稳定生命周期的静态 `*_ops` 表；`*_ops_ptr_of<T>()`
@@ -1250,7 +1237,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 
 全局 `meta::registry` 是共享元数据层：
 
-- 对象类型通过普通类型注册声明继承和可选工厂。需要动态创建实例的宿主从注册类型获取 `meta::factory_capability`。[对象类型 API](objects.md#对象类型-api)
+- 对象类型通过普通类型注册声明继承和可选工厂。需要动态创建实例的宿主通过已注册类型的 `create()` 创建拥有值。[对象类型 API](objects.md#对象类型-api)
 - 属性和方法直接保存在 meta 类型记录关联的数据中，并通过 `meta::type` / `meta::property` / `meta::method` 对外查询；
   `meta::type` / `meta::property` 是兼容视图。
 - 序列化 schema 作为 capability data 保存在全局 meta 类型记录中；它由统一
@@ -1282,10 +1269,9 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
   `meta::type::kind()` 为 `meta::type_kind::enumeration`。
 - 枚举声明、别名、注解及按整数读写的接口见[枚举项的类型化 metadata](#枚举项的类型化-metadata)。
 - `registration::type_<T>(name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
-- `registration::type_<T>(name).meta().factory()` / `.factory(construct, destroy)`：给已注册类型注册运行期 factory，保存运行期值构造和销毁策略；查询时使用 `meta::type::get_capability<meta::factory_capability>()`，推荐通过 `factory_capability::construct()` 获取拥有生命周期的 `any`。
-- `registration::type_<T>(name).meta().constructor<Args...>()`：注册运行期参数构造策略；查询时使用
-  `meta::type::get_capability<meta::constructor_capability>()`，普通调用优先走
-  `meta::type::create(arguments)` 或 `constructor_capability::construct(arguments)`。
+- `registration::type_<T>(name).meta().factory()` 或 `.factory(construct, destroy)` 登记无参工厂及其销毁策略。
+- `registration::type_<T>(name).meta().constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用 `type.create(arguments)` 调用。
+
 - `meta::registry`：全局 meta 类型注册、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
 - `meta::value`：高频动态运行期值，内联保存常见标量、`string_name` 和 `meta::object*`，
   通过 `any_ref` 表达非拥有 C++ 引用，通过 `any` 兜底表达拥有的精确 C++ 类型值；它面向脚本、

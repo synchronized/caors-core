@@ -300,8 +300,8 @@ caors::read_json_from(context, object, text);
 反序列化需要新建运行期值时，会按同一套构造顺序尝试：
 
 1. `context.resolvers.construction.construct` 自定义构造策略。
-2. 已注册的 `meta::factory_capability`。
-3. 已注册且匹配空参数列表的 `meta::constructor_capability`。
+2. 已登记的无参工厂签名。
+3. 已登记的无参构造签名。
 4. 类型默认构造能力或资源感知默认构造能力。
 
 自定义构造策略会收到 `serialization::construction_request`，其中包含目标 `type`、所属
@@ -314,7 +314,7 @@ caors::read_json_from(context, object, text);
 `construct_owned()`，不会向公开层暴露裸销毁函数。
 
 序列化模块不直接访问 `meta::detail`。需要创建、托管或转移运行期值时，只使用
-`meta::factory_capability`、`meta::constructor_capability`、`meta::owned_value`、
+`meta::native_construction`、`meta::owned_value`、
 `meta::released_owned_value_guard` 和 `meta::any` 这些公开接口。这样自定义构造策略、factory、
 类型默认构造能力和资源感知构造都能通过同一套 RAII 路径保留匹配销毁函数。
 

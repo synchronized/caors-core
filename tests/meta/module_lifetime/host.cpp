@@ -185,15 +185,14 @@ int main(int argc, char** argv) {
   auto proxy_capability = reflected.get_capability<module_proxy_capability>();
   auto proxy_view = owned.ref().get_capability<module_proxy_capability>();
   auto reflected_object = registry.find_type("caors.test.plugin.object");
-  auto object_factory = reflected_object.get_capability<caors::meta::factory_capability>();
   caors::tracking_resource object_resource{&caors::get_system_memory_resource()};
-  auto created_owner = object_factory.construct(&object_resource);
-  auto factory = reflected.get_capability<caors::meta::factory_capability>();
-  auto factory_owned = factory.construct();
-  auto constructor = reflected.get_capability<caors::meta::constructor_capability>();
+  auto created_owner = reflected_object.create_owned(caors::meta::construction_source::factory, {},
+                                                     &object_resource);
+  auto factory_owned = reflected.create_owned(caors::meta::construction_source::factory);
   int constructor_input = 88;
   std::array<caors::argument, 1> constructor_arguments{caors::arg(constructor_input)};
-  auto constructor_owned = constructor.construct(
+  auto constructor_owned = reflected.create_owned(
+      caors::meta::construction_source::constructor,
       std::span<const caors::argument>{constructor_arguments.data(), constructor_arguments.size()});
   const int* constructed_value =
       reflected_property.get_ref(caors::meta::instance{constructor_owned.ref()}).try_get<int>();
@@ -204,7 +203,7 @@ int main(int argc, char** argv) {
       !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
       reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
       reflected_capability->value != 73 || !owned || !object || !object.find_property("value") ||
-      !sequence || sequence.size() != 3 || !factory || !factory_owned || !set || set.size() != 2 ||
+      !sequence || sequence.size() != 3 || !factory_owned || !set || set.size() != 2 ||
       !associative || associative.size() != 1 || !(*key_iterator) || !(*map_iterator).first ||
       !pair || pair.first_ref().try_get<int>() == nullptr ||
       *pair.first_ref().try_get<int>() != 7 || !tuple || tuple.size() != 2 ||
@@ -215,13 +214,12 @@ int main(int argc, char** argv) {
       *variant_value.try_borrow_const().try_get<int>() != 9 || !optional->has_value() ||
       optional_value.try_borrow_const().try_get<int>() == nullptr ||
       *optional_value.try_borrow_const().try_get<int>() != 10 || !created_owner ||
-      !reflected_object || !object_factory ||
-      !created_owner.get_type().same_context_type(reflected_object) || !enum_value ||
-      enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} || !schema ||
-      schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
-      !proxy_view || proxy_view.proxy_value() != 42 || !codec || !constructor ||
-      constructor.argument_count() != 1 || !constructor_owned || constructed_value == nullptr ||
-      *constructed_value != 88 || !codec.can_make_value() || !codec_view || !codec_value) {
+      !reflected_object || !created_owner.get_type().same_context_type(reflected_object) ||
+      !enum_value || enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} ||
+      !schema || schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
+      !proxy_view || proxy_view.proxy_value() != 42 || !codec || !reflected.constructible(1) ||
+      !constructor_owned || constructed_value == nullptr || *constructed_value != 88 ||
+      !codec.can_make_value() || !codec_view || !codec_value) {
     return fail("插件反射类型、方法或能力没有发布");
   }
   observation.destructions.store(0);
@@ -241,11 +239,12 @@ int main(int argc, char** argv) {
   if (registry.detach_layer(*first->layer) || first->layer->in_flight_calls() == 0 ||
       registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
       reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
-      object || factory || factory_owned || constructor || constructor_owned || codec ||
-      codec_view || reflected_object || object_factory || created_owner || enum_value || schema ||
-      schema.raw() != nullptr || proxy_capability || proxy_view || sequence || set || associative ||
-      *key_iterator || (*map_iterator).first || key_iterator != set.end() || pair || tuple ||
-      variant || variant_value.available() || optional->valid() || optional_value.available()) {
+      object || reflected.create_owned(caors::meta::construction_source::factory) ||
+      factory_owned || constructor_owned || codec || codec_view || reflected_object ||
+      created_owner || enum_value || schema || schema.raw() != nullptr || proxy_capability ||
+      proxy_view || sequence || set || associative || *key_iterator || (*map_iterator).first ||
+      key_iterator != set.end() || pair || tuple || variant || variant_value.available() ||
+      optional->valid() || optional_value.available()) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
@@ -279,8 +278,6 @@ int main(int argc, char** argv) {
   schema = {};
   proxy_capability = {};
   proxy_view = {};
-  factory = {};
-  constructor = {};
   codec_view = {};
   codec = {};
   constructor_owned.reset();
@@ -295,7 +292,6 @@ int main(int argc, char** argv) {
   reflected_overload = {};
   reflected_nested = {};
   reflected_object = {};
-  object_factory = {};
   reflected = {};
   // 旧视图均已释放，只有尚待析构的对象持有模块代码。
   if (first_owner.expired() || observation.object_destructions.load() != 0 ||

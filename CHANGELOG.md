@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 工厂和构造登记统一保存在 `type.constructions()`。旧 facade 调用可改为 `type.create()` 或按来源调用 `type.create_owned()`，转移所有权时保留结果资源和原始销毁函数。[构造与工厂](docs/reference/meta.md)
+
 - 标量查询统一使用 `meta::cap::scalar`。原先读取标量 raw ops 的调用方可通过 facade 查询分类、通过绑定视图读写规范值。[反射参考](docs/reference/meta.md)
 
 - 反射代码通过 `meta::make_pair_view(ref)` 与 `meta::make_tuple_view(ref)` 访问元素。使用旧 pair、tuple facade 或公开操作表的调用方需迁移并重编译。[值视图](docs/reference/meta-values.md)
