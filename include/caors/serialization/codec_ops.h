@@ -49,9 +49,13 @@ struct codec_ops {
   value_ref_fn make_value_ref = nullptr;
   decode_requirement requirement = decode_requirement::none;
 
+  [[nodiscard]] constexpr bool can_write() const noexcept { return write || write_ref; }
+  [[nodiscard]] constexpr bool can_read() const noexcept { return read != nullptr; }
+  [[nodiscard]] constexpr bool can_make_value() const noexcept {
+    return make_value || make_value_ref;
+  }
   [[nodiscard]] constexpr bool valid() const noexcept {
-    return write != nullptr || write_ref != nullptr || read != nullptr || make_value != nullptr ||
-           make_value_ref != nullptr;
+    return can_write() || can_read() || can_make_value();
   }
 };
 

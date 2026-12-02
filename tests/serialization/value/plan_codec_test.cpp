@@ -4,6 +4,7 @@
 #include "caors/meta/cap/associative/model.h"
 #include "caors/meta/cap/representation/model.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/serialization/cap/codec/std.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/plan_io.h"
 #include "caors/serialization/plan_set.h"
@@ -61,6 +62,65 @@ template <typename Codec> auto registry_with_codec() {
                     .capability(serialization::cap::codec::of<sample, Codec>())
                     .commit());
   return builder.build().value();
+}
+
+TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serialization][codec]") {
+  using path = std::filesystem::path;
+  using duration = std::chrono::seconds;
+  using instant = base::system_clock::time_point;
+  using codec = serialization::cap::codec;
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<path>(guid::literal("a0d04c14-666e-4070-bc92-953cac4ba9c6"))
+                    .capability(codec::of<path>())
+                    .commit());
+  REQUIRE_FALSE(types.type<duration>(guid::literal("71400b94-a3a7-490f-87b8-a276686b107a"))
+                    .capability(codec::of<duration>())
+                    .commit());
+  REQUIRE_FALSE(types.type<instant>(guid::literal("afd6dd8b-4782-4f74-9ba0-61c589e5d7f0"))
+                    .capability(codec::of<instant>())
+                    .commit());
+  auto registry = types.build().value();
+  auto path_type = registry.resolve<path>();
+  auto duration_type = registry.resolve<duration>();
+  auto time_type = registry.resolve<instant>();
+  plan_set_builder builder{registry};
+  auto operations =
+      plan_operation::capture | plan_operation::restore_into | plan_operation::construct;
+  for (const auto& type : {path_type, duration_type, time_type})
+    REQUIRE_FALSE(builder.add_root(type, operations));
+  auto plans = builder.build().value();
+  auto path_plan = plans.find(path_type).value();
+  path name{u8"地图/角色"};
+  auto host = meta::make_any_ref(path_type, name);
+  CHECK(to_json(path_plan, host.as_const()).value() == R"("地图/角色")");
+  auto wire = to_messagepack(path_plan, host.as_const()).value();
+  name.clear();
+  REQUIRE(read_messagepack_from(path_plan, host, wire.view()));
+  CHECK(name == path{u8"地图/角色"});
+  const char invalid_byte = static_cast<char>(0xff);
+  const core::value invalid_text{std::string_view{&invalid_byte, 1}};
+  CHECK_FALSE(path_plan.restore_into(host, invalid_text));
+  auto path_view = path_type.capability<codec>().bind<meta::cap::access::read_write>(host);
+  REQUIRE(path_view);
+  CHECK(path_view->restore_into(logical::reader_node{invalid_text}) ==
+        error{serialization::errc::invalid_argument});
+  CHECK(name == path{u8"地图/角色"});
+  auto duration_plan = plans.find(duration_type).value();
+  auto built = duration_plan.construct(core::value{std::int64_t{-7}});
+  REQUIRE(built);
+  REQUIRE(built->try_get<duration>());
+  CHECK(*built->try_get<duration>() == duration{-7});
+  auto time_plan = plans.find(time_type).value();
+  instant time{std::chrono::duration_cast<instant::duration>(std::chrono::microseconds{-1999})};
+  auto current = meta::make_any_ref(time_type, time);
+  CHECK(to_json(time_plan, current.as_const()).value() == "-1");
+  REQUIRE(read_json_from(time_plan, current, "14"));
+  CHECK(time == instant{std::chrono::milliseconds{14}});
+  if constexpr (std::ratio_less_v<instant::duration::period, std::milli>) {
+    CHECK_FALSE(
+        time_plan.restore_into(current, core::value{std::numeric_limits<std::int64_t>::max()}));
+    CHECK(time == instant{std::chrono::milliseconds{14}});
+  }
 }
 
 struct described_codec : full_codec {

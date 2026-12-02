@@ -18,38 +18,16 @@ namespace caors::serialization::detail {
 
 namespace {
 
-// 宿主操作和所选注册表中的 codec 可能来自不同的 layer，调用期间须同时保活。
-class registered_codec final {
-public:
-  registered_codec(const serialization::context& context, const meta::type& host)
-      : host_guard_(host), owner_(meta::find(context.effective_type_context(), host.id())),
-        codec_guard_(owner_) {}
-
-  [[nodiscard]] const codec_ops* get() const noexcept {
-    const auto* record = host_guard_ && codec_guard_
-                             ? meta::detail::type_access::registered_data_of(owner_)
-                             : nullptr;
-    return record ? static_cast<const codec_ops*>(
-                        record->find_capability(meta::capability_key_of<codec_ops>()))
-                  : nullptr;
-  }
-
-private:
-  meta::detail::layer_call_guard host_guard_;
-  meta::type owner_;
-  meta::detail::layer_call_guard codec_guard_;
-};
-
-[[nodiscard]] bool codec_can_make_value(const serialization::codec_ops* ops) noexcept {
-  return ops != nullptr && (ops->make_value != nullptr || ops->make_value_ref != nullptr);
-}
-
-[[nodiscard]] bool codec_can_write(const serialization::codec_ops* ops) noexcept {
-  return ops != nullptr && (ops->write != nullptr || ops->write_ref != nullptr);
-}
-
-[[nodiscard]] bool codec_can_read(const serialization::codec_ops* ops) noexcept {
-  return ops != nullptr && ops->read != nullptr;
+// 旧 pair/tuple 的位置格式只接受所选上下文显式登记的 Codec。
+[[nodiscard]] codec_view registered_codec(const serialization::context& context,
+                                          const any_ref& host) {
+  const auto owner = meta::find(context.effective_type_context(), host.get_type().id());
+  const meta::detail::layer_call_guard guard{owner};
+  const auto* record = guard ? meta::detail::type_access::registered_data_of(owner) : nullptr;
+  const auto* ops = record ? static_cast<const codec_ops*>(
+                                 record->find_capability(meta::capability_key_of<codec_ops>()))
+                           : nullptr;
+  return {owner, ops, host};
 }
 
 [[nodiscard]] bool metadata_to_value(const meta::metadata_value& source, meta::value& target) {
@@ -98,52 +76,6 @@ private:
   return field.try_set_value(instance, value) ? error{} : error{errc::invalid_field};
 }
 
-[[nodiscard]] variant_result make_value_with_codec_ops(const serialization::codec_ops* ops,
-                                                       const serialization::context& context,
-                                                       const any_ref& value) {
-  if (!codec_can_make_value(ops)) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
-  if (ops->make_value_ref != nullptr) {
-    return ops->make_value_ref(context, value);
-  }
-
-  any copied = value.to_any();
-  if (!copied.valid()) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
-  return ops->make_value(context, copied);
-}
-
-[[nodiscard]] error write_with_codec_ops(const serialization::codec_ops* ops,
-                                         const serialization::context& context, writer& writer,
-                                         const any_ref& value) {
-  if (!codec_can_write(ops)) {
-    return {errc::unsupported};
-  }
-
-  if (ops->write_ref != nullptr) {
-    return ops->write_ref(context, writer, value);
-  }
-
-  any copied = value.to_any();
-  if (!copied.valid()) {
-    return {errc::unsupported};
-  }
-
-  return ops->write(context, writer, copied);
-}
-
-[[nodiscard]] error read_with_codec_ops(const serialization::codec_ops* ops,
-                                        const serialization::context& context, reader& reader,
-                                        const any_ref& target) {
-  return codec_can_read(ops) && context.satisfies(ops->requirement)
-             ? ops->read(context, reader, target)
-             : error{errc::unsupported};
-}
-
 [[nodiscard]] const serialization::codec_ops* cached_codec_ops(const field_runtime_schema* field,
                                                                const meta::type& type) noexcept {
   return field != nullptr ? field->codec_operations : type.get_raw_ops<serialization::codec_ops>();
@@ -159,8 +91,8 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
     return caors::unexpected{caors::error{errc::unsupported}};
   }
   const serialization::codec_ops* codec = cached_codec_ops(field, type);
-  if (codec_can_make_value(codec)) {
-    return make_value_with_codec_ops(codec, context, value);
+  if (codec && codec->can_make_value()) {
+    return codec_view{operations_type, codec, value}.make_value(context);
   }
 
   const meta::type nested_type = meta::find(context.effective_type_context(), type.id());
@@ -188,8 +120,8 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
     return {errc::unsupported};
   }
   const serialization::codec_ops* codec = cached_codec_ops(field, type);
-  if (codec_can_write(codec)) {
-    return write_with_codec_ops(codec, context, writer, value);
+  if (codec && codec->can_write()) {
+    return codec_view{operations_type, codec, value}.write(context, writer);
   }
 
   const meta::type nested_type = meta::find(context.effective_type_context(), type.id());
@@ -217,8 +149,8 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
     return {errc::unsupported};
   }
   const serialization::codec_ops* codec = cached_codec_ops(field, type);
-  if (codec_can_read(codec)) {
-    return read_with_codec_ops(codec, context, reader, target);
+  if (codec && codec->can_read()) {
+    return codec_view{operations_type, codec, target}.read(context, reader);
   }
 
   const meta::type nested_type = meta::find(context.effective_type_context(), type.id());
@@ -382,8 +314,7 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
 
   case meta::type_kind::pair:
   case meta::type_kind::tuple: {
-    const registered_codec codec{context, value.get_type()};
-    return make_value_with_codec_ops(codec.get(), context, value);
+    return registered_codec(context, value).make_value(context);
   }
 
   case meta::type_kind::variant: {
@@ -453,8 +384,7 @@ error write_serialized_value(writer& writer, const any_ref& value,
 
   case meta::type_kind::pair:
   case meta::type_kind::tuple: {
-    const registered_codec codec{context, value.get_type()};
-    return write_with_codec_ops(codec.get(), context, writer, value);
+    return registered_codec(context, value).write(context, writer);
   }
 
   case meta::type_kind::variant: {
@@ -507,8 +437,7 @@ error read_serialized_value(reader& reader, const any_ref& target,
 
   case meta::type_kind::pair:
   case meta::type_kind::tuple: {
-    const registered_codec codec{context, target.get_type()};
-    return read_with_codec_ops(codec.get(), context, reader, target);
+    return registered_codec(context, target).read(context, reader);
   }
 
   case meta::type_kind::variant:

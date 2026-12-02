@@ -120,6 +120,11 @@ auto status = types.type<distance>(distance_guid)
 `write(out)`，就地恢复需要显式 `bind<meta::cap::access::read_write>(host)`。
 绑定校验宿主的类型和注册代，插件分离后调用返回错误。直接调用使用逻辑 Reader/Writer，执行预算与 Schema 校验由冻结计划负责。
 
+对 `std::filesystem::path`、标准纳秒至小时的六种整型时长以及 `system_clock::time_point`，
+包含 `caors/serialization/cap/codec/std.h` 后可用 `.capability(serialization::cap::codec::of<T>())`
+显式登记。普通 JSON 和 MessagePack 中，路径使用 UTF-8 通用路径字符串，时长使用自身单位的有符号整数，
+系统时间点使用 Unix epoch 毫秒，亚毫秒向零截断。超出时钟范围的输入会使恢复失败并保留原值。旧流式 Codec 延续原有路径编码。
+
 这个 Codec 支持采集、构造和整值替换。额外请求就地恢复会使计划构建失败。为同一类型另外声明 `record` 时，Plan 使用记录字段。
 透明 Optional 的内部 Codec 须声明 `nullable = false`，执行时也会拒绝其读写 Null。
 
@@ -976,6 +981,9 @@ resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>
 对象的存活时间与销毁时机见[宿主对象所有权](objects.md#宿主对象所有权)。
 
 ### serialization codec
+
+旧流式 Codec 的 `codec_capability` 与 `codec_view` 由 Serialization 提供，保留具名查询、绑定与读写方法。
+显式引用原 `base_type` 的调用方应改用对应的具体类型。
 
 `serialization::codec_traits<T>` 是类型级扩展点。编译期已知 `T` 时可以通过 `serialization::codec_of<T>()`
 直接取得静态 codec capability；运行期拿得到 `meta::type` 视图时可以通过

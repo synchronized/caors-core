@@ -31,6 +31,10 @@ struct codec_data {
   std::optional<data_schema> schema{};
 };
 
+namespace detail {
+template <typename T> struct standard_codec;
+}
+
 class codec_facade;
 template <meta::cap::access A> class codec_view;
 /** @brief 由 Serialization 定义、通过 Meta Registry 安装的逻辑读写协议。 */
@@ -43,7 +47,7 @@ struct codec {
     return b.data.owner && (b.ops.write || b.ops.construct || b.ops.restore_into);
   }
   /** @brief 为 T 装配 Codec 的静态回调，可直接传给类型构建器的 capability()。 */
-  template <typename T, typename Codec>
+  template <typename T, typename Codec = detail::standard_codec<T>>
   [[nodiscard]] static meta::cap::capability_binding<codec> of();
 };
 

@@ -4,101 +4,111 @@
 #include "caors/serialization/codec.h"
 #include "caors/serialization/error.h"
 
-#include "caors/meta/detail/type_access.h"
-#include "caors/meta/type.h"
-#include "caors/meta/value/any.h"
-
-#include "../meta/detail/registry_state.h"
-
-#include <type_traits>
+#include "caors/meta/detail/call_guard.h"
 
 namespace caors::serialization {
 
+codec_capability::codec_capability(meta::type owner) noexcept : owner_(std::move(owner)) {
+  const meta::detail::layer_call_guard guard{owner_};
+  if (guard && owner_)
+    ops_ = owner_.get_raw_ops<codec_ops>();
+}
+
+bool codec_capability::valid() const noexcept {
+  const meta::detail::layer_call_guard guard{owner_};
+  return guard && owner_ && ops_ && ops_->valid();
+}
+
+bool codec_view::matches_host() const noexcept {
+  return ops_ && owner_ && source_ && source_.get_type().id() == owner_.id();
+}
+
+bool codec_view::valid() const noexcept {
+  const meta::detail::layer_call_guard guard{owner_};
+  return guard && matches_host() && ops_->valid();
+}
+
 type_id codec_capability::type() const noexcept {
-  return valid() ? type_.id() : type_id::invalid();
+  return valid() ? owner_.id() : type_id::invalid();
 }
 
 bool codec_capability::can_write() const noexcept {
-  return ops_ != nullptr && (ops_->write != nullptr || ops_->write_ref != nullptr);
+  const meta::detail::layer_call_guard guard{owner_};
+  return guard && owner_ && ops_ && ops_->can_write();
 }
 
 bool codec_capability::can_read() const noexcept {
-  return ops_ != nullptr && ops_->read != nullptr;
+  const meta::detail::layer_call_guard guard{owner_};
+  return guard && owner_ && ops_ && ops_->can_read();
 }
 
 bool codec_capability::can_make_value() const noexcept {
-  return ops_ != nullptr && (ops_->make_value != nullptr || ops_->make_value_ref != nullptr);
+  const meta::detail::layer_call_guard guard{owner_};
+  return guard && owner_ && ops_ && ops_->can_make_value();
 }
 
 decode_requirement codec_capability::requirement() const noexcept {
-  return ops_ != nullptr ? ops_->requirement : decode_requirement::none;
+  const meta::detail::layer_call_guard guard{owner_};
+  return guard && owner_ && ops_ ? ops_->requirement : decode_requirement::none;
 }
 
 error codec_view::write(const serialization::context& context, writer& writer) const {
-  const meta::detail::layer_call_guard guard{meta::detail::type_access::layer_of(raw_type())};
-  if (!guard) {
-    return {errc::unsupported};
-  }
-  const codec_ops* operations = ops();
-  if (operations == nullptr) {
+  const meta::detail::layer_call_guard codec_guard{owner_};
+  const meta::detail::layer_call_guard host_guard{source_.get_type()};
+  if (!codec_guard || !host_guard || !matches_host()) {
     return {errc::unsupported};
   }
 
-  const any_ref data = source();
-  if (operations->write_ref != nullptr) {
-    return operations->write_ref(context, writer, data);
+  if (ops_->write_ref != nullptr) {
+    return ops_->write_ref(context, writer, source_);
   }
 
-  if (operations->write != nullptr) {
-    any copied = data.to_any();
+  if (ops_->write != nullptr) {
+    any copied = source_.to_any();
     if (!copied.valid()) {
       return {errc::unsupported};
     }
 
-    return operations->write(context, writer, copied);
+    return ops_->write(context, writer, copied);
   }
 
   return {errc::unsupported};
 }
 
 error codec_view::read(const serialization::context& context, reader& reader) const {
-  const meta::detail::layer_call_guard guard{meta::detail::type_access::layer_of(raw_type())};
-  if (!guard) {
+  const meta::detail::layer_call_guard codec_guard{owner_};
+  const meta::detail::layer_call_guard host_guard{source_.get_type()};
+  if (!codec_guard || !host_guard || !matches_host()) {
     return {errc::unsupported};
   }
-  const codec_ops* operations = ops();
-  if (!writable() || operations == nullptr || operations->read == nullptr) {
+  if (!source_.writable() || !ops_->can_read()) {
     return {errc::unsupported};
   }
-  if (!context.satisfies(operations->requirement)) {
+  if (!context.satisfies(ops_->requirement)) {
     return {errc::unsupported};
   }
 
-  return operations->read(context, reader, source());
+  return ops_->read(context, reader, source_);
 }
 
 variant_result codec_view::make_value(const serialization::context& context) const {
-  const meta::detail::layer_call_guard guard{meta::detail::type_access::layer_of(raw_type())};
-  if (!guard) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-  const codec_ops* operations = ops();
-  if (operations == nullptr) {
+  const meta::detail::layer_call_guard codec_guard{owner_};
+  const meta::detail::layer_call_guard host_guard{source_.get_type()};
+  if (!codec_guard || !host_guard || !matches_host()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }
 
-  const any_ref data = source();
-  if (operations->make_value_ref != nullptr) {
-    return operations->make_value_ref(context, data);
+  if (ops_->make_value_ref != nullptr) {
+    return ops_->make_value_ref(context, source_);
   }
 
-  if (operations->make_value != nullptr) {
-    any copied = data.to_any();
+  if (ops_->make_value != nullptr) {
+    any copied = source_.to_any();
     if (!copied.valid()) {
       return caors::unexpected{caors::error{errc::unsupported}};
     }
 
-    return operations->make_value(context, copied);
+    return ops_->make_value(context, copied);
   }
 
   return caors::unexpected{caors::error{errc::unsupported}};

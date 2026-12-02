@@ -5,11 +5,11 @@
 #define CAORS_SERIALIZATION_CODEC_H_
 
 #include "caors/base/clock.h"
-#include "caors/meta/capability_bind.h"
+#include "caors/meta/capability_traits.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
-#include "caors/serialization/cap/codec.h"
+#include "caors/serialization/cap/codec/std.h"
 #include "caors/serialization/codec_ops.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/reader.h"
@@ -114,42 +114,14 @@ namespace detail {
   return {};
 }
 
-template <typename Duration>
-[[nodiscard]] inline error read_chrono_duration(reader& reader, Duration& value) {
+template <typename T> [[nodiscard]] inline error read_chrono(reader& reader, T& target) {
   std::int64_t count = 0;
-  const error status = read_i64_or_u64(reader, count);
-  if (status) {
+  if (auto status = read_i64_or_u64(reader, count))
     return status;
-  }
-
-  using rep = typename Duration::rep;
-  if (count < static_cast<std::int64_t>(std::numeric_limits<rep>::min()) ||
-      count > static_cast<std::int64_t>(std::numeric_limits<rep>::max())) {
-    return {errc::invalid_argument};
-  }
-
-  value = Duration{static_cast<rep>(count)};
-  return {};
-}
-
-[[nodiscard]] inline error read_system_time_point(reader& reader,
-                                                  base::system_clock::time_point& value) {
-  std::int64_t milliseconds = 0;
-  const error status = read_i64_or_u64(reader, milliseconds);
-  if (status) {
-    return status;
-  }
-
-  using clock = base::system_clock;
-  using std::chrono::duration_cast;
-  using unit = std::chrono::milliseconds;
-  // 先将可表示范围缩到毫秒，再向原生时钟精度转换，避免有符号乘法溢出。
-  constexpr auto first = duration_cast<unit>(clock::duration::min()).count();
-  constexpr auto last = duration_cast<unit>(clock::duration::max()).count();
-  if (milliseconds < first || milliseconds > last) {
-    return errc::invalid_argument;
-  }
-  value = clock::time_point{unit{milliseconds}};
+  auto decoded = cap::detail::chrono_count<T>::decode(count);
+  if (!decoded)
+    return decoded.error();
+  target = *decoded;
   return {};
 }
 
@@ -277,7 +249,7 @@ template <typename Duration> struct chrono_duration_codec_traits {
   }
 
   [[nodiscard]] static error read(reader& reader, Duration& value) {
-    return detail::read_chrono_duration(reader, value);
+    return detail::read_chrono(reader, value);
   }
 
   [[nodiscard]] static variant_result make_value(const Duration& value) {
@@ -309,33 +281,32 @@ template <> struct codec_traits<std::chrono::system_clock::time_point> {
 
   [[nodiscard]] static error write(writer& writer,
                                    const std::chrono::system_clock::time_point& value) {
-    const auto milliseconds =
-        std::chrono::duration_cast<std::chrono::milliseconds>(value.time_since_epoch());
-    return writer.write_i64(static_cast<std::int64_t>(milliseconds.count()));
+    return writer.write_i64(
+        cap::detail::chrono_count<base::system_clock::time_point>::encode(value));
   }
 
   [[nodiscard]] static error read(reader& reader, std::chrono::system_clock::time_point& value) {
-    return detail::read_system_time_point(reader, value);
+    return detail::read_chrono(reader, value);
   }
 
   [[nodiscard]] static variant_result
   make_value(const std::chrono::system_clock::time_point& value) {
-    const auto milliseconds =
-        std::chrono::duration_cast<std::chrono::milliseconds>(value.time_since_epoch());
-    return variant::from(static_cast<std::int64_t>(milliseconds.count()));
+    return variant::from(cap::detail::chrono_count<base::system_clock::time_point>::encode(value));
   }
 };
 
 /** @brief 绑定运行期值实例的序列化 codec 视图。 */
-class CAORS_API codec_view final : public meta::capability_view_base<codec_ops> {
+class CAORS_API codec_view final {
 public:
-  using base_type = meta::capability_view_base<codec_ops>;
-
+  using ops_type = codec_ops;
   codec_view() noexcept = default;
-
-  /** @brief 绑定类型、操作表及借用实例，不接管实例所有权。 */
-  codec_view(meta::type type, const codec_ops* ops, meta::any_ref source) noexcept
-      : base_type(type, ops, source) {}
+  /** @brief 借用旧流式函数表与宿主，调用期间同时保护两者所属的注册层。 */
+  codec_view(meta::type owner, const codec_ops* ops, meta::any_ref source) noexcept
+      : owner_(std::move(owner)), ops_(ops), source_(std::move(source)) {}
+  [[nodiscard]] bool valid() const noexcept;
+  [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
+  [[nodiscard]] bool writable() const noexcept { return valid() && source_.writable(); }
+  [[nodiscard]] meta::type get_type() const noexcept { return valid() ? owner_ : meta::type{}; }
 
   /** @brief 写出当前绑定值。 */
   [[nodiscard]] error write(const serialization::context& context, writer& writer) const;
@@ -345,15 +316,28 @@ public:
 
   /** @brief 从当前绑定值构造序列化中间值。 */
   [[nodiscard]] variant_result make_value(const serialization::context& context) const;
+
+private:
+  [[nodiscard]] bool matches_host() const noexcept;
+  meta::type owner_{};
+  const codec_ops* ops_{};
+  meta::any_ref source_{};
 };
 
 /** @brief 序列化 codec 的类型级能力 facade。 */
-class CAORS_API codec_capability final : public meta::type_capability_base<codec_ops, codec_view> {
+class CAORS_API codec_capability final {
 public:
-  using base_type = meta::type_capability_base<codec_ops, codec_view>;
-
+  using ops_type = codec_ops;
+  using view_type = codec_view;
   codec_capability() noexcept = default;
-  explicit codec_capability(meta::type type) noexcept : base_type(type) {}
+  explicit codec_capability(meta::type owner) noexcept;
+  [[nodiscard]] bool valid() const noexcept;
+  [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
+  [[nodiscard]] meta::type get_type() const noexcept { return valid() ? owner_ : meta::type{}; }
+  [[nodiscard]] codec_view bind(meta::any_ref host) const noexcept {
+    codec_view view{owner_, ops_, std::move(host)};
+    return view.valid() ? std::move(view) : codec_view{};
+  }
 
   [[nodiscard]] type_id type() const noexcept;
   [[nodiscard]] bool can_write() const noexcept;
@@ -361,6 +345,10 @@ public:
   [[nodiscard]] bool can_make_value() const noexcept;
   /** @brief 返回解码该类型前需要满足的外部条件。 */
   [[nodiscard]] decode_requirement requirement() const noexcept;
+
+private:
+  meta::type owner_{};
+  const codec_ops* ops_{};
 };
 
 /** @brief 把运行期 C++ 值转换为序列化中间值。 */
@@ -376,6 +364,25 @@ public:
 template <typename T> [[nodiscard]] codec_capability codec_of();
 
 } // namespace caors::serialization
+
+namespace caors::meta {
+/** @brief 将旧类型查询转发到依赖序列化上下文的流式 Codec。 */
+template <> struct type_capability_traits<serialization::codec_capability> {
+  using result_type = serialization::codec_capability;
+  static result_type get(const type& owner) noexcept { return serialization::find_codec(owner); }
+  static const serialization::codec_ops* get_raw(const type& owner) noexcept {
+    return owner.get_raw_ops<serialization::codec_ops>();
+  }
+  static bool has(const type& owner) noexcept { return get(owner).valid(); }
+};
+template <> struct capability_view_traits<serialization::codec_capability> {
+  using result_type = serialization::codec_view;
+  static constexpr bool supported = true;
+  static result_type bind(any_ref host) {
+    return serialization::find_codec(host.get_type()).bind(host);
+  }
+};
+} // namespace caors::meta
 
 namespace caors::serialization::detail {
 

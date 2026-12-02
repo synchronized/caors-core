@@ -274,7 +274,8 @@ int main(int argc, char** argv) {
       registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
       reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
       object || reflected.create_owned(caors::meta::construction_source::factory) ||
-      factory_owned || constructor_owned || codec || codec_view || reflected_object ||
+      factory_owned || constructor_owned || codec || codec.can_make_value() || codec.can_read() ||
+      codec.can_write() || codec_view || codec_view.make_value({}) || reflected_object ||
       created_owner || enum_value || schema || schema.raw() != nullptr || proxy_capability ||
       proxy_facade || typed_proxy || typed_proxy.proxy_value() != 0 || proxy_view || sequence ||
       set || associative || *key_iterator || (*map_iterator).first || key_iterator != set.end() ||
