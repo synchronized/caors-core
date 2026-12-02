@@ -63,12 +63,12 @@ type_kind type::kind() const noexcept {
   return data != nullptr ? data->semantics().kind : type_kind::value;
 }
 
-scalar_kind type::scalar() const noexcept {
-  const auto* ops = get_raw_ops<meta::scalar_ops>();
-  return ops != nullptr ? ops->kind : scalar_kind::none;
+cap::scalar_kind type::scalar() const noexcept {
+  const auto* binding = detail::selected_binding<cap::scalar>(*this);
+  return binding ? binding->ops.kind : cap::scalar_kind::none;
 }
 
-bool type::is_scalar() const noexcept { return scalar() != scalar_kind::none; }
+bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
 
 wrapper_semantics type::wrapper() const noexcept {
   const detail::type_record* data = detail::type_access::data_of(*this);

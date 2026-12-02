@@ -25,7 +25,8 @@ unexpected<plan_error> at_field(plan_error reason, std::string_view name) {
 }
 
 template <typename T, auto Convert>
-result<core::value, plan_error> read_scalar(const meta::scalar_ops* ops, const meta::any_ref& input,
+result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
+                                            const meta::any_ref& input,
                                             const execution_options& options) {
   T value{};
   if (!ops || !(ops->*Convert) || !(ops->*Convert)(input.data(), value))
@@ -38,35 +39,36 @@ result<core::value, plan_error> read_scalar(const meta::scalar_ops* ops, const m
 }
 
 template <typename T>
-result<core::value, plan_error> read_exact(const meta::scalar_ops*, const meta::any_ref& input,
+result<core::value, plan_error> read_exact(const meta::cap::scalar_ops*, const meta::any_ref& input,
                                            const execution_options&) {
   return core::value{*static_cast<const T*>(input.data())};
 }
 
-detail::scalar_reader scalar_strategy(const meta::type& type, const meta::scalar_ops* ops) {
+detail::scalar_reader scalar_strategy(const meta::type& type, const meta::cap::scalar_ops* ops) {
   if (!ops && type.id() == runtime_type_of<base::guid>())
     return &read_exact<base::guid>;
   if (!ops || !ops->valid() || ops->string_borrows_input)
     return nullptr;
-  using enum meta::scalar_kind;
+  using enum meta::cap::scalar_kind;
   switch (ops->kind) {
   case boolean:
-    return ops->to_bool ? &read_scalar<bool, &meta::scalar_ops::to_bool> : nullptr;
+    return ops->to_bool ? &read_scalar<bool, &meta::cap::scalar_ops::to_bool> : nullptr;
   case signed_integer:
     return ops->size <= sizeof(std::int64_t) && ops->to_i64
-               ? &read_scalar<std::int64_t, &meta::scalar_ops::to_i64>
+               ? &read_scalar<std::int64_t, &meta::cap::scalar_ops::to_i64>
                : nullptr;
   case unsigned_integer:
     return ops->size <= sizeof(std::uint64_t) && ops->to_u64
-               ? &read_scalar<std::uint64_t, &meta::scalar_ops::to_u64>
+               ? &read_scalar<std::uint64_t, &meta::cap::scalar_ops::to_u64>
                : nullptr;
   case character:
   case string:
-    return ops->to_string ? &read_scalar<std::string_view, &meta::scalar_ops::to_string> : nullptr;
+    return ops->to_string ? &read_scalar<std::string_view, &meta::cap::scalar_ops::to_string>
+                          : nullptr;
   case floating_point:
     if (ops->holds<float>())
-      return ops->to_f32 ? &read_scalar<float, &meta::scalar_ops::to_f32> : nullptr;
-    return ops->to_f64 ? &read_scalar<double, &meta::scalar_ops::to_f64> : nullptr;
+      return ops->to_f32 ? &read_scalar<float, &meta::cap::scalar_ops::to_f32> : nullptr;
+    return ops->to_f64 ? &read_scalar<double, &meta::cap::scalar_ops::to_f64> : nullptr;
   case none:
     return nullptr;
   }
@@ -77,14 +79,15 @@ bool key_strategy(const meta::type& key) {
   if (const auto* e = meta::detail::selected_binding<meta::cap::enumeration>(key);
       e && !e->data.entries.empty())
     return true;
-  const auto* scalar = key.get_raw_ops<meta::scalar_ops>();
+  const auto* scalar = meta::detail::selected_binding<meta::cap::scalar>(key);
   if (!scalar && key.id() == runtime_type_of<base::guid>())
     return true;
-  if (!scalar || scalar->string_borrows_input)
+  if (!scalar || scalar->ops.string_borrows_input)
     return false;
-  using enum meta::scalar_kind;
-  return scalar->kind == boolean || scalar->kind == signed_integer ||
-         scalar->kind == unsigned_integer || scalar->kind == string || scalar->kind == character;
+  using enum meta::cap::scalar_kind;
+  return scalar->ops.kind == boolean || scalar->ops.kind == signed_integer ||
+         scalar->ops.kind == unsigned_integer || scalar->ops.kind == string ||
+         scalar->ops.kind == character;
 }
 
 class plan_compiler {
@@ -118,8 +121,8 @@ public:
     const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
     if (schema && (!variant || policy || construction))
       return failure(errc::invalid_type);
-    const auto* scalar_ops = type.get_raw_ops<meta::scalar_ops>();
-    const auto scalar = scalar_strategy(type, scalar_ops);
+    const auto* scalar_binding = meta::detail::selected_binding<meta::cap::scalar>(type);
+    const auto scalar = scalar_strategy(type, scalar_binding ? &scalar_binding->ops : nullptr);
     const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
     const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
     const auto* map = meta::detail::selected_binding<meta::cap::map>(type);
@@ -171,7 +174,7 @@ public:
         return failure(errc::invalid_type);
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = scalar;
-      plans_.nodes[index].scalar_ops = scalar_ops;
+      plans_.nodes[index].scalar_binding = scalar_binding;
       return index;
     }
     if (!policy && !construction && rep_binding) {
@@ -435,7 +438,7 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     return core::value{e->name.view()};
   }
   if (node.scalar)
-    return node.scalar(node.scalar_ops, source, budget);
+    return node.scalar(node.scalar_binding ? &node.scalar_binding->ops : nullptr, source, budget);
   if (node.keyed) {
     const auto count = node.keyed->size(source.data());
     if (count && depth >= budget.max_depth)

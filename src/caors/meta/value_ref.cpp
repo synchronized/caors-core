@@ -259,8 +259,8 @@ result<key_step> key_step::copy(const any_ref& key) {
       return unexpected{error{registration_errc::unsupported}};
     return key_step{std::shared_ptr<const any>{saved, &saved->value}};
   }
-  const auto* scalar = key.get_type().get_raw_ops<cap::scalar_ops>();
-  if (scalar && scalar->string_borrows_input)
+  const auto* scalar = detail::selected_binding<cap::scalar>(key.get_type());
+  if (scalar && scalar->ops.string_borrows_input)
     return unexpected{error{registration_errc::unsupported}};
   auto copy = any::copy_from_raw(key.get_type(), key.data());
   if (!copy)

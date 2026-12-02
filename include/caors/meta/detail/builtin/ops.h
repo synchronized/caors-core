@@ -5,7 +5,6 @@
 #define CAORS_META_DETAIL_BUILTIN_OPS_H_
 
 #include "caors/base/type_id.h"
-#include "caors/meta/type_ops.h"
 
 #include <type_traits>
 #include <variant>
@@ -27,9 +26,8 @@ template <typename T> [[nodiscard]] type_id static_type_id() noexcept {
 }
 
 /** @brief 类型的内置互斥运行期函数表。 */
-using builtin_ops = std::variant<std::monostate, const meta::scalar_ops*, const wrapper_storage*,
-                                 const sequence_storage*, const keyed_storage*, const pair_storage*,
-                                 const tuple_storage*>;
+using builtin_ops = std::variant<std::monostate, const wrapper_storage*, const sequence_storage*,
+                                 const keyed_storage*, const pair_storage*, const tuple_storage*>;
 
 } // namespace detail
 

@@ -6,6 +6,7 @@
 
 #include "caors/meta/argument.h"
 #include "caors/meta/cap/enumeration.h"
+#include "caors/meta/cap/scalar.h"
 #include "caors/meta/capability.h"
 #include "caors/meta/capability_facade.h"
 #include "caors/meta/constructor.h"
@@ -23,7 +24,6 @@
 #include "caors/meta/registry.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/type_creation.h"
-#include "caors/meta/type_ops.h"
 #include "caors/meta/type_semantics.h"
 #include "caors/meta/value.h"
 #include "caors/meta/value_ops.h"

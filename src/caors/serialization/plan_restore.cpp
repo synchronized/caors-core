@@ -27,12 +27,12 @@ bool can_construct(const meta::type& type) {
 }
 
 bool scalar_writable(const plan_node& node) {
-  const auto* ops = node.scalar_ops;
+  const auto* ops = node.scalar_binding ? &node.scalar_binding->ops : nullptr;
   if (!ops && node.native.id() == runtime_type_of<base::guid>())
     return true;
   if (!ops || ops->string_borrows_input)
     return false;
-  using enum meta::scalar_kind;
+  using enum meta::cap::scalar_kind;
   switch (ops->kind) {
   case boolean:
     return ops->from_bool != nullptr;
@@ -208,10 +208,10 @@ error assign_enumeration(const meta::cap::capability_binding<meta::cap::enumerat
 error scalar_value(const plan_node& node, const core::value& input, void* dest,
                    const execution_options& options) {
   const auto id = node.native.id();
-  if (!node.scalar_ops)
+  if (!node.scalar_binding)
     return exact<base::guid>(input, dest);
-  const auto& ops = *node.scalar_ops;
-  using enum meta::scalar_kind;
+  const auto& ops = node.scalar_binding->ops;
+  using enum meta::cap::scalar_kind;
   switch (ops.kind) {
   case floating_point: {
     auto assign = [&]<typename T>() -> error {

@@ -102,7 +102,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/capability_traits.h`：capability key、traits 和类型/实例能力查询扩展点。
 - `caors/meta/static_capability.h`：按 C++ 类型聚合静态能力的模块化扩展点。
 - `caors/meta/capability_facade.h`：类型级 capability facade 基类，以及 factory/constructor facade。
-- `caors/meta/type_ops.h`：内建 ops 聚合头；更细粒度可以包含 `caors/meta/ops/*.h`。
+- `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
 - `caors/meta/value_ops.h`：值布局、生命周期、factory 和 constructor 的底层 ops 结构体。
 - `caors/meta/value.h`：`meta::value`、`meta::any`、`meta::any_ref`、运行期容器 view 和
   `meta::variant` 聚合头。

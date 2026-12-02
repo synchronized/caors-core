@@ -9,12 +9,11 @@
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/binding.h"
+#include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/capability.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
-#include "caors/meta/ops/scalar_ops.h"
-#include "caors/meta/type_ops.h"
 #include "caors/meta/value_ops.h"
 
 #include <cstddef>
@@ -98,7 +97,7 @@ public:
   [[nodiscard]] type parent() const noexcept;
   [[nodiscard]] type_kind kind() const noexcept;
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
-  [[nodiscard]] scalar_kind scalar() const noexcept;
+  [[nodiscard]] cap::scalar_kind scalar() const noexcept;
   [[nodiscard]] bool is_scalar() const noexcept;
   [[nodiscard]] wrapper_semantics wrapper() const noexcept;
   [[nodiscard]] bool indirect() const noexcept;
@@ -185,10 +184,7 @@ public:
    */
   template <typename Ops> [[nodiscard]] const Ops* get_raw_ops() const noexcept {
     using ops_type = std::remove_cv_t<std::remove_reference_t<Ops>>;
-    if constexpr (std::is_same_v<ops_type, scalar_ops>) {
-      const auto* binding = detail::selected_binding<cap::scalar>(*this);
-      return binding ? &binding->ops : nullptr;
-    } else if constexpr (std::is_same_v<ops_type, value_storage_ops>) {
+    if constexpr (std::is_same_v<ops_type, value_storage_ops>) {
       return static_cast<const ops_type*>(
           detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
     } else {

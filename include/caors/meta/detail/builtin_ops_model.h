@@ -41,8 +41,6 @@ template <typename T> [[nodiscard]] builtin_ops builtin_ops_of() {
   } else if constexpr (cap::wrapper_traits<type>::is_wrapper &&
                        !cap::optional_traits<type>::enabled) {
     return wrapper_storage_of<type>();
-  } else if constexpr (cap::scalar_traits<type>::enabled) {
-    return &cap::detail::intrinsic_binding<cap::scalar, cap::scalar_traits<type>>().ops;
   } else {
     return std::monostate{};
   }

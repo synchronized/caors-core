@@ -30,7 +30,8 @@ struct plan_field {
   bool constructor_argument = false;
 };
 
-using scalar_reader = result<core::value, plan_error> (*)(const meta::scalar_ops*, const meta::any_ref&,
+using scalar_reader = result<core::value, plan_error> (*)(const meta::cap::scalar_ops*,
+                                                          const meta::any_ref&,
                                                           const execution_options&);
 
 enum class plan_nullability { unknown, never_null, may_be_null };
@@ -59,7 +60,7 @@ struct plan_node {
   meta::type native;
   base::guid guid{};
   scalar_reader scalar = nullptr;
-  const meta::scalar_ops* scalar_ops = nullptr;
+  const meta::cap::capability_binding<meta::cap::scalar>* scalar_binding = nullptr;
   const meta::cap::capability_binding<meta::cap::sequence>* sequence = nullptr;
   const meta::detail::sequence_storage* sequence_storage = nullptr;
   const meta::cap::sequence_identity_ops* sequence_identity = nullptr;

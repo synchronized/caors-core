@@ -20,7 +20,6 @@ struct field_runtime_schema {
   meta::type declared_type{};
   meta::type value_type{};
   const serialization::codec_ops* codec_operations = nullptr;
-  const meta::scalar_ops* scalar_operations = nullptr;
   bool uses_direct_value = false;
   bool uses_inline_indirect_value = false;
 
@@ -59,17 +58,13 @@ serialized_field_name(const serialization::field_schema& data) noexcept;
                                               serialization::format_features features);
 [[nodiscard]] error validate_field_for_reader(const serialization::field_schema& field,
                                               serialization::format_features features);
-[[nodiscard]] bool try_write_scalar_value(writer& writer, const any& data);
-[[nodiscard]] bool try_write_scalar_value(writer& writer, const any_ref& data);
 [[nodiscard]] bool try_write_scalar_value(writer& writer, const any_ref& data,
-                                          const meta::scalar_ops* ops);
-[[nodiscard]] variant_result make_scalar_value(const any_ref& data);
-[[nodiscard]] variant_result make_scalar_value(const any_ref& data, const meta::scalar_ops* ops);
-[[nodiscard]] error read_scalar_value(reader& reader, const any_ref& target,
-                                      const serialization::context& context);
+                                          const meta::cap::scalar_ops& ops);
+[[nodiscard]] variant_result make_scalar_value(const any_ref& data,
+                                               const meta::cap::scalar_ops& ops);
 [[nodiscard]] error read_scalar_value(reader& reader, const any_ref& target,
                                       const serialization::context& context,
-                                      const meta::scalar_ops* ops);
+                                      const meta::cap::scalar_ops& ops);
 [[nodiscard]] any_ref get_field_ref(const field_runtime_schema& field_schema, const void* object);
 [[nodiscard]] any_ref get_field_ref(const field_runtime_schema& field_schema, void* object);
 [[nodiscard]] variant_result make_serialized_value(const any& data);

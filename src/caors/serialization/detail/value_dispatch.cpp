@@ -148,11 +148,6 @@ private:
   return field != nullptr ? field->codec_operations : type.get_raw_ops<serialization::codec_ops>();
 }
 
-[[nodiscard]] const meta::scalar_ops* cached_scalar_ops(const field_runtime_schema* field,
-                                                        const meta::type& type) noexcept {
-  return field != nullptr ? field->scalar_operations : type.get_raw_ops<meta::scalar_ops>();
-}
-
 [[nodiscard]] variant_result
 make_value_or_object_serialized_value(const any_ref& value, const serialization::context& context,
                                       const field_runtime_schema* field) {
@@ -167,18 +162,19 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
     return make_value_with_codec_ops(codec, context, value);
   }
 
-  const meta::scalar_ops* scalar = cached_scalar_ops(field, type);
-  if (scalar != nullptr) {
-    return make_scalar_value(value, scalar);
-  }
+  const meta::type nested_type = meta::find(context.effective_type_context(), type.id());
+  const meta::type& scalar_type = nested_type ? nested_type : type;
+  const meta::detail::layer_call_guard scalar_guard{scalar_type};
+  if (!scalar_guard)
+    return caors::unexpected{caors::error{errc::unsupported}};
+  if (const auto* scalar = meta::detail::selected_binding<meta::cap::scalar>(scalar_type))
+    return make_scalar_value(value, scalar->ops);
 
-  const type_id value_type = type.id();
-  const meta::type nested_type = meta::find(context.effective_type_context(), value_type);
   if (serialization::contains(nested_type)) {
     return to_serialization_value(context, nested_type, value.data());
   }
 
-  return make_scalar_value(value);
+  return caors::unexpected{caors::error{errc::unsupported}};
 }
 
 [[nodiscard]] error write_value_or_object_serialized_value(writer& writer, const any_ref& value,
@@ -195,22 +191,19 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
     return write_with_codec_ops(codec, context, writer, value);
   }
 
-  const meta::scalar_ops* scalar = cached_scalar_ops(field, type);
-  if (scalar != nullptr) {
-    return try_write_scalar_value(writer, value, scalar) ? error{} : error{errc::unsupported};
-  }
+  const meta::type nested_type = meta::find(context.effective_type_context(), type.id());
+  const meta::type& scalar_type = nested_type ? nested_type : type;
+  const meta::detail::layer_call_guard scalar_guard{scalar_type};
+  if (!scalar_guard)
+    return error{errc::unsupported};
+  if (const auto* scalar = meta::detail::selected_binding<meta::cap::scalar>(scalar_type))
+    return try_write_scalar_value(writer, value, scalar->ops) ? error{} : error{errc::unsupported};
 
-  const type_id value_type = type.id();
-  const meta::type nested_type = meta::find(context.effective_type_context(), value_type);
   if (serialization::contains(nested_type)) {
     return serialize(context, nested_type, value.data(), writer);
   }
 
-  if (!try_write_scalar_value(writer, value)) {
-    return {errc::unsupported};
-  }
-
-  return {};
+  return {errc::unsupported};
 }
 
 [[nodiscard]] error read_value_or_object_serialized_value(reader& reader, const any_ref& target,
@@ -227,18 +220,19 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
     return read_with_codec_ops(codec, context, reader, target);
   }
 
-  const meta::scalar_ops* scalar = cached_scalar_ops(field, type);
-  if (scalar != nullptr) {
-    return read_scalar_value(reader, target, context, scalar);
-  }
+  const meta::type nested_type = meta::find(context.effective_type_context(), type.id());
+  const meta::type& scalar_type = nested_type ? nested_type : type;
+  const meta::detail::layer_call_guard scalar_guard{scalar_type};
+  if (!scalar_guard)
+    return error{errc::unsupported};
+  if (const auto* scalar = meta::detail::selected_binding<meta::cap::scalar>(scalar_type))
+    return read_scalar_value(reader, target, context, scalar->ops);
 
-  const type_id target_type = type.id();
-  const meta::type nested_type = meta::find(context.effective_type_context(), target_type);
   if (serialization::contains(nested_type)) {
     return deserialize(context, nested_type, target.mutable_data(), reader);
   }
 
-  return read_scalar_value(reader, target, context);
+  return {errc::unsupported};
 }
 
 } // namespace
@@ -261,8 +255,6 @@ field_runtime_schema compile_field_schema(const meta::type& owner_type,
   result.value_type = result.property.get_value_type();
   result.codec_operations =
       result.declared_type ? result.declared_type.get_raw_ops<serialization::codec_ops>() : nullptr;
-  result.scalar_operations =
-      result.declared_type ? result.declared_type.get_raw_ops<meta::scalar_ops>() : nullptr;
 
   const meta::type_kind kind = result.property.kind();
   result.uses_inline_indirect_value =

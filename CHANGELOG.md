@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 标量查询统一使用 `meta::cap::scalar`。原先读取标量 raw ops 的调用方可通过 facade 查询分类、通过绑定视图读写规范值。[反射参考](docs/reference/meta.md)
+
 - 反射代码通过 `meta::make_pair_view(ref)` 与 `meta::make_tuple_view(ref)` 访问元素。使用旧 pair、tuple facade 或公开操作表的调用方需迁移并重编译。[值视图](docs/reference/meta-values.md)
 
 - 使用传统序列化读写 pair、tuple 字段或元素时，须在对应注册表为具体类型选择 codec。登记 `serialization::positional_codec()` 可继续读写历史数组数据。[登记示例](docs/reference/serialization.md)
