@@ -366,9 +366,12 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
   }
 
   case meta::type_kind::variant: {
-    meta::variant_view variant = value.get_capability<meta::variant_capability>();
-    return variant.valid() ? make_variant_value(variant, context)
-                           : caors::unexpected{caors::error{errc::unsupported}};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return caors::unexpected{caors::error{errc::unsupported}};
+    auto variant = value.capability<meta::cap::variant>();
+    return variant ? make_variant_value(*variant, context)
+                   : caors::unexpected{caors::error{errc::unsupported}};
   }
   }
 
@@ -441,9 +444,11 @@ error write_serialized_value(writer& writer, const any_ref& value,
   }
 
   case meta::type_kind::variant: {
-    meta::variant_view variant = value.get_capability<meta::variant_capability>();
-    return variant.valid() ? write_variant_value(writer, variant, context)
-                           : error{errc::unsupported};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return error{errc::unsupported};
+    auto variant = value.capability<meta::cap::variant>();
+    return variant ? write_variant_value(writer, *variant, context) : error{errc::unsupported};
   }
   }
 
@@ -500,9 +505,7 @@ error read_serialized_value(reader& reader, const any_ref& target,
                : error{errc::unsupported};
 
   case meta::type_kind::variant:
-    return target.get_capability<meta::variant_capability>().valid()
-               ? read_variant_value(reader, target, context)
-               : error{errc::unsupported};
+    return read_variant_value(reader, target, context);
   }
 
   return {errc::unsupported};

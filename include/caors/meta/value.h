@@ -17,6 +17,5 @@
 #include "caors/meta/value/value.h"
 #include "caors/meta/value/value_path.h"
 #include "caors/meta/value/variant.h"
-#include "caors/meta/value/variant_view.h"
 
 #endif

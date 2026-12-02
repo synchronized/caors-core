@@ -131,34 +131,38 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   CHECK(value.get_type().name() == "std.variant<int,caors.string,float>");
 
   variant_holder instance{std::variant<int, caors::string, float>{7}};
-  caors::meta::variant_view variant =
-      value.get_ref(caors::meta::view(instance)).get_capability<caors::meta::variant_capability>();
+  namespace cap = caors::meta::cap;
+  auto host = value.get_ref(caors::meta::view(instance));
+  auto facade = host.get_type().capability<cap::variant>();
+  auto variant = facade.bind<cap::access::read_write>(host).value();
   REQUIRE(variant.valid());
-  CHECK(variant.writable());
-  CHECK(variant.size() == 3);
+  CHECK(variant.is_mutable());
+  CHECK(facade.alternative_count() == 3);
 
   REQUIRE(variant.index().has_value());
   CHECK(*variant.index() == 0);
-  REQUIRE(variant.get_alternative_type(0).has_value());
-  REQUIRE(variant.get_alternative_type(1).has_value());
-  REQUIRE(variant.get_alternative_type(2).has_value());
-  CHECK(variant.get_alternative_type(0)->id() == registered_type_id("int"));
-  CHECK(variant.get_alternative_type(1)->id() == registered_type_id("caors.string"));
-  CHECK(variant.get_alternative_type(2)->id() == registered_type_id("float"));
-  CHECK(variant.get_alternative_type(1)->name() == "caors.string");
-  CHECK(variant.get_value_type().id() == registered_type_id("int"));
+  REQUIRE(facade.alternative_type(0));
+  REQUIRE(facade.alternative_type(1));
+  REQUIRE(facade.alternative_type(2));
+  CHECK(facade.alternative_type(0).id() == registered_type_id("int"));
+  CHECK(facade.alternative_type(1).id() == registered_type_id("caors.string"));
+  CHECK(facade.alternative_type(2).id() == registered_type_id("float"));
+  CHECK(facade.alternative_type(1).name() == "caors.string");
+  CHECK(variant.value().get_type().id() == registered_type_id("int"));
 
-  caors::any_ref active = variant.value_ref();
+  caors::any_ref active = variant.value().try_borrow();
   REQUIRE(active.valid());
   CHECK(active.try_set(9));
   CHECK(std::get<int>(instance.value) == 9);
 
-  REQUIRE(variant.emplace(1));
+  auto candidate = caors::any::default_construct(facade.alternative_type(1));
+  REQUIRE(candidate);
+  REQUIRE(variant.emplace(1, std::move(candidate)));
   REQUIRE(variant.index().has_value());
   CHECK(*variant.index() == 1);
-  CHECK(variant.get_value_type().name() == "caors.string");
+  CHECK(variant.value().get_type().name() == "caors.string");
 
-  active = variant.value_ref();
+  active = variant.value().try_borrow();
   REQUIRE(active.valid());
   CHECK(active.try_set(caors::string{"nine"}));
   CHECK(std::get<caors::string>(instance.value) == "nine");

@@ -12,14 +12,12 @@
 #include "caors/meta/detail/builtin/pair_ops_model.h"
 #include "caors/meta/detail/builtin/sequence_storage_model.h"
 #include "caors/meta/detail/builtin/tuple_ops_model.h"
-#include "caors/meta/detail/builtin/variant_ops_model.h"
 
 #include "caors/meta/cap/map/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/set/traits.h"
 #include "caors/meta/cap/tuple/traits.h"
-#include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/cap/wrapper/traits.h"
 
 #include <type_traits>
@@ -40,8 +38,6 @@ template <typename T> [[nodiscard]] builtin_ops builtin_ops_of() {
     return pair_ops_ptr_of<type>();
   } else if constexpr (cap::tuple_traits<type>::is_tuple) {
     return tuple_ops_ptr_of<type>();
-  } else if constexpr (cap::variant_traits<type>::is_variant) {
-    return variant_ops_ptr_of<type>();
   } else if constexpr (cap::wrapper_traits<type>::is_wrapper) {
     return indirect_ops_ptr_of<type>();
   } else if constexpr (std::is_enum_v<type>) {

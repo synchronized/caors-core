@@ -19,7 +19,6 @@ struct indirect_ops;
 struct enum_ops;
 struct pair_ops;
 struct tuple_ops;
-struct variant_ops;
 
 } // namespace caors::meta
 
@@ -33,7 +32,6 @@ class indirect_view;
 class enum_view;
 class pair_view;
 class tuple_view;
-class variant_view;
 
 } // namespace caors::meta
 

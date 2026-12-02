@@ -7,7 +7,6 @@
 #include "caors/meta/value/indirect_view.h"
 #include "caors/meta/value/pair_view.h"
 #include "caors/meta/value/tuple_view.h"
-#include "caors/meta/value/variant_view.h"
 
 namespace caors::meta {
 
@@ -19,9 +18,6 @@ namespace caors::meta {
 
 /** @brief 从运行期引用创建 tuple-like 视图。 */
 [[nodiscard]] CAORS_API tuple_view make_tuple_view(any_ref source) noexcept;
-
-/** @brief 从运行期引用创建 variant-like 视图。 */
-[[nodiscard]] CAORS_API variant_view make_variant_view(any_ref source) noexcept;
 
 } // namespace caors::meta
 

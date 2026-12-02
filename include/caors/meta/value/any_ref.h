@@ -179,7 +179,6 @@ private:
   friend class indirect_view;
   friend class pair_view;
   friend class tuple_view;
-  friend class variant_view;
 
   [[nodiscard]] static any_ref from_erased(meta::type type, const void* data,
                                            bool writable) noexcept;

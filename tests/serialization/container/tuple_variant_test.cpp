@@ -5,6 +5,7 @@
 
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
+#include <memory>
 
 using namespace caors::tests::serialization;
 
@@ -172,4 +173,31 @@ TEST_CASE("serialization - roundtrips std variant fields", "[serialization]") {
   REQUIRE(entry->value.as_array().size() == 2);
   CHECK(entry->value.as_array()[0].as_u64() == 1U);
   CHECK(entry->value.as_array()[1].as_string() == "seven");
+}
+
+namespace {
+struct repeated_variant_actor {
+  std::variant<int, int, std::unique_ptr<int>> entry{std::in_place_index<0>, 3};
+};
+} // namespace
+
+TEST_CASE("只移动宿主按重复候选的下标解码，载荷失败保留原分支", "[serialization]") {
+  require_serializable_property_type<repeated_variant_actor>(
+      "caors.test.serialization.repeated_variant_actor", "entry", &repeated_variant_actor::entry);
+  repeated_variant_actor actor;
+  REQUIRE(caors::read_json_from(actor, R"({"entry":[1,"bad"]})").failed());
+  REQUIRE(actor.entry.index() == 0);
+  CHECK(std::get<0>(actor.entry) == 3);
+  REQUIRE(caors::read_json_from(actor, R"({"entry":[1,11]})").succeeded());
+  REQUIRE(actor.entry.index() == 1);
+  CHECK(std::get<1>(actor.entry) == 11);
+  auto json = caors::serialization::to_text(actor);
+  REQUIRE(json);
+  CHECK(*json == R"({"entry":[1,11]})");
+  auto dom = caors::to_value(actor);
+  REQUIRE(dom);
+  repeated_variant_actor decoded;
+  REQUIRE(caors::read_value_from(decoded, *dom).succeeded());
+  REQUIRE(decoded.entry.index() == 1);
+  CHECK(std::get<1>(decoded.entry) == 11);
 }

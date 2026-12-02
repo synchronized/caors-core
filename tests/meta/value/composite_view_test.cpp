@@ -4,6 +4,7 @@
 // 原测试文件：value_view_creates_pair_views_for_registered_pair_values_test.cpp
 
 #include "caors/meta/cap/sequence.h"
+#include "caors/meta/cap/variant.h"
 #include "meta_value_test_common.h"
 
 using namespace caors::tests::meta_value;
@@ -120,24 +121,28 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
   caors::any_ref reference = caors::any_ref::from(value);
   REQUIRE(reference.valid());
 
-  caors::meta::variant_view variant = reference.get_capability<caors::meta::variant_capability>();
+  namespace cap = caors::meta::cap;
+  auto facade = reference.get_type().capability<cap::variant>();
+  auto variant = facade.bind<cap::access::read_write>(reference).value();
   REQUIRE(variant.valid());
-  CHECK(variant.writable());
-  CHECK(variant.size() == 2);
+  CHECK(variant.is_mutable());
+  CHECK(facade.alternative_count() == 2);
   REQUIRE(variant.index().has_value());
   CHECK(*variant.index() == 0);
-  REQUIRE(variant.get_alternative_type(1).has_value());
-  CHECK(variant.get_alternative_type(1)->id() == caors::any::from(caors::string{}).get_type().id());
+  REQUIRE(facade.alternative_type(1));
+  CHECK(facade.alternative_type(1).id() == caors::any::from(caors::string{}).get_type().id());
 
-  caors::any_ref active = variant.value_ref();
+  caors::any_ref active = variant.value().try_borrow();
   REQUIRE(active.valid());
   CHECK(active.try_set(7));
   CHECK(std::get<int>(value) == 7);
 
-  REQUIRE(variant.emplace(1));
-  CHECK(variant.get_value_type().id() == caors::any::from(caors::string{}).get_type().id());
-  CHECK(variant.get_value_type().name() == "caors.string");
-  active = variant.value_ref();
+  auto candidate = caors::any::default_construct(facade.alternative_type(1));
+  REQUIRE(candidate);
+  REQUIRE(variant.emplace(1, std::move(candidate)));
+  CHECK(variant.value().get_type().id() == caors::any::from(caors::string{}).get_type().id());
+  CHECK(variant.value().get_type().name() == "caors.string");
+  active = variant.value().try_borrow();
   REQUIRE(active.valid());
   CHECK(active.try_set(caors::string{"seven"}));
   CHECK(std::get<caors::string>(value) == "seven");

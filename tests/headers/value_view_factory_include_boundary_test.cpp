@@ -9,10 +9,8 @@ TEST_CASE("headers - meta value view factory exposes runtime view types", "[head
   caors::meta::indirect_view indirect{};
   caors::meta::pair_view pair{};
   caors::meta::tuple_view tuple{};
-  caors::meta::variant_view variant{};
 
   CHECK_FALSE(indirect.valid());
   CHECK_FALSE(pair.valid());
   CHECK_FALSE(tuple.valid());
-  CHECK_FALSE(variant.valid());
 }

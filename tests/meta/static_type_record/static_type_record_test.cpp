@@ -5,6 +5,7 @@
 #include "caors/meta/cap/map.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
+#include "caors/meta/cap/variant.h"
 #include "caors/meta/cap/wrapper/std.h"
 #include "caors/meta/query.h"
 
@@ -205,17 +206,13 @@ TEST_CASE("meta static type data - pair tuple and variant capabilities describe 
   CHECK(*static_cast<const std::string*>(tuple_ops->elements[1].element(&tuple)) == "one");
 
   using variant_type = std::variant<int, std::string>;
-  const auto* variant_ops = ops_of<caors::meta::variant_ops, variant_type>();
-  REQUIRE(variant_ops != nullptr);
-  REQUIRE(variant_ops->alternatives.size() == 2);
-  REQUIRE(variant_ops->alternatives[0].get_value_type != nullptr);
-  REQUIRE(variant_ops->alternatives[1].get_value_type != nullptr);
-  CHECK(variant_ops->alternatives[0].get_value_type().id() == type_id_of<int>());
-  CHECK(variant_ops->alternatives[1].get_value_type().id() == type_id_of<std::string>());
-
+  auto facade = caors::meta::resolve<variant_type>().capability<caors::meta::cap::variant>();
+  REQUIRE(facade);
+  REQUIRE(facade.alternative_count() == 2);
+  CHECK(facade.alternative_type(0).id() == type_id_of<int>());
+  CHECK(facade.alternative_type(1).id() == type_id_of<std::string>());
   variant_type variant{std::string{"text"}};
-  CHECK(variant_ops->index(&variant) == 1);
-  REQUIRE(variant_ops->alternatives[1].alternative(&variant) != nullptr);
-  CHECK(*static_cast<const std::string*>(variant_ops->alternatives[1].alternative(&variant)) ==
-        "text");
+  auto active = facade.bind(caors::meta::any_ref::from(variant)).value();
+  CHECK(active.index() == 1);
+  CHECK(active.value().try_borrow_const().data() == &std::get<1>(variant));
 }

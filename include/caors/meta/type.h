@@ -36,7 +36,6 @@ struct enum_ops;
 struct indirect_ops;
 struct pair_ops;
 struct tuple_ops;
-struct variant_ops;
 
 [[nodiscard]] CAORS_API registry& get_registry() noexcept;
 [[nodiscard]] CAORS_API context& default_context() noexcept;
@@ -192,8 +191,7 @@ public:
                          std::is_same_v<ops_type, enum_ops> ||
                          std::is_same_v<ops_type, indirect_ops> ||
                          std::is_same_v<ops_type, pair_ops> ||
-                         std::is_same_v<ops_type, tuple_ops> ||
-                         std::is_same_v<ops_type, variant_ops>) {
+                         std::is_same_v<ops_type, tuple_ops>) {
       return static_cast<const ops_type*>(
           detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
     } else {

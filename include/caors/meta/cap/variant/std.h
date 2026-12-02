@@ -4,12 +4,12 @@
 #ifndef CAORS_META_CAP_VARIANT_STD_H_
 #define CAORS_META_CAP_VARIANT_STD_H_
 
-#include "caors/memory/resource.h"
 #include "caors/meta/cap/variant/traits.h"
 
 #include <cstddef>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 namespace caors::meta::cap {
@@ -55,50 +55,6 @@ template <typename... Types> struct variant_traits<std::variant<Types...>> {
       return nullptr;
     } else {
       return std::get_if<Index>(&value);
-    }
-  }
-
-  template <std::size_t Index> [[nodiscard]] static bool emplace(std::variant<Types...>& value) {
-    using raw_alternative_type = std::variant_alternative_t<Index, std::variant<Types...>>;
-    if constexpr (std::is_default_constructible_v<raw_alternative_type>) {
-      value.template emplace<Index>();
-      return true;
-    } else {
-      (void)value;
-      return false;
-    }
-  }
-
-  template <std::size_t Index>
-  [[nodiscard]] static bool emplace(std::variant<Types...>& value,
-                                    memory::memory_resource* resource) {
-    using raw_alternative_type = std::variant_alternative_t<Index, std::variant<Types...>>;
-    if constexpr (std::is_default_constructible_v<raw_alternative_type>) {
-      if constexpr (std::uses_allocator_v<raw_alternative_type,
-                                          memory::allocator<raw_alternative_type>>) {
-        if (resource == nullptr) {
-          value.template emplace<Index>();
-        } else {
-          value.template emplace<Index>(memory::allocator<raw_alternative_type>{resource});
-        }
-      } else {
-        (void)resource;
-        value.template emplace<Index>();
-      }
-      return true;
-    } else if constexpr (std::uses_allocator_v<raw_alternative_type,
-                                               memory::allocator<raw_alternative_type>>) {
-      if (resource != nullptr) {
-        value.template emplace<Index>(memory::allocator<raw_alternative_type>{resource});
-        return true;
-      } else {
-        (void)value;
-        return false;
-      }
-    } else {
-      (void)value;
-      (void)resource;
-      return false;
     }
   }
 };

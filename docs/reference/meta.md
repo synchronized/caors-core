@@ -567,9 +567,8 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 `meta/detail/builtin_ops_model.h` 作为内置 ops 聚合入口，只负责引入
 `meta/detail/builtin/*.h` 并选择当前类型的内置 ops；`builtin/enum_ops_model.h`、
 `builtin/indirect_ops_model.h`、
-`builtin/pair_ops_model.h`、`builtin/tuple_ops_model.h` 和
-`builtin/variant_ops_model.h` 分别负责对应能力的具名 static 回调和 `*_ops_model<T>`
-生成。Map 和 Set 的绑定由各自的 `cap/map/model.h` 和 `cap/set/model.h` 生成。
+`builtin/pair_ops_model.h` 和 `builtin/tuple_ops_model.h` 分别负责对应能力的具名 static 回调和 `*_ops_model<T>`
+生成。Map、Set、Variant 的绑定由各自的 `cap/map/model.h`、`cap/set/model.h` 和 `cap/variant/model.h` 生成。
 `meta/detail/parent_cast_ops.h` 只保留类型层级 parent cast 能力；`meta/type_semantics.h`
 只保留类型语义判断 helper。
 
@@ -594,9 +593,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
   或临时初始化表达式里。局部遍历适配可以使用短 lambda，但对外保存到 `*_ops` 的函数指针应来自
   明确命名的 model 回调。
 - 静态类型节点的内置 ops 同样遵循这套规则：`enum_ops_model<T>`、`indirect_ops_model<T>`、
-  `pair_ops_model<T>`、
-  `tuple_ops_model<T>` 和 `variant_ops_model<T>` 负责生成内置访问函数表；tuple 和 variant 会再用
-  按索引展开的 element / alternative model 生成每个元素或候选类型的函数表。
+  `pair_ops_model<T>` 和 `tuple_ops_model<T>` 负责生成内置访问函数表。Tuple 按索引展开每个元素的访问函数。
 - `*_data` 保留给注册表 extension、配置数据或纯元数据结构，不用于命名一组运行期分发函数。
 - `*_ops` 不是 C++ ABI 层面的虚函数表，不依赖继承；它只是 CAORS 内部统一的函数表命名。
 - `capability_info` 保存 capability 的进程内 key、可选稳定名称、可选稳定 GUID 和版本号。`capability_key`
@@ -615,7 +612,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 - `meta::indirect_ops`：裸指针或 wrapper 的内部值访问、持值检测、重置和确保持值函数。
 - `meta::enum_ops`：枚举类型和整数之间的转换函数。
-- `pair_ops` / `tuple_ops` / `variant_ops`：容器、二元组、tuple-like 和 variant-like 的运行期访问函数。
+- `pair_ops` / `tuple_ops`：二元组和 tuple-like 的运行期访问函数。
 
 模块静态能力通过 `meta::capabilities::module_static_capability_list<Module, T>` 声明。
 `meta::capabilities::static_capability_modules<T>` 是模块 tag 聚合入口，默认包含 object、serialization

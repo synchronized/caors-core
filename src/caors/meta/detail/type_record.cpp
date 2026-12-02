@@ -554,7 +554,6 @@ const void* type_record::find_static_capability(capability_key key) const noexce
   CAORS_FIND_BUILTIN_OPS(keyed_storage)
   CAORS_FIND_BUILTIN_OPS(pair_ops)
   CAORS_FIND_BUILTIN_OPS(tuple_ops)
-  CAORS_FIND_BUILTIN_OPS(variant_ops)
 
 #undef CAORS_FIND_BUILTIN_OPS
 

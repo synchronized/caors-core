@@ -158,14 +158,15 @@ make_associative_value(const meta::cap::map_view<meta::cap::access::read_only>& 
   return variant::array(std::move(elements));
 }
 
-[[nodiscard]] variant_result make_variant_value(const meta::variant_view& view,
-                                                const serialization::context& context) {
+[[nodiscard]] variant_result
+make_variant_value(const meta::cap::variant_view<meta::cap::access::read_only>& view,
+                   const serialization::context& context) {
   const std::optional<std::size_t> active = view.index();
   if (!view.valid() || !active.has_value()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }
 
-  any_ref value = view.value_ref();
+  any_ref value = view.alternative(*active).try_borrow_const();
   if (!value.valid()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }

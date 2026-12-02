@@ -421,116 +421,73 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   return read_tuple_into_view(reader, target.get_capability<meta::tuple_capability>(), context);
 }
 
-[[nodiscard]] error read_variant_into_view(reader& reader, const meta::variant_view& view,
-                                           const serialization::context& context) {
-  if (!view.valid() || !view.writable()) {
-    return {errc::invalid_field};
-  }
-
-  std::size_t size = 0;
-  error status = reader.begin_array(size);
-  if (status) {
-    return status;
-  }
-
-  if (size != 2) {
-    return {errc::invalid_argument};
-  }
-
-  status = reader.begin_element(0);
-  if (status) {
-    return status;
-  }
-
-  std::size_t active = 0;
-  status = read_size_value(reader, active);
-  if (status) {
-    return status;
-  }
-
-  if (active >= view.size()) {
-    return {errc::invalid_argument};
-  }
-
-  status = reader.end_element();
-  if (status) {
-    return status;
-  }
-
-  status = reader.begin_element(1);
-  if (status) {
-    return status;
-  }
-
-  serialization::context nested_context{};
-  if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
-    return nested_status;
-  }
-
-  if (view.emplace(active, context.effective_result_resource())) {
-    any_ref value = view.value_ref();
-    if (!value.valid() || !value.writable()) {
-      return {errc::invalid_field};
-    }
-
-    status = read_serialized_value(reader, value, nested_context);
-    if (status) {
-      return status;
-    }
-  } else {
-    const std::optional<meta::type> alternative_type = view.get_alternative_type(active);
-    if (!alternative_type.has_value()) {
-      return {errc::invalid_argument};
-    }
-
-    any decoded =
-        construct_value(*alternative_type, context, construction_site::variant_alternative, active);
-    if (!decoded.valid()) {
-      return {errc::invalid_type};
-    }
-
-    status = read_serialized_value(reader, decoded.ref(), nested_context);
-    if (status) {
-      return status;
-    }
-
-    if (!view.set_value(active, decoded)) {
-      return {errc::invalid_field};
-    }
-  }
-
-  status = reader.end_element();
-  if (status) {
-    return status;
-  }
-
-  return reader.end_array();
-}
-
 [[nodiscard]] error read_variant_value(reader& reader, const any_ref& target,
                                        const serialization::context& context) {
-  if (target.assignable()) {
-    any decoded = target.to_any();
-    if (!decoded.valid()) {
-      decoded = default_construct_for(target, context);
-    }
+  const auto host_type = target.get_type();
+  const meta::detail::layer_call_guard guard{host_type};
+  if (!guard)
+    return errc::unsupported;
+  const auto facade = host_type.capability<meta::cap::variant>();
+  if (!facade)
+    return errc::unsupported;
+  auto view = facade.bind<meta::cap::access::read_write>(target);
+  if (!view)
+    return errc::invalid_field;
 
-    if (decoded.valid()) {
-      error status = read_variant_into_view(
-          reader, decoded.get_capability<meta::variant_capability>(), context);
-      if (status) {
-        return status;
-      }
+  std::size_t count = 0;
+  if (auto status = reader.begin_array(count))
+    return status;
+  if (count != 2)
+    return errc::invalid_argument;
+  if (auto status = reader.begin_element(0))
+    return status;
+  std::size_t index = 0;
+  if (auto status = read_size_value(reader, index))
+    return status;
+  const auto alternative = facade.alternative_type(index);
+  if (!alternative)
+    return errc::invalid_argument;
+  if (auto status = reader.end_element())
+    return status;
+  if (auto status = reader.begin_element(1))
+    return status;
+  serialization::context nested{};
+  if (auto status = context.enter_nested_value(nested))
+    return status;
 
-      if (!target.try_set(decoded)) {
-        return {errc::invalid_field};
-      }
+  auto read_payload = [&](any_ref destination) -> error {
+    if (auto status = read_serialized_value(reader, destination, nested))
+      return status;
+    if (auto status = reader.end_element())
+      return status;
+    return reader.end_array();
+  };
 
-      return {};
-    }
+  // 同一分支从已有值开始，以保留输入省略的字段，并支持没有默认构造函数的候选。
+  if (view->index() == index) {
+    auto location = view->alternative(index);
+    auto current = location.try_borrow();
+    if (!current)
+      return errc::invalid_field;
+    if (!location.readable() || !location.writable())
+      return read_payload(current);
+    auto copy = location.read(context.effective_result_resource());
+    if (!copy)
+      return errc::invalid_field;
+    if (auto status = read_payload(copy->ref()))
+      return status;
+    return location.set(std::move(*copy)) ? error{} : error{errc::invalid_field};
   }
 
-  return read_variant_into_view(reader, target.get_capability<meta::variant_capability>(), context);
+  if (!meta::detail::selected_binding<meta::cap::variant>(host_type)->ops.emplace)
+    return errc::unsupported;
+  auto candidate =
+      construct_value(alternative, context, construction_site::variant_alternative, index);
+  if (!alternative.same_context_type(candidate.get_type()))
+    return errc::invalid_type;
+  if (auto status = read_payload(candidate.ref()))
+    return status;
+  return view->emplace(index, std::move(candidate)) ? error{} : error{errc::invalid_field};
 }
 
 } // namespace caors::serialization::detail

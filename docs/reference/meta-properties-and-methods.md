@@ -130,7 +130,7 @@ caors::registration::type_<actor>("game.actor")
 - `meta::cap::tuple_traits<T>` tuple-like 类型：`meta::type_kind::tuple`，元素类型由 `tuple_view::get_element_type(index)` 查询。
   内置 `std::tuple<Ts...>` 会生成 `std.tuple<Ts...>` 类型名。
 - `meta::cap::variant_traits<T>` variant-like 类型：`meta::type_kind::variant`，候选类型由
-  `variant_view::get_alternative_type(index)` 查询，当前值类型由 `variant_view::get_value_type()` 查询。
+  `cap::variant_facade::alternative_type(index)` 查询，当前分支下标由绑定视图的 `index()` 查询。
   内置 `std::variant<Ts...>` 会生成 `std.variant<Ts...>` 类型名。
 
 `inline_value` 只表示运行期可以通过属性 view 访问内部 `T`，不表示序列化层拥有对象图身份信息。
@@ -399,13 +399,15 @@ struct tuple_traits<my_tuple<Ts...>> {
 内置适配已覆盖 `std::tuple<Ts...>`。tuple 默认按数组 `[v0, v1, ...]` 序列化；反序列化时数组长度必须等于 tuple 元素数量。
 
 variant-like 类型识别通过 `meta::cap::variant_traits<T>` 扩展。traits 用于描述候选类型、生成类型名，并给
-`variant_view` 和序列化层提供当前候选访问与切换入口：
+`cap::variant_view` 和序列化层提供当前候选访问与切换入口：
 
 ```cpp
 namespace caors::meta::cap {
 
 template <typename... Ts>
 struct variant_traits<my_variant<Ts...>> {
+  using value_type = my_variant<Ts...>;
+  static constexpr bool enabled = true;
   static constexpr bool is_variant = true;
   static constexpr std::size_t size = sizeof...(Ts);
 
@@ -422,14 +424,14 @@ struct variant_traits<my_variant<Ts...>> {
   static alternative_type<Index>* mutable_alternative(my_variant<Ts...>& value) noexcept;
 
   template <std::size_t Index>
-  static bool emplace(my_variant<Ts...>& value);
+  static bool install(my_variant<Ts...>& value, alternative_type<Index>& candidate);
 };
 
 }
 ```
 
 内置适配已覆盖 `std::variant<Ts...>`。variant 默认按 tagged union 数组 `[index, value]` 序列化；
-反序列化时数组长度必须等于 2，`index` 必须落在候选类型范围内。切换到某个候选类型时，候选类型需要支持默认构造。
+反序列化时数组长度必须等于 2，`index` 必须落在候选类型范围内。切换分支时，读取器通过构造上下文或默认构造创建候选，完整解码后再安装。
 
 `meta::cap::wrapper_semantics` 当前含义：
 
@@ -714,16 +716,10 @@ Map 和 Set 默认绑定只读视图。两者均提供 `size()`、`contains(key)
 - `element_ref(index)`：获取指定元素的 `any_ref`。只读视图返回只读引用；可写视图在 traits 支持时返回可写引用。
 - `set_element(index, value)`：用同类型 `any` 写入指定元素。只有可写视图允许修改。
 
-`variant_view` 当前提供：
-
-- `valid()` / `writable()`：判断视图有效性和是否允许修改。
-- `size()`：查询候选类型数量。
-- `index()`：查询当前候选下标；如果底层 variant 处于无值状态则返回空。
-- `get_alternative_type(index)`：查询指定候选类型信息。
-- `get_value_type()`：查询当前候选值类型信息。
-- `value_ref()`：获取当前候选值的 `any_ref`。只读视图返回只读引用；可写视图在 traits 支持时返回可写引用。
-- `emplace(index)`：切换当前候选。只有可写视图允许修改，目标候选需要支持默认构造。
-- `set_value(value)`：用同类型 `any` 写入当前候选值。只有可写视图允许修改。
+通过 `type.capability<cap::variant>()` 获取 facade，用 `alternative_count()` 和
+`alternative_type(i)` 查询候选。绑定实例后，`index()` 返回当前下标，`value()` 返回该分支的位置。
+可写视图用 `emplace(i, std::move(candidate))` 安装同一注册代、类型匹配的候选。
+位置和借用在切换分支后的有效性见[分支值](meta.md#分支值)。
 
 `indirect_view` 当前提供：
 
@@ -809,7 +805,7 @@ auto reflected = caors::meta::find("game.actor");
 
 - `any`：运行期 C++ 类型值拷贝。
 - `any_ref`：运行期 C++ 类型非拥有引用。
-- `cap::sequence_view` / `cap::set_view` / `cap::map_view` / `pair_view` / `tuple_view` / `variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
+- `cap::sequence_view` / `cap::set_view` / `cap::map_view` / `pair_view` / `tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
 - 属性声明类型的布局、值操作、类型语义和固定运行期能力集合通过 `meta::type` 提供。
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
 - `registration::type_<T>("name")`：推荐的跨模块链式注册入口，属性和方法通过 `.meta()` 段写入。

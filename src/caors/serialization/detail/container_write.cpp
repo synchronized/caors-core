@@ -217,8 +217,10 @@ write_associative_value(writer& output,
   return writer.end_array();
 }
 
-[[nodiscard]] error write_variant_value(writer& writer, const meta::variant_view& view,
-                                        const serialization::context& context) {
+[[nodiscard]] error
+write_variant_value(writer& writer,
+                    const meta::cap::variant_view<meta::cap::access::read_only>& view,
+                    const serialization::context& context) {
   const std::optional<std::size_t> active = view.index();
   if (!view.valid() || !active.has_value()) {
     return {errc::unsupported};
@@ -249,7 +251,7 @@ write_associative_value(writer& output,
     return status;
   }
 
-  any_ref value = view.value_ref();
+  any_ref value = view.alternative(*active).try_borrow_const();
   if (!value.valid()) {
     return {errc::unsupported};
   }

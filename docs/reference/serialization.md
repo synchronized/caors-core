@@ -1033,7 +1033,7 @@ DOM reader 同时接受 `variant::dictionary` 和 pair 数组形态。普通 `st
 `[first, second]`，读入时数组长度必须等于 2，长度不匹配会返回失败。
 普通 `std::tuple<Ts...>` 字段会写成 `[v0, v1, ...]`，读入时数组长度必须等于 tuple 元素数量。
 普通 `std::variant<Ts...>` 字段会写成 `[index, value]`，`index` 是当前候选下标；读入时数组长度必须等于 2，
-`index` 必须在候选范围内。目标对象已经处于相同候选时会更新已有值；切换到其他候选时，该候选类型需要支持默认构造。
+`index` 必须在候选范围内。目标对象处于同一分支时更新已有值。切换分支时，读取器通过构造上下文或默认构造创建候选，成功读取载荷和数组结尾后才安装候选。
 
 外部类型可以通过特化 `serialization::codec_traits<T>` 把某个类型作为原子值处理。编译期已知 `T`
 时可直接使用 `serialization::codec_of<T>()`；运行期已持有 `meta::type` 时可使用

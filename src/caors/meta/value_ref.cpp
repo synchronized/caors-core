@@ -140,7 +140,8 @@ struct variant_address {
   const cap::variant_ops* ops;
   std::size_t index;
   any_ref current() const {
-    if (!host.valid() || ops->index(host.data()) != index)
+    const detail::layer_call_guard guard{host.get_type()};
+    if (!guard || !host.valid() || ops->index(host.data()) != index)
       return {};
     if (host.writable() && ops->mutable_value) {
       if (auto* value = ops->mutable_value(host.mutable_data(), index))
@@ -361,7 +362,8 @@ basic_value_ref<Mutable>::bound_optional(any_ref host,
 template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_variant(
     any_ref host, const cap::capability_binding<cap::variant>* binding, std::size_t index) {
-  if (!binding || !host.valid() || index >= binding->data.count)
+  const detail::layer_call_guard guard{host.get_type()};
+  if (!guard || !binding || !host.valid() || index >= binding->data.count)
     return {};
   auto element = binding->data.alternative_type(host.get_type(), index);
   if (!element || detail::type_access::registry_of(element) !=

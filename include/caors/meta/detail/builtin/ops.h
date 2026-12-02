@@ -27,7 +27,7 @@ template <typename T> [[nodiscard]] type_id static_type_id() noexcept {
 using builtin_ops =
     std::variant<std::monostate, const meta::scalar_ops*, const meta::enum_ops*,
                  const meta::indirect_ops*, const sequence_storage*, const keyed_storage*,
-                 const meta::pair_ops*, const meta::tuple_ops*, const meta::variant_ops*>;
+                 const meta::pair_ops*, const meta::tuple_ops*>;
 
 } // namespace detail
 

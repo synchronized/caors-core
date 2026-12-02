@@ -14,6 +14,7 @@
 - 冻结计划可采集、构造和恢复向量、定长数组、唯一键映射和集合；固定长度和元素结构在写入前预检，容器恢复保留目标分配器，映射与集合按目标等价关系拒绝冲突键。[序列化参考](docs/reference/serialization.md#从原生记录采集不可变值)
 
 - Map 和 Set 改用 `cap::map`、`cap::set`。标准容器保留范围 for，Map 条目可用结构化绑定分别读取键和值。使用旧视图、迭代器和 raw ops 的调用方需迁移并重编译。[反射容器视图](docs/reference/meta-properties-and-methods.md)
+- Variant 的候选查询和分支切换统一使用 `cap::variant`。使用旧视图或 raw ops 的调用方需迁移并重编译。传统序列化保留 `[index, value]` 格式。[分支值](docs/reference/meta.md#分支值)
 
 - 顺序容器统一通过 `type.capability<meta::cap::sequence>()` 和 `ref.capability<meta::cap::sequence>()` 查询。原先使用 `meta::sequence_view` 或 `meta::sequence_capability` 的调用方需迁移并重编译。新增按下标重新定位的序列元素位置，冻结注册代中的元素借用保留本代类型，支持只读 span。[Meta 值位置](docs/reference/meta-values.md#定位与修改冻结注册代中的值)
 

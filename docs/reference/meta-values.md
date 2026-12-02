@@ -52,11 +52,12 @@ meta value 提供细粒度头和完整聚合头。细粒度头不再依赖 `any.
 | `caors/meta/value/any.h` | `caors::meta::any`、`caors::meta::owned_value`、`caors::any`、`caors::owned_value` | 需要拥有式运行期 C++ 值或高级构造所有权句柄。 |
 | `caors/meta/value/any_ref.h` | `caors::meta::any_ref`、`caors::any_ref` | 需要引用外部 C++ 对象或反射属性。 |
 | `caors/meta/argument.h` | `caors::meta::argument`、`caors::argument`、`meta::arg()`、`meta::move_arg()` | 需要调用反射方法，尤其是需要表达 `T&&` 参数时。 |
-| `caors/meta/value/view_factory.h` | 间接值、pair、tuple 和 variant 的显式 `make_*_view()` 工厂 | 高级代码或内部适配层需要显式创建具体 view。 |
+| `caors/meta/value/view_factory.h` | 间接值、pair 和 tuple 的显式 `make_*_view()` 工厂 | 高级代码或内部适配层需要显式创建具体 view。 |
 | `caors/meta/capability_facade.h` | 类型级 capability facade 基类 | 用 `type_capability_base<Ops>` 或 `type_capability_base<Ops, View>` 定义类型级能力。 |
 | `caors/meta/capability_bind.h` | capability 绑定和实例 view helper | 用 `capability_view_base<Ops>`、`capability_bind_traits` 和自动 traits 减少实例 view 样板代码。 |
 | `caors/meta/value/capabilities.h` | 类型级 `*_capability` facade 和实例绑定适配 | 需要从 `meta::type` 查询能力，或通过 `any_ref::get_capability<Capability>()` 获取绑定后的 view。 |
 | `caors/meta/cap/map.h`、`caors/meta/cap/set.h` | `cap::map_view`、`cap::set_view` | 按键查找、同步访问或遍历只读键值。 |
+| `caors/meta/cap/variant.h` | `cap::variant`、`cap::variant_view` | 查询候选类型，访问当前分支或在可写宿主中安装候选。 |
 | `caors/meta/value/variant.h` | `caors::meta::variant`、`caors::variant` | 需要序列化 DOM 或数据中间表示。 |
 | `caors/meta/value.h` | meta value 完整公共入口 | 应用层或示例代码需要完整运行期值能力。 |
 
@@ -233,7 +234,7 @@ caors::meta::owned_value value =
 - `cap::map_view`：访问 key/value 关联容器。
 - `pair_view`：访问 pair-like 类型。
 - `tuple_view`：访问 tuple-like 类型。
-- `variant_view`：访问 variant-like 类型。
+- `cap::variant_view`：访问 variant-like 类型。
 
 推荐通过 `any` / `any_ref` 的统一能力入口创建运行期视图：
 
