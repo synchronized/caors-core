@@ -156,12 +156,12 @@ result<detail::format_plan, schema_error> detail::compile_format(const plan_set_
     const auto& n = data.nodes[source];
     direct_io = direct_io && n.supports_config();
     schema_node shape;
-    if (n.codec && n.codec->data.schema) {
-      import_codec(*n.codec->data.schema, target, nodes);
+    if (n.codec && n.codec.schema()) {
+      import_codec(*n.codec.schema(), target, nodes);
       continue;
     }
     if (n.codec)
-      shape = schema_opaque{n.codec->data.nullable};
+      shape = schema_opaque{n.codec.nullable()};
     else if (n.owner) {
       schema_tagged branches;
       for (const auto& c : n.candidates)

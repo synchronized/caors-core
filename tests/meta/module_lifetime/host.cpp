@@ -3,6 +3,7 @@
 
 #include "caors/meta/error.h"
 #include "caors/platform/shared_library.h"
+#include "caors/serialization/plan_set.h"
 
 #include "caors/memory/tracking.h"
 #include "caors/meta/cap/associative.h"
@@ -116,6 +117,13 @@ int main(int argc, char** argv) {
   }
   auto second_type = registry.find_type("caors.test.plugin.second");
   auto second_owned = caors::any::default_construct(second_type);
+  auto logical_view = second_owned.ref().capability<caors::serialization::cap::codec>();
+  caors::serialization::logical::value_writer output{};
+  if (!logical_view || logical_view->write(output.events()))
+    return fail("插件逻辑 Codec 写出失败");
+  auto logical_value = output.finish();
+  if (!logical_value || *logical_value != caors::core::value{std::int64_t{24}})
+    return fail("插件逻辑 Codec 写出了错误的值");
   auto second_codec = caors::serialization::find_codec(second_type);
   auto second_codec_view = second_codec.bind(second_owned.ref());
   caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
@@ -130,12 +138,16 @@ int main(int argc, char** argv) {
   second_value = {};
   second_codec_view = {};
   second_codec = {};
-  second_owned.reset();
+
   second_type = {};
   std::weak_ptr<const void> second_owner = second->binary;
   if (registry.detach_layer(*second->layer)) {
     return fail("第二个插件分离或关闭失败");
   }
+  if (*logical_view || !logical_view->write(output.events()))
+    return fail("已分离插件的逻辑 Codec 仍可调用");
+  *logical_view = {};
+  second_owned.reset();
   second->layer.reset();
   second->binary.reset();
   if (!second_owner.expired() || result_tracking.statistics().bytes_in_use != 0 ||

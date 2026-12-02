@@ -10,9 +10,6 @@
 
 namespace caors::serialization {
 
-/** @brief 查找指定元类型的序列化 schema 视图，不复制 schema 数据。 */
-[[nodiscard]] CAORS_API schema_view find_schema(meta::type type) noexcept;
-
 /** @brief 判断指定元类型是否挂载了序列化 schema。 */
 [[nodiscard]] CAORS_API bool contains(meta::type type);
 

@@ -70,8 +70,7 @@ variant_result to_serialization_value(const serialization::context& context, con
     return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
-  const serialization::schema_view schema_view =
-      type.get_capability<serialization::schema_capability>();
+  const serialization::schema_view schema_view = serialization::find_schema(type);
   const serialization::type_schema* schema = schema_view.raw();
   if (schema == nullptr) {
     return caors::unexpected{caors::error{errc::missing_type}};

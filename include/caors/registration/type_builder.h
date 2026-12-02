@@ -144,23 +144,22 @@ public:
       return status_;
     }
 
-    memory::memory_resource* registration_resource = pending_.resource();
-    status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
-    if (!status_) {
-      committed_type_ = registry_->template find_type<value_type>();
-      if (serialization_enabled_) {
-        status_ = serialization::prepare_type_schema(committed_type_, serialization_schema_);
-        if (status_) {
-          return status_;
-        }
-
-        status_ = meta::detail::register_owned_capability(
-            *registry_, committed_type_.id(),
-            meta::capability_key_of<serialization::schema_capability>(),
-            meta::detail::make_owned_capability<serialization::type_schema>(serialization_schema_,
-                                                                            registration_resource));
-      }
+    if (serialization_enabled_) {
+      status_ = pending_.annotations().template emplace<serialization::type_schema>(
+          std::move(serialization_schema_));
+      if (status_)
+        return status_;
+      status_ = registry_->commit_type(
+          std::move(pending_), typeid(value_type),
+          [](const meta::type& owner, meta::metadata_set& annotations) {
+            return serialization::prepare_type_schema(
+                owner, *annotations.find_mutable<serialization::type_schema>());
+          });
+    } else {
+      status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
     }
+    if (!status_)
+      committed_type_ = registry_->template find_type<value_type>();
     return status_;
   }
 
@@ -294,6 +293,14 @@ private:
   template <typename Capability> type_builder& register_capability(const Capability* capability) {
     using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
     status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), capability);
+    return *this;
+  }
+
+  /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
+  template <typename C>
+  type_builder& register_capability(meta::cap::capability_binding<C> binding) {
+    if (!status_)
+      status_ = pending_.add_binding(std::move(binding));
     return *this;
   }
 

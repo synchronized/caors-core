@@ -261,17 +261,20 @@ private:
 };
 } // namespace
 
-result<core::value, plan_error>
-capture_codec(const meta::cap::capability_binding<cap::codec>& codec, const meta::any_ref& source,
-              std::size_t depth, execution_options& options) {
+result<core::value, plan_error> capture_codec(const cap::codec_facade& codec,
+                                              const meta::any_ref& source, std::size_t depth,
+                                              execution_options& options) {
   auto limits = format_limits(options);
   // 根已在调用方计入节点预算。
   ++limits.max_nodes;
   value_output out{options, depth};
-  auto status = codec.ops.write(out, source.data());
-  auto value = out.finish(status, codec.data.nullable);
-  if (value && codec.data.schema) {
-    auto checked = codec.data.schema->validate(*value, limits);
+  auto view = codec.bind(source);
+  if (!view)
+    return unexpected{plan_error{view.error()}};
+  auto status = view->write(out);
+  auto value = out.finish(status, codec.nullable());
+  if (value && codec.schema()) {
+    auto checked = codec.schema()->validate(*value, limits);
     if (!checked)
       return unexpected{plan_error{checked.error().cause}};
   }

@@ -7,8 +7,11 @@
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/type_capability_base.h"
+#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/constructor_access.h"
 #include "caors/serialization/data_schema.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/logical_io.h"
 
 namespace caors::serialization::cap {
@@ -29,17 +32,44 @@ struct codec_data {
 };
 
 class codec_facade;
+template <meta::cap::access A> class codec_view;
 /** @brief 由 Serialization 定义、通过 Meta Registry 安装的逻辑读写协议。 */
 struct codec {
   using ops_type = codec_ops;
   using data_type = codec_data;
   using facade_type = codec_facade;
+  template <meta::cap::access A> using view_type = codec_view<A>;
   static bool validate(const meta::cap::capability_binding<codec>& b) noexcept {
     return b.data.owner && (b.ops.write || b.ops.construct || b.ops.restore_into);
   }
   /** @brief 为 T 装配 Codec 的静态回调，可直接传给类型构建器的 capability()。 */
   template <typename T, typename Codec>
   [[nodiscard]] static meta::cap::capability_binding<codec> of();
+};
+
+/** @brief 借用实例执行逻辑 Codec。宿主须活过调用，恢复只对可写借用开放。 */
+template <meta::cap::access A>
+class codec_view final : public meta::cap::type_capability_view_base<codec, A> {
+  using base = meta::cap::type_capability_view_base<codec, A>;
+  friend class meta::cap::type_capability_base<codec>;
+  using base::base;
+
+public:
+  codec_view() = default;
+  [[nodiscard]] error write(logical::writer& out) const {
+    meta::detail::layer_call_guard guard{this->get_type()};
+    if (!guard || !this->valid() || !this->binding_->ops.write)
+      return errc::unsupported;
+    return this->binding_->ops.write(out, this->data());
+  }
+  [[nodiscard]] error restore_into(logical::reader_node input) const
+    requires(A == meta::cap::access::read_write)
+  {
+    meta::detail::layer_call_guard guard{this->get_type()};
+    if (!guard || !this->valid() || !this->binding_->ops.restore_into)
+      return errc::unsupported;
+    return this->binding_->ops.restore_into(input, this->host_.mutable_data());
+  }
 };
 
 /** @brief 借用注册代中的绑定，查询本类型提供的 Codec 操作。 */
@@ -54,6 +84,19 @@ public:
   [[nodiscard]] bool can_construct() const noexcept { return valid() && binding_->ops.construct; }
   [[nodiscard]] bool can_restore_into() const noexcept {
     return valid() && binding_->ops.restore_into;
+  }
+  /** @brief 在指定资源上直接构造宿主值，错误时返回 Codec 的原因。 */
+  [[nodiscard]] result<meta::any> construct(logical::reader_node input,
+                                            memory_resource* resource = nullptr) const {
+    meta::detail::layer_call_guard guard{owner_};
+    if (!guard || !can_construct())
+      return unexpected{error{errc::unsupported}};
+    return binding_->ops.construct(owner_, input, resource);
+  }
+  [[nodiscard]] bool nullable() const noexcept { return valid() && binding_->data.nullable; }
+  /** @brief 返回借用的逻辑契约。未配置时返回空指针。 */
+  [[nodiscard]] const data_schema* schema() const noexcept {
+    return valid() && binding_->data.schema ? &*binding_->data.schema : nullptr;
   }
 };
 

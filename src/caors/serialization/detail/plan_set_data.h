@@ -46,7 +46,7 @@ struct plan_owned_candidate {
 };
 
 struct plan_node {
-  const meta::cap::capability_binding<cap::codec>* codec{};
+  cap::codec_facade codec{};
   const meta::cap::owned_object_ops* owner = nullptr;
   base::vector<plan_owned_candidate> candidates;
   meta::cap::representation_facade representation;
@@ -76,7 +76,7 @@ struct plan_node {
   }
   bool is_scalar() const noexcept { return scalar_binding || scalar; }
   bool complete_value() const noexcept {
-    return (codec && codec->ops.construct) || owner || is_scalar() || enumeration || sequence ||
+    return (codec && codec.can_construct()) || owner || is_scalar() || enumeration || sequence ||
            keyed || optional || variant || reference || representation;
   }
   base::vector<plan_field> fields{};
@@ -88,13 +88,12 @@ struct plan_node {
 // 可写借用优先使用 Codec 的就地操作；只有构造入口时经属性 setter 安装完整候选。
 inline bool constructs_for_setter(const plan_node& child, const meta::property_binding& field) {
   return field.can_set() && (child.representation ||
-                             (child.codec && child.codec->ops.construct &&
-                              (!field.can_borrow_mutable() || !child.codec->ops.restore_into)));
+                             (child.codec && child.codec.can_construct() &&
+                              (!field.can_borrow_mutable() || !child.codec.can_restore_into())));
 }
 
-result<core::value, plan_error> capture_codec(const meta::cap::capability_binding<cap::codec>&,
-                                              const meta::any_ref&, std::size_t depth,
-                                              execution_options&);
+result<core::value, plan_error> capture_codec(const cap::codec_facade&, const meta::any_ref&,
+                                              std::size_t depth, execution_options&);
 result<void, plan_error> check_codec_input(const core::value&, const execution_options&,
                                            std::size_t depth, std::size_t& remaining);
 

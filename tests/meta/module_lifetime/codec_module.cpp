@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/registration.h"
+#include "caors/serialization/cap/codec.h"
 #include "caors/serialization/codec.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/types.h"
@@ -15,6 +16,13 @@ struct second_plugin_type {
   int value = 24;
 };
 
+struct logical_codec {
+  static caors::error write(caors::serialization::logical::writer& out,
+                            const second_plugin_type& item) {
+    return out.write_i64(item.value);
+  }
+};
+
 caors::serialization::variant_result make_value(const caors::serialization::context& context,
                                                 const caors::meta::any_ref& source) {
   const auto* value = source.try_get<second_plugin_type>();
@@ -26,7 +34,7 @@ caors::serialization::variant_result make_value(const caors::serialization::cont
                            context.effective_result_resource()));
 }
 
-const caors::serialization::codec_ops codec{nullptr, nullptr, nullptr, nullptr, &make_value};
+const caors::serialization::codec_ops legacy_ops{nullptr, nullptr, nullptr, nullptr, &make_value};
 
 } // namespace
 
@@ -35,7 +43,8 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft, module_obse
   return !caors::registration::type_<second_plugin_type>(context, "caors.test.plugin.second")
               .meta()
               .property("value", &second_plugin_type::value)
-              .capability(codec)
+              .capability(caors::serialization::cap::codec::of<second_plugin_type, logical_codec>())
+              .capability(legacy_ops)
               .serialization()
               .field("value")
               .commit();

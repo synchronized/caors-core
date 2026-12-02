@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/config.h"
 #include "caors/meta/error.h"
 #include "detail/registry_state.h"
 
 #include "caors/meta/detail/pending_type_record.h"
+#include "caors/meta/detail/type_access.h"
 #include "caors/meta/registry.h"
 
 #include <mutex>
@@ -145,6 +147,44 @@ namespace {
   return changed ? error{} : error{registration_errc::duplicate_id};
 }
 
+[[nodiscard]] error insert_type(detail::registry_state& state,
+                                memory::unique_ptr<detail::type_record> record, type_id* stored_id,
+                                const std::type_info* cpp_type = nullptr) {
+  const type_id id = record->id();
+  auto [position, inserted] = state.types.try_emplace(id.value(), std::move(record));
+  if (!inserted) {
+    return {registration_errc::duplicate_id};
+  }
+
+  detail::type_record* stored = position->second.get();
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    if (stored->name())
+      state.names.emplace(stored->name(), stored);
+    if (stored->guid())
+      state.guids.emplace(stored->guid().value, stored);
+    if (cpp_type)
+      state.cpp_types.emplace(std::type_index{*cpp_type}, stored);
+#if CAORS_HAS_EXCEPTIONS
+  } catch (...) {
+    // 索引节点可能分别分配，完整发布前必须同时撤销已写入的索引与记录。
+    if (stored->guid())
+      state.guids.erase(stored->guid().value);
+    if (stored->name())
+      state.names.erase(stored->name());
+    state.types.erase(position);
+    throw;
+  }
+#endif
+
+  if (stored_id != nullptr) {
+    *stored_id = id;
+  }
+
+  return {};
+}
+
 [[nodiscard]] error store_new_type(detail::registry_state& state, detail::type_record&& incoming,
                                    type_id* stored_id = nullptr, bool dependencies_valid = false) {
   if (!incoming.valid() || !incoming.id()) {
@@ -181,27 +221,9 @@ namespace {
 
   incoming.rebind_resource(state.resource);
 
-  const type_id id = incoming.id();
-  auto [position, inserted] = state.types.try_emplace(
-      id.value(), memory::make_unique<detail::type_record>(state.resource, std::move(incoming)));
-  if (!inserted) {
-    return {registration_errc::duplicate_id};
-  }
-
-  detail::type_record* stored = position->second.get();
-  if (stored->name()) {
-    state.names.emplace(stored->name(), stored);
-  }
-
-  if (stored->guid()) {
-    state.guids.emplace(stored->guid().value, stored);
-  }
-
-  if (stored_id != nullptr) {
-    *stored_id = id;
-  }
-
-  return {};
+  return insert_type(state,
+                     memory::make_unique<detail::type_record>(state.resource, std::move(incoming)),
+                     stored_id);
 }
 
 [[nodiscard]] error store_static_type_record(detail::registry_state& state,
@@ -358,6 +380,11 @@ error registry::validate_type(const detail::pending_type_record& pending,
 }
 
 error registry::commit_type(detail::pending_type_record pending, const std::type_info& cpp_type) {
+  return commit_type(std::move(pending), cpp_type, nullptr);
+}
+
+error registry::commit_type(detail::pending_type_record pending, const std::type_info& cpp_type,
+                            error (*prepare)(const type&, metadata_set&)) {
   error status = pending.validate();
   if (status) {
     return status;
@@ -376,27 +403,27 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
                 : registration_errc::missing_type};
   }
 
+  if (prepare) {
+    std::lock_guard lock(state_->mutex);
+    status = validate_pending_type_locked(*state_, candidate, cpp_type, dependencies_valid);
+    if (status)
+      return status;
+  }
+  auto record =
+      memory::make_unique<detail::type_record>(state_->resource, std::move(pending).release());
+  record->rebind_resource(state_->resource);
+  // 字段缓存借用最终记录地址。准备期间可能查询父类型，故在发布锁外完成。
+  if (prepare) {
+    status = prepare(detail::type_access::make(this, record.get(), primary_layer_),
+                     record->annotations());
+    if (status)
+      return status;
+  }
   std::lock_guard lock(state_->mutex);
-  status = validate_pending_type_locked(*state_, candidate, cpp_type, dependencies_valid);
-  if (status) {
+  status = validate_pending_type_locked(*state_, *record, cpp_type, dependencies_valid);
+  if (status)
     return status;
-  }
-
-  const std::type_index cpp_index{cpp_type};
-  const type_id expected_id = candidate.id();
-  status = store_new_type(*state_, std::move(pending).release(), nullptr, dependencies_valid);
-  if (status) {
-    return status;
-  }
-
-  detail::type_record* stored = detail::find_type_record(*state_, expected_id);
-  if (stored == nullptr) {
-    return {registration_errc::invalid_type};
-  }
-
-  state_->cpp_types.emplace(cpp_index, stored);
-
-  return {};
+  return insert_type(*state_, std::move(record), nullptr, &cpp_type);
 }
 
 error registry::ensure_static_type_record(const detail::type_record& fallback) {

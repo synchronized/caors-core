@@ -218,7 +218,7 @@ public:
       if (codec->data.schema &&
           bool(codec->data.schema->validate(core::value{})) != codec->data.nullable)
         return failure(errc::invalid_type);
-      plans_.nodes[index].codec = codec;
+      plans_.nodes[index].codec = type.capability<cap::codec>();
       plans_.nodes[index].nullability = codec->data.nullable ? detail::plan_nullability::may_be_null
                                                              : detail::plan_nullability::never_null;
       return index;
@@ -510,7 +510,7 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
   if (node.codec)
-    return detail::capture_codec(*node.codec, source, depth, budget);
+    return detail::capture_codec(node.codec, source, depth, budget);
   if (node.representation) {
     auto converted = node.representation.to_representation(source, budget.scratch_resource);
     if (!converted)

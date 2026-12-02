@@ -87,8 +87,7 @@ error apply_schema_migration_tree(const serialization::context& context, const m
     return status;
   }
 
-  const serialization::schema_view schema_view =
-      type.get_capability<serialization::schema_capability>();
+  const serialization::schema_view schema_view = serialization::find_schema(type);
   const serialization::type_schema* schema = schema_view.raw();
   if (schema == nullptr || !schema_view.valid()) {
     return {};
@@ -136,8 +135,7 @@ error deserialize(const serialization::context& context, const meta::type& type,
     return {errc::invalid_argument};
   }
 
-  const serialization::schema_view schema_view =
-      type.get_capability<serialization::schema_capability>();
+  const serialization::schema_view schema_view = serialization::find_schema(type);
   const serialization::type_schema* schema = schema_view.raw();
   if (schema == nullptr) {
     return {errc::missing_type};

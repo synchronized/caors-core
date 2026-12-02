@@ -83,6 +83,13 @@ public:
     return *this;
   }
 
+  /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
+  template <typename C> enum_builder& capability(meta::cap::capability_binding<C> binding) {
+    if (!status_)
+      status_ = pending_.add_binding(std::move(binding));
+    return *this;
+  }
+
   /** @brief 挂载由 CAORS 持有的运行期 capability。 */
   template <typename Capability>
     requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)

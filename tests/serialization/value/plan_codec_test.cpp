@@ -107,6 +107,12 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
   auto type = registry.resolve<sample>();
   const auto codec = type.capability<serialization::cap::codec>();
   REQUIRE(codec);
+  sample host{25};
+  auto readonly = meta::any_ref::from(type, &std::as_const(host));
+  REQUIRE(codec.bind(readonly));
+  CHECK_FALSE(codec.bind<meta::cap::access::read_write>(readonly));
+  auto foreign = registry_with_codec<full_codec>();
+  CHECK_FALSE(codec.bind(meta::any_ref::from(foreign.resolve<sample>(), &host)));
   CHECK(codec.can_write());
   CHECK(codec.can_construct());
   CHECK(codec.can_restore_into());

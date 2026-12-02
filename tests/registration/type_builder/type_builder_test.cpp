@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/config.h"
 #include "caors/meta/error.h"
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
 #include "caors/registration.h"
 #include "caors/serialization/error.h"
 
@@ -167,3 +171,39 @@ TEST_CASE("registration - type builder validate reports frozen registry", "[regi
   CHECK(status == caors::meta::registration_errc::frozen);
   CHECK_FALSE(caors::meta::find<registration_frozen_validate_type>(context));
 }
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成功", "[registration]") {
+  using namespace caors;
+  constexpr auto id = guid::literal("370adbad-d465-4b21-b676-3be2568837e0");
+  constexpr auto name = "test.schema.atomic";
+  for (std::size_t attempt = 1;; ++attempt) {
+    tests::failing_resource resource;
+    meta::registry registry{meta::registry_options{.internal_resource = &resource}};
+    meta::context context{registry};
+    auto make = [&] {
+      auto builder = registration::type_<registration_validate_type>(context, name);
+      builder.guid(id)
+          .meta()
+          .property("value", &registration_validate_type::value)
+          .serialization()
+          .field("value");
+      return builder;
+    };
+    auto builder = make();
+    resource.fail_at = resource.allocations + attempt;
+    try {
+      const auto status = builder.commit();
+      REQUIRE_FALSE(status);
+      break;
+    } catch (const std::bad_alloc&) {
+      CHECK_FALSE(registry.find_type(name));
+      CHECK_FALSE(registry.find_type(type_guid{id}));
+      CHECK_FALSE(registry.find_type(typeid(registration_validate_type)));
+      CHECK_FALSE(registry.find_type(runtime_type_of<registration_validate_type>()));
+      REQUIRE_FALSE(make().commit());
+      REQUIRE(registry.find_type(name).metadata().find<serialization::type_schema>());
+    }
+  }
+}
+#endif

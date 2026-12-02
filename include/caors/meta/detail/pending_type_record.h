@@ -4,6 +4,7 @@
 #ifndef CAORS_META_DETAIL_PENDING_TYPE_RECORD_H_
 #define CAORS_META_DETAIL_PENDING_TYPE_RECORD_H_
 
+#include "caors/meta/cap/binding.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_record.h"
@@ -137,6 +138,15 @@ public:
   }
   [[nodiscard]] error add_capability(capability_key key, const void* capability) {
     return data_.add_capability(key, capability);
+  }
+  /** @brief 校验整份绑定并按协议标识保存，供各注册入口共用。 */
+  template <typename C> [[nodiscard]] error add_binding(cap::capability_binding<C> binding) {
+    if constexpr (requires { C::validate(binding); }) {
+      if (!C::validate(binding))
+        return registration_errc::invalid_argument;
+    }
+    return add_owned_capability(cap::contract_id<C>(),
+                                make_owned_capability(std::move(binding), resource()));
   }
   [[nodiscard]] error add_owned_capability(capability_key key,
                                            memory::unique_ptr<owned_capability_base> capability) {

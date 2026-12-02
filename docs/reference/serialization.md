@@ -115,6 +115,11 @@ auto status = types.type<distance>(distance_guid)
     .commit();
 ```
 
+也可以从 `type.capability<serialization::cap::codec>()` 取得相同的类型句柄。
+`codec.construct(input, resource)` 在指定资源上构造值，`codec.bind(host)` 的结果可调用
+`write(out)`，就地恢复需要显式 `bind<meta::cap::access::read_write>(host)`。
+绑定校验宿主的类型和注册代，插件分离后调用返回错误。直接调用使用逻辑 Reader/Writer，执行预算与 Schema 校验由冻结计划负责。
+
 这个 Codec 支持采集、构造和整值替换。额外请求就地恢复会使计划构建失败。为同一类型另外声明 `record` 时，Plan 使用记录字段。
 透明 Optional 的内部 Codec 须声明 `nullable = false`，执行时也会拒绝其读写 Null。
 
@@ -236,7 +241,7 @@ auto status = types.type<ticket>(ticket_id)
 - 用 `serialization::type_schema` 表示类型的序列化元信息。
 - 用 `serialization::field_options` 表示用户注册时填写的字段级序列化配置。
 - 用 `serialization::field_schema` 表示提交后的公开字段配置；运行期属性视图和调度缓存由序列化 detail 按需编译。
-- 默认基于全局 `meta::registry` 挂载序列化 schema capability；需要隔离注册表时，可通过
+- 默认将序列化字段元数据挂载到全局 `meta::registry` 的类型记录；需要隔离注册表时，可通过
   `serialization::context::type_context` 指定本次读写使用的 `meta::context`。
 - 提供 `serialization::schema_view` 查询序列化 schema；业务类型通过 `registration::type_<T>(name).serialization()` 完成跨模块注册。
 - 提供 `serialization::writer` 后端接口，让不同格式复用同一套字段遍历逻辑。
@@ -285,7 +290,7 @@ auto status = types.type<ticket>(ticket_id)
 
 序列化模块按职责拆分公共头文件：
 
-- `caors/serialization/type_schema.h`：后端能力、字段配置和类型序列化 schema capability 数据。
+- `caors/serialization/type_schema.h`：后端能力、字段配置和类型化字段 Schema 元数据。
 - `caors/serialization/external_ref.h`：通用外部引用、函数表 resolver/collector 和继承接口适配器。
 - `caors/serialization/types.h`：通用外部引用选项、对象工厂函数表、单次调度上下文和结果类型。
 - `caors/serialization/schema_query.h`：序列化 schema 查询入口。
@@ -617,8 +622,7 @@ caors::error status = caors::read_json_from(context, holder, json);
 
 ### serialization::type_schema
 
-`serialization::type_schema` 是挂载在 meta 类型上的 `serialization::schema_capability`
-动态数据。它保存提交后的公开字段 schema；具体输出格式由当前使用的 `writer` 后端决定：
+`serialization::type_schema` 是随 Meta 类型记录发布的字段元数据。它保存提交后的公开字段 schema；具体输出格式由当前使用的 `writer` 后端决定：
 
 ```cpp
 caors::registration::type_<actor>("game.actor")
@@ -633,8 +637,7 @@ caors::registration::type_<actor>("game.actor")
 
 用户注册时通过 `serialization::field_options` 按字段名引用 meta 属性。公共注册入口会在同一次
 `commit()` 中发布 meta 属性和 serialization schema；提交时会校验显式字段配置能解析到对应属性。
-运行期读写时，序列化 detail 会基于 `meta::type` 和 `field_schema` 临时编译字段访问、codec
-和标量调度缓存。如果显式字段配置找不到对应属性，`commit()` 会返回 `serialization::errc::not_found`。
+提交前会编译字段访问、Codec 和标量调度缓存。如果显式字段配置找不到对应属性，`commit()` 会返回 `serialization::errc::not_found`。
 
 如果 `serialization::type_schema::fields` 为空，`commit()` 会按当前类型已注册属性生成默认字段；
 `has_explicit_fields == false` 用于保留默认字段读取语义。
@@ -644,7 +647,7 @@ caors::registration::type_<actor>("game.actor")
 ```cpp
 caors::meta::type type = caors::meta::find<actor>();
 caors::serialization::schema_view schema =
-    type.get_capability<caors::serialization::schema_capability>();
+    caors::serialization::find_schema(type);
 
 if (schema) {
   for (std::size_t i = 0; i < schema.field_count(); ++i) {
@@ -653,8 +656,7 @@ if (schema) {
 }
 ```
 
-`serialization::find_schema(type)` 是同一能力查询的便捷入口。序列化 schema 查询只接受
-`meta::type`，不再提供按 `type_id` 复制 `type_schema` 的旧入口。
+`type.metadata().find<serialization::type_schema>()` 借用原始描述，要求所属注册层存活。旧 `get_capability<schema_capability>()` 转发到同一份描述。
 
 ### serialization::field_options / field_schema
 
@@ -1392,7 +1394,7 @@ caors::serialization::schema_view schema = caors::serialization::find_schema(typ
 热点路径查询序列化 schema 时使用 `serialization::find_schema()` 或
 `type.get_capability<serialization::schema_capability>()`，这两个入口都不会复制 schema。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式 `.field()` 必须能在提交时解析到
-对应属性；未显式填写字段时会按当前属性列表生成默认 schema。序列化 schema capability 注册推荐在启动期或
+对应属性；未显式填写字段时会按当前属性列表生成默认 schema。序列化字段元数据推荐在启动期或
 模块加载期完成；`meta::init_registry()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
 进入只读运行期后可以调用 `meta::freeze_registry()` 冻结 primary 写入层，之后新的 schema 注册会返回
 `meta::registration_errc::frozen`；插件 schema 应通过 registry layer 发布。
@@ -1438,7 +1440,7 @@ caors::string text = *result;
 
 ## 当前已实现能力
 
-- `serialization::type_schema`：序列化 schema capability 的动态数据。
+- `serialization::type_schema`：已编译的类型化字段元数据。
 - `serialization::field_schema`：字段级序列化配置。
 - `serialization::writer`：格式后端接口。
 - `serialization::reader`：格式读入后端接口。
@@ -1451,7 +1453,7 @@ caors::string text = *result;
 - `serialization::find_codec(meta::type)`：按 meta 类型查询静态 codec capability。
 - `serialization::codec_capability`：类型级 codec 查询 facade，通过 `bind(any_ref)` 创建实例 view。
 - `serialization::codec_view`：绑定实际运行期值，负责 codec 的 write、read 和 make_value。
-- `serialization::schema_capability`：类型级 schema 查询 capability，动态数据为 `type_schema`。
+- `serialization::schema_capability`：旧类型级 Schema 查询的兼容名称。
 - `serialization::schema_view`：序列化 schema 的只读查询视图。
 - `serialization::find_schema()` / `serialization::contains()`：基于 `meta::type` 查询是否挂载了序列化 schema。
 - `serialization::size(meta::context&)`：统计指定类型上下文中已注册序列化 schema 的数量；无参数版本使用默认类型上下文。

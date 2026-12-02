@@ -161,6 +161,9 @@ private:
                                     const std::type_info& cpp_type) const;
   [[nodiscard]] error commit_type(detail::pending_type_record pending,
                                   const std::type_info& cpp_type);
+  [[nodiscard]] error commit_type(detail::pending_type_record pending,
+                                  const std::type_info& cpp_type,
+                                  error (*prepare)(const type&, metadata_set&));
   template <typename T>
   [[nodiscard]] error register_type_for(string_name name, type_guid guid = type_guid::nil(),
                                         type_id parent_id = type_id::invalid());

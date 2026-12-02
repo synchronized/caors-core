@@ -260,7 +260,12 @@ field_runtime_schema compile_field_schema(const meta::type& owner_type,
   if (declaring.same_context_type(owner_type))
     result.accessor = meta::compile_property_accessor(result.property);
   result.declared_type = result.property.get_type();
-  result.value_type = result.property.get_value_type();
+  // 提交前编译时，自引用属性在 registry 中只能查到静态后备记录。
+  if (result.declared_type.id() == owner_type.id())
+    result.declared_type = result.owner_type;
+  result.value_type = result.declared_type.get_value_type();
+  if (result.value_type.id() == owner_type.id())
+    result.value_type = result.owner_type;
   result.codec_operations =
       result.declared_type ? result.declared_type.get_raw_ops<serialization::codec_ops>() : nullptr;
 

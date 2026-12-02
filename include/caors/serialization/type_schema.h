@@ -106,12 +106,7 @@ private:
   std::shared_ptr<const detail::type_runtime_schema> runtime_{};
 };
 
-/**
- * @brief 序列化 schema 的类型级 capability。
- *
- * capability 槽位按 `schema_capability` 查询，实际动态数据为每个注册类型独立的
- * `type_schema`。
- */
+/** @brief 旧能力查询的兼容名称。新代码通过类型元数据或 find_schema 查询。 */
 struct schema_capability {
   using data_type = type_schema;
   using view_type = schema_view;
@@ -180,6 +175,22 @@ private:
   return schema;
 }
 
+/** @brief 借用当前类型的序列化字段描述，未登记时返回空视图。 */
+[[nodiscard]] CAORS_API schema_view find_schema(meta::type type) noexcept;
+
 } // namespace caors::serialization
+
+namespace caors::meta {
+/** @brief 兼容旧查询，优先借用注册记录持有的类型化 Schema。 */
+template <> struct type_capability_traits<serialization::schema_capability> {
+  using data_type = serialization::type_schema;
+  using result_type = serialization::schema_view;
+  static const data_type* get_raw(const type& owner) noexcept {
+    return serialization::find_schema(owner).raw();
+  }
+  static result_type get(const type& owner) noexcept { return serialization::find_schema(owner); }
+  static bool has(const type& owner) noexcept { return get(owner).valid(); }
+};
+} // namespace caors::meta
 
 #endif

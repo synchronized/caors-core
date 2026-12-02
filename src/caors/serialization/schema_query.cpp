@@ -3,20 +3,37 @@
 
 #include "caors/serialization/schema_query.h"
 
+#include "../meta/detail/registry_state.h"
 #include "caors/meta/context.h"
-#include "caors/meta/static_capability.h"
 
 namespace caors::serialization {
 
 schema_view find_schema(meta::type type) noexcept {
-  return type.registered() ? type.get_capability<schema_capability>() : schema_view{};
+  if (!type.registered())
+    return {};
+  if (auto* schema = type.metadata().find<type_schema>())
+    return {type, schema};
+  // 兼容手工按旧能力键登记的模块。
+  return {type, static_cast<const type_schema*>(meta::detail::find_type_capability(
+                    type, meta::capability_key_of<schema_capability>()))};
 }
 
 bool contains(meta::type type) { return find_schema(type).valid(); }
 
 std::size_t size(meta::context& context) noexcept {
-  return meta::detail::capability_count(context.get_registry(),
-                                        meta::capability_key_of<schema_capability>());
+  const auto snapshot = meta::detail::registry_access::snapshot(context.get_registry());
+  const auto legacy_key = meta::capability_key_of<schema_capability>();
+  std::size_t count = 0;
+  for (const auto& layer : snapshot->layers()) {
+    meta::detail::read_layer_state(*layer, [&](const auto& state) {
+      for (const auto& [id, record] : state.types) {
+        if (record && (record->metadata().template find<type_schema>() ||
+                       record->contains_capability(legacy_key)))
+          ++count;
+      }
+    });
+  }
+  return count;
 }
 
 std::size_t size() noexcept { return size(meta::default_context()); }
