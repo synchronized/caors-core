@@ -60,23 +60,54 @@ struct indexed_address {
   std::size_t index;
   base::guid id;
 
-  any_ref current() const {
+  std::optional<std::size_t> position() const {
     if (!host.valid())
       return {};
-    auto position = index;
-    if (identity) {
-      auto found = identity->find_index(host.data(), id);
-      if (!found)
-        return {};
-      position = *found;
-    }
+    return identity ? identity->find_index(host.data(), id) : std::optional{index};
+  }
+
+  any_ref current() const {
+    auto at = position();
+    if (!at)
+      return {};
     if (host.writable() && sequence->mutable_element) {
-      if (auto* value = sequence->mutable_element(host.mutable_data(), position))
+      if (auto* value = sequence->mutable_element(host.mutable_data(), *at))
         return detail::any_ref_access::from_erased(element, value, true);
     }
-    return detail::any_ref_access::from_erased(element, sequence->element(host.data(), position),
-                                               false);
+    return detail::any_ref_access::from_erased(element, sequence->element(host.data(), *at), false);
   }
+};
+
+struct proxy_location {
+  indexed_address address;
+
+  location_access access() const {
+    auto at = address.position();
+    const bool available = at && *at < address.sequence->size(address.host.data());
+    const bool writable = available && address.host.writable() && address.sequence->write_proxy;
+    const auto* storage = address.element.get_raw_ops<value_storage_ops>();
+    return {available, available && storage && storage->ops.clone, false, false, writable, false};
+  }
+  any_ref borrow_const() const { return {}; }
+  any_ref borrow_mutable() const { return {}; }
+  bool aliases_owner(const any& owner) const { return contains_host(owner, address.host.data()); }
+  result<any> read(memory_resource* resource) const {
+    any copy;
+    auto at = address.position();
+    if (!at ||
+        !address.sequence->visit_element(
+            address.host.data(), *at,
+            [&](const void* p) { copy = any::copy_from_raw(address.element, p, resource); }) ||
+        !copy)
+      return unexpected{error{registration_errc::invalid_field}};
+    return copy;
+  }
+  result<void> write_copy(const any_ref& source) const {
+    auto at = address.position();
+    return written(at && address.host.writable() && address.sequence->write_proxy &&
+                   address.sequence->write_proxy(address.host.mutable_data(), *at, source.data()));
+  }
+  result<void> write_move(any& source) const { return write_copy(std::as_const(source).ref()); }
 };
 
 struct optional_address {
@@ -267,9 +298,11 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_element(
     return {};
   if constexpr (!Mutable)
     host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
-  return locate(element,
-                located_element<indexed_address>{{host, element, &sequence->ops,
-                                                  identity ? &identity->ops : nullptr, index, id}});
+  indexed_address address{host,  element, &sequence->ops, identity ? &identity->ops : nullptr,
+                          index, id};
+  if (sequence->ops.read_proxy)
+    return locate(element, proxy_location{std::move(address)});
+  return locate(element, located_element<indexed_address>{std::move(address)});
 }
 
 template <bool Mutable>

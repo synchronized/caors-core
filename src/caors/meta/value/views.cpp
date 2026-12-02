@@ -3,6 +3,7 @@
 
 #include "caors/meta/value/view_factory.h"
 
+#include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/query.h"
 #include "caors/meta/value/any_ref.h"
@@ -673,7 +674,9 @@ bool sequence_view::valid() const noexcept {
 
 bool sequence_view::can_read() const noexcept {
   const meta::sequence_ops* info = data();
-  return valid() && info->can_read;
+  // 旧读取入口按位置恢复，不能为新增元素提供 GUID。
+  return valid() && info->can_read &&
+         (info->read_in_place || !detail::selected_binding<cap::sequence_identity>(type_));
 }
 
 bool sequence_view::read_in_place() const noexcept {
@@ -742,6 +745,28 @@ any_ref sequence_view::element_ref(std::size_t index) const {
   return detail::any_ref_access::from_erased(get_value_type(), element, element_writable);
 }
 
+any sequence_view::copy_element(std::size_t index, memory_resource* resource) const {
+  const auto guard = call_guard_for(type_);
+  if (!guard || !valid())
+    return {};
+  any copy;
+  if (!ops_->visit_element(storage_, index, [&](const void* data) {
+        copy = any::copy_from_raw(element_, data, resource);
+      }))
+    return {};
+  return copy;
+}
+
+bool sequence_view::set_element(std::size_t index, const any& source) const {
+  const auto guard = call_guard_for(type_);
+  if (!guard || !writable() || !element_.same_context_type(source.get_type()))
+    return false;
+  if (ops_->read_proxy)
+    return ops_->write_proxy &&
+           ops_->write_proxy(const_cast<void*>(storage_), index, source.data());
+  return element_ref(index).try_set(source);
+}
+
 bool sequence_view::clear() const {
   const auto guard = call_guard_for(type_);
   if (!guard) {
@@ -764,7 +789,8 @@ bool sequence_view::resize(std::size_t size, memory::memory_resource* resource) 
     return false;
   }
   const meta::sequence_ops* info = data();
-  if (!writable() || info->resize == nullptr) {
+  if (!writable() || info->resize == nullptr ||
+      (detail::selected_binding<cap::sequence_identity>(type_) && size > info->size(storage_))) {
     return false;
   }
 
@@ -778,6 +804,7 @@ bool sequence_view::append_value(const any& value) const {
   }
   const meta::sequence_ops* info = data();
   if (!writable() || info->append == nullptr || !value.valid() ||
+      detail::selected_binding<cap::sequence_identity>(type_) ||
       value.get_type().id() != get_value_type().id()) {
     return false;
   }

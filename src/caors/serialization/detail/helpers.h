@@ -25,6 +25,16 @@ namespace caors::serialization::detail {
                                                    const meta::indirect_view& indirect,
                                                    const serialization::context& context);
 
+// 可寻址元素直接借用，代理值由调用方的临时 Any 保活到本次元素编码结束。
+[[nodiscard]] inline any_ref sequence_element_for_read(const meta::sequence_view& view,
+                                                       std::size_t index, any& temporary,
+                                                       const serialization::context& context) {
+  if (auto element = view.element_ref(index))
+    return element;
+  temporary = view.copy_element(index, context.effective_scratch_resource());
+  return std::as_const(temporary).ref();
+}
+
 [[nodiscard]] error write_sequence_value(writer& writer, const meta::sequence_view& view,
                                          const serialization::context& context);
 [[nodiscard]] error write_set_value(writer& writer, const meta::set_view& view,

@@ -5,6 +5,7 @@
 #define CAORS_META_CAP_SEQUENCE_SMALL_VECTOR_H_
 
 #include "caors/base/small_vector.h"
+#include "caors/meta/cap/sequence/indexed_edit.h"
 #include "caors/meta/cap/sequence/traits.h"
 
 #include <cstddef>
@@ -15,7 +16,8 @@ namespace caors::meta::cap {
 
 /** @brief `caors::base::small_vector` 的顺序容器反射适配。 */
 template <typename T, std::size_t InlineCapacity>
-struct sequence_traits<base::small_vector<T, InlineCapacity>> {
+struct sequence_traits<base::small_vector<T, InlineCapacity>>
+    : detail::indexed_edit<base::small_vector<T, InlineCapacity>> {
   using value_type = base::small_vector<T, InlineCapacity>;
   static constexpr bool enabled = true;
   static constexpr std::size_t inline_capacity = InlineCapacity;

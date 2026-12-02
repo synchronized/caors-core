@@ -62,6 +62,7 @@ public:
     requires(A == cap::access::read_write)
   {
     if (!this->valid() || !this->binding_->ops.insert || !id ||
+        index > sequence_->ops.size(this->data()) || find_index(id) ||
         !sequence_->data.element_type(this->get_type()).same_context_type(value.get_type()))
       return false;
     const auto host = reinterpret_cast<std::uintptr_t>(this->data());

@@ -2,7 +2,11 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/optional.h"
+#include "caors/meta/cap/sequence.h"
+#include "caors/meta/cap/sequence/model.h"
+#include "caors/meta/cap/sequence/std.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/meta/value/value_path.h"
 #include "caors/meta/value/value_ref.h"
 
 #include <catch2/catch_all.hpp>
@@ -55,6 +59,71 @@ TEST_CASE("序列位置跨扩容和元素重排按下标重新定位", "[meta]")
   REQUIRE(slot.available());
   REQUIRE(slot.try_borrow());
   CHECK(*slot.try_borrow().try_get<int>() == 2);
+}
+
+TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地址", "[meta][path]") {
+  using namespace meta;
+  auto registry = registry_builder{}.build().value();
+  std::vector<bool> bits{true, false};
+  auto host = any_ref::from(registry.resolve<decltype(bits)>(), &bits);
+  auto view = host.capability<cap::sequence, cap::access::read_write>().value();
+  auto slot = view.at(1);
+  REQUIRE(slot.available());
+  REQUIRE(slot.writable());
+  CHECK_FALSE(slot.try_borrow());
+  CHECK_FALSE(slot.try_borrow_const());
+  auto before = slot.read();
+  REQUIRE(before);
+  CHECK_FALSE(*before->try_get<bool>());
+  bits.reserve(bits.capacity() + 128);
+  bits.insert(bits.begin(), false);
+  CHECK(*slot.read().value().try_get<bool>());
+  CHECK_FALSE(*before->try_get<bool>());
+  value_path path{index_step{1}};
+  REQUIRE(modify_path(registry, host, path, [](any_ref value) -> result<void> {
+    *value.try_get_mutable<bool>() = false;
+    return {};
+  }));
+  CHECK_FALSE(bits[1]);
+  bool bit = true;
+  REQUIRE(set_path(registry, host, path, any_ref::from(registry.resolve<bool>(), &bit)));
+  auto ro = view.as_const().at(1);
+  CHECK_FALSE(ro.writable());
+  CHECK_FALSE(ro.try_borrow_const());
+  REQUIRE(*read_path(registry, host, path).value().try_get<bool>());
+  auto source = any::copy_from_raw(registry.resolve<bool>(), &bit);
+  bits.clear();
+  CHECK_FALSE(slot.available());
+  CHECK_FALSE(slot.read());
+  CHECK_FALSE(slot.set(std::move(source)));
+  REQUIRE(source);
+  bits.resize(2);
+  REQUIRE(slot.set(std::move(source)));
+  CHECK_FALSE(source);
+  CHECK(bits[1]);
+}
+
+TEST_CASE("本代只读代理绑定保留读取能力并拒绝写回", "[meta][capability]") {
+  namespace cap = meta::cap;
+  using bits = std::vector<bool>;
+  auto binding = cap::capability_model<cap::sequence, cap::sequence_traits<bits>>::make();
+  binding.ops.write_proxy = nullptr;
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<bits>(guid::literal("024b4651-2244-4934-85eb-f0f3639447ff"))
+                    .capability<cap::sequence>(binding)
+                    .commit());
+  auto registry = builder.build().value();
+  bits values{false};
+  auto host = meta::any_ref::from(registry.resolve<bits>(), &values);
+  auto slot = meta::value_ref::sequence_element(host, 0);
+  REQUIRE(slot.readable());
+  CHECK_FALSE(slot.writable());
+  CHECK_FALSE(*slot.read().value().try_get<bool>());
+  bool bit = true;
+  auto candidate = meta::any::copy_from_raw(registry.resolve<bool>(), &bit);
+  CHECK_FALSE(slot.set(std::move(candidate)));
+  CHECK(candidate);
+  CHECK_FALSE(values[0]);
 }
 
 TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta]") {

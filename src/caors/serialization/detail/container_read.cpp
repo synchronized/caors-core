@@ -43,11 +43,14 @@ namespace caors::serialization::detail {
   staged.reserve(size);
   for (std::size_t index = 0; index < size; ++index) {
     any_ref target = view.element_ref(index);
-    if (!target.valid() || !target.assignable()) {
-      return {errc::unsupported};
+    any decoded;
+    if (target) {
+      if (!target.assignable())
+        return {errc::unsupported};
+      decoded = target.to_any();
+    } else {
+      decoded = view.copy_element(index, scratch_scope.resource());
     }
-
-    any decoded = target.to_any();
     if (!decoded.valid()) {
       return {errc::unsupported};
     }
@@ -80,7 +83,7 @@ namespace caors::serialization::detail {
   }
 
   for (std::size_t index = 0; index < size; ++index) {
-    if (!view.element_ref(index).try_set(staged[index])) {
+    if (!view.set_element(index, staged[index])) {
       return {errc::invalid_field};
     }
   }
@@ -117,7 +120,12 @@ namespace caors::serialization::detail {
         return status;
       }
 
+      any decoded;
       any_ref element = view.element_ref(index);
+      if (!element) {
+        decoded = view.copy_element(index, context.effective_result_resource());
+        element = decoded.ref();
+      }
       if (!element.valid() || !element.writable()) {
         return {errc::invalid_field};
       }
@@ -136,6 +144,8 @@ namespace caors::serialization::detail {
       if (status) {
         return status;
       }
+      if (decoded && !view.set_element(index, decoded))
+        return {errc::invalid_field};
     }
 
     return reader.end_array();

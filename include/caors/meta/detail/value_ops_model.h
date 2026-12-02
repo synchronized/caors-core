@@ -150,7 +150,10 @@ template <typename T> struct meta_copy_assignable {
 template <typename T> void* default_construct_value() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (meta_default_constructible<type>()) {
-    return new type();
+    if constexpr (std::is_bounded_array_v<type>)
+      return new type[1]();
+    else
+      return new type();
   } else {
     return nullptr;
   }
@@ -194,16 +197,69 @@ void* resource_clone_value(memory::memory_resource* resource, const void* source
 
 template <typename T> void destroy_value(void* value) noexcept {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  delete static_cast<type*>(value);
+  if constexpr (std::is_bounded_array_v<type>)
+    delete[] static_cast<type*>(value);
+  else
+    delete static_cast<type*>(value);
+}
+
+// 逐元素传递目标资源。嵌套数组与构造失败时均按构造的逆序清理。
+template <typename T> void destroy_array_element(T* value) noexcept {
+  if constexpr (std::is_bounded_array_v<T>) {
+    for (std::size_t i = std::extent_v<T>; i > 0; --i)
+      destroy_array_element(std::addressof((*value)[i - 1]));
+  } else {
+    std::destroy_at(value);
+  }
+}
+
+template <typename T> void construct_array_element(T* value, memory::memory_resource* resource) {
+  if constexpr (std::is_bounded_array_v<T>) {
+    std::size_t count = 0;
+#if CAORS_HAS_EXCEPTIONS
+    try {
+#endif
+      for (; count < std::extent_v<T>; ++count)
+        construct_array_element(std::addressof((*value)[count]), resource);
+#if CAORS_HAS_EXCEPTIONS
+    } catch (...) {
+      while (count > 0)
+        destroy_array_element(std::addressof((*value)[--count]));
+      throw;
+    }
+#endif
+  } else {
+    using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
+    if constexpr (std::uses_allocator_v<T, pmr_allocator> &&
+                  !std::uses_allocator_v<T, base::allocator<std::byte>>)
+      std::uninitialized_construct_using_allocator(value, pmr_allocator{resource});
+    else
+      base::allocator<std::byte>{resource}.construct(value);
+  }
 }
 
 template <typename T> void* resource_default_construct_value(memory::memory_resource* resource) {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (meta_default_constructible<type>()) {
     using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
-    if constexpr (std::uses_allocator_v<type, pmr_allocator> &&
-                  !std::uses_allocator_v<type, base::allocator<std::byte>> &&
-                  std::is_constructible_v<type, pmr_allocator>)
+    if constexpr (std::is_bounded_array_v<type>) {
+      auto* resolved = resource ? resource : &base::default_resource();
+      std::pmr::polymorphic_allocator<type> allocator{resolved};
+      auto* value = allocator.allocate(1);
+#if CAORS_HAS_EXCEPTIONS
+      try {
+#endif
+        construct_array_element(value, resolved);
+        return value;
+#if CAORS_HAS_EXCEPTIONS
+      } catch (...) {
+        allocator.deallocate(value, 1);
+        throw;
+      }
+#endif
+    } else if constexpr (std::uses_allocator_v<type, pmr_allocator> &&
+                         !std::uses_allocator_v<type, base::allocator<std::byte>> &&
+                         std::is_constructible_v<type, pmr_allocator>)
       return memory::make<type>(resource,
                                 pmr_allocator{resource ? resource : &base::default_resource()});
     else
@@ -216,7 +272,16 @@ template <typename T> void* resource_default_construct_value(memory::memory_reso
 template <typename T>
 void resource_destroy_value(memory::memory_resource* resource, void* value) noexcept {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  memory::destroy(static_cast<type*>(value), resource);
+  if constexpr (std::is_bounded_array_v<type>) {
+    if (value) {
+      auto* array = static_cast<type*>(value);
+      destroy_array_element(array);
+      std::pmr::polymorphic_allocator<type>{resource ? resource : &base::default_resource()}
+          .deallocate(array, 1);
+    }
+  } else {
+    memory::destroy(static_cast<type*>(value), resource);
+  }
 }
 
 template <typename T> bool assign_value(void* target, const void* source) {

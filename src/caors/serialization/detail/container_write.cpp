@@ -26,7 +26,8 @@ namespace caors::serialization::detail {
       return status;
     }
 
-    any_ref element = view.element_ref(index);
+    any temporary;
+    any_ref element = sequence_element_for_read(view, index, temporary, context);
     if (!element.valid()) {
       return {errc::unsupported};
     }

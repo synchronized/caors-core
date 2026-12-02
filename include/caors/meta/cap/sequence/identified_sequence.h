@@ -29,6 +29,10 @@ template <typename T> struct sequence_traits<core::identified_sequence<T>> {
   static T* mutable_element(container& c, std::size_t i) noexcept {
     return c.find(c.identity_at(i));
   }
+  static bool erase(container& c, std::size_t index) { return c.erase(c.identity_at(index)); }
+  static bool move(container& c, std::size_t from, std::size_t to) {
+    return c.move(c.identity_at(from), to);
+  }
   static void clear(container& c) noexcept { c.clear(); }
   static bool resize(container& c, std::size_t n) noexcept { return c.size() == n; }
   static bool append(container&, const T&) noexcept { return false; }

@@ -5,9 +5,11 @@
 #define CAORS_META_CAP_SEQUENCE_STD_H_
 
 #include "caors/core/containers.h"
+#include "caors/meta/cap/sequence/indexed_edit.h"
 #include "caors/meta/cap/sequence/traits.h"
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <deque>
 #include <forward_list>
@@ -120,20 +122,57 @@ template <typename ForwardList> void trim_forward_list(ForwardList& values, std:
   values.erase_after(before, values.end());
 }
 
+template <typename Container, typename T, std::size_t N> struct fixed_sequence_edit {
+private:
+  using leaf_type = std::remove_all_extents_t<T>;
+
+  // 原生数组没有整行赋值。沿静态维度安装已构造的候选，保留目标元素的生命周期和分配器。
+  template <typename Element> static void install(Element& dest, Element& source) {
+    if constexpr (std::is_bounded_array_v<Element>) {
+      for (std::size_t i = 0; i < std::extent_v<Element>; ++i)
+        install(dest[i], source[i]);
+    } else if constexpr (meta::detail::meta_move_assignable<Element>()) {
+      dest = std::move(source);
+    } else {
+      dest = std::as_const(source);
+    }
+  }
+
+public:
+  template <typename Elements>
+  static bool replace_elements(Container& dest, Elements sources)
+    requires(!std::is_const_v<leaf_type> && (meta::detail::meta_move_assignable<leaf_type>() ||
+                                             meta::detail::meta_copy_assignable<leaf_type>::value))
+  {
+    if (sources.size() != N)
+      return false;
+    for (std::size_t i = 0; i < N; ++i)
+      install(dest[i], sources[i]);
+    return true;
+  }
+  static bool move(Container& values, std::size_t from, std::size_t to)
+    requires requires(std::span<T, N> view) {
+      detail::indexed_reorder<decltype(view)>::move(view, from, to);
+    }
+  {
+    std::span<T, N> view{values};
+    return detail::indexed_reorder<decltype(view)>::move(view, from, to);
+  }
+};
 } // namespace detail
 
 /** @brief `std::vector` / `caors::vector` 的顺序容器反射适配。 */
-template <typename T, typename Allocator> struct sequence_traits<std::vector<T, Allocator>> {
+template <typename T, typename Allocator>
+struct sequence_traits<std::vector<T, Allocator>>
+    : detail::indexed_edit<std::vector<T, Allocator>> {
   using value_type = std::vector<T, Allocator>;
   static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
-  // vector<bool> 返回代理，本适配仅覆盖可借用真实元素的向量。
-  static constexpr bool complete_coverage = !std::is_same_v<T, bool>;
+  static constexpr bool complete_coverage = true;
 
   template <typename Elements>
   static bool replace_elements(std::vector<T, Allocator>& dest, Elements sources)
-    requires(complete_coverage &&
-             (std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>))
+    requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)
   {
     std::vector<T, Allocator> candidate(dest.get_allocator());
     candidate.reserve(sources.size());
@@ -163,19 +202,29 @@ template <typename T, typename Allocator> struct sequence_traits<std::vector<T, 
   }
 
   [[nodiscard]] static const element_type* element(const std::vector<T, Allocator>& values,
-                                                   std::size_t index) noexcept {
-    if constexpr (std::is_same_v<T, bool>)
-      return nullptr;
-    else
-      return index < values.size() ? &values[index] : nullptr;
+                                                   std::size_t index) noexcept
+    requires(!std::same_as<T, bool>)
+  {
+    return index < values.size() ? std::addressof(values[index]) : nullptr;
   }
 
   [[nodiscard]] static element_type* mutable_element(std::vector<T, Allocator>& values,
-                                                     std::size_t index) noexcept {
-    if constexpr (std::is_same_v<T, bool>)
-      return nullptr;
-    else
-      return index < values.size() ? &values[index] : nullptr;
+                                                     std::size_t index) noexcept
+    requires(!std::same_as<T, bool>)
+  {
+    return index < values.size() ? std::addressof(values[index]) : nullptr;
+  }
+
+  [[nodiscard]] static bool read_proxy(const value_type& values, std::size_t i) noexcept
+    requires std::same_as<T, bool>
+  {
+    return values[i];
+  }
+  static bool write_proxy(value_type& values, std::size_t i, bool bit) noexcept
+    requires std::same_as<T, bool>
+  {
+    values[i] = bit;
+    return true;
   }
 
   static void clear(std::vector<T, Allocator>& values) { values.clear(); }
@@ -205,26 +254,13 @@ template <typename T, typename Allocator> struct sequence_traits<std::vector<T, 
 };
 
 /** @brief `std::array` 的固定长度顺序容器反射适配。 */
-template <typename T, std::size_t Size> struct sequence_traits<std::array<T, Size>> {
+template <typename T, std::size_t Size>
+struct sequence_traits<std::array<T, Size>>
+    : detail::fixed_sequence_edit<std::array<T, Size>, T, Size> {
   using value_type = std::array<T, Size>;
   static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
-
-  template <typename Elements>
-  static bool replace_elements(std::array<T, Size>& dest, Elements sources)
-    requires(std::is_move_assignable_v<T> || std::is_copy_assignable_v<T>)
-  {
-    if (sources.size() != Size)
-      return false;
-    for (std::size_t i = 0; i < Size; ++i) {
-      if constexpr (std::is_move_assignable_v<T>)
-        dest[i] = std::move(sources[i]);
-      else
-        dest[i] = std::as_const(sources[i]);
-    }
-    return true;
-  }
 
   static constexpr std::size_t fixed_size = Size;
   using element_type = std::remove_cv_t<T>;
@@ -261,8 +297,35 @@ template <typename T, std::size_t Size> struct sequence_traits<std::array<T, Siz
   }
 };
 
+/** @brief 原生定长数组按元素借用，保留每一维的长度。 */
+template <typename T, std::size_t N>
+struct sequence_traits<T[N]> : detail::fixed_sequence_edit<T[N], T, N> {
+  using value_type = T[N];
+  using element_type = std::remove_cv_t<T>;
+  static constexpr bool enabled = true;
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+  static constexpr std::size_t fixed_size = N;
+
+  static constexpr std::string_view type_name_prefix() noexcept { return "c.array"; }
+  static constexpr std::size_t size(const value_type&) noexcept { return N; }
+  static const element_type* element(const value_type& values, std::size_t i) noexcept {
+    return i < N ? &values[i] : nullptr;
+  }
+  static element_type* mutable_element(value_type& values, std::size_t i) noexcept
+    requires(!std::is_const_v<T>)
+  {
+    return i < N ? &values[i] : nullptr;
+  }
+
+  static void clear(value_type&) noexcept {}
+  static bool resize(value_type&, std::size_t n) noexcept { return n == N; }
+};
+
 /** @brief `std::span` 的借用顺序容器反射适配。 */
-template <typename T> struct sequence_traits<std::span<T, std::dynamic_extent>> {
+template <typename T>
+struct sequence_traits<std::span<T, std::dynamic_extent>>
+    : detail::indexed_reorder<std::span<T, std::dynamic_extent>> {
   using value_type = std::span<T, std::dynamic_extent>;
   static constexpr bool enabled = true;
   static constexpr bool can_read = !std::is_const_v<T>;
@@ -305,7 +368,8 @@ template <typename T> struct sequence_traits<std::span<T, std::dynamic_extent>> 
 };
 
 /** @brief 固定长度 `std::span` 的借用顺序容器反射适配。 */
-template <typename T, std::size_t Extent> struct sequence_traits<std::span<T, Extent>> {
+template <typename T, std::size_t Extent>
+struct sequence_traits<std::span<T, Extent>> : detail::indexed_reorder<std::span<T, Extent>> {
   using value_type = std::span<T, Extent>;
   static constexpr bool enabled = true;
   static constexpr bool can_read = !std::is_const_v<T>;
@@ -347,7 +411,8 @@ template <typename T, std::size_t Extent> struct sequence_traits<std::span<T, Ex
 };
 
 /** @brief `std::deque` 的顺序容器反射适配。 */
-template <typename T, typename Allocator> struct sequence_traits<std::deque<T, Allocator>> {
+template <typename T, typename Allocator>
+struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deque<T, Allocator>> {
   using value_type = std::deque<T, Allocator>;
   static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
@@ -435,6 +500,27 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
     return &*iterator;
   }
 
+  static bool insert(list_type& values, std::size_t i, element_type& value)
+    requires(std::is_move_constructible_v<T> || meta::detail::meta_copy_constructible<T>::value)
+  {
+    auto at = std::next(values.begin(), static_cast<typename list_type::difference_type>(i));
+    if constexpr (std::is_move_constructible_v<T>)
+      values.emplace(at, std::move(value));
+    else
+      values.emplace(at, std::as_const(value));
+    return true;
+  }
+  static bool erase(list_type& values, std::size_t i) {
+    values.erase(std::next(values.begin(), static_cast<typename list_type::difference_type>(i)));
+    return true;
+  }
+  static bool move(list_type& values, std::size_t from, std::size_t to) {
+    auto source = std::next(values.begin(), static_cast<typename list_type::difference_type>(from));
+    auto before = std::next(values.begin(),
+                            static_cast<typename list_type::difference_type>(to + (from < to)));
+    values.splice(before, values, source);
+    return true;
+  }
   static void clear(list_type& values) { values.clear(); }
 
   [[nodiscard]] static bool resize(list_type& values, std::size_t size) {
@@ -496,6 +582,29 @@ template <typename T, typename Allocator> struct sequence_traits<std::forward_li
     return iterator != values.end() ? &*iterator : nullptr;
   }
 
+  static bool insert(list_type& values, std::size_t i, element_type& value)
+    requires(std::is_move_constructible_v<T> || meta::detail::meta_copy_constructible<T>::value)
+  {
+    auto at = std::next(values.before_begin(), static_cast<typename list_type::difference_type>(i));
+    if constexpr (std::is_move_constructible_v<T>)
+      values.emplace_after(at, std::move(value));
+    else
+      values.emplace_after(at, std::as_const(value));
+    return true;
+  }
+  static bool erase(list_type& values, std::size_t i) {
+    values.erase_after(
+        std::next(values.before_begin(), static_cast<typename list_type::difference_type>(i)));
+    return true;
+  }
+  static bool move(list_type& values, std::size_t from, std::size_t to) {
+    auto source_before =
+        std::next(values.before_begin(), static_cast<typename list_type::difference_type>(from));
+    auto dest_before = std::next(
+        values.before_begin(), static_cast<typename list_type::difference_type>(to + (from < to)));
+    values.splice_after(dest_before, values, source_before);
+    return true;
+  }
   static void clear(list_type& values) { values.clear(); }
 
   [[nodiscard]] static bool resize(list_type& values, std::size_t size) {

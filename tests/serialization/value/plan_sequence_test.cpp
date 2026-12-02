@@ -4,8 +4,10 @@
 #include "caors/core/identified_sequence.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/serialization/error.h"
 #include "caors/serialization/plan_set.h"
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch_all.hpp>
 #include <vector>
@@ -153,9 +155,112 @@ TEST_CASE("固定序列检查长度和模式，借用序列缺少默认持久化
   plan_set_builder borrowed{registry};
   REQUIRE_FALSE(borrowed.add_root<std::span<int>>());
   CHECK_FALSE(borrowed.build());
-  plan_set_builder proxy{registry};
-  REQUIRE_FALSE(proxy.add_root<std::vector<bool>>());
-  CHECK_FALSE(proxy.build());
+}
+
+TEST_CASE("三维原生数组逐维恢复，形状或叶值错误在写入前报告下标", "[serialization]") {
+  using cube = int[2][1][3];
+  auto registry = types();
+  auto native = registry.resolve<cube>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+                                             plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(native).value();
+  cube target{{{11, 12, 13}}, {{21, 22, 23}}};
+  auto host = meta::any_ref::from(native, &target);
+  auto before = root.capture(host).value();
+  auto first = items({core::value{1}, core::value{2}, core::value{3}});
+  auto second = items({core::value{4}, core::value{5}, core::value{6}});
+  auto plane = items({first});
+
+  auto outer = root.restore_into(host, items({plane}));
+  REQUIRE_FALSE(outer);
+  CHECK(outer.error().cause == serialization::errc::invalid_argument);
+  CHECK(outer.error().path.empty());
+  auto middle = root.restore_into(host, items({plane, items({second, second})}));
+  REQUIRE_FALSE(middle);
+  CHECK(middle.error().cause == serialization::errc::invalid_argument);
+  REQUIRE(middle.error().path.size() == 1);
+  CHECK(middle.error().path[0] == "1");
+  auto inner = root.restore_into(host, items({plane, items({items({core::value{4}})})}));
+  REQUIRE_FALSE(inner);
+  CHECK(inner.error().cause == serialization::errc::invalid_argument);
+  REQUIRE(inner.error().path.size() == 2);
+  CHECK(inner.error().path[0] == "1");
+  CHECK(inner.error().path[1] == "0");
+  auto wrong = items({core::value{4}, core::value{5}, core::value{false}});
+  auto leaf = root.restore_into(host, items({plane, items({wrong})}));
+  REQUIRE_FALSE(leaf);
+  CHECK(leaf.error().cause == serialization::errc::invalid_type);
+  REQUIRE(leaf.error().path.size() == 3);
+  CHECK(leaf.error().path[0] == "1");
+  CHECK(leaf.error().path[1] == "0");
+  CHECK(leaf.error().path[2] == "2");
+  CHECK(root.capture(host).value() == before);
+
+  auto input = items({plane, items({second})});
+  REQUIRE(root.restore_into(host, input));
+  CHECK(std::ranges::equal(target[0][0], std::array{1, 2, 3}));
+  CHECK(std::ranges::equal(target[1][0], std::array{4, 5, 6}));
+  memory::tracking_resource output;
+  auto built = root.construct(input, {.result_resource = &output});
+  REQUIRE(built);
+  REQUIRE(built->try_get<cube>());
+  CHECK(root.capture(built->ref()).value() == input);
+  built->reset();
+  CHECK(output.statistics().bytes_in_use == 0);
+}
+
+TEST_CASE("二维数组恢复容器叶值时保留每个目标元素的资源", "[serialization]") {
+  using cell = std::pmr::vector<int>;
+  using matrix = cell[2][1];
+  auto registry = types();
+  auto native = registry.resolve<matrix>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(native, plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(native).value();
+  memory::tracking_resource left, right, temporary;
+  matrix target{{cell(&left)}, {cell(&right)}};
+  auto input =
+      items({items({items({core::value{1}})}), items({items({core::value{2}, core::value{3}})})});
+  REQUIRE(root.restore_into(meta::any_ref::from(native, &target), input,
+                            {.result_resource = &temporary}));
+  CHECK(std::ranges::equal(target[0][0], std::array{1}));
+  CHECK(std::ranges::equal(target[1][0], std::array{2, 3}));
+  CHECK(target[0][0].get_allocator().resource() == &left);
+  CHECK(target[1][0].get_allocator().resource() == &right);
+  CHECK(temporary.statistics().bytes_in_use == 0);
+}
+
+TEST_CASE("位向量计划采集和恢复布尔序列，失败保留原位与分配器", "[serialization]") {
+  using bits = std::pmr::vector<bool>;
+  auto registry = types();
+  auto native = registry.resolve<bits>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(native, plan_operation::capture | plan_operation::construct |
+                                             plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(native).value();
+  memory::tracking_resource resource;
+  bits target(&resource);
+  auto host = meta::any_ref::from(native, &target);
+  auto input = items({core::value{true}, core::value{false}, core::value{true}});
+  REQUIRE(root.restore_into(host, input));
+  CHECK(root.capture(host).value() == input);
+  CHECK(target.get_allocator().resource() == &resource);
+  auto bad = root.restore_into(host, items({core::value{false}, core::value{1}}));
+  REQUIRE_FALSE(bad);
+  REQUIRE(bad.error().path.size() == 1);
+  CHECK(bad.error().path.front() == "1");
+  CHECK(root.capture(host).value() == input);
+  auto value = root.construct(input, {.result_resource = &resource});
+  REQUIRE(value);
+  REQUIRE(value->try_get<bits>());
+  CHECK(*value->try_get<bits>() == target);
+  CHECK(value->try_get<bits>()->get_allocator().resource() == &resource);
+  REQUIRE(root.restore_into(host, items({})));
+  CHECK(target.empty());
 }
 TEST_CASE("序列计划独立选择身份协议并保留 GUID 和顺序", "[serialization][capability]") {
   using container = core::identified_sequence<int>;

@@ -18,7 +18,8 @@ namespace caors::serialization::detail {
   variant::array_type elements;
   elements.reserve(*size);
   for (std::size_t index = 0; index < *size; ++index) {
-    any_ref element = view.element_ref(index);
+    any temporary;
+    any_ref element = sequence_element_for_read(view, index, temporary, context);
     if (!element.valid()) {
       return caors::unexpected{caors::error{errc::unsupported}};
     }

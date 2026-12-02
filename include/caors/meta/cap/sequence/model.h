@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <type_traits>
 
 namespace caors::meta::cap {
@@ -92,9 +93,28 @@ struct capability_model<sequence, Traits> {
   [[nodiscard]] static sequence_ops make_ops() {
     sequence_ops result{};
     result.size = &size;
-    result.element = &element;
-    if constexpr (requires(type& c) { Traits::mutable_element(c, std::size_t{}); })
-      result.mutable_element = &mutable_element;
+    if constexpr (requires(const type& c) { Traits::read_proxy(c, std::size_t{}); }) {
+      result.read_proxy = [](const void* storage, std::size_t index, void* context,
+                             sequence_ops::element_visitor visit) {
+        if (!storage || !visit || index >= size(storage))
+          return false;
+        const element_type value = Traits::read_proxy(*static_cast<const type*>(storage), index);
+        visit(context, std::addressof(value));
+        return true;
+      };
+      if constexpr (requires(type& c, const element_type& v) {
+                      Traits::write_proxy(c, std::size_t{}, v);
+                    })
+        result.write_proxy = [](void* storage, std::size_t index, const void* value) {
+          return storage && value && index < size(storage) &&
+                 Traits::write_proxy(*static_cast<type*>(storage), index,
+                                     *static_cast<const element_type*>(value));
+        };
+    } else {
+      result.element = &element;
+      if constexpr (requires(type& c) { Traits::mutable_element(c, std::size_t{}); })
+        result.mutable_element = &mutable_element;
+    }
     if constexpr (requires(type& c) { Traits::clear(c); })
       result.clear = &clear;
     if constexpr (
@@ -130,6 +150,18 @@ struct capability_model<sequence, Traits> {
                                          elements | std::views::transform(&candidate_value));
       };
     }
+    if constexpr (requires(type& c, element_type& e) { Traits::insert(c, std::size_t{}, e); })
+      result.insert = [](void* host, std::size_t i, void* value) {
+        return Traits::insert(*static_cast<type*>(host), i, *static_cast<element_type*>(value));
+      };
+    if constexpr (requires(type& c) { Traits::erase(c, std::size_t{}); })
+      result.erase = [](void* host, std::size_t i) {
+        return Traits::erase(*static_cast<type*>(host), i);
+      };
+    if constexpr (requires(type& c) { Traits::move(c, std::size_t{}, std::size_t{}); })
+      result.move = [](void* host, std::size_t from, std::size_t to) {
+        return Traits::move(*static_cast<type*>(host), from, to);
+      };
     result.get_value_type = &get_value_type;
     return result;
   }

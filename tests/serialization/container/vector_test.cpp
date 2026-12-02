@@ -265,3 +265,19 @@ TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]
   REQUIRE(scores->value.as_array().size() == 3);
   CHECK(scores->value.as_array()[2].as_i64() == 3);
 }
+
+TEST_CASE("位向量在 JSON 和 Variant 中保持布尔数组", "[serialization]") {
+  std::vector<bool> source{true, false, true};
+  auto json = caors::to_json(source);
+  REQUIRE(json.succeeded());
+  CHECK(json.value() == "[true,false,true]");
+  std::vector<bool> decoded{false};
+  REQUIRE(caors::read_json_from(decoded, json.value()).succeeded());
+  CHECK(decoded == source);
+  auto value = caors::to_value(source);
+  REQUIRE(value.succeeded());
+  REQUIRE(value->is_array());
+  REQUIRE(value->as_array().size() == 3);
+  CHECK(value->as_array()[0].as_bool());
+  CHECK_FALSE(value->as_array()[1].as_bool());
+}

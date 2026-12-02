@@ -66,8 +66,13 @@ public:
   [[nodiscard]] iterator begin() const;
   [[nodiscard]] iterator end() const;
 
-  /** @brief 获取指定元素引用。 */
+  /** @brief 借用可寻址元素。代理元素返回空引用。 */
   [[nodiscard]] any_ref element_ref(std::size_t index) const;
+
+  /** @brief 复制指定元素，支持无地址的代理值。越界或不可复制时返回空值。 */
+  [[nodiscard]] any copy_element(std::size_t index, memory_resource* resource = nullptr) const;
+  /** @brief 将同类型的值复制到指定元素或代理位置。 */
+  [[nodiscard]] bool set_element(std::size_t index, const any& source) const;
 
   /** @brief 清空顺序容器。 */
   bool clear() const;

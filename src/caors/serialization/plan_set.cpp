@@ -484,9 +484,12 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     result.reserve(count);
     const auto native = plans.nodes[node.element_node].native;
     for (std::size_t i = 0; i < count; ++i) {
-      auto child = meta::detail::any_ref_access::from_erased(
-          native, node.sequence->element(source.data(), i), false);
-      auto value = capture_node(plans, node.element_node, child, depth + 1, budget);
+      caors::result<core::value, plan_error> value;
+      if (!node.sequence->visit_element(source.data(), i, [&](const void* data) {
+            auto child = meta::detail::any_ref_access::from_erased(native, data, false);
+            value = capture_node(plans, node.element_node, child, depth + 1, budget);
+          }))
+        return detail::at_index(plan_error{errc::invalid_field}, i);
       if (!value)
         return detail::at_index(std::move(value).error(), i);
       const auto id = identity ? identity->identity_at(source.data(), i) : base::guid{};

@@ -38,7 +38,41 @@ struct sequence_ops {
   /** @brief 用同类型的独占元素候选完整恢复集合；分配器由目标保留。 */
   bool (*replace_elements)(void*, std::span<void* const>) = nullptr;
 
-  [[nodiscard]] bool valid() const noexcept { return size != nullptr && element != nullptr; }
+  using element_visitor = void (*)(void*, const void*);
+  /** @brief 同步读取无地址的代理值。下标有效时调用一次 visitor，传入的地址仅在回调期间有效。 */
+  bool (*read_proxy)(const void*, std::size_t, void*, element_visitor) = nullptr;
+  /** @brief 把同类型的源值写入代理位置。失效下标或拒绝写入时返回 false。 */
+  bool (*write_proxy)(void*, std::size_t, const void*) = nullptr;
+
+  /** @brief 在下标前插入候选，允许 index == size。调用方预检类型、边界和身份协议。 */
+  bool (*insert)(void*, std::size_t, void*) = nullptr;
+  /** @brief 删除存在的元素。 */
+  bool (*erase)(void*, std::size_t) = nullptr;
+  /** @brief 将元素移动到最终下标，其余元素的相对顺序保持不变。 */
+  bool (*move)(void*, std::size_t, std::size_t) = nullptr;
+
+  /** @brief 通过同一个入口访问真实元素或临时代理值。回调不得保存元素地址。 */
+  template <typename Visit>
+  [[nodiscard]] bool visit_element(const void* host, std::size_t index, Visit&& visit) const {
+    if (!host)
+      return false;
+    if (read_proxy) {
+      auto invoke = [&](const void* value) { visit(value); };
+      return read_proxy(host, index, &invoke, [](void* context, const void* value) {
+        (*static_cast<decltype(invoke)*>(context))(value);
+      });
+    }
+    const auto* value = element ? element(host, index) : nullptr;
+    if (!value)
+      return false;
+    visit(value);
+    return true;
+  }
+
+  [[nodiscard]] bool valid() const noexcept {
+    return size && (fixed_size == dynamic_sequence_size || (!insert && !erase)) &&
+           (element ? !read_proxy && !write_proxy : read_proxy && !mutable_element);
+  }
 };
 
 struct sequence_data {
