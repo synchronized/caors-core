@@ -9,7 +9,7 @@
 
 ## Unreleased
 
-- 冻结序列化计划支持显式登记自定义 Codec，采集、构造和就地恢复可分别启用。[登记与使用](docs/reference/serialization.md#plan-中的自定义-codec)
+- 冻结计划的自定义 Codec 由 metadata 改为能力登记，调用方改用 `.capability(serialization::cap::codec::of<T, C>())`。多能力类型可用 `use_capability<C>` 固定存档策略；使用原生表达转换的类型须显式选择 `representation`。[选择规则与迁移](docs/reference/serialization.md#plan-如何选择持久化策略)
 
 - 属性约束改为按需存储的类型化注解。使用 `property.schema()` 的调用方可按约束类型迁移至 `property.metadata().find<T>()` 并重新编译。现有范围、默认值等登记写法继续可用。[迁移对照](docs/reference/meta.md#属性约束)
 

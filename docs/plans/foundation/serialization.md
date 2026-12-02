@@ -4,7 +4,7 @@ version: "0.12"
 design_status: accepted_target
 implementation_status: not_started
 source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
-updated: 2026-11-30
+updated: 2026-12-02
 source_documents: 3
 ---
 <!-- SPDX-License-Identifier: MIT -->
@@ -58,7 +58,7 @@ R07A–F 主要设计已确认并归档；实现、测试及精确编码协议�
 | SA06 | required 表示存在性，不是非 Null；缺失非必需字段保留构造初值或现有值。 |
 | SA07 | 稳定逻辑名称唯一字段身份；无 property_id/field_id；重命名迁移数据及持久化路径；格式局部索引非身份。 |
 | SA08–09 | 14 种策略及逻辑表达见下表。 |
-| SA10–11 | 显式授权及策略（含禁止）优先；否则唯一默认候选；先选择再验证，不回退；identified sequence 为组合策略。 |
+| SA10–11 | 显式策略优先，其次是本注册代专门登记的 Codec，最后推导唯一默认表示。详见[现行策略选择](#现行策略选择)。 |
 | SA12 | 指针、借用视图、智能指针、runtime handle、type_id、Meta Handle、resource、callable 不默认持久化。 |
 | SA13–14 | 独立 immutable plan_set 强持 registry_ref；plan 借用 set；无反向所有权，无第二 Registry。 |
 | SA15–16 | plan_set_builder 显式 root、仅收集 root Metadata 的 declared roots，eager reachable；未登记 root 需 typed/type 入口；不在执行期编译。 |
@@ -70,6 +70,15 @@ R07A–F 主要设计已确认并归档；实现、测试及精确编码协议�
 | SA23 | Key 转换保持原生等价关系；Core Key bool/i64/u64/string/guid；Set value 必须 Null；确定性按逻辑 Key 排序。 |
 | SA24 | Plan 格式无关；直接 Reader/Writer 不强制 DOM。 |
 | SA25 | 宿主完整构建 Registry + Plan Set 后发布环境；失败保留旧环境。 |
+
+### 现行策略选择
+
+2026-12-02 修订 SA10–11、SC17–18。Codec 使用 Serialization 自有的 `serialization::cap::codec` 协议，通过类型构建器的 `capability()` 登记。此决定取代早期的 Codec metadata 方案。
+
+1. `serialization::use_capability<C>{}` 为类型选择现有协议。`record` 选择字段记录；`variant_schema` 为 Variant 选择并配置稳定标签。相同 Variant 选择可与其标签配置共存。指向不同策略的显式声明冲突，指定协议或必需配置缺失时构建失败。
+2. 没有显式策略时，当前注册代为该类型登记的 Codec 优先。兼容读写器的旧静态 Codec 不参与推导。
+3. 其余类型必须有唯一默认表示。关联映射和顺序序列同时可用时，诊断列出两者。`sequence_identity` 与 `sequence` 合成带身份序列，仅用 `use_capability<sequence>` 选择。`representation` 须显式选择，链上的每个转换类型独立授权。
+4. 每个原生类型的 Plan 节点只保存所选策略。采集、构造、就地恢复和整值替换各自校验所需操作，缺少操作或子计划不可用时构建失败。构造函数或工厂绑定沿用 Record 规则。
 
 ### 策略表
 | 策略 | 表达 | 约束 |
@@ -87,7 +96,7 @@ R07A–F 主要设计已确认并归档；实现、测试及精确编码协议�
 | Owned Object | Null 或 global Tagged | 实际 Type GUID、显式候选 |
 | Identity Reference | GUID | nil 空，不递归目标、不加载 |
 | Representation | 表达类型的 Value | 显式选择 |
-| Custom Codec | 自定义 | 显式选择 |
+| Custom Codec | 自定义 | 由本代登记，可显式选择 |
 
 ### API 候选
 ```cpp
@@ -168,7 +177,7 @@ SBT01–28：不可复制捕获、按值 Getter、失败无部分结果、候选
 | SC10–11 | Factory Proxy factory_binding 同字段绑定；支持 T 返回及可合法安装 result<T,E>；后者不自动支持不可移动 T。 |
 | SC12–13 | construction_slot<T> 受控最终存储 emplace/generate，单次构造，失败由 Owner 析构已构造候选，无 release/adopt/逃逸；先内部原型，公共扩展签名待定。 |
 | SC14–16 | Representation 原生到原生；Codec 原生到逻辑数据，格式无关；选择统一 logical_reader/writer，Core Value adapter，可选 DOM bridge，不维护两套独立语义。 |
-| SC17–18 | Codec write/construct/restore_into 独立可选，Replace 组合；codec_of<T,Codec>() 类型安全 Metadata，显式策略。 |
+| SC17–18 | Codec write/construct/restore_into 独立可选，Replace 组合；通过类型化绑定登记 serialization::cap::codec；按 SA10–11 选择。 |
 | SC19–21 | Codec 提前声明子 Plan 依赖、动态候选或宿主 root；Schema 显式或 opaque；引用语义声明无引用/子 Plan/专用扫描，不猜 GUID。 |
 | SC22 | 唯一显式构造绑定优先，冲突失败；否则策略明确默认路径；不按输入重载匹配，不失败回退；capture-only 无需构造。 |
 

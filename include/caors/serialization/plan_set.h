@@ -7,9 +7,58 @@
 #include "caors/core/value/value.h"
 #include "caors/meta/registry_ref.h"
 #include "caors/meta/value/value_ref.h"
-#include "caors/serialization/plan_codec.h"
+#include "caors/serialization/cap/codec.h"
+
+namespace caors::meta::cap {
+struct associative;
+struct sequence;
+struct set;
+struct optional;
+struct variant;
+struct enumeration;
+struct scalar;
+struct owned_object;
+struct identity_reference;
+struct representation;
+}
 
 namespace caors::serialization {
+
+/** @brief 挂载到原生类型，指定整个计划使用的持久化协议。仅可选择有独立编码策略的协议。 */
+template <typename C> struct use_capability;
+template <> struct use_capability<cap::codec> {
+  static constexpr std::string_view name = "codec";
+};
+template <> struct use_capability<meta::cap::associative> {
+  static constexpr std::string_view name = "associative";
+};
+template <> struct use_capability<meta::cap::sequence> {
+  static constexpr std::string_view name = "sequence";
+};
+template <> struct use_capability<meta::cap::set> {
+  static constexpr std::string_view name = "set";
+};
+template <> struct use_capability<meta::cap::optional> {
+  static constexpr std::string_view name = "optional";
+};
+template <> struct use_capability<meta::cap::variant> {
+  static constexpr std::string_view name = "variant";
+};
+template <> struct use_capability<meta::cap::enumeration> {
+  static constexpr std::string_view name = "enumeration";
+};
+template <> struct use_capability<meta::cap::scalar> {
+  static constexpr std::string_view name = "scalar";
+};
+template <> struct use_capability<meta::cap::owned_object> {
+  static constexpr std::string_view name = "owned_object";
+};
+template <> struct use_capability<meta::cap::identity_reference> {
+  static constexpr std::string_view name = "identity_reference";
+};
+template <> struct use_capability<meta::cap::representation> {
+  static constexpr std::string_view name = "representation";
+};
 
 /** @brief 记录默认只采集显式包含的字段，all 表示包含本地实例属性。 */
 enum class record_policy { explicit_only, all };
@@ -50,6 +99,8 @@ struct factory_binding {
 struct plan_error {
   error cause;
   base::vector<base::string> path{};
+  /** @brief 策略冲突或指定协议不可用时，列出相关策略名。 */
+  base::vector<base::string> candidates{};
 };
 
 namespace detail {

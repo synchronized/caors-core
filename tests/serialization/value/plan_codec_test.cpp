@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/associative/model.h"
+#include "caors/meta/cap/representation/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/plan_set.h"
 #include "caors/serialization/value_json.h"
 
+#include <algorithm>
+#include <array>
 #include <catch2/catch_all.hpp>
 
 namespace {
@@ -52,7 +56,9 @@ struct full_codec : encode, decode, update {};
 
 template <typename Codec> auto registry_with_codec() {
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<sample>(sample_id).metadata(codec_of<sample, Codec>()).commit());
+  REQUIRE_FALSE(builder.type<sample>(sample_id)
+                    .capability(serialization::cap::codec::of<sample, Codec>())
+                    .commit());
   return builder.build().value();
 }
 
@@ -60,6 +66,11 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
           "[serialization][codec]") {
   auto registry = registry_with_codec<full_codec>();
   auto type = registry.resolve<sample>();
+  const auto codec = type.capability<serialization::cap::codec>();
+  REQUIRE(codec);
+  CHECK(codec.can_write());
+  CHECK(codec.can_construct());
+  CHECK(codec.can_restore_into());
   plan_set_builder builder{registry};
   REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::construct |
                                            plan_operation::restore_into));
@@ -132,7 +143,9 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
   };
   constexpr auto outer_id = guid::literal("ef0af648-fc94-4b70-ae59-e3811f6cfdee");
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<sample>(sample_id).metadata(codec_of<sample, decode>()).commit());
+  REQUIRE_FALSE(types.type<sample>(sample_id)
+                    .capability(serialization::cap::codec::of<sample, decode>())
+                    .commit());
   REQUIRE_FALSE(types.type<envelope>(outer_id)
                     .metadata(record{})
                     .property<&envelope::get, &envelope::set>("inner")(field{})
@@ -246,12 +259,15 @@ TEST_CASE("冻结计划拒绝错误的 Codec 宿主与冲突的显式策略", "[
   meta::registry_builder builder;
   struct other {};
   SECTION("错误宿主") {
-    REQUIRE_FALSE(builder.type<other>(sample_id).metadata(codec_of<sample, full_codec>()).commit());
+    REQUIRE_FALSE(builder.type<other>(sample_id)
+                      .capability(serialization::cap::codec::of<sample, full_codec>())
+                      .commit());
   }
   SECTION("同一宿主选择两种策略") {
     REQUIRE_FALSE(builder.type<sample>(sample_id)
                       .metadata(record{})
-                      .metadata(codec_of<sample, full_codec>())
+                      .metadata(use_capability<serialization::cap::codec>{})
+                      .capability(serialization::cap::codec::of<sample, full_codec>())
                       .commit());
   }
   auto registry = builder.build().value();
@@ -262,4 +278,144 @@ TEST_CASE("冻结计划拒绝错误的 Codec 宿主与冲突的显式策略", "[
   CHECK_FALSE(plans.build());
 }
 
+// 同一原生数组既有顺序视图，也可按第一个数作键、第二个数作值。
+using pair_array = std::array<int, 2>;
+struct single_mapping {
+  using value_type = pair_array;
+  using key_type = int;
+  using mapped_type = int;
+  static constexpr bool enabled = true, owns_elements = true, complete_coverage = true;
+  static std::size_t size(const pair_array&) { return 1; }
+  static bool contains(const pair_array& v, int k) { return v[0] == k; }
+  static const int* find(const pair_array& v, int k) { return contains(v, k) ? &v[1] : nullptr; }
+  template <typename F> static bool visit(const pair_array& v, F f) { return f(v[0], v[1]); }
+};
+struct sum_codec {
+  static error write(logical::writer& out, const pair_array& value) {
+    return out.write_i64(static_cast<std::int64_t>(value[0]) + value[1]);
+  }
+};
+struct array_expression {
+  using value_type = pair_array;
+  using representation_type = int;
+  static constexpr bool enabled = true;
+  static int to_representation(const pair_array& value) { return value[0]; }
+};
+TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力选择持久化形状",
+          "[serialization][codec]") {
+  namespace mc = meta::cap;
+  using codec = serialization::cap::codec;
+  meta::registry_builder types;
+  auto native = types.type<pair_array>(sample_id);
+  native.capability(mc::capability_model<mc::associative, single_mapping>::make());
+  native.capability(mc::capability_model<mc::representation, array_expression>::make());
+  core::value_kind expected = core::value_kind::null;
+  std::int64_t expected_number = 10;
+  base::vector<base::string> conflicts;
+  auto op = plan_operation::capture;
+  SECTION("两种默认能力必须点名") { conflicts = {"associative", "sequence"}; }
+  SECTION("专门登记的 Codec 优先于两个默认能力") {
+    native.capability(codec::of<pair_array, sum_codec>());
+    expected = core::value_kind::int64;
+  }
+  SECTION("显式选择序列优先于 Codec") {
+    native.capability(codec::of<pair_array, sum_codec>()).metadata(use_capability<mc::sequence>{});
+    expected = core::value_kind::sequence;
+  }
+  SECTION("显式选择原生表达优先于 Codec 和容器绑定") {
+    native.capability(codec::of<pair_array, sum_codec>())
+        .metadata(use_capability<mc::representation>{});
+    expected = core::value_kind::int64;
+    expected_number = 3;
+  }
+  SECTION("显式选择关联容器") {
+    native.metadata(use_capability<mc::associative>{});
+    expected = core::value_kind::map;
+  }
+  SECTION("两个显式选择冲突") {
+    native.metadata(use_capability<mc::sequence>{}).metadata(use_capability<mc::associative>{});
+    conflicts = {"associative", "sequence"};
+  }
+  SECTION("显式选择缺失的 Codec") {
+    native.metadata(use_capability<codec>{});
+    conflicts = {"codec"};
+  }
+  SECTION("默认 Codec 缺少恢复操作也不回退到数组") {
+    native.capability(codec::of<pair_array, sum_codec>());
+    op = plan_operation::restore_into;
+  }
+  REQUIRE_FALSE(native.commit());
+  auto registry = types.build().value();
+  auto type = registry.resolve<pair_array>();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, op));
+  auto compiled = plans.build();
+  if (!conflicts.empty()) {
+    REQUIRE_FALSE(compiled);
+    CHECK(std::ranges::is_permutation(compiled.error().candidates, conflicts));
+    return;
+  }
+  if (op == plan_operation::restore_into) {
+    REQUIRE_FALSE(compiled);
+    CHECK(compiled.error().cause == serialization::errc::unsupported);
+    return;
+  }
+  REQUIRE(compiled);
+  pair_array input{3, 7};
+  auto value = compiled->find(type).value().capture(meta::any_ref::from(type, &input));
+  REQUIRE(value);
+  REQUIRE(value->kind() == expected);
+  if (expected == core::value_kind::int64)
+    CHECK(*value->get_if<std::int64_t>() == expected_number);
+}
+
+TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册代", "[serialization][codec]") {
+  namespace mc = meta::cap;
+  struct holder {
+    pair_array items;
+  };
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<pair_array>(sample_id)
+                    .capability(mc::capability_model<mc::associative, single_mapping>::make())
+                    .commit());
+  REQUIRE_FALSE(types.type<holder>(guid::literal("eec99fbe-b7e7-4f81-9710-96b77aed9114"))
+                    .metadata(record{record_policy::all})
+                    .property<&holder::items>("items")
+                    .commit());
+  auto registry = types.build().value();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root<holder>());
+  auto result = plans.build();
+  REQUIRE_FALSE(result);
+  REQUIRE(result.error().path.size() == 1);
+  CHECK(result.error().path.front() == "items");
+  CHECK(result.error().candidates.size() == 2);
+
+  auto other = meta::registry_builder{}.build().value();
+  plan_set_builder defaults{other};
+  REQUIRE_FALSE(defaults.add_root<pair_array>());
+  auto compiled = defaults.build().value();
+  pair_array values{1, 2};
+  auto type = other.resolve<pair_array>();
+  auto captured = compiled.find(type).value().capture(meta::any_ref::from(type, &values));
+  REQUIRE(captured);
+  CHECK(captured->kind() == core::value_kind::sequence);
+}
+
+TEST_CASE("显式记录优先于为同一类型登记的 Codec", "[serialization][codec]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<sample>(sample_id)
+                    .capability(serialization::cap::codec::of<sample, full_codec>())
+                    .metadata(record{record_policy::all})
+                    .property<&sample::n>("native_count")
+                    .commit());
+  auto registry = types.build().value();
+  auto type = registry.resolve<sample>();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type));
+  auto compiled = plans.build().value();
+  sample input{5};
+  auto value = compiled.find(type).value().capture(meta::any_ref::from(type, &input)).value();
+  CHECK(logical::reader_node{value}.find("native_count").has_value());
+}
 } // namespace

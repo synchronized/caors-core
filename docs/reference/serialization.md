@@ -11,15 +11,21 @@ DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，�
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## Plan 如何选择持久化策略
+
+在类型注册上调用 `.metadata(serialization::use_capability<C>{})`，可以为同时支持多种协议的类型固定存档形状。例如用 `C = meta::cap::sequence` 按顺序保存，用 `C = meta::cap::associative` 按键值关系保存。选中序列时，已有的 `sequence_identity` 继续提供元素身份。显式 Record 或带 `variant_schema` 的 Variant 也参与选择。
+
+若未指定，Plan 先使用本注册代为类型登记的 `serialization::cap::codec`，再尝试推导唯一的默认表示。多项选择冲突时，`plan_error::candidates` 列出相关名称，嵌套字段可结合 `path` 定位。构建时会分别检查根请求的操作，缺少任一方向就返回失败。
+
 ## Plan 中的原生表达
 
-原生类型可通过 `meta::cap::representation` 显式声明单步表达类型。采集要求正向转换，
+原生类型通过 `meta::cap::representation` 声明单步表达类型，并通过 `.metadata(use_capability<meta::cap::representation>{})` 授权该转换用于存档。采集要求正向转换，
 构造要求反向转换且表达值可构造；原地恢复还要求目标能够安装完整候选。计划支持多步表达链，
 直接复用最终表达类型的逻辑形态及空值规则。转换失败向调用方传递错误。
 
 ## Plan 中的自定义 Codec
 
-为类型登记 `serialization::codec_of<T, Codec>()` 后，Plan 通过 Codec 的静态函数处理该类型。
+为类型登记 `serialization::cap::codec::of<T, Codec>()` 生成的能力绑定后，Plan 通过 Codec 的静态函数处理该类型。
 三个方向按根请求分别检查。采集调用 `write(logical::writer&, const T&)`，构造调用
 `construct(logical::reader_node)`，就地更新调用 `restore_into(logical::reader_node, T&)`。
 整值替换先构造候选，成功后才安装。Codec 可同时用于记录字段和容器元素。
@@ -37,12 +43,11 @@ struct distance_codec {
   }
 };
 auto status = types.type<distance>(distance_guid)
-    .metadata(caors::serialization::codec_of<distance, distance_codec>())
+    .capability(caors::serialization::cap::codec::of<distance, distance_codec>())
     .commit();
 ```
 
-这个 Codec 支持采集、构造和整值替换。额外请求就地恢复会使计划构建失败。显式 Codec 优先于
-原生类型的默认编码，同时登记 `record`、`variant_schema` 或带持久化绑定的构造签名会使构建失败。
+这个 Codec 支持采集、构造和整值替换。额外请求就地恢复会使计划构建失败。为同一类型另外声明 `record` 时，Plan 使用记录字段。
 透明 Optional 的内部 Codec 须声明 `nullable = false`，执行时也会拒绝其读写 Null。
 
 写出端接受一个完整逻辑值的事件，记录、序列、映射须给出实际项数。读入端可按字段名或下标

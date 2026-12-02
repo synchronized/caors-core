@@ -62,9 +62,9 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   const auto& node = plans.nodes[index];
   const bool construct = operation == plan_operation::construct;
   if (node.codec) {
-    if ((operation == plan_operation::capture && !node.codec->write) ||
-        (construct && !node.codec->construct) ||
-        (operation == plan_operation::restore_into && !node.codec->restore_into))
+    if ((operation == plan_operation::capture && !node.codec->ops.write) ||
+        (construct && !node.codec->ops.construct) ||
+        (operation == plan_operation::restore_into && !node.codec->ops.restore_into))
       return failure(errc::unsupported);
     return {};
   }
@@ -323,7 +323,7 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
     return failure(std::make_error_code(std::errc::value_too_large));
   const auto& node = plans.nodes[index];
   if (node.codec) {
-    if (!node.codec->nullable && input.kind() == core::value_kind::null)
+    if (!node.codec->data.nullable && input.kind() == core::value_kind::null)
       return failure(errc::invalid_type);
     return detail::check_codec_input(input, options, depth, remaining);
   }
@@ -471,7 +471,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   if (!target.mutable_data())
     return failure(errc::invalid_field);
   if (node.codec) {
-    if (auto cause = node.codec->restore_into(logical::reader_node{input}, target.mutable_data()))
+    if (auto cause =
+            node.codec->ops.restore_into(logical::reader_node{input}, target.mutable_data()))
       return failure(cause);
     return {};
   }
@@ -692,8 +693,8 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
                                              const execution_options& options) {
   const auto& node = data.nodes[index];
   if (node.codec) {
-    auto value =
-        node.codec->construct(node.native, logical::reader_node{input}, options.result_resource);
+    auto value = node.codec->ops.construct(node.native, logical::reader_node{input},
+                                           options.result_resource);
     if (!value)
       return failure(value.error());
     return std::move(*value);

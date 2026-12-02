@@ -375,10 +375,12 @@ TEST_CASE("表达链逐步构造非默认原生对象且失败不写入", "[seri
   constexpr auto b = guid::literal("44ec2c6c-c351-4b48-9e0c-035bc166658e");
   meta::registry_builder builder;
   REQUIRE_FALSE(builder.type<length>(a)
+                    .metadata(use_capability<cap::representation>{})
                     .capability<cap::representation>(
                         cap::capability_model<cap::representation, to_ticks>::make())
                     .commit());
   REQUIRE_FALSE(builder.type<ticks>(b)
+                    .metadata(use_capability<cap::representation>{})
                     .capability<cap::representation>(
                         cap::capability_model<cap::representation, to_count>::make())
                     .commit());
@@ -407,14 +409,29 @@ TEST_CASE("表达链逐步构造非默认原生对象且失败不写入", "[seri
 
   meta::registry_builder cycle;
   REQUIRE_FALSE(cycle.type<length>(a)
+                    .metadata(use_capability<cap::representation>{})
                     .capability<cap::representation>(
                         cap::capability_model<cap::representation, to_ticks>::make())
                     .commit());
   REQUIRE_FALSE(cycle.type<ticks>(b)
+                    .metadata(use_capability<cap::representation>{})
                     .capability<cap::representation>(
                         cap::capability_model<cap::representation, ticks_to_length>::make())
                     .commit());
   CHECK_FALSE(cycle.build());
+}
+
+TEST_CASE("单独提供原生表达转换不会隐式授权持久化", "[serialization][capability]") {
+  namespace cap = meta::cap;
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<ticks>(guid::literal("ff59ec2f-0d94-4c8a-aac3-fe927a3a8484"))
+                    .capability(cap::capability_model<cap::representation, to_count>::make())
+                    .commit());
+  auto registry = builder.build().value();
+  REQUIRE(registry.resolve<ticks>().capability<cap::representation>());
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root<ticks>());
+  CHECK_FALSE(plans.build());
 }
 
 TEST_CASE("单向表达绑定按每个根操作分别检查资格", "[serialization][capability]") {
@@ -423,6 +440,7 @@ TEST_CASE("单向表达绑定按每个根操作分别检查资格", "[serializat
   binding.ops.from = nullptr;
   meta::registry_builder builder;
   REQUIRE_FALSE(builder.type<ticks>(guid::literal("e262fb3b-a5ef-455c-b820-d984f03d43de"))
+                    .metadata(use_capability<cap::representation>{})
                     .capability<cap::representation>(binding)
                     .commit());
   auto registry = builder.build().value();

@@ -246,11 +246,12 @@ private:
 };
 } // namespace
 
-result<core::value, plan_error> capture_codec(const plan_codec& codec, const meta::any_ref& source,
-                                              std::size_t depth, execution_options& options) {
+result<core::value, plan_error>
+capture_codec(const meta::cap::capability_binding<cap::codec>& codec, const meta::any_ref& source,
+              std::size_t depth, execution_options& options) {
   value_output out{options, depth};
-  auto status = codec.write(out, source.data());
-  return out.finish(status, codec.nullable);
+  auto status = codec.ops.write(out, source.data());
+  return out.finish(status, codec.data.nullable);
 }
 
 // 输入已经由 Core 验证结构唯一性。这里只检查执行预算，不调用原生 Codec。

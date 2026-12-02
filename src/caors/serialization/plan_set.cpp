@@ -6,6 +6,7 @@
 #include "caors/core/value/builder.h"
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/set/contract.h"
+#include "caors/meta/detail/type_access.h"
 #include "caors/serialization/error.h"
 #include "detail/plan_set_data.h"
 #include "detail/utf8.h"
@@ -77,21 +78,62 @@ std::optional<detail::scalar_reader> scalar_strategy(const meta::type& type,
   return std::nullopt;
 }
 
-bool key_strategy(const meta::type& key) {
-  if (key.metadata().find<detail::plan_codec>())
-    return false;
-  if (const auto* e = meta::detail::selected_binding<meta::cap::enumeration>(key);
-      e && !e->data.entries.empty())
+bool key_strategy(const detail::plan_node& key) {
+  if (key.enumeration)
     return true;
-  const auto* scalar = meta::detail::selected_binding<meta::cap::scalar>(key);
-  if (!scalar && key.id() == runtime_type_of<base::guid>())
-    return true;
-  if (!scalar || scalar->ops.string_borrows_input)
-    return false;
+  if (!key.scalar_binding)
+    return key.is_scalar() && key.native.id() == runtime_type_of<base::guid>();
+  const auto* scalar = key.scalar_binding;
   using enum meta::cap::scalar_kind;
   return scalar->ops.kind == boolean || scalar->ops.kind == signed_integer ||
          scalar->ops.kind == unsigned_integer || scalar->ops.kind == string ||
          scalar->ops.kind == character;
+}
+
+struct strategy_candidate {
+  meta::capability_id id;
+  std::string_view name;
+  bool requested;
+  bool available;
+  bool implicit;
+};
+
+template <typename C>
+strategy_candidate candidate(const meta::type& type, bool available, bool implicit = true,
+                             bool requested = false) {
+  return {meta::cap::contract_id<C>(), use_capability<C>::name,
+          requested || type.metadata().find<use_capability<C>>(), available, implicit};
+}
+
+// 空协议 ID 表示 Record。默认候选没有先后顺序；诊断同时保留所有冲突项及外层字段路径。
+result<meta::capability_id, plan_error> select_strategy(std::span<const strategy_candidate> options,
+                                                        bool registered_codec) {
+  const bool explicit_choice = std::ranges::any_of(options, &strategy_candidate::requested);
+  if (!explicit_choice && registered_codec)
+    return meta::cap::contract_id<cap::codec>();
+  const strategy_candidate* first = nullptr;
+  plan_error issue{errc::invalid_type};
+  for (const auto& opt : options) {
+    if (!(explicit_choice ? opt.requested : opt.implicit && opt.available))
+      continue;
+    if (!first) {
+      first = &opt;
+    } else {
+      if (issue.candidates.empty())
+        issue.candidates.emplace_back(first->name);
+      issue.candidates.emplace_back(opt.name);
+    }
+  }
+  if (!issue.candidates.empty())
+    return unexpected{std::move(issue)};
+  if (!first)
+    return failure(errc::unsupported);
+  if (!first->available) {
+    issue.cause = errc::unsupported;
+    issue.candidates.emplace_back(first->name);
+    return unexpected{std::move(issue)};
+  }
+  return first->id;
 }
 
 class plan_compiler {
@@ -122,18 +164,11 @@ public:
       bound_fields = ctor ? ctor->fields : factory->fields;
     }
     const auto* schema = type.metadata().find<variant_schema>();
-    if (const auto* codec = type.metadata().find<detail::plan_codec>()) {
-      if (codec->owner != type.id() || policy || schema || construction ||
-          !(codec->write || codec->construct || codec->restore_into))
-        return failure(errc::invalid_argument);
-      plans_.nodes[index].codec = codec;
-      plans_.nodes[index].nullability = codec->nullable ? detail::plan_nullability::may_be_null
-                                                        : detail::plan_nullability::never_null;
-      return index;
-    }
+    const auto* local = meta::detail::type_access::registered_data_of(type);
+    const auto* codec = local ? static_cast<const meta::cap::capability_binding<cap::codec>*>(
+                                    local->find_capability(meta::cap::contract_id<cap::codec>()))
+                              : nullptr;
     const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
-    if (schema && (!variant || policy || construction))
-      return failure(errc::invalid_type);
     const auto* scalar_binding = meta::detail::selected_binding<meta::cap::scalar>(type);
     const auto scalar = scalar_strategy(type, scalar_binding ? &scalar_binding->ops : nullptr);
     const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
@@ -146,17 +181,32 @@ public:
     const bool named_enum = enumeration && !enumeration->data.entries.empty();
     const auto* reference = meta::detail::selected_binding<meta::cap::identity_reference>(type);
     const auto* rep_binding = meta::detail::selected_binding<meta::cap::representation>(type);
-    if (identity && !seq)
-      return failure(errc::unsupported);
-    const std::array strategies{owner != nullptr,      named_enum,        bool(scalar),
-                                seq != nullptr,        map != nullptr,    set != nullptr,
-                                optional != nullptr,   schema != nullptr, reference != nullptr,
-                                rep_binding != nullptr};
-    if (!policy && !construction && std::ranges::count(strategies, true) > 1)
-      return failure(errc::invalid_type);
-    if (owner) {
-      if (policy || construction)
-        return failure(errc::invalid_type);
+    using meta::cap::contract_id;
+    const std::array options{
+        strategy_candidate{{}, "record", policy || construction, policy != nullptr, false},
+        candidate<cap::codec>(type, codec != nullptr, false),
+        candidate<meta::cap::variant>(type, variant && schema, false, schema != nullptr),
+        candidate<meta::cap::representation>(type, rep_binding != nullptr, false),
+        candidate<meta::cap::associative>(type, map != nullptr),
+        candidate<meta::cap::sequence>(type, seq != nullptr),
+        candidate<meta::cap::set>(type, set != nullptr),
+        candidate<meta::cap::optional>(type, optional != nullptr),
+        candidate<meta::cap::enumeration>(type, named_enum),
+        candidate<meta::cap::scalar>(type, scalar.has_value()),
+        candidate<meta::cap::owned_object>(type, owner != nullptr),
+        candidate<meta::cap::identity_reference>(type, reference != nullptr)};
+    auto choice = select_strategy(options, codec != nullptr);
+    if (!choice)
+      return unexpected{std::move(choice).error()};
+    if (*choice == contract_id<cap::codec>()) {
+      if (codec->data.owner != type.id() || !cap::codec::validate(*codec))
+        return failure(errc::invalid_argument);
+      plans_.nodes[index].codec = codec;
+      plans_.nodes[index].nullability = codec->data.nullable ? detail::plan_nullability::may_be_null
+                                                             : detail::plan_nullability::never_null;
+      return index;
+    }
+    if (*choice == contract_id<meta::cap::owned_object>()) {
       plans_.nodes[index].owner = &owner->ops;
       plans_.nodes[index].nullability = detail::plan_nullability::may_be_null;
       auto candidates = type.capability<meta::cap::owned_object>().candidates();
@@ -175,22 +225,18 @@ public:
       }
       return index;
     }
-    if (named_enum) {
-      if (policy || construction)
-        return failure(errc::invalid_type);
+    if (*choice == contract_id<meta::cap::enumeration>()) {
       plans_.nodes[index].enumeration = enumeration;
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       return index;
     }
-    if (scalar) {
-      if (policy || construction)
-        return failure(errc::invalid_type);
+    if (*choice == contract_id<meta::cap::scalar>()) {
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = *scalar;
       plans_.nodes[index].scalar_binding = scalar_binding;
       return index;
     }
-    if (!policy && !construction && rep_binding) {
+    if (*choice == contract_id<meta::cap::representation>()) {
       auto facade = type.capability<meta::cap::representation>();
       if (!facade)
         return failure(errc::invalid_type);
@@ -201,7 +247,7 @@ public:
       plans_.nodes[index].element_node = *child;
       return index;
     }
-    if (!policy && !construction && reference) {
+    if (*choice == contract_id<meta::cap::identity_reference>()) {
       if (!reference->data.domain || !plans_.registry.owns(reference->data.target_type(type)))
         return failure(errc::invalid_type);
       // GUID 的 nil 是普通 GUID 值。目标类型只用于描述引用，不递归编译目标计划。
@@ -209,7 +255,7 @@ public:
       plans_.nodes[index].reference = reference;
       return index;
     }
-    if (schema) {
+    if (*choice == contract_id<meta::cap::variant>()) {
       if (!schema->domain || schema->alternative_ids.size() != variant->data.count)
         return failure(errc::invalid_argument);
       base::set<std::uint32_t> ids;
@@ -231,7 +277,7 @@ public:
       }
       return index;
     }
-    if (!policy && !construction && optional) {
+    if (*choice == contract_id<meta::cap::optional>()) {
       plans_.nodes[index].nullability = detail::plan_nullability::may_be_null;
       const auto element = optional->data.value_type(type);
       if (!plans_.registry.owns(element))
@@ -243,7 +289,7 @@ public:
       plans_.nodes[index].element_node = *child;
       return index;
     }
-    if (!policy && !construction && seq) {
+    if (*choice == contract_id<meta::cap::sequence>()) {
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       const auto element = seq->data.element_type(type);
       if (!seq->data.owns_elements || !seq->data.complete_coverage ||
@@ -261,26 +307,30 @@ public:
       plans_.nodes[index].element_node = *child;
       return index;
     }
-    if (!policy && !construction && (map || set)) {
+    if (*choice == contract_id<meta::cap::associative>() ||
+        *choice == contract_id<meta::cap::set>()) {
+      const bool mapped_container = *choice == contract_id<meta::cap::associative>();
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       const meta::cap::detail::keyed_container_ops* keyed =
-          map ? static_cast<const meta::cap::detail::keyed_container_ops*>(&map->ops) : &set->ops;
-      const auto key = map ? map->data.key_type(type) : set->data.key_type(type);
-      const bool complete = map ? map->data.owns_elements && map->data.complete_coverage
+          mapped_container ? static_cast<const meta::cap::detail::keyed_container_ops*>(&map->ops)
+                           : &set->ops;
+      const auto key = mapped_container ? map->data.key_type(type) : set->data.key_type(type);
+      const bool complete = mapped_container
+                                ? map->data.owns_elements && map->data.complete_coverage
                                 : set->data.owns_elements && set->data.complete_coverage;
-      if (!complete || !keyed->size || !keyed->visit || !plans_.registry.owns(key) ||
-          !key_strategy(key))
+      if (!complete || !keyed->size || !keyed->visit || !plans_.registry.owns(key))
         return failure(errc::unsupported);
       auto key_index = compile(key, depth + 1);
       if (!key_index)
         return key_index;
-      if (!plans_.nodes[*key_index].is_scalar() && !plans_.nodes[*key_index].enumeration)
+      if (!key_strategy(plans_.nodes[*key_index]))
         return failure(errc::unsupported);
       plans_.nodes[index].keyed = keyed;
-      plans_.nodes[index].keyed_storage = map ? meta::detail::native_keyed_storage(type, map)
+      plans_.nodes[index].keyed_storage = mapped_container
+                                              ? meta::detail::native_keyed_storage(type, map)
                                               : meta::detail::native_keyed_storage(type, set);
       plans_.nodes[index].key_node = *key_index;
-      if (map) {
+      if (mapped_container) {
         const auto mapped = map->data.mapped_type(type);
         if (!plans_.registry.owns(mapped))
           return failure(errc::invalid_type);
