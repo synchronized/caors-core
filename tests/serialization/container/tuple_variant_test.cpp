@@ -10,6 +10,7 @@
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - rejects std pair length mismatch", "[serialization]") {
+  require_positional_codec<decltype(pair_actor::entry)>();
   require_serializable_property_type<pair_actor>("caors.test.serialization.pair_actor", "entry",
                                                  &pair_actor::entry);
 
@@ -30,6 +31,7 @@ TEST_CASE("serialization - rejects std pair length mismatch", "[serialization]")
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - rejects std tuple length mismatch", "[serialization]") {
+  require_positional_codec<decltype(tuple_actor::entry)>();
   require_serializable_property_type<tuple_actor>("caors.test.serialization.tuple_actor", "entry",
                                                   &tuple_actor::entry);
 
@@ -80,6 +82,7 @@ TEST_CASE("serialization - rejects std variant invalid data", "[serialization]")
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - roundtrips std pair fields", "[serialization]") {
+  require_positional_codec<decltype(pair_actor::entry)>();
   require_serializable_property_type<pair_actor>("caors.test.serialization.pair_actor", "entry",
                                                  &pair_actor::entry);
 
@@ -113,6 +116,7 @@ TEST_CASE("serialization - roundtrips std pair fields", "[serialization]") {
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - roundtrips std tuple fields", "[serialization]") {
+  require_positional_codec<decltype(tuple_actor::entry)>();
   require_serializable_property_type<tuple_actor>("caors.test.serialization.tuple_actor", "entry",
                                                   &tuple_actor::entry);
 
@@ -200,4 +204,40 @@ TEST_CASE("只移动宿主按重复候选的下标解码，载荷失败保留原
   REQUIRE(caors::read_value_from(decoded, *dom).succeeded());
   REQUIRE(decoded.entry.index() == 1);
   CHECK(std::get<1>(decoded.entry) == 11);
+}
+
+TEST_CASE("旧数组格式由当前注册表为 pair 字段显式选择", "[serialization]") {
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  caors::serialization::context context;
+  context.type_context = &types;
+
+  REQUIRE_FALSE(caors::registration::type_<pair_actor>(types, "local.pair_actor")
+                    .meta()
+                    .property("entry", &pair_actor::entry)
+                    .serialization()
+                    .commit());
+  pair_actor actor{{7, caors::string{"seven"}}};
+  const auto missing_json = caors::to_json(context, actor);
+  REQUIRE_FALSE(missing_json);
+  CHECK(missing_json.error() == caors::serialization::errc::unsupported);
+  const auto missing_dom = caors::to_value(context, actor);
+  REQUIRE_FALSE(missing_dom);
+  CHECK(missing_dom.error() == caors::serialization::errc::unsupported);
+  REQUIRE(caors::read_json_from(context, actor, R"({"entry":[9,"nine"]})") ==
+          caors::serialization::errc::unsupported);
+  CHECK(actor.entry.first == 7);
+  CHECK(actor.entry.second == "seven");
+
+  using entry_type = decltype(actor.entry);
+  const auto name = caors::meta::resolve<entry_type>(types).name().view();
+  REQUIRE_FALSE(caors::registration::type_<entry_type>(types, name)
+                    .meta()
+                    .capability(caors::serialization::positional_codec())
+                    .commit());
+  REQUIRE_FALSE(caors::read_json_from(context, actor, R"({"entry":[9,"nine"]})"));
+  const auto json = caors::to_json(context, actor);
+  REQUIRE(json);
+  CHECK(*json == R"({"entry":[9,"nine"]})");
+  REQUIRE(caors::to_value(context, actor));
 }

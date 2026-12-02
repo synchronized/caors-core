@@ -756,6 +756,7 @@ TEST_CASE("serialization - MessagePack typed APIs round trip nested and standard
           .commit()));
   require_serializable_property_type<vector_actor>("caors.test.serialization.vector_actor",
                                                    "scores", &vector_actor::scores);
+  require_positional_codec<decltype(tuple_actor::entry)>();
   require_serializable_property_type<tuple_actor>("caors.test.serialization.tuple_actor", "entry",
                                                   &tuple_actor::entry);
   require_serializable_property_type<variant_actor>("caors.test.serialization.variant_actor",

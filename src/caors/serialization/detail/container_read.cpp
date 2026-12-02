@@ -8,6 +8,8 @@
 #include "caors/serialization/error.h"
 #include "helpers.h"
 
+#include "caors/meta/value/view_factory.h"
+
 #include "caors/serialization/detail/scratch_memory.h"
 #include "construction.h"
 
@@ -336,8 +338,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   if (target.assignable()) {
     any decoded = default_construct_for(target, context);
     if (decoded.valid()) {
-      error status =
-          read_pair_into_view(reader, decoded.get_capability<meta::pair_capability>(), context);
+      error status = read_pair_into_view(reader, meta::make_pair_view(decoded.ref()), context);
       if (status) {
         return status;
       }
@@ -350,7 +351,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
     }
   }
 
-  return read_pair_into_view(reader, target.get_capability<meta::pair_capability>(), context);
+  return read_pair_into_view(reader, meta::make_pair_view(target), context);
 }
 
 [[nodiscard]] error read_tuple_into_view(reader& reader, const meta::tuple_view& view,
@@ -404,8 +405,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   if (target.assignable()) {
     any decoded = default_construct_for(target, context);
     if (decoded.valid()) {
-      error status =
-          read_tuple_into_view(reader, decoded.get_capability<meta::tuple_capability>(), context);
+      error status = read_tuple_into_view(reader, meta::make_tuple_view(decoded.ref()), context);
       if (status) {
         return status;
       }
@@ -418,7 +418,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
     }
   }
 
-  return read_tuple_into_view(reader, target.get_capability<meta::tuple_capability>(), context);
+  return read_tuple_into_view(reader, meta::make_tuple_view(target), context);
 }
 
 [[nodiscard]] error read_variant_value(reader& reader, const any_ref& target,

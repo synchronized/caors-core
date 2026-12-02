@@ -355,6 +355,14 @@ struct nested_vector_actor {
   return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
 }
 
+template <typename T> void require_positional_codec() {
+  const auto name = caors::meta::resolve<T>().name().view();
+  REQUIRE(registration_result_ok(caors::registration::type_<T>(name)
+                                     .meta()
+                                     .capability(caors::serialization::positional_codec())
+                                     .commit()));
+}
+
 template <typename T, typename Member>
 void require_serializable_property_type(std::string_view type_name, std::string_view property_name,
                                         Member member) {

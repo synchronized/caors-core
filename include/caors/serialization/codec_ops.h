@@ -4,6 +4,7 @@
 #ifndef CAORS_SERIALIZATION_CODEC_OPS_H_
 #define CAORS_SERIALIZATION_CODEC_OPS_H_
 
+#include "caors/base/export.h"
 #include "caors/error.h"
 #include "caors/meta/value/variant.h"
 #include "caors/result.h"
@@ -53,6 +54,9 @@ struct codec_ops {
            make_value_ref != nullptr;
   }
 };
+
+/** @brief 为旧字段序列化显式选择按位置读写 pair 或 tuple 的固定长度数组格式。 */
+[[nodiscard]] CAORS_API codec_ops positional_codec() noexcept;
 
 } // namespace caors::serialization
 

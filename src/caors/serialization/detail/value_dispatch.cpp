@@ -6,13 +6,38 @@
 
 #include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/property_access.h"
+#include "caors/meta/detail/type_access.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value.h"
+#include "caors/meta/value/view_factory.h"
+#include "caors/serialization/codec_ops.h"
 
 namespace caors::serialization::detail {
 
 namespace {
+
+// 宿主操作和所选注册表中的 codec 可能来自不同的 layer，调用期间须同时保活。
+class registered_codec final {
+public:
+  registered_codec(const serialization::context& context, const meta::type& host)
+      : host_guard_(host), owner_(meta::find(context.effective_type_context(), host.id())),
+        codec_guard_(owner_) {}
+
+  [[nodiscard]] const codec_ops* get() const noexcept {
+    const auto* record = host_guard_ && codec_guard_
+                             ? meta::detail::type_access::registered_data_of(owner_)
+                             : nullptr;
+    return record ? static_cast<const codec_ops*>(
+                        record->find_capability(meta::capability_key_of<codec_ops>()))
+                  : nullptr;
+  }
+
+private:
+  meta::detail::layer_call_guard host_guard_;
+  meta::type owner_;
+  meta::detail::layer_call_guard codec_guard_;
+};
 
 [[nodiscard]] bool codec_can_make_value(const serialization::codec_ops* ops) noexcept {
   return ops != nullptr && (ops->make_value != nullptr || ops->make_value_ref != nullptr);
@@ -350,16 +375,10 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
                        : caors::unexpected{caors::error{errc::unsupported}};
   }
 
-  case meta::type_kind::pair: {
-    meta::pair_view pair = value.get_capability<meta::pair_capability>();
-    return pair.valid() ? make_pair_value(pair, context)
-                        : caors::unexpected{caors::error{errc::unsupported}};
-  }
-
+  case meta::type_kind::pair:
   case meta::type_kind::tuple: {
-    meta::tuple_view tuple = value.get_capability<meta::tuple_capability>();
-    return tuple.valid() ? make_tuple_value(tuple, context)
-                         : caors::unexpected{caors::error{errc::unsupported}};
+    const registered_codec codec{context, value.get_type()};
+    return make_value_with_codec_ops(codec.get(), context, value);
   }
 
   case meta::type_kind::variant: {
@@ -427,14 +446,10 @@ error write_serialized_value(writer& writer, const any_ref& value,
                        : error{errc::unsupported};
   }
 
-  case meta::type_kind::pair: {
-    meta::pair_view pair = value.get_capability<meta::pair_capability>();
-    return pair.valid() ? write_pair_value(writer, pair, context) : error{errc::unsupported};
-  }
-
+  case meta::type_kind::pair:
   case meta::type_kind::tuple: {
-    meta::tuple_view tuple = value.get_capability<meta::tuple_capability>();
-    return tuple.valid() ? write_tuple_value(writer, tuple, context) : error{errc::unsupported};
+    const registered_codec codec{context, value.get_type()};
+    return write_with_codec_ops(codec.get(), context, writer, value);
   }
 
   case meta::type_kind::variant: {
@@ -486,14 +501,10 @@ error read_serialized_value(reader& reader, const any_ref& target,
     return read_associative_value(reader, target, context);
 
   case meta::type_kind::pair:
-    return target.get_capability<meta::pair_capability>().valid()
-               ? read_pair_value(reader, target, context)
-               : error{errc::unsupported};
-
-  case meta::type_kind::tuple:
-    return target.get_capability<meta::tuple_capability>().valid()
-               ? read_tuple_value(reader, target, context)
-               : error{errc::unsupported};
+  case meta::type_kind::tuple: {
+    const registered_codec codec{context, target.get_type()};
+    return read_with_codec_ops(codec.get(), context, reader, target);
+  }
 
   case meta::type_kind::variant:
     return read_variant_value(reader, target, context);
@@ -626,3 +637,42 @@ error read_missing_tolerant_field(reader& reader, void* object,
 }
 
 } // namespace caors::serialization::detail
+
+namespace caors::serialization {
+
+codec_ops positional_codec() noexcept {
+  return {
+      .write_ref = [](const context& ctx, writer& out, const meta::any_ref& host) -> error {
+        switch (host.get_type().kind()) {
+        case meta::type_kind::pair:
+          return detail::write_pair_value(out, meta::make_pair_view(host), ctx);
+        case meta::type_kind::tuple:
+          return detail::write_tuple_value(out, meta::make_tuple_view(host), ctx);
+        default:
+          return errc::unsupported;
+        }
+      },
+      .read = [](const context& ctx, reader& in, const meta::any_ref& host) -> error {
+        switch (host.get_type().kind()) {
+        case meta::type_kind::pair:
+          return detail::read_pair_value(in, host, ctx);
+        case meta::type_kind::tuple:
+          return detail::read_tuple_value(in, host, ctx);
+        default:
+          return errc::unsupported;
+        }
+      },
+      .make_value_ref = [](const context& ctx, const meta::any_ref& host) -> variant_result {
+        switch (host.get_type().kind()) {
+        case meta::type_kind::pair:
+          return detail::make_pair_value(meta::make_pair_view(host), ctx);
+        case meta::type_kind::tuple:
+          return detail::make_tuple_value(meta::make_tuple_view(host), ctx);
+        default:
+          return unexpected{error{errc::unsupported}};
+        }
+      },
+  };
+}
+
+} // namespace caors::serialization

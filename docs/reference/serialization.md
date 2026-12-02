@@ -876,13 +876,13 @@ resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>
 `serialization::find_codec(meta::type)` 或
 `meta::type::get_capability<serialization::codec_capability>()` 查询 codec 能力。`any` / `any_ref`
 和反射字段路径会先从它们携带的 `meta::type` 查询 codec capability。未命中时继续走标量、枚举、
-容器 view、wrapper view、pair、tuple、variant 和已注册对象字段递归路径。
+容器 view、wrapper view、variant 和已注册对象字段递归路径。pair 和 tuple 字段须在调用方注册表中选择 codec。
 `codec_of<T>()`、`find_codec()` 和 `meta::type::get_capability<T>()` 均返回
 `serialization::codec_capability`。它负责类型级能力查询，并通过 `bind(any_ref)` 返回
 `codec_view`；实例级 `write()`、`read()` 和 `make_value()` 由绑定 view 提供。需要按 C++ 类型查询时
 使用 `codec_of<T>()`，已经有 `meta::type` 时使用 `find_codec(meta::type)`。
 这样 `guid`、`type_guid` 这类语义上是
-原子值的类型，不需要暴露内部字段结构。容器、pair、tuple、variant、裸指针和普通 wrapper 字段优先通过
+原子值的类型，不需要暴露内部字段结构。容器、variant、裸指针和普通 wrapper 字段优先通过
 `meta::type` 生成的视图递归处理内部值，因此这类字段通常不需要显式注册
 `serialization::codec_traits<T>`。
 
@@ -956,12 +956,12 @@ codec 和 meta 类型系统的边界：
 因此基础标量和常见字符串不需要显式注册 codec，也不要求先完成 meta 注册。用户自定义 codec 始终优先于
 默认标量 fallback。
 
-反射字段中的容器、pair、tuple、variant、裸指针和普通 wrapper 不要求显式调用
+反射字段中的容器、variant、裸指针和普通 wrapper 不要求显式调用
 额外 codec 注册，也不要求每一种容器模板组合都注册为 meta 类型。字段类型会根据
-`meta::cap::sequence_traits<T>`、`meta::cap::set_traits<T>`、`meta::cap::map_traits<T>`、`meta::cap::pair_traits<T>`、`meta::cap::tuple_traits<T>` 或
-`meta::cap::variant_traits<T>` 生成运行期访问能力，序列化层随后按元素、key、first、候选下标和 value 递归处理。
+`meta::cap::sequence_traits<T>`、`meta::cap::set_traits<T>`、`meta::cap::map_traits<T>` 或
+`meta::cap::variant_traits<T>` 生成运行期访问能力，序列化层随后按元素、key、候选下标和 value 递归处理。
 递归用到的业务类型如果需要稳定名称、GUID、反射字段、多态构造或对象工厂，仍应通过
-`registration::type_<T>("name")` 显式注册。自定义容器扩展示例：
+`registration::type_<T>("name")` 显式注册。
 
 ### 配置校验 schema
 
@@ -1029,9 +1029,22 @@ struct sequence_traits<my_sequence<T>> {
 ```
 
 当前 text/json writer 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
-DOM reader 同时接受 `variant::dictionary` 和 pair 数组形态。普通 `std::pair<T, U>` 字段会写成
+DOM reader 同时接受 `variant::dictionary` 和 pair 数组形态。为具体类型登记 `serialization::positional_codec()` 后，旧读写器将 `std::pair<T, U>` 字段写成
 `[first, second]`，读入时数组长度必须等于 2，长度不匹配会返回失败。
-普通 `std::tuple<Ts...>` 字段会写成 `[v0, v1, ...]`，读入时数组长度必须等于 tuple 元素数量。
+同一 codec 将 `std::tuple<Ts...>` 字段写成 `[v0, v1, ...]`，读入时数组长度必须等于 tuple 元素数量。
+字段和容器元素都使用当前序列化上下文的注册表。需要沿用历史数组格式时，在对应类型首次注册时选择该 codec。省略登记会返回 `serialization::errc::unsupported`。例如：
+
+```cpp
+using entry = std::pair<int, int>;
+auto name = caors::meta::resolve<entry>(types).name().view();
+auto status = caors::registration::type_<entry>(types, name)
+                  .meta()
+                  .capability(caors::serialization::positional_codec())
+                  .commit();
+```
+
+其中 `types` 是读写时使用的 `meta::context`。业务类型也可在同一位置登记自定义 `codec_ops`。
+
 普通 `std::variant<Ts...>` 字段会写成 `[index, value]`，`index` 是当前候选下标；读入时数组长度必须等于 2，
 `index` 必须在候选范围内。目标对象处于同一分支时更新已有值。切换分支时，读取器通过构造上下文或默认构造创建候选，成功读取载荷和数组结尾后才安装候选。
 
@@ -1129,7 +1142,7 @@ template <> struct codec_traits<custom_value> {
 | 顺序容器、集合、关联容器 | 通过 `cap::sequence_view`、`cap::set_view`、`cap::map_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
 | `std::span<T>` / `std::span<T, N>` | 借用顺序视图，元素是否可写由 `T` 和字段可写性决定 | 支持，按数组写出 | 默认拒绝；显式允许调用方缓冲区写入后，长度完全一致的可写 span 可以读回 |
 | `std::array<T, N>` | 固定长度顺序视图 | 支持 | 支持，但输入长度必须等于 `N`；长度不匹配返回 `serialization::errc::invalid_argument` |
-| `std::pair`、`std::tuple`、`std::variant` | 通过 pair / tuple / variant 视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `serialization::errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |
+| `std::pair`、`std::tuple`、`std::variant` | pair、tuple 显式登记位置 codec，variant 通过能力视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `serialization::errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |
 
 - `std::string_view` 默认拒绝反序列化写回，避免把临时字符串读入成悬空引用。调用方如果提供
   `serialization::context::state.storage.string_view_storage`，序列化层会把每个读入文本追加为独立字符串，再让字段
@@ -1150,7 +1163,7 @@ template <> struct codec_traits<custom_value> {
   会阻止无限展开，但不会把对象图转换为引用图；需要身份保持时使用 `caors::objects::ptr<T>`、
   `caors::objects::handle` 或 `caors::objects::typed_handle<T>`。
 - 传统 JSON 和 DOM 通过 `cap::enumeration` 将枚举写为底层整数。作用域枚举可恢复底层范围内的未命名值。非作用域枚举只接受当前绑定中已登记的数值。DOM 的整数符号与目标不同时，先检查范围再转换。冻结计划中的枚举名称与别名沿用名称表。
-- 容器、指针、wrapper、pair、tuple 和 variant 通过 `meta::type` 生成运行期视图，不要求每一种
+- 容器、指针、wrapper 和 variant 通过 `meta::type` 生成运行期视图，不要求每一种
   `std::vector<T>`、`std::map<K, V>` 或嵌套组合都注册为 meta 类型。元素或候选值如果需要稳定名称、
   GUID、多态构造或对象工厂，仍应作为业务类型显式注册。
 - 多层指针 / wrapper 组合逐层借用内部值并递归展开，受
@@ -1170,9 +1183,9 @@ template <> struct codec_traits<custom_value> {
   `std::variant` 切换候选、关联容器 key/value 临时值，以及普通类多态值 factory。容器最终存储仍由目标容器
   自身 allocator 管理；上下文不会替换已存在容器的 allocator。标准顺序容器适配会把该资源传给新增的
   allocator-aware 元素。
-- `std::pair<T, U>` 已支持按二元素数组 `[first, second]` 读写；反序列化时数组长度必须等于 2，
+- `std::pair<T, U>` 登记位置 codec 后按二元素数组 `[first, second]` 读写；反序列化时数组长度必须等于 2，
   否则返回 `serialization::errc::invalid_argument`。
-- `std::tuple<...>` 已支持按元素数组 `[v0, v1, ...]` 读写；反序列化时数组长度必须等于 tuple
+- `std::tuple<...>` 登记位置 codec 后按元素数组 `[v0, v1, ...]` 读写；反序列化时数组长度必须等于 tuple
   元素数量，否则返回 `serialization::errc::invalid_argument`。
 - `std::variant<...>` 已支持按 tagged union 数组 `[index, value]` 读写；反序列化时数组长度必须等于 2，
   `index` 必须在候选范围内，否则返回 `serialization::errc::invalid_argument`。相同候选会更新已有值；切换候选时目标候选
