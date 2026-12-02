@@ -109,3 +109,7 @@ GLM 迁移及其他标量类型的存档契约仍属后续工作。[记录格式
 ## 2026-12-03 双精度和整数数学记录
 
 Windows MSVC Debug 共享库与静态库各通过 `caors.serialization.math` 和 `caors.serialization.value`，相机示例均读回位置 `(0, 2, 5)`。32 个公开数学类型均可作为采集与原地恢复的根类型一起冻结。JSON 与 MessagePack 往返覆盖双精度非对称矩阵、有符号包围盒和无符号向量，保留双精度有效位与 32 位整数端点。[数学记录回归用例](../../tests/serialization/math/math_record_test.cpp)
+
+## 2026-12-03 序列化基准调用方迁移
+
+Windows MSVC Debug 下构建并运行 `caors_benchmarks 3`。普通 JSON、MessagePack 和原生对象产生相等的角色记录，分配样本完成各 1,000 次操作。此次运行用于验证基准入口与资源作用域，未生成耗时基线。[样本统计范围](../guides/benchmarking.md#分配统计)

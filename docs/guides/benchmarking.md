@@ -54,7 +54,7 @@ build/linux-clang-benchmark/benchmarks/caors_benchmarks 100000
 当前 registry 查询快路径的 release 摘要见
 `benchmarks/results/2026-07-27-windows-clang-benchmark-7015a59.md`。
 
-Meta wrapper 的布局与注册分配样本随普通 benchmark 输出。每个样本向独立 registry 注入跟踪资源，输出空 registry 的基线、注册增量和销毁后的存活字节。JSON DOM 样本向解析结果注入跟踪资源。历史样本的统计范围可能不同，比较时须核对资源来源。
+Meta wrapper 的布局与注册分配样本随普通 benchmark 输出。每个样本向独立 registry 注入跟踪资源，输出空 registry 的基线、注册增量和销毁后的存活字节。序列化样本按下方列出的输出、结果或临时资源统计。历史样本的统计范围可能不同，比较时须核对资源来源。
 
 ## 独立调度器目标
 
@@ -113,30 +113,19 @@ wrapper 的所有权与擦除结构。
   `math.meta.method_vec3_direct/value/any`、`math.meta.any_ref_vec3`、`math.meta.any_vec3` 和
   `math.meta.any_quat`。这些用例用于观察数学类型经过 `meta::property`、`meta::method`、
   `meta::value`、`any` 和 `any_ref` 时的额外成本，并与直接 C++ 调用对比。
-- `serialization::to_value()` / `write_json_to()` / `to_json()` / `parse_json()` / `read_value_from()` / `read_json_from()`：
-  反射对象到 `variant` DOM、复用 buffer JSON 写出、一次性 JSON 字符串、JSON parse、DOM 读回对象和
-  JSON 文本 reader 直接读回对象的主路径。
-- MessagePack：`parse_messagepack`、`deserialize_from_messagepack_variant` 和
-  `read_messagepack_from` 分别测 DOM 解析、预解析 DOM 读回 typed 对象及完整 typed 读取。
-- 序列化拆分项：`schema_view_find` 测默认 registry 上的序列化 schema 视图查询，
-  `bound_schema_fields` 测提交后已绑定字段 schema 的遍历，`schema_property_lookup` 测按 schema 字段名查 property，`properties_get_ref` 测属性引用读取，
-  `field_refs_to_variant` 测字段引用转 DOM，`manual_variant_object_direct` 测不经过反射的手动 DOM 构造，
-  `write_value_to_json_reused_buffer` 测预构造 DOM 写入 JSON，`direct_json_writer_object` 测直接驱动 JSON
-  writer 写对象。这些用例用于判断完整 JSON 序列化成本主要来自 schema 注册表、字段查找、反射、DOM 构造、
-  DOM 写出、reader 字段索引还是 writer 本身。
+- 序列化基准在计时前冻结角色类型的计划并导出契约。准备阶段校验同一角色的原生采集、普通 JSON 解析和 MessagePack 解析均得到相同的具名记录。
+- `plan_capture` 和 `manual_core_record` 分别测计划采集和直接构造记录。`plan_find`、`plan_schema_property_lookup`、`properties_get_ref` 和 `field_refs_to_core_value` 拆分计划查询、按契约字段查属性、借用字段以及从已知标量构造值的成本。
+- `schema_decode_json`、`schema_decode_messagepack` 测按离线契约解析为 `core::value`。`plan_restore_json_value` 和 `plan_restore_messagepack_value` 从预解析值恢复对象。`plan_read_json` 和 `plan_read_messagepack` 包括格式读取与对象恢复。
+- JSON 写出包含直接驱动 writer、计划写入复用缓冲区、计划返回新字符串和从预构造记录按契约编码。带 `plan_`、`schema_` 的新样本与历史旧 DOM 样本使用不同的计时名称。
 
 ## 分配统计
 
 `caors_benchmarks` 在时间统计之外会额外打印 `Allocation samples`。这些样本使用
 `tracking_resource` 记录分配次数、分配字节、峰值和退出样本后的 live 字节数，用来辅助判断：
 
-- `serialization.to_value`：DOM 构造阶段是否产生大量临时分配。
-- `serialization.write_json_to_reused_buffer`：复用输出 buffer 后是否仍有内部容器分配。
-- `serialization.parse_json`：JSON parser 当前需要通过默认 resource 观察分配；这也提示后续 parser
-  应继续收敛到显式 `memory_resource`。
-- `serialization.read_messagepack_from.result`：typed 读取内部 DOM 和最终结果资源分配。
-- `serialization.read_messagepack_from.temporary_upstream` / `temporary_logical`：线程临时
-  `stack_resource` 的上游 chunk 分配及逻辑峰值、marker/rewind 次数。
+- `serialization.plan_capture.scratch` 和 `serialization.plan_read_json.scratch` 仅统计传给执行选项的临时资源。不可变值的独立存储不计入该数字。
+- `serialization.plan_write_json_reused_buffer.output_and_scratch` 汇总输出缓冲、writer 与计划向跟踪资源申请的内存。
+- `serialization.plan_read_messagepack.result` 记录显式结果资源的分配。`temporary_upstream` 和 `temporary_logical` 分别记录临时栈的上游分配和逻辑峰值。每次读取由样本建立作用域并回退临时栈。
 
 分配统计不是耗时 benchmark。它用于发现分配热点和泄漏风险，正式性能对比仍以 Release benchmark
 同机重复运行结果为准。

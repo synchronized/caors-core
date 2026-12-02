@@ -3,7 +3,10 @@
 
 #include "support/benchmark_support.h"
 
+#include "caors/meta/registry_builder.h"
 #include "caors/registration.h"
+
+#include <array>
 
 #include <charconv>
 #include <cstdlib>
@@ -46,30 +49,46 @@ caors::serialization::type_schema make_benchmark_actor_schema() {
   });
 }
 
-caors::variant make_benchmark_actor_variant_direct(const benchmark_actor& actor) {
-  caors::variant::object_type members;
-  members.reserve(4);
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(static_cast<std::int64_t>(actor.id)),
-  });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"health"},
-      0,
-      caors::variant::from(static_cast<double>(actor.health)),
-  });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"active"},
-      0,
-      caors::variant::from(actor.active),
-  });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"name"},
-      0,
-      caors::variant::from(std::string_view{actor.name.data(), actor.name.size()}),
-  });
-  return caors::variant::object(std::move(members));
+namespace {
+constexpr auto actor_guid = guid::literal("fa5216a8-5233-46ae-9277-1e6daebd4236");
+}
+
+const benchmark_actor_plan& frozen_actor_plan() {
+  static const auto fixture = [] {
+    meta::registry_builder types;
+    if (auto status = types.type<benchmark_actor>(actor_guid, "caors.benchmark.actor")
+                          .metadata(serialization::record{serialization::record_policy::all, 1})
+                          .property<&benchmark_actor::id>("id")
+                          .property<&benchmark_actor::health>("health")
+                          .property<&benchmark_actor::active>("active")
+                          .property<&benchmark_actor::name>("name")
+                          .commit()) {
+      std::cerr << "注册角色序列化基准类型失败" << '\n';
+      std::exit(EXIT_FAILURE);
+    }
+    auto registry = types.build().value();
+    auto type = registry.resolve<benchmark_actor>();
+    serialization::plan_set_builder builder{registry};
+    if (builder.add_root(type, serialization::plan_operation::capture |
+                                   serialization::plan_operation::restore_into)) {
+      std::cerr << "登记角色序列化基准计划失败" << '\n';
+      std::exit(EXIT_FAILURE);
+    }
+    auto plans = builder.build().value();
+    return benchmark_actor_plan{type, plans, plans.find(type).value()};
+  }();
+  return fixture;
+}
+
+core::value make_benchmark_actor_record(const benchmark_actor& actor) {
+  using core::value;
+  const std::array<core::record_field, 4> fields{{
+      {"id", value{actor.id}},
+      {"health", value{actor.health}},
+      {"active", value{actor.active}},
+      {"name", value{std::string_view{actor.name}}},
+  }};
+  return value::record(actor_guid, fields).value();
 }
 
 caors::error write_benchmark_actor_json_direct(caors::serialization::writer& writer,
@@ -174,11 +193,6 @@ void ensure_benchmark_types_registered() {
           .method("add_default", &benchmark_actor::add_default,
                   caors::meta::registration::default_argument(8))
           .method("take_i64", &benchmark_actor::take_i64)
-          .serialization()
-          .field("id")
-          .field("health")
-          .field("active")
-          .field("name")
           .commit();
   if (registration_status.failed()) {
     std::cerr << "注册 benchmark 类型失败\n";

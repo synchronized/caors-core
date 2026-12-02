@@ -56,7 +56,14 @@ inline constexpr std::string_view benchmark_actor_json{
     R"({"id":7,"health":95.5,"active":true,"name":"Ada"})"};
 
 [[nodiscard]] caors::serialization::type_schema make_benchmark_actor_schema();
-[[nodiscard]] caors::variant make_benchmark_actor_variant_direct(const benchmark_actor& actor);
+struct benchmark_actor_plan {
+  meta::type type;
+  serialization::plan_set_ref plans;
+  serialization::plan plan;
+};
+
+[[nodiscard]] const benchmark_actor_plan& frozen_actor_plan();
+[[nodiscard]] core::value make_benchmark_actor_record(const benchmark_actor& actor);
 [[nodiscard]] caors::error
 write_benchmark_actor_json_direct(caors::serialization::writer& writer,
                                   const benchmark_actor& actor,
