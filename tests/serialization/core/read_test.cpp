@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <string_view>
 #include <utility>
 
@@ -332,6 +334,26 @@ TEST_CASE("serialization - json parser applies parser side options", "[serializa
   REQUIRE(id != nullptr);
   REQUIRE(id->try_as_u64() != nullptr);
   CHECK(*id->try_as_u64() == 2U);
+}
+
+TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[serialization]") {
+  using caors::serialization::parse_json;
+  const auto negative = parse_json("-9223372036854775808").value();
+  const auto positive = parse_json("18446744073709551615").value();
+  const auto exponent = parse_json("-12.5E-1").value();
+  REQUIRE(negative.try_as_i64());
+  REQUIRE(positive.try_as_u64());
+  REQUIRE(exponent.try_as_f64());
+  CHECK(*negative.try_as_i64() == (std::numeric_limits<std::int64_t>::min)());
+  CHECK(*positive.try_as_u64() == (std::numeric_limits<std::uint64_t>::max)());
+  CHECK(*exponent.try_as_f64() == -1.25);
+  for (auto text : {"01", "-.5", "1.", "1e+", "1e999", "18446744073709551616",
+                    "-9223372036854775809"}) {
+    CAPTURE(text);
+    const auto parsed = parse_json(text);
+    REQUIRE_FALSE(parsed);
+    CHECK(parsed.error() == caors::serialization::errc::invalid_argument);
+  }
 }
 
 TEST_CASE("serialization - json parser decodes unicode escapes as utf8", "[serialization]") {
