@@ -57,9 +57,9 @@ caors::meta::registry_ref generation() {
                     .metadata(record{record_policy::all})
                     .commit());
   REQUIRE_FALSE(types.type<actor>(actor_id, "actor")
-                    .property<&actor::location>("location", field{"$type"})
+                    .property<&actor::location>("location")(field{"$type"})
                     .property<&actor::transient>("transient")
-                    .property<&actor::score>("score", field{})
+                    .property<&actor::score>("score")(field{})
                     .metadata(record{})
                     .commit());
   auto result = types.build();

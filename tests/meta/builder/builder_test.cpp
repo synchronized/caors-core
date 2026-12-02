@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_type_builder_meta_type_builder_commits_complete_type_record_test.cpp
 
+#include "caors/config.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_type_builder_test_support.h"
@@ -206,6 +207,7 @@ TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {
 namespace {
 struct annotated_sample {
   int field;
+  int other;
 };
 struct label {
   int value;
@@ -224,7 +226,10 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
   auto entry = builder.type<annotated_sample>(id);
   entry.metadata(label{1}).emplace_metadata<immovable_label>(3);
   SECTION("冻结后按归一化类型读取所属目标") {
-    REQUIRE_FALSE(entry.property<&annotated_sample::field>("field", label{2}).commit());
+    auto first = entry.property<&annotated_sample::field>("field");
+    auto second = first.property<&annotated_sample::other>("other");
+    second(label{4});
+    REQUIRE_FALSE(first(label{2}).commit());
     auto registry = builder.build().value();
     const auto type = registry.resolve<annotated_sample>();
     const auto property = type.find_property("field");
@@ -233,6 +238,11 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     REQUIRE(on_type);
     REQUIRE(on_property);
     CHECK(on_type->value == 1);
+    CHECK(on_property->value == 2);
+    const auto other_property = type.find_property("other");
+    REQUIRE(other_property.metadata().find<label>());
+    CHECK(other_property.metadata().find<label>()->value == 4);
+    CHECK(first(label{9}).commit() == meta::registration_errc::invalid_argument);
     CHECK(on_property->value == 2);
     REQUIRE(type.metadata().find<immovable_label>());
     CHECK(type.metadata().find<immovable_label>()->value == 3);
@@ -246,6 +256,27 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     return;
   }
   SECTION("重复类型注解") { entry.metadata(label{2}); }
+#if CAORS_HAS_EXCEPTIONS
+  SECTION("注解构造抛出后拒绝发布已经写入的条目") {
+    struct copy_error {};
+    struct throwing_annotation {
+      throwing_annotation() = default;
+      throwing_annotation(const throwing_annotation&) { throw copy_error{}; }
+    } annotation;
+    auto property = entry.property<&annotated_sample::field>("field");
+    REQUIRE_THROWS_AS(property(label{2}, annotation), copy_error);
+    CHECK(entry.commit() == meta::registration_errc::invalid_argument);
+    CHECK_FALSE(builder.build().value().resolve<annotated_sample>().registered());
+    return;
+  }
+#endif
+  SECTION("代理保留声明的首个错误") {
+    auto invalid = entry.property<&annotated_sample::field>("");
+    invalid(label{2}).property<&annotated_sample::other>("other")(label{3});
+    CHECK(entry.commit() == meta::registration_errc::invalid_field);
+    CHECK_FALSE(builder.build().value().resolve<annotated_sample>().registered());
+    return;
+  }
   SECTION("重复属性注解") { entry.property<&annotated_sample::field>("field", label{2}, label{3}); }
   CHECK(entry.commit() == meta::registration_errc::duplicate_component);
   auto registry = builder.build().value();

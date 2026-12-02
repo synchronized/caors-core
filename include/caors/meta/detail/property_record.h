@@ -194,12 +194,14 @@ public:
 
   [[nodiscard]] const meta::property_schema& schema() const noexcept { return schema_; }
 
-  template <typename M> error add_annotation(M&& value) {
-    return ensure_metadata().emplace<M>(std::forward<M>(value));
+  [[nodiscard]] metadata_set& mutable_metadata() {
+    if (!metadata_)
+      metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
+    return *metadata_;
   }
 
   void set_metadata(meta::metadata_key key, meta::metadata_value value) {
-    set_named_metadata(ensure_metadata(), key, std::move(value), resource_);
+    set_named_metadata(mutable_metadata(), key, std::move(value), resource_);
   }
 
   void apply_schema_entry(meta::registration::property_schema_entry entry) {
@@ -290,12 +292,6 @@ public:
   [[nodiscard]] bool try_set_runtime_value(void* object, const meta::value& source) const;
 
 private:
-  [[nodiscard]] metadata_set& ensure_metadata() {
-    if (!metadata_)
-      metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
-    return *metadata_;
-  }
-
   string_name name_{};
   meta::property_schema schema_{};
   memory::unique_ptr<metadata_set> metadata_{};

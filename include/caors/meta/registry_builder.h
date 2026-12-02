@@ -11,6 +11,7 @@
 #include "caors/meta/detail/enumeration_registration.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
+#include "caors/meta/registration/proxy.h"
 #include "caors/meta/registry_ref.h"
 
 namespace caors::meta {
@@ -28,16 +29,22 @@ public:
     type_registration(const type_registration&) = delete;
     type_registration& operator=(const type_registration&) = delete;
 
-    /** @brief 绑定原生成员或 getter/setter。使用 property<nullptr, Setter> 登记只写属性。 */
-    template <auto Member, auto Setter = nullptr, typename... M>
-    type_registration& property(std::string_view name, M... annotations) {
-      if (status_)
-        return *this;
+    using property_proxy =
+        detail::registration_proxy<type_registration, detail::proxy_target::property>;
+    using enum_value_proxy =
+        detail::registration_proxy<type_registration, detail::proxy_target::enum_value>;
+
+    /** @brief 绑定成员或 getter/setter，返回借用类型候选的属性代理。用 property<nullptr, Setter>
+     * 登记只写属性。 */
+    template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
+      if (!can_edit())
+        return {*this, 0};
+      const auto index = pending_.property_count();
       const string_name key{name};
       if (key.empty() || pending_.find_property_ptr(key)) {
         status_ =
             key.empty() ? registration_errc::invalid_field : registration_errc::duplicate_field;
-        return *this;
+        return {*this, index};
       }
 
       detail::property_record property;
@@ -63,53 +70,23 @@ public:
                                                pending_.resource(), model{Member, Setter}),
                                            pending_.resource()};
       }
-      if constexpr (sizeof...(M) > 0) {
-        auto add = [&](auto& annotation) {
-          if (!status_)
-            status_ = property.add_annotation(std::move(annotation));
-        };
-        (add(annotations), ...);
-      }
-      if (!status_)
-        pending_.add_property(std::move(property));
-      return *this;
+      pending_.add_property(std::move(property));
+      return {*this, index};
     }
 
-    /** @brief 定位本次声明的枚举项。借用类型构建器，仅在其提交前使用。 */
-    class enum_value_proxy {
-      friend class type_registration;
-      enum_value_proxy(type_registration& owner, std::size_t index)
-          : owner_(owner), index_(index) {}
-
-    public:
-      template <typename... M> type_registration& operator()(M&&... annotations) {
-        if (!owner_.registry_ || index_ >= owner_.enumerators_.binding.data.entries.size()) {
-          if (!owner_.status_)
-            owner_.status_ = registration_errc::invalid_argument;
-          return owner_;
-        }
-        auto add = [&](auto&& item) {
-          if (!owner_.status_)
-            owner_.status_ =
-                owner_.enumerators_.annotate(index_, std::forward<decltype(item)>(item));
-        };
-        (add(std::forward<M>(annotations)), ...);
-        return owner_;
-      }
-      auto value(std::string_view name, T item) { return owner_.value(name, item); }
-      [[nodiscard]] error commit() { return owner_.commit(); }
-
-    private:
-      type_registration& owner_;
-      std::size_t index_;
-    };
+    /** @brief 声明属性并在同一次调用中添加注解，等价于在属性代理上调用 operator()。 */
+    template <auto Member, auto Setter = nullptr, typename M, typename... More>
+    type_registration& property(std::string_view name, M&& annotation, More&&... rest) {
+      return property<Member, Setter>(name)(std::forward<M>(annotation),
+                                            std::forward<More>(rest)...);
+    }
 
     /** @brief 按登记顺序添加枚举项。同值别名可分别附加类型化元数据。 */
     enum_value_proxy value(std::string_view name, T item)
       requires(std::is_enum_v<T> && cap::enumeration_traits<T>::enabled)
     {
       const auto index = enumerators_.binding.data.entries.size();
-      if (!status_)
+      if (can_edit())
         status_ = enumerators_.add(string_name{name}, item);
       return {*this, index};
     }
@@ -118,7 +95,7 @@ public:
     template <typename Base>
       requires core::detail::owned_object_constructible<Base, T>
     type_registration& polymorphic_as() {
-      if (status_)
+      if (!can_edit())
         return *this;
       using host = core::owned_object<Base>;
       const auto key = capability_key_of<cap::detail::owned_candidate_key<host>>();
@@ -134,7 +111,7 @@ public:
     }
     /** @brief 为本代安装完整协议绑定，覆盖固有绑定。重复登记同一协议返回错误。 */
     template <typename C> type_registration& capability(cap::capability_binding<C> binding) {
-      if (!status_) {
+      if (can_edit()) {
         if constexpr (requires { C::validate(binding); }) {
           if (!C::validate(binding)) {
             status_ = registration_errc::invalid_argument;
@@ -154,7 +131,7 @@ public:
 
     /** @brief 直接构造类型注解，支持不可移动的载荷。重复类型导致本次提交失败。 */
     template <typename M, typename... Args> type_registration& emplace_metadata(Args&&... args) {
-      if (!status_)
+      if (can_edit())
         status_ = pending_.annotations().template emplace<M>(std::forward<Args>(args)...);
       return *this;
     }
@@ -192,11 +169,28 @@ public:
         if (status_)
           return status_;
       }
-      return target->commit_type(std::move(pending_), typeid(T));
+      status_ = target->commit_type(std::move(pending_), typeid(T));
+      return status_;
     }
 
   private:
     friend class registry_builder;
+    template <typename, detail::proxy_target> friend class detail::registration_proxy;
+
+    bool can_edit() {
+      if (!registry_ && !status_)
+        status_ = registration_errc::invalid_argument;
+      return !status_;
+    }
+
+    template <detail::proxy_target Target> metadata_set& entry_metadata(std::size_t index) {
+      // 只有成功追加的代理才能进入这里。候选在提交前只追加，扩容后按下标重新定位。
+      if constexpr (Target == detail::proxy_target::property)
+        return pending_.mutable_property_at(index)->mutable_metadata();
+      else
+        return enumerators_.binding.data.entries[index].metadata();
+    }
+
     type_registration(registry& target, base::guid guid, std::string_view name)
         : registry_(&target),
           pending_(runtime_type_of<T>(), string_name{name}, target.internal_resource()),

@@ -54,8 +54,8 @@ meta::registry_ref game_types() {
   REQUIRE_FALSE(
       types.type<saved_player>(player_id)
           .metadata(record{})
-          .property<&saved_player::level>("level", field{.required = true})
-          .property<&saved_player::position, &saved_player::set_position>("position", field{})
+          .property<&saved_player::level>("level")(field{.required = true})
+          .property<&saved_player::position, &saved_player::set_position>("position")(field{})
           .commit());
   return types.build().value();
 }

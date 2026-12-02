@@ -45,7 +45,7 @@ meta::registry_ref types_for_documents() {
                     .commit());
   REQUIRE_FALSE(types.type<document>(doc_id)
                     .metadata(record{record_policy::all})
-                    .property<&document::id>("token", field{"id"})
+                    .property<&document::id>("token")(field{"id"})
                     .property<&document::title>("title")
                     .property<&document::version>("version")
                     .property<&document::enabled>("enabled")

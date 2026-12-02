@@ -64,6 +64,9 @@ public:
   [[nodiscard]] const property_record* property_at(std::size_t index) const noexcept {
     return data_.property_at(index);
   }
+  [[nodiscard]] property_record* mutable_property_at(std::size_t index) noexcept {
+    return const_cast<property_record*>(data_.property_at(index));
+  }
   [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept {
     return data_.find_property_ptr(name);
   }

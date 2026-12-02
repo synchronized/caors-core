@@ -896,8 +896,10 @@ const caors::meta::property_schema& schema = format.schema();
 `type.metadata().find<M>()`、`property.metadata().find<M>()` 或 `entry->metadata().find<M>()` 查询原生注解。
 缺少注解时返回空指针，查到的指针借用所属注册代。
 
-使用 `registry_builder` 时，`.metadata(M{...})` 将注解登记到类型，`.property<&T::member>("name", M{...})`
-将其登记到属性。同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
+使用 `registry_builder` 时，`.metadata(M{...})` 将注解登记到类型，`.property<&T::member>("name")(M{...})`
+将其登记到指定属性。代理按声明下标定位，追加其他属性后仍可给先前的属性添加注解。单独保存代理时，
+须先保存其所属的类型构建器，并在提交前使用。原有的 `.property<&T::member>("name", M{...})` 也可使用。
+同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
 类型构建器的 `.emplace_metadata<M>(args...)` 可直接构造不可移动的注解。
 
 字符串键和 `meta::variant` 值保存在集合的一项 `meta::metadata_map` 中。以前直接遍历 `metadata()`
