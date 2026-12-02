@@ -207,69 +207,10 @@ find_schema_member_field(const serialization::type_schema& schema,
              : error{};
 }
 
-[[nodiscard]] inline error apply_schema_migration_tree(const serialization::context& context,
-                                                       const meta::type& type, variant& value,
-                                                       const schema_path& path);
-
 [[nodiscard]] inline error apply_unknown_field_policy_tree(const serialization::context& context,
                                                            const meta::type& type,
                                                            const variant& value,
                                                            const schema_path& path);
-
-[[nodiscard]] inline error
-apply_schema_migration_to_nested_value(const serialization::context& context, meta::type value_type,
-                                       variant& value, const schema_path& path) {
-  if (const error status = schema_check_path_depth(context, path); status) {
-    return status;
-  }
-
-  value_type = schema_unwrap_inline_indirect_type(value_type);
-  if (value_type.kind() == meta::type_kind::sequence || value_type.kind() == meta::type_kind::set) {
-    const meta::type element_type = schema_unwrap_inline_indirect_type(value_type.get_value_type());
-    variant::array_type* elements = value.try_mutable_array();
-    if (elements == nullptr || !serialization::contains(element_type)) {
-      return {};
-    }
-
-    for (std::size_t index = 0; index < elements->size(); ++index) {
-      schema_path element_path =
-          append_schema_index_path(path, schema_path_segment_kind::element, index);
-      if (const error status =
-              apply_schema_migration_tree(context, element_type, (*elements)[index], element_path);
-          status) {
-        return status;
-      }
-    }
-
-    return {};
-  }
-
-  if (value_type.kind() == meta::type_kind::associative) {
-    const meta::type mapped_type = schema_unwrap_inline_indirect_type(value_type.get_value_type());
-    variant::dictionary_type* entries = value.try_mutable_dictionary();
-    if (entries == nullptr || !serialization::contains(mapped_type)) {
-      return {};
-    }
-
-    for (std::size_t index = 0; index < entries->size(); ++index) {
-      schema_path mapped_path =
-          append_schema_index_path(path, schema_path_segment_kind::dictionary_value, index);
-      if (const error status = apply_schema_migration_tree(context, mapped_type,
-                                                           (*entries)[index].value, mapped_path);
-          status) {
-        return status;
-      }
-    }
-
-    return {};
-  }
-
-  if (!value.is_object() || !serialization::contains(value_type)) {
-    return {};
-  }
-
-  return apply_schema_migration_tree(context, value_type, value, path);
-}
 
 [[nodiscard]] inline error
 apply_unknown_field_policy_to_nested_value(const serialization::context& context,
@@ -389,61 +330,6 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
       break;
     case unknown_field_policy::reject:
       return {errc::invalid_field};
-    }
-  }
-
-  return {};
-}
-
-[[nodiscard]] inline error apply_schema_migration(const serialization::context& context,
-                                                  const meta::type& type, variant& value) {
-  scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  const schema_path root{allocator<schema_path_segment>{scratch_scope.resource()}};
-  return apply_schema_migration_tree(context, type, value, root);
-}
-
-[[nodiscard]] inline error apply_schema_migration_tree(const serialization::context& context,
-                                                       const meta::type& type, variant& value,
-                                                       const schema_path& path) {
-  const serialization::schema_migration_ops* migration = context.effective_schema_migration();
-  if (migration == nullptr || !migration->valid() || !value.is_object()) {
-    return {};
-  }
-
-  const serialization::schema_migration_request request{
-      type,
-      &path,
-      context.effective_schema_source_version(),
-      context.effective_schema_version(),
-  };
-  if (const error status = (*migration)(request, value); status) {
-    return status;
-  }
-
-  const serialization::schema_view schema_view =
-      type.get_capability<serialization::schema_capability>();
-  const serialization::type_schema* schema = schema_view.raw();
-  if (schema == nullptr || !schema_view.valid()) {
-    return {};
-  }
-
-  variant::object_type* members = value.try_mutable_object();
-  if (members == nullptr) {
-    return {};
-  }
-
-  for (meta::variant_member& member : *members) {
-    const serialization::field_schema* field = find_schema_member_field(*schema, member);
-    if (field == nullptr) {
-      continue;
-    }
-
-    const meta::type field_type = schema_field_type(type, *field);
-    schema_path nested_path = append_schema_member_path(path, member);
-    if (const error status =
-            apply_schema_migration_to_nested_value(context, field_type, member.value, nested_path);
-        status) {
-      return status;
     }
   }
 

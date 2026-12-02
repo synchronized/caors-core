@@ -27,6 +27,33 @@ auto saved = caors::serialization::to_json(plan, host.as_const());
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## 迁移存档字段和持久化路径
+
+宿主提供两份历史契约，每份列出具名记录的 GUID、局部版本和字段。字段声明逻辑种类、是否必需，嵌套记录通过 GUID 引用同一份快照中的定义。一次 `record_migration::build` 编译一个具名记录从第 N 版到 N+1 版的改动。子记录可以单独升级，外层记录沿用原版本。编译结果拥有数据与路径转换需要的信息，可在旧类型和注册表均不可用时执行。[迁移接口](../../include/caors/serialization/record_migration.h)
+
+例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `core::value`，`override_path` 是宿主持久化的字段路径。
+
+```cpp
+namespace ser = caors::serialization;
+ser::record_revision revision{stats_guid, 1, 2, {{"legacy_score", "score"}}, {"removed"}};
+auto step = ser::record_migration::build(save_guid, old_records, current_records, revision);
+if (!step) return step.error().cause;
+auto upgraded = step->migrate(historical_value);
+if (!upgraded) return upgraded.error().cause;
+auto mapped = step->migrate_path(override_path);
+```
+
+| 旧路径 | 映射结果 |
+| --- | --- |
+| `player.legacy_score` | `remapped`，新路径为 `player.score` |
+| 根记录上的 `legacy_score` | `unchanged`，规则只作用于玩家统计的 GUID |
+| `player.removed` | `removed` |
+| 源契约里没有的字段 | `unresolved` |
+
+数据和路径共用同一份规则。即使本次存档缺少非必需字段，也可以按契约迁移指向它的路径。迁移检查源字段的种类、所属记录 GUID、必需字段和遍历预算，也检查将被删除的内容。目标可以新增非必需字段，缺失值由宿主或当前 Plan 按恢复语义处理。迁移失败保留原值，成功结果可交给当前 Plan 的 `restore_into` 或 `construct`。[存档与 Plan 恢复用例](../../tests/serialization/value/record_migration_test.cpp)
+
+当前离线契约覆盖标量、二进制和具名记录。独立历史契约由调用方显式提供。普通 JSON、MessagePack 的旧 `context` 入口继续支持作用于 `meta::variant` 的自定义回调。
+
 ## Plan 如何选择持久化策略
 
 在类型注册上调用 `.metadata(serialization::use_capability<C>{})`，可以为同时支持多种协议的类型固定存档形状。例如用 `C = meta::cap::sequence` 按顺序保存，用 `C = meta::cap::associative` 按键值关系保存。选中序列时，已有的 `sequence_identity` 继续提供元素身份。显式 Record 或带 `variant_schema` 的 Variant 也参与选择。

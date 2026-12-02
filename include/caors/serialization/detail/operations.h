@@ -19,6 +19,10 @@ namespace caors::serialization::detail {
 [[nodiscard]] CAORS_API error deserialize(const serialization::context& context,
                                           const meta::type& type, void* object, reader& reader);
 
+/** @brief 在旧 DOM 的工作副本上调用宿主迁移回调，路径相对于本次读取的根。 */
+[[nodiscard]] CAORS_API error apply_schema_migration(const serialization::context& context,
+                                                     const meta::type& type, variant& value);
+
 /** @brief 通过反射类型视图和上下文构造序列化中间值。 */
 [[nodiscard]] CAORS_API variant_result to_serialization_value(const serialization::context& context,
                                                               const meta::type& type,

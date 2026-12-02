@@ -69,3 +69,7 @@ Windows x64，`windows-msvc-static-debug`。本机以 MSVC 编译并运行 Seria
 ## 2026-12-02 MessagePack 字节路径
 
 同一 Windows x64 主机以 `windows-msvc-static-debug` 编译并运行九个 Serialization 目标，250 个用例、3201 条断言通过。关卡样本逐字节对照固定编码，以冻结 Plan 直接恢复，并用旧 DOM 编解码器交叉检查。另覆盖对象字段数从 15 到 16、从 65535 到 65536 的头部变化，以及跳过未知字段时的格式与预算检查、根值后的尾随字节和共享栈资源的结果寿命。[配置样本](../../tests/serialization/value/plan_io_test.cpp) · [格式测试](../../tests/serialization/messagepack/messagepack_test.cpp)
+
+## 2026-12-02 记录字段与持久化路径迁移
+
+Windows x64 的 `windows-msvc-static-debug` 构建通过，九个 Serialization 测试目标共 254 个用例、3266 条断言通过。自描述存档样本的根契约保持第 4 版，玩家统计从第 1 版升至第 2 版。旧值 77 从 `player.legacy_score` 迁至 `player.score`，持久化路径解析到同一值，当前游戏类型经冻结 Plan 恢复。样本还覆盖删除路径、缺失非必需字段、递归记录、名称冲突和预算失败。旧 DOM 的迁移回调由 Runtime 分派，原有 JSON、DOM 和 MessagePack 回归覆盖其行为。[离线迁移用例](../../tests/serialization/value/record_migration_test.cpp) · [当前契约](../reference/serialization.md#迁移存档字段和持久化路径)
