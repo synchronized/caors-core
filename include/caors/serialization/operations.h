@@ -36,6 +36,15 @@ to_json(const plan& compiled, meta::const_any_ref host, execution_options option
                                                                 std::string_view text,
                                                                 execution_options options = {});
 
+/** @brief 按冻结计划编码普通配置，返回独立持有的 MessagePack 字节。 */
+[[nodiscard]] CAORS_API result<byte_buffer, plan_error>
+to_messagepack(const plan& compiled, meta::const_any_ref root, execution_options options = {});
+
+/** @brief 从单个完整 MessagePack 根值原地恢复配置；解析或预检失败时保留目标。 */
+[[nodiscard]] CAORS_API result<void, plan_error>
+read_messagepack_from(const plan& compiled, const meta::any_ref& target,
+                      std::span<const std::byte> bytes, execution_options options = {});
+
 namespace detail {
 
 template <typename T>

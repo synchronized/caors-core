@@ -66,15 +66,53 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
   auto saved = plan.capture(host).value();
 
   SECTION("二进制后端通过同一组字段和策略恢复记录") {
-    ser::messagepack_writer out;
-    REQUIRE(plan.write(out, host.as_const()));
-    auto dom = ser::parse_messagepack(out.bytes().view());
-    REQUIRE(dom);
+    constexpr std::uint8_t fixture[] = {0x82, 0xa6, 'd',  'e',  'l',  'a',  'y',  's',  0x92, 1,
+                                        3,    0xa5, 's',  'p',  'a',  'w',  'n',  0x82, 0xa5, 'l',
+                                        'i',  'm',  'i',  't',  0xc0, 0xa4, 's',  'e',  'e',  'd',
+                                        0xcf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+    const auto bytes = std::as_bytes(std::span{fixture});
+    auto encoded = ser::to_messagepack(plan, host.as_const());
+    REQUIRE(encoded);
+    CHECK(std::ranges::equal(encoded->view(), bytes));
+    auto old_dom = ser::parse_messagepack(bytes);
+    REQUIRE(old_dom);
+    CHECK(ser::encode_messagepack(*old_dom).value() == *encoded);
     game = {};
-    ser::variant_reader input{*dom};
-    REQUIRE(plan.restore_into(host, input));
+    REQUIRE(ser::read_messagepack_from(plan, host, bytes));
     CHECK(plan.capture(host).value() == saved);
     CHECK(game.transient == 90);
+  }
+
+  SECTION("二进制解析检查整个输入，失败保留宿主") {
+    auto read = [&](std::initializer_list<std::uint8_t> input,
+                    ser::execution_options options = {}) {
+      return ser::read_messagepack_from(
+          plan, host, std::as_bytes(std::span{input.begin(), input.size()}), options);
+    };
+    const ser::execution_options tolerant{.ignore_unknown_fields = true};
+    // 未知字段可以在记录任意位置，其整个载荷仍须符合格式和预算。
+    REQUIRE(read({0x83, 0xa1, 'x',  0x91, 0x81, 1,   0xc0, 0xa5, 's',  'p', 'a', 'w',
+                  'n',  0x81, 0xa4, 's',  'e',  'e', 'd',  5,    0xa1, 'y', 0xc3},
+                 tolerant));
+    CHECK(game.spawn.seed == 5);
+    auto before = plan.capture(host).value();
+    auto bad_field =
+        read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 0xa1, '?'});
+    REQUIRE_FALSE(bad_field);
+    CHECK(bad_field.error().path == base::vector<base::string>{"spawn", "seed"});
+    CHECK_FALSE(read({0x81, 1, 2}));
+    CHECK_FALSE(
+        read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 7, 0xc0}));
+    CHECK_FALSE(read({0x81, 0xa1, 'x', 0x91, 0xc1}, tolerant));
+    CHECK_FALSE(read({0x81, 0xa1, 'x', 0xa1, 0xff}, tolerant));
+    CHECK_FALSE(read({0x81, 0xa1, 'x', 0xdd, 0xff, 0xff, 0xff, 0xff}, tolerant));
+    CHECK_FALSE(
+        read({0x81, 0xa1, 'x', 0x91, 0x91, 0xc0}, {.max_depth = 2, .ignore_unknown_fields = true}));
+    CHECK_FALSE(
+        read({0x81, 0xa1, 'x', 0x92, 1, 2}, {.max_nodes = 2, .ignore_unknown_fields = true}));
+    CHECK_FALSE(read({0x81, 0xa5, 's', 'p', 'a',  'w', 'n', 0x82, 0xa4, 's',
+                      'e',  'e',  'd', 1,   0xa4, 's', 'e', 'e',  'd',  2}));
+    CHECK(plan.capture(host).value() == before);
   }
 
   SECTION("嵌套数组内的记录从最内层字段恢复") {
@@ -83,13 +121,10 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
     groups levels;
     auto ref = meta::make_any_ref(group_type, levels);
     REQUIRE(ser::read_json_from(grouped, ref, R"([[{"seed":5,"limit":1},{"seed":9}]])"));
-    ser::messagepack_writer out;
-    REQUIRE(grouped.write(out, ref.as_const()));
-    auto dom = ser::parse_messagepack(out.bytes().view());
-    REQUIRE(dom);
+    auto bytes = ser::to_messagepack(grouped, ref.as_const());
+    REQUIRE(bytes);
     levels.clear();
-    ser::variant_reader input{*dom};
-    REQUIRE(grouped.restore_into(ref, input));
+    REQUIRE(ser::read_messagepack_from(grouped, ref, bytes->view()));
     REQUIRE(levels.size() == 1);
     REQUIRE(levels[0].size() == 2);
     CHECK(levels[0][0].limit == 1);
@@ -118,14 +153,15 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
     REQUIRE(count == -8);
     CHECK(ser::to_json(optional_plan, ref.as_const()).value() == "-8");
     REQUIRE(ser::read_json_from(optional_plan, ref, "  null\n"));
-    ser::messagepack_writer out;
-    REQUIRE(optional_plan.write(out, ref.as_const()));
-    auto dom = ser::parse_messagepack(out.bytes().view());
-    REQUIRE(dom);
+    auto bytes = ser::to_messagepack(optional_plan, ref.as_const());
+    REQUIRE(bytes);
     count = 42;
-    ser::variant_reader input{*dom};
-    REQUIRE(optional_plan.restore_into(ref, input));
+    REQUIRE(ser::read_messagepack_from(optional_plan, ref, bytes->view()));
     CHECK_FALSE(count.has_value());
+    const std::uint8_t trailing[] = {0xc0, 1};
+    count = 42;
+    CHECK_FALSE(ser::read_messagepack_from(optional_plan, ref, std::as_bytes(std::span{trailing})));
+    CHECK(count == 42);
   }
 
   SECTION("位向量可以作为冻结计划的数组根") {

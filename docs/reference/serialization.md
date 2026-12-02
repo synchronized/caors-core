@@ -21,7 +21,9 @@ auto saved = caors::serialization::to_json(plan, host.as_const());
 
 `plan.write(writer, root)` 从宿主遍历字段和元素，JSON 后端直接生成文本。读取先将输入转换为 `core::value` 做结构和数值预检，再调用原地恢复。解析或预检失败保留宿主原值。原生 setter 的失败语义与 `restore_into` 相同。调用方提供的 reader 或 writer 在失败后可能已消耗部分输入或写出部分结果。
 
-同一计划可以写入 `messagepack_writer`，读回时将 `parse_messagepack` 的结果交给 `variant_reader`。该后端的写入缓冲和解析目前均使用旧 DOM。普通配置入口支持记录、标量、枚举、GUID 引用、可选值、位置序列及其显式 representation。遇到 Codec、拥有对象、Variant、关联容器或有身份的序列时返回 `unsupported`。这些策略的逻辑值可以继续通过 `capture` 和自描述 Value JSON 保存。[配置往返用例](../../tests/serialization/value/plan_io_test.cpp)
+同一计划通过 `to_messagepack(plan, host.as_const())` 写出字节，通过 `read_messagepack_from(plan, host, bytes.view())` 读回。writer 按事件编码，在根值完整后发布字节。读取端顺序解码，只为计划接纳的字段建立用于恢复预检的逻辑值。未知字段即使选择跳过，其载荷仍须通过格式、深度和大小检查。
+
+普通配置入口支持记录、标量、枚举、GUID 引用、可选值、位置序列及其显式 representation。遇到 Codec、拥有对象、Variant、关联容器或有身份的序列时返回 `unsupported`。这些策略的逻辑值可以继续通过 `capture` 和自描述 Value JSON 保存。[配置往返用例](../../tests/serialization/value/plan_io_test.cpp)
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
@@ -826,7 +828,7 @@ MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法�
 `encode_messagepack` 失败时释放临时缓冲区，结果只保存错误。
 
 MessagePack 后端不依赖第三方库。`messagepack_writer` 实现通用 `serialization::writer`，对象字段按
-序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。typed 便捷 API 复用与 JSON 相同的
+序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。带 `serialization::context` 的便捷 API 复用与 JSON 相同的
 schema、context、codec 和 `variant_reader` 读入路径：
 
 ```cpp
@@ -847,8 +849,7 @@ MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲�
 MessagePack 规定的大端字节序处理。
 
 `encode_messagepack(value, result_resource)` 的返回 buffer 及 `parse_messagepack()` 返回的 DOM
-使用结果资源。parser 的流输入缓冲、map 转换暂存和 writer 容器帧使用调用方提供的 scratch 资源；
-为空时使用当前线程的库 scratch 资源。返回 buffer 和 DOM 不引用 scratch 资源。
+使用结果资源。解析游标借用输入字节。旧 DOM 解析的 map 暂存和 writer 容器帧使用调用方提供的 scratch 资源，缺省使用线程局部临时资源。结果与临时帧共用同一栈资源时，由调用方在结果寿命结束后回滚该栈。
 根值之后存在多余字节时，`parse_messagepack()` 返回 `invalid_argument`，并在返回前释放已解析的根值。
 
 带 `serialization::context` 的 JSON/DOM 便利入口同样使用
@@ -857,7 +858,7 @@ MessagePack 规定的大端字节序处理。
 构造函数最后一个参数显式传入 scratch 资源；此时调用方必须保证资源覆盖后端对象生命周期。输出字符串、
 DOM 和目标对象仍属于结果/调用方资源，不引用 scratch scope。
 
-MessagePack typed 读入先完整解析 `variant` DOM，再复用 `variant_reader`，因此 schema migration、
+带 `serialization::context` 的 MessagePack 读入先完整解析 `variant` DOM，再复用 `variant_reader`，因此 schema migration、
 未知字段策略、多态 envelope 和 external-ref resolver 与 JSON/DOM 路径一致。格式解析完成前不会修改
 目标；进入 typed 字段写入后按字段顺序提交，后续字段失败不会回滚此前字段。整对象事务读取需要单独设计
 通用 clone/commit，不属于格式后端职责。

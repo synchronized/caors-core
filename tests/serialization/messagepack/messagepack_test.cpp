@@ -154,6 +154,23 @@ TEST_CASE("serialization - MessagePack encodes scalar values with standard marke
   CHECK(byte_at(floating.value(), 2) == 0xF0);
 }
 
+TEST_CASE("MessagePack 游标保留多字节整数的符号和两种浮点位宽", "[serialization][messagepack]") {
+  auto decode = [](std::initializer_list<std::uint8_t> bytes) {
+    return caors::serialization::parse_messagepack(
+               std::as_bytes(std::span{bytes.begin(), bytes.size()}))
+        .value();
+  };
+  CHECK(decode({0xd0, 0x80}).as_i64() == -128);
+  CHECK(decode({0xd1, 0x80, 0x00}).as_i64() == -32768);
+  CHECK(decode({0xd2, 0x80, 0, 0, 0}).as_i64() == (std::numeric_limits<std::int32_t>::min)());
+  CHECK(decode({0xd3, 0x80, 0, 0, 0, 0, 0, 0, 0}).as_i64() ==
+        (std::numeric_limits<std::int64_t>::min)());
+  CHECK(decode({0xcd, 0xff, 0xff}).as_u64() == 65535);
+  CHECK(decode({0xce, 0xff, 0xff, 0xff, 0xff}).as_u64() == UINT32_MAX);
+  CHECK(decode({0xca, 0xbf, 0xc0, 0, 0}).as_f64() == -1.5);
+  CHECK(decode({0xcb, 0xbf, 0xf8, 0, 0, 0, 0, 0, 0}).as_f64() == -1.5);
+}
+
 TEST_CASE("serialization - MessagePack DOM round trips nested values",
           "[serialization][messagepack]") {
   variant root = variant::object({});
@@ -424,6 +441,35 @@ TEST_CASE("serialization - MessagePack writer accepts generic writer events",
   CHECK(byte_at(writer.bytes(), 0) == 0xC0);
 }
 
+TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[serialization][messagepack]") {
+  namespace ser = caors::serialization;
+  ser::byte_buffer output;
+  ser::messagepack_writer writer{output};
+  const ser::field_schema field{ser::make_field("f")};
+  for (std::size_t count : {15U, 16U, 65535U, 65536U}) {
+    writer.reset();
+    REQUIRE_FALSE(writer.begin_array(1));
+    REQUIRE_FALSE(writer.begin_element(0));
+    REQUIRE_FALSE(writer.begin_object({}));
+    bool ok = true;
+    for (std::size_t i = 0; i < count && ok; ++i)
+      ok = !writer.begin_field(field) && !writer.write_null() && !writer.end_field();
+    REQUIRE(ok);
+    REQUIRE_FALSE(writer.end_object());
+    REQUIRE_FALSE(writer.end_element());
+    CHECK(output.empty());
+    REQUIRE_FALSE(writer.end_array());
+    const std::size_t header = count <= 15 ? 1 : count <= 65535 ? 3 : 5;
+    REQUIRE(output.size() == 1 + header + 3 * count);
+    CHECK(byte_at(output, 0) == 0x91);
+    CHECK(byte_at(output, 1) == (header == 1 ? (0x80U | count) : header == 3 ? 0xdeU : 0xdfU));
+    for (std::size_t i = 1; i < header; ++i)
+      CHECK(byte_at(output, i + 1) == ((count >> ((header - i - 1) * 8)) & 0xff));
+    CHECK(byte_at(output, header + 1) == 0xa1);
+    CHECK(byte_at(output, output.size() - 1) == 0xc0);
+  }
+}
+
 TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack resource",
           "[serialization][messagepack][memory]") {
   caors::tracking_resource tracking{&caors::get_system_memory_resource()};
@@ -452,6 +498,28 @@ TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack
 
   temporary.reset();
   CHECK(tracking.statistics().bytes_in_use == 0);
+}
+
+TEST_CASE("MessagePack 结果与临时帧共用栈时由调用方管理结果寿命",
+          "[serialization][messagepack][memory]") {
+  namespace ser = caors::serialization;
+  caors::stack_resource storage{256};
+  caors::memory::stack_scope owner{storage};
+  ser::byte_buffer bytes{storage};
+  {
+    ser::messagepack_writer writer{bytes, &storage};
+    REQUIRE_FALSE(writer.begin_array(1));
+    REQUIRE_FALSE(writer.begin_element(0));
+    CHECK(writer.end_element());
+    CHECK(bytes.empty());
+    REQUIRE_FALSE(writer.write_string("result remains owned by the caller"));
+    REQUIRE_FALSE(writer.end_element());
+    REQUIRE_FALSE(writer.end_array());
+  }
+  auto dom = ser::parse_messagepack(bytes.view(), {}, &storage, &storage);
+  REQUIRE(dom);
+  CHECK(dom->as_array()[0].as_string() == "result remains owned by the caller");
+  CHECK(storage.active_scope_count() == 1);
 }
 
 TEST_CASE("serialization - MessagePack selects string length markers",

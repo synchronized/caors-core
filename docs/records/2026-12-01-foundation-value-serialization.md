@@ -65,3 +65,7 @@ Windows x64，`windows-msvc-static-debug`。本机以 MSVC 编译并运行 Seria
 同一份关卡配置经冻结 Plan 读取手写 JSON，并以稳定字段名写出 JSON 和 MessagePack。用例覆盖非必需字段缺失、显式 null、嵌套记录及数组、位向量根、64 位无符号整数上界、浮点精度、预算和失败字段路径。旧容器读取的资源传播用例覆盖共享临时资源上的嵌套数组，已验证其缓冲在 reader 使用期间保持有效。[配置用例](../../tests/serialization/value/plan_io_test.cpp) · [资源传播用例](../../tests/serialization/container/resource_test.cpp)
 
 本批验收限于 Windows 静态调试构建的序列化模块。MessagePack 后端迁移、跨平台运行及版本验收继续按[整合计划](../plans/foundation-redesign.md)推进。
+
+## 2026-12-02 MessagePack 字节路径
+
+同一 Windows x64 主机以 `windows-msvc-static-debug` 编译并运行九个 Serialization 目标，250 个用例、3201 条断言通过。关卡样本逐字节对照固定编码，以冻结 Plan 直接恢复，并用旧 DOM 编解码器交叉检查。另覆盖对象字段数从 15 到 16、从 65535 到 65536 的头部变化，以及跳过未知字段时的格式与预算检查、根值后的尾随字节和共享栈资源的结果寿命。[配置样本](../../tests/serialization/value/plan_io_test.cpp) · [格式测试](../../tests/serialization/messagepack/messagepack_test.cpp)

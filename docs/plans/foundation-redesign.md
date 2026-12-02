@@ -53,13 +53,13 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 | 游戏场景 | 已有实现与差异 | 建议取舍 |
 | --- | --- | --- |
 | 加载关卡、创建对象、应用编辑器修改 | 冻结 Plan 已有 `capture`、`construct`、`restore_into`、`replace`。原地恢复可能保留失败前已成功的 setter 写入；整值替换先构造候选，安装阶段遵循目标自身的写入保证。常用格式入口仍有独立的反射字段调度。[Plan 公共接口](../../include/caors/serialization/plan_set.h) | 复用同一份已编译的字段、策略和构造绑定。创建、原地修改和整值替换保留各自的失败语义。当前显式添加和查询根已足够支撑首条链路，可达子节点查询与操作授权分别处理。 |
-| 人工维护配置、工具交换文档、批量写存档 | 普通 JSON 已有文本读写；不可变 `core::value` 已有独立的自描述 JSON 编解码。新逻辑 Reader 当前借用 Core Value，旧 MessagePack writer 能按事件写出，旧解析入口返回 `meta::variant`。[格式入口](../../include/caors/serialization/operations.h) · [Value JSON](../../include/caors/serialization/value_json.h) · [MessagePack](../../include/caors/serialization/messagepack.h) | 保留普通 JSON 的可读形状、按需构树和直接写出的能力。优先复用扫描、数值处理、缓冲和输入限制，把字段选择交给 Plan。两种 JSON 有不同用途，调用方显式选择。 |
+| 人工维护配置、工具交换文档、批量写存档 | 普通 JSON 已有文本读写；不可变 `core::value` 已有独立的自描述 JSON 编解码。逻辑 Reader 可借用 Core Value。MessagePack writer 已直接编码字节，冻结 Plan 可从字节读入配置，旧 DOM 解析入口仍返回 `meta::variant`。[格式入口](../../include/caors/serialization/operations.h) · [Value JSON](../../include/caors/serialization/value_json.h) · [MessagePack](../../include/caors/serialization/messagepack.h) | 保留普通 JSON 的可读形状、按需构树和直接写出的能力。优先复用扫描、数值处理、缓冲和输入限制，把字段选择交给 Plan。两种 JSON 有不同用途，调用方显式选择。 |
 | 存档字段和类型随版本演进 | 旧 `field_schema` 同时描述原生属性名、写出名和数字 ID；旧 DOM 支持按 ID 匹配。现有 MessagePack 对象写出用字段名作键。新 Record 以稳定逻辑名标识字段，具名类型保留 GUID，身份序列的元素保留 GUID。[旧字段模型](../../include/caors/serialization/type_schema.h) · [MessagePack 编码](../../src/caors/serialization/messagepack.cpp) | 新数据模型使用稳定名称。若有实际旧样本依赖数字 ID、枚举数值或 Variant 分支下标，在旧格式读入边界按源版本映射成新名称或稳定分支标记。覆盖旧样本所需的兼容不等于保留整套旧 API。 |
 | 同一类型既可按命名字段又可按序列保存 | 新 Plan 已支持显式选择、注册代 Codec 和歧义诊断；旧静态 Codec 走另一条调度路径。[现行选择规则](foundation/serialization.md#现行策略选择) · [策略测试](../../tests/serialization/value/plan_codec_test.cpp) | 延续已确认的规则。显式选择优先，其次注册代 Codec，其余要求唯一默认候选。新增一种反射能力时，已有存档形状不能因遍历顺序而悄然改变。 |
 | 场景对象持有另一个对象或引用资产 | 旧上下文可配置外部引用解析和收集。新 Plan 区分拥有对象和身份引用，前者按已授权的实际类型保存内容，后者只读写 GUID。[旧引用选项](../../include/caors/serialization/external_ref.h) · [身份引用测试](../../tests/serialization/value/reference_graph_test.cpp) | 保留两种所有权语义。资产查找、加载时机和引用失效策略由宿主决定，读一个引用无需遍历整个对象图。 |
 | 离线升级资产、修复持久化路径 | 旧实现有字段版本过滤和针对旧 DOM 的迁移回调，依赖原生类型上下文。设计还要求脱离旧原生代码的 Data Schema、相邻版本迁移和路径映射。[现有回调](../../include/caors/serialization/types.h) · [设计 R07E/F](foundation/serialization.md) | 用一个有源、目标 Schema 的字段改名样本贯通数据和持久化路径，验证后再扩展规则。保留版本验收项；多文档事务、文件覆写和 Prefab 冲突处理归宿主。 |
 
-普通配置已通过冻结 Plan 接入 JSON，并复用相同字段及策略读写 MessagePack。当前支持范围、输入语义和后端依赖见[普通配置参考](../reference/serialization.md#用冻结-plan-读写普通配置)。下一批优先迁移 MessagePack 后端中的旧 DOM 依赖，保持已有配置字节和稳定字段名，再按真实存档样本补充所需的格式策略。切换旧 DOM 的最后一批调用方时，检查公开入口、旧迁移回调、示例和测试，再删除 `meta::variant`。`meta::cap::variant` 继续承担原生分支访问。
+普通配置已通过冻结 Plan 接入 JSON，并复用相同字段及策略读写 MessagePack。当前支持范围、输入语义和后端依赖见[普通配置参考](../reference/serialization.md#用冻结-plan-读写普通配置)。MessagePack 的通用 writer 和冻结 Plan 读入已移除旧 DOM 依赖。后续用带源、目标 Schema 的字段改名样本验证旧数据与路径迁移，覆盖旧迁移回调的使用场景。切换旧 DOM 的最后一批调用方时，检查公开入口、旧迁移回调、示例和测试，再删除 `meta::variant`。`meta::cap::variant` 继续承担原生分支访问。
 
 ## 批次与依赖
 
