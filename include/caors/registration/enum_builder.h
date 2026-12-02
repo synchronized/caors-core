@@ -227,15 +227,8 @@ private:
         return;
       }
       auto& annotations = values_.binding.data.entries[index].metadata();
-      auto* named = annotations.template find_mutable<meta::metadata_map>();
-      if (!named) {
-        status_ = annotations.template emplace<meta::metadata_map>(
-            meta::make_metadata_map(pending_.resource()));
-        if (status_)
-          return;
-        named = annotations.template find_mutable<meta::metadata_map>();
-      }
-      meta::set_metadata(*named, entry.key, std::forward<M>(entry).value);
+      meta::detail::set_named_metadata(annotations, entry.key, std::forward<M>(entry).value,
+                                       pending_.resource());
     } else {
       status_ = values_.annotate(index, std::forward<M>(entry));
     }

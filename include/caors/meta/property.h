@@ -83,16 +83,8 @@ public:
   [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] bool writable() const noexcept;
   [[nodiscard]] const meta::property_schema& schema() const noexcept;
-  /** @brief 按原生类型查询注解，缺失时返回空指针。返回值借用所属注册代。 */
-  template <typename M> [[nodiscard]] const std::remove_cvref_t<M>* find_metadata() const noexcept {
-    const auto* annotations = typed_metadata();
-    return annotations ? annotations->find<M>() : nullptr;
-  }
-  /** @brief 取得随本属性注册的类型化元信息。返回指针借用注册结果。 */
-  template <typename M> [[nodiscard]] const M* annotation() const noexcept {
-    return find_metadata<M>();
-  }
-  [[nodiscard]] const meta::metadata_map& metadata() const noexcept;
+  /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
+  [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;
   [[nodiscard]] std::size_t offset() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
@@ -203,8 +195,6 @@ private:
   property(const detail::property_record* reflected_property,
            std::shared_ptr<detail::registry_layer_state> layer) noexcept;
   [[nodiscard]] const detail::property_record* info() const noexcept;
-
-  [[nodiscard]] const metadata_set* typed_metadata() const noexcept;
 
   const detail::property_record* property_ = nullptr;
   std::shared_ptr<detail::registry_layer_state> layer_{};

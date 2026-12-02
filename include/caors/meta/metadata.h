@@ -3,9 +3,10 @@
 
 #pragma once
 
-#include "caors/core/containers.h"
 #include "caors/base/string_name.h"
+#include "caors/core/containers.h"
 #include "caors/memory/resource.h"
+#include "caors/meta/metadata_set.h"
 #include "caors/meta/value/variant.h"
 
 #include <cstdint>
@@ -42,6 +43,26 @@ using metadata_map = core::hash_map<metadata_key, metadata_value>;
 inline void set_metadata(metadata_map& metadata, metadata_key key, metadata_value value) {
   metadata.insert_or_assign(key, std::move(value));
 }
+
+/** @brief 按键查询目标的命名表，缺少表或键时返回空指针。 */
+[[nodiscard]] inline const metadata_value* find_metadata(const metadata_set& entries,
+                                                         metadata_key key) noexcept {
+  const auto* named = entries.find<metadata_map>();
+  return named ? find_metadata(*named, key) : nullptr;
+}
+
+namespace detail {
+inline void set_named_metadata(metadata_set& entries, metadata_key key, metadata_value value,
+                               memory_resource* resource) {
+  if (auto* named = entries.find_mutable<metadata_map>()) {
+    set_metadata(*named, key, std::move(value));
+  } else {
+    auto map = make_metadata_map(resource);
+    set_metadata(map, key, std::move(value));
+    (void)entries.emplace<metadata_map>(std::move(map));
+  }
+}
+} // namespace detail
 
 /** @brief 转换 metadata 值。 */
 [[nodiscard]] inline metadata_value make_metadata_value(const metadata_value& value) {

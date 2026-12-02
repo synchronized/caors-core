@@ -628,7 +628,7 @@ overload 合并进同一个 `method_set`。
 - `get_second_type()`：查询 pair 属性的 second 类型信息，是 `get_value_type()` 的语义别名。
 - `kind()` / `wrapper_semantics()` / `indirect()` / `nullable()`：查询属性形态语义。
 - `offset()` / `size()` / `alignment()` / `writable()`：查询属性布局和可写性。
-- `metadata()` / `find_metadata()`：查询属性附加 metadata。普通属性访问不依赖 metadata；
+- 通过 `metadata().find<T>()` 查询属性注解，使用 `find_metadata(key)` 读取命名表中的值。
   配置校验、编辑器提示和导入管线可以按约定键读取。
 - `try_get<T>()` / `try_set<T>()`：按静态类型读写属性。
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
@@ -655,7 +655,7 @@ overload 合并进同一个 `method_set`。
 - `get_parameter_name()`：查询已注册参数名；未注册参数名或下标越界返回空名称。
 - `default_argument_count()`：查询已注册的尾部默认参数数量。
 - `const_method()`：判断是否是 `const` 成员函数。
-- `metadata()` / `find_metadata()`：查询方法附加 metadata。脚本导出、编辑器命令和工具层可以按约定键读取。
+- 通过 `metadata().find<T>()` 查询方法元数据，脚本导出和编辑器命令可用 `find_metadata(key)` 读取约定键。
 - `matches_arguments(args, options)`：按参数列表检查该具体方法是否可调用。
 - `invoke_result_of(instance, args, options)`：在实例上调用成员方法，并返回 `meta::invoke_result`。
 - `invoke_result_of(args, options)`：调用全局函数，并返回 `meta::invoke_result`。

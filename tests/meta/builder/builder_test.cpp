@@ -109,6 +109,9 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(type.method_count() == 1);
   const caors::string_name category_key{"category"};
   REQUIRE(type.find_metadata(category_key) != nullptr);
+  const auto* type_names = type.metadata().find<caors::meta::metadata_map>();
+  REQUIRE(type_names);
+  CHECK(caors::meta::find_metadata(*type_names, category_key) == type.find_metadata(category_key));
   CHECK(type.find_metadata(category_key)->as_string() == "gameplay");
   const caors::string_name display_name_key{"display_name"};
   REQUIRE(type.find_metadata(display_name_key) != nullptr);
@@ -121,6 +124,10 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(health.get_type().id() == caors::meta::id_of<int>());
   const caors::string_name display_key{"display"};
   REQUIRE(health.find_metadata(display_key) != nullptr);
+  const auto* health_names = health.metadata().find<caors::meta::metadata_map>();
+  REQUIRE(health_names);
+  CHECK(caors::meta::find_metadata(*health_names, display_key) ==
+        health.find_metadata(display_key));
   CHECK(health.find_metadata(display_key)->as_string() == "Health");
 
   reflected_meta_actor actor{};
@@ -132,6 +139,10 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(add_health.parameter_count() == 1);
   const caors::string_name scriptable_key{"scriptable"};
   REQUIRE(add_health.find_metadata(scriptable_key) != nullptr);
+  const auto* add_health_names = add_health.metadata().find<caors::meta::metadata_map>();
+  REQUIRE(add_health_names);
+  CHECK(caors::meta::find_metadata(*add_health_names, scriptable_key) ==
+        add_health.find_metadata(scriptable_key));
   CHECK(add_health.find_metadata(scriptable_key)->as_bool());
 
   int delta = 5;
@@ -217,20 +228,21 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     auto registry = builder.build().value();
     const auto type = registry.resolve<annotated_sample>();
     const auto property = type.find_property("field");
-    const auto* on_type = type.find_metadata<const label&>();
-    const auto* on_property = property.find_metadata<label>();
+    const auto* on_type = type.metadata().find<const label&>();
+    const auto* on_property = property.metadata().find<label>();
     REQUIRE(on_type);
     REQUIRE(on_property);
     CHECK(on_type->value == 1);
     CHECK(on_property->value == 2);
-    CHECK(property.annotation<label>() == on_property);
-    REQUIRE(type.find_metadata<immovable_label>());
-    CHECK(type.find_metadata<immovable_label>()->value == 3);
-    CHECK_FALSE(property.find_metadata<immovable_label>());
+    REQUIRE(type.metadata().find<immovable_label>());
+    CHECK(type.metadata().find<immovable_label>()->value == 3);
+    CHECK_FALSE(property.metadata().find<immovable_label>());
+    CHECK_FALSE(meta::property{}.metadata().find<label>());
+    CHECK_FALSE(meta::method{}.metadata().find<label>());
     CHECK_FALSE(type.get_raw_ops<label>());
     meta::registry_builder next;
     auto other = next.build().value();
-    CHECK_FALSE(other.resolve<annotated_sample>().find_metadata<label>());
+    CHECK_FALSE(other.resolve<annotated_sample>().metadata().find<label>());
     return;
   }
   SECTION("重复类型注解") { entry.metadata(label{2}); }

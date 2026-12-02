@@ -188,28 +188,18 @@ public:
   }
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
-  [[nodiscard]] const meta::metadata_map& metadata() const noexcept {
-    return metadata_ != nullptr ? *metadata_ : empty_metadata_map();
-  }
-  [[nodiscard]] const meta::property_schema& schema() const noexcept { return schema_; }
-  [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept {
-    return metadata_ != nullptr ? meta::find_metadata(*metadata_, key) : nullptr;
+  [[nodiscard]] const metadata_set& metadata() const noexcept {
+    return metadata_ ? *metadata_ : empty_metadata_set();
   }
 
-  [[nodiscard]] const metadata_set* typed_metadata() const noexcept { return annotations_.get(); }
+  [[nodiscard]] const meta::property_schema& schema() const noexcept { return schema_; }
 
   template <typename M> error add_annotation(M&& value) {
-    if (!annotations_)
-      annotations_ = memory::make_unique<metadata_set>(resource_, *resource_);
-    return annotations_->emplace<M>(std::forward<M>(value));
+    return ensure_metadata().emplace<M>(std::forward<M>(value));
   }
 
   void set_metadata(meta::metadata_key key, meta::metadata_value value) {
-    if (metadata_ == nullptr) {
-      metadata_ =
-          memory::make_unique<meta::metadata_map>(resource_, meta::make_metadata_map(resource_));
-    }
-    meta::set_metadata(*metadata_, key, std::move(value));
+    set_named_metadata(ensure_metadata(), key, std::move(value), resource_);
   }
 
   void apply_schema_entry(meta::registration::property_schema_entry entry) {
@@ -300,18 +290,17 @@ public:
   [[nodiscard]] bool try_set_runtime_value(void* object, const meta::value& source) const;
 
 private:
-  [[nodiscard]] static const meta::metadata_map& empty_metadata_map() noexcept {
-    static const meta::metadata_map empty{
-        typename meta::metadata_map::allocator_type{&memory::process_resource()}};
-    return empty;
+  [[nodiscard]] metadata_set& ensure_metadata() {
+    if (!metadata_)
+      metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
+    return *metadata_;
   }
 
   string_name name_{};
   meta::property_schema schema_{};
-  memory::unique_ptr<meta::metadata_map> metadata_{};
+  memory::unique_ptr<metadata_set> metadata_{};
   memory::memory_resource* resource_ = &memory::process_resource();
   property_wrapper wrapper_{};
-  memory::unique_ptr<metadata_set> annotations_{};
 };
 
 } // namespace caors::meta::detail

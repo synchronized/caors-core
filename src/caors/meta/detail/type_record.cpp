@@ -26,7 +26,6 @@ struct type_details {
 
   type_id parent_id{};
   parent_cast_ops parent_cast{};
-  memory::unique_ptr<meta::metadata_map> metadata{};
   metadata_set annotations;
   vector<property_record> properties{};
   vector<method_set_record> methods{};
@@ -98,14 +97,13 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
   replacement->parent_id = details_->parent_id;
   replacement->parent_cast = details_->parent_cast;
 
-  if (details_->metadata != nullptr) {
-    meta::metadata_map migrated = meta::make_metadata_map(resolved);
-    for (auto& [key, value] : *details_->metadata) {
-      migrated.emplace(key, std::move(value));
-    }
-    replacement->metadata = memory::make_unique<meta::metadata_map>(resolved, std::move(migrated));
+  // 命名表随记录重建到目标资源，其余原生注解保留各自载荷的资源与移动语义。
+  auto& source = details_->annotations;
+  auto& target = replacement->annotations;
+  target.entries_.reserve(source.entries_.size());
+  if (const auto* named = source.find<meta::metadata_map>()) {
+    (void)target.emplace<meta::metadata_map>(*named, meta::metadata_map::allocator_type{resolved});
   }
-
   replacement->properties.insert(replacement->properties.end(),
                                  std::make_move_iterator(details_->properties.begin()),
                                  std::make_move_iterator(details_->properties.end()));
@@ -119,7 +117,10 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
                                    std::make_move_iterator(details_->capabilities.begin()),
                                    std::make_move_iterator(details_->capabilities.end()));
 
-  replacement->annotations = std::move(details_->annotations);
+  for (auto& entry : source.entries_) {
+    if (entry.id != runtime_type_of<meta::metadata_map>())
+      target.entries_.push_back(std::move(entry));
+  }
   memory::destroy(details_, resource_);
   details_ = replacement.release();
   resource_ = resolved;
@@ -233,33 +234,14 @@ bool type_record::members_valid() const noexcept {
   return true;
 }
 
-const meta::metadata_map& type_record::metadata() const noexcept {
-  static const meta::metadata_map empty{
-      typename meta::metadata_map::allocator_type{&memory::process_resource()}};
-
-  const type_details* value = details();
-  return value != nullptr && value->metadata != nullptr ? *value->metadata : empty;
-}
-
-const meta::metadata_value* type_record::find_metadata(meta::metadata_key key) const noexcept {
-  const type_details* value = details();
-  return value != nullptr && value->metadata != nullptr ? meta::find_metadata(*value->metadata, key)
-                                                        : nullptr;
+const metadata_set& type_record::metadata() const noexcept {
+  return details_ ? details_->annotations : empty_metadata_set();
 }
 
 metadata_set& type_record::annotations() { return ensure_details().annotations; }
 
-const metadata_set* type_record::typed_metadata() const noexcept {
-  return details_ ? &details_->annotations : nullptr;
-}
-
 void type_record::set_metadata(meta::metadata_key key, meta::metadata_value value) {
-  type_details& details_value = ensure_details();
-  if (details_value.metadata == nullptr) {
-    details_value.metadata =
-        memory::make_unique<meta::metadata_map>(resource_, meta::make_metadata_map(resource_));
-  }
-  meta::set_metadata(*details_value.metadata, key, std::move(value));
+  set_named_metadata(annotations(), key, std::move(value), resource_);
 }
 
 std::size_t type_record::property_count() const noexcept {

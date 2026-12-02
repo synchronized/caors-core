@@ -16,12 +16,6 @@
 namespace caors::meta {
 namespace {
 
-[[nodiscard]] const metadata_map& empty_metadata_map() noexcept {
-  static const metadata_map empty{
-      typename metadata_map::allocator_type{&memory::process_resource()}};
-  return empty;
-}
-
 [[nodiscard]] detail::layer_call_guard
 call_guard_for(const std::shared_ptr<detail::registry_layer_state>& layer) noexcept {
   return detail::layer_call_guard{layer};
@@ -94,9 +88,9 @@ bool method::const_method() const noexcept {
   return method != nullptr && method->const_method();
 }
 
-const meta::metadata_map& method::metadata() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->metadata() : empty_metadata_map();
+const metadata_set& method::metadata() const noexcept {
+  const auto* record = info();
+  return record ? record->metadata() : detail::empty_metadata_set();
 }
 
 const meta::metadata_value* method::find_metadata(meta::metadata_key key) const noexcept {

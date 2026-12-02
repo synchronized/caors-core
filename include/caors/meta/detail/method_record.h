@@ -299,20 +299,12 @@ public:
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
   [[nodiscard]] bool const_method() const noexcept { return const_method_; }
-  [[nodiscard]] const meta::metadata_map& metadata() const noexcept {
-    return metadata_ != nullptr ? *metadata_ : empty_metadata_map();
-  }
-
-  [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept {
-    return metadata_ != nullptr ? meta::find_metadata(*metadata_, key) : nullptr;
+  [[nodiscard]] const metadata_set& metadata() const noexcept {
+    return metadata_ ? *metadata_ : empty_metadata_set();
   }
 
   void set_metadata(meta::metadata_key key, meta::metadata_value value) {
-    if (metadata_ == nullptr) {
-      metadata_ =
-          memory::make_unique<meta::metadata_map>(resource_, meta::make_metadata_map(resource_));
-    }
-    meta::set_metadata(*metadata_, key, std::move(value));
+    set_named_metadata(ensure_metadata(), key, std::move(value), resource_);
   }
 
   [[nodiscard]] meta::type get_owner_type() const noexcept {
@@ -610,10 +602,10 @@ private:
     return std::move(request.result);
   }
 
-  [[nodiscard]] static const meta::metadata_map& empty_metadata_map() noexcept {
-    static const meta::metadata_map empty{
-        typename meta::metadata_map::allocator_type{&memory::process_resource()}};
-    return empty;
+  [[nodiscard]] metadata_set& ensure_metadata() {
+    if (!metadata_)
+      metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
+    return *metadata_;
   }
 
   [[nodiscard]] const any* default_argument_for_parameter(std::size_t parameter_index) const {
@@ -779,7 +771,7 @@ private:
   bool const_method_ = false;
   vector<any> default_arguments_{};
   vector<string_name> parameter_names_{};
-  memory::unique_ptr<meta::metadata_map> metadata_{};
+  memory::unique_ptr<metadata_set> metadata_{};
   memory::memory_resource* resource_ = &memory::process_resource();
   method_wrapper wrapper_{};
 };

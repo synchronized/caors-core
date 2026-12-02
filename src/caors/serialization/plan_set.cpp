@@ -100,15 +100,15 @@ public:
     const auto index = plans_.nodes.size();
     indices_.emplace(type.id().value(), index);
     plans_.nodes.emplace_back().native = type;
-    const auto* policy = type.find_metadata<record>();
-    const auto* ctor = type.find_metadata<meta::annotated_constructor<constructor_binding>>();
-    const auto* factory = type.find_metadata<meta::annotated_factory<factory_binding>>();
+    const auto* policy = type.metadata().find<record>();
+    const auto* ctor = type.metadata().find<meta::annotated_constructor<constructor_binding>>();
+    const auto* factory = type.metadata().find<meta::annotated_factory<factory_binding>>();
     if (ctor && factory)
       return failure(errc::invalid_argument);
-    if (type.find_metadata<meta::annotated_constructor<factory_binding>>() ||
-        type.find_metadata<meta::annotated_factory<constructor_binding>>())
+    if (type.metadata().find<meta::annotated_constructor<factory_binding>>() ||
+        type.metadata().find<meta::annotated_factory<constructor_binding>>())
       return failure(errc::invalid_argument);
-    const auto* schema = type.find_metadata<variant_schema>();
+    const auto* schema = type.metadata().find<variant_schema>();
     const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
     if (schema && (!variant || policy || ctor || factory))
       return failure(errc::invalid_type);
@@ -278,7 +278,7 @@ public:
     for (std::size_t i = 0; i < type.property_count(); ++i) {
       const auto property = type.property_at(i);
       const auto source = property.name().view();
-      const field* option = property.find_metadata<field>();
+      const field* option = property.metadata().find<field>();
       const auto selection = option ? option->policy : field_policy::inherit;
       if (selection == field_policy::exclude ||
           (selection == field_policy::inherit && policy->policy == record_policy::explicit_only))

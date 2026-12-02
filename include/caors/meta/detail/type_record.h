@@ -100,10 +100,8 @@ public:
   void set_parent_cast(parent_cast_ops cast);
 
   [[nodiscard]] bool members_valid() const noexcept;
-  [[nodiscard]] const meta::metadata_map& metadata() const noexcept;
-  [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;
+  [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] metadata_set& annotations();
-  [[nodiscard]] const metadata_set* typed_metadata() const noexcept;
   void set_metadata(meta::metadata_key key, meta::metadata_value value);
   [[nodiscard]] std::size_t property_count() const noexcept;
   [[nodiscard]] const property_record* property_at(std::size_t index) const noexcept;

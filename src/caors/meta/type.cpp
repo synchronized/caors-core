@@ -15,16 +15,6 @@
 #include "detail/registry_state.h"
 
 namespace caors::meta {
-namespace {
-
-[[nodiscard]] const metadata_map& empty_metadata_map() noexcept {
-  static const metadata_map empty{
-      typename metadata_map::allocator_type{&memory::process_resource()}};
-  return empty;
-}
-
-} // namespace
-
 const detail::type_record* detail::type_access::data_of(const type& value) noexcept {
   return value.layer_ == nullptr || value.layer_->active() ? value.data_ : nullptr;
 }
@@ -112,18 +102,9 @@ namespace {
 
 } // namespace
 
-const metadata_set* type::typed_metadata() const noexcept {
+const metadata_set& type::metadata() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);
-  return record ? record->typed_metadata() : nullptr;
-}
-
-const metadata_map& type::metadata() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  if (data == nullptr) {
-    return empty_metadata_map();
-  }
-
-  return data->metadata();
+  return record ? record->metadata() : detail::empty_metadata_set();
 }
 
 const metadata_value* type::find_metadata(metadata_key key) const noexcept {

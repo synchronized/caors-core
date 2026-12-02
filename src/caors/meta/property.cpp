@@ -22,12 +22,6 @@
 namespace caors::meta {
 namespace {
 
-[[nodiscard]] const meta::metadata_map& empty_metadata_map() noexcept {
-  static const meta::metadata_map empty{
-      typename meta::metadata_map::allocator_type{&memory::process_resource()}};
-  return empty;
-}
-
 [[nodiscard]] detail::layer_call_guard
 call_guard_for(const std::shared_ptr<detail::registry_layer_state>& layer) noexcept {
   return detail::layer_call_guard{layer};
@@ -200,11 +194,6 @@ meta::type property::get_owner_type() const noexcept {
   return property != nullptr ? property->get_owner_type() : meta::type{};
 }
 
-const metadata_set* property::typed_metadata() const noexcept {
-  const auto* record = info();
-  return record ? record->typed_metadata() : nullptr;
-}
-
 meta::type property::get_type() const noexcept {
   const detail::property_record* property = info();
   return property != nullptr ? property->get_type() : meta::type{};
@@ -242,14 +231,13 @@ const meta::property_schema& property::schema() const noexcept {
   return property != nullptr ? property->schema() : empty_property_schema();
 }
 
-const meta::metadata_map& property::metadata() const noexcept {
-  const detail::property_record* property = info();
-  return property != nullptr ? property->metadata() : empty_metadata_map();
+const metadata_set& property::metadata() const noexcept {
+  const auto* record = info();
+  return record ? record->metadata() : detail::empty_metadata_set();
 }
 
 const meta::metadata_value* property::find_metadata(meta::metadata_key key) const noexcept {
-  const detail::property_record* property = info();
-  return property != nullptr ? property->find_metadata(key) : nullptr;
+  return meta::find_metadata(metadata(), key);
 }
 
 std::size_t property::offset() const noexcept {

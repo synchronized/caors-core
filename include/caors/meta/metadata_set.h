@@ -12,6 +12,10 @@
 #include <utility>
 
 namespace caors::meta {
+namespace detail {
+class type_record;
+} // namespace detail
+
 /** @brief 单个登记目标拥有的类型化元数据。每个归一化原生类型只能登记一次。 */
 class metadata_set {
 public:
@@ -49,10 +53,17 @@ public:
   }
 
 private:
+  friend class detail::type_record;
   struct item {
     base::type_id id;
     core::erased_storage payload;
   };
   base::vector<item> entries_;
 };
+namespace detail {
+[[nodiscard]] inline const metadata_set& empty_metadata_set() noexcept {
+  static const metadata_set empty;
+  return empty;
+}
+} // namespace detail
 } // namespace caors::meta
