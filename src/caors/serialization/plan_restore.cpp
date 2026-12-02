@@ -96,8 +96,13 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       return failure(errc::unsupported);
     return {};
   }
-  if (operation != plan_operation::capture && node.scalar && !scalar_writable(node))
-    return failure(errc::unsupported);
+  if (node.is_scalar()) {
+    const bool supported =
+        operation == plan_operation::capture ? node.scalar != nullptr : scalar_writable(node);
+    if (!supported)
+      return failure(errc::unsupported);
+    return {};
+  }
   if (node.reference) {
     if (operation != plan_operation::capture && !node.reference->ops.write)
       return failure(errc::unsupported);
@@ -349,7 +354,7 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
       return failure(cause);
     return {};
   }
-  if (node.scalar) {
+  if (node.is_scalar()) {
     if (auto cause = scalar_value(node, input, nullptr, options))
       return failure(cause);
     return {};
@@ -531,7 +536,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       return failure(cause);
     return {};
   }
-  if (node.scalar) {
+  if (node.is_scalar()) {
     if (auto cause = scalar_value(node, input, target.mutable_data(), options))
       return failure(cause);
     return {};

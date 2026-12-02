@@ -69,8 +69,10 @@ struct plan_node {
   const meta::detail::keyed_storage* keyed_storage = nullptr;
   std::size_t key_node = 0;
   std::optional<std::size_t> mapped_node;
+  bool is_scalar() const noexcept { return scalar_binding || scalar; }
   bool complete_value() const noexcept {
-    return owner || scalar || enumeration || sequence || keyed || optional || variant || reference || representation;
+    return owner || is_scalar() || enumeration || sequence || keyed || optional || variant ||
+           reference || representation;
   }
   base::vector<plan_field> fields{};
   const meta::native_construction* construction{};

@@ -44,23 +44,25 @@ result<core::value, plan_error> read_exact(const meta::cap::scalar_ops*, const m
   return core::value{*static_cast<const T*>(input.data())};
 }
 
-detail::scalar_reader scalar_strategy(const meta::type& type, const meta::cap::scalar_ops* ops) {
+// 空 optional 表示没有标量策略；已选策略的空读函数表示仅可恢复。
+std::optional<detail::scalar_reader> scalar_strategy(const meta::type& type,
+                                                     const meta::cap::scalar_ops* ops) {
   if (!ops && type.id() == runtime_type_of<base::guid>())
     return &read_exact<base::guid>;
   if (!ops || !ops->valid() || ops->string_borrows_input)
-    return nullptr;
+    return std::nullopt;
   using enum meta::cap::scalar_kind;
   switch (ops->kind) {
   case boolean:
     return ops->to_bool ? &read_scalar<bool, &meta::cap::scalar_ops::to_bool> : nullptr;
   case signed_integer:
-    return ops->size <= sizeof(std::int64_t) && ops->to_i64
-               ? &read_scalar<std::int64_t, &meta::cap::scalar_ops::to_i64>
-               : nullptr;
+    if (ops->size > sizeof(std::int64_t))
+      return std::nullopt;
+    return ops->to_i64 ? &read_scalar<std::int64_t, &meta::cap::scalar_ops::to_i64> : nullptr;
   case unsigned_integer:
-    return ops->size <= sizeof(std::uint64_t) && ops->to_u64
-               ? &read_scalar<std::uint64_t, &meta::cap::scalar_ops::to_u64>
-               : nullptr;
+    if (ops->size > sizeof(std::uint64_t))
+      return std::nullopt;
+    return ops->to_u64 ? &read_scalar<std::uint64_t, &meta::cap::scalar_ops::to_u64> : nullptr;
   case character:
   case string:
     return ops->to_string ? &read_scalar<std::string_view, &meta::cap::scalar_ops::to_string>
@@ -70,9 +72,9 @@ detail::scalar_reader scalar_strategy(const meta::type& type, const meta::cap::s
       return ops->to_f32 ? &read_scalar<float, &meta::cap::scalar_ops::to_f32> : nullptr;
     return ops->to_f64 ? &read_scalar<double, &meta::cap::scalar_ops::to_f64> : nullptr;
   case none:
-    return nullptr;
+    return std::nullopt;
   }
-  return nullptr;
+  return std::nullopt;
 }
 
 bool key_strategy(const meta::type& key) {
@@ -173,7 +175,7 @@ public:
       if (policy || construction)
         return failure(errc::invalid_type);
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
-      plans_.nodes[index].scalar = scalar;
+      plans_.nodes[index].scalar = *scalar;
       plans_.nodes[index].scalar_binding = scalar_binding;
       return index;
     }
@@ -261,7 +263,7 @@ public:
       auto key_index = compile(key, depth + 1);
       if (!key_index)
         return key_index;
-      if (!plans_.nodes[*key_index].scalar && !plans_.nodes[*key_index].enumeration)
+      if (!plans_.nodes[*key_index].is_scalar() && !plans_.nodes[*key_index].enumeration)
         return failure(errc::unsupported);
       plans_.nodes[index].keyed = keyed;
       plans_.nodes[index].keyed_storage = map ? meta::detail::native_keyed_storage(type, map)

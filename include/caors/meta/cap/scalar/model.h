@@ -26,12 +26,13 @@ struct capability_model<scalar, Traits> {
       scalar_ops ops{};
       ops.size = sizeof(value);
       ops.is_signed = std::is_arithmetic_v<value> && std::is_signed_v<value>;
-      auto read = [](const void* p, value& out) noexcept {
-        static_assert(noexcept(Traits::read(*static_cast<const host*>(p), out)));
-        return Traits::read(*static_cast<const host*>(p), out);
-      };
       auto configure = [&](auto& reader, auto& writer) {
-        reader = read;
+        if constexpr (requires(const host& h, value& out) { Traits::read(h, out); }) {
+          reader = [](const void* p, value& out) noexcept {
+            static_assert(noexcept(Traits::read(*static_cast<const host*>(p), out)));
+            return Traits::read(*static_cast<const host*>(p), out);
+          };
+        }
         if constexpr (requires(host& h, value v) { Traits::write(h, v); })
           writer = [](void* p,
                       value v) noexcept(noexcept(Traits::write(*static_cast<host*>(p), v))) {

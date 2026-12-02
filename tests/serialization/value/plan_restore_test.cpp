@@ -3,6 +3,7 @@
 
 #include "caors/meta/cap/representation.h"
 #include "caors/meta/cap/representation/model.h"
+#include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
 #include <array>
@@ -59,6 +60,40 @@ meta::registry_ref game_types() {
           .property<&saved_player::position, &saved_player::set_position>("position")(field{})
           .commit());
   return types.build().value();
+}
+
+struct write_only_number {
+  std::int64_t value{};
+};
+struct write_only_number_traits {
+  static constexpr bool enabled = true;
+  using value_type = write_only_number;
+  using canonical_type = std::int64_t;
+  static bool write(value_type& dest, canonical_type value) noexcept {
+    dest.value = value;
+    return true;
+  }
+};
+
+TEST_CASE("只写标量支持恢复并在构建采集计划时报告缺少读操作", "[serialization]") {
+  using scalar = meta::cap::scalar;
+  meta::registry_builder builder;
+  REQUIRE_FALSE(
+      builder.type<write_only_number>(point_id)
+          .capability<scalar>(meta::cap::capability_model<scalar, write_only_number_traits>::make())
+          .commit());
+  const auto registry = builder.build().value();
+  auto type = registry.resolve<write_only_number>();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::restore_into));
+  auto compiled = plans.build();
+  REQUIRE(compiled);
+  write_only_number target{};
+  REQUIRE(compiled->find(type).value().restore_into(meta::any_ref::from(type, &target),
+                                                    core::value{std::int64_t{19}}));
+  CHECK(target.value == 19);
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture));
+  CHECK_FALSE(plans.build());
 }
 
 TEST_CASE("pair 可按显式命名字段采集和恢复", "[serialization]") {
