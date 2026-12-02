@@ -105,3 +105,7 @@ Windows x64、MSVC Debug，静态库通过 15 组 CTest（9 组 Serialization �
 两个构建的 `caors_example_math_serialization` 均写出并读回完整相机配置。固定样本验证旧行主序矩阵经原生对象转为新记录；
 新格式另以 JSON 和 MessagePack 往返非对称矩阵，错误列数被拒绝。此批覆盖现有单精度类型，
 GLM 迁移及其他标量类型的存档契约仍属后续工作。[记录格式](../reference/math.md#冻结计划的具名记录)
+
+## 2026-12-03 双精度和整数数学记录
+
+Windows MSVC Debug 共享库与静态库各通过 `caors.serialization.math` 和 `caors.serialization.value`，相机示例均读回位置 `(0, 2, 5)`。32 个公开数学类型均可作为采集与原地恢复的根类型一起冻结。JSON 与 MessagePack 往返覆盖双精度非对称矩阵、有符号包围盒和无符号向量，保留双精度有效位与 32 位整数端点。[数学记录回归用例](../../tests/serialization/math/math_record_test.cpp)

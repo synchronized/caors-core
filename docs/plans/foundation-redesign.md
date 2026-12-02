@@ -59,7 +59,7 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 | 场景对象持有另一个对象或引用资产 | 旧上下文可配置外部引用解析和收集。新 Plan 区分拥有对象和身份引用，前者按已授权的实际类型保存内容，后者只读写 GUID。[旧引用选项](../../include/caors/serialization/external_ref.h) · [身份引用测试](../../tests/serialization/value/reference_graph_test.cpp) | 保留两种所有权语义。资产查找、加载时机和引用失效策略由宿主决定，读一个引用无需遍历整个对象图。 |
 | 离线升级资产、修复持久化路径 | 旧实现有字段版本过滤和针对旧 DOM 的迁移回调，依赖原生类型上下文。设计还要求脱离旧原生代码的 Data Schema、相邻版本迁移和路径映射。[现有回调](../../include/caors/serialization/types.h) · [设计 R07E/F](foundation/serialization.md) | 用一个有源、目标 Schema 的字段改名样本贯通数据和持久化路径，验证后再扩展规则。保留版本验收项；多文档事务、文件覆写和 Prefab 冲突处理归宿主。 |
 
-M05 已接通原生配置、离线存档及历史契约三条路径。普通配置与多态场景示例使用同一冻结 Plan；自描述 JSON 和 MessagePack 可往返全部逻辑种类；不带类型标记的历史配置可按旧快照读入，跨相邻版本同时迁移数据和持久化路径。调用方式和固定编码见[序列化参考](../reference/serialization.md#离线契约与格式往返)。相机配置示例已使用冻结计划和[单精度数学记录](../reference/math.md#冻结计划的具名记录)。M08 仍须清理使用旧 context、旧 DOM 的调用方，包括旧 Math Codec，再删除 `meta::variant`。原生分支访问继续使用 `meta::cap::variant`。
+M05 已接通原生配置、离线存档及历史契约三条路径。普通配置与多态场景示例使用同一冻结 Plan；自描述 JSON 和 MessagePack 可往返全部逻辑种类；不带类型标记的历史配置可按旧快照读入，跨相邻版本同时迁移数据和持久化路径。调用方式和固定编码见[序列化参考](../reference/serialization.md#离线契约与格式往返)。相机配置示例已使用冻结计划和[数学记录](../reference/math.md#冻结计划的具名记录)。M08 仍须清理使用旧 context、旧 DOM 的调用方，包括旧 Math Codec，再删除 `meta::variant`。原生分支访问继续使用 `meta::cap::variant`。
 
 ## 批次与依赖
 

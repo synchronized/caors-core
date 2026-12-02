@@ -7,6 +7,8 @@
 #include "caors/serialization/plan_io.h"
 
 #include <catch2/catch_all.hpp>
+#include <cstdint>
+#include <limits>
 
 TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[serialization][math]") {
   using namespace caors;
@@ -63,4 +65,56 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   CHECK(restored == original);
   CHECK_FALSE(ser::read_json_from(plan, host, R"({"columns":[]})"));
   CHECK(restored == original);
+}
+
+TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", "[serialization][math]") {
+  using namespace caors;
+  namespace ser = serialization;
+  meta::registry_builder types;
+  REQUIRE_FALSE(ser::register_math_records(types));
+  auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
+  for (auto root : {registry.resolve<math::vec2>(),   registry.resolve<math::vec3>(),
+                    registry.resolve<math::vec4>(),   registry.resolve<math::quat>(),
+                    registry.resolve<math::mat3>(),   registry.resolve<math::mat4>(),
+                    registry.resolve<math::rect>(),   registry.resolve<math::aabb>(),
+                    registry.resolve<math::ray>(),    registry.resolve<math::sphere>(),
+                    registry.resolve<math::plane>(),  registry.resolve<math::frustum>(),
+                    registry.resolve<math::dvec2>(),  registry.resolve<math::dvec3>(),
+                    registry.resolve<math::dvec4>(),  registry.resolve<math::dquat>(),
+                    registry.resolve<math::dmat3>(),  registry.resolve<math::dmat4>(),
+                    registry.resolve<math::drect>(),  registry.resolve<math::daabb>(),
+                    registry.resolve<math::dray>(),   registry.resolve<math::dsphere>(),
+                    registry.resolve<math::dplane>(), registry.resolve<math::dfrustum>(),
+                    registry.resolve<math::ivec2>(),  registry.resolve<math::ivec3>(),
+                    registry.resolve<math::ivec4>(),  registry.resolve<math::irect>(),
+                    registry.resolve<math::iaabb>(),  registry.resolve<math::uvec2>(),
+                    registry.resolve<math::uvec3>(),  registry.resolve<math::uvec4>()}) {
+    REQUIRE_FALSE(plans.add_root(root, operations));
+  }
+  auto frozen = plans.build();
+  REQUIRE(frozen);
+  auto round_trip = [&]<typename T>(const T& original) {
+    auto type = registry.resolve<T>();
+    auto plan = frozen->find(type).value();
+    T object = original;
+    auto host = meta::make_any_ref(type, object);
+    auto json = ser::to_json(plan, host.as_const()).value();
+    auto bytes = ser::to_messagepack(plan, host.as_const()).value();
+    object = {};
+    REQUIRE(ser::read_json_from(plan, host, json));
+    CHECK(object == original);
+    object = {};
+    REQUIRE(ser::read_messagepack_from(plan, host, bytes.view()));
+    CHECK(object == original);
+  };
+
+  math::dmat4 transform{};
+  transform(1, 3) = 1.0 + std::numeric_limits<double>::epsilon();
+  transform(3, 1) = -16777217.0;
+  round_trip(transform);
+  round_trip(math::iaabb{{std::numeric_limits<std::int32_t>::min(), -1, 0},
+                         {std::numeric_limits<std::int32_t>::max(), 1, 0}});
+  round_trip(math::uvec2{0, std::numeric_limits<std::uint32_t>::max()});
 }
