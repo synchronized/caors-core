@@ -22,7 +22,7 @@
 
 ## 映射与集合
 
-`meta::cap::map` 和 `meta::cap::set` 的公共入口分别为 `caors/meta/cap/map.h` 和
+`meta::cap::associative` 和 `meta::cap::set` 的公共入口分别为 `caors/meta/cap/associative.h` 和
 `caors/meta/cap/set.h`。两者都支持按宿主的比较器或哈希等价关系检查键，键必须与绑定的原生类型和注册代相符。
 映射的 `find(key)` 返回拥有键副本的位置。删除键后位置暂不可用，重插等价键后可重新访问。
 `visit` 同步传递只读借用，回调返回 false 停止，遍历期间禁止修改容器结构。
@@ -555,7 +555,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 `meta/detail/builtin/*.h` 并选择当前类型的内置 ops。
 `builtin/wrapper_storage_model.h`、
 `builtin/pair_ops_model.h` 和 `builtin/tuple_ops_model.h` 分别负责对应能力的具名 static 回调和 `*_ops_model<T>`
-生成。Map、Set、Variant 的绑定由各自的 `cap/map/model.h`、`cap/set/model.h` 和 `cap/variant/model.h` 生成。
+生成。映射、集合、Variant 的绑定由各自的 `cap/associative/model.h`、`cap/set/model.h` 和 `cap/variant/model.h` 生成。
 `meta/detail/parent_cast_ops.h` 只保留类型层级 parent cast 能力；`meta/type_semantics.h`
 只保留类型语义判断 helper。
 
@@ -1193,7 +1193,7 @@ caors::registration::type_<actor>("game.actor")
 
 这样可以避免 type extension 与 capability data 重复表达“给类型挂一份动态数据”。模块间的服务发现由宿主协议管理。
 
-Map 和 Set 通过绑定后的视图同步访问元素。支持迭代的绑定也可以直接使用范围 for。自定义适配和借用规则见[属性与方法参考](meta-properties-and-methods.md)。
+映射和集合 通过绑定后的视图同步访问元素。支持迭代的绑定也可以直接使用范围 for。自定义适配和借用规则见[属性与方法参考](meta-properties-and-methods.md)。
 
 ## 线程安全边界
 
@@ -1243,7 +1243,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - `traits::type_name<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部静态 `type_record` 节点：布局、值操作、类型语义、内置 ops 和静态能力表，不属于公开 API。
 - `meta::cap::wrapper_traits<T>` / `meta::cap::wrapper_access<T>`：wrapper 类型语义和内部值访问扩展点。
-- `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::map_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
+- `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。
 - `registration::type_<T>("name")`：跨模块链式元类型注册入口；调用 `.commit()` 后发布类型数据。
 - `registration::type_<T>("name")`：推荐的显式命名注册入口。

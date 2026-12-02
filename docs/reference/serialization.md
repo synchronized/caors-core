@@ -972,7 +972,7 @@ codec 和 meta 类型系统的边界：
 - `caors::hash_set<T>` / `std::unordered_set<T>` / `std::set<T>`：通过 `meta::cap::set_traits<T>` 和 `cap::set_view`
   输出为数组，读入时拒绝重复元素。
 - `caors::hash_map<K, V>` / `std::unordered_map<K, V>` / `std::map<K, V>`：通过
-  `meta::cap::map_traits<T>` 和 `cap::map_view` 输出为字典 pair 数组。
+  `meta::cap::associative_traits<T>` 和 `cap::associative_view` 输出为字典 pair 数组。
 - `std::variant<Ts...>`：通过 `meta::cap::variant_traits<T>` 输出为 tagged union 数组 `[index, value]`。
 
 `caors/serialization.h` 会包含 STL 容器 traits 适配和 math codec 适配，常见容器字段和内建 math
@@ -991,7 +991,7 @@ codec 和 meta 类型系统的边界：
 
 反射字段中的容器、variant、裸指针和普通 wrapper 不要求显式调用
 额外 codec 注册，也不要求每一种容器模板组合都注册为 meta 类型。字段类型会根据
-`meta::cap::sequence_traits<T>`、`meta::cap::set_traits<T>`、`meta::cap::map_traits<T>` 或
+`meta::cap::sequence_traits<T>`、`meta::cap::set_traits<T>`、`meta::cap::associative_traits<T>` 或
 `meta::cap::variant_traits<T>` 生成运行期访问能力，序列化层随后按元素、key、候选下标和 value 递归处理。
 递归用到的业务类型如果需要稳定名称、GUID、反射字段、多态构造或对象工厂，仍应通过
 `registration::type_<T>("name")` 显式注册。
@@ -1171,7 +1171,7 @@ template <> struct codec_traits<custom_value> {
 | `objects::weak_ref<T>` | 弱引用本身不暴露普通 inline value | 通过 resolver 写出 `object_id` 或 `object_guid`；空或已失效引用写 `null` / `0` | 通过 resolver 找到仍由 `objects::ref<T>` 管理的对象并恢复弱引用 |
 | `objects::ptr<T>` | 作为对象指针类型，可通过 `any_ref::get_capability<objects::ptr_capability>()` 识别 | 通过 resolver 写出 `object_id` 或 `object_guid` | 通过 resolver 从 `object_id` 或 `object_guid` 写回引用 |
 | `objects::handle`、`objects::typed_handle<T>` | 作为对象身份句柄，可通过 `any_ref::get_capability<objects::handle_capability>()` 识别 | 写出 `{id,type}`，不访问 resolver | 读回 `{id,type}`，只恢复身份，不自动解析对象 |
-| 顺序容器、集合、关联容器 | 通过 `cap::sequence_view`、`cap::set_view`、`cap::map_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
+| 顺序容器、集合、关联容器 | 通过 `cap::sequence_view`、`cap::set_view`、`cap::associative_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
 | `std::span<T>` / `std::span<T, N>` | 借用顺序视图，元素是否可写由 `T` 和字段可写性决定 | 支持，按数组写出 | 默认拒绝；显式允许调用方缓冲区写入后，长度完全一致的可写 span 可以读回 |
 | `std::array<T, N>` | 固定长度顺序视图 | 支持 | 支持，但输入长度必须等于 `N`；长度不匹配返回 `serialization::errc::invalid_argument` |
 | `std::pair`、`std::tuple`、`std::variant` | pair、tuple 显式登记位置 codec，variant 通过能力视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `serialization::errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |

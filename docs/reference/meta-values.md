@@ -56,7 +56,7 @@ meta value 提供细粒度头和完整聚合头。细粒度头不再依赖 `any.
 | `caors/meta/capability_facade.h` | 类型级 capability facade 基类 | 用 `type_capability_base<Ops>` 或 `type_capability_base<Ops, View>` 定义类型级能力。 |
 | `caors/meta/capability_bind.h` | capability 绑定和实例 view helper | 用 `capability_view_base<Ops>`、`capability_bind_traits` 和自动 traits 减少实例 view 样板代码。 |
 | `caors/meta/value/view_factory.h` | 显式创建 pair、tuple 元素视图 | 对现有引用调用 `make_pair_view(ref)` 或 `make_tuple_view(ref)`。 |
-| `caors/meta/cap/map.h`、`caors/meta/cap/set.h` | `cap::map_view`、`cap::set_view` | 按键查找、同步访问或遍历只读键值。 |
+| `caors/meta/cap/associative.h`、`caors/meta/cap/set.h` | `cap::associative_view`、`cap::set_view` | 按键查找、同步访问或遍历只读键值。 |
 | `caors/meta/cap/variant.h` | `cap::variant`、`cap::variant_view` | 查询候选类型，访问当前分支或在可写宿主中安装候选。 |
 | `caors/meta/value/variant.h` | `caors::meta::variant`、`caors::variant` | 需要序列化 DOM 或数据中间表示。 |
 | `caors/meta/value.h` | meta value 完整公共入口 | 应用层或示例代码需要完整运行期值能力。 |
@@ -229,7 +229,7 @@ caors::meta::owned_value value =
 - `cap::optional_view` 查询可空值，`cap::owned_object_view` 访问显式独占所有者。
 - `cap::sequence_view`：访问顺序容器。
 - `cap::set_view`：访问集合容器。
-- `cap::map_view`：访问 key/value 关联容器。
+- `cap::associative_view`：访问 key/value 关联容器。
 - `pair_view`：访问 pair-like 类型。
 - `tuple_view`：访问 tuple-like 类型。
 - `cap::variant_view`：访问 variant-like 类型。

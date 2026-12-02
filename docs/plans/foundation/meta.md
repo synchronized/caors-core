@@ -4,7 +4,7 @@ version: "0.12"
 design_status: accepted_target
 implementation_status: not_started
 source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
-updated: 2026-11-30
+updated: 2026-12-02
 source_documents: 8
 ---
 <!-- SPDX-License-Identifier: MIT -->
@@ -157,13 +157,13 @@ MV01–04：Property 是 Registry 类型描述，bind(host) 产生逻辑位置�
 MV05–07：basic_value_ref<Access>，value_ref/const_value_ref；浅 const。valid 表示结构，available 表示当前位置，readable/writable/borrowable/const_borrowable 分离；查询不执行 Getter。read()->result<any> 始终拥有，引用复制或按值直接构造；try_borrow/try_borrow_const 返回真实对象借用，不保活宿主。
 MV08–12：set(const_any_ref)/set(any&&)，精确类型与上下文，正式 Setter 优先，选择策略后不回退；成功消费 Any，预检查失败保持，原生失败可能改变候选。modify 优先真实可写借用，否则 read→同步 edit→set；仅能力缺失可选择候选，实际定位错误不得吞掉。modify_copy 强制候选写回（本轮新增，覆盖旧 Gneiss 禁止该 API）。直接编辑可能部分修改，候选回调失败不调用 Setter；Setter 拒绝应保持目标属性原值，不保证外部副作用回滚。
 ### Locator
-MV13–16：开放类型擦除 Model，type/ops/erased_storage，readonly_ops、动态能力、borrow/read_construct/write_copy/write_move；无 Type ID 要求。拥有定位参数而非宿主；Move-only（覆盖旧 Gneiss 可复制契约），可按需求增加显式 clone。Map Key 必须拥有，不能借用短命字符串。权限降级实现待验证。
-MV17–18：Sequence 每次按 index 重定位，位置非身份；Identity 按 GUID 重定位；Map 按原生等价关系，Optional/Variant 按当前状态；不缓存元素指针，不检测宿主悬空。
+MV13–16：开放类型擦除 Model，type/ops/erased_storage，readonly_ops、动态能力、borrow/read_construct/write_copy/write_move；无 Type ID 要求。拥有定位参数而非宿主；Move-only（覆盖旧 Gneiss 可复制契约），可按需求增加显式 clone。映射键 必须拥有，不能借用短命字符串。权限降级实现待验证。
+MV17–18：Sequence 每次按 index 重定位，位置非身份；Identity 按 GUID 重定位；映射按原生等价关系，Optional/Variant 按当前状态；不缓存元素指针，不检测宿主悬空。
 MV19–22：resolve_path 中间必须可按权限借用，叶允许 Getter；read_path 中间临时 Any 保活；modify_path 递归 modify，内层成功才外层写回；write_path（命名待统一）叶直接 set，支持只写属性。空路径根 Direct；禁止回调挂起和借用逃逸。Core Path 与 Native Path 分离，Optional/Variant/Owned Object 需显式原生步骤，不自动切换或创建。旧文档命名 meta::value_path/set_path 与本轮 property_path/write_path 有冲突，实施前统一，推荐沿用旧现行命名。
 MV23：scalar_convert 显式检查范围/精度，构造目标 Any 后正式 set，不读旧值，不绕过 Setter。
 Editor 长期保存领域身份+路径，不缓存 Value Ref。Core Patch 原子发布与原生修改非事务分离。
 ### 验收
-MVT01–18：成员、值/引用 Getter、Setter 优先、显式借用、modify/modify_copy、失败不写回、不可赋值可编辑、sequence 重定位、identity 排序、Map Key、Optional、Variant、嵌套写回、临时借用、自定义 Locator、scalar_convert。未运行。
+MVT01–18：成员、值/引用 Getter、Setter 优先、显式借用、modify/modify_copy、失败不写回、不可赋值可编辑、sequence 重定位、identity 排序、映射键、Optional、Variant、嵌套写回、临时借用、自定义 Locator、scalar_convert。未运行。
 
 
 ### R06 Review 现行补充（优先于前文示意）
@@ -220,7 +220,7 @@ MRV06：Argument 不保存 consumed；显式借用调用由注册者和调用者
 | enumeration | underlying descriptor、entries | read/write/construct（可选） |
 | sequence | element、fixed_extent、owns_elements、coverage | size/at/insert/erase/move |
 | sequence_identity | 依赖 sequence | identity_at/find_index/insert(index,guid,any&&) |
-| map | key/mapped、ownership、coverage | size/contains/find/visit/insert/erase |
+| associative | key/mapped、ownership、coverage | size/contains/find/visit/insert/erase |
 | set | key、ownership、coverage | size/contains/visit/insert/erase |
 | optional | value_type | has_value/value/emplace/reset |
 | variant | alternative_count/type | index/value/alternative/emplace |
@@ -236,7 +236,7 @@ MC12/13 Sequence：同质有序，不保证 O(1)；vector/array/C array/deque/li
 
 MC14 Sequence Identity：非 nil、同序列唯一 GUID；优先 Core identified_sequence<T> 分离身份与值，允许显式嵌入身份适配但必须保护身份约束；无 sidecar/set_identity。插入原子维护身份和值，调用者提供新 ID 或恢复旧 ID；移动/重排/替换保持身份，按 GUID 重新定位。不得通过普通 Sequence 插入绕过身份约束，具体联动原型待定。
 
-MC15 Map/Set：唯一可复制原生 Key，Key 只读，精确类型/上下文，无隐式转换。Map find Locator 拥有 Key 副本，按原生等价关系重新定位，删除后不可用、等价 Key 重插后恢复。同步 visit 作用域借用，禁止同容器结构修改，无 unordered 稳定遍历保证。可提供跨步只读借用的绑定支持前向迭代器和范围 for，宿主须保持存活，结构修改后重新取得迭代器。无 multimap/multiset/rename_key/operator[]/upsert；重复插入/不存在删除报错。自定义 Key 持久化另行验证。
+MC15 关联容器与集合：唯一可复制原生 Key，Key 只读，精确类型/上下文，无隐式转换。映射值的 find Locator 拥有 Key 副本，按原生等价关系重新定位，删除后不可用、等价 Key 重插后恢复。同步 visit 作用域借用，禁止同容器结构修改，无 unordered 稳定遍历保证。可提供跨步只读借用的绑定支持前向迭代器和范围 for，宿主须保持存活，结构修改后重新取得迭代器。无 multimap/multiset/rename_key/operator[]/upsert；重复插入/不存在删除报错。自定义 Key 持久化另行验证。
 
 MC16 Optional：value() 可有效但 unavailable；set 不创建，emplace 重建，reset 销毁；旧借用不恢复。允许嵌套 Optional，持久化另有限制。
 
@@ -247,6 +247,10 @@ MC18 Owned Object：独占 Owner，不适用于裸指针/shared_ptr；object() �
 MC19 Representation：单步 T↔R，允许单向，不允许两方向均缺失；返回拥有 Any，成功构造、失败未构造；无 decode_into、View/Locator、自动转换图搜索。链允许，循环在 Freeze/Plan 各自范围拒绝；不保证无损。
 
 MC20 Identity Reference：Domain 为共享 runtime type_id，Target 为声明目标 native descriptor，GUID read/write，nil 空，默认构造+write；无独立 construct、Domain GUID、resolve/load/保活/目标存在性验证，领域负责重映射；无复合身份。
+
+#### MC15 关联容器能力命名
+
+2026-12-02 的命名决定将 CAORS 唯一键到值的映射协议定名为 `meta::cap::associative`，适配有序和无序映射，与 `type_kind::associative` 一致。早期设计稿中的 `cap::map` 均指此协议，后续实现和验收以本节为准。仅存键的集合使用独立的 `cap::set`。Core Value 的逻辑种类与序列化格式仍称 Map。
 
 ### MC21–23 安装、持久化、扩展
 所有普通安装用 any&&；成功清空，预检查失败保持，进入原生操作后失败/异常仍拥有但值可能改变。Set Key 复制，Owned Object 直接构造例外。无通用不可移动元素原地构造；已有值修改由 Value Ref 负责。只读 View 不开放修改。ownership 与 coverage 独立，标准拥有容器 complete，自定义默认 partial；complete 非持久化授权，Serialization 独立选择唯一合法策略。外部 Contract 可通过 Builder 注册，不依赖领域模块，不是 Service Locator。
@@ -261,7 +265,7 @@ meta/cap/
   sequence/contract.h
   sequence/traits.h
   sequence/model.h
-  scalar.h map.h ...
+  scalar.h associative.h ...
 ```
 其余能力按需拆分，不强制空文件。contract.h 定义 Contract/Ops/Data 和关联类型前置声明；sequence.h 定义 Facade/View；traits.h 强类型适配；model.h 擦除装配。普通使用者 include sequence.h；规范 descriptor 装配入口保证完整一致 Traits。通用发现实现位于 meta/detail。
 
@@ -274,7 +278,7 @@ MC28 非 CRTP `type_capability_base<C>`、`type_capability_view_base<C,Access>`�
 MC29 `type.capability<C>() -> C::facade_type`（缺失空 Facade），`facade.bind(host)` 与 `host.capability<C>() -> result<C::view_type<A>>`；绑定失败明确错误；无 View 的 Contract 不开放实例入口。MC30 外部 Contract 在领域命名空间如 gneiss::animation::cap，Model 偏特化在 caors::meta::cap，显式注册；不为已有 identity_reference 重复定义 Asset Reference。
 
 ### 迁移与验收
-保留 Facade/Bind/Traits 思想；收敛 module_static_capability 聚合、raw ops 查询、动态注册至 Builder；删除 indirect、默认全局注册；pair/tuple 显式适配，factory/constructor 迁入构造体系。MCT01–25：多能力、intrinsic、整体覆盖、无逐操作回退、依赖、跨 Registry、const、Scalar、Enum、Sequence、proxy、move、identity、Map 重定位、Set 只读、Optional、Variant、Owned Object 不可移动、多继承地址、Representation 单向/循环、Identity Domain、自定义协议、消费异常、跨 DLL intrinsic 一致性。另测头文件独立编译、前置声明循环、无 View Contract、外部 Model、同 Ops 不同 Contract、Binding 保持及权限降级。未运行。
+保留 Facade/Bind/Traits 思想；收敛 module_static_capability 聚合、raw ops 查询、动态注册至 Builder；删除 indirect、默认全局注册；pair/tuple 显式适配，factory/constructor 迁入构造体系。MCT01–25：多能力、intrinsic、整体覆盖、无逐操作回退、依赖、跨 Registry、const、Scalar、Enum、Sequence、proxy、move、identity、映射值重定位、Set 只读、Optional、Variant、Owned Object 不可移动、多继承地址、Representation 单向/循环、Identity Domain、自定义协议、消费异常、跨 DLL intrinsic 一致性。另测头文件独立编译、前置声明循环、无 View Contract、外部 Model、同 Ops 不同 Contract、Binding 保持及权限降级。未运行。
 
 未决：精确 Ops ABI、空 Data 默认关联类型、身份感知插入联动、嵌入身份适配约束、静态发现跨 TU 原型、候选表及未登记实际类型解析。以上不是已实现能力。
 

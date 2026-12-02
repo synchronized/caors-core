@@ -88,7 +88,7 @@ caors::registration::type_<actor>("game.actor")
   `std::array<T, N>` 和 `std::span<T, Extent>`。
 - 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::hash_set<T>`、
   `std::unordered_set<T, ...>` 和 `std::set<T, ...>`。
-- 如果属性类型满足 `meta::cap::map_traits<T>::is_associative`，属性类型能力会同步记录 key/value 类型语义。内置特化支持
+- 如果属性类型满足 `meta::cap::associative_traits<T>::is_associative`，属性类型能力会同步记录 key/value 类型语义。内置特化支持
   `caors::hash_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
 - 如果属性类型满足 `meta::cap::pair_traits<T>::is_pair`，属性类型能力会同步记录 first/value 类型语义。
   内置特化支持 `std::pair<T, U>`。
@@ -123,7 +123,7 @@ caors::registration::type_<actor>("game.actor")
   `caors.vector<T>` 类型名。
 - `meta::cap::set_traits<T>` 集合容器：`meta::type_kind::set`，value 类型为元素类型；`get_element_type()` 是对外语义别名。内置
   `caors::hash_set<T>` 会生成 `caors.hash_set<T>` 类型名。
-- `meta::cap::map_traits<T>` 关联容器：`meta::type_kind::associative`，`key_type` 为 key 类型，`value_type` 为
+- `meta::cap::associative_traits<T>` 关联容器：`meta::type_kind::associative`，`key_type` 为 key 类型，`value_type` 为
   mapped/value 类型；`get_mapped_type()` 是对外语义别名。内置 `caors::hash_map<K, V>` 会生成 `caors.hash_map<K,V>` 类型名。
 - `meta::cap::pair_traits<T>` 二元组：`meta::type_kind::pair`，`key_type` 为 first 类型，`value_type` 为 second 类型；
   `get_first_type()` / `get_second_type()` 是对外语义别名。内置 `std::pair<T, U>` 会生成 `std.pair<T,U>` 类型名。
@@ -334,14 +334,14 @@ struct set_traits<my_set<T>> {
 }
 ```
 
-关联容器识别通过 `meta::cap::map_traits<T>` 扩展。traits 用于描述 key/value 类型、生成容器类型名，
+关联容器识别通过 `meta::cap::associative_traits<T>` 扩展。traits 用于描述 key/value 类型、生成容器类型名，
 并为通用 serialization codec 提供遍历和插入入口：
 
 ```cpp
 namespace caors::meta::cap {
 
 template <typename K, typename V>
-struct map_traits<my_map<K, V>> {
+struct associative_traits<my_map<K, V>> {
   using value_type = my_map<K, V>;
   using key_type = K;
   using mapped_type = V;
@@ -546,7 +546,7 @@ ref.try_set(9);
 - `try_set(any)`：从同类型运行期值写入当前 `any`。
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
-- `capability<meta::cap::map>()` 返回只读视图的绑定结果。
+- `capability<meta::cap::associative>()` 返回只读视图的绑定结果。
 
 第一版 `any` 只支持可拷贝类型；不可拷贝属性调用 `get_any()` 会返回无效 `any`。
 
@@ -567,7 +567,7 @@ ref.try_set(9);
 - `try_set<T>()` / `try_set(any)` / `try_set(any_ref)`：从同类型值或引用写入当前引用指向的对象。
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
-- `capability<meta::cap::map>()` 返回只读视图的绑定结果。
+- `capability<meta::cap::associative>()` 返回只读视图的绑定结果。
 
 ### meta::type、meta::property、meta::method_set 和 meta::method
 
@@ -704,12 +704,12 @@ overload 合并进同一个 `method_set`。
 绑定后通过 `cap::sequence_view` 的 `size()` 和 `at(i)` 访问元素。每次使用元素位置时都会按下标重新定位。
 显式绑定 `cap::access::read_write` 可通过位置写值，或按适配器支持调用 `insert`、`erase`、`move`。带身份的插入通过 `cap::sequence_identity` 同时提交 GUID 和值。
 
-Map 和 Set 默认绑定只读视图。两者均提供 `size()`、`contains(key)` 和同步 `visit`。回调返回 false 时停止，借用只在回调内有效。键的类型和注册代须与宿主匹配。
+映射和集合 默认绑定只读视图。两者均提供 `size()`、`contains(key)` 和同步 `visit`。回调返回 false 时停止，借用只在回调内有效。键的类型和注册代须与宿主匹配。
 
-- `cap::map_view` 的 `find(key)` 拥有键副本，每次使用时按容器的原生等价关系重新定位映射值。可写视图支持 `insert(key, std::move(candidate))` 和 `erase(key)`。
+- `cap::associative_view` 的 `find(key)` 拥有键副本，每次使用时按容器的原生等价关系重新定位映射值。可写视图支持 `insert(key, std::move(candidate))` 和 `erase(key)`。
 - `cap::set_view` 的可写视图通过 `insert(key)` 复制键，通过 `erase(key)` 删除。两个视图遇到重复插入或键不存在的删除均返回 false。
-- 标准有序和无序容器均支持 `begin()/end()` 和范围 for。Map 解引用为一对只读 `any_ref`，Set 解引用为一个只读 `any_ref`。迭代器副本独立前进，宿主须保持存活，结构修改后重新获取。无序容器的遍历顺序由宿主决定。
-- 自定义适配器提供 `begin/end` 和只读前向迭代器时，Map 通过 `key(it)/mapped(it)` 返回元素地址，Set 通过 `value(it)` 返回元素地址。只有同步访问的绑定可用 `visit`，其 `iterable()` 返回 false，`begin() == end()`。
+- 标准有序和无序容器均支持 `begin()/end()` 和范围 for。映射视图解引用为一对只读 `any_ref`，Set 解引用为一个只读 `any_ref`。迭代器副本独立前进，宿主须保持存活，结构修改后重新获取。无序容器的遍历顺序由宿主决定。
+- 自定义适配器提供 `begin/end` 和只读前向迭代器时，映射视图通过 `key(it)/mapped(it)` 返回元素地址，Set 通过 `value(it)` 返回元素地址。只有同步访问的绑定可用 `visit`，其 `iterable()` 返回 false，`begin() == end()`。
 
 `pair_view` 当前提供：
 
@@ -745,12 +745,12 @@ Map 和 Set 默认绑定只读视图。两者均提供 `size()`、`contains(key)
 通过映射视图插入并遍历键值：
 
 ```cpp
-#include <caors/meta/cap/map.h>
+#include <caors/meta/cap/associative.h>
 
 namespace cap = caors::meta::cap;
 caors::hash_map<int, int> values;
 auto host = caors::any_ref::from(values);
-if (auto map = host.capability<cap::map, cap::access::read_write>()) {
+if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
   int key = 1;
   if (map->insert(caors::any_ref::from(key), caors::any::from(2))) {
     for (auto [k, v] : *map) {
@@ -804,7 +804,7 @@ auto reflected = caors::meta::find("game.actor");
 
 - `any`：运行期 C++ 类型值拷贝。
 - `any_ref`：运行期 C++ 类型非拥有引用。
-- `cap::sequence_view` / `cap::set_view` / `cap::map_view` / `pair_view` / `tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
+- `cap::sequence_view` / `cap::set_view` / `cap::associative_view` / `pair_view` / `tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
 - 属性声明类型的布局、值操作、类型语义和固定运行期能力集合通过 `meta::type` 提供。
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
 - `registration::type_<T>("name")`：推荐的跨模块链式注册入口，属性和方法通过 `.meta()` 段写入。

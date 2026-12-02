@@ -12,7 +12,7 @@
 #include "caors/meta/detail/builtin/tuple_ops_model.h"
 #include "caors/meta/detail/builtin/wrapper_storage_model.h"
 
-#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/optional/std.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"

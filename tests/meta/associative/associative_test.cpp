@@ -3,7 +3,7 @@
 
 // 原测试文件：meta_associative_associative_view_exposes_key_and_value_metadata_test.cpp
 
-#include "caors/meta/cap/map.h"
+#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/registry_builder.h"
 #include <memory>
@@ -57,7 +57,7 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   hash_map_ops_holder instance{};
   namespace cap = caors::meta::cap;
   auto host = values.get_ref(caors::meta::view(instance));
-  auto facade = host.get_type().capability<cap::map>();
+  auto facade = host.get_type().capability<cap::associative>();
   REQUIRE(facade);
   CHECK(facade.key_type().id() == registered_type_id("int"));
   CHECK(facade.mapped_type().name() == "int");
@@ -146,10 +146,10 @@ TEST_CASE("Map 和 Set 迭代器复制后独立前进并只读借用原生元素
   values.emplace(2, std::make_unique<int>(3));
   values.emplace(9, std::make_unique<int>(10));
   auto host = caors::any_ref::from(values);
-  auto map = host.capability<cap::map, cap::access::read_write>().value();
+  auto map = host.capability<cap::associative, cap::access::read_write>().value();
   REQUIRE(map.iterable());
   static_assert(std::ranges::forward_range<decltype(map)>);
-  auto first = host.capability<cap::map>().value().begin();
+  auto first = host.capability<cap::associative>().value().begin();
   auto it = first;
   auto previous = it++;
   CHECK(previous == first);
@@ -189,7 +189,7 @@ TEST_CASE("映射位置拥有键副本并按宿主等价关系重新定位", "[m
   auto registry = caors::meta::registry_builder{}.build().value();
   const auto native = registry.resolve<map_type>();
   const auto integer = registry.resolve<int>();
-  auto facade = native.capability<cap::map>();
+  auto facade = native.capability<cap::associative>();
   REQUIRE(facade);
   CHECK(integer.same_context_type(facade.mapped_type()));
   auto view = facade.bind<cap::access::read_write>(caors::meta::any_ref::from(native, &map));

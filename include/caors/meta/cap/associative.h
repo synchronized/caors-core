@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_MAP_H_
-#define CAORS_META_CAP_MAP_H_
+#ifndef CAORS_META_CAP_ASSOCIATIVE_H_
+#define CAORS_META_CAP_ASSOCIATIVE_H_
 
 #include "caors/meta/cap/detail/keyed_view_base.h"
-#include "caors/meta/cap/map/contract.h"
+#include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/type_access.h"
@@ -13,10 +13,10 @@
 #include "caors/meta/value/value_ref.h"
 namespace caors::meta::cap {
 /** @brief 映射的类型描述，借用此注册代选中的绑定。 */
-class map_facade final : public type_capability_base<map> {
+class associative_facade final : public type_capability_base<associative> {
   friend class meta::type;
-  map_facade(meta::type owner, const capability_binding<map>* binding) noexcept
-      : type_capability_base<map>(owner, binding) {
+  associative_facade(meta::type owner, const capability_binding<associative>* binding) noexcept
+      : type_capability_base<associative>(owner, binding) {
     const meta::detail::layer_call_guard guard{owner};
     if (!guard || !binding) {
       binding_ = nullptr;
@@ -31,7 +31,7 @@ class map_facade final : public type_capability_base<map> {
   }
 
 public:
-  map_facade() = default;
+  associative_facade() = default;
   [[nodiscard]] meta::type key_type() const noexcept {
     const meta::detail::layer_call_guard guard{owner_};
     return guard && valid() ? binding_->data.key_type(owner_) : meta::type{};
@@ -48,11 +48,11 @@ public:
   }
 };
 /** @brief 映射对象视图。键只读，访问按原生比较器或哈希等价关系进行。 */
-template <cap::access A> class map_view final : public detail::keyed_view_base<map, A> {
-  friend class type_capability_base<map>;
-  template <cap::access> friend class map_view;
-  using base = detail::keyed_view_base<map, A>;
-  map_view(any_ref host, const capability_binding<map>* binding) noexcept
+template <cap::access A> class associative_view final : public detail::keyed_view_base<associative, A> {
+  friend class type_capability_base<associative>;
+  template <cap::access> friend class associative_view;
+  using base = detail::keyed_view_base<associative, A>;
+  associative_view(any_ref host, const capability_binding<associative>* binding) noexcept
       : base(std::move(host), binding) {}
   bool accepts(any_ref key) const {
     return this->valid() && key.valid() &&
@@ -60,7 +60,7 @@ template <cap::access A> class map_view final : public detail::keyed_view_base<m
   }
 
 public:
-  map_view() = default;
+  associative_view() = default;
   [[nodiscard]] bool contains(any_ref key) const {
     const meta::detail::layer_call_guard guard{this->get_type()};
     return guard && accepts(key) && this->binding_->ops.contains(this->data(), key.data());
@@ -122,7 +122,7 @@ public:
                                        return (*static_cast<decltype(call)*>(ctx))(key, mapped);
                                      });
   }
-  [[nodiscard]] map_view<cap::access::read_only> as_const() const {
+  [[nodiscard]] associative_view<cap::access::read_only> as_const() const {
     return {this->host_, this->binding_};
   }
 };

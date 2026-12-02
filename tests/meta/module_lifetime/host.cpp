@@ -6,7 +6,7 @@
 
 #include "caors/memory/tracking.h"
 #include "caors/meta/cap/enumeration.h"
-#include "caors/meta/cap/map.h"
+#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
@@ -160,7 +160,7 @@ int main(int argc, char** argv) {
   if (!bound_set)
     return fail("无法绑定 set");
   auto set = std::move(*bound_set);
-  auto bound_associative = object.get_ref("lookup").capability<caors::meta::cap::map>();
+  auto bound_associative = object.get_ref("lookup").capability<caors::meta::cap::associative>();
   if (!bound_associative)
     return fail("无法绑定 map");
   auto associative = std::move(*bound_associative);

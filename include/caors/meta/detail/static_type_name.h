@@ -5,7 +5,7 @@
 #define CAORS_META_DETAIL_STATIC_TYPE_NAME_H_
 
 #include "caors/base/string_name.h"
-#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/set/traits.h"
@@ -64,10 +64,10 @@ template <typename T> [[nodiscard]] std::string set_type_name_text() {
 
 template <typename T> [[nodiscard]] std::string associative_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using key_type = typename cap::map_traits<type>::key_type;
-  using mapped_type = typename cap::map_traits<type>::mapped_type;
+  using key_type = typename cap::associative_traits<type>::key_type;
+  using mapped_type = typename cap::associative_traits<type>::mapped_type;
 
-  std::string text{cap::map_traits<type>::type_name_prefix()};
+  std::string text{cap::associative_traits<type>::type_name_prefix()};
   std::string key = static_type_name_text<key_type>();
   std::string mapped = static_type_name_text<mapped_type>();
   if (text.empty() || key.empty() || mapped.empty()) {
@@ -199,7 +199,7 @@ template <typename T> [[nodiscard]] std::string static_type_name_text() {
     return sequence_type_name_text<type>();
   } else if constexpr (cap::set_traits<type>::is_set) {
     return set_type_name_text<type>();
-  } else if constexpr (cap::map_traits<type>::is_associative) {
+  } else if constexpr (cap::associative_traits<type>::is_associative) {
     return associative_type_name_text<type>();
   } else if constexpr (cap::pair_traits<type>::is_pair) {
     return pair_type_name_text<type>();

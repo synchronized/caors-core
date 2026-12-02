@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_MAP_MODEL_H_
-#define CAORS_META_CAP_MAP_MODEL_H_
+#ifndef CAORS_META_CAP_ASSOCIATIVE_MODEL_H_
+#define CAORS_META_CAP_ASSOCIATIVE_MODEL_H_
 
 #include "caors/meta/cap/detail/keyed_iteration_model.h"
 #include "caors/meta/cap/detail/related_type.h"
-#include "caors/meta/cap/map/contract.h"
+#include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/detail/value_ops_model.h"
 namespace caors::meta::cap {
@@ -14,7 +14,7 @@ namespace caors::meta::cap {
 template <typename Traits>
   requires Traits::enabled &&
            meta::detail::meta_copy_constructible<typename Traits::key_type>::value
-struct capability_model<map, Traits> {
+struct capability_model<associative, Traits> {
   using C = typename Traits::value_type;
   using key = typename Traits::key_type;
   using mapped = typename Traits::mapped_type;
@@ -23,9 +23,9 @@ struct capability_model<map, Traits> {
       return visitor(ctx, std::addressof(k), std::addressof(v));
     });
   }
-  static capability_binding<map> make() {
-    map_ops ops{};
-    map_data data{};
+  static capability_binding<associative> make() {
+    associative_ops ops{};
+    associative_data data{};
     if constexpr (requires { Traits::owns_elements; })
       data.owns_elements = Traits::owns_elements;
     if constexpr (requires { Traits::complete_coverage; })

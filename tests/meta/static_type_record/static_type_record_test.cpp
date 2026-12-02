@@ -3,7 +3,7 @@
 
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/intrinsic_traits.h"
-#include "caors/meta/cap/map.h"
+#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/scalar.h"
 #include "caors/meta/cap/sequence.h"
@@ -148,7 +148,7 @@ TEST_CASE("meta static type data - sequence set and associative capabilities des
 
   std::map<int, std::string> values_by_key{{7, "seven"}};
   const auto map =
-      caors::meta::resolve<decltype(values_by_key)>().capability<caors::meta::cap::map>();
+      caors::meta::resolve<decltype(values_by_key)>().capability<caors::meta::cap::associative>();
   REQUIRE(map);
   CHECK(map.key_type().id() == type_id_of<int>());
   CHECK(map.mapped_type().id() == type_id_of<std::string>());

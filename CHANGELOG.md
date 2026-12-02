@@ -25,7 +25,7 @@
 
 - 冻结计划可采集、构造和恢复向量、定长数组、唯一键映射和集合；固定长度和元素结构在写入前预检，容器恢复保留目标分配器，映射与集合按目标等价关系拒绝冲突键。[序列化参考](docs/reference/serialization.md#从原生记录采集不可变值)
 
-- Map 和 Set 改用 `cap::map`、`cap::set`。标准容器保留范围 for，Map 条目可用结构化绑定分别读取键和值。使用旧视图、迭代器和 raw ops 的调用方需迁移并重编译。[反射容器视图](docs/reference/meta-properties-and-methods.md)
+- 键值映射能力由 `cap::map` 改名为 `cap::associative`。公共头改为 `caors/meta/cap/associative.h`，自定义适配改为特化 `cap::associative_traits<T>`。集合使用 `cap::set`。标准容器保留范围 for，Map 条目可用结构化绑定分别读取键和值。使用旧视图、迭代器和 raw ops 的调用方需迁移并重编译。[反射容器视图](docs/reference/meta-properties-and-methods.md)
 - Variant 的候选查询和分支切换统一使用 `cap::variant`。使用旧视图或 raw ops 的调用方需迁移并重编译。传统序列化保留 `[index, value]` 格式。[分支值](docs/reference/meta.md#分支值)
 - 传统 JSON 和 DOM 读取器在空 `std::optional<T>` 的载荷解码成功后才安装候选。空宿主需要可移动或可复制的元素，已持有的可写元素支持就地更新。[指针与包装类型](docs/reference/serialization.md)
 - 传统枚举序列化保留整数格式。读入非作用域枚举时仅接受该绑定已登记的值。[枚举读写规则](docs/reference/serialization.md)

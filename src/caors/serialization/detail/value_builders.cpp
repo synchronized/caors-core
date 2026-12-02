@@ -62,7 +62,7 @@ make_set_value(const meta::cap::set_view<meta::cap::access::read_only>& view,
 }
 
 [[nodiscard]] variant_result
-make_associative_value(const meta::cap::map_view<meta::cap::access::read_only>& view,
+make_associative_value(const meta::cap::associative_view<meta::cap::access::read_only>& view,
                        const serialization::context& context) {
   const auto size = view.size();
   variant::dictionary_type entries;

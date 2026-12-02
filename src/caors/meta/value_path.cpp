@@ -3,7 +3,7 @@
 
 #include "caors/meta/value/value_path.h"
 
-#include "caors/meta/cap/map.h"
+#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/variant.h"
 
@@ -41,7 +41,7 @@ location<A> next_location(const registry_ref& registry, any_ref host, const valu
         } else if constexpr (std::same_as<step_type, identity_step>) {
           return ref::identified_element(host, part.identity);
         } else if constexpr (std::same_as<step_type, key_step>) {
-          auto map = host.capability<cap::map, A>();
+          auto map = host.capability<cap::associative, A>();
           return map ? map->find(part) : ref{};
         } else if constexpr (std::same_as<step_type, optional_step>) {
           auto optional = host.capability<cap::optional, A>();

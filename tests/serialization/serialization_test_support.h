@@ -707,7 +707,7 @@ template <typename T> struct sequence_traits<caors::tests::serialization::custom
   }
 };
 
-template <typename K, typename V> struct map_traits<caors::tests::serialization::custom_map<K, V>> {
+template <typename K, typename V> struct associative_traits<caors::tests::serialization::custom_map<K, V>> {
   static constexpr bool is_associative = true;
   using key_type = std::remove_cv_t<K>;
   using mapped_type = std::remove_cv_t<V>;

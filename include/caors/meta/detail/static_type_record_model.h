@@ -6,8 +6,8 @@
 
 #include "caors/meta/cap/enumeration/model.h"
 #include "caors/meta/cap/intrinsic_traits.h"
-#include "caors/meta/cap/map/model.h"
-#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/associative/model.h"
+#include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/optional/model.h"
 #include "caors/meta/cap/owned_object/model.h"
 #include "caors/meta/cap/pair/traits.h"
@@ -57,10 +57,10 @@ template <typename T> [[nodiscard]] type_semantics static_type_semantics() {
   } else if constexpr (cap::set_traits<type>::is_set) {
     result.kind = type_kind::set;
     result.value_type = static_type_relation<typename cap::set_traits<type>::element_type>();
-  } else if constexpr (cap::map_traits<type>::is_associative) {
+  } else if constexpr (cap::associative_traits<type>::is_associative) {
     result.kind = type_kind::associative;
-    result.key_type = static_type_relation<typename cap::map_traits<type>::key_type>();
-    result.value_type = static_type_relation<typename cap::map_traits<type>::mapped_type>();
+    result.key_type = static_type_relation<typename cap::associative_traits<type>::key_type>();
+    result.value_type = static_type_relation<typename cap::associative_traits<type>::mapped_type>();
   } else if constexpr (cap::pair_traits<type>::is_pair) {
     result.kind = type_kind::pair;
     result.key_type = static_type_relation<typename cap::pair_traits<type>::first_type>();
@@ -133,7 +133,7 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
           std::is_trivially_default_constructible_v<type>,
       },
   };
-  const auto& entries = intrinsic_entries<type, cap::scalar, cap::enumeration, cap::sequence, cap::sequence_identity, cap::map,
+  const auto& entries = intrinsic_entries<type, cap::scalar, cap::enumeration, cap::sequence, cap::sequence_identity, cap::associative,
                                           cap::set, cap::optional, cap::variant, cap::owned_object>();
   return type_record{
       static_type_id<type>(),

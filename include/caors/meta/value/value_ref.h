@@ -5,7 +5,7 @@
 #define CAORS_META_VALUE_VALUE_REF_H_
 
 #include "caors/core/erased_storage.h"
-#include "caors/meta/cap/map/contract.h"
+#include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
@@ -231,9 +231,9 @@ private:
   template <cap::access> friend class cap::optional_view;
   static CAORS_API basic_value_ref
   bound_optional(any_ref host, const cap::capability_binding<cap::optional>* binding);
-  template <cap::access> friend class cap::map_view;
+  template <cap::access> friend class cap::associative_view;
   static CAORS_API basic_value_ref bound_mapped(any_ref host,
-                                                const cap::capability_binding<cap::map>* binding,
+                                                const cap::capability_binding<cap::associative>* binding,
                                                 const key_step& key);
   template <cap::access> friend class cap::sequence_view;
   template <cap::access> friend class cap::sequence_identity_view;

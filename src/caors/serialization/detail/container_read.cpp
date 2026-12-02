@@ -126,7 +126,7 @@ template <typename Contract>
 error install_keyed(const any_ref& target, const meta::cap::capability_binding<Contract>* binding,
                     decoded_keys& decoded, const serialization::context& context,
                     memory_resource* scratch) {
-  constexpr bool map = std::same_as<Contract, meta::cap::map>;
+  constexpr bool map = std::same_as<Contract, meta::cap::associative>;
   if (const auto* native = meta::detail::native_keyed_storage(target.get_type(), binding);
       native && native->replace) {
     auto addresses = [scratch](auto& entries) {
@@ -223,8 +223,8 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   const meta::detail::layer_call_guard guard{target.get_type()};
   if (!guard)
     return errc::unsupported;
-  const auto facade = target.get_type().capability<meta::cap::map>();
-  const auto* binding = meta::detail::selected_binding<meta::cap::map>(target.get_type());
+  const auto facade = target.get_type().capability<meta::cap::associative>();
+  const auto* binding = meta::detail::selected_binding<meta::cap::associative>(target.get_type());
   if (!facade || !binding->ops.insert || !binding->ops.erase)
     return errc::unsupported;
   std::size_t size = 0;

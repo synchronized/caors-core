@@ -3,7 +3,7 @@
 
 // 原测试文件：meta_any_ref_view_test.cpp
 
-#include "caors/meta/cap/map.h"
+#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
 #include "meta_property_test_support.h"
@@ -64,17 +64,17 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
 
   caors::hash_map<int, int> values{};
   auto ref = caors::any_ref::from(values);
-  auto map = ref.capability<cap::map, cap::access::read_write>();
+  auto map = ref.capability<cap::associative, cap::access::read_write>();
   REQUIRE(map);
   REQUIRE(map->insert(key, caors::any::from(30)));
   CHECK(values.at(k) == 30);
 
   auto readonly = caors::any_ref::from_const(values);
-  CHECK(readonly.capability<cap::map>());
-  CHECK_FALSE(readonly.capability<cap::map, cap::access::read_write>());
+  CHECK(readonly.capability<cap::associative>());
+  CHECK_FALSE(readonly.capability<cap::associative, cap::access::read_write>());
 
   auto copied = caors::any::from(values);
-  auto copied_map = copied.ref().capability<cap::map, cap::access::read_write>();
+  auto copied_map = copied.ref().capability<cap::associative, cap::access::read_write>();
   REQUIRE(copied_map);
   k = 5;
   REQUIRE(copied_map->insert(key, caors::any::from(50)));

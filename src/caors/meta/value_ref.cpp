@@ -166,7 +166,7 @@ template <cap::access A> struct owned_address {
 struct mapped_address {
   any_ref host;
   type element;
-  const cap::map_ops* ops;
+  const cap::associative_ops* ops;
   key_step key;
 
   any_ref current() const {
@@ -332,7 +332,7 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(any_ref host, t
 
 template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_mapped(
-    any_ref host, const cap::capability_binding<cap::map>* binding, const key_step& key) {
+    any_ref host, const cap::capability_binding<cap::associative>* binding, const key_step& key) {
   const detail::layer_call_guard guard{host.get_type()};
   if (!guard || !binding || !host.valid() || !key.ref() ||
       !binding->data.key_type(host.get_type()).same_context_type(key.ref().get_type()))

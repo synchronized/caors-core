@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_MAP_STD_H_
-#define CAORS_META_CAP_MAP_STD_H_
+#ifndef CAORS_META_CAP_ASSOCIATIVE_STD_H_
+#define CAORS_META_CAP_ASSOCIATIVE_STD_H_
 
 #include "caors/core/containers.h"
-#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/associative/traits.h"
 
 #include <map>
 #include <memory>
@@ -57,7 +57,7 @@ template <typename C> struct standard_map_access {
 } // namespace detail
 /** @brief `std::unordered_map` / `caors::hash_map` 的关联容器反射适配。 */
 template <typename K, typename V, typename Hash, typename Equal, typename Allocator>
-struct map_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>
+struct associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>
     : detail::standard_map_access<std::unordered_map<K, V, Hash, Equal, Allocator>> {
   using value_type = std::unordered_map<K, V, Hash, Equal, Allocator>;
   static constexpr bool is_associative = true;
@@ -78,7 +78,7 @@ struct map_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>
 
 /** @brief `std::map` 的关联容器反射适配。 */
 template <typename K, typename V, typename Compare, typename Allocator>
-struct map_traits<std::map<K, V, Compare, Allocator>>
+struct associative_traits<std::map<K, V, Compare, Allocator>>
     : detail::standard_map_access<std::map<K, V, Compare, Allocator>> {
   using value_type = std::map<K, V, Compare, Allocator>;
   static constexpr bool is_associative = true;

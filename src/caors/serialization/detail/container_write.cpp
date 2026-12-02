@@ -76,7 +76,7 @@ write_sequence_value(writer& writer,
 
 [[nodiscard]] error
 write_associative_value(writer& output,
-                        const meta::cap::map_view<meta::cap::access::read_only>& view,
+                        const meta::cap::associative_view<meta::cap::access::read_only>& view,
                         const serialization::context& context) {
   const auto size = view.size();
   if (auto status = output.begin_dictionary(size))

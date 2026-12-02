@@ -138,7 +138,7 @@ struct object_ptr_access<game::actor_ptr> {
 
 - `meta::cap::sequence_traits<T>`：顺序容器，例如 vector、array、span。
 - `meta::cap::set_traits<T>`：集合容器，例如 unordered_set、set。
-- `meta::cap::map_traits<T>`：关联容器，例如 unordered_map、map。
+- `meta::cap::associative_traits<T>`：关联容器，例如 unordered_map、map。
 - `meta::cap::pair_traits<T>`：二元组，例如 pair。
 - `meta::cap::tuple_traits<T>`：tuple-like 类型。
 - `meta::cap::variant_traits<T>`：variant-like 类型。
@@ -185,7 +185,7 @@ struct caors::meta::cap::set_traits<my_set> {
 
 ```cpp
 template <>
-struct caors::meta::cap::map_traits<my_map> {
+struct caors::meta::cap::associative_traits<my_map> {
   static constexpr bool is_associative = true;
   using key_type = int;
   using mapped_type = caors::string;

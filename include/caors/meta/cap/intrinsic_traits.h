@@ -6,7 +6,7 @@
 
 // 原生描述符统一从此处装配内置适配，调用方的包含顺序不参与选择。
 #include "caors/meta/cap/enumeration/std.h"
-#include "caors/meta/cap/map/std.h"
+#include "caors/meta/cap/associative/std.h"
 #include "caors/meta/cap/optional/std.h"
 #include "caors/meta/cap/owned_object/owned_object.h"
 #include "caors/meta/cap/pair/std.h"

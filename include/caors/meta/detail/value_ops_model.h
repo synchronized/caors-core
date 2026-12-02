@@ -4,7 +4,7 @@
 #ifndef CAORS_META_DETAIL_VALUE_OPS_MODEL_H_
 #define CAORS_META_DETAIL_VALUE_OPS_MODEL_H_
 
-#include "caors/meta/cap/map/traits.h"
+#include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/optional/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
@@ -41,15 +41,15 @@ template <typename T> struct set_meta_copy_constructible<T, true> {
       meta_copy_constructible<typename cap::set_traits<T>::element_type>::value;
 };
 
-template <typename T, bool = cap::map_traits<T>::is_associative>
+template <typename T, bool = cap::associative_traits<T>::is_associative>
 struct associative_meta_copy_constructible {
   static constexpr bool value = false;
 };
 
 template <typename T> struct associative_meta_copy_constructible<T, true> {
   static constexpr bool value =
-      meta_copy_constructible<typename cap::map_traits<T>::key_type>::value &&
-      meta_copy_constructible<typename cap::map_traits<T>::mapped_type>::value;
+      meta_copy_constructible<typename cap::associative_traits<T>::key_type>::value &&
+      meta_copy_constructible<typename cap::associative_traits<T>::mapped_type>::value;
 };
 
 template <typename T, bool = cap::pair_traits<T>::is_pair> struct pair_meta_copy_constructible {
@@ -82,7 +82,7 @@ template <typename T> [[nodiscard]] consteval bool meta_copy_constructible_value
     return sequence_meta_copy_constructible<T>::value;
   } else if constexpr (cap::set_traits<T>::is_set) {
     return set_meta_copy_constructible<T>::value;
-  } else if constexpr (cap::map_traits<T>::is_associative) {
+  } else if constexpr (cap::associative_traits<T>::is_associative) {
     return associative_meta_copy_constructible<T>::value;
   } else if constexpr (cap::pair_traits<T>::is_pair) {
     return pair_meta_copy_constructible<T>::value;
@@ -104,7 +104,7 @@ template <typename T> struct meta_copy_constructible {
 // 标准关联容器的构造与赋值声明可能存在，但操作体仍依赖比较器或散列策略。
 template <typename T, template <typename> class Property> consteval bool keyed_policy_supports() {
   if constexpr (
-      requires { cap::map_traits<T>::standard_unique_keys; } ||
+      requires { cap::associative_traits<T>::standard_unique_keys; } ||
       requires { cap::set_traits<T>::standard_unique_keys; }) {
     if constexpr (requires { typename T::hasher; })
       return Property<typename T::hasher>::value && Property<typename T::key_equal>::value;
@@ -120,7 +120,7 @@ template <typename T> struct policy_value_initializable : std::bool_constant < r
 
 template <typename T> consteval bool meta_default_constructible() {
   if constexpr (
-      requires { cap::map_traits<T>::standard_unique_keys; } ||
+      requires { cap::associative_traits<T>::standard_unique_keys; } ||
       requires { cap::set_traits<T>::standard_unique_keys; })
     return std::is_default_constructible_v<typename T::allocator_type> &&
            keyed_policy_supports<T, policy_value_initializable>() &&
@@ -133,7 +133,7 @@ template <typename T> struct meta_copy_assignable {
 
   static constexpr bool value = [] {
     if constexpr (cap::sequence_traits<type>::enabled || cap::set_traits<type>::is_set ||
-                  cap::map_traits<type>::is_associative || cap::pair_traits<type>::is_pair ||
+                  cap::associative_traits<type>::is_associative || cap::pair_traits<type>::is_pair ||
                   cap::variant_traits<type>::is_variant || cap::optional_traits<type>::enabled) {
       if constexpr (!meta_copy_constructible<type>::value ||
                     !keyed_policy_supports<type, std::is_copy_assignable>()) {

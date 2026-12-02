@@ -363,7 +363,7 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
     const meta::detail::layer_call_guard guard{value.get_type()};
     if (!guard)
       return caors::unexpected{caors::error{errc::unsupported}};
-    auto associative = value.capability<meta::cap::map>();
+    auto associative = value.capability<meta::cap::associative>();
     return associative ? make_associative_value(*associative, context)
                        : caors::unexpected{caors::error{errc::unsupported}};
   }
@@ -434,7 +434,7 @@ error write_serialized_value(writer& writer, const any_ref& value,
     const meta::detail::layer_call_guard guard{value.get_type()};
     if (!guard)
       return errc::unsupported;
-    auto associative = value.capability<meta::cap::map>();
+    auto associative = value.capability<meta::cap::associative>();
     return associative ? write_associative_value(writer, *associative, context)
                        : error{errc::unsupported};
   }

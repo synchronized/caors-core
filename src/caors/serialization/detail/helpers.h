@@ -6,7 +6,7 @@
 
 #include "internal.h"
 
-#include "caors/meta/cap/map.h"
+#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/variant.h"
@@ -70,7 +70,7 @@ error visit_keyed_entries(const View& view, std::size_t count, Encode&& encode) 
                                     const serialization::context& context);
 [[nodiscard]] error
 write_associative_value(writer& writer,
-                        const meta::cap::map_view<meta::cap::access::read_only>& view,
+                        const meta::cap::associative_view<meta::cap::access::read_only>& view,
                         const serialization::context& context);
 [[nodiscard]] error write_pair_value(writer& writer, const meta::pair_view& view,
                                      const serialization::context& context);
@@ -101,7 +101,7 @@ make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>
 make_set_value(const meta::cap::set_view<meta::cap::access::read_only>& view,
                const serialization::context& context);
 [[nodiscard]] variant_result
-make_associative_value(const meta::cap::map_view<meta::cap::access::read_only>& view,
+make_associative_value(const meta::cap::associative_view<meta::cap::access::read_only>& view,
                        const serialization::context& context);
 [[nodiscard]] variant_result make_pair_value(const meta::pair_view& view,
                                              const serialization::context& context);

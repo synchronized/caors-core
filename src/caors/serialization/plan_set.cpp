@@ -4,7 +4,7 @@
 #include "caors/serialization/plan_set.h"
 
 #include "caors/core/value/builder.h"
-#include "caors/meta/cap/map/contract.h"
+#include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/set/contract.h"
 #include "caors/serialization/error.h"
 #include "detail/plan_set_data.h"
@@ -138,7 +138,7 @@ public:
     const auto scalar = scalar_strategy(type, scalar_binding ? &scalar_binding->ops : nullptr);
     const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
     const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
-    const auto* map = meta::detail::selected_binding<meta::cap::map>(type);
+    const auto* map = meta::detail::selected_binding<meta::cap::associative>(type);
     const auto* set = meta::detail::selected_binding<meta::cap::set>(type);
     const auto* optional = meta::detail::selected_binding<meta::cap::optional>(type);
     const auto* enumeration = meta::detail::selected_binding<meta::cap::enumeration>(type);

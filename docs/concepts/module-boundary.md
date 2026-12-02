@@ -52,7 +52,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 - `meta::type`；
 - `meta::property`、`meta::method`、`meta::method_set`、`property_accessor`；
 - `meta::any_ref`；
-- `sequence_view`、`cap::set_view`、`cap::map_view`、`pair_view`、`tuple_view`、`cap::variant_view`、
+- `sequence_view`、`cap::set_view`、`cap::associative_view`、`pair_view`、`tuple_view`、`cap::variant_view`、
   `cap::optional_view`、`cap::enumeration_view`；
 - `objects::ptr_view`、`objects::handle_view`；
 - `serialization::schema_view`、`serialization::codec_capability` 等 facade/view。
