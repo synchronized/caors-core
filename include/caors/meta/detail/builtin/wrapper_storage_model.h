@@ -1,29 +1,31 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_BUILTIN_INDIRECT_OPS_MODEL_H_
-#define CAORS_META_DETAIL_BUILTIN_INDIRECT_OPS_MODEL_H_
+#ifndef CAORS_META_DETAIL_BUILTIN_WRAPPER_STORAGE_MODEL_H_
+#define CAORS_META_DETAIL_BUILTIN_WRAPPER_STORAGE_MODEL_H_
 
 #include "caors/memory/resource.h"
 #include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/wrapper_storage.h"
 
 #include <type_traits>
 #include <typeinfo>
 
 namespace caors::meta::detail {
 
-using meta::indirect_ops;
+template <typename T> const std::type_info* wrapper_derived_type(const T* value) noexcept {
+  if constexpr (std::is_polymorphic_v<T>) {
+    if (value && typeid(*value) != typeid(T))
+      return &typeid(*value);
+  }
+  return nullptr;
+}
 
 template <typename T> struct raw_pointer_ops_model {
   using value_type = T;
   using non_cv_value_type = std::remove_cv_t<value_type>;
-
-  [[nodiscard]] static meta::type get_value_type() noexcept {
-    return make_type_view(static_type_id<non_cv_value_type>(),
-                          static_type_record_ptr_of<non_cv_value_type>());
-  }
 
   [[nodiscard]] static const void* value(const void* storage) noexcept {
     if (storage == nullptr) {
@@ -49,17 +51,8 @@ template <typename T> struct raw_pointer_ops_model {
     return value(storage) != nullptr;
   }
 
-  [[nodiscard]] static type_id dynamic_type(const void* storage) noexcept {
-    const auto* object = static_cast<const non_cv_value_type*>(value(storage));
-    if (object == nullptr) {
-      return type_id::invalid();
-    }
-
-    if constexpr (std::is_polymorphic_v<non_cv_value_type>) {
-      return runtime_type_of_info(typeid(*object));
-    } else {
-      return runtime_type_of<non_cv_value_type>();
-    }
+  [[nodiscard]] static const std::type_info* dynamic_type(const void* storage) noexcept {
+    return wrapper_derived_type(static_cast<const non_cv_value_type*>(value(storage)));
   }
 
   [[nodiscard]] static const void* dynamic_value(const void* storage) noexcept {
@@ -103,20 +96,16 @@ template <typename T> struct raw_pointer_ops_model {
 
   static bool ensure_value(void*, memory::memory_resource*) { return false; }
 
-  inline static const indirect_ops value_ops{
-      &value,     &mutable_value,  &dynamic_type, &dynamic_value, &mutable_dynamic_value,
-      &has_value, &reset,          &ensure_value, nullptr,        nullptr,
-      nullptr,    &get_value_type,
+  inline static const wrapper_storage value_ops{
+      &value,     &mutable_value, &dynamic_type, &dynamic_value, &mutable_dynamic_value,
+      &has_value, &reset,         &ensure_value, nullptr,        nullptr,
+      nullptr,
   };
 };
 
 template <typename Wrapper> struct wrapper_ops_model {
   using type = std::remove_cv_t<std::remove_reference_t<Wrapper>>;
   using value_type = std::remove_cv_t<typename cap::wrapper_traits<type>::wrapped_type>;
-
-  [[nodiscard]] static meta::type get_value_type() noexcept {
-    return make_type_view(static_type_id<value_type>(), static_type_record_ptr_of<value_type>());
-  }
 
   [[nodiscard]] static const void* value(const void* storage) noexcept {
     if (storage == nullptr) {
@@ -142,17 +131,8 @@ template <typename Wrapper> struct wrapper_ops_model {
     return cap::wrapper_access<type>::has_value(*static_cast<const type*>(storage));
   }
 
-  [[nodiscard]] static type_id dynamic_type(const void* storage) noexcept {
-    const auto* object = static_cast<const value_type*>(value(storage));
-    if (object == nullptr) {
-      return type_id::invalid();
-    }
-
-    if constexpr (std::is_polymorphic_v<value_type>) {
-      return runtime_type_of_info(typeid(*object));
-    } else {
-      return runtime_type_of<value_type>();
-    }
+  [[nodiscard]] static const std::type_info* dynamic_type(const void* storage) noexcept {
+    return wrapper_derived_type(static_cast<const value_type*>(value(storage)));
   }
 
   [[nodiscard]] static const void* dynamic_value(const void* storage) noexcept {
@@ -254,8 +234,8 @@ template <typename Wrapper> struct wrapper_ops_model {
     }
   }
 
-  [[nodiscard]] static indirect_ops make() {
-    indirect_ops result{};
+  [[nodiscard]] static wrapper_storage make() {
+    wrapper_storage result{};
     if constexpr (cap::wrapper_traits<type>::semantics != cap::wrapper_semantics::unsupported) {
       result.value = &value;
       result.mutable_value = &mutable_value;
@@ -274,39 +254,18 @@ template <typename Wrapper> struct wrapper_ops_model {
       result.set_value_with_context = &set_value_with_context;
     }
 
-    result.get_value_type = &get_value_type;
     return result;
   }
 
-  inline static const indirect_ops value_ops = make();
+  inline static const wrapper_storage value_ops = make();
 };
 
-template <typename T> struct indirect_ops_model {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-
-  [[nodiscard]] static indirect_ops make() {
-    if constexpr (std::is_pointer_v<type>) {
-      using value_type = std::remove_pointer_t<type>;
-      return raw_pointer_ops_model<value_type>::value_ops;
-    } else if constexpr (cap::wrapper_traits<type>::is_wrapper) {
-      return wrapper_ops_model<type>::value_ops;
-    } else {
-      return {};
-    }
-  }
-
-  inline static const indirect_ops value = make();
-};
-
-template <typename T> [[nodiscard]] const indirect_ops* indirect_ops_ptr_of() {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_pointer_v<type>) {
-    return indirect_ops_model<type>::value.valid() ? &indirect_ops_model<type>::value : nullptr;
-  } else if constexpr (cap::wrapper_traits<type>::is_wrapper) {
-    static const indirect_ops ops = wrapper_ops_model<type>::make();
-    return ops.get_value_type != nullptr ? &ops : nullptr;
+template <typename T> [[nodiscard]] const wrapper_storage* wrapper_storage_of() {
+  if constexpr (std::is_pointer_v<T>) {
+    return &raw_pointer_ops_model<std::remove_pointer_t<T>>::value_ops;
   } else {
-    return nullptr;
+    const auto& storage = wrapper_ops_model<T>::value_ops;
+    return storage.valid() ? &storage : nullptr;
   }
 }
 

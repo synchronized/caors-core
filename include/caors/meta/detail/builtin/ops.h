@@ -15,6 +15,7 @@ namespace caors::meta {
 namespace detail {
 
 class type_record;
+struct wrapper_storage;
 struct sequence_storage;
 struct keyed_storage;
 
@@ -24,7 +25,7 @@ template <typename T> [[nodiscard]] type_id static_type_id() noexcept {
 }
 
 /** @brief 类型的内置互斥运行期函数表。 */
-using builtin_ops = std::variant<std::monostate, const meta::scalar_ops*, const meta::indirect_ops*,
+using builtin_ops = std::variant<std::monostate, const meta::scalar_ops*, const wrapper_storage*,
                                  const sequence_storage*, const keyed_storage*,
                                  const meta::pair_ops*, const meta::tuple_ops*>;
 

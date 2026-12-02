@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_OPS_INDIRECT_OPS_H_
-#define CAORS_META_OPS_INDIRECT_OPS_H_
+#ifndef CAORS_META_DETAIL_WRAPPER_STORAGE_H_
+#define CAORS_META_DETAIL_WRAPPER_STORAGE_H_
 
 #include "caors/memory/resource.h"
 #include "caors/meta/cap/wrapper/traits.h"
-#include "caors/meta/type.h"
-#include "caors/base/type_id.h"
+#include <typeinfo>
 
-namespace caors::meta {
+namespace caors::meta::detail {
 
 /** @brief 指针或 wrapper 的内部值访问函数表。 */
-struct indirect_ops {
-  using get_value_type_fn = type (*)() noexcept;
+struct wrapper_storage {
   using const_value_fn = const void* (*)(const void*) noexcept;
   using mutable_value_fn = void* (*)(void*) noexcept;
-  using dynamic_type_fn = type_id (*)(const void*) noexcept;
+  // 仅在实际类型不同于声明类型时返回 RTTI，由序列化上下文解析。
+  using dynamic_type_fn = const std::type_info* (*)(const void*) noexcept;
   using dynamic_value_fn = const void* (*)(const void*) noexcept;
   using mutable_dynamic_value_fn = void* (*)(void*) noexcept;
   using has_value_fn = bool (*)(const void*) noexcept;
@@ -38,7 +37,6 @@ struct indirect_ops {
   emplace_value_fn emplace_value = nullptr;
   set_value_fn set_value = nullptr;
   set_value_with_context_fn set_value_with_context = nullptr;
-  get_value_type_fn get_value_type = nullptr;
 
   [[nodiscard]] bool valid() const noexcept {
     return value != nullptr || mutable_value != nullptr || has_value != nullptr ||
@@ -49,6 +47,6 @@ struct indirect_ops {
   }
 };
 
-} // namespace caors::meta
+} // namespace caors::meta::detail
 
 #endif

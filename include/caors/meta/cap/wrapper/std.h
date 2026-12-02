@@ -7,7 +7,6 @@
 #include "caors/config.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
-#include "caors/meta/cap/optional/std.h"
 #include "caors/meta/cap/wrapper/traits.h"
 
 #include <functional>
@@ -343,114 +342,6 @@ template <typename T> struct wrapper_traits<std::optional<T>> {
   static constexpr bool nullable = true;
   static constexpr wrapper_semantics semantics = wrapper_semantics::inline_value;
   using wrapped_type = std::remove_cv_t<T>;
-};
-
-template <typename T> struct wrapper_access<std::optional<T>> : optional_traits<std::optional<T>> {
-  using wrapped_type = std::remove_cv_t<T>;
-  using adapter = optional_traits<std::optional<T>>;
-
-  static wrapped_type* mutable_value(std::optional<T>& source) noexcept {
-    if constexpr (std::is_const_v<T>)
-      return nullptr;
-    else
-      return adapter::mutable_value(source);
-  }
-
-  static bool ensure_value(std::optional<T>& source) {
-    if (source.has_value()) {
-      return true;
-    }
-
-    if constexpr (std::is_default_constructible_v<wrapped_type>) {
-#if CAORS_HAS_EXCEPTIONS
-      try {
-        source.emplace();
-      } catch (...) {
-        return false;
-      }
-#else
-      if constexpr (!std::is_nothrow_default_constructible_v<wrapped_type>) {
-        return false;
-      } else {
-        source.emplace();
-      }
-#endif
-      return source.has_value();
-    } else {
-      return false;
-    }
-  }
-
-  static bool ensure_value(std::optional<T>& source, caors::memory::memory_resource* resource) {
-    if (source.has_value()) {
-      return true;
-    }
-
-    if (resource == nullptr) {
-      return ensure_value(source);
-    }
-
-    if constexpr (std::uses_allocator_v<wrapped_type, caors::memory::allocator<wrapped_type>>) {
-#if CAORS_HAS_EXCEPTIONS
-      try {
-        caors::memory::allocator<wrapped_type> allocator{resource};
-        auto args = std::uses_allocator_construction_args<wrapped_type>(allocator);
-        std::apply(
-            [&source](auto&&... construction_args) {
-              source.emplace(std::forward<decltype(construction_args)>(construction_args)...);
-            },
-            std::move(args));
-      } catch (...) {
-        return false;
-      }
-      return source.has_value();
-#else
-      return false;
-#endif
-    } else {
-      return ensure_value(source);
-    }
-  }
-
-  static bool emplace_value(std::optional<T>& source, wrapped_type* value) {
-    if (value == nullptr) {
-      return false;
-    }
-
-    if constexpr (std::is_move_constructible_v<wrapped_type>) {
-#if CAORS_HAS_EXCEPTIONS
-      try {
-        source.emplace(std::move(*value));
-      } catch (...) {
-        return false;
-      }
-#else
-      if constexpr (!std::is_nothrow_move_constructible_v<wrapped_type>) {
-        return false;
-      } else {
-        source.emplace(std::move(*value));
-      }
-#endif
-      return source.has_value();
-    } else if constexpr (std::is_copy_constructible_v<wrapped_type>) {
-#if CAORS_HAS_EXCEPTIONS
-      try {
-        source.emplace(*value);
-      } catch (...) {
-        return false;
-      }
-#else
-      if constexpr (!std::is_nothrow_copy_constructible_v<wrapped_type>) {
-        return false;
-      } else {
-        source.emplace(*value);
-      }
-#endif
-      return source.has_value();
-    } else {
-      return false;
-    }
-  }
 };
 
 template <typename T> struct wrapper_traits<std::reference_wrapper<T>> {

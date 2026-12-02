@@ -188,3 +188,45 @@ TEST_CASE("serialization - polymorphic value wrappers write type envelopes", "[s
   CHECK(stored_value->value.find_member(caors::string_name{"level"}) != nullptr);
   CHECK(stored_value->value.find_member(caors::string_name{"name"}) != nullptr);
 }
+
+namespace {
+struct isolated_player : polymorphic_value_actor {
+  int score = 0;
+};
+} // namespace
+
+TEST_CASE("内联指针在调用方注册表解析和恢复仅在本代登记的派生类型", "[serialization]") {
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  caors::serialization::context context;
+  context.type_context = &types;
+
+  REQUIRE_FALSE(caors::registration::type_<polymorphic_value_actor>(types, "local.actor")
+                    .guid(actor_guid)
+                    .serialization()
+                    .commit());
+  REQUIRE_FALSE(caors::registration::type_<isolated_player>(types, "local.player")
+                    .guid(player_guid)
+                    .parent<polymorphic_value_actor>()
+                    .meta()
+                    .property("score", &isolated_player::score)
+                    .serialization()
+                    .commit());
+  REQUIRE_FALSE(caors::registration::type_<polymorphic_value_holder>(types, "local.holder")
+                    .meta()
+                    .property("owner", &polymorphic_value_holder::owner)
+                    .serialization()
+                    .commit());
+
+  polymorphic_value_holder source;
+  auto player = std::make_unique<isolated_player>();
+  player->score = 37;
+  source.owner = std::move(player);
+  const auto json = caors::to_json(context, source);
+  REQUIRE(json.succeeded());
+  polymorphic_value_holder restored;
+  REQUIRE_FALSE(caors::read_json_from(context, restored, json.value()));
+  const auto* actual = dynamic_cast<const isolated_player*>(restored.owner.get());
+  REQUIRE(actual);
+  CHECK(actual->score == 37);
+}

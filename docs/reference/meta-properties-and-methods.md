@@ -273,12 +273,9 @@ struct wrapper_access<my_box<T>> {
 } // namespace caors::meta::cap
 ```
 
-`meta::cap::wrapper_access<T>` 是可选扩展点。只需要识别 wrapper 形态时可以只特化 `meta::cap::wrapper_traits<T>`；如果希望
-`any_ref::get_capability<meta::indirect_capability>()` 能访问内部值，则需要同时特化
-`meta::cap::wrapper_access<T>`。内置适配支持裸指针、`std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、
-`std::shared_ptr<T>`、`std::optional<T>` 和 `std::reference_wrapper<T>` 的内部值访问；`std::weak_ptr<T>` 只提供 unsupported
-wrapper 语义，当前没有默认内部值访问，避免返回可能悬空的引用。`caors::objects::ptr<T>` 通过
-`any_ref::get_capability<objects::ptr_capability>()` 按对象指针语义访问，不再作为 wrapper 语义处理。
+旧序列化格式通过 `meta::cap::wrapper_traits<T>` 识别内联指针，并通过 `meta::cap::wrapper_access<T>` 读写内部值。
+反射调用方使用 `cap::optional` 查询可空值，使用 `cap::owned_object` 查询显式独占所有者。
+`std::weak_ptr<T>` 保留 unsupported 语义。
 
 顺序容器识别通过 `meta::cap::sequence_traits<T>` 扩展。traits 需要提供元素类型、类型名前缀和基础元素访问函数：
 
@@ -550,7 +547,6 @@ ref.try_set(9);
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
 - `capability<meta::cap::map>()` 返回只读视图的绑定结果。
-- `get_capability<meta::indirect_capability>()`：如果类型能力描述了指针或 wrapper，则创建内部值视图。
 
 第一版 `any` 只支持可拷贝类型；不可拷贝属性调用 `get_any()` 会返回无效 `any`。
 
@@ -572,7 +568,6 @@ ref.try_set(9);
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
 - `capability<meta::cap::map>()` 返回只读视图的绑定结果。
-- `get_capability<meta::indirect_capability>()`：如果类型能力描述了指针或 wrapper，则创建内部值视图。
 
 ### meta::type、meta::property、meta::method_set 和 meta::method
 
@@ -737,19 +732,6 @@ Map 和 Set 默认绑定只读视图。两者均提供 `size()`、`contains(key)
 `alternative_type(i)` 查询候选。绑定实例后，`index()` 返回当前下标，`value()` 返回该分支的位置。
 可写视图用 `emplace(i, std::move(candidate))` 安装同一注册代、类型匹配的候选。
 位置和借用在切换分支后的有效性见[分支值](meta.md#分支值)。
-
-`indirect_view` 当前提供：
-
-- `valid()` / `writable()`：判断视图有效性和是否允许修改。
-- `get_value_type()`：查询内部值类型。
-- `get_dynamic_value_type()`：查询内部值的真实运行期类型；普通非多态值返回声明的
-  value 类型。
-- `has_value()`：判断指针或 wrapper 当前是否持有内部值。
-- `value_ref()`：获取内部值 `any_ref`。只读视图返回只读引用；可写视图在 wrapper 支持时返回可写引用。
-- `reset()`：把裸指针或 nullable wrapper 置空。只有可写视图允许重置。
-
-`indirect_view` 不拥有 wrapper 或内部值，也不延长内部对象生命周期。裸指针和智能指针解包后返回的是当前
-指向对象的引用；调用方需要保证引用使用期间对象仍然有效。
 
 内部容器类型能力保存 value/key、元素或候选类型的 `meta::type` 查询函数和容器操作函数。
 `get_*_type()` 会优先返回已注册 meta 类型，未注册时返回未注册 C++ 类型视图；名称查询也会回退到默认显示名。

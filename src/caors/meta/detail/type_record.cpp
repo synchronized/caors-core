@@ -486,7 +486,6 @@ const void* type_record::find_static_capability(capability_key key) const noexce
   }
 
   CAORS_FIND_BUILTIN_OPS(scalar_ops)
-  CAORS_FIND_BUILTIN_OPS(indirect_ops)
   CAORS_FIND_BUILTIN_OPS(sequence_storage)
   CAORS_FIND_BUILTIN_OPS(keyed_storage)
   CAORS_FIND_BUILTIN_OPS(pair_ops)

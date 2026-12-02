@@ -1082,7 +1082,7 @@ template <> struct codec_traits<custom_value> {
 - 裸指针、`std::reference_wrapper<T>` 和普通 inline wrapper 都按借用值递归处理。字段形成父指针、
   双向链表、自环或共享对象图时，调用方应跳过反向字段或改用显式引用；`context.config.limits.max_depth`
   只负责在递归过深时返回 `serialization::errc::recursion_limit`。
-- 多层组合按宿主绑定逐层展开，Optional 使用 `cap::optional`，指针使用 `indirect_view`，例如 `std::optional<std::optional<T>>` 和
+- 多层组合按宿主绑定逐层展开，Optional 使用 `cap::optional`，指针使用旧格式专用的内联读写逻辑，例如 `std::optional<std::optional<T>>` 和
   `std::shared_ptr<std::optional<T>>` 会最终读写内部 `T`。遇到空中间层时，拥有型 wrapper 和
   `optional` 会按当前构造策略创建下一层；裸指针仍要求目标已经指向有效对象。
 - `std::weak_ptr<T>` 仍不作为普通 value 序列化；`objects::weak_ref<T>` 通过
@@ -1117,11 +1117,11 @@ template <> struct codec_traits<custom_value> {
 | `std::chrono` duration / `system_clock::time_point` | 作为普通值类型 | 支持，按整数写出 | 支持，从整数构造 |
 | `guid`、`type_guid`、`resource_guid` | 作为普通值类型 | 支持，按字符串写出 | 支持，从字符串解析 |
 | `resource_ref<T>` | 保存稳定资源 GUID 和可选已解析资源指针；资源序列化适配只处理 GUID | 空值写 `null`，非空写 `resource_guid` 字符串，不展开资源对象；可收集依赖 | `null` 会清空引用；非空字符串默认只恢复未解析 GUID，也可通过 `context.resolvers.external_refs.resolver` 按策略解析 |
-| 裸指针 `T*` | 通过 `indirect_view` 访问已指向的 `T` | 空值写 `null`，非空展开内部值 | `null` 可重置；非空要求目标已经指向有效对象 |
-| `std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、`std::shared_ptr<T>` | 通过 `indirect_view` 访问内部 `T` | 空值写 `null`，非空展开内部值，支持普通类多态 envelope | `null` 重置指针。空指针读入非空值时，按构造策略创建内部值并接管所有权。需要 `memory_resource` 托管的 unique pointer 使用 `caors::memory::unique_ptr<T>`。 |
+| 裸指针 `T*` | 按旧格式内联访问已指向的 `T` | 空值写 `null`，非空展开内部值 | `null` 可重置；非空要求目标已经指向有效对象 |
+| `std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、`std::shared_ptr<T>` | 按旧格式内联访问内部 `T` | 空值写 `null`，非空展开内部值，支持普通类多态 envelope | `null` 重置指针。空指针读入非空值时，按构造策略创建内部值并接管所有权。需要 `memory_resource` 托管的 unique pointer 使用 `caors::memory::unique_ptr<T>`。 |
 | `std::optional<T>` | 通过 `cap::optional` 访问内联元素 | 空值写 `null`，非空展开内部值 | `null` 清空宿主。非空载荷更新已有值，空宿主在候选解码成功后安装。 |
-| `objects::ref<T>` | 通过 `indirect_view` 访问引用计数对象内部 `T` | 空值写 `null`，非空展开内部值，不写引用计数；`ref<Base>` 持有派生对象时可写出多态 envelope | `null` 可重置；普通非空值可在 `T` 默认可构造时通过 `objects::make_ref<T>(context.resolvers.memory.result_resource)` 创建对象；多态 envelope 可构造真实派生对象并接管匹配销毁回调 |
-| `std::reference_wrapper<T>` | 通过 `indirect_view` 访问已绑定的 `T` | 按内部 `T` 写出 | 只能写入已绑定对象，不能置空或重绑定 |
+| `objects::ref<T>` | 按旧格式内联访问引用计数对象内部 `T` | 空值写 `null`，非空展开内部值，不写引用计数；`ref<Base>` 持有派生对象时可写出多态 envelope | `null` 可重置；普通非空值可在 `T` 默认可构造时通过 `objects::make_ref<T>(context.resolvers.memory.result_resource)` 创建对象；多态 envelope 可构造真实派生对象并接管匹配销毁回调 |
+| `std::reference_wrapper<T>` | 按旧格式内联访问已绑定的 `T` | 按内部 `T` 写出 | 只能写入已绑定对象，不能置空或重绑定 |
 | `std::weak_ptr<T>` | 只标记为不支持 wrapper，不展开 | 不支持 | 不支持 |
 | `objects::weak_ref<T>` | 弱引用本身不暴露普通 inline value | 通过 resolver 写出 `object_id` 或 `object_guid`；空或已失效引用写 `null` / `0` | 通过 resolver 找到仍由 `objects::ref<T>` 管理的对象并恢复弱引用 |
 | `objects::ptr<T>` | 作为对象指针类型，可通过 `any_ref::get_capability<objects::ptr_capability>()` 识别 | 通过 resolver 写出 `object_id` 或 `object_guid` | 通过 resolver 从 `object_id` 或 `object_guid` 写回引用 |

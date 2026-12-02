@@ -6,11 +6,9 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("headers - meta value view factory exposes runtime view types", "[headers]") {
-  caors::meta::indirect_view indirect{};
   caors::meta::pair_view pair{};
   caors::meta::tuple_view tuple{};
 
-  CHECK_FALSE(indirect.valid());
   CHECK_FALSE(pair.valid());
   CHECK_FALSE(tuple.valid());
 }

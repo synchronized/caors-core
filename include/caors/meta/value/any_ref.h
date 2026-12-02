@@ -176,7 +176,6 @@ public:
 private:
   friend struct detail::any_ref_access;
   friend class any;
-  friend class indirect_view;
   friend class pair_view;
   friend class tuple_view;
 

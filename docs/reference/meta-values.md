@@ -228,7 +228,7 @@ caors::meta::owned_value value =
 
 当前视图包括：
 
-- `indirect_view`：访问裸指针、智能指针、optional、reference wrapper 等间接值。
+- `cap::optional_view` 查询可空值，`cap::owned_object_view` 访问显式独占所有者。
 - `cap::sequence_view`：访问顺序容器。
 - `cap::set_view`：访问集合容器。
 - `cap::map_view`：访问 key/value 关联容器。
@@ -240,13 +240,12 @@ caors::meta::owned_value value =
 
 ```cpp
 auto sequence = ref.capability<caors::meta::cap::sequence>();
-caors::meta::indirect_view indirect =
-    ref.get_capability<caors::meta::indirect_capability>();
+auto optional = ref.capability<caors::meta::cap::optional>();
 ```
 
 ### 高级用法：显式 view 工厂
 
-`caors::meta::make_indirect_view()` 等 `make_*_view()` 函数是显式 view
+`make_pair_view()` 和 `make_tuple_view()` 是显式 view
 工厂，主要服务 capability 绑定、测试边界和高级适配代码。普通用户应优先使用
 `any_ref::get_capability<Capability>()`，这样类型级和实例级查询都使用同一个 capability 入口。
 直接把具体 view 类型作为 `get_capability` 模板参数的旧查询方式不再保留。

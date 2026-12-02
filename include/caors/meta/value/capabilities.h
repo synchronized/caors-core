@@ -4,7 +4,6 @@
 #ifndef CAORS_META_VALUE_CAPABILITIES_H_
 #define CAORS_META_VALUE_CAPABILITIES_H_
 
-#include "caors/meta/value/capabilities/indirect_capability.h"
 #include "caors/meta/value/capabilities/pair_capability.h"
 #include "caors/meta/value/capabilities/tuple_capability.h"
 

@@ -4,6 +4,7 @@
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/cap/map.h"
+#include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/variant.h"
@@ -124,33 +125,17 @@ TEST_CASE("meta static type data - enum capability describes integer conversion"
   CHECK(value == static_type_enum::negative);
 }
 
-TEST_CASE("meta static type data - indirect capability describes raw pointers and wrappers",
-          "[meta]") {
-  int value = 42;
-  int* pointer = &value;
+TEST_CASE("裸指针保留指向类型，optional 通过独立能力提供元素类型", "[meta]") {
+  const auto pointer = caors::meta::resolve<int*>();
+  REQUIRE(pointer);
+  CHECK(pointer.kind() == caors::meta::type_kind::raw_pointer);
+  CHECK(pointer.get_value_type().id() == type_id_of<int>());
+  CHECK_FALSE(pointer.capability<caors::meta::cap::optional>());
 
-  const caors::meta::type pointer_type = caors::meta::resolve<int*>();
-  REQUIRE(pointer_type.valid());
-  CHECK(pointer_type.kind() == caors::meta::type_kind::raw_pointer);
-
-  const auto* pointer_ops = ops_of<caors::meta::indirect_ops, int*>();
-  REQUIRE(pointer_ops != nullptr);
-  REQUIRE(pointer_ops->get_value_type != nullptr);
-  CHECK(pointer_ops->get_value_type().id() == type_id_of<int>());
-  CHECK(pointer_ops->has_value(&pointer));
-  CHECK(pointer_ops->value(&pointer) == &value);
-
-  std::optional<int> optional{9};
-  const caors::meta::type optional_type = caors::meta::resolve<std::optional<int>>();
-  REQUIRE(optional_type.valid());
-  CHECK(optional_type.kind() == caors::meta::type_kind::wrapper);
-
-  const auto* optional_ops = ops_of<caors::meta::indirect_ops, std::optional<int>>();
-  REQUIRE(optional_ops != nullptr);
-  REQUIRE(optional_ops->get_value_type != nullptr);
-  CHECK(optional_ops->get_value_type().id() == type_id_of<int>());
-  CHECK(optional_ops->has_value(&optional));
-  CHECK(*static_cast<const int*>(optional_ops->value(&optional)) == 9);
+  const auto optional =
+      caors::meta::resolve<std::optional<int>>().capability<caors::meta::cap::optional>();
+  REQUIRE(optional);
+  CHECK(optional.value_type().id() == type_id_of<int>());
 }
 
 TEST_CASE("meta static type data - sequence set and associative capabilities describe containers",

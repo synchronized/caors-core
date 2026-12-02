@@ -8,6 +8,8 @@
 
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/optional.h"
+#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/wrapper_storage.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value.h"
@@ -21,6 +23,90 @@
 
 namespace caors::serialization::detail {
 namespace {
+
+// 旧内联格式的指针操作只在一次读写及其注册层调用保护期内借用。
+class inline_wrapper {
+public:
+  inline_wrapper(const any_ref& host, const serialization::context& context)
+      : host_(host), types_(context.effective_type_context().get_registry()),
+        element_(host.get_type().get_value_type()) {
+    const auto* record = meta::detail::type_access::data_of(host.get_type());
+    if (record && type_uses_inline_indirect_value(host)) {
+      const auto* stored = std::get_if<const meta::detail::wrapper_storage*>(&record->builtin());
+      if (stored)
+        ops_ = *stored;
+    }
+  }
+
+  bool valid() const noexcept { return host_ && element_ && ops_ && ops_->valid(); }
+  bool writable() const noexcept { return valid() && host_.writable(); }
+  meta::type get_value_type() const noexcept { return element_; }
+  bool has_value() const { return valid() && ops_->has_value && ops_->has_value(host_.data()); }
+
+  meta::type get_dynamic_value_type() const {
+    if (!valid() || !ops_->dynamic_type)
+      return element_;
+    const auto* actual = ops_->dynamic_type(host_.data());
+    return actual ? types_.find_type(*actual) : element_;
+  }
+
+  any_ref value_ref() const {
+    if (!valid())
+      return {};
+    return borrow(element_, ops_->value, ops_->mutable_value);
+  }
+  any_ref dynamic_value_ref() const {
+    if (!valid())
+      return {};
+    if (!ops_->dynamic_value && !(writable() && ops_->mutable_dynamic_value))
+      return value_ref();
+    return borrow(get_dynamic_value_type(), ops_->dynamic_value, ops_->mutable_dynamic_value);
+  }
+
+  bool can_emplace_value() const noexcept { return valid() && ops_->emplace_value; }
+  bool can_set_value() const noexcept { return valid() && ops_->set_value; }
+  bool can_set_value_with_context() const noexcept {
+    return valid() && ops_->set_value_with_context;
+  }
+  bool reset() const { return writable() && ops_->reset && ops_->reset(host_.mutable_data()); }
+  bool ensure_value(memory_resource* resource) const {
+    return writable() && ops_->ensure_value && ops_->ensure_value(host_.mutable_data(), resource);
+  }
+  bool emplace_value(type_id id, void* value) const {
+    void* base = adjust(id, value);
+    return base && ops_->emplace_value && ops_->emplace_value(host_.mutable_data(), base);
+  }
+  bool set_value(type_id id, void* value) const {
+    void* base = adjust(id, value);
+    return base && ops_->set_value && ops_->set_value(host_.mutable_data(), base);
+  }
+  bool set_value(type_id id, void* value, const meta::cap::wrapper_set_context& context) const {
+    void* base = adjust(id, value);
+    return base && context.valid() && ops_->set_value_with_context &&
+           ops_->set_value_with_context(host_.mutable_data(), base, context);
+  }
+
+private:
+  using storage = meta::detail::wrapper_storage;
+  any_ref borrow(meta::type type, storage::const_value_fn read,
+                 storage::mutable_value_fn write) const {
+    if (!type)
+      return {};
+    if (writable() && write) {
+      if (void* value = write(host_.mutable_data()))
+        return meta::detail::any_ref_access::from_erased(type, value, true);
+    }
+    const void* value = read ? read(host_.data()) : nullptr;
+    return value ? meta::detail::any_ref_access::from_erased(type, value, false) : any_ref{};
+  }
+  void* adjust(type_id id, void* value) const {
+    return writable() && id && value ? types_.upcast(id, element_.id(), value) : nullptr;
+  }
+  const any_ref& host_;
+  const meta::registry& types_;
+  meta::type element_;
+  const storage* ops_{};
+};
 
 struct polymorphic_destroy_context {
   memory::memory_resource* allocation_resource = nullptr;
@@ -42,7 +128,7 @@ void destroy_polymorphic_constructed_value(void* user_data, void* value) noexcep
 }
 
 [[nodiscard]] owned_constructed_value
-construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect_view& indirect,
+construct_polymorphic_value(const meta::type& dynamic_type, const inline_wrapper& indirect,
                             const serialization::context& context) {
   serialization::context construction_context = context;
   const bool can_transfer_destroy_context =
@@ -144,7 +230,7 @@ error read_enum_integer(reader& input,
 }
 
 [[nodiscard]] variant_result
-make_polymorphic_indirect_value(const meta::indirect_view& indirect,
+make_polymorphic_indirect_value(const inline_wrapper& indirect,
                                 const serialization::context& context) {
   if (!indirect.valid() || !indirect.has_value() || !indirect.can_set_value()) {
     return caors::unexpected{caors::error{errc::unsupported}};
@@ -184,8 +270,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   return make_polymorphic_envelope(dynamic_type, *std::move(value), context);
 }
 
-[[nodiscard]] error read_polymorphic_indirect_value(reader& reader,
-                                                    const meta::indirect_view& indirect,
+[[nodiscard]] error read_polymorphic_indirect_value(reader& reader, const inline_wrapper& indirect,
                                                     const serialization::context& context) {
   if (!indirect.valid() || !indirect.writable() ||
       (!indirect.can_set_value() && !indirect.can_set_value_with_context())) {
@@ -292,8 +377,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
   return {};
 }
 
-[[nodiscard]] error read_constructed_indirect_value(reader& reader,
-                                                    const meta::indirect_view& indirect,
+[[nodiscard]] error read_constructed_indirect_value(reader& reader, const inline_wrapper& indirect,
                                                     const serialization::context& context) {
   const meta::type value_type = indirect.get_value_type();
   if (!value_type || (!indirect.can_emplace_value() && !indirect.can_set_value() &&
@@ -390,7 +474,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
     return make_serialized_value(view->value().try_borrow_const(), nested);
   }
 
-  const auto indirect = host.get_capability<meta::indirect_capability>();
+  const inline_wrapper indirect{host, context};
   if (!indirect.valid()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }
@@ -437,7 +521,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
     return write_serialized_value(writer, view->value().try_borrow_const(), nested);
   }
 
-  const auto indirect = host.get_capability<meta::indirect_capability>();
+  const inline_wrapper indirect{host, context};
   if (!indirect.valid()) {
     return {errc::unsupported};
   }
@@ -497,7 +581,7 @@ make_polymorphic_indirect_value(const meta::indirect_view& indirect,
     return view->emplace(std::move(candidate)) ? error{} : error{errc::invalid_field};
   }
 
-  const auto indirect = host.get_capability<meta::indirect_capability>();
+  const inline_wrapper indirect{host, context};
   if (!indirect.valid() || !indirect.writable()) {
     return {errc::invalid_field};
   }

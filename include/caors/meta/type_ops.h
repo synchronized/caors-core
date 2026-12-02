@@ -4,7 +4,6 @@
 #ifndef CAORS_META_TYPE_OPS_H_
 #define CAORS_META_TYPE_OPS_H_
 
-#include "caors/meta/ops/indirect_ops.h"
 #include "caors/meta/ops/pair_ops.h"
 #include "caors/meta/ops/scalar_ops.h"
 #include "caors/meta/ops/tuple_ops.h"
