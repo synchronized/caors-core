@@ -54,6 +54,37 @@ TEST_CASE("serialization - builds variant from reflected object", "[serializatio
   CHECK(result->as_object()[0].value.as_i64() == 42);
 }
 
+namespace {
+struct prefix_field {
+  int sentinel = 31;
+};
+struct base_field {
+  int number = 7;
+};
+struct inherited_record : prefix_field, base_field {};
+} // namespace
+
+TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization]") {
+  REQUIRE_FALSE(caors::registration::type_<base_field>("test.serialization.member.base")
+                    .meta()
+                    .property("number", &base_field::number)
+                    .commit());
+  REQUIRE_FALSE(caors::registration::type_<inherited_record>("test.serialization.member.derived")
+                    .parent<base_field>()
+                    .serialization()
+                    .field("number")
+                    .commit());
+  inherited_record object;
+  auto value = caors::to_value(object);
+  REQUIRE(value);
+  const auto* number = value->find_member_variant(caors::string_name{"number"});
+  REQUIRE(number);
+  CHECK(number->as_i64() == 7);
+  REQUIRE_FALSE(caors::read_json_from(object, R"({"number":19})"));
+  CHECK(object.number == 19);
+  CHECK(object.sentinel == 31);
+}
+
 // 原测试文件：serialization_write_converts_runtime_values_to_variant_test.cpp
 
 #include "serialization_test_support.h"

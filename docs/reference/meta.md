@@ -251,40 +251,31 @@ caors::meta::property health = type.find_property("health");
 caors::meta::method add_health = type.find_method("add_health").single();
 ```
 
-属性、方法和实例也提供 `meta::value` 高层运行期入口，适合脚本、编辑器、消息系统等动态调用场景。
-直接使用 `meta::value{42}` 会保存为运行期 `int64_t`。属性读取、属性写入、方法参数和方法返回会优先在
-常见 tagged value 与目标 C++ 类型之间直接转换；当前覆盖布尔、整数、浮点、`string_name`、字符串和
-`meta::object*`。`instance::call("fn", 5)` 采用高层动态语义，会优先把参数构造成 `meta::value`；
-复杂 C++ 类型、引用参数和需要精确 C++ 类型的调用仍应使用 `meta::value::from_any(T)`、`set_any()`
-或 `call_any()`。
+属性和方法直接接收宿主借用。用 `make_any_ref(object)` 借用左值。从独立注册表取得的描述符应配合
+`make_any_ref(registry.resolve<T>(), object)` 使用。只读宿主可以读取属性和调用 const 成员函数。
+查找继承成员时，描述符按注册的继承关系调整宿主地址。对象须活过调用和返回的借用。
 
-调用入口按语义分层：
-
-- `instance::get()` / `property::get_value()`：返回 `meta::value`，常见类型直接走 tagged value。
-- `instance::set()` / `property::try_set_value()`：从 `meta::value` 写入，适合脚本、编辑器和消息层；
-  `instance.set("health", 120)` 这类常见 C++ 标量调用也会先转换为 `meta::value`。
-- `instance::call()` / `method::invoke()`：使用 `meta::value` 参数和返回值，作为普通动态调用入口。
-- `get_any()` / `set_any()` / `call_any()` / `invoke_result_of()`：保留精确 C++ 类型、引用返回和高级调试语义。
+- `property::get_value()` 和 `property::try_set_value()` 读写高层动态值。
+- `method::invoke()` 和 `method_set::invoke()` 接收高层动态值参数，保留失败原因。
+- `property::get_any()`、`property::try_set_any()` 和 `invoke_result_of()` 提供精确 C++ 类型访问。
 
 ```cpp
 actor instance{};
-caors::meta::instance object = caors::meta::view(instance);
+auto object = caors::meta::make_any_ref(instance);
 
-object.set("health", caors::meta::value{120});
+object.get_type().find_property("health").try_set_value(object, caors::meta::value{120});
 
 std::array<caors::meta::value, 1> args{
     caors::meta::value{5},
 };
-caors::meta::invoke_value_result result = object.call("add_health", args);
+caors::meta::invoke_value_result result = object.get_type().find_method("add_health").invoke(object, args);
 
 if (result.has_value()) {
   caors::meta::value returned = result.value();
 }
 ```
 
-按名字访问的 `instance::get()`、`instance::set()` 和 `instance::call()` 是便利入口，会在每次调用时
-按名称查询属性或方法。初始化、编辑器面板刷新、脚本偶发调用可以直接使用；热点循环应先缓存
-`meta::property`、`meta::method_set` 或具体 `meta::method`，循环里只绑定实例和参数：
+热点循环可以缓存 `meta::property`、`meta::method_set` 或具体 `meta::method`，循环里只绑定实例和参数：
 
 ```cpp
 caors::meta::type type = caors::meta::find<actor>();
@@ -292,7 +283,7 @@ caors::meta::property health = type.find_property("health");
 caors::meta::method_set add_health = type.find_method("add_health");
 
 actor instance{};
-caors::meta::instance object = caors::meta::view(instance);
+auto object = caors::meta::make_any_ref(instance);
 
 health.try_set_value(object, caors::meta::value{120});
 
@@ -475,7 +466,7 @@ caors::registration::type_<actor>("game.actor")
 - 类型查询使用 `meta::resolve<T>()` 或 `meta::find<T>()`。
 - 类型级顺序容器查询使用 `type.capability<meta::cap::sequence>()`，通过 Facade 读取元素描述和定长信息。
 - 实例级查询使用 `ref.capability<meta::cap::sequence>()`，成功时通过 `view->at(i)` 访问元素位置。
-- 跨 meta / object 的高层访问优先使用 `meta::type`、`meta::instance` 和对象模块自己的
+- 跨 meta / object 的高层访问优先使用 `meta::type`、`meta::any_ref` 和对象模块自己的
   `objects::*` 入口。
 - 公开 capability facade 不直接暴露 `void*`。需要返回未知类型值时使用 `meta::any`，
   需要引用已有对象时使用 `meta::any_ref` 或绑定后的 `*_view`；`void*` 只用于底层
@@ -1258,9 +1249,9 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - `meta::value`：高频动态运行期值，内联保存常见标量、`string_name` 和 `meta::object*`，
   通过 `any_ref` 表达非拥有 C++ 引用，通过 `any` 兜底表达拥有的精确 C++ 类型值；它面向脚本、
   编辑器、消息和动态调用，可持久化数据树仍使用 `meta::variant`。`property::get_value()`、
-  `property::try_set_value(meta::value)`、`method::invoke()`、`method_set::invoke()` 和 `instance::call()`
+  `property::try_set_value(meta::value)`、`method::invoke()`、`method_set::invoke()`
   是当前高层动态调用入口；常见标量、字符串和对象指针会优先走 tagged value fast path。需要精确 C++
-  拷贝或引用参数时使用 `property::get_any()` / `instance::get_any()` / `instance::call_any()`。
+  拷贝或引用参数时使用 `property::get_any()` 和 `method::invoke_result_of()`。
 - `meta::run_registrations()`：执行已收集的延迟元数据注册函数。
 - `meta::init_registry()`：执行延迟元数据注册函数并校验注册表；默认策略下不会阻止后续注册。
 - `meta::freeze_registry()`：执行延迟元数据注册函数、校验并冻结全局 registry primary 写入层。

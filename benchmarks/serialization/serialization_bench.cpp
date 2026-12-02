@@ -14,7 +14,7 @@ namespace caors::benchmarks {
 void benchmark_serialization(std::size_t iterations) {
   const benchmark_actor actor{7, 95.5F, true, "Ada"};
   const caors::serialization::type_schema actor_schema = make_benchmark_actor_schema();
-  const caors::meta::instance instance = caors::meta::view(actor);
+  const auto instance = caors::meta::make_any_ref(actor);
   const caors::meta::type actor_type = caors::meta::find<benchmark_actor>();
   const std::array<caors::meta::property, 4> actor_properties{
       actor_type.find_property("id"),

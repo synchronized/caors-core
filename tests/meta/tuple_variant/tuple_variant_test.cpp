@@ -33,7 +33,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
   pair_holder instance{{7, caors::string{"seven"}}};
   caors::meta::pair_view pair =
-      caors::meta::make_pair_view(value.get_ref(caors::meta::view(instance)));
+      caors::meta::make_pair_view(value.get_ref(caors::meta::make_any_ref(instance)));
   REQUIRE(pair.valid());
   CHECK(pair.writable());
   CHECK(pair.get_first_type().id() == registered_type_id("int"));
@@ -77,7 +77,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 
   tuple_holder instance{std::tuple<int, caors::string, float>{7, caors::string{"seven"}, 1.5F}};
   caors::meta::tuple_view tuple =
-      caors::meta::make_tuple_view(value.get_ref(caors::meta::view(instance)));
+      caors::meta::make_tuple_view(value.get_ref(caors::meta::make_any_ref(instance)));
   REQUIRE(tuple.valid());
   CHECK(tuple.writable());
   CHECK(tuple.size() == 3);
@@ -132,7 +132,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
 
   variant_holder instance{std::variant<int, caors::string, float>{7}};
   namespace cap = caors::meta::cap;
-  auto host = value.get_ref(caors::meta::view(instance));
+  auto host = value.get_ref(caors::meta::make_any_ref(instance));
   auto facade = host.get_type().capability<cap::variant>();
   auto variant = facade.bind<cap::access::read_write>(host).value();
   REQUIRE(variant.valid());

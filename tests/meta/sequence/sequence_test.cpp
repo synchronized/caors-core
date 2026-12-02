@@ -93,7 +93,7 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 
   custom_sequence_holder instance{};
   auto sequence =
-      values.get_ref(caors::meta::view(instance))
+      values.get_ref(caors::meta::make_any_ref(instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.insert(sequence.size(), caors::any::from(21)));
@@ -164,7 +164,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   instance.values.push_back(5);
 
   auto sequence =
-      values.get_ref(caors::meta::view(instance))
+      values.get_ref(caors::meta::make_any_ref(instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
@@ -211,7 +211,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   instance.values.push_back(5);
 
   auto sequence =
-      values.get_ref(caors::meta::view(instance))
+      values.get_ref(caors::meta::make_any_ref(instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
@@ -233,9 +233,10 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   CHECK(sequence.size() == 2);
 
   const vector_holder& readonly_instance = instance;
-  auto readonly_sequence = values.get_ref(caors::meta::view_const(readonly_instance))
-                               .capability<caors::meta::cap::sequence>()
-                               .value();
+  auto readonly_sequence =
+      values.get_ref(caors::meta::make_any_ref(std::as_const(readonly_instance)))
+          .capability<caors::meta::cap::sequence>()
+          .value();
   CHECK(readonly_sequence.valid());
   CHECK_FALSE(readonly_sequence.is_mutable());
 
@@ -289,7 +290,7 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
 
   array_holder instance{{1, 2, 3}};
   auto sequence =
-      values.get_ref(caors::meta::view(instance))
+      values.get_ref(caors::meta::make_any_ref(instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
@@ -331,7 +332,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   std::array<int, 3> storage{1, 2, 3};
   span_holder instance{std::span<int>{storage}};
   auto sequence =
-      values.get_ref(caors::meta::view(instance))
+      values.get_ref(caors::meta::make_any_ref(instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
@@ -609,11 +610,13 @@ TEST_CASE("拥有的原生数组按目标资源构造各维元素并在中途失
   for (const auto& row : *owned.try_get<matrix>())
     for (const auto& element : row)
       CHECK(element.payload.get_allocator().resource() == &resource);
-  CHECK(resource.allocations == 5);
+  // 调试标准库还可能为每个容器分配迭代器控制块。
+  const auto allocations_per_matrix = resource.allocations;
+  CHECK(allocations_per_matrix >= 5);
   owned.reset();
   CHECK(resource.bytes_in_use == 0);
 #if CAORS_HAS_EXCEPTIONS
-  resource.fail_at = resource.allocations + 5;
+  resource.fail_at = resource.allocations + allocations_per_matrix;
   REQUIRE_THROWS_AS(any::default_construct(type, &resource), std::bad_alloc);
   CHECK(resource.bytes_in_use == 0);
 #endif

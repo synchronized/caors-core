@@ -83,10 +83,10 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   REQUIRE(property.valid());
 
   meta_api_actor actor{};
-  const caors::meta::value health = property.get_value(caors::meta::view(actor));
+  const caors::meta::value health = property.get_value(caors::meta::make_any_ref(actor));
   REQUIRE(health.is_i64());
   CHECK(health.as_i64() == 7);
-  CHECK(property.try_set_value(caors::meta::view(actor), caors::meta::value{11}));
+  CHECK(property.try_set_value(caors::meta::make_any_ref(actor), caors::meta::value{11}));
   CHECK(actor.health == 11);
 
   caors::meta::method method = type.find_method("add_health").single();
@@ -94,7 +94,7 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
 
   std::array<caors::meta::value, 1> arguments{caors::meta::value{5}};
   const caors::meta::invoke_value_result result =
-      method.invoke(caors::meta::view(actor), arguments);
+      method.invoke(caors::meta::make_any_ref(actor), arguments);
   REQUIRE(result.has_value());
   REQUIRE(result.value().is_i64());
   CHECK(result.value().as_i64() == 16);
@@ -119,7 +119,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
   REQUIRE(add_health);
 
   meta_api_cached_owner owner{};
-  const caors::meta::instance instance = caors::meta::view(owner);
+  const auto instance = caors::meta::make_any_ref(owner);
 
   for (int index = 0; index < 3; ++index) {
     REQUIRE(health.try_set_value(instance, caors::meta::value{index}));
@@ -156,22 +156,25 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
   CHECK_FALSE(status);
 
   meta_api_instance_owner owner{};
-  caors::meta::instance instance = caors::meta::view(owner);
+  auto instance = caors::meta::make_any_ref(owner);
   REQUIRE(instance);
-  CHECK(instance.type().name() == meta_api_instance_owner::registered_name);
-  CHECK(instance.property_count() == 1);
-  CHECK(instance.method_count() == 2);
-  CHECK(instance.properties().size() == 1);
-  CHECK(instance.methods().size() == 2);
+  CHECK(instance.get_type().name() == meta_api_instance_owner::registered_name);
+  CHECK(instance.get_type().property_count() == 1);
+  CHECK(instance.get_type().method_count() == 2);
+  CHECK(instance.get_type().property_at(0).name() == "health");
+  CHECK(instance.get_type().method_at(1).valid());
 
-  const caors::meta::value health = instance.get("health");
+  const caors::meta::value health = instance.get_type().find_property("health").get_value(instance);
   REQUIRE(health.is_i64());
   CHECK(health.as_i64() == 7);
 
-  CHECK(instance.set("health", 11));
+  CHECK(instance.get_type().find_property("health").try_set_value(instance, 11));
   CHECK(owner.health == 11);
 
-  caors::meta::invoke_value_result result = instance.call("add_health", 5);
+  caors::meta::invoke_value_result result =
+      instance.get_type()
+          .find_method("add_health")
+          .invoke(instance, std::array{caors::meta::value{5}});
   REQUIRE(result.has_value());
   REQUIRE(result.value().is_i64());
   CHECK(result.value().as_i64() == 16);
@@ -179,26 +182,26 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
 }
 
 TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api]") {
-  caors::meta::instance invalid{};
+  caors::meta::any_ref invalid{};
   CHECK_FALSE(invalid);
-  CHECK_FALSE(invalid.type());
-  CHECK(invalid.property_count() == 0);
-  CHECK(invalid.method_count() == 0);
-  CHECK_FALSE(invalid.find_property("missing"));
-  CHECK_FALSE(invalid.find_method("missing"));
-  CHECK(invalid.get("missing").is_null());
-  CHECK_FALSE(invalid.get_ref("missing"));
-  CHECK_FALSE(invalid.set("missing", 1));
-  CHECK_FALSE(invalid.call("missing"));
+  CHECK_FALSE(invalid.get_type());
+  CHECK(invalid.get_type().property_count() == 0);
+  CHECK(invalid.get_type().method_count() == 0);
+  CHECK_FALSE(invalid.get_type().find_property("missing"));
+  CHECK_FALSE(invalid.get_type().find_method("missing"));
+  CHECK(invalid.get_type().find_property("missing").get_value(invalid).is_null());
+  CHECK_FALSE(invalid.get_type().find_property("missing").get_ref(invalid));
+  CHECK_FALSE(invalid.get_type().find_property("missing").try_set_value(invalid, 1));
+  CHECK_FALSE(invalid.get_type().find_method("missing").invoke(invalid));
 
   meta_api_instance_owner owner{};
-  caors::meta::instance instance = caors::meta::view(owner);
-  CHECK_FALSE(instance.find_property("missing"));
-  CHECK_FALSE(instance.find_method("missing"));
-  CHECK(instance.get("missing").is_null());
-  CHECK_FALSE(instance.get_ref("missing"));
-  CHECK_FALSE(instance.set("missing", 1));
-  CHECK_FALSE(instance.call("missing"));
+  auto instance = caors::meta::make_any_ref(owner);
+  CHECK_FALSE(instance.get_type().find_property("missing"));
+  CHECK_FALSE(instance.get_type().find_method("missing"));
+  CHECK(instance.get_type().find_property("missing").get_value(instance).is_null());
+  CHECK_FALSE(instance.get_type().find_property("missing").get_ref(instance));
+  CHECK_FALSE(instance.get_type().find_property("missing").try_set_value(instance, 1));
+  CHECK_FALSE(instance.get_type().find_method("missing").invoke(instance));
 }
 
 TEST_CASE("meta api - const instance is read only", "[meta][api]") {
@@ -214,31 +217,34 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   meta_api_const_owner owner{};
   const meta_api_const_owner& readonly = owner;
 
-  caors::meta::instance instance = caors::meta::view_const(readonly);
+  auto instance = caors::meta::make_any_ref(std::as_const(readonly));
   REQUIRE(instance);
-  CHECK_FALSE(instance.value().writable());
+  CHECK_FALSE(instance.writable());
 
-  const caors::meta::value health = instance.get("health");
+  const caors::meta::value health = instance.get_type().find_property("health").get_value(instance);
   REQUIRE(health.is_i64());
   CHECK(health.as_i64() == 7);
 
-  const caors::any_ref health_ref = instance.get_ref("health");
+  const auto health_ref = instance.get_type().find_property("health").get_ref(instance);
   REQUIRE(health_ref.valid());
   CHECK_FALSE(health_ref.writable());
   CHECK(health_ref.try_get<int>() != nullptr);
-  CHECK(health_ref.try_get_mutable<int>() == nullptr);
+  static_assert(std::is_same_v<decltype(health_ref.try_cast<int>()), const int*>);
 
-  CHECK_FALSE(instance.set("health", 11));
+  static_assert(!std::is_convertible_v<decltype(instance), caors::meta::any_ref>);
   CHECK(owner.health == 7);
 
-  const caors::meta::invoke_value_result readonly_result = instance.call("read_health");
+  const caors::meta::invoke_value_result readonly_result =
+      instance.get_type().find_method("read_health").invoke(instance);
   REQUIRE(readonly_result.has_value());
   REQUIRE(readonly_result.value().is_i64());
   CHECK(readonly_result.value().as_i64() == 7);
 
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(delta)};
-  CHECK_FALSE(instance.call_any(
-      "add_health", std::span<const caors::argument>{arguments.data(), arguments.size()}));
+  CHECK_FALSE(instance.get_type()
+                  .find_method("add_health")
+                  .invoke_result_of(instance, std::span<const caors::argument>{arguments.data(),
+                                                                               arguments.size()}));
   CHECK(owner.health == 7);
 }

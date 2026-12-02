@@ -6,13 +6,13 @@
 #include "caors/meta/detail/argument_access.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/instance.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/value.h"
 #include "caors/meta/value_ops.h"
+#include "detail/member_address.h"
 
 #include "detail/registry_state.h"
 
@@ -28,13 +28,14 @@ call_guard_for(const std::shared_ptr<detail::registry_layer_state>& layer) noexc
 }
 
 [[nodiscard]] any_ref
-bind_ref_to_layer(any_ref source,
+bind_ref_to_layer(any_ref source, meta::type source_type,
                   const std::shared_ptr<detail::registry_layer_state>& layer) noexcept {
-  if (!source || layer == nullptr) {
-    return source;
+  if (!source) {
+    return {};
   }
-
-  const meta::type source_type = source.get_type();
+  if (!layer) {
+    return detail::any_ref_access::from_erased(source_type, source.data(), source.writable());
+  }
   const meta::type bound_type =
       detail::type_access::make(detail::type_access::registry_of(source_type),
                                 detail::type_access::data_of(source_type), layer);
@@ -172,8 +173,8 @@ try_make_converted_enum_property_any(meta::type expected, const meta::value& sou
 } // namespace
 
 property::property(const detail::property_record* property,
-                   std::shared_ptr<detail::registry_layer_state> layer) noexcept
-    : property_(property), layer_(std::move(layer)) {}
+                   std::shared_ptr<detail::registry_layer_state> layer, meta::type owner) noexcept
+    : property_(property), layer_(std::move(layer)), owner_(std::move(owner)) {}
 
 bool property::valid() const noexcept {
   return property_ != nullptr && (layer_ == nullptr || layer_->active()) && property_->valid();
@@ -186,12 +187,13 @@ base::string_name property::name() const noexcept {
 
 meta::type property::get_owner_type() const noexcept {
   const detail::property_record* property = info();
-  return property != nullptr ? property->get_owner_type() : meta::type{};
+  return property ? (owner_ ? owner_ : property->get_owner_type()) : meta::type{};
 }
 
 meta::type property::get_type() const noexcept {
   const detail::property_record* property = info();
-  return property != nullptr ? property->get_type() : meta::type{};
+  return property ? property->storage_info(detail::type_access::registry_of(owner_)).value_type
+                  : meta::type{};
 }
 
 meta::type property::get_value_type() const noexcept { return get_type().get_value_type(); }
@@ -255,17 +257,18 @@ const detail::property_record* property::info() const noexcept {
   return property_;
 }
 
-any property::get_any(const instance& object) const {
+any property::get_any(const const_any_ref& object) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return {};
   }
   const detail::property_record* property = info();
-  if (property == nullptr || !object) {
+  const void* address = detail::member_address(owner_, object);
+  if (!property || !address) {
     return {};
   }
 
-  return property->get_value(object.data());
+  return property->get_value(address, get_type());
 }
 
 any property::get_any() const {
@@ -281,17 +284,18 @@ any property::get_any() const {
   return property->get_value(nullptr);
 }
 
-meta::value property::get_value(const instance& object) const {
+meta::value property::get_value(const any_ref& object) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return {};
   }
   const detail::property_record* property = info();
-  if (property == nullptr || !object) {
+  const void* address = detail::member_address(owner_, object);
+  if (!property || !address) {
     return {};
   }
-  return object.writable() ? property->get_runtime_value(object.mutable_data())
-                           : property->get_runtime_value(object.data());
+  return object.writable() ? property->get_runtime_value(const_cast<void*>(address), get_type())
+                           : property->get_runtime_value(address, get_type());
 }
 
 meta::value property::get_value() const {
@@ -304,19 +308,20 @@ meta::value property::get_value() const {
                              : meta::value{};
 }
 
-any_ref property::get_ref(const instance& object) const {
+any_ref property::get_ref(const any_ref& object) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return {};
   }
   const detail::property_record* property = info();
-  if (property == nullptr || !object) {
+  const void* address = detail::member_address(owner_, object);
+  if (!property || !address) {
     return {};
   }
 
-  any_ref result = object.writable() ? property->get_ref(object.mutable_data())
-                                     : property->get_ref(object.data());
-  return bind_ref_to_layer(result, layer_);
+  any_ref result = object.writable() ? property->get_ref(const_cast<void*>(address))
+                                     : property->get_ref(address);
+  return bind_ref_to_layer(result, get_type(), layer_);
 }
 
 any_ref property::get_ref() const {
@@ -329,20 +334,22 @@ any_ref property::get_ref() const {
     return {};
   }
 
-  return bind_ref_to_layer(property->get_ref(static_cast<const void*>(nullptr)), layer_);
+  return bind_ref_to_layer(property->get_ref(static_cast<const void*>(nullptr)), get_type(),
+                           layer_);
 }
 
-bool property::try_set_any(const instance& object, const any& source) const {
+bool property::try_set_any(const any_ref& object, const any& source) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return false;
   }
   const detail::property_record* property = info();
-  if (property == nullptr || !object.writable()) {
+  void* address = detail::mutable_member_address(owner_, object);
+  if (!property || !address) {
     return false;
   }
 
-  return property->try_set_value(object.mutable_data(), source);
+  return property->try_set_value(address, source);
 }
 
 bool property::try_set_any(const any& source) const {
@@ -358,31 +365,32 @@ bool property::try_set_any(const any& source) const {
   return property->try_set_value(nullptr, source);
 }
 
-bool property::try_set_value(const instance& object, const meta::value& source) const {
+bool property::try_set_value(const any_ref& object, const meta::value& source) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return false;
   }
   const detail::property_record* property = info();
-  if (property == nullptr || !object.writable()) {
+  void* address = detail::mutable_member_address(owner_, object);
+  if (!property || !address) {
     return false;
   }
-  return property->try_set_runtime_value(object.mutable_data(), source);
+  return property->try_set_runtime_value(address, source);
 }
 
-bool property::try_set_value(const instance& object, const meta::value& source,
+bool property::try_set_value(const any_ref& object, const meta::value& source,
                              property_write_options options) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return false;
   }
   const detail::property_record* property = info();
-  if (property == nullptr || !object.writable()) {
+  void* address = detail::mutable_member_address(owner_, object);
+  if (!property || !address) {
     return false;
   }
-  void* target = object.mutable_data();
-  return property->try_set_runtime_value(target, source) ||
-         try_set_converted_runtime_value(*property, target, source, options);
+  return property->try_set_runtime_value(address, source) ||
+         try_set_converted_runtime_value(*property, address, source, options);
 }
 
 bool property::try_set_value(const meta::value& source) const {

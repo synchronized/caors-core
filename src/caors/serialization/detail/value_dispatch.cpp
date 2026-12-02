@@ -93,8 +93,8 @@ private:
     return {errc::unsupported};
   }
 
-  const meta::instance instance{
-      meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, true)};
+  const auto instance =
+      meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, true);
   return field.try_set_value(instance, value) ? error{} : error{errc::invalid_field};
 }
 
@@ -248,10 +248,17 @@ field_runtime_schema compile_field_schema(const meta::type& owner_type,
     return result;
   }
 
-  result.property =
-      meta::detail::property_access::make(meta::detail::property_access::data_of(property));
-  result.accessor = meta::compile_property_accessor(result.property);
-  result.owner_type = result.property.get_owner_type();
+  // 缓存归 schema 所在注册层持有，类型保留注册表身份，避免反向持有同一层。
+  const auto declaring = property.get_owner_type();
+  const auto* registry = meta::detail::type_access::registry_of(owner_type);
+  result.owner_type =
+      meta::detail::type_access::make(registry, meta::detail::type_access::data_of(owner_type));
+  result.property = meta::detail::property_access::make(
+      meta::detail::property_access::data_of(property), {},
+      meta::detail::type_access::make(registry, meta::detail::type_access::data_of(declaring)));
+  // 偏移访问器接收声明类型的地址，继承字段交由描述符调整基类地址。
+  if (declaring.same_context_type(owner_type))
+    result.accessor = meta::compile_property_accessor(result.property);
   result.declared_type = result.property.get_type();
   result.value_type = result.property.get_value_type();
   result.codec_operations =
@@ -294,8 +301,8 @@ any_ref get_field_ref(const field_runtime_schema& field_schema, const void* obje
     return field_schema.accessor.get_ref(object);
   }
 
-  const meta::instance instance{
-      meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, false)};
+  const auto instance =
+      meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, false);
   return field_schema.property.get_ref(instance);
 }
 
@@ -304,8 +311,8 @@ any_ref get_field_ref(const field_runtime_schema& field_schema, void* object) {
     return field_schema.accessor.get_ref(object);
   }
 
-  const meta::instance instance{
-      meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, true)};
+  const auto instance =
+      meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, true);
   return field_schema.property.get_ref(instance);
 }
 

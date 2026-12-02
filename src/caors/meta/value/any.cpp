@@ -430,6 +430,10 @@ bool any_ref::try_set(const any_ref& source) const {
   return ops->assign(const_cast<void*>(data_), source.data_);
 }
 
+bool any_ref::try_set(const const_any_ref& source) const {
+  return try_set(detail::any_ref_access::read_only(source));
+}
+
 any any_ref::to_any() const { return any::copy_from_raw(get_type(), data_); }
 
 any_ref any_ref::from_erased(meta::type type, const void* data, bool writable) noexcept {

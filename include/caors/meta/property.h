@@ -30,7 +30,6 @@ class property_access;
 } // namespace detail
 
 class type;
-class instance;
 
 /** @brief 属性高层值写入选项。默认保持现有精确/fast path 写入行为。 */
 struct property_write_options {
@@ -90,27 +89,35 @@ public:
   [[nodiscard]] std::size_t alignment() const noexcept;
 
   /** @brief 获取实例属性值的高层运行期值。 */
-  [[nodiscard]] meta::value get_value(const instance& object) const;
+  [[nodiscard]] meta::value get_value(const any_ref& object) const;
+  /** @brief 从只读宿主读取属性。 */
+  [[nodiscard]] meta::value get_value(const const_any_ref& object) const {
+    return get_value(detail::any_ref_access::read_only(object));
+  }
 
   /** @brief 获取全局属性值的高层运行期值。成员属性会返回 `null`。 */
   [[nodiscard]] meta::value get_value() const;
 
   /** @brief 获取实例属性值的精确 C++ 拷贝。 */
-  [[nodiscard]] any get_any(const instance& object) const;
+  [[nodiscard]] any get_any(const const_any_ref& object) const;
 
   /** @brief 获取全局属性值的精确 C++ 拷贝。成员属性会返回无效 `any`。 */
   [[nodiscard]] any get_any() const;
 
   /** @brief 获取实例属性值引用；可写实例返回可写引用，只读实例返回只读引用。 */
-  [[nodiscard]] any_ref get_ref(const instance& object) const;
+  [[nodiscard]] any_ref get_ref(const any_ref& object) const;
+  /** @brief 从只读宿主读取属性。 */
+  [[nodiscard]] const_any_ref get_ref(const const_any_ref& object) const {
+    return get_ref(detail::any_ref_access::read_only(object));
+  }
 
   /** @brief 获取全局属性值的只读运行期引用。成员属性会返回无效引用。 */
   [[nodiscard]] any_ref get_ref() const;
 
   /** @brief 从高层运行期值写入实例属性。 */
-  bool try_set_value(const instance& object, const meta::value& source) const;
+  bool try_set_value(const any_ref& object, const meta::value& source) const;
   /** @brief 从高层运行期值写入实例属性，并在默认写入失败后按 options 尝试显式转换。 */
-  bool try_set_value(const instance& object, const meta::value& source,
+  bool try_set_value(const any_ref& object, const meta::value& source,
                      property_write_options options) const;
 
   /** @brief 从高层运行期值写入全局属性。成员属性会返回 false。 */
@@ -119,7 +126,7 @@ public:
   bool try_set_value(const meta::value& source, property_write_options options) const;
 
   /** @brief 从精确 C++ 运行期值写入实例属性。 */
-  bool try_set_any(const instance& object, const any& source) const;
+  bool try_set_any(const any_ref& object, const any& source) const;
 
   /** @brief 从精确 C++ 运行期值写入全局属性。成员属性会返回 false。 */
   bool try_set_any(const any& source) const;
@@ -143,14 +150,14 @@ public:
   [[nodiscard]] bool is_variant() const noexcept;
 
   /** @brief 按指定类型读取实例属性值。 */
-  template <typename Property>
+  template <typename Property, cap::access A>
   [[nodiscard]] std::optional<std::remove_cv_t<std::remove_reference_t<Property>>>
-  try_get(const instance& object) const {
+  try_get(const basic_any_ref<A>& object) const {
     using property_type = std::remove_cv_t<std::remove_reference_t<Property>>;
     static_assert(std::is_copy_constructible_v<property_type>,
                   "Reflected property values must be copy constructible");
 
-    const any_ref ref = get_ref(object);
+    const auto ref = get_ref(object);
     const property_type* value = ref.template try_get<property_type>();
     if (value == nullptr) {
       return std::nullopt;
@@ -176,8 +183,8 @@ public:
   }
 
   /** @brief 按指定类型写入实例属性值。 */
-  template <typename Property> bool try_set(const instance& object, const Property& value) const {
-    const any_ref ref = get_ref(object);
+  template <typename Property> bool try_set(const any_ref& object, const Property& value) const {
+    const auto ref = get_ref(object);
     return ref.try_set(value);
   }
 
@@ -192,11 +199,12 @@ private:
   friend CAORS_API property_accessor compile_property_accessor(const property& source) noexcept;
 
   property(const detail::property_record* reflected_property,
-           std::shared_ptr<detail::registry_layer_state> layer) noexcept;
+           std::shared_ptr<detail::registry_layer_state> layer, meta::type owner) noexcept;
   [[nodiscard]] const detail::property_record* info() const noexcept;
 
   const detail::property_record* property_ = nullptr;
   std::shared_ptr<detail::registry_layer_state> layer_{};
+  meta::type owner_{};
 };
 
 } // namespace caors::meta

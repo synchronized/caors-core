@@ -244,7 +244,7 @@ options.conversion_policy = caors::meta::argument_conversion_policy::numeric_saf
 
 auto result = caors::meta::find<actor>()
                   .find_method("add")
-                  .invoke_result_of(caors::meta::view(instance), args, options);
+                  .invoke_result_of(caors::meta::make_any_ref(instance), args, options);
 ```
 
 wrapper 识别通过 `meta::cap::wrapper_traits<T>` 扩展，而不是固定写死所有 wrapper 类型：
@@ -463,9 +463,9 @@ actor instance{};
 
 auto reflected = caors::meta::find("game.actor");
 auto id = reflected.find_property("id");
-id.try_set_value(caors::meta::view(instance), caors::meta::value{42});
+id.try_set_value(caors::meta::make_any_ref(instance), caors::meta::value{42});
 
-caors::meta::value value = id.get_value(caors::meta::view(instance));
+caors::meta::value value = id.get_value(caors::meta::make_any_ref(instance));
 ```
 
 `get_value()` 会返回高层动态值，`try_set_value()` 在对象为空、类型不匹配或属性不可写时返回
@@ -479,7 +479,7 @@ caors::meta::value value = id.get_value(caors::meta::view(instance));
 caors::meta::property_write_options options{};
 options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 
-id.try_set_value(caors::meta::view(instance), caors::meta::value{caors::string{"42"}}, options);
+id.try_set_value(caors::meta::make_any_ref(instance), caors::meta::value{caors::string{"42"}}, options);
 ```
 
 带 options 的重载仍会先尝试默认写入；只有默认路径失败且 options 开启转换时，才进入字符串解析、
@@ -489,7 +489,7 @@ id.try_set_value(caors::meta::view(instance), caors::meta::value{caors::string{"
 也可以通过 `get_any()` 获取精确 C++ 运行期值拷贝：
 
 ```cpp
-caors::any value = id.get_any(caors::meta::view(instance));
+caors::any value = id.get_any(caors::meta::make_any_ref(instance));
 
 if (const int* current = value.try_get<int>()) {
   // 使用 current 读取属性值。
@@ -503,21 +503,21 @@ value.try_set(7);
 
 ```cpp
 int source = 42;
-id.try_set_any(caors::meta::view(instance), caors::any::from(source));
+id.try_set_any(caors::meta::make_any_ref(instance), caors::any::from(source));
 ```
 
 高层动态调用优先使用 `meta::value`：
 
 ```cpp
-caors::meta::value dynamic_value = id.get_value(caors::meta::view(instance));
-id.try_set_value(caors::meta::view(instance), caors::meta::value::from_any(7));
+caors::meta::value dynamic_value = id.get_value(caors::meta::make_any_ref(instance));
+id.try_set_value(caors::meta::make_any_ref(instance), caors::meta::value::from_any(7));
 ```
 
 如果只需要访问属性本体，或者属性不可拷贝，可以使用 `get_ref()` 获取运行期引用。传入
 `const void*` 时返回只读引用，传入 `void*` 时返回可写引用：
 
 ```cpp
-caors::any_ref ref = id.get_ref(caors::meta::view(instance));
+caors::any_ref ref = id.get_ref(caors::meta::make_any_ref(instance));
 
 if (int* current = ref.try_get_mutable<int>()) {
   *current = 7;
@@ -527,7 +527,7 @@ ref.try_set(9);
 ```
 
 `any_ref` 不拥有对象，也不会延长属性所属对象生命周期。调用方必须保证原对象在引用使用期间仍然存活。
-`get_ref(meta::instance)` 根据实例可写性返回只读或可写引用；只读实例始终返回只读引用。
+`get_ref(host)` 根据实例可写性返回只读或可写引用；只读实例始终返回只读引用。
 
 ### any
 
@@ -582,12 +582,12 @@ auto reflected = caors::meta::find("game.actor");
 auto field = reflected.find_property("health");
 
 actor instance{};
-field.try_set<float>(caors::meta::view(instance), 75.0F);
+field.try_set<float>(caors::meta::make_any_ref(instance), 75.0F);
 
 auto damage = reflected.find_method("damage");
 int amount = 10;
 std::array<caors::meta::argument, 1> args{caors::meta::arg(amount)};
-damage.invoke_result_of(caors::meta::view(instance), args);
+damage.invoke_result_of(caors::meta::make_any_ref(instance), args);
 ```
 
 需要调用 `T&&` 参数时，使用拥有值右值参数：
@@ -597,7 +597,7 @@ auto take = reflected.find_method("take").single();
 std::array<caors::meta::argument, 1> args{
     caors::meta::move_arg(caors::any::from(42)),
 };
-take.invoke_result_of(caors::meta::view(instance), args);
+take.invoke_result_of(caors::meta::make_any_ref(instance), args);
 ```
 
 `meta::type`、`meta::property`、`meta::method_set` 和 `meta::method` 是轻量只读视图，内部引用
@@ -648,7 +648,7 @@ overload 合并进同一个 `method_set`。
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
 - `get_value()` / `try_set_value(meta::value)`：按高层动态 `meta::value` 读写属性；需要文本解析或自定义
   转换时使用带 `property_write_options` 的重载。
-- `get_ref(meta::instance)`：按运行期 `any_ref` 引用属性，权限由实例可写性决定。
+- `get_ref(host)`：按运行期 `any_ref` 引用属性，权限由实例可写性决定。
 - 对象指针属性不在 `meta::property` 上提供专用 `get/set` 接口。需要按对象语义访问时，使用
   `objects::object_view` 或 `field.get_ref(...).get_capability<objects::ptr_capability>()`。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义

@@ -26,7 +26,6 @@ class method_access;
 } // namespace detail
 
 class method_set;
-class instance;
 
 /** @brief 反射函数调用结果类型。 */
 enum class invoke_result_kind {
@@ -235,9 +234,6 @@ public:
                                                argument_match_options options = {}) const {
     return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
   }
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const argument> arguments = {},
-                                               argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke_result_of(any_ref object,
                                                std::span<const named_argument> arguments,
                                                argument_match_options options = {}) const;
@@ -246,9 +242,6 @@ public:
                                                argument_match_options options = {}) const {
     return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
   }
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const;
 
   /** @brief 调用全局函数，保留 void / 值 / 引用返回语义。 */
   [[nodiscard]] invoke_result invoke_result_of(std::span<const argument> arguments = {},
@@ -257,18 +250,23 @@ public:
                                                argument_match_options options = {}) const;
 
   /** @brief 在实例上使用高层运行期值参数调用成员方法。 */
-  [[nodiscard]] invoke_value_result invoke(const instance& object,
+  [[nodiscard]] invoke_value_result invoke(const any_ref& object,
                                            std::span<const meta::value> arguments = {},
                                            argument_match_options options = {}) const;
+  [[nodiscard]] invoke_value_result invoke(const const_any_ref& object,
+                                           std::span<const meta::value> arguments = {},
+                                           argument_match_options options = {}) const {
+    return invoke(detail::any_ref_access::read_only(object), arguments, options);
+  }
 
   /** @brief 使用高层运行期值参数调用全局函数。 */
   [[nodiscard]] invoke_value_result invoke(std::span<const meta::value> arguments = {},
                                            argument_match_options options = {}) const;
 
   /** @brief 按指定类型调用方法并读取返回值。 */
-  template <typename Return>
+  template <typename Return, cap::access A>
   [[nodiscard]] std::optional<std::remove_cv_t<std::remove_reference_t<Return>>>
-  try_invoke(const instance& object, std::span<const argument> arguments = {}) const {
+  try_invoke(const basic_any_ref<A>& object, std::span<const argument> arguments = {}) const {
     using return_type = std::remove_cv_t<std::remove_reference_t<Return>>;
     static_assert(std::is_copy_constructible_v<return_type>,
                   "Reflected method return values must be copy constructible");
@@ -377,9 +375,6 @@ public:
                                                argument_match_options options = {}) const {
     return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
   }
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const argument> arguments = {},
-                                               argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke_result_of(any_ref object,
                                                std::span<const named_argument> arguments,
                                                argument_match_options options = {}) const;
@@ -388,9 +383,6 @@ public:
                                                argument_match_options options = {}) const {
     return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
   }
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const;
 
   /** @brief 调用唯一匹配的全局函数重载，保留 void / 值 / 引用返回语义。 */
   [[nodiscard]] invoke_result invoke_result_of(std::span<const argument> arguments = {},
@@ -399,9 +391,14 @@ public:
                                                argument_match_options options = {}) const;
 
   /** @brief 在实例上使用高层运行期值参数调用唯一匹配的成员方法重载。 */
-  [[nodiscard]] invoke_value_result invoke(const instance& object,
+  [[nodiscard]] invoke_value_result invoke(const any_ref& object,
                                            std::span<const meta::value> arguments = {},
                                            argument_match_options options = {}) const;
+  [[nodiscard]] invoke_value_result invoke(const const_any_ref& object,
+                                           std::span<const meta::value> arguments = {},
+                                           argument_match_options options = {}) const {
+    return invoke(detail::any_ref_access::read_only(object), arguments, options);
+  }
 
   /** @brief 使用高层运行期值参数调用唯一匹配的全局函数重载。 */
   [[nodiscard]] invoke_value_result invoke(std::span<const meta::value> arguments = {},

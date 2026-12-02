@@ -300,7 +300,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_vec3_typed");
     math_benchmark_actor actor{};
-    const caors::meta::instance instance = caors::meta::view(actor);
+    const auto instance = caors::meta::make_any_ref(actor);
     const caors::meta::property position =
         caors::meta::find<math_benchmark_actor>().find_property("position");
     if (!position) {
@@ -322,7 +322,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_vec3_value");
     math_benchmark_actor actor{};
-    const caors::meta::instance instance = caors::meta::view(actor);
+    const auto instance = caors::meta::make_any_ref(actor);
     const caors::meta::property position =
         caors::meta::find<math_benchmark_actor>().find_property("position");
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -345,7 +345,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_vec3_any");
     math_benchmark_actor actor{};
-    const caors::meta::instance instance = caors::meta::view(actor);
+    const auto instance = caors::meta::make_any_ref(actor);
     const caors::meta::property position =
         caors::meta::find<math_benchmark_actor>().find_property("position");
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -363,7 +363,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_mat4_typed");
     math_benchmark_actor actor{};
-    const caors::meta::instance instance = caors::meta::view(actor);
+    const auto instance = caors::meta::make_any_ref(actor);
     const caors::meta::property transform =
         caors::meta::find<math_benchmark_actor>().find_property("transform");
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -391,7 +391,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.method_vec3_value");
     math_benchmark_actor actor{};
-    const caors::meta::instance instance = caors::meta::view(actor);
+    const auto instance = caors::meta::make_any_ref(actor);
     const caors::meta::method offset =
         caors::meta::find<math_benchmark_actor>().find_method("offset").single();
     if (!offset) {
@@ -418,7 +418,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.method_vec3_any");
     math_benchmark_actor actor{};
-    const caors::meta::instance instance = caors::meta::view(actor);
+    const auto instance = caors::meta::make_any_ref(actor);
     const caors::meta::method offset =
         caors::meta::find<math_benchmark_actor>().find_method("offset").single();
     for (std::size_t index = 0; index < iterations; ++index) {

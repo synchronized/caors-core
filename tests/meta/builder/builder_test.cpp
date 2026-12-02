@@ -132,7 +132,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(health.find_metadata(display_key)->as_string() == "Health");
 
   reflected_meta_actor actor{};
-  CHECK(health.try_set(caors::meta::view(actor), 20));
+  CHECK(health.try_set(caors::meta::make_any_ref(actor), 20));
   CHECK(actor.health == 20);
 
   const caors::meta::method add_health = type.find_method("add_health").single();
@@ -149,7 +149,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(delta)};
   const caors::meta::invoke_result result = add_health.invoke_result_of(
-      caors::meta::view(actor),
+      caors::meta::make_any_ref(actor),
       std::span<const caors::argument>{arguments.data(), arguments.size()});
   REQUIRE(result.has_value());
   REQUIRE(result.try_get<int>() != nullptr);
@@ -363,7 +363,7 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
     CHECK(setter.get_parameter_name(0) == "delta");
     CHECK_FALSE(setter.metadata().find<meta::registration::method_parameter_name_entry>());
     method_sample sample;
-    const meta::instance host{meta::any_ref::from(type, &sample)};
+    const auto host = meta::make_any_ref(type, sample);
     const auto updated = setter.invoke_result_of(host, std::span<const meta::argument>{},
                                                  {.allow_default_arguments = true});
     REQUIRE(updated.try_get<int>());

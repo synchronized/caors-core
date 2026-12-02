@@ -7,7 +7,7 @@
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/instance.h"
+#include "detail/member_address.h"
 
 #include "detail/registry_state.h"
 
@@ -22,26 +22,12 @@ call_guard_for(const std::shared_ptr<detail::registry_layer_state>& layer) noexc
   return detail::layer_call_guard{layer};
 }
 
-// 成员调用在宿主所属注册代校验声明类型，并按登记的继承关系调整子对象地址。
-const void* member_address(const meta::type& owner, const any_ref& host) {
-  if (!host)
-    return nullptr;
-  if (!owner)
-    return host.data();
-  if (owner.same_context_type(host.get_type()))
-    return host.data();
-  const auto* registry = detail::type_access::registry_of(owner);
-  if (!registry || registry != detail::type_access::registry_of(host.get_type()))
-    return nullptr;
-  return registry->upcast(host.get_type().id(), owner.id(), host.data());
-}
-
 template <typename Record, typename Arg>
 invoke_result invoke_member(const Record* record, const meta::type& owner, any_ref host,
                             std::span<const Arg> args, argument_match_options options) {
   if (!record)
     return invoke_result::failed(invoke_failure_reason::invalid_method);
-  const auto* address = member_address(owner, host);
+  const auto* address = detail::member_address(owner, host);
   if (!address)
     return invoke_result::failed(invoke_failure_reason::invalid_object);
   return record->invoke_result_of(address, host.writable(), args, options);
@@ -139,21 +125,10 @@ std::size_t method::default_argument_count() const noexcept {
   return method != nullptr ? method->default_argument_count() : 0;
 }
 
-invoke_result method::invoke_result_of(const instance& object, std::span<const argument> arguments,
-                                       argument_match_options options) const {
-  return invoke_result_of(object.value(), arguments, options);
-}
-
 invoke_result method::invoke_result_of(any_ref object, std::span<const argument> arguments,
                                        argument_match_options options) const {
   const auto guard = call_guard_for(layer_);
   return invoke_member(guard ? info() : nullptr, owner_, object, arguments, options);
-}
-
-invoke_result method::invoke_result_of(const instance& object,
-                                       std::span<const named_argument> arguments,
-                                       argument_match_options options) const {
-  return invoke_result_of(object.value(), arguments, options);
 }
 
 invoke_result method::invoke_result_of(any_ref object, std::span<const named_argument> arguments,
@@ -190,7 +165,7 @@ invoke_result method::invoke_result_of(std::span<const named_argument> arguments
   return method->invoke_result_of(nullptr, false, arguments, options);
 }
 
-invoke_value_result method::invoke(const instance& object, std::span<const meta::value> arguments,
+invoke_value_result method::invoke(const any_ref& object, std::span<const meta::value> arguments,
                                    argument_match_options options) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
@@ -202,7 +177,7 @@ invoke_value_result method::invoke(const instance& object, std::span<const meta:
                                                          : invoke_failure_reason::invalid_object);
   }
 
-  const auto* address = member_address(owner_, object.value());
+  const auto* address = detail::member_address(owner_, object);
   if (!address)
     return invoke_value_result::failed(invoke_failure_reason::invalid_object);
   return method->invoke_runtime_value(address, object.writable(), arguments, options);
@@ -308,22 +283,10 @@ method method_set::resolve(std::span<const named_argument> arguments,
   return match(arguments, options).value();
 }
 
-invoke_result method_set::invoke_result_of(const instance& object,
-                                           std::span<const argument> arguments,
-                                           argument_match_options options) const {
-  return invoke_result_of(object.value(), arguments, options);
-}
-
 invoke_result method_set::invoke_result_of(any_ref object, std::span<const argument> arguments,
                                            argument_match_options options) const {
   const auto guard = call_guard_for(layer_);
   return invoke_member(guard ? info() : nullptr, owner_, object, arguments, options);
-}
-
-invoke_result method_set::invoke_result_of(const instance& object,
-                                           std::span<const named_argument> arguments,
-                                           argument_match_options options) const {
-  return invoke_result_of(object.value(), arguments, options);
 }
 
 invoke_result method_set::invoke_result_of(any_ref object,
@@ -361,7 +324,7 @@ invoke_result method_set::invoke_result_of(std::span<const named_argument> argum
   return method_set->invoke_result_of(nullptr, false, arguments, options);
 }
 
-invoke_value_result method_set::invoke(const instance& object,
+invoke_value_result method_set::invoke(const any_ref& object,
                                        std::span<const meta::value> arguments,
                                        argument_match_options options) const {
   const auto guard = call_guard_for(layer_);
@@ -375,7 +338,7 @@ invoke_value_result method_set::invoke(const instance& object,
                                            : invoke_failure_reason::invalid_object);
   }
 
-  const auto* address = member_address(owner_, object.value());
+  const auto* address = detail::member_address(owner_, object);
   if (!address)
     return invoke_value_result::failed(invoke_failure_reason::invalid_object);
   return method_set->invoke_runtime_value(address, object.writable(), arguments, options);

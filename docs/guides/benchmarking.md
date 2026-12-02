@@ -88,10 +88,10 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
   同时输出 `live`、`unloaded`、`released` 三阶段的上游分配统计；`released` 阶段
   `bytes_in_use` 应回到 0。monotonic 和 pool 在 `unloaded` 阶段仍保留内存属于策略行为，不能直接
   判定为泄漏。
-- `meta::property` / `meta::instance`：成员属性、readonly 属性和 getter/setter 属性的 typed、
+- `meta::property` / `meta::any_ref`：成员属性、readonly 属性和 getter/setter 属性的 typed、
   `value`、`any`、compiled accessor 与直接成员访问路径。返回值 getter 使用装箱路径，返回引用的
   accessor 才参与 typed 原地读写。
-- `meta::method` / `meta::instance::call()`：直接 C++ 调用、const/non-const member、
+- `meta::method` / `meta::method_set::invoke()`：直接 C++ 调用、const/non-const member、
   `invoke_result_of()`、`invoke()`、`call()`、`call_any()`、精确重载、默认参数和安全数值转换的
   对比。
 - `meta::property` / `meta::method_set` 缓存句柄与 `instance` 按名便利入口的对比。按名入口每次

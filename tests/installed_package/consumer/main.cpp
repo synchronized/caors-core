@@ -199,7 +199,8 @@ int main() {
   consumer_record source{42, 7};
   const caors::meta::type reflected = caors::meta::find<consumer_record>();
   const caors::meta::property id_property = reflected.find_property("id");
-  const std::optional<int> reflected_id = id_property.try_get<int>(caors::meta::view(source));
+  const std::optional<int> reflected_id =
+      id_property.try_get<int>(caors::meta::make_any_ref(source));
   if (!reflected.registered() || !id_property || reflected_id != source.id) {
     std::cerr << "安装包 meta 属性查询失败\n";
     return 1;

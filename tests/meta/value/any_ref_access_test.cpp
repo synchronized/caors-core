@@ -91,6 +91,12 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   CHECK(object.number == 11);
   auto other = build();
   auto foreign = meta::make_any_ref(other.resolve<host>(), object);
+  auto field = type.find_property("number");
+  CHECK(field.get_ref(ro).get_type().same_context_type(registry.resolve<int>()));
+  CHECK_FALSE(field.get_ref(foreign));
+  CHECK_FALSE(field.try_set_value(foreign, meta::value{0}));
+  CHECK(inspect.invoke(foreign).failure_reason() == meta::invoke_failure_reason::invalid_object);
+  CHECK(increment.invoke(ro).failure_reason() == meta::invoke_failure_reason::const_violation);
   CHECK_FALSE(binding.bind(foreign).valid());
   CHECK(inspect.invoke_result_of(foreign).failure_reason() ==
         meta::invoke_failure_reason::invalid_object);
@@ -103,6 +109,7 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   meta::registry_builder types;
   REQUIRE_FALSE(types.type<host>(caors::guid::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
                     .method<&host::increment>("increment")
+                    .property<&host::number>("number")
                     .commit());
   REQUIRE_FALSE(types.type<derived>(caors::guid::literal("56c0c5a5-78b2-47c9-a722-1d8b89701bc1"))
                     .base<host>()
@@ -115,6 +122,12 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   auto ref = meta::make_any_ref(native, object);
   REQUIRE(methods.single().invoke_result_of(ref));
   CHECK(object.number == 4);
+  auto field = native.find_property("number", meta::member_search::include_bases);
+  REQUIRE(field);
+  CHECK(field.get_ref(ref.as_const()).try_cast<int>() == &object.number);
+  REQUIRE(field.try_set_value(ref, meta::value{20}));
+  REQUIRE(methods.invoke(ref));
+  CHECK(object.number == 21);
   CHECK(object.sentinel == 77);
 }
 } // namespace

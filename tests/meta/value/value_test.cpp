@@ -110,7 +110,7 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   REQUIRE(reflected);
 
   runtime_value_actor actor{};
-  caors::meta::instance instance = caors::meta::view(actor);
+  auto instance = caors::meta::make_any_ref(actor);
 
   const caors::meta::property hp = reflected.find_property("hp");
   REQUIRE(hp);
@@ -141,7 +141,7 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
 
   CHECK(hp.try_set_value(instance, caors::meta::value{12}));
   CHECK(actor.hp == 12);
-  CHECK(instance.set("hp", caors::meta::value{14}));
+  CHECK(instance.get_type().find_property("hp").try_set_value(instance, caors::meta::value{14}));
   CHECK(actor.hp == 14);
 
   std::array<caors::meta::value, 1> arguments{caors::meta::value{6}};
@@ -152,27 +152,35 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   REQUIRE(add_result.value().is_i64());
   CHECK(add_result.value().as_i64() == 20);
 
-  caors::meta::invoke_value_result multiply_result = instance.call("multiply", 4.0);
+  caors::meta::invoke_value_result multiply_result =
+      instance.get_type()
+          .find_method("multiply")
+          .invoke(instance, std::array{caors::meta::value{4.0}});
   REQUIRE(multiply_result);
   REQUIRE(multiply_result.has_value());
   REQUIRE(multiply_result.value().is_f64());
   CHECK(multiply_result.value().as_f64() == 10.0);
 
-  caors::meta::invoke_value_result label_result = instance.call("append_label", "runtime-");
+  caors::meta::invoke_value_result label_result =
+      instance.get_type()
+          .find_method("append_label")
+          .invoke(instance, std::array{caors::meta::value{"runtime-"}});
   REQUIRE(label_result);
   REQUIRE(label_result.has_value());
   REQUIRE(label_result.value().is_string());
   REQUIRE(label_result.value().try_as_string_view().has_value());
   CHECK(*label_result.value().try_as_string_view() == "runtime-actor");
 
-  caors::meta::invoke_value_result tag_result = instance.call("tag_name");
+  caors::meta::invoke_value_result tag_result =
+      instance.get_type().find_method("tag_name").invoke(instance);
   REQUIRE(tag_result);
   REQUIRE(tag_result.has_value());
   REQUIRE(tag_result.value().is_string_name());
   REQUIRE(tag_result.value().try_as_string_view().has_value());
   CHECK(*tag_result.value().try_as_string_view() == "caors.test.meta.value.tag");
 
-  caors::meta::invoke_value_result ref_result = instance.call("ref");
+  caors::meta::invoke_value_result ref_result =
+      instance.get_type().find_method("ref").invoke(instance);
   REQUIRE(ref_result);
   REQUIRE(ref_result.has_value());
   caors::meta::any_ref ref = ref_result.value().as_ref();

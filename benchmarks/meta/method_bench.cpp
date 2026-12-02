@@ -13,7 +13,7 @@ namespace caors::benchmarks {
 
 void benchmark_method_calls(std::size_t iterations) {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
-  const caors::meta::instance instance = caors::meta::view(actor);
+  const auto instance = caors::meta::make_any_ref(actor);
   const caors::meta::type type = caors::meta::find<benchmark_actor>();
   const caors::meta::method sum_method = type.find_method("sum").single();
   const caors::meta::method assign_method = type.find_method("assign").single();
@@ -130,25 +130,28 @@ void benchmark_method_calls(std::size_t iterations) {
   }
 
   {
-    CTRACK_NAME("meta.instance.call_value_span");
+    CTRACK_NAME("meta.method.lookup_invoke_values");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::invoke_value_result result = instance.call("sum", value_arguments);
+      const caors::meta::invoke_value_result result =
+          instance.get_type().find_method("sum").invoke(instance, value_arguments);
       consume(static_cast<std::uintptr_t>(result.value().as_i64()));
     }
   }
 
   {
-    CTRACK_NAME("meta.instance.call_value_template");
+    CTRACK_NAME("meta.method.lookup_pack_values");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::invoke_value_result result = instance.call("sum", left, right);
+      const caors::meta::invoke_value_result result = instance.get_type().find_method("sum").invoke(
+          instance, std::array{caors::meta::value{left}, caors::meta::value{right}});
       consume(static_cast<std::uintptr_t>(result.value().as_i64()));
     }
   }
 
   {
-    CTRACK_NAME("meta.instance.call_any_template");
+    CTRACK_NAME("meta.method.lookup_pack_arguments");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::any result = instance.call_any("sum", left, right);
+      const auto result = instance.get_type().find_method("sum").invoke_result_of(
+          instance, std::array{caors::arg(left), caors::arg(right)});
       const int* value = result.try_get<int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }

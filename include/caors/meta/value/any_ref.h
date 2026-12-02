@@ -169,6 +169,8 @@ public:
 
   /** @brief 从同类型运行期引用写入当前引用指向的对象。 */
   bool try_set(const any_ref& source) const;
+  /** @brief 从只读宿主复制同类型的值。 */
+  bool try_set(const const_any_ref& source) const;
 
   /** @brief 尝试复制引用指向的对象。不可拷贝对象会返回无效 `any`。 */
   [[nodiscard]] any to_any() const;

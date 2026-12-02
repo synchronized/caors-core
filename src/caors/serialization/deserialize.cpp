@@ -53,9 +53,9 @@ error deserialize(const serialization::context& context, const meta::type& type,
     }
 
     serialization::context nested_context{};
-    if (const error nested_status =
-            context.enter_nested_field_value(nested_context, runtime_field.owner_type,
-                                             field.field_name, runtime_field.declared_type);
+    if (const error nested_status = context.enter_nested_field_value(
+            nested_context, runtime_field.property.get_owner_type(), field.field_name,
+            runtime_field.declared_type);
         nested_status) {
       return nested_status;
     }

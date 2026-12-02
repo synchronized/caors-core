@@ -133,11 +133,11 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   child_player instance{};
   instance.id = 41;
   instance.level = 6;
-  const caors::meta::instance view = caors::meta::view(instance);
-  CHECK_FALSE(view.find_property("id"));
-  CHECK(view.find_property("id", caors::meta::member_search::include_bases));
-  CHECK_FALSE(view.find_method("base_score"));
-  CHECK(view.find_method("base_score", caors::meta::member_search::include_bases));
+  const auto view = caors::meta::make_any_ref(instance);
+  CHECK_FALSE(view.get_type().find_property("id"));
+  CHECK(view.get_type().find_property("id", caors::meta::member_search::include_bases));
+  CHECK_FALSE(view.get_type().find_method("base_score"));
+  CHECK(view.get_type().find_method("base_score", caors::meta::member_search::include_bases));
 }
 
 // 原测试文件：meta_registry_registry_reports_duplicate_field_test.cpp
@@ -197,17 +197,17 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
   CHECK(health.alignment() == alignof(float));
 
   view_actor instance{1, 25.0F};
-  CHECK(health.try_set<float>(caors::meta::view(instance), 90.0F));
+  CHECK(health.try_set<float>(caors::meta::make_any_ref(instance), 90.0F));
   CHECK(instance.health == 90.0F);
 
-  caors::any health_value = health.get_any(caors::meta::view(instance));
+  caors::any health_value = health.get_any(caors::meta::make_any_ref(instance));
   REQUIRE(health_value.valid());
   const float* copied_health = health_value.try_get<float>();
   REQUIRE(copied_health != nullptr);
   CHECK(*copied_health == 90.0F);
 
   const int next_id = 7;
-  CHECK(id.try_set_any(caors::meta::view(instance), caors::any::from(next_id)));
+  CHECK(id.try_set_any(caors::meta::make_any_ref(instance), caors::any::from(next_id)));
   CHECK(instance.id == 7);
 }
 

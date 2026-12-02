@@ -322,7 +322,7 @@ TEST_CASE("meta registry detach 后旧 view 查询和调用边界稳定") {
   REQUIRE(stale_accessor);
 
   overlay_detach_boundary_type object{7};
-  const caors::meta::instance instance = caors::meta::view(object);
+  const auto instance = caors::meta::make_any_ref(stale_type, object);
   REQUIRE(stale_property.try_get<int>(instance) == 7);
   REQUIRE(stale_method.invoke_result_of(instance));
 

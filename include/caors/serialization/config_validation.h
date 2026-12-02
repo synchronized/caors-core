@@ -5,7 +5,6 @@
 #define CAORS_SERIALIZATION_CONFIG_VALIDATION_H_
 
 #include "caors/core/containers.h"
-#include "caors/meta/instance.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_constraints.h"
@@ -200,8 +199,8 @@ metadata_to_runtime_value(const meta::metadata_value& value) {
 
 inline void validate_config_field(config_validation_result& result, const meta::property& field,
                                   const void* object) {
-  const meta::instance instance{
-      meta::detail::any_ref_access::from_erased(field.get_owner_type(), object, false)};
+  const auto instance =
+      meta::detail::any_ref_access::from_erased(field.get_owner_type(), object, false);
   const any_ref value = field.get_ref(instance);
   if (!value) {
     core::string reason =
@@ -266,8 +265,8 @@ inline error apply_config_default_field(const meta::property& field, void* objec
     return {errc::unsupported};
   }
 
-  meta::instance instance{
-      meta::detail::any_ref_access::from_erased(field.get_owner_type(), object, true)};
+  const auto instance =
+      meta::detail::any_ref_access::from_erased(field.get_owner_type(), object, true);
   return field.try_set_value(instance, *runtime_value) ? error{} : error{errc::invalid_field};
 }
 

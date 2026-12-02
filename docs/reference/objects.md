@@ -124,7 +124,7 @@ caors::type_id id = player::static_type_id();
 ### objects::object_view
 
 `objects::object_view` 是对象系统的高层反射访问门面。它不拥有对象，只保存外部实例引用，并在需要时
-复用 `meta::instance` 读取属性、写入属性和调用方法。普通对象访问优先使用 `meta::value`：
+通过反射描述符读取属性、写入属性和调用方法。普通对象访问优先使用 `meta::value`：
 
 ```cpp
 auto object = caors::objects::view(actor);
@@ -146,9 +146,7 @@ caors::object* target_object = object.get("target").as_object();
 object.set("target", nullptr);
 ```
 
-`object_view::instance()` 可以取回底层 `meta::instance`，用于缓存 `meta::property` /
-`meta::method_set` 后走热点路径。需要精确 C++ 类型、复杂参数、引用返回或低层桥接时，仍可使用
-`get_ref()`、`get_any()`、`set_any()` 和 `call_any()`；这些属于高级入口，不是普通对象访问的首选。
+原生对象可通过 `meta::make_any_ref(owner)` 借用，再用缓存的属性或方法描述符访问。
 
 ### objects::ptr
 

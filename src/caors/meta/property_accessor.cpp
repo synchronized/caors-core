@@ -4,6 +4,7 @@
 #include "caors/meta/property_accessor.h"
 
 #include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/type_access.h"
 
 #include "detail/registry_state.h"
 
@@ -45,7 +46,8 @@ property_accessor compile_property_accessor(const property& source) noexcept {
     return {};
   }
 
-  const detail::property_storage_info info = source.property_->storage_info();
+  const detail::property_storage_info info =
+      source.property_->storage_info(detail::type_access::registry_of(source.owner_));
   return property_accessor{source.property_, info.value_type,
                            info.offset,      info.kind == detail::property_storage_kind::member,
                            info.writable,    source.layer_};

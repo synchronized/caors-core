@@ -112,12 +112,12 @@ template <typename... Targets>
 
 } // namespace
 
-meta::value property_record::get_runtime_value(const void* object) const {
-  return make_runtime_value(get_ref(object), get_value(object));
+meta::value property_record::get_runtime_value(const void* object, meta::type value_type) const {
+  return make_runtime_value(get_ref(object), get_value(object, value_type));
 }
 
-meta::value property_record::get_runtime_value(void* object) const {
-  return make_runtime_value(get_ref(object), get_value(object));
+meta::value property_record::get_runtime_value(void* object, meta::type value_type) const {
+  return make_runtime_value(get_ref(object), get_value(object, value_type));
 }
 
 bool property_record::try_set_runtime_value(void* object, const meta::value& source) const {

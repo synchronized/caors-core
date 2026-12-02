@@ -5,14 +5,14 @@
 #include "caors/platform/shared_library.h"
 
 #include "caors/memory/tracking.h"
-#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/associative.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/variant.h"
 #include "caors/meta/capability_facade.h"
-#include "caors/meta/instance.h"
+#include "caors/meta/method.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
@@ -151,33 +151,50 @@ int main(int argc, char** argv) {
   auto reflected_nested = reflected.find_nested("nested");
   const auto* reflected_capability = reflected.get_capability<module_capability>();
   auto owned = caors::any::default_construct(reflected);
-  caors::meta::instance object{owned.ref()};
-  auto bound_sequence = object.get_ref("values").capability<caors::meta::cap::sequence>();
+  auto object = owned.ref();
+  auto bound_sequence = object.get_type()
+                            .find_property("values")
+                            .get_ref(object)
+                            .capability<caors::meta::cap::sequence>();
   if (!bound_sequence)
     return fail("无法绑定序列");
   auto sequence = std::move(*bound_sequence);
-  auto bound_set = object.get_ref("tags").capability<caors::meta::cap::set>();
+  auto bound_set =
+      object.get_type().find_property("tags").get_ref(object).capability<caors::meta::cap::set>();
   if (!bound_set)
     return fail("无法绑定 set");
   auto set = std::move(*bound_set);
-  auto bound_associative = object.get_ref("lookup").capability<caors::meta::cap::associative>();
+  auto bound_associative = object.get_type()
+                               .find_property("lookup")
+                               .get_ref(object)
+                               .capability<caors::meta::cap::associative>();
   if (!bound_associative)
     return fail("无法绑定 map");
   auto associative = std::move(*bound_associative);
   auto key_iterator = set.begin();
   auto map_iterator = associative.begin();
-  auto pair = caors::meta::make_pair_view(object.get_ref("pair"));
-  auto tuple = caors::meta::make_tuple_view(object.get_ref("tuple"));
-  auto bound_variant = object.get_ref("variant").capability<caors::meta::cap::variant>();
+  auto pair = caors::meta::make_pair_view(object.get_type().find_property("pair").get_ref(object));
+  auto tuple =
+      caors::meta::make_tuple_view(object.get_type().find_property("tuple").get_ref(object));
+  auto bound_variant = object.get_type()
+                           .find_property("variant")
+                           .get_ref(object)
+                           .capability<caors::meta::cap::variant>();
   if (!bound_variant)
     return fail("无法绑定 variant");
   auto variant = std::move(*bound_variant);
   auto variant_value = variant.value();
-  auto optional = object.get_ref("optional").capability<caors::meta::cap::optional>();
+  auto optional = object.get_type()
+                      .find_property("optional")
+                      .get_ref(object)
+                      .capability<caors::meta::cap::optional>();
   if (!optional)
     return fail("无法绑定 optional");
   auto optional_value = optional->value();
-  auto bound_enum = object.get_ref("enum").capability<caors::meta::cap::enumeration>();
+  auto bound_enum = object.get_type()
+                        .find_property("enum")
+                        .get_ref(object)
+                        .capability<caors::meta::cap::enumeration>();
   if (!bound_enum)
     return fail("无法绑定枚举");
   auto enum_value = std::move(*bound_enum);
@@ -194,20 +211,19 @@ int main(int argc, char** argv) {
   auto constructor_owned = reflected.create_owned(
       caors::meta::construction_source::constructor,
       std::span<const caors::argument>{constructor_arguments.data(), constructor_arguments.size()});
-  const int* constructed_value =
-      reflected_property.get_ref(caors::meta::instance{constructor_owned.ref()}).try_get<int>();
+  const int* constructed_value = reflected_property.get_ref(constructor_owned.ref()).try_get<int>();
   auto codec = caors::serialization::find_codec(reflected);
   auto codec_view = codec.bind(owned.ref());
   const auto codec_value = codec_view.make_value(caors::serialization::context{});
   if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
       !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
       reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
-      reflected_capability->value != 73 || !owned || !object || !object.find_property("value") ||
-      !sequence || sequence.size() != 3 || !factory_owned || !set || set.size() != 2 ||
-      !associative || associative.size() != 1 || !(*key_iterator) || !(*map_iterator).first ||
-      !pair || pair.first_ref().try_get<int>() == nullptr ||
-      *pair.first_ref().try_get<int>() != 7 || !tuple || tuple.size() != 2 ||
-      tuple.element_ref(1).try_get<int>() == nullptr ||
+      reflected_capability->value != 73 || !owned || !object ||
+      !object.get_type().find_property("value") || !sequence || sequence.size() != 3 ||
+      !factory_owned || !set || set.size() != 2 || !associative || associative.size() != 1 ||
+      !(*key_iterator) || !(*map_iterator).first || !pair ||
+      pair.first_ref().try_get<int>() == nullptr || *pair.first_ref().try_get<int>() != 7 ||
+      !tuple || tuple.size() != 2 || tuple.element_ref(1).try_get<int>() == nullptr ||
       *tuple.element_ref(1).try_get<int>() != 80 || !variant ||
       variant.index() != std::optional<std::size_t>{0} ||
       variant_value.try_borrow_const().try_get<int>() == nullptr ||

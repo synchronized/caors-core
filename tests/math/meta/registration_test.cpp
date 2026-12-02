@@ -27,9 +27,9 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   CHECK(z.get_type().name() == "float");
 
   caors::math::vec3 value{1.0F, 2.0F, 3.0F};
-  REQUIRE(x.try_get<float>(caors::meta::view(value)).has_value());
-  CHECK(*x.try_get<float>(caors::meta::view(value)) == 1.0F);
-  CHECK(x.try_set<float>(caors::meta::view(value), 4.0F));
+  REQUIRE(x.try_get<float>(caors::meta::make_any_ref(value)).has_value());
+  CHECK(*x.try_get<float>(caors::meta::make_any_ref(value)) == 1.0F);
+  CHECK(x.try_set<float>(caors::meta::make_any_ref(value), 4.0F));
   CHECK(value.x == 4.0F);
 
   const caors::meta::type quat_type = caors::meta::find<caors::math::quat>();

@@ -15,7 +15,7 @@ namespace caors::benchmarks {
 
 void benchmark_properties(std::size_t iterations) {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
-  const caors::meta::instance instance = caors::meta::view(actor);
+  const auto instance = caors::meta::make_any_ref(actor);
   const caors::meta::type type = caors::meta::find<benchmark_actor>();
   const caors::meta::property id_property = type.find_property("id");
   const caors::meta::property health_property = type.find_property("health_int");
@@ -99,14 +99,16 @@ void benchmark_properties(std::size_t iterations) {
   }
 
   {
-    CTRACK_NAME("meta.instance.get_set_value");
+    CTRACK_NAME("meta.property.lookup_get_set_value");
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index);
-      if (!instance.set("id", caors::meta::value{value})) {
+      if (!instance.get_type().find_property("id").try_set_value(instance,
+                                                                 caors::meta::value{value})) {
         std::cerr << "写入 instance 属性 value 失败\n";
         std::exit(EXIT_FAILURE);
       }
-      const caors::meta::value current = instance.get("id");
+      const caors::meta::value current =
+          instance.get_type().find_property("id").get_value(instance);
       consume(static_cast<std::uintptr_t>(current.as_i64()));
     }
   }
