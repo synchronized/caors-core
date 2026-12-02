@@ -50,33 +50,29 @@ TEST_CASE("serialization - recursively deserializes nested reflected structs", "
           .serialization()
           .commit()));
 
-  caors::variant::object_type stats_members;
-  stats_members.push_back(caors::meta::variant_member{
-      caors::string_name{"level"},
-      0,
-      caors::variant::from(std::int64_t{4}),
+  caors::vector<caors::core::record_field> stats_members;
+  stats_members.push_back(caors::core::record_field{
+      "level",
+      caors::core::value(std::int64_t{4}),
   });
-  stats_members.push_back(caors::meta::variant_member{
-      caors::string_name{"score"},
-      0,
-      caors::variant::from(15.25),
+  stats_members.push_back(caors::core::record_field{
+      "score",
+      caors::core::value(15.25),
   });
 
-  caors::variant::object_type actor_members;
-  actor_members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{9}),
+  caors::vector<caors::core::record_field> actor_members;
+  actor_members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{9}),
   });
-  actor_members.push_back(caors::meta::variant_member{
-      caors::string_name{"stats"},
-      0,
-      caors::variant::object(std::move(stats_members)),
+  actor_members.push_back(caors::core::record_field{
+      "stats",
+      caors::core::value::record({}, stats_members).value(),
   });
 
   nested_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(actor_members)));
+      caors::read_value_from(actor, caors::core::value::record({}, actor_members).value());
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 9);
@@ -112,13 +108,13 @@ TEST_CASE("serialization - recursively serializes nested reflected structs", "[s
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"id":7,"stats":{"level":3,"score":12.5}})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  REQUIRE(value->is_object());
-  const caors::meta::variant_member* stats = value->find_member(caors::string_name{"stats"});
+  REQUIRE(value->as_record());
+  const caors::core::record_field* stats = value->find_field("stats");
   REQUIRE(stats != nullptr);
-  REQUIRE(stats->value.is_object());
-  const caors::meta::variant_member* level = stats->value.find_member(caors::string_name{"level"});
+  REQUIRE(stats->content.as_record());
+  const caors::core::record_field* level = stats->content.find_field("level");
   REQUIRE(level != nullptr);
-  CHECK(level->value.as_i64() == 3);
+  CHECK(*level->content.get_if<std::int64_t>() == 3);
 }

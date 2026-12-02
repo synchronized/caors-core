@@ -193,11 +193,11 @@ error read_enum_integer(reader& input,
          type.wrapper() == meta::wrapper_semantics::inline_value;
 }
 
-[[nodiscard]] variant_result make_enum_value(const any_ref& value) {
+[[nodiscard]] value_result make_enum_value(const any_ref& value) {
   auto number = enum_number(value);
   if (!number)
     return caors::unexpected{caors::error{errc::unsupported}};
-  return std::visit([](auto n) { return variant::from(n); }, *number);
+  return std::visit([](auto n) { return core::value(n); }, *number);
 }
 
 [[nodiscard]] error write_enum_value(writer& output, const any_ref& value) {
@@ -226,9 +226,8 @@ error read_enum_integer(reader& input,
              : read_enum_integer(input, *view, &reader::read_u64, &reader::read_i64);
 }
 
-[[nodiscard]] variant_result
-make_polymorphic_indirect_value(const inline_wrapper& indirect,
-                                const serialization::context& context) {
+[[nodiscard]] value_result make_polymorphic_indirect_value(const inline_wrapper& indirect,
+                                                           const serialization::context& context) {
   if (!indirect.valid() || !indirect.has_value() || !indirect.can_set_value()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }
@@ -259,7 +258,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     return caors::unexpected{caors::error{errc::unsupported}};
   }
 
-  variant_result value = make_serialized_value(dynamic_value, context);
+  value_result value = make_serialized_value(dynamic_value, context);
   if (value.failed()) {
     return value;
   }
@@ -428,8 +427,8 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
   return {};
 }
 
-[[nodiscard]] variant_result make_inline_value(const any_ref& host,
-                                               const serialization::context& context) {
+[[nodiscard]] value_result make_inline_value(const any_ref& host,
+                                             const serialization::context& context) {
   const meta::detail::layer_call_guard guard{host.get_type()};
   if (!guard)
     return caors::unexpected{caors::error{errc::unsupported}};
@@ -438,7 +437,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     if (!view)
       return caors::unexpected{caors::error{errc::unsupported}};
     if (!view->has_value())
-      return variant::null();
+      return core::value{};
     serialization::context nested{};
     if (auto status = context.enter_nested_value(nested))
       return caors::unexpected{status};
@@ -452,7 +451,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
   }
 
   if (!indirect.has_value()) {
-    return variant::null();
+    return core::value{};
   }
 
   serialization::context nested_context{};
@@ -460,7 +459,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     return caors::unexpected{status};
   }
 
-  variant_result polymorphic = make_polymorphic_indirect_value(indirect, nested_context);
+  value_result polymorphic = make_polymorphic_indirect_value(indirect, nested_context);
   if (polymorphic.succeeded()) {
     return polymorphic;
   }
@@ -508,7 +507,7 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     return nested_status;
   }
 
-  variant_result polymorphic = make_polymorphic_indirect_value(indirect, nested_context);
+  value_result polymorphic = make_polymorphic_indirect_value(indirect, nested_context);
   if (polymorphic.succeeded()) {
     return serialization::write_value_to(writer, *polymorphic);
   }

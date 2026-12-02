@@ -16,12 +16,12 @@ namespace {
 class json_parser final : private json_cursor {
 public:
   json_parser(std::string_view text, json_options options,
-              memory::memory_resource* result_resource) noexcept
-      : json_cursor(text, 0, text.size()), options_(options), result_resource_(result_resource) {}
+              memory::memory_resource* scratch_resource) noexcept
+      : json_cursor(text, 0, text.size()), options_(options), scratch_resource_(scratch_resource) {}
 
-  [[nodiscard]] variant_result parse() {
+  [[nodiscard]] value_result parse() {
     skip_space();
-    variant_result value = parse_value(0);
+    value_result value = parse_value(0);
     if (value.failed()) {
       return value;
     }
@@ -35,7 +35,7 @@ public:
   }
 
 private:
-  [[nodiscard]] variant_result parse_number() {
+  [[nodiscard]] value_result parse_number() {
     const auto begin = position();
     if (auto status = skip_number())
       return unexpected{status};
@@ -43,14 +43,14 @@ private:
     auto parsed = decode_json_number(number);
     if (!parsed)
       return unexpected{parsed.error()};
-    return std::visit([this](auto n) { return variant::from(n, result_resource_); }, *parsed);
+    return std::visit([](auto n) { return core::value{n}; }, *parsed);
   }
 
   [[nodiscard]] bool at_container_depth_limit(std::uint32_t depth) const noexcept {
     return options_.max_parse_depth != 0 && depth >= options_.max_parse_depth;
   }
 
-  [[nodiscard]] variant_result parse_value(std::uint32_t depth) {
+  [[nodiscard]] value_result parse_value(std::uint32_t depth) {
     skip_space();
     switch (peek()) {
     case '{':
@@ -69,21 +69,21 @@ private:
       if (status) {
         return caors::unexpected{status};
       }
-      return variant::from(value, result_resource_);
+      return core::value{value};
     }
     case 't':
       if (consume_text("true")) {
-        return variant::from(true, result_resource_);
+        return core::value{true};
       }
       break;
     case 'f':
       if (consume_text("false")) {
-        return variant::from(false, result_resource_);
+        return core::value{false};
       }
       break;
     case 'n':
       if (consume_text("null")) {
-        return variant::null(result_resource_);
+        return core::value{};
       }
       break;
     default:
@@ -96,15 +96,15 @@ private:
     return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
-  [[nodiscard]] variant_result parse_object(std::uint32_t depth) {
+  [[nodiscard]] value_result parse_object(std::uint32_t depth) {
     if (!consume('{')) {
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    variant::object_type members{variant::object_type::allocator_type{result_resource_}};
+    vector<core::record_field> members{allocator<core::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
-      return variant::object(std::move(members));
+      return core::value::record({}, members);
     }
 
     while (true) {
@@ -113,19 +113,18 @@ private:
       if (status) {
         return caors::unexpected{status};
       }
-      base::string_name name{name_text};
 
       skip_space();
       if (!consume(':')) {
         return caors::unexpected{caors::error{errc::invalid_argument}};
       }
 
-      variant_result value = parse_value(depth);
+      value_result value = parse_value(depth);
       if (value.failed()) {
         return value;
       }
 
-      status = add_object_member(members, name, *std::move(value));
+      status = add_object_member(members, std::move(name_text), *std::move(value));
       if (status) {
         return caors::unexpected{status};
       }
@@ -148,27 +147,27 @@ private:
       }
     }
 
-    return variant::object(std::move(members));
+    return core::value::record({}, members);
   }
 
-  [[nodiscard]] variant_result parse_array(std::uint32_t depth) {
+  [[nodiscard]] value_result parse_array(std::uint32_t depth) {
     if (!consume('[')) {
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    variant::array_type values{variant::array_type::allocator_type{result_resource_}};
+    vector<core::sequence_element> values{allocator<core::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
-      return variant::array(std::move(values));
+      return core::value::sequence(core::sequence_mode::positional, values);
     }
 
     while (true) {
-      variant_result value = parse_value(depth);
+      value_result value = parse_value(depth);
       if (value.failed()) {
         return value;
       }
 
-      values.push_back(*std::move(value));
+      values.push_back({{}, *std::move(value)});
       skip_space();
       if (consume(']')) {
         break;
@@ -187,23 +186,23 @@ private:
       }
     }
 
-    return variant::array(std::move(values));
+    return core::value::sequence(core::sequence_mode::positional, values);
   }
 
-  [[nodiscard]] error add_object_member(variant::object_type& members, base::string_name name,
-                                        variant value) const {
-    for (meta::variant_member& member : members) {
+  [[nodiscard]] error add_object_member(vector<core::record_field>& members, base::string name,
+                                        core::value value) const {
+    for (core::record_field& member : members) {
       if (member.name != name) {
         continue;
       }
 
       switch (options_.duplicate_key_policy) {
       case json_duplicate_key_policy::keep_all:
-        break;
+        return {errc::duplicate_name};
       case json_duplicate_key_policy::use_first:
         return {};
       case json_duplicate_key_policy::use_last:
-        member.value = std::move(value);
+        member.content = std::move(value);
         return {};
       case json_duplicate_key_policy::reject:
         return {errc::duplicate_name};
@@ -211,19 +210,20 @@ private:
       break;
     }
 
-    members.push_back(meta::variant_member{name, 0, std::move(value)});
+    members.push_back(core::record_field{std::move(name), std::move(value)});
     return {};
   }
 
   json_options options_{};
-  memory::memory_resource* result_resource_ = nullptr;
+  memory::memory_resource* scratch_resource_ = nullptr;
 };
 
 } // namespace
 
-variant_result parse_json_value(std::string_view text, json_options options,
-                                memory::memory_resource* result_resource) {
-  json_parser parser{text, options, result_resource};
+value_result parse_json_value(std::string_view text, json_options options,
+                              memory::memory_resource* scratch_resource) {
+  scratch_memory_scope scope{scratch_resource};
+  json_parser parser{text, options, scope.resource()};
   return parser.parse();
 }
 

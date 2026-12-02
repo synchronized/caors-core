@@ -5,9 +5,9 @@
 
 游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/plan_io.h)
 
-未传 Plan 的旧格式入口沿用原有反射调度，`to_value` 和 `parse_messagepack` 返回 `meta::variant`。[旧格式入口](../../include/caors/serialization/operations.h)
+未传 Plan 的格式入口沿用原有反射调度。`to_value`、`parse_json`、`parse_messagepack` 返回不可变的 `core::value`。[旧格式入口](../../include/caors/serialization/operations.h)
 
-静态 Codec 的 `make_value` 回调返回 `result<core::value>`。旧 `to_value` 在输出边界将可表示的标量、匿名记录、位置序列和映射转换为物理 DOM。使用 `codec_ops` 的宿主和插件需一起重编译。
+静态 Codec 的 `make_value` 回调返回 `result<core::value>`。`to_value` 直接返回采集的值。使用 `codec_ops` 的宿主和插件需一起重编译。
 
 ## 用冻结 Plan 读写普通配置
 
@@ -253,11 +253,11 @@ auto status = types.type<ticket>(ticket_id)
 - 提供 `serialization::schema_view` 查询序列化 schema；业务类型通过 `registration::type_<T>(name).serialization()` 完成跨模块注册。
 - 提供 `serialization::writer` 后端接口，让不同格式复用同一套字段遍历逻辑。
 - 提供 `serialization::reader` 后端接口，让不同格式复用同一套字段读入逻辑。
-- 提供 `variant` 中间对象树，方便工具、调试和多格式转换。
+- 提供 不可变的 `core::value`，方便工具、调试和多格式转换。
 - 提供 `serialization::text_writer` 和 `serialization::to_text()`，通过反射字段读取对象并输出调试用简单文本结构。
 - 提供 `serialization::json_writer`、`serialization::json_reader`、`to_json()`、`serialization::parse_json()` 和 `read_json_from()` JSON 便捷路径。
 - `serialization::json_writer` 写入内存字符串；宿主自行保存或发送编码结果。
-- 提供 `serialization::variant_reader` 和 `read_value_from()`，通过 DOM 中间对象写回基础反射字段。
+- 提供 `serialization::value_reader` 和 `read_value_from()`，通过 DOM 中间对象写回基础反射字段。
 - 提供 `serialization::context`，支持指定 meta 类型上下文、按 schema version 过滤字段、配置多态
   envelope 字段名、传递运行期资源、解析资源引用和收集资源依赖。
 - 提供第一版 schema 兼容策略，支持字段旧名 / 旧 id 读入、未知字段忽略、保留和严格拒绝。
@@ -287,7 +287,7 @@ auto status = types.type<ticket>(ticket_id)
 序列化模块的推荐类型名位于 `caors::serialization` 命名空间，例如
 `serialization::type_schema`、`serialization::field_options`、`serialization::field_schema`、`serialization::context`、
 `serialization::writer`、`serialization::reader`、`serialization::text_writer`、
-`serialization::json_writer`、`serialization::json_reader`、`serialization::variant_reader` 和
+`serialization::json_writer`、`serialization::json_reader`、`serialization::value_reader` 和
 `serialization::codec_traits<T>`。
 根命名空间只保留高频且语义明确的操作函数别名：`serialize()`、`deserialize()`、`to_value()`、
 `read_value_from()`、`to_json()` 和 `read_json_from()`。reader、writer、result 以及
@@ -305,7 +305,7 @@ auto status = types.type<ticket>(ticket_id)
   `serialization::json_writer`。
 - `caors/serialization/reader.h`：`serialization::reader`。
 - `caors/serialization/codec.h`：类型级 codec 扩展点，以及接入 `meta::capabilities` 的能力查询包装。
-- `caors/serialization/dom_reader.h`：从 `variant` DOM 读入的 reader 后端。
+- `caors/serialization/dom_reader.h`：从不可变值读入的 reader 后端。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
 - `caors/serialization/operations.h`：`serialize()`、`deserialize()`、`to_value()`、`to_json()`、
   `serialization::write_value_to()` 等调度入口。
@@ -340,13 +340,13 @@ buffer：
 | --- | --- | --- |
 | `serialize(object, writer)` | 写入任意 writer 后端 | 适合自定义格式后端 |
 | `deserialize(object, reader)` | 从任意 reader 后端读入 | 适合 DOM reader 或自定义 reader |
-| `to_value(object)` | 生成 `variant` DOM 中间值 | 根命名空间高频入口，方便工具、调试和多格式转换 |
-| `serialization::write_value_to(writer, value)` | 把 `variant` DOM 写入 writer | 不依赖 C++ 对象实例 |
+| `to_value(object)` | 采集不可变值 | 根命名空间高频入口，方便工具、调试和多格式转换 |
+| `serialization::write_value_to(writer, value)` | 把不可变值写入 writer | 不依赖 C++ 对象实例 |
 | `to_json(object)` | 输出 JSON 文本 | 根命名空间高频入口，支持 `json_options` 控制格式化 |
 | `serialization::to_text()` / `serialization::write_text_to()` | 输出调试用简单文本格式 | 模块入口，`_to` 版本复用调用方 buffer |
 | `serialization::write_json_to()` | 输出 JSON 到调用方字符串 | 适合复用字符串缓冲区 |
-| `serialization::parse_json()` | 解析 JSON 文本为 `variant` DOM | 支持 parser 侧 `json_options` |
-| `read_value_from(object, value)` | 从 `variant` DOM 读回对象 | 内部使用 `variant_reader` |
+| `serialization::parse_json()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json_options` |
+| `read_value_from(object, value)` | 从不可变值读回对象 | 内部使用 `value_reader` |
 | `read_json_from(object, text)` | 从 JSON 文本读回对象 | 默认使用 `json_reader` 直接按字段读入；开启未知字段保留或严格模式时先解析为 DOM |
 | `serialization::context` | 单次读写上下文 | 按职责使用分组字段配置 |
 | `context.type_context` | 本次读写使用的 meta 类型上下文 | 为空时使用 `meta::default_context()` |
@@ -405,13 +405,12 @@ caors::read_json_from(context, object, text);
 
 `context.resolvers.memory` 是 `serialization::operation_memory`，明确区分两种资源：
 
-- `result_resource`：用于返回字符串、byte buffer、`variant` DOM、构造后写入目标的拥有型值，以及需要
+- `result_resource`：用于返回字符串、byte buffer、构造后写入目标的拥有型值，以及需要
   跨出当前调用的错误路径数据；为空时由具体结果类型在分配边界解析当前默认资源。
 - `scratch_resource`：用于 reader/writer 帧、字段扫描、参数转换和格式解析暂存；为空时使用当前线程的
   `library_temporary_resource()`，公共同步入口会建立 scope 并在返回时回滚。
 
-结果不得引用 scratch。需要从 scratch 数据生成返回字符串、DOM 或对象时，核心实现会 materialize/copy
-到结果资源。显式传入的资源均由调用方拥有，并且必须覆盖对应结果或后端对象的生命周期。异步操作不得借用
+不可变值拥有字符串和复合载荷，可以在 scratch 释放后继续使用。原生对象和输出缓冲按各自的结果资源分配。显式传入的资源均由调用方拥有，并且必须覆盖对应结果或后端对象的生命周期。异步操作不得借用
 发起线程的默认 TLS scratch；应为 request/task 提供生命周期覆盖整个异步操作的独立资源。
 
 ### 运行期构造策略
@@ -454,7 +453,7 @@ nil `type_guid`。输出 envelope 默认包含：
 player instance{};
 actor& base = instance;
 
-caors::serialization::variant_result value = caors::to_value(base);
+caors::serialization::value_result value = caors::to_value(base);
 caors::serialization::serialization_text_result json = caors::to_json(base);
 ```
 
@@ -504,7 +503,7 @@ caors::serialization::serialization_text_result json = caors::to_json(context, b
 - 写出时通过 RTTI 查询真实动态类型，动态类型必须已经注册到当前序列化上下文使用的 meta registry。
 - 派生类必须通过 typed parent 注册，例如 `.parent<Base>()`，这样注册表同时保存继承关系和安全 upcast 回调。
 - 动态类型必须拥有稳定 `type_guid`，并完成 meta 字段和 serialization 注册。
-- 读入时通过 `reader` 的多态 envelope 接口访问载荷。`json_reader` 和 `variant_reader` 各自实现这一协议。自定义 reader 可通过重写 `is_polymorphic_envelope()`、`read_polymorphic_type_guid()`、
+- 读入时通过 `reader` 的多态 envelope 接口访问载荷。`json_reader` 和 `value_reader` 各自实现这一协议。自定义 reader 可通过重写 `is_polymorphic_envelope()`、`read_polymorphic_type_guid()`、
   `begin_polymorphic_value()` 和 `end_polymorphic_value()` 接入同一语义。
 
 示例：
@@ -748,11 +747,11 @@ caors::error status = caors::serialization::write_json_to(context, instance, out
 
 当前内置 reader：
 
-- `serialization::variant_reader`：从 `variant` 对象树读取字段，声明
-  `named_fields | numeric_fields | self_describing`。
+- `serialization::value_reader`：从 `core::value` 记录读取字段，声明
+  `named_fields | self_describing`。
 - `serialization::json_reader`：从 JSON 文本范围读取字段，声明
   `named_fields | ordered_fields | self_describing`；对象/数组只缓存成员或元素的文本范围，不构造
-  `variant` DOM。
+  不可变值。
 
 自定义 reader 需要读入多态对象时实现以下接口。读入过程中由同一个 reader 管理载荷位置和生命周期。
 
@@ -767,8 +766,7 @@ actor instance{};
 caors::error status = caors::read_value_from(instance, *value);
 ```
 
-字段查找优先使用非 0 的当前 `field_id`，再回退到 `legacy_field_id`、当前
-`serialized_name` / `field_name` 和 `legacy_serialized_name`。当前支持写入
+值读取器按当前写出名称和已登记的旧名称查找字段。当前支持写入
 `bool`、`char`、整数、浮点、`caors::string`、`std::string`、`guid`、`type_guid`、枚举、
 已注册反射/序列化元信息的值类型结构体字段、已适配的顺序/集合/关联容器字段、二元组字段、tuple-like 字段、裸指针和普通 wrapper
 字段，以及通过 resolver 解析的 `caors::objects::ptr<T>` 字段。
@@ -798,34 +796,7 @@ caors::error status = caors::read_value_from(instance, *value);
 路径中的 `member` 片段表示对象字段，`element` 表示数组元素，`dictionary_value` 表示字典条目的 value；
 弱引用、对象指针和未注册数据仍按各自边界处理，不隐式展开。
 
-字段重命名的第一版策略是给字段配置 `legacy_serialized_name` 或 `legacy_field_id`。读入时接受旧字段，
-写出时只输出当前字段名和当前字段 id。属性级通用 schema 默认值可通过
-`serialization::apply_config_defaults(config)` 显式恢复；显式序列化字段缺失时也会使用属性
-`default_value` 自动补齐。
-
-需要处理字段删除、复杂重命名或旧数据结构转换时，可以在 context 上挂 DOM 迁移函数：
-
-```cpp
-caors::serialization::schema_migration_ops migration{
-    [](const caors::serialization::schema_migration_request& request,
-       caors::variant& value,
-       void* user_data) -> caors::error {
-      // 根据 request.type / source_version / target_version 改写 value。
-      // request.path 指向当前正在迁移的对象路径；根对象为空。
-      return {};
-    }};
-
-caors::serialization::context context;
-context.config.schema.source_version = 1;
-context.config.fields.schema_version = 2;
-context.config.schema.migration = &migration;
-context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
-
-caors::read_value_from(context, object, value);
-```
-
-迁移函数只在 DOM 路径生效，并会按已注册 schema 的对象树递归调度：根对象先迁移，然后进入已知字段中的
-嵌套对象、容器元素和关联容器 mapped value。启用迁移回调或要求保留、拒绝未知字段时，JSON 读入会先解析为 DOM。仅配置缺失字段保留原值或应用默认值时，JSON reader 先校验整份输入，再直接恢复已出现的字段。
+普通 JSON 与 MessagePack 对象以字段名为键。配置 `legacy_serialized_name` 可读取历史名称。涉及字段删除或多步结构变化时，用源版本的 `data_schema` 解码为不可变值，再用相邻版本迁移规则升级数据和持久化路径。[历史配置迁移](#离线契约与格式往返)
 
 ### JSON
 
@@ -841,10 +812,13 @@ caors::error write_status = caors::serialization::write_json_to(instance, output
 
 ```
 
-JSON DOM 入口仍然通过 `parse_json()` 解析为 `variant`：
+用 `parse_json()` 取得不可变值。
 
 ```cpp
-caors::serialization::variant_result value = caors::serialization::parse_json(text);
+auto value = caors::serialization::parse_json(R"({"score":42})");
+if (value) {
+  const auto* score = value->find_field("score");
+}
 ```
 
 JSON 文本对象读入入口会使用 `serialization::json_reader` 直接按字段写回对象，不构造完整 DOM：
@@ -863,7 +837,7 @@ caors::error status = caors::read_json_from(instance, text);
 - `pretty` / `indent`：writer 输出换行和缩进。
 - `max_parse_depth`：parser 最大对象 / 数组嵌套深度，`0` 表示不限制。
 - `allow_trailing_commas`：是否允许对象和数组末尾多一个逗号。
-- `duplicate_key_policy`：对象重复 key 策略，可保留全部、保留第一项、保留最后一项或直接拒绝。
+- `duplicate_key_policy`：默认的 `keep_all` 在直接读取对象时按输入顺序匹配。显式调用 `parse_json()` 时，不可变记录要求字段名唯一，遇到重名会报错。可指定 `use_first` 或 `use_last` 选择保留的成员，或用 `reject` 在两个入口都拒绝重名。
 
 JSON 格式选项不属于 `serialization::context`。需要同时指定跨格式语义和 JSON 行为时，应显式把两者
 分别传给 JSON 便捷 API，或先使用选项构造 `json_reader` / `json_writer`，再调用通用
@@ -877,7 +851,7 @@ caors::serialization::json_writer writer{output, options};
 caors::serialize(context, object, writer);
 ```
 
-类型化 `json_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称、别名和重复键的过程不会将输入文本写入进程驻留池。构造通用 DOM 的 `parse_json` 与 `parse_messagepack` 当前仍沿用 Variant 的字段名表示。
+类型化 `json_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称、别名和重复键的过程不会将输入文本写入进程驻留池。`parse_json` 和 `parse_messagepack` 把记录字段名保存为拥有式字符串。
 
 ### MessagePack
 
@@ -896,7 +870,7 @@ if (bytes.succeeded()) {
 ```
 
 `messagepack_options` 是 parser 自己持有的格式层限制，不进入 `serialization::context`。当前支持
-null、bool、整数、float32/float64、字符串、数组和 map；写出浮点统一使用 float64。bin、extension 和
+null、bool、整数、float32/float64、字符串、数组和 map；普通格式写出浮点统一使用 float64。bin、extension 和
 timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
 
 MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲区；不提供文件或流接口。
@@ -905,17 +879,7 @@ MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲�
 限制嵌套深度、字符串字节数及单个 array/map 的元素数量，`0` 表示不限制。多字节整数和长度始终按
 MessagePack 规定的大端字节序处理。
 
-`encode_messagepack(value, result_resource)` 的返回 buffer 及 `parse_messagepack()` 返回的 DOM
-使用结果资源。解析游标借用输入字节。MessagePack 读入索引和 writer 容器帧使用调用方提供的 scratch 资源，缺省使用线程局部临时资源。结果与临时帧共用同一栈资源时，由调用方在结果寿命结束后回滚该栈。
-根值之后存在多余字节时，`parse_messagepack()` 返回 `invalid_argument`，在分配结果 DOM 前结束。
-
-带 `serialization::context` 的 JSON/DOM 便利入口同样使用
-`context.effective_scratch_resource()`：JSON reader 的字段、数组和字典扫描帧，JSON writer 的容器帧，
-以及 `variant_reader` 的遍历栈都在一次同步操作的 scratch scope 中分配。直接构造这些后端时，可以在
-构造函数最后一个参数显式传入 scratch 资源；此时调用方必须保证资源覆盖后端对象生命周期。输出字符串、
-DOM 和目标对象仍属于结果/调用方资源，不引用 scratch scope。
-
-带 `serialization::context` 的 MessagePack 在默认未知字段策略下，先校验完整输入并在 scratch 资源上建立索引，再按登记字段名或旧名读取。字符串借用输入直到本次读入结束，字段乱序和重复键保留旧格式的首次匹配语义。启用旧迁移回调或要求保留、拒绝未知字段时，仍先解析可变 DOM。两条路径均在格式校验通过后才写入目标。开始恢复后按字段提交，后续字段失败时已写入的字段保留新值。
+编码结果使用 `encode_messagepack` 指定的结果资源。解析器只在调用期间借用输入和 scratch 资源，返回的不可变值可在资源释放后继续读取。多余字节、截断和超限在写入原生对象之前报错。默认的 context 读入按原始输入首次匹配登记字段，要求保留或拒绝未知字段时先解析不可变记录。开始逐字段恢复后，后续字段失败时已写入的字段保留新值。
 
 ### object pointers
 
@@ -1000,7 +964,7 @@ codec 和 meta 类型系统的边界：
 - 序列化公开 API 使用 `meta::type` 查询 C++ 值本身的基础能力，例如布局、构造、销毁、枚举、容器和
   wrapper 访问。
 - `serialization::codec_ops` 描述序列化专用能力，例如写入 writer、从 reader 读回和构造
-  `variant` 中间值。它作为 serialization 模块静态能力接入 `meta::type` 能力查询链路，并通过
+  `core::value` 中间值。它作为 serialization 模块静态能力接入 `meta::type` 能力查询链路，并通过
   `serialization::codec_capability` facade 对外查询。
 - `codec_ops::requirement` 描述执行读入前必须由 `serialization::context` 提供的外部条件。
   `none` 不需要附加服务；`borrowed_storage` 需要稳定的借用存储；
@@ -1075,7 +1039,7 @@ codec 和 meta 类型系统的边界：
 ### 配置校验 schema
 
 `serialization/config_validation.h` 提供基于属性约束注解的配置校验。推荐流程是先把
-`variant` / JSON 反序列化成明确的配置结构体，再调用 `serialization::validate_config(config)`：
+不可变值或 JSON 反序列化成明确的配置结构体，再调用 `serialization::validate_config(config)`：
 
 ```cpp
 struct texture_config {
@@ -1137,7 +1101,7 @@ struct sequence_traits<my_sequence<T>> {
 ```
 
 当前 text/json writer 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
-DOM reader 同时接受 `variant::dictionary` 和 pair 数组形态。为具体类型登记 `serialization::positional_codec()` 后，旧读写器将 `std::pair<T, U>` 字段写成
+DOM reader 同时接受 `core::value` 映射 和 pair 数组形态。为具体类型登记 `serialization::positional_codec()` 后，旧读写器将 `std::pair<T, U>` 字段写成
 `[first, second]`，读入时数组长度必须等于 2，长度不匹配会返回失败。
 同一 codec 将 `std::tuple<Ts...>` 字段写成 `[v0, v1, ...]`，读入时数组长度必须等于 tuple 元素数量。
 字段和容器元素都使用当前序列化上下文的注册表。需要沿用历史数组格式时，在对应类型首次注册时选择该 codec。省略登记会返回 `serialization::errc::unsupported`。例如：
@@ -1301,74 +1265,21 @@ template <> struct codec_traits<custom_value> {
   `serialization::errc::invalid_type`。处于无值状态的 variant 当前返回不支持。
 - 直接值字段仍按字段声明静态类型处理；运行期动态类型记录发生在 `meta::object`
   声明类型和真实类型不一致时，以及拥有型智能指针 wrapper envelope 上。
-- JSON 文本 reader 已支持按字段直接读入；当启用 schema migration、缺失字段宽松策略、未知字段保留或严格拒绝时会先走
-  DOM parser，以便检查、跳过或改写完整对象成员。二进制格式、跨对象迁移调度
-  和未知字段按对象树位置保留尚未实现。
 
-### caors::variant
+### 读取不可变值
 
-`caors::variant` 是序列化 DOM 中间对象。它保存的是已经脱离 C++ 精确类型的运行期数据，可以保存：
-
-- `null`
-- `bool`
-- 有符号整数
-- 无符号整数
-- 浮点数
-- 字符串
-- 数组
-- 字典
-- 对象
-
-字典条目由 `variant_entry` 表示，key 和 value 都是 `variant`：
+`serialization::parse_json`、`serialization::parse_messagepack` 和 `serialization::to_value` 返回 `result<core::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
 
 ```cpp
-struct variant_entry {
-  caors::variant key;
-  caors::variant value;
-};
+auto root = caors::serialization::parse_json(R"({"score":80})");
+if (root) {
+  if (const auto* field = root->find_field("score")) {
+    const auto* score = field->content.get_if<std::uint64_t>();
+  }
+}
 ```
 
-对象成员由 `variant_member` 表示，保留输出字段名、稳定字段 id 和字段值：
-
-```cpp
-struct variant_member {
-  caors::string_name name;
-  std::uint32_t field_id;
-  caors::variant value;
-};
-```
-
-可以从已注册反射和序列化元信息的对象构造中间树：
-
-```cpp
-caors::serialization::variant_result value = caors::to_value(instance);
-```
-
-也可以把中间树写入任意 writer：
-
-```cpp
-caors::serialization::text_writer writer;
-caors::serialization::write_value_to(writer, *value);
-```
-
-DOM 是可选路径，适合工具、编辑器、测试对比和格式转换。性能敏感路径仍可直接使用
-`serialize(instance, writer)`，避免构造整棵中间树。
-
-`variant` 提供 `is_*()` 和 `try_as_*()` 安全访问器，避免在类型不匹配时误读默认存储字段。
-数组、字典和对象可以通过 `push_back()`、`add_entry()`、`add_member()`、`find_member(name)`
-和 `find_member(field_id)` 做基础修改和查询。只需要成员值时，优先使用
-`find_member_variant(name)` / `find_member_variant(field_id)`，避免调用方手动解开
-`variant_member::value`。
-
-运行期 C++ 值可以显式转换为 `variant`：
-
-```cpp
-caors::serialization::variant_result value = caors::serialization::to_variant(caors::any::from(42));
-```
-
-`serialization::to_variant(any)` 不要求基础标量或字符串预先注册到 meta；它会先查询 serialization codec，
-再回退到内置标量和字符串转换。`serialization::to_variant(any_ref)`
-会先尝试复制引用指向的对象；不可拷贝引用会返回 `serialization::errc::unsupported`。
+缺省配置下，解析为不可变记录遇到重复名称会报错。JSON 调用方可显式选择 `use_first` 或 `use_last`。MessagePack 解析为映射时检查键类型和重复键。直接按类型读取普通存档仍可按登记字段名及别名查找。需要保留类型 GUID、序列身份或分支标记时使用自描述格式。[离线契约与格式往返](#离线契约与格式往返)
 
 ### 高级用法：序列化 schema 注册
 
@@ -1461,24 +1372,24 @@ caors::string text = *result;
 - `serialization::find_schema()` / `serialization::contains()`：基于 `meta::type` 查询是否挂载了序列化 schema。
 - `serialization::size(meta::context&)`：统计指定类型上下文中已注册序列化 schema 的数量；无参数版本使用默认类型上下文。
 - `serialization::text_writer`：简单文本格式后端。
-- `variant`：序列化 DOM 中间对象。
-- `serialization::to_variant()`：把运行期 `any` / `any_ref` 转换为 `variant`。
-- `serialization::variant_reader`：从 DOM 中间对象读入字段的后端。
+- `core::value` 是序列化使用的不可变数据树。
+- `serialization::to_value()`：把运行期 `any` / `any_ref` 转换为 `core::value`。
+- `serialization::value_reader`：从 DOM 中间对象读入字段的后端。
 - `serialization::json_reader`：从 JSON 文本范围直接读入字段的后端。
 - `serialization::messagepack_writer`：把通用 writer 事件编码到拥有式字节缓冲或输出流。
 - `serialization::encode_messagepack()` / `serialization::parse_messagepack()`：MessagePack DOM
-  编解码入口，支持 byte span、输入流、结果资源和 scratch 资源。
+  编解码入口，从 byte span 解析；写出字节与读入暂存可指定资源。
 - `serialization::to_messagepack()` / `serialization::read_messagepack_from()`：MessagePack typed
   便捷入口。
-- `variant_member`：对象成员，保存字段名、字段 id 和字段值。
-- `variant_entry`：字典条目，保存 key 和 value。
+- `core::record_field` 保存字段名和不可变值。
+- `core::map_entry` 保存映射键和不可变值。
 - `serialize()`：通过指定 writer 后端序列化对象。
 - `deserialize()`：通过指定 reader 后端反序列化对象。
 - `to_value()`：通过反射和序列化元信息构造中间对象树。
 - `serialization::write_text_to()` / `serialization::write_json_to()`：把对象写入调用方提供的 `caors::string` buffer 或输出流。
 - `serialization::write_value_to()`：把中间对象树写入指定 writer。
 - `serialization_text_result`：`caors::result<caors::string>` 文本序列化结果。
-- `variant_result`：`caors::result<variant>` 中间值构造结果。
+- `value_result`：`caors::result<core::value>` 中间值构造结果。
 - `serialization::to_text()`：基于反射字段的简单文本序列化。
 - 基础标量和字符串字段输出。
 - 字段别名和跳过配置。
@@ -1490,7 +1401,7 @@ caors::string text = *result;
 - 运行期 `object_id` resolver 和持久 `object_guid` resolver。
 - 基于稳定 `type_guid` 的 `meta::object` 运行期真实类型序列化。
 - 基于稳定 `type_guid`、RTTI、typed parent upcast 和可选 factory 的普通类拥有型智能指针多态序列化。
-- `variant` 安全访问器、数组/字典/对象辅助修改和成员查询。
+- 不可变记录按字段名称查询，序列按位置读取。
 - 通过统一 registration builder 一次性注册 meta 字段和序列化 schema。
 
 ## 相关入口

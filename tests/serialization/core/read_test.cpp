@@ -3,6 +3,8 @@
 
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
+#include "immutable_value_test_support.h"
+
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
@@ -138,37 +140,6 @@ void require_schema_partial_actor_metadata() {
                                      .commit()));
 }
 
-[[nodiscard]] caors::error
-migrate_schema_policy_actor(const caors::serialization::schema_migration_request& request,
-                            caors::variant& value, void*) {
-  if (request.source_version != 1 || request.target_version != 2) {
-    return {caors::serialization::errc::unsupported};
-  }
-
-  caors::variant::object_type* members = value.try_mutable_object();
-  if (members == nullptr) {
-    return {};
-  }
-
-  const caors::variant* legacy_score =
-      value.find_member_variant(caors::string_name{"legacy_score"});
-  if (legacy_score != nullptr &&
-      value.find_member_variant(caors::string_name{"score"}) == nullptr) {
-    members->push_back(caors::meta::variant_member{
-        caors::string_name{"score"},
-        7,
-        *legacy_score,
-    });
-  }
-
-  members->erase(std::remove_if(members->begin(), members->end(),
-                                [](const caors::meta::variant_member& member) {
-                                  return member.name == caors::string_name{"legacy_score"} ||
-                                         member.name == caors::string_name{"removed"};
-                                }),
-                 members->end());
-  return {};
-}
 
 } // namespace
 
@@ -176,14 +147,14 @@ TEST_CASE("serialization - parses json and deserializes reflected struct fields"
           "[serialization]") {
   require_reader_actor_metadata();
 
-  const caors::serialization::variant_result parsed = caors::serialization::parse_json(
+  const caors::serialization::value_result parsed = caors::serialization::parse_json(
       R"({"id":7,"health":95.5,"active":true,"name":"Ada\nLovelace"})");
   REQUIRE(parsed.succeeded());
-  REQUIRE(parsed->is_object());
-  const caors::meta::variant_member* name = parsed->find_member(caors::string_name{"name"});
+  REQUIRE(parsed->as_record());
+  const caors::core::record_field* name = parsed->find_field("name");
   REQUIRE(name != nullptr);
-  REQUIRE(name->value.is_string());
-  CHECK(name->value.as_string() == "Ada\nLovelace");
+  REQUIRE(name->content.as_string());
+  CHECK(*name->content.as_string() == "Ada\nLovelace");
 
   reader_actor actor{};
   const caors::error result =
@@ -211,22 +182,21 @@ TEST_CASE("serialization - json reader deserializes unordered fields directly", 
   CHECK(actor.name == "Ada");
 }
 
-TEST_CASE("serialization - json DOM retains its result resource in nested values",
-          "[serialization]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
+  caors::core::value stored;
   {
-    const auto parsed = caors::serialization::parse_json(R"({"items":["Alice"]})", {}, &tracking);
-    REQUIRE(parsed.succeeded());
-    CHECK(parsed->resource() == &tracking);
-    const auto* items = parsed->find_member_variant(caors::string_name{"items"});
-    REQUIRE(items != nullptr);
-    CHECK(items->resource() == &tracking);
-    REQUIRE(items->as_array().size() == 1);
-    CHECK(items->as_array().front().resource() == &tracking);
-    CHECK(items->as_array().front().as_string() == "Alice");
-    CHECK(tracking.statistics().bytes_in_use > 0);
+    caors::stack_resource scratch{256};
+    auto parsed = caors::serialization::parse_json(R"({"items":["Alice"]})", {}, &scratch);
+    REQUIRE(parsed);
+    stored = std::move(*parsed);
   }
-  CHECK(tracking.statistics().bytes_in_use == 0);
+  const auto* items = stored.find_field("items");
+  REQUIRE(items);
+  REQUIRE(items->content.as_sequence());
+  const auto& elements = items->content.as_sequence()->elements;
+  REQUIRE(elements.size() == 1);
+  REQUIRE(elements.front().content.as_string());
+  CHECK(*elements.front().content.as_string() == "Alice");
 }
 
 TEST_CASE("serialization - schema json reader releases partial DOM on the context resource",
@@ -242,7 +212,7 @@ TEST_CASE("serialization - schema json reader releases partial DOM on the contex
 
   REQUIRE(result == caors::serialization::errc::invalid_argument);
   CHECK(actor.id == 7);
-  CHECK(tracking.statistics().allocation_count > 0);
+  CHECK(tracking.statistics().allocation_count == 0);
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
@@ -292,7 +262,7 @@ TEST_CASE("serialization - rejects invalid char and enum values", "[serializatio
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - rejects invalid json", "[serialization]") {
-  const caors::serialization::variant_result parsed =
+  const caors::serialization::value_result parsed =
       caors::serialization::parse_json(R"({"id":1,})");
 
   CHECK(parsed.failed());
@@ -304,25 +274,24 @@ TEST_CASE("serialization - json parser applies parser side options", "[serializa
   caors::serialization::json_options options{};
 
   options.allow_trailing_commas = true;
-  caors::serialization::variant_result trailing =
+  caors::serialization::value_result trailing =
       caors::serialization::parse_json(R"({"id":1,})", options);
   REQUIRE(trailing.succeeded());
-  REQUIRE(trailing->is_object());
-  CHECK(trailing->as_object().size() == 1U);
+  REQUIRE(trailing->as_record());
+  CHECK(trailing->as_record()->fields.size() == 1U);
 
   options = {};
   options.max_parse_depth = 1;
-  caors::serialization::variant_result shallow =
-      caors::serialization::parse_json(R"([1])", options);
+  caors::serialization::value_result shallow = caors::serialization::parse_json(R"([1])", options);
   REQUIRE(shallow.succeeded());
-  caors::serialization::variant_result too_deep =
+  caors::serialization::value_result too_deep =
       caors::serialization::parse_json(R"([[1]])", options);
   REQUIRE(too_deep.failed());
   CHECK(too_deep.error() == caors::serialization::errc::recursion_limit);
 
   options = {};
   options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::reject;
-  caors::serialization::variant_result duplicate =
+  caors::serialization::value_result duplicate =
       caors::serialization::parse_json(R"({"id":1,"id":2})", options);
   REQUIRE(duplicate.failed());
   CHECK(duplicate.error() == caors::serialization::errc::duplicate_name);
@@ -330,10 +299,10 @@ TEST_CASE("serialization - json parser applies parser side options", "[serializa
   options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::use_last;
   duplicate = caors::serialization::parse_json(R"({"id":1,"id":2})", options);
   REQUIRE(duplicate.succeeded());
-  const caors::variant* id = duplicate->find_member_variant(caors::string_name{"id"});
+  const caors::core::value* id = test_field_value(*duplicate, "id");
   REQUIRE(id != nullptr);
-  REQUIRE(id->try_as_u64() != nullptr);
-  CHECK(*id->try_as_u64() == 2U);
+  REQUIRE(id->get_if<std::uint64_t>() != nullptr);
+  CHECK(*id->get_if<std::uint64_t>() == 2U);
 }
 
 TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[serialization]") {
@@ -341,12 +310,12 @@ TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[ser
   const auto negative = parse_json("-9223372036854775808").value();
   const auto positive = parse_json("18446744073709551615").value();
   const auto exponent = parse_json("-12.5E-1").value();
-  REQUIRE(negative.try_as_i64());
-  REQUIRE(positive.try_as_u64());
-  REQUIRE(exponent.try_as_f64());
-  CHECK(*negative.try_as_i64() == (std::numeric_limits<std::int64_t>::min)());
-  CHECK(*positive.try_as_u64() == (std::numeric_limits<std::uint64_t>::max)());
-  CHECK(*exponent.try_as_f64() == -1.25);
+  REQUIRE(negative.get_if<std::int64_t>());
+  REQUIRE(positive.get_if<std::uint64_t>());
+  REQUIRE(exponent.get_if<double>());
+  CHECK(*negative.get_if<std::int64_t>() == (std::numeric_limits<std::int64_t>::min)());
+  CHECK(*positive.get_if<std::uint64_t>() == (std::numeric_limits<std::uint64_t>::max)());
+  CHECK(*exponent.get_if<double>() == -1.25);
   for (auto text : {"01", "-.5", "1.", "1e+", "1e999", "18446744073709551616",
                     "-9223372036854775809"}) {
     CAPTURE(text);
@@ -357,22 +326,22 @@ TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[ser
 }
 
 TEST_CASE("serialization - json parser decodes unicode escapes as utf8", "[serialization]") {
-  const caors::serialization::variant_result parsed =
+  const caors::serialization::value_result parsed =
       caors::serialization::parse_json(R"({"text":"caf\u00e9 \ud83d\ude00"})");
   REQUIRE(parsed.succeeded());
-  const caors::variant* text = parsed->find_member_variant(caors::string_name{"text"});
+  const caors::core::value* text = test_field_value(*parsed, "text");
   REQUIRE(text != nullptr);
-  REQUIRE(text->try_as_string() != nullptr);
-  CHECK(*text->try_as_string() == "caf"
-                                  "\xC3"
-                                  "\xA9"
-                                  " "
-                                  "\xF0"
-                                  "\x9F"
-                                  "\x98"
-                                  "\x80");
+  REQUIRE(text->as_string() != nullptr);
+  CHECK(*text->as_string() == "caf"
+                              "\xC3"
+                              "\xA9"
+                              " "
+                              "\xF0"
+                              "\x9F"
+                              "\x98"
+                              "\x80");
 
-  const caors::serialization::variant_result invalid =
+  const caors::serialization::value_result invalid =
       caors::serialization::parse_json(R"({"text":"\ud83d"})");
   REQUIRE(invalid.failed());
   CHECK(invalid.error() == caors::serialization::errc::invalid_argument);
@@ -417,21 +386,21 @@ TEST_CASE("serialization - roundtrips char and enum fields", "[serialization]") 
   REQUIRE(text.succeeded());
   CHECK(*text == R"({"code":"A","color":2,"state":2})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
 
-  const caors::meta::variant_member* code = value->find_member(caors::string_name{"code"});
-  const caors::meta::variant_member* color = value->find_member(caors::string_name{"color"});
-  const caors::meta::variant_member* state = value->find_member(caors::string_name{"state"});
+  const caors::core::record_field* code = value->find_field("code");
+  const caors::core::record_field* color = value->find_field("color");
+  const caors::core::record_field* state = value->find_field("state");
   REQUIRE(code != nullptr);
   REQUIRE(color != nullptr);
   REQUIRE(state != nullptr);
-  REQUIRE(code->value.try_as_string() != nullptr);
-  REQUIRE(color->value.try_as_u64() != nullptr);
-  REQUIRE(state->value.try_as_i64() != nullptr);
-  CHECK(code->value.as_string() == "A");
-  CHECK(color->value.as_u64() == 2U);
-  CHECK(state->value.as_i64() == 2);
+  REQUIRE(code->content.as_string() != nullptr);
+  REQUIRE(color->content.get_if<std::uint64_t>() != nullptr);
+  REQUIRE(state->content.get_if<std::int64_t>() != nullptr);
+  CHECK(*code->content.as_string() == "A");
+  CHECK(*color->content.get_if<std::uint64_t>() == 2U);
+  CHECK(*state->content.get_if<std::int64_t>() == 2);
 
   scalar_actor decoded{};
   const caors::error result =
@@ -442,7 +411,7 @@ TEST_CASE("serialization - roundtrips char and enum fields", "[serialization]") 
   CHECK(decoded.state == scalar_state::disabled);
 }
 
-// 原测试文件：serialization_read_variant_reader_deserializes_reflected_struct_fields_test.cpp
+// 原测试文件：serialization_read_value_reader_deserializes_reflected_struct_fields_test.cpp
 
 #include "serialization_test_support.h"
 
@@ -452,31 +421,27 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
           "[serialization]") {
   require_reader_actor_metadata();
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{7}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{7}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"health"},
-      0,
-      caors::variant::from(95.5),
+  members.push_back(caors::core::record_field{
+      "health",
+      caors::core::value(95.5),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"active"},
-      0,
-      caors::variant::from(true),
+  members.push_back(caors::core::record_field{
+      "active",
+      caors::core::value(true),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"name"},
-      0,
-      caors::variant::from(std::string_view{"Ada"}),
+  members.push_back(caors::core::record_field{
+      "name",
+      caors::core::value(std::string_view{"Ada"}),
   });
 
   reader_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
@@ -530,21 +495,19 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   REQUIRE(text_v3.succeeded());
   CHECK(*text_v3 == R"({"id":1,"current":20,"future":30})");
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{2}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{2}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"current"},
-      0,
-      caors::variant::from(std::int64_t{22}),
+  members.push_back(caors::core::record_field{
+      "current",
+      caors::core::value(std::int64_t{22}),
   });
 
   versioned_actor deserialized{};
-  const caors::error result =
-      caors::read_value_from(context_v2, deserialized, caors::variant::object(std::move(members)));
+  const caors::error result = caors::read_value_from(
+      context_v2, deserialized, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   CHECK(deserialized.id == 2);
@@ -552,31 +515,27 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   CHECK(deserialized.current == 22);
   CHECK(deserialized.future == 0);
 
-  caors::variant::object_type extra_members;
-  extra_members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{3}),
+  caors::vector<caors::core::record_field> extra_members;
+  extra_members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{3}),
   });
-  extra_members.push_back(caors::meta::variant_member{
-      caors::string_name{"legacy"},
-      0,
-      caors::variant::from(std::int64_t{33}),
+  extra_members.push_back(caors::core::record_field{
+      "legacy",
+      caors::core::value(std::int64_t{33}),
   });
-  extra_members.push_back(caors::meta::variant_member{
-      caors::string_name{"current"},
-      0,
-      caors::variant::from(std::int64_t{44}),
+  extra_members.push_back(caors::core::record_field{
+      "current",
+      caors::core::value(std::int64_t{44}),
   });
-  extra_members.push_back(caors::meta::variant_member{
-      caors::string_name{"future"},
-      0,
-      caors::variant::from(std::int64_t{55}),
+  extra_members.push_back(caors::core::record_field{
+      "future",
+      caors::core::value(std::int64_t{55}),
   });
 
   versioned_actor filtered{0, 10, 0, 30};
   const caors::error filtered_result = caors::read_value_from(
-      context_v2, filtered, caors::variant::object(std::move(extra_members)));
+      context_v2, filtered, caors::core::value::record({}, extra_members).value());
 
   REQUIRE(filtered_result.succeeded());
   CHECK(filtered.id == 3);
@@ -584,28 +543,27 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   CHECK(filtered.current == 44);
   CHECK(filtered.future == 30);
 
-  caors::variant::object_type missing_required_members;
-  missing_required_members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{4}),
+  caors::vector<caors::core::record_field> missing_required_members;
+  missing_required_members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{4}),
   });
-  missing_required_members.push_back(caors::meta::variant_member{
-      caors::string_name{"current"},
-      0,
-      caors::variant::from(std::int64_t{55}),
+  missing_required_members.push_back(caors::core::record_field{
+      "current",
+      caors::core::value(std::int64_t{55}),
   });
 
   versioned_actor missing_required{};
-  const caors::error missing_required_result = caors::read_value_from(
-      context_v3, missing_required, caors::variant::object(std::move(missing_required_members)));
+  const caors::error missing_required_result =
+      caors::read_value_from(context_v3, missing_required,
+                             caors::core::value::record({}, missing_required_members).value());
 
   CHECK(missing_required_result.failed());
   CHECK(missing_required_result.code().category() == caors::serialization::error_category());
   CHECK(missing_required_result == caors::serialization::errc::not_found);
 }
 
-// 原测试文件：serialization_reader_variant_reader_applies_required_optional_and_skipped_policies_test.cpp
+// 原测试文件：serialization_reader_value_reader_applies_required_optional_and_skipped_policies_test.cpp
 
 #include "serialization_test_support.h"
 
@@ -631,26 +589,23 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
                                      .fields({id, optional, required, skipped})
                                      .commit()));
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{1}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{1}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"required"},
-      0,
-      caors::variant::from(std::int64_t{3}),
+  members.push_back(caors::core::record_field{
+      "required",
+      caors::core::value(std::int64_t{3}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"skipped"},
-      0,
-      caors::variant::from(std::int64_t{4}),
+  members.push_back(caors::core::record_field{
+      "skipped",
+      caors::core::value(std::int64_t{4}),
   });
 
   reader_field_policy_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 1);
@@ -659,7 +614,7 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
   CHECK(actor.skipped == 40);
 }
 
-// 原测试文件：serialization_reader_variant_reader_ignores_unknown_object_members_test.cpp
+// 原测试文件：serialization_reader_value_reader_ignores_unknown_object_members_test.cpp
 
 #include "serialization_test_support.h"
 
@@ -674,77 +629,49 @@ TEST_CASE("serialization - variant reader ignores unknown object members", "[ser
                                      .field("id")
                                      .commit()));
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{7}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{7}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"extra"},
-      0,
-      caors::variant::from(std::int64_t{99}),
+  members.push_back(caors::core::record_field{
+      "extra",
+      caors::core::value(std::int64_t{99}),
   });
 
   reader_unknown_field_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
 }
 
-// 原测试文件：serialization_reader_variant_reader_matches_fields_by_stable_field_id_test.cpp
+// 原测试文件：serialization_reader_value_reader_matches_fields_by_stable_field_id_test.cpp
 
 #include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
 
-TEST_CASE("serialization - variant reader matches fields by stable field id", "[serialization]") {
-  REQUIRE(registration_result_ok(caors::registration::type_<reader_field_id_actor>(
-                                     "caors.test.serialization.reader_field_id_actor")
-                                     .meta()
-                                     .property("id", &reader_field_id_actor::id)
-                                     .serialization()
-                                     .field("id", "actor_id", false, 7)
-                                     .commit()));
-
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"legacy_id"},
-      7,
-      caors::variant::from(std::int64_t{42}),
-  });
-
-  reader_field_id_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.id == 42);
-}
 
 TEST_CASE("serialization - schema policies support legacy fields and unknown members",
           "[serialization]") {
   require_schema_policy_actor_metadata();
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      1,
-      caors::variant::from(std::int64_t{7}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{7}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"points"},
-      3,
-      caors::variant::from(std::int64_t{99}),
+  members.push_back(caors::core::record_field{
+      "points",
+      caors::core::value(std::int64_t{99}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"extra"},
-      0,
-      caors::variant::from(std::int64_t{123}),
+  members.push_back(caors::core::record_field{
+      "extra",
+      caors::core::value(std::int64_t{123}),
   });
-  const caors::variant value = caors::variant::object(std::move(members));
+  const caors::core::value value = caors::core::value::record({}, members).value();
 
   schema_policy_actor ignored{};
   REQUIRE(caors::read_value_from(ignored, value).succeeded());
@@ -760,7 +687,7 @@ TEST_CASE("serialization - schema policies support legacy fields and unknown mem
   CHECK(rejected_status == caors::serialization::errc::invalid_field);
 
   schema_policy_actor preserved{};
-  caors::variant::object_type preserved_unknown_fields;
+  caors::vector<caors::core::record_field> preserved_unknown_fields;
   caors::serialization::context preserve_context{};
   preserve_context.config.schema.unknown_fields =
       caors::serialization::unknown_field_policy::preserve;
@@ -780,48 +707,41 @@ TEST_CASE("serialization - schema unknown field preservation records nested path
   caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
   caors::stack_resource temporary{64, &temporary_tracking};
 
-  caors::variant::object_type child_members;
-  child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      1,
-      caors::variant::from(std::int64_t{2}),
+  caors::vector<caors::core::record_field> child_members;
+  child_members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{2}),
   });
-  child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"extra_child"},
-      0,
-      caors::variant::from(std::int64_t{20}),
+  child_members.push_back(caors::core::record_field{
+      "extra_child",
+      caors::core::value(std::int64_t{20}),
   });
 
-  caors::variant::object_type array_child_members;
-  array_child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      1,
-      caors::variant::from(std::int64_t{3}),
+  caors::vector<caors::core::record_field> array_child_members;
+  array_child_members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{3}),
   });
-  array_child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"extra_array"},
-      0,
-      caors::variant::from(std::int64_t{30}),
+  array_child_members.push_back(caors::core::record_field{
+      "extra_array",
+      caors::core::value(std::int64_t{30}),
   });
 
-  caors::variant::array_type children;
-  children.push_back(caors::variant::object(std::move(array_child_members)));
+  caors::vector<caors::core::sequence_element> children;
+  children.push_back({{}, caors::core::value::record({}, array_child_members).value()});
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{1}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{1}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"child"},
-      0,
-      caors::variant::object(std::move(child_members)),
+  members.push_back(caors::core::record_field{
+      "child",
+      caors::core::value::record({}, child_members).value(),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"children"},
-      0,
-      caors::variant::array(std::move(children)),
+  members.push_back(caors::core::record_field{
+      "children",
+      caors::core::value::sequence(caors::core::sequence_mode::positional, children).value(),
   });
 
   schema_policy_parent actor{};
@@ -832,7 +752,7 @@ TEST_CASE("serialization - schema unknown field preservation records nested path
   context.resolvers.memory.scratch_resource = &temporary;
   context.state.schema.preserved_unknown_field_entries = &preserved_entries;
 
-  REQUIRE(caors::read_value_from(context, actor, caors::variant::object(std::move(members)))
+  REQUIRE(caors::read_value_from(context, actor, caors::core::value::record({}, members).value())
               .succeeded());
 
   CHECK(actor.id == 1);
@@ -869,23 +789,20 @@ TEST_CASE("serialization - schema unknown field rejection checks nested objects"
           "[serialization]") {
   require_schema_policy_parent_metadata();
 
-  caors::variant::object_type child_members;
-  child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"extra_child"},
-      0,
-      caors::variant::from(std::int64_t{20}),
+  caors::vector<caors::core::record_field> child_members;
+  child_members.push_back(caors::core::record_field{
+      "extra_child",
+      caors::core::value(std::int64_t{20}),
   });
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{1}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::int64_t{1}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"child"},
-      0,
-      caors::variant::object(std::move(child_members)),
+  members.push_back(caors::core::record_field{
+      "child",
+      caors::core::value::record({}, child_members).value(),
   });
 
   schema_policy_parent actor{};
@@ -893,7 +810,7 @@ TEST_CASE("serialization - schema unknown field rejection checks nested objects"
   context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
 
   const caors::error result =
-      caors::read_value_from(context, actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(context, actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -909,6 +826,14 @@ TEST_CASE("serialization - json reader accepts legacy field names", "[serializat
   REQUIRE(result.succeeded());
   CHECK(actor.id == 8);
   CHECK(actor.score == 64);
+
+  // 历史文件的普通 map 使用字段旧名，且与本次登记的字段顺序不同。
+  const std::array<std::uint8_t, 13> bytes{0x82, 0xa6, 'p',  'o', 'i', 'n', 't',
+                                           's',  64,   0xa2, 'i', 'd', 8};
+  schema_policy_actor from_file{};
+  REQUIRE(caors::read_messagepack_from(from_file, std::as_bytes(std::span{bytes})).succeeded());
+  CHECK(from_file.id == actor.id);
+  CHECK(from_file.score == actor.score);
 }
 
 TEST_CASE("serialization - explicit schema applies property defaults for missing fields",
@@ -916,104 +841,15 @@ TEST_CASE("serialization - explicit schema applies property defaults for missing
   require_schema_default_actor_metadata();
 
   schema_default_actor actor{};
-  const caors::error result = caors::read_value_from(actor, caors::variant::object({}));
+  const caors::error result =
+      caors::read_value_from(actor, caors::core::value::record({}, {}).value());
 
   REQUIRE(result.succeeded());
   CHECK(actor.format == "json");
   CHECK(actor.priority == 5);
 }
 
-TEST_CASE("serialization - schema migration can rewrite DOM before strict unknown checks",
-          "[serialization]") {
-  require_schema_policy_actor_metadata();
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      1,
-      caors::variant::from(std::int64_t{9}),
-  });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"legacy_score"},
-      0,
-      caors::variant::from(std::int64_t{77}),
-  });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"removed"},
-      0,
-      caors::variant::from(std::int64_t{123}),
-  });
-
-  caors::serialization::schema_migration_ops migration{&migrate_schema_policy_actor};
-  caors::serialization::context context{};
-  context.config.fields.schema_version = 2;
-  context.config.schema.source_version = 1;
-  context.config.schema.migration = &migration;
-  context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
-
-  schema_policy_actor actor{};
-  const caors::error result =
-      caors::read_value_from(context, actor, caors::variant::object(std::move(members)));
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.id == 9);
-  CHECK(actor.score == 77);
-}
-
-TEST_CASE("serialization - schema migration is dispatched for nested object values",
-          "[serialization]") {
-  require_schema_policy_parent_metadata();
-
-  caors::variant::object_type child_members;
-  child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      1,
-      caors::variant::from(std::int64_t{2}),
-  });
-  child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"legacy_score"},
-      0,
-      caors::variant::from(std::int64_t{88}),
-  });
-  child_members.push_back(caors::meta::variant_member{
-      caors::string_name{"removed"},
-      0,
-      caors::variant::from(std::int64_t{123}),
-  });
-
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::int64_t{1}),
-  });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"child"},
-      0,
-      caors::variant::object(std::move(child_members)),
-  });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"children"},
-      0,
-      caors::variant::array({}),
-  });
-
-  caors::serialization::schema_migration_ops migration{&migrate_schema_policy_actor};
-  caors::serialization::context context{};
-  context.config.fields.schema_version = 2;
-  context.config.schema.source_version = 1;
-  context.config.schema.migration = &migration;
-  context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
-
-  schema_policy_parent actor{};
-  const caors::error result =
-      caors::read_value_from(context, actor, caors::variant::object(std::move(members)));
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.id == 1);
-  CHECK(actor.child.id == 2);
-  CHECK(actor.child.score == 88);
-}
 
 TEST_CASE("serialization - json text can keep existing values for missing auto schema fields",
           "[serialization]") {
@@ -1056,7 +892,7 @@ TEST_CASE("缺字段策略先校验未知子树再覆盖 JSON 配置", "[seriali
   CHECK(result_resource.statistics().allocation_count == 0);
 }
 
-// 原测试文件：serialization_reader_variant_reader_reports_missing_fields_test.cpp
+// 原测试文件：serialization_reader_value_reader_reports_missing_fields_test.cpp
 
 #include "serialization_test_support.h"
 
@@ -1071,14 +907,15 @@ TEST_CASE("serialization - variant reader reports missing fields", "[serializati
                                      .commit()));
 
   reader_missing_field_actor actor{};
-  const caors::error result = caors::read_value_from(actor, caors::variant::object({}));
+  const caors::error result =
+      caors::read_value_from(actor, caors::core::value::record({}, {}).value());
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
   CHECK(result == caors::serialization::errc::not_found);
 }
 
-// 原测试文件：serialization_reader_variant_reader_reports_missing_required_fields_test.cpp
+// 原测试文件：serialization_reader_value_reader_reports_missing_required_fields_test.cpp
 
 #include "serialization_test_support.h"
 
@@ -1104,7 +941,8 @@ TEST_CASE("serialization - variant reader reports missing required fields", "[se
                                      .commit()));
 
   reader_field_policy_actor actor{};
-  const caors::error result = caors::read_value_from(actor, caors::variant::object({}));
+  const caors::error result =
+      caors::read_value_from(actor, caors::core::value::record({}, {}).value());
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());

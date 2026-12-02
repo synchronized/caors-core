@@ -60,21 +60,20 @@ serialized_field_name(const serialization::field_schema& data) noexcept;
                                               serialization::format_features features);
 [[nodiscard]] bool try_write_scalar_value(writer& writer, const any_ref& data,
                                           const meta::cap::scalar_ops& ops);
-[[nodiscard]] variant_result make_scalar_value(const any_ref& data,
-                                               const meta::cap::scalar_ops& ops);
+[[nodiscard]] value_result make_scalar_value(const any_ref& data, const meta::cap::scalar_ops& ops);
 [[nodiscard]] error read_scalar_value(reader& reader, const any_ref& target,
                                       const serialization::context& context,
                                       const meta::cap::scalar_ops& ops);
 [[nodiscard]] any_ref get_field_ref(const field_runtime_schema& field_schema, const void* object);
 [[nodiscard]] any_ref get_field_ref(const field_runtime_schema& field_schema, void* object);
-[[nodiscard]] variant_result make_serialized_value(const any& data);
-[[nodiscard]] variant_result make_serialized_value(const any_ref& value,
-                                                   const serialization::context& context);
-[[nodiscard]] variant_result make_serialized_value(const any_ref& value,
-                                                   const serialization::context& context,
-                                                   const field_runtime_schema* field);
-[[nodiscard]] variant_result parse_json_value(std::string_view text, json_options options,
-                                              memory::memory_resource* result_resource = nullptr);
+[[nodiscard]] value_result make_serialized_value(const any& data);
+[[nodiscard]] value_result make_serialized_value(const any_ref& value,
+                                                 const serialization::context& context);
+[[nodiscard]] value_result make_serialized_value(const any_ref& value,
+                                                 const serialization::context& context,
+                                                 const field_runtime_schema* field);
+[[nodiscard]] value_result parse_json_value(std::string_view text, json_options options,
+                                            memory::memory_resource* scratch_resource = nullptr);
 [[nodiscard]] error write_serialized_value(writer& writer, const any_ref& value,
                                            const serialization::context& context);
 [[nodiscard]] error write_serialized_value(writer& writer, const any_ref& value,

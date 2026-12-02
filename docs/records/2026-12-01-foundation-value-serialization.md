@@ -125,3 +125,11 @@ Windows MSVC Debug 下构建并运行 `caors_benchmarks 3`。普通 JSON、Messa
 Windows x64 MSVC Debug 共享库全量构建通过，81 组 CTest 全部通过。静态库通过 11 组相关 CTest，覆盖 Meta 构建器和属性、Registration 初始化，以及 Serialization 的 API、Codec、容器、Core、Math、MessagePack、多态和值。共享库基准可执行程序以 3 次迭代完成运行，此次仅验证入口。
 
 显式 DOM 的查询、按字段 ID 修改旧对象、保留未知字段，以及宿主的可变迁移回调仍使用旧类型。这些接口的退役范围决定最终删除条件。仓内历史样本来自测试夹具，宿主实际资产尚未核对。
+
+## 2026-12-03 退役可变 DOM 编辑接口
+
+删除 `caors/meta/value/variant.h`、实现和 `schema_migration_ops`。旧存档使用已登记的字段别名或源版本 Data Schema 读取。原生 `std::variant` 继续由 `meta::cap::variant` 访问。解析和采集现在返回独立持有的不可变值，位置 Codec 可直接返回采集结果。[当前接口与兼容边界](../reference/serialization.md#读取不可变值)
+
+固定 JSON 和 MessagePack 输入都能把旧名 `points` 读为现有字段 `score`。带两个 `id` 的原生配置沿用首次匹配，显式解析不可变记录时报告重复名称。嵌套字段和字符串在释放解析用栈后仍可读。[字段别名回归](../../tests/serialization/core/read_test.cpp) · [固定字节与生命周期](../../tests/serialization/messagepack/messagepack_test.cpp)
+
+Windows x64 MSVC Debug 共享库全量构建及 81 组 CTest 全部通过，静态库的 9 组序列化测试全部通过。在全新前缀安装共享库后，5 组下游消费测试全部通过，已验证安装目录中没有旧 DOM 头文件。兼容性验证使用仓内固定样本，尚未覆盖项目外的实际存档。

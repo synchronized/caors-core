@@ -14,7 +14,7 @@ namespace {
 
 class envelope_reader final : public caors::serialization::reader {
 public:
-  explicit envelope_reader(const caors::meta::variant& value) noexcept : reader_(value) {}
+  explicit envelope_reader(const caors::core::value& value) noexcept : reader_(value) {}
 
   [[nodiscard]] caors::serialization::format_features features() const noexcept override {
     return reader_.features();
@@ -91,7 +91,7 @@ public:
   [[nodiscard]] caors::error end_object() override { return reader_.end_object(); }
 
 private:
-  caors::serialization::variant_reader reader_;
+  caors::serialization::value_reader reader_;
 };
 
 } // namespace
@@ -131,7 +131,7 @@ TEST_CASE("serialization - polymorphic value factory reads envelope through read
   player->name = "Via";
   holder.owner = std::move(owner);
 
-  const caors::serialization::variant_result value = caors::to_value(holder);
+  const caors::serialization::value_result value = caors::to_value(holder);
   REQUIRE(value.succeeded());
 
   envelope_reader reader{value.value()};

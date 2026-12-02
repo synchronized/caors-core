@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "immutable_value_test_support.h"
+
+#include "caors/core/value/builder.h"
+
 #include "../polymorphic/serialization_polymorphic_value_wrapper_test_support.h"
 #include "caors/memory.h"
 #include "caors/serialization/error.h"
@@ -83,7 +87,6 @@ template <> struct codec_traits<caors::tests::serialization::nested_messagepack_
 
 namespace {
 
-using caors::meta::variant;
 using namespace caors::tests::serialization;
 
 [[nodiscard]] std::uint8_t byte_at(const caors::serialization::byte_buffer& bytes,
@@ -101,52 +104,27 @@ void require_messagepack_schema_actor_metadata() {
                                      .commit()));
 }
 
-[[nodiscard]] caors::error
-migrate_messagepack_schema_actor(const caors::serialization::schema_migration_request& request,
-                                 caors::variant& value, void*) {
-  if (request.source_version != 1 || request.target_version != 2) {
-    return {caors::serialization::errc::unsupported};
-  }
-
-  caors::variant::object_type* members = value.try_mutable_object();
-  if (members == nullptr) {
-    return {};
-  }
-
-  const caors::variant* legacy_id = value.find_member_variant(caors::string_name{"legacy_id"});
-  if (legacy_id != nullptr && value.find_member_variant(caors::string_name{"id"}) == nullptr) {
-    members->push_back({caors::string_name{"id"}, 0, *legacy_id});
-  }
-
-  members->erase(std::remove_if(members->begin(), members->end(),
-                                [](const caors::meta::variant_member& member) {
-                                  return member.name == caors::string_name{"legacy_id"} ||
-                                         member.name == caors::string_name{"removed"};
-                                }),
-                 members->end());
-  return {};
-}
 
 } // namespace
 
 TEST_CASE("serialization - MessagePack encodes scalar values with standard markers",
           "[serialization][messagepack]") {
   const caors::serialization::byte_buffer_result positive =
-      caors::serialization::encode_messagepack(variant::from(std::uint64_t{128}));
+      caors::serialization::encode_messagepack(caors::core::value(std::uint64_t{128}));
   REQUIRE(positive.succeeded());
   REQUIRE(positive->size() == 2);
   CHECK(byte_at(positive.value(), 0) == 0xCC);
   CHECK(byte_at(positive.value(), 1) == 0x80);
 
   const caors::serialization::byte_buffer_result negative =
-      caors::serialization::encode_messagepack(variant::from(std::int64_t{-33}));
+      caors::serialization::encode_messagepack(caors::core::value(std::int64_t{-33}));
   REQUIRE(negative.succeeded());
   REQUIRE(negative->size() == 2);
   CHECK(byte_at(negative.value(), 0) == 0xD0);
   CHECK(byte_at(negative.value(), 1) == 0xDF);
 
   const caors::serialization::byte_buffer_result floating =
-      caors::serialization::encode_messagepack(variant::from(1.0));
+      caors::serialization::encode_messagepack(caors::core::value(1.0));
   REQUIRE(floating.succeeded());
   REQUIRE(floating->size() == 9);
   CHECK(byte_at(floating.value(), 0) == 0xCB);
@@ -160,99 +138,86 @@ TEST_CASE("MessagePack 游标保留多字节整数的符号和两种浮点位宽
                std::as_bytes(std::span{bytes.begin(), bytes.size()}))
         .value();
   };
-  CHECK(decode({0xd0, 0x80}).as_i64() == -128);
-  CHECK(decode({0xd1, 0x80, 0x00}).as_i64() == -32768);
-  CHECK(decode({0xd2, 0x80, 0, 0, 0}).as_i64() == (std::numeric_limits<std::int32_t>::min)());
-  CHECK(decode({0xd3, 0x80, 0, 0, 0, 0, 0, 0, 0}).as_i64() ==
+  CHECK(*decode({0xd0, 0x80}).get_if<std::int64_t>() == -128);
+  CHECK(*decode({0xd1, 0x80, 0x00}).get_if<std::int64_t>() == -32768);
+  CHECK(*decode({0xd2, 0x80, 0, 0, 0}).get_if<std::int64_t>() ==
+        (std::numeric_limits<std::int32_t>::min)());
+  CHECK(*decode({0xd3, 0x80, 0, 0, 0, 0, 0, 0, 0}).get_if<std::int64_t>() ==
         (std::numeric_limits<std::int64_t>::min)());
-  CHECK(decode({0xcd, 0xff, 0xff}).as_u64() == 65535);
-  CHECK(decode({0xce, 0xff, 0xff, 0xff, 0xff}).as_u64() == UINT32_MAX);
-  CHECK(decode({0xca, 0xbf, 0xc0, 0, 0}).as_f64() == -1.5);
-  CHECK(decode({0xcb, 0xbf, 0xf8, 0, 0, 0, 0, 0, 0}).as_f64() == -1.5);
+  CHECK(*decode({0xcd, 0xff, 0xff}).get_if<std::uint64_t>() == 65535);
+  CHECK(*decode({0xce, 0xff, 0xff, 0xff, 0xff}).get_if<std::uint64_t>() == UINT32_MAX);
+  CHECK(*decode({0xca, 0xbf, 0xc0, 0, 0}).get_if<double>() == -1.5);
+  CHECK(*decode({0xcb, 0xbf, 0xf8, 0, 0, 0, 0, 0, 0}).get_if<double>() == -1.5);
 }
 
 TEST_CASE("serialization - MessagePack DOM round trips nested values",
           "[serialization][messagepack]") {
-  variant root = variant::object({});
-  REQUIRE(root.add_member(caors::string_name{"enabled"}, 0, variant::from(true)));
+  caors::core::record_builder root_builder;
+  REQUIRE(root_builder.insert("enabled", caors::core::value(true)));
 
-  variant values = variant::array({});
-  REQUIRE(values.push_back(variant::from(std::int64_t{-7})));
-  REQUIRE(values.push_back(variant::from(std::uint64_t{500})));
-  REQUIRE(values.push_back(variant::from(std::string_view{"text"})));
-  REQUIRE(root.add_member(caors::string_name{"values"}, 0, std::move(values)));
+  caors::core::sequence_builder values_builder{caors::core::sequence_mode::positional};
+  REQUIRE(values_builder.append({{}, caors::core::value(std::int64_t{-7})}));
+  REQUIRE(values_builder.append({{}, caors::core::value(std::uint64_t{500})}));
+  REQUIRE(values_builder.append({{}, caors::core::value(std::string_view{"text"})}));
+  auto values = std::move(values_builder).build().value();
+  REQUIRE(root_builder.insert("values", std::move(values)));
+  auto root = std::move(root_builder).build().value();
 
   const caors::serialization::byte_buffer_result encoded =
       caors::serialization::encode_messagepack(root);
   REQUIRE(encoded.succeeded());
 
-  const caors::serialization::variant_result decoded =
+  const caors::serialization::value_result decoded =
       caors::serialization::parse_messagepack(encoded.value());
   REQUIRE(decoded.succeeded());
-  REQUIRE(decoded->is_object());
-  const variant* enabled = decoded->find_member_variant(caors::string_name{"enabled"});
+  REQUIRE(decoded->as_record());
+  const caors::core::value* enabled = test_field_value(*decoded, "enabled");
   REQUIRE(enabled != nullptr);
-  CHECK(enabled->is_bool());
-  CHECK(enabled->as_bool());
-  const variant* decoded_values = decoded->find_member_variant(caors::string_name{"values"});
+  CHECK(enabled->get_if<bool>());
+  CHECK(*enabled->get_if<bool>());
+  const caors::core::value* decoded_values = test_field_value(*decoded, "values");
   REQUIRE(decoded_values != nullptr);
-  REQUIRE(decoded_values->is_array());
-  REQUIRE(decoded_values->as_array().size() == 3);
-  CHECK(decoded_values->as_array()[0].as_i64() == -7);
-  CHECK(decoded_values->as_array()[1].as_u64() == 500);
-  REQUIRE(decoded_values->as_array()[2].is_string());
-  CHECK(decoded_values->as_array()[2].as_string() == "text");
+  REQUIRE(decoded_values->as_sequence());
+  REQUIRE(decoded_values->as_sequence()->elements.size() == 3);
+  CHECK(*decoded_values->as_sequence()->elements[0].content.get_if<std::int64_t>() == -7);
+  CHECK(*decoded_values->as_sequence()->elements[1].content.get_if<std::uint64_t>() == 500);
+  REQUIRE(decoded_values->as_sequence()->elements[2].content.as_string());
+  CHECK(*decoded_values->as_sequence()->elements[2].content.as_string() == "text");
 }
 
-TEST_CASE("serialization - MessagePack DOM recursively uses the result resource",
-          "[serialization][messagepack][memory]") {
-  const std::array encoded{std::byte{0x81}, std::byte{0xA4}, std::byte{'n'},  std::byte{'a'},
-                           std::byte{'m'},  std::byte{'e'},  std::byte{0xA5}, std::byte{'A'},
-                           std::byte{'l'},  std::byte{'i'},  std::byte{'c'},  std::byte{'e'}};
-  caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
-  caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
-  caors::stack_resource temporary_resource{64, &temporary_tracking};
-
+TEST_CASE("MessagePack 记录在释放暂存资源后仍拥有字符串", "[serialization]") {
+  const std::array data{std::byte{0x81}, std::byte{0xa1}, std::byte{'n'}, std::byte{0xa3},
+                        std::byte{'A'},  std::byte{'d'},  std::byte{'a'}};
+  caors::core::value stored;
   {
-    const caors::serialization::variant_result decoded = caors::serialization::parse_messagepack(
-        encoded, caors::serialization::messagepack_options{}, &result_resource,
-        &temporary_resource);
-    REQUIRE(decoded.succeeded());
-    CHECK(temporary_resource.active_scope_count() == 0);
-    REQUIRE(decoded->is_object());
-    CHECK(decoded->resource() == &result_resource);
-
-    const variant* name = decoded->find_member_variant(caors::string_name{"name"});
-    REQUIRE(name != nullptr);
-    REQUIRE(name->is_string());
-    CHECK(name->resource() == &result_resource);
-    CHECK(name->as_string() == "Alice");
-    CHECK(result_resource.statistics().bytes_in_use > 0);
+    caors::stack_resource scratch{256};
+    auto parsed = caors::serialization::parse_messagepack(data, {}, &scratch);
+    REQUIRE(parsed);
+    stored = std::move(*parsed);
   }
-
-  CHECK(result_resource.statistics().bytes_in_use == 0);
-  temporary_resource.reset();
-  CHECK(temporary_tracking.statistics().bytes_in_use == 0);
+  const auto* field = stored.find_field("n");
+  REQUIRE(field);
+  REQUIRE(field->content.as_string());
+  CHECK(*field->content.as_string() == "Ada");
 }
 
 TEST_CASE("serialization - MessagePack rejects truncated unsupported and trailing input",
           "[serialization][messagepack]") {
   const std::array truncated{std::byte{0xDA}, std::byte{0x00}};
-  const caors::serialization::variant_result truncated_result =
+  const caors::serialization::value_result truncated_result =
       caors::serialization::parse_messagepack(truncated);
   CHECK(truncated_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array binary{std::byte{0xC4}, std::byte{0x00}};
-  const caors::serialization::variant_result binary_result =
+  const caors::serialization::value_result binary_result =
       caors::serialization::parse_messagepack(binary);
   CHECK(binary_result.error() == caors::error{caors::serialization::errc::unsupported});
 
   caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
   const std::array trailing{std::byte{0x91}, std::byte{0x01}, std::byte{0xC0}};
-  const caors::serialization::variant_result trailing_result =
+  const caors::serialization::value_result trailing_result =
       caors::serialization::parse_messagepack(trailing, {}, &result_resource);
   CHECK(trailing_result.error() == caors::error{caors::serialization::errc::invalid_argument});
-  CHECK(result_resource.statistics().allocation_count == 0);
   CHECK(result_resource.statistics().bytes_in_use == 0);
 }
 
@@ -260,33 +225,54 @@ TEST_CASE("serialization - MessagePack enforces parser limits", "[serialization]
   const std::array nested{std::byte{0x91}, std::byte{0x91}, std::byte{0xC0}};
   caors::serialization::messagepack_options depth_options;
   depth_options.max_parse_depth = 1;
-  const caors::serialization::variant_result depth_result =
+  const caors::serialization::value_result depth_result =
       caors::serialization::parse_messagepack(nested, depth_options);
   CHECK(depth_result.error() == caors::error{caors::serialization::errc::recursion_limit});
 
   const std::array text{std::byte{0xA2}, std::byte{'o'}, std::byte{'k'}};
   caors::serialization::messagepack_options string_options;
   string_options.max_string_size = 1;
-  const caors::serialization::variant_result string_result =
+  const caors::serialization::value_result string_result =
       caors::serialization::parse_messagepack(text, string_options);
   CHECK(string_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array array{std::byte{0x92}, std::byte{0xC0}, std::byte{0xC0}};
   caors::serialization::messagepack_options container_options;
   container_options.max_container_size = 1;
-  const caors::serialization::variant_result array_result =
+  const caors::serialization::value_result array_result =
       caors::serialization::parse_messagepack(array, container_options);
   CHECK(array_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
-  const std::array map{std::byte{0x82}, std::byte{0xC0}, std::byte{0xC0}, std::byte{0xC0},
+  const std::array map{std::byte{0x82}, std::byte{0x01}, std::byte{0xC0}, std::byte{0x02},
                        std::byte{0xC0}};
-  const caors::serialization::variant_result map_result =
+  const caors::serialization::value_result map_result =
       caors::serialization::parse_messagepack(map, container_options);
   CHECK(map_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   container_options.max_container_size = 2;
   CHECK(caors::serialization::parse_messagepack(array, container_options).succeeded());
   CHECK(caors::serialization::parse_messagepack(map, container_options).succeeded());
+}
+
+TEST_CASE("普通格式的不可变记录拒绝重复名称，原生读取仍可加载旧输入",
+          "[serialization][messagepack][json]") {
+  require_messagepack_schema_actor_metadata();
+  const std::array<std::uint8_t, 9> bytes{0x82, 0xa2, 'i', 'd', 7, 0xa2, 'i', 'd', 8};
+  const auto input = std::as_bytes(std::span{bytes});
+  reader_unknown_field_actor actor{};
+  REQUIRE(caors::read_messagepack_from(actor, input).succeeded());
+  CHECK(actor.id == 7);
+  CHECK_FALSE(caors::serialization::parse_messagepack(input));
+
+  constexpr std::string_view json = R"({"id":7,"id":8})";
+  REQUIRE(caors::read_json_from(actor, json).succeeded());
+  CHECK(actor.id == 7);
+  const auto ambiguous = caors::serialization::parse_json(json);
+  REQUIRE_FALSE(ambiguous);
+  CHECK(ambiguous.error() == caors::serialization::errc::duplicate_name);
+
+  const std::array<std::uint8_t, 4> composite_key{0x81, 0x91, 0x01, 0x02};
+  CHECK_FALSE(caors::serialization::parse_messagepack(std::as_bytes(std::span{composite_key})));
 }
 
 TEST_CASE("serialization - MessagePack temporary storage remains isolated across threads",
@@ -303,9 +289,10 @@ TEST_CASE("serialization - MessagePack temporary storage remains isolated across
     threads[thread_index] = std::thread{[&, thread_index] {
       resources[thread_index] = &caors::library_temporary_resource();
       for (std::size_t iteration = 0; iteration < iteration_count; ++iteration) {
-        const caors::serialization::variant_result decoded =
+        const caors::serialization::value_result decoded =
             caors::serialization::parse_messagepack(encoded);
-        if (decoded.failed() || !decoded->is_array() || decoded->as_array().size() != 2) {
+        if (decoded.failed() || !decoded->as_sequence() ||
+            decoded->as_sequence()->elements.size() != 2) {
           succeeded.store(false, std::memory_order_relaxed);
           break;
         }
@@ -346,8 +333,8 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
   options.max_parse_depth = depth;
 
   {
-    const caors::serialization::variant_result decoded =
-        caors::serialization::parse_messagepack(encoded, options, &result_tracking, &temporary);
+    const caors::serialization::value_result decoded =
+        caors::serialization::parse_messagepack(encoded, options, &temporary);
     REQUIRE(decoded.succeeded());
     CHECK(temporary.active_scope_count() == 0);
     CHECK(temporary.statistics().peak_chunk_count > 1);
@@ -356,8 +343,8 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
 
   {
     const auto truncated = encoded.view().first(encoded.size() - 1);
-    const caors::serialization::variant_result decoded =
-        caors::serialization::parse_messagepack(truncated, options, &result_tracking, &temporary);
+    const caors::serialization::value_result decoded =
+        caors::serialization::parse_messagepack(truncated, options, &temporary);
     CHECK(decoded.failed());
     CHECK(temporary.active_scope_count() == 0);
   }
@@ -384,11 +371,11 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
   caors::stack_resource temporary{128, &temporary_tracking};
 
   {
-    const caors::serialization::variant_result decoded = caors::serialization::parse_messagepack(
-        encoded, caors::serialization::messagepack_options{}, &result_tracking, &temporary);
+    const caors::serialization::value_result decoded = caors::serialization::parse_messagepack(
+        encoded, caors::serialization::messagepack_options{}, &temporary);
     REQUIRE(decoded.succeeded());
-    REQUIRE(decoded->is_array());
-    CHECK(decoded->as_array().size() == element_count);
+    REQUIRE(decoded->as_sequence());
+    CHECK(decoded->as_sequence()->elements.size() == element_count);
     CHECK(temporary.active_scope_count() == 0);
   }
   CHECK(result_tracking.statistics().bytes_in_use == 0);
@@ -399,40 +386,43 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
 
 TEST_CASE("serialization - MessagePack writer accepts generic writer events",
           "[serialization][messagepack]") {
-  variant root = variant::object({});
-  REQUIRE(root.add_member(caors::string_name{"id"}, 0, variant::from(std::uint64_t{7})));
+  caors::core::record_builder root_builder;
+  REQUIRE(root_builder.insert("id", caors::core::value(std::uint64_t{7})));
 
-  variant values = variant::array({});
-  REQUIRE(values.push_back(variant::from(true)));
-  REQUIRE(values.push_back(variant::from(std::int64_t{-2})));
-  REQUIRE(root.add_member(caors::string_name{"values"}, 0, std::move(values)));
+  caors::core::sequence_builder values_builder{caors::core::sequence_mode::positional};
+  REQUIRE(values_builder.append({{}, caors::core::value(true)}));
+  REQUIRE(values_builder.append({{}, caors::core::value(std::int64_t{-2})}));
+  auto values = std::move(values_builder).build().value();
+  REQUIRE(root_builder.insert("values", std::move(values)));
 
-  variant labels = variant::dictionary({});
-  REQUIRE(
-      labels.add_entry(variant::from(std::uint64_t{3}), variant::from(std::string_view{"three"})));
-  REQUIRE(root.add_member(caors::string_name{"labels"}, 0, std::move(labels)));
+  caors::core::map_builder labels_builder;
+  REQUIRE(labels_builder.insert(caors::core::value(std::uint64_t{3}),
+                                caors::core::value(std::string_view{"three"})));
+  auto labels = std::move(labels_builder).build().value();
+  REQUIRE(root_builder.insert("labels", std::move(labels)));
+  auto root = std::move(root_builder).build().value();
 
   caors::serialization::messagepack_writer writer;
   REQUIRE(caors::serialization::write_value_to(writer, root).succeeded());
   REQUIRE_FALSE(writer.bytes().empty());
 
-  const caors::serialization::variant_result decoded =
+  const caors::serialization::value_result decoded =
       caors::serialization::parse_messagepack(writer.bytes());
   REQUIRE(decoded.succeeded());
-  const variant* id = decoded->find_member_variant(caors::string_name{"id"});
+  const caors::core::value* id = test_field_value(*decoded, "id");
   REQUIRE(id != nullptr);
-  CHECK(id->as_u64() == 7);
-  const variant* decoded_values = decoded->find_member_variant(caors::string_name{"values"});
+  CHECK(*id->get_if<std::uint64_t>() == 7);
+  const caors::core::value* decoded_values = test_field_value(*decoded, "values");
   REQUIRE(decoded_values != nullptr);
-  REQUIRE(decoded_values->is_array());
-  CHECK(decoded_values->as_array()[0].as_bool());
-  CHECK(decoded_values->as_array()[1].as_i64() == -2);
-  const variant* decoded_labels = decoded->find_member_variant(caors::string_name{"labels"});
+  REQUIRE(decoded_values->as_sequence());
+  CHECK(*decoded_values->as_sequence()->elements[0].content.get_if<bool>());
+  CHECK(*decoded_values->as_sequence()->elements[1].content.get_if<std::int64_t>() == -2);
+  const caors::core::value* decoded_labels = test_field_value(*decoded, "labels");
   REQUIRE(decoded_labels != nullptr);
-  REQUIRE(decoded_labels->is_dictionary());
-  REQUIRE(decoded_labels->as_dictionary().size() == 1);
-  CHECK(decoded_labels->as_dictionary()[0].key.as_u64() == 3);
-  CHECK(decoded_labels->as_dictionary()[0].value.as_string() == "three");
+  REQUIRE(decoded_labels->as_map());
+  REQUIRE(decoded_labels->as_map()->entries.size() == 1);
+  CHECK(*decoded_labels->as_map()->entries[0].key.get_if<std::uint64_t>() == 3);
+  CHECK(*decoded_labels->as_map()->entries[0].content.as_string() == "three");
 
   writer.reset();
   CHECK(writer.bytes().empty());
@@ -490,11 +480,11 @@ TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack
 
   CHECK(temporary.active_scope_count() == 0);
   REQUIRE_FALSE(output.empty());
-  const caors::serialization::variant_result decoded =
+  const caors::serialization::value_result decoded =
       caors::serialization::parse_messagepack(output);
   REQUIRE(decoded.succeeded());
-  REQUIRE(decoded->is_array());
-  CHECK(decoded->as_array().size() == 2);
+  REQUIRE(decoded->as_sequence());
+  CHECK(decoded->as_sequence()->elements.size() == 2);
 
   temporary.reset();
   CHECK(tracking.statistics().bytes_in_use == 0);
@@ -516,9 +506,10 @@ TEST_CASE("MessagePack 结果与临时帧共用栈时由调用方管理结果寿
     REQUIRE_FALSE(writer.end_element());
     REQUIRE_FALSE(writer.end_array());
   }
-  auto dom = ser::parse_messagepack(bytes.view(), {}, &storage, &storage);
+  auto dom = ser::parse_messagepack(bytes.view(), {}, &storage);
   REQUIRE(dom);
-  CHECK(dom->as_array()[0].as_string() == "result remains owned by the caller");
+  CHECK(*dom->as_sequence()->elements[0].content.as_string() ==
+        "result remains owned by the caller");
   CHECK(storage.active_scope_count() == 1);
 }
 
@@ -528,7 +519,7 @@ TEST_CASE("serialization - MessagePack selects string length markers",
     const std::string text(size, 'x');
     const caors::serialization::byte_buffer_result encoded =
         caors::serialization::encode_messagepack(
-            variant::from(std::string_view{text.data(), text.size()}));
+            caors::core::value(std::string_view{text.data(), text.size()}));
     REQUIRE(encoded.succeeded());
     REQUIRE_FALSE(encoded->empty());
     CHECK(byte_at(encoded.value(), 0) == marker);
@@ -546,10 +537,11 @@ TEST_CASE("serialization - MessagePack selects container length markers",
           "[serialization][messagepack]") {
   const auto require_array_marker = [](std::size_t size, std::uint8_t marker,
                                        std::span<const std::uint8_t> encoded_size) {
-    variant::array_type values;
+    caors::vector<caors::core::sequence_element> values;
     values.resize(size);
     const caors::serialization::byte_buffer_result encoded =
-        caors::serialization::encode_messagepack(variant::array(std::move(values)));
+        caors::serialization::encode_messagepack(
+            caors::core::value::sequence(caors::core::sequence_mode::positional, values).value());
     REQUIRE(encoded.succeeded());
     CHECK(byte_at(encoded.value(), 0) == marker);
     for (std::size_t index = 0; index < encoded_size.size(); ++index) {
@@ -559,10 +551,12 @@ TEST_CASE("serialization - MessagePack selects container length markers",
 
   const auto require_map_marker = [](std::size_t size, std::uint8_t marker,
                                      std::span<const std::uint8_t> encoded_size) {
-    variant::dictionary_type entries;
-    entries.resize(size);
+    caors::vector<caors::core::map_entry> entries;
+    entries.reserve(size);
+    for (std::size_t i = 0; i < size; ++i)
+      entries.push_back({caors::core::value{i}, {}});
     const caors::serialization::byte_buffer_result encoded =
-        caors::serialization::encode_messagepack(variant::dictionary(std::move(entries)));
+        caors::serialization::encode_messagepack(caors::core::value::map(entries).value());
     REQUIRE(encoded.succeeded());
     CHECK(byte_at(encoded.value(), 0) == marker);
     for (std::size_t index = 0; index < encoded_size.size(); ++index) {
@@ -688,16 +682,16 @@ TEST_CASE("serialization - nested MessagePack codec preserves outer temporary fr
   CHECK(temporary_resource.statistics().mark_count == 2);
   CHECK(temporary_resource.statistics().rewind_count == 2);
 
-  const caors::serialization::variant_result decoded =
+  const caors::serialization::value_result decoded =
       caors::serialization::parse_messagepack(encoded.value());
   REQUIRE(decoded.succeeded());
-  REQUIRE(decoded->is_object());
-  REQUIRE(decoded->find_member_variant(caors::string_name{"prefix"}) != nullptr);
-  REQUIRE(decoded->find_member_variant(caors::string_name{"nested"}) != nullptr);
-  REQUIRE(decoded->find_member_variant(caors::string_name{"suffix"}) != nullptr);
-  CHECK(decoded->find_member_variant(caors::string_name{"prefix"})->as_u64() == 11);
-  CHECK(decoded->find_member_variant(caors::string_name{"nested"})->as_u64() == 22);
-  CHECK(decoded->find_member_variant(caors::string_name{"suffix"})->as_u64() == 33);
+  REQUIRE(decoded->as_record());
+  REQUIRE(test_field_value(*decoded, "prefix") != nullptr);
+  REQUIRE(test_field_value(*decoded, "nested") != nullptr);
+  REQUIRE(test_field_value(*decoded, "suffix") != nullptr);
+  CHECK(*test_field_value(*decoded, "prefix")->get_if<std::uint64_t>() == 11);
+  CHECK(*test_field_value(*decoded, "nested")->get_if<std::uint64_t>() == 22);
+  CHECK(*test_field_value(*decoded, "suffix")->get_if<std::uint64_t>() == 33);
 
   temporary_resource.reset();
   CHECK(temporary_tracking.statistics().bytes_in_use == 0);
@@ -734,9 +728,10 @@ TEST_CASE("serialization - MessagePack typed APIs preserve unknown field policie
           "[serialization][messagepack][schema]") {
   require_messagepack_schema_actor_metadata();
 
-  variant root = variant::object({});
-  REQUIRE(root.add_member(caors::string_name{"id"}, 0, variant::from(std::int64_t{7})));
-  REQUIRE(root.add_member(caors::string_name{"extra"}, 0, variant::from(std::int64_t{99})));
+  caors::core::record_builder root_builder;
+  REQUIRE(root_builder.insert("id", caors::core::value(std::int64_t{7})));
+  REQUIRE(root_builder.insert("extra", caors::core::value(std::int64_t{99})));
+  auto root = std::move(root_builder).build().value();
   const caors::serialization::byte_buffer_result encoded =
       caors::serialization::encode_messagepack(root);
   REQUIRE(encoded.succeeded());
@@ -751,7 +746,7 @@ TEST_CASE("serialization - MessagePack typed APIs preserve unknown field policie
   CHECK(caors::read_messagepack_from(reject_context, rejected, encoded.value()) ==
         caors::error{caors::serialization::errc::invalid_field});
 
-  caors::variant::object_type preserved_fields;
+  caors::vector<caors::core::record_field> preserved_fields;
   caors::serialization::context preserve_context;
   preserve_context.config.schema.unknown_fields =
       caors::serialization::unknown_field_policy::preserve;
@@ -761,19 +756,20 @@ TEST_CASE("serialization - MessagePack typed APIs preserve unknown field policie
   CHECK(preserved.id == 7);
   REQUIRE(preserved_fields.size() == 1);
   CHECK(preserved_fields.front().name == caors::string_name{"extra"});
-  CHECK(preserved_fields.front().value.as_u64() == 99);
+  CHECK(*preserved_fields.front().content.get_if<std::uint64_t>() == 99);
 }
 
 TEST_CASE("serialization - preserved MessagePack fields outlive temporary storage",
           "[serialization][messagepack][schema][memory]") {
   require_messagepack_schema_actor_metadata();
 
-  variant extra = variant::object({});
-  REQUIRE(extra.add_member(caors::string_name{"name"}, 0,
-                           variant::from(std::string_view{"persistent"})));
-  variant root = variant::object({});
-  REQUIRE(root.add_member(caors::string_name{"id"}, 0, variant::from(std::int64_t{7})));
-  REQUIRE(root.add_member(caors::string_name{"extra"}, 0, std::move(extra)));
+  caors::core::record_builder extra_builder;
+  REQUIRE(extra_builder.insert("name", caors::core::value(std::string_view{"persistent"})));
+  auto extra = std::move(extra_builder).build().value();
+  caors::core::record_builder root_builder;
+  REQUIRE(root_builder.insert("id", caors::core::value(std::int64_t{7})));
+  REQUIRE(root_builder.insert("extra", std::move(extra)));
+  auto root = std::move(root_builder).build().value();
   const caors::serialization::byte_buffer_result encoded =
       caors::serialization::encode_messagepack(root);
   REQUIRE(encoded.succeeded());
@@ -783,8 +779,8 @@ TEST_CASE("serialization - preserved MessagePack fields outlive temporary storag
   caors::stack_resource temporary_resource{64, &temporary_tracking};
 
   {
-    caors::variant::object_type preserved_fields{
-        caors::variant::object_type::allocator_type{&result_tracking}};
+    caors::vector<caors::core::record_field> preserved_fields{
+        caors::vector<caors::core::record_field>::allocator_type{&result_tracking}};
     caors::serialization::context context;
     context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::preserve;
     context.state.schema.preserved_unknown_fields = &preserved_fields;
@@ -800,38 +796,15 @@ TEST_CASE("serialization - preserved MessagePack fields outlive temporary storag
     temporary_resource.reset();
     CHECK(temporary_tracking.statistics().bytes_in_use == 0);
 
-    const variant* name =
-        preserved_fields.front().value.find_member_variant(caors::string_name{"name"});
+    const caors::core::value* name = test_field_value(preserved_fields.front().content, "name");
     REQUIRE(name != nullptr);
-    REQUIRE(name->try_as_string() != nullptr);
-    CHECK(*name->try_as_string() == "persistent");
+    REQUIRE(name->as_string() != nullptr);
+    CHECK(*name->as_string() == "persistent");
   }
 
   CHECK(result_tracking.statistics().bytes_in_use == 0);
 }
 
-TEST_CASE("serialization - MessagePack typed APIs migrate DOM before strict validation",
-          "[serialization][messagepack][schema]") {
-  require_messagepack_schema_actor_metadata();
-
-  variant root = variant::object({});
-  REQUIRE(root.add_member(caors::string_name{"legacy_id"}, 0, variant::from(std::int64_t{42})));
-  REQUIRE(root.add_member(caors::string_name{"removed"}, 0, variant::from(std::int64_t{99})));
-  const caors::serialization::byte_buffer_result encoded =
-      caors::serialization::encode_messagepack(root);
-  REQUIRE(encoded.succeeded());
-
-  caors::serialization::schema_migration_ops migration{&migrate_messagepack_schema_actor};
-  caors::serialization::context context;
-  context.config.fields.schema_version = 2;
-  context.config.schema.source_version = 1;
-  context.config.schema.migration = &migration;
-  context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
-
-  reader_unknown_field_actor migrated{};
-  REQUIRE(caors::read_messagepack_from(context, migrated, encoded.value()).succeeded());
-  CHECK(migrated.id == 42);
-}
 
 TEST_CASE("serialization - MessagePack typed APIs round trip nested and standard containers",
           "[serialization][messagepack][typed]") {
@@ -920,13 +893,12 @@ TEST_CASE("serialization - MessagePack typed read failures stop at the failing f
           "[serialization][messagepack][transaction]") {
   require_reader_actor_metadata();
 
-  variant root = variant::object({});
-  REQUIRE(root.add_member(caors::string_name{"id"}, 0, variant::from(std::int64_t{99})));
-  REQUIRE(
-      root.add_member(caors::string_name{"health"}, 0, variant::from(std::string_view{"invalid"})));
-  REQUIRE(root.add_member(caors::string_name{"active"}, 0, variant::from(false)));
-  REQUIRE(
-      root.add_member(caors::string_name{"name"}, 0, variant::from(std::string_view{"changed"})));
+  caors::core::record_builder root_builder;
+  REQUIRE(root_builder.insert("id", caors::core::value(std::int64_t{99})));
+  REQUIRE(root_builder.insert("health", caors::core::value(std::string_view{"invalid"})));
+  REQUIRE(root_builder.insert("active", caors::core::value(false)));
+  REQUIRE(root_builder.insert("name", caors::core::value(std::string_view{"changed"})));
+  auto root = std::move(root_builder).build().value();
   const caors::serialization::byte_buffer_result encoded =
       caors::serialization::encode_messagepack(root);
   REQUIRE(encoded.succeeded());

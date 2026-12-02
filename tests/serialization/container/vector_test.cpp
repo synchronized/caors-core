@@ -19,20 +19,19 @@ TEST_CASE("serialization - deserializes vector fields from arrays", "[serializat
   require_serializable_property_type<vector_actor>("caors.test.serialization.vector_actor",
                                                    "scores", &vector_actor::scores);
 
-  caors::variant::array_type scores;
-  scores.push_back(caors::variant::from(std::int64_t{5}));
-  scores.push_back(caors::variant::from(std::int64_t{6}));
+  caors::vector<caors::core::sequence_element> scores;
+  scores.push_back({{}, caors::core::value(std::int64_t{5})});
+  scores.push_back({{}, caors::core::value(std::int64_t{6})});
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"scores"},
-      0,
-      caors::variant::array(std::move(scores)),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "scores",
+      caors::core::value::sequence(caors::core::sequence_mode::positional, scores).value(),
   });
 
   vector_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.scores.size() == 2);
@@ -123,13 +122,17 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"groups":[[1,2],[3]]})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* groups = value->find_member(caors::string_name{"groups"});
+  const caors::core::record_field* groups = value->find_field("groups");
   REQUIRE(groups != nullptr);
-  REQUIRE(groups->value.is_array());
-  REQUIRE(groups->value.as_array().size() == 2);
-  CHECK(groups->value.as_array()[0].as_array()[1].as_i64() == 2);
+  REQUIRE(groups->content.as_sequence());
+  REQUIRE(groups->content.as_sequence()->elements.size() == 2);
+  CHECK(*groups->content.as_sequence()
+             ->elements[0]
+             .content.as_sequence()
+             ->elements[1]
+             .content.get_if<std::int64_t>() == 2);
 
   nested_vector_values_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"groups":[[4,5],[6]]})");
@@ -167,31 +170,28 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
 
-  caors::variant::object_type first_stats;
-  first_stats.push_back(caors::meta::variant_member{
-      caors::string_name{"level"},
-      0,
-      caors::variant::from(std::int64_t{7}),
+  caors::vector<caors::core::record_field> first_stats;
+  first_stats.push_back(caors::core::record_field{
+      "level",
+      caors::core::value(std::int64_t{7}),
   });
-  first_stats.push_back(caors::meta::variant_member{
-      caors::string_name{"score"},
-      0,
-      caors::variant::from(8.5),
+  first_stats.push_back(caors::core::record_field{
+      "score",
+      caors::core::value(8.5),
   });
 
-  caors::variant::array_type stats_array;
-  stats_array.push_back(caors::variant::object(std::move(first_stats)));
+  caors::vector<caors::core::sequence_element> stats_array;
+  stats_array.push_back({{}, caors::core::value::record({}, first_stats).value()});
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"stats"},
-      0,
-      caors::variant::array(std::move(stats_array)),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "stats",
+      caors::core::value::sequence(caors::core::sequence_mode::positional, stats_array).value(),
   });
 
   nested_vector_actor decoded{};
   const caors::error result =
-      caors::read_value_from(decoded, caors::variant::object(std::move(members)));
+      caors::read_value_from(decoded, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.stats.size() == 1);
@@ -217,15 +217,15 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"values":[7,null,9]})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* values = value->find_member(caors::string_name{"values"});
+  const caors::core::record_field* values = value->find_field("values");
   REQUIRE(values != nullptr);
-  REQUIRE(values->value.is_array());
-  REQUIRE(values->value.as_array().size() == 3);
-  CHECK(values->value.as_array()[0].as_i64() == 7);
-  CHECK(values->value.as_array()[1].is_null());
-  CHECK(values->value.as_array()[2].as_i64() == 9);
+  REQUIRE(values->content.as_sequence());
+  REQUIRE(values->content.as_sequence()->elements.size() == 3);
+  CHECK(*values->content.as_sequence()->elements[0].content.get_if<std::int64_t>() == 7);
+  CHECK(values->content.as_sequence()->elements[1].content.kind() == caors::core::value_kind::null);
+  CHECK(*values->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 9);
 
   unique_ptr_vector_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"values":[4,null,6]})");
@@ -257,13 +257,13 @@ TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* scores = value->find_member(caors::string_name{"scores"});
+  const caors::core::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);
-  REQUIRE(scores->value.is_array());
-  REQUIRE(scores->value.as_array().size() == 3);
-  CHECK(scores->value.as_array()[2].as_i64() == 3);
+  REQUIRE(scores->content.as_sequence());
+  REQUIRE(scores->content.as_sequence()->elements.size() == 3);
+  CHECK(*scores->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 3);
 }
 
 namespace {
@@ -284,11 +284,11 @@ TEST_CASE("位向量在 JSON 和 Variant 中保持布尔数组", "[serialization
   CHECK(decoded.flags == source.flags);
   auto value = caors::to_value(source);
   REQUIRE(value.succeeded());
-  auto* flags = value->find_member(caors::string_name{"flags"});
+  auto* flags = value->find_field("flags");
   REQUIRE(flags);
-  REQUIRE(flags->value.is_array());
-  REQUIRE(flags->value.as_array().size() == 3);
-  CHECK(flags->value.as_array()[0].as_bool());
-  CHECK_FALSE(flags->value.as_array()[1].as_bool());
-  CHECK(flags->value.as_array()[2].as_bool());
+  REQUIRE(flags->content.as_sequence());
+  REQUIRE(flags->content.as_sequence()->elements.size() == 3);
+  CHECK(*flags->content.as_sequence()->elements[0].content.get_if<bool>());
+  CHECK_FALSE(*flags->content.as_sequence()->elements[1].content.get_if<bool>());
+  CHECK(*flags->content.as_sequence()->elements[2].content.get_if<bool>());
 }

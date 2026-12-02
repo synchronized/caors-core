@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "immutable_value_test_support.h"
+
 #include "serialization_test_support.h"
 
 #include "caors/math/registration.h"
@@ -60,14 +62,14 @@ TEST_CASE("serialization - math codecs are available without math type registrat
   CHECK(vec3_codec.can_read());
   CHECK(vec3_codec.can_make_value());
 
-  const caors::serialization::variant_result encoded =
-      caors::serialization::to_variant(caors::any::from(caors::math::vec3{1.0F, 2.0F, 3.0F}));
+  const caors::serialization::value_result encoded =
+      caors::serialization::to_value(caors::any::from(caors::math::vec3{1.0F, 2.0F, 3.0F}));
   REQUIRE(encoded.succeeded());
-  REQUIRE(encoded->is_array());
-  REQUIRE(encoded->as_array().size() == 3);
-  CHECK(encoded->as_array()[0].as_f64() == 1.0);
-  CHECK(encoded->as_array()[1].as_f64() == 2.0);
-  CHECK(encoded->as_array()[2].as_f64() == 3.0);
+  REQUIRE(encoded->as_sequence());
+  REQUIRE(encoded->as_sequence()->elements.size() == 3);
+  CHECK(*encoded->as_sequence()->elements[0].content.get_if<double>() == 1.0);
+  CHECK(*encoded->as_sequence()->elements[1].content.get_if<double>() == 2.0);
+  CHECK(*encoded->as_sequence()->elements[2].content.get_if<double>() == 3.0);
 }
 
 TEST_CASE("serialization - math codecs support template scalar aliases", "[serialization][math]") {
@@ -97,13 +99,13 @@ TEST_CASE("serialization - math codecs support template scalar aliases", "[seria
               .succeeded());
   CHECK(rect_decoded == caors::math::irect{{10, 20}, {128, 64}});
 
-  const caors::serialization::variant_result precise =
-      caors::serialization::to_variant(caors::any::from(caors::math::dvec2{1.5, 2.25}));
+  const caors::serialization::value_result precise =
+      caors::serialization::to_value(caors::any::from(caors::math::dvec2{1.5, 2.25}));
   REQUIRE(precise.succeeded());
-  REQUIRE(precise->is_array());
-  REQUIRE(precise->as_array().size() == 2);
-  CHECK(precise->as_array()[0].as_f64() == 1.5);
-  CHECK(precise->as_array()[1].as_f64() == 2.25);
+  REQUIRE(precise->as_sequence());
+  REQUIRE(precise->as_sequence()->elements.size() == 2);
+  CHECK(*precise->as_sequence()->elements[0].content.get_if<double>() == 1.5);
+  CHECK(*precise->as_sequence()->elements[1].content.get_if<double>() == 2.25);
 
   caors::string sphere_text;
   caors::serialization::text_writer sphere_writer{sphere_text};
@@ -170,18 +172,18 @@ TEST_CASE("serialization - math codecs roundtrip registered object fields",
   CHECK(contains(output, R"("plane":{"normal":[0,1,0],"distance":0})"));
   CHECK(contains(output, R"("frustum":{"left":{"normal":[1,0,0],"distance":1})"));
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::variant* position = value->find_member_variant(caors::string_name{"position"});
+  const caors::core::value* position = test_field_value(*value, "position");
   REQUIRE(position != nullptr);
-  REQUIRE(position->is_array());
-  CHECK(position->as_array().size() == 3);
+  REQUIRE(position->as_sequence());
+  CHECK(position->as_sequence()->elements.size() == 3);
 
-  const caors::variant* viewport = value->find_member_variant(caors::string_name{"viewport"});
+  const caors::core::value* viewport = test_field_value(*value, "viewport");
   REQUIRE(viewport != nullptr);
-  REQUIRE(viewport->is_object());
-  REQUIRE(viewport->find_member_variant(caors::string_name{"position"}) != nullptr);
-  CHECK(viewport->find_member_variant(caors::string_name{"position"})->is_array());
+  REQUIRE(viewport->as_record());
+  REQUIRE(test_field_value(*viewport, "position") != nullptr);
+  CHECK(test_field_value(*viewport, "position")->as_sequence());
 
   math_codec_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, output);

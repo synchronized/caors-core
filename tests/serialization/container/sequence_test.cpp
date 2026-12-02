@@ -15,20 +15,19 @@ TEST_CASE("serialization - deserializes list fields from arrays", "[serializatio
   require_serializable_property_type<list_actor>("caors.test.serialization.list_actor", "scores",
                                                  &list_actor::scores);
 
-  caors::variant::array_type scores;
-  scores.push_back(caors::variant::from(std::int64_t{5}));
-  scores.push_back(caors::variant::from(std::int64_t{6}));
+  caors::vector<caors::core::sequence_element> scores;
+  scores.push_back({{}, caors::core::value(std::int64_t{5})});
+  scores.push_back({{}, caors::core::value(std::int64_t{6})});
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"scores"},
-      0,
-      caors::variant::array(std::move(scores)),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "scores",
+      caors::core::value::sequence(caors::core::sequence_mode::positional, scores).value(),
   });
 
   list_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.scores.size() == 2);
@@ -57,20 +56,19 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[4,5]})");
 
-  caors::variant::array_type values;
-  values.push_back(caors::variant::from(std::int64_t{8}));
-  values.push_back(caors::variant::from(std::int64_t{9}));
+  caors::vector<caors::core::sequence_element> values;
+  values.push_back({{}, caors::core::value(std::int64_t{8})});
+  values.push_back({{}, caors::core::value(std::int64_t{9})});
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"scores"},
-      0,
-      caors::variant::array(std::move(values)),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "scores",
+      caors::core::value::sequence(caors::core::sequence_mode::positional, values).value(),
   });
 
   custom_sequence_actor decoded{};
   const caors::error result =
-      caors::read_value_from(decoded, caors::variant::object(std::move(members)));
+      caors::read_value_from(decoded, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.values.size() == 2);
@@ -309,13 +307,13 @@ TEST_CASE("serialization - serializes list fields as arrays", "[serialization]")
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* scores = value->find_member(caors::string_name{"scores"});
+  const caors::core::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);
-  REQUIRE(scores->value.is_array());
-  REQUIRE(scores->value.as_array().size() == 3);
-  CHECK(scores->value.as_array()[2].as_i64() == 3);
+  REQUIRE(scores->content.as_sequence());
+  REQUIRE(scores->content.as_sequence()->elements.size() == 3);
+  CHECK(*scores->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 3);
 }
 
 // 原测试文件：serialization_sequence_serializes_std_span_fields_as_borrowed_views_test.cpp

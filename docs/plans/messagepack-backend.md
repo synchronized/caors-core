@@ -5,6 +5,8 @@
 
 ## 文档状态
 
+本文保留该阶段的设计与验收记录。当前版本的读入路径和结果所有权见[序列化参考](../reference/serialization.md#读取不可变值)。
+
 - 当前状态：阶段 0 至阶段 4 已完成；
 - 目标：在不引入第三方库的前提下，为现有 serialization reader/writer 增加标准 MessagePack 后端；
 - 非目标：不设计 CAORS 私有二进制协议，不在首批实现 MessagePack Extension 类型或对象图格式。

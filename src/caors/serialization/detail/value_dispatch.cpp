@@ -18,149 +18,15 @@ namespace caors::serialization::detail {
 
 namespace {
 
-// 仅旧上下文的 DOM 结果需要还原物理字段；Codec 本身返回独立的不可变值。
-variant_result legacy_codec_value(const core::value& value, const serialization::context& context) {
-  auto* resource = context.effective_result_resource();
-  using enum core::value_kind;
-  switch (value.kind()) {
-  case null:
-    return variant::null(resource);
-  case boolean:
-    return variant::from(*value.get_if<bool>(), resource);
-  case int64:
-    return variant::from(*value.get_if<std::int64_t>(), resource);
-  case uint64:
-    return variant::from(*value.get_if<std::uint64_t>(), resource);
-  case float32:
-    return variant::from(static_cast<double>(*value.get_if<float>()), resource);
-  case float64:
-    return variant::from(*value.get_if<double>(), resource);
-  case string:
-    return variant::from(std::string_view{*value.as_string()}, resource);
-  case record:
-  case sequence:
-  case map:
-    break;
-  default:
-    return unexpected{error{errc::unsupported}};
-  }
-  serialization::context child{};
-  if (auto status = context.enter_nested_value(child))
-    return unexpected{status};
-  if (const auto* fields = value.as_record()) {
-    if (fields->type)
-      return unexpected{error{errc::unsupported}};
-    variant::object_type members{variant::object_type::allocator_type{resource}};
-    members.reserve(fields->fields.size());
-    for (const auto& field : fields->fields) {
-      auto item = legacy_codec_value(field.content, child);
-      if (!item)
-        return item;
-      members.push_back({base::string_name{field.name}, 0, std::move(*item)});
-    }
-    return variant::object(std::move(members));
-  }
-  if (const auto* list = value.as_sequence()) {
-    if (list->mode != core::sequence_mode::positional)
-      return unexpected{error{errc::unsupported}};
-    variant::array_type items{variant::array_type::allocator_type{resource}};
-    items.reserve(list->elements.size());
-    for (const auto& element : list->elements) {
-      auto item = legacy_codec_value(element.content, child);
-      if (!item)
-        return item;
-      items.push_back(std::move(*item));
-    }
-    return variant::array(std::move(items));
-  }
-  variant::dictionary_type entries{variant::dictionary_type::allocator_type{resource}};
-  entries.reserve(value.as_map()->entries.size());
-  for (const auto& entry : value.as_map()->entries) {
-    auto key = legacy_codec_value(entry.key, child);
-    if (!key)
-      return key;
-    auto item = legacy_codec_value(entry.content, child);
-    if (!item)
-      return item;
-    entries.push_back({std::move(*key), std::move(*item)});
-  }
-  return variant::dictionary(std::move(entries));
-}
-
-// 旧位置 Codec 可嵌套由 context 选择的自定义类型。进入逻辑模型时检查记录名和映射键。
-result<core::value> import_legacy_value(const variant& source) {
-  switch (source.kind()) {
-  case meta::variant_kind::null:
-    return core::value{};
-  case meta::variant_kind::boolean:
-    return core::value{source.as_bool()};
-  case meta::variant_kind::signed_integer:
-    return core::value{source.as_i64()};
-  case meta::variant_kind::unsigned_integer:
-    return core::value{source.as_u64()};
-  case meta::variant_kind::floating:
-    return core::value{source.as_f64()};
-  case meta::variant_kind::string:
-    return core::value{std::string_view{source.as_string()}};
-  case meta::variant_kind::array: {
-    base::vector<core::sequence_element> items;
-    items.reserve(source.as_array().size());
-    for (const auto& element : source.as_array()) {
-      auto item = import_legacy_value(element);
-      if (!item)
-        return item;
-      items.push_back({{}, std::move(*item)});
-    }
-    return core::value::sequence(core::sequence_mode::positional, items);
-  }
-  case meta::variant_kind::object: {
-    base::vector<core::record_field> fields;
-    fields.reserve(source.as_object().size());
-    for (const auto& member : source.as_object()) {
-      auto item = import_legacy_value(member.value);
-      if (!item)
-        return item;
-      fields.push_back({base::string{member.name.view()}, std::move(*item)});
-    }
-    return core::value::record({}, fields);
-  }
-  case meta::variant_kind::dictionary: {
-    base::vector<core::map_entry> entries;
-    entries.reserve(source.as_dictionary().size());
-    for (const auto& entry : source.as_dictionary()) {
-      auto key = import_legacy_value(entry.key);
-      if (!key)
-        return key;
-      auto item = import_legacy_value(entry.value);
-      if (!item)
-        return item;
-      entries.push_back({std::move(*key), std::move(*item)});
-    }
-    return core::value::map(entries);
-  }
-  }
-  return unexpected{error{errc::unsupported}};
-}
-
-variant_result capture_legacy_codec(const codec_view& codec,
-                                    const serialization::context& context) {
-  auto captured = codec.make_value(context);
-  if (!captured)
-    return unexpected{captured.error()};
-  return legacy_codec_value(*captured, context);
-}
-
 // 旧 pair/tuple 的位置格式只接受所选上下文显式登记的 Codec。
 [[nodiscard]] codec_view registered_codec(const serialization::context& context,
-                                          const any_ref& host, bool* uses_positional = nullptr) {
+                                          const any_ref& host) {
   const auto owner = meta::find(context.effective_type_context(), host.get_type().id());
   const meta::detail::layer_call_guard guard{owner};
   const auto* record = guard ? meta::detail::type_access::registered_data_of(owner) : nullptr;
   const auto* ops = record ? static_cast<const codec_ops*>(
                                  record->find_capability(meta::capability_key_of<codec_ops>()))
                            : nullptr;
-  if (uses_positional)
-    *uses_positional = ops && ops->make_value_ref == positional_codec().make_value_ref;
   return {owner, ops, host};
 }
 
@@ -219,7 +85,7 @@ variant_result capture_legacy_codec(const codec_view& codec,
   return field != nullptr ? field->codec_operations : type.get_raw_ops<serialization::codec_ops>();
 }
 
-[[nodiscard]] variant_result
+[[nodiscard]] value_result
 make_value_or_object_serialized_value(const any_ref& value, const serialization::context& context,
                                       const field_runtime_schema* field) {
   const meta::type type = value.get_type();
@@ -230,7 +96,7 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   }
   const serialization::codec_ops* codec = cached_codec_ops(field, type);
   if (codec && codec->can_make_value()) {
-    return capture_legacy_codec(codec_view{operations_type, codec, value}, context);
+    return codec_view{operations_type, codec, value}.make_value(context);
   }
 
   const meta::type nested_type = meta::find(context.effective_type_context(), type.id());
@@ -391,7 +257,7 @@ any_ref get_field_ref(const field_runtime_schema& field_schema, void* object) {
   return field_schema.property.get_ref(instance);
 }
 
-variant_result make_serialized_value(const any& data) {
+value_result make_serialized_value(const any& data) {
   if (!data.valid()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }
@@ -399,12 +265,12 @@ variant_result make_serialized_value(const any& data) {
   return make_serialized_value(data.ref(), serialization::context{});
 }
 
-variant_result make_serialized_value(const any_ref& value, const serialization::context& context) {
+value_result make_serialized_value(const any_ref& value, const serialization::context& context) {
   return make_serialized_value(value, context, nullptr);
 }
 
-variant_result make_serialized_value(const any_ref& value, const serialization::context& context,
-                                     const field_runtime_schema* field) {
+value_result make_serialized_value(const any_ref& value, const serialization::context& context,
+                                   const field_runtime_schema* field) {
   if (!value.valid()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }
@@ -452,18 +318,7 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
 
   case meta::type_kind::pair:
   case meta::type_kind::tuple: {
-    bool uses_positional = false;
-    const auto codec = registered_codec(context, value, &uses_positional);
-    if (uses_positional) {
-      const meta::detail::layer_call_guard guard{codec.get_type()};
-      if (!guard || !codec)
-        return unexpected{error{errc::unsupported}};
-      // 旧 DOM 可携带数字字段和复合键，直接保留嵌套值的物理表示。
-      return value.get_type().kind() == meta::type_kind::pair
-                 ? make_pair_value(meta::make_pair_view(value), context)
-                 : make_tuple_value(meta::make_tuple_view(value), context);
-    }
-    return capture_legacy_codec(codec, context);
+    return registered_codec(context, value).make_value(context);
   }
 
   case meta::type_kind::variant: {
@@ -749,12 +604,9 @@ codec_ops positional_codec() noexcept {
         const auto kind = host.get_type().kind();
         if (kind != meta::type_kind::pair && kind != meta::type_kind::tuple)
           return unexpected{error{errc::unsupported}};
-        auto value = kind == meta::type_kind::pair
-                         ? detail::make_pair_value(meta::make_pair_view(host), ctx)
-                         : detail::make_tuple_value(meta::make_tuple_view(host), ctx);
-        if (!value)
-          return unexpected{value.error()};
-        return detail::import_legacy_value(*value);
+        return kind == meta::type_kind::pair
+                   ? detail::make_pair_value(meta::make_pair_view(host), ctx)
+                   : detail::make_tuple_value(meta::make_tuple_view(host), ctx);
       },
   };
 }

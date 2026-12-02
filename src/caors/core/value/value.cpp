@@ -32,6 +32,14 @@ bool value::is_map_key() const noexcept {
 
 value::value(std::string_view text) : data_(publish<base::string>(text)) {}
 
+const record_field* value::find_field(std::string_view name) const noexcept {
+  const auto* record = as_record();
+  if (!record)
+    return nullptr;
+  const auto field = std::ranges::lower_bound(record->fields, name, {}, &record_field::name);
+  return field != record->fields.end() && field->name == name ? &*field : nullptr;
+}
+
 result<value> value::record(base::guid type, std::span<const record_field> fields) {
   value_record node{type, {fields.begin(), fields.end()}};
   std::ranges::sort(node.fields, {}, &record_field::name);

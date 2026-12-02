@@ -5,10 +5,10 @@
 #define CAORS_SERIALIZATION_TYPES_H_
 
 #include "caors/core/containers.h"
+#include "caors/core/value/value.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
-#include "caors/meta/value/variant.h"
 #include "caors/result.h"
 #include "caors/serialization/codec_ops.h"
 #include "caors/serialization/error.h"
@@ -139,44 +139,13 @@ struct preserved_unknown_field {
   /** @brief 未知字段所在对象的目标类型。 */
   meta::type owner_type{};
   /** @brief 未知成员本身。 */
-  meta::variant_member member{};
-};
-
-/** @brief schema 迁移函数收到的上下文信息。 */
-struct schema_migration_request {
-  /** @brief 目标 C++ 类型。 */
-  meta::type type{};
-  /** @brief 当前正在迁移的 DOM 对象路径；根对象为空，仅在本次回调期间有效。 */
-  const schema_path* path = nullptr;
-  /** @brief 输入数据声明的 schema version；0 表示调用方未声明。 */
-  std::uint32_t source_version = 0;
-  /** @brief 本次读入希望使用的目标 schema version；0 表示不启用版本过滤。 */
-  std::uint32_t target_version = 0;
-};
-
-/** @brief DOM 读入前的 schema 迁移函数表。 */
-struct schema_migration_ops {
-  using migrate_fn = error (*)(const schema_migration_request& request, variant& value,
-                               void* user_data);
-
-  migrate_fn migrate = nullptr;
-  void* user_data = nullptr;
-
-  [[nodiscard]] constexpr bool valid() const noexcept { return migrate != nullptr; }
-
-  [[nodiscard]] error operator()(const schema_migration_request& request, variant& value) const {
-    return migrate != nullptr ? migrate(request, value, user_data) : error{};
-  }
+  core::record_field member{};
 };
 
 /** @brief schema 兼容性相关的序列化语义选项。 */
 struct schema_options {
   unknown_field_policy unknown_fields = unknown_field_policy::ignore;
   missing_field_policy missing_fields = missing_field_policy::reject;
-  /** @brief 输入数据声明的 schema version；用于迁移函数判断来源版本。 */
-  std::uint32_t source_version = 0;
-  /** @brief 可选 DOM 迁移函数；只在 DOM 读入或 JSON 需要先解析为 DOM 时调用。 */
-  const schema_migration_ops* migration = nullptr;
 };
 
 /**
@@ -271,7 +240,7 @@ struct borrowed_view_options {
 /** @brief schema 策略读入阶段可写入的外部状态。 */
 struct schema_state {
   /** @brief 兼容旧接口：只保存未知成员本身，不保存路径。 */
-  variant::object_type* preserved_unknown_fields = nullptr;
+  vector<core::record_field>* preserved_unknown_fields = nullptr;
   /** @brief 保存带路径的未知字段条目。 */
   vector<preserved_unknown_field>* preserved_unknown_field_entries = nullptr;
 };
@@ -318,15 +287,6 @@ struct context {
 
   [[nodiscard]] std::uint32_t effective_schema_version() const noexcept {
     return config.fields.schema_version;
-  }
-
-  [[nodiscard]] std::uint32_t effective_schema_source_version() const noexcept {
-    return config.schema.source_version;
-  }
-
-  [[nodiscard]] const serialization::schema_migration_ops*
-  effective_schema_migration() const noexcept {
-    return config.schema.migration;
   }
 
   [[nodiscard]] const serialization::external_ref_resolver_ops*
@@ -429,7 +389,7 @@ struct context {
 using serialization_text_result = result<string>;
 
 /** @brief 序列化中间值构造结果。 */
-using variant_result = result<variant>;
+using value_result = result<core::value>;
 
 } // namespace caors::serialization
 

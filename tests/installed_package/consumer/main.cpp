@@ -10,12 +10,17 @@
 #include "caors/base/sha256.h"
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
+#include "caors/memory/tracking.h"
 #include "caors/meta.h"
 #include "caors/platform/shared_library.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
 #include "caors/version.h"
 #include "removed_io_api.h"
+
+#if __has_include(<caors/meta/value/variant.h>)
+#error "安装包不应提供旧可变 DOM 编辑接口"
+#endif
 
 #if __has_include(<caors/memory/pmr.h>)
 #error "标准 PMR 直接接入，不再安装双向适配头"

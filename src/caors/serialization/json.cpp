@@ -406,15 +406,15 @@ error serialization::json_writer::write_newline_and_indent(std::size_t depth) {
   return {};
 }
 
-variant_result parse_json(std::string_view text) { return parse_json(text, json_options{}); }
+value_result parse_json(std::string_view text) { return parse_json(text, json_options{}); }
 
-variant_result parse_json(std::string_view text, json_options options) {
+value_result parse_json(std::string_view text, json_options options) {
   return parse_json(text, options, nullptr);
 }
 
-variant_result parse_json(std::string_view text, json_options options,
-                          memory_resource* result_resource) {
-  return detail::parse_json_value(text, options, result_resource);
+value_result parse_json(std::string_view text, json_options options,
+                        memory_resource* scratch_resource) {
+  return detail::parse_json_value(text, options, scratch_resource);
 }
 
 } // namespace caors::serialization

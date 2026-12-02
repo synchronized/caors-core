@@ -99,14 +99,14 @@ TEST_CASE("serialization - roundtrips std pair fields", "[serialization]") {
   CHECK(decoded.entry.first == 9);
   CHECK(decoded.entry.second == "nine");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* entry = value->find_member(caors::string_name{"entry"});
+  const caors::core::record_field* entry = value->find_field("entry");
   REQUIRE(entry != nullptr);
-  REQUIRE(entry->value.is_array());
-  REQUIRE(entry->value.as_array().size() == 2);
-  CHECK(entry->value.as_array()[0].as_i64() == 7);
-  CHECK(entry->value.as_array()[1].as_string() == "seven");
+  REQUIRE(entry->content.as_sequence());
+  REQUIRE(entry->content.as_sequence()->elements.size() == 2);
+  CHECK(*entry->content.as_sequence()->elements[0].content.get_if<std::int64_t>() == 7);
+  CHECK(*entry->content.as_sequence()->elements[1].content.as_string() == "seven");
 }
 
 // 原测试文件：serialization_tuple_variant_roundtrips_std_tuple_fields_test.cpp
@@ -134,15 +134,15 @@ TEST_CASE("serialization - roundtrips std tuple fields", "[serialization]") {
   CHECK(std::get<1>(decoded.entry) == "nine");
   CHECK(std::get<2>(decoded.entry) == 2.5F);
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* entry = value->find_member(caors::string_name{"entry"});
+  const caors::core::record_field* entry = value->find_field("entry");
   REQUIRE(entry != nullptr);
-  REQUIRE(entry->value.is_array());
-  REQUIRE(entry->value.as_array().size() == 3);
-  CHECK(entry->value.as_array()[0].as_i64() == 7);
-  CHECK(entry->value.as_array()[1].as_string() == "seven");
-  CHECK(entry->value.as_array()[2].as_f64() == 1.5);
+  REQUIRE(entry->content.as_sequence());
+  REQUIRE(entry->content.as_sequence()->elements.size() == 3);
+  CHECK(*entry->content.as_sequence()->elements[0].content.get_if<std::int64_t>() == 7);
+  CHECK(*entry->content.as_sequence()->elements[1].content.as_string() == "seven");
+  CHECK(*entry->content.as_sequence()->elements[2].content.get_if<double>() == 1.5);
 }
 
 // 原测试文件：serialization_tuple_variant_roundtrips_std_variant_fields_test.cpp
@@ -169,14 +169,14 @@ TEST_CASE("serialization - roundtrips std variant fields", "[serialization]") {
   REQUIRE(std::holds_alternative<float>(decoded.entry));
   CHECK(std::get<float>(decoded.entry) == 2.5F);
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* entry = value->find_member(caors::string_name{"entry"});
+  const caors::core::record_field* entry = value->find_field("entry");
   REQUIRE(entry != nullptr);
-  REQUIRE(entry->value.is_array());
-  REQUIRE(entry->value.as_array().size() == 2);
-  CHECK(entry->value.as_array()[0].as_u64() == 1U);
-  CHECK(entry->value.as_array()[1].as_string() == "seven");
+  REQUIRE(entry->content.as_sequence());
+  REQUIRE(entry->content.as_sequence()->elements.size() == 2);
+  CHECK(*entry->content.as_sequence()->elements[0].content.get_if<std::uint64_t>() == 1U);
+  CHECK(*entry->content.as_sequence()->elements[1].content.as_string() == "seven");
 }
 
 namespace {

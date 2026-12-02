@@ -17,11 +17,11 @@ namespace caors::serialization::detail {
 
 [[nodiscard]] error read_size_value(reader& reader, std::size_t& value);
 [[nodiscard]] bool type_uses_inline_indirect_value(const any_ref& value) noexcept;
-[[nodiscard]] variant_result make_enum_value(const any_ref& value);
+[[nodiscard]] value_result make_enum_value(const any_ref& value);
 [[nodiscard]] error write_enum_value(writer& writer, const any_ref& value);
 [[nodiscard]] error read_enum_value(reader& reader, const any_ref& target);
-[[nodiscard]] variant_result make_inline_value(const any_ref& host,
-                                               const serialization::context& context);
+[[nodiscard]] value_result make_inline_value(const any_ref& host,
+                                             const serialization::context& context);
 [[nodiscard]] error write_inline_value(writer& writer, const any_ref& host,
                                        const serialization::context& context);
 [[nodiscard]] error read_inline_value(reader& reader, const any_ref& host,
@@ -94,20 +94,20 @@ write_variant_value(writer& writer,
 [[nodiscard]] error read_variant_value(reader& reader, const any_ref& target,
                                        const serialization::context& context);
 
-[[nodiscard]] variant_result
+[[nodiscard]] value_result
 make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>& view,
                     const serialization::context& context);
-[[nodiscard]] variant_result
+[[nodiscard]] value_result
 make_set_value(const meta::cap::set_view<meta::cap::access::read_only>& view,
                const serialization::context& context);
-[[nodiscard]] variant_result
+[[nodiscard]] value_result
 make_associative_value(const meta::cap::associative_view<meta::cap::access::read_only>& view,
                        const serialization::context& context);
-[[nodiscard]] variant_result make_pair_value(const meta::pair_view& view,
-                                             const serialization::context& context);
-[[nodiscard]] variant_result make_tuple_value(const meta::tuple_view& view,
-                                              const serialization::context& context);
-[[nodiscard]] variant_result
+[[nodiscard]] value_result make_pair_value(const meta::pair_view& view,
+                                           const serialization::context& context);
+[[nodiscard]] value_result make_tuple_value(const meta::tuple_view& view,
+                                            const serialization::context& context);
+[[nodiscard]] value_result
 make_variant_value(const meta::cap::variant_view<meta::cap::access::read_only>& view,
                    const serialization::context& context);
 

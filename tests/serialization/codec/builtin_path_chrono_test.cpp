@@ -20,8 +20,8 @@ TEST_CASE("serialization - epoch milliseconds must fit the system clock", "[seri
   using unit = std::chrono::milliseconds;
   clock::time_point value{};
   const auto read = [&](std::int64_t count) {
-    const auto stored = caors::variant::from(count);
-    caors::serialization::variant_reader reader{stored};
+    const auto stored = caors::core::value(count);
+    caors::serialization::value_reader reader{stored};
     return caors::serialization::codec_traits<clock::time_point>::read(reader, value);
   };
   constexpr auto first = std::chrono::duration_cast<unit>(clock::duration::min()).count();
@@ -62,17 +62,16 @@ TEST_CASE("serialization - built in codecs roundtrip chrono values as integers",
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"timeout":2500,"timestamp":1700000000123})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* timeout = value->find_member(caors::string_name{"timeout"});
-  const caors::meta::variant_member* timestamp =
-      value->find_member(caors::string_name{"timestamp"});
+  const caors::core::record_field* timeout = value->find_field("timeout");
+  const caors::core::record_field* timestamp = value->find_field("timestamp");
   REQUIRE(timeout != nullptr);
   REQUIRE(timestamp != nullptr);
-  REQUIRE(timeout->value.try_as_i64() != nullptr);
-  REQUIRE(timestamp->value.try_as_i64() != nullptr);
-  CHECK(*timeout->value.try_as_i64() == 2500);
-  CHECK(*timestamp->value.try_as_i64() == 1700000000123);
+  REQUIRE(timeout->content.get_if<std::int64_t>() != nullptr);
+  REQUIRE(timestamp->content.get_if<std::int64_t>() != nullptr);
+  CHECK(*timeout->content.get_if<std::int64_t>() == 2500);
+  CHECK(*timestamp->content.get_if<std::int64_t>() == 1700000000123);
 
   codec_chrono_actor decoded{};
   const caors::error result =
@@ -100,12 +99,12 @@ TEST_CASE("serialization - built in codecs roundtrip filesystem paths as strings
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"path":"assets/textures/albedo.png"})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* path = value->find_member(caors::string_name{"path"});
+  const caors::core::record_field* path = value->find_field("path");
   REQUIRE(path != nullptr);
-  REQUIRE(path->value.try_as_string() != nullptr);
-  CHECK(*path->value.try_as_string() == "assets/textures/albedo.png");
+  REQUIRE(path->content.as_string() != nullptr);
+  CHECK(*path->content.as_string() == "assets/textures/albedo.png");
 
   codec_path_actor decoded{};
   const caors::error result = caors::read_json_from(decoded, R"({"path":"levels/start.scene"})");
@@ -135,8 +134,8 @@ TEST_CASE("serialization - built in codecs survive late meta type registration",
   CHECK(caors::serialization::find_codec(caors::meta::resolve<std::chrono::seconds>()));
   CHECK_FALSE(caors::meta::find<std::chrono::seconds>());
 
-  const caors::serialization::variant_result probe =
-      caors::serialization::to_variant(caors::any::from(*id));
+  const caors::serialization::value_result probe =
+      caors::serialization::to_value(caors::any::from(*id));
   REQUIRE(probe.succeeded());
   CHECK_FALSE(caors::meta::find<std::chrono::seconds>());
 

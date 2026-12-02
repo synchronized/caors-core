@@ -70,31 +70,14 @@ private:
 
 /** @brief 将 DOM 值编码为标准 MessagePack 字节。 */
 [[nodiscard]] CAORS_API byte_buffer_result
-encode_messagepack(const variant& value, memory_resource* result_resource = nullptr);
+encode_messagepack(const core::value& value, memory_resource* result_resource = nullptr);
 
-/**
- * @brief 从一个完整 MessagePack 根值解析 DOM。
- *
- * 字符串 key 的 map 解析为 object，其他 map 解析为 dictionary。bin、ext、保留标记和根值后的
- * 尾随数据在当前版本中返回 `errc::unsupported` 或 `errc::invalid_argument`。
+/** @brief 将完整根值解析为不可变值。字符串键映射成为记录，重复名称或不可表示的键返回错误。
+ * scratch_resource 仅用于本次解析，返回值独立拥有载荷。
  */
-[[nodiscard]] CAORS_API variant_result parse_messagepack(std::span<const std::byte> bytes,
-                                                         messagepack_options options = {});
-
-/** @brief 使用指定结果资源解析一个完整 MessagePack 根值。 */
-[[nodiscard]] CAORS_API variant_result parse_messagepack(std::span<const std::byte> bytes,
-                                                         messagepack_options options,
-                                                         memory_resource* result_resource);
-
-/**
- * @brief 使用指定结果资源和 scratch 资源解析一个完整 MessagePack 根值。
- *
- * `scratch_resource` 为空时使用当前线程的库 scratch 资源。返回 DOM 不引用 scratch 资源。
- */
-[[nodiscard]] CAORS_API variant_result parse_messagepack(std::span<const std::byte> bytes,
-                                                         messagepack_options options,
-                                                         memory_resource* result_resource,
-                                                         memory_resource* scratch_resource);
+[[nodiscard]] CAORS_API value_result parse_messagepack(std::span<const std::byte> bytes,
+                                                       messagepack_options options = {},
+                                                       memory_resource* scratch_resource = nullptr);
 
 } // namespace caors::serialization
 

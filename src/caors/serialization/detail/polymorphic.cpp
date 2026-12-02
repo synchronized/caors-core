@@ -44,32 +44,27 @@ base::string_name polymorphic_type_name_field(const serialization::context& cont
                                                     : default_polymorphic_type_name_field();
 }
 
-const meta::variant_member* find_variant_member(const variant& source,
-                                                base::string_name name) noexcept {
-  return source.is_object() ? source.find_member(name) : nullptr;
-}
-
-bool is_polymorphic_envelope(const variant& source,
+bool is_polymorphic_envelope(const core::value& source,
                              const serialization::context& context) noexcept {
-  const meta::variant_member* type_member =
-      find_variant_member(source, polymorphic_type_field(context));
-  const meta::variant_member* value_member =
-      find_variant_member(source, polymorphic_value_field(context));
-  return type_member != nullptr && type_member->value.is_string() && value_member != nullptr;
+  const core::record_field* type_member = source.find_field(polymorphic_type_field(context).view());
+  const core::record_field* value_member =
+      source.find_field(polymorphic_value_field(context).view());
+  return type_member != nullptr && type_member->content.as_string() && value_member != nullptr;
 }
 
-result<type_guid> read_polymorphic_type_guid(const variant& envelope,
+result<type_guid> read_polymorphic_type_guid(const core::value& envelope,
                                              const serialization::context& context) {
-  if (!envelope.is_object()) {
+  if (!envelope.as_record()) {
     return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
-  const meta::variant_member* type_member = envelope.find_member(polymorphic_type_field(context));
-  if (type_member == nullptr || !type_member->value.is_string()) {
+  const core::record_field* type_member =
+      envelope.find_field(polymorphic_type_field(context).view());
+  if (type_member == nullptr || !type_member->content.as_string()) {
     return caors::unexpected{caors::error{errc::not_found}};
   }
 
-  const string& text = type_member->value.as_string();
+  const string& text = *type_member->content.as_string();
   const std::optional<guid> parsed = guid::parse(std::string_view{text.data(), text.size()});
   if (!parsed.has_value()) {
     return caors::unexpected{caors::error{errc::invalid_type}};
@@ -83,11 +78,11 @@ result<type_guid> read_polymorphic_type_guid(const variant& envelope,
   return result;
 }
 
-const variant* read_polymorphic_value(const variant& envelope,
-                                      const serialization::context& context) noexcept {
-  const meta::variant_member* value_member =
-      find_variant_member(envelope, polymorphic_value_field(context));
-  return value_member != nullptr ? &value_member->value : nullptr;
+const core::value* read_polymorphic_value(const core::value& envelope,
+                                          const serialization::context& context) noexcept {
+  const core::record_field* value_member =
+      envelope.find_field(polymorphic_value_field(context).view());
+  return value_member != nullptr ? &value_member->content : nullptr;
 }
 
 result<meta::type> resolve_polymorphic_meta_type(const serialization::context& context,
@@ -108,39 +103,36 @@ result<meta::type> resolve_polymorphic_meta_type(const serialization::context& c
   return dynamic_type;
 }
 
-variant_result make_polymorphic_envelope(type_guid guid, base::string_name type_name,
-                                         variant stored_value,
-                                         const serialization::context& context) {
+value_result make_polymorphic_envelope(type_guid guid, base::string_name type_name,
+                                       core::value stored_value,
+                                       const serialization::context& context) {
   if (!guid) {
     return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
-  variant::object_type members;
+  vector<core::record_field> members;
   members.reserve(context.config.polymorphic.write_type_name && type_name ? 3 : 2);
   std::array<char, guid::text_size> buffer;
-  members.push_back(meta::variant_member{
-      polymorphic_type_field(context),
-      0,
-      variant::from(guid.value.format_to(buffer)),
+  members.push_back(core::record_field{
+      base::string{polymorphic_type_field(context).view()},
+      core::value(guid.value.format_to(buffer)),
   });
   if (context.config.polymorphic.write_type_name && type_name) {
-    members.push_back(meta::variant_member{
-        polymorphic_type_name_field(context),
-        0,
-        variant::from(type_name.view()),
+    members.push_back(core::record_field{
+        base::string{polymorphic_type_name_field(context).view()},
+        core::value(type_name.view()),
     });
   }
-  members.push_back(meta::variant_member{
-      polymorphic_value_field(context),
-      0,
+  members.push_back(core::record_field{
+      base::string{polymorphic_value_field(context).view()},
       std::move(stored_value),
   });
 
-  return variant::object(std::move(members));
+  return core::value::record({}, members);
 }
 
-variant_result make_polymorphic_envelope(const meta::type& dynamic_type, variant stored_value,
-                                         const serialization::context& context) {
+value_result make_polymorphic_envelope(const meta::type& dynamic_type, core::value stored_value,
+                                       const serialization::context& context) {
   return make_polymorphic_envelope(dynamic_type.guid(), dynamic_type.name(),
                                    std::move(stored_value), context);
 }

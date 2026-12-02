@@ -8,34 +8,38 @@
 
 namespace caors::serialization {
 
-error write_value_to(writer& writer, const variant& value) {
+error write_value_to(writer& writer, const core::value& value) {
   switch (value.kind()) {
-  case meta::variant_kind::null:
+  case core::value_kind::null:
     return writer.write_null();
-  case meta::variant_kind::boolean:
-    return writer.write_bool(value.as_bool());
-  case meta::variant_kind::signed_integer:
-    return writer.write_i64(value.as_i64());
-  case meta::variant_kind::unsigned_integer:
-    return writer.write_u64(value.as_u64());
-  case meta::variant_kind::floating:
-    return writer.write_f64(value.as_f64());
-  case meta::variant_kind::string:
-    return writer.write_string(value.as_string());
-  case meta::variant_kind::array: {
-    error status = writer.begin_array(value.as_array().size());
+  case core::value_kind::boolean:
+    return writer.write_bool(*value.get_if<bool>());
+  case core::value_kind::int64:
+    return writer.write_i64(*value.get_if<std::int64_t>());
+  case core::value_kind::uint64:
+    return writer.write_u64(*value.get_if<std::uint64_t>());
+  case core::value_kind::float32:
+    return writer.write_f64(*value.get_if<float>());
+  case core::value_kind::float64:
+    return writer.write_f64(*value.get_if<double>());
+  case core::value_kind::string:
+    return writer.write_string(*value.as_string());
+  case core::value_kind::sequence: {
+    if (value.as_sequence()->mode != core::sequence_mode::positional)
+      return errc::unsupported;
+    error status = writer.begin_array(value.as_sequence()->elements.size());
     if (status) {
       return status;
     }
 
     std::size_t index = 0;
-    for (const variant& element : value.as_array()) {
+    for (const auto& element : value.as_sequence()->elements) {
       status = writer.begin_element(index);
       if (status) {
         return status;
       }
 
-      status = write_value_to(writer, element);
+      status = write_value_to(writer, element.content);
       if (status) {
         return status;
       }
@@ -50,14 +54,14 @@ error write_value_to(writer& writer, const variant& value) {
 
     return writer.end_array();
   }
-  case meta::variant_kind::dictionary: {
-    error status = writer.begin_dictionary(value.as_dictionary().size());
+  case core::value_kind::map: {
+    error status = writer.begin_dictionary(value.as_map()->entries.size());
     if (status) {
       return status;
     }
 
     std::size_t index = 0;
-    for (const meta::variant_entry& entry : value.as_dictionary()) {
+    for (const core::map_entry& entry : value.as_map()->entries) {
       status = writer.begin_entry(index);
       if (status) {
         return status;
@@ -83,7 +87,7 @@ error write_value_to(writer& writer, const variant& value) {
         return status;
       }
 
-      status = write_value_to(writer, entry.value);
+      status = write_value_to(writer, entry.content);
       if (status) {
         return status;
       }
@@ -103,13 +107,14 @@ error write_value_to(writer& writer, const variant& value) {
 
     return writer.end_dictionary();
   }
-  case meta::variant_kind::object: {
+  case core::value_kind::record: {
+    if (value.as_record()->type)
+      return errc::unsupported;
     serialization::type_schema type_schema;
     type_schema.has_explicit_fields = true;
-    type_schema.fields.reserve(value.as_object().size());
-    for (const meta::variant_member& member : value.as_object()) {
-      serialization::field_options options = serialization::make_field(member.name.view());
-      options.field_id = member.field_id;
+    type_schema.fields.reserve(value.as_record()->fields.size());
+    for (const core::record_field& member : value.as_record()->fields) {
+      serialization::field_options options = serialization::make_field(member.name);
       type_schema.fields.emplace_back(options);
     }
 
@@ -118,8 +123,8 @@ error write_value_to(writer& writer, const variant& value) {
       return status;
     }
 
-    for (std::size_t index = 0; index < value.as_object().size(); ++index) {
-      const meta::variant_member& member = value.as_object()[index];
+    for (std::size_t index = 0; index < value.as_record()->fields.size(); ++index) {
+      const core::record_field& member = value.as_record()->fields[index];
       status = serialization::detail::validate_field_for_writer(type_schema.fields[index],
                                                                 writer.features());
       if (status) {
@@ -131,7 +136,7 @@ error write_value_to(writer& writer, const variant& value) {
         return status;
       }
 
-      status = write_value_to(writer, member.value);
+      status = write_value_to(writer, member.content);
       if (status) {
         return status;
       }
@@ -144,9 +149,9 @@ error write_value_to(writer& writer, const variant& value) {
 
     return writer.end_object();
   }
+  default:
+    return {errc::unsupported};
   }
-
-  return {errc::invalid_argument};
 }
 
 } // namespace caors::serialization

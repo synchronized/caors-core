@@ -50,32 +50,30 @@ TEST_CASE("serialization - built in guid codecs use static capabilities without 
   const std::optional<caors::guid> id = caors::guid::parse("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
   REQUIRE(id.has_value());
 
-  const caors::serialization::variant_result value =
-      caors::serialization::to_variant(caors::any::from(*id));
+  const caors::serialization::value_result value =
+      caors::serialization::to_value(caors::any::from(*id));
   REQUIRE(value.succeeded());
-  REQUIRE(value->try_as_string() != nullptr);
-  CHECK(*value->try_as_string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
+  REQUIRE(value->as_string() != nullptr);
+  CHECK(*value->as_string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
 }
 
 TEST_CASE("serialization - built in codecs deserialize guid and type guid from strings",
           "[serialization]") {
   require_codec_guid_actor_metadata();
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::string_view{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::string_view{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"type"},
-      0,
-      caors::variant::from(std::string_view{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"}),
+  members.push_back(caors::core::record_field{
+      "type",
+      caors::core::value(std::string_view{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"}),
   });
 
   codec_guid_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   CHECK(actor.id.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
@@ -94,16 +92,15 @@ using namespace caors::tests::serialization;
 TEST_CASE("serialization - built in codecs reject invalid guid text", "[serialization]") {
   require_codec_guid_actor_metadata();
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"id"},
-      0,
-      caors::variant::from(std::string_view{"invalid-guid"}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "id",
+      caors::core::value(std::string_view{"invalid-guid"}),
   });
 
   codec_guid_actor actor{};
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -137,11 +134,13 @@ TEST_CASE("serialization - built in codecs serialize guid and type guid as scala
       text.value() ==
       R"({"id":"2f6d1f64-7a3a-4db2-9a2d-123456789abc","type":"5ed39a97-7b20-4d87-86ac-e62a4a615b10"})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  REQUIRE(value->as_object().size() == 2);
-  CHECK(value->as_object()[0].value.kind() == caors::meta::variant_kind::string);
-  CHECK(value->as_object()[0].value.as_string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
-  CHECK(value->as_object()[1].value.kind() == caors::meta::variant_kind::string);
-  CHECK(value->as_object()[1].value.as_string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
+  REQUIRE(value->as_record()->fields.size() == 2);
+  CHECK(value->as_record()->fields[0].content.kind() == caors::core::value_kind::string);
+  CHECK(*value->as_record()->fields[0].content.as_string() ==
+        "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
+  CHECK(value->as_record()->fields[1].content.kind() == caors::core::value_kind::string);
+  CHECK(*value->as_record()->fields[1].content.as_string() ==
+        "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 }

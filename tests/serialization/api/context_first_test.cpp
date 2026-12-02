@@ -109,12 +109,12 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"value":507})");
 
-  caors::serialization::variant_result value = caors::to_value(context, actor);
+  caors::serialization::value_result value = caors::to_value(context, actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* member = value->find_member(caors::string_name{"value"});
+  const caors::core::record_field* member = value->find_field("value");
   REQUIRE(member != nullptr);
-  REQUIRE(member->value.try_as_i64() != nullptr);
-  CHECK(*member->value.try_as_i64() == 507);
+  REQUIRE(member->content.get_if<std::int64_t>() != nullptr);
+  CHECK(*member->content.get_if<std::int64_t>() == 507);
 
   caors::serialization::json_writer writer;
   REQUIRE(caors::serialize(context, actor, writer).succeeded());
@@ -124,17 +124,16 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
   REQUIRE(caors::read_json_from(context, decoded, R"({"value":512})").succeeded());
   CHECK(decoded.value.value == 12);
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"value"},
-      0,
-      caors::variant::from(std::int64_t{515}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "value",
+      caors::core::value(std::int64_t{515}),
   });
 
   context_codec_actor decoded_from_dom{};
-  REQUIRE(
-      caors::read_value_from(context, decoded_from_dom, caors::variant::object(std::move(members)))
-          .succeeded());
+  REQUIRE(caors::read_value_from(context, decoded_from_dom,
+                                 caors::core::value::record({}, members).value())
+              .succeeded());
   CHECK(decoded_from_dom.value.value == 15);
 }
 
@@ -158,11 +157,10 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   REQUIRE(caors::read_json_from(context, from_json, json).succeeded());
   CHECK(from_json.value.value == 7);
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{caors::string_name{"value"}, 0,
-                                                caors::variant::from(std::int64_t{509})});
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{"value", caors::core::value(std::int64_t{509})});
   context_codec_actor from_dom{};
-  REQUIRE(caors::read_value_from(context, from_dom, caors::variant::object(std::move(members)))
+  REQUIRE(caors::read_value_from(context, from_dom, caors::core::value::record({}, members).value())
               .succeeded());
   CHECK(from_dom.value.value == 9);
 

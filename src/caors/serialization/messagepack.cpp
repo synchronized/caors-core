@@ -36,48 +36,55 @@ using detail::mp::append_size;
 using detail::mp::append_string;
 using detail::mp::append_unsigned;
 
-error append_value(byte_buffer& output, const variant& value) {
+error append_value(byte_buffer& output, const core::value& value) {
   switch (value.kind()) {
-  case meta::variant_kind::null:
+  case core::value_kind::null:
     append_byte(output, 0xC0U);
     return {};
-  case meta::variant_kind::boolean:
-    append_byte(output, value.as_bool() ? 0xC3U : 0xC2U);
+  case core::value_kind::boolean:
+    append_byte(output, *value.get_if<bool>() ? 0xC3U : 0xC2U);
     return {};
-  case meta::variant_kind::signed_integer:
-    append_signed(output, value.as_i64());
+  case core::value_kind::int64:
+    append_signed(output, *value.get_if<std::int64_t>());
     return {};
-  case meta::variant_kind::unsigned_integer:
-    append_unsigned(output, value.as_u64());
+  case core::value_kind::uint64:
+    append_unsigned(output, *value.get_if<std::uint64_t>());
     return {};
-  case meta::variant_kind::floating:
+  case core::value_kind::float32:
     append_byte(output, 0xCBU);
-    append_big_endian(output, std::bit_cast<std::uint64_t>(value.as_f64()));
+    append_big_endian(output,
+                      std::bit_cast<std::uint64_t>(static_cast<double>(*value.get_if<float>())));
     return {};
-  case meta::variant_kind::string:
-    return append_string(output, value.as_string());
-  case meta::variant_kind::array: {
-    error status = append_size(output, value.as_array().size(), 0x90U, 0xDCU, 0xDDU);
+  case core::value_kind::float64:
+    append_byte(output, 0xCBU);
+    append_big_endian(output, std::bit_cast<std::uint64_t>(*value.get_if<double>()));
+    return {};
+  case core::value_kind::string:
+    return append_string(output, *value.as_string());
+  case core::value_kind::sequence: {
+    if (value.as_sequence()->mode != core::sequence_mode::positional)
+      return errc::unsupported;
+    error status = append_size(output, value.as_sequence()->elements.size(), 0x90U, 0xDCU, 0xDDU);
     if (status) {
       return status;
     }
-    for (const variant& element : value.as_array()) {
-      status = append_value(output, element);
+    for (const auto& element : value.as_sequence()->elements) {
+      status = append_value(output, element.content);
       if (status) {
         return status;
       }
     }
     return {};
   }
-  case meta::variant_kind::dictionary: {
-    error status = append_size(output, value.as_dictionary().size(), 0x80U, 0xDEU, 0xDFU);
+  case core::value_kind::map: {
+    error status = append_size(output, value.as_map()->entries.size(), 0x80U, 0xDEU, 0xDFU);
     if (status) {
       return status;
     }
-    for (const meta::variant_entry& entry : value.as_dictionary()) {
+    for (const core::map_entry& entry : value.as_map()->entries) {
       status = append_value(output, entry.key);
       if (!status) {
-        status = append_value(output, entry.value);
+        status = append_value(output, entry.content);
       }
       if (status) {
         return status;
@@ -85,15 +92,17 @@ error append_value(byte_buffer& output, const variant& value) {
     }
     return {};
   }
-  case meta::variant_kind::object: {
-    error status = append_size(output, value.as_object().size(), 0x80U, 0xDEU, 0xDFU);
+  case core::value_kind::record: {
+    if (value.as_record()->type)
+      return errc::unsupported;
+    error status = append_size(output, value.as_record()->fields.size(), 0x80U, 0xDEU, 0xDFU);
     if (status) {
       return status;
     }
-    for (const meta::variant_member& member : value.as_object()) {
-      status = append_string(output, member.name.view());
+    for (const core::record_field& member : value.as_record()->fields) {
+      status = append_string(output, member.name);
       if (!status) {
-        status = append_value(output, member.value);
+        status = append_value(output, member.content);
       }
       if (status) {
         return status;
@@ -101,8 +110,9 @@ error append_value(byte_buffer& output, const variant& value) {
     }
     return {};
   }
+  default:
+    return unsupported_messagepack();
   }
-  return unsupported_messagepack();
 }
 
 } // namespace
@@ -525,7 +535,7 @@ result<byte_buffer, plan_error> to_messagepack(const plan& compiled, meta::const
   return bytes;
 }
 
-byte_buffer_result encode_messagepack(const variant& value, memory_resource* result_resource) {
+byte_buffer_result encode_messagepack(const core::value& value, memory_resource* result_resource) {
   byte_buffer bytes = make_byte_buffer(result_resource);
   if (const error status = append_value(bytes, value); status)
     return caors::unexpected{status};

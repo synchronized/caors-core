@@ -827,8 +827,7 @@ auto reflected = caors::meta::find("game.actor");
 - `include/caors/meta/cap/intrinsic_traits.h` 和 `include/caors/meta/cap/wrapper/std.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
   `std::pair`、`std::tuple`、`std::variant`、`std::set`、`std::unordered_set`、`std::map`、`std::unordered_map` 以及 CAORS 容器别名的默认 traits 特化。
 - `include/caors/meta/cap/intrinsic_traits.h` 是 STL/CAORS 容器、wrapper 和反射 traits 适配的聚合入口，不包含序列化 codec。
-- `include/caors/meta/value.h` 是 meta value umbrella 头，提供 `any`、各类运行期 view 和
-  `caors::variant` DOM 值；具体 view 头位于 `include/caors/meta/value/`。
+- `include/caors/meta/value.h` 是 meta value umbrella 头，提供运行期值和借用入口；持久化数据使用 `caors::core::value`。
 - 相关可运行示例位于 `examples/meta/` 和 `examples/serialization/`，示例组织规则见
   [examples/README.md](../../examples/README.md)。
 - 行为测试按 meta 能力主题位于 `tests/meta/property/`、`tests/meta/method/`、`tests/meta/value/`

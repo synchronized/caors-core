@@ -27,10 +27,10 @@
 namespace caors::serialization {
 
 /** @brief 把运行期 C++ 值转换为序列化中间值。 */
-[[nodiscard]] CAORS_API variant_result to_variant(const any& data);
+[[nodiscard]] CAORS_API value_result to_value(const any& data);
 
 /** @brief 把运行期 C++ 引用转换为序列化中间值。不可拷贝引用会返回不支持。 */
-[[nodiscard]] CAORS_API variant_result to_variant(const any_ref& data);
+[[nodiscard]] CAORS_API value_result to_value(const any_ref& data);
 
 namespace detail {
 
@@ -79,18 +79,18 @@ template <typename T>
   return detail::serialize(context, meta_type, &object, writer);
 }
 
-/** @brief 将序列化 DOM 中间值写入指定后端。 */
-[[nodiscard]] CAORS_API error write_value_to(writer& writer, const variant& value);
+/** @brief 将不可变值写入指定后端。 */
+[[nodiscard]] CAORS_API error write_value_to(writer& writer, const core::value& value);
 
-/** @brief 解析 JSON 文本为序列化 DOM 中间值。 */
-[[nodiscard]] CAORS_API variant_result parse_json(std::string_view text);
+/** @brief 解析 JSON 文本为不可变值。 */
+[[nodiscard]] CAORS_API value_result parse_json(std::string_view text);
 
-/** @brief 按格式选项解析 JSON 文本为序列化 DOM 中间值。 */
-[[nodiscard]] CAORS_API variant_result parse_json(std::string_view text, json_options options);
+/** @brief 按格式选项解析 JSON 文本为不可变值。 */
+[[nodiscard]] CAORS_API value_result parse_json(std::string_view text, json_options options);
 
-/** @brief 使用指定资源构造返回的 DOM 值。资源须比使用它的值长寿，传入空指针使用默认资源。 */
-[[nodiscard]] CAORS_API variant_result parse_json(std::string_view text, json_options options,
-                                                  memory_resource* result_resource);
+/** @brief 在指定暂存资源上解析；记录、序列和字符串的结果独立于该资源。 */
+[[nodiscard]] CAORS_API value_result parse_json(std::string_view text, json_options options,
+                                                memory_resource* scratch_resource);
 
 namespace detail {
 
@@ -100,17 +100,9 @@ schema_serialized_field_name(const serialization::field_schema& field) noexcept 
 }
 
 [[nodiscard]] inline bool
-schema_member_matches_field(const meta::variant_member& member,
+schema_member_matches_field(const core::record_field& member,
                             const serialization::field_schema& field) noexcept {
   const base::string_name name = schema_serialized_field_name(field);
-  if (field.field_id != 0 && member.field_id == field.field_id) {
-    return true;
-  }
-
-  if (field.legacy_field_id != 0 && member.field_id == field.legacy_field_id) {
-    return true;
-  }
-
   if (!name.empty() && member.name == name) {
     return true;
   }
@@ -118,20 +110,9 @@ schema_member_matches_field(const meta::variant_member& member,
   return !field.legacy_serialized_name.empty() && member.name == field.legacy_serialized_name;
 }
 
-[[nodiscard]] inline bool schema_member_is_known(const serialization::type_schema& schema,
-                                                 const meta::variant_member& member) noexcept {
-  for (const serialization::field_schema& field : schema.fields) {
-    if (schema_member_matches_field(member, field)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
 [[nodiscard]] inline const serialization::field_schema*
 find_schema_member_field(const serialization::type_schema& schema,
-                         const meta::variant_member& member) noexcept {
+                         const core::record_field& member) noexcept {
   for (const serialization::field_schema& field : schema.fields) {
     if (schema_member_matches_field(member, field)) {
       return &field;
@@ -142,12 +123,12 @@ find_schema_member_field(const serialization::type_schema& schema,
 }
 
 [[nodiscard]] inline schema_path append_schema_member_path(const schema_path& path,
-                                                           const meta::variant_member& member) {
+                                                           const core::record_field& member) {
   schema_path nested = path;
   nested.push_back(schema_path_segment{
       schema_path_segment_kind::member,
-      member.name,
-      member.field_id,
+      string_name{member.name},
+      0,
       0,
   });
   return nested;
@@ -196,12 +177,12 @@ find_schema_member_field(const serialization::type_schema& schema,
 
 [[nodiscard]] inline error apply_unknown_field_policy_tree(const serialization::context& context,
                                                            const meta::type& type,
-                                                           const variant& value,
+                                                           const core::value& value,
                                                            const schema_path& path);
 
 [[nodiscard]] inline error
 apply_unknown_field_policy_to_nested_value(const serialization::context& context,
-                                           meta::type value_type, const variant& value,
+                                           meta::type value_type, const core::value& value,
                                            const schema_path& path) {
   if (const error status = schema_check_path_depth(context, path); status) {
     return status;
@@ -210,16 +191,16 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
   value_type = schema_unwrap_inline_indirect_type(value_type);
   if (value_type.kind() == meta::type_kind::sequence || value_type.kind() == meta::type_kind::set) {
     const meta::type element_type = schema_unwrap_inline_indirect_type(value_type.get_value_type());
-    const variant::array_type* elements = value.try_as_array();
+    const core::value_sequence* elements = value.as_sequence();
     if (elements == nullptr || !serialization::contains(element_type)) {
       return {};
     }
 
-    for (std::size_t index = 0; index < elements->size(); ++index) {
+    for (std::size_t index = 0; index < elements->elements.size(); ++index) {
       schema_path element_path =
           append_schema_index_path(path, schema_path_segment_kind::element, index);
-      if (const error status = apply_unknown_field_policy_tree(context, element_type,
-                                                               (*elements)[index], element_path);
+      if (const error status = apply_unknown_field_policy_tree(
+              context, element_type, elements->elements[index].content, element_path);
           status) {
         return status;
       }
@@ -230,16 +211,16 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
 
   if (value_type.kind() == meta::type_kind::associative) {
     const meta::type mapped_type = schema_unwrap_inline_indirect_type(value_type.get_value_type());
-    const variant::dictionary_type* entries = value.try_as_dictionary();
+    const core::value_map* entries = value.as_map();
     if (entries == nullptr || !serialization::contains(mapped_type)) {
       return {};
     }
 
-    for (std::size_t index = 0; index < entries->size(); ++index) {
+    for (std::size_t index = 0; index < entries->entries.size(); ++index) {
       schema_path mapped_path =
           append_schema_index_path(path, schema_path_segment_kind::dictionary_value, index);
       if (const error status = apply_unknown_field_policy_tree(
-              context, mapped_type, (*entries)[index].value, mapped_path);
+              context, mapped_type, entries->entries[index].content, mapped_path);
           status) {
         return status;
       }
@@ -248,7 +229,7 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
     return {};
   }
 
-  if (!value.is_object() || !serialization::contains(value_type)) {
+  if (!value.as_record() || !serialization::contains(value_type)) {
     return {};
   }
 
@@ -257,7 +238,7 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
 
 [[nodiscard]] inline error apply_unknown_field_policy(const serialization::context& context,
                                                       const meta::type& type,
-                                                      const variant& value) {
+                                                      const core::value& value) {
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
   const schema_path root{allocator<schema_path_segment>{scratch_scope.resource()}};
   return apply_unknown_field_policy_tree(context, type, value, root);
@@ -265,9 +246,9 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
 
 [[nodiscard]] inline error apply_unknown_field_policy_tree(const serialization::context& context,
                                                            const meta::type& type,
-                                                           const variant& value,
+                                                           const core::value& value,
                                                            const schema_path& path) {
-  if (context.config.schema.unknown_fields == unknown_field_policy::ignore || !value.is_object()) {
+  if (context.config.schema.unknown_fields == unknown_field_policy::ignore || !value.as_record()) {
     return {};
   }
 
@@ -281,13 +262,13 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
     return {errc::invalid_type};
   }
 
-  for (const meta::variant_member& member : value.as_object()) {
+  for (const core::record_field& member : value.as_record()->fields) {
     const serialization::field_schema* field = find_schema_member_field(*schema, member);
     if (field != nullptr) {
       const meta::type field_type = schema_field_type(type, *field);
       schema_path nested_path = append_schema_member_path(path, member);
       if (const error status = apply_unknown_field_policy_to_nested_value(
-              context, field_type, member.value, nested_path);
+              context, field_type, member.content, nested_path);
           status) {
         return status;
       }
@@ -323,8 +304,8 @@ apply_unknown_field_policy_to_nested_value(const serialization::context& context
 }
 
 template <typename T>
-[[nodiscard]] error read_migrated_dom_value_from(const serialization::context& context, T& object,
-                                                 const variant& value) {
+[[nodiscard]] error read_dom_value_from(const serialization::context& context, T& object,
+                                        const core::value& value) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   const meta::type type = find_registered_type<value_type>(context);
   if (!type.registered()) {
@@ -336,42 +317,15 @@ template <typename T>
     return {errc::not_found};
   }
 
-  if (context.config.schema.unknown_fields != unknown_field_policy::ignore && value.is_object()) {
+  if (context.config.schema.unknown_fields != unknown_field_policy::ignore && value.as_record()) {
     if (const error status = apply_unknown_field_policy(context, meta_type, value); status) {
       return status;
     }
   }
 
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  serialization::variant_reader reader{value, scratch_scope.resource()};
+  serialization::value_reader reader{value, scratch_scope.resource()};
   return detail::deserialize(context, meta_type, &object, reader);
-}
-
-template <typename T>
-[[nodiscard]] error read_dom_value_from(const serialization::context& context, T& object,
-                                        const variant& value) {
-  const serialization::schema_migration_ops* migration = context.effective_schema_migration();
-  if (migration == nullptr || !migration->valid()) {
-    return read_migrated_dom_value_from(context, object, value);
-  }
-
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const meta::type type = find_registered_type<value_type>(context);
-  if (!type.registered()) {
-    return {errc::missing_type};
-  }
-
-  const meta::type meta_type = find_registered_type(context, type.id());
-  if (!meta_type) {
-    return {errc::not_found};
-  }
-
-  variant migrated = value;
-  if (const error status = apply_schema_migration(context, meta_type, migrated); status) {
-    return status;
-  }
-
-  return read_migrated_dom_value_from(context, object, migrated);
 }
 
 template <typename T>
@@ -379,10 +333,8 @@ template <typename T>
                                         std::string_view text, json_options options) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
-  const serialization::schema_migration_ops* migration = context.effective_schema_migration();
-  if (context.config.schema.unknown_fields != unknown_field_policy::ignore ||
-      (migration != nullptr && migration->valid())) {
-    variant_result value = parse_json(text, options, context.effective_result_resource());
+  if (context.config.schema.unknown_fields != unknown_field_policy::ignore) {
+    value_result value = parse_json(text, options, context.effective_scratch_resource());
     if (value.failed()) {
       return value.error();
     }
@@ -441,15 +393,15 @@ template <typename T>
   return detail::deserialize(context, meta_type, &object, reader);
 }
 
-/** @brief 按上下文从序列化 DOM 中间值读回对象。 */
+/** @brief 按上下文从不可变值读回对象。 */
 template <typename T>
 [[nodiscard]] error read_value_from(const serialization::context& context, T& object,
-                                    const variant& value) {
+                                    const core::value& value) {
   return detail::read_dom_value_from(context, object, value);
 }
 
-/** @brief 从序列化 DOM 中间值读回对象。 */
-template <typename T> [[nodiscard]] error read_value_from(T& object, const variant& value) {
+/** @brief 从不可变值读回对象。 */
+template <typename T> [[nodiscard]] error read_value_from(T& object, const core::value& value) {
   return read_value_from(serialization::context{}, object, value);
 }
 
@@ -478,8 +430,8 @@ template <typename T>
   return detail::read_json_text_from(context, object, text, options);
 }
 
-/** @brief 把已注册序列化和 meta 字段信息的 C++ 对象转换为序列化 DOM 中间值。 */
-template <typename T> [[nodiscard]] variant_result to_value(const T& object) {
+/** @brief 把已注册序列化和 meta 字段信息的 C++ 对象转换为不可变值。 */
+template <typename T> [[nodiscard]] value_result to_value(const T& object) {
   serialization::context context{};
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
@@ -494,9 +446,9 @@ template <typename T> [[nodiscard]] variant_result to_value(const T& object) {
   return detail::to_serialization_value(context, meta_type, &object);
 }
 
-/** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文转换为序列化 DOM 中间值。 */
+/** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文转换为不可变值。 */
 template <typename T>
-[[nodiscard]] variant_result to_value(const serialization::context& context, const T& object) {
+[[nodiscard]] value_result to_value(const serialization::context& context, const T& object) {
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
     return caors::unexpected{caors::error{errc::missing_type}};
@@ -657,14 +609,11 @@ template <typename T>
 [[nodiscard]] error read_messagepack_from(const serialization::context& context, T& object,
                                           std::span<const std::byte> bytes,
                                           messagepack_options options = {}) {
-  const auto* migration = context.effective_schema_migration();
-  if (context.config.schema.unknown_fields == unknown_field_policy::ignore &&
-      (!migration || !migration->valid())) {
+  if (context.config.schema.unknown_fields == unknown_field_policy::ignore) {
     return detail::read_indexed_messagepack(context, detail::find_registered_type<T>(context),
                                             &object, bytes, options);
   }
-  variant_result value = parse_messagepack(bytes, options, context.effective_result_resource(),
-                                           context.effective_scratch_resource());
+  value_result value = parse_messagepack(bytes, options, context.effective_scratch_resource());
   return value.failed() ? value.error() : read_value_from(context, object, *value);
 }
 

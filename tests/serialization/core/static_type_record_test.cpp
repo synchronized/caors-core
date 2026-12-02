@@ -61,17 +61,17 @@ using namespace caors::tests::serialization::static_type_record;
 TEST_CASE("serialization - static enum data handles unregistered enum values", "[serialization]") {
   static_enum_color color = static_enum_color::blue;
 
-  const caors::serialization::variant_result ref_value =
-      caors::serialization::to_variant(caors::any_ref::from(color));
+  const caors::serialization::value_result ref_value =
+      caors::serialization::to_value(caors::any_ref::from(color));
   REQUIRE(ref_value.succeeded());
-  REQUIRE(ref_value->try_as_u64() != nullptr);
-  CHECK(ref_value->as_u64() == 2U);
+  REQUIRE(ref_value->get_if<std::uint64_t>() != nullptr);
+  CHECK(*ref_value->get_if<std::uint64_t>() == 2U);
 
-  const caors::serialization::variant_result owned_value =
-      caors::serialization::to_variant(caors::any::from(color));
+  const caors::serialization::value_result owned_value =
+      caors::serialization::to_value(caors::any::from(color));
   REQUIRE(owned_value.succeeded());
-  REQUIRE(owned_value->try_as_u64() != nullptr);
-  CHECK(owned_value->as_u64() == 2U);
+  REQUIRE(owned_value->get_if<std::uint64_t>() != nullptr);
+  CHECK(*owned_value->get_if<std::uint64_t>() == 2U);
 
   require_serializable_property_type<static_enum_actor>(
       "caors.test.serialization.static_enum_actor", "colors", &static_enum_actor::colors);
@@ -127,15 +127,16 @@ TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[seriali
         caors::serialization::errc::invalid_argument);
   CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
 
-  auto dom = caors::variant::object({});
-  REQUIRE(dom.add_member(caors::string_name{"flag"}, 0, caors::variant::from(std::uint64_t{2})));
-  REQUIRE(dom.add_member(caors::string_name{"value"}, 0, caors::variant::from(std::int64_t{7})));
+  auto record = [](std::uint64_t flag) {
+    const std::array fields{caors::core::record_field{"flag", caors::core::value{flag}},
+                            caors::core::record_field{"value", caors::core::value{7}}};
+    return caors::core::value::record({}, fields).value();
+  };
   numeric_enum_fields decoded{};
-  REQUIRE(caors::read_value_from(decoded, dom).succeeded());
+  REQUIRE(caors::read_value_from(decoded, record(2)).succeeded());
   CHECK(decoded.flag == running);
   CHECK(static_cast<std::uint64_t>(decoded.value) == 7);
-  dom.find_member(caors::string_name{"flag"})->value =
-      caors::variant::from(std::numeric_limits<std::uint64_t>::max());
-  CHECK(caors::read_value_from(decoded, dom) == caors::serialization::errc::invalid_argument);
+  CHECK(caors::read_value_from(decoded, record(UINT64_MAX)) ==
+        caors::serialization::errc::invalid_argument);
   CHECK(decoded.flag == running);
 }

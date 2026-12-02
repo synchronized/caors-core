@@ -17,7 +17,7 @@
 namespace caors::serialization {
 namespace {
 
-[[nodiscard]] variant_result
+[[nodiscard]] value_result
 field_to_serialization_value(const serialization::detail::field_runtime_schema& field,
                              const void* object, const serialization::context& context) {
   serialization::context nested_context{};
@@ -46,11 +46,11 @@ field_to_serialization_value(const serialization::detail::field_runtime_schema& 
 
 } // namespace
 
-variant_result to_variant(const any& data) {
+value_result to_value(const any& data) {
   return serialization::detail::make_serialized_value(data);
 }
 
-variant_result to_variant(const any_ref& data) {
+value_result to_value(const any_ref& data) {
   if (!data.valid()) {
     return caors::unexpected{caors::error{errc::invalid_argument}};
   }
@@ -60,8 +60,8 @@ variant_result to_variant(const any_ref& data) {
 
 namespace detail {
 
-variant_result to_serialization_value(const serialization::context& context, const meta::type& type,
-                                      const void* object) {
+value_result to_serialization_value(const serialization::context& context, const meta::type& type,
+                                    const void* object) {
   if (!type.valid()) {
     return caors::unexpected{caors::error{errc::invalid_type}};
   }
@@ -85,7 +85,7 @@ variant_result to_serialization_value(const serialization::context& context, con
     return caors::unexpected{caors::error{errc::invalid_type}};
   }
 
-  variant::object_type members;
+  vector<core::record_field> members;
   members.reserve(schema->fields.size());
 
   for (const serialization::detail::field_runtime_schema& runtime_field : runtime->fields) {
@@ -98,19 +98,18 @@ variant_result to_serialization_value(const serialization::context& context, con
       return caors::unexpected{caors::error{errc::not_found}};
     }
 
-    variant_result serialized = field_to_serialization_value(runtime_field, object, context);
+    value_result serialized = field_to_serialization_value(runtime_field, object, context);
     if (serialized.failed()) {
       return serialized;
     }
 
-    members.push_back(meta::variant_member{
-        serialization::detail::serialized_field_name(field),
-        field.field_id,
+    members.push_back(core::record_field{
+        base::string{serialization::detail::serialized_field_name(field).view()},
         *std::move(serialized),
     });
   }
 
-  return variant::object(std::move(members));
+  return core::value::record({}, members);
 }
 
 } // namespace detail

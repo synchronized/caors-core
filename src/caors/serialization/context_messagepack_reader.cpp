@@ -92,43 +92,53 @@ public:
     return {};
   }
 
-  // 仅显式的旧 DOM 入口需要物化。键和值从输入复制到调用方的结果资源。
-  variant materialize(std::size_t index, memory_resource* result) const {
-    const auto& value = nodes_[index];
-    if (auto* array = std::get_if<mp::array_header>(&value.item)) {
-      variant::array_type elements{allocator<variant>{result}};
+  // 索引保留输入形状，只有调用方请求逻辑值时才规范化记录名称和映射键。
+  result<core::value> materialize(std::size_t index) const {
+    const auto& node = nodes_[index];
+    auto* scratch = nodes_.get_allocator().resource();
+    if (auto* array = std::get_if<mp::array_header>(&node.item)) {
+      vector<core::sequence_element> elements{allocator<core::sequence_element>{scratch}};
       elements.reserve(array->count);
-      for (std::size_t i = 0; i < array->count; ++i)
-        elements.push_back(materialize(value.children + i, result));
-      return variant::array(std::move(elements));
+      for (std::size_t i = 0; i < array->count; ++i) {
+        auto element = materialize(node.children + i);
+        if (!element)
+          return unexpected{element.error()};
+        elements.push_back({{}, std::move(*element)});
+      }
+      return core::value::sequence(core::sequence_mode::positional, elements);
     }
-    if (auto* map = std::get_if<mp::map_header>(&value.item)) {
-      if (value.named) {
-        variant::object_type fields{allocator<meta::variant_member>{result}};
+    if (auto* map = std::get_if<mp::map_header>(&node.item)) {
+      vector<core::record_field> fields{allocator<core::record_field>{scratch}};
+      vector<core::map_entry> entries{allocator<core::map_entry>{scratch}};
+      if (node.named)
         fields.reserve(map->count);
-        for (std::size_t i = 0; i < map->count; ++i) {
-          const auto key = value.children + 2 * i;
-          fields.push_back({string_name{std::get<std::string_view>(nodes_[key].item)}, 0,
-                            materialize(key + 1, result)});
-        }
-        return variant::object(std::move(fields));
-      }
-      variant::dictionary_type entries{allocator<meta::variant_entry>{result}};
-      entries.reserve(map->count);
+      else
+        entries.reserve(map->count);
       for (std::size_t i = 0; i < map->count; ++i) {
-        const auto key = value.children + 2 * i;
-        entries.push_back({materialize(key, result), materialize(key + 1, result)});
+        auto key = node.children + 2 * i;
+        auto value = materialize(key + 1);
+        if (!value)
+          return unexpected{value.error()};
+        if (node.named) {
+          fields.push_back(
+              {base::string{std::get<std::string_view>(nodes_[key].item)}, std::move(*value)});
+        } else {
+          auto decoded = materialize(key);
+          if (!decoded)
+            return unexpected{decoded.error()};
+          entries.push_back({std::move(*decoded), std::move(*value)});
+        }
       }
-      return variant::dictionary(std::move(entries));
+      return node.named ? core::value::record({}, fields) : core::value::map(entries);
     }
     return std::visit(
-        [result](const auto& scalar) -> variant {
-          if constexpr (requires { variant::from(scalar, result); })
-            return variant::from(scalar, result);
+        [](const auto& scalar) -> core::value {
+          if constexpr (requires { core::value{scalar}; })
+            return core::value{scalar};
           else
-            return variant::null(result);
+            return {};
         },
-        value.item);
+        node.item);
   }
 
   format_features features() const noexcept override {
@@ -297,29 +307,13 @@ error read_indexed_messagepack(const serialization::context& ctx, const meta::ty
 
 namespace caors::serialization {
 
-variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options) {
-  return parse_messagepack(bytes, options, nullptr, nullptr);
-}
-
-variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options,
-                                 memory_resource* result_resource) {
-  return parse_messagepack(bytes, options, result_resource, nullptr);
-}
-
-variant_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options,
-                                 memory_resource* result_resource,
-                                 memory_resource* scratch_resource) {
-  memory_resource* resolved_scratch =
-      scratch_resource != nullptr ? scratch_resource : &memory::library_temporary_resource();
-  std::optional<memory::stack_scope> scratch_scope;
-  if (auto* stack = dynamic_cast<memory::stack_resource*>(resolved_scratch);
-      stack && (!result_resource || !stack->is_equal(*result_resource))) {
-    scratch_scope.emplace(*stack);
-  }
-  detail::indexed_input input{resolved_scratch};
+value_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options,
+                               memory_resource* scratch_resource) {
+  detail::scratch_memory_scope scope{scratch_resource};
+  detail::indexed_input input{scope.resource()};
   if (auto status = input.open(bytes, options))
     return unexpected{status};
-  return input.materialize(0, result_resource ? result_resource : get_default_memory_resource());
+  return input.materialize(0);
 }
 
 } // namespace caors::serialization

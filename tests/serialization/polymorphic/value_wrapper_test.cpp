@@ -24,23 +24,22 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
   owner->name = "Uma";
   holder.owner = std::move(owner);
 
-  const caors::serialization::variant_result value = caors::to_value(context, holder);
+  const caors::serialization::value_result value = caors::to_value(context, holder);
   REQUIRE(value.succeeded());
-  REQUIRE(value->is_object());
+  REQUIRE(value->as_record());
 
-  const caors::meta::variant_member* owner_member = value->find_member(caors::string_name{"owner"});
+  const caors::core::record_field* owner_member = value->find_field("owner");
   REQUIRE(owner_member != nullptr);
-  REQUIRE(owner_member->value.is_object());
+  REQUIRE(owner_member->content.as_record());
 
-  CHECK(owner_member->value.find_member(caors::string_name{"$type"}) == nullptr);
-  CHECK(owner_member->value.find_member(caors::string_name{"$value"}) == nullptr);
-  CHECK(owner_member->value.find_member(caors::string_name{"kind"}) != nullptr);
-  CHECK(owner_member->value.find_member(caors::string_name{"debug_type"}) != nullptr);
+  CHECK(owner_member->content.find_field("$type") == nullptr);
+  CHECK(owner_member->content.find_field("$value") == nullptr);
+  CHECK(owner_member->content.find_field("kind") != nullptr);
+  CHECK(owner_member->content.find_field("debug_type") != nullptr);
 
-  const caors::meta::variant_member* stored_value =
-      owner_member->value.find_member(caors::string_name{"data"});
+  const caors::core::record_field* stored_value = owner_member->content.find_field("data");
   REQUIRE(stored_value != nullptr);
-  REQUIRE(stored_value->value.is_object());
+  REQUIRE(stored_value->content.as_record());
 
   const caors::serialization::serialization_text_result json = caors::to_json(context, holder);
   REQUIRE(json.succeeded());
@@ -69,35 +68,31 @@ TEST_CASE("serialization - polymorphic value wrappers reject unrelated dynamic t
           "[serialization]") {
   require_polymorphic_value_metadata();
 
-  caors::variant::object_type enemy_fields;
-  enemy_fields.push_back(caors::meta::variant_member{
-      caors::string_name{"danger"},
-      0,
-      caors::variant::from(std::int64_t{9}),
+  caors::vector<caors::core::record_field> enemy_fields;
+  enemy_fields.push_back(caors::core::record_field{
+      "danger",
+      caors::core::value(std::int64_t{9}),
   });
 
-  caors::variant::object_type owner_envelope;
-  owner_envelope.push_back(caors::meta::variant_member{
-      caors::string_name{"$type"},
-      0,
-      caors::variant::from(enemy_guid.value.string()),
+  caors::vector<caors::core::record_field> owner_envelope;
+  owner_envelope.push_back(caors::core::record_field{
+      "$type",
+      caors::core::value(enemy_guid.value.string()),
   });
-  owner_envelope.push_back(caors::meta::variant_member{
-      caors::string_name{"$value"},
-      0,
-      caors::variant::object(std::move(enemy_fields)),
+  owner_envelope.push_back(caors::core::record_field{
+      "$value",
+      caors::core::value::record({}, enemy_fields).value(),
   });
 
-  caors::variant::object_type holder_fields;
-  holder_fields.push_back(caors::meta::variant_member{
-      caors::string_name{"owner"},
-      0,
-      caors::variant::object(std::move(owner_envelope)),
+  caors::vector<caors::core::record_field> holder_fields;
+  holder_fields.push_back(caors::core::record_field{
+      "owner",
+      caors::core::value::record({}, owner_envelope).value(),
   });
 
   polymorphic_value_holder decoded{};
   const caors::error status =
-      caors::read_value_from(decoded, caors::variant::object(std::move(holder_fields)));
+      caors::read_value_from(decoded, caors::core::value::record({}, holder_fields).value());
 
   CHECK(status.failed());
   CHECK(status == caors::serialization::errc::invalid_type);
@@ -165,28 +160,26 @@ TEST_CASE("serialization - polymorphic value wrappers write type envelopes", "[s
   shared->name = "Mina";
   holder.shared = std::move(shared);
 
-  const caors::serialization::variant_result value = caors::to_value(holder);
+  const caors::serialization::value_result value = caors::to_value(holder);
   REQUIRE(value.succeeded());
-  REQUIRE(value->is_object());
+  REQUIRE(value->as_record());
 
-  const caors::meta::variant_member* owner_member = value->find_member(caors::string_name{"owner"});
+  const caors::core::record_field* owner_member = value->find_field("owner");
   REQUIRE(owner_member != nullptr);
-  REQUIRE(owner_member->value.is_object());
+  REQUIRE(owner_member->content.as_record());
 
-  const caors::meta::variant_member* type_member =
-      owner_member->value.find_member(caors::string_name{"$type"});
+  const caors::core::record_field* type_member = owner_member->content.find_field("$type");
   REQUIRE(type_member != nullptr);
-  REQUIRE(type_member->value.is_string());
-  CHECK(std::string_view{type_member->value.as_string().data(),
-                         type_member->value.as_string().size()} ==
+  REQUIRE(type_member->content.as_string());
+  CHECK(std::string_view{type_member->content.as_string()->data(),
+                         type_member->content.as_string()->size()} ==
         std::string_view{player_guid.value.string()});
 
-  const caors::meta::variant_member* stored_value =
-      owner_member->value.find_member(caors::string_name{"$value"});
+  const caors::core::record_field* stored_value = owner_member->content.find_field("$value");
   REQUIRE(stored_value != nullptr);
-  REQUIRE(stored_value->value.is_object());
-  CHECK(stored_value->value.find_member(caors::string_name{"level"}) != nullptr);
-  CHECK(stored_value->value.find_member(caors::string_name{"name"}) != nullptr);
+  REQUIRE(stored_value->content.as_record());
+  CHECK(stored_value->content.find_field("level") != nullptr);
+  CHECK(stored_value->content.find_field("name") != nullptr);
 }
 
 namespace {

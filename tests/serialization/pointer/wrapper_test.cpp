@@ -80,43 +80,36 @@ TEST_CASE("serialization - deserializes pointer and wrapper fields into existing
           "[serialization]") {
   require_pointer_actor_metadata();
 
-  caors::variant::object_type stats_members;
-  stats_members.push_back(caors::meta::variant_member{
-      caors::string_name{"level"},
-      0,
-      caors::variant::from(std::int64_t{4}),
+  caors::vector<caors::core::record_field> stats_members;
+  stats_members.push_back(caors::core::record_field{
+      "level",
+      caors::core::value(std::int64_t{4}),
   });
-  stats_members.push_back(caors::meta::variant_member{
-      caors::string_name{"score"},
-      0,
-      caors::variant::from(5.5),
+  stats_members.push_back(caors::core::record_field{
+      "score",
+      caors::core::value(5.5),
   });
 
-  caors::variant::object_type members;
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"raw"},
-      0,
-      caors::variant::from(std::int64_t{70}),
+  caors::vector<caors::core::record_field> members;
+  members.push_back(caors::core::record_field{
+      "raw",
+      caors::core::value(std::int64_t{70}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"shared"},
-      0,
-      caors::variant::from(std::int64_t{80}),
+  members.push_back(caors::core::record_field{
+      "shared",
+      caors::core::value(std::int64_t{80}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"unique"},
-      0,
-      caors::variant::from(std::int64_t{90}),
+  members.push_back(caors::core::record_field{
+      "unique",
+      caors::core::value(std::int64_t{90}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"optional"},
-      0,
-      caors::variant::from(std::int64_t{100}),
+  members.push_back(caors::core::record_field{
+      "optional",
+      caors::core::value(std::int64_t{100}),
   });
-  members.push_back(caors::meta::variant_member{
-      caors::string_name{"stats"},
-      0,
-      caors::variant::object(std::move(stats_members)),
+  members.push_back(caors::core::record_field{
+      "stats",
+      caors::core::value::record({}, stats_members).value(),
   });
 
   int raw = 0;
@@ -134,7 +127,7 @@ TEST_CASE("serialization - deserializes pointer and wrapper fields into existing
   nested_stats* stats_address = actor.stats;
 
   const caors::error result =
-      caors::read_value_from(actor, caors::variant::object(std::move(members)));
+      caors::read_value_from(actor, caors::core::value::record({}, members).value());
 
   REQUIRE(result.succeeded());
   CHECK(actor.raw == raw_address);
@@ -241,24 +234,24 @@ TEST_CASE("serialization - serializes empty pointer and wrapper fields as null",
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
 
-  const caors::meta::variant_member* raw = value->find_member(caors::string_name{"raw"});
-  const caors::meta::variant_member* shared = value->find_member(caors::string_name{"shared"});
-  const caors::meta::variant_member* unique = value->find_member(caors::string_name{"unique"});
-  const caors::meta::variant_member* optional = value->find_member(caors::string_name{"optional"});
-  const caors::meta::variant_member* stats = value->find_member(caors::string_name{"stats"});
+  const caors::core::record_field* raw = value->find_field("raw");
+  const caors::core::record_field* shared = value->find_field("shared");
+  const caors::core::record_field* unique = value->find_field("unique");
+  const caors::core::record_field* optional = value->find_field("optional");
+  const caors::core::record_field* stats = value->find_field("stats");
   REQUIRE(raw != nullptr);
   REQUIRE(shared != nullptr);
   REQUIRE(unique != nullptr);
   REQUIRE(optional != nullptr);
   REQUIRE(stats != nullptr);
-  CHECK(raw->value.is_null());
-  CHECK(shared->value.is_null());
-  CHECK(unique->value.is_null());
-  CHECK(optional->value.is_null());
-  CHECK(stats->value.is_null());
+  CHECK(raw->content.kind() == caors::core::value_kind::null);
+  CHECK(shared->content.kind() == caors::core::value_kind::null);
+  CHECK(unique->content.kind() == caors::core::value_kind::null);
+  CHECK(optional->content.kind() == caors::core::value_kind::null);
+  CHECK(stats->content.kind() == caors::core::value_kind::null);
 }
 
 // 原测试文件：serialization_pointer_wrapper_serializes_pointer_and_wrapper_fields_as_inline_values_test.cpp
@@ -287,18 +280,18 @@ TEST_CASE("serialization - serializes pointer and wrapper fields as inline value
   CHECK(text.value() ==
         R"({"raw":7,"shared":8,"unique":9,"optional":10,"stats":{"level":2,"score":3.5}})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* shared = value->find_member(caors::string_name{"shared"});
+  const caors::core::record_field* shared = value->find_field("shared");
   REQUIRE(shared != nullptr);
-  CHECK(shared->value.as_i64() == 8);
+  CHECK(*shared->content.get_if<std::int64_t>() == 8);
 
-  const caors::meta::variant_member* nested = value->find_member(caors::string_name{"stats"});
+  const caors::core::record_field* nested = value->find_field("stats");
   REQUIRE(nested != nullptr);
-  REQUIRE(nested->value.is_object());
-  const caors::meta::variant_member* level = nested->value.find_member(caors::string_name{"level"});
+  REQUIRE(nested->content.as_record());
+  const caors::core::record_field* level = nested->content.find_field("level");
   REQUIRE(level != nullptr);
-  CHECK(level->value.as_i64() == 2);
+  CHECK(*level->content.get_if<std::int64_t>() == 2);
 }
 
 TEST_CASE("serialization - expands nested inline wrapper values", "[serialization]") {
@@ -313,16 +306,14 @@ TEST_CASE("serialization - expands nested inline wrapper values", "[serializatio
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"nested_optional":12,"shared_optional":34})");
 
-  const caors::serialization::variant_result value = caors::to_value(actor);
+  const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
-  const caors::meta::variant_member* nested =
-      value->find_member(caors::string_name{"nested_optional"});
-  const caors::meta::variant_member* shared =
-      value->find_member(caors::string_name{"shared_optional"});
+  const caors::core::record_field* nested = value->find_field("nested_optional");
+  const caors::core::record_field* shared = value->find_field("shared_optional");
   REQUIRE(nested != nullptr);
   REQUIRE(shared != nullptr);
-  CHECK(nested->value.as_i64() == 12);
-  CHECK(shared->value.as_i64() == 34);
+  CHECK(*nested->content.get_if<std::int64_t>() == 12);
+  CHECK(*shared->content.get_if<std::int64_t>() == 34);
 }
 
 TEST_CASE("serialization - deserializes nested inline wrapper values", "[serialization]") {
@@ -440,11 +431,10 @@ TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]"
   CHECK_FALSE(actor.nested_optional.has_value());
 
   actor.nested_optional.emplace();
-  auto invalid = caors::variant::object({});
-  REQUIRE(invalid.add_member(caors::string_name{"nested_optional"}, 0,
-                             caors::variant::from(std::string_view{"invalid"})));
-  REQUIRE(invalid.add_member(caors::string_name{"shared_optional"}, 0, caors::variant::null()));
-  REQUIRE(caors::read_value_from(actor, invalid).failed());
+  auto invalid =
+      caors::serialization::parse_json(R"({"nested_optional":"invalid","shared_optional":null})");
+  REQUIRE(invalid);
+  REQUIRE(caors::read_value_from(actor, *invalid).failed());
   REQUIRE(actor.nested_optional.has_value());
   CHECK_FALSE(actor.nested_optional->has_value());
 

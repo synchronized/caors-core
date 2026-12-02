@@ -107,6 +107,8 @@ public:
   }
   [[nodiscard]] const value_map* as_map() const noexcept { return payload<value_map>(); }
   [[nodiscard]] const tagged_value* as_tagged() const noexcept { return payload<tagged_value>(); }
+  /** @brief 按名称借用记录字段；非记录或字段缺失时返回空指针。 */
+  [[nodiscard]] CAORS_API const record_field* find_field(std::string_view name) const noexcept;
   /** @brief 严格结构相等。同种浮点中的 NaN 相等，正负零相等。 */
   [[nodiscard]] CAORS_API bool operator==(const value& other) const noexcept;
   /** @brief 进程内结构哈希，与严格相等一致。 */

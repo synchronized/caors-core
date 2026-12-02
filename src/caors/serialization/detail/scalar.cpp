@@ -81,12 +81,12 @@ bool try_write_scalar_value(writer& writer, const any_ref& data, const meta::cap
   return false;
 }
 
-variant_result make_scalar_value(const any_ref& data, const meta::cap::scalar_ops& ops) {
+value_result make_scalar_value(const any_ref& data, const meta::cap::scalar_ops& ops) {
   switch (ops.kind) {
   case meta::cap::scalar_kind::boolean: {
     bool value = false;
     if (ops.to_bool != nullptr && ops.to_bool(data.data(), value)) {
-      return variant::from(value);
+      return core::value(value);
     }
     break;
   }
@@ -94,28 +94,28 @@ variant_result make_scalar_value(const any_ref& data, const meta::cap::scalar_op
   case meta::cap::scalar_kind::string: {
     std::string_view value;
     if (ops.to_string != nullptr && ops.to_string(data.data(), value)) {
-      return variant::from(value);
+      return core::value(value);
     }
     break;
   }
   case meta::cap::scalar_kind::signed_integer: {
     std::int64_t value = 0;
     if (ops.to_i64 != nullptr && ops.to_i64(data.data(), value)) {
-      return variant::from(value);
+      return core::value(value);
     }
     break;
   }
   case meta::cap::scalar_kind::unsigned_integer: {
     std::uint64_t value = 0;
     if (ops.to_u64 != nullptr && ops.to_u64(data.data(), value)) {
-      return variant::from(value);
+      return core::value(value);
     }
     break;
   }
   case meta::cap::scalar_kind::floating_point: {
     double value = 0.0;
     if (read_floating(ops, data.data(), value)) {
-      return variant::from(value);
+      return core::value(value);
     }
     break;
   }

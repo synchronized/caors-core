@@ -10,7 +10,7 @@ namespace caors::serialization {
 
 /** @brief JSON 对象遇到重复 key 时的解析策略。 */
 enum class json_duplicate_key_policy {
-  /** @brief 保留所有同名成员，维持 DOM 原始形态。 */
+  /** @brief 直接读取时保留输入顺序；解析为不可变记录时，同名成员返回 duplicate_name。 */
   keep_all,
   /** @brief 保留第一项，后续同名成员会被忽略。 */
   use_first,

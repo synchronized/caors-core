@@ -3,7 +3,7 @@
 
 #include <caors/meta/value.h>
 
-#ifdef CAORS_META_VALUE_VARIANT_H_
+#if __has_include("caors/meta/value/variant.h")
 #error "Meta 值入口不应引入旧序列化 DOM"
 #endif
 

@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 退役可变 `meta::variant`、按数字字段 ID 编辑 DOM 和 `schema_migration_ops`。普通格式解析及 `to_value` 返回 `core::value`，按名称用 `find_field` 查询。旧存档可按历史 Schema 解码再迁移。[迁移说明](docs/reference/serialization.md#读取不可变值)
+
 - 命名元数据、属性默认值和传统 Codec 的 `make_value` 改用不可变的 `core::value`。自定义多态 Reader 通过载荷接口读取，原先重写 `current_variant()` 的后端需要迁移。宿主及插件需一起重编译。[接口迁移](docs/reference/serialization.md)
 
 - 容器批量读写由所选能力绑定提供，多能力类型可以为不同视图提供各自的恢复操作。能力绑定布局已变更，宿主、共享库和插件须一同重新编译。[Meta 参考](docs/reference/meta.md)

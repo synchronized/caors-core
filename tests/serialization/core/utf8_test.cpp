@@ -35,7 +35,7 @@ TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[
     CHECK(direct.read_string(decoded).failed());
     CHECK(decoded == "unchanged");
     CHECK(parse_messagepack(fixstr(bytes)).failed());
-    CHECK(encode_messagepack(caors::variant::from(bytes)).failed());
+    CHECK(encode_messagepack(caors::core::value(bytes)).failed());
 
     json_writer json;
     CHECK(json.write_string(bytes).failed());
@@ -58,18 +58,18 @@ TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary sc
   REQUIRE(json.write_string(bytes).succeeded());
   const auto dom = parse_json(json.text());
   REQUIRE(dom.succeeded());
-  CHECK(dom->as_string() == bytes);
+  CHECK(*dom->as_string() == bytes);
   caors::string decoded;
   json_reader direct{json.text()};
   REQUIRE(direct.read_string(decoded).succeeded());
   CHECK(decoded == bytes);
 
-  const auto packed = encode_messagepack(caors::variant::from(bytes));
+  const auto packed = encode_messagepack(caors::core::value(bytes));
   REQUIRE(packed.succeeded());
   CHECK(*packed == fixstr(bytes));
   const auto unpacked = parse_messagepack(*packed);
   REQUIRE(unpacked.succeeded());
-  CHECK(unpacked->as_string() == bytes);
+  CHECK(*unpacked->as_string() == bytes);
 }
 
 TEST_CASE("serialization - rejected text leaves the writer field available", "[serialization]") {
@@ -112,9 +112,11 @@ TEST_CASE("serialization - rejected text leaves the writer field available", "[s
 TEST_CASE("serialization - failed MessagePack encoding releases the partial buffer",
           "[serialization]") {
   using namespace caors::serialization;
-  auto value = caors::variant::array({});
-  REQUIRE(value.push_back(caors::variant::from(std::string_view{"prefix"})));
-  REQUIRE(value.push_back(caors::variant::from(std::string_view{"\x80"})));
+  const std::array elements{
+      caors::core::sequence_element{{}, caors::core::value{"prefix"}},
+      caors::core::sequence_element{{}, caors::core::value{std::string_view{"\x80"}}}};
+  auto value =
+      caors::core::value::sequence(caors::core::sequence_mode::positional, elements).value();
   caors::tracking_resource resource;
   const auto encoded = encode_messagepack(value, &resource);
   REQUIRE(encoded.failed());

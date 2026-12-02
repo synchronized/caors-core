@@ -11,7 +11,6 @@ meta value 子模块负责运行期值访问和数据中间表示，是 `meta` �
 - `any_ref`：非拥有 C++ 对象引用，用于属性、容器元素和外部对象的零拷贝访问。
 - `argument`：反射方法调用参数，能表达左值、const 左值和显式右值参数。
 - 各类 view：把指针、wrapper、sequence、set、associative、pair、tuple 和 variant-like 类型按统一接口访问。
-- `variant`：旧序列化上下文使用的物理 DOM，须显式包含其头文件。命名元数据和冻结计划使用 `core::value`。
 
 旧的 `caors/value*.h` 头文件和 `caors::value::*` 命名空间兼容层已经删除；新代码统一使用
 `caors/meta/value*.h` 和 `caors::meta::*`。
@@ -58,7 +57,6 @@ meta value 提供细粒度头和完整聚合头。细粒度头不再依赖 `any.
 | `caors/meta/value/view_factory.h` | 显式创建 pair、tuple 元素视图 | 对现有引用调用 `make_pair_view(ref)` 或 `make_tuple_view(ref)`。 |
 | `caors/meta/cap/associative.h`、`caors/meta/cap/set.h` | `cap::associative_view`、`cap::set_view` | 按键查找、同步访问或遍历只读键值。 |
 | `caors/meta/cap/variant.h` | `cap::variant`、`cap::variant_view` | 查询候选类型，访问当前分支或在可写宿主中安装候选。 |
-| `caors/meta/value/variant.h` | `caors::meta::variant`、`caors::variant` | 需要序列化 DOM 或数据中间表示。 |
 | `caors/meta/value.h` | meta value 完整公共入口 | 应用层或示例代码需要完整运行期值能力。 |
 
 `any.h` 和 `any_ref.h` 提供 `get_capability<Capability>()` 视图查询入口，但不会提供具体 view 的完整定义。只保存返回值、调用 view 成员函数或按值声明 view 类型时，应额外包含 `caors/meta/value/view_factory.h` 或对应具体 view 头。
@@ -272,16 +270,6 @@ registry。`get_*_type()` 系列接口返回 `meta::type`；调用方需要 `typ
 
 集合和关联容器的 erased iterator 是 meta value 内部临时对象，使用 CAORS 内部资源策略分配，并在 iterator
 视图析构时自动释放。它不使用用户容器的 allocator，也不会延长底层容器元素生命周期。
-
-## variant
-
-`variant` 是数据 DOM，不保留精确 C++ 类型，只表达 null、bool、整数、浮点、字符串、数组、字典和对象等格式友好的数据形态。
-
-它和 `any` 的边界：
-
-- `any` 面向 C++ 类型和反射属性访问。
-- `variant` 面向序列化、配置和跨格式数据交换。
-- `serialization::to_variant(any)` / `serialization::to_variant(any_ref)` 负责从 C++ 运行期值转换到数据 DOM。
 
 ## 后续规划
 

@@ -34,13 +34,10 @@ public:
   }
   /** @brief 按逻辑名称查记录字段，缺失与值为 null 可区分。 */
   [[nodiscard]] std::optional<reader_node> find(std::string_view name) const noexcept {
-    const auto* r = value_->as_record();
-    if (!r)
+    const auto* field = value_->find_field(name);
+    if (!field)
       return {};
-    auto it = std::ranges::lower_bound(r->fields, name, {}, &core::record_field::name);
-    if (it == r->fields.end() || it->name != name)
-      return {};
-    return reader_node{it->content};
+    return reader_node{field->content};
   }
   /** @brief 返回记录、序列或映射的项数，其他种类返回空。 */
   [[nodiscard]] std::optional<std::size_t> size() const noexcept {

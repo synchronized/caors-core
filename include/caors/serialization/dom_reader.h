@@ -4,16 +4,18 @@
 #ifndef CAORS_SERIALIZATION_DOM_READER_H_
 #define CAORS_SERIALIZATION_DOM_READER_H_
 
+#include "caors/core/value/value.h"
 #include "caors/serialization/reader.h"
-#include "caors/meta/value/variant.h"
 
 namespace caors::serialization {
 
-/** @brief 从序列化 DOM 中间对象读取数据的后端。 */
-class CAORS_API variant_reader final : public reader {
+/** @brief 借用不可变值的读入后端，根值和暂存资源须活过读取器。 */
+class CAORS_API value_reader final : public reader {
 public:
-  explicit variant_reader(const variant& value,
-                          memory::memory_resource* scratch_resource = nullptr) noexcept;
+  explicit value_reader(const core::value& value,
+                        memory::memory_resource* scratch_resource = nullptr) noexcept;
+
+  value_reader(core::value&&, memory::memory_resource* = nullptr) = delete;
 
   [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object(const type_schema& type) override;
@@ -47,25 +49,25 @@ public:
   [[nodiscard]] error end_object() override;
 
 private:
-  [[nodiscard]] const meta::variant_member* find_member(const field_schema& field) const;
-  [[nodiscard]] const variant* current_value() const noexcept;
+  [[nodiscard]] const core::record_field* find_member(const field_schema& field) const;
+  [[nodiscard]] const core::value* current_value() const noexcept;
 
   struct dictionary_context {
-    const variant* source = nullptr;
-    const meta::variant_entry* entry = nullptr;
-    const variant* pair = nullptr;
-    const variant* current = nullptr;
+    const core::value* source = nullptr;
+    const core::map_entry* entry = nullptr;
+    const core::value* pair = nullptr;
+    const core::value* current = nullptr;
   };
 
-  const variant* root_ = nullptr;
-  vector<const variant*> object_stack_;
-  vector<const meta::variant_member*> current_members_;
-  vector<const variant*> array_stack_;
-  vector<const variant*> current_elements_;
+  const core::value* root_ = nullptr;
+  vector<const core::value*> object_stack_;
+  vector<const core::record_field*> current_members_;
+  vector<const core::value*> array_stack_;
+  vector<const core::value*> current_elements_;
   vector<dictionary_context> dictionary_stack_;
-  vector<const variant*> polymorphic_values_;
+  vector<const core::value*> polymorphic_values_;
   // 最近进入的字段、元素、键、值或多态载荷决定当前读取位置。
-  vector<const variant*> selected_;
+  vector<const core::value*> selected_;
 };
 
 } // namespace caors::serialization
