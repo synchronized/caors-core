@@ -18,6 +18,7 @@ struct associative_ops : detail::keyed_container_ops {
   void* (*find_mutable)(void*, const void*) = nullptr;
   bool (*insert)(void*, const void*, void*) = nullptr;
 };
+struct associative;
 /** @brief 在宿主所属注册代解析关联类型。 */
 struct associative_data {
   bool operator==(const associative_data&) const = default;
@@ -25,6 +26,8 @@ struct associative_data {
   meta::type (*mapped_type)(const meta::type&) noexcept = nullptr;
   bool owns_elements = false;
   bool complete_coverage = false;
+  /** @brief 取得与当前键映射和比较策略一致的批量操作。 */
+  const detail::keyed_bulk_ops* (*select_bulk)(const capability_binding<associative>&) = nullptr;
 };
 template <typename T> struct associative_traits;
 class associative_facade;

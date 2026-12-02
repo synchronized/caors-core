@@ -56,6 +56,12 @@ struct capability_model<associative, Traits> {
       };
     data.key_type = &detail::related_type<key>;
     data.mapped_type = &detail::related_type<mapped>;
+    if constexpr (requires { Traits::bulk_operations(std::type_identity<Traits>{}); })
+      data.select_bulk = [](const capability_binding<associative>& binding) {
+        return detail::matches_model<associative, Traits>(binding)
+                   ? Traits::bulk_operations(std::type_identity<Traits>{})
+                   : nullptr;
+      };
     return {ops, data};
   }
 };

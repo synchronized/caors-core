@@ -5,6 +5,7 @@
 
 #include "caors/core/value/builder.h"
 #include "caors/meta/cap/associative/contract.h"
+#include "caors/meta/cap/sequence/visit.h"
 #include "caors/meta/cap/set/contract.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/serialization/error.h"
@@ -316,10 +317,9 @@ public:
       if (!child)
         return child;
       plans_.nodes[index].sequence = seq;
-      if (!identity ||
-          identity == meta::detail::find_type_static_capability(
-                          type, meta::cap::contract_id<meta::cap::sequence_identity>()))
-        plans_.nodes[index].sequence_storage = meta::detail::native_sequence_storage(type, seq);
+      plans_.nodes[index].sequence_bulk = meta::cap::detail::selected_bulk(*seq);
+      if (identity && identity->data.select_replace)
+        plans_.nodes[index].replace_identified = identity->data.select_replace(*seq, *identity);
       plans_.nodes[index].sequence_identity = identity ? &identity->ops : nullptr;
       plans_.nodes[index].element_node = *child;
       return index;
@@ -343,9 +343,8 @@ public:
       if (!key_strategy(plans_.nodes[*key_index]))
         return failure(errc::unsupported);
       plans_.nodes[index].keyed = keyed;
-      plans_.nodes[index].keyed_storage = mapped_container
-                                              ? meta::detail::native_keyed_storage(type, map)
-                                              : meta::detail::native_keyed_storage(type, set);
+      plans_.nodes[index].keyed_bulk = mapped_container ? meta::cap::detail::selected_bulk(*map)
+                                                        : meta::cap::detail::selected_bulk(*set);
       plans_.nodes[index].key_node = *key_index;
       if (mapped_container) {
         const auto mapped = map->data.mapped_type(type);
@@ -468,15 +467,15 @@ result<void, plan_error> visit_elements(const detail::plan_set_data& plans,
     return true;
   };
   bool visited = true;
-  if (node.sequence_storage && node.sequence_storage->walk) {
-    visited = node.sequence_storage->walk(
+  if (node.sequence_bulk && node.sequence_bulk->walk) {
+    visited = node.sequence_bulk->walk(
         source.data(), &capture_element, [](void* context, const void* value) {
           return (*static_cast<decltype(capture_element)*>(context))(value);
         });
   } else {
     for (std::size_t i = 0; i < count && visited && !issue; ++i)
-      visited = meta::detail::visit_sequence_element(node.sequence->ops, source.data(), i,
-                                                     capture_element);
+      visited = meta::cap::detail::visit_sequence_element(node.sequence->ops, source.data(), i,
+                                                          capture_element);
   }
   if (issue)
     return unexpected{std::move(*issue)};

@@ -535,18 +535,15 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `value_ops`：保存默认构造、复制、析构和赋值的类型擦除函数；相关函数指针类型嵌套在
   `value_ops` 内部，定义在 `meta/value_ops.h`。
 - `type_semantics`：保存该类型在反射、序列化和 value 模块中的运行期形态。
-- `builtin_ops`：保存一个固定内置互斥函数表，例如间接值、容器存储、pair 或 tuple。
-- `static_capabilities`：保存模块声明的静态能力表，例如对象指针、对象句柄访问函数表和
-  serialization codec 函数表。
+- `static_capabilities` 保存按协议查询的静态能力绑定。
+- `inline_wrapper_storage()` 供旧序列化 context 访问内联指针或 wrapper。
 
-文件边界上，`meta/detail/type_record.h` 保存统一静态/注册类型节点及其可选详情；
-`meta/detail/static_type_name.h` 负责静态节点默认显示名生成；
-`meta/detail/static_type_record_model.h` 负责静态节点的语义填充和构建实现；
-`meta/detail/builtin_ops_model.h` 作为内置 ops 聚合入口，只负责引入
-`meta/detail/builtin/*.h` 并选择当前类型的内置 ops。
-`builtin/wrapper_storage_model.h`、
-`builtin/pair_ops_model.h` 和 `builtin/tuple_ops_model.h` 分别负责对应能力的具名 static 回调和 `*_ops_model<T>`
-生成。映射、集合、Variant 的绑定由各自的 `cap/associative/model.h`、`cap/set/model.h` 和 `cap/variant/model.h` 生成。
+序列的批量遍历、替换由选中的 `cap::sequence` 绑定提供。带 GUID 的整批替换还须匹配 `cap::sequence_identity`。
+`cap::associative` 与 `cap::set` 分别提供符合自身键策略的查重和替换操作。冻结 Plan 在编译时取得这些操作。
+覆盖标准绑定的元素映射、键视图或类型配置后，原模型的批量操作自动失效；适配器可以在绑定上提供自己的选择函数。
+手工装配绑定时，`data.select_bulk(binding)` 可返回本绑定的操作表，或返回空指针表示不提供。映射和集合的整批恢复需要同时提供 `first_duplicate` 与 `replace`，前者使用目标容器的键等价规则，返回首个冲突下标或键数。身份序列的 `data.select_replace(sequence, identity)` 还接收位置绑定，只有两者描述同一组元素时才应返回安装函数。自定义表及其回调应活过借用该绑定的注册代。调用方和共享库须用同一版能力头文件重新编译。
+
+`meta/detail/type_record.h` 保存类型节点及可选详情，`meta/detail/static_type_record_model.h` 构建静态节点。
 `meta/detail/parent_cast_ops.h` 只保留类型层级 parent cast 能力；`meta/type_semantics.h`
 只保留类型语义判断 helper。
 

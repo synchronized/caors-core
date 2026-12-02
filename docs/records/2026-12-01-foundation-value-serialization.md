@@ -93,3 +93,7 @@ Windows x64，MSVC 19.41。在 `windows-msvc-static-debug` 与 `windows-msvc-deb
 | 历史资产与持久化路径 | 从独立快照读取无类型标记的旧 JSON。带元素身份、映射键和分支标记的路径跨两次字段改名仍定位原值。自定义迁移提交前校验目标结构，缺少自定义路径映射时返回 unresolved。[离线用例](../../tests/serialization/value/data_schema_test.cpp) |
 
 此记录验收 M05 的 Windows 本机出口。M08 仍需在旧 Meta、Math 与 DOM 消费者完成迁移后清理旧接口，并运行跨平台、sanitizer 和版本级验证。新旧接口在迁移期并存。[整合计划](../plans/foundation-redesign.md#批次与依赖)
+
+## 容器批量操作随能力绑定迁移
+
+Windows x64、MSVC Debug，静态库通过 15 组 CTest（9 组 Serialization 和 6 组 Meta）；共享库通过相同测试以及插件类型身份、模块生命周期测试，共 17 组。同一个原生数组可由序列或自定义映射绑定分别恢复，覆盖元素或身份操作后会禁用原模型的批量替换。目标比较器冲突、原生分配器以及旧 context 指针读写通过现有回归。[多能力恢复用例](../../tests/serialization/value/plan_codec_test.cpp) · [身份绑定用例](../../tests/meta/sequence/sequence_test.cpp) · [键冲突用例](../../tests/serialization/value/plan_keyed_test.cpp)

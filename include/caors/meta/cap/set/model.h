@@ -44,6 +44,12 @@ struct capability_model<set, Traits> {
         return Traits::insert_unique(*static_cast<C*>(p), *static_cast<const key*>(k));
       };
     data.key_type = &detail::related_type<key>;
+    if constexpr (requires { Traits::bulk_operations(std::type_identity<Traits>{}); })
+      data.select_bulk = [](const capability_binding<set>& binding) {
+        return detail::matches_model<set, Traits>(binding)
+                   ? Traits::bulk_operations(std::type_identity<Traits>{})
+                   : nullptr;
+      };
     return {ops, data};
   }
 };

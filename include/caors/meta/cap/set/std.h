@@ -5,6 +5,7 @@
 #define CAORS_META_CAP_SET_STD_H_
 
 #include "caors/core/containers.h"
+#include "caors/meta/cap/detail/keyed_bulk_model.h"
 #include "caors/meta/cap/set/traits.h"
 
 #include <memory>
@@ -21,6 +22,9 @@ template <typename C> struct standard_set_access {
   static constexpr bool enabled = std::is_copy_constructible_v<key>;
   static constexpr bool owns_elements = true;
   static constexpr bool standard_unique_keys = true;
+  static const keyed_bulk_ops* bulk_operations(std::type_identity<set_traits<C>>) {
+    return &standard_keyed_bulk_ops<C>();
+  }
   static constexpr bool complete_coverage = true;
   using const_iterator = typename C::const_iterator;
   static const_iterator begin(const C& c) { return c.begin(); }

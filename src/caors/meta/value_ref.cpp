@@ -3,8 +3,8 @@
 
 #include "caors/meta/value/value_ref.h"
 #include "caors/meta/cap/owned_object.h"
+#include "caors/meta/cap/sequence/visit.h"
 #include "caors/meta/detail/call_guard.h"
-#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/key_step.h"
 #include "caors/meta/value/view_factory.h"
@@ -102,7 +102,7 @@ struct proxy_location {
     const detail::layer_call_guard guard{address.host.get_type()};
     auto at = guard ? address.position() : std::nullopt;
     if (!at ||
-        !detail::visit_sequence_element(
+        !cap::detail::visit_sequence_element(
             *address.sequence, address.host.data(), *at,
             [&](const void* p) { copy = any::copy_from_raw(address.element, p, resource); }) ||
         !copy)

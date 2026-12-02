@@ -3,8 +3,6 @@
 
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/meta/detail/call_guard.h"
-#include "caors/meta/detail/keyed_storage.h"
-#include "caors/meta/detail/sequence_storage.h"
 #include "caors/serialization/error.h"
 #include "helpers.h"
 
@@ -80,8 +78,7 @@ namespace caors::serialization::detail {
     return {};
   }
 
-  if (auto* storage = meta::detail::native_sequence_storage(target.get_type(), binding);
-      storage && storage->replace) {
+  if (auto* storage = meta::cap::detail::selected_bulk(*binding); storage && storage->replace) {
     vector<void*> addresses{allocator<void*>{scratch}};
     addresses.reserve(count);
     for (auto& element : elements)
@@ -123,12 +120,11 @@ struct decoded_keys {
 };
 
 template <typename Contract>
-error install_keyed(const any_ref& target, const meta::cap::capability_binding<Contract>* binding,
+error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_ops* bulk,
                     decoded_keys& decoded, const serialization::context& context,
                     memory_resource* scratch) {
   constexpr bool map = std::same_as<Contract, meta::cap::associative>;
-  if (const auto* native = meta::detail::native_keyed_storage(target.get_type(), binding);
-      native && native->replace) {
+  if (bulk && bulk->can_replace()) {
     auto addresses = [scratch](auto& entries) {
       vector<void*> values{allocator<void*>{scratch}};
       values.reserve(entries.size());
@@ -137,11 +133,11 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
       return values;
     };
     auto keys = addresses(decoded.keys);
-    if (native->first_duplicate(target.data(), keys, scratch) != keys.size())
+    if (bulk->first_duplicate(target.data(), keys, scratch) != keys.size())
       return errc::already_exists;
     auto values = addresses(decoded.mapped);
-    return native->replace(target.mutable_data(), keys, values) ? error{}
-                                                                : error{errc::invalid_field};
+    return bulk->replace(target.mutable_data(), keys, values) ? error{}
+                                                              : error{errc::invalid_field};
   }
 
   // 自定义映射沿所选绑定编辑。先复制现有键，避免在 visit 回调内修改宿主结构。
@@ -189,7 +185,8 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
     return errc::unsupported;
   const auto facade = target.get_type().capability<meta::cap::set>();
   const auto* binding = meta::detail::selected_binding<meta::cap::set>(target.get_type());
-  if (!facade || !binding->ops.insert || !binding->ops.erase)
+  const auto* bulk = binding ? meta::cap::detail::selected_bulk(*binding) : nullptr;
+  if (!facade || (!(bulk && bulk->can_replace()) && !(binding->ops.insert && binding->ops.erase)))
     return errc::unsupported;
   std::size_t size = 0;
   if (auto status = reader.begin_array(size))
@@ -215,7 +212,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   }
   if (auto status = reader.end_array())
     return status;
-  return install_keyed(target, binding, decoded, context, scratch);
+  return install_keyed<meta::cap::set>(target, bulk, decoded, context, scratch);
 }
 
 [[nodiscard]] error read_associative_value(reader& reader, const any_ref& target,
@@ -225,7 +222,8 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
     return errc::unsupported;
   const auto facade = target.get_type().capability<meta::cap::associative>();
   const auto* binding = meta::detail::selected_binding<meta::cap::associative>(target.get_type());
-  if (!facade || !binding->ops.insert || !binding->ops.erase)
+  const auto* bulk = binding ? meta::cap::detail::selected_bulk(*binding) : nullptr;
+  if (!facade || (!(bulk && bulk->can_replace()) && !(binding->ops.insert && binding->ops.erase)))
     return errc::unsupported;
   std::size_t size = 0;
   if (auto status = reader.begin_dictionary(size))
@@ -266,7 +264,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   }
   if (auto status = reader.end_dictionary())
     return status;
-  return install_keyed(target, binding, decoded, context, scratch);
+  return install_keyed<meta::cap::associative>(target, bulk, decoded, context, scratch);
 }
 
 [[nodiscard]] error read_pair_into_view(reader& reader, const meta::pair_view& view,

@@ -7,7 +7,6 @@
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence_identity.h"
-#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_property_test_support.h"
 #include <algorithm>
@@ -463,7 +462,7 @@ TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta
   auto check = []<typename C>(const C& values) {
     auto native = caors::meta::resolve<C>();
     auto binding = caors::meta::detail::selected_binding<cap::sequence>(native);
-    auto storage = caors::meta::detail::native_sequence_storage(native, binding);
+    auto storage = cap::detail::selected_bulk(*binding);
     REQUIRE(storage);
     REQUIRE(storage->walk);
     auto next = values.begin();
@@ -476,10 +475,24 @@ TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta
     }));
     CHECK(next == std::next(values.begin(), 2));
     auto custom = *binding;
-    CHECK_FALSE(caors::meta::detail::native_sequence_storage(native, &custom));
+    CHECK(cap::detail::selected_bulk(custom) == storage);
+    custom.ops.erase = nullptr;
+    CHECK_FALSE(cap::detail::selected_bulk(custom));
   };
   check(std::list<int>{5, 1, 3});
   check(std::forward_list<int>{5, 1, 3});
+}
+
+TEST_CASE("身份批量替换同时校验位置和 GUID 绑定", "[meta][capability]") {
+  using native = caors::core::identified_sequence<int>;
+  const auto type = caors::meta::resolve<native>();
+  auto sequence = *caors::meta::detail::selected_binding<cap::sequence>(type);
+  auto identity = *caors::meta::detail::selected_binding<cap::sequence_identity>(type);
+  REQUIRE(identity.data.select_replace);
+  REQUIRE(identity.data.select_replace(sequence, identity));
+  SECTION("位置操作被覆盖") { sequence.ops.mutable_element = nullptr; }
+  SECTION("身份操作被覆盖") { identity.ops.insert = nullptr; }
+  CHECK_FALSE(identity.data.select_replace(sequence, identity));
 }
 
 TEST_CASE("定长数组和借用区间按元素可写性声明重排能力", "[meta][capability]") {

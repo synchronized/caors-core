@@ -80,8 +80,8 @@ host 复制字符串和 descriptor 数据。
 `meta::type` 内部是 registry 与 `type_record` 的只读视图。`type_record` 不是纯元数据，它包含：
 
 - `value_storage_ops`：构造、复制、析构、赋值等函数指针；
-- `builtin_ops`：标量、枚举、指针/wrapper、容器、pair、tuple、variant 等 ops；
-- 静态 capability 表指针；
+- 旧 context 使用的内联指针和 wrapper 操作指针；
+- 静态 capability 表指针，容器的批量操作随选中的绑定借用；
 - 属性、方法、枚举、nested type、metadata 和动态 capability；
 - 可能由插件注册的 factory、constructor、codec 或用户自定义 concept table。
 

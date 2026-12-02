@@ -6,6 +6,7 @@
 
 #include "caors/core/identified_sequence.h"
 #include "caors/meta/cap/sequence_identity/traits.h"
+#include <span>
 
 namespace caors::meta::cap {
 
@@ -20,6 +21,19 @@ template <typename T> struct sequence_identity_traits<core::identified_sequence<
   }
   static std::optional<std::size_t> find_index(const container& c, base::guid id) noexcept {
     return c.find_index(id);
+  }
+  static bool replace_identified(container& dest, std::span<const base::guid> ids,
+                                 std::span<void* const> elements)
+    requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)
+  {
+    if (ids.size() != elements.size())
+      return false;
+    container staged(dest.get_allocator());
+    for (std::size_t i = 0; i < ids.size(); ++i)
+      if (!insert_identified(staged, i, ids[i], *static_cast<T*>(elements[i])))
+        return false;
+    dest = std::move(staged);
+    return true;
   }
   static bool insert_identified(container& c, std::size_t i, base::guid id, T& value)
     requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)

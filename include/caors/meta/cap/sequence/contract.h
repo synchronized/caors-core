@@ -9,11 +9,20 @@
 
 #include <cstddef>
 #include <limits>
+#include <span>
 
 namespace caors::meta::cap {
 inline constexpr std::size_t dynamic_sequence_size = std::numeric_limits<std::size_t>::max();
+struct sequence;
+/** @brief 批量访问选中的逻辑元素。walk 可提前终止；replace 安装同类型的候选元素。 */
+struct sequence_bulk_ops {
+  using visitor = bool (*)(void*, const void*);
+  bool (*walk)(const void*, void*, visitor) = nullptr;
+  bool (*replace)(void*, std::span<void* const>) = nullptr;
+};
 /** @brief 顺序容器运行期访问操作表。 */
 struct sequence_ops {
+  bool operator==(const sequence_ops&) const = default;
   using size_fn = std::size_t (*)(const void*) noexcept;
   using const_element_fn = const void* (*)(const void*, std::size_t) noexcept;
   using mutable_element_fn = void* (*)(void*, std::size_t) noexcept;
@@ -45,6 +54,9 @@ struct sequence_data {
   std::size_t fixed_extent = dynamic_sequence_size;
   bool owns_elements = false;
   bool complete_coverage = false;
+  /** @brief 返回与当前元素映射一致的批量操作；空表示逐元素访问。 */
+  const sequence_bulk_ops* (*select_bulk)(const capability_binding<sequence>&) = nullptr;
+  bool operator==(const sequence_data&) const = default;
 };
 template <typename T> struct sequence_traits;
 class sequence_facade;

@@ -4,7 +4,7 @@
 #ifndef CAORS_META_CAP_SEQUENCE_IDENTITY_MODEL_H_
 #define CAORS_META_CAP_SEQUENCE_IDENTITY_MODEL_H_
 
-#include "caors/meta/cap/model.h"
+#include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 
 namespace caors::meta::cap {
@@ -30,7 +30,23 @@ struct capability_model<sequence_identity, Traits> {
         return Traits::insert_identified(*static_cast<native*>(p), i, id,
                                          *static_cast<element*>(e));
       };
-    return {ops, {}};
+    sequence_identity_data data{};
+    if constexpr (sequence_traits<native>::enabled &&
+                  requires(native& c, std::span<const base::guid> ids,
+                           std::span<void* const> elements) {
+                    Traits::replace_identified(c, ids, elements);
+                  })
+      data.select_replace = [](const capability_binding<sequence>& seq,
+                               const capability_binding<sequence_identity>& identity)
+          -> sequence_identity_data::replace_fn {
+        if (!detail::matches_model<sequence, sequence_traits<native>>(seq) ||
+            !detail::matches_model<sequence_identity, Traits>(identity))
+          return nullptr;
+        return [](void* host, std::span<const base::guid> ids, std::span<void* const> elements) {
+          return Traits::replace_identified(*static_cast<native*>(host), ids, elements);
+        };
+      };
+    return {ops, data};
   }
 };
 } // namespace caors::meta::cap

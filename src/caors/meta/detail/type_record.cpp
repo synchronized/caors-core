@@ -3,8 +3,6 @@
 
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/annotated_construction.h"
-#include "caors/meta/detail/keyed_storage.h"
-#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/error.h"
 
 #include "caors/core/containers.h"
@@ -46,16 +44,16 @@ type_record::type_record(type_id id, string_name name, type_guid guid, type_id p
 }
 
 type_record::type_record(type_id id, string_name name, type_guid guid, value_storage_ops value,
-                         type_semantics semantics, builtin_ops builtin,
+                         type_semantics semantics, const wrapper_storage* wrapper,
                          const capability_entry* static_capabilities,
                          std::size_t static_capability_count, bool registered) noexcept
-    : id_(id), name_(name), guid_(guid), value_(value), semantics_(semantics), builtin_(builtin),
+    : id_(id), name_(name), guid_(guid), value_(value), semantics_(semantics), wrapper_(wrapper),
       static_capabilities_(static_capabilities), static_capability_count_(static_capability_count),
       registered_(registered) {}
 
 type_record::type_record(type_record&& other) noexcept
     : id_(other.id_), name_(other.name_), guid_(other.guid_), value_(other.value_),
-      semantics_(other.semantics_), builtin_(other.builtin_),
+      semantics_(other.semantics_), wrapper_(other.wrapper_),
       static_capabilities_(other.static_capabilities_),
       static_capability_count_(other.static_capability_count_), registered_(other.registered_),
       resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
@@ -70,7 +68,7 @@ type_record& type_record::operator=(type_record&& other) noexcept {
     guid_ = other.guid_;
     value_ = other.value_;
     semantics_ = other.semantics_;
-    builtin_ = other.builtin_;
+    wrapper_ = other.wrapper_;
     static_capabilities_ = other.static_capabilities_;
     static_capability_count_ = other.static_capability_count_;
     registered_ = other.registered_;
@@ -158,7 +156,7 @@ bool type_record::static_model_matches(const type_record& other) const noexcept 
           (other.semantics_.value_type.fallback != nullptr) ||
       semantics_.indirect != other.semantics_.indirect ||
       semantics_.nullable != other.semantics_.nullable ||
-      builtin_.index() != other.builtin_.index() ||
+      (wrapper_ != nullptr) != (other.wrapper_ != nullptr) ||
       static_capability_count_ != other.static_capability_count_) {
     return false;
   }
@@ -182,7 +180,7 @@ bool type_record::static_model_matches(const type_record& other) const noexcept 
 void type_record::set_static_data(const type_record& source) noexcept {
   value_ = source.value_;
   semantics_ = source.semantics_;
-  builtin_ = source.builtin_;
+  wrapper_ = source.wrapper_;
   static_capabilities_ = source.static_capabilities_;
   static_capability_count_ = source.static_capability_count_;
 }
@@ -478,17 +476,6 @@ const void* type_record::find_static_capability(capability_key key) const noexce
   if (key == capability_key_of<value_storage_ops>()) {
     return value_.valid() ? &value_ : nullptr;
   }
-
-#define CAORS_FIND_BUILTIN_OPS(Ops)                                                                \
-  if (key == capability_key_of<Ops>()) {                                                           \
-    const auto* value = std::get_if<const Ops*>(&builtin_);                                        \
-    return value != nullptr ? *value : nullptr;                                                    \
-  }
-
-  CAORS_FIND_BUILTIN_OPS(sequence_storage)
-  CAORS_FIND_BUILTIN_OPS(keyed_storage)
-
-#undef CAORS_FIND_BUILTIN_OPS
 
   for (std::size_t index = 0; index < static_capability_count_; ++index) {
     const capability_entry& entry = static_capabilities_[index];

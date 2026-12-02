@@ -6,7 +6,7 @@
 
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
-#include "caors/meta/cap/sequence/contract.h"
+#include "caors/meta/cap/sequence/bulk_model.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/detail/type_view.h"
 
@@ -95,6 +95,13 @@ struct capability_model<sequence, Traits> {
       data.owns_elements = Traits::owns_elements;
     if constexpr (requires { Traits::complete_coverage; })
       data.complete_coverage = Traits::complete_coverage;
+    if constexpr (requires { typename Traits::bulk_adapter; } &&
+                  std::is_same_v<Traits, sequence_traits<type>>)
+      data.select_bulk = [](const capability_binding<sequence>& binding) {
+        return detail::matches_model<sequence, Traits>(binding)
+                   ? detail::sequence_bulk_for<Traits>()
+                   : nullptr;
+      };
     return {make_ops(), data};
   }
 };

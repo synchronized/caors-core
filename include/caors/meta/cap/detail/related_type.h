@@ -4,7 +4,7 @@
 #ifndef CAORS_META_CAP_DETAIL_RELATED_TYPE_H_
 #define CAORS_META_CAP_DETAIL_RELATED_TYPE_H_
 
-#include "caors/meta/detail/builtin/ops.h"
+#include "caors/meta/detail/static_type_record_fwd.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
 namespace caors::meta::cap::detail {

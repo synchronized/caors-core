@@ -11,6 +11,7 @@
 #include "caors/meta/cap/optional/model.h"
 #include "caors/meta/cap/owned_object/model.h"
 #include "caors/meta/cap/pair/traits.h"
+#include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/sequence_identity/model.h"
@@ -20,10 +21,10 @@
 #include "caors/meta/cap/variant/model.h"
 #include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/cap/wrapper/traits.h"
-#include "caors/meta/detail/builtin_ops_model.h"
 #include "caors/meta/detail/static_type_name.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/detail/value_ops_model.h"
+#include "caors/meta/detail/wrapper_storage_model.h"
 #include "caors/meta/type_semantics.h"
 #include <algorithm>
 #include <array>
@@ -31,8 +32,6 @@
 #include <type_traits>
 
 namespace caors::meta::detail {
-
-template <typename T> [[nodiscard]] const type_record* static_type_record_ptr_of() noexcept;
 
 template <typename T> [[nodiscard]] type_relation static_type_relation() noexcept {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -143,7 +142,7 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
       core::declared_type_guid<type>(),
       value,
       static_type_semantics<type>(),
-      builtin_ops_of<type>(),
+      wrapper_storage_of<type>(),
       entries.data(),
       entries.size(),
       false,

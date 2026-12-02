@@ -51,7 +51,7 @@ TEST_CASE("meta static type data - detects incompatible runtime models", "[meta]
       expected->guid(),
       incompatible_value,
       expected->semantics(),
-      expected->builtin(),
+      expected->inline_wrapper_storage(),
       nullptr,
       0,
       false,

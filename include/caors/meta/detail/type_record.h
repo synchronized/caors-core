@@ -7,9 +7,9 @@
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
 #include "caors/error.h"
-#include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/capability_data.h"
 #include "caors/meta/detail/parent_cast_ops.h"
+#include "caors/meta/detail/static_type_record_fwd.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
@@ -28,6 +28,7 @@ class method_record;
 class method_set_record;
 class property_record;
 struct type_details;
+struct wrapper_storage;
 
 /** @brief 类型候选中方法集及其具体重载的局部下标。 */
 struct method_position {
@@ -73,7 +74,7 @@ public:
   type_record(type_id id, string_name name = {}, type_guid guid = type_guid::nil(),
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
   type_record(type_id id, string_name name, type_guid guid, value_storage_ops value,
-              type_semantics semantics, builtin_ops builtin,
+              type_semantics semantics, const wrapper_storage* wrapper,
               const capability_entry* static_capabilities, std::size_t static_capability_count,
               bool registered) noexcept;
   type_record(const type_record& other) = delete;
@@ -88,7 +89,9 @@ public:
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] constexpr const value_storage_ops& value_ops() const noexcept { return value_; }
   [[nodiscard]] constexpr const type_semantics& semantics() const noexcept { return semantics_; }
-  [[nodiscard]] constexpr const builtin_ops& builtin() const noexcept { return builtin_; }
+  [[nodiscard]] constexpr const wrapper_storage* inline_wrapper_storage() const noexcept {
+    return wrapper_;
+  }
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 
   [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id_); }
@@ -144,7 +147,7 @@ private:
   type_guid guid_{};
   value_storage_ops value_{};
   type_semantics semantics_{};
-  builtin_ops builtin_{};
+  const wrapper_storage* wrapper_{};
   const capability_entry* static_capabilities_ = nullptr;
   std::size_t static_capability_count_ = 0;
   bool registered_ = false;

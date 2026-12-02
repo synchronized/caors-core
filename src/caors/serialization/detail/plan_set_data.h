@@ -13,8 +13,6 @@
 #include "caors/meta/cap/representation.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
-#include "caors/meta/detail/keyed_storage.h"
-#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"
 
@@ -65,11 +63,12 @@ struct plan_node {
   scalar_reader scalar = nullptr;
   const meta::cap::capability_binding<meta::cap::scalar>* scalar_binding = nullptr;
   const meta::cap::capability_binding<meta::cap::sequence>* sequence = nullptr;
-  const meta::detail::sequence_storage* sequence_storage = nullptr;
+  const meta::cap::sequence_bulk_ops* sequence_bulk = nullptr;
   const meta::cap::sequence_identity_ops* sequence_identity = nullptr;
+  meta::cap::sequence_identity_data::replace_fn replace_identified = nullptr;
   std::size_t element_node = 0;
   const meta::cap::detail::keyed_container_ops* keyed = nullptr;
-  const meta::detail::keyed_storage* keyed_storage = nullptr;
+  const meta::cap::detail::keyed_bulk_ops* keyed_bulk = nullptr;
   std::size_t key_node = 0;
   std::optional<std::size_t> mapped_node;
   bool supports_config() const noexcept {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_BUILTIN_KEYED_STORAGE_MODEL_H_
-#define CAORS_META_DETAIL_BUILTIN_KEYED_STORAGE_MODEL_H_
+#ifndef CAORS_META_CAP_DETAIL_KEYED_BULK_MODEL_H_
+#define CAORS_META_CAP_DETAIL_KEYED_BULK_MODEL_H_
 
-#include "caors/meta/detail/keyed_storage.h"
+#include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/detail/value_ops_model.h"
 
 #include <map>
@@ -12,26 +12,14 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace caors::meta::detail {
+namespace caors::meta::cap::detail {
 
-template <typename C> inline constexpr bool has_keyed_storage = false;
-template <typename K, typename... Args>
-inline constexpr bool has_keyed_storage<std::map<K, Args...>> = meta_copy_constructible<K>::value;
-template <typename K, typename... Args>
-inline constexpr bool has_keyed_storage<std::unordered_map<K, Args...>> =
-    meta_copy_constructible<K>::value;
-template <typename K, typename... Args>
-inline constexpr bool has_keyed_storage<std::set<K, Args...>> = meta_copy_constructible<K>::value;
-template <typename K, typename... Args>
-inline constexpr bool has_keyed_storage<std::unordered_set<K, Args...>> =
-    meta_copy_constructible<K>::value;
-
-template <typename C> const keyed_storage& standard_keyed_storage() {
+template <typename C> const keyed_bulk_ops& standard_keyed_bulk_ops() {
   using key = typename C::key_type;
   constexpr bool map = requires { typename C::mapped_type; };
   constexpr bool hashed = requires { typename C::hasher; };
   static const auto ops = [] {
-    keyed_storage result{};
+    keyed_bulk_ops result{};
     result.first_duplicate = [](const void* host, std::span<void* const> keys,
                                 memory_resource* resource) {
       const auto& source = *static_cast<const C*>(host);
@@ -109,6 +97,6 @@ template <typename C> const keyed_storage& standard_keyed_storage() {
   return ops;
 }
 
-} // namespace caors::meta::detail
+} // namespace caors::meta::cap::detail
 
 #endif

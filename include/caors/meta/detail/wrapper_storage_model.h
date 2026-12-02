@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_BUILTIN_WRAPPER_STORAGE_MODEL_H_
-#define CAORS_META_DETAIL_BUILTIN_WRAPPER_STORAGE_MODEL_H_
+#ifndef CAORS_META_DETAIL_WRAPPER_STORAGE_MODEL_H_
+#define CAORS_META_DETAIL_WRAPPER_STORAGE_MODEL_H_
 
 #include "caors/memory/resource.h"
+#include "caors/meta/cap/optional/std.h"
 #include "caors/meta/cap/wrapper/traits.h"
-#include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/meta/detail/wrapper_storage.h"
 
@@ -267,9 +267,11 @@ template <typename Wrapper> struct wrapper_ops_model {
 template <typename T> [[nodiscard]] const wrapper_storage* wrapper_storage_of() {
   if constexpr (std::is_pointer_v<T>) {
     return &raw_pointer_ops_model<std::remove_pointer_t<T>>::value_ops;
-  } else {
+  } else if constexpr (cap::wrapper_traits<T>::is_wrapper && !cap::optional_traits<T>::enabled) {
     const auto& storage = wrapper_ops_model<T>::value_ops;
     return storage.valid() ? &storage : nullptr;
+  } else {
+    return nullptr;
   }
 }
 

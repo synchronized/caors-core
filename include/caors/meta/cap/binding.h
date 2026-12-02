@@ -26,6 +26,11 @@ template <typename Contract> struct capability_binding {
 #endif
   typename detail::binding_data<Contract>::type data{};
 };
+namespace detail {
+template <typename Contract> auto selected_bulk(const capability_binding<Contract>& binding) {
+  return binding.data.select_bulk ? binding.data.select_bulk(binding) : nullptr;
+}
+}
 } // namespace caors::meta::cap
 
 namespace caors::meta::detail {

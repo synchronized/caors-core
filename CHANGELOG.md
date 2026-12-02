@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 容器批量读写由所选能力绑定提供，多能力类型可以为不同视图提供各自的恢复操作。能力绑定布局已变更，宿主、共享库和插件须一同重新编译。[Meta 参考](docs/reference/meta.md)
+
 - 冻结 Plan 可用普通 JSON 和 MessagePack 保存多态对象、身份序列、关联容器及自定义 Codec。离线工具可用 `plan.export_schema()` 保存资产契约，读取旧配置，按版本链同步升级字段和持久化路径。新增自描述 MessagePack v1，保留整数符号、浮点宽度、序列身份和分支标记。[格式与迁移](docs/reference/serialization.md#离线契约与格式往返)
 
 - 移除 `meta::instance` 和 `meta::view`、`meta::view_const`。用 `meta::make_any_ref` 借用宿主，通过 `host.get_type()` 查询属性或方法，再将宿主传给描述符。只读属性借用返回 `meta::const_any_ref`。更换接口后需重新编译。[宿主借用示例](docs/reference/meta-values.md#基本用法)

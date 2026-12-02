@@ -5,6 +5,7 @@
 #define CAORS_META_CAP_SEQUENCE_STD_H_
 
 #include "caors/core/containers.h"
+#include "caors/meta/cap/sequence/bulk_model.h"
 #include "caors/meta/cap/sequence/indexed_edit.h"
 #include "caors/meta/cap/sequence/traits.h"
 
@@ -42,6 +43,7 @@ template <typename T, typename Allocator>
 struct sequence_traits<std::vector<T, Allocator>>
     : detail::indexed_edit<std::vector<T, Allocator>> {
   using value_type = std::vector<T, Allocator>;
+  using bulk_adapter = detail::owning_std_sequence<value_type>;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
   static constexpr bool enabled = true;
@@ -91,6 +93,7 @@ template <typename T, std::size_t Size>
 struct sequence_traits<std::array<T, Size>>
     : detail::fixed_sequence_edit<std::array<T, Size>, T, Size> {
   using value_type = std::array<T, Size>;
+  using bulk_adapter = detail::fixed_sequence_replace<value_type, T, Size>;
   static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
@@ -123,6 +126,7 @@ struct sequence_traits<std::array<T, Size>>
 template <typename T, std::size_t N>
 struct sequence_traits<T[N]> : detail::fixed_sequence_edit<T[N], T, N> {
   using value_type = T[N];
+  using bulk_adapter = detail::fixed_sequence_replace<value_type, T, N>;
   using element_type = std::remove_cv_t<T>;
   static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
@@ -199,6 +203,7 @@ struct sequence_traits<std::span<T, Extent>> : detail::indexed_reorder<std::span
 template <typename T, typename Allocator>
 struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deque<T, Allocator>> {
   using value_type = std::deque<T, Allocator>;
+  using bulk_adapter = detail::owning_std_sequence<value_type>;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
   static constexpr bool enabled = true;
@@ -226,6 +231,7 @@ struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deq
 /** @brief `std::list` / `caors::list` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::list<T, Allocator>> {
   using value_type = std::list<T, Allocator>;
+  using bulk_adapter = detail::linked_sequence<value_type>;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
   static constexpr bool enabled = true;
@@ -290,6 +296,7 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
 /** @brief `std::forward_list` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::forward_list<T, Allocator>> {
   using value_type = std::forward_list<T, Allocator>;
+  using bulk_adapter = detail::linked_sequence<value_type>;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
   static constexpr bool enabled = true;

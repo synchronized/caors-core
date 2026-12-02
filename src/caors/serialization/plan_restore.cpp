@@ -135,8 +135,7 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   }
   if (node.keyed) {
     if (operation != plan_operation::capture &&
-        (!node.keyed_storage || !node.keyed_storage->first_duplicate ||
-         !node.keyed_storage->replace))
+        (!node.keyed_bulk || !node.keyed_bulk->can_replace()))
       return failure(errc::unsupported);
     const auto child_op =
         operation == plan_operation::capture ? operation : plan_operation::construct;
@@ -148,10 +147,9 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   if (node.sequence) {
     if (operation != plan_operation::capture) {
       const auto& ops = node.sequence->ops;
-      const auto* storage = node.sequence_storage;
+      const auto* storage = node.sequence_bulk;
       if (node.sequence_identity) {
-        if (!(storage && storage->replace_identified) &&
-            !(node.sequence_identity->insert && ops.erase))
+        if (!node.replace_identified && !(node.sequence_identity->insert && ops.erase))
           return failure(errc::unsupported);
       } else if (!(storage && storage->replace) && !(ops.insert && ops.erase)) {
         const auto* element =
@@ -574,8 +572,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       keys.append(std::move(*key));
     }
     // 不同逻辑键在宿主上可能等价，先用目标的比较策略检查，再调用映射值的工厂。
-    const auto conflict = node.keyed_storage->first_duplicate(target.data(), keys.addresses,
-                                                              options.scratch_resource);
+    const auto conflict =
+        node.keyed_bulk->first_duplicate(target.data(), keys.addresses, options.scratch_resource);
     if (conflict < entries.size())
       return detail::at_entry(plan_error{errc::already_exists}, conflict, true);
     native_candidates mapped(node.mapped_node ? entries.size() : 0, options.scratch_resource);
@@ -587,7 +585,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
         mapped.append(std::move(*value));
       }
     }
-    if (!node.keyed_storage->replace(target.mutable_data(), keys.addresses, mapped.addresses))
+    if (!node.keyed_bulk->replace(target.mutable_data(), keys.addresses, mapped.addresses))
       return failure(errc::invalid_field);
     return {};
   }
@@ -600,19 +598,17 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
         return detail::at_index(std::move(built).error(), i);
       candidates.append(std::move(*built));
     }
-    if (node.sequence_identity && node.sequence_storage &&
-        node.sequence_storage->replace_identified) {
+    if (node.replace_identified) {
       base::vector<base::guid> ids{base::allocator<base::guid>{options.scratch_resource}};
       ids.reserve(items.size());
       for (const auto& item : items)
         ids.push_back(item.identity);
-      if (!node.sequence_storage->replace_identified(target.mutable_data(), ids,
-                                                     candidates.addresses))
+      if (!node.replace_identified(target.mutable_data(), ids, candidates.addresses))
         return failure(errc::invalid_field);
       return {};
     }
-    if (!node.sequence_identity && node.sequence_storage && node.sequence_storage->replace) {
-      if (!node.sequence_storage->replace(target.mutable_data(), candidates.addresses))
+    if (!node.sequence_identity && node.sequence_bulk && node.sequence_bulk->replace) {
+      if (!node.sequence_bulk->replace(target.mutable_data(), candidates.addresses))
         return failure(errc::invalid_field);
       return {};
     }

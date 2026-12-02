@@ -328,7 +328,53 @@ struct single_mapping {
   static bool contains(const pair_array& v, int k) { return v[0] == k; }
   static const int* find(const pair_array& v, int k) { return contains(v, k) ? &v[1] : nullptr; }
   template <typename F> static bool visit(const pair_array& v, F f) { return f(v[0], v[1]); }
+  static const meta::cap::detail::keyed_bulk_ops*
+  bulk_operations(std::type_identity<single_mapping>) {
+    static const meta::cap::detail::keyed_bulk_ops bulk{
+        [](const void*, std::span<void* const> keys, memory_resource*) { return keys.size(); },
+        [](void* target, std::span<void* const> keys, std::span<void* const> mapped) {
+          if (keys.size() != 1 || mapped.size() != 1)
+            return false;
+          *static_cast<pair_array*>(target) = {*static_cast<int*>(keys[0]),
+                                               *static_cast<int*>(mapped[0])};
+          return true;
+        }};
+    return &bulk;
+  }
 };
+TEST_CASE("同一数组的序列和自定义映射绑定分别安装自己的候选", "[serialization][capability]") {
+  namespace mc = meta::cap;
+  meta::registry_builder types;
+  auto native = types.type<pair_array>(sample_id);
+  auto mapping = mc::capability_model<mc::associative, single_mapping>::make();
+  native.capability(mapping);
+  core::value input;
+  SECTION("按映射写入唯一键值对") {
+    native.metadata(use_capability<mc::associative>{});
+    input = core::value::map(std::array{core::map_entry{core::value{5}, core::value{9}}}).value();
+  }
+  SECTION("按位置顺序写入两个元素") {
+    native.metadata(use_capability<mc::sequence>{});
+    input = core::value::sequence(core::sequence_mode::positional,
+                                  std::array{core::sequence_element{{}, core::value{5}},
+                                             core::sequence_element{{}, core::value{9}}})
+                .value();
+  }
+  REQUIRE_FALSE(native.commit());
+  auto registry = types.build().value();
+  auto type = registry.resolve<pair_array>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  auto plans = builder.build();
+  REQUIRE(plans);
+  auto root = plans->find(type).value();
+  pair_array values{};
+  auto ref = meta::any_ref::from(type, &values);
+  REQUIRE(root.restore_into(ref, input));
+  CHECK(values == pair_array{5, 9});
+  CHECK(root.capture(ref).value() == input);
+}
+
 struct sum_codec {
   static error write(logical::writer& out, const pair_array& value) {
     return out.write_i64(static_cast<std::int64_t>(value[0]) + value[1]);

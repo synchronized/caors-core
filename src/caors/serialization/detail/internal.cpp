@@ -32,9 +32,7 @@ public:
         element_(host.get_type().get_value_type()) {
     const auto* record = meta::detail::type_access::data_of(host.get_type());
     if (record && type_uses_inline_indirect_value(host)) {
-      const auto* stored = std::get_if<const meta::detail::wrapper_storage*>(&record->builtin());
-      if (stored)
-        ops_ = *stored;
+      ops_ = record->inline_wrapper_storage();
     }
   }
 
