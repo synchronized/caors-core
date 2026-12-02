@@ -124,13 +124,15 @@ struct optional_address {
   const cap::optional_ops* ops;
 
   any_ref current() const {
-    if (!host.valid() || !ops->has_value(host.data()))
+    const detail::layer_call_guard guard{host.get_type()};
+    const void* data = host.data();
+    if (!guard || !data || !ops->has_value(data))
       return {};
-    if (host.writable() && ops->mutable_value) {
-      if (auto* value = ops->mutable_value(host.mutable_data()))
+    if (void* writable = host.mutable_data(); writable && ops->mutable_value) {
+      if (auto* value = ops->mutable_value(writable))
         return detail::any_ref_access::from_erased(element, value, true);
     }
-    return detail::any_ref_access::from_erased(element, ops->value(host.data()), false);
+    return detail::any_ref_access::from_erased(element, ops->value(data), false);
   }
 };
 
