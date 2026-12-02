@@ -121,8 +121,12 @@ public:
     }
     return {};
   }
-  [[nodiscard]] std::optional<std::size_t> add_method(method_record method) {
-    return data_.add_method(std::move(method));
+  [[nodiscard]] std::optional<method_position> add_method_overload(method_record method) {
+    return data_.add_method_overload(std::move(method));
+  }
+  [[nodiscard]] method_record* mutable_method_at(method_position index) noexcept {
+    auto* group = const_cast<method_set_record*>(data_.method_at(index.group));
+    return group ? group->mutable_overload_at(index.overload) : nullptr;
   }
 
   [[nodiscard]] error add_nested_type(nested_type_data nested_type) {

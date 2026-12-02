@@ -282,3 +282,71 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
   auto registry = builder.build().value();
   CHECK_FALSE(registry.resolve<annotated_sample>().registered());
 }
+
+namespace {
+struct method_sample {
+  int n = 1;
+  int update() const { return n; }
+  int update(int delta) { return n += delta; }
+  void reset() { n = 0; }
+};
+constexpr auto read_update = static_cast<int (method_sample::*)() const>(&method_sample::update);
+constexpr auto add_update = static_cast<int (method_sample::*)(int)>(&method_sample::update);
+} // namespace
+
+TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自的注解", "[meta][registry]") {
+  using namespace caors;
+  meta::registry_builder builder;
+  auto entry = builder.type<method_sample>(guid::literal("10d67711-1133-466f-86eb-89fa60238535"));
+  auto read = entry.property<&method_sample::n>("n").method<read_update>("update");
+  auto add = read.method<add_update>("update");
+  auto reset = add.method<&method_sample::reset>("reset");
+
+  SECTION("同名重载分别保留注解、参数选项和调用行为") {
+    reset(label{3});
+    add(meta::registration::parameter_name("delta"), meta::registration::default_argument(4),
+        label{2});
+    REQUIRE_FALSE(read(label{1}).commit());
+    auto registry = builder.build().value();
+    auto type = registry.resolve<method_sample>();
+    const auto methods = type.find_method("update");
+    REQUIRE(methods.overload_count() == 2);
+    const auto getter = methods.overload_at(0);
+    const auto setter = methods.overload_at(1);
+    const auto reset_method = type.find_method("reset").single();
+    REQUIRE(getter.metadata().find<label>());
+    REQUIRE(setter.metadata().find<label>());
+    REQUIRE(reset_method.metadata().find<label>());
+    CHECK(getter.metadata().find<label>()->value == 1);
+    CHECK(setter.metadata().find<label>()->value == 2);
+    CHECK(reset_method.metadata().find<label>()->value == 3);
+    CHECK(setter.get_parameter_name(0) == "delta");
+    CHECK_FALSE(setter.metadata().find<meta::registration::method_parameter_name_entry>());
+    method_sample sample;
+    const meta::instance host{meta::any_ref::from(type, &sample)};
+    const auto updated = setter.invoke_result_of(host, std::span<const meta::argument>{},
+                                                 {.allow_default_arguments = true});
+    REQUIRE(updated.try_get<int>());
+    CHECK(*updated.try_get<int>() == 5);
+    const auto current = getter.invoke_result_of(host);
+    REQUIRE(current.try_get<int>());
+    CHECK(*current.try_get<int>() == 5);
+    return;
+  }
+
+  meta::registration_errc expected = meta::registration_errc::invalid_field;
+  SECTION("同一重载的重复注解拒绝整个类型") {
+    read(label{1});
+    read(label{2});
+    expected = meta::registration_errc::duplicate_component;
+  }
+  SECTION("重复方法签名保留首个错误") {
+    entry.method<add_update>("update")(label{1}).method<read_update>("");
+    expected = meta::registration_errc::duplicate_method;
+  }
+  SECTION("无参重载拒绝参数名") { read(meta::registration::parameter_name("delta")); }
+  SECTION("默认值的类型必须匹配所选重载") { add(meta::registration::default_argument(false)); }
+  SECTION("方法名不能为空") { add.method<add_update>("")(label{1}); }
+  CHECK(entry.commit() == expected);
+  CHECK_FALSE(builder.build().value().resolve<method_sample>().registered());
+}

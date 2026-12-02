@@ -29,6 +29,12 @@ class method_set_record;
 class property_record;
 struct type_details;
 
+/** @brief 类型候选中方法集及其具体重载的局部下标。 */
+struct method_position {
+  std::size_t group{};
+  std::size_t overload{};
+};
+
 /** @brief 类型语义中引用的另一个 C++ 类型。 */
 struct type_relation {
   type_id id{};
@@ -112,7 +118,7 @@ public:
   [[nodiscard]] const method_set_record* method_at(std::size_t index) const noexcept;
   [[nodiscard]] const method_set_record* find_method_ptr(string_name name) const noexcept;
   [[nodiscard]] method_set_record* mutable_find_method_ptr(string_name name) noexcept;
-  [[nodiscard]] std::optional<std::size_t> add_method(method_record method);
+  [[nodiscard]] std::optional<method_position> add_method_overload(method_record method);
   [[nodiscard]] std::size_t nested_type_count() const noexcept;
   [[nodiscard]] const nested_type_data* nested_type_at(std::size_t index) const noexcept;
   [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name name) const noexcept;

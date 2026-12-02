@@ -561,14 +561,14 @@ private:
     }
 
     const base::string_name method_name = method.name();
-    const std::optional<std::size_t> overload_index = pending_.add_method(std::move(method));
-    if (!overload_index.has_value()) {
+    const auto position = pending_.add_method_overload(std::move(method));
+    if (!position) {
       status_ = {meta::registration_errc::duplicate_method};
       return {};
     }
 
     status_ = {};
-    return {method_name, *overload_index};
+    return {method_name, position->overload};
   }
 
   type_builder& add_nested(std::string_view name, meta::type nested_type) {

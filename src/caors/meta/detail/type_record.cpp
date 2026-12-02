@@ -332,24 +332,26 @@ method_set_record* type_record::mutable_find_method_ptr(base::string_name name) 
   return nullptr;
 }
 
-std::optional<std::size_t> type_record::add_method(method_record method) {
-  if (!method.valid() || !method.name()) {
+std::optional<method_position> type_record::add_method_overload(method_record method) {
+  if (!method.valid())
     return std::nullopt;
+
+  auto& groups = ensure_details().methods;
+  for (std::size_t i = 0; i < groups.size(); ++i) {
+    if (groups[i].name() == method.name()) {
+      const auto overload = groups[i].add_overload(std::move(method));
+      if (!overload)
+        return std::nullopt;
+      return method_position{i, *overload};
+    }
   }
 
-  method_set_record* existing = mutable_find_method_ptr(method.name());
-  if (existing != nullptr) {
-    return existing->add_overload(std::move(method));
-  }
-
-  method_set_record method_set{method.name(), resource_};
-  std::optional<std::size_t> overload_index = method_set.add_overload(std::move(method));
-  if (!overload_index.has_value()) {
+  method_set_record group{method.name(), resource_};
+  const auto overload = group.add_overload(std::move(method));
+  if (!overload)
     return std::nullopt;
-  }
-
-  ensure_details().methods.push_back(std::move(method_set));
-  return overload_index;
+  groups.push_back(std::move(group));
+  return method_position{groups.size() - 1, *overload};
 }
 
 std::size_t type_record::nested_type_count() const noexcept {

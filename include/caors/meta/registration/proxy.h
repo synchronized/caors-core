@@ -12,12 +12,13 @@
 
 namespace caors::meta::detail {
 
-enum class proxy_target { property, enum_value };
+enum class proxy_target { property, method, enum_value };
 
 /** @brief 借用类型候选和声明下标。可在追加其他声明后使用，所属构建器须存活。 */
-template <typename Owner, proxy_target Target> class registration_proxy {
+template <typename Owner, proxy_target Target, typename Index = std::size_t>
+class registration_proxy {
   friend Owner;
-  registration_proxy(Owner& owner, std::size_t index) noexcept : owner_(owner), index_(index) {}
+  registration_proxy(Owner& owner, Index index) noexcept : owner_(owner), index_(index) {}
 
 public:
   /** @brief 将注解写到创建此代理的声明。出错后，整份候选保留首个错误。 */
@@ -27,10 +28,9 @@ public:
     if constexpr (sizeof...(M) > 0) {
       // 构造用户注解或分配空间可能抛出；全部写完前禁止提交部分结果。
       owner_.status_ = registration_errc::invalid_argument;
-      auto& entries = owner_.template entry_metadata<Target>(index_);
       error status;
       auto add = [&](auto&& item) {
-        status = entries.template emplace<decltype(item)>(std::forward<decltype(item)>(item));
+        status = owner_.template apply_entry<Target>(index_, std::forward<decltype(item)>(item));
         return !status;
       };
       (void)(add(std::forward<M>(annotations)) && ...);
@@ -42,6 +42,12 @@ public:
   template <auto Member, auto Setter = nullptr, typename... M>
   decltype(auto) property(std::string_view name, M&&... annotations) const {
     return owner_.template property<Member, Setter>(name, std::forward<M>(annotations)...);
+  }
+  template <auto Method>
+  auto method(std::string_view name) const
+    requires requires { std::declval<Owner&>().template method<Method>(name); }
+  {
+    return owner_.template method<Method>(name);
   }
   template <typename E>
   auto value(std::string_view name, E value) const
@@ -74,6 +80,6 @@ public:
 
 private:
   Owner& owner_;
-  std::size_t index_;
+  Index index_;
 };
 } // namespace caors::meta::detail

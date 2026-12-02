@@ -303,8 +303,14 @@ public:
     return metadata_ ? *metadata_ : empty_metadata_set();
   }
 
+  [[nodiscard]] metadata_set& mutable_metadata() {
+    if (!metadata_)
+      metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
+    return *metadata_;
+  }
+
   void set_metadata(meta::metadata_key key, meta::metadata_value value) {
-    set_named_metadata(ensure_metadata(), key, std::move(value), resource_);
+    set_named_metadata(mutable_metadata(), key, std::move(value), resource_);
   }
 
   [[nodiscard]] meta::type get_owner_type() const noexcept {
@@ -600,12 +606,6 @@ private:
     method_invoke_value_request request{this, object, mutable_object, arguments};
     (void)wrapper_.invoke(method_request_kind::invoke_value, request_payload{request});
     return std::move(request.result);
-  }
-
-  [[nodiscard]] metadata_set& ensure_metadata() {
-    if (!metadata_)
-      metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
-    return *metadata_;
   }
 
   [[nodiscard]] const any* default_argument_for_parameter(std::size_t parameter_index) const {

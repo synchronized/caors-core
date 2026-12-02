@@ -9,8 +9,10 @@
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/enumeration_registration.h"
+#include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
+#include "caors/meta/method_registration.h"
 #include "caors/meta/registration/proxy.h"
 #include "caors/meta/registry_ref.h"
 
@@ -31,6 +33,8 @@ public:
 
     using property_proxy =
         detail::registration_proxy<type_registration, detail::proxy_target::property>;
+    using method_proxy = detail::registration_proxy<type_registration, detail::proxy_target::method,
+                                                    detail::method_position>;
     using enum_value_proxy =
         detail::registration_proxy<type_registration, detail::proxy_target::enum_value>;
 
@@ -79,6 +83,26 @@ public:
     type_registration& property(std::string_view name, M&& annotation, More&&... rest) {
       return property<Member, Setter>(name)(std::forward<M>(annotation),
                                             std::forward<More>(rest)...);
+    }
+
+    /** @brief 绑定具体成员方法。重载用成员指针类型选择，代理只修改本次声明的重载。 */
+    template <auto Method>
+      requires(std::same_as<typename detail::callable_signature<decltype(Method)>::class_type, T> &&
+               Method != nullptr)
+    method_proxy method(std::string_view name) {
+      if (!can_edit())
+        return {*this, {}};
+      if (name.empty()) {
+        status_ = registration_errc::invalid_field;
+        return {*this, {}};
+      }
+      auto record = detail::make_method_record<T>(name, Method, pending_.resource());
+      const auto position = pending_.add_method_overload(std::move(record));
+      if (!position) {
+        status_ = registration_errc::duplicate_method;
+        return {*this, {}};
+      }
+      return {*this, *position};
     }
 
     /** @brief 按登记顺序添加枚举项。同值别名可分别附加类型化元数据。 */
@@ -175,7 +199,7 @@ public:
 
   private:
     friend class registry_builder;
-    template <typename, detail::proxy_target> friend class detail::registration_proxy;
+    template <typename, detail::proxy_target, typename> friend class detail::registration_proxy;
 
     bool can_edit() {
       if (!registry_ && !status_)
@@ -183,12 +207,32 @@ public:
       return !status_;
     }
 
-    template <detail::proxy_target Target> metadata_set& entry_metadata(std::size_t index) {
-      // 只有成功追加的代理才能进入这里。候选在提交前只追加，扩容后按下标重新定位。
-      if constexpr (Target == detail::proxy_target::property)
-        return pending_.mutable_property_at(index)->mutable_metadata();
-      else
-        return enumerators_.binding.data.entries[index].metadata();
+    template <detail::proxy_target Target, typename Index, typename M>
+    error apply_entry(Index index, M&& entry) {
+      using entry_type = std::remove_cvref_t<M>;
+      constexpr bool parameter_name =
+          std::is_same_v<entry_type, registration::method_parameter_name_entry>;
+      constexpr bool default_argument =
+          std::is_same_v<entry_type, registration::method_default_argument_entry>;
+      static_assert(Target == detail::proxy_target::method || !(parameter_name || default_argument),
+                    "Method options require a method declaration");
+      if constexpr (Target == detail::proxy_target::method) {
+        auto& method = *pending_.mutable_method_at(index);
+        if constexpr (parameter_name)
+          return method.add_parameter_name(entry.name) ? error{}
+                                                       : error{registration_errc::invalid_field};
+        else if constexpr (default_argument)
+          return method.add_default_argument(std::forward<M>(entry).value)
+                     ? error{}
+                     : error{registration_errc::invalid_field};
+        else
+          return method.mutable_metadata().template emplace<M>(std::forward<M>(entry));
+      } else if constexpr (Target == detail::proxy_target::property) {
+        return pending_.mutable_property_at(index)->mutable_metadata().template emplace<M>(
+            std::forward<M>(entry));
+      } else {
+        return enumerators_.annotate(index, std::forward<M>(entry));
+      }
     }
 
     type_registration(registry& target, base::guid guid, std::string_view name)

@@ -16,21 +16,25 @@ template <typename Signature> struct callable_signature;
 
 template <typename Class, typename Return, typename... Arguments>
 struct callable_signature<Return (Class::*)(Arguments...) const> {
+  using class_type = Class;
   using type = function_signature<Return, Arguments...>;
 };
 
 template <typename Class, typename Return, typename... Arguments>
 struct callable_signature<Return (Class::*)(Arguments...) const noexcept> {
+  using class_type = Class;
   using type = function_signature<Return, Arguments...>;
 };
 
 template <typename Class, typename Return, typename... Arguments>
 struct callable_signature<Return (Class::*)(Arguments...)> {
+  using class_type = Class;
   using type = function_signature<Return, Arguments...>;
 };
 
 template <typename Class, typename Return, typename... Arguments>
 struct callable_signature<Return (Class::*)(Arguments...) noexcept> {
+  using class_type = Class;
   using type = function_signature<Return, Arguments...>;
 };
 

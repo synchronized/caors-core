@@ -161,6 +161,23 @@ caors::registration::type_<actor>("game.actor")
     .commit();
 ```
 
+使用 `meta::registry_builder` 时，`.method<&actor::damage>("damage")` 返回该声明的代理。
+可以将方法选项和类型化注解写在同一对括号中，例如：
+
+```cpp
+struct editor_action {};
+caors::meta::registry_builder builder;
+auto registration = builder.type<actor>(caors::guid::literal("34395c0b-cb4a-452d-859b-8e7b1fd7c88f"));
+auto damage = registration.method<&actor::damage>("damage");
+registration.method<&actor::score>("score");
+damage(caors::meta::registration::parameter_name("amount"), editor_action{});
+auto status = registration.commit();
+```
+
+同名重载各自保存注解，通过具体 `method` 的 `metadata().find<T>()` 查询。若 C++ 函数名有重载，
+可用 `static_cast<成员函数指针类型>(&T::fn)` 选择具体签名。`parameter_name` 与 `default_argument`
+只作用于选中的重载。重复签名、同一重载的重复注解或无效参数选项都会使本次类型提交失败。
+
 当前方法能力的边界：
 
 - 只支持成员函数指针，包括 `const` 成员函数。
