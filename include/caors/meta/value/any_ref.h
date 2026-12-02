@@ -105,7 +105,7 @@ public:
   /**
    * @brief 查询并绑定运行期实例能力。
    *
-   * 推荐传入类型级 capability facade，例如 `pair_capability`；返回类型由
+   * 传入旧接口的类型级 capability facade；返回类型由
    * `capability_view_traits` 决定，通常是绑定到当前对象的实例 view。
    */
   template <typename Capability>

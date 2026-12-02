@@ -34,8 +34,6 @@ class property;
 class method;
 class method_set;
 class native_construction;
-struct pair_ops;
-struct tuple_ops;
 
 [[nodiscard]] CAORS_API registry& get_registry() noexcept;
 [[nodiscard]] CAORS_API context& default_context() noexcept;
@@ -190,9 +188,7 @@ public:
     if constexpr (std::is_same_v<ops_type, scalar_ops>) {
       const auto* binding = detail::selected_binding<cap::scalar>(*this);
       return binding ? &binding->ops : nullptr;
-    } else if constexpr (std::is_same_v<ops_type, value_storage_ops> ||
-                         std::is_same_v<ops_type, pair_ops> ||
-                         std::is_same_v<ops_type, tuple_ops>) {
+    } else if constexpr (std::is_same_v<ops_type, value_storage_ops>) {
       return static_cast<const ops_type*>(
           detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
     } else {

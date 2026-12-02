@@ -13,12 +13,10 @@
 #include <iterator>
 #include <optional>
 
-namespace caors::meta {
-
-struct pair_ops;
-struct tuple_ops;
-
-} // namespace caors::meta
+namespace caors::meta::detail {
+struct pair_storage;
+struct tuple_storage;
+} // namespace caors::meta::detail
 
 namespace caors::meta {
 

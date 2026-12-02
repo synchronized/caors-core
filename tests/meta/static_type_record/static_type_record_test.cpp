@@ -10,6 +10,7 @@
 #include "caors/meta/cap/variant.h"
 #include "caors/meta/cap/wrapper/std.h"
 #include "caors/meta/query.h"
+#include "caors/meta/value/view_factory.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -166,32 +167,26 @@ TEST_CASE("meta static type data - sequence set and associative capabilities des
 
 TEST_CASE("meta static type data - pair tuple and variant capabilities describe heterogeneous values",
           "[meta]") {
-  using pair_type = std::pair<int, std::string>;
-  const auto* pair_ops = ops_of<caors::meta::pair_ops, pair_type>();
-  REQUIRE(pair_ops != nullptr);
-  REQUIRE(pair_ops->get_key_type != nullptr);
-  REQUIRE(pair_ops->get_value_type != nullptr);
-  CHECK(pair_ops->get_key_type().id() == type_id_of<int>());
-  CHECK(pair_ops->get_value_type().id() == type_id_of<std::string>());
+  std::pair<int, std::string> pair{3, "three"};
+  auto pair_view = caors::meta::make_pair_view(caors::meta::any_ref::from(pair));
+  REQUIRE(pair_view);
+  CHECK(pair_view.get_first_type().id() == type_id_of<int>());
+  CHECK(pair_view.get_second_type().id() == type_id_of<std::string>());
+  CHECK(pair_view.first_ref().data() == &pair.first);
+  CHECK(pair_view.second_ref().data() == &pair.second);
 
-  pair_type pair{3, "three"};
-  CHECK(*static_cast<const int*>(pair_ops->first(&pair)) == 3);
-  CHECK(*static_cast<const std::string*>(pair_ops->second(&pair)) == "three");
-
-  using tuple_type = std::tuple<int, std::string, double>;
-  const auto* tuple_ops = ops_of<caors::meta::tuple_ops, tuple_type>();
-  REQUIRE(tuple_ops != nullptr);
-  REQUIRE(tuple_ops->elements.size() == 3);
-  REQUIRE(tuple_ops->elements[0].get_value_type != nullptr);
-  REQUIRE(tuple_ops->elements[1].get_value_type != nullptr);
-  REQUIRE(tuple_ops->elements[2].get_value_type != nullptr);
-  CHECK(tuple_ops->elements[0].get_value_type().id() == type_id_of<int>());
-  CHECK(tuple_ops->elements[1].get_value_type().id() == type_id_of<std::string>());
-  CHECK(tuple_ops->elements[2].get_value_type().id() == type_id_of<double>());
-
-  tuple_type tuple{1, "one", 1.5};
-  CHECK(*static_cast<const int*>(tuple_ops->elements[0].element(&tuple)) == 1);
-  CHECK(*static_cast<const std::string*>(tuple_ops->elements[1].element(&tuple)) == "one");
+  std::tuple<int, std::string, double> tuple{1, "one", 1.5};
+  auto tuple_view = caors::meta::make_tuple_view(caors::meta::any_ref::from(tuple));
+  REQUIRE(tuple_view);
+  REQUIRE(tuple_view.size() == 3);
+  REQUIRE(tuple_view.get_element_type(0));
+  REQUIRE(tuple_view.get_element_type(1));
+  REQUIRE(tuple_view.get_element_type(2));
+  CHECK(tuple_view.get_element_type(0)->id() == type_id_of<int>());
+  CHECK(tuple_view.get_element_type(1)->id() == type_id_of<std::string>());
+  CHECK(tuple_view.get_element_type(2)->id() == type_id_of<double>());
+  CHECK(tuple_view.element_ref(0).data() == &std::get<0>(tuple));
+  CHECK(tuple_view.element_ref(1).data() == &std::get<1>(tuple));
 
   using variant_type = std::variant<int, std::string>;
   auto facade = caors::meta::resolve<variant_type>().capability<caors::meta::cap::variant>();

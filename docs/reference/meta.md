@@ -606,11 +606,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `indirect`：该类型是否具备一层间接值语义，例如裸指针或 wrapper。
 - `nullable`：运行期值是否可能为空。
 
-具体访问函数表由 `builtin_ops` 或模块 ops 持有，用来描述容器、指针、wrapper、
-对象引用、pair、tuple 和 variant 访问能力。当前内置 ops 由 CAORS 定义，并且同一类型只会持有一个
-对应 ops；内部通过 `meta::type::get_raw_ops<Ops>()` 查询：
-
-- `pair_ops` / `tuple_ops`：二元组和 tuple-like 的运行期访问函数。
+二元组和 tuple-like 类型可通过 `meta::make_pair_view(ref)` 与 `meta::make_tuple_view(ref)` 访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
 模块静态能力通过 `meta::capabilities::module_static_capability_list<Module, T>` 声明。
 `meta::capabilities::static_capability_modules<T>` 是模块 tag 聚合入口，默认包含 object、serialization

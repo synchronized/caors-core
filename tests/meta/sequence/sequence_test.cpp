@@ -16,8 +16,6 @@
 #include <forward_list>
 #include <list>
 
-#include "caors/meta/value/capabilities.h"
-
 using namespace test_meta;
 
 namespace {
@@ -120,8 +118,6 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/capabilities.h"
-
 using namespace test_meta;
 
 TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
@@ -144,8 +140,6 @@ TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
 // 原测试文件：meta_sequence_list_view_uses_sequence_traits_test.cpp
 
 #include "meta_property_test_support.h"
-
-#include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
 
@@ -191,8 +185,6 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
 // 原测试文件：meta_sequence_sequence_view_exposes_element_metadata_test.cpp
 
 #include "meta_property_test_support.h"
-
-#include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
 
@@ -277,8 +269,6 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/capabilities.h"
-
 using namespace test_meta;
 
 TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]") {
@@ -319,8 +309,6 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
 // 原测试文件：meta_sequence_std_span_view_is_borrowed_sequence_test.cpp
 
 #include "meta_property_test_support.h"
-
-#include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
 

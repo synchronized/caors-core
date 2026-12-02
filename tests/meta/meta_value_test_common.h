@@ -7,7 +7,6 @@
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
-#include "caors/meta/value/capabilities.h"
 #include "caors/registration.h"
 
 #include <catch2/catch_all.hpp>

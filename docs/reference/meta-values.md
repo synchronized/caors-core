@@ -55,7 +55,7 @@ meta value 提供细粒度头和完整聚合头。细粒度头不再依赖 `any.
 | `caors/meta/value/view_factory.h` | 间接值、pair 和 tuple 的显式 `make_*_view()` 工厂 | 高级代码或内部适配层需要显式创建具体 view。 |
 | `caors/meta/capability_facade.h` | 类型级 capability facade 基类 | 用 `type_capability_base<Ops>` 或 `type_capability_base<Ops, View>` 定义类型级能力。 |
 | `caors/meta/capability_bind.h` | capability 绑定和实例 view helper | 用 `capability_view_base<Ops>`、`capability_bind_traits` 和自动 traits 减少实例 view 样板代码。 |
-| `caors/meta/value/capabilities.h` | 类型级 `*_capability` facade 和实例绑定适配 | 需要从 `meta::type` 查询能力，或通过 `any_ref::get_capability<Capability>()` 获取绑定后的 view。 |
+| `caors/meta/value/view_factory.h` | 显式创建 pair、tuple 元素视图 | 对现有引用调用 `make_pair_view(ref)` 或 `make_tuple_view(ref)`。 |
 | `caors/meta/cap/map.h`、`caors/meta/cap/set.h` | `cap::map_view`、`cap::set_view` | 按键查找、同步访问或遍历只读键值。 |
 | `caors/meta/cap/variant.h` | `cap::variant`、`cap::variant_view` | 查询候选类型，访问当前分支或在可写宿主中安装候选。 |
 | `caors/meta/value/variant.h` | `caors::meta::variant`、`caors::variant` | 需要序列化 DOM 或数据中间表示。 |
@@ -245,12 +245,9 @@ auto optional = ref.capability<caors::meta::cap::optional>();
 
 ### 高级用法：显式 view 工厂
 
-`make_pair_view()` 和 `make_tuple_view()` 是显式 view
-工厂，主要服务 capability 绑定、测试边界和高级适配代码。普通用户应优先使用
-`any_ref::get_capability<Capability>()`，这样类型级和实例级查询都使用同一个 capability 入口。
-直接把具体 view 类型作为 `get_capability` 模板参数的旧查询方式不再保留。
+`meta::make_pair_view(ref)` 和 `meta::make_tuple_view(ref)` 从现有引用创建借用视图。访问元素时保留其只读性和宿主的类型上下文。宿主类型不匹配或所属模块已卸载时，返回空视图。
 
-如果调用方先拿到的是类型视图，可以使用类型级 `*_capability` facade，再把它绑定到具体实例：
+对实现 `cap::sequence` 等协议的类型，可先按协议查询 facade，再绑定到具体实例：
 
 ```cpp
 #include <caors/meta/cap/intrinsic_traits.h>

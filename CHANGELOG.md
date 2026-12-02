@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 反射代码通过 `meta::make_pair_view(ref)` 与 `meta::make_tuple_view(ref)` 访问元素。使用旧 pair、tuple facade 或公开操作表的调用方需迁移并重编译。[值视图](docs/reference/meta-values.md)
+
 - 使用传统序列化读写 pair、tuple 字段或元素时，须在对应注册表为具体类型选择 codec。登记 `serialization::positional_codec()` 可继续读写历史数组数据。[登记示例](docs/reference/serialization.md)
 
 - 新增独立注册代的原生记录计划，支持采集、默认或显式构造、工厂绑定、就地恢复、整值替换和 `caors.value` v1 自描述 JSON 读写。开发版调用方通过 `plans.find(type)` 取得根计划，按需登记操作。属性可显式设置必需字段和 setter。[原生记录迁移与用法](docs/reference/serialization.md#从原生记录采集不可变值)

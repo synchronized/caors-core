@@ -8,8 +8,6 @@
 #include "caors/meta/cap/set.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/capabilities.h"
-
 using namespace test_meta;
 
 TEST_CASE("meta any_ref - validates explicit runtime types and pointer constness", "[meta]") {

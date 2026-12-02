@@ -11,8 +11,6 @@
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/capabilities.h"
-
 using namespace test_meta;
 
 TEST_CASE("meta - associative property view exposes key and value metadata", "[meta]") {
@@ -40,8 +38,6 @@ TEST_CASE("meta - associative property view exposes key and value metadata", "[m
 // 原测试文件：meta_associative_associative_view_supports_dynamic_operations_test.cpp
 
 #include "meta_property_test_support.h"
-
-#include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
 
@@ -96,8 +92,6 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
 // 原测试文件：meta_associative_set_view_exposes_element_metadata_test.cpp
 
 #include "meta_property_test_support.h"
-
-#include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
 

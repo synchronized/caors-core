@@ -3,6 +3,8 @@
 
 #include "caors/meta/value/view_factory.h"
 
+#include "caors/meta/detail/pair_storage.h"
+#include "caors/meta/detail/tuple_storage.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/query.h"
 #include "caors/meta/value/any_ref.h"
@@ -14,8 +16,11 @@
 namespace caors::meta {
 namespace {
 
-template <typename Ops> [[nodiscard]] bool has_raw_ops(meta::type type) noexcept {
-  return type.get_raw_ops<Ops>() != nullptr;
+template <typename Storage>
+[[nodiscard]] const Storage* storage_for(const meta::type& type) noexcept {
+  const auto* record = detail::type_access::data_of(type);
+  const auto* storage = record ? std::get_if<const Storage*>(&record->builtin()) : nullptr;
+  return storage ? *storage : nullptr;
 }
 
 [[nodiscard]] detail::layer_call_guard call_guard_for(const meta::type& type) noexcept {
@@ -26,7 +31,8 @@ template <typename Ops> [[nodiscard]] bool has_raw_ops(meta::type type) noexcept
 
 pair_view make_pair_view(any_ref source) noexcept {
   const meta::type type = source.get_type();
-  if (!source.valid() || !has_raw_ops<meta::pair_ops>(type)) {
+  const auto guard = call_guard_for(type);
+  if (!guard || !source.valid() || !storage_for<detail::pair_storage>(type)) {
     return {};
   }
 
@@ -35,7 +41,8 @@ pair_view make_pair_view(any_ref source) noexcept {
 
 tuple_view make_tuple_view(any_ref source) noexcept {
   const meta::type type = source.get_type();
-  if (!source.valid() || !has_raw_ops<meta::tuple_ops>(type)) {
+  const auto guard = call_guard_for(type);
+  if (!guard || !source.valid() || !storage_for<detail::tuple_storage>(type)) {
     return {};
   }
 
@@ -43,7 +50,10 @@ tuple_view make_tuple_view(any_ref source) noexcept {
 }
 
 bool pair_view::valid() const noexcept {
-  const meta::pair_ops* info = data();
+  const auto guard = call_guard_for(type_);
+  if (!guard)
+    return false;
+  const detail::pair_storage* info = data();
   return info != nullptr && info->valid() && storage_ != nullptr;
 }
 
@@ -52,8 +62,8 @@ meta::type pair_view::get_first_type() const noexcept {
   if (!guard) {
     return {};
   }
-  const meta::pair_ops* info = data();
-  return valid() && info->get_key_type != nullptr ? info->get_key_type() : meta::type{};
+  const detail::pair_storage* info = data();
+  return valid() && info->get_key_type != nullptr ? info->get_key_type(type_) : meta::type{};
 }
 
 meta::type pair_view::get_value_type() const noexcept {
@@ -61,8 +71,8 @@ meta::type pair_view::get_value_type() const noexcept {
   if (!guard) {
     return {};
   }
-  const meta::pair_ops* info = data();
-  return valid() && info->get_value_type != nullptr ? info->get_value_type() : meta::type{};
+  const detail::pair_storage* info = data();
+  return valid() && info->get_value_type != nullptr ? info->get_value_type(type_) : meta::type{};
 }
 
 any_ref pair_view::first_ref() const {
@@ -70,7 +80,7 @@ any_ref pair_view::first_ref() const {
   if (!guard) {
     return {};
   }
-  const meta::pair_ops* info = data();
+  const detail::pair_storage* info = data();
   if (!valid() || info->first == nullptr) {
     return {};
   }
@@ -80,7 +90,8 @@ any_ref pair_view::first_ref() const {
   if (writable() && info->mutable_first != nullptr) {
     value = info->mutable_first(const_cast<void*>(storage_));
     value_writable = value != nullptr;
-  } else {
+  }
+  if (!value) {
     value = info->first(storage_);
   }
 
@@ -96,7 +107,7 @@ any_ref pair_view::second_ref() const {
   if (!guard) {
     return {};
   }
-  const meta::pair_ops* info = data();
+  const detail::pair_storage* info = data();
   if (!valid() || info->second == nullptr) {
     return {};
   }
@@ -106,7 +117,8 @@ any_ref pair_view::second_ref() const {
   if (writable() && info->mutable_second != nullptr) {
     value = info->mutable_second(const_cast<void*>(storage_));
     value_writable = value != nullptr;
-  } else {
+  }
+  if (!value) {
     value = info->second(storage_);
   }
 
@@ -120,6 +132,9 @@ any_ref pair_view::second_ref() const {
 any_ref pair_view::value_ref() const { return second_ref(); }
 
 bool pair_view::set_first(const any& value) const {
+  const auto guard = call_guard_for(type_);
+  if (!guard)
+    return false;
   if (!writable() || !value.valid() || value.get_type().id() != get_first_type().id()) {
     return false;
   }
@@ -129,6 +144,9 @@ bool pair_view::set_first(const any& value) const {
 }
 
 bool pair_view::set_second(const any& value) const {
+  const auto guard = call_guard_for(type_);
+  if (!guard)
+    return false;
   if (!writable() || !value.valid() || value.get_type().id() != get_value_type().id()) {
     return false;
   }
@@ -140,17 +158,23 @@ bool pair_view::set_second(const any& value) const {
 pair_view::pair_view(meta::type type, const void* storage, bool writable) noexcept
     : type_(type), storage_(storage), writable_(writable) {}
 
-const meta::pair_ops* pair_view::data() const noexcept {
-  return type_.get_raw_ops<meta::pair_ops>();
+const detail::pair_storage* pair_view::data() const noexcept {
+  return storage_for<detail::pair_storage>(type_);
 }
 
 bool tuple_view::valid() const noexcept {
-  const meta::tuple_ops* info = data();
+  const auto guard = call_guard_for(type_);
+  if (!guard)
+    return false;
+  const detail::tuple_storage* info = data();
   return info != nullptr && info->valid() && storage_ != nullptr;
 }
 
 std::size_t tuple_view::size() const noexcept {
-  const meta::tuple_ops* info = data();
+  const auto guard = call_guard_for(type_);
+  if (!guard)
+    return 0;
+  const detail::tuple_storage* info = data();
   return valid() ? info->elements.size() : 0;
 }
 
@@ -159,13 +183,14 @@ std::optional<meta::type> tuple_view::get_element_type(std::size_t index) const 
   if (!guard) {
     return std::nullopt;
   }
-  const meta::tuple_ops* info = data();
+  const detail::tuple_storage* info = data();
   if (!valid() || index >= info->elements.size()) {
     return std::nullopt;
   }
 
-  const meta::tuple_element_ops& element = info->elements[index];
-  meta::type type = element.get_value_type != nullptr ? element.get_value_type() : meta::type{};
+  const detail::tuple_element_storage& element = info->elements[index];
+  meta::type type =
+      element.get_value_type != nullptr ? element.get_value_type(type_) : meta::type{};
   if (!type) {
     return std::nullopt;
   }
@@ -178,18 +203,19 @@ any_ref tuple_view::element_ref(std::size_t index) const {
   if (!guard) {
     return {};
   }
-  const meta::tuple_ops* info = data();
+  const detail::tuple_storage* info = data();
   if (!valid() || index >= info->elements.size()) {
     return {};
   }
 
-  const meta::tuple_element_ops& element_data = info->elements[index];
+  const detail::tuple_element_storage& element_data = info->elements[index];
   const void* value = nullptr;
   bool value_writable = false;
   if (writable() && element_data.mutable_element != nullptr) {
     value = element_data.mutable_element(const_cast<void*>(storage_));
     value_writable = value != nullptr;
-  } else if (element_data.element != nullptr) {
+  }
+  if (!value && element_data.element != nullptr) {
     value = element_data.element(storage_);
   }
 
@@ -198,11 +224,14 @@ any_ref tuple_view::element_ref(std::size_t index) const {
   }
 
   const meta::type element_type =
-      element_data.get_value_type != nullptr ? element_data.get_value_type() : meta::type{};
+      element_data.get_value_type != nullptr ? element_data.get_value_type(type_) : meta::type{};
   return detail::any_ref_access::from_erased(element_type, value, value_writable);
 }
 
 bool tuple_view::set_element(std::size_t index, const any& value) const {
+  const auto guard = call_guard_for(type_);
+  if (!guard)
+    return false;
   const std::optional<meta::type> expected = get_element_type(index);
   if (!writable() || !expected.has_value() || !value.valid() ||
       value.get_type().id() != expected->id()) {
@@ -216,8 +245,8 @@ bool tuple_view::set_element(std::size_t index, const any& value) const {
 tuple_view::tuple_view(meta::type type, const void* storage, bool writable) noexcept
     : type_(type), storage_(storage), writable_(writable) {}
 
-const meta::tuple_ops* tuple_view::data() const noexcept {
-  return type_.get_raw_ops<meta::tuple_ops>();
+const detail::tuple_storage* tuple_view::data() const noexcept {
+  return storage_for<detail::tuple_storage>(type_);
 }
 
 } // namespace caors::meta

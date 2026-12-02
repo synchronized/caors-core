@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_OPS_PAIR_OPS_H_
-#define CAORS_META_OPS_PAIR_OPS_H_
+#ifndef CAORS_META_DETAIL_PAIR_STORAGE_H_
+#define CAORS_META_DETAIL_PAIR_STORAGE_H_
 
 #include "caors/meta/type.h"
 
-namespace caors::meta {
+namespace caors::meta::detail {
 
 /** @brief 二元组运行期访问操作表。 */
-struct pair_ops {
-  using get_key_type_fn = type (*)() noexcept;
-  using get_value_type_fn = type (*)() noexcept;
+struct pair_storage {
+  using get_key_type_fn = type (*)(const type& owner) noexcept;
+  using get_value_type_fn = type (*)(const type& owner) noexcept;
   using const_value_fn = const void* (*)(const void*) noexcept;
   using mutable_value_fn = void* (*)(void*) noexcept;
 
@@ -28,6 +28,6 @@ struct pair_ops {
   }
 };
 
-} // namespace caors::meta
+} // namespace caors::meta::detail
 
 #endif

@@ -17,9 +17,7 @@
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
-#include "caors/meta/value/capabilities.h"
-#include "caors/meta/value/pair_view.h"
-#include "caors/meta/value/tuple_view.h"
+#include "caors/meta/value/view_factory.h"
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"
 #include "caors/serialization/type_schema.h"
@@ -168,8 +166,8 @@ int main(int argc, char** argv) {
   auto associative = std::move(*bound_associative);
   auto key_iterator = set.begin();
   auto map_iterator = associative.begin();
-  auto pair = object.get_ref("pair").get_capability<caors::meta::pair_capability>();
-  auto tuple = object.get_ref("tuple").get_capability<caors::meta::tuple_capability>();
+  auto pair = caors::meta::make_pair_view(object.get_ref("pair"));
+  auto tuple = caors::meta::make_tuple_view(object.get_ref("tuple"));
   auto bound_variant = object.get_ref("variant").capability<caors::meta::cap::variant>();
   if (!bound_variant)
     return fail("无法绑定 variant");

@@ -53,7 +53,7 @@ private:
 
   pair_view(meta::type type, const void* storage, bool writable) noexcept;
 
-  [[nodiscard]] const meta::pair_ops* data() const noexcept;
+  [[nodiscard]] const detail::pair_storage* data() const noexcept;
 
   meta::type type_{};
   const void* storage_ = nullptr;

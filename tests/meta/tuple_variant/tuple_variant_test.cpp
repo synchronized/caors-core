@@ -6,7 +6,7 @@
 #include "caors/meta/cap/variant.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/value/view_factory.h"
 
 using namespace test_meta;
 
@@ -33,7 +33,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
   pair_holder instance{{7, caors::string{"seven"}}};
   caors::meta::pair_view pair =
-      value.get_ref(caors::meta::view(instance)).get_capability<caors::meta::pair_capability>();
+      caors::meta::make_pair_view(value.get_ref(caors::meta::view(instance)));
   REQUIRE(pair.valid());
   CHECK(pair.writable());
   CHECK(pair.get_first_type().id() == registered_type_id("int"));
@@ -55,7 +55,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/value/view_factory.h"
 
 using namespace test_meta;
 
@@ -77,7 +77,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 
   tuple_holder instance{std::tuple<int, caors::string, float>{7, caors::string{"seven"}, 1.5F}};
   caors::meta::tuple_view tuple =
-      value.get_ref(caors::meta::view(instance)).get_capability<caors::meta::tuple_capability>();
+      caors::meta::make_tuple_view(value.get_ref(caors::meta::view(instance)));
   REQUIRE(tuple.valid());
   CHECK(tuple.writable());
   CHECK(tuple.size() == 3);
@@ -110,7 +110,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/value/view_factory.h"
 
 using namespace test_meta;
 

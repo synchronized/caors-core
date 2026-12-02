@@ -10,7 +10,7 @@
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/variant.h"
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/value/view_factory.h"
 #include "caors/serialization/error.h"
 
 namespace caors::serialization::detail {

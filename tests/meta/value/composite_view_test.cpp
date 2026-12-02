@@ -5,6 +5,7 @@
 
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/variant.h"
+#include "caors/meta/value/view_factory.h"
 #include "meta_value_test_common.h"
 
 using namespace caors::tests::meta_value;
@@ -17,7 +18,7 @@ TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
   caors::any_ref reference = caors::any_ref::from(value);
   REQUIRE(reference.valid());
 
-  caors::meta::pair_view pair = reference.get_capability<caors::meta::pair_capability>();
+  caors::meta::pair_view pair = caors::meta::make_pair_view(reference);
   REQUIRE(pair.valid());
   CHECK(pair.writable());
   const caors::type_id int_type = caors::any::from(0).get_type().id();
@@ -84,7 +85,7 @@ TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") 
   caors::any_ref reference = caors::any_ref::from(value);
   REQUIRE(reference.valid());
 
-  caors::meta::tuple_view tuple = reference.get_capability<caors::meta::tuple_capability>();
+  caors::meta::tuple_view tuple = caors::meta::make_tuple_view(reference);
   REQUIRE(tuple.valid());
   CHECK(tuple.writable());
   CHECK(tuple.size() == 3);
@@ -173,4 +174,36 @@ TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
   CHECK_FALSE(second.writable());
   CHECK_FALSE(second.try_set(13));
   CHECK(storage[1] == 5);
+}
+
+namespace {
+struct local_element {
+  int value = 0;
+};
+} // namespace
+
+TEST_CASE("显式位置视图保留局部注册表和只读元素", "[meta]") {
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  REQUIRE_FALSE(
+      caors::registration::type_<local_element>(types, "local.position_element").commit());
+  std::pair<const local_element, int> pair{{7}, 3};
+  auto pair_ref = caors::meta::any_ref::from(caors::meta::resolve<decltype(pair)>(types), &pair);
+  auto pair_view = caors::meta::make_pair_view(pair_ref);
+  REQUIRE(pair_view);
+  auto first = pair_view.first_ref();
+  CHECK(first.data() == &pair.first);
+  CHECK_FALSE(first.writable());
+  CHECK(first.get_type().name() == "local.position_element");
+  CHECK(pair_view.second_ref().writable());
+
+  std::tuple<const local_element, int> tuple{local_element{2}, 5};
+  auto tuple_ref = caors::meta::any_ref::from(caors::meta::resolve<decltype(tuple)>(types), &tuple);
+  auto tuple_view = caors::meta::make_tuple_view(tuple_ref);
+  REQUIRE(tuple_view);
+  auto element = tuple_view.element_ref(0);
+  CHECK(element.data() == &std::get<0>(tuple));
+  CHECK_FALSE(element.writable());
+  CHECK(element.get_type().name() == "local.position_element");
+  CHECK(tuple_view.element_ref(1).writable());
 }

@@ -41,7 +41,7 @@ private:
 
   tuple_view(meta::type type, const void* storage, bool writable) noexcept;
 
-  [[nodiscard]] const meta::tuple_ops* data() const noexcept;
+  [[nodiscard]] const detail::tuple_storage* data() const noexcept;
 
   meta::type type_{};
   const void* storage_ = nullptr;
