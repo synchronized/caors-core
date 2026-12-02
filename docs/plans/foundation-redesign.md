@@ -59,7 +59,7 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 | 场景对象持有另一个对象或引用资产 | 旧上下文可配置外部引用解析和收集。新 Plan 区分拥有对象和身份引用，前者按已授权的实际类型保存内容，后者只读写 GUID。[旧引用选项](../../include/caors/serialization/external_ref.h) · [身份引用测试](../../tests/serialization/value/reference_graph_test.cpp) | 保留两种所有权语义。资产查找、加载时机和引用失效策略由宿主决定，读一个引用无需遍历整个对象图。 |
 | 离线升级资产、修复持久化路径 | 旧实现有字段版本过滤和针对旧 DOM 的迁移回调，依赖原生类型上下文。设计还要求脱离旧原生代码的 Data Schema、相邻版本迁移和路径映射。[现有回调](../../include/caors/serialization/types.h) · [设计 R07E/F](foundation/serialization.md) | 用一个有源、目标 Schema 的字段改名样本贯通数据和持久化路径，验证后再扩展规则。保留版本验收项；多文档事务、文件覆写和 Prefab 冲突处理归宿主。 |
 
-普通配置已通过冻结 Plan 接入 JSON，并复用相同字段及策略读写 MessagePack。当前支持范围、输入语义和后端依赖见[普通配置参考](../reference/serialization.md#用冻结-plan-读写普通配置)。MessagePack 的通用 writer 和冻结 Plan 读入已移除旧 DOM 依赖。具名记录的字段改名与删除已用同一份相邻版本规则连通存档值、持久化路径和当前 Plan。当前范围见[记录迁移](../reference/serialization.md#迁移存档字段和持久化路径)。位置序列现已接入同一规则，按源下标迁移玩家记录和指向元素字段的路径。后续评估从冻结 Plan 导出历史契约，并用一份旧格式存档验证接入方式。切换旧 DOM 的最后一批调用方时，检查公开入口、旧迁移回调、示例和测试，再删除 `meta::variant`。`meta::cap::variant` 继续承担原生分支访问。
+普通配置已通过冻结 Plan 接入 JSON，并复用相同字段及策略读写 MessagePack。当前支持范围、输入语义和后端依赖见[普通配置参考](../reference/serialization.md#用冻结-plan-读写普通配置)。MessagePack 的通用 writer 和冻结 Plan 读入已移除旧 DOM 依赖。具名记录的字段改名与删除已用同一份相邻版本规则连通存档值、持久化路径和当前 Plan。当前范围见[记录迁移](../reference/serialization.md#迁移存档字段和持久化路径)。位置序列现已接入同一规则，按源下标迁移玩家记录和指向元素字段的路径。冻结 Plan 可导出根可达的版本化记录契约，旧版自描述 JSON 已接入这条迁移路径。下一批用历史契约读取不带类型标记的旧配置，验证读取阶段也能脱离旧注册代。切换旧 DOM 的最后一批调用方时，检查公开入口、旧迁移回调、示例和测试，再删除 `meta::variant`。`meta::cap::variant` 继续承担原生分支访问。
 
 ## 批次与依赖
 

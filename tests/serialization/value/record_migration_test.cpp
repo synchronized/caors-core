@@ -27,7 +27,7 @@ struct save {
   int legacy_score{};
 };
 
-auto schema_pair() {
+auto historical_records() {
   ser::record_schema root{
       save_guid,
       4,
@@ -36,11 +36,16 @@ auto schema_pair() {
       stats_guid,
       1,
       {{"legacy_score", kind::int64, true}, {"removed", kind::boolean}, {"bonus", kind::int64}}};
+  return std::array{root, old_stats};
+}
+
+auto schema_pair() {
+  auto source = historical_records();
   ser::record_schema new_stats{
       stats_guid,
       2,
       {{"score", kind::int64, true}, {"bonus", kind::int64}, {"future", kind::boolean}}};
-  return std::pair{std::array{root, old_stats}, std::array{new_stats, root}};
+  return std::pair{source, std::array{new_stats, source[0]}};
 }
 
 const ser::record_revision upgrade{stats_guid, 1, 2, {{"legacy_score", "score"}}, {"removed"}};
@@ -69,7 +74,30 @@ core::value archived() {
 }
 
 TEST_CASE("旧存档和持久化字段路径使用同一相邻版本规则", "[serialization][migration]") {
-  const auto compiled = compile_step();
+  // 当前构建从冻结计划导出目标快照。只维护旧契约即可读取旧版自描述存档。
+  meta::registry_builder types;
+  REQUIRE_FALSE(
+      types.type<stats>(stats_guid)
+          .metadata(ser::record{ser::record_policy::all, 2})
+          .property<&stats::score>("runtime_score")(ser::field{.name = "score", .required = true})
+          .property<&stats::bonus>("bonus")
+          .property<&stats::future>("future")
+          .commit());
+  REQUIRE_FALSE(types.type<save>(save_guid)
+                    .metadata(ser::record{ser::record_policy::all, 4})
+                    .property<&save::player>("player")(ser::field{.required = true})
+                    .property<&save::legacy_score>("legacy_score")(ser::field{.required = true})
+                    .commit());
+  const auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root<save>(ser::plan_operation::restore_into));
+  auto frozen = plans.build().value();
+  auto type = registry.resolve<save>();
+  auto plan = frozen.find(type).value();
+  auto exported = plan.export_record_schemas();
+  REQUIRE(exported);
+  const auto compiled =
+      ser::record_migration::build(save_guid, historical_records(), *exported, upgrade);
   REQUIRE(compiled);
   const auto old = archived();
   const auto old_path = path({"player", "legacy_score"});
@@ -99,26 +127,8 @@ TEST_CASE("旧存档和持久化字段路径使用同一相邻版本规则", "[s
   CHECK(compiled->migrate_path(std::array<core::value_step, 1>{core::index_step{0}}).status ==
         ser::path_mapping_status::unresolved);
 
-  // 加载阶段只登记当前游戏类型，历史数据和路径的迁移已独立完成。
-  meta::registry_builder types;
-  REQUIRE_FALSE(types.type<stats>(stats_guid)
-                    .metadata(ser::record{ser::record_policy::all})
-                    .property<&stats::score>("score")
-                    .property<&stats::bonus>("bonus")
-                    .property<&stats::future>("future")
-                    .commit());
-  REQUIRE_FALSE(types.type<save>(save_guid)
-                    .metadata(ser::record{ser::record_policy::all})
-                    .property<&save::player>("player")
-                    .property<&save::legacy_score>("legacy_score")
-                    .commit());
-  const auto registry = types.build().value();
-  ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<save>(ser::plan_operation::restore_into));
-  auto frozen = plans.build().value();
-  auto type = registry.resolve<save>();
   save game{};
-  REQUIRE(frozen.find(type).value().restore_into(meta::make_any_ref(type, game), *current));
+  REQUIRE(plan.restore_into(meta::make_any_ref(type, game), *current));
   CHECK(game.player.score == 77);
   CHECK(game.player.bonus == 3);
   CHECK(game.legacy_score == 9);
@@ -348,5 +358,90 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
     CHECK_FALSE(scalar.migrate(
         save_with(positional, std::array{core::sequence_element{{}, core::value{false}}})));
   }
+}
+struct squad {
+  std::vector<squad> children;
+  std::uint32_t score{};
+  float speed{};
+  double time{};
+};
+
+TEST_CASE("离线记录契约保留递归元素和精确标量，独立于注册代寿命", "[serialization][migration]") {
+  auto exported = [] {
+    meta::registry_builder types;
+    REQUIRE_FALSE(types.type<squad>(save_guid)
+                      .metadata(ser::record{.version = 4})
+                      .property<&squad::children>("children")(ser::field{.required = true})
+                      .property<&squad::score>("score")(ser::field{.name = "points"})
+                      .property<&squad::speed>("speed")(ser::field{})
+                      .property<&squad::time>("time")(ser::field{})
+                      .commit());
+    const auto registry = types.build().value();
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<squad>());
+    const auto frozen = plans.build().value();
+    return frozen.find(registry.resolve<squad>()).value().export_record_schemas();
+  }();
+  REQUIRE(exported);
+  REQUIRE(exported->size() == 1);
+  const auto& root = exported->front();
+  CHECK(root.type == save_guid);
+  CHECK(root.version == 4);
+  REQUIRE(root.fields.size() == 4);
+  const auto& children = root.fields.front();
+  CHECK(children.name == "children");
+  CHECK(children.kind == kind::sequence);
+  CHECK(children.required);
+  REQUIRE(children.element);
+  CHECK(children.element->kind == kind::record);
+  CHECK(children.element->record_type == save_guid);
+  CHECK(root.fields[1].name == "points");
+  CHECK_FALSE(root.fields[1].required);
+  CHECK(root.fields[1].kind == kind::uint64);
+  CHECK(root.fields[2].kind == kind::float32);
+  CHECK(root.fields[3].kind == kind::float64);
+}
+
+struct partial_stats {
+  std::optional<int> optional_score;
+  std::array<int, 3> scores{};
+};
+struct partial_save {
+  partial_stats player;
+};
+
+TEST_CASE("导出遇到不完整契约时返回逻辑字段路径", "[serialization][migration]") {
+  meta::registry_builder types;
+  auto stats_type = types.type<partial_stats>(stats_guid);
+  ser::errc expected = ser::errc::unsupported;
+  base::vector<base::string> path{"player", "points"};
+  SECTION("嵌套记录未版本化") {
+    stats_type.metadata(ser::record{});
+    expected = ser::errc::invalid_argument;
+    path.pop_back();
+  }
+  SECTION("可空值不能降格为非必需字段") {
+    stats_type.metadata(ser::record{.version = 1})
+        .property<&partial_stats::optional_score>("optional_score")(ser::field{.name = "points"});
+  }
+  SECTION("定长序列不能丢失长度约束") {
+    stats_type.metadata(ser::record{.version = 1})
+        .property<&partial_stats::scores>("scores")(ser::field{.name = "points"});
+  }
+  REQUIRE_FALSE(stats_type.commit());
+  REQUIRE_FALSE(types.type<partial_save>(save_guid)
+                    .metadata(ser::record{ser::record_policy::all, 4})
+                    .property<&partial_save::player>("player")
+                    .commit());
+  const auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root<partial_save>());
+  REQUIRE_FALSE(plans.add_root<int>());
+  auto frozen = plans.build().value();
+  auto exported = frozen.find(registry.resolve<partial_save>()).value().export_record_schemas();
+  REQUIRE_FALSE(exported);
+  CHECK(exported.error().cause == expected);
+  CHECK(exported.error().path == path);
+  CHECK_FALSE(frozen.find(registry.resolve<int>()).value().export_record_schemas());
 }
 } // namespace

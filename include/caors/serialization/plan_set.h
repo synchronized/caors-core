@@ -8,6 +8,7 @@
 #include "caors/meta/registry_ref.h"
 #include "caors/meta/value/value_ref.h"
 #include "caors/serialization/cap/codec.h"
+#include "caors/serialization/record_schema.h"
 
 namespace caors::meta::cap {
 struct associative;
@@ -78,6 +79,8 @@ struct field {
 /** @brief 挂载到反射类型上的显式记录授权。 */
 struct record {
   record_policy policy = record_policy::explicit_only;
+  /** @brief 此 GUID 的局部存档版本。0 表示未版本化，导出迁移契约时须指定正版本。 */
+  std::uint32_t version = 0;
 };
 
 /** @brief Variant 的持久化授权。非 nil 域内的稳定 ID 按原生分支下标排列，允许零值。 */
@@ -133,6 +136,10 @@ struct execution_options {
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
 class plan final {
 public:
+  /** @brief 导出此根可达的版本化记录，根位于首项。结果独立拥有字段名，可在计划集销毁后用于迁移。
+   * 无法完整描述的字段返回 unsupported，未版本化的记录返回 invalid_argument。 */
+  [[nodiscard]] CAORS_API result<base::vector<record_schema>, plan_error>
+  export_record_schemas() const;
   /** @brief 从同代同类型的原生根采集不可变值。 */
   [[nodiscard]] CAORS_API result<core::value, plan_error>
   capture(const meta::any_ref& root, execution_options options = {}) const;

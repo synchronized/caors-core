@@ -29,14 +29,18 @@ auto saved = caors::serialization::to_json(plan, host.as_const());
 
 ## 迁移存档字段和持久化路径
 
-宿主提供两份历史契约，每份列出具名记录的 GUID、局部版本和字段。字段声明逻辑种类、是否必需，嵌套记录通过 GUID 引用同一份快照中的定义。一次 `record_migration::build` 编译一个具名记录从第 N 版到 N+1 版的改动。子记录可以单独升级，外层记录沿用原版本。编译结果拥有数据与路径转换需要的信息，可在旧类型和注册表均不可用时执行。[迁移接口](../../include/caors/serialization/record_migration.h)
+迁移需要源、目标两份契约，每份列出具名记录的 GUID、局部版本和字段。字段声明逻辑种类、是否必需，嵌套记录通过 GUID 引用同一份快照中的定义。一次 `record_migration::build` 编译一个具名记录从第 N 版到 N+1 版的改动。子记录可以单独升级，外层记录沿用原版本。编译结果拥有数据与路径转换需要的信息，可在旧类型和注册表均不可用时执行。[迁移接口](../../include/caors/serialization/record_migration.h)
+
+登记记录时可用 `serialization::record{.version = 2}` 指定局部版本。默认值 0 表示未版本化，普通采集和恢复仍可使用。冻结后，`plan.export_record_schemas()` 导出该根可达的记录，根在首项，共享或递归引用的记录只列一次。字段名、必需性、位置序列的元素类型取自已选策略；表达类型沿用其持久化形状。结果拥有自己的字段名和 GUID，释放计划集与注册代后仍可作为历史契约。
 
 例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `core::value`，`override_path` 是宿主持久化的字段路径。
 
 ```cpp
 namespace ser = caors::serialization;
 ser::record_revision revision{stats_guid, 1, 2, {{"legacy_score", "score"}}, {"removed"}};
-auto step = ser::record_migration::build(save_guid, old_records, current_records, revision);
+auto current_records = plan.export_record_schemas();
+if (!current_records) return current_records.error().cause;
+auto step = ser::record_migration::build(save_guid, old_records, *current_records, revision);
 if (!step) return step.error().cause;
 auto upgraded = step->migrate(historical_value);
 if (!upgraded) return upgraded.error().cause;
@@ -55,7 +59,7 @@ auto mapped = step->migrate_path(override_path);
 
 位置序列字段以 `kind = core::value_kind::sequence` 和 `element` 声明元素契约。元素可以是标量、二进制或具名记录；具名记录中的字段可以再声明序列。迁移保留元素顺序和下标。下标是否越界由 `core::read_path` 在具体存档上检查，只有元素本身的契约影响路径映射。身份序列和直接以序列为元素的字段暂未纳入离线迁移。
 
-独立历史契约由调用方显式提供。普通 JSON、MessagePack 的旧 `context` 入口继续支持作用于 `meta::variant` 的自定义回调。
+宿主可保留旧版本导出的记录，也可以直接提供历史字段定义。导出遇到可空字段、枚举、定长序列等当前契约无法完整表示的策略时，返回 `unsupported` 及其字段路径。源或目标契约中的具名记录均需具有独立的正版本。普通 JSON、MessagePack 的旧 `context` 入口继续支持作用于 `meta::variant` 的自定义回调。
 
 ## Plan 如何选择持久化策略
 

@@ -47,33 +47,44 @@ result<core::value, plan_error> read_exact(const meta::cap::scalar_ops*, const m
   return core::value{*static_cast<const T*>(input.data())};
 }
 
+struct scalar_encoding {
+  core::value_kind kind;
+  detail::scalar_reader read;
+};
+
+template <typename T, auto Convert>
+scalar_encoding encoding_for(core::value_kind kind, const meta::cap::scalar_ops& ops) {
+  return {kind, ops.*Convert ? &read_scalar<T, Convert> : nullptr};
+}
+
 // 空 optional 表示没有标量策略；已选策略的空读函数表示仅可恢复。
-std::optional<detail::scalar_reader> scalar_strategy(const meta::type& type,
-                                                     const meta::cap::scalar_ops* ops) {
+std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
+                                               const meta::cap::scalar_ops* ops) {
+  using kind = core::value_kind;
+  using scalar = meta::cap::scalar_ops;
   if (!ops && type.id() == runtime_type_of<base::guid>())
-    return &read_exact<base::guid>;
+    return scalar_encoding{kind::guid, &read_exact<base::guid>};
   if (!ops || !ops->valid() || ops->string_borrows_input)
     return std::nullopt;
   using enum meta::cap::scalar_kind;
   switch (ops->kind) {
   case boolean:
-    return ops->to_bool ? &read_scalar<bool, &meta::cap::scalar_ops::to_bool> : nullptr;
+    return encoding_for<bool, &scalar::to_bool>(kind::boolean, *ops);
   case signed_integer:
     if (ops->size > sizeof(std::int64_t))
       return std::nullopt;
-    return ops->to_i64 ? &read_scalar<std::int64_t, &meta::cap::scalar_ops::to_i64> : nullptr;
+    return encoding_for<std::int64_t, &scalar::to_i64>(kind::int64, *ops);
   case unsigned_integer:
     if (ops->size > sizeof(std::uint64_t))
       return std::nullopt;
-    return ops->to_u64 ? &read_scalar<std::uint64_t, &meta::cap::scalar_ops::to_u64> : nullptr;
+    return encoding_for<std::uint64_t, &scalar::to_u64>(kind::uint64, *ops);
   case character:
   case string:
-    return ops->to_string ? &read_scalar<std::string_view, &meta::cap::scalar_ops::to_string>
-                          : nullptr;
+    return encoding_for<std::string_view, &scalar::to_string>(kind::string, *ops);
   case floating_point:
     if (ops->holds<float>())
-      return ops->to_f32 ? &read_scalar<float, &meta::cap::scalar_ops::to_f32> : nullptr;
-    return ops->to_f64 ? &read_scalar<double, &meta::cap::scalar_ops::to_f64> : nullptr;
+      return encoding_for<float, &scalar::to_f32>(kind::float32, *ops);
+    return encoding_for<double, &scalar::to_f64>(kind::float64, *ops);
   case none:
     return std::nullopt;
   }
@@ -234,7 +245,8 @@ public:
     }
     if (*choice == contract_id<meta::cap::scalar>()) {
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
-      plans_.nodes[index].scalar = *scalar;
+      plans_.nodes[index].scalar_kind = scalar->kind;
+      plans_.nodes[index].scalar = scalar->read;
       plans_.nodes[index].scalar_binding = scalar_binding;
       return index;
     }
@@ -350,6 +362,7 @@ public:
       return failure(errc::unsupported);
     plans_.nodes[index].nullability = detail::plan_nullability::never_null;
     plans_.nodes[index].guid = type.guid().value;
+    plans_.nodes[index].record_version = policy->version;
 
     base::set<std::string_view> names;
     for (std::size_t i = 0; i < type.property_count(); ++i) {

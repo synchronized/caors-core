@@ -60,6 +60,8 @@ struct plan_node {
   const meta::cap::optional_ops* optional = nullptr;
   meta::type native;
   base::guid guid{};
+  std::uint32_t record_version = 0;
+  core::value_kind scalar_kind{};
   scalar_reader scalar = nullptr;
   const meta::cap::capability_binding<meta::cap::scalar>* scalar_binding = nullptr;
   const meta::cap::capability_binding<meta::cap::sequence>* sequence = nullptr;

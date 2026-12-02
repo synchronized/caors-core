@@ -77,3 +77,7 @@ Windows x64 的 `windows-msvc-static-debug` 构建通过，九个 Serialization 
 ## 2026-12-02 玩家序列的字段和路径迁移
 
 在 Windows x64 上以 `windows-msvc-static-debug` 构建九个 Serialization 测试目标，运行对应可执行文件，共 255 个用例、3314 条断言通过。三名玩家的分数 12、48、77 按原顺序经当前 Plan 恢复，第三名玩家的持久化路径从 `players[2].legacy_score` 迁至 `players[2].score`。同一用例覆盖空序列、删除字段、错误元素的下标诊断、标量序列复用、深度及节点预算，并检查身份序列与位置契约冲突时的失败行为。[玩家序列用例](../../tests/serialization/value/record_migration_test.cpp)
+
+## 2026-12-02 冻结 Plan 导出记录契约
+
+Windows x64 的 `windows-msvc-static-debug` 构建通过，九个 Serialization 测试目标共 257 个用例、3357 条断言通过。旧版自描述 JSON 使用手工历史契约和当前 Plan 导出的目标契约完成迁移。根保持第 4 版，玩家统计升至第 2 版，导出的逻辑字段名为 `score`，原生属性登记名为 `runtime_score`。递归队伍用例在释放计划集和注册代后检查记录、元素 GUID 及精确标量种类。嵌套的未版本化记录、可空值和定长序列分别验证了导出失败时的字段路径。[导出与迁移用例](../../tests/serialization/value/record_migration_test.cpp)
