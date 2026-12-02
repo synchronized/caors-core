@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_CONTAINERS_H_
-#define CAORS_CORE_CONTAINERS_H_
+#pragma once
 
 #include "caors/base/containers.h"
-#include "caors/core/small_vector.h"
+#include "caors/base/small_vector.h"
 #include "caors/memory/resource.h"
 
 namespace caors::core {
@@ -13,6 +12,7 @@ namespace caors::core {
 using base::list;
 using base::string;
 using base::vector;
+using base::small_vector;
 
 /** @brief 基于 Base 无序映射的哈希表别名。 */
 template <typename K, typename V, typename Hash = std::hash<K>, typename Equal = std::equal_to<K>,
@@ -78,5 +78,3 @@ using core::make_string;
 using core::make_vector;
 
 } // namespace caors
-
-#endif

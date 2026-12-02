@@ -11,7 +11,7 @@
 namespace caors::serialization {
 namespace {
 
-[[nodiscard]] core::string_name serialized_field_name(const field_schema& data) noexcept {
+[[nodiscard]] base::string_name serialized_field_name(const field_schema& data) noexcept {
   return data.serialized_name.empty() ? data.field_name : data.serialized_name;
 }
 
@@ -74,7 +74,7 @@ error text_writer::begin_field(const field_schema& field) {
     return {errc::invalid_argument};
   }
 
-  const core::string_name name = serialized_field_name(field);
+  const base::string_name name = serialized_field_name(field);
   if (name.empty()) {
     return {errc::invalid_field};
   }

@@ -4,7 +4,7 @@
 #ifndef CAORS_META_PROPERTY_ACCESSOR_H_
 #define CAORS_META_PROPERTY_ACCESSOR_H_
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 #include "caors/meta/property.h"
 
 #include <cstddef>

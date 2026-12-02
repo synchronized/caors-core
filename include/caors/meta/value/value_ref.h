@@ -14,6 +14,8 @@
 
 namespace caors::meta {
 
+class key_step;
+
 /** @brief 当前位置的能力。查询不得执行属性 getter 或使借用失效。 */
 struct location_access {
   bool available = false;
@@ -25,6 +27,7 @@ struct location_access {
 };
 
 namespace detail {
+struct value_path_access;
 struct location_ops {
   location_access (*access)(const void*);
   any_ref (*borrow_const)(const void*);
@@ -50,6 +53,9 @@ public:
 
   /** @brief 按 GUID 定位身份序列元素。重排后随身份移动，删除后暂不可用。 */
   [[nodiscard]] static CAORS_API basic_value_ref identified_element(any_ref host, base::guid id);
+
+  /** @brief 按预期原生类型定位独占对象；所有者清空或换成其他类型时位置暂不可用。 */
+  [[nodiscard]] static CAORS_API basic_value_ref owned_element(any_ref host, type_id actual);
 
   /** @brief 拥有自定义定位模型。模型在每次操作时定位对象，宿主和资源须活过句柄。
    * 只读模型提供 access、borrow_const、read。可写模型另提供 borrow_mutable、write_copy 和
@@ -157,19 +163,12 @@ public:
   [[nodiscard]] result<void> set(any&& source) const
     requires Mutable
   {
-    auto a = access();
-    if (!a.available || !(a.move_write || a.copy_write) ||
-        !type_.same_context_type(source.get_type()))
-      return unexpected{error{registration_errc::invalid_field}};
-    // 候选若拥有目标本身，消费候选会销毁宿主；复制回退同样需要此检查。
-    if (ops_->aliases_owner(storage_.data(), source))
-      return unexpected{error{registration_errc::invalid_field}};
-    auto written = a.move_write ? ops_->write_move(storage_.data(), source)
-                                : ops_->write_copy(storage_.data(), std::as_const(source).ref());
+    auto written = install(source);
     if (written)
       source.reset();
     return written;
   }
+
   /** @brief 同步编辑真实可写借用；仅缺少该能力时转用候选。回调返回 result<void>。 */
   template <typename Edit>
   [[nodiscard]] result<void> modify(Edit&& edit, memory_resource* resource = nullptr) const
@@ -210,6 +209,21 @@ public:
   }
 
 private:
+  friend struct detail::value_path_access;
+  result<void> install(any& source) const
+    requires Mutable
+  {
+    auto a = access();
+    if (!a.available || !(a.move_write || a.copy_write) ||
+        !type_.same_context_type(source.get_type()))
+      return unexpected{error{registration_errc::invalid_field}};
+    // 候选若拥有目标本身，消费候选会销毁宿主；复制回退同样需要此检查。
+    if (ops_->aliases_owner(storage_.data(), source))
+      return unexpected{error{registration_errc::invalid_field}};
+    return a.move_write ? ops_->write_move(storage_.data(), source)
+                        : ops_->write_copy(storage_.data(), std::as_const(source).ref());
+  }
+
   template <bool> friend class basic_value_ref;
   template <cap::access> friend class cap::variant_view;
   static CAORS_API basic_value_ref bound_variant(
@@ -220,7 +234,7 @@ private:
   template <cap::access> friend class cap::map_view;
   static CAORS_API basic_value_ref bound_mapped(any_ref host,
                                                 const cap::capability_binding<cap::map>* binding,
-                                                any_ref key);
+                                                const key_step& key);
   template <cap::access> friend class cap::sequence_view;
   template <cap::access> friend class cap::sequence_identity_view;
   static CAORS_API basic_value_ref
@@ -238,6 +252,13 @@ private:
 /** @brief 可写及只读位置句柄，const 限定句柄本身不改变其访问权限。 */
 using value_ref = basic_value_ref<true>;
 using const_value_ref = basic_value_ref<false>;
+
+/** @brief 从源标量精确转换整数或浮点数，构造目标类型候选，再通过位置的正式写入路径安装。
+ * 两端使用各自注册代的绑定。布尔、文本、越界和有损转换返回失败。
+ * 转换不读取目标旧值；候选构造或转换失败时不会调用 setter。
+ */
+[[nodiscard]] CAORS_API result<void> scalar_convert(const value_ref& target, const any_ref& source,
+                                                    memory_resource* resource = nullptr);
 
 } // namespace caors::meta
 

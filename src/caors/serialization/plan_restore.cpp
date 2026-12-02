@@ -25,10 +25,10 @@ bool can_construct(const meta::type& type) {
   return ops && ops->ops.default_construct && ops->ops.destroy;
 }
 
-bool scalar_writable(const meta::type& type) {
-  if (type.id() == meta::detail::static_type_id<base::guid>())
+bool scalar_writable(const plan_node& node) {
+  const auto* ops = node.scalar_ops;
+  if (!ops && node.native.id() == runtime_type_of<base::guid>())
     return true;
-  const auto* ops = type.get_raw_ops<meta::scalar_ops>();
   if (!ops || ops->string_borrows_input)
     return false;
   using enum meta::scalar_kind;
@@ -43,8 +43,7 @@ bool scalar_writable(const meta::type& type) {
   case unsigned_integer:
     return ops->accept_u64 && ops->from_u64;
   case floating_point:
-    return type.id() == meta::detail::static_type_id<float>() ||
-           type.id() == meta::detail::static_type_id<double>();
+    return ops->holds<float>() ? ops->from_f32 != nullptr : ops->from_f64 != nullptr;
   case none:
     return false;
   }
@@ -78,7 +77,25 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   }
   if (construct && !node.construction && !can_construct(node.native))
     return failure(errc::unsupported);
-  if (operation != plan_operation::capture && node.scalar && !scalar_writable(node.native))
+  if (node.owner) {
+    const bool capture = operation == plan_operation::capture;
+    if (!capture && (!node.owner->reset || !node.owner->install || !node.owner->mutable_address ||
+                     !can_construct(node.native)))
+      return failure(errc::unsupported);
+    for (const auto& c : node.candidates) {
+      auto checked = qualify(plans, c.child, seen, depth + 1,
+                             capture ? plan_operation::capture : plan_operation::restore_into);
+      if (!checked)
+        return checked;
+    }
+    return {};
+  }
+  if (node.enumeration) {
+    if (operation != plan_operation::capture && !node.enumeration->ops.write)
+      return failure(errc::unsupported);
+    return {};
+  }
+  if (operation != plan_operation::capture && node.scalar && !scalar_writable(node))
     return failure(errc::unsupported);
   if (node.reference) {
     if (operation != plan_operation::capture && !node.reference->ops.write)
@@ -127,6 +144,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     const auto* storage = child.native.get_raw_ops<meta::value_storage_ops>();
     auto child_operation = plan_operation::restore_into;
     if (operation == plan_operation::capture) {
+      if (!field.binding.can_get())
+        return at_field(plan_error{errc::unsupported}, field.name);
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
       child_operation = plan_operation::construct;
@@ -134,8 +153,9 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
-          (child.complete_value() ? !can_construct(child.native)
-                                  : field.binding.can_borrow() && !storage->ops.clone))
+          (child.complete_value()
+               ? !can_construct(child.native)
+               : !field.binding.can_get() || (field.binding.can_borrow() && !storage->ops.clone)))
         return at_field(plan_error{errc::unsupported}, field.name);
     }
     auto checked = qualify(plans, field.child, seen, depth + 1, child_operation);
@@ -154,19 +174,43 @@ template <typename T> error exact(const core::value& input, void* dest) {
   return {};
 }
 
+// 非空目标使用同一个名称表完成写入；预检只读取输入。
+error assign_enumeration(const meta::cap::capability_binding<meta::cap::enumeration>& b,
+                         const core::value& input, void* dest, const execution_options& options) {
+  const auto* text = input.as_string();
+  if (!text)
+    return errc::invalid_type;
+  if (text->size() > options.max_string_bytes)
+    return std::make_error_code(std::errc::value_too_large);
+  const auto* e = b.data.find(std::string_view{*text});
+  if (!e)
+    return errc::not_found;
+  if (dest && (!b.ops.write || !b.ops.write(dest, e->value, b.data)))
+    return errc::invalid_argument;
+  return {};
+}
+
 // dest 为空时只验证，数值范围与写入使用同一份原生操作表。
 error scalar_value(const plan_node& node, const core::value& input, void* dest,
                    const execution_options& options) {
   const auto id = node.native.id();
-  if (id == meta::detail::static_type_id<base::guid>())
+  if (!node.scalar_ops)
     return exact<base::guid>(input, dest);
-  if (id == meta::detail::static_type_id<float>())
-    return exact<float>(input, dest);
-  if (id == meta::detail::static_type_id<double>())
-    return exact<double>(input, dest);
-  const auto& ops = *node.native.get_raw_ops<meta::scalar_ops>();
+  const auto& ops = *node.scalar_ops;
   using enum meta::scalar_kind;
   switch (ops.kind) {
+  case floating_point: {
+    auto assign = [&]<typename T>() -> error {
+      const auto* v = input.get_if<T>();
+      if (!v)
+        return errc::invalid_type;
+      if (dest && !ops.writer<T>()(dest, *v))
+        return errc::invalid_argument;
+      return {};
+    };
+    return ops.holds<float>() ? assign.template operator()<float>()
+                              : assign.template operator()<double>();
+  }
   case boolean: {
     auto v = input.get_if<bool>();
     if (!v)
@@ -204,13 +248,12 @@ error scalar_value(const plan_node& node, const core::value& input, void* dest,
       return std::make_error_code(std::errc::value_too_large);
     if (ops.kind == character && text->size() != 1)
       return errc::invalid_argument;
-    if (id == meta::detail::static_type_id<base::string_name>() && !options.allow_intern) {
+    if (id == runtime_type_of<base::string_name>() && !options.allow_intern) {
       auto name = base::string_name::find(*text);
       if (!name)
         return errc::not_found;
-      if (dest)
-        *static_cast<base::string_name*>(dest) = *name;
-    } else if (dest && !ops.from_string(dest, *text)) {
+    }
+    if (dest && !ops.from_string(dest, *text)) {
       return errc::invalid_argument;
     }
     return {};
@@ -233,6 +276,18 @@ result<std::size_t, plan_error> tagged_index(const plan_node& node,
   return static_cast<std::size_t>(at - node.alternatives.begin());
 }
 
+const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
+                                                    const core::tagged_value* tagged) {
+  if (!tagged)
+    return nullptr;
+  const auto* tag = std::get_if<core::global_tag>(&tagged->tag);
+  if (!tag)
+    return nullptr;
+  const auto found =
+      std::ranges::find(node.candidates, tag->id, &detail::plan_owned_candidate::tag);
+  return found == node.candidates.end() ? nullptr : &*found;
+}
+
 status preflight(const plan_set_data& plans, std::size_t index, const core::value& input,
                  const execution_options& options, std::size_t depth, std::size_t& remaining,
                  bool construct) {
@@ -246,6 +301,16 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (node.optional && input.kind() != core::value_kind::null)
     return preflight(plans, node.element_node, input, options, depth, remaining, true);
   --remaining;
+  if (node.owner) {
+    if (input.kind() == core::value_kind::null)
+      return {};
+    auto tagged = input.as_tagged();
+    auto* candidate = owned_candidate(node, tagged);
+    if (!candidate)
+      return failure(errc::invalid_type);
+    return preflight(plans, candidate->child, tagged->content, options, depth + 1, remaining,
+                     false);
+  }
   if (node.reference) {
     if (!input.get_if<base::guid>())
       return failure(errc::invalid_type);
@@ -265,6 +330,11 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   }
   if (node.optional)
     return {};
+  if (node.enumeration) {
+    if (auto cause = assign_enumeration(*node.enumeration, input, nullptr, options))
+      return failure(cause);
+    return {};
+  }
   if (node.scalar) {
     if (auto cause = scalar_value(node, input, nullptr, options))
       return failure(cause);
@@ -384,6 +454,30 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       return failure(errc::invalid_field);
     return {};
   }
+  if (node.owner) {
+    if (input.kind() == core::value_kind::null) {
+      node.owner->reset(target.mutable_data());
+      return {};
+    }
+    auto tagged = input.as_tagged();
+    auto* candidate = owned_candidate(node, tagged);
+    if (!candidate)
+      return failure(errc::invalid_type);
+    auto owner = meta::any::default_construct(node.native, options.scratch_resource);
+    if (!owner)
+      return failure(errc::invalid_type);
+    candidate->factory->create(owner.mutable_data());
+    const auto& actual = plans.nodes[candidate->child].native;
+    if (node.owner->dynamic_id(owner.data()) != actual.id())
+      return failure(errc::invalid_type);
+    auto object = meta::detail::any_ref_access::from_erased(
+        actual, node.owner->mutable_address(owner.mutable_data()), true);
+    auto written = restore(plans, candidate->child, object, tagged->content, options);
+    if (!written)
+      return written;
+    node.owner->install(target.mutable_data(), owner.mutable_data());
+    return {};
+  }
   if (node.reference) {
     const auto* id = input.get_if<base::guid>();
     if (!id)
@@ -416,6 +510,11 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       return unexpected{std::move(candidate).error()};
     if (!node.optional->emplace(target.mutable_data(), candidate->mutable_data()))
       return failure(errc::invalid_field);
+    return {};
+  }
+  if (node.enumeration) {
+    if (auto cause = assign_enumeration(*node.enumeration, input, target.mutable_data(), options))
+      return failure(cause);
     return {};
   }
   if (node.scalar) {

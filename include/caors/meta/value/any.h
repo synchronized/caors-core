@@ -298,7 +298,7 @@ public:
   /** @brief 判断当前值是否匹配指定 C++ 类型。 */
   template <typename T> [[nodiscard]] bool matches_type() const noexcept {
     using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    return valid() && get_type().id() == detail::static_type_id<type>() && size() == sizeof(type) &&
+    return valid() && get_type().id() == runtime_type_of<type>() && size() == sizeof(type) &&
            alignment() == alignof(type);
   }
 

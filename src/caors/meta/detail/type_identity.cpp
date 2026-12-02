@@ -41,10 +41,6 @@ std::uint64_t get_or_create_identity_id(identity_domain domain, const char* cano
   return table(domain).insert_legacy(std::string_view{canonical_name, length});
 }
 
-type_id get_or_create_type_id(const char* canonical_name, std::size_t length) noexcept {
-  return type_id{get_or_create_identity_id(identity_domain::type, canonical_name, length)};
-}
-
 capability_id get_or_create_capability_id(const char* canonical_name, std::size_t length) noexcept {
   return capability_id{
       get_or_create_identity_id(identity_domain::capability, canonical_name, length)};

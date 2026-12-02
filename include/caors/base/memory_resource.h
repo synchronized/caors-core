@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_MEMORY_RESOURCE_H_
-#define CAORS_BASE_MEMORY_RESOURCE_H_
+#pragma once
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -59,5 +58,3 @@ using base::memory_resource;
 namespace caors::memory {
 using base::memory_resource;
 } // namespace caors::memory
-
-#endif

@@ -6,8 +6,8 @@
 #include "caors/meta.h"
 #include "caors/meta/value.h"
 #include "caors/registration.h"
-#include "caors/traits/type_identity.h"
-#include "caors/traits/type_name.h"
+#include "caors/core/type_identity.h"
+#include "caors/core/type_name.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -51,16 +51,16 @@ struct nested_missing_type {};
 
 } // namespace caors::tests::meta_type_basic
 
-namespace caors::traits {
+namespace caors::core {
 
 template <> struct type_identity<tests::meta_type_basic::declared_identity_type> {
   [[nodiscard]] static constexpr std::string_view name() noexcept {
     return "caors.test.type.declared_identity";
   }
 
-  [[nodiscard]] static constexpr core::type_guid guid() noexcept {
+  [[nodiscard]] static constexpr base::type_guid guid() noexcept {
     return tests::meta_type_basic::declared_identity_guid;
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::core

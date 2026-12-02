@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_CONSTANTS_H_
-#define CAORS_MATH_CONSTANTS_H_
+#pragma once
 
 namespace caors::math {
 
@@ -29,5 +28,3 @@ template <typename T> [[nodiscard]] constexpr T degrees(T radians) noexcept {
 }
 
 } // namespace caors::math
-
-#endif

@@ -4,9 +4,9 @@
 #ifndef CAORS_SERIALIZATION_EXTERNAL_REF_H_
 #define CAORS_SERIALIZATION_EXTERNAL_REF_H_
 
-#include "caors/core/guid.h"
-#include "caors/core/string_name.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/guid.h"
+#include "caors/base/string_name.h"
+#include "caors/base/type_id.h"
 
 #include <cstdint>
 

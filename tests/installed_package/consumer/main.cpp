@@ -11,7 +11,6 @@
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
 #include "caors/meta.h"
-#include "caors/object.h"
 #include "caors/platform/shared_library.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
@@ -53,10 +52,6 @@
 #error "旧对象注册与工厂头不应随 CAORS 安装"
 #endif
 
-#if __has_include(<caors/object/manager.h>) || __has_include(<caors/object/index.h>)
-#error "宿主负责的对象管理器及 GUID 索引不应随 CAORS 安装"
-#endif
-
 #include <array>
 #include <iostream>
 #include <memory>
@@ -76,7 +71,7 @@ static_assert(std::is_same_v<caors::memory::allocator<int>, caors::allocator<int
 static_assert(std::is_same_v<caors::string, caors::base::string>);
 static_assert(std::is_same_v<caors::core::vector<int>, caors::base::vector<int>>);
 static_assert(std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
-static_assert(caors::traits::type_name<caors::base::string>::value == "caors.string");
+static_assert(caors::core::type_name<caors::base::string>::value == "caors.string");
 static_assert(std::is_same_v<caors::base::memory_resource, caors::memory_resource>);
 static_assert(std::is_same_v<caors::memory::memory_resource, std::pmr::memory_resource>);
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);

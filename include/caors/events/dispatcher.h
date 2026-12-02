@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_EVENTS_DISPATCHER_H_
-#define CAORS_EVENTS_DISPATCHER_H_
+#pragma once
 
 #include "caors/core/containers.h"
 #include "caors/events/sink.h"
@@ -247,5 +246,3 @@ private:
 };
 
 } // namespace caors::events
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_VALUE_PATCH_H_
-#define CAORS_CORE_VALUE_PATCH_H_
+#pragma once
 
 #include "caors/core/value/path.h"
 
@@ -73,5 +72,3 @@ apply_patch_with_inverse(const value& root, std::span<const patch_operation> pat
 [[nodiscard]] CAORS_API value_patch diff(const value& before, const value& after);
 
 } // namespace caors::core
-
-#endif

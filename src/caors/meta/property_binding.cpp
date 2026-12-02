@@ -24,6 +24,7 @@ result<property_binding> property_binding::bind(const registry_ref& registry, co
     return unexpected{error{registration_errc::invalid_field}};
   reader.owner_ = owner;
   reader.value_type_ = storage.value_type;
+  reader.has_getter_ = storage.has_getter;
   reader.const_borrow_ = storage.const_borrow;
   reader.mutable_borrow_ = storage.mutable_borrow;
   reader.copy_setter_ = storage.copy_setter;
@@ -71,7 +72,7 @@ bool property_binding::set_move(const any_ref& object, any& source) const {
 }
 
 any property_binding::read(const any_ref& object, memory_resource* resource) const {
-  if (!accepts(object))
+  if (!has_getter_ || !accepts(object))
     return {};
   if (const_borrow_) {
     const auto ref = borrow(object);

@@ -222,14 +222,14 @@ enum class string_parse_state {
 };
 
 struct string_parse_extended_actor {
-  caors::core::string_name label{};
+  caors::base::string_name label{};
   caors::guid guid{};
   caors::type_guid type{};
   string_parse_state state = string_parse_state::idle;
 
-  int take_label(caors::core::string_name input) {
+  int take_label(caors::base::string_name input) {
     label = input;
-    return label == caors::core::string_name{"runtime.label"} ? 1 : 0;
+    return label == caors::base::string_name{"runtime.label"} ? 1 : 0;
   }
 
   int take_guid(caors::guid input) {

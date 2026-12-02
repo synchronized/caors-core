@@ -7,7 +7,7 @@
 #include "caors/memory/resource.h"
 #include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/type.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 
 namespace caors::meta {
 

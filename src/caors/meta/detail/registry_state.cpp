@@ -2,6 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "registry_state.h"
+#include "caors/meta/cap/owned_object/contract.h"
+#include <algorithm>
 #include "caors/meta/cap/representation/contract.h"
 #include "caors/meta/error.h"
 #include <unordered_map>
@@ -16,6 +18,26 @@ namespace {
 std::atomic<std::uint64_t> next_layer_generation{1};
 
 } // namespace
+
+void registry_state::freeze() {
+  if (frozen.load(std::memory_order_relaxed))
+    return;
+  decltype(owned_candidates) index{owned_candidates.get_allocator()};
+  using declarations = cap::detail::owned_candidate_declarations;
+  const auto key = capability_key_of<declarations>();
+  for (const auto& entry : types) {
+    const auto& record = entry.second;
+    const auto* declared = static_cast<const declarations*>(record->find_capability(key));
+    if (declared)
+      for (const auto& candidate : declared->entries)
+        index.push_back({candidate.owner_key.value(), record.get()});
+  }
+  std::ranges::sort(index, {}, [](const indexed_owned_candidate& item) {
+    return std::pair{item.owner_key, item.actual->id().value()};
+  });
+  owned_candidates.swap(index);
+  frozen.store(true, std::memory_order_release);
+}
 
 registry_layer_state::registry_layer_state(memory::memory_resource* resource,
                                            registry_layer_lifetime lifetime,

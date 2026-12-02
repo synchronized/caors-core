@@ -5,7 +5,7 @@
 #define CAORS_META_REGISTRATION_H_
 
 #include "caors/error.h"
-#include "caors/export.h"
+#include "caors/base/export.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/property_schema.h"
 

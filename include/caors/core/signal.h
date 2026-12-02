@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_SIGNAL_H_
-#define CAORS_CORE_SIGNAL_H_
+#pragma once
 
 #include "caors/base/containers.h"
 #include "caors/core/connection.h"
@@ -218,5 +217,3 @@ template <typename Result, typename... Args> class signal<Result(Args...)> {
 };
 
 } // namespace caors::core
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_SMALL_VECTOR_H_
-#define CAORS_BASE_SMALL_VECTOR_H_
+#pragma once
 
 #include "caors/base/allocator.h"
 #include "caors/base/assert.h"
@@ -738,5 +737,3 @@ private:
 };
 
 } // namespace caors::base
-
-#endif

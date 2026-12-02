@@ -93,7 +93,7 @@ registry_management_policy registry::management_policy() const noexcept {
 memory::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
 
 bool registry::frozen() const noexcept {
-  return detail::read_layer_state(*primary_layer_, [](const auto& state) { return state.frozen; });
+  return state_->frozen.load(std::memory_order_acquire);
 }
 
 error registry::add_registration(registration_fn fn) {
@@ -167,6 +167,24 @@ error registry::init() {
   return {};
 }
 
+namespace {
+// 所有层的记录在同一组锁内校验；冻结时不留出再次修改 primary 的窗口。
+error validate_snapshot(const detail::registry_snapshot& snapshot,
+                        detail::registry_state* freeze_target) {
+  std::vector<std::unique_lock<std::mutex>> locks;
+  locks.reserve(snapshot.layers().size());
+  for (const auto& layer : snapshot.layers())
+    locks.emplace_back(layer->state().mutex);
+  for (const auto& layer : snapshot.layers()) {
+    if (auto status = detail::validate_registry(layer->state(), &snapshot))
+      return status;
+  }
+  if (freeze_target)
+    freeze_target->freeze();
+  return {};
+}
+} // namespace
+
 error registry::freeze() {
   {
     std::lock_guard lock{state_->mutex};
@@ -180,31 +198,11 @@ error registry::freeze() {
     return registration_status;
   }
 
-  const error validation_status = validate();
-  if (validation_status) {
-    return validation_status;
-  }
-
-  std::lock_guard lock{state_->mutex};
-  state_->frozen = true;
-  primary_layer_->freeze();
-  return {};
+  return validate_snapshot(*capture_snapshot(), state_);
 }
 
 error registry::validate() const {
-  const auto snapshot = capture_snapshot();
-  std::vector<std::unique_lock<std::mutex>> locks{};
-  locks.reserve(snapshot->layers().size());
-  for (const auto& layer : snapshot->layers()) {
-    locks.emplace_back(layer->state().mutex);
-  }
-  for (const auto& layer : snapshot->layers()) {
-    const error status = detail::validate_registry(layer->state(), snapshot.get());
-    if (status) {
-      return status;
-    }
-  }
-  return {};
+  return validate_snapshot(*capture_snapshot(), nullptr);
 }
 
 registry& get_registry() noexcept { return registry::instance(); }

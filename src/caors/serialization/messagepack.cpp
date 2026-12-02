@@ -4,7 +4,7 @@
 #include "caors/serialization/messagepack.h"
 #include "caors/serialization/error.h"
 
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/memory/stack.h"
 #include "detail/utf8.h"
 

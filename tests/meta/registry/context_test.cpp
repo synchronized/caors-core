@@ -23,19 +23,19 @@ struct context_capability {
 
 } // namespace caors::tests::meta_context
 
-namespace caors::traits {
+namespace caors::core {
 
 template <> struct type_identity<tests::meta_context::context_identity_type> {
   [[nodiscard]] static constexpr std::string_view name() noexcept {
     return "caors.test.meta.context.identity";
   }
 
-  [[nodiscard]] static constexpr core::type_guid guid() noexcept {
+  [[nodiscard]] static constexpr base::type_guid guid() noexcept {
     return tests::meta_context::context_identity_guid;
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::core
 
 using namespace caors::tests::meta_context;
 

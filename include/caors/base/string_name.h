@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_STRING_NAME_H_
-#define CAORS_BASE_STRING_NAME_H_
+#pragma once
 
 #include "caors/base/string.h"
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <compare>
 #include <cstddef>
@@ -108,5 +107,3 @@ template <> struct hash<caors::base::string_name> {
 };
 
 } // namespace std
-
-#endif

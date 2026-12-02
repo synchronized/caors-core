@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_DEBUG_TOOLS_H_
-#define CAORS_MEMORY_DEBUG_TOOLS_H_
+#pragma once
 
 #include "caors/core/containers.h"
 #include "caors/memory/debug_tracking.h"
@@ -25,5 +24,3 @@ collect_live_allocations(const debug_tracking_resource& resource,
 }
 
 } // namespace caors::memory
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_REGISTRATION_H_
-#define CAORS_MATH_REGISTRATION_H_
+#pragma once
 
 #include "caors/math.h"
 #include "caors/registration.h"
@@ -282,5 +281,3 @@ template <typename T = float>
 }
 
 } // namespace caors::math
-
-#endif

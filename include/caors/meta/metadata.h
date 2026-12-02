@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_METADATA_H_
-#define CAORS_META_METADATA_H_
+#pragma once
 
 #include "caors/core/containers.h"
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/value/variant.h"
 
@@ -18,7 +17,7 @@
 namespace caors::meta {
 
 /** @brief 通用 metadata 键。 */
-using metadata_key = core::string_name;
+using metadata_key = base::string_name;
 
 /** @brief 通用 metadata 值。 */
 using metadata_value = variant;
@@ -94,7 +93,7 @@ template <typename T>
 }
 
 /** @brief 转换 metadata 值。 */
-[[nodiscard]] inline metadata_value make_metadata_value(core::string_name value) {
+[[nodiscard]] inline metadata_value make_metadata_value(base::string_name value) {
   return metadata_value::from(value.view());
 }
 
@@ -138,5 +137,3 @@ template <typename Value> [[nodiscard]] metadata_entry metadata(metadata_key key
 }
 
 } // namespace caors::meta::registration
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_HEAP_H_
-#define CAORS_BASE_HEAP_H_
+#pragma once
 
 #include "caors/base/memory_resource.h"
 
@@ -37,5 +36,3 @@ template <typename T> void destroy(T* object) noexcept(std::is_nothrow_destructi
 }
 
 } // namespace caors::base
-
-#endif

@@ -4,7 +4,6 @@
 #ifndef CAORS_SERIALIZATION_OPERATIONS_H_
 #define CAORS_SERIALIZATION_OPERATIONS_H_
 
-#include "caors/meta/object.h"
 #include "caors/meta/property.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
@@ -48,13 +47,6 @@ template <typename T> [[nodiscard]] error serialize(const T& object, writer& wri
     return {errc::missing_type};
   }
 
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_base_of_v<meta::object, value_type>) {
-    if (detail::object_requires_polymorphic_envelope(type.id(), object)) {
-      return detail::serialize_polymorphic_object(context, type.id(), object, writer);
-    }
-  }
-
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
     return {errc::not_found};
@@ -70,13 +62,6 @@ template <typename T>
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
     return {errc::missing_type};
-  }
-
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_base_of_v<meta::object, value_type>) {
-    if (detail::object_requires_polymorphic_envelope(type.id(), object)) {
-      return detail::serialize_polymorphic_object(context, type.id(), object, writer);
-    }
   }
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());
@@ -102,7 +87,7 @@ template <typename T>
 
 namespace detail {
 
-[[nodiscard]] inline core::string_name
+[[nodiscard]] inline base::string_name
 schema_serialized_field_name(const serialization::field_schema& field) noexcept {
   return field.serialized_name.empty() ? field.field_name : field.serialized_name;
 }
@@ -110,7 +95,7 @@ schema_serialized_field_name(const serialization::field_schema& field) noexcept 
 [[nodiscard]] inline bool
 schema_member_matches_field(const meta::variant_member& member,
                             const serialization::field_schema& field) noexcept {
-  const core::string_name name = schema_serialized_field_name(field);
+  const base::string_name name = schema_serialized_field_name(field);
   if (field.field_id != 0 && member.field_id == field.field_id) {
     return true;
   }
@@ -449,17 +434,6 @@ template <typename T>
 [[nodiscard]] error read_migrated_dom_value_from(const serialization::context& context, T& object,
                                                  const variant& value) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_base_of_v<meta::object, value_type>) {
-    if (detail::is_polymorphic_value(context, value)) {
-      const meta::type type = find_registered_type<value_type>(context);
-      if (!type.registered()) {
-        return {errc::missing_type};
-      }
-
-      return detail::deserialize_polymorphic_object_into(context, type.id(), object, value);
-    }
-  }
-
   const meta::type type = find_registered_type<value_type>(context);
   if (!type.registered()) {
     return {errc::missing_type};
@@ -532,12 +506,6 @@ template <typename T>
 
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
   serialization::json_reader reader{text, options, scratch_scope.resource()};
-  if constexpr (std::is_base_of_v<meta::object, value_type>) {
-    if (reader.is_polymorphic_envelope(context)) {
-      return deserialize_polymorphic_object_into(context, type.id(), object, reader);
-    }
-  }
-
   const meta::type meta_type = find_registered_type(context, type.id());
   if (!meta_type) {
     return {errc::not_found};
@@ -625,13 +593,6 @@ template <typename T> [[nodiscard]] variant_result to_value(const T& object) {
     return caors::unexpected{caors::error{errc::missing_type}};
   }
 
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_base_of_v<meta::object, value_type>) {
-    if (detail::object_requires_polymorphic_envelope(type.id(), object)) {
-      return detail::to_polymorphic_object_serialization_value(context, type.id(), object);
-    }
-  }
-
   const meta::type meta_type = detail::find_registered_type(context, type.id());
   if (!meta_type) {
     return caors::unexpected{caors::error{errc::not_found}};
@@ -646,13 +607,6 @@ template <typename T>
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
     return caors::unexpected{caors::error{errc::missing_type}};
-  }
-
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_base_of_v<meta::object, value_type>) {
-    if (detail::object_requires_polymorphic_envelope(type.id(), object)) {
-      return detail::to_polymorphic_object_serialization_value(context, type.id(), object);
-    }
   }
 
   const meta::type meta_type = detail::find_registered_type(context, type.id());

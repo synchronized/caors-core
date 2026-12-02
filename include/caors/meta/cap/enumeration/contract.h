@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#pragma once
+
+#include "caors/base/containers.h"
+#include "caors/base/string_name.h"
+#include "caors/meta/cap/access.h"
+#include "caors/meta/cap/binding.h"
+
+#include <cstdint>
+#include <string_view>
+#include <variant>
+
+namespace caors::meta::cap {
+/** @brief 保留原生底层符号的枚举数值，包括尚未命名的值。 */
+using enumeration_number = std::variant<std::int64_t, std::uint64_t>;
+/** @brief 枚举名称及其数值；同值的第一个名称是规范名称。 */
+struct enumeration_entry {
+  base::string_name name;
+  enumeration_number value;
+};
+/** @brief 冻结后按声明顺序保存名称和别名。 */
+struct enumeration_data {
+  base::vector<enumeration_entry> entries;
+  [[nodiscard]] const enumeration_entry* find(std::string_view name) const noexcept {
+    for (const auto& e : entries)
+      if (e.name.view() == name)
+        return &e;
+    return nullptr;
+  }
+  [[nodiscard]] const enumeration_entry* find(enumeration_number value) const noexcept {
+    for (const auto& e : entries)
+      if (e.value == value)
+        return &e;
+    return nullptr;
+  }
+};
+/** @brief 已擦除的枚举操作；写入同时核对底层范围和本绑定的声明值。 */
+struct enumeration_ops {
+  enumeration_number (*read)(const void*) noexcept = nullptr;
+  bool (*in_range)(enumeration_number) noexcept = nullptr;
+  bool (*write)(void*, enumeration_number, const enumeration_data&) noexcept = nullptr;
+};
+template <typename T> struct enumeration_traits;
+class enumeration_facade;
+template <access> class enumeration_view;
+/** @brief 具有名称、别名和有符号或无符号数值的枚举协议。 */
+struct enumeration {
+  template <typename T> using traits_type = enumeration_traits<T>;
+  using ops_type = enumeration_ops;
+  using data_type = enumeration_data;
+  using facade_type = enumeration_facade;
+  template <access A> using view_type = enumeration_view<A>;
+  static bool validate(const capability_binding<enumeration>& b) noexcept {
+    if (!b.ops.read || !b.ops.in_range)
+      return false;
+    for (const auto& e : b.data.entries)
+      if (!e.name || !b.ops.in_range(e.value) || b.data.find(e.name.view()) != &e)
+        return false;
+    return true;
+  }
+};
+} // namespace caors::meta::cap

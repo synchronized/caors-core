@@ -4,7 +4,7 @@
 #ifndef CAORS_META_PROPERTY_H_
 #define CAORS_META_PROPERTY_H_
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/property_schema.h"
 #include "caors/meta/type.h"

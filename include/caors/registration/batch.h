@@ -9,7 +9,7 @@
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/context.h"
 #include "caors/meta/error.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 #include "caors/registration/enum_builder.h"
 #include "caors/registration/type_builder.h"
 
@@ -33,7 +33,7 @@ struct batch_diagnostic {
   batch_item_kind kind = batch_item_kind::type;
   std::size_t index = static_cast<std::size_t>(-1);
   type_id id{};
-  core::string_name name{};
+  base::string_name name{};
   error status{};
 };
 
@@ -81,8 +81,8 @@ public:
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
     auto builder = registration::type_<value_type>(*context_, name);
     auto item = make_item<type_builder<value_type>>(batch_item_kind::type,
-                                                    meta::detail::static_type_id<value_type>(),
-                                                    core::string_name{name}, std::move(builder));
+                                                    runtime_type_of<value_type>(),
+                                                    base::string_name{name}, std::move(builder));
     auto* model = static_cast<item_model<type_builder<value_type>>*>(item.get());
     type_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));
@@ -92,7 +92,7 @@ public:
   /** @brief 追加使用类型身份名称的普通注册项。 */
   template <typename T>
   type_builder<T>& type_() {
-    return type_<T>(traits::declared_type_name<T>());
+    return type_<T>(core::declared_type_name<T>());
   }
 
   /** @brief 追加枚举类型注册项。 */
@@ -100,8 +100,8 @@ public:
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
     auto builder = registration::enum_<value_type>(*context_, name);
     auto item = make_item<enum_builder<value_type>>(batch_item_kind::enumeration,
-                                                    meta::detail::static_type_id<value_type>(),
-                                                    core::string_name{name}, std::move(builder));
+                                                    runtime_type_of<value_type>(),
+                                                    base::string_name{name}, std::move(builder));
     auto* model = static_cast<item_model<enum_builder<value_type>>*>(item.get());
     enum_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));
@@ -141,8 +141,8 @@ public:
     status_ = {};
     core::vector<type_id> seen_ids{
         core::vector<type_id>::allocator_type{resource_}};
-    core::vector<core::string_name> seen_names{
-        core::vector<core::string_name>::allocator_type{resource_}};
+    core::vector<base::string_name> seen_names{
+        core::vector<base::string_name>::allocator_type{resource_}};
 
     for (std::size_t index = 0; index < items_.size(); ++index) {
       item_base& item = *items_[index];
@@ -179,7 +179,7 @@ public:
   [[nodiscard]] batch_item_kind failed_kind() const noexcept { return failure_.kind; }
   [[nodiscard]] std::size_t failed_index() const noexcept { return failure_.index; }
   [[nodiscard]] type_id failed_type_id() const noexcept { return failure_.id; }
-  [[nodiscard]] core::string_name failed_name() const noexcept { return failure_.name; }
+  [[nodiscard]] base::string_name failed_name() const noexcept { return failure_.name; }
 
   /** @brief 返回首个失败项的可读诊断文本；没有失败时返回空字符串。 */
   [[nodiscard]] core::string diagnostic_message() const {
@@ -210,12 +210,12 @@ private:
     [[nodiscard]] virtual error validate() = 0;
     [[nodiscard]] virtual batch_item_kind kind() const noexcept = 0;
     [[nodiscard]] virtual type_id id() const noexcept = 0;
-    [[nodiscard]] virtual core::string_name name() const noexcept = 0;
+    [[nodiscard]] virtual base::string_name name() const noexcept = 0;
   };
 
   template <typename Builder> class item_model final : public item_base {
   public:
-    item_model(batch_item_kind kind_value, type_id id_value, core::string_name name_value,
+    item_model(batch_item_kind kind_value, type_id id_value, base::string_name name_value,
                Builder&& builder_value)
         : builder(std::move(builder_value)), kind_(kind_value), id_(id_value), name_(name_value) {}
 
@@ -223,19 +223,19 @@ private:
     [[nodiscard]] error validate() override { return builder.validate(); }
     [[nodiscard]] batch_item_kind kind() const noexcept override { return kind_; }
     [[nodiscard]] type_id id() const noexcept override { return id_; }
-    [[nodiscard]] core::string_name name() const noexcept override { return name_; }
+    [[nodiscard]] base::string_name name() const noexcept override { return name_; }
 
     Builder builder;
 
   private:
     batch_item_kind kind_ = batch_item_kind::type;
     type_id id_{};
-    core::string_name name_{};
+    base::string_name name_{};
   };
 
   template <typename Builder>
   [[nodiscard]] memory::unique_ptr<item_base> make_item(batch_item_kind kind, type_id id,
-                                                        core::string_name name, Builder&& builder) {
+                                                        base::string_name name, Builder&& builder) {
     using item_type = item_model<Builder>;
     auto* raw = memory::make<item_type>(resource_, kind, id, name, std::move(builder));
     memory::unique_ptr<item_base> result{raw};
@@ -248,7 +248,7 @@ private:
 
   [[nodiscard]] static error
   validate_unique_batch_identity(const item_base& item, const core::vector<type_id>& seen_ids,
-                                 const core::vector<core::string_name>& seen_names) {
+                                 const core::vector<base::string_name>& seen_names) {
     for (type_id seen_id : seen_ids) {
       if (seen_id == item.id()) {
         return {meta::registration_errc::duplicate_id};
@@ -256,7 +256,7 @@ private:
     }
 
     if (item.name()) {
-      for (core::string_name seen_name : seen_names) {
+      for (base::string_name seen_name : seen_names) {
         if (seen_name == item.name()) {
           return {meta::registration_errc::duplicate_name};
         }

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_UNIQUE_PTR_H_
-#define CAORS_MEMORY_UNIQUE_PTR_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -87,5 +86,3 @@ template <typename T, typename... Args>
 }
 
 } // namespace caors::memory
-
-#endif

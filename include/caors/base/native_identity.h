@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_NATIVE_IDENTITY_H_
-#define CAORS_BASE_NATIVE_IDENTITY_H_
+#pragma once
 
 #include "caors/base/result.h"
-#include "caors/base/type_id.h"
-#include "caors/export.h"
+#include "caors/base/detail/type_id_value.h"
+#include "caors/base/export.h"
 
 #include <array>
 #include <concepts>
@@ -17,7 +16,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::traits {
+namespace caors::core {
 template <typename T, typename> struct type_identity;
 }
 
@@ -54,16 +53,16 @@ intern_native_identity(const char* key, std::size_t length, native_identity_desc
 template <typename T> struct identity_key;
 template <typename T>
   requires requires { sizeof(T); } && requires {
-    { traits::type_identity<T, void>::shared_key } -> std::convertible_to<std::string_view>;
-    requires(!std::string_view{traits::type_identity<T, void>::shared_key}.empty());
+    { core::type_identity<T, void>::shared_key } -> std::convertible_to<std::string_view>;
+    requires(!std::string_view{core::type_identity<T, void>::shared_key}.empty());
   }
 struct identity_key<T> {
   static std::string encode() {
-    const std::string_view atom = traits::type_identity<T, void>::shared_key;
+    const std::string_view atom = core::type_identity<T, void>::shared_key;
     return "A" + std::to_string(atom.size()) + ":" + std::string(atom);
   }
   static native_identity_descriptor descriptor() {
-    using declaration = traits::type_identity<T, void>;
+    using declaration = core::type_identity<T, void>;
     native_identity_descriptor result{sizeof(T), alignof(T), 1, {}};
     if constexpr (requires { declaration::guid(); })
       result.stable = declaration::guid().value.bytes();
@@ -175,5 +174,3 @@ template <shared_native_type T> [[nodiscard]] native_type_registration type_id_o
 }
 
 } // namespace caors::base
-
-#endif

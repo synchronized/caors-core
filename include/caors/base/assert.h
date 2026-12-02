@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_ASSERT_H_
-#define CAORS_BASE_ASSERT_H_
+#pragma once
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <source_location>
 
@@ -35,5 +34,3 @@ CAORS_API bool verify_failed(const char* expression,
 
 /** @brief 输出消息与调用位置后调用 std::terminate。 */
 #define CAORS_FATAL(message) ::caors::base::fatal(message)
-
-#endif

@@ -5,8 +5,7 @@
 #define CAORS_META_DETAIL_VALUE_CONVERSION_H_
 
 #include "caors/core/containers.h"
-#include "caors/core/string_name.h"
-#include "caors/meta/object.h"
+#include "caors/base/string_name.h"
 #include "caors/meta/value/value.h"
 
 #include <cstdint>
@@ -26,11 +25,10 @@ inline constexpr bool value_conversion_supported_v =
     (std::is_integral_v<value_conversion_type<T>> &&
      !std::is_same_v<value_conversion_type<T>, bool>) ||
     std::is_floating_point_v<value_conversion_type<T>> ||
-    std::is_same_v<value_conversion_type<T>, core::string_name> ||
+    std::is_same_v<value_conversion_type<T>, base::string_name> ||
     std::is_same_v<value_conversion_type<T>, core::string> ||
     std::is_same_v<value_conversion_type<T>, std::string> ||
-    std::is_same_v<value_conversion_type<T>, std::string_view> ||
-    std::is_same_v<value_conversion_type<T>, meta::object*>;
+    std::is_same_v<value_conversion_type<T>, std::string_view>;
 
 template <typename T>
 inline constexpr bool value_parameter_conversion_supported_v =
@@ -68,14 +66,12 @@ template <typename Target>
       return true;
     }
     return false;
-  } else if constexpr (std::is_same_v<target_type, core::string_name>) {
+  } else if constexpr (std::is_same_v<target_type, base::string_name>) {
     return source.is_string_name();
   } else if constexpr (std::is_same_v<target_type, core::string> ||
                        std::is_same_v<target_type, std::string> ||
                        std::is_same_v<target_type, std::string_view>) {
     return source.is_text();
-  } else if constexpr (std::is_same_v<target_type, meta::object*>) {
-    return source.is_object();
   } else {
     return false;
   }
@@ -112,7 +108,7 @@ try_value_convert(const meta::value& source) {
       return static_cast<target_type>(*value);
     }
     return static_cast<target_type>(*source.try_as_u64());
-  } else if constexpr (std::is_same_v<target_type, core::string_name>) {
+  } else if constexpr (std::is_same_v<target_type, base::string_name>) {
     return source.as_string_name();
   } else if constexpr (std::is_same_v<target_type, core::string> ||
                        std::is_same_v<target_type, std::string>) {
@@ -123,8 +119,6 @@ try_value_convert(const meta::value& source) {
     return target_type{*view};
   } else if constexpr (std::is_same_v<target_type, std::string_view>) {
     return source.try_as_string_view();
-  } else if constexpr (std::is_same_v<target_type, meta::object*>) {
-    return source.as_object();
   } else {
     return std::nullopt;
   }
@@ -163,11 +157,7 @@ template <typename Target, typename Source>
   if (const value_conversion_type<Target>* value =
           source.template try_get<value_conversion_type<Target>>();
       value != nullptr) {
-    if constexpr (std::is_same_v<value_conversion_type<Target>, meta::object*>) {
-      return meta::value::from_object(*value);
-    } else {
-      return meta::value{*value};
-    }
+    return meta::value{*value};
   }
 
   return std::nullopt;
@@ -192,8 +182,8 @@ template <typename... Targets, typename Source>
 
   return try_make_value_from_known<
       bool, char, signed char, unsigned char, short, unsigned short, int, unsigned int, long,
-      unsigned long, long long, unsigned long long, float, double, long double, core::string_name,
-      core::string, std::string, std::string_view, meta::object*>(source);
+      unsigned long, long long, unsigned long long, float, double, long double, base::string_name,
+      core::string, std::string, std::string_view>(source);
 }
 
 [[nodiscard]] inline std::optional<meta::value> try_make_value_from_any(const meta::any& source) {
@@ -203,8 +193,8 @@ template <typename... Targets, typename Source>
 
   return try_make_value_from_known<
       bool, char, signed char, unsigned char, short, unsigned short, int, unsigned int, long,
-      unsigned long, long long, unsigned long long, float, double, long double, core::string_name,
-      core::string, std::string, std::string_view, meta::object*>(source);
+      unsigned long, long long, unsigned long long, float, double, long double, base::string_name,
+      core::string, std::string, std::string_view>(source);
 }
 
 } // namespace caors::meta::detail

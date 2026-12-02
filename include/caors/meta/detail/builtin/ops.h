@@ -4,7 +4,7 @@
 #ifndef CAORS_META_DETAIL_BUILTIN_OPS_H_
 #define CAORS_META_DETAIL_BUILTIN_OPS_H_
 
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 #include "caors/meta/type_ops.h"
 
 #include <type_traits>
@@ -18,7 +18,7 @@ class type_record;
 
 template <typename T> [[nodiscard]] const type_record* static_type_record_ptr_of() noexcept;
 template <typename T> [[nodiscard]] type_id static_type_id() noexcept {
-  return type_id_of_cpp_type<std::remove_cv_t<std::remove_reference_t<T>>>();
+  return runtime_type_of<std::remove_cv_t<std::remove_reference_t<T>>>();
 }
 
 /** @brief 类型的内置互斥运行期函数表。 */

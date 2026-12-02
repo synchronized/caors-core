@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_PROJECTION_H_
-#define CAORS_MATH_PROJECTION_H_
+#pragma once
 
 #include "caors/math/geometry.h"
 #include "caors/math/matrix.h"
@@ -304,5 +303,3 @@ template <clip_depth Depth, typename T>
 }
 
 } // namespace caors::math
-
-#endif

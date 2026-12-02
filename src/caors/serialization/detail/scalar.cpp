@@ -14,6 +14,17 @@ namespace {
   return value.valid() ? value.get_type().get_raw_ops<meta::scalar_ops>() : nullptr;
 }
 
+// 旧读写器只暴露 double；先走本代绑定的精确读函数，再提升为旧格式。
+[[nodiscard]] bool read_floating(const meta::scalar_ops& ops, const void* data, double& out) {
+  if (!ops.holds<float>())
+    return ops.to_f64 && ops.to_f64(data, out);
+  float value{};
+  if (!ops.to_f32 || !ops.to_f32(data, value))
+    return false;
+  out = value;
+  return true;
+}
+
 [[nodiscard]] bool write_scalar_string(writer& writer, const meta::scalar_ops& ops,
                                        const any_ref& data) {
   std::string_view value;
@@ -77,7 +88,7 @@ bool try_write_scalar_value(writer& writer, const any_ref& data, const meta::sca
   }
   case meta::scalar_kind::floating_point: {
     double value = 0.0;
-    return ops->to_f64 != nullptr && ops->to_f64(data.data(), value) &&
+    return read_floating(*ops, data.data(), value) &&
            writer.write_f64(value).succeeded();
   }
   case meta::scalar_kind::none:
@@ -128,7 +139,7 @@ variant_result make_scalar_value(const any_ref& data, const meta::scalar_ops* op
   }
   case meta::scalar_kind::floating_point: {
     double value = 0.0;
-    if (ops->to_f64 != nullptr && ops->to_f64(data.data(), value)) {
+    if (read_floating(*ops, data.data(), value)) {
       return variant::from(value);
     }
     break;
@@ -190,7 +201,9 @@ error read_scalar_value(reader& reader, const any_ref& target,
   case meta::scalar_kind::floating_point: {
     double value = 0.0;
     if (reader.read_f64(value).succeeded()) {
-      written = ops->from_f64 != nullptr && ops->from_f64(target.mutable_data(), value);
+      written = ops->holds<float>() ? ops->from_f32 && ops->from_f32(target.mutable_data(),
+                                                                     static_cast<float>(value))
+                                    : ops->from_f64 && ops->from_f64(target.mutable_data(), value);
       break;
     }
 

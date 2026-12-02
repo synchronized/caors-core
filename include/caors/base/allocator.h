@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_ALLOCATOR_H_
-#define CAORS_BASE_ALLOCATOR_H_
+#pragma once
 
 #include "caors/base/memory_resource.h"
 
@@ -84,5 +83,3 @@ template <typename T, typename U>
 namespace caors {
 using base::allocator;
 } // namespace caors
-
-#endif

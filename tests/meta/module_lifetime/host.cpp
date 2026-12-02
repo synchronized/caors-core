@@ -20,7 +20,6 @@
 #include "caors/meta/value/set_view.h"
 #include "caors/meta/value/tuple_view.h"
 #include "caors/meta/value/variant_view.h"
-#include "caors/object.h"
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"
 #include "caors/serialization/type_schema.h"
@@ -155,7 +154,6 @@ int main(int argc, char** argv) {
   const auto* reflected_capability = reflected.get_capability<module_capability>();
   auto owned = caors::any::default_construct(reflected);
   caors::meta::instance object{owned.ref()};
-  caors::objects::object_view object_facade{owned.ref()};
   auto sequence = object.get_ref("values").get_capability<caors::meta::sequence_capability>();
   auto set = object.get_ref("tags").get_capability<caors::meta::set_capability>();
   auto associative = object.get_ref("lookup").get_capability<caors::meta::associative_capability>();
@@ -163,8 +161,6 @@ int main(int argc, char** argv) {
   auto tuple = object.get_ref("tuple").get_capability<caors::meta::tuple_capability>();
   auto variant = object.get_ref("variant").get_capability<caors::meta::variant_capability>();
   auto indirect = object.get_ref("optional").get_capability<caors::meta::indirect_capability>();
-  auto pointer = object.get_ref("object_pointer").get_capability<caors::objects::ptr_capability>();
-  auto handle = object.get_ref("object_handle").get_capability<caors::objects::handle_capability>();
   auto enum_value = object.get_ref("enum").get_capability<caors::meta::enum_capability>();
   auto schema = reflected.get_capability<caors::serialization::schema_capability>();
   auto proxy_capability = reflected.get_capability<module_proxy_capability>();
@@ -173,16 +169,6 @@ int main(int argc, char** argv) {
   auto object_factory = reflected_object.get_capability<caors::meta::factory_capability>();
   caors::tracking_resource object_resource{&caors::get_system_memory_resource()};
   auto created_owner = object_factory.construct(&object_resource);
-  auto* created_object = static_cast<caors::object*>(registry.upcast(
-      reflected_object.id(), caors::meta::id_of<caors::object>(), created_owner.mutable_data()));
-  const caors::object_handle created_handle{
-      created_object != nullptr ? created_object->id() : caors::object_id{},
-      created_object != nullptr ? created_object->type_id() : caors::type_id{}};
-  const bool pointer_round_trip = created_object != nullptr && pointer.set(created_object) &&
-                                  pointer.get() == created_object && pointer.set(nullptr) &&
-                                  pointer.get() == nullptr;
-  const bool handle_round_trip =
-      created_object != nullptr && handle.set(created_handle) && handle.get() == created_handle;
   auto factory = reflected.get_capability<caors::meta::factory_capability>();
   auto factory_owned = factory.construct();
   auto constructor = reflected.get_capability<caors::meta::constructor_capability>();
@@ -198,8 +184,7 @@ int main(int argc, char** argv) {
   if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
       !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
       reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
-      reflected_capability->value != 73 || !owned || !object || !object_facade ||
-      !object_facade.find_property("value") || !sequence ||
+      reflected_capability->value != 73 || !owned || !object || !object.find_property("value") || !sequence ||
       sequence.size() != std::optional<std::size_t>{3} || !factory || !factory_owned || !set ||
       set.size() != std::optional<std::size_t>{2} || !associative ||
       associative.size() != std::optional<std::size_t>{1} || !pair ||
@@ -209,8 +194,8 @@ int main(int argc, char** argv) {
       variant.index() != std::optional<std::size_t>{0} ||
       variant.value_ref().try_get<int>() == nullptr || *variant.value_ref().try_get<int>() != 9 ||
       !indirect || !indirect.has_value() || indirect.value_ref().try_get<int>() == nullptr ||
-      *indirect.value_ref().try_get<int>() != 10 || !pointer || !handle || !reflected_object ||
-      !object_factory || !pointer_round_trip || !handle_round_trip || !enum_value ||
+      *indirect.value_ref().try_get<int>() != 10 || !created_owner || !reflected_object ||
+      !object_factory || !created_owner.get_type().same_context_type(reflected_object) || !enum_value ||
       enum_value.to_i64() != std::optional<std::int64_t>{12} || !schema ||
       schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
       !proxy_view || proxy_view.proxy_value() != 42 || !codec || !constructor ||
@@ -235,9 +220,8 @@ int main(int argc, char** argv) {
   if (registry.detach_layer(*first->layer) || first->layer->in_flight_calls() == 0 ||
       registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
       reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
-      object || object_facade || factory || factory_owned || constructor || constructor_owned ||
-      codec || codec_view || reflected_object || object_factory || created_owner || pointer ||
-      handle || enum_value || schema || schema.raw() != nullptr || proxy_capability || proxy_view ||
+      object || factory || factory_owned || constructor || constructor_owned ||
+      codec || codec_view || reflected_object || object_factory || created_owner || enum_value || schema || schema.raw() != nullptr || proxy_capability || proxy_view ||
       sequence || set || associative || pair || tuple || variant || indirect) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
@@ -257,7 +241,6 @@ int main(int argc, char** argv) {
     return fail("旧视图与擦除值未能保活动态库");
   }
   object = {};
-  object_facade = {};
   sequence = {};
   set = {};
   associative = {};
@@ -265,8 +248,6 @@ int main(int argc, char** argv) {
   tuple = {};
   variant = {};
   indirect = {};
-  pointer = {};
-  handle = {};
   enum_value = {};
   schema = {};
   proxy_capability = {};

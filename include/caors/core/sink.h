@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_SINK_H_
-#define CAORS_CORE_SINK_H_
+#pragma once
 
 #include "caors/core/connection.h"
 #include "caors/core/signal.h"
@@ -88,5 +87,3 @@ private:
 };
 
 } // namespace caors::core
-
-#endif

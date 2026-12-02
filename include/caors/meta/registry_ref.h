@@ -16,7 +16,7 @@ public:
   /** @brief 按原生类型取得本代视图，未注册类型保留其固有描述。 */
   template <typename T> [[nodiscard]] meta::type resolve() const {
     using U = std::remove_cvref_t<T>;
-    return registry_ ? detail::make_type_view(*registry_, detail::static_type_id<U>(),
+    return registry_ ? detail::make_type_view(*registry_, runtime_type_of<U>(),
                                               detail::static_type_record_ptr_of<U>())
                      : meta::type{};
   }

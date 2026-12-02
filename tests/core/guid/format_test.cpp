@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/type_guid.h"
-#include "caors/core/guid.h"
+#include "caors/base/guid.h"
 
 #include <catch2/catch_all.hpp>
 

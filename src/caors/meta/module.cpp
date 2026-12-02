@@ -22,11 +22,11 @@ namespace {
 class module_registry {
 public:
   module_registry()
-      : modules_(typename core::hash_map<core::string_name,
+      : modules_(typename core::hash_map<base::string_name,
                                          memory::unique_ptr<detail::module_record>>::allocator_type{
             &memory::process_resource()}) {}
 
-  detail::module_record* ensure(core::string_name name) {
+  detail::module_record* ensure(base::string_name name) {
     if (!name) {
       return nullptr;
     }
@@ -43,7 +43,7 @@ public:
     return result;
   }
 
-  const detail::module_record* find(core::string_name name) const {
+  const detail::module_record* find(base::string_name name) const {
     if (!name) {
       return nullptr;
     }
@@ -55,7 +55,7 @@ public:
 
 private:
   mutable std::mutex mutex_;
-  core::hash_map<core::string_name, memory::unique_ptr<detail::module_record>> modules_;
+  core::hash_map<base::string_name, memory::unique_ptr<detail::module_record>> modules_;
 };
 
 module_registry& modules() {
@@ -93,7 +93,7 @@ const property_record* module_record::property_at(std::size_t index) const noexc
   return index < properties_.size() ? &properties_[index] : nullptr;
 }
 
-const property_record* module_record::find_property_ptr(core::string_name name) const noexcept {
+const property_record* module_record::find_property_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
@@ -126,7 +126,7 @@ const method_set_record* module_record::method_at(std::size_t index) const noexc
   return index < methods_.size() ? &methods_[index] : nullptr;
 }
 
-method_set_record* module_record::mutable_find_method_ptr(core::string_name name) noexcept {
+method_set_record* module_record::mutable_find_method_ptr(base::string_name name) noexcept {
   if (!name) {
     return nullptr;
   }
@@ -140,7 +140,7 @@ method_set_record* module_record::mutable_find_method_ptr(core::string_name name
   return nullptr;
 }
 
-const method_set_record* module_record::find_method_ptr(core::string_name name) const noexcept {
+const method_set_record* module_record::find_method_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
@@ -180,9 +180,9 @@ module_view::module_view(const detail::module_record* data) noexcept : data_(dat
 
 bool module_view::valid() const noexcept { return data_ != nullptr && data_->valid(); }
 
-core::string_name module_view::name() const noexcept {
+base::string_name module_view::name() const noexcept {
   const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? module->name() : core::string_name{};
+  return module != nullptr ? module->name() : base::string_name{};
 }
 
 std::size_t module_view::property_count() const noexcept {
@@ -195,14 +195,14 @@ property module_view::property_at(std::size_t index) const {
   return module != nullptr ? detail::property_access::make(module->property_at(index)) : property{};
 }
 
-property module_view::find_property(core::string_name name) const {
+property module_view::find_property(base::string_name name) const {
   const detail::module_record* module = detail::module_access::data_of(*this);
   return module != nullptr ? detail::property_access::make(module->find_property_ptr(name))
                            : property{};
 }
 
 property module_view::find_property(std::string_view name) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(name);
   return interned_name.has_value() ? find_property(*interned_name) : property{};
 }
 
@@ -217,18 +217,18 @@ method_set module_view::method_at(std::size_t index) const {
                            : method_set{};
 }
 
-method_set module_view::find_method(core::string_name name) const {
+method_set module_view::find_method(base::string_name name) const {
   const detail::module_record* module = detail::module_access::data_of(*this);
   return module != nullptr ? detail::method_access::make_set(module->find_method_ptr(name))
                            : method_set{};
 }
 
 method_set module_view::find_method(std::string_view name) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(name);
   return interned_name.has_value() ? find_method(*interned_name) : method_set{};
 }
 
-module_builder::module_builder(std::string_view name) : name_(core::string_name::intern(name)) {
+module_builder::module_builder(std::string_view name) : name_(base::string_name::intern(name)) {
   refresh();
   if (module_ == nullptr) {
     status_ = {registration_errc::invalid_argument};
@@ -258,11 +258,11 @@ module_view module_builder::get() const noexcept { return detail::module_access:
 module_builder module(std::string_view name) { return module_builder{name}; }
 
 module_view find_module(std::string_view name) {
-  const std::optional<core::string_name> interned_name = core::string_name::find(name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(name);
   return interned_name.has_value() ? find_module(*interned_name) : module_view{};
 }
 
-module_view find_module(core::string_name name) {
+module_view find_module(base::string_name name) {
   return detail::module_access::make(modules().find(name));
 }
 

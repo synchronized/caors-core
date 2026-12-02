@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_SIZE_CLASS_POOL_H_
-#define CAORS_MEMORY_SIZE_CLASS_POOL_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -87,5 +86,3 @@ using memory::size_class_pool_resource;
 using memory::size_class_pool_statistics;
 
 } // namespace caors
-
-#endif

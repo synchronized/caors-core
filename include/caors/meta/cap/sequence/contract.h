@@ -59,6 +59,7 @@ struct sequence {
     return b.ops.valid() && b.data.element_type;
   }
 };
+
 } // namespace caors::meta::cap
 
 #endif

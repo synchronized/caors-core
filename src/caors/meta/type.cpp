@@ -9,7 +9,6 @@
 #include "caors/meta/detail/type_view.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/method.h"
-#include "caors/meta/object.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registry.h"
 
@@ -45,14 +44,14 @@ type_id type::id() const noexcept {
   return data != nullptr ? data->id() : type_id::invalid();
 }
 
-core::string_name type::name() const noexcept {
+base::string_name type::name() const noexcept {
   const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->name() : core::string_name{};
+  return data != nullptr ? data->name() : base::string_name{};
 }
 
-core::type_guid type::guid() const noexcept {
+base::type_guid type::guid() const noexcept {
   const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->guid() : core::type_guid::nil();
+  return data != nullptr ? data->guid() : base::type_guid::nil();
 }
 
 type_id type::parent_id() const noexcept {
@@ -71,15 +70,6 @@ type type::parent() const noexcept {
 type_kind type::kind() const noexcept {
   const detail::type_record* data = detail::type_access::data_of(*this);
   return data != nullptr ? data->semantics().kind : type_kind::value;
-}
-
-bool type::is_object() const noexcept {
-  if (!registered() || registry_ == nullptr) {
-    return false;
-  }
-
-  const type_id object_id = detail::static_type_id<meta::object>();
-  return id() == object_id || registry_->is_a(id(), object_id);
 }
 
 scalar_kind type::scalar() const noexcept {
@@ -196,7 +186,7 @@ property type::property_at(std::size_t index) const {
                          : property{};
 }
 
-property type::find_property(core::string_name property_name, member_search search) const {
+property type::find_property(base::string_name property_name, member_search search) const {
   if (!property_name) {
     return {};
   }
@@ -228,7 +218,7 @@ property type::find_property(core::string_name property_name, member_search sear
 }
 
 property type::find_property(std::string_view property_name, member_search search) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(property_name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(property_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -248,7 +238,7 @@ method_set type::method_at(std::size_t index) const {
                          : method_set{};
 }
 
-method_set type::find_method(core::string_name method_name, member_search search) const {
+method_set type::find_method(base::string_name method_name, member_search search) const {
   if (!method_name) {
     return {};
   }
@@ -280,7 +270,7 @@ method_set type::find_method(core::string_name method_name, member_search search
 }
 
 method_set type::find_method(std::string_view method_name, member_search search) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(method_name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(method_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -293,11 +283,11 @@ std::size_t type::nested_count() const noexcept {
   return data != nullptr ? data->nested_type_count() : 0;
 }
 
-core::string_name type::nested_name_at(std::size_t index) const noexcept {
+base::string_name type::nested_name_at(std::size_t index) const noexcept {
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
   const detail::nested_type_data* nested_type =
       data != nullptr ? data->nested_type_at(index) : nullptr;
-  return nested_type != nullptr ? nested_type->name : core::string_name{};
+  return nested_type != nullptr ? nested_type->name : base::string_name{};
 }
 
 type type::nested_at(std::size_t index) const {
@@ -311,7 +301,7 @@ type type::nested_at(std::size_t index) const {
   return nested_type != nullptr ? registry_->find_type(nested_type->nested_type) : type{};
 }
 
-type type::find_nested(core::string_name nested_name) const {
+type type::find_nested(base::string_name nested_name) const {
   if (registry_ == nullptr || !nested_name) {
     return {};
   }
@@ -323,7 +313,7 @@ type type::find_nested(core::string_name nested_name) const {
 }
 
 type type::find_nested(std::string_view nested_name) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(nested_name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(nested_name);
   if (!interned_name.has_value()) {
     return {};
   }

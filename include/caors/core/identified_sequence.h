@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_IDENTIFIED_SEQUENCE_H_
-#define CAORS_CORE_IDENTIFIED_SEQUENCE_H_
+#pragma once
 
 #include "caors/base/containers.h"
 #include "caors/base/guid.h"
@@ -147,5 +146,3 @@ private:
   base::map<base::guid, T> values_;
 };
 } // namespace caors::core
-
-#endif

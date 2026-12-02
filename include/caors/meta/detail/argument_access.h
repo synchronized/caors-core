@@ -5,8 +5,8 @@
 #define CAORS_META_DETAIL_ARGUMENT_ACCESS_H_
 
 #include "caors/core/containers.h"
-#include "caors/core/guid.h"
-#include "caors/core/type_guid.h"
+#include "caors/base/guid.h"
+#include "caors/base/type_guid.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/value/capabilities/enum_capability.h"
 
@@ -168,7 +168,7 @@ try_get_argument_string_view(const argument& value) noexcept {
   if (const auto* text = value.try_get<core::string>(); text != nullptr) {
     return std::string_view{text->data(), text->size()};
   }
-  if (const auto* text = value.try_get<core::string_name>(); text != nullptr) {
+  if (const auto* text = value.try_get<base::string_name>(); text != nullptr) {
     return text->view();
   }
 
@@ -286,21 +286,21 @@ template <typename Target>
     }
 
     return argument::move(any::from(parsed, resource));
-  } else if constexpr (std::is_same_v<target_type, core::string_name>) {
-    return argument::move(any::from(core::string_name{*text}, resource));
+  } else if constexpr (std::is_same_v<target_type, base::string_name>) {
+    return argument::move(any::from(base::string_name{*text}, resource));
   } else if constexpr (std::is_same_v<target_type, core::string>) {
     return argument::move(any::from(core::string{*text}, resource));
   } else if constexpr (std::is_same_v<target_type, std::string>) {
     return argument::move(any::from(std::string{*text}, resource));
-  } else if constexpr (std::is_same_v<target_type, core::guid>) {
-    const std::optional<core::guid> parsed = core::guid::parse(*text);
+  } else if constexpr (std::is_same_v<target_type, base::guid>) {
+    const std::optional<base::guid> parsed = base::guid::parse(*text);
     return parsed.has_value()
                ? std::optional<argument>{argument::move(any::from(*parsed, resource))}
                : std::nullopt;
-  } else if constexpr (std::is_same_v<target_type, core::type_guid>) {
-    const std::optional<core::guid> parsed = core::guid::parse(*text);
+  } else if constexpr (std::is_same_v<target_type, base::type_guid>) {
+    const std::optional<base::guid> parsed = base::guid::parse(*text);
     return parsed.has_value() ? std::optional<argument>{argument::move(
-                                    any::from(core::type_guid{*parsed}, resource))}
+                                    any::from(base::type_guid{*parsed}, resource))}
                               : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {
     const meta::type enum_type = meta::resolve<target_type>();

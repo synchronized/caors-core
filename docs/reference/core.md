@@ -161,7 +161,7 @@ std::pmr::monotonic_buffer_resource scratch;
 auto recent_values = caors::make_small_vector<int, 8>(scratch);
 ```
 
-三个名称 `caors::small_vector`、`core::small_vector` 和 `base::small_vector` 指向同一类型。
+三个名称 `caors::small_vector`、`base::small_vector` 和 `base::small_vector` 指向同一类型。
 直接包含 `caors/base/small_vector.h` 即可使用 Base 入口。默认构造时可在对象内追加前 `N` 个元素，
 溢出时通过绑定的标准 PMR 分配连续缓冲区。扩容、插入、收缩和交换都可能使引用和迭代器失效。
 宿主与动态库须使用匹配的 C++ ABI，资源须活过借用它的容器和元素。复制、移动与交换规则见[Base 容器](memory.md#base-容器)。

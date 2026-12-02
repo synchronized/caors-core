@@ -3,9 +3,11 @@
 
 #include "detail/registry_state.h"
 
+#include "caors/meta/cap/owned_object.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/registry.h"
 
+#include <algorithm>
 #include <string_view>
 
 namespace caors::meta {
@@ -29,6 +31,39 @@ struct found_record {
 
 } // namespace
 
+base::vector<type> cap::detail::owned_candidates(const type& owner, capability_key key) {
+  base::vector<type> result;
+  const auto* registry = meta::detail::type_access::registry_of(owner);
+  if (!registry || !key)
+    return result;
+  const auto snapshot = meta::detail::registry_access::snapshot(*registry);
+  bool ordered = false;
+  for (const auto& layer : snapshot->layers()) {
+    meta::detail::read_layer_state(*layer, [&](const auto& state) {
+      if (state.frozen.load(std::memory_order_relaxed)) {
+        auto matches = std::ranges::equal_range(state.owned_candidates, key.value(), {},
+                                                &meta::detail::indexed_owned_candidate::owner_key);
+        for (const auto& entry : matches)
+          result.push_back(meta::detail::type_access::make(registry, entry.actual, layer));
+        ordered = snapshot->layers().size() == 1;
+      } else {
+        // 兼容旧的可变 Registry：只在冻结前读取登记声明。
+        const auto declarations_key = capability_key_of<owned_candidate_declarations>();
+        for (const auto& entry : state.types) {
+          const auto& record = *entry.second;
+          const auto* declared = static_cast<const owned_candidate_declarations*>(
+              record.find_capability(declarations_key));
+          if (declared && declared->find(key))
+            result.push_back(meta::detail::type_access::make(registry, &record, layer));
+        }
+      }
+    });
+  }
+  if (!ordered)
+    std::ranges::sort(result, {}, [](const type& t) { return t.id().value(); });
+  return result;
+}
+
 bool registry::contains(type_id id) const {
   const auto snapshot = capture_snapshot();
   return find_record(*snapshot, id).record != nullptr;
@@ -44,7 +79,7 @@ type registry::find_type(type_id id) const {
   return detail::type_access::make(this, found.record, found.layer);
 }
 
-type registry::find_type(core::type_guid guid) const {
+type registry::find_type(base::type_guid guid) const {
   if (!guid) {
     return {};
   }
@@ -79,7 +114,7 @@ type registry::find_type(const std::type_info& info) const {
 }
 
 type registry::find_type(std::string_view name) const {
-  std::optional<core::string_name> interned_name = core::string_name::find(name);
+  std::optional<base::string_name> interned_name = base::string_name::find(name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -87,7 +122,7 @@ type registry::find_type(std::string_view name) const {
   return find_type(*interned_name);
 }
 
-type registry::find_type(core::string_name name) const {
+type registry::find_type(base::string_name name) const {
   const auto snapshot = capture_snapshot();
   for (const auto& layer : snapshot->layers()) {
     const detail::type_record* record = detail::read_layer_state(*layer, [name](const auto& state) {

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_CLOCK_H_
-#define CAORS_BASE_CLOCK_H_
+#pragma once
 
 #include <chrono>
 
@@ -15,5 +14,3 @@ using steady_clock = std::chrono::steady_clock;
 using system_clock = std::chrono::system_clock;
 
 } // namespace caors::base
-
-#endif

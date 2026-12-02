@@ -21,7 +21,7 @@
 #include "caors/serialization/error.h"
 #include "caors/serialization/schema_query.h"
 #include "caors/serialization/schema_registration.h"
-#include "caors/traits/type_identity.h"
+#include "caors/core/type_identity.h"
 
 #include <string_view>
 #include <type_traits>
@@ -91,7 +91,7 @@ template <typename Child, typename Parent>
   static_assert(std::is_base_of_v<parent_type, child_type>, "Parent must be a base class of Child");
 
   return meta::detail::parent_cast_ops{
-      meta::detail::static_type_id<parent_type>(),
+      runtime_type_of<parent_type>(),
       [](const void* value) noexcept -> const void* {
         return value != nullptr
                    ? static_cast<const parent_type*>(static_cast<const child_type*>(value))
@@ -119,7 +119,7 @@ public:
 
   type_builder(meta::context& ctx, std::string_view name)
       : registry_(&ctx.get_registry()),
-        pending_(meta::detail::static_type_id<value_type>(), core::string_name::intern(name),
+        pending_(runtime_type_of<value_type>(), base::string_name::intern(name),
                  registry_->state_resource_) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
@@ -143,7 +143,7 @@ public:
 
   /** @brief 设置 C++ 父类型并保存安全 upcast 信息。 */
   template <typename Parent> type_builder& parent() {
-    pending_.set_parent_id(meta::detail::static_type_id<Parent>());
+    pending_.set_parent_id(runtime_type_of<Parent>());
     pending_.set_parent_cast(detail::parent_cast_ops_for<value_type, Parent>());
     return *this;
   }
@@ -294,11 +294,11 @@ private:
 
   /** @brief 写入类型 metadata。 */
   template <typename Value> type_builder& register_metadata(std::string_view key, Value&& value) {
-    return register_metadata(core::string_name::intern(key), std::forward<Value>(value));
+    return register_metadata(base::string_name::intern(key), std::forward<Value>(value));
   }
 
   /** @brief 写入类型 metadata。 */
-  template <typename Value> type_builder& register_metadata(core::string_name key, Value&& value) {
+  template <typename Value> type_builder& register_metadata(base::string_name key, Value&& value) {
     if (!key) {
       status_ = {meta::registration_errc::invalid_type};
       return *this;
@@ -412,7 +412,7 @@ private:
   }
 
   template <typename Member>
-  [[nodiscard]] core::string_name add_property(std::string_view name, Member member,
+  [[nodiscard]] base::string_name add_property(std::string_view name, Member member,
                                                std::string_view type_name = {}) {
     if (status_) {
       return {};
@@ -440,33 +440,33 @@ private:
       return {};
     }
 
-    const core::string_name property_name = property.name();
+    const base::string_name property_name = property.name();
     pending_.add_property(std::move(property));
     status_ = {};
     return property_name;
   }
 
-  type_builder& apply_property_entry(core::string_name property_name,
+  type_builder& apply_property_entry(base::string_name property_name,
                                      const meta::registration::metadata_entry& entry) {
     return set_property_entry(property_name, entry.key, entry.value);
   }
 
-  type_builder& apply_property_entry(core::string_name property_name,
+  type_builder& apply_property_entry(base::string_name property_name,
                                      meta::registration::metadata_entry&& entry) {
     return set_property_entry(property_name, entry.key, std::move(entry.value));
   }
 
-  type_builder& apply_property_entry(core::string_name property_name,
+  type_builder& apply_property_entry(base::string_name property_name,
                                      const meta::registration::property_schema_entry& entry) {
     return set_property_schema_entry(property_name, entry);
   }
 
-  type_builder& apply_property_entry(core::string_name property_name,
+  type_builder& apply_property_entry(base::string_name property_name,
                                      meta::registration::property_schema_entry&& entry) {
     return set_property_schema_entry(property_name, std::move(entry));
   }
 
-  type_builder& set_property_entry(core::string_name property_name, meta::metadata_key key,
+  type_builder& set_property_entry(base::string_name property_name, meta::metadata_key key,
                                    meta::metadata_value value) {
     if (!key || !property_name) {
       status_ = {meta::registration_errc::invalid_field};
@@ -477,7 +477,7 @@ private:
     return *this;
   }
 
-  type_builder& set_property_schema_entry(core::string_name property_name,
+  type_builder& set_property_schema_entry(base::string_name property_name,
                                           meta::registration::property_schema_entry entry) {
     if (!property_name) {
       status_ = {meta::registration_errc::invalid_field};
@@ -489,7 +489,7 @@ private:
   }
 
   template <typename Getter, typename Setter>
-  [[nodiscard]] core::string_name add_property(std::string_view name, Getter getter,
+  [[nodiscard]] base::string_name add_property(std::string_view name, Getter getter,
                                                Setter setter) {
     if (status_) {
       return {};
@@ -509,14 +509,14 @@ private:
       return {};
     }
 
-    const core::string_name property_name = property.name();
+    const base::string_name property_name = property.name();
     pending_.add_property(std::move(property));
     status_ = {};
     return property_name;
   }
 
   template <typename Getter>
-  [[nodiscard]] core::string_name add_readonly_property(std::string_view name, Getter getter) {
+  [[nodiscard]] base::string_name add_readonly_property(std::string_view name, Getter getter) {
     if (status_) {
       return {};
     }
@@ -533,14 +533,14 @@ private:
       return {};
     }
 
-    const core::string_name property_name = property.name();
+    const base::string_name property_name = property.name();
     pending_.add_property(std::move(property));
     status_ = {};
     return property_name;
   }
 
   template <typename Member>
-  [[nodiscard]] std::pair<core::string_name, std::size_t> add_method(std::string_view name,
+  [[nodiscard]] std::pair<base::string_name, std::size_t> add_method(std::string_view name,
                                                                      Member member) {
     if (status_) {
       return {};
@@ -560,7 +560,7 @@ private:
       return {};
     }
 
-    const core::string_name method_name = method.name();
+    const base::string_name method_name = method.name();
     const std::optional<std::size_t> overload_index = pending_.add_method(std::move(method));
     if (!overload_index.has_value()) {
       status_ = {meta::registration_errc::duplicate_method};
@@ -582,7 +582,7 @@ private:
     }
 
     status_ = pending_.add_nested_type(
-        meta::detail::nested_type_data{core::string_name::intern(name), nested_type.id()});
+        meta::detail::nested_type_data{base::string_name::intern(name), nested_type.id()});
     return *this;
   }
 
@@ -598,32 +598,32 @@ private:
     return add_nested(name, nested);
   }
 
-  type_builder& apply_method_entry(core::string_name method_name, std::size_t overload_index,
+  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
                                    const meta::registration::metadata_entry& entry) {
     return set_method_metadata(method_name, overload_index, entry.key, entry.value);
   }
 
-  type_builder& apply_method_entry(core::string_name method_name, std::size_t overload_index,
+  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
                                    meta::registration::metadata_entry&& entry) {
     return set_method_metadata(method_name, overload_index, entry.key, std::move(entry.value));
   }
 
-  type_builder& apply_method_entry(core::string_name method_name, std::size_t overload_index,
+  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
                                    const meta::registration::method_default_argument_entry& entry) {
     return add_method_default_argument(method_name, overload_index, entry.value);
   }
 
-  type_builder& apply_method_entry(core::string_name method_name, std::size_t overload_index,
+  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
                                    meta::registration::method_default_argument_entry&& entry) {
     return add_method_default_argument(method_name, overload_index, std::move(entry.value));
   }
 
-  type_builder& apply_method_entry(core::string_name method_name, std::size_t overload_index,
+  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
                                    meta::registration::method_parameter_name_entry entry) {
     return add_method_parameter_name(method_name, overload_index, entry.name);
   }
 
-  type_builder& set_method_metadata(core::string_name method_name, std::size_t overload_index,
+  type_builder& set_method_metadata(base::string_name method_name, std::size_t overload_index,
                                     meta::metadata_key key, meta::metadata_value value) {
     if (!key || !method_name || overload_index == static_cast<std::size_t>(-1)) {
       status_ = {meta::registration_errc::invalid_field};
@@ -634,7 +634,7 @@ private:
     return *this;
   }
 
-  type_builder& add_method_default_argument(core::string_name method_name,
+  type_builder& add_method_default_argument(base::string_name method_name,
                                             std::size_t overload_index, meta::any value) {
     if (!value || !method_name || overload_index == static_cast<std::size_t>(-1)) {
       status_ = {meta::registration_errc::invalid_field};
@@ -645,8 +645,8 @@ private:
     return *this;
   }
 
-  type_builder& add_method_parameter_name(core::string_name method_name, std::size_t overload_index,
-                                          core::string_name name) {
+  type_builder& add_method_parameter_name(base::string_name method_name, std::size_t overload_index,
+                                          base::string_name name) {
     if (!name || !method_name || overload_index == static_cast<std::size_t>(-1)) {
       status_ = {meta::registration_errc::invalid_field};
       return *this;
@@ -713,7 +713,7 @@ public:
   template <typename Member, typename... Entries>
     requires(sizeof...(Entries) > 0 && (detail::is_property_entry_v<Entries> && ...))
   meta_section& property(std::string_view name, Member member, Entries&&... entries) {
-    const core::string_name property_name = owner_->add_property(name, member);
+    const base::string_name property_name = owner_->add_property(name, member);
     if (property_name) {
       (owner_->apply_property_entry(property_name, std::forward<Entries>(entries)), ...);
     }
@@ -864,7 +864,7 @@ template <typename T> [[nodiscard]] type_builder<T> type_(std::string_view name)
 
 /** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */
 template <typename T> [[nodiscard]] type_builder<T> type_() {
-  return type_<T>(traits::declared_type_name<T>());
+  return type_<T>(core::declared_type_name<T>());
 }
 
 } // namespace caors::registration

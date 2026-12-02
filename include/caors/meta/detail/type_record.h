@@ -4,14 +4,14 @@
 #ifndef CAORS_META_DETAIL_TYPE_RECORD_H_
 #define CAORS_META_DETAIL_TYPE_RECORD_H_
 
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/error.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/capability_data.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/type.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 #include "caors/meta/value_ops.h"
 
 #include <cstddef>
@@ -154,14 +154,14 @@ private:
 template <typename T>
 [[nodiscard]] type_record make_type_record(string_name name,
                                            type_id parent_id = type_id::invalid()) noexcept {
-  return type_record{detail::type_id_of_cpp_type<T>(), name, type_guid::nil(), parent_id};
+  return type_record{runtime_type_of<T>(), name, type_guid::nil(), parent_id};
 }
 
 /** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
 template <typename T>
 [[nodiscard]] type_record make_type_record(string_name name, type_guid guid,
                                            type_id parent_id = type_id::invalid()) noexcept {
-  return type_record{detail::type_id_of_cpp_type<T>(), name, guid, parent_id};
+  return type_record{runtime_type_of<T>(), name, guid, parent_id};
 }
 
 /** @brief 创建基础元类型注册描述。 */

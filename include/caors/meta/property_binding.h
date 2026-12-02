@@ -17,6 +17,8 @@ public:
   [[nodiscard]] static CAORS_API result<property_binding> bind(const registry_ref& registry,
                                                                const type& owner, string_name name);
   [[nodiscard]] const type& value_type() const noexcept { return value_type_; }
+  /** @brief 属性支持通过成员或 getter 取值。引用值能否复制取决于值类型。 */
+  [[nodiscard]] bool can_get() const noexcept { return has_getter_; }
   [[nodiscard]] bool can_borrow() const noexcept { return const_borrow_; }
   /** @brief 借用返回引用的属性；引用随对象失效。 */
   [[nodiscard]] CAORS_API any_ref borrow(const any_ref& object) const;
@@ -43,6 +45,7 @@ private:
   type value_type_{};
   bool const_borrow_ = false;
   bool mutable_borrow_ = false;
+  bool has_getter_ = false;
   bool copy_setter_ = false;
   bool move_setter_ = false;
 };

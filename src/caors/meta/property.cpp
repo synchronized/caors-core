@@ -161,8 +161,8 @@ try_make_converted_enum_property_any(meta::type expected, const meta::value& sou
 
   return try_make_converted_property_any_from_known<
       bool, char, signed char, unsigned char, short, unsigned short, int, unsigned int, long,
-      unsigned long, long long, unsigned long long, float, double, long double, core::string_name,
-      core::string, std::string, std::string_view, core::guid, core::type_guid, meta::object*>(
+      unsigned long, long long, unsigned long long, float, double, long double, base::string_name,
+      core::string, std::string, std::string_view, base::guid, base::type_guid>(
       expected, source, options);
 }
 
@@ -188,9 +188,9 @@ bool property::valid() const noexcept {
   return property_ != nullptr && (layer_ == nullptr || layer_->active()) && property_->valid();
 }
 
-core::string_name property::name() const noexcept {
+base::string_name property::name() const noexcept {
   const detail::property_record* property = info();
-  return property != nullptr ? property->name() : core::string_name{};
+  return property != nullptr ? property->name() : base::string_name{};
 }
 
 meta::type property::get_owner_type() const noexcept {

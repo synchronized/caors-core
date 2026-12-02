@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_GUID_H_
-#define CAORS_BASE_GUID_H_
+#pragma once
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <array>
 #include <compare>
@@ -104,5 +103,3 @@ using base::guid;
 using base::guid_hash;
 
 } // namespace caors
-
-#endif

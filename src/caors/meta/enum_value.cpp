@@ -26,9 +26,9 @@ enum_value::enum_value(const detail::enum_value_record* enum_value) noexcept : v
 
 bool enum_value::valid() const noexcept { return value_ != nullptr && value_->valid(); }
 
-core::string_name enum_value::name() const noexcept {
+base::string_name enum_value::name() const noexcept {
   const detail::enum_value_record* value = info();
-  return value != nullptr ? value->name() : core::string_name{};
+  return value != nullptr ? value->name() : base::string_name{};
 }
 
 std::int64_t enum_value::to_i64() const noexcept {
@@ -71,7 +71,7 @@ enum_value enum_value_at(const type& source, std::size_t index) {
   return data != nullptr ? enum_value_access::make(data->enum_value_at(index)) : enum_value{};
 }
 
-enum_value find_enum_value(const type& source, core::string_name enum_value_name) {
+enum_value find_enum_value(const type& source, base::string_name enum_value_name) {
   if (!enum_value_name) {
     return {};
   }
@@ -82,7 +82,7 @@ enum_value find_enum_value(const type& source, core::string_name enum_value_name
 }
 
 enum_value find_enum_value(const type& source, std::string_view enum_value_name) {
-  const std::optional<core::string_name> interned_name = core::string_name::find(enum_value_name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(enum_value_name);
   if (!interned_name.has_value()) {
     return {};
   }

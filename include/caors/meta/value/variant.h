@@ -5,8 +5,8 @@
 #define CAORS_META_VALUE_VARIANT_H_
 
 #include "caors/core/containers.h"
-#include "caors/core/string_name.h"
-#include "caors/export.h"
+#include "caors/base/string_name.h"
+#include "caors/base/export.h"
 
 #include <cstdint>
 #include <string_view>
@@ -93,7 +93,6 @@ public:
   [[nodiscard]] const string& as_string() const noexcept { return string_value_; }
   [[nodiscard]] const array_type& as_array() const noexcept { return array_value_; }
   [[nodiscard]] const dictionary_type& as_dictionary() const noexcept { return dictionary_value_; }
-  [[nodiscard]] const object_type& as_object() const noexcept { return object_value_; }
 
   [[nodiscard]] const bool* try_as_bool() const noexcept {
     return is_bool() ? &bool_value_ : nullptr;
@@ -116,10 +115,6 @@ public:
   [[nodiscard]] const dictionary_type* try_as_dictionary() const noexcept {
     return is_dictionary() ? &dictionary_value_ : nullptr;
   }
-  [[nodiscard]] const object_type* try_as_object() const noexcept {
-    return is_object() ? &object_value_ : nullptr;
-  }
-
   [[nodiscard]] array_type& mutable_array() noexcept { return array_value_; }
   [[nodiscard]] dictionary_type& mutable_dictionary() noexcept { return dictionary_value_; }
   [[nodiscard]] object_type& mutable_object() noexcept { return object_value_; }

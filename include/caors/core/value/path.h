@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_VALUE_PATH_H_
-#define CAORS_CORE_VALUE_PATH_H_
+#pragma once
 
 #include "caors/core/value/value.h"
 
@@ -44,4 +43,3 @@ struct path_error {
 [[nodiscard]] CAORS_API result<value, path_error>
 replace_path(const value& root, std::span<const value_step> path, value replacement);
 } // namespace caors::core
-#endif

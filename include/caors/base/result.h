@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_RESULT_H_
-#define CAORS_BASE_RESULT_H_
+#pragma once
 
 #include "caors/base/error.h"
 
@@ -202,5 +201,3 @@ using caors::ok;
 using caors::result;
 using caors::unexpected;
 }
-
-#endif

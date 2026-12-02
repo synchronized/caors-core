@@ -5,9 +5,8 @@
 #define CAORS_META_VALUE_VALUE_H_
 
 #include "caors/core/containers.h"
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/meta/argument.h"
-#include "caors/meta/object.h"
 #include "caors/meta/value/any_ref.h"
 
 #include <cstdint>
@@ -34,7 +33,6 @@ enum class value_kind {
   floating,
   string_name,
   string,
-  object,
   reference,
   any,
 };
@@ -42,7 +40,7 @@ enum class value_kind {
 /**
  * @brief 轻量运行期动态值。
  *
- * `value` 内联保存常见标量、`string_name` 和 `meta::object*`，并用 `any_ref` 表达非拥有 C++
+ * `value` 内联保存常见标量、`string_name` 和 ，并用 `any_ref` 表达非拥有 C++
  * 引用、用 `any` 兜底表达拥有的精确 C++ 类型值。它不替代序列化 DOM，也不保证所有成员都无分配。
  */
 class CAORS_API value final {
@@ -67,18 +65,16 @@ public:
     requires(std::is_floating_point_v<std::remove_cv_t<std::remove_reference_t<T>>>)
   value(T source) noexcept : storage_(static_cast<double>(source)) {}
 
-  value(core::string_name source) noexcept : storage_(source) {}
-  value(std::string_view source) : storage_(core::string{source}) {}
+  value(base::string_name source) noexcept : storage_(source) {}
+  value(std::string_view source) : storage_(base::string{source}) {}
   value(const char* source)
-      : storage_(source != nullptr ? storage_type{core::string{source}} : storage_type{}) {}
-  value(const core::string& source) : storage_(source) {}
-  value(core::string&& source) noexcept : storage_(std::move(source)) {}
-  explicit value(meta::object* source) noexcept : storage_(source) {}
+      : storage_(source != nullptr ? storage_type{base::string{source}} : storage_type{}) {}
+  value(const base::string& source) : storage_(source) {}
+  value(base::string&& source) noexcept : storage_(std::move(source)) {}
   explicit value(meta::any_ref source) noexcept : storage_(source) {}
   explicit value(meta::any source) noexcept : storage_(std::move(source)) {}
 
   [[nodiscard]] static value null() noexcept { return {}; }
-  [[nodiscard]] static value from_object(meta::object* source) noexcept { return value{source}; }
   [[nodiscard]] static value from_ref(meta::any_ref source) noexcept { return value{source}; }
   [[nodiscard]] static value from_any(meta::any source) noexcept {
     return value{std::move(source)};
@@ -106,8 +102,6 @@ public:
       return value_kind::string_name;
     case 6:
       return value_kind::string;
-    case 7:
-      return value_kind::object;
     case 8:
       return value_kind::reference;
     case 9:
@@ -124,7 +118,6 @@ public:
   [[nodiscard]] bool is_f64() const noexcept { return kind() == value_kind::floating; }
   [[nodiscard]] bool is_string_name() const noexcept { return kind() == value_kind::string_name; }
   [[nodiscard]] bool is_string() const noexcept { return kind() == value_kind::string; }
-  [[nodiscard]] bool is_object() const noexcept { return kind() == value_kind::object; }
   [[nodiscard]] bool is_ref() const noexcept { return kind() == value_kind::reference; }
   [[nodiscard]] bool is_any() const noexcept { return kind() == value_kind::any; }
   [[nodiscard]] bool is_number() const noexcept { return is_i64() || is_u64() || is_f64(); }
@@ -150,14 +143,9 @@ public:
     return value != nullptr ? *value : 0.0;
   }
 
-  [[nodiscard]] core::string_name as_string_name() const noexcept {
-    const core::string_name* value = try_as_string_name();
-    return value != nullptr ? *value : core::string_name{};
-  }
-
-  [[nodiscard]] meta::object* as_object() const noexcept {
-    const auto* value = std::get_if<meta::object*>(&storage_);
-    return value != nullptr ? *value : nullptr;
+  [[nodiscard]] base::string_name as_string_name() const noexcept {
+    const base::string_name* value = try_as_string_name();
+    return value != nullptr ? *value : base::string_name{};
   }
 
   [[nodiscard]] meta::any_ref as_ref() const noexcept {
@@ -173,8 +161,8 @@ public:
     return std::get_if<std::uint64_t>(&storage_);
   }
   [[nodiscard]] const double* try_as_f64() const noexcept { return std::get_if<double>(&storage_); }
-  [[nodiscard]] const core::string_name* try_as_string_name() const noexcept {
-    return std::get_if<core::string_name>(&storage_);
+  [[nodiscard]] const base::string_name* try_as_string_name() const noexcept {
+    return std::get_if<base::string_name>(&storage_);
   }
   [[nodiscard]] const core::string* try_as_string() const noexcept {
     return std::get_if<core::string>(&storage_);
@@ -188,7 +176,7 @@ public:
   [[nodiscard]] meta::any* try_as_any() noexcept { return std::get_if<meta::any>(&storage_); }
 
   [[nodiscard]] std::optional<std::string_view> try_as_string_view() const noexcept {
-    if (const core::string_name* name = try_as_string_name(); name != nullptr) {
+    if (const base::string_name* name = try_as_string_name(); name != nullptr) {
       return name->view();
     }
     if (const core::string* text = try_as_string(); text != nullptr) {
@@ -204,9 +192,6 @@ public:
     if (meta::any* value = std::get_if<meta::any>(&storage_); value != nullptr) {
       return value->ref();
     }
-    if (meta::object* object = as_object(); object != nullptr) {
-      return meta::any_ref::from(*object);
-    }
     return {};
   }
 
@@ -216,9 +201,6 @@ public:
     }
     if (const meta::any* value = try_as_any(); value != nullptr) {
       return value->ref();
-    }
-    if (meta::object* object = as_object(); object != nullptr) {
-      return meta::any_ref::from_const(*object);
     }
     return {};
   }
@@ -249,13 +231,12 @@ public:
   /**
    * @brief 转换为反射方法调用参数。
    *
-   * `reference` 和 `object` 会作为左值引用参数传递；`any`、标量和文本会复制为拥有的右值参数。
+   * `reference` 和 会作为左值引用参数传递；`any`、标量和文本会复制为拥有的右值参数。
    * `null` 当前无法表达有效 C++ 参数，会返回无效参数。
    */
   [[nodiscard]] meta::argument to_argument() const {
     switch (kind()) {
     case value_kind::reference:
-    case value_kind::object:
       return meta::argument::from(to_ref());
     case value_kind::any:
     case value_kind::boolean:
@@ -272,8 +253,8 @@ public:
 
 private:
   using storage_type =
-      std::variant<std::monostate, bool, std::int64_t, std::uint64_t, double, core::string_name,
-                   core::string, meta::object*, meta::any_ref, meta::any>;
+      std::variant<std::monostate, bool, std::int64_t, std::uint64_t, double, base::string_name,
+                   core::string, meta::any_ref, meta::any>;
 
   storage_type storage_{};
 };

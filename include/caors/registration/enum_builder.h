@@ -59,7 +59,7 @@ public:
 
   enum_builder(meta::context& ctx, std::string_view name)
       : registry_(&ctx.get_registry()),
-        pending_(meta::detail::static_type_id<value_type>(), core::string_name{name}) {
+        pending_(runtime_type_of<value_type>(), base::string_name{name}) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
     }
@@ -128,11 +128,11 @@ public:
 
   /** @brief 写入枚举类型 metadata。 */
   template <typename Value> enum_builder& metadata(std::string_view key, Value&& value) {
-    return metadata(core::string_name{key}, std::forward<Value>(value));
+    return metadata(base::string_name{key}, std::forward<Value>(value));
   }
 
   /** @brief 写入枚举类型 metadata。 */
-  template <typename Value> enum_builder& metadata(core::string_name key, Value&& value) {
+  template <typename Value> enum_builder& metadata(base::string_name key, Value&& value) {
     if (status_) {
       return *this;
     }
@@ -163,6 +163,25 @@ public:
       return status_;
     }
 
+    using contract = meta::cap::enumeration;
+    using traits = meta::cap::enumeration_traits<value_type>;
+    if constexpr (traits::enabled) {
+      auto binding = meta::cap::capability_model<contract, traits>::make();
+      const auto& data = pending_.data();
+      for (std::size_t i = 0; i < data.enum_value_count(); ++i) {
+        const auto& e = *data.enum_value_at(i);
+        if constexpr (std::is_signed_v<typename traits::number_type>)
+          binding.data.entries.push_back({e.name(), e.to_i64()});
+        else
+          binding.data.entries.push_back({e.name(), e.to_u64()});
+      }
+      using binding_type = decltype(binding);
+      status_ = pending_.add_owned_capability(meta::cap::contract_id<contract>(),
+                                              meta::detail::make_owned_capability<binding_type>(
+                                                  std::move(binding), pending_.resource()));
+      if (status_)
+        return status_;
+    }
     status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
     if (!status_) {
       committed_type_ = registry_->template find_type<value_type>();

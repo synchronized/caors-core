@@ -383,7 +383,7 @@ private:
       if (status) {
         return caors::unexpected{status};
       }
-      core::string_name name{name_text};
+      base::string_name name{name_text};
 
       input_.skip_space();
       if (!input_.consume(':')) {
@@ -460,7 +460,7 @@ private:
     return variant::array(std::move(values));
   }
 
-  [[nodiscard]] error add_object_member(variant::object_type& members, core::string_name name,
+  [[nodiscard]] error add_object_member(variant::object_type& members, base::string_name name,
                                         variant value) const {
     for (meta::variant_member& member : members) {
       if (member.name != name) {

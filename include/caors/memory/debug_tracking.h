@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_DEBUG_TRACKING_H_
-#define CAORS_MEMORY_DEBUG_TRACKING_H_
+#pragma once
 
 #include "caors/memory/tracking.h"
 
@@ -140,7 +139,3 @@ private:
 };
 
 } // namespace caors::memory
-
-namespace caors {} // namespace caors
-
-#endif

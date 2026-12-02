@@ -25,9 +25,8 @@ unexpected<plan_error> at_field(plan_error reason, std::string_view name) {
 }
 
 template <typename T, auto Convert>
-result<core::value, plan_error> read_scalar(const meta::any_ref& input,
+result<core::value, plan_error> read_scalar(const meta::scalar_ops* ops, const meta::any_ref& input,
                                             const execution_options& options) {
-  const auto* ops = input.get_type().get_raw_ops<meta::scalar_ops>();
   T value{};
   if (!ops || !(ops->*Convert) || !(ops->*Convert)(input.data(), value))
     return failure(errc::invalid_type);
@@ -39,14 +38,14 @@ result<core::value, plan_error> read_scalar(const meta::any_ref& input,
 }
 
 template <typename T>
-result<core::value, plan_error> read_exact(const meta::any_ref& input, const execution_options&) {
+result<core::value, plan_error> read_exact(const meta::scalar_ops*, const meta::any_ref& input,
+                                           const execution_options&) {
   return core::value{*static_cast<const T*>(input.data())};
 }
 
-detail::scalar_reader scalar_strategy(const meta::type& type) {
-  if (type.id() == meta::detail::static_type_id<base::guid>())
+detail::scalar_reader scalar_strategy(const meta::type& type, const meta::scalar_ops* ops) {
+  if (!ops && type.id() == runtime_type_of<base::guid>())
     return &read_exact<base::guid>;
-  const auto* ops = type.get_raw_ops<meta::scalar_ops>();
   if (!ops || !ops->valid() || ops->string_borrows_input)
     return nullptr;
   using enum meta::scalar_kind;
@@ -65,11 +64,9 @@ detail::scalar_reader scalar_strategy(const meta::type& type) {
   case string:
     return ops->to_string ? &read_scalar<std::string_view, &meta::scalar_ops::to_string> : nullptr;
   case floating_point:
-    if (type.id() == meta::detail::static_type_id<float>())
-      return &read_exact<float>;
-    if (type.id() == meta::detail::static_type_id<double>())
-      return &read_exact<double>;
-    return nullptr;
+    if (ops->holds<float>())
+      return ops->to_f32 ? &read_scalar<float, &meta::scalar_ops::to_f32> : nullptr;
+    return ops->to_f64 ? &read_scalar<double, &meta::scalar_ops::to_f64> : nullptr;
   case none:
     return nullptr;
   }
@@ -77,9 +74,12 @@ detail::scalar_reader scalar_strategy(const meta::type& type) {
 }
 
 bool key_strategy(const meta::type& key) {
-  if (key.id() == meta::detail::static_type_id<base::guid>())
+  if (const auto* e = meta::detail::selected_binding<meta::cap::enumeration>(key);
+      e && !e->data.entries.empty())
     return true;
   const auto* scalar = key.get_raw_ops<meta::scalar_ops>();
+  if (!scalar && key.id() == runtime_type_of<base::guid>())
+    return true;
   if (!scalar || scalar->string_borrows_input)
     return false;
   using enum meta::scalar_kind;
@@ -112,26 +112,60 @@ public:
     const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
     if (schema && (!variant || policy || ctor || factory))
       return failure(errc::invalid_type);
-    const auto scalar = scalar_strategy(type);
+    const auto* scalar_ops = type.get_raw_ops<meta::scalar_ops>();
+    const auto scalar = scalar_strategy(type, scalar_ops);
     const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
     const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
     const auto* map = meta::detail::selected_binding<meta::cap::map>(type);
     const auto* set = meta::detail::selected_binding<meta::cap::set>(type);
     const auto* optional = meta::detail::selected_binding<meta::cap::optional>(type);
+    const auto* enumeration = meta::detail::selected_binding<meta::cap::enumeration>(type);
+    const auto* owner = meta::detail::selected_binding<meta::cap::owned_object>(type);
+    const bool named_enum = enumeration && !enumeration->data.entries.empty();
     const auto* reference = meta::detail::selected_binding<meta::cap::identity_reference>(type);
     const auto* rep_binding = meta::detail::selected_binding<meta::cap::representation>(type);
     if (identity && !seq)
       return failure(errc::unsupported);
-    const std::array strategies{bool(scalar),         seq != nullptr,        map != nullptr,
-                                set != nullptr,       optional != nullptr,   schema != nullptr,
-                                reference != nullptr, rep_binding != nullptr};
+    const std::array strategies{owner != nullptr,      named_enum,        bool(scalar),
+                                seq != nullptr,        map != nullptr,    set != nullptr,
+                                optional != nullptr,   schema != nullptr, reference != nullptr,
+                                rep_binding != nullptr};
     if (!policy && !ctor && !factory && std::ranges::count(strategies, true) > 1)
       return failure(errc::invalid_type);
+    if (owner) {
+      if (policy || ctor || factory)
+        return failure(errc::invalid_type);
+      plans_.nodes[index].owner = &owner->ops;
+      plans_.nodes[index].nullability = detail::plan_nullability::may_be_null;
+      auto candidates = type.capability<meta::cap::owned_object>().candidates();
+      if (candidates.empty())
+        return failure(errc::unsupported);
+      for (const auto& actual : candidates) {
+        const auto tag = actual.guid();
+        const auto* factory =
+            meta::cap::detail::candidate_for(type, actual, owner->data.candidate_key);
+        if (!tag || !factory || !factory->create)
+          return failure(errc::invalid_type);
+        auto child = compile(actual, depth + 1);
+        if (!child)
+          return child;
+        plans_.nodes[index].candidates.push_back({tag.value, *child, factory});
+      }
+      return index;
+    }
+    if (named_enum) {
+      if (policy || ctor || factory)
+        return failure(errc::invalid_type);
+      plans_.nodes[index].enumeration = enumeration;
+      plans_.nodes[index].nullability = detail::plan_nullability::never_null;
+      return index;
+    }
     if (scalar) {
       if (policy || ctor || factory)
         return failure(errc::invalid_type);
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = scalar;
+      plans_.nodes[index].scalar_ops = scalar_ops;
       return index;
     }
     if (!policy && !ctor && !factory && rep_binding) {
@@ -213,7 +247,7 @@ public:
       auto key_index = compile(key, depth + 1);
       if (!key_index)
         return key_index;
-      if (!plans_.nodes[*key_index].scalar)
+      if (!plans_.nodes[*key_index].scalar && !plans_.nodes[*key_index].enumeration)
         return failure(errc::unsupported);
       plans_.nodes[index].keyed = keyed;
       plans_.nodes[index].key_node = *key_index;
@@ -321,6 +355,30 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
       return failure(converted.error());
     return capture_node(plans, node.element_node, converted->ref(), depth, budget);
   }
+  if (node.owner) {
+    const auto* address = node.owner->address(source.data());
+    if (!address)
+      return core::value{};
+    const auto id = node.owner->dynamic_id(source.data());
+    const auto candidate = std::ranges::find_if(
+        node.candidates, [&](const auto& c) { return plans.nodes[c.child].native.id() == id; });
+    if (candidate == node.candidates.end())
+      return failure(errc::invalid_type);
+    if (depth >= budget.max_depth)
+      return failure(errc::recursion_limit);
+    if (!budget.max_nodes)
+      return failure(std::make_error_code(std::errc::value_too_large));
+    --budget.max_nodes;
+    auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[candidate->child].native,
+                                                         address, false);
+    auto content = capture_node(plans, candidate->child, ref, depth + 1, budget);
+    if (!content)
+      return content;
+    auto tagged = core::value::tagged(core::global_tag{candidate->tag}, std::move(*content));
+    if (!tagged)
+      return failure(tagged.error());
+    return std::move(*tagged);
+  }
   if (node.reference)
     return core::value{node.reference->ops.read(source.data())};
   if (node.variant) {
@@ -352,8 +410,16 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
         plans.nodes[node.element_node].native, node.optional->value(source.data()), false);
     return capture_node(plans, node.element_node, child, depth, budget);
   }
+  if (node.enumeration) {
+    const auto& b = *node.enumeration;
+    const auto* e = b.data.find(b.ops.read(source.data()));
+    if (!e) return failure(errc::not_found);
+    if (e->name.view().size() > budget.max_string_bytes)
+      return failure(std::make_error_code(std::errc::value_too_large));
+    return core::value{e->name.view()};
+  }
   if (node.scalar)
-    return node.scalar(source, budget);
+    return node.scalar(node.scalar_ops, source, budget);
   if (node.keyed) {
     const auto count = node.keyed->size(source.data());
     if (count && depth >= budget.max_depth)

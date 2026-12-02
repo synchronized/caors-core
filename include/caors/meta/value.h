@@ -19,6 +19,7 @@
 #include "caors/meta/value/set_view.h"
 #include "caors/meta/value/tuple_view.h"
 #include "caors/meta/value/value.h"
+#include "caors/meta/value/value_path.h"
 #include "caors/meta/value/variant.h"
 #include "caors/meta/value/variant_view.h"
 

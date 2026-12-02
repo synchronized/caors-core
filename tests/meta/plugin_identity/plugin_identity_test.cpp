@@ -4,9 +4,9 @@
 #include "caors/meta/error.h"
 #include "plugin_identity_test_support.h"
 
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/error.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 #include "caors/platform/shared_library.h"
 
 #include <cstdint>
@@ -52,7 +52,7 @@ int main(int argc, char** argv) {
   second.join();
 
   const std::uint64_t host_id =
-      caors::meta::detail::type_id_of_cpp_type<caors::tests::plugin_identity::shared_plugin_type>()
+      caors::runtime_type_of<caors::tests::plugin_identity::shared_plugin_type>()
           .value();
   if (first_id == 0 || first_id != second_id || first_id != host_id) {
     return fail("host 与插件没有获得统一的 type_id");

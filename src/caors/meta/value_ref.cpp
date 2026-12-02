@@ -2,7 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/value/value_ref.h"
+#include "caors/meta/cap/owned_object.h"
 #include "caors/meta/detail/type_access.h"
+#include "caors/meta/value/key_step.h"
 #include "caors/meta/value/view_factory.h"
 
 namespace caors::meta {
@@ -12,6 +14,12 @@ result<void> written(bool success) {
   if (!success)
     return unexpected{error{registration_errc::invalid_field}};
   return {};
+}
+
+bool contains_host(const any& owner, const void* host) {
+  const auto address = reinterpret_cast<std::uintptr_t>(host);
+  const auto start = reinterpret_cast<std::uintptr_t>(owner.data());
+  return address >= start && address - start < owner.size();
 }
 
 struct direct_location {
@@ -27,7 +35,7 @@ struct direct_location {
             mut && storage && storage->ops.assign,
             mut && storage && storage->ops.move_assign};
   }
-  bool aliases_owner(const any& owner) const { return owner.data() == target.data(); }
+  bool aliases_owner(const any& owner) const { return contains_host(owner, target.data()); }
   any_ref borrow_const() const { return target; }
   any_ref borrow_mutable() const { return target; }
   result<any> read(memory_resource* r) const {
@@ -43,12 +51,6 @@ struct direct_location {
     return written(storage->ops.move_assign(target.mutable_data(), source.mutable_data()));
   }
 };
-
-bool contains_host(const any& owner, const void* host) {
-  const auto address = reinterpret_cast<std::uintptr_t>(host);
-  const auto start = reinterpret_cast<std::uintptr_t>(owner.data());
-  return address >= start && address - start < owner.size();
-}
 
 struct indexed_address {
   any_ref host;
@@ -109,20 +111,31 @@ struct variant_address {
   }
 };
 
+template <cap::access A> struct owned_address {
+  any_ref host;
+  cap::owned_object_view<A> owner;
+  type element;
+  any_ref current() const {
+    auto object = owner.object();
+    return element.same_context_type(object.get_type()) ? object : any_ref{};
+  }
+};
+
 struct mapped_address {
   any_ref host;
   type element;
   const cap::map_ops* ops;
-  any key;
+  key_step key;
 
   any_ref current() const {
     if (!host.valid())
       return {};
     if (host.writable() && ops->find_mutable) {
-      if (auto* value = ops->find_mutable(host.mutable_data(), key.data()))
+      if (auto* value = ops->find_mutable(host.mutable_data(), key.ref().data()))
         return detail::any_ref_access::from_erased(element, value, true);
     }
-    return detail::any_ref_access::from_erased(element, ops->find(host.data(), key.data()), false);
+    return detail::any_ref_access::from_erased(element, ops->find(host.data(), key.ref().data()),
+                                               false);
   }
 };
 
@@ -159,7 +172,7 @@ struct property_location {
     const bool mut = host.mutable_data() != nullptr;
     const bool direct = mut && binding.can_borrow_mutable() && !binding.can_set();
     return {available,
-            !binding.can_borrow() || (storage && storage->ops.clone),
+            binding.can_get() && (!binding.can_borrow() || (storage && storage->ops.clone)),
             binding.can_borrow(),
             direct,
             (mut && binding.can_set_copy()) || (direct && storage && storage->ops.assign),
@@ -185,6 +198,32 @@ struct property_location {
 };
 
 } // namespace
+
+result<key_step> key_step::copy(const any_ref& key) {
+  if (!key)
+    return unexpected{error{registration_errc::invalid_argument}};
+  if (auto text = key.try_get<std::string_view>()) {
+    struct text_key {
+      base::string bytes;
+      any value;
+      explicit text_key(type native, std::string_view input) : bytes(input) {
+        const std::string_view view{bytes};
+        value = any::copy_from_raw(native, &view);
+      }
+    };
+    auto saved = std::make_shared<text_key>(key.get_type(), *text);
+    if (!saved->value)
+      return unexpected{error{registration_errc::unsupported}};
+    return key_step{std::shared_ptr<const any>{saved, &saved->value}};
+  }
+  const auto* scalar = key.get_type().get_raw_ops<cap::scalar_ops>();
+  if (scalar && scalar->string_borrows_input)
+    return unexpected{error{registration_errc::unsupported}};
+  auto copy = any::copy_from_raw(key.get_type(), key.data());
+  if (!copy)
+    return unexpected{error{registration_errc::unsupported}};
+  return key_step{std::make_shared<any>(std::move(copy))};
+}
 
 template <bool Mutable> basic_value_ref<Mutable> basic_value_ref<Mutable>::direct(any_ref object) {
   auto native = object.get_type();
@@ -234,22 +273,30 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_element(
 }
 
 template <bool Mutable>
+basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(any_ref host, type_id actual) {
+  constexpr auto access = Mutable ? cap::access::read_write : cap::access::read_only;
+  auto owner = host.capability<cap::owned_object, access>();
+  if (!owner)
+    return {};
+  auto element = owner->dynamic_type();
+  if (!element || element.id() != actual)
+    return {};
+  return locate(element, located_element<owned_address<access>>{{host, *owner, element}});
+}
+
+template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_mapped(
-    any_ref host, const cap::capability_binding<cap::map>* binding, any_ref key) {
-  if (!binding || !host.valid() || !key.valid() ||
-      !binding->data.key_type(host.get_type()).same_context_type(key.get_type()))
+    any_ref host, const cap::capability_binding<cap::map>* binding, const key_step& key) {
+  if (!binding || !host.valid() || !key.ref() ||
+      !binding->data.key_type(host.get_type()).same_context_type(key.ref().get_type()))
     return {};
   auto element = binding->data.mapped_type(host.get_type());
   if (!element || detail::type_access::registry_of(element) !=
                       detail::type_access::registry_of(host.get_type()))
     return {};
-  auto owned = any::copy_from_raw(key.get_type(), key.data());
-  if (!owned)
-    return {};
   if constexpr (!Mutable)
     host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
-  return locate(element,
-                located_element<mapped_address>{{host, element, &binding->ops, std::move(owned)}});
+  return locate(element, located_element<mapped_address>{{host, element, &binding->ops, key}});
 }
 
 template <bool Mutable>

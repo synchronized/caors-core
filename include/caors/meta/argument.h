@@ -4,7 +4,7 @@
 #ifndef CAORS_META_ARGUMENT_H_
 #define CAORS_META_ARGUMENT_H_
 
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/value/any_ref.h"
 

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_FIXED_BLOCK_POOL_H_
-#define CAORS_MEMORY_FIXED_BLOCK_POOL_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -74,5 +73,3 @@ using memory::fixed_block_pool;
 using memory::fixed_block_pool_statistics;
 
 } // namespace caors
-
-#endif

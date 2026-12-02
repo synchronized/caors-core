@@ -8,9 +8,9 @@
 
 using namespace caors::tests::meta_type_basic;
 TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
-  CHECK(caors::traits::type_name<int>::value == "int");
-  CHECK(caors::traits::type_name<float>::value == "float");
-  CHECK(caors::traits::type_name<bool>::value == "bool");
+  CHECK(caors::core::type_name<int>::value == "int");
+  CHECK(caors::core::type_name<float>::value == "float");
+  CHECK(caors::core::type_name<bool>::value == "bool");
 }
 
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {
@@ -103,7 +103,7 @@ TEST_CASE("meta type view - describes layout", "[meta]") {
   CHECK(type_value.size() == sizeof(sample_type));
   CHECK(type_value.alignment() == alignof(sample_type));
   CHECK_FALSE(type.parent_id());
-  CHECK_FALSE(type.is_object());
+  CHECK(type.kind() == caors::meta::type_kind::value);
 
   caors::any value = caors::any::default_construct(type.id());
   REQUIRE(value.valid());

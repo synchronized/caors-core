@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_STRING_H_
-#define CAORS_BASE_STRING_H_
+#pragma once
 
 #include "caors/base/allocator.h"
 
@@ -20,5 +19,3 @@ using string = basic_string<char>;
 using string_view = std::string_view;
 
 } // namespace caors::base
-
-#endif

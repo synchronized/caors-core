@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/native_identity.h"
-#include "caors/traits/type_identity.h"
+#include "caors/core/type_identity.h"
 
 #include <array>
 #include <cstddef>
@@ -26,17 +26,17 @@ struct incompatible_value {
 };
 } // namespace identity_probe
 
-namespace caors::traits {
+namespace caors::core {
 template <> struct type_identity<identity_probe::shared_value> {
   static constexpr std::string_view shared_key = "probe.shared";
-  static constexpr core::type_guid guid() { return core::type_guid{core::guid::from_bytes({1})}; }
+  static constexpr base::type_guid guid() { return base::type_guid{base::guid::from_bytes({1})}; }
 };
 template <>
 struct type_identity<identity_probe::incompatible_value>
     : type_identity<identity_probe::shared_value> {
   static constexpr std::uint32_t abi_revision = 2;
 };
-} // namespace caors::traits
+} // namespace caors::core
 
 namespace identity_probe {
 using caors::base::type_id_of;

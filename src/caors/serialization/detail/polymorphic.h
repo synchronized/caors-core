@@ -9,11 +9,11 @@
 
 namespace caors::serialization::detail {
 
-[[nodiscard]] core::string_name polymorphic_type_field(const serialization::context& context);
-[[nodiscard]] core::string_name polymorphic_value_field(const serialization::context& context);
-[[nodiscard]] core::string_name polymorphic_type_name_field(const serialization::context& context);
+[[nodiscard]] base::string_name polymorphic_type_field(const serialization::context& context);
+[[nodiscard]] base::string_name polymorphic_value_field(const serialization::context& context);
+[[nodiscard]] base::string_name polymorphic_type_name_field(const serialization::context& context);
 [[nodiscard]] const meta::variant_member* find_variant_member(const variant& source,
-                                                              core::string_name name) noexcept;
+                                                              base::string_name name) noexcept;
 [[nodiscard]] bool is_polymorphic_envelope(const variant& source,
                                            const serialization::context& context) noexcept;
 [[nodiscard]] result<type_guid> read_polymorphic_type_guid(const variant& envelope,
@@ -26,7 +26,7 @@ resolve_polymorphic_meta_type(type_id declared_base, const variant& envelope,
 [[nodiscard]] result<meta::type>
 resolve_polymorphic_meta_type(const serialization::context& context, type_id declared_base,
                               type_guid dynamic_guid);
-[[nodiscard]] variant_result make_polymorphic_envelope(type_guid guid, core::string_name type_name,
+[[nodiscard]] variant_result make_polymorphic_envelope(type_guid guid, base::string_name type_name,
                                                        variant stored_value,
                                                        const serialization::context& context);
 [[nodiscard]] variant_result make_polymorphic_envelope(const meta::type& dynamic_type,

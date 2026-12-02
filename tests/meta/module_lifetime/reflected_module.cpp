@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/intrinsic_traits.h"
-#include "caors/object.h"
 #include "caors/registration.h"
 #include "caors/serialization/codec.h"
 #include "caors/serialization/error.h"
@@ -20,10 +19,10 @@
 
 namespace {
 
-class plugin_object final : public caors::object_base<plugin_object> {
+class plugin_object final {
 public:
   static constexpr std::string_view object_type_name = "caors.test.plugin.object";
-  ~plugin_object() override;
+  ~plugin_object();
 };
 
 enum class plugin_enum : int {
@@ -43,8 +42,6 @@ struct plugin_reflected_type {
   std::tuple<int, int> tuple_value{8, 80};
   std::variant<int, float> variant_value{9};
   std::optional<int> optional_value{10};
-  caors::object_ptr<caors::object> object_pointer{};
-  caors::object_handle object_handle{};
   plugin_enum enum_value = plugin_enum::value;
 
   plugin_reflected_type() = default;
@@ -97,10 +94,7 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
                                        module_observation& observation) {
   observed = &observation;
   caors::meta::context context{draft};
-  if (caors::registration::type_<caors::object>(context, caors::object::static_type_name())
-          .commit() ||
-      caors::registration::type_<plugin_object>(context, plugin_object::object_type_name)
-          .parent<caors::object>()
+  if (caors::registration::type_<plugin_object>(context, plugin_object::object_type_name)
           .meta()
           .factory()
           .commit() ||
@@ -122,8 +116,6 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
               .property("tuple", &plugin_reflected_type::tuple_value)
               .property("variant", &plugin_reflected_type::variant_value)
               .property("optional", &plugin_reflected_type::optional_value)
-              .property("object_pointer", &plugin_reflected_type::object_pointer)
-              .property("object_handle", &plugin_reflected_type::object_handle)
               .property("enum", &plugin_reflected_type::enum_value)
               .nested<plugin_nested_type>("nested")
               .method("block", &plugin_reflected_type::block)

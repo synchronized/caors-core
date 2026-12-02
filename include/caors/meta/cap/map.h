@@ -8,6 +8,7 @@
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/cap/type_capability_view_base.h"
 #include "caors/meta/detail/type_access.h"
+#include "caors/meta/value/key_step.h"
 #include "caors/meta/value/value_ref.h"
 namespace caors::meta::cap {
 /** @brief 映射的类型描述，借用此注册代选中的绑定。 */
@@ -63,7 +64,15 @@ public:
   /** @brief 拥有键的副本，每次使用按宿主的原生等价关系重新定位映射值。 */
   [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(any_ref key) const {
     using ref = basic_value_ref<A == cap::access::read_write>;
-    return accepts(key) ? ref::bound_mapped(this->host_, this->binding_, key) : ref{};
+    if (!accepts(key))
+      return {};
+    auto saved = key_step::copy(key);
+    return saved ? ref::bound_mapped(this->host_, this->binding_, *saved) : ref{};
+  }
+  /** @brief 复用路径已持有的键；返回的位置独立持有同一键。 */
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(const key_step& key) const {
+    using ref = basic_value_ref<A == cap::access::read_write>;
+    return accepts(key.ref()) ? ref::bound_mapped(this->host_, this->binding_, key) : ref{};
   }
   /** @brief 成功后消费候选。重复键、类型或注册代不匹配时保留候选。 */
   bool insert(any_ref key, any&& value) const

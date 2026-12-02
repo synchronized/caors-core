@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
-#include "caors/object.h"
 #include "caors/registration.h"
 
 #include <catch2/catch_all.hpp>
@@ -20,9 +19,9 @@ struct meta_api_actor {
   }
 };
 
-class meta_api_instance_owner : public caors::object_base<meta_api_instance_owner> {
+class meta_api_instance_owner {
 public:
-  static constexpr std::string_view object_type_name = "caors.test.meta.api.instance_owner";
+  static constexpr std::string_view registered_name = "caors.test.meta.api.instance_owner";
 
   int health = 7;
 
@@ -148,7 +147,7 @@ TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
 }
 
 TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta][api]") {
-  const caors::error status = caors::registration::type_<meta_api_instance_owner>()
+  const caors::error status = caors::registration::type_<meta_api_instance_owner>(meta_api_instance_owner::registered_name)
                                   .meta()
                                   .property("health", &meta_api_instance_owner::health)
                                   .method("add_health", &meta_api_instance_owner::add_health)
@@ -159,7 +158,7 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
   meta_api_instance_owner owner{};
   caors::meta::instance instance = caors::meta::view(owner);
   REQUIRE(instance);
-  CHECK(instance.type().name() == meta_api_instance_owner::object_type_name);
+  CHECK(instance.type().name() == meta_api_instance_owner::registered_name);
   CHECK(instance.property_count() == 1);
   CHECK(instance.method_count() == 2);
   CHECK(instance.properties().size() == 1);

@@ -8,7 +8,7 @@
 #include "caors/meta/capability_traits.h"
 #include "caors/meta/detail/capability_data.h"
 #include "caors/meta/error.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 
 #include <cstddef>
 #include <type_traits>
@@ -156,7 +156,7 @@ template <typename Capability, typename T>
 [[nodiscard]] error register_capability_for_type(const Capability* capability) {
   using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  return register_capability_for<capability_type>(type_id_of_cpp_type<value_type>(), capability);
+  return register_capability_for<capability_type>(runtime_type_of<value_type>(), capability);
 }
 
 /** @brief 按 C++ 类型把能力指针挂到指定注册表的已注册类型数据。内部入口。 */
@@ -164,7 +164,7 @@ template <typename Capability, typename T>
 [[nodiscard]] error register_capability_for_type(registry& registry, const Capability* capability) {
   using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  return register_capability_for<capability_type>(registry, type_id_of_cpp_type<value_type>(),
+  return register_capability_for<capability_type>(registry, runtime_type_of<value_type>(),
                                                   capability);
 }
 
@@ -174,7 +174,7 @@ template <typename Capability, typename T>
   using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   auto owned = make_owned_capability<capability_type>(capability_type{std::move(capability)});
-  return register_owned_capability(type_id_of_cpp_type<value_type>(),
+  return register_owned_capability(runtime_type_of<value_type>(),
                                    capability_key_of<capability_type>(), std::move(owned));
 }
 
@@ -184,7 +184,7 @@ template <typename Capability, typename T>
   using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   auto owned = make_owned_capability<capability_type>(capability_type{std::move(capability)});
-  return register_owned_capability(registry, type_id_of_cpp_type<value_type>(),
+  return register_owned_capability(registry, runtime_type_of<value_type>(),
                                    capability_key_of<capability_type>(), std::move(owned));
 }
 

@@ -6,10 +6,8 @@
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
-#include "caors/object/base.h"
-#include "caors/object/ptr.h"
 #include "caors/registration.h"
-#include "caors/traits/type_name.h"
+#include "caors/core/type_name.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -58,13 +56,13 @@ template <typename T> struct wrapper_traits<test_meta::custom_inline_wrapper<T>>
 
 } // namespace caors::meta::cap
 
-namespace caors::traits {
+namespace caors::core {
 
 template <> struct type_name<test_meta::named_field_value> {
   static constexpr std::string_view value = "caors.test.meta.named_field_value";
 };
 
-} // namespace caors::traits
+} // namespace caors::core
 
 namespace caors::meta::cap {
 
@@ -174,7 +172,7 @@ struct inventory {
   int count = 0;
 };
 
-struct reflected_object_ptr_target : caors::object {};
+struct reflected_reference { caors::guid target{}; };
 
 struct inventory_holder {
   inventory items{};
@@ -253,7 +251,7 @@ struct field_traits_owner {
   std::optional<int> optional{};
   std::reference_wrapper<int> wrapper{value};
   custom_inline_wrapper<int> custom_inline{};
-  caors::object_ptr<reflected_object_ptr_target> object_ptr{};
+  reflected_reference reference{};
   caors::vector<int> sequence{};
   std::span<int> span{};
   std::pair<int, caors::string> pair{};
@@ -343,8 +341,8 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
   if (name == "caors.test.meta.color") {
     return caors::meta::resolve<reflected_color>().id();
   }
-  if (name == "caors.object_ptr<caors.test.meta.reflected_object_ptr_target>") {
-    return caors::meta::resolve<caors::object_ptr<reflected_object_ptr_target>>().id();
+  if (name == "caors.test.meta.reference") {
+    return caors::meta::resolve<reflected_reference>().id();
   }
 
   FAIL("unknown test type name");
@@ -363,7 +361,7 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
           .property("optional", &field_traits_owner::optional)
           .property("wrapper", &field_traits_owner::wrapper)
           .property("custom_inline", &field_traits_owner::custom_inline)
-          .property("object_ptr", &field_traits_owner::object_ptr)
+          .property("reference", &field_traits_owner::reference)
           .property("sequence", &field_traits_owner::sequence)
           .property("span", &field_traits_owner::span)
           .property("pair", &field_traits_owner::pair)
@@ -387,9 +385,8 @@ template <typename T> void register_common_type(std::string_view name) {
 
 [[maybe_unused]] const bool common_meta_types_registered = [] {
   register_common_type<reflected_color>("caors.test.meta.color");
-  register_common_type<reflected_object_ptr_target>("caors.test.meta.reflected_object_ptr_target");
-  register_common_type<caors::object_ptr<reflected_object_ptr_target>>(
-      "caors.object_ptr<caors.test.meta.reflected_object_ptr_target>");
+  register_common_type<reflected_reference>(
+      "caors.test.meta.reference");
   return true;
 }();
 

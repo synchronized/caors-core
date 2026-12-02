@@ -65,7 +65,7 @@ error serialization::json_writer::begin_field(const serialization::field_schema&
     return {errc::invalid_argument};
   }
 
-  const core::string_name name = detail::serialized_field_name(field);
+  const base::string_name name = detail::serialized_field_name(field);
   if (name.empty() || !detail::is_valid_utf8(name.view())) {
     return {errc::invalid_field};
   }

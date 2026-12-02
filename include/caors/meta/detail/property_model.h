@@ -167,9 +167,17 @@ struct member_setter_traits<Return (Class::*)(Argument) noexcept> {
   using value_type = std::remove_cv_t<std::remove_reference_t<Argument>>;
 };
 
+template <typename Getter, typename Setter>
+struct accessor_types : const_member_getter_traits<Getter> {};
+
+template <typename Setter> struct accessor_types<std::nullptr_t, Setter> {
+  using value_type = typename member_setter_traits<Setter>::value_type;
+  using return_type = void;
+};
+
 template <typename Class, typename Getter, typename Setter = std::nullptr_t>
 struct accessor_property_model {
-  using getter_traits = const_member_getter_traits<Getter>;
+  using getter_traits = accessor_types<Getter, Setter>;
   using return_type = typename getter_traits::return_type;
   using value_type = typename getter_traits::value_type;
 
@@ -221,6 +229,7 @@ struct accessor_property_model {
           nullptr,
           copy_setter,
           move_setter,
+          !std::is_same_v<Getter, std::nullptr_t>,
       };
       return true;
     case property_request_kind::const_data: {
@@ -246,7 +255,9 @@ struct accessor_property_model {
     }
     case property_request_kind::get_any: {
       auto& request = payload.get<property_get_any_request>();
-      if (request.object != nullptr) {
+      if constexpr (std::is_same_v<Getter, std::nullptr_t>)
+        return false;
+      else if (request.object != nullptr) {
         auto type = request.value_type ? request.value_type : meta::resolve<value_type>();
         if constexpr (!std::is_reference_v<return_type>) {
           request.result = constructor_access::generate<value_type>(

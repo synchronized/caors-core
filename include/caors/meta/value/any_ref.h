@@ -73,7 +73,7 @@ public:
       return {};
     } else {
       if (source == nullptr || !runtime_type ||
-          runtime_type.id() != detail::static_type_id<value_type>() ||
+          runtime_type.id() != runtime_type_of<value_type>() ||
           runtime_type.size() != sizeof(value_type) ||
           runtime_type.alignment() != alignof(value_type)) {
         return {};
@@ -120,7 +120,7 @@ public:
   /** @brief 判断当前引用是否匹配指定 C++ 类型。 */
   template <typename T> [[nodiscard]] bool matches_type() const noexcept {
     using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    return valid() && get_type().id() == detail::static_type_id<type>() && size() == sizeof(type) &&
+    return valid() && get_type().id() == runtime_type_of<type>() && size() == sizeof(type) &&
            alignment() == alignof(type);
   }
 

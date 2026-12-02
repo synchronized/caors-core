@@ -5,7 +5,7 @@
 #define CAORS_SERIALIZATION_TYPE_SCHEMA_H_
 
 #include "caors/core/containers.h"
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/meta/capability_traits.h"
 #include "caors/meta/type.h"
 

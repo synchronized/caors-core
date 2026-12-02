@@ -106,17 +106,17 @@ struct throwing_move_assignment_value {
 
 } // namespace
 
-static_assert(std::ranges::contiguous_range<caors::core::small_vector<int, 4>>);
-static_assert(std::ranges::sized_range<caors::core::small_vector<int, 4>>);
-static_assert(std::is_same_v<caors::small_vector<int, 4>, caors::core::small_vector<int, 4>>);
+static_assert(std::ranges::contiguous_range<caors::base::small_vector<int, 4>>);
+static_assert(std::ranges::sized_range<caors::base::small_vector<int, 4>>);
+static_assert(std::is_same_v<caors::small_vector<int, 4>, caors::base::small_vector<int, 4>>);
 static_assert(std::uses_allocator_v<caors::small_vector<int, 4>,
                                     caors::base::allocator<caors::small_vector<int, 4>>>);
-static_assert(caors::core::small_vector<int, 0>::inline_capacity() == 0);
-static_assert(caors::core::small_vector<int, 4>::inline_capacity() == 4);
+static_assert(caors::base::small_vector<int, 0>::inline_capacity() == 0);
+static_assert(caors::base::small_vector<int, 4>::inline_capacity() == 4);
 
 TEST_CASE("core small vector - empty container uses inline storage", "[core][small_vector]") {
   caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-  caors::core::small_vector<int, 4> values(tracking);
+  caors::base::small_vector<int, 4> values(tracking);
 
   CHECK(values.empty());
   CHECK(values.size() == 0);
@@ -130,7 +130,7 @@ TEST_CASE("core small vector - empty container uses inline storage", "[core][sma
 }
 
 TEST_CASE("core small vector - zero inline capacity is valid", "[core][small_vector]") {
-  caors::core::small_vector<int, 0> values;
+  caors::base::small_vector<int, 0> values;
 
   CHECK(values.empty());
   CHECK(values.capacity() == 0);
@@ -289,7 +289,7 @@ TEST_CASE("core small vector - nested small vectors inherit the outer resource",
 TEST_CASE("core small vector - inline storage preserves element alignment",
           "[core][small_vector]") {
   caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-  caors::core::small_vector<over_aligned_value, 2> values(tracking);
+  caors::base::small_vector<over_aligned_value, 2> values(tracking);
   const auto inline_address = reinterpret_cast<std::uintptr_t>(values.data());
 
   CHECK(inline_address % alignof(over_aligned_value) == 0);
@@ -305,7 +305,7 @@ TEST_CASE("core small vector - inline storage preserves element alignment",
 
 TEST_CASE("small vector - default construction uses the fixed Base resource",
           "[core][small_vector]") {
-  caors::core::small_vector<int, 2> values;
+  caors::base::small_vector<int, 2> values;
   CHECK(values.resource() == &caors::base::default_resource());
 }
 
@@ -514,7 +514,7 @@ TEST_CASE("core small vector - comparisons ignore capacity and resource", "[core
 
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("core small vector - at reports an empty range", "[core][small_vector]") {
-  const caors::core::small_vector<int, 2> values;
+  const caors::base::small_vector<int, 2> values;
   CHECK_THROWS_AS(values.at(0), std::out_of_range);
 }
 

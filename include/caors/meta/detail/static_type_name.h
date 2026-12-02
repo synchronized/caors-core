@@ -4,7 +4,7 @@
 #ifndef CAORS_META_DETAIL_STATIC_TYPE_NAME_H_
 #define CAORS_META_DETAIL_STATIC_TYPE_NAME_H_
 
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/meta/cap/map/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
@@ -12,7 +12,7 @@
 #include "caors/meta/cap/tuple/traits.h"
 #include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/cap/wrapper/traits.h"
-#include "caors/traits/type_identity.h"
+#include "caors/core/type_identity.h"
 
 #include <cstddef>
 #include <string>
@@ -183,7 +183,7 @@ template <typename T> [[nodiscard]] std::string variant_type_name_text() {
 template <typename T> [[nodiscard]] std::string static_type_name_text() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
 
-  const std::string_view declared_name = traits::declared_type_name<type>();
+  const std::string_view declared_name = core::declared_type_name<type>();
   if (!declared_name.empty()) {
     return std::string{declared_name};
   }

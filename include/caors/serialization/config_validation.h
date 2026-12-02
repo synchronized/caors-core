@@ -22,7 +22,7 @@ namespace caors::serialization {
 
 /** @brief 单条配置校验诊断。 */
 struct config_validation_diagnostic {
-  core::string_name field{};
+  base::string_name field{};
   core::string reason{};
 };
 
@@ -47,12 +47,12 @@ namespace detail {
   return core::string{allocator<char>{result_resource}};
 }
 
-inline void append_field_name(core::string& reason, core::string_name name) {
+inline void append_field_name(core::string& reason, base::string_name name) {
   const std::string_view view = name.view();
   reason.append(view.begin(), view.end());
 }
 
-inline void append_reason(config_validation_result& result, core::string_name field,
+inline void append_reason(config_validation_result& result, base::string_name field,
                           std::string_view text) {
   memory_resource* resource = result.diagnostics.get_allocator().resource();
   core::string reason = make_config_validation_reason(resource);
@@ -155,7 +155,7 @@ metadata_to_runtime_value(const meta::metadata_value& value) {
   if (const auto* text = value.try_get<std::string_view>()) {
     return *text;
   }
-  if (const auto* text = value.try_get<core::string_name>()) {
+  if (const auto* text = value.try_get<base::string_name>()) {
     return text->view();
   }
 

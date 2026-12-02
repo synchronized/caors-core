@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_ERASED_STORAGE_H_
-#define CAORS_CORE_ERASED_STORAGE_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -121,5 +120,3 @@ private:
 };
 
 } // namespace caors::core
-
-#endif

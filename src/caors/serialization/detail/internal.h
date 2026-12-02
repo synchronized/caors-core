@@ -51,7 +51,7 @@ struct type_schema_access {
                                         serialization::type_schema& schema);
 [[nodiscard]] const type_runtime_schema*
 runtime_schema(const serialization::type_schema& schema) noexcept;
-[[nodiscard]] core::string_name
+[[nodiscard]] base::string_name
 serialized_field_name(const serialization::field_schema& data) noexcept;
 [[nodiscard]] bool field_visible_in_context(const serialization::field_schema& field,
                                             const serialization::context& context) noexcept;

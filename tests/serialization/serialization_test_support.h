@@ -5,11 +5,10 @@
 
 #include "caors/meta.h"
 #include "caors/meta/error.h"
-#include "caors/object/serialization.h"
 #include "caors/registration.h"
 #include "caors/serialization.h"
 #include "caors/serialization/error.h"
-#include "caors/traits/type_name.h"
+#include "caors/core/type_name.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -338,23 +337,6 @@ struct nested_vector_actor {
   caors::vector<nested_stats> stats{};
 };
 
-struct object_ptr_target : caors::object {};
-
-struct other_object_ptr_target : caors::object {};
-
-struct object_ptr_actor {
-  caors::object_ptr<object_ptr_target> target{};
-};
-
-struct object_ptr_vector_actor {
-  caors::vector<caors::object_ptr<object_ptr_target>> targets{};
-};
-
-struct object_ptr_resolver_data {
-  caors::object_id id{};
-  caors::object* instance = nullptr;
-};
-
 [[nodiscard]] inline bool reflection_result_ok(caors::error result) noexcept {
   return result.succeeded() || result == caors::meta::registration_errc::duplicate_field ||
          result == caors::meta::registration_errc::duplicate_method;
@@ -588,73 +570,6 @@ inline void require_scalar_actor_metadata() {
           .commit()));
 }
 
-inline void require_object_ptr_vector_actor_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<object_ptr_vector_actor>(
-                                     "caors.test.serialization.object_ptr_vector_actor")
-                                     .meta()
-                                     .property("targets", &object_ptr_vector_actor::targets)
-                                     .serialization()
-                                     .commit()));
-}
-
-[[nodiscard]] inline caors::object_id resolve_object_id(const caors::object* instance,
-                                                        void* user_data) {
-  const auto* data = static_cast<const object_ptr_resolver_data*>(user_data);
-  if (data == nullptr || instance == nullptr || instance != data->instance) {
-    return caors::object_id::invalid();
-  }
-
-  return data->id;
-}
-
-[[nodiscard]] inline caors::object* resolve_object(caors::object_id id, void* user_data) {
-  const auto* data = static_cast<const object_ptr_resolver_data*>(user_data);
-  if (data == nullptr || id != data->id) {
-    return nullptr;
-  }
-
-  return data->instance;
-}
-
-[[nodiscard]] inline bool encode_object_ref(const void* instance, caors::type_id type,
-                                            caors::serialization::external_ref& ref,
-                                            void* user_data) {
-  const auto* data = static_cast<const object_ptr_resolver_data*>(user_data);
-  ref = caors::objects::make_object_external_ref(caors::object_id{}, type);
-  if (instance == nullptr) {
-    return true;
-  }
-
-  if (data == nullptr || instance != data->instance) {
-    return false;
-  }
-
-  ref = caors::objects::make_object_external_ref(data->id, type);
-  return true;
-}
-
-[[nodiscard]] inline void* resolve_object_ref(const caors::serialization::external_ref& ref,
-                                              void* user_data) {
-  const auto* data = static_cast<const object_ptr_resolver_data*>(user_data);
-  if (data == nullptr || ref.domain != caors::objects::object_ref_domain() ||
-      ref.identity != caors::serialization::external_ref_identity::integer ||
-      caors::object_id{ref.integer_id} != data->id) {
-    return nullptr;
-  }
-
-  return data->instance;
-}
-
-[[nodiscard]] inline caors::serialization::external_ref_resolver_ops
-make_test_object_ref_resolver(object_ptr_resolver_data& data) {
-  return caors::serialization::external_ref_resolver_ops{
-      &resolve_object_ref,
-      &data,
-      caors::serialization::external_ref_identity::integer,
-      &encode_object_ref,
-  };
-}
-
 class numeric_field_writer final : public caors::serialization::writer {
 public:
   [[nodiscard]] caors::serialization::format_features features() const noexcept override {
@@ -701,7 +616,7 @@ public:
 
 } // namespace caors::tests::serialization
 
-namespace caors::traits {
+namespace caors::core {
 
 template <> struct type_name<caors::tests::serialization::unsupported_field_value> {
   static constexpr std::string_view value = "caors.test.serialization.unsupported_value";
@@ -711,7 +626,7 @@ template <> struct type_name<caors::tests::serialization::nested_stats> {
   static constexpr std::string_view value = "caors.test.serialization.nested_stats";
 };
 
-} // namespace caors::traits
+} // namespace caors::core
 
 namespace caors::meta::cap {
 

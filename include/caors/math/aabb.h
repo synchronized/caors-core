@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_AABB_H_
-#define CAORS_MATH_AABB_H_
+#pragma once
 
 #include "caors/math/vector.h"
 
@@ -55,5 +54,3 @@ template <typename T, typename U>
 }
 
 } // namespace caors::math
-
-#endif

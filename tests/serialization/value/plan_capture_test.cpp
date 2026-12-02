@@ -3,10 +3,12 @@
 
 #include "caors/meta/cap/identity_reference.h"
 #include "caors/meta/cap/identity_reference/model.h"
+#include "caors/meta/cap/scalar.h"
+#include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
 #include "caors/serialization/value_json.h"
-#include "caors/traits/type_identity.h"
+#include "caors/core/type_identity.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -28,11 +30,11 @@ struct adapter {
   }
 };
 } // namespace identity_reference_test
-namespace caors::traits {
+namespace caors::core {
 template <> struct type_identity<identity_reference_test::domain> {
   static constexpr std::string_view shared_key = "test.caors.reference.domain";
 };
-} // namespace caors::traits
+} // namespace caors::core
 
 namespace {
 struct position {
@@ -171,4 +173,52 @@ TEST_CASE("只读引用绑定支持采集，拒绝要求写入的计划", "[seri
   REQUIRE(plans.build());
   REQUIRE_FALSE(plans.add_root(type, plan_operation::restore_into));
   CHECK_FALSE(plans.build());
+}
+
+namespace {
+struct shifted_float {
+  static constexpr bool enabled = true;
+  using value_type = float;
+  using canonical_type = float;
+  static bool read(const float& source, float& value) noexcept {
+    value = source + 1.0f;
+    return true;
+  }
+  static bool write(float& target, float value) noexcept {
+    target = value - 1.0f;
+    return true;
+  }
+};
+} // namespace
+
+TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度", "[serialization][capability]") {
+  using namespace caors;
+  using namespace caors::serialization;
+  using contract = meta::cap::scalar;
+  meta::registry_builder builder;
+  auto binding = meta::cap::capability_model<contract, shifted_float>::make();
+  REQUIRE_FALSE(builder.type<float>(guid::literal("e05128d1-51b9-41f2-85d7-048a18ba278e"))
+                    .capability<contract>(binding)
+                    .commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<float>();
+  float number = 41.0f;
+  auto host = meta::any_ref::from(type, &number);
+  auto view = host.capability<contract, meta::cap::access::read_write>();
+  REQUIRE(view);
+  float single = 0;
+  double wide = 0;
+  REQUIRE(view->as_const().read(single));
+  CHECK(single == 42.0f);
+  CHECK_FALSE(view->read(wide));
+  CHECK_FALSE(view->write(8.0));
+  CHECK(number == 41.0f);
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  auto plan = plans.build().value().find(type).value();
+  CHECK(plan.capture(host).value() == core::value{42.0f});
+  CHECK_FALSE(plan.restore_into(host, core::value{8.0}));
+  REQUIRE(plan.restore_into(host, core::value{8.0f}));
+  CHECK(number == 7.0f);
+  CHECK_FALSE(registry.resolve<long double>().capability<contract>());
 }

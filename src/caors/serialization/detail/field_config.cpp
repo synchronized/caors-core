@@ -6,7 +6,7 @@
 
 namespace caors::serialization::detail {
 
-core::string_name serialized_field_name(const serialization::field_schema& data) noexcept {
+base::string_name serialized_field_name(const serialization::field_schema& data) noexcept {
   return data.serialized_name.empty() ? data.field_name : data.serialized_name;
 }
 

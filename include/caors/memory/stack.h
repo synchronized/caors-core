@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_STACK_H_
-#define CAORS_MEMORY_STACK_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -145,5 +144,3 @@ using memory::stack_resource_statistics;
 using memory::stack_scope;
 
 } // namespace caors
-
-#endif

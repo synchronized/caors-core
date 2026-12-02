@@ -34,7 +34,7 @@ struct capability_model<representation, Traits> {
         return meta::detail::constructor_access::convert<native>(
             dest, r, [&] { return Traits::from_representation(*v); });
       };
-    return {ops, {meta::detail::static_type_id<rep>(), &detail::related_type<rep>}};
+    return {ops, {runtime_type_of<rep>(), &detail::related_type<rep>}};
   }
 };
 } // namespace caors::meta::cap

@@ -5,7 +5,7 @@
 #define CAORS_META_IDENTITY_ID_H_
 
 #include "caors/core/containers.h"
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <cstddef>
 #include <cstdint>

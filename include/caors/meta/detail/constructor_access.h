@@ -46,6 +46,25 @@ private:
   }
 
 public:
+  /** @brief 为擦除后的原位构造器准备最终存储。回调失败或抛出时存储中不得有活对象。 */
+  template <typename Init>
+  static result<any> construct_at(meta::type type, memory_resource* resource, Init&& init) {
+    const auto* storage = type.get_raw_ops<value_storage_ops>();
+    if (!storage || !storage->layout.valid() || !storage->ops.resource_destroy)
+      return unexpected{error{registration_errc::unsupported}};
+    any candidate;
+    candidate.type_ = type;
+    candidate.resource_ = resource ? resource : &base::default_resource();
+    candidate.resource_destroy_ = storage->ops.resource_destroy;
+    auto block = memory::allocate_block(storage->layout.size, storage->layout.alignment,
+                                        candidate.resource_);
+    if (auto status = init(block.data()))
+      return unexpected{status};
+    candidate.data_ = block.release();
+    candidate.mode_ = any::storage_mode::resource_value;
+    return candidate;
+  }
+
   /** @brief 校验目标原生类型后，在最终存储上直接构造转换结果。 */
   template <typename T, typename Generate>
   static result<any> convert(meta::type type, memory_resource* r, Generate&& fn) {

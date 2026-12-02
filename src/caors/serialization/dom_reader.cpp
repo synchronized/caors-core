@@ -9,13 +9,13 @@
 namespace caors::serialization {
 namespace {
 
-[[nodiscard]] core::string_name serialized_field_name(const field_schema& data) noexcept {
+[[nodiscard]] base::string_name serialized_field_name(const field_schema& data) noexcept {
   return data.serialized_name.empty() ? data.field_name : data.serialized_name;
 }
 
 [[nodiscard]] bool member_matches_field(const meta::variant_member& member,
                                         const field_schema& field) noexcept {
-  const core::string_name name = serialized_field_name(field);
+  const base::string_name name = serialized_field_name(field);
   if (field.field_id != 0 && member.field_id == field.field_id) {
     return true;
   }

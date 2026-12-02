@@ -4,7 +4,7 @@
 #ifndef CAORS_META_DETAIL_PARENT_CAST_OPS_H_
 #define CAORS_META_DETAIL_PARENT_CAST_OPS_H_
 
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 
 namespace caors::meta::detail {
 

@@ -82,6 +82,12 @@ TEST_CASE("P01 - explicit identity agrees across host and two libraries") {
   for (auto id : ids)
     CHECK(id == ids.front());
   CHECK(caors::meta::id_of<shared_value>().value() == ids.front());
+  CHECK(caors::runtime_type_of<const shared_value&>().value() == ids.front());
+  CHECK_FALSE(caors::runtime_type_of<void>());
+  const auto local_id = caors::runtime_type_of<local>();
+  REQUIRE(local_id);
+  CHECK(local_id == caors::runtime_type_of<const local&>());
+  CHECK(local_id.value() != ids.front());
   const auto pointer = type_id_of<shared_value*>().value().value();
   REQUIRE(pointer != 0);
   CHECK(pointer != ids.front());

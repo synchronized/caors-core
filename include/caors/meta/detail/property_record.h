@@ -54,6 +54,7 @@ struct property_storage_info {
   const registry* context = nullptr;
   bool copy_setter = false;
   bool move_setter = false;
+  bool has_getter = true;
 };
 
 struct property_const_data_request {

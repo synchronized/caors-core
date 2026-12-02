@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_ERROR_H_
-#define CAORS_BASE_ERROR_H_
+#pragma once
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <system_error>
 #include <type_traits>
@@ -83,5 +82,3 @@ namespace std {
 template <> struct is_error_code_enum<caors::errc> : true_type {};
 
 } // namespace std
-
-#endif

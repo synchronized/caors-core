@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 
 #include "caors/base/memory_resource.h"
 

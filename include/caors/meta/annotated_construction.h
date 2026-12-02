@@ -102,9 +102,9 @@ private:
           (!std::is_rvalue_reference_v<A> || !std::is_const_v<std::remove_reference_t<A>>)) &&
          ...));
     static const std::array<constructor_parameter, sizeof...(A)> parameters{
-        {{detail::static_type_id<std::remove_cvref_t<A>>(), detail::parameter_mode<A>()}...}};
+        {{runtime_type_of<std::remove_cvref_t<A>>(), detail::parameter_mode<A>()}...}};
     return {std::move(annotation),
-            native_construction{detail::static_type_id<T>(), parameters, call,
+            native_construction{runtime_type_of<T>(), parameters, call,
                                 [](const type& target) noexcept -> const native_construction* {
                                   const auto* metadata =
                                       target.get_raw_ops<annotated_construction>();

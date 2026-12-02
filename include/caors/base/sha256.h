@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_SHA256_H_
-#define CAORS_BASE_SHA256_H_
+#pragma once
 
 #include "caors/base/result.h"
 
@@ -36,5 +35,3 @@ private:
 [[nodiscard]] CAORS_API result<sha256_digest> sha256(std::span<const std::byte> bytes) noexcept;
 
 } // namespace caors::base
-
-#endif

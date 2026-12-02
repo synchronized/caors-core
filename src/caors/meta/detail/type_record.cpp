@@ -274,7 +274,7 @@ const property_record* type_record::property_at(std::size_t index) const noexcep
   return value != nullptr && index < value->properties.size() ? &value->properties[index] : nullptr;
 }
 
-const property_record* type_record::find_property_ptr(core::string_name name) const noexcept {
+const property_record* type_record::find_property_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
@@ -292,7 +292,7 @@ const property_record* type_record::find_property_ptr(core::string_name name) co
   return nullptr;
 }
 
-property_record* type_record::mutable_find_property_ptr(core::string_name name) noexcept {
+property_record* type_record::mutable_find_property_ptr(base::string_name name) noexcept {
   if (!name) {
     return nullptr;
   }
@@ -320,7 +320,7 @@ const method_set_record* type_record::method_at(std::size_t index) const noexcep
   return value != nullptr && index < value->methods.size() ? &value->methods[index] : nullptr;
 }
 
-const method_set_record* type_record::find_method_ptr(core::string_name name) const noexcept {
+const method_set_record* type_record::find_method_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
@@ -338,7 +338,7 @@ const method_set_record* type_record::find_method_ptr(core::string_name name) co
   return nullptr;
 }
 
-method_set_record* type_record::mutable_find_method_ptr(core::string_name name) noexcept {
+method_set_record* type_record::mutable_find_method_ptr(base::string_name name) noexcept {
   if (!name) {
     return nullptr;
   }
@@ -383,7 +383,7 @@ const nested_type_data* type_record::nested_type_at(std::size_t index) const noe
                                                                 : nullptr;
 }
 
-const nested_type_data* type_record::find_nested_type_ptr(core::string_name name) const noexcept {
+const nested_type_data* type_record::find_nested_type_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
@@ -447,7 +447,7 @@ const enum_value_record* type_record::enum_value_at(std::size_t index) const noe
                                                                : nullptr;
 }
 
-const enum_value_record* type_record::find_enum_value_ptr(core::string_name name) const noexcept {
+const enum_value_record* type_record::find_enum_value_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
@@ -465,7 +465,7 @@ const enum_value_record* type_record::find_enum_value_ptr(core::string_name name
   return nullptr;
 }
 
-enum_value_record* type_record::mutable_find_enum_value_ptr(core::string_name name) noexcept {
+enum_value_record* type_record::mutable_find_enum_value_ptr(base::string_name name) noexcept {
   if (!name) {
     return nullptr;
   }

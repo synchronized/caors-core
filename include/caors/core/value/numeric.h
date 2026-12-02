@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_VALUE_NUMERIC_H_
-#define CAORS_CORE_VALUE_NUMERIC_H_
+#pragma once
 
 #include "caors/core/value/value.h"
 
@@ -82,5 +81,3 @@ template <typename To>
   }
 }
 } // namespace caors::core
-
-#endif

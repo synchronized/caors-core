@@ -4,7 +4,7 @@
 #ifndef CAORS_META_REGISTRY_H_
 #define CAORS_META_REGISTRY_H_
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 #include "caors/meta/cap/wrapper/std.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/error.h"

@@ -5,9 +5,12 @@
 #define CAORS_META_CAP_INTRINSIC_TRAITS_H_
 
 // 原生描述符统一从此处装配内置适配，调用方的包含顺序不参与选择。
+#include "caors/meta/cap/enumeration/std.h"
 #include "caors/meta/cap/map/std.h"
 #include "caors/meta/cap/optional/std.h"
+#include "caors/meta/cap/owned_object/owned_object.h"
 #include "caors/meta/cap/pair/std.h"
+#include "caors/meta/cap/scalar/std.h"
 #include "caors/meta/cap/sequence/identified_sequence.h"
 #include "caors/meta/cap/sequence/small_vector.h"
 #include "caors/meta/cap/sequence/std.h"

@@ -59,9 +59,9 @@ bool method::valid() const noexcept {
   return method_ != nullptr && (layer_ == nullptr || layer_->active()) && method_->valid();
 }
 
-core::string_name method::name() const noexcept {
+base::string_name method::name() const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->name() : core::string_name{};
+  return method != nullptr ? method->name() : base::string_name{};
 }
 
 meta::type method::get_owner_type() const noexcept {
@@ -84,9 +84,9 @@ std::optional<meta::type> method::get_parameter_type(std::size_t index) const no
   return method != nullptr ? method->get_parameter_type(index) : std::nullopt;
 }
 
-core::string_name method::get_parameter_name(std::size_t index) const noexcept {
+base::string_name method::get_parameter_name(std::size_t index) const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->get_parameter_name(index) : core::string_name{};
+  return method != nullptr ? method->get_parameter_name(index) : base::string_name{};
 }
 
 bool method::const_method() const noexcept {
@@ -227,9 +227,9 @@ bool method_set::valid() const noexcept {
   return method_set_ != nullptr && (layer_ == nullptr || layer_->active()) && method_set_->valid();
 }
 
-core::string_name method_set::name() const noexcept {
+base::string_name method_set::name() const noexcept {
   const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? method_set->name() : core::string_name{};
+  return method_set != nullptr ? method_set->name() : base::string_name{};
 }
 
 std::size_t method_set::overload_count() const noexcept {

@@ -39,12 +39,10 @@ template <typename Parameter>
       return source.is_u64() ? argument_match_rank::exact : argument_match_rank::conversion;
     } else if constexpr (std::is_same_v<value_type, double>) {
       return source.is_f64() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else if constexpr (std::is_same_v<value_type, core::string_name>) {
+    } else if constexpr (std::is_same_v<value_type, base::string_name>) {
       return source.is_string_name() ? argument_match_rank::exact : argument_match_rank::conversion;
     } else if constexpr (std::is_same_v<value_type, core::string>) {
       return source.is_string() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else if constexpr (std::is_same_v<value_type, meta::object*>) {
-      return source.is_object() ? argument_match_rank::exact : argument_match_rank::conversion;
     } else {
       return argument_match_rank::conversion;
     }
@@ -113,11 +111,7 @@ template <typename Return, typename Result>
   } else {
     using value_type = method_value_type<Return>;
     if constexpr (value_conversion_supported_v<value_type>) {
-      if constexpr (std::is_same_v<value_type, meta::object*>) {
-        return invoke_value_result::from_value(meta::value::from_object(result));
-      } else {
-        return invoke_value_result::from_value(meta::value{std::forward<Result>(result)});
-      }
+      return invoke_value_result::from_value(meta::value{std::forward<Result>(result)});
     } else if constexpr (std::is_copy_constructible_v<value_type>) {
       return invoke_value_result::from_value(meta::value::from_any(any::from(result)));
     } else if constexpr (std::is_move_constructible_v<value_type>) {

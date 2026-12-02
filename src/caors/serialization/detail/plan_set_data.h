@@ -6,8 +6,10 @@
 
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
+#include "caors/meta/cap/enumeration/contract.h"
 #include "caors/meta/cap/identity_reference/contract.h"
 #include "caors/meta/cap/optional/contract.h"
+#include "caors/meta/cap/owned_object.h"
 #include "caors/meta/cap/representation.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
@@ -26,7 +28,7 @@ struct plan_field {
   bool constructor_argument = false;
 };
 
-using scalar_reader = result<core::value, plan_error> (*)(const meta::any_ref&,
+using scalar_reader = result<core::value, plan_error> (*)(const meta::scalar_ops*, const meta::any_ref&,
                                                           const execution_options&);
 
 enum class plan_nullability { unknown, never_null, may_be_null };
@@ -36,8 +38,17 @@ struct plan_alternative {
   std::size_t child;
 };
 
+struct plan_owned_candidate {
+  base::guid tag;
+  std::size_t child;
+  const meta::cap::detail::owned_candidate* factory;
+};
+
 struct plan_node {
+  const meta::cap::owned_object_ops* owner = nullptr;
+  base::vector<plan_owned_candidate> candidates;
   meta::cap::representation_facade representation;
+  const meta::cap::capability_binding<meta::cap::enumeration>* enumeration = nullptr;
   const meta::cap::capability_binding<meta::cap::identity_reference>* reference = nullptr;
   const meta::cap::variant_ops* variant = nullptr;
   base::vector<plan_alternative> alternatives;
@@ -46,6 +57,7 @@ struct plan_node {
   meta::type native;
   base::guid guid{};
   scalar_reader scalar = nullptr;
+  const meta::scalar_ops* scalar_ops = nullptr;
   const meta::sequence_ops* sequence = nullptr;
   const meta::cap::sequence_identity_ops* sequence_identity = nullptr;
   std::size_t element_node = 0;
@@ -53,7 +65,7 @@ struct plan_node {
   std::size_t key_node = 0;
   std::optional<std::size_t> mapped_node;
   bool complete_value() const noexcept {
-    return scalar || sequence || keyed || optional || variant || reference || representation;
+    return owner || scalar || enumeration || sequence || keyed || optional || variant || reference || representation;
   }
   base::vector<plan_field> fields{};
   const meta::native_construction* construction{};

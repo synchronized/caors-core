@@ -5,9 +5,9 @@
 #define CAORS_META_VALUE_FWD_H_
 
 #include "caors/base/memory_resource.h"
-#include "caors/core/string_name.h"
+#include "caors/base/string_name.h"
 #include "caors/meta/type.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 
 #include <cstddef>
 #include <iterator>

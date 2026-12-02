@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_VALUE_VALUE_H_
-#define CAORS_CORE_VALUE_VALUE_H_
+#pragma once
 
 #include "caors/base/containers.h"
 #include "caors/base/guid.h"
@@ -169,4 +168,3 @@ struct tagged_value {
 };
 
 } // namespace caors::core
-#endif

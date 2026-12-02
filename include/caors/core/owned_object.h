@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_OWNED_OBJECT_H_
-#define CAORS_CORE_OWNED_OBJECT_H_
+#pragma once
 
 #include "caors/base/heap.h"
+#include "caors/base/type_id.h"
 
 #include <concepts>
 #include <memory>
@@ -14,6 +14,7 @@
 namespace caors::core {
 
 namespace detail {
+struct owned_object_access;
 template <typename View, typename Actual, typename... Args>
 concept owned_object_constructible =
     std::is_object_v<View> && !std::is_array_v<Actual> &&
@@ -49,24 +50,43 @@ public:
   }
 
 private:
+  friend struct detail::owned_object_access;
   template <typename View, typename Actual, typename... Args>
     requires detail::owned_object_constructible<View, Actual, Args...>
   friend owned_object<View> make_owned_as(Args&&... args);
 
   using destroy_fn = void (*)(void*) noexcept;
-  owned_object(void* address, T* view, destroy_fn destroy) noexcept
-      : object_(address, destroy), view_(view) {}
+  owned_object(void* address, T* view, base::type_id actual, destroy_fn destroy) noexcept
+      : object_(address, destroy), view_(view), actual_(actual) {}
 
   std::unique_ptr<void, destroy_fn> object_{nullptr, nullptr};
   T* view_ = nullptr;
+  base::type_id actual_{};
 };
+
+namespace detail {
+// 反射必须把完整对象地址与实际类型一同使用，不得从调整后的基类指针推测地址。
+struct owned_object_access {
+  template <typename T> static base::type_id dynamic_id(const owned_object<T>& owner) noexcept {
+    return owner ? owner.actual_ : base::type_id{};
+  }
+  template <typename T> static const void* address(const owned_object<T>& owner) noexcept {
+    return owner.object_.get();
+  }
+  template <typename T>
+    requires(!std::is_const_v<T>)
+  static void* address(owned_object<T>& owner) noexcept {
+    return owner.object_.get();
+  }
+};
+} // namespace detail
 
 /** @brief 在固定堆原位构造 Actual 并提供 View 视图。构造失败时归还存储。 */
 template <typename View, typename Actual, typename... Args>
   requires detail::owned_object_constructible<View, Actual, Args...>
 [[nodiscard]] owned_object<View> make_owned_as(Args&&... args) {
   auto* object = base::create<Actual>({}, std::forward<Args>(args)...);
-  return {object, static_cast<View*>(object),
+  return {object, static_cast<View*>(object), runtime_type_of<Actual>(),
           [](void* address) noexcept { base::destroy(static_cast<Actual*>(address)); }};
 }
 
@@ -78,5 +98,3 @@ template <typename T, typename... Args>
 }
 
 } // namespace caors::core
-
-#endif

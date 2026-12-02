@@ -31,7 +31,7 @@ struct capability_model<sequence, Traits> {
   }
 
   [[nodiscard]] static meta::type get_value_type() noexcept {
-    return meta::detail::make_type_view(meta::detail::static_type_id<element_type>(),
+    return meta::detail::make_type_view(runtime_type_of<element_type>(),
                                         meta::detail::static_type_record_ptr_of<element_type>());
   }
 

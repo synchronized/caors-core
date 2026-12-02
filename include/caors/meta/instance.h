@@ -90,10 +90,6 @@ public:
       return set(name, source);
     } else if constexpr (std::is_null_pointer_v<value_type>) {
       return set(name, meta::value::null());
-    } else if constexpr (std::is_pointer_v<value_type> &&
-                         std::is_base_of_v<meta::object, std::remove_pointer_t<value_type>> &&
-                         !std::is_const_v<std::remove_pointer_t<value_type>>) {
-      return set(name, meta::value::from_object(source));
     } else if constexpr (std::is_constructible_v<meta::value, const T&>) {
       return set(name, meta::value{source});
     } else {

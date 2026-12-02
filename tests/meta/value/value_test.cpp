@@ -3,16 +3,9 @@
 
 #include "meta_value_test_common.h"
 
-#include "caors/meta/object.h"
-
 using namespace caors::tests::meta_value;
 
 namespace {
-
-class runtime_value_object : public caors::meta::object_base<runtime_value_object> {
-public:
-  static constexpr std::string_view object_type_name = "caors.test.meta.runtime_value_object";
-};
 
 struct runtime_value_actor {
   int hp = 10;
@@ -71,16 +64,13 @@ TEST_CASE("meta value - stores scalar and text fast path values", "[meta]") {
   CHECK(*text.try_as_string_view() == "runtime text");
 }
 
-TEST_CASE("meta value - stores object pointer separately from C++ any", "[meta]") {
-  runtime_value_object object;
-
-  caors::meta::value stored = caors::meta::value::from_object(&object);
-  CHECK(stored.kind() == caors::meta::value_kind::object);
-  CHECK(stored.as_object() == &object);
-
-  const caors::meta::any_ref ref = stored.to_ref();
+TEST_CASE("原生对象借用保留地址及 const 权限", "[meta]") {
+  const runtime_value_actor actor{};
+  auto stored = caors::meta::value::from_ref(actor);
+  auto ref = stored.as_ref();
   REQUIRE(ref);
-  CHECK(ref.try_get<caors::meta::object>() != nullptr);
+  CHECK(ref.try_get<runtime_value_actor>() == &actor);
+  CHECK_FALSE(ref.mutable_data());
 }
 
 TEST_CASE("meta value - can wrap any_ref and any fallback values", "[meta]") {

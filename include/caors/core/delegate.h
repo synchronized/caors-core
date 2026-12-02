@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_DELEGATE_H_
-#define CAORS_CORE_DELEGATE_H_
+#pragma once
 
 #include <cassert>
 #include <functional>
@@ -141,5 +140,3 @@ private:
 };
 
 } // namespace caors::core
-
-#endif

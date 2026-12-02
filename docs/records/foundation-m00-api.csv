@@ -1,16 +1,16 @@
 基线声明位置,声明种类,限定名,Clang 类型,去向,迁移条件,引用源文件数,引用示例,引用仓内头数,头内引用示例
-include/caors/adapters/small_vector_traits.h:18,ClassTemplatePartialSpecialization,caors::traits::sequence_traits,"caors::traits::sequence_traits<core::small_vector<T, InlineCapacity>>",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:18,ClassTemplatePartialSpecialization,caors::traits::sequence_traits,"caors::traits::sequence_traits<base::small_vector<T, InlineCapacity>>",REFACTOR,集合协议,0,,0,
 include/caors/adapters/small_vector_traits.h:19,VarDecl,caors::traits::sequence_traits::is_sequence,const bool,REFACTOR,集合协议,0,,0,
 include/caors/adapters/small_vector_traits.h:20,VarDecl,caors::traits::sequence_traits::inline_capacity,const std::size_t,REFACTOR,集合协议,0,,0,
 include/caors/adapters/small_vector_traits.h:21,TypeAliasDecl,caors::traits::sequence_traits::element_type,element_type,REFACTOR,集合协议,0,,1,include/caors/adapters/small_vector_traits.h:32
 include/caors/adapters/small_vector_traits.h:23,CXXMethod,caors::traits::sequence_traits::type_name_prefix,std::string_view () noexcept,REFACTOR,集合协议,0,,0,
-include/caors/adapters/small_vector_traits.h:28,CXXMethod,caors::traits::sequence_traits::size,"std::size_t (const core::small_vector<T, InlineCapacity> &) noexcept",REFACTOR,集合协议,0,,0,
-include/caors/adapters/small_vector_traits.h:33,CXXMethod,caors::traits::sequence_traits::element,"const element_type *(const core::small_vector<T, InlineCapacity> &, std::size_t) noexcept",REFACTOR,集合协议,0,,0,
-include/caors/adapters/small_vector_traits.h:37,CXXMethod,caors::traits::sequence_traits::mutable_element,"element_type *(core::small_vector<T, InlineCapacity> &, std::size_t) noexcept",REFACTOR,集合协议,0,,0,
-include/caors/adapters/small_vector_traits.h:42,CXXMethod,caors::traits::sequence_traits::clear,"void (core::small_vector<T, InlineCapacity> &) noexcept",REFACTOR,集合协议,0,,0,
-include/caors/adapters/small_vector_traits.h:44,CXXMethod,caors::traits::sequence_traits::resize,"bool (core::small_vector<T, InlineCapacity> &, std::size_t)",REFACTOR,集合协议,0,,0,
-include/caors/adapters/small_vector_traits.h:54,CXXMethod,caors::traits::sequence_traits::resize,"bool (core::small_vector<T, InlineCapacity> &, std::size_t, memory::memory_resource *)",REFACTOR,集合协议,0,,0,
-include/caors/adapters/small_vector_traits.h:59,CXXMethod,caors::traits::sequence_traits::append,"bool (core::small_vector<T, InlineCapacity> &, const element_type &)",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:28,CXXMethod,caors::traits::sequence_traits::size,"std::size_t (const base::small_vector<T, InlineCapacity> &) noexcept",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:33,CXXMethod,caors::traits::sequence_traits::element,"const element_type *(const base::small_vector<T, InlineCapacity> &, std::size_t) noexcept",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:37,CXXMethod,caors::traits::sequence_traits::mutable_element,"element_type *(base::small_vector<T, InlineCapacity> &, std::size_t) noexcept",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:42,CXXMethod,caors::traits::sequence_traits::clear,"void (base::small_vector<T, InlineCapacity> &) noexcept",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:44,CXXMethod,caors::traits::sequence_traits::resize,"bool (base::small_vector<T, InlineCapacity> &, std::size_t)",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:54,CXXMethod,caors::traits::sequence_traits::resize,"bool (base::small_vector<T, InlineCapacity> &, std::size_t, memory::memory_resource *)",REFACTOR,集合协议,0,,0,
+include/caors/adapters/small_vector_traits.h:59,CXXMethod,caors::traits::sequence_traits::append,"bool (base::small_vector<T, InlineCapacity> &, const element_type &)",REFACTOR,集合协议,0,,0,
 include/caors/adapters/stl_associative_traits.h:19,ClassTemplatePartialSpecialization,caors::traits::associative_traits,"caors::traits::associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>",REFACTOR,集合协议,0,,0,
 include/caors/adapters/stl_associative_traits.h:20,VarDecl,caors::traits::associative_traits::is_associative,const bool,REFACTOR,集合协议,0,,0,
 include/caors/adapters/stl_associative_traits.h:21,TypeAliasDecl,caors::traits::associative_traits::key_type,key_type,REFACTOR,集合协议,0,,1,include/caors/adapters/stl_associative_traits.h:37
@@ -269,84 +269,84 @@ include/caors/core/locator.h:40,CXXMethod,caors::core::locator::set,service_type
 include/caors/core/locator.h:51,CXXMethod,caors::core::locator::reset,service_type *() noexcept,REMOVE,隐式服务,4,tests/core/locator/default_test.cpp:9,0,
 include/caors/core/locator.h:60,FunctionTemplate,caors::core::locator::with,"decltype(auto) (service_type *, Callback &&)",REMOVE,隐式服务,2,tests/core/locator/nested_scope_test.cpp:14,0,
 include/caors/core/locator.h:90,TypeAliasTemplateDecl,caors::locator,,REMOVE,隐式服务,1,tests/core/locator/scope_test.cpp:17,0,
-include/caors/core/small_vector.h:32,ClassTemplate,caors::core::small_vector,,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:108,3,include/caors/adapters/small_vector_traits.h:18 | include/caors/core/containers.h:48
-include/caors/core/small_vector.h:34,TypeAliasDecl,caors::core::small_vector::value_type,value_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:38
-include/caors/core/small_vector.h:35,TypeAliasDecl,caors::core::small_vector::allocator_type,allocator_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:47
-include/caors/core/small_vector.h:36,TypeAliasDecl,caors::core::small_vector::size_type,size_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:50
-include/caors/core/small_vector.h:37,TypeAliasDecl,caors::core::small_vector::difference_type,difference_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:50
-include/caors/core/small_vector.h:38,TypeAliasDecl,caors::core::small_vector::reference,reference,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:255
-include/caors/core/small_vector.h:39,TypeAliasDecl,caors::core::small_vector::const_reference,const_reference,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:257
-include/caors/core/small_vector.h:40,TypeAliasDecl,caors::core::small_vector::pointer,pointer,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:42
-include/caors/core/small_vector.h:41,TypeAliasDecl,caors::core::small_vector::const_pointer,const_pointer,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:43
-include/caors/core/small_vector.h:42,TypeAliasDecl,caors::core::small_vector::iterator,iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:44
-include/caors/core/small_vector.h:43,TypeAliasDecl,caors::core::small_vector::const_iterator,const_iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:45
-include/caors/core/small_vector.h:44,TypeAliasDecl,caors::core::small_vector::reverse_iterator,reverse_iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:234
-include/caors/core/small_vector.h:45,TypeAliasDecl,caors::core::small_vector::const_reverse_iterator,const_reverse_iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:236
-include/caors/core/small_vector.h:54,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>",void () noexcept,REFACTOR,容器资源传播,3,benchmarks/core/small_vector_bench.cpp:74 | tests/core/containers/small_vector_test.cpp:132,0,
-include/caors/core/small_vector.h:60,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>",void (memory::memory_resource *) noexcept,REFACTOR,容器资源传播,3,benchmarks/core/small_vector_bench.cpp:41 | tests/core/containers/small_vector_test.cpp:118,0,
-include/caors/core/small_vector.h:64,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>",void (const allocator_type &) noexcept,REFACTOR,容器资源传播,0,,0,
-include/caors/core/small_vector.h:68,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (std::initializer_list<value_type>, memory::memory_resource *)",REFACTOR,容器资源传播,2,tests/core/containers/small_vector_test.cpp:420,0,
-include/caors/core/small_vector.h:74,FunctionTemplate,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (Iterator, Sentinel, memory::memory_resource *)",REFACTOR,容器资源传播,0,,0,
-include/caors/core/small_vector.h:91,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (const small_vector<T, InlineCapacity> &)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:325,0,
-include/caors/core/small_vector.h:98,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (const small_vector<T, InlineCapacity> &, memory::memory_resource *)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:326,0,
-include/caors/core/small_vector.h:113,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (const small_vector<T, InlineCapacity> &, const allocator_type &)",REFACTOR,容器资源传播,0,,0,
-include/caors/core/small_vector.h:117,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (small_vector<T, InlineCapacity> &&)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:345,0,
-include/caors/core/small_vector.h:135,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (small_vector<T, InlineCapacity> &&, memory::memory_resource *)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:362,0,
-include/caors/core/small_vector.h:149,CXXConstructor,"caors::core::small_vector::small_vector<T, InlineCapacity>","void (small_vector<T, InlineCapacity> &&, const allocator_type &)",REFACTOR,容器资源传播,0,,0,
-include/caors/core/small_vector.h:153,CXXMethod,caors::core::small_vector::operator=,"small_vector<T, InlineCapacity> &(const small_vector<T, InlineCapacity> &)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:381,0,
-include/caors/core/small_vector.h:169,CXXMethod,caors::core::small_vector::operator=,"small_vector<T, InlineCapacity> &(small_vector<T, InlineCapacity> &&)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:386,0,
-include/caors/core/small_vector.h:181,CXXDestructor,"caors::core::small_vector::~small_vector<T, InlineCapacity>",void (),REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:189,CXXMethod,caors::core::small_vector::resource,memory::memory_resource *() const noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:126,0,
-include/caors/core/small_vector.h:192,CXXMethod,caors::core::small_vector::get_allocator,allocator_type () const noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:127,0,
-include/caors/core/small_vector.h:195,CXXMethod,caors::core::small_vector::inline_capacity,size_type () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:113,0,
-include/caors/core/small_vector.h:198,CXXMethod,caors::core::small_vector::size,size_type () const noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:121,0,
-include/caors/core/small_vector.h:201,CXXMethod,caors::core::small_vector::capacity,size_type () const noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:122,0,
-include/caors/core/small_vector.h:204,CXXMethod,caors::core::small_vector::empty,bool () const noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:120,1,include/caors/core/small_vector.h:159
-include/caors/core/small_vector.h:207,CXXMethod,caors::core::small_vector::max_size,size_type () noexcept,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:159
-include/caors/core/small_vector.h:214,CXXMethod,caors::core::small_vector::uses_inline_storage,bool () const noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:125,1,include/caors/core/small_vector.h:183
-include/caors/core/small_vector.h:217,CXXMethod,caors::core::small_vector::data,pointer () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:124,0,
-include/caors/core/small_vector.h:219,CXXMethod,caors::core::small_vector::data,const_pointer () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:222,CXXMethod,caors::core::small_vector::begin,iterator () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:123,0,
-include/caors/core/small_vector.h:224,CXXMethod,caors::core::small_vector::begin,const_iterator () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:226,CXXMethod,caors::core::small_vector::cbegin,const_iterator () const noexcept,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:251
-include/caors/core/small_vector.h:228,CXXMethod,caors::core::small_vector::end,iterator () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:123,0,
-include/caors/core/small_vector.h:230,CXXMethod,caors::core::small_vector::end,const_iterator () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:232,CXXMethod,caors::core::small_vector::cend,const_iterator () const noexcept,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:241
-include/caors/core/small_vector.h:234,CXXMethod,caors::core::small_vector::rbegin,reverse_iterator () noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:236,CXXMethod,caors::core::small_vector::rbegin,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:240,CXXMethod,caors::core::small_vector::crbegin,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:244,CXXMethod,caors::core::small_vector::rend,reverse_iterator () noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:246,CXXMethod,caors::core::small_vector::rend,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:250,CXXMethod,caors::core::small_vector::crend,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:255,CXXMethod,caors::core::small_vector::operator[],reference (size_type) noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:204,0,
-include/caors/core/small_vector.h:257,CXXMethod,caors::core::small_vector::operator[],const_reference (size_type) const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:260,CXXMethod,caors::core::small_vector::at,reference (size_type),REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:265,CXXMethod,caors::core::small_vector::at,const_reference (size_type) const,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:518,0,
-include/caors/core/small_vector.h:271,CXXMethod,caors::core::small_vector::front,reference () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:186,0,
-include/caors/core/small_vector.h:273,CXXMethod,caors::core::small_vector::front,const_reference () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:275,CXXMethod,caors::core::small_vector::back,reference () noexcept,REFACTOR,内联容器,1,tests/meta/sequence/sequence_test.cpp:28,0,
-include/caors/core/small_vector.h:277,CXXMethod,caors::core::small_vector::back,const_reference () const noexcept,REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:284,CXXMethod,caors::core::small_vector::reserve,void (size_type),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:201,1,include/caors/core/small_vector.h:160
-include/caors/core/small_vector.h:297,CXXMethod,caors::core::small_vector::shrink_to_fit,void (),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:406,0,
-include/caors/core/small_vector.h:314,FunctionTemplate,caors::core::small_vector::emplace_back,reference (Args &&...),REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:155,0,
-include/caors/core/small_vector.h:331,CXXMethod,caors::core::small_vector::push_back,void (const value_type &),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:255,0,
-include/caors/core/small_vector.h:334,CXXMethod,caors::core::small_vector::push_back,void (value_type &&),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:154,0,
-include/caors/core/small_vector.h:337,CXXMethod,caors::core::small_vector::pop_back,void () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:223,0,
-include/caors/core/small_vector.h:343,CXXMethod,caors::core::small_vector::clear,void () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:234,1,include/caors/core/small_vector.h:736
-include/caors/core/small_vector.h:352,CXXMethod,caors::core::small_vector::resize,void (size_type),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:219,0,
-include/caors/core/small_vector.h:376,CXXMethod,caors::core::small_vector::resize,"void (size_type, const value_type &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:227,0,
-include/caors/core/small_vector.h:397,CXXMethod,caors::core::small_vector::assign,"void (size_type, const value_type &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:479,0,
-include/caors/core/small_vector.h:405,FunctionTemplate,caors::core::small_vector::assign,"void (Iterator, Sentinel)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:476,0,
-include/caors/core/small_vector.h:411,CXXMethod,caors::core::small_vector::assign,void (std::initializer_list<value_type>),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:481,0,
-include/caors/core/small_vector.h:414,FunctionTemplate,caors::core::small_vector::emplace,"iterator (const_iterator, Args &&...)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:463,0,
-include/caors/core/small_vector.h:422,CXXMethod,caors::core::small_vector::insert,"iterator (const_iterator, const value_type &)",REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:427,CXXMethod,caors::core::small_vector::insert,"iterator (const_iterator, value_type &&)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:431,0,
-include/caors/core/small_vector.h:432,CXXMethod,caors::core::small_vector::insert,"iterator (const_iterator, size_type, const value_type &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:433,0,
-include/caors/core/small_vector.h:441,FunctionTemplate,caors::core::small_vector::insert,"iterator (const_iterator, Iterator, Sentinel)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:436,0,
-include/caors/core/small_vector.h:448,CXXMethod,caors::core::small_vector::insert,"iterator (const_iterator, std::initializer_list<value_type>)",REFACTOR,内联容器,0,,0,
-include/caors/core/small_vector.h:453,CXXMethod,caors::core::small_vector::erase,iterator (const_iterator),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:449,0,
-include/caors/core/small_vector.h:456,CXXMethod,caors::core::small_vector::erase,"iterator (const_iterator, const_iterator)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:452,0,
-include/caors/core/small_vector.h:476,CXXMethod,caors::core::small_vector::swap,"void (small_vector<T, InlineCapacity> &)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:499,1,include/caors/core/small_vector.h:485
+include/caors/core/small_vector.h:32,ClassTemplate,caors::base::small_vector,,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:108,3,include/caors/adapters/small_vector_traits.h:18 | include/caors/core/containers.h:48
+include/caors/core/small_vector.h:34,TypeAliasDecl,caors::base::small_vector::value_type,value_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:38
+include/caors/core/small_vector.h:35,TypeAliasDecl,caors::base::small_vector::allocator_type,allocator_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:47
+include/caors/core/small_vector.h:36,TypeAliasDecl,caors::base::small_vector::size_type,size_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:50
+include/caors/core/small_vector.h:37,TypeAliasDecl,caors::base::small_vector::difference_type,difference_type,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:50
+include/caors/core/small_vector.h:38,TypeAliasDecl,caors::base::small_vector::reference,reference,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:255
+include/caors/core/small_vector.h:39,TypeAliasDecl,caors::base::small_vector::const_reference,const_reference,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:257
+include/caors/core/small_vector.h:40,TypeAliasDecl,caors::base::small_vector::pointer,pointer,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:42
+include/caors/core/small_vector.h:41,TypeAliasDecl,caors::base::small_vector::const_pointer,const_pointer,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:43
+include/caors/core/small_vector.h:42,TypeAliasDecl,caors::base::small_vector::iterator,iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:44
+include/caors/core/small_vector.h:43,TypeAliasDecl,caors::base::small_vector::const_iterator,const_iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:45
+include/caors/core/small_vector.h:44,TypeAliasDecl,caors::base::small_vector::reverse_iterator,reverse_iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:234
+include/caors/core/small_vector.h:45,TypeAliasDecl,caors::base::small_vector::const_reverse_iterator,const_reverse_iterator,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:236
+include/caors/core/small_vector.h:54,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>",void () noexcept,REFACTOR,容器资源传播,3,benchmarks/core/small_vector_bench.cpp:74 | tests/core/containers/small_vector_test.cpp:132,0,
+include/caors/core/small_vector.h:60,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>",void (memory::memory_resource *) noexcept,REFACTOR,容器资源传播,3,benchmarks/core/small_vector_bench.cpp:41 | tests/core/containers/small_vector_test.cpp:118,0,
+include/caors/core/small_vector.h:64,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>",void (const allocator_type &) noexcept,REFACTOR,容器资源传播,0,,0,
+include/caors/core/small_vector.h:68,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (std::initializer_list<value_type>, memory::memory_resource *)",REFACTOR,容器资源传播,2,tests/core/containers/small_vector_test.cpp:420,0,
+include/caors/core/small_vector.h:74,FunctionTemplate,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (Iterator, Sentinel, memory::memory_resource *)",REFACTOR,容器资源传播,0,,0,
+include/caors/core/small_vector.h:91,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (const small_vector<T, InlineCapacity> &)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:325,0,
+include/caors/core/small_vector.h:98,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (const small_vector<T, InlineCapacity> &, memory::memory_resource *)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:326,0,
+include/caors/core/small_vector.h:113,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (const small_vector<T, InlineCapacity> &, const allocator_type &)",REFACTOR,容器资源传播,0,,0,
+include/caors/core/small_vector.h:117,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (small_vector<T, InlineCapacity> &&)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:345,0,
+include/caors/core/small_vector.h:135,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (small_vector<T, InlineCapacity> &&, memory::memory_resource *)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:362,0,
+include/caors/core/small_vector.h:149,CXXConstructor,"caors::base::small_vector::small_vector<T, InlineCapacity>","void (small_vector<T, InlineCapacity> &&, const allocator_type &)",REFACTOR,容器资源传播,0,,0,
+include/caors/core/small_vector.h:153,CXXMethod,caors::base::small_vector::operator=,"small_vector<T, InlineCapacity> &(const small_vector<T, InlineCapacity> &)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:381,0,
+include/caors/core/small_vector.h:169,CXXMethod,caors::base::small_vector::operator=,"small_vector<T, InlineCapacity> &(small_vector<T, InlineCapacity> &&)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:386,0,
+include/caors/core/small_vector.h:181,CXXDestructor,"caors::base::small_vector::~small_vector<T, InlineCapacity>",void (),REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:189,CXXMethod,caors::base::small_vector::resource,memory::memory_resource *() const noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:126,0,
+include/caors/core/small_vector.h:192,CXXMethod,caors::base::small_vector::get_allocator,allocator_type () const noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:127,0,
+include/caors/core/small_vector.h:195,CXXMethod,caors::base::small_vector::inline_capacity,size_type () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:113,0,
+include/caors/core/small_vector.h:198,CXXMethod,caors::base::small_vector::size,size_type () const noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:121,0,
+include/caors/core/small_vector.h:201,CXXMethod,caors::base::small_vector::capacity,size_type () const noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:122,0,
+include/caors/core/small_vector.h:204,CXXMethod,caors::base::small_vector::empty,bool () const noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:120,1,include/caors/core/small_vector.h:159
+include/caors/core/small_vector.h:207,CXXMethod,caors::base::small_vector::max_size,size_type () noexcept,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:159
+include/caors/core/small_vector.h:214,CXXMethod,caors::base::small_vector::uses_inline_storage,bool () const noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:125,1,include/caors/core/small_vector.h:183
+include/caors/core/small_vector.h:217,CXXMethod,caors::base::small_vector::data,pointer () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:124,0,
+include/caors/core/small_vector.h:219,CXXMethod,caors::base::small_vector::data,const_pointer () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:222,CXXMethod,caors::base::small_vector::begin,iterator () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:123,0,
+include/caors/core/small_vector.h:224,CXXMethod,caors::base::small_vector::begin,const_iterator () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:226,CXXMethod,caors::base::small_vector::cbegin,const_iterator () const noexcept,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:251
+include/caors/core/small_vector.h:228,CXXMethod,caors::base::small_vector::end,iterator () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:123,0,
+include/caors/core/small_vector.h:230,CXXMethod,caors::base::small_vector::end,const_iterator () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:232,CXXMethod,caors::base::small_vector::cend,const_iterator () const noexcept,REFACTOR,内联容器,0,,1,include/caors/core/small_vector.h:241
+include/caors/core/small_vector.h:234,CXXMethod,caors::base::small_vector::rbegin,reverse_iterator () noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:236,CXXMethod,caors::base::small_vector::rbegin,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:240,CXXMethod,caors::base::small_vector::crbegin,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:244,CXXMethod,caors::base::small_vector::rend,reverse_iterator () noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:246,CXXMethod,caors::base::small_vector::rend,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:250,CXXMethod,caors::base::small_vector::crend,const_reverse_iterator () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:255,CXXMethod,caors::base::small_vector::operator[],reference (size_type) noexcept,REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:204,0,
+include/caors/core/small_vector.h:257,CXXMethod,caors::base::small_vector::operator[],const_reference (size_type) const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:260,CXXMethod,caors::base::small_vector::at,reference (size_type),REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:265,CXXMethod,caors::base::small_vector::at,const_reference (size_type) const,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:518,0,
+include/caors/core/small_vector.h:271,CXXMethod,caors::base::small_vector::front,reference () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:186,0,
+include/caors/core/small_vector.h:273,CXXMethod,caors::base::small_vector::front,const_reference () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:275,CXXMethod,caors::base::small_vector::back,reference () noexcept,REFACTOR,内联容器,1,tests/meta/sequence/sequence_test.cpp:28,0,
+include/caors/core/small_vector.h:277,CXXMethod,caors::base::small_vector::back,const_reference () const noexcept,REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:284,CXXMethod,caors::base::small_vector::reserve,void (size_type),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:201,1,include/caors/core/small_vector.h:160
+include/caors/core/small_vector.h:297,CXXMethod,caors::base::small_vector::shrink_to_fit,void (),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:406,0,
+include/caors/core/small_vector.h:314,FunctionTemplate,caors::base::small_vector::emplace_back,reference (Args &&...),REFACTOR,内联容器,2,tests/core/containers/small_vector_test.cpp:155,0,
+include/caors/core/small_vector.h:331,CXXMethod,caors::base::small_vector::push_back,void (const value_type &),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:255,0,
+include/caors/core/small_vector.h:334,CXXMethod,caors::base::small_vector::push_back,void (value_type &&),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:154,0,
+include/caors/core/small_vector.h:337,CXXMethod,caors::base::small_vector::pop_back,void () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:223,0,
+include/caors/core/small_vector.h:343,CXXMethod,caors::base::small_vector::clear,void () noexcept,REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:234,1,include/caors/core/small_vector.h:736
+include/caors/core/small_vector.h:352,CXXMethod,caors::base::small_vector::resize,void (size_type),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:219,0,
+include/caors/core/small_vector.h:376,CXXMethod,caors::base::small_vector::resize,"void (size_type, const value_type &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:227,0,
+include/caors/core/small_vector.h:397,CXXMethod,caors::base::small_vector::assign,"void (size_type, const value_type &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:479,0,
+include/caors/core/small_vector.h:405,FunctionTemplate,caors::base::small_vector::assign,"void (Iterator, Sentinel)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:476,0,
+include/caors/core/small_vector.h:411,CXXMethod,caors::base::small_vector::assign,void (std::initializer_list<value_type>),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:481,0,
+include/caors/core/small_vector.h:414,FunctionTemplate,caors::base::small_vector::emplace,"iterator (const_iterator, Args &&...)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:463,0,
+include/caors/core/small_vector.h:422,CXXMethod,caors::base::small_vector::insert,"iterator (const_iterator, const value_type &)",REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:427,CXXMethod,caors::base::small_vector::insert,"iterator (const_iterator, value_type &&)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:431,0,
+include/caors/core/small_vector.h:432,CXXMethod,caors::base::small_vector::insert,"iterator (const_iterator, size_type, const value_type &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:433,0,
+include/caors/core/small_vector.h:441,FunctionTemplate,caors::base::small_vector::insert,"iterator (const_iterator, Iterator, Sentinel)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:436,0,
+include/caors/core/small_vector.h:448,CXXMethod,caors::base::small_vector::insert,"iterator (const_iterator, std::initializer_list<value_type>)",REFACTOR,内联容器,0,,0,
+include/caors/core/small_vector.h:453,CXXMethod,caors::base::small_vector::erase,iterator (const_iterator),REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:449,0,
+include/caors/core/small_vector.h:456,CXXMethod,caors::base::small_vector::erase,"iterator (const_iterator, const_iterator)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:452,0,
+include/caors/core/small_vector.h:476,CXXMethod,caors::base::small_vector::swap,"void (small_vector<T, InlineCapacity> &)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:499,1,include/caors/core/small_vector.h:485
 include/caors/core/small_vector.h:485,FunctionDecl,caors::core::swap,"void (small_vector<T, InlineCapacity> &, small_vector<T, InlineCapacity> &)",REFACTOR,容器资源传播,1,tests/core/containers/small_vector_test.cpp:493,0,
 include/caors/core/small_vector.h:488,FunctionDecl,caors::core::operator==,"bool (const small_vector<T, InlineCapacity> &, const small_vector<T, InlineCapacity> &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:511,0,
 include/caors/core/small_vector.h:495,FunctionDecl,caors::core::operator<=>,"auto (const small_vector<T, InlineCapacity> &, const small_vector<T, InlineCapacity> &)",REFACTOR,内联容器,1,tests/core/containers/small_vector_test.cpp:512,0,

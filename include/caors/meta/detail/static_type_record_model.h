@@ -4,10 +4,12 @@
 #ifndef CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 #define CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 
+#include "caors/meta/cap/enumeration/model.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/cap/map/model.h"
 #include "caors/meta/cap/map/traits.h"
 #include "caors/meta/cap/optional/model.h"
+#include "caors/meta/cap/owned_object/model.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/sequence_identity/model.h"
@@ -130,12 +132,12 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
           std::is_trivially_default_constructible_v<type>,
       },
   };
-  const auto& entries = intrinsic_entries<type, cap::sequence, cap::sequence_identity, cap::map,
-                                          cap::set, cap::optional, cap::variant>();
+  const auto& entries = intrinsic_entries<type, cap::scalar, cap::enumeration, cap::sequence, cap::sequence_identity, cap::map,
+                                          cap::set, cap::optional, cap::variant, cap::owned_object>();
   return type_record{
       static_type_id<type>(),
       static_type_name<type>(),
-      traits::declared_type_guid<type>(),
+      core::declared_type_guid<type>(),
       value,
       static_type_semantics<type>(),
       builtin_ops_of<type>(),

@@ -15,37 +15,37 @@ namespace caors::serialization::detail {
 
 namespace {
 
-[[nodiscard]] core::string_name default_polymorphic_type_field() {
-  return core::string_name{"$type"};
+[[nodiscard]] base::string_name default_polymorphic_type_field() {
+  return base::string_name{"$type"};
 }
 
-[[nodiscard]] core::string_name default_polymorphic_value_field() {
-  return core::string_name{"$value"};
+[[nodiscard]] base::string_name default_polymorphic_value_field() {
+  return base::string_name{"$value"};
 }
 
-[[nodiscard]] core::string_name default_polymorphic_type_name_field() {
-  return core::string_name{"$type_name"};
+[[nodiscard]] base::string_name default_polymorphic_type_name_field() {
+  return base::string_name{"$type_name"};
 }
 
 } // namespace
 
-core::string_name polymorphic_type_field(const serialization::context& context) {
+base::string_name polymorphic_type_field(const serialization::context& context) {
   return context.config.polymorphic.type_field ? context.config.polymorphic.type_field
                                                : default_polymorphic_type_field();
 }
 
-core::string_name polymorphic_value_field(const serialization::context& context) {
+base::string_name polymorphic_value_field(const serialization::context& context) {
   return context.config.polymorphic.value_field ? context.config.polymorphic.value_field
                                                 : default_polymorphic_value_field();
 }
 
-core::string_name polymorphic_type_name_field(const serialization::context& context) {
+base::string_name polymorphic_type_name_field(const serialization::context& context) {
   return context.config.polymorphic.type_name_field ? context.config.polymorphic.type_name_field
                                                     : default_polymorphic_type_name_field();
 }
 
 const meta::variant_member* find_variant_member(const variant& source,
-                                                core::string_name name) noexcept {
+                                                base::string_name name) noexcept {
   return source.is_object() ? source.find_member(name) : nullptr;
 }
 
@@ -122,7 +122,7 @@ result<meta::type> resolve_polymorphic_meta_type(const serialization::context& c
   return dynamic_type;
 }
 
-variant_result make_polymorphic_envelope(type_guid guid, core::string_name type_name,
+variant_result make_polymorphic_envelope(type_guid guid, base::string_name type_name,
                                          variant stored_value,
                                          const serialization::context& context) {
   if (!guid) {

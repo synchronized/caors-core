@@ -5,6 +5,8 @@
 #define CAORS_META_REGISTRY_BUILDER_H_
 
 #include "caors/base/result.h"
+#include "caors/core/owned_object.h"
+#include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
@@ -25,7 +27,7 @@ public:
     type_registration(const type_registration&) = delete;
     type_registration& operator=(const type_registration&) = delete;
 
-    /** @brief 绑定原生数据成员或 const 无参 getter，成员指针直接作用于实际对象。 */
+    /** @brief 绑定原生成员或 getter/setter。使用 property<nullptr, Setter> 登记只写属性。 */
     template <auto Member, auto Setter = nullptr, typename... M>
     type_registration& property(std::string_view name, M... annotations) {
       if (status_)
@@ -47,8 +49,13 @@ public:
             pending_.resource()};
       } else {
         using getter = decltype(Member);
-        static_assert(
-            std::same_as<typename detail::const_member_getter_traits<getter>::class_type, T>);
+        if constexpr (std::is_same_v<getter, std::nullptr_t>) {
+          static_assert(
+              std::same_as<typename detail::member_setter_traits<decltype(Setter)>::class_type, T>);
+        } else {
+          static_assert(
+              std::same_as<typename detail::const_member_getter_traits<getter>::class_type, T>);
+        }
         using model = detail::accessor_property_model<T, getter, decltype(Setter)>;
         property = detail::property_record{key,
                                            detail::make_property_wrapper_with_resource<model>(
@@ -67,6 +74,24 @@ public:
       return *this;
     }
 
+    /** @brief 授权此类型作为独占 Base 句柄的可创建候选，无需先登记反射父类。 */
+    template <typename Base>
+      requires core::detail::owned_object_constructible<Base, T>
+    type_registration& polymorphic_as() {
+      if (status_)
+        return *this;
+      using host = core::owned_object<Base>;
+      const auto key = capability_key_of<cap::detail::owned_candidate_key<host>>();
+      if (candidates_.find(key)) {
+        status_ = registration_errc::duplicate_component;
+      } else {
+        candidates_.entries.push_back({key, [](void* owner) {
+                                         *static_cast<host*>(owner) =
+                                             core::make_owned_as<Base, T>();
+                                       }});
+      }
+      return *this;
+    }
     /** @brief 为本代安装完整协议绑定，覆盖固有绑定。重复登记同一协议返回错误。 */
     template <typename C> type_registration& capability(cap::capability_binding<C> binding) {
       if (!status_) {
@@ -109,6 +134,14 @@ public:
       if (!registry_)
         return registration_errc::invalid_argument;
       auto* target = std::exchange(registry_, nullptr);
+      if (!candidates_.entries.empty()) {
+        using declarations = cap::detail::owned_candidate_declarations;
+        status_ = pending_.add_owned_capability(capability_key_of<declarations>(),
+                                                detail::make_owned_capability<declarations>(
+                                                    std::move(candidates_), pending_.resource()));
+        if (status_)
+          return status_;
+      }
       return target->commit_type(std::move(pending_), typeid(T));
     }
 
@@ -116,12 +149,14 @@ public:
     friend class registry_builder;
     type_registration(registry& target, base::guid guid, std::string_view name)
         : registry_(&target),
-          pending_(detail::static_type_id<T>(), string_name{name}, target.internal_resource()) {
+          pending_(runtime_type_of<T>(), string_name{name}, target.internal_resource()),
+          candidates_(pending_.resource()) {
       pending_.set_guid(type_guid{guid});
       status_ = pending_.set_static_data(detail::static_type_record_ptr_of<T>());
     }
     registry* registry_;
     detail::pending_type_record pending_;
+    cap::detail::owned_candidate_declarations candidates_;
     error status_;
   };
 

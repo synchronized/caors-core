@@ -5,7 +5,7 @@
 #define CAORS_PLATFORM_SHARED_LIBRARY_H_
 
 #include "caors/base/result.h"
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <cstdint>
 #include <filesystem>

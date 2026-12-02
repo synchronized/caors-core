@@ -89,16 +89,15 @@ error registry::publish_layer(registry_layer& layer) {
     return validation;
   }
 
-  draft.frozen = true;
-  layer.registry_->primary_layer_->freeze();
   core::vector<std::shared_ptr<detail::registry_layer_state>> layers{
       core::vector<std::shared_ptr<detail::registry_layer_state>>::allocator_type{
           state_resource_}};
   layers.reserve(current->layers().size() + 1);
   layers.push_back(layer.registry_->primary_layer_);
   layers.insert(layers.end(), current->layers().begin(), current->layers().end());
-  snapshot_.store(std::make_shared<detail::registry_snapshot>(std::move(layers)),
-                  std::memory_order_release);
+  auto replacement = std::make_shared<detail::registry_snapshot>(std::move(layers));
+  draft.freeze();
+  snapshot_.store(std::move(replacement), std::memory_order_release);
   layer.published_ = true;
   return {};
 }

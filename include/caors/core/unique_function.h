@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_UNIQUE_FUNCTION_H_
-#define CAORS_CORE_UNIQUE_FUNCTION_H_
+#pragma once
 
 #include "caors/base/assert.h"
 #include "caors/core/erased_storage.h"
@@ -108,5 +107,3 @@ private:
 };
 
 } // namespace caors::core
-
-#endif

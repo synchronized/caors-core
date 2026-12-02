@@ -56,9 +56,9 @@ template <typename T> struct raw_pointer_ops_model {
     }
 
     if constexpr (std::is_polymorphic_v<non_cv_value_type>) {
-      return type_id_of_cpp_type_info(typeid(*object));
+      return runtime_type_of_info(typeid(*object));
     } else {
-      return type_id_of_cpp_type<non_cv_value_type>();
+      return runtime_type_of<non_cv_value_type>();
     }
   }
 
@@ -149,9 +149,9 @@ template <typename Wrapper> struct wrapper_ops_model {
     }
 
     if constexpr (std::is_polymorphic_v<value_type>) {
-      return type_id_of_cpp_type_info(typeid(*object));
+      return runtime_type_of_info(typeid(*object));
     } else {
-      return type_id_of_cpp_type<value_type>();
+      return runtime_type_of<value_type>();
     }
   }
 

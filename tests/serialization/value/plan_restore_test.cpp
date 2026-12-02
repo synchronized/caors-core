@@ -60,6 +60,32 @@ meta::registry_ref game_types() {
   return types.build().value();
 }
 
+TEST_CASE("只写标量字段可恢复，采集计划在构建时报告字段", "[serialization]") {
+  struct sink {
+    int stored = 0;
+    void install(int n) { stored = n; }
+  };
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<sink>(point_id)
+                    .metadata(record{record_policy::all})
+                    .property<nullptr, &sink::install>("x")
+                    .commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<sink>();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::restore_into));
+  auto compiled = plans.build().value();
+  sink target;
+  REQUIRE(compiled.find(type).value().restore_into(meta::any_ref::from(type, &target),
+                                                   data(point_id, {{"x", core::value{4}}})));
+  CHECK(target.stored == 4);
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture));
+  auto capture = plans.build();
+  REQUIRE_FALSE(capture);
+  REQUIRE(capture.error().path.size() == 1);
+  CHECK(capture.error().path.front() == "x");
+}
+
 TEST_CASE("原生构造保留初值，部分 setter 恢复保留未提供的成员", "[serialization]") {
   auto types = game_types();
   const auto type = types.resolve<saved_player>();

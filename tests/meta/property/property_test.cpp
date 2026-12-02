@@ -217,7 +217,7 @@ TEST_CASE("meta - property view describes indirect wrapper traits", "[meta]") {
   CHECK_FALSE(custom_inline.nullable());
 }
 
-// 原测试文件：meta_property_property_view_describes_object_ptr_traits_test.cpp
+// 原测试文件：meta_property_property_view_describes_reference_traits_test.cpp
 
 #include "meta_property_test_support.h"
 
@@ -225,13 +225,13 @@ using namespace test_meta;
 
 TEST_CASE("meta - property view describes object ptr traits", "[meta]") {
   const caors::meta::type reflected = require_property_traits_owner_meta();
-  const caors::meta::property object_ptr = require_property(reflected, "object_ptr");
+  const caors::meta::property reference = require_property(reflected, "reference");
 
-  CHECK(object_ptr.kind() == caors::meta::type_kind::value);
-  CHECK(object_ptr.wrapper_semantics() == caors::meta::wrapper_semantics::none);
-  CHECK(object_ptr.get_value_type().id() ==
-        registered_type_id("caors.object_ptr<caors.test.meta.reflected_object_ptr_target>"));
-  CHECK_FALSE(object_ptr.nullable());
+  CHECK(reference.kind() == caors::meta::type_kind::value);
+  CHECK(reference.wrapper_semantics() == caors::meta::wrapper_semantics::none);
+  CHECK(reference.get_value_type().id() ==
+        registered_type_id("caors.test.meta.reference"));
+  CHECK_FALSE(reference.nullable());
 }
 
 // 原测试文件：meta_property_property_view_describes_sequence_traits_test.cpp
@@ -350,7 +350,7 @@ enum class property_conversion_state {
 };
 
 struct property_conversion_extended_actor {
-  caors::core::string_name label{};
+  caors::base::string_name label{};
   caors::guid guid{};
   caors::type_guid type{};
   property_conversion_state state = property_conversion_state::idle;
@@ -428,7 +428,7 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   CHECK(instance.value == 42);
 
   caors::meta::instance object = caors::meta::view(instance);
-  CHECK(object.set("enabled", caors::meta::value{caors::core::string_name{"true"}}, options));
+  CHECK(object.set("enabled", caors::meta::value{caors::base::string_name{"true"}}, options));
   CHECK(instance.enabled);
 
   CHECK(object.set("scale", caors::meta::value{caors::core::string{"3.5"}}, options));

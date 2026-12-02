@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BASE_CONTAINERS_H_
-#define CAORS_BASE_CONTAINERS_H_
+#pragma once
 
 #include "caors/base/string.h"
 
@@ -42,5 +41,3 @@ template <typename Key, typename Hash = std::hash<Key>, typename Equal = std::eq
 using unordered_set = std::unordered_set<Key, Hash, Equal, Alloc>;
 
 } // namespace caors::base
-
-#endif

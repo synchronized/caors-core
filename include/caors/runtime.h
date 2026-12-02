@@ -4,7 +4,7 @@
 #ifndef CAORS_RUNTIME_H_
 #define CAORS_RUNTIME_H_
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 #include "caors/meta/context.h"
 #include "caors/meta/registry.h"
 

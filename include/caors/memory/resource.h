@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_RESOURCE_H_
-#define CAORS_MEMORY_RESOURCE_H_
+#pragma once
 
 #include "caors/base/allocator.h"
 #include "caors/config.h"
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <cstddef>
 #include <memory>
@@ -185,5 +184,3 @@ using memory::allocate_block;
 using memory::try_allocate_block;
 
 } // namespace caors
-
-#endif

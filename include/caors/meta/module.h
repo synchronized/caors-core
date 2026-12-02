@@ -4,7 +4,7 @@
 #ifndef CAORS_META_MODULE_H_
 #define CAORS_META_MODULE_H_
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 #include "caors/meta/detail/callable_signature.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"

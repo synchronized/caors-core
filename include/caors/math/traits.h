@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_TRAITS_H_
-#define CAORS_MATH_TRAITS_H_
+#pragma once
 
 #include "caors/math/aabb.h"
 #include "caors/math/geometry.h"
@@ -283,5 +282,3 @@ template <typename T> struct frustum_traits<frustum_t<T>> {
 };
 
 } // namespace caors::math
-
-#endif

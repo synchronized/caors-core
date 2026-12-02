@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_MONOTONIC_H_
-#define CAORS_MEMORY_MONOTONIC_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -62,5 +61,3 @@ using memory::monotonic_resource;
 using memory::monotonic_resource_statistics;
 
 } // namespace caors
-
-#endif

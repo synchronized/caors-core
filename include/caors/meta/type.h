@@ -5,14 +5,14 @@
 #define CAORS_META_TYPE_H_
 
 #include "caors/base/memory_resource.h"
-#include "caors/core/string_name.h"
-#include "caors/export.h"
+#include "caors/base/string_name.h"
+#include "caors/base/export.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/capability.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/ops/scalar_ops.h"
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 #include "caors/meta/type_ops.h"
 #include "caors/meta/value_ops.h"
 
@@ -106,8 +106,7 @@ public:
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] type parent() const noexcept;
   [[nodiscard]] type_kind kind() const noexcept;
-  /** @brief 查询类型是否是已注册的 `meta::object` 类型或其派生类型。 */
-  [[nodiscard]] bool is_object() const noexcept;
+  /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
   [[nodiscard]] scalar_kind scalar() const noexcept;
   [[nodiscard]] bool is_scalar() const noexcept;
   [[nodiscard]] wrapper_semantics wrapper() const noexcept;
@@ -197,8 +196,10 @@ public:
         return &binding->ops;
       return static_cast<const ops_type*>(
           detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
+    } else if constexpr (std::is_same_v<ops_type, scalar_ops>) {
+      const auto* binding = detail::selected_binding<cap::scalar>(*this);
+      return binding ? &binding->ops : nullptr;
     } else if constexpr (std::is_same_v<ops_type, value_storage_ops> ||
-                         std::is_same_v<ops_type, scalar_ops> ||
                          std::is_same_v<ops_type, enum_ops> ||
                          std::is_same_v<ops_type, indirect_ops> ||
                          std::is_same_v<ops_type, set_ops> ||

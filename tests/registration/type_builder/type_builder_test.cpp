@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/error.h"
-#include "caors/object/base.h"
 #include "caors/registration.h"
 #include "caors/serialization/error.h"
 
@@ -13,7 +12,7 @@
 
 namespace {
 
-struct registration_actor final : caors::object {
+struct registration_actor final {
   int value = 0;
 
   void set_value(int next) { value = next; }
@@ -33,7 +32,7 @@ struct registration_frozen_validate_type {
 
 } // namespace
 
-TEST_CASE("registration - type builder registers meta serialization and object together",
+TEST_CASE("registration - type builder registers reflected fields and serialization together",
           "[registration]") {
   const caors::meta::type fallback = caors::meta::resolve<registration_actor>();
   REQUIRE(fallback);
@@ -55,7 +54,7 @@ TEST_CASE("registration - type builder registers meta serialization and object t
 
   const caors::meta::type meta_type = caors::meta::find<registration_actor>();
   REQUIRE(meta_type.registered());
-  CHECK(meta_type.name() == caors::core::string_name{"caors.test.registration.actor"});
+  CHECK(meta_type.name() == caors::base::string_name{"caors.test.registration.actor"});
   CHECK(meta_type.kind() == fallback.kind());
   const caors::meta::value_storage_ops* registered_value_ops =
       meta_type.get_raw_ops<caors::meta::value_storage_ops>();
@@ -73,7 +72,7 @@ TEST_CASE("registration - type builder registers meta serialization and object t
   REQUIRE(schema.field_count() == 1);
   const caors::serialization::field_schema* field = schema.field_at(0);
   REQUIRE(field != nullptr);
-  CHECK(field->field_name == caors::core::string_name{"value"});
+  CHECK(field->field_name == caors::base::string_name{"value"});
   CHECK(static_cast<bool>(meta_type.find_property(field->field_name)));
 }
 
@@ -119,7 +118,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
   REQUIRE(schema.field_count() == 1);
   const caors::serialization::field_schema* field = schema.field_at(0);
   REQUIRE(field != nullptr);
-  CHECK(field->field_name == caors::core::string_name{"first"});
+  CHECK(field->field_name == caors::base::string_name{"first"});
 }
 
 TEST_CASE("registration - type builder validate does not publish type", "[registration]") {

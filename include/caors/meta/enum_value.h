@@ -4,8 +4,8 @@
 #ifndef CAORS_META_ENUM_VALUE_H_
 #define CAORS_META_ENUM_VALUE_H_
 
-#include "caors/core/string_name.h"
-#include "caors/export.h"
+#include "caors/base/string_name.h"
+#include "caors/base/export.h"
 #include "caors/meta/metadata.h"
 
 #include <cstdint>

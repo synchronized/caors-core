@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_BYTE_BUFFER_H_
-#define CAORS_CORE_BYTE_BUFFER_H_
+#pragma once
 
 #include "caors/base/result.h"
 #include "caors/memory/resource.h"
@@ -97,5 +96,3 @@ private:
 };
 
 } // namespace caors::core
-
-#endif

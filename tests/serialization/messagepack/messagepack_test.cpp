@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../polymorphic/serialization_polymorphic_object_test_support.h"
+#include "../polymorphic/serialization_polymorphic_value_wrapper_test_support.h"
 #include "caors/memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/messagepack.h"
@@ -801,45 +801,23 @@ TEST_CASE("serialization - MessagePack typed APIs round trip nested and standard
 
 TEST_CASE("serialization - MessagePack typed APIs preserve polymorphic envelopes",
           "[serialization][messagepack][polymorphic]") {
-  using namespace caors::tests::serialization::polymorphic_object;
-  require_metadata();
-
-  player source{};
-  source.level = 17;
-  source.name = "Mina";
-  const actor& source_base = source;
-
+  using namespace caors::tests::serialization::polymorphic_value_wrapper;
+  require_polymorphic_value_metadata();
+  polymorphic_value_holder source;
+  auto player = std::make_unique<polymorphic_value_player>();
+  player->level = 17;
+  player->name = "Mina";
+  source.owner = std::move(player);
   caors::serialization::context context;
-  const caors::serialization::byte_buffer_result encoded =
-      caors::to_messagepack(context, source_base);
-  REQUIRE(encoded.succeeded());
-
-  player decoded{};
-  actor& decoded_base = decoded;
-  REQUIRE(caors::read_messagepack_from(context, decoded_base, encoded.value()).succeeded());
-  CHECK(decoded.type_id() == player::static_type_id());
-  CHECK(decoded.level == 17);
-  CHECK(decoded.name == "Mina");
-}
-
-TEST_CASE("serialization - MessagePack typed APIs preserve external references",
-          "[serialization][messagepack][external-ref]") {
-  require_serializable_property_type<object_ptr_actor>("caors.test.serialization.object_ptr_actor",
-                                                       "target", &object_ptr_actor::target);
-
-  object_ptr_target target;
-  object_ptr_resolver_data resolver_data{caors::object_id{77}, &target};
-  const auto resolver = make_test_object_ref_resolver(resolver_data);
-  caors::serialization::context context;
-  context.resolvers.external_refs.resolver = &resolver;
-
-  const object_ptr_actor source{caors::object_ptr<object_ptr_target>{&target}};
-  const caors::serialization::byte_buffer_result encoded = caors::to_messagepack(context, source);
-  REQUIRE(encoded.succeeded());
-
-  object_ptr_actor decoded{};
-  REQUIRE(caors::read_messagepack_from(context, decoded, encoded.value()).succeeded());
-  CHECK(decoded.target.get() == &target);
+  auto encoded = caors::to_messagepack(context, source);
+  REQUIRE(encoded);
+  polymorphic_value_holder decoded;
+  REQUIRE(caors::read_messagepack_from(context, decoded, *encoded).succeeded());
+  const auto* restored = dynamic_cast<const polymorphic_value_player*>(decoded.owner.get());
+  REQUIRE(restored);
+  CHECK(restored->level == 17);
+  CHECK(restored->name == "Mina");
+  CHECK_FALSE(decoded.shared);
 }
 
 TEST_CASE("serialization - MessagePack typed read failures stop at the failing field",

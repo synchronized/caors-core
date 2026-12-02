@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_GEOMETRY_H_
-#define CAORS_MATH_GEOMETRY_H_
+#pragma once
 
 #include "caors/math/aabb.h"
 #include "caors/math/functions.h"
@@ -220,5 +219,3 @@ template <typename T, typename U>
 }
 
 } // namespace caors::math
-
-#endif

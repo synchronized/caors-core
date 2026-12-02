@@ -18,7 +18,7 @@ namespace {
 
 using detail::invalid_json;
 
-[[nodiscard]] core::string_name serialized_field_name(const field_schema& field) noexcept {
+[[nodiscard]] base::string_name serialized_field_name(const field_schema& field) noexcept {
   return field.serialized_name.empty() ? field.field_name : field.serialized_name;
 }
 
