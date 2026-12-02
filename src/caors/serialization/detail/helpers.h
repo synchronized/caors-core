@@ -6,8 +6,11 @@
 
 #include "internal.h"
 
+#include "caors/meta/cap/map.h"
 #include "caors/meta/cap/sequence.h"
+#include "caors/meta/cap/set.h"
 #include "caors/meta/value/capabilities.h"
+#include "caors/serialization/error.h"
 
 namespace caors::serialization::detail {
 
@@ -45,10 +48,32 @@ sequence_element_for_read(const meta::cap::sequence_view<meta::cap::access::read
 write_sequence_value(writer& writer,
                      const meta::cap::sequence_view<meta::cap::access::read_only>& view,
                      const serialization::context& context);
-[[nodiscard]] error write_set_value(writer& writer, const meta::set_view& view,
+// visit 的借用仅在回调期间有效。校验声明的长度，并保留首个编码错误。
+template <typename View, typename Encode>
+error visit_keyed_entries(const View& view, std::size_t count, Encode&& encode) {
+  error status{};
+  std::size_t index = 0;
+  const bool complete = view.visit([&](const auto&... values) {
+    if (status)
+      return false;
+    if (index >= count || !(values.valid() && ...)) {
+      status = errc::invalid_field;
+      return false;
+    }
+    status = encode(index++, values...);
+    return !status;
+  });
+  if (status)
+    return status;
+  return complete && index == count ? error{} : error{errc::invalid_field};
+}
+[[nodiscard]] error write_set_value(writer& writer,
+                                    const meta::cap::set_view<meta::cap::access::read_only>& view,
                                     const serialization::context& context);
-[[nodiscard]] error write_associative_value(writer& writer, const meta::associative_view& view,
-                                            const serialization::context& context);
+[[nodiscard]] error
+write_associative_value(writer& writer,
+                        const meta::cap::map_view<meta::cap::access::read_only>& view,
+                        const serialization::context& context);
 [[nodiscard]] error write_pair_value(writer& writer, const meta::pair_view& view,
                                      const serialization::context& context);
 [[nodiscard]] error write_tuple_value(writer& writer, const meta::tuple_view& view,
@@ -72,10 +97,12 @@ write_sequence_value(writer& writer,
 [[nodiscard]] variant_result
 make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>& view,
                     const serialization::context& context);
-[[nodiscard]] variant_result make_set_value(const meta::set_view& view,
-                                            const serialization::context& context);
-[[nodiscard]] variant_result make_associative_value(const meta::associative_view& view,
-                                                    const serialization::context& context);
+[[nodiscard]] variant_result
+make_set_value(const meta::cap::set_view<meta::cap::access::read_only>& view,
+               const serialization::context& context);
+[[nodiscard]] variant_result
+make_associative_value(const meta::cap::map_view<meta::cap::access::read_only>& view,
+                       const serialization::context& context);
 [[nodiscard]] variant_result make_pair_value(const meta::pair_view& view,
                                              const serialization::context& context);
 [[nodiscard]] variant_result make_tuple_value(const meta::tuple_view& view,

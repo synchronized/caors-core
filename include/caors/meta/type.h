@@ -32,11 +32,9 @@ class type;
 class property;
 class method;
 class method_set;
-struct associative_ops;
 struct enum_ops;
 struct indirect_ops;
 struct pair_ops;
-struct set_ops;
 struct tuple_ops;
 struct variant_ops;
 
@@ -193,8 +191,6 @@ public:
     } else if constexpr (std::is_same_v<ops_type, value_storage_ops> ||
                          std::is_same_v<ops_type, enum_ops> ||
                          std::is_same_v<ops_type, indirect_ops> ||
-                         std::is_same_v<ops_type, set_ops> ||
-                         std::is_same_v<ops_type, associative_ops> ||
                          std::is_same_v<ops_type, pair_ops> ||
                          std::is_same_v<ops_type, tuple_ops> ||
                          std::is_same_v<ops_type, variant_ops>) {

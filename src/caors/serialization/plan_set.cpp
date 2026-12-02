@@ -241,11 +241,13 @@ public:
     }
     if (!policy && !ctor && !factory && (map || set)) {
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
-      const meta::keyed_container_ops* keyed =
-          map ? static_cast<const meta::keyed_container_ops*>(&map->ops) : &set->ops;
+      const meta::cap::detail::keyed_container_ops* keyed =
+          map ? static_cast<const meta::cap::detail::keyed_container_ops*>(&map->ops) : &set->ops;
       const auto key = map ? map->data.key_type(type) : set->data.key_type(type);
-      if (!keyed || !keyed->owns_elements || !keyed->complete_coverage || !keyed->size ||
-          !keyed->visit || !plans_.registry.owns(key) || !key_strategy(key))
+      const bool complete = map ? map->data.owns_elements && map->data.complete_coverage
+                                : set->data.owns_elements && set->data.complete_coverage;
+      if (!complete || !keyed->size || !keyed->visit || !plans_.registry.owns(key) ||
+          !key_strategy(key))
         return failure(errc::unsupported);
       auto key_index = compile(key, depth + 1);
       if (!key_index)
@@ -253,6 +255,8 @@ public:
       if (!plans_.nodes[*key_index].scalar && !plans_.nodes[*key_index].enumeration)
         return failure(errc::unsupported);
       plans_.nodes[index].keyed = keyed;
+      plans_.nodes[index].keyed_storage = map ? meta::detail::native_keyed_storage(type, map)
+                                              : meta::detail::native_keyed_storage(type, set);
       plans_.nodes[index].key_node = *key_index;
       if (map) {
         const auto mapped = map->data.mapped_type(type);

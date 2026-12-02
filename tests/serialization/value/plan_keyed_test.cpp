@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/memory/tracking.h"
+#include "caors/meta/cap/set.h"
 #include "caors/meta/cap/set/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
@@ -156,7 +157,14 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
   namespace cap = caors::meta::cap;
   using native = std::set<int>;
   auto binding = cap::capability_model<cap::set, cap::set_traits<native>>::make();
-  binding.ops.replace = nullptr;
+  binding.ops.visit = [](const void* host, void* ctx, cap::detail::keyed_visitor visitor) {
+    const auto& keys = *static_cast<const native*>(host);
+    return keys.empty() || visitor(ctx, &*keys.rbegin(), nullptr);
+  };
+  binding.ops.size = [](const void* host) -> std::size_t {
+    return !static_cast<const native*>(host)->empty();
+  };
+  binding.ops.insert = nullptr;
   meta::registry_builder builder;
   constexpr auto id = guid::literal("87696e28-1d58-4031-9589-8b8cbb470abf");
   REQUIRE_FALSE(builder.type<native>(id).capability<cap::set>(binding).commit());
@@ -164,7 +172,13 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
   auto type = registry.resolve<native>();
   plan_set_builder capture{registry};
   REQUIRE_FALSE(capture.add_root(type, plan_operation::capture));
-  REQUIRE(capture.build());
+  auto plans = capture.build().value();
+  native values{1, 3};
+  auto host = meta::any_ref::from(type, &values);
+  auto view = host.capability<cap::set>().value();
+  CHECK_FALSE(view.iterable());
+  CHECK(view.begin() == view.end());
+  CHECK(plans.find(type).value().capture(host).value() == table({{core::value{3}, {}}}));
   plan_set_builder restore{registry};
   REQUIRE_FALSE(restore.add_root(type, plan_operation::restore_into));
   CHECK_FALSE(restore.build());

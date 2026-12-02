@@ -10,7 +10,8 @@
 
 namespace caors::meta::cap {
 /** @brief 唯一键容器的原生操作。写入入口可选。 */
-struct map_ops : keyed_container_ops {
+struct map_ops : detail::keyed_container_ops {
+  bool operator==(const map_ops&) const = default;
   bool (*contains)(const void*, const void*) = nullptr;
   bool (*erase)(void*, const void*) = nullptr;
   const void* (*find)(const void*, const void*) = nullptr;
@@ -19,8 +20,11 @@ struct map_ops : keyed_container_ops {
 };
 /** @brief 在宿主所属注册代解析关联类型。 */
 struct map_data {
+  bool operator==(const map_data&) const = default;
   meta::type (*key_type)(const meta::type&) noexcept = nullptr;
   meta::type (*mapped_type)(const meta::type&) noexcept = nullptr;
+  bool owns_elements = false;
+  bool complete_coverage = false;
 };
 template <typename T> struct map_traits;
 class map_facade;

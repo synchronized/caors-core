@@ -6,7 +6,6 @@
 #include "caors/meta/cap/variant.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -56,7 +55,6 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -112,7 +110,6 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;

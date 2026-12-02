@@ -16,7 +16,6 @@
 #include <forward_list>
 #include <list>
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -121,7 +120,6 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -147,7 +145,6 @@ TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -195,7 +192,6 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -281,7 +277,6 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -325,7 +320,6 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;

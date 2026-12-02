@@ -24,6 +24,8 @@
 8. M04 原生路径已接入位置解析、拥有值读取、嵌套编辑与只写叶安装。中间 getter 产生的临时对象按路径保活，候选按内外顺序写回。只读权限、setter 拒绝、分支匹配和键寿命已补入用例，待集中运行。[Meta 设计 MV19–22](foundation/meta.md)
 9. Sequence 的反射和序列化调用方已统一使用 `meta::cap` 绑定，已移除旧 Facade、View 和 raw ops 入口。原生批量安装和链表遍历归入内部存储实现，显式注册绑定按自己的元素映射采集和恢复。Sequence 已接入位向量的代理元素读写。原生路径可按下标编辑，持久化计划可采集和恢复布尔序列。结构编辑已接入按下标插入、删除和移动，带身份序列经 GUID 插入。deque、list、forward_list 和 small_vector 的持久化恢复沿用目标分配器，链表采集按节点顺序遍历。原生定长数组保留逐维长度。持久化计划先预检所有维度，再将构造好的候选逐元素写入目标；已补充内层长度错误的下标诊断和分配器保留用例。扩容后定位、结构修改边界、身份保持和序列化往返已补充用例，待本地集中编译运行。[Meta 设计 MC12–14](foundation/meta.md)
 
+10. Map 和 Set 的旧视图、raw ops 及其调用方已迁移至 `cap::map` 和 `cap::set`。新视图同时支持同步访问和适配器提供的只读前向迭代器。原生键冲突检查及完整替换归入内部存储，待集中编译运行。[Meta 设计 MC15](foundation/meta.md)
+
 ## 实施原则
 
 逻辑划分为 Base、Core、Math、Meta、Serialization、Execution、Async、Jobs，物理交付保持单一 `caors::caors` Runtime。

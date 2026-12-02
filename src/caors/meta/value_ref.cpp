@@ -167,7 +167,8 @@ struct mapped_address {
   key_step key;
 
   any_ref current() const {
-    if (!host.valid())
+    const detail::layer_call_guard guard{host.get_type()};
+    if (!guard || !host.valid())
       return {};
     if (host.writable() && ops->find_mutable) {
       if (auto* value = ops->find_mutable(host.mutable_data(), key.ref().data()))
@@ -329,7 +330,8 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(any_ref host, t
 template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_mapped(
     any_ref host, const cap::capability_binding<cap::map>* binding, const key_step& key) {
-  if (!binding || !host.valid() || !key.ref() ||
+  const detail::layer_call_guard guard{host.get_type()};
+  if (!guard || !binding || !host.valid() || !key.ref() ||
       !binding->data.key_type(host.get_type()).same_context_type(key.ref().get_type()))
     return {};
   auto element = binding->data.mapped_type(host.get_type());

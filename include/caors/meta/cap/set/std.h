@@ -21,6 +21,10 @@ template <typename C> struct standard_set_access {
   static constexpr bool enabled = std::is_copy_constructible_v<key>;
   static constexpr bool owns_elements = true;
   static constexpr bool complete_coverage = true;
+  using const_iterator = typename C::const_iterator;
+  static const_iterator begin(const C& c) { return c.begin(); }
+  static const_iterator end(const C& c) { return c.end(); }
+  static const key* value(const const_iterator& i) { return std::addressof(*i); }
   static bool contains(const C& c, const key& k) { return c.contains(k); }
   static bool erase(C& c, const key& k) { return c.erase(k) != 0; }
   template <typename F> static bool visit(const C& c, F&& f) {
@@ -38,7 +42,6 @@ struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>>
     : detail::standard_set_access<std::unordered_set<T, Hash, Equal, Allocator>> {
   using value_type = std::unordered_set<T, Hash, Equal, Allocator>;
   static constexpr bool is_set = true;
-  static constexpr bool standard_unique_keys = true;
   using element_type = std::remove_cv_t<T>;
   using key_type = element_type;
   using set_type = std::unordered_set<T, Hash, Equal, Allocator>;
@@ -52,12 +55,6 @@ struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>>
   }
 
   [[nodiscard]] static std::size_t size(const set_type& values) noexcept { return values.size(); }
-
-  static void clear(set_type& values) { values.clear(); }
-
-  [[nodiscard]] static bool insert(set_type& values, element_type value) {
-    return values.emplace(std::move(value)).second;
-  }
 };
 
 /** @brief `std::set` 的集合容器反射适配。 */
@@ -66,7 +63,6 @@ struct set_traits<std::set<T, Compare, Allocator>>
     : detail::standard_set_access<std::set<T, Compare, Allocator>> {
   using value_type = std::set<T, Compare, Allocator>;
   static constexpr bool is_set = true;
-  static constexpr bool standard_unique_keys = true;
   using element_type = std::remove_cv_t<T>;
   using key_type = element_type;
   using set_type = std::set<T, Compare, Allocator>;
@@ -74,12 +70,6 @@ struct set_traits<std::set<T, Compare, Allocator>>
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept { return "std.set"; }
 
   [[nodiscard]] static std::size_t size(const set_type& values) noexcept { return values.size(); }
-
-  static void clear(set_type& values) { values.clear(); }
-
-  [[nodiscard]] static bool insert(set_type& values, element_type value) {
-    return values.emplace(std::move(value)).second;
-  }
 };
 
 } // namespace caors::meta::cap

@@ -16,6 +16,7 @@ namespace detail {
 
 class type_record;
 struct sequence_storage;
+struct keyed_storage;
 
 template <typename T> [[nodiscard]] const type_record* static_type_record_ptr_of() noexcept;
 template <typename T> [[nodiscard]] type_id static_type_id() noexcept {
@@ -25,9 +26,8 @@ template <typename T> [[nodiscard]] type_id static_type_id() noexcept {
 /** @brief 类型的内置互斥运行期函数表。 */
 using builtin_ops =
     std::variant<std::monostate, const meta::scalar_ops*, const meta::enum_ops*,
-                 const meta::indirect_ops*, const sequence_storage*, const meta::set_ops*,
-                 const meta::associative_ops*, const meta::pair_ops*, const meta::tuple_ops*,
-                 const meta::variant_ops*>;
+                 const meta::indirect_ops*, const sequence_storage*, const keyed_storage*,
+                 const meta::pair_ops*, const meta::tuple_ops*, const meta::variant_ops*>;
 
 } // namespace detail
 

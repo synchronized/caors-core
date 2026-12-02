@@ -4,8 +4,6 @@
 #include "caors/serialization/error.h"
 #include "helpers.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
-
 namespace caors::serialization::detail {
 
 [[nodiscard]] error
@@ -50,132 +48,71 @@ write_sequence_value(writer& writer,
   return writer.end_array();
 }
 
-[[nodiscard]] error write_set_value(writer& output, const meta::set_view& view,
+[[nodiscard]] error write_set_value(writer& output,
+                                    const meta::cap::set_view<meta::cap::access::read_only>& view,
                                     const serialization::context& context) {
-  const std::optional<std::size_t> size = view.size();
-  if (!view.valid() || !size.has_value()) {
-    return {errc::unsupported};
-  }
-
-  error status = output.begin_array(*size);
-  if (status) {
+  const auto size = view.size();
+  if (auto status = output.begin_array(size))
     return status;
-  }
+  auto status =
+      visit_keyed_entries(view, size, [&](std::size_t index, const any_ref& element) -> error {
+        if (auto step = output.begin_element(index))
+          return step;
 
-  auto current = view.begin();
-  auto last = view.end();
-  if (*size != 0 && current == last) {
-    return {errc::unsupported};
-  }
+        serialization::context nested_context{};
+        if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
+          return nested_status;
+        }
 
-  std::size_t index = 0;
-  for (; current != last; ++current) {
-    status = output.begin_element(index);
-    if (status) {
-      return status;
-    }
+        if (auto step = write_serialized_value(output, element, nested_context))
+          return step;
 
-    any_ref element = *current;
-    if (!element.valid()) {
-      return {errc::unsupported};
-    }
-
-    serialization::context nested_context{};
-    if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
-      return nested_status;
-    }
-
-    status = write_serialized_value(output, element, nested_context);
-    if (status) {
-      return status;
-    }
-
-    status = output.end_element();
-    if (status) {
-      return status;
-    }
-
-    ++index;
-  }
-
+        return output.end_element();
+      });
+  if (status)
+    return status;
   return output.end_array();
 }
 
-[[nodiscard]] error write_associative_value(writer& output, const meta::associative_view& view,
-                                            const serialization::context& context) {
-  const std::optional<std::size_t> size = view.size();
-  if (!view.valid() || !size.has_value()) {
-    return {errc::unsupported};
-  }
-
-  error status = output.begin_dictionary(*size);
-  if (status) {
+[[nodiscard]] error
+write_associative_value(writer& output,
+                        const meta::cap::map_view<meta::cap::access::read_only>& view,
+                        const serialization::context& context) {
+  const auto size = view.size();
+  if (auto status = output.begin_dictionary(size))
     return status;
-  }
+  auto status = visit_keyed_entries(
+      view, size, [&](std::size_t index, const any_ref& key, const any_ref& value) -> error {
+        if (auto step = output.begin_entry(index))
+          return step;
 
-  auto current = view.begin();
-  auto last = view.end();
-  if (*size != 0 && current == last) {
-    return {errc::unsupported};
-  }
+        if (auto step = output.begin_key())
+          return step;
 
-  std::size_t index = 0;
-  for (; current != last; ++current) {
-    const meta::associative_entry_ref entry = *current;
-    any_ref key = entry.key();
-    any_ref value = entry.value();
-    if (!key.valid() || !value.valid()) {
-      return {errc::unsupported};
-    }
+        serialization::context nested_context{};
+        if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
+          return nested_status;
+        }
 
-    status = output.begin_entry(index);
-    if (status) {
-      return status;
-    }
+        if (auto step = write_serialized_value(output, key, nested_context))
+          return step;
 
-    status = output.begin_key();
-    if (status) {
-      return status;
-    }
+        if (auto step = output.end_key())
+          return step;
 
-    serialization::context nested_context{};
-    if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
-      return nested_status;
-    }
+        if (auto step = output.begin_value())
+          return step;
 
-    status = write_serialized_value(output, key, nested_context);
-    if (status) {
-      return status;
-    }
+        if (auto step = write_serialized_value(output, value, nested_context))
+          return step;
 
-    status = output.end_key();
-    if (status) {
-      return status;
-    }
+        if (auto step = output.end_value())
+          return step;
 
-    status = output.begin_value();
-    if (status) {
-      return status;
-    }
-
-    status = write_serialized_value(output, value, nested_context);
-    if (status) {
-      return status;
-    }
-
-    status = output.end_value();
-    if (status) {
-      return status;
-    }
-
-    status = output.end_entry();
-    if (status) {
-      return status;
-    }
-
-    ++index;
-  }
-
+        return output.end_entry();
+      });
+  if (status)
+    return status;
   return output.end_dictionary();
 }
 

@@ -706,7 +706,10 @@ template <typename K, typename V> struct map_traits<caors::tests::serialization:
   using key_type = std::remove_cv_t<K>;
   using mapped_type = std::remove_cv_t<V>;
   using map_type = caors::tests::serialization::custom_map<K, V>;
-  using const_iterator = typename caors::hash_map<K, V>::const_iterator;
+  using value_type = map_type;
+  static constexpr bool enabled = true;
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
     return "caors.test.serialization.custom_map";
@@ -716,26 +719,25 @@ template <typename K, typename V> struct map_traits<caors::tests::serialization:
     return values.values.size();
   }
 
-  [[nodiscard]] static const_iterator begin(const map_type& values) noexcept {
-    return values.values.begin();
+  using const_iterator = typename caors::hash_map<K, V>::const_iterator;
+  static const_iterator begin(const map_type& m) { return m.values.begin(); }
+  static const_iterator end(const map_type& m) { return m.values.end(); }
+  static const K* key(const const_iterator& i) { return &i->first; }
+  static const V* mapped(const const_iterator& i) { return &i->second; }
+  static bool contains(const map_type& m, const K& k) { return m.values.contains(k); }
+  static bool erase(map_type& m, const K& k) { return m.values.erase(k) != 0; }
+  static bool insert_unique(map_type& m, const K& k, V& v) {
+    return m.values.try_emplace(k, std::move(v)).second;
   }
-
-  [[nodiscard]] static const_iterator end(const map_type& values) noexcept {
-    return values.values.end();
+  static const V* find(const map_type& m, const K& k) {
+    auto entry = m.values.find(k);
+    return entry == m.values.end() ? nullptr : &entry->second;
   }
-
-  [[nodiscard]] static const key_type* key(const const_iterator& iterator) noexcept {
-    return &iterator->first;
-  }
-
-  [[nodiscard]] static const mapped_type* mapped(const const_iterator& iterator) noexcept {
-    return &iterator->second;
-  }
-
-  static void clear(map_type& values) { values.values.clear(); }
-
-  [[nodiscard]] static bool insert(map_type& values, key_type key, mapped_type value) {
-    return values.values.emplace(std::move(key), std::move(value)).second;
+  template <typename Visit> static bool visit(const map_type& m, Visit&& visit) {
+    for (const auto& [k, v] : m.values)
+      if (!visit(k, v))
+        return false;
+    return true;
   }
 };
 

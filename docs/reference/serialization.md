@@ -99,6 +99,7 @@ auto restored = root.restore_into(ref, saved);
 以条目下标及 `key` 或 `value` 标示。没有默认构造函数的比较器可用于现有容器的采集和恢复；
 独立构造还要求容器本身具有构造资格。能够无异常交换策略的容器在全部候选就绪后交换结果；
 其他容器逐节点安装，安装期间原生比较器抛异常可能留下部分内容。
+显式改写元素映射的绑定可通过自己的 `visit` 采集。冻结计划只为与原生绑定一致的 Map 和 Set 启用批量恢复，以便在构造映射值之前按目标的等价规则检查全部键。
 
 没有默认构造函数或带只读字段的记录可显式选择构造函数。以下注册把存档字段 `id` 传给构造函数。构建计划时就会校验字段名和原生参数类型。
 
@@ -935,10 +936,10 @@ codec 和 meta 类型系统的边界：
 - `std::array<T, N>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组；读入长度必须等于 `N`。
 - `std::span<T>` / `std::span<T, N>`：通过 `meta::cap::sequence_traits<T>` 输出为数组；默认拒绝读回，
   显式开启 `context.config.borrowed_views.allow_caller_buffer_write` 后可写入长度完全一致的可写 span。
-- `caors::hash_set<T>` / `std::unordered_set<T>` / `std::set<T>`：通过 `meta::cap::set_traits<T>` 和 `set_view`
+- `caors::hash_set<T>` / `std::unordered_set<T>` / `std::set<T>`：通过 `meta::cap::set_traits<T>` 和 `cap::set_view`
   输出为数组，读入时拒绝重复元素。
 - `caors::hash_map<K, V>` / `std::unordered_map<K, V>` / `std::map<K, V>`：通过
-  `meta::cap::map_traits<T>` 和 `associative_view` 输出为字典 pair 数组。
+  `meta::cap::map_traits<T>` 和 `cap::map_view` 输出为字典 pair 数组。
 - `std::variant<Ts...>`：通过 `meta::cap::variant_traits<T>` 输出为 tagged union 数组 `[index, value]`。
 
 `caors/serialization.h` 会包含 STL 容器 traits 适配和 math codec 适配，常见容器字段和内建 math
@@ -1124,7 +1125,7 @@ template <> struct codec_traits<custom_value> {
 | `objects::weak_ref<T>` | 弱引用本身不暴露普通 inline value | 通过 resolver 写出 `object_id` 或 `object_guid`；空或已失效引用写 `null` / `0` | 通过 resolver 找到仍由 `objects::ref<T>` 管理的对象并恢复弱引用 |
 | `objects::ptr<T>` | 作为对象指针类型，可通过 `any_ref::get_capability<objects::ptr_capability>()` 识别 | 通过 resolver 写出 `object_id` 或 `object_guid` | 通过 resolver 从 `object_id` 或 `object_guid` 写回引用 |
 | `objects::handle`、`objects::typed_handle<T>` | 作为对象身份句柄，可通过 `any_ref::get_capability<objects::handle_capability>()` 识别 | 写出 `{id,type}`，不访问 resolver | 读回 `{id,type}`，只恢复身份，不自动解析对象 |
-| 顺序容器、集合、关联容器 | 通过 `cap::sequence_view`、`set_view`、`associative_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
+| 顺序容器、集合、关联容器 | 通过 `cap::sequence_view`、`cap::set_view`、`cap::map_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
 | `std::span<T>` / `std::span<T, N>` | 借用顺序视图，元素是否可写由 `T` 和字段可写性决定 | 支持，按数组写出 | 默认拒绝；显式允许调用方缓冲区写入后，长度完全一致的可写 span 可以读回 |
 | `std::array<T, N>` | 固定长度顺序视图 | 支持 | 支持，但输入长度必须等于 `N`；长度不匹配返回 `serialization::errc::invalid_argument` |
 | `std::pair`、`std::tuple`、`std::variant` | 通过 pair / tuple / variant 视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `serialization::errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |

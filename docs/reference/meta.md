@@ -566,11 +566,10 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 `meta/detail/static_type_record_model.h` 负责静态节点的语义填充和构建实现；
 `meta/detail/builtin_ops_model.h` 作为内置 ops 聚合入口，只负责引入
 `meta/detail/builtin/*.h` 并选择当前类型的内置 ops；`builtin/enum_ops_model.h`、
-`builtin/indirect_ops_model.h`、`builtin/set_ops_model.h`、
-`builtin/associative_ops_model.h`、`builtin/pair_ops_model.h`、`builtin/tuple_ops_model.h` 和
+`builtin/indirect_ops_model.h`、
+`builtin/pair_ops_model.h`、`builtin/tuple_ops_model.h` 和
 `builtin/variant_ops_model.h` 分别负责对应能力的具名 static 回调和 `*_ops_model<T>`
-生成；`builtin/container_iterator_ops_model.h` 提供通用 `container_iterator_ops`、
-`container_iterator_ops_model<T>` 和 set / associative 复用的类型擦除迭代器 holder；
+生成。Map 和 Set 的绑定由各自的 `cap/map/model.h` 和 `cap/set/model.h` 生成。
 `meta/detail/parent_cast_ops.h` 只保留类型层级 parent cast 能力；`meta/type_semantics.h`
 只保留类型语义判断 helper。
 
@@ -595,7 +594,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
   或临时初始化表达式里。局部遍历适配可以使用短 lambda，但对外保存到 `*_ops` 的函数指针应来自
   明确命名的 model 回调。
 - 静态类型节点的内置 ops 同样遵循这套规则：`enum_ops_model<T>`、`indirect_ops_model<T>`、
-  `set_ops_model<T>`、`associative_ops_model<T>`、`pair_ops_model<T>`、
+  `pair_ops_model<T>`、
   `tuple_ops_model<T>` 和 `variant_ops_model<T>` 负责生成内置访问函数表；tuple 和 variant 会再用
   按索引展开的 element / alternative model 生成每个元素或候选类型的函数表。
 - `*_data` 保留给注册表 extension、配置数据或纯元数据结构，不用于命名一组运行期分发函数。
@@ -616,7 +615,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 - `meta::indirect_ops`：裸指针或 wrapper 的内部值访问、持值检测、重置和确保持值函数。
 - `meta::enum_ops`：枚举类型和整数之间的转换函数。
-- `set_ops` / `associative_ops` / `pair_ops` / `tuple_ops` / `variant_ops`：容器、二元组、tuple-like 和 variant-like 的运行期访问函数。
+- `pair_ops` / `tuple_ops` / `variant_ops`：容器、二元组、tuple-like 和 variant-like 的运行期访问函数。
 
 模块静态能力通过 `meta::capabilities::module_static_capability_list<Module, T>` 声明。
 `meta::capabilities::static_capability_modules<T>` 是模块 tag 聚合入口，默认包含 object、serialization
@@ -1216,10 +1215,7 @@ caors::registration::type_<actor>("game.actor")
 
 这样可以避免 type extension 与 capability data 重复表达“给类型挂一份动态数据”。模块间的服务发现由宿主协议管理。
 
-容器类型能力会在 `meta::type` 视图中按需提供，用于 `set_view` 和 `associative_view`
-的 range-for 遍历。运行期遍历统一通过 iterator 完成；自定义容器如果需要暴露集合或关联容器遍历能力，应在对应
-traits 中提供可适配的 iterator 操作。容器 view 只依赖 `meta::type` 能力，不再为了创建 view
-把每一种容器组合额外挂载为 meta 扩展数据。
+Map 和 Set 通过绑定后的视图同步访问元素。支持迭代的绑定也可以直接使用范围 for。自定义适配和借用规则见[属性与方法参考](meta-properties-and-methods.md)。
 
 ## 线程安全边界
 

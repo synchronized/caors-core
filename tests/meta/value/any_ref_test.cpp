@@ -3,10 +3,11 @@
 
 // 原测试文件：meta_any_ref_view_test.cpp
 
+#include "caors/meta/cap/map.h"
 #include "caors/meta/cap/sequence.h"
+#include "caors/meta/cap/set.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -55,37 +56,30 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   caors::any_ref ids_ref = caors::any_ref::from(ids);
   REQUIRE(ids_ref.valid());
 
-  caors::meta::set_view set = ids_ref.get_capability<caors::meta::set_capability>();
-  CHECK(set.valid());
-  CHECK(set.writable());
-  CHECK(set.insert_value(caors::any::from(3)));
+  namespace cap = caors::meta::cap;
+  auto set = ids_ref.capability<cap::set, cap::access::read_write>();
+  REQUIRE(set);
+  int k = 3;
+  auto key = caors::any_ref::from(k);
+  CHECK(set->insert(key));
   CHECK(ids.contains(3));
 
   caors::hash_map<int, int> values{};
-  caors::any_ref ref = caors::any_ref::from(values);
-  REQUIRE(ref.valid());
+  auto ref = caors::any_ref::from(values);
+  auto map = ref.capability<cap::map, cap::access::read_write>();
+  REQUIRE(map);
+  REQUIRE(map->insert(key, caors::any::from(30)));
+  CHECK(values.at(k) == 30);
 
-  caors::meta::associative_view map = ref.get_capability<caors::meta::associative_capability>();
-  CHECK(map.valid());
-  CHECK(map.writable());
-  CHECK(map.insert_value(caors::any::from(3), caors::any::from(30)));
-  CHECK(values.at(3) == 30);
+  auto readonly = caors::any_ref::from_const(values);
+  CHECK(readonly.capability<cap::map>());
+  CHECK_FALSE(readonly.capability<cap::map, cap::access::read_write>());
 
-  const caors::any_ref readonly_ref = caors::any_ref::from_const(values);
-  caors::meta::associative_view readonly_map =
-      readonly_ref.get_capability<caors::meta::associative_capability>();
-  CHECK(readonly_map.valid());
-  CHECK_FALSE(readonly_map.writable());
-  CHECK_FALSE(readonly_map.insert_value(caors::any::from(4), caors::any::from(40)));
-
-  caors::any copied = caors::any::from(values);
-  caors::meta::associative_view copied_map =
-      copied.get_capability<caors::meta::associative_capability>();
-  CHECK(copied_map.valid());
-  CHECK(copied_map.writable());
-  CHECK(copied_map.insert_value(caors::any::from(5), caors::any::from(50)));
-
-  const std::optional<std::size_t> copied_size = copied_map.size();
-  REQUIRE(copied_size.has_value());
-  CHECK(*copied_size == 2);
+  auto copied = caors::any::from(values);
+  auto copied_map = copied.ref().capability<cap::map, cap::access::read_write>();
+  REQUIRE(copied_map);
+  k = 5;
+  REQUIRE(copied_map->insert(key, caors::any::from(50)));
+  CHECK(copied_map->size() == 2);
+  CHECK(map->size() == 1);
 }

@@ -4,10 +4,11 @@
 #ifndef CAORS_META_CAP_MAP_MODEL_H_
 #define CAORS_META_CAP_MAP_MODEL_H_
 
-#include "caors/meta/cap/detail/keyed_ops_model.h"
+#include "caors/meta/cap/detail/keyed_iteration_model.h"
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/map/contract.h"
 #include "caors/meta/cap/model.h"
+#include "caors/meta/detail/value_ops_model.h"
 namespace caors::meta::cap {
 /** @brief 擦除强类型的键访问操作，生成完整协议绑定。 */
 template <typename Traits>
@@ -17,25 +18,21 @@ struct capability_model<map, Traits> {
   using C = typename Traits::value_type;
   using key = typename Traits::key_type;
   using mapped = typename Traits::mapped_type;
+  static bool visit(const void* p, void* ctx, detail::keyed_container_ops::visitor visitor) {
+    return Traits::visit(*static_cast<const C*>(p), [&](const key& k, const mapped& v) {
+      return visitor(ctx, std::addressof(k), std::addressof(v));
+    });
+  }
   static capability_binding<map> make() {
     map_ops ops{};
-    if constexpr (requires { Traits::standard_unique_keys; }) {
-      if constexpr (Traits::standard_unique_keys) {
-        const auto& bulk = detail::standard_keyed_ops<C>();
-        ops.first_duplicate = bulk.first_duplicate;
-        ops.replace = bulk.replace;
-      }
-    }
+    map_data data{};
     if constexpr (requires { Traits::owns_elements; })
-      ops.owns_elements = Traits::owns_elements;
+      data.owns_elements = Traits::owns_elements;
     if constexpr (requires { Traits::complete_coverage; })
-      ops.complete_coverage = Traits::complete_coverage;
+      data.complete_coverage = Traits::complete_coverage;
     ops.size = [](const void* p) { return Traits::size(*static_cast<const C*>(p)); };
-    ops.visit = [](const void* p, void* ctx, keyed_container_ops::visitor visitor) {
-      return Traits::visit(*static_cast<const C*>(p), [&](const key& k, const mapped& v) {
-        return visitor(ctx, std::addressof(k), std::addressof(v));
-      });
-    };
+    ops.visit = &visit;
+    ops.iteration = detail::iteration_for<Traits, true, &visit>();
     ops.contains = [](const void* p, const void* k) {
       return Traits::contains(*static_cast<const C*>(p), *static_cast<const key*>(k));
     };
@@ -57,7 +54,9 @@ struct capability_model<map, Traits> {
         return Traits::insert_unique(*static_cast<C*>(p), *static_cast<const key*>(k),
                                      *static_cast<mapped*>(v));
       };
-    return {ops, {&detail::related_type<key>, &detail::related_type<mapped>}};
+    data.key_type = &detail::related_type<key>;
+    data.mapped_type = &detail::related_type<mapped>;
+    return {ops, data};
   }
 };
 } // namespace caors::meta::cap

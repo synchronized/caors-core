@@ -123,7 +123,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   }
   if (node.keyed) {
     if (operation != plan_operation::capture &&
-        (!node.keyed->first_duplicate || !node.keyed->replace))
+        (!node.keyed_storage || !node.keyed_storage->first_duplicate ||
+         !node.keyed_storage->replace))
       return failure(errc::unsupported);
     const auto child_op =
         operation == plan_operation::capture ? operation : plan_operation::construct;
@@ -545,8 +546,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       keys.append(std::move(*key));
     }
     // 不同逻辑键在宿主上可能等价，先用目标的比较策略检查，再调用映射值的工厂。
-    const auto conflict =
-        node.keyed->first_duplicate(target.data(), keys.addresses, options.scratch_resource);
+    const auto conflict = node.keyed_storage->first_duplicate(target.data(), keys.addresses,
+                                                              options.scratch_resource);
     if (conflict < entries.size())
       return detail::at_entry(plan_error{errc::already_exists}, conflict, true);
     native_candidates mapped(node.mapped_node ? entries.size() : 0, options.scratch_resource);
@@ -558,7 +559,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
         mapped.append(std::move(*value));
       }
     }
-    if (!node.keyed->replace(target.mutable_data(), keys.addresses, mapped.addresses))
+    if (!node.keyed_storage->replace(target.mutable_data(), keys.addresses, mapped.addresses))
       return failure(errc::invalid_field);
     return {};
   }

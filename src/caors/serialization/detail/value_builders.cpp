@@ -4,8 +4,6 @@
 #include "caors/serialization/error.h"
 #include "helpers.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
-
 namespace caors::serialization::detail {
 
 [[nodiscard]] variant_result
@@ -38,87 +36,59 @@ make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>
   return variant::array(std::move(elements));
 }
 
-[[nodiscard]] variant_result make_set_value(const meta::set_view& view,
-                                            const serialization::context& context) {
-  const std::optional<std::size_t> size = view.size();
-  if (!view.valid() || !size.has_value()) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
+[[nodiscard]] variant_result
+make_set_value(const meta::cap::set_view<meta::cap::access::read_only>& view,
+               const serialization::context& context) {
+  const auto size = view.size();
   variant::array_type elements;
-  elements.reserve(*size);
-
-  auto current = view.begin();
-  auto last = view.end();
-  if (*size != 0 && current == last) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
-  for (; current != last; ++current) {
-    any_ref element = *current;
-    if (!element.valid()) {
-      return caors::unexpected{caors::error{errc::unsupported}};
-    }
-
+  elements.reserve(size);
+  auto status = visit_keyed_entries(view, size, [&](std::size_t, const any_ref& element) -> error {
     serialization::context nested_context{};
-    if (const error status = context.enter_nested_value(nested_context); status) {
-      return caors::unexpected{status};
+    if (const error nested = context.enter_nested_value(nested_context); nested) {
+      return nested;
     }
 
     variant_result encoded = make_serialized_value(element, nested_context);
     if (encoded.failed()) {
-      return encoded;
+      return encoded.error();
     }
 
     elements.push_back(*std::move(encoded));
-  }
-
+    return {};
+  });
+  if (status)
+    return caors::unexpected{status};
   return variant::array(std::move(elements));
 }
 
-[[nodiscard]] variant_result make_associative_value(const meta::associative_view& view,
-                                                    const serialization::context& context) {
-  const std::optional<std::size_t> size = view.size();
-  if (!view.valid() || !size.has_value()) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
+[[nodiscard]] variant_result
+make_associative_value(const meta::cap::map_view<meta::cap::access::read_only>& view,
+                       const serialization::context& context) {
+  const auto size = view.size();
   variant::dictionary_type entries;
-  entries.reserve(*size);
+  entries.reserve(size);
+  auto status = visit_keyed_entries(
+      view, size, [&](std::size_t, const any_ref& key, const any_ref& value) -> error {
+        serialization::context nested_context{};
+        if (const error nested = context.enter_nested_value(nested_context); nested) {
+          return nested;
+        }
 
-  auto current = view.begin();
-  auto last = view.end();
-  if (*size != 0 && current == last) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
+        variant_result encoded_key = make_serialized_value(key, nested_context);
+        if (encoded_key.failed()) {
+          return encoded_key.error();
+        }
 
-  for (; current != last; ++current) {
-    const meta::associative_entry_ref entry = *current;
-    any_ref key = entry.key();
-    any_ref value = entry.value();
-    if (!key.valid() || !value.valid()) {
-      return caors::unexpected{caors::error{errc::unsupported}};
-    }
+        variant_result encoded_value = make_serialized_value(value, nested_context);
+        if (encoded_value.failed()) {
+          return encoded_value.error();
+        }
 
-    serialization::context nested_context{};
-    if (const error status = context.enter_nested_value(nested_context); status) {
-      return caors::unexpected{status};
-    }
-
-    variant_result encoded_key = make_serialized_value(key, nested_context);
-    if (encoded_key.failed()) {
-      return encoded_key;
-    }
-
-    variant_result encoded_value = make_serialized_value(value, nested_context);
-    if (encoded_value.failed()) {
-      return encoded_value;
-    }
-
-    entries.push_back(
-        meta::variant_entry{*std::move(encoded_key), *std::move(encoded_value)});
-  }
-
+        entries.push_back(meta::variant_entry{*std::move(encoded_key), *std::move(encoded_value)});
+        return {};
+      });
+  if (status)
+    return caors::unexpected{status};
   return variant::dictionary(std::move(entries));
 }
 

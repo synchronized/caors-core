@@ -10,14 +10,18 @@
 
 namespace caors::meta::cap {
 /** @brief 唯一键容器的原生操作。写入入口可选。 */
-struct set_ops : keyed_container_ops {
+struct set_ops : detail::keyed_container_ops {
+  bool operator==(const set_ops&) const = default;
   bool (*contains)(const void*, const void*) = nullptr;
   bool (*erase)(void*, const void*) = nullptr;
   bool (*insert)(void*, const void*) = nullptr;
 };
 /** @brief 在宿主所属注册代解析关联类型。 */
 struct set_data {
+  bool operator==(const set_data&) const = default;
   meta::type (*key_type)(const meta::type&) noexcept = nullptr;
+  bool owns_elements = false;
+  bool complete_coverage = false;
 };
 template <typename T> struct set_traits;
 class set_facade;

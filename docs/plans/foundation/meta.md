@@ -236,7 +236,7 @@ MC12/13 Sequence：同质有序，不保证 O(1)；vector/array/C array/deque/li
 
 MC14 Sequence Identity：非 nil、同序列唯一 GUID；优先 Core identified_sequence<T> 分离身份与值，允许显式嵌入身份适配但必须保护身份约束；无 sidecar/set_identity。插入原子维护身份和值，调用者提供新 ID 或恢复旧 ID；移动/重排/替换保持身份，按 GUID 重新定位。不得通过普通 Sequence 插入绕过身份约束，具体联动原型待定。
 
-MC15 Map/Set：唯一可复制原生 Key，Key 只读，精确类型/上下文，无隐式转换。Map find Locator 拥有 Key 副本，按原生等价关系重新定位，删除后不可用、等价 Key 重插后恢复。同步 visit 作用域借用，禁止同容器结构修改，无 unordered 稳定遍历保证。无 multimap/multiset/rename_key/operator[]/upsert；重复插入/不存在删除报错。自定义 Key 持久化另行验证。
+MC15 Map/Set：唯一可复制原生 Key，Key 只读，精确类型/上下文，无隐式转换。Map find Locator 拥有 Key 副本，按原生等价关系重新定位，删除后不可用、等价 Key 重插后恢复。同步 visit 作用域借用，禁止同容器结构修改，无 unordered 稳定遍历保证。可提供跨步只读借用的绑定支持前向迭代器和范围 for，宿主须保持存活，结构修改后重新取得迭代器。无 multimap/multiset/rename_key/operator[]/upsert；重复插入/不存在删除报错。自定义 Key 持久化另行验证。
 
 MC16 Optional：value() 可有效但 unavailable；set 不创建，emplace 重建，reset 销毁；旧借用不恢复。允许嵌套 Optional，持久化另有限制。
 

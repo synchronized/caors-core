@@ -13,6 +13,7 @@
 #include "caors/meta/cap/representation.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
+#include "caors/meta/detail/keyed_storage.h"
 #include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"
@@ -63,7 +64,8 @@ struct plan_node {
   const meta::detail::sequence_storage* sequence_storage = nullptr;
   const meta::cap::sequence_identity_ops* sequence_identity = nullptr;
   std::size_t element_node = 0;
-  const meta::keyed_container_ops* keyed = nullptr;
+  const meta::cap::detail::keyed_container_ops* keyed = nullptr;
+  const meta::detail::keyed_storage* keyed_storage = nullptr;
   std::size_t key_node = 0;
   std::optional<std::size_t> mapped_node;
   bool complete_value() const noexcept {

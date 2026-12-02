@@ -5,19 +5,19 @@
 #include "caors/platform/shared_library.h"
 
 #include "caors/memory/tracking.h"
+#include "caors/meta/cap/map.h"
 #include "caors/meta/cap/sequence.h"
+#include "caors/meta/cap/set.h"
 #include "caors/meta/capability_facade.h"
 #include "caors/meta/instance.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
-#include "caors/meta/value/associative_view.h"
 #include "caors/meta/value/capabilities.h"
 #include "caors/meta/value/enum_view.h"
 #include "caors/meta/value/indirect_view.h"
 #include "caors/meta/value/pair_view.h"
-#include "caors/meta/value/set_view.h"
 #include "caors/meta/value/tuple_view.h"
 #include "caors/meta/value/variant_view.h"
 #include "caors/registration.h"
@@ -158,8 +158,16 @@ int main(int argc, char** argv) {
   if (!bound_sequence)
     return fail("无法绑定序列");
   auto sequence = std::move(*bound_sequence);
-  auto set = object.get_ref("tags").get_capability<caors::meta::set_capability>();
-  auto associative = object.get_ref("lookup").get_capability<caors::meta::associative_capability>();
+  auto bound_set = object.get_ref("tags").capability<caors::meta::cap::set>();
+  if (!bound_set)
+    return fail("无法绑定 set");
+  auto set = std::move(*bound_set);
+  auto bound_associative = object.get_ref("lookup").capability<caors::meta::cap::map>();
+  if (!bound_associative)
+    return fail("无法绑定 map");
+  auto associative = std::move(*bound_associative);
+  auto key_iterator = set.begin();
+  auto map_iterator = associative.begin();
   auto pair = object.get_ref("pair").get_capability<caors::meta::pair_capability>();
   auto tuple = object.get_ref("tuple").get_capability<caors::meta::tuple_capability>();
   auto variant = object.get_ref("variant").get_capability<caors::meta::variant_capability>();
@@ -188,11 +196,11 @@ int main(int argc, char** argv) {
       !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
       reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
       reflected_capability->value != 73 || !owned || !object || !object.find_property("value") ||
-      !sequence || sequence.size() != 3 || !factory || !factory_owned || !set ||
-      set.size() != std::optional<std::size_t>{2} || !associative ||
-      associative.size() != std::optional<std::size_t>{1} || !pair ||
-      pair.first_ref().try_get<int>() == nullptr || *pair.first_ref().try_get<int>() != 7 ||
-      !tuple || tuple.size() != 2 || tuple.element_ref(1).try_get<int>() == nullptr ||
+      !sequence || sequence.size() != 3 || !factory || !factory_owned || !set || set.size() != 2 ||
+      !associative || associative.size() != 1 || !(*key_iterator) || !(*map_iterator).first ||
+      !pair || pair.first_ref().try_get<int>() == nullptr ||
+      *pair.first_ref().try_get<int>() != 7 || !tuple || tuple.size() != 2 ||
+      tuple.element_ref(1).try_get<int>() == nullptr ||
       *tuple.element_ref(1).try_get<int>() != 80 || !variant ||
       variant.index() != std::optional<std::size_t>{0} ||
       variant.value_ref().try_get<int>() == nullptr || *variant.value_ref().try_get<int>() != 9 ||
@@ -223,9 +231,11 @@ int main(int argc, char** argv) {
   if (registry.detach_layer(*first->layer) || first->layer->in_flight_calls() == 0 ||
       registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
       reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
-      object || factory || factory_owned || constructor || constructor_owned ||
-      codec || codec_view || reflected_object || object_factory || created_owner || enum_value || schema || schema.raw() != nullptr || proxy_capability || proxy_view ||
-      sequence || set || associative || pair || tuple || variant || indirect) {
+      object || factory || factory_owned || constructor || constructor_owned || codec ||
+      codec_view || reflected_object || object_factory || created_owner || enum_value || schema ||
+      schema.raw() != nullptr || proxy_capability || proxy_view || sequence || set || associative ||
+      *key_iterator || (*map_iterator).first || key_iterator != set.end() || pair || tuple ||
+      variant || indirect) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
@@ -245,6 +255,8 @@ int main(int argc, char** argv) {
   }
   object = {};
   sequence = {};
+  key_iterator = {};
+  map_iterator = {};
   set = {};
   associative = {};
   pair = {};

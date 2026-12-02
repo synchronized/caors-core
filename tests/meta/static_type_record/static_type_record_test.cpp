@@ -2,7 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/intrinsic_traits.h"
+#include "caors/meta/cap/map.h"
 #include "caors/meta/cap/sequence.h"
+#include "caors/meta/cap/set.h"
 #include "caors/meta/cap/wrapper/std.h"
 #include "caors/meta/query.h"
 
@@ -158,23 +160,19 @@ TEST_CASE("meta static type data - sequence set and associative capabilities des
   CHECK(view->size() == 3);
   CHECK(view->at(1).try_borrow_const().data() == &values[1]);
 
-  const auto* set_ops = ops_of<caors::meta::set_ops, std::set<int>>();
-  REQUIRE(set_ops != nullptr);
-  REQUIRE(set_ops->get_value_type != nullptr);
-  CHECK(set_ops->get_value_type().id() == type_id_of<int>());
+  std::set<int> keys{4, 5};
+  const auto set = caors::meta::resolve<decltype(keys)>().capability<caors::meta::cap::set>();
+  REQUIRE(set);
+  CHECK(set.key_type().id() == type_id_of<int>());
+  CHECK(set.bind(caors::meta::any_ref::from(keys)).value().size() == 2);
 
-  std::set<int> set_values{4, 5};
-  CHECK(set_ops->size(&set_values) == 2);
-
-  const auto* associative_ops = ops_of<caors::meta::associative_ops, std::map<int, std::string>>();
-  REQUIRE(associative_ops != nullptr);
-  REQUIRE(associative_ops->get_key_type != nullptr);
-  REQUIRE(associative_ops->get_value_type != nullptr);
-  CHECK(associative_ops->get_key_type().id() == type_id_of<int>());
-  CHECK(associative_ops->get_value_type().id() == type_id_of<std::string>());
-
-  std::map<int, std::string> map_values{{7, "seven"}};
-  CHECK(associative_ops->size(&map_values) == 1);
+  std::map<int, std::string> values_by_key{{7, "seven"}};
+  const auto map =
+      caors::meta::resolve<decltype(values_by_key)>().capability<caors::meta::cap::map>();
+  REQUIRE(map);
+  CHECK(map.key_type().id() == type_id_of<int>());
+  CHECK(map.mapped_type().id() == type_id_of<std::string>());
+  CHECK(map.bind(caors::meta::any_ref::from(values_by_key)).value().size() == 1);
 }
 
 TEST_CASE("meta static type data - pair tuple and variant capabilities describe heterogeneous values",

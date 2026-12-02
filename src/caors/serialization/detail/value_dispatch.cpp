@@ -337,15 +337,20 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
   }
 
   case meta::type_kind::set: {
-    meta::set_view set = value.get_capability<meta::set_capability>();
-    return set.valid() ? make_set_value(set, context)
-                       : caors::unexpected{caors::error{errc::unsupported}};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return caors::unexpected{caors::error{errc::unsupported}};
+    auto set = value.capability<meta::cap::set>();
+    return set ? make_set_value(*set, context) : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::associative: {
-    meta::associative_view associative = value.get_capability<meta::associative_capability>();
-    return associative.valid() ? make_associative_value(associative, context)
-                               : caors::unexpected{caors::error{errc::unsupported}};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return caors::unexpected{caors::error{errc::unsupported}};
+    auto associative = value.capability<meta::cap::map>();
+    return associative ? make_associative_value(*associative, context)
+                       : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::pair: {
@@ -409,14 +414,20 @@ error write_serialized_value(writer& writer, const any_ref& value,
   }
 
   case meta::type_kind::set: {
-    meta::set_view set = value.get_capability<meta::set_capability>();
-    return set.valid() ? write_set_value(writer, set, context) : error{errc::unsupported};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return errc::unsupported;
+    auto set = value.capability<meta::cap::set>();
+    return set ? write_set_value(writer, *set, context) : error{errc::unsupported};
   }
 
   case meta::type_kind::associative: {
-    meta::associative_view associative = value.get_capability<meta::associative_capability>();
-    return associative.valid() ? write_associative_value(writer, associative, context)
-                               : error{errc::unsupported};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return errc::unsupported;
+    auto associative = value.capability<meta::cap::map>();
+    return associative ? write_associative_value(writer, *associative, context)
+                       : error{errc::unsupported};
   }
 
   case meta::type_kind::pair: {
@@ -473,14 +484,10 @@ error read_serialized_value(reader& reader, const any_ref& target,
     return read_sequence_value(reader, target, context);
 
   case meta::type_kind::set:
-    return target.get_capability<meta::set_capability>().valid()
-               ? read_set_value(reader, target, context)
-               : error{errc::unsupported};
+    return read_set_value(reader, target, context);
 
   case meta::type_kind::associative:
-    return target.get_capability<meta::associative_capability>().valid()
-               ? read_associative_value(reader, target, context)
-               : error{errc::unsupported};
+    return read_associative_value(reader, target, context);
 
   case meta::type_kind::pair:
     return target.get_capability<meta::pair_capability>().valid()

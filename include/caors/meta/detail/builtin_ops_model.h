@@ -6,12 +6,11 @@
 
 #include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/cap/scalar/std.h"
-#include "caors/meta/detail/builtin/associative_ops_model.h"
 #include "caors/meta/detail/builtin/enum_ops_model.h"
 #include "caors/meta/detail/builtin/indirect_ops_model.h"
+#include "caors/meta/detail/builtin/keyed_storage_model.h"
 #include "caors/meta/detail/builtin/pair_ops_model.h"
 #include "caors/meta/detail/builtin/sequence_storage_model.h"
-#include "caors/meta/detail/builtin/set_ops_model.h"
 #include "caors/meta/detail/builtin/tuple_ops_model.h"
 #include "caors/meta/detail/builtin/variant_ops_model.h"
 
@@ -35,10 +34,8 @@ template <typename T> [[nodiscard]] builtin_ops builtin_ops_of() {
     return indirect_ops_ptr_of<type>();
   } else if constexpr (cap::sequence_traits<type>::enabled) {
     return sequence_storage_of<type>();
-  } else if constexpr (cap::set_traits<type>::is_set) {
-    return set_ops_ptr_of<type>();
-  } else if constexpr (cap::map_traits<type>::is_associative) {
-    return associative_ops_ptr_of<type>();
+  } else if constexpr (has_keyed_storage<type>) {
+    return &standard_keyed_storage<type>();
   } else if constexpr (cap::pair_traits<type>::is_pair) {
     return pair_ops_ptr_of<type>();
   } else if constexpr (cap::tuple_traits<type>::is_tuple) {

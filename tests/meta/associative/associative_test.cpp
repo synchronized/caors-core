@@ -6,10 +6,11 @@
 #include "caors/meta/cap/map.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/registry_builder.h"
+#include <memory>
+#include <ranges>
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -40,7 +41,6 @@ TEST_CASE("meta - associative property view exposes key and value metadata", "[m
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -59,77 +59,37 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   REQUIRE(values);
 
   hash_map_ops_holder instance{};
-  caors::meta::associative_view map = values.get_ref(caors::meta::view(instance))
-                                          .get_capability<caors::meta::associative_capability>();
-  CHECK(map.valid());
-  CHECK(map.writable());
-  CHECK(map.get_key_type().id() == registered_type_id("int"));
-  CHECK(map.get_key_type().name() == "int");
-  CHECK(map.get_value_type().id() == registered_type_id("int"));
-  CHECK(map.get_value_type().name() == "int");
-  CHECK(map.get_mapped_type().id() == registered_type_id("int"));
-  CHECK(map.get_mapped_type().name() == "int");
-
-  CHECK(map.insert_value(caors::any::from(7), caors::any::from(70)));
-  CHECK_FALSE(map.insert_value(caors::any::from(7), caors::any::from(700)));
-  CHECK_FALSE(map.insert_value(caors::any::from(8.0F), caors::any::from(80)));
-
-  int key_sum = 0;
-  int value_sum = 0;
-  for (caors::meta::associative_entry_ref entry : map) {
-    const int* key = entry.key().try_get<int>();
-    const int* value = entry.value().try_get<int>();
-    REQUIRE(key != nullptr);
-    REQUIRE(value != nullptr);
-    key_sum += *key;
-    value_sum += *value;
-  }
-  CHECK(key_sum == 7);
-  CHECK(value_sum == 70);
-
-  const std::optional<std::size_t> size = map.size();
-  REQUIRE(size.has_value());
-  CHECK(*size == 1);
-
-  const hash_map_ops_holder& readonly_instance = instance;
-  caors::meta::associative_view readonly_map =
-      values.get_ref(caors::meta::view_const(readonly_instance))
-          .get_capability<caors::meta::associative_capability>();
-  CHECK(readonly_map.valid());
-  CHECK_FALSE(readonly_map.writable());
-  CHECK_FALSE(readonly_map.insert_value(caors::any::from(8), caors::any::from(80)));
-  CHECK_FALSE(readonly_map.clear());
-
-  int readonly_key = 0;
-  int readonly_mapped = 0;
-  int readonly_count = 0;
-  for (caors::meta::associative_entry_ref entry : readonly_map) {
-    const int* key = entry.key().try_get<int>();
-    const int* mapped = entry.value().try_get<int>();
-    REQUIRE(key != nullptr);
-    REQUIRE(mapped != nullptr);
-    readonly_key = *key;
-    readonly_mapped = *mapped;
-    ++readonly_count;
-  }
-
-  CHECK(readonly_count == 1);
-  CHECK(readonly_key == 7);
-  CHECK(readonly_mapped == 70);
-
-  auto detached_iterator = [&] {
-    auto temporary = values.get_ref(caors::meta::view(instance))
-                         .get_capability<caors::meta::associative_capability>();
-    return temporary.begin();
-  }();
-  const caors::meta::associative_entry_ref detached_entry = *detached_iterator;
-  REQUIRE(detached_entry.key().try_get<int>() != nullptr);
-  CHECK(*detached_entry.key().try_get<int>() == 7);
-
-  CHECK(map.clear());
-  const std::optional<std::size_t> empty_size = map.size();
-  REQUIRE(empty_size.has_value());
-  CHECK(*empty_size == 0);
+  namespace cap = caors::meta::cap;
+  auto host = values.get_ref(caors::meta::view(instance));
+  auto facade = host.get_type().capability<cap::map>();
+  REQUIRE(facade);
+  CHECK(facade.key_type().id() == registered_type_id("int"));
+  CHECK(facade.mapped_type().name() == "int");
+  auto map = facade.bind<cap::access::read_write>(host);
+  REQUIRE(map);
+  int k = 7;
+  auto key = caors::any_ref::from(k);
+  REQUIRE(map->insert(key, caors::any::from(70)));
+  CHECK_FALSE(map->insert(key, caors::any::from(700)));
+  CHECK_FALSE(map->insert(caors::any::from(8.0F).ref(), caors::any::from(80)));
+  CHECK(map->size() == 1);
+  const auto readonly = values.get_ref(caors::meta::view_const(std::as_const(instance)));
+  CHECK_FALSE(facade.bind<cap::access::read_write>(readonly));
+  auto read = facade.bind(readonly);
+  REQUIRE(read);
+  std::size_t count = 0;
+  CHECK(read->visit([&](caors::any_ref entry_key, caors::any_ref mapped) {
+    REQUIRE(entry_key.try_get<int>());
+    REQUIRE(mapped.try_get<int>());
+    CHECK(*entry_key.try_get<int>() == k);
+    CHECK(*mapped.try_get<int>() == 70);
+    CHECK_FALSE(entry_key.writable());
+    CHECK_FALSE(mapped.writable());
+    ++count;
+    return true;
+  }));
+  CHECK(count == 1);
+  REQUIRE(map->erase(key));
   CHECK(instance.values.empty());
 }
 
@@ -137,7 +97,6 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
 #include "caors/meta/value/capabilities.h"
 
 using namespace test_meta;
@@ -162,56 +121,70 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
   CHECK(values.get_element_type().name() == "int");
 
   hash_set_holder instance{};
-  caors::meta::set_view set =
-      values.get_ref(caors::meta::view(instance)).get_capability<caors::meta::set_capability>();
-  CHECK(set.valid());
-  CHECK(set.writable());
-  CHECK(set.get_value_type().id() == registered_type_id("int"));
-  CHECK(set.get_value_type().name() == "int");
-  CHECK(set.get_element_type().id() == registered_type_id("int"));
-  CHECK(set.get_element_type().name() == "int");
-  CHECK(set.insert_value(caors::any::from(11)));
-  CHECK_FALSE(set.insert_value(caors::any::from(11)));
-  CHECK_FALSE(set.insert_value(caors::any::from(2.0F)));
-
-  int set_sum = 0;
-  for (caors::any_ref value : set) {
-    const int* typed = value.try_get<int>();
-    REQUIRE(typed != nullptr);
-    set_sum += *typed;
-  }
-  CHECK(set_sum == 11);
-
-  const std::optional<std::size_t> size = set.size();
-  REQUIRE(size.has_value());
-  CHECK(*size == 1);
-
-  const hash_set_holder& readonly_instance = instance;
-  caors::meta::set_view readonly_set = values.get_ref(caors::meta::view_const(readonly_instance))
-                                           .get_capability<caors::meta::set_capability>();
-  CHECK(readonly_set.valid());
-  CHECK_FALSE(readonly_set.writable());
-  CHECK_FALSE(readonly_set.insert_value(caors::any::from(12)));
-  CHECK_FALSE(readonly_set.clear());
-
-  int visited = 0;
-  for (caors::any_ref element : readonly_set) {
-    const int* value = element.try_get<int>();
-    REQUIRE(value != nullptr);
-    visited = *value;
-  }
-  CHECK(visited == 11);
-
-  auto detached_iterator = [&] {
-    auto temporary =
-        values.get_ref(caors::meta::view(instance)).get_capability<caors::meta::set_capability>();
-    return temporary.begin();
-  }();
-  REQUIRE((*detached_iterator).try_get<int>() != nullptr);
-  CHECK(*(*detached_iterator).try_get<int>() == 11);
-
-  CHECK(set.clear());
+  namespace cap = caors::meta::cap;
+  auto host = values.get_ref(caors::meta::view(instance));
+  auto facade = host.get_type().capability<cap::set>();
+  REQUIRE(facade);
+  CHECK(facade.key_type().name() == "int");
+  auto set = facade.bind<cap::access::read_write>(host);
+  REQUIRE(set);
+  int k = 11;
+  auto key = caors::any_ref::from(k);
+  REQUIRE(set->insert(key));
+  CHECK_FALSE(set->insert(key));
+  CHECK_FALSE(set->insert(caors::any::from(2.0F).ref()));
+  CHECK(set->size() == 1);
+  auto readonly = values.get_ref(caors::meta::view_const(std::as_const(instance)));
+  CHECK_FALSE(facade.bind<cap::access::read_write>(readonly));
+  REQUIRE(set->as_const().visit([&](caors::any_ref element) {
+    REQUIRE(element.try_get<int>());
+    CHECK(*element.try_get<int>() == k);
+    CHECK_FALSE(element.writable());
+    return true;
+  }));
+  REQUIRE(set->erase(key));
   CHECK(instance.values.empty());
+}
+
+TEST_CASE("Map 和 Set 迭代器复制后独立前进并只读借用原生元素", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  std::map<int, std::unique_ptr<int>> values;
+  values.emplace(2, std::make_unique<int>(3));
+  values.emplace(9, std::make_unique<int>(10));
+  auto host = caors::any_ref::from(values);
+  auto map = host.capability<cap::map, cap::access::read_write>().value();
+  REQUIRE(map.iterable());
+  static_assert(std::ranges::forward_range<decltype(map)>);
+  auto first = host.capability<cap::map>().value().begin();
+  auto it = first;
+  auto previous = it++;
+  CHECK(previous == first);
+  CHECK(first != it);
+  auto [key, mapped] = *first;
+  CHECK(key.data() == &values.begin()->first);
+  CHECK(mapped.data() == &values.begin()->second);
+  CHECK_FALSE(key.writable());
+  CHECK_FALSE(mapped.writable());
+  CHECK((*it).second.data() == &values.at(9));
+  CHECK(++it == map.end());
+  std::size_t visited = 0;
+  for (auto [k, v] : map) {
+    CHECK(k.valid());
+    CHECK(v.valid());
+    ++visited;
+  }
+  CHECK(visited == values.size());
+
+  std::set<int> keys;
+  auto set = caors::any_ref::from(keys).capability<cap::set>().value();
+  REQUIRE(set.iterable());
+  static_assert(std::ranges::forward_range<decltype(set)>);
+  CHECK(set.begin() == set.end());
+  keys.insert(4);
+  for (auto entry : set) {
+    CHECK_FALSE(entry.writable());
+    CHECK(entry.data() == &*keys.begin());
+  }
 }
 
 TEST_CASE("映射位置拥有键副本并按宿主等价关系重新定位", "[meta][capability]") {
