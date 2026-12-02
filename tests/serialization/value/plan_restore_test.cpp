@@ -347,7 +347,7 @@ struct to_ticks {
   static ticks to_representation(const length& l) { return {l.value}; }
   static result<length> from_representation(const ticks& t) {
     if (t.count < 0)
-      return unexpected{error{errc::invalid_argument}};
+      return caors::unexpected{error{errc::invalid_argument}};
     return length(t.count);
   }
 };

@@ -41,7 +41,7 @@ variant_reader::variant_reader(const variant& value,
       current_elements_(memory::allocator<const variant*>{scratch_resource}),
       dictionary_stack_(memory::allocator<dictionary_context>{scratch_resource}),
       polymorphic_values_(memory::allocator<const variant*>{scratch_resource}),
-      polymorphic_object_depths_(memory::allocator<std::size_t>{scratch_resource}) {}
+      selected_(memory::allocator<const variant*>{scratch_resource}) {}
 
 format_features variant_reader::features() const noexcept {
   return format_features::named_fields | format_features::numeric_fields |
@@ -50,9 +50,6 @@ format_features variant_reader::features() const noexcept {
 
 error variant_reader::begin_object(const type_schema&) {
   const variant* object = current_value();
-  if (object == nullptr && object_stack_.empty()) {
-    object = root_;
-  }
   if (object == nullptr || object->kind() != meta::variant_kind::object) {
     return {errc::invalid_argument};
   }
@@ -82,32 +79,13 @@ const meta::variant_member* variant_reader::find_member(const field_schema& fiel
 }
 
 const variant* variant_reader::current_value() const noexcept {
-  if (!dictionary_stack_.empty() && dictionary_stack_.back().current != nullptr) {
-    return dictionary_stack_.back().current;
-  }
+  return selected_.empty() ? root_ : selected_.back();
+}
 
-  if (!polymorphic_values_.empty() && object_stack_.size() == polymorphic_object_depths_.back()) {
-    return polymorphic_values_.back();
-  }
-
-  if (!current_members_.empty() && current_members_.back() != nullptr &&
-      object_stack_.size() > array_stack_.size()) {
-    return &current_members_.back()->value;
-  }
-
-  if (!current_elements_.empty() && current_elements_.back() != nullptr) {
-    return current_elements_.back();
-  }
-
-  if (!current_members_.empty() && current_members_.back() != nullptr) {
-    return &current_members_.back()->value;
-  }
-
-  if (!polymorphic_values_.empty()) {
-    return polymorphic_values_.back();
-  }
-
-  return nullptr;
+result<std::string_view> variant_reader::field_name_at(std::size_t index) const {
+  if (object_stack_.empty() || index >= object_stack_.back()->as_object().size())
+    return unexpected{error{errc::not_found}};
+  return object_stack_.back()->as_object()[index].name.view();
 }
 
 error variant_reader::begin_field(const field_schema& field) {
@@ -120,6 +98,7 @@ error variant_reader::begin_field(const field_schema& field) {
     return {errc::not_found};
   }
 
+  selected_.push_back(&current_members_.back()->value);
   return {};
 }
 
@@ -147,6 +126,7 @@ error variant_reader::begin_element(std::size_t index) {
   }
 
   current_elements_.back() = &array->as_array()[index];
+  selected_.push_back(current_elements_.back());
   return {};
 }
 
@@ -206,15 +186,18 @@ error variant_reader::begin_key() {
   }
 
   context.current = context.entry != nullptr ? &context.entry->key : &context.pair->as_array()[0];
+  selected_.push_back(context.current);
   return {};
 }
 
 error variant_reader::end_key() {
-  if (dictionary_stack_.empty() || dictionary_stack_.back().current == nullptr) {
+  if (dictionary_stack_.empty() || dictionary_stack_.back().current == nullptr ||
+      selected_.empty() || selected_.back() != dictionary_stack_.back().current) {
     return {errc::invalid_argument};
   }
 
   dictionary_stack_.back().current = nullptr;
+  selected_.pop_back();
   return {};
 }
 
@@ -229,15 +212,18 @@ error variant_reader::begin_value() {
   }
 
   context.current = context.entry != nullptr ? &context.entry->value : &context.pair->as_array()[1];
+  selected_.push_back(context.current);
   return {};
 }
 
 error variant_reader::end_value() {
-  if (dictionary_stack_.empty() || dictionary_stack_.back().current == nullptr) {
+  if (dictionary_stack_.empty() || dictionary_stack_.back().current == nullptr ||
+      selected_.empty() || selected_.back() != dictionary_stack_.back().current) {
     return {errc::invalid_argument};
   }
 
   dictionary_stack_.back().current = nullptr;
+  selected_.pop_back();
   return {};
 }
 
@@ -360,26 +346,29 @@ error variant_reader::begin_polymorphic_value(const serialization::context& cont
   }
 
   polymorphic_values_.push_back(value);
-  polymorphic_object_depths_.push_back(object_stack_.size());
+  selected_.push_back(value);
   return {};
 }
 
 error variant_reader::end_polymorphic_value() {
-  if (polymorphic_values_.empty() || polymorphic_object_depths_.empty()) {
+  if (polymorphic_values_.empty() || selected_.empty() ||
+      selected_.back() != polymorphic_values_.back()) {
     return {errc::invalid_argument};
   }
 
   polymorphic_values_.pop_back();
-  polymorphic_object_depths_.pop_back();
+  selected_.pop_back();
   return {};
 }
 
 error variant_reader::end_element() {
-  if (current_elements_.empty() || current_elements_.back() == nullptr) {
+  if (current_elements_.empty() || current_elements_.back() == nullptr || selected_.empty() ||
+      selected_.back() != current_elements_.back()) {
     return {errc::invalid_argument};
   }
 
   current_elements_.back() = nullptr;
+  selected_.pop_back();
   return {};
 }
 
@@ -394,11 +383,13 @@ error variant_reader::end_array() {
 }
 
 error variant_reader::end_field() {
-  if (current_members_.empty() || current_members_.back() == nullptr) {
+  if (current_members_.empty() || current_members_.back() == nullptr || selected_.empty() ||
+      selected_.back() != &current_members_.back()->value) {
     return {errc::invalid_argument};
   }
 
   current_members_.back() = nullptr;
+  selected_.pop_back();
   return {};
 }
 

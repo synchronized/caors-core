@@ -57,3 +57,11 @@ Windows x64，`windows-msvc-debug`。通过 `scripts/msvc.ps1 -Action configure`
 ## 待验范围
 
 按本阶段约定只编译、链接。运行时往返、跨 DLL 生命周期与分配释放的断言尚待执行，P06/P07 和版本验收仍需运行证据。身份序列等策略仍待继续集成。平台矩阵、实际 Gneiss 迁移和版本发布门槛见[活动计划](../plans/foundation-redesign.md)。
+
+## 2026-12-02 普通配置格式批次
+
+Windows x64，`windows-msvc-static-debug`。本机以 MSVC 编译并运行 Serialization 的 value、core、container、pointer、polymorphic、codec、math、api 和 messagepack 九个测试目标，共 247 个用例、3092 条断言通过。
+
+同一份关卡配置经冻结 Plan 读取手写 JSON，并以稳定字段名写出 JSON 和 MessagePack。用例覆盖非必需字段缺失、显式 null、嵌套记录及数组、位向量根、64 位无符号整数上界、浮点精度、预算和失败字段路径。旧容器读取的资源传播用例覆盖共享临时资源上的嵌套数组，已验证其缓冲在 reader 使用期间保持有效。[配置用例](../../tests/serialization/value/plan_io_test.cpp) · [资源传播用例](../../tests/serialization/container/resource_test.cpp)
+
+本批验收限于 Windows 静态调试构建的序列化模块。MessagePack 后端迁移、跨平台运行及版本验收继续按[整合计划](../plans/foundation-redesign.md)推进。

@@ -11,7 +11,6 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
-#include <sstream>
 #include <string_view>
 #include <system_error>
 
@@ -236,16 +235,13 @@ error serialization::json_writer::write_f64(double value) {
   }
 
   std::array<char, 64> buffer{};
+  // 使用可往返到同一浮点值的最短十进制表示。
   const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value,
-                                    std::chars_format::general, 6);
-  if (result.ec == std::errc{}) {
-    status = write_text(
-        std::string_view{buffer.data(), static_cast<std::size_t>(result.ptr - buffer.data())});
-  } else {
-    std::ostringstream output;
-    output << value;
-    status = write_text(output.str());
-  }
+                                    std::chars_format::general);
+  if (result.ec != std::errc{})
+    return {errc::invalid_argument};
+  status = write_text(
+      std::string_view{buffer.data(), static_cast<std::size_t>(result.ptr - buffer.data())});
   if (status) {
     return status;
   }

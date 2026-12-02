@@ -23,6 +23,8 @@ public:
 
   [[nodiscard]] virtual format_features features() const noexcept = 0;
   [[nodiscard]] virtual error begin_object(const type_schema& type) = 0;
+  /** @brief 枚举当前对象的实际输入字段。名称借用至 end_object，越界返回 not_found。 */
+  [[nodiscard]] virtual result<std::string_view> field_name_at(std::size_t index) const;
   [[nodiscard]] virtual error begin_field(const field_schema& field) = 0;
   [[nodiscard]] virtual error begin_array(std::size_t& size) = 0;
   [[nodiscard]] virtual error begin_element(std::size_t index) = 0;

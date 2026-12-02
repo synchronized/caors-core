@@ -16,6 +16,7 @@
 #include "caors/serialization/json_reader.h"
 #include "caors/serialization/json_writer.h"
 #include "caors/serialization/messagepack.h"
+#include "caors/serialization/plan_set.h"
 #include "caors/serialization/schema_query.h"
 #include "caors/serialization/writer.h"
 
@@ -24,6 +25,16 @@
 #include <utility>
 
 namespace caors::serialization {
+
+/** @brief 用冻结计划写出普通配置 JSON，返回的文本拥有其数据。 */
+[[nodiscard]] CAORS_API result<base::string, plan_error>
+to_json(const plan& compiled, meta::const_any_ref host, execution_options options = {});
+
+/** @brief 按冻结计划读取普通配置 JSON。解析或预检失败时保留宿主原值。 */
+[[nodiscard]] CAORS_API result<void, plan_error> read_json_from(const plan& compiled,
+                                                                const meta::any_ref& host,
+                                                                std::string_view text,
+                                                                execution_options options = {});
 
 namespace detail {
 

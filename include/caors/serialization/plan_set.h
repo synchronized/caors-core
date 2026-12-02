@@ -24,6 +24,9 @@ struct representation;
 
 namespace caors::serialization {
 
+class writer;
+class reader;
+
 /** @brief 挂载到原生类型，指定整个计划使用的持久化协议。仅可选择有独立编码策略的协议。 */
 template <typename C> struct use_capability;
 template <> struct use_capability<cap::codec> {
@@ -133,6 +136,12 @@ public:
   /** @brief 从同代同类型的原生根采集不可变值。 */
   [[nodiscard]] CAORS_API result<core::value, plan_error>
   capture(const meta::any_ref& root, execution_options options = {}) const;
+  /** @brief 按编译后的字段名将普通配置写到格式后端，输出失败时丢弃本次输出。 */
+  [[nodiscard]] CAORS_API result<void, plan_error> write(writer& output, meta::const_any_ref root,
+                                                         execution_options options = {}) const;
+  /** @brief 从具名字段格式读入并预检，再按原地恢复语义写入同代宿主。 */
+  [[nodiscard]] CAORS_API result<void, plan_error>
+  restore_into(const meta::any_ref& target, reader& input, execution_options options = {}) const;
   /** @brief 值构造并恢复新对象。Any 拥有对象，反射查询仍借用注册代。 */
   [[nodiscard]] CAORS_API result<meta::any, plan_error>
   construct(const core::value& input, execution_options options = {}) const;
@@ -147,6 +156,7 @@ public:
 
 private:
   friend class plan_set_ref;
+  error prepare_capture(const meta::any_ref& root, execution_options& limits) const;
   plan(const detail::plan_set_data* data, std::size_t index, plan_operation operations)
       : data_(data), index_(index), operations_(operations) {}
   bool permits(plan_operation operation) const noexcept {

@@ -266,18 +266,29 @@ TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]
   CHECK(scores->value.as_array()[2].as_i64() == 3);
 }
 
+namespace {
+struct bit_vector_actor {
+  std::vector<bool> flags;
+};
+} // namespace
+
 TEST_CASE("位向量在 JSON 和 Variant 中保持布尔数组", "[serialization]") {
-  std::vector<bool> source{true, false, true};
+  require_serializable_property_type<bit_vector_actor>("caors.test.serialization.bit_vector_actor",
+                                                       "flags", &bit_vector_actor::flags);
+  bit_vector_actor source{{true, false, true}};
   auto json = caors::to_json(source);
   REQUIRE(json.succeeded());
-  CHECK(json.value() == "[true,false,true]");
-  std::vector<bool> decoded{false};
+  CHECK(json.value() == R"({"flags":[true,false,true]})");
+  bit_vector_actor decoded{{false}};
   REQUIRE(caors::read_json_from(decoded, json.value()).succeeded());
-  CHECK(decoded == source);
+  CHECK(decoded.flags == source.flags);
   auto value = caors::to_value(source);
   REQUIRE(value.succeeded());
-  REQUIRE(value->is_array());
-  REQUIRE(value->as_array().size() == 3);
-  CHECK(value->as_array()[0].as_bool());
-  CHECK_FALSE(value->as_array()[1].as_bool());
+  auto* flags = value->find_member(caors::string_name{"flags"});
+  REQUIRE(flags);
+  REQUIRE(flags->value.is_array());
+  REQUIRE(flags->value.as_array().size() == 3);
+  CHECK(flags->value.as_array()[0].as_bool());
+  CHECK_FALSE(flags->value.as_array()[1].as_bool());
+  CHECK(flags->value.as_array()[2].as_bool());
 }

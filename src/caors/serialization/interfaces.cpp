@@ -31,6 +31,10 @@ error writer::write_null() { return {errc::unsupported}; }
 
 reader::~reader() = default;
 
+result<std::string_view> reader::field_name_at(std::size_t) const {
+  return unexpected{error{errc::unsupported}};
+}
+
 error reader::begin_dictionary(std::size_t&) { return {errc::unsupported}; }
 
 error reader::begin_entry(std::size_t) { return {errc::unsupported}; }

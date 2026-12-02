@@ -16,6 +16,7 @@ public:
 
   [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object(const type_schema& type) override;
+  [[nodiscard]] result<std::string_view> field_name_at(std::size_t index) const override;
   [[nodiscard]] error begin_field(const field_schema& field) override;
   [[nodiscard]] error begin_array(std::size_t& size) override;
   [[nodiscard]] error begin_element(std::size_t index) override;
@@ -63,7 +64,8 @@ private:
   vector<const variant*> current_elements_;
   vector<dictionary_context> dictionary_stack_;
   vector<const variant*> polymorphic_values_;
-  vector<std::size_t> polymorphic_object_depths_;
+  // 最近进入的字段、元素、键、值或多态载荷决定当前读取位置。
+  vector<const variant*> selected_;
 };
 
 } // namespace caors::serialization

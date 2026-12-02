@@ -5,7 +5,23 @@
 
 冻结注册代上的 `serialization::plan` 在原生对象和不可变 `core::value` 之间执行采集、构造、原地恢复或整值替换。`encode_value_json` 和 `decode_value_json` 读写这一逻辑值的自描述 JSON。[Plan 接口](../../include/caors/serialization/plan_set.h) · [Value JSON 接口](../../include/caors/serialization/value_json.h)
 
-现有 `to_json`、`read_json_from` 等普通格式入口通过反射字段和原有 reader/writer 调度。`to_value` 和 `parse_messagepack` 返回的 DOM 类型仍是 `meta::variant`。普通配置 JSON 和自描述 Value JSON 各有约定的文档形状。[格式入口](../../include/caors/serialization/operations.h) · [MessagePack 接口](../../include/caors/serialization/messagepack.h)
+普通配置可以用同一个冻结 Plan 读写 JSON 和 MessagePack。未传 Plan 的格式入口仍使用原有反射调度。`to_value` 和 `parse_messagepack` 返回 `meta::variant`。[格式入口](../../include/caors/serialization/operations.h) · [MessagePack 接口](../../include/caors/serialization/messagepack.h)
+
+## 用冻结 Plan 读写普通配置
+
+根登记 `plan_operation::capture | plan_operation::restore_into` 后，从计划集取出 `plan`，用同代的 `meta::any_ref` 绑定宿主。下面的 `host` 指向一个已存在的配置对象。
+
+```cpp
+auto loaded = caors::serialization::read_json_from(plan, host, json_text);
+if (!loaded) return loaded.error().cause;
+auto saved = caors::serialization::to_json(plan, host.as_const());
+```
+
+记录写出稳定字段名，位置序列写成数组，枚举写登记名称，GUID 和身份引用写为字符串。可选字段缺失时原地恢复保留原值，显式 `null` 清空该字段。输入中的未知字段默认报错，可通过 `execution_options::ignore_unknown_fields` 跳过。普通 JSON writer 以可往返的十进制文本写出有限浮点数。64 位整数使用整数读写。
+
+`plan.write(writer, root)` 从宿主遍历字段和元素，JSON 后端直接生成文本。读取先将输入转换为 `core::value` 做结构和数值预检，再调用原地恢复。解析或预检失败保留宿主原值。原生 setter 的失败语义与 `restore_into` 相同。调用方提供的 reader 或 writer 在失败后可能已消耗部分输入或写出部分结果。
+
+同一计划可以写入 `messagepack_writer`，读回时将 `parse_messagepack` 的结果交给 `variant_reader`。该后端的写入缓冲和解析目前均使用旧 DOM。普通配置入口支持记录、标量、枚举、GUID 引用、可选值、位置序列及其显式 representation。遇到 Codec、拥有对象、Variant、关联容器或有身份的序列时返回 `unsupported`。这些策略的逻辑值可以继续通过 `capture` 和自描述 Value JSON 保存。[配置往返用例](../../tests/serialization/value/plan_io_test.cpp)
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
@@ -873,8 +889,7 @@ resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>
 跨存档引用由宿主管理。原有存档以 GUID 字符串表示目标，以 `null` 表示空引用。宿主可以用
 `std::optional<caors::guid>` 映射原字段，读回后在自己的对象表中查找 GUID。旧格式读取器还接受
 全零 GUID 表示空引用；再次写出时可将这种输入归一为 `std::nullopt`。查找、目标类型检查
-和对象寿命由宿主负责。[持久引用示例](../../examples/object/persistent_reference.cpp)读取旧存档，
-访问宿主持有的对象，并在删除目标后报告 `not_found`。
+和对象寿命由宿主负责。冻结 Plan 可保留未加载目标的 GUID，读回后由宿主解析。[身份引用测试](../../tests/serialization/value/reference_graph_test.cpp)
 
 仍使用 `object_ptr<T>` 字段的宿主可以给上下文绑定自己的 `external_ref_resolver_ops`：
 选择 `external_ref_identity::guid`，在 encode 回调中映射到已绑定的 GUID，

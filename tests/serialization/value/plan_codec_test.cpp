@@ -39,7 +39,7 @@ struct decode {
     auto child = in.find("count");
     auto* n = child ? child->get_if<std::int64_t>() : nullptr;
     if (!n || *n < 0)
-      return unexpected{error{serialization::errc::invalid_argument}};
+      return caors::unexpected{error{serialization::errc::invalid_argument}};
     return sample{*n};
   }
 };

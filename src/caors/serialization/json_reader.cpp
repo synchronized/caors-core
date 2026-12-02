@@ -347,7 +347,13 @@ json_reader::json_reader(std::string_view text, json_options options,
       array_stack_(memory::allocator<array_context>{scratch_resource_}),
       dictionary_stack_(memory::allocator<dictionary_context>{scratch_resource_}),
       polymorphic_values_(memory::allocator<json_span>{scratch_resource_}),
-      polymorphic_object_depths_(memory::allocator<std::size_t>{scratch_resource_}) {}
+      polymorphic_object_depths_(memory::allocator<std::size_t>{scratch_resource_}) {
+  // 子节点的区间已去除空白，根标量也遵循相同约定。
+  constexpr std::string_view whitespace = " \t\n\r";
+  const auto first = text.find_first_not_of(whitespace);
+  if (first != std::string_view::npos)
+    root_ = {first, text.find_last_not_of(whitespace) + 1, true};
+}
 
 format_features json_reader::features() const noexcept {
   return format_features::named_fields | format_features::ordered_fields |
@@ -369,6 +375,12 @@ error json_reader::begin_object(const type_schema& type) {
 
   object_stack_.push_back(std::move(context));
   return {};
+}
+
+result<std::string_view> json_reader::field_name_at(std::size_t index) const {
+  if (object_stack_.empty() || index >= object_stack_.back().members.size())
+    return unexpected{error{errc::not_found}};
+  return std::string_view{object_stack_.back().members[index].name};
 }
 
 error json_reader::begin_field(const field_schema& field) {

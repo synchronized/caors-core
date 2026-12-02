@@ -22,7 +22,7 @@ namespace {
 using namespace caors;
 using namespace caors::serialization;
 
-constexpr auto id = guid::literal("769e0644-f4f7-492b-9c6e-287b764ae880");
+constexpr auto fixture_guid = guid::literal("769e0644-f4f7-492b-9c6e-287b764ae880");
 struct item {
   explicit item(int n) : number(n) {}
   item(item&&) noexcept = default;
@@ -39,7 +39,7 @@ result<item> make_item(int n) {
 
 meta::registry_ref types() {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<item>(id)
+  REQUIRE_FALSE(types.type<item>(fixture_guid)
                     .metadata(record{record_policy::all})
                     .property<&item::number>("n")
                     .factory<&make_item>(factory_binding{"n"})
@@ -47,7 +47,8 @@ meta::registry_ref types() {
   return types.build().value();
 }
 core::value row(int n) {
-  return core::value::record(id, std::array{core::record_field{"n", core::value{n}}}).value();
+  return core::value::record(fixture_guid, std::array{core::record_field{"n", core::value{n}}})
+      .value();
 }
 core::value items(std::initializer_list<core::value> values) {
   base::vector<core::sequence_element> seq;
@@ -67,7 +68,7 @@ TEST_CASE("显式序列映射的采集和恢复使用同一绑定", "[serializat
     return i < 2 ? &(*static_cast<native*>(ptr))[1 - i] : nullptr;
   };
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<native>(id).capability<sequence>(binding).commit());
+  REQUIRE_FALSE(types.type<native>(fixture_guid).capability<sequence>(binding).commit());
   auto registry = types.build().value();
   const auto type = registry.resolve<native>();
   plan_set_builder builder{registry};
@@ -190,7 +191,7 @@ struct copy_only_item {
 TEST_CASE("small_vector 从候选恢复显式删除移动构造的内联元素", "[serialization]") {
   using container = base::small_vector<copy_only_item, 2>;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<copy_only_item>(id)
+  REQUIRE_FALSE(types.type<copy_only_item>(fixture_guid)
                     .metadata(record{record_policy::all})
                     .property<&copy_only_item::number>("n")
                     .commit());
@@ -238,7 +239,7 @@ struct roster {
 
 TEST_CASE("记录内的集合 setter 接收完整候选，出错时报告字段和元素下标", "[serialization]") {
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<roster>(id)
+  REQUIRE_FALSE(types.type<roster>(fixture_guid)
                     .metadata(record{record_policy::all})
                     .property<&roster::values, &roster::install>("items")
                     .commit());
@@ -251,7 +252,9 @@ TEST_CASE("记录内的集合 setter 接收完整候选，出错时报告字段�
   roster dest;
   auto ref = meta::any_ref::from(type, &dest);
   auto data = [](core::value seq) {
-    return core::value::record(id, std::array{core::record_field{"items", std::move(seq)}}).value();
+    return core::value::record(fixture_guid,
+                               std::array{core::record_field{"items", std::move(seq)}})
+        .value();
   };
   auto invalid = root.restore_into(ref, data(items({core::value{3}, core::value{false}})));
   REQUIRE_FALSE(invalid);

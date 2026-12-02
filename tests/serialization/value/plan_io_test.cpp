@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/meta/registry_builder.h"
+#include "caors/serialization.h"
+#include <catch2/catch_all.hpp>
+#include <limits>
+#include <optional>
+
+namespace {
+using namespace caors;
+struct wave {
+  std::uint64_t seed = 7;
+  std::optional<int> limit = 3;
+};
+struct encounter {
+  wave spawn;
+  std::vector<int> delays;
+  int transient = 90;
+};
+
+TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[serialization][plan-io]") {
+  namespace ser = caors::serialization;
+  meta::registry_builder types;
+  REQUIRE_FALSE(
+      types.type<wave>(guid::literal("5f6bb23d-8d33-4845-99fa-ac066d0d6011"))
+          .property<&wave::seed>("random_seed")(ser::field{.name = "seed", .required = true})
+          .property<&wave::limit>("limit")(ser::field{})
+          .metadata(ser::record{})
+          .commit());
+  REQUIRE_FALSE(types.type<encounter>(guid::literal("5f6bb23d-8d33-4845-99fa-ac066d0d6012"))
+                    .property<&encounter::spawn>("spawn")(ser::field{.required = true})
+                    .property<&encounter::delays>("delays")(ser::field{})
+                    .property<&encounter::transient>("transient")
+                    .metadata(ser::record{})
+                    .commit());
+  auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(
+      plans.add_root<encounter>(ser::plan_operation::capture | ser::plan_operation::restore_into));
+  using groups = std::vector<std::vector<wave>>;
+  REQUIRE_FALSE(
+      plans.add_root<groups>(ser::plan_operation::capture | ser::plan_operation::restore_into));
+  REQUIRE_FALSE(plans.add_root<std::optional<int>>(ser::plan_operation::capture |
+                                                   ser::plan_operation::restore_into));
+  REQUIRE_FALSE(
+      plans.add_root<double>(ser::plan_operation::capture | ser::plan_operation::restore_into));
+  REQUIRE_FALSE(plans.add_root<std::vector<bool>>(ser::plan_operation::capture |
+                                                  ser::plan_operation::restore_into));
+  auto compiled = plans.build();
+  REQUIRE(compiled);
+  auto plan = compiled->find(registry.resolve<encounter>()).value();
+  encounter game;
+  auto host = meta::make_any_ref(registry.resolve<encounter>(), game);
+  constexpr std::string_view config = R"({"spawn":{"seed":18446744073709551615},"delays":[1,3]})";
+  REQUIRE(ser::read_json_from(plan, host, config));
+  CHECK(game.spawn.seed == std::numeric_limits<std::uint64_t>::max());
+  CHECK(game.spawn.limit == 3);
+  CHECK(game.delays == std::vector<int>{1, 3});
+  REQUIRE(
+      ser::read_json_from(plan, host, R"({"spawn":{"limit":null,"seed":18446744073709551615}})"));
+  CHECK_FALSE(game.spawn.limit.has_value());
+  auto json = ser::to_json(plan, host.as_const());
+  REQUIRE(json);
+  CHECK(*json == R"({"delays":[1,3],"spawn":{"limit":null,"seed":18446744073709551615}})");
+  auto saved = plan.capture(host).value();
+
+  SECTION("二进制后端通过同一组字段和策略恢复记录") {
+    ser::messagepack_writer out;
+    REQUIRE(plan.write(out, host.as_const()));
+    auto dom = ser::parse_messagepack(out.bytes().view());
+    REQUIRE(dom);
+    game = {};
+    ser::variant_reader input{*dom};
+    REQUIRE(plan.restore_into(host, input));
+    CHECK(plan.capture(host).value() == saved);
+    CHECK(game.transient == 90);
+  }
+
+  SECTION("嵌套数组内的记录从最内层字段恢复") {
+    auto group_type = registry.resolve<groups>();
+    auto grouped = compiled->find(group_type).value();
+    groups levels;
+    auto ref = meta::make_any_ref(group_type, levels);
+    REQUIRE(ser::read_json_from(grouped, ref, R"([[{"seed":5,"limit":1},{"seed":9}]])"));
+    ser::messagepack_writer out;
+    REQUIRE(grouped.write(out, ref.as_const()));
+    auto dom = ser::parse_messagepack(out.bytes().view());
+    REQUIRE(dom);
+    levels.clear();
+    ser::variant_reader input{*dom};
+    REQUIRE(grouped.restore_into(ref, input));
+    REQUIRE(levels.size() == 1);
+    REQUIRE(levels[0].size() == 2);
+    CHECK(levels[0][0].limit == 1);
+    CHECK(levels[0][1].seed == 9);
+  }
+
+  SECTION("配置中的双精度数值往返保留尾数") {
+    auto type = registry.resolve<double>();
+    auto numeric = compiled->find(type).value();
+    double rate = 1.2345678901234567;
+    const auto saved_rate = rate;
+    auto ref = meta::make_any_ref(type, rate);
+    auto text = ser::to_json(numeric, ref.as_const());
+    REQUIRE(text);
+    rate = 0;
+    REQUIRE(ser::read_json_from(numeric, ref, *text));
+    CHECK(rate == saved_rate);
+  }
+
+  SECTION("可选根直接读取数值和 null") {
+    auto type = registry.resolve<std::optional<int>>();
+    auto optional_plan = compiled->find(type).value();
+    std::optional<int> count;
+    auto ref = meta::make_any_ref(type, count);
+    REQUIRE(ser::read_json_from(optional_plan, ref, "-8"));
+    REQUIRE(count == -8);
+    CHECK(ser::to_json(optional_plan, ref.as_const()).value() == "-8");
+    REQUIRE(ser::read_json_from(optional_plan, ref, "  null\n"));
+    ser::messagepack_writer out;
+    REQUIRE(optional_plan.write(out, ref.as_const()));
+    auto dom = ser::parse_messagepack(out.bytes().view());
+    REQUIRE(dom);
+    count = 42;
+    ser::variant_reader input{*dom};
+    REQUIRE(optional_plan.restore_into(ref, input));
+    CHECK_FALSE(count.has_value());
+  }
+
+  SECTION("位向量可以作为冻结计划的数组根") {
+    const auto type = registry.resolve<std::vector<bool>>();
+    auto bits = compiled->find(type).value();
+    std::vector<bool> flags{true, false, true};
+    auto ref = meta::make_any_ref(type, flags);
+    auto text = ser::to_json(bits, ref.as_const());
+    REQUIRE(text);
+    CHECK(*text == "[true,false,true]");
+    flags.clear();
+    REQUIRE(ser::read_json_from(bits, ref, *text));
+    CHECK(flags == std::vector<bool>{true, false, true});
+  }
+
+  SECTION("节点与容器预算同时约束读取和写出") {
+    const ser::execution_options limits{.max_container_items = 1};
+    CHECK_FALSE(ser::to_json(plan, host.as_const(), limits));
+    CHECK_FALSE(ser::read_json_from(plan, host, config, limits));
+    CHECK(plan.capture(host).value() == saved);
+  }
+
+  SECTION("解析或预检失败保留原配置和嵌套字段路径") {
+    for (auto text :
+         {R"({"delays":[2],"spawn":{}})", R"({"delays":[2],"spawn":{"seed":18446744073709551616}})",
+          R"({"spawn":{"seed":"12"}})"}) {
+      auto bad = ser::read_json_from(plan, host, text);
+      REQUIRE_FALSE(bad);
+      CHECK(bad.error().path == base::vector<base::string>{"spawn", "seed"});
+      CHECK(plan.capture(host).value() == saved);
+    }
+    auto unknown = ser::read_json_from(plan, host, R"({"spawn":{"seed":5,"new":9}})");
+    REQUIRE_FALSE(unknown);
+    CHECK(unknown.error().path == base::vector<base::string>{"spawn", "new"});
+    CHECK_FALSE(ser::read_json_from(plan, host, R"({"spawn":{"seed":1,"seed":2}})"));
+    CHECK_FALSE(ser::read_json_from(plan, host, R"({"spawn":{"seed":2}} trailing)"));
+    CHECK(plan.capture(host).value() == saved);
+    REQUIRE(ser::read_json_from(plan, host, R"({"spawn":{"seed":5,"new":9}})",
+                                {.ignore_unknown_fields = true}));
+    CHECK(game.spawn.seed == 5);
+  }
+}
+} // namespace

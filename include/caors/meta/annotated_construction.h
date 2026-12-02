@@ -71,9 +71,10 @@ template <typename A> bool construction_matches(const argument& arg) noexcept {
   if constexpr (std::is_rvalue_reference_v<A> ||
                 (!std::is_reference_v<A> && !std::is_copy_constructible_v<U>))
     return arg.rvalue() && arg.writable();
-  if constexpr (std::is_lvalue_reference_v<A> && !std::is_const_v<std::remove_reference_t<A>>)
+  else if constexpr (std::is_lvalue_reference_v<A> && !std::is_const_v<std::remove_reference_t<A>>)
     return arg.writable();
-  return true;
+  else
+    return true;
 }
 
 template <typename A> decltype(auto) constructor_argument(const argument& arg) {

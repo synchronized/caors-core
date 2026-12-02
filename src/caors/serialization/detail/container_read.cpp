@@ -10,7 +10,6 @@
 
 #include "caors/meta/value/view_factory.h"
 
-#include "caors/serialization/detail/scratch_memory.h"
 #include "construction.h"
 
 #include <optional>
@@ -40,8 +39,9 @@ namespace caors::serialization::detail {
       (borrowed && count != bound->size()))
     return errc::invalid_argument;
 
-  scratch_memory_scope scratch{context.effective_scratch_resource()};
-  vector<any> elements{allocator<any>{scratch.resource()}};
+  // Reader 的缓冲可能与此调用共用资源，栈回滚由最外层资源拥有者负责。
+  auto* scratch = context.effective_scratch_resource();
+  vector<any> elements{allocator<any>{scratch}};
   elements.reserve(count);
   const auto element_type = facade.element_type();
   for (std::size_t i = 0; i < count; ++i) {
@@ -82,7 +82,7 @@ namespace caors::serialization::detail {
 
   if (auto* storage = meta::detail::native_sequence_storage(target.get_type(), binding);
       storage && storage->replace) {
-    vector<void*> addresses{allocator<void*>{scratch.resource()}};
+    vector<void*> addresses{allocator<void*>{scratch}};
     addresses.reserve(count);
     for (auto& element : elements)
       addresses.push_back(element.mutable_data());
@@ -194,8 +194,8 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   std::size_t size = 0;
   if (auto status = reader.begin_array(size))
     return status;
-  scratch_memory_scope scratch{context.effective_scratch_resource()};
-  decoded_keys decoded{scratch.resource()};
+  auto* scratch = context.effective_scratch_resource();
+  decoded_keys decoded{scratch};
   decoded.keys.reserve(size);
   const auto type = facade.key_type();
   for (std::size_t i = 0; i < size; ++i) {
@@ -215,7 +215,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   }
   if (auto status = reader.end_array())
     return status;
-  return install_keyed(target, binding, decoded, context, scratch.resource());
+  return install_keyed(target, binding, decoded, context, scratch);
 }
 
 [[nodiscard]] error read_associative_value(reader& reader, const any_ref& target,
@@ -230,8 +230,8 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   std::size_t size = 0;
   if (auto status = reader.begin_dictionary(size))
     return status;
-  scratch_memory_scope scratch{context.effective_scratch_resource()};
-  decoded_keys decoded{scratch.resource()};
+  auto* scratch = context.effective_scratch_resource();
+  decoded_keys decoded{scratch};
   decoded.keys.reserve(size);
   decoded.mapped.reserve(size);
   const auto key_type = facade.key_type();
@@ -266,7 +266,7 @@ error install_keyed(const any_ref& target, const meta::cap::capability_binding<C
   }
   if (auto status = reader.end_dictionary())
     return status;
-  return install_keyed(target, binding, decoded, context, scratch.resource());
+  return install_keyed(target, binding, decoded, context, scratch);
 }
 
 [[nodiscard]] error read_pair_into_view(reader& reader, const meta::pair_view& view,
