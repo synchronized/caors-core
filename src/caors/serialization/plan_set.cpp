@@ -275,7 +275,10 @@ public:
       }
       return index;
     }
-    if (!policy || !type.guid() || type.kind() != meta::type_kind::value || type.is_scalar())
+    const auto kind = type.kind();
+    const bool record_kind = kind == meta::type_kind::value || kind == meta::type_kind::pair ||
+                             kind == meta::type_kind::tuple;
+    if (!policy || !type.guid() || !record_kind || type.is_scalar())
       return failure(errc::unsupported);
     plans_.nodes[index].nullability = detail::plan_nullability::never_null;
     plans_.nodes[index].guid = type.guid().value;

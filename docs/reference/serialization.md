@@ -38,7 +38,7 @@ GUID 写入操作；仅支持读取的绑定可以构建采集计划。
 
 ## 从原生记录采集不可变值
 
-`meta::registry_builder` 构建一代独立的反射描述。直接在原生类型和属性上附加 Serialization 定义的 `record`、`field`。默认只采集标记的属性，`record_policy::all` 可显式选择本地实例属性。`field` 的 `name` 决定存储名称，业务字段可使用 `$type` 等名称。
+`meta::registry_builder` 构建一代独立的反射描述。直接在原生类型和属性上附加 Serialization 定义的 `record`、`field`。默认只采集标记的属性，`record_policy::all` 可显式选择本地实例属性。`field` 的 `name` 决定存储名称，业务字段可使用 `$type` 等名称。pair 或 tuple 也可登记 GUID、`record` 和命名属性，冻结计划按这些属性采集和恢复。例如可将 `std::pair` 的 `first`、`second` 成员分别登记为 `left`、`right`。
 
 ```cpp
 struct player { int score; int temporary; };

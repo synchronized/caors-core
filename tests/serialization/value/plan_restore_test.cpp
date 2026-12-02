@@ -7,6 +7,7 @@
 #include "caors/serialization/plan_set.h"
 #include <array>
 #include <catch2/catch_all.hpp>
+#include <utility>
 
 namespace {
 using namespace caors;
@@ -58,6 +59,32 @@ meta::registry_ref game_types() {
           .property<&saved_player::position, &saved_player::set_position>("position")(field{})
           .commit());
   return types.build().value();
+}
+
+TEST_CASE("pair 可按显式命名字段采集和恢复", "[serialization]") {
+  using native = std::pair<int, int>;
+  meta::registry_builder builder;
+  const auto name = meta::resolve<native>().name().view();
+  REQUIRE_FALSE(builder.type<native>(point_id, name)
+                    .metadata(record{record_policy::all})
+                    .property<&native::first>("left")
+                    .property<&native::second>("right")
+                    .commit());
+  auto registry = builder.build().value();
+  const auto type = registry.resolve<native>();
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  auto compiled = plans.build();
+  REQUIRE(compiled);
+  auto root = compiled->find(type).value();
+  native input{2, 5};
+  auto source = meta::any_ref::from(type, &input);
+  auto captured = root.capture(source);
+  REQUIRE(captured);
+  CHECK(*captured == data(point_id, {{"left", core::value{2}}, {"right", core::value{5}}}));
+  native output{};
+  REQUIRE(root.restore_into(meta::any_ref::from(type, &output), *captured));
+  CHECK(output == input);
 }
 
 TEST_CASE("只写标量字段可恢复，采集计划在构建时报告字段", "[serialization]") {
