@@ -3,11 +3,9 @@
 
 # Serialization
 
-`caors/serialization.h` 提供通用读写接口。使用旧 Object 指针、弱引用或句柄的 codec 时，另行包含 `caors/object/serialization.h`。
+冻结注册代上的 `serialization::plan` 在原生对象和不可变 `core::value` 之间执行采集、构造、原地恢复或整值替换。`encode_value_json` 和 `decode_value_json` 读写这一逻辑值的自描述 JSON。[Plan 接口](../../include/caors/serialization/plan_set.h) · [Value JSON 接口](../../include/caors/serialization/value_json.h)
 
-本文档说明 CAORS 序列化层的当前实现边界。当前实现提供基于反射字段的文本/JSON 读写、`variant`
-DOM 中间对象、类型级 codec、资源引用处理和受限多态读写，用于连接 `meta::registry`、反射字段访问、
-运行期值系统、资源系统和统一错误模型。
+现有 `to_json`、`read_json_from` 等普通格式入口通过反射字段和原有 reader/writer 调度。`to_value` 和 `parse_messagepack` 返回的 DOM 类型仍是 `meta::variant`。普通配置 JSON 和自描述 Value JSON 各有约定的文档形状。[格式入口](../../include/caors/serialization/operations.h) · [MessagePack 接口](../../include/caors/serialization/messagepack.h)
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
@@ -230,7 +228,7 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/operations.h`：`serialize()`、`deserialize()`、`to_value()`、`to_json()`、
   `serialization::write_value_to()` 等调度入口。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
-- `caors/object/serialization.h`：对象指针、对象句柄、对象工厂和对象引用 resolver 的序列化适配。
+- `caors/serialization/external_ref.h` 定义旧读写路径可配置的外部引用解析与收集接口。
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
 - `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
 

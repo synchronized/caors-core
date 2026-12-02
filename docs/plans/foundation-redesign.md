@@ -46,6 +46,21 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 阶段结构和调用方迁移落定后，再在本机集中编译、链接并修复问题。阶段验收覆盖替代路径、数据兼容和资源释放，需要远端验证成果时再推送并运行相应 Actions。
 对于迁移前后仍有相同操作、且性能会影响取舍的路径，可先记录本机基准，迁移完成后在同一机器、构建配置和负载下复测。
 
+### M05 序列化迁移取舍
+
+以下是对 `7b31982f` 的源码核对及建议实施顺序。设计目标见[序列化契约 R07A–F](foundation/serialization.md)，发布范围见[v0.9.0](../versions/v0.9.0.md)。
+
+| 游戏场景 | 已有实现与差异 | 建议取舍 |
+| --- | --- | --- |
+| 加载关卡、创建对象、应用编辑器修改 | 冻结 Plan 已有 `capture`、`construct`、`restore_into`、`replace`。原地恢复可能保留失败前已成功的 setter 写入；整值替换先构造候选，安装阶段遵循目标自身的写入保证。常用格式入口仍有独立的反射字段调度。[Plan 公共接口](../../include/caors/serialization/plan_set.h) | 复用同一份已编译的字段、策略和构造绑定。创建、原地修改和整值替换保留各自的失败语义。当前显式添加和查询根已足够支撑首条链路，可达子节点查询与操作授权分别处理。 |
+| 人工维护配置、工具交换文档、批量写存档 | 普通 JSON 已有文本读写；不可变 `core::value` 已有独立的自描述 JSON 编解码。新逻辑 Reader 当前借用 Core Value，旧 MessagePack writer 能按事件写出，旧解析入口返回 `meta::variant`。[格式入口](../../include/caors/serialization/operations.h) · [Value JSON](../../include/caors/serialization/value_json.h) · [MessagePack](../../include/caors/serialization/messagepack.h) | 保留普通 JSON 的可读形状、按需构树和直接写出的能力。优先复用扫描、数值处理、缓冲和输入限制，把字段选择交给 Plan。两种 JSON 有不同用途，调用方显式选择。 |
+| 存档字段和类型随版本演进 | 旧 `field_schema` 同时描述原生属性名、写出名和数字 ID；旧 DOM 支持按 ID 匹配。现有 MessagePack 对象写出用字段名作键。新 Record 以稳定逻辑名标识字段，具名类型保留 GUID，身份序列的元素保留 GUID。[旧字段模型](../../include/caors/serialization/type_schema.h) · [MessagePack 编码](../../src/caors/serialization/messagepack.cpp) | 新数据模型使用稳定名称。若有实际旧样本依赖数字 ID、枚举数值或 Variant 分支下标，在旧格式读入边界按源版本映射成新名称或稳定分支标记。覆盖旧样本所需的兼容不等于保留整套旧 API。 |
+| 同一类型既可按命名字段又可按序列保存 | 新 Plan 已支持显式选择、注册代 Codec 和歧义诊断；旧静态 Codec 走另一条调度路径。[现行选择规则](foundation/serialization.md#现行策略选择) · [策略测试](../../tests/serialization/value/plan_codec_test.cpp) | 延续已确认的规则。显式选择优先，其次注册代 Codec，其余要求唯一默认候选。新增一种反射能力时，已有存档形状不能因遍历顺序而悄然改变。 |
+| 场景对象持有另一个对象或引用资产 | 旧上下文可配置外部引用解析和收集。新 Plan 区分拥有对象和身份引用，前者按已授权的实际类型保存内容，后者只读写 GUID。[旧引用选项](../../include/caors/serialization/external_ref.h) · [身份引用测试](../../tests/serialization/value/reference_graph_test.cpp) | 保留两种所有权语义。资产查找、加载时机和引用失效策略由宿主决定，读一个引用无需遍历整个对象图。 |
+| 离线升级资产、修复持久化路径 | 旧实现有字段版本过滤和针对旧 DOM 的迁移回调，依赖原生类型上下文。设计还要求脱离旧原生代码的 Data Schema、相邻版本迁移和路径映射。[现有回调](../../include/caors/serialization/types.h) · [设计 R07E/F](foundation/serialization.md) | 用一个有源、目标 Schema 的字段改名样本贯通数据和持久化路径，验证后再扩展规则。保留版本验收项；多文档事务、文件覆写和 Prefab 冲突处理归宿主。 |
+
+建议下一批先选一份含嵌套记录、可选字段和 `uint64_t` 边界值的配置，将普通 JSON 读写接到 Plan。验证手写输入、缺失与显式 null、失败字段路径及写出形状，再以同一逻辑记录验证 MessagePack。已有自描述 Value JSON 用作逻辑值对照。切换旧 DOM 的最后一批调用方时，检查公开入口、旧迁移回调、示例和测试，再删除 `meta::variant`。`meta::cap::variant` 继续承担原生分支访问。
+
 ## 批次与依赖
 
 主线为 M00 → M01 → M02 → M03 → M04 → M05；Math 可在 Base 就绪后推进。
