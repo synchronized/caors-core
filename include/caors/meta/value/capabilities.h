@@ -8,7 +8,6 @@
 #include "caors/meta/value/capabilities/enum_capability.h"
 #include "caors/meta/value/capabilities/indirect_capability.h"
 #include "caors/meta/value/capabilities/pair_capability.h"
-#include "caors/meta/value/capabilities/sequence_capability.h"
 #include "caors/meta/value/capabilities/set_capability.h"
 #include "caors/meta/value/capabilities/tuple_capability.h"
 #include "caors/meta/value/capabilities/variant_capability.h"

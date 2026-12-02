@@ -13,9 +13,6 @@ TEST_CASE("headers - meta value umbrella exposes complete value module", "[heade
   REQUIRE(ref.valid());
   CHECK(ref.matches_type(value));
 
-  caors::meta::sequence_view sequence{};
-  CHECK_FALSE(sequence.valid());
-
   caors::meta::variant data = caors::meta::variant::from(true);
   CHECK(data.is_bool());
   CHECK(data.as_bool());

@@ -13,6 +13,7 @@
 #include "caors/meta/cap/representation.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
+#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/property_binding.h"
 #include "caors/serialization/plan_set.h"
 
@@ -58,7 +59,8 @@ struct plan_node {
   base::guid guid{};
   scalar_reader scalar = nullptr;
   const meta::scalar_ops* scalar_ops = nullptr;
-  const meta::sequence_ops* sequence = nullptr;
+  const meta::cap::capability_binding<meta::cap::sequence>* sequence = nullptr;
+  const meta::detail::sequence_storage* sequence_storage = nullptr;
   const meta::cap::sequence_identity_ops* sequence_identity = nullptr;
   std::size_t element_node = 0;
   const meta::keyed_container_ops* keyed = nullptr;

@@ -12,7 +12,7 @@
 
 包含 `caors/meta/cap/sequence.h` 后，`type.capability<meta::cap::sequence>()` 返回
 `sequence_facade`。它可查询元素类型和固定长度。Facade 绑定同一注册代、同一原生类型的
-`any_ref` 后得到 `sequence_view<Access>`，其 `at(i)` 返回按下标重新定位的元素位置。
+`any_ref` 后得到 `cap::sequence_view<Access>`，其 `at(i)` 返回按下标重新定位的元素位置。
 `as_const()` 保留同一份绑定并降为只读。也可直接使用 `host.capability<meta::cap::sequence>()`。
 
 稳定 GUID 由 `caors/meta/cap/sequence_identity.h` 中的独立协议提供。普通序列只需实现
@@ -483,11 +483,8 @@ caors::registration::type_<actor>("game.actor")
 普通业务代码优先使用公开 facade，而不是直接操作内部 `type_record` 或 raw ops：
 
 - 类型查询使用 `meta::resolve<T>()` 或 `meta::find<T>()`。
-- 类型级能力使用 `meta::type::get_capability<Capability>()`，例如
-  `get_capability<meta::sequence_capability>()`。
-- 实例级能力同样优先传入 capability 类型，例如
-  `any_ref.get_capability<meta::sequence_capability>()` 返回 `sequence_view`，
-  `any_ref.get_capability<objects::ptr_capability>()` 返回 `objects::ptr_view`。
+- 类型级顺序容器查询使用 `type.capability<meta::cap::sequence>()`，通过 Facade 读取元素描述和定长信息。
+- 实例级查询使用 `ref.capability<meta::cap::sequence>()`，成功时通过 `view->at(i)` 访问元素位置。
 - 跨 meta / object 的高层访问优先使用 `meta::type`、`meta::instance` 和对象模块自己的
   `objects::*` 入口。
 - 公开 capability facade 不直接暴露 `void*`。需要返回未知类型值时使用 `meta::any`，
@@ -569,7 +566,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 `meta/detail/static_type_record_model.h` 负责静态节点的语义填充和构建实现；
 `meta/detail/builtin_ops_model.h` 作为内置 ops 聚合入口，只负责引入
 `meta/detail/builtin/*.h` 并选择当前类型的内置 ops；`builtin/enum_ops_model.h`、
-`builtin/indirect_ops_model.h`、`builtin/sequence_ops_model.h`、`builtin/set_ops_model.h`、
+`builtin/indirect_ops_model.h`、`builtin/set_ops_model.h`、
 `builtin/associative_ops_model.h`、`builtin/pair_ops_model.h`、`builtin/tuple_ops_model.h` 和
 `builtin/variant_ops_model.h` 分别负责对应能力的具名 static 回调和 `*_ops_model<T>`
 生成；`builtin/container_iterator_ops_model.h` 提供通用 `container_iterator_ops`、
@@ -581,13 +578,11 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 - `capability` 表示能力槽位或可查询能力，例如“这个类型是否具备序列化 codec 能力”。
 - `*_ops` 表示某个 capability 的具体类型擦除操作表，通常由函数指针和少量只读元数据组成，例如
-  `sequence_ops`、`objects::detail::ptr_ops`、`objects::detail::handle_ops` 和 `codec_ops`。
+  `meta::cap::sequence_ops`、`objects::detail::ptr_ops`、`objects::detail::handle_ops` 和 `codec_ops`。
 - `*_capability` 表示类型级公开 facade，封装 `meta::type` 和内部 `*_ops`，提供更适合用户代码调用的
-  方法。可绑定的 capability 会声明 `view_type`；例如 `meta::sequence_capability`
-  可以绑定 `any_ref` 后得到 `sequence_view`，
-  `serialization::codec_capability` 可以直接读写序列化数据。
+  方法。可绑定的 capability 会声明 `view_type`；例如 `serialization::codec_capability` 可以直接读写序列化数据。
 - 外部实例访问优先使用绑定后的 `*_view`，例如
-  `any_ref.get_capability<meta::sequence_capability>()` 或
+  `any_ref.capability<meta::cap::sequence>()` 或
   `any_ref.get_capability<objects::ptr_capability>()`。`*_ops` 是 raw ops 函数表，面向高级扩展与内部适配，
   不作为普通业务代码的首选入口。
 - `*_fn` 类型别名应尽量嵌套在对应 `*_ops` 内，例如 `value_ops::assign_fn`、
@@ -600,7 +595,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
   或临时初始化表达式里。局部遍历适配可以使用短 lambda，但对外保存到 `*_ops` 的函数指针应来自
   明确命名的 model 回调。
 - 静态类型节点的内置 ops 同样遵循这套规则：`enum_ops_model<T>`、`indirect_ops_model<T>`、
-  `sequence_ops_model<T>`、`set_ops_model<T>`、`associative_ops_model<T>`、`pair_ops_model<T>`、
+  `set_ops_model<T>`、`associative_ops_model<T>`、`pair_ops_model<T>`、
   `tuple_ops_model<T>` 和 `variant_ops_model<T>` 负责生成内置访问函数表；tuple 和 variant 会再用
   按索引展开的 element / alternative model 生成每个元素或候选类型的函数表。
 - `*_data` 保留给注册表 extension、配置数据或纯元数据结构，不用于命名一组运行期分发函数。
@@ -621,7 +616,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 - `meta::indirect_ops`：裸指针或 wrapper 的内部值访问、持值检测、重置和确保持值函数。
 - `meta::enum_ops`：枚举类型和整数之间的转换函数。
-- `meta::sequence_ops` / `set_ops` / `associative_ops` / `pair_ops` / `tuple_ops` / `variant_ops`：容器、二元组、tuple-like 和 variant-like 的运行期访问函数。
+- `set_ops` / `associative_ops` / `pair_ops` / `tuple_ops` / `variant_ops`：容器、二元组、tuple-like 和 variant-like 的运行期访问函数。
 
 模块静态能力通过 `meta::capabilities::module_static_capability_list<Module, T>` 声明。
 `meta::capabilities::static_capability_modules<T>` 是模块 tag 聚合入口，默认包含 object、serialization
@@ -669,7 +664,7 @@ capability 和 registry 的边界：
 统一 `value_type` / `key_type` 不作为公开 `type_record` 顶层属性暴露。普通值和枚举直接使用
 静态节点自身的 `type_id`；裸指针、wrapper、sequence、set、associative 和 pair 的常见子类型关系缓存在
 `type_record::semantics()` 内部，公开 API 通过 `meta::type::get_value_type()` /
-`get_key_type()`、`property`、`sequence_view`、`pair_view` 等视图查询。tuple 和 variant 的多元素关系仍由
+`get_key_type()`、`property`、`cap::sequence_view`、`pair_view` 等视图查询。tuple 和 variant 的多元素关系仍由
 对应能力视图按 index 查询。
 
 类型形态和通用类型关系只从静态 `type_record` 节点查询，不再把语义数据、枚举 ops、容器 ops 或间接访问 ops
@@ -1029,12 +1024,12 @@ if (const matrix_ops* ops = caors::meta::find<matrix>().get_capability<matrix_op
 
 - `meta::type::get_capability<T>()` / `has_capability<T>()`：面向普通运行期扩展能力。默认返回
   `const T*`，内置公开 facade 可特化为直接返回能力对象。
-- `meta::type::get_capability<meta::sequence_capability>()`、`get_capability<objects::ptr_capability>()`
+- `meta::type::capability<meta::cap::sequence>()`、`get_capability<objects::ptr_capability>()`
   和 `get_capability<serialization::codec_capability>()`：面向类型级公开 facade。
 - `meta::type::get_raw_ops<T>()` / `has_raw_ops<T>()`：面向 `*_ops` 这类类型擦除函数表。调用点需要自行处理
   空指针、对象绑定和类型匹配。
 - 实例级访问优先使用 capability 查询绑定后的 view，例如
-  `any_ref::get_capability<meta::sequence_capability>()` 或
+  `any_ref::capability<meta::cap::sequence>()` 或
   `any_ref::get_capability<objects::ptr_capability>()`，避免业务代码直接传递 `void*`。
 
 ### raw ops
@@ -1060,8 +1055,7 @@ capability 一节。
 ```cpp
 std::vector<int> values{1, 2, 3};
 
-auto sequence =
-    caors::meta::resolve<std::vector<int>>().get_capability<caors::meta::sequence_capability>();
+auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta::cap::sequence>();
 auto view = sequence.bind(caors::meta::any_ref::from(values));
 ```
 

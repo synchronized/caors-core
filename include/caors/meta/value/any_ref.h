@@ -105,7 +105,7 @@ public:
   /**
    * @brief 查询并绑定运行期实例能力。
    *
-   * 推荐传入类型级 capability facade，例如 `sequence_capability`；返回类型由
+   * 推荐传入类型级 capability facade，例如 `set_capability`；返回类型由
    * `capability_view_traits` 决定，通常是绑定到当前对象的实例 view。
    */
   template <typename Capability>
@@ -177,7 +177,6 @@ private:
   friend struct detail::any_ref_access;
   friend class any;
   friend class indirect_view;
-  friend class sequence_view;
   friend class set_view;
   friend class associative_view;
   friend class pair_view;

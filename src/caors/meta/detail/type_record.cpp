@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/error.h"
 
 #include "caors/core/containers.h"
@@ -548,7 +549,7 @@ const void* type_record::find_static_capability(capability_key key) const noexce
   CAORS_FIND_BUILTIN_OPS(scalar_ops)
   CAORS_FIND_BUILTIN_OPS(enum_ops)
   CAORS_FIND_BUILTIN_OPS(indirect_ops)
-  CAORS_FIND_BUILTIN_OPS(sequence_ops)
+  CAORS_FIND_BUILTIN_OPS(sequence_storage)
   CAORS_FIND_BUILTIN_OPS(set_ops)
   CAORS_FIND_BUILTIN_OPS(associative_ops)
   CAORS_FIND_BUILTIN_OPS(pair_ops)

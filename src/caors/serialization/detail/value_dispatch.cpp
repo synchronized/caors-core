@@ -328,9 +328,12 @@ variant_result make_serialized_value(const any_ref& value, const serialization::
     }
 
   case meta::type_kind::sequence: {
-    meta::sequence_view sequence = value.get_capability<meta::sequence_capability>();
-    return sequence.valid() ? make_sequence_value(sequence, context)
-                            : caors::unexpected{caors::error{errc::unsupported}};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return caors::unexpected{caors::error{errc::unsupported}};
+    auto sequence = value.capability<meta::cap::sequence>();
+    return sequence ? make_sequence_value(*sequence, context)
+                    : caors::unexpected{caors::error{errc::unsupported}};
   }
 
   case meta::type_kind::set: {
@@ -398,9 +401,11 @@ error write_serialized_value(writer& writer, const any_ref& value,
     }
 
   case meta::type_kind::sequence: {
-    meta::sequence_view sequence = value.get_capability<meta::sequence_capability>();
-    return sequence.valid() ? write_sequence_value(writer, sequence, context)
-                            : error{errc::unsupported};
+    const meta::detail::layer_call_guard guard{value.get_type()};
+    if (!guard)
+      return errc::unsupported;
+    auto sequence = value.capability<meta::cap::sequence>();
+    return sequence ? write_sequence_value(writer, *sequence, context) : error{errc::unsupported};
   }
 
   case meta::type_kind::set: {
@@ -465,9 +470,7 @@ error read_serialized_value(reader& reader, const any_ref& target,
     }
 
   case meta::type_kind::sequence:
-    return target.get_capability<meta::sequence_capability>().valid()
-               ? read_sequence_value(reader, target, context)
-               : error{errc::unsupported};
+    return read_sequence_value(reader, target, context);
 
   case meta::type_kind::set:
     return target.get_capability<meta::set_capability>().valid()

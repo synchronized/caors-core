@@ -173,7 +173,8 @@ template <typename View, typename Ops, typename Data>
  * @brief 运行期实例能力视图的绑定扩展点。
  *
  * `Capability` 是传给 `any_ref::get_capability<Capability>()` 的查询类型。内置 capability 通常返回
- * 绑定到具体 `any_ref` 后可直接调用的轻量 view，例如 `meta::sequence_view`。默认表示该能力不支持实例绑定查询。
+ * 绑定到具体 `any_ref` 后可直接调用的轻量 view，例如
+ * `meta::set_view`。默认表示该能力不支持实例绑定查询。
  */
 template <typename Capability, typename = void> struct capability_view_traits {
   using result_type = std::remove_cv_t<std::remove_reference_t<Capability>>;

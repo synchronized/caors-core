@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/sequence_identity.h"
+#include "caors/meta/detail/call_guard.h"
+#include "caors/meta/detail/sequence_storage.h"
 #include "caors/serialization/error.h"
 #include "helpers.h"
 
@@ -11,218 +14,101 @@
 
 namespace caors::serialization::detail {
 
-[[nodiscard]] error sequence_resize_failure(const meta::sequence_view& view,
-                                            std::size_t size) noexcept {
-  const std::size_t fixed_size = view.fixed_size();
-  if (fixed_size != meta::dynamic_sequence_size && fixed_size != size) {
-    return {errc::invalid_argument};
-  }
-
-  return {errc::invalid_type};
-}
-
-[[nodiscard]] error read_sequence_in_place(reader& reader, const meta::sequence_view& view,
-                                           const serialization::context& context) {
-  if (!view.valid() || !view.writable()) {
-    return {errc::invalid_field};
-  }
-
-  std::size_t size = 0;
-  error status = reader.begin_array(size);
-  if (status) {
-    return status;
-  }
-
-  const std::optional<std::size_t> target_size = view.size();
-  if (!target_size.has_value() || *target_size != size) {
-    return {errc::invalid_argument};
-  }
-
-  scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  vector<any> staged{allocator<any>{scratch_scope.resource()}};
-  staged.reserve(size);
-  for (std::size_t index = 0; index < size; ++index) {
-    any_ref target = view.element_ref(index);
-    any decoded;
-    if (target) {
-      if (!target.assignable())
-        return {errc::unsupported};
-      decoded = target.to_any();
-    } else {
-      decoded = view.copy_element(index, scratch_scope.resource());
-    }
-    if (!decoded.valid()) {
-      return {errc::unsupported};
-    }
-
-    status = reader.begin_element(index);
-    if (status) {
-      return status;
-    }
-
-    serialization::context nested_context{};
-    if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
-      return nested_status;
-    }
-
-    status = read_serialized_value(reader, decoded.ref(), nested_context);
-    if (status) {
-      return status;
-    }
-
-    status = reader.end_element();
-    if (status) {
-      return status;
-    }
-    staged.push_back(std::move(decoded));
-  }
-
-  status = reader.end_array();
-  if (status) {
-    return status;
-  }
-
-  for (std::size_t index = 0; index < size; ++index) {
-    if (!view.set_element(index, staged[index])) {
-      return {errc::invalid_field};
-    }
-  }
-  return {};
-}
-
-[[nodiscard]] error read_sequence_into_view(reader& reader, const meta::sequence_view& view,
-                                            const serialization::context& context) {
-  if (!view.valid() || !view.writable()) {
-    return {errc::invalid_field};
-  }
-
-  std::size_t size = 0;
-  error status = reader.begin_array(size);
-  if (status) {
-    return status;
-  }
-
-  if (view.read_in_place()) {
-    const std::optional<std::size_t> target_size = view.size();
-    if (!target_size.has_value() || *target_size != size) {
-      return {errc::invalid_argument};
-    }
-  }
-
-  if (!view.clear()) {
-    return {errc::unsupported};
-  }
-
-  if (view.resize(size, context.effective_result_resource())) {
-    for (std::size_t index = 0; index < size; ++index) {
-      status = reader.begin_element(index);
-      if (status) {
-        return status;
-      }
-
-      any decoded;
-      any_ref element = view.element_ref(index);
-      if (!element) {
-        decoded = view.copy_element(index, context.effective_result_resource());
-        element = decoded.ref();
-      }
-      if (!element.valid() || !element.writable()) {
-        return {errc::invalid_field};
-      }
-
-      serialization::context nested_context{};
-      if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
-        return nested_status;
-      }
-
-      status = read_serialized_value(reader, element, nested_context);
-      if (status) {
-        return status;
-      }
-
-      status = reader.end_element();
-      if (status) {
-        return status;
-      }
-      if (decoded && !view.set_element(index, decoded))
-        return {errc::invalid_field};
-    }
-
-    return reader.end_array();
-  }
-
-  const error resize_error = sequence_resize_failure(view, size);
-  if (resize_error == errc::invalid_argument) {
-    return resize_error;
-  }
-
-  for (std::size_t index = 0; index < size; ++index) {
-    status = reader.begin_element(index);
-    if (status) {
-      return status;
-    }
-
-    any element =
-        construct_value(view.get_value_type(), context, construction_site::sequence_element, index);
-    if (!element.valid()) {
-      return {errc::invalid_type};
-    }
-
-    serialization::context nested_context{};
-    if (const error nested_status = context.enter_nested_value(nested_context); nested_status) {
-      return nested_status;
-    }
-
-    status = read_serialized_value(reader, element.ref(), nested_context);
-    if (status) {
-      return status;
-    }
-
-    if (!view.append_value(element)) {
-      return {errc::invalid_field};
-    }
-
-    status = reader.end_element();
-    if (status) {
-      return status;
-    }
-  }
-
-  return reader.end_array();
-}
-
 [[nodiscard]] error read_sequence_value(reader& reader, const any_ref& target,
                                         const serialization::context& context) {
-  const meta::sequence_view target_view = target.get_capability<meta::sequence_capability>();
-  if (!target_view.can_read()) {
-    return {errc::unsupported};
-  }
-  if (target_view.read_in_place() &&
-      !context.satisfies(serialization::decode_requirement::caller_buffer)) {
-    return {errc::unsupported};
-  }
-  if (target_view.read_in_place()) {
-    return read_sequence_in_place(reader, target_view, context);
-  }
+  const meta::detail::layer_call_guard guard{target.get_type()};
+  if (!guard || target.get_type().capability<meta::cap::sequence_identity>())
+    return errc::unsupported;
+  const auto facade = target.get_type().capability<meta::cap::sequence>();
+  auto bound = facade.bind<meta::cap::access::read_write>(target);
+  if (!bound)
+    return errc::unsupported;
+  const auto* binding = meta::detail::selected_binding<meta::cap::sequence>(target.get_type());
+  const bool borrowed = !facade.owns_elements();
+  if (borrowed && ((!binding->ops.mutable_element && !binding->ops.write_proxy) ||
+                   !context.satisfies(serialization::decode_requirement::caller_buffer)))
+    return errc::unsupported;
 
-  if (target.assignable()) {
-    any decoded = default_construct_for(target, context);
-    if (decoded.valid()) {
-      error status = read_sequence_into_view(
-          reader, decoded.get_capability<meta::sequence_capability>(), context);
-      if (status) {
-        return status;
-      }
+  std::size_t count = 0;
+  if (auto status = reader.begin_array(count))
+    return status;
+  if ((facade.fixed_extent() != meta::cap::dynamic_sequence_size &&
+       count != facade.fixed_extent()) ||
+      (borrowed && count != bound->size()))
+    return errc::invalid_argument;
 
-      if (!target.try_set(decoded)) {
-        return {errc::invalid_field};
-      }
-
-      return {};
+  scratch_memory_scope scratch{context.effective_scratch_resource()};
+  vector<any> elements{allocator<any>{scratch.resource()}};
+  elements.reserve(count);
+  const auto element_type = facade.element_type();
+  for (std::size_t i = 0; i < count; ++i) {
+    if (auto status = reader.begin_element(i))
+      return status;
+    any candidate;
+    if (borrowed) {
+      auto slot = bound->at(i);
+      if (!slot.writable())
+        return errc::unsupported;
+      auto copy = slot.read(context.effective_result_resource());
+      if (!copy)
+        return errc::unsupported;
+      candidate = std::move(*copy);
+    } else {
+      candidate = construct_value(element_type, context, construction_site::sequence_element, i);
+      if (!candidate)
+        return errc::invalid_type;
     }
+    serialization::context nested{};
+    if (auto status = context.enter_nested_value(nested))
+      return status;
+    if (auto status = read_serialized_value(reader, candidate.ref(), nested))
+      return status;
+    if (auto status = reader.end_element())
+      return status;
+    elements.push_back(std::move(candidate));
+  }
+  if (auto status = reader.end_array())
+    return status;
+
+  if (borrowed) {
+    for (std::size_t i = 0; i < count; ++i)
+      if (!bound->at(i).set(std::move(elements[i])))
+        return errc::invalid_field;
+    return {};
   }
 
-  return read_sequence_into_view(reader, target_view, context);
+  if (auto* storage = meta::detail::native_sequence_storage(target.get_type(), binding);
+      storage && storage->replace) {
+    vector<void*> addresses{allocator<void*>{scratch.resource()}};
+    addresses.reserve(count);
+    for (auto& element : elements)
+      addresses.push_back(element.mutable_data());
+    return storage->replace(target.mutable_data(), addresses) ? error{}
+                                                              : error{errc::invalid_field};
+  }
+  // 自定义序列可以只提供标准结构编辑操作。在可复制宿主的临时对象上完成编辑后提交。
+  auto temporary = target.assignable() ? any::copy_from_raw(target.get_type(), target.data(),
+                                                            context.effective_result_resource())
+                                       : any{};
+  auto view =
+      temporary ? facade.bind<meta::cap::access::read_write>(temporary.ref()) : std::move(bound);
+  if (!view)
+    return errc::invalid_type;
+  if (facade.resizable()) {
+    for (auto n = view->size(); n; --n)
+      if (!view->erase(n - 1))
+        return errc::invalid_field;
+    for (std::size_t i = 0; i < count; ++i)
+      if (!view->insert(i, std::move(elements[i])))
+        return errc::invalid_field;
+  } else {
+    if (count != view->size())
+      return errc::invalid_argument;
+    for (std::size_t i = 0; i < count; ++i)
+      if (!view->at(i).set(std::move(elements[i])))
+        return errc::invalid_field;
+  }
+  return !temporary || target.try_set(temporary) ? error{} : error{errc::invalid_field};
 }
 
 [[nodiscard]] error read_set_into_view(reader& reader, const meta::set_view& view,

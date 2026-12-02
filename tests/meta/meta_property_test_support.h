@@ -89,25 +89,15 @@ template <typename T> struct sequence_traits<test_meta::custom_sequence<T>> {
     return index < values.values.size() ? &values.values[index] : nullptr;
   }
 
-  static void clear(test_meta::custom_sequence<T>& values) { values.values.clear(); }
-
-  [[nodiscard]] static bool resize(test_meta::custom_sequence<T>& values, std::size_t size) {
-    if constexpr (std::is_default_constructible_v<T>) {
-      values.values.resize(size);
-      return true;
-    } else {
-      return false;
-    }
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+  static bool insert(value_type& host, std::size_t i, T& candidate) {
+    host.values.emplace(host.values.begin() + i, std::move(candidate));
+    return true;
   }
-
-  [[nodiscard]] static bool append(test_meta::custom_sequence<T>& values,
-                                   const element_type& value) {
-    if constexpr (std::is_copy_constructible_v<T>) {
-      values.values.push_back(value);
-      return true;
-    } else {
-      return false;
-    }
+  static bool erase(value_type& host, std::size_t i) {
+    host.values.erase(host.values.begin() + i);
+    return true;
   }
 };
 

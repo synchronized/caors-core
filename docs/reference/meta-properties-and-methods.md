@@ -82,7 +82,7 @@ caors::registration::type_<actor>("game.actor")
   回退到默认显示名；这只是调试/展示名称，不等价于该类型已经注册到 meta。
 - 容器、指针、wrapper、pair、tuple 和 variant 等结构类型可以由 `meta::type` 能力描述，不要求每一种
   模板组合都显式注册到 meta。
-- 如果属性类型满足 `meta::cap::sequence_traits<T>::is_sequence`，属性类型能力会同步记录元素类型语义。
+- 如果属性类型满足 `meta::cap::sequence_traits<T>::enabled`，属性类型能力会同步记录元素类型语义。
   内置特化支持 `caors::vector<T>`、
   `std::vector<T, Allocator>`、`caors::list<T>`、`std::list<T, Allocator>`、`std::deque<T, Allocator>`、
   `std::array<T, N>` 和 `std::span<T, Extent>`。
@@ -278,21 +278,20 @@ struct sequence_traits<my_sequence<T>> {
   static std::size_t size(const my_sequence<T>& value) noexcept;
   static const element_type* element(const my_sequence<T>& value, std::size_t index) noexcept;
   static element_type* mutable_element(my_sequence<T>& value, std::size_t index) noexcept;
-  static void clear(my_sequence<T>& value);
-  static bool resize(my_sequence<T>& value, std::size_t size);
-  static bool append(my_sequence<T>& value, const element_type& element);
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+  static bool insert(my_sequence<T>& value, std::size_t index, T& candidate);
+  static bool erase(my_sequence<T>& value, std::size_t index);
+  static bool move(my_sequence<T>& value, std::size_t from, std::size_t to);
 };
 
 }
 ```
 
-`resize()` 适合只在元素可默认构造时返回成功，`append()` 适合只在元素可拷贝时返回成功。借用视图类型应额外提供
-`static constexpr bool can_read = false`，避免序列化层默认读回到不受它管理的 backing storage；如果后续有明确属性策略，
-可再通过显式 opt-in 配合 `read_in_place` 做原地读入。
-调用方通过 `meta::property` 或兼容 `meta::property` 操作 sequence 属性时，类型不匹配、对象为空或 traits 不支持对应操作都会返回失败。
+结构操作按需提供，`move` 的目标下标表示移动完成后的位置。拥有元素且覆盖完整状态的适配器可以声明上述两个标记，供持久化计划判断资格。
 内置适配已覆盖 `std::vector<T>`、`caors::vector<T>`、`std::list<T>`、`caors::list<T>`、
 `std::forward_list<T>`、`std::deque<T>` 和 `std::array<T, N>`。`std::array<T, N>` 的类型名包含固定长度，例如
-`std.array<int,3>`；读入或调整长度时只有 `size == N` 才会成功。`std::span<T>` 是借用视图，
+`std.array<int,3>`；读入时只有 `size == N` 才会成功。`std::span<T>` 是借用视图，
 类型名为 `std.span<T>`；固定长度 `std::span<T, N>` 的类型名为 `std.span<T,N>`。两者默认只用于
 反射访问和序列化写出；调用方在序列化 context 中显式允许缓冲区写入后，可将等长数组事务式读入可写 span，
 任一元素失败时保持原缓冲区不变。`std::span<const T>` 始终禁止读回。
@@ -528,7 +527,7 @@ ref.try_set(9);
 - `try_get_mutable<T>()`：获取可写指针。
 - `try_set<T>()`：从同类型 C++ 值写入当前 `any`。
 - `try_set(any)`：从同类型运行期值写入当前 `any`。
-- `get_capability<meta::sequence_capability>()`：如果类型能力描述了顺序容器，则创建顺序容器视图。
+- `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `get_capability<meta::set_capability>()`：如果类型能力描述了集合容器，则创建集合容器视图。
 - `get_capability<meta::associative_capability>()`：如果类型能力描述了关联容器，则创建可写或只读关联容器视图。
 - `get_capability<meta::indirect_capability>()`：如果类型能力描述了指针或 wrapper，则创建内部值视图。
@@ -550,7 +549,7 @@ ref.try_set(9);
 - `try_get<T>()`：获取只读指针。
 - `try_get_mutable<T>()`：获取可写指针；只读引用会返回 `nullptr`。
 - `try_set<T>()` / `try_set(any)` / `try_set(any_ref)`：从同类型值或引用写入当前引用指向的对象。
-- `get_capability<meta::sequence_capability>()`：如果类型能力描述了顺序容器，则创建顺序容器视图。
+- `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `get_capability<meta::set_capability>()`：如果类型能力描述了集合容器，则创建集合容器视图。
 - `get_capability<meta::associative_capability>()`：如果类型能力描述了关联容器，则创建关联容器视图。
 - `get_capability<meta::indirect_capability>()`：如果类型能力描述了指针或 wrapper，则创建内部值视图。
@@ -686,13 +685,9 @@ overload 合并进同一个 `method_set`。
 - `invoke_result_of(instance, args, options)`：先解析唯一成员方法重载，再调用具体方法，并保留完整调用结果语义。
 - `invoke_result_of(args, options)`：调用全局函数重载，并保留完整调用结果语义。
 
-`sequence_view` 当前提供：
-
-- `valid()` / `writable()`：判断视图有效性和是否允许修改。
-- `get_value_type()`：查询元素类型信息。
-- `get_element_type()`：查询元素类型信息，是 `get_value_type()` 的语义别名。
-- `size()` / `element_ref()` / `begin()` / `end()`：查询和访问顺序容器元素。可写视图返回的元素引用也可写。
-- `clear()` / `resize()` / `append_value()`：通过 `meta::cap::sequence_traits` 修改顺序容器。只有可写视图允许修改。
+类型级 `cap::sequence_facade` 提供 `element_type()`、`fixed_extent()`、`resizable()` 和 `reorderable()`。
+绑定后通过 `cap::sequence_view` 的 `size()` 和 `at(i)` 访问元素。每次使用元素位置时都会按下标重新定位。
+显式绑定 `cap::access::read_write` 可通过位置写值，或按适配器支持调用 `insert`、`erase`、`move`。带身份的插入通过 `cap::sequence_identity` 同时提交 GUID 和值。
 
 `set_view` 当前提供：
 
@@ -768,8 +763,8 @@ overload 合并进同一个 `method_set`。
 `caors/meta/value/associative_entry_ref.h`；包含总入口 `caors/meta/value.h` 时不需要额外处理。
 
 ```cpp
-caors::meta::sequence_view field_sequence =
-    field.get_ref(caors::meta::view(instance)).get_capability<caors::meta::sequence_capability>();
+auto field_sequence =
+    field.get_ref(caors::meta::view(instance)).capability<caors::meta::cap::sequence>();
 caors::meta::associative_view field_map =
     field.get_ref(caors::meta::view(instance)).get_capability<caors::meta::associative_capability>();
 
@@ -828,7 +823,7 @@ auto reflected = caors::meta::find("game.actor");
 
 - `any`：运行期 C++ 类型值拷贝。
 - `any_ref`：运行期 C++ 类型非拥有引用。
-- `sequence_view` / `set_view` / `associative_view` / `pair_view` / `tuple_view` / `variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
+- `cap::sequence_view` / `set_view` / `associative_view` / `pair_view` / `tuple_view` / `variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
 - 属性声明类型的布局、值操作、类型语义和固定运行期能力集合通过 `meta::type` 提供。
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
 - `registration::type_<T>("name")`：推荐的跨模块链式注册入口，属性和方法通过 `.meta()` 段写入。

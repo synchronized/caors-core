@@ -7,7 +7,6 @@
 
 TEST_CASE("headers - meta value view factory exposes runtime view types", "[headers]") {
   caors::meta::indirect_view indirect{};
-  caors::meta::sequence_view sequence{};
   caors::meta::set_view set{};
   caors::meta::associative_view associative{};
   caors::meta::pair_view pair{};
@@ -15,7 +14,6 @@ TEST_CASE("headers - meta value view factory exposes runtime view types", "[head
   caors::meta::variant_view variant{};
 
   CHECK_FALSE(indirect.valid());
-  CHECK_FALSE(sequence.valid());
   CHECK_FALSE(set.valid());
   CHECK_FALSE(associative.valid());
   CHECK_FALSE(pair.valid());

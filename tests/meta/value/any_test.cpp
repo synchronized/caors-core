@@ -3,6 +3,7 @@
 
 // 原测试文件：value_any_copies_deeply_and_rejects_mismatched_writes_test.cpp
 
+#include "caors/meta/cap/sequence.h"
 #include "meta_value_test_common.h"
 
 using namespace caors::tests::meta_value;
@@ -222,27 +223,33 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
   REQUIRE(reference.valid());
   CHECK(reference.get_type().name() == "std.vector<std.vector<int>>");
 
-  caors::meta::sequence_view outer = reference.get_capability<caors::meta::sequence_capability>();
+  auto outer =
+      reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   REQUIRE(outer.valid());
-  CHECK(outer.writable());
-  CHECK(static_cast<bool>(outer.get_value_type().id()));
-  CHECK_FALSE(caors::meta::find(outer.get_value_type().id()).registered());
-  CHECK(outer.get_value_type());
-  CHECK_FALSE(outer.get_value_type().registered());
-  CHECK(outer.get_value_type().name() == "std.vector<int>");
+  CHECK(outer.is_mutable());
+  const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
+  REQUIRE(row_type);
+  CHECK(row_type.id());
+  CHECK_FALSE(caors::meta::find(row_type.id()).registered());
+  CHECK_FALSE(row_type.registered());
+  CHECK(row_type.name() == "std.vector<int>");
 
-  caors::any_ref first_row = outer.element_ref(0);
+  caors::any_ref first_row = outer.at(0).try_borrow();
   REQUIRE(first_row.valid());
-  caors::meta::sequence_view inner = first_row.get_capability<caors::meta::sequence_capability>();
+  auto inner =
+      first_row.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   REQUIRE(inner.valid());
-  CHECK(inner.get_value_type().id() == caors::any::from(0).get_type().id());
+  CHECK(inner.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
+        caors::any::from(0).get_type().id());
 
-  caors::any_ref second = inner.element_ref(1);
+  caors::any_ref second = inner.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.try_set(8));
   CHECK(values[0][1] == 8);
 
-  CHECK(outer.append_value(caors::any::from(std::vector<int>{13, 21})));
+  CHECK(outer.insert(outer.size(), caors::any::from(std::vector<int>{13, 21})));
   REQUIRE(values.size() == 3);
   CHECK(values[2][0] == 13);
 }
@@ -278,17 +285,20 @@ TEST_CASE("meta any - static type fields do not require container type registrat
   CHECK_FALSE(values_field.get_value_type().registered());
 
   unregistered_nested_vector_holder holder{{{1, 2}, {3}}};
-  caors::meta::sequence_view outer = values_field.get_ref(caors::meta::view(holder))
-                                         .get_capability<caors::meta::sequence_capability>();
+  auto outer = values_field.get_ref(caors::meta::view(holder))
+                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+                   .value();
   REQUIRE(outer.valid());
-  REQUIRE(outer.size().has_value());
-  CHECK(*outer.size() == 2);
+  CHECK(outer.size() == 2);
 
-  caors::meta::sequence_view inner =
-      outer.element_ref(0).get_capability<caors::meta::sequence_capability>();
+  auto inner = outer.at(0)
+                   .try_borrow()
+                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+                   .value();
   REQUIRE(inner.valid());
-  CHECK(inner.get_element_type().id() == caors::any::from(0).get_type().id());
-  CHECK(inner.element_ref(0).try_set(5));
+  CHECK(inner.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
+        caors::any::from(0).get_type().id());
+  CHECK(inner.at(0).try_borrow().try_set(5));
   CHECK(holder.values[0][0] == 5);
 }
 

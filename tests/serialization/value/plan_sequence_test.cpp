@@ -4,6 +4,7 @@
 #include "caors/base/small_vector.h"
 #include "caors/core/identified_sequence.h"
 #include "caors/memory/tracking.h"
+#include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/plan_set.h"
@@ -53,6 +54,33 @@ core::value items(std::initializer_list<core::value> values) {
   for (const auto& v : values)
     seq.push_back({{}, v});
   return core::value::sequence(core::sequence_mode::positional, seq).value();
+}
+
+TEST_CASE("显式序列映射的采集和恢复使用同一绑定", "[serialization]") {
+  using native = std::array<int, 2>;
+  using namespace meta::cap;
+  auto binding = capability_model<sequence, sequence_traits<native>>::make();
+  binding.ops.element = [](const void* ptr, std::size_t i) noexcept -> const void* {
+    return i < 2 ? &(*static_cast<const native*>(ptr))[1 - i] : nullptr;
+  };
+  binding.ops.mutable_element = [](void* ptr, std::size_t i) noexcept -> void* {
+    return i < 2 ? &(*static_cast<native*>(ptr))[1 - i] : nullptr;
+  };
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<native>(id).capability<sequence>(binding).commit());
+  auto registry = types.build().value();
+  const auto type = registry.resolve<native>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto root = plans.find(type).value();
+  native values{1, 2};
+  auto ref = meta::any_ref::from(type, &values);
+  CHECK(root.capture(ref).value() == items({core::value{2}, core::value{1}}));
+  REQUIRE(root.restore_into(ref, items({core::value{5}, core::value{6}})));
+  CHECK(values == native{6, 5});
+  CHECK_FALSE(root.restore_into(ref, items({core::value{7}})));
+  CHECK(values == native{6, 5});
 }
 
 TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源", "[serialization]") {

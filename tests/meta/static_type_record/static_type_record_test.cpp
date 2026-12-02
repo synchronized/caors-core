@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/intrinsic_traits.h"
+#include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/wrapper/std.h"
 #include "caors/meta/query.h"
 
@@ -148,15 +149,14 @@ TEST_CASE("meta static type data - indirect capability describes raw pointers an
 
 TEST_CASE("meta static type data - sequence set and associative capabilities describe containers",
           "[meta]") {
-  const auto* sequence_ops = ops_of<caors::meta::sequence_ops, std::vector<int>>();
-  REQUIRE(sequence_ops != nullptr);
-  REQUIRE(sequence_ops->get_value_type != nullptr);
-  CHECK(sequence_ops->get_value_type().id() == type_id_of<int>());
-
+  auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta::cap::sequence>();
+  REQUIRE(sequence);
+  CHECK(sequence.element_type().id() == type_id_of<int>());
   std::vector<int> values{1, 2, 3};
-  CHECK(sequence_ops->size(&values) == 3);
-  REQUIRE(sequence_ops->element(&values, 1) != nullptr);
-  CHECK(*static_cast<const int*>(sequence_ops->element(&values, 1)) == 2);
+  auto view = sequence.bind(caors::meta::any_ref::from(values));
+  REQUIRE(view);
+  CHECK(view->size() == 3);
+  CHECK(view->at(1).try_borrow_const().data() == &values[1]);
 
   const auto* set_ops = ops_of<caors::meta::set_ops, std::set<int>>();
   REQUIRE(set_ops != nullptr);

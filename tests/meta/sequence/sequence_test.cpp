@@ -4,8 +4,10 @@
 // 原测试文件：meta_sequence_custom_sequence_traits_expose_sequence_view_test.cpp
 
 #include "../../failing_resource.h"
+#include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence_identity.h"
+#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_property_test_support.h"
 #include <algorithm>
@@ -46,10 +48,12 @@ TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
   const auto type = caors::meta::resolve<move_only_sequence>();
   REQUIRE(type.kind() == caors::meta::type_kind::sequence);
   CHECK_FALSE(caors::any::copy_from_raw(type, &source));
-  auto view = caors::meta::any_ref::from(source).get_capability<caors::meta::sequence_capability>();
+  auto view = caors::meta::any_ref::from(source)
+                  .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+                  .value();
   REQUIRE(view);
   CHECK(view.size() == 1);
-  const auto element = view.element_ref(0);
+  const auto element = view.at(0).try_borrow();
   REQUIRE(element.try_get<int>() != nullptr);
   CHECK(*element.try_get<int>() == 17);
 }
@@ -63,12 +67,12 @@ TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta
   CHECK(type.id() != caors::meta::resolve<caors::small_vector<int, 8>>().id());
 
   small_type values{1, 2};
-  caors::meta::sequence_view view =
-      caors::meta::any_ref::from(values).get_capability<caors::meta::sequence_capability>();
+  auto view = caors::meta::any_ref::from(values)
+                  .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+                  .value();
   REQUIRE(view);
-  CHECK(view.append_value(caors::any::from(3)));
-  REQUIRE(view.size().has_value());
-  CHECK(*view.size() == 3);
+  CHECK(view.insert(view.size(), caors::any::from(3)));
+  CHECK(view.size() == 3);
   CHECK(values.back() == 3);
 }
 
@@ -91,24 +95,25 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
   CHECK(values.get_element_type().name() == "int");
 
   custom_sequence_holder instance{};
-  caors::meta::sequence_view sequence = values.get_ref(caors::meta::view(instance))
-                                            .get_capability<caors::meta::sequence_capability>();
-  CHECK(sequence.append_value(caors::any::from(21)));
-  CHECK(sequence.append_value(caors::any::from(34)));
+  auto sequence =
+      values.get_ref(caors::meta::view(instance))
+          .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
+  CHECK(sequence.insert(sequence.size(), caors::any::from(21)));
+  CHECK(sequence.insert(sequence.size(), caors::any::from(34)));
 
-  const std::optional<std::size_t> size = sequence.size();
-  REQUIRE(size.has_value());
-  CHECK(*size == 2);
+  CHECK(sequence.size() == 2);
 
-  caors::any_ref first = sequence.element_ref(0);
+  caors::any_ref first = sequence.at(0).try_borrow();
   REQUIRE(first.valid());
   const int* first_value = first.try_get<int>();
   REQUIRE(first_value != nullptr);
   CHECK(*first_value == 21);
 
-  CHECK(sequence.resize(1));
+  CHECK(sequence.erase(1));
   CHECK(instance.values.values.size() == 1);
-  CHECK(sequence.clear());
+  while (sequence.size())
+    REQUIRE(sequence.erase(sequence.size() - 1));
   CHECK(instance.values.values.empty());
 }
 
@@ -167,12 +172,14 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   instance.values.push_back(3);
   instance.values.push_back(5);
 
-  caors::meta::sequence_view sequence = values.get_ref(caors::meta::view(instance))
-                                            .get_capability<caors::meta::sequence_capability>();
+  auto sequence =
+      values.get_ref(caors::meta::view(instance))
+          .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   CHECK(sequence.valid());
-  CHECK(sequence.writable());
+  CHECK(sequence.is_mutable());
 
-  caors::any_ref second = sequence.element_ref(1);
+  caors::any_ref second = sequence.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.try_set(8));
 
@@ -180,7 +187,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   std::advance(iterator, 1);
   CHECK(*iterator == 8);
 
-  CHECK(sequence.append_value(caors::any::from(13)));
+  CHECK(sequence.insert(sequence.size(), caors::any::from(13)));
   CHECK(instance.values.back() == 13);
 }
 
@@ -215,56 +222,58 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   instance.values.push_back(3);
   instance.values.push_back(5);
 
-  caors::meta::sequence_view sequence = values.get_ref(caors::meta::view(instance))
-                                            .get_capability<caors::meta::sequence_capability>();
+  auto sequence =
+      values.get_ref(caors::meta::view(instance))
+          .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   CHECK(sequence.valid());
-  CHECK(sequence.writable());
-  CHECK(sequence.get_value_type().id() == registered_type_id("int"));
-  CHECK(sequence.get_value_type().name() == "int");
-  CHECK(sequence.get_element_type().id() == registered_type_id("int"));
-  CHECK(sequence.get_element_type().name() == "int");
+  CHECK(sequence.is_mutable());
+  const auto element_type =
+      sequence.get_type().capability<caors::meta::cap::sequence>().element_type();
+  CHECK(element_type.id() == registered_type_id("int"));
+  CHECK(element_type.name() == "int");
 
   int sequence_sum = 0;
-  for (caors::any_ref value : sequence) {
+  for (std::size_t i = 0; i < sequence.size(); ++i) {
+    auto value = sequence.at(i).try_borrow_const();
     const int* typed = value.try_get<int>();
     REQUIRE(typed != nullptr);
     sequence_sum += *typed;
   }
   CHECK(sequence_sum == 8);
 
-  const std::optional<std::size_t> size = sequence.size();
-  REQUIRE(size.has_value());
-  CHECK(*size == 2);
+  CHECK(sequence.size() == 2);
 
   const vector_holder& readonly_instance = instance;
-  caors::meta::sequence_view readonly_sequence =
-      values.get_ref(caors::meta::view_const(readonly_instance))
-          .get_capability<caors::meta::sequence_capability>();
+  auto readonly_sequence = values.get_ref(caors::meta::view_const(readonly_instance))
+                               .capability<caors::meta::cap::sequence>()
+                               .value();
   CHECK(readonly_sequence.valid());
-  CHECK_FALSE(readonly_sequence.writable());
+  CHECK_FALSE(readonly_sequence.is_mutable());
 
-  caors::any_ref first = readonly_sequence.element_ref(0);
+  caors::any_ref first = readonly_sequence.at(0).try_borrow_const();
   REQUIRE(first.valid());
   CHECK_FALSE(first.writable());
   const int* first_value = first.try_get<int>();
   REQUIRE(first_value != nullptr);
   CHECK(*first_value == 3);
 
-  caors::any_ref second = sequence.element_ref(1);
+  caors::any_ref second = sequence.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.writable());
   CHECK(second.try_set<int>(8));
   CHECK(instance.values[1] == 8);
 
-  CHECK(sequence.append_value(caors::any::from(13)));
+  CHECK(sequence.insert(sequence.size(), caors::any::from(13)));
   REQUIRE(instance.values.size() == 3);
   CHECK(instance.values[2] == 13);
 
-  CHECK(sequence.resize(4));
+  CHECK(sequence.insert(sequence.size(), caors::any::from(0)));
   REQUIRE(instance.values.size() == 4);
   CHECK(instance.values[3] == 0);
 
-  CHECK(sequence.clear());
+  while (sequence.size())
+    REQUIRE(sequence.erase(sequence.size() - 1));
   CHECK(instance.values.empty());
 }
 
@@ -294,23 +303,22 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
   CHECK(values.get_element_type().id() == registered_type_id("int"));
 
   array_holder instance{{1, 2, 3}};
-  caors::meta::sequence_view sequence = values.get_ref(caors::meta::view(instance))
-                                            .get_capability<caors::meta::sequence_capability>();
+  auto sequence =
+      values.get_ref(caors::meta::view(instance))
+          .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.writable());
+  CHECK(sequence.is_mutable());
 
-  const std::optional<std::size_t> size = sequence.size();
-  REQUIRE(size.has_value());
-  CHECK(*size == 3);
+  CHECK(sequence.size() == 3);
 
-  caors::any_ref second = sequence.element_ref(1);
+  caors::any_ref second = sequence.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.try_set(8));
   CHECK(instance.values[1] == 8);
 
-  CHECK(sequence.resize(3));
-  CHECK_FALSE(sequence.resize(2));
-  CHECK_FALSE(sequence.append_value(caors::any::from(13)));
+  CHECK_FALSE(sequence.erase(2));
+  CHECK_FALSE(sequence.insert(sequence.size(), caors::any::from(13)));
 }
 
 // 原测试文件：meta_sequence_std_span_view_is_borrowed_sequence_test.cpp
@@ -340,30 +348,29 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
 
   std::array<int, 3> storage{1, 2, 3};
   span_holder instance{std::span<int>{storage}};
-  caors::meta::sequence_view sequence = values.get_ref(caors::meta::view(instance))
-                                            .get_capability<caors::meta::sequence_capability>();
+  auto sequence =
+      values.get_ref(caors::meta::view(instance))
+          .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.writable());
+  CHECK(sequence.is_mutable());
 
-  const std::optional<std::size_t> size = sequence.size();
-  REQUIRE(size.has_value());
-  CHECK(*size == 3);
+  CHECK(sequence.size() == 3);
 
-  caors::any_ref second = sequence.element_ref(1);
+  caors::any_ref second = sequence.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.try_set(8));
   CHECK(storage[1] == 8);
 
-  CHECK(sequence.resize(3));
-  CHECK_FALSE(sequence.resize(2));
-  CHECK_FALSE(sequence.append_value(caors::any::from(13)));
+  CHECK_FALSE(sequence.erase(2));
+  CHECK_FALSE(sequence.insert(sequence.size(), caors::any::from(13)));
 }
 
 TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][capability]") {
   namespace cap = caors::meta::cap;
   using native = std::vector<int>;
   auto binding = cap::capability_model<cap::sequence, cap::sequence_traits<native>>::make();
-  binding.ops.fixed_size = 1;
+  binding.data.fixed_extent = 1;
   binding.ops.insert = nullptr;
   binding.ops.erase = nullptr;
   binding.ops.move = nullptr;
@@ -471,30 +478,22 @@ TEST_CASE("动态序列按最终下标移动并在插入成功时消费候选", 
 
 TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta][capability]") {
   auto check = []<typename C>(const C& values) {
-    auto binding = cap::capability_model<cap::sequence, cap::sequence_traits<C>>::make();
-    REQUIRE(binding.ops.walk_elements);
+    auto native = caors::meta::resolve<C>();
+    auto binding = caors::meta::detail::selected_binding<cap::sequence>(native);
+    auto storage = caors::meta::detail::native_sequence_storage(native, binding);
+    REQUIRE(storage);
+    REQUIRE(storage->walk);
     auto next = values.begin();
-    std::size_t visited = 0;
-    const bool complete = binding.ops.visit_elements(&values, 3, [&](const void* value) {
-      REQUIRE(next != values.end());
+    auto visit = [&](const void* value) {
       CHECK(value == std::addressof(*next));
-      ++next;
-      return ++visited < 2;
-    });
-    CHECK_FALSE(complete);
-    CHECK(visited == 2);
-    binding.ops.size = [](const void*) noexcept -> std::size_t { return 1; };
-    binding.ops.element = [](const void* p, std::size_t index) noexcept -> const void* {
-      const auto& list = *static_cast<const C*>(p);
-      return index == 0 ? std::addressof(*std::next(list.begin())) : nullptr;
+      return ++next != std::next(values.begin(), 2);
     };
-    visited = 0;
-    REQUIRE(binding.ops.visit_elements(&values, binding.ops.size(&values), [&](const void* value) {
-      ++visited;
-      CHECK(*static_cast<const int*>(value) == 1);
-      return true;
+    CHECK_FALSE(storage->walk(&values, &visit, [](void* context, const void* value) {
+      return (*static_cast<decltype(visit)*>(context))(value);
     }));
-    CHECK(visited == 1);
+    CHECK(next == std::next(values.begin(), 2));
+    auto custom = *binding;
+    CHECK_FALSE(caors::meta::detail::native_sequence_storage(native, &custom));
   };
   check(std::list<int>{5, 1, 3});
   check(std::forward_list<int>{5, 1, 3});
@@ -553,7 +552,7 @@ TEST_CASE("带身份的序列只允许提供唯一 GUID 的插入并保持移动
   CHECK(identity.identity_at(0) == a);
 }
 
-TEST_CASE("显式身份绑定同样约束原生序列和旧视图的增长入口", "[meta][capability]") {
+TEST_CASE("显式身份绑定限制普通序列视图插入元素", "[meta][capability]") {
   using namespace caors::meta;
   using native = std::vector<int>;
   cap::capability_binding<cap::sequence_identity> binding{};
@@ -583,11 +582,6 @@ TEST_CASE("显式身份绑定同样约束原生序列和旧视图的增长入口
   auto view = host.capability<cap::sequence, cap::access::read_write>().value();
   CHECK_FALSE(view.insert(0, std::move(value)));
   REQUIRE(value);
-  auto legacy = host.get_capability<sequence_capability>();
-  REQUIRE(legacy.valid());
-  CHECK_FALSE(legacy.can_read());
-  CHECK_FALSE(legacy.append_value(value));
-  CHECK_FALSE(legacy.resize(2));
   CHECK((values == native{1}));
 }
 

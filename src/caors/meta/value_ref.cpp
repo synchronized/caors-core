@@ -3,6 +3,8 @@
 
 #include "caors/meta/value/value_ref.h"
 #include "caors/meta/cap/owned_object.h"
+#include "caors/meta/detail/call_guard.h"
+#include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/key_step.h"
 #include "caors/meta/value/view_factory.h"
@@ -67,6 +69,9 @@ struct indexed_address {
   }
 
   any_ref current() const {
+    const detail::layer_call_guard guard{host.get_type()};
+    if (!guard)
+      return {};
     auto at = position();
     if (!at)
       return {};
@@ -82,7 +87,8 @@ struct proxy_location {
   indexed_address address;
 
   location_access access() const {
-    auto at = address.position();
+    const detail::layer_call_guard guard{address.host.get_type()};
+    auto at = guard ? address.position() : std::nullopt;
     const bool available = at && *at < address.sequence->size(address.host.data());
     const bool writable = available && address.host.writable() && address.sequence->write_proxy;
     const auto* storage = address.element.get_raw_ops<value_storage_ops>();
@@ -93,17 +99,19 @@ struct proxy_location {
   bool aliases_owner(const any& owner) const { return contains_host(owner, address.host.data()); }
   result<any> read(memory_resource* resource) const {
     any copy;
-    auto at = address.position();
+    const detail::layer_call_guard guard{address.host.get_type()};
+    auto at = guard ? address.position() : std::nullopt;
     if (!at ||
-        !address.sequence->visit_element(
-            address.host.data(), *at,
+        !detail::visit_sequence_element(
+            *address.sequence, address.host.data(), *at,
             [&](const void* p) { copy = any::copy_from_raw(address.element, p, resource); }) ||
         !copy)
       return unexpected{error{registration_errc::invalid_field}};
     return copy;
   }
   result<void> write_copy(const any_ref& source) const {
-    auto at = address.position();
+    const detail::layer_call_guard guard{address.host.get_type()};
+    auto at = guard ? address.position() : std::nullopt;
     return written(at && address.host.writable() && address.sequence->write_proxy &&
                    address.sequence->write_proxy(address.host.mutable_data(), *at, source.data()));
   }
@@ -290,7 +298,8 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_element(
     any_ref host, const cap::capability_binding<cap::sequence>* sequence,
     const cap::capability_binding<cap::sequence_identity>* identity, std::size_t index,
     base::guid id) {
-  if (!host.valid() || !sequence || (id && !identity))
+  const detail::layer_call_guard guard{host.get_type()};
+  if (!guard || !host.valid() || !sequence || (id && !identity))
     return {};
   auto element = sequence->data.element_type(host.get_type());
   if (!element || detail::type_access::registry_of(element) !=

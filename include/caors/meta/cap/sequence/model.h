@@ -4,17 +4,13 @@
 #ifndef CAORS_META_CAP_SEQUENCE_MODEL_H_
 #define CAORS_META_CAP_SEQUENCE_MODEL_H_
 
-#include "caors/memory/resource.h"
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/cap/sequence/traits.h"
-#include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/type_view.h"
-#include <ranges>
 
 #include <cstddef>
-#include <limits>
 #include <memory>
 #include <type_traits>
 
@@ -26,15 +22,6 @@ template <typename Traits>
 struct capability_model<sequence, Traits> {
   using type = typename Traits::value_type;
   using element_type = typename Traits::element_type;
-
-  static element_type& candidate_value(void* value) noexcept {
-    return *static_cast<element_type*>(value);
-  }
-
-  [[nodiscard]] static meta::type get_value_type() noexcept {
-    return meta::detail::make_type_view(runtime_type_of<element_type>(),
-                                        meta::detail::static_type_record_ptr_of<element_type>());
-  }
 
   [[nodiscard]] static std::size_t size(const void* storage) noexcept {
     if (storage == nullptr) {
@@ -58,36 +45,6 @@ struct capability_model<sequence, Traits> {
     }
 
     return Traits::mutable_element(*static_cast<type*>(storage), index);
-  }
-
-  static void clear(void* storage) noexcept {
-    if (storage != nullptr) {
-      Traits::clear(*static_cast<type*>(storage));
-    }
-  }
-
-  static bool resize(void* storage, std::size_t size, memory::memory_resource* resource) {
-    if (storage == nullptr) {
-      return false;
-    }
-
-    if constexpr (requires(type& values, std::size_t count,
-                           memory::memory_resource* resize_resource) {
-                    Traits::resize(values, count, resize_resource);
-                  }) {
-      return Traits::resize(*static_cast<type*>(storage), size, resource);
-    } else {
-      (void)resource;
-      return Traits::resize(*static_cast<type*>(storage), size);
-    }
-  }
-
-  static bool append(void* storage, const void* element) {
-    if (storage == nullptr || element == nullptr) {
-      return false;
-    }
-
-    return Traits::append(*static_cast<type*>(storage), *static_cast<const element_type*>(element));
   }
 
   [[nodiscard]] static sequence_ops make_ops() {
@@ -115,53 +72,6 @@ struct capability_model<sequence, Traits> {
       if constexpr (requires(type& c) { Traits::mutable_element(c, std::size_t{}); })
         result.mutable_element = &mutable_element;
     }
-    if constexpr (requires(const type& c, bool (*visit)(const element_type&)) {
-                    Traits::element(c, std::size_t{});
-                    Traits::visit_elements(c, visit);
-                  })
-      result.walk_elements = [](const sequence_ops& ops, const void* host, std::size_t count,
-                                void* context, sequence_ops::visit_fn visit) {
-        if (ops.size != &size || ops.element != &element || ops.read_proxy)
-          return sequence_ops::visit_by_index(ops, host, count, context, visit);
-        return Traits::visit_elements(
-            *static_cast<const type*>(host),
-            [&](const element_type& value) { return visit(context, std::addressof(value)); });
-      };
-    if constexpr (requires(type& c) { Traits::clear(c); })
-      result.clear = &clear;
-    if constexpr (
-        requires(type& c) { Traits::resize(c, std::size_t{}); } ||
-        requires(type& c, memory::memory_resource* r) { Traits::resize(c, std::size_t{}, r); })
-      result.resize = &resize;
-    if constexpr (requires(type& c, const element_type& value) { Traits::append(c, value); })
-      result.append = &append;
-
-    if constexpr (requires { Traits::read_in_place; }) {
-      result.read_in_place = Traits::read_in_place;
-    }
-
-    if constexpr (requires { Traits::can_read; }) {
-      result.can_read = Traits::can_read;
-    }
-
-    if constexpr (requires { Traits::fixed_size; }) {
-      result.fixed_size = Traits::fixed_size;
-    }
-
-    using adapter = Traits;
-    if constexpr (requires { adapter::owns_elements; })
-      result.owns_elements = adapter::owns_elements;
-    if constexpr (requires { adapter::complete_coverage; })
-      result.complete_coverage = adapter::complete_coverage;
-    if constexpr (requires(type& target, std::span<void* const> elements) {
-                    adapter::replace_elements(target,
-                                              elements | std::views::transform(&candidate_value));
-                  }) {
-      result.replace_elements = [](void* target, std::span<void* const> elements) {
-        return adapter::replace_elements(*static_cast<type*>(target),
-                                         elements | std::views::transform(&candidate_value));
-      };
-    }
     if constexpr (requires(type& c, element_type& e) { Traits::insert(c, std::size_t{}, e); })
       result.insert = [](void* host, std::size_t i, void* value) {
         return Traits::insert(*static_cast<type*>(host), i, *static_cast<element_type*>(value));
@@ -174,12 +84,18 @@ struct capability_model<sequence, Traits> {
       result.move = [](void* host, std::size_t from, std::size_t to) {
         return Traits::move(*static_cast<type*>(host), from, to);
       };
-    result.get_value_type = &get_value_type;
     return result;
   }
 
   static capability_binding<sequence> make() {
-    return {make_ops(), {&detail::related_type<element_type>}};
+    sequence_data data{&detail::related_type<element_type>};
+    if constexpr (requires { Traits::fixed_size; })
+      data.fixed_extent = Traits::fixed_size;
+    if constexpr (requires { Traits::owns_elements; })
+      data.owns_elements = Traits::owns_elements;
+    if constexpr (requires { Traits::complete_coverage; })
+      data.complete_coverage = Traits::complete_coverage;
+    return {make_ops(), data};
   }
 };
 } // namespace caors::meta::cap

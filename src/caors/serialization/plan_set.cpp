@@ -223,15 +223,18 @@ public:
     }
     if (!policy && !ctor && !factory && seq) {
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
-      const auto* sequence = &seq->ops;
       const auto element = seq->data.element_type(type);
-      if (!sequence->owns_elements || !sequence->complete_coverage ||
+      if (!seq->data.owns_elements || !seq->data.complete_coverage ||
           !plans_.registry.owns(element))
         return failure(errc::unsupported);
       auto child = compile(element, depth + 1);
       if (!child)
         return child;
-      plans_.nodes[index].sequence = sequence;
+      plans_.nodes[index].sequence = seq;
+      if (!identity ||
+          identity == meta::detail::find_type_static_capability(
+                          type, meta::cap::contract_id<meta::cap::sequence_identity>()))
+        plans_.nodes[index].sequence_storage = meta::detail::native_sequence_storage(type, seq);
       plans_.nodes[index].sequence_identity = identity ? &identity->ops : nullptr;
       plans_.nodes[index].element_node = *child;
       return index;
@@ -472,7 +475,7 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     return std::move(*map);
   }
   if (node.sequence) {
-    const auto count = node.sequence->size(source.data());
+    const auto count = node.sequence->ops.size(source.data());
     if (count && depth >= budget.max_depth)
       return detail::at_index(plan_error{errc::recursion_limit}, 0);
     if (count > budget.max_nodes || count > budget.max_container_items)
@@ -484,7 +487,7 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     result.reserve(count);
     const auto native = plans.nodes[node.element_node].native;
     std::optional<plan_error> issue;
-    const bool visited = node.sequence->visit_elements(source.data(), count, [&](const void* data) {
+    auto capture_element = [&](const void* data) {
       const auto i = result.size();
       if (issue)
         return false;
@@ -501,7 +504,18 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
       const auto id = identity ? identity->identity_at(source.data(), i) : base::guid{};
       result.push_back({id, std::move(*value)});
       return true;
-    });
+    };
+    bool visited = true;
+    if (node.sequence_storage && node.sequence_storage->walk) {
+      visited = node.sequence_storage->walk(
+          source.data(), &capture_element, [](void* context, const void* value) {
+            return (*static_cast<decltype(capture_element)*>(context))(value);
+          });
+    } else {
+      for (std::size_t i = 0; i < count && visited && !issue; ++i)
+        visited = meta::detail::visit_sequence_element(node.sequence->ops, source.data(), i,
+                                                       capture_element);
+    }
     if (issue)
       return unexpected{std::move(*issue)};
     if (!visited || result.size() != count)

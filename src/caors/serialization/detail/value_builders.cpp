@@ -8,16 +8,14 @@
 
 namespace caors::serialization::detail {
 
-[[nodiscard]] variant_result make_sequence_value(const meta::sequence_view& view,
-                                                 const serialization::context& context) {
-  const std::optional<std::size_t> size = view.size();
-  if (!view.valid() || !size.has_value()) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
+[[nodiscard]] variant_result
+make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>& view,
+                    const serialization::context& context) {
+  const auto size = view.size();
 
   variant::array_type elements;
-  elements.reserve(*size);
-  for (std::size_t index = 0; index < *size; ++index) {
+  elements.reserve(size);
+  for (std::size_t index = 0; index < size; ++index) {
     any temporary;
     any_ref element = sequence_element_for_read(view, index, temporary, context);
     if (!element.valid()) {

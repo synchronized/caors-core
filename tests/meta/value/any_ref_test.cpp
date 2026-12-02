@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_any_ref_view_test.cpp
 
+#include "caors/meta/cap/sequence.h"
 #include "meta_property_test_support.h"
 
 #include "caors/meta/value/associative_entry_ref.h"
@@ -37,14 +38,15 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   caors::any_ref scores_ref = caors::any_ref::from(scores);
   REQUIRE(scores_ref.valid());
 
-  caors::meta::sequence_view sequence =
-      scores_ref.get_capability<caors::meta::sequence_capability>();
+  auto sequence =
+      scores_ref.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   CHECK(sequence.valid());
-  CHECK(sequence.writable());
-  CHECK(sequence.append_value(caors::any::from(10)));
-  CHECK(sequence.append_value(caors::any::from(20)));
+  CHECK(sequence.is_mutable());
+  CHECK(sequence.insert(sequence.size(), caors::any::from(10)));
+  CHECK(sequence.insert(sequence.size(), caors::any::from(20)));
   CHECK(scores.size() == 2);
-  caors::any_ref second_score = sequence.element_ref(1);
+  caors::any_ref second_score = sequence.at(1).try_borrow();
   REQUIRE(second_score.valid());
   CHECK(second_score.try_set(25));
   CHECK(scores[1] == 25);

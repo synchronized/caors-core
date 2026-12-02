@@ -36,10 +36,6 @@ struct associative_ops;
 struct enum_ops;
 struct indirect_ops;
 struct pair_ops;
-namespace cap {
-struct sequence_ops;
-}
-using cap::sequence_ops;
 struct set_ops;
 struct tuple_ops;
 struct variant_ops;
@@ -191,12 +187,7 @@ public:
    */
   template <typename Ops> [[nodiscard]] const Ops* get_raw_ops() const noexcept {
     using ops_type = std::remove_cv_t<std::remove_reference_t<Ops>>;
-    if constexpr (std::is_same_v<ops_type, sequence_ops>) {
-      if (const auto* binding = detail::selected_binding<cap::sequence>(*this))
-        return &binding->ops;
-      return static_cast<const ops_type*>(
-          detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
-    } else if constexpr (std::is_same_v<ops_type, scalar_ops>) {
+    if constexpr (std::is_same_v<ops_type, scalar_ops>) {
       const auto* binding = detail::selected_binding<cap::scalar>(*this);
       return binding ? &binding->ops : nullptr;
     } else if constexpr (std::is_same_v<ops_type, value_storage_ops> ||

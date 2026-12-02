@@ -6,6 +6,7 @@
 
 #include "internal.h"
 
+#include "caors/meta/cap/sequence.h"
 #include "caors/meta/value/capabilities.h"
 
 namespace caors::serialization::detail {
@@ -26,17 +27,24 @@ namespace caors::serialization::detail {
                                                    const serialization::context& context);
 
 // 可寻址元素直接借用，代理值由调用方的临时 Any 保活到本次元素编码结束。
-[[nodiscard]] inline any_ref sequence_element_for_read(const meta::sequence_view& view,
-                                                       std::size_t index, any& temporary,
-                                                       const serialization::context& context) {
-  if (auto element = view.element_ref(index))
-    return element;
-  temporary = view.copy_element(index, context.effective_scratch_resource());
+[[nodiscard]] inline any_ref
+sequence_element_for_read(const meta::cap::sequence_view<meta::cap::access::read_only>& view,
+                          std::size_t index, any& temporary,
+                          const serialization::context& context) {
+  auto location = view.at(index);
+  if (location.const_borrowable())
+    return location.try_borrow_const();
+  auto value = location.read(context.effective_scratch_resource());
+  if (!value)
+    return {};
+  temporary = std::move(*value);
   return std::as_const(temporary).ref();
 }
 
-[[nodiscard]] error write_sequence_value(writer& writer, const meta::sequence_view& view,
-                                         const serialization::context& context);
+[[nodiscard]] error
+write_sequence_value(writer& writer,
+                     const meta::cap::sequence_view<meta::cap::access::read_only>& view,
+                     const serialization::context& context);
 [[nodiscard]] error write_set_value(writer& writer, const meta::set_view& view,
                                     const serialization::context& context);
 [[nodiscard]] error write_associative_value(writer& writer, const meta::associative_view& view,
@@ -61,8 +69,9 @@ namespace caors::serialization::detail {
 [[nodiscard]] error read_variant_value(reader& reader, const any_ref& target,
                                        const serialization::context& context);
 
-[[nodiscard]] variant_result make_sequence_value(const meta::sequence_view& view,
-                                                 const serialization::context& context);
+[[nodiscard]] variant_result
+make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>& view,
+                    const serialization::context& context);
 [[nodiscard]] variant_result make_set_value(const meta::set_view& view,
                                             const serialization::context& context);
 [[nodiscard]] variant_result make_associative_value(const meta::associative_view& view,

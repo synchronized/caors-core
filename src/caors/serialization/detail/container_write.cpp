@@ -8,19 +8,18 @@
 
 namespace caors::serialization::detail {
 
-[[nodiscard]] error write_sequence_value(writer& writer, const meta::sequence_view& view,
-                                         const serialization::context& context) {
-  const std::optional<std::size_t> size = view.size();
-  if (!view.valid() || !size.has_value()) {
-    return {errc::unsupported};
-  }
+[[nodiscard]] error
+write_sequence_value(writer& writer,
+                     const meta::cap::sequence_view<meta::cap::access::read_only>& view,
+                     const serialization::context& context) {
+  const auto size = view.size();
 
-  error status = writer.begin_array(*size);
+  error status = writer.begin_array(size);
   if (status) {
     return status;
   }
 
-  for (std::size_t index = 0; index < *size; ++index) {
+  for (std::size_t index = 0; index < size; ++index) {
     status = writer.begin_element(index);
     if (status) {
       return status;

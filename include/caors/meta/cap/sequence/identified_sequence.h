@@ -7,7 +7,8 @@
 #include "caors/core/identified_sequence.h"
 #include "caors/meta/cap/sequence/traits.h"
 
-#include <span>
+#include <cstddef>
+#include <string_view>
 
 namespace caors::meta::cap {
 
@@ -33,9 +34,6 @@ template <typename T> struct sequence_traits<core::identified_sequence<T>> {
   static bool move(container& c, std::size_t from, std::size_t to) {
     return c.move(c.identity_at(from), to);
   }
-  static void clear(container& c) noexcept { c.clear(); }
-  static bool resize(container& c, std::size_t n) noexcept { return c.size() == n; }
-  static bool append(container&, const T&) noexcept { return false; }
 };
 } // namespace caors::meta::cap
 

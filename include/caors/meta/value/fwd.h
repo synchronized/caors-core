@@ -17,10 +17,6 @@ namespace caors::meta {
 
 struct indirect_ops;
 struct enum_ops;
-namespace cap {
-struct sequence_ops;
-}
-using cap::sequence_ops;
 struct set_ops;
 struct associative_ops;
 struct pair_ops;
@@ -37,7 +33,6 @@ class owned_value;
 class value;
 class indirect_view;
 class enum_view;
-class sequence_view;
 class set_view;
 class associative_view;
 class associative_entry_ref;

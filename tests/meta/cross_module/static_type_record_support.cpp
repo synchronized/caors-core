@@ -13,8 +13,8 @@ const void* static_type_record_from_support_tu() noexcept {
   return meta::detail::type_access::data_of(meta::resolve<cross_module_static_type>());
 }
 
-const void* sequence_ops_from_support_tu() noexcept {
-  return meta::resolve<std::vector<int>>().get_raw_ops<meta::sequence_ops>();
+const void* sequence_binding_from_support_tu() noexcept {
+  return meta::detail::selected_binding<meta::cap::sequence>(meta::resolve<std::vector<int>>());
 }
 
 const void* codec_ops_from_support_tu() noexcept {

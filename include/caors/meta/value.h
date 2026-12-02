@@ -15,7 +15,6 @@
 #include "caors/meta/value/enum_view.h"
 #include "caors/meta/value/indirect_view.h"
 #include "caors/meta/value/pair_view.h"
-#include "caors/meta/value/sequence_view.h"
 #include "caors/meta/value/set_view.h"
 #include "caors/meta/value/tuple_view.h"
 #include "caors/meta/value/value.h"

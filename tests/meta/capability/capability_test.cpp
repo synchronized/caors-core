@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/meta/cap/sequence.h"
 #include "caors/registration.h"
 
 #include "caors/meta/cap/intrinsic_traits.h"
@@ -432,26 +433,23 @@ TEST_CASE("meta - type capability facade binds built in value views", "[meta]") 
   std::vector<int> values{1, 2, 3};
   const caors::meta::type sequence_type = caors::meta::resolve<std::vector<int>>();
 
-  const caors::meta::sequence_capability sequence =
-      sequence_type.get_capability<caors::meta::sequence_capability>();
+  const auto sequence = sequence_type.capability<caors::meta::cap::sequence>();
   REQUIRE(sequence);
-  CHECK(sequence_type.has_capability<caors::meta::sequence_capability>());
-  CHECK(sequence.get_value_type().id() == caors::meta::resolve<int>().id());
+  CHECK(sequence_type.capability<caors::meta::cap::sequence>());
+  CHECK(sequence.element_type().id() == caors::meta::resolve<int>().id());
 
-  const caors::meta::sequence_view view = sequence.bind(caors::meta::any_ref::from(values));
+  const auto view = sequence.bind(caors::meta::any_ref::from(values));
   REQUIRE(view);
-  REQUIRE(view.size().has_value());
-  CHECK(*view.size() == 3);
+  CHECK(view->size() == 3);
 
-  const caors::meta::sequence_view direct_view =
-      caors::meta::any_ref::from(values).get_capability<caors::meta::sequence_capability>();
+  const auto direct_view =
+      caors::meta::any_ref::from(values).capability<caors::meta::cap::sequence>();
   REQUIRE(direct_view);
-  REQUIRE(direct_view.size().has_value());
-  CHECK(*direct_view.size() == 3);
+  CHECK(direct_view->size() == 3);
 
   int wrong_value = 0;
   CHECK_FALSE(sequence.bind(caors::meta::any_ref::from(wrong_value)));
-  CHECK_FALSE(caors::meta::resolve<int>().has_capability<caors::meta::sequence_capability>());
+  CHECK_FALSE(caors::meta::resolve<int>().capability<caors::meta::cap::sequence>());
 }
 
 TEST_CASE("meta - enum type capability facade converts bound enum values", "[meta]") {

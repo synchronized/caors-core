@@ -689,19 +689,14 @@ template <typename T> struct sequence_traits<caors::tests::serialization::custom
     return index < values.values.size() ? &values.values[index] : nullptr;
   }
 
-  static void clear(caors::tests::serialization::custom_sequence<T>& values) {
-    values.values.clear();
-  }
-
-  [[nodiscard]] static bool resize(caors::tests::serialization::custom_sequence<T>& values,
-                                   std::size_t size) {
-    values.values.resize(size);
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+  static bool insert(value_type& host, std::size_t i, T& candidate) {
+    host.values.emplace(host.values.begin() + i, std::move(candidate));
     return true;
   }
-
-  [[nodiscard]] static bool append(caors::tests::serialization::custom_sequence<T>& values,
-                                   const element_type& value) {
-    values.values.push_back(value);
+  static bool erase(value_type& host, std::size_t i) {
+    host.values.erase(host.values.begin() + i);
     return true;
   }
 };

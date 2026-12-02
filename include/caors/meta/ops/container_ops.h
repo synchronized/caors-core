@@ -5,7 +5,6 @@
 #define CAORS_META_OPS_CONTAINER_OPS_H_
 
 #include "caors/memory/resource.h"
-#include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/type.h"
 
 #include <cstddef>
@@ -14,9 +13,6 @@
 #include <span>
 
 namespace caors::meta {
-
-using cap::dynamic_sequence_size;
-using cap::sequence_ops;
 
 /** @brief 容器只读迭代器的类型擦除操作表。 */
 struct container_iterator_ops {

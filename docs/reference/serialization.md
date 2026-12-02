@@ -487,9 +487,7 @@ caors::error status = caors::read_json_from(context, holder, json);
 
 构造优先级是：字段或 view 已持有目标值时直接写入已有对象；需要新建对象时，先使用
 `context.resolvers.construction` 自定义构造策略，再使用 meta factory、空参数 constructor，最后回退到
-类型默认构造能力或 traits 的资源重载。自定义顺序容器可以通过
-`meta::cap::sequence_traits<T>::resize(values, size, resource)` 接入 resize 路径；如果 resize 无法创建默认元素，
-序列化层会尝试逐个构造临时元素并追加。
+类型默认构造能力。顺序容器先按下标构造并解码元素候选，再按所选绑定安装。可变长自定义序列通过 `insert` 和 `erase` 接入结构编辑。
 
 构造失败和边界错误按以下语义返回：
 
@@ -930,11 +928,11 @@ codec 和 meta 类型系统的边界：
 - `caors::math::ray_t<T>` / `sphere_t<T>` / `plane_t<T>` / `frustum_t<T>`：按命名对象读写，分别使用
   `origin/direction`、`center/radius`、`normal/distance` 和 `left/right/bottom/top/near/far` 字段。
   默认短名 `vec2`、`vec3`、`mat4` 等仍是 float 别名，double/int/uint 常用别名也走同一套 codec。
-- `caors::vector<T>` / `std::vector<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组。
-- `caors::list<T>` / `std::list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组。
-- `std::forward_list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组；反射随机访问需要线性遍历。
-- `std::deque<T>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组。
-- `std::array<T, N>`：通过 `meta::cap::sequence_traits<T>` 和 `sequence_view` 输出为数组；读入长度必须等于 `N`。
+- `caors::vector<T>` / `std::vector<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
+- `caors::list<T>` / `std::list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
+- `std::forward_list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组；反射随机访问需要线性遍历。
+- `std::deque<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
+- `std::array<T, N>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组；读入长度必须等于 `N`。
 - `std::span<T>` / `std::span<T, N>`：通过 `meta::cap::sequence_traits<T>` 输出为数组；默认拒绝读回，
   显式开启 `context.config.borrowed_views.allow_caller_buffer_write` 后可写入长度完全一致的可写 span。
 - `caors::hash_set<T>` / `std::unordered_set<T>` / `std::set<T>`：通过 `meta::cap::set_traits<T>` 和 `set_view`
@@ -1020,9 +1018,10 @@ struct sequence_traits<my_sequence<T>> {
   static std::size_t size(const my_sequence<T>& values) noexcept;
   static const element_type* element(const my_sequence<T>& values, std::size_t index) noexcept;
   static element_type* mutable_element(my_sequence<T>& values, std::size_t index) noexcept;
-  static void clear(my_sequence<T>& values);
-  static bool resize(my_sequence<T>& values, std::size_t size);
-  static bool append(my_sequence<T>& values, const element_type& value);
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+  static bool insert(my_sequence<T>& values, std::size_t index, T& candidate);
+  static bool erase(my_sequence<T>& values, std::size_t index);
 };
 
 }
@@ -1125,7 +1124,7 @@ template <> struct codec_traits<custom_value> {
 | `objects::weak_ref<T>` | 弱引用本身不暴露普通 inline value | 通过 resolver 写出 `object_id` 或 `object_guid`；空或已失效引用写 `null` / `0` | 通过 resolver 找到仍由 `objects::ref<T>` 管理的对象并恢复弱引用 |
 | `objects::ptr<T>` | 作为对象指针类型，可通过 `any_ref::get_capability<objects::ptr_capability>()` 识别 | 通过 resolver 写出 `object_id` 或 `object_guid` | 通过 resolver 从 `object_id` 或 `object_guid` 写回引用 |
 | `objects::handle`、`objects::typed_handle<T>` | 作为对象身份句柄，可通过 `any_ref::get_capability<objects::handle_capability>()` 识别 | 写出 `{id,type}`，不访问 resolver | 读回 `{id,type}`，只恢复身份，不自动解析对象 |
-| 顺序容器、集合、关联容器 | 通过 `sequence_view`、`set_view`、`associative_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
+| 顺序容器、集合、关联容器 | 通过 `cap::sequence_view`、`set_view`、`associative_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
 | `std::span<T>` / `std::span<T, N>` | 借用顺序视图，元素是否可写由 `T` 和字段可写性决定 | 支持，按数组写出 | 默认拒绝；显式允许调用方缓冲区写入后，长度完全一致的可写 span 可以读回 |
 | `std::array<T, N>` | 固定长度顺序视图 | 支持 | 支持，但输入长度必须等于 `N`；长度不匹配返回 `serialization::errc::invalid_argument` |
 | `std::pair`、`std::tuple`、`std::variant` | 通过 pair / tuple / variant 视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `serialization::errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |

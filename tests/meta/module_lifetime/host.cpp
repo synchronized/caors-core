@@ -5,6 +5,7 @@
 #include "caors/platform/shared_library.h"
 
 #include "caors/memory/tracking.h"
+#include "caors/meta/cap/sequence.h"
 #include "caors/meta/capability_facade.h"
 #include "caors/meta/instance.h"
 #include "caors/meta/property.h"
@@ -16,7 +17,6 @@
 #include "caors/meta/value/enum_view.h"
 #include "caors/meta/value/indirect_view.h"
 #include "caors/meta/value/pair_view.h"
-#include "caors/meta/value/sequence_view.h"
 #include "caors/meta/value/set_view.h"
 #include "caors/meta/value/tuple_view.h"
 #include "caors/meta/value/variant_view.h"
@@ -154,7 +154,10 @@ int main(int argc, char** argv) {
   const auto* reflected_capability = reflected.get_capability<module_capability>();
   auto owned = caors::any::default_construct(reflected);
   caors::meta::instance object{owned.ref()};
-  auto sequence = object.get_ref("values").get_capability<caors::meta::sequence_capability>();
+  auto bound_sequence = object.get_ref("values").capability<caors::meta::cap::sequence>();
+  if (!bound_sequence)
+    return fail("无法绑定序列");
+  auto sequence = std::move(*bound_sequence);
   auto set = object.get_ref("tags").get_capability<caors::meta::set_capability>();
   auto associative = object.get_ref("lookup").get_capability<caors::meta::associative_capability>();
   auto pair = object.get_ref("pair").get_capability<caors::meta::pair_capability>();
@@ -184,8 +187,8 @@ int main(int argc, char** argv) {
   if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
       !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
       reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
-      reflected_capability->value != 73 || !owned || !object || !object.find_property("value") || !sequence ||
-      sequence.size() != std::optional<std::size_t>{3} || !factory || !factory_owned || !set ||
+      reflected_capability->value != 73 || !owned || !object || !object.find_property("value") ||
+      !sequence || sequence.size() != 3 || !factory || !factory_owned || !set ||
       set.size() != std::optional<std::size_t>{2} || !associative ||
       associative.size() != std::optional<std::size_t>{1} || !pair ||
       pair.first_ref().try_get<int>() == nullptr || *pair.first_ref().try_get<int>() != 7 ||
@@ -195,8 +198,8 @@ int main(int argc, char** argv) {
       variant.value_ref().try_get<int>() == nullptr || *variant.value_ref().try_get<int>() != 9 ||
       !indirect || !indirect.has_value() || indirect.value_ref().try_get<int>() == nullptr ||
       *indirect.value_ref().try_get<int>() != 10 || !created_owner || !reflected_object ||
-      !object_factory || !created_owner.get_type().same_context_type(reflected_object) || !enum_value ||
-      enum_value.to_i64() != std::optional<std::int64_t>{12} || !schema ||
+      !object_factory || !created_owner.get_type().same_context_type(reflected_object) ||
+      !enum_value || enum_value.to_i64() != std::optional<std::int64_t>{12} || !schema ||
       schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
       !proxy_view || proxy_view.proxy_value() != 42 || !codec || !constructor ||
       constructor.argument_count() != 1 || !constructor_owned || constructed_value == nullptr ||

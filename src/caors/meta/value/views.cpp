@@ -3,12 +3,10 @@
 
 #include "caors/meta/value/view_factory.h"
 
-#include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/query.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/associative_entry_ref.h"
-#include "caors/meta/value/capabilities/sequence_capability.h"
 
 #include "../detail/registry_state.h"
 
@@ -39,10 +37,6 @@ indirect_view make_indirect_view(any_ref source) noexcept {
   }
 
   return indirect_view{type, source.data(), source.writable()};
-}
-
-sequence_view make_sequence_view(any_ref source) noexcept {
-  return sequence_capability{source.get_type()}.bind(source);
 }
 
 set_view make_set_view(any_ref source) noexcept {
@@ -639,185 +633,6 @@ variant_view::variant_view(meta::type type, const void* storage, bool writable) 
 
 const meta::variant_ops* variant_view::data() const noexcept {
   return type_.get_raw_ops<meta::variant_ops>();
-}
-
-any_ref sequence_view::iterator::operator*() const {
-  return view_ != nullptr ? view_->element_ref(index_) : any_ref{};
-}
-
-sequence_view::iterator& sequence_view::iterator::operator++() noexcept {
-  ++index_;
-  return *this;
-}
-
-sequence_view::iterator sequence_view::iterator::operator++(int) noexcept {
-  iterator previous = *this;
-  ++(*this);
-  return previous;
-}
-
-bool operator==(sequence_view::iterator lhs, sequence_view::iterator rhs) noexcept {
-  return lhs.view_ == rhs.view_ && lhs.index_ == rhs.index_;
-}
-
-bool operator!=(sequence_view::iterator lhs, sequence_view::iterator rhs) noexcept {
-  return !(lhs == rhs);
-}
-
-sequence_view::iterator::iterator(const sequence_view* view, std::size_t index) noexcept
-    : view_(view), index_(index) {}
-
-bool sequence_view::valid() const noexcept {
-  const meta::sequence_ops* info = data();
-  return info != nullptr && info->valid() && storage_ != nullptr;
-}
-
-bool sequence_view::can_read() const noexcept {
-  const meta::sequence_ops* info = data();
-  // 旧读取入口按位置恢复，不能为新增元素提供 GUID。
-  return valid() && info->can_read &&
-         (info->read_in_place || !detail::selected_binding<cap::sequence_identity>(type_));
-}
-
-bool sequence_view::read_in_place() const noexcept {
-  const meta::sequence_ops* info = data();
-  return valid() && info->read_in_place;
-}
-
-std::size_t sequence_view::fixed_size() const noexcept {
-  const meta::sequence_ops* info = data();
-  return valid() ? info->fixed_size : meta::dynamic_sequence_size;
-}
-
-meta::type sequence_view::get_value_type() const noexcept {
-  const auto guard = call_guard_for(type_);
-  if (!guard) {
-    return {};
-  }
-  return valid() ? element_ : meta::type{};
-}
-
-std::optional<std::size_t> sequence_view::size() const {
-  const auto guard = call_guard_for(type_);
-  if (!guard) {
-    return std::nullopt;
-  }
-  const meta::sequence_ops* info = data();
-  if (!valid() || info->size == nullptr) {
-    return std::nullopt;
-  }
-
-  return info->size(storage_);
-}
-
-sequence_view::iterator sequence_view::begin() const {
-  return valid() ? iterator{this, 0} : iterator{};
-}
-
-sequence_view::iterator sequence_view::end() const {
-  const std::optional<std::size_t> count = size();
-  return count.has_value() ? iterator{this, *count} : iterator{};
-}
-
-any_ref sequence_view::element_ref(std::size_t index) const {
-  const auto guard = call_guard_for(type_);
-  if (!guard) {
-    return {};
-  }
-  const meta::sequence_ops* info = data();
-  if (!valid() || info->element == nullptr) {
-    return {};
-  }
-
-  const void* element = nullptr;
-  bool element_writable = false;
-  if (writable() && info->mutable_element != nullptr) {
-    element = info->mutable_element(const_cast<void*>(storage_), index);
-    element_writable = element != nullptr;
-  }
-  if (!element)
-    element = info->element(storage_, index);
-
-  if (element == nullptr) {
-    return {};
-  }
-
-  return detail::any_ref_access::from_erased(get_value_type(), element, element_writable);
-}
-
-any sequence_view::copy_element(std::size_t index, memory_resource* resource) const {
-  const auto guard = call_guard_for(type_);
-  if (!guard || !valid())
-    return {};
-  any copy;
-  if (!ops_->visit_element(storage_, index, [&](const void* data) {
-        copy = any::copy_from_raw(element_, data, resource);
-      }))
-    return {};
-  return copy;
-}
-
-bool sequence_view::set_element(std::size_t index, const any& source) const {
-  const auto guard = call_guard_for(type_);
-  if (!guard || !writable() || !element_.same_context_type(source.get_type()))
-    return false;
-  if (ops_->read_proxy)
-    return ops_->write_proxy &&
-           ops_->write_proxy(const_cast<void*>(storage_), index, source.data());
-  return element_ref(index).try_set(source);
-}
-
-bool sequence_view::clear() const {
-  const auto guard = call_guard_for(type_);
-  if (!guard) {
-    return false;
-  }
-  const meta::sequence_ops* info = data();
-  if (!writable() || info->clear == nullptr) {
-    return false;
-  }
-
-  info->clear(const_cast<void*>(storage_));
-  return true;
-}
-
-bool sequence_view::resize(std::size_t size) const { return resize(size, nullptr); }
-
-bool sequence_view::resize(std::size_t size, memory::memory_resource* resource) const {
-  const auto guard = call_guard_for(type_);
-  if (!guard) {
-    return false;
-  }
-  const meta::sequence_ops* info = data();
-  if (!writable() || info->resize == nullptr ||
-      (detail::selected_binding<cap::sequence_identity>(type_) && size > info->size(storage_))) {
-    return false;
-  }
-
-  return info->resize(const_cast<void*>(storage_), size, resource);
-}
-
-bool sequence_view::append_value(const any& value) const {
-  const auto guard = call_guard_for(type_);
-  if (!guard) {
-    return false;
-  }
-  const meta::sequence_ops* info = data();
-  if (!writable() || info->append == nullptr || !value.valid() ||
-      detail::selected_binding<cap::sequence_identity>(type_) ||
-      value.get_type().id() != get_value_type().id()) {
-    return false;
-  }
-
-  return info->append(const_cast<void*>(storage_), value.data());
-}
-
-sequence_view::sequence_view(meta::type type, const sequence_ops* ops, meta::type element,
-                             const void* storage, bool writable) noexcept
-    : ops_(ops), element_(element), type_(type), storage_(storage), writable_(writable) {}
-
-const meta::sequence_ops* sequence_view::data() const noexcept {
-  return type_.valid() ? ops_ : nullptr;
 }
 
 set_view::iterator::iterator(const iterator& other) : type_(other.type_), ops_(other.ops_) {

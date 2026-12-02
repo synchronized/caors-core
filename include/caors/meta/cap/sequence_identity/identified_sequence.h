@@ -7,8 +7,6 @@
 #include "caors/core/identified_sequence.h"
 #include "caors/meta/cap/sequence_identity/traits.h"
 
-#include <span>
-
 namespace caors::meta::cap {
 
 /** @brief Core 身份序列的稳定 GUID 适配。 */
@@ -30,19 +28,6 @@ template <typename T> struct sequence_identity_traits<core::identified_sequence<
       return c.emplace(i, id, std::move(value));
     else
       return c.emplace(i, id, std::as_const(value));
-  }
-  template <typename Elements>
-  static bool replace_identified(container& c, std::span<const base::guid> ids, Elements values)
-    requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)
-  {
-    if (ids.size() != values.size())
-      return false;
-    container staged(c.get_allocator());
-    for (std::size_t i = 0; i < ids.size(); ++i)
-      if (!insert_identified(staged, i, ids[i], values[i]))
-        return false;
-    c = std::move(staged);
-    return true;
   }
 };
 } // namespace caors::meta::cap

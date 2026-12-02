@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/intrinsic_traits.h"
+#include "caors/meta/cap/sequence.h"
 #include "caors/meta/value.h"
 
 #include <iostream>
@@ -11,19 +12,20 @@ int main() {
   std::vector<int> values{1, 2, 3};
 
   const caors::meta::type sequence_type = caors::meta::resolve<std::vector<int>>();
-  const caors::meta::sequence_capability sequence =
-      sequence_type.get_capability<caors::meta::sequence_capability>();
+  const auto sequence = sequence_type.capability<caors::meta::cap::sequence>();
   if (!sequence) {
     return 1;
   }
 
-  caors::meta::sequence_view view = sequence.bind(caors::meta::any_ref::from(values));
-  if (!view || !view.size().has_value()) {
+  auto view =
+      sequence.bind<caors::meta::cap::access::read_write>(caors::meta::any_ref::from(values));
+  if (!view) {
     return 1;
   }
 
-  std::cout << "size: " << *view.size() << '\n';
-  for (caors::meta::any_ref element : view) {
+  std::cout << "size: " << view->size() << '\n';
+  for (std::size_t i = 0; i < view->size(); ++i) {
+    auto element = view->at(i).try_borrow();
     int* value = element.try_get_mutable<int>();
     if (value == nullptr) {
       return 1;

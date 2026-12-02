@@ -11,6 +11,7 @@
 #include "caors/meta/cap/optional/model.h"
 #include "caors/meta/cap/owned_object/model.h"
 #include "caors/meta/cap/pair/traits.h"
+#include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/sequence_identity/model.h"
 #include "caors/meta/cap/set/model.h"

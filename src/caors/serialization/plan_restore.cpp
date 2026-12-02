@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
 #include "detail/plan_set_data.h"
 
@@ -132,10 +133,22 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return qualify(plans, *node.mapped_node, seen, depth + 1, child_op);
   }
   if (node.sequence) {
-    const bool installable = node.sequence_identity ? node.sequence_identity->replace != nullptr
-                                                    : node.sequence->replace_elements != nullptr;
-    if (operation != plan_operation::capture && !installable)
-      return failure(errc::unsupported);
+    if (operation != plan_operation::capture) {
+      const auto& ops = node.sequence->ops;
+      const auto* storage = node.sequence_storage;
+      if (node.sequence_identity) {
+        if (!(storage && storage->replace_identified) &&
+            !(node.sequence_identity->insert && ops.erase))
+          return failure(errc::unsupported);
+      } else if (!(storage && storage->replace) && !(ops.insert && ops.erase)) {
+        const auto* element =
+            plans.nodes[node.element_node].native.get_raw_ops<meta::value_storage_ops>();
+        const bool assignable = element && (element->ops.assign || element->ops.move_assign);
+        if (node.sequence->data.fixed_extent == meta::cap::dynamic_sequence_size ||
+            !(ops.write_proxy || (ops.mutable_element && assignable)))
+          return failure(errc::unsupported);
+      }
+    }
     return qualify(plans, node.element_node, seen, depth + 1,
                    operation == plan_operation::capture ? operation : plan_operation::construct);
   }
@@ -371,8 +384,8 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
     if (!seq || seq->mode != mode)
       return failure(errc::invalid_type);
     const auto count = seq->elements.size();
-    if (node.sequence->fixed_size != meta::dynamic_sequence_size &&
-        count != node.sequence->fixed_size)
+    if (node.sequence->data.fixed_extent != meta::cap::dynamic_sequence_size &&
+        count != node.sequence->data.fixed_extent)
       return failure(errc::invalid_argument);
     if (count > options.max_container_items || count > remaining)
       return failure(std::make_error_code(std::errc::value_too_large));
@@ -558,17 +571,50 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
         return detail::at_index(std::move(built).error(), i);
       candidates.append(std::move(*built));
     }
-    if (const auto* identity = node.sequence_identity) {
+    if (node.sequence_identity && node.sequence_storage &&
+        node.sequence_storage->replace_identified) {
       base::vector<base::guid> ids{base::allocator<base::guid>{options.scratch_resource}};
       ids.reserve(items.size());
       for (const auto& item : items)
         ids.push_back(item.identity);
-      if (!identity->replace(target.mutable_data(), ids, candidates.addresses))
+      if (!node.sequence_storage->replace_identified(target.mutable_data(), ids,
+                                                     candidates.addresses))
         return failure(errc::invalid_field);
       return {};
     }
-    if (!node.sequence->replace_elements(target.mutable_data(), candidates.addresses))
+    if (!node.sequence_identity && node.sequence_storage && node.sequence_storage->replace) {
+      if (!node.sequence_storage->replace(target.mutable_data(), candidates.addresses))
+        return failure(errc::invalid_field);
+      return {};
+    }
+    auto view = target.capability<meta::cap::sequence, meta::cap::access::read_write>();
+    if (!view)
       return failure(errc::invalid_field);
+    const bool resizable =
+        node.sequence_identity || (node.sequence->ops.insert && node.sequence->ops.erase);
+    if (resizable) {
+      for (auto n = view->size(); n; --n)
+        if (!view->erase(n - 1))
+          return failure(errc::invalid_field);
+    } else if (view->size() != items.size()) {
+      return failure(errc::invalid_argument);
+    }
+    if (node.sequence_identity) {
+      auto identity =
+          target.capability<meta::cap::sequence_identity, meta::cap::access::read_write>();
+      if (!identity)
+        return failure(errc::invalid_field);
+      for (std::size_t i = 0; i < items.size(); ++i)
+        if (!identity->insert(i, items[i].identity, std::move(candidates.values[i])))
+          return detail::at_index(plan_error{errc::invalid_field}, i);
+      return {};
+    }
+    for (std::size_t i = 0; i < items.size(); ++i) {
+      auto& value = candidates.values[i];
+      if (!(resizable ? view->insert(i, std::move(value))
+                      : bool(view->at(i).set(std::move(value)))))
+        return detail::at_index(plan_error{errc::invalid_field}, i);
+    }
     return {};
   }
   const auto& fields = input.as_record()->fields;

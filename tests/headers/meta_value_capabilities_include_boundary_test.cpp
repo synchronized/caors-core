@@ -12,14 +12,12 @@
 TEST_CASE("headers - meta value capabilities expose type facade", "[headers]") {
   std::vector<int> values{1, 2, 3};
 
-  caors::meta::sequence_capability sequence =
-      caors::meta::resolve<std::vector<int>>().get_capability<caors::meta::sequence_capability>();
+  auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta::cap::sequence>();
   REQUIRE(sequence);
 
-  caors::meta::sequence_view view = sequence.bind(caors::meta::any_ref::from(values));
+  auto view = sequence.bind(caors::meta::any_ref::from(values));
   REQUIRE(view);
-  REQUIRE(view.size().has_value());
-  CHECK(*view.size() == 3);
+  CHECK(view->size() == 3);
 }
 
 namespace {

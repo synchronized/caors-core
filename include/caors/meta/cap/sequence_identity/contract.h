@@ -8,7 +8,6 @@
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 #include <optional>
-#include <span>
 
 namespace caors::meta::cap {
 /** @brief 稳定元素身份操作。新增元素必须同时提交 GUID 和值。 */
@@ -16,7 +15,6 @@ struct sequence_identity_ops {
   base::guid (*identity_at)(const void*, std::size_t) noexcept = nullptr;
   std::optional<std::size_t> (*find_index)(const void*, base::guid) noexcept = nullptr;
   bool (*insert)(void*, std::size_t, base::guid, void*) = nullptr;
-  bool (*replace)(void*, std::span<const base::guid>, std::span<void* const>) = nullptr;
 };
 template <typename T> struct sequence_identity_traits;
 class sequence_identity_facade;

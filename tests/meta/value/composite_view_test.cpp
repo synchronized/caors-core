@@ -3,6 +3,7 @@
 
 // 原测试文件：value_view_creates_pair_views_for_registered_pair_values_test.cpp
 
+#include "caors/meta/cap/sequence.h"
 #include "meta_value_test_common.h"
 
 using namespace caors::tests::meta_value;
@@ -50,23 +51,22 @@ TEST_CASE("meta any_ref - creates sequence views from static span type data", "[
   caors::any_ref reference = caors::any_ref::from(value);
   REQUIRE(reference.valid());
 
-  caors::meta::sequence_view sequence =
-      reference.get_capability<caors::meta::sequence_capability>();
+  auto sequence =
+      reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   REQUIRE(sequence.valid());
-  CHECK(sequence.writable());
-  CHECK(sequence.get_value_type().id() == caors::any::from(0).get_type().id());
-  CHECK(sequence.get_value_type().id() == caors::any::from(0).get_type().id());
+  CHECK(sequence.is_mutable());
+  CHECK(sequence.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
+        caors::any::from(0).get_type().id());
 
-  const std::optional<std::size_t> size = sequence.size();
-  REQUIRE(size.has_value());
-  CHECK(*size == 3);
+  CHECK(sequence.size() == 3);
 
-  caors::any_ref second = sequence.element_ref(1);
+  caors::any_ref second = sequence.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.try_set(13));
   CHECK(storage[1] == 13);
-  CHECK(sequence.resize(3));
-  CHECK_FALSE(sequence.resize(2));
+  CHECK(sequence.size() == 3);
+  CHECK_FALSE(sequence.erase(2));
 }
 
 // 原测试文件：value_view_creates_tuple_views_for_registered_tuple_values_test.cpp
@@ -159,12 +159,11 @@ TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
   REQUIRE(reference.valid());
   CHECK_FALSE(reference.writable());
 
-  caors::meta::sequence_view sequence =
-      reference.get_capability<caors::meta::sequence_capability>();
+  auto sequence = reference.capability<caors::meta::cap::sequence>().value();
   REQUIRE(sequence.valid());
-  CHECK_FALSE(sequence.writable());
+  CHECK_FALSE(sequence.is_mutable());
 
-  caors::any_ref second = sequence.element_ref(1);
+  caors::any_ref second = sequence.at(1).try_borrow_const();
   REQUIRE(second.valid());
   CHECK_FALSE(second.writable());
   CHECK_FALSE(second.try_set(13));

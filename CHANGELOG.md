@@ -13,7 +13,7 @@
 
 - 冻结计划可采集、构造和恢复向量、定长数组、唯一键映射和集合；固定长度和元素结构在写入前预检，容器恢复保留目标分配器，映射与集合按目标等价关系拒绝冲突键。[序列化参考](docs/reference/serialization.md#从原生记录采集不可变值)
 
-- 新增按下标重新定位的序列元素位置，冻结注册代中的元素借用保留本代类型，支持只读 span。[Meta 值位置](docs/reference/meta-values.md#定位与修改冻结注册代中的值)
+- 顺序容器统一通过 `type.capability<meta::cap::sequence>()` 和 `ref.capability<meta::cap::sequence>()` 查询。原先使用 `meta::sequence_view` 或 `meta::sequence_capability` 的调用方需迁移并重编译。新增按下标重新定位的序列元素位置，冻结注册代中的元素借用保留本代类型，支持只读 span。[Meta 值位置](docs/reference/meta-values.md#定位与修改冻结注册代中的值)
 
 - MessagePack 输出改用只移动的 `core::byte_buffer`。读取方可借用 `view()`，需要长期共享的结果可冻结或显式复制。Core 还新增独立于反射的不可变 `value`、路径读取和替换，以及批量补丁、撤销和差异生成。新增记录、序列、映射构建器和显式精确数值转换。[字节缓冲与不可变值](docs/reference/core.md#字节缓冲和不可变值)
 

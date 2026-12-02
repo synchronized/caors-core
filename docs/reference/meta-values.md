@@ -38,7 +38,7 @@ any::from 要求可复制类型，但运行期默认构造、所有权接管及�
 复制这种 any 时当前会得到无效副本；复制赋值可能清空目标原值。invoke_result 会把空副本转为
 调用失败，不能将此理解为完整的显式复制失败协议。持有此类值时应移动或通过 any_ref 借用访问。
 自定义容器即使声明了可复制的元素类型，其自身的复制构造仍须可用才能生成运行期复制操作。
-只移动的序列可通过 `any_ref` 和 `sequence_view` 借用读取，`any::copy_from_raw` 对它返回无效值。
+只移动的序列可通过 `any_ref` 和 `cap::sequence_view` 借用读取，`any::copy_from_raw` 对它返回无效值。
 统一拥有值并改为显式复制的方案尚未实现，不属于 v0.8.0 的交付内容。
 
 
@@ -102,16 +102,18 @@ ref.try_set(2);
 
 ```cpp
 #include <caors/core/containers.h>
-#include <caors/meta/value/any_ref.h>
-#include <caors/meta/value/capabilities.h>
+#include <caors/meta/cap/intrinsic_traits.h>
+#include <caors/meta/cap/sequence.h>
 
+namespace cap = caors::meta::cap;
 caors::vector<int> numbers{1, 2, 3};
-caors::any_ref ref = caors::any_ref::from(numbers);
-
-caors::meta::sequence_view view =
-    ref.get_capability<caors::meta::sequence_capability>();
-for (caors::any_ref element : view) {
-  element.try_set(0);
+auto ref = caors::meta::any_ref::from(numbers);
+auto view = ref.capability<cap::sequence, cap::access::read_write>();
+if (view) {
+  for (std::size_t i = 0; i < view->size(); ++i) {
+    auto result = view->at(i).set(caors::meta::any::from(0));
+    if (!result) break;
+  }
 }
 ```
 
@@ -226,7 +228,7 @@ caors::meta::owned_value value =
 当前视图包括：
 
 - `indirect_view`：访问裸指针、智能指针、optional、reference wrapper 等间接值。
-- `sequence_view`：访问顺序容器。
+- `cap::sequence_view`：访问顺序容器。
 - `set_view`：访问集合容器。
 - `associative_view`：访问 key/value 关联容器。
 - `pair_view`：访问 pair-like 类型。
@@ -236,15 +238,14 @@ caors::meta::owned_value value =
 推荐通过 `any` / `any_ref` 的统一能力入口创建运行期视图：
 
 ```cpp
-caors::meta::sequence_view sequence =
-    ref.get_capability<caors::meta::sequence_capability>();
+auto sequence = ref.capability<caors::meta::cap::sequence>();
 caors::meta::indirect_view indirect =
     ref.get_capability<caors::meta::indirect_capability>();
 ```
 
 ### 高级用法：显式 view 工厂
 
-`caors::meta::make_sequence_view()`、`make_indirect_view()` 等 `make_*_view()` 函数是显式 view
+`caors::meta::make_indirect_view()` 等 `make_*_view()` 函数是显式 view
 工厂，主要服务 capability 绑定、测试边界和高级适配代码。普通用户应优先使用
 `any_ref::get_capability<Capability>()`，这样类型级和实例级查询都使用同一个 capability 入口。
 直接把具体 view 类型作为 `get_capability` 模板参数的旧查询方式不再保留。
@@ -253,21 +254,18 @@ caors::meta::indirect_view indirect =
 
 ```cpp
 #include <caors/meta/cap/intrinsic_traits.h>
+#include <caors/meta/cap/sequence.h>
 #include <caors/meta/value.h>
 
 #include <vector>
 
 std::vector<int> values{1, 2, 3};
 
-caors::meta::sequence_capability sequence =
-    caors::meta::resolve<std::vector<int>>()
-        .get_capability<caors::meta::sequence_capability>();
-
-caors::meta::sequence_view view =
-    sequence.bind(caors::meta::any_ref::from(values));
+auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta::cap::sequence>();
+auto view = sequence.bind(caors::meta::any_ref::from(values));
 ```
 
-类型级 facade 不拥有类型数据，也不拥有实例。它只是把 `meta::type`
+类型级 facade 保留所属类型上下文，实例由调用方管理。它把 `meta::type`
 和内部函数表包装成更适合公开 API 使用的对象；实例访问仍由绑定后的 `*_view` 完成。
 
 这些 view 通过 `meta::type` 暴露的类型能力工作，不要求容器类型本身一定注册到全局 meta
