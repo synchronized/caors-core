@@ -144,6 +144,13 @@ public:
     return data_.add_owned_capability(key, std::move(capability));
   }
 
+  [[nodiscard]] std::optional<std::size_t> add_construction(native_construction&& signature) {
+    return data_.add_construction(std::move(signature));
+  }
+  [[nodiscard]] metadata_set& construction_metadata(std::size_t index) {
+    return data_.construction_metadata(index);
+  }
+
   [[nodiscard]] metadata_set& annotations() { return data_.annotations(); }
 
   [[nodiscard]] error set_type_metadata(metadata_key key, metadata_value value) {

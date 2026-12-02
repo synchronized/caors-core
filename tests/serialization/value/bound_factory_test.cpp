@@ -60,7 +60,7 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   REQUIRE_FALSE(types.type<key>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&key::value>("v")
-                    .factory<&make_key>(factory_binding{"v"})
+                    .factory<&make_key>()(factory_binding{"v"})
                     .commit());
   const auto registry = types.build().value();
   plan_set_builder builder{registry};
@@ -77,7 +77,7 @@ TEST_CASE("失败工厂保留错误分类，成功工厂只消费一次参数", 
   REQUIRE_FALSE(types.type<quantity>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&quantity::value>("v")
-                    .factory<&make_quantity>(factory_binding{"v"})
+                    .factory<&make_quantity>()(factory_binding{"v"})
                     .commit());
   const auto registry = types.build().value();
   plan_set_builder builder{registry};
@@ -95,6 +95,65 @@ TEST_CASE("失败工厂保留错误分类，成功工厂只消费一次参数", 
   CHECK(good->try_get<quantity>()->value == -3);
 }
 
+TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进入计划", "[serialization][meta]") {
+  struct label {
+    int value;
+  };
+  meta::registry_builder builder;
+  auto candidate = builder.type<quantity>(key_id);
+  auto zero = candidate.metadata(record{record_policy::all})
+                  .property<&quantity::value>("v")
+                  .constructor<>();
+  auto factory = zero.factory<&make_quantity>();
+  auto one = factory.constructor<int>();
+  factory(label{3});
+  zero(label{1});
+  REQUIRE_FALSE(one(label{2}, constructor_binding{"v"}).commit());
+  const auto registry = builder.build().value();
+  const auto type = registry.resolve<quantity>();
+  const auto signatures = type.constructions();
+  REQUIRE(signatures.size() == 3);
+  REQUIRE(signatures[0].metadata().find<label>());
+  REQUIRE(signatures[1].metadata().find<label>());
+  REQUIRE(signatures[2].metadata().find<label>());
+  CHECK(signatures[0].metadata().find<label>()->value == 1);
+  CHECK(signatures[1].metadata().find<label>()->value == 3);
+  CHECK(signatures[2].metadata().find<label>()->value == 2);
+  CHECK(signatures[1].source() == meta::construction_source::factory);
+  CHECK_FALSE(type.metadata().find<constructor_binding>());
+  plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(type, plan_operation::construct));
+  const auto compiled_plans = plans.build().value();
+  const auto root = compiled_plans.find(type).value();
+  const auto restored = root.construct(data(-2));
+  REQUIRE(restored);
+  REQUIRE(restored->try_get<quantity>());
+  CHECK(restored->try_get<quantity>()->value == -2);
+
+  meta::registry_builder next;
+  REQUIRE_FALSE(next.type<quantity>(key_id).constructor<>().commit());
+  const auto other = next.build().value();
+  CHECK_FALSE(signatures[0].invoke(other, other.resolve<quantity>(), {}, nullptr));
+  auto made = signatures[0].invoke(registry, type, {}, nullptr);
+  REQUIRE(made);
+  REQUIRE(made->try_get<quantity>());
+  CHECK(made->try_get<quantity>()->value == 42);
+}
+
+TEST_CASE("重复构造声明和同一签名上的重复注解拒绝整份候选", "[meta]") {
+  meta::registry_builder builder;
+  auto candidate = builder.type<quantity>(key_id);
+  SECTION("同一构造签名") { candidate.constructor<int>().constructor<int>(); }
+  SECTION("同一工厂") { candidate.factory<&make_quantity>().factory<&make_quantity>(); }
+  SECTION("同一签名上的同类型注解") {
+    auto constructor = candidate.constructor<int>();
+    constructor(constructor_binding{"v"});
+    constructor(constructor_binding{"v"});
+  }
+  CHECK(candidate.commit() == meta::registration_errc::duplicate_component);
+  CHECK_FALSE(builder.build().value().resolve<quantity>().registered());
+}
+
 TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[serialization]") {
   constexpr auto slot_id = guid::literal("9cc915a1-762f-4e96-bb78-af2621d904c5");
   static int calls;
@@ -107,7 +166,7 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   REQUIRE_FALSE(types.type<quantity>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&quantity::value>("v")
-                    .factory<factory>(factory_binding{"v"})
+                    .factory<factory>()(factory_binding{"v"})
                     .commit());
   REQUIRE_FALSE(types.type<quantity_slot>(slot_id)
                     .property<&quantity_slot::get, &quantity_slot::install>("stored")
@@ -194,8 +253,14 @@ TEST_CASE("构造签名与选中字段在计划发布前完整校验", "[seriali
   auto entry = types.type<quantity>(key_id);
   entry.metadata(record{record_policy::all}).property<&quantity::value>("v");
   SECTION("同一类型同时选择构造和工厂") {
-    entry.constructor<int>(constructor_binding{"v"}).factory<&make_quantity>(factory_binding{"v"});
+    entry.constructor<int>(constructor_binding{"v"})
+        .factory<&make_quantity>()(factory_binding{"v"});
   }
+  SECTION("两个构造签名都标记为持久化入口") {
+    entry.constructor<int>()(constructor_binding{"v"}).constructor<>()(constructor_binding{});
+  }
+  SECTION("工厂上的构造绑定") { entry.factory<&make_quantity>()(constructor_binding{"v"}); }
+  SECTION("构造签名上的工厂绑定") { entry.constructor<int>()(factory_binding{"v"}); }
   SECTION("缺少参数绑定") { entry.constructor<int>(constructor_binding{}); }
   SECTION("未登记的逻辑名") { entry.constructor<int>(constructor_binding{"absent"}); }
   SECTION("原生参数类型不匹配") { entry.constructor<short>(constructor_binding{"v"}); }
@@ -211,7 +276,7 @@ TEST_CASE("零参数工厂在没有逻辑字段时仍可生成对象", "[seriali
   meta::registry_builder types;
   REQUIRE_FALSE(types.type<key>(key_id)
                     .metadata(record{})
-                    .factory<&make_default_key>(factory_binding{})
+                    .factory<&make_default_key>()(factory_binding{})
                     .commit());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
@@ -231,7 +296,7 @@ TEST_CASE("工厂抛异常后释放临时参数与最终对象分配", "[seriali
   REQUIRE_FALSE(types.type<key>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&key::value>("v")
-                    .factory<&fail_key>(factory_binding{"v"})
+                    .factory<&fail_key>()(factory_binding{"v"})
                     .commit());
   auto registry = types.build().value();
   plan_set_builder builder{registry};

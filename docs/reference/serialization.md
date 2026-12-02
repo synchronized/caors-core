@@ -111,13 +111,13 @@ struct ticket {
 auto status = types.type<ticket>(ticket_id)
     .metadata(caors::serialization::record{caors::serialization::record_policy::all})
     .property<&ticket::id>("id")
-    .constructor<int>(caors::serialization::constructor_binding{"id"})
+    .constructor<int>()(caors::serialization::constructor_binding{"id"})
     .commit();
 ```
 
 绑定使用直接字段的逻辑名，列表按签名参数顺序排列。每个绑定字段在构造时必须出现，不能重复，且原生类型必须精确匹配。参数支持按值、`const T&` 和 `T&&` 传递。构造函数和工厂均不得保存对临时参数的引用。未绑定的字段在构造之后恢复，缺失的可选字段保留构造初值。记录含只读字段时可单独申请 `construct`。
 
-使用工厂时改为 `.factory<&make_ticket>(caors::serialization::factory_binding{"id"})`。同一类型只能选择一个持久化构造入口。返回 `T` 的工厂可在最终地址生成不可移动对象；返回 `result<T,E>` 时，成功值须可移动或复制到目标，`E` 须可转换为 `caors::error`。工厂失败保留错误分类及所在字段路径，原生异常传播。参数句柄容器使用暂存资源，可转入最终对象的参数值使用结果资源。
+使用工厂时改为 `.factory<&make_ticket>()(caors::serialization::factory_binding{"id"})`。同一类型可以登记多个构造签名和工厂。计划只选择带有对应绑定的签名，多个签名带绑定或绑定种类与来源不符都会使计划构建失败。返回 `T` 的工厂可在最终地址生成不可移动对象；返回 `result<T,E>` 时，成功值须可移动或复制到目标，`E` 须可转换为 `caors::error`。工厂失败保留错误分类及所在字段路径，原生异常传播。参数句柄容器使用暂存资源，可转入最终对象的参数值使用结果资源。
 
 
 这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。原先 `to_json()` 生成的普通业务 JSON 仍使用对应的旧读取入口。

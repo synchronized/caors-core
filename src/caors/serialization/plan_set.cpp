@@ -101,16 +101,22 @@ public:
     indices_.emplace(type.id().value(), index);
     plans_.nodes.emplace_back().native = type;
     const auto* policy = type.metadata().find<record>();
-    const auto* ctor = type.metadata().find<meta::annotated_constructor<constructor_binding>>();
-    const auto* factory = type.metadata().find<meta::annotated_factory<factory_binding>>();
-    if (ctor && factory)
-      return failure(errc::invalid_argument);
-    if (type.metadata().find<meta::annotated_constructor<factory_binding>>() ||
-        type.metadata().find<meta::annotated_factory<constructor_binding>>())
-      return failure(errc::invalid_argument);
+    const meta::native_construction* construction = nullptr;
+    std::span<const base::string> bound_fields;
+    for (const auto& signature : type.constructions()) {
+      const auto* ctor = signature.metadata().find<constructor_binding>();
+      const auto* factory = signature.metadata().find<factory_binding>();
+      if (!ctor && !factory)
+        continue;
+      if (construction || (ctor && signature.source() != meta::construction_source::constructor) ||
+          (factory && signature.source() != meta::construction_source::factory))
+        return failure(errc::invalid_argument);
+      construction = &signature;
+      bound_fields = ctor ? ctor->fields : factory->fields;
+    }
     const auto* schema = type.metadata().find<variant_schema>();
     const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
-    if (schema && (!variant || policy || ctor || factory))
+    if (schema && (!variant || policy || construction))
       return failure(errc::invalid_type);
     const auto* scalar_ops = type.get_raw_ops<meta::scalar_ops>();
     const auto scalar = scalar_strategy(type, scalar_ops);
@@ -130,10 +136,10 @@ public:
                                 seq != nullptr,        map != nullptr,    set != nullptr,
                                 optional != nullptr,   schema != nullptr, reference != nullptr,
                                 rep_binding != nullptr};
-    if (!policy && !ctor && !factory && std::ranges::count(strategies, true) > 1)
+    if (!policy && !construction && std::ranges::count(strategies, true) > 1)
       return failure(errc::invalid_type);
     if (owner) {
-      if (policy || ctor || factory)
+      if (policy || construction)
         return failure(errc::invalid_type);
       plans_.nodes[index].owner = &owner->ops;
       plans_.nodes[index].nullability = detail::plan_nullability::may_be_null;
@@ -154,21 +160,21 @@ public:
       return index;
     }
     if (named_enum) {
-      if (policy || ctor || factory)
+      if (policy || construction)
         return failure(errc::invalid_type);
       plans_.nodes[index].enumeration = enumeration;
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       return index;
     }
     if (scalar) {
-      if (policy || ctor || factory)
+      if (policy || construction)
         return failure(errc::invalid_type);
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].scalar = scalar;
       plans_.nodes[index].scalar_ops = scalar_ops;
       return index;
     }
-    if (!policy && !ctor && !factory && rep_binding) {
+    if (!policy && !construction && rep_binding) {
       auto facade = type.capability<meta::cap::representation>();
       if (!facade)
         return failure(errc::invalid_type);
@@ -179,7 +185,7 @@ public:
       plans_.nodes[index].element_node = *child;
       return index;
     }
-    if (!policy && !ctor && !factory && reference) {
+    if (!policy && !construction && reference) {
       if (!reference->data.domain || !plans_.registry.owns(reference->data.target_type(type)))
         return failure(errc::invalid_type);
       // GUID 的 nil 是普通 GUID 值。目标类型只用于描述引用，不递归编译目标计划。
@@ -209,7 +215,7 @@ public:
       }
       return index;
     }
-    if (!policy && !ctor && !factory && optional) {
+    if (!policy && !construction && optional) {
       plans_.nodes[index].nullability = detail::plan_nullability::may_be_null;
       const auto element = optional->data.value_type(type);
       if (!plans_.registry.owns(element))
@@ -221,7 +227,7 @@ public:
       plans_.nodes[index].element_node = *child;
       return index;
     }
-    if (!policy && !ctor && !factory && seq) {
+    if (!policy && !construction && seq) {
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       const auto element = seq->data.element_type(type);
       if (!seq->data.owns_elements || !seq->data.complete_coverage ||
@@ -239,7 +245,7 @@ public:
       plans_.nodes[index].element_node = *child;
       return index;
     }
-    if (!policy && !ctor && !factory && (map || set)) {
+    if (!policy && !construction && (map || set)) {
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       const meta::cap::detail::keyed_container_ops* keyed =
           map ? static_cast<const meta::cap::detail::keyed_container_ops*>(&map->ops) : &set->ops;
@@ -299,19 +305,19 @@ public:
     }
     auto& node = plans_.nodes[index];
     std::ranges::sort(node.fields, {}, &detail::plan_field::name);
-    if (ctor || factory) {
-      node.construction = ctor ? &ctor->signature() : &factory->signature();
-      const auto& fields = ctor ? ctor->annotation().fields : factory->annotation().fields;
+    if (construction) {
+      node.construction = construction;
       const auto parameters = node.construction->parameters();
-      if (node.construction->owner() != type.id() || fields.size() != parameters.size())
+      if (node.construction->owner() != type.id() || bound_fields.size() != parameters.size())
         return failure(errc::invalid_argument);
-      for (std::size_t i = 0; i < fields.size(); ++i) {
+      for (std::size_t i = 0; i < bound_fields.size(); ++i) {
         auto field =
-            std::ranges::lower_bound(node.fields, fields[i], {}, &detail::plan_field::name);
-        if (field == node.fields.end() || field->name != fields[i] || field->constructor_argument)
-          return at_field(plan_error{errc::invalid_field}, fields[i]);
+            std::ranges::lower_bound(node.fields, bound_fields[i], {}, &detail::plan_field::name);
+        if (field == node.fields.end() || field->name != bound_fields[i] ||
+            field->constructor_argument)
+          return at_field(plan_error{errc::invalid_field}, bound_fields[i]);
         if (field->binding.value_type().id() != parameters[i].native)
-          return at_field(plan_error{errc::invalid_type}, fields[i]);
+          return at_field(plan_error{errc::invalid_type}, bound_fields[i]);
         node.argument_fields.push_back(static_cast<std::size_t>(field - node.fields.begin()));
         field->constructor_argument = true;
       }

@@ -33,6 +33,7 @@ class type;
 class property;
 class method;
 class method_set;
+class native_construction;
 struct indirect_ops;
 struct pair_ops;
 struct tuple_ops;
@@ -127,6 +128,8 @@ public:
   [[nodiscard]] any create_value(memory::memory_resource* result_resource = nullptr) const;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
+  /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
+  [[nodiscard]] std::span<const native_construction> constructions() const noexcept;
   [[nodiscard]] const metadata_value* find_metadata(metadata_key key) const noexcept;
   [[nodiscard]] type get_value_type() const noexcept;
   [[nodiscard]] type get_key_type() const noexcept;

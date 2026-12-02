@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
+#include "caors/meta/annotated_construction.h"
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/property_access.h"
 #include "caors/meta/detail/type_access.h"
@@ -101,6 +102,11 @@ namespace {
 }
 
 } // namespace
+
+std::span<const native_construction> type::constructions() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? record->constructions() : std::span<const native_construction>{};
+}
 
 const metadata_set& type::metadata() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);

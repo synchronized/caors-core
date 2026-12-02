@@ -106,6 +106,9 @@ public:
   void set_parent_cast(parent_cast_ops cast);
 
   [[nodiscard]] bool members_valid() const noexcept;
+  [[nodiscard]] std::span<const native_construction> constructions() const noexcept;
+  [[nodiscard]] std::optional<std::size_t> add_construction(native_construction&& signature);
+  [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] metadata_set& annotations();
   void set_metadata(meta::metadata_key key, meta::metadata_value value);

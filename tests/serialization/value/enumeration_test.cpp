@@ -60,7 +60,8 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
   CHECK(canonical->metadata().find<label>()->code == 10);
   plan_set_builder plans{registry};
   REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
-  auto plan = plans.build().value().find(type).value();
+  const auto compiled_plans = plans.build().value();
+  auto plan = compiled_plans.find(type).value();
   state current = state::idle;
   auto host = meta::any_ref::from(type, &current);
   REQUIRE(plan.restore_into(host, core::value{std::string_view{"on"}}));

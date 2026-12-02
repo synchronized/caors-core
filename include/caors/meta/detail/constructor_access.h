@@ -9,13 +9,12 @@
 #include "caors/meta/value/any.h"
 
 namespace caors::meta {
-enum class construction_source;
-template <typename, construction_source> class annotated_construction;
+class native_construction;
 namespace detail {
 /** @brief 在 Any 的最终存储上构造对象。对象一经构造即由返回值持有。 */
 struct constructor_access {
 private:
-  template <typename, construction_source> friend class meta::annotated_construction;
+  friend class meta::native_construction;
   template <typename, typename, typename> friend struct accessor_property_model;
   template <typename T> static any prepare(meta::type type, memory_resource* resource) {
     any result;

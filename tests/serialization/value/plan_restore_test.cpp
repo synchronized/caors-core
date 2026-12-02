@@ -330,7 +330,8 @@ TEST_CASE("表达链逐步构造非默认原生对象且失败不写入", "[seri
   plan_set_builder plans{registry};
   REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::construct |
                                          plan_operation::restore_into));
-  auto root = plans.build().value().find(type).value();
+  const auto compiled_plans = plans.build().value();
+  auto root = compiled_plans.find(type).value();
   length value{37};
   auto host = meta::any_ref::from(type, &value);
   CHECK(root.capture(host).value() == core::value{37});

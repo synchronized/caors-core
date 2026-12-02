@@ -141,7 +141,8 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   plan_set_builder plans{registry};
   REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::construct |
                                          plan_operation::restore_into));
-  auto root = plans.build().value().find(type).value();
+  const auto compiled_plans = plans.build().value();
+  auto root = compiled_plans.find(type).value();
   CHECK(root.capture(host).value() == core::value{absent});
   auto built = root.construct(core::value{absent});
   REQUIRE(built);
@@ -215,7 +216,8 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   CHECK(number == 41.0f);
   plan_set_builder plans{registry};
   REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
-  auto plan = plans.build().value().find(type).value();
+  const auto compiled_plans = plans.build().value();
+  auto plan = compiled_plans.find(type).value();
   CHECK(plan.capture(host).value() == core::value{42.0f});
   CHECK_FALSE(plan.restore_into(host, core::value{8.0}));
   REQUIRE(plan.restore_into(host, core::value{8.0f}));

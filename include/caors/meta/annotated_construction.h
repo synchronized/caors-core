@@ -17,11 +17,11 @@ enum class constructor_parameter_mode { value, const_reference, rvalue_reference
 struct constructor_parameter {
   type_id native;
   constructor_parameter_mode mode;
+  friend bool operator==(const constructor_parameter&, const constructor_parameter&) = default;
 };
 
 /** @brief 类型选择的原生构造入口。 */
 enum class construction_source { constructor, factory };
-template <typename M, construction_source Source> class annotated_construction;
 
 namespace detail {
 
@@ -53,13 +53,20 @@ public:
     return parameters_;
   }
 
+  /** @brief 区分构造函数和显式登记的工厂。 */
+  [[nodiscard]] construction_source source() const noexcept { return source_; }
+  /** @brief 返回此签名独立拥有的只读注解。 */
+  [[nodiscard]] const metadata_set& metadata() const noexcept { return metadata_; }
+
   /** @brief 按已登记签名调用构造函数。参数须为同代的独立候选，按值和右值参数可被消费。
    * 构造函数不得保存对临时参数的引用，原生异常原样传播。结果资源须活过返回对象。
    */
   [[nodiscard]] result<any> invoke(const registry_ref& registry, type target,
                                    std::span<any> arguments, memory_resource* resource) const {
-    if (!registry.owns(target) || target.id() != owner_ || locate_(target) != this ||
-        arguments.size() != parameters_.size())
+    if (!registry.owns(target) || target.id() != owner_ || arguments.size() != parameters_.size())
+      return unexpected{error{registration_errc::invalid_argument}};
+    const auto signatures = target.constructions();
+    if (index_ >= signatures.size() || &signatures[index_] != this)
       return unexpected{error{registration_errc::invalid_argument}};
     for (std::size_t i = 0; i < arguments.size(); ++i) {
       const auto actual = arguments[i].get_type();
@@ -70,31 +77,18 @@ public:
   }
 
 private:
-  template <typename, construction_source> friend class annotated_construction;
-  using invoker = result<any> (*)(meta::type, std::span<any>, memory_resource*);
-  using locator = const native_construction* (*)(const type&) noexcept;
-  native_construction(type_id owner, std::span<const constructor_parameter> parameters,
-                      invoker call, locator locate)
-      : owner_(owner), parameters_(parameters), invoke_(call), locate_(locate) {}
-  type_id owner_;
-  std::span<const constructor_parameter> parameters_;
-  invoker invoke_;
-  locator locate_;
-};
-
-/** @brief 元信息与选定的原生构造签名共享注册代寿命。 */
-template <typename M, construction_source Source> class annotated_construction final {
-public:
-  [[nodiscard]] const M& annotation() const noexcept { return annotation_; }
-  [[nodiscard]] const native_construction& signature() const noexcept { return signature_; }
-
-private:
   friend class registry_builder;
-  annotated_construction(M annotation, native_construction signature)
-      : annotation_(std::move(annotation)), signature_(signature) {}
+  friend class detail::type_record;
+  using invoker = result<any> (*)(meta::type, std::span<any>, memory_resource*);
+  native_construction(type_id owner, std::span<const constructor_parameter> parameters,
+                      invoker call, construction_source source, memory_resource& resource)
+      : owner_(owner), parameters_(parameters), invoke_(call), source_(source),
+        metadata_(resource) {}
 
   template <typename T, typename... A>
-  static annotated_construction describe(M annotation, native_construction::invoker call) {
+  static native_construction
+  describe(memory_resource& resource, invoker call,
+           construction_source source = construction_source::constructor) {
     static_assert(std::is_nothrow_destructible_v<T>);
     static_assert(
         ((!std::is_volatile_v<std::remove_reference_t<A>> &&
@@ -103,18 +97,13 @@ private:
          ...));
     static const std::array<constructor_parameter, sizeof...(A)> parameters{
         {{runtime_type_of<std::remove_cvref_t<A>>(), detail::parameter_mode<A>()}...}};
-    return {std::move(annotation),
-            native_construction{runtime_type_of<T>(), parameters, call,
-                                [](const type& target) noexcept -> const native_construction* {
-                                  const auto* metadata =
-                                      target.metadata().find<annotated_construction>();
-                                  return metadata ? &metadata->signature() : nullptr;
-                                }}};
+    return {runtime_type_of<T>(), parameters, call, source, resource};
   }
 
-  template <typename T, typename... A> static annotated_construction make(M annotation) {
+  template <typename T, typename... A>
+  static native_construction make(memory_resource& record_resource) {
     return describe<T, A...>(
-        std::move(annotation),
+        record_resource,
         [](meta::type type, std::span<any> args, memory_resource* resource) -> result<any> {
           return [&]<std::size_t... I>(std::index_sequence<I...>) {
             return detail::constructor_access::emplace<T>(
@@ -124,10 +113,10 @@ private:
   }
 
   template <typename T, auto Factory, typename R, typename... A>
-  static annotated_construction make_factory(M annotation, R (*)(A...)) {
+  static native_construction make_factory(memory_resource& record_resource, R (*)(A...)) {
     static_assert(Factory != nullptr);
     return describe<T, A...>(
-        std::move(annotation),
+        record_resource,
         [](meta::type type, std::span<any> args, memory_resource* resource) -> result<any> {
           auto call = [&]<std::size_t... I>(std::index_sequence<I...>) -> R {
             return Factory(detail::constructor_argument<A>(args[I])...);
@@ -148,17 +137,17 @@ private:
               return detail::constructor_access::emplace<T>(std::move(type), resource,
                                                             std::as_const(*produced));
           }
-        });
+        },
+        construction_source::factory);
   }
 
-  M annotation_;
-  native_construction signature_;
+  type_id owner_;
+  std::span<const constructor_parameter> parameters_;
+  invoker invoke_;
+  construction_source source_;
+  std::size_t index_{};
+  metadata_set metadata_;
 };
-
-template <typename M>
-using annotated_constructor = annotated_construction<M, construction_source::constructor>;
-template <typename M>
-using annotated_factory = annotated_construction<M, construction_source::factory>;
-
 } // namespace caors::meta
+
 #endif

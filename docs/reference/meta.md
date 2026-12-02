@@ -902,6 +902,11 @@ const caors::meta::property_schema& schema = format.schema();
 同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
 类型构建器的 `.emplace_metadata<M>(args...)` 可直接构造不可移动的注解。
 
+`.constructor<Args...>()(M{...})` 和 `.factory<&fn>()(M{...})` 将注解登记到具体构造签名或工厂。
+`type.constructions()` 按声明顺序返回只读签名，每项可用 `source()`、`parameters()` 和
+`metadata().find<M>()` 查询。不同签名可各自登记同类型注解。相同参数类型和传递方式的构造函数、
+同一个工厂或同一签名上的重复注解会使整份类型提交失败。调用签名时须持有并传入其所属注册代。
+
 字符串键和 `meta::variant` 值保存在集合的一项 `meta::metadata_map` 中。以前直接遍历 `metadata()`
 的调用方可用 `metadata().find<meta::metadata_map>()` 取得命名表。类型、属性和方法还可用
 `find_metadata(key)` 直接读取其中一个值：

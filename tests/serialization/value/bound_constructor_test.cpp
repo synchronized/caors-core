@@ -41,7 +41,7 @@ meta::registry_ref types_for_documents() {
   REQUIRE_FALSE(types.type<token>(token_id)
                     .metadata(record{record_policy::all})
                     .property<&token::number>("number")
-                    .constructor<int>(constructor_binding{"number"})
+                    .constructor<int>()(constructor_binding{"number"})
                     .commit());
   REQUIRE_FALSE(types.type<document>(doc_id)
                     .metadata(record{record_policy::all})
@@ -49,7 +49,7 @@ meta::registry_ref types_for_documents() {
                     .property<&document::title>("title")
                     .property<&document::version>("version")
                     .property<&document::enabled>("enabled")
-                    .constructor<token, base::string&&, const int&>(
+                    .constructor<token, base::string&&, const int&>()(
                         constructor_binding{"id", "title", "version"})
                     .commit());
   return types.build().value();

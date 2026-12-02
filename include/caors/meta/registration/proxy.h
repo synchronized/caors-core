@@ -12,7 +12,7 @@
 
 namespace caors::meta::detail {
 
-enum class proxy_target { property, method, enum_value };
+enum class proxy_target { property, method, construction, enum_value };
 
 /** @brief 借用类型候选和声明下标。可在追加其他声明后使用，所属构建器须存活。 */
 template <typename Owner, proxy_target Target, typename Index = std::size_t>
@@ -70,6 +70,8 @@ public:
   template <typename C> Owner& capability(cap::capability_binding<C> binding) const {
     return owner_.template capability<C>(std::move(binding));
   }
+  template <typename... A> auto constructor() const { return owner_.template constructor<A...>(); }
+  template <auto Factory> auto factory() const { return owner_.template factory<Factory>(); }
   template <typename... A, typename M> Owner& constructor(M&& annotation) const {
     return owner_.template constructor<A...>(std::forward<M>(annotation));
   }

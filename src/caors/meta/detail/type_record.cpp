@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/detail/type_record.h"
+#include "caors/meta/annotated_construction.h"
 #include "caors/meta/detail/keyed_storage.h"
 #include "caors/meta/detail/sequence_storage.h"
 #include "caors/meta/error.h"
@@ -12,6 +13,7 @@
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/metadata.h"
 
+#include <algorithm>
 #include <iterator>
 #include <utility>
 
@@ -21,6 +23,7 @@ struct type_details {
   explicit type_details(memory::memory_resource* resource)
       : annotations(*resource), properties(memory::allocator<property_record>{resource}),
         methods(memory::allocator<method_set_record>{resource}),
+        constructions(memory::allocator<native_construction>{resource}),
         nested_types(memory::allocator<nested_type_data>{resource}),
         capabilities(memory::allocator<capability_data>{resource}) {}
 
@@ -29,6 +32,7 @@ struct type_details {
   metadata_set annotations;
   vector<property_record> properties{};
   vector<method_set_record> methods{};
+  vector<native_construction> constructions;
   vector<nested_type_data> nested_types{};
   vector<capability_data> capabilities{};
 };
@@ -110,6 +114,9 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
   replacement->methods.insert(replacement->methods.end(),
                               std::make_move_iterator(details_->methods.begin()),
                               std::make_move_iterator(details_->methods.end()));
+  replacement->constructions.insert(replacement->constructions.end(),
+                                    std::make_move_iterator(details_->constructions.begin()),
+                                    std::make_move_iterator(details_->constructions.end()));
   replacement->nested_types.insert(replacement->nested_types.end(),
                                    std::make_move_iterator(details_->nested_types.begin()),
                                    std::make_move_iterator(details_->nested_types.end()));
@@ -232,6 +239,33 @@ bool type_record::members_valid() const noexcept {
   }
 
   return true;
+}
+
+std::span<const native_construction> type_record::constructions() const noexcept {
+  return details_ ? std::span<const native_construction>{details_->constructions}
+                  : std::span<const native_construction>{};
+}
+
+metadata_set& type_record::construction_metadata(std::size_t index) {
+  return details_->constructions.at(index).metadata_;
+}
+
+std::optional<std::size_t> type_record::add_construction(native_construction&& signature) {
+  auto& entries = ensure_details().constructions;
+  for (const auto& entry : entries) {
+    if (entry.source() != signature.source())
+      continue;
+    // 工厂以具体函数的调用入口区分，构造函数以参数类型及传递方式区分。
+    const bool duplicate = entry.source() == construction_source::factory
+                               ? entry.invoke_ == signature.invoke_
+                               : std::ranges::equal(entry.parameters(), signature.parameters());
+    if (duplicate)
+      return std::nullopt;
+  }
+  const auto index = entries.size();
+  signature.index_ = index;
+  entries.push_back(std::move(signature));
+  return index;
 }
 
 const metadata_set& type_record::metadata() const noexcept {

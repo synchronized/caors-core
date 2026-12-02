@@ -35,6 +35,8 @@ public:
         detail::registration_proxy<type_registration, detail::proxy_target::property>;
     using method_proxy = detail::registration_proxy<type_registration, detail::proxy_target::method,
                                                     detail::method_position>;
+    using construction_proxy =
+        detail::registration_proxy<type_registration, detail::proxy_target::construction>;
     using enum_value_proxy =
         detail::registration_proxy<type_registration, detail::proxy_target::enum_value>;
 
@@ -160,15 +162,25 @@ public:
       return *this;
     }
 
-    /** @brief 在指定构造签名上登记类型化元信息；同种注解只能选择一个签名。 */
-    template <typename... A, typename M> type_registration& constructor(M annotation) {
-      return metadata(annotated_constructor<M>::template make<T, A...>(std::move(annotation)));
+    /** @brief 登记精确构造签名，返回借用该声明的注解代理。 */
+    template <typename... A> construction_proxy constructor() {
+      if (!can_edit())
+        return {*this, 0};
+      return add_construction(native_construction::make<T, A...>(*pending_.resource()));
+    }
+    template <typename... A, typename M> type_registration& constructor(M&& annotation) {
+      return constructor<A...>()(std::forward<M>(annotation));
     }
 
-    /** @brief 登记返回 T 或 result<T,E> 的自由函数或静态工厂，E 可转换为 caors::error。 */
-    template <auto Factory, typename M> type_registration& factory(M annotation) {
-      return metadata(
-          annotated_factory<M>::template make_factory<T, Factory>(std::move(annotation), Factory));
+    /** @brief 登记返回 T 或 result<T,E> 的工厂，注解仅作用于选中的函数。 */
+    template <auto Factory> construction_proxy factory() {
+      if (!can_edit())
+        return {*this, 0};
+      return add_construction(
+          native_construction::make_factory<T, Factory>(*pending_.resource(), Factory));
+    }
+    template <auto Factory, typename M> type_registration& factory(M&& annotation) {
+      return factory<Factory>()(std::forward<M>(annotation));
     }
 
     /** @brief 一次性提交完整类型及其属性。 */
@@ -201,6 +213,15 @@ public:
     friend class registry_builder;
     template <typename, detail::proxy_target, typename> friend class detail::registration_proxy;
 
+    construction_proxy add_construction(native_construction signature) {
+      const auto index = pending_.add_construction(std::move(signature));
+      if (!index) {
+        status_ = registration_errc::duplicate_component;
+        return {*this, 0};
+      }
+      return {*this, *index};
+    }
+
     bool can_edit() {
       if (!registry_ && !status_)
         status_ = registration_errc::invalid_argument;
@@ -230,6 +251,8 @@ public:
       } else if constexpr (Target == detail::proxy_target::property) {
         return pending_.mutable_property_at(index)->mutable_metadata().template emplace<M>(
             std::forward<M>(entry));
+      } else if constexpr (Target == detail::proxy_target::construction) {
+        return pending_.construction_metadata(index).template emplace<M>(std::forward<M>(entry));
       } else {
         return enumerators_.annotate(index, std::forward<M>(entry));
       }
