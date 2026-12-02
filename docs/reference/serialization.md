@@ -1149,7 +1149,7 @@ template <> struct codec_traits<custom_value> {
   字段存在回边或自环时应由调用方跳过对应字段，或改用显式引用类型。`context.config.limits.max_depth`
   会阻止无限展开，但不会把对象图转换为引用图；需要身份保持时使用 `caors::objects::ptr<T>`、
   `caors::objects::handle` 或 `caors::objects::typed_handle<T>`。
-- 未注册枚举可以通过 `meta::type` 在字段、`any` / `any_ref` 和容器元素路径上按底层整数读写；如果枚举需要稳定名称、GUID 或多态身份，仍应显式注册。
+- 传统 JSON 和 DOM 通过 `cap::enumeration` 将枚举写为底层整数。作用域枚举可恢复底层范围内的未命名值。非作用域枚举只接受当前绑定中已登记的数值。DOM 的整数符号与目标不同时，先检查范围再转换。冻结计划中的枚举名称与别名沿用名称表。
 - 容器、指针、wrapper、pair、tuple 和 variant 通过 `meta::type` 生成运行期视图，不要求每一种
   `std::vector<T>`、`std::map<K, V>` 或嵌套组合都注册为 meta 类型。元素或候选值如果需要稳定名称、
   GUID、多态构造或对象工厂，仍应作为业务类型显式注册。

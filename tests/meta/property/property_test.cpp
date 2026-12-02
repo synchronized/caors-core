@@ -463,7 +463,8 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   auto enum_builder = caors::registration::enum_<property_conversion_state>(
       "caors.test.meta.property_conversion_state");
   enum_builder.value("idle", property_conversion_state::idle)
-      .value("running", property_conversion_state::running);
+      .value("running", property_conversion_state::running)
+      .value("on", property_conversion_state::running);
   const caors::error enum_result = enum_builder.commit();
   REQUIRE((enum_result == caors::error{} ||
            enum_result == caors::meta::registration_errc::duplicate_id));
@@ -498,7 +499,7 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
                    options));
   CHECK(instance.type.value.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
-  CHECK(object.set("state", caors::meta::value{caors::core::string{"running"}}, options));
+  CHECK(object.set("state", caors::meta::value{caors::core::string{"on"}}, options));
   CHECK(instance.state == property_conversion_state::running);
 
   CHECK(object.set("state", caors::meta::value{caors::core::string{"1"}}, options));

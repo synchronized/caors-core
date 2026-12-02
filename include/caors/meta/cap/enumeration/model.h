@@ -3,9 +3,11 @@
 
 #pragma once
 
+#include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/enumeration/contract.h"
 #include "caors/meta/cap/model.h"
 #include <initializer_list>
+#include <type_traits>
 #include <utility>
 
 namespace caors::meta::cap {
@@ -18,6 +20,13 @@ struct capability_model<enumeration, Traits> {
   static capability_binding<enumeration>
   make(std::initializer_list<std::pair<std::string_view, host>> entries = {}) {
     capability_binding<enumeration> b{};
+    if constexpr (std::is_enum_v<host>)
+      b.data.underlying_type = &detail::related_type<std::underlying_type_t<host>>;
+    else if constexpr (requires { typename Traits::underlying; })
+      b.data.underlying_type = &detail::related_type<typename Traits::underlying>;
+    else
+      b.data.underlying_type = &detail::related_type<number>;
+    b.data.is_signed = std::is_signed_v<number>;
     b.ops.read = [](const void* p) noexcept -> enumeration_number {
       return Traits::read(*static_cast<const host*>(p));
     };

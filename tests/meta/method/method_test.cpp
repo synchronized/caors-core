@@ -828,7 +828,8 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   auto enum_builder =
       caors::registration::enum_<string_parse_state>("caors.test.meta.string_parse_state");
   enum_builder.value("idle", string_parse_state::idle)
-      .value("running", string_parse_state::running);
+      .value("running", string_parse_state::running)
+      .value("on", string_parse_state::running);
   const caors::error enum_result = enum_builder.commit();
   REQUIRE((enum_result == caors::error{} ||
            enum_result == caors::meta::registration_errc::duplicate_id));
@@ -878,7 +879,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   REQUIRE(type_guid_result.has_value());
   CHECK(instance.type.value.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
-  const caors::core::string state_text{"running"};
+  const caors::core::string state_text{"on"};
   const caors::meta::invoke_result state_result =
       reflected.find_method("take_state")
           .invoke_result_of(caors::meta::view(instance), std::array{caors::arg(state_text)},

@@ -6,6 +6,7 @@
 #include "helpers.h"
 #include "polymorphic.h"
 
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
@@ -16,6 +17,7 @@
 #include <new>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace caors::serialization::detail {
 namespace {
@@ -54,6 +56,29 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
                                true, can_transfer_destroy_context);
 }
 
+std::optional<meta::cap::enumeration_number> enum_number(const any_ref& value) {
+  auto view = value.capability<meta::cap::enumeration>();
+  return view ? view->read() : std::nullopt;
+}
+
+// DOM 区分整数符号，优先读取绑定的规范类型。跨符号输入在转换前检查范围。
+template <typename Native, typename Other>
+error read_enum_integer(reader& input,
+                        const meta::cap::enumeration_view<meta::cap::access::read_write>& view,
+                        error (reader::*read_native)(Native&),
+                        error (reader::*read_other)(Other&)) {
+  Native value{};
+  if ((input.*read_native)(value).failed()) {
+    Other other{};
+    if ((input.*read_other)(other).failed())
+      return errc::unsupported;
+    if (!std::in_range<Native>(other))
+      return errc::invalid_argument;
+    value = static_cast<Native>(other);
+  }
+  return view.write(value) ? error{} : error{errc::invalid_argument};
+}
+
 } // namespace
 
 [[nodiscard]] error read_size_value(reader& reader, std::size_t& value) {
@@ -78,10 +103,6 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
   return {};
 }
 
-[[nodiscard]] const meta::enum_ops* enum_ops(const any_ref& value) noexcept {
-  return value.get_type().get_raw_ops<meta::enum_ops>();
-}
-
 [[nodiscard]] bool type_uses_inline_indirect_value(const any_ref& value) noexcept {
   const meta::type type = value.get_type();
   return type &&
@@ -89,90 +110,37 @@ construct_polymorphic_value(const meta::type& dynamic_type, const meta::indirect
          type.wrapper() == meta::wrapper_semantics::inline_value;
 }
 
-[[nodiscard]] bool type_is_enumeration(const any_ref& value) noexcept {
-  return value.get_type().kind() == meta::type_kind::enumeration;
-}
-
 [[nodiscard]] variant_result make_enum_value(const any_ref& value) {
-  const meta::enum_ops* data = enum_ops(value);
-  if (value.get_type().kind() != meta::type_kind::enumeration || data == nullptr ||
-      value.data() == nullptr) {
+  auto number = enum_number(value);
+  if (!number)
     return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
-  if (data->is_signed) {
-    if (data->to_i64 == nullptr) {
-      return caors::unexpected{caors::error{errc::unsupported}};
-    }
-
-    return variant::from(data->to_i64(value.data()));
-  }
-
-  if (data->to_u64 == nullptr) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
-  return variant::from(data->to_u64(value.data()));
+  return std::visit([](auto n) { return variant::from(n); }, *number);
 }
 
-[[nodiscard]] error write_enum_value(writer& writer, const any_ref& value) {
-  const meta::enum_ops* data = enum_ops(value);
-  if (value.get_type().kind() != meta::type_kind::enumeration || data == nullptr ||
-      value.data() == nullptr) {
-    return {errc::unsupported};
-  }
-
-  if (data->is_signed) {
-    if (data->to_i64 == nullptr) {
-      return {errc::unsupported};
-    }
-
-    return writer.write_i64(data->to_i64(value.data()));
-  }
-
-  if (data->to_u64 == nullptr) {
-    return {errc::unsupported};
-  }
-
-  return writer.write_u64(data->to_u64(value.data()));
+[[nodiscard]] error write_enum_value(writer& output, const any_ref& value) {
+  auto number = enum_number(value);
+  if (!number)
+    return errc::unsupported;
+  if (const auto* signed_value = std::get_if<std::int64_t>(&*number))
+    return output.write_i64(*signed_value);
+  return output.write_u64(std::get<std::uint64_t>(*number));
 }
 
-[[nodiscard]] error read_enum_value(reader& reader, const any_ref& target) {
-  const meta::enum_ops* data = enum_ops(target);
-  if (target.get_type().kind() != meta::type_kind::enumeration || data == nullptr ||
-      target.mutable_data() == nullptr || data->from_i64 == nullptr || data->from_u64 == nullptr) {
-    return {errc::unsupported};
-  }
-
-  if (data->is_signed) {
-    std::int64_t signed_value = 0;
-    if (reader.read_i64(signed_value).succeeded()) {
-      return data->from_i64(target.mutable_data(), signed_value) ? error{}
-                                                                 : error{errc::invalid_argument};
-    }
-
-    std::uint64_t unsigned_value = 0;
-    if (reader.read_u64(unsigned_value).succeeded()) {
-      return data->from_u64(target.mutable_data(), unsigned_value) ? error{}
-                                                                   : error{errc::invalid_argument};
-    }
-
-    return {errc::unsupported};
-  }
-
-  std::uint64_t unsigned_value = 0;
-  if (reader.read_u64(unsigned_value).succeeded()) {
-    return data->from_u64(target.mutable_data(), unsigned_value) ? error{}
-                                                                 : error{errc::invalid_argument};
-  }
-
-  std::int64_t signed_value = 0;
-  if (reader.read_i64(signed_value).succeeded()) {
-    return data->from_i64(target.mutable_data(), signed_value) ? error{}
-                                                               : error{errc::invalid_argument};
-  }
-
-  return {errc::unsupported};
+[[nodiscard]] error read_enum_value(reader& input, const any_ref& target) {
+  using namespace meta::cap;
+  const auto type = target.get_type();
+  const meta::detail::layer_call_guard guard{type};
+  if (!guard)
+    return errc::unsupported;
+  const auto* binding = meta::detail::selected_binding<enumeration>(type);
+  if (!binding || !binding->ops.write)
+    return errc::unsupported;
+  auto view = target.capability<enumeration, access::read_write>();
+  if (!view)
+    return errc::unsupported;
+  return binding->data.is_signed
+             ? read_enum_integer(input, *view, &reader::read_i64, &reader::read_u64)
+             : read_enum_integer(input, *view, &reader::read_u64, &reader::read_i64);
 }
 
 [[nodiscard]] variant_result

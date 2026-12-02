@@ -4,11 +4,11 @@
 #ifndef CAORS_META_DETAIL_ARGUMENT_ACCESS_H_
 #define CAORS_META_DETAIL_ARGUMENT_ACCESS_H_
 
-#include "caors/core/containers.h"
 #include "caors/base/guid.h"
 #include "caors/base/type_guid.h"
+#include "caors/core/containers.h"
 #include "caors/meta/argument.h"
-#include "caors/meta/value/capabilities/enum_capability.h"
+#include "caors/meta/cap/enumeration.h"
 
 #include <array>
 #include <charconv>
@@ -304,21 +304,29 @@ template <typename Target>
                               : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {
     const meta::type enum_type = meta::resolve<target_type>();
-    const meta::enum_capability values = enum_type.get_capability<meta::enum_capability>();
-    if (const meta::enum_value named = values.find_value(*text)) {
-      const std::optional<target_type> parsed = named.template get<target_type>();
-      return parsed.has_value()
-                 ? std::optional<argument>{argument::move(any::from(*parsed, resource))}
-                 : std::nullopt;
-    }
-
-    using underlying_type = std::underlying_type_t<target_type>;
-    underlying_type parsed{};
-    if (!parse_integral_argument(*text, parsed)) {
+    const layer_call_guard guard{enum_type};
+    if (!guard)
       return std::nullopt;
+    const auto facade = enum_type.capability<cap::enumeration>();
+    target_type parsed{};
+    auto view = facade.template bind<cap::access::read_write>(any_ref::from(enum_type, &parsed));
+    if (!view)
+      return std::nullopt;
+    cap::enumeration_number number;
+    if (const auto* entry = facade.find(*text)) {
+      number = entry->value;
+    } else {
+      using underlying = std::underlying_type_t<target_type>;
+      underlying raw{};
+      if (!parse_integral_argument(*text, raw))
+        return std::nullopt;
+      using canonical =
+          std::conditional_t<std::is_signed_v<underlying>, std::int64_t, std::uint64_t>;
+      number = static_cast<canonical>(raw);
     }
-
-    return argument::move(any::from(static_cast<target_type>(parsed), resource));
+    if (!view->write(number))
+      return std::nullopt;
+    return argument::move(any::from(parsed, resource));
   } else {
     return std::nullopt;
   }

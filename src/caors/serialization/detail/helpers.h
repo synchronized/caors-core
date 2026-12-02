@@ -17,7 +17,6 @@ namespace caors::serialization::detail {
 
 [[nodiscard]] error read_size_value(reader& reader, std::size_t& value);
 [[nodiscard]] bool type_uses_inline_indirect_value(const any_ref& value) noexcept;
-[[nodiscard]] bool type_is_enumeration(const any_ref& value) noexcept;
 [[nodiscard]] variant_result make_enum_value(const any_ref& value);
 [[nodiscard]] error write_enum_value(writer& writer, const any_ref& value);
 [[nodiscard]] error read_enum_value(reader& reader, const any_ref& target);

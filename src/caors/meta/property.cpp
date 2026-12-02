@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/argument_access.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_access.h"
@@ -10,7 +11,6 @@
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
-#include "caors/meta/value/capabilities/enum_capability.h"
 #include "caors/meta/value/value.h"
 #include "caors/meta/value_ops.h"
 
@@ -96,33 +96,32 @@ try_make_converted_property_any_from_known(meta::type expected, const meta::valu
   return result;
 }
 
-[[nodiscard]] bool try_set_enum_from_argument(const meta::enum_capability& capability,
-                                              const meta::enum_view& target,
-                                              const argument& argument_value) {
+[[nodiscard]] bool
+try_set_enum_from_argument(const cap::enumeration_facade& capability,
+                           const cap::enumeration_view<cap::access::read_write>& target,
+                           const argument& argument_value) {
   const std::optional<std::string_view> text = detail::try_get_argument_string_view(argument_value);
   if (text.has_value()) {
-    if (const meta::enum_value value = capability.find_value(*text)) {
-      return capability.is_signed() ? target.from_i64(value.to_i64())
-                                    : target.from_u64(value.to_u64());
-    }
+    if (const auto* entry = capability.find(*text))
+      return target.write(entry->value);
 
     if (capability.is_signed()) {
       std::int64_t parsed = 0;
-      return detail::parse_integral_argument(*text, parsed) && target.from_i64(parsed);
+      return detail::parse_integral_argument(*text, parsed) && target.write(parsed);
     }
 
     std::uint64_t parsed = 0;
-    return detail::parse_integral_argument(*text, parsed) && target.from_u64(parsed);
+    return detail::parse_integral_argument(*text, parsed) && target.write(parsed);
   }
 
   if (capability.is_signed()) {
     if (auto converted = detail::try_convert_numeric_argument<std::int64_t>(argument_value)) {
       const std::int64_t* value = converted->try_get<std::int64_t>();
-      return value != nullptr && target.from_i64(*value);
+      return value != nullptr && target.write(*value);
     }
   } else if (auto converted = detail::try_convert_numeric_argument<std::uint64_t>(argument_value)) {
     const std::uint64_t* value = converted->try_get<std::uint64_t>();
-    return value != nullptr && target.from_u64(*value);
+    return value != nullptr && target.write(*value);
   }
 
   return false;
@@ -141,10 +140,13 @@ try_make_converted_enum_property_any(meta::type expected, const meta::value& sou
     return std::nullopt;
   }
 
+  const detail::layer_call_guard guard{expected};
+  if (!guard)
+    return std::nullopt;
   any target = any::default_construct(expected);
-  const meta::enum_capability capability = expected.get_capability<meta::enum_capability>();
-  const meta::enum_view view = capability.bind(target.ref());
-  if (!view || !try_set_enum_from_argument(capability, view, argument_value)) {
+  const auto capability = expected.capability<cap::enumeration>();
+  auto view = capability.bind<cap::access::read_write>(target.ref());
+  if (!view || !try_set_enum_from_argument(capability, *view, argument_value)) {
     return std::nullopt;
   }
 

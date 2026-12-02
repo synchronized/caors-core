@@ -23,6 +23,9 @@ struct enumeration_entry {
 /** @brief 冻结后按声明顺序保存名称和别名。 */
 struct enumeration_data {
   base::vector<enumeration_entry> entries;
+  /** @brief 在宿主注册代中查询整数底层类型。 */
+  meta::type (*underlying_type)(const meta::type&) noexcept = nullptr;
+  bool is_signed = false;
   [[nodiscard]] const enumeration_entry* find(std::string_view name) const noexcept {
     for (const auto& e : entries)
       if (e.name.view() == name)
@@ -53,10 +56,11 @@ struct enumeration {
   using facade_type = enumeration_facade;
   template <access A> using view_type = enumeration_view<A>;
   static bool validate(const capability_binding<enumeration>& b) noexcept {
-    if (!b.ops.read || !b.ops.in_range)
+    if (!b.ops.read || !b.ops.in_range || !b.data.underlying_type)
       return false;
     for (const auto& e : b.data.entries)
-      if (!e.name || !b.ops.in_range(e.value) || b.data.find(e.name.view()) != &e)
+      if (!e.name || std::holds_alternative<std::int64_t>(e.value) != b.data.is_signed ||
+          !b.ops.in_range(e.value) || b.data.find(e.name.view()) != &e)
         return false;
     return true;
   }

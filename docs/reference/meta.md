@@ -958,20 +958,24 @@ caors::meta::enum_value hidden = values.find_value("hidden");
 按数值查询时返回第一条注册项。`meta::type` 本身不暴露枚举专用 API，具体类型级行为统一走
 `get_capability<Capability>()`。
 
-实际枚举实例通过 `enum_capability::bind()` 获得 `enum_view`，实例转换不需要在每次调用时重复
-传入 source：
+包含 `caors/meta/cap/enumeration.h` 后，`type.capability<cap::enumeration>()` 可查询
+`underlying_type()`、整数符号和登记顺序。`find(name)` 接受别名，`find(number)` 返回同值的首个名称。
+需要读取某个枚举项的 metadata 时，使用上面的 `enum_value` 接口。
 
 ```cpp
+namespace cap = caors::meta::cap;
 actor_state state = actor_state::running;
-caors::meta::enum_view state_view =
-    values.bind(caors::meta::any_ref::from(state));
-
-std::optional<std::int64_t> encoded = state_view.to_i64();
-state_view.from_i64(0);
+auto view = caors::meta::any_ref::from(state).capability<cap::enumeration, cap::access::read_write>();
+if (view) {
+  auto number = view->read();
+  auto facade = state_type.capability<cap::enumeration>();
+  if (const auto* idle = facade.find("idle"))
+    view->write(idle->value);
+}
 ```
 
-`enum_value` 表示注册表中的枚举项元数据，`enum_view` 表示绑定的实际枚举实例，两者生命周期
-和职责不同。
+`read()` 保留底层符号并允许未命名值。`write()` 检查符号和底层范围，非作用域枚举还要求数值已登记。
+反射属性和方法参数按名称解析时都接受同值别名。手工提供的绑定须声明 `data.underlying_type` 和与规范数值一致的 `data.is_signed`，使用 `capability_model` 时由模型填充。
 
 metadata 不参与类型身份，不替代 `type_name` / `type_guid` / capability。需要决定运行期行为时，优先使用
 明确的 capability、反射属性、属性 schema、序列化 options 或资源配置对象；metadata 只承载可选标签和

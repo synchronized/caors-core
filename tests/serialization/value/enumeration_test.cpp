@@ -31,6 +31,8 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
   auto facade = type.capability<contract>();
   REQUIRE(facade);
   CHECK_FALSE(type.is_scalar());
+  CHECK_FALSE(facade.is_signed());
+  CHECK(facade.underlying_type().same_context_type(registry.resolve<std::uint64_t>()));
   REQUIRE(facade.entries().size() == 3);
   auto alias = facade.find("on");
   REQUIRE(alias);
