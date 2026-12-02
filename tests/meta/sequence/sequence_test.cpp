@@ -239,7 +239,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   CHECK(readonly_sequence.valid());
   CHECK_FALSE(readonly_sequence.is_mutable());
 
-  caors::any_ref first = readonly_sequence.at(0).try_borrow_const();
+  auto first = readonly_sequence.at(0).try_borrow_const();
   REQUIRE(first.valid());
   CHECK_FALSE(first.writable());
   const int* first_value = first.try_get<int>();

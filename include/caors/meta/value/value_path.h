@@ -35,8 +35,15 @@ template <cap::access A = cap::access::read_only>
 [[nodiscard]] CAORS_API result<basic_value_ref<A == cap::access::read_write>>
 resolve_path(const registry_ref& registry, any_ref root, std::span<const value_step> path);
 
+template <cap::access A = cap::access::read_only>
+  requires(A == cap::access::read_only)
+[[nodiscard]] result<const_value_ref> resolve_path(const registry_ref& registry, const_any_ref root,
+                                                   std::span<const value_step> path) {
+  return resolve_path<A>(registry, detail::any_ref_access::read_only(root), path);
+}
+
 /** @brief 返回拥有的叶值。中间按值 getter 的结果活到叶值复制完成。 */
-[[nodiscard]] CAORS_API result<any> read_path(const registry_ref& registry, any_ref root,
+[[nodiscard]] CAORS_API result<any> read_path(const registry_ref& registry, const_any_ref root,
                                               std::span<const value_step> path,
                                               memory_resource* resource = nullptr);
 
@@ -62,7 +69,7 @@ template <typename Edit>
 /** @brief 将同代同类型的借用源直接复制到叶位置，可写入只写属性。 */
 [[nodiscard]] CAORS_API result<void> set_path(const registry_ref& registry, any_ref root,
                                               std::span<const value_step> path,
-                                              const any_ref& source,
+                                              const_any_ref source,
                                               memory_resource* resource = nullptr);
 /** @brief 优先移动写入，整条路径写回成功后清空候选。原生操作失败时其值可能已经改变。 */
 [[nodiscard]] CAORS_API result<void> set_path(const registry_ref& registry, any_ref root,

@@ -30,6 +30,8 @@ class CAORS_API instance final {
 public:
   instance() noexcept = default;
   explicit instance(meta::any_ref value) noexcept;
+  explicit instance(meta::const_any_ref value) noexcept
+      : instance(detail::any_ref_access::read_only(value)) {}
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
@@ -151,6 +153,8 @@ template <typename T> [[nodiscard]] instance view(T& value) {
 template <typename T> [[nodiscard]] instance view_const(const T& value) {
   return instance{meta::any_ref::from_const(value)};
 }
+
+template <typename T> instance view_const(const T&&) = delete;
 
 } // namespace caors::meta
 

@@ -48,7 +48,7 @@ TEST_CASE("异质 tuple 与二元组按位置约束写入", "[meta][tuple]") {
     CHECK_FALSE(view.at(2));
     CHECK_FALSE(view.as_const().at(1).writable());
     auto read_only = meta::any_ref::from_const(value);
-    CHECK_FALSE(facade.template bind<meta::cap::access::read_write>(read_only));
+    static_assert(!requires { facade.template bind<meta::cap::access::read_write>(read_only); });
     auto legacy = meta::make_tuple_view(read_only);
     CHECK_FALSE(legacy.element_ref(1).writable());
   };

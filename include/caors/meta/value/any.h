@@ -283,10 +283,18 @@ public:
   [[nodiscard]] meta::type get_type() const noexcept;
   [[nodiscard]] const void* data() const noexcept;
   [[nodiscard]] void* mutable_data() noexcept;
-  [[nodiscard]] any_ref ref();
-  [[nodiscard]] any_ref ref() const;
-  template <typename Capability> [[nodiscard]] auto get_capability();
-  template <typename Capability> [[nodiscard]] auto get_capability() const;
+  [[nodiscard]] any_ref ref() &;
+  [[nodiscard]] any_ref ref() const&;
+  any_ref ref() const&& = delete;
+  /** @brief 借用拥有的对象，宿主的 const 性决定返回权限。 */
+  [[nodiscard]] any_ref borrow() &;
+  [[nodiscard]] const_any_ref borrow() const&;
+  [[nodiscard]] const_any_ref borrow_const() const&;
+  const_any_ref borrow() const&& = delete;
+  const_any_ref borrow_const() const&& = delete;
+  template <typename Capability> [[nodiscard]] auto get_capability() &;
+  template <typename Capability> [[nodiscard]] auto get_capability() const&;
+  template <typename Capability> auto get_capability() const&& = delete;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
 
@@ -328,6 +336,19 @@ public:
     return static_cast<type*>(mutable_data());
   }
 
+  /** @brief 精确访问所拥有的对象。返回指针随拥有值移动、替换或销毁而失效。 */
+  template <typename T>
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] T* try_cast() & noexcept {
+    return try_get_mutable<T>();
+  }
+  template <typename T>
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] const T* try_cast() const& noexcept {
+    return try_get<T>();
+  }
+  template <typename T> const T* try_cast() const&& = delete;
+
   /** @brief 从同类型 C++ 值写入当前值。 */
   template <typename T> bool try_set(const T& source) {
     using type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -341,7 +362,7 @@ public:
   bool try_set(const any& source);
 
 private:
-  friend class any_ref;
+  friend any_ref;
   friend struct detail::constructor_access;
 
   enum class storage_mode : unsigned char {

@@ -133,7 +133,7 @@ any instance::call_any(std::string_view name, std::span<const argument> argument
     return {};
   }
 
-  invoke_result result = reflected_method.invoke_result_of(*this, arguments);
+  invoke_result result = reflected_method.invoke_result_of(value_, arguments);
   return result.has_value() ? std::move(result.mutable_value()) : any{};
 }
 

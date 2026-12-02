@@ -161,7 +161,7 @@ TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
   std::array<int, 3> storage{3, 5, 8};
   std::span<int> value{storage};
 
-  caors::any_ref reference = caors::any_ref::from_const(value);
+  auto reference = caors::any_ref::from_const(value);
   REQUIRE(reference.valid());
   CHECK_FALSE(reference.writable());
 
@@ -169,10 +169,10 @@ TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
   REQUIRE(sequence.valid());
   CHECK_FALSE(sequence.is_mutable());
 
-  caors::any_ref second = sequence.at(1).try_borrow_const();
+  auto second = sequence.at(1).try_borrow_const();
   REQUIRE(second.valid());
   CHECK_FALSE(second.writable());
-  CHECK_FALSE(second.try_set(13));
+  static_assert(std::same_as<decltype(second.try_cast<int>()), const int*>);
   CHECK(storage[1] == 5);
 }
 

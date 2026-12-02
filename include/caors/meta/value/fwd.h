@@ -6,8 +6,9 @@
 
 #include "caors/base/memory_resource.h"
 #include "caors/base/string_name.h"
-#include "caors/meta/type.h"
 #include "caors/base/type_id.h"
+#include "caors/meta/type.h"
+#include "caors/meta/value/any_ref_fwd.h"
 
 #include <cstddef>
 #include <iterator>
@@ -16,7 +17,6 @@
 namespace caors::meta {
 
 class any;
-class any_ref;
 class owned_value;
 class value;
 class pair_view;

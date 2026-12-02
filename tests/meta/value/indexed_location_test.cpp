@@ -30,7 +30,7 @@ TEST_CASE("只读位置可拥有仅提供读取操作的自定义模型", "[meta
   int number = 17;
   auto view = meta::const_value_ref::locate(type, readonly{meta::any_ref::from(type, &number)});
   REQUIRE(view.try_borrow_const());
-  CHECK_FALSE(view.try_borrow_const().mutable_data());
+  CHECK_FALSE(view.try_borrow_const().writable());
   auto result = view.read();
   REQUIRE(result);
   CHECK(*result->try_get<int>() == 17);

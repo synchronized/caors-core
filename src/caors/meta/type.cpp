@@ -225,8 +225,8 @@ std::size_t type::method_count() const noexcept {
 
 method_set type::method_at(std::size_t index) const {
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? detail::method_access::make_set(data->method_at(index),
-                                                           detail::type_access::layer_of(*this))
+  return data != nullptr ? detail::method_access::make_set(
+                               data->method_at(index), detail::type_access::layer_of(*this), *this)
                          : method_set{};
 }
 
@@ -238,7 +238,7 @@ method_set type::find_method(base::string_name method_name, member_search search
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
     method_set found = detail::method_access::make_set(data->find_method_ptr(method_name),
-                                                       detail::type_access::layer_of(*this));
+                                                       detail::type_access::layer_of(*this), *this);
     if (found || search == member_search::local_only) {
       return found;
     }
@@ -249,7 +249,7 @@ method_set type::find_method(base::string_name method_name, member_search search
     const detail::type_record* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
       method_set found = detail::method_access::make_set(base_data->find_method_ptr(method_name),
-                                                         detail::type_access::layer_of(base));
+                                                         detail::type_access::layer_of(base), base);
       if (found) {
         return found;
       }

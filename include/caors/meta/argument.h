@@ -95,6 +95,13 @@ public:
     return result;
   }
 
+  [[nodiscard]] static argument from(const_any_ref value) noexcept {
+    return from(detail::any_ref_access::read_only(value));
+  }
+
+  [[nodiscard]] static argument ref(const_any_ref value) noexcept { return from(value); }
+  [[nodiscard]] static argument ref(any_ref value) noexcept { return from(value); }
+
   /** @brief 从可写 C++ 对象创建左值参数。 */
   template <typename T> [[nodiscard]] static argument ref(T& value) {
     return from(any_ref::from(value));
@@ -104,6 +111,10 @@ public:
   template <typename T> [[nodiscard]] static argument cref(const T& value) {
     return from(any_ref::from_const(value));
   }
+
+  [[nodiscard]] static argument cref(const_any_ref value) noexcept { return from(value); }
+  [[nodiscard]] static argument cref(any_ref value) noexcept { return from(value.as_const()); }
+  template <typename T> static argument cref(const T&&) = delete;
 
   /**
    * @brief 从拥有值创建右值参数。
@@ -176,12 +187,14 @@ struct named_argument {
 
 /** @brief 从已有运行期引用创建左值参数。 */
 [[nodiscard]] inline argument arg(any_ref value) noexcept { return argument::from(value); }
+[[nodiscard]] inline argument arg(const_any_ref value) noexcept { return argument::from(value); }
 
 /** @brief 从可写 C++ 对象创建左值参数。 */
 template <typename T> [[nodiscard]] argument arg(T& value) { return argument::ref(value); }
 
 /** @brief 从只读 C++ 对象创建 const 左值参数。 */
 template <typename T> [[nodiscard]] argument carg(const T& value) { return argument::cref(value); }
+template <typename T> argument carg(const T&&) = delete;
 
 /** @brief 从拥有值创建右值参数。 */
 [[nodiscard]] inline argument move_arg(any value) noexcept {
@@ -199,6 +212,10 @@ template <typename T> [[nodiscard]] argument move_arg(T&& value) {
   return named_argument{string_name{name}, argument::from(value)};
 }
 
+[[nodiscard]] inline named_argument narg(std::string_view name, const_any_ref value) noexcept {
+  return named_argument{string_name{name}, argument::from(value)};
+}
+
 /** @brief 从可写 C++ 对象创建命名左值参数。 */
 template <typename T> [[nodiscard]] named_argument narg(std::string_view name, T& value) {
   return named_argument{string_name{name}, argument::ref(value)};
@@ -208,6 +225,7 @@ template <typename T> [[nodiscard]] named_argument narg(std::string_view name, T
 template <typename T> [[nodiscard]] named_argument cnarg(std::string_view name, const T& value) {
   return named_argument{string_name{name}, argument::cref(value)};
 }
+template <typename T> named_argument cnarg(std::string_view, const T&&) = delete;
 
 /** @brief 从拥有值创建命名右值参数。 */
 [[nodiscard]] inline named_argument move_narg(std::string_view name, any value) noexcept {

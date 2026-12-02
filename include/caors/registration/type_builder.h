@@ -84,26 +84,6 @@ inline constexpr bool is_method_entry_v =
     std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::method_default_argument_entry> ||
     std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::method_parameter_name_entry>;
 
-template <typename Child, typename Parent>
-[[nodiscard]] constexpr meta::detail::parent_cast_ops parent_cast_ops_for() noexcept {
-  using child_type = std::remove_cv_t<std::remove_reference_t<Child>>;
-  using parent_type = std::remove_cv_t<std::remove_reference_t<Parent>>;
-  static_assert(std::is_base_of_v<parent_type, child_type>, "Parent must be a base class of Child");
-
-  return meta::detail::parent_cast_ops{
-      runtime_type_of<parent_type>(),
-      [](const void* value) noexcept -> const void* {
-        return value != nullptr
-                   ? static_cast<const parent_type*>(static_cast<const child_type*>(value))
-                   : nullptr;
-      },
-      [](void* value) noexcept -> void* {
-        return value != nullptr ? static_cast<parent_type*>(static_cast<child_type*>(value))
-                                : nullptr;
-      },
-  };
-}
-
 } // namespace detail
 
 /**
@@ -144,7 +124,7 @@ public:
   /** @brief 设置 C++ 父类型并保存安全 upcast 信息。 */
   template <typename Parent> type_builder& parent() {
     pending_.set_parent_id(runtime_type_of<Parent>());
-    pending_.set_parent_cast(detail::parent_cast_ops_for<value_type, Parent>());
+    pending_.set_parent_cast(meta::detail::parent_cast_ops_for<value_type, Parent>());
     return *this;
   }
 

@@ -32,11 +32,11 @@ result<property_binding> property_binding::bind(const registry_ref& registry, co
   return reader;
 }
 
-bool property_binding::accepts(const any_ref& object) const noexcept {
+bool property_binding::accepts(const_any_ref object) const noexcept {
   return object && owner_.same_context_type(object.get_type());
 }
 
-any_ref property_binding::borrow(const any_ref& object) const {
+const_any_ref property_binding::borrow(const_any_ref object) const {
   if (!const_borrow_ || !accepts(object))
     return {};
   const auto* data = detail::property_access::data_of(property_);
@@ -55,7 +55,7 @@ bool property_binding::set(const any_ref& object, const any& value) const {
   return set_copy(object, value.ref());
 }
 
-bool property_binding::set_copy(const any_ref& object, const any_ref& source) const {
+bool property_binding::set_copy(const any_ref& object, const_any_ref source) const {
   if (!copy_setter_ || !object.mutable_data() || !accepts(object) ||
       !value_type_.same_context_type(source.get_type()))
     return false;
@@ -71,7 +71,7 @@ bool property_binding::set_move(const any_ref& object, any& source) const {
       {.object = object.mutable_data(), .exact_move = source.mutable_data()});
 }
 
-any property_binding::read(const any_ref& object, memory_resource* resource) const {
+any property_binding::read(const_any_ref object, memory_resource* resource) const {
   if (!has_getter_ || !accepts(object))
     return {};
   if (const_borrow_) {

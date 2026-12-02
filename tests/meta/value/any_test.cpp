@@ -332,11 +332,10 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   CHECK(source == 17);
 
   const int readonly = 3;
-  caors::any_ref readonly_reference = caors::any_ref::from_const(readonly);
+  auto readonly_reference = caors::any_ref::from_const(readonly);
   CHECK(readonly_reference.valid());
   CHECK_FALSE(readonly_reference.writable());
-  CHECK(readonly_reference.try_get_mutable<int>() == nullptr);
-  CHECK_FALSE(readonly_reference.try_set(4));
+  static_assert(std::same_as<decltype(readonly_reference.try_cast<int>()), const int*>);
   REQUIRE(readonly_reference.try_get<int>() != nullptr);
   CHECK(*readonly_reference.try_get<int>() == 3);
 

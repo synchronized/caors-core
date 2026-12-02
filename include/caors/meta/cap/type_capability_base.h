@@ -34,6 +34,13 @@ public:
     return typename Contract::template view_type<A>{std::move(host), binding_};
   }
 
+  template <access A = access::read_only, typename Contract = C>
+    requires(A == access::read_only && std::same_as<Contract, C> &&
+             requires { typename Contract::template view_type<A>; })
+  [[nodiscard]] result<typename Contract::template view_type<A>> bind(const_any_ref host) const {
+    return bind<A>(meta::detail::any_ref_access::read_only(host));
+  }
+
 protected:
   type_capability_base() = default;
   type_capability_base(meta::type owner, const capability_binding<C>* binding) noexcept

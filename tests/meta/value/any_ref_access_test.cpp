@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/meta/cap/scalar.h"
+#include "caors/meta/registry_builder.h"
+#include "caors/meta/value/value_path.h"
+#include <catch2/catch_all.hpp>
+
+namespace {
+namespace meta = caors::meta;
+using meta::cap::access;
+struct host {
+  int number = 3;
+  int inspect() const { return number; }
+  void increment() { ++number; }
+};
+template <typename T>
+concept mutable_pointer = requires(T ref) { ref.mutable_data(); };
+template <typename T>
+concept writable_ref = requires(T ref) { ref.try_set(4); };
+template <typename T>
+concept bind_mutable =
+    requires(T ref) { ref.template capability<meta::cap::scalar, access::read_write>(); };
+template <typename T>
+concept can_borrow = requires(T&& v) { std::forward<T>(v).borrow(); };
+template <typename T>
+concept can_ref = requires(T&& v) { std::forward<T>(v).ref(); };
+template <typename T>
+concept native_borrow = requires(T&& v) { meta::make_any_ref(std::forward<T>(v)); };
+static_assert(!std::convertible_to<meta::const_any_ref, meta::any_ref>);
+static_assert(!mutable_pointer<meta::const_any_ref> && !writable_ref<meta::const_any_ref>);
+static_assert(!bind_mutable<meta::const_any_ref> && bind_mutable<meta::any_ref>);
+static_assert(!can_borrow<meta::any> && !can_borrow<const meta::any> &&
+              can_borrow<const meta::any&>);
+static_assert(!can_ref<meta::any> && !can_ref<const meta::any>);
+static_assert(!native_borrow<int> && !native_borrow<const int> && native_borrow<const int&>);
+
+TEST_CASE("原生借用保留 const，拥有值只在左值上出借", "[meta][any-ref]") {
+  int n = 7;
+  auto mut = meta::make_any_ref(n);
+  auto ro = meta::make_any_ref(std::as_const(n));
+  static_assert(std::same_as<decltype(ro), meta::const_any_ref>);
+  static_assert(std::same_as<decltype(ro.try_cast<int>()), const int*>);
+  CHECK(meta::arg(ro).get_type().id() == ro.get_type().id());
+  REQUIRE(mut.try_cast<int>() == &n);
+  CHECK(mut.as_const().try_cast<int>() == ro.data());
+  CHECK_FALSE(ro.try_cast<double>());
+  auto owner = meta::any::from(n);
+  REQUIRE(owner.borrow().try_set(12));
+  CHECK(*std::as_const(owner).borrow().try_cast<int>() == 12);
+}
+
+TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", "[meta][any-ref]") {
+  auto build = [] {
+    meta::registry_builder types;
+    REQUIRE_FALSE(types.type<host>(caors::guid::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
+                      .property<&host::number>("number")
+                      .method<&host::inspect>("inspect")
+                      .method<&host::increment>("increment")
+                      .commit());
+    return types.build().value();
+  };
+  auto registry = build();
+  auto type = registry.resolve<host>();
+  host object;
+  auto mut = meta::make_any_ref(type, object);
+  auto ro = meta::make_any_ref(type, std::as_const(object));
+  auto binding = meta::property_binding::bind(registry, type, caors::string_name{"number"}).value();
+  auto position = binding.bind(ro);
+  static_assert(std::same_as<decltype(position), meta::const_value_ref>);
+  CHECK(position.try_borrow_const().try_cast<int>() == &object.number);
+  REQUIRE(binding.bind(mut).try_borrow().try_set(8));
+  const meta::value_path path{meta::property_step{"number"}};
+  auto read_path = meta::read_path(registry, ro, path);
+  REQUIRE(read_path);
+  CHECK(*read_path->try_cast<int>() == 8);
+  REQUIRE(meta::modify_path(registry, mut, path, [](meta::any_ref target) -> caors::result<void> {
+    return target.try_set(10)
+               ? caors::result<void>{}
+               : caors::unexpected{caors::error{meta::registration_errc::invalid_field}};
+  }));
+  auto inspect = type.find_method("inspect");
+  auto increment = type.find_method("increment");
+  auto read = inspect.single().invoke_result_of(ro);
+  REQUIRE(read);
+  REQUIRE(read.try_get<int>());
+  CHECK(*read.try_get<int>() == 10);
+  CHECK(increment.invoke_result_of(ro).failure_reason() ==
+        meta::invoke_failure_reason::const_violation);
+  REQUIRE(increment.invoke_result_of(mut));
+  CHECK(object.number == 11);
+  auto other = build();
+  auto foreign = meta::make_any_ref(other.resolve<host>(), object);
+  CHECK_FALSE(binding.bind(foreign).valid());
+  CHECK(inspect.invoke_result_of(foreign).failure_reason() ==
+        meta::invoke_failure_reason::invalid_object);
+}
+struct prefix {
+  int sentinel = 77;
+};
+struct derived : prefix, host {};
+TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][any-ref]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<host>(caors::guid::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
+                    .method<&host::increment>("increment")
+                    .commit());
+  REQUIRE_FALSE(types.type<derived>(caors::guid::literal("56c0c5a5-78b2-47c9-a722-1d8b89701bc1"))
+                    .base<host>()
+                    .commit());
+  auto registry = types.build().value();
+  derived object;
+  auto native = registry.resolve<derived>();
+  auto methods = native.find_method("increment", meta::member_search::include_bases);
+  REQUIRE(methods);
+  auto ref = meta::make_any_ref(native, object);
+  REQUIRE(methods.single().invoke_result_of(ref));
+  CHECK(object.number == 4);
+  CHECK(object.sentinel == 77);
+}
+} // namespace

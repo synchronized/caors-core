@@ -225,7 +225,7 @@ struct property_location {
     // 宿主也可能是候选对象中的基类或成员子对象。
     return contains_host(owner, host.data());
   }
-  any_ref borrow_const() const { return binding.borrow(host); }
+  const_any_ref borrow_const() const { return binding.borrow(host); }
   any_ref borrow_mutable() const { return binding.borrow_mutable(host); }
   result<any> read(memory_resource* r) const { return binding.read(host, r); }
   result<void> write_copy(const any_ref& source) const {
@@ -379,4 +379,8 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_variant(
 template class basic_value_ref<true>;
 template class basic_value_ref<false>;
 
+value_ref property_binding::bind(any_ref host) const { return value_ref::property(*this, host); }
+const_value_ref property_binding::bind(const_any_ref host) const {
+  return const_value_ref::property(*this, host);
+}
 } // namespace caors::meta

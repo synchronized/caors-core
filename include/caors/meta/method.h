@@ -227,9 +227,25 @@ public:
   [[nodiscard]] std::size_t default_argument_count() const noexcept;
 
   /** @brief 在实例上调用成员方法，保留 void / 值 / 引用返回语义。 */
+  [[nodiscard]] invoke_result invoke_result_of(any_ref object,
+                                               std::span<const argument> arguments = {},
+                                               argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke_result_of(const_any_ref object,
+                                               std::span<const argument> arguments = {},
+                                               argument_match_options options = {}) const {
+    return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
+  }
   [[nodiscard]] invoke_result invoke_result_of(const instance& object,
                                                std::span<const argument> arguments = {},
                                                argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke_result_of(any_ref object,
+                                               std::span<const named_argument> arguments,
+                                               argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke_result_of(const_any_ref object,
+                                               std::span<const named_argument> arguments,
+                                               argument_match_options options = {}) const {
+    return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
+  }
   [[nodiscard]] invoke_result invoke_result_of(const instance& object,
                                                std::span<const named_argument> arguments,
                                                argument_match_options options = {}) const;
@@ -287,9 +303,10 @@ private:
   friend class detail::method_access;
 
   method(const detail::method_record* reflected_method,
-         std::shared_ptr<detail::registry_layer_state> layer) noexcept;
+         std::shared_ptr<detail::registry_layer_state> layer, meta::type owner) noexcept;
   [[nodiscard]] const detail::method_record* info() const noexcept;
 
+  meta::type owner_{};
   const detail::method_record* method_ = nullptr;
   std::shared_ptr<detail::registry_layer_state> layer_{};
 };
@@ -352,9 +369,25 @@ public:
                                argument_match_options options = {}) const;
 
   /** @brief 在实例上调用唯一匹配的成员方法重载，保留 void / 值 / 引用返回语义。 */
+  [[nodiscard]] invoke_result invoke_result_of(any_ref object,
+                                               std::span<const argument> arguments = {},
+                                               argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke_result_of(const_any_ref object,
+                                               std::span<const argument> arguments = {},
+                                               argument_match_options options = {}) const {
+    return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
+  }
   [[nodiscard]] invoke_result invoke_result_of(const instance& object,
                                                std::span<const argument> arguments = {},
                                                argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke_result_of(any_ref object,
+                                               std::span<const named_argument> arguments,
+                                               argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke_result_of(const_any_ref object,
+                                               std::span<const named_argument> arguments,
+                                               argument_match_options options = {}) const {
+    return invoke_result_of(detail::any_ref_access::read_only(object), arguments, options);
+  }
   [[nodiscard]] invoke_result invoke_result_of(const instance& object,
                                                std::span<const named_argument> arguments,
                                                argument_match_options options = {}) const;
@@ -378,9 +411,10 @@ private:
   friend class detail::method_access;
 
   method_set(const detail::method_set_record* reflected_method_set,
-             std::shared_ptr<detail::registry_layer_state> layer) noexcept;
+             std::shared_ptr<detail::registry_layer_state> layer, meta::type owner) noexcept;
   [[nodiscard]] const detail::method_set_record* info() const noexcept;
 
+  meta::type owner_{};
   const detail::method_set_record* method_set_ = nullptr;
   std::shared_ptr<detail::registry_layer_state> layer_{};
 };

@@ -19,14 +19,14 @@ struct any_ref_access;
  * `any_ref` 不拥有对象，只保存外部对象地址和运行期类型信息。调用方必须保证被引用对象在
  * `any_ref` 使用期间仍然存活；可写引用只能从非 const 对象或可写属性创建。
  */
-class CAORS_API any_ref final {
+template <> class CAORS_API basic_any_ref<cap::access::read_write> final {
 public:
-  any_ref() noexcept = default;
+  basic_any_ref() noexcept = default;
 
   /** @brief 从可写 C++ 对象创建引用。 */
   template <typename T> [[nodiscard]] static any_ref from(T& source) {
     using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    return from(meta::resolve<type>(), &source);
+    return from(meta::resolve<type>(), std::addressof(source));
   }
 
   /** @brief 从可写 C++ 对象和显式类型名创建引用；类型名必须已经注册并匹配该 C++ 类型。 */
@@ -37,26 +37,16 @@ public:
       return {};
     }
 
-    return from(registered, &source);
+    return from(registered, std::addressof(source));
   }
 
   /** @brief 从只读 C++ 对象创建引用。 */
-  template <typename T> [[nodiscard]] static any_ref from_const(const T& source) {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    return from(meta::resolve<type>(), &source);
-  }
-
-  /** @brief 从只读 C++ 对象和显式类型名创建引用；类型名必须已经注册并匹配该 C++ 类型。 */
+  template <typename T> [[nodiscard]] static const_any_ref from_const(T& source);
   template <typename T>
-  [[nodiscard]] static any_ref from_const(const T& source, std::string_view name) {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    const meta::type registered = caors::meta::find<type>();
-    if (!registered.registered() || registered.name().empty() || registered.name() != name) {
-      return {};
-    }
-
-    return from(registered, &source);
-  }
+  [[nodiscard]] static const_any_ref from_const(T& source, std::string_view name);
+  template <typename T> static const_any_ref from_const(const T&&) = delete;
+  template <typename T> static const_any_ref from_const(const T&&, std::string_view) = delete;
+  [[nodiscard]] const_any_ref as_const() const noexcept;
 
   /**
    * @brief 从显式运行期类型和已知 C++ 类型地址创建引用。
@@ -152,6 +142,16 @@ public:
     return static_cast<type*>(const_cast<void*>(data_));
   }
 
+  /** @brief 精确借用原生对象。动态只读的旧句柄只能取得 const 指针。 */
+  template <typename T>
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] T* try_cast() const noexcept {
+    if constexpr (std::is_const_v<T>)
+      return try_get<T>();
+    else
+      return try_get_mutable<T>();
+  }
+
   /** @brief 从同类型 C++ 值写入当前引用指向的对象。 */
   template <typename T> bool try_set(const T& source) const {
     using type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -174,6 +174,7 @@ public:
   [[nodiscard]] any to_any() const;
 
 private:
+  friend const_any_ref;
   friend struct detail::any_ref_access;
   friend class any;
   friend class pair_view;
@@ -187,10 +188,76 @@ private:
   bool writable_ = false;
 };
 
+/** @brief 原生对象的浅只读借用。宿主和所属注册代须活过句柄。 */
+template <> class basic_any_ref<cap::access::read_only> final {
+public:
+  basic_any_ref() noexcept = default;
+  basic_any_ref(any_ref source) noexcept : ref_(std::move(source)) { ref_.writable_ = false; }
+  [[nodiscard]] bool valid() const noexcept { return ref_.valid(); }
+  [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
+  [[nodiscard]] meta::type get_type() const noexcept { return ref_.get_type(); }
+  [[nodiscard]] const void* data() const noexcept { return ref_.data(); }
+  [[nodiscard]] static constexpr bool writable() noexcept { return false; }
+  template <typename T>
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] const T* try_cast() const noexcept {
+    return ref_.try_get<T>();
+  }
+  template <typename T>
+    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
+  [[nodiscard]] const T* try_get() const noexcept {
+    return try_cast<T>();
+  }
+  [[nodiscard]] any to_any() const { return ref_.to_any(); }
+  template <typename C, cap::access A = cap::access::read_only>
+    requires(A == cap::access::read_only && requires { typename C::template view_type<A>; })
+  [[nodiscard]] auto capability() const {
+    return ref_.template capability<C, A>();
+  }
+
+private:
+  friend struct detail::any_ref_access;
+  any_ref ref_{};
+};
+
+inline const_any_ref any_ref::as_const() const noexcept { return *this; }
+template <typename T> const_any_ref any_ref::from_const(T& source) {
+  return any_ref::from(source).as_const();
+}
+template <typename T> const_any_ref any_ref::from_const(T& source, std::string_view name) {
+  return any_ref::from(source, name).as_const();
+}
+inline any_ref any::borrow() & { return ref(); }
+inline const_any_ref any::borrow() const& { return ref(); }
+inline const_any_ref any::borrow_const() const& { return borrow(); }
+
+/** @brief 在指定类型上下文借用原生左值，保留其 const 权限。 */
+template <typename T>
+  requires(!std::is_volatile_v<T> && !std::same_as<std::remove_const_t<T>, any_ref> &&
+           !std::same_as<std::remove_const_t<T>, const_any_ref> &&
+           !std::same_as<std::remove_const_t<T>, any>)
+[[nodiscard]] auto make_any_ref(meta::type native, T& value) noexcept {
+  auto ref = any_ref::from(native, std::addressof(value));
+  if constexpr (std::is_const_v<T>)
+    return ref.as_const();
+  else
+    return ref;
+}
+template <typename T>
+  requires requires(meta::type t, T& v) { make_any_ref(t, v); }
+[[nodiscard]] auto make_any_ref(T& value) {
+  return make_any_ref(meta::resolve<std::remove_const_t<T>>(), value);
+}
+
+template <typename T> void make_any_ref(const T&&) = delete;
+template <typename T> void make_any_ref(meta::type, const T&&) = delete;
+
 namespace detail {
 
 /** @brief 为内部完全擦除流程提供 any_ref 构造入口。 */
 struct any_ref_access final {
+  /** @brief 旧接口使用动态权限；返回的句柄只能读取。 */
+  [[nodiscard]] static any_ref read_only(const_any_ref source) noexcept { return source.ref_; }
   [[nodiscard]] static any_ref from_erased(meta::type type, const void* data,
                                            bool writable) noexcept {
     return any_ref::from_erased(type, data, writable);
@@ -203,11 +270,11 @@ struct any_ref_access final {
 
 namespace caors::meta {
 
-template <typename Capability> [[nodiscard]] auto any::get_capability() {
+template <typename Capability> [[nodiscard]] auto any::get_capability() & {
   return ref().template get_capability<Capability>();
 }
 
-template <typename Capability> [[nodiscard]] auto any::get_capability() const {
+template <typename Capability> [[nodiscard]] auto any::get_capability() const& {
   return ref().template get_capability<Capability>();
 }
 
@@ -216,6 +283,7 @@ template <typename Capability> [[nodiscard]] auto any::get_capability() const {
 namespace caors {
 
 using meta::any_ref;
+using meta::const_any_ref;
 
 } // namespace caors
 

@@ -96,7 +96,7 @@ result<location<A>> descend(const registry_ref& registry, any_ref root,
     } else {
       borrow = current.const_borrowable();
       if (borrow)
-        host = current.try_borrow_const();
+        host = detail::any_ref_access::read_only(current.try_borrow_const());
     }
     if (!borrow) {
       if (!keep_alive)
@@ -132,11 +132,12 @@ resolve_path<cap::access::read_write>(const registry_ref&, any_ref, std::span<co
 template CAORS_API result<const_value_ref>
 resolve_path<cap::access::read_only>(const registry_ref&, any_ref, std::span<const value_step>);
 
-result<any> read_path(const registry_ref& registry, any_ref root, std::span<const value_step> path,
-                      memory_resource* resource) {
+result<any> read_path(const registry_ref& registry, const_any_ref root,
+                      std::span<const value_step> path, memory_resource* resource) {
   constexpr auto access = cap::access::read_only;
   frames<access> stack{resource};
-  auto leaf = descend<access>(registry, root, path, &stack, resource);
+  auto leaf =
+      descend<access>(registry, detail::any_ref_access::read_only(root), path, &stack, resource);
   if (!leaf)
     return unexpected{leaf.error()};
   return leaf->read(resource);
@@ -165,7 +166,7 @@ result<void> detail::edit_path(const registry_ref& registry, any_ref root,
 }
 
 result<void> set_path(const registry_ref& registry, any_ref root, std::span<const value_step> path,
-                      const any_ref& source, memory_resource* resource) {
+                      const_any_ref source, memory_resource* resource) {
   if (!registry.owns(source.get_type()))
     return unexpected{error{registration_errc::invalid_type}};
   auto install = [&](const value_ref& leaf) { return leaf.set(source); };

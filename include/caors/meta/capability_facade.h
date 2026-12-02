@@ -5,6 +5,7 @@
 #define CAORS_META_CAPABILITY_FACADE_H_
 
 #include "caors/meta/type.h"
+#include "caors/meta/value/any_ref_fwd.h"
 #include "caors/meta/value_ops.h"
 
 #include <cstddef>
@@ -14,7 +15,6 @@
 namespace caors::meta {
 
 class any;
-class any_ref;
 class argument;
 class owned_value;
 

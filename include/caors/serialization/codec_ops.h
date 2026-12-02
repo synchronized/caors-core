@@ -6,12 +6,12 @@
 
 #include "caors/base/export.h"
 #include "caors/error.h"
+#include "caors/meta/value/any_ref_fwd.h"
 #include "caors/meta/value/variant.h"
 #include "caors/result.h"
 
 namespace caors::meta {
 class any;
-class any_ref;
 } // namespace caors::meta
 
 namespace caors::serialization {

@@ -12,14 +12,15 @@ namespace caors::meta::detail {
 class method_access final {
 public:
   [[nodiscard]] static method make(const method_record* data,
-                                   std::shared_ptr<registry_layer_state> layer = {}) noexcept {
-    return method{data, std::move(layer)};
+                                   std::shared_ptr<registry_layer_state> layer = {},
+                                   meta::type owner = {}) noexcept {
+    return method{data, std::move(layer), std::move(owner)};
   }
 
-  [[nodiscard]] static method_set
-  make_set(const method_set_record* data,
-           std::shared_ptr<registry_layer_state> layer = {}) noexcept {
-    return method_set{data, std::move(layer)};
+  [[nodiscard]] static method_set make_set(const method_set_record* data,
+                                           std::shared_ptr<registry_layer_state> layer = {},
+                                           meta::type owner = {}) noexcept {
+    return method_set{data, std::move(layer), std::move(owner)};
   }
 };
 

@@ -71,7 +71,7 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
 
   auto readonly = caors::any_ref::from_const(values);
   CHECK(readonly.capability<cap::associative>());
-  CHECK_FALSE(readonly.capability<cap::associative, cap::access::read_write>());
+  static_assert(std::same_as<decltype(readonly), caors::const_any_ref>);
 
   auto copied = caors::any::from(values);
   auto copied_map = copied.ref().capability<cap::associative, cap::access::read_write>();

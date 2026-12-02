@@ -224,7 +224,7 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   auto view = std::move(direct).as_const();
   CHECK_FALSE(direct.valid());
   CHECK(view.readable());
-  CHECK_FALSE(view.try_borrow_const().mutable_data());
+  CHECK_FALSE(view.try_borrow_const().writable());
 }
 
 TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费宿主", "[meta]") {

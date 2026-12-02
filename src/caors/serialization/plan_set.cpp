@@ -619,7 +619,7 @@ result<core::value, plan_error> capture_node(const detail::plan_set_data& plans,
     meta::any owned;
     meta::any_ref child;
     if (field.binding.can_borrow()) {
-      child = field.binding.borrow(source);
+      child = meta::detail::any_ref_access::read_only(field.binding.borrow(source));
     } else {
       owned = field.binding.read(source, budget.scratch_resource);
       child = std::as_const(owned).ref();

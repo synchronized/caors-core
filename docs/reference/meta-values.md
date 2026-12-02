@@ -207,7 +207,9 @@ caors::meta::owned_value value =
 
 ## any_ref
 
-`any_ref` 不拥有对象，只保存对象地址、运行期类型信息和可写性。调用方必须保证被引用对象在 `any_ref` 使用期间仍然存活。
+`meta::make_any_ref(object)` 从原生左值创建借用。可写对象得到 `any_ref`，const 对象得到 `const_any_ref`；`make_any_ref(type, object)` 指定所属注册代。对象和注册代须活过借用。可写句柄用 `as_const()` 降低权限。精确访问使用 `try_cast<T>()`，只读句柄只返回 const 指针。
+
+拥有值通过左值 `any.borrow()` 或 `any.borrow_const()` 出借。属性绑定的 `bind(host)` 根据宿主权限返回 `value_ref` 或 `const_value_ref`，位置的 `try_borrow_const()` 总是返回 `const_any_ref`。成员方法及重载集的 `invoke_result_of(host, arguments)` 接受两种宿主，校验注册代并按声明的基类调整地址。旧 `any_ref::from(runtime_type, pointer)` 继续提供动态权限检查。
 
 常见来源：
 

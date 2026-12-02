@@ -30,7 +30,7 @@ namespace detail {
 struct value_path_access;
 struct location_ops {
   location_access (*access)(const void*);
-  any_ref (*borrow_const)(const void*);
+  const_any_ref (*borrow_const)(const void*);
   any_ref (*borrow_mutable)(const void*);
   bool (*aliases_owner)(const void*, const any&);
   result<any> (*read)(const void*, memory_resource*);
@@ -47,6 +47,17 @@ public:
   [[nodiscard]] static CAORS_API basic_value_ref direct(any_ref object);
   /** @brief 定位本地实例属性。宿主类型或注册代不匹配时返回空位置。 */
   [[nodiscard]] static CAORS_API basic_value_ref property(property_binding binding, any_ref host);
+
+  [[nodiscard]] static basic_value_ref direct(const_any_ref object)
+    requires(!Mutable)
+  {
+    return direct(detail::any_ref_access::read_only(object));
+  }
+  [[nodiscard]] static basic_value_ref property(property_binding binding, const_any_ref host)
+    requires(!Mutable)
+  {
+    return property(std::move(binding), detail::any_ref_access::read_only(host));
+  }
 
   /** @brief 按下标定位序列。每次操作重新查找，越界时暂不可用，原宿主须继续存活。 */
   [[nodiscard]] static CAORS_API basic_value_ref sequence_element(any_ref host, std::size_t index);
@@ -68,7 +79,7 @@ public:
     static constexpr auto ops = [] {
       detail::location_ops table{};
       table.access = [](const void* p) { return static_cast<const Model*>(p)->access(); };
-      table.borrow_const = [](const void* p) {
+      table.borrow_const = [](const void* p) -> const_any_ref {
         return static_cast<const Model*>(p)->borrow_const();
       };
       table.read = [](const void* p, memory_resource* r) {
@@ -124,13 +135,11 @@ public:
   }
 
   /** @brief 返回真实对象的只读借用。宿主销毁或位置变化后借用失效。 */
-  [[nodiscard]] any_ref try_borrow_const() const {
+  [[nodiscard]] const_any_ref try_borrow_const() const {
     if (!const_borrowable())
       return {};
     auto ref = ops_->borrow_const(storage_.data());
-    return type_.same_context_type(ref.get_type())
-               ? detail::any_ref_access::from_erased(type_, ref.data(), false)
-               : any_ref{};
+    return type_.same_context_type(ref.get_type()) ? ref : const_any_ref{};
   }
   [[nodiscard]] any_ref try_borrow() const
     requires Mutable
@@ -150,14 +159,13 @@ public:
     return value;
   }
   /** @brief 复制同代同类型的源对象。 */
-  [[nodiscard]] result<void> set(const any_ref& source) const
+  [[nodiscard]] result<void> set(const_any_ref source) const
     requires Mutable
   {
     auto a = access();
     if (!a.available || !a.copy_write || !type_.same_context_type(source.get_type()))
       return unexpected{error{registration_errc::invalid_field}};
-    return ops_->write_copy(storage_.data(),
-                            detail::any_ref_access::from_erased(type_, source.data(), false));
+    return ops_->write_copy(storage_.data(), detail::any_ref_access::read_only(source));
   }
   /** @brief 优先移动写入，成功后清空候选。进入原生操作后失败可改变候选值。 */
   [[nodiscard]] result<void> set(any&& source) const

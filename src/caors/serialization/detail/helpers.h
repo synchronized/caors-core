@@ -34,7 +34,7 @@ sequence_element_for_read(const meta::cap::sequence_view<meta::cap::access::read
                           const serialization::context& context) {
   auto location = view.at(index);
   if (location.const_borrowable())
-    return location.try_borrow_const();
+    return meta::detail::any_ref_access::read_only(location.try_borrow_const());
   auto value = location.read(context.effective_scratch_resource());
   if (!value)
     return {};

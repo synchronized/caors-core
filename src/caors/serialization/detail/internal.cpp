@@ -471,7 +471,8 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     serialization::context nested{};
     if (auto status = context.enter_nested_value(nested))
       return caors::unexpected{status};
-    return make_serialized_value(view->value().try_borrow_const(), nested);
+    return make_serialized_value(
+        meta::detail::any_ref_access::read_only(view->value().try_borrow_const()), nested);
   }
 
   const inline_wrapper indirect{host, context};
@@ -518,7 +519,8 @@ make_polymorphic_indirect_value(const inline_wrapper& indirect,
     serialization::context nested{};
     if (auto status = context.enter_nested_value(nested))
       return status;
-    return write_serialized_value(writer, view->value().try_borrow_const(), nested);
+    return write_serialized_value(
+        writer, meta::detail::any_ref_access::read_only(view->value().try_borrow_const()), nested);
   }
 
   const inline_wrapper indirect{host, context};

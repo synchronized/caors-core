@@ -67,7 +67,8 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   auto key = caors::any_ref::from(k);
   REQUIRE(map->insert(key, caors::any::from(70)));
   CHECK_FALSE(map->insert(key, caors::any::from(700)));
-  CHECK_FALSE(map->insert(caors::any::from(8.0F).ref(), caors::any::from(80)));
+  float wrong_key = 8.0F;
+  CHECK_FALSE(map->insert(caors::meta::make_any_ref(wrong_key), caors::any::from(80)));
   CHECK(map->size() == 1);
   const auto readonly = values.get_ref(caors::meta::view_const(std::as_const(instance)));
   CHECK_FALSE(facade.bind<cap::access::read_write>(readonly));
@@ -126,7 +127,8 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
   auto key = caors::any_ref::from(k);
   REQUIRE(set->insert(key));
   CHECK_FALSE(set->insert(key));
-  CHECK_FALSE(set->insert(caors::any::from(2.0F).ref()));
+  float wrong_key = 2.0F;
+  CHECK_FALSE(set->insert(caors::meta::make_any_ref(wrong_key)));
   CHECK(set->size() == 1);
   auto readonly = values.get_ref(caors::meta::view_const(std::as_const(instance)));
   CHECK_FALSE(facade.bind<cap::access::read_write>(readonly));

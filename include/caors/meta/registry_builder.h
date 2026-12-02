@@ -118,6 +118,22 @@ public:
       return {*this, index};
     }
 
+    /** @brief 登记一个可公开、无歧义转换的直接基类，用于成员查找和宿主地址调整。 */
+    template <typename Base>
+      requires(std::derived_from<T, Base> && !std::same_as<T, Base>)
+    type_registration& base() {
+      if (can_edit()) {
+        if (pending_.parent_id())
+          status_ = registration_errc::duplicate_component;
+        else {
+          const auto cast = detail::parent_cast_ops_for<T, Base>();
+          pending_.set_parent_id(cast.parent);
+          pending_.set_parent_cast(cast);
+        }
+      }
+      return *this;
+    }
+
     /** @brief 授权此类型作为独占 Base 句柄的可创建候选，无需先登记反射父类。 */
     template <typename Base>
       requires core::detail::owned_object_constructible<Base, T>

@@ -166,7 +166,8 @@ make_variant_value(const meta::cap::variant_view<meta::cap::access::read_only>& 
     return caors::unexpected{caors::error{errc::unsupported}};
   }
 
-  any_ref value = view.alternative(*active).try_borrow_const();
+  any_ref value =
+      meta::detail::any_ref_access::read_only(view.alternative(*active).try_borrow_const());
   if (!value.valid()) {
     return caors::unexpected{caors::error{errc::unsupported}};
   }

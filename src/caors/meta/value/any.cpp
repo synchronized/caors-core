@@ -170,9 +170,9 @@ const void* any::data() const noexcept { return valid() ? data_ : nullptr; }
 
 void* any::mutable_data() noexcept { return valid() ? data_ : nullptr; }
 
-any_ref any::ref() { return detail::any_ref_access::from_erased(get_type(), data_, true); }
+any_ref any::ref() & { return detail::any_ref_access::from_erased(get_type(), data_, true); }
 
-any_ref any::ref() const { return detail::any_ref_access::from_erased(get_type(), data_, false); }
+any_ref any::ref() const& { return detail::any_ref_access::from_erased(get_type(), data_, false); }
 
 std::size_t any::size() const noexcept { return layout_of(type_).size; }
 
