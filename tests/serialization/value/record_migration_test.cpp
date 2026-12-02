@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/plan_set.h"
 #include "caors/serialization/record_migration.h"
@@ -237,5 +238,115 @@ TEST_CASE("缺失的可选字段可独立映射路径，递归记录沿实际值
   REQUIRE(result.status == ser::path_mapping_status::remapped);
   CHECK(std::get<core::property_step>(result.path.back()).name == "new");
   CHECK_FALSE(core::read_path(*output, result.path));
+}
+struct team_save {
+  std::vector<stats> players;
+};
+
+TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[serialization][migration]") {
+  auto [source, target] = schema_pair();
+  ser::record_field_schema players{
+      "players", kind::sequence, true, {}, ser::sequence_element_schema{kind::record, stats_guid}};
+  source[0].fields = target[1].fields = {players};
+  auto build = [&] { return ser::record_migration::build(save_guid, source, target, upgrade); };
+  const auto step = build().value();
+  auto save_with = [](core::sequence_mode mode, std::span<const core::sequence_element> items) {
+    return core::value::record(save_guid,
+                               std::array{core::record_field{
+                                   "players", core::value::sequence(mode, items).value()}})
+        .value();
+  };
+  const auto positional = core::sequence_mode::positional;
+  auto score_path = path({"players"});
+  score_path.emplace_back(core::index_step{2});
+  auto element_path = score_path;
+  score_path.emplace_back(core::property_step{"legacy_score"});
+  const auto mapped = step.migrate_path(score_path);
+  REQUIRE(mapped.status == ser::path_mapping_status::remapped);
+  REQUIRE(mapped.path.size() == 3);
+  CHECK(std::get<core::index_step>(mapped.path[1]).index == 2);
+  CHECK(std::get<core::property_step>(mapped.path[2]).name == "score");
+
+  SECTION("一次迁移保留三个不同分数及其顺序") {
+    base::vector<core::sequence_element> items;
+    for (int score : {12, 48, 77}) {
+      auto player =
+          core::value::record(stats_guid,
+                              std::array{core::record_field{"legacy_score", core::value{score}}})
+              .value();
+      items.push_back({{}, player});
+    }
+    auto old = save_with(positional, items);
+    auto current = step.migrate(old, {.max_nodes = 8, .max_depth = 4});
+    REQUIRE(current);
+    CHECK(core::read_path(*current, mapped.path).value() == core::value{77});
+    CHECK(core::read_path(old, score_path).value() == core::value{77});
+    CHECK_FALSE(core::read_path(*current, score_path));
+
+    meta::registry_builder types;
+    REQUIRE_FALSE(types.type<stats>(stats_guid)
+                      .metadata(ser::record{ser::record_policy::all})
+                      .property<&stats::score>("score")
+                      .commit());
+    REQUIRE_FALSE(types.type<team_save>(save_guid)
+                      .metadata(ser::record{ser::record_policy::all})
+                      .property<&team_save::players>("players")
+                      .commit());
+    const auto registry = types.build().value();
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<team_save>(ser::plan_operation::restore_into));
+    const auto frozen = plans.build().value();
+    const auto type = registry.resolve<team_save>();
+    team_save game;
+    REQUIRE(frozen.find(type).value().restore_into(meta::make_any_ref(type, game), *current));
+    REQUIRE(game.players.size() == 3);
+    CHECK(game.players[0].score == 12);
+    CHECK(game.players[1].score == 48);
+    CHECK(game.players[2].score == 77);
+
+    for (auto limits : {ser::migration_limits{7, 4}, ser::migration_limits{8, 3}}) {
+      auto failure = step.migrate(old, limits);
+      REQUIRE_FALSE(failure);
+      CHECK(core::read_path(old, failure.error().path));
+    }
+    auto broken = core::replace_path(old, element_path, core::value{false}).value();
+    auto failure = step.migrate(broken);
+    REQUIRE_FALSE(failure);
+    CHECK(failure.error().cause == ser::errc::invalid_type);
+    CHECK(core::read_path(broken, failure.error().path).value() == core::value{false});
+  }
+  SECTION("空序列保留原节点，下标只在具体存档上检查") {
+    auto empty = save_with(positional, {});
+    CHECK(step.migrate(empty).value().as_record() == empty.as_record());
+    CHECK_FALSE(core::read_path(empty, mapped.path));
+    CHECK(step.migrate_path(element_path).status == ser::path_mapping_status::unchanged);
+    CHECK(step.migrate_path(path({"players", "legacy_score"})).status ==
+          ser::path_mapping_status::unresolved);
+    auto removed = element_path;
+    removed.emplace_back(core::property_step{"removed"});
+    CHECK(step.migrate_path(removed).status == ser::path_mapping_status::removed);
+    element_path[1] = core::identity_step{stats_guid};
+    CHECK(step.migrate_path(element_path).status == ser::path_mapping_status::unresolved);
+    CHECK_FALSE(step.migrate(save_with(core::sequence_mode::identified, {})));
+  }
+  SECTION("元素契约参与快照校验") {
+    target[1].fields[0].element = ser::sequence_element_schema{kind::int64};
+    CHECK_FALSE(build());
+    source[0].fields[0].element = ser::sequence_element_schema{kind::record};
+    CHECK_FALSE(build());
+    source[0].fields[0].element = ser::sequence_element_schema{
+        kind::record, guid::literal("79888a05-fa13-4bd3-a7bd-ca433b1409ac")};
+    CHECK(build().error().cause == ser::errc::missing_type);
+  }
+  SECTION("标量序列验证元素并复用原节点") {
+    source[0].fields[0].element = target[1].fields[0].element =
+        ser::sequence_element_schema{kind::int64};
+    const auto scalar = build().value();
+    auto old = save_with(positional, std::array{core::sequence_element{{}, core::value{5}}});
+    CHECK(scalar.migrate(old).value().as_record() == old.as_record());
+    CHECK(scalar.migrate_path(score_path).status == ser::path_mapping_status::unresolved);
+    CHECK_FALSE(scalar.migrate(
+        save_with(positional, std::array{core::sequence_element{{}, core::value{false}}})));
+  }
 }
 } // namespace

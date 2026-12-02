@@ -73,3 +73,7 @@ Windows x64，`windows-msvc-static-debug`。本机以 MSVC 编译并运行 Seria
 ## 2026-12-02 记录字段与持久化路径迁移
 
 Windows x64 的 `windows-msvc-static-debug` 构建通过，九个 Serialization 测试目标共 254 个用例、3266 条断言通过。自描述存档样本的根契约保持第 4 版，玩家统计从第 1 版升至第 2 版。旧值 77 从 `player.legacy_score` 迁至 `player.score`，持久化路径解析到同一值，当前游戏类型经冻结 Plan 恢复。样本还覆盖删除路径、缺失非必需字段、递归记录、名称冲突和预算失败。旧 DOM 的迁移回调由 Runtime 分派，原有 JSON、DOM 和 MessagePack 回归覆盖其行为。[离线迁移用例](../../tests/serialization/value/record_migration_test.cpp) · [当前契约](../reference/serialization.md#迁移存档字段和持久化路径)
+
+## 2026-12-02 玩家序列的字段和路径迁移
+
+在 Windows x64 上以 `windows-msvc-static-debug` 构建九个 Serialization 测试目标，运行对应可执行文件，共 255 个用例、3314 条断言通过。三名玩家的分数 12、48、77 按原顺序经当前 Plan 恢复，第三名玩家的持久化路径从 `players[2].legacy_score` 迁至 `players[2].score`。同一用例覆盖空序列、删除字段、错误元素的下标诊断、标量序列复用、深度及节点预算，并检查身份序列与位置契约冲突时的失败行为。[玩家序列用例](../../tests/serialization/value/record_migration_test.cpp)

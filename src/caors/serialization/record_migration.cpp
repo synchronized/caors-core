@@ -14,6 +14,7 @@ struct record_migration_data {
     core::value_kind kind;
     bool required;
     base::guid record_type;
+    std::optional<sequence_element_schema> element;
     bool operator==(const field_shape&) const = default;
   };
 
@@ -51,7 +52,7 @@ unexpected<migration_error> field_issue(error cause, base::guid type, std::strin
   return unexpected{migration_error{cause, type, {core::property_step{base::string{name}}}}};
 }
 
-bool supported(core::value_kind kind) {
+bool supported_leaf(core::value_kind kind) {
   using enum core::value_kind;
   switch (kind) {
   case null:
@@ -82,20 +83,32 @@ result<record_graph, migration_error> read_graph(std::span<const record_schema> 
     for (const auto& field : schema.fields) {
       if (field.name.empty() || !detail::is_valid_utf8(field.name))
         return field_issue(errc::invalid_field, schema.type, field.name);
-      if (!supported(field.kind))
+      if (field.kind != core::value_kind::sequence && !supported_leaf(field.kind))
         return field_issue(errc::unsupported, schema.type, field.name);
       if ((field.kind == core::value_kind::record) != static_cast<bool>(field.record_type))
         return field_issue(errc::invalid_type, schema.type, field.name);
+      if ((field.kind == core::value_kind::sequence) != field.element.has_value())
+        return field_issue(errc::invalid_type, schema.type, field.name);
+      if (field.element) {
+        if (!supported_leaf(field.element->kind))
+          return field_issue(errc::unsupported, schema.type, field.name);
+        if ((field.element->kind == core::value_kind::record) !=
+            static_cast<bool>(field.element->record_type))
+          return field_issue(errc::invalid_type, schema.type, field.name);
+      }
       if (!record->second.fields
-               .emplace(field.name, record_migration_data::field_shape{field.kind, field.required,
-                                                                       field.record_type})
+               .emplace(field.name,
+                        record_migration_data::field_shape{field.kind, field.required,
+                                                           field.record_type, field.element})
                .second)
         return field_issue(errc::duplicate_field, schema.type, field.name);
     }
   }
   for (const auto& [owner, record] : graph)
     for (const auto& [name, field] : record.fields)
-      if (field.record_type && !graph.contains(field.record_type))
+      if ((field.record_type && !graph.contains(field.record_type)) ||
+          (field.element && field.element->record_type &&
+           !graph.contains(field.element->record_type)))
         return field_issue(errc::missing_type, owner, name);
   return graph;
 }
@@ -148,6 +161,52 @@ result<void, migration_error> bind_revision(record_migration_data& data, const r
 using change = std::optional<core::value>;
 result<change, migration_error> migrate_record(const record_migration_data& data, base::guid owner,
                                                const core::value& input, std::size_t depth,
+                                               migration_limits& budget);
+
+result<change, migration_error> migrate_node(const record_migration_data& data, base::guid owner,
+                                             core::value_kind kind, base::guid record_type,
+                                             const sequence_element_schema* element,
+                                             const core::value& input, std::size_t depth,
+                                             migration_limits& budget) {
+  if (depth > budget.max_depth)
+    return issue(errc::recursion_limit, owner);
+  if (!budget.max_nodes)
+    return issue(std::make_error_code(std::errc::value_too_large), owner);
+  --budget.max_nodes;
+  if (input.kind() != kind)
+    return issue(errc::invalid_type, owner);
+  if (record_type)
+    return migrate_record(data, record_type, input, depth, budget);
+  if (!element)
+    return change{};
+  const auto& sequence = *input.as_sequence();
+  if (sequence.mode != core::sequence_mode::positional)
+    return issue(errc::invalid_type, owner);
+  std::optional<base::vector<core::sequence_element>> output;
+  for (auto it = sequence.elements.begin(); it != sequence.elements.end(); ++it) {
+    auto child = migrate_node(data, owner, element->kind, element->record_type, nullptr,
+                              it->content, depth + 1, budget);
+    if (!child) {
+      auto diagnostic = std::move(child).error();
+      const auto index = static_cast<std::size_t>(it - sequence.elements.begin());
+      diagnostic.path.insert(diagnostic.path.begin(), core::index_step{index});
+      return unexpected{std::move(diagnostic)};
+    }
+    if (!output && *child)
+      output.emplace(sequence.elements.begin(), it);
+    if (output)
+      output->push_back({{}, *child ? std::move(**child) : it->content});
+  }
+  if (!output)
+    return change{};
+  auto published = core::value::sequence(sequence.mode, *output);
+  if (!published)
+    return issue(published.error(), owner);
+  return change{std::move(*published)};
+}
+
+result<change, migration_error> migrate_record(const record_migration_data& data, base::guid owner,
+                                               const core::value& input, std::size_t depth,
                                                migration_limits& budget) {
   auto* record = input.as_record();
   if (!record || record->type != owner)
@@ -166,23 +225,15 @@ result<change, migration_error> migrate_record(const record_migration_data& data
       return field_issue(errc::invalid_field, owner, name);
     const auto& field = schema->second;
     ++schema;
-    if (depth >= budget.max_depth)
-      return field_issue(errc::recursion_limit, owner, name);
-    if (!budget.max_nodes)
-      return field_issue(std::make_error_code(std::errc::value_too_large), owner, name);
-    --budget.max_nodes;
-    if (field.kind != content.kind())
-      return field_issue(errc::invalid_type, owner, name);
-    change child;
-    if (field.record_type) {
-      auto migrated = migrate_record(data, field.record_type, content, depth + 1, budget);
-      if (!migrated) {
-        auto diagnostic = std::move(migrated).error();
-        diagnostic.path.insert(diagnostic.path.begin(), core::property_step{name});
-        return unexpected{std::move(diagnostic)};
-      }
-      child = std::move(*migrated);
+    auto migrated =
+        migrate_node(data, owner, field.kind, field.record_type,
+                     field.element ? &*field.element : nullptr, content, depth + 1, budget);
+    if (!migrated) {
+      auto diagnostic = std::move(migrated).error();
+      diagnostic.path.insert(diagnostic.path.begin(), core::property_step{name});
+      return unexpected{std::move(diagnostic)};
     }
+    auto& child = *migrated;
     const auto mapped = data.mapped_name(owner, name);
     if (!output && (mapped != name || child)) {
       output.emplace(record->fields.begin(), it);
@@ -235,12 +286,8 @@ result<core::value, migration_error> record_migration::migrate(const core::value
     return issue(errc::invalid_argument, {});
   if (limits.max_depth > 256)
     return issue(errc::invalid_argument, data_->root);
-  if (!limits.max_depth)
-    return issue(errc::recursion_limit, data_->root);
-  if (!limits.max_nodes)
-    return issue(std::make_error_code(std::errc::value_too_large), data_->root);
-  --limits.max_nodes;
-  auto changed = migrate_record(*data_, data_->root, source, 1, limits);
+  auto changed = migrate_node(*data_, data_->root, core::value_kind::record, data_->root, nullptr,
+                              source, 1, limits);
   if (!changed)
     return unexpected{std::move(changed).error()};
   return *changed ? std::move(**changed) : source;
@@ -252,7 +299,18 @@ path_migration_result record_migration::migrate_path(std::span<const core::value
     return {unresolved, {}};
   path_migration_result result{unchanged, {}};
   auto owner = data_->root;
+  const sequence_element_schema* element = nullptr;
   for (const auto& step : path) {
+    if (element) {
+      const auto* index = std::get_if<core::index_step>(&step);
+      if (!index)
+        return {unresolved, {}};
+      if (result.status != removed)
+        result.path.push_back(*index);
+      owner = element->record_type;
+      element = nullptr;
+      continue;
+    }
     const auto* property = std::get_if<core::property_step>(&step);
     if (!owner || !property)
       return {unresolved, {}};
@@ -269,6 +327,7 @@ path_migration_result record_migration::migrate_path(std::span<const core::value
       result.path.push_back(core::property_step{base::string{name}});
     }
     owner = field->second.record_type;
+    element = field->second.element ? &*field->second.element : nullptr;
   }
   return result;
 }

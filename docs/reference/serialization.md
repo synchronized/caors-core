@@ -46,13 +46,16 @@ auto mapped = step->migrate_path(override_path);
 | 旧路径 | 映射结果 |
 | --- | --- |
 | `player.legacy_score` | `remapped`，新路径为 `player.score` |
+| `players[2].legacy_score` | `remapped`，新路径为 `players[2].score` |
 | 根记录上的 `legacy_score` | `unchanged`，规则只作用于玩家统计的 GUID |
 | `player.removed` | `removed` |
 | 源契约里没有的字段 | `unresolved` |
 
 数据和路径共用同一份规则。即使本次存档缺少非必需字段，也可以按契约迁移指向它的路径。迁移检查源字段的种类、所属记录 GUID、必需字段和遍历预算，也检查将被删除的内容。目标可以新增非必需字段，缺失值由宿主或当前 Plan 按恢复语义处理。迁移失败保留原值，成功结果可交给当前 Plan 的 `restore_into` 或 `construct`。[存档与 Plan 恢复用例](../../tests/serialization/value/record_migration_test.cpp)
 
-当前离线契约覆盖标量、二进制和具名记录。独立历史契约由调用方显式提供。普通 JSON、MessagePack 的旧 `context` 入口继续支持作用于 `meta::variant` 的自定义回调。
+位置序列字段以 `kind = core::value_kind::sequence` 和 `element` 声明元素契约。元素可以是标量、二进制或具名记录；具名记录中的字段可以再声明序列。迁移保留元素顺序和下标。下标是否越界由 `core::read_path` 在具体存档上检查，只有元素本身的契约影响路径映射。身份序列和直接以序列为元素的字段暂未纳入离线迁移。
+
+独立历史契约由调用方显式提供。普通 JSON、MessagePack 的旧 `context` 入口继续支持作用于 `meta::variant` 的自定义回调。
 
 ## Plan 如何选择持久化策略
 

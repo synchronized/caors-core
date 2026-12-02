@@ -6,15 +6,25 @@
 #include "caors/core/value/path.h"
 #include "caors/serialization/error.h"
 
+#include <optional>
+
 namespace caors::serialization {
 
-/** @brief 离线记录的字段契约。record 字段用 record_type
- * 引用同一快照中的具名记录，其余字段为精确标量或二进制。 */
+/** @brief 位置序列的元素契约。元素可为标量、二进制或通过 GUID 引用的具名记录。 */
+struct sequence_element_schema {
+  core::value_kind kind;
+  base::guid record_type{};
+  bool operator==(const sequence_element_schema&) const = default;
+};
+
+/** @brief 离线字段契约。record 用 record_type 引用具名记录，sequence 用 element 描述位置序列元素。
+ */
 struct record_field_schema {
   base::string name;
   core::value_kind kind;
   bool required = false;
   base::guid record_type{};
+  std::optional<sequence_element_schema> element{};
 };
 
 /** @brief 一份具名记录的局部版本。字段的存在要求与值的种类分别描述。 */
@@ -80,7 +90,7 @@ public:
   [[nodiscard]] CAORS_API result<core::value, migration_error>
   migrate(const core::value& source, migration_limits limits = {}) const;
 
-  /** @brief 只根据契约重映射字段路径，可处理当前存档中缺失的非必需字段。 */
+  /** @brief 按契约重映射字段并保留位置下标。实际下标范围在读取具体存档时检查。 */
   [[nodiscard]] CAORS_API path_migration_result
   migrate_path(std::span<const core::value_step> path) const;
 
