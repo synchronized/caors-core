@@ -89,7 +89,17 @@ class value_output final : public logical::writer {
 public:
   value_output(execution_options& budget, std::size_t depth)
       : budget_(budget), depth_(depth), stack_(base::allocator<frame>{budget.scratch_resource}) {}
+  void start_root_session() {
+    if (!budget_.max_depth || budget_.max_depth > 256)
+      fail(budget_.max_depth ? errc::invalid_argument : errc::recursion_limit);
+    else if (!budget_.max_nodes)
+      fail(too_large());
+    else
+      --budget_.max_nodes;
+  }
   result<core::value, plan_error> finish(error status, bool nullable) {
+    if (std::exchange(finished_, true))
+      return unexpected{plan_error{errc::invalid_argument}};
     if (error_)
       return unexpected{plan_error{error_}};
     if (status)
@@ -181,7 +191,7 @@ private:
     return error_;
   }
   bool at(kind k) const {
-    return !error_ && !stack_.empty() && stack_.back().type == k &&
+    return !finished_ && !error_ && !stack_.empty() && stack_.back().type == k &&
            stack_.back().written < stack_.back().count;
   }
   bool child() {
@@ -197,6 +207,10 @@ private:
     return true;
   }
   bool start() {
+    if (finished_) {
+      fail(errc::invalid_argument);
+      return false;
+    }
     if (error_)
       return false;
     if (root_ || (!stack_.empty() && !stack_.back().expects_value())) {
@@ -228,7 +242,7 @@ private:
     return true;
   }
   error end(kind k) {
-    if (error_ || stack_.empty() || stack_.back().type != k ||
+    if (finished_ || error_ || stack_.empty() || stack_.back().type != k ||
         stack_.back().written != stack_.back().count)
       return fail(errc::invalid_argument);
     auto v = stack_.back().finish();
@@ -243,15 +257,25 @@ private:
   base::vector<frame> stack_;
   std::optional<core::value> root_;
   error error_{};
+  bool finished_ = false;
 };
 } // namespace
 
 result<core::value, plan_error>
 capture_codec(const meta::cap::capability_binding<cap::codec>& codec, const meta::any_ref& source,
               std::size_t depth, execution_options& options) {
+  auto limits = format_limits(options);
+  // 根已在调用方计入节点预算。
+  ++limits.max_nodes;
   value_output out{options, depth};
   auto status = codec.ops.write(out, source.data());
-  return out.finish(status, codec.data.nullable);
+  auto value = out.finish(status, codec.data.nullable);
+  if (value && codec.data.schema) {
+    auto checked = codec.data.schema->validate(*value, limits);
+    if (!checked)
+      return unexpected{plan_error{checked.error().cause}};
+  }
+  return value;
 }
 
 // 输入已经由 Core 验证结构唯一性。这里只检查执行预算，不调用原生 Codec。
@@ -306,3 +330,18 @@ result<void, plan_error> check_codec_input(const core::value& value, const execu
   return {};
 }
 } // namespace caors::serialization::detail
+
+namespace caors::serialization::logical {
+struct value_writer::implementation {
+  explicit implementation(execution_options options) : budget(options), output(budget, 1) {
+    output.start_root_session();
+  }
+  execution_options budget;
+  detail::value_output output;
+};
+value_writer::value_writer(execution_options options)
+    : data_(std::make_unique<implementation>(options)) {}
+value_writer::~value_writer() = default;
+writer& value_writer::events() noexcept { return data_->output; }
+result<core::value, plan_error> value_writer::finish() { return data_->output.finish({}, true); }
+} // namespace caors::serialization::logical

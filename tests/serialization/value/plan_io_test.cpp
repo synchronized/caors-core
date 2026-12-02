@@ -74,6 +74,12 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
     auto encoded = ser::to_messagepack(plan, host.as_const());
     REQUIRE(encoded);
     CHECK(std::ranges::equal(encoded->view(), bytes));
+    CHECK_FALSE(ser::to_messagepack(plan, host.as_const(), {.max_bytes = bytes.size() - 1}));
+    CHECK_FALSE(ser::read_messagepack_from(plan, host, bytes, {.max_bytes = bytes.size() - 1}));
+    CHECK_FALSE(ser::to_json(plan, host.as_const(), {.max_bytes = json->size() - 1}));
+    CHECK_FALSE(ser::read_json_from(plan, host, *json, {.max_bytes = json->size() - 1}));
+    CHECK(ser::read_json_from(plan, host, *json, {.max_bytes = json->size()}));
+    CHECK(plan.capture(host).value() == saved);
     auto old_dom = ser::parse_messagepack(bytes);
     REQUIRE(old_dom);
     CHECK(ser::encode_messagepack(*old_dom).value() == *encoded);

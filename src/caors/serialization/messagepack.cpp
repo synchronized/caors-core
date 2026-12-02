@@ -6,7 +6,9 @@
 
 #include "caors/base/string_name.h"
 #include "caors/memory/stack.h"
-#include "detail/utf8.h"
+#include "caors/serialization/value_messagepack.h"
+#include "detail/messagepack_output.h"
+#include "detail/plan_set_data.h"
 
 #include <bit>
 #include <cstddef>
@@ -27,93 +29,12 @@ error invalid_messagepack() noexcept { return {errc::invalid_argument}; }
 
 error unsupported_messagepack() noexcept { return {errc::unsupported}; }
 
-void append_byte(byte_buffer& output, std::uint8_t value) {
-  output.push_back(static_cast<std::byte>(value));
-}
-
-template <typename T> void append_big_endian(byte_buffer& output, T value) {
-  static_assert(std::is_unsigned_v<T>);
-  for (std::size_t shift = sizeof(T); shift != 0; --shift) {
-    append_byte(output, static_cast<std::uint8_t>(value >> ((shift - 1U) * 8U)));
-  }
-}
-
-void append_unsigned(byte_buffer& output, std::uint64_t value) {
-  if (value <= 0x7FU) {
-    append_byte(output, static_cast<std::uint8_t>(value));
-  } else if (value <= std::numeric_limits<std::uint8_t>::max()) {
-    append_byte(output, 0xCCU);
-    append_big_endian(output, static_cast<std::uint8_t>(value));
-  } else if (value <= std::numeric_limits<std::uint16_t>::max()) {
-    append_byte(output, 0xCDU);
-    append_big_endian(output, static_cast<std::uint16_t>(value));
-  } else if (value <= std::numeric_limits<std::uint32_t>::max()) {
-    append_byte(output, 0xCEU);
-    append_big_endian(output, static_cast<std::uint32_t>(value));
-  } else {
-    append_byte(output, 0xCFU);
-    append_big_endian(output, value);
-  }
-}
-
-void append_signed(byte_buffer& output, std::int64_t value) {
-  if (value >= 0) {
-    append_unsigned(output, static_cast<std::uint64_t>(value));
-  } else if (value >= -32) {
-    append_byte(output, static_cast<std::uint8_t>(value));
-  } else if (value >= std::numeric_limits<std::int8_t>::min()) {
-    append_byte(output, 0xD0U);
-    append_big_endian(output, static_cast<std::uint8_t>(value));
-  } else if (value >= std::numeric_limits<std::int16_t>::min()) {
-    append_byte(output, 0xD1U);
-    append_big_endian(output, static_cast<std::uint16_t>(value));
-  } else if (value >= std::numeric_limits<std::int32_t>::min()) {
-    append_byte(output, 0xD2U);
-    append_big_endian(output, static_cast<std::uint32_t>(value));
-  } else {
-    append_byte(output, 0xD3U);
-    append_big_endian(output, static_cast<std::uint64_t>(value));
-  }
-}
-
-error append_size(byte_buffer& output, std::size_t size, std::uint8_t fixed_marker,
-                  std::uint8_t marker16, std::uint8_t marker32) {
-  if (size <= 15U) {
-    append_byte(output, static_cast<std::uint8_t>(fixed_marker | size));
-  } else if (size <= std::numeric_limits<std::uint16_t>::max()) {
-    append_byte(output, marker16);
-    append_big_endian(output, static_cast<std::uint16_t>(size));
-  } else if (size <= std::numeric_limits<std::uint32_t>::max()) {
-    append_byte(output, marker32);
-    append_big_endian(output, static_cast<std::uint32_t>(size));
-  } else {
-    return invalid_messagepack();
-  }
-  return {};
-}
-
-error append_string(byte_buffer& output, std::string_view value) {
-  if (!detail::is_valid_utf8(value))
-    return invalid_messagepack();
-  if (value.size() <= 31U) {
-    append_byte(output, static_cast<std::uint8_t>(0xA0U | value.size()));
-  } else if (value.size() <= std::numeric_limits<std::uint8_t>::max()) {
-    append_byte(output, 0xD9U);
-    append_big_endian(output, static_cast<std::uint8_t>(value.size()));
-  } else if (value.size() <= std::numeric_limits<std::uint16_t>::max()) {
-    append_byte(output, 0xDAU);
-    append_big_endian(output, static_cast<std::uint16_t>(value.size()));
-  } else if (value.size() <= std::numeric_limits<std::uint32_t>::max()) {
-    append_byte(output, 0xDBU);
-    append_big_endian(output, static_cast<std::uint32_t>(value.size()));
-  } else {
-    return invalid_messagepack();
-  }
-
-  const auto* begin = reinterpret_cast<const std::byte*>(value.data());
-  output.append({begin, value.size()});
-  return {};
-}
+using detail::mp::append_big_endian;
+using detail::mp::append_byte;
+using detail::mp::append_signed;
+using detail::mp::append_size;
+using detail::mp::append_string;
+using detail::mp::append_unsigned;
 
 error append_value(byte_buffer& output, const variant& value) {
   switch (value.kind()) {
@@ -584,10 +505,23 @@ void messagepack_writer::reset() { implementation_->reset(); }
 result<byte_buffer, plan_error> to_messagepack(const plan& compiled, meta::const_any_ref root,
                                                execution_options options) {
   auto bytes = make_byte_buffer(options.result_resource);
+  const auto& format = detail::format_plan::for_root(compiled);
+  if (!format.direct_io) {
+    auto v = compiled.capture(meta::detail::any_ref_access::read_only(root), options);
+    if (!v)
+      return unexpected{std::move(v).error()};
+    auto packed = encode_value_messagepack(format.schema, *v, detail::format_limits(options));
+    if (!packed)
+      return unexpected{plan_error{packed.error()}};
+    bytes.append(packed->view());
+    return bytes;
+  }
   messagepack_writer output{bytes, options.scratch_resource};
   auto status = compiled.write(output, root, options);
   if (!status)
     return unexpected{std::move(status).error()};
+  if (bytes.size() > options.max_bytes)
+    return unexpected{plan_error{std::make_error_code(std::errc::value_too_large)}};
   return bytes;
 }
 

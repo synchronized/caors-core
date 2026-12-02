@@ -3,9 +3,9 @@
 
 # Serialization
 
-冻结注册代上的 `serialization::plan` 在原生对象和不可变 `core::value` 之间执行采集、构造、原地恢复或整值替换。`encode_value_json` 和 `decode_value_json` 读写这一逻辑值的自描述 JSON。[Plan 接口](../../include/caors/serialization/plan_set.h) · [Value JSON 接口](../../include/caors/serialization/value_json.h)
+游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/plan_io.h)
 
-普通配置可以用同一个冻结 Plan 读写 JSON 和 MessagePack。未传 Plan 的格式入口仍使用原有反射调度。`to_value` 和 `parse_messagepack` 返回 `meta::variant`。[格式入口](../../include/caors/serialization/operations.h) · [MessagePack 接口](../../include/caors/serialization/messagepack.h)
+未传 Plan 的旧格式入口沿用原有反射调度，`to_value` 和 `parse_messagepack` 返回 `meta::variant`。[旧格式入口](../../include/caors/serialization/operations.h)
 
 ## 用冻结 Plan 读写普通配置
 
@@ -17,21 +17,41 @@ if (!loaded) return loaded.error().cause;
 auto saved = caors::serialization::to_json(plan, host.as_const());
 ```
 
-记录写出稳定字段名，位置序列写成数组，枚举写登记名称，GUID 和身份引用写为字符串。可选字段缺失时原地恢复保留原值，显式 `null` 清空该字段。输入中的未知字段默认报错，可通过 `execution_options::ignore_unknown_fields` 跳过。普通 JSON writer 以可往返的十进制文本写出有限浮点数。64 位整数使用整数读写。
+记录写出稳定字段名，位置序列写成数组，枚举写登记名称，GUID 和身份引用写为字符串。可选字段缺失时原地恢复保留原值，显式 `null` 清空该字段。输入中的未知字段默认报错，可通过 `execution_options::ignore_unknown_fields` 跳过。普通 JSON writer 以可往返的十进制文本写出有限浮点数。64 位整数使用整数读写。`execution_options::max_bytes` 限制整份普通配置输入或输出的字节数，默认 64 MiB。
 
-`plan.write(writer, root)` 从宿主遍历字段和元素，JSON 后端直接生成文本。读取先将输入转换为 `core::value` 做结构和数值预检，再调用原地恢复。解析或预检失败保留宿主原值。原生 setter 的失败语义与 `restore_into` 相同。调用方提供的 reader 或 writer 在失败后可能已消耗部分输入或写出部分结果。
+记录、标量、枚举、GUID、可选值和位置序列可直接写到格式后端。遇到关联容器、身份序列、带标记的分支、独占对象或自定义 Codec 时，普通配置入口按该根冻结的契约编解码逻辑值。读取先完成解析和预检，再原地恢复。解析或预检失败保留宿主原值；原生 setter 失败可能保留之前成功的写入。[配置往返](../../tests/serialization/value/plan_io_test.cpp) · [独占对象往返](../../tests/serialization/value/owned_object_test.cpp)
 
-同一计划通过 `to_messagepack(plan, host.as_const())` 写出字节，通过 `read_messagepack_from(plan, host, bytes.view())` 读回。writer 按事件编码，在根值完整后发布字节。读取端顺序解码，只为计划接纳的字段建立用于恢复预检的逻辑值。未知字段即使选择跳过，其载荷仍须通过格式、深度和大小检查。
-
-普通配置入口支持记录、标量、枚举、GUID 引用、可选值、位置序列及其显式 representation。遇到 Codec、拥有对象、Variant、关联容器或有身份的序列时返回 `unsupported`。这些策略的逻辑值可以继续通过 `capture` 和自描述 Value JSON 保存。[配置往返用例](../../tests/serialization/value/plan_io_test.cpp)
+同一计划用 `to_messagepack(plan, host.as_const())` 写出字节，用 `read_messagepack_from(plan, host, bytes.view())` 读回。需要接收完整逻辑事件时可调用 `plan.write(logical_writer, host.as_const())`；`logical::value_writer` 的 `finish()` 在收到一个完整根后交付值。外部 writer 在失败前可能已经收到部分事件。
 
 公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
 
+## 离线契约与格式往返
+
+用 `plan.export_schema()` 取得所选策略的独立快照。快照持有名称和节点，可描述递归记录、枚举别名、定长及身份序列、带类型约束的映射键、可空值和封闭分支。用 `encode_schema` 将快照写成逻辑值，再用任一自描述格式保存；`decode_schema` 检查版本和节点引用后重建快照。节点下标仅在该文档中有效。Codec 可提供静态 `data_schema schema()` 声明载荷。省略时采用 opaque 节点，验证器报告 `contains_opaque`，其内部仅检查通用结构与预算。[契约接口](../../include/caors/serialization/data_schema.h)
+
+| 资产或工具输入 | 写出与读回 |
+| --- | --- |
+| 旧版普通 JSON 配置 | `encode_value_json(schema, value)`、`decode_value_json(schema, text)` |
+| 已知契约的 MessagePack 存档 | `encode_value_messagepack(schema, value)`、`decode_value_messagepack(schema, bytes)` |
+| 无 Schema 的逻辑值或契约快照 | 同名函数省略 schema 参数，读写带版本的自描述文档 |
+
+普通 JSON 的字符串键映射写作对象，其他键写作键值对数组。身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../tests/serialization/value/data_schema_test.cpp)
+
+自描述 MessagePack v1 的根为三项数组 `["caors.value", 1, node]`。GUID 使用类型号 1 的 fixext16，后随 16 个 GUID 字节。非负有符号整数写入 int64；无符号整数用无符号表示，浮点保留 f32/f64，二进制使用 bin。映射使用原生 map。复合节点的数组形式如下，空序列也带模式。[字节样本与往返用例](../../tests/serialization/messagepack/value_messagepack_test.cpp)
+
+| 节点 | MessagePack v1 数组 |
+| --- | --- |
+| 记录 | `[0, type_guid, fields]`，匿名记录使用 nil GUID |
+| 位置序列 | `[1, elements]` |
+| 身份序列 | `[2, [[element_guid, value], …]]` |
+| 全局分支 | `[3, type_guid, value]` |
+| 域内分支 | `[4, domain_guid, case_id, value]` |
+
 ## 迁移存档字段和持久化路径
 
-迁移需要源、目标两份契约，每份列出具名记录的 GUID、局部版本和字段。字段声明逻辑种类、是否必需，嵌套记录通过 GUID 引用同一份快照中的定义。一次 `record_migration::build` 编译一个具名记录从第 N 版到 N+1 版的改动。子记录可以单独升级，外层记录沿用原版本。编译结果拥有数据与路径转换需要的信息，可在旧类型和注册表均不可用时执行。[迁移接口](../../include/caors/serialization/record_migration.h)
+以完整历史快照和相邻修订调用 `record_migration::build(snapshots, revisions)`。每一步显式指定中间快照，由局部记录 GUID 和版本定位修改；外层记录可以沿用原版本。迁移校验源值和每一步的结果，编译后的链与注册表寿命独立。使用自定义回调时须保持其实现可用。[迁移接口](../../include/caors/serialization/record_migration.h)
 
-登记记录时可用 `serialization::record{.version = 2}` 指定局部版本。默认值 0 表示未版本化，普通采集和恢复仍可使用。冻结后，`plan.export_record_schemas()` 导出该根可达的记录，根在首项，共享或递归引用的记录只列一次。字段名、必需性、位置序列的元素类型取自已选策略；表达类型沿用其持久化形状。结果拥有自己的字段名和 GUID，释放计划集与注册代后仍可作为历史契约。
+只含版本化记录、标量和位置序列的旧调用方仍可使用 `export_record_schemas()` 和下例的双快照接口。完整快照使用 `export_schema()`，可保留未版本化记录的结构。
 
 例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `core::value`，`override_path` 是宿主持久化的字段路径。
 
@@ -57,9 +77,7 @@ auto mapped = step->migrate_path(override_path);
 
 数据和路径共用同一份规则。即使本次存档缺少非必需字段，也可以按契约迁移指向它的路径。迁移检查源字段的种类、所属记录 GUID、必需字段和遍历预算，也检查将被删除的内容。目标可以新增非必需字段，缺失值由宿主或当前 Plan 按恢复语义处理。迁移失败保留原值，成功结果可交给当前 Plan 的 `restore_into` 或 `construct`。[存档与 Plan 恢复用例](../../tests/serialization/value/record_migration_test.cpp)
 
-位置序列字段以 `kind = core::value_kind::sequence` 和 `element` 声明元素契约。元素可以是标量、二进制或具名记录；具名记录中的字段可以再声明序列。迁移保留元素顺序和下标。下标是否越界由 `core::read_path` 在具体存档上检查，只有元素本身的契约影响路径映射。身份序列和直接以序列为元素的字段暂未纳入离线迁移。
-
-宿主可保留旧版本导出的记录，也可以直接提供历史字段定义。导出遇到可空字段、枚举、定长序列等当前契约无法完整表示的策略时，返回 `unsupported` 及其字段路径。源或目标契约中的具名记录均需具有独立的正版本。普通 JSON、MessagePack 的旧 `context` 入口继续支持作用于 `meta::variant` 的自定义回调。
+路径可穿过固定或动态位置序列、身份序列、键值映射与带标记的分支。身份和键保留在路径中，元素是否存在由具体存档决定。声明式修订可改名、删除或给新字段插入默认值；自定义转换接管完整记录，内部路径由 `transform_path` 显式映射，缺少映射时返回 `unresolved`。[跨两次升级的路径用例](../../tests/serialization/value/data_schema_test.cpp)
 
 ## Plan 如何选择持久化策略
 

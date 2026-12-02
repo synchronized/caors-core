@@ -3,331 +3,433 @@
 
 #include "caors/serialization/record_migration.h"
 
-#include "detail/utf8.h"
-
-#include <optional>
+#include <algorithm>
 
 namespace caors::serialization {
 namespace detail {
-struct record_migration_data {
-  struct field_shape {
-    core::value_kind kind;
-    bool required;
-    base::guid record_type;
-    std::optional<sequence_element_schema> element;
-    bool operator==(const field_shape&) const = default;
-  };
-
-  struct record_shape {
-    std::uint32_t version;
-    base::map<base::string, field_shape, std::less<>> fields;
-  };
-
-  using record_graph = base::map<base::guid, record_shape>;
-  base::guid root;
-  base::guid revised;
-  record_graph source;
-  // 空目标名专指删除。合法字段名都非空。
+struct migration_step {
+  data_schema source;
+  data_schema target;
+  record_revision revision;
   base::map<base::string, base::string, std::less<>> edits;
-
-  std::string_view mapped_name(base::guid owner, std::string_view name) const {
-    if (owner == revised) {
-      auto found = edits.find(name);
-      if (found != edits.end())
-        return found->second;
+  std::string_view mapped(base::guid type, std::string_view name) const {
+    if (type == revision.type) {
+      const auto it = edits.find(name);
+      if (it != edits.end())
+        return it->second;
     }
     return name;
   }
 };
-} // namespace detail
-
+struct record_migration_data {
+  base::vector<migration_step> steps;
+};
+}
 namespace {
-using detail::record_migration_data;
-using record_graph = record_migration_data::record_graph;
-
-unexpected<migration_error> issue(error cause, base::guid type) {
-  return unexpected{migration_error{cause, type}};
+using core::value;
+using core::value_step;
+using detail::migration_step;
+using kind = core::value_kind;
+unexpected<migration_error> issue(error cause, base::guid owner = {}, std::string_view field = {}) {
+  migration_error e{cause, owner};
+  if (!field.empty())
+    e.path.push_back(core::property_step{base::string{field}});
+  return unexpected{std::move(e)};
 }
-unexpected<migration_error> field_issue(error cause, base::guid type, std::string_view name) {
-  return unexpected{migration_error{cause, type, {core::property_step{base::string{name}}}}};
+const schema_field* field_of(const schema_record& r, std::string_view name) {
+  auto it = std::ranges::lower_bound(r.fields, name, {}, &schema_field::name);
+  return it != r.fields.end() && it->name == name ? &*it : nullptr;
 }
-
-bool supported_leaf(core::value_kind kind) {
-  using enum core::value_kind;
-  switch (kind) {
-  case null:
-  case boolean:
-  case int64:
-  case uint64:
-  case float32:
-  case float64:
-  case guid:
-  case string:
-  case binary:
-  case record:
-    return true;
-  default:
-    return false;
+const schema_record* record_of(const data_schema& schema, base::guid id) {
+  for (const auto& n : schema.nodes())
+    if (auto* r = std::get_if<schema_record>(&n); r && r->type == id)
+      return r;
+  return nullptr;
+}
+const schema_case* branch_of(const schema_tagged& t, const core::value_tag& tag) {
+  auto it = std::ranges::find(t.cases, tag, &schema_case::tag);
+  return it == t.cases.end() ? nullptr : &*it;
+}
+result<void, migration_error> compile(migration_step& s) {
+  const auto& rev = s.revision;
+  auto* old = record_of(s.source, rev.type);
+  auto* next = record_of(s.target, rev.type);
+  if (!old || !next)
+    return issue(errc::missing_type, rev.type);
+  if (!rev.type || !rev.from_version || rev.to_version <= rev.from_version ||
+      rev.to_version - rev.from_version != 1 || old->version != rev.from_version ||
+      next->version != rev.to_version)
+    return issue(errc::invalid_argument, rev.type);
+  if ((rev.transform &&
+       (!rev.renames.empty() || !rev.removals.empty() || !rev.insertions.empty())) ||
+      (rev.transform_path && !rev.transform))
+    return issue(errc::invalid_argument, rev.type);
+  for (const auto& r : rev.renames) {
+    if (r.from == r.to || !field_of(*old, r.from) || !field_of(*next, r.to))
+      return issue(errc::invalid_field, rev.type, r.from);
+    if (!s.edits.emplace(r.from, r.to).second)
+      return issue(errc::duplicate_field, rev.type, r.from);
   }
-}
+  for (const auto& name : rev.removals) {
+    if (!field_of(*old, name))
+      return issue(errc::invalid_field, rev.type, name);
+    if (!s.edits.try_emplace(name).second)
+      return issue(errc::duplicate_field, rev.type, name);
+  }
+  base::set<std::string_view> inserted;
+  for (const auto& f : rev.insertions) {
+    const auto* dest = field_of(*next, f.name);
+    if (!dest || field_of(*old, f.name))
+      return issue(errc::invalid_field, rev.type, f.name);
+    if (!inserted.insert(f.name).second)
+      return issue(errc::duplicate_field, rev.type, f.name);
+    const value_format_limits bounds{.max_nodes = SIZE_MAX,
+                                     .max_depth = 256,
+                                     .max_container_items = SIZE_MAX,
+                                     .max_string_bytes = SIZE_MAX,
+                                     .max_binary_bytes = SIZE_MAX};
+    if (!s.target.sub_schema(dest->child).value().validate(f.content, bounds))
+      return issue(errc::invalid_type, rev.type, f.name);
+  }
 
-result<record_graph, migration_error> read_graph(std::span<const record_schema> schemas) {
-  record_graph graph;
-  for (const auto& schema : schemas) {
-    if (!schema.type || !schema.version)
-      return issue(errc::invalid_argument, schema.type);
-    auto [record, added] =
-        graph.try_emplace(schema.type, record_migration_data::record_shape{schema.version, {}});
-    if (!added)
-      return issue(errc::already_exists, schema.type);
-    for (const auto& field : schema.fields) {
-      if (field.name.empty() || !detail::is_valid_utf8(field.name))
-        return field_issue(errc::invalid_field, schema.type, field.name);
-      if (field.kind != core::value_kind::sequence && !supported_leaf(field.kind))
-        return field_issue(errc::unsupported, schema.type, field.name);
-      if ((field.kind == core::value_kind::record) != static_cast<bool>(field.record_type))
-        return field_issue(errc::invalid_type, schema.type, field.name);
-      if ((field.kind == core::value_kind::sequence) != field.element.has_value())
-        return field_issue(errc::invalid_type, schema.type, field.name);
-      if (field.element) {
-        if (!supported_leaf(field.element->kind))
-          return field_issue(errc::unsupported, schema.type, field.name);
-        if ((field.element->kind == core::value_kind::record) !=
-            static_cast<bool>(field.element->record_type))
-          return field_issue(errc::invalid_type, schema.type, field.name);
-      }
-      if (!record->second.fields
-               .emplace(field.name,
-                        record_migration_data::field_shape{field.kind, field.required,
-                                                           field.record_type, field.element})
-               .second)
-        return field_issue(errc::duplicate_field, schema.type, field.name);
+  // 成对比较图节点。先登记再检查子边，共享子图和递归记录都只检查一次。
+  using edge = std::pair<std::size_t, std::size_t>;
+  base::set<edge> visited;
+  base::vector<edge> edges;
+  auto link = [&](std::size_t a, std::size_t b) {
+    if (visited.emplace(a, b).second)
+      edges.emplace_back(a, b);
+  };
+  link(s.source.root(), s.target.root());
+  base::map<base::guid, std::size_t> target_records;
+  for (std::size_t i = 0; i < s.target.nodes().size(); ++i)
+    if (auto* r = std::get_if<schema_record>(&s.target.nodes()[i]); r && r->type)
+      target_records.emplace(r->type, i);
+  for (std::size_t i = 0; i < s.source.nodes().size(); ++i) {
+    if (const auto* r = std::get_if<schema_record>(&s.source.nodes()[i]); r && r->type) {
+      auto it = target_records.find(r->type);
+      if (it != target_records.end())
+        link(i, it->second);
     }
   }
-  for (const auto& [owner, record] : graph)
-    for (const auto& [name, field] : record.fields)
-      if ((field.record_type && !graph.contains(field.record_type)) ||
-          (field.element && field.element->record_type &&
-           !graph.contains(field.element->record_type)))
-        return field_issue(errc::missing_type, owner, name);
-  return graph;
-}
-
-result<void, migration_error> bind_revision(record_migration_data& data, const record_graph& target,
-                                            const record_revision& revision) {
-  auto old = data.source.find(revision.type);
-  auto next = target.find(revision.type);
-  if (old == data.source.end() || next == target.end())
-    return issue(errc::missing_type, revision.type);
-  if (old->second.version != revision.from_version || next->second.version != revision.to_version ||
-      revision.to_version <= revision.from_version ||
-      revision.to_version - revision.from_version != 1)
-    return issue(errc::invalid_argument, revision.type);
-
-  for (const auto& rename : revision.renames) {
-    if (!old->second.fields.contains(rename.from) || rename.from == rename.to ||
-        !next->second.fields.contains(rename.to))
-      return field_issue(errc::invalid_field, revision.type, rename.from);
-    if (!data.edits.emplace(rename.from, rename.to).second)
-      return field_issue(errc::duplicate_field, revision.type, rename.from);
+  for (std::size_t i = 0; i < edges.size(); ++i) {
+    const auto [a, b] = edges[i];
+    const auto& left = s.source.nodes()[a];
+    const auto& right = s.target.nodes()[b];
+    if (left.index() != right.index())
+      return issue(errc::invalid_type, rev.type);
+    if (auto* r = std::get_if<schema_record>(&left)) {
+      const auto& dest = std::get<schema_record>(right);
+      bool revised = r->type == rev.type;
+      if (r->type != dest.type || (!revised && r->version != dest.version))
+        return issue(errc::invalid_type, r->type);
+      if (revised && rev.transform)
+        continue;
+      base::set<std::string_view> names;
+      for (const auto& f : r->fields) {
+        auto mapped = s.mapped(r->type, f.name);
+        if (mapped.empty())
+          continue;
+        auto* target = field_of(dest, mapped);
+        if (!target)
+          return issue(errc::invalid_field, r->type, f.name);
+        if (target->required != f.required)
+          return issue(errc::invalid_type, r->type, f.name);
+        if (!names.insert(mapped).second || (revised && inserted.contains(mapped)))
+          return issue(errc::duplicate_field, r->type, mapped);
+        link(f.child, target->child);
+      }
+      for (const auto& f : dest.fields)
+        if (!names.contains(f.name) &&
+            (!revised || field_of(*r, f.name) || (f.required && !inserted.contains(f.name))))
+          return issue(errc::invalid_field, r->type, f.name);
+    } else if (auto* seq = std::get_if<schema_sequence>(&left)) {
+      const auto& d = std::get<schema_sequence>(right);
+      if (seq->mode != d.mode || seq->extent != d.extent)
+        return issue(errc::invalid_type, rev.type);
+      link(seq->element, d.element);
+    } else if (auto* m = std::get_if<schema_map>(&left)) {
+      const auto& d = std::get<schema_map>(right);
+      link(m->key, d.key);
+      link(m->mapped, d.mapped);
+    } else if (auto* o = std::get_if<schema_optional>(&left))
+      link(o->element, std::get<schema_optional>(right).element);
+    else if (auto* t = std::get_if<schema_tagged>(&left)) {
+      const auto& d = std::get<schema_tagged>(right);
+      if (t->cases.size() != d.cases.size())
+        return issue(errc::invalid_type, rev.type);
+      for (const auto& c : t->cases) {
+        auto* target = branch_of(d, c.tag);
+        if (!target)
+          return issue(errc::invalid_type, rev.type);
+        link(c.child, target->child);
+      }
+    } else if (auto* e = std::get_if<schema_enum>(&left)) {
+      const auto& d = std::get<schema_enum>(right);
+      if (e->names != d.names || e->aliases != d.aliases)
+        return issue(errc::invalid_type, rev.type);
+    } else if (auto* k = std::get_if<kind>(&left)) {
+      if (*k != std::get<kind>(right))
+        return issue(errc::invalid_type, rev.type);
+    } else if (std::get<schema_opaque>(left).nullable != std::get<schema_opaque>(right).nullable)
+      return issue(errc::invalid_type, rev.type);
   }
-  for (const auto& name : revision.removals) {
-    if (!old->second.fields.contains(name))
-      return field_issue(errc::invalid_field, revision.type, name);
-    if (!data.edits.try_emplace(name).second)
-      return field_issue(errc::duplicate_field, revision.type, name);
-  }
-  base::set<std::string_view> retained;
-  for (const auto& [name, shape] : old->second.fields) {
-    const auto mapped = data.mapped_name(revision.type, name);
-    if (mapped.empty())
-      continue;
-    auto field = next->second.fields.find(mapped);
-    if (field == next->second.fields.end())
-      return field_issue(errc::invalid_field, revision.type, name);
-    if (field->second != shape)
-      return field_issue(errc::invalid_type, revision.type, name);
-    if (!retained.insert(mapped).second)
-      return field_issue(errc::duplicate_field, revision.type, mapped);
-  }
-  for (const auto& [name, shape] : next->second.fields)
-    if (!retained.contains(name) && (shape.required || old->second.fields.contains(name)))
-      return field_issue(errc::invalid_field, revision.type, name);
   return {};
 }
 
-// 目标字段的类型、必需性、名称唯一性已在 build 时逐项证明。运行时只遍历一次源树，
-// 同时检查被删除字段的旧契约；首个改动之前复用原记录及其子节点。
-using change = std::optional<core::value>;
-result<change, migration_error> migrate_record(const record_migration_data& data, base::guid owner,
-                                               const core::value& input, std::size_t depth,
-                                               migration_limits& budget);
-
-result<change, migration_error> migrate_node(const record_migration_data& data, base::guid owner,
-                                             core::value_kind kind, base::guid record_type,
-                                             const sequence_element_schema* element,
-                                             const core::value& input, std::size_t depth,
-                                             migration_limits& budget) {
-  if (depth > budget.max_depth)
-    return issue(errc::recursion_limit, owner);
-  if (!budget.max_nodes)
-    return issue(std::make_error_code(std::errc::value_too_large), owner);
-  --budget.max_nodes;
-  if (input.kind() != kind)
-    return issue(errc::invalid_type, owner);
-  if (record_type)
-    return migrate_record(data, record_type, input, depth, budget);
-  if (!element)
-    return change{};
-  const auto& sequence = *input.as_sequence();
-  if (sequence.mode != core::sequence_mode::positional)
-    return issue(errc::invalid_type, owner);
-  std::optional<base::vector<core::sequence_element>> output;
-  for (auto it = sequence.elements.begin(); it != sequence.elements.end(); ++it) {
-    auto child = migrate_node(data, owner, element->kind, element->record_type, nullptr,
-                              it->content, depth + 1, budget);
-    if (!child) {
-      auto diagnostic = std::move(child).error();
-      const auto index = static_cast<std::size_t>(it - sequence.elements.begin());
-      diagnostic.path.insert(diagnostic.path.begin(), core::index_step{index});
-      return unexpected{std::move(diagnostic)};
-    }
-    if (!output && *child)
-      output.emplace(sequence.elements.begin(), it);
-    if (output)
-      output->push_back({{}, *child ? std::move(**child) : it->content});
+const schema_node& nonnull(const data_schema& s, std::size_t i) {
+  const auto& n = s.nodes()[i];
+  if (auto* opt = std::get_if<schema_optional>(&n))
+    return s.nodes()[opt->element];
+  return n;
+}
+std::optional<std::size_t> descend(const data_schema& s, std::size_t i, const value_step& step) {
+  const auto& n = nonnull(s, i);
+  if (auto* r = std::get_if<schema_record>(&n)) {
+    if (auto* p = std::get_if<core::property_step>(&step))
+      if (auto* f = field_of(*r, p->name))
+        return f->child;
+  } else if (auto* seq = std::get_if<schema_sequence>(&n)) {
+    if (seq->mode == core::sequence_mode::identified) {
+      if (auto* p = std::get_if<core::identity_step>(&step); p && p->identity)
+        return seq->element;
+    } else if (auto* p = std::get_if<core::index_step>(&step);
+               p && (!seq->extent || p->index < *seq->extent))
+      return seq->element;
+  } else if (auto* m = std::get_if<schema_map>(&n)) {
+    if (auto* p = std::get_if<core::key_step>(&step);
+        p && s.sub_schema(m->key).value().validate(p->key))
+      return m->mapped;
+  } else if (auto* t = std::get_if<schema_tagged>(&n)) {
+    if (auto* p = std::get_if<core::tagged_step>(&step))
+      if (auto* branch = branch_of(*t, p->tag))
+        return branch->child;
   }
-  if (!output)
-    return change{};
-  auto published = core::value::sequence(sequence.mode, *output);
-  if (!published)
-    return issue(published.error(), owner);
-  return change{std::move(*published)};
+  return {};
+}
+bool valid_path(const data_schema& s, std::size_t index, std::span<const value_step> path) {
+  for (const auto& step : path) {
+    auto child = descend(s, index, step);
+    if (!child)
+      return false;
+    index = *child;
+  }
+  return true;
+}
+migration_error diagnostic(const data_schema& s, schema_error e) {
+  auto i = s.root();
+  base::guid owner{};
+  for (const auto& step : e.path) {
+    if (auto* r = std::get_if<schema_record>(&nonnull(s, i)))
+      owner = r->type;
+    auto child = descend(s, i, step);
+    if (!child)
+      break;
+    i = *child;
+  }
+  if (auto* r = std::get_if<schema_record>(&nonnull(s, i)))
+    owner = r->type;
+  return {e.cause, owner, std::move(e.path)};
+}
+path_migration_result remap(const migration_step& s, std::span<const value_step> path) {
+  using enum path_mapping_status;
+  if (!valid_path(s.source, s.source.root(), path))
+    return {unresolved, {}};
+  path_migration_result result{unchanged, {}};
+  auto index = s.source.root();
+  for (std::size_t i = 0; i < path.size(); ++i) {
+    const auto& step = path[i];
+    if (auto* r = std::get_if<schema_record>(&nonnull(s.source, index));
+        r && r->type == s.revision.type) {
+      if (s.revision.transform) {
+        if (!s.revision.transform_path)
+          return {unresolved, {}};
+        auto tail = s.revision.transform_path(path.subspan(i));
+        if (tail.status == removed || tail.status == unresolved)
+          return {tail.status, {}};
+        result.path.insert(result.path.end(), tail.path.begin(), tail.path.end());
+        if (!valid_path(s.target, s.target.root(), result.path))
+          return {unresolved, {}};
+        if (tail.status == remapped)
+          result.status = remapped;
+        return result;
+      }
+      const auto& name = std::get<core::property_step>(step).name;
+      auto mapped = s.mapped(r->type, name);
+      if (mapped.empty())
+        return {removed, {}};
+      if (mapped != name)
+        result.status = remapped;
+      result.path.emplace_back(core::property_step{base::string{mapped}});
+    } else
+      result.path.push_back(step);
+    index = *descend(s.source, index, step);
+  }
+  return result;
 }
 
-result<change, migration_error> migrate_record(const record_migration_data& data, base::guid owner,
-                                               const core::value& input, std::size_t depth,
-                                               migration_limits& budget) {
-  auto* record = input.as_record();
-  if (!record || record->type != owner)
-    return issue(errc::invalid_type, owner);
-  const auto& fields = data.source.at(owner).fields;
-  auto schema = fields.begin();
-  std::optional<base::vector<core::record_field>> output;
-  for (auto it = record->fields.begin(); it != record->fields.end(); ++it) {
-    const auto& [name, content] = *it;
-    while (schema != fields.end() && schema->first < name) {
-      if (schema->second.required)
-        return field_issue(errc::not_found, owner, schema->first);
-      ++schema;
+using change = std::optional<value>;
+using changed_result = result<change, migration_error>;
+changed_result prefix(migration_error e, value_step step) {
+  e.path.insert(e.path.begin(), std::move(step));
+  return unexpected{std::move(e)};
+}
+changed_result published(result<value> result, base::guid owner = {}) {
+  if (!result)
+    return issue(result.error(), owner);
+  return change{std::move(*result)};
+}
+changed_result rewrite(const migration_step& s, std::size_t i, const value& v);
+
+template <typename Entry, typename Step, typename Publish>
+changed_result rewrite_entries(const migration_step& s, std::size_t child,
+                               const base::vector<Entry>& entries, Step step, Publish publish) {
+  std::optional<base::vector<Entry>> output;
+  for (auto it = entries.begin(); it != entries.end(); ++it) {
+    auto edit = rewrite(s, child, it->content);
+    if (!edit)
+      return prefix(std::move(edit).error(),
+                    step(*it, static_cast<std::size_t>(it - entries.begin())));
+    if (*edit && !output)
+      output.emplace(entries.begin(), it);
+    if (output) {
+      output->push_back(*it);
+      if (*edit)
+        output->back().content = std::move(**edit);
     }
-    if (schema == fields.end() || schema->first != name)
-      return field_issue(errc::invalid_field, owner, name);
-    const auto& field = schema->second;
-    ++schema;
-    auto migrated =
-        migrate_node(data, owner, field.kind, field.record_type,
-                     field.element ? &*field.element : nullptr, content, depth + 1, budget);
-    if (!migrated) {
-      auto diagnostic = std::move(migrated).error();
-      diagnostic.path.insert(diagnostic.path.begin(), core::property_step{name});
-      return unexpected{std::move(diagnostic)};
-    }
-    auto& child = *migrated;
-    const auto mapped = data.mapped_name(owner, name);
-    if (!output && (mapped != name || child)) {
-      output.emplace(record->fields.begin(), it);
-    }
-    if (output && !mapped.empty())
-      output->push_back({base::string{mapped}, child ? std::move(*child) : content});
   }
-  for (; schema != fields.end(); ++schema)
-    if (schema->second.required)
-      return field_issue(errc::not_found, owner, schema->first);
-  if (!output)
+  return output ? published(publish(*output)) : changed_result{change{}};
+}
+
+changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
+  const auto& n = nonnull(s.source, i);
+  if (v.kind() == kind::null)
     return change{};
-  auto published = core::value::record(owner, *output);
-  if (!published)
-    return issue(published.error(), owner);
-  return change{std::move(*published)};
+  if (auto* r = std::get_if<schema_record>(&n)) {
+    const bool revised = r->type == s.revision.type;
+    if (revised && s.revision.transform)
+      return published(s.revision.transform(v), r->type);
+    const auto& fields = v.as_record()->fields;
+    std::optional<base::vector<core::record_field>> output;
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+      auto name = s.mapped(r->type, it->name);
+      if (name.empty()) {
+        if (!output)
+          output.emplace(fields.begin(), it);
+        continue;
+      }
+      auto edit = rewrite(s, field_of(*r, it->name)->child, it->content);
+      if (!edit)
+        return prefix(std::move(edit).error(), core::property_step{it->name});
+      if (!output && (name != it->name || *edit))
+        output.emplace(fields.begin(), it);
+      if (output)
+        output->push_back({base::string{name}, *edit ? std::move(**edit) : it->content});
+    }
+    if (revised && !s.revision.insertions.empty()) {
+      if (!output)
+        output = fields;
+      output->insert(output->end(), s.revision.insertions.begin(), s.revision.insertions.end());
+    }
+    if (output)
+      return published(value::record(r->type, *output), r->type);
+  } else if (auto* seq = std::get_if<schema_sequence>(&n)) {
+    return rewrite_entries(
+        s, seq->element, v.as_sequence()->elements,
+        [](const core::sequence_element& e, std::size_t index) -> value_step {
+          if (e.identity)
+            return core::identity_step{e.identity};
+          return core::index_step{index};
+        },
+        [&](const auto& entries) { return value::sequence(seq->mode, entries); });
+  } else if (auto* m = std::get_if<schema_map>(&n)) {
+    return rewrite_entries(
+        s, m->mapped, v.as_map()->entries,
+        [](const core::map_entry& e, std::size_t) { return core::key_step{e.key}; },
+        [](const auto& entries) { return value::map(entries); });
+  } else if (auto* t = std::get_if<schema_tagged>(&n)) {
+    const auto& tag = *v.as_tagged();
+    auto edit = rewrite(s, branch_of(*t, tag.tag)->child, tag.content);
+    if (!edit)
+      return prefix(std::move(edit).error(), core::tagged_step{tag.tag});
+    if (*edit)
+      return published(value::tagged(tag.tag, std::move(**edit)));
+  }
+  return change{};
 }
 } // namespace
-
+result<record_migration, migration_error>
+record_migration::build(std::span<const data_schema> snapshots,
+                        std::span<const record_revision> revisions) {
+  if (snapshots.size() < 2 || revisions.size() != snapshots.size() - 1)
+    return issue(errc::invalid_argument);
+  auto data = std::make_shared<detail::record_migration_data>();
+  for (std::size_t i = 0; i < revisions.size(); ++i) {
+    auto& step =
+        data->steps.emplace_back(migration_step{snapshots[i], snapshots[i + 1], revisions[i], {}});
+    if (auto checked = compile(step); !checked)
+      return unexpected{std::move(checked).error()};
+  }
+  return record_migration{std::move(data)};
+}
 result<record_migration, migration_error>
 record_migration::build(base::guid root, std::span<const record_schema> source,
                         std::span<const record_schema> target, const record_revision& revision) {
-  auto before = read_graph(source);
-  if (!before)
-    return unexpected{std::move(before).error()};
-  auto after = read_graph(target);
-  if (!after)
-    return unexpected{std::move(after).error()};
-  if (!before->contains(root) || !after->contains(root))
-    return issue(errc::missing_type, root);
-  for (const auto& [owner, shape] : *before) {
-    if (owner == revision.type)
-      continue;
-    auto next = after->find(owner);
-    if (next != after->end() &&
-        (next->second.version != shape.version || next->second.fields != shape.fields))
-      return issue(errc::invalid_type, owner);
-  }
-  auto data = std::make_shared<record_migration_data>(
-      record_migration_data{root, revision.type, std::move(*before), {}});
-  auto status = bind_revision(*data, *after, revision);
-  if (!status)
-    return unexpected{std::move(status).error()};
-  return record_migration{std::move(data)};
+  const auto graph =
+      [&](std::span<const record_schema> records) -> result<data_schema, migration_error> {
+    auto s = data_schema::from_records(root, records);
+    if (!s) {
+      auto e = std::move(s).error();
+      return unexpected{migration_error{
+          e.cause, e.node < records.size() ? records[e.node].type : root, std::move(e.path)}};
+    }
+    return std::move(*s);
+  };
+  auto old = graph(source);
+  if (!old)
+    return unexpected{std::move(old).error()};
+  auto current = graph(target);
+  if (!current)
+    return unexpected{std::move(current).error()};
+  const std::array snapshots{std::move(*old), std::move(*current)};
+  return build(snapshots, std::span{&revision, 1});
 }
-
-result<core::value, migration_error> record_migration::migrate(const core::value& source,
-                                                               migration_limits limits) const {
+result<value, migration_error> record_migration::migrate(const value& source,
+                                                         migration_limits limits) const {
   if (!data_)
-    return issue(errc::invalid_argument, {});
-  if (limits.max_depth > 256)
-    return issue(errc::invalid_argument, data_->root);
-  auto changed = migrate_node(*data_, data_->root, core::value_kind::record, data_->root, nullptr,
-                              source, 1, limits);
-  if (!changed)
-    return unexpected{std::move(changed).error()};
-  return *changed ? std::move(**changed) : source;
+    return issue(errc::invalid_argument);
+  value_format_limits budget{.max_nodes = limits.max_nodes,
+                             .max_depth = limits.max_depth,
+                             .max_container_items = SIZE_MAX,
+                             .max_string_bytes = SIZE_MAX,
+                             .max_binary_bytes = SIZE_MAX};
+  const auto& first = data_->steps.front().source;
+  if (auto checked = first.validate(source, budget); !checked)
+    return unexpected{diagnostic(first, std::move(checked).error())};
+  value current = source;
+  for (const auto& step : data_->steps) {
+    auto changed = rewrite(step, step.source.root(), current);
+    if (!changed)
+      return unexpected{std::move(changed).error()};
+    if (*changed)
+      current = std::move(**changed);
+    if (auto checked = step.target.validate(current, budget); !checked)
+      return unexpected{diagnostic(step.target, std::move(checked).error())};
+  }
+  return current;
 }
-
-path_migration_result record_migration::migrate_path(std::span<const core::value_step> path) const {
+path_migration_result record_migration::migrate_path(std::span<const value_step> path) const {
   using enum path_mapping_status;
   if (!data_)
     return {unresolved, {}};
-  path_migration_result result{unchanged, {}};
-  auto owner = data_->root;
-  const sequence_element_schema* element = nullptr;
-  for (const auto& step : path) {
-    if (element) {
-      const auto* index = std::get_if<core::index_step>(&step);
-      if (!index)
-        return {unresolved, {}};
-      if (result.status != removed)
-        result.path.push_back(*index);
-      owner = element->record_type;
-      element = nullptr;
-      continue;
-    }
-    const auto* property = std::get_if<core::property_step>(&step);
-    if (!owner || !property)
-      return {unresolved, {}};
-    const auto& fields = data_->source.at(owner).fields;
-    auto field = fields.find(property->name);
-    if (field == fields.end())
-      return {unresolved, {}};
-    const auto name = data_->mapped_name(owner, property->name);
-    if (name.empty()) {
-      result = {removed, {}};
-    } else if (result.status != removed) {
-      if (name != property->name)
-        result.status = remapped;
-      result.path.push_back(core::property_step{base::string{name}});
-    }
-    owner = field->second.record_type;
-    element = field->second.element ? &*field->second.element : nullptr;
+  path_migration_result result{unchanged, {path.begin(), path.end()}};
+  for (const auto& step : data_->steps) {
+    auto next = remap(step, result.path);
+    if (next.status == removed || next.status == unresolved)
+      return next;
+    if (next.status == remapped)
+      result.status = remapped;
+    result.path = std::move(next.path);
   }
   return result;
 }

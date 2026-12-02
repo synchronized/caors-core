@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/serialization/data_schema.h"
+#include "caors/serialization/record_migration.h"
+#include "caors/serialization/value_json.h"
+#include "caors/serialization/value_messagepack.h"
+#include <catch2/catch_all.hpp>
+
+namespace {
+using namespace caors;
+namespace ser = serialization;
+using kind = core::value_kind;
+constexpr auto game = guid::literal("33178eb6-1db2-4937-9ba9-d24021e9cbda");
+constexpr auto player = guid::literal("ce6fac4e-64aa-4d49-b8f8-eba0a6344f56");
+TEST_CASE("历史快照从普通 JSON 迁移玩家字段与路径，无需注册原生类型", "[serialization][schema]") {
+  const ser::record_schema root{
+      game,
+      4,
+      {{"players", kind::sequence, true, {}, ser::sequence_element_schema{kind::record, player}}}};
+  const std::array before{root, ser::record_schema{player, 1, {{"points", kind::int64, true}}}};
+  const std::array after{root, ser::record_schema{player, 2, {{"score", kind::int64, true}}}};
+  auto historic = ser::data_schema::from_records(game, before).value();
+  auto doc = ser::encode_schema(historic).value();
+  auto exported = ser::encode_value_json(doc).value();
+  auto offline = ser::decode_schema(ser::decode_value_json(exported).value()).value();
+  auto old =
+      ser::decode_value_json(offline, R"({"players":[{"points":9223372036854775807}]})").value();
+  auto step =
+      ser::record_migration::build(game, before, after, {player, 1, 2, {{"points", "score"}}})
+          .value();
+  auto mapped = step.migrate_path(core::value_path{
+      core::property_step{"players"}, core::index_step{0}, core::property_step{"points"}});
+  REQUIRE(mapped.status == ser::path_mapping_status::remapped);
+  auto upgraded = step.migrate(old).value();
+  CHECK(core::read_path(upgraded, mapped.path).value() == core::value{INT64_MAX});
+  auto current = ser::data_schema::from_records(game, after).value();
+  REQUIRE(current.validate(upgraded).value() == ser::validation_status::complete);
+  CHECK(ser::encode_value_json(current, upgraded).value() ==
+        R"({"players":[{"score":9223372036854775807}]})");
+  for (std::string_view bad : {R"({})", R"({"players":null})", R"({"players":[{"score":9}]})",
+                               R"({"players":[{"points":1,"points":2}]})",
+                               R"({"players":[{"points":9223372036854775808}]})"})
+    CHECK_FALSE(ser::decode_value_json(offline, bad));
+}
+
+TEST_CASE("独立契约保存固定长度、身份、别名、严格键和分支，完整往返普通 JSON",
+          "[serialization][schema]") {
+  const base::vector<ser::schema_node> graph{
+      ser::schema_record{
+          game,
+          2,
+          {{"players", 1, true}, {"overrides", 4, true}, {"extra", 7, false}, {"bytes", 8, false}}},
+      ser::schema_sequence{2, core::sequence_mode::identified, 1},
+      ser::schema_tagged{{{core::scoped_tag{game, 0}, 3}}},
+      ser::schema_enum{{"player"}, {{"hero", "player"}}},
+      ser::schema_map{5, 6},
+      kind::uint64,
+      ser::schema_optional{3},
+      ser::schema_opaque{false},
+      kind::binary};
+  auto schema = ser::data_schema::build(graph).value();
+  auto opaque = schema.sub_schema(7).value();
+  auto nested =
+      core::value::record({}, std::array{core::record_field{"text", core::value{"long"}}}).value();
+  auto limit = opaque.validate(nested, {.max_depth = 1});
+  REQUIRE_FALSE(limit);
+  CHECK(limit.error().node == 7);
+  REQUIRE(limit.error().path.size() == 1);
+  CHECK(std::get<core::property_step>(limit.error().path.front()).name == "text");
+  auto recovered = ser::decode_schema(ser::encode_schema(schema).value()).value();
+  constexpr std::string_view input =
+      R"({"players":[{"$id":"ce6fac4e-64aa-4d49-b8f8-eba0a6344f56","$value":{"$case":0,"$value":"hero"}}],"overrides":[[18446744073709551615,null]],"bytes":"AP8=","extra":{"$kind":"f32","$value":"+inf"}})";
+  auto v = ser::decode_value_json(recovered, input);
+  REQUIRE(v);
+  CHECK(recovered.validate(*v).value() == ser::validation_status::contains_opaque);
+  auto text = ser::encode_value_json(recovered, *v);
+  REQUIRE(text);
+  CHECK(ser::decode_value_json(schema, *text).value() == *v);
+  const auto bytes = ser::encode_value_messagepack(schema, *v);
+  REQUIRE(bytes);
+  CHECK(ser::decode_value_messagepack(recovered, bytes->view()).value() == *v);
+  auto saved = ser::encode_value_messagepack(ser::encode_schema(schema).value()).value();
+  auto offline = ser::decode_schema(ser::decode_value_messagepack(saved.view()).value()).value();
+  CHECK(offline.validate(*v).value() == ser::validation_status::contains_opaque);
+  CHECK_FALSE(ser::decode_value_json(schema, input, {.max_nodes = 3}));
+  CHECK_FALSE(ser::decode_value_json(schema, input, {.max_depth = 2}));
+  CHECK_FALSE(ser::decode_value_json(schema, input, {.max_binary_bytes = 1}));
+  CHECK_FALSE(ser::decode_value_json(schema, R"({"players":[],"overrides":[]})"));
+  CHECK_FALSE(ser::data_schema::build(std::array<ser::schema_node, 1>{ser::schema_optional{0}}));
+}
+
+TEST_CASE("显式中间快照串联身份路径、严格键、分支与记录的局部版本", "[serialization][schema]") {
+  auto snapshot = [](unsigned version, std::string_view field) {
+    ser::schema_record leaf{player, version, {{base::string{field}, 4, true}}};
+    if (version >= 2)
+      leaf.fields.push_back({"enabled", 5, true});
+    base::vector<ser::schema_node> graph{
+        ser::schema_sequence{1, core::sequence_mode::identified, 1},
+        ser::schema_map{6, 2},
+        ser::schema_tagged{{{core::global_tag{player}, 3}}},
+        leaf,
+        kind::int64,
+        kind::boolean,
+        kind::string};
+    return ser::data_schema::build(graph).value();
+  };
+  const std::array schemas{snapshot(1, "old"), snapshot(2, "points"), snapshot(3, "score")};
+  const std::array steps{
+      ser::record_revision{player, 1, 2, {{"old", "points"}}, {}, {{"enabled", core::value{true}}}},
+      ser::record_revision{player, 2, 3, {{"points", "score"}}}};
+  const auto chain = ser::record_migration::build(schemas, steps).value();
+  const auto source =
+      ser::decode_value_json(
+          schemas.front(),
+          R"([{"$id":"33178eb6-1db2-4937-9ba9-d24021e9cbda","$value":{"hero":{"$type":"ce6fac4e-64aa-4d49-b8f8-eba0a6344f56","$value":{"old":77}}}}])")
+          .value();
+  auto current = chain.migrate(source);
+  REQUIRE(current);
+  core::value_path old_path{core::identity_step{game}, core::key_step{core::value{"hero"}},
+                            core::tagged_step{core::global_tag{player}},
+                            core::property_step{"old"}};
+  auto mapped = chain.migrate_path(old_path);
+  REQUIRE(mapped.status == ser::path_mapping_status::remapped);
+  CHECK(core::read_path(source, old_path).value() ==
+        core::read_path(*current, mapped.path).value());
+  mapped.path.back() = core::property_step{"enabled"};
+  CHECK(core::read_path(*current, mapped.path).value() == core::value{true});
+  old_path[1] = core::key_step{core::value{1}};
+  CHECK(chain.migrate_path(old_path).status == ser::path_mapping_status::unresolved);
+  CHECK_FALSE(ser::record_migration::build(std::array{schemas.front(), schemas.back()}, steps));
+}
+
+TEST_CASE("语义转换接管记录边界并重新验证输出", "[serialization][schema]") {
+  const auto before =
+      ser::data_schema::build(std::array<ser::schema_node, 2>{
+                                  ser::schema_record{player, 1, {{"score", 1, true}}}, kind::int64})
+          .value();
+  const auto after = ser::data_schema::build(
+                         std::array<ser::schema_node, 2>{
+                             ser::schema_record{player, 2, {{"enabled", 1, true}}}, kind::boolean})
+                         .value();
+  const auto input = ser::decode_value_json(before, R"({"score":7})").value();
+  ser::record_revision rule{player, 1, 2};
+  rule.transform = [&](const core::value&) -> result<core::value> { return input; };
+  const std::array schemas{before, after};
+  auto compile = [&] { return ser::record_migration::build(schemas, std::span{&rule, 1}).value(); };
+  CHECK_FALSE(compile().migrate(input));
+  rule.transform = [](const core::value& v) {
+    return core::value::record(
+        player,
+        std::array{core::record_field{
+            "enabled",
+            core::value{*v.as_record()->fields.front().content.get_if<std::int64_t>() > 0}}});
+  };
+  auto chain = compile();
+  CHECK(ser::encode_value_json(after, chain.migrate(input).value()).value() ==
+        R"({"enabled":true})");
+  CHECK(chain.migrate_path(core::value_path{core::property_step{"score"}}).status ==
+        ser::path_mapping_status::unresolved);
+}
+} // namespace

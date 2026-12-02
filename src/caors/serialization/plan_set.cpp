@@ -214,6 +214,9 @@ public:
     if (*choice == contract_id<cap::codec>()) {
       if (codec->data.owner != type.id() || !cap::codec::validate(*codec))
         return failure(errc::invalid_argument);
+      if (codec->data.schema &&
+          bool(codec->data.schema->validate(core::value{})) != codec->data.nullable)
+        return failure(errc::invalid_type);
       plans_.nodes[index].codec = codec;
       plans_.nodes[index].nullability = codec->data.nullable ? detail::plan_nullability::may_be_null
                                                              : detail::plan_nullability::never_null;
@@ -844,6 +847,13 @@ result<plan_set_ref, plan_error> plan_set_builder::build() const {
   }
   if (auto status = resolve_nullability(*plans))
     return failure(status);
+  for (const auto& root : plans->roots) {
+    const auto index = root.second.first;
+    auto format = detail::compile_format(*plans, index);
+    if (!format)
+      return failure(format.error().cause);
+    plans->formats.emplace(index, std::move(*format));
+  }
   return plan_set_ref{std::move(plans)};
 }
 

@@ -378,9 +378,24 @@ TEST_CASE("离线记录契约保留递归元素和精确标量，独立于注册
                       .commit());
     const auto registry = types.build().value();
     ser::plan_set_builder plans{registry};
-    REQUIRE_FALSE(plans.add_root<squad>());
+    REQUIRE_FALSE(
+        plans.add_root<squad>(ser::plan_operation::capture | ser::plan_operation::restore_into));
     const auto frozen = plans.build().value();
-    return frozen.find(registry.resolve<squad>()).value().export_record_schemas();
+    const auto type = registry.resolve<squad>();
+    const auto plan = frozen.find(type).value();
+    squad root{{squad{{squad{{}, 37, 1.5f, 2.5}}, 23}}, 11};
+    auto captured = plan.capture(meta::make_any_ref(type, root)).value();
+    auto full = plan.export_schema().value();
+    CHECK(full.validate(captured).value() == ser::validation_status::complete);
+    auto text = ser::encode_value_json(full, captured).value();
+    squad restored{};
+    REQUIRE(plan.restore_into(meta::make_any_ref(type, restored),
+                              ser::decode_value_json(full, text).value()));
+    REQUIRE(restored.children.size() == 1);
+    REQUIRE(restored.children.front().children.size() == 1);
+    CHECK(restored.children.front().children.front().score == 37);
+    CHECK_FALSE(plan.capture(meta::make_any_ref(type, root), {.max_depth = 2}));
+    return plan.export_record_schemas();
   }();
   REQUIRE(exported);
   REQUIRE(exported->size() == 1);

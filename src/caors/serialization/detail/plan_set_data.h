@@ -99,11 +99,32 @@ result<core::value, plan_error> capture_codec(const meta::cap::capability_bindin
 result<void, plan_error> check_codec_input(const core::value&, const execution_options&,
                                            std::size_t depth, std::size_t& remaining);
 
+struct format_plan {
+  data_schema schema;
+  bool direct_io;
+  static const format_plan& for_root(const plan& root);
+};
+
 struct plan_set_data {
   meta::registry_ref registry;
+  base::map<std::size_t, format_plan> formats;
   base::vector<plan_node> nodes{};
   base::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
 };
+
+result<format_plan, schema_error> compile_format(const plan_set_data& data, std::size_t index);
+inline const format_plan& format_plan::for_root(const plan& root) {
+  return root.data_->formats.at(root.index_);
+}
+inline value_format_limits format_limits(const execution_options& options) {
+  return {.max_bytes = options.max_bytes,
+          .max_nodes = options.max_nodes,
+          .max_depth = options.max_depth,
+          .max_container_items = options.max_container_items,
+          .max_string_bytes = options.max_string_bytes,
+          .max_binary_bytes = options.max_binary_bytes,
+          .ignore_unknown_fields = options.ignore_unknown_fields};
+}
 
 unexpected<plan_error> at_entry(plan_error reason, std::size_t index, bool key);
 unexpected<plan_error> at_index(plan_error reason, std::size_t index);

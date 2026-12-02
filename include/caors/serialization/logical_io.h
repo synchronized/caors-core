@@ -15,6 +15,8 @@ class reader_node {
 public:
   explicit reader_node(const core::value& v) noexcept : value_(&v) {}
   reader_node(core::value&&) = delete;
+  /** @brief 借用当前适配器指向的不可变逻辑值。 */
+  [[nodiscard]] const core::value& value() const noexcept { return *value_; }
   [[nodiscard]] core::value_kind kind() const noexcept { return value_->kind(); }
   /** @brief 精确读取标量，类型不匹配时返回空指针。 */
   template <typename T> [[nodiscard]] const T* get_if() const noexcept {

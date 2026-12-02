@@ -81,3 +81,15 @@ Windows x64 的 `windows-msvc-static-debug` 构建通过，九个 Serialization 
 ## 2026-12-02 冻结 Plan 导出记录契约
 
 Windows x64 的 `windows-msvc-static-debug` 构建通过，九个 Serialization 测试目标共 257 个用例、3357 条断言通过。旧版自描述 JSON 使用手工历史契约和当前 Plan 导出的目标契约完成迁移。根保持第 4 版，玩家统计升至第 2 版，导出的逻辑字段名为 `score`，原生属性登记名为 `runtime_score`。递归队伍用例在释放计划集和注册代后检查记录、元素 GUID 及精确标量种类。嵌套的未版本化记录、可空值和定长序列分别验证了导出失败时的字段路径。[导出与迁移用例](../../tests/serialization/value/record_migration_test.cpp)
+
+## 2026-12-02 M05 序列化本机验收
+
+Windows x64，MSVC 19.41。在 `windows-msvc-static-debug` 与 `windows-msvc-debug` 分别构建并运行全部九个 Serialization 测试目标。每种链接方式均通过 265 个用例、3543 条断言。两个构建中的多态场景示例均从 JSON 恢复出派生玩家类型和等级 12。单独安装共享库后，用独立 CMake 工程通过 `find_package(caors CONFIG REQUIRED)` 编译、链接并运行离线消费者，普通 JSON 的有符号 64 位整数上界经自描述 MessagePack 往返保持相等。
+
+| 出口 | 本机验证内容 |
+| --- | --- |
+| P06 递归计划、构造绑定、失败清理 | 递归队伍按冻结计划完成采集和恢复；嵌套构造参数按登记顺序绑定，错误输入定位到字段，工厂抛异常时临时参数与候选分配被释放。[递归队伍](../../tests/serialization/value/record_migration_test.cpp) · [工厂与清理](../../tests/serialization/value/bound_factory_test.cpp) |
+| P07 格式与历史契约 | 十三类值经自描述 MessagePack、JSON 往返；固定字节样本区分记录和映射、整数符号。递归序列能在配置的 256 层边界读回，低一层的预算拒绝同一输入。普通配置超过字节上限时读取失败，宿主保留原值。[格式样本](../../tests/serialization/messagepack/value_messagepack_test.cpp) · [配置边界](../../tests/serialization/value/plan_io_test.cpp) |
+| 历史资产与持久化路径 | 从独立快照读取无类型标记的旧 JSON。带元素身份、映射键和分支标记的路径跨两次字段改名仍定位原值。自定义迁移提交前校验目标结构，缺少自定义路径映射时返回 unresolved。[离线用例](../../tests/serialization/value/data_schema_test.cpp) |
+
+此记录验收 M05 的 Windows 本机出口。M08 仍需在旧 Meta、Math 与 DOM 消费者完成迁移后清理旧接口，并运行跨平台、sanitizer 和版本级验证。新旧接口在迁移期并存。[整合计划](../plans/foundation-redesign.md#批次与依赖)

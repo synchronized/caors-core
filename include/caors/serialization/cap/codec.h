@@ -8,6 +8,7 @@
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/detail/constructor_access.h"
+#include "caors/serialization/data_schema.h"
 #include "caors/serialization/logical_io.h"
 
 namespace caors::serialization::cap {
@@ -23,6 +24,8 @@ struct codec_ops {
 struct codec_data {
   type_id owner{};
   bool nullable = true;
+  /** @brief 可选的独立逻辑契约。省略时只验证通用结构和空值约束。 */
+  std::optional<data_schema> schema{};
 };
 
 class codec_facade;
@@ -85,6 +88,10 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
     codec.data.owner = runtime_type_of<T>();
     if constexpr (requires { Codec::nullable; })
       codec.data.nullable = Codec::nullable;
+    if constexpr (requires {
+                    { Codec::schema() } -> std::same_as<serialization::data_schema>;
+                  })
+      codec.data.schema = Codec::schema();
     if constexpr (writes) {
       codec.ops.write = [](logical::writer& out, const void* source) {
         return Codec::write(out, *static_cast<const T*>(source));

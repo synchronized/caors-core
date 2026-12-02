@@ -325,6 +325,11 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (node.codec) {
     if (!node.codec->data.nullable && input.kind() == core::value_kind::null)
       return failure(errc::invalid_type);
+    if (node.codec->data.schema) {
+      auto checked = node.codec->data.schema->validate(input, detail::format_limits(options));
+      if (!checked)
+        return failure(checked.error().cause);
+    }
     return detail::check_codec_input(input, options, depth, remaining);
   }
   if (node.representation)

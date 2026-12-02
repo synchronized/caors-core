@@ -5,6 +5,7 @@
 #include "caors/meta/cap/representation/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/plan_io.h"
 #include "caors/serialization/plan_set.h"
 #include "caors/serialization/value_json.h"
 
@@ -62,6 +63,44 @@ template <typename Codec> auto registry_with_codec() {
   return builder.build().value();
 }
 
+struct described_codec : full_codec {
+  static data_schema schema() {
+    return data_schema::build(std::array<schema_node, 2>{schema_record{{}, 0, {{"count", 1, true}}},
+                                                         core::value_kind::int64})
+        .value();
+  }
+};
+
+TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[serialization][codec]") {
+  auto registry = registry_with_codec<described_codec>();
+  auto type = registry.resolve<sample>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into));
+  auto frozen = builder.build().value();
+  auto plan = frozen.find(type).value();
+  sample target{12};
+  auto ref = meta::make_any_ref(type, target);
+  CHECK(to_json(plan, ref.as_const()).value() == R"({"count":12})");
+  logical::value_writer output;
+  REQUIRE(plan.write(output.events(), ref.as_const()));
+  auto logical = output.finish();
+  REQUIRE(logical);
+  CHECK_FALSE(output.finish());
+  CHECK(output.events().write_null());
+  REQUIRE(plan.restore_into(ref, serialization::logical::reader_node{*logical}));
+  auto wire = to_messagepack(plan, ref.as_const()).value();
+  target.n = 0;
+  REQUIRE(read_messagepack_from(plan, ref, wire.view()));
+  CHECK(target.n == 12);
+  CHECK_FALSE(read_json_from(plan, ref, R"({"unsupported":9})"));
+  CHECK(target.n == 12);
+  REQUIRE(
+      read_json_from(plan, ref, R"({"count":9,"extra":[[[5]]]})", {.ignore_unknown_fields = true}));
+  CHECK(target.n == 9);
+  CHECK_FALSE(read_json_from(plan, ref, R"({"count":12,"extra":[[[5]]]})",
+                             {.max_depth = 3, .ignore_unknown_fields = true}));
+  CHECK(target.n == 9);
+}
 TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并往返自描述 JSON",
           "[serialization][codec]") {
   auto registry = registry_with_codec<full_codec>();

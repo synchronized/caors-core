@@ -37,7 +37,7 @@ source_documents: 3
 
 ## 后续章节状态
 
-R07A–F 主要设计已确认并归档；实现、测试及精确编码协议仍待验证。下文 v0.10 现行补充覆盖旧候选。
+R07A–F 保留原设计和验收编号。现有接口、格式 v1 和本机验收范围见本页末尾的[M05 落地约定](#m05-落地约定)。
 
 
 ---
@@ -267,7 +267,7 @@ Schema-guided JSON：null/bool/number/string 原生表达；GUID UUID 字符串�
 
 Self-describing JSON：文档信封 `$format: caors.value`, `$version: 1`, `$value`；每节点 `$kind` 与独立 `$value`（null 无 payload）。kind 为 null/bool/i64/u64/f32/f64/guid/string/binary/record/sequence/map/tagged。i64/u64 十进制字符串；浮点往返精度，非有限值 nan/+inf/-inf，不保留 NaN payload；GUID UUID，binary Base64；record payload object，按需 `$type`；sequence `$mode` 即使空也保留，identified 元素独立身份信封；map 键值对数组；tagged global `$type` 或 scoped `$domain`+`$case` 互斥。业务 record 内字段不受保留名限制。
 
-MessagePack guided 优先原生类型；self-describing 必须保留 signed/unsigned、f32/f64、record/map、sequence mode、GUID/tag 等区别；CAORS extension 表集中管理。精确 extension 编号/字节布局尚未冻结，需 golden fixtures。Format Version 独立于 Schema/Library Version；guided 文档头由领域决定。JSON guided 非有限浮点与跨 JS 64 位整数的精确策略仍需原型明确，不得静默丢精度。
+MessagePack guided 优先原生类型；self-describing 必须保留 signed/unsigned、f32/f64、record/map、sequence mode、GUID/tag 等区别；CAORS extension 表集中管理。v1 的 GUID 扩展号、节点布局与固定样本见[自描述 MessagePack 协议](../../reference/serialization.md#离线契约与格式往返)。Format Version 独立于 Schema/Library Version；guided 文档头由领域决定。普通 JSON 拒绝非有限浮点，以十进制整数文本保留 64 位精度；跨仅支持双精度的工具可使用自描述 JSON。
 
 ## 专题 06：R07E Data Schema（SE01–17，已确认）
 
@@ -277,7 +277,7 @@ Schema kind：13 Value kinds 加 optional、enumeration、opaque；不新增 Val
 
 export_schema(plan_set) 遍历已编译图；独立 schema_set_builder 支持历史/第三方/离线工具；最终相同不可变对象，不持有 native 环境。validate(schema, reader_node 或 value, validation_options) 检查 kind、required、unknown、type GUID、sequence mode/extent/identity、map key、tag、enum、limits；不执行原生代码；opaque 仅通用合法性，须标记不完整验证。结构成功不保证 constructor/setter 成功。Core Patch 独立，领域层组合 validate 后提交。
 
-encode_schema(schema_set)→Value / decode_schema(Value)→schema_set_ref：节点表、文档局部索引、roots，先建节点再链接验证冻结；索引非稳定身份，不跨文档引用。具名类型 identity={type_guid,uint32_t version}，匿名无需版本；类型版本与 Gneiss 文档版本分离，源 Schema Set/版本清单提供依赖信息，不要求每个实例重复版本。精确持久化协议、opaque 验证结果表达待原型。
+encode_schema(schema_set)→Value / decode_schema(Value)→schema_set_ref：节点表、文档局部索引、roots，先建节点再链接验证冻结；索引非稳定身份，不跨文档引用。具名类型 identity={type_guid,uint32_t version}，匿名无需版本；类型版本与 Gneiss 文档版本分离，源 Schema Set/版本清单提供依赖信息，不要求每个实例重复版本。契约文档 v1 与 opaque 验证状态已接入离线读取。
 
 ## 专题 07：R07F Schema Migration（SF01–18，已确认）
 
@@ -295,8 +295,8 @@ result<path_migration_result, migration_diagnostic> migrate_path(schema source_s
 ```
 options 含 scratch/result resource 与 limits。原始 Value 不变，失败不交付部分结果，不保证外部 callback 副作用回滚，不自动覆盖文件或版本清单。Path Mapping 状态 unchanged/remapped/removed/unresolved；简单 rename 可确定映射，Euler→quaternion 等复杂转换不猜测。Gneiss 负责 Override 意图、冲突、Rebase、多文档事务、文件提交和领域/类型迁移编排。
 
-### 待实现验证与一致性审查
+### M05 落地约定
 
-- 线性迁移链如何取得中间 Schema Snapshot、依赖版本变化时的中间图选择、自动兼容步骤与缺失规则的判定，需要原型冻结；不得仅用根版本推断。
-- Schema-guided 数值、未知字段、opaque 局部信封及 MessagePack extension 精确协议、limits 默认值、Reader handle ABI、错误类型与 writer finish 签名待定。
-- Schema 导出必须保留 R07A 的 nullability、稳定 tag、enum alias、key 约束；不可静默放宽。所有示意 API 尚未编译，验收未运行。
+游戏存档显式提供源、目标及中间快照。独立的 `record_migration` 持有本次使用的线性修订链；跨文档资产调度由宿主负责。离线契约按根导出，快照可独立保存和装载。Codec 可声明结构，未声明的载荷返回 `contains_opaque`。[契约与迁移接口](../../reference/serialization.md#离线契约与格式往返)
+
+逻辑 reader 节点借用不可变值，逻辑 writer 接受完整事件流。常见普通配置保留直接编码路径；其他策略复用逻辑值和契约后端。上述设计示意中的可插拔 Reader handle、独立迁移注册服务和底层 ABI 均不作为已交付 API。具体运行证据见[M05 验收记录](../../records/2026-12-01-foundation-value-serialization.md)。

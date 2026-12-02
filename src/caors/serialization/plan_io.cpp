@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/operations.h"
+#include "caors/serialization/plan_io.h"
+#include "caors/serialization/value_json.h"
+
+#include "caors/serialization/json_reader.h"
+#include "caors/serialization/json_writer.h"
 
 #include "caors/core/value/builder.h"
 #include "caors/core/value/numeric.h"
@@ -215,20 +219,41 @@ result<void, plan_error> plan::restore_into(const meta::any_ref& target, reader&
 
 result<base::string, plan_error> to_json(const plan& compiled, meta::const_any_ref host,
                                          execution_options options) {
+  const auto& format = detail::format_plan::for_root(compiled);
+  if (!format.direct_io) {
+    auto v = compiled.capture(meta::detail::any_ref_access::read_only(host), options);
+    if (!v)
+      return unexpected{std::move(v).error()};
+    auto text = encode_value_json(format.schema, *v, detail::format_limits(options));
+    if (!text)
+      return failed(text.error().cause);
+    return base::string{std::move(*text), base::allocator<char>{options.result_resource}};
+  }
   base::string result{base::allocator<char>{options.result_resource}};
   json_writer output{result, {}, options.scratch_resource};
   auto written = compiled.write(output, host, options);
   if (!written)
     return unexpected{std::move(written).error()};
+  if (result.size() > options.max_bytes)
+    return failed(std::make_error_code(std::errc::value_too_large));
   return result;
 }
 
 result<void, plan_error> read_json_from(const plan& compiled, const meta::any_ref& host,
                                         std::string_view text, execution_options options) {
+  if (text.size() > options.max_bytes)
+    return failed(std::make_error_code(std::errc::value_too_large));
   if (!options.max_depth)
     return failed(errc::recursion_limit);
   if (options.max_depth > 256)
     return failed(errc::invalid_argument);
+  const auto& format = detail::format_plan::for_root(compiled);
+  if (!format.direct_io) {
+    auto v = decode_value_json(format.schema, text, detail::format_limits(options));
+    if (!v)
+      return failed(v.error().cause);
+    return compiled.restore_into(host, *v, options);
+  }
   json_reader input{text,
                     {.max_parse_depth = static_cast<std::uint32_t>(options.max_depth),
                      .duplicate_key_policy = json_duplicate_key_policy::reject},

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/value_json.h"
 #include "detail/json_cursor.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -23,13 +25,20 @@ public:
   decoder(std::string_view input, value_json_limits limits)
       : input_(input), cursor_(input, 0, input.size()), limits_(limits) {}
 
-  result<core::value, value_json_error> decode() {
+  result<core::value, value_json_error> decode(const data_schema* schema = nullptr) {
     if (limits_.max_depth > 256)
       return unexpected{value_json_error{errc::invalid_argument, 0}};
     if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
       return unexpected{value_json_error{too_large(), 0}};
     if (!index_document())
       return unexpected{error_};
+    if (schema) {
+      schema_ = schema->nodes();
+      core::value out;
+      if (!guided(0, schema->root(), 1, out))
+        return unexpected{error_};
+      return out;
+    }
     envelope doc;
     if (!members(0, doc) || !shape(0, doc, {"$format", "$version", "$value"}))
       return unexpected{error_};
@@ -427,6 +436,237 @@ private:
     return true;
   }
 
+  bool guided_scalar(std::size_t i, core::value_kind k, core::value& out) {
+    using enum core::value_kind;
+    switch (k) {
+    case null:
+      return raw(i) == "null" || fail(i);
+    case boolean:
+      if (raw(i) != "true" && raw(i) != "false")
+        return fail(i);
+      out = core::value{raw(i) == "true"};
+      return true;
+    case int64: {
+      std::int64_t n{};
+      if (!numeric(i, raw(i), n))
+        return false;
+      out = core::value{n};
+      return true;
+    }
+    case uint64: {
+      std::uint64_t n{};
+      if (!numeric(i, raw(i), n))
+        return false;
+      out = core::value{n};
+      return true;
+    }
+    case float32:
+      return !raw(i).starts_with('"') ? floating<float>(i, out) : fail(i);
+    case float64:
+      return !raw(i).starts_with('"') ? floating<double>(i, out) : fail(i);
+    case guid: {
+      base::guid id;
+      if (!uuid(i, id))
+        return false;
+      out = core::value{id};
+      return true;
+    }
+    case string: {
+      base::string text;
+      if (!string_at(i, text))
+        return false;
+      if (text.size() > limits_.max_string_bytes)
+        return fail(i, too_large());
+      out = core::value{std::string_view{text}};
+      return true;
+    }
+    case binary:
+      return this->binary(i, out);
+    default:
+      return fail(i, errc::unsupported);
+    }
+  }
+
+  bool skip_plain(std::size_t i, std::size_t depth) {
+    if (depth > limits_.max_depth)
+      return fail(i, errc::recursion_limit);
+    if (nodes_++ == limits_.max_nodes)
+      return fail(i, too_large());
+    const bool object = raw(i) == "{";
+    if (!object && raw(i) != "[") {
+      if (raw(i).starts_with('"')) {
+        if (!string_at(i, scratch_))
+          return false;
+        if (scratch_.size() > limits_.max_string_bytes)
+          return fail(i, too_large());
+      }
+      return true;
+    }
+    base::set<base::string> keys;
+    std::size_t count = 0;
+    for (auto k = i + 1; k < tokens_[i].next;) {
+      if (count++ >= limits_.max_container_items)
+        return fail(k, too_large());
+      if (object) {
+        base::string name;
+        if (!string_at(k, name))
+          return false;
+        if (name.size() > limits_.max_string_bytes)
+          return fail(k, too_large());
+        if (!keys.insert(std::move(name)).second)
+          return fail(k, errc::duplicate_field);
+        ++k;
+      }
+      if (!skip_plain(k, depth + 1))
+        return false;
+      k = tokens_[k].next;
+    }
+    return true;
+  }
+
+  bool guided_record(std::size_t i, const schema_record& schema, std::size_t depth,
+                     core::value& out) {
+    if (raw(i) != "{")
+      return fail(i);
+    base::vector<core::record_field> fields;
+    base::set<base::string> unknown;
+    for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k + 1].next) {
+      if (fields.size() + unknown.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      base::string name;
+      if (!string_at(k, name))
+        return false;
+      if (name.size() > limits_.max_string_bytes)
+        return fail(k, too_large());
+      auto it = std::ranges::lower_bound(schema.fields, name, {}, &schema_field::name);
+      if (it == schema.fields.end() || it->name != name) {
+        if (!limits_.ignore_unknown_fields)
+          return fail(k, errc::invalid_field);
+        if (!unknown.insert(std::move(name)).second)
+          return fail(k, errc::duplicate_field);
+        if (!skip_plain(k + 1, depth + 1))
+          return false;
+        continue;
+      }
+      auto& f = fields.emplace_back();
+      f.name = std::move(name);
+      if (!guided(k + 1, it->child, depth + 1, f.content))
+        return false;
+    }
+    if (!publish(i, core::value::record(schema.type, fields), out))
+      return false;
+    const auto& actual = out.as_record()->fields;
+    for (const auto& f : schema.fields)
+      if (f.required && !std::ranges::binary_search(actual, f.name, {}, &core::record_field::name))
+        return fail(i, errc::not_found);
+    return true;
+  }
+
+  bool guided_sequence(std::size_t i, const schema_sequence& schema, std::size_t depth,
+                       core::value& out) {
+    if (raw(i) != "[")
+      return fail(i);
+    base::vector<core::sequence_element> elements;
+    for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k].next) {
+      if (elements.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      auto& e = elements.emplace_back();
+      auto v = k;
+      if (schema.mode == core::sequence_mode::identified) {
+        envelope env;
+        if (!members(k, env) || !shape(k, env, {"$id", "$value"}) ||
+            !uuid(env.at("$id"), e.identity))
+          return false;
+        v = env.at("$value");
+      }
+      if (!guided(v, schema.element, depth + 1, e.content))
+        return false;
+    }
+    if (schema.extent && elements.size() != *schema.extent)
+      return fail(i, errc::invalid_type);
+    return publish(i, core::value::sequence(schema.mode, elements), out);
+  }
+
+  bool guided_map(std::size_t i, const schema_map& schema, std::size_t depth, core::value& out) {
+    const auto& key_schema = schema_[schema.key];
+    const auto* scalar = std::get_if<core::value_kind>(&key_schema);
+    const bool object = (scalar && *scalar == core::value_kind::string) ||
+                        std::holds_alternative<schema_enum>(key_schema);
+    if (raw(i) != (object ? "{" : "["))
+      return fail(i);
+    base::vector<core::map_entry> entries;
+    for (auto k = i + 1; k < tokens_[i].next;) {
+      if (entries.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      const auto key = object ? k : k + 1;
+      if (!object && (raw(k) != "[" || key >= tokens_[k].next))
+        return fail(k);
+      const auto v = tokens_[key].next;
+      if (!object && (v >= tokens_[k].next || tokens_[v].next != tokens_[k].next))
+        return fail(k);
+      auto& e = entries.emplace_back();
+      if (!guided(key, schema.key, depth + 1, e.key) ||
+          !guided(v, schema.mapped, depth + 1, e.content))
+        return false;
+      k = tokens_[v].next;
+    }
+    return publish(i, core::value::map(entries), out);
+  }
+  bool guided(std::size_t i, std::size_t index, std::size_t depth, core::value& out) {
+    if (depth > limits_.max_depth)
+      return fail(i, errc::recursion_limit);
+    const schema_node* shape_node = &schema_[index];
+    if (auto* opt = std::get_if<schema_optional>(shape_node); opt && raw(i) != "null")
+      shape_node = &schema_[opt->element];
+    if (auto* opaque = std::get_if<schema_opaque>(shape_node)) {
+      if (!node(i, depth, out))
+        return false;
+      return opaque->nullable || out.kind() != core::value_kind::null ||
+             fail(i, errc::invalid_type);
+    }
+    if (nodes_++ == limits_.max_nodes)
+      return fail(i, too_large());
+    if (std::holds_alternative<schema_optional>(*shape_node))
+      return true;
+    if (auto* k = std::get_if<core::value_kind>(shape_node))
+      return guided_scalar(i, *k, out);
+    if (auto* r = std::get_if<schema_record>(shape_node))
+      return guided_record(i, *r, depth, out);
+    if (auto* s = std::get_if<schema_sequence>(shape_node))
+      return guided_sequence(i, *s, depth, out);
+    if (auto* m = std::get_if<schema_map>(shape_node))
+      return guided_map(i, *m, depth, out);
+    if (auto* e = std::get_if<schema_enum>(shape_node)) {
+      if (!guided_scalar(i, core::value_kind::string, out))
+        return false;
+      return std::ranges::binary_search(e->names, *out.as_string()) ||
+             e->aliases.contains(*out.as_string()) || fail(i, errc::invalid_type);
+    }
+    const auto& cases = std::get<schema_tagged>(*shape_node).cases;
+    envelope env;
+    if (!members(i, env))
+      return false;
+    core::value_tag tag;
+    if (std::holds_alternative<core::global_tag>(cases.front().tag)) {
+      base::guid id;
+      if (!shape(i, env, {"$type", "$value"}) || !uuid(env.at("$type"), id))
+        return false;
+      tag = core::global_tag{id};
+    } else {
+      std::uint32_t id{};
+      if (!shape(i, env, {"$case", "$value"}) ||
+          !numeric(env.at("$case"), raw(env.at("$case")), id))
+        return false;
+      tag = core::scoped_tag{std::get<core::scoped_tag>(cases.front().tag).domain, id};
+    }
+    auto it = std::ranges::find(cases, tag, &schema_case::tag);
+    if (it == cases.end())
+      return fail(i, errc::invalid_type);
+    core::value child;
+    return guided(env.at("$value"), it->child, depth + 1, child) &&
+           publish(i, core::value::tagged(tag, std::move(child)), out);
+  }
+  std::span<const schema_node> schema_;
   std::string_view input_;
   detail::json_cursor cursor_;
   value_json_limits limits_;
@@ -440,5 +680,9 @@ private:
 result<core::value, value_json_error> decode_value_json(std::string_view text,
                                                         value_json_limits limits) {
   return decoder{text, limits}.decode();
+}
+result<core::value, value_json_error>
+decode_value_json(const data_schema& schema, std::string_view text, value_json_limits limits) {
+  return decoder{text, limits}.decode(&schema);
 }
 } // namespace caors::serialization

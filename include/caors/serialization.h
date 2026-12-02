@@ -20,6 +20,7 @@
 #include "caors/serialization/schema_query.h"
 #include "caors/serialization/types.h"
 #include "caors/serialization/value_json.h"
+#include "caors/serialization/value_messagepack.h"
 #include "caors/serialization/writer.h"
 
 #endif

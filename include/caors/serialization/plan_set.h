@@ -8,7 +8,7 @@
 #include "caors/meta/registry_ref.h"
 #include "caors/meta/value/value_ref.h"
 #include "caors/serialization/cap/codec.h"
-#include "caors/serialization/record_schema.h"
+#include "caors/serialization/data_schema.h"
 
 namespace caors::meta::cap {
 struct associative;
@@ -111,6 +111,7 @@ struct plan_error {
 
 namespace detail {
 struct plan_set_data;
+struct format_plan;
 }
 
 /** @brief 根需要的操作，可在注册时组合。 */
@@ -131,11 +132,30 @@ struct execution_options {
   memory_resource* result_resource = nullptr;
   /** @brief 单个逻辑二进制值的最大字节数。 */
   std::size_t max_binary_bytes = 64U * 1024U * 1024U;
+  /** @brief 单份普通配置输入或输出的最大字节数。 */
+  std::size_t max_bytes = 64U * 1024U * 1024U;
 };
+
+namespace logical {
+/** @brief 接受一个根的逻辑事件，严格验证顺序、数量和预算。finish 成功后结果独立拥有数据。 */
+class CAORS_API value_writer final {
+public:
+  explicit value_writer(execution_options options = {});
+  ~value_writer();
+  [[nodiscard]] writer& events() noexcept;
+  [[nodiscard]] result<core::value, plan_error> finish();
+
+private:
+  struct implementation;
+  std::unique_ptr<implementation> data_;
+};
+} // namespace logical
 
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
 class plan final {
 public:
+  /** @brief 冻结当前根所选的全部逻辑策略。返回的契约与注册代、原生操作和计划寿命独立。 */
+  [[nodiscard]] CAORS_API result<data_schema, schema_error> export_schema() const;
   /** @brief 导出此根可达的版本化记录，根位于首项。结果独立拥有字段名，可在计划集销毁后用于迁移。
    * 无法完整描述的字段返回 unsupported，未版本化的记录返回 invalid_argument。 */
   [[nodiscard]] CAORS_API result<base::vector<record_schema>, plan_error>
@@ -143,6 +163,9 @@ public:
   /** @brief 从同代同类型的原生根采集不可变值。 */
   [[nodiscard]] CAORS_API result<core::value, plan_error>
   capture(const meta::any_ref& root, execution_options options = {}) const;
+  /** @brief 将当前根按完整逻辑协议写入调用方提供的事件接收器。失败时接收器可能已收到部分事件。 */
+  [[nodiscard]] CAORS_API result<void, plan_error>
+  write(logical::writer& output, meta::const_any_ref root, execution_options options = {}) const;
   /** @brief 按编译后的字段名将普通配置写到格式后端，输出失败时丢弃本次输出。 */
   [[nodiscard]] CAORS_API result<void, plan_error> write(writer& output, meta::const_any_ref root,
                                                          execution_options options = {}) const;
@@ -160,9 +183,27 @@ public:
   [[nodiscard]] CAORS_API result<void, plan_error>
   restore_into(const meta::any_ref& target, const core::value& input,
                execution_options options = {}) const;
+  /** @brief 从借用节点构造对象，借用只在调用期间有效。 */
+  [[nodiscard]] result<meta::any, plan_error> construct(logical::reader_node input,
+                                                        execution_options options = {}) const {
+    return construct(input.value(), options);
+  }
+  /** @brief 从借用节点原地恢复目标。 */
+  [[nodiscard]] result<void, plan_error> restore_into(const meta::any_ref& target,
+                                                      logical::reader_node input,
+                                                      execution_options options = {}) const {
+    return restore_into(target, input.value(), options);
+  }
+  /** @brief 从借用节点构造完整候选并安装。 */
+  [[nodiscard]] result<void, plan_error> replace(const meta::value_ref& target,
+                                                 logical::reader_node input,
+                                                 execution_options options = {}) const {
+    return replace(target, input.value(), options);
+  }
 
 private:
   friend class plan_set_ref;
+  friend struct detail::format_plan;
   error prepare_capture(const meta::any_ref& root, execution_options& limits) const;
   plan(const detail::plan_set_data* data, std::size_t index, plan_operation operations)
       : data_(data), index_(index), operations_(operations) {}

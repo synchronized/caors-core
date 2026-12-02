@@ -2,10 +2,12 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/value_json.h"
+#include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "detail/json_string.h"
 #include "detail/utf8.h"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -22,6 +24,13 @@ public:
       return unexpected{error{errc::invalid_argument}};
     if (!append(R"({"$format":"caors.value","$version":1,"$value":)") || !node(root, 1) ||
         !append("}"))
+      return unexpected{failure_};
+    return std::move(output_);
+  }
+
+  result<base::string> encode_guided(const data_schema& schema, const core::value& root) {
+    schema_ = schema.nodes();
+    if (!guided(schema.root(), root, 1))
       return unexpected{failure_};
     return std::move(output_);
   }
@@ -153,6 +162,86 @@ private:
     return append(R"(,"$value":)") && node(v.content, depth + 1);
   }
 
+  // 调用前已校验整个值，按同一快照解释字段与标记，不再查询原生类型。
+  bool guided(std::size_t index, const core::value& v, std::size_t depth) {
+    const auto& schema = schema_[index];
+    if (auto* opt = std::get_if<schema_optional>(&schema))
+      return v.kind() == core::value_kind::null ? append("null") : guided(opt->element, v, depth);
+    if (std::holds_alternative<schema_opaque>(schema))
+      return node(v, depth);
+    if (auto* r = v.as_record()) {
+      const auto& fields = std::get<schema_record>(schema).fields;
+      if (!append("{"))
+        return false;
+      for (const auto& field : r->fields) {
+        const auto it = std::ranges::lower_bound(fields, field.name, {}, &schema_field::name);
+        if ((&field != &r->fields.front() && !append(",")) || !quoted(field.name) || !append(":") ||
+            !guided(it->child, field.content, depth + 1))
+          return false;
+      }
+      return append("}");
+    }
+    if (auto* seq = v.as_sequence()) {
+      const auto child = std::get<schema_sequence>(schema).element;
+      if (!append("["))
+        return false;
+      for (const auto& e : seq->elements) {
+        if (&e != &seq->elements.front() && !append(","))
+          return false;
+        if (e.identity && (!append(R"({"$id":)") || !uuid(e.identity) || !append(R"(,"$value":)")))
+          return false;
+        if (!guided(child, e.content, depth + 1) || (e.identity && !append("}")))
+          return false;
+      }
+      return append("]");
+    }
+    if (auto* map = v.as_map()) {
+      const auto& def = std::get<schema_map>(schema);
+      const auto& key_schema = schema_[def.key];
+      const auto* k = std::get_if<core::value_kind>(&key_schema);
+      const bool object =
+          (k && *k == core::value_kind::string) || std::holds_alternative<schema_enum>(key_schema);
+      if (!append(object ? "{" : "["))
+        return false;
+      for (const auto& e : map->entries) {
+        if ((&e != &map->entries.front() && !append(",")) || (!object && !append("[")) ||
+            !guided(def.key, e.key, depth + 1) || !append(object ? ":" : ",") ||
+            !guided(def.mapped, e.content, depth + 1) || (!object && !append("]")))
+          return false;
+      }
+      return append(object ? "}" : "]");
+    }
+    if (auto* tagged = v.as_tagged()) {
+      const auto& cases = std::get<schema_tagged>(schema).cases;
+      auto it = std::ranges::find(cases, tagged->tag, &schema_case::tag);
+      if (auto* g = std::get_if<core::global_tag>(&tagged->tag)) {
+        if (!append(R"({"$type":)") || !uuid(g->id))
+          return false;
+      } else if (!append(R"({"$case":)") || !number(std::get<core::scoped_tag>(tagged->tag).id))
+        return false;
+      return append(R"(,"$value":)") && guided(it->child, tagged->content, depth + 1) &&
+             append("}");
+    }
+    if (auto* s = v.as_string())
+      return quoted(*s);
+    if (auto* id = v.get_if<base::guid>())
+      return uuid(*id);
+    if (auto* b = v.get_if<core::shared_byte_buffer>())
+      return binary(b->view());
+    if (auto* b = v.get_if<bool>())
+      return append(*b ? "true" : "false");
+    if (auto* n = v.get_if<std::int64_t>())
+      return number(*n);
+    if (auto* n = v.get_if<std::uint64_t>())
+      return number(*n);
+    if (auto* n = v.get_if<float>())
+      return std::isfinite(*n) ? number(*n) : fail(errc::invalid_argument);
+    if (auto* n = v.get_if<double>())
+      return std::isfinite(*n) ? number(*n) : fail(errc::invalid_argument);
+    return append("null");
+  }
+
+  std::span<const schema_node> schema_;
   bool node(const core::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit);
@@ -208,4 +297,14 @@ result<base::string> encode_value_json(const core::value& root, value_json_limit
   return value_json_encoder{limits}.encode(root);
 }
 
+result<base::string, schema_error>
+encode_value_json(const data_schema& schema, const core::value& v, value_json_limits limits) {
+  auto valid = schema.validate(v, limits);
+  if (!valid)
+    return unexpected{std::move(valid).error()};
+  auto encoded = value_json_encoder{limits}.encode_guided(schema, v);
+  if (!encoded)
+    return unexpected{schema_error{encoded.error(), schema.root()}};
+  return std::move(*encoded);
+}
 } // namespace caors::serialization
