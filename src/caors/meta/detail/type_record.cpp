@@ -8,7 +8,6 @@
 
 #include "caors/core/containers.h"
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/enum_value_record.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/metadata.h"
@@ -23,7 +22,6 @@ struct type_details {
       : properties(memory::allocator<property_record>{resource}),
         methods(memory::allocator<method_set_record>{resource}),
         nested_types(memory::allocator<nested_type_data>{resource}),
-        enum_values(memory::allocator<enum_value_record>{resource}),
         capabilities(memory::allocator<capability_data>{resource}) {}
 
   type_id parent_id{};
@@ -32,7 +30,6 @@ struct type_details {
   vector<property_record> properties{};
   vector<method_set_record> methods{};
   vector<nested_type_data> nested_types{};
-  vector<enum_value_record> enum_values{};
   vector<capability_data> capabilities{};
 };
 
@@ -117,9 +114,6 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
   replacement->nested_types.insert(replacement->nested_types.end(),
                                    std::make_move_iterator(details_->nested_types.begin()),
                                    std::make_move_iterator(details_->nested_types.end()));
-  replacement->enum_values.insert(replacement->enum_values.end(),
-                                  std::make_move_iterator(details_->enum_values.begin()),
-                                  std::make_move_iterator(details_->enum_values.end()));
   replacement->capabilities.insert(replacement->capabilities.end(),
                                    std::make_move_iterator(details_->capabilities.begin()),
                                    std::make_move_iterator(details_->capabilities.end()));
@@ -224,12 +218,6 @@ bool type_record::members_valid() const noexcept {
 
   for (const nested_type_data& nested_type : value->nested_types) {
     if (!nested_type.valid()) {
-      return false;
-    }
-  }
-
-  for (const enum_value_record& enum_value : value->enum_values) {
-    if (!enum_value.valid()) {
       return false;
     }
   }
@@ -438,82 +426,6 @@ error type_record::add_nested_type(nested_type_data nested_type) {
   return {};
 }
 
-std::size_t type_record::enum_value_count() const noexcept {
-  const type_details* value = details();
-  return value != nullptr ? value->enum_values.size() : 0;
-}
-
-const enum_value_record* type_record::enum_value_at(std::size_t index) const noexcept {
-  const type_details* value = details();
-  return value != nullptr && index < value->enum_values.size() ? &value->enum_values[index]
-                                                               : nullptr;
-}
-
-const enum_value_record* type_record::find_enum_value_ptr(base::string_name name) const noexcept {
-  if (!name) {
-    return nullptr;
-  }
-
-  const type_details* details_value = details();
-  if (details_value == nullptr) {
-    return nullptr;
-  }
-  for (const enum_value_record& value : details_value->enum_values) {
-    if (value.name() == name) {
-      return &value;
-    }
-  }
-
-  return nullptr;
-}
-
-enum_value_record* type_record::mutable_find_enum_value_ptr(base::string_name name) noexcept {
-  if (!name) {
-    return nullptr;
-  }
-
-  for (enum_value_record& value : ensure_details().enum_values) {
-    if (value.name() == name) {
-      return &value;
-    }
-  }
-
-  return nullptr;
-}
-
-const enum_value_record* type_record::find_enum_value_ptr(std::int64_t value) const noexcept {
-  const type_details* details_value = details();
-  if (details_value == nullptr) {
-    return nullptr;
-  }
-  for (const enum_value_record& enum_value : details_value->enum_values) {
-    if (enum_value.to_i64() == value) {
-      return &enum_value;
-    }
-  }
-
-  return nullptr;
-}
-
-const enum_value_record* type_record::find_enum_value_ptr(std::uint64_t value) const noexcept {
-  const type_details* details_value = details();
-  if (details_value == nullptr) {
-    return nullptr;
-  }
-  for (const enum_value_record& enum_value : details_value->enum_values) {
-    if (enum_value.to_u64() == value) {
-      return &enum_value;
-    }
-  }
-
-  return nullptr;
-}
-
-void type_record::add_enum_value(enum_value_record value) {
-  value.rebind_resource(resource_);
-  ensure_details().enum_values.push_back(std::move(value));
-}
-
 const void* type_record::find_capability(capability_key key) const noexcept {
   if (!key) {
     return nullptr;
@@ -548,7 +460,6 @@ const void* type_record::find_static_capability(capability_key key) const noexce
   }
 
   CAORS_FIND_BUILTIN_OPS(scalar_ops)
-  CAORS_FIND_BUILTIN_OPS(enum_ops)
   CAORS_FIND_BUILTIN_OPS(indirect_ops)
   CAORS_FIND_BUILTIN_OPS(sequence_storage)
   CAORS_FIND_BUILTIN_OPS(keyed_storage)

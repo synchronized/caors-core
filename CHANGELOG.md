@@ -17,6 +17,7 @@
 - Variant 的候选查询和分支切换统一使用 `cap::variant`。使用旧视图或 raw ops 的调用方需迁移并重编译。传统序列化保留 `[index, value]` 格式。[分支值](docs/reference/meta.md#分支值)
 - 传统 JSON 和 DOM 读取器在空 `std::optional<T>` 的载荷解码成功后才安装候选。空宿主需要可移动或可复制的元素，已持有的可写元素支持就地更新。[指针与包装类型](docs/reference/serialization.md)
 - 传统枚举序列化保留整数格式。读入非作用域枚举时仅接受该绑定已登记的值。[枚举读写规则](docs/reference/serialization.md)
+- 枚举项支持类型化 metadata 和逐别名查询。使用旧 `enum_capability`、`enum_view`、`enum_value` 或 raw ops 的调用方需迁移至 `cap::enumeration` 并重编译。[迁移示例](docs/reference/meta.md#枚举项的类型化-metadata)
 
 - 顺序容器统一通过 `type.capability<meta::cap::sequence>()` 和 `ref.capability<meta::cap::sequence>()` 查询。原先使用 `meta::sequence_view` 或 `meta::sequence_capability` 的调用方需迁移并重编译。新增按下标重新定位的序列元素位置，冻结注册代中的元素借用保留本代类型，支持只读 span。[Meta 值位置](docs/reference/meta-values.md#定位与修改冻结注册代中的值)
 

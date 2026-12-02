@@ -12,6 +12,15 @@
 
 namespace {
 enum class state : std::uint64_t { idle = 0, active = std::numeric_limits<std::uint64_t>::max() };
+struct label {
+  int code;
+};
+struct editor_hidden {};
+struct immovable {
+  explicit immovable(int value) : value(value) {}
+  immovable(const immovable&) = delete;
+  int value;
+};
 enum flag : signed char { disabled = -1, enabled = 2 };
 using namespace caors;
 using contract = meta::cap::enumeration;
@@ -23,9 +32,12 @@ constexpr auto state_id = guid::literal("498d4ecb-daa9-4698-bfad-3b66a5ccfed9");
 TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", "[meta][serialization]") {
   using namespace caors::serialization;
   meta::registry_builder builder;
-  auto binding =
-      model<state>::make({{"idle", state::idle}, {"active", state::active}, {"on", state::active}});
-  REQUIRE_FALSE(builder.type<state>(state_id).capability<contract>(std::move(binding)).commit());
+  auto registration = builder.type<state>(state_id);
+  registration.value("idle", state::idle);
+  auto active = registration.value("active", state::active);
+  registration.value("on", state::active)(editor_hidden{}, label{20});
+  active(label{10});
+  REQUIRE_FALSE(registration.commit());
   auto registry = builder.build().value();
   auto type = registry.resolve<state>();
   auto facade = type.capability<contract>();
@@ -40,6 +52,12 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
   auto canonical = facade.find(alias->value);
   REQUIRE(canonical);
   CHECK(canonical->name.view() == "active");
+  REQUIRE(alias->metadata().find<editor_hidden>());
+  CHECK_FALSE(canonical->metadata().find<editor_hidden>());
+  REQUIRE(alias->metadata().find<label>());
+  REQUIRE(canonical->metadata().find<label>());
+  CHECK(alias->metadata().find<label>()->code == 20);
+  CHECK(canonical->metadata().find<label>()->code == 10);
   plan_set_builder plans{registry};
   REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
   auto plan = plans.build().value().find(type).value();
@@ -80,4 +98,25 @@ TEST_CASE("非作用域枚举拒绝未声明值、符号错误及越界值", "[m
             .capability<contract>(
                 model<state>::make({{"same", state::idle}, {"same", state::active}}))
             .commit());
+}
+
+TEST_CASE("重复枚举注解拒绝整项注册，不可移动注解可原位构造", "[meta]") {
+  meta::registry_builder builder;
+  auto candidate = builder.type<state>(state_id);
+  candidate.value("active", state::active)(label{1}, label{2});
+  CHECK(candidate.commit() == meta::registration_errc::duplicate_component);
+  REQUIRE_FALSE(builder.build().value().resolve<state>().registered());
+
+  auto binding = model<state>::make({{"active", state::active}});
+  auto& metadata = binding.data.entries.front().metadata();
+  REQUIRE_FALSE(metadata.emplace<immovable>(37));
+  CHECK(metadata.emplace<const immovable>(99) == meta::registration_errc::duplicate_component);
+  meta::registry_builder retry;
+  REQUIRE_FALSE(retry.type<state>(state_id).capability<contract>(std::move(binding)).commit());
+  auto registry = retry.build().value();
+  auto facade = registry.resolve<state>().capability<contract>();
+  REQUIRE(facade.find("active"));
+  auto* kept = facade.find("active")->metadata().find<const immovable&>();
+  REQUIRE(kept);
+  CHECK(kept->value == 37);
 }

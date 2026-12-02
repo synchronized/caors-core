@@ -5,7 +5,7 @@
 #define CAORS_REGISTRATION_ENUM_BUILDER_H_
 
 #include "caors/meta/capability_bind.h"
-#include "caors/meta/detail/enum_value_record.h"
+#include "caors/meta/detail/enumeration_registration.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/static_type_record_model.h"
 #include "caors/meta/error.h"
@@ -76,6 +76,8 @@ public:
 
   /** @brief 挂载外部生命周期管理的运行期 capability。 */
   template <typename Capability> enum_builder& capability(const Capability* capability) {
+    if (status_)
+      return *this;
     using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
     status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), capability);
     return *this;
@@ -85,6 +87,8 @@ public:
   template <typename Capability>
     requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)
   enum_builder& capability(Capability&& capability) {
+    if (status_)
+      return *this;
     using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
     status_ =
         pending_.add_owned_capability(meta::capability_key_of<capability_type>(),
@@ -95,6 +99,8 @@ public:
 
   /** @brief 从 C++ 类型静态 capability provider 挂载 capability。 */
   template <typename Capability> enum_builder& capability() {
+    if (status_)
+      return *this;
     using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
     if constexpr (meta::detail::has_capability_model_v<capability_type, value_type>) {
       using model_type = meta::capability_model<capability_type, value_type>;
@@ -164,24 +170,12 @@ public:
     }
 
     using contract = meta::cap::enumeration;
-    using traits = meta::cap::enumeration_traits<value_type>;
-    if constexpr (traits::enabled) {
-      auto binding = meta::cap::capability_model<contract, traits>::make();
-      const auto& data = pending_.data();
-      for (std::size_t i = 0; i < data.enum_value_count(); ++i) {
-        const auto& e = *data.enum_value_at(i);
-        if constexpr (std::is_signed_v<typename traits::number_type>)
-          binding.data.entries.push_back({e.name(), e.to_i64()});
-        else
-          binding.data.entries.push_back({e.name(), e.to_u64()});
-      }
-      using binding_type = decltype(binding);
-      status_ = pending_.add_owned_capability(meta::cap::contract_id<contract>(),
-                                              meta::detail::make_owned_capability<binding_type>(
-                                                  std::move(binding), pending_.resource()));
-      if (status_)
-        return status_;
-    }
+    using binding_type = meta::cap::capability_binding<contract>;
+    status_ = pending_.add_owned_capability(meta::cap::contract_id<contract>(),
+                                            meta::detail::make_owned_capability<binding_type>(
+                                                std::move(values_.binding), pending_.resource()));
+    if (status_)
+      return status_;
     status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
     if (!status_) {
       committed_type_ = registry_->template find_type<value_type>();
@@ -220,46 +214,36 @@ private:
     return add_enum_value(entry.name, entry.value);
   }
 
-  enum_builder& apply_enum_value_metadata(string_name value_name,
-                                          const meta::registration::metadata_entry& entry) {
-    return set_enum_value_metadata(value_name, entry.key, entry.value);
+  template <typename M> void apply_enum_value_metadata(std::size_t index, M&& entry) {
+    if (status_)
+      return;
+    if (index >= values_.binding.data.entries.size()) {
+      status_ = meta::registration_errc::invalid_argument;
+      return;
+    }
+    if constexpr (std::same_as<std::remove_cvref_t<M>, meta::registration::metadata_entry>) {
+      if (!entry.key) {
+        status_ = meta::registration_errc::invalid_type;
+        return;
+      }
+      auto& annotations = values_.binding.data.entries[index].metadata();
+      auto* named = annotations.template find_mutable<meta::metadata_map>();
+      if (!named) {
+        status_ = annotations.template emplace<meta::metadata_map>(
+            meta::make_metadata_map(pending_.resource()));
+        if (status_)
+          return;
+        named = annotations.template find_mutable<meta::metadata_map>();
+      }
+      meta::set_metadata(*named, entry.key, std::forward<M>(entry).value);
+    } else {
+      status_ = values_.annotate(index, std::forward<M>(entry));
+    }
   }
 
-  enum_builder& apply_enum_value_metadata(string_name value_name,
-                                          meta::registration::metadata_entry&& entry) {
-    return set_enum_value_metadata(value_name, entry.key, std::move(entry.value));
-  }
-
-  enum_builder& add_enum_value(string_name name, T enum_value) {
-    if (status_) {
-      return *this;
-    }
-
-    if (!name || pending_.find_enum_value_ptr(name) != nullptr) {
-      status_ = {!name ? meta::registration_errc::invalid_type
-                       : meta::registration_errc::duplicate_name};
-      return *this;
-    }
-
-    using underlying_type = std::underlying_type_t<value_type>;
-    const underlying_type raw = static_cast<underlying_type>(enum_value);
-    pending_.add_enum_value(meta::detail::enum_value_record{name, static_cast<std::int64_t>(raw),
-                                                            static_cast<std::uint64_t>(raw)});
-    return *this;
-  }
-
-  enum_builder& set_enum_value_metadata(string_name value_name, meta::metadata_key key,
-                                        meta::metadata_value value) {
-    if (status_) {
-      return *this;
-    }
-
-    if (!key || !value_name) {
-      status_ = {meta::registration_errc::invalid_type};
-      return *this;
-    }
-
-    status_ = pending_.set_enum_value_metadata(value_name, key, std::move(value));
+  enum_builder& add_enum_value(string_name name, T value) {
+    if (!status_)
+      status_ = values_.add(name, value);
     return *this;
   }
 
@@ -267,6 +251,9 @@ private:
     if (status_) {
       return status_;
     }
+
+    if (!meta::cap::enumeration::validate(values_.binding))
+      return meta::registration_errc::invalid_argument;
 
     const meta::detail::type_record* fallback =
         meta::detail::static_type_record_ptr_of<value_type>();
@@ -279,6 +266,7 @@ private:
 
   meta::registry* registry_ = nullptr;
   meta::detail::pending_type_record pending_{};
+  meta::detail::enumeration_registration<value_type> values_;
   meta::type committed_type_{};
   error status_{};
 };
@@ -286,15 +274,11 @@ private:
 /** @brief 刚注册枚举项的绑定对象，用于追加枚举项 metadata。 */
 template <typename T> class enum_value_bind final {
 public:
-  enum_value_bind(enum_builder<T>& builder, string_name value_name) noexcept
-      : builder_(&builder), value_name_(value_name) {}
+  enum_value_bind(enum_builder<T>& builder, std::size_t index) noexcept
+      : builder_(&builder), index_(index) {}
 
   template <typename... Entries> enum_builder<T>& operator()(Entries&&... entries) {
-    static_assert(
-        (std::is_same_v<std::remove_cvref_t<Entries>, meta::registration::metadata_entry> && ...),
-        "registration::enum_value_bind::operator() expects meta::registration::metadata(...) "
-        "entries");
-    (builder_->apply_enum_value_metadata(value_name_, std::forward<Entries>(entries)), ...);
+    (builder_->apply_enum_value_metadata(index_, std::forward<Entries>(entries)), ...);
     return *builder_;
   }
 
@@ -341,7 +325,7 @@ public:
 
 private:
   enum_builder<T>* builder_ = nullptr;
-  string_name value_name_{};
+  std::size_t index_;
 };
 
 template <typename T>
@@ -350,8 +334,9 @@ enum_value_bind<T> enum_builder<T>::value(std::string_view name, T enum_value) {
 }
 
 template <typename T> enum_value_bind<T> enum_builder<T>::value(string_name name, T enum_value) {
+  const auto index = values_.binding.data.entries.size();
   add_enum_value(name, enum_value);
-  return enum_value_bind<T>{*this, status_.succeeded() ? name : string_name{}};
+  return enum_value_bind<T>{*this, index};
 }
 
 /** @brief 在指定上下文中创建枚举类型注册构建器。 */

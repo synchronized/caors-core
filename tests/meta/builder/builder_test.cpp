@@ -145,12 +145,13 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
 }
 
 TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
+  struct editor_hidden {};
   auto builder =
       caors::registration::enum_<reflected_meta_state>("caors.test.meta.reflected_state");
   builder(caors::registration::value("idle", reflected_meta_state::idle),
           caors::registration::value("running", reflected_meta_state::running))
       .value("hidden", reflected_meta_state::hidden)(
-          caors::meta::registration::metadata("editor_hidden", true));
+          editor_hidden{}, caors::meta::registration::metadata("editor_hidden", true));
 
   REQUIRE(builder.commit() == caors::error{});
   REQUIRE(builder.succeeded());
@@ -158,28 +159,24 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
   const caors::meta::type type = caors::meta::find<reflected_meta_state>();
   REQUIRE(type);
   CHECK(type.kind() == caors::meta::type_kind::enumeration);
-  const caors::meta::enum_capability values = type.get_capability<caors::meta::enum_capability>();
+  auto values = type.capability<caors::meta::cap::enumeration>();
   REQUIRE(values);
-  CHECK(values.value_count() == 3);
-
-  const caors::meta::enum_value idle = values.find_value("idle");
+  REQUIRE(values.entries().size() == 3);
+  const auto* idle = values.find("idle");
   REQUIRE(idle);
-  CHECK(idle.name() == "idle");
-  REQUIRE(idle.get<reflected_meta_state>().has_value());
-  CHECK(*idle.get<reflected_meta_state>() == reflected_meta_state::idle);
-
-  const caors::meta::enum_value running = values.find_value(reflected_meta_state::running);
+  CHECK(idle->value == caors::meta::cap::enumeration_number{std::int64_t{1}});
+  const auto* running = values.find(std::int64_t{2});
   REQUIRE(running);
-  CHECK(running.name() == "running");
-  CHECK(running.to_i64() == 2);
-  CHECK(running.to_u64() == 2U);
-
-  const caors::meta::enum_value hidden = values.value_at(2);
-  REQUIRE(hidden);
-  CHECK(hidden.name() == "hidden");
-  const caors::string_name editor_hidden_key{"editor_hidden"};
-  REQUIRE(hidden.find_metadata(editor_hidden_key) != nullptr);
-  CHECK(hidden.find_metadata(editor_hidden_key)->as_bool());
+  CHECK(running->name == "running");
+  const auto& hidden = values.entries()[2];
+  CHECK(hidden.name == "hidden");
+  REQUIRE(hidden.metadata().find<editor_hidden>());
+  CHECK_FALSE(idle->metadata().find<editor_hidden>());
+  const auto* named = hidden.metadata().find<caors::meta::metadata_map>();
+  REQUIRE(named);
+  const auto* flag = caors::meta::find_metadata(*named, caors::string_name{"editor_hidden"});
+  REQUIRE(flag);
+  CHECK(flag->as_bool());
 }
 
 TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {

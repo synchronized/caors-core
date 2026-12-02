@@ -16,7 +16,6 @@
 namespace caors::meta {
 
 struct indirect_ops;
-struct enum_ops;
 struct pair_ops;
 struct tuple_ops;
 
@@ -29,7 +28,6 @@ class any_ref;
 class owned_value;
 class value;
 class indirect_view;
-class enum_view;
 class pair_view;
 class tuple_view;
 

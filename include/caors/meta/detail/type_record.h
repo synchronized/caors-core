@@ -23,7 +23,6 @@
 namespace caors::meta::detail {
 
 class registry_state;
-class enum_value_record;
 class method_record;
 class method_set_record;
 class property_record;
@@ -118,13 +117,6 @@ public:
   [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id id) const noexcept;
   [[nodiscard]] error add_nested_type(nested_type_data nested_type);
-  [[nodiscard]] std::size_t enum_value_count() const noexcept;
-  [[nodiscard]] const enum_value_record* enum_value_at(std::size_t index) const noexcept;
-  [[nodiscard]] const enum_value_record* find_enum_value_ptr(string_name name) const noexcept;
-  [[nodiscard]] enum_value_record* mutable_find_enum_value_ptr(string_name name) noexcept;
-  [[nodiscard]] const enum_value_record* find_enum_value_ptr(std::int64_t value) const noexcept;
-  [[nodiscard]] const enum_value_record* find_enum_value_ptr(std::uint64_t value) const noexcept;
-  void add_enum_value(enum_value_record value);
   [[nodiscard]] const void* find_capability(capability_key key) const noexcept;
   [[nodiscard]] const void* find_static_capability(capability_key key) const noexcept;
   [[nodiscard]] bool contains_capability(capability_key key) const noexcept;

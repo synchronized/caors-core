@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/cap/map.h"
 #include "caors/meta/cap/sequence.h"
@@ -111,13 +112,15 @@ TEST_CASE("meta static type data - enum capability describes integer conversion"
   REQUIRE(type.valid());
   CHECK(type.kind() == caors::meta::type_kind::enumeration);
 
-  const auto* ops = ops_of<caors::meta::enum_ops, static_type_enum>();
-  REQUIRE(ops != nullptr);
-  CHECK(ops->is_signed);
-
+  namespace cap = caors::meta::cap;
+  auto facade = type.capability<cap::enumeration>();
+  REQUIRE(facade);
+  CHECK(facade.is_signed());
   static_type_enum value = static_type_enum::positive;
-  CHECK(ops->to_i64(&value) == 7);
-  CHECK(ops->from_i64(&value, -1));
+  auto view = facade.bind<cap::access::read_write>(caors::meta::any_ref::from(value));
+  REQUIRE(view);
+  CHECK(view->read() == cap::enumeration_number{std::int64_t{7}});
+  CHECK(view->write(std::int64_t{-1}));
   CHECK(value == static_type_enum::negative);
 }
 

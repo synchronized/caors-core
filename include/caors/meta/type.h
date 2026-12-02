@@ -32,7 +32,6 @@ class type;
 class property;
 class method;
 class method_set;
-struct enum_ops;
 struct indirect_ops;
 struct pair_ops;
 struct tuple_ops;
@@ -188,7 +187,6 @@ public:
       const auto* binding = detail::selected_binding<cap::scalar>(*this);
       return binding ? &binding->ops : nullptr;
     } else if constexpr (std::is_same_v<ops_type, value_storage_ops> ||
-                         std::is_same_v<ops_type, enum_ops> ||
                          std::is_same_v<ops_type, indirect_ops> ||
                          std::is_same_v<ops_type, pair_ops> ||
                          std::is_same_v<ops_type, tuple_ops>) {

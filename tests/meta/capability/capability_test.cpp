@@ -456,34 +456,23 @@ TEST_CASE("meta - enum type capability facade converts bound enum values", "[met
   facade_enum value = facade_enum::high;
   const caors::meta::type type = caors::meta::resolve<facade_enum>();
 
-  const caors::meta::enum_capability capability =
-      type.get_capability<caors::meta::enum_capability>();
+  namespace cap = caors::meta::cap;
+  auto capability = type.capability<cap::enumeration>();
   REQUIRE(capability);
   CHECK(capability.is_signed());
-
-  caors::meta::any_ref ref = caors::meta::any_ref::from(value);
-  const caors::meta::enum_view view = capability.bind(ref);
+  auto ref = caors::meta::any_ref::from(value);
+  auto view = capability.bind<cap::access::read_write>(ref);
   REQUIRE(view);
-  CHECK(view.writable());
-
-  const std::optional<std::int64_t> encoded = view.to_i64();
-  REQUIRE(encoded.has_value());
-  CHECK(*encoded == 9);
-
-  CHECK(view.from_i64(-1));
+  CHECK(view->read() == cap::enumeration_number{std::int64_t{9}});
+  CHECK(view->write(std::int64_t{-1}));
   CHECK(value == facade_enum::low);
-
-  const caors::meta::enum_view direct = ref.get_capability<caors::meta::enum_capability>();
+  auto direct = ref.capability<cap::enumeration>();
   REQUIRE(direct);
-  CHECK(direct.to_i64() == -1);
-
+  CHECK(direct->read() == cap::enumeration_number{std::int64_t{-1}});
   const facade_enum readonly_value = facade_enum::high;
-  const caors::meta::enum_view readonly =
-      capability.bind(caors::meta::any_ref::from(readonly_value));
-  REQUIRE(readonly);
-  CHECK_FALSE(readonly.writable());
-  CHECK_FALSE(readonly.from_i64(-1));
-
+  auto readonly = caors::meta::any_ref::from(readonly_value);
+  CHECK(capability.bind(readonly));
+  CHECK_FALSE(capability.bind<cap::access::read_write>(readonly));
   int wrong_type = 0;
   CHECK_FALSE(capability.bind(caors::meta::any_ref::from(wrong_type)));
 }

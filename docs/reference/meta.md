@@ -557,7 +557,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
   `value_ops` / `factory_ops` 内部，定义在 `meta/value_ops.h`，公开 factory 查询使用
   `factory_capability`。
 - `type_semantics`：保存该类型在反射、序列化和 value 模块中的运行期形态。
-- `builtin_ops`：保存一个固定内置互斥函数表，例如枚举、间接值、顺序容器、集合、关联容器、pair、tuple 或 variant。
+- `builtin_ops`：保存一个固定内置互斥函数表，例如间接值、容器存储、pair 或 tuple。
 - `static_capabilities`：保存模块声明的静态能力表，例如对象指针、对象句柄访问函数表和
   serialization codec 函数表。
 
@@ -565,7 +565,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 `meta/detail/static_type_name.h` 负责静态节点默认显示名生成；
 `meta/detail/static_type_record_model.h` 负责静态节点的语义填充和构建实现；
 `meta/detail/builtin_ops_model.h` 作为内置 ops 聚合入口，只负责引入
-`meta/detail/builtin/*.h` 并选择当前类型的内置 ops；`builtin/enum_ops_model.h`、
+`meta/detail/builtin/*.h` 并选择当前类型的内置 ops。
 `builtin/indirect_ops_model.h`、
 `builtin/pair_ops_model.h` 和 `builtin/tuple_ops_model.h` 分别负责对应能力的具名 static 回调和 `*_ops_model<T>`
 生成。Map、Set、Variant 的绑定由各自的 `cap/map/model.h`、`cap/set/model.h` 和 `cap/variant/model.h` 生成。
@@ -592,7 +592,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `*_ops_model<T>` 内部优先使用具名 static 回调组装函数表，避免把类型擦除回调散落在匿名 lambda
   或临时初始化表达式里。局部遍历适配可以使用短 lambda，但对外保存到 `*_ops` 的函数指针应来自
   明确命名的 model 回调。
-- 静态类型节点的内置 ops 同样遵循这套规则：`enum_ops_model<T>`、`indirect_ops_model<T>`、
+- 静态类型节点的内置 ops 同样遵循这套规则：`indirect_ops_model<T>`、
   `pair_ops_model<T>` 和 `tuple_ops_model<T>` 负责生成内置访问函数表。Tuple 按索引展开每个元素的访问函数。
 - `*_data` 保留给注册表 extension、配置数据或纯元数据结构，不用于命名一组运行期分发函数。
 - `*_ops` 不是 C++ ABI 层面的虚函数表，不依赖继承；它只是 CAORS 内部统一的函数表命名。
@@ -606,12 +606,11 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `indirect`：该类型是否具备一层间接值语义，例如裸指针或 wrapper。
 - `nullable`：运行期值是否可能为空。
 
-具体访问函数表由 `builtin_ops` 或模块 ops 持有，用来描述枚举转换、容器、指针、wrapper、
+具体访问函数表由 `builtin_ops` 或模块 ops 持有，用来描述容器、指针、wrapper、
 对象引用、pair、tuple 和 variant 访问能力。当前内置 ops 由 CAORS 定义，并且同一类型只会持有一个
 对应 ops；内部通过 `meta::type::get_raw_ops<Ops>()` 查询：
 
 - `meta::indirect_ops`：裸指针或 wrapper 的内部值访问、持值检测、重置和确保持值函数。
-- `meta::enum_ops`：枚举类型和整数之间的转换函数。
 - `pair_ops` / `tuple_ops`：二元组和 tuple-like 的运行期访问函数。
 
 模块静态能力通过 `meta::capabilities::module_static_capability_list<Module, T>` 声明。
@@ -929,38 +928,36 @@ caors::registration::type_<actor>("game.actor")
     .commit();
 ```
 
-枚举项也使用同样的绑定风格。`registration::value(name, value)` 适合在 `operator()` 中批量注册，
-`.value(name, value)` 适合链式追加并给枚举项挂 metadata：
+### 枚举项的类型化 metadata
+
+`registry_builder` 和 `registration::enum_<T>()` 都支持在 `.value(name, value)` 后用括号登记注解。
+同值别名可以分别携带注解。以下示例仅隐藏旧名称 `on`。
 
 ```cpp
-enum class actor_state {
-  idle,
-  running,
-  hidden,
-};
-
-caors::registration::enum_<actor_state>("game.actor_state")
-    (caors::registration::value("idle", actor_state::idle),
-     caors::registration::value("running", actor_state::running))
-    .value("hidden", actor_state::hidden)
-    (caors::meta::registration::metadata("editor_hidden", true))
-    .commit();
-
-caors::meta::type state_type = caors::meta::find<actor_state>();
-caors::meta::enum_capability values =
-    state_type.get_capability<caors::meta::enum_capability>();
-caors::meta::enum_value hidden = values.find_value("hidden");
+enum class actor_state { idle, running };
+struct editor_hidden {};
+caors::meta::registry_builder builder;
+auto declaration = builder.type<actor_state>(caors::guid::literal("1ec31218-de42-4723-ab91-dcbe1748afb3"));
+declaration.value("idle", actor_state::idle)
+    .value("running", actor_state::running)
+    .value("on", actor_state::running)(editor_hidden{});
+auto status = declaration.commit();
+auto registry = builder.build().value();
+auto state_type = registry.resolve<actor_state>();
+auto values = state_type.capability<caors::meta::cap::enumeration>();
+if (const auto* entry = values.find("on")) {
+  bool hidden = entry->metadata().find<editor_hidden>() != nullptr;
+}
 ```
 
-枚举项按注册顺序保存，通过 `meta::enum_capability` 查询：
-`values.value_count()`、`values.value_at(index)`、`values.find_value(name)` 或
-`values.find_value(enum_value)`。重复枚举项名称返回 `meta::registration_errc::duplicate_name`；重复数值允许作为别名，
-按数值查询时返回第一条注册项。`meta::type` 本身不暴露枚举专用 API，具体类型级行为统一走
-`get_capability<Capability>()`。
+`entries()` 按登记顺序遍历。`find(name)` 定位具体名称，`find(number)` 返回首个同值登记项。
+`underlying_type()` 和 `is_signed()` 可查询底层类型和符号。
 
-包含 `caors/meta/cap/enumeration.h` 后，`type.capability<cap::enumeration>()` 可查询
-`underlying_type()`、整数符号和登记顺序。`find(name)` 接受别名，`find(number)` 返回同值的首个名称。
-需要读取某个枚举项的 metadata 时，使用上面的 `enum_value` 接口。
+`caors/meta/metadata_set.h` 提供 `meta::metadata_set`。每项按去掉 cv/ref 的原生类型 ID 保存一份载荷；
+同一项重复登记同类型会返回 `registration_errc::duplicate_component`。装配绑定时可用
+`metadata().emplace<T>(args...)` 原位构造不可移动的注解。冻结后的查询返回只读借用，使用期间须持有有效注册代。
+旧的 `registration::metadata("key", value)` 输入由原有枚举构建器接收，查询时先用
+`entry->metadata().find<meta::metadata_map>()` 取得命名表，再用 `meta::find_metadata` 按键读取。
 
 ```cpp
 namespace cap = caors::meta::cap;
@@ -1272,10 +1269,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - `registration::type_<T>("name")`：推荐的显式命名注册入口。
 - `registration::enum_<T>("name")`：枚举类型注册入口；调用 `.commit()` 后发布枚举类型数据，注册后
   `meta::type::kind()` 为 `meta::type_kind::enumeration`。
-- `registration::value(name, value)` / `registration::enum_<T>().value(name, value)`：注册枚举项；查询时通过
-  `meta::enum_capability` 返回的 `meta::enum_value` 访问名称、整数值和 metadata。
-- `meta::enum_view`：由 `enum_capability::bind(any_ref)` 或
-  `any_ref::get_capability<enum_capability>()` 获得，负责实际枚举实例的整数读取和写入。
+- 枚举声明、别名、注解及按整数读写的接口见[枚举项的类型化 metadata](#枚举项的类型化-metadata)。
 - `registration::type_<T>(name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
 - `registration::type_<T>(name).meta().factory()` / `.factory(construct, destroy)`：给已注册类型注册运行期 factory，保存运行期值构造和销毁策略；查询时使用 `meta::type::get_capability<meta::factory_capability>()`，推荐通过 `factory_capability::construct()` 获取拥有生命周期的 `any`。
 - `registration::type_<T>(name).meta().constructor<Args...>()`：注册运行期参数构造策略；查询时使用

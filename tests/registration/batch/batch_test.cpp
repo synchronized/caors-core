@@ -109,11 +109,11 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
 
   const caors::meta::type state_type = caors::meta::find<batch_state>();
   REQUIRE(state_type.registered());
-  const caors::meta::enum_capability values =
-      state_type.get_capability<caors::meta::enum_capability>();
+  auto values = state_type.capability<caors::meta::cap::enumeration>();
   REQUIRE(values);
-  CHECK(values.value_count() == 2);
-  CHECK(values.find_value("running").get<batch_state>() == batch_state::running);
+  CHECK(values.entries().size() == 2);
+  REQUIRE(values.find("running"));
+  CHECK(values.find("running")->value == caors::meta::cap::enumeration_number{std::int64_t{1}});
 }
 
 TEST_CASE("registration batch - stops at first failed item and records diagnostic",

@@ -7,6 +7,7 @@
 #include "caors/base/string_name.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
+#include "caors/meta/metadata_set.h"
 
 #include <cstdint>
 #include <string_view>
@@ -17,8 +18,17 @@ namespace caors::meta::cap {
 using enumeration_number = std::variant<std::int64_t, std::uint64_t>;
 /** @brief 枚举名称及其数值；同值的第一个名称是规范名称。 */
 struct enumeration_entry {
+  enumeration_entry() = default;
+  enumeration_entry(base::string_name name, enumeration_number value) : name(name), value(value) {}
   base::string_name name;
   enumeration_number value;
+  /** @brief 仅此登记项的注解，同值别名分别保存。 */
+  [[nodiscard]] const metadata_set& metadata() const noexcept { return metadata_; }
+  /** @brief 构建绑定期间编辑本项的注解。 */
+  [[nodiscard]] metadata_set& metadata() noexcept { return metadata_; }
+
+private:
+  metadata_set metadata_;
 };
 /** @brief 冻结后按声明顺序保存名称和别名。 */
 struct enumeration_data {

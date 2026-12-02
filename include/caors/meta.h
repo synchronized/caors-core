@@ -5,11 +5,11 @@
 #define CAORS_META_H_
 
 #include "caors/meta/argument.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/capability.h"
 #include "caors/meta/capability_facade.h"
 #include "caors/meta/constructor.h"
 #include "caors/meta/context.h"
-#include "caors/meta/enum_value.h"
 #include "caors/meta/instance.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/method.h"

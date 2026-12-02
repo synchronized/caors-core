@@ -6,8 +6,9 @@
 
 #include "caors/base/result.h"
 #include "caors/core/owned_object.h"
-#include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/annotated_construction.h"
+#include "caors/meta/cap/owned_object/contract.h"
+#include "caors/meta/detail/enumeration_registration.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
 #include "caors/meta/registry_ref.h"
@@ -74,6 +75,45 @@ public:
       return *this;
     }
 
+    /** @brief 定位本次声明的枚举项。借用类型构建器，仅在其提交前使用。 */
+    class enum_value_proxy {
+      friend class type_registration;
+      enum_value_proxy(type_registration& owner, std::size_t index)
+          : owner_(owner), index_(index) {}
+
+    public:
+      template <typename... M> type_registration& operator()(M&&... annotations) {
+        if (!owner_.registry_ || index_ >= owner_.enumerators_.binding.data.entries.size()) {
+          if (!owner_.status_)
+            owner_.status_ = registration_errc::invalid_argument;
+          return owner_;
+        }
+        auto add = [&](auto&& item) {
+          if (!owner_.status_)
+            owner_.status_ =
+                owner_.enumerators_.annotate(index_, std::forward<decltype(item)>(item));
+        };
+        (add(std::forward<M>(annotations)), ...);
+        return owner_;
+      }
+      auto value(std::string_view name, T item) { return owner_.value(name, item); }
+      [[nodiscard]] error commit() { return owner_.commit(); }
+
+    private:
+      type_registration& owner_;
+      std::size_t index_;
+    };
+
+    /** @brief 按登记顺序添加枚举项。同值别名可分别附加类型化元数据。 */
+    enum_value_proxy value(std::string_view name, T item)
+      requires(std::is_enum_v<T> && cap::enumeration_traits<T>::enabled)
+    {
+      const auto index = enumerators_.binding.data.entries.size();
+      if (!status_)
+        status_ = enumerators_.add(string_name{name}, item);
+      return {*this, index};
+    }
+
     /** @brief 授权此类型作为独占 Base 句柄的可创建候选，无需先登记反射父类。 */
     template <typename Base>
       requires core::detail::owned_object_constructible<Base, T>
@@ -133,6 +173,13 @@ public:
         return status_;
       if (!registry_)
         return registration_errc::invalid_argument;
+      if constexpr (std::is_enum_v<T> && cap::enumeration_traits<T>::enabled) {
+        if (!enumerators_.binding.data.entries.empty()) {
+          capability<cap::enumeration>(std::move(enumerators_.binding));
+          if (status_)
+            return status_;
+        }
+      }
       auto* target = std::exchange(registry_, nullptr);
       if (!candidates_.entries.empty()) {
         using declarations = cap::detail::owned_candidate_declarations;
@@ -157,6 +204,13 @@ public:
     registry* registry_;
     detail::pending_type_record pending_;
     cap::detail::owned_candidate_declarations candidates_;
+#if defined(_MSC_VER)
+    [[msvc::no_unique_address]]
+#else
+    [[no_unique_address]]
+#endif
+    std::conditional_t<std::is_enum_v<T> && cap::enumeration_traits<T>::enabled,
+                       detail::enumeration_registration<T>, cap::empty_data> enumerators_;
     error status_;
   };
 

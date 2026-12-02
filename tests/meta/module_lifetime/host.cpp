@@ -5,6 +5,7 @@
 #include "caors/platform/shared_library.h"
 
 #include "caors/memory/tracking.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/map.h"
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/sequence.h"
@@ -17,7 +18,6 @@
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/capabilities.h"
-#include "caors/meta/value/enum_view.h"
 #include "caors/meta/value/indirect_view.h"
 #include "caors/meta/value/pair_view.h"
 #include "caors/meta/value/tuple_view.h"
@@ -181,7 +181,10 @@ int main(int argc, char** argv) {
   if (!optional)
     return fail("无法绑定 optional");
   auto optional_value = optional->value();
-  auto enum_value = object.get_ref("enum").get_capability<caors::meta::enum_capability>();
+  auto bound_enum = object.get_ref("enum").capability<caors::meta::cap::enumeration>();
+  if (!bound_enum)
+    return fail("无法绑定枚举");
+  auto enum_value = std::move(*bound_enum);
   auto schema = reflected.get_capability<caors::serialization::schema_capability>();
   auto proxy_capability = reflected.get_capability<module_proxy_capability>();
   auto proxy_view = owned.ref().get_capability<module_proxy_capability>();
@@ -218,7 +221,7 @@ int main(int argc, char** argv) {
       *optional_value.try_borrow_const().try_get<int>() != 10 || !created_owner ||
       !reflected_object || !object_factory ||
       !created_owner.get_type().same_context_type(reflected_object) || !enum_value ||
-      enum_value.to_i64() != std::optional<std::int64_t>{12} || !schema ||
+      enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} || !schema ||
       schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
       !proxy_view || proxy_view.proxy_value() != 42 || !codec || !constructor ||
       constructor.argument_count() != 1 || !constructor_owned || constructed_value == nullptr ||

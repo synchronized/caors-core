@@ -4,7 +4,6 @@
 #ifndef CAORS_META_DETAIL_PENDING_TYPE_RECORD_H_
 #define CAORS_META_DETAIL_PENDING_TYPE_RECORD_H_
 
-#include "caors/meta/detail/enum_value_record.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_record.h"
@@ -126,20 +125,6 @@ public:
   [[nodiscard]] error add_nested_type(nested_type_data nested_type) {
     return data_.add_nested_type(std::move(nested_type));
   }
-
-  [[nodiscard]] const enum_value_record* find_enum_value_ptr(string_name name) const noexcept {
-    return data_.find_enum_value_ptr(name);
-  }
-  [[nodiscard]] error set_enum_value_metadata(string_name name, metadata_key key,
-                                              metadata_value value) {
-    enum_value_record* enum_value = data_.mutable_find_enum_value_ptr(name);
-    if (enum_value == nullptr || !key) {
-      return {registration_errc::invalid_type};
-    }
-    enum_value->set_metadata(key, std::move(value));
-    return {};
-  }
-  void add_enum_value(enum_value_record value) { data_.add_enum_value(std::move(value)); }
 
   [[nodiscard]] bool contains_capability(capability_key key) const noexcept {
     return data_.contains_capability(key);
