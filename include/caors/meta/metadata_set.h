@@ -16,6 +16,9 @@ namespace caors::meta {
 class metadata_set {
 public:
   metadata_set() = default;
+  /** @brief 借用指定资源来存储条目和堆载荷，资源须活过这些分配。 */
+  explicit metadata_set(base::memory_resource& resource)
+      : entries_(base::allocator<item>{resource}) {}
   metadata_set(const metadata_set&) = delete;
   metadata_set& operator=(const metadata_set&) = delete;
   metadata_set(metadata_set&&) noexcept = default;
@@ -26,7 +29,7 @@ public:
     using value_type = std::remove_cvref_t<T>;
     if (find<value_type>())
       return registration_errc::duplicate_component;
-    core::erased_storage payload;
+    core::erased_storage payload{*entries_.get_allocator().resource()};
     payload.emplace<value_type>(std::forward<Args>(args)...);
     entries_.push_back({runtime_type_of<value_type>(), std::move(payload)});
     return {};

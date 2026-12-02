@@ -107,7 +107,7 @@ private:
             native_construction{runtime_type_of<T>(), parameters, call,
                                 [](const type& target) noexcept -> const native_construction* {
                                   const auto* metadata =
-                                      target.get_raw_ops<annotated_construction>();
+                                      target.find_metadata<annotated_construction>();
                                   return metadata ? &metadata->signature() : nullptr;
                                 }}};
   }

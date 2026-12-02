@@ -112,6 +112,11 @@ namespace {
 
 } // namespace
 
+const metadata_set* type::typed_metadata() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? record->typed_metadata() : nullptr;
+}
+
 const metadata_map& type::metadata() const noexcept {
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
   if (data == nullptr) {

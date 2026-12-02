@@ -19,7 +19,7 @@ namespace caors::meta::detail {
 
 struct type_details {
   explicit type_details(memory::memory_resource* resource)
-      : properties(memory::allocator<property_record>{resource}),
+      : annotations(*resource), properties(memory::allocator<property_record>{resource}),
         methods(memory::allocator<method_set_record>{resource}),
         nested_types(memory::allocator<nested_type_data>{resource}),
         capabilities(memory::allocator<capability_data>{resource}) {}
@@ -27,6 +27,7 @@ struct type_details {
   type_id parent_id{};
   parent_cast_ops parent_cast{};
   memory::unique_ptr<meta::metadata_map> metadata{};
+  metadata_set annotations;
   vector<property_record> properties{};
   vector<method_set_record> methods{};
   vector<nested_type_data> nested_types{};
@@ -118,6 +119,7 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
                                    std::make_move_iterator(details_->capabilities.begin()),
                                    std::make_move_iterator(details_->capabilities.end()));
 
+  replacement->annotations = std::move(details_->annotations);
   memory::destroy(details_, resource_);
   details_ = replacement.release();
   resource_ = resolved;
@@ -243,6 +245,12 @@ const meta::metadata_value* type_record::find_metadata(meta::metadata_key key) c
   const type_details* value = details();
   return value != nullptr && value->metadata != nullptr ? meta::find_metadata(*value->metadata, key)
                                                         : nullptr;
+}
+
+metadata_set& type_record::annotations() { return ensure_details().annotations; }
+
+const metadata_set* type_record::typed_metadata() const noexcept {
+  return details_ ? &details_->annotations : nullptr;
 }
 
 void type_record::set_metadata(meta::metadata_key key, meta::metadata_value value) {

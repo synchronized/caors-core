@@ -137,6 +137,8 @@ public:
     return data_.add_owned_capability(key, std::move(capability));
   }
 
+  [[nodiscard]] metadata_set& annotations() { return data_.annotations(); }
+
   [[nodiscard]] error set_type_metadata(metadata_key key, metadata_value value) {
     if (!key) {
       return {registration_errc::invalid_type};

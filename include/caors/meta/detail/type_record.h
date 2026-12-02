@@ -5,13 +5,14 @@
 #define CAORS_META_DETAIL_TYPE_RECORD_H_
 
 #include "caors/base/string_name.h"
+#include "caors/base/type_id.h"
 #include "caors/error.h"
 #include "caors/meta/detail/builtin/ops.h"
 #include "caors/meta/detail/capability_data.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/metadata.h"
+#include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
-#include "caors/base/type_id.h"
 #include "caors/meta/value_ops.h"
 
 #include <cstddef>
@@ -101,6 +102,8 @@ public:
   [[nodiscard]] bool members_valid() const noexcept;
   [[nodiscard]] const meta::metadata_map& metadata() const noexcept;
   [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;
+  [[nodiscard]] metadata_set& annotations();
+  [[nodiscard]] const metadata_set* typed_metadata() const noexcept;
   void set_metadata(meta::metadata_key key, meta::metadata_value value);
   [[nodiscard]] std::size_t property_count() const noexcept;
   [[nodiscard]] const property_record* property_at(std::size_t index) const noexcept;

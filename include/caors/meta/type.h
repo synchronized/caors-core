@@ -4,15 +4,16 @@
 #ifndef CAORS_META_TYPE_H_
 #define CAORS_META_TYPE_H_
 
+#include "caors/base/export.h"
 #include "caors/base/memory_resource.h"
 #include "caors/base/string_name.h"
-#include "caors/base/export.h"
+#include "caors/base/type_id.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/capability.h"
 #include "caors/meta/metadata.h"
+#include "caors/meta/metadata_set.h"
 #include "caors/meta/ops/scalar_ops.h"
-#include "caors/base/type_id.h"
 #include "caors/meta/type_ops.h"
 #include "caors/meta/value_ops.h"
 
@@ -124,6 +125,11 @@ public:
                            memory::memory_resource* result_resource = nullptr) const;
   /** @brief 使用类型默认值构造能力创建运行期值，不查询 factory capability。 */
   [[nodiscard]] any create_value(memory::memory_resource* result_resource = nullptr) const;
+  /** @brief 按原生类型查询注解，缺失时返回空指针。返回值借用所属注册代。 */
+  template <typename M> [[nodiscard]] const std::remove_cvref_t<M>* find_metadata() const noexcept {
+    const auto* annotations = typed_metadata();
+    return annotations ? annotations->find<M>() : nullptr;
+  }
   [[nodiscard]] const metadata_map& metadata() const noexcept;
   [[nodiscard]] const metadata_value* find_metadata(metadata_key key) const noexcept;
   [[nodiscard]] type get_value_type() const noexcept;
@@ -204,6 +210,7 @@ public:
 
 private:
   friend class detail::type_access;
+  [[nodiscard]] const metadata_set* typed_metadata() const noexcept;
 
   type(const registry* registry, const detail::type_record* data,
        std::shared_ptr<detail::registry_layer_state> layer) noexcept

@@ -4,6 +4,7 @@
 // 原测试文件：meta_type_builder_meta_type_builder_commits_complete_type_record_test.cpp
 
 #include "caors/meta/error.h"
+#include "caors/meta/registry_builder.h"
 #include "meta_type_builder_test_support.h"
 
 #include <array>
@@ -189,4 +190,52 @@ TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {
   CHECK(duplicate.result() == caors::error{caors::meta::registration_errc::duplicate_name});
   CHECK(builder.commit() == caors::error{caors::meta::registration_errc::duplicate_name});
   CHECK_FALSE(caors::meta::find<duplicate_meta_state>());
+}
+
+namespace {
+struct annotated_sample {
+  int field;
+};
+struct label {
+  int value;
+};
+struct immovable_label {
+  explicit immovable_label(int v) : value(v) {}
+  immovable_label(const immovable_label&) = delete;
+  int value;
+};
+} // namespace
+
+TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒绝整个类型", "[meta][registry]") {
+  using namespace caors;
+  constexpr auto id = guid::literal("4aebb860-d359-4893-a475-4108ab500625");
+  meta::registry_builder builder;
+  auto entry = builder.type<annotated_sample>(id);
+  entry.metadata(label{1}).emplace_metadata<immovable_label>(3);
+  SECTION("冻结后按归一化类型读取所属目标") {
+    REQUIRE_FALSE(entry.property<&annotated_sample::field>("field", label{2}).commit());
+    auto registry = builder.build().value();
+    const auto type = registry.resolve<annotated_sample>();
+    const auto property = type.find_property("field");
+    const auto* on_type = type.find_metadata<const label&>();
+    const auto* on_property = property.find_metadata<label>();
+    REQUIRE(on_type);
+    REQUIRE(on_property);
+    CHECK(on_type->value == 1);
+    CHECK(on_property->value == 2);
+    CHECK(property.annotation<label>() == on_property);
+    REQUIRE(type.find_metadata<immovable_label>());
+    CHECK(type.find_metadata<immovable_label>()->value == 3);
+    CHECK_FALSE(property.find_metadata<immovable_label>());
+    CHECK_FALSE(type.get_raw_ops<label>());
+    meta::registry_builder next;
+    auto other = next.build().value();
+    CHECK_FALSE(other.resolve<annotated_sample>().find_metadata<label>());
+    return;
+  }
+  SECTION("重复类型注解") { entry.metadata(label{2}); }
+  SECTION("重复属性注解") { entry.property<&annotated_sample::field>("field", label{2}, label{3}); }
+  CHECK(entry.commit() == meta::registration_errc::duplicate_component);
+  auto registry = builder.build().value();
+  CHECK_FALSE(registry.resolve<annotated_sample>().registered());
 }

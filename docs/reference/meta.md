@@ -892,6 +892,12 @@ const caors::meta::property_schema& schema = format.schema();
 
 ### metadata
 
+使用 `registry_builder` 时，`.metadata(M{...})` 将原生注解登记到类型，`.property<&T::member>("name", M{...})`
+将其登记到属性。通过 `type.find_metadata<M>()` 或 `property.find_metadata<M>()` 查询。每个目标独立拥有
+`metadata_set`，同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
+类型构建器的 `.emplace_metadata<M>(args...)` 可直接构造不可移动的注解。返回的只读指针借用注册代。
+原先通过 `type.get_raw_ops<M>()` 读取类型注解的调用方应改用 `type.find_metadata<M>()`。
+
 `meta::metadata_map` 是轻量键值附加信息，值使用 `meta::variant` 保存，适合给类型、属性或方法补充工具层、
 配置层和编辑器提示信息。类型级 metadata 直接保存在 meta 类型记录上：
 

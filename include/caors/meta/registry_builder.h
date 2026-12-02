@@ -149,10 +149,13 @@ public:
     }
     /** @brief 类型拥有该类型化扩展值，多个模块可独立挂载各自定义的元信息。 */
     template <typename M> type_registration& metadata(M value) {
+      return emplace_metadata<M>(std::move(value));
+    }
+
+    /** @brief 直接构造类型注解，支持不可移动的载荷。重复类型导致本次提交失败。 */
+    template <typename M, typename... Args> type_registration& emplace_metadata(Args&&... args) {
       if (!status_)
-        status_ = pending_.add_owned_capability(
-            capability_key_of<M>(),
-            detail::make_owned_capability<M>(std::move(value), pending_.resource()));
+        status_ = pending_.annotations().template emplace<M>(std::forward<Args>(args)...);
       return *this;
     }
 

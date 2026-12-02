@@ -5,9 +5,9 @@
 #define CAORS_META_DETAIL_PROPERTY_RECORD_H_
 
 #include "caors/memory/unique_ptr.h"
-#include "caors/meta/detail/capability_data.h"
 #include "caors/meta/detail/request_payload.h"
 #include "caors/meta/metadata.h"
+#include "caors/meta/metadata_set.h"
 #include "caors/meta/property_schema.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
@@ -196,24 +196,12 @@ public:
     return metadata_ != nullptr ? meta::find_metadata(*metadata_, key) : nullptr;
   }
 
-  [[nodiscard]] const void* annotation(capability_key key) const noexcept {
-    if (!annotations_)
-      return nullptr;
-    for (const auto& entry : *annotations_)
-      if (entry.key == key)
-        return entry.data;
-    return nullptr;
-  }
+  [[nodiscard]] const metadata_set* typed_metadata() const noexcept { return annotations_.get(); }
 
-  template <typename M> error add_annotation(M value) {
-    const auto key = capability_key_of<M>();
-    if (annotation(key))
-      return registration_errc::already_exists;
-    auto owned = make_owned_capability<M>(std::move(value), resource_);
+  template <typename M> error add_annotation(M&& value) {
     if (!annotations_)
-      annotations_ = memory::make_unique<base::vector<capability_data>>(resource_);
-    annotations_->push_back({key, owned->data(), std::move(owned)});
-    return {};
+      annotations_ = memory::make_unique<metadata_set>(resource_, *resource_);
+    return annotations_->emplace<M>(std::forward<M>(value));
   }
 
   void set_metadata(meta::metadata_key key, meta::metadata_value value) {
@@ -323,7 +311,7 @@ private:
   memory::unique_ptr<meta::metadata_map> metadata_{};
   memory::memory_resource* resource_ = &memory::process_resource();
   property_wrapper wrapper_{};
-  memory::unique_ptr<base::vector<capability_data>> annotations_{};
+  memory::unique_ptr<metadata_set> annotations_{};
 };
 
 } // namespace caors::meta::detail
