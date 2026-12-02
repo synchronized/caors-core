@@ -6,6 +6,9 @@
 #include "caors/math/registration.h"
 #include "caors/math/serialization.h"
 #include "caors/serialization/json_reader.h"
+#include "caors/serialization/math_records.h"
+#include "caors/serialization/plan_io.h"
+#include "caors/meta/registry_builder.h"
 
 #include <catch2/catch_all.hpp>
 #include <string_view>
@@ -192,4 +195,50 @@ TEST_CASE("serialization - math codecs roundtrip registered object fields",
   CHECK(caors::math::nearly_equal(decoded.sphere, actor.sphere));
   CHECK(caors::math::nearly_equal(decoded.plane, actor.plane));
   CHECK(caors::math::nearly_equal(decoded.frustum, actor.frustum));
+}
+
+TEST_CASE("旧数学数组经原生对象迁入新记录，保留投影矩阵方向", "[serialization][math]") {
+  using namespace caors;
+  namespace ser = serialization;
+  struct camera_pose {
+    math::vec3 position;
+    math::mat4 projection;
+  };
+  meta::registry old_types;
+  meta::context old_context{old_types};
+  REQUIRE_FALSE(registration::type_<camera_pose>(old_context, "test.camera_pose")
+                    .meta()
+                    .property("position", &camera_pose::position)
+                    .property("projection", &camera_pose::projection)
+                    .serialization()
+                    .commit());
+  ser::context old_io;
+  old_io.type_context = &old_context;
+  constexpr std::string_view old_json =
+      R"({"position":[2,3,4],"projection":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]})";
+  camera_pose pose{};
+  REQUIRE_FALSE(ser::read_json_from(old_io, pose, old_json));
+
+  meta::registry_builder types;
+  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(types.type<camera_pose>(guid::literal("a029ad46-bee2-43e7-9248-640025d7cff3"))
+                    .metadata(ser::record{ser::record_policy::all, 1})
+                    .property<&camera_pose::position>("position")
+                    .property<&camera_pose::projection>("projection")
+                    .commit());
+  auto registry = types.build().value();
+  auto type = registry.resolve<camera_pose>();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(
+      plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into));
+  auto frozen = plans.build().value();
+  auto plan = frozen.find(type).value();
+  auto json = ser::to_json(plan, meta::make_any_ref(type, pose).as_const());
+  REQUIRE(json);
+  camera_pose restored{};
+  REQUIRE(ser::read_json_from(plan, meta::make_any_ref(type, restored), *json));
+  CHECK(restored.position == math::vec3{2, 3, 4});
+  CHECK(restored.projection == pose.projection);
+  CHECK(restored.projection(3, 0) == 13);
+  CHECK(restored.projection(0, 3) == 4);
 }

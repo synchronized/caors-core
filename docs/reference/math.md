@@ -196,6 +196,21 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 ## Meta 注册和序列化
 
+### 冻结计划的具名记录
+
+在创建游戏配置的注册代时，包含 `caors/serialization/math_records.h` 并调用
+`serialization::register_math_records(builder)`。它在该构建器中登记十二种单精度数学类型，每种都有稳定 GUID 和局部版本 1。
+相机示例把这些记录与业务类型一起冻结，用同一计划写出并恢复配置。[相机配置示例](../../examples/math/serialization.cpp)
+
+向量、四元数使用 `x/y/z/w` 中对应的具名分量。矩形、包围盒、射线、球体、平面和视锥使用各自的具名字段。
+`mat3` 和 `mat4` 的 `columns` 字段分别是三列和四列的定长序列，每列都是具名向量。
+例如 `projection.columns[3].x` 对应原生矩阵的 `projection(0, 3)`。JSON 和 MessagePack 使用相同的字段和列序。
+
+旧配置中的向量、四元数和矩阵按数组保存，矩阵元素按行排列。迁移已有文件时，先用旧读取入口恢复原生对象，
+再用冻结计划写出新记录。[旧配置转换用例](../../tests/serialization/math/math_codec_test.cpp)
+
+### 旧上下文与数组格式
+
 `caors/math/registration.h` 提供 `caors::math::register_meta_types()`，用于一次注册当前内建数学值类型：
 
 ```cpp

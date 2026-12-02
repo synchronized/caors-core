@@ -97,3 +97,11 @@ Windows x64，MSVC 19.41。在 `windows-msvc-static-debug` 与 `windows-msvc-deb
 ## 容器批量操作随能力绑定迁移
 
 Windows x64、MSVC Debug，静态库通过 15 组 CTest（9 组 Serialization 和 6 组 Meta）；共享库通过相同测试以及插件类型身份、模块生命周期测试，共 17 组。同一个原生数组可由序列或自定义映射绑定分别恢复，覆盖元素或身份操作后会禁用原模型的批量替换。目标比较器冲突、原生分配器以及旧 context 指针读写通过现有回归。[多能力恢复用例](../../tests/serialization/value/plan_codec_test.cpp) · [身份绑定用例](../../tests/meta/sequence/sequence_test.cpp) · [键冲突用例](../../tests/serialization/value/plan_keyed_test.cpp)
+
+## 2026-12-03 单精度数学记录与相机配置
+
+`windows-msvc-debug` 和 `windows-msvc-static-debug` 均编译并通过
+`caors.math.basic`、`caors.math.meta`、`caors.serialization.math` 和 `caors.serialization.value`。
+两个构建的 `caors_example_math_serialization` 均写出并读回完整相机配置。固定样本验证旧行主序矩阵经原生对象转为新记录；
+新格式另以 JSON 和 MessagePack 往返非对称矩阵，错误列数被拒绝。此批覆盖现有单精度类型，
+GLM 迁移及其他标量类型的存档契约仍属后续工作。[记录格式](../reference/math.md#冻结计划的具名记录)

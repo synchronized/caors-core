@@ -5,6 +5,7 @@
 
 #include "caors/math/vector.h"
 
+#include <array>
 #include <cstddef>
 #include <type_traits>
 
@@ -15,6 +16,23 @@ template <typename T> struct mat3_t {
   using value_type = T;
 
   T values[9]{};
+
+  /** @brief 按列号递增复制各列，分量顺序与行号一致。 */
+  [[nodiscard]] constexpr std::array<vec3_t<T>, 3> columns() const noexcept {
+    std::array<vec3_t<T>, 3> result{};
+    for (std::size_t column = 0; column < result.size(); ++column)
+      result[column] = {(*this)(0, column), (*this)(1, column), (*this)(2, column)};
+    return result;
+  }
+
+  /** @brief 以完整的有序列向量替换矩阵内容。 */
+  constexpr void set_columns(const std::array<vec3_t<T>, 3>& columns) noexcept {
+    for (std::size_t column = 0; column < columns.size(); ++column) {
+      (*this)(0, column) = columns[column].x;
+      (*this)(1, column) = columns[column].y;
+      (*this)(2, column) = columns[column].z;
+    }
+  }
 
   [[nodiscard]] static constexpr mat3_t zero() noexcept { return {}; }
 
@@ -40,6 +58,25 @@ template <typename T> struct mat4_t {
   using value_type = T;
 
   T values[16]{};
+
+  /** @brief 按列号递增复制各列，分量顺序与行号一致。 */
+  [[nodiscard]] constexpr std::array<vec4_t<T>, 4> columns() const noexcept {
+    std::array<vec4_t<T>, 4> result{};
+    for (std::size_t column = 0; column < result.size(); ++column)
+      result[column] = {(*this)(0, column), (*this)(1, column), (*this)(2, column),
+                        (*this)(3, column)};
+    return result;
+  }
+
+  /** @brief 以完整的有序列向量替换矩阵内容。 */
+  constexpr void set_columns(const std::array<vec4_t<T>, 4>& columns) noexcept {
+    for (std::size_t column = 0; column < columns.size(); ++column) {
+      (*this)(0, column) = columns[column].x;
+      (*this)(1, column) = columns[column].y;
+      (*this)(2, column) = columns[column].z;
+      (*this)(3, column) = columns[column].w;
+    }
+  }
 
   [[nodiscard]] static constexpr mat4_t zero() noexcept { return {}; }
 
