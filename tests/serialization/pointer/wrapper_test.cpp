@@ -1,409 +1,167 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 原测试文件：serialization_pointer_wrapper_deserializes_non_null_values_into_empty_wrappers_test.cpp
+#include "actor_plan_test_support.h"
+#include "container/owned_int_test_support.h"
 
-#include "caors/serialization/error.h"
-#include "legacy_field_test_support.h"
-#include "serialization_test_support.h"
-
-#include <memory>
-
+namespace {
+using namespace caors;
 using namespace caors::tests::serialization;
+namespace ser = caors::serialization;
 
-TEST_CASE("serialization - deserializes non-null values into empty wrappers", "[serialization]") {
-  require_pointer_actor_metadata();
+struct links {
+  links* next{};
+  std::shared_ptr<int> shared;
+  std::unique_ptr<int> owned;
+  std::reference_wrapper<int> borrowed;
+  std::optional<int> score;
+};
 
-  int raw = 0;
-  nested_stats stats{};
-  pointer_actor actor{};
-  actor.raw = &raw;
-  actor.stats = &stats;
+constexpr auto links_id = guid::literal("c591d302-915f-48f0-9805-4f5aea80cd05");
 
-  caors::serialization::json_reader input{
-      R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.raw == &raw);
-  REQUIRE(actor.shared != nullptr);
-  REQUIRE(actor.unique != nullptr);
-  REQUIRE(actor.optional.has_value());
-  CHECK(actor.stats == &stats);
-  CHECK(raw == 70);
-  CHECK(*actor.shared == 80);
-  CHECK(*actor.unique == 90);
-  CHECK(*actor.optional == 100);
-  CHECK(stats.level == 4);
-  CHECK(stats.score == Catch::Approx(5.5));
+template <auto Member> void check_unsupported_field(std::string_view name) {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<links>(links_id)
+                    .property<Member>(name)
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  auto registry = types.build().value();
+  for (const auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
+    ser::plan_set_builder builder{registry};
+    REQUIRE_FALSE(builder.add_root<links>(operation));
+    auto frozen = builder.build();
+    REQUIRE_FALSE(frozen);
+    CHECK(frozen.error().cause == ser::errc::unsupported);
+    REQUIRE(frozen.error().path.size() == 1);
+    CHECK(frozen.error().path.front() == name);
+  }
 }
 
-// 原测试文件：serialization_pointer_wrapper_deserializes_null_pointer_and_wrapper_fields_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <memory>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - deserializes null pointer and wrapper fields", "[serialization]") {
-  require_pointer_actor_metadata();
-
-  int raw = 1;
-  nested_stats stats{1, 2.0F};
-  pointer_actor actor{};
-  actor.raw = &raw;
-  actor.shared = std::make_shared<int>(8);
-  actor.unique = std::make_unique<int>(9);
-  actor.optional = 10;
-  actor.stats = &stats;
-
-  caors::serialization::json_reader input{
-      R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.raw == nullptr);
-  CHECK(actor.shared == nullptr);
-  CHECK(actor.unique == nullptr);
-  CHECK_FALSE(actor.optional.has_value());
-  CHECK(actor.stats == nullptr);
+TEST_CASE("选中的指针和借用字段需要持久化策略，冻结失败时指出字段", "[serialization]") {
+  check_unsupported_field<&links::next>("next");
+  check_unsupported_field<&links::shared>("shared");
+  check_unsupported_field<&links::owned>("owned");
+  check_unsupported_field<&links::borrowed>("borrowed");
 }
 
-// 原测试文件：serialization_pointer_wrapper_deserializes_pointer_and_wrapper_fields_into_existing_values_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <memory>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - deserializes pointer and wrapper fields into existing values",
-          "[serialization]") {
-  require_pointer_actor_metadata();
-
-  caors::vector<caors::core::record_field> stats_members;
-  stats_members.push_back(caors::core::record_field{
-      "level",
-      caors::core::value(std::int64_t{4}),
-  });
-  stats_members.push_back(caors::core::record_field{
-      "score",
-      caors::core::value(5.5),
-  });
-
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
-      "raw",
-      caors::core::value(std::int64_t{70}),
-  });
-  members.push_back(caors::core::record_field{
-      "shared",
-      caors::core::value(std::int64_t{80}),
-  });
-  members.push_back(caors::core::record_field{
-      "unique",
-      caors::core::value(std::int64_t{90}),
-  });
-  members.push_back(caors::core::record_field{
-      "optional",
-      caors::core::value(std::int64_t{100}),
-  });
-  members.push_back(caors::core::record_field{
-      "stats",
-      caors::core::value::record({}, stats_members).value(),
-  });
-
-  int raw = 0;
-  nested_stats stats{};
-  pointer_actor actor{};
-  actor.raw = &raw;
-  actor.shared = std::make_shared<int>(0);
-  actor.unique = std::make_unique<int>(0);
-  actor.optional = 0;
-  actor.stats = &stats;
-
-  const int* raw_address = actor.raw;
-  const int* shared_address = actor.shared.get();
-  const int* unique_address = actor.unique.get();
-  nested_stats* stats_address = actor.stats;
-
-  const auto dom_value = caors::core::value::record({}, members).value();
-  caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error result = read_legacy_fields({}, actor, dom_reader);
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.raw == raw_address);
-  CHECK(actor.shared.get() == shared_address);
-  CHECK(actor.unique.get() == unique_address);
-  CHECK(actor.stats == stats_address);
-  CHECK(raw == 70);
-  CHECK(*actor.shared == 80);
-  CHECK(*actor.unique == 90);
-  REQUIRE(actor.optional.has_value());
-  CHECK(*actor.optional == 100);
-  CHECK(stats.level == 4);
-  CHECK(stats.score == Catch::Approx(5.5));
+TEST_CASE("冻结记录只读写选中的 Optional，自引用和借用保持原状", "[serialization]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<links>(links_id)
+                    .property<&links::next>("next")
+                    .property<&links::borrowed>("borrowed")
+                    .property<&links::score>("score")(ser::field{})
+                    .metadata(ser::record{})
+                    .commit());
+  auto [plans, type] = record_plans<links>(types);
+  auto plan = plans.find(type).value();
+  int backing = 11;
+  links actor{nullptr, {}, {}, std::ref(backing), {}};
+  actor.next = &actor;
+  auto target = meta::make_any_ref(type, actor);
+  CHECK(caors::to_json(plan, actor).value() == R"({"score":null})");
+  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"score":"bad"})"));
+  CHECK_FALSE(actor.score);
+  REQUIRE(caors::read_json_from(plan, actor, R"({"score":17})"));
+  CHECK(actor.score == 17);
+  CHECK(caors::to_json(plan, actor).value() == R"({"score":17})");
+  const auto saved = plan.capture(target);
+  REQUIRE(saved);
+  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"score":"bad"})"));
+  CHECK(actor.score == 17);
+  REQUIRE(caors::read_json_from(plan, actor, R"({"score":null})"));
+  CHECK_FALSE(actor.score);
+  REQUIRE(plan.restore_into(target, *saved));
+  CHECK(actor.score == 17);
+  CHECK(actor.next == &actor);
+  CHECK(&actor.borrowed.get() == &backing);
+  CHECK(backing == 11);
 }
 
-// 原测试文件：serialization_pointer_wrapper_rejects_non_null_values_for_empty_raw_pointers_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <memory>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - rejects non-null values for empty raw pointers", "[serialization]") {
-  require_pointer_actor_metadata();
-
-  pointer_actor actor{};
-
-  caors::serialization::json_reader input{
-      R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  REQUIRE(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::invalid_field);
-  CHECK(actor.raw == nullptr);
-  CHECK(actor.shared == nullptr);
-  CHECK(actor.unique == nullptr);
-  CHECK_FALSE(actor.optional.has_value());
-  CHECK(actor.stats == nullptr);
+TEST_CASE("独占指针字段显式选用可空整数表达后可新建、替换和清空", "[serialization]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(register_owned_int(types));
+  REQUIRE_FALSE(types.type<links>(links_id)
+                    .property<&links::owned>("owned")(ser::field{})
+                    .metadata(ser::record{})
+                    .commit());
+  auto [plans, type] = record_plans<links>(types);
+  auto plan = plans.find(type).value();
+  int backing = 0;
+  links actor{nullptr, {}, {}, std::ref(backing), {}};
+  REQUIRE(caors::read_json_from(plan, actor, R"({"owned":5})"));
+  REQUIRE(actor.owned);
+  CHECK(*actor.owned == 5);
+  auto* installed = actor.owned.get();
+  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"owned":"bad"})"));
+  CHECK(actor.owned.get() == installed);
+  REQUIRE(caors::read_json_from(plan, actor, R"({"owned":9})"));
+  REQUIRE(actor.owned);
+  CHECK(*actor.owned == 9);
+  CHECK(caors::to_json(plan, actor).value() == R"({"owned":9})");
+  REQUIRE(caors::read_json_from(plan, actor, R"({"owned":null})"));
+  CHECK_FALSE(actor.owned);
 }
 
-// 原测试文件：serialization_pointer_wrapper_rejects_null_reference_wrapper_fields_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <memory>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - rejects null reference wrapper fields", "[serialization]") {
-  require_reference_wrapper_actor_metadata();
-
-  reference_wrapper_actor actor{7};
-  caors::serialization::json_reader input{R"({"value":null})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::invalid_field);
-  CHECK(actor.storage == 7);
+TEST_CASE("显式登记借用值的 getter 和 setter 可更新原对象", "[serialization]") {
+  struct borrowed_score {
+    std::reference_wrapper<int> value;
+    int get() const { return value.get(); }
+    void set(int score) { value.get() = score; }
+  };
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<borrowed_score>(guid::literal("65b308ec-4bfd-4404-9c4b-237685361b2a"))
+                    .property<&borrowed_score::get, &borrowed_score::set>("score")(ser::field{})
+                    .metadata(ser::record{})
+                    .commit());
+  auto [plans, type] = record_plans<borrowed_score>(types);
+  auto plan = plans.find(type).value();
+  int score = 7;
+  borrowed_score actor{std::ref(score)};
+  CHECK(caors::to_json(plan, actor).value() == R"({"score":7})");
+  REQUIRE(caors::read_json_from(plan, actor, R"({"score":11})"));
+  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"score":null})"));
+  CHECK(&actor.value.get() == &score);
+  CHECK(score == 11);
 }
 
-// 原测试文件：serialization_pointer_wrapper_serializes_and_deserializes_reference_wrapper_fields_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <memory>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - serializes and deserializes reference wrapper fields",
-          "[serialization]") {
-  require_reference_wrapper_actor_metadata();
-
-  reference_wrapper_actor actor{7};
-
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
-  CHECK(text_output.text() == R"({"value":7})");
-
-  caors::serialization::json_reader input{R"({"value":11})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  REQUIRE(result.succeeded());
-  CHECK(&actor.value.get() == &actor.storage);
-  CHECK(actor.storage == 11);
+TEST_CASE("透明 Optional 的两层空值在冻结时拒绝", "[serialization]") {
+  meta::registry_builder types;
+  auto registry = types.build().value();
+  for (const auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
+    ser::plan_set_builder builder{registry};
+    REQUIRE_FALSE(builder.add_root<std::optional<std::optional<int>>>(operation));
+    const auto result = builder.build();
+    REQUIRE_FALSE(result);
+    CHECK(result.error().cause == ser::errc::unsupported);
+  }
 }
 
-// 原测试文件：serialization_pointer_wrapper_serializes_empty_pointer_and_wrapper_fields_as_null_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <memory>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - serializes empty pointer and wrapper fields as null",
-          "[serialization]") {
-  require_pointer_actor_metadata();
-
-  pointer_actor actor{};
-
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
-  CHECK(text_output.text() ==
-        R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
+TEST_CASE("冻结计划按逻辑深度限制递归记录的采集和恢复", "[serialization]") {
+  struct node {
+    std::vector<node> children;
+  };
+  const auto id = guid::literal("7a9b0cc4-6800-4776-9261-c89cd9967639");
+  auto [plans, type] = single_field_plans<node, &node::children>(id, "children");
+  auto plan = plans.find(type).value();
+  node tree;
+  tree.children.emplace_back();
+  auto source = meta::make_any_ref(type, tree);
+  ser::execution_options limits{.max_depth = 4};
+  const auto saved = plan.capture(source, limits);
+  REQUIRE(saved);
+  node restored;
+  auto target = meta::make_any_ref(type, restored);
+  --limits.max_depth;
+  const auto capture = plan.capture(source, limits);
+  REQUIRE_FALSE(capture);
+  CHECK(capture.error().cause == ser::errc::recursion_limit);
+  const auto restore = plan.restore_into(target, *saved, limits);
+  REQUIRE_FALSE(restore);
+  CHECK(restore.error().cause == ser::errc::recursion_limit);
+  CHECK(restored.children.empty());
+  ++limits.max_depth;
+  REQUIRE(plan.restore_into(target, *saved, limits));
+  REQUIRE(restored.children.size() == 1);
+  CHECK(restored.children.front().children.empty());
 }
-
-// 原测试文件：serialization_pointer_wrapper_serializes_pointer_and_wrapper_fields_as_inline_values_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <memory>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - serializes pointer and wrapper fields as inline values",
-          "[serialization]") {
-  require_pointer_actor_metadata();
-
-  int raw = 7;
-  nested_stats stats{2, 3.5F};
-  pointer_actor actor{};
-  actor.raw = &raw;
-  actor.shared = std::make_shared<int>(8);
-  actor.unique = std::make_unique<int>(9);
-  actor.optional = 10;
-  actor.stats = &stats;
-
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
-  CHECK(text_output.text() ==
-        R"({"raw":7,"shared":8,"unique":9,"optional":10,"stats":{"level":2,"score":3.5}})");
-}
-
-TEST_CASE("serialization - expands nested inline wrapper values", "[serialization]") {
-  require_multi_wrapper_actor_metadata();
-
-  multi_wrapper_actor actor{};
-  actor.nested_optional.emplace(std::optional<int>{12});
-  actor.shared_optional = std::make_shared<std::optional<int>>(34);
-
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
-  CHECK(text_output.text() == R"({"nested_optional":12,"shared_optional":34})");
-}
-
-TEST_CASE("serialization - deserializes nested inline wrapper values", "[serialization]") {
-  require_multi_wrapper_actor_metadata();
-
-  multi_wrapper_actor actor{};
-
-  caors::serialization::json_reader input{R"({"nested_optional":56,"shared_optional":78})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  REQUIRE(result.succeeded());
-  REQUIRE(actor.nested_optional.has_value());
-  REQUIRE(actor.nested_optional->has_value());
-  CHECK(**actor.nested_optional == 56);
-  REQUIRE(actor.shared_optional != nullptr);
-  REQUIRE(actor.shared_optional->has_value());
-  CHECK(**actor.shared_optional == 78);
-}
-
-TEST_CASE("serialization - resets outer nested inline wrappers from null", "[serialization]") {
-  require_multi_wrapper_actor_metadata();
-
-  multi_wrapper_actor actor{};
-  actor.nested_optional.emplace(std::optional<int>{12});
-  actor.shared_optional = std::make_shared<std::optional<int>>(34);
-
-  caors::serialization::json_reader input{R"({"nested_optional":null,"shared_optional":null})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  REQUIRE(result.succeeded());
-  CHECK_FALSE(actor.nested_optional.has_value());
-  CHECK(actor.shared_optional == nullptr);
-}
-
-TEST_CASE("serialization - stops raw pointer inline recursion at configured depth",
-          "[serialization]") {
-  require_recursive_node_metadata();
-
-  recursive_node node{1, nullptr};
-  node.next = &node;
-
-  caors::serialization::context context{};
-  context.config.limits.max_depth = 2;
-
-  caors::serialization::text_writer text_output;
-  const auto status = write_legacy_fields(context, node, text_output);
-
-  REQUIRE(status.failed());
-  CHECK(status.code().category() == caors::serialization::error_category());
-  CHECK(status == caors::serialization::errc::recursion_limit);
-}
-
-TEST_CASE("serialization - stops wrapper inline recursion at configured depth", "[serialization]") {
-  require_recursive_shared_node_metadata();
-
-  auto node = std::make_shared<recursive_shared_node>();
-  node->value = 1;
-  node->next = node;
-
-  caors::serialization::context context{};
-  context.config.limits.max_depth = 2;
-
-  caors::serialization::text_writer text_output;
-  const auto status = write_legacy_fields(context, *node, text_output);
-
-  node->next.reset();
-
-  REQUIRE(status.failed());
-  CHECK(status.code().category() == caors::serialization::error_category());
-  CHECK(status == caors::serialization::errc::recursion_limit);
-}
-
-TEST_CASE("serialization - stops raw pointer deserialization recursion at configured depth",
-          "[serialization]") {
-  require_recursive_node_metadata();
-
-  recursive_node root{};
-  recursive_node child{};
-  recursive_node grandchild{};
-  root.next = &child;
-  child.next = &grandchild;
-
-  caors::serialization::context context{};
-  context.config.limits.max_depth = 2;
-
-  caors::serialization::json_reader input{
-      R"({"value":1,"next":{"value":2,"next":{"value":3,"next":null}}})"};
-  const caors::error result = read_legacy_fields(context, root, input);
-
-  REQUIRE(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::recursion_limit);
-}
-
-TEST_CASE("serialization - can disable inline recursion depth limit", "[serialization]") {
-  require_recursive_node_metadata();
-
-  recursive_node child{2, nullptr};
-  recursive_node root{1, &child};
-
-  caors::serialization::context context{};
-  context.config.limits.max_depth = 0;
-
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields(context, root, text_output).succeeded());
-  CHECK(text_output.text() == R"({"value":1,"next":{"value":2,"next":null}})");
-}
-
-TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]") {
-  require_multi_wrapper_actor_metadata();
-  multi_wrapper_actor actor{};
-  caors::serialization::json_reader actor_input{
-      R"({"nested_optional":"invalid","shared_optional":null})"};
-  REQUIRE(read_legacy_fields({}, actor, actor_input).failed());
-  CHECK_FALSE(actor.nested_optional.has_value());
-
-  actor.nested_optional.emplace();
-  auto invalid =
-      caors::serialization::parse_json(R"({"nested_optional":"invalid","shared_optional":null})");
-  REQUIRE(invalid);
-  caors::serialization::field_value_reader dom_reader{*invalid};
-  REQUIRE(read_legacy_fields({}, actor, dom_reader).failed());
-  REQUIRE(actor.nested_optional.has_value());
-  CHECK_FALSE(actor.nested_optional->has_value());
-
-  caors::serialization::json_reader next_input{R"({"nested_optional":17,"shared_optional":null})"};
-  REQUIRE(read_legacy_fields({}, actor, next_input).succeeded());
-  REQUIRE(actor.nested_optional->has_value());
-  CHECK(**actor.nested_optional == 17);
-}
+} // namespace

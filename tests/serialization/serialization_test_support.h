@@ -200,37 +200,6 @@ struct failing_takeover_actor {
   failing_takeover_wrapper value{};
 };
 
-struct pointer_actor {
-  int* raw = nullptr;
-  std::shared_ptr<int> shared{};
-  std::unique_ptr<int> unique{};
-  std::optional<int> optional{};
-  nested_stats* stats = nullptr;
-};
-
-struct multi_wrapper_actor {
-  std::optional<std::optional<int>> nested_optional{};
-  std::shared_ptr<std::optional<int>> shared_optional{};
-};
-
-struct recursive_node {
-  int value = 0;
-  recursive_node* next = nullptr;
-};
-
-struct recursive_shared_node {
-  int value = 0;
-  std::shared_ptr<recursive_shared_node> next{};
-};
-
-struct reference_wrapper_actor {
-  reference_wrapper_actor() : value(storage) {}
-  explicit reference_wrapper_actor(int initial) : storage(initial), value(storage) {}
-
-  int storage = 0;
-  std::reference_wrapper<int> value;
-};
-
 struct vector_actor {
   caors::vector<int> scores{};
 };
@@ -367,66 +336,6 @@ inline void require_serializable_actor_metadata() {
           .property("name", &serializable_actor::name)
           .serialization()
           .commit()));
-}
-
-inline void require_pointer_actor_metadata() {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<nested_stats>("caors.test.serialization.nested_stats")
-          .meta()
-          .property("level", &nested_stats::level)
-          .property("score", &nested_stats::score)
-          .serialization()
-          .commit()));
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<pointer_actor>("caors.test.serialization.pointer_actor")
-          .meta()
-          .property("raw", &pointer_actor::raw)
-          .property("shared", &pointer_actor::shared)
-          .property("unique", &pointer_actor::unique)
-          .property("optional", &pointer_actor::optional)
-          .property("stats", &pointer_actor::stats)
-          .serialization()
-          .commit()));
-}
-
-inline void require_multi_wrapper_actor_metadata() {
-  REQUIRE(
-      registration_result_ok(caors::registration::type_<multi_wrapper_actor>(
-                                 "caors.test.serialization.multi_wrapper_actor")
-                                 .meta()
-                                 .property("nested_optional", &multi_wrapper_actor::nested_optional)
-                                 .property("shared_optional", &multi_wrapper_actor::shared_optional)
-                                 .serialization()
-                                 .commit()));
-}
-
-inline void require_recursive_node_metadata() {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<recursive_node>("caors.test.serialization.recursive_node")
-          .meta()
-          .property("value", &recursive_node::value)
-          .property("next", &recursive_node::next)
-          .serialization()
-          .commit()));
-}
-
-inline void require_recursive_shared_node_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<recursive_shared_node>(
-                                     "caors.test.serialization.recursive_shared_node")
-                                     .meta()
-                                     .property("value", &recursive_shared_node::value)
-                                     .property("next", &recursive_shared_node::next)
-                                     .serialization()
-                                     .commit()));
-}
-
-inline void require_reference_wrapper_actor_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<reference_wrapper_actor>(
-                                     "caors.test.serialization.reference_wrapper_actor")
-                                     .meta()
-                                     .property("value", &reference_wrapper_actor::value)
-                                     .serialization()
-                                     .commit()));
 }
 
 inline void require_non_default_value_metadata() {

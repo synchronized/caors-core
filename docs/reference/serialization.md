@@ -383,8 +383,7 @@ buffer：
 `context.config.limits.max_depth` 限制对象字段、容器元素、指针和 wrapper 内部值的递归展开深度，
 默认值为 `64`。超过限制时返回 `serialization::errc::recursion_limit`；设置为 `0` 表示关闭该保护。
 这个限制只是防止意外无限递归的安全网，不提供对象图身份追踪、共享实例去重或循环引用恢复。
-当前测试覆盖裸指针自环、指针读入深链、拥有型 wrapper 自环和多层 pointer / wrapper
-逐层展开路径。
+冻结 Plan 使用 `execution_options::max_depth` 限制逻辑树深度，根的深度为 1。未选入记录的指针字段不会被遍历。[指针字段与递归深度用例](../../tests/serialization/pointer/wrapper_test.cpp)
 
 ### 单次操作内存
 
