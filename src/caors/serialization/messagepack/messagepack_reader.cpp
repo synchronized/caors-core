@@ -193,26 +193,27 @@ private:
 result<std::unique_ptr<reader>, plan_error>
 messagepack::open_reader(const plan& compiled, std::span<const std::byte> bytes,
                          execution_options options) {
+  const detail::diagnostic_context context{compiled.root_type(), plan_phase::decode};
   if (bytes.size() > options.max_bytes)
-    return unexpected{plan_error{std::make_error_code(std::errc::value_too_large)}};
+    return context.fail(plan_error{std::make_error_code(std::errc::value_too_large)});
   if (options.max_depth > 256)
-    return unexpected{plan_error{errc::invalid_argument}};
+    return context.fail(plan_error{errc::invalid_argument});
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
     detail::decode_segments path;
     auto v = detail::decode_document(format.schema, bytes, detail::format_limits(options), {&path});
     if (!v)
-      return unexpected{plan_error{
-          .cause = v.error().cause, .path = std::move(path), .offset = v.error().offset}};
+      return context.fail(plan_error{
+          .cause = v.error().cause, .path = std::move(path), .offset = v.error().offset});
     return detail::format_plan::document(std::move(*v));
   }
   config_input input{bytes, options};
   if (auto status = input.start())
-    return unexpected{plan_error{.cause = status, .offset = input.error_offset()}};
+    return context.fail(plan_error{.cause = status, .offset = input.error_offset()});
   auto result = detail::format_plan::index(compiled, input, options);
   if (!result)
     result.error().offset = input.error_offset();
-  return result;
+  return context.finish(std::move(result));
 }
 
 result<void, plan_error> messagepack::restore_into(const plan& compiled,

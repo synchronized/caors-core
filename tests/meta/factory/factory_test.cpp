@@ -30,14 +30,13 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   CHECK(builder.get().constructions().front().source() ==
         caors::meta::construction_source::factory);
 
-  caors::owned_value constructed =
-      builder.get().create_owned(caors::meta::construction_source::factory);
+  caors::any constructed = builder.get().create(caors::meta::construction_source::factory);
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.ref().try_get_mutable<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
   CHECK(constructed_value->value == 23);
 
-  caors::any moved = std::move(constructed).into_any();
+  caors::any moved = std::move(constructed);
   REQUIRE(moved.valid());
   CHECK_FALSE(constructed.valid());
   auto* moved_value = moved.try_get_mutable<custom_factory_type>();
@@ -50,102 +49,17 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   REQUIRE(owned_value != nullptr);
   CHECK(owned_value->value == 23);
 
+  const int before = custom_factory_type::destroy_calls;
+  moved.reset();
+  owned.reset();
+  CHECK(custom_factory_type::destroy_calls == before + 2);
+
   auto duplicate =
       caors::registration::type_<custom_factory_type>("caors.test.type.factory_custom");
   duplicate.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   CHECK(duplicate.commit() == caors::meta::registration_errc::duplicate_id);
 }
 
-TEST_CASE("meta type - owned value release exposes manual destruction", "[meta]") {
-  const caors::meta::type type = caors::meta::resolve<custom_factory_type>();
-  auto* raw = new custom_factory_type(31);
-  caors::owned_value value = caors::meta::make_owned_value(type, raw, [](void* instance) noexcept {
-    delete static_cast<custom_factory_type*>(instance);
-  });
-
-  caors::meta::released_owned_value released = std::move(value).release();
-
-  REQUIRE(released.valid());
-  CHECK_FALSE(value.valid());
-  CHECK(released.type.id() == type.id());
-  CHECK(released.value == raw);
-  CHECK(released.resource == nullptr);
-  CHECK(released.resource_destroy == nullptr);
-  REQUIRE(released.destroy != nullptr);
-
-  released.destroy(released.value);
-}
-
-TEST_CASE("meta type - owned value into_any preserves custom destroy function", "[meta]") {
-  owned_value_custom_destroy_type::reset_counts();
-
-  const caors::meta::type type = caors::meta::resolve<owned_value_custom_destroy_type>();
-  auto* raw = new owned_value_custom_destroy_type(41);
-  caors::owned_value value =
-      caors::meta::make_owned_value(type, raw, &destroy_owned_value_custom_destroy_type);
-
-  caors::any owned = std::move(value).into_any();
-  REQUIRE(owned.valid());
-  CHECK_FALSE(value.valid());
-  auto* stored = owned.try_get_mutable<owned_value_custom_destroy_type>();
-  REQUIRE(stored != nullptr);
-  CHECK(stored->value == 41);
-
-  owned.reset();
-
-  CHECK(owned_value_custom_destroy_type::custom_destroy_count == 1);
-  CHECK(owned_value_custom_destroy_type::destructor_count == 1);
-}
-
-TEST_CASE("meta type - released owned value guard destroys on scope exit", "[meta]") {
-  const caors::meta::type type = caors::meta::resolve<default_factory_type>();
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  auto* raw = caors::memory::make<default_factory_type>(&tracking);
-  caors::owned_value value = caors::meta::make_owned_value(
-      type, raw, &tracking, [](caors::memory_resource* resource, void* instance) noexcept {
-        caors::memory::destroy(static_cast<default_factory_type*>(instance), resource);
-      });
-
-  {
-    caors::meta::released_owned_value_guard guard{std::move(value).release()};
-    REQUIRE(guard.valid());
-    CHECK(guard.data() == raw);
-    CHECK(guard.resource() == &tracking);
-    CHECK(tracking.statistics().deallocation_count == 0);
-  }
-
-  CHECK(tracking.statistics().deallocation_count == 1);
-  CHECK(tracking.statistics().bytes_in_use == 0);
-}
-
-TEST_CASE("meta type - released owned value guard can release responsibility", "[meta]") {
-  const caors::meta::type type = caors::meta::resolve<default_factory_type>();
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  auto* raw = caors::memory::make<default_factory_type>(&tracking);
-  caors::owned_value value = caors::meta::make_owned_value(
-      type, raw, &tracking, [](caors::memory_resource* resource, void* instance) noexcept {
-        caors::memory::destroy(static_cast<default_factory_type*>(instance), resource);
-      });
-
-  caors::meta::released_owned_value released{};
-  {
-    caors::meta::released_owned_value_guard guard{std::move(value).release()};
-    released = guard.release();
-    CHECK_FALSE(guard.valid());
-  }
-
-  CHECK(tracking.statistics().deallocation_count == 0);
-  REQUIRE(released.valid());
-  released.resource_destroy(released.resource, released.value);
-  CHECK(tracking.statistics().deallocation_count == 1);
-  CHECK(tracking.statistics().bytes_in_use == 0);
-}
-
-// 原测试文件：meta_type_factory_meta_type_factory_registers_resource_aware_default_construction_test.cpp
-
-#include "meta_type_factory_test_support.h"
-
-using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - factory registers resource-aware default construction", "[meta]") {
   auto builder =
       caors::registration::type_<default_factory_type>("caors.test.type.factory_default");
@@ -159,8 +73,7 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   CHECK(type.constructions().front().source() == caors::meta::construction_source::factory);
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::owned_value constructed =
-      type.create_owned(caors::meta::construction_source::factory, {}, &tracking);
+  caors::any constructed = type.create(caors::meta::construction_source::factory, {}, &tracking);
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.ref().try_get_mutable<default_factory_type>();
   REQUIRE(constructed_value != nullptr);
@@ -168,15 +81,7 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   CHECK(tracking.statistics().allocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use >= sizeof(default_factory_type));
 
-  caors::meta::released_owned_value released = std::move(constructed).release();
-  REQUIRE(released.valid());
-  CHECK_FALSE(constructed.valid());
-  CHECK(released.type.id() == type.id());
-  CHECK(released.resource == &tracking);
-  REQUIRE(released.resource_destroy != nullptr);
-  CHECK(released.destroy == nullptr);
-
-  released.resource_destroy(released.resource, released.value);
+  constructed.reset();
   CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
@@ -227,4 +132,21 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
 
   CHECK(tracking.statistics().bytes_in_use == 0);
   CHECK(tracking.statistics().allocation_count == tracking.statistics().deallocation_count);
+}
+
+TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
+  struct sample {
+    int value = 7;
+  };
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  auto builder = caors::registration::type_<sample>(types, "local.null_factory");
+  builder.factory(
+      +[](caors::memory_resource*) -> void* { return nullptr; },
+      +[](caors::memory_resource*, void*) noexcept {});
+  REQUIRE_FALSE(builder.commit());
+  auto type = builder.get();
+  REQUIRE(type.create_value());
+  CHECK_FALSE(type.create());
+  CHECK_FALSE(type.create(caors::meta::construction_source::factory));
 }

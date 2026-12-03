@@ -120,32 +120,9 @@ caors::type_id id = player::static_type_id();
 
 它不负责对象所有权，也不内置引用计数或 GC。
 
-### objects::object_view
+### 从原生对象访问反射成员
 
-`objects::object_view` 是对象系统的高层反射访问门面。它不拥有对象，只保存外部实例引用，并在需要时
-通过反射描述符读取属性、写入属性和调用方法。普通对象访问优先使用 `meta::value`：
-
-```cpp
-auto object = caors::objects::view(actor);
-
-object.set("health", caors::meta::value{100});
-caors::meta::value health = object.get("health");
-
-caors::meta::invoke_value_result result = object.call("add_health", 5);
-```
-
-对象指针属性也走同一条高层路径：`objects::ptr<T>` 属性读出非空值时返回
-`meta::value::object`，写入时可以传入 `meta::value::from_object(ptr)`、派生自
-`caors::object` 的裸指针，或 `nullptr` 清空指针：
-
-```cpp
-object.set("target", caors::meta::value::from_object(&target));
-caors::object* target_object = object.get("target").as_object();
-
-object.set("target", nullptr);
-```
-
-原生对象可通过 `meta::make_any_ref(owner)` 借用，再用缓存的属性或方法描述符访问。
+`meta::make_any_ref(owner)` 借用原生对象。通过 `find_property()` 获取属性描述符，通过 `find_method()` 获取方法集；用法见[属性与方法](meta-properties-and-methods.md)。
 
 ### objects::ptr
 

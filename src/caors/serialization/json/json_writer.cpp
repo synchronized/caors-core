@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "../detail/utf8.h"
-#include "../io/field_name.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/field_writer.h"
 #include "json_string.h"
@@ -58,7 +57,7 @@ error field_writer::begin_object() {
 }
 
 error field_writer::begin_field(const serialization::field_schema& field) {
-  return named_field(detail::serialized_field_name(field).view());
+  return named_field(field.field_name.view());
 }
 error field_writer::named_field(std::string_view name) {
   if (contexts_.empty() || contexts_.back().kind != context_kind::object || expecting_value_) {

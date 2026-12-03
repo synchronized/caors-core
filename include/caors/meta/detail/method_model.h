@@ -4,244 +4,85 @@
 #ifndef CAORS_META_DETAIL_METHOD_MODEL_H_
 #define CAORS_META_DETAIL_METHOD_MODEL_H_
 
+#include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/detail/argument_access.h"
 #include "caors/meta/detail/callable_signature.h"
+#include "caors/meta/detail/constructor_access.h"
 #include "caors/meta/detail/method_record.h"
-#include "caors/meta/detail/value_conversion.h"
 
 namespace caors::meta::detail {
 
 template <typename T> using method_value_type = argument_value_type<T>;
 
-template <typename Parameter>
-inline constexpr bool method_value_argument_supported_v =
-    value_parameter_conversion_supported_v<Parameter>;
-
-template <typename... Arguments>
-inline constexpr bool method_value_arguments_supported_v =
-    (method_value_argument_supported_v<Arguments> && ...);
-
-template <typename Parameter>
-[[nodiscard]] argument_match_rank method_value_argument_rank(const meta::value& source) noexcept {
-  using value_type = method_value_type<Parameter>;
-  if constexpr (!method_value_argument_supported_v<Parameter>) {
-    return argument_match_rank::none;
-  } else {
-    if (!value_can_convert<value_type>(source)) {
-      return argument_match_rank::none;
-    }
-
-    if constexpr (std::is_same_v<value_type, bool>) {
-      return source.is_bool() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else if constexpr (std::is_same_v<value_type, std::int64_t>) {
-      return source.is_i64() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else if constexpr (std::is_same_v<value_type, std::uint64_t>) {
-      return source.is_u64() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else if constexpr (std::is_same_v<value_type, double>) {
-      return source.is_f64() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else if constexpr (std::is_same_v<value_type, base::string_name>) {
-      return source.is_string_name() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else if constexpr (std::is_same_v<value_type, core::string>) {
-      return source.is_string() ? argument_match_rank::exact : argument_match_rank::conversion;
-    } else {
-      return argument_match_rank::conversion;
-    }
-  }
-}
-
-template <typename... Arguments>
-[[nodiscard]] argument_match_rank
-method_value_arguments_rank(const method_record&, std::span<const meta::value> arguments,
-                            argument_match_options) noexcept {
-  if constexpr (!method_value_arguments_supported_v<Arguments...>) {
-    return argument_match_rank::none;
-  } else {
-    if (arguments.size() != sizeof...(Arguments)) {
-      return argument_match_rank::none;
-    }
-
-    argument_match_rank result = argument_match_rank::exact;
-    std::size_t index = 0;
-    (([&] {
-       const argument_match_rank rank = method_value_argument_rank<Arguments>(arguments[index++]);
-       if (rank == argument_match_rank::none) {
-         result = argument_match_rank::none;
-       } else if (rank == argument_match_rank::conversion && result == argument_match_rank::exact) {
-         result = argument_match_rank::conversion;
-       }
-     }()),
-     ...);
-
-    return result;
-  }
-}
-
-template <typename Parameter>
-[[nodiscard]] method_value_type<Parameter> method_value_argument(const meta::value& source) {
-  using value_type = method_value_type<Parameter>;
-  std::optional<value_type> converted = try_value_convert<value_type>(source);
-  return std::move(*converted);
-}
-
-template <typename Return, typename Result>
-[[nodiscard]] invoke_result make_method_invoke_result(Result&& result) {
-  if constexpr (std::is_lvalue_reference_v<Return>) {
-    return invoke_result::reference(any_ref::from(std::forward<Result>(result)));
-  } else {
-    using value_type = method_value_type<Return>;
-    if constexpr (std::is_copy_constructible_v<value_type>) {
-      return invoke_result::value(any::from(result));
-    } else if constexpr (std::is_move_constructible_v<value_type>) {
-      auto* value = memory::make<value_type>(&memory::process_resource(), std::move(result));
-      return invoke_result::value(any::take_ownership(
-          make_owned_value(meta::resolve<value_type>(), value, &memory::process_resource(),
-                           [](memory::memory_resource* resource, void* instance) noexcept {
-                             memory::destroy(static_cast<value_type*>(instance), resource);
-                           })));
-    } else {
-      return invoke_result::failed(invoke_failure_reason::unsupported_return_value);
-    }
-  }
-}
-
-template <typename Return, typename Result>
-[[nodiscard]] invoke_value_result make_method_invoke_value_result(Result&& result) {
-  if constexpr (std::is_lvalue_reference_v<Return>) {
-    return invoke_value_result::from_value(meta::value::from_ref(std::forward<Result>(result)));
-  } else {
-    using value_type = method_value_type<Return>;
-    if constexpr (value_conversion_supported_v<value_type>) {
-      return invoke_value_result::from_value(meta::value{std::forward<Result>(result)});
-    } else if constexpr (std::is_copy_constructible_v<value_type>) {
-      return invoke_value_result::from_value(meta::value::from_any(any::from(result)));
-    } else if constexpr (std::is_move_constructible_v<value_type>) {
-      auto* value = memory::make<value_type>(&memory::process_resource(), std::move(result));
-      return invoke_value_result::from_value(meta::value::from_any(any::take_ownership(
-          make_owned_value(meta::resolve<value_type>(), value, &memory::process_resource(),
-                           [](memory::memory_resource* resource, void* instance) noexcept {
-                             memory::destroy(static_cast<value_type*>(instance), resource);
-                           }))));
-    } else {
-      return invoke_value_result::failed(invoke_failure_reason::unsupported_return_value);
-    }
-  }
-}
-
-template <typename Class, typename Return, typename... Arguments, std::size_t... Index>
-[[nodiscard]] invoke_result invoke_member_impl(Return (Class::*member)(Arguments...), Class& object,
-                                               std::span<const argument> arguments,
-                                               std::index_sequence<Index...>) {
+template <typename Return, typename Call>
+[[nodiscard]] invoke_result invoke_native(const meta::type& owner, Call&& call) {
+  static_assert(!std::is_rvalue_reference_v<Return>, "Reflection cannot borrow an rvalue return");
   if constexpr (std::is_void_v<Return>) {
-    std::invoke(member, object, argument_value<Arguments>(arguments[Index])...);
+    call();
     return invoke_result::void_value();
   } else {
-    decltype(auto) result =
-        std::invoke(member, object, argument_value<Arguments>(arguments[Index])...);
-    return make_method_invoke_result<Return>(result);
+    using T = std::remove_cvref_t<Return>;
+    auto type = owner ? cap::detail::related_type<T>(owner) : meta::resolve<T>();
+    if constexpr (std::is_lvalue_reference_v<Return>) {
+      // 返回借用也随声明方法的插件层失效，即便字段本身是内建类型。
+      if (const auto& layer = type_access::layer_of(owner); layer && !type_access::layer_of(type))
+        type = type_access::make(type_access::registry_of(type), type_access::data_of(type), layer);
+      auto& returned = call();
+      return invoke_result::reference(any_ref::from(type, std::addressof(returned)));
+    } else if constexpr (std::is_trivially_copyable_v<T> && std::is_copy_constructible_v<T>) {
+      auto returned = call();
+      return invoke_result::value(any::copy_from_raw(type, &returned));
+    } else {
+      return invoke_result::value(constructor_access::generate<T>(std::move(type), nullptr, call));
+    }
   }
 }
 
 template <typename Class, typename Return, typename... Arguments, std::size_t... Index>
 [[nodiscard]] invoke_result
-invoke_member_impl(Return (Class::*member)(Arguments...) const, const Class& object,
+invoke_member_impl(const meta::type& owner, Return (Class::*member)(Arguments...), Class& object,
                    std::span<const argument> arguments, std::index_sequence<Index...>) {
-  if constexpr (std::is_void_v<Return>) {
-    std::invoke(member, object, argument_value<Arguments>(arguments[Index])...);
-    return invoke_result::void_value();
-  } else {
-    decltype(auto) result =
-        std::invoke(member, object, argument_value<Arguments>(arguments[Index])...);
-    return make_method_invoke_result<Return>(result);
-  }
+  return invoke_native<Return>(owner, [&]() -> decltype(auto) {
+    return std::invoke(member, object, argument_value<Arguments>(arguments[Index])...);
+  });
 }
 
 template <typename Class, typename Return, typename... Arguments, std::size_t... Index>
-[[nodiscard]] invoke_value_result
-invoke_member_value_impl(Return (Class::*member)(Arguments...), Class& object,
-                         std::span<const meta::value> arguments, std::index_sequence<Index...>) {
-  if constexpr (!method_value_arguments_supported_v<Arguments...>) {
-    return invoke_value_result::failed();
-  } else if constexpr (std::is_void_v<Return>) {
-    std::invoke(member, object, method_value_argument<Arguments>(arguments[Index])...);
-    return invoke_value_result::void_value();
-  } else {
-    decltype(auto) result =
-        std::invoke(member, object, method_value_argument<Arguments>(arguments[Index])...);
-    return make_method_invoke_value_result<Return>(result);
-  }
-}
-
-template <typename Class, typename Return, typename... Arguments, std::size_t... Index>
-[[nodiscard]] invoke_value_result
-invoke_member_value_impl(Return (Class::*member)(Arguments...) const, const Class& object,
-                         std::span<const meta::value> arguments, std::index_sequence<Index...>) {
-  if constexpr (!method_value_arguments_supported_v<Arguments...>) {
-    return invoke_value_result::failed();
-  } else if constexpr (std::is_void_v<Return>) {
-    std::invoke(member, object, method_value_argument<Arguments>(arguments[Index])...);
-    return invoke_value_result::void_value();
-  } else {
-    decltype(auto) result =
-        std::invoke(member, object, method_value_argument<Arguments>(arguments[Index])...);
-    return make_method_invoke_value_result<Return>(result);
-  }
+[[nodiscard]] invoke_result
+invoke_member_impl(const meta::type& owner, Return (Class::*member)(Arguments...) const,
+                   const Class& object, std::span<const argument> arguments,
+                   std::index_sequence<Index...>) {
+  return invoke_native<Return>(owner, [&]() -> decltype(auto) {
+    return std::invoke(member, object, argument_value<Arguments>(arguments[Index])...);
+  });
 }
 
 template <typename Class, typename Return, typename... Arguments>
-[[nodiscard]] invoke_result invoke_member_method(const method_record& method, const void* object,
-                                                 bool mutable_object,
-                                                 std::span<const argument> arguments) {
+[[nodiscard]] invoke_result
+invoke_member_method(const method_record& method, const meta::type& owner, const void* object,
+                     bool mutable_object, std::span<const argument> arguments) {
   if (object == nullptr || !mutable_object || !arguments_match<Arguments...>(arguments)) {
     return invoke_result::failed();
   }
 
   auto member = method.template load_member_pointer<Return (Class::*)(Arguments...)>();
   auto* instance = const_cast<Class*>(static_cast<const Class*>(object));
-  return invoke_member_impl(member, *instance, arguments, std::index_sequence_for<Arguments...>{});
+  return invoke_member_impl(owner, member, *instance, arguments,
+                            std::index_sequence_for<Arguments...>{});
 }
 
 template <typename Class, typename Return, typename... Arguments>
-[[nodiscard]] invoke_result invoke_const_member_method(const method_record& method,
-                                                       const void* object, bool /*mutable_object*/,
-                                                       std::span<const argument> arguments) {
+[[nodiscard]] invoke_result
+invoke_const_member_method(const method_record& method, const meta::type& owner, const void* object,
+                           bool /*mutable_object*/, std::span<const argument> arguments) {
   if (object == nullptr || !arguments_match<Arguments...>(arguments)) {
     return invoke_result::failed();
   }
 
   auto member = method.template load_member_pointer<Return (Class::*)(Arguments...) const>();
   const auto* instance = static_cast<const Class*>(object);
-  return invoke_member_impl(member, *instance, arguments, std::index_sequence_for<Arguments...>{});
-}
-
-template <typename Class, typename Return, typename... Arguments>
-[[nodiscard]] invoke_value_result
-invoke_member_method_value(const method_record& method, const void* object, bool mutable_object,
-                           std::span<const meta::value> arguments) {
-  if (object == nullptr || !mutable_object ||
-      method_value_arguments_rank<Arguments...>(method, arguments, {}) ==
-          argument_match_rank::none) {
-    return invoke_value_result::failed();
-  }
-
-  auto member = method.template load_member_pointer<Return (Class::*)(Arguments...)>();
-  auto* instance = const_cast<Class*>(static_cast<const Class*>(object));
-  return invoke_member_value_impl(member, *instance, arguments,
-                                  std::index_sequence_for<Arguments...>{});
-}
-
-template <typename Class, typename Return, typename... Arguments>
-[[nodiscard]] invoke_value_result
-invoke_const_member_method_value(const method_record& method, const void* object,
-                                 bool /*mutable_object*/, std::span<const meta::value> arguments) {
-  if (object == nullptr || method_value_arguments_rank<Arguments...>(method, arguments, {}) ==
-                               argument_match_rank::none) {
-    return invoke_value_result::failed();
-  }
-
-  auto member = method.template load_member_pointer<Return (Class::*)(Arguments...) const>();
-  const auto* instance = static_cast<const Class*>(object);
-  return invoke_member_value_impl(member, *instance, arguments,
-                                  std::index_sequence_for<Arguments...>{});
+  return invoke_member_impl(owner, member, *instance, arguments,
+                            std::index_sequence_for<Arguments...>{});
 }
 
 template <typename Return>
@@ -280,14 +121,7 @@ template <typename... Arguments>
   return arguments_rank<Arguments...>(arguments, options);
 }
 
-template <typename... Arguments>
-[[nodiscard]] vector<argument> method_prepare_arguments(const method_record&,
-                                                        std::span<const argument> arguments,
-                                                        argument_match_options options) {
-  return prepare_arguments<Arguments...>(arguments, options);
-}
-
-template <typename Owner, typename Return, auto Invoke, auto InvokeValue, typename... Arguments>
+template <typename Owner, typename Return, auto Invoke, typename... Arguments>
 bool method_model_dispatch(void*, method_request_kind kind, request_payload payload) {
   switch (kind) {
   case method_request_kind::owner_type: {
@@ -323,25 +157,19 @@ bool method_model_dispatch(void*, method_request_kind kind, request_payload payl
   case method_request_kind::prepare_arguments: {
     auto& request = payload.get<method_prepare_arguments_request>();
     request.result =
-        method_prepare_arguments<Arguments...>(*request.method, request.arguments, request.options);
+        prepare_arguments<Arguments...>(request.arguments, request.owners, request.options);
     return true;
   }
   case method_request_kind::invoke: {
     auto& request = payload.get<method_invoke_request>();
-    request.result =
-        Invoke(*request.method, request.object, request.mutable_object, request.arguments);
-    return true;
-  }
-  case method_request_kind::rank_value_arguments: {
-    auto& request = payload.get<method_rank_value_arguments_request>();
-    request.result = method_value_arguments_rank<Arguments...>(*request.method, request.arguments,
-                                                               request.options);
-    return true;
-  }
-  case method_request_kind::invoke_value: {
-    auto& request = payload.get<method_invoke_value_request>();
-    request.result =
-        InvokeValue(*request.method, request.object, request.mutable_object, request.arguments);
+    if constexpr (std::is_reference_v<Return>) {
+      if (request.has_temporaries) {
+        request.result = invoke_result::failed(invoke_failure_reason::unsupported_return_value);
+        return true;
+      }
+    }
+    request.result = Invoke(*request.method, request.owner, request.object, request.mutable_object,
+                            request.arguments);
     return true;
   }
   }
@@ -351,15 +179,13 @@ bool method_model_dispatch(void*, method_request_kind kind, request_payload payl
 template <typename Class, typename Return, typename... Arguments>
 [[nodiscard]] method_wrapper::invoke_fn member_method_dispatch() noexcept {
   return &method_model_dispatch<Class, Return, &invoke_member_method<Class, Return, Arguments...>,
-                                &invoke_member_method_value<Class, Return, Arguments...>,
                                 Arguments...>;
 }
 
 template <typename Class, typename Return, typename... Arguments>
 [[nodiscard]] method_wrapper::invoke_fn const_member_method_dispatch() noexcept {
   return &method_model_dispatch<
-      Class, Return, &invoke_const_member_method<Class, Return, Arguments...>,
-      &invoke_const_member_method_value<Class, Return, Arguments...>, Arguments...>;
+      Class, Return, &invoke_const_member_method<Class, Return, Arguments...>, Arguments...>;
 }
 
 template <typename Class, typename Return, typename... Arguments>
@@ -391,36 +217,17 @@ template <typename Class, typename Return, typename... Arguments>
 }
 
 template <typename Return, typename... Arguments, std::size_t... Index>
-[[nodiscard]] invoke_result invoke_global_impl(Return (*function)(Arguments...),
-                                               std::span<const argument> arguments,
-                                               std::index_sequence<Index...>) {
-  if constexpr (std::is_void_v<Return>) {
-    std::invoke(function, argument_value<Arguments>(arguments[Index])...);
-    return invoke_result::void_value();
-  } else {
-    decltype(auto) result = std::invoke(function, argument_value<Arguments>(arguments[Index])...);
-    return make_method_invoke_result<Return>(result);
-  }
-}
-
-template <typename Return, typename... Arguments, std::size_t... Index>
-[[nodiscard]] invoke_value_result invoke_global_value_impl(Return (*function)(Arguments...),
-                                                           std::span<const meta::value> arguments,
-                                                           std::index_sequence<Index...>) {
-  if constexpr (!method_value_arguments_supported_v<Arguments...>) {
-    return invoke_value_result::failed();
-  } else if constexpr (std::is_void_v<Return>) {
-    std::invoke(function, method_value_argument<Arguments>(arguments[Index])...);
-    return invoke_value_result::void_value();
-  } else {
-    decltype(auto) result =
-        std::invoke(function, method_value_argument<Arguments>(arguments[Index])...);
-    return make_method_invoke_value_result<Return>(result);
-  }
+[[nodiscard]] invoke_result
+invoke_global_impl(const meta::type& owner, Return (*function)(Arguments...),
+                   std::span<const argument> arguments, std::index_sequence<Index...>) {
+  return invoke_native<Return>(owner, [&]() -> decltype(auto) {
+    return std::invoke(function, argument_value<Arguments>(arguments[Index])...);
+  });
 }
 
 template <typename Return, typename... Arguments>
-[[nodiscard]] invoke_result invoke_global_method(const method_record& method, const void*, bool,
+[[nodiscard]] invoke_result invoke_global_method(const method_record& method,
+                                                 const meta::type& owner, const void*, bool,
                                                  std::span<const argument> arguments) {
   if (!arguments_match<Arguments...>(arguments)) {
     return invoke_result::failed();
@@ -431,59 +238,22 @@ template <typename Return, typename... Arguments>
     return invoke_result::failed();
   }
 
-  return invoke_global_impl(function, arguments, std::index_sequence_for<Arguments...>{});
-}
-
-template <typename Return, typename... Arguments>
-[[nodiscard]] invoke_value_result
-invoke_global_method_value(const method_record& method, const void*, bool,
-                           std::span<const meta::value> arguments) {
-  if (method_value_arguments_rank<Arguments...>(method, arguments, {}) ==
-      argument_match_rank::none) {
-    return invoke_value_result::failed();
-  }
-
-  auto function = method.template load_member_pointer<Return (*)(Arguments...)>();
-  if (function == nullptr) {
-    return invoke_value_result::failed();
-  }
-
-  return invoke_global_value_impl(function, arguments, std::index_sequence_for<Arguments...>{});
+  return invoke_global_impl(owner, function, arguments, std::index_sequence_for<Arguments...>{});
 }
 
 template <typename Callable, typename Return, typename... Arguments, std::size_t... Index>
-[[nodiscard]] invoke_result invoke_global_callable_impl(const Callable& callable,
-                                                        std::span<const argument> arguments,
-                                                        std::index_sequence<Index...>) {
-  if constexpr (std::is_void_v<Return>) {
-    std::invoke(callable, argument_value<Arguments>(arguments[Index])...);
-    return invoke_result::void_value();
-  } else {
-    decltype(auto) result = std::invoke(callable, argument_value<Arguments>(arguments[Index])...);
-    return make_method_invoke_result<Return>(result);
-  }
-}
-
-template <typename Callable, typename Return, typename... Arguments, std::size_t... Index>
-[[nodiscard]] invoke_value_result
-invoke_global_callable_value_impl(const Callable& callable, std::span<const meta::value> arguments,
-                                  std::index_sequence<Index...>) {
-  if constexpr (!method_value_arguments_supported_v<Arguments...>) {
-    return invoke_value_result::failed();
-  } else if constexpr (std::is_void_v<Return>) {
-    std::invoke(callable, method_value_argument<Arguments>(arguments[Index])...);
-    return invoke_value_result::void_value();
-  } else {
-    decltype(auto) result =
-        std::invoke(callable, method_value_argument<Arguments>(arguments[Index])...);
-    return make_method_invoke_value_result<Return>(result);
-  }
+[[nodiscard]] invoke_result
+invoke_global_callable_impl(const meta::type& owner, const Callable& callable,
+                            std::span<const argument> arguments, std::index_sequence<Index...>) {
+  return invoke_native<Return>(owner, [&]() -> decltype(auto) {
+    return std::invoke(callable, argument_value<Arguments>(arguments[Index])...);
+  });
 }
 
 template <typename Callable, typename Return, typename... Arguments>
-[[nodiscard]] invoke_result invoke_global_callable_method(const method_record& method, const void*,
-                                                          bool,
-                                                          std::span<const argument> arguments) {
+[[nodiscard]] invoke_result
+invoke_global_callable_method(const method_record& method, const meta::type& owner, const void*,
+                              bool, std::span<const argument> arguments) {
   if (!arguments_match<Arguments...>(arguments)) {
     return invoke_result::failed();
   }
@@ -494,31 +264,13 @@ template <typename Callable, typename Return, typename... Arguments>
   }
 
   return invoke_global_callable_impl<Callable, Return, Arguments...>(
-      *callable, arguments, std::index_sequence_for<Arguments...>{});
-}
-
-template <typename Callable, typename Return, typename... Arguments>
-[[nodiscard]] invoke_value_result
-invoke_global_callable_method_value(const method_record& method, const void*, bool,
-                                    std::span<const meta::value> arguments) {
-  if (method_value_arguments_rank<Arguments...>(method, arguments, {}) ==
-      argument_match_rank::none) {
-    return invoke_value_result::failed();
-  }
-
-  const auto* callable = method.template callable<Callable>();
-  if (callable == nullptr) {
-    return invoke_value_result::failed();
-  }
-
-  return invoke_global_callable_value_impl<Callable, Return, Arguments...>(
-      *callable, arguments, std::index_sequence_for<Arguments...>{});
+      owner, *callable, arguments, std::index_sequence_for<Arguments...>{});
 }
 
 template <typename Return, typename... Arguments>
 [[nodiscard]] method_wrapper::invoke_fn global_method_dispatch() noexcept {
   return &method_model_dispatch<void, Return, &invoke_global_method<Return, Arguments...>,
-                                &invoke_global_method_value<Return, Arguments...>, Arguments...>;
+                                Arguments...>;
 }
 
 template <typename Return, typename... Arguments>
@@ -539,8 +291,7 @@ template <typename Callable, typename Return, typename... Arguments>
 struct global_callable_method_factory<Callable, function_signature<Return, Arguments...>> {
   [[nodiscard]] static method_wrapper::invoke_fn dispatch() noexcept {
     return &method_model_dispatch<
-        void, Return, &invoke_global_callable_method<Callable, Return, Arguments...>,
-        &invoke_global_callable_method_value<Callable, Return, Arguments...>, Arguments...>;
+        void, Return, &invoke_global_callable_method<Callable, Return, Arguments...>, Arguments...>;
   }
 
   template <typename Value>

@@ -4,6 +4,7 @@
 #ifndef CAORS_SERIALIZATION_TYPES_H_
 #define CAORS_SERIALIZATION_TYPES_H_
 
+#include "caors/base/type_id.h"
 #include "caors/core/value/value.h"
 #include "caors/memory/resource.h"
 #include "caors/result.h"
@@ -13,6 +14,18 @@
 
 namespace caors::serialization {
 
+/** @brief 发生错误的计划执行阶段。 */
+enum class plan_phase {
+  build,
+  capture,
+  construct,
+  restore_into,
+  replace,
+  scan_references,
+  encode,
+  decode
+};
+
 /** @brief 计划构建或采集失败的位置。路径从根到出错位置，字段名或十进制元素下标均由错误拥有。 */
 struct plan_error {
   error cause;
@@ -21,6 +34,10 @@ struct plan_error {
   base::vector<base::string> candidates{};
   /** @brief 后端提供的输入字节偏移，从零起算。 */
   std::optional<std::size_t> offset{};
+  /** @brief 已知的原生类型及持久身份；未注册 GUID 的类型仍有原生 ID。 */
+  base::type_id native_type{};
+  base::guid type_guid{};
+  std::optional<plan_phase> phase{};
 };
 
 /** @brief 原生执行选项。根深度为 1；指定的资源须活过依赖它的临时对象或结果。 */

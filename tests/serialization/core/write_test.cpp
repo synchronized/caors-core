@@ -294,7 +294,7 @@ TEST_CASE("显式字段描述将数字编号传给自定义后端", "[serializat
   namespace ser = caors::serialization;
   numeric_field_writer numeric;
   ser::field_writer& backend = numeric;
-  const ser::field_schema field{ser::make_field("health", "hp", false, 17)};
+  const ser::field_schema field{caors::string_name{"hp"}, 17};
   REQUIRE_FALSE(backend.begin_object());
   REQUIRE_FALSE(backend.begin_field(field));
   CHECK(numeric.last_field_id == 17);

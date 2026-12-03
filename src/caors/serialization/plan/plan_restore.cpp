@@ -922,51 +922,55 @@ result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, 
 
 result<base::vector<reference_occurrence>, plan_error>
 plan::scan_references(reader_node input, execution_options options) const {
+  const detail::diagnostic_context context{root_type(), plan_phase::scan_references};
   if (options.max_depth > 256)
-    return failure(errc::invalid_argument);
+    return context.fail(errc::invalid_argument);
   reference_scan scan{options};
   auto remaining = options.max_nodes;
   auto checked = preflight(*data_, index_, input, options, 1, remaining, false, &scan);
   if (!checked)
-    return unexpected{std::move(checked).error()};
+    return context.fail(std::move(checked).error());
   return std::move(scan.hits);
 }
 
 result<meta::any, plan_error> plan::construct(reader_node input, execution_options options) const {
+  const detail::diagnostic_context context{root_type(), plan_phase::construct};
   if (!permits(plan_operation::construct))
-    return failure(errc::unsupported);
-  return construct_checked(*data_, index_, input, options);
+    return context.fail(errc::unsupported);
+  return context.finish(construct_checked(*data_, index_, input, options));
 }
 
 result<void, plan_error> plan::replace(const meta::value_ref& target, reader_node input,
                                        execution_options options) const {
+  const detail::diagnostic_context context{root_type(), plan_phase::replace};
   if (!permits(plan_operation::replace))
-    return failure(errc::unsupported);
+    return context.fail(errc::unsupported);
   if (!data_->nodes[index_].native.same_context_type(target.get_type()))
-    return failure(errc::invalid_type);
+    return context.fail(errc::invalid_type);
   if (!target.writable())
-    return failure(errc::invalid_field);
+    return context.fail(errc::invalid_field);
   auto candidate = construct_checked(*data_, index_, input, options);
   if (!candidate)
-    return unexpected{std::move(candidate).error()};
+    return context.fail(std::move(candidate).error());
   auto installed = target.set(std::move(*candidate));
   if (!installed)
-    return failure(installed.error());
+    return context.fail(installed.error());
   return {};
 }
 
 result<void, plan_error> plan::restore_into(const meta::any_ref& target, reader_node input,
                                             execution_options options) const {
+  const detail::diagnostic_context context{root_type(), plan_phase::restore_into};
   if (!permits(plan_operation::restore_into))
-    return failure(errc::unsupported);
+    return context.fail(errc::unsupported);
   if (!target.mutable_data() || !data_->registry.owns(target.get_type()) ||
       target.get_type().id() != data_->nodes[index_].native.id())
-    return failure(errc::invalid_type);
+    return context.fail(errc::invalid_type);
   auto checked = validate_input(*data_, index_, input, options, false);
   if (!checked)
-    return checked;
+    return context.finish(std::move(checked));
   auto descendants = options.max_nodes - 1;
-  return restore(*data_, index_, target, input, {options, descendants});
+  return context.finish(restore(*data_, index_, target, input, {options, descendants}));
 }
 
 } // namespace caors::serialization

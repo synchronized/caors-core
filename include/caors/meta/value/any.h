@@ -20,189 +20,15 @@ namespace detail {
 struct constructor_access;
 }
 
-[[nodiscard]] owned_value make_owned_value(meta::type type, void* value,
-                                           memory::memory_resource* resource,
-                                           meta::resource_destroy_fn destroy) noexcept;
-[[nodiscard]] owned_value make_owned_value(meta::type type, void* value,
-                                           meta::destroy_fn destroy) noexcept;
-
-/** @brief `owned_value` 释放所有权后的裸对象和匹配销毁函数。 */
-struct released_owned_value {
-  meta::type type{};
-  void* value = nullptr;
-  memory::memory_resource* resource = nullptr;
-  meta::resource_destroy_fn resource_destroy = nullptr;
-  meta::destroy_fn destroy = nullptr;
-
-  [[nodiscard]] bool valid() const noexcept {
-    return type && value != nullptr && (resource_destroy != nullptr || destroy != nullptr);
-  }
-};
-
-/** @brief 对已 release 的 owned value 重新提供失败路径 RAII 销毁保护。 */
-class released_owned_value_guard final {
-public:
-  released_owned_value_guard() noexcept = default;
-  explicit released_owned_value_guard(released_owned_value value) noexcept : value_(value) {}
-  ~released_owned_value_guard() noexcept { reset(); }
-
-  released_owned_value_guard(const released_owned_value_guard&) = delete;
-  released_owned_value_guard& operator=(const released_owned_value_guard&) = delete;
-
-  released_owned_value_guard(released_owned_value_guard&& other) noexcept
-      : value_(std::exchange(other.value_, {})) {}
-
-  released_owned_value_guard& operator=(released_owned_value_guard&& other) noexcept {
-    if (this != &other) {
-      reset();
-      value_ = std::exchange(other.value_, {});
-    }
-    return *this;
-  }
-
-  [[nodiscard]] bool valid() const noexcept { return value_.valid(); }
-  [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] meta::type get_type() const noexcept { return value_.type; }
-  [[nodiscard]] void* data() const noexcept { return value_.value; }
-  [[nodiscard]] memory::memory_resource* resource() const noexcept { return value_.resource; }
-  [[nodiscard]] meta::resource_destroy_fn resource_destroy() const noexcept {
-    return value_.resource_destroy;
-  }
-  [[nodiscard]] meta::destroy_fn destroy() const noexcept { return value_.destroy; }
-
-  /** @brief 释放 guard 的销毁责任并返回原始 release 结果。 */
-  [[nodiscard]] released_owned_value release() noexcept { return std::exchange(value_, {}); }
-
-  /** @brief 外部已经接管销毁责任时，清空 guard 且不销毁对象。 */
-  void dismiss() noexcept { value_ = {}; }
-
-  /** @brief 销毁当前托管对象并清空 guard。 */
-  void reset() noexcept {
-    if (!value_.valid()) {
-      return;
-    }
-
-    if (value_.resource_destroy != nullptr) {
-      value_.resource_destroy(value_.resource, value_.value);
-    } else if (value_.destroy != nullptr) {
-      value_.destroy(value_.value);
-    }
-
-    value_ = {};
-  }
-
-private:
-  released_owned_value value_{};
-};
-
-/**
- * @brief 拥有一个运行期构造对象的轻量 RAII 句柄。
- *
- * `owned_value` 主要用于 factory、constructor 和反序列化内部创建对象后再决定如何转移所有权。
- * 普通用户通常直接使用 `construct()` 得到 `any`；需要先填充对象、再交给 wrapper 或容器接管时，
- * 可以使用 `construct_owned()`。
- */
-class CAORS_API owned_value final {
-public:
-  owned_value() noexcept = default;
-  ~owned_value();
-
-  owned_value(const owned_value&) = delete;
-  owned_value& operator=(const owned_value&) = delete;
-
-  owned_value(owned_value&& other) noexcept;
-  owned_value& operator=(owned_value&& other) noexcept;
-
-  [[nodiscard]] bool valid() const noexcept;
-  [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] meta::type get_type() const noexcept;
-  [[nodiscard]] const void* data() const noexcept;
-  [[nodiscard]] void* mutable_data() noexcept;
-  [[nodiscard]] any_ref ref();
-  [[nodiscard]] any_ref ref() const;
-
-  /**
-   * @brief 将当前所有权转移为 `any`。
-   *
-   * 转移成功后当前对象变为空；失败时仍由当前对象负责销毁原始值。
-   */
-  [[nodiscard]] any into_any() &&;
-
-  /**
-   * @brief 释放当前对象所有权并让当前句柄变为空。
-   *
-   * 这是高级所有权 API。调用方必须保存返回值里的类型、资源和销毁函数，并负责最终销毁
-   * `value`，否则会泄漏。
-   */
-  [[nodiscard]] released_owned_value release() && noexcept;
-
-  /** @brief 销毁当前持有的对象并清空句柄。 */
-  void reset() noexcept;
-
-  /** @brief 交换两个 owned value。 */
-  void swap(owned_value& other) noexcept;
-
-private:
-  friend class any;
-  friend struct detail::constructor_access;
-  friend owned_value make_owned_value(meta::type, void*, memory::memory_resource*,
-                                      meta::resource_destroy_fn) noexcept;
-  friend owned_value make_owned_value(meta::type, void*, meta::destroy_fn) noexcept;
-
-  void clear_released() noexcept;
-
-  meta::type type_{};
-  void* data_ = nullptr;
-  memory::memory_resource* resource_ = nullptr;
-  meta::resource_destroy_fn resource_destroy_ = nullptr;
-  meta::destroy_fn default_destroy_ = nullptr;
-};
-
-void swap(owned_value& lhs, owned_value& rhs) noexcept;
-
-[[nodiscard]] inline owned_value make_owned_value(meta::type type, void* value,
-                                                  memory::memory_resource* resource,
-                                                  meta::resource_destroy_fn destroy) noexcept {
-  if (!type || value == nullptr || destroy == nullptr) {
-    return {};
-  }
-
-  owned_value result;
-  result.type_ = type;
-  result.data_ = value;
-  result.resource_ = resource;
-  result.resource_destroy_ = destroy;
-  return result;
-}
-
-[[nodiscard]] inline owned_value make_owned_value(meta::type type, void* value,
-                                                  meta::destroy_fn destroy) noexcept {
-  if (!type || value == nullptr || destroy == nullptr) {
-    return {};
-  }
-
-  owned_value result;
-  result.type_ = type;
-  result.data_ = value;
-  result.default_destroy_ = destroy;
-  return result;
-}
-
-/**
- * @brief 运行期 C++ 类型值。
- *
- * `any` 拥有一个对象并保存运行期类型信息。`from()` 要求可复制类型；运行期构造和所有权接管
- * 可持有不可复制对象。当前复制缺少 clone 的值会得到无效 `any`，复制赋值可能清空目标原值；
- * 此类值应通过移动或 `any_ref` 借用传递。
- */
+/** @brief 独占运行期 C++ 对象。移动转移所有权，显式 clone 复制可复制的对象。 */
 class CAORS_API any final {
 public:
   any() noexcept = default;
   ~any();
 
-  any(const any& other);
+  any(const any&) = delete;
   any(any&& other) noexcept;
-  any& operator=(const any& other);
+  any& operator=(const any&) = delete;
   any& operator=(any&& other) noexcept;
 
   /**
@@ -274,8 +100,8 @@ public:
   [[nodiscard]] static any copy_from_raw(meta::type type, const void* source,
                                          memory::memory_resource* result_resource);
 
-  /** @brief 接管一个 `owned_value` 持有的对象。转移成功后 `owned_value` 变为空。 */
-  [[nodiscard]] static any take_ownership(owned_value&& value);
+  /** @brief 复制到指定资源。类型不可复制时返回空值，源对象保持有效。 */
+  [[nodiscard]] any clone(memory_resource* resource = nullptr) const;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
@@ -371,7 +197,6 @@ private:
   static constexpr std::size_t inline_storage_size = sizeof(void*) * 3;
   static constexpr std::size_t inline_storage_alignment = alignof(std::max_align_t);
 
-  void copy_from(const any& other);
   void move_from(any& other) noexcept;
   bool try_set_raw(const void* source);
   [[nodiscard]] void* inline_data() noexcept;
@@ -394,7 +219,6 @@ void swap(any& lhs, any& rhs) noexcept;
 namespace caors {
 
 using meta::any;
-using meta::owned_value;
 
 } // namespace caors
 

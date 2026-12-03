@@ -42,103 +42,9 @@ namespace {
 
 } // namespace
 
-owned_value::~owned_value() { reset(); }
-
-owned_value::owned_value(owned_value&& other) noexcept {
-  type_ = other.type_;
-  data_ = other.data_;
-  resource_ = other.resource_;
-  resource_destroy_ = other.resource_destroy_;
-  default_destroy_ = other.default_destroy_;
-  other.clear_released();
-}
-
-owned_value& owned_value::operator=(owned_value&& other) noexcept {
-  if (this == &other) {
-    return *this;
-  }
-
-  reset();
-  type_ = other.type_;
-  data_ = other.data_;
-  resource_ = other.resource_;
-  resource_destroy_ = other.resource_destroy_;
-  default_destroy_ = other.default_destroy_;
-  other.clear_released();
-  return *this;
-}
-
-bool owned_value::valid() const noexcept {
-  return type_.valid() && data_ != nullptr &&
-         (resource_destroy_ != nullptr || default_destroy_ != nullptr);
-}
-
-meta::type owned_value::get_type() const noexcept { return valid() ? type_ : meta::type{}; }
-
-const void* owned_value::data() const noexcept { return valid() ? data_ : nullptr; }
-
-void* owned_value::mutable_data() noexcept { return valid() ? data_ : nullptr; }
-
-any_ref owned_value::ref() { return detail::any_ref_access::from_erased(get_type(), data_, true); }
-
-any_ref owned_value::ref() const {
-  return detail::any_ref_access::from_erased(get_type(), data_, false);
-}
-
-any owned_value::into_any() && { return any::take_ownership(std::move(*this)); }
-
-released_owned_value owned_value::release() && noexcept {
-  released_owned_value released{
-      type_, data_, resource_, resource_destroy_, default_destroy_,
-  };
-  clear_released();
-  return released;
-}
-
-void owned_value::reset() noexcept {
-  if (data_ != nullptr) {
-    if (resource_destroy_ != nullptr) {
-      resource_destroy_(resource_, data_);
-    } else if (default_destroy_ != nullptr) {
-      default_destroy_(data_);
-    }
-  }
-
-  clear_released();
-}
-
-void owned_value::swap(owned_value& other) noexcept {
-  using std::swap;
-  swap(type_, other.type_);
-  swap(data_, other.data_);
-  swap(resource_, other.resource_);
-  swap(resource_destroy_, other.resource_destroy_);
-  swap(default_destroy_, other.default_destroy_);
-}
-
-void owned_value::clear_released() noexcept {
-  type_ = {};
-  data_ = nullptr;
-  resource_ = nullptr;
-  resource_destroy_ = nullptr;
-  default_destroy_ = nullptr;
-}
-
 any::~any() { reset(); }
 
-any::any(const any& other) { copy_from(other); }
-
 any::any(any&& other) noexcept { move_from(other); }
-
-any& any::operator=(const any& other) {
-  if (this == &other) {
-    return *this;
-  }
-
-  any copy{other};
-  swap(copy);
-  return *this;
-}
 
 any& any::operator=(any&& other) noexcept {
   if (this == &other) {
@@ -306,45 +212,8 @@ any any::copy_from_raw(meta::type type, const void* source,
   return result;
 }
 
-any any::take_ownership(owned_value&& value) {
-  if (!value.valid()) {
-    return {};
-  }
-
-  const meta::value_storage_ops* value_ops = value.type_.get_raw_ops<meta::value_storage_ops>();
-  if (value_ops == nullptr) {
-    return {};
-  }
-
-  const bool uses_resource_destroy = value.resource_destroy_ != nullptr;
-  const meta::destroy_fn destroy =
-      value.default_destroy_ != nullptr ? value.default_destroy_ : value_ops->ops.destroy;
-  if (!uses_resource_destroy && destroy == nullptr) {
-    return {};
-  }
-
-  any result;
-  result.type_ = value.type_;
-  result.data_ = value.data_;
-  if (value.resource_destroy_ != nullptr) {
-    result.resource_ = value.resource_;
-    result.resource_destroy_ = value.resource_destroy_;
-    result.mode_ = any::storage_mode::resource_value;
-  } else {
-    result.destroy_ = destroy;
-    result.mode_ = any::storage_mode::heap_value;
-  }
-
-  value.clear_released();
-  return result;
-}
-
-void any::copy_from(const any& other) {
-  if (!other.valid()) {
-    return;
-  }
-
-  *this = copy_from_raw(other.get_type(), other.data_);
+any any::clone(memory_resource* resource) const {
+  return copy_from_raw(get_type(), data(), resource);
 }
 
 void any::move_from(any& other) noexcept {
@@ -495,6 +364,5 @@ any any::default_construct(meta::type type, memory::memory_resource* result_reso
 
 void swap(any& lhs, any& rhs) noexcept { lhs.swap(rhs); }
 
-void swap(owned_value& lhs, owned_value& rhs) noexcept { lhs.swap(rhs); }
 
 } // namespace caors::meta

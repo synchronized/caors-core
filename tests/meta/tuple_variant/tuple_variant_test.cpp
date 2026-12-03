@@ -6,7 +6,7 @@
 #include "caors/meta/cap/variant.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/view_factory.h"
+#include "caors/meta/cap/tuple.h"
 
 using namespace test_meta;
 
@@ -31,18 +31,21 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
   CHECK(value.get_value_type().id() == registered_type_id("caors.string"));
 
   pair_holder instance{{7, caors::string{"seven"}}};
-  caors::meta::pair_view pair =
-      caors::meta::make_pair_view(value.get_ref(caors::meta::make_any_ref(instance)));
+  auto pair = value.get_ref(caors::meta::make_any_ref(instance))
+                  .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
+                  .value();
   REQUIRE(pair.valid());
-  CHECK(pair.writable());
-  CHECK(pair.get_first_type().id() == registered_type_id("int"));
-  CHECK(pair.get_second_type().id() == registered_type_id("caors.string"));
+  CHECK(pair.is_mutable());
+  CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        registered_type_id("int"));
+  CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id("caors.string"));
 
-  caors::any_ref first = pair.first_ref();
+  caors::any_ref first = pair.at(0);
   REQUIRE(first.valid());
   CHECK(first.try_set(9));
 
-  caors::any_ref second = pair.second_ref();
+  caors::any_ref second = pair.at(1);
   REQUIRE(second.valid());
   CHECK(second.try_set(caors::string{"nine"}));
 
@@ -54,7 +57,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/view_factory.h"
+#include "caors/meta/cap/tuple.h"
 
 using namespace test_meta;
 
@@ -74,23 +77,28 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
   CHECK(value.get_type().name() == "std.tuple<int,caors.string,float>");
 
   tuple_holder instance{std::tuple<int, caors::string, float>{7, caors::string{"seven"}, 1.5F}};
-  caors::meta::tuple_view tuple =
-      caors::meta::make_tuple_view(value.get_ref(caors::meta::make_any_ref(instance)));
+  auto tuple = value.get_ref(caors::meta::make_any_ref(instance))
+                   .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
+                   .value();
   REQUIRE(tuple.valid());
-  CHECK(tuple.writable());
+  CHECK(tuple.is_mutable());
   CHECK(tuple.size() == 3);
 
-  REQUIRE(tuple.get_element_type(0).has_value());
-  REQUIRE(tuple.get_element_type(1).has_value());
-  REQUIRE(tuple.get_element_type(2).has_value());
-  CHECK(tuple.get_element_type(0)->id() == registered_type_id("int"));
-  CHECK(tuple.get_element_type(1)->id() == registered_type_id("caors.string"));
-  CHECK(tuple.get_element_type(2)->id() == registered_type_id("float"));
-  CHECK(tuple.get_element_type(1)->name() == "caors.string");
+  REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0));
+  REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1));
+  REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(2));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        registered_type_id("int"));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id("caors.string"));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(2).id() ==
+        registered_type_id("float"));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1).name() ==
+        "caors.string");
 
-  caors::any_ref first = tuple.element_ref(0);
-  caors::any_ref second = tuple.element_ref(1);
-  caors::any_ref third = tuple.element_ref(2);
+  caors::any_ref first = tuple.at(0);
+  caors::any_ref second = tuple.at(1);
+  caors::any_ref third = tuple.at(2);
   REQUIRE(first.valid());
   REQUIRE(second.valid());
   REQUIRE(third.valid());
@@ -108,7 +116,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/view_factory.h"
+#include "caors/meta/cap/tuple.h"
 
 using namespace test_meta;
 

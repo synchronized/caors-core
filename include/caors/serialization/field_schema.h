@@ -6,8 +6,6 @@
 #include "caors/base/string_name.h"
 
 #include <cstdint>
-#include <string_view>
-#include <utility>
 
 namespace caors::serialization {
 
@@ -32,39 +30,10 @@ enum class format_features : std::uint32_t {
                                       static_cast<std::uint32_t>(rhs));
 }
 
-[[nodiscard]] constexpr bool has_feature(format_features features,
-                                         format_features feature) noexcept {
-  return (features & feature) != format_features::none;
-}
-
-/** @brief 用户注册时填写的单个字段序列化配置。 */
-struct field_options {
+/** @brief 后端接收的最终字段名及可选数字编号。名称映射和读写策略由计划决定。 */
+struct field_schema {
   string_name field_name{};
-  string_name serialized_name{};
   std::uint32_t field_id = 0;
-  bool required = false;
-  bool skipped = false;
-
-  [[nodiscard]] constexpr bool valid() const noexcept { return !field_name.empty(); }
 };
-
-/** @brief 兼容字段后端使用的字段名、编号和选项。 */
-struct field_schema : field_options {
-  field_schema() = default;
-  explicit field_schema(field_options options) noexcept : field_options(std::move(options)) {}
-};
-
-/** @brief 创建字段序列化配置。 */
-[[nodiscard]] inline field_options make_field(std::string_view field_name,
-                                              std::string_view serialized_name = {},
-                                              bool skipped = false, std::uint32_t field_id = 0) {
-  return field_options{
-      .field_name = string_name{field_name},
-      .serialized_name =
-          serialized_name.empty() ? string_name{field_name} : string_name{serialized_name},
-      .field_id = field_id,
-      .skipped = skipped,
-  };
-}
 
 } // namespace caors::serialization

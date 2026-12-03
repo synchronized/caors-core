@@ -179,12 +179,11 @@ auto status = registration.commit();
 - 已有 `any_ref` 需要通过 `caors::arg(ref)` 包装成 `argument`；非 const 左值引用参数要求底层引用可写。
 - 右值引用参数需要显式使用 `meta::move_arg(...)`，避免反射调用隐式 move 外部对象。
 - 非 const 成员函数只能通过可写对象指针调用；`const` 对象只能调用 `const` 成员函数。
-- `invoke_result_of()` 返回 `meta::invoke_result`，可以区分调用失败、`void` 成功、拥有值返回和
+- `invoke()` 返回 `meta::invoke_result`，可以区分调用失败、`void` 成功、拥有值返回和
   `any_ref` 引用返回。`T&` / `const T&` 返回值会保留为引用，调用方必须保证原对象生命周期覆盖引用使用期。
-  不可拷贝但可移动的 by-value 返回值会由 `invoke_result` 持有为拥有值；既不可复制也不可移动的
-  by-value 返回值仍会调用失败。
+  按值返回的对象由结果独占，支持在最终地址构造不可移动类型。
 - 同名成员方法保存为 `meta::method_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
-  `method_set::invoke_result_of(...)`。
+  `method_set::invoke(...)`。
 - 需要区分匹配失败原因时使用 `method_set::match(args, options)`。返回的 `method_match_result`
   可以区分未匹配、精确匹配、转换匹配和歧义匹配；旧 `resolve()` 仍保持只返回唯一匹配方法视图。
 - 方法可以显式注册参数名。默认调用和 `resolve(args)` 只按位置匹配；只有传入
@@ -206,11 +205,11 @@ auto status = registration.commit();
 - 开启转换策略后，重载解析仍优先选择精确匹配；如果多个重载只能通过同等级转换匹配，则视为歧义并返回失败。
 - `argument_match_options::allow_custom_conversions` 默认关闭。开启后，匹配会查询来源类型注册的
   `meta::argument_conversion_ops` capability；该能力只负责把来源参数转换成目标参数类型，转换结果仍必须精确匹配目标类型。
-- 转换产生的临时值由内部 `argument` 持有，生命周期覆盖本次 `invoke_result_of()` 调用。
+- 转换产生的临时值由本次调用持有，生命周期覆盖本次 `invoke()` 调用。
   `argument_match_options::scratch_resource` 可显式指定参数补全、重排和内建转换使用的临时资源；
   为空时使用当前线程临时资源。传入 `stack_resource` 时，调用入口会建立嵌套作用域，并在临时对象
   完成析构后统一回滚；返回的 `invoke_result` 不引用该临时资源。
-- 暂不支持泛型/重载 lambda 自动签名选择，以及既不可复制也不可移动的 by-value 返回值。
+- 暂不支持泛型/重载 lambda 自动签名选择。
 
 ```cpp
 struct actor {
@@ -237,7 +236,7 @@ options.conversion_policy = caors::meta::argument_conversion_policy::numeric_saf
 
 auto result = caors::meta::find<actor>()
                   .find_method("add")
-                  .invoke_result_of(caors::meta::make_any_ref(instance), args, options);
+                  .invoke(caors::meta::make_any_ref(instance), args, options);
 ```
 
 wrapper 识别通过 `meta::cap::wrapper_traits<T>` 扩展，而不是固定写死所有 wrapper 类型：
@@ -354,7 +353,7 @@ struct associative_traits<my_map<K, V>> {
 ```
 
 二元组识别通过 `meta::cap::pair_traits<T>` 扩展。traits 用于描述 first/second 类型、生成类型名，并给
-`pair_view` 和序列化层提供访问入口：
+`cap::tuple_view` 和序列化层提供访问入口：
 
 ```cpp
 namespace caors::meta::cap {
@@ -375,7 +374,7 @@ struct pair_traits<my_pair<A, B>> {
 }
 ```
 
-`std::pair<T, U>` 与 `std::tuple<Ts...>` 共用 `meta::cap::tuple`。类型级 `size()`、`element_type(i)` 可在绑定宿主前查询；绑定后的 `at(i)` 借用真实元素，越界返回无效引用。只读宿主的所有位置只读，可写宿主仍遵守各元素的 const 限制。零元组可正常绑定。旧 `pair_view` 和 `tuple_view` 经此协议访问元素。
+`std::pair<T, U>` 与 `std::tuple<Ts...>` 共用 `meta::cap::tuple`。类型级 `size()`、`element_type(i)` 可在绑定宿主前查询；绑定后的 `at(i)` 借用真实元素，越界返回无效引用。只读宿主的所有位置只读，可写宿主仍遵守各元素的 const 限制。零元组可正常绑定。
 
 旧序列化器将 pair 按二元素数组 `[first, second]` 序列化；反序列化时数组长度必须为 2。
 
@@ -449,30 +448,14 @@ struct variant_traits<my_variant<Ts...>> {
   默认都属于该语义。
 - `unsupported`：明确识别为 wrapper，但当前序列化层不支持。
 
-推荐通过 `meta::property` 读写属性；普通动态路径优先使用 `meta::value`：
+读写拥有副本使用 `get_any()` 与 `try_set_any()`。需要解析文本时显式传入策略。
 
 ```cpp
-actor instance{};
-
-auto reflected = caors::meta::find("game.actor");
 auto id = reflected.find_property("id");
-id.try_set_value(caors::meta::make_any_ref(instance), caors::meta::value{42});
-
-caors::meta::value value = id.get_value(caors::meta::make_any_ref(instance));
-```
-
-`get_value()` 会返回高层动态值，`try_set_value()` 在对象为空、类型不匹配或属性不可写时返回
-`false`。需要静态类型便利接口时也可以使用 `try_get<T>()` / `try_set<T>()`；它们在对象为空或
-类型不匹配时分别返回 `std::nullopt` / `false`。
-
-`try_set_value()` 默认只走现有 tagged value / exact any 写入路径，不做字符串解析或自定义转换。
-需要从文本写入标量、GUID 或枚举属性时，调用方必须显式传入 `meta::property_write_options`：
-
-```cpp
+auto host = caors::meta::make_any_ref(instance);
 caors::meta::property_write_options options{};
 options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
-
-id.try_set_value(caors::meta::make_any_ref(instance), caors::meta::value{caors::string{"42"}}, options);
+id.try_set_any(host, caors::any::from(caors::string{"42"}), options);
 ```
 
 带 options 的重载仍会先尝试默认写入；只有默认路径失败且 options 开启转换时，才进入字符串解析、
@@ -497,13 +480,6 @@ value.try_set(7);
 ```cpp
 int source = 42;
 id.try_set_any(caors::meta::make_any_ref(instance), caors::any::from(source));
-```
-
-高层动态调用优先使用 `meta::value`：
-
-```cpp
-caors::meta::value dynamic_value = id.get_value(caors::meta::make_any_ref(instance));
-id.try_set_value(caors::meta::make_any_ref(instance), caors::meta::value::from_any(7));
 ```
 
 如果只需要访问属性本体，或者属性不可拷贝，可以使用 `get_ref()` 获取运行期引用。传入
@@ -568,7 +544,7 @@ ref.try_set(9);
 
 `meta::type`、`meta::property`、`meta::method_set` 和 `meta::method`
 是外部查询属性和方法信息的推荐入口。`find_method()` 返回同名方法集合；如果该名称只有一个重载，可以通过
-`single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke_result_of()`：
+`single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke()`：
 
 ```cpp
 auto reflected = caors::meta::find("game.actor");
@@ -580,17 +556,18 @@ field.try_set<float>(caors::meta::make_any_ref(instance), 75.0F);
 auto damage = reflected.find_method("damage");
 int amount = 10;
 std::array<caors::meta::argument, 1> args{caors::meta::arg(amount)};
-damage.invoke_result_of(caors::meta::make_any_ref(instance), args);
+damage.invoke(caors::meta::make_any_ref(instance), args);
 ```
 
-需要调用 `T&&` 参数时，使用拥有值右值参数：
+需要调用 `T&&` 参数时，借用仍然存活的可移动对象：
 
 ```cpp
+int input = 42;
 auto take = reflected.find_method("take").single();
 std::array<caors::meta::argument, 1> args{
-    caors::meta::move_arg(caors::any::from(42)),
+    caors::meta::move_arg(input),
 };
-take.invoke_result_of(caors::meta::make_any_ref(instance), args);
+take.invoke(caors::meta::make_any_ref(instance), args);
 ```
 
 `meta::type`、`meta::property`、`meta::method_set` 和 `meta::method` 是轻量只读视图，内部引用
@@ -639,8 +616,7 @@ overload 合并进同一个 `method_set`。
   配置校验、编辑器提示和导入管线可以按约定键读取。
 - `try_get<T>()` / `try_set<T>()`：按静态类型读写属性。
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
-- `get_value()` / `try_set_value(meta::value)`：按高层动态 `meta::value` 读写属性；需要文本解析或自定义
-  转换时使用带 `property_write_options` 的重载。
+- 文本解析和自定义转换通过 `try_set_any` 的 `property_write_options` 启用。
 - `get_ref(host)`：按运行期 `any_ref` 引用属性，权限由实例可写性决定。
 - 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
@@ -663,8 +639,8 @@ overload 合并进同一个 `method_set`。
 - `const_method()`：判断是否是 `const` 成员函数。
 - 通过 `metadata().find<T>()` 查询方法元数据，脚本导出和编辑器命令可用 `metadata().find(key)` 读取约定键。
 - `matches_arguments(args, options)`：按参数列表检查该具体方法是否可调用。
-- `invoke_result_of(instance, args, options)`：在实例上调用成员方法，并返回 `meta::invoke_result`。
-- `invoke_result_of(args, options)`：调用全局函数，并返回 `meta::invoke_result`。
+- `invoke(instance, args, options)`：在实例上调用成员方法，并返回 `meta::invoke_result`。
+- `invoke(args, options)`：调用全局函数，并返回 `meta::invoke_result`。
 - `try_invoke<T>()`：调用方法并按指定类型读取返回值。
 - `args` 使用 `span<const meta::argument>`；已有 `any_ref` 需要先通过 `caors::arg(ref)` 包装成参数。
 - 命名调用使用 `span<const meta::named_argument>`，并且必须显式开启
@@ -676,10 +652,9 @@ overload 合并进同一个 `method_set`。
 - `kind()`：返回 `failed`、`void_value`、`value` 或 `reference`。
 - `failure_reason()`：调用失败时返回 `invalid_method`、`invalid_object`、`const_violation`、
   `argument_mismatch`、`ambiguous_overload`、`invocation_failed` 或
-  `unsupported_return_value`；成功结果返回 `none`。`unsupported_return_value` 表示 C++ 方法已调用，
-  但 by-value 返回值既不可复制也不可移动，无法放入 `invoke_result` 或 `meta::value`。
+  `unsupported_return_value`；成功结果返回 `none`。`unsupported_return_value` 用于拒绝可能引用本次调用临时值的返回；原生方法尚未执行。
 - `value()` / `mutable_value()`：读取拥有值返回。
-- `ref()`：读取引用返回。
+- `ref()` 读取可写引用返回，`const_ref()` 只读访问两种引用返回。
 - `try_get<T>()` / `try_get_mutable<T>()`：同时支持从拥有值或引用结果按类型读取。
 
 `meta::method_set` 当前提供：
@@ -691,8 +666,8 @@ overload 合并进同一个 `method_set`。
 - `match(args, options)`：返回结构化 `meta::method_match_result`，区分未匹配、精确匹配、转换匹配和歧义匹配。
 - `resolve(args, options)`：按参数列表匹配唯一重载；没有匹配或匹配不唯一时返回无效视图。开启默认参数或
   命名参数后，如果多个重载都能匹配，也会返回无效视图。
-- `invoke_result_of(instance, args, options)`：先解析唯一成员方法重载，再调用具体方法，并保留完整调用结果语义。
-- `invoke_result_of(args, options)`：调用全局函数重载，并保留完整调用结果语义。
+- `invoke(instance, args, options)`：先解析唯一成员方法重载，再调用具体方法，并保留完整调用结果语义。
+- `invoke(args, options)`：调用全局函数重载，并保留完整调用结果语义。
 
 类型级 `cap::sequence_facade` 提供 `element_type()`、`fixed_extent()`、`resizable()` 和 `reorderable()`。
 绑定后通过 `cap::sequence_view` 的 `size()` 和 `at(i)` 访问元素。每次使用元素位置时都会按下标重新定位。
@@ -705,22 +680,7 @@ overload 合并进同一个 `method_set`。
 - 标准有序和无序容器均支持 `begin()/end()` 和范围 for。映射视图解引用为一对只读 `any_ref`，Set 解引用为一个只读 `any_ref`。迭代器副本独立前进，宿主须保持存活，结构修改后重新获取。无序容器的遍历顺序由宿主决定。
 - 自定义适配器提供 `begin/end` 和只读前向迭代器时，映射视图通过 `key(it)/mapped(it)` 返回元素地址，Set 通过 `value(it)` 返回元素地址。只有同步访问的绑定可用 `visit`，其 `iterable()` 返回 false，`begin() == end()`。
 
-`pair_view` 当前提供：
-
-- `valid()` / `writable()`：判断视图有效性和是否允许修改。
-- `get_first_type()`：查询 first 类型信息。
-- `get_value_type()`：查询 second 的统一 value 类型信息。
-- `get_second_type()`：查询 second 类型信息，是 `get_value_type()` 的语义别名。
-- `first_ref()` / `second_ref()` / `value_ref()`：获取 first 或 second 的 `any_ref`。只读视图返回只读引用；可写视图在 traits 支持时返回可写引用。
-- `set_first()` / `set_second()`：用同类型 `any` 写入 first 或 second。只有可写视图允许修改。
-
-`tuple_view` 当前提供：
-
-- `valid()` / `writable()`：判断视图有效性和是否允许修改。
-- `size()`：查询 tuple 元素数量。
-- `get_element_type(index)`：查询指定下标的元素类型信息。
-- `element_ref(index)`：获取指定元素的 `any_ref`。只读视图返回只读引用；可写视图在 traits 支持时返回可写引用。
-- `set_element(index, value)`：用同类型 `any` 写入指定元素。只有可写视图允许修改。
+二元组和 tuple 的类型信息由 `cap::tuple_facade::element_type(i)` 提供。绑定视图的 `at(i)` 按位置借用元素，可写元素通过返回引用的 `try_set(...)` 写入。
 
 通过 `type.capability<cap::variant>()` 获取 facade，用 `alternative_count()` 和
 `alternative_type(i)` 查询候选。绑定实例后，`index()` 返回当前下标，`value()` 返回该分支的位置。
@@ -797,7 +757,7 @@ auto reflected = caors::meta::find("game.actor");
 
 - `any`：运行期 C++ 类型值拷贝。
 - `any_ref`：运行期 C++ 类型非拥有引用。
-- `cap::sequence_view` / `cap::set_view` / `cap::associative_view` / `pair_view` / `tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
+- `cap::sequence_view` / `cap::set_view` / `cap::associative_view` / `cap::tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
 - 属性声明类型的布局、值操作、类型语义和固定运行期能力集合通过 `meta::type` 提供。
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
 - `registration::type_<T>("name")`：推荐的跨模块链式注册入口，属性和方法通过构建器直接登记。

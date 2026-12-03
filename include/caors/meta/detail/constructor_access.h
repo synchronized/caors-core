@@ -34,6 +34,7 @@ private:
     return result;
   }
 
+public:
   template <typename T, typename Generate>
   static any generate(meta::type type, memory_resource* resource, Generate&& generate) {
     auto result = prepare<T>(std::move(type), resource);
@@ -44,27 +45,18 @@ private:
     return result;
   }
 
+private:
   // 调用开始时宿主已校验。即使此时 layer 刚被摘除，也必须接管或销毁返回的地址。
-  static owned_value adopt(type target, void* data, memory_resource* resource,
-                           resource_destroy_fn destroy) {
-    owned_value owned;
+  static any adopt(type target, void* data, memory_resource* resource,
+                   resource_destroy_fn destroy) {
+    any owned;
     if (data) {
       owned.type_ = std::move(target);
       owned.data_ = data;
       owned.resource_ = resource;
       owned.resource_destroy_ = destroy;
+      owned.mode_ = any::storage_mode::resource_value;
     }
-    return owned;
-  }
-
-  // 原生构造结果位于最终资源存储中，转移时不复制对象。
-  static owned_value take_owned(any& candidate) noexcept {
-    if (candidate.mode_ != any::storage_mode::resource_value)
-      return {};
-    auto owned =
-        adopt(candidate.type_, candidate.data_, candidate.resource_, candidate.resource_destroy_);
-    candidate.data_ = nullptr;
-    candidate.reset();
     return owned;
   }
 
@@ -89,6 +81,7 @@ public:
   }
 
   /** @brief 校验目标原生类型后，在最终存储上直接构造转换结果。 */
+public:
   template <typename T, typename Generate>
   static result<any> convert(meta::type type, memory_resource* r, Generate&& fn) {
     if (!type || type.id() != static_type_id<T>())

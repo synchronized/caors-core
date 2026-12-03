@@ -28,8 +28,6 @@ void benchmark_method_calls(std::size_t iterations) {
   int left = 3;
   int right = 5;
   const std::array<caors::argument, 2> argument_refs{caors::arg(left), caors::arg(right)};
-  const std::array<caors::meta::value, 2> value_arguments{caors::meta::value{left},
-                                                          caors::meta::value{right}};
   int unary = 3;
   const std::array<caors::argument, 1> unary_arguments{caors::arg(unary)};
   caors::meta::argument_match_options default_options{};
@@ -48,8 +46,7 @@ void benchmark_method_calls(std::size_t iterations) {
     CTRACK_NAME("meta.method.member_non_const_invoke_result");
     for (std::size_t index = 0; index < iterations; ++index) {
       unary = static_cast<int>(index);
-      const caors::meta::invoke_result result =
-          assign_method.invoke_result_of(instance, unary_arguments);
+      const caors::meta::invoke_result result = assign_method.invoke(instance, unary_arguments);
       const int* value = result.try_get<int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
@@ -66,8 +63,7 @@ void benchmark_method_calls(std::size_t iterations) {
   {
     CTRACK_NAME("meta.method.overload_invoke_exact");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::invoke_result result =
-          select_methods.invoke_result_of(instance, unary_arguments);
+      const caors::meta::invoke_result result = select_methods.invoke(instance, unary_arguments);
       const int* value = result.try_get<int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
@@ -86,7 +82,7 @@ void benchmark_method_calls(std::size_t iterations) {
     CTRACK_NAME("meta.method.default_invoke");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result =
-          default_methods.invoke_result_of(instance, unary_arguments, default_options);
+          default_methods.invoke(instance, unary_arguments, default_options);
       const int* value = result.try_get<int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
@@ -105,52 +101,35 @@ void benchmark_method_calls(std::size_t iterations) {
     CTRACK_NAME("meta.method.numeric_conversion_invoke");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result =
-          conversion_methods.invoke_result_of(instance, unary_arguments, conversion_options);
+          conversion_methods.invoke(instance, unary_arguments, conversion_options);
       const int* value = result.try_get<int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
     }
   }
 
   {
-    CTRACK_NAME("meta.method.invoke_result_of_any");
+    CTRACK_NAME("meta.method.invoke_any");
+    for (std::size_t index = 0; index < iterations; ++index) {
+      const caors::meta::invoke_result result = sum_method.invoke(instance, argument_refs);
+      const int* value = result.try_get<int>();
+      consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
+    }
+  }
+
+  {
+    CTRACK_NAME("meta.method.lookup_invoke");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::invoke_result result =
-          sum_method.invoke_result_of(instance, argument_refs);
-      const int* value = result.try_get<int>();
-      consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));
+          instance.get_type().find_method("sum").invoke(instance, argument_refs);
+      consume(static_cast<std::uintptr_t>(*result.try_get<int>()));
     }
   }
 
-  {
-    CTRACK_NAME("meta.method.invoke_value");
-    for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::invoke_value_result result = sum_method.invoke(instance, value_arguments);
-      consume(static_cast<std::uintptr_t>(result.value().as_i64()));
-    }
-  }
-
-  {
-    CTRACK_NAME("meta.method.lookup_invoke_values");
-    for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::invoke_value_result result =
-          instance.get_type().find_method("sum").invoke(instance, value_arguments);
-      consume(static_cast<std::uintptr_t>(result.value().as_i64()));
-    }
-  }
-
-  {
-    CTRACK_NAME("meta.method.lookup_pack_values");
-    for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::invoke_value_result result = instance.get_type().find_method("sum").invoke(
-          instance, std::array{caors::meta::value{left}, caors::meta::value{right}});
-      consume(static_cast<std::uintptr_t>(result.value().as_i64()));
-    }
-  }
 
   {
     CTRACK_NAME("meta.method.lookup_pack_arguments");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const auto result = instance.get_type().find_method("sum").invoke_result_of(
+      const auto result = instance.get_type().find_method("sum").invoke(
           instance, std::array{caors::arg(left), caors::arg(right)});
       const int* value = result.try_get<int>();
       consume(static_cast<std::uintptr_t>(value == nullptr ? 0 : *value));

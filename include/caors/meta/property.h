@@ -9,7 +9,6 @@
 #include "caors/meta/metadata.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
-#include "caors/meta/value/value.h"
 
 #include <cstddef>
 #include <optional>
@@ -87,16 +86,6 @@ public:
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
 
-  /** @brief 获取实例属性值的高层运行期值。 */
-  [[nodiscard]] meta::value get_value(const any_ref& object) const;
-  /** @brief 从只读宿主读取属性。 */
-  [[nodiscard]] meta::value get_value(const const_any_ref& object) const {
-    return get_value(detail::any_ref_access::read_only(object));
-  }
-
-  /** @brief 获取全局属性值的高层运行期值。成员属性会返回 `null`。 */
-  [[nodiscard]] meta::value get_value() const;
-
   /** @brief 获取实例属性值的精确 C++ 拷贝。 */
   [[nodiscard]] any get_any(const const_any_ref& object) const;
 
@@ -113,22 +102,12 @@ public:
   /** @brief 获取全局属性值的只读运行期引用。成员属性会返回无效引用。 */
   [[nodiscard]] any_ref get_ref() const;
 
-  /** @brief 从高层运行期值写入实例属性。 */
-  bool try_set_value(const any_ref& object, const meta::value& source) const;
-  /** @brief 从高层运行期值写入实例属性，并在默认写入失败后按 options 尝试显式转换。 */
-  bool try_set_value(const any_ref& object, const meta::value& source,
-                     property_write_options options) const;
-
-  /** @brief 从高层运行期值写入全局属性。成员属性会返回 false。 */
-  bool try_set_value(const meta::value& source) const;
-  /** @brief 从高层运行期值写入全局属性，并在默认写入失败后按 options 尝试显式转换。 */
-  bool try_set_value(const meta::value& source, property_write_options options) const;
-
   /** @brief 从精确 C++ 运行期值写入实例属性。 */
-  bool try_set_any(const any_ref& object, const any& source) const;
+  bool try_set_any(const any_ref& object, const any& source,
+                   property_write_options options = {}) const;
 
   /** @brief 从精确 C++ 运行期值写入全局属性。成员属性会返回 false。 */
-  bool try_set_any(const any& source) const;
+  bool try_set_any(const any& source, property_write_options options = {}) const;
 
   /** @brief 判断属性是否是顺序容器。 */
   [[nodiscard]] bool is_sequence() const noexcept;

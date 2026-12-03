@@ -75,9 +75,9 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   int input = 7;
   const auto type = registry.resolve<key>();
   std::array foreign{meta::arg(input)};
-  CHECK_FALSE(type.create_owned(meta::construction_source::factory, foreign));
+  CHECK_FALSE(type.create(meta::construction_source::factory, foreign));
   std::array local{meta::arg(meta::any_ref::from(registry.resolve<int>(), &input))};
-  auto owned = type.create_owned(meta::construction_source::factory, local);
+  auto owned = type.create(meta::construction_source::factory, local);
   REQUIRE(owned.ref().try_get<key>());
   CHECK(owned.ref().try_get<key>()->value == 8);
 }

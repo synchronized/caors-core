@@ -167,7 +167,7 @@ private:
           continue;
         return in_field(plan_error{errc::invalid_field}, *name);
       }
-      const field_schema schema{make_field(field->name)};
+      const field_schema schema{string_name{field->name}};
       if (auto status = input_.begin_field(schema))
         return in_field(plan_error{status}, field->name);
       auto child = read(field->child, depth + 1);
@@ -252,41 +252,43 @@ std::unique_ptr<reader> detail::format_plan::document(core::value value) {
 
 result<base::string, plan_error> json::encode(const plan& compiled, meta::const_any_ref host,
                                               execution_options options) {
+  const detail::diagnostic_context context{compiled.root_type(), plan_phase::encode};
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
     auto v = compiled.capture(host, options);
     if (!v)
-      return unexpected{std::move(v).error()};
+      return context.fail(std::move(v).error());
     auto text = json::encode(format.schema, *v, detail::format_limits(options));
     if (!text)
-      return failed(text.error().cause);
+      return context.fail(text.error().cause);
     return base::string{std::move(*text), base::allocator<char>{options.result_resource}};
   }
   base::string result{base::allocator<char>{options.result_resource}};
   json::writer output{result, {}, options.scratch_resource};
   auto written = compiled.write(output, host, options);
   if (!written)
-    return unexpected{std::move(written).error()};
+    return context.fail(std::move(written).error());
   if (result.size() > options.max_bytes)
-    return failed(std::make_error_code(std::errc::value_too_large));
+    return context.fail(std::make_error_code(std::errc::value_too_large));
   return result;
 }
 
 result<std::unique_ptr<reader>, plan_error>
 json::open_reader(const plan& compiled, std::string_view text, execution_options options) {
+  const detail::diagnostic_context context{compiled.root_type(), plan_phase::decode};
   if (text.size() > options.max_bytes)
-    return failed(std::make_error_code(std::errc::value_too_large));
+    return context.fail(std::make_error_code(std::errc::value_too_large));
   if (!options.max_depth)
-    return failed(errc::recursion_limit);
+    return context.fail(errc::recursion_limit);
   if (options.max_depth > 256)
-    return failed(errc::invalid_argument);
+    return context.fail(errc::invalid_argument);
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
     detail::decode_segments path;
     auto v = detail::decode_document(format.schema, text, detail::format_limits(options), {&path});
     if (!v)
-      return unexpected{plan_error{
-          .cause = v.error().cause, .path = std::move(path), .offset = v.error().offset}};
+      return context.fail(plan_error{
+          .cause = v.error().cause, .path = std::move(path), .offset = v.error().offset});
     return detail::format_plan::document(std::move(*v));
   }
   json::field_reader input{text,
@@ -296,9 +298,9 @@ json::open_reader(const plan& compiled, std::string_view text, execution_options
   // 跳过未知字段前仍须检查其完整载荷，包括嵌套重名和数值溢出。
   if (options.ignore_unknown_fields) {
     if (auto status = input.validate())
-      return failed(status);
+      return context.fail(status);
   }
-  return detail::format_plan::index(compiled, input, options);
+  return context.finish(detail::format_plan::index(compiled, input, options));
 }
 result<void, plan_error> json::restore_into(const plan& compiled, const meta::any_ref& host,
                                             std::string_view text, execution_options options) {

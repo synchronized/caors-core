@@ -91,7 +91,7 @@ auto mapped = step->migrate_path(override_path);
 
 在类型注册上调用 `.metadata(serialization::use_capability<C>{})`，可以为同时支持多种协议的类型固定存档形状。例如用 `C = meta::cap::sequence` 按顺序保存，用 `C = meta::cap::associative` 按键值关系保存。选中序列时，已有的 `sequence_identity` 继续提供元素身份。显式 Record 或带 `variant_schema` 的 Variant 也参与选择。
 
-若未指定，Plan 先使用本注册代为类型登记的 `serialization::cap::codec`，再尝试推导唯一的默认表示。多项选择冲突时，`plan_error::candidates` 列出相关名称，嵌套字段可结合 `path` 定位。构建时会分别检查根请求的操作，缺少任一方向就返回失败。
+若未指定，Plan 先使用本注册代为类型登记的 `serialization::cap::codec`，再尝试推导唯一的默认表示。多项选择冲突时，`plan_error::candidates` 列出相关名称，嵌套字段可结合 `path` 定位。构建时会分别检查根请求的操作，缺少任一方向就返回失败。计划诊断的 `phase` 标识出错阶段，`native_type` 标识原生类型，已登记持久身份时同时提供 `type_guid`。构建递归子计划时保留出错子类型，执行边界可用根类型定位对应计划。
 
 ## Plan 中的原生表达
 

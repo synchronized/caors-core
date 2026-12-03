@@ -270,14 +270,14 @@ struct custom_argument_conversion_actor {
   return target && target.id() == caors::meta::resolve<int>().id();
 }
 
-[[nodiscard]] inline caors::meta::argument
+[[nodiscard]] inline caors::meta::any
 custom_argument_value_convert(const caors::meta::argument& source, caors::meta::type target) {
   if (!custom_argument_value_can_convert(target)) {
     return {};
   }
 
   const custom_argument_value* value = source.try_get<custom_argument_value>();
-  return value != nullptr ? caors::move_arg(value->value) : caors::meta::argument{};
+  return value != nullptr ? caors::any::from(value->value) : caors::any{};
 }
 
 inline const caors::meta::argument_conversion_ops custom_argument_value_conversion{

@@ -187,6 +187,11 @@ public:
   explicit plan_compiler(detail::plan_set_data& plans) : plans_(plans) {}
 
   result<std::size_t, plan_error> compile(const meta::type& type, std::size_t depth) {
+    return detail::diagnostic_context{type, plan_phase::build}.finish(compile_node(type, depth));
+  }
+
+private:
+  result<std::size_t, plan_error> compile_node(const meta::type& type, std::size_t depth) {
     const auto previous = indices_.find(type.id().value());
     if (previous != indices_.end())
       return previous->second;
@@ -479,14 +484,14 @@ private:
 };
 
 // 图的递归边可先指向占位节点，待节点全部填充再判定透明链的最终形态。
-error resolve_nullability(detail::plan_set_data& plans) {
+result<void, plan_error> resolve_nullability(detail::plan_set_data& plans) {
   using state = detail::plan_nullability;
   base::vector<std::size_t> path;
   for (std::size_t i = 0; i < plans.nodes.size(); ++i) {
     auto at = i;
     while (plans.nodes[at].nullability == state::unknown) {
       if (!plans.nodes[at].representation || path.size() >= plans.nodes.size())
-        return errc::invalid_type;
+        return detail::diagnostic_context{plans.nodes[at].native, plan_phase::build}.fail(errc::invalid_type);
       path.push_back(at);
       at = plans.nodes[at].element_node;
     }
@@ -496,7 +501,7 @@ error resolve_nullability(detail::plan_set_data& plans) {
   }
   for (const auto& node : plans.nodes)
     if (node.optional && plans.nodes[node.element_node].nullability != state::never_null)
-      return errc::unsupported;
+      return detail::diagnostic_context{node.native, plan_phase::build}.fail(errc::unsupported);
   return {};
 }
 
@@ -837,7 +842,7 @@ error plan_set_builder::add_root(meta::type type, plan_operation operations) {
 
 result<plan_set_ref, plan_error> plan_set_builder::build() const {
   if (!registry_)
-    return failure(errc::invalid_argument);
+    return unexpected{plan_error{.cause = errc::invalid_argument, .phase = plan_phase::build}};
   auto plans = std::make_shared<detail::plan_set_data>();
   plans->registry = registry_;
   plan_compiler compiler{*plans};
@@ -847,16 +852,17 @@ result<plan_set_ref, plan_error> plan_set_builder::build() const {
       return unexpected{std::move(index).error()};
     auto checked = detail::qualify_operations(*plans, *index, requested);
     if (!checked)
-      return unexpected{std::move(checked).error()};
+      return detail::diagnostic_context{root, plan_phase::build}.fail(std::move(checked).error());
     plans->roots.emplace(root.id().value(), std::pair{*index, requested});
   }
-  if (auto status = resolve_nullability(*plans))
-    return failure(status);
+  if (auto status = resolve_nullability(*plans); !status)
+    return unexpected{std::move(status).error()};
   for (const auto& root : plans->roots) {
     const auto index = root.second.first;
     auto format = detail::compile_format(*plans, index);
     if (!format)
-      return failure(format.error().cause);
+      return detail::diagnostic_context{plans->nodes[index].native, plan_phase::build}.fail(
+          format.error().cause);
     plans->formats.emplace(index, std::move(*format));
   }
   return plan_set_ref{std::move(plans)};
@@ -889,19 +895,21 @@ error plan::prepare_capture(const meta::any_ref& root, execution_options& limits
 
 result<void, plan_error> plan::write(writer& output, meta::const_any_ref root,
                                      execution_options options) const {
+  const detail::diagnostic_context context{root_type(), plan_phase::capture};
   const auto source = meta::detail::any_ref_access::read_only(root);
   if (auto status = prepare_capture(source, options))
-    return failure(status);
-  return write_native(output, *data_, index_, source, 1, options);
+    return context.fail(status);
+  return context.finish(write_native(output, *data_, index_, source, 1, options));
 }
 
 result<core::value, plan_error> plan::capture(meta::const_any_ref root,
                                               execution_options limits) const {
+  const detail::diagnostic_context context{root_type(), plan_phase::capture};
   value_writer output{limits};
   auto status = write(output.events(), root, limits);
   if (!status)
-    return unexpected{std::move(status).error()};
-  return output.finish();
+    return context.fail(std::move(status).error());
+  return context.finish(output.finish());
 }
 
 } // namespace caors::serialization

@@ -10,7 +10,7 @@
 #include "caors/meta/detail/argument_access.h"
 #include "caors/meta/detail/request_payload.h"
 #include "caors/meta/detail/temporary_memory.h"
-#include "caors/meta/detail/value_conversion.h"
+
 #include "caors/meta/metadata.h"
 #include "caors/meta/method.h"
 
@@ -70,8 +70,6 @@ enum class method_request_kind : std::uint32_t {
   rank_arguments = 5,
   prepare_arguments = 6,
   invoke = 7,
-  rank_value_arguments = 8,
-  invoke_value = 9,
 };
 
 struct method_type_request {
@@ -101,6 +99,7 @@ struct method_prepare_arguments_request {
   const method_record* method = nullptr;
   std::span<const argument> arguments{};
   argument_match_options options{};
+  vector<any>& owners;
   vector<argument> result{};
 };
 
@@ -109,22 +108,9 @@ struct method_invoke_request {
   const void* object = nullptr;
   bool mutable_object = false;
   std::span<const argument> arguments{};
+  bool has_temporaries;
+  const meta::type& owner;
   invoke_result result{};
-};
-
-struct method_rank_value_arguments_request {
-  const method_record* method = nullptr;
-  std::span<const meta::value> arguments{};
-  argument_match_options options{};
-  argument_match_rank result = argument_match_rank::none;
-};
-
-struct method_invoke_value_request {
-  const method_record* method = nullptr;
-  const void* object = nullptr;
-  bool mutable_object = false;
-  std::span<const meta::value> arguments{};
-  invoke_value_result result{};
 };
 
 struct method_callable_storage_base {
@@ -348,10 +334,6 @@ public:
     return match_rank(arguments, options) != argument_match_rank::none;
   }
 
-  [[nodiscard]] bool matches_arguments(std::span<const meta::value> arguments,
-                                       argument_match_options options = {}) const noexcept {
-    return match_rank(arguments, options) != argument_match_rank::none;
-  }
 
   [[nodiscard]] bool matches_arguments(std::span<const named_argument> arguments,
                                        argument_match_options options = {}) const noexcept {
@@ -376,23 +358,6 @@ public:
                               : argument_match_rank::none;
   }
 
-  [[nodiscard]] argument_match_rank match_rank(std::span<const meta::value> arguments,
-                                               argument_match_options options = {}) const noexcept {
-    temporary_memory_scope scratch{options.scratch_resource};
-    options.scratch_resource = scratch.resource();
-    if (rank_model_value_arguments(arguments, {}) == argument_match_rank::exact) {
-      return argument_match_rank::exact;
-    }
-
-    const argument_match_rank direct_rank = rank_model_value_arguments(arguments, options);
-    if (direct_rank != argument_match_rank::none) {
-      return direct_rank;
-    }
-
-    vector<meta::value> completed = complete_value_arguments(arguments, options);
-    return !completed.empty() ? rank_model_value_arguments(completed, options)
-                              : argument_match_rank::none;
-  }
 
   [[nodiscard]] argument_match_rank match_rank(std::span<const named_argument> arguments,
                                                argument_match_options options = {}) const noexcept {
@@ -420,9 +385,10 @@ public:
     return true;
   }
 
-  [[nodiscard]] invoke_result invoke_result_of(const void* object, bool mutable_object,
-                                               std::span<const argument> arguments,
-                                               argument_match_options options = {}) const {
+  [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
+                                     std::span<const argument> arguments,
+                                     argument_match_options options = {},
+                                     const meta::type& owner = {}) const {
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
     if (get_owner_type()) {
@@ -434,52 +400,23 @@ public:
       }
     }
 
-    vector<argument> completed = prepare_positional_arguments(arguments, options);
+    vector<any> owners{memory::allocator<any>{options.scratch_resource}};
+    vector<argument> completed = prepare_positional_arguments(arguments, options, owners);
     if (completed.empty() && parameter_count() > 0) {
       return invoke_result::failed(invoke_failure_reason::argument_mismatch);
     }
 
-    invoke_result result = invoke_model(object, mutable_object, completed);
+    invoke_result result = invoke_model(object, mutable_object, completed, !owners.empty(), owner);
     if (result || result.failure_reason() != invoke_failure_reason::none) {
       return result;
     }
     return invoke_result::failed(invoke_failure_reason::invocation_failed);
   }
 
-  [[nodiscard]] invoke_value_result
-  invoke_value_result_of(const void* object, bool mutable_object,
-                         std::span<const meta::value> arguments,
-                         argument_match_options options = {}) const {
-    temporary_memory_scope scratch{options.scratch_resource};
-    options.scratch_resource = scratch.resource();
-    if (get_owner_type()) {
-      if (object == nullptr) {
-        return invoke_value_result::failed(invoke_failure_reason::invalid_object);
-      }
-      if (!const_method_ && !mutable_object) {
-        return invoke_value_result::failed(invoke_failure_reason::const_violation);
-      }
-    }
-
-    vector<meta::value> completed = prepare_value_arguments(arguments, options);
-    if (completed.empty() && parameter_count() > 0) {
-      return invoke_value_result::failed(invoke_failure_reason::argument_mismatch);
-    }
-
-    invoke_value_result result = invoke_model_value(object, mutable_object, completed);
-    if (result || result.failure_reason() != invoke_failure_reason::none) {
-      return result;
-    }
-    return invoke_value_result::failed(invoke_failure_reason::invocation_failed);
-  }
-
-  [[nodiscard]] invoke_value_result invoke_runtime_value(const void* object, bool mutable_object,
-                                                         std::span<const meta::value> arguments,
-                                                         argument_match_options options = {}) const;
-
-  [[nodiscard]] invoke_result invoke_result_of(const void* object, bool mutable_object,
-                                               std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const {
+  [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
+                                     std::span<const named_argument> arguments,
+                                     argument_match_options options = {},
+                                     const meta::type& owner = {}) const {
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
     if (get_owner_type()) {
@@ -496,22 +433,17 @@ public:
       return invoke_result::failed(invoke_failure_reason::argument_mismatch);
     }
 
-    vector<argument> prepared = prepare_model_arguments(completed, options);
+    vector<any> owners{memory::allocator<any>{options.scratch_resource}};
+    vector<argument> prepared = prepare_model_arguments(completed, options, owners);
     if (prepared.empty() && parameter_count() > 0) {
       return invoke_result::failed(invoke_failure_reason::argument_mismatch);
     }
 
-    invoke_result result = invoke_model(object, mutable_object, prepared);
+    invoke_result result = invoke_model(object, mutable_object, prepared, !owners.empty(), owner);
     if (result || result.failure_reason() != invoke_failure_reason::none) {
       return result;
     }
     return invoke_result::failed(invoke_failure_reason::invocation_failed);
-  }
-
-  [[nodiscard]] any invoke(const void* object, bool mutable_object,
-                           std::span<const argument> arguments) const {
-    invoke_result result = invoke_result_of(object, mutable_object, arguments);
-    return result.has_value() ? std::move(result.mutable_value()) : any{};
   }
 
   template <typename Member> [[nodiscard]] Member load_member_pointer() const noexcept {
@@ -575,36 +507,21 @@ private:
                : argument_match_rank::none;
   }
 
-  [[nodiscard]] argument_match_rank
-  rank_model_value_arguments(std::span<const meta::value> arguments,
-                             argument_match_options options) const noexcept {
-    method_rank_value_arguments_request request{this, arguments, options};
-    return wrapper_.invoke(method_request_kind::rank_value_arguments, request_payload{request})
-               ? request.result
-               : argument_match_rank::none;
-  }
-
   [[nodiscard]] vector<argument> prepare_model_arguments(std::span<const argument> arguments,
-                                                         argument_match_options options) const {
+                                                         argument_match_options options,
+                                                         vector<any>& owners) const {
     method_prepare_arguments_request request{
-        this, arguments, options,
+        this, arguments, options, owners,
         vector<argument>{memory::allocator<argument>{options.scratch_resource}}};
     (void)wrapper_.invoke(method_request_kind::prepare_arguments, request_payload{request});
     return std::move(request.result);
   }
 
   [[nodiscard]] invoke_result invoke_model(const void* object, bool mutable_object,
-                                           std::span<const argument> arguments) const {
-    method_invoke_request request{this, object, mutable_object, arguments};
+                                           std::span<const argument> arguments,
+                                           bool has_temporaries, const meta::type& owner) const {
+    method_invoke_request request{this, object, mutable_object, arguments, has_temporaries, owner};
     (void)wrapper_.invoke(method_request_kind::invoke, request_payload{request});
-    return std::move(request.result);
-  }
-
-  [[nodiscard]] invoke_value_result
-  invoke_model_value(const void* object, bool mutable_object,
-                     std::span<const meta::value> arguments) const {
-    method_invoke_value_request request{this, object, mutable_object, arguments};
-    (void)wrapper_.invoke(method_request_kind::invoke_value, request_payload{request});
     return std::move(request.result);
   }
 
@@ -645,58 +562,16 @@ private:
     return completed;
   }
 
-  [[nodiscard]] vector<meta::value> complete_value_arguments(std::span<const meta::value> arguments,
-                                                             argument_match_options options) const {
-    if (!options.allow_default_arguments || arguments.size() >= parameter_count()) {
-      return {};
-    }
-
-    const std::size_t missing_count = parameter_count() - arguments.size();
-    if (missing_count > default_arguments_.size()) {
-      return {};
-    }
-
-    vector<meta::value> completed{memory::allocator<meta::value>{options.scratch_resource}};
-    completed.reserve(parameter_count());
-    for (const meta::value& value : arguments) {
-      completed.push_back(value);
-    }
-
-    const std::size_t first_default = missing_count - 1U;
-    for (std::size_t index = 0; index < missing_count; ++index) {
-      const any& value = default_arguments_[first_default - index];
-      std::optional<meta::value> fast_value = try_make_value_from_any(value);
-      if (!fast_value.has_value()) {
-        return {};
-      }
-      completed.push_back(std::move(*fast_value));
-    }
-
-    return completed;
-  }
-
-  [[nodiscard]] vector<meta::value> prepare_value_arguments(std::span<const meta::value> arguments,
-                                                            argument_match_options options) const {
-    if (rank_model_value_arguments(arguments, {}) == argument_match_rank::exact ||
-        rank_model_value_arguments(arguments, options) != argument_match_rank::none) {
-      vector<meta::value> result{memory::allocator<meta::value>{options.scratch_resource}};
-      result.assign(arguments.begin(), arguments.end());
-      return result;
-    }
-
-    return complete_value_arguments(arguments, options);
-  }
-
-  [[nodiscard]] vector<argument>
-  prepare_positional_arguments(std::span<const argument> arguments,
-                               argument_match_options options) const {
+  [[nodiscard]] vector<argument> prepare_positional_arguments(std::span<const argument> arguments,
+                                                              argument_match_options options,
+                                                              vector<any>& owners) const {
     if (rank_model_arguments(arguments, {}) == argument_match_rank::exact) {
       argument_match_options exact_options{};
       exact_options.scratch_resource = options.scratch_resource;
-      return prepare_model_arguments(arguments, exact_options);
+      return prepare_model_arguments(arguments, exact_options, owners);
     }
 
-    vector<argument> prepared = prepare_model_arguments(arguments, options);
+    vector<argument> prepared = prepare_model_arguments(arguments, options, owners);
     if (!prepared.empty() || parameter_count() == 0) {
       return prepared;
     }
@@ -706,7 +581,7 @@ private:
       return {};
     }
 
-    return prepare_model_arguments(completed, options);
+    return prepare_model_arguments(completed, options, owners);
   }
 
   [[nodiscard]] vector<argument>
@@ -843,46 +718,15 @@ public:
     return method_resolution{matched, method_match_kind_from_rank(best_rank)};
   }
 
-  [[nodiscard]] const method_record* resolve(std::span<const meta::value> arguments,
-                                             argument_match_options options = {}) const noexcept {
-    return match(arguments, options).method;
-  }
+  [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
+                                     std::span<const argument> arguments,
+                                     argument_match_options options = {},
+                                     const meta::type& owner = {}) const;
 
-  [[nodiscard]] method_resolution match(std::span<const meta::value> arguments,
-                                        argument_match_options options = {}) const noexcept {
-    const method_record* matched = nullptr;
-    argument_match_rank best_rank = argument_match_rank::none;
-    for (const method_record& method : overloads_) {
-      const argument_match_rank rank = method.match_rank(arguments, options);
-      if (rank == argument_match_rank::none) {
-        continue;
-      }
-
-      if (matched != nullptr && rank == best_rank) {
-        return method_resolution{nullptr, method_match_kind::ambiguous};
-      }
-
-      if (matched == nullptr ||
-          static_cast<unsigned char>(rank) > static_cast<unsigned char>(best_rank)) {
-        matched = &method;
-        best_rank = rank;
-      }
-    }
-
-    return method_resolution{matched, method_match_kind_from_rank(best_rank)};
-  }
-
-  [[nodiscard]] invoke_value_result invoke_runtime_value(const void* object, bool mutable_object,
-                                                         std::span<const meta::value> arguments,
-                                                         argument_match_options options = {}) const;
-
-  [[nodiscard]] invoke_result invoke_result_of(const void* object, bool mutable_object,
-                                               std::span<const argument> arguments,
-                                               argument_match_options options = {}) const;
-
-  [[nodiscard]] invoke_result invoke_result_of(const void* object, bool mutable_object,
-                                               std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
+                                     std::span<const named_argument> arguments,
+                                     argument_match_options options = {},
+                                     const meta::type& owner = {}) const;
 
   [[nodiscard]] const method_record* resolve(std::span<const named_argument> arguments,
                                              argument_match_options options = {}) const noexcept {

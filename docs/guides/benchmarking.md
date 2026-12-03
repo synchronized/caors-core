@@ -92,7 +92,7 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
   `value`、`any`、compiled accessor 与直接成员访问路径。返回值 getter 使用装箱路径，返回引用的
   accessor 才参与 typed 原地读写。
 - `meta::method` / `meta::method_set::invoke()`：直接 C++ 调用、const/non-const member、
-  `invoke_result_of()`、`invoke()`、`call()`、`call_any()`、精确重载、默认参数和安全数值转换的
+  `invoke()`、`call()`、`call_any()`、精确重载、默认参数和安全数值转换的
   对比。
 - `meta::property` / `meta::method_set` 缓存句柄与 `instance` 按名便利入口的对比。按名入口每次
   调用都会查询属性或方法，热点循环应缓存 property / method 视图。
@@ -112,7 +112,7 @@ wrapper 的所有权与擦除结构。
 - math 动态路径：`math.meta.property_vec3_typed/value/any`、`math.meta.property_mat4_typed`、
   `math.meta.method_vec3_direct/value/any`、`math.meta.any_ref_vec3`、`math.meta.any_vec3` 和
   `math.meta.any_quat`。这些用例用于观察数学类型经过 `meta::property`、`meta::method`、
-  `meta::value`、`any` 和 `any_ref` 时的额外成本，并与直接 C++ 调用对比。
+  `any` 和 `any_ref` 时的额外成本，并与直接 C++ 调用对比。
 - 序列化基准在计时前冻结角色类型的计划并导出契约。准备阶段校验同一角色的原生采集、普通 JSON 解析和 MessagePack 解析均得到相同的具名记录。
 - `plan_capture` 和 `manual_core_record` 分别测计划采集和直接构造记录。`plan_find`、`plan_schema_property_lookup`、`properties_get_ref` 和 `field_refs_to_core_value` 拆分计划查询、按契约字段查属性、借用字段以及从已知标量构造值的成本。
 - `schema_decode_json`、`schema_decode_messagepack` 测按离线契约解析为 `core::value`。`plan_restore_json_value` 和 `plan_restore_messagepack_value` 从预解析值恢复对象。`plan_read_json` 和 `plan_read_messagepack` 包括格式读取与对象恢复。
@@ -142,9 +142,8 @@ math benchmark 分成两类：
   `math.mat4.transform_vec4`、`math.quat.rotate`、`math.trs`、`math.perspective_rh_zo`、
   `math.frustum_cull` 和 `math.project_unproject`。这些用例判断数学实现本身的标量成本，
   例如矩阵乘法、四元数旋转和投影 helper 是否需要手动展开、SIMD 或 affine 快路径。
-- 动态访问微基准：`math.meta.*` 用例判断数学类型经过 `meta::value`、`any`、`any_ref`、
-  反射属性和反射方法时的额外成本。这些数据用于决定 `vec2`、`vec3`、`vec4`、`quat`
-  是否值得加入 `meta::value` fast path。
+- 动态访问微基准：`math.meta.*` 用例判断数学类型经过 `any`、`any_ref`、
+  反射属性和反射方法时的额外成本。这些数据记录原生调用与反射调用的差距。
 
 当前数学值的存储契约见[math 参考](../reference/math.md#与-metavalue-fast-path-的关系)，
 候选范围与启动条件统一见[路线图](../roadmap.md#foundation-重构主线)。
@@ -167,7 +166,7 @@ math benchmark 分成两类：
   `benchmarks/math`、`benchmarks/serialization`、`benchmarks/memory` 等目录；
   跨主题 fixture、测试数据和公共辅助函数放在 `benchmarks/support`。
 - benchmark 目标只在 `CAORS_BUILD_BENCHMARKS=ON` 时加入构建。
-- 用例应优先测公开 API。普通动态调用优先覆盖 `meta::value` / capability facade；
+- 用例应优先测公开 API。普通动态调用覆盖 `invoke()` 和 capability facade；
   只有在比较精确 C++ 语义或高级扩展成本时才单独测 `any`、`call_any()` 或 raw ops。
 - 每个用例应使用固定输入，避免把日志、文件系统、网络或随机数据成本混入基础 API 测量。
 

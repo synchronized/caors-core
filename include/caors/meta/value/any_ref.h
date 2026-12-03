@@ -164,8 +164,6 @@ private:
   friend const_any_ref;
   friend struct detail::any_ref_access;
   friend class any;
-  friend class pair_view;
-  friend class tuple_view;
 
   [[nodiscard]] static any_ref from_erased(meta::type type, const void* data,
                                            bool writable) noexcept;

@@ -104,7 +104,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/cap/type_capability_base.h`：提供类型级协议句柄和宿主绑定。
 - `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
 - `caors/meta/value_ops.h`：值布局、生命周期、factory 和 constructor 的底层 ops 结构体。
-- `caors/meta/value.h`：`meta::value`、`meta::any`、`meta::any_ref`、运行期容器 view 和
+- `caors/meta/value.h`：`meta::any`、`meta::any_ref`、运行期容器 view 和
   相关值接口的聚合头。
 - `caors/meta/cap/intrinsic_traits.h`、`caors/meta/cap/wrapper/std.h`：STL/CAORS 类型的默认 traits 特化。
 - `caors/meta/registry.h`：`meta::registry`、注册错误状态和注册 helper。
@@ -254,46 +254,16 @@ caors::meta::method add_health = type.find_method("add_health").single();
 `make_any_ref(registry.resolve<T>(), object)` 使用。只读宿主可以读取属性和调用 const 成员函数。
 查找继承成员时，描述符按注册的继承关系调整宿主地址。对象须活过调用和返回的借用。
 
-- `property::get_value()` 和 `property::try_set_value()` 读写高层动态值。
-- `method::invoke()` 和 `method_set::invoke()` 接收高层动态值参数，保留失败原因。
-- `property::get_any()`、`property::try_set_any()` 和 `invoke_result_of()` 提供精确 C++ 类型访问。
+属性副本通过 `get_any()` 和 `try_set_any()` 读写。方法以 `argument` 借用实参，返回 `invoke_result`。
 
 ```cpp
-actor instance{};
-auto object = caors::meta::make_any_ref(instance);
-
-object.get_type().find_property("health").try_set_value(object, caors::meta::value{120});
-
-std::array<caors::meta::value, 1> args{
-    caors::meta::value{5},
-};
-caors::meta::invoke_value_result result = object.get_type().find_method("add_health").invoke(object, args);
-
-if (result.has_value()) {
-  caors::meta::value returned = result.value();
+int delta = 5;
+auto host = caors::meta::make_any_ref(actor);
+auto result = host.get_type().find_method("add_health").invoke(host, std::array{caors::arg(delta)});
+if (const int* health = result.try_get<int>()) {
+  // 读取调用后的生命值。
 }
 ```
-
-热点循环可以缓存 `meta::property`、`meta::method_set` 或具体 `meta::method`，循环里只绑定实例和参数：
-
-```cpp
-caors::meta::type type = caors::meta::find<actor>();
-caors::meta::property health = type.find_property("health");
-caors::meta::method_set add_health = type.find_method("add_health");
-
-actor instance{};
-auto object = caors::meta::make_any_ref(instance);
-
-health.try_set_value(object, caors::meta::value{120});
-
-std::array<caors::meta::value, 1> args{caors::meta::value{5}};
-caors::meta::invoke_value_result add_result = add_health.invoke(object, args);
-```
-
-高级精确 C++ 入口仍然保留：属性拷贝值使用 `property::get_any()` 返回 `any`，属性引用使用
-`property::get_ref()` 返回 `any_ref`，属性精确写入使用 `property::try_set_any()`，方法完整调用结果使用 `invoke_result_of()` 返回
-`invoke_result`。`invoke_value_result` 返回高层 `meta::value`，常见返回值会直接保存为 tagged value，
-复杂返回值才回退为 `value::from_any()`，同时仍保留失败原因和 `void` 成功语义。
 
 `find_property()` 和 `find_method()` 默认只查询当前类型声明的成员。需要查询父类成员时显式传入
 `meta::member_search::include_bases`；同名成员由子类优先返回，遍历 API 仍只遍历本类型成员：
@@ -428,7 +398,7 @@ caors::registration::type_<player>("game.player")
 
 `.factory()` 无参数重载使用 `memory::make<T>()` / `memory::destroy<T>()` 注册默认构造策略，要求 `T`
 可默认构造。带函数指针的重载用于不可默认构造类型，`destroy` 必须匹配 `construct` 的分配策略。
-无参 `type.create(resource)` 依次尝试已登记工厂、无参构造签名和原生默认构造，返回拥有对象的 `meta::any`。需要把对象交给 wrapper 时，调用 `type.create_owned(meta::construction_source::factory, {}, resource)`，返回的 `meta::owned_value` 同时携带结果资源与匹配的销毁函数。
+无参 `type.create(resource)` 依次尝试已登记工厂、无参构造签名和原生默认构造，返回拥有对象的 `meta::any`。显式选择构造来源时使用 `type.create(meta::construction_source::factory, {}, resource)`，由返回的 Any 负责销毁。
 
 需要按参数创建实例时，可以登记构造签名：
 
@@ -446,7 +416,7 @@ caors::registration::type_<actor>("game.actor")
 `constructor<Args...>()` 使用 `std::span<const meta::argument>` 参数列表做精确匹配：参数数量必须一致，
 参数类型必须和 `Args...` 去 cv/ref 后一致；非 const 左值引用参数要求通过 `caors::arg(ref)`
 传入可写引用。
-`type.create(arguments)` 返回拥有值。`type.create_owned(meta::construction_source::constructor, arguments, resource)` 返回可转移所有权的句柄。一个类型可登记多个构造签名；指定来源中恰有一个签名匹配时才调用，匹配失败或歧义返回空句柄。右值引用参数通过 `caors::move_arg(...)` 传入。冻结注册代要求参数类型也来自同一代，可用 `type.constructions()` 查看各签名及其注解。
+`type.create(arguments)` 返回拥有值。`type.create(meta::construction_source::constructor, arguments, resource)` 返回可转移所有权的句柄。一个类型可登记多个构造签名；指定来源中恰有一个签名匹配时才调用，匹配失败或歧义返回空句柄。右值引用参数通过 `caors::move_arg(...)` 传入。冻结注册代要求参数类型也来自同一代，可用 `type.constructions()` 查看各签名及其注解。
 
 `caors::meta::resolve<T>()` 是 C++ 类型到 `meta::type` 视图的入口；类型未显式注册时仍可能返回有效
 `meta::type`，但 `registered()` 为 false。`caors::meta::find<T>()` 是 C++ 类型到已注册类型的入口，
@@ -572,7 +542,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `indirect`：该类型是否具备一层间接值语义，例如裸指针或 wrapper。
 - `nullable`：运行期值是否可能为空。
 
-二元组和 tuple-like 类型可通过 `meta::make_pair_view(ref)` 与 `meta::make_tuple_view(ref)` 访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
+二元组和 tuple-like 类型通过 `meta::cap::tuple` 的绑定视图访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
 模块静态能力通过 `meta::capabilities::module_static_capability_list<Module, T>` 声明。
 `meta::capabilities::static_capability_modules<T>` 是模块 tag 聚合入口，默认包含 object 和 custom 两个模块 tag；外部模块可以特化 `extension_static_capability_modules<T>` 追加自己的 module tag，
@@ -611,7 +581,7 @@ capability 和 registry 的边界：
 统一 `value_type` / `key_type` 不作为公开 `type_record` 顶层属性暴露。普通值和枚举直接使用
 静态节点自身的 `type_id`；裸指针、wrapper、sequence、set、associative 和 pair 的常见子类型关系缓存在
 `type_record::semantics()` 内部，公开 API 通过 `meta::type::get_value_type()` /
-`get_key_type()`、`property`、`cap::sequence_view`、`pair_view` 等视图查询。tuple 和 variant 的多元素关系仍由
+`get_key_type()`、`property`、`cap::sequence_view`、`cap::tuple_view` 等视图查询。tuple 和 variant 的多元素关系仍由
 对应能力视图按 index 查询。
 
 类型形态和通用类型关系只从静态 `type_record` 节点查询，不再把语义数据、枚举 ops、容器 ops 或间接访问 ops
@@ -778,7 +748,7 @@ std::array<caors::argument, 2> args{
     caors::arg(left),
     caors::arg(right),
 };
-caors::meta::invoke_result sum = add_function.invoke_result_of(args);
+caors::meta::invoke_result sum = add_function.invoke(args);
 ```
 
 module 和 class 的边界：
@@ -788,12 +758,10 @@ module 和 class 的边界：
 - `meta::module(name).function(name, callable)` 支持函数指针、静态成员函数指针、唯一
   `operator()` 签名的 lambda 和函数对象。带捕获 lambda 会由 module method 持有；泛型 lambda
   或重载 `operator()` 的函数对象需要先包装成唯一签名。
-- module 上的 `property::get_any()`、`property::get_value()`、`property::get_ref()`、`property::try_set_any()`
-  和 `property::try_set_value()` 不接收对象地址。
-- module 上的 `method::invoke_result_of(args)` 和 `method_set::invoke_result_of(args)` 不接收对象地址；成员方法使用
-  `invoke_result_of(object, args)`。
-- module 上也可以使用 `property::get_value()` / `property::try_set_value(meta::value)` 和
-  `method_set::invoke(span<const meta::value>)` 这类高层 `meta::value` 入口。
+- module 上的 `property::get_any()`、`property::get_any()`、`property::get_ref()`、`property::try_set_any()`
+  和 `property::try_set_any()` 不接收对象地址。
+- module 上的 `method::invoke(args)` 和 `method_set::invoke(args)` 不接收对象地址；成员方法使用
+  `invoke(object, args)`。
 - 调用结果统一使用 `meta::invoke_result` 表达，可以区分调用失败、`void` 成功、拥有值返回和引用返回。
 
 ### 属性约束
@@ -1134,12 +1102,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - `registration::type_<T>(name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用 `type.create(arguments)` 调用。
 
 - `meta::registry`：全局 meta 类型注册、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
-- `meta::value`：高频动态运行期值，内联保存常见标量、`string_name` 和 `meta::object*`，
-  通过 `any_ref` 表达非拥有 C++ 引用，通过 `any` 兜底表达拥有的精确 C++ 类型值；它面向脚本、
-  编辑器、消息和动态调用，可持久化数据树使用 `core::value`。`property::get_value()`、
-  `property::try_set_value(meta::value)`、`method::invoke()`、`method_set::invoke()`
-  是当前高层动态调用入口；常见标量、字符串和对象指针会优先走 tagged value fast path。需要精确 C++
-  拷贝或引用参数时使用 `property::get_any()` 和 `method::invoke_result_of()`。
+- `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `core::value`。
 - `meta::run_registrations()`：执行已收集的延迟元数据注册函数。
 - `meta::init_registry()`：执行延迟元数据注册函数并校验注册表；默认策略下不会阻止后续注册。
 - `meta::freeze_registry()`：执行延迟元数据注册函数、校验并冻结全局 registry primary 写入层。

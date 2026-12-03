@@ -10,7 +10,7 @@
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
-#include "caors/meta/value/value.h"
+
 #include "caors/meta/value_ops.h"
 #include "detail/member_address.h"
 
@@ -49,7 +49,7 @@ bind_ref_to_layer(any_ref source, meta::type source_type,
 
 template <typename Target>
 [[nodiscard]] std::optional<any>
-try_make_converted_property_any_for_type(meta::type expected, const meta::value& source,
+try_make_converted_property_any_for_type(meta::type expected, const any& source,
                                          property_write_options options) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   const meta::type actual = meta::resolve<target_type>();
@@ -57,24 +57,18 @@ try_make_converted_property_any_for_type(meta::type expected, const meta::value&
     return std::nullopt;
   }
 
-  argument argument_value = source.to_argument();
+  argument argument_value = arg(source.borrow());
   if (!argument_value) {
     return std::nullopt;
   }
 
-  std::optional<argument> converted = detail::try_convert_argument<target_type>(
-      argument_value, options.conversion_policy, options.allow_custom_conversions);
-  if (!converted.has_value()) {
-    return std::nullopt;
-  }
-
-  const target_type* value = converted->try_get<target_type>();
-  return value != nullptr ? std::optional<any>{any::from(*value)} : std::nullopt;
+  return detail::try_convert_argument<target_type>(argument_value, options.conversion_policy,
+                                                   options.allow_custom_conversions);
 }
 
 template <typename... Targets>
 [[nodiscard]] std::optional<any>
-try_make_converted_property_any_from_known(meta::type expected, const meta::value& source,
+try_make_converted_property_any_from_known(meta::type expected, const any& source,
                                            property_write_options options) {
   std::optional<any> result{};
   (([&] {
@@ -118,14 +112,14 @@ try_set_enum_from_argument(const cap::enumeration_facade& capability,
 }
 
 [[nodiscard]] std::optional<any>
-try_make_converted_enum_property_any(meta::type expected, const meta::value& source,
+try_make_converted_enum_property_any(meta::type expected, const any& source,
                                      property_write_options options) {
   if (!expected || expected.kind() != meta::type_kind::enumeration ||
       !should_try_property_conversion(options)) {
     return std::nullopt;
   }
 
-  argument argument_value = source.to_argument();
+  argument argument_value = arg(source.borrow());
   if (!argument_value) {
     return std::nullopt;
   }
@@ -144,7 +138,7 @@ try_make_converted_enum_property_any(meta::type expected, const meta::value& sou
 }
 
 [[nodiscard]] std::optional<any> try_make_converted_property_any(meta::type expected,
-                                                                 const meta::value& source,
+                                                                 const any& source,
                                                                  property_write_options options) {
   if (std::optional<any> enum_value =
           try_make_converted_enum_property_any(expected, source, options)) {
@@ -158,7 +152,7 @@ try_make_converted_enum_property_any(meta::type expected, const meta::value& sou
 }
 
 [[nodiscard]] bool try_set_converted_runtime_value(const detail::property_record& property,
-                                                   void* object, const meta::value& source,
+                                                   void* object, const any& source,
                                                    property_write_options options) {
   if (!should_try_property_conversion(options)) {
     return false;
@@ -279,30 +273,6 @@ any property::get_any() const {
   return property->get_value(nullptr);
 }
 
-meta::value property::get_value(const any_ref& object) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return {};
-  }
-  const detail::property_record* property = info();
-  const void* address = detail::member_address(owner_, object);
-  if (!property || !address) {
-    return {};
-  }
-  return object.writable() ? property->get_runtime_value(const_cast<void*>(address), get_type())
-                           : property->get_runtime_value(address, get_type());
-}
-
-meta::value property::get_value() const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return {};
-  }
-  const detail::property_record* property = info();
-  return property != nullptr ? property->get_runtime_value(static_cast<const void*>(nullptr))
-                             : meta::value{};
-}
-
 any_ref property::get_ref(const any_ref& object) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
@@ -333,7 +303,8 @@ any_ref property::get_ref() const {
                            layer_);
 }
 
-bool property::try_set_any(const any_ref& object, const any& source) const {
+bool property::try_set_any(const any_ref& object, const any& source,
+                           property_write_options options) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return false;
@@ -344,10 +315,11 @@ bool property::try_set_any(const any_ref& object, const any& source) const {
     return false;
   }
 
-  return property->try_set_value(address, source);
+  return property->try_set_value(address, source) ||
+         try_set_converted_runtime_value(*property, address, source, options);
 }
 
-bool property::try_set_any(const any& source) const {
+bool property::try_set_any(const any& source, property_write_options options) const {
   const auto guard = call_guard_for(layer_);
   if (!guard) {
     return false;
@@ -357,55 +329,8 @@ bool property::try_set_any(const any& source) const {
     return false;
   }
 
-  return property->try_set_value(nullptr, source);
-}
-
-bool property::try_set_value(const any_ref& object, const meta::value& source) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return false;
-  }
-  const detail::property_record* property = info();
-  void* address = detail::mutable_member_address(owner_, object);
-  if (!property || !address) {
-    return false;
-  }
-  return property->try_set_runtime_value(address, source);
-}
-
-bool property::try_set_value(const any_ref& object, const meta::value& source,
-                             property_write_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return false;
-  }
-  const detail::property_record* property = info();
-  void* address = detail::mutable_member_address(owner_, object);
-  if (!property || !address) {
-    return false;
-  }
-  return property->try_set_runtime_value(address, source) ||
-         try_set_converted_runtime_value(*property, address, source, options);
-}
-
-bool property::try_set_value(const meta::value& source) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return false;
-  }
-  const detail::property_record* property = info();
-  return property != nullptr && property->try_set_runtime_value(nullptr, source);
-}
-
-bool property::try_set_value(const meta::value& source, property_write_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return false;
-  }
-  const detail::property_record* property = info();
-  return property != nullptr &&
-         (property->try_set_runtime_value(nullptr, source) ||
-          try_set_converted_runtime_value(*property, nullptr, source, options));
+  return property->try_set_value(nullptr, source) ||
+         try_set_converted_runtime_value(*property, nullptr, source, options);
 }
 
 bool property::is_sequence() const noexcept { return kind() == meta::type_kind::sequence; }

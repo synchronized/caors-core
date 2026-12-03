@@ -7,7 +7,7 @@
 提供稳定、轻量、无额外所有权语义的值类型。
 
 核心数学值类型头只依赖 C++ 标准库，不依赖 `meta`、`serialization`、`objects` 或 `resources`。这样可以让
-上层模块按需为数学类型增加注册、序列化、编辑器属性或 `meta::value` fast path，而不会让底层数学类型
+上层模块按需为数学类型增加注册、序列化或编辑器属性，而不会让底层数学类型
 反向依赖运行期系统。需要这些能力时包含对应适配头。
 
 ## 头文件
@@ -188,12 +188,6 @@ if (caors::math::try_inverse(vp, inverse_vp)) {
 `examples/math/render_pipeline.cpp` 展示了更完整的组合方式：构造 camera view-projection，提取
 frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反投影回世界坐标。
 
-## 与 meta::value fast path 的关系
-
-数学类型当前不直接内联到 `meta::value`，通过 `any` / `any_ref` 或 capability 承载。
-较大结构直接内联会增加 tagged value 的大小与分支成本；后续候选与启动条件由
-[路线图](../roadmap.md#foundation-重构主线)维护，测量方法见[Benchmark 指南](../guides/benchmarking.md#math-fast-path-判断)。
-
 ## Meta 注册和序列化
 
 ### 冻结计划的具名记录
@@ -239,8 +233,7 @@ float 默认注册内容：
 - 当前没有 SIMD 后端。
 - 当前只做标量模板化，没有做“维度作为模板参数”的统一 `vec<T, N>` / `mat<T, R, C>`。
 - 当前没有完整相机对象、骨骼或完整碰撞系统；frustum 只提供基础平面提取和粗略裁剪 helper。
-- 当前没有接入 `meta::value` fast path。
-- 当前 benchmark 已覆盖 math 纯计算和 `meta::property` / `meta::method` / `meta::value` /
+- 当前 benchmark 已覆盖 math 纯计算和 `meta::property` / `meta::method` /
   `any` / `any_ref` 动态路径；是否把 `vec2`、`vec3`、`vec4`、`quat` 加入 fast path 后续以这些数据为依据。
 
 这些能力会根据实际使用和 benchmark 数据逐步加入。

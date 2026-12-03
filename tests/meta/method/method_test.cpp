@@ -9,6 +9,8 @@
 using namespace test_meta;
 using namespace caors::tests::meta_method;
 
+static_assert(!std::is_copy_constructible_v<caors::meta::invoke_result>);
+
 TEST_CASE("meta - method wrapper stores wide member pointer payloads", "[meta]") {
   caors::meta::detail::method_wrapper wrapper{&dummy_method_wrapper_invoke};
   wide_method_member_payload payload{};
@@ -84,13 +86,12 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   auto object = caors::meta::make_any_ref(instance);
   int int_amount = 4;
   std::array<caors::argument, 1> int_arguments{caors::arg(int_amount)};
-  CHECK(update.invoke_result_of(object, int_arguments).kind() ==
-        caors::meta::invoke_result_kind::void_value);
+  CHECK(update.invoke(object, int_arguments).kind() == caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 14);
 
   float float_amount = 2.0F;
   std::array<caors::argument, 1> float_arguments{caors::arg(float_amount)};
-  CHECK(update.invoke_result_of(object, float_arguments).kind() ==
+  CHECK(update.invoke(object, float_arguments).kind() ==
         caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 16);
 
@@ -99,7 +100,7 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   CHECK(getter.const_method());
 
   caors::meta::invoke_result result_value =
-      update.invoke_result_of(caors::meta::make_any_ref(std::as_const(instance)));
+      update.invoke(caors::meta::make_any_ref(std::as_const(instance)));
   REQUIRE(result_value.has_value());
   const int* value = result_value.try_get<int>();
   REQUIRE(value != nullptr);
@@ -125,17 +126,17 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
 
   const_context_overload_actor instance{5};
   const caors::meta::invoke_result result_value =
-      read.invoke_result_of(caors::meta::make_any_ref(std::as_const(instance)));
+      read.invoke(caors::meta::make_any_ref(std::as_const(instance)));
   REQUIRE(result_value.has_value());
   REQUIRE(result_value.try_get<int>() != nullptr);
   CHECK(*result_value.try_get<int>() == 15);
   CHECK(instance.value == 5);
 
-  const caors::meta::invoke_value_result value_result =
+  const caors::meta::invoke_result value_result =
       read.invoke(caors::meta::make_any_ref(std::as_const(instance)));
   REQUIRE(value_result.has_value());
-  CHECK(value_result.value().is_i64());
-  CHECK(value_result.value().as_i64() == 15);
+  CHECK(value_result.try_get<int>() != nullptr);
+  CHECK(*value_result.try_get<int>() == 15);
 }
 
 // 原测试文件：meta_method_method_view_invokes_mutable_and_const_member_functions_test.cpp
@@ -154,11 +155,10 @@ TEST_CASE("meta - method view invokes mutable and const member functions", "[met
   int amount = 4;
   std::array<caors::argument, 1> arguments{caors::arg(amount)};
 
-  CHECK(add.invoke_result_of(object, arguments).kind() ==
-        caors::meta::invoke_result_kind::void_value);
+  CHECK(add.invoke(object, arguments).kind() == caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 7);
 
-  caors::meta::invoke_result result = score.invoke_result_of(object);
+  caors::meta::invoke_result result = score.invoke(object);
   REQUIRE(result.has_value());
   const int* value = result.try_get<int>();
   REQUIRE(value != nullptr);
@@ -188,11 +188,12 @@ TEST_CASE("meta - method view invokes rvalue reference parameters through argume
 
   int lvalue = 12;
   std::array<caors::meta::argument, 1> lvalue_arguments{caors::meta::arg(lvalue)};
-  CHECK_FALSE(take.invoke_result_of(object, lvalue_arguments));
+  CHECK_FALSE(take.invoke(object, lvalue_arguments));
   CHECK(instance.value == 0);
 
-  std::array<caors::meta::argument, 1> rvalue_arguments{caors::meta::move_arg(21)};
-  CHECK(take.invoke_result_of(object, rvalue_arguments).kind() ==
+  auto movable = 21;
+  std::array<caors::meta::argument, 1> rvalue_arguments{caors::meta::move_arg(movable)};
+  CHECK(take.invoke(object, rvalue_arguments).kind() ==
         caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 21);
 }
@@ -216,32 +217,32 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
   int next = 7;
   std::array<caors::argument, 1> arguments{caors::arg(next)};
   const caors::meta::invoke_result set_result =
-      reflected.find_method("set").invoke_result_of(object, arguments);
+      reflected.find_method("set").invoke(object, arguments);
   REQUIRE(set_result);
   CHECK(set_result.kind() == caors::meta::invoke_result_kind::void_value);
   CHECK(instance.value == 7);
 
-  caors::meta::invoke_result score_result = reflected.find_method("score").invoke_result_of(
-      caors::meta::make_any_ref(std::as_const(instance)));
+  caors::meta::invoke_result score_result =
+      reflected.find_method("score").invoke(caors::meta::make_any_ref(std::as_const(instance)));
   REQUIRE(score_result);
   CHECK(score_result.kind() == caors::meta::invoke_result_kind::value);
   const int* score = score_result.try_get<int>();
   REQUIRE(score != nullptr);
   CHECK(*score == 21);
 
-  caors::meta::invoke_result ref_result = reflected.find_method("ref").invoke_result_of(object);
+  caors::meta::invoke_result ref_result = reflected.find_method("ref").invoke(object);
   REQUIRE(ref_result);
   CHECK(ref_result.kind() == caors::meta::invoke_result_kind::reference);
   int* value_ref = ref_result.try_get_mutable<int>();
   REQUIRE(value_ref != nullptr);
   *value_ref = 11;
   CHECK(instance.value == 11);
-  CHECK(reflected.find_method("ref").invoke_result_of(object).has_reference());
+  CHECK(reflected.find_method("ref").invoke(object).has_reference());
 
-  caors::meta::invoke_result cref_result = reflected.find_method("cref").invoke_result_of(
-      caors::meta::make_any_ref(std::as_const(instance)));
+  caors::meta::invoke_result cref_result =
+      reflected.find_method("cref").invoke(caors::meta::make_any_ref(std::as_const(instance)));
   REQUIRE(cref_result);
-  CHECK(cref_result.kind() == caors::meta::invoke_result_kind::reference);
+  CHECK(cref_result.kind() == caors::meta::invoke_result_kind::const_reference);
   CHECK(cref_result.try_get<int>() != nullptr);
   CHECK(cref_result.try_get_mutable<int>() == nullptr);
 }
@@ -263,7 +264,7 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   std::array<caors::argument, 1> arguments{caors::arg(left)};
   CHECK_FALSE(add.resolve(arguments));
   default_argument_actor instance{};
-  CHECK_FALSE(add.invoke_result_of(caors::meta::make_any_ref(instance), arguments));
+  CHECK_FALSE(add.invoke(caors::meta::make_any_ref(instance), arguments));
 
   caors::meta::argument_match_options options{};
   options.allow_default_arguments = true;
@@ -272,21 +273,21 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   CHECK(resolved.default_argument_count() == 1);
 
   caors::meta::invoke_result invoke_result =
-      add.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      add.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 13);
   CHECK(instance.value == 13);
 
   default_argument_actor value_instance{};
-  std::array<caors::meta::value, 1> value_arguments{caors::meta::value{left}};
+  std::array<caors::argument, 1> value_arguments{caors::arg(left)};
   CHECK_FALSE(add.invoke(caors::meta::make_any_ref(value_instance), value_arguments));
 
-  const caors::meta::invoke_value_result value_result =
+  const caors::meta::invoke_result value_result =
       add.invoke(caors::meta::make_any_ref(value_instance), value_arguments, options);
   REQUIRE(value_result.has_value());
-  CHECK(value_result.value().is_i64());
-  CHECK(value_result.value().as_i64() == 13);
+  CHECK(value_result.try_get<int>() != nullptr);
+  CHECK(*value_result.try_get<int>() == 13);
   CHECK(value_instance.value == 13);
 }
 
@@ -331,7 +332,7 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
 
   named_argument_actor instance{};
   caors::meta::invoke_result invoke_result =
-      add.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      add.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 13);
@@ -369,7 +370,7 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
   options.allow_default_arguments = true;
   named_default_argument_actor instance{};
   caors::meta::invoke_result invoke_result =
-      add.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      add.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 20);
@@ -412,7 +413,7 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
 
   named_default_conversion_actor instance{};
   const caors::meta::invoke_result invoke_result =
-      add.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      add.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 20);
@@ -446,7 +447,7 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
   options.allow_default_arguments = true;
   CHECK_FALSE(choose.resolve(arguments, options));
   default_argument_overload_actor instance{};
-  CHECK_FALSE(choose.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options));
+  CHECK_FALSE(choose.invoke(caors::meta::make_any_ref(instance), arguments, options));
 }
 
 TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]") {
@@ -465,7 +466,7 @@ TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]
   std::array<caors::argument, 1> arguments{caors::arg(value)};
   move_only_return_actor instance{};
   caors::meta::invoke_result invoke_result =
-      make.invoke_result_of(caors::meta::make_any_ref(instance), arguments);
+      make.invoke(caors::meta::make_any_ref(instance), arguments);
   REQUIRE(invoke_result.has_value());
   auto* returned = invoke_result.try_get_mutable<move_only_return_value>();
   REQUIRE(returned != nullptr);
@@ -488,17 +489,10 @@ TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", 
   std::array<caors::argument, 1> arguments{caors::arg(value)};
   immovable_return_actor instance{};
   const caors::meta::invoke_result invoke_result =
-      make.invoke_result_of(caors::meta::make_any_ref(instance), arguments);
-  REQUIRE_FALSE(invoke_result);
-  CHECK(invoke_result.failure_reason() ==
-        caors::meta::invoke_failure_reason::unsupported_return_value);
-
-  std::array<caors::meta::value, 1> value_arguments{caors::meta::value{value}};
-  const caors::meta::invoke_value_result value_result =
-      make.invoke(caors::meta::make_any_ref(instance), value_arguments);
-  REQUIRE_FALSE(value_result);
-  CHECK(value_result.failure_reason() ==
-        caors::meta::invoke_failure_reason::unsupported_return_value);
+      make.invoke(caors::meta::make_any_ref(instance), arguments);
+  REQUIRE(invoke_result.try_get<immovable_return_value>());
+  CHECK(invoke_result.try_get<immovable_return_value>()->value == value);
+  CHECK_FALSE(invoke_result.value().clone());
 }
 
 TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[meta]") {
@@ -525,7 +519,7 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
 
   numeric_conversion_actor instance{};
   caors::meta::invoke_result invoke_result =
-      take_i64.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      take_i64.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 17);
@@ -535,8 +529,8 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   REQUIRE(take_double);
   float precise = 4.0F;
   std::array<caors::argument, 1> floating_arguments{caors::arg(precise)};
-  invoke_result = take_double.invoke_result_of(caors::meta::make_any_ref(instance),
-                                               floating_arguments, options);
+  invoke_result =
+      take_double.invoke(caors::meta::make_any_ref(instance), floating_arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 8);
@@ -586,7 +580,7 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
 
   numeric_conversion_overload_actor instance{};
   caors::meta::invoke_result invoke_result =
-      select.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      select.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 7);
@@ -621,7 +615,7 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
   CHECK(match.is_ambiguous());
   numeric_conversion_ambiguous_actor instance{};
   const caors::meta::invoke_result invoke_failure =
-      select.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      select.invoke(caors::meta::make_any_ref(instance), arguments, options);
   CHECK_FALSE(invoke_failure);
   CHECK(invoke_failure.failure_reason() == caors::meta::invoke_failure_reason::ambiguous_overload);
 }
@@ -653,7 +647,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
 
   string_parse_conversion_actor instance{};
   caors::meta::invoke_result invoke_result =
-      take_int.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      take_int.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 42);
@@ -663,8 +657,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   REQUIRE(take_bool);
   caors::base::string_name bool_input{"true"};
   std::array<caors::argument, 1> bool_arguments{caors::arg(bool_input)};
-  invoke_result =
-      take_bool.invoke_result_of(caors::meta::make_any_ref(instance), bool_arguments, options);
+  invoke_result = take_bool.invoke(caors::meta::make_any_ref(instance), bool_arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 1);
@@ -674,7 +667,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   std::string_view double_input{"3.5"};
   std::array<caors::argument, 1> double_arguments{caors::arg(double_input)};
   invoke_result =
-      take_double.invoke_result_of(caors::meta::make_any_ref(instance), double_arguments, options);
+      take_double.invoke(caors::meta::make_any_ref(instance), double_arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 7);
@@ -704,7 +697,7 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
   const std::size_t rewind_count = scratch.statistics().rewind_count;
   string_parse_conversion_actor instance{};
   const caors::meta::invoke_result invoke_result =
-      take_int.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      take_int.invoke(caors::meta::make_any_ref(instance), arguments, options);
 
   REQUIRE(invoke_result.has_value());
   CHECK(instance.value == 42);
@@ -737,7 +730,7 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
 
   string_parse_conversion_actor instance{};
   const caors::meta::invoke_result invoke_failure =
-      take_int.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      take_int.invoke(caors::meta::make_any_ref(instance), arguments, options);
   CHECK_FALSE(invoke_failure);
   CHECK(invoke_failure.failure_reason() == caors::meta::invoke_failure_reason::argument_mismatch);
 }
@@ -770,7 +763,7 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
 
   string_parse_ambiguous_actor instance{};
   const caors::meta::invoke_result invoke_failure =
-      select.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      select.invoke(caors::meta::make_any_ref(instance), arguments, options);
   CHECK_FALSE(invoke_failure);
   CHECK(invoke_failure.failure_reason() == caors::meta::invoke_failure_reason::ambiguous_overload);
 }
@@ -791,16 +784,17 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   const caors::meta::method_set take_int = reflected.find_method("take_int");
   REQUIRE(take_int);
 
-  std::array<caors::meta::value, 1> arguments{caors::meta::value{caors::core::string{"24"}}};
+  const auto input_1 = caors::core::string{"24"};
+  std::array<caors::argument, 1> arguments{caors::arg(input_1)};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 
   string_parse_conversion_actor instance{};
-  const caors::meta::invoke_value_result invoke_result =
+  const caors::meta::invoke_result invoke_result =
       take_int.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result);
-  REQUIRE(invoke_result.value().is_i64());
-  CHECK(invoke_result.value().as_i64() == 24);
+  REQUIRE(invoke_result.try_get<int>() != nullptr);
+  CHECK(*invoke_result.try_get<int>() == 24);
   CHECK(instance.value == 24);
 }
 
@@ -836,8 +830,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   caors::core::string label{"runtime.label"};
   const caors::meta::invoke_result label_result =
       reflected.find_method("take_label")
-          .invoke_result_of(caors::meta::make_any_ref(instance), std::array{caors::arg(label)},
-                            options);
+          .invoke(caors::meta::make_any_ref(instance), std::array{caors::arg(label)}, options);
   REQUIRE(label_result.has_value());
   REQUIRE(label_result.try_get<int>() != nullptr);
   CHECK(*label_result.try_get<int>() == 1);
@@ -846,24 +839,22 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   const caors::core::string guid_text{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"};
   const caors::meta::invoke_result guid_result =
       reflected.find_method("take_guid")
-          .invoke_result_of(caors::meta::make_any_ref(instance), std::array{caors::arg(guid_text)},
-                            options);
+          .invoke(caors::meta::make_any_ref(instance), std::array{caors::arg(guid_text)}, options);
   REQUIRE(guid_result.has_value());
   CHECK(instance.guid.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
 
   const caors::core::string type_guid_text{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"};
   const caors::meta::invoke_result type_guid_result =
       reflected.find_method("take_type_guid")
-          .invoke_result_of(caors::meta::make_any_ref(instance),
-                            std::array{caors::arg(type_guid_text)}, options);
+          .invoke(caors::meta::make_any_ref(instance), std::array{caors::arg(type_guid_text)},
+                  options);
   REQUIRE(type_guid_result.has_value());
   CHECK(instance.type.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
   const caors::core::string state_text{"on"};
   const caors::meta::invoke_result state_result =
       reflected.find_method("take_state")
-          .invoke_result_of(caors::meta::make_any_ref(instance), std::array{caors::arg(state_text)},
-                            options);
+          .invoke(caors::meta::make_any_ref(instance), std::array{caors::arg(state_text)}, options);
   REQUIRE(state_result.has_value());
   CHECK(instance.state == string_parse_state::running);
 }
@@ -902,7 +893,7 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
 
   custom_argument_conversion_actor instance{};
   const caors::meta::invoke_result invoke_result =
-      take.invoke_result_of(caors::meta::make_any_ref(instance), arguments, options);
+      take.invoke(caors::meta::make_any_ref(instance), arguments, options);
   REQUIRE(invoke_result.has_value());
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 23);
@@ -917,11 +908,11 @@ TEST_CASE("meta - method invoke result reports direct call failures", "[meta]") 
   float wrong = 1.0F;
   std::array<caors::argument, 1> arguments{caors::arg(wrong)};
   const caors::meta::invoke_result mismatch =
-      add.invoke_result_of(caors::meta::make_any_ref(instance), arguments);
+      add.invoke(caors::meta::make_any_ref(instance), arguments);
   CHECK_FALSE(mismatch);
   CHECK(mismatch.failure_reason() == caors::meta::invoke_failure_reason::argument_mismatch);
 
-  const caors::meta::invoke_result const_call = add.invoke_result_of(
+  const caors::meta::invoke_result const_call = add.invoke(
       caors::meta::make_any_ref(std::as_const(instance)), std::span<const caors::argument>{});
   CHECK_FALSE(const_call);
   CHECK(const_call.failure_reason() == caors::meta::invoke_failure_reason::const_violation);
@@ -942,28 +933,70 @@ TEST_CASE("meta - method view rejects invalid calls", "[meta]") {
   auto object = caors::meta::make_any_ref(instance);
   float wrong_argument = 2.0F;
   std::array<caors::argument, 1> wrong_arguments{caors::arg(wrong_argument)};
-  CHECK_FALSE(add.invoke_result_of(object, wrong_arguments));
+  CHECK_FALSE(add.invoke(object, wrong_arguments));
   CHECK(instance.value == 5);
 
   const method_actor& const_instance = instance;
   auto const_object = caors::meta::make_any_ref(std::as_const(const_instance));
   int amount = 3;
   std::array<caors::argument, 1> arguments{caors::arg(amount)};
-  CHECK_FALSE(add.invoke_result_of(const_object, arguments));
+  CHECK_FALSE(add.invoke(const_object, arguments));
   CHECK(instance.value == 5);
 
   const int readonly_target = 1;
   std::array<caors::argument, 1> readonly_arguments{caors::carg(readonly_target)};
-  CHECK_FALSE(add_to.invoke_result_of(object, readonly_arguments));
+  CHECK_FALSE(add_to.invoke(object, readonly_arguments));
 
   int target = 2;
   std::array<caors::argument, 1> writable_arguments{caors::arg(target)};
-  CHECK_FALSE(add_to.invoke_result_of(caors::meta::any_ref{}, writable_arguments));
-  CHECK_FALSE(add_to.invoke_result_of(object, std::span<const caors::meta::argument>{}));
-  CHECK_FALSE(add_to.invoke_result_of(object, wrong_arguments));
-  CHECK_FALSE(add_to.invoke_result_of(const_object, writable_arguments));
+  CHECK_FALSE(add_to.invoke(caors::meta::any_ref{}, writable_arguments));
+  CHECK_FALSE(add_to.invoke(object, std::span<const caors::meta::argument>{}));
+  CHECK_FALSE(add_to.invoke(object, wrong_arguments));
+  CHECK_FALSE(add_to.invoke(const_object, writable_arguments));
 
-  CHECK(add_to.invoke_result_of(object, writable_arguments).kind() ==
+  CHECK(add_to.invoke(object, writable_arguments).kind() ==
         caors::meta::invoke_result_kind::void_value);
   CHECK(target == 7);
+}
+
+TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][method]") {
+  struct host {
+    unsigned calls = 0;
+    int value = 0;
+    int& remember(long long) {
+      ++calls;
+      return value;
+    }
+    const int& current() const { return value; }
+    int take(std::unique_ptr<int> item) { return *item; }
+  };
+  caors::meta::registry registry;
+  caors::meta::context types{registry};
+  REQUIRE_FALSE(caors::registration::type_<host>(types, "local.argument_frame")
+                    .method("remember", &host::remember)
+                    .method("current", &host::current)
+                    .method("take", &host::take)
+                    .commit());
+  const auto type = caors::meta::find<host>(types);
+  host object{};
+  auto ref = caors::meta::make_any_ref(type, object);
+  int small = 1;
+  caors::meta::argument_match_options options{};
+  options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
+  auto rejected = type.find_method("remember").invoke(ref, std::array{caors::arg(small)}, options);
+  CHECK(rejected.failure_reason() == caors::meta::invoke_failure_reason::unsupported_return_value);
+  CHECK(object.calls == 0);
+  auto read = type.find_method("current").invoke(ref);
+  CHECK(read.kind() == caors::meta::invoke_result_kind::const_reference);
+  CHECK(read.const_ref().try_get<int>() == &object.value);
+  CHECK_FALSE(read.ref());
+  auto item = std::make_unique<int>(42);
+  const auto take = type.find_method("take");
+  CHECK_FALSE(take.invoke(ref, std::array{caors::arg(item)}));
+  auto borrowed = caors::move_arg(item);
+  CHECK(item != nullptr);
+  auto moved = take.invoke(ref, std::array{borrowed});
+  REQUIRE(moved.try_get<int>());
+  CHECK(*moved.try_get<int>() == 42);
+  CHECK(item == nullptr);
 }

@@ -65,16 +65,6 @@ void consume_frustum(const caors::math::frustum& value) noexcept {
           (hash_float(value.far_plane.distance) << 3U));
 }
 
-[[nodiscard]] const caors::math::vec3* try_get_vec3(const caors::meta::value& value) noexcept {
-  if (const caors::meta::any_ref* ref = value.try_as_ref(); ref != nullptr) {
-    return ref->try_get<caors::math::vec3>();
-  }
-  if (const caors::meta::any* any = value.try_as_any(); any != nullptr) {
-    return any->try_get<caors::math::vec3>();
-  }
-  return nullptr;
-}
-
 struct math_benchmark_actor {
   caors::math::vec3 position{1.0F, 2.0F, 3.0F};
   caors::math::quat rotation = caors::math::quat::identity();
@@ -318,28 +308,6 @@ void benchmark_math(std::size_t iterations) {
     }
   }
 
-  {
-    CTRACK_NAME("math.meta.property_vec3_value");
-    math_benchmark_actor actor{};
-    const auto instance = caors::meta::make_any_ref(actor);
-    const caors::meta::property position =
-        caors::meta::find<math_benchmark_actor>().find_property("position");
-    for (std::size_t index = 0; index < iterations; ++index) {
-      const float step = static_cast<float>(index % 31U) * 0.01F;
-      caors::math::vec3 source{step, step * 2.0F, step * 3.0F};
-      if (!position.try_set_value(instance, caors::meta::value::from_ref(source))) {
-        std::cerr << "写入 math vec3 value 属性失败\n";
-        std::exit(EXIT_FAILURE);
-      }
-      const caors::meta::value current = position.get_value(instance);
-      const caors::math::vec3* current_value = try_get_vec3(current);
-      if (current_value == nullptr) {
-        std::cerr << "读取 math vec3 value 属性失败\n";
-        std::exit(EXIT_FAILURE);
-      }
-      consume_vec3(*current_value);
-    }
-  }
 
   {
     CTRACK_NAME("math.meta.property_vec3_any");
@@ -387,32 +355,6 @@ void benchmark_math(std::size_t iterations) {
     }
   }
 
-  {
-    CTRACK_NAME("math.meta.method_vec3_value");
-    math_benchmark_actor actor{};
-    const auto instance = caors::meta::make_any_ref(actor);
-    const caors::meta::method offset =
-        caors::meta::find<math_benchmark_actor>().find_method("offset").single();
-    if (!offset) {
-      std::cerr << "math benchmark offset 方法未注册\n";
-      std::exit(EXIT_FAILURE);
-    }
-
-    for (std::size_t index = 0; index < iterations; ++index) {
-      const float step = static_cast<float>(index % 31U) * 0.01F;
-      caors::math::vec3 delta{step, step, step};
-      const std::array<caors::meta::value, 1> arguments{
-          caors::meta::value::from_ref(delta),
-      };
-      const caors::meta::invoke_value_result result = offset.invoke(instance, arguments);
-      const caors::math::vec3* result_value = result ? try_get_vec3(result.value()) : nullptr;
-      if (result_value == nullptr) {
-        std::cerr << "调用 math vec3 value 方法失败\n";
-        std::exit(EXIT_FAILURE);
-      }
-      consume_vec3(*result_value);
-    }
-  }
 
   {
     CTRACK_NAME("math.meta.method_vec3_any");
@@ -424,7 +366,7 @@ void benchmark_math(std::size_t iterations) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
       caors::math::vec3 delta{step, step, step};
       const std::array<caors::argument, 1> arguments{caors::arg(delta)};
-      const caors::meta::invoke_result result = offset.invoke_result_of(instance, arguments);
+      const caors::meta::invoke_result result = offset.invoke(instance, arguments);
       consume_vec3(*result.try_get<caors::math::vec3>());
     }
   }

@@ -7,7 +7,6 @@
 #include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/key_step.h"
-#include "caors/meta/value/view_factory.h"
 
 namespace caors::meta {
 namespace {

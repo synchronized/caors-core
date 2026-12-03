@@ -17,10 +17,6 @@
 namespace caors::meta {
 
 class any;
-class owned_value;
-class value;
-class pair_view;
-class tuple_view;
 
 } // namespace caors::meta
 

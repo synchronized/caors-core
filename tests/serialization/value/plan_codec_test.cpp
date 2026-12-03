@@ -617,6 +617,9 @@ TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册
   REQUIRE_FALSE(result);
   REQUIRE(result.error().path.size() == 1);
   CHECK(result.error().path.front() == "items");
+  CHECK(result.error().phase == caors::serialization::plan_phase::build);
+  CHECK(result.error().native_type == caors::runtime_type_of<pair_array>());
+  CHECK(result.error().type_guid == sample_id);
   CHECK(result.error().candidates.size() == 2);
 
   auto other = meta::registry_builder{}.build().value();
@@ -891,6 +894,7 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   REQUIRE_FALSE(written);
   CHECK(written.error().cause == serialization::errc::invalid_type);
   CHECK(written.error().path == path);
+  CHECK(written.error().phase == plan_phase::capture);
 
   value_writer out;
   REQUIRE_FALSE(tagged_map::write(out.events(), source.payload));
@@ -899,6 +903,7 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   REQUIRE_FALSE(restored);
   CHECK(restored.error().cause == serialization::errc::invalid_type);
   CHECK(restored.error().path == path);
+  CHECK(restored.error().phase == plan_phase::restore_into);
   CHECK(source.payload.n == 17);
 }
 

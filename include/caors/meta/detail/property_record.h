@@ -280,9 +280,6 @@ public:
            request.result;
   }
 
-  [[nodiscard]] meta::value get_runtime_value(const void* object, meta::type value_type = {}) const;
-  [[nodiscard]] meta::value get_runtime_value(void* object, meta::type value_type = {}) const;
-  [[nodiscard]] bool try_set_runtime_value(void* object, const meta::value& source) const;
 
 private:
   string_name name_{};

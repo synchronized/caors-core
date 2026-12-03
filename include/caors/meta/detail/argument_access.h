@@ -42,10 +42,14 @@ template <typename Parameter> [[nodiscard]] bool argument_matches(const argument
   }
 
   if constexpr (std::is_rvalue_reference_v<Parameter>) {
-    return value.rvalue() && value.writable();
+    return value.rvalue() && value.writable() &&
+           !std::is_const_v<std::remove_reference_t<Parameter>>;
   } else if constexpr (std::is_lvalue_reference_v<Parameter> &&
                        !std::is_const_v<std::remove_reference_t<Parameter>>) {
-    return value.writable();
+    return value.writable() && !value.rvalue();
+  } else if constexpr (!std::is_reference_v<Parameter> &&
+                       !std::is_copy_constructible_v<value_type>) {
+    return value.rvalue() && value.writable();
   } else {
     return true;
   }
@@ -88,8 +92,8 @@ template <typename Target, typename Source>
 }
 
 template <typename Target, typename Source>
-[[nodiscard]] std::optional<argument> try_convert_numeric_from(const argument& value,
-                                                               memory::memory_resource* resource) {
+[[nodiscard]] std::optional<any> try_convert_numeric_from(const argument& value,
+                                                          memory::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   using source_type = std::remove_cv_t<std::remove_reference_t<Source>>;
 
@@ -102,15 +106,15 @@ template <typename Target, typename Source>
     }
 
     const target_type converted = static_cast<target_type>(*source);
-    return argument::move(any::from(converted, resource));
+    return any::from(converted, resource);
   } else {
     return std::nullopt;
   }
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<argument>
-try_convert_numeric_argument(const argument& value, memory::memory_resource* resource) {
+[[nodiscard]] std::optional<any> try_convert_numeric_argument(const argument& value,
+                                                              memory::memory_resource* resource) {
   if (auto converted = try_convert_numeric_from<Target, char>(value, resource)) {
     return converted;
   }
@@ -155,7 +159,7 @@ try_convert_numeric_argument(const argument& value, memory::memory_resource* res
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<argument> try_convert_numeric_argument(const argument& value) {
+[[nodiscard]] std::optional<any> try_convert_numeric_argument(const argument& value) {
   return try_convert_numeric_argument<Target>(value, nullptr);
 }
 
@@ -263,8 +267,8 @@ template <typename Target>
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<argument> try_parse_string_argument(const argument& value,
-                                                                memory::memory_resource* resource) {
+[[nodiscard]] std::optional<any> try_parse_string_argument(const argument& value,
+                                                           memory::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   const std::optional<std::string_view> text = try_get_argument_string_view(value);
   if (!text.has_value()) {
@@ -277,25 +281,23 @@ template <typename Target>
       return std::nullopt;
     }
 
-    return argument::move(any::from(parsed, resource));
+    return any::from(parsed, resource);
   } else if constexpr (std::is_floating_point_v<target_type>) {
     target_type parsed{};
     if (!parse_floating_argument(*text, parsed)) {
       return std::nullopt;
     }
 
-    return argument::move(any::from(parsed, resource));
+    return any::from(parsed, resource);
   } else if constexpr (std::is_same_v<target_type, base::string_name>) {
-    return argument::move(any::from(base::string_name{*text}, resource));
+    return any::from(base::string_name{*text}, resource);
   } else if constexpr (std::is_same_v<target_type, core::string>) {
-    return argument::move(any::from(core::string{*text}, resource));
+    return any::from(core::string{*text}, resource);
   } else if constexpr (std::is_same_v<target_type, std::string>) {
-    return argument::move(any::from(std::string{*text}, resource));
+    return any::from(std::string{*text}, resource);
   } else if constexpr (std::is_same_v<target_type, base::guid>) {
     const std::optional<base::guid> parsed = base::guid::parse(*text);
-    return parsed.has_value()
-               ? std::optional<argument>{argument::move(any::from(*parsed, resource))}
-               : std::nullopt;
+    return parsed.has_value() ? std::optional<any>{any::from(*parsed, resource)} : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {
     const meta::type enum_type = meta::resolve<target_type>();
     const layer_call_guard guard{enum_type};
@@ -320,14 +322,14 @@ template <typename Target>
     }
     if (!view->write(number))
       return std::nullopt;
-    return argument::move(any::from(parsed, resource));
+    return any::from(parsed, resource);
   } else {
     return std::nullopt;
   }
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<argument> try_convert_custom_argument(const argument& value) {
+[[nodiscard]] std::optional<any> try_convert_custom_argument(const argument& value) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   const auto source = value.get_type();
   if (!value || !source)
@@ -343,8 +345,8 @@ template <typename Target>
     return std::nullopt;
   }
 
-  argument converted = ops->convert(value, target);
-  if (!argument_matches<target_type>(converted)) {
+  any converted = ops->convert(value, target);
+  if (!converted.template matches_type<target_type>()) {
     return std::nullopt;
   }
 
@@ -352,8 +354,8 @@ template <typename Target>
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<argument> try_convert_argument(const argument& value,
-                                                           argument_match_options options) {
+[[nodiscard]] std::optional<any> try_convert_argument(const argument& value,
+                                                      argument_match_options options) {
   using value_type = argument_value_type<Target>;
   if constexpr (std::is_reference_v<Target>) {
     return std::nullopt;
@@ -384,9 +386,9 @@ template <typename Target>
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<argument> try_convert_argument(const argument& value,
-                                                           argument_conversion_policy policy,
-                                                           bool allow_custom_conversions) {
+[[nodiscard]] std::optional<any> try_convert_argument(const argument& value,
+                                                      argument_conversion_policy policy,
+                                                      bool allow_custom_conversions) {
   argument_match_options options{};
   options.conversion_policy = policy;
   options.allow_custom_conversions = allow_custom_conversions;
@@ -410,14 +412,18 @@ template <typename Parameter>
 }
 
 template <typename Parameter>
-[[nodiscard]] argument prepare_argument(const argument& value, argument_match_options options) {
+[[nodiscard]] argument prepare_argument(const argument& value, argument_match_options options,
+                                        vector<any>& owners, std::size_t capacity) {
   if (argument_matches<Parameter>(value)) {
     return value;
   }
 
   if constexpr (!std::is_reference_v<Parameter>) {
     if (auto converted = try_convert_argument<Parameter>(value, options)) {
-      return std::move(*converted);
+      // 首次转换时预留全部位置，后续插入不会移动已借用的内联对象。
+      owners.reserve(capacity);
+      owners.push_back(std::move(*converted));
+      return move_arg(owners.back());
     }
   }
 
@@ -434,12 +440,12 @@ using argument_pass_type =
                                                              const argument_value_type<Parameter>&,
                                                              argument_value_type<Parameter>>>>;
 
-template <typename Parameter>
-argument_pass_type<Parameter> argument_value(const argument& value) noexcept {
+template <typename Parameter> argument_pass_type<Parameter> argument_value(const argument& value) {
   using value_type = argument_value_type<Parameter>;
-  if constexpr (std::is_rvalue_reference_v<Parameter>) {
+  if constexpr (std::is_rvalue_reference_v<Parameter> ||
+                (!std::is_reference_v<Parameter> && !std::is_copy_constructible_v<value_type>)) {
     auto* result = value.template try_get_mutable<value_type>();
-    value.consume();
+
     return std::move(*result);
   } else if constexpr (std::is_lvalue_reference_v<Parameter> &&
                        !std::is_const_v<std::remove_reference_t<Parameter>>) {
@@ -447,7 +453,7 @@ argument_pass_type<Parameter> argument_value(const argument& value) noexcept {
   } else if constexpr (!std::is_reference_v<Parameter>) {
     if (value.rvalue()) {
       auto* result = value.template try_get_mutable<value_type>();
-      value.consume();
+
       return std::move(*result);
     }
 
@@ -495,6 +501,7 @@ arguments_rank(std::span<const argument> arguments,
 
 template <typename... Arguments>
 [[nodiscard]] vector<argument> prepare_arguments(std::span<const argument> arguments,
+                                                 vector<any>& owners,
                                                  argument_match_options options = {}) {
   if (arguments.size() != sizeof...(Arguments)) {
     return {};
@@ -505,7 +512,8 @@ template <typename... Arguments>
   [[maybe_unused]] std::size_t index = 0;
   bool succeeded = true;
   (([&] {
-     argument prepared = prepare_argument<Arguments>(arguments[index++], options);
+     argument prepared =
+         prepare_argument<Arguments>(arguments[index++], options, owners, arguments.size());
      if (!prepared) {
        succeeded = false;
        return;

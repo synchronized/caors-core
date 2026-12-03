@@ -16,8 +16,4 @@ TEST_CASE("headers - meta value umbrella exposes complete value module", "[heade
   caors::meta::any_ref ref = value.ref();
   REQUIRE(ref.valid());
   CHECK(ref.matches_type(value));
-
-  const caors::meta::value data{true};
-  REQUIRE(data.try_as_bool());
-  CHECK(*data.try_as_bool());
 }

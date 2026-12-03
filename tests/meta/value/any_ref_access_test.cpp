@@ -13,6 +13,7 @@ struct host {
   int number = 3;
   int inspect() const { return number; }
   void increment() { ++number; }
+  int add(int delta) { return number += delta; }
 };
 template <typename T>
 concept mutable_pointer = requires(T ref) { ref.mutable_data(); };
@@ -56,6 +57,7 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
     REQUIRE_FALSE(types.type<host>(caors::guid::literal("226c5871-b9df-4ee1-933b-52ca57390dbb"))
                       .property<&host::number>("number")
                       .method<&host::inspect>("inspect")
+                      .method<&host::add>("add")
                       .method<&host::increment>("increment")
                       .commit());
     return types.build().value();
@@ -81,13 +83,12 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   }));
   auto inspect = type.find_method("inspect");
   auto increment = type.find_method("increment");
-  auto read = inspect.single().invoke_result_of(ro);
+  auto read = inspect.single().invoke(ro);
   REQUIRE(read);
   REQUIRE(read.try_get<int>());
   CHECK(*read.try_get<int>() == 10);
-  CHECK(increment.invoke_result_of(ro).failure_reason() ==
-        meta::invoke_failure_reason::const_violation);
-  REQUIRE(increment.invoke_result_of(mut));
+  CHECK(increment.invoke(ro).failure_reason() == meta::invoke_failure_reason::const_violation);
+  REQUIRE(increment.invoke(mut));
   CHECK(object.number == 11);
   auto other = build();
   auto foreign = meta::make_any_ref(other.resolve<host>(), object);
@@ -95,12 +96,21 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   auto field = type.find_property("number");
   CHECK(field.get_ref(ro).get_type().same_context_type(registry.resolve<int>()));
   CHECK_FALSE(field.get_ref(foreign));
-  CHECK_FALSE(field.try_set_value(foreign, meta::value{0}));
-  CHECK(inspect.invoke(foreign).failure_reason() == meta::invoke_failure_reason::invalid_object);
-  CHECK(increment.invoke(ro).failure_reason() == meta::invoke_failure_reason::const_violation);
+  CHECK_FALSE(field.try_set_any(foreign, meta::any::from(0)));
+  auto add = type.find_method("add");
+  const int delta = 2;
+  std::array foreign_args{meta::arg(meta::make_any_ref(other.resolve<int>(), delta))};
+  CHECK_FALSE(add.resolve(foreign_args));
+  CHECK_FALSE(add.single().matches_arguments(foreign_args));
+  CHECK_FALSE(add.invoke(mut, foreign_args));
+  std::array local_args{meta::arg(meta::make_any_ref(registry.resolve<int>(), delta))};
+  REQUIRE(add.resolve(local_args));
+  REQUIRE(add.invoke(mut, local_args));
+  auto returned = inspect.invoke(ro);
+  REQUIRE(returned);
+  CHECK(returned.value().get_type().same_context_type(registry.resolve<int>()));
   CHECK_FALSE(binding.bind(foreign).valid());
-  CHECK(inspect.invoke_result_of(foreign).failure_reason() ==
-        meta::invoke_failure_reason::invalid_object);
+  CHECK(inspect.invoke(foreign).failure_reason() == meta::invoke_failure_reason::invalid_object);
 }
 struct prefix {
   int sentinel = 77;
@@ -121,12 +131,12 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   auto methods = native.find_method("increment", meta::member_search::include_bases);
   REQUIRE(methods);
   auto ref = meta::make_any_ref(native, object);
-  REQUIRE(methods.single().invoke_result_of(ref));
+  REQUIRE(methods.single().invoke(ref));
   CHECK(object.number == 4);
   auto field = native.find_property("number", meta::member_search::include_bases);
   REQUIRE(field);
   CHECK(field.get_ref(ref.as_const()).try_cast<int>() == &object.number);
-  REQUIRE(field.try_set_value(ref, meta::value{20}));
+  REQUIRE(field.try_set_any(ref, meta::any::from(20)));
   REQUIRE(methods.invoke(ref));
   CHECK(object.number == 21);
   CHECK(object.sentinel == 77);

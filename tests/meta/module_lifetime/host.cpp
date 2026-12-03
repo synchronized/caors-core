@@ -11,13 +11,13 @@
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
+#include "caors/meta/cap/tuple.h"
 #include "caors/meta/cap/variant.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
-#include "caors/meta/value/view_factory.h"
 #include "caors/registration.h"
 #include "caors/serialization/cap/codec.h"
 #include "fixture.h"
@@ -173,9 +173,16 @@ int main(int argc, char** argv) {
   auto associative = std::move(*bound_associative);
   auto key_iterator = set.begin();
   auto map_iterator = associative.begin();
-  auto pair = caors::meta::make_pair_view(object.get_type().find_property("pair").get_ref(object));
-  auto tuple =
-      caors::meta::make_tuple_view(object.get_type().find_property("tuple").get_ref(object));
+  auto pair = object.get_type()
+                  .find_property("pair")
+                  .get_ref(object)
+                  .capability<caors::meta::cap::tuple>()
+                  .value();
+  auto tuple = object.get_type()
+                   .find_property("tuple")
+                   .get_ref(object)
+                   .capability<caors::meta::cap::tuple>()
+                   .value();
   auto bound_variant = object.get_type()
                            .find_property("variant")
                            .get_ref(object)
@@ -212,12 +219,12 @@ int main(int argc, char** argv) {
   auto typed_proxy = std::move(*proxy_result);
   auto reflected_object = registry.find_type("caors.test.plugin.object");
   caors::tracking_resource object_resource{&caors::get_system_memory_resource()};
-  auto created_owner = reflected_object.create_owned(caors::meta::construction_source::factory, {},
-                                                     &object_resource);
-  auto factory_owned = reflected.create_owned(caors::meta::construction_source::factory);
+  auto created_owner =
+      reflected_object.create(caors::meta::construction_source::factory, {}, &object_resource);
+  auto factory_owned = reflected.create(caors::meta::construction_source::factory);
   int constructor_input = 88;
   std::array<caors::argument, 1> constructor_arguments{caors::arg(constructor_input)};
-  auto constructor_owned = reflected.create_owned(
+  auto constructor_owned = reflected.create(
       caors::meta::construction_source::constructor,
       std::span<const caors::argument>{constructor_arguments.data(), constructor_arguments.size()});
   const int* constructed_value = reflected_property.get_ref(constructor_owned.ref()).try_get<int>();
@@ -233,10 +240,9 @@ int main(int argc, char** argv) {
       reflected_capability->value != 73 || !owned || !object ||
       !object.get_type().find_property("value") || !sequence || sequence.size() != 3 ||
       !factory_owned || !set || set.size() != 2 || !associative || associative.size() != 1 ||
-      !(*key_iterator) || !(*map_iterator).first || !pair ||
-      pair.first_ref().try_get<int>() == nullptr || *pair.first_ref().try_get<int>() != 7 ||
-      !tuple || tuple.size() != 2 || tuple.element_ref(1).try_get<int>() == nullptr ||
-      *tuple.element_ref(1).try_get<int>() != 80 || !variant ||
+      !(*key_iterator) || !(*map_iterator).first || !pair || pair.at(0).try_get<int>() == nullptr ||
+      *pair.at(0).try_get<int>() != 7 || !tuple || tuple.size() != 2 ||
+      tuple.at(1).try_get<int>() == nullptr || *tuple.at(1).try_get<int>() != 80 || !variant ||
       variant.index() != std::optional<std::size_t>{0} ||
       variant_value.try_borrow_const().try_get<int>() == nullptr ||
       *variant_value.try_borrow_const().try_get<int>() != 9 || !optional->has_value() ||
@@ -253,9 +259,8 @@ int main(int argc, char** argv) {
     return fail("插件反射类型、方法或能力没有发布");
   }
   observation.destructions.store(0);
-  auto invocation = std::async(std::launch::async, [reflected_method, object] {
-    return reflected_method.invoke_result_of(object);
-  });
+  auto invocation = std::async(
+      std::launch::async, [reflected_method, object] { return reflected_method.invoke(object); });
   const auto enter_deadline = std::chrono::steady_clock::now() + std::chrono::seconds{2};
   while (!observation.entered.load(std::memory_order_acquire) &&
          std::chrono::steady_clock::now() < enter_deadline) {
@@ -269,8 +274,8 @@ int main(int argc, char** argv) {
   if (registry.detach_layer(*first->layer) || first->layer->in_flight_calls() == 0 ||
       registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
       reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
-      object || reflected.create_owned(caors::meta::construction_source::factory) ||
-      factory_owned || constructor_owned || codec || codec.can_write() || *codec_view ||
+      object || reflected.create(caors::meta::construction_source::factory) || factory_owned ||
+      constructor_owned || codec || codec.can_write() || *codec_view ||
       codec_view->write(detached_output.events()) != caors::serialization::errc::unsupported ||
       reflected_object || created_owner || enum_value || record_metadata() ||
       reflected_property.metadata().find<caors::serialization::field>() ||

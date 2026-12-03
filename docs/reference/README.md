@@ -20,7 +20,7 @@
 
 - [Meta](meta.md)：类型身份、registry、metadata 和 capability。
 - [Meta 属性与方法](meta-properties-and-methods.md)：字段、属性、全局/成员调用和重载。
-- [Meta 值与运行期视图](meta-values.md)：value、any、owned_value、any_ref、argument、view 和 variant DOM。
+- [Meta 值与运行期视图](meta-values.md)：any、any_ref、value_ref、argument 和能力视图。
 - [对象系统](objects.md)：对象身份、指针、handle、引用计数和宿主所有权。
 - [序列化](serialization.md)：schema、codec、JSON/MessagePack、配置与 resolver。
 

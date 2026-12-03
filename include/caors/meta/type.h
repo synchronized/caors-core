@@ -34,7 +34,6 @@ class property;
 class method;
 class method_set;
 class native_construction;
-class owned_value;
 enum class construction_source;
 
 [[nodiscard]] CAORS_API registry& get_registry() noexcept;
@@ -124,9 +123,8 @@ public:
   [[nodiscard]] any create(std::span<const argument> arguments,
                            memory::memory_resource* result_resource = nullptr) const;
   /** @brief 从指定来源选择唯一匹配的原生签名。失败返回空句柄，成功后可转移所有权及销毁回调。 */
-  [[nodiscard]] owned_value create_owned(construction_source source,
-                                         std::span<const argument> arguments = {},
-                                         memory::memory_resource* result_resource = nullptr) const;
+  [[nodiscard]] any create(construction_source source, std::span<const argument> arguments = {},
+                           memory::memory_resource* result_resource = nullptr) const;
   /** @brief 使用类型默认值构造能力创建运行期值，只使用原生默认构造。 */
   [[nodiscard]] any create_value(memory::memory_resource* result_resource = nullptr) const;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */

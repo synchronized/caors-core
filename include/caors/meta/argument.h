@@ -35,59 +35,10 @@ struct argument_match_options {
   memory::memory_resource* scratch_resource = nullptr;
 };
 
-/**
- * @brief 反射方法调用参数。
- *
- * `argument` 用来表达方法调用参数的 value category。普通 `any_ref` 只能表示左值引用；
- * `argument` 在此基础上增加拥有值的右值参数，用于匹配和调用 `T&&` 参数。
- */
+/** @brief 借用一次原生调用的实参。源对象须存活至调用结束。 */
 class argument final {
 public:
   argument() noexcept = default;
-  argument(const argument& other) : ref_(other.ref_), owned_(other.owned_), rvalue_(other.rvalue_) {
-    if (rvalue_) {
-      ref_ = owned_.ref();
-    }
-  }
-
-  argument(argument&& other) noexcept
-      : ref_(other.ref_), owned_(std::move(other.owned_)), rvalue_(other.rvalue_),
-        consumed_(other.consumed_) {
-    if (rvalue_) {
-      ref_ = owned_.ref();
-    }
-  }
-
-  argument& operator=(const argument& other) {
-    if (this == &other) {
-      return *this;
-    }
-
-    ref_ = other.ref_;
-    owned_ = other.owned_;
-    rvalue_ = other.rvalue_;
-    consumed_ = other.consumed_;
-    if (rvalue_) {
-      ref_ = owned_.ref();
-    }
-    return *this;
-  }
-
-  argument& operator=(argument&& other) noexcept {
-    if (this == &other) {
-      return *this;
-    }
-
-    ref_ = other.ref_;
-    owned_ = std::move(other.owned_);
-    rvalue_ = other.rvalue_;
-    consumed_ = other.consumed_;
-    if (rvalue_) {
-      ref_ = owned_.ref();
-    }
-    return *this;
-  }
-
   /** @brief 从已有运行期引用创建左值参数。 */
   [[nodiscard]] static argument from(any_ref value) noexcept {
     argument result{};
@@ -101,6 +52,12 @@ public:
 
   [[nodiscard]] static argument ref(const_any_ref value) noexcept { return from(value); }
   [[nodiscard]] static argument ref(any_ref value) noexcept { return from(value); }
+
+  static argument ref(any& value) noexcept { return from(value.borrow()); }
+  static argument ref(const any& value) noexcept { return from(value.borrow()); }
+  static argument ref(const any&&) = delete;
+  static argument cref(const any& value) noexcept { return from(value.borrow()); }
+  static argument cref(const any&&) = delete;
 
   /** @brief 从可写 C++ 对象创建左值参数。 */
   template <typename T> [[nodiscard]] static argument ref(T& value) {
@@ -116,26 +73,20 @@ public:
   [[nodiscard]] static argument cref(any_ref value) noexcept { return from(value.as_const()); }
   template <typename T> static argument cref(const T&&) = delete;
 
-  /**
-   * @brief 从拥有值创建右值参数。
-   *
-   * 返回的参数拥有 `value`，调用 `T&&` 或按值参数时允许从内部对象 move。调用方不应复用同一个
-   * 右值参数执行多次可能消费参数的调用。
-   */
-  [[nodiscard]] static argument move(any value) noexcept {
-    argument result{};
-    result.owned_ = std::move(value);
-    result.ref_ = result.owned_.ref();
+  /** @brief 借用可移动的左值，允许原生调用从该对象移动。 */
+  [[nodiscard]] static argument move(any_ref value) noexcept {
+    if (!value.writable())
+      return {};
+    auto result = from(value);
     result.rvalue_ = true;
     return result;
   }
 
-  [[nodiscard]] bool valid() const noexcept { return ref_.valid() && !consumed_; }
+  [[nodiscard]] bool valid() const noexcept { return ref_.valid(); }
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
   [[nodiscard]] meta::type get_type() const noexcept { return ref_.get_type(); }
   [[nodiscard]] bool writable() const noexcept { return ref_.writable(); }
   [[nodiscard]] bool rvalue() const noexcept { return rvalue_; }
-  [[nodiscard]] bool consumed() const noexcept { return consumed_; }
 
   template <typename T> [[nodiscard]] bool matches_type() const noexcept {
     return valid() && ref_.template matches_type<T>();
@@ -151,13 +102,10 @@ public:
     return valid() ? ref_.template try_get_mutable<T>() : nullptr;
   }
 
-  void consume() const noexcept { consumed_ = true; }
 
 private:
   any_ref ref_{};
-  mutable any owned_{};
   bool rvalue_ = false;
-  mutable bool consumed_ = false;
 };
 
 /**
@@ -168,7 +116,7 @@ private:
  */
 struct argument_conversion_ops {
   using can_convert_fn = bool (*)(meta::type target) noexcept;
-  using convert_fn = argument (*)(const argument& source, meta::type target);
+  using convert_fn = any (*)(const argument& source, meta::type target);
 
   can_convert_fn can_convert = nullptr;
   convert_fn convert = nullptr;
@@ -189,6 +137,10 @@ struct named_argument {
 [[nodiscard]] inline argument arg(any_ref value) noexcept { return argument::from(value); }
 [[nodiscard]] inline argument arg(const_any_ref value) noexcept { return argument::from(value); }
 
+[[nodiscard]] inline argument arg(any& value) noexcept { return arg(value.borrow()); }
+[[nodiscard]] inline argument arg(const any& value) noexcept { return arg(value.borrow()); }
+argument arg(const any&&) = delete;
+
 /** @brief 从可写 C++ 对象创建左值参数。 */
 template <typename T> [[nodiscard]] argument arg(T& value) { return argument::ref(value); }
 
@@ -196,15 +148,15 @@ template <typename T> [[nodiscard]] argument arg(T& value) { return argument::re
 template <typename T> [[nodiscard]] argument carg(const T& value) { return argument::cref(value); }
 template <typename T> argument carg(const T&&) = delete;
 
-/** @brief 从拥有值创建右值参数。 */
-[[nodiscard]] inline argument move_arg(any value) noexcept {
-  return argument::move(std::move(value));
+/** @brief 借用拥有者内的对象作为右值实参。 */
+[[nodiscard]] inline argument move_arg(any& value) noexcept {
+  return argument::move(value.borrow());
 }
-
-/** @brief 从 C++ 值创建拥有值右值参数。当前 `any` 要求值可复制。 */
-template <typename T> [[nodiscard]] argument move_arg(T&& value) {
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  return argument::move(any::from(static_cast<const value_type&>(value)));
+/** @brief 借用原生可写左值作为右值实参。 */
+template <typename T>
+  requires(!std::is_const_v<T>)
+[[nodiscard]] argument move_arg(T& value) {
+  return argument::move(any_ref::from(value));
 }
 
 /** @brief 从已有运行期引用创建命名左值参数。 */
@@ -227,16 +179,11 @@ template <typename T> [[nodiscard]] named_argument cnarg(std::string_view name, 
 }
 template <typename T> named_argument cnarg(std::string_view, const T&&) = delete;
 
-/** @brief 从拥有值创建命名右值参数。 */
-[[nodiscard]] inline named_argument move_narg(std::string_view name, any value) noexcept {
-  return named_argument{string_name{name}, argument::move(std::move(value))};
-}
-
-/** @brief 从 C++ 值创建命名拥有值右值参数。当前 `any` 要求值可复制。 */
-template <typename T> [[nodiscard]] named_argument move_narg(std::string_view name, T&& value) {
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  return named_argument{string_name{name},
-                        argument::move(any::from(static_cast<const value_type&>(value)))};
+/** @brief 借用原生对象或 Any 的内容作为命名右值实参。 */
+template <typename T>
+  requires(!std::is_const_v<T>)
+[[nodiscard]] named_argument move_narg(std::string_view name, T& value) {
+  return {string_name{name}, move_arg(value)};
 }
 
 } // namespace caors::meta

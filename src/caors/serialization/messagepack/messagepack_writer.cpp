@@ -8,7 +8,6 @@
 
 #include "caors/base/string_name.h"
 #include "caors/memory/stack.h"
-#include "../io/field_name.h"
 #include "messagepack_output.h"
 #include "../plan/plan_set_data.h"
 
@@ -309,7 +308,7 @@ error messagepack::field_writer::begin_object() {
 }
 
 error messagepack::field_writer::begin_field(const field_schema& field) {
-  const auto name = detail::serialized_field_name(field);
+  const auto name = field.field_name;
   return named_field(name.view());
 }
 
@@ -530,24 +529,25 @@ void messagepack::field_writer::reset() { implementation_->reset(); }
 
 result<byte_buffer, plan_error> messagepack::encode(const plan& compiled, meta::const_any_ref root,
                                                     execution_options options) {
+  const detail::diagnostic_context context{compiled.root_type(), plan_phase::encode};
   auto bytes = make_byte_buffer(options.result_resource);
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
     auto v = compiled.capture(root, options);
     if (!v)
-      return unexpected{std::move(v).error()};
+      return context.fail(std::move(v).error());
     auto packed = messagepack::encode(format.schema, *v, detail::format_limits(options));
     if (!packed)
-      return unexpected{plan_error{packed.error()}};
+      return context.fail(plan_error{packed.error()});
     bytes.append(packed->view());
     return bytes;
   }
   messagepack::writer output{bytes, options.scratch_resource};
   auto status = compiled.write(output, root, options);
   if (!status)
-    return unexpected{std::move(status).error()};
+    return context.fail(std::move(status).error());
   if (bytes.size() > options.max_bytes)
-    return unexpected{plan_error{std::make_error_code(std::errc::value_too_large)}};
+    return context.fail(plan_error{std::make_error_code(std::errc::value_too_large)});
   return bytes;
 }
 

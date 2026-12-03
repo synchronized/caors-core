@@ -322,7 +322,7 @@ TEST_CASE("meta registry detach 后旧 view 查询和调用边界稳定") {
   overlay_detach_boundary_type object{7};
   const auto instance = caors::meta::make_any_ref(stale_type, object);
   REQUIRE(stale_property.try_get<int>(instance) == 7);
-  REQUIRE(stale_method.invoke_result_of(instance));
+  REQUIRE(stale_method.invoke(instance));
 
   REQUIRE_FALSE(registry.detach_layer(*layer));
   CHECK_FALSE(layer->active());
@@ -352,8 +352,8 @@ TEST_CASE("meta registry detach 后旧 view 查询和调用边界稳定") {
   CHECK(stale_method_set.overload_count() == 0);
   CHECK_FALSE(stale_method_set.single());
   CHECK_FALSE(stale_method_set.resolve());
-  CHECK_FALSE(stale_method_set.invoke_result_of(instance));
-  CHECK(stale_method_set.invoke_result_of(instance).failure_reason() ==
+  CHECK_FALSE(stale_method_set.invoke(instance));
+  CHECK(stale_method_set.invoke(instance).failure_reason() ==
         caors::meta::invoke_failure_reason::invalid_method);
 
   CHECK_FALSE(stale_method);
@@ -361,8 +361,8 @@ TEST_CASE("meta registry detach 后旧 view 查询和调用边界稳定") {
   CHECK_FALSE(stale_method.get_owner_type());
   CHECK_FALSE(stale_method.get_return_type());
   CHECK(stale_method.parameter_count() == 0);
-  CHECK_FALSE(stale_method.invoke_result_of(instance));
-  CHECK(stale_method.invoke_result_of(instance).failure_reason() ==
+  CHECK_FALSE(stale_method.invoke(instance));
+  CHECK(stale_method.invoke(instance).failure_reason() ==
         caors::meta::invoke_failure_reason::invalid_method);
   CHECK(layer->in_flight_calls() == 0);
 }
@@ -386,7 +386,7 @@ TEST_CASE("meta registry detach 后旧 any 拒绝复制但仍安全析构") {
 
   REQUIRE_FALSE(registry.detach_layer(*layer));
   CHECK_FALSE(stale);
-  CHECK_FALSE(caors::meta::any{stale});
+  CHECK_FALSE(stale.clone());
   stale.reset();
   CHECK(destructions == 1);
 }

@@ -4,7 +4,6 @@
 #include "caors/meta/cap/tuple.h"
 #include "caors/meta/cap/tuple/model.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/meta/value/view_factory.h"
 
 #include <array>
 #include <catch2/catch_all.hpp>
@@ -22,10 +21,6 @@ TEST_CASE("空 tuple 可绑定且所有位置均越界", "[meta][tuple]") {
   auto view = facade.bind(host).value();
   CHECK(view.size() == 0);
   CHECK_FALSE(view.at(0));
-  auto legacy = meta::make_tuple_view(host);
-  REQUIRE(legacy);
-  CHECK_FALSE(legacy.get_element_type(0));
-  CHECK_FALSE(legacy.element_ref(0));
 }
 
 TEST_CASE("异质 tuple 与二元组按位置约束写入", "[meta][tuple]") {
@@ -49,20 +44,12 @@ TEST_CASE("异质 tuple 与二元组按位置约束写入", "[meta][tuple]") {
     CHECK_FALSE(view.as_const().at(1).writable());
     auto read_only = meta::any_ref::from_const(value);
     static_assert(!requires { facade.template bind<meta::cap::access::read_write>(read_only); });
-    auto legacy = meta::make_tuple_view(read_only);
-    CHECK_FALSE(legacy.element_ref(1).writable());
+    CHECK_FALSE(facade.bind(read_only).value().at(1).writable());
   };
   std::tuple<const int, double> tuple{3, 1.5};
   check(tuple);
   std::pair<const int, double> pair{7, 2.5};
   check(pair);
-  auto legacy_pair = meta::make_pair_view(meta::any_ref::from(pair));
-  REQUIRE(legacy_pair);
-  CHECK_FALSE(legacy_pair.set_first(meta::any::from(1)));
-  CHECK(legacy_pair.set_second(meta::any::from(8.0)));
-  CHECK(pair.second == 8.0);
-  CHECK_FALSE(meta::make_pair_view(meta::any_ref::from(tuple)));
-
   const int first = 3;
   double second = 1.5;
   auto tied = std::tie(first, second);
@@ -73,7 +60,7 @@ TEST_CASE("异质 tuple 与二元组按位置约束写入", "[meta][tuple]") {
   CHECK_FALSE(meta::resolve<decltype(array)>().capability<meta::cap::tuple>());
 }
 
-TEST_CASE("两个旧视图使用宿主注册代选择的位置绑定", "[meta][tuple]") {
+TEST_CASE("位置视图使用宿主注册代选择的绑定", "[meta][tuple]") {
   namespace meta = caors::meta;
   namespace cap = meta::cap;
   using pair = std::pair<int, double>;
@@ -97,11 +84,8 @@ TEST_CASE("两个旧视图使用宿主注册代选择的位置绑定", "[meta][t
   CHECK(facade.element_type(0).same_context_type(registry.resolve<double>()));
   auto first = facade.bind(host).value().at(0);
   CHECK(first.data() == &source.second);
-  CHECK(meta::make_tuple_view(host).element_ref(0).data() == first.data());
-  auto legacy_pair = meta::make_pair_view(host);
-  CHECK(legacy_pair.first_ref().data() == first.data());
-  CHECK(legacy_pair.second_ref().data() == &source.first);
+  CHECK(facade.bind(host).value().at(1).data() == &source.first);
   const auto intrinsic = meta::any_ref::from(source);
   CHECK_FALSE(facade.bind(intrinsic));
-  CHECK(meta::make_pair_view(intrinsic).first_ref().data() == &source.first);
+  CHECK(intrinsic.capability<cap::tuple>().value().at(0).data() == &source.first);
 }

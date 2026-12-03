@@ -400,7 +400,7 @@ TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[seriali
   namespace ser = caors::serialization;
   ser::byte_buffer output;
   ser::messagepack::field_writer writer{output};
-  const ser::field_schema field{ser::make_field("f")};
+  const ser::field_schema field{caors::string_name{"f"}};
   for (std::size_t count : {15U, 16U, 65535U, 65536U}) {
     writer.reset();
     REQUIRE_FALSE(writer.begin_array(1));

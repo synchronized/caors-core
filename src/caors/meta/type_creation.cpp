@@ -10,8 +10,8 @@
 
 namespace caors::meta {
 
-owned_value type::create_owned(construction_source source, std::span<const argument> args,
-                               memory::memory_resource* resource) const {
+any type::create(construction_source source, std::span<const argument> args,
+                 memory::memory_resource* resource) const {
   const detail::layer_call_guard guard{*this};
   if (!guard || !valid())
     return {};
@@ -30,7 +30,7 @@ owned_value type::create_owned(construction_source source, std::span<const argum
       return {};
     selected = &signature;
   }
-  return selected ? selected->invoke_owned(*this, args, resource) : owned_value{};
+  return selected ? selected->invoke_borrowed(*this, args, resource) : any{};
 }
 
 std::size_t type::size() const noexcept {
@@ -69,16 +69,21 @@ any type::create(memory::memory_resource* result_resource) const {
 
 any type::create(std::span<const meta::argument> arguments,
                  memory::memory_resource* result_resource) const {
-  if (!valid()) {
+  const detail::layer_call_guard guard{*this};
+  if (!guard || !valid()) {
     return {};
   }
 
-  if (arguments.empty()) {
-    if (auto value = create_owned(construction_source::factory, {}, result_resource))
-      return std::move(value).into_any();
+  bool has_constructor = false;
+  for (const auto& signature : constructions()) {
+    if (signature.parameters().size() != arguments.size())
+      continue;
+    if (arguments.empty() && signature.source() == construction_source::factory)
+      return create(construction_source::factory, {}, result_resource);
+    has_constructor |= signature.source() == construction_source::constructor;
   }
-  if (auto value = create_owned(construction_source::constructor, arguments, result_resource))
-    return std::move(value).into_any();
+  if (has_constructor)
+    return create(construction_source::constructor, arguments, result_resource);
   return arguments.empty() ? create_value(result_resource) : any{};
 }
 

@@ -63,7 +63,7 @@ template <typename A> decltype(auto) constructor_argument(any& candidate) {
     return std::move(*candidate.try_get_mutable<U>());
 }
 
-// 旧调用接口可借用左值。先匹配整个参数列表，再从独占右值中取走对象。
+// 先匹配整个参数列表，只有原生构造开始后才允许移动实参。
 template <typename A> bool construction_matches(const argument& arg) noexcept {
   using U = std::remove_cvref_t<A>;
   if (!arg.matches_type<U>())
@@ -72,7 +72,7 @@ template <typename A> bool construction_matches(const argument& arg) noexcept {
                 (!std::is_reference_v<A> && !std::is_copy_constructible_v<U>))
     return arg.rvalue() && arg.writable();
   else if constexpr (std::is_lvalue_reference_v<A> && !std::is_const_v<std::remove_reference_t<A>>)
-    return arg.writable();
+    return arg.writable() && !arg.rvalue();
   else
     return true;
 }
@@ -86,12 +86,12 @@ template <typename A> decltype(auto) constructor_argument(const argument& arg) {
     return *arg.try_get<U>();
   } else if constexpr (std::is_rvalue_reference_v<A> || !std::is_copy_constructible_v<U>) {
     auto* value = arg.try_get_mutable<U>();
-    arg.consume();
+
     return std::move(*value);
   } else {
     if (arg.rvalue()) {
       auto* value = arg.try_get_mutable<U>();
-      arg.consume();
+
       return U(std::move(*value));
     }
     return U(*arg.try_get<U>());
@@ -132,7 +132,7 @@ public:
       auto owned = call_resource_factory(target, resource);
       if (!owned)
         return unexpected{error{registration_errc::invalid_argument}};
-      return std::move(owned).into_any();
+      return owned;
     }
     return invoke_(std::move(target), arguments, resource);
   }
@@ -142,17 +142,17 @@ private:
   friend class type;
   template <typename T> friend class caors::registration::type_builder;
 
-  [[nodiscard]] owned_value call_resource_factory(type target, memory_resource* resource) const {
+  [[nodiscard]] any call_resource_factory(type target, memory_resource* resource) const {
     return detail::constructor_access::adopt(target, resource_factory_(resource), resource,
                                              destroy_);
   }
 
-  [[nodiscard]] owned_value invoke_owned(type target, std::span<const argument> args,
-                                         memory_resource* resource) const {
+  [[nodiscard]] any invoke_borrowed(type target, std::span<const argument> args,
+                                    memory_resource* resource) const {
     if (resource_factory_)
       return call_resource_factory(target, resource);
     auto candidate = invoke_borrowed_(target, args, resource);
-    return candidate ? detail::constructor_access::take_owned(*candidate) : owned_value{};
+    return candidate ? std::move(*candidate) : any{};
   }
 
   template <typename T>

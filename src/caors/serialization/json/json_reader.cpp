@@ -4,7 +4,6 @@
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/field_reader.h"
 
-#include "../io/field_name.h"
 #include "json_number.h"
 
 #include <algorithm>
@@ -21,7 +20,7 @@ using detail::invalid_json;
 
 [[nodiscard]] bool member_name_matches_field(std::string_view name,
                                              const field_schema& field) noexcept {
-  const string_name current = detail::serialized_field_name(field);
+  const string_name current = field.field_name;
   return !current.empty() && name == current;
 }
 

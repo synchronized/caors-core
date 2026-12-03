@@ -237,7 +237,8 @@ TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][
       std::span<const caors::argument>{lvalue_arguments.data(), lvalue_arguments.size()}));
   CHECK(input == 17);
 
-  std::array<caors::argument, 1> rvalue_arguments{caors::move_arg(21)};
+  auto movable = 21;
+  std::array<caors::argument, 1> rvalue_arguments{caors::move_arg(movable)};
   caors::any value = type.create(
       std::span<const caors::argument>{rvalue_arguments.data(), rvalue_arguments.size()});
   REQUIRE(value.valid());
@@ -296,11 +297,12 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
   std::array rejected{caors::arg(readonly)};
   CHECK_FALSE(type.create(rejected));
 
-  std::array moved{caors::move_arg(12.0F)};
+  auto movable = 12.0F;
+  std::array moved{caors::move_arg(movable)};
   auto second = type.create(moved);
   REQUIRE(second.try_get<picked>());
   CHECK(second.try_get<picked>()->value == 12);
-  CHECK(moved.front().consumed());
+  CHECK(moved.front().try_get<float>() == &movable);
 }
 
 TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {
@@ -313,7 +315,8 @@ TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {
                     .constructor<const int&>()
                     .constructor<int&&>()
                     .commit());
-  std::array args{caors::move_arg(7)};
+  auto movable = 7;
+  std::array args{caors::move_arg(movable)};
   CHECK_FALSE(caors::meta::find<picked>(types).create(args));
-  CHECK_FALSE(args.front().consumed());
+  CHECK(movable == 7);
 }

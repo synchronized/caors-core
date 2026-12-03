@@ -8,11 +8,14 @@
 
 using namespace caors::tests::meta_value;
 
+static_assert(!std::is_copy_constructible_v<caors::any>);
+static_assert(!std::is_copy_assignable_v<caors::any>);
+
 TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
   require_value_test_meta();
 
   caors::any stored = caors::any::from(7);
-  caors::any copied = stored;
+  caors::any copied = stored.clone();
 
   REQUIRE(stored.try_set(8));
   REQUIRE(copied.try_get<int>() != nullptr);
@@ -146,7 +149,7 @@ TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
   CHECK(tracked_large_trivial::allocation_count == 1);
 
   {
-    caors::any copied = stored;
+    caors::any copied = stored.clone();
     REQUIRE(copied.try_get<tracked_large_trivial>() != nullptr);
     CHECK(copied.try_get<tracked_large_trivial>()->value == 64);
     CHECK(tracked_large_trivial::allocation_count == 2);
@@ -394,7 +397,7 @@ TEST_CASE("meta any - stores small trivial values inline", "[meta]") {
   CHECK(stored.try_get<tracked_small_trivial>()->value == 42);
   CHECK(tracked_small_trivial::allocation_count == 0);
 
-  caors::any copied = stored;
+  caors::any copied = stored.clone();
   REQUIRE(copied.try_get<tracked_small_trivial>() != nullptr);
   CHECK(copied.try_get<tracked_small_trivial>()->value == 42);
   CHECK(tracked_small_trivial::allocation_count == 0);

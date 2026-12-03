@@ -8,8 +8,7 @@
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/any_storage.h"
 #include "caors/meta/value/any_value.h"
-#include "caors/meta/value/value.h"
+
 #include "caors/meta/value/value_path.h"
-#include "caors/meta/value/view_factory.h"
 
 #endif

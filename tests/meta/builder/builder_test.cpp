@@ -153,9 +153,9 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
 
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(delta)};
-  const caors::meta::invoke_result result = add_health.invoke_result_of(
-      caors::meta::make_any_ref(actor),
-      std::span<const caors::argument>{arguments.data(), arguments.size()});
+  const caors::meta::invoke_result result =
+      add_health.invoke(caors::meta::make_any_ref(actor),
+                        std::span<const caors::argument>{arguments.data(), arguments.size()});
   REQUIRE(result.has_value());
   REQUIRE(result.try_get<int>() != nullptr);
   CHECK(*result.try_get<int>() == 25);
@@ -368,11 +368,11 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
     CHECK_FALSE(setter.metadata().find<meta::registration::method_parameter_name_entry>());
     method_sample sample;
     const auto host = meta::make_any_ref(type, sample);
-    const auto updated = setter.invoke_result_of(host, std::span<const meta::argument>{},
-                                                 {.allow_default_arguments = true});
+    const auto updated =
+        setter.invoke(host, std::span<const meta::argument>{}, {.allow_default_arguments = true});
     REQUIRE(updated.try_get<int>());
     CHECK(*updated.try_get<int>() == 5);
-    const auto current = getter.invoke_result_of(host);
+    const auto current = getter.invoke(host);
     REQUIRE(current.try_get<int>());
     CHECK(*current.try_get<int>() == 5);
     return;

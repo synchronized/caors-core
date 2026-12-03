@@ -24,6 +24,30 @@ class field_reader;
 
 namespace caors::serialization::detail {
 
+/** @brief 在边界补全诊断，保留更深节点已记录的原因、路径和类型。 */
+struct diagnostic_context {
+  meta::type native;
+  plan_phase phase;
+
+  unexpected<plan_error> fail(plan_error issue) const {
+    if (!issue.native_type) {
+      issue.native_type = native.id();
+      issue.type_guid = native.guid();
+    }
+    if (!issue.phase)
+      issue.phase = phase;
+    return unexpected{std::move(issue)};
+  }
+
+  unexpected<plan_error> fail(error cause) const { return fail(plan_error{cause}); }
+
+  template <typename T> result<T, plan_error> finish(result<T, plan_error> outcome) const {
+    if (!outcome)
+      return fail(std::move(outcome).error());
+    return outcome;
+  }
+};
+
 struct plan_field {
   base::string name;
   meta::property_binding binding;

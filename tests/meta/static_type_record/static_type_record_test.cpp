@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/intrinsic_traits.h"
-#include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/scalar.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
+#include "caors/meta/cap/tuple.h"
 #include "caors/meta/cap/variant.h"
 #include "caors/meta/cap/wrapper/std.h"
 #include "caors/meta/query.h"
-#include "caors/meta/value/view_factory.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -158,25 +158,34 @@ TEST_CASE("meta static type data - sequence set and associative capabilities des
 TEST_CASE("meta static type data - pair tuple and variant capabilities describe heterogeneous values",
           "[meta]") {
   std::pair<int, std::string> pair{3, "three"};
-  auto pair_view = caors::meta::make_pair_view(caors::meta::any_ref::from(pair));
+  auto pair_view = caors::meta::any_ref::from(pair)
+                       .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
+                       .value();
   REQUIRE(pair_view);
-  CHECK(pair_view.get_first_type().id() == type_id_of<int>());
-  CHECK(pair_view.get_second_type().id() == type_id_of<std::string>());
-  CHECK(pair_view.first_ref().data() == &pair.first);
-  CHECK(pair_view.second_ref().data() == &pair.second);
+  CHECK(pair_view.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        type_id_of<int>());
+  CHECK(pair_view.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        type_id_of<std::string>());
+  CHECK(pair_view.at(0).data() == &pair.first);
+  CHECK(pair_view.at(1).data() == &pair.second);
 
   std::tuple<int, std::string, double> tuple{1, "one", 1.5};
-  auto tuple_view = caors::meta::make_tuple_view(caors::meta::any_ref::from(tuple));
+  auto tuple_view = caors::meta::any_ref::from(tuple)
+                        .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
+                        .value();
   REQUIRE(tuple_view);
   REQUIRE(tuple_view.size() == 3);
-  REQUIRE(tuple_view.get_element_type(0));
-  REQUIRE(tuple_view.get_element_type(1));
-  REQUIRE(tuple_view.get_element_type(2));
-  CHECK(tuple_view.get_element_type(0)->id() == type_id_of<int>());
-  CHECK(tuple_view.get_element_type(1)->id() == type_id_of<std::string>());
-  CHECK(tuple_view.get_element_type(2)->id() == type_id_of<double>());
-  CHECK(tuple_view.element_ref(0).data() == &std::get<0>(tuple));
-  CHECK(tuple_view.element_ref(1).data() == &std::get<1>(tuple));
+  REQUIRE(tuple_view.get_type().capability<caors::meta::cap::tuple>().element_type(0));
+  REQUIRE(tuple_view.get_type().capability<caors::meta::cap::tuple>().element_type(1));
+  REQUIRE(tuple_view.get_type().capability<caors::meta::cap::tuple>().element_type(2));
+  CHECK(tuple_view.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        type_id_of<int>());
+  CHECK(tuple_view.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        type_id_of<std::string>());
+  CHECK(tuple_view.get_type().capability<caors::meta::cap::tuple>().element_type(2).id() ==
+        type_id_of<double>());
+  CHECK(tuple_view.at(0).data() == &std::get<0>(tuple));
+  CHECK(tuple_view.at(1).data() == &std::get<1>(tuple));
 
   using variant_type = std::variant<int, std::string>;
   auto facade = caors::meta::resolve<variant_type>().capability<caors::meta::cap::variant>();
