@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "detail/plan_set_data.h"
+#include "caors/serialization/error.h"
+#include "caors/serialization/reader.h"
+#include "write_value.h"
 
 namespace caors::serialization::detail {
 error write_logical_value(writer& out, const core::value& v) {

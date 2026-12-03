@@ -6,7 +6,7 @@
 
 #include "caors/core/containers.h"
 #include "caors/serialization/error.h"
-#include "utf8.h"
+#include "../detail/utf8.h"
 
 namespace caors::serialization::detail {
 

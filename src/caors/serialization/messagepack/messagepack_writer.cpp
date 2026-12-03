@@ -8,8 +8,9 @@
 #include "caors/base/string_name.h"
 #include "caors/memory/stack.h"
 #include "caors/serialization/value_messagepack.h"
-#include "detail/messagepack_output.h"
-#include "detail/plan_set_data.h"
+#include "../io/field_name.h"
+#include "messagepack_output.h"
+#include "../plan/plan_set_data.h"
 
 #include <bit>
 #include <cstddef>
@@ -310,7 +311,7 @@ error messagepack_field_writer::begin_object() {
 }
 
 error messagepack_field_writer::begin_field(const field_schema& field) {
-  const auto name = field.serialized_name.empty() ? field.field_name : field.serialized_name;
+  const auto name = detail::serialized_field_name(field);
   return named_field(name.view());
 }
 

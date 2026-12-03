@@ -5,7 +5,7 @@
 
 #include "caors/meta/error.h"
 #include "caors/meta/property_accessor.h"
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/metadata.h"
 #include "meta_property_test_support.h"
 
 using namespace test_meta;

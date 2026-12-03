@@ -5,8 +5,8 @@
 #include "caors/serialization/plan_io.h"
 
 #include "caors/serialization/value_messagepack.h"
-#include "detail/messagepack_cursor.h"
-#include "detail/plan_set_data.h"
+#include "messagepack_cursor.h"
+#include "../plan/plan_set_data.h"
 
 #include <optional>
 #include <variant>

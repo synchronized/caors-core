@@ -4,7 +4,8 @@
 #include "caors/serialization/json_reader.h"
 #include "caors/serialization/error.h"
 
-#include "detail/json_number.h"
+#include "../io/field_name.h"
+#include "json_number.h"
 
 #include <algorithm>
 #include <charconv>
@@ -18,13 +19,9 @@ namespace {
 
 using detail::invalid_json;
 
-[[nodiscard]] base::string_name serialized_field_name(const field_schema& field) noexcept {
-  return field.serialized_name.empty() ? field.field_name : field.serialized_name;
-}
-
 [[nodiscard]] bool member_name_matches_field(std::string_view name,
                                              const field_schema& field) noexcept {
-  const string_name current = serialized_field_name(field);
+  const string_name current = detail::serialized_field_name(field);
   return !current.empty() && name == current;
 }
 

@@ -3,7 +3,7 @@
 
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
-#include "detail/plan_set_data.h"
+#include "plan_set_data.h"
 
 #include <algorithm>
 

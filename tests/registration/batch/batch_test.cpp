@@ -3,7 +3,7 @@
 
 #include "caors/meta/error.h"
 #include "caors/registration.h"
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/metadata.h"
 
 #if defined(CAORS_OBJECT_FACTORY_H_) || defined(CAORS_OBJECT_REGISTRY_H_)
 #error "普通注册入口不能引入旧 Object 工厂或注册适配器"

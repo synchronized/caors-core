@@ -4,8 +4,8 @@
 #include "caors/serialization/value_messagepack.h"
 #include "caors/core/value/numeric.h"
 #include "caors/serialization/data_schema.h"
-#include "detail/messagepack_cursor.h"
-#include "detail/messagepack_output.h"
+#include "messagepack_cursor.h"
+#include "messagepack_output.h"
 #include <cmath>
 
 namespace caors::serialization {

@@ -9,7 +9,7 @@
 
 #include "caors/core/value/builder.h"
 #include "caors/core/value/numeric.h"
-#include "detail/plan_set_data.h"
+#include "plan_set_data.h"
 
 #include <algorithm>
 #include <cmath>

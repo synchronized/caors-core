@@ -4,7 +4,7 @@
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/messagepack.h"
-#include "detail/messagepack_cursor.h"
+#include "messagepack_cursor.h"
 
 namespace caors::serialization {
 namespace {

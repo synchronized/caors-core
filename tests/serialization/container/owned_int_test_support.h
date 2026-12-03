@@ -5,7 +5,7 @@
 
 #include "caors/meta/cap/representation/model.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/metadata.h"
 
 #include <memory>
 #include <optional>

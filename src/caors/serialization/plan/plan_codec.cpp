@@ -2,8 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/error.h"
-#include "detail/plan_set_data.h"
-#include "detail/utf8.h"
+#include "plan_set_data.h"
+#include "../detail/utf8.h"
 
 namespace caors::serialization::detail {
 namespace {

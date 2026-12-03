@@ -3,7 +3,7 @@
 
 #include "caors/registration.h"
 #include "caors/serialization/cap/codec.h"
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/metadata.h"
 #include "fixture.h"
 
 namespace {

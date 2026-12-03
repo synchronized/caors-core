@@ -2,10 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/error.h"
-#include "caors/serialization/operations.h"
-#include "detail/internal.h"
-#include "detail/json_string.h"
-#include "detail/utf8.h"
+#include "caors/serialization/json_writer.h"
+#include "../io/field_name.h"
+#include "json_string.h"
+#include "../detail/utf8.h"
 
 #include <array>
 #include <charconv>
@@ -411,17 +411,6 @@ error serialization::json_field_writer::write_newline_and_indent(std::size_t dep
   }
 
   return {};
-}
-
-value_result parse_json(std::string_view text) { return parse_json(text, json_options{}); }
-
-value_result parse_json(std::string_view text, json_options options) {
-  return parse_json(text, options, nullptr);
-}
-
-value_result parse_json(std::string_view text, json_options options,
-                        memory_resource* scratch_resource) {
-  return detail::parse_json_value(text, options, scratch_resource);
 }
 
 } // namespace caors::serialization

@@ -4,8 +4,8 @@
 #include "caors/serialization/value_json.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
-#include "detail/json_string.h"
-#include "detail/utf8.h"
+#include "json_string.h"
+#include "../detail/utf8.h"
 
 #include <algorithm>
 #include <array>

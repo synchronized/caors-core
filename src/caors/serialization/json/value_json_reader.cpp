@@ -4,7 +4,7 @@
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/value_json.h"
-#include "detail/json_cursor.h"
+#include "json_cursor.h"
 
 #include <algorithm>
 #include <array>

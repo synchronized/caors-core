@@ -3,7 +3,7 @@
 
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
-#include "internal.h"
+#include "caors/serialization/json.h"
 #include "json_number.h"
 
 #include <cstddef>
@@ -218,12 +218,20 @@ private:
 };
 
 } // namespace
+} // namespace caors::serialization::detail
 
-value_result parse_json_value(std::string_view text, json_options options,
-                              memory::memory_resource* scratch_resource) {
-  scratch_memory_scope scope{scratch_resource};
-  json_parser parser{text, options, scope.resource()};
+namespace caors::serialization {
+value_result parse_json(std::string_view text) { return parse_json(text, json_options{}); }
+
+value_result parse_json(std::string_view text, json_options options) {
+  return parse_json(text, options, nullptr);
+}
+
+value_result parse_json(std::string_view text, json_options options,
+                        memory_resource* scratch_resource) {
+  detail::scratch_memory_scope scope{scratch_resource};
+  detail::json_parser parser{text, options, scope.resource()};
   return parser.parse();
 }
 
-} // namespace caors::serialization::detail
+} // namespace caors::serialization

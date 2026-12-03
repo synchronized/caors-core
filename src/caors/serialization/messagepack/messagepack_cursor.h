@@ -5,7 +5,7 @@
 #include "caors/base/guid.h"
 #include "caors/base/result.h"
 #include "caors/serialization/error.h"
-#include "utf8.h"
+#include "../detail/utf8.h"
 #include <bit>
 #include <variant>
 

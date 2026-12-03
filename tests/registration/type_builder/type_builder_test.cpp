@@ -3,7 +3,7 @@
 
 #include "caors/config.h"
 #include "caors/meta/error.h"
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/metadata.h"
 #if CAORS_HAS_EXCEPTIONS
 #include "../../failing_resource.h"
 #endif

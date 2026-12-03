@@ -284,21 +284,25 @@ auto status = types.type<ticket>(ticket_id)
 
 序列化模块按职责拆分公共头文件：
 
-- `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。写出对象从 `writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
-- `caors/serialization/plan_set.h` 提供记录与字段元数据及冻结计划。
+- `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。兼容字段后端写出对象从 `field_writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `field_reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
+- `caors/serialization/metadata.h` 提供注册时填写的 `record`、`field`、`variant_schema`、`use_capability<C>` 和构造绑定。只登记这些注解的代码可以单独包含此头。
+- `caors/serialization/plan_set.h` 提供 `plan_set_builder`、`plan_set_ref` 与根 `plan`。它继续包含上述注册注解。
 - `caors/serialization/types.h` 提供共用的执行选项、计划错误和逻辑值解析结果类型。
 - `caors/serialization/writer.h` 提供事件接口 `writer` 和收集单个不可变值的 `value_writer`。普通 JSON 写出后端见 `caors/serialization/json_writer.h`。
 - `caors/serialization/reader.h` 提供 `reader`、借用的 `reader_node`、从不可变值读取的 `value_reader`，以及多态封装读取函数。
 - `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
 - `caors/serialization/logical_io.h` 聚合上述两个方向的接口。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
-- `caors/serialization/operations.h` 提供 普通 JSON 解析入口。
+- `caors/serialization/json.h` 声明 `parse_json`，`caors/serialization/messagepack.h` 声明 `parse_messagepack`。两者均可将普通格式输入解析为不可变值。
+- `caors/serialization/value_json.h` 和 `caors/serialization/value_messagepack.h` 提供自描述 Value 的编解码，以及使用显式契约读写普通格式的重载。
+- `caors/serialization/data_schema.h` 定义离线数据契约，`caors/serialization/record_migration.h` 定义记录版本和持久化路径的迁移。
+- `caors/serialization/operations.h` 聚合格式入口并导出根命名空间下的原生格式读写函数。
 - `caors/serialization/plan_io.h` 提供冻结计划的 JSON 与 MessagePack 原生读写入口。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
 - `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
 
-`src/caors/serialization/` 包含计划编译、采集与恢复、逻辑格式后端、契约与迁移实现。
+`src/caors/serialization/` 下，`plan/` 负责计划编译、采集与恢复，`io/` 放格式间共用的读写实现。`json/` 和 `messagepack/` 各自维护解析、写出及 Value 编解码，`schema/` 维护离线契约、契约文档和记录迁移。
 
 ### API 命名规则
 

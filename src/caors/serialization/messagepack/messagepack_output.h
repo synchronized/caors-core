@@ -4,7 +4,7 @@
 #pragma once
 #include "caors/core/byte_buffer.h"
 #include "caors/serialization/error.h"
-#include "utf8.h"
+#include "../detail/utf8.h"
 #include <limits>
 namespace caors::serialization::detail::mp {
 inline void append_byte(core::byte_buffer& output, std::uint8_t value) {

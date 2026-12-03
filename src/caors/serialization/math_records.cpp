@@ -6,7 +6,7 @@
 #include "caors/math.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/metadata.h"
 
 namespace caors::serialization {
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/metadata.h"
 #include "support/benchmark_support.h"
 
 #include "caors/registration.h"

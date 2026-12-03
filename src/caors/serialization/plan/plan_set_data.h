@@ -101,7 +101,6 @@ inline bool constructs_for_field(const plan_node& child, const meta::property_bi
                              (child.storage->ops.move_assign || child.storage->ops.assign));
 }
 
-error write_logical_value(writer& output, const core::value& value);
 
 result<core::value, plan_error> capture_codec(const cap::codec_facade&, const meta::any_ref&,
                                               std::size_t depth, execution_options&);

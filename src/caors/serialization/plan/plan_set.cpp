@@ -10,8 +10,9 @@
 #include "caors/meta/detail/type_access.h"
 #include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/error.h"
-#include "detail/plan_set_data.h"
-#include "detail/utf8.h"
+#include "plan_set_data.h"
+#include "../io/write_value.h"
+#include "../detail/utf8.h"
 
 #include <algorithm>
 #include <array>

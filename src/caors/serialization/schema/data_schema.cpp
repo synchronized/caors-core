@@ -4,7 +4,7 @@
 #include "caors/serialization/data_schema.h"
 
 #include "caors/serialization/error.h"
-#include "detail/utf8.h"
+#include "../detail/utf8.h"
 
 #include <algorithm>
 
