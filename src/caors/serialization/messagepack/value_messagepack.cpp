@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../detail/guided_decode.h"
 #include "caors/core/value/numeric.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/messagepack/value.h"
@@ -237,10 +238,10 @@ private:
 
 class decoder {
 public:
-  decoder(std::span<const std::byte> b, value_format_limits limits)
+  decoder(std::span<const std::byte> b, value_format_limits limits, detail::decode_path path = {})
       : input_(b, (std::max)(limits.max_string_bytes, signature.size()),
                (std::max<std::size_t>)(limits.max_container_items, 4)),
-        length_(b.size()), limits_(limits) {}
+        length_(b.size()), limits_(limits), path_(path) {}
   result<value, value_format_error> run(const data_schema* schema = nullptr) {
     if (limits_.max_depth > 256)
       return unexpected{value_format_error{errc::invalid_argument, 0}};
@@ -249,8 +250,11 @@ public:
     if (schema) {
       schema_ = schema->nodes();
       value out;
-      if (!guided(schema->root(), 1, out))
+      if (!guided(schema->root(), 1, out)) {
+        if (path_.segments)
+          std::ranges::reverse(*path_.segments);
         return unexpected{failure_};
+      }
       if (!input_.empty())
         return unexpected{value_format_error{errc::invalid_argument, length_ - input_.remaining()}};
       return out;
@@ -482,6 +486,8 @@ private:
     return true;
   }
   bool guided(std::size_t index, std::size_t depth, value& out) {
+    const auto start = length_ - input_.remaining();
+    failure_.offset = start;
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit);
     if (!limits_.max_nodes)
@@ -520,25 +526,32 @@ private:
           return fail(large());
         auto f = std::ranges::lower_bound(record->fields, name, {}, &schema_field::name);
         if (f == record->fields.end() || f->name != name) {
-          if (!limits_.ignore_unknown_fields)
-            return fail(errc::invalid_field);
-          if (!unknown.insert(name).second)
-            return fail(errc::duplicate_field);
+          if (!limits_.ignore_unknown_fields) {
+            fail(errc::invalid_field);
+            return path_.field(name);
+          }
+          if (!unknown.insert(name).second) {
+            fail(errc::duplicate_field);
+            return path_.field(name);
+          }
           if (!skip_plain(depth + 1))
-            return false;
+            return path_.field(name);
           continue;
         }
         auto& target = fields.emplace_back();
         target.name = name;
         if (!guided(f->child, depth + 1, target.content))
-          return false;
+          return path_.field(name);
       }
       if (!publish(value::record(record->type, fields), out))
         return false;
       for (const auto& f : record->fields)
         if (f.required && !std::ranges::binary_search(out.as_record()->fields, f.name, {},
-                                                      &core::record_field::name))
-          return fail(errc::not_found);
+                                                      &core::record_field::name)) {
+          failure_.offset = start;
+          fail(errc::not_found);
+          return path_.field(f.name);
+        }
       return true;
     }
     if (auto* seq = std::get_if<schema_sequence>(shape)) {
@@ -551,10 +564,10 @@ private:
         if (seq->mode == core::sequence_mode::identified) {
           mp::array_header pair;
           if (!take(pair) || pair.count != 2 || !take(e.identity))
-            return false;
+            return path_.index(i);
         }
         if (!guided(seq->element, depth + 1, e.content))
-          return false;
+          return path_.index(i);
       }
       return publish(value::sequence(seq->mode, values), out);
     }
@@ -565,8 +578,10 @@ private:
       base::vector<core::map_entry> entries;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = entries.emplace_back();
-        if (!guided(map->key, depth + 1, e.key) || !guided(map->mapped, depth + 1, e.content))
-          return false;
+        if (!guided(map->key, depth + 1, e.key))
+          return path_.entry(i, true);
+        if (!guided(map->mapped, depth + 1, e.content))
+          return path_.entry(i, false);
       }
       return publish(value::map(entries), out);
     }
@@ -590,8 +605,9 @@ private:
     if (branch == cases.end())
       return false;
     value content;
-    return guided(branch->child, depth + 1, content) &&
-           publish(value::tagged(tag, std::move(content)), out);
+    if (!guided(branch->child, depth + 1, content))
+      return path_.branch(tag);
+    return publish(value::tagged(tag, std::move(content)), out);
   }
   bool node(std::size_t depth, value& out) {
     failure_.offset = length_ - input_.remaining();
@@ -642,6 +658,7 @@ private:
   std::size_t length_;
   std::span<const schema_node> schema_;
   value_format_limits limits_;
+  detail::decode_path path_;
   value_format_error failure_{errc::invalid_argument, 0};
 };
 } // namespace
@@ -660,5 +677,11 @@ result<value, value_format_error> messagepack::decode(const data_schema& schema,
                                                       std::span<const std::byte> bytes,
                                                       value_format_limits limits) {
   return decoder{bytes, limits}.run(&schema);
+}
+result<core::value, value_format_error> detail::decode_document(const data_schema& schema,
+                                                                std::span<const std::byte> bytes,
+                                                                value_format_limits limits,
+                                                                decode_path path) {
+  return decoder{bytes, limits, path}.run(&schema);
 }
 } // namespace caors::serialization

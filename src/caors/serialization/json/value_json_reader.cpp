@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../detail/guided_decode.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -22,21 +23,28 @@ struct token {
 
 class decoder {
 public:
-  decoder(std::string_view input, value_format_limits limits)
-      : input_(input), cursor_(input, 0, input.size()), limits_(limits) {}
+  decoder(std::string_view input, value_format_limits limits, detail::decode_path path = {})
+      : input_(input), cursor_(input, 0, input.size()), limits_(limits), path_(path) {}
 
   result<core::value, value_format_error> decode(const data_schema* schema = nullptr) {
     if (limits_.max_depth > 256)
       return unexpected{value_format_error{errc::invalid_argument, 0}};
     if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
       return unexpected{value_format_error{too_large(), 0}};
-    if (!index_document())
+    base::vector<frame> stack;
+    if (!index_document(stack)) {
+      if (schema && path_.segments)
+        syntax_path(*schema, stack);
       return unexpected{error_};
+    }
     if (schema) {
       schema_ = schema->nodes();
       core::value out;
-      if (!guided(0, schema->root(), 1, out))
+      if (!guided(0, schema->root(), 1, out)) {
+        if (path_.segments)
+          std::ranges::reverse(*path_.segments);
         return unexpected{error_};
+      }
       return out;
     }
     envelope doc;
@@ -59,6 +67,8 @@ private:
   struct frame {
     std::size_t first;
     char close;
+    std::size_t child = 0; // 数组元素下标或已读字段名的 token 下标
+    bool reading_value = false;
   };
   using envelope = base::map<base::string, std::size_t, std::less<>>;
   static error too_large() { return std::make_error_code(std::errc::value_too_large); }
@@ -89,10 +99,12 @@ private:
     return add_token(start);
   }
 
-  bool key() {
+  bool key(frame& parent) {
+    parent.child = tokens_.size();
     if (!string_token())
       return false;
     cursor_.skip_space();
+    parent.reading_value = true;
     if (!cursor_.consume(':'))
       return fail_at(cursor_.position());
     cursor_.skip_space();
@@ -100,8 +112,7 @@ private:
   }
 
   // 一次扫描建立子树终点索引。即使 $kind 在载荷后，也不必反复扫描整个子树。
-  bool index_document() {
-    base::vector<frame> stack;
+  bool index_document(base::vector<frame>& stack) {
     cursor_.skip_space();
     for (;;) {
       const auto start = cursor_.position();
@@ -116,8 +127,8 @@ private:
         const char close = c == '{' ? '}' : ']';
         cursor_.skip_space();
         if (!cursor_.consume(close)) {
-          stack.push_back({first, close});
-          if (c == '{' && !key())
+          stack.push_back({first, close, 0, c == '['});
+          if (c == '{' && !key(stack.back()))
             return false;
           continue;
         }
@@ -138,7 +149,8 @@ private:
         cursor_.skip_space();
         if (stack.empty())
           return cursor_.eof() || fail_at(cursor_.position());
-        const auto parent = stack.back();
+        auto& parent = stack.back();
+        parent.reading_value = false;
         if (cursor_.consume(parent.close)) {
           tokens_[parent.first].next = tokens_.size();
           stack.pop_back();
@@ -147,8 +159,46 @@ private:
         if (!cursor_.consume(','))
           return fail_at(cursor_.position());
         cursor_.skip_space();
-        if (parent.close == '}' && !key())
-          return false;
+        if (parent.close == '}') {
+          if (!key(parent))
+            return false;
+        } else {
+          ++parent.child;
+          parent.reading_value = true;
+        }
+        break;
+      }
+    }
+  }
+
+  // 语法扫描先于契约解码。只报告已经识别出的逻辑位置，避免将格式包装字段当作业务字段。
+  void syntax_path(const data_schema& schema, const base::vector<frame>& stack) {
+    const auto nodes = schema.nodes();
+    auto index = schema.root();
+    for (const auto& parent : stack) {
+      if (!parent.reading_value)
+        break;
+      if (auto* opt = std::get_if<schema_optional>(&nodes[index]))
+        index = opt->element;
+      if (const auto* record = std::get_if<schema_record>(&nodes[index]);
+          record && parent.close == '}') {
+        const auto text = raw(parent.child);
+        detail::json_cursor cursor{text, 0, text.size()};
+        base::string name;
+        if (cursor.parse_string(name) || name.size() > limits_.max_string_bytes)
+          break;
+        path_.field(name);
+        const auto field = std::ranges::lower_bound(record->fields, name, {}, &schema_field::name);
+        if (field == record->fields.end() || field->name != name)
+          break;
+        index = field->child;
+      } else if (const auto* seq = std::get_if<schema_sequence>(&nodes[index]);
+                 seq && parent.close == ']') {
+        path_.index(parent.child);
+        if (seq->mode == core::sequence_mode::identified)
+          break;
+        index = seq->element;
+      } else {
         break;
       }
     }
@@ -540,25 +590,33 @@ private:
         return fail(k, too_large());
       auto it = std::ranges::lower_bound(schema.fields, name, {}, &schema_field::name);
       if (it == schema.fields.end() || it->name != name) {
-        if (!limits_.ignore_unknown_fields)
-          return fail(k, errc::invalid_field);
-        if (!unknown.insert(std::move(name)).second)
-          return fail(k, errc::duplicate_field);
+        if (!limits_.ignore_unknown_fields) {
+          fail(k, errc::invalid_field);
+          return path_.field(name);
+        }
+        auto [field, inserted] = unknown.insert(std::move(name));
+        if (!inserted) {
+          fail(k, errc::duplicate_field);
+          return path_.field(*field);
+        }
         if (!skip_plain(k + 1, depth + 1))
-          return false;
+          return path_.field(*field);
         continue;
       }
       auto& f = fields.emplace_back();
       f.name = std::move(name);
       if (!guided(k + 1, it->child, depth + 1, f.content))
-        return false;
+        return path_.field(f.name);
     }
     if (!publish(i, core::value::record(schema.type, fields), out))
       return false;
     const auto& actual = out.as_record()->fields;
     for (const auto& f : schema.fields)
-      if (f.required && !std::ranges::binary_search(actual, f.name, {}, &core::record_field::name))
-        return fail(i, errc::not_found);
+      if (f.required &&
+          !std::ranges::binary_search(actual, f.name, {}, &core::record_field::name)) {
+        fail(i, errc::not_found);
+        return path_.field(f.name);
+      }
     return true;
   }
 
@@ -576,11 +634,11 @@ private:
         envelope env;
         if (!members(k, env) || !shape(k, env, {"$id", "$value"}) ||
             !uuid(env.at("$id"), e.identity))
-          return false;
+          return path_.index(elements.size() - 1);
         v = env.at("$value");
       }
       if (!guided(v, schema.element, depth + 1, e.content))
-        return false;
+        return path_.index(elements.size() - 1);
     }
     if (schema.extent && elements.size() != *schema.extent)
       return fail(i, errc::invalid_type);
@@ -605,9 +663,10 @@ private:
       if (!object && (v >= tokens_[k].next || tokens_[v].next != tokens_[k].next))
         return fail(k);
       auto& e = entries.emplace_back();
-      if (!guided(key, schema.key, depth + 1, e.key) ||
-          !guided(v, schema.mapped, depth + 1, e.content))
-        return false;
+      if (!guided(key, schema.key, depth + 1, e.key))
+        return path_.entry(entries.size() - 1, true);
+      if (!guided(v, schema.mapped, depth + 1, e.content))
+        return path_.entry(entries.size() - 1, false);
       k = tokens_[v].next;
     }
     return publish(i, core::value::map(entries), out);
@@ -663,13 +722,15 @@ private:
     if (it == cases.end())
       return fail(i, errc::invalid_type);
     core::value child;
-    return guided(env.at("$value"), it->child, depth + 1, child) &&
-           publish(i, core::value::tagged(tag, std::move(child)), out);
+    if (!guided(env.at("$value"), it->child, depth + 1, child))
+      return path_.branch(tag);
+    return publish(i, core::value::tagged(tag, std::move(child)), out);
   }
   std::span<const schema_node> schema_;
   std::string_view input_;
   detail::json_cursor cursor_;
   value_format_limits limits_;
+  detail::decode_path path_;
   base::vector<token> tokens_;
   base::string scratch_;
   std::size_t nodes_ = 0;
@@ -684,5 +745,11 @@ result<core::value, value_format_error> json::decode(std::string_view text,
 result<core::value, value_format_error>
 json::decode(const data_schema& schema, std::string_view text, value_format_limits limits) {
   return decoder{text, limits}.decode(&schema);
+}
+result<core::value, value_format_error> detail::decode_document(const data_schema& schema,
+                                                                std::string_view text,
+                                                                value_format_limits limits,
+                                                                decode_path path) {
+  return decoder{text, limits, path}.decode(&schema);
 }
 } // namespace caors::serialization

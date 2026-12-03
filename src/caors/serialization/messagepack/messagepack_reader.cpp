@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../detail/guided_decode.h"
 #include "caors/serialization/detail/field_reader.h"
 
 #include "../plan/plan_set_data.h"
@@ -198,9 +199,11 @@ messagepack::open_reader(const plan& compiled, std::span<const std::byte> bytes,
     return unexpected{plan_error{errc::invalid_argument}};
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
-    auto v = messagepack::decode(format.schema, bytes, detail::format_limits(options));
+    detail::decode_segments path;
+    auto v = detail::decode_document(format.schema, bytes, detail::format_limits(options), {&path});
     if (!v)
-      return unexpected{plan_error{.cause = v.error().cause, .offset = v.error().offset}};
+      return unexpected{plan_error{
+          .cause = v.error().cause, .path = std::move(path), .offset = v.error().offset}};
     return detail::format_plan::document(std::move(*v));
   }
   config_input input{bytes, options};

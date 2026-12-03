@@ -173,6 +173,70 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   CHECK(missing.error().path == base::vector<base::string>{"count"});
   CHECK(target.n == 9);
 }
+TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[serialization][codec]") {
+  struct samples_codec : full_codec {
+    static data_schema schema() {
+      return data_schema::build(std::array<schema_node, 4>{
+                                    schema_record{{}, 0, {{"samples", 1, true}}},
+                                    schema_sequence{2}, schema_record{{}, 0, {{"count", 3, true}}},
+                                    core::value_kind::int64})
+          .value();
+    }
+  };
+  auto registry = registry_with_codec<samples_codec>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<sample>(plan_operation::restore_into));
+  auto plans = builder.build().value();
+  auto type = registry.resolve<sample>();
+  auto plan = plans.find(type).value();
+  sample target{37};
+  auto host = meta::make_any_ref(type, target);
+  std::string_view json_text;
+  std::size_t json_offset{}, packed_offset{};
+  const base::vector<base::string> path{"samples", "1", "count"};
+  // 第一项完整；第二项在不同的读取阶段失败。
+  constexpr std::string_view prefix = "\x81\xa7"
+                                      "samples"
+                                      "\x92\x81\xa5"
+                                      "count"
+                                      "\x04";
+  std::string wire{prefix};
+  SECTION("缺少第二项的必填字段，偏移指向该记录") {
+    json_text = R"({"samples":[{"count":4},{}]})";
+    json_offset = json_text.rfind('{');
+    packed_offset = wire.size();
+    wire += "\x80";
+  }
+  SECTION("嵌套字段的值类型错误") {
+    json_text = R"({"samples":[{"count":4},{"count":"bad"}]})";
+    json_offset = json_text.find(R"("bad")");
+    wire += "\x81\xa5"
+            "count";
+    packed_offset = wire.size();
+    wire += "\xa3"
+            "bad";
+  }
+  SECTION("嵌套字段的字符串 token 被截断") {
+    json_text = R"({"samples":[{"count":4},{"co\u0075nt":"b)";
+    json_offset = json_text.rfind('"');
+    wire += "\x81\xa5"
+            "count";
+    packed_offset = wire.size();
+    wire += "\xa3"
+            "b";
+  }
+  auto from_json = json::restore_into(plan, host, json_text);
+  REQUIRE_FALSE(from_json);
+  CHECK(from_json.error().path == path);
+  CHECK(from_json.error().offset == json_offset);
+  CHECK(target.n == 37);
+  auto from_msgpack = messagepack::restore_into(plan, host, std::as_bytes(std::span{wire}));
+  REQUIRE_FALSE(from_msgpack);
+  CHECK(from_msgpack.error().path == path);
+  CHECK(from_msgpack.error().offset == packed_offset);
+  CHECK(target.n == 37);
+}
+
 TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并往返自描述 JSON",
           "[serialization][codec]") {
   auto registry = registry_with_codec<full_codec>();

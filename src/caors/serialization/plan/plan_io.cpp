@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../detail/guided_decode.h"
 #include "caors/serialization/json.h"
 
 #include "caors/serialization/json/field_reader.h"
@@ -281,9 +282,11 @@ json::open_reader(const plan& compiled, std::string_view text, execution_options
     return failed(errc::invalid_argument);
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
-    auto v = json::decode(format.schema, text, detail::format_limits(options));
+    detail::decode_segments path;
+    auto v = detail::decode_document(format.schema, text, detail::format_limits(options), {&path});
     if (!v)
-      return unexpected{plan_error{.cause = v.error().cause, .offset = v.error().offset}};
+      return unexpected{plan_error{
+          .cause = v.error().cause, .path = std::move(path), .offset = v.error().offset}};
     return detail::format_plan::document(std::move(*v));
   }
   json::field_reader input{text,

@@ -385,7 +385,7 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 ### 定位恢复错误
 
-格式后端能定位输入错误时，原生恢复返回的 `plan_error.offset` 是从零起算的字节位置。例如 MessagePack 字段值截断时，直接读取路径可以同时报告字段路径与截断 token 的起始位置。直接从逻辑值恢复时，诊断使用 `path`，`offset` 为空。
+格式后端能定位输入错误时，原生恢复返回的 `plan_error.offset` 是从零起算的字节位置。JSON 和 MessagePack 按 Codec 契约读取时，`path` 同时给出已定位的字段和元素。例如第二项的 `count` 类型错误，会返回 `["samples", "1", "count"]` 和该值的起始偏移。缺少必填字段时，路径包含缺失字段名，偏移指向所属记录的开头。遇到 JSON 语法截断时，路径可定位到已识别的记录字段或位置序列元素；复杂格式包装尚未解析时，路径停在外层。直接从逻辑值恢复时，诊断使用 `path`，`offset` 为空。[格式入口诊断用例](../../tests/serialization/value/plan_codec_test.cpp)
 
 ### 恢复多态对象
 
