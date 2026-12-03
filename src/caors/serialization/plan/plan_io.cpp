@@ -283,7 +283,7 @@ json::open_reader(const plan& compiled, std::string_view text, execution_options
   if (!format.direct_io) {
     auto v = json::decode(format.schema, text, detail::format_limits(options));
     if (!v)
-      return failed(v.error().cause);
+      return unexpected{plan_error{.cause = v.error().cause, .offset = v.error().offset}};
     return detail::format_plan::document(std::move(*v));
   }
   json::field_reader input{text,

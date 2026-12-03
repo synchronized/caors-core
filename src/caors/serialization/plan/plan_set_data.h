@@ -51,6 +51,8 @@ struct plan_owned_candidate {
 
 struct plan_node {
   cap::codec_facade codec{};
+  base::vector<std::size_t> codec_children;
+  plan_operation codec_field_operations{};
   const meta::cap::owned_object_ops* owner = nullptr;
   base::vector<plan_owned_candidate> candidates;
   meta::cap::representation_facade representation;
@@ -101,9 +103,13 @@ inline bool constructs_for_field(const plan_node& child, const meta::property_bi
                              (child.storage->ops.move_assign || child.storage->ops.assign));
 }
 
-
-result<core::value, plan_error> capture_codec(const cap::codec_facade&, const meta::any_ref&,
-                                              std::size_t depth, execution_options&);
+struct plan_set_data;
+result<core::value, plan_error> capture_codec_child(const plan_set_data&, std::size_t index,
+                                                    const void* source, std::size_t depth,
+                                                    execution_options&);
+result<core::value, plan_error> capture_codec(const plan_set_data&, std::size_t index,
+                                              const meta::any_ref&, std::size_t depth,
+                                              execution_options&);
 result<void, plan_error> check_codec_input(reader_node, const execution_options&, std::size_t depth,
                                            std::size_t& remaining);
 
@@ -122,6 +128,14 @@ struct plan_set_data {
   base::vector<plan_node> nodes{};
   base::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
 };
+
+inline std::optional<std::size_t> codec_child(const plan_set_data& data, const plan_node& node,
+                                              type_id id) {
+  for (auto child : node.codec_children)
+    if (data.nodes[child].native.id() == id)
+      return child;
+  return {};
+}
 
 result<format_plan, schema_error> compile_format(const plan_set_data& data, std::size_t index);
 inline const format_plan& format_plan::for_root(const plan& root) {

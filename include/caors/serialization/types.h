@@ -9,6 +9,7 @@
 #include "caors/result.h"
 
 #include <cstddef>
+#include <optional>
 
 namespace caors::serialization {
 
@@ -18,6 +19,8 @@ struct plan_error {
   base::vector<base::string> path{};
   /** @brief 策略冲突或指定协议不可用时，列出相关策略名。 */
   base::vector<base::string> candidates{};
+  /** @brief 后端提供的输入字节偏移，从零起算。 */
+  std::optional<std::size_t> offset{};
 };
 
 /** @brief 原生执行选项。根深度为 1；指定的资源须活过依赖它的临时对象或结果。 */

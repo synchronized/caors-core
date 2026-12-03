@@ -64,6 +64,15 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
         (construct && !node.codec.can_construct()) ||
         (operation == plan_operation::restore_into && !node.codec.can_restore_into()))
       return failure(errc::unsupported);
+    if (!(static_cast<unsigned>(node.codec_field_operations) & bit))
+      return {};
+    for (auto child : node.codec_children) {
+      auto checked =
+          qualify(plans, child, seen, depth + 1,
+                  operation == plan_operation::capture ? operation : plan_operation::construct);
+      if (!checked)
+        return checked;
+    }
     return {};
   }
   if (node.representation) {
@@ -446,8 +455,56 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
   return {};
 }
 
+// 同一次恢复的兄弟 Codec 共用委托额度。已扣除的子树把自己的额度交给后代。
+struct read_execution : execution_options {
+  std::size_t& child_nodes;
+};
+
 result<meta::any, plan_error> construct_node(const plan_set_data& data, std::size_t index,
-                                             reader_node input, const execution_options& options);
+                                             reader_node input, const read_execution& options);
+
+class field_input final : public codec_read_context {
+public:
+  field_input(const plan_set_data& plans, const plan_node& node, reader_node input,
+              const read_execution& options)
+      : plans_(plans), node_(node), input_(input), options_(options) {}
+  std::optional<plan_error> issue;
+
+private:
+  result<meta::any> construct(std::string_view name, type_id id) override {
+    if (issue)
+      return unexpected{issue->cause};
+    auto value = construct_value(name, id);
+    if (value)
+      return std::move(*value);
+    issue = std::move(value).error();
+    issue->path.emplace(issue->path.begin(), name);
+    return unexpected{issue->cause};
+  }
+  result<meta::any, plan_error> construct_value(std::string_view name, type_id id) {
+    auto index = detail::codec_child(plans_, node_, id);
+    if (!index)
+      return failure(errc::unsupported);
+    auto field = input_.find(name);
+    if (!field)
+      return failure(errc::not_found);
+    auto child_options = static_cast<const execution_options&>(options_);
+    if (child_options.max_depth <= 1)
+      return failure(errc::recursion_limit);
+    --child_options.max_depth;
+    const auto before = options_.child_nodes;
+    auto checked = preflight(plans_, *index, *field, child_options, 1, options_.child_nodes, true);
+    if (!checked)
+      return unexpected{std::move(checked).error()};
+    child_options.max_nodes = before - options_.child_nodes;
+    auto descendants = child_options.max_nodes - 1;
+    return construct_node(plans_, *index, *field, {child_options, descendants});
+  }
+  const plan_set_data& plans_;
+  const plan_node& node_;
+  reader_node input_;
+  const read_execution& options_;
+};
 
 // 占位完成后才保存 Any 内部地址，确保小对象也能跨所有候选的构造稳定存活。
 struct native_candidates {
@@ -465,8 +522,7 @@ struct native_candidates {
 };
 
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
-               reader_node input, const execution_options& options,
-               bool after_constructor = false) {
+               reader_node input, const read_execution& options, bool after_constructor = false) {
   const auto& node = plans.nodes[index];
   if (!target.mutable_data())
     return failure(errc::invalid_field);
@@ -474,7 +530,11 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto view = node.codec.bind<meta::cap::access::read_write>(target);
     if (!view)
       return failure(view.error());
-    if (auto cause = view->restore_into(input))
+    field_input context{plans, node, input, options};
+    auto cause = view->restore_into(input, &context);
+    if (context.issue)
+      return unexpected{std::move(*context.issue)};
+    if (cause)
       return failure(cause);
     return {};
   }
@@ -643,7 +703,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   }
   std::size_t incoming = 0;
   const auto size = *input.size();
-  const std::size_t count = after_constructor ? node.remaining_fields.size() : node.fields.size();
+  const std::size_t count =
+      after_constructor ? node.remaining_fields.size() : node.fields.size();
   for (std::size_t i = 0; i < count; ++i) {
     const auto& field = node.fields[after_constructor ? node.remaining_fields[i] : i];
     while (incoming < size && *input.field_name(incoming) < field.name)
@@ -686,10 +747,13 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
 
 // 参数容器只借用暂存资源；子对象可能被移动进最终结果，必须使用结果资源。
 result<meta::any, plan_error> construct_node(const plan_set_data& data, std::size_t index,
-                                             reader_node input, const execution_options& options) {
+                                             reader_node input, const read_execution& options) {
   const auto& node = data.nodes[index];
   if (node.codec) {
-    auto value = node.codec.construct(input, options.result_resource);
+    field_input context{data, node, input, options};
+    auto value = node.codec.construct(input, options.result_resource, &context);
+    if (context.issue)
+      return unexpected{std::move(*context.issue)};
     if (!value)
       return failure(value.error());
     return std::move(*value);
@@ -745,7 +809,8 @@ result<meta::any, plan_error> construct_checked(const plan_set_data& data, std::
   auto checked = validate_input(data, index, input, options, true);
   if (!checked)
     return unexpected{std::move(checked).error()};
-  return construct_node(data, index, input, options);
+  auto descendants = options.max_nodes - 1;
+  return construct_node(data, index, input, {options, descendants});
 }
 
 } // namespace
@@ -798,7 +863,8 @@ result<void, plan_error> plan::restore_into(const meta::any_ref& target, reader_
   auto checked = validate_input(*data_, index_, input, options, false);
   if (!checked)
     return checked;
-  return restore(*data_, index_, target, input, options);
+  auto descendants = options.max_nodes - 1;
+  return restore(*data_, index_, target, input, {options, descendants});
 }
 
 } // namespace caors::serialization

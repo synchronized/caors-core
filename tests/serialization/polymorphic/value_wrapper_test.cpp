@@ -6,34 +6,11 @@
 #include "caors/meta/cap/owned_object.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 #include "serialization_polymorphic_value_wrapper_test_support.h"
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::polymorphic_value_wrapper;
-
-TEST_CASE("逻辑节点按默认或自定义字段名读取多态封装", "[serialization]") {
-  namespace ser = caors::serialization;
-  auto parse = [](std::string_view text) { return ser::json::parse(text).value(); };
-  const auto standard = parse(R"({"$type":"0fc27d83-344a-4258-909d-f90e5cb72002","$value":29})");
-  auto envelope = ser::read_polymorphic_envelope(ser::reader_node{standard});
-  REQUIRE(envelope);
-  CHECK(envelope->type == player_guid);
-  REQUIRE(envelope->payload.get_if<std::uint64_t>());
-  CHECK(*envelope->payload.get_if<std::uint64_t>() == 29);
-
-  const auto custom = parse(R"({"kind":"0fc27d83-344a-4258-909d-f90e5cb72002","data":null})");
-  auto node = ser::reader_node{custom};
-  CHECK(ser::read_polymorphic_envelope(node).error() == ser::errc::not_found);
-  auto renamed = ser::read_polymorphic_envelope(node, "kind", "data");
-  REQUIRE(renamed);
-  CHECK(renamed->type == player_guid);
-  CHECK(renamed->payload.kind() == caors::core::value_kind::null);
-  for (auto text : {R"({"$type":3,"$value":29})", R"({"$type":"bad","$value":29})",
-                    R"({"$type":"00000000-0000-0000-0000-000000000000","$value":29})"}) {
-    const auto bad = parse(text);
-    CHECK(ser::read_polymorphic_envelope(ser::reader_node{bad}).error() == ser::errc::invalid_type);
-  }
-}
 
 namespace {
 struct owned_player_record {
@@ -119,6 +96,25 @@ TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对
 
   auto target = caors::core::make_owned_as<base, player>();
   auto* original = target.get();
+  auto invalid_json = *json;
+  auto type_pos = invalid_json.find("c1244390");
+  REQUIRE(type_pos != std::string_view::npos);
+  invalid_json[type_pos] = 'z';
+  auto json_issue = ser::json::restore_into(plan, target, invalid_json);
+  REQUIRE_FALSE(json_issue);
+  REQUIRE(json_issue.error().offset);
+  CHECK(*json_issue.error().offset > 0);
+  CHECK(target.get() == original);
+
+  auto bytes = ser::messagepack::encode(plan, source);
+  REQUIRE(bytes);
+  const auto truncated = bytes->view().first(bytes->view().size() - 1);
+  auto pack_issue = ser::messagepack::restore_into(plan, target, truncated);
+  REQUIRE_FALSE(pack_issue);
+  REQUIRE(pack_issue.error().offset);
+  CHECK(*pack_issue.error().offset > 0);
+  CHECK(target.get() == original);
+
   auto value = plan.capture(caors::meta::make_any_ref(first_type, source));
   REQUIRE(value);
   auto rejected = other.restore_into(caors::meta::make_any_ref(second_type, target), *value);

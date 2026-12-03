@@ -108,6 +108,18 @@ public:
       return unexpected{plan_error{errc::invalid_argument}};
     return std::move(*root_);
   }
+  result<void, plan_error> write_child(const plan_set_data& plans, std::size_t child_index,
+                                       std::string_view name, const void* source) {
+    if (auto cause = field(name))
+      return unexpected{plan_error{cause}};
+    if (!start())
+      return unexpected{plan_error{error_}};
+    auto value = capture_codec_child(plans, child_index, source, depth_ + stack_.size(), budget_);
+    if (!value)
+      return unexpected{std::move(value).error()};
+    append(std::move(*value));
+    return {};
+  }
   error write_null() override { return atom(core::value{}); }
   error write_bool(bool v) override { return atom(core::value{v}); }
   error write_i64(std::int64_t v) override { return atom(core::value{v}); }
@@ -259,11 +271,38 @@ private:
   error error_{};
   bool finished_ = false;
 };
+class field_output final : public codec_write_context {
+public:
+  field_output(value_output& output, const plan_set_data& plans, const plan_node& node)
+      : output_(output), plans_(plans), node_(node) {}
+  std::optional<plan_error> issue;
+
+private:
+  error write(std::string_view name, type_id id, const void* source) override {
+    if (issue)
+      return issue->cause;
+    auto child = codec_child(plans_, node_, id);
+    if (child) {
+      auto written = output_.write_child(plans_, *child, name, source);
+      if (written)
+        return {};
+      issue = std::move(written).error();
+    } else {
+      issue = plan_error{errc::unsupported};
+    }
+    issue->path.emplace(issue->path.begin(), name);
+    return issue->cause;
+  }
+  value_output& output_;
+  const plan_set_data& plans_;
+  const plan_node& node_;
+};
 } // namespace
 
-result<core::value, plan_error> capture_codec(const cap::codec_facade& codec,
+result<core::value, plan_error> capture_codec(const plan_set_data& plans, std::size_t index,
                                               const meta::any_ref& source, std::size_t depth,
                                               execution_options& options) {
+  const auto& codec = plans.nodes[index].codec;
   auto limits = format_limits(options);
   // 根已在调用方计入节点预算。
   ++limits.max_nodes;
@@ -271,7 +310,10 @@ result<core::value, plan_error> capture_codec(const cap::codec_facade& codec,
   auto view = codec.bind(source);
   if (!view)
     return unexpected{plan_error{view.error()}};
-  auto status = view->write(out);
+  field_output context{out, plans, plans.nodes[index]};
+  auto status = view->write(out, &context);
+  if (context.issue)
+    return unexpected{std::move(*context.issue)};
   auto value = out.finish(status, codec.nullable());
   if (value && codec.schema()) {
     auto checked = codec.schema()->validate(*value, limits);

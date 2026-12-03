@@ -569,4 +569,153 @@ TEST_CASE("显式记录优先于为同一类型登记的 Codec", "[serialization
   auto value = compiled.find(type).value().capture(meta::any_ref::from(type, &input)).value();
   CHECK(reader_node{value}.find("native_count").has_value());
 }
+struct envelope_sample {
+  sample payload;
+};
+
+struct envelope_codec {
+  static constexpr bool nullable = false;
+  static data_schema schema() {
+    return data_schema::build(
+               std::array<schema_node, 3>{schema_record{{}, 0, {{"payload", 1, true}}},
+                                          schema_record{{}, 0, {{"count", 2, true}}},
+                                          core::value_kind::int64})
+        .value();
+  }
+  static error write(writer& out, const envelope_sample& v, codec_write_context& ctx) {
+    if (auto e = out.begin_record({}, 1))
+      return e;
+    if (auto e = ctx.write_field("payload", v.payload))
+      return e;
+    return out.end_record();
+  }
+  static result<envelope_sample> construct(reader_node, memory_resource*, codec_read_context& ctx) {
+    auto child = ctx.construct_field<sample>("payload");
+    if (!child)
+      return caors::unexpected{child.error()};
+    return envelope_sample{*child->try_get<sample>()};
+  }
+  static error restore_into(reader_node in, envelope_sample& target, codec_read_context& ctx) {
+    auto value = construct(in, nullptr, ctx);
+    if (!value)
+      return value.error();
+    target = std::move(*value);
+    return {};
+  }
+};
+
+TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[serialization][codec]") {
+  using codec = serialization::cap::codec;
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<sample>(sample_id).capability(codec::of<sample, full_codec>()).commit());
+  const auto parent_id = guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97");
+  auto binding = codec::of<envelope_sample, envelope_codec, sample>();
+  bool declared = true;
+  SECTION("冻结时声明子类型") {}
+  SECTION("运行时拒绝未声明的字段类型") {
+    binding = codec::of<envelope_sample, envelope_codec>();
+    declared = false;
+  }
+  REQUIRE_FALSE(types.type<envelope_sample>(parent_id).capability(std::move(binding)).commit());
+  auto registry = types.build().value();
+  auto type = registry.resolve<envelope_sample>();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root(type, plan_operation::capture | plan_operation::restore_into |
+                                           plan_operation::construct));
+  auto plans = builder.build().value();
+  REQUIRE_FALSE(plans.find(registry.resolve<sample>()));
+  auto compiled = plans.find(type).value();
+  envelope_sample source{sample{17}};
+  auto host = meta::make_any_ref(type, source);
+  auto captured = compiled.capture(host.as_const(), {.max_depth = 3, .max_nodes = 3});
+  if (!declared) {
+    REQUIRE_FALSE(captured);
+    CHECK(captured.error().cause == serialization::errc::unsupported);
+    CHECK(captured.error().path == base::vector<base::string>{"payload"});
+    auto valid =
+        json::decode(compiled.export_schema().value(), R"({"payload":{"count":4}})").value();
+    auto denied = compiled.restore_into(host, valid);
+    REQUIRE_FALSE(denied);
+    CHECK(denied.error().cause == serialization::errc::unsupported);
+    CHECK(denied.error().path == base::vector<base::string>{"payload"});
+    CHECK(source.payload.n == 17);
+    return;
+  }
+  REQUIRE(captured);
+  auto built = compiled.construct(*captured, {.max_depth = 3, .max_nodes = 3});
+  REQUIRE(built);
+  CHECK(built->try_get<envelope_sample>()->payload.n == 17);
+  source.payload.n = 0;
+  REQUIRE(compiled.restore_into(host, *captured));
+  CHECK(source.payload.n == 17);
+  CHECK_FALSE(compiled.capture(host.as_const(), {.max_depth = 2}));
+  CHECK_FALSE(compiled.capture(host.as_const(), {.max_nodes = 2}));
+  auto json_text = json::encode(compiled, host.as_const());
+  REQUIRE(json_text);
+  CHECK(*json_text == R"({"payload":{"count":17}})");
+  auto packed = messagepack::encode(compiled, host.as_const());
+  REQUIRE(packed);
+  source.payload.n = 0;
+  REQUIRE(json::restore_into(compiled, host, *json_text));
+  CHECK(source.payload.n == 17);
+  source.payload.n = 0;
+  REQUIRE(messagepack::restore_into(compiled, host, packed->view()));
+  CHECK(source.payload.n == 17);
+  auto invalid = json::parse(R"({"payload":{"count":-1}})").value();
+  auto bad = compiled.restore_into(host, invalid);
+  REQUIRE_FALSE(bad);
+  CHECK(bad.error().cause == serialization::errc::invalid_argument);
+  CHECK(bad.error().path == base::vector<base::string>{"payload"});
+  CHECK(source.payload.n == 17);
+}
+
+TEST_CASE("父 Codec 在冻结时按执行方向检查子计划", "[serialization][codec]") {
+  using codec = serialization::cap::codec;
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<sample>(sample_id).capability(codec::of<sample, encode>()).commit());
+  REQUIRE_FALSE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
+                    .capability(codec::of<envelope_sample, envelope_codec, sample>())
+                    .commit());
+  auto registry = types.build().value();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<envelope_sample>(plan_operation::capture));
+  REQUIRE(builder.build());
+  REQUIRE_FALSE(builder.add_root<envelope_sample>(plan_operation::restore_into));
+  auto rejected = builder.build();
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == serialization::errc::unsupported);
+}
+
+struct repeated_decode : envelope_codec {
+  static result<envelope_sample> construct(reader_node in, memory_resource* resource,
+                                           codec_read_context& ctx) {
+    auto first = ctx.construct_field<sample>("payload");
+    if (!first)
+      return caors::unexpected{first.error()};
+    return envelope_codec::construct(in, resource, ctx);
+  }
+};
+
+TEST_CASE("多个 Codec 读取同一存档时共用委托节点额度", "[serialization][codec]") {
+  using codec = serialization::cap::codec;
+  using list = std::vector<envelope_sample>;
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<sample>(sample_id).capability(codec::of<sample, full_codec>()).commit());
+  REQUIRE_FALSE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
+                    .capability(codec::of<envelope_sample, repeated_decode, sample>())
+                    .commit());
+  auto registry = types.build().value();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<list>(plan_operation::construct));
+  auto plans = builder.build().value();
+  auto plan = plans.find(registry.resolve<list>()).value();
+  auto input = json::decode(plan.export_schema().value(),
+                            R"([{"payload":{"count":1}},{"payload":{"count":2}}])")
+                   .value();
+  REQUIRE(plan.construct(input, {.max_nodes = 9}));
+  auto exhausted = plan.construct(input, {.max_nodes = 7});
+  REQUIRE_FALSE(exhausted);
+  CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
+  CHECK(exhausted.error().path == base::vector<base::string>{"1", "payload"});
+}
 } // namespace

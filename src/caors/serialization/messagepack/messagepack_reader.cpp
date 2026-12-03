@@ -24,16 +24,18 @@ using cursor = detail::mp::basic_cursor<false>;
 class config_input final : public field_reader {
 public:
   config_input(std::span<const std::byte> bytes, const execution_options& options)
-      : input_(bytes, options.max_string_bytes, options.max_container_items),
+      : input_(bytes, options.max_string_bytes, options.max_container_items), length_(bytes.size()),
         depth_limit_(options.max_depth), remaining_(options.max_nodes),
         stack_(allocator<frame>{options.scratch_resource}) {}
+
+  std::optional<std::size_t> error_offset() const noexcept { return error_offset_; }
 
   error start() {
     if (auto status = select())
       return status;
     if (!std::holds_alternative<map_header>(current_) &&
         !std::holds_alternative<array_header>(current_) && !input_.empty())
-      return invalid_messagepack();
+      return trailing_input();
     return {};
   }
   format_features features() const noexcept override {
@@ -73,7 +75,7 @@ public:
     if (index == frame.count)
       return unexpected{error{errc::not_found}};
     if (!frame.name) {
-      auto key = input_.next();
+      auto key = next_token();
       if (!key)
         return unexpected{key.error()};
       auto* text = std::get_if<std::string_view>(&*key);
@@ -132,7 +134,18 @@ private:
     if (!remaining_)
       return unexpected{error{std::make_error_code(std::errc::value_too_large)}};
     --remaining_;
-    return input_.next();
+    return next_token();
+  }
+  result<token> next_token() const {
+    const auto begin = length_ - input_.remaining();
+    auto item = input_.next();
+    if (!item)
+      error_offset_ = begin;
+    return item;
+  }
+  error trailing_input() {
+    error_offset_ = length_ - input_.remaining();
+    return invalid_messagepack();
   }
   error select() {
     auto item = take(stack_.size() + 1);
@@ -163,9 +176,11 @@ private:
     if (stack_.back().count != stack_.back().index)
       return invalid_messagepack();
     stack_.pop_back();
-    return stack_.empty() && !input_.empty() ? invalid_messagepack() : error{};
+    return stack_.empty() && !input_.empty() ? trailing_input() : error{};
   }
   mutable cursor input_;
+  std::size_t length_;
+  mutable std::optional<std::size_t> error_offset_;
   std::size_t depth_limit_;
   mutable std::size_t remaining_;
   mutable vector<frame> stack_;
@@ -185,13 +200,16 @@ messagepack::open_reader(const plan& compiled, std::span<const std::byte> bytes,
   if (!format.direct_io) {
     auto v = messagepack::decode(format.schema, bytes, detail::format_limits(options));
     if (!v)
-      return unexpected{plan_error{v.error().cause}};
+      return unexpected{plan_error{.cause = v.error().cause, .offset = v.error().offset}};
     return detail::format_plan::document(std::move(*v));
   }
   config_input input{bytes, options};
   if (auto status = input.start())
-    return unexpected{plan_error{status}};
-  return detail::format_plan::index(compiled, input, options);
+    return unexpected{plan_error{.cause = status, .offset = input.error_offset()}};
+  auto result = detail::format_plan::index(compiled, input, options);
+  if (!result)
+    result.error().offset = input.error_offset();
+  return result;
 }
 
 result<void, plan_error> messagepack::restore_into(const plan& compiled,

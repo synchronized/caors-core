@@ -226,6 +226,24 @@ public:
       if (codec->data.schema &&
           bool(codec->data.schema->validate(core::value{})) != codec->data.nullable)
         return failure(errc::invalid_type);
+      auto& field_ops = plans_.nodes[index].codec_field_operations;
+      if (codec->ops.write_fields)
+        field_ops = field_ops | plan_operation::capture;
+      if (codec->ops.construct_fields)
+        field_ops = field_ops | plan_operation::construct;
+      if (codec->ops.restore_fields)
+        field_ops = field_ops | plan_operation::restore_into;
+      for (auto resolve : codec->data.dependencies) {
+        if (!resolve)
+          return failure(errc::invalid_argument);
+        auto native = resolve(type);
+        if (!plans_.registry.owns(native))
+          return failure(errc::invalid_type);
+        auto child = compile(native, depth + 1);
+        if (!child)
+          return child;
+        plans_.nodes[index].codec_children.push_back(*child);
+      }
       plans_.nodes[index].codec = type.capability<cap::codec>();
       plans_.nodes[index].nullability = codec->data.nullable ? detail::plan_nullability::may_be_null
                                                              : detail::plan_nullability::never_null;
@@ -537,7 +555,7 @@ capture_logical_shape(const detail::plan_set_data& plans, std::size_t index,
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
   if (node.codec)
-    return detail::capture_codec(node.codec, source, depth, budget);
+    return detail::capture_codec(plans, index, source, depth, budget);
   if (node.owner) {
     const auto* address = node.owner->address(source.data());
     if (!address)
@@ -748,6 +766,14 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
 }
 
 } // namespace
+
+result<core::value, plan_error> detail::capture_codec_child(const plan_set_data& plans,
+                                                            std::size_t index, const void* source,
+                                                            std::size_t depth,
+                                                            execution_options& budget) {
+  auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[index].native, source, false);
+  return capture_subtree(plans, index, ref, depth, budget);
+}
 
 unexpected<plan_error> detail::at_index(plan_error reason, std::size_t index) {
   char digits[std::numeric_limits<std::size_t>::digits10 + 2];

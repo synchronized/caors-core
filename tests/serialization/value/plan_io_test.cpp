@@ -146,6 +146,11 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 0xa1, '?'});
     REQUIRE_FALSE(bad_field);
     CHECK(bad_field.error().path == base::vector<base::string>{"spawn", "seed"});
+    auto truncated =
+        read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 0xcf});
+    REQUIRE_FALSE(truncated);
+    CHECK(truncated.error().offset == 13);
+    CHECK(truncated.error().path == base::vector<base::string>{"spawn", "seed"});
     CHECK_FALSE(read({0x81, 1, 2}));
     CHECK_FALSE(
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 7, 0xc0}));

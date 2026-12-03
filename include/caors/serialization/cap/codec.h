@@ -5,6 +5,7 @@
 
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/binding.h"
+#include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/cap/type_capability_view_base.h"
@@ -15,6 +16,47 @@
 #include "caors/serialization/reader.h"
 #include "caors/serialization/writer.h"
 
+#include <memory>
+
+namespace caors::serialization {
+
+/** @brief 借用本次 Codec 写入的记录及执行预算，仅可写入预声明类型的字段。 */
+class codec_write_context {
+public:
+  codec_write_context(const codec_write_context&) = delete;
+  codec_write_context& operator=(const codec_write_context&) = delete;
+  /** @brief 向当前记录写入字段名及子值，失败时保留首个字段诊断。 */
+  template <typename T> [[nodiscard]] error write_field(std::string_view name, const T& value) {
+    return write(name, runtime_type_of<T>(), std::addressof(value));
+  }
+
+protected:
+  codec_write_context() = default;
+  ~codec_write_context() = default;
+
+private:
+  virtual error write(std::string_view, type_id, const void*) = 0;
+};
+
+/** @brief 在当前输入记录中按冻结的子计划构造字段，结果使用本次执行指定的资源。 */
+class codec_read_context {
+public:
+  codec_read_context(const codec_read_context&) = delete;
+  codec_read_context& operator=(const codec_read_context&) = delete;
+  /** @brief 从当前输入记录构造具名字段。字段缺失时返回 not_found。 */
+  template <typename T> [[nodiscard]] result<meta::any> construct_field(std::string_view name) {
+    return construct(name, runtime_type_of<T>());
+  }
+
+protected:
+  codec_read_context() = default;
+  ~codec_read_context() = default;
+
+private:
+  virtual result<meta::any> construct(std::string_view, type_id) = 0;
+};
+} // namespace caors::serialization
+
 namespace caors::serialization::cap {
 
 /** @brief 格式无关的 Codec 擦除操作。写出、构造和就地恢复可独立提供。 */
@@ -22,6 +64,10 @@ struct codec_ops {
   error (*write)(writer&, const void*){};
   result<meta::any> (*construct)(meta::type, reader_node, memory_resource*){};
   error (*restore_into)(reader_node, void*){};
+  error (*write_fields)(writer&, const void*, codec_write_context&){};
+  result<meta::any> (*construct_fields)(meta::type, reader_node, memory_resource*,
+                                        codec_read_context&){};
+  error (*restore_fields)(reader_node, void*, codec_read_context&){};
 };
 
 /** @brief 绑定的原生类型与逻辑空值约定。 */
@@ -30,6 +76,8 @@ struct codec_data {
   bool nullable = true;
   /** @brief 可选的独立逻辑契约。省略时只验证通用结构和空值约束。 */
   std::optional<data_schema> schema{};
+  using related_type = meta::type (*)(const meta::type&) noexcept;
+  base::vector<related_type> dependencies{};
 };
 
 namespace detail {
@@ -47,11 +95,12 @@ struct codec {
   using facade_type = codec_facade;
   template <meta::cap::access A> using view_type = codec_view<A>;
   static bool validate(const meta::cap::capability_binding<codec>& b) noexcept {
-    return b.data.owner && (b.ops.write || b.ops.construct || b.ops.restore_into);
+    return b.data.owner && (b.ops.write || b.ops.construct || b.ops.restore_into ||
+                            b.ops.write_fields || b.ops.construct_fields || b.ops.restore_fields);
   }
-  /** @brief 为 T 装配逻辑读写回调。构造优先调用 construct(input, result_resource)，
-   * 否则调用 construct(input)。自定义资源须活过从中分配的结果。 */
-  template <typename T, typename Codec = detail::standard_codec<T>>
+  /** @brief 为 T 装配逻辑回调。Children 指定可委托给子计划的原生字段类型。
+   * 冻结计划优先使用接收上下文的重载。构造结果使用的资源须活过结果对象。 */
+  template <typename T, typename Codec = detail::standard_codec<T>, typename... Children>
   [[nodiscard]] static meta::cap::capability_binding<codec> of();
 };
 
@@ -64,17 +113,25 @@ class codec_view final : public meta::cap::type_capability_view_base<codec, A> {
 
 public:
   codec_view() = default;
-  [[nodiscard]] error write(writer& out) const {
+  [[nodiscard]] error write(writer& out, codec_write_context* context = nullptr) const {
     meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid() || !this->binding_->ops.write)
+    if (!guard || !this->valid())
+      return errc::unsupported;
+    if (context && this->binding_->ops.write_fields)
+      return this->binding_->ops.write_fields(out, this->data(), *context);
+    if (!this->binding_->ops.write)
       return errc::unsupported;
     return this->binding_->ops.write(out, this->data());
   }
-  [[nodiscard]] error restore_into(reader_node input) const
+  [[nodiscard]] error restore_into(reader_node input, codec_read_context* context = nullptr) const
     requires(A == meta::cap::access::read_write)
   {
     meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid() || !this->binding_->ops.restore_into)
+    if (!guard || !this->valid())
+      return errc::unsupported;
+    if (context && this->binding_->ops.restore_fields)
+      return this->binding_->ops.restore_fields(input, this->host_.mutable_data(), *context);
+    if (!this->binding_->ops.restore_into)
       return errc::unsupported;
     return this->binding_->ops.restore_into(input, this->host_.mutable_data());
   }
@@ -88,16 +145,24 @@ class codec_facade final : public meta::cap::type_capability_base<codec> {
 
 public:
   codec_facade() = default;
-  [[nodiscard]] bool can_write() const noexcept { return valid() && binding_->ops.write; }
-  [[nodiscard]] bool can_construct() const noexcept { return valid() && binding_->ops.construct; }
+  [[nodiscard]] bool can_write() const noexcept {
+    return valid() && (binding_->ops.write || binding_->ops.write_fields);
+  }
+  [[nodiscard]] bool can_construct() const noexcept {
+    return valid() && (binding_->ops.construct || binding_->ops.construct_fields);
+  }
   [[nodiscard]] bool can_restore_into() const noexcept {
-    return valid() && binding_->ops.restore_into;
+    return valid() && (binding_->ops.restore_into || binding_->ops.restore_fields);
   }
   /** @brief 在指定资源上直接构造宿主值，错误时返回 Codec 的原因。 */
-  [[nodiscard]] result<meta::any> construct(reader_node input,
-                                            memory_resource* resource = nullptr) const {
+  [[nodiscard]] result<meta::any> construct(reader_node input, memory_resource* resource = nullptr,
+                                            codec_read_context* context = nullptr) const {
     meta::detail::layer_call_guard guard{owner_};
-    if (!guard || !can_construct())
+    if (!guard || !valid())
+      return unexpected{error{errc::unsupported}};
+    if (context && binding_->ops.construct_fields)
+      return binding_->ops.construct_fields(owner_, input, resource, *context);
+    if (!binding_->ops.construct)
       return unexpected{error{errc::unsupported}};
     return binding_->ops.construct(owner_, input, resource);
   }
@@ -136,7 +201,24 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
     constexpr bool restores = requires(serialization::reader_node in, T& target) {
       { Codec::restore_into(in, target) } -> std::same_as<error>;
     };
-    static_assert(writes || constructs || restores);
+    using read_context = serialization::codec_read_context;
+    using write_context = serialization::codec_write_context;
+    constexpr bool writes_fields =
+        requires(serialization::writer& out, const T& v, write_context& ctx) {
+          { Codec::write(out, v, ctx) } -> std::same_as<error>;
+        };
+    constexpr bool constructs_fields =
+        requires(serialization::reader_node in, read_context& ctx, memory_resource* resource) {
+          {
+            Codec::construct(in, resource, ctx)
+          } -> serialization::cap::detail::constructed_value<T>;
+        };
+    constexpr bool restores_fields =
+        requires(serialization::reader_node in, T& v, read_context& ctx) {
+          { Codec::restore_into(in, v, ctx) } -> std::same_as<error>;
+        };
+    static_assert(writes || constructs || restores || writes_fields || constructs_fields ||
+                  restores_fields);
     capability_binding<serialization::cap::codec> codec;
     codec.data.owner = runtime_type_of<T>();
     if constexpr (requires { Codec::nullable; })
@@ -166,13 +248,30 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
         return Codec::restore_into(in, *static_cast<T*>(target));
       };
     }
+    if constexpr (writes_fields)
+      codec.ops.write_fields = [](serialization::writer& out, const void* v, write_context& ctx) {
+        return Codec::write(out, *static_cast<const T*>(v), ctx);
+      };
+    if constexpr (constructs_fields)
+      codec.ops.construct_fields = [](meta::type type, serialization::reader_node in,
+                                      memory_resource* resource, read_context& ctx) {
+        return meta::detail::constructor_access::convert<T>(
+            std::move(type), resource, [&] { return Codec::construct(in, resource, ctx); });
+      };
+    if constexpr (restores_fields)
+      codec.ops.restore_fields = [](serialization::reader_node in, void* v, read_context& ctx) {
+        return Codec::restore_into(in, *static_cast<T*>(v), ctx);
+      };
     return codec;
   }
 };
 } // namespace caors::meta::cap
 
 namespace caors::serialization::cap {
-template <typename T, typename Codec> meta::cap::capability_binding<codec> codec::of() {
-  return meta::cap::capability_model<codec, detail::typed_codec<T, Codec>>::make();
+template <typename T, typename Codec, typename... Children>
+meta::cap::capability_binding<codec> codec::of() {
+  auto binding = meta::cap::capability_model<codec, detail::typed_codec<T, Codec>>::make();
+  binding.data.dependencies = {&meta::cap::detail::related_type<Children>...};
+  return binding;
 }
 } // namespace caors::serialization::cap

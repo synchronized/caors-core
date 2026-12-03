@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "caors/base/type_guid.h"
 #include "caors/core/value/value.h"
 
 #include <algorithm>
@@ -62,18 +61,6 @@ private:
   const core::value* value_ = nullptr;
   const detail::indexed_container* index_ = nullptr;
 };
-
-/** @brief 已解析的类型身份与载荷。载荷节点借用输入，须在输入销毁前使用。 */
-struct polymorphic_envelope {
-  base::type_guid type;
-  reader_node payload;
-};
-
-/** @brief 从记录读取多态封装。空字段名使用默认名称；缺少字段返回 not_found，
- * 类型字段须为有效的非 nil GUID 字符串，载荷可以是逻辑 null。 */
-[[nodiscard]] CAORS_API result<polymorphic_envelope>
-read_polymorphic_envelope(reader_node input, std::string_view type_field = "$type",
-                          std::string_view value_field = "$value");
 
 namespace detail {
 struct indexed_child {

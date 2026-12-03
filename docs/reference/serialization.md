@@ -129,6 +129,12 @@ auto status = types.type<distance>(distance_guid)
     .commit();
 ```
 
+若自定义记录中有字段需要按另一个原生类型的策略处理，可登记 `codec::of<Parent, ParentCodec, Child>()`。冻结计划只需添加 `Parent` 根。计划在同一注册代解析 `Child`，并按父回调的方向检查子计划的采集或构造能力。
+
+- 写回调可接收第三个参数 `codec_write_context& ctx`。在 `out.begin_record(...)` 与 `out.end_record()` 之间调用 `ctx.write_field("payload", value.payload)`，由子计划写入名称和值。
+- 构造回调可使用 `construct(reader_node, memory_resource*, codec_read_context& ctx)`。就地更新可使用 `restore_into(reader_node, Parent&, codec_read_context& ctx)`。两者均可调用 `ctx.construct_field<Child>("payload")`，成功时得到拥有子对象的 `meta::any`。
+- 上下文的寿命限于回调，字段执行受深度和节点预算约束。未声明类型返回 `unsupported`。子计划的错误路径带有字段名前缀。父 Codec 自行定义线上的记录形状，可通过 `schema()` 指定格式解码所需的精确标量类型。[具名字段组合用例](../../tests/serialization/value/plan_codec_test.cpp)
+
 也可以从 `type.capability<serialization::cap::codec>()` 取得相同的类型句柄。
 `codec.construct(input, resource)` 在指定资源上构造值，`codec.bind(host)` 的结果可调用
 `write(out)`，就地恢复需要显式 `bind<meta::cap::access::read_write>(host)`。
@@ -328,7 +334,6 @@ auto status = types.type<ticket>(ticket_id)
 | `plan.restore_into(root, value)` | 从不可变值读回对象 | 按冻结契约预检并写回可写根 |
 | `json::restore_into(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
 | `serialization::execution_options` | Plan 单次执行的资源与预算 | 设置结果资源、暂存资源、逻辑深度和大小上限 |
-| `read_polymorphic_envelope(node, type_field, value_field)` | 读取类型 GUID 并借用载荷 | 字段名默认为 `$type` 和 `$value` |
 | `json::options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
 
 自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。原生记录通过 `constructor_binding` 或 `factory_binding` 声明构造参数，自定义 Codec 可实现 `construct(reader_node, memory_resource*)`。根的深度为 1，单次操作用 `execution_options::max_depth` 限制逻辑树深度。
@@ -353,9 +358,13 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 `field_writer` 接收 `begin_object()` 和 `begin_field(field_schema)` 等事件。自定义数字编号后端可以直接读取字段描述中的编号。冻结 Plan 的普通记录按逻辑字段名保存。
 
-### 读取多态封装
+### 定位恢复错误
 
-工具可在普通 JSON 解析后使用 `read_polymorphic_envelope(reader_node{value})` 读取多态封装，也可传入自定义类型字段名和载荷字段名。返回的载荷节点借用原输入。派生对象按冻结计划或业务工厂构造。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
+格式后端能定位输入错误时，原生恢复返回的 `plan_error.offset` 是从零起算的字节位置。例如 MessagePack 字段值截断时，直接读取路径可以同时报告字段路径与截断 token 的起始位置。直接从逻辑值恢复时，诊断使用 `path`，`offset` 为空。
+
+### 恢复多态对象
+
+对已注册的独占多态对象调用 `json::restore_into(plan, owner, text)`。冻结计划根据类型 GUID 选择当前注册代允许的派生类型，验证并构造载荷后替换目标。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
 ### JSON
 
