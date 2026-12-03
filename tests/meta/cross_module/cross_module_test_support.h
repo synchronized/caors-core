@@ -22,10 +22,6 @@ struct cross_module_schema_actor {
   float health = 0.0F;
 };
 
-struct cross_module_serialization_first {
-  int id = 0;
-};
-
 struct cross_module_late_registered {
   int value = 0;
 };
@@ -43,10 +39,7 @@ struct cross_module_static_type {
          result == caors::meta::registration_errc::duplicate_method;
 }
 
-[[nodiscard]] inline bool serialization_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result == caors::meta::registration_errc::duplicate_component ||
-         result == caors::meta::registration_errc::duplicate_id;
-}
+[[nodiscard]] error register_schema_actor(meta::registry_builder& types);
 
 template <typename View> [[nodiscard]] bool view_contains(const View& view, caors::type_id id) {
   for (const caors::type_id candidate : view.ids()) {

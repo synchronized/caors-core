@@ -21,4 +21,13 @@ const void* codec_ops_from_support_tu() noexcept {
   return meta::resolve<std::string>().get_raw_ops<serialization::codec_ops>();
 }
 
+error register_schema_actor(meta::registry_builder& types) {
+  return types
+      .type<cross_module_schema_actor>(guid::literal("d50cccab-8fc4-4302-b290-e00aa49023ff"))
+      .metadata(serialization::record{.version = 1})
+      .property<&cross_module_schema_actor::id>("id")(serialization::field{.name = "actor_id"})
+      .property<&cross_module_schema_actor::health>("health")(serialization::field{})
+      .commit();
+}
+
 } // namespace caors::tests::cross_module

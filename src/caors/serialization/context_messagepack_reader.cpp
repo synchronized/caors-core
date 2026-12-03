@@ -173,7 +173,7 @@ public:
     if (!at(position::object))
       return errc::invalid_argument;
     const auto name = field.serialized_name.empty() ? field.field_name : field.serialized_name;
-    const auto member = find(name, field.legacy_serialized_name);
+    const auto member = find(name);
     return member == absent ? error{errc::not_found} : enter(position::field, member);
   }
   error begin_array(std::size_t& size) override {
@@ -266,13 +266,13 @@ private:
     stack_.pop_back();
     return {};
   }
-  std::size_t find(string_name name, string_name alias = {}) const noexcept {
+  std::size_t find(string_name name) const noexcept {
     if (current().named) {
       const auto size = std::get<mp::map_header>(current().item).count;
       for (std::size_t i = 0; i < size; ++i) {
         const auto key = current().children + 2 * i;
         const auto text = std::get<std::string_view>(nodes_[key].item);
-        if ((!name.empty() && name == text) || (!alias.empty() && alias == text))
+        if (!name.empty() && name == text)
           return key + 1;
       }
     }

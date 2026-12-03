@@ -61,7 +61,7 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 
 M05 已接通原生配置、离线存档及历史契约三条路径。普通配置与多态场景示例使用同一冻结 Plan；自描述 JSON 和 MessagePack 可往返全部逻辑种类；不带类型标记的历史配置可按旧快照读入，跨相邻版本同时迁移数据和持久化路径。调用方式和固定编码见[序列化参考](../reference/serialization.md#离线契约与格式往返)。相机配置示例已使用冻结计划和[数学记录](../reference/math.md#冻结计划的具名记录)。序列化基准和分配样本已迁至冻结计划。M08 已将命名元数据、属性默认值和 Codec 采集迁入不可变 Value。默认 context 可直接读 MessagePack，缺字段宽松策略可直接读 JSON。可变 DOM 及其迁移回调已退役，未知字段保留和位置 Codec 直接使用不可变值。原生分支访问继续使用 `meta::cap::variant`。
 
-冻结计划在编译时绑定已枚举的实例属性和原生存储操作。兼容字段注册与未知字段检查复用已解析的属性。字段 Schema 已统一通过类型化元数据查询，注册层分离后可检查 `find_schema` 返回的视图。旧 `property_accessor` 仍为兼容字段读写提供偏移访问，迁移时须覆盖继承字段的基类地址调整、历史字段别名和注册层分离。[属性访问实现](../../src/caors/serialization/detail/value_dispatch.cpp) · [Schema 查询](../../src/caors/serialization/schema_query.cpp)
+冻结计划在编译时绑定已枚举的实例属性和原生存储操作。兼容字段注册与未知字段检查复用已解析的属性。字段 Schema 已统一通过类型化元数据查询，注册层分离后可检查 `find_schema` 返回的视图。旧 `property_accessor` 仍为兼容字段读写提供偏移访问，迁移时须覆盖继承字段的基类地址调整和注册层分离。[属性访问实现](../../src/caors/serialization/detail/value_dispatch.cpp) · [Schema 查询](../../src/caors/serialization/schema_query.cpp)
 
 #### 无 Plan 原生调用方与旧字段 Schema 的退役条件
 
@@ -70,10 +70,10 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 | 仓内调用方 | 迁移判断 |
 | --- | --- |
 | 示例、序列化基准、安装包使用方 | 相机、多态场景和基准已使用 Plan。安装包使用方通过同代属性绑定和显式根读写 JSON。嵌套记录数组也可保持旧样本的字段名、数值和数组顺序。[安装包用例](../../tests/installed_package/consumer/main.cpp) · [嵌套配置用例](../../tests/serialization/core/nested_struct_test.cpp) |
-| 历史输入与动态上下文 | 旧读入可按别名、版本、缺失字段默认值、重复键首次匹配或未知字段保留策略工作。逐项用固定输入确认是迁到源版本 Schema 与迁移规则、继续由宿主处理，还是明确退役；有测试约束的旧行为在确定去向前保留回归。借用字符串的外部存储和多态构造回调也须单独核对。[字段策略](../../tests/serialization/core/read_test.cpp) · [MessagePack 样本](../../tests/serialization/messagepack/messagepack_test.cpp) · [借用存储](../../tests/serialization/codec/builtin_string_view_test.cpp) |
-| 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学静态 Codec 和基准直接写出均已解除对整份旧 Schema 的依赖。旧调度仍按类型级字段表处理注册、采集和恢复；跨模块用例仍检查旧字段注册和写出。迁移这些调用方后评估删除旧类型、查询视图与注册入口。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学 Codec](../../include/caors/math/serialization.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
+| 数据版本与动态上下文 | 迁移范围从首份由冻结 Plan 生成并归档契约的数据开始。字段改名、新增字段的初始值、结构变化与路径映射由相邻版本规则承担。旧调度生成的数据不列入兼容验收，旧字段别名、缺失时应用属性默认值、重复键首次匹配、收集未知字段均可随旧调用方退役。字段别名已移除。借用字符串的外部存储和多态构造回调仍按实际调用方核对。[跨版本存档](../../tests/serialization/value/record_migration_test.cpp) · [借用存储](../../tests/serialization/codec/builtin_string_view_test.cpp) |
+| 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学静态 Codec 和基准直接写出均已解除对整份旧 Schema 的依赖。旧调度仍按类型级字段表处理注册、采集和恢复；跨翻译单元的登记、字段查询与写出已使用冻结 Plan。旧注册、属性查询和动态库分离用例仍使用旧字段表或查询视图，待这些调用方迁移后删除相应入口。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学 Codec](../../include/caors/math/serialization.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
 
-以上剩余项阻塞旧调度退役，已迁移的调用方可独立使用 Plan。
+旧调度的退役取决于剩余原生调用方迁移。
 
 ## 批次与依赖
 

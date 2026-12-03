@@ -11,7 +11,7 @@
 
 ## 用冻结 Plan 读写普通配置
 
-根登记 `plan_operation::capture | plan_operation::restore_into` 后，从计划集取出 `plan`。JSON 和 MessagePack 入口可以直接接收原生配置对象：它们使用计划所属注册代和编译好的字段绑定，宿主原生类型须匹配根类型。已有同代 `meta::any_ref` 的动态调用方也可传入借用。
+根登记 `plan_operation::capture | plan_operation::restore_into` 后，保存冻结计划集，从中取出 `plan`，并在执行期间持有计划集。JSON 和 MessagePack 入口可以直接接收原生配置对象：它们使用计划所属注册代和编译好的字段绑定，宿主原生类型须匹配根类型。已有同代 `meta::any_ref` 的动态调用方也可传入借用。
 
 ```cpp
 auto loaded = caors::serialization::read_json_from(plan, config, json_text);
@@ -29,11 +29,13 @@ auto saved = caors::serialization::to_json(plan, config);
 
 ## 离线契约与格式往返
 
+需要跨版本加载的资产从第一版起登记稳定的记录 GUID 和非零版本，并保存该版本的契约快照。宿主应能从资产或随附清单确定源快照。加载时用源快照解码，按相邻版本的 `record_revision` 改名或插入新增字段的值，再交给目标 Plan 恢复。持久化的属性路径用同一迁移规则映射。[两版 Plan 生成的存档用例](../../tests/serialization/value/record_migration_test.cpp)
+
 用 `plan.export_schema()` 取得所选策略的独立快照。快照持有名称和节点，可描述递归记录、枚举别名、定长及身份序列、带类型约束的映射键、可空值和封闭分支。用 `encode_schema` 将快照写成逻辑值，再用任一自描述格式保存；`decode_schema` 检查版本和节点引用后重建快照。节点下标仅在该文档中有效。Codec 可提供静态 `data_schema schema()` 声明载荷。省略时采用 opaque 节点，验证器报告 `contains_opaque`，其内部仅检查通用结构与预算。[契约接口](../../include/caors/serialization/data_schema.h)
 
 | 资产或工具输入 | 写出与读回 |
 | --- | --- |
-| 旧版普通 JSON 配置 | `encode_value_json(schema, value)`、`decode_value_json(schema, text)` |
+| 按源版本契约写出的普通 JSON 配置 | `encode_value_json(schema, value)`、`decode_value_json(schema, text)` |
 | 已知契约的 MessagePack 存档 | `encode_value_messagepack(schema, value)`、`decode_value_messagepack(schema, bytes)` |
 | 无 Schema 的逻辑值或契约快照 | 同名函数省略 schema 参数，读写带版本的自描述文档 |
 
@@ -260,7 +262,7 @@ auto status = types.type<ticket>(ticket_id)
 - 提供 `serialization::value_reader` 和 `read_value_from()`，通过 DOM 中间对象写回基础反射字段。
 - 提供 `serialization::context`，支持指定 meta 类型上下文、按 schema version 过滤字段、配置多态
   envelope 字段名、传递运行期资源、解析资源引用和收集资源依赖。
-- 提供第一版 schema 兼容策略，支持字段旧名 / 旧 id 读入、未知字段忽略、保留和严格拒绝。
+- 提供第一版 schema 兼容策略，支持未知字段忽略、收集和严格拒绝。
 - 提供 `serialization::codec_traits<T>` 和 `meta::type` codec capability，允许把特定 C++ 类型作为原子序列化值读写。
 - 支持已注册反射和序列化元信息的值类型结构体字段递归序列化和 DOM 反序列化。
 - 提供基于 traits 的顺序容器、集合容器、关联容器、pair、tuple 和 variant 访问，支持标量、wrapper、对象引用和已注册结构体元素。
@@ -670,9 +672,7 @@ if (schema) {
 
 - `field_name`：反射字段名。
 - `serialized_name`：输出字段名；为空时使用 `field_name`。
-- `legacy_serialized_name`：读入时接受的旧字段名；写出仍使用当前 `serialized_name`。
 - `field_id`：稳定字段编号，供紧凑二进制、数字键 msgpack 等不写字段名的格式使用。
-- `legacy_field_id`：读入时接受的旧字段编号；写出仍使用当前 `field_id`。
 - `version_added` / `version_removed`：配合 `serialization::context::config.fields.schema_version` 做字段版本过滤。
 - `required`：反序列化时缺失该字段会返回 `serialization::errc::not_found`。
 - `skipped`：序列化和反序列化时跳过该字段。
@@ -767,7 +767,7 @@ actor instance{};
 caors::error status = caors::read_value_from(instance, *value);
 ```
 
-值读取器按当前写出名称和已登记的旧名称查找字段。当前支持写入
+值读取器按当前写出名称查找字段。当前支持写入
 `bool`、`char`、整数、浮点、`caors::string`、`std::string`、`guid`、`type_guid`、枚举、
 已注册反射/序列化元信息的值类型结构体字段、已适配的顺序/集合/关联容器字段、二元组字段、tuple-like 字段、裸指针和普通 wrapper
 字段，以及通过 resolver 解析的 `caors::objects::ptr<T>` 字段。
@@ -797,7 +797,7 @@ caors::error status = caors::read_value_from(instance, *value);
 路径中的 `member` 片段表示对象字段，`element` 表示数组元素，`dictionary_value` 表示字典条目的 value；
 弱引用、对象指针和未注册数据仍按各自边界处理，不隐式展开。
 
-普通 JSON 与 MessagePack 对象以字段名为键。配置 `legacy_serialized_name` 可读取历史名称。涉及字段删除或多步结构变化时，用源版本的 `data_schema` 解码为不可变值，再用相邻版本迁移规则升级数据和持久化路径。[历史配置迁移](#离线契约与格式往返)
+普通 JSON 与 MessagePack 对象以当前序列化字段名为键。涉及字段改名、删除或多步结构变化时，用源版本的 `data_schema` 解码为不可变值，再用相邻版本迁移规则升级数据和持久化路径。[历史配置迁移](#离线契约与格式往返)
 
 ### JSON
 
@@ -852,7 +852,7 @@ caors::serialization::json_writer writer{output, options};
 caors::serialize(context, object, writer);
 ```
 
-类型化 `json_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称、别名和重复键的过程不会将输入文本写入进程驻留池。`parse_json` 和 `parse_messagepack` 把记录字段名保存为拥有式字符串。
+类型化 `json_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称和检查重复键的过程不会将输入文本写入进程驻留池。`parse_json` 和 `parse_messagepack` 把记录字段名保存为拥有式字符串。
 
 ### MessagePack
 
@@ -1280,7 +1280,7 @@ if (root) {
 }
 ```
 
-缺省配置下，解析为不可变记录遇到重复名称会报错。JSON 调用方可显式选择 `use_first` 或 `use_last`。MessagePack 解析为映射时检查键类型和重复键。直接按类型读取普通存档仍可按登记字段名及别名查找。需要保留类型 GUID、序列身份或分支标记时使用自描述格式。[离线契约与格式往返](#离线契约与格式往返)
+缺省配置下，解析为不可变记录遇到重复名称会报错。JSON 调用方可显式选择 `use_first` 或 `use_last`。MessagePack 解析为映射时检查键类型和重复键。直接按类型读取普通存档仍可按登记的序列化字段名查找。需要保留类型 GUID、序列身份或分支标记时使用自描述格式。[离线契约与格式往返](#离线契约与格式往返)
 
 ### 高级用法：序列化 schema 注册
 
@@ -1391,7 +1391,7 @@ caors::string text = *result;
 - `value_result`：`caors::result<core::value>` 中间值构造结果。
 - `serialization::to_text()`：基于反射字段的简单文本序列化。
 - 基础标量和字符串字段输出。
-- 字段别名和跳过配置。
+- 自定义写出字段名和跳过配置。
 - 反序列化 required/optional 缺失字段策略。
 - DOM 反序列化默认忽略未知字段。
 - 基础 schema version 字段过滤。

@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 删除字段注册的 `legacy_serialized_name` 和 `legacy_field_id`。宿主和后端需一起重编译。需跨版本加载的资产应随版本保存冻结 Plan 的契约快照，字段改名由相邻版本修订处理。[资产迁移](docs/reference/serialization.md#离线契约与格式往返)
+
 - 自定义序列化后端需更新对象入口并与宿主一起重编译。Writer 覆写 `begin_object()`，Reader 覆写 `begin_object(std::size_t field_count_hint)`；字段名等信息继续由 `begin_field` 提供。[后端接口](docs/reference/serialization.md)
 
 - 退役 `find_metadata` 和 `serialization::schema_capability`。命名元数据改用 `metadata().find(key)`；按 C++ 类型查询继续使用 `metadata().find<T>()`。手工按旧能力键登记字段描述的模块须改用类型构建器的 `.serialization()` 段并重新编译。可分离模块通过 `serialization::find_schema(type)` 检查视图有效性。[Meta 查询](docs/reference/meta.md) · [Schema 注册](docs/reference/serialization.md#高级用法序列化-schema-注册)

@@ -3,12 +3,14 @@
 
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/serialization/plan_set.h"
+#include "caors/serialization/plan_io.h"
 #include "caors/serialization/record_migration.h"
 #include "caors/serialization/value_json.h"
+#include "caors/serialization/value_messagepack.h"
 
 #include <array>
 #include <catch2/catch_all.hpp>
+#include <tuple>
 
 namespace {
 using namespace caors;
@@ -71,6 +73,62 @@ core::value archived() {
       }}
     }}})";
   return ser::decode_value_json(text).value();
+}
+
+struct first_save {
+  int points{};
+};
+struct next_save {
+  int score{};
+  int lives{};
+};
+
+TEST_CASE("两版冻结 Plan 通过已保存的源契约升级存档和字段路径", "[serialization][migration]") {
+  // 第一版退出后只留下普通配置和自描述的契约快照。
+  const auto [snapshot, json, bytes] = [] {
+    meta::registry_builder types;
+    REQUIRE_FALSE(types.type<first_save>(save_guid)
+                      .metadata(ser::record{.version = 1})
+                      .property<&first_save::points>("points")(ser::field{.required = true})
+                      .commit());
+    auto registry = types.build().value();
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<first_save>(ser::plan_operation::capture));
+    auto frozen = plans.build().value();
+    auto source = frozen.find(registry.resolve<first_save>()).value();
+    const first_save game{73};
+    auto document = ser::encode_schema(source.export_schema().value()).value();
+    return std::tuple{ser::encode_value_json(document).value(), ser::to_json(source, game).value(),
+                      ser::to_messagepack(source, game).value()};
+  }();
+
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<next_save>(save_guid)
+                    .metadata(ser::record{.version = 2})
+                    .property<&next_save::score>("score")(ser::field{.required = true})
+                    .property<&next_save::lives>("lives")(ser::field{.required = true})
+                    .commit());
+  auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root<next_save>(ser::plan_operation::restore_into));
+  auto frozen = plans.build().value();
+  auto target = frozen.find(registry.resolve<next_save>()).value();
+  const std::array schemas{ser::decode_schema(ser::decode_value_json(snapshot).value()).value(),
+                           target.export_schema().value()};
+  const std::array rules{ser::record_revision{
+      save_guid, 1, 2, {{"points", "score"}}, {}, {{"lives", core::value{3}}}}};
+  auto migration = ser::record_migration::build(schemas, rules).value();
+  auto mapped = migration.migrate_path(path({"points"}));
+  REQUIRE(mapped.status == ser::path_mapping_status::remapped);
+  const auto original = ser::decode_value_json(schemas.front(), json).value();
+  auto from_bytes = ser::decode_value_messagepack(schemas.front(), bytes.view()).value();
+  REQUIRE(from_bytes == original);
+  auto upgraded = migration.migrate(original).value();
+  CHECK(core::read_path(upgraded, mapped.path).value() == core::value{73});
+  next_save restored;
+  REQUIRE(target.restore_into(meta::make_any_ref(target.root_type(), restored), upgraded));
+  CHECK(restored.score == 73);
+  CHECK(restored.lives == 3);
 }
 
 TEST_CASE("旧存档和持久化字段路径使用同一相邻版本规则", "[serialization][migration]") {

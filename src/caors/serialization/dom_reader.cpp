@@ -39,11 +39,7 @@ const core::record_field* value_reader::find_member(const field_schema& field) c
 
   const auto* object = object_stack_.back();
   const auto name = field.serialized_name.empty() ? field.field_name : field.serialized_name;
-  if (const auto* member = object->find_field(name.view()))
-    return member;
-  return field.legacy_serialized_name.empty()
-             ? nullptr
-             : object->find_field(field.legacy_serialized_name.view());
+  return object->find_field(name.view());
 }
 
 const core::value* value_reader::current_value() const noexcept {

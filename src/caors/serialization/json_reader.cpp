@@ -26,8 +26,7 @@ using detail::invalid_json;
 [[nodiscard]] bool member_name_matches_field(std::string_view name,
                                              const field_schema& field) noexcept {
   const string_name current = serialized_field_name(field);
-  return (!current.empty() && name == current) ||
-         (!field.legacy_serialized_name.empty() && name == field.legacy_serialized_name);
+  return !current.empty() && name == current;
 }
 
 struct parsed_json_span {

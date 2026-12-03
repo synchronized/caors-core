@@ -16,11 +16,7 @@ namespace {
 [[nodiscard]] bool schema_member_matches_field(const core::record_field& member,
                                                const serialization::field_schema& field) noexcept {
   const base::string_name name = serialized_field_name(field);
-  if (!name.empty() && member.name == name) {
-    return true;
-  }
-
-  return !field.legacy_serialized_name.empty() && member.name == field.legacy_serialized_name;
+  return !name.empty() && member.name == name;
 }
 
 [[nodiscard]] const field_runtime_schema*

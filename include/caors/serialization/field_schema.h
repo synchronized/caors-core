@@ -42,9 +42,7 @@ enum class format_features : std::uint32_t {
 struct field_options {
   string_name field_name{};
   string_name serialized_name{};
-  string_name legacy_serialized_name{};
   std::uint32_t field_id = 0;
-  std::uint32_t legacy_field_id = 0;
   std::uint32_t version_added = 0;
   std::uint32_t version_removed = 0;
   bool required = false;
@@ -69,15 +67,11 @@ struct field_schema : field_options {
                                               std::string_view serialized_name = {},
                                               bool skipped = false, std::uint32_t field_id = 0) {
   return field_options{
-      string_name{field_name},
-      serialized_name.empty() ? string_name{field_name} : string_name{serialized_name},
-      {},
-      field_id,
-      0,
-      0,
-      0,
-      false,
-      skipped,
+      .field_name = string_name{field_name},
+      .serialized_name =
+          serialized_name.empty() ? string_name{field_name} : string_name{serialized_name},
+      .field_id = field_id,
+      .skipped = skipped,
   };
 }
 

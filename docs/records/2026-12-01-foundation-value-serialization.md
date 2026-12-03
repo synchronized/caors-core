@@ -151,3 +151,9 @@ Windows x64 MSVC Debug 共享库完成全量构建，81 组 CTest 全部通过�
 ## 格式后端解除对类型级字段 Schema 的依赖
 
 JSON 读入用预计字段数预留暂存空间，实测输入含两个成员时，提示为一或四均可读取。冻结计划进入记录时使用编译好的字段数，写出、不可变记录和六种具名数学 Codec 均按字段描述发送事件。Windows x64 MSVC Debug 共享库全量构建和 81 组 CTest 通过，包含独立公共头编译、数学 Codec 和跨模块回归。基准程序重新构建并运行 3 次迭代，仅验证调用链。[字段数提示用例](../../tests/serialization/core/utf8_test.cpp) · [旧调度退役条件](../plans/foundation-redesign.md#无-plan-原生调用方与旧字段-schema-的退役条件)
+
+## 从冻结 Plan 生成的第一版存档升级到第二版
+
+第一版 Plan 写出普通 JSON、MessagePack 和独立的契约快照。销毁第一版计划集和注册代后，两种格式用保存的源契约解码为相同的逻辑值。第二版使用同一记录 GUID，将字段 `points` 改为 `score`，为新增的必需字段 `lives` 写入 3。原字段路径可以映射到新位置，第二版原生对象恢复为 `score == 73`、`lives == 3`。[跨版本回归](../../tests/serialization/value/record_migration_test.cpp)
+
+字段描述已移除旧名称和旧编号。跨翻译单元用例在一处登记属性，在另一处冻结计划、导出字段并写出 JSON。Windows x64 MSVC Debug 共享库完成本地构建，全量 81 组 CTest 通过。[跨翻译单元回归](../../tests/meta/cross_module/cross_module_test.cpp)

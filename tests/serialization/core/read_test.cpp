@@ -73,8 +73,6 @@ void require_schema_policy_actor_metadata() {
   id.field_id = 1;
   caors::serialization::field_options score = caors::serialization::make_field("score");
   score.field_id = 7;
-  score.legacy_serialized_name = caors::string_name{"points"};
-  score.legacy_field_id = 3;
 
   REQUIRE(registration_result_ok(caors::registration::type_<schema_policy_actor>(
                                      "caors.test.serialization.schema_policy_actor")
@@ -91,8 +89,6 @@ void require_schema_policy_parent_metadata() {
   child_id.field_id = 1;
   caors::serialization::field_options child_score = caors::serialization::make_field("score");
   child_score.field_id = 7;
-  child_score.legacy_serialized_name = caors::string_name{"points"};
-  child_score.legacy_field_id = 3;
 
   REQUIRE(registration_result_ok(caors::registration::type_<schema_policy_child>(
                                      "caors.test.serialization.schema_policy_child")
@@ -654,7 +650,7 @@ TEST_CASE("serialization - variant reader ignores unknown object members", "[ser
 using namespace caors::tests::serialization;
 
 
-TEST_CASE("serialization - schema policies support legacy fields and unknown members",
+TEST_CASE("serialization - schema policies handle unknown members",
           "[serialization]") {
   require_schema_policy_actor_metadata();
 
@@ -664,7 +660,7 @@ TEST_CASE("serialization - schema policies support legacy fields and unknown mem
       caors::core::value(std::int64_t{7}),
   });
   members.push_back(caors::core::record_field{
-      "points",
+      "score",
       caors::core::value(std::int64_t{99}),
   });
   members.push_back(caors::core::record_field{
@@ -815,25 +811,6 @@ TEST_CASE("serialization - schema unknown field rejection checks nested objects"
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
   CHECK(result == caors::serialization::errc::invalid_field);
-}
-
-TEST_CASE("serialization - json reader accepts legacy field names", "[serialization]") {
-  require_schema_policy_actor_metadata();
-
-  schema_policy_actor actor{};
-  const caors::error result = caors::read_json_from(actor, R"({"id":8,"points":64})");
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.id == 8);
-  CHECK(actor.score == 64);
-
-  // 历史文件的普通 map 使用字段旧名，且与本次登记的字段顺序不同。
-  const std::array<std::uint8_t, 13> bytes{0x82, 0xa6, 'p',  'o', 'i', 'n', 't',
-                                           's',  64,   0xa2, 'i', 'd', 8};
-  schema_policy_actor from_file{};
-  REQUIRE(caors::read_messagepack_from(from_file, std::as_bytes(std::span{bytes})).succeeded());
-  CHECK(from_file.id == actor.id);
-  CHECK(from_file.score == actor.score);
 }
 
 TEST_CASE("serialization - explicit schema applies property defaults for missing fields",
