@@ -291,7 +291,6 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/writer.h` 提供事件接口 `writer` 和收集单个不可变值的 `value_writer`。普通 JSON 写出后端见 `caors/serialization/json_writer.h`。
 - `caors/serialization/reader.h` 提供 `reader`、借用的 `reader_node`、从不可变值读取的 `value_reader`，以及多态封装读取函数。
 - `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
-- `caors/serialization/logical_io.h` 聚合上述两个方向的接口。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
 - `caors/serialization/json.h` 声明 `parse_json`，`caors/serialization/messagepack.h` 声明 `parse_messagepack`。两者均可将普通格式输入解析为不可变值。
 - `caors/serialization/value_json.h` 和 `caors/serialization/value_messagepack.h` 提供自描述 Value 的编解码，以及使用显式契约读写普通格式的重载。
