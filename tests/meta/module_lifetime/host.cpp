@@ -20,7 +20,7 @@
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/view_factory.h"
 #include "caors/registration.h"
-#include "caors/serialization/codec.h"
+#include "caors/serialization/cap/codec.h"
 #include "caors/serialization/schema_query.h"
 #include "fixture.h"
 
@@ -122,25 +122,17 @@ int main(int argc, char** argv) {
   caors::serialization::value_writer output{};
   if (!logical_view || logical_view->write(output.events()))
     return fail("插件逻辑 Codec 写出失败");
-  auto logical_value = output.finish();
-  if (!logical_value || *logical_value != caors::core::value{std::int64_t{24}})
-    return fail("插件逻辑 Codec 写出了错误的值");
-  auto second_codec = caors::serialization::find_codec(second_type);
-  auto second_codec_view = second_codec.bind(second_owned.ref());
-  auto second_value = second_codec_view.make_value({});
-  if (!second_type || !second_owned || !second_codec || !second_codec_view || !second_value ||
-      !second_value->as_string()) {
+  auto second_value = output.finish();
+  if (!second_value || !second_value->as_string())
     return fail("插件 Codec 生成独立字符串失败");
-  }
-  second_codec_view = {};
-  second_codec = {};
-
   second_type = {};
   std::weak_ptr<const void> second_owner = second->binary;
   if (registry.detach_layer(*second->layer)) {
     return fail("第二个插件分离或关闭失败");
   }
-  if (*logical_view || !logical_view->write(output.events()))
+  caors::serialization::value_writer detached_output{};
+  if (*logical_view ||
+      logical_view->write(detached_output.events()) != caors::serialization::errc::unsupported)
     return fail("已分离插件的逻辑 Codec 仍可调用");
   *logical_view = {};
   second_owned.reset();
@@ -232,9 +224,12 @@ int main(int argc, char** argv) {
       caors::meta::construction_source::constructor,
       std::span<const caors::argument>{constructor_arguments.data(), constructor_arguments.size()});
   const int* constructed_value = reflected_property.get_ref(constructor_owned.ref()).try_get<int>();
-  auto codec = caors::serialization::find_codec(reflected);
-  auto codec_view = codec.bind(owned.ref());
-  const auto codec_value = codec_view.make_value(caors::serialization::context{});
+  auto codec = reflected.capability<caors::serialization::cap::codec>();
+  auto codec_view = owned.ref().capability<caors::serialization::cap::codec>();
+  caors::serialization::value_writer encoded{};
+  if (!codec_view || codec_view->write(encoded.events()))
+    return fail("插件 Codec 写出整数失败");
+  const auto codec_value = encoded.finish();
   if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
       !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
       reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
@@ -257,7 +252,7 @@ int main(int argc, char** argv) {
       !proxy_capability || !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 ||
       !proxy_view || proxy_view.proxy_value() != 42 || !codec || !reflected.constructible(1) ||
       !constructor_owned || constructed_value == nullptr || *constructed_value != 88 ||
-      !codec.can_make_value() || !codec_view || !codec_value) {
+      !codec.can_write() || !codec_value || *codec_value != caors::core::value{std::int64_t{42}}) {
     return fail("插件反射类型、方法或能力没有发布");
   }
   observation.destructions.store(0);
@@ -280,9 +275,9 @@ int main(int argc, char** argv) {
       reflected || reflected_property || reflected_accessor || reflected_method ||
       reflected_overload || reflected_nested || owned || object ||
       reflected.create_owned(caors::meta::construction_source::factory) || factory_owned ||
-      constructor_owned || codec || codec.can_make_value() || codec.can_read() ||
-      codec.can_write() || codec_view || codec_view.make_value({}) || reflected_object ||
-      created_owner || enum_value || record_metadata() ||
+      constructor_owned || codec || codec.can_write() || *codec_view ||
+      codec_view->write(detached_output.events()) != caors::serialization::errc::unsupported ||
+      reflected_object || created_owner || enum_value || record_metadata() ||
       caors::serialization::contains(reflected) || reflected.metadata().find(category_key) ||
       proxy_capability || proxy_facade || typed_proxy || typed_proxy.proxy_value() != 0 ||
       proxy_view || sequence || set || associative || *key_iterator || (*map_iterator).first ||
@@ -322,7 +317,7 @@ int main(int argc, char** argv) {
   proxy_view = {};
   typed_proxy = {};
   proxy_facade = {};
-  codec_view = {};
+  *codec_view = {};
   codec = {};
   constructor_owned.reset();
   factory_owned.reset();

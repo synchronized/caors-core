@@ -7,7 +7,7 @@
 
 JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`parse_json` 和 `parse_messagepack` 可独立解析格式。[旧格式入口](../../include/caors/serialization/operations.h)
 
-静态 Codec 的 `make_value` 回调返回 `result<core::value>`。使用 `codec_ops` 的宿主和插件需一起重编译。
+业务 Codec 在注册代中显式登记。调用方选择对应版本的冻结 Plan，采集和恢复使用该代绑定的实现。
 
 ## 用冻结 Plan 读写普通配置
 
@@ -139,7 +139,7 @@ auto status = types.type<distance>(distance_guid)
 对 `std::filesystem::path`、标准纳秒至小时的六种整型时长以及 `system_clock::time_point`，
 包含 `caors/serialization/cap/codec/std.h` 后可用 `.capability(serialization::cap::codec::of<T>())`
 显式登记。普通 JSON 和 MessagePack 中，路径使用 UTF-8 通用路径字符串，时长使用自身单位的有符号整数，
-系统时间点使用 Unix epoch 毫秒，亚毫秒向零截断。超出时钟范围的输入会使恢复失败并保留原值。旧流式 Codec 延续原有路径编码。
+系统时间点使用 Unix epoch 毫秒，亚毫秒向零截断。超出时钟范围的输入会使恢复失败并保留原值。
 
 这个 Codec 支持采集、构造和整值替换。额外请求就地恢复会使计划构建失败。为同一类型另外声明 `record` 时，Plan 使用记录字段。
 透明 Optional 的内部 Codec 须声明 `nullable = false`，执行时也会拒绝其读写 Null。
@@ -267,7 +267,7 @@ auto status = types.type<ticket>(ticket_id)
 
 ## 设计目标
 
-原生对象的持久化策略、字段集合和操作方向在注册代冻结时确定。一次执行只传入对应的 Plan、对象和执行选项。工具可独立保存逻辑值与契约，按版本规则迁移。兼容字段 Reader、Writer 和静态 Codec 可以独立调用。
+原生对象的持久化策略、字段集合和操作方向在注册代冻结时确定。一次执行只传入对应的 Plan、对象和执行选项。工具可独立保存逻辑值与契约，按版本规则迁移。兼容字段 Reader 和 Writer 仍可独立调用。
 
 ## 核心概念
 
@@ -277,7 +277,7 @@ auto status = types.type<ticket>(ticket_id)
 `serialization::record`、`serialization::field_options`、`serialization::field_schema`、`serialization::context`、
 `serialization::writer`、`serialization::reader`、`serialization::text_writer`、
 `serialization::json_writer`、`serialization::json_reader`、`serialization::value_reader` 和
-`serialization::codec_traits<T>`。
+`serialization::cap::codec`。
 根命名空间提供 `to_json`、`read_json_from`、`to_messagepack` 和 `read_messagepack_from` 四个配置入口的别名。reader、writer、result 以及
 `write_*_to()` 这类复用调用方 sink 的入口使用 `serialization::` 下的短名称。
 
@@ -293,7 +293,7 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/writer.h`：`serialization::writer`、`serialization::text_writer` 和
   `serialization::json_writer`。
 - `caors/serialization/reader.h`：`serialization::reader`。
-- `caors/serialization/codec.h`：类型级 codec 扩展点，以及接入 `meta::capabilities` 的能力查询包装。
+- `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
 - `caors/serialization/dom_reader.h`：从不可变值读入的 reader 后端。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
 - `caors/serialization/operations.h` 提供 JSON 解析和不可变值的字段后端写出。
@@ -330,7 +330,7 @@ buffer：
 | `plan.restore_into(root, value)` | 从不可变值读回对象 | 按冻结契约预检并写回可写根 |
 | `read_json_from(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
 | `serialization::execution_options` | Plan 单次执行的资源与预算 | 设置结果资源、暂存资源、逻辑深度和大小上限 |
-| `serialization::context` | 兼容静态 Codec 的调用上下文 | 由使用该接口的回调解释其配置 |
+| `serialization::context` | 兼容字段 Reader 的调用上下文 | 提供多态封装的字段名 |
 | `json_options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
 
 自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。原生记录通过 `constructor_binding` 或 `factory_binding` 声明构造参数，自定义 Codec 可实现 `construct(reader_node, memory_resource*)`。根的深度为 1，单次操作用 `execution_options::max_depth` 限制逻辑树深度。
@@ -353,11 +353,11 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 ### 兼容字段写出后端
 
-`field_writer` 接收 `begin_object()`、`begin_field(field_schema)` 等事件，`text_writer` 和 `json_field_writer` 接受按名称写出的字段。兼容静态 Codec 可以直接写入这些后端。`write_value_to(field_writer&, const core::value&)` 可以输出匿名记录；要求数字编号的后端会拒绝只有名称的字段。
+`field_writer` 接收 `begin_object()`、`begin_field(field_schema)` 等事件，`text_writer` 和 `json_field_writer` 接受按名称写出的字段。`write_value_to(field_writer&, const core::value&)` 可以输出匿名记录；要求数字编号的后端会拒绝只有名称的字段。
 
 ### 兼容字段读入后端
 
-`json_reader` 从文本读取，`field_value_reader` 从不可变值读取。兼容静态 Codec 可使用 `codec.bind(ref).read(context, reader)` 读取原生值。两个后端均可用 `context.config.polymorphic` 识别自定义类型和载荷字段，取得类型 GUID，进入和退出载荷。派生对象的创建和所有权转移按其冻结计划或业务工厂处理。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
+`json_reader` 从文本读取，`field_value_reader` 从不可变值读取。两个后端均可用 `context.config.polymorphic` 识别自定义类型和载荷字段，取得类型 GUID，进入和退出载荷。派生对象的创建和所有权转移按其冻结计划或业务工厂处理。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
 ### JSON
 
@@ -397,8 +397,6 @@ auto status = caors::read_json_from(plan, instance, text);
 - `allow_trailing_commas`：是否允许对象和数组末尾多一个逗号。
 - `duplicate_key_policy` 默认为 `reject`。直接使用 JSON 后端或普通解析器时，可以显式选择 `use_first` 或 `use_last`；冻结 Plan 的记录读取拒绝重复字段。
 
-旧静态 Codec 可用 `codec.bind(ref).write(context, field_writer)` 和 `codec.bind(ref).read(context, field_reader)` 验证自身的字段格式。
-
 类型化 `json_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称和检查重复键的过程不会将输入文本写入进程驻留池。`parse_json` 和 `parse_messagepack` 把记录字段名保存为拥有式字符串。
 
 ### MessagePack
@@ -437,10 +435,6 @@ MessagePack 规定的大端字节序处理。
 拥有型字符串、`guid` 和 `type_guid` 由冻结 Plan 的标量策略处理。借用的 `std::string_view` 需要显式登记只写 Codec 才能保存快照。
 
 冻结 Plan 的扩展协议是 `serialization::cap::codec`。[自定义 Codec](#plan-中的自定义-codec) 说明登记、契约和三个读写方向。
-
-直接使用兼容字段后端的类型可特化 `serialization::codec_traits<T>`，通过 `codec_of<T>()` 或 `find_codec(meta::type)` 取得静态 Codec。将它绑定到同类型的借用或拥有值后，可按已提供的方向调用 `write(context, field_writer)`、`read(context, field_reader)` 或 `make_value(context)`。读取前会检查宿主是否可写以及 `context` 是否满足该 Codec 的 `decode_requirement`。[静态 Codec 用例](../../tests/serialization/codec/custom_codec_test.cpp)
-
-静态 Codec 通过 `can_write()`、`can_read()` 和 `can_make_value()` 报告各操作。它可以在 traits 上声明 `decode_requirement`。例如需要 `borrowed_storage` 的读回操作要求宿主提供稳定存储，条件不满足时返回 `unsupported`。独立调用静态 Codec 时可传入 `context`，类型化 Plan Codec 的内存分配则使用执行选项中的结果资源。
 
 ### 配置校验 schema
 

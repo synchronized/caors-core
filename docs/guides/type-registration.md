@@ -166,8 +166,7 @@ nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。�
   只返回已注册类型。
 - registry 只保存显式注册后的稳定元数据和模块数据，例如名称、GUID、父类型、nested 关系、factory、
   字段、方法和序列化 Schema 元数据。
-- static capability 用于类型固有能力，例如对象指针、对象句柄和 `codec_traits<T>` 生成的
-  codec 函数表，通过 `meta::type::get_capability<C>()` 查询，不需要单独注册 codec。
+- static capability 用于类型固有能力，例如对象指针和对象句柄的访问函数。序列化 Codec 通过注册代显式登记。
 - dynamic capability 用于用户或插件扩展能力，通过 `registration::type_<T>("name").meta().capability(ops).commit()`
   挂到注册类型数据；
   它不是业务类型注册，也不替代稳定 name/GUID/父类型等 meta 注册数据。

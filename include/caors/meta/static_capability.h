@@ -54,9 +54,6 @@ template <typename... Lists> using concat_type_lists_t = typename concat_type_li
 /** @brief object 模块的 C++ 类型静态能力贡献 tag。 */
 struct object_static_capability_module {};
 
-/** @brief serialization 模块的 C++ 类型静态能力贡献 tag。 */
-struct serialization_static_capability_module {};
-
 /** @brief 用户或外部模块的 C++ 类型静态能力贡献 tag。 */
 struct custom_static_capability_module {};
 
@@ -74,8 +71,7 @@ template <typename T> struct extension_static_capability_modules {
 template <typename T> struct static_capability_modules {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   using type = list_detail::concat_type_lists_t<
-      type_list<object_static_capability_module, serialization_static_capability_module,
-                custom_static_capability_module>,
+      type_list<object_static_capability_module, custom_static_capability_module>,
       typename extension_static_capability_modules<value_type>::type>;
 };
 

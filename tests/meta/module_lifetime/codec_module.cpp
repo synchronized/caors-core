@@ -3,12 +3,7 @@
 
 #include "caors/registration.h"
 #include "caors/serialization/cap/codec.h"
-#include "caors/serialization/codec.h"
-#include "caors/serialization/error.h"
-#include "caors/serialization/types.h"
 #include "fixture.h"
-
-#include <string_view>
 
 namespace {
 
@@ -17,21 +12,10 @@ struct second_plugin_type {
 };
 
 struct logical_codec {
-  static caors::error write(caors::serialization::writer& out, const second_plugin_type& item) {
-    return out.write_i64(item.value);
+  static caors::error write(caors::serialization::writer& out, const second_plugin_type&) {
+    return out.write_string("second-plugin-result-requires-owned-storage");
   }
 };
-
-caors::result<caors::core::value> make_value(const caors::serialization::context&,
-                                             const caors::meta::any_ref& source) {
-  const auto* value = source.try_get<second_plugin_type>();
-  if (value == nullptr) {
-    return caors::fail<caors::core::value>({caors::serialization::errc::invalid_type});
-  }
-  return caors::core::value{std::string_view{"second-plugin-result-requires-owned-storage"}};
-}
-
-const caors::serialization::codec_ops legacy_ops{nullptr, nullptr, nullptr, nullptr, &make_value};
 
 } // namespace
 
@@ -41,7 +25,6 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft, module_obse
               .meta()
               .property("value", &second_plugin_type::value)
               .capability(caors::serialization::cap::codec::of<second_plugin_type, logical_codec>())
-              .capability(legacy_ops)
               .serialization()
               .field("value")
               .commit();

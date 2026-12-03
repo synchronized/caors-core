@@ -314,7 +314,7 @@ layer lease 保证记录生命周期。primary layer 在发布后保持 append-o
 
 - `meta::resolve<T>()`：解析 C++ 类型视图，优先返回已注册 `meta::type`；没有注册时退回
   C++ 类型视图。反射、序列化、value 和对象模块在只需要布局、类型形态、内置 ops、
-  static capability 或 codec 时统一使用这个入口。
+  static capability 时使用这个入口。序列化 Codec 从目标注册代查询。
 - `meta::find<T>()` / `meta::find(name/guid)`：查询已注册类型。需要稳定名称、GUID、父类型、
   factory、反射属性、方法、metadata 或动态 capability 时使用这个入口；未注册 C++ 类型返回空视图。
 
@@ -484,7 +484,7 @@ caors::registration::type_<actor>("game.actor")
 - `meta::registry` 是注册后元数据和模块数据索引。只有显式 `registration::type_<T>("name")` 注册后的类型，
   才拥有稳定名称、GUID、父类型关系、属性、方法、对象数据和序列化 Schema 元数据 等全局可查询数据。
 - static capability 用于类型固有能力。能力由模块在编译期按 `T` 生成，例如
-  `objects::ptr<T>` 访问函数、对象 handle 函数表和 `codec_traits<T>` 生成的 codec 函数表。
+  `objects::ptr<T>` 访问函数和对象 handle 函数表。
   它们通过 `meta::type` 查询，不要求类型先注册到 registry。
 - dynamic capability 用于用户或插件扩展能力。它挂在已注册类型的 `type_record` 上，
   适合矩阵、图、脚本桥接、编辑器扩展等 CAORS 不内置的 concept table。公开写入入口是
@@ -508,7 +508,7 @@ caors::registration::type_<actor>("game.actor")
 property/method view、`any`、`any_ref`、容器 view、capability facade 和 raw ops 都是当前 runtime
 内的进程内对象，不是稳定 ABI 数据包。完整约束见 [module-boundary.md](../concepts/module-boundary.md)。
 
-static capability 依赖模板特化可见性。用户类型及其 `codec_traits<T>`、object adapter 或自定义
+static capability 依赖模板特化可见性。用户类型及其 object adapter 或自定义
 `static_capability` 特化应放在同一个公共头或配套 adapter 头中，并在首次使用
 `resolve<T>()`、`id_of<T>()`、`any::from<T>()` 等可能实例化静态节点的入口前包含。使用同一类型的
 不同翻译单元必须采用一致的 adapter 边界；CAORS 不支持先实例化静态节点、再补充特化的包含顺序。
@@ -551,15 +551,15 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 - `capability` 表示能力槽位或可查询能力，例如“这个类型是否具备序列化 codec 能力”。
 - `*_ops` 表示某个 capability 的具体类型擦除操作表，通常由函数指针和少量只读元数据组成，例如
-  `meta::cap::sequence_ops`、`objects::detail::ptr_ops`、`objects::detail::handle_ops` 和 `codec_ops`。
+  `meta::cap::sequence_ops`、`objects::detail::ptr_ops`、`objects::detail::handle_ops` 和 `serialization::cap::codec_ops`。
 - `*_capability` 表示类型级公开 facade，封装 `meta::type` 和内部 `*_ops`，提供更适合用户代码调用的
-  方法。可绑定的 capability 会声明 `view_type`；例如 `serialization::codec_capability` 可以直接读写序列化数据。
+  方法。可绑定的 capability 会声明 `view_type`；例如 `any_ref.capability<serialization::cap::codec>()` 可绑定实例并写出逻辑值。
 - 外部实例访问优先使用绑定后的 `*_view`，例如
   `any_ref.capability<meta::cap::sequence>()` 或
   `any_ref.get_capability<objects::ptr_capability>()`。`*_ops` 是 raw ops 函数表，面向高级扩展与内部适配，
   不作为普通业务代码的首选入口。
 - `*_fn` 类型别名应尽量嵌套在对应 `*_ops` 内，例如 `value_ops::assign_fn`、
-  `value_ops::resource_construct_fn`、`codec_ops::write_fn` 和 `objects::detail::ptr_ops::get_fn`；除
+  `value_ops::resource_construct_fn` 和 `objects::detail::ptr_ops::get_fn`；除
   `registration_fn` 这类独立回调外，不在模块命名空间顶层继续暴露函数指针别名。
 - `*_ops_model<T>` 表示针对具体 C++ 类型 `T` 生成 `*_ops` 的 model 层。model 负责把 `T`
   的成员函数、traits 或 codec 策略转换成稳定生命周期的静态 `*_ops` 表；`*_ops_ptr_of<T>()`
@@ -584,13 +584,12 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 二元组和 tuple-like 类型可通过 `meta::make_pair_view(ref)` 与 `meta::make_tuple_view(ref)` 访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
 模块静态能力通过 `meta::capabilities::module_static_capability_list<Module, T>` 声明。
-`meta::capabilities::static_capability_modules<T>` 是模块 tag 聚合入口，默认包含 object、serialization
-和 custom 三个模块 tag；外部模块可以特化 `extension_static_capability_modules<T>` 追加自己的 module tag，
+`meta::capabilities::static_capability_modules<T>` 是模块 tag 聚合入口，默认包含 object 和 custom 两个模块 tag；外部模块可以特化 `extension_static_capability_modules<T>` 追加自己的 module tag，
 再由 `static_capability_list<T>` 合并所有模块贡献的 `type_list<Capability...>`。`meta::type` 查询链路会把这些能力整理成一张静态
 `capability_entry` 表。公开查询优先使用 `meta::type::get_capability<T>()` 或
 `meta::type::has_capability<T>()`；该入口会先查询 C++ 类型静态能力，再回退到运行期
-capability 索引。对象指针、对象句柄和 serialization codec 都通过 `meta::type` 的统一入口查询公开 facade；
-内部 `objects::detail::ptr_ops`、`objects::detail::handle_ops` 和 `codec_ops` 只作为实现细节保留。
+capability 索引。对象指针和对象句柄通过 `meta::type` 的统一入口查询公开 facade；
+内部 `objects::detail::ptr_ops` 和 `objects::detail::handle_ops` 只作为实现细节保留。
 
 动态扩展能力通过 `registration::type_<T>("name").meta().capability(ops)`、`registration::type_<T>("name").meta().capability<Capability>()`
 或内部稳定指针入口挂接到注册类型数据；类型必须通过 `registration::type_<T>("name").commit()`
@@ -599,14 +598,13 @@ capability 索引。对象指针、对象句柄和 serialization codec 都通过
 由 CAORS 持有其生命周期；查询仍通过 `meta::type::get_capability<Capability>()` 或
 对应 facade 查询。默认用户 capability 返回只读指针；内置公开
 facade 可以通过 `type_capability_traits` 返回轻量对象。拿得到 C++ 类型 `T` 时，也可以通过
-`meta::capabilities::get<Capability, T>()` 直接查询静态能力。serialization codec 会作为静态能力接入
-`meta::type` 查询链路，并通过 `serialization::codec_capability` facade 暴露；当运行期只剩 `type_id` 时，应先通过
+`meta::capabilities::get<Capability, T>()` 直接查询静态能力。序列化 Codec 通过注册代显式登记，再用
+`type.capability<serialization::cap::codec>()` 查询；当运行期只剩 `type_id` 时，应先通过
 meta registry 找回 `meta::type`。
 
 capability 和 registry 的边界：
 
-- C++ 类型静态能力适合“编译期已知 C++ 类型即可生成”的只读函数表，例如对象指针访问函数、
-  句柄访问函数和 `codec_traits<T>` 生成的 codec 操作表。
+- C++ 类型静态能力适合“编译期已知 C++ 类型即可生成”的只读函数表，例如对象指针访问函数和句柄访问函数。
 - 动态能力查询统一通过 `meta::type::get_capability<T>()`。当调用方只剩 `type_id` 时，应先通过
   `meta::find(id)` 从目标 registry 找回 `meta::type`，再查询 capability。
 - 公开写入动态能力时优先使用 `registration::type_<T>("name").meta().capability(ops)`，让 CAORS 持有用户自定义
@@ -988,7 +986,7 @@ if (const matrix_ops* ops = caors::meta::find<matrix>().get_capability<matrix_op
 - `meta::type::get_capability<T>()` / `has_capability<T>()`：面向普通运行期扩展能力。默认返回
   `const T*`，内置公开 facade 可特化为直接返回能力对象。
 - `meta::type::capability<meta::cap::sequence>()`、`get_capability<objects::ptr_capability>()`
-  和 `get_capability<serialization::codec_capability>()`：面向类型级公开 facade。
+  和 `capability<serialization::cap::codec>()`：面向类型级公开 facade。
 - `meta::type::get_raw_ops<T>()` / `has_raw_ops<T>()`：面向 `*_ops` 这类类型擦除函数表。调用点需要自行处理
   空指针、对象绑定和类型匹配。
 - 实例级访问优先使用 capability 查询绑定后的 view，例如

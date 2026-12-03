@@ -3,7 +3,7 @@
 
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/registration.h"
-#include "caors/serialization/codec.h"
+#include "caors/serialization/cap/codec.h"
 #include "caors/serialization/error.h"
 #include "fixture.h"
 
@@ -70,24 +70,10 @@ void plugin_reflected_type::block() const {
 
 const module_capability test_capability{73};
 
-caors::result<caors::core::value> make_codec_value(const caors::serialization::context&,
-                                                   const caors::meta::any& source) {
-  const auto* value = source.try_get<plugin_reflected_type>();
-  return value != nullptr
-             ? caors::ok(caors::core::value(static_cast<std::int64_t>(value->value)))
-             : caors::fail<caors::core::value>({caors::serialization::errc::invalid_type});
-}
-
-caors::result<caors::core::value> make_codec_value_ref(const caors::serialization::context&,
-                                                       const caors::meta::any_ref& source) {
-  const auto* value = source.try_get<plugin_reflected_type>();
-  return value != nullptr
-             ? caors::ok(caors::core::value(static_cast<std::int64_t>(value->value)))
-             : caors::fail<caors::core::value>({caors::serialization::errc::invalid_type});
-}
-
-const caors::serialization::codec_ops test_codec{
-    nullptr, nullptr, nullptr, &make_codec_value, &make_codec_value_ref,
+struct reflected_codec {
+  static caors::error write(caors::serialization::writer& out, const plugin_reflected_type& item) {
+    return out.write_i64(item.value);
+  }
 };
 
 } // namespace
@@ -123,7 +109,8 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
               .nested<plugin_nested_type>("nested")
               .method("block", &plugin_reflected_type::block)
               .capability(&test_capability)
-              .capability(test_codec)
+              .capability(
+                  caors::serialization::cap::codec::of<plugin_reflected_type, reflected_codec>())
               .capability<module_proxy_capability>()
               .factory()
               .constructor<int>()

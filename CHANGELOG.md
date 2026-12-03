@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除旧静态 Codec 的 `codec_traits<T>`、`codec_of<T>()`、`find_codec(type)`、字段回调表和视图。自定义 Codec 通过 `serialization::cap::codec::of<T, Codec>()` 登记，版本相关的行为随注册代冻结。旧上下文中的 Codec 版本、借用存储和解码前置条件一并移除。使用旧接口的宿主与插件需要迁移并重新编译。[自定义 Codec](docs/reference/serialization.md#plan-中的自定义-codec)
+
 - 移除字符串和 GUID 的五个内建 `codec_traits` 特化。拥有型字符串和 GUID 使用冻结 Plan 读写，`std::string_view` 可显式登记只写快照 Codec。[序列化参考](docs/reference/serialization.md#serialization-codec)
 
 - 移除 `serialization::context` 的旧构造回调、递归深度状态以及仅供旧写出端使用的调试类型名选项。原生记录的工厂改用 `factory_binding`，执行深度改用 `execution_options::max_depth`。使用兼容上下文的宿主和插件须一起重新编译。[序列化参考](docs/reference/serialization.md#api-速查)

@@ -5,7 +5,7 @@
 
 ## 文档状态
 
-- 当前状态：已完成；
+- 本文记录旧字段协议的已完成阶段。现行冻结计划遵循[序列化参考](../reference/serialization.md#plan-中的自定义-codec)。
 - 实施范围：codec capability/view 职责收敛与相关测试。
 
 ## 背景

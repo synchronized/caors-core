@@ -76,7 +76,7 @@ R07A–F 保留原设计和验收编号。现有接口、格式 v1 和本机验�
 2026-12-02 修订 SA10–11、SC17–18。Codec 使用 Serialization 自有的 `serialization::cap::codec` 协议，通过类型构建器的 `capability()` 登记。此决定取代早期的 Codec metadata 方案。
 
 1. `serialization::use_capability<C>{}` 为类型选择现有协议。`record` 选择字段记录；`variant_schema` 为 Variant 选择并配置稳定标签。相同 Variant 选择可与其标签配置共存。指向不同策略的显式声明冲突，指定协议或必需配置缺失时构建失败。
-2. 没有显式策略时，当前注册代为该类型登记的 Codec 优先。兼容读写器的旧静态 Codec 不参与推导。
+2. 没有显式策略时，当前注册代为该类型登记的 Codec 优先。
 3. 其余类型必须有唯一默认表示。关联映射和顺序序列同时可用时，诊断列出两者。`sequence_identity` 与 `sequence` 合成带身份序列，仅用 `use_capability<sequence>` 选择。`representation` 须显式选择，链上的每个转换类型独立授权。
 4. 每个原生类型的 Plan 节点只保存所选策略。采集、构造、就地恢复和整值替换各自校验所需操作，缺少操作或子计划不可用时构建失败。构造函数或工厂绑定沿用 Record 规则。
 

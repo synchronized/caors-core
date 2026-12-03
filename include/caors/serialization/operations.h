@@ -4,7 +4,7 @@
 #ifndef CAORS_SERIALIZATION_OPERATIONS_H_
 #define CAORS_SERIALIZATION_OPERATIONS_H_
 
-#include "caors/serialization/codec.h"
+#include "caors/serialization/cap/codec/std.h"
 #include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/dom_reader.h"
 #include "caors/serialization/json_reader.h"

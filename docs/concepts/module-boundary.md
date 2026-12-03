@@ -55,7 +55,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 - `sequence_view`、`cap::set_view`、`cap::associative_view`、`pair_view`、`tuple_view`、`cap::variant_view`、
   `cap::optional_view`、`cap::enumeration_view`；
 - `objects::ptr_view`、`objects::handle_view`；
-- `serialization::schema_view`、`serialization::codec_capability` 等 facade/view。
+- `serialization::cap::codec_facade`、`serialization::cap::codec_view<A>` 等 facade/view。
 
 这些对象内部可能引用 registry layer、`type_record`、运行期对象地址或类型擦除 ops。插件 layer
 detach 后，旧视图应失效；调用方不能绕过有效性检查继续访问内部指针。
