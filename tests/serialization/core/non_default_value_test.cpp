@@ -2,12 +2,21 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "serialization_test_support.h"
-#include "legacy_field_test_support.h"
 
 using namespace caors::tests::serialization;
 
 namespace {
 namespace ser = caors::serialization;
+
+struct non_default_value {
+  explicit non_default_value(int value) : value(value) {}
+
+  int value = 0;
+};
+
+struct non_default_field_actor {
+  non_default_value value{1};
+};
 
 struct non_default_slots {
   std::optional<non_default_value> maybe;
@@ -104,68 +113,119 @@ TEST_CASE("可选值、序列及分支通过冻结的构造参数创建载荷", 
   CHECK(target.items.empty());
   CHECK(std::get<1>(target.choice).value == 9);
 }
+
+struct tracked_value {
+  explicit tracked_value(int n) : value(n) { ++created; }
+  tracked_value(const tracked_value&) = delete;
+  tracked_value& operator=(const tracked_value&) = delete;
+  ~tracked_value() { ++destroyed; }
+
+  int value;
+  static inline int created = 0;
+  static inline int destroyed = 0;
+};
+
+using owner = std::unique_ptr<tracked_value>;
+
+struct owner_factory {
+  static constexpr bool nullable = false;
+  static ser::data_schema schema() {
+    const std::array<ser::schema_node, 2> nodes{ser::schema_record{{}, 0, {{"value", 1, true}}},
+                                                caors::core::value_kind::int64};
+    return ser::data_schema::build(nodes).value();
+  }
+  static caors::result<owner> construct(ser::reader_node input) {
+    const auto field = input.find("value");
+    const auto* number = field ? field->get_if<std::int64_t>() : nullptr;
+    if (!number || !std::in_range<int>(*number) || *number < 0)
+      return caors::unexpected{caors::error{ser::errc::invalid_argument}};
+    return std::make_unique<tracked_value>(static_cast<int>(*number));
+  }
+};
+
+struct owner_field {
+  owner installed;
+  bool accept = true;
+  int attempts = 0;
+
+  bool set(owner&& candidate) {
+    ++attempts;
+    if (!accept)
+      return false;
+    installed = std::move(candidate);
+    return true;
+  }
+};
+
+void register_owner_field(caors::meta::registry_builder& types) {
+  REQUIRE_FALSE(
+      types.type<owner_field>(caors::guid::literal("57f820fb-8669-45f4-bfbe-81dd548cbe31"))
+          .property<nullptr, &owner_field::set>("item")(ser::field{})
+          .metadata(ser::record{})
+          .commit());
+}
+
+TEST_CASE("非默认构造的独占字段缺少持久化策略时在冻结阶段报告字段名", "[serialization]") {
+  caors::meta::registry_builder types;
+  register_owner_field(types);
+  auto registry = types.build().value();
+  ser::plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<owner_field>(ser::plan_operation::restore_into));
+  const auto rejected = builder.build();
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == ser::errc::unsupported);
+  CHECK(rejected.error().path == caors::vector<caors::string>{"item"});
+}
+
+TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只释放候选", "[serialization]") {
+  caors::meta::registry_builder types;
+  register_owner_field(types);
+
+  REQUIRE_FALSE(types.type<owner>(caors::guid::literal("f29383ec-b27d-4654-b723-a579bb2c24f5"))
+                    .capability(ser::cap::codec::of<owner, owner_factory>())
+                    .commit());
+  auto registry = types.build().value();
+  ser::plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<owner_field>(ser::plan_operation::restore_into));
+  const auto plans = builder.build().value();
+  const auto plan = plans.find(registry.resolve<owner_field>()).value();
+  const int created = tracked_value::created;
+  const int destroyed = tracked_value::destroyed;
+  owner_field target;
+  SECTION("从空字段创建对象，替换已有对象") {
+    REQUIRE(caors::read_json_from(plan, target, R"({"item":{"value":7}})"));
+    REQUIRE(target.installed);
+    CHECK(target.installed->value == 7);
+    REQUIRE(caors::read_json_from(plan, target, R"({"item":{"value":9}})"));
+    REQUIRE(target.installed);
+    CHECK(target.installed->value == 9);
+    CHECK(target.attempts == 2);
+    CHECK(tracked_value::created == created + 2);
+    CHECK(tracked_value::destroyed == destroyed + 1);
+  }
+  SECTION("工厂返回错误时不调用 setter") {
+    const auto status = caors::read_json_from(plan, target, R"({"item":{"value":-1}})");
+    REQUIRE_FALSE(status);
+    CHECK(status.error().cause == ser::errc::invalid_argument);
+    CHECK(status.error().path == caors::vector<caors::string>{"item"});
+    CHECK_FALSE(target.installed);
+    CHECK(target.attempts == 0);
+    CHECK(tracked_value::created == created);
+    CHECK(tracked_value::destroyed == destroyed);
+  }
+  SECTION("setter 拒绝候选时原对象保留，候选恰好析构一次") {
+    target.installed = std::make_unique<tracked_value>(1);
+    const auto* original = target.installed.get();
+    target.accept = false;
+    const auto status = caors::read_json_from(plan, target, R"({"item":{"value":7}})");
+    REQUIRE_FALSE(status);
+    CHECK(status.error().cause == ser::errc::invalid_field);
+    CHECK(status.error().path == caors::vector<caors::string>{"item"});
+    REQUIRE(target.installed.get() == original);
+    CHECK(target.installed->value == 1);
+    CHECK(target.attempts == 1);
+    CHECK(tracked_value::created == created + 2);
+    CHECK(tracked_value::destroyed == destroyed + 1);
+  }
+}
 } // namespace
-
-TEST_CASE("serialization - rejects empty non default constructible unique pointers",
-          "[serialization]") {
-  require_non_default_value_metadata();
-
-  non_default_unique_ptr_actor actor{};
-
-  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::invalid_type);
-  CHECK(actor.value == nullptr);
-}
-
-TEST_CASE("serialization - constructs empty non default unique pointers with context strategy",
-          "[serialization]") {
-  require_non_default_value_metadata();
-
-  non_default_unique_ptr_actor actor{};
-  caors::serialization::context context = non_default_construction_context();
-
-  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = read_legacy_fields(context, actor, input);
-
-  REQUIRE(result.succeeded());
-  REQUIRE(actor.value != nullptr);
-  CHECK(actor.value->value == 7);
-}
-
-TEST_CASE("serialization - destroys constructed values when wrapper takeover fails",
-          "[serialization]") {
-  require_failing_takeover_actor_metadata();
-  takeover_rollback_value::reset_counts();
-
-  failing_takeover_actor actor{};
-  caors::serialization::context context = takeover_rollback_construction_context();
-
-  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = read_legacy_fields(context, actor, input);
-
-  REQUIRE(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::invalid_field);
-  CHECK(actor.value.value == nullptr);
-  CHECK(takeover_rollback_value::constructed_count == 1);
-  CHECK(takeover_rollback_value::destroyed_count == 1);
-}
-
-TEST_CASE("serialization - updates existing non default constructible unique pointers",
-          "[serialization]") {
-  require_non_default_value_metadata();
-
-  non_default_unique_ptr_actor actor{};
-  actor.value = std::make_unique<non_default_value>(1);
-
-  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = read_legacy_fields({}, actor, input);
-
-  REQUIRE(result.succeeded());
-  REQUIRE(actor.value != nullptr);
-  CHECK(actor.value->value == 7);
-}

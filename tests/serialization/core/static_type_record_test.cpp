@@ -1,63 +1,49 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 原测试文件：serialization_static_type_record_context_memory_resource_constructs_empty_wrapper_values_test.cpp
-
-#include "legacy_field_test_support.h"
-#include "serialization_static_type_record_test_support.h"
+#include "actor_plan_test_support.h"
+#include "caors/memory.h"
+#include "caors/meta/cap/representation/model.h"
 
 #include <limits>
 
 using namespace caors::tests::serialization;
-using namespace caors::tests::serialization::static_type_record;
 
-TEST_CASE("serialization - context memory resource constructs empty wrapper values",
-          "[serialization]") {
-  require_context_resource_holder_metadata();
+namespace {
+enum class static_enum_color : unsigned char { red = 1, blue = 2 };
+struct static_enum_actor {
+  std::vector<static_enum_color> colors;
+};
+} // namespace
 
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::serialization::context context{};
-  context.resolvers.memory.result_resource = &tracking;
-
-  std::size_t allocation_count = 0;
+TEST_CASE("标准容器内的拥有型字符串使用 Plan 的结果资源", "[serialization][memory]") {
+  struct names_record {
+    std::vector<caors::string> names;
+  };
+  auto [plans, type] = single_field_plans<names_record, &names_record::names>(
+      caors::guid::literal("88f49535-562b-4bff-99dd-4f073036bf19"), "names");
+  auto plan = plans.find(type).value();
+  caors::tracking_resource result{&caors::get_system_memory_resource()};
   {
-    context_resource_holder decoded{};
-    caors::serialization::json_reader input{
-        R"({"unique":{"value":7},"shared":{"value":9},"names":["Ada","Grace"],"maybe":"present","choice":[1,"variant"]})"};
-    const caors::error status = read_legacy_fields(context, decoded, input);
-    REQUIRE(status.succeeded());
-
-    REQUIRE(decoded.unique != nullptr);
-    REQUIRE(decoded.shared != nullptr);
-    CHECK(decoded.unique->value == 7);
-    CHECK(decoded.shared->value == 9);
-    REQUIRE(decoded.names.size() == 2);
-    CHECK(decoded.names[0] == "Ada");
-    CHECK(decoded.names[0].get_allocator().resource() == &tracking);
-    CHECK(decoded.names[1] == "Grace");
-    CHECK(decoded.names[1].get_allocator().resource() == &tracking);
-    REQUIRE(decoded.maybe.has_value());
-    CHECK(*decoded.maybe == "present");
-    CHECK(decoded.maybe->get_allocator().resource() == &tracking);
-    REQUIRE(std::holds_alternative<caors::string>(decoded.choice));
-    CHECK(std::get<caors::string>(decoded.choice) == "variant");
-    CHECK(std::get<caors::string>(decoded.choice).get_allocator().resource() == &tracking);
-
-    allocation_count = tracking.statistics().allocation_count;
-    CHECK(allocation_count >= 2);
-    CHECK(tracking.statistics().bytes_in_use >= sizeof(context_resource_value) * 2);
+    caors::tracking_resource scratch{&caors::get_system_memory_resource()};
+    names_record restored;
+    caors::serialization::execution_options options;
+    options.result_resource = &result;
+    options.scratch_resource = &scratch;
+    REQUIRE(caors::read_json_from(
+        plan, restored,
+        R"({"names":["first name long enough to allocate","second name long enough to allocate"]})",
+        options));
+    REQUIRE(restored.names.size() == 2);
+    CHECK(restored.names[0] == "first name long enough to allocate");
+    CHECK(restored.names[1] == "second name long enough to allocate");
+    for (const auto& name : restored.names)
+      CHECK(name.get_allocator().resource() == &result);
+    CHECK(result.statistics().bytes_in_use > 0);
   }
-
-  CHECK(tracking.statistics().deallocation_count == allocation_count);
-  CHECK(tracking.statistics().bytes_in_use == 0);
+  CHECK(result.statistics().bytes_in_use == 0);
+  CHECK(result.statistics().allocation_count == result.statistics().deallocation_count);
 }
-
-// 原测试文件：serialization_static_type_record_enum_ops_handles_unregistered_enum_values_test.cpp
-
-#include "serialization_static_type_record_test_support.h"
-
-using namespace caors::tests::serialization;
-using namespace caors::tests::serialization::static_type_record;
 
 TEST_CASE("冻结计划从只读和拥有型枚举采集登记名称", "[serialization]") {
   namespace ser = caors::serialization;
@@ -81,79 +67,93 @@ TEST_CASE("冻结计划从只读和拥有型枚举采集登记名称", "[seriali
   }
 }
 
-TEST_CASE("serialization - static enum data handles unregistered enum values", "[serialization]") {
-  require_serializable_property_type<static_enum_actor>(
-      "caors.test.serialization.static_enum_actor", "colors", &static_enum_actor::colors);
-
-  const static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
-  caors::serialization::json_field_writer writer;
-  REQUIRE(write_legacy_fields({}, actor, writer).succeeded());
-  const auto& text = writer.text();
-  CHECK(text == R"({"colors":[2,1]})");
-
-  static_enum_actor decoded{};
-  caors::serialization::json_reader input{R"({"colors":[1,2]})"};
-  const caors::error result = read_legacy_fields({}, decoded, input);
-  REQUIRE(result.succeeded());
-  REQUIRE(decoded.colors.size() == 2);
-  CHECK(decoded.colors[0] == static_enum_color::red);
-  CHECK(decoded.colors[1] == static_enum_color::blue);
-}
-
 namespace {
+using namespace caors;
+namespace ser = caors::serialization;
+
 enum legacy_flag : std::int8_t { stopped = -1, running = 2 };
-enum class wide_state : std::uint64_t { zero = 0 };
-struct numeric_enum_fields {
+enum class wide_state : std::uint64_t {};
+
+struct wide_state_representation {
+  static constexpr bool enabled = true;
+  using value_type = wide_state;
+  using representation_type = std::uint64_t;
+  static representation_type to_representation(value_type value) {
+    return static_cast<representation_type>(value);
+  }
+  static value_type from_representation(representation_type value) {
+    return static_cast<value_type>(value);
+  }
+};
+
+struct enum_fields {
   legacy_flag flag = stopped;
-  wide_state value = wide_state::zero;
+  wide_state value{};
 };
 } // namespace
 
-TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[serialization]") {
-  REQUIRE(
-      registration_result_ok(caors::registration::enum_<legacy_flag>("caors.test.enum.legacy_flag")
-                                 .value("stopped", stopped)
-                                 .value("running", running)
-                                 .value("on", running)
-                                 .commit()));
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<numeric_enum_fields>("caors.test.enum.numeric_fields")
-          .meta()
-          .property("flag", &numeric_enum_fields::flag)
-          .property("value", &numeric_enum_fields::value)
-          .serialization()
-          .commit()));
-  numeric_enum_fields object{};
-  caors::serialization::json_reader object_input{R"({"flag":2,"value":18446744073709551615})"};
-  REQUIRE(read_legacy_fields({}, object, object_input).succeeded());
-  CHECK(object.flag == running);
-  CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
-  caors::serialization::json_field_writer writer;
-  REQUIRE(write_legacy_fields({}, object, writer).succeeded());
-  const auto& json = writer.text();
-  CHECK(json == R"({"flag":2,"value":18446744073709551615})");
+TEST_CASE("枚举序列按名称往返，拒绝未知名称并定位未登记的元素", "[serialization]") {
+  meta::registry_builder types;
+  auto colors =
+      types.type<static_enum_color>(guid::literal("3370eb43-11ef-49b3-83fa-b0417099c094"));
+  colors.value("red", static_enum_color::red);
+  colors.value("blue", static_enum_color::blue);
+  REQUIRE_FALSE(colors.commit());
+  REQUIRE_FALSE(types.type<static_enum_actor>(guid::literal("512b74b1-3753-42aa-9d81-643bb4a95147"))
+                    .property<&static_enum_actor::colors>("colors")(ser::field{})
+                    .metadata(ser::record{})
+                    .commit());
+  auto [plans, type] = record_plans<static_enum_actor>(types);
+  const auto plan = plans.find(type).value();
+  static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
+  CHECK(caors::to_json(plan, actor).value() == R"({"colors":["blue","red"]})");
+  REQUIRE(caors::read_json_from(plan, actor, R"({"colors":["red","blue"]})"));
+  const std::vector expected{static_enum_color::red, static_enum_color::blue};
+  CHECK(actor.colors == expected);
+  const auto invalid = caors::read_json_from(plan, actor, R"({"colors":["blue","green"]})");
+  REQUIRE_FALSE(invalid);
+  CHECK(actor.colors == expected);
+  actor.colors[1] = static_cast<static_enum_color>(9);
+  const auto capture = plan.capture(meta::make_any_ref(type, actor));
+  REQUIRE_FALSE(capture);
+  CHECK(capture.error().cause == ser::errc::not_found);
+  CHECK(capture.error().path == vector<string>{"colors", "1"});
+}
 
-  caors::serialization::json_reader next_input{R"({"flag":3})"};
-  CHECK(read_legacy_fields({}, object, next_input) == caors::serialization::errc::invalid_argument);
-  CHECK(object.flag == running);
-  caors::serialization::json_reader last_input{R"({"flag":2,"value":-1})"};
-  CHECK(read_legacy_fields({}, object, last_input) == caors::serialization::errc::invalid_argument);
-  CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
-
-  auto record = [](std::uint64_t flag) {
-    const std::array fields{caors::core::record_field{"flag", caors::core::value{flag}},
-                            caors::core::record_field{"value", caors::core::value{7}}};
-    return caors::core::value::record({}, fields).value();
-  };
-  numeric_enum_fields decoded{};
-  const auto valid_value = record(2);
-  caors::serialization::field_value_reader valid_reader{valid_value};
-  REQUIRE(read_legacy_fields({}, decoded, valid_reader).succeeded());
-  CHECK(decoded.flag == running);
-  CHECK(static_cast<std::uint64_t>(decoded.value) == 7);
-  const auto overflow_value = record(UINT64_MAX);
-  caors::serialization::field_value_reader overflow_reader{overflow_value};
-  CHECK(read_legacy_fields({}, decoded, overflow_reader) ==
-        caors::serialization::errc::invalid_argument);
-  CHECK(decoded.flag == running);
+TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表示", "[serialization]") {
+  meta::registry_builder types;
+  auto flags = types.type<legacy_flag>(guid::literal("9630c2c9-91fa-47c7-86ca-51980b9b10a0"));
+  flags.value("stopped", stopped);
+  flags.value("running", running);
+  REQUIRE_FALSE(flags.commit());
+  using contract = meta::cap::representation;
+  REQUIRE_FALSE(
+      types.type<wide_state>(guid::literal("526f885b-936e-4198-bbae-afac93246efb"))
+          .capability(meta::cap::capability_model<contract, wide_state_representation>::make())
+          .metadata(ser::use_capability<contract>{})
+          .commit());
+  REQUIRE_FALSE(types.type<enum_fields>(guid::literal("11f489be-95c9-4bdb-ad39-5aba6d50600e"))
+                    .property<&enum_fields::flag>("flag")
+                    .property<&enum_fields::value>("value")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  auto [plans, type] = record_plans<enum_fields>(types);
+  const auto plan = plans.find(type).value();
+  constexpr std::string_view json = R"({"flag":"running","value":18446744073709551615})";
+  enum_fields actor;
+  REQUIRE(caors::read_json_from(plan, actor, json));
+  CHECK(actor.flag == running);
+  CHECK(static_cast<std::uint64_t>(actor.value) == std::numeric_limits<std::uint64_t>::max());
+  CHECK(caors::to_json(plan, actor).value() == json);
+  const auto saved = plan.capture(meta::make_any_ref(type, actor));
+  REQUIRE(saved);
+  enum_fields restored;
+  REQUIRE(plan.restore_into(meta::make_any_ref(type, restored), *saved));
+  CHECK(restored.flag == running);
+  CHECK(restored.value == actor.value);
+  for (auto bad : {R"({"flag":2})", R"({"flag":"unknown"})", R"({"value":-1})"}) {
+    CHECK_FALSE(caors::read_json_from(plan, restored, bad));
+    CHECK(restored.flag == running);
+    CHECK(restored.value == actor.value);
+  }
 }

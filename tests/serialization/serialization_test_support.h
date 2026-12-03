@@ -163,43 +163,6 @@ struct nested_actor {
   nested_stats stats{};
 };
 
-struct non_default_value {
-  explicit non_default_value(int value) : value(value) {}
-
-  int value = 0;
-};
-
-struct non_default_field_actor {
-  non_default_value value{1};
-};
-
-struct non_default_unique_ptr_actor {
-  std::unique_ptr<non_default_value> value{};
-};
-
-struct takeover_rollback_value {
-  explicit takeover_rollback_value(int input) : value(input) { ++constructed_count; }
-  ~takeover_rollback_value() { ++destroyed_count; }
-
-  static void reset_counts() noexcept {
-    constructed_count = 0;
-    destroyed_count = 0;
-  }
-
-  inline static int constructed_count = 0;
-  inline static int destroyed_count = 0;
-
-  int value = 0;
-};
-
-struct failing_takeover_wrapper {
-  takeover_rollback_value* value = nullptr;
-};
-
-struct failing_takeover_actor {
-  failing_takeover_wrapper value{};
-};
-
 struct vector_actor {
   caors::vector<int> scores{};
 };
@@ -338,81 +301,6 @@ inline void require_serializable_actor_metadata() {
           .commit()));
 }
 
-inline void require_non_default_value_metadata() {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<non_default_value>("caors.test.serialization.non_default_value")
-          .meta()
-          .constructor<int>()
-          .property("value", &non_default_value::value)
-          .serialization()
-          .commit()));
-  REQUIRE(registration_result_ok(caors::registration::type_<non_default_unique_ptr_actor>(
-                                     "caors.test.serialization.non_default_unique_ptr_actor")
-                                     .meta()
-                                     .property("value", &non_default_unique_ptr_actor::value)
-                                     .serialization()
-                                     .commit()));
-}
-
-inline caors::serialization::construction_result construct_non_default_value_for_serialization(
-    const caors::serialization::construction_request& request,
-    const caors::serialization::context& context, void*) {
-  const caors::meta::type expected = caors::meta::resolve<non_default_value>();
-  if (!request.type || request.type.id() != expected.id()) {
-    return {};
-  }
-
-  caors::any initial = caors::any::from(0);
-  std::array<caors::argument, 1> arguments{caors::arg(initial.ref())};
-  caors::owned_value value =
-      request.type.create_owned(caors::meta::construction_source::constructor, arguments,
-                                context.effective_result_resource());
-  caors::meta::released_owned_value released = std::move(value).release();
-  return {released.value, released.resource_destroy};
-}
-
-inline caors::serialization::context non_default_construction_context() {
-  caors::serialization::context context{};
-  context.resolvers.construction.construct = &construct_non_default_value_for_serialization;
-  return context;
-}
-
-inline void destroy_takeover_rollback_value(caors::memory_resource*, void* value) noexcept {
-  delete static_cast<takeover_rollback_value*>(value);
-}
-
-inline caors::serialization::construction_result
-construct_takeover_rollback_value(const caors::serialization::construction_request& request,
-                                  const caors::serialization::context&, void*) {
-  const caors::meta::type expected = caors::meta::resolve<takeover_rollback_value>();
-  if (!request.type || request.type.id() != expected.id()) {
-    return {};
-  }
-
-  return {new takeover_rollback_value(0), &destroy_takeover_rollback_value};
-}
-
-inline caors::serialization::context takeover_rollback_construction_context() {
-  caors::serialization::context context{};
-  context.resolvers.construction.construct = &construct_takeover_rollback_value;
-  return context;
-}
-
-inline void require_failing_takeover_actor_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<takeover_rollback_value>(
-                                     "caors.test.serialization.takeover_rollback_value")
-                                     .meta()
-                                     .property("value", &takeover_rollback_value::value)
-                                     .serialization()
-                                     .commit()));
-  REQUIRE(registration_result_ok(caors::registration::type_<failing_takeover_actor>(
-                                     "caors.test.serialization.failing_takeover_actor")
-                                     .meta()
-                                     .property("value", &failing_takeover_actor::value)
-                                     .serialization()
-                                     .commit()));
-}
-
 class numeric_field_writer final : public caors::serialization::field_writer {
 public:
   [[nodiscard]] caors::serialization::format_features features() const noexcept override {
@@ -472,39 +360,6 @@ template <> struct type_name<caors::tests::serialization::nested_stats> {
 } // namespace caors::core
 
 namespace caors::meta::cap {
-
-template <> struct wrapper_traits<caors::tests::serialization::failing_takeover_wrapper> {
-  static constexpr bool is_wrapper = true;
-  static constexpr bool nullable = true;
-  static constexpr wrapper_semantics semantics = wrapper_semantics::inline_value;
-  using wrapped_type = caors::tests::serialization::takeover_rollback_value;
-};
-
-template <> struct wrapper_access<caors::tests::serialization::failing_takeover_wrapper> {
-  using wrapper_type = caors::tests::serialization::failing_takeover_wrapper;
-  using wrapped_type = caors::tests::serialization::takeover_rollback_value;
-
-  [[nodiscard]] static const wrapped_type* value(const wrapper_type& wrapper) noexcept {
-    return wrapper.value;
-  }
-
-  [[nodiscard]] static wrapped_type* mutable_value(wrapper_type& wrapper) noexcept {
-    return wrapper.value;
-  }
-
-  [[nodiscard]] static bool has_value(const wrapper_type& wrapper) noexcept {
-    return wrapper.value != nullptr;
-  }
-
-  static bool reset(wrapper_type& wrapper) noexcept {
-    wrapper.value = nullptr;
-    return true;
-  }
-
-  static bool ensure_value(wrapper_type&) { return false; }
-
-  static bool set_value(wrapper_type&, wrapped_type*) noexcept { return false; }
-};
 
 template <typename T> struct sequence_traits<caors::tests::serialization::custom_sequence<T>> {
   using value_type = caors::tests::serialization::custom_sequence<T>;
