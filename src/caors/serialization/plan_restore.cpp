@@ -170,7 +170,7 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
       child_operation = plan_operation::construct;
-    } else if (detail::constructs_for_setter(child, field.binding)) {
+    } else if (detail::constructs_for_field(child, field.binding)) {
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
@@ -651,14 +651,11 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     if (incoming == size || *input.field_name(incoming) != field.name)
       continue;
     const auto value = *input.at(incoming++);
-    if (detail::constructs_for_setter(plans.nodes[field.child], field.binding)) {
+    if (detail::constructs_for_field(plans.nodes[field.child], field.binding)) {
       auto candidate = construct_node(plans, field.child, value, options);
       if (!candidate)
         return at_field(std::move(candidate).error(), field.name);
-      const bool installed = field.binding.can_set_move()
-                                 ? field.binding.set_move(target, *candidate)
-                                 : field.binding.set(target, *candidate);
-      if (!installed)
+      if (!field.binding.bind(target).set(std::move(*candidate)))
         return at_field(plan_error{errc::invalid_field}, field.name);
       continue;
     }

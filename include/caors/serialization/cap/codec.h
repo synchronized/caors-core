@@ -33,6 +33,8 @@ struct codec_data {
 
 namespace detail {
 template <typename T> struct standard_codec;
+template <typename R, typename T>
+concept constructed_value = std::same_as<R, T> || std::same_as<R, result<T>>;
 }
 
 class codec_facade;
@@ -46,7 +48,8 @@ struct codec {
   static bool validate(const meta::cap::capability_binding<codec>& b) noexcept {
     return b.data.owner && (b.ops.write || b.ops.construct || b.ops.restore_into);
   }
-  /** @brief 为 T 装配 Codec 的静态回调，可直接传给类型构建器的 capability()。 */
+  /** @brief 为 T 装配逻辑读写回调。构造优先调用 construct(input, result_resource)，
+   * 否则调用 construct(input)。自定义资源须活过从中分配的结果。 */
   template <typename T, typename Codec = detail::standard_codec<T>>
   [[nodiscard]] static meta::cap::capability_binding<codec> of();
 };
@@ -122,9 +125,12 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
     constexpr bool writes = requires(serialization::writer& out, const T& source) {
       { Codec::write(out, source) } -> std::same_as<error>;
     };
-    constexpr bool constructs = requires(serialization::reader_node in) {
-      requires std::same_as<decltype(Codec::construct(in)), T> ||
-                   std::same_as<decltype(Codec::construct(in)), result<T>>;
+    constexpr bool uses_resource =
+        requires(serialization::reader_node in, memory_resource* resource) {
+          { Codec::construct(in, resource) } -> serialization::cap::detail::constructed_value<T>;
+        };
+    constexpr bool constructs = uses_resource || requires(serialization::reader_node in) {
+      { Codec::construct(in) } -> serialization::cap::detail::constructed_value<T>;
     };
     constexpr bool restores = requires(serialization::reader_node in, T& target) {
       { Codec::restore_into(in, target) } -> std::same_as<error>;
@@ -146,8 +152,12 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
     if constexpr (constructs) {
       codec.ops.construct = [](meta::type type, serialization::reader_node in,
                                memory_resource* resource) {
-        return meta::detail::constructor_access::convert<T>(std::move(type), resource,
-                                                            [&] { return Codec::construct(in); });
+        return meta::detail::constructor_access::convert<T>(std::move(type), resource, [&] {
+          if constexpr (uses_resource)
+            return Codec::construct(in, resource);
+          else
+            return Codec::construct(in);
+        });
       };
     }
     if constexpr (restores) {

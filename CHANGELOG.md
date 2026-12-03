@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 类型化序列化 Codec 可通过 `construct(input, result_resource)` 把结果内存资源传给业务工厂，原有单参数构造签名继续可用。[自定义 Codec](docs/reference/serialization.md#plan-中的自定义-codec)
+
 - 原生对象与不可变值之间改用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。移除了全部 `to_value` 和 `read_value_from` 重载，包括显式传入旧上下文的入口。冻结记录可采集只读对象，并能读写已登记基类的实例属性。使用旧二进制的宿主和插件需重新编译。[序列化参考](docs/reference/serialization.md)
 
 - 冻结 Plan 移除了 `execution_options::string_view_storage` 和 `allow_caller_buffer_write`。借用文本与序列可以通过显式登记的只写 Codec 保存快照，读取使用拥有型存储。[借用视图快照](docs/reference/serialization.md#借用视图快照)

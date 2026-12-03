@@ -90,11 +90,15 @@ struct plan_node {
   base::vector<std::size_t> remaining_fields{};
 };
 
-// 可写借用优先使用 Codec 的就地操作；只有构造入口时经属性 setter 安装完整候选。
-inline bool constructs_for_setter(const plan_node& child, const meta::property_binding& field) {
-  return field.can_set() && (child.representation ||
-                             (child.codec && child.codec.can_construct() &&
-                              (!field.can_borrow_mutable() || !child.codec.can_restore_into())));
+// 优先就地恢复可写成员。只有构造入口的 Codec 需要可安装完整候选的字段位置。
+inline bool constructs_for_field(const plan_node& child, const meta::property_binding& field) {
+  if (child.representation)
+    return field.can_set();
+  if (!child.codec || !child.codec.can_construct() ||
+      (field.can_borrow_mutable() && child.codec.can_restore_into()))
+    return false;
+  return field.can_set() || (field.can_borrow_mutable() && child.storage &&
+                             (child.storage->ops.move_assign || child.storage->ops.assign));
 }
 
 error write_logical_value(writer& output, const core::value& value);

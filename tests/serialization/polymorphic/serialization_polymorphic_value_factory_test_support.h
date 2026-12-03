@@ -17,9 +17,18 @@ public:
   virtual ~polymorphic_factory_actor() = default;
 };
 
-class polymorphic_factory_player : public polymorphic_factory_actor {
+class polymorphic_factory_player final : public polymorphic_factory_actor {
 public:
-  explicit polymorphic_factory_player(int initial_level) : level(initial_level) {}
+  explicit polymorphic_factory_player(
+      int initial_level, caors::memory_resource* resource = caors::get_default_memory_resource())
+      : level(initial_level), name(caors::allocator<char>{resource}) {}
+
+  bool set_name(std::string_view text) {
+    if (text.empty())
+      return false;
+    name = text;
+    return true;
+  }
 
   int level = 0;
   caors::string name{};
@@ -79,19 +88,10 @@ inline void require_polymorphic_factory_metadata() {
                              .property("name", &polymorphic_factory_player::name)
                              .serialization()
                              .commit()));
-  REQUIRE(type_result_ok(caors::registration::type_<std::shared_ptr<polymorphic_factory_actor>>(
-                             "std.shared_ptr<caors.test.serialization.poly_factory.actor>")
-                             .commit()));
   REQUIRE(type_result_ok(
       caors::registration::type_<caors::memory::unique_ptr<polymorphic_factory_actor>>(
           "caors.memory.unique_ptr<caors.test.serialization.poly_factory.actor>")
           .commit()));
-  REQUIRE(type_result_ok(caors::registration::type_<polymorphic_factory_holder>(
-                             "caors.test.serialization.poly_factory.holder")
-                             .meta()
-                             .property("shared", &polymorphic_factory_holder::shared)
-                             .serialization()
-                             .commit()));
   REQUIRE(type_result_ok(caors::registration::type_<polymorphic_factory_unique_holder>(
                              "caors.test.serialization.poly_factory.unique_holder")
                              .meta()

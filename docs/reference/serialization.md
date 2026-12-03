@@ -104,7 +104,7 @@ auto mapped = step->migrate_path(override_path);
 为类型登记 `serialization::cap::codec::of<T, Codec>()` 生成的能力绑定后，Plan 通过 Codec 的静态函数处理该类型。
 三个方向按根请求分别检查。采集调用 `write(writer&, const T&)`，构造调用
 `construct(reader_node)`，就地更新调用 `restore_into(reader_node, T&)`。
-整值替换先构造候选，成功后才安装。Codec 可同时用于记录字段和容器元素。
+整值替换先构造候选，成功后才安装。记录字段的 Codec 如果只提供构造入口，Plan 可通过字段的 setter 或可赋值的可写成员安装候选。Codec 也可用于容器元素。
 
 ```cpp
 struct distance { std::int64_t metres; };
@@ -127,6 +127,8 @@ auto status = types.type<distance>(distance_guid)
 `codec.construct(input, resource)` 在指定资源上构造值，`codec.bind(host)` 的结果可调用
 `write(out)`，就地恢复需要显式 `bind<meta::cap::access::read_write>(host)`。
 绑定校验宿主的类型和注册代，插件分离后调用返回错误。直接调用使用逻辑 Reader/Writer，执行预算与 Schema 校验由冻结计划负责。
+
+需要为结果对象分配存储时，类型化 Codec 可实现 `construct(reader_node, memory_resource*)`，并将收到的资源交给业务工厂。若同时提供单参数版本，绑定优先使用双参数版本。资源须活过所有从中分配的对象；直接调用时资源指针可以为空。使用单参数 `construct(reader_node)` 的 Codec 可以继续使用原签名。
 
 对 `std::filesystem::path`、标准纳秒至小时的六种整型时长以及 `system_clock::time_point`，
 包含 `caors/serialization/cap/codec/std.h` 后可用 `.capability(serialization::cap::codec::of<T>())`

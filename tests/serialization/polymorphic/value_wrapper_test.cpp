@@ -59,98 +59,6 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
   CHECK(decoded_owner->name == "Uma");
 }
 
-// 原测试文件：serialization_polymorphic_value_wrapper_polymorphic_value_wrappers_reject_unrelated_dynamic_types_test.cpp
-
-#include "serialization_polymorphic_value_wrapper_test_support.h"
-
-using namespace caors::tests::serialization;
-using namespace caors::tests::serialization::polymorphic_value_wrapper;
-
-TEST_CASE("serialization - polymorphic value wrappers reject unrelated dynamic types",
-          "[serialization]") {
-  require_polymorphic_value_metadata();
-
-  caors::vector<caors::core::record_field> enemy_fields;
-  enemy_fields.push_back(caors::core::record_field{
-      "danger",
-      caors::core::value(std::int64_t{9}),
-  });
-
-  caors::vector<caors::core::record_field> owner_envelope;
-  owner_envelope.push_back(caors::core::record_field{
-      "$type",
-      caors::core::value(enemy_guid.value.string()),
-  });
-  owner_envelope.push_back(caors::core::record_field{
-      "$value",
-      caors::core::value::record({}, enemy_fields).value(),
-  });
-
-  caors::vector<caors::core::record_field> holder_fields;
-  holder_fields.push_back(caors::core::record_field{
-      "owner",
-      caors::core::value::record({}, owner_envelope).value(),
-  });
-
-  polymorphic_value_holder decoded{};
-  const auto dom_value = caors::core::value::record({}, holder_fields).value();
-  caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error status = read_legacy_fields({}, decoded, dom_reader);
-
-  CHECK(status.failed());
-  CHECK(status == caors::serialization::errc::invalid_type);
-  CHECK(decoded.owner == nullptr);
-}
-
-// 原测试文件：serialization_polymorphic_value_wrapper_polymorphic_value_wrappers_roundtrip_derived_values_test.cpp
-
-#include "serialization_polymorphic_value_wrapper_test_support.h"
-
-using namespace caors::tests::serialization;
-using namespace caors::tests::serialization::polymorphic_value_wrapper;
-
-TEST_CASE("serialization - polymorphic value wrappers roundtrip derived values",
-          "[serialization]") {
-  require_polymorphic_value_metadata();
-
-  polymorphic_value_holder holder{};
-  auto owner = std::make_unique<polymorphic_value_player>();
-  owner->level = 31;
-  owner->name = "Lin";
-  holder.owner = std::move(owner);
-
-  auto shared = std::make_shared<polymorphic_value_player>();
-  shared->level = 37;
-  shared->name = "Nia";
-  holder.shared = std::move(shared);
-
-  caors::serialization::json_field_writer writer;
-  REQUIRE(write_legacy_fields({}, holder, writer).succeeded());
-  const auto& json = writer.text();
-
-  polymorphic_value_holder decoded{};
-  caors::serialization::json_reader input{json};
-  const caors::error status = read_legacy_fields({}, decoded, input);
-  REQUIRE(status.succeeded());
-
-  auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
-  REQUIRE(decoded_owner != nullptr);
-  CHECK(decoded_owner->level == 31);
-  CHECK(decoded_owner->name == "Lin");
-
-  auto* decoded_shared = dynamic_cast<polymorphic_value_player*>(decoded.shared.get());
-  REQUIRE(decoded_shared != nullptr);
-  CHECK(decoded_shared->level == 37);
-  CHECK(decoded_shared->name == "Nia");
-}
-
-// 原测试文件：serialization_polymorphic_value_wrapper_polymorphic_value_wrappers_write_type_envelopes_test.cpp
-
-#include "serialization_polymorphic_value_wrapper_test_support.h"
-
-using namespace caors::tests::serialization;
-using namespace caors::tests::serialization::polymorphic_value_wrapper;
-
 namespace {
 struct owned_player_record {
   caors::core::owned_object<polymorphic_value_actor> owner;
@@ -202,40 +110,45 @@ struct isolated_player : polymorphic_value_actor {
 };
 } // namespace
 
-TEST_CASE("内联指针在调用方注册表解析和恢复仅在本代登记的派生类型", "[serialization]") {
-  caors::meta::registry registry;
-  caors::meta::context types{registry};
-  caors::serialization::context context;
-  context.type_context = &types;
-
-  REQUIRE_FALSE(caors::registration::type_<polymorphic_value_actor>(types, "local.actor")
-                    .guid(actor_guid)
-                    .serialization()
+TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对象", "[serialization]") {
+  namespace ser = caors::serialization;
+  using base = polymorphic_value_actor;
+  using player = polymorphic_value_player;
+  using owner = caors::core::owned_object<base>;
+  caors::meta::registry_builder first, second;
+  REQUIRE_FALSE(
+      first.type<isolated_player>(caors::guid::literal("c1244390-ac7e-4f40-bd43-641a81cc18d6"))
+          .polymorphic_as<base>()
+          .property<&isolated_player::score>("score")
+          .metadata(ser::record{ser::record_policy::all})
+          .commit());
+  REQUIRE_FALSE(second.type<player>(player_guid.value)
+                    .polymorphic_as<base>()
+                    .property<&player::level>("level")
+                    .metadata(ser::record{ser::record_policy::all})
                     .commit());
-  REQUIRE_FALSE(caors::registration::type_<isolated_player>(types, "local.player")
-                    .guid(player_guid)
-                    .parent<polymorphic_value_actor>()
-                    .meta()
-                    .property("score", &isolated_player::score)
-                    .serialization()
-                    .commit());
-  REQUIRE_FALSE(caors::registration::type_<polymorphic_value_holder>(types, "local.holder")
-                    .meta()
-                    .property("owner", &polymorphic_value_holder::owner)
-                    .serialization()
-                    .commit());
-
-  polymorphic_value_holder source;
-  auto player = std::make_unique<isolated_player>();
-  player->score = 37;
-  source.owner = std::move(player);
-  caors::serialization::json_field_writer writer;
-  REQUIRE(write_legacy_fields(context, source, writer).succeeded());
-  const auto& json = writer.text();
-  polymorphic_value_holder restored;
-  caors::serialization::json_reader input{json};
-  REQUIRE_FALSE(read_legacy_fields(context, restored, input));
-  const auto* actual = dynamic_cast<const isolated_player*>(restored.owner.get());
+  auto [first_plans, first_type] = record_plans<owner>(first);
+  auto [second_plans, second_type] = record_plans<owner>(second);
+  const auto plan = first_plans.find(first_type).value();
+  const auto other = second_plans.find(second_type).value();
+  auto source = caors::core::make_owned_as<base, isolated_player>();
+  static_cast<isolated_player&>(*source).score = 37;
+  auto json = caors::to_json(plan, source);
+  REQUIRE(json);
+  owner restored;
+  REQUIRE(caors::read_json_from(plan, restored, *json));
+  auto* actual = dynamic_cast<const isolated_player*>(restored.get());
   REQUIRE(actual);
   CHECK(actual->score == 37);
+
+  auto target = caors::core::make_owned_as<base, player>();
+  auto* original = target.get();
+  auto value = plan.capture(caors::meta::make_any_ref(first_type, source));
+  REQUIRE(value);
+  auto rejected = other.restore_into(caors::meta::make_any_ref(second_type, target), *value);
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == ser::errc::invalid_type);
+  CHECK(target.get() == original);
+  CHECK_FALSE(caors::read_json_from(other, target, *json));
+  CHECK(target.get() == original);
 }
