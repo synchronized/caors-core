@@ -316,9 +316,6 @@ struct context {
   }
 };
 
-/** @brief 文本序列化结果。 */
-using serialization_text_result = result<string>;
-
 /** @brief 序列化中间值构造结果。 */
 using value_result = result<core::value>;
 

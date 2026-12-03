@@ -3,14 +3,15 @@
 
 // 原测试文件：serialization_associative_deserializes_hash_map_fields_from_dictionaries_test.cpp
 
+#include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
-#include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[serialization]") {
-  require_serializable_property_type<map_actor>("caors.test.serialization.map_actor", "labels",
-                                                &map_actor::labels);
+  auto [plans, type] = single_field_plans<map_actor, &map_actor::labels>(
+      caors::guid::literal("2d9a6dca-30f4-52ab-959a-44d9c8fc03b0"), "labels");
+  const auto plan = plans.find(type).value();
 
   caors::vector<caors::core::map_entry> entries;
   entries.push_back(caors::core::map_entry{
@@ -29,8 +30,9 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
   });
 
   map_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, actor),
+                        caors::core::value::record(type.guid().value, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.labels.size() == 2);
@@ -45,15 +47,12 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - deserializes hash map fields from pair arrays", "[serialization]") {
-  require_serializable_property_type<map_actor>("caors.test.serialization.map_actor", "labels",
-                                                &map_actor::labels);
-
-  const caors::serialization::value_result parsed =
-      caors::serialization::parse_json(R"({"labels":[[3,"three"]]})");
-  REQUIRE(parsed.succeeded());
+  auto [plans, type] = single_field_plans<map_actor, &map_actor::labels>(
+      caors::guid::literal("2d9a6dca-30f4-52ab-959a-44d9c8fc03b0"), "labels");
+  const auto plan = plans.find(type).value();
 
   map_actor actor{};
-  const caors::error result = caors::read_value_from(actor, parsed.value());
+  const auto result = caors::read_json_from(plan, actor, R"({"labels":[[3,"three"]]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.labels.size() == 1);
@@ -67,22 +66,24 @@ TEST_CASE("serialization - deserializes hash map fields from pair arrays", "[ser
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - deserializes hash set fields from arrays", "[serialization]") {
-  require_serializable_property_type<set_actor>("caors.test.serialization.set_actor", "ids",
-                                                &set_actor::ids);
+  auto [plans, type] = single_field_plans<set_actor, &set_actor::ids>(
+      caors::guid::literal("ea810e9b-07eb-5281-9e2b-e4d471f779ed"), "ids");
+  const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::sequence_element> ids;
-  ids.push_back({{}, caors::core::value(std::int64_t{1})});
-  ids.push_back({{}, caors::core::value(std::int64_t{2})});
+  caors::vector<caors::core::map_entry> ids;
+  ids.push_back({caors::core::value(std::int64_t{1}), {}});
+  ids.push_back({caors::core::value(std::int64_t{2}), {}});
 
   caors::vector<caors::core::record_field> members;
   members.push_back(caors::core::record_field{
       "ids",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, ids).value(),
+      caors::core::value::map(ids).value(),
   });
 
   set_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, actor),
+                        caors::core::value::record(type.guid().value, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.ids.size() == 2);
@@ -104,9 +105,9 @@ TEST_CASE("serialization - generic associative traits work without type registra
   custom_map_actor actor{};
   actor.labels.values.emplace(6, caors::string{"six"});
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"labels":[[6,"six"]]})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"labels":[[6,"six"]]})");
 
   caors::vector<caors::core::map_entry> entries;
   entries.push_back(caors::core::map_entry{
@@ -136,26 +137,17 @@ TEST_CASE("serialization - generic associative traits work without type registra
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - hash set reader rejects duplicate elements", "[serialization]") {
-  require_serializable_property_type<set_actor>("caors.test.serialization.set_actor", "ids",
-                                                &set_actor::ids);
-
-  caors::vector<caors::core::sequence_element> ids;
-  ids.push_back({{}, caors::core::value(std::int64_t{1})});
-  ids.push_back({{}, caors::core::value(std::int64_t{1})});
-
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
-      "ids",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, ids).value(),
-  });
+  auto [plans, type] = single_field_plans<set_actor, &set_actor::ids>(
+      caors::guid::literal("ea810e9b-07eb-5281-9e2b-e4d471f779ed"), "ids");
+  const auto plan = plans.find(type).value();
 
   set_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::already_exists);
+  actor.ids.insert(7);
+  const auto result = caors::read_json_from(plan, actor, R"({"ids":[[1,null],[1,null]]})");
+  REQUIRE_FALSE(result);
+  CHECK(result.error().cause == caors::errc::invalid_argument);
+  REQUIRE(actor.ids.size() == 1);
+  CHECK(actor.ids.contains(7));
 }
 
 // 原测试文件：serialization_associative_roundtrips_std_map_fields_test.cpp
@@ -165,20 +157,21 @@ TEST_CASE("serialization - hash set reader rejects duplicate elements", "[serial
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
-  require_serializable_property_type<ordered_map_actor>(
-      "caors.test.serialization.ordered_map_actor", "labels", &ordered_map_actor::labels);
+  auto [plans, type] = single_field_plans<ordered_map_actor, &ordered_map_actor::labels>(
+      caors::guid::literal("d39531b7-8c9e-52ca-ba66-45c5e20db160"), "labels");
+  const auto plan = plans.find(type).value();
 
   ordered_map_actor actor{};
   actor.labels.emplace(2, caors::string{"two"});
   actor.labels.emplace(1, caors::string{"one"});
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"labels":[[1,"one"],[2,"two"]]})");
+  const auto text = caors::to_json(plan, actor);
+  REQUIRE(text);
+  CHECK(*text == R"({"labels":[[1,"one"],[2,"two"]]})");
 
   ordered_map_actor decoded{};
-  caors::serialization::json_reader input{R"({"labels":[[3,"three"],[4,"four"]]})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const auto result =
+      caors::read_json_from(plan, decoded, R"({"labels":[[3,"three"],[4,"four"]]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.labels.size() == 2);
@@ -193,20 +186,20 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - roundtrips std set fields", "[serialization]") {
-  require_serializable_property_type<ordered_set_actor>(
-      "caors.test.serialization.ordered_set_actor", "ids", &ordered_set_actor::ids);
+  auto [plans, type] = single_field_plans<ordered_set_actor, &ordered_set_actor::ids>(
+      caors::guid::literal("f470a82e-de0d-51af-975d-973a29a5fe0b"), "ids");
+  const auto plan = plans.find(type).value();
 
   ordered_set_actor actor{};
   actor.ids.emplace(3);
   actor.ids.emplace(1);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"ids":[1,3]})");
+  const auto text = caors::to_json(plan, actor);
+  REQUIRE(text);
+  CHECK(*text == R"({"ids":[[1,null],[3,null]]})");
 
   ordered_set_actor decoded{};
-  caors::serialization::json_reader input{R"({"ids":[2,4]})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const auto result = caors::read_json_from(plan, decoded, R"({"ids":[[2,null],[4,null]]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.ids.size() == 2);
@@ -221,17 +214,18 @@ TEST_CASE("serialization - roundtrips std set fields", "[serialization]") {
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serialization]") {
-  require_serializable_property_type<map_actor>("caors.test.serialization.map_actor", "labels",
-                                                &map_actor::labels);
+  auto [plans, type] = single_field_plans<map_actor, &map_actor::labels>(
+      caors::guid::literal("2d9a6dca-30f4-52ab-959a-44d9c8fc03b0"), "labels");
+  const auto plan = plans.find(type).value();
 
   map_actor actor{};
   actor.labels.emplace(7, caors::string{"seven"});
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"labels":[[7,"seven"]]})");
+  const auto text = caors::to_json(plan, actor);
+  REQUIRE(text);
+  CHECK(*text == R"({"labels":[[7,"seven"]]})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
   const caors::core::record_field* labels = value->find_field("labels");
   REQUIRE(labels != nullptr);
@@ -248,21 +242,22 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - serializes hash set fields as arrays", "[serialization]") {
-  require_serializable_property_type<set_actor>("caors.test.serialization.set_actor", "ids",
-                                                &set_actor::ids);
+  auto [plans, type] = single_field_plans<set_actor, &set_actor::ids>(
+      caors::guid::literal("ea810e9b-07eb-5281-9e2b-e4d471f779ed"), "ids");
+  const auto plan = plans.find(type).value();
 
   set_actor actor{};
   actor.ids.emplace(7);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"ids":[7]})");
+  const auto text = caors::to_json(plan, actor);
+  REQUIRE(text);
+  CHECK(*text == R"({"ids":[[7,null]]})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
   const caors::core::record_field* ids = value->find_field("ids");
   REQUIRE(ids != nullptr);
-  REQUIRE(ids->content.as_sequence());
-  REQUIRE(ids->content.as_sequence()->elements.size() == 1);
-  CHECK(*ids->content.as_sequence()->elements[0].content.get_if<std::int64_t>() == 7);
+  REQUIRE(ids->content.as_map());
+  REQUIRE(ids->content.as_map()->entries.size() == 1);
+  CHECK(*ids->content.as_map()->entries[0].key.get_if<std::int64_t>() == 7);
 }

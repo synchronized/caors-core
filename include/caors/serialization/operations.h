@@ -149,44 +149,6 @@ template <typename T>
   return detail::to_serialization_value(context, type, &object);
 }
 
-/** @brief 把对象写入简单文本 buffer。 */
-template <typename T> [[nodiscard]] error write_text_to(const T& object, string& output) {
-  serialization::text_writer writer{output};
-  return serialize(object, writer);
-}
-
-/** @brief 按上下文把对象写入简单文本 buffer。 */
-template <typename T>
-[[nodiscard]] error write_text_to(const serialization::context& context, const T& object,
-                                  string& output) {
-  serialization::text_writer writer{output};
-  return serialize(context, object, writer);
-}
-
-/** @brief 把对象转换为简单文本。 */
-template <typename T> [[nodiscard]] serialization_text_result to_text(const T& object) {
-  string output;
-  const error status = write_text_to(object, output);
-  if (status) {
-    return caors::unexpected{status};
-  }
-
-  return output;
-}
-
-/** @brief 按上下文把对象转换为简单文本。 */
-template <typename T>
-[[nodiscard]] serialization_text_result to_text(const serialization::context& context,
-                                                const T& object) {
-  string output;
-  const error status = write_text_to(context, object, output);
-  if (status) {
-    return caors::unexpected{status};
-  }
-
-  return output;
-}
-
 } // namespace caors::serialization
 
 namespace caors {

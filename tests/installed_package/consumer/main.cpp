@@ -94,6 +94,14 @@ template <class... Args>
 concept writes_json = requires(Args&... args) { caors::to_json(args...); };
 template <class... Args>
 concept reads_json = requires(Args&... args) { caors::read_json_from(args...); };
+namespace text_api {
+using namespace caors::serialization;
+template <class... Args> concept makes_text = requires(Args&... args) { to_text(args...); };
+template <class... Args> concept fills_text = requires(Args&... args) { write_text_to(args...); };
+static_assert(!makes_text<consumer_record> && !makes_text<context, consumer_record>);
+static_assert(!fills_text<consumer_record, caors::string> &&
+              !fills_text<context, consumer_record, caors::string>);
+} // namespace text_api
 using caors::serialization::context;
 using caors::serialization::json_options;
 static_assert(std::derived_from<caors::serialization::json_writer, caors::serialization::writer>);

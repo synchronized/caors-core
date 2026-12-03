@@ -3,15 +3,15 @@
 
 // 原测试文件：serialization_sequence_deserializes_list_fields_from_arrays_test.cpp
 
+#include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
-#include "serialization_test_support.h"
-
 
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - deserializes list fields from arrays", "[serialization]") {
-  require_serializable_property_type<list_actor>("caors.test.serialization.list_actor", "scores",
-                                                 &list_actor::scores);
+  auto [plans, type] = single_field_plans<list_actor, &list_actor::scores>(
+      caors::guid::literal("36a1fa47-be5d-591c-b11c-46609195aab7"), "scores");
+  const auto plan = plans.find(type).value();
 
   caors::vector<caors::core::sequence_element> scores;
   scores.push_back({{}, caors::core::value(std::int64_t{5})});
@@ -24,8 +24,9 @@ TEST_CASE("serialization - deserializes list fields from arrays", "[serializatio
   });
 
   list_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, actor),
+                        caors::core::value::record(type.guid().value, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.scores.size() == 2);
@@ -43,14 +44,15 @@ using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - generic sequence traits work without type registration",
           "[serialization]") {
-  require_serializable_property_type<custom_sequence_actor>(
-      "caors.test.serialization.custom_sequence_actor", "scores", &custom_sequence_actor::scores);
+  auto [plans, type] = single_field_plans<custom_sequence_actor, &custom_sequence_actor::scores>(
+      caors::guid::literal("52c14420-1fb8-5ed3-8f9b-1b43dbf505b3"), "scores");
+  const auto plan = plans.find(type).value();
 
   custom_sequence_actor actor{};
   actor.scores.values.push_back(4);
   actor.scores.values.push_back(5);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[4,5]})");
 
@@ -65,8 +67,9 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
   });
 
   custom_sequence_actor decoded{};
-  const caors::error result =
-      caors::read_value_from(decoded, caors::core::value::record({}, members).value());
+  const auto result =
+      plan.restore_into(caors::meta::make_any_ref(type, decoded),
+                        caors::core::value::record(type.guid().value, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.values.size() == 2);
@@ -81,16 +84,16 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - rejects std array length mismatch", "[serialization]") {
-  require_serializable_property_type<array_actor>("caors.test.serialization.array_actor", "scores",
-                                                  &array_actor::scores);
+  auto [plans, type] = single_field_plans<array_actor, &array_actor::scores>(
+      caors::guid::literal("726ae26c-c1cb-523f-8414-76bcb0253507"), "scores");
+  const auto plan = plans.find(type).value();
 
   array_actor actor{{1, 2, 3}};
-  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const auto result = caors::read_json_from(plan, actor, R"({"scores":[5,6]})");
 
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::invalid_argument);
+  REQUIRE(result.failed());
+  CHECK(result.error().cause.code().category() == caors::serialization::error_category());
+  CHECK(result.error().cause == caors::serialization::errc::invalid_argument);
   CHECK(actor.scores == std::array<int, 3>{1, 2, 3});
 }
 
@@ -127,18 +130,18 @@ TEST_CASE("借用序列字段不能通过内建 Sequence 获得持久化资格",
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - roundtrips std array fields", "[serialization]") {
-  require_serializable_property_type<array_actor>("caors.test.serialization.array_actor", "scores",
-                                                  &array_actor::scores);
+  auto [plans, type] = single_field_plans<array_actor, &array_actor::scores>(
+      caors::guid::literal("726ae26c-c1cb-523f-8414-76bcb0253507"), "scores");
+  const auto plan = plans.find(type).value();
 
   array_actor actor{{1, 2, 3}};
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   array_actor decoded{};
-  caors::serialization::json_reader input{R"({"scores":[5,6,7]})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const auto result = caors::read_json_from(plan, decoded, R"({"scores":[5,6,7]})");
 
   REQUIRE(result.succeeded());
   CHECK(decoded.scores == std::array<int, 3>{5, 6, 7});
@@ -151,21 +154,21 @@ TEST_CASE("serialization - roundtrips std array fields", "[serialization]") {
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - roundtrips std deque fields", "[serialization]") {
-  require_serializable_property_type<deque_actor>("caors.test.serialization.deque_actor", "scores",
-                                                  &deque_actor::scores);
+  auto [plans, type] = single_field_plans<deque_actor, &deque_actor::scores>(
+      caors::guid::literal("63cde9b9-8190-5c23-9814-b21fe7758024"), "scores");
+  const auto plan = plans.find(type).value();
 
   deque_actor actor{};
   actor.scores.push_back(1);
   actor.scores.push_back(2);
   actor.scores.push_back(3);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   deque_actor decoded{};
-  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const auto result = caors::read_json_from(plan, decoded, R"({"scores":[5,6]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.size() == 2);
@@ -180,19 +183,19 @@ TEST_CASE("serialization - roundtrips std deque fields", "[serialization]") {
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - roundtrips std forward list fields", "[serialization]") {
-  require_serializable_property_type<forward_list_actor>(
-      "caors.test.serialization.forward_list_actor", "scores", &forward_list_actor::scores);
+  auto [plans, type] = single_field_plans<forward_list_actor, &forward_list_actor::scores>(
+      caors::guid::literal("95b3c024-01dd-577e-be32-9665a561e10e"), "scores");
+  const auto plan = plans.find(type).value();
 
   forward_list_actor actor{};
   actor.scores.assign({1, 2, 3});
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   forward_list_actor decoded{};
-  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const auto result = caors::read_json_from(plan, decoded, R"({"scores":[5,6]})");
 
   REQUIRE(result.succeeded());
   auto iterator = decoded.scores.begin();
@@ -212,19 +215,20 @@ TEST_CASE("serialization - roundtrips std forward list fields", "[serialization]
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - serializes list fields as arrays", "[serialization]") {
-  require_serializable_property_type<list_actor>("caors.test.serialization.list_actor", "scores",
-                                                 &list_actor::scores);
+  auto [plans, type] = single_field_plans<list_actor, &list_actor::scores>(
+      caors::guid::literal("36a1fa47-be5d-591c-b11c-46609195aab7"), "scores");
+  const auto plan = plans.find(type).value();
 
   list_actor actor{};
   actor.scores.push_back(1);
   actor.scores.push_back(2);
   actor.scores.push_back(3);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
   const caors::core::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);

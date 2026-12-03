@@ -375,19 +375,15 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   const versioned_actor actor{1, 10, 20, 30};
   caors::serialization::context context_v2{};
   context_v2.config.fields.schema_version = 2;
-  const caors::serialization::serialization_text_result text_v2 =
-      caors::serialization::to_text(context_v2, actor);
-
-  REQUIRE(text_v2.succeeded());
-  CHECK(*text_v2 == R"({"id":1,"current":20})");
+  caors::serialization::text_writer writer_v2;
+  REQUIRE(caors::serialize(context_v2, actor, writer_v2).succeeded());
+  CHECK(writer_v2.text() == R"({"id":1,"current":20})");
 
   caors::serialization::context context_v3{};
   context_v3.config.fields.schema_version = 3;
-  const caors::serialization::serialization_text_result text_v3 =
-      caors::serialization::to_text(context_v3, actor);
-
-  REQUIRE(text_v3.succeeded());
-  CHECK(*text_v3 == R"({"id":1,"current":20,"future":30})");
+  caors::serialization::text_writer writer_v3;
+  REQUIRE(caors::serialize(context_v3, actor, writer_v3).succeeded());
+  CHECK(writer_v3.text() == R"({"id":1,"current":20,"future":30})");
 
   caors::vector<caors::core::record_field> members;
   members.push_back(caors::core::record_field{

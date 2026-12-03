@@ -206,9 +206,9 @@ TEST_CASE("serialization - serializes and deserializes reference wrapper fields"
 
   reference_wrapper_actor actor{7};
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"value":7})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"value":7})");
 
   caors::serialization::json_reader input{R"({"value":11})"};
   const caors::error result = caors::deserialize(actor, input);
@@ -232,10 +232,10 @@ TEST_CASE("serialization - serializes empty pointer and wrapper fields as null",
 
   pointer_actor actor{};
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() ==
+        R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
 
   const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
@@ -278,9 +278,9 @@ TEST_CASE("serialization - serializes pointer and wrapper fields as inline value
   actor.optional = 10;
   actor.stats = &stats;
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() ==
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() ==
         R"({"raw":7,"shared":8,"unique":9,"optional":10,"stats":{"level":2,"score":3.5}})");
 
   const caors::serialization::value_result value = caors::to_value(actor);
@@ -304,10 +304,9 @@ TEST_CASE("serialization - expands nested inline wrapper values", "[serializatio
   actor.nested_optional.emplace(std::optional<int>{12});
   actor.shared_optional = std::make_shared<std::optional<int>>(34);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"nested_optional":12,"shared_optional":34})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"nested_optional":12,"shared_optional":34})");
 
   const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
@@ -361,12 +360,12 @@ TEST_CASE("serialization - stops raw pointer inline recursion at configured dept
   caors::serialization::context context{};
   context.config.limits.max_depth = 2;
 
-  const caors::serialization::serialization_text_result text =
-      caors::serialization::to_text(context, node);
+  caors::serialization::text_writer text_output;
+  const auto status = caors::serialize(context, node, text_output);
 
-  REQUIRE(text.failed());
-  CHECK(text.error().code().category() == caors::serialization::error_category());
-  CHECK(text.error() == caors::serialization::errc::recursion_limit);
+  REQUIRE(status.failed());
+  CHECK(status.code().category() == caors::serialization::error_category());
+  CHECK(status == caors::serialization::errc::recursion_limit);
 }
 
 TEST_CASE("serialization - stops wrapper inline recursion at configured depth", "[serialization]") {
@@ -379,14 +378,14 @@ TEST_CASE("serialization - stops wrapper inline recursion at configured depth", 
   caors::serialization::context context{};
   context.config.limits.max_depth = 2;
 
-  const caors::serialization::serialization_text_result text =
-      caors::serialization::to_text(context, *node);
+  caors::serialization::text_writer text_output;
+  const auto status = caors::serialize(context, *node, text_output);
 
   node->next.reset();
 
-  REQUIRE(text.failed());
-  CHECK(text.error().code().category() == caors::serialization::error_category());
-  CHECK(text.error() == caors::serialization::errc::recursion_limit);
+  REQUIRE(status.failed());
+  CHECK(status.code().category() == caors::serialization::error_category());
+  CHECK(status == caors::serialization::errc::recursion_limit);
 }
 
 TEST_CASE("serialization - stops raw pointer deserialization recursion at configured depth",
@@ -420,11 +419,9 @@ TEST_CASE("serialization - can disable inline recursion depth limit", "[serializ
   caors::serialization::context context{};
   context.config.limits.max_depth = 0;
 
-  const caors::serialization::serialization_text_result text =
-      caors::serialization::to_text(context, root);
-
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"value":1,"next":{"value":2,"next":null}})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(context, root, text_output).succeeded());
+  CHECK(text_output.text() == R"({"value":1,"next":{"value":2,"next":null}})");
 }
 
 TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]") {

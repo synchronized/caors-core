@@ -87,10 +87,9 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
       &policy_custom_codec_actor::value);
 
   const policy_custom_codec_actor actor{{42}};
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"value":142})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"value":142})");
 
   const caors::serialization::value_result value =
       caors::serialization::to_value(caors::any::from(actor.value));
@@ -125,10 +124,9 @@ TEST_CASE("serialization - static codec handles erased values without registrati
       "caors.test.serialization.static_codec_actor", "value", &static_codec_actor::value);
 
   const static_codec_actor actor{{11}};
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"value":211})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"value":211})");
 
   static_codec_actor decoded{};
   caors::serialization::json_reader input{R"({"value":207})"};

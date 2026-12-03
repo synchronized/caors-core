@@ -106,9 +106,9 @@ TEST_CASE("serialization - rejects non default constructible sequence elements",
   non_default_vector_actor actor{};
   actor.values.emplace_back(1);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"values":[{"value":1}]})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"values":[{"value":1}]})");
 
   caors::serialization::json_reader input{R"({"values":[{"value":7}]})"};
   const caors::error result = caors::deserialize(actor, input);
@@ -240,9 +240,9 @@ TEST_CASE("serialization - updates non default constructible direct fields", "[s
 
   non_default_field_actor actor{non_default_value{1}};
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"value":{"value":1}})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"value":{"value":1}})");
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
   const caors::error result = caors::deserialize(actor, input);

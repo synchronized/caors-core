@@ -34,10 +34,9 @@ TEST_CASE("serialization - registration builder commits meta and schema together
   CHECK(caors::serialization::contains(type));
 
   const explicit_meta_serialization_actor actor{42};
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
-  CHECK(*text == R"({"id":42})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"id":42})");
 }
 
 // 原测试文件：serialization_registration_error_registration_can_happen_before_reflection_fields_test.cpp
@@ -56,11 +55,9 @@ TEST_CASE("serialization - registration commits schema and fields atomically", "
                                      .commit()));
 
   const serialization_first_actor actor{9};
-  const caors::serialization::serialization_text_result result =
-      caors::serialization::to_text(actor);
-
-  REQUIRE(result.succeeded());
-  CHECK(*result == R"({"actor_id":9})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"actor_id":9})");
 }
 
 // 原测试文件：serialization_registration_error_rejects_weak_pointer_deserialization_test.cpp
@@ -121,13 +118,13 @@ TEST_CASE("serialization - reports missing serialization metadata", "[serializat
           .commit()));
 
   const reflected_only_actor actor{3};
-  const caors::serialization::serialization_text_result result =
-      caors::serialization::to_text(actor);
+  caors::serialization::text_writer text_output;
+  const auto result = caors::serialize(actor, text_output);
 
   REQUIRE(result.failed());
-  CHECK(result.error().code().category() == caors::serialization::error_category());
-  CHECK(result.error() == caors::serialization::errc::missing_type);
-  CHECK_THROWS_AS(result.value(), std::bad_variant_access);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::missing_type);
+  CHECK(text_output.text().empty());
 }
 
 // 原测试文件：serialization_registration_error_reports_unsupported_reflected_field_kind_test.cpp
@@ -145,12 +142,12 @@ TEST_CASE("serialization - reports unsupported reflected field kind", "[serializ
                                      .commit()));
 
   const unsupported_field_actor actor{{1}};
-  const caors::serialization::serialization_text_result result =
-      caors::serialization::to_text(actor);
+  caors::serialization::text_writer text_output;
+  const auto result = caors::serialize(actor, text_output);
 
   REQUIRE(result.failed());
-  CHECK(result.error().code().category() == caors::serialization::error_category());
-  CHECK(result.error() == caors::serialization::errc::unsupported);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::unsupported);
 }
 
 // 原测试文件：serialization_registration_error_reports_unsupported_weak_pointer_fields_test.cpp
@@ -169,12 +166,12 @@ TEST_CASE("serialization - reports unsupported weak pointer fields", "[serializa
 
   const std::shared_ptr<int> value = std::make_shared<int>(7);
   const weak_ptr_actor actor{value};
-  const caors::serialization::serialization_text_result result =
-      caors::serialization::to_text(actor);
+  caors::serialization::text_writer text_output;
+  const auto result = caors::serialize(actor, text_output);
 
   REQUIRE(result.failed());
-  CHECK(result.error().code().category() == caors::serialization::error_category());
-  CHECK(result.error() == caors::serialization::errc::unsupported);
+  CHECK(result.code().category() == caors::serialization::error_category());
+  CHECK(result == caors::serialization::errc::unsupported);
 }
 
 // 原测试文件：serialization_registration_explicit_registration_reports_missing_meta_type_test.cpp
@@ -212,11 +209,9 @@ TEST_CASE("serialization - field metadata renames and skips fields", "[serializa
           .commit()));
 
   const configured_actor actor{7, 42.5F, true};
-  const caors::serialization::serialization_text_result result =
-      caors::serialization::to_text(actor);
-
-  REQUIRE(result.succeeded());
-  CHECK(*result == R"({"hp":42.5,"id":7})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"hp":42.5,"id":7})");
 }
 
 #include "serialization_test_support.h"
@@ -224,17 +219,7 @@ TEST_CASE("serialization - field metadata renames and skips fields", "[serializa
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - registers type schema metadata", "[serialization]") {
-  const caors::error status =
-      caors::registration::type_<serializable_actor>("caors.test.serialization.actor")
-          .meta()
-          .property("id", &serializable_actor::id)
-          .property("health", &serializable_actor::health)
-          .property("active", &serializable_actor::active)
-          .property("name", &serializable_actor::name)
-          .serialization()
-          .commit();
-
-  CHECK(registration_result_ok(status));
+  require_serializable_actor_metadata();
   const caors::meta::type type = caors::meta::find<serializable_actor>();
   CHECK(caors::serialization::contains(type));
   CHECK(type.metadata().find<caors::serialization::record>());

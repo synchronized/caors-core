@@ -92,9 +92,9 @@ TEST_CASE("serialization - roundtrips std pair fields", "[serialization]") {
 
   pair_actor actor{{7, caors::string{"seven"}}};
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"entry":[7,"seven"]})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"entry":[7,"seven"]})");
 
   pair_actor decoded{};
   caors::serialization::json_reader input{R"({"entry":[9,"nine"]})"};
@@ -127,9 +127,9 @@ TEST_CASE("serialization - roundtrips std tuple fields", "[serialization]") {
 
   tuple_actor actor{{7, caors::string{"seven"}, 1.5F}};
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"entry":[7,"seven",1.5]})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"entry":[7,"seven",1.5]})");
 
   tuple_actor decoded{};
   caors::serialization::json_reader input{R"({"entry":[9,"nine",2.5]})"};
@@ -164,9 +164,9 @@ TEST_CASE("serialization - roundtrips std variant fields", "[serialization]") {
   variant_actor actor{};
   actor.entry = caors::string{"seven"};
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"entry":[1,"seven"]})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"entry":[1,"seven"]})");
 
   variant_actor decoded{};
   caors::serialization::json_reader input{R"({"entry":[2,2.5]})"};
@@ -204,9 +204,9 @@ TEST_CASE("只移动宿主按重复候选的下标解码，载荷失败保留原
   REQUIRE(caors::deserialize(actor, next_input).succeeded());
   REQUIRE(actor.entry.index() == 1);
   CHECK(std::get<1>(actor.entry) == 11);
-  auto json = caors::serialization::to_text(actor);
-  REQUIRE(json);
-  CHECK(*json == R"({"entry":[1,11]})");
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  CHECK(text_output.text() == R"({"entry":[1,11]})");
   auto dom = caors::to_value(actor);
   REQUIRE(dom);
   repeated_variant_actor decoded;

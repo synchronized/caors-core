@@ -235,18 +235,16 @@ TEST_CASE("冻结计划将记录和换行写为普通 JSON", "[serialization]") 
 
 using namespace caors::tests::serialization;
 
-TEST_CASE("serialization - serializes reflected struct fields to text", "[serialization]") {
-  require_serializable_actor_metadata();
-
-  const serializable_actor actor{7, 95.5F, true, "Ada"};
-  const caors::serialization::serialization_text_result result =
-      caors::serialization::to_text(actor);
-
-  REQUIRE(result.succeeded());
-  CHECK(*result == R"({"id":7,"health":95.5,"active":true,"name":"Ada"})");
-
+TEST_CASE("冻结计划生成的 JSON 与调用方缓冲区中的内容一致", "[serialization]") {
+  auto [plans, type] = actor_plans();
+  const auto plan = plans.find(type).value();
+  const reader_actor actor{7, 95.5F, true, "Ada"};
+  const auto result = caors::to_json(plan, actor);
+  REQUIRE(result);
+  CHECK(*result == R"({"active":true,"health":95.5,"id":7,"name":"Ada"})");
   caors::string output = "previous";
-  REQUIRE(caors::serialization::write_text_to(actor, output).succeeded());
+  caors::serialization::json_writer writer{output};
+  REQUIRE(plan.write(writer, caors::meta::make_any_ref(type, actor)));
   CHECK(output == *result);
 }
 

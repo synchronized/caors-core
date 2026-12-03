@@ -96,11 +96,6 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
 
   const context_codec_actor actor{{7}};
 
-  caors::serialization::serialization_text_result text =
-      caors::serialization::to_text(context, actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"value":507})");
-
   caors::serialization::value_result value = caors::to_value(context, actor);
   REQUIRE(value.succeeded());
   const caors::core::record_field* member = value->find_field("value");

@@ -127,11 +127,10 @@ TEST_CASE("serialization - built in codecs serialize guid and type guid as scala
   require_codec_guid_actor_metadata();
 
   const codec_guid_actor actor{*id, caors::type_guid{*type}};
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
+  caors::serialization::text_writer text_output;
+  REQUIRE(caors::serialize(actor, text_output).succeeded());
   CHECK(
-      text.value() ==
+      text_output.text() ==
       R"({"id":"2f6d1f64-7a3a-4db2-9a2d-123456789abc","type":"5ed39a97-7b20-4d87-86ac-e62a4a615b10"})");
 
   const caors::serialization::value_result value = caors::to_value(actor);

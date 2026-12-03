@@ -270,7 +270,7 @@ auto status = types.type<ticket>(ticket_id)
 - 提供 `serialization::writer` 后端接口，让不同格式复用同一套字段遍历逻辑。
 - 提供 `serialization::reader` 后端接口，让不同格式复用同一套字段读入逻辑。
 - 提供 不可变的 `core::value`，方便工具、调试和多格式转换。
-- 提供 `serialization::text_writer` 和 `serialization::to_text()`，通过反射字段读取对象并输出调试用简单文本结构。
+- 旧字段后端可用 `serialization::text_writer` 检查字段事件的文本输出。
 - 提供 `serialization::json_writer`、`serialization::json_reader`、`to_json()`、`serialization::parse_json()` 和 `read_json_from()` JSON 便捷路径。
 - `serialization::json_writer` 写入内存字符串；宿主自行保存或发送编码结果。
 - 提供 `serialization::value_reader` 和 `read_value_from()`，通过 DOM 中间对象写回基础反射字段。
@@ -342,7 +342,7 @@ auto status = types.type<ticket>(ticket_id)
 buffer：
 
 - `serialize()` / `deserialize()`：只用于底层 `writer` / `reader` 后端。
-- `to_xxx()`：从对象生成一个新的结果，例如 `to_value()`、`to_json()`、`serialization::to_text()`。
+- `to_xxx()`：从对象生成一个新的结果，例如 `to_json(plan, object)`。
 - `serialization::write_xxx_to()`：把对象或 DOM 写到调用方提供的 sink，例如
   `serialization::write_value_to()`。
 - `read_xxx_from()`：从调用方提供的 source 读入已有对象，例如 `read_value_from()`、`read_json_from()`。
@@ -360,7 +360,6 @@ buffer：
 | `to_value(object)` | 采集不可变值 | 根命名空间高频入口，方便工具、调试和多格式转换 |
 | `serialization::write_value_to(writer, value)` | 把不可变值写入 writer | 不依赖 C++ 对象实例 |
 | `to_json(plan, object)` | 输出普通配置 JSON | 按根的冻结契约编码 |
-| `serialization::to_text()` / `serialization::write_text_to()` | 输出调试用简单文本格式 | 模块入口，`_to` 版本复用调用方 buffer |
 | `plan.write(writer, root)` | 直接写到格式后端 | 支持直接写出的根可复用 JSON writer 的输出缓冲区 |
 | `serialization::parse_json()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json_options` |
 | `read_value_from(object, value)` | 从不可变值读回对象 | 内部使用 `value_reader` |
@@ -392,9 +391,6 @@ caors::read_value_from(context, object, value);
 
 caors::to_value(object);
 caors::to_value(context, object);
-
-caors::serialization::to_text(object);
-caors::serialization::to_text(context, object);
 ```
 
 `serialization::context` 不再提供旧式扁平配置字段。调用方应按职责写入
@@ -693,7 +689,7 @@ writer 通过 `serialization::format_features` 声明能力：
 - `serialization::text_writer`：声明 `named_fields | ordered_fields | self_describing`。
 - `serialization::json_field_writer`：声明 `named_fields | ordered_fields | self_describing`，默认输出紧凑 JSON。
 
-直接写出的配置根可以复用输出字符串，并通过 JSON writer 设置缩进。再次写入前调用 `reset()` 清空缓冲区并重置 writer 状态。
+原生对象原先通过 `to_text` 生成文本的调用，迁移到 `to_json(plan, instance)`。原先调用 `write_text_to` 的代码，若根支持直接写出，可将输出字符串传给 `json_writer` 并调用 `plan.write`。writer 选项控制缩进。再次写入前调用 `reset()` 清空缓冲区并重置 writer 状态。
 
 ```cpp
 caors::string output;
@@ -1244,45 +1240,6 @@ const auto* policy = type.metadata().find<caors::serialization::record>();
 进入只读运行期后可以调用 `meta::freeze_registry()` 冻结 primary 写入层，之后新的 schema 注册会返回
 `meta::registration_errc::frozen`；插件 schema 应通过 registry layer 发布。
 
-### serialization::to_text
-
-`serialization::to_text()` 使用已注册的反射字段读取对象：
-
-```cpp
-caors::registration::type_<actor>("game.actor")
-    .meta()
-    .property("id", &actor::id)
-    .property("health", &actor::health)
-    .serialization()
-    .field("id")
-    .field("health")
-    .commit();
-
-actor instance{7, 95.5F};
-caors::serialization::serialization_text_result result = caors::serialization::to_text(instance);
-caors::string text = *result;
-```
-
-输出格式是内部简单文本格式，例如：
-
-```text
-{"id":7,"health":95.5}
-```
-
-当前支持的字段值：
-
-- `bool`
-- 字符和整数类型
-- 浮点类型
-- `caors::string`
-- `std::string`
-- `std::string_view`
-- 基于 traits 的容器、pair、tuple 和 variant 字段
-- 已注册反射和序列化元信息的嵌套对象
-- 裸指针、普通 wrapper 字段和 `caors::objects::ptr<T>`
-
-遇到不可拷贝字段、未支持字段类型、无 resolver 的对象引用或超出当前类型边界的字段时返回错误。
-
 ## 当前已实现能力
 
 - `serialization::record`：记录级字段选择策略。
@@ -1314,11 +1271,8 @@ caors::string text = *result;
 - `serialize()`：通过指定 writer 后端序列化对象。
 - `deserialize()`：通过指定 reader 后端反序列化对象。
 - `to_value()`：通过反射和序列化元信息构造中间对象树。
-- `serialization::write_text_to()` 把简单文本写入调用方提供的字符串。
 - `serialization::write_value_to()`：把中间对象树写入指定 writer。
-- `serialization_text_result`：`caors::result<caors::string>` 文本序列化结果。
 - `value_result`：`caors::result<core::value>` 中间值构造结果。
-- `serialization::to_text()`：基于反射字段的简单文本序列化。
 - 基础标量和字符串字段输出。
 - 自定义写出字段名和跳过配置。
 - 反序列化 required/optional 缺失字段策略。
