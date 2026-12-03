@@ -57,10 +57,6 @@ struct dom_actor {
   int id = 0;
 };
 
-struct numeric_writer_actor {
-  int id = 0;
-};
-
 struct reader_actor {
   int id = 0;
   float health = 0.0F;
@@ -313,10 +309,6 @@ public:
   }
 
   [[nodiscard]] caors::error begin_field(const caors::serialization::field_schema& field) override {
-    if (field.field_id == 0) {
-      return {caors::serialization::errc::invalid_field};
-    }
-
     last_field_id = field.field_id;
     return {};
   }

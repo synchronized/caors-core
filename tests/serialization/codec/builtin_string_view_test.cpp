@@ -97,4 +97,40 @@ TEST_CASE("显式只写 Codec 生成独立的文本和序列快照", "[serializa
     }
   }
 }
+
+TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报告字段名", "[serialization][codec]") {
+  struct label {
+    std::string_view name;
+  };
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<std::string_view>(text_id)
+                    .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
+                    .commit());
+  REQUIRE_FALSE(types.type<label>(guid::literal("2d94082c-c7af-45a4-86e4-2e774e6e95c7"))
+                    .property<&label::name>("name")(ser::field{})
+                    .metadata(ser::record{})
+                    .commit());
+  auto registry = types.build().value();
+  const auto type = registry.resolve<label>();
+  ser::plan_set_builder writer{registry};
+  REQUIRE_FALSE(writer.add_root(type, ser::plan_operation::capture));
+  const auto plans = writer.build().value();
+  const auto plan = plans.find(type).value();
+  const auto snapshot = [&] {
+    std::string temporary = "borrowed from the game";
+    label source{temporary};
+    return plan.capture(meta::make_any_ref(type, source)).value();
+  }();
+  const auto* field = snapshot.find_field("name");
+  REQUIRE(field);
+  REQUIRE(field->content.as_string());
+  CHECK(*field->content.as_string() == "borrowed from the game");
+
+  ser::plan_set_builder reader{registry};
+  REQUIRE_FALSE(reader.add_root(type, ser::plan_operation::restore_into));
+  const auto rejected = reader.build();
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == ser::errc::unsupported);
+  CHECK(rejected.error().path == vector<string>{"name"});
+}
 } // namespace

@@ -5,7 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "immutable_value_test_support.h"
-#include "legacy_field_test_support.h"
+#include "caors/serialization/record_migration.h"
 
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
@@ -330,117 +330,65 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   CHECK(actor.name == "Ada");
 }
 
-// 原测试文件：serialization_reader_context_filters_fields_by_schema_version_test.cpp
+namespace {
+constexpr auto versioned_id = caors::guid::literal("88646b3b-3c17-43d3-82ef-aeb1a76900a6");
 
-#include "serialization_test_support.h"
+auto versioned_plans(std::uint32_t version) {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  auto actor = types.type<versioned_actor>(versioned_id);
+  actor.property<&versioned_actor::id>("id")(ser::field{});
+  actor.property<&versioned_actor::legacy>("legacy");
+  actor.property<&versioned_actor::current>("current")(ser::field{});
+  auto future = actor.property<&versioned_actor::future>("future");
+  if (version == 3)
+    future(ser::field{.required = true});
+  REQUIRE_FALSE(actor.metadata(ser::record{.version = version}).commit());
+  return record_plans<versioned_actor>(types);
+}
+} // namespace
 
-using namespace caors::tests::serialization;
+TEST_CASE("冻结版本决定字段集合，新必填字段由相邻版本迁移补齐", "[serialization][migration]") {
+  namespace ser = caors::serialization;
+  auto [v2, old_type] = versioned_plans(2);
+  auto [v3, new_type] = versioned_plans(3);
+  const auto old_plan = v2.find(old_type).value();
+  const auto new_plan = v3.find(new_type).value();
+  const versioned_actor source{1, 10, 20, 30};
+  CHECK(caors::to_json(old_plan, source).value() == R"({"current":20,"id":1})");
+  CHECK(caors::to_json(new_plan, source).value() == R"({"current":20,"future":30,"id":1})");
 
-TEST_CASE("serialization - context filters fields by schema version", "[serialization]") {
-  caors::serialization::field_options id = caors::serialization::make_field("id");
-  caors::serialization::field_options legacy = caors::serialization::make_field("legacy");
-  legacy.version_added = 1;
-  legacy.version_removed = 2;
-  caors::serialization::field_options current = caors::serialization::make_field("current");
-  current.version_added = 2;
-  caors::serialization::field_options future = caors::serialization::make_field("future");
-  future.version_added = 3;
-  future.required = true;
+  const auto old = old_plan.capture(caors::meta::make_any_ref(old_type, source)).value();
+  versioned_actor target{0, 11, 0, 33};
+  REQUIRE(old_plan.restore_into(caors::meta::make_any_ref(old_type, target), old));
+  CHECK(target.id == 1);
+  CHECK(target.current == 20);
+  CHECK(target.legacy == 11);
+  CHECK(target.future == 33);
+  auto host = caors::meta::make_any_ref(new_type, target);
+  const auto missing = new_plan.restore_into(host, old);
+  REQUIRE_FALSE(missing);
+  CHECK(missing.error().path == caors::vector<caors::string>{"future"});
+  CHECK(target.future == 33);
 
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<versioned_actor>("caors.test.serialization.versioned_actor")
-          .meta()
-          .property("id", &versioned_actor::id)
-          .property("legacy", &versioned_actor::legacy)
-          .property("current", &versioned_actor::current)
-          .property("future", &versioned_actor::future)
-          .serialization()
-          .fields({id, legacy, current, future})
-          .commit()));
+  const std::array snapshots{old_plan.export_schema().value(), new_plan.export_schema().value()};
+  const ser::record_revision revision{.type = versioned_id, .from_version = 2, .to_version = 3,
+                                      .insertions = {{"future", caors::core::value{30}}}};
+  const auto migration = ser::record_migration::build(snapshots, std::span{&revision, 1U}).value();
+  const auto upgraded = migration.migrate(old);
+  REQUIRE(upgraded);
+  REQUIRE(new_plan.restore_into(host, *upgraded));
+  CHECK(target.future == 30);
+  CHECK(target.legacy == 11);
+  CHECK_FALSE(old.find_field("future"));
 
-  const versioned_actor actor{1, 10, 20, 30};
-  caors::serialization::context context_v2{};
-  context_v2.config.fields.schema_version = 2;
-  caors::serialization::text_writer writer_v2;
-  REQUIRE(write_legacy_fields(context_v2, actor, writer_v2).succeeded());
-  CHECK(writer_v2.text() == R"({"id":1,"current":20})");
-
-  caors::serialization::context context_v3{};
-  context_v3.config.fields.schema_version = 3;
-  caors::serialization::text_writer writer_v3;
-  REQUIRE(write_legacy_fields(context_v3, actor, writer_v3).succeeded());
-  CHECK(writer_v3.text() == R"({"id":1,"current":20,"future":30})");
-
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{2}),
-  });
-  members.push_back(caors::core::record_field{
-      "current",
-      caors::core::value(std::int64_t{22}),
-  });
-
-  versioned_actor deserialized{};
-  const auto dom_value = caors::core::value::record({}, members).value();
-  caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error result = read_legacy_fields(context_v2, deserialized, dom_reader);
-
-  REQUIRE(result.succeeded());
-  CHECK(deserialized.id == 2);
-  CHECK(deserialized.legacy == 0);
-  CHECK(deserialized.current == 22);
-  CHECK(deserialized.future == 0);
-
-  caors::vector<caors::core::record_field> extra_members;
-  extra_members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{3}),
-  });
-  extra_members.push_back(caors::core::record_field{
-      "legacy",
-      caors::core::value(std::int64_t{33}),
-  });
-  extra_members.push_back(caors::core::record_field{
-      "current",
-      caors::core::value(std::int64_t{44}),
-  });
-  extra_members.push_back(caors::core::record_field{
-      "future",
-      caors::core::value(std::int64_t{55}),
-  });
-
-  versioned_actor filtered{0, 10, 0, 30};
-  const auto filtered_value = caors::core::value::record({}, extra_members).value();
-  caors::serialization::field_value_reader filtered_reader{filtered_value};
-  const caors::error filtered_result = read_legacy_fields(context_v2, filtered, filtered_reader);
-
-  REQUIRE(filtered_result.succeeded());
-  CHECK(filtered.id == 3);
-  CHECK(filtered.legacy == 10);
-  CHECK(filtered.current == 44);
-  CHECK(filtered.future == 30);
-
-  caors::vector<caors::core::record_field> missing_required_members;
-  missing_required_members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{4}),
-  });
-  missing_required_members.push_back(caors::core::record_field{
-      "current",
-      caors::core::value(std::int64_t{55}),
-  });
-
-  versioned_actor missing_required{};
-  const auto missing_required_value =
-      caors::core::value::record({}, missing_required_members).value();
-  caors::serialization::field_value_reader missing_required_reader{missing_required_value};
-  const caors::error missing_required_result =
-      read_legacy_fields(context_v3, missing_required, missing_required_reader);
-
-  CHECK(missing_required_result.failed());
-  CHECK(missing_required_result.code().category() == caors::serialization::error_category());
-  CHECK(missing_required_result == caors::serialization::errc::not_found);
+  constexpr auto extra = R"({"id":3,"legacy":33,"current":44,"future":55})";
+  CHECK_FALSE(caors::read_json_from(old_plan, target, extra));
+  REQUIRE(caors::read_json_from(old_plan, target, extra, {.ignore_unknown_fields = true}));
+  CHECK(target.id == 3);
+  CHECK(target.current == 44);
+  CHECK(target.legacy == 11);
+  CHECK(target.future == 30);
 }
 
 // 原测试文件：serialization_reader_value_reader_applies_required_optional_and_skipped_policies_test.cpp

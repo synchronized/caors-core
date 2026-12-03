@@ -231,6 +231,15 @@ TEST_CASE("serialization - generic writer backend serializes fields", "[serializ
   CHECK(writer.last_i64 == 42);
 }
 
+TEST_CASE("只有逻辑字段名的记录无法写入要求数字编号的后端", "[serialization]") {
+  namespace ser = caors::serialization;
+  const std::array fields{caors::core::record_field{"id", caors::core::value{5}}};
+  const auto record = caors::core::value::record({}, fields).value();
+  numeric_field_writer writer;
+  CHECK(ser::write_value_to(writer, record) == ser::errc::invalid_field);
+  CHECK(writer.last_i64 == 0);
+}
+
 // 原测试文件：serialization_write_json_options_pretty_prints_json_test.cpp
 
 #include "serialization_test_support.h"

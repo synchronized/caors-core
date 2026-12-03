@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 原测试文件：serialization_custom_codec_specialization_uses_static_capability_test.cpp
-
+#include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
-#include "legacy_field_test_support.h"
 #include "serialization_custom_codec_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -32,8 +30,7 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   REQUIRE(ref_codec);
   CHECK(ref_codec.writable());
 
-  const auto ref_value =
-      ref_codec.make_value(caors::serialization::context{});
+  const auto ref_value = ref_codec.make_value(caors::serialization::context{});
   REQUIRE(ref_value.succeeded());
   REQUIRE(ref_value->get_if<std::int64_t>() != nullptr);
   CHECK(*ref_value->get_if<std::int64_t>() == 106);
@@ -46,8 +43,7 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   caors::any owned_source = caors::any::from(policy_custom_codec_value{5});
   const caors::serialization::codec_view owned_codec = capability.bind(owned_source.ref());
   REQUIRE(owned_codec);
-  const auto capability_value =
-      owned_codec.make_value(caors::serialization::context{});
+  const auto capability_value = owned_codec.make_value(caors::serialization::context{});
   REQUIRE(capability_value.succeeded());
   REQUIRE(capability_value->get_if<std::int64_t>() != nullptr);
   CHECK(*capability_value->get_if<std::int64_t>() == 105);
@@ -83,28 +79,6 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
                                      "caors.test.serialization.policy_custom_codec_value")
                                      .commit()));
   CHECK(caors::serialization::find_codec(caors::meta::resolve<policy_custom_codec_value>()));
-  require_serializable_property_type<policy_custom_codec_actor>(
-      "caors.test.serialization.policy_custom_codec_actor", "value",
-      &policy_custom_codec_actor::value);
-
-  const policy_custom_codec_actor actor{{42}};
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
-  CHECK(text_output.text() == R"({"value":142})");
-
-  const auto owned = caors::any::from(actor.value);
-  const auto value = capability.bind(owned.ref()).make_value({});
-
-  REQUIRE(value.succeeded());
-  REQUIRE(value->get_if<std::int64_t>() != nullptr);
-  CHECK(*value->get_if<std::int64_t>() == 142);
-
-  policy_custom_codec_actor decoded{};
-  caors::serialization::json_reader input{R"({"value":107})"};
-  const caors::error result = read_legacy_fields({}, decoded, input);
-
-  REQUIRE(result.succeeded());
-  CHECK(decoded.value.value == 7);
 }
 
 TEST_CASE("serialization - static codec handles erased values without registration",
@@ -122,20 +96,6 @@ TEST_CASE("serialization - static codec handles erased values without registrati
   REQUIRE(registration_result_ok(
       caors::registration::type_<static_codec_value>("caors.test.serialization.static_codec_value")
           .commit()));
-  require_serializable_property_type<static_codec_actor>(
-      "caors.test.serialization.static_codec_actor", "value", &static_codec_actor::value);
-
-  const static_codec_actor actor{{11}};
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
-  CHECK(text_output.text() == R"({"value":211})");
-
-  static_codec_actor decoded{};
-  caors::serialization::json_reader input{R"({"value":207})"};
-  const caors::error result = read_legacy_fields({}, decoded, input);
-
-  REQUIRE(result.succeeded());
-  CHECK(decoded.value.value == 7);
   CHECK(caors::serialization::find_codec(caors::meta::resolve<static_codec_value>()));
 }
 
@@ -169,38 +129,79 @@ TEST_CASE("serialization - codec validates decode requirements before dispatch",
   caors::serialization::json_reader accepted_reader{"17"};
   REQUIRE(view.read(context, accepted_reader).succeeded());
   CHECK(value.value == 17);
-
-  require_serializable_property_type<borrowed_codec_actor>(
-      "caors.test.serialization.borrowed_codec_actor", "value", &borrowed_codec_actor::value);
-
-  borrowed_codec_actor actor{};
-  caors::serialization::json_reader actor_input{R"({"value":23})"};
-  CHECK(read_legacy_fields({}, actor, actor_input) == caors::serialization::errc::unsupported);
-  caors::serialization::json_reader next_input{R"({"value":23})"};
-  REQUIRE(read_legacy_fields(context, actor, next_input).succeeded());
-  CHECK(actor.value.value == 23);
 }
 
-// 原测试文件：serialization_custom_codec_serialization_writer_features_validate_required_field_identifiers_test.cpp
+namespace {
+using namespace caors;
+namespace ser = caors::serialization;
 
-#include "serialization_custom_codec_test_support.h"
+template <int Offset> struct offset_codec {
+  static constexpr bool nullable = false;
+  static ser::data_schema schema() {
+    return ser::data_schema::build(std::array<ser::schema_node, 1>{core::value_kind::int64})
+        .value();
+  }
+  static error write(ser::writer& out, const policy_custom_codec_value& source) {
+    return out.write_i64(static_cast<std::int64_t>(source.value) + Offset);
+  }
+  static error restore_into(ser::reader_node in, policy_custom_codec_value& target) {
+    const auto* encoded = in.get_if<std::int64_t>();
+    constexpr auto min = static_cast<std::int64_t>(std::numeric_limits<int>::min()) + Offset;
+    constexpr auto max = static_cast<std::int64_t>(std::numeric_limits<int>::max()) + Offset;
+    if (!encoded || *encoded < min || *encoded > max)
+      return ser::errc::invalid_argument;
+    target.value = static_cast<int>(*encoded - Offset);
+    return {};
+  }
+};
 
-using namespace caors::tests::serialization;
-TEST_CASE("serialization - writer features validate required field identifiers",
-          "[serialization]") {
-  REQUIRE(registration_result_ok(caors::registration::type_<numeric_writer_actor>(
-                                     "caors.test.serialization.numeric_writer_actor")
-                                     .meta()
-                                     .property("id", &numeric_writer_actor::id)
-                                     .serialization()
-                                     .field(caors::serialization::make_field("id"))
-                                     .commit()));
+constexpr auto record_id = guid::literal("bf3a36d5-6ff2-4c41-ae2d-a241721cd7cb");
 
-  numeric_field_writer writer;
-  const numeric_writer_actor actor{5};
-  const caors::error result = write_legacy_fields({}, actor, writer);
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::invalid_field);
+void register_actor(meta::registry_builder& types) {
+  REQUIRE_FALSE(types.type<policy_custom_codec_actor>(record_id)
+                    .property<&policy_custom_codec_actor::value>("value")(ser::field{})
+                    .metadata(ser::record{})
+                    .commit());
 }
+
+template <int Offset> auto codec_record_plans() {
+  meta::registry_builder types;
+  register_actor(types);
+  const auto id = guid::literal("e2aa8aaa-7778-4189-a6fd-cd9cc7206902");
+  REQUIRE_FALSE(
+      types.type<policy_custom_codec_value>(id)
+          .capability(ser::cap::codec::of<policy_custom_codec_value, offset_codec<Offset>>())
+          .commit());
+  return record_plans<policy_custom_codec_actor>(types);
+}
+
+TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serialization][codec]") {
+  auto [first, first_type] = codec_record_plans<100>();
+  auto [second, second_type] = codec_record_plans<200>();
+  auto a = first.find(first_type).value();
+  auto b = second.find(second_type).value();
+  policy_custom_codec_actor actor{{42}};
+  CHECK(caors::to_json(a, actor).value() == R"({"value":142})");
+  CHECK(caors::to_json(b, actor).value() == R"({"value":242})");
+  REQUIRE(caors::read_json_from(a, actor, R"({"value":207})"));
+  CHECK(actor.value.value == 107);
+  REQUIRE(caors::read_json_from(b, actor, R"({"value":207})"));
+  CHECK(actor.value.value == 7);
+  const auto rejected = caors::read_json_from(b, actor, R"({"value":-9223372036854775808})");
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == ser::errc::invalid_argument);
+  CHECK(rejected.error().path == vector<string>{"value"});
+  CHECK(actor.value.value == 7);
+
+  // 该类型同时具有兼容后端的静态 Codec。独立注册代仍须自行登记持久化策略。
+  meta::registry_builder types;
+  register_actor(types);
+  auto registry = types.build().value();
+  ser::plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<policy_custom_codec_actor>(ser::plan_operation::capture));
+  const auto missing = builder.build();
+  REQUIRE_FALSE(missing);
+  CHECK(missing.error().cause == ser::errc::unsupported);
+  CHECK(missing.error().path == vector<string>{"value"});
+}
+} // namespace

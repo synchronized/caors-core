@@ -22,16 +22,8 @@ struct static_codec_value {
   int value = 0;
 };
 
-struct static_codec_actor {
-  static_codec_value value{};
-};
-
 struct borrowed_codec_value {
   int value = 0;
-};
-
-struct borrowed_codec_actor {
-  borrowed_codec_value value{};
 };
 
 } // namespace caors::tests::serialization
