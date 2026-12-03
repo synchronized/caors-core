@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 原生对象与不可变值之间改用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。移除了单参数 `to_value` 和两个 `read_value_from` 重载。冻结记录可采集只读对象，并能读写已登记基类的实例属性。使用旧二进制的宿主和插件需重新编译。[序列化参考](docs/reference/serialization.md)
+
 - 冻结 Plan 移除了 `execution_options::string_view_storage` 和 `allow_caller_buffer_write`。借用文本与序列可以通过显式登记的只写 Codec 保存快照，读取使用拥有型存储。[借用视图快照](docs/reference/serialization.md#借用视图快照)
 
 - 冻结 Plan 的 `serialization::writer` 直接接收逻辑事件，JSON、MessagePack 和不可变值共用读写协议。`reader_node` 可以重复访问同一字段，格式 Reader 拥有解析结果。记录和字段元数据改为从类型或属性查询，数学类型使用具名记录。旧字段后端使用 `field_reader` 和 `field_writer`，自定义后端及插件需重新编译。[序列化参考](docs/reference/serialization.md)

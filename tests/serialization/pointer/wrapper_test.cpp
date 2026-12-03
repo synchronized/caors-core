@@ -127,8 +127,9 @@ TEST_CASE("serialization - deserializes pointer and wrapper fields into existing
   const int* unique_address = actor.unique.get();
   nested_stats* stats_address = actor.stats;
 
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto dom_value = caors::core::value::record({}, members).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  const caors::error result = caors::deserialize(actor, dom_reader);
 
   REQUIRE(result.succeeded());
   CHECK(actor.raw == raw_address);
@@ -237,7 +238,8 @@ TEST_CASE("serialization - serializes empty pointer and wrapper fields as null",
   CHECK(text_output.text() ==
         R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
 
   const caors::core::record_field* raw = value->find_field("raw");
@@ -283,7 +285,8 @@ TEST_CASE("serialization - serializes pointer and wrapper fields as inline value
   CHECK(text_output.text() ==
         R"({"raw":7,"shared":8,"unique":9,"optional":10,"stats":{"level":2,"score":3.5}})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
   const caors::core::record_field* shared = value->find_field("shared");
   REQUIRE(shared != nullptr);
@@ -308,7 +311,8 @@ TEST_CASE("serialization - expands nested inline wrapper values", "[serializatio
   REQUIRE(caors::serialize(actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"nested_optional":12,"shared_optional":34})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
   const caors::core::record_field* nested = value->find_field("nested_optional");
   const caors::core::record_field* shared = value->find_field("shared_optional");
@@ -436,7 +440,8 @@ TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]"
   auto invalid =
       caors::serialization::parse_json(R"({"nested_optional":"invalid","shared_optional":null})");
   REQUIRE(invalid);
-  REQUIRE(caors::read_value_from(actor, *invalid).failed());
+  caors::serialization::field_value_reader dom_reader{*invalid};
+  REQUIRE(caors::deserialize(actor, dom_reader).failed());
   REQUIRE(actor.nested_optional.has_value());
   CHECK_FALSE(actor.nested_optional->has_value());
 

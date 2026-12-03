@@ -102,6 +102,16 @@ static_assert(!makes_text<consumer_record> && !makes_text<context, consumer_reco
 static_assert(!fills_text<consumer_record, caors::string> &&
               !fills_text<context, consumer_record, caors::string>);
 } // namespace text_api
+namespace value_api {
+using namespace caors::serialization;
+template <class... Args>
+concept captures = requires(Args&... args) { to_value(args...); };
+template <class... Args>
+concept restores = requires(Args&... args) { read_value_from(args...); };
+static_assert(!captures<consumer_record> && !captures<caors::any> && !captures<caors::any_ref>);
+static_assert(!restores<consumer_record, caors::core::value> &&
+              !restores<context, consumer_record, caors::core::value>);
+} // namespace value_api
 using caors::serialization::context;
 using caors::serialization::json_options;
 static_assert(std::derived_from<caors::serialization::json_writer, caors::serialization::writer>);
@@ -257,6 +267,14 @@ int main() {
   const auto plan = frozen->find(reflected);
   if (!plan)
     return 1;
+
+  const auto snapshot = plan->capture(caors::meta::make_any_ref(reflected, std::as_const(source)));
+  consumer_record restored{};
+  if (!snapshot || !plan->restore_into(caors::meta::make_any_ref(reflected, restored), *snapshot) ||
+      restored.id != source.id || restored.count != source.count) {
+    std::cerr << "安装包只读采集或原地恢复失败\n";
+    return 1;
+  }
 
   const auto json = ser::to_json(*plan, source);
   if (!json) {

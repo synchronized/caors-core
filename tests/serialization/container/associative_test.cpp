@@ -122,8 +122,9 @@ TEST_CASE("serialization - generic associative traits work without type registra
   });
 
   custom_map_actor decoded{};
-  const caors::error result =
-      caors::read_value_from(decoded, caors::core::value::record({}, members).value());
+  const auto dom_value = caors::core::value::record({}, members).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  const caors::error result = caors::deserialize(decoded, dom_reader);
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.labels.values.size() == 1);

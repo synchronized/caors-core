@@ -91,8 +91,8 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   REQUIRE(caors::serialize(actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"value":142})");
 
-  const caors::serialization::value_result value =
-      caors::serialization::to_value(caors::any::from(actor.value));
+  const auto owned = caors::any::from(actor.value);
+  const auto value = capability.bind(owned.ref()).make_value({});
 
   REQUIRE(value.succeeded());
   REQUIRE(value->get_if<std::int64_t>() != nullptr);
@@ -111,8 +111,9 @@ TEST_CASE("serialization - static codec handles erased values without registrati
   CHECK(caors::serialization::find_codec(caors::meta::resolve<static_codec_value>()));
 
   const static_codec_value value{9};
-  const caors::serialization::value_result erased =
-      caors::serialization::to_value(caors::any::from(value));
+  const auto owned = caors::any::from(value);
+  const auto codec = caors::serialization::codec_of<static_codec_value>();
+  const auto erased = codec.bind(owned.ref()).make_value({});
   REQUIRE(erased.succeeded());
   REQUIRE(erased->get_if<std::int64_t>() != nullptr);
   CHECK(*erased->get_if<std::int64_t>() == 209);

@@ -159,7 +159,7 @@ public:
   export_record_schemas() const;
   /** @brief 从同代同类型的原生根采集不可变值。 */
   [[nodiscard]] CAORS_API result<core::value, plan_error>
-  capture(const meta::any_ref& root, execution_options options = {}) const;
+  capture(meta::const_any_ref root, execution_options options = {}) const;
   /** @brief 将当前根按完整逻辑协议写入调用方提供的事件接收器。失败时接收器可能已收到部分事件。 */
   [[nodiscard]] CAORS_API result<void, plan_error> write(writer& output, meta::const_any_ref root,
                                                          execution_options options = {}) const;

@@ -234,7 +234,8 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
   const auto& text = writer.text();
   CHECK(text == R"({"values":[7,null,9]})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
   const caors::core::record_field* values = value->find_field("values");
   REQUIRE(values != nullptr);

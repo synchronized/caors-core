@@ -25,12 +25,6 @@
 
 namespace caors::serialization {
 
-/** @brief 把运行期 C++ 值转换为序列化中间值。 */
-[[nodiscard]] CAORS_API value_result to_value(const any& data);
-
-/** @brief 把运行期 C++ 引用转换为序列化中间值。不可拷贝引用会返回不支持。 */
-[[nodiscard]] CAORS_API value_result to_value(const any_ref& data);
-
 namespace detail {
 
 template <typename T>
@@ -76,22 +70,6 @@ template <typename T>
 [[nodiscard]] CAORS_API value_result parse_json(std::string_view text, json_options options,
                                                 memory_resource* scratch_resource);
 
-namespace detail {
-
-template <typename T>
-[[nodiscard]] error read_dom_value_from(const serialization::context& context, T& object,
-                                        const core::value& value) {
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const meta::type type = find_registered_type<value_type>(context);
-  if (!type.registered()) {
-    return {errc::missing_type};
-  }
-
-  return detail::read_value(context, type, &object, value);
-}
-
-} // namespace detail
-
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象从指定后端读入。 */
 template <typename T> [[nodiscard]] error deserialize(T& object, field_reader& reader) {
   serialization::context context{};
@@ -115,29 +93,6 @@ template <typename T>
   return detail::deserialize(context, type, &object, reader);
 }
 
-/** @brief 按上下文从不可变值读回对象。 */
-template <typename T>
-[[nodiscard]] error read_value_from(const serialization::context& context, T& object,
-                                    const core::value& value) {
-  return detail::read_dom_value_from(context, object, value);
-}
-
-/** @brief 从不可变值读回对象。 */
-template <typename T> [[nodiscard]] error read_value_from(T& object, const core::value& value) {
-  return read_value_from(serialization::context{}, object, value);
-}
-
-/** @brief 把已注册序列化和 meta 字段信息的 C++ 对象转换为不可变值。 */
-template <typename T> [[nodiscard]] value_result to_value(const T& object) {
-  serialization::context context{};
-  const meta::type type = detail::find_registered_type<T>(context);
-  if (!type.registered()) {
-    return caors::unexpected{caors::error{errc::missing_type}};
-  }
-
-  return detail::to_serialization_value(context, type, &object);
-}
-
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文转换为不可变值。 */
 template <typename T>
 [[nodiscard]] value_result to_value(const serialization::context& context, const T& object) {
@@ -156,7 +111,6 @@ namespace caors {
 using serialization::deserialize;
 using serialization::read_json_from;
 using serialization::read_messagepack_from;
-using serialization::read_value_from;
 using serialization::serialize;
 using serialization::to_json;
 using serialization::to_messagepack;

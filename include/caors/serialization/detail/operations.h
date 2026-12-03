@@ -21,11 +21,6 @@ namespace caors::serialization::detail {
                                           const meta::type& type, void* object,
                                           field_reader& reader);
 
-/** @brief 按旧注册字段将不可变值读入目标。 */
-[[nodiscard]] CAORS_API error read_value(const serialization::context& context,
-                                         const meta::type& type, void* object,
-                                         const core::value& value);
-
 /** @brief 通过反射类型视图和上下文构造序列化中间值。 */
 [[nodiscard]] CAORS_API value_result to_serialization_value(const serialization::context& context,
                                                             const meta::type& type,

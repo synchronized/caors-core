@@ -119,9 +119,9 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
   });
 
   context_codec_actor decoded_from_dom{};
-  REQUIRE(caors::read_value_from(context, decoded_from_dom,
-                                 caors::core::value::record({}, members).value())
-              .succeeded());
+  const auto dom_value = caors::core::value::record({}, members).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  REQUIRE(caors::deserialize(context, decoded_from_dom, dom_reader).succeeded());
   CHECK(decoded_from_dom.value.value == 15);
 }
 
@@ -158,8 +158,12 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   caors::vector<caors::core::record_field> members;
   members.push_back(caors::core::record_field{"value", caors::core::value(std::int64_t{509})});
   context_codec_actor from_dom{};
-  REQUIRE(caors::read_value_from(context, from_dom, caors::core::value::record({}, members).value())
-              .succeeded());
+  const auto dom_value = caors::core::value::record({}, members).value();
+  {
+    caors::stack_scope scope{temporary};
+    caors::serialization::field_value_reader dom_reader{dom_value, &temporary};
+    REQUIRE(caors::deserialize(context, from_dom, dom_reader).succeeded());
+  }
   CHECK(from_dom.value.value == 9);
 
   context_codec_actor invalid{};

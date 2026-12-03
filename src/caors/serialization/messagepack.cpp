@@ -533,7 +533,7 @@ result<byte_buffer, plan_error> to_messagepack(const plan& compiled, meta::const
   auto bytes = make_byte_buffer(options.result_resource);
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
-    auto v = compiled.capture(meta::detail::any_ref_access::read_only(root), options);
+    auto v = compiled.capture(root, options);
     if (!v)
       return unexpected{std::move(v).error()};
     auto packed = encode_value_messagepack(format.schema, *v, detail::format_limits(options));

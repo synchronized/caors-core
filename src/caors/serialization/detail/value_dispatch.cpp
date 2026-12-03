@@ -202,14 +202,6 @@ any_ref get_field_ref(const field_runtime_schema& field_schema, void* object) {
   return field_schema.property.get_ref(instance);
 }
 
-value_result make_serialized_value(const any& data) {
-  if (!data.valid()) {
-    return caors::unexpected{caors::error{errc::unsupported}};
-  }
-
-  return make_serialized_value(data.ref(), serialization::context{});
-}
-
 value_result make_serialized_value(const any_ref& value, const serialization::context& context) {
   return make_serialized_value(value, context, nullptr);
 }

@@ -50,8 +50,8 @@ TEST_CASE("serialization - built in guid codecs use static capabilities without 
   const std::optional<caors::guid> id = caors::guid::parse("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
   REQUIRE(id.has_value());
 
-  const caors::serialization::value_result value =
-      caors::serialization::to_value(caors::any::from(*id));
+  const auto owned = caors::any::from(*id);
+  const auto value = guid_codec.bind(owned.ref()).make_value({});
   REQUIRE(value.succeeded());
   REQUIRE(value->as_string() != nullptr);
   CHECK(*value->as_string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
@@ -72,8 +72,9 @@ TEST_CASE("serialization - built in codecs deserialize guid and type guid from s
   });
 
   codec_guid_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto dom_value = caors::core::value::record({}, members).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  const caors::error result = caors::deserialize(actor, dom_reader);
 
   REQUIRE(result.succeeded());
   CHECK(actor.id.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
@@ -99,8 +100,9 @@ TEST_CASE("serialization - built in codecs reject invalid guid text", "[serializ
   });
 
   codec_guid_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto dom_value = caors::core::value::record({}, members).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  const caors::error result = caors::deserialize(actor, dom_reader);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -133,7 +135,8 @@ TEST_CASE("serialization - built in codecs serialize guid and type guid as scala
       text_output.text() ==
       R"({"id":"2f6d1f64-7a3a-4db2-9a2d-123456789abc","type":"5ed39a97-7b20-4d87-86ac-e62a4a615b10"})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
   REQUIRE(value->as_record()->fields.size() == 2);
   CHECK(value->as_record()->fields[0].content.kind() == caors::core::value_kind::string);

@@ -104,7 +104,8 @@ TEST_CASE("serialization - roundtrips std pair fields", "[serialization]") {
   CHECK(decoded.entry.first == 9);
   CHECK(decoded.entry.second == "nine");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
   const caors::core::record_field* entry = value->find_field("entry");
   REQUIRE(entry != nullptr);
@@ -140,7 +141,8 @@ TEST_CASE("serialization - roundtrips std tuple fields", "[serialization]") {
   CHECK(std::get<1>(decoded.entry) == "nine");
   CHECK(std::get<2>(decoded.entry) == 2.5F);
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
   const caors::core::record_field* entry = value->find_field("entry");
   REQUIRE(entry != nullptr);
@@ -176,7 +178,8 @@ TEST_CASE("serialization - roundtrips std variant fields", "[serialization]") {
   REQUIRE(std::holds_alternative<float>(decoded.entry));
   CHECK(std::get<float>(decoded.entry) == 2.5F);
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
   const caors::core::record_field* entry = value->find_field("entry");
   REQUIRE(entry != nullptr);
@@ -207,10 +210,11 @@ TEST_CASE("只移动宿主按重复候选的下标解码，载荷失败保留原
   caors::serialization::text_writer text_output;
   REQUIRE(caors::serialize(actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"entry":[1,11]})");
-  auto dom = caors::to_value(actor);
+  auto dom = caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(dom);
   repeated_variant_actor decoded;
-  REQUIRE(caors::read_value_from(decoded, *dom).succeeded());
+  caors::serialization::field_value_reader dom_reader{*dom};
+  REQUIRE(caors::deserialize(decoded, dom_reader).succeeded());
   REQUIRE(decoded.entry.index() == 1);
   CHECK(std::get<1>(decoded.entry) == 11);
 }

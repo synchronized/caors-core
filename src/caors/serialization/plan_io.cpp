@@ -254,7 +254,7 @@ result<base::string, plan_error> to_json(const plan& compiled, meta::const_any_r
                                          execution_options options) {
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
-    auto v = compiled.capture(meta::detail::any_ref_access::read_only(host), options);
+    auto v = compiled.capture(host, options);
     if (!v)
       return unexpected{std::move(v).error()};
     auto text = encode_value_json(format.schema, *v, detail::format_limits(options));

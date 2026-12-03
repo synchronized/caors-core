@@ -4,7 +4,9 @@
 #ifndef CAORS_META_PROPERTY_BINDING_H_
 #define CAORS_META_PROPERTY_BINDING_H_
 
+#include "caors/base/containers.h"
 #include "caors/base/result.h"
+#include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registry_ref.h"
 
@@ -12,7 +14,7 @@ namespace caors::meta {
 
 template <bool Mutable> class basic_value_ref;
 
-/** @brief 本代本地实例属性的读写绑定。调用者须持有注册表及源对象。 */
+/** @brief 同一注册代中宿主与实例属性的读写绑定。调用者须持有注册表及源对象。 */
 class property_binding final {
 public:
   /** @brief 获取本地实例属性，拒绝跨代类型和全局属性。 */
@@ -21,6 +23,9 @@ public:
   /** @brief 绑定已解析的本代实例属性，供遍历属性编译计划时使用。 */
   [[nodiscard]] static CAORS_API result<property_binding> bind(const registry_ref& registry,
                                                                const property& member);
+  /** @brief 将已解析属性绑定到具体宿主，并保存宿主到属性声明类的转换路径。 */
+  [[nodiscard]] static CAORS_API result<property_binding>
+  bind(const registry_ref& registry, const type& host, const property& member);
   /** @brief 将同代宿主绑定为属性位置，保留宿主的读写权限。 */
   [[nodiscard]] CAORS_API basic_value_ref<true> bind(any_ref host) const;
   [[nodiscard]] CAORS_API basic_value_ref<false> bind(const_any_ref host) const;
@@ -47,6 +52,10 @@ public:
   [[nodiscard]] CAORS_API any read(const_any_ref object, memory_resource* resource = nullptr) const;
 
 private:
+  [[nodiscard]] const void* declaring_address(const void* host) const noexcept;
+  [[nodiscard]] void* declaring_address(void* host) const noexcept;
+
+  base::vector<detail::parent_cast_ops> base_path_;
   property property_{};
   type owner_{};
   type value_type_{};

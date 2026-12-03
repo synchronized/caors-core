@@ -7,13 +7,8 @@
 
 namespace caors::tests::serialization {
 
-template <class Actor, auto Member> auto single_field_plans(caors::guid id, std::string_view name) {
+template <class Actor> auto record_plans(caors::meta::registry_builder& types) {
   namespace ser = caors::serialization;
-  caors::meta::registry_builder types;
-  REQUIRE_FALSE(types.type<Actor>(id)
-                    .template property<Member>(name)
-                    .metadata(ser::record{ser::record_policy::all})
-                    .commit());
   auto registry = types.build().value();
   ser::plan_set_builder builder{registry};
   REQUIRE_FALSE(
@@ -21,6 +16,16 @@ template <class Actor, auto Member> auto single_field_plans(caors::guid id, std:
   auto plans = builder.build();
   REQUIRE(plans);
   return std::pair{std::move(plans).value(), registry.resolve<Actor>()};
+}
+
+template <class Actor, auto Member> auto single_field_plans(caors::guid id, std::string_view name) {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(types.type<Actor>(id)
+                    .template property<Member>(name)
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  return record_plans<Actor>(types);
 }
 
 inline auto actor_plans() {
@@ -33,11 +38,7 @@ inline auto actor_plans() {
           .property<&reader_actor::name>("name")
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit());
-  auto registry = types.build().value();
-  caors::serialization::plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<reader_actor>(caors::serialization::plan_operation::capture |
-                                             caors::serialization::plan_operation::restore_into));
-  return std::pair{plans.build().value(), registry.resolve<reader_actor>()};
+  return record_plans<reader_actor>(types);
 }
 
 } // namespace caors::tests::serialization

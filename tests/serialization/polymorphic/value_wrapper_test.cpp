@@ -93,8 +93,9 @@ TEST_CASE("serialization - polymorphic value wrappers reject unrelated dynamic t
   });
 
   polymorphic_value_holder decoded{};
-  const caors::error status =
-      caors::read_value_from(decoded, caors::core::value::record({}, holder_fields).value());
+  const auto dom_value = caors::core::value::record({}, holder_fields).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  const caors::error status = caors::deserialize(decoded, dom_reader);
 
   CHECK(status.failed());
   CHECK(status == caors::serialization::errc::invalid_type);
@@ -164,7 +165,8 @@ TEST_CASE("serialization - polymorphic value wrappers write type envelopes", "[s
   shared->name = "Mina";
   holder.shared = std::move(shared);
 
-  const caors::serialization::value_result value = caors::to_value(holder);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, holder);
   REQUIRE(value.succeeded());
   REQUIRE(value->as_record());
 

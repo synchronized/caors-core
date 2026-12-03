@@ -46,18 +46,6 @@ field_to_serialization_value(const serialization::detail::field_runtime_schema& 
 
 } // namespace
 
-value_result to_value(const any& data) {
-  return serialization::detail::make_serialized_value(data);
-}
-
-value_result to_value(const any_ref& data) {
-  if (!data.valid()) {
-    return caors::unexpected{caors::error{errc::invalid_argument}};
-  }
-
-  return serialization::detail::make_serialized_value(data, serialization::context{});
-}
-
 namespace detail {
 
 value_result to_serialization_value(const serialization::context& context, const meta::type& type,

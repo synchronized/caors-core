@@ -11,13 +11,6 @@
 
 namespace caors::serialization::detail {
 
-error read_value(const serialization::context& context, const meta::type& type, void* object,
-                 const core::value& value) {
-  scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  serialization::field_value_reader reader{value, scratch_scope.resource()};
-  return detail::deserialize(context, type, object, reader);
-}
-
 error deserialize(const serialization::context& context, const meta::type& type, void* object,
                   field_reader& reader) {
   if (!type.valid()) {

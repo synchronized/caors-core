@@ -58,21 +58,29 @@ TEST_CASE("serialization - context memory resource constructs empty wrapper valu
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::static_type_record;
 
+TEST_CASE("冻结计划从只读和拥有型枚举采集登记名称", "[serialization]") {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  auto registration =
+      types.type<static_enum_color>(caors::guid::literal("3370eb43-11ef-49b3-83fa-b0417099c094"));
+  registration.value("blue", static_enum_color::blue);
+  REQUIRE_FALSE(registration.commit());
+  const auto registry = types.build().value();
+  const auto type = registry.resolve<static_enum_color>();
+  ser::plan_set_builder builder{registry};
+  REQUIRE_FALSE(builder.add_root<static_enum_color>(ser::plan_operation::capture));
+  const auto plans = builder.build().value();
+  const auto plan = plans.find(type).value();
+  const auto color = static_enum_color::blue;
+  const auto owned = caors::any::copy_from_raw(type, &color);
+  for (auto ref : {caors::meta::make_any_ref(type, color), owned.borrow()}) {
+    const auto value = plan.capture(ref);
+    REQUIRE(value);
+    CHECK(*value == caors::core::value{std::string_view{"blue"}});
+  }
+}
+
 TEST_CASE("serialization - static enum data handles unregistered enum values", "[serialization]") {
-  static_enum_color color = static_enum_color::blue;
-
-  const caors::serialization::value_result ref_value =
-      caors::serialization::to_value(caors::any_ref::from(color));
-  REQUIRE(ref_value.succeeded());
-  REQUIRE(ref_value->get_if<std::uint64_t>() != nullptr);
-  CHECK(*ref_value->get_if<std::uint64_t>() == 2U);
-
-  const caors::serialization::value_result owned_value =
-      caors::serialization::to_value(caors::any::from(color));
-  REQUIRE(owned_value.succeeded());
-  REQUIRE(owned_value->get_if<std::uint64_t>() != nullptr);
-  CHECK(*owned_value->get_if<std::uint64_t>() == 2U);
-
   require_serializable_property_type<static_enum_actor>(
       "caors.test.serialization.static_enum_actor", "colors", &static_enum_actor::colors);
 
@@ -137,10 +145,14 @@ TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[seriali
     return caors::core::value::record({}, fields).value();
   };
   numeric_enum_fields decoded{};
-  REQUIRE(caors::read_value_from(decoded, record(2)).succeeded());
+  const auto valid_value = record(2);
+  caors::serialization::field_value_reader valid_reader{valid_value};
+  REQUIRE(caors::deserialize(decoded, valid_reader).succeeded());
   CHECK(decoded.flag == running);
   CHECK(static_cast<std::uint64_t>(decoded.value) == 7);
-  CHECK(caors::read_value_from(decoded, record(UINT64_MAX)) ==
+  const auto overflow_value = record(UINT64_MAX);
+  caors::serialization::field_value_reader overflow_reader{overflow_value};
+  CHECK(caors::deserialize(decoded, overflow_reader) ==
         caors::serialization::errc::invalid_argument);
   CHECK(decoded.flag == running);
 }

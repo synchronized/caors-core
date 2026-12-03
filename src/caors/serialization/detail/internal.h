@@ -49,7 +49,6 @@ serialized_field_name(const serialization::field_schema& data) noexcept;
                                       const meta::cap::scalar_ops& ops);
 [[nodiscard]] any_ref get_field_ref(const field_runtime_schema& field_schema, const void* object);
 [[nodiscard]] any_ref get_field_ref(const field_runtime_schema& field_schema, void* object);
-[[nodiscard]] value_result make_serialized_value(const any& data);
 [[nodiscard]] value_result make_serialized_value(const any_ref& value,
                                                  const serialization::context& context);
 [[nodiscard]] value_result make_serialized_value(const any_ref& value,

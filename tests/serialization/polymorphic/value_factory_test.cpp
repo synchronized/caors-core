@@ -133,7 +133,8 @@ TEST_CASE("serialization - polymorphic value factory reads envelope through read
   player->name = "Via";
   holder.owner = std::move(owner);
 
-  const caors::serialization::value_result value = caors::to_value(holder);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, holder);
   REQUIRE(value.succeeded());
 
   envelope_reader reader{value.value()};

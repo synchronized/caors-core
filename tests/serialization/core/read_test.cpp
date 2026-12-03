@@ -280,7 +280,8 @@ TEST_CASE("serialization - roundtrips char and enum fields", "[serialization]") 
   const auto& text = writer.text();
   CHECK(text == R"({"code":"A","color":2,"state":2})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const caors::serialization::value_result value =
+      caors::to_value(caors::serialization::context{}, actor);
   REQUIRE(value.succeeded());
 
   const caors::core::record_field* code = value->find_field("code");
@@ -313,7 +314,8 @@ using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - variant reader deserializes reflected struct fields",
           "[serialization]") {
-  require_reader_actor_metadata();
+  auto [plans, type] = actor_plans();
+  const auto plan = plans.find(type).value();
 
   caors::vector<caors::core::record_field> members;
   members.push_back(caors::core::record_field{
@@ -322,7 +324,7 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   });
   members.push_back(caors::core::record_field{
       "health",
-      caors::core::value(95.5),
+      caors::core::value(95.5F),
   });
   members.push_back(caors::core::record_field{
       "active",
@@ -334,8 +336,8 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   });
 
   reader_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto input = caors::core::value::record(type.guid().value, members).value();
+  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
@@ -396,8 +398,9 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   });
 
   versioned_actor deserialized{};
-  const caors::error result = caors::read_value_from(
-      context_v2, deserialized, caors::core::value::record({}, members).value());
+  const auto dom_value = caors::core::value::record({}, members).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  const caors::error result = caors::deserialize(context_v2, deserialized, dom_reader);
 
   REQUIRE(result.succeeded());
   CHECK(deserialized.id == 2);
@@ -424,8 +427,9 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   });
 
   versioned_actor filtered{0, 10, 0, 30};
-  const caors::error filtered_result = caors::read_value_from(
-      context_v2, filtered, caors::core::value::record({}, extra_members).value());
+  const auto filtered_value = caors::core::value::record({}, extra_members).value();
+  caors::serialization::field_value_reader filtered_reader{filtered_value};
+  const caors::error filtered_result = caors::deserialize(context_v2, filtered, filtered_reader);
 
   REQUIRE(filtered_result.succeeded());
   CHECK(filtered.id == 3);
@@ -444,9 +448,11 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   });
 
   versioned_actor missing_required{};
+  const auto missing_required_value =
+      caors::core::value::record({}, missing_required_members).value();
+  caors::serialization::field_value_reader missing_required_reader{missing_required_value};
   const caors::error missing_required_result =
-      caors::read_value_from(context_v3, missing_required,
-                             caors::core::value::record({}, missing_required_members).value());
+      caors::deserialize(context_v3, missing_required, missing_required_reader);
 
   CHECK(missing_required_result.failed());
   CHECK(missing_required_result.code().category() == caors::serialization::error_category());
@@ -459,25 +465,26 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
 
 using namespace caors::tests::serialization;
 
+namespace {
+auto field_policy_plans() {
+  namespace ser = caors::serialization;
+  using actor = reader_field_policy_actor;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(types.type<actor>(caors::guid::literal("9aca2aa8-5c27-42bb-a729-623926b8da7b"))
+                    .property<&actor::id>("id")(ser::field{})
+                    .property<&actor::optional>("optional")(ser::field{})
+                    .property<&actor::required>("required")(ser::field{.required = true})
+                    .property<&actor::skipped>("skipped")
+                    .metadata(ser::record{})
+                    .commit());
+  return record_plans<actor>(types);
+}
+} // namespace
+
 TEST_CASE("serialization - variant reader applies required optional and skipped policies",
           "[serialization]") {
-  caors::serialization::field_options id = caors::serialization::make_field("id");
-  caors::serialization::field_options optional = caors::serialization::make_field("optional");
-  caors::serialization::field_options required = caors::serialization::make_field("required");
-  required.required = true;
-  caors::serialization::field_options skipped = caors::serialization::make_field("skipped");
-  skipped.skipped = true;
-
-  REQUIRE(registration_result_ok(caors::registration::type_<reader_field_policy_actor>(
-                                     "caors.test.serialization.reader_field_policy_actor")
-                                     .meta()
-                                     .property("id", &reader_field_policy_actor::id)
-                                     .property("optional", &reader_field_policy_actor::optional)
-                                     .property("required", &reader_field_policy_actor::required)
-                                     .property("skipped", &reader_field_policy_actor::skipped)
-                                     .serialization()
-                                     .fields({id, optional, required, skipped})
-                                     .commit()));
+  auto [plans, type] = field_policy_plans();
+  const auto plan = plans.find(type).value();
 
   caors::vector<caors::core::record_field> members;
   members.push_back(caors::core::record_field{
@@ -494,8 +501,9 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
   });
 
   reader_field_policy_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto input = caors::core::value::record(type.guid().value, members).value();
+  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input,
+                                        {.ignore_unknown_fields = true});
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 1);
@@ -510,14 +518,11 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
 
 using namespace caors::tests::serialization;
 
-TEST_CASE("serialization - variant reader ignores unknown object members", "[serialization]") {
-  REQUIRE(registration_result_ok(caors::registration::type_<reader_unknown_field_actor>(
-                                     "caors.test.serialization.reader_unknown_field_actor")
-                                     .meta()
-                                     .property("id", &reader_unknown_field_actor::id)
-                                     .serialization()
-                                     .field("id")
-                                     .commit()));
+TEST_CASE("冻结计划可显式跳过未知记录字段", "[serialization]") {
+  auto [plans, type] =
+      single_field_plans<reader_unknown_field_actor, &reader_unknown_field_actor::id>(
+          caors::guid::literal("b4b27508-e70b-47db-b12a-0abf43681b19"), "id");
+  const auto plan = plans.find(type).value();
 
   caors::vector<caors::core::record_field> members;
   members.push_back(caors::core::record_field{
@@ -530,8 +535,13 @@ TEST_CASE("serialization - variant reader ignores unknown object members", "[ser
   });
 
   reader_unknown_field_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, members).value());
+  const auto input = caors::core::value::record(type.guid().value, members).value();
+  const auto host = caors::meta::make_any_ref(type, actor);
+  const auto rejected = plan.restore_into(host, input);
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == caors::serialization::errc::invalid_field);
+  CHECK(actor.id == 0);
+  const auto result = plan.restore_into(host, input, {.ignore_unknown_fields = true});
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
@@ -591,8 +601,9 @@ TEST_CASE("serialization - variant reader reports missing fields", "[serializati
                                      .commit()));
 
   reader_missing_field_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, {}).value());
+  const auto dom_value = caors::core::value::record({}, {}).value();
+  caors::serialization::field_value_reader dom_reader{dom_value};
+  const caors::error result = caors::deserialize(actor, dom_reader);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -606,29 +617,15 @@ TEST_CASE("serialization - variant reader reports missing fields", "[serializati
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - variant reader reports missing required fields", "[serialization]") {
-  caors::serialization::field_options id = caors::serialization::make_field("id");
-  caors::serialization::field_options optional = caors::serialization::make_field("optional");
-  caors::serialization::field_options required = caors::serialization::make_field("required");
-  required.required = true;
-  caors::serialization::field_options skipped = caors::serialization::make_field("skipped");
-  skipped.skipped = true;
-
-  REQUIRE(registration_result_ok(caors::registration::type_<reader_field_policy_actor>(
-                                     "caors.test.serialization.reader_field_policy_actor")
-                                     .meta()
-                                     .property("id", &reader_field_policy_actor::id)
-                                     .property("optional", &reader_field_policy_actor::optional)
-                                     .property("required", &reader_field_policy_actor::required)
-                                     .property("skipped", &reader_field_policy_actor::skipped)
-                                     .serialization()
-                                     .fields({id, optional, required, skipped})
-                                     .commit()));
+  auto [plans, type] = field_policy_plans();
+  const auto plan = plans.find(type).value();
 
   reader_field_policy_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, {}).value());
+  const auto input = caors::core::value::record(type.guid().value, {}).value();
+  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::not_found);
+  REQUIRE_FALSE(result);
+  REQUIRE(result.error().path.size() == 1);
+  CHECK(result.error().path[0] == "required");
+  CHECK(result.error().cause == caors::serialization::errc::not_found);
 }

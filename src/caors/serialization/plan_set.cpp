@@ -367,27 +367,29 @@ public:
     plans_.nodes[index].record_version = policy->version;
 
     base::set<std::string_view> names;
-    for (std::size_t i = 0; i < type.property_count(); ++i) {
-      const auto property = type.property_at(i);
-      const auto source = property.name().view();
-      const field* option = property.metadata().find<field>();
-      const auto selection = option ? option->policy : field_policy::inherit;
-      if (selection == field_policy::exclude ||
-          (selection == field_policy::inherit && policy->policy == record_policy::explicit_only))
-        continue;
-      const auto name = option && !option->name.empty() ? std::string_view{option->name} : source;
-      if (!detail::is_valid_utf8(name))
-        return at_field(plan_error{errc::invalid_field}, name);
-      if (!names.insert(name).second)
-        return at_field(plan_error{errc::duplicate_name}, name);
-      auto reader = meta::property_binding::bind(plans_.registry, property);
-      if (!reader)
-        return at_field(plan_error{reader.error()}, name);
-      auto child = compile(reader->value_type(), depth + 1);
-      if (!child)
-        return at_field(std::move(child).error(), name);
-      plans_.nodes[index].fields.push_back(
-          {base::string{name}, std::move(*reader), *child, option && option->required});
+    for (auto declaring = type; declaring; declaring = declaring.parent()) {
+      for (std::size_t i = 0; i < declaring.property_count(); ++i) {
+        const auto property = declaring.property_at(i);
+        const auto source = property.name().view();
+        const field* option = property.metadata().find<field>();
+        const auto selection = option ? option->policy : field_policy::inherit;
+        if (selection == field_policy::exclude ||
+            (selection == field_policy::inherit && policy->policy == record_policy::explicit_only))
+          continue;
+        const auto name = option && !option->name.empty() ? std::string_view{option->name} : source;
+        if (!detail::is_valid_utf8(name))
+          return at_field(plan_error{errc::invalid_field}, name);
+        if (!names.insert(name).second)
+          return at_field(plan_error{errc::duplicate_name}, name);
+        auto reader = meta::property_binding::bind(plans_.registry, type, property);
+        if (!reader)
+          return at_field(plan_error{reader.error()}, name);
+        auto child = compile(reader->value_type(), depth + 1);
+        if (!child)
+          return at_field(std::move(child).error(), name);
+        plans_.nodes[index].fields.push_back(
+            {base::string{name}, std::move(*reader), *child, option && option->required});
+      }
     }
     auto& node = plans_.nodes[index];
     std::ranges::sort(node.fields, {}, &detail::plan_field::name);
@@ -829,10 +831,10 @@ result<void, plan_error> plan::write(writer& output, meta::const_any_ref root,
   return write_native(output, *data_, index_, source, 1, options);
 }
 
-result<core::value, plan_error> plan::capture(const meta::any_ref& root,
+result<core::value, plan_error> plan::capture(meta::const_any_ref root,
                                               execution_options limits) const {
   value_writer output{limits};
-  auto status = write(output.events(), root.as_const(), limits);
+  auto status = write(output.events(), root, limits);
   if (!status)
     return unexpected{std::move(status).error()};
   return output.finish();
