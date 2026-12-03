@@ -22,6 +22,7 @@ struct runtime_capability {
 };
 
 struct runtime_capability_type {};
+enum class runtime_capability_enum { item };
 
 struct creator_capability_type {};
 
@@ -300,6 +301,16 @@ TEST_CASE("meta - type data stores runtime capabilities by type id", "[meta]") {
   CHECK(found->value == 7);
   CHECK(type.get_capability<runtime_capability>() == &capability);
   CHECK(type.has_capability<runtime_capability>());
+}
+
+TEST_CASE("枚举显式注册借用的能力时保留原地址", "[meta]") {
+  static const runtime_capability capability{13};
+  REQUIRE(caors::registration::enum_<runtime_capability_enum>("caors.test.runtime_capability_enum")
+              .capability<runtime_capability>(&capability)
+              .commit()
+              .succeeded());
+  CHECK(caors::meta::resolve<runtime_capability_enum>().get_capability<runtime_capability>() ==
+        &capability);
 }
 
 TEST_CASE("meta - type builder stores owned runtime concept table", "[meta]") {

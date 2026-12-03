@@ -249,7 +249,9 @@ public:
   }
 
   /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
-  template <typename C> type_builder& capability(meta::cap::capability_binding<C> binding) {
+  template <typename C>
+    requires meta::detail::has_capability_ops_type_v<C>
+  type_builder& capability(meta::cap::capability_binding<C> binding) {
     if (!status_)
       status_ = pending_.add_binding(std::move(binding));
     return *this;
