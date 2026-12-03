@@ -12,8 +12,8 @@
 #include "caors/base/string_name.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta.h"
+#include "caors/meta/registry_builder.h"
 #include "caors/platform/shared_library.h"
-#include "caors/registration.h"
 #include "caors/serialization.h"
 #include "caors/version.h"
 #include "removed_io_api.h"
@@ -95,16 +95,6 @@ struct consumer_record {
   return false;
 }
 
-[[nodiscard]] bool register_consumer_record() {
-  return check(caors::registration::type_<consumer_record>("caors.test.installed.consumer_record")
-                   .meta()
-                   .property("id", &consumer_record::id)
-                   .property("count", &consumer_record::count)
-                   .serialization()
-                   .commit(),
-               "注册 consumer_record");
-}
-
 } // namespace
 
 int main() {
@@ -183,10 +173,6 @@ int main() {
     return 1;
   }
 
-  if (!register_consumer_record()) {
-    return 1;
-  }
-
   auto owner = std::make_shared<int>(0);
   std::weak_ptr<const void> observed = owner;
   auto layer = caors::meta::registry::instance().create_layer(
@@ -201,29 +187,58 @@ int main() {
     return 1;
   }
 
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  if (!check(
+          types.type<consumer_record>(caors::guid::literal("789c5e26-9be0-4f5f-90d2-7da47cc07edb"))
+              .property<&consumer_record::id>("id")(ser::field{.required = true})
+              .property<&consumer_record::count>("count")(ser::field{.required = true})
+              .metadata(ser::record{})
+              .commit(),
+          "注册 consumer_record"))
+    return 1;
+  const auto registry = types.build();
+  if (!registry)
+    return 1;
+  const auto reflected = registry->resolve<consumer_record>();
   consumer_record source{42, 7};
-  const caors::meta::type reflected = caors::meta::find<consumer_record>();
   const caors::meta::property id_property = reflected.find_property("id");
   const std::optional<int> reflected_id =
-      id_property.try_get<int>(caors::meta::make_any_ref(source));
+      id_property.try_get<int>(caors::meta::make_any_ref(reflected, source));
   if (!reflected.registered() || !id_property || reflected_id != source.id) {
     std::cerr << "安装包 meta 属性查询失败\n";
     return 1;
   }
 
-  const caors::serialization::serialization_text_result json = caors::to_json(source);
-  if (json.failed()) {
-    std::cerr << "安装包 JSON 写出失败，错误码：" << static_cast<int>(json.error().value()) << '\n';
+  ser::plan_set_builder plans{*registry};
+  if (!check(plans.add_root(reflected,
+                            ser::plan_operation::capture | ser::plan_operation::restore_into),
+             "登记序列化根"))
+    return 1;
+  const auto frozen = plans.build();
+  if (!frozen)
+    return 1;
+  const auto plan = frozen->find(reflected);
+  if (!plan)
+    return 1;
+
+  const auto json = ser::to_json(*plan, source);
+  if (!json) {
+    std::cerr << "安装包 JSON 写出失败，错误码：" << json.error().cause.value() << '\n';
     return 1;
   }
 
   consumer_record decoded{};
-  if (!check(caors::read_json_from(decoded, *json), "安装包 JSON 读回")) {
+  const auto read = ser::read_json_from(*plan, decoded, *json);
+  if (!read || decoded.id != source.id || decoded.count != source.count) {
+    std::cerr << "安装包 JSON 往返失败\n";
     return 1;
   }
 
-  if (decoded.id != source.id || decoded.count != source.count) {
-    std::cerr << "安装包 JSON round trip 结果不一致\n";
+  // 旧写出顺序为 id、count，固定输入独立验证同一份计划按名读取。
+  const auto old = ser::read_json_from(*plan, decoded, R"({"id":12,"count":3})");
+  if (!old || decoded.id != 12 || decoded.count != 3) {
+    std::cerr << "安装包读取旧字段顺序失败\n";
     return 1;
   }
 

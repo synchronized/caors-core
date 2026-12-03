@@ -63,6 +63,18 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 
 冻结计划在编译时绑定已枚举的实例属性和原生存储操作。兼容字段注册与未知字段检查复用已解析的属性。字段 Schema 已统一通过类型化元数据查询，注册层分离后可检查 `find_schema` 返回的视图。旧 `property_accessor` 仍为兼容字段读写提供偏移访问，迁移时须覆盖继承字段的基类地址调整、历史字段别名和注册层分离。[属性访问实现](../../src/caors/serialization/detail/value_dispatch.cpp) · [Schema 查询](../../src/caors/serialization/schema_query.cpp)
 
+#### 无 Plan 原生调用方与旧字段 Schema 的退役条件
+
+`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 列为随旧反射调度退役的候选。原生对象读写统一使用显式冻结 Plan。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
+
+| 仓内调用方 | 迁移判断 |
+| --- | --- |
+| 示例、序列化基准、安装包使用方 | 相机、多态场景和基准已使用 Plan。安装包使用方通过同代属性绑定和显式根读写 JSON。嵌套记录数组也可保持旧样本的字段名、数值和数组顺序。[安装包用例](../../tests/installed_package/consumer/main.cpp) · [嵌套配置用例](../../tests/serialization/core/nested_struct_test.cpp) |
+| 历史输入与动态上下文 | 旧读入可按别名、版本、缺失字段默认值、重复键首次匹配或未知字段保留策略工作。逐项用固定输入确认是迁到源版本 Schema 与迁移规则、继续由宿主处理，还是明确退役；有测试约束的旧行为在确定去向前保留回归。借用字符串的外部存储和多态构造回调也须单独核对。[字段策略](../../tests/serialization/core/read_test.cpp) · [MessagePack 样本](../../tests/serialization/messagepack/messagepack_test.cpp) · [借用存储](../../tests/serialization/codec/builtin_string_view_test.cpp) |
+| 旧注册与格式后端 | 跨模块用例仍检查旧字段注册和写出；数学静态 Codec、物理 Reader/Writer 的 `begin_object(const type_schema&)` 仍直接依赖旧类型，Plan 的普通格式路径也向该函数传入空 Schema。先迁移这些消费者和后端协议，再删除旧类型、查询视图与注册入口。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学 Codec](../../include/caors/math/serialization.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
+
+以上剩余项阻塞旧调度退役，已迁移的调用方可独立使用 Plan。
+
 ## 批次与依赖
 
 主线为 M00 → M01 → M02 → M03 → M04 → M05；Math 可在 Base 就绪后推进。

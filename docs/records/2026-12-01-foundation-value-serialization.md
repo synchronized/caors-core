@@ -143,3 +143,7 @@ Windows x64 MSVC Debug 共享库全量构建及 81 组 CTest 全部通过，静�
 字段 Schema 从类型化元数据读取。命名元数据按键查询统一到 `metadata_set::find`，覆盖类型、属性、方法和枚举项。跨 DLL 用例在插件注册层发布后读取命名值并统计 Schema，分离后检查原 Schema 视图失效、再次按名称查询返回空指针、计数恢复到宿主基线。[注册用例](../../tests/serialization/core/registration_test.cpp) · [模块生命周期](../../tests/meta/module_lifetime/host.cpp)
 
 Windows x64 MSVC Debug 共享库完成全量构建，81 组 CTest 全部通过。
+
+## 安装包和嵌套记录的无 Plan 调用方迁移
+
+安装包消费工程使用独立注册代和同一显式根查询属性、写入及读回普通 JSON。固定输入按旧写出顺序提供不同于往返样本的字段值。嵌套记录数组从无 Plan 写出迁到 Plan，保留原 JSON 的逐字节断言并验证读回两条记录。Windows x64 MSVC Debug 共享库全量 81 组 CTest 通过；在全新前缀安装及重定位后，两次独立消费构建各通过 5 组测试。样本范围限于仓内字段和格式。[旧调度退役条件](../plans/foundation-redesign.md#无-plan-原生调用方与旧字段-schema-的退役条件)
