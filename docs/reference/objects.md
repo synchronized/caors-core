@@ -88,8 +88,7 @@ caors::object_id id = instance.id();
 ### meta 类型信息
 
 meta 类型信息由 `meta::registry` 内部保存，并通过 `meta::type` 对外查询。普通对象 API 默认使用全局
-registry；序列化等 context-first 入口可以通过 `serialization::context::type_context` 指定本次读写使用的
-`meta::context`。meta 类型信息包含：
+registry。原生对象的序列化使用调用方传入的冻结 Plan 及其所属注册代。meta 类型信息包含：
 
 - `id`
 - `name`
@@ -157,9 +156,7 @@ caors::objects::ptr<actor> ptr{&instance};
 caors::object_id id = ptr.id();
 ```
 
-它适合表达运行期对象关系。序列化时需要通过 `serialization::external_ref_resolver_ops` 把对象指针转换为
-`object_id` 或 `object_guid`，反序列化时再解析回对象指针。`object_id` 本身仍是运行期标识，跨存档稳定
-引用应使用 `object_guid`。
+它适合表达运行期对象关系。跨存档引用通过登记的引用能力保存稳定 GUID，加载后由宿主按该 GUID 查找对象。`object_id` 用于运行期身份。
 
 运行期值可以通过对象模块入口查询对象指针能力：
 
@@ -218,8 +215,7 @@ caors::objects::handle handle{instance.id(), instance.type_id()};
 ```
 
 `objects::typed_handle<T>` 是类型化身份句柄，内部同样只保存 `objects::handle`。它不会延长对象生命周期，
-也不会隐式查询全局对象表；需要解析时应显式传给宿主对象数据库。当前阶段如果需要把对象关系序列化为运行期对象 id，可以使用 `objects::ptr<T>` 和
-`serialization::external_ref_resolver_ops`，由宿主提供整数 ID 与存活对象之间的映射。
+也不会隐式查询全局对象表；需要解析时应显式传给宿主对象数据库。
 
 两者共享相同的身份语义：`objects::handle` 是非类型化身份，`objects::typed_handle<T>` 是带
 C++ 编译期类型约束的公开句柄类型。类型化句柄可以从非类型化句柄构造，也可以通过 `.handle()` 取回

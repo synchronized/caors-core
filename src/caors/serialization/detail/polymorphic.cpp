@@ -4,53 +4,35 @@
 #include "polymorphic.h"
 #include "caors/serialization/error.h"
 
-#include <array>
 #include <optional>
 #include <string_view>
-#include <utility>
 
 namespace caors::serialization::detail {
 
-namespace {
-
-[[nodiscard]] base::string_name default_polymorphic_type_field() {
-  return base::string_name{"$type"};
+base::string_name polymorphic_type_field(const polymorphic_options& options) {
+  return options.type_field ? options.type_field : base::string_name{"$type"};
 }
 
-[[nodiscard]] base::string_name default_polymorphic_value_field() {
-  return base::string_name{"$value"};
+base::string_name polymorphic_value_field(const polymorphic_options& options) {
+  return options.value_field ? options.value_field : base::string_name{"$value"};
 }
-
-
-} // namespace
-
-base::string_name polymorphic_type_field(const serialization::context& context) {
-  return context.config.polymorphic.type_field ? context.config.polymorphic.type_field
-                                               : default_polymorphic_type_field();
-}
-
-base::string_name polymorphic_value_field(const serialization::context& context) {
-  return context.config.polymorphic.value_field ? context.config.polymorphic.value_field
-                                                : default_polymorphic_value_field();
-}
-
 
 bool is_polymorphic_envelope(const core::value& source,
-                             const serialization::context& context) noexcept {
-  const core::record_field* type_member = source.find_field(polymorphic_type_field(context).view());
+                             const polymorphic_options& options) noexcept {
+  const core::record_field* type_member = source.find_field(polymorphic_type_field(options).view());
   const core::record_field* value_member =
-      source.find_field(polymorphic_value_field(context).view());
+      source.find_field(polymorphic_value_field(options).view());
   return type_member != nullptr && type_member->content.as_string() && value_member != nullptr;
 }
 
 result<type_guid> read_polymorphic_type_guid(const core::value& envelope,
-                                             const serialization::context& context) {
+                                             const polymorphic_options& options) {
   if (!envelope.as_record()) {
     return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
   const core::record_field* type_member =
-      envelope.find_field(polymorphic_type_field(context).view());
+      envelope.find_field(polymorphic_type_field(options).view());
   if (type_member == nullptr || !type_member->content.as_string()) {
     return caors::unexpected{caors::error{errc::not_found}};
   }
@@ -70,9 +52,9 @@ result<type_guid> read_polymorphic_type_guid(const core::value& envelope,
 }
 
 const core::value* read_polymorphic_value(const core::value& envelope,
-                                          const serialization::context& context) noexcept {
+                                          const polymorphic_options& options) noexcept {
   const core::record_field* value_member =
-      envelope.find_field(polymorphic_value_field(context).view());
+      envelope.find_field(polymorphic_value_field(options).view());
   return value_member != nullptr ? &value_member->content : nullptr;
 }
 

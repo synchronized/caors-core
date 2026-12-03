@@ -4,6 +4,7 @@
 #ifndef CAORS_SERIALIZATION_DETAIL_INTERNAL_H_
 #define CAORS_SERIALIZATION_DETAIL_INTERNAL_H_
 
+#include "caors/serialization/field_schema.h"
 #include "caors/serialization/json_options.h"
 #include "caors/serialization/types.h"
 

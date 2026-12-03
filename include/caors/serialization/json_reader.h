@@ -41,10 +41,10 @@ public:
   [[nodiscard]] error read_string(string& value) override;
   [[nodiscard]] bool is_null() const noexcept override;
   [[nodiscard]] bool
-  is_polymorphic_envelope(const serialization::context& context) const noexcept override;
-  [[nodiscard]] error read_polymorphic_type_guid(const serialization::context& context,
+  is_polymorphic_envelope(const polymorphic_options& options) const noexcept override;
+  [[nodiscard]] error read_polymorphic_type_guid(const polymorphic_options& options,
                                                  type_guid& value) override;
-  [[nodiscard]] error begin_polymorphic_value(const serialization::context& context) override;
+  [[nodiscard]] error begin_polymorphic_value(const polymorphic_options& options) override;
   [[nodiscard]] error end_polymorphic_value() override;
   [[nodiscard]] error end_element() override;
   [[nodiscard]] error end_array() override;

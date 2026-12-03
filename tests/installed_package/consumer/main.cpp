@@ -98,9 +98,9 @@ namespace text_api {
 using namespace caors::serialization;
 template <class... Args> concept makes_text = requires(Args&... args) { to_text(args...); };
 template <class... Args> concept fills_text = requires(Args&... args) { write_text_to(args...); };
-static_assert(!makes_text<consumer_record> && !makes_text<context, consumer_record>);
+static_assert(!makes_text<consumer_record> && !makes_text<execution_options, consumer_record>);
 static_assert(!fills_text<consumer_record, caors::string> &&
-              !fills_text<context, consumer_record, caors::string>);
+              !fills_text<execution_options, consumer_record, caors::string>);
 } // namespace text_api
 namespace value_api {
 using namespace caors::serialization;
@@ -108,20 +108,20 @@ template <class... Args>
 concept captures = requires(Args&... args) { to_value(args...); };
 template <class... Args>
 concept restores = requires(Args&... args) { read_value_from(args...); };
-static_assert(!captures<context, consumer_record>);
+static_assert(!captures<execution_options, consumer_record>);
 static_assert(!captures<consumer_record> && !captures<caors::any> && !captures<caors::any_ref>);
 static_assert(!restores<consumer_record, caors::core::value> &&
-              !restores<context, consumer_record, caors::core::value>);
+              !restores<execution_options, consumer_record, caors::core::value>);
 template <class... Args>
 concept writes_fields = requires(Args&... args) { serialize(args...); };
 template <class... Args>
 concept reads_fields = requires(Args&... args) { deserialize(args...); };
 static_assert(!writes_fields<consumer_record, field_writer> &&
-              !writes_fields<context, consumer_record, field_writer>);
+              !writes_fields<execution_options, consumer_record, field_writer>);
 static_assert(!reads_fields<consumer_record, field_reader> &&
-              !reads_fields<context, consumer_record, field_reader>);
+              !reads_fields<execution_options, consumer_record, field_reader>);
 } // namespace value_api
-using caors::serialization::context;
+using caors::serialization::execution_options;
 using caors::serialization::json_options;
 static_assert(std::derived_from<caors::serialization::json_writer, caors::serialization::writer>);
 static_assert(std::derived_from<caors::serialization::messagepack_writer, caors::serialization::writer>);
@@ -129,17 +129,17 @@ static_assert(writes_json<caors::serialization::plan, consumer_record>);
 static_assert(reads_json<caors::serialization::plan, consumer_record, std::string_view>);
 static_assert(!writes_json<consumer_record>);
 static_assert(!writes_json<consumer_record, json_options>);
-static_assert(!writes_json<context, consumer_record>);
-static_assert(!writes_json<context, consumer_record, json_options>);
+static_assert(!writes_json<execution_options, consumer_record>);
+static_assert(!writes_json<execution_options, consumer_record, json_options>);
 static_assert(!reads_json<consumer_record, std::string_view>);
 static_assert(!reads_json<consumer_record, std::string_view, json_options>);
-static_assert(!reads_json<context, consumer_record, std::string_view>);
-static_assert(!reads_json<context, consumer_record, std::string_view, json_options>);
+static_assert(!reads_json<execution_options, consumer_record, std::string_view>);
+static_assert(!reads_json<execution_options, consumer_record, std::string_view, json_options>);
 static_assert(!writes_messagepack<consumer_record>);
-static_assert(!writes_messagepack<caors::serialization::context, consumer_record>);
+static_assert(!writes_messagepack<caors::serialization::execution_options, consumer_record>);
 static_assert(!reads_messagepack<consumer_record, std::span<const std::byte>>);
-static_assert(
-    !reads_messagepack<caors::serialization::context, consumer_record, std::span<const std::byte>>);
+static_assert(!reads_messagepack<caors::serialization::execution_options, consumer_record,
+                                 std::span<const std::byte>>);
 
 [[nodiscard]] bool check(caors::error status, const char* step) {
   if (!status) {

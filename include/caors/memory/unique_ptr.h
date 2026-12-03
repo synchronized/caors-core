@@ -68,8 +68,7 @@ private:
 /**
  * @brief 能接管 `memory_resource` 构造对象的 unique_ptr 别名。
  *
- * 普通 `std::unique_ptr<T>` 不能在运行期替换 deleter，因此当多态反序列化需要使用
- * `serialization::context::resolvers.memory.result_resource` 时，应使用这个别名作为字段类型。
+ * 通过 `memory::make_unique<T>(resource, ...)` 构造时，删除器随对象保存匹配的销毁方式。
  */
 template <typename T> using unique_ptr = std::unique_ptr<T, erased_deleter<T>>;
 

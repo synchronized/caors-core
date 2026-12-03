@@ -282,19 +282,19 @@ bool field_value_reader::is_null() const noexcept {
 }
 
 bool field_value_reader::is_polymorphic_envelope(
-    const serialization::context& context) const noexcept {
+    const polymorphic_options& options) const noexcept {
   const core::value* current = current_value();
-  return current != nullptr && detail::is_polymorphic_envelope(*current, context);
+  return current != nullptr && detail::is_polymorphic_envelope(*current, options);
 }
 
-error field_value_reader::read_polymorphic_type_guid(const serialization::context& context,
+error field_value_reader::read_polymorphic_type_guid(const polymorphic_options& options,
                                                      type_guid& value) {
   const core::value* current = current_value();
   if (current == nullptr) {
     return {errc::unsupported};
   }
 
-  result<type_guid> parsed = detail::read_polymorphic_type_guid(*current, context);
+  result<type_guid> parsed = detail::read_polymorphic_type_guid(*current, options);
   if (parsed.failed()) {
     return parsed.error();
   }
@@ -303,13 +303,13 @@ error field_value_reader::read_polymorphic_type_guid(const serialization::contex
   return {};
 }
 
-error field_value_reader::begin_polymorphic_value(const serialization::context& context) {
+error field_value_reader::begin_polymorphic_value(const polymorphic_options& options) {
   const core::value* current = current_value();
-  if (current == nullptr || !detail::is_polymorphic_envelope(*current, context)) {
+  if (current == nullptr || !detail::is_polymorphic_envelope(*current, options)) {
     return {errc::invalid_argument};
   }
 
-  const core::value* value = detail::read_polymorphic_value(*current, context);
+  const core::value* value = detail::read_polymorphic_value(*current, options);
   if (value == nullptr) {
     return {errc::not_found};
   }

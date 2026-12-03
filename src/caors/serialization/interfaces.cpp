@@ -51,15 +51,15 @@ error field_reader::end_dictionary() { return {errc::unsupported}; }
 
 bool field_reader::is_null() const noexcept { return false; }
 
-bool field_reader::is_polymorphic_envelope(const serialization::context&) const noexcept {
+bool field_reader::is_polymorphic_envelope(const polymorphic_options&) const noexcept {
   return false;
 }
 
-error field_reader::read_polymorphic_type_guid(const serialization::context&, type_guid&) {
+error field_reader::read_polymorphic_type_guid(const polymorphic_options&, type_guid&) {
   return {errc::unsupported};
 }
 
-error field_reader::begin_polymorphic_value(const serialization::context&) {
+error field_reader::begin_polymorphic_value(const polymorphic_options&) {
   return {errc::unsupported};
 }
 

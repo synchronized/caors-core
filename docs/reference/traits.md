@@ -145,17 +145,7 @@ struct object_ptr_access<game::actor_ptr> {
 
 容器主模板及其特化位于 `caors::meta::cap`，标准库适配按能力组织。
 
-顺序容器如果支持读入时调整大小，应提供 `resize(values, size)`。如果新增元素需要接收
-`serialization::context::resolvers.memory.result_resource`，可以额外提供资源感知重载：
-
-```cpp
-static bool resize(my_sequence& values, std::size_t size);
-static bool resize(my_sequence& values, std::size_t size, caors::memory_resource* resource);
-```
-
-第二个重载是可选的。反序列化层在上下文提供 `resolvers.memory.result_resource` 时会优先调用它；标准
-`std::vector`、`std::deque`、`std::list` 和 `std::forward_list` 适配会用该资源构造新增的
-allocator-aware 元素。该资源不会替换已经存在的容器 allocator，也不会改变已有元素的分配来源。
+冻结 Plan 恢复序列时先构造元素候选，再通过序列能力写回。可变长序列支持插入和擦除，固定长度序列要求输入元素数匹配。自定义 Codec 或工厂需要指定结果资源时，从构造回调接收调用方的 `execution_options::result_resource`。[恢复实现](../../src/caors/serialization/plan_restore.cpp)
 
 集合和关联容器的只读遍历统一通过 iterator 暴露。标准容器会自动使用成员 `begin()` / `end()`；
 自定义 traits 如果包装了内部容器或没有公开成员迭代器，应在 traits 中显式声明 iterator 入口。

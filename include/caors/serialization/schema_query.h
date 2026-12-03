@@ -4,7 +4,7 @@
 #ifndef CAORS_SERIALIZATION_SCHEMA_QUERY_H_
 #define CAORS_SERIALIZATION_SCHEMA_QUERY_H_
 
-#include "caors/serialization/types.h"
+#include "caors/meta/type.h"
 
 #include <cstddef>
 

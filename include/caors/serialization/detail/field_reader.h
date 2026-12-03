@@ -8,12 +8,11 @@
 #include "caors/base/type_guid.h"
 #include "caors/core/containers.h"
 #include "caors/serialization/field_schema.h"
+#include "caors/serialization/types.h"
 
 #include <cstdint>
 
 namespace caors::serialization {
-
-struct context;
 
 /** @brief 序列化读入后端接口。 */
 class CAORS_API field_reader {
@@ -49,10 +48,10 @@ public:
   [[nodiscard]] virtual error read_string(string& value) = 0;
   [[nodiscard]] virtual bool is_null() const noexcept;
   [[nodiscard]] virtual bool
-  is_polymorphic_envelope(const serialization::context& context) const noexcept;
-  [[nodiscard]] virtual error read_polymorphic_type_guid(const serialization::context& context,
+  is_polymorphic_envelope(const polymorphic_options& options) const noexcept;
+  [[nodiscard]] virtual error read_polymorphic_type_guid(const polymorphic_options& options,
                                                          type_guid& value);
-  [[nodiscard]] virtual error begin_polymorphic_value(const serialization::context& context);
+  [[nodiscard]] virtual error begin_polymorphic_value(const polymorphic_options& options);
   [[nodiscard]] virtual error end_polymorphic_value();
   [[nodiscard]] virtual error end_element() = 0;
   [[nodiscard]] virtual error end_array() = 0;

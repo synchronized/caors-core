@@ -56,7 +56,7 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 | 人工维护配置、工具交换文档、批量写存档 | 普通 JSON 已有文本读写；不可变 `core::value` 已有独立的自描述 JSON 编解码。逻辑 Reader 可借用 Core Value。MessagePack writer 已直接编码字节，冻结 Plan 可从字节读入配置，普通格式解析返回不可变 Value。[格式入口](../../include/caors/serialization/operations.h) · [Value JSON](../../include/caors/serialization/value_json.h) · [MessagePack](../../include/caors/serialization/messagepack.h) | 保留普通 JSON 的可读形状、按需构树和直接写出的能力。优先复用扫描、数值处理、缓冲和输入限制，把字段选择交给 Plan。两种 JSON 有不同用途，调用方显式选择。 |
 | 存档字段和类型随版本演进 | 旧 `field_schema` 同时描述原生属性名、写出名和数字 ID；普通配置使用登记的字段名或别名。现有 MessagePack 对象写出用字段名作键。新 Record 以稳定逻辑名标识字段，具名类型保留 GUID，身份序列的元素保留 GUID。[旧字段模型](../../include/caors/serialization/field_schema.h) · [MessagePack 编码](../../src/caors/serialization/messagepack.cpp) | 新数据模型使用稳定名称。若有实际旧样本依赖数字 ID、枚举数值或 Variant 分支下标，在旧格式读入边界按源版本映射成新名称或稳定分支标记。覆盖旧样本所需的兼容不等于保留整套旧 API。 |
 | 同一类型既可按命名字段又可按序列保存 | 新 Plan 已支持显式选择、注册代 Codec 和歧义诊断。[现行选择规则](foundation/serialization.md#现行策略选择) · [策略测试](../../tests/serialization/value/plan_codec_test.cpp) | 延续已确认的规则。显式选择优先，其次注册代 Codec，其余要求唯一默认候选。新增一种反射能力时，已有存档形状不能因遍历顺序而悄然改变。 |
-| 场景对象持有另一个对象或引用资产 | 旧上下文可配置外部引用解析和收集。新 Plan 区分拥有对象和身份引用，前者按已授权的实际类型保存内容，后者只读写 GUID。[旧引用选项](../../include/caors/serialization/external_ref.h) · [身份引用测试](../../tests/serialization/value/reference_graph_test.cpp) | 保留两种所有权语义。资产查找、加载时机和引用失效策略由宿主决定，读一个引用无需遍历整个对象图。 |
+| 场景对象持有另一个对象或引用资产 | 冻结 Plan 区分拥有对象和身份引用，前者按已授权的实际类型保存内容，后者只读写 GUID。[身份引用测试](../../tests/serialization/value/reference_graph_test.cpp) | 保留两种所有权语义。资产查找、加载时机和引用失效策略由宿主决定，读一个引用无需遍历整个对象图。 |
 | 离线升级资产、修复持久化路径 | 每一版冻结契约决定字段集合，历史数据通过源版本 Schema 和不可变值迁移。设计还要求脱离旧原生代码的 Data Schema、相邻版本迁移和路径映射。[数据契约](../../include/caors/serialization/data_schema.h) · [设计 R07E/F](foundation/serialization.md) | 用一个有源、目标 Schema 的字段改名样本贯通数据和持久化路径，验证后再扩展规则。保留版本验收项；多文档事务、文件覆写和 Prefab 冲突处理归宿主。 |
 
 M05 已接通原生配置、离线存档及历史契约三条路径。普通配置与多态场景示例使用同一冻结 Plan；自描述 JSON 和 MessagePack 可往返全部逻辑种类；不带类型标记的历史配置可按旧快照读入，跨相邻版本同时迁移数据和持久化路径。调用方式和固定编码见[序列化参考](../reference/serialization.md#离线契约与格式往返)。相机配置示例已使用冻结计划和[数学记录](../reference/math.md#冻结计划的具名记录)。序列化基准和分配样本已迁至冻结计划。M08 已将命名元数据、属性默认值和 Codec 采集迁入不可变 Value。MessagePack 原生入口统一要求 Plan。可变 DOM 及其迁移回调已退役，保留未知字段的工具直接编辑不可变值。原生分支访问继续使用 `meta::cap::variant`。
@@ -65,7 +65,7 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 
 #### 无 Plan 原生调用方与旧字段 Schema 的退役条件
 
-`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。公开的原生对象读写已统一到冻结 Plan。旧位置 Codec 和测试对私有字段调度的调用已移除。多态工厂、元组、具名字段和版本迁移已通过冻结 Plan 验证。兼容 Reader 仍可直接解析自定义多态封装；字段递归调度使用的上下文构造回调和深度栈已移除。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
+`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。公开的原生对象读写已统一到冻结 Plan。旧位置 Codec 和测试对私有字段调度的调用已移除。多态工厂、元组、具名字段和版本迁移已通过冻结 Plan 验证。兼容字段 Reader 直接接收多态封装字段名。旧序列化上下文及外部引用调度接口已移除。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
 
 | 仓内调用方 | 迁移判断 |
 | --- | --- |

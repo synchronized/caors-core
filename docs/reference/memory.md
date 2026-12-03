@@ -220,8 +220,7 @@ auto block = caors::allocate_block(128, 64, &pool);
 ### memory::unique_ptr
 
 `caors::memory::unique_ptr<T>` 是 `std::unique_ptr<T, memory::erased_deleter<T>>` 的别名。
-默认情况下它仍然使用普通 `delete`；当序列化层通过 `serialization::context::resolvers.memory.result_resource`
-构造内部对象或运行期派生对象时，wrapper 适配器可以把匹配的销毁回调写入 deleter。
+默认删除器使用普通 `delete`。业务工厂用指定资源创建对象时，删除器可以保存匹配的销毁回调。
 
 `memory::make_unique<T>(resource, ...)` 会使用指定 `memory_resource` 构造对象，并让返回的
 `memory::unique_ptr<T>` 保存匹配销毁回调。

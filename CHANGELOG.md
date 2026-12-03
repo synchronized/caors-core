@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 兼容字段 Reader 的多态接口改为直接接收 `polymorphic_options`。移除 `serialization::context` 和 `serialization/external_ref.h`。外部引用由宿主按持久化的 GUID 解析，Plan 通过执行选项接收内存资源。自定义字段 Reader 需要更新覆盖函数并重新编译。[序列化参考](docs/reference/serialization.md#api-速查)
+
 - 移除旧静态 Codec 的 `codec_traits<T>`、`codec_of<T>()`、`find_codec(type)`、字段回调表和视图。自定义 Codec 通过 `serialization::cap::codec::of<T, Codec>()` 登记，版本相关的行为随注册代冻结。旧上下文中的 Codec 版本、借用存储和解码前置条件一并移除。使用旧接口的宿主与插件需要迁移并重新编译。[自定义 Codec](docs/reference/serialization.md#plan-中的自定义-codec)
 
 - 移除字符串和 GUID 的五个内建 `codec_traits` 特化。拥有型字符串和 GUID 使用冻结 Plan 读写，`std::string_view` 可显式登记只写快照 Codec。[序列化参考](docs/reference/serialization.md#serialization-codec)
@@ -124,7 +126,7 @@
 
 - 经基类引用读写已有派生对象可使用普通反射注册，支持多继承中位于非零偏移的对象基类。使用多态封装时，宿主须在本次上下文注册实际 C++ 派生类型。未注册的子类沿用父类逻辑 ID 时，写出会报告 `missing_type`，读入已有目标会报告 `invalid_type`。
 
-- 移除 `objects::make_object_ref_resolver(manager)`、`objects::object_ref_resolver` 和旧 manager 多态工厂适配器。整数 ID 的读写由宿主提供 `serialization::external_ref_resolver_ops`；原有数字和空值表示继续可读。
+- 移除 `objects::make_object_ref_resolver(manager)`、`objects::object_ref_resolver` 和旧 manager 多态工厂适配器。运行期整数 ID 的映射由宿主维护。
 - 删除序列化执行路径未使用的 `context.resolvers.factories`、`effective_polymorphic_factory()` 和 `polymorphic_factory_ops`。定制反序列化构造使用 `context.resolvers.construction`。上下文布局已变，宿主与插件须使用同一版本头文件重新编译。
 
 - 移除 `objects::make_persistent_object_ref_resolver(manager)`。持久对象引用可直接读为可空 GUID，由宿主解析。保留旧指针字段时，宿主可提供 GUID 映射回调。[迁移示例](examples/object/persistent_reference.cpp)

@@ -10,22 +10,25 @@
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::polymorphic_value_wrapper;
 
-TEST_CASE("兼容 JSON 和逻辑值 Reader 通过自定义封装字段读取派生类型", "[serialization]") {
+TEST_CASE("兼容 JSON 和逻辑值 Reader 按封装字段读取派生类型", "[serialization]") {
   namespace ser = caors::serialization;
-  constexpr auto text = R"({"kind":"0fc27d83-344a-4258-909d-f90e5cb72002","debug_type":"player","data":29})";
+  std::string_view text = R"({"$type":"0fc27d83-344a-4258-909d-f90e5cb72002","$value":29})";
+  ser::polymorphic_options options{};
+  SECTION("使用默认字段名") {}
+  SECTION("使用自定义字段名") {
+    text = R"({"kind":"0fc27d83-344a-4258-909d-f90e5cb72002","debug_type":"player","data":29})";
+    options = {.type_field = caors::string_name{"kind"}, .value_field = caors::string_name{"data"}};
+  }
   const auto logical = ser::parse_json(text).value();
   ser::field_value_reader dom{logical};
   ser::json_reader json{text};
-  ser::context context;
-  context.config.polymorphic.type_field = caors::string_name{"kind"};
-  context.config.polymorphic.value_field = caors::string_name{"data"};
   for (auto* reader : std::array<ser::field_reader*, 2>{&json, &dom}) {
-    CHECK_FALSE(reader->is_polymorphic_envelope({}));
-    REQUIRE(reader->is_polymorphic_envelope(context));
+    CHECK(reader->is_polymorphic_envelope({}) == !options.type_field);
+    REQUIRE(reader->is_polymorphic_envelope(options));
     caors::type_guid type{};
-    REQUIRE_FALSE(reader->read_polymorphic_type_guid(context, type));
+    REQUIRE_FALSE(reader->read_polymorphic_type_guid(options, type));
     CHECK(type == player_guid);
-    REQUIRE_FALSE(reader->begin_polymorphic_value(context));
+    REQUIRE_FALSE(reader->begin_polymorphic_value(options));
     std::uint64_t level{};
     REQUIRE_FALSE(reader->read_u64(level));
     CHECK(level == 29);

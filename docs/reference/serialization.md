@@ -274,7 +274,7 @@ auto status = types.type<ticket>(ticket_id)
 ### 命名空间
 
 序列化模块的推荐类型名位于 `caors::serialization` 命名空间，例如
-`serialization::record`、`serialization::field_options`、`serialization::field_schema`、`serialization::context`、
+`serialization::record`、`serialization::field_options`、`serialization::field_schema`、`serialization::polymorphic_options`、
 `serialization::writer`、`serialization::reader`、`serialization::text_writer`、
 `serialization::json_writer`、`serialization::json_reader`、`serialization::value_reader` 和
 `serialization::cap::codec`。
@@ -287,8 +287,7 @@ auto status = types.type<ticket>(ticket_id)
 
 - `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。写出对象从 `writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
 - `caors/serialization/plan_set.h` 提供记录与字段元数据、冻结计划和执行选项。
-- `caors/serialization/external_ref.h`：通用外部引用、函数表 resolver/collector 和继承接口适配器。
-- `caors/serialization/types.h`：通用外部引用选项、对象工厂函数表、单次调度上下文和结果类型。
+- `caors/serialization/types.h`：兼容字段 Reader 的多态封装字段名和逻辑值解析结果类型。
 - `caors/serialization/schema_query.h`：序列化 schema 查询入口。
 - `caors/serialization/writer.h`：`serialization::writer`、`serialization::text_writer` 和
   `serialization::json_writer`。
@@ -299,7 +298,6 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/operations.h` 提供 JSON 解析和不可变值的字段后端写出。
 - `caors/serialization/plan_io.h` 提供冻结计划的 JSON 与 MessagePack 原生读写入口。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
-- `caors/serialization/external_ref.h` 定义旧读写路径可配置的外部引用解析与收集接口。
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
 - `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
 
@@ -330,7 +328,7 @@ buffer：
 | `plan.restore_into(root, value)` | 从不可变值读回对象 | 按冻结契约预检并写回可写根 |
 | `read_json_from(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
 | `serialization::execution_options` | Plan 单次执行的资源与预算 | 设置结果资源、暂存资源、逻辑深度和大小上限 |
-| `serialization::context` | 兼容字段 Reader 的调用上下文 | 提供多态封装的字段名 |
+| `serialization::polymorphic_options` | 兼容字段 Reader 的多态封装选项 | 默认字段名为 `$type` 和 `$value` |
 | `json_options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
 
 自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。原生记录通过 `constructor_binding` 或 `factory_binding` 声明构造参数，自定义 Codec 可实现 `construct(reader_node, memory_resource*)`。根的深度为 1，单次操作用 `execution_options::max_depth` 限制逻辑树深度。
@@ -357,7 +355,7 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 ### 兼容字段读入后端
 
-`json_reader` 从文本读取，`field_value_reader` 从不可变值读取。两个后端均可用 `context.config.polymorphic` 识别自定义类型和载荷字段，取得类型 GUID，进入和退出载荷。派生对象的创建和所有权转移按其冻结计划或业务工厂处理。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
+`json_reader` 从文本读取，`field_value_reader` 从不可变值读取。两个后端均可直接传入 `polymorphic_options` 指定类型和载荷字段，取得类型 GUID，进入和退出载荷。派生对象的创建和所有权转移按其冻结计划或业务工厂处理。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
 ### JSON
 
@@ -414,7 +412,7 @@ if (bytes) {
 }
 ```
 
-`messagepack_options` 是 parser 自己持有的格式层限制，不进入 `serialization::context`。当前支持
+`messagepack_options` 配置解析器的格式层限制。当前支持
 null、bool、整数、float32/float64、字符串、数组和 map；冻结 Plan 直接写出时保留原生 float32/float64 的宽度。bin、extension 和
 timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
 

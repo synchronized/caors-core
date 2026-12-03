@@ -607,7 +607,7 @@ bool json_reader::is_null() const noexcept {
          text_.substr(span->begin, span->end - span->begin) == "null";
 }
 
-bool json_reader::is_polymorphic_envelope(const serialization::context& context) const noexcept {
+bool json_reader::is_polymorphic_envelope(const polymorphic_options& options) const noexcept {
   const json_span* span = current_span();
   if (span == nullptr || !span->valid) {
     return false;
@@ -618,8 +618,8 @@ bool json_reader::is_polymorphic_envelope(const serialization::context& context)
     return false;
   }
 
-  const string_name type_field = detail::polymorphic_type_field(context);
-  const string_name value_field = detail::polymorphic_value_field(context);
+  const string_name type_field = detail::polymorphic_type_field(options);
+  const string_name value_field = detail::polymorphic_value_field(options);
   bool has_type = false;
   bool has_value = false;
   for (const object_member& member : members) {
@@ -634,7 +634,7 @@ bool json_reader::is_polymorphic_envelope(const serialization::context& context)
   return has_type && has_value;
 }
 
-error json_reader::read_polymorphic_type_guid(const serialization::context& context,
+error json_reader::read_polymorphic_type_guid(const polymorphic_options& options,
                                               type_guid& value) {
   const json_span* span = current_span();
   if (span == nullptr || !span->valid) {
@@ -647,7 +647,7 @@ error json_reader::read_polymorphic_type_guid(const serialization::context& cont
     return status;
   }
 
-  const string_name type_field = detail::polymorphic_type_field(context);
+  const string_name type_field = detail::polymorphic_type_field(options);
   for (const object_member& member : members) {
     if (member.name != type_field) {
       continue;
@@ -670,7 +670,7 @@ error json_reader::read_polymorphic_type_guid(const serialization::context& cont
   return {errc::not_found};
 }
 
-error json_reader::begin_polymorphic_value(const serialization::context& context) {
+error json_reader::begin_polymorphic_value(const polymorphic_options& options) {
   const json_span* span = current_span();
   if (span == nullptr || !span->valid) {
     return invalid_json();
@@ -682,7 +682,7 @@ error json_reader::begin_polymorphic_value(const serialization::context& context
     return status;
   }
 
-  const string_name value_field = detail::polymorphic_value_field(context);
+  const string_name value_field = detail::polymorphic_value_field(options);
   for (const object_member& member : members) {
     if (member.name == value_field) {
       polymorphic_values_.push_back(member.value);
