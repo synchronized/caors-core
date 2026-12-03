@@ -5,11 +5,11 @@
 
 #include "caors/core/value/builder.h"
 
+#include "actor_plan_test_support.h"
 #include "caors/memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/messagepack.h"
 #include "caors/serialization/operations.h"
-#include "serialization_test_support.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -65,22 +65,6 @@ struct entry_codec {
   }
 };
 
-auto actor_plans() {
-  caors::meta::registry_builder types;
-  REQUIRE_FALSE(
-      types.type<reader_actor>(caors::guid::literal("1fe2a9ea-734a-40e9-b24f-f07507915faa"))
-          .property<&reader_actor::id>("id")
-          .property<&reader_actor::active>("active")
-          .property<&reader_actor::health>("health")
-          .property<&reader_actor::name>("name")
-          .metadata(ser::record{ser::record_policy::all})
-          .commit());
-  auto registry = types.build().value();
-  ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root<reader_actor>(ser::plan_operation::capture |
-                                             ser::plan_operation::restore_into));
-  return std::pair{plans.build().value(), registry.resolve<reader_actor>()};
-}
 
 } // namespace
 

@@ -45,7 +45,7 @@ void print_allocation_samples() {
         const auto status =
             fixture.plan.write(writer, host.as_const(), {.scratch_resource = &tracking});
         if (status.failed()) {
-          std::cerr << "统计 write_json_to 分配失败\n";
+          std::cerr << "统计冻结计划复用 JSON 缓冲区的分配失败\n";
           std::exit(EXIT_FAILURE);
         }
         consume(static_cast<std::uintptr_t>(output.size()));

@@ -74,8 +74,8 @@ TEST_CASE("serialization - built in codecs roundtrip chrono values as integers",
   CHECK(*timestamp->content.get_if<std::int64_t>() == 1700000000123);
 
   codec_chrono_actor decoded{};
-  const caors::error result =
-      caors::read_json_from(decoded, R"({"timeout":125,"timestamp":1700000000456})");
+  caors::serialization::json_reader input{R"({"timeout":125,"timestamp":1700000000456})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.timeout == std::chrono::milliseconds{125});
@@ -107,7 +107,8 @@ TEST_CASE("serialization - built in codecs roundtrip filesystem paths as strings
   CHECK(*path->content.as_string() == "assets/textures/albedo.png");
 
   codec_path_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"path":"levels/start.scene"})");
+  caors::serialization::json_reader input{R"({"path":"levels/start.scene"})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.path.generic_string() == "levels/start.scene");
@@ -152,7 +153,8 @@ TEST_CASE("serialization - built in codecs survive late meta type registration",
   CHECK(text.value() == R"({"timeout":42})");
 
   late_builtin_codec_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"timeout":7})");
+  caors::serialization::json_reader input{R"({"timeout":7})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.timeout == std::chrono::seconds{7});

@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 普通 JSON 配置改用 `to_json(plan, object)` 和 `read_json_from(plan, object, text)`。移除无 Plan 的 JSON 重载及 `write_json_to`。直接写出的配置根可将 `json_writer` 绑定到调用方缓冲区并设置缩进。独立解析 JSON 继续使用 `parse_json(text)`。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
+
 - MessagePack 原生读写统一使用 `to_messagepack(plan, object)` 和 `read_messagepack_from(plan, object, bytes)`。移除旧 context 的缺失与未知字段策略。原地恢复保留未提供的非必需字段；离线工具可直接编辑不可变文档以保留未知字段。JSON 默认拒绝重复名称。使用旧公共接口的模块需一起重编译。[字段与格式迁移](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
 - 删除字段注册的 `legacy_serialized_name` 和 `legacy_field_id`。宿主和后端需一起重编译。需跨版本加载的资产应随版本保存冻结 Plan 的契约快照，字段改名由相邻版本修订处理。[资产迁移](docs/reference/serialization.md#离线契约与格式往返)

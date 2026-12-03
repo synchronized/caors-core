@@ -96,14 +96,6 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
 
   const context_codec_actor actor{{7}};
 
-  caors::string json_output;
-  REQUIRE(caors::serialization::write_json_to(context, actor, json_output).succeeded());
-  CHECK(json_output == R"({"value":507})");
-
-  caors::serialization::serialization_text_result json = caors::to_json(context, actor);
-  REQUIRE(json.succeeded());
-  CHECK(json.value() == R"({"value":507})");
-
   caors::serialization::serialization_text_result text =
       caors::serialization::to_text(context, actor);
   REQUIRE(text.succeeded());
@@ -121,7 +113,8 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
   CHECK(writer.text() == R"({"value":507})");
 
   context_codec_actor decoded{};
-  REQUIRE(caors::read_json_from(context, decoded, R"({"value":512})").succeeded());
+  caors::serialization::json_reader input{R"({"value":512})"};
+  REQUIRE(caors::deserialize(context, decoded, input).succeeded());
   CHECK(decoded.value.value == 12);
 
   caors::vector<caors::core::record_field> members;
@@ -150,11 +143,21 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
 
   const context_codec_actor source{{7}};
   caors::string json;
-  REQUIRE(caors::serialization::write_json_to(context, source, json).succeeded());
+  {
+    caors::stack_scope scope{temporary};
+    caors::serialization::json_writer writer{json, {}, &temporary};
+    REQUIRE(caors::serialize(context, source, writer).succeeded());
+    CHECK(temporary.statistics().bytes_in_use > 0);
+  }
   CHECK(json == R"({"value":507})");
 
   context_codec_actor from_json{};
-  REQUIRE(caors::read_json_from(context, from_json, json).succeeded());
+  {
+    caors::stack_scope scope{temporary};
+    caors::serialization::json_reader reader{json, {}, &temporary};
+    REQUIRE(caors::deserialize(context, from_json, reader).succeeded());
+    CHECK(temporary.statistics().bytes_in_use > 0);
+  }
   CHECK(from_json.value.value == 7);
 
   caors::vector<caors::core::record_field> members;
@@ -165,8 +168,13 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   CHECK(from_dom.value.value == 9);
 
   context_codec_actor invalid{};
-  CHECK(caors::read_json_from(context, invalid, R"({"value":)").failed());
+  {
+    caors::stack_scope scope{temporary};
+    caors::serialization::json_reader reader{R"({"value":)", {}, &temporary};
+    CHECK(caors::deserialize(context, invalid, reader).failed());
+  }
 
+  CHECK(temporary.statistics().bytes_in_use == 0);
   CHECK(temporary.active_scope_count() == 0);
   CHECK(temporary.statistics().mark_count >= 4);
   CHECK(temporary.statistics().mark_count == temporary.statistics().rewind_count);
@@ -195,18 +203,18 @@ TEST_CASE("serialization - context can use an explicit type context", "[serializ
   CHECK(caors::serialization::size(type_context) == 1);
 
   const context_local_actor actor{42};
-  caors::string json_output;
-  CHECK(caors::serialization::write_json_to(actor, json_output) ==
-        caors::serialization::errc::missing_type);
+  caors::serialization::json_writer writer;
+  CHECK(caors::serialize(actor, writer) == caors::serialization::errc::missing_type);
 
   caors::serialization::context context{};
   context.type_context = &type_context;
 
-  REQUIRE(caors::serialization::write_json_to(context, actor, json_output).succeeded());
-  CHECK(json_output == R"({"value":42})");
+  REQUIRE(caors::serialize(context, actor, writer).succeeded());
+  CHECK(writer.text() == R"({"value":42})");
 
   context_local_actor decoded{};
-  REQUIRE(caors::serialization::read_json_from(context, decoded, json_output).succeeded());
+  caors::serialization::json_reader input{writer.text()};
+  REQUIRE(caors::deserialize(context, decoded, input).succeeded());
   CHECK(decoded.value == 42);
 }
 

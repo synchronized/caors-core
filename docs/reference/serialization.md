@@ -5,7 +5,7 @@
 
 游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/plan_io.h)
 
-MessagePack 原生对象读写须传入冻结 Plan。无 Plan 的 JSON 与反射值入口暂时沿用旧调度。`to_value`、`parse_json`、`parse_messagepack` 返回不可变的 `core::value`。[旧格式入口](../../include/caors/serialization/operations.h)
+JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。通用反射读写及静态 Codec 仍使用旧调度。`to_value`、`parse_json`、`parse_messagepack` 返回不可变的 `core::value`。[旧格式入口](../../include/caors/serialization/operations.h)
 
 静态 Codec 的 `make_value` 回调返回 `result<core::value>`。`to_value` 直接返回采集的值。使用 `codec_ops` 的宿主和插件需一起重编译。
 
@@ -241,7 +241,7 @@ auto status = types.type<ticket>(ticket_id)
 使用工厂时改为 `.factory<&make_ticket>()(caors::serialization::factory_binding{"id"})`。同一类型可以登记多个构造签名和工厂。计划只选择带有对应绑定的签名，多个签名带绑定或绑定种类与来源不符都会使计划构建失败。返回 `T` 的工厂可在最终地址生成不可移动对象；返回 `result<T,E>` 时，成功值须可移动或复制到目标，`E` 须可转换为 `caors::error`。工厂失败保留错误分类及所在字段路径，原生异常传播。参数句柄容器使用暂存资源，可转入最终对象的参数值使用结果资源。
 
 
-这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。原先 `to_json()` 生成的普通业务 JSON 仍使用对应的旧读取入口。
+这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。普通业务 JSON 通过对应契约的 `read_json_from(plan, object, text)` 读取。
 
 ## 设计目标
 
@@ -310,8 +310,8 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/codec.h`：类型级 codec 扩展点，以及接入 `meta::capabilities` 的能力查询包装。
 - `caors/serialization/dom_reader.h`：从不可变值读入的 reader 后端。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
-- `caors/serialization/operations.h`：`serialize()`、`deserialize()`、`to_value()`、`to_json()`、
-  `serialization::write_value_to()` 等调度入口。
+- `caors/serialization/operations.h`：`serialize()`、`deserialize()`、`to_value()`、`serialization::write_value_to()` 等通用调度入口。
+- `caors/serialization/plan_io.h` 提供冻结计划的 JSON 与 MessagePack 原生读写入口。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
 - `caors/serialization/external_ref.h` 定义旧读写路径可配置的外部引用解析与收集接口。
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
@@ -330,7 +330,7 @@ buffer：
 - `serialize()` / `deserialize()`：只用于底层 `writer` / `reader` 后端。
 - `to_xxx()`：从对象生成一个新的结果，例如 `to_value()`、`to_json()`、`serialization::to_text()`。
 - `serialization::write_xxx_to()`：把对象或 DOM 写到调用方提供的 sink，例如
-  `serialization::write_json_to()`、`serialization::write_value_to()`。
+  `serialization::write_value_to()`。
 - `read_xxx_from()`：从调用方提供的 source 读入已有对象，例如 `read_value_from()`、`read_json_from()`。
 - `parse_xxx()`：只表示把格式文本、流或路径解析为 DOM，不直接写入 C++ 对象。
 
@@ -345,12 +345,12 @@ buffer：
 | `deserialize(object, reader)` | 从任意 reader 后端读入 | 适合 DOM reader 或自定义 reader |
 | `to_value(object)` | 采集不可变值 | 根命名空间高频入口，方便工具、调试和多格式转换 |
 | `serialization::write_value_to(writer, value)` | 把不可变值写入 writer | 不依赖 C++ 对象实例 |
-| `to_json(object)` | 输出 JSON 文本 | 根命名空间高频入口，支持 `json_options` 控制格式化 |
+| `to_json(plan, object)` | 输出普通配置 JSON | 按根的冻结契约编码 |
 | `serialization::to_text()` / `serialization::write_text_to()` | 输出调试用简单文本格式 | 模块入口，`_to` 版本复用调用方 buffer |
-| `serialization::write_json_to()` | 输出 JSON 到调用方字符串 | 适合复用字符串缓冲区 |
+| `plan.write(writer, root)` | 直接写到格式后端 | 支持直接写出的根可复用 JSON writer 的输出缓冲区 |
 | `serialization::parse_json()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json_options` |
 | `read_value_from(object, value)` | 从不可变值读回对象 | 内部使用 `value_reader` |
-| `read_json_from(object, text)` | 从 JSON 文本读回对象 | 使用 `json_reader` 直接按字段读入 |
+| `read_json_from(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
 | `serialization::context` | 单次读写上下文 | 按职责使用分组字段配置 |
 | `context.type_context` | 本次读写使用的 meta 类型上下文 | 为空时使用 `meta::default_context()` |
 | `context.config.fields` | schema version 字段过滤 | `0` 表示不启用版本过滤 |
@@ -363,7 +363,7 @@ buffer：
 | `context.config.limits` | 递归深度等安全限制 | `max_depth = 0` 表示关闭递归深度限制 |
 | `json_options` | JSON reader、writer 和 parser 自己持有的格式层选项 | 不放入通用 context；控制格式化和 parser 安全/兼容策略 |
 
-旧 JSON 和反射入口提供无 context 便捷重载。需要上下文时把
+通用反射入口提供无 context 便捷重载。需要上下文时把
 `serialization::context` 放在第一个参数：
 
 ```cpp
@@ -381,15 +381,6 @@ caors::to_value(context, object);
 
 caors::serialization::to_text(object);
 caors::serialization::to_text(context, object);
-
-caors::to_json(object);
-caors::to_json(context, object);
-
-caors::serialization::write_json_to(object, output);
-caors::serialization::write_json_to(context, object, output);
-
-caors::read_json_from(object, text);
-caors::read_json_from(context, object, text);
 ```
 
 `serialization::context` 不再提供旧式扁平配置字段。调用方应按职责写入
@@ -410,7 +401,7 @@ caors::read_json_from(context, object, text);
 - `result_resource`：用于返回字符串、byte buffer、构造后写入目标的拥有型值，以及需要
   跨出当前调用的错误路径数据；为空时由具体结果类型在分配边界解析当前默认资源。
 - `scratch_resource`：用于 reader/writer 帧、字段扫描、参数转换和格式解析暂存；为空时使用当前线程的
-  `library_temporary_resource()`，公共同步入口会建立 scope 并在返回时回滚。
+  `library_temporary_resource()`。从不可变值调用 `read_value_from` 时，该入口负责回滚栈暂存。直接构造 JSON reader 或 writer 并指定 `stack_resource` 时，由调用方维护作用域，并在回滚前销毁后端。
 
 不可变值拥有字符串和复合载荷，可以在 scratch 释放后继续使用。原生对象和输出缓冲按各自的结果资源分配。显式传入的资源均由调用方拥有，并且必须覆盖对应结果或后端对象的生命周期。异步操作不得借用
 发起线程的默认 TLS scratch；应为 request/task 提供生命周期覆盖整个异步操作的独立资源。
@@ -456,7 +447,8 @@ player instance{};
 actor& base = instance;
 
 caors::serialization::value_result value = caors::to_value(base);
-caors::serialization::serialization_text_result json = caors::to_json(base);
+caors::serialization::json_writer writer;
+auto status = caors::serialize(base, writer);
 ```
 
 多态 envelope 字段名可以通过 `serialization::context::config.polymorphic` 调整。空配置使用默认字段名；
@@ -469,7 +461,8 @@ context.config.polymorphic.value_field = caors::string_name{"data"};
 context.config.polymorphic.type_name_field = caors::string_name{"debug_type"};
 context.config.polymorphic.write_type_name = true;
 
-caors::serialization::serialization_text_result json = caors::to_json(context, base);
+caors::serialization::json_writer writer;
+auto status = caors::serialize(context, base, writer);
 ```
 
 读写双方需要使用一致的字段名配置。普通反序列化入口读到配置后的 type/value envelope 时，会先在
@@ -589,7 +582,8 @@ caors::tracking_resource tracking(&caors::get_system_memory_resource());
 caors::serialization::context context{};
 context.resolvers.memory.result_resource = &tracking;
 
-caors::error status = caors::read_json_from(context, holder, json);
+caors::serialization::json_reader reader{json};
+caors::error status = caors::deserialize(context, holder, reader);
 ```
 
 资源构造只会在目标 wrapper 能保存匹配销毁回调时启用。当前 `std::shared_ptr<Base>`、
@@ -711,34 +705,16 @@ writer 通过 `serialization::format_features` 声明能力：
 - `serialization::text_writer`：声明 `named_fields | ordered_fields | self_describing`。
 - `serialization::json_writer`：声明 `named_fields | ordered_fields | self_describing`，默认输出紧凑 JSON。
 
-`text_writer` 和 `json_writer` 默认持有内部 `caors::string`。如果调用方希望复用输出 buffer，可以把
-外部字符串传给 writer，或使用 `write_text_to()` / `write_json_to()`：
+直接写出的配置根可以复用输出字符串，并通过 JSON writer 设置缩进。再次写入前调用 `reset()` 清空缓冲区并重置 writer 状态。
 
 ```cpp
 caors::string output;
-caors::error status = caors::serialization::write_json_to(instance, output);
-
-caors::serialization::json_writer writer{output};
-status = caors::serialize(instance, writer);
+caors::serialization::json_writer writer{output, {.pretty = true, .indent = 2}};
+const auto root = caors::meta::make_any_ref(plan.root_type(), std::as_const(instance));
+auto status = plan.write(writer, root);
 ```
 
-JSON 可通过 `serialization::json_options` 控制格式化输出。未传入时使用默认紧凑格式：
-
-```cpp
-caors::serialization::json_options options{};
-options.pretty = true;
-options.indent = 2;
-
-caors::serialization::serialization_text_result text =
-    caors::to_json(instance, options);
-
-caors::string output;
-caors::error status = caors::serialization::write_json_to(context, instance, output, options);
-```
-
-根命名空间 `to_json()` 是 JSON 高频便捷封装；`serialization::to_text()` 和
-`serialization::write_json_to()` 保留为模块入口。核心序列化入口使用 context-first 形式：
-`serialize(context, object, writer)`。没有额外上下文时仍可使用 `serialize(object, writer)` 便捷重载。
+包含自定义 Codec、身份序列或其他需要契约编码的根，使用 `to_json(plan, instance)` 选择对应的编码路径。
 
 ### serialization::reader
 
@@ -785,10 +761,7 @@ JSON 字符串和字段名必须是有效 UTF-8。直接读取和 DOM 解析都�
 JSON 写出入口：
 
 ```cpp
-caors::serialization::serialization_text_result text = caors::to_json(instance);
-caors::string output;
-caors::error write_status = caors::serialization::write_json_to(instance, output);
-
+auto text = caors::to_json(plan, instance);
 ```
 
 用 `parse_json()` 取得不可变值。
@@ -800,10 +773,10 @@ if (value) {
 }
 ```
 
-JSON 文本对象读入入口会使用 `serialization::json_reader` 直接按字段写回对象，不构造完整 DOM：
+按冻结计划将完整 JSON 恢复到原生对象：
 
 ```cpp
-caors::error status = caors::read_json_from(instance, text);
+auto status = caors::read_json_from(plan, instance, text);
 ```
 
 文件与网络读取由宿主完成，解析入口只接收完整内存文本。
@@ -818,8 +791,7 @@ caors::error status = caors::read_json_from(instance, text);
 - `allow_trailing_commas`：是否允许对象和数组末尾多一个逗号。
 - `duplicate_key_policy` 默认为 `reject`。直接使用 JSON 后端或普通解析器时，可以显式选择 `use_first` 或 `use_last`；冻结 Plan 的记录读取拒绝重复字段。
 
-JSON 格式选项不属于 `serialization::context`。需要同时指定跨格式语义和 JSON 行为时，应显式把两者
-分别传给 JSON 便捷 API，或先使用选项构造 `json_reader` / `json_writer`，再调用通用
+旧 Codec 或自定义后端需要同时指定运行期上下文和 JSON 格式选项时，先用选项构造 `json_reader` / `json_writer`，再调用通用
 `serialize(context, ...)` / `deserialize(context, ...)`：
 
 ```cpp
@@ -1361,7 +1333,7 @@ caors::string text = *result;
 - `serialize()`：通过指定 writer 后端序列化对象。
 - `deserialize()`：通过指定 reader 后端反序列化对象。
 - `to_value()`：通过反射和序列化元信息构造中间对象树。
-- `serialization::write_text_to()` / `serialization::write_json_to()`：把对象写入调用方提供的 `caors::string` buffer 或输出流。
+- `serialization::write_text_to()` 把简单文本写入调用方提供的字符串。
 - `serialization::write_value_to()`：把中间对象树写入指定 writer。
 - `serialization_text_result`：`caors::result<caors::string>` 文本序列化结果。
 - `value_result`：`caors::result<core::value>` 中间值构造结果。

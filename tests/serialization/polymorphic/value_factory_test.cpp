@@ -107,11 +107,13 @@ TEST_CASE("serialization - polymorphic value factory roundtrips unique pointer",
   player->name = "Una";
   holder.owner = std::move(owner);
 
-  const caors::serialization::serialization_text_result json = caors::to_json(holder);
-  REQUIRE(json.succeeded());
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(holder, writer).succeeded());
+  const auto& json = writer.text();
 
   polymorphic_factory_unique_holder decoded{};
-  const caors::error status = caors::read_json_from(decoded, json.value());
+  caors::serialization::json_reader input{json};
+  const caors::error status = caors::deserialize(decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_factory_player*>(decoded.owner.get());
@@ -163,15 +165,17 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource for un
   player->name = "Uma";
   holder.owner = std::move(owner);
 
-  const caors::serialization::serialization_text_result json = caors::to_json(holder);
-  REQUIRE(json.succeeded());
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(holder, writer).succeeded());
+  const auto& json = writer.text();
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
   caors::serialization::context context{};
   context.resolvers.memory.result_resource = &tracking;
 
   polymorphic_factory_unique_holder decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, json.value());
+  caors::serialization::json_reader input{json};
+  const caors::error status = caors::deserialize(context, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_factory_player*>(decoded.owner.get());
@@ -202,15 +206,17 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource", "[se
   shared->name = "Rin";
   holder.shared = std::move(shared);
 
-  const caors::serialization::serialization_text_result json = caors::to_json(holder);
-  REQUIRE(json.succeeded());
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(holder, writer).succeeded());
+  const auto& json = writer.text();
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
   caors::serialization::context context{};
   context.resolvers.memory.result_resource = &tracking;
 
   polymorphic_factory_holder decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, json.value());
+  caors::serialization::json_reader input{json};
+  const caors::error status = caors::deserialize(context, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_shared = dynamic_cast<polymorphic_factory_player*>(decoded.shared.get());

@@ -21,9 +21,9 @@ TEST_CASE("serialization - context memory resource constructs empty wrapper valu
   std::size_t allocation_count = 0;
   {
     context_resource_holder decoded{};
-    const caors::error status = caors::read_json_from(
-        context, decoded,
-        R"({"unique":{"value":7},"shared":{"value":9},"names":["Ada","Grace"],"maybe":"present","choice":[1,"variant"]})");
+    caors::serialization::json_reader input{
+        R"({"unique":{"value":7},"shared":{"value":9},"names":["Ada","Grace"],"maybe":"present","choice":[1,"variant"]})"};
+    const caors::error status = caors::deserialize(context, decoded, input);
     REQUIRE(status.succeeded());
 
     REQUIRE(decoded.unique != nullptr);
@@ -77,12 +77,14 @@ TEST_CASE("serialization - static enum data handles unregistered enum values", "
       "caors.test.serialization.static_enum_actor", "colors", &static_enum_actor::colors);
 
   const static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
-  const caors::serialization::serialization_text_result text = caors::to_json(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"colors":[2,1]})");
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(actor, writer).succeeded());
+  const auto& text = writer.text();
+  CHECK(text == R"({"colors":[2,1]})");
 
   static_enum_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"colors":[1,2]})");
+  caors::serialization::json_reader input{R"({"colors":[1,2]})"};
+  const caors::error result = caors::deserialize(decoded, input);
   REQUIRE(result.succeeded());
   REQUIRE(decoded.colors.size() == 2);
   CHECK(decoded.colors[0] == static_enum_color::red);
@@ -113,18 +115,20 @@ TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[seriali
           .serialization()
           .commit()));
   numeric_enum_fields object{};
-  REQUIRE(caors::read_json_from(object, R"({"flag":2,"value":18446744073709551615})").succeeded());
+  caors::serialization::json_reader object_input{R"({"flag":2,"value":18446744073709551615})"};
+  REQUIRE(caors::deserialize(object, object_input).succeeded());
   CHECK(object.flag == running);
   CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
-  auto json = caors::to_json(object);
-  REQUIRE(json);
-  CHECK(*json == R"({"flag":2,"value":18446744073709551615})");
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(object, writer).succeeded());
+  const auto& json = writer.text();
+  CHECK(json == R"({"flag":2,"value":18446744073709551615})");
 
-  CHECK(caors::read_json_from(object, R"({"flag":3})") ==
-        caors::serialization::errc::invalid_argument);
+  caors::serialization::json_reader next_input{R"({"flag":3})"};
+  CHECK(caors::deserialize(object, next_input) == caors::serialization::errc::invalid_argument);
   CHECK(object.flag == running);
-  CHECK(caors::read_json_from(object, R"({"flag":2,"value":-1})") ==
-        caors::serialization::errc::invalid_argument);
+  caors::serialization::json_reader last_input{R"({"flag":2,"value":-1})"};
+  CHECK(caors::deserialize(object, last_input) == caors::serialization::errc::invalid_argument);
   CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
 
   auto record = [](std::uint64_t flag) {

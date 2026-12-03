@@ -100,7 +100,8 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
   CHECK(*value->get_if<std::int64_t>() == 142);
 
   policy_custom_codec_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"value":107})");
+  caors::serialization::json_reader input{R"({"value":107})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.value.value == 7);
@@ -130,7 +131,8 @@ TEST_CASE("serialization - static codec handles erased values without registrati
   CHECK(text.value() == R"({"value":211})");
 
   static_codec_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"value":207})");
+  caors::serialization::json_reader input{R"({"value":207})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.value.value == 7);
@@ -172,8 +174,10 @@ TEST_CASE("serialization - codec validates decode requirements before dispatch",
       "caors.test.serialization.borrowed_codec_actor", "value", &borrowed_codec_actor::value);
 
   borrowed_codec_actor actor{};
-  CHECK(caors::read_json_from(actor, R"({"value":23})") == caors::serialization::errc::unsupported);
-  REQUIRE(caors::read_json_from(context, actor, R"({"value":23})").succeeded());
+  caors::serialization::json_reader actor_input{R"({"value":23})"};
+  CHECK(caors::deserialize(actor, actor_input) == caors::serialization::errc::unsupported);
+  caors::serialization::json_reader next_input{R"({"value":23})"};
+  REQUIRE(caors::deserialize(context, actor, next_input).succeeded());
   CHECK(actor.value.value == 23);
 }
 

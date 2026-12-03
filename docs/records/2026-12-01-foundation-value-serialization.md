@@ -165,3 +165,9 @@ JSON 读入用预计字段数预留暂存空间，实测输入含两个成员时
 配置通过 Plan 局部恢复时，未提供的字段保留当前值。选择忽略未知 JSON 字段时，嵌套重名、溢出或截断输入在修改宿主前失败。离线用例在原始 MessagePack 文档中修改已知字段，验证保存后未知子树仍相等。[字段覆盖与失败边界](../../tests/serialization/core/read_test.cpp)
 
 Windows x64 MSVC Debug 共享库全量构建通过，81 组 CTest 通过。全新安装和重定位的下游工程各通过 5 组测试，覆盖 JSON 和 MessagePack Plan 往返，以及旧 MessagePack 重载的编译期排除。[安装包消费](../../tests/installed_package/consumer/main.cpp)
+
+## JSON 原生入口统一为冻结 Plan
+
+普通记录、GUID 向量、嵌套向量和位向量经冻结计划读写普通 JSON。直接写出的记录覆盖缩进、换行转义及复用外部缓冲区。旧静态 Codec、多态构造和借用存储用例通过具体后端验证原有行为。[记录读写](../../tests/serialization/core/write_test.cpp) · [容器读写](../../tests/serialization/container/vector_test.cpp)
+
+Windows x64 MSVC Debug 共享库构建通过，CTest 全量 81 组通过。原安装目录与重定位目录分别通过 5 项消费测试，公有头编译断言覆盖带 Plan 的原生 JSON 读写与被移除的旧重载。[安装包消费用例](../../tests/installed_package/consumer/main.cpp)

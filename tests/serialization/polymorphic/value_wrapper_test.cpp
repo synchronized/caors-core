@@ -41,14 +41,16 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
   REQUIRE(stored_value != nullptr);
   REQUIRE(stored_value->content.as_record());
 
-  const caors::serialization::serialization_text_result json = caors::to_json(context, holder);
-  REQUIRE(json.succeeded());
-  CHECK(json->find("kind") != caors::string::npos);
-  CHECK(json->find("data") != caors::string::npos);
-  CHECK(json->find("debug_type") != caors::string::npos);
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(context, holder, writer).succeeded());
+  const auto& json = writer.text();
+  CHECK(json.find("kind") != caors::string::npos);
+  CHECK(json.find("data") != caors::string::npos);
+  CHECK(json.find("debug_type") != caors::string::npos);
 
   polymorphic_value_holder decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, json.value());
+  caors::serialization::json_reader input{json};
+  const caors::error status = caors::deserialize(context, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
@@ -121,11 +123,13 @@ TEST_CASE("serialization - polymorphic value wrappers roundtrip derived values",
   shared->name = "Nia";
   holder.shared = std::move(shared);
 
-  const caors::serialization::serialization_text_result json = caors::to_json(holder);
-  REQUIRE(json.succeeded());
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(holder, writer).succeeded());
+  const auto& json = writer.text();
 
   polymorphic_value_holder decoded{};
-  const caors::error status = caors::read_json_from(decoded, json.value());
+  caors::serialization::json_reader input{json};
+  const caors::error status = caors::deserialize(decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
@@ -215,10 +219,12 @@ TEST_CASE("内联指针在调用方注册表解析和恢复仅在本代登记的
   auto player = std::make_unique<isolated_player>();
   player->score = 37;
   source.owner = std::move(player);
-  const auto json = caors::to_json(context, source);
-  REQUIRE(json.succeeded());
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(context, source, writer).succeeded());
+  const auto& json = writer.text();
   polymorphic_value_holder restored;
-  REQUIRE_FALSE(caors::read_json_from(context, restored, json.value()));
+  caors::serialization::json_reader input{json};
+  REQUIRE_FALSE(caors::deserialize(context, restored, input));
   const auto* actual = dynamic_cast<const isolated_player*>(restored.owner.get());
   REQUIRE(actual);
   CHECK(actual->score == 37);

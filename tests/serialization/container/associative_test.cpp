@@ -177,8 +177,8 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
   CHECK(text.value() == R"({"labels":[[1,"one"],[2,"two"]]})");
 
   ordered_map_actor decoded{};
-  const caors::error result =
-      caors::read_json_from(decoded, R"({"labels":[[3,"three"],[4,"four"]]})");
+  caors::serialization::json_reader input{R"({"labels":[[3,"three"],[4,"four"]]})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.labels.size() == 2);
@@ -205,7 +205,8 @@ TEST_CASE("serialization - roundtrips std set fields", "[serialization]") {
   CHECK(text.value() == R"({"ids":[1,3]})");
 
   ordered_set_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"ids":[2,4]})");
+  caors::serialization::json_reader input{R"({"ids":[2,4]})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.ids.size() == 2);

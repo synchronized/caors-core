@@ -186,7 +186,8 @@ TEST_CASE("serialization - math codecs roundtrip registered object fields",
   CHECK(test_field_value(*viewport, "position")->as_sequence());
 
   math_codec_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, output);
+  caors::serialization::json_reader input{output};
+  const caors::error result = caors::deserialize(decoded, input);
   REQUIRE(result.succeeded());
   CHECK(caors::math::nearly_equal(decoded.position, actor.position));
   CHECK(caors::math::nearly_equal(decoded.rotation, actor.rotation));
@@ -219,7 +220,8 @@ TEST_CASE("旧数学数组经原生对象迁入新记录，保留投影矩阵方
   constexpr std::string_view old_json =
       R"({"position":[2,3,4],"projection":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]})";
   camera_pose pose{};
-  REQUIRE_FALSE(ser::read_json_from(old_io, pose, old_json));
+  ser::json_reader old_input{old_json};
+  REQUIRE_FALSE(caors::deserialize(old_io, pose, old_input));
 
   meta::registry_builder types;
   REQUIRE_FALSE(ser::register_math_records(types));

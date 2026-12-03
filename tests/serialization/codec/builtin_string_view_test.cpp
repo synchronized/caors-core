@@ -23,7 +23,8 @@ TEST_CASE("serialization - built in codecs reject string view deserialization", 
   require_codec_string_view_actor_metadata();
 
   codec_string_view_actor actor{std::string_view{"original"}};
-  const caors::error result = caors::read_json_from(actor, R"({"name":"Ada"})");
+  caors::serialization::json_reader input{R"({"name":"Ada"})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -66,7 +67,8 @@ TEST_CASE("serialization - string view deserialization can use explicit backing 
   caors::serialization::context context{};
   context.state.storage.string_view_storage = &storage;
 
-  const caors::error result = caors::read_json_from(context, actor, R"({"name":"Ada"})");
+  caors::serialization::json_reader input{R"({"name":"Ada"})"};
+  const caors::error result = caors::deserialize(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(storage.size() == 1);
@@ -96,8 +98,8 @@ TEST_CASE("serialization - string view storage keeps multiple deserialized strin
   caors::serialization::context context{};
   context.state.storage.string_view_storage = &storage;
 
-  const caors::error result =
-      caors::read_json_from(context, actor, R"({"first":"Ada","second":"Mina"})");
+  caors::serialization::json_reader input{R"({"first":"Ada","second":"Mina"})"};
+  const caors::error result = caors::deserialize(context, actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.first == "Ada");

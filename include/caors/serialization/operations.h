@@ -90,19 +90,6 @@ template <typename T>
   return detail::read_value(context, type, &object, value);
 }
 
-template <typename T>
-[[nodiscard]] error read_json_text_from(const serialization::context& context, T& object,
-                                        std::string_view text, json_options options) {
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-
-  scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  serialization::json_reader reader{text, options, scratch_scope.resource()};
-  const meta::type type = find_registered_type<value_type>(context);
-  if (!type.registered())
-    return {errc::missing_type};
-  return deserialize(context, type, &object, reader);
-}
-
 } // namespace detail
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象从指定后端读入。 */
@@ -137,31 +124,6 @@ template <typename T>
 /** @brief 从不可变值读回对象。 */
 template <typename T> [[nodiscard]] error read_value_from(T& object, const core::value& value) {
   return read_value_from(serialization::context{}, object, value);
-}
-
-/** @brief 从 JSON 文本读回对象。 */
-template <typename T> [[nodiscard]] error read_json_from(T& object, std::string_view text) {
-  return detail::read_json_text_from(serialization::context{}, object, text, {});
-}
-
-/** @brief 按上下文从 JSON 文本读回对象。 */
-template <typename T>
-[[nodiscard]] error read_json_from(const serialization::context& context, T& object,
-                                   std::string_view text) {
-  return detail::read_json_text_from(context, object, text, {});
-}
-
-/** @brief 按 JSON 格式选项从 JSON 文本读回对象。 */
-template <typename T>
-[[nodiscard]] error read_json_from(T& object, std::string_view text, json_options options) {
-  return detail::read_json_text_from(serialization::context{}, object, text, options);
-}
-
-/** @brief 按上下文和 JSON 格式选项从 JSON 文本读回对象。 */
-template <typename T>
-[[nodiscard]] error read_json_from(const serialization::context& context, T& object,
-                                   std::string_view text, json_options options) {
-  return detail::read_json_text_from(context, object, text, options);
 }
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象转换为不可变值。 */
@@ -217,86 +179,6 @@ template <typename T>
                                                 const T& object) {
   string output;
   const error status = write_text_to(context, object, output);
-  if (status) {
-    return caors::unexpected{status};
-  }
-
-  return output;
-}
-
-/** @brief 把对象写入 JSON buffer。 */
-template <typename T> [[nodiscard]] error write_json_to(const T& object, string& output) {
-  serialization::json_writer writer{output};
-  return serialize(object, writer);
-}
-
-/** @brief 按 JSON 格式选项把对象写入 JSON buffer。 */
-template <typename T>
-[[nodiscard]] error write_json_to(const T& object, string& output, json_options options) {
-  serialization::json_writer writer{output, options};
-  return serialize(object, writer);
-}
-
-/** @brief 按上下文把对象写入 JSON buffer。 */
-template <typename T>
-[[nodiscard]] error write_json_to(const serialization::context& context, const T& object,
-                                  string& output) {
-  detail::scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  serialization::json_writer writer{output, {}, scratch_scope.resource()};
-  return serialize(context, object, writer);
-}
-
-/** @brief 按上下文和 JSON 格式选项把对象写入 JSON buffer。 */
-template <typename T>
-[[nodiscard]] error write_json_to(const serialization::context& context, const T& object,
-                                  string& output, json_options options) {
-  detail::scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  serialization::json_writer writer{output, options, scratch_scope.resource()};
-  return serialize(context, object, writer);
-}
-
-/** @brief 把对象转换为 JSON 字符串。 */
-template <typename T> [[nodiscard]] serialization_text_result to_json(const T& object) {
-  string output;
-  const error status = write_json_to(object, output);
-  if (status) {
-    return caors::unexpected{status};
-  }
-
-  return output;
-}
-
-/** @brief 按 JSON 格式选项把对象转换为 JSON 字符串。 */
-template <typename T>
-[[nodiscard]] serialization_text_result to_json(const T& object, json_options options) {
-  string output;
-  const error status = write_json_to(object, output, options);
-  if (status) {
-    return caors::unexpected{status};
-  }
-
-  return output;
-}
-
-/** @brief 按上下文把对象转换为 JSON 字符串。 */
-template <typename T>
-[[nodiscard]] serialization_text_result to_json(const serialization::context& context,
-                                                const T& object) {
-  string output;
-  const error status = write_json_to(context, object, output);
-  if (status) {
-    return caors::unexpected{status};
-  }
-
-  return output;
-}
-
-/** @brief 按上下文和 JSON 格式选项把对象转换为 JSON 字符串。 */
-template <typename T>
-[[nodiscard]] serialization_text_result to_json(const serialization::context& context,
-                                                const T& object, json_options options) {
-  string output;
-  const error status = write_json_to(context, object, output, options);
   if (status) {
     return caors::unexpected{status};
   }

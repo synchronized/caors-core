@@ -87,7 +87,8 @@ TEST_CASE("serialization - rejects std array length mismatch", "[serialization]"
                                                   &array_actor::scores);
 
   array_actor actor{{1, 2, 3}};
-  const caors::error result = caors::read_json_from(actor, R"({"scores":[5,6]})");
+  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -108,7 +109,8 @@ TEST_CASE("serialization - rejects std span deserialization by default", "[seria
   std::array<int, 3> storage{1, 2, 3};
   span_actor actor{std::span<int>{storage}};
 
-  const caors::error result = caors::read_json_from(actor, R"({"scores":[5,6,7]})");
+  caors::serialization::json_reader input{R"({"scores":[5,6,7]})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -129,7 +131,8 @@ TEST_CASE("serialization - rejects std span length mismatch without writing stor
 
   std::array<int, 3> storage{1, 2, 3};
   span_actor actor{std::span<int>{storage}};
-  const caors::error result = caors::read_json_from(actor, R"({"scores":[5,6]})");
+  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -148,7 +151,8 @@ TEST_CASE("serialization - writes std span caller buffers only when explicitly e
   context.config.borrowed_views.allow_caller_buffer_write = true;
 
   REQUIRE(context.satisfies(caors::serialization::decode_requirement::caller_buffer));
-  REQUIRE(caors::read_json_from(context, actor, R"({"scores":[5,6,7]})").succeeded());
+  caors::serialization::json_reader input{R"({"scores":[5,6,7]})"};
+  REQUIRE(caors::deserialize(context, actor, input).succeeded());
   CHECK(storage == std::array<int, 3>{5, 6, 7});
 }
 
@@ -165,9 +169,13 @@ TEST_CASE("serialization - releases std span transaction storage after decoding"
   context.config.borrowed_views.allow_caller_buffer_write = true;
   context.resolvers.memory.scratch_resource = &temporary;
 
-  REQUIRE(caors::read_json_from(context, actor, R"({"scores":[5,6,7]})").succeeded());
+  const auto document = caors::serialization::parse_json(R"({"scores":[5,6,7]})");
+  REQUIRE(document);
+  REQUIRE(caors::read_value_from(context, actor, *document).succeeded());
   CHECK(storage == std::array<int, 3>{5, 6, 7});
   CHECK(temporary.active_scope_count() == 0);
+  CHECK(temporary.statistics().peak_bytes_in_use > 0);
+  CHECK(temporary.statistics().bytes_in_use == 0);
   CHECK(temporary.statistics().mark_count > 0);
   CHECK(temporary.statistics().mark_count == temporary.statistics().rewind_count);
 
@@ -185,7 +193,8 @@ TEST_CASE("serialization - validates std span caller buffer length before writin
   caors::serialization::context context;
   context.config.borrowed_views.allow_caller_buffer_write = true;
 
-  const caors::error result = caors::read_json_from(context, actor, R"({"scores":[5,6]})");
+  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
+  const caors::error result = caors::deserialize(context, actor, input);
   CHECK(result == caors::error{caors::serialization::errc::invalid_argument});
   CHECK(storage == std::array<int, 3>{1, 2, 3});
 }
@@ -200,8 +209,8 @@ TEST_CASE("serialization - keeps std span caller buffers unchanged when an eleme
   caors::serialization::context context;
   context.config.borrowed_views.allow_caller_buffer_write = true;
 
-  const caors::error result =
-      caors::read_json_from(context, actor, R"({"scores":[5,"invalid",7]})");
+  caors::serialization::json_reader input{R"({"scores":[5,"invalid",7]})"};
+  const caors::error result = caors::deserialize(context, actor, input);
   CHECK(result.failed());
   CHECK(storage == std::array<int, 3>{1, 2, 3});
 }
@@ -223,7 +232,8 @@ TEST_CASE("serialization - roundtrips std array fields", "[serialization]") {
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   array_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"scores":[5,6,7]})");
+  caors::serialization::json_reader input{R"({"scores":[5,6,7]})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.scores == std::array<int, 3>{5, 6, 7});
@@ -249,7 +259,8 @@ TEST_CASE("serialization - roundtrips std deque fields", "[serialization]") {
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   deque_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"scores":[5,6]})");
+  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.size() == 2);
@@ -275,7 +286,8 @@ TEST_CASE("serialization - roundtrips std forward list fields", "[serialization]
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
   forward_list_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"scores":[5,6]})");
+  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   auto iterator = decoded.scores.begin();

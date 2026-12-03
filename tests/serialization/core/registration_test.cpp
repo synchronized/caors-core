@@ -78,7 +78,8 @@ TEST_CASE("serialization - rejects weak pointer deserialization", "[serializatio
           .commit()));
 
   weak_ptr_actor actor{};
-  const caors::error result = caors::read_json_from(actor, R"({"value":7})");
+  caors::serialization::json_reader input{R"({"value":7})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());

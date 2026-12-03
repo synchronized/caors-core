@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_write_builds_variant_from_reflected_object_test.cpp
 
+#include "actor_plan_test_support.h"
 #include "immutable_value_test_support.h"
 
 #include "caors/serialization/error.h"
@@ -81,7 +82,8 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
   const auto* number = test_field_value(*value, "number");
   REQUIRE(number);
   CHECK(*number->get_if<std::int64_t>() == 7);
-  REQUIRE_FALSE(caors::read_json_from(object, R"({"number":19})"));
+  caors::serialization::json_reader input{R"({"number":19})"};
+  REQUIRE_FALSE(caors::deserialize(object, input));
   CHECK(object.number == 19);
   CHECK(object.sentinel == 31);
 }
@@ -189,63 +191,42 @@ TEST_CASE("serialization - generic writer backend serializes fields", "[serializ
 
 using namespace caors::tests::serialization;
 
-namespace {
-
-struct json_options_actor {
-  int id = 0;
-};
-
-} // namespace
-
-TEST_CASE("serialization - json options can pretty print json", "[serialization]") {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<json_options_actor>("caors.test.serialization.json_options_actor")
-          .meta()
-          .property("id", &json_options_actor::id)
-          .serialization()
-          .commit()));
-
-  caors::serialization::json_options options{};
-  options.pretty = true;
-  options.indent = 2;
-
-  const json_options_actor actor{7};
-  const caors::serialization::serialization_text_result result = caors::to_json(actor, options);
-
-  REQUIRE(result.succeeded());
-  CHECK(*result == "{\n  \"id\": 7\n}");
-}
-
-// 原测试文件：serialization_write_serializes_json_to_caller_provided_buffer_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - serializes json to caller provided buffer", "[serialization]") {
-  require_serializable_actor_metadata();
-
-  const serializable_actor actor{3, 10.5F, false, "Lin"};
+TEST_CASE("冻结计划将格式化 JSON 写入可复用缓冲区", "[serialization]") {
+  auto [plans, type] = actor_plans();
+  const auto plan = plans.find(type).value();
+  const reader_actor actor{3, 10.5F, false, "Lin"};
   caors::string output = "previous";
-  const caors::error status = caors::serialization::write_json_to(actor, output);
-
-  REQUIRE(status.succeeded());
-  CHECK(output == R"({"id":3,"health":10.5,"active":false,"name":"Lin"})");
-
-  output = "previous";
-  const caors::error text_status = caors::serialization::write_text_to(actor, output);
-  REQUIRE(text_status.succeeded());
-  CHECK(output == R"({"id":3,"health":10.5,"active":false,"name":"Lin"})");
+  caors::serialization::json_writer writer{output, {.pretty = true, .indent = 2}};
+  const auto root = caors::meta::make_any_ref(type, actor);
+  REQUIRE(plan.write(writer, root));
+  const auto first = output;
+  CHECK(first.find("\n  \"id\": 3") != caors::string::npos);
+  writer.reset();
+  REQUIRE(plan.write(writer, root));
+  CHECK(output == first);
+  reader_actor decoded{};
+  REQUIRE(caors::read_json_from(plan, decoded, output));
+  CHECK(decoded.id == actor.id);
+  CHECK(decoded.name == actor.name);
 }
 
-TEST_CASE("serialization - serializes reflected struct fields to json", "[serialization]") {
-  require_serializable_actor_metadata();
-
-  const serializable_actor actor{7, 95.5F, true, "Ada\nLovelace"};
-  const caors::serialization::serialization_text_result result = caors::to_json(actor);
-
-  REQUIRE(result.succeeded());
-  CHECK(*result == R"({"id":7,"health":95.5,"active":true,"name":"Ada\nLovelace"})");
+TEST_CASE("冻结计划将记录和换行写为普通 JSON", "[serialization]") {
+  auto [plans, type] = actor_plans();
+  const auto plan = plans.find(type).value();
+  const reader_actor actor{7, 95.5F, true, "Ada\nLovelace"};
+  const auto result = caors::to_json(plan, actor);
+  REQUIRE(result);
+  CHECK(result->find(R"(Ada\nLovelace)") != caors::string::npos);
+  const auto parsed = caors::serialization::parse_json(*result);
+  REQUIRE(parsed);
+  REQUIRE(parsed->as_record());
+  CHECK(parsed->as_record()->fields.size() == 4);
+  reader_actor decoded{};
+  REQUIRE(caors::read_json_from(plan, decoded, *result));
+  CHECK(decoded.id == actor.id);
+  CHECK(decoded.health == actor.health);
+  CHECK(decoded.active == actor.active);
+  CHECK(decoded.name == actor.name);
 }
 
 // 原测试文件：serialization_write_serializes_reflected_struct_fields_to_text_test.cpp
@@ -263,6 +244,10 @@ TEST_CASE("serialization - serializes reflected struct fields to text", "[serial
 
   REQUIRE(result.succeeded());
   CHECK(*result == R"({"id":7,"health":95.5,"active":true,"name":"Ada"})");
+
+  caors::string output = "previous";
+  REQUIRE(caors::serialization::write_text_to(actor, output).succeeded());
+  CHECK(output == *result);
 }
 
 // 原测试文件：serialization_write_value_exposes_checked_accessors_and_helpers_test.cpp

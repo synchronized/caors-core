@@ -17,7 +17,8 @@ TEST_CASE("serialization - rejects empty non default constructible unique pointe
 
   non_default_unique_ptr_actor actor{};
 
-  const caors::error result = caors::read_json_from(actor, R"({"value":{"value":7}})");
+  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -32,7 +33,8 @@ TEST_CASE("serialization - constructs empty non default unique pointers with con
   non_default_unique_ptr_actor actor{};
   caors::serialization::context context = non_default_construction_context();
 
-  const caors::error result = caors::read_json_from(context, actor, R"({"value":{"value":7}})");
+  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
+  const caors::error result = caors::deserialize(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.value != nullptr);
@@ -45,7 +47,8 @@ TEST_CASE("serialization - rejects empty non default optional values without con
 
   non_default_optional_actor actor{};
 
-  const caors::error result = caors::read_json_from(actor, R"({"value":{"value":7}})");
+  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -60,7 +63,8 @@ TEST_CASE("serialization - constructs empty non default optional values with con
   non_default_optional_actor actor{};
   caors::serialization::context context = non_default_construction_context();
 
-  const caors::error result = caors::read_json_from(context, actor, R"({"value":{"value":7}})");
+  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
+  const caors::error result = caors::deserialize(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.value.has_value());
@@ -75,7 +79,8 @@ TEST_CASE("serialization - destroys constructed values when wrapper takeover fai
   failing_takeover_actor actor{};
   caors::serialization::context context = takeover_rollback_construction_context();
 
-  const caors::error result = caors::read_json_from(context, actor, R"({"value":{"value":7}})");
+  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
+  const caors::error result = caors::deserialize(context, actor, input);
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -105,7 +110,8 @@ TEST_CASE("serialization - rejects non default constructible sequence elements",
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"values":[{"value":1}]})");
 
-  const caors::error result = caors::read_json_from(actor, R"({"values":[{"value":7}]})");
+  caors::serialization::json_reader input{R"({"values":[{"value":7}]})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -122,7 +128,8 @@ TEST_CASE("serialization - constructs non default sequence elements with context
   actor.values.emplace_back(1);
   caors::serialization::context context = non_default_construction_context();
 
-  const caors::error result = caors::read_json_from(context, actor, R"({"values":[{"value":7}]})");
+  caors::serialization::json_reader input{R"({"values":[{"value":7}]})"};
+  const caors::error result = caors::deserialize(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.values.size() == 1);
@@ -145,7 +152,8 @@ TEST_CASE("serialization - rejects switching to non default constructible varian
   non_default_variant_actor actor{};
   actor.value = 3;
 
-  const caors::error result = caors::read_json_from(actor, R"({"value":[1,{"value":7}]})");
+  caors::serialization::json_reader input{R"({"value":[1,{"value":7}]})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -162,7 +170,8 @@ TEST_CASE("serialization - constructs non default variant alternatives with cont
   actor.value = 3;
   caors::serialization::context context = non_default_construction_context();
 
-  const caors::error result = caors::read_json_from(context, actor, R"({"value":[1,{"value":7}]})");
+  caors::serialization::json_reader input{R"({"value":[1,{"value":7}]})"};
+  const caors::error result = caors::deserialize(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(std::holds_alternative<non_default_value>(actor.value));
@@ -185,7 +194,8 @@ TEST_CASE("serialization - updates existing non default constructible unique poi
   non_default_unique_ptr_actor actor{};
   actor.value = std::make_unique<non_default_value>(1);
 
-  const caors::error result = caors::read_json_from(actor, R"({"value":{"value":7}})");
+  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.value != nullptr);
@@ -208,7 +218,8 @@ TEST_CASE("serialization - updates existing non default constructible variant al
   non_default_variant_actor actor{};
   actor.value.emplace<1>(1);
 
-  const caors::error result = caors::read_json_from(actor, R"({"value":[1,{"value":7}]})");
+  caors::serialization::json_reader input{R"({"value":[1,{"value":7}]})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(std::holds_alternative<non_default_value>(actor.value));
@@ -233,7 +244,8 @@ TEST_CASE("serialization - updates non default constructible direct fields", "[s
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"value":{"value":1}})");
 
-  const caors::error result = caors::read_json_from(actor, R"({"value":{"value":7}})");
+  caors::serialization::json_reader input{R"({"value":{"value":7}})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.value.value == 7);

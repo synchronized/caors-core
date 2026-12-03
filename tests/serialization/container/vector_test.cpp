@@ -9,6 +9,21 @@ using namespace caors::tests::serialization;
 
 namespace {
 
+template <class Actor, auto Member>
+auto vector_record_plans(caors::guid id, std::string_view name) {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(types.type<Actor>(id)
+                    .template property<Member>(name)
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  auto registry = types.build().value();
+  ser::plan_set_builder builder{registry};
+  REQUIRE_FALSE(
+      builder.add_root<Actor>(ser::plan_operation::capture | ser::plan_operation::restore_into));
+  return std::pair{builder.build().value(), registry.resolve<Actor>()};
+}
+
 struct sequence_view_vector_actor {
   caors::vector<int> scores{};
 };
@@ -57,7 +72,8 @@ TEST_CASE("serialization - vector fields use sequence view instead of container 
   CHECK(text.value() == R"({"scores":[1,2]})");
 
   sequence_view_vector_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"scores":[3,4]})");
+  caors::serialization::json_reader input{R"({"scores":[3,4]})"};
+  const caors::error result = caors::deserialize(decoded, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.size() == 2);
@@ -71,9 +87,10 @@ TEST_CASE("serialization - vector fields use sequence view instead of container 
 
 using namespace caors::tests::serialization;
 
-TEST_CASE("serialization - recursively serializes codec values inside vectors", "[serialization]") {
-  require_serializable_property_type<guid_vector_actor>(
-      "caors.test.serialization.guid_vector_actor", "ids", &guid_vector_actor::ids);
+TEST_CASE("冻结计划按 GUID 字符串读写向量字段", "[serialization]") {
+  auto [plans, type] = vector_record_plans<guid_vector_actor, &guid_vector_actor::ids>(
+      caors::guid::literal("019e21ae-9c10-4cdf-b161-2838ea715cd2"), "ids");
+  const auto plan = plans.find(type).value();
 
   const std::optional<caors::guid> first =
       caors::guid::parse("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
@@ -86,15 +103,15 @@ TEST_CASE("serialization - recursively serializes codec values inside vectors", 
   actor.ids.push_back(*first);
   actor.ids.push_back(*second);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(
       text.value() ==
       R"({"ids":["2f6d1f64-7a3a-4db2-9a2d-123456789abc","5ed39a97-7b20-4d87-86ac-e62a4a615b10"]})");
 
   guid_vector_actor decoded{};
-  const caors::error result = caors::read_json_from(
-      decoded,
+  const auto result = caors::read_json_from(
+      plan, decoded,
       R"({"ids":["5ed39a97-7b20-4d87-86ac-e62a4a615b10","2f6d1f64-7a3a-4db2-9a2d-123456789abc"]})");
 
   REQUIRE(result.succeeded());
@@ -110,19 +127,20 @@ TEST_CASE("serialization - recursively serializes codec values inside vectors", 
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - recursively serializes nested vector values", "[serialization]") {
-  require_serializable_property_type<nested_vector_values_actor>(
-      "caors.test.serialization.nested_vector_values_actor", "groups",
-      &nested_vector_values_actor::groups);
+  auto [plans, type] =
+      vector_record_plans<nested_vector_values_actor, &nested_vector_values_actor::groups>(
+          caors::guid::literal("019e21ae-9c10-4cdf-b161-2838ea715cd1"), "groups");
+  const auto plan = plans.find(type).value();
 
   nested_vector_values_actor actor{};
   actor.groups.push_back(caors::vector<int>{1, 2});
   actor.groups.push_back(caors::vector<int>{3});
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"groups":[[1,2],[3]]})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
   const caors::core::record_field* groups = value->find_field("groups");
   REQUIRE(groups != nullptr);
@@ -135,7 +153,7 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
              .content.get_if<std::int64_t>() == 2);
 
   nested_vector_values_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"groups":[[4,5],[6]]})");
+  const auto result = caors::read_json_from(plan, decoded, R"({"groups":[[4,5],[6]]})");
   REQUIRE(result.succeeded());
   REQUIRE(decoded.groups.size() == 2);
   REQUIRE(decoded.groups[0].size() == 2);
@@ -213,9 +231,10 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
   actor.values.push_back(std::unique_ptr<int>{});
   actor.values.push_back(std::make_unique<int>(9));
 
-  const caors::serialization::serialization_text_result text = caors::to_json(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"values":[7,null,9]})");
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(actor, writer).succeeded());
+  const auto& text = writer.text();
+  CHECK(text == R"({"values":[7,null,9]})");
 
   const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
@@ -228,7 +247,8 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
   CHECK(*values->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 9);
 
   unique_ptr_vector_actor decoded{};
-  const caors::error result = caors::read_json_from(decoded, R"({"values":[4,null,6]})");
+  caors::serialization::json_reader input{R"({"values":[4,null,6]})"};
+  const caors::error result = caors::deserialize(decoded, input);
   REQUIRE(result.succeeded());
   REQUIRE(decoded.values.size() == 3);
   REQUIRE(decoded.values[0] != nullptr);
@@ -245,19 +265,20 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
 using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]") {
-  require_serializable_property_type<vector_actor>("caors.test.serialization.vector_actor",
-                                                   "scores", &vector_actor::scores);
+  auto [plans, type] = vector_record_plans<vector_actor, &vector_actor::scores>(
+      caors::guid::literal("019e21ae-9c10-4cdf-b161-2838ea715cd3"), "scores");
+  const auto plan = plans.find(type).value();
 
   vector_actor actor{};
   actor.scores.push_back(1);
   actor.scores.push_back(2);
   actor.scores.push_back(3);
 
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
+  const auto text = caors::to_json(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
-  const caors::serialization::value_result value = caors::to_value(actor);
+  const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
   const caors::core::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);
@@ -272,17 +293,18 @@ struct bit_vector_actor {
 };
 } // namespace
 
-TEST_CASE("位向量在 JSON 和 Variant 中保持布尔数组", "[serialization]") {
-  require_serializable_property_type<bit_vector_actor>("caors.test.serialization.bit_vector_actor",
-                                                       "flags", &bit_vector_actor::flags);
+TEST_CASE("位向量在 JSON 和不可变值中保持布尔数组", "[serialization]") {
+  auto [plans, type] = vector_record_plans<bit_vector_actor, &bit_vector_actor::flags>(
+      caors::guid::literal("019e21ae-9c10-4cdf-b161-2838ea715cd4"), "flags");
+  const auto plan = plans.find(type).value();
   bit_vector_actor source{{true, false, true}};
-  auto json = caors::to_json(source);
+  auto json = caors::to_json(plan, source);
   REQUIRE(json.succeeded());
   CHECK(json.value() == R"({"flags":[true,false,true]})");
   bit_vector_actor decoded{{false}};
-  REQUIRE(caors::read_json_from(decoded, json.value()).succeeded());
+  REQUIRE(caors::read_json_from(plan, decoded, json.value()).succeeded());
   CHECK(decoded.flags == source.flags);
-  auto value = caors::to_value(source);
+  auto value = plan.capture(caors::meta::make_any_ref(type, source));
   REQUIRE(value.succeeded());
   auto* flags = value->find_field("flags");
   REQUIRE(flags);

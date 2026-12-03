@@ -90,6 +90,22 @@ template <typename... Args>
 concept writes_messagepack = requires(Args&... args) { caors::to_messagepack(args...); };
 template <typename... Args>
 concept reads_messagepack = requires(Args&... args) { caors::read_messagepack_from(args...); };
+template <class... Args>
+concept writes_json = requires(Args&... args) { caors::to_json(args...); };
+template <class... Args>
+concept reads_json = requires(Args&... args) { caors::read_json_from(args...); };
+using caors::serialization::context;
+using caors::serialization::json_options;
+static_assert(writes_json<caors::serialization::plan, consumer_record>);
+static_assert(reads_json<caors::serialization::plan, consumer_record, std::string_view>);
+static_assert(!writes_json<consumer_record>);
+static_assert(!writes_json<consumer_record, json_options>);
+static_assert(!writes_json<context, consumer_record>);
+static_assert(!writes_json<context, consumer_record, json_options>);
+static_assert(!reads_json<consumer_record, std::string_view>);
+static_assert(!reads_json<consumer_record, std::string_view, json_options>);
+static_assert(!reads_json<context, consumer_record, std::string_view>);
+static_assert(!reads_json<context, consumer_record, std::string_view, json_options>);
 static_assert(!writes_messagepack<consumer_record>);
 static_assert(!writes_messagepack<caors::serialization::context, consumer_record>);
 static_assert(!reads_messagepack<consumer_record, std::span<const std::byte>>);

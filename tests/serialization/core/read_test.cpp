@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
+#include "actor_plan_test_support.h"
 #include "immutable_value_test_support.h"
 
 #include "caors/serialization/error.h"
@@ -51,7 +52,8 @@ void require_schema_config_actor_metadata() {
 
 TEST_CASE("serialization - parses json and deserializes reflected struct fields",
           "[serialization]") {
-  require_reader_actor_metadata();
+  auto [plans, type] = actor_plans();
+  const auto plan = plans.find(type).value();
 
   const caors::serialization::value_result parsed = caors::serialization::parse_json(
       R"({"id":7,"health":95.5,"active":true,"name":"Ada\nLovelace"})");
@@ -63,8 +65,8 @@ TEST_CASE("serialization - parses json and deserializes reflected struct fields"
   CHECK(*name->content.as_string() == "Ada\nLovelace");
 
   reader_actor actor{};
-  const caors::error result =
-      caors::read_json_from(actor, R"({"id":7,"health":95.5,"active":true,"name":"Ada"})");
+  const auto result =
+      caors::read_json_from(plan, actor, R"({"id":7,"health":95.5,"active":true,"name":"Ada"})");
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
@@ -112,16 +114,18 @@ TEST_CASE("serialization - json text reader applies duplicate key policy", "[ser
   options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::use_last;
 
   reader_actor actor{};
-  caors::error result = caors::serialization::read_json_from(
-      actor, R"({"id":1,"id":2,"health":3.5,"active":true,"name":"Ada"})", options);
+  caors::serialization::json_reader actor_input{
+      R"({"id":1,"id":2,"health":3.5,"active":true,"name":"Ada"})", options};
+  caors::error result = caors::deserialize(actor, actor_input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 2);
 
   options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::reject;
   reader_actor rejected{};
-  result = caors::serialization::read_json_from(
-      rejected, R"({"id":1,"id":2,"health":3.5,"active":true,"name":"Ada"})", options);
+  caors::serialization::json_reader next_input{
+      R"({"id":1,"id":2,"health":3.5,"active":true,"name":"Ada"})", options};
+  result = caors::deserialize(rejected, next_input);
 
   REQUIRE(result.failed());
   CHECK(result == caors::serialization::errc::duplicate_name);
@@ -132,13 +136,13 @@ TEST_CASE("serialization - rejects invalid char and enum values", "[serializatio
 
   scalar_actor actor{};
 
-  const caors::error invalid_char =
-      caors::read_json_from(actor, R"({"code":"AB","color":1,"state":-1})");
+  caors::serialization::json_reader invalid_char_input{R"({"code":"AB","color":1,"state":-1})"};
+  const caors::error invalid_char = caors::deserialize(actor, invalid_char_input);
   REQUIRE(invalid_char.failed());
   CHECK(invalid_char.code().category() == caors::serialization::error_category());
 
-  const caors::error invalid_enum =
-      caors::read_json_from(actor, R"({"code":"A","color":300,"state":-1})");
+  caors::serialization::json_reader invalid_enum_input{R"({"code":"A","color":300,"state":-1})"};
+  const caors::error invalid_enum = caors::deserialize(actor, invalid_enum_input);
   REQUIRE(invalid_enum.failed());
   CHECK(invalid_enum.code().category() == caors::serialization::error_category());
   CHECK(invalid_enum == caors::serialization::errc::invalid_argument);
@@ -271,9 +275,10 @@ TEST_CASE("serialization - roundtrips char and enum fields", "[serialization]") 
   actor.color = scalar_color::blue;
   actor.state = scalar_state::enabled;
 
-  const caors::serialization::serialization_text_result text = caors::to_json(actor);
-  REQUIRE(text.succeeded());
-  CHECK(*text == R"({"code":"A","color":2,"state":2})");
+  caors::serialization::json_writer writer;
+  REQUIRE(caors::serialize(actor, writer).succeeded());
+  const auto& text = writer.text();
+  CHECK(text == R"({"code":"A","color":2,"state":2})");
 
   const caors::serialization::value_result value = caors::to_value(actor);
   REQUIRE(value.succeeded());
@@ -292,8 +297,8 @@ TEST_CASE("serialization - roundtrips char and enum fields", "[serialization]") 
   CHECK(*state->content.get_if<std::int64_t>() == 2);
 
   scalar_actor decoded{};
-  const caors::error result =
-      caors::read_json_from(decoded, R"({"code":"Z","color":1,"state":-1})");
+  caors::serialization::json_reader input{R"({"code":"Z","color":1,"state":-1})"};
+  const caors::error result = caors::deserialize(decoded, input);
   REQUIRE(result.succeeded());
   CHECK(decoded.code == 'Z');
   CHECK(decoded.color == scalar_color::red);

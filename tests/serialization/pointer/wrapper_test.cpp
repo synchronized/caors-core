@@ -19,9 +19,9 @@ TEST_CASE("serialization - deserializes non-null values into empty wrappers", "[
   actor.raw = &raw;
   actor.stats = &stats;
 
-  const caors::error result = caors::read_json_from(
-      actor,
-      R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})");
+  caors::serialization::json_reader input{
+      R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.raw == &raw);
@@ -57,8 +57,9 @@ TEST_CASE("serialization - deserializes null pointer and wrapper fields", "[seri
   actor.optional = 10;
   actor.stats = &stats;
 
-  const caors::error result = caors::read_json_from(
-      actor, R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
+  caors::serialization::json_reader input{
+      R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.raw == nullptr);
@@ -156,9 +157,9 @@ TEST_CASE("serialization - rejects non-null values for empty raw pointers", "[se
 
   pointer_actor actor{};
 
-  const caors::error result = caors::read_json_from(
-      actor,
-      R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})");
+  caors::serialization::json_reader input{
+      R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -182,7 +183,8 @@ TEST_CASE("serialization - rejects null reference wrapper fields", "[serializati
   require_reference_wrapper_actor_metadata();
 
   reference_wrapper_actor actor{7};
-  const caors::error result = caors::read_json_from(actor, R"({"value":null})");
+  caors::serialization::json_reader input{R"({"value":null})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -208,7 +210,8 @@ TEST_CASE("serialization - serializes and deserializes reference wrapper fields"
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"value":7})");
 
-  const caors::error result = caors::read_json_from(actor, R"({"value":11})");
+  caors::serialization::json_reader input{R"({"value":11})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(&actor.value.get() == &actor.storage);
@@ -321,8 +324,8 @@ TEST_CASE("serialization - deserializes nested inline wrapper values", "[seriali
 
   multi_wrapper_actor actor{};
 
-  const caors::error result =
-      caors::read_json_from(actor, R"({"nested_optional":56,"shared_optional":78})");
+  caors::serialization::json_reader input{R"({"nested_optional":56,"shared_optional":78})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.nested_optional.has_value());
@@ -340,8 +343,8 @@ TEST_CASE("serialization - resets outer nested inline wrappers from null", "[ser
   actor.nested_optional.emplace(std::optional<int>{12});
   actor.shared_optional = std::make_shared<std::optional<int>>(34);
 
-  const caors::error result =
-      caors::read_json_from(actor, R"({"nested_optional":null,"shared_optional":null})");
+  caors::serialization::json_reader input{R"({"nested_optional":null,"shared_optional":null})"};
+  const caors::error result = caors::deserialize(actor, input);
 
   REQUIRE(result.succeeded());
   CHECK_FALSE(actor.nested_optional.has_value());
@@ -399,8 +402,9 @@ TEST_CASE("serialization - stops raw pointer deserialization recursion at config
   caors::serialization::context context{};
   context.config.limits.max_depth = 2;
 
-  const caors::error result = caors::read_json_from(
-      context, root, R"({"value":1,"next":{"value":2,"next":{"value":3,"next":null}}})");
+  caors::serialization::json_reader input{
+      R"({"value":1,"next":{"value":2,"next":{"value":3,"next":null}}})"};
+  const caors::error result = caors::deserialize(context, root, input);
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -426,8 +430,9 @@ TEST_CASE("serialization - can disable inline recursion depth limit", "[serializ
 TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]") {
   require_multi_wrapper_actor_metadata();
   multi_wrapper_actor actor{};
-  REQUIRE(caors::read_json_from(actor, R"({"nested_optional":"invalid","shared_optional":null})")
-              .failed());
+  caors::serialization::json_reader actor_input{
+      R"({"nested_optional":"invalid","shared_optional":null})"};
+  REQUIRE(caors::deserialize(actor, actor_input).failed());
   CHECK_FALSE(actor.nested_optional.has_value());
 
   actor.nested_optional.emplace();
@@ -438,8 +443,8 @@ TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]"
   REQUIRE(actor.nested_optional.has_value());
   CHECK_FALSE(actor.nested_optional->has_value());
 
-  REQUIRE(
-      caors::read_json_from(actor, R"({"nested_optional":17,"shared_optional":null})").succeeded());
+  caors::serialization::json_reader next_input{R"({"nested_optional":17,"shared_optional":null})"};
+  REQUIRE(caors::deserialize(actor, next_input).succeeded());
   REQUIRE(actor.nested_optional->has_value());
   CHECK(**actor.nested_optional == 17);
 }
