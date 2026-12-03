@@ -48,7 +48,7 @@ B01–16、CB01–06、CB24。Base 负责配置、基础内存/容器、错误�
 替换现有同时持有 E/T 的 result 为 expected 互斥存储；`result<T,E=error>`、`unexpected(e)`、void、move-only、非默认构造 T；不支持引用 T。value() 检查，* / -> 要求成功；不吞原生异常。C++20 tl::expected 候选，具体选型及 ABI 待验证。基础 error 少量通用错误，模块独立错误类型；保留 std::error_code 适配，不维护覆盖 Gneiss 的全局 error_domain。复杂诊断独立。分配失败 bad_alloc；正常失败 Result；内部不变量 Fatal/Assert。
 
 ### 基础工具
-ASSERT Debug 检查、Release 不求值；VERIFY 始终求值检查并报告；FATAL 最小输出后 terminate。GUID 保留 16 字节、nil、标准文本 parse/format，增加 v4 平台随机、v5 SHA-1、consteval literal、字节序排序、无分配格式化。type_guid 强类型，不自动由名称派生。XXH3 快速 hash 候选，SHA-256 内容完整性，SHA-1 仅 UUIDv5；不持久化 std::hash。chrono steady/system，模拟时间归 Gneiss。移除 locator，不提供通用 object 基类。身份见 native-identity；内存/容器见对应计划。
+ASSERT Debug 检查、Release 不求值；VERIFY 始终求值检查并报告；FATAL 最小输出后 terminate。GUID 保留 16 字节、nil、标准文本 parse/format，增加 v4 平台随机、v5 SHA-1、consteval literal、字节序排序、无分配格式化。稳定类型身份直接使用 guid，由声明或注册显式指定。XXH3 快速 hash 候选，SHA-256 内容完整性，SHA-1 仅 UUIDv5；不持久化 std::hash。chrono steady/system，模拟时间归 Gneiss。移除 locator，不提供通用 object 基类。身份见 native-identity；内存/容器见对应计划。
 
 ### 验收
 Result 分支/异常/不可复制及非默认构造；GUID 标准向量、格式、排序；ASSERT/VERIFY 求值；跨 DLL 导出；Web 编译。

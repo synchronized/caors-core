@@ -54,7 +54,7 @@ namespace {
   }
 
   if (type.guid()) {
-    const auto guid_position = state.guids.find(type.guid().value);
+    const auto guid_position = state.guids.find(type.guid());
     if (guid_position != state.guids.end() &&
         !merge_candidate(guid_position->second, {registration_errc::duplicate_guid})) {
       return std::nullopt;
@@ -75,7 +75,7 @@ namespace {
   }
 
   if (type.guid()) {
-    const auto guid_position = state.guids.find(type.guid().value);
+    const auto guid_position = state.guids.find(type.guid());
     if (guid_position != state.guids.end() && guid_position->second != nullptr &&
         guid_position->second->id() == existing_id) {
       return {registration_errc::duplicate_guid};
@@ -127,7 +127,7 @@ namespace {
   }
 
   if (incoming.guid()) {
-    const auto guid_position = state.guids.find(incoming.guid().value);
+    const auto guid_position = state.guids.find(incoming.guid());
     if (guid_position != state.guids.end() && guid_position->second != &stored) {
       return {registration_errc::duplicate_guid};
     }
@@ -138,7 +138,7 @@ namespace {
 
     if (!stored.guid()) {
       stored.set_guid(incoming.guid());
-      state.guids.emplace(stored.guid().value, &stored);
+      state.guids.emplace(stored.guid(), &stored);
       changed = true;
     }
   }
@@ -162,14 +162,14 @@ namespace {
     if (stored->name())
       state.names.emplace(stored->name(), stored);
     if (stored->guid())
-      state.guids.emplace(stored->guid().value, stored);
+      state.guids.emplace(stored->guid(), stored);
     if (cpp_type)
       state.cpp_types.emplace(std::type_index{*cpp_type}, stored);
 #if CAORS_HAS_EXCEPTIONS
   } catch (...) {
     // 索引节点可能分别分配，完整发布前必须同时撤销已写入的索引与记录。
     if (stored->guid())
-      state.guids.erase(stored->guid().value);
+      state.guids.erase(stored->guid());
     if (stored->name())
       state.names.erase(stored->name());
     state.types.erase(position);
@@ -214,7 +214,7 @@ namespace {
     return {registration_errc::duplicate_name};
   }
 
-  if (incoming.guid() && state.guids.contains(incoming.guid().value)) {
+  if (incoming.guid() && state.guids.contains(incoming.guid())) {
     return {registration_errc::duplicate_guid};
   }
 
@@ -251,11 +251,11 @@ namespace {
     state.names.emplace(stored->name(), stored);
   }
   if (!stored->guid() && fallback.guid()) {
-    if (state.guids.contains(fallback.guid().value)) {
+    if (state.guids.contains(fallback.guid())) {
       return {registration_errc::duplicate_guid};
     }
     stored->set_guid(fallback.guid());
-    state.guids.emplace(stored->guid().value, stored);
+    state.guids.emplace(stored->guid(), stored);
   }
 
   if (stored->value_ops().valid()) {
@@ -341,7 +341,7 @@ namespace {
     return {registration_errc::duplicate_name};
   }
 
-  if (candidate.guid() && state.guids.contains(candidate.guid().value)) {
+  if (candidate.guid() && state.guids.contains(candidate.guid())) {
     return {registration_errc::duplicate_guid};
   }
 
@@ -350,7 +350,7 @@ namespace {
 
 } // namespace
 
-error registry::register_type(type_id id, string_name name, type_guid guid, type_id parent_id) {
+error registry::register_type(type_id id, string_name name, caors::guid guid, type_id parent_id) {
   const bool dependencies_valid = !parent_id || contains(parent_id);
   if (!dependencies_valid) {
     return {registration_errc::missing_parent};
@@ -419,7 +419,7 @@ error registry::ensure_static_type_record(const detail::type_record& fallback) {
   return store_static_type_record(*state_, fallback);
 }
 
-error registry::set_type_guid(type_id id, type_guid guid) {
+error registry::set_type_guid(type_id id, caors::guid guid) {
   if (!id) {
     return {registration_errc::invalid_type};
   }
@@ -442,12 +442,12 @@ error registry::set_type_guid(type_id id, type_guid guid) {
                                   : error{registration_errc::invalid_type};
   }
 
-  if (state_->guids.contains(guid.value)) {
+  if (state_->guids.contains(guid)) {
     return {registration_errc::duplicate_guid};
   }
 
   stored->set_guid(guid);
-  state_->guids.emplace(guid.value, stored);
+  state_->guids.emplace(guid, stored);
   return {};
 }
 

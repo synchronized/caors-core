@@ -100,13 +100,10 @@ public:
   }
 
   /** @brief 设置类型稳定 GUID。 */
-  type_builder& guid(type_guid guid_value) {
+  type_builder& guid(caors::guid guid_value) {
     pending_.set_guid(guid_value);
     return *this;
   }
-
-  /** @brief 设置类型稳定 GUID。 */
-  type_builder& guid(caors::guid guid_value) { return guid(type_guid{guid_value}); }
 
   /** @brief 设置已注册父类型 id。 */
   type_builder& parent(type_id parent_id) {

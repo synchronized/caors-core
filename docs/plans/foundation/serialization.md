@@ -121,7 +121,7 @@ Root 默认操作集合、Codec/Factory、执行签名、格式及 Schema 迁移
 
 ### Root 与查询补充（现行，覆盖旧收集规则）
 SA26：Serializable 与 Root 独立；`serialization::root{required_operations}` 为类型安全 Metadata。`add_declared_roots()` 仅收集该标记；`add_root<T>()` / `add_root(meta::type)` 显式添加。重复 root 合并操作要求；动态组件/资产由 Gneiss 添加，CAORS 不感知领域。默认一个主要 Plan Set 为 Gneiss 集成建议。
-SA27：plan 为借用 set/node 双指针候选，set 非复制非移动，节点地址稳定；find<T>/find(type_id)/find(type_guid)/find(meta::type) 查询所有可达节点，缺失返回无效，不隐式编译；GUID 索引仅非 nil 合法 GUID；type 查询严格上下文匹配。子节点不保证独立 Construct。
+SA27：plan 为借用 set/node 双指针候选，set 非复制非移动，节点地址稳定；find<T>/find(type_id)/find(guid)/find(meta::type) 查询所有可达节点，缺失返回无效，不隐式编译；GUID 索引仅非 nil 合法 GUID；type 查询严格上下文匹配。子节点不保证独立 Construct。
 SA28：节点缓存选定 facade、字段、子节点、构造计划、nullability、操作资格；首版封闭 variant，strategy ops 为后续优化候选，不冻结 ABI。公共执行入口仅接受 plan（SD54–55 覆盖旧 set 便利入口）；缓存 plan 须保活 set，generation 切换重新查询。Replace 资格还依赖实际目标安装能力。
 
 ---
@@ -277,7 +277,7 @@ Schema kind：13 Value kinds 加 optional、enumeration、opaque；不新增 Val
 
 export_schema(plan_set) 遍历已编译图；独立 schema_set_builder 支持历史/第三方/离线工具；最终相同不可变对象，不持有 native 环境。validate(schema, reader_node 或 value, validation_options) 检查 kind、required、unknown、type GUID、sequence mode/extent/identity、map key、tag、enum、limits；不执行原生代码；opaque 仅通用合法性，须标记不完整验证。结构成功不保证 constructor/setter 成功。Core Patch 独立，领域层组合 validate 后提交。
 
-encode_schema(schema_set)→Value / decode_schema(Value)→schema_set_ref：节点表、文档局部索引、roots，先建节点再链接验证冻结；索引非稳定身份，不跨文档引用。具名类型 identity={type_guid,uint32_t version}，匿名无需版本；类型版本与 Gneiss 文档版本分离，源 Schema Set/版本清单提供依赖信息，不要求每个实例重复版本。契约文档 v1 与 opaque 验证状态已接入离线读取。
+encode_schema(schema_set)→Value / decode_schema(Value)→schema_set_ref：节点表、文档局部索引、roots，先建节点再链接验证冻结；索引非稳定身份，不跨文档引用。具名类型 identity={guid,uint32_t version}，匿名无需版本；类型版本与 Gneiss 文档版本分离，源 Schema Set/版本清单提供依赖信息，不要求每个实例重复版本。契约文档 v1 与 opaque 验证状态已接入离线读取。
 
 ## 专题 07：R07F Schema Migration（SF01–18，已确认）
 

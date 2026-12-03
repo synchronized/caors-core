@@ -40,9 +40,9 @@ base::string_name type::name() const noexcept {
   return data != nullptr ? data->name() : base::string_name{};
 }
 
-base::type_guid type::guid() const noexcept {
+base::guid type::guid() const noexcept {
   const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->guid() : base::type_guid::nil();
+  return data != nullptr ? data->guid() : base::guid::nil();
 }
 
 type_id type::parent_id() const noexcept {

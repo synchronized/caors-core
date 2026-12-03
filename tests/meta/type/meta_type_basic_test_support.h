@@ -24,9 +24,9 @@ struct anonymous_cpp_type {};
 struct guid_sample_type {};
 
 struct declared_identity_type {};
-inline constexpr type_guid declared_identity_guid{
+inline constexpr auto declared_identity_guid =
     guid::from_bytes({0x18, 0x2A, 0x3C, 0x4E, 0x50, 0x62, 0x74, 0x86, 0x98, 0xAA, 0xBC, 0xCE, 0xD0,
-                      0xE2, 0xF4, 0x06})};
+                      0xE2, 0xF4, 0x06});
 
 struct nested_inner_type {};
 
@@ -58,7 +58,7 @@ template <> struct type_identity<tests::meta_type_basic::declared_identity_type>
     return "caors.test.type.declared_identity";
   }
 
-  [[nodiscard]] static constexpr base::type_guid guid() noexcept {
+  [[nodiscard]] static constexpr base::guid guid() noexcept {
     return tests::meta_type_basic::declared_identity_guid;
   }
 };

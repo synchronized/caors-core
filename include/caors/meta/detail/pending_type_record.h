@@ -23,7 +23,7 @@ class pending_type_record final {
 public:
   pending_type_record() = default;
   pending_type_record(type_id id, string_name name, memory::memory_resource* resource = nullptr)
-      : data_(id, name, type_guid::nil(), type_id::invalid(), resource) {}
+      : data_(id, name, caors::guid::nil(), type_id::invalid(), resource) {}
 
   pending_type_record(const pending_type_record&) = delete;
   pending_type_record& operator=(const pending_type_record&) = delete;
@@ -36,7 +36,7 @@ public:
   }
   [[nodiscard]] type_id parent_id() const noexcept { return data_.parent_id(); }
 
-  constexpr void set_guid(type_guid guid) noexcept { data_.set_guid(guid); }
+  constexpr void set_guid(caors::guid guid) noexcept { data_.set_guid(guid); }
   void set_parent_id(type_id parent_id) { data_.set_parent_id(parent_id); }
   [[nodiscard]] error set_static_data(const type_record* fallback) noexcept {
     if (fallback == nullptr || !fallback->valid() || fallback->id() != data_.id()) {

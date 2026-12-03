@@ -22,7 +22,7 @@ TEST_CASE("冻结记录按获准派生类型的 GUID 采集并恢复独占字段
   namespace ser = caors::serialization;
   using player = polymorphic_value_player;
   caors::meta::registry_builder types;
-  REQUIRE_FALSE(types.type<player>(player_guid.value)
+  REQUIRE_FALSE(types.type<player>(player_guid)
                     .polymorphic_as<polymorphic_value_actor>()
                     .property<&player::level>("level")
                     .property<&player::name>("name")
@@ -47,7 +47,7 @@ TEST_CASE("冻结记录按获准派生类型的 GUID 采集并恢复独占字段
   REQUIRE(tagged);
   const auto* tag = std::get_if<caors::core::global_tag>(&tagged->tag);
   REQUIRE(tag);
-  CHECK(tag->id == player_guid.value);
+  CHECK(tag->id == player_guid);
   owned_player_record decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
   const auto* restored = dynamic_cast<const player*>(decoded.owner.get());
@@ -75,7 +75,7 @@ TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对
           .property<&isolated_player::score>("score")
           .metadata(ser::record{ser::record_policy::all})
           .commit());
-  REQUIRE_FALSE(second.type<player>(player_guid.value)
+  REQUIRE_FALSE(second.type<player>(player_guid)
                     .polymorphic_as<base>()
                     .property<&player::level>("level")
                     .metadata(ser::record{ser::record_policy::all})

@@ -43,7 +43,7 @@ namespace {
       if (stored->name() && state.names.contains(stored->name())) {
         return {registration_errc::duplicate_name};
       }
-      if (stored->guid() && state.guids.contains(stored->guid().value)) {
+      if (stored->guid() && state.guids.contains(stored->guid())) {
         return {registration_errc::duplicate_guid};
       }
       for (const auto& [cpp_type, existing] : draft.cpp_types) {

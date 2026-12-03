@@ -22,8 +22,8 @@ public:
   caors::string name{};
 };
 
-constexpr caors::type_guid player_guid{caors::guid::from_bytes(
+constexpr auto player_guid = caors::guid::from_bytes(
     caors::guid::byte_array{0x0f, 0xc2, 0x7d, 0x83, 0x34, 0x4a, 0x42, 0x58, 0x90, 0x9d, 0xf9, 0x0e,
-                            0x5c, 0xb7, 0x20, 0x02})};
+                            0x5c, 0xb7, 0x20, 0x02});
 
 } // namespace caors::tests::serialization::polymorphic_value_wrapper

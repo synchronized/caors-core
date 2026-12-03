@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 移除 `type_guid` 和 `caors/base/type_guid.h`。类型声明、注册、查询直接使用 `caors::guid`，原先的 `type.guid().value` 改为 `type.guid()`。宿主与插件须一起重编译，存档中的 GUID 文本和字节编码兼容。[GUID](docs/reference/core.md#guid)
+
 - 离线契约统一使用 `data_schema`。使用 `plan.export_schema()` 导出，用 `record_migration::build(snapshots, revisions)` 编译相邻修订。旧记录契约类型、转换和导出入口已移除。[离线契约与格式往返](docs/reference/serialization.md#离线契约与格式往返)
 - 自定义 Codec 可声明具名字段的子类型并通过冻结计划读写。原生恢复保留格式后端报告的输入字节偏移。[序列化参考](docs/reference/serialization.md#plan-中的自定义-codec)
 - 移除 `field_options` 的两个版本字段和 `format_features::schema_required`。移除 `field_value_reader`、字段 Reader 多态虚函数、`text_writer` 和 `write_value_to(field_writer&, value)`。自定义后端及插件须重新编译。移除手动拆取多态封装的接口，独占对象通过冻结计划自动恢复，普通逻辑值可按契约写 JSON，也可用 `encode_messagepack` 写 MessagePack。[序列化参考](docs/reference/serialization.md)
@@ -35,7 +37,7 @@
 
 - 冻结 Plan 的 `serialization::writer` 直接接收逻辑事件，JSON、MessagePack 和不可变值共用读写协议。`reader_node` 可以重复访问同一字段，格式 Reader 拥有解析结果。记录和字段元数据改为从类型或属性查询，数学类型使用具名记录。旧字段后端使用 `field_reader` 和 `field_writer`，自定义后端及插件需重新编译。[序列化参考](docs/reference/serialization.md)
 
-- 移除原生对象的 `serialize` 和 `deserialize` 重载，含显式传入 `context` 的版本。自定义逻辑后端通过 `plan.write(writer, root)` 写出，通过 `plan.restore_into(root, reader.root())` 读回。`guid` 和 `type_guid` 在冻结契约中均为 GUID。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
+- 移除原生对象的 `serialize` 和 `deserialize` 重载，含显式传入 `context` 的版本。自定义逻辑后端通过 `plan.write(writer, root)` 写出，通过 `plan.restore_into(root, reader.root())` 读回。原生 GUID 在冻结契约中使用逻辑 GUID。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
 - 普通 JSON 配置改用 `json::encode(plan, object)` 和 `json::restore_into(plan, object, text)`。移除无 Plan 的 JSON 重载及 `write_json_to`。直接写出的配置根可将 `json::writer` 绑定到调用方缓冲区并设置缩进。独立解析 JSON 继续使用 `json::parse(text)`。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
@@ -98,7 +100,7 @@
 
 - 移除 `caors/core/locator.h` 和 `locator<T>`。将原来的 `get()` 改为使用宿主传入的服务引用，可选服务用指针表示。原来用 `with()` 注入测试服务的调用方可直接传入测试实例。升级安装包时使用干净前缀，避免继续包含旧头文件。
 
-- `guid` 和 `type_guid` 移入 Base，新增 UUIDv4、UUIDv5、编译期字面量、按字节排序和写入调用方缓冲区的格式化接口。旧 Core 头文件和持久化格式继续可用，宿主与动态库须一起重编译。[GUID 迁移与用法](docs/reference/core.md#guid)
+- `guid` 移入 Base，新增 UUIDv4、UUIDv5、编译期字面量、按字节排序和写入调用方缓冲区的格式化接口。[GUID 迁移与用法](docs/reference/core.md#guid)
 
 - Base 错误状态改为保存标准错误分类和值。Meta 注册失败请比较 `meta::registration_errc`，序列化读写与 schema 校验失败请比较 `serialization::errc`。旧 `error_domain`、`domain()` 和 `rethrow_as` 已移除，`value()` 返回分类内的整数。宿主和动态库须一起重编译。[错误迁移说明](docs/reference/error.md#错误分类与迁移)
 

@@ -11,7 +11,7 @@
 
 属性/方法第一阶段解决几件事：
 
-- 直接使用 `meta::type`、`type_id` 和 `type_guid` 表达类型身份。
+- 直接使用 `meta::type`、`type_id` 和 `guid` 表达类型身份。
 - 在 `meta::registry` 的类型记录上保存属性和成员方法数据。
 - 通过 RTTR 风格 builder 描述属性和成员方法。
 - 提供按类型 id、类型名和稳定 GUID 查询 meta 类型；新代码直接使用 `meta::find()`。
@@ -203,7 +203,7 @@ auto status = registration.commit();
   有符号到无符号、可能丢失取值范围的转换和字符串解析都不会隐式发生。
 - 显式设置为 `string_parse` 时，方法匹配允许把 `core::string`、`core::string_name` 或
   `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`core::string`、`std::string`、
-  `guid`、`type_guid` 和枚举值。枚举优先按已注册枚举项名称匹配，未命中时再按底层整数文本解析。
+  `guid` 和枚举值。枚举优先按已注册枚举项名称匹配，未命中时再按底层整数文本解析。
   解析要求完整消费输入；解析失败、溢出或非有限浮点值都视为参数不匹配。该策略不包含
   `numeric_safe` 的数值 widening。
 - 开启转换策略后，重载解析仍优先选择精确匹配；如果多个重载只能通过同等级转换匹配，则视为歧义并返回失败。

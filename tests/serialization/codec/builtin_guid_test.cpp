@@ -28,33 +28,28 @@ auto guid_actor_plans() {
 
 } // namespace
 
-TEST_CASE("GUID 和类型 GUID 可以直接作为冻结计划的根", "[serialization][plan-io]") {
+TEST_CASE("GUID 可以直接作为冻结计划的根", "[serialization][plan-io]") {
   constexpr auto id = caors::guid::literal("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
-  const auto check_root = [id]<class T>(const T& source) {
-    caors::meta::registry_builder types;
-    auto [plans, type] = record_plans<T>(types);
-    const auto plan = plans.find(type).value();
-    const auto captured = plan.capture(caors::meta::make_any_ref(type, source));
-    REQUIRE(captured);
-    CHECK(*captured == caors::core::value{id});
-    T target{};
-    REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, target), *captured));
-    CHECK(target == source);
-  };
-  check_root(id);
-  check_root(caors::type_guid{id});
+  caors::meta::registry_builder types;
+  auto [plans, type] = record_plans<caors::guid>(types);
+  const auto plan = plans.find(type).value();
+  const auto captured = plan.capture(caors::meta::make_any_ref(type, id));
+  REQUIRE(captured);
+  CHECK(*captured == caors::core::value{id});
+  caors::guid target{};
+  REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, target), *captured));
+  CHECK(target == id);
 }
 
 TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serialization][plan-io]") {
   auto [plans, type] = guid_actor_plans();
   const auto plan = plans.find(type).value();
-  const codec_guid_actor source{
-      caors::guid::literal("2f6d1f64-7a3a-4db2-9a2d-123456789abc"),
-      caors::type_guid{caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")}};
+  const codec_guid_actor source{caors::guid::literal("2f6d1f64-7a3a-4db2-9a2d-123456789abc"),
+                                caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")};
   auto value = plan.capture(caors::meta::make_any_ref(type, source));
   REQUIRE(value);
   REQUIRE(value->find_field("type"));
-  CHECK(value->find_field("type")->content == caors::core::value{source.type.value});
+  CHECK(value->find_field("type")->content == caors::core::value{source.type});
 
   auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
@@ -83,13 +78,12 @@ TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serializat
 }
 
 TEST_CASE("类型标识可作为冻结映射的键并保留空 GUID", "[serialization][plan-io]") {
-  using mapping = std::map<caors::type_guid, int>;
+  using mapping = std::map<caors::guid, int>;
   caors::meta::registry_builder types;
   auto [plans, type] = record_plans<mapping>(types);
   const auto plan = plans.find(type).value();
-  const mapping source{
-      {caors::type_guid::nil(), 3},
-      {caors::type_guid{caors::guid::literal("dba42bc9-a50d-425b-ae54-e34edeeabd64")}, 7}};
+  const mapping source{{caors::guid::nil(), 3},
+                       {caors::guid::literal("dba42bc9-a50d-425b-ae54-e34edeeabd64"), 7}};
   const auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
   mapping target;

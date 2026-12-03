@@ -17,12 +17,12 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
   REQUIRE(guid.has_value());
 
   auto builder = caors::registration::type_<stable_builder_type>("caors.test.type.stable_builder");
-  builder.guid(caors::type_guid{*guid});
+  builder.guid(*guid);
   REQUIRE(builder.commit() == caors::error{});
 
   const caors::meta::type type = builder.get();
   REQUIRE(type);
-  CHECK(type.guid() == caors::type_guid{*guid});
+  CHECK(type.guid() == *guid);
 
   const caors::any value = caors::any::default_construct(type);
   REQUIRE(value.valid());
@@ -31,9 +31,9 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
 
   auto duplicate =
       caors::registration::type_<stable_builder_type>("caors.test.type.stable_builder");
-  duplicate.guid(caors::type_guid{*guid});
+  duplicate.guid(*guid);
   CHECK(duplicate.commit() == caors::error{caors::meta::registration_errc::duplicate_id});
-  CHECK(caors::meta::find<stable_builder_type>().guid() == caors::type_guid{*guid});
+  CHECK(caors::meta::find<stable_builder_type>().guid() == *guid);
 }
 
 // 原测试文件：meta_type_builder_meta_type_builder_without_name_does_not_register_type_test.cpp
@@ -82,15 +82,15 @@ TEST_CASE("meta type - fluent builder registers name and guid", "[meta]") {
   REQUIRE(guid.has_value());
 
   auto builder = caors::registration::type_<fluent_meta_type>("caors.test.type.fluent_meta");
-  builder.guid(caors::type_guid{*guid});
+  builder.guid(*guid);
 
   REQUIRE(builder.commit() == caors::error{});
   const caors::meta::type type = builder.get();
   REQUIRE(type);
   CHECK(type.name() == "caors.test.type.fluent_meta");
-  CHECK(type.guid() == caors::type_guid{*guid});
+  CHECK(type.guid() == *guid);
   CHECK(caors::meta::find<fluent_meta_type>().id() == type.id());
-  CHECK(caors::meta::find(caors::type_guid{*guid}).id() == type.id());
+  CHECK(caors::meta::find(*guid).id() == type.id());
 }
 
 TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {

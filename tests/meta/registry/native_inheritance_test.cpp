@@ -42,5 +42,5 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
   CHECK(resource.statistics().bytes_in_use == 0);
   CHECK(registration::type_<first_base>(context, "test.unrelated").guid(id).commit() ==
         meta::registration_errc::duplicate_guid);
-  CHECK(registry.find_type(type_guid{id}).id() == runtime_type_of<actor>());
+  CHECK(registry.find_type(id).id() == runtime_type_of<actor>());
 }

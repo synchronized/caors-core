@@ -19,7 +19,7 @@ if (!loaded) return loaded.error().cause;
 auto saved = caors::serialization::json::encode(plan, config);
 ```
 
-冻结记录的字段选择也覆盖显式登记的基类属性，绑定保存宿主到声明类的地址转换。记录写出稳定字段名，位置序列写成数组，枚举写登记名称。普通标识 `guid` 和类型标识 `type_guid` 均使用逻辑 GUID，JSON 将两者和身份引用写为字符串。可选字段缺失时原地恢复保留原值，显式 `null` 清空该字段。输入中的未知字段默认报错，可通过 `execution_options::ignore_unknown_fields` 跳过。普通 JSON writer 以可往返的十进制文本写出有限浮点数。64 位整数使用整数读写。`execution_options::max_bytes` 限制整份普通配置输入或输出的字节数，默认 64 MiB。
+冻结记录的字段选择也覆盖显式登记的基类属性，绑定保存宿主到声明类的地址转换。记录写出稳定字段名，位置序列写成数组，枚举写登记名称。普通标识和类型标识都使用 `guid`，JSON 将 GUID 和身份引用写为字符串。可选字段缺失时原地恢复保留原值，显式 `null` 清空该字段。输入中的未知字段默认报错，可通过 `execution_options::ignore_unknown_fields` 跳过。普通 JSON writer 以可往返的十进制文本写出有限浮点数。64 位整数使用整数读写。`execution_options::max_bytes` 限制整份普通配置输入或输出的字节数，默认 64 MiB。
 
 记录、标量、枚举、GUID、可选值和位置序列可直接写到格式后端。遇到关联容器、身份序列、带标记的分支、独占对象或自定义 Codec 时，普通配置入口按该根冻结的契约编解码逻辑值。读取先完成解析和预检，再原地恢复。解析或预检失败保留宿主原值；原生 setter 失败可能保留之前成功的写入。[配置往返](../../tests/serialization/value/plan_io_test.cpp) · [独占对象往返](../../tests/serialization/value/owned_object_test.cpp)
 
@@ -49,10 +49,10 @@ auto saved = caors::serialization::json::encode(plan, config);
 
 | 节点 | MessagePack v1 数组 |
 | --- | --- |
-| 记录 | `[0, type_guid, fields]`，匿名记录使用 nil GUID |
+| 记录 | `[0, record_guid, fields]`，匿名记录使用 nil GUID |
 | 位置序列 | `[1, elements]` |
 | 身份序列 | `[2, [[element_guid, value], …]]` |
-| 全局分支 | `[3, type_guid, value]` |
+| 全局分支 | `[3, tag_guid, value]` |
 | 域内分支 | `[4, domain_guid, case_id, value]` |
 
 ## 迁移存档字段和持久化路径
@@ -439,7 +439,7 @@ MessagePack 规定的大端字节序处理。
 
 ### serialization codec
 
-拥有型字符串、`guid` 和 `type_guid` 由冻结 Plan 的标量策略处理。借用的 `std::string_view` 需要显式登记只写 Codec 才能保存快照。
+拥有型字符串和 `guid` 由冻结 Plan 的标量策略处理。借用的 `std::string_view` 需要显式登记只写 Codec 才能保存快照。
 
 冻结 Plan 的扩展协议是 `serialization::cap::codec`。[自定义 Codec](#plan-中的自定义-codec) 说明登记、契约和三个读写方向。
 

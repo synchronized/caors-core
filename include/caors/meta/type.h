@@ -5,9 +5,9 @@
 #define CAORS_META_TYPE_H_
 
 #include "caors/base/export.h"
+#include "caors/base/guid.h"
 #include "caors/base/memory_resource.h"
 #include "caors/base/string_name.h"
-#include "caors/base/type_guid.h"
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"
@@ -95,7 +95,7 @@ public:
     return valid() && other.valid() && registry_ == other.registry_ && id() == other.id();
   }
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] type_guid guid() const noexcept;
+  [[nodiscard]] caors::guid guid() const noexcept;
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] type parent() const noexcept;
   [[nodiscard]] type_kind kind() const noexcept;

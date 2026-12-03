@@ -43,14 +43,9 @@ result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
   return core::value{value};
 }
 
-template <typename T>
 result<core::value, plan_error> read_guid(const meta::cap::scalar_ops*, const meta::any_ref& input,
                                           const execution_options&) {
-  const auto& native = *static_cast<const T*>(input.data());
-  if constexpr (std::same_as<T, base::type_guid>)
-    return core::value{native.value};
-  else
-    return core::value{native};
+  return core::value{*static_cast<const base::guid*>(input.data())};
 }
 
 struct scalar_encoding {
@@ -69,9 +64,7 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
   using kind = core::value_kind;
   using scalar = meta::cap::scalar_ops;
   if (!ops && type.id() == runtime_type_of<base::guid>())
-    return scalar_encoding{kind::guid, &read_guid<base::guid>};
-  if (!ops && type.id() == runtime_type_of<base::type_guid>())
-    return scalar_encoding{kind::guid, &read_guid<base::type_guid>};
+    return scalar_encoding{kind::guid, &read_guid};
   if (!ops || !ops->valid() || ops->string_borrows_input)
     return std::nullopt;
   using enum meta::cap::scalar_kind;
@@ -264,7 +257,7 @@ public:
         auto child = compile(actual, depth + 1);
         if (!child)
           return child;
-        plans_.nodes[index].candidates.push_back({tag.value, *child, factory});
+        plans_.nodes[index].candidates.push_back({tag, *child, factory});
       }
       return index;
     }
@@ -388,7 +381,7 @@ public:
     if (!policy || !type.guid() || !record_kind || type.is_scalar())
       return failure(errc::unsupported);
     plans_.nodes[index].nullability = detail::plan_nullability::never_null;
-    plans_.nodes[index].guid = type.guid().value;
+    plans_.nodes[index].guid = type.guid();
     plans_.nodes[index].record_version = policy->version;
 
     base::set<std::string_view> names;

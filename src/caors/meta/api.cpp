@@ -36,9 +36,9 @@ type find(type_id id) { return find(default_context(), id); }
 
 type find(context& ctx, type_id id) { return ctx.get_registry().find_type(id); }
 
-type find(base::type_guid guid) { return find(default_context(), guid); }
+type find(base::guid guid) { return find(default_context(), guid); }
 
-type find(context& ctx, base::type_guid guid) { return ctx.get_registry().find_type(guid); }
+type find(context& ctx, base::guid guid) { return ctx.get_registry().find_type(guid); }
 
 type find(std::string_view name) { return find(default_context(), name); }
 

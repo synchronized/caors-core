@@ -5,7 +5,6 @@
 #define CAORS_SERIALIZATION_DETAIL_FIELD_READER_H_
 
 #include "caors/base/result.h"
-#include "caors/base/type_guid.h"
 #include "caors/core/containers.h"
 #include "caors/serialization/field_schema.h"
 #include "caors/serialization/types.h"

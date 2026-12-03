@@ -219,12 +219,8 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
     const auto* guid = input.get_if<base::guid>();
     if (!guid)
       return errc::invalid_type;
-    if (dest) {
-      if (id == runtime_type_of<base::type_guid>())
-        *static_cast<base::type_guid*>(dest) = base::type_guid{*guid};
-      else
-        *static_cast<base::guid*>(dest) = *guid;
-    }
+    if (dest)
+      *static_cast<base::guid*>(dest) = *guid;
     return {};
   }
   const auto& ops = node.scalar_binding->ops;

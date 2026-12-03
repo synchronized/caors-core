@@ -71,9 +71,9 @@ struct nested_type_data {
 class CAORS_API type_record {
 public:
   type_record() = default;
-  type_record(type_id id, string_name name = {}, type_guid guid = type_guid::nil(),
+  type_record(type_id id, string_name name = {}, caors::guid guid = caors::guid::nil(),
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
-  type_record(type_id id, string_name name, type_guid guid, value_storage_ops value,
+  type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
               type_semantics semantics, const wrapper_storage* wrapper,
               const capability_entry* static_capabilities, std::size_t static_capability_count,
               bool registered) noexcept;
@@ -85,7 +85,7 @@ public:
 
   [[nodiscard]] constexpr type_id id() const noexcept { return id_; }
   [[nodiscard]] constexpr string_name name() const noexcept { return name_; }
-  [[nodiscard]] constexpr type_guid guid() const noexcept { return guid_; }
+  [[nodiscard]] constexpr caors::guid guid() const noexcept { return guid_; }
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] constexpr const value_storage_ops& value_ops() const noexcept { return value_; }
   [[nodiscard]] constexpr const type_semantics& semantics() const noexcept { return semantics_; }
@@ -103,7 +103,7 @@ public:
   void rebind_resource(memory::memory_resource* resource);
 
   constexpr void set_name(string_name name) noexcept { name_ = name; }
-  constexpr void set_guid(type_guid guid) noexcept { guid_ = guid; }
+  constexpr void set_guid(caors::guid guid) noexcept { guid_ = guid; }
   void set_parent_id(type_id parent_id);
   void set_static_data(const type_record& source) noexcept;
   void set_parent_cast(parent_cast_ops cast);
@@ -144,7 +144,7 @@ private:
 
   type_id id_{};
   string_name name_{};
-  type_guid guid_{};
+  caors::guid guid_{};
   value_storage_ops value_{};
   type_semantics semantics_{};
   const wrapper_storage* wrapper_{};
@@ -159,12 +159,12 @@ private:
 template <typename T>
 [[nodiscard]] type_record make_type_record(string_name name,
                                            type_id parent_id = type_id::invalid()) noexcept {
-  return type_record{runtime_type_of<T>(), name, type_guid::nil(), parent_id};
+  return type_record{runtime_type_of<T>(), name, caors::guid::nil(), parent_id};
 }
 
 /** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
 template <typename T>
-[[nodiscard]] type_record make_type_record(string_name name, type_guid guid,
+[[nodiscard]] type_record make_type_record(string_name name, caors::guid guid,
                                            type_id parent_id = type_id::invalid()) noexcept {
   return type_record{runtime_type_of<T>(), name, guid, parent_id};
 }
@@ -178,7 +178,7 @@ template <typename T>
 
 /** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
 template <typename T>
-[[nodiscard]] type_record make_type_record(std::string_view name, type_guid guid,
+[[nodiscard]] type_record make_type_record(std::string_view name, caors::guid guid,
                                            type_id parent_id = type_id::invalid()) {
   return make_type_record<T>(string_name{name}, guid, parent_id);
 }

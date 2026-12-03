@@ -88,7 +88,7 @@ struct versioned_actor {
 
 struct codec_guid_actor {
   caors::guid id{};
-  caors::type_guid type{};
+  caors::guid type{};
 };
 
 struct codec_string_view_actor {

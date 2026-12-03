@@ -120,7 +120,7 @@ public:
   template <typename T> [[nodiscard]] type find_type() const;
 
   [[nodiscard]] type find_type(type_id id) const;
-  [[nodiscard]] type find_type(type_guid guid) const;
+  [[nodiscard]] type find_type(caors::guid guid) const;
   [[nodiscard]] type find_type(const std::type_info& info) const;
   [[nodiscard]] type find_type(std::string_view name) const;
   [[nodiscard]] type find_type(string_name name) const;
@@ -155,17 +155,17 @@ private:
   registry(std::shared_ptr<detail::registry_snapshot> base_snapshot,
            registry_layer_options options);
 
-  [[nodiscard]] error register_type(type_id id, string_name name, type_guid guid,
+  [[nodiscard]] error register_type(type_id id, string_name name, caors::guid guid,
                                     type_id parent_id);
   [[nodiscard]] error validate_type(const detail::pending_type_record& pending,
                                     const std::type_info& cpp_type) const;
   [[nodiscard]] error commit_type(detail::pending_type_record pending,
                                   const std::type_info& cpp_type);
   template <typename T>
-  [[nodiscard]] error register_type_for(string_name name, type_guid guid = type_guid::nil(),
+  [[nodiscard]] error register_type_for(string_name name, caors::guid guid = caors::guid::nil(),
                                         type_id parent_id = type_id::invalid());
   [[nodiscard]] error ensure_static_type_record(const detail::type_record& fallback);
-  [[nodiscard]] error set_type_guid(type_id id, type_guid guid);
+  [[nodiscard]] error set_type_guid(type_id id, caors::guid guid);
   [[nodiscard]] error set_type_parent(type_id id, type_id parent_id);
   [[nodiscard]] error set_type_parent(type_id id, type_id parent_id, detail::parent_cast_ops cast);
   template <typename Child, typename Parent> [[nodiscard]] error set_type_parent_for();

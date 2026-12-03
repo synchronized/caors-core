@@ -63,7 +63,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 
 - 用 `string_name` 保存运行期去重后的类型名。
 - 用 `type_id` 表示共享 CAORS Runtime 分配的进程内类型句柄。
-- 用 `type_guid` 保存可选的稳定类型标识。
+- 用 `guid` 保存可选的稳定类型标识。
 - 用注册表内部 meta 类型记录保存类型名、稳定 GUID、父类型、属性和成员方法。
 - 用 `meta::type` 暴露 C++ 类型布局、默认构造、复制、析构、赋值和运行期视图能力。
 - 用 `meta::type` 暴露类型形态、通用类型关系和具体访问能力。
@@ -86,9 +86,9 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 
 新代码可以直接包含 `caors/meta.h` 使用完整类型元数据 API；如果只需要局部能力，也可以包含对应子头文件：
 
-- `caors/meta/type_id.h`：`type_id` 和 `meta::type_guid` 兼容类型别名。
+- `caors/base/type_id.h` 提供进程内的 `type_id`。
 - `caors/meta/identity_id.h`：`type_id` / `capability_key` 的进程内 identity 调试查询。
-- `caors/core/type_guid.h`：`type_guid` 稳定类型标识。
+- `caors/base/guid.h`：`guid` 稳定类型标识。
 - `caors/traits/type_name.h`：`traits::type_name<T>` 默认类型名映射。
 - `caors/meta/cap/wrapper/traits.h`：`meta::cap::wrapper_traits<T>` 和 `meta::cap::wrapper_access<T>` 主模板。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
@@ -137,7 +137,7 @@ inline auto player_identity() {
 }
 ```
 
-`shared_key` 必须是非空常量字符串。可选的 `guid()` 返回 `caors::type_guid`，全零表示未指定。未指定 `abi_revision` 时使用 1。库内置算术类型和 `std::nullptr_t`，支持由共享类型组成的指针和 `std::pair`。查询忽略顶层 cv/ref，保留指针目标和模板实参的 cv。登记组合类型时先检查组成类型。
+`shared_key` 必须是非空常量字符串。可选的 `guid()` 返回 `caors::guid`，全零表示未指定。未指定 `abi_revision` 时使用 1。库内置算术类型和 `std::nullptr_t`，支持由共享类型组成的指针和 `std::pair`。查询忽略顶层 cv/ref，保留指针目标和模板实参的 cv。登记组合类型时先检查组成类型。
 
 各模块须链接同一份 Runtime。首次成功登记复制键。大小、对齐、ABI 修订号或 GUID 不同的同键声明返回 `incompatible`，其他键占用同一非空 GUID 时返回 `duplicate_guid`。内存分配失败抛出 `std::bad_alloc`，该条目不会占用编号，之前已成功登记的组成类型继续有效。
 
@@ -156,32 +156,32 @@ caors::type_id id = caors::meta::id("game.player");
 ```
 
 `type_id` 适合当前进程内的运行期查找，不适合作为序列化长期稳定 ID。需要长期稳定身份时使用
-`type_guid`。
+`guid`。
 
 在 DLL 或插件边界，只要 host 和插件动态链接同一份 CAORS runtime，并使用相同编译器主版本、
 标准库 ABI、公共类型定义和 CAORS 配置，同一 C++ 类型会获得相同 `type_id`。分别静态链接多份
-CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里的稳定身份仍使用 `type_guid`，
+CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里的稳定身份仍使用 `guid`，
 必要时再结合类型名和版本迁移策略。完整约束见 [DLL 与插件使用规范](../guides/plugin-integration.md)。
 
 注册 C++ 类型时，注册表还会记录 `typeid(T) -> type_id` 的进程内映射。该映射只用于运行期 RTTI
 辅助，例如普通 C++ 多态 wrapper 从 `Base*` 查到真实 `Derived` 类型；它不是类型身份来源，
 也不承诺跨进程或跨 ABI 不兼容模块稳定。模板查询和类型注册不依赖该 RTTI map 生成主身份。
 
-### type_guid
+### 稳定类型 GUID
 
-`type_guid` 是稳定类型标识，定义在 `caors/core/type_guid.h`，基于 `guid` 包装。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
+稳定类型身份直接使用定义在 `caors/base/guid.h` 的 `caors::guid`。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
 
 ```cpp
 auto guid = caors::guid::parse("5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 caors::registration::type_<player>("game.player")
-    .guid(caors::type_guid{*guid});
+    .guid(*guid);
 ```
 
 需要注意：
 
 - 未显式传入时，`meta::type::guid()` 为 nil。
-- `type_guid` 不应由 `type_id`、`string_name` 的运行期 entry 或哈希值派生。
-- 修改类型名不应自动修改 `type_guid`，否则旧数据无法稳定识别类型。
+- `guid` 不应由 `type_id`、`string_name` 的运行期 entry 或哈希值派生。
+- 修改类型名不应自动修改 `guid`，否则旧数据无法稳定识别类型。
 
 ### meta::type
 
@@ -371,7 +371,7 @@ auto type = caors::meta::find<actor>();
 
 ```cpp
 caors::registration::type_<actor>("game.actor")
-    .guid(caors::type_guid{*guid})
+    .guid(*guid)
     .commit();
 ```
 
@@ -516,7 +516,7 @@ static capability 依赖模板特化可见性。用户类型及其 object adapte
 和静态能力表；未注册结构类型也可以通过 `any`、`any_ref` 或反射属性携带的静态类型节点访问同一套能力。
 显式注册后，registry 中的 `type_record` 复制这些固有字段，并增加属性、方法和动态扩展详情。
 静态名称和稳定 GUID 统一由 `traits::type_identity<T>` 提供；默认名称兼容
-`traits::type_name<T>`，object 模块将 `object_type_name/static_type_guid` 适配到同一入口。
+`traits::type_name<T>`，object 模块将 `object_type_name/static_guid` 适配到同一入口。
 显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `meta::registration_errc::inconsistent_type`，不会发布部分记录。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义、builtin 分支和
 静态 capability；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
@@ -667,7 +667,7 @@ registry 使用边界：
 - `meta::resolve<T>()` 返回 C++ 类型视图，未注册类型也可能有效；`registered()` 才表示
   registry 中已经存在稳定注册数据。
 - `meta::find<T>()` 只查询已注册 C++ 类型；未注册类型返回空视图。
-- `meta::find(name)` 和 `meta::find(type_guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
+- `meta::find(name)` 和 `meta::find(guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
   索引。
 - registry 写入推荐集中在启动期、模块加载期或测试初始化阶段，之后调用 `meta::init_registry()` 做延迟注册和一致性校验；
   进入业务主循环和工作线程后只做只读查询。
@@ -731,7 +731,7 @@ registry 的长期内存按 layer 隔离。`registry_options::internal_resource`
   属性、方法、enum 值、metadata 和 capability。
 - `typeid(T) -> type_id`：当前进程内 RTTI 查询索引，用于普通 C++ 多态辅助。
 - `type_name -> type_id`：名称查询索引，可选。
-- `type_guid -> type_id`：稳定身份查询索引，可选。
+- `guid -> type_id`：稳定身份查询索引，可选。
 
 注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 
@@ -1208,7 +1208,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 ## 当前已实现能力
 
 - `type_id`：运行期类型标识。
-- `type_guid`：稳定类型标识。
+- `guid`：稳定类型标识。
 - `string_name`：运行期 interned 名称，定义在 `caors/core/string_name.h`。
 - `meta::resolve<T>()`：查询 C++ 类型视图；未注册类型也可返回有效视图。
 - `meta::find<T>()`：查询已注册 C++ 类型；未注册类型返回空视图。

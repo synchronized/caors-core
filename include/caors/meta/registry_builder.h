@@ -276,7 +276,7 @@ public:
         : registry_(&target),
           pending_(runtime_type_of<T>(), string_name{name}, target.internal_resource()),
           candidates_(pending_.resource()) {
-      pending_.set_guid(type_guid{guid});
+      pending_.set_guid(guid);
       status_ = pending_.set_static_data(detail::static_type_record_ptr_of<T>());
     }
     registry* registry_;

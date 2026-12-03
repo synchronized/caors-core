@@ -113,13 +113,13 @@ TEST_CASE("meta type - global registry finds types by stable guid", "[meta]") {
   REQUIRE(guid.has_value());
 
   REQUIRE(caors::registration::type_<guid_parent_type>("caors.test.type.guid_parent")
-              .guid(caors::type_guid{*guid})
+              .guid(*guid)
               .commit() == caors::error{});
 
-  auto type = caors::meta::find(caors::type_guid{*guid});
+  auto type = caors::meta::find(*guid);
   REQUIRE(type);
   CHECK(type.name() == "caors.test.type.guid_parent");
-  CHECK(type.guid() == caors::type_guid{*guid});
+  CHECK(type.guid() == *guid);
 }
 
 // 原测试文件：meta_type_registry_meta_type_global_registry_registers_and_finds_types_test.cpp
@@ -167,11 +167,11 @@ TEST_CASE("meta type - global registry reports registration errors", "[meta]") {
   const auto guid = caors::guid::parse("c9e7a3da-2cc0-4048-97ef-d9327f71b09e");
   REQUIRE(guid.has_value());
   REQUIRE(caors::registration::type_<duplicate_guid_owner_type>("caors.test.type.guid_owner")
-              .guid(caors::type_guid{*guid})
+              .guid(*guid)
               .commit() == caors::error{});
 
   CHECK(caors::registration::type_<duplicate_guid_type>("caors.test.type.duplicate_guid")
-            .guid(caors::type_guid{*guid})
+            .guid(*guid)
             .commit() == caors::meta::registration_errc::duplicate_guid);
   CHECK_FALSE(caors::meta::find<duplicate_guid_type>());
 }

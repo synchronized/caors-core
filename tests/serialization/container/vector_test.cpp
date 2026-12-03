@@ -33,9 +33,8 @@ TEST_CASE("serialization - deserializes vector fields from arrays", "[serializat
   });
 
   vector_actor actor{};
-  const auto result =
-      plan.restore_into(caors::meta::make_any_ref(type, actor),
-                        caors::core::value::record(type.guid().value, members).value());
+  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
+                                        caors::core::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.scores.size() == 2);

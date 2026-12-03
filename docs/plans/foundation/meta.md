@@ -69,7 +69,7 @@ Meta 提供 Native Descriptor、Frozen Registry、原生 Any/Ref、Property/Loca
 目标设计，未实施。源码基准见元数据；已审查 registry.h、context.h、type.h，未全面审计实现。迁移来源为 Gneiss meta-refactoring-design-v0.07.md 现行 §1–9，非历史附录。以下 API 为示意。
 
 ### MR01–05 原生描述与类型视图
-Native Descriptor 独立于 Registry，包含共享 type_id、size/alignment、可空 Core storage_ops、native_type_ops、intrinsic capabilities。关联描述使用延迟 thunk 避免递归初始化；不建立全局 descriptor registry。Type Record 独立拥有名称、可空稳定 type_guid、属性、方法、metadata、binding、基类和候选关系。同一原生类型可有不同 Registry 描述。原生类型须符合共享身份契约；remove_cvref_t，保留 pointee const，拒绝 volatile 借用。
+Native Descriptor 独立于 Registry，包含共享 type_id、size/alignment、可空 Core storage_ops、native_type_ops、intrinsic capabilities。关联描述使用延迟 thunk 避免递归初始化；不建立全局 descriptor registry。Type Record 独立拥有名称、可空稳定 guid、属性、方法、metadata、binding、基类和候选关系。同一原生类型可有不同 Registry 描述。原生类型须符合共享身份契约；remove_cvref_t，保留 pointee const，拒绝 volatile 借用。
 
 ```cpp
 struct native_type_descriptor {
@@ -93,7 +93,7 @@ registry 不可复制移动、冻结后不可变；registry_ref 显式共享拥�
 ```cpp
 class registry_builder {
 public:
-    template<class T> type_builder<T> type(type_guid id = {});
+    template<class T> type_builder<T> type(guid id = {});
     template<class T> extension_builder<T> extend();
     result<registry_ref, build_diagnostic> freeze();
 };

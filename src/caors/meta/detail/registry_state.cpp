@@ -202,7 +202,7 @@ error validate_registry(const registry_state& state, const registry_snapshot* sn
     }
 
     if (stored->guid()) {
-      const auto guid_position = state.guids.find(stored->guid().value);
+      const auto guid_position = state.guids.find(stored->guid());
       if (guid_position == state.guids.end() || guid_position->second != stored.get()) {
         return {registration_errc::inconsistent_type};
       }
@@ -245,7 +245,7 @@ error validate_registry(const registry_state& state, const registry_snapshot* sn
   }
 
   for (const auto& [guid_value, stored] : state.guids) {
-    if (stored == nullptr || stored->guid().value != guid_value) {
+    if (stored == nullptr || stored->guid() != guid_value) {
       return {registration_errc::inconsistent_type};
     }
   }

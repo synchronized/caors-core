@@ -65,7 +65,7 @@ struct identity_key<T> {
     using declaration = core::type_identity<T, void>;
     native_identity_descriptor result{sizeof(T), alignof(T), 1, {}};
     if constexpr (requires { declaration::guid(); })
-      result.stable = declaration::guid().value.bytes();
+      result.stable = declaration::guid().bytes();
     if constexpr (requires { declaration::abi_revision; })
       result.abi = declaration::abi_revision;
     return result;

@@ -26,9 +26,9 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   CHECK(conflict == caors::meta::registration_errc::inconsistent_type);
   CHECK_FALSE(caors::meta::find<declared_identity_type>());
 
-  constexpr caors::type_guid conflicting_guid{
+  constexpr auto conflicting_guid =
       caors::guid::from_bytes({0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99, 0x88, 0x77, 0x66, 0x55,
-                               0x44, 0x33, 0x22, 0x11, 0x00})};
+                               0x44, 0x33, 0x22, 0x11, 0x00});
   const caors::error guid_conflict =
       caors::registration::type_<declared_identity_type>("caors.test.type.declared_identity")
           .guid(conflicting_guid)
@@ -122,15 +122,16 @@ TEST_CASE("meta type view - describes stable type guid", "[meta]") {
   const auto guid = caors::guid::parse("5ed39a97-7b20-4d87-86ac-e62a4a615b10");
   REQUIRE(guid.has_value());
 
-  REQUIRE(caors::registration::type_<guid_sample_type>("caors.test.guid.sample")
-              .guid(caors::type_guid{*guid})
-              .commit() == caors::error{});
+  REQUIRE(
+      caors::registration::type_<guid_sample_type>("caors.test.guid.sample").guid(*guid).commit() ==
+      caors::error{});
   const caors::meta::type type = caors::meta::find<guid_sample_type>();
+  static_assert(std::same_as<decltype(type.guid()), caors::guid>);
 
   CHECK(type.valid());
   CHECK(type.id());
-  CHECK(type.guid() == caors::type_guid{*guid});
-  CHECK(type.guid().value.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
+  CHECK(type.guid() == *guid);
+  CHECK(type.guid().string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 }
 
 enum class registered_enum_type {

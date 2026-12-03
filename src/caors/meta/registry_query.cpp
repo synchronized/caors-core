@@ -79,7 +79,7 @@ type registry::find_type(type_id id) const {
   return detail::type_access::make(this, found.record, found.layer);
 }
 
-type registry::find_type(base::type_guid guid) const {
+type registry::find_type(base::guid guid) const {
   if (!guid) {
     return {};
   }
@@ -87,7 +87,7 @@ type registry::find_type(base::type_guid guid) const {
   const auto snapshot = capture_snapshot();
   for (const auto& layer : snapshot->layers()) {
     const detail::type_record* record = detail::read_layer_state(*layer, [guid](const auto& state) {
-      const auto position = state.guids.find(guid.value);
+      const auto position = state.guids.find(guid);
       return position != state.guids.end() ? position->second : nullptr;
     });
     if (record != nullptr) {

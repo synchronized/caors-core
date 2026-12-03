@@ -3,8 +3,8 @@
 
 #pragma once
 
+#include "caors/base/guid.h"
 #include "caors/base/string.h"
-#include "caors/base/type_guid.h"
 #include "caors/core/containers.h"
 
 #include <chrono>
@@ -129,10 +129,6 @@ template <> struct type_name<std::chrono::system_clock::time_point> {
 
 template <> struct type_name<base::guid> {
   inline static constexpr std::string_view value = "caors.guid";
-};
-
-template <> struct type_name<base::type_guid> {
-  inline static constexpr std::string_view value = "caors.type_guid";
 };
 
 namespace detail {

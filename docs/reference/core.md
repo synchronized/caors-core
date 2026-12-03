@@ -11,7 +11,6 @@
 
 - `caors/base/string_name.h`：运行期字符串名。旧包含路径 `caors/core/string_name.h` 转发到同一类型。
 - `caors/base/guid.h` 提供 128 位稳定标识值类型。
-- `caors/base/type_guid.h` 提供基于 `guid` 的稳定类型标识。
 - `caors/base/sha256.h` 提供一次性和分块的内容摘要。
 - `caors/base/clock.h` 提供标准单调时钟和系统时钟的别名。
 - `caors/core/containers.h`：基于 CAORS allocator 的基础容器和容器别名。
@@ -75,23 +74,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `v4()` 从平台随机源取熵，失败时返回 `std::nullopt`。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
 
-旧 Core 头文件、`caors::core::guid` 和根命名空间别名仍可使用。宿主和传递 GUID 的动态库升级时须一起重编译。已有持久化文本和字节数组可直接读取。
-
-## type_guid
-
-`type_guid` 是专门用于类型身份的稳定 GUID 包装。它定义在 `caors/base/type_guid.h`，旧 Core 头文件可继续使用，根命名空间下保留
-`caors::type_guid` 作为常用值类型别名：
-
-```cpp
-auto parsed = caors::guid::parse("5ed39a97-7b20-4d87-86ac-e62a4a615b10");
-caors::type_guid id{*parsed};
-```
-
-需要注意：
-
-- `type_guid` 不等于 `meta::type_id`；前者用于跨进程、跨版本稳定识别，后者只用于当前进程内注册表索引。
-- `type_guid` 不应由 `string_name` 或运行期 hash 自动派生。
-- 没有长期序列化或资源引用需求的临时类型可以保持 nil。
+类型注册、资源引用和存档使用同一个 `caors::guid` 值类型。声明稳定类型身份时应显式指定 GUID，例如 `caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")`。nil 表示未指定身份。改名时可以保留原 GUID，进程内查询继续使用 `type_id`。
 
 相关测试位于 `tests/core/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
 

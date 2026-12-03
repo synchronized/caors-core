@@ -5,7 +5,6 @@
 #define CAORS_META_DETAIL_ARGUMENT_ACCESS_H_
 
 #include "caors/base/guid.h"
-#include "caors/base/type_guid.h"
 #include "caors/core/containers.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/cap/enumeration.h"
@@ -297,11 +296,6 @@ template <typename Target>
     return parsed.has_value()
                ? std::optional<argument>{argument::move(any::from(*parsed, resource))}
                : std::nullopt;
-  } else if constexpr (std::is_same_v<target_type, base::type_guid>) {
-    const std::optional<base::guid> parsed = base::guid::parse(*text);
-    return parsed.has_value() ? std::optional<argument>{argument::move(
-                                    any::from(base::type_guid{*parsed}, resource))}
-                              : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {
     const meta::type enum_type = meta::resolve<target_type>();
     const layer_call_guard guard{enum_type};

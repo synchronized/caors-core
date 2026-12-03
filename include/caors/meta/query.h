@@ -45,8 +45,8 @@ template <typename T> [[nodiscard]] type find() { return find<T>(default_context
 [[nodiscard]] CAORS_API type find(context& ctx, type_id id);
 
 /** @brief 按稳定 GUID 查找基础类型。 */
-[[nodiscard]] CAORS_API type find(type_guid guid);
-[[nodiscard]] CAORS_API type find(context& ctx, type_guid guid);
+[[nodiscard]] CAORS_API type find(caors::guid guid);
+[[nodiscard]] CAORS_API type find(context& ctx, caors::guid guid);
 
 /** @brief 按类型名查找基础类型。 */
 [[nodiscard]] CAORS_API type find(std::string_view name);

@@ -272,13 +272,13 @@ struct stored_fields_actor {
   return field;
 }
 
-constexpr caors::type_guid registry_actor_guid{caors::guid::from_bytes(
+constexpr auto registry_actor_guid = caors::guid::from_bytes(
     caors::guid::byte_array{0x49, 0xd0, 0x23, 0x6f, 0x74, 0xb5, 0x41, 0x3f, 0x99, 0x37, 0xfa, 0x9f,
-                            0xf8, 0xa6, 0x36, 0x01})};
+                            0xf8, 0xa6, 0x36, 0x01});
 
-constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
+constexpr auto view_actor_guid = caors::guid::from_bytes(
     caors::guid::byte_array{0x49, 0xd0, 0x23, 0x6f, 0x74, 0xb5, 0x41, 0x3f, 0x99, 0x37, 0xfa, 0x9f,
-                            0xf8, 0xa6, 0x36, 0x02})};
+                            0xf8, 0xa6, 0x36, 0x02});
 
 [[nodiscard]] inline caors::type_id registered_type_id(std::string_view name) {
   const auto type = caors::meta::find(name);

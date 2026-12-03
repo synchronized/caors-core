@@ -13,9 +13,9 @@ struct context_find_only_type {};
 struct context_capability_type {};
 struct context_identity_type {};
 
-inline constexpr type_guid context_identity_guid{
+inline constexpr auto context_identity_guid =
     guid::from_bytes({0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xA9, 0xBA, 0xCB, 0xDC, 0xED,
-                      0xFE, 0x0F, 0x10})};
+                      0xFE, 0x0F, 0x10});
 
 struct context_capability {
   int value = 0;
@@ -30,7 +30,7 @@ template <> struct type_identity<tests::meta_context::context_identity_type> {
     return "caors.test.meta.context.identity";
   }
 
-  [[nodiscard]] static constexpr base::type_guid guid() noexcept {
+  [[nodiscard]] static constexpr base::guid guid() noexcept {
     return tests::meta_context::context_identity_guid;
   }
 };

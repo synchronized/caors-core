@@ -234,7 +234,7 @@ TEST_CASE("冻结记录按字符和登记的枚举名称往返", "[serialization
       caors::core::record_field{"code", caors::core::value{std::string_view{"A"}}},
       caors::core::record_field{"color", caors::core::value{std::string_view{"blue"}}},
       caors::core::record_field{"state", caors::core::value{std::string_view{"enabled"}}}};
-  CHECK(*value == caors::core::value::record(type.guid().value, fields).value());
+  CHECK(*value == caors::core::value::record(type.guid(), fields).value());
   scalar_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
   CHECK(decoded.code == actor.code);
@@ -282,7 +282,7 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   });
 
   reader_actor actor{};
-  const auto input = caors::core::value::record(type.guid().value, members).value();
+  const auto input = caors::core::value::record(type.guid(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
   REQUIRE(result.succeeded());
@@ -397,7 +397,7 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
   });
 
   reader_field_policy_actor actor{};
-  const auto input = caors::core::value::record(type.guid().value, members).value();
+  const auto input = caors::core::value::record(type.guid(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input,
                                         {.ignore_unknown_fields = true});
 
@@ -431,7 +431,7 @@ TEST_CASE("冻结计划可显式跳过未知记录字段", "[serialization]") {
   });
 
   reader_unknown_field_actor actor{};
-  const auto input = caors::core::value::record(type.guid().value, members).value();
+  const auto input = caors::core::value::record(type.guid(), members).value();
   const auto host = caors::meta::make_any_ref(type, actor);
   const auto rejected = plan.restore_into(host, input);
   REQUIRE_FALSE(rejected);
@@ -495,7 +495,7 @@ TEST_CASE("serialization - variant reader reports missing required fields", "[se
   const auto plan = plans.find(type).value();
 
   reader_field_policy_actor actor{};
-  const auto input = caors::core::value::record(type.guid().value, {}).value();
+  const auto input = caors::core::value::record(type.guid(), {}).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
   REQUIRE_FALSE(result);

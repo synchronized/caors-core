@@ -25,9 +25,8 @@ TEST_CASE("serialization - deserializes list fields from arrays", "[serializatio
   });
 
   list_actor actor{};
-  const auto result =
-      plan.restore_into(caors::meta::make_any_ref(type, actor),
-                        caors::core::value::record(type.guid().value, members).value());
+  const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
+                                        caors::core::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.scores.size() == 2);
@@ -68,9 +67,8 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
   });
 
   custom_sequence_actor decoded{};
-  const auto result =
-      plan.restore_into(caors::meta::make_any_ref(type, decoded),
-                        caors::core::value::record(type.guid().value, members).value());
+  const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded),
+                                        caors::core::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.values.size() == 2);

@@ -92,7 +92,7 @@ registry。原生对象的序列化使用调用方传入的冻结 Plan 及其所
 
 - `id`
 - `name`
-- 可选 `type_guid`
+- 可选 `guid`
 - `size`
 - `alignment`
 - `parent_id`
@@ -107,7 +107,7 @@ registry。原生对象的序列化使用调用方传入的冻结 Plan 及其所
 caors::type_id id = player::static_type_id();
 ```
 
-对象类型名用于查找、调试和工具展示；稳定序列化身份应由显式 `type_guid`、上层格式和迁移策略
+对象类型名用于查找、调试和工具展示；稳定序列化身份应由显式 `guid`、上层格式和迁移策略
 处理。
 
 ### object
@@ -322,9 +322,9 @@ public:
 class player : public caors::object_base<player, actor> {
 public:
   static constexpr std::string_view object_type_name = "game.player";
-  static constexpr caors::type_guid static_type_guid{caors::guid::from_bytes(
+  static constexpr auto static_type_guid = caors::guid::from_bytes(
       caors::guid::byte_array{0x92, 0x8d, 0x35, 0x70, 0x54, 0x68, 0x46, 0x5c,
-                              0x9d, 0xc4, 0x30, 0x7f, 0xb7, 0x45, 0xf2, 0x2c})};
+                              0x9d, 0xc4, 0x30, 0x7f, 0xb7, 0x45, 0xf2, 0x2c});
 };
 ```
 

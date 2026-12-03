@@ -29,7 +29,7 @@ struct incompatible_value {
 namespace caors::core {
 template <> struct type_identity<identity_probe::shared_value> {
   static constexpr std::string_view shared_key = "probe.shared";
-  static constexpr base::type_guid guid() { return base::type_guid{base::guid::from_bytes({1})}; }
+  static constexpr base::guid guid() { return base::guid::from_bytes({1}); }
 };
 template <>
 struct type_identity<identity_probe::incompatible_value>

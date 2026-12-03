@@ -66,13 +66,10 @@ public:
   }
 
   /** @brief 设置枚举类型稳定 GUID。 */
-  enum_builder& guid(type_guid guid_value) {
+  enum_builder& guid(caors::guid guid_value) {
     pending_.set_guid(guid_value);
     return *this;
   }
-
-  /** @brief 设置枚举类型稳定 GUID。 */
-  enum_builder& guid(caors::guid guid_value) { return guid(type_guid{guid_value}); }
 
   /** @brief 挂载外部生命周期管理的运行期 capability。 */
   template <typename Capability> enum_builder& capability(const Capability* capability) {
@@ -272,7 +269,6 @@ public:
     return builder_->value(name, enum_value);
   }
 
-  enum_builder<T>& guid(type_guid guid_value) { return builder_->guid(guid_value); }
   enum_builder<T>& guid(caors::guid guid_value) { return builder_->guid(guid_value); }
 
   template <typename Capability> enum_builder<T>& capability(const Capability* capability) {

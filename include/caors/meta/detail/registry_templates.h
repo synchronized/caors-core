@@ -13,7 +13,7 @@
 namespace caors::meta {
 
 template <typename T>
-[[nodiscard]] error registry::register_type_for(string_name name, type_guid guid,
+[[nodiscard]] error registry::register_type_for(string_name name, caors::guid guid,
                                                 type_id parent_id) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
   const type_id expected_id = runtime_type_of<value_type>();

@@ -355,7 +355,7 @@ enum class property_conversion_state {
 struct property_conversion_extended_actor {
   caors::base::string_name label{};
   caors::guid guid{};
-  caors::type_guid type{};
+  caors::guid type{};
   property_conversion_state state = property_conversion_state::idle;
 };
 
@@ -503,7 +503,7 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   CHECK(object.get_type().find_property("type").try_set_value(
       object, caors::meta::value{caors::core::string{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"}},
       options));
-  CHECK(instance.type.value.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
+  CHECK(instance.type.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
   CHECK(object.get_type().find_property("state").try_set_value(
       object, caors::meta::value{caors::core::string{"on"}}, options));

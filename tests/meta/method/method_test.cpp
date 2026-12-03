@@ -857,7 +857,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
           .invoke_result_of(caors::meta::make_any_ref(instance),
                             std::array{caors::arg(type_guid_text)}, options);
   REQUIRE(type_guid_result.has_value());
-  CHECK(instance.type.value.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
+  CHECK(instance.type.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
   const caors::core::string state_text{"on"};
   const caors::meta::invoke_result state_result =

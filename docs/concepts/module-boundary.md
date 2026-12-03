@@ -37,7 +37,7 @@ CAORS 的 C++ meta 注册与查询接口当前应视为 native C++ plugin API：
 下面区分数据的逻辑身份与其传输表示。独立 C ABI、持久化文件和远程协议应使用显式布局结构、
 GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据，就直接传递 C++ DOM 或 STL 对象：
 
-- `type_guid`：用于存档、资源和跨版本协议；
+- `guid`：用于存档、资源和跨版本协议；
 - 注册类型名：用于诊断、配置和人工可读查询；
 - `type_id`：只允许在同一进程、同一 runtime 的短期查询中使用；
 - schema、JSON、variant/serialization DOM 的序列化表示；DOM C++ 对象本身仍受 native ABI 和生命周期约束；
@@ -86,7 +86,7 @@ host 复制字符串和 descriptor 数据。
 - 可能由插件注册的 factory、constructor、codec 或用户自定义 concept table。
 
 因此 `meta::type` 可以在同一 runtime、同一进程、插件 layer 活着时短期传递；不能当作跨 DLL 稳定
-ABI 数据包。需要跨边界持久表达类型时，传 `type_guid`、注册名或短期 `type_id`，使用时重新查询。
+ABI 数据包。需要跨边界持久表达类型时，传 `guid`、注册名或短期 `type_id`，使用时重新查询。
 插件注册必须写入宿主为当前插件创建的 draft layer，不允许使用默认 context 向
 primary 或其他外部 registry 注册；`pinned_process` 也不例外。
 
@@ -125,6 +125,6 @@ capability / capability data；只读标签和工具提示使用 metadata；需�
 
 - 普通业务查询使用 `meta::resolve<T>()`、`meta::find<T>()` 和 `meta::type::get_capability<C>()`。
 - 插件 ABI 使用 GUID、name、schema 和 C ABI descriptor，不直接暴露 `meta::type`、`any` 或 raw ops。
-- view/facade 只在当前调用链内使用，跨帧或跨线程缓存时优先缓存 `type_id` / `type_guid` 后重新查询。
+- view/facade 只在当前调用链内使用，跨帧或跨线程缓存时优先缓存 `type_id` / `guid` 后重新查询。
 - 需要跨模块共享 C++ 类型时，把类型、traits、adapter、GUID 和注册代码放在公共头或明确的注册模块中。
 - 同一进程中不要混用静态链接 CAORS 和动态链接 CAORS 的模块。

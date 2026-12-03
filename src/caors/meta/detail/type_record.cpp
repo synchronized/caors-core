@@ -35,7 +35,7 @@ struct type_details {
   vector<capability_data> capabilities{};
 };
 
-type_record::type_record(type_id id, string_name name, type_guid guid, type_id parent_id,
+type_record::type_record(type_id id, string_name name, caors::guid guid, type_id parent_id,
                          memory::memory_resource* resource)
     : id_(id), name_(name), guid_(guid), registered_(true),
       resource_(resource != nullptr ? resource : &memory::process_resource()),
@@ -43,7 +43,7 @@ type_record::type_record(type_id id, string_name name, type_guid guid, type_id p
   details_->parent_id = parent_id;
 }
 
-type_record::type_record(type_id id, string_name name, type_guid guid, value_storage_ops value,
+type_record::type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
                          type_semantics semantics, const wrapper_storage* wrapper,
                          const capability_entry* static_capabilities,
                          std::size_t static_capability_count, bool registered) noexcept
