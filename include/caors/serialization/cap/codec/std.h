@@ -54,6 +54,7 @@ template <typename T>
            std::same_as<T, base::system_clock::time_point>)
 struct standard_codec<T> {
   static constexpr bool nullable = false;
+  static codec::reference_fields references() { return {}; }
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 1>{core::value_kind::int64}).value();
   }
@@ -75,6 +76,7 @@ struct standard_codec<T> {
 /** @brief 以通用分隔符和 UTF-8 文本保存路径，输入无效时保留原路径。 */
 template <> struct CAORS_API standard_codec<std::filesystem::path> {
   static constexpr bool nullable = false;
+  static codec::reference_fields references() { return {}; }
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 1>{core::value_kind::string}).value();
   }

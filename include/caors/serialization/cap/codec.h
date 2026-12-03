@@ -70,6 +70,12 @@ struct codec_ops {
   error (*restore_fields)(reader_node, void*, codec_read_context&){};
 };
 
+/** @brief Codec 记录中可能包含引用的逻辑字段及其子计划类型。 */
+struct codec_reference_field {
+  base::string name;
+  type_id child;
+};
+
 /** @brief 绑定的原生类型与逻辑空值约定。 */
 struct codec_data {
   type_id owner{};
@@ -78,6 +84,8 @@ struct codec_data {
   std::optional<data_schema> schema{};
   using related_type = meta::type (*)(const meta::type&) noexcept;
   base::vector<related_type> dependencies{};
+  /** @brief 未声明时扫描返回 unsupported，空集合显式声明无引用。 */
+  std::optional<base::vector<codec_reference_field>> references{};
 };
 
 namespace detail {
@@ -90,6 +98,11 @@ class codec_facade;
 template <meta::cap::access A> class codec_view;
 /** @brief 由 Serialization 定义、通过 Meta Registry 安装的逻辑读写协议。 */
 struct codec {
+  using reference_fields = base::vector<codec_reference_field>;
+  /** @brief 按存档字段名委托扫描，Child 须列在 of 的子类型中。 */
+  template <typename Child> static codec_reference_field field(std::string_view name) {
+    return {base::string{name}, runtime_type_of<Child>()};
+  }
   using ops_type = codec_ops;
   using data_type = codec_data;
   using facade_type = codec_facade;
@@ -223,6 +236,8 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
     codec.data.owner = runtime_type_of<T>();
     if constexpr (requires { Codec::nullable; })
       codec.data.nullable = Codec::nullable;
+    if constexpr (requires { Codec::references(); })
+      codec.data.references = Codec::references();
     if constexpr (requires {
                     { Codec::schema() } -> std::same_as<serialization::data_schema>;
                   })

@@ -52,6 +52,7 @@ struct plan_owned_candidate {
 struct plan_node {
   cap::codec_facade codec{};
   base::vector<std::size_t> codec_children;
+  std::optional<base::map<base::string, std::size_t, std::less<>>> codec_reference_fields;
   plan_operation codec_field_operations{};
   const meta::cap::owned_object_ops* owner = nullptr;
   base::vector<plan_owned_candidate> candidates;

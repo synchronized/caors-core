@@ -111,7 +111,20 @@ auto mapped = step->migrate_path(override_path);
 
 例如，一个记录保存自己的 GUID 字段 `id`，还有一组登记了 `meta::cap::identity_reference` 的 `links`。若 `links` 依次为 B、B、nil，扫描返回两条 B，路径分别为 `["links", "0"]` 和 `["links", "1"]`。每条结果包含目标 GUID、引用域、声明的目标类型 ID 和拥有的路径。普通 GUID 和 nil 引用跳过，未加载目标的非空 GUID 仍会报告。[引用图用例](../../tests/serialization/value/reference_graph_test.cpp)
 
-路径中的序列和映射下标对应本次输入的位置，映射条目通过 `key` 或 `value` 区分两侧。可空值和显式表示类型使用内部值的位置。封闭分支使用分支编号，独占多态对象使用 `$value` 进入载荷。读取受执行预算约束，失败时返回 `plan_error`。当前遇到自定义 Codec 时返回 `unsupported`，其数据契约即使包含 GUID，也无法单独说明引用语义。
+路径中的序列和映射下标对应本次输入的位置，映射条目通过 `key` 或 `value` 区分两侧。可空值和显式表示类型使用内部值的位置。封闭分支使用分支编号，独占多态对象使用 `$value` 进入载荷。读取受执行预算约束，失败时返回 `plan_error`。
+
+自定义 Codec 用静态函数 `references()` 声明哪些存档字段可能含对象引用。例如，物品的 `id` 和 `target` 都编码为 GUID，只有 `target` 引用另一个对象。在物品 Codec 中声明：
+
+~~~cpp
+using codec = caors::serialization::cap::codec;
+static codec::reference_fields references() {
+  return {codec::field<link>("target")};
+}
+~~~
+
+登记 `codec::of<item, item_codec, link>()` 后，扫描在字段实际出现时交给 `link` 的冻结计划。字段是否必填由 Schema 决定。计划构建会检查子类型是否已声明、字段是否重名，以及显式记录契约中是否存在该字段。[Codec 字段扫描用例](../../tests/serialization/value/reference_graph_test.cpp)
+
+返回空列表 `return {};` 表示整个载荷无对象引用，扫描仍检查输入契约和预算。标准路径、时长和系统时间点 Codec 都使用这项声明。省略 `references()` 的 Codec 在被扫描时返回 `unsupported`，调用方可据此识别依赖清单无法生成的存档。
 
 ## Plan 中的自定义 Codec
 

@@ -92,6 +92,10 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   auto path_plan = plans.find(path_type).value();
   path name{u8"地图/角色"};
   auto host = meta::make_any_ref(path_type, name);
+  auto path_scan = path_plan.scan_references(path_plan.capture(host.as_const()).value());
+  REQUIRE(path_scan);
+  CHECK(path_scan->empty());
+  CHECK_FALSE(path_plan.scan_references(core::value{false}));
   CHECK(json::encode(path_plan, host.as_const()).value() == R"("地图/角色")");
   auto wire = messagepack::encode(path_plan, host.as_const()).value();
   name.clear();

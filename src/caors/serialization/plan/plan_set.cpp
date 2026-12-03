@@ -29,6 +29,38 @@ unexpected<plan_error> at_field(plan_error reason, std::string_view name) {
   return unexpected{std::move(reason)};
 }
 
+result<void, plan_error> freeze_codec_references(const cap::codec_data& codec,
+                                                 const detail::plan_set_data& plans,
+                                                 detail::plan_node& node) {
+  if (!codec.references)
+    return {};
+  auto& fields = node.codec_reference_fields.emplace();
+  if (codec.references->empty())
+    return {};
+  const schema_record* record = nullptr;
+  if (codec.schema) {
+    const auto nodes = codec.schema->nodes();
+    const auto* shape = &nodes[codec.schema->root()];
+    if (const auto* optional = std::get_if<schema_optional>(shape))
+      shape = &nodes[optional->element];
+    record = std::get_if<schema_record>(shape);
+    if (!record && !std::holds_alternative<schema_opaque>(*shape))
+      return failure(errc::invalid_type);
+  }
+  for (const auto& field : *codec.references) {
+    if (field.name.empty() || !detail::is_valid_utf8(field.name) ||
+        (record && std::ranges::find(record->fields, field.name, &schema_field::name) ==
+                       record->fields.end()))
+      return at_field(plan_error{errc::invalid_field}, field.name);
+    const auto child = detail::codec_child(plans, node, field.child);
+    if (!child)
+      return at_field(plan_error{errc::unsupported}, field.name);
+    if (!fields.emplace(field.name, *child).second)
+      return at_field(plan_error{errc::duplicate_field}, field.name);
+  }
+  return {};
+}
+
 template <typename T, auto Convert>
 result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
                                             const meta::any_ref& input,
@@ -237,6 +269,9 @@ public:
           return child;
         plans_.nodes[index].codec_children.push_back(*child);
       }
+      auto references = freeze_codec_references(codec->data, plans_, plans_.nodes[index]);
+      if (!references)
+        return unexpected{std::move(references).error()};
       plans_.nodes[index].codec = type.capability<cap::codec>();
       plans_.nodes[index].nullability = codec->data.nullable ? detail::plan_nullability::may_be_null
                                                              : detail::plan_nullability::never_null;

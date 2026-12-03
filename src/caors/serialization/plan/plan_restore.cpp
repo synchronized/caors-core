@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../detail/utf8.h"
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
@@ -365,13 +366,40 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return checked;
   };
   if (node.codec) {
-    if (scan)
+    const auto& fields = node.codec_reference_fields;
+    if (scan && !fields)
       return failure(errc::unsupported);
     if (!node.codec.nullable() && input.kind() == core::value_kind::null)
       return failure(errc::invalid_type);
-    auto checked = detail::check_codec_input(input, options, depth, remaining);
-    if (!checked || !node.codec.schema())
-      return checked;
+    if (scan && !fields->empty() && input.kind() != core::value_kind::null) {
+      if (input.kind() != core::value_kind::record)
+        return failure(errc::invalid_type);
+      --remaining;
+      const auto count = *input.size();
+      if (count > options.max_container_items || count > remaining)
+        return failure(std::make_error_code(std::errc::value_too_large));
+      // 每个字段只走一种遍历，未委托的载荷也计入同一次扫描的预算。
+      for (std::size_t i = 0; i < count; ++i) {
+        const auto name = *input.field_name(i);
+        if (name.size() > options.max_string_bytes)
+          return failure(std::make_error_code(std::errc::value_too_large));
+        if (!detail::is_valid_utf8(name))
+          return failure(errc::invalid_argument);
+        const auto field = fields->find(name);
+        const auto value = *input.at(i);
+        auto checked = field == fields->end()
+                           ? detail::check_codec_input(value, options, depth + 1, remaining)
+                           : child(field->second, value, false, name);
+        if (!checked)
+          return at_field(std::move(checked).error(), name);
+      }
+    } else {
+      auto checked = detail::check_codec_input(input, options, depth, remaining);
+      if (!checked)
+        return checked;
+    }
+    if (!node.codec.schema())
+      return {};
     auto value = input.materialize();
     if (!value)
       return failure(value.error());
