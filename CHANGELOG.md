@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除 `serialization/config_validation.h`、`validate_config`、`apply_config_defaults` 及其诊断结果类型。原调用方可通过属性元数据读取约束和默认值，在业务层执行检查或初始化。[配置的业务约束](docs/reference/serialization.md#配置的业务约束)
+
 - 兼容字段 Reader 的多态接口改为直接接收 `polymorphic_options`。移除 `serialization::context` 和 `serialization/external_ref.h`。外部引用由宿主按持久化的 GUID 解析，Plan 通过执行选项接收内存资源。自定义字段 Reader 需要更新覆盖函数并重新编译。[序列化参考](docs/reference/serialization.md#api-速查)
 
 - 移除旧静态 Codec 的 `codec_traits<T>`、`codec_of<T>()`、`find_codec(type)`、字段回调表和视图。自定义 Codec 通过 `serialization::cap::codec::of<T, Codec>()` 登记，版本相关的行为随注册代冻结。旧上下文中的 Codec 版本、借用存储和解码前置条件一并移除。使用旧接口的宿主与插件需要迁移并重新编译。[自定义 Codec](docs/reference/serialization.md#plan-中的自定义-codec)

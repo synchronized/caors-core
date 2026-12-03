@@ -15,7 +15,7 @@ CAORS 当前处于 alpha 阶段，允许为模块边界、命名、所有权和�
 | memory | resource、allocator、默认资源、基础策略和调试资源 | [memory](memory.md) |
 | meta | registration、type、property/method、instance、value/any/any_ref/variant、capability facade | [meta](meta.md)、[属性与方法](meta-properties-and-methods.md)、[值](meta-values.md) |
 | objects | 对象身份、指针、handle、引用计数和宿主所有权 | [object](objects.md) |
-| serialization | context、序列化入口、reader/writer、JSON/MessagePack、配置校验和 resolver | [serialization](serialization.md) |
+| serialization | 冻结 Plan 的原生读写入口、reader/writer、JSON/MessagePack | [serialization](serialization.md) |
 | events | 同步 signal/dispatcher、连接与委托 | [events](events.md) |
 | tasks | task、轻量 executor、外部 executor 适配、execution_context、inline_executor()、thread_pool、request；协程适配显式包含 | [tasks](tasks.md) |
 | math | 基础数学值类型、变换、几何与相机 helper | [math](math.md) |

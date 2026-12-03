@@ -11,7 +11,7 @@
 #include "serialization_test_support.h"
 
 #include "caors/memory/tracking.h"
-#include "caors/serialization/config_validation.h"
+#include "caors/meta/property_constraints.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -24,30 +24,11 @@ using namespace caors::tests::serialization;
 
 namespace {
 
-struct schema_config_actor {
-  caors::string format{};
-  int priority = 0;
-};
-
 struct schema_partial_actor {
   caors::string format{};
   int priority = 5;
   bool enabled = true;
 };
-
-void require_schema_config_actor_metadata() {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<schema_config_actor>(
-          "caors.test.serialization.schema_config_actor")
-          .meta()
-          .property("format", &schema_config_actor::format, caors::meta::registration::non_empty(),
-                    caors::meta::registration::one_of({"json", "binary"}),
-                    caors::meta::registration::default_value("json"))
-          .property("priority", &schema_config_actor::priority,
-                    caors::meta::registration::range(1, 10),
-                    caors::meta::registration::default_value(5))
-          .commit()));
-}
 
 } // namespace
 
@@ -215,27 +196,6 @@ TEST_CASE("serialization - json parser decodes unicode escapes as utf8", "[seria
       caors::serialization::parse_json(R"({"text":"\ud83d"})");
   REQUIRE(invalid.failed());
   CHECK(invalid.error() == caors::serialization::errc::invalid_argument);
-}
-
-TEST_CASE("serialization - config validation uses builtin property schema", "[serialization]") {
-  require_schema_config_actor_metadata();
-
-  schema_config_actor config{};
-  REQUIRE(caors::serialization::apply_config_defaults(config).succeeded());
-  CHECK(config.format == "json");
-  CHECK(config.priority == 5);
-
-  caors::serialization::config_validation_result valid =
-      caors::serialization::validate_config(config);
-  REQUIRE(valid.succeeded());
-  CHECK(valid.diagnostics.empty());
-
-  config.format = "xml";
-  config.priority = 42;
-  caors::serialization::config_validation_result invalid =
-      caors::serialization::validate_config(config);
-  REQUIRE(invalid.failed());
-  CHECK(invalid.diagnostics.size() == 2U);
 }
 
 // 原测试文件：serialization_read_roundtrips_char_and_enum_fields_test.cpp
@@ -484,7 +444,8 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   caors::meta::registry_builder types;
   REQUIRE_FALSE(
       types.type<schema_partial_actor>(caors::guid::literal("94c43df1-ee5d-4766-9526-886db1fcd95f"))
-          .property<&schema_partial_actor::format>("format")
+          .property<&schema_partial_actor::format>(
+              "format", caors::meta::registration::one_of({"json", "binary"}))
           .property<&schema_partial_actor::priority>(
               "priority", caors::meta::property_default{caors::core::value{5}})
           .property<&schema_partial_actor::enabled>("enabled")
@@ -496,8 +457,9 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   auto frozen = plans.build().value();
   auto plan = frozen.find(registry.resolve<schema_partial_actor>()).value();
   schema_partial_actor actor{"initial", 42, false};
-  REQUIRE(ser::read_json_from(plan, actor, R"({"format":"json"})"));
-  CHECK(actor.format == "json");
+  // xml 是合法字符串；允许的业务格式由调用方检查。
+  REQUIRE(ser::read_json_from(plan, actor, R"({"format":"xml"})"));
+  CHECK(actor.format == "xml");
   CHECK(actor.priority == 42);
   CHECK_FALSE(actor.enabled);
 

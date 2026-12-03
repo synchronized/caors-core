@@ -7,7 +7,6 @@
 #include "caors/math.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/serialization/cap/codec/std.h"
-#include "caors/serialization/config_validation.h"
 #include "caors/serialization/dom_reader.h"
 #include "caors/serialization/json_options.h"
 #include "caors/serialization/json_reader.h"

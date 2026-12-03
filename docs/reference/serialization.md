@@ -434,49 +434,11 @@ MessagePack 规定的大端字节序处理。
 
 冻结 Plan 的扩展协议是 `serialization::cap::codec`。[自定义 Codec](#plan-中的自定义-codec) 说明登记、契约和三个读写方向。
 
-### 配置校验 schema
+### 配置的业务约束
 
-`serialization/config_validation.h` 提供独立的对象校验工具，从旧 `meta::context` 查找属性约束。需要这些约束的调用方可在加载配置后显式调用 `validate_config(config)`。冻结 Plan 的恢复和离线 `data_schema::validate` 均不会自动执行这些业务规则。
+`data_schema::validate` 检查逻辑值是否符合字段、类型和容器结构。配置加载后，业务代码可用 `property.metadata().find<T>()` 读取允许值或数值范围并决定是否接受。局部恢复时，输入中缺少的可选字段保留目标对象的原值。需要初始值的调用方可以在构造配置对象时设置，也可以显式读取 `meta::property_default`。[属性约束](meta.md#属性约束)
 
-```cpp
-struct texture_config {
-  std::string format;
-  int priority = 1;
-};
-
-caors::registration::type_<texture_config>("game.texture_config")
-    .meta()
-    .property("format", &texture_config::format,
-              caors::meta::registration::required(),
-              caors::meta::registration::non_empty(),
-              caors::meta::registration::one_of({"json", "binary"}),
-              caors::meta::registration::default_value("json"))
-    .property("priority", &texture_config::priority,
-              caors::meta::registration::range(1, 100),
-              caors::meta::registration::default_value(1))
-    .serialization()
-    .commit();
-
-texture_config config;
-caors::serialization::apply_config_defaults(config);
-// plan 由该配置类型的冻结注册代构建，options_value 符合其记录契约。
-auto loaded = plan.restore_into(caors::meta::make_any_ref(plan.root_type(), config), options_value);
-if (!loaded) return loaded.error().cause;
-caors::serialization::config_validation_result result =
-    caors::serialization::validate_config(config);
-```
-
-当前内置约定键包括：
-
-- `required`：字段必须有有效值。对 typed C++ 对象来说，标量字段天然存在；字符串、`string_name`
-  等空值会被视为缺少有效值。
-- `non_empty`：字符串、`string_view`、`string_name` 等文本字段不能为空。
-- `range_min` / `range_max`：数值字段范围。
-- `one_of`：字符串字段允许值数组。
-- `default_value`：通过 `apply_config_defaults(config)` 显式写回默认值。
-
-校验结果会一次收集多条 `config_validation_diagnostic`。校验器从属性的类型化 metadata 中读取约束，见[属性约束](meta.md#属性约束)。
-跨字段关系、条件约束和更完整 schema 策略仍放在后续路线图中。
+### 容器和分支的存档表示
 
 ```cpp
 namespace caors::meta::cap {

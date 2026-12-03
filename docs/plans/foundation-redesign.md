@@ -75,7 +75,7 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 
 冻结 Plan 通过同一套 `writer` 事件采集和写出，JSON、MessagePack 与不可变值提供 `reader_node`。普通配置直接写到可复用缓冲，格式输入先建立索引再预检，节点支持重复和乱序访问。原生对象构造由冻结的构造绑定或业务 Codec 执行。[统一执行协议](foundation/serialization.md) · [实现与用例](../../tests/serialization/value/plan_io_test.cpp)
 
-旧静态 Codec 查询和字段回调表已移除。版本相关的 Codec 由调用方选择对应注册代的 Plan。插件分离、快照所有权和版本选择的迁移用例待本批集中验证。配置校验的 `validate_config` 与 `apply_config_defaults` 列为退役候选，属性约束元数据保留。
+旧静态 Codec 查询和字段回调表已移除。版本相关的 Codec 由调用方选择对应注册代的 Plan。插件分离、快照所有权和版本选择的迁移用例待本批集中验证。旧配置校验与默认值写回接口已移除。业务约束继续通过反射属性元数据查询。
 
 ## 批次与依赖
 
