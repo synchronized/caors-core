@@ -12,7 +12,8 @@
 #include "caors/meta/detail/constructor_access.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/logical_io.h"
+#include "caors/serialization/reader.h"
+#include "caors/serialization/writer.h"
 
 namespace caors::serialization::cap {
 

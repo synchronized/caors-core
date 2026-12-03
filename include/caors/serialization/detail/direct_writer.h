@@ -5,9 +5,11 @@
 
 #include "caors/core/containers.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/logical_io.h"
+#include "caors/serialization/writer.h"
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace caors::serialization::detail {
 

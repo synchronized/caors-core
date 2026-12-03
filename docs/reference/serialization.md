@@ -285,13 +285,13 @@ auto status = types.type<ticket>(ticket_id)
 序列化模块按职责拆分公共头文件：
 
 - `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。写出对象从 `writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
-- `caors/serialization/plan_set.h` 提供记录与字段元数据、冻结计划和执行选项。
-- `caors/serialization/types.h`：逻辑值解析结果类型。
+- `caors/serialization/plan_set.h` 提供记录与字段元数据及冻结计划。
+- `caors/serialization/types.h` 提供共用的执行选项、计划错误和逻辑值解析结果类型。
 - `caors/serialization/schema_query.h`：序列化 schema 查询入口。
-- `caors/serialization/writer.h` 提供逻辑 Writer 接口，`caors/serialization/json_writer.h` 提供普通 JSON 写出后端。
-- `caors/serialization/reader.h`：`serialization::reader`。
+- `caors/serialization/writer.h` 提供事件接口 `writer` 和收集单个不可变值的 `value_writer`。普通 JSON 写出后端见 `caors/serialization/json_writer.h`。
+- `caors/serialization/reader.h` 提供 `reader`、借用的 `reader_node`、从不可变值读取的 `value_reader`，以及多态封装读取函数。
 - `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
-- `caors/serialization/logical_io.h`：逻辑节点、读写事件和借用不可变值的 Reader。
+- `caors/serialization/logical_io.h` 聚合上述两个方向的接口。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
 - `caors/serialization/operations.h` 提供 普通 JSON 解析入口。
 - `caors/serialization/plan_io.h` 提供冻结计划的 JSON 与 MessagePack 原生读写入口。

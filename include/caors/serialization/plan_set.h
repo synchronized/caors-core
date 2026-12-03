@@ -9,6 +9,8 @@
 #include "caors/meta/value/value_ref.h"
 #include "caors/serialization/cap/codec.h"
 #include "caors/serialization/data_schema.h"
+#include "caors/serialization/reader.h"
+#include "caors/serialization/writer.h"
 
 namespace caors::meta::cap {
 struct associative;
@@ -98,14 +100,6 @@ struct factory_binding {
   factory_binding(std::initializer_list<base::string> names) : fields(names) {}
 };
 
-/** @brief 计划构建或采集失败的位置。路径从根到出错位置，字段名或十进制元素下标均由错误拥有。 */
-struct plan_error {
-  error cause;
-  base::vector<base::string> path{};
-  /** @brief 策略冲突或指定协议不可用时，列出相关策略名。 */
-  base::vector<base::string> candidates{};
-};
-
 namespace detail {
 struct plan_set_data;
 struct format_plan;
@@ -116,35 +110,6 @@ enum class plan_operation : unsigned { capture = 1, construct = 2, restore_into 
 constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept {
   return static_cast<plan_operation>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
-
-/** @brief 原生执行选项。根深度为 1；指定的资源须活过依赖它的临时对象或结果。 */
-struct execution_options {
-  std::size_t max_depth = 64;
-  std::size_t max_nodes = 1024U * 1024U;
-  std::size_t max_container_items = 1024U * 1024U;
-  std::size_t max_string_bytes = 64U * 1024U * 1024U;
-  bool ignore_unknown_fields = false;
-  bool allow_intern = false;
-  memory_resource* scratch_resource = nullptr;
-  memory_resource* result_resource = nullptr;
-  /** @brief 单个逻辑二进制值的最大字节数。 */
-  std::size_t max_binary_bytes = 64U * 1024U * 1024U;
-  /** @brief 单份普通配置输入或输出的最大字节数。 */
-  std::size_t max_bytes = 64U * 1024U * 1024U;
-};
-
-/** @brief 接受一个根的逻辑事件，严格验证顺序、数量和预算。finish 成功后结果独立拥有数据。 */
-class CAORS_API value_writer final {
-public:
-  explicit value_writer(execution_options options = {});
-  ~value_writer();
-  [[nodiscard]] writer& events() noexcept;
-  [[nodiscard]] result<core::value, plan_error> finish();
-
-private:
-  struct implementation;
-  std::unique_ptr<implementation> data_;
-};
 
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
 class plan final {
