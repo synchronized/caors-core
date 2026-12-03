@@ -109,14 +109,17 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(type.property_count() == 1);
   CHECK(type.method_count() == 1);
   const caors::string_name category_key{"category"};
-  REQUIRE(type.find_metadata(category_key) != nullptr);
+  CHECK_FALSE(caors::meta::type{}.metadata().find(category_key));
+  const auto* category = type.metadata().find(category_key);
+  REQUIRE(category);
   const auto* type_names = type.metadata().find<caors::meta::metadata_map>();
   REQUIRE(type_names);
-  CHECK(caors::meta::find_metadata(*type_names, category_key) == type.find_metadata(category_key));
-  CHECK(*type.find_metadata(category_key)->as_string() == "gameplay");
+  REQUIRE(type_names->contains(category_key));
+  CHECK(&type_names->at(category_key) == category);
+  CHECK(*category->as_string() == "gameplay");
   const caors::string_name display_name_key{"display_name"};
-  REQUIRE(type.find_metadata(display_name_key) != nullptr);
-  CHECK(*type.find_metadata(display_name_key)->as_string() == "Actor");
+  REQUIRE(type.metadata().find(display_name_key) != nullptr);
+  CHECK(*type.metadata().find(display_name_key)->as_string() == "Actor");
 
   const caors::meta::property health = type.find_property("health");
   REQUIRE(health);
@@ -124,12 +127,13 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(health.get_owner_type().id() == type.id());
   CHECK(health.get_type().id() == caors::meta::id_of<int>());
   const caors::string_name display_key{"display"};
-  REQUIRE(health.find_metadata(display_key) != nullptr);
+  CHECK_FALSE(health.metadata().find(category_key));
+  REQUIRE(health.metadata().find(display_key) != nullptr);
   const auto* health_names = health.metadata().find<caors::meta::metadata_map>();
   REQUIRE(health_names);
-  CHECK(caors::meta::find_metadata(*health_names, display_key) ==
-        health.find_metadata(display_key));
-  CHECK(*health.find_metadata(display_key)->as_string() == "Health");
+  REQUIRE(health_names->contains(display_key));
+  CHECK(&health_names->at(display_key) == health.metadata().find(display_key));
+  CHECK(*health.metadata().find(display_key)->as_string() == "Health");
 
   reflected_meta_actor actor{};
   CHECK(health.try_set(caors::meta::make_any_ref(actor), 20));
@@ -139,12 +143,12 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   REQUIRE(add_health);
   CHECK(add_health.parameter_count() == 1);
   const caors::string_name scriptable_key{"scriptable"};
-  REQUIRE(add_health.find_metadata(scriptable_key) != nullptr);
+  REQUIRE(add_health.metadata().find(scriptable_key) != nullptr);
   const auto* add_health_names = add_health.metadata().find<caors::meta::metadata_map>();
   REQUIRE(add_health_names);
-  CHECK(caors::meta::find_metadata(*add_health_names, scriptable_key) ==
-        add_health.find_metadata(scriptable_key));
-  CHECK(*add_health.find_metadata(scriptable_key)->get_if<bool>());
+  REQUIRE(add_health_names->contains(scriptable_key));
+  CHECK(&add_health_names->at(scriptable_key) == add_health.metadata().find(scriptable_key));
+  CHECK(*add_health.metadata().find(scriptable_key)->get_if<bool>());
 
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(delta)};
@@ -185,9 +189,8 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
   CHECK(hidden.name == "hidden");
   REQUIRE(hidden.metadata().find<editor_hidden>());
   CHECK_FALSE(idle->metadata().find<editor_hidden>());
-  const auto* named = hidden.metadata().find<caors::meta::metadata_map>();
-  REQUIRE(named);
-  const auto* flag = caors::meta::find_metadata(*named, caors::string_name{"editor_hidden"});
+  CHECK_FALSE(idle->metadata().find(caors::string_name{"editor_hidden"}));
+  const auto* flag = hidden.metadata().find(caors::string_name{"editor_hidden"});
   REQUIRE(flag);
   CHECK(*flag->get_if<bool>());
 }

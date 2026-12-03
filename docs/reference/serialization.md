@@ -647,7 +647,7 @@ caors::registration::type_<actor>("game.actor")
 如果 `serialization::type_schema::fields` 为空，`commit()` 会按当前类型已注册属性生成默认字段；
 `has_explicit_fields == false` 用于保留默认字段读取语义。
 
-运行期读取 schema 时优先使用不复制数据的类型能力视图：
+运行期可以通过只读视图遍历已登记的字段：
 
 ```cpp
 caors::meta::type type = caors::meta::find<actor>();
@@ -661,7 +661,7 @@ if (schema) {
 }
 ```
 
-`type.metadata().find<serialization::type_schema>()` 借用原始描述，要求所属注册层存活。旧 `get_capability<schema_capability>()` 转发到同一份描述。
+`type.metadata().find<serialization::type_schema>()` 借用原始描述，要求所属注册层存活。需要在注册层分离后检查有效性时使用 `find_schema(type)` 返回的视图。
 
 ### serialization::field_options / field_schema
 
@@ -1283,7 +1283,7 @@ if (root) {
 
 ### 高级用法：序列化 schema 注册
 
-序列化 schema 作为 extension 挂在对应 `meta::type` 上。业务类型通过统一 registration builder
+序列化字段描述作为类型化元数据挂在对应 `meta::type` 上。业务类型通过统一 registration builder
 挂载序列化 schema：
 
 ```cpp
@@ -1305,8 +1305,7 @@ caors::meta::type type = caors::meta::find<actor>();
 caors::serialization::schema_view schema = caors::serialization::find_schema(type);
 ```
 
-热点路径查询序列化 schema 时使用 `serialization::find_schema()` 或
-`type.get_capability<serialization::schema_capability>()`，这两个入口都不会复制 schema。重复注册同一个
+`serialization::find_schema(type)` 返回借用同一份字段描述的视图。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式 `.field()` 必须能在提交时解析到
 对应属性；未显式填写字段时会按当前属性列表生成默认 schema。序列化字段元数据推荐在启动期或
 模块加载期完成；`meta::init_registry()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
@@ -1367,7 +1366,6 @@ caors::string text = *result;
 - `serialization::find_codec(meta::type)`：按 meta 类型查询静态 codec capability。
 - `serialization::codec_capability`：类型级 codec 查询 facade，通过 `bind(any_ref)` 创建实例 view。
 - `serialization::codec_view`：绑定实际运行期值，负责 codec 的 write、read 和 make_value。
-- `serialization::schema_capability`：旧类型级 Schema 查询的兼容名称。
 - `serialization::schema_view`：序列化 schema 的只读查询视图。
 - `serialization::find_schema()` / `serialization::contains()`：基于 `meta::type` 查询是否挂载了序列化 schema。
 - `serialization::size(meta::context&)`：统计指定类型上下文中已注册序列化 schema 的数量；无参数版本使用默认类型上下文。

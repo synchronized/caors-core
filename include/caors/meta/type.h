@@ -133,7 +133,6 @@ public:
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
   [[nodiscard]] std::span<const native_construction> constructions() const noexcept;
-  [[nodiscard]] const metadata_value* find_metadata(metadata_key key) const noexcept;
   [[nodiscard]] type get_value_type() const noexcept;
   [[nodiscard]] type get_key_type() const noexcept;
   [[nodiscard]] std::size_t property_count() const noexcept;

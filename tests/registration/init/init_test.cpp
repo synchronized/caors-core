@@ -45,8 +45,9 @@ TEST_CASE("registration - meta registry init runs registrations without becoming
               .commit() == caors::error{});
   const caors::meta::type late_type = caors::meta::find<late_actor>();
   REQUIRE(late_type.registered());
-  REQUIRE(late_type.find_metadata(caors::string_name{"enabled"}) != nullptr);
-  CHECK(*late_type.find_metadata(caors::string_name{"enabled"})->get_if<bool>());
+  const auto* enabled = late_type.metadata().find(caors::string_name{"enabled"});
+  REQUIRE(enabled);
+  CHECK(*enabled->get_if<bool>());
 
   CHECK(caors::meta::find<late_actor>().id() == late_type.id());
   CHECK(caors::meta::find<init_actor>().id() == type.id());

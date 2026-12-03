@@ -104,10 +104,6 @@ const metadata_set& method::metadata() const noexcept {
   return record ? record->metadata() : detail::empty_metadata_set();
 }
 
-const meta::metadata_value* method::find_metadata(meta::metadata_key key) const noexcept {
-  return meta::find_metadata(metadata(), key);
-}
-
 bool method::matches_arguments(std::span<const argument> arguments,
                                argument_match_options options) const noexcept {
   const detail::method_record* method = info();

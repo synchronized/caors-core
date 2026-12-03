@@ -32,23 +32,9 @@ using metadata_map = core::hash_map<metadata_key, metadata_value>;
       resource != nullptr ? resource : &memory::process_resource());
 }
 
-/** @brief 查询 metadata 值。 */
-[[nodiscard]] inline const metadata_value* find_metadata(const metadata_map& metadata,
-                                                         metadata_key key) noexcept {
-  const auto position = metadata.find(key);
-  return position != metadata.end() ? &position->second : nullptr;
-}
-
 /** @brief 写入或覆盖 metadata 值。 */
 inline void set_metadata(metadata_map& metadata, metadata_key key, metadata_value value) {
   metadata.insert_or_assign(key, std::move(value));
-}
-
-/** @brief 按键查询目标的命名表，缺少表或键时返回空指针。 */
-[[nodiscard]] inline const metadata_value* find_metadata(const metadata_set& entries,
-                                                         metadata_key key) noexcept {
-  const auto* named = entries.find<metadata_map>();
-  return named ? find_metadata(*named, key) : nullptr;
 }
 
 namespace detail {

@@ -218,7 +218,6 @@ public:
   [[nodiscard]] bool const_method() const noexcept;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
-  [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;
   [[nodiscard]] bool matches_arguments(std::span<const argument> arguments,
                                        argument_match_options options = {}) const noexcept;
   [[nodiscard]] bool matches_arguments(std::span<const named_argument> arguments,

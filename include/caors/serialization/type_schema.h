@@ -6,7 +6,6 @@
 
 #include "caors/core/containers.h"
 #include "caors/base/string_name.h"
-#include "caors/meta/capability_traits.h"
 #include "caors/meta/type.h"
 
 #include <cstddef>
@@ -17,8 +16,6 @@
 #include <utility>
 
 namespace caors::serialization {
-
-class schema_view;
 
 namespace detail {
 
@@ -106,16 +103,9 @@ private:
   std::shared_ptr<const detail::type_runtime_schema> runtime_{};
 };
 
-/** @brief 旧能力查询的兼容名称。新代码通过类型元数据或 find_schema 查询。 */
-struct schema_capability {
-  using data_type = type_schema;
-  using view_type = schema_view;
-};
-
-/** @brief 序列化 schema 的类型级只读能力视图。 */
+/** @brief 借用序列化字段描述。通过 find_schema 取得的视图在注册层分离后失效。 */
 class schema_view {
 public:
-  using capability_type = schema_capability;
   using data_type = type_schema;
 
   schema_view() noexcept = default;
@@ -179,18 +169,5 @@ private:
 [[nodiscard]] CAORS_API schema_view find_schema(meta::type type) noexcept;
 
 } // namespace caors::serialization
-
-namespace caors::meta {
-/** @brief 兼容旧查询，优先借用注册记录持有的类型化 Schema。 */
-template <> struct type_capability_traits<serialization::schema_capability> {
-  using data_type = serialization::type_schema;
-  using result_type = serialization::schema_view;
-  static const data_type* get_raw(const type& owner) noexcept {
-    return serialization::find_schema(owner).raw();
-  }
-  static result_type get(const type& owner) noexcept { return serialization::find_schema(owner); }
-  static bool has(const type& owner) noexcept { return get(owner).valid(); }
-};
-} // namespace caors::meta
 
 #endif

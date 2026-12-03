@@ -482,7 +482,7 @@ caors::registration::type_<actor>("game.actor")
 - `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、`meta::find<T>()`、`meta::find(id)` 和
   `meta::type::get_capability<C>()` 查询类型身份、注册数据和能力。
 - `meta::registry` 是注册后元数据和模块数据索引。只有显式 `registration::type_<T>("name")` 注册后的类型，
-  才拥有稳定名称、GUID、父类型关系、属性、方法、对象数据和序列化 schema capability 等全局可查询数据。
+  才拥有稳定名称、GUID、父类型关系、属性、方法、对象数据和序列化 Schema 元数据 等全局可查询数据。
 - static capability 用于类型固有能力。能力由模块在编译期按 `T` 生成，例如
   `objects::ptr<T>` 访问函数、对象 handle 函数表和 `codec_traits<T>` 生成的 codec 函数表。
   它们通过 `meta::type` 查询，不要求类型先注册到 registry。
@@ -635,7 +635,7 @@ capability 和 registry 的边界：
 类型形态和通用类型关系只从静态 `type_record` 节点查询，不再把语义数据、枚举 ops、容器 ops 或间接访问 ops
 额外挂载到注册表。反射属性会保存声明类型的 `meta::type` 视图，因此
 `std::vector<T>`、`std::optional<T>`、`std::tuple<...>` 这类结构类型不要求
-自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 schema capability；如果
+自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 Schema 元数据；如果
 `traits::type_identity<T>` 能提供静态名称或 GUID，`type_name()` / `guid()` 仍可返回相应身份。
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
 `meta::type` 使用布局、值操作和运行期视图能力。
@@ -862,8 +862,7 @@ const auto* minimum = property.metadata().find<caors::meta::property_minimum>();
 同一个工厂或同一签名上的重复注解会使整份类型提交失败。调用签名时须持有并传入其所属注册代。
 
 字符串键和不可变的 `core::value` 值保存在集合的一项 `meta::metadata_map` 中。以前直接遍历 `metadata()`
-的调用方可用 `metadata().find<meta::metadata_map>()` 取得命名表。类型、属性和方法还可用
-`find_metadata(key)` 直接读取其中一个值：
+的调用方可用 `metadata().find<meta::metadata_map>()` 取得命名表。类型、属性、方法和枚举项均可用 `metadata().find(key)` 直接借用其中一个值。键或命名表缺失时返回空指针。
 
 ```cpp
 caors::registration::type_<actor>("game.actor")
@@ -873,7 +872,7 @@ caors::registration::type_<actor>("game.actor")
 
 caors::meta::type type = caors::meta::find<actor>();
 const caors::meta::metadata_value* category =
-    type.find_metadata(caors::string_name{"category"});
+    type.metadata().find(caors::string_name{"category"});
 ```
 
 metadata 推荐使用 RTTR 风格的绑定语法。`meta::registration::metadata(key, value)` 创建一条写入项：
@@ -926,8 +925,7 @@ if (const auto* entry = values.find("on")) {
 `caors/meta/metadata_set.h` 提供 `meta::metadata_set`。每项按去掉 cv/ref 的原生类型 ID 保存一份载荷；
 同一项重复登记同类型会返回 `registration_errc::duplicate_component`。装配绑定时可用
 `metadata().emplace<T>(args...)` 原位构造不可移动的注解。冻结后的查询返回只读借用，使用期间须持有有效注册代。
-旧的 `registration::metadata("key", value)` 输入由原有枚举构建器接收，查询时先用
-`entry->metadata().find<meta::metadata_map>()` 取得命名表，再用 `meta::find_metadata` 按键读取。
+旧的 `registration::metadata("key", value)` 输入由原有枚举构建器接收，按名称查询时使用 `entry->metadata().find(key)`。
 
 ```cpp
 namespace cap = caors::meta::cap;

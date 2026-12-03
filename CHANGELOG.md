@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 退役 `find_metadata` 和 `serialization::schema_capability`。命名元数据改用 `metadata().find(key)`；按 C++ 类型查询继续使用 `metadata().find<T>()`。手工按旧能力键登记字段描述的模块须改用类型构建器的 `.serialization()` 段并重新编译。可分离模块通过 `serialization::find_schema(type)` 检查视图有效性。[Meta 查询](docs/reference/meta.md) · [Schema 注册](docs/reference/serialization.md#高级用法序列化-schema-注册)
+
 - 冻结计划的 JSON 和 MessagePack 读写现在可直接接收原生对象。已有同代反射借用的调用方式仍然有效。[用冻结计划读写配置](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
 - 退役可变 `meta::variant`、按数字字段 ID 编辑 DOM 和 `schema_migration_ops`。普通格式解析及 `to_value` 返回 `core::value`，按名称用 `find_field` 查询。旧存档可按历史 Schema 解码再迁移。[迁移说明](docs/reference/serialization.md#读取不可变值)

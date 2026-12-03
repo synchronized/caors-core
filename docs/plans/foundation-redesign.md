@@ -61,7 +61,7 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 
 M05 已接通原生配置、离线存档及历史契约三条路径。普通配置与多态场景示例使用同一冻结 Plan；自描述 JSON 和 MessagePack 可往返全部逻辑种类；不带类型标记的历史配置可按旧快照读入，跨相邻版本同时迁移数据和持久化路径。调用方式和固定编码见[序列化参考](../reference/serialization.md#离线契约与格式往返)。相机配置示例已使用冻结计划和[数学记录](../reference/math.md#冻结计划的具名记录)。序列化基准和分配样本已迁至冻结计划。M08 已将命名元数据、属性默认值和 Codec 采集迁入不可变 Value。默认 context 可直接读 MessagePack，缺字段宽松策略可直接读 JSON。可变 DOM 及其迁移回调已退役，未知字段保留和位置 Codec 直接使用不可变值。原生分支访问继续使用 `meta::cap::variant`。
 
-冻结计划在编译时绑定已枚举的实例属性和原生存储操作。兼容字段注册与未知字段检查复用已解析的属性。后续退役边界有两处：旧 `property_accessor` 仍为兼容字段读写提供偏移访问，继承字段还须校正基类地址；`schema_capability` 查询仍服务于手工能力键登记及模块卸载后的视图失效检查。迁移这些调用方时须分别覆盖继承字段、历史字段别名和注册层分离。[属性访问实现](../../src/caors/serialization/detail/value_dispatch.cpp) · [Schema 查询](../../src/caors/serialization/schema_query.cpp)
+冻结计划在编译时绑定已枚举的实例属性和原生存储操作。兼容字段注册与未知字段检查复用已解析的属性。字段 Schema 已统一通过类型化元数据查询，注册层分离后可检查 `find_schema` 返回的视图。旧 `property_accessor` 仍为兼容字段读写提供偏移访问，迁移时须覆盖继承字段的基类地址调整、历史字段别名和注册层分离。[属性访问实现](../../src/caors/serialization/detail/value_dispatch.cpp) · [Schema 查询](../../src/caors/serialization/schema_query.cpp)
 
 ## 批次与依赖
 

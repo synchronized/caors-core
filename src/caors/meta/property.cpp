@@ -228,10 +228,6 @@ const metadata_set& property::metadata() const noexcept {
   return record ? record->metadata() : detail::empty_metadata_set();
 }
 
-const meta::metadata_value* property::find_metadata(meta::metadata_key key) const noexcept {
-  return meta::find_metadata(metadata(), key);
-}
-
 std::size_t property::offset() const noexcept {
   const detail::property_record* property = info();
   return property != nullptr ? property->offset() : 0;

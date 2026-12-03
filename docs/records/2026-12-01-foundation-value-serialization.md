@@ -137,3 +137,9 @@ Windows x64 MSVC Debug 共享库全量构建及 81 组 CTest 全部通过，静�
 ## 2026-12-03 冻结计划接收原生宿主并复用反射绑定
 
 在同一份冻结计划下，原生宿主和同代反射借用通过相同的 JSON、MessagePack 入口。关卡样本覆盖改名字段、排除的临时字段、固定字节和错误宿主类型，跨代属性绑定被拒绝。兼容读取沿已登记属性检查嵌套未知字段。Windows x64 MSVC Debug 共享库全量 81 组 CTest 通过，静态库的 Meta Value、Serialization Core 和 Serialization Value 三组通过。相机配置和独占多态对象两个示例均完成读写往返。[普通格式用例](../../tests/serialization/value/plan_io_test.cpp) · [属性权限用例](../../tests/meta/value/any_ref_access_test.cpp)
+
+## 2026-12-03 统一字段 Schema 和命名元数据查询
+
+字段 Schema 从类型化元数据读取。命名元数据按键查询统一到 `metadata_set::find`，覆盖类型、属性、方法和枚举项。跨 DLL 用例在插件注册层发布后读取命名值并统计 Schema，分离后检查原 Schema 视图失效、再次按名称查询返回空指针、计数恢复到宿主基线。[注册用例](../../tests/serialization/core/registration_test.cpp) · [模块生命周期](../../tests/meta/module_lifetime/host.cpp)
+
+Windows x64 MSVC Debug 共享库完成全量构建，81 组 CTest 全部通过。

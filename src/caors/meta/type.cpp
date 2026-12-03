@@ -113,10 +113,6 @@ const metadata_set& type::metadata() const noexcept {
   return record ? record->metadata() : detail::empty_metadata_set();
 }
 
-const metadata_value* type::find_metadata(metadata_key key) const noexcept {
-  return meta::find_metadata(metadata(), key);
-}
-
 type type::get_value_type() const noexcept {
   const detail::type_record* data = detail::type_access::data_of(*this);
   if (data == nullptr) {
