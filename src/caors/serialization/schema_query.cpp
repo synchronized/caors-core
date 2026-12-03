@@ -10,7 +10,7 @@
 namespace caors::serialization {
 
 bool contains(meta::type type) {
-  return type.registered() && type.metadata().find<detail::type_runtime_schema>();
+  return type.registered() && type.metadata().find<detail::registered_fields>();
 }
 
 std::size_t size(meta::context& context) noexcept {
@@ -19,7 +19,7 @@ std::size_t size(meta::context& context) noexcept {
   for (const auto& layer : snapshot->layers()) {
     meta::detail::read_layer_state(*layer, [&](const auto& state) {
       for (const auto& [id, record] : state.types) {
-        if (record && record->metadata().template find<detail::type_runtime_schema>())
+        if (record && record->metadata().template find<detail::registered_fields>())
           ++count;
       }
     });

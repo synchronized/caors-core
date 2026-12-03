@@ -1,62 +1,36 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 原测试文件：serialization_polymorphic_value_wrapper_polymorphic_value_envelope_names_are_configurable_test.cpp
-
 #include "actor_plan_test_support.h"
 #include "caors/core/owned_object.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/serialization/error.h"
-#include "legacy_field_test_support.h"
 #include "serialization_polymorphic_value_wrapper_test_support.h"
 
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::polymorphic_value_wrapper;
 
-TEST_CASE("serialization - polymorphic value envelope names are configurable", "[serialization]") {
-  require_polymorphic_value_metadata();
-
-  caors::serialization::context context{};
+TEST_CASE("兼容 JSON 和逻辑值 Reader 通过自定义封装字段读取派生类型", "[serialization]") {
+  namespace ser = caors::serialization;
+  constexpr auto text = R"({"kind":"0fc27d83-344a-4258-909d-f90e5cb72002","debug_type":"player","data":29})";
+  const auto logical = ser::parse_json(text).value();
+  ser::field_value_reader dom{logical};
+  ser::json_reader json{text};
+  ser::context context;
   context.config.polymorphic.type_field = caors::string_name{"kind"};
   context.config.polymorphic.value_field = caors::string_name{"data"};
-  context.config.polymorphic.type_name_field = caors::string_name{"debug_type"};
-  context.config.polymorphic.write_type_name = true;
-
-  polymorphic_value_holder holder{};
-  auto owner = std::make_unique<polymorphic_value_player>();
-  owner->level = 29;
-  owner->name = "Uma";
-  holder.owner = std::move(owner);
-
-  caors::serialization::json_field_writer writer;
-  REQUIRE(write_legacy_fields(context, holder, writer).succeeded());
-  const auto& json = writer.text();
-  const auto value = caors::serialization::parse_json(json);
-  REQUIRE(value.succeeded());
-  REQUIRE(value->as_record());
-
-  const caors::core::record_field* owner_member = value->find_field("owner");
-  REQUIRE(owner_member != nullptr);
-  REQUIRE(owner_member->content.as_record());
-
-  CHECK(owner_member->content.find_field("$type") == nullptr);
-  CHECK(owner_member->content.find_field("$value") == nullptr);
-  CHECK(owner_member->content.find_field("kind") != nullptr);
-  CHECK(owner_member->content.find_field("debug_type") != nullptr);
-
-  const caors::core::record_field* stored_value = owner_member->content.find_field("data");
-  REQUIRE(stored_value != nullptr);
-  REQUIRE(stored_value->content.as_record());
-
-  polymorphic_value_holder decoded{};
-  caors::serialization::json_reader input{json};
-  const caors::error status = read_legacy_fields(context, decoded, input);
-  REQUIRE(status.succeeded());
-
-  auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
-  REQUIRE(decoded_owner != nullptr);
-  CHECK(decoded_owner->level == 29);
-  CHECK(decoded_owner->name == "Uma");
+  for (auto* reader : std::array<ser::field_reader*, 2>{&json, &dom}) {
+    CHECK_FALSE(reader->is_polymorphic_envelope({}));
+    REQUIRE(reader->is_polymorphic_envelope(context));
+    caors::type_guid type{};
+    REQUIRE_FALSE(reader->read_polymorphic_type_guid(context, type));
+    CHECK(type == player_guid);
+    REQUIRE_FALSE(reader->begin_polymorphic_value(context));
+    std::uint64_t level{};
+    REQUIRE_FALSE(reader->read_u64(level));
+    CHECK(level == 29);
+    REQUIRE_FALSE(reader->end_polymorphic_value());
+  }
 }
 
 namespace {

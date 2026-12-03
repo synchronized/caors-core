@@ -51,12 +51,7 @@ struct field_options {
   [[nodiscard]] constexpr bool valid() const noexcept { return !field_name.empty(); }
 };
 
-/**
- * @brief 提交后的字段序列化 schema。
- *
- * `field_schema` 只保存公开字段配置。运行期属性视图、codec 和标量 ops 等调度缓存由序列化
- * 内部按需编译，不暴露在公开 schema 结构中。
- */
+/** @brief 兼容字段后端使用的字段名、编号和选项。 */
 struct field_schema : field_options {
   field_schema() = default;
   explicit field_schema(field_options options) noexcept : field_options(std::move(options)) {}

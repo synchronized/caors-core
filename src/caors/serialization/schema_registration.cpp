@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/schema_registration.h"
+#include "caors/meta/property.h"
 #include "caors/serialization/error.h"
 
 #include "detail/internal.h"
@@ -11,16 +12,10 @@ error prepare_registered_fields(const meta::type& owner, std::span<const field_s
                                 meta::metadata_set& annotations) {
   if (!owner || !owner.registered())
     return errc::invalid_type;
-  if (!fields.empty())
-    return compile_registered_fields(owner, fields, annotations);
-  vector<field_schema> local;
-  local.reserve(owner.property_count());
-  for (std::size_t i = 0; i < owner.property_count(); ++i) {
-    const auto property = owner.property_at(i);
-    if (!property)
-      return errc::invalid_field;
-    local.emplace_back(make_field(property.name().view())).required = true;
+  for (const auto& field : fields) {
+    if (!field.valid() || !owner.find_property(field.field_name, meta::member_search::include_bases))
+      return errc::not_found;
   }
-  return compile_registered_fields(owner, local, annotations);
+  return annotations.emplace<registered_fields>();
 }
 } // namespace caors::serialization::detail

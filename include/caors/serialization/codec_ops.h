@@ -59,9 +59,6 @@ struct codec_ops {
   }
 };
 
-/** @brief 为旧字段序列化显式选择按位置读写 pair 或 tuple 的固定长度数组格式。 */
-[[nodiscard]] CAORS_API codec_ops positional_codec() noexcept;
-
 } // namespace caors::serialization
 
 #endif

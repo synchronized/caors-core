@@ -99,6 +99,12 @@ auto mapped = step->migrate_path(override_path);
 构造要求反向转换且表达值可构造；原地恢复还要求目标能够安装完整候选。计划支持多步表达链，
 直接复用最终表达类型的逻辑形态及空值规则。转换失败向调用方传递错误。
 
+### 元组的持久化
+
+`meta::cap::tuple` 提供 pair 和 tuple 的反射访问。冻结 Plan 由业务类型登记存档形状。pair 可直接把两个成员登记为具名字段；异质 tuple 可用 `representation` 转换到具名 Record。空 tuple 可登记为空 Record，写成 `{}`。含只读成员的记录可以采集，构建恢复计划时会报告不可写的字段。
+
+需要固定位置的数组时，同质元素可显式转换为 `std::array<T, N>`。长度或元素类型不匹配会使恢复失败。异质数组需要按其业务格式提供 `serialization::cap::codec`。[元组的冻结计划用例](../../tests/serialization/container/tuple_variant_test.cpp)
+
 ## Plan 中的自定义 Codec
 
 为类型登记 `serialization::cap::codec::of<T, Codec>()` 生成的能力绑定后，Plan 通过 Codec 的静态函数处理该类型。
@@ -261,42 +267,7 @@ auto status = types.type<ticket>(ticket_id)
 
 ## 设计目标
 
-当前已覆盖：
-
-- 用 `serialization::record` 和 `serialization::field` 描述类型与属性的持久化选项。
-- 用 `serialization::field_options` 表示用户注册时填写的字段级序列化配置。
-- 用 `serialization::field_schema` 表示提交后的公开字段配置；运行期属性视图和调度缓存由序列化 detail 按需编译。
-- 默认将序列化字段元数据挂载到全局 `meta::registry` 的类型记录；需要隔离注册表时，可通过
-  `serialization::context::type_context` 指定本次读写使用的 `meta::context`。
-- 通过类型化元数据查询类型策略和字段配置；业务类型通过 `registration::type_<T>(name).serialization()` 完成跨模块注册。
-- 提供 `serialization::writer` 后端接口，让不同格式复用同一套字段遍历逻辑。
-- 提供 `serialization::reader` 后端接口，让不同格式复用同一套字段读入逻辑。
-- 提供 不可变的 `core::value`，方便工具、调试和多格式转换。
-- 旧字段后端可用 `serialization::text_writer` 检查字段事件的文本输出。
-- 提供 `serialization::json_writer`、`serialization::json_reader`、`to_json()`、`serialization::parse_json()` 和 `read_json_from()` JSON 便捷路径。
-- `serialization::json_writer` 写入内存字符串；宿主自行保存或发送编码结果。
-- `plan.restore_into` 从不可变记录恢复原生字段。
-- 提供 `serialization::context`，支持指定 meta 类型上下文、按 schema version 过滤字段、配置多态
-  envelope 字段名、传递运行期资源、解析资源引用和收集资源依赖。
-- 冻结 Plan 默认拒绝未知字段，可按次选择忽略。
-- 提供 `serialization::codec_traits<T>` 和 `meta::type` codec capability，允许把特定 C++ 类型作为原子序列化值读写。
-- 支持已注册反射和序列化元信息的值类型结构体字段递归序列化和 DOM 反序列化。
-- 提供基于 traits 的顺序容器、集合容器、关联容器、pair、tuple 和 variant 访问，支持标量、wrapper、对象引用和已注册结构体元素。
-- 通过 `serialization::external_ref_resolver_ops` 支持 `caors::objects::ptr<T>` 对象指针字段。
-- 内部兼容字段调度会在 `caors::meta::object` 派生对象的运行期类型不同于声明类型时自动写出多态 envelope。
-- 通过默认 `$type` / `$value` envelope 支持 `std::unique_ptr<Base>`、`caors::memory::unique_ptr<Base>`、
-  `std::shared_ptr<Base>` 和 `objects::ref<Base>` 字段持有派生类对象，并支持显式 factory 构造策略。
-- 用 `caors::error` 和 `caors::result<T>` 表达失败状态和携带值的返回结果。
-
-当前仍不会包含：
-
-- 内置二进制格式。
-- 完整版本迁移、字段删除转换和未知字段按对象树位置保留。
-- 完整对象图身份保持。
-- 自动把任意裸指针或非拥有 wrapper 字段提升为拥有型多态对象。
-- 借用视图的自动存储分配和生命周期管理。
-
-这些能力后续应在对象句柄、字段策略和格式扩展点明确后逐步补充。
+原生对象的持久化策略、字段集合和操作方向在注册代冻结时确定。一次执行只传入对应的 Plan、对象和执行选项。工具可独立保存逻辑值与契约，按版本规则迁移。兼容字段 Reader、Writer 和静态 Codec 可以独立调用。
 
 ## 核心概念
 
@@ -332,10 +303,7 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
 - `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
 
-实现文件按 registry、codec、text writer、JSON writer/parser、DOM/value、writer 接口、DOM
-写出、对象序列化、对象反序列化、字段读写、容器读写、中间值构造和文本便捷入口拆分在
-`src/caors/serialization/`。共享的字段校验、schema version 过滤和内部调度声明保留在私有
-`src/caors/serialization/detail/internal.h` 和 `src/caors/serialization/detail/helpers.h`。
+`src/caors/serialization/` 包含计划编译、采集与恢复、逻辑格式后端、契约与迁移实现。
 
 ### API 命名规则
 
@@ -361,75 +329,11 @@ buffer：
 | `serialization::parse_json()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json_options` |
 | `plan.restore_into(root, value)` | 从不可变值读回对象 | 按冻结契约预检并写回可写根 |
 | `read_json_from(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
-| `serialization::context` | 单次读写上下文 | 按职责使用分组字段配置 |
-| `context.type_context` | 本次读写使用的 meta 类型上下文 | 为空时使用 `meta::default_context()` |
-| `context.config.fields` | schema version 字段过滤 | `0` 表示不启用版本过滤 |
-| `context.resolvers.external_refs` | 通用外部引用 resolver、解析策略和依赖收集 | 资源、对象等上层引用可共享该入口 |
-| `context.resolvers.construction` | 反序列化新建运行期值时使用的构造策略 | 可按字段、容器元素、wrapper 内部值和 variant 候选定制 |
-| `context.resolvers.memory` | 多态值、空拥有型 wrapper 和容器新增元素的运行期构造资源 | 不强行替换已有容器 allocator |
-| `context.state.storage` | 借用视图读回所需外部存储 | 主要用于 `std::string_view` |
-| `context.config.borrowed_views` | 调用方缓冲区写入策略 | 显式允许长度匹配的可写 `std::span<T>` 接收数据 |
-| `context.config.polymorphic` | 多态 envelope 字段名和调试 type name | 默认字段名为 `$type` / `$value` |
-| `context.config.limits` | 递归深度等安全限制 | `max_depth = 0` 表示关闭递归深度限制 |
-| `json_options` | JSON reader、writer 和 parser 自己持有的格式层选项 | 不放入通用 context；控制格式化和 parser 安全/兼容策略 |
+| `serialization::execution_options` | Plan 单次执行的资源与预算 | 设置结果资源、暂存资源、逻辑深度和大小上限 |
+| `serialization::context` | 兼容静态 Codec 的调用上下文 | 由使用该接口的回调解释其配置 |
+| `json_options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
 
-自定义逻辑后端写入使用 `plan.write(writer, root)`。读取时将后端的根节点交给 `plan.restore_into(root, reader.root())`。以下 `context` 选项供旧静态 Codec 和内部字段后端使用。
-
-`serialization::context` 不再提供旧式扁平配置字段。调用方应按职责写入
-`context.config.fields`、`context.resolvers.external_refs`、
-`context.resolvers.construction`、`context.resolvers.memory`、`context.state.storage` 和
-`context.config.limits` 等分组字段。
-
-`context.config.limits.max_depth` 限制对象字段、容器元素、指针和 wrapper 内部值的递归展开深度，
-默认值为 `64`。超过限制时返回 `serialization::errc::recursion_limit`；设置为 `0` 表示关闭该保护。
-这个限制只是防止意外无限递归的安全网，不提供对象图身份追踪、共享实例去重或循环引用恢复。
-冻结 Plan 使用 `execution_options::max_depth` 限制逻辑树深度，根的深度为 1。未选入记录的指针字段不会被遍历。[指针字段与递归深度用例](../../tests/serialization/pointer/wrapper_test.cpp)
-
-### 单次操作内存
-
-`context.resolvers.memory` 是 `serialization::operation_memory`，明确区分两种资源：
-
-- `result_resource`：用于返回字符串、byte buffer、构造后写入目标的拥有型值，以及需要
-  跨出当前调用的错误路径数据；为空时由具体结果类型在分配边界解析当前默认资源。
-- `scratch_resource`：用于 reader/writer 帧、字段扫描、参数转换和格式解析暂存；为空时使用当前线程的
-  `library_temporary_resource()`。直接构造字段 reader 或 writer 并指定 `stack_resource` 时，由调用方维护作用域，并在回滚前销毁后端。
-
-不可变值拥有字符串和复合载荷，可以在 scratch 释放后继续使用。原生对象和输出缓冲按各自的结果资源分配。显式传入的资源均由调用方拥有，并且必须覆盖对应结果或后端对象的生命周期。异步操作不得借用
-发起线程的默认 TLS scratch；应为 request/task 提供生命周期覆盖整个异步操作的独立资源。
-
-### 运行期构造策略
-
-反序列化需要新建运行期值时，会按同一套构造顺序尝试：
-
-1. `context.resolvers.construction.construct` 自定义构造策略。
-2. 已登记的无参工厂签名。
-3. 已登记的无参构造签名。
-4. 类型默认构造能力或资源感知默认构造能力。
-
-自定义构造策略会收到 `serialization::construction_request`，其中包含目标 `type`、所属
-`owner_type`、字段名 `field_name`、构造位置 `site` 和容器/tuple/variant 下标 `index`。它适合为不可默认构造
-类型提供字段级或容器元素级初始对象。返回的 `construction_result` 必须包含对象指针和匹配销毁函数；如果返回空结果，
-序列化层继续尝试后续 fallback。
-
-`construction_result` 是序列化回调的低层桥接结构，保留裸指针是为了兼容自定义构造策略。序列化内部会立即把它转为
-`meta::owned_value`，失败路径自动销毁；普通 meta factory / constructor 路径直接使用
-`construct_owned()`，不会向公开层暴露裸销毁函数。
-
-序列化模块不直接访问 `meta::detail`。需要创建、托管或转移运行期值时，只使用
-`meta::native_construction`、`meta::owned_value`、
-`meta::released_owned_value_guard` 和 `meta::any` 这些公开接口。这样自定义构造策略、factory、
-类型默认构造能力和资源感知构造都能通过同一套 RAII 路径保留匹配销毁函数。
-
-当前调用点包括：需要临时值的容器元素、集合元素、关联容器 key/value、空拥有型智能指针 wrapper 的内部值、variant
-候选切换、普通多态 wrapper 新建对象，以及字段整体临时值。裸指针仍表示借用，不会通过该策略自动分配内存。
-
-### 兼容字段调度的多态 object
-
-旧字段调度可在递归读写时根据运行期类型和字段上下文处理多态 envelope。对应的构造、接管和失败释放由内部回归测试覆盖。公开的原生对象读写使用冻结 Plan，持久化的独占多态对象通过 `core::owned_object<Base>` 及显式登记的具体类型表达。[独占对象用例](../../tests/serialization/value/owned_object_test.cpp)
-
-### 兼容字段调度的拥有型多态 wrapper
-
-旧静态 Codec 仍可在递归处理字段时使用兼容后端的所有权和构造回调。冻结 Plan 的指针选择与持久化约束见[原生指针字段](#原生指针字段)。
+自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。构造参数和工厂由原生记录上的绑定确定。
 
 ### 查询原生记录和字段配置
 
@@ -441,101 +345,19 @@ auto property = type.find_property("health");
 auto field = property.metadata().find<caors::serialization::field>();
 ```
 
-旧注册入口 `.serialization().field("health", "hp")` 在提交时解析属性，并将本地字段的公开选项挂到属性上。兼容调度单独保存当前类型已绑定的字段表，派生类型的继承字段配置限于该表。冻结 Plan 从自身注册代构建，导出离线契约使用 `plan.export_schema()`。
+旧注册入口 `.serialization().field("health", "hp")` 在提交时校验属性，并记录兼容查询所需的登记标记。字段的公开选项仍可通过属性元数据取得。
 
-### serialization::field_options / field_schema
+### 兼容字段后端的选项
 
-`serialization::field_options` 描述用户注册时填写的单个字段序列化规则：
-
-- `field_name`：反射字段名。
-- `serialized_name`：输出字段名；为空时使用 `field_name`。
-- `field_id`：稳定字段编号，供紧凑二进制、数字键 msgpack 等不写字段名的格式使用。
-- `version_added` / `version_removed`：配合 `serialization::context::config.fields.schema_version` 做字段版本过滤。
-- `required`：反序列化时缺失该字段会返回 `serialization::errc::not_found`。
-- `skipped`：序列化和反序列化时跳过该字段。
-
-`serialization::field_schema` 继承这组配置，不暴露 `meta::property`、codec ops 或字段调度标记。
-普通用户只需要通过 builder 填写字段名；序列化运行期会在内部编译 `field_runtime_schema`，
-用于保存本次读写需要的属性视图和调度缓存。
-
-`serialization::context::config.fields.schema_version == 0` 表示不启用版本过滤，保持兼容默认行为。传入非 0 版本时：
-
-- `version_added != 0 && schema_version < version_added` 的字段会被跳过。
-- `version_removed != 0 && schema_version >= version_removed` 的字段会被跳过。
-
-序列化字段配置属于 serialization extension，不直接修改属性自身。meta 负责描述字段是什么，
-序列化负责描述字段如何存储；运行期缓存属于 serialization detail，不属于公开 schema ABI。
-调用方应在首次读写前完成类型、属性和 serialization schema 注册。
+`field_schema` 继承 `field_options`，保存 `field_name`、`serialized_name`、`field_id`、版本区间和标志。独立后端通过 `features()` 声明支持的命名字段、数字字段、顺序字段及自描述格式。命名字段优先使用 `serialized_name`，留空时使用 `field_name`。数字字段以非零编号标识。冻结记录使用 `serialization::field` 定义逻辑字段名和必填约束，版本变化使用[相邻版本修订](#迁移存档字段和持久化路径)。
 
 ### 兼容字段写出后端
 
-`serialization::field_writer` 是旧字段调度的格式后端接口。序列化调度层负责通过当前 `serialization::context`
-定位 meta registry、匹配反射字段和读取字段值；writer 只负责把对象、字段和值写成目标格式。
-
-writer 通过 `serialization::format_features` 声明能力：
-
-- `named_fields`：格式需要字段名，例如 text/json/msgpack map。
-- `numeric_fields`：格式需要字段 id，例如紧凑二进制或数字键 map。
-- `ordered_fields`：格式按字段顺序写出。
-- `self_describing`：格式较自描述，例如文本或 map。
-- `schema_required`：格式需要外部 schema 才能解释。
-
-调度层会根据 writer 能力检查字段配置。例如 writer 声明 `numeric_fields` 时，
-`serialization::field_schema::field_id` 必须非 0；writer 声明 `named_fields` 时会使用
-`serialized_name` 或 `field_name`。
-
-当前内置后端：
-
-- `serialization::text_writer`：声明 `named_fields | ordered_fields | self_describing`。
-- `serialization::json_field_writer`：声明 `named_fields | ordered_fields | self_describing`，默认输出紧凑 JSON。
-
-原生对象原先通过 `to_text` 生成文本的调用，迁移到 `to_json(plan, instance)`。原先调用 `write_text_to` 的代码，若根支持直接写出，可将输出字符串传给 `json_writer` 并调用 `plan.write`。writer 选项控制缩进。再次写入前调用 `reset()` 清空缓冲区并重置 writer 状态。
-
-```cpp
-caors::string output;
-caors::serialization::json_writer writer{output, {.pretty = true, .indent = 2}};
-const auto root = caors::meta::make_any_ref(plan.root_type(), std::as_const(instance));
-auto status = plan.write(writer, root);
-```
-
-包含自定义 Codec、身份序列或其他需要契约编码的根，使用 `to_json(plan, instance)` 选择对应的编码路径。
+`field_writer` 接收 `begin_object()`、`begin_field(field_schema)` 等事件，`text_writer` 和 `json_field_writer` 接受按名称写出的字段。兼容静态 Codec 可以直接写入这些后端。`write_value_to(field_writer&, const core::value&)` 可以输出匿名记录；要求数字编号的后端会拒绝只有名称的字段。
 
 ### 兼容字段读入后端
 
-`serialization::field_reader` 是旧字段调度的格式读入后端接口。反序列化调度层负责通过当前 `serialization::context`
-定位 meta registry、匹配反射字段和写入对象；reader 只负责按字段配置提供当前字段值。
-
-当前内置 reader：
-
-- `serialization::field_value_reader`：从 `core::value` 记录读取字段，声明
-  `named_fields | self_describing`。
-- `serialization::json_reader`：从 JSON 文本范围读取字段，声明
-  `named_fields | ordered_fields | self_describing`；对象/数组只缓存成员或元素的文本范围，不构造
-  不可变值。
-
-自定义 reader 需要读入多态对象时实现以下接口。读入过程中由同一个 reader 管理载荷位置和生命周期。
-
-- `is_polymorphic_envelope(context)`：判断当前位置是否是 `$type/$value` 结构。
-- `read_polymorphic_type_guid(context, guid)`：读取动态类型 GUID。
-- `begin_polymorphic_value(context)` / `end_polymorphic_value()`：进入和离开 `$value` 子值。
-
-已知原生类型对应的不可变记录可通过冻结计划恢复：
-
-```cpp
-actor instance{};
-auto status = plan.restore_into(caors::meta::make_any_ref(plan.root_type(), instance), *value);
-```
-
-值读取器按当前写出名称查找字段。当前支持写入
-`bool`、`char`、整数、浮点、`caors::string`、`std::string`、`guid`、`type_guid`、枚举、
-已注册反射/序列化元信息的值类型结构体字段、已适配的顺序/集合/关联容器字段、二元组字段、tuple-like 字段、裸指针和普通 wrapper
-字段，以及通过 resolver 解析的 `caors::objects::ptr<T>` 字段。
-
-旧字段调度显式登记的非必需字段缺失时保留目标现值，必需字段或自动登记字段缺失时报错。需要应用属性默认值的配置宿主可显式调用 `apply_config_defaults`。
-
-冻结 Plan 的原地恢复保留未提供的非必需字段。资产升版时，用 `record_revision::insertions` 提供新增字段的初始值。需要保留未知字段的编辑器可解析原始文档，在 `core::value` 上用 `replace_path` 或 `apply_patch` 修改已知字段，再编码整个结果。[离线编辑用例](../../tests/serialization/messagepack/messagepack_test.cpp)
-
-普通 JSON 与 MessagePack 对象以当前序列化字段名为键。涉及字段改名、删除或多步结构变化时，用源版本的 `data_schema` 解码为不可变值，再用相邻版本迁移规则升级数据和持久化路径。[历史配置迁移](#离线契约与格式往返)
+`json_reader` 从文本读取，`field_value_reader` 从不可变值读取。兼容静态 Codec 可使用 `codec.bind(ref).read(context, reader)` 读取原生值。两个后端均可用 `context.config.polymorphic` 识别自定义类型和载荷字段，取得类型 GUID，进入和退出载荷。派生对象的创建和所有权转移按其冻结计划或业务工厂处理。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
 ### JSON
 
@@ -608,152 +430,15 @@ MessagePack 规定的大端字节序处理。
 
 ### object pointers
 
-`caors::objects::ptr<T>` 是非拥有对象引用。序列化层不会自行管理对象生命周期，也不会假设
-`object_id` 可以跨存档稳定使用。调用方需要在 `serialization::context` 中提供
-对象引用 resolver，并挂到通用外部引用入口：
-
-```cpp
-caors::serialization::external_ref_resolver_ops resolver = make_custom_object_ref_resolver(...);
-caors::serialization::context context{};
-context.resolvers.external_refs.resolver = &resolver;
-```
-
-运行期 resolver 写出时把 `object*` 转换为 `object_id`，输出为无符号整数；空引用输出 `0`。读入时，
-resolver 把非 0 `object_id` 转换回对象指针，再写入 `objects::ptr<T>` 字段。持久 resolver 写出
-`object_guid` 字符串，空引用写出 `null`。
-
-对象图中的共享关系应通过 `objects::ptr<T>` 表达。序列化层只写出引用身份，不展开被引用对象本体；
-同一个对象被多个字段或容器元素引用时会重复写出同一个 id / GUID，读回后 resolver 会把它们解析回同一个
-运行期对象指针。循环引用也应按身份引用处理，而不是通过普通 inline value 递归展开。
-
-运行期整数引用由宿主对象表解析。选择 `external_ref_identity::integer`，encode 回调写入
-目标在该表内的 ID，resolve 回调只从同一引用域查找仍然存活的对象。销毁目标后，读回旧 ID
-会得到 `serialization::errc::not_found`。宿主需要保证已有引用有效期间 ID 不会复用于其他对象。
-
-跨存档引用由宿主管理。原有存档以 GUID 字符串表示目标，以 `null` 表示空引用。宿主可以用
-`std::optional<caors::guid>` 映射原字段，读回后在自己的对象表中查找 GUID。旧格式读取器还接受
-全零 GUID 表示空引用；再次写出时可将这种输入归一为 `std::nullopt`。查找、目标类型检查
-和对象寿命由宿主负责。冻结 Plan 可保留未加载目标的 GUID，读回后由宿主解析。[身份引用测试](../../tests/serialization/value/reference_graph_test.cpp)
-
-仍使用 `object_ptr<T>` 字段的宿主可以给上下文绑定自己的 `external_ref_resolver_ops`：
-选择 `external_ref_identity::guid`，在 encode 回调中映射到已绑定的 GUID，
-在 resolve 回调中校验引用域并返回存活对象的 `objects::object*` 基类地址。
-宿主表和回调需要在整个读写期间保持有效。
-
-失败策略：
-
-- 未提供 resolver 或 resolver 缺少对应方向函数时返回 `serialization::errc::invalid_argument`。
-- 非空引用写出时无法映射到 id，或读入 id 找不到对象时返回 `serialization::errc::not_found`。
-- 读入对象不能转换为 `T*` 时返回 `serialization::errc::invalid_type`。
-
-### object handles
-
-`caors::objects::handle` 和 `caors::objects::typed_handle<T>` 表达已经存在的对象身份，而不是对象地址。
-它们序列化时不需要对象引用 resolver，因为句柄本身已经保存 `object_id` 和 `type_id`：
-
-```json
-{
-  "target": {
-    "id": 42,
-    "type": 84
-  }
-}
-```
-
-读回 `objects::handle` 或 `objects::typed_handle<T>` 后得到原有的 `{id,type}`。
-宿主使用自己的活动对象表查找 ID 并校验类型。已经删除的对象在解析时报告未命中。
-对象的存活时间与销毁时机见[宿主对象所有权](objects.md#宿主对象所有权)。
+冻结 Plan 通过 `meta::cap::identity_reference` 保存对象引用的稳定 GUID。宿主在自己的对象表中解析身份，多个引用和循环引用都可指向同一身份。需要按值保存派生对象时使用 `core::owned_object<Base>` 并登记候选类型。[身份引用](#plan-中的身份引用) · [原生指针字段](#原生指针字段)
 
 ### serialization codec
 
-旧流式 Codec 的 `codec_capability` 与 `codec_view` 由 Serialization 提供，保留具名查询、绑定与读写方法。
-显式引用原 `base_type` 的调用方应改用对应的具体类型。
+冻结 Plan 的扩展协议是 `serialization::cap::codec`。[自定义 Codec](#plan-中的自定义-codec) 说明登记、契约和三个读写方向。
 
-`serialization::codec_traits<T>` 是类型级扩展点。编译期已知 `T` 时可以通过 `serialization::codec_of<T>()`
-直接取得静态 codec capability；运行期拿得到 `meta::type` 视图时可以通过
-`serialization::find_codec(meta::type)` 或
-`meta::type::get_capability<serialization::codec_capability>()` 查询 codec 能力。`any` / `any_ref`
-和反射字段路径会先从它们携带的 `meta::type` 查询 codec capability。未命中时继续走标量、枚举、
-容器 view、wrapper view、variant 和已注册对象字段递归路径。pair 和 tuple 字段须在调用方注册表中选择 codec。
-`codec_of<T>()`、`find_codec()` 和 `meta::type::get_capability<T>()` 均返回
-`serialization::codec_capability`。它负责类型级能力查询，并通过 `bind(any_ref)` 返回
-`codec_view`；实例级 `write()`、`read()` 和 `make_value()` 由绑定 view 提供。需要按 C++ 类型查询时
-使用 `codec_of<T>()`，已经有 `meta::type` 时使用 `find_codec(meta::type)`。
-这样 `guid`、`type_guid` 这类语义上是
-原子值的类型，不需要暴露内部字段结构。容器、variant、裸指针和普通 wrapper 字段优先通过
-`meta::type` 生成的视图递归处理内部值，因此这类字段通常不需要显式注册
-`serialization::codec_traits<T>`。
+直接使用兼容字段后端的类型可特化 `serialization::codec_traits<T>`，通过 `codec_of<T>()` 或 `find_codec(meta::type)` 取得静态 Codec。将它绑定到同类型的借用或拥有值后，可按已提供的方向调用 `write(context, field_writer)`、`read(context, field_reader)` 或 `make_value(context)`。读取前会检查宿主是否可写以及 `context` 是否满足该 Codec 的 `decode_requirement`。[静态 Codec 用例](../../tests/serialization/codec/custom_codec_test.cpp)
 
-codec 和 meta 类型系统的边界：
-
-- 序列化公开 API 使用 `meta::type` 查询 C++ 值本身的基础能力，例如布局、构造、销毁、枚举、容器和
-  wrapper 访问。
-- `serialization::codec_ops` 描述序列化专用能力，例如写入 writer、从 reader 读回和构造
-  `core::value` 中间值。它作为 serialization 模块静态能力接入 `meta::type` 能力查询链路，并通过
-  `serialization::codec_capability` facade 对外查询。
-- `codec_ops::requirement` 描述执行读入前必须由 `serialization::context` 提供的外部条件。
-  `none` 不需要附加服务；`borrowed_storage` 需要稳定的借用存储；
-  `reference_resolver` 需要外部引用解析器。`caller_buffer` 和 `object_graph` 只允许由对应的专用
-  解码入口满足，通用反序列化入口不会隐式提供。
-- codec 特化可通过 `static constexpr decode_requirement requirement` 声明条件。调度层会在调用
-  `read` 前统一执行 `context::satisfies()` 预检；不满足时返回序列化域的 `unsupported`，不会进入
-  codec 实现。
-- 编译期已知 `T` 时，内部可以从 `serialization::codec_traits<T>` 静态生成一份 `codec_ops` 函数表，
-  并通过 `meta::type` 的静态能力 facade 暴露。
-- `any`、`any_ref` 和反射字段这类内部携带 `meta::type` 的路径会先查询该类型的 codec capability，
-  因此只要 `codec_traits<T>` 特化在生成该类型视图的翻译单元可见，就不需要额外注册 codec。
-- 公开层不再提供 `find_codec(type_id)`。运行期只剩 `type_id` 的场景应由调用方先按自己的上下文解析为
-  `meta::type`，再调用 `find_codec(meta::type)` 或 `type.get_capability<codec_capability>()`。
-
-内置 codec 和默认 traits 处理：
-
-- `caors::string`：按字符串读写，默认走 CAORS allocator。
-- `std::string`：按字符串读写，用于兼容外部结构。
-- `std::string_view`：按字符串写出和构造 DOM；反序列化默认拒绝，只有在
-  `serialization::context::state.storage.string_view_storage` 指向外部 `serialization::string_storage`
-  时才会读入该存储并让 view 指向其中一段字符串。
-- 显式登记标准 `cap::codec` 后，`std::filesystem::path` 按通用路径字符串读写，写出使用 `/` 分隔的 `generic_string()`。
-- `std::chrono::nanoseconds` / `microseconds` / `milliseconds` / `seconds` / `minutes` / `hours`：
-  按对应 duration 的整数 `count()` 读写。
-- `std::chrono::system_clock::time_point` 与 `caors::base::system_clock::time_point` 是同一类型。写出 Unix epoch 毫秒整数，亚毫秒向零截断。读取超出本机时钟可表示范围的毫秒值时返回 `serialization::errc::invalid_argument`，保留原时间点。
-- `caors::guid`：按标准 UUID/GUID 字符串读写。
-- `caors::type_guid`：按内部 `guid` 的标准字符串读写。
-- `caors::resource_guid`：按标准 UUID/GUID 字符串读写。
-- `caors::resource_ref<T>`：非空引用按 `resource_guid` 字符串读写；空引用写 `null`，默认读回后只恢复 GUID。
-  如果 `serialization::context` 配置了资源 resolver，也可以按策略立即解析到 manager/cache 中已有资源。
-- 数学类型调用 `register_math_records(types)` 登记具名记录，字段和矩阵列序见[数学参考](math.md)。
-- `caors::vector<T>` / `std::vector<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
-- `caors::list<T>` / `std::list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
-- `std::forward_list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组；反射随机访问需要线性遍历。
-- `std::deque<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
-- `std::array<T, N>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组；读入长度必须等于 `N`。
-- `std::span<T>` / `std::span<T, N>`：通过 `meta::cap::sequence_traits<T>` 输出为数组；默认拒绝读回，
-  显式开启 `context.config.borrowed_views.allow_caller_buffer_write` 后可写入长度完全一致的可写 span。
-- `caors::hash_set<T>` / `std::unordered_set<T>` / `std::set<T>`：通过 `meta::cap::set_traits<T>` 和 `cap::set_view`
-  输出为数组，读入时拒绝重复元素。
-- `caors::hash_map<K, V>` / `std::unordered_map<K, V>` / `std::map<K, V>`：通过
-  `meta::cap::associative_traits<T>` 和 `cap::associative_view` 输出为字典 pair 数组。
-- `std::variant<Ts...>`：通过 `meta::cap::variant_traits<T>` 输出为 tagged union 数组 `[index, value]`。
-
-`caors/serialization.h` 会包含 STL 容器 traits 适配，并提供数学记录的注册入口。自定义容器只需要在
-`caors::traits` 命名空间特化对应容器 traits；序列化层不再提供 `sequence_codec`、`set_codec`
-或 `associative_codec` 这类容器级 codec 基类，避免容器递归和 `meta::type` / view 路径重复实现。
-
-内置原子 codec 也是 `serialization::codec_traits<T>` 特化，不要求内置类型显式 meta 注册，也不再维护独立的
-运行期 codec 索引。内置 codec 和外部自定义 codec 都通过同一套函数表构造逻辑生成
-`codec_ops`，并通过 `meta::type` 静态能力参与查询。携带 `meta::type` 的 `any` / `any_ref` /
-反射字段路径会优先使用 codec capability。
-如果没有命中 codec，序列化会回退到 当前注册表选定的 `meta::cap::scalar` 绑定；这条路径覆盖 bool、字符、整数、
-浮点、`std::string`、`caors::string`、`std::string_view` 和 `core::string_name` 等基础类型。
-因此基础标量和常见字符串不需要显式注册 codec，也不要求先完成 meta 注册。用户自定义 codec 始终优先于
-默认标量 fallback。
-
-反射字段中的容器、variant、裸指针和普通 wrapper 不要求显式调用
-额外 codec 注册，也不要求每一种容器模板组合都注册为 meta 类型。字段类型会根据
-`meta::cap::sequence_traits<T>`、`meta::cap::set_traits<T>`、`meta::cap::associative_traits<T>` 或
-`meta::cap::variant_traits<T>` 生成运行期访问能力，序列化层随后按元素、key、候选下标和 value 递归处理。
-递归用到的业务类型如果需要稳定名称、GUID、反射字段、多态构造或对象工厂，仍应通过
-`registration::type_<T>("name")` 显式注册。
+静态 Codec 通过 `can_write()`、`can_read()` 和 `can_make_value()` 报告各操作。它可以在 traits 上声明 `decode_requirement`。例如需要 `borrowed_storage` 的读回操作要求宿主提供稳定存储，条件不满足时返回 `unsupported`。独立调用静态 Codec 时可传入 `context`，类型化 Plan Codec 的内存分配则使用执行选项中的结果资源。
 
 ### 配置校验 schema
 
@@ -822,170 +507,9 @@ struct sequence_traits<my_sequence<T>> {
 ```
 
 当前 text/json writer 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
-DOM reader 同时接受 `core::value` 映射 和 pair 数组形态。为具体类型登记 `serialization::positional_codec()` 后，旧读写器将 `std::pair<T, U>` 字段写成
-`[first, second]`，读入时数组长度必须等于 2，长度不匹配会返回失败。
-同一 Codec 通过 `meta::cap::tuple` 访问两种类型的位置。元组按元素数量读写，空元组对应 `[]`。原地解码前会检查各位置是否可写；遇到只读位置时，可写前缀保留原值。
-字段和容器元素都使用当前序列化上下文的注册表。需要沿用历史数组格式时，在对应类型首次注册时选择该 codec。省略登记会返回 `serialization::errc::unsupported`。例如：
+DOM reader 同时接受 `core::value` 映射和键值对数组。独立 pair 和 tuple 的存档形状见[元组的持久化](#元组的持久化)。
 
-```cpp
-using entry = std::pair<int, int>;
-auto name = caors::meta::resolve<entry>(types).name().view();
-auto status = caors::registration::type_<entry>(types, name)
-                  .meta()
-                  .capability(caors::serialization::positional_codec())
-                  .commit();
-```
-
-其中 `types` 是读写时使用的 `meta::context`。业务类型也可在同一位置登记自定义 `codec_ops`。
-
-旧字段 Codec 中的 `std::variant<Ts...>` 会写成 `[index, value]`，`index` 是当前候选下标；读入时数组长度必须等于 2，
-`index` 必须在候选范围内。目标对象处于同一分支时更新已有值。切换分支时，读取器通过构造上下文或默认构造创建候选，成功读取载荷和数组结尾后才安装候选。
-
-外部类型可以通过特化 `serialization::codec_traits<T>` 把某个类型作为原子值处理。编译期已知 `T`
-时可直接使用 `serialization::codec_of<T>()`；运行期已持有 `meta::type` 时可使用
-`serialization::find_codec(type)` 或 `type.get_capability<serialization::codec_capability>()`。
-Codec 可分别提供写出、读入和采集不可变值的函数。未登记的方向走默认逻辑或返回不支持。
-带 context 的 codec 扩展点同样使用 context-first 形式；如果 codec 只需要上下文路径，可以只提供
-context-first 版本：
-
-```cpp
-namespace caors::serialization {
-
-template <> struct codec_traits<custom_value> {
-  static constexpr bool can_write = true;
-  static constexpr bool can_read = true;
-  static constexpr bool can_make_value = true;
-
-  static caors::error write(const serialization::context& context,
-                            writer& writer,
-                            const custom_value& value);
-  static caors::error read(const serialization::context& context,
-                           reader& reader,
-                           custom_value& value);
-  static result<core::value> make_value(const serialization::context& context,
-                                   const custom_value& value);
-};
-
-}
-```
-
-### 兼容字段调度的指针和 wrapper 字段
-
-反射层把裸指针和普通 wrapper 拆成“外层持有者”和“内部 value”两层。序列化层只处理内部 value：
-
-- `T*`、`std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、`std::shared_ptr<T>`、
-  `std::optional<T>`、`std::reference_wrapper<T>` 和 `caors::objects::ref<T>` 会按内部 `T` 写出。
-- 空裸指针、空智能指针、空 `optional` 或空 `objects::ref<T>` 写出为 `null`；
-  `std::reference_wrapper<T>` 不表示空值。
-- 读入 `null` 会重置裸指针、`std::unique_ptr<T>`、`std::shared_ptr<T>`、`std::optional<T>`
-  和 `objects::ref<T>`；写入 `std::reference_wrapper<T>` 时返回 `serialization::errc::invalid_field`。
-- 读入非空值时，裸指针要求目标指针已经指向有效对象，不会自动分配内存。
-- 读入非空值时，`std::unique_ptr<T>`、`std::shared_ptr<T>` 和 `objects::ref<T>` 会在内部为空时尝试使用上下文构造策略、factory、
-  constructor 或默认构造创建 `T` 并让 wrapper 接管新对象；`std::optional<T>` 会按同一构造策略创建临时
-  `T`，再按值 move/copy 到 optional 内部，临时对象仍由序列化层销毁；`std::reference_wrapper<T>` 会写入已经绑定的对象。
-- 如果 `T` 不支持默认构造，已经存在的 `T` 对象仍可被字段反序列化写入；空智能指针和需要新增元素的容器只有在上下文构造策略或已注册
-  factory / constructor 能创建 `T` 时才会读回成功；空 `optional<T>` 读入不可默认构造 `T` 也遵循同一规则。
-- 裸指针、`std::reference_wrapper<T>` 和普通 inline wrapper 都按借用值递归处理。字段形成父指针、
-  双向链表、自环或共享对象图时，调用方应跳过反向字段或改用显式引用；`context.config.limits.max_depth`
-  只负责在递归过深时返回 `serialization::errc::recursion_limit`。
-- 多层组合按宿主绑定逐层展开，Optional 使用 `cap::optional`，指针使用旧格式专用的内联读写逻辑，例如 `std::optional<std::optional<T>>` 和
-  `std::shared_ptr<std::optional<T>>` 会最终读写内部 `T`。遇到空中间层时，拥有型 wrapper 和
-  `optional` 会按当前构造策略创建下一层；裸指针仍要求目标已经指向有效对象。
-- `std::weak_ptr<T>` 仍不作为普通 value 序列化；`objects::weak_ref<T>` 通过
-  `context.resolvers.external_refs.resolver` 按对象身份读写，不展开对象本体。
-- `caors::objects::ptr<T>` 不走内部 value 语义，仍通过 `serialization::external_ref_resolver_ops` 写出和读入对象 id 或持久 GUID。
-- 当 `std::unique_ptr<Base>`、`caors::memory::unique_ptr<Base>`、`std::shared_ptr<Base>`
-  或 `objects::ref<Base>`
-  实际持有已注册派生类对象时，序列化层会写出多态 envelope，默认字段名为 `$type` / `$value`。读回时要求派生类型可通过
-  上下文构造策略、`registration::type_<T>(name).meta().factory()`、空参数 constructor 或类型默认构造能力创建，并通过 wrapper 接管新对象。
-- 如果反序列化上下文提供 `context.resolvers.memory.result_resource`，`std::shared_ptr<T>`、
-  `caors::memory::unique_ptr<T>` 和 `objects::ref<T>` 可以保存运行期销毁回调，让资源分配和释放匹配。普通
-  `std::unique_ptr<T>` 使用标准 deleter，不能安全接管资源构造出的运行期派生对象，因此会回退到
-  默认 `new/delete` 或非资源 factory 路径。
-- 传统读取器向空 `std::optional<T>` 读入非空值时，先在独立的 `T` 候选中解码，再按值安装。
-  载荷解码失败时宿主仍为空。安装要求元素支持移动或复制构造，已有的可写元素可直接更新。
-- `objects::ref<T>` 读入非空普通值且内部为空时会通过
-  `objects::make_ref<T>(context.resolvers.memory.result_resource)` 创建对象；引用计数本身不写入存档。
-  读入多态 envelope 时会按 `$type` 构造真实派生对象，并让 `objects::ref<Base>` 接管对应控制块和销毁回调。
-
-这条规则避免序列化层隐式决定所有权。后续如果要让某类 wrapper 采用引用语义、共享身份或自定义构造策略，
-应在字段策略或专用 wrapper trait 中显式声明。
-
-## 当前类型处理边界
-
-下表涉及 `serialization::context` 的借用字符串和 span 读写规则适用于兼容字段调度。冻结 Plan 的规则见[借用视图快照](#借用视图快照)。
-
-| 类型形态 | 反射 / any 访问 | 序列化写出 | 反序列化读回 |
-| --- | --- | --- | --- |
-| 基础标量、枚举、`caors::string`、`std::string` | 保存真实 C++ 类型，可读写字段；枚举可通过 `meta::type` 的枚举能力转换 | 支持 | 支持 |
-| `std::string_view` | 保存 view 本身，不拥有字符存储 | 支持，按字符串写出 | 默认拒绝；可通过 `serialization::context::state.storage.string_view_storage` 指向外部 `string_storage` 后读回 |
-| `std::filesystem::path` | 作为普通值类型 | 支持，按通用路径字符串写出 | 支持，从字符串构造 path |
-| `std::chrono` duration / `system_clock::time_point` | 作为普通值类型 | 支持，按整数写出 | 支持，从整数构造 |
-| `guid`、`type_guid`、`resource_guid` | 作为普通值类型 | 支持，按字符串写出 | 支持，从字符串解析 |
-| `resource_ref<T>` | 保存稳定资源 GUID 和可选已解析资源指针；资源序列化适配只处理 GUID | 空值写 `null`，非空写 `resource_guid` 字符串，不展开资源对象；可收集依赖 | `null` 会清空引用；非空字符串默认只恢复未解析 GUID，也可通过 `context.resolvers.external_refs.resolver` 按策略解析 |
-| 裸指针 `T*` | 按旧格式内联访问已指向的 `T` | 空值写 `null`，非空展开内部值 | `null` 可重置；非空要求目标已经指向有效对象 |
-| `std::unique_ptr<T>`、`caors::memory::unique_ptr<T>`、`std::shared_ptr<T>` | 按旧格式内联访问内部 `T` | 空值写 `null`，非空展开内部值，支持普通类多态 envelope | `null` 重置指针。空指针读入非空值时，按构造策略创建内部值并接管所有权。需要 `memory_resource` 托管的 unique pointer 使用 `caors::memory::unique_ptr<T>`。 |
-| `std::optional<T>` | 通过 `cap::optional` 访问内联元素 | 空值写 `null`，非空展开内部值 | `null` 清空宿主。非空载荷更新已有值，空宿主在候选解码成功后安装。 |
-| `objects::ref<T>` | 按旧格式内联访问引用计数对象内部 `T` | 空值写 `null`，非空展开内部值，不写引用计数；`ref<Base>` 持有派生对象时可写出多态 envelope | `null` 可重置；普通非空值可在 `T` 默认可构造时通过 `objects::make_ref<T>(context.resolvers.memory.result_resource)` 创建对象；多态 envelope 可构造真实派生对象并接管匹配销毁回调 |
-| `std::reference_wrapper<T>` | 按旧格式内联访问已绑定的 `T` | 按内部 `T` 写出 | 只能写入已绑定对象，不能置空或重绑定 |
-| `std::weak_ptr<T>` | 只标记为不支持 wrapper，不展开 | 不支持 | 不支持 |
-| `objects::weak_ref<T>` | 弱引用本身不暴露普通 inline value | 通过 resolver 写出 `object_id` 或 `object_guid`；空或已失效引用写 `null` / `0` | 通过 resolver 找到仍由 `objects::ref<T>` 管理的对象并恢复弱引用 |
-| `objects::ptr<T>` | 作为对象指针类型，可通过 `any_ref::get_capability<objects::ptr_capability>()` 识别 | 通过 resolver 写出 `object_id` 或 `object_guid` | 通过 resolver 从 `object_id` 或 `object_guid` 写回引用 |
-| `objects::handle`、`objects::typed_handle<T>` | 作为对象身份句柄，可通过 `any_ref::get_capability<objects::handle_capability>()` 识别 | 写出 `{id,type}`，不访问 resolver | 读回 `{id,type}`，只恢复身份，不自动解析对象 |
-| 顺序容器、集合、关联容器 | 通过 `cap::sequence_view`、`cap::set_view`、`cap::associative_view` 访问 | 支持已适配 traits 的类型 | 支持拥有型容器；新增元素或临时 key/value 可走上下文构造策略，仍不可构造时返回 `serialization::errc::invalid_type`；借用视图默认拒绝 |
-| `std::span<T>` / `std::span<T, N>` | 借用顺序视图，元素是否可写由 `T` 和字段可写性决定 | 支持，按数组写出 | 默认拒绝；显式允许调用方缓冲区写入后，长度完全一致的可写 span 可以读回 |
-| `std::array<T, N>` | 固定长度顺序视图 | 支持 | 支持，但输入长度必须等于 `N`；长度不匹配返回 `serialization::errc::invalid_argument` |
-| `std::pair`、`std::tuple`、`std::variant` | pair、tuple 显式登记位置 codec，variant 通过能力视图访问 | 支持 | 支持；pair / tuple 长度、variant envelope 长度或下标错误返回 `serialization::errc::invalid_argument`；切换 variant 候选时目标候选可走上下文构造策略、factory、constructor 或默认构造 |
-
-- `std::string_view` 默认拒绝反序列化写回，避免把临时字符串读入成悬空引用。调用方如果提供
-  `serialization::context::state.storage.string_view_storage`，序列化层会把每个读入文本追加为独立字符串，再让字段
-  view 指向对应字符串；调用方必须保证该 storage 生命周期长于目标对象或目标字段。
-- `resource_ref<T>` 不拥有资源，也不延长资源生命周期。默认反序列化只恢复 GUID；运行期
-  `resource_generation` 不写入存档。调用方可以后续按 GUID 使用
-  `resources::manager::resolve()` 或 `resources::cache<T>::resolve()` 绑定实际资源对象，也可以在
-  `serialization::context` 中设置 `resolvers.external_refs.resolver` 和
-  `resolvers.external_refs.resolution` 让读入过程立即解析。
-- `resource_handle<T>` / `resource_weak_handle<T>` 是运行期所有权句柄，当前不作为默认序列化 codec。
-  需要持久化资源关系时应序列化 `resource_ref<T>` 或稳定 `resource_guid`。
-- `std::weak_ptr<T>` 默认不展开内部值。`objects::weak_ref<T>` 使用与 `objects::ptr<T>` 相同的
-  external-ref 身份格式；写出期间会短暂提升为强引用，读回目标必须仍绑定 `objects::ref<T>` 控制块。
-  resolver 未命中、动态类型不匹配或对象没有控制块时返回错误并保留字段原值。resolver 返回的裸对象
-  在解析和建立弱引用期间必须保持存活，跨线程销毁由调用方与 resolver 自行同步。
-- 裸指针、普通智能指针和 `objects::ref<T>` 按 inline value 处理，不保留对象身份、共享关系或对象图引用；
-  字段存在回边或自环时应由调用方跳过对应字段，或改用显式引用类型。`context.config.limits.max_depth`
-  会阻止无限展开，但不会把对象图转换为引用图；需要身份保持时使用 `caors::objects::ptr<T>`、
-  `caors::objects::handle` 或 `caors::objects::typed_handle<T>`。
-- 传统 JSON 和 DOM 通过 `cap::enumeration` 将枚举写为底层整数。作用域枚举可恢复底层范围内的未命名值。非作用域枚举只接受当前绑定中已登记的数值。DOM 的整数符号与目标不同时，先检查范围再转换。冻结计划中的枚举名称与别名沿用名称表。
-- 容器、指针、wrapper 和 variant 通过 `meta::type` 生成运行期视图，不要求每一种
-  `std::vector<T>`、`std::map<K, V>` 或嵌套组合都注册为 meta 类型。元素或候选值如果需要稳定名称、
-  GUID、多态构造或对象工厂，仍应作为业务类型显式注册。
-- 多层指针 / wrapper 组合逐层借用内部值并递归展开，受
-  `context.config.limits.max_depth` 保护。空裸指针、不可写引用 wrapper、弱引用或所有权不明确的中间层仍会返回
-  `serialization::errc::invalid_field` 或 `serialization::errc::unsupported`，不会隐式分配 backing storage 或决定弱引用语义。
-- `std::array<T, N>` 已支持固定长度数组读写；反序列化时数组长度必须等于 `N`，长度不匹配会返回
-  `serialization::errc::invalid_argument`。
-- `std::span<T>` / `std::span<T, N>` 已支持按借用数组视图写出和反射访问；默认不支持反序列化写回。
-  调用方显式开启 `context.config.borrowed_views.allow_caller_buffer_write` 后，只允许写入长度完全一致的
-  `std::span<T>`；所有元素会先读入暂存值，读取失败不会部分修改调用方缓冲区。
-  `std::span<const T>` 始终拒绝读回。
-- 不可默认构造类型可以作为已有直接字段、已持有 wrapper 内部值或 `variant` 当前候选被写入；需要序列化层自动实例化对象时，
-  可以通过 `context.resolvers.construction`、`registration::type_<T>(name).meta().factory()` 或空参数
-  `registration::type_<T>(name).meta().constructor<>()` 提供构造能力。没有可用构造策略时仍返回 `serialization::errc::invalid_type`。
-- `serialization::context::resolvers.memory.result_resource` 会用于资源感知 `any` 默认构造、空 `std::shared_ptr<T>`、
-  空 `caors::memory::unique_ptr<T>`、空 `objects::ref<T>` 的内部值创建、顺序容器新增元素、
-  `std::variant` 切换候选、关联容器 key/value 临时值，以及普通类多态值 factory。容器最终存储仍由目标容器
-  自身 allocator 管理；上下文不会替换已存在容器的 allocator。标准顺序容器适配会把该资源传给新增的
-  allocator-aware 元素。
-- `std::pair<T, U>` 登记位置 codec 后按二元素数组 `[first, second]` 读写；反序列化时数组长度必须等于 2，
-  否则返回 `serialization::errc::invalid_argument`。
-- `std::tuple<...>` 登记位置 codec 后按元素数组 `[v0, v1, ...]` 读写；反序列化时数组长度必须等于 tuple
-  元素数量，否则返回 `serialization::errc::invalid_argument`。
-- `std::variant<...>` 已支持按 tagged union 数组 `[index, value]` 读写；反序列化时数组长度必须等于 2，
-  `index` 必须在候选范围内，否则返回 `serialization::errc::invalid_argument`。相同候选会更新已有值；切换候选时目标候选
-  需要可通过上下文构造策略、factory、空参数 constructor 或默认构造创建，否则返回
-  `serialization::errc::invalid_type`。处于无值状态的 variant 当前返回不支持。
-- 直接值字段仍按字段声明静态类型处理；运行期动态类型记录发生在 `meta::object`
-  声明类型和真实类型不一致时，以及拥有型智能指针 wrapper envelope 上。
+冻结 Plan 的分支存档使用稳定标签。[Variant](#plan-中的-variant) 说明类型登记和分支切换。
 
 ### 读取不可变值
 
@@ -1028,53 +552,14 @@ const auto* policy = type.metadata().find<caors::serialization::record>();
 
 记录策略和字段元数据指针借用所属注册代。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式 `.field()` 必须能在提交时解析到
-对应属性；未显式填写字段时会按当前属性列表生成默认 schema。序列化字段元数据推荐在启动期或
+对应属性；兼容注册可通过 `serialization::contains(type)` 查询。序列化字段元数据推荐在启动期或
 模块加载期完成；`meta::init_registry()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
 进入只读运行期后可以调用 `meta::freeze_registry()` 冻结 primary 写入层，之后新的 schema 注册会返回
 `meta::registration_errc::frozen`；插件 schema 应通过 registry layer 发布。
 
-## 当前已实现能力
+## 验证入口
 
-- `serialization::record`：记录级字段选择策略。
-- `serialization::field_schema`：字段级序列化配置。
-- `serialization::writer`：格式后端接口。
-- `serialization::reader`：格式读入后端接口。
-- `serialization::context`：单次序列化/反序列化上下文，支持指定 `type_context`、schema version 字段过滤、多态 envelope 字段名配置、通用外部引用 resolver/collector、对象工厂和运行期资源传递。
-- `serialization::string_storage`：`std::string_view` 反序列化使用的多段字符串存储。
-- `serialization::external_ref_resolver_ops`：通用外部引用解析函数表，资源模块通过 adapter 接入。
-- `serialization::external_ref_collector_ops`：通用外部引用收集函数表，资源模块用它收集资源依赖。
-- `serialization::codec_traits<T>`：类型级 codec 特化入口。
-- `serialization::codec_of<T>()`：按 C++ 类型查询静态 codec capability；类型不要求已经显式 meta 注册。
-- `serialization::find_codec(meta::type)`：按 meta 类型查询静态 codec capability。
-- `serialization::codec_capability`：类型级 codec 查询 facade，通过 `bind(any_ref)` 创建实例 view。
-- `serialization::codec_view`：绑定实际运行期值，负责 codec 的 write、read 和 make_value。
-- `serialization::contains()`：基于 `meta::type` 查询是否挂载了序列化 schema。
-- `serialization::size(meta::context&)`：统计指定类型上下文中已注册序列化 schema 的数量；无参数版本使用默认类型上下文。
-- `serialization::text_writer`：简单文本格式后端。
-- `core::value` 是序列化使用的不可变数据树。
-- `plan.capture(ref)` 从原生根借用采集 `core::value`。
-- `serialization::value_reader`：从 DOM 中间对象读入字段的后端。
-- `serialization::json_reader`：从 JSON 文本范围直接读入字段的后端。
-- `serialization::messagepack_writer`：把通用 writer 事件编码到拥有式字节缓冲或输出流。
-- `serialization::encode_messagepack()` / `serialization::parse_messagepack()`：MessagePack DOM
-  编解码入口，从 byte span 解析；写出字节与读入暂存可指定资源。
-- `serialization::to_messagepack()` / `serialization::read_messagepack_from()`：显式传入冻结 Plan 的原生对象读写。
-- `core::record_field` 保存字段名和不可变值。
-- `core::map_entry` 保存映射键和不可变值。
-- `serialization::write_value_to()`：把中间对象树写入指定 writer。
-- `value_result`：`caors::result<core::value>` 中间值构造结果。
-- 基础标量和字符串字段输出。
-- 自定义写出字段名和跳过配置。
-- 反序列化 required/optional 缺失字段策略。
-- DOM 反序列化默认忽略未知字段。
-- 基础 schema version 字段过滤。
-- 内置 string、string_view、guid 和 type_guid codec。
-- 裸指针、普通 wrapper、`objects::ptr<T>` 和已适配容器字段。
-- 运行期 `object_id` resolver 和持久 `object_guid` resolver。
-- 基于稳定 `type_guid` 的 `meta::object` 运行期真实类型序列化。
-- 基于稳定 `type_guid`、RTTI、typed parent upcast 和可选 factory 的普通类拥有型智能指针多态序列化。
-- 不可变记录按字段名称查询，序列按位置读取。
-- 通过统一 registration builder 一次性注册 meta 字段和序列化 schema。
+记录绑定、原生构造、逻辑读写、契约导出与迁移的用例位于 [Serialization 测试](../../tests/serialization/)。
 
 ## 相关入口
 

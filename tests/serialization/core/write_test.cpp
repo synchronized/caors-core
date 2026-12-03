@@ -5,7 +5,6 @@
 
 #include "actor_plan_test_support.h"
 #include "immutable_value_test_support.h"
-#include "legacy_field_test_support.h"
 
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
@@ -205,30 +204,18 @@ TEST_CASE("serialization - scalar strings keep concrete target types", "[seriali
   CHECK(decoded.token == caors::string_name{"token.name"});
 }
 
-// 原测试文件：serialization_write_generic_writer_backend_serializes_fields_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - generic writer backend serializes fields", "[serialization]") {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<writer_actor>("caors.test.serialization.writer_actor")
-          .meta()
-          .property("id", &writer_actor::id)
-          .serialization()
-          .field("id", {}, false, 7)
-          .commit()));
-
-  numeric_field_writer writer;
-  const writer_actor actor{42};
-  const caors::error result = write_legacy_fields({}, actor, writer);
-
-  REQUIRE(result.succeeded());
-  CHECK(writer.object_open);
-  CHECK(writer.object_closed);
-  CHECK(writer.last_field_id == 7);
-  CHECK(writer.last_i64 == 42);
+TEST_CASE("冻结记录的 MessagePack 使用逻辑字段名作为键", "[serialization]") {
+  auto [plans, type] = single_field_plans<writer_actor, &writer_actor::id>(
+      caors::guid::literal("915210a0-3950-43ad-86a0-b81aed21e54f"), "id");
+  const auto plan = plans.find(type).value();
+  const auto bytes = caors::to_messagepack(plan, writer_actor{42});
+  REQUIRE(bytes);
+  const auto logical = caors::serialization::parse_messagepack(bytes->view());
+  REQUIRE(logical);
+  REQUIRE(logical->find_field("id"));
+  writer_actor target{};
+  REQUIRE(caors::read_messagepack_from(plan, target, bytes->view()));
+  CHECK(target.id == 42);
 }
 
 TEST_CASE("只有逻辑字段名的记录无法写入要求数字编号的后端", "[serialization]") {

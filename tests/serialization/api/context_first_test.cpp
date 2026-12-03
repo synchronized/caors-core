@@ -74,44 +74,29 @@ template <> struct codec_traits<caors::tests::serialization::api::context_codec_
 
 namespace {
 
-TEST_CASE("显式位置 Codec 把调用方版本传入元素的静态 Codec", "[serialization]") {
+TEST_CASE("兼容静态 Codec 在采集和读写时收到调用方的版本", "[serialization]") {
   using namespace caors::tests::serialization::api;
   namespace ser = caors::serialization;
-  using row = std::tuple<context_codec_value>;
-  caors::meta::registry registry;
-  caors::meta::context types{registry};
-  REQUIRE_FALSE(
-      caors::registration::type_<context_codec_value>(types, "test.context_codec_value").commit());
-  REQUIRE_FALSE(caors::registration::type_<row>(types, "test.context_codec_row")
-                    .meta()
-                    .capability(ser::positional_codec())
-                    .commit());
-  const auto type = caors::meta::find<row>(types);
-  const auto codec = ser::find_codec(type);
-  REQUIRE(codec);
   ser::context context{};
-  context.type_context = &types;
   context.config.fields.schema_version = 5;
-  const row source{context_codec_value{7}};
-  const auto bound = codec.bind(caors::meta::any_ref::from(type, &source));
-  auto value = bound.make_value(context);
+  const context_codec_value source{7};
+  const auto codec = ser::codec_of<context_codec_value>();
+  const auto bound = codec.bind(caors::any_ref::from(source));
+  const auto value = bound.make_value(context);
   REQUIRE(value);
-  REQUIRE(value->as_sequence());
-  REQUIRE(value->as_sequence()->elements.size() == 1);
-  CHECK(value->as_sequence()->elements.front().content == caors::core::value{507});
+  CHECK(*value == caors::core::value{507});
   ser::json_field_writer writer;
   REQUIRE(bound.write(context, writer).succeeded());
-  CHECK(writer.text() == "[507]");
-
-  row decoded{};
-  auto target = codec.bind(caors::meta::make_any_ref(type, decoded));
-  ser::json_reader json{"[512]"};
+  CHECK(writer.text() == "507");
+  context_codec_value decoded{};
+  const auto target = codec.bind(caors::any_ref::from(decoded));
+  ser::json_reader json{"512"};
   REQUIRE(target.read(context, json).succeeded());
-  CHECK(std::get<0>(decoded).value == 12);
+  CHECK(decoded.value == 12);
   context.config.fields.schema_version = 4;
   ser::field_value_reader dom{*value};
   REQUIRE(target.read(context, dom).succeeded());
-  CHECK(std::get<0>(decoded).value == 107);
+  CHECK(decoded.value == 107);
 }
 
 TEST_CASE("冻结 Plan 的 JSON 和逻辑读入在暂存作用域结束后保留结果", "[serialization][memory]") {
