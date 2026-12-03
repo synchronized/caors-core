@@ -4,7 +4,7 @@
 // 原测试文件：serialization_vector_deserializes_vector_fields_from_arrays_test.cpp
 
 #include "actor_plan_test_support.h"
-#include "legacy_field_test_support.h"
+#include "owned_int_test_support.h"
 
 using namespace caors::tests::serialization;
 
@@ -243,23 +243,32 @@ TEST_CASE("指针向量字段必须显式声明元素的持久化表示", "[seri
   }
 }
 
-TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]") {
-  require_unique_ptr_vector_actor_metadata();
-
+TEST_CASE("显式选择可空整数表示后独占指针向量可以读写", "[serialization]") {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(register_owned_int(types));
+  REQUIRE_FALSE(types
+                    .type<unique_ptr_vector_actor>(
+                        caors::guid::literal("e4ca2fda-4b98-4666-ae66-2f6a53c979d8"))
+                    .property<&unique_ptr_vector_actor::values>("values")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  auto [plans, type] = record_plans<unique_ptr_vector_actor>(types);
+  const auto plan = plans.find(type).value();
   unique_ptr_vector_actor actor{};
   actor.values.push_back(std::make_unique<int>(7));
   actor.values.push_back(std::unique_ptr<int>{});
   actor.values.push_back(std::make_unique<int>(9));
 
-  caors::serialization::json_field_writer writer;
-  REQUIRE(write_legacy_fields({}, actor, writer).succeeded());
-  const auto& text = writer.text();
-  CHECK(text == R"({"values":[7,null,9]})");
+  const auto text = caors::to_json(plan, actor);
+  REQUIRE(text);
+  CHECK(*text == R"({"values":[7,null,9]})");
 
   unique_ptr_vector_actor decoded{};
-  caors::serialization::json_reader input{R"({"values":[4,null,6]})"};
-  const caors::error result = read_legacy_fields({}, decoded, input);
-  REQUIRE(result.succeeded());
+  REQUIRE(caors::read_json_from(plan, decoded, R"({"values":[4,null,6]})"));
+  auto* before = decoded.values.front().get();
+  CHECK_FALSE(caors::read_json_from(plan, decoded, R"({"values":[1,"bad"]})"));
+  CHECK(decoded.values.front().get() == before);
   REQUIRE(decoded.values.size() == 3);
   REQUIRE(decoded.values[0] != nullptr);
   CHECK(*decoded.values[0] == 4);

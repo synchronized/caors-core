@@ -5,7 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
-#include "legacy_field_test_support.h"
+#include "owned_int_test_support.h"
 #include <memory>
 
 using namespace caors::tests::serialization;
@@ -47,37 +47,6 @@ TEST_CASE("serialization - rejects std tuple length mismatch", "[serialization]"
   CHECK(std::get<0>(actor.entry) == 7);
   CHECK(std::get<1>(actor.entry) == "seven");
   CHECK(std::get<2>(actor.entry) == 1.5F);
-}
-
-// 原测试文件：serialization_tuple_variant_rejects_std_variant_invalid_data_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - rejects std variant invalid data", "[serialization]") {
-  require_serializable_property_type<variant_actor>("caors.test.serialization.variant_actor",
-                                                    "entry", &variant_actor::entry);
-
-  variant_actor actor{};
-  actor.entry = caors::string{"seven"};
-  caors::serialization::json_reader invalid_index_input{R"({"entry":[9,"bad"]})"};
-  const caors::error invalid_index = read_legacy_fields({}, actor, invalid_index_input);
-
-  CHECK(invalid_index.failed());
-  CHECK(invalid_index.code().category() == caors::serialization::error_category());
-  CHECK(invalid_index == caors::serialization::errc::invalid_argument);
-  REQUIRE(std::holds_alternative<caors::string>(actor.entry));
-  CHECK(std::get<caors::string>(actor.entry) == "seven");
-
-  caors::serialization::json_reader invalid_length_input{R"({"entry":[1]})"};
-  const caors::error invalid_length = read_legacy_fields({}, actor, invalid_length_input);
-
-  CHECK(invalid_length.failed());
-  CHECK(invalid_length.code().category() == caors::serialization::error_category());
-  CHECK(invalid_length == caors::serialization::errc::invalid_argument);
-  REQUIRE(std::holds_alternative<caors::string>(actor.entry));
-  CHECK(std::get<caors::string>(actor.entry) == "seven");
 }
 
 // 原测试文件：serialization_tuple_variant_roundtrips_std_pair_fields_test.cpp
@@ -190,6 +159,11 @@ TEST_CASE("记录中的 variant 按稳定标签采集和恢复异质分支", "[s
   REQUIRE(json);
   REQUIRE(caors::read_json_from(plan, decoded, *json));
   CHECK(decoded.entry == next.entry);
+  for (auto bad : {R"({"entry":{"$case":40,"$value":1}})", R"({"entry":{"$case":10}})",
+                   R"({"entry":{"$case":10,"$value":"bad"}})"}) {
+    REQUIRE_FALSE(caors::read_json_from(plan, decoded, bad));
+    CHECK(decoded.entry == next.entry);
+  }
 }
 
 namespace {
@@ -198,61 +172,95 @@ struct repeated_variant_actor {
 };
 } // namespace
 
-TEST_CASE("只移动宿主按重复候选的下标解码，载荷失败保留原分支", "[serialization]") {
-  require_serializable_property_type<repeated_variant_actor>(
-      "caors.test.serialization.repeated_variant_actor", "entry", &repeated_variant_actor::entry);
+TEST_CASE("只移动宿主按稳定标签恢复同类型的不同分支", "[serialization]") {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(register_owned_int(types));
+  REQUIRE_FALSE(types
+                    .type<decltype(repeated_variant_actor::entry)>(
+                        caors::guid::literal("1ba2486e-dc4e-4139-abde-4be6edfcaba0"))
+                    .metadata(ser::variant_schema{
+                        caors::guid::literal("3e319834-f68a-4258-b102-a0e61374da2e"), {90, 40, 70}})
+                    .commit());
+  REQUIRE_FALSE(types
+                    .type<repeated_variant_actor>(
+                        caors::guid::literal("8c5f860d-e704-4f65-abbc-bf48dece9106"))
+                    .property<&repeated_variant_actor::entry>("entry")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  auto [plans, type] = record_plans<repeated_variant_actor>(types);
+  const auto plan = plans.find(type).value();
   repeated_variant_actor actor;
-  caors::serialization::json_reader actor_input{R"({"entry":[1,"bad"]})"};
-  REQUIRE(read_legacy_fields({}, actor, actor_input).failed());
+  REQUIRE_FALSE(caors::read_json_from(plan, actor, R"({"entry":{"$case":40,"$value":"bad"}})"));
   REQUIRE(actor.entry.index() == 0);
   CHECK(std::get<0>(actor.entry) == 3);
-  caors::serialization::json_reader next_input{R"({"entry":[1,11]})"};
-  REQUIRE(read_legacy_fields({}, actor, next_input).succeeded());
+  REQUIRE(caors::read_json_from(plan, actor, R"({"entry":{"$case":40,"$value":11}})"));
   REQUIRE(actor.entry.index() == 1);
   CHECK(std::get<1>(actor.entry) == 11);
-  caors::serialization::text_writer text_output;
-  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
-  CHECK(text_output.text() == R"({"entry":[1,11]})");
-  auto dom = caors::serialization::parse_json(text_output.text());
-  REQUIRE(dom);
+  const auto json = caors::to_json(plan, actor);
+  REQUIRE(json);
+  CHECK(*json == R"({"entry":{"$case":40,"$value":11}})");
+  actor.entry.emplace<2>(std::make_unique<int>(12));
+  const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
+  REQUIRE(value);
   repeated_variant_actor decoded;
-  caors::serialization::field_value_reader dom_reader{*dom};
-  REQUIRE(read_legacy_fields({}, decoded, dom_reader).succeeded());
-  REQUIRE(decoded.entry.index() == 1);
-  CHECK(std::get<1>(decoded.entry) == 11);
+  REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
+  REQUIRE(decoded.entry.index() == 2);
+  REQUIRE(std::get<2>(decoded.entry));
+  CHECK(*std::get<2>(decoded.entry) == 12);
 }
 
-TEST_CASE("旧数组格式由当前注册表为 pair 字段显式选择", "[serialization]") {
+TEST_CASE("位置 Codec 按注册表选择，异质 pair 解码失败保留原值", "[serialization]") {
+  using entry = decltype(pair_actor::entry);
+  namespace ser = caors::serialization;
   caors::meta::registry registry;
   caors::meta::context types{registry};
-  caors::serialization::context context;
-  context.type_context = &types;
-
-  REQUIRE_FALSE(caors::registration::type_<pair_actor>(types, "local.pair_actor")
+  ser::context ctx;
+  ctx.type_context = &types;
+  const auto intrinsic = caors::meta::resolve<entry>(types);
+  CHECK_FALSE(ser::find_codec(intrinsic));
+  REQUIRE_FALSE(caors::registration::type_<entry>(types, intrinsic.name().view())
                     .meta()
-                    .property("entry", &pair_actor::entry)
-                    .serialization()
+                    .capability(ser::positional_codec())
                     .commit());
-  pair_actor actor{{7, caors::string{"seven"}}};
-  caors::serialization::json_field_writer missing_writer;
-  CHECK(write_legacy_fields(context, actor, missing_writer) ==
-        caors::serialization::errc::unsupported);
-  caors::serialization::json_reader actor_input{R"({"entry":[9,"nine"]})"};
-  REQUIRE(read_legacy_fields(context, actor, actor_input) ==
-          caors::serialization::errc::unsupported);
-  CHECK(actor.entry.first == 7);
-  CHECK(actor.entry.second == "seven");
+  const auto local = caors::meta::find<entry>(types);
+  entry native{7, "seven"};
+  const auto codec = ser::find_codec(local).bind(caors::meta::make_any_ref(local, native));
+  REQUIRE(codec);
+  ser::json_reader bad{R"([9,{}])"};
+  CHECK(codec.read(ctx, bad).failed());
+  CHECK(native == entry{7, "seven"});
+  ser::json_reader good{R"([9,"nine"])"};
+  REQUIRE(codec.read(ctx, good).succeeded());
+  ser::json_field_writer writer;
+  REQUIRE(codec.write(ctx, writer).succeeded());
+  CHECK(writer.text() == R"([9,"nine"])");
+}
 
-  using entry_type = decltype(actor.entry);
-  const auto name = caors::meta::resolve<entry_type>(types).name().view();
-  REQUIRE_FALSE(caors::registration::type_<entry_type>(types, name)
-                    .meta()
-                    .capability(caors::serialization::positional_codec())
-                    .commit());
-  caors::serialization::json_reader next_input{R"({"entry":[9,"nine"]})"};
-  REQUIRE_FALSE(read_legacy_fields(context, actor, next_input));
-  caors::serialization::json_field_writer writer;
-  REQUIRE(write_legacy_fields(context, actor, writer).succeeded());
-  const auto& json = writer.text();
-  CHECK(json == R"({"entry":[9,"nine"]})");
+TEST_CASE("位置 Codec 支持空元组，遇到只读位置保留可写前缀", "[serialization]") {
+  namespace ser = caors::serialization;
+  std::tuple<> empty;
+  require_positional_codec<decltype(empty)>();
+  const auto empty_codec =
+      ser::find_codec(caors::meta::find<decltype(empty)>()).bind(caors::any_ref::from(empty));
+  REQUIRE(empty_codec);
+  ser::json_field_writer writer;
+  REQUIRE(empty_codec.write({}, writer).succeeded());
+  CHECK(writer.text() == "[]");
+  ser::json_reader input{"[]"};
+  REQUIRE(empty_codec.read({}, input).succeeded());
+  auto value = empty_codec.make_value({});
+  REQUIRE(value);
+  REQUIRE(value->as_sequence());
+  CHECK(value->as_sequence()->elements.empty());
+
+  std::pair<int, const int> mixed{3, 4};
+  require_positional_codec<decltype(mixed)>();
+  const auto mixed_codec =
+      ser::find_codec(caors::meta::find<decltype(mixed)>()).bind(caors::any_ref::from(mixed));
+  REQUIRE(mixed_codec);
+  ser::json_reader invalid{"[8,9]"};
+  CHECK(mixed_codec.read({}, invalid) == ser::errc::invalid_field);
+  CHECK(mixed.first == 3);
+  CHECK(mixed.second == 4);
 }

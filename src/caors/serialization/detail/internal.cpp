@@ -2,9 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/error.h"
-#include "construction.h"
 #include "helpers.h"
 #include "polymorphic.h"
+#include "value_access.h"
 
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/optional.h"

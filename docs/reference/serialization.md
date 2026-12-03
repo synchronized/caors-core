@@ -142,7 +142,7 @@ auto status = types.type<distance>(distance_guid)
 
 ### 原生指针字段
 
-`T*`、`std::unique_ptr<T>`、`std::shared_ptr<T>` 可以通过反射检查。冻结 Plan 只处理记录策略选中的属性，默认 `record{}` 只包含显式标记的字段。选中的字段若缺乏持久化策略，构建阶段即返回错误及字段路径。需要保存资源 ID 或对象 ID 时，为业务类型登记身份引用或 Codec。需要按值保存独占多态对象时，登记具体候选并使用 `core::owned_object<Base>`。
+`T*`、`std::unique_ptr<T>`、`std::shared_ptr<T>` 可以通过反射检查。冻结 Plan 只处理记录策略选中的属性，默认 `record{}` 只包含显式标记的字段。选中的字段若缺乏持久化策略，构建阶段即返回错误及字段路径。需要保存资源 ID 或对象 ID 时，为业务类型登记身份引用或 Codec。需要按值保存独占多态对象时，登记具体候选并使用 `core::owned_object<Base>`。若容器中独占指针的业务含义只是一个可空值，可在该注册代为元素类型显式选择 `representation`，并提供双向转换。[可空整数向量用例](../../tests/serialization/container/vector_test.cpp)
 
 ### 借用视图快照
 
@@ -823,7 +823,7 @@ struct sequence_traits<my_sequence<T>> {
 当前 text/json writer 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
 DOM reader 同时接受 `core::value` 映射 和 pair 数组形态。为具体类型登记 `serialization::positional_codec()` 后，旧读写器将 `std::pair<T, U>` 字段写成
 `[first, second]`，读入时数组长度必须等于 2，长度不匹配会返回失败。
-同一 codec 将 `std::tuple<Ts...>` 字段写成 `[v0, v1, ...]`，读入时数组长度必须等于 tuple 元素数量。
+同一 Codec 通过 `meta::cap::tuple` 访问两种类型的位置。元组按元素数量读写，空元组对应 `[]`。原地解码前会检查各位置是否可写；遇到只读位置时，可写前缀保留原值。
 字段和容器元素都使用当前序列化上下文的注册表。需要沿用历史数组格式时，在对应类型首次注册时选择该 codec。省略登记会返回 `serialization::errc::unsupported`。例如：
 
 ```cpp
@@ -837,7 +837,7 @@ auto status = caors::registration::type_<entry>(types, name)
 
 其中 `types` 是读写时使用的 `meta::context`。业务类型也可在同一位置登记自定义 `codec_ops`。
 
-普通 `std::variant<Ts...>` 字段会写成 `[index, value]`，`index` 是当前候选下标；读入时数组长度必须等于 2，
+旧字段 Codec 中的 `std::variant<Ts...>` 会写成 `[index, value]`，`index` 是当前候选下标；读入时数组长度必须等于 2，
 `index` 必须在候选范围内。目标对象处于同一分支时更新已有值。切换分支时，读取器通过构造上下文或默认构造创建候选，成功读取载荷和数组结尾后才安装候选。
 
 外部类型可以通过特化 `serialization::codec_traits<T>` 把某个类型作为原子值处理。编译期已知 `T`

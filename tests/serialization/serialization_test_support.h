@@ -173,20 +173,8 @@ struct non_default_field_actor {
   non_default_value value{1};
 };
 
-struct non_default_vector_actor {
-  caors::vector<non_default_value> values{};
-};
-
 struct non_default_unique_ptr_actor {
   std::unique_ptr<non_default_value> value{};
-};
-
-struct non_default_optional_actor {
-  std::optional<non_default_value> value{};
-};
-
-struct non_default_variant_actor {
-  std::variant<int, non_default_value> value{0};
 };
 
 struct takeover_rollback_value {
@@ -449,34 +437,10 @@ inline void require_non_default_value_metadata() {
           .property("value", &non_default_value::value)
           .serialization()
           .commit()));
-  REQUIRE(registration_result_ok(caors::registration::type_<non_default_field_actor>(
-                                     "caors.test.serialization.non_default_field_actor")
-                                     .meta()
-                                     .property("value", &non_default_field_actor::value)
-                                     .serialization()
-                                     .commit()));
-  REQUIRE(registration_result_ok(caors::registration::type_<non_default_vector_actor>(
-                                     "caors.test.serialization.non_default_vector_actor")
-                                     .meta()
-                                     .property("values", &non_default_vector_actor::values)
-                                     .serialization()
-                                     .commit()));
   REQUIRE(registration_result_ok(caors::registration::type_<non_default_unique_ptr_actor>(
                                      "caors.test.serialization.non_default_unique_ptr_actor")
                                      .meta()
                                      .property("value", &non_default_unique_ptr_actor::value)
-                                     .serialization()
-                                     .commit()));
-  REQUIRE(registration_result_ok(caors::registration::type_<non_default_optional_actor>(
-                                     "caors.test.serialization.non_default_optional_actor")
-                                     .meta()
-                                     .property("value", &non_default_optional_actor::value)
-                                     .serialization()
-                                     .commit()));
-  REQUIRE(registration_result_ok(caors::registration::type_<non_default_variant_actor>(
-                                     "caors.test.serialization.non_default_variant_actor")
-                                     .meta()
-                                     .property("value", &non_default_variant_actor::value)
                                      .serialization()
                                      .commit()));
 }
@@ -536,15 +500,6 @@ inline void require_failing_takeover_actor_metadata() {
                                      "caors.test.serialization.failing_takeover_actor")
                                      .meta()
                                      .property("value", &failing_takeover_actor::value)
-                                     .serialization()
-                                     .commit()));
-}
-
-inline void require_unique_ptr_vector_actor_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<unique_ptr_vector_actor>(
-                                     "caors.test.serialization.unique_ptr_vector_actor")
-                                     .meta()
-                                     .property("values", &unique_ptr_vector_actor::values)
                                      .serialization()
                                      .commit()));
 }

@@ -10,7 +10,6 @@
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value.h"
-#include "caors/meta/value/view_factory.h"
 #include "caors/serialization/codec_ops.h"
 
 namespace caors::serialization::detail {
@@ -484,40 +483,3 @@ error read_field(field_reader& reader, void* object, const field_runtime_schema&
 }
 
 } // namespace caors::serialization::detail
-
-namespace caors::serialization {
-
-codec_ops positional_codec() noexcept {
-  return {
-      .write_ref = [](const context& ctx, field_writer& out, const meta::any_ref& host) -> error {
-        switch (host.get_type().kind()) {
-        case meta::type_kind::pair:
-          return detail::write_pair_value(out, meta::make_pair_view(host), ctx);
-        case meta::type_kind::tuple:
-          return detail::write_tuple_value(out, meta::make_tuple_view(host), ctx);
-        default:
-          return errc::unsupported;
-        }
-      },
-      .read = [](const context& ctx, field_reader& in, const meta::any_ref& host) -> error {
-        switch (host.get_type().kind()) {
-        case meta::type_kind::pair:
-          return detail::read_pair_value(in, host, ctx);
-        case meta::type_kind::tuple:
-          return detail::read_tuple_value(in, host, ctx);
-        default:
-          return errc::unsupported;
-        }
-      },
-      .make_value_ref = [](const context& ctx, const meta::any_ref& host) -> result<core::value> {
-        const auto kind = host.get_type().kind();
-        if (kind != meta::type_kind::pair && kind != meta::type_kind::tuple)
-          return unexpected{error{errc::unsupported}};
-        return kind == meta::type_kind::pair
-                   ? detail::make_pair_value(meta::make_pair_view(host), ctx)
-                   : detail::make_tuple_value(meta::make_tuple_view(host), ctx);
-      },
-  };
-}
-
-} // namespace caors::serialization
