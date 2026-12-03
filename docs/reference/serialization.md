@@ -25,7 +25,7 @@ auto saved = caors::serialization::to_json(plan, config);
 
 同一计划用 `to_messagepack(plan, host.as_const())` 写出字节，用 `read_messagepack_from(plan, host, bytes.view())` 读回。需要接收完整逻辑事件时可调用 `plan.write(logical_writer, host.as_const())`；`value_writer` 的 `finish()` 在收到一个完整根后交付值。外部 writer 在失败前可能已经收到部分事件。
 
-公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `field_reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
+公共 reader、writer 和 Codec 回调可返回带有自定义标准分类的 `caors::error`。
 
 冻结 Plan 的 `writer` 以逻辑事件描述标量、字段、序列身份和标签等内容。普通配置可以直接写进调用方的缓冲区。需要保留完整逻辑值时使用 `value_writer`。
 
@@ -59,16 +59,16 @@ auto saved = caors::serialization::to_json(plan, config);
 
 以完整历史快照和相邻修订调用 `record_migration::build(snapshots, revisions)`。每一步显式指定中间快照，由局部记录 GUID 和版本定位修改；外层记录可以沿用原版本。迁移校验源值和每一步的结果，编译后的链与注册表寿命独立。使用自定义回调时须保持其实现可用。[迁移接口](../../include/caors/serialization/record_migration.h)
 
-只含版本化记录、标量和位置序列的旧调用方仍可使用 `export_record_schemas()` 和下例的双快照接口。完整快照使用 `export_schema()`，可保留未版本化记录的结构。
-
 例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `core::value`，`override_path` 是宿主持久化的字段路径。
 
 ```cpp
 namespace ser = caors::serialization;
 ser::record_revision revision{stats_guid, 1, 2, {{"legacy_score", "score"}}, {"removed"}};
-auto current_records = plan.export_record_schemas();
-if (!current_records) return current_records.error().cause;
-auto step = ser::record_migration::build(save_guid, old_records, *current_records, revision);
+auto current = plan.export_schema();
+if (!current) return current.error().cause;
+// historical_schema 是从存档契约文档恢复的 data_schema。
+auto step = ser::record_migration::build(std::array{historical_schema, *current},
+                                         std::span{&revision, 1});
 if (!step) return step.error().cause;
 auto upgraded = step->migrate(historical_value);
 if (!upgraded) return upgraded.error().cause;
@@ -274,12 +274,11 @@ auto status = types.type<ticket>(ticket_id)
 ### 命名空间
 
 序列化模块的推荐类型名位于 `caors::serialization` 命名空间，例如
-`serialization::record`、`serialization::field_options`、`serialization::field_schema`、`serialization::polymorphic_options`、
-`serialization::writer`、`serialization::reader`、`serialization::text_writer`、
+`serialization::record`、`serialization::field_options`、`serialization::field_schema`、
+`serialization::writer`、`serialization::reader`、
 `serialization::json_writer`、`serialization::json_reader`、`serialization::value_reader` 和
 `serialization::cap::codec`。
-根命名空间提供 `to_json`、`read_json_from`、`to_messagepack` 和 `read_messagepack_from` 四个配置入口的别名。reader、writer、result 以及
-`write_*_to()` 这类复用调用方 sink 的入口使用 `serialization::` 下的短名称。
+根命名空间提供 `to_json`、`read_json_from`、`to_messagepack` 和 `read_messagepack_from` 四个配置入口的别名。其他入口使用 `serialization::` 下的名称。
 
 ### 文件组织
 
@@ -287,15 +286,14 @@ auto status = types.type<ticket>(ticket_id)
 
 - `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。写出对象从 `writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
 - `caors/serialization/plan_set.h` 提供记录与字段元数据、冻结计划和执行选项。
-- `caors/serialization/types.h`：兼容字段 Reader 的多态封装字段名和逻辑值解析结果类型。
+- `caors/serialization/types.h`：逻辑值解析结果类型。
 - `caors/serialization/schema_query.h`：序列化 schema 查询入口。
-- `caors/serialization/writer.h`：`serialization::writer`、`serialization::text_writer` 和
-  `serialization::json_writer`。
+- `caors/serialization/writer.h` 提供逻辑 Writer 接口，`caors/serialization/json_writer.h` 提供普通 JSON 写出后端。
 - `caors/serialization/reader.h`：`serialization::reader`。
 - `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
-- `caors/serialization/dom_reader.h`：从不可变值读入的 reader 后端。
+- `caors/serialization/logical_io.h`：逻辑节点、读写事件和借用不可变值的 Reader。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
-- `caors/serialization/operations.h` 提供 JSON 解析和不可变值的字段后端写出。
+- `caors/serialization/operations.h` 提供 普通 JSON 解析入口。
 - `caors/serialization/plan_io.h` 提供冻结计划的 JSON 与 MessagePack 原生读写入口。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
@@ -309,8 +307,7 @@ auto status = types.type<ticket>(ticket_id)
 buffer：
 
 - `to_xxx()`：从对象生成一个新的结果，例如 `to_json(plan, object)`。
-- `serialization::write_xxx_to()`：把对象或 DOM 写到调用方提供的 sink，例如
-  `serialization::write_value_to()`。
+- `plan.write(writer, root)` 将原生对象写到调用方提供的逻辑后端。
 - `read_xxx_from()`：从调用方提供的 source 读入已有对象，例如 `read_json_from(plan, object, text)`。
 - `parse_xxx()`：只表示把格式文本、流或路径解析为 DOM，不直接写入 C++ 对象。
 
@@ -321,14 +318,14 @@ buffer：
 | API / 配置 | 用途 | 备注 |
 | --- | --- | --- |
 | `plan.capture(root)` | 采集不可变值 | 接受同代的可写或只读根借用 |
-| `serialization::write_value_to(writer, value)` | 把不可变值写入 writer | 不依赖 C++ 对象实例 |
+| `encode_value_json(schema, value)` | 按契约将不可变值写为普通 JSON | 返回拥有型文本 |
 | `to_json(plan, object)` | 输出普通配置 JSON | 按根的冻结契约编码 |
 | `plan.write(writer, root)` | 直接写到格式后端 | 支持直接写出的根可复用 JSON writer 的输出缓冲区 |
 | `serialization::parse_json()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json_options` |
 | `plan.restore_into(root, value)` | 从不可变值读回对象 | 按冻结契约预检并写回可写根 |
 | `read_json_from(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
 | `serialization::execution_options` | Plan 单次执行的资源与预算 | 设置结果资源、暂存资源、逻辑深度和大小上限 |
-| `serialization::polymorphic_options` | 兼容字段 Reader 的多态封装选项 | 默认字段名为 `$type` 和 `$value` |
+| `read_polymorphic_envelope(node, type_field, value_field)` | 读取类型 GUID 并借用载荷 | 字段名默认为 `$type` 和 `$value` |
 | `json_options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
 
 自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。原生记录通过 `constructor_binding` 或 `factory_binding` 声明构造参数，自定义 Codec 可实现 `construct(reader_node, memory_resource*)`。根的深度为 1，单次操作用 `execution_options::max_depth` 限制逻辑树深度。
@@ -351,11 +348,11 @@ auto field = property.metadata().find<caors::serialization::field>();
 
 ### 兼容字段写出后端
 
-`field_writer` 接收 `begin_object()`、`begin_field(field_schema)` 等事件，`text_writer` 和 `json_field_writer` 接受按名称写出的字段。`write_value_to(field_writer&, const core::value&)` 可以输出匿名记录；要求数字编号的后端会拒绝只有名称的字段。
+`field_writer` 接收 `begin_object()` 和 `begin_field(field_schema)` 等事件。自定义数字编号后端可以直接读取字段描述中的编号。冻结 Plan 的普通记录按逻辑字段名保存。
 
-### 兼容字段读入后端
+### 读取多态封装
 
-`json_reader` 从文本读取，`field_value_reader` 从不可变值读取。两个后端均可直接传入 `polymorphic_options` 指定类型和载荷字段，取得类型 GUID，进入和退出载荷。派生对象的创建和所有权转移按其冻结计划或业务工厂处理。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
+工具可在普通 JSON 解析后使用 `read_polymorphic_envelope(reader_node{value})` 读取多态封装，也可传入自定义类型字段名和载荷字段名。返回的载荷节点借用原输入。派生对象按冻结计划或业务工厂构造。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 
 ### JSON
 
@@ -461,8 +458,8 @@ struct sequence_traits<my_sequence<T>> {
 }
 ```
 
-当前 text/json writer 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
-DOM reader 同时接受 `core::value` 映射和键值对数组。独立 pair 和 tuple 的存档形状见[元组的持久化](#元组的持久化)。
+当前 JSON 字段后端 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
+独立 pair 和 tuple 的存档形状见[元组的持久化](#元组的持久化)。
 
 冻结 Plan 的分支存档使用稳定标签。[Variant](#plan-中的-variant) 说明类型登记和分支切换。
 

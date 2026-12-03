@@ -14,7 +14,6 @@ namespace caors::serialization::detail {
 struct registered_fields {};
 
 [[nodiscard]] base::string_name serialized_field_name(const field_schema& field) noexcept;
-[[nodiscard]] error validate_field_for_writer(const field_schema& field, format_features features);
 [[nodiscard]] value_result parse_json_value(std::string_view text, json_options options,
                                             memory::memory_resource* scratch_resource = nullptr);
 } // namespace caors::serialization::detail

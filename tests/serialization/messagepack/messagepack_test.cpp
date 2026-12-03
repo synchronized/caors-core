@@ -345,8 +345,7 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
   CHECK(temporary_tracking.statistics().bytes_in_use == 0);
 }
 
-TEST_CASE("serialization - MessagePack writer accepts generic writer events",
-          "[serialization][messagepack]") {
+TEST_CASE("普通 MessagePack 保留记录、序列和整数映射键", "[serialization][messagepack]") {
   caors::core::record_builder root_builder;
   REQUIRE(root_builder.insert("id", caors::core::value(std::uint64_t{7})));
 
@@ -363,12 +362,12 @@ TEST_CASE("serialization - MessagePack writer accepts generic writer events",
   REQUIRE(root_builder.insert("labels", std::move(labels)));
   auto root = std::move(root_builder).build().value();
 
-  caors::serialization::messagepack_field_writer writer;
-  REQUIRE(caors::serialization::write_value_to(writer, root).succeeded());
-  REQUIRE_FALSE(writer.bytes().empty());
+  const auto bytes = caors::serialization::encode_messagepack(root);
+  REQUIRE(bytes);
+  REQUIRE_FALSE(bytes->empty());
 
   const caors::serialization::value_result decoded =
-      caors::serialization::parse_messagepack(writer.bytes());
+      caors::serialization::parse_messagepack(bytes->view());
   REQUIRE(decoded.succeeded());
   const caors::core::value* id = test_field_value(*decoded, "id");
   REQUIRE(id != nullptr);
@@ -384,7 +383,11 @@ TEST_CASE("serialization - MessagePack writer accepts generic writer events",
   REQUIRE(decoded_labels->as_map()->entries.size() == 1);
   CHECK(*decoded_labels->as_map()->entries[0].key.get_if<std::uint64_t>() == 3);
   CHECK(*decoded_labels->as_map()->entries[0].content.as_string() == "three");
+}
 
+TEST_CASE("MessagePack 字段后端可重置后写入新的根", "[serialization][messagepack]") {
+  caors::serialization::messagepack_field_writer writer;
+  REQUIRE(writer.write_i64(7).succeeded());
   writer.reset();
   CHECK(writer.bytes().empty());
   REQUIRE(writer.write_null().succeeded());

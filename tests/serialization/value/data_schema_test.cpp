@@ -14,27 +14,29 @@ using kind = core::value_kind;
 constexpr auto game = guid::literal("33178eb6-1db2-4937-9ba9-d24021e9cbda");
 constexpr auto player = guid::literal("ce6fac4e-64aa-4d49-b8f8-eba0a6344f56");
 TEST_CASE("历史快照从普通 JSON 迁移玩家字段与路径，无需注册原生类型", "[serialization][schema]") {
-  const ser::record_schema root{
-      game,
-      4,
-      {{"players", kind::sequence, true, {}, ser::sequence_element_schema{kind::record, player}}}};
-  const std::array before{root, ser::record_schema{player, 1, {{"points", kind::int64, true}}}};
-  const std::array after{root, ser::record_schema{player, 2, {{"score", kind::int64, true}}}};
-  auto historic = ser::data_schema::from_records(game, before).value();
+  auto snapshot = [](std::uint32_t version, base::string name) {
+    const std::array<ser::schema_node, 4> nodes{
+        ser::schema_record{game, 4, {{"players", 1, true}}},
+        ser::schema_sequence{2, core::sequence_mode::positional},
+        ser::schema_record{player, version, {{name, 3, true}}}, kind::int64};
+    return ser::data_schema::build(nodes).value();
+  };
+  auto historic = snapshot(1, "points");
+  auto current = snapshot(2, "score");
   auto doc = ser::encode_schema(historic).value();
   auto exported = ser::encode_value_json(doc).value();
   auto offline = ser::decode_schema(ser::decode_value_json(exported).value()).value();
   auto old =
       ser::decode_value_json(offline, R"({"players":[{"points":9223372036854775807}]})").value();
-  auto step =
-      ser::record_migration::build(game, before, after, {player, 1, 2, {{"points", "score"}}})
-          .value();
+  auto step = ser::record_migration::build(
+                  std::array{offline, current},
+                  std::array{ser::record_revision{player, 1, 2, {{"points", "score"}}}})
+                  .value();
   auto mapped = step.migrate_path(core::value_path{
       core::property_step{"players"}, core::index_step{0}, core::property_step{"points"}});
   REQUIRE(mapped.status == ser::path_mapping_status::remapped);
   auto upgraded = step.migrate(old).value();
   CHECK(core::read_path(upgraded, mapped.path).value() == core::value{INT64_MAX});
-  auto current = ser::data_schema::from_records(game, after).value();
   REQUIRE(current.validate(upgraded).value() == ser::validation_status::complete);
   CHECK(ser::encode_value_json(current, upgraded).value() ==
         R"({"players":[{"score":9223372036854775807}]})");

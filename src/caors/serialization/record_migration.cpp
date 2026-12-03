@@ -372,28 +372,6 @@ record_migration::build(std::span<const data_schema> snapshots,
   }
   return record_migration{std::move(data)};
 }
-result<record_migration, migration_error>
-record_migration::build(base::guid root, std::span<const record_schema> source,
-                        std::span<const record_schema> target, const record_revision& revision) {
-  const auto graph =
-      [&](std::span<const record_schema> records) -> result<data_schema, migration_error> {
-    auto s = data_schema::from_records(root, records);
-    if (!s) {
-      auto e = std::move(s).error();
-      return unexpected{migration_error{
-          e.cause, e.node < records.size() ? records[e.node].type : root, std::move(e.path)}};
-    }
-    return std::move(*s);
-  };
-  auto old = graph(source);
-  if (!old)
-    return unexpected{std::move(old).error()};
-  auto current = graph(target);
-  if (!current)
-    return unexpected{std::move(current).error()};
-  const std::array snapshots{std::move(*old), std::move(*current)};
-  return build(snapshots, std::span{&revision, 1});
-}
 result<value, migration_error> record_migration::migrate(const value& source,
                                                          migration_limits limits) const {
   if (!data_)

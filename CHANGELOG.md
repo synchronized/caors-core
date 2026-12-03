@@ -9,6 +9,9 @@
 
 ## Unreleased
 
+- 离线契约统一使用 `data_schema`。使用 `plan.export_schema()` 导出，用 `record_migration::build(snapshots, revisions)` 编译相邻修订。旧记录契约类型、转换和导出入口已移除。[离线契约与格式往返](docs/reference/serialization.md#离线契约与格式往返)
+- 移除 `field_options` 的两个版本字段和 `format_features::schema_required`。移除 `field_value_reader`、字段 Reader 多态虚函数、`text_writer` 和 `write_value_to(field_writer&, value)`。自定义后端及插件须重新编译。工具通过 `read_polymorphic_envelope` 访问借用载荷，普通逻辑值可按契约写 JSON，也可用 `encode_messagepack` 写 MessagePack。[序列化参考](docs/reference/serialization.md)
+
 - 移除 `serialization/config_validation.h`、`validate_config`、`apply_config_defaults` 及其诊断结果类型。原调用方可通过属性元数据读取约束和默认值，在业务层执行检查或初始化。[配置的业务约束](docs/reference/serialization.md#配置的业务约束)
 
 - 兼容字段 Reader 的多态接口改为直接接收 `polymorphic_options`。移除 `serialization::context` 和 `serialization/external_ref.h`。外部引用由宿主按持久化的 GUID 解析，Plan 通过执行选项接收内存资源。自定义字段 Reader 需要更新覆盖函数并重新编译。[序列化参考](docs/reference/serialization.md#api-速查)

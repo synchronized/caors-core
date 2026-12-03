@@ -257,52 +257,6 @@ result<data_schema, schema_error> data_schema::build(std::span<const schema_node
   return data_schema{std::move(nodes), root};
 }
 
-result<data_schema, schema_error>
-data_schema::from_records(base::guid root, std::span<const record_schema> records) {
-  base::vector<schema_node> nodes(records.size());
-  base::map<base::guid, std::size_t> ids;
-  for (std::size_t i = 0; i < records.size(); ++i)
-    if (!records[i].type || !records[i].version || !ids.emplace(records[i].type, i).second)
-      return unexpected{schema_error{errc::invalid_argument, i}};
-  if (!ids.contains(root))
-    return unexpected{schema_error{errc::missing_type}};
-  const auto leaf = [&](kind type, base::guid id) -> std::optional<std::size_t> {
-    if (type == kind::record) {
-      auto it = ids.find(id);
-      if (it == ids.end())
-        return {};
-      return it->second;
-    }
-    if (id || type < kind::null || type > kind::binary)
-      return {};
-    nodes.emplace_back(type);
-    return nodes.size() - 1;
-  };
-  for (std::size_t i = 0; i < records.size(); ++i) {
-    const auto& r = records[i];
-    schema_record def{r.type, r.version};
-    for (const auto& f : r.fields) {
-      std::optional<std::size_t> next;
-      if (f.kind == kind::sequence && f.element && !f.record_type) {
-        next = leaf(f.element->kind, f.element->record_type);
-        if (next) {
-          nodes.emplace_back(schema_sequence{*next});
-          next = nodes.size() - 1;
-        }
-      } else if (!f.element)
-        next = leaf(f.kind, f.record_type);
-      if (!next) {
-        auto id = f.element ? f.element->record_type : f.record_type;
-        const auto cause = id && !ids.contains(id) ? errc::missing_type : errc::invalid_type;
-        return unexpected{schema_error{cause, i, {core::property_step{f.name}}}};
-      }
-      def.fields.push_back({f.name, *next, f.required});
-    }
-    nodes[i] = std::move(def);
-  }
-  return build(nodes, ids.at(root));
-}
-
 result<validation_status, schema_error> data_schema::validate(const core::value& v,
                                                               value_format_limits limits) const {
   if (limits.max_depth > 256)

@@ -10,29 +10,27 @@
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::polymorphic_value_wrapper;
 
-TEST_CASE("兼容 JSON 和逻辑值 Reader 按封装字段读取派生类型", "[serialization]") {
+TEST_CASE("逻辑节点按默认或自定义字段名读取多态封装", "[serialization]") {
   namespace ser = caors::serialization;
-  std::string_view text = R"({"$type":"0fc27d83-344a-4258-909d-f90e5cb72002","$value":29})";
-  ser::polymorphic_options options{};
-  SECTION("使用默认字段名") {}
-  SECTION("使用自定义字段名") {
-    text = R"({"kind":"0fc27d83-344a-4258-909d-f90e5cb72002","debug_type":"player","data":29})";
-    options = {.type_field = caors::string_name{"kind"}, .value_field = caors::string_name{"data"}};
-  }
-  const auto logical = ser::parse_json(text).value();
-  ser::field_value_reader dom{logical};
-  ser::json_reader json{text};
-  for (auto* reader : std::array<ser::field_reader*, 2>{&json, &dom}) {
-    CHECK(reader->is_polymorphic_envelope({}) == !options.type_field);
-    REQUIRE(reader->is_polymorphic_envelope(options));
-    caors::type_guid type{};
-    REQUIRE_FALSE(reader->read_polymorphic_type_guid(options, type));
-    CHECK(type == player_guid);
-    REQUIRE_FALSE(reader->begin_polymorphic_value(options));
-    std::uint64_t level{};
-    REQUIRE_FALSE(reader->read_u64(level));
-    CHECK(level == 29);
-    REQUIRE_FALSE(reader->end_polymorphic_value());
+  auto parse = [](std::string_view text) { return ser::parse_json(text).value(); };
+  const auto standard = parse(R"({"$type":"0fc27d83-344a-4258-909d-f90e5cb72002","$value":29})");
+  auto envelope = ser::read_polymorphic_envelope(ser::reader_node{standard});
+  REQUIRE(envelope);
+  CHECK(envelope->type == player_guid);
+  REQUIRE(envelope->payload.get_if<std::uint64_t>());
+  CHECK(*envelope->payload.get_if<std::uint64_t>() == 29);
+
+  const auto custom = parse(R"({"kind":"0fc27d83-344a-4258-909d-f90e5cb72002","data":null})");
+  auto node = ser::reader_node{custom};
+  CHECK(ser::read_polymorphic_envelope(node).error() == ser::errc::not_found);
+  auto renamed = ser::read_polymorphic_envelope(node, "kind", "data");
+  REQUIRE(renamed);
+  CHECK(renamed->type == player_guid);
+  CHECK(renamed->payload.kind() == caors::core::value_kind::null);
+  for (auto text : {R"({"$type":3,"$value":29})", R"({"$type":"bad","$value":29})",
+                    R"({"$type":"00000000-0000-0000-0000-000000000000","$value":29})"}) {
+    const auto bad = parse(text);
+    CHECK(ser::read_polymorphic_envelope(ser::reader_node{bad}).error() == ser::errc::invalid_type);
   }
 }
 

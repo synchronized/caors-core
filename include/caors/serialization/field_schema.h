@@ -18,7 +18,6 @@ enum class format_features : std::uint32_t {
   numeric_fields = 1U << 1,
   ordered_fields = 1U << 2,
   self_describing = 1U << 3,
-  schema_required = 1U << 4,
 };
 
 [[nodiscard]] constexpr format_features operator|(format_features lhs,
@@ -43,8 +42,6 @@ struct field_options {
   string_name field_name{};
   string_name serialized_name{};
   std::uint32_t field_id = 0;
-  std::uint32_t version_added = 0;
-  std::uint32_t version_removed = 0;
   bool required = false;
   bool skipped = false;
 

@@ -67,6 +67,22 @@ error write_logical_value(writer& out, const core::value& v) {
 } // namespace caors::serialization::detail
 
 namespace caors::serialization {
+result<polymorphic_envelope> read_polymorphic_envelope(reader_node input,
+                                                       std::string_view type_field,
+                                                       std::string_view value_field) {
+  if (input.kind() != core::value_kind::record)
+    return unexpected{error{errc::invalid_argument}};
+  auto type = input.find(type_field.empty() ? "$type" : type_field);
+  auto payload = input.find(value_field.empty() ? "$value" : value_field);
+  if (!type || !payload)
+    return unexpected{error{errc::not_found}};
+  auto text = type->string();
+  auto id = text ? base::guid::parse(*text) : std::nullopt;
+  if (!id || id->is_nil())
+    return unexpected{error{errc::invalid_type}};
+  return polymorphic_envelope{base::type_guid{*id}, *payload};
+}
+
 result<core::value> reader_node::materialize() const {
   if (value_)
     return *value_;

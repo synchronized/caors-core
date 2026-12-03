@@ -29,32 +29,28 @@ struct save {
   int legacy_score{};
 };
 
-auto historical_records() {
-  ser::record_schema root{
-      save_guid,
-      4,
-      {{"player", kind::record, true, stats_guid}, {"legacy_score", kind::int64, true}}};
-  ser::record_schema old_stats{
-      stats_guid,
-      1,
-      {{"legacy_score", kind::int64, true}, {"removed", kind::boolean}, {"bonus", kind::int64}}};
-  return std::array{root, old_stats};
+// 两份快照各自持有节点；记录字段的 child 是本快照内的下标。
+auto historical_nodes() {
+  return base::vector<ser::schema_node>{
+      ser::schema_record{save_guid, 4, {{"player", 1, true}, {"legacy_score", 2, true}}},
+      ser::schema_record{stats_guid, 1, {{"legacy_score", 2, true}, {"removed", 3}, {"bonus", 2}}},
+      kind::int64, kind::boolean};
 }
 
 auto schema_pair() {
-  auto source = historical_records();
-  ser::record_schema new_stats{
-      stats_guid,
-      2,
-      {{"score", kind::int64, true}, {"bonus", kind::int64}, {"future", kind::boolean}}};
-  return std::pair{source, std::array{new_stats, source[0]}};
+  auto source = historical_nodes();
+  auto target = source;
+  target[1] = ser::schema_record{stats_guid, 2, {{"score", 2, true}, {"bonus", 2}, {"future", 3}}};
+  return std::pair{source, target};
 }
 
 const ser::record_revision upgrade{stats_guid, 1, 2, {{"legacy_score", "score"}}, {"removed"}};
 
-auto compile_step() {
-  auto [source, target] = schema_pair();
-  return ser::record_migration::build(save_guid, source, target, upgrade);
+auto compile_step(std::span<const ser::schema_node> source,
+                  std::span<const ser::schema_node> target, const ser::record_revision& revision) {
+  const std::array snapshots{ser::data_schema::build(source).value(),
+                             ser::data_schema::build(target).value()};
+  return ser::record_migration::build(snapshots, std::span{&revision, 1});
 }
 
 core::value_path path(std::initializer_list<std::string_view> names) {
@@ -152,10 +148,11 @@ TEST_CASE("旧存档和持久化字段路径使用同一相邻版本规则", "[s
   auto frozen = plans.build().value();
   auto type = registry.resolve<save>();
   auto plan = frozen.find(type).value();
-  auto exported = plan.export_record_schemas();
+  auto exported = plan.export_schema();
   REQUIRE(exported);
-  const auto compiled =
-      ser::record_migration::build(save_guid, historical_records(), *exported, upgrade);
+  const auto compiled = ser::record_migration::build(
+      std::array{ser::data_schema::build(historical_nodes()).value(), *exported},
+      std::span{&upgrade, 1});
   REQUIRE(compiled);
   const auto old = archived();
   const auto old_path = path({"player", "legacy_score"});
@@ -195,34 +192,39 @@ TEST_CASE("旧存档和持久化字段路径使用同一相邻版本规则", "[s
 TEST_CASE("字段迁移拒绝不一致的版本与契约", "[serialization][migration]") {
   auto [source, target] = schema_pair();
   auto rule = upgrade;
-  auto build = [&] { return ser::record_migration::build(save_guid, source, target, rule); };
+  auto& old_root = std::get<ser::schema_record>(source[0]);
+  auto& old_stats = std::get<ser::schema_record>(source[1]);
+  auto& new_root = std::get<ser::schema_record>(target[0]);
+  auto& new_stats = std::get<ser::schema_record>(target[1]);
+  auto build = [&] { return compile_step(source, target, rule); };
   SECTION("缺少历史依赖") {
-    source[0].fields[0].record_type = guid::literal("79888a05-fa13-4bd3-a7bd-ca433b1409ac");
-    auto missing = build();
+    old_root.fields[0].child = source.size();
+    const auto missing = ser::data_schema::build(source);
     REQUIRE_FALSE(missing);
-    CHECK(missing.error().cause == ser::errc::missing_type);
+    CHECK(missing.error().cause == ser::errc::invalid_field);
+    CHECK(missing.error().node == 0);
   }
   SECTION("同一快照重复类型") {
-    source[1] = source[0];
-    CHECK_FALSE(build());
+    old_stats.type = old_root.type;
+    CHECK_FALSE(ser::data_schema::build(source));
   }
   SECTION("目标字段重名") {
-    target[0].fields.push_back(target[0].fields[0]);
-    CHECK_FALSE(build());
+    new_stats.fields.push_back(new_stats.fields[0]);
+    CHECK_FALSE(ser::data_schema::build(target));
   }
   SECTION("源或目标版本与显式规则不符") {
     ++rule.from_version;
     CHECK_FALSE(build());
     rule.from_version = 1;
-    target[0].version = 3;
+    new_stats.version = 3;
     rule.to_version = 3;
     CHECK_FALSE(build());
-    target[0].version = 0;
+    new_stats.version = 0;
     rule.to_version = 0;
     CHECK_FALSE(build());
   }
   SECTION("改名导致覆盖") {
-    source[1].fields.back().required = true;
+    old_stats.fields.back().required = true;
     rule.renames.push_back({"bonus", "score"});
     auto conflict = build();
     REQUIRE_FALSE(conflict);
@@ -233,14 +235,14 @@ TEST_CASE("字段迁移拒绝不一致的版本与契约", "[serialization][migr
     CHECK_FALSE(build());
   }
   SECTION("字段类型或必需性变化") {
-    target[0].fields[0].kind = kind::uint64;
+    new_stats.fields[0].child = 3;
     CHECK_FALSE(build());
-    target[0].fields[0].kind = kind::int64;
-    target[0].fields.back().required = true;
+    new_stats.fields[0].child = 2;
+    new_stats.fields.back().required = true;
     CHECK_FALSE(build());
   }
   SECTION("已删除的名称不能隐式成为同版的新字段") {
-    target[0].fields.push_back({"removed", kind::uint64});
+    new_stats.fields.push_back({"removed", 2});
     CHECK_FALSE(build());
   }
   SECTION("未声明删除") {
@@ -248,18 +250,19 @@ TEST_CASE("字段迁移拒绝不一致的版本与契约", "[serialization][migr
     CHECK_FALSE(build());
   }
   SECTION("未升级记录不能改契约") {
-    target[1].fields.back().name = "other";
+    new_root.fields.back().name = "other";
     CHECK_FALSE(build());
   }
   SECTION("只有种类、没有元素契约的复合值不能通过验证") {
-    source[1].fields.back().kind = kind::sequence;
-    CHECK_FALSE(build());
+    source[2] = kind::sequence;
+    CHECK_FALSE(ser::data_schema::build(source));
   }
 }
 
 TEST_CASE("源存档校验失败保留原值并返回字段路径", "[serialization][migration]") {
   const auto old = archived();
-  const auto step = compile_step().value();
+  auto [source, target] = schema_pair();
+  const auto step = compile_step(source, target, upgrade).value();
   const auto removed_path = path({"player", "removed"});
   auto broken = core::replace_path(old, removed_path, core::value{123}).value();
   auto error = step.migrate(broken);
@@ -289,13 +292,11 @@ TEST_CASE("源存档校验失败保留原值并返回字段路径", "[serializat
 }
 
 TEST_CASE("缺失的可选字段可独立映射路径，递归记录沿实际值终止", "[serialization][migration]") {
-  const std::array source{ser::record_schema{
-      stats_guid, 1, {{"child", kind::record, false, stats_guid}, {"old", kind::uint64}}}};
-  const std::array target{ser::record_schema{
-      stats_guid, 2, {{"child", kind::record, false, stats_guid}, {"new", kind::uint64}}}};
-  const auto step =
-      ser::record_migration::build(stats_guid, source, target, {stats_guid, 1, 2, {{"old", "new"}}})
-          .value();
+  const std::array<ser::schema_node, 2> source{
+      ser::schema_record{stats_guid, 1, {{"child", 0}, {"old", 1}}}, kind::uint64};
+  const std::array<ser::schema_node, 2> target{
+      ser::schema_record{stats_guid, 2, {{"child", 0}, {"new", 1}}}, kind::uint64};
+  const auto step = compile_step(source, target, {stats_guid, 1, 2, {{"old", "new"}}}).value();
   const auto empty = core::value::record(stats_guid, {}).value();
   const auto parent =
       core::value::record(stats_guid, std::array{core::record_field{"child", empty}}).value();
@@ -313,10 +314,11 @@ struct team_save {
 
 TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[serialization][migration]") {
   auto [source, target] = schema_pair();
-  ser::record_field_schema players{
-      "players", kind::sequence, true, {}, ser::sequence_element_schema{kind::record, stats_guid}};
-  source[0].fields = target[1].fields = {players};
-  auto build = [&] { return ser::record_migration::build(save_guid, source, target, upgrade); };
+  for (auto* nodes : {&source, &target}) {
+    std::get<ser::schema_record>(nodes->front()).fields = {{"players", nodes->size(), true}};
+    nodes->emplace_back(ser::schema_sequence{1, core::sequence_mode::positional});
+  }
+  auto build = [&] { return compile_step(source, target, upgrade); };
   const auto step = build().value();
   auto save_with = [](core::sequence_mode mode, std::span<const core::sequence_element> items) {
     return core::value::record(save_guid,
@@ -398,17 +400,14 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
     CHECK_FALSE(step.migrate(save_with(core::sequence_mode::identified, {})));
   }
   SECTION("元素契约参与快照校验") {
-    target[1].fields[0].element = ser::sequence_element_schema{kind::int64};
+    std::get<ser::schema_sequence>(target.back()).element = 2;
     CHECK_FALSE(build());
-    source[0].fields[0].element = ser::sequence_element_schema{kind::record};
-    CHECK_FALSE(build());
-    source[0].fields[0].element = ser::sequence_element_schema{
-        kind::record, guid::literal("79888a05-fa13-4bd3-a7bd-ca433b1409ac")};
-    CHECK(build().error().cause == ser::errc::missing_type);
+    std::get<ser::schema_sequence>(source.back()).element = source.size();
+    CHECK_FALSE(ser::data_schema::build(source));
   }
   SECTION("标量序列验证元素并复用原节点") {
-    source[0].fields[0].element = target[1].fields[0].element =
-        ser::sequence_element_schema{kind::int64};
+    std::get<ser::schema_sequence>(source.back()).element =
+        std::get<ser::schema_sequence>(target.back()).element = 2;
     const auto scalar = build().value();
     auto old = save_with(positional, std::array{core::sequence_element{{}, core::value{5}}});
     CHECK(scalar.migrate(old).value().as_record() == old.as_record());
@@ -453,26 +452,22 @@ TEST_CASE("离线记录契约保留递归元素和精确标量，独立于注册
     REQUIRE(restored.children.front().children.size() == 1);
     CHECK(restored.children.front().children.front().score == 37);
     CHECK_FALSE(plan.capture(meta::make_any_ref(type, root), {.max_depth = 2}));
-    return plan.export_record_schemas();
+    return full;
   }();
-  REQUIRE(exported);
-  REQUIRE(exported->size() == 1);
-  const auto& root = exported->front();
+  const auto nodes = exported.nodes();
+  const auto& root = std::get<ser::schema_record>(nodes[exported.root()]);
   CHECK(root.type == save_guid);
   CHECK(root.version == 4);
   REQUIRE(root.fields.size() == 4);
   const auto& children = root.fields.front();
   CHECK(children.name == "children");
-  CHECK(children.kind == kind::sequence);
   CHECK(children.required);
-  REQUIRE(children.element);
-  CHECK(children.element->kind == kind::record);
-  CHECK(children.element->record_type == save_guid);
+  CHECK(std::get<ser::schema_sequence>(nodes[children.child]).element == exported.root());
   CHECK(root.fields[1].name == "points");
   CHECK_FALSE(root.fields[1].required);
-  CHECK(root.fields[1].kind == kind::uint64);
-  CHECK(root.fields[2].kind == kind::float32);
-  CHECK(root.fields[3].kind == kind::float64);
+  CHECK(std::get<kind>(nodes[root.fields[1].child]) == kind::uint64);
+  CHECK(std::get<kind>(nodes[root.fields[2].child]) == kind::float32);
+  CHECK(std::get<kind>(nodes[root.fields[3].child]) == kind::float64);
 }
 
 struct partial_stats {
@@ -483,38 +478,32 @@ struct partial_save {
   partial_stats player;
 };
 
-TEST_CASE("导出遇到不完整契约时返回逻辑字段路径", "[serialization][migration]") {
+TEST_CASE("完整快照保留未版本化记录、可空字段和定长序列", "[serialization][migration]") {
   meta::registry_builder types;
-  auto stats_type = types.type<partial_stats>(stats_guid);
-  ser::errc expected = ser::errc::unsupported;
-  base::vector<base::string> path{"player", "points"};
-  SECTION("嵌套记录未版本化") {
-    stats_type.metadata(ser::record{});
-    expected = ser::errc::invalid_argument;
-    path.pop_back();
-  }
-  SECTION("可空值不能降格为非必需字段") {
-    stats_type.metadata(ser::record{.version = 1})
-        .property<&partial_stats::optional_score>("optional_score")(ser::field{.name = "points"});
-  }
-  SECTION("定长序列不能丢失长度约束") {
-    stats_type.metadata(ser::record{.version = 1})
-        .property<&partial_stats::scores>("scores")(ser::field{.name = "points"});
-  }
-  REQUIRE_FALSE(stats_type.commit());
+  REQUIRE_FALSE(types.type<partial_stats>(stats_guid)
+                    .metadata(ser::record{ser::record_policy::all})
+                    .property<&partial_stats::optional_score>("optional_score")
+                    .property<&partial_stats::scores>("scores")
+                    .commit());
   REQUIRE_FALSE(types.type<partial_save>(save_guid)
                     .metadata(ser::record{ser::record_policy::all, 4})
                     .property<&partial_save::player>("player")
                     .commit());
-  const auto registry = types.build().value();
+  auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   REQUIRE_FALSE(plans.add_root<partial_save>());
   REQUIRE_FALSE(plans.add_root<int>());
   auto frozen = plans.build().value();
-  auto exported = frozen.find(registry.resolve<partial_save>()).value().export_record_schemas();
-  REQUIRE_FALSE(exported);
-  CHECK(exported.error().cause == expected);
-  CHECK(exported.error().path == path);
-  CHECK_FALSE(frozen.find(registry.resolve<int>()).value().export_record_schemas());
+  auto schema = frozen.find(registry.resolve<partial_save>()).value().export_schema().value();
+  auto nodes = schema.nodes();
+  const auto& root = std::get<ser::schema_record>(nodes[schema.root()]);
+  REQUIRE(root.fields.size() == 1);
+  const auto& nested = std::get<ser::schema_record>(nodes[root.fields.front().child]);
+  CHECK(nested.version == 0);
+  REQUIRE(nested.fields.size() == 2);
+  CHECK(std::holds_alternative<ser::schema_optional>(nodes[nested.fields[0].child]));
+  CHECK(std::get<ser::schema_sequence>(nodes[nested.fields[1].child]).extent == 3);
+  auto scalar = frozen.find(registry.resolve<int>()).value().export_schema().value();
+  CHECK(std::get<kind>(scalar.nodes()[scalar.root()]) == kind::int64);
 }
 } // namespace

@@ -40,12 +40,6 @@ public:
   [[nodiscard]] error read_f64(double& value) override;
   [[nodiscard]] error read_string(string& value) override;
   [[nodiscard]] bool is_null() const noexcept override;
-  [[nodiscard]] bool
-  is_polymorphic_envelope(const polymorphic_options& options) const noexcept override;
-  [[nodiscard]] error read_polymorphic_type_guid(const polymorphic_options& options,
-                                                 type_guid& value) override;
-  [[nodiscard]] error begin_polymorphic_value(const polymorphic_options& options) override;
-  [[nodiscard]] error end_polymorphic_value() override;
   [[nodiscard]] error end_element() override;
   [[nodiscard]] error end_array() override;
   [[nodiscard]] error end_field() override;
@@ -113,8 +107,6 @@ private:
   vector<object_context> object_stack_;
   vector<array_context> array_stack_;
   vector<dictionary_context> dictionary_stack_;
-  vector<json_span> polymorphic_values_;
-  vector<std::size_t> polymorphic_object_depths_;
 };
 
 } // namespace caors::serialization

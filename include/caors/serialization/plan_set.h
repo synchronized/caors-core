@@ -153,10 +153,6 @@ public:
   [[nodiscard]] CAORS_API meta::type root_type() const noexcept;
   /** @brief 冻结当前根所选的全部逻辑策略。返回的契约与注册代、原生操作和计划寿命独立。 */
   [[nodiscard]] CAORS_API result<data_schema, schema_error> export_schema() const;
-  /** @brief 导出此根可达的版本化记录，根位于首项。结果独立拥有字段名，可在计划集销毁后用于迁移。
-   * 无法完整描述的字段返回 unsupported，未版本化的记录返回 invalid_argument。 */
-  [[nodiscard]] CAORS_API result<base::vector<record_schema>, plan_error>
-  export_record_schemas() const;
   /** @brief 从同代同类型的原生根采集不可变值。 */
   [[nodiscard]] CAORS_API result<core::value, plan_error>
   capture(meta::const_any_ref root, execution_options options = {}) const;

@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/core/value/path.h"
-#include "caors/serialization/record_schema.h"
+#include "caors/core/value/value.h"
 #include "caors/serialization/value_format.h"
 
 namespace caors::serialization {
@@ -83,9 +83,6 @@ public:
   /** @brief 校验全部引用、类型身份及名称后冻结。允许经容器或记录形成递归边。 */
   [[nodiscard]] static CAORS_API result<data_schema, schema_error>
   build(std::span<const schema_node> nodes, std::size_t root = 0);
-  /** @brief 从历史记录声明建立同一逻辑契约图。 */
-  [[nodiscard]] static CAORS_API result<data_schema, schema_error>
-  from_records(base::guid root, std::span<const record_schema> records);
   [[nodiscard]] std::size_t root() const noexcept { return root_; }
   [[nodiscard]] std::span<const schema_node> nodes() const noexcept { return *nodes_; }
   /** @brief 借助同一份不可变存储把指定节点作为根。下标无效时返回 missing_type。 */

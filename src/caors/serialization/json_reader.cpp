@@ -4,7 +4,6 @@
 #include "caors/serialization/json_reader.h"
 #include "caors/serialization/error.h"
 
-#include "detail/polymorphic.h"
 #include "detail/json_number.h"
 
 #include <algorithm>
@@ -319,9 +318,7 @@ json_reader::json_reader(std::string_view text, json_options options,
       root_{0, text.size(), true},
       object_stack_(memory::allocator<object_context>{scratch_resource_}),
       array_stack_(memory::allocator<array_context>{scratch_resource_}),
-      dictionary_stack_(memory::allocator<dictionary_context>{scratch_resource_}),
-      polymorphic_values_(memory::allocator<json_span>{scratch_resource_}),
-      polymorphic_object_depths_(memory::allocator<std::size_t>{scratch_resource_}) {
+      dictionary_stack_(memory::allocator<dictionary_context>{scratch_resource_}) {
   // 子节点的区间已去除空白，根标量也遵循相同约定。
   constexpr std::string_view whitespace = " \t\n\r";
   const auto first = text.find_first_not_of(whitespace);
@@ -607,103 +604,6 @@ bool json_reader::is_null() const noexcept {
          text_.substr(span->begin, span->end - span->begin) == "null";
 }
 
-bool json_reader::is_polymorphic_envelope(const polymorphic_options& options) const noexcept {
-  const json_span* span = current_span();
-  if (span == nullptr || !span->valid) {
-    return false;
-  }
-
-  vector<object_member> members{memory::allocator<object_member>{scratch_resource_}};
-  if (scan_object(*span, members, current_container_depth() + 1U)) {
-    return false;
-  }
-
-  const string_name type_field = detail::polymorphic_type_field(options);
-  const string_name value_field = detail::polymorphic_value_field(options);
-  bool has_type = false;
-  bool has_value = false;
-  for (const object_member& member : members) {
-    if (member.name == type_field) {
-      string ignored;
-      has_type = read_string_span(member.value, ignored).succeeded();
-    } else if (member.name == value_field) {
-      has_value = true;
-    }
-  }
-
-  return has_type && has_value;
-}
-
-error json_reader::read_polymorphic_type_guid(const polymorphic_options& options,
-                                              type_guid& value) {
-  const json_span* span = current_span();
-  if (span == nullptr || !span->valid) {
-    return invalid_json();
-  }
-
-  vector<object_member> members{memory::allocator<object_member>{scratch_resource_}};
-  error status = scan_object(*span, members, current_container_depth() + 1U);
-  if (status) {
-    return status;
-  }
-
-  const string_name type_field = detail::polymorphic_type_field(options);
-  for (const object_member& member : members) {
-    if (member.name != type_field) {
-      continue;
-    }
-
-    string text;
-    status = read_string_span(member.value, text);
-    if (status) {
-      return status;
-    }
-
-    const std::optional<guid> parsed = guid::parse(std::string_view{text.data(), text.size()});
-    if (!parsed.has_value()) {
-      return {errc::invalid_type};
-    }
-    value = type_guid{*parsed};
-    return value ? error{} : error{errc::invalid_type};
-  }
-
-  return {errc::not_found};
-}
-
-error json_reader::begin_polymorphic_value(const polymorphic_options& options) {
-  const json_span* span = current_span();
-  if (span == nullptr || !span->valid) {
-    return invalid_json();
-  }
-
-  vector<object_member> members{memory::allocator<object_member>{scratch_resource_}};
-  error status = scan_object(*span, members, current_container_depth() + 1U);
-  if (status) {
-    return status;
-  }
-
-  const string_name value_field = detail::polymorphic_value_field(options);
-  for (const object_member& member : members) {
-    if (member.name == value_field) {
-      polymorphic_values_.push_back(member.value);
-      polymorphic_object_depths_.push_back(object_stack_.size());
-      return {};
-    }
-  }
-
-  return {errc::not_found};
-}
-
-error json_reader::end_polymorphic_value() {
-  if (polymorphic_values_.empty() || polymorphic_object_depths_.empty()) {
-    return invalid_json();
-  }
-
-  polymorphic_values_.pop_back();
-  polymorphic_object_depths_.pop_back();
-  return {};
-}
-
 error json_reader::end_element() {
   if (array_stack_.empty() || array_stack_.back().current == nullptr) {
     return invalid_json();
@@ -770,10 +670,6 @@ const json_reader::json_span* json_reader::current_span() const noexcept {
 
   if (!object_stack_.empty() && object_stack_.back().current != nullptr) {
     select_span(&object_stack_.back().current->value);
-  }
-
-  if (!polymorphic_values_.empty()) {
-    select_span(&polymorphic_values_.back());
   }
 
   select_span(&root_);

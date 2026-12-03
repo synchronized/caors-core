@@ -218,15 +218,6 @@ TEST_CASE("冻结记录的 MessagePack 使用逻辑字段名作为键", "[serial
   CHECK(target.id == 42);
 }
 
-TEST_CASE("只有逻辑字段名的记录无法写入要求数字编号的后端", "[serialization]") {
-  namespace ser = caors::serialization;
-  const std::array fields{caors::core::record_field{"id", caors::core::value{5}}};
-  const auto record = caors::core::value::record({}, fields).value();
-  numeric_field_writer writer;
-  CHECK(ser::write_value_to(writer, record) == ser::errc::invalid_field);
-  CHECK(writer.last_i64 == 0);
-}
-
 // 原测试文件：serialization_write_json_options_pretty_prints_json_test.cpp
 
 #include "serialization_test_support.h"
@@ -296,15 +287,20 @@ TEST_CASE("冻结计划生成的 JSON 与调用方缓冲区中的内容一致", 
 
 using namespace caors::tests::serialization;
 
+TEST_CASE("显式字段描述将数字编号传给自定义后端", "[serialization]") {
+  namespace ser = caors::serialization;
+  numeric_field_writer numeric;
+  ser::field_writer& backend = numeric;
+  const ser::field_schema field{ser::make_field("health", "hp", false, 17)};
+  REQUIRE_FALSE(backend.begin_object());
+  REQUIRE_FALSE(backend.begin_field(field));
+  CHECK(numeric.last_field_id == 17);
+  REQUIRE_FALSE(backend.end_field());
+  REQUIRE_FALSE(backend.end_object());
+}
 
-// 原测试文件：serialization_write_writes_intermediate_arrays_and_objects_through_text_writer_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - writes intermediate arrays and objects through text writer",
-          "[serialization]") {
+TEST_CASE("普通 JSON 保留匿名记录及其数组的输出形状", "[serialization]") {
+  namespace ser = caors::serialization;
   caors::vector<caors::core::sequence_element> items;
   items.push_back({{}, caors::core::value(std::int64_t{1})});
   items.push_back({{}, caors::core::value(std::int64_t{2})});
@@ -315,12 +311,14 @@ TEST_CASE("serialization - writes intermediate arrays and objects through text w
       caors::core::value::sequence(caors::core::sequence_mode::positional, items).value(),
   });
 
-  caors::serialization::text_writer writer;
-  const caors::error result =
-      caors::serialization::write_value_to(writer, caors::core::value::record({}, members).value());
-
-  REQUIRE(result.succeeded());
-  CHECK(writer.text() == R"({"items":[1,2]})");
+  const std::array<ser::schema_node, 3> nodes{
+      ser::schema_record{{}, 0, {{"items", 1, true}}},
+      ser::schema_sequence{2, caors::core::sequence_mode::positional},
+      caors::core::value_kind::int64};
+  auto schema = ser::data_schema::build(nodes).value();
+  const auto text = ser::encode_value_json(schema, caors::core::value::record({}, members).value());
+  REQUIRE(text);
+  CHECK(*text == R"({"items":[1,2]})");
 }
 
 TEST_CASE("serialization - JSON escapes every ASCII control byte", "[serialization]") {

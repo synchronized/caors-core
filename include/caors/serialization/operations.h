@@ -6,7 +6,6 @@
 
 #include "caors/serialization/cap/codec/std.h"
 #include "caors/serialization/detail/field_writer.h"
-#include "caors/serialization/dom_reader.h"
 #include "caors/serialization/json_reader.h"
 #include "caors/serialization/json_writer.h"
 #include "caors/serialization/messagepack.h"
@@ -16,9 +15,6 @@
 #include <string_view>
 
 namespace caors::serialization {
-
-/** @brief 将不可变值写入指定后端。 */
-[[nodiscard]] CAORS_API error write_value_to(field_writer& writer, const core::value& value);
 
 /** @brief 解析 JSON 文本为不可变值。 */
 [[nodiscard]] CAORS_API value_result parse_json(std::string_view text);

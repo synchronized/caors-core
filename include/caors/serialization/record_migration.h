@@ -63,12 +63,6 @@ struct record_migration_data;
 /** @brief 可共享的相邻版本迁移。拥有执行所需的逻辑契约，与注册代和原生代码寿命无关。 */
 class record_migration final {
 public:
-  /** @brief 从两份显式记录图编译一步修订。快照内 GUID
-   * 唯一，可引用自身。未修订的同版本记录必须契约相同。 */
-  [[nodiscard]] static CAORS_API result<record_migration, migration_error>
-  build(base::guid root, std::span<const record_schema> source,
-        std::span<const record_schema> target, const record_revision& revision);
-
   /** @brief 按调用方指定的中间快照编译前向链。每个相邻快照对应一个修订，契约随结果共享持有。 */
   [[nodiscard]] static CAORS_API result<record_migration, migration_error>
   build(std::span<const data_schema> snapshots, std::span<const record_revision> revisions);
