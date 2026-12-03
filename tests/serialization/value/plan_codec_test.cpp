@@ -580,6 +580,113 @@ struct envelope_sample {
   sample payload;
 };
 
+struct parameter {
+  meta::any value;
+};
+
+struct parameter_codec {
+  static constexpr bool nullable = false;
+  static data_schema schema() {
+    return data_schema::build(std::array<schema_node, 3>{
+                                  schema_record{{}, 0, {{"type", 1, true}, {"value", 2, true}}},
+                                  core::value_kind::guid, core::value_kind::int64})
+        .value();
+  }
+  static error write(writer& out, const parameter& p, codec_write_context& ctx) {
+    if (auto e = out.begin_record({}, 2))
+      return e;
+    if (auto e = out.field("type"))
+      return e;
+    if (auto e = out.write_guid(p.value.get_type().guid()))
+      return e;
+    if (auto e = ctx.write_dynamic_field("value", p.value.borrow()))
+      return e;
+    return out.end_record();
+  }
+  static error restore_into(reader_node input, parameter& p, codec_read_context& ctx) {
+    auto kind = input.find("type");
+    auto id = kind ? kind->get_if<guid>() : nullptr;
+    if (!id)
+      return serialization::errc::invalid_type;
+    auto value = ctx.construct_dynamic_field("value", *id);
+    if (!value)
+      return value.error();
+    p.value = std::move(*value);
+    return {};
+  }
+};
+
+TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型", "[serialization][codec]") {
+  using codec = serialization::cap::codec;
+  using namespace std::chrono;
+  constexpr auto seconds_id = guid::literal("01d2434f-1802-4ab6-a4b6-097e2edb268d");
+  constexpr auto millis_id = guid::literal("155884ae-61d8-4c38-ae74-b0488c7f8ace");
+  constexpr auto minutes_id = guid::literal("38a2fcd7-d65d-4aa8-b7c5-7b91c537fa29");
+  auto make_registry = [&] {
+    meta::registry_builder types;
+    REQUIRE_FALSE(types.type<seconds>(seconds_id).capability(codec::of<seconds>()).commit());
+    REQUIRE_FALSE(
+        types.type<milliseconds>(millis_id).capability(codec::of<milliseconds>()).commit());
+    REQUIRE_FALSE(types.type<minutes>(minutes_id).capability(codec::of<minutes>()).commit());
+    REQUIRE_FALSE(types.type<parameter>(guid::literal("cc238299-876f-4f1b-a80a-8458062bfaed"))
+                      .capability(codec::of<parameter, parameter_codec, seconds, milliseconds>())
+                      .commit());
+    return types.build().value();
+  };
+  auto registry = make_registry();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(
+      builder.add_root<parameter>(plan_operation::capture | plan_operation::restore_into));
+  REQUIRE_FALSE(builder.add_root<minutes>());
+  auto plans = builder.build().value();
+  auto type = registry.resolve<parameter>();
+  auto plan = plans.find(type).value();
+  parameter restored;
+  auto roundtrip = [&]<typename T>(T n) {
+    parameter source{meta::any::copy_from_raw(registry.resolve<T>(), &n)};
+    auto text = json::encode(plan, source);
+    auto bytes = messagepack::encode(plan, source);
+    REQUIRE(text);
+    REQUIRE(bytes);
+    REQUIRE(json::restore_into(plan, restored, *text));
+    REQUIRE(restored.value.try_get<T>());
+    CHECK(*restored.value.try_get<T>() == n);
+    restored = {};
+    REQUIRE(messagepack::restore_into(plan, restored, bytes->view()));
+    REQUIRE(restored.value.try_get<T>());
+    CHECK(*restored.value.try_get<T>() == n);
+  };
+  roundtrip(seconds{7});
+  roundtrip(milliseconds{7});
+  auto valid = plan.capture(meta::make_any_ref(type, restored)).value();
+  auto budget = plan.restore_into(meta::make_any_ref(type, restored), valid, {.max_nodes = 3});
+  REQUIRE(budget);
+  CHECK_FALSE(plan.restore_into(meta::make_any_ref(type, restored), valid, {.max_nodes = 2}));
+  for (auto id : {minutes_id, guid{}}) {
+    auto value =
+        core::replace_path(valid, core::value_path{core::property_step{"type"}}, core::value{id})
+            .value();
+    auto rejected = plan.restore_into(meta::make_any_ref(type, restored), value);
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().path == base::vector<base::string>{"value"});
+    CHECK(rejected.error().cause ==
+          (id ? serialization::errc::unsupported : serialization::errc::invalid_type));
+    REQUIRE(restored.value.try_get<milliseconds>());
+    CHECK(*restored.value.try_get<milliseconds>() == milliseconds{7});
+  }
+  auto other = make_registry();
+  auto foreign = meta::any::default_construct(other.resolve<seconds>());
+  auto undeclared = meta::any::default_construct(registry.resolve<minutes>());
+  for (auto* candidate : {&foreign, &undeclared}) {
+    parameter source{std::move(*candidate)};
+    auto rejected = plan.capture(meta::make_any_ref(type, source));
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().path == base::vector<base::string>{"value"});
+    CHECK(rejected.error().cause == (candidate == &foreign ? serialization::errc::invalid_type
+                                                           : serialization::errc::unsupported));
+  }
+}
+
 struct envelope_codec {
   static constexpr bool nullable = false;
   static data_schema schema() {

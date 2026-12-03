@@ -267,7 +267,8 @@ public:
         auto child = compile(native, depth + 1);
         if (!child)
           return child;
-        plans_.nodes[index].codec_children.push_back(*child);
+        plans_.nodes[index].codec_children.push_back(
+            {*child, native.registered() ? native.guid() : base::guid{}});
       }
       auto references = freeze_codec_references(codec->data, plans_, plans_.nodes[index]);
       if (!references)

@@ -278,6 +278,17 @@ public:
   std::optional<plan_error> issue;
 
 private:
+  error write_dynamic_field(std::string_view name, meta::const_any_ref source) override {
+    if (issue)
+      return issue->cause;
+    const auto type = source.get_type();
+    if (!source || !plans_.registry.owns(type) || !type.registered() || !type.guid()) {
+      issue = plan_error{errc::invalid_type};
+      issue->path.emplace_back(name);
+      return issue->cause;
+    }
+    return write(name, type.id(), source.data());
+  }
   error write(std::string_view name, type_id id, const void* source) override {
     if (issue)
       return issue->cause;

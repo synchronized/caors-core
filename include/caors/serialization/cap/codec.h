@@ -29,6 +29,10 @@ public:
   template <typename T> [[nodiscard]] error write_field(std::string_view name, const T& value) {
     return write(name, runtime_type_of<T>(), std::addressof(value));
   }
+  /** @brief 按借用对象的实际类型写字段。该类型须属于同代、具有稳定 GUID 且已声明为子类型。 */
+  [[nodiscard]] virtual error write_dynamic_field(std::string_view, meta::const_any_ref) {
+    return errc::unsupported;
+  }
 
 protected:
   codec_write_context() = default;
@@ -46,6 +50,10 @@ public:
   /** @brief 从当前输入记录构造具名字段。字段缺失时返回 not_found。 */
   template <typename T> [[nodiscard]] result<meta::any> construct_field(std::string_view name) {
     return construct(name, runtime_type_of<T>());
+  }
+  /** @brief 按 Codec 提供的稳定类型 GUID，在预声明子类型中选择字段构造计划。 */
+  [[nodiscard]] virtual result<meta::any> construct_dynamic_field(std::string_view, base::guid) {
+    return unexpected{error{errc::unsupported}};
   }
 
 protected:

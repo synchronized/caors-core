@@ -15,7 +15,7 @@
 - 移除 `type_guid` 和 `caors/base/type_guid.h`。类型声明、注册、查询直接使用 `caors::guid`，原先的 `type.guid().value` 改为 `type.guid()`。宿主与插件须一起重编译，存档中的 GUID 文本和字节编码兼容。[GUID](docs/reference/core.md#guid)
 
 - 离线契约统一使用 `data_schema`。使用 `plan.export_schema()` 导出，用 `record_migration::build(snapshots, revisions)` 编译相邻修订。旧记录契约类型、转换和导出入口已移除。[离线契约与格式往返](docs/reference/serialization.md#离线契约与格式往返)
-- 自定义 Codec 可声明具名字段的子类型并通过冻结计划读写。原生恢复保留格式后端报告的输入字节偏移。[序列化参考](docs/reference/serialization.md#plan-中的自定义-codec)
+- 自定义 Codec 可声明具名字段的子类型并通过冻结计划读写。字段的实际类型可在写入时由借用对象决定，在恢复时由稳定 GUID 从预声明的候选中选择。原生恢复保留格式后端报告的输入字节偏移。[序列化参考](docs/reference/serialization.md#plan-中的自定义-codec)
 - 移除 `field_options` 的两个版本字段和 `format_features::schema_required`。移除 `field_value_reader`、字段 Reader 多态虚函数、`text_writer` 和 `write_value_to(field_writer&, value)`。自定义后端及插件须重新编译。移除手动拆取多态封装的接口，独占对象通过冻结计划自动恢复，普通逻辑值可按契约写 JSON，也可用 `encode_messagepack` 写 MessagePack。[序列化参考](docs/reference/serialization.md)
 
 - 移除 `serialization/config_validation.h`、`validate_config`、`apply_config_defaults` 及其诊断结果类型。原调用方可通过属性元数据读取约束和默认值，在业务层执行检查或初始化。[配置的业务约束](docs/reference/serialization.md#配置的业务约束)

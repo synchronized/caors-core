@@ -156,6 +156,10 @@ auto status = types.type<distance>(distance_guid)
 - 构造回调可使用 `construct(reader_node, memory_resource*, codec_read_context& ctx)`。就地更新可使用 `restore_into(reader_node, Parent&, codec_read_context& ctx)`。两者均可调用 `ctx.construct_field<Child>("payload")`，成功时得到拥有子对象的 `meta::any`。
 - 上下文的寿命限于回调，字段执行受深度和节点预算约束。未声明类型返回 `unsupported`。子计划的错误路径带有字段名前缀。父 Codec 自行定义线上的记录形状，可通过 `schema()` 指定格式解码所需的精确标量类型。[具名字段组合用例](../../tests/serialization/value/plan_codec_test.cpp)
 
+如果同一字段在不同实例中可以保存不同原生类型，把所有候选列在 `codec::of<Parent, ParentCodec, Children...>()` 中，并为每个候选登记稳定 GUID。例如，秒和毫秒都可能编码为数字 `7`。父 Codec 可以把实际类型的 GUID 写到 `type` 字段，再调用 `ctx.write_dynamic_field("value", payload.borrow())` 写出数值。读取时，父 Codec 从 `type` 取回 GUID，调用 `ctx.construct_dynamic_field("value", guid)` 得到对应类型的 `meta::any`。JSON 和 MessagePack 使用同一套选择规则。空 GUID 返回 `invalid_type`，候选列表以外的 GUID 返回 `unsupported`，错误路径包含载荷字段名。[秒和毫秒往返用例](../../tests/serialization/value/plan_codec_test.cpp)
+
+动态构造只决定读写时执行哪个子计划。引用扫描的 `references()` 仍按字段名指定固定子类型；各候选的引用形状不同时，这个声明无法表达按 GUID 分派的扫描逻辑。
+
 也可以从 `type.capability<serialization::cap::codec>()` 取得相同的类型句柄。
 `codec.construct(input, resource)` 在指定资源上构造值，`codec.bind(host)` 的结果可调用
 `write(out)`，就地恢复需要显式 `bind<meta::cap::access::read_write>(host)`。

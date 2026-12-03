@@ -69,9 +69,9 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       return failure(errc::unsupported);
     if (!(static_cast<unsigned>(node.codec_field_operations) & bit))
       return {};
-    for (auto child : node.codec_children) {
+    for (const auto& dep : node.codec_children) {
       auto checked =
-          qualify(plans, child, seen, depth + 1,
+          qualify(plans, dep.child, seen, depth + 1,
                   operation == plan_operation::capture ? operation : plan_operation::construct);
       if (!checked)
         return checked;
@@ -543,20 +543,37 @@ public:
   std::optional<plan_error> issue;
 
 private:
+  result<meta::any> construct_dynamic_field(std::string_view name, base::guid type) override {
+    if (issue)
+      return unexpected{issue->cause};
+    if (type) {
+      for (const auto& dep : node_.codec_children) {
+        if (dep.registered_guid == type)
+          return construct_selected(name, dep.child);
+      }
+    }
+    return reject(name, plan_error{type ? errc::unsupported : errc::invalid_type});
+  }
   result<meta::any> construct(std::string_view name, type_id id) override {
     if (issue)
       return unexpected{issue->cause};
-    auto value = construct_value(name, id);
+    auto index = detail::codec_child(plans_, node_, id);
+    if (!index)
+      return reject(name, plan_error{errc::unsupported});
+    return construct_selected(name, *index);
+  }
+  result<meta::any> construct_selected(std::string_view name, std::size_t index) {
+    auto value = construct_value(name, index);
     if (value)
       return std::move(*value);
-    issue = std::move(value).error();
+    return reject(name, std::move(value).error());
+  }
+  result<meta::any> reject(std::string_view name, plan_error failure) {
+    issue = std::move(failure);
     issue->path.emplace(issue->path.begin(), name);
     return unexpected{issue->cause};
   }
-  result<meta::any, plan_error> construct_value(std::string_view name, type_id id) {
-    auto index = detail::codec_child(plans_, node_, id);
-    if (!index)
-      return failure(errc::unsupported);
+  result<meta::any, plan_error> construct_value(std::string_view name, std::size_t index) {
     auto field = input_.find(name);
     if (!field)
       return failure(errc::not_found);
@@ -565,12 +582,12 @@ private:
       return failure(errc::recursion_limit);
     --child_options.max_depth;
     const auto before = options_.child_nodes;
-    auto checked = preflight(plans_, *index, *field, child_options, 1, options_.child_nodes, true);
+    auto checked = preflight(plans_, index, *field, child_options, 1, options_.child_nodes, true);
     if (!checked)
       return unexpected{std::move(checked).error()};
     child_options.max_nodes = before - options_.child_nodes;
     auto descendants = child_options.max_nodes - 1;
-    return construct_node(plans_, *index, *field, {child_options, descendants});
+    return construct_node(plans_, index, *field, {child_options, descendants});
   }
   const plan_set_data& plans_;
   const plan_node& node_;

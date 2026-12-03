@@ -49,9 +49,14 @@ struct plan_owned_candidate {
   const meta::cap::detail::owned_candidate* factory;
 };
 
+struct codec_dependency {
+  std::size_t child;
+  base::guid registered_guid;
+};
+
 struct plan_node {
   cap::codec_facade codec{};
-  base::vector<std::size_t> codec_children;
+  base::vector<codec_dependency> codec_children;
   std::optional<base::map<base::string, std::size_t, std::less<>>> codec_reference_fields;
   plan_operation codec_field_operations{};
   const meta::cap::owned_object_ops* owner = nullptr;
@@ -133,9 +138,9 @@ struct plan_set_data {
 
 inline std::optional<std::size_t> codec_child(const plan_set_data& data, const plan_node& node,
                                               type_id id) {
-  for (auto child : node.codec_children)
-    if (data.nodes[child].native.id() == id)
-      return child;
+  for (const auto& dep : node.codec_children)
+    if (data.nodes[dep.child].native.id() == id)
+      return dep.child;
   return {};
 }
 
