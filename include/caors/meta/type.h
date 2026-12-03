@@ -165,27 +165,10 @@ public:
   }
 
   /**
-   * @brief 查询该类型视图具备的能力。
-   *
-   * 默认返回 `const Capability*`；公开 facade 可通过 `type_capability_traits`
-   * 特化返回轻量能力对象。
-   */
-  template <typename Capability> [[nodiscard]] auto get_capability() const noexcept {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    return type_capability_traits<capability_type>::get(*this);
-  }
-
-  /** @brief 判断该类型视图是否具备指定能力。 */
-  template <typename Capability> [[nodiscard]] bool has_capability() const noexcept {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    return type_capability_traits<capability_type>::has(*this);
-  }
-
-  /**
    * @brief 查询该类型视图具备的 raw ops 函数表。
    *
    * `*_ops` 是 CAORS 内部和高级扩展使用的类型擦除函数表，不是普通业务 API。
-   * 普通实例访问应优先通过 `any_ref::get_capability<Capability>()` 获取绑定后的 view；
+   * 普通实例访问应优先通过 `any_ref::capability<C>()` 获取绑定后的 view；
    * 只有实现新的 capability facade、跨模块桥接或性能敏感适配层时才应直接使用本入口。
    */
   template <typename Ops> [[nodiscard]] const Ops* get_raw_ops() const noexcept {

@@ -93,10 +93,7 @@ struct wrapper_access<game::box<T>> {
 - `std::optional<T>` 在自身对象内部原地构造 `T`，不单独分配；反序列化上下文提供 `memory_resource`
   时，会优先通过标准 uses-allocator 规则构造 allocator-aware 的 `T`。
 
-对象引用不再作为 `wrapper_semantics` 的一种。需要按对象 id 序列化的引用类型应适配
-`traits::object_ptr_traits<T>` 和 `traits::object_ptr_access<T>`，然后通过
-`any_ref::get_capability<objects::ptr_capability>()` 查询对象指针视图。`objects::make_ptr_view(any_ref)`
-是高级适配层使用的显式 view 工厂，普通 traits 使用说明不把它作为首选入口。
+持久化对象引用由宿主登记 `meta::cap::identity_reference` 协议。[序列化参考](serialization.md)
 
 ## object_ptr_traits<T>
 

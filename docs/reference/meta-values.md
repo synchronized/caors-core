@@ -59,7 +59,7 @@ meta value 提供细粒度头和完整聚合头。细粒度头不再依赖 `any.
 | `caors/meta/cap/variant.h` | `cap::variant`、`cap::variant_view` | 查询候选类型，访问当前分支或在可写宿主中安装候选。 |
 | `caors/meta/value.h` | meta value 完整公共入口 | 应用层或示例代码需要完整运行期值能力。 |
 
-`any.h` 和 `any_ref.h` 提供 `get_capability<Capability>()` 视图查询入口，但不会提供具体 view 的完整定义。只保存返回值、调用 view 成员函数或按值声明 view 类型时，应额外包含 `caors/meta/value/view_factory.h` 或对应具体 view 头。
+拥有值使用 `any.borrow().capability<C>()`，借用值使用 `ref.capability<C>()`。调用具体视图成员时包含对应的协议头文件。
 
 ## 基本用法
 

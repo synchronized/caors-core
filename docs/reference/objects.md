@@ -158,32 +158,7 @@ caors::object_id id = ptr.id();
 
 它适合表达运行期对象关系。跨存档引用通过登记的引用能力保存稳定 GUID，加载后由宿主按该 GUID 查找对象。`object_id` 用于运行期身份。
 
-运行期值可以通过对象模块入口查询对象指针能力：
-
-```cpp
-caors::any_ref value = caors::any_ref::from(ptr);
-auto ptr = value.get_capability<caors::objects::ptr_capability>();
-if (ptr) {
-  caors::object* object = ptr.get();
-}
-```
-
-### 高级用法：对象 view 工厂
-
-`objects::make_ptr_view(any_ref)` 和 `objects::make_handle_view(any_ref)` 是显式 view 工厂，
-主要服务 capability 绑定、meta/对象桥接和高级适配代码。普通用户应优先使用
-`any_ref::get_capability<objects::ptr_capability>()` /
-`any_ref::get_capability<objects::handle_capability>()`。直接查询 `ptr_view` / `handle_view`
-的旧方式不再保留。
-
-如果只拿到类型视图，可以先查询类型级能力，再绑定到实例：
-
-```cpp
-auto capability =
-    caors::meta::resolve<caors::objects::ptr<actor>>()
-        .get_capability<caors::objects::ptr_capability>();
-auto view = capability.bind(caors::any_ref::from(ptr));
-```
+上述指针示例属于旧对象模块。当前底座使用 `meta::cap::identity_reference` 表达稳定引用，访问方式见[序列化参考](serialization.md)。
 
 如果只需要直接访问对象指针属性，也可以使用 `objects::object_view` 的显式指针 helper：
 

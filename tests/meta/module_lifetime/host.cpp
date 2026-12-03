@@ -149,7 +149,7 @@ int main(int argc, char** argv) {
   auto reflected_method = reflected.find_method("block");
   auto reflected_overload = reflected_method.single();
   auto reflected_nested = reflected.find_nested("nested");
-  const auto* reflected_capability = reflected.get_capability<module_capability>();
+  const auto* reflected_capability = reflected.metadata().find<module_capability>();
   auto owned = caors::any::default_construct(reflected);
   auto object = owned.ref();
   auto bound_sequence = object.get_type()
@@ -210,8 +210,6 @@ int main(int argc, char** argv) {
   if (!proxy_result)
     return fail("插件 Proxy 绑定失败");
   auto typed_proxy = std::move(*proxy_result);
-  auto proxy_capability = reflected.get_capability<module_proxy_capability>();
-  auto proxy_view = owned.ref().get_capability<module_proxy_capability>();
   auto reflected_object = registry.find_type("caors.test.plugin.object");
   caors::tracking_resource object_resource{&caors::get_system_memory_resource()};
   auto created_owner = reflected_object.create_owned(caors::meta::construction_source::factory, {},
@@ -248,10 +246,10 @@ int main(int argc, char** argv) {
       !enum_value || enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} ||
       !record_metadata() ||
       record_metadata()->policy != caors::serialization::record_policy::explicit_only ||
-      !proxy_capability || !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 ||
-      !proxy_view || proxy_view.proxy_value() != 42 || !codec || !reflected.constructible(1) ||
-      !constructor_owned || constructed_value == nullptr || *constructed_value != 88 ||
-      !codec.can_write() || !codec_value || *codec_value != caors::core::value{std::int64_t{42}}) {
+      !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 || !codec ||
+      !reflected.constructible(1) || !constructor_owned || constructed_value == nullptr ||
+      *constructed_value != 88 || !codec.can_write() || !codec_value ||
+      *codec_value != caors::core::value{std::int64_t{42}}) {
     return fail("插件反射类型、方法或能力没有发布");
   }
   observation.destructions.store(0);
@@ -276,10 +274,11 @@ int main(int argc, char** argv) {
       codec_view->write(detached_output.events()) != caors::serialization::errc::unsupported ||
       reflected_object || created_owner || enum_value || record_metadata() ||
       reflected_property.metadata().find<caors::serialization::field>() ||
-      reflected.metadata().find(category_key) || proxy_capability || proxy_facade || typed_proxy ||
-      typed_proxy.proxy_value() != 0 || proxy_view || sequence || set || associative ||
-      *key_iterator || (*map_iterator).first || key_iterator != set.end() || pair || tuple ||
-      variant || variant_value.available() || optional->valid() || optional_value.available()) {
+      reflected.metadata().find(category_key) || reflected.metadata().find<module_capability>() ||
+      proxy_facade || typed_proxy || typed_proxy.proxy_value() != 0 || sequence || set ||
+      associative || *key_iterator || (*map_iterator).first || key_iterator != set.end() || pair ||
+      tuple || variant || variant_value.available() || optional->valid() ||
+      optional_value.available()) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
@@ -310,8 +309,6 @@ int main(int argc, char** argv) {
   optional_value = {};
   *optional = {};
   enum_value = {};
-  proxy_capability = {};
-  proxy_view = {};
   typed_proxy = {};
   proxy_facade = {};
   *codec_view = {};

@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 移除 `get_capability<T>()` 和配套的 `type.has_capability<T>()`。协议通过 `type.capability<C>()` 或 `ref.capability<C>()` 查询，描述数据通过 `type.metadata().find<T>()` 查询。Proxy 写入须显式请求读写视图；使用旧接口的宿主与插件需要同步迁移并重新编译。[反射参考](docs/reference/meta.md)
+
 - 移除 `meta/capability_facade.h` 和 `meta/capability_bind.h`。使用旧基类的自定义扩展需改为登记 `capability_binding<C>`，通过 `type.capability<C>()` 或 `ref.capability<C>()` 查询，并重新编译。[反射能力参考](docs/reference/meta.md)
 
 - 新增 `plan::scan_references`。编辑器可从存档读取显式领域引用、目标类型和位置。Codec 可用 `references()` 声明无对象引用，或指定由子计划扫描的字段。标准路径和时间 Codec 已声明无引用。宿主与提供 Codec 的插件须一起重编译。[引用扫描](docs/reference/serialization.md#扫描存档中的对象引用)

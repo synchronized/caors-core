@@ -107,7 +107,7 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
               .property("enum", &plugin_reflected_type::enum_value)
               .nested<plugin_nested_type>("nested")
               .method("block", &plugin_reflected_type::block)
-              .capability(&test_capability)
+              .metadata(test_capability)
               .capability(
                   caors::serialization::cap::codec::of<plugin_reflected_type, reflected_codec>())
               .capability<module_proxy_capability>()

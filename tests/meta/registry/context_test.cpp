@@ -75,24 +75,24 @@ TEST_CASE("meta context - typed find does not mutate local registry", "[meta]") 
   CHECK(registry.size() == 0);
 }
 
-TEST_CASE("meta context - dynamic capability lookup uses owning registry", "[meta]") {
+TEST_CASE("meta context - 类型化元数据只在所属注册表可见", "[meta]") {
   caors::meta::registry registry;
   caors::meta::context ctx{registry};
 
   const context_capability capability{42};
   REQUIRE(
       caors::registration::type_<context_capability_type>(ctx, "caors.test.meta.context.capability")
-          .capability(&capability)
+          .metadata(capability)
           .commit() == caors::error{});
 
   const caors::meta::type local = caors::meta::find<context_capability_type>(ctx);
   REQUIRE(local);
-  const context_capability* found = local.get_capability<context_capability>();
+  const context_capability* found = local.metadata().find<context_capability>();
   REQUIRE(found != nullptr);
   CHECK(found->value == 42);
 
   CHECK_FALSE(caors::meta::find<context_capability_type>());
-  CHECK(caors::meta::resolve<context_capability_type>().get_capability<context_capability>() ==
+  CHECK(caors::meta::resolve<context_capability_type>().metadata().find<context_capability>() ==
         nullptr);
 }
 

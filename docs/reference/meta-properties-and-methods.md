@@ -113,9 +113,6 @@ caors::registration::type_<actor>("game.actor")
   `meta::cap::wrapper_semantics` 为 `inline_value`。
 - `std::reference_wrapper<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，不表示空值，
   `meta::cap::wrapper_semantics` 为 `inline_value`。
-- `caors::objects::ptr<T>`：`meta::type_kind::value`，对象指针能力通过 `meta::type` 静态能力查询，
-  并优先使用 `any_ref::get_capability<objects::ptr_capability>()` 查询；`objects::make_ptr_view(any_ref)`
-  是高级适配层使用的显式 view 工厂。
 - `meta::cap::sequence_traits<T>` 顺序容器：`meta::type_kind::sequence`，value 类型为元素类型；`get_element_type()`
   是对外语义别名。属性视图可以查询元素数量、访问元素引用，并在 traits 支持时执行清空、调整大小和追加元素。内置 `caors::vector<T>` 会生成
   `caors.vector<T>` 类型名。
@@ -645,8 +642,7 @@ overload 合并进同一个 `method_set`。
 - `get_value()` / `try_set_value(meta::value)`：按高层动态 `meta::value` 读写属性；需要文本解析或自定义
   转换时使用带 `property_write_options` 的重载。
 - `get_ref(host)`：按运行期 `any_ref` 引用属性，权限由实例可写性决定。
-- 对象指针属性不在 `meta::property` 上提供专用 `get/set` 接口。需要按对象语义访问时，使用
-  `objects::object_view` 或 `field.get_ref(...).get_capability<objects::ptr_capability>()`。
+- 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
   应由 `objects`、`resources` 或序列化上下文中的 resolver 处理。
 - `is_sequence()`：判断属性是否是顺序容器属性。
@@ -738,7 +734,7 @@ overload 合并进同一个 `method_set`。
 业务对象、枚举、标量命名类型等需要被名称、GUID、反射属性或多态构造策略稳定识别的类型仍应显式注册。
 
 容器、pair、tuple 和 variant 视图不要求值一定来自反射属性。反射属性场景可以先通过 `get_ref()` 创建 `any_ref`，
-再调用对应的 `get_capability<Capability>()`；普通 `any` / `any_ref` 也可以直接创建视图：
+再调用对应的 `capability<C>()`；普通 `any` / `any_ref` 也可以直接创建视图：
 
 通过映射视图插入并遍历键值：
 
@@ -816,9 +812,6 @@ auto reflected = caors::meta::find("game.actor");
   - `registration/type_builder.h`：`registration::type_<T>("name")` 的属性和方法注册接口。
 - `include/caors/meta.h` 是推荐 umbrella 头，包含属性和方法注册、查询入口。
 - `include/caors/traits/*.h` 提供 `type_name`、wrapper、容器、pair、tuple 和 variant 类型语义扩展点主模板。
-- `include/caors/object/ptr.h` 提供 `objects::ptr<T>` 和对象指针 trait；
-  `include/caors/object/ptr_view.h` 提供 `objects::ptr_view` 和显式 `objects::make_ptr_view(any_ref)`
-  工厂；普通访问优先使用 `any_ref::get_capability<objects::ptr_capability>()`。
 - `include/caors/meta/cap/intrinsic_traits.h` 和 `include/caors/meta/cap/wrapper/std.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
   `std::pair`、`std::tuple`、`std::variant`、`std::set`、`std::unordered_set`、`std::map`、`std::unordered_map` 以及 CAORS 容器别名的默认 traits 特化。
 - `include/caors/meta/cap/intrinsic_traits.h` 是 STL/CAORS 容器、wrapper 和反射 traits 适配的聚合入口，不包含序列化 codec。

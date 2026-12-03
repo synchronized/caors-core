@@ -387,9 +387,6 @@ private:
   const Ops* ops_ = nullptr;
 };
 
-template <typename Ops, typename... I>
-using convention_view = basic_convention_view<cap::access::read_write, Ops, I...>;
-
 template <typename Dispatch, typename IndexedConvention, typename Facade, typename = void>
 struct type_facade_mixin_selector {};
 
@@ -436,7 +433,7 @@ public:
   template <typename Convention, typename R, typename... Args>
   R invoke_type(Args&&... args) const noexcept(Convention::is_noexcept) {
     const meta::detail::layer_call_guard guard{this->owner_};
-    const auto* ops = guard && this->owner_ ? operations() : nullptr;
+    const auto* ops = guard && this->valid() ? &this->binding_->ops : nullptr;
     if (!ops || !ops->valid()) {
       if constexpr (!std::is_void_v<R>) {
         return R{};
@@ -457,15 +454,9 @@ public:
     }
   }
 
-protected:
-  const ops_type* operations() const noexcept {
-    return this->binding_ ? &this->binding_->ops : legacy_ops_;
-  }
-  // 仅旧 get_capability 的手工 raw ops 注册使用此后备入口。
-  const ops_type* legacy_ops_ = nullptr;
 };
 
-template <typename... I> class convention_capability final : public convention_facade<I...> {
+template <typename... I> class convention_capability final {
 public:
   using facade_type = convention_facade<I...>;
   using ops_type = convention_ops<I...>;
@@ -476,31 +467,6 @@ public:
   }
   static bool validate(const cap::capability_binding<convention_capability>& binding) noexcept {
     return binding.ops.valid();
-  }
-
-  convention_capability() = default;
-  explicit convention_capability(meta::type type) noexcept {
-    this->owner_ = type;
-    this->binding_ = meta::detail::selected_binding<convention_capability>(type);
-    if (!this->binding_ && type)
-      this->legacy_ops_ = static_cast<const ops_type*>(
-          meta::detail::find_type_capability(type, capability_key_of<ops_type>()));
-  }
-  [[nodiscard]] bool valid() const noexcept {
-    const meta::detail::layer_call_guard guard{this->owner_};
-    const auto* ops = guard && this->owner_ ? this->operations() : nullptr;
-    return ops && ops->valid();
-  }
-  explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] meta::type get_type() const noexcept {
-    return valid() ? this->owner_ : meta::type{};
-  }
-  /** @brief 旧查询保留宿主的动态读写权限。 */
-  [[nodiscard]] convention_view<ops_type, I...> bind(any_ref host) const noexcept {
-    const meta::detail::layer_call_guard guard{this->owner_};
-    if (!guard || !this->owner_)
-      return {};
-    return {this->owner_, this->operations(), host};
   }
 };
 
@@ -540,7 +506,7 @@ template <typename... Conventions> struct capability_builder_state {
 
 } // namespace proxy
 
-// 旧查询从同一份协议绑定取得函数表，也接受仅以 ops key 登记的历史扩展。
+// 高级 raw ops 查询支持协议绑定和直接登记的函数表。
 template <typename... I> struct type_capability_traits<proxy::convention_ops<I...>> {
   using ops_type = proxy::convention_ops<I...>;
   using result_type = const ops_type*;
@@ -552,23 +518,7 @@ template <typename... I> struct type_capability_traits<proxy::convention_ops<I..
     return static_cast<result_type>(
         detail::find_type_capability(owner, capability_key_of<ops_type>()));
   }
-  static result_type get(const type& owner) noexcept { return get_raw(owner); }
-  static bool has(const type& owner) noexcept { return get_raw(owner) != nullptr; }
-};
 
-template <typename... I> struct type_capability_traits<proxy::convention_capability<I...>> {
-  using result_type = proxy::convention_capability<I...>;
-  static result_type get(const type& owner) noexcept { return result_type{owner}; }
-  static auto get_raw(const type& owner) noexcept {
-    return owner.template get_raw_ops<typename result_type::ops_type>();
-  }
-  static bool has(const type& owner) noexcept { return get(owner).valid(); }
-};
-template <typename... I> struct capability_view_traits<proxy::convention_capability<I...>> {
-  using contract = proxy::convention_capability<I...>;
-  using result_type = proxy::convention_view<typename contract::ops_type, I...>;
-  static constexpr bool supported = true;
-  static result_type bind(any_ref host) { return contract{host.get_type()}.bind(host); }
 };
 
 /**
@@ -576,7 +526,7 @@ template <typename... I> struct capability_view_traits<proxy::convention_capabil
  *
  * `add_convention<Dispatch, Signature>` 增加一个成员访问约定，`build` 生成可直接用于
  * `registration::type_<T>("name").capability<Capability>()` 和
- * `any_ref::get_capability<Capability>()` 的 capability 类型。
+ * `any_ref::capability<Capability>()` 的 capability 类型。
  */
 class capability_builder {
 public:

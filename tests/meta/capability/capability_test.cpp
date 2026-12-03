@@ -128,40 +128,26 @@ struct matrix_settings {
   int bias = 0;
 };
 
-class configured_matrix_view final {
-public:
-  configured_matrix_view() noexcept = default;
-  configured_matrix_view(caors::meta::type type, const matrix_ops* ops,
-                         const matrix_settings* settings) noexcept
-      : type_(type), ops_(ops), settings_(settings) {}
-
-  [[nodiscard]] bool valid() const noexcept {
-    return type_ && caors::meta::detail::capability_ops_valid(ops_) && settings_ != nullptr;
-  }
-
-  [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] caors::meta::type get_type() const noexcept {
-    return valid() ? type_ : caors::meta::type{};
-  }
-  [[nodiscard]] int bias() const noexcept { return valid() ? settings_->bias : 0; }
-  [[nodiscard]] std::size_t rows(const void* object) const noexcept {
-    return valid() ? ops_->rows(object) : 0;
-  }
-
-private:
-  caors::meta::type type_{};
-  const matrix_ops* ops_ = nullptr;
-  const matrix_settings* settings_ = nullptr;
-};
-
+class configured_matrix_facade;
 struct configured_matrix_capability {
   using ops_type = matrix_ops;
   using data_type = matrix_settings;
-  using view_type = configured_matrix_view;
+  using facade_type = configured_matrix_facade;
+};
+class configured_matrix_facade final
+    : public cap::type_capability_base<configured_matrix_capability> {
+  friend class caors::meta::type;
+  using type_capability_base::type_capability_base;
+
+public:
+  [[nodiscard]] int bias() const { return binding_->data.bias; }
+  [[nodiscard]] std::size_t rows(const configured_matrix& matrix) const {
+    return binding_->ops.rows(&matrix);
+  }
 };
 
 struct static_capability_data {
-  int value = 0;
+  int (*read)();
 };
 
 struct static_capability_type {};
@@ -169,11 +155,11 @@ struct static_capability_type {};
 struct named_capability {};
 
 struct first_extension_capability {
-  int value = 0;
+  int (*read)();
 };
 
 struct second_extension_capability {
-  int value = 0;
+  int (*read)();
 };
 
 struct extension_capability_type {};
@@ -252,7 +238,7 @@ struct second_extension_module {};
 
 template <> struct static_capability<static_capability_data, static_capability_type> {
   [[nodiscard]] static const static_capability_data* get() {
-    static const static_capability_data data{42};
+    static const static_capability_data data{[] { return 42; }};
     return &data;
   }
 };
@@ -264,14 +250,14 @@ struct module_static_capability_list<custom_static_capability_module, static_cap
 
 template <> struct static_capability<first_extension_capability, extension_capability_type> {
   [[nodiscard]] static const first_extension_capability* get() {
-    static const first_extension_capability data{11};
+    static const first_extension_capability data{[] { return 11; }};
     return &data;
   }
 };
 
 template <> struct static_capability<second_extension_capability, extension_capability_type> {
   [[nodiscard]] static const second_extension_capability* get() {
-    static const second_extension_capability data{22};
+    static const second_extension_capability data{[] { return 22; }};
     return &data;
   }
 };
@@ -302,33 +288,31 @@ TEST_CASE("meta - capability info exposes optional stable metadata", "[meta]") {
   CHECK(info.version == 3);
 }
 
-TEST_CASE("meta - type data stores runtime capabilities by type id", "[meta]") {
-  static const runtime_capability capability{7};
+TEST_CASE("描述数据由注册表持有并按类型查询", "[meta]") {
+  runtime_capability capability{7};
 
-  CHECK(caors::meta::resolve<runtime_capability_type>().get_capability<runtime_capability>() ==
+  CHECK(caors::meta::resolve<runtime_capability_type>().metadata().find<runtime_capability>() ==
         nullptr);
   REQUIRE(caors::registration::type_<runtime_capability_type>("caors.test.runtime_capability_type")
-              .capability<runtime_capability>(&capability)
+              .metadata(capability)
               .commit()
               .succeeded());
 
   const caors::meta::type type = caors::meta::resolve<runtime_capability_type>();
-  const runtime_capability* found = type.get_capability<runtime_capability>();
+  const runtime_capability* found = type.metadata().find<runtime_capability>();
   REQUIRE(found != nullptr);
-  CHECK(found == &capability);
+  capability.value = 0;
+  CHECK(found != &capability);
   CHECK(found->value == 7);
-  CHECK(type.get_capability<runtime_capability>() == &capability);
-  CHECK(type.has_capability<runtime_capability>());
 }
 
 TEST_CASE("枚举显式注册借用的能力时保留原地址", "[meta]") {
-  static const runtime_capability capability{13};
+  static const creator_ops capability{&creator_value};
   REQUIRE(caors::registration::enum_<runtime_capability_enum>("caors.test.runtime_capability_enum")
-              .capability<runtime_capability>(&capability)
+              .capability<creator_ops>(&capability)
               .commit()
               .succeeded());
-  CHECK(caors::meta::resolve<runtime_capability_enum>().get_capability<runtime_capability>() ==
-        &capability);
+  CHECK(caors::meta::resolve<runtime_capability_enum>().get_raw_ops<creator_ops>() == &capability);
 }
 
 TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", "[meta]") {
@@ -393,26 +377,21 @@ TEST_CASE("meta - type capability combines ops and dynamic data", "[meta]") {
   };
   matrix_settings settings{13};
 
-  REQUIRE(caors::registration::type_<configured_matrix>("caors.test.configured_matrix")
-              .capability<configured_matrix_capability>(local_ops, settings)
-              .commit()
-              .succeeded());
+  REQUIRE(
+      caors::registration::type_<configured_matrix>("caors.test.configured_matrix")
+          .capability(cap::capability_binding<configured_matrix_capability>{local_ops, settings})
+          .commit()
+          .succeeded());
 
   const caors::meta::type type = caors::meta::resolve<configured_matrix>();
-  const configured_matrix_view view = type.get_capability<configured_matrix_capability>();
+  settings.bias = 0;
+  const auto view = type.capability<configured_matrix_capability>();
   REQUIRE(view);
-  CHECK(type.has_capability<configured_matrix_capability>());
   CHECK(view.get_type().id() == type.id());
   CHECK(view.bias() == 13);
 
   configured_matrix matrix{};
-  CHECK(view.rows(&matrix) == 2);
-
-  const matrix_settings* raw_data =
-      caors::meta::type_capability_traits<configured_matrix_capability>::get_raw(type);
-  REQUIRE(raw_data != nullptr);
-  CHECK(raw_data != &settings);
-  CHECK(raw_data->bias == 13);
+  CHECK(view.rows(matrix) == 2);
 }
 
 TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]") {
@@ -422,37 +401,23 @@ TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]
               .succeeded());
 
   const caors::meta::type type = caors::meta::resolve<builder_proxy_matrix>();
-  const builder_matrix_capability capability = type.get_capability<builder_matrix_capability>();
-  REQUIRE(capability);
-  const builder_proxy_matrix created = capability.create();
-  CHECK(created.values[0] == 5);
-  const builder_proxy_matrix made = capability.make();
-  CHECK(made.values[1] == 9);
-
   builder_proxy_matrix matrix{};
-  auto view = caors::meta::any_ref::from(matrix).get_capability<builder_matrix_capability>();
-  REQUIRE(view);
-
-  view.set(1, 1, 73);
-  CHECK(view.rows() == 2);
-  CHECK(view.columns() == 2);
-  CHECK(view.get(1, 1) == 73);
-  CHECK(matrix.values[3] == 73);
-
   using C = builder_matrix_capability;
   namespace cap = caors::meta::cap;
   const auto facade = type.capability<C>();
   REQUIRE(facade);
   CHECK(facade.create().values[0] == 5);
+  CHECK(facade.make().values[1] == 9);
   const auto host = caors::meta::any_ref::from(matrix);
   auto reader = host.capability<C>();
   REQUIRE(reader);
   reader->set(1, 1, 12);
-  CHECK(reader->get(1, 1) == 73);
+  CHECK(reader->get(1, 1) == 0);
+  CHECK(reader->columns() == 2);
   auto writer = host.capability<C, cap::access::read_write>();
   REQUIRE(writer);
   writer->set(1, 1, 21);
-  CHECK(view.get(1, 1) == 21);
+  CHECK(reader->get(1, 1) == 21);
   REQUIRE(type.get_raw_ops<C::ops_type>());
   CHECK_FALSE(caors::meta::detail::find_type_capability(
       type, caors::meta::capability_key_of<C::ops_type>()));
@@ -485,7 +450,7 @@ TEST_CASE("Proxy 绑定校验函数表、宿主权限和注册代", "[meta]") {
   CHECK_FALSE(facade.bind<meta::cap::access::read_write>(readonly));
 }
 
-TEST_CASE("Proxy 兼容手工登记的旧函数表", "[meta]") {
+TEST_CASE("单独登记 Proxy 函数表只能通过 raw ops 查询", "[meta]") {
   using namespace caors;
   using C = builder_matrix_capability;
   meta::registry registry;
@@ -497,14 +462,6 @@ TEST_CASE("Proxy 兼容手工登记的旧函数表", "[meta]") {
               .succeeded());
   const auto owner = meta::resolve<builder_proxy_matrix>(ctx);
   CHECK(owner.get_raw_ops<C::ops_type>() == ops);
-  const auto legacy = owner.get_capability<C>();
-  REQUIRE(legacy);
-  CHECK(legacy.create().values[0] == 5);
-  builder_proxy_matrix matrix{};
-  auto view = legacy.bind(meta::any_ref::from(owner, &matrix));
-  REQUIRE(view);
-  view.set(0, 1, 42);
-  CHECK(matrix.values[1] == 42);
   CHECK_FALSE(owner.capability<C>());
 }
 
@@ -560,7 +517,7 @@ TEST_CASE("meta - capability static provider can be registered into type data", 
   const static_capability_data* capability =
       caors::meta::capabilities::get<static_capability_data, static_capability_type>();
   REQUIRE(capability != nullptr);
-  CHECK(capability->value == 42);
+  CHECK(capability->read() == 42);
 
   REQUIRE(caors::registration::type_<static_capability_type>("caors.test.static_capability_type")
               .capability<static_capability_data>()
@@ -568,27 +525,27 @@ TEST_CASE("meta - capability static provider can be registered into type data", 
               .succeeded());
 
   const caors::meta::type type = caors::meta::resolve<static_capability_type>();
-  const static_capability_data* found = type.get_capability<static_capability_data>();
+  const static_capability_data* found = type.get_raw_ops<static_capability_data>();
   REQUIRE(found != nullptr);
   CHECK(found == capability);
 }
 
 TEST_CASE("meta - type view resolves static capabilities", "[meta]") {
   const caors::meta::type type = caors::meta::resolve<static_capability_type>();
-  const static_capability_data* found = type.get_capability<static_capability_data>();
+  const static_capability_data* found = type.get_raw_ops<static_capability_data>();
   REQUIRE(found != nullptr);
-  CHECK(found->value == 42);
-  CHECK(type.has_capability<static_capability_data>());
+  CHECK(found->read() == 42);
+  CHECK(type.has_raw_ops<static_capability_data>());
 }
 
 TEST_CASE("meta - static capability modules can be extended by module tag list", "[meta]") {
   const caors::meta::type type = caors::meta::resolve<extension_capability_type>();
 
-  const first_extension_capability* first = type.get_capability<first_extension_capability>();
+  const first_extension_capability* first = type.get_raw_ops<first_extension_capability>();
   REQUIRE(first != nullptr);
-  CHECK(first->value == 11);
+  CHECK(first->read() == 11);
 
-  const second_extension_capability* second = type.get_capability<second_extension_capability>();
+  const second_extension_capability* second = type.get_raw_ops<second_extension_capability>();
   REQUIRE(second != nullptr);
-  CHECK(second->value == 22);
+  CHECK(second->read() == 22);
 }

@@ -92,21 +92,6 @@ public:
   [[nodiscard]] bool writable() const noexcept;
   [[nodiscard]] bool assignable() const noexcept;
 
-  /**
-   * @brief 查询并绑定运行期实例能力。
-   *
-   * 传入旧接口的类型级 capability facade；返回类型由
-   * `capability_view_traits` 决定，通常是绑定到当前对象的实例 view。
-   */
-  template <typename Capability>
-  [[nodiscard]] auto get_capability() const -> typename meta::capability_view_traits<
-      std::remove_cv_t<std::remove_reference_t<Capability>>>::result_type {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    using traits_type = meta::capability_view_traits<capability_type>;
-    static_assert(traits_type::supported, "Unsupported CAORS capability view");
-    return traits_type::bind(*this);
-  }
-
   /** @brief 判断当前引用是否匹配指定 C++ 类型。 */
   template <typename T> [[nodiscard]] bool matches_type() const noexcept {
     using type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -267,18 +252,6 @@ struct any_ref_access final {
 };
 
 } // namespace detail
-
-} // namespace caors::meta
-
-namespace caors::meta {
-
-template <typename Capability> [[nodiscard]] auto any::get_capability() & {
-  return ref().template get_capability<Capability>();
-}
-
-template <typename Capability> [[nodiscard]] auto any::get_capability() const& {
-  return ref().template get_capability<Capability>();
-}
 
 } // namespace caors::meta
 

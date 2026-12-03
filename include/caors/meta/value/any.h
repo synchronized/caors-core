@@ -291,9 +291,6 @@ public:
   [[nodiscard]] const_any_ref borrow_const() const&;
   const_any_ref borrow() const&& = delete;
   const_any_ref borrow_const() const&& = delete;
-  template <typename Capability> [[nodiscard]] auto get_capability() &;
-  template <typename Capability> [[nodiscard]] auto get_capability() const&;
-  template <typename Capability> auto get_capability() const&& = delete;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
 
