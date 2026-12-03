@@ -65,7 +65,7 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 
 #### 无 Plan 原生调用方与旧字段 Schema 的退役条件
 
-`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。原生对象采集和恢复以冻结 Plan 为目标。无 Plan 的字段读写和显式上下文的记录采集仍服务于旧静态 Codec、指针和多态工厂用例。退役条件是这些用例已有对应的持久化契约或其旧行为已明确退役。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
+`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。原生对象采集和恢复以冻结 Plan 为目标。公开的原生对象采集入口已统一到 `plan.capture`。无 Plan 的字段读写仍服务于旧静态 Codec、指针和多态工厂用例。退役条件是这些用例已有对应的持久化契约或其旧行为已明确退役。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
 
 | 仓内调用方 | 迁移判断 |
 | --- | --- |

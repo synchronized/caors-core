@@ -135,14 +135,9 @@ TEST_CASE("serialization - built in codecs serialize guid and type guid as scala
       text_output.text() ==
       R"({"id":"2f6d1f64-7a3a-4db2-9a2d-123456789abc","type":"5ed39a97-7b20-4d87-86ac-e62a4a615b10"})");
 
-  const caors::serialization::value_result value =
-      caors::to_value(caors::serialization::context{}, actor);
-  REQUIRE(value.succeeded());
-  REQUIRE(value->as_record()->fields.size() == 2);
-  CHECK(value->as_record()->fields[0].content.kind() == caors::core::value_kind::string);
-  CHECK(*value->as_record()->fields[0].content.as_string() ==
-        "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
-  CHECK(value->as_record()->fields[1].content.kind() == caors::core::value_kind::string);
-  CHECK(*value->as_record()->fields[1].content.as_string() ==
-        "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
+  const auto type_codec = caors::serialization::codec_of<caors::type_guid>();
+  REQUIRE(type_codec);
+  const auto value = type_codec.bind(caors::any_ref::from(actor.type)).make_value({});
+  REQUIRE(value);
+  CHECK(*value == caors::core::value{std::string_view{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"}});
 }

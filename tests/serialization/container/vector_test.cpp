@@ -221,6 +221,27 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
 
 using namespace caors::tests::serialization;
 
+TEST_CASE("指针向量字段必须显式声明元素的持久化表示", "[serialization]") {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(types
+                    .type<unique_ptr_vector_actor>(
+                        caors::guid::literal("e4ca2fda-4b98-4666-ae66-2f6a53c979d8"))
+                    .property<&unique_ptr_vector_actor::values>("values")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  const auto registry = types.build().value();
+  for (auto op : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
+    ser::plan_set_builder builder{registry};
+    REQUIRE_FALSE(builder.add_root<unique_ptr_vector_actor>(op));
+    const auto rejected = builder.build();
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().cause == ser::errc::unsupported);
+    REQUIRE_FALSE(rejected.error().path.empty());
+    CHECK(rejected.error().path.front() == "values");
+  }
+}
+
 TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]") {
   require_unique_ptr_vector_actor_metadata();
 
@@ -233,17 +254,6 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
   REQUIRE(caors::serialize(actor, writer).succeeded());
   const auto& text = writer.text();
   CHECK(text == R"({"values":[7,null,9]})");
-
-  const caors::serialization::value_result value =
-      caors::to_value(caors::serialization::context{}, actor);
-  REQUIRE(value.succeeded());
-  const caors::core::record_field* values = value->find_field("values");
-  REQUIRE(values != nullptr);
-  REQUIRE(values->content.as_sequence());
-  REQUIRE(values->content.as_sequence()->elements.size() == 3);
-  CHECK(*values->content.as_sequence()->elements[0].content.get_if<std::int64_t>() == 7);
-  CHECK(values->content.as_sequence()->elements[1].content.kind() == caors::core::value_kind::null);
-  CHECK(*values->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 9);
 
   unique_ptr_vector_actor decoded{};
   caors::serialization::json_reader input{R"({"values":[4,null,6]})"};

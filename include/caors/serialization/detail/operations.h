@@ -21,11 +21,6 @@ namespace caors::serialization::detail {
                                           const meta::type& type, void* object,
                                           field_reader& reader);
 
-/** @brief 通过反射类型视图和上下文构造序列化中间值。 */
-[[nodiscard]] CAORS_API value_result to_serialization_value(const serialization::context& context,
-                                                            const meta::type& type,
-                                                            const void* object);
-
 } // namespace caors::serialization::detail
 
 #endif

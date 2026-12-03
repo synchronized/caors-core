@@ -267,40 +267,42 @@ TEST_CASE("serialization - config validation uses builtin property schema", "[se
 
 using namespace caors::tests::serialization;
 
-TEST_CASE("serialization - roundtrips char and enum fields", "[serialization]") {
-  require_scalar_actor_metadata();
-
-  scalar_actor actor{};
-  actor.code = 'A';
-  actor.color = scalar_color::blue;
-  actor.state = scalar_state::enabled;
-
-  caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(actor, writer).succeeded());
-  const auto& text = writer.text();
-  CHECK(text == R"({"code":"A","color":2,"state":2})");
-
-  const caors::serialization::value_result value =
-      caors::to_value(caors::serialization::context{}, actor);
-  REQUIRE(value.succeeded());
-
-  const caors::core::record_field* code = value->find_field("code");
-  const caors::core::record_field* color = value->find_field("color");
-  const caors::core::record_field* state = value->find_field("state");
-  REQUIRE(code != nullptr);
-  REQUIRE(color != nullptr);
-  REQUIRE(state != nullptr);
-  REQUIRE(code->content.as_string() != nullptr);
-  REQUIRE(color->content.get_if<std::uint64_t>() != nullptr);
-  REQUIRE(state->content.get_if<std::int64_t>() != nullptr);
-  CHECK(*code->content.as_string() == "A");
-  CHECK(*color->content.get_if<std::uint64_t>() == 2U);
-  CHECK(*state->content.get_if<std::int64_t>() == 2);
-
+TEST_CASE("冻结记录按字符和登记的枚举名称往返", "[serialization]") {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  auto colors =
+      types.type<scalar_color>(caors::guid::literal("499d7504-15b9-46c5-9ed9-608d8f0f26ed"));
+  colors.value("red", scalar_color::red);
+  colors.value("blue", scalar_color::blue);
+  REQUIRE_FALSE(colors.commit());
+  auto states =
+      types.type<scalar_state>(caors::guid::literal("0ba23490-b65a-4ede-87f1-c2afdb04b38f"));
+  states.value("disabled", scalar_state::disabled);
+  states.value("enabled", scalar_state::enabled);
+  REQUIRE_FALSE(states.commit());
+  REQUIRE_FALSE(
+      types.type<scalar_actor>(caors::guid::literal("53788049-1771-49d8-88a1-0ec246e59334"))
+          .property<&scalar_actor::code>("code")
+          .property<&scalar_actor::color>("color")
+          .property<&scalar_actor::state>("state")
+          .metadata(ser::record{ser::record_policy::all})
+          .commit());
+  auto [plans, type] = record_plans<scalar_actor>(types);
+  const auto plan = plans.find(type).value();
+  const scalar_actor actor{'A', scalar_color::blue, scalar_state::enabled};
+  const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
+  REQUIRE(value);
+  const std::array fields{
+      caors::core::record_field{"code", caors::core::value{std::string_view{"A"}}},
+      caors::core::record_field{"color", caors::core::value{std::string_view{"blue"}}},
+      caors::core::record_field{"state", caors::core::value{std::string_view{"enabled"}}}};
+  CHECK(*value == caors::core::value::record(type.guid().value, fields).value());
   scalar_actor decoded{};
-  caors::serialization::json_reader input{R"({"code":"Z","color":1,"state":-1})"};
-  const caors::error result = caors::deserialize(decoded, input);
-  REQUIRE(result.succeeded());
+  REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
+  CHECK(decoded.code == actor.code);
+  CHECK(decoded.color == actor.color);
+  CHECK(decoded.state == actor.state);
+  REQUIRE(caors::read_json_from(plan, decoded, R"({"code":"Z","color":"red","state":"disabled"})"));
   CHECK(decoded.code == 'Z');
   CHECK(decoded.color == scalar_color::red);
   CHECK(decoded.state == scalar_state::disabled);

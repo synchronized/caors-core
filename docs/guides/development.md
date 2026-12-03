@@ -71,7 +71,7 @@ CMake 约定的 `CMakeLists.txt`、`caorsConfig.cmake.in` 和生成的包文件�
   这类组合件放入根命名空间。新增根别名前应确认它比模块命名空间更清晰，并且不会扩大普通用户的 API 表面噪声。
 - 当前允许保留在根命名空间的典型类别包括：基础错误和值结果类型、核心容器和字符串、GUID / type_id
   这类基础身份、内存资源基础 API、`meta::any` / `any_ref` / `variant` 这类跨模块值类型、对象的高频语义别名、
-  以及 `serialize` / `deserialize` / `to_value` / `to_string` 这类顶层操作入口。
+  以及 `to_json` / `read_json_from` 这类顶层操作入口。
 - events、tasks、platform 的公开 API 默认只放在对应模块命名空间；对象模块只把高频身份、引用和 handle
   类型放入根命名空间，manager、index、resolver、source、provider、loader、request 等组合件不放根命名空间。
 - 不保留阻碍模块边界收敛的旧兼容转发头。meta value 相关代码统一使用

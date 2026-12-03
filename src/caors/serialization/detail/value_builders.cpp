@@ -6,6 +6,76 @@
 
 namespace caors::serialization::detail {
 
+namespace {
+
+[[nodiscard]] value_result make_field_value(const field_runtime_schema& field, const void* object,
+                                            const serialization::context& context) {
+  serialization::context nested_context{};
+  if (const error status = context.enter_nested_value(nested_context); status) {
+    return caors::unexpected{status};
+  }
+
+  if (field.uses_inline_indirect_value) {
+    return make_inline_value(get_field_ref(field, object), nested_context);
+  }
+
+  if (!field.uses_direct_value) {
+    return caors::unexpected{caors::error{errc::unsupported}};
+  }
+
+  const auto field_ref = get_field_ref(field, object);
+
+  if (!field_ref.valid()) {
+    return caors::unexpected{caors::error{errc::unsupported}};
+  }
+
+  return make_serialized_value(field_ref, nested_context, &field);
+}
+
+} // namespace
+
+value_result make_record_value(const serialization::context& context, const meta::type& type,
+                               const void* object) {
+  if (!type.valid()) {
+    return caors::unexpected{caors::error{errc::invalid_type}};
+  }
+
+  if (object == nullptr) {
+    return caors::unexpected{caors::error{errc::invalid_argument}};
+  }
+
+  const auto* runtime = type.metadata().find<type_runtime_schema>();
+  if (!runtime) {
+    return caors::unexpected{caors::error{errc::missing_type}};
+  }
+
+  vector<core::record_field> members;
+  members.reserve(runtime->fields.size());
+
+  for (const field_runtime_schema& runtime_field : runtime->fields) {
+    const serialization::field_schema& field = runtime_field.schema;
+    if (field.skipped || !field_visible_in_context(field, context)) {
+      continue;
+    }
+
+    if (!runtime_field.valid()) {
+      return caors::unexpected{caors::error{errc::not_found}};
+    }
+
+    value_result serialized = make_field_value(runtime_field, object, context);
+    if (serialized.failed()) {
+      return serialized;
+    }
+
+    members.push_back(core::record_field{
+        base::string{serialized_field_name(field).view()},
+        *std::move(serialized),
+    });
+  }
+
+  return core::value::record({}, members);
+}
+
 [[nodiscard]] value_result
 make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>& view,
                     const serialization::context& context) {

@@ -3,6 +3,9 @@
 
 // 原测试文件：serialization_polymorphic_value_wrapper_polymorphic_value_envelope_names_are_configurable_test.cpp
 
+#include "actor_plan_test_support.h"
+#include "caors/core/owned_object.h"
+#include "caors/meta/cap/owned_object.h"
 #include "caors/serialization/error.h"
 #include "serialization_polymorphic_value_wrapper_test_support.h"
 
@@ -24,7 +27,10 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
   owner->name = "Uma";
   holder.owner = std::move(owner);
 
-  const caors::serialization::value_result value = caors::to_value(context, holder);
+  caors::serialization::json_field_writer writer;
+  REQUIRE(caors::serialize(context, holder, writer).succeeded());
+  const auto& json = writer.text();
+  const auto value = caors::serialization::parse_json(json);
   REQUIRE(value.succeeded());
   REQUIRE(value->as_record());
 
@@ -40,13 +46,6 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
   const caors::core::record_field* stored_value = owner_member->content.find_field("data");
   REQUIRE(stored_value != nullptr);
   REQUIRE(stored_value->content.as_record());
-
-  caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(context, holder, writer).succeeded());
-  const auto& json = writer.text();
-  CHECK(json.find("kind") != caors::string::npos);
-  CHECK(json.find("data") != caors::string::npos);
-  CHECK(json.find("debug_type") != caors::string::npos);
 
   polymorphic_value_holder decoded{};
   caors::serialization::json_reader input{json};
@@ -151,41 +150,49 @@ TEST_CASE("serialization - polymorphic value wrappers roundtrip derived values",
 using namespace caors::tests::serialization;
 using namespace caors::tests::serialization::polymorphic_value_wrapper;
 
-TEST_CASE("serialization - polymorphic value wrappers write type envelopes", "[serialization]") {
-  require_polymorphic_value_metadata();
+namespace {
+struct owned_player_record {
+  caors::core::owned_object<polymorphic_value_actor> owner;
+};
+} // namespace
 
-  polymorphic_value_holder holder{};
-  auto owner = std::make_unique<polymorphic_value_player>();
-  owner->level = 17;
-  owner->name = "Ada";
-  holder.owner = std::move(owner);
-
-  auto shared = std::make_shared<polymorphic_value_player>();
-  shared->level = 23;
-  shared->name = "Mina";
-  holder.shared = std::move(shared);
-
-  const caors::serialization::value_result value =
-      caors::to_value(caors::serialization::context{}, holder);
-  REQUIRE(value.succeeded());
-  REQUIRE(value->as_record());
-
-  const caors::core::record_field* owner_member = value->find_field("owner");
-  REQUIRE(owner_member != nullptr);
-  REQUIRE(owner_member->content.as_record());
-
-  const caors::core::record_field* type_member = owner_member->content.find_field("$type");
-  REQUIRE(type_member != nullptr);
-  REQUIRE(type_member->content.as_string());
-  CHECK(std::string_view{type_member->content.as_string()->data(),
-                         type_member->content.as_string()->size()} ==
-        std::string_view{player_guid.value.string()});
-
-  const caors::core::record_field* stored_value = owner_member->content.find_field("$value");
-  REQUIRE(stored_value != nullptr);
-  REQUIRE(stored_value->content.as_record());
-  CHECK(stored_value->content.find_field("level") != nullptr);
-  CHECK(stored_value->content.find_field("name") != nullptr);
+TEST_CASE("冻结记录按获准派生类型的 GUID 采集并恢复独占字段", "[serialization]") {
+  namespace ser = caors::serialization;
+  using player = polymorphic_value_player;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(types.type<player>(player_guid.value)
+                    .polymorphic_as<polymorphic_value_actor>()
+                    .property<&player::level>("level")
+                    .property<&player::name>("name")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  REQUIRE_FALSE(
+      types.type<owned_player_record>(caors::guid::literal("28e214af-82e0-4885-ad8b-220404bdc431"))
+          .property<&owned_player_record::owner>("owner")
+          .metadata(ser::record{ser::record_policy::all})
+          .commit());
+  auto [plans, type] = record_plans<owned_player_record>(types);
+  const auto plan = plans.find(type).value();
+  owned_player_record source{caors::core::make_owned_as<polymorphic_value_actor, player>()};
+  auto* native = static_cast<player*>(source.owner.get());
+  native->level = 17;
+  native->name = "Ada";
+  const auto value = plan.capture(caors::meta::make_any_ref(type, std::as_const(source)));
+  REQUIRE(value);
+  const auto* owner = value->find_field("owner");
+  REQUIRE(owner);
+  const auto* tagged = owner->content.as_tagged();
+  REQUIRE(tagged);
+  const auto* tag = std::get_if<caors::core::global_tag>(&tagged->tag);
+  REQUIRE(tag);
+  CHECK(tag->id == player_guid.value);
+  owned_player_record decoded{};
+  REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
+  const auto* restored = dynamic_cast<const player*>(decoded.owner.get());
+  REQUIRE(restored);
+  CHECK(restored != native);
+  CHECK(restored->level == 17);
+  CHECK(restored->name == "Ada");
 }
 
 namespace {

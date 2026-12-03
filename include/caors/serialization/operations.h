@@ -93,17 +93,6 @@ template <typename T>
   return detail::deserialize(context, type, &object, reader);
 }
 
-/** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文转换为不可变值。 */
-template <typename T>
-[[nodiscard]] value_result to_value(const serialization::context& context, const T& object) {
-  const meta::type type = detail::find_registered_type<T>(context);
-  if (!type.registered()) {
-    return caors::unexpected{caors::error{errc::missing_type}};
-  }
-
-  return detail::to_serialization_value(context, type, &object);
-}
-
 } // namespace caors::serialization
 
 namespace caors {
@@ -114,7 +103,6 @@ using serialization::read_messagepack_from;
 using serialization::serialize;
 using serialization::to_json;
 using serialization::to_messagepack;
-using serialization::to_value;
 
 } // namespace caors
 

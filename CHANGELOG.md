@@ -9,7 +9,7 @@
 
 ## Unreleased
 
-- 原生对象与不可变值之间改用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。移除了单参数 `to_value` 和两个 `read_value_from` 重载。冻结记录可采集只读对象，并能读写已登记基类的实例属性。使用旧二进制的宿主和插件需重新编译。[序列化参考](docs/reference/serialization.md)
+- 原生对象与不可变值之间改用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。移除了全部 `to_value` 和 `read_value_from` 重载，包括显式传入旧上下文的入口。冻结记录可采集只读对象，并能读写已登记基类的实例属性。使用旧二进制的宿主和插件需重新编译。[序列化参考](docs/reference/serialization.md)
 
 - 冻结 Plan 移除了 `execution_options::string_view_storage` 和 `allow_caller_buffer_write`。借用文本与序列可以通过显式登记的只写 Codec 保存快照，读取使用拥有型存储。[借用视图快照](docs/reference/serialization.md#借用视图快照)
 
@@ -27,7 +27,7 @@
 
 - 冻结计划的 JSON 和 MessagePack 读写现在可直接接收原生对象。已有同代反射借用的调用方式仍然有效。[用冻结计划读写配置](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
-- 退役可变 `meta::variant`、按数字字段 ID 编辑 DOM 和 `schema_migration_ops`。普通格式解析及 `to_value` 返回 `core::value`，按名称用 `find_field` 查询。旧存档可按历史 Schema 解码再迁移。[迁移说明](docs/reference/serialization.md#读取不可变值)
+- 退役可变 `meta::variant`、按数字字段 ID 编辑 DOM 和 `schema_migration_ops`。普通格式解析及 `plan.capture` 返回 `core::value`，按名称用 `find_field` 查询。旧存档可按历史 Schema 解码再迁移。[迁移说明](docs/reference/serialization.md#读取不可变值)
 
 - 命名元数据、属性默认值和传统 Codec 的 `make_value` 改用不可变的 `core::value`。自定义多态 Reader 通过载荷接口读取，原先重写 `current_variant()` 的后端需要迁移。宿主及插件需一起重编译。[接口迁移](docs/reference/serialization.md)
 

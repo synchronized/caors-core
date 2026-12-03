@@ -94,6 +94,10 @@ write_variant_value(field_writer& writer,
 [[nodiscard]] error read_variant_value(field_reader& reader, const any_ref& target,
                                        const serialization::context& context);
 
+/** @brief 为兼容字段后端的嵌套记录构造载荷。 */
+[[nodiscard]] value_result make_record_value(const serialization::context& context,
+                                             const meta::type& type, const void* object);
+
 [[nodiscard]] value_result
 make_sequence_value(const meta::cap::sequence_view<meta::cap::access::read_only>& view,
                     const serialization::context& context);

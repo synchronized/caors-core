@@ -57,7 +57,7 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
     return make_scalar_value(value, scalar->ops);
 
   if (serialization::contains(nested_type)) {
-    return to_serialization_value(context, nested_type, value.data());
+    return make_record_value(context, nested_type, value.data());
   }
 
   return caors::unexpected{caors::error{errc::unsupported}};

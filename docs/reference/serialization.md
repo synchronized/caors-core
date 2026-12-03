@@ -5,9 +5,9 @@
 
 游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/plan_io.h)
 
-JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。旧字段调度暂保留 `to_value(context, object)`。`parse_json` 和 `parse_messagepack` 可独立解析格式。[旧格式入口](../../include/caors/serialization/operations.h)
+JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`parse_json` 和 `parse_messagepack` 可独立解析格式。[旧格式入口](../../include/caors/serialization/operations.h)
 
-静态 Codec 的 `make_value` 回调返回 `result<core::value>`。`to_value` 直接返回采集的值。使用 `codec_ops` 的宿主和插件需一起重编译。
+静态 Codec 的 `make_value` 回调返回 `result<core::value>`。使用 `codec_ops` 的宿主和插件需一起重编译。
 
 ## 用冻结 Plan 读写普通配置
 
@@ -305,7 +305,7 @@ auto status = types.type<ticket>(ticket_id)
 `serialization::writer`、`serialization::reader`、`serialization::text_writer`、
 `serialization::json_writer`、`serialization::json_reader`、`serialization::value_reader` 和
 `serialization::codec_traits<T>`。
-根命名空间只保留高频且语义明确的操作函数别名：`serialize()`、`deserialize()`、`to_value()`、
+根命名空间只保留高频且语义明确的操作函数别名：`serialize()`、`deserialize()`、
 `to_json()` 和 `read_json_from()`。reader、writer、result 以及
 `write_*_to()` 这类复用调用方 sink 的入口使用 `serialization::` 下的短名称。
 
@@ -324,7 +324,7 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/codec.h`：类型级 codec 扩展点，以及接入 `meta::capabilities` 的能力查询包装。
 - `caors/serialization/dom_reader.h`：从不可变值读入的 reader 后端。
 - `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
-- `caors/serialization/operations.h`：`serialize()`、`deserialize()`、`to_value()`、`serialization::write_value_to()` 等通用调度入口。
+- `caors/serialization/operations.h`：`serialize()`、`deserialize()`、`serialization::write_value_to()` 等通用调度入口。
 - `caors/serialization/plan_io.h` 提供冻结计划的 JSON 与 MessagePack 原生读写入口。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
 - `caors/serialization/external_ref.h` 定义旧读写路径可配置的外部引用解析与收集接口。
@@ -386,7 +386,6 @@ caors::serialize(context, object, writer);
 caors::deserialize(object, reader);
 caors::deserialize(context, object, reader);
 
-caors::to_value(context, object);
 ```
 
 `serialization::context` 不再提供旧式扁平配置字段。调用方应按职责写入
@@ -452,8 +451,6 @@ nil `type_guid`。输出 envelope 默认包含：
 player instance{};
 actor& base = instance;
 
-caors::serialization::context context;
-caors::serialization::value_result value = caors::to_value(context, base);
 caors::serialization::json_field_writer writer;
 auto status = caors::serialize(base, writer);
 ```
@@ -1195,7 +1192,7 @@ template <> struct codec_traits<custom_value> {
 
 ### 读取不可变值
 
-`serialization::parse_json`、`serialization::parse_messagepack` 和 `serialization::to_value` 返回 `result<core::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
+`serialization::parse_json` 和 `serialization::parse_messagepack` 返回 `result<core::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
 
 ```cpp
 auto root = caors::serialization::parse_json(R"({"score":80})");
@@ -1269,7 +1266,6 @@ const auto* policy = type.metadata().find<caors::serialization::record>();
 - `core::map_entry` 保存映射键和不可变值。
 - `serialize()`：通过指定 writer 后端序列化对象。
 - `deserialize()`：通过指定 reader 后端反序列化对象。
-- `to_value(context, object)` 根据旧字段元数据构造中间对象树。
 - `serialization::write_value_to()`：把中间对象树写入指定 writer。
 - `value_result`：`caors::result<core::value>` 中间值构造结果。
 - 基础标量和字符串字段输出。

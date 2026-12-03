@@ -237,26 +237,6 @@ TEST_CASE("serialization - serializes empty pointer and wrapper fields as null",
   REQUIRE(caors::serialize(actor, text_output).succeeded());
   CHECK(text_output.text() ==
         R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
-
-  const caors::serialization::value_result value =
-      caors::to_value(caors::serialization::context{}, actor);
-  REQUIRE(value.succeeded());
-
-  const caors::core::record_field* raw = value->find_field("raw");
-  const caors::core::record_field* shared = value->find_field("shared");
-  const caors::core::record_field* unique = value->find_field("unique");
-  const caors::core::record_field* optional = value->find_field("optional");
-  const caors::core::record_field* stats = value->find_field("stats");
-  REQUIRE(raw != nullptr);
-  REQUIRE(shared != nullptr);
-  REQUIRE(unique != nullptr);
-  REQUIRE(optional != nullptr);
-  REQUIRE(stats != nullptr);
-  CHECK(raw->content.kind() == caors::core::value_kind::null);
-  CHECK(shared->content.kind() == caors::core::value_kind::null);
-  CHECK(unique->content.kind() == caors::core::value_kind::null);
-  CHECK(optional->content.kind() == caors::core::value_kind::null);
-  CHECK(stats->content.kind() == caors::core::value_kind::null);
 }
 
 // 原测试文件：serialization_pointer_wrapper_serializes_pointer_and_wrapper_fields_as_inline_values_test.cpp
@@ -284,20 +264,6 @@ TEST_CASE("serialization - serializes pointer and wrapper fields as inline value
   REQUIRE(caors::serialize(actor, text_output).succeeded());
   CHECK(text_output.text() ==
         R"({"raw":7,"shared":8,"unique":9,"optional":10,"stats":{"level":2,"score":3.5}})");
-
-  const caors::serialization::value_result value =
-      caors::to_value(caors::serialization::context{}, actor);
-  REQUIRE(value.succeeded());
-  const caors::core::record_field* shared = value->find_field("shared");
-  REQUIRE(shared != nullptr);
-  CHECK(*shared->content.get_if<std::int64_t>() == 8);
-
-  const caors::core::record_field* nested = value->find_field("stats");
-  REQUIRE(nested != nullptr);
-  REQUIRE(nested->content.as_record());
-  const caors::core::record_field* level = nested->content.find_field("level");
-  REQUIRE(level != nullptr);
-  CHECK(*level->content.get_if<std::int64_t>() == 2);
 }
 
 TEST_CASE("serialization - expands nested inline wrapper values", "[serialization]") {
@@ -310,16 +276,6 @@ TEST_CASE("serialization - expands nested inline wrapper values", "[serializatio
   caors::serialization::text_writer text_output;
   REQUIRE(caors::serialize(actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"nested_optional":12,"shared_optional":34})");
-
-  const caors::serialization::value_result value =
-      caors::to_value(caors::serialization::context{}, actor);
-  REQUIRE(value.succeeded());
-  const caors::core::record_field* nested = value->find_field("nested_optional");
-  const caors::core::record_field* shared = value->find_field("shared_optional");
-  REQUIRE(nested != nullptr);
-  REQUIRE(shared != nullptr);
-  CHECK(*nested->content.get_if<std::int64_t>() == 12);
-  CHECK(*shared->content.get_if<std::int64_t>() == 34);
 }
 
 TEST_CASE("serialization - deserializes nested inline wrapper values", "[serialization]") {
