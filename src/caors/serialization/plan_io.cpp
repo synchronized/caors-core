@@ -130,7 +130,7 @@ public:
 
 private:
   result<value, plan_error> read_record(const plan_node& node, std::size_t depth) {
-    if (auto status = input_.begin_object({}))
+    if (auto status = input_.begin_object(node.fields.size()))
       return failed(status);
     core::record_builder fields{node.guid, options_.scratch_resource};
     for (std::size_t i = 0;; ++i) {

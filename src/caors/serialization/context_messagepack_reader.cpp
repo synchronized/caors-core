@@ -160,7 +160,7 @@ public:
     }
     return errc::invalid_type;
   }
-  error begin_object(const type_schema&) override {
+  error begin_object(std::size_t) override {
     return current().named ? enter(position::object, stack_.back().index)
                            : error{errc::invalid_argument};
   }

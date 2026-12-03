@@ -35,7 +35,7 @@ public:
   ~messagepack_writer() override;
 
   [[nodiscard]] format_features features() const noexcept override;
-  [[nodiscard]] error begin_object(const type_schema& type) override;
+  [[nodiscard]] error begin_object() override;
   [[nodiscard]] error begin_field(const field_schema& field) override;
   [[nodiscard]] error begin_array(std::size_t size) override;
   [[nodiscard]] error begin_element(std::size_t index) override;

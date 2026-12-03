@@ -36,7 +36,7 @@ error serialize(const serialization::context& context, const meta::type& type, c
     return {errc::invalid_type};
   }
 
-  error status = writer.begin_object(*schema);
+  error status = writer.begin_object();
   if (status) {
     return status;
   }

@@ -4,9 +4,10 @@
 #ifndef CAORS_SERIALIZATION_READER_H_
 #define CAORS_SERIALIZATION_READER_H_
 
-#include "caors/base/type_guid.h"
 #include "caors/base/result.h"
-#include "caors/serialization/type_schema.h"
+#include "caors/base/type_guid.h"
+#include "caors/core/containers.h"
+#include "caors/serialization/field_schema.h"
 
 #include <cstdint>
 
@@ -26,7 +27,8 @@ public:
   reader& operator=(reader&&) = delete;
 
   [[nodiscard]] virtual format_features features() const noexcept = 0;
-  [[nodiscard]] virtual error begin_object(const type_schema& type) = 0;
+  /** @brief 进入当前对象；字段数仅提示暂存容量，输入可包含更多或更少的成员。 */
+  [[nodiscard]] virtual error begin_object(std::size_t field_count_hint = 0) = 0;
   /** @brief 枚举当前对象的实际输入字段。名称借用至 end_object，越界返回 not_found。 */
   [[nodiscard]] virtual result<std::string_view> field_name_at(std::size_t index) const;
   [[nodiscard]] virtual error begin_field(const field_schema& field) = 0;

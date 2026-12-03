@@ -110,28 +110,19 @@ error write_value_to(writer& writer, const core::value& value) {
   case core::value_kind::record: {
     if (value.as_record()->type)
       return errc::unsupported;
-    serialization::type_schema type_schema;
-    type_schema.has_explicit_fields = true;
-    type_schema.fields.reserve(value.as_record()->fields.size());
-    for (const core::record_field& member : value.as_record()->fields) {
-      serialization::field_options options = serialization::make_field(member.name);
-      type_schema.fields.emplace_back(options);
-    }
-
-    error status = writer.begin_object(type_schema);
+    error status = writer.begin_object();
     if (status) {
       return status;
     }
 
-    for (std::size_t index = 0; index < value.as_record()->fields.size(); ++index) {
-      const core::record_field& member = value.as_record()->fields[index];
-      status = serialization::detail::validate_field_for_writer(type_schema.fields[index],
-                                                                writer.features());
+    for (const auto& member : value.as_record()->fields) {
+      const field_schema field{make_field(member.name)};
+      status = serialization::detail::validate_field_for_writer(field, writer.features());
       if (status) {
         return status;
       }
 
-      status = writer.begin_field(type_schema.fields[index]);
+      status = writer.begin_field(field);
       if (status) {
         return status;
       }

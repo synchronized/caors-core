@@ -71,7 +71,7 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 | --- | --- |
 | 示例、序列化基准、安装包使用方 | 相机、多态场景和基准已使用 Plan。安装包使用方通过同代属性绑定和显式根读写 JSON。嵌套记录数组也可保持旧样本的字段名、数值和数组顺序。[安装包用例](../../tests/installed_package/consumer/main.cpp) · [嵌套配置用例](../../tests/serialization/core/nested_struct_test.cpp) |
 | 历史输入与动态上下文 | 旧读入可按别名、版本、缺失字段默认值、重复键首次匹配或未知字段保留策略工作。逐项用固定输入确认是迁到源版本 Schema 与迁移规则、继续由宿主处理，还是明确退役；有测试约束的旧行为在确定去向前保留回归。借用字符串的外部存储和多态构造回调也须单独核对。[字段策略](../../tests/serialization/core/read_test.cpp) · [MessagePack 样本](../../tests/serialization/messagepack/messagepack_test.cpp) · [借用存储](../../tests/serialization/codec/builtin_string_view_test.cpp) |
-| 旧注册与格式后端 | 跨模块用例仍检查旧字段注册和写出；数学静态 Codec、物理 Reader/Writer 的 `begin_object(const type_schema&)` 仍直接依赖旧类型，Plan 的普通格式路径也向该函数传入空 Schema。先迁移这些消费者和后端协议，再删除旧类型、查询视图与注册入口。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学 Codec](../../include/caors/math/serialization.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
+| 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学静态 Codec 和基准直接写出均已解除对整份旧 Schema 的依赖。旧调度仍按类型级字段表处理注册、采集和恢复；跨模块用例仍检查旧字段注册和写出。迁移这些调用方后评估删除旧类型、查询视图与注册入口。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学 Codec](../../include/caors/math/serialization.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
 
 以上剩余项阻塞旧调度退役，已迁移的调用方可独立使用 Plan。
 

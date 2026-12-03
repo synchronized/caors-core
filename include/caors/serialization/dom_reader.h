@@ -18,7 +18,7 @@ public:
   value_reader(core::value&&, memory::memory_resource* = nullptr) = delete;
 
   [[nodiscard]] format_features features() const noexcept override;
-  [[nodiscard]] error begin_object(const type_schema& type) override;
+  [[nodiscard]] error begin_object(std::size_t field_count_hint = 0) override;
   [[nodiscard]] result<std::string_view> field_name_at(std::size_t index) const override;
   [[nodiscard]] error begin_field(const field_schema& field) override;
   [[nodiscard]] error begin_array(std::size_t& size) override;

@@ -15,7 +15,12 @@ namespace caors::benchmarks {
 
 void benchmark_serialization(std::size_t iterations) {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
-  const caors::serialization::type_schema actor_schema = make_benchmark_actor_schema();
+  const std::array writer_fields{
+      serialization::field_schema{serialization::make_field("id")},
+      serialization::field_schema{serialization::make_field("health")},
+      serialization::field_schema{serialization::make_field("active")},
+      serialization::field_schema{serialization::make_field("name")},
+  };
   const auto& fixture = frozen_actor_plan();
   const auto& plan = fixture.plan;
   const auto actor_type = fixture.type;
@@ -130,7 +135,7 @@ void benchmark_serialization(std::size_t iterations) {
     for (std::size_t index = 0; index < iterations; ++index) {
       output.clear();
       writer.reset();
-      const caors::error status = write_benchmark_actor_json_direct(writer, actor, actor_schema);
+      const caors::error status = write_benchmark_actor_json_direct(writer, actor, writer_fields);
       if (status.failed()) {
         std::cerr << "直接 JSON writer benchmark 失败\n";
         std::exit(EXIT_FAILURE);

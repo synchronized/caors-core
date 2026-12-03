@@ -249,7 +249,7 @@ error deserialize(const serialization::context& context, const meta::type& type,
     return {errc::invalid_type};
   }
 
-  error status = reader.begin_object(*schema);
+  error status = reader.begin_object(schema->fields.size());
   if (status) {
     return status;
   }

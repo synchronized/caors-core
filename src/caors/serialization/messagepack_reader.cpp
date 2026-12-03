@@ -54,7 +54,7 @@ public:
     }
     return errc::invalid_type;
   }
-  error begin_object(const type_schema&) override {
+  error begin_object(std::size_t) override {
     auto* map = std::get_if<map_header>(&current_);
     if (!map)
       return errc::invalid_type;

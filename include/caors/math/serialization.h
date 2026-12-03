@@ -7,6 +7,7 @@
 #include "caors/serialization/codec.h"
 #include "caors/serialization/error.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -16,9 +17,7 @@
 namespace caors::math::detail {
 
 using serialization::make_field;
-using serialization::make_type_schema;
 using serialization::reader;
-using serialization::type_schema;
 
 using serialization::writer;
 
@@ -181,38 +180,56 @@ template <typename T>
   return core::value::sequence(core::sequence_mode::positional, elements);
 }
 
-[[nodiscard]] inline const type_schema& rect_schema() {
-  static const type_schema schema = make_type_schema({make_field("position"), make_field("size")});
-  return schema;
+[[nodiscard]] inline const auto& rect_fields() {
+  static const std::array fields{
+      serialization::field_schema{make_field("position")},
+      serialization::field_schema{make_field("size")},
+  };
+  return fields;
 }
 
-[[nodiscard]] inline const type_schema& aabb_schema() {
-  static const type_schema schema = make_type_schema({make_field("min"), make_field("max")});
-  return schema;
+[[nodiscard]] inline const auto& aabb_fields() {
+  static const std::array fields{
+      serialization::field_schema{make_field("min")},
+      serialization::field_schema{make_field("max")},
+  };
+  return fields;
 }
 
-[[nodiscard]] inline const type_schema& ray_schema() {
-  static const type_schema schema =
-      make_type_schema({make_field("origin"), make_field("direction")});
-  return schema;
+[[nodiscard]] inline const auto& ray_fields() {
+  static const std::array fields{
+      serialization::field_schema{make_field("origin")},
+      serialization::field_schema{make_field("direction")},
+  };
+  return fields;
 }
 
-[[nodiscard]] inline const type_schema& sphere_schema() {
-  static const type_schema schema = make_type_schema({make_field("center"), make_field("radius")});
-  return schema;
+[[nodiscard]] inline const auto& sphere_fields() {
+  static const std::array fields{
+      serialization::field_schema{make_field("center")},
+      serialization::field_schema{make_field("radius")},
+  };
+  return fields;
 }
 
-[[nodiscard]] inline const type_schema& plane_schema() {
-  static const type_schema schema =
-      make_type_schema({make_field("normal"), make_field("distance")});
-  return schema;
+[[nodiscard]] inline const auto& plane_fields() {
+  static const std::array fields{
+      serialization::field_schema{make_field("normal")},
+      serialization::field_schema{make_field("distance")},
+  };
+  return fields;
 }
 
-[[nodiscard]] inline const type_schema& frustum_schema() {
-  static const type_schema schema =
-      make_type_schema({make_field("left"), make_field("right"), make_field("bottom"),
-                        make_field("top"), make_field("near"), make_field("far")});
-  return schema;
+[[nodiscard]] inline const auto& frustum_fields() {
+  static const std::array fields{
+      serialization::field_schema{make_field("left")},
+      serialization::field_schema{make_field("right")},
+      serialization::field_schema{make_field("bottom")},
+      serialization::field_schema{make_field("top")},
+      serialization::field_schema{make_field("near")},
+      serialization::field_schema{make_field("far")},
+  };
+  return fields;
 }
 
 } // namespace caors::math::detail
@@ -376,13 +393,13 @@ template <typename T> struct codec_traits<math::rect_t<T>> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, const math::rect_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::rect_schema();
-    error status = writer.begin_object(schema);
+    const auto& fields = ::caors::math::detail::rect_fields();
+    error status = writer.begin_object();
     if (status) {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[0]);
+    status = writer.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -395,7 +412,7 @@ template <typename T> struct codec_traits<math::rect_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[1]);
+    status = writer.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -412,13 +429,13 @@ template <typename T> struct codec_traits<math::rect_t<T>> {
   }
 
   [[nodiscard]] static error read(reader& reader, math::rect_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::rect_schema();
-    error status = reader.begin_object(schema);
+    const auto& fields = ::caors::math::detail::rect_fields();
+    error status = reader.begin_object(fields.size());
     if (status) {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[0]);
+    status = reader.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -431,7 +448,7 @@ template <typename T> struct codec_traits<math::rect_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[1]);
+    status = reader.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -472,13 +489,13 @@ template <typename T> struct codec_traits<math::aabb_t<T>> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, const math::aabb_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::aabb_schema();
-    error status = writer.begin_object(schema);
+    const auto& fields = ::caors::math::detail::aabb_fields();
+    error status = writer.begin_object();
     if (status) {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[0]);
+    status = writer.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -491,7 +508,7 @@ template <typename T> struct codec_traits<math::aabb_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[1]);
+    status = writer.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -508,13 +525,13 @@ template <typename T> struct codec_traits<math::aabb_t<T>> {
   }
 
   [[nodiscard]] static error read(reader& reader, math::aabb_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::aabb_schema();
-    error status = reader.begin_object(schema);
+    const auto& fields = ::caors::math::detail::aabb_fields();
+    error status = reader.begin_object(fields.size());
     if (status) {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[0]);
+    status = reader.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -527,7 +544,7 @@ template <typename T> struct codec_traits<math::aabb_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[1]);
+    status = reader.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -568,13 +585,13 @@ template <typename T> struct codec_traits<math::ray_t<T>> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, const math::ray_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::ray_schema();
-    error status = writer.begin_object(schema);
+    const auto& fields = ::caors::math::detail::ray_fields();
+    error status = writer.begin_object();
     if (status) {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[0]);
+    status = writer.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -587,7 +604,7 @@ template <typename T> struct codec_traits<math::ray_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[1]);
+    status = writer.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -604,13 +621,13 @@ template <typename T> struct codec_traits<math::ray_t<T>> {
   }
 
   [[nodiscard]] static error read(reader& reader, math::ray_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::ray_schema();
-    error status = reader.begin_object(schema);
+    const auto& fields = ::caors::math::detail::ray_fields();
+    error status = reader.begin_object(fields.size());
     if (status) {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[0]);
+    status = reader.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -623,7 +640,7 @@ template <typename T> struct codec_traits<math::ray_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[1]);
+    status = reader.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -664,13 +681,13 @@ template <typename T> struct codec_traits<math::sphere_t<T>> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, const math::sphere_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::sphere_schema();
-    error status = writer.begin_object(schema);
+    const auto& fields = ::caors::math::detail::sphere_fields();
+    error status = writer.begin_object();
     if (status) {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[0]);
+    status = writer.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -683,7 +700,7 @@ template <typename T> struct codec_traits<math::sphere_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[1]);
+    status = writer.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -700,13 +717,13 @@ template <typename T> struct codec_traits<math::sphere_t<T>> {
   }
 
   [[nodiscard]] static error read(reader& reader, math::sphere_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::sphere_schema();
-    error status = reader.begin_object(schema);
+    const auto& fields = ::caors::math::detail::sphere_fields();
+    error status = reader.begin_object(fields.size());
     if (status) {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[0]);
+    status = reader.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -719,7 +736,7 @@ template <typename T> struct codec_traits<math::sphere_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[1]);
+    status = reader.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -757,13 +774,13 @@ template <typename T> struct codec_traits<math::plane_t<T>> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, const math::plane_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::plane_schema();
-    error status = writer.begin_object(schema);
+    const auto& fields = ::caors::math::detail::plane_fields();
+    error status = writer.begin_object();
     if (status) {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[0]);
+    status = writer.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -776,7 +793,7 @@ template <typename T> struct codec_traits<math::plane_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[1]);
+    status = writer.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -793,13 +810,13 @@ template <typename T> struct codec_traits<math::plane_t<T>> {
   }
 
   [[nodiscard]] static error read(reader& reader, math::plane_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::plane_schema();
-    error status = reader.begin_object(schema);
+    const auto& fields = ::caors::math::detail::plane_fields();
+    error status = reader.begin_object(fields.size());
     if (status) {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[0]);
+    status = reader.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -812,7 +829,7 @@ template <typename T> struct codec_traits<math::plane_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[1]);
+    status = reader.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -850,13 +867,13 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
   static constexpr bool can_make_value = true;
 
   [[nodiscard]] static error write(writer& writer, const math::frustum_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::frustum_schema();
-    error status = writer.begin_object(schema);
+    const auto& fields = ::caors::math::detail::frustum_fields();
+    error status = writer.begin_object();
     if (status) {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[0]);
+    status = writer.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -869,7 +886,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[1]);
+    status = writer.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -882,7 +899,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[2]);
+    status = writer.begin_field(fields[2]);
     if (status) {
       return status;
     }
@@ -895,7 +912,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[3]);
+    status = writer.begin_field(fields[3]);
     if (status) {
       return status;
     }
@@ -908,7 +925,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[4]);
+    status = writer.begin_field(fields[4]);
     if (status) {
       return status;
     }
@@ -921,7 +938,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = writer.begin_field(schema.fields[5]);
+    status = writer.begin_field(fields[5]);
     if (status) {
       return status;
     }
@@ -938,13 +955,13 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
   }
 
   [[nodiscard]] static error read(reader& reader, math::frustum_t<T>& value) {
-    const type_schema& schema = ::caors::math::detail::frustum_schema();
-    error status = reader.begin_object(schema);
+    const auto& fields = ::caors::math::detail::frustum_fields();
+    error status = reader.begin_object(fields.size());
     if (status) {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[0]);
+    status = reader.begin_field(fields[0]);
     if (status) {
       return status;
     }
@@ -957,7 +974,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[1]);
+    status = reader.begin_field(fields[1]);
     if (status) {
       return status;
     }
@@ -970,7 +987,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[2]);
+    status = reader.begin_field(fields[2]);
     if (status) {
       return status;
     }
@@ -983,7 +1000,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[3]);
+    status = reader.begin_field(fields[3]);
     if (status) {
       return status;
     }
@@ -996,7 +1013,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[4]);
+    status = reader.begin_field(fields[4]);
     if (status) {
       return status;
     }
@@ -1009,7 +1026,7 @@ template <typename T> struct codec_traits<math::frustum_t<T>> {
       return status;
     }
 
-    status = reader.begin_field(schema.fields[5]);
+    status = reader.begin_field(fields[5]);
     if (status) {
       return status;
     }

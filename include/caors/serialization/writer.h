@@ -5,7 +5,8 @@
 #define CAORS_SERIALIZATION_WRITER_H_
 
 #include "caors/base/error.h"
-#include "caors/serialization/type_schema.h"
+#include "caors/core/containers.h"
+#include "caors/serialization/field_schema.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +26,8 @@ public:
   writer& operator=(writer&&) = delete;
 
   [[nodiscard]] virtual format_features features() const noexcept = 0;
-  [[nodiscard]] virtual error begin_object(const type_schema& type) = 0;
+  /** @brief 开始写入对象，后续 begin_field 调用决定实际输出的字段。 */
+  [[nodiscard]] virtual error begin_object() = 0;
   [[nodiscard]] virtual error begin_field(const field_schema& field) = 0;
   [[nodiscard]] virtual error begin_array(std::size_t size) = 0;
   [[nodiscard]] virtual error begin_element(std::size_t index) = 0;
@@ -56,7 +58,7 @@ public:
   explicit text_writer(string& output);
 
   [[nodiscard]] format_features features() const noexcept override;
-  [[nodiscard]] error begin_object(const type_schema& type) override;
+  [[nodiscard]] error begin_object() override;
   [[nodiscard]] error begin_field(const field_schema& field) override;
   [[nodiscard]] error begin_array(std::size_t size) override;
   [[nodiscard]] error begin_element(std::size_t index) override;

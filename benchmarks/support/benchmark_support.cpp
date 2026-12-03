@@ -40,15 +40,6 @@ std::size_t parse_iterations(int argc, char** argv) {
   return iterations;
 }
 
-caors::serialization::type_schema make_benchmark_actor_schema() {
-  return caors::serialization::make_type_schema({
-      caors::serialization::make_field("id"),
-      caors::serialization::make_field("health"),
-      caors::serialization::make_field("active"),
-      caors::serialization::make_field("name"),
-  });
-}
-
 namespace {
 constexpr auto actor_guid = guid::literal("fa5216a8-5233-46ae-9277-1e6daebd4236");
 }
@@ -91,15 +82,16 @@ core::value make_benchmark_actor_record(const benchmark_actor& actor) {
   return value::record(actor_guid, fields).value();
 }
 
-caors::error write_benchmark_actor_json_direct(caors::serialization::writer& writer,
-                                               const benchmark_actor& actor,
-                                               const caors::serialization::type_schema& schema) {
-  caors::error status = writer.begin_object(schema);
+caors::error
+write_benchmark_actor_json_direct(caors::serialization::writer& writer,
+                                  const benchmark_actor& actor,
+                                  std::span<const caors::serialization::field_schema, 4> fields) {
+  caors::error status = writer.begin_object();
   if (status.failed()) {
     return status;
   }
 
-  status = writer.begin_field(schema.fields[0]);
+  status = writer.begin_field(fields[0]);
   if (status.failed()) {
     return status;
   }
@@ -112,7 +104,7 @@ caors::error write_benchmark_actor_json_direct(caors::serialization::writer& wri
     return status;
   }
 
-  status = writer.begin_field(schema.fields[1]);
+  status = writer.begin_field(fields[1]);
   if (status.failed()) {
     return status;
   }
@@ -125,7 +117,7 @@ caors::error write_benchmark_actor_json_direct(caors::serialization::writer& wri
     return status;
   }
 
-  status = writer.begin_field(schema.fields[2]);
+  status = writer.begin_field(fields[2]);
   if (status.failed()) {
     return status;
   }
@@ -138,7 +130,7 @@ caors::error write_benchmark_actor_json_direct(caors::serialization::writer& wri
     return status;
   }
 
-  status = writer.begin_field(schema.fields[3]);
+  status = writer.begin_field(fields[3]);
   if (status.failed()) {
     return status;
   }

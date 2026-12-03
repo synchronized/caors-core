@@ -20,8 +20,8 @@ public:
     return reader_.features();
   }
 
-  [[nodiscard]] caors::error begin_object(const caors::serialization::type_schema& type) override {
-    return reader_.begin_object(type);
+  [[nodiscard]] caors::error begin_object(std::size_t field_count_hint) override {
+    return reader_.begin_object(field_count_hint);
   }
 
   [[nodiscard]] caors::error begin_field(const caors::serialization::field_schema& field) override {

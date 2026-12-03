@@ -343,14 +343,14 @@ format_features json_reader::features() const noexcept {
          format_features::self_describing;
 }
 
-error json_reader::begin_object(const type_schema& type) {
+error json_reader::begin_object(std::size_t field_count_hint) {
   const json_span* value = current_span();
   if (value == nullptr || !value->valid) {
     return invalid_json();
   }
 
   object_context context{scratch_resource_};
-  context.members.reserve(type.fields.size());
+  context.members.reserve(field_count_hint);
   const error status = scan_object(*value, context.members, current_container_depth() + 1U);
   if (status) {
     return status;

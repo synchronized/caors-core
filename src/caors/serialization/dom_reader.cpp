@@ -21,7 +21,7 @@ format_features value_reader::features() const noexcept {
   return format_features::named_fields | format_features::self_describing;
 }
 
-error value_reader::begin_object(const type_schema&) {
+error value_reader::begin_object(std::size_t) {
   const core::value* object = current_value();
   if (object == nullptr || object->kind() != core::value_kind::record) {
     return {errc::invalid_argument};

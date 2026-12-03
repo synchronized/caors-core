@@ -147,3 +147,7 @@ Windows x64 MSVC Debug 共享库完成全量构建，81 组 CTest 全部通过�
 ## 安装包和嵌套记录的无 Plan 调用方迁移
 
 安装包消费工程使用独立注册代和同一显式根查询属性、写入及读回普通 JSON。固定输入按旧写出顺序提供不同于往返样本的字段值。嵌套记录数组从无 Plan 写出迁到 Plan，保留原 JSON 的逐字节断言并验证读回两条记录。Windows x64 MSVC Debug 共享库全量 81 组 CTest 通过；在全新前缀安装及重定位后，两次独立消费构建各通过 5 组测试。样本范围限于仓内字段和格式。[旧调度退役条件](../plans/foundation-redesign.md#无-plan-原生调用方与旧字段-schema-的退役条件)
+
+## 格式后端解除对类型级字段 Schema 的依赖
+
+JSON 读入用预计字段数预留暂存空间，实测输入含两个成员时，提示为一或四均可读取。冻结计划进入记录时使用编译好的字段数，写出、不可变记录和六种具名数学 Codec 均按字段描述发送事件。Windows x64 MSVC Debug 共享库全量构建和 81 组 CTest 通过，包含独立公共头编译、数学 Codec 和跨模块回归。基准程序重新构建并运行 3 次迭代，仅验证调用链。[字段数提示用例](../../tests/serialization/core/utf8_test.cpp) · [旧调度退役条件](../plans/foundation-redesign.md#无-plan-原生调用方与旧字段-schema-的退役条件)

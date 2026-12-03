@@ -297,7 +297,8 @@ auto status = types.type<ticket>(ticket_id)
 
 序列化模块按职责拆分公共头文件：
 
-- `caors/serialization/type_schema.h`：后端能力、字段配置和类型化字段 Schema 元数据。
+- `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。写出对象从 `writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
+- `caors/serialization/type_schema.h` 提供旧反射调度的类型级字段元数据和查询视图。
 - `caors/serialization/external_ref.h`：通用外部引用、函数表 resolver/collector 和继承接口适配器。
 - `caors/serialization/types.h`：通用外部引用选项、对象工厂函数表、单次调度上下文和结果类型。
 - `caors/serialization/schema_query.h`：序列化 schema 查询入口。

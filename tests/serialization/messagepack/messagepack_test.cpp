@@ -440,7 +440,7 @@ TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[seriali
     writer.reset();
     REQUIRE_FALSE(writer.begin_array(1));
     REQUIRE_FALSE(writer.begin_element(0));
-    REQUIRE_FALSE(writer.begin_object({}));
+    REQUIRE_FALSE(writer.begin_object());
     bool ok = true;
     for (std::size_t i = 0; i < count && ok; ++i)
       ok = !writer.begin_field(field) && !writer.write_null() && !writer.end_field();

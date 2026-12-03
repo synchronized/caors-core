@@ -43,7 +43,7 @@ serialization::format_features serialization::json_writer::features() const noex
          serialization::format_features::self_describing;
 }
 
-error serialization::json_writer::begin_object(const serialization::type_schema&) {
+error serialization::json_writer::begin_object() {
   error status = prepare_value();
   if (status) {
     return status;

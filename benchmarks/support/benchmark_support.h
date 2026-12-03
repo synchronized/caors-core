@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string_view>
 
 namespace caors::benchmarks {
@@ -55,7 +56,6 @@ struct benchmark_actor {
 inline constexpr std::string_view benchmark_actor_json{
     R"({"id":7,"health":95.5,"active":true,"name":"Ada"})"};
 
-[[nodiscard]] caors::serialization::type_schema make_benchmark_actor_schema();
 struct benchmark_actor_plan {
   meta::type type;
   serialization::plan_set_ref plans;
@@ -67,7 +67,7 @@ struct benchmark_actor_plan {
 [[nodiscard]] caors::error
 write_benchmark_actor_json_direct(caors::serialization::writer& writer,
                                   const benchmark_actor& actor,
-                                  const caors::serialization::type_schema& schema);
+                                  std::span<const caors::serialization::field_schema, 4> fields);
 void print_memory_statistics(std::string_view name, const caors::memory_statistics& statistics,
                              std::size_t iterations);
 void ensure_benchmark_types_registered();

@@ -77,7 +77,7 @@ TEST_CASE("serialization - rejected text leaves the writer field available", "[s
   const std::string invalid_object = "{\"\x80\":null}";
   CHECK(parse_json(invalid_object).failed());
   json_reader reader{invalid_object};
-  CHECK(reader.begin_object({}).failed());
+  CHECK(reader.begin_object().failed());
   auto invalid_map = make_byte_buffer();
   invalid_map.push_back(std::byte{0x81});
   invalid_map.append(fixstr("\x80").view());
@@ -87,7 +87,7 @@ TEST_CASE("serialization - rejected text leaves the writer field available", "[s
   messagepack_writer packed;
   field_schema field{};
   for (writer* output : {static_cast<writer*>(&json), static_cast<writer*>(&packed)}) {
-    REQUIRE(output->begin_object({}).succeeded());
+    REQUIRE(output->begin_object().succeeded());
     field.field_name = caors::string_name{"first"};
     REQUIRE(output->begin_field(field).succeeded());
     REQUIRE(output->write_null().succeeded());
@@ -133,7 +133,7 @@ TEST_CASE("JSON 类型化读取不会驻留输入字段名", "[serialization]") 
   field.field_name = string_name::intern("known");
   caors::serialization::json_reader reader{
       R"({"caors.test.transient.input.member":0,"kn\u006fwn":17})"};
-  REQUIRE(reader.begin_object({}).succeeded());
+  REQUIRE(reader.begin_object(1).succeeded());
   REQUIRE(reader.begin_field(field).succeeded());
   std::int64_t number{};
   REQUIRE(reader.read_i64(number).succeeded());
@@ -148,10 +148,11 @@ TEST_CASE("JSON 重复字段按解码文本比较，未驻留的键仍可区分"
   json_options options{};
   options.duplicate_key_policy = json_duplicate_key_policy::reject;
   json_reader distinct{R"({"caors.input.aaa":0,"caors.input.bbb":1})", options};
-  REQUIRE(distinct.begin_object({}).succeeded());
+  REQUIRE(distinct.begin_object(4).succeeded());
+  CHECK(distinct.field_name_at(2).error() == caors::serialization::errc::not_found);
   CHECK(distinct.end_object().succeeded());
   json_reader duplicate{R"({"caors.input.aaa":0,"caors.input.aa\u0061":1})", options};
-  CHECK(duplicate.begin_object({}) == caors::serialization::errc::duplicate_name);
+  CHECK(duplicate.begin_object() == caors::serialization::errc::duplicate_name);
   CHECK_FALSE(caors::string_name::find("caors.input.aaa"));
   CHECK_FALSE(caors::string_name::find("caors.input.bbb"));
 }

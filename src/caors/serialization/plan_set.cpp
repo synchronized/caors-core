@@ -777,7 +777,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
     if (auto end = out.end_array())
       return failure(end);
   } else {
-    if (auto status = out.begin_object({}))
+    if (auto status = out.begin_object())
       return failure(status);
     auto status =
         visit_fields(node, source, budget.scratch_resource,

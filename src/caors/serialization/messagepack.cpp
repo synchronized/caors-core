@@ -302,7 +302,7 @@ format_features messagepack_writer::features() const noexcept {
          format_features::self_describing;
 }
 
-error messagepack_writer::begin_object(const type_schema&) {
+error messagepack_writer::begin_object() {
   return implementation_->begin_container(implementation::frame_kind::object, 0);
 }
 
