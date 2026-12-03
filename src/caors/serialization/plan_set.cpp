@@ -65,7 +65,7 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
   using scalar = meta::cap::scalar_ops;
   if (!ops && type.id() == runtime_type_of<base::guid>())
     return scalar_encoding{kind::guid, &read_exact<base::guid>};
-  if (!ops || !ops->valid())
+  if (!ops || !ops->valid() || ops->string_borrows_input)
     return std::nullopt;
   using enum meta::cap::scalar_kind;
   switch (ops->kind) {
@@ -203,12 +203,11 @@ public:
         candidate<meta::cap::variant>(type, variant && schema, false, schema != nullptr),
         candidate<meta::cap::representation>(type, rep_binding != nullptr, false),
         candidate<meta::cap::associative>(type, map != nullptr),
-        candidate<meta::cap::sequence>(type, seq != nullptr, seq && seq->data.owns_elements),
+        candidate<meta::cap::sequence>(type, seq && seq->data.owns_elements),
         candidate<meta::cap::set>(type, set != nullptr),
         candidate<meta::cap::optional>(type, optional != nullptr),
         candidate<meta::cap::enumeration>(type, named_enum),
-        candidate<meta::cap::scalar>(type, scalar.has_value(),
-                                     !scalar_binding || !scalar_binding->ops.string_borrows_input),
+        candidate<meta::cap::scalar>(type, scalar.has_value()),
         candidate<meta::cap::owned_object>(type, owner != nullptr),
         candidate<meta::cap::identity_reference>(type, reference != nullptr)};
     auto choice = select_strategy(options, codec != nullptr);

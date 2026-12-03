@@ -24,7 +24,6 @@ struct representation;
 }
 
 namespace caors::serialization {
-struct string_storage;
 
 /** @brief 挂载到原生类型，指定整个计划使用的持久化协议。仅可选择有独立编码策略的协议。 */
 template <typename C> struct use_capability;
@@ -132,10 +131,6 @@ struct execution_options {
   std::size_t max_binary_bytes = 64U * 1024U * 1024U;
   /** @brief 单份普通配置输入或输出的最大字节数。 */
   std::size_t max_bytes = 64U * 1024U * 1024U;
-  /** @brief 恢复借用字符串时由调用方提供，须活过所有恢复的视图。 */
-  string_storage* string_view_storage = nullptr;
-  /** @brief 允许恢复显式登记的借用序列；调用方提供的可写区间必须与输入等长。 */
-  bool allow_caller_buffer_write = false;
 };
 
 /** @brief 接受一个根的逻辑事件，严格验证顺序、数量和预算。finish 成功后结果独立拥有数据。 */

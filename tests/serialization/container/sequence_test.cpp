@@ -6,8 +6,6 @@
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
-#include "caors/memory/stack.h"
-#include "caors/memory/tracking.h"
 
 using namespace caors::tests::serialization;
 
@@ -96,46 +94,30 @@ TEST_CASE("serialization - rejects std array length mismatch", "[serialization]"
   CHECK(actor.scores == std::array<int, 3>{1, 2, 3});
 }
 
-TEST_CASE("冻结 Plan 对借用序列先验证再写入调用方缓冲", "[serialization][memory]") {
+TEST_CASE("借用序列字段不能通过内建 Sequence 获得持久化资格", "[serialization]") {
   using namespace caors;
   namespace ser = caors::serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
-                    .metadata(ser::use_capability<meta::cap::sequence>{})
-                    .commit());
+  SECTION("默认策略") {}
+  SECTION("显式选择 Sequence") {
+    REQUIRE_FALSE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
+                      .metadata(ser::use_capability<meta::cap::sequence>{})
+                      .commit());
+  }
   REQUIRE_FALSE(types.type<span_actor>(guid::literal("b5bdd469-0406-4a89-905f-e2135122dc33"))
                     .property<&span_actor::scores>("scores")
                     .metadata(ser::record{ser::record_policy::all})
                     .commit());
   auto registry = types.build().value();
-  ser::plan_set_builder plans{registry};
-  REQUIRE_FALSE(
-      plans.add_root<span_actor>(ser::plan_operation::capture | ser::plan_operation::restore_into));
-  auto frozen = plans.build();
-  REQUIRE(frozen);
-  auto compiled = frozen->find(registry.resolve<span_actor>()).value();
-  std::array<int, 3> storage{1, 2, 3};
-  span_actor target{std::span<int>{storage}};
-  constexpr auto valid = R"({"scores":[5,6,7]})";
-  REQUIRE(ser::to_json(compiled, target).value() == R"({"scores":[1,2,3]})");
-  for (auto input : {valid, R"({"scores":[5,6]})"}) {
-    auto denied = ser::read_json_from(compiled, target, input);
-    REQUIRE_FALSE(denied);
-    CHECK(denied.error().cause == ser::errc::unsupported);
-    CHECK(storage == std::array<int, 3>{1, 2, 3});
+  for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<span_actor>(operation));
+    auto rejected = plans.build();
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().cause == ser::errc::unsupported);
+    REQUIRE(rejected.error().path.size() == 1);
+    CHECK(rejected.error().path.front() == "scores");
   }
-  tracking_resource scratch{&get_system_memory_resource()};
-  ser::execution_options options{.scratch_resource = &scratch, .allow_caller_buffer_write = true};
-  auto mismatch = ser::read_json_from(compiled, target, R"({"scores":[5,6]})", options);
-  REQUIRE_FALSE(mismatch);
-  CHECK(mismatch.error().cause == ser::errc::invalid_argument);
-  CHECK(storage == std::array<int, 3>{1, 2, 3});
-  CHECK_FALSE(ser::read_json_from(compiled, target, R"({"scores":[5,"invalid",7]})", options));
-  CHECK(storage == std::array<int, 3>{1, 2, 3});
-  REQUIRE(ser::read_json_from(compiled, target, valid, options));
-  CHECK(storage == std::array<int, 3>{5, 6, 7});
-  CHECK(scratch.statistics().allocation_count > 0);
-  CHECK(scratch.statistics().bytes_in_use == 0);
 }
 
 // 原测试文件：serialization_sequence_roundtrips_std_array_fields_test.cpp

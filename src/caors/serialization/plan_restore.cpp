@@ -3,7 +3,6 @@
 
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/types.h"
 #include "detail/plan_set_data.h"
 
 #include <algorithm>
@@ -146,8 +145,6 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return qualify(plans, *node.mapped_node, seen, depth + 1, child_op);
   }
   if (node.sequence) {
-    if (construct && !node.sequence->data.owns_elements)
-      return failure(errc::unsupported);
     if (operation != plan_operation::capture) {
       const auto& ops = node.sequence->ops;
       const auto* storage = node.sequence_bulk;
@@ -157,8 +154,7 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       } else if (!(storage && storage->replace) && !(ops.insert && ops.erase)) {
         const auto* element = plans.nodes[node.element_node].storage;
         const bool assignable = element && (element->ops.assign || element->ops.move_assign);
-        if ((node.sequence->data.owns_elements &&
-             node.sequence->data.fixed_extent == meta::cap::dynamic_sequence_size) ||
+        if (node.sequence->data.fixed_extent == meta::cap::dynamic_sequence_size ||
             !(ops.write_proxy || (ops.mutable_element && assignable)))
           return failure(errc::unsupported);
       }
@@ -280,13 +276,7 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
       if (!name)
         return errc::not_found;
     }
-    if (ops.string_borrows_input && !options.string_view_storage)
-      return errc::unsupported;
-    if (!dest)
-      return {};
-    const auto view =
-        ops.string_borrows_input ? options.string_view_storage->store(base::string{*text}) : *text;
-    if (!ops.from_string(dest, view)) {
+    if (dest && !ops.from_string(dest, *text)) {
       return errc::invalid_argument;
     }
     return {};
@@ -410,8 +400,6 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return {};
   }
   if (node.sequence) {
-    if (!node.sequence->data.owns_elements && !options.allow_caller_buffer_write)
-      return failure(errc::unsupported);
     const auto mode =
         node.sequence_identity ? core::sequence_mode::identified : core::sequence_mode::positional;
     if (input.sequence_mode() != mode)
@@ -603,8 +591,6 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
   }
   if (node.sequence) {
     const auto count = *input.size();
-    if (!node.sequence->data.owns_elements && node.sequence->ops.size(target.data()) != count)
-      return failure(errc::invalid_argument);
     native_candidates candidates(count, options.scratch_resource);
     for (std::size_t i = 0; i < count; ++i) {
       auto built = construct_node(plans, node.element_node, *input.at(i), options);

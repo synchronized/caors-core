@@ -144,7 +144,11 @@ auto status = types.type<distance>(distance_guid)
 
 `T*`、`std::unique_ptr<T>`、`std::shared_ptr<T>` 可以通过反射检查。冻结 Plan 只处理记录策略选中的属性，默认 `record{}` 只包含显式标记的字段。选中的字段若缺乏持久化策略，构建阶段即返回错误及字段路径。需要保存资源 ID 或对象 ID 时，为业务类型登记身份引用或 Codec。需要按值保存独占多态对象时，登记具体候选并使用 `core::owned_object<Base>`。
 
-对借用文本，可为该类型显式选择 `use_capability<meta::cap::scalar>`，并在恢复时提供 `execution_options::string_view_storage`。对借用序列，可显式选择 `meta::cap::sequence`，恢复时设置 `allow_caller_buffer_write` 并提供等长缓冲。字符串存储和元素缓冲都由调用方管理。[字符串借用](../../tests/serialization/codec/builtin_string_view_test.cpp) · [缓冲区恢复](../../tests/serialization/container/sequence_test.cpp)
+### 借用视图快照
+
+冻结 Plan 的内建 Scalar 要求读回字符串的类型拥有文本或自行管理其生命周期，Sequence 要求拥有元素并覆盖整个容器。选中的 `std::string_view` 或 `std::span<T>` 字段即使显式选择 Scalar 或 Sequence，构建仍会返回 `unsupported`。这个检查同样适用于只申请采集的根。
+
+业务需要保存视图当前内容时，可以为类型显式登记仅实现 `write` 的 `serialization::cap::codec`，并为根申请 `plan_operation::capture`。采集后的快照拥有文本或元素，源视图可以随即失效。读档时恢复到拥有数据的字符串或容器，再由宿主建立视图。[文本与序列快照用例](../../tests/serialization/codec/builtin_string_view_test.cpp)
 
 ## Plan 中的身份引用
 
@@ -1120,7 +1124,7 @@ template <> struct codec_traits<custom_value> {
 
 ## 当前类型处理边界
 
-当前实现优先覆盖可明确表达所有权和生命周期的类型。以下限制是刻意保留的边界，后续应逐项解决：
+下表涉及 `serialization::context` 的借用字符串和 span 读写规则适用于兼容字段调度。冻结 Plan 的规则见[借用视图快照](#借用视图快照)。
 
 | 类型形态 | 反射 / any 访问 | 序列化写出 | 反序列化读回 |
 | --- | --- | --- | --- |

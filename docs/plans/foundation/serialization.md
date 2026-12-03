@@ -83,11 +83,11 @@ R07A–F 保留原设计和验收编号。现有接口、格式 v1 和本机验�
 ### 策略表
 | 策略 | 表达 | 约束 |
 |---|---|---|
-| Scalar | canonical kind | 合法操作，借用 string_view 不默认 |
+| Scalar | canonical kind | 合法操作；借用输入文本的类型须通过业务 Codec 保存快照 |
 | GUID | GUID | 精确类型 |
 | Enumeration | String | 首登记 canonical 名，别名读入，未知值拒绝 |
 | Record | Record | 稳定 Type GUID、显式 policy、稳定名称 |
-| Sequence | Sequence | owning、complete、合法元素、固定长度校验 |
+| Sequence | Sequence | owning、complete、合法元素、固定长度校验；借用 span 的快照由业务 Codec 提供 |
 | Identified Sequence | identified Sequence | 非 nil 唯一 GUID、身份感知插入 |
 | Map | Map | owning、complete、无歧义 Key |
 | Set | Map<Key, Null> | 同 Map Key 约束 |
