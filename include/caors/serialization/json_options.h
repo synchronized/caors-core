@@ -10,8 +10,6 @@ namespace caors::serialization {
 
 /** @brief JSON 对象遇到重复 key 时的解析策略。 */
 enum class json_duplicate_key_policy {
-  /** @brief 直接读取时保留输入顺序；解析为不可变记录时，同名成员返回 duplicate_name。 */
-  keep_all,
   /** @brief 保留第一项，后续同名成员会被忽略。 */
   use_first,
   /** @brief 保留最后一项，后续同名成员会覆盖前项。 */
@@ -31,7 +29,7 @@ struct json_options {
   /** @brief parser 是否允许对象和数组末尾多一个逗号。 */
   bool allow_trailing_commas = false;
   /** @brief parser 遇到对象重复 key 时的处理策略。 */
-  json_duplicate_key_policy duplicate_key_policy = json_duplicate_key_policy::keep_all;
+  json_duplicate_key_policy duplicate_key_policy = json_duplicate_key_policy::reject;
 };
 
 } // namespace caors::serialization

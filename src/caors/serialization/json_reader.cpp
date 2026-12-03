@@ -791,8 +791,6 @@ error json_reader::scan_object(json_span span, vector<object_member>& members,
           }
 
           switch (options_.duplicate_key_policy) {
-          case json_duplicate_key_policy::keep_all:
-            break;
           case json_duplicate_key_policy::use_first:
             return {};
           case json_duplicate_key_policy::use_last:

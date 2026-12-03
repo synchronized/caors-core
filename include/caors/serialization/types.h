@@ -89,65 +89,6 @@ struct field_filter_options {
   std::uint32_t schema_version = 0;
 };
 
-/** @brief 读入对象时遇到 schema 未声明字段的处理策略。 */
-enum class unknown_field_policy {
-  /** @brief 忽略未知字段，保持默认兼容行为。 */
-  ignore,
-  /** @brief 把未知字段复制到上下文状态提供的保留列表中。 */
-  preserve,
-  /** @brief 遇到未知字段立即返回 `errc::invalid_field`。 */
-  reject,
-};
-
-/** @brief 读入对象时遇到 schema 已声明但输入缺失字段的处理策略。 */
-enum class missing_field_policy {
-  /** @brief 缺失字段返回 `errc::not_found`，保持普通反序列化默认行为。 */
-  reject,
-  /** @brief 缺失字段保留目标对象当前值，适合配置对象先应用默认值再局部覆盖。 */
-  keep_existing,
-  /** @brief 缺失字段优先写入 `meta::property_default`，没有默认值时保留当前值。 */
-  apply_default,
-};
-
-/** @brief schema DOM 路径片段类型。 */
-enum class schema_path_segment_kind {
-  /** @brief 对象成员。 */
-  member,
-  /** @brief 数组元素。 */
-  element,
-  /** @brief 字典条目的 key。 */
-  dictionary_key,
-  /** @brief 字典条目的 value。 */
-  dictionary_value,
-};
-
-/** @brief schema DOM 路径片段，用于定位迁移或未知字段所在对象。 */
-struct schema_path_segment {
-  schema_path_segment_kind kind = schema_path_segment_kind::member;
-  string_name name{};
-  std::uint32_t field_id = 0;
-  std::size_t index = 0;
-};
-
-/** @brief schema DOM 路径。 */
-using schema_path = vector<schema_path_segment>;
-
-/** @brief 带路径的未知字段保留条目。 */
-struct preserved_unknown_field {
-  /** @brief 未知字段所在对象的路径；根对象为空。 */
-  schema_path path{};
-  /** @brief 未知字段所在对象的目标类型。 */
-  meta::type owner_type{};
-  /** @brief 未知成员本身。 */
-  core::record_field member{};
-};
-
-/** @brief schema 兼容性相关的序列化语义选项。 */
-struct schema_options {
-  unknown_field_policy unknown_fields = unknown_field_policy::ignore;
-  missing_field_policy missing_fields = missing_field_policy::reject;
-};
-
 /**
  * @brief `std::string_view` 反序列化使用的多段字符串存储。
  *
@@ -237,18 +178,9 @@ struct borrowed_view_options {
   bool allow_caller_buffer_write = false;
 };
 
-/** @brief schema 策略读入阶段可写入的外部状态。 */
-struct schema_state {
-  /** @brief 兼容旧接口：只保存未知成员本身，不保存路径。 */
-  vector<core::record_field>* preserved_unknown_fields = nullptr;
-  /** @brief 保存带路径的未知字段条目。 */
-  vector<preserved_unknown_field>* preserved_unknown_field_entries = nullptr;
-};
-
 /** @brief 单次序列化调度的策略配置。 */
 struct context_config {
   field_filter_options fields{};
-  schema_options schema{};
   limit_options limits{};
   polymorphic_options polymorphic{};
   borrowed_view_options borrowed_views{};
@@ -264,7 +196,6 @@ struct context_resolvers {
 /** @brief 单次序列化调度的可变运行期状态。 */
 struct context_state {
   storage_options storage{};
-  schema_state schema{};
   construction_request construction{};
   std::uint32_t current_depth = 0;
 };

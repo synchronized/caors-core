@@ -258,6 +258,11 @@ result<void, plan_error> read_json_from(const plan& compiled, const meta::any_re
                     {.max_parse_depth = static_cast<std::uint32_t>(options.max_depth),
                      .duplicate_key_policy = json_duplicate_key_policy::reject},
                     options.scratch_resource};
+  // 跳过未知字段前仍须检查其完整载荷，包括嵌套重名和数值溢出。
+  if (options.ignore_unknown_fields) {
+    if (auto status = input.validate())
+      return failed(status);
+  }
   return compiled.restore_into(host, input, options);
 }
 } // namespace caors::serialization

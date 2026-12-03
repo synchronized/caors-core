@@ -9,17 +9,7 @@
 #include "caors/serialization/types.h"
 #include "caors/serialization/writer.h"
 
-namespace caors::serialization {
-struct messagepack_options;
-}
-
 namespace caors::serialization::detail {
-
-/** @brief 按字段名或元素下标从已校验的 MessagePack 输入读入原生对象。 */
-[[nodiscard]] CAORS_API error read_indexed_messagepack(const serialization::context& context,
-                                                      const meta::type& type, void* target,
-                                                      std::span<const std::byte> bytes,
-                                                      messagepack_options options);
 
 /** @brief 通过反射类型视图、指定后端和上下文序列化对象。 */
 [[nodiscard]] CAORS_API error serialize(const serialization::context& context,
@@ -29,7 +19,7 @@ namespace caors::serialization::detail {
 [[nodiscard]] CAORS_API error deserialize(const serialization::context& context,
                                           const meta::type& type, void* object, reader& reader);
 
-/** @brief 使用已绑定字段检查未知成员，再将不可变值读入目标。 */
+/** @brief 按旧注册字段将不可变值读入目标。 */
 [[nodiscard]] CAORS_API error read_value(const serialization::context& context,
                                          const meta::type& type, void* object,
                                          const core::value& value);

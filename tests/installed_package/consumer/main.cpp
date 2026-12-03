@@ -86,6 +86,16 @@ struct consumer_record {
   int count = 0;
 };
 
+template <typename... Args>
+concept writes_messagepack = requires(Args&... args) { caors::to_messagepack(args...); };
+template <typename... Args>
+concept reads_messagepack = requires(Args&... args) { caors::read_messagepack_from(args...); };
+static_assert(!writes_messagepack<consumer_record>);
+static_assert(!writes_messagepack<caors::serialization::context, consumer_record>);
+static_assert(!reads_messagepack<consumer_record, std::span<const std::byte>>);
+static_assert(
+    !reads_messagepack<caors::serialization::context, consumer_record, std::span<const std::byte>>);
+
 [[nodiscard]] bool check(caors::error status, const char* step) {
   if (!status) {
     return true;
@@ -239,6 +249,13 @@ int main() {
   const auto old = ser::read_json_from(*plan, decoded, R"({"id":12,"count":3})");
   if (!old || decoded.id != 12 || decoded.count != 3) {
     std::cerr << "安装包读取旧字段顺序失败\n";
+    return 1;
+  }
+
+  auto bytes = caors::to_messagepack(*plan, source);
+  if (!bytes || !caors::read_messagepack_from(*plan, decoded, bytes->view()) ||
+      decoded.id != source.id || decoded.count != source.count) {
+    std::cerr << "安装包 MessagePack 往返失败" << std::endl;
     return 1;
   }
 

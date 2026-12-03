@@ -7,7 +7,6 @@
 #include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/property_access.h"
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/property_constraints.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value.h"
@@ -28,56 +27,6 @@ namespace {
                                  record->find_capability(meta::capability_key_of<codec_ops>()))
                            : nullptr;
   return {owner, ops, host};
-}
-
-[[nodiscard]] bool metadata_to_value(const meta::metadata_value& source, meta::value& target) {
-  if (source.kind() == core::value_kind::null) {
-    target = meta::value::null();
-    return true;
-  }
-  if (const bool* value = source.get_if<bool>()) {
-    target = meta::value{*value};
-    return true;
-  }
-  if (const std::int64_t* value = source.get_if<std::int64_t>()) {
-    target = meta::value{*value};
-    return true;
-  }
-  if (const std::uint64_t* value = source.get_if<std::uint64_t>()) {
-    target = meta::value{*value};
-    return true;
-  }
-  if (const float* value = source.get_if<float>()) {
-    target = meta::value{*value};
-    return true;
-  }
-  if (const double* value = source.get_if<double>()) {
-    target = meta::value{*value};
-    return true;
-  }
-  if (const core::string* value = source.as_string()) {
-    target = meta::value{*value};
-    return true;
-  }
-
-  return false;
-}
-
-[[nodiscard]] error apply_field_default(const field_runtime_schema& field_schema, void* object) {
-  const meta::property& field = field_schema.property;
-  const auto* default_value = field.metadata().find<meta::property_default>();
-  if (default_value == nullptr) {
-    return {};
-  }
-
-  meta::value value{};
-  if (!metadata_to_value(default_value->value, value)) {
-    return {errc::unsupported};
-  }
-
-  const auto instance =
-      meta::detail::any_ref_access::from_erased(field_schema.owner_type, object, true);
-  return field.try_set_value(instance, value) ? error{} : error{errc::invalid_field};
 }
 
 [[nodiscard]] const serialization::codec_ops* cached_codec_ops(const field_runtime_schema* field,
@@ -494,7 +443,7 @@ error write_field(writer& writer, const void* object, const field_runtime_schema
 }
 
 error read_field(reader& reader, void* object, const field_runtime_schema& field_schema,
-                 const serialization::context& context) {
+                 const serialization::context& context, bool required) {
   const meta::property& field = field_schema.property;
   if (!field.valid()) {
     return {errc::invalid_field};
@@ -523,6 +472,8 @@ error read_field(reader& reader, void* object, const field_runtime_schema& field
   }
 
   status = reader.begin_field(field_schema.schema);
+  if (status == errc::not_found && !required)
+    return {};
   if (status) {
     return status;
   }
@@ -542,36 +493,6 @@ error read_field(reader& reader, void* object, const field_runtime_schema& field
   }
 
   return reader.end_field();
-}
-
-error read_configured_field(reader& reader, void* object, const field_runtime_schema& field_schema,
-                            const serialization::context& context) {
-  const error status = read_field(reader, object, field_schema, context);
-  if (status == errc::not_found && !field_schema.schema.required) {
-    return apply_field_default(field_schema, object);
-  }
-
-  return status;
-}
-
-error read_missing_tolerant_field(reader& reader, void* object,
-                                  const field_runtime_schema& field_schema,
-                                  const serialization::context& context) {
-  const error status = read_field(reader, object, field_schema, context);
-  if (status != errc::not_found) {
-    return status;
-  }
-
-  switch (context.config.schema.missing_fields) {
-  case serialization::missing_field_policy::reject:
-    return status;
-  case serialization::missing_field_policy::keep_existing:
-    return {};
-  case serialization::missing_field_policy::apply_default:
-    return apply_field_default(field_schema, object);
-  }
-
-  return status;
 }
 
 } // namespace caors::serialization::detail

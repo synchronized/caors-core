@@ -27,27 +27,6 @@ struct schema_config_actor {
   int priority = 0;
 };
 
-struct schema_policy_actor {
-  int id = 0;
-  int score = 0;
-};
-
-struct schema_policy_child {
-  int id = 0;
-  int score = 0;
-};
-
-struct schema_policy_parent {
-  int id = 0;
-  schema_policy_child child{};
-  caors::vector<schema_policy_child> children{};
-};
-
-struct schema_default_actor {
-  caors::string format{};
-  int priority = 0;
-};
-
 struct schema_partial_actor {
   caors::string format{};
   int priority = 5;
@@ -67,75 +46,6 @@ void require_schema_config_actor_metadata() {
                     caors::meta::registration::default_value(5))
           .commit()));
 }
-
-void require_schema_policy_actor_metadata() {
-  caors::serialization::field_options id = caors::serialization::make_field("id");
-  id.field_id = 1;
-  caors::serialization::field_options score = caors::serialization::make_field("score");
-  score.field_id = 7;
-
-  REQUIRE(registration_result_ok(caors::registration::type_<schema_policy_actor>(
-                                     "caors.test.serialization.schema_policy_actor")
-                                     .meta()
-                                     .property("id", &schema_policy_actor::id)
-                                     .property("score", &schema_policy_actor::score)
-                                     .serialization()
-                                     .fields({id, score})
-                                     .commit()));
-}
-
-void require_schema_policy_parent_metadata() {
-  caors::serialization::field_options child_id = caors::serialization::make_field("id");
-  child_id.field_id = 1;
-  caors::serialization::field_options child_score = caors::serialization::make_field("score");
-  child_score.field_id = 7;
-
-  REQUIRE(registration_result_ok(caors::registration::type_<schema_policy_child>(
-                                     "caors.test.serialization.schema_policy_child")
-                                     .meta()
-                                     .property("id", &schema_policy_child::id)
-                                     .property("score", &schema_policy_child::score)
-                                     .serialization()
-                                     .fields({child_id, child_score})
-                                     .commit()));
-
-  REQUIRE(registration_result_ok(caors::registration::type_<schema_policy_parent>(
-                                     "caors.test.serialization.schema_policy_parent")
-                                     .meta()
-                                     .property("id", &schema_policy_parent::id)
-                                     .property("child", &schema_policy_parent::child)
-                                     .property("children", &schema_policy_parent::children)
-                                     .serialization()
-                                     .commit()));
-}
-
-void require_schema_default_actor_metadata() {
-  caors::serialization::field_options format = caors::serialization::make_field("format");
-  caors::serialization::field_options priority = caors::serialization::make_field("priority");
-
-  REQUIRE(registration_result_ok(caors::registration::type_<schema_default_actor>(
-                                     "caors.test.serialization.schema_default_actor")
-                                     .meta()
-                                     .property("format", &schema_default_actor::format,
-                                               caors::meta::registration::default_value("json"))
-                                     .property("priority", &schema_default_actor::priority,
-                                               caors::meta::registration::default_value(5))
-                                     .serialization()
-                                     .fields({format, priority})
-                                     .commit()));
-}
-
-void require_schema_partial_actor_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<schema_partial_actor>(
-                                     "caors.test.serialization.schema_partial_actor")
-                                     .meta()
-                                     .property("format", &schema_partial_actor::format)
-                                     .property("priority", &schema_partial_actor::priority)
-                                     .property("enabled", &schema_partial_actor::enabled)
-                                     .serialization()
-                                     .commit()));
-}
-
 
 } // namespace
 
@@ -193,23 +103,6 @@ TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
   REQUIRE(elements.size() == 1);
   REQUIRE(elements.front().content.as_string());
   CHECK(*elements.front().content.as_string() == "Alice");
-}
-
-TEST_CASE("serialization - schema json reader releases partial DOM on the context resource",
-          "[serialization]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-  caors::serialization::context context{};
-  context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
-  context.resolvers.memory.result_resource = &tracking;
-  reader_actor actor{};
-  actor.id = 7;
-
-  const caors::error result = caors::read_json_from(context, actor, R"({"id":8,"items":[1,2,)");
-
-  REQUIRE(result == caors::serialization::errc::invalid_argument);
-  CHECK(actor.id == 7);
-  CHECK(tracking.statistics().allocation_count == 0);
-  CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
 TEST_CASE("serialization - json text reader applies duplicate key policy", "[serialization]") {
@@ -643,228 +536,41 @@ TEST_CASE("serialization - variant reader ignores unknown object members", "[ser
   CHECK(actor.id == 7);
 }
 
-// 原测试文件：serialization_reader_value_reader_matches_fields_by_stable_field_id_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-
-TEST_CASE("serialization - schema policies handle unknown members",
-          "[serialization]") {
-  require_schema_policy_actor_metadata();
-
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{7}),
-  });
-  members.push_back(caors::core::record_field{
-      "score",
-      caors::core::value(std::int64_t{99}),
-  });
-  members.push_back(caors::core::record_field{
-      "extra",
-      caors::core::value(std::int64_t{123}),
-  });
-  const caors::core::value value = caors::core::value::record({}, members).value();
-
-  schema_policy_actor ignored{};
-  REQUIRE(caors::read_value_from(ignored, value).succeeded());
-  CHECK(ignored.id == 7);
-  CHECK(ignored.score == 99);
-
-  schema_policy_actor rejected{};
-  caors::serialization::context reject_context{};
-  reject_context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
-  const caors::error rejected_status = caors::read_value_from(reject_context, rejected, value);
-  REQUIRE(rejected_status.failed());
-  CHECK(rejected_status.code().category() == caors::serialization::error_category());
-  CHECK(rejected_status == caors::serialization::errc::invalid_field);
-
-  schema_policy_actor preserved{};
-  caors::vector<caors::core::record_field> preserved_unknown_fields;
-  caors::serialization::context preserve_context{};
-  preserve_context.config.schema.unknown_fields =
-      caors::serialization::unknown_field_policy::preserve;
-  preserve_context.state.schema.preserved_unknown_fields = &preserved_unknown_fields;
-  REQUIRE(caors::read_value_from(preserve_context, preserved, value).succeeded());
-  CHECK(preserved.id == 7);
-  CHECK(preserved.score == 99);
-  REQUIRE(preserved_unknown_fields.size() == 1U);
-  CHECK(preserved_unknown_fields.front().name == caors::string_name{"extra"});
-}
-
-TEST_CASE("serialization - schema unknown field preservation records nested paths",
-          "[serialization]") {
-  require_schema_policy_parent_metadata();
-
-  caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
-  caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
-  caors::stack_resource temporary{64, &temporary_tracking};
-
-  caors::vector<caors::core::record_field> child_members;
-  child_members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{2}),
-  });
-  child_members.push_back(caors::core::record_field{
-      "extra_child",
-      caors::core::value(std::int64_t{20}),
-  });
-
-  caors::vector<caors::core::record_field> array_child_members;
-  array_child_members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{3}),
-  });
-  array_child_members.push_back(caors::core::record_field{
-      "extra_array",
-      caors::core::value(std::int64_t{30}),
-  });
-
-  caors::vector<caors::core::sequence_element> children;
-  children.push_back({{}, caors::core::value::record({}, array_child_members).value()});
-
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{1}),
-  });
-  members.push_back(caors::core::record_field{
-      "child",
-      caors::core::value::record({}, child_members).value(),
-  });
-  members.push_back(caors::core::record_field{
-      "children",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, children).value(),
-  });
-
-  schema_policy_parent actor{};
-  caors::vector<caors::serialization::preserved_unknown_field> preserved_entries;
-  caors::serialization::context context{};
-  context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::preserve;
-  context.resolvers.memory.result_resource = &result_tracking;
-  context.resolvers.memory.scratch_resource = &temporary;
-  context.state.schema.preserved_unknown_field_entries = &preserved_entries;
-
-  REQUIRE(caors::read_value_from(context, actor, caors::core::value::record({}, members).value())
-              .succeeded());
-
-  CHECK(actor.id == 1);
-  CHECK(actor.child.id == 2);
-  REQUIRE(actor.children.size() == 1U);
-  CHECK(actor.children.front().id == 3);
-  REQUIRE(preserved_entries.size() == 2U);
-
-  CHECK(preserved_entries[0].path.size() == 1U);
-  CHECK(preserved_entries[0].path[0].kind ==
-        caors::serialization::schema_path_segment_kind::member);
-  CHECK(preserved_entries[0].path[0].name == caors::string_name{"child"});
-  CHECK(preserved_entries[0].member.name == caors::string_name{"extra_child"});
-
-  CHECK(preserved_entries[1].path.size() == 2U);
-  CHECK(preserved_entries[1].path[0].name == caors::string_name{"children"});
-  CHECK(preserved_entries[1].path[1].kind ==
-        caors::serialization::schema_path_segment_kind::element);
-  CHECK(preserved_entries[1].path[1].index == 0U);
-  CHECK(preserved_entries[1].member.name == caors::string_name{"extra_array"});
-
-  CHECK(temporary.active_scope_count() == 0);
-  CHECK(temporary.statistics().mark_count > 0);
-  CHECK(temporary.statistics().mark_count == temporary.statistics().rewind_count);
-  temporary.reset();
-  CHECK(temporary_tracking.statistics().bytes_in_use == 0);
-
-  // 保留路径必须使用结果资源，临时资源回滚后仍然有效。
-  CHECK(preserved_entries[0].path[0].name == caors::string_name{"child"});
-  CHECK(preserved_entries[1].path[0].name == caors::string_name{"children"});
-}
-
-TEST_CASE("serialization - schema unknown field rejection checks nested objects",
-          "[serialization]") {
-  require_schema_policy_parent_metadata();
-
-  caors::vector<caors::core::record_field> child_members;
-  child_members.push_back(caors::core::record_field{
-      "extra_child",
-      caors::core::value(std::int64_t{20}),
-  });
-
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
-      "id",
-      caors::core::value(std::int64_t{1}),
-  });
-  members.push_back(caors::core::record_field{
-      "child",
-      caors::core::value::record({}, child_members).value(),
-  });
-
-  schema_policy_parent actor{};
-  caors::serialization::context context{};
-  context.config.schema.unknown_fields = caors::serialization::unknown_field_policy::reject;
-
-  const caors::error result =
-      caors::read_value_from(context, actor, caors::core::value::record({}, members).value());
-
-  REQUIRE(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::invalid_field);
-}
-
-TEST_CASE("serialization - explicit schema applies property defaults for missing fields",
-          "[serialization]") {
-  require_schema_default_actor_metadata();
-
-  schema_default_actor actor{};
-  const caors::error result =
-      caors::read_value_from(actor, caors::core::value::record({}, {}).value());
-
-  REQUIRE(result.succeeded());
+TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[serialization][plan-io]") {
+  namespace ser = caors::serialization;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(
+      types.type<schema_partial_actor>(caors::guid::literal("94c43df1-ee5d-4766-9526-886db1fcd95f"))
+          .property<&schema_partial_actor::format>("format")
+          .property<&schema_partial_actor::priority>(
+              "priority", caors::meta::property_default{caors::core::value{5}})
+          .property<&schema_partial_actor::enabled>("enabled")
+          .metadata(ser::record{ser::record_policy::all})
+          .commit());
+  auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root<schema_partial_actor>(ser::plan_operation::restore_into));
+  auto frozen = plans.build().value();
+  auto plan = frozen.find(registry.resolve<schema_partial_actor>()).value();
+  schema_partial_actor actor{"initial", 42, false};
+  REQUIRE(ser::read_json_from(plan, actor, R"({"format":"json"})"));
   CHECK(actor.format == "json");
-  CHECK(actor.priority == 5);
-}
-
-
-
-TEST_CASE("serialization - json text can keep existing values for missing auto schema fields",
-          "[serialization]") {
-  require_schema_partial_actor_metadata();
-
-  caors::serialization::context context{};
-  context.config.schema.missing_fields = caors::serialization::missing_field_policy::keep_existing;
-
-  schema_partial_actor actor{};
-  actor.priority = 9;
-  actor.enabled = false;
-
-  const caors::error result = caors::read_json_from(context, actor, R"({"format":"json"})");
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.format == "json");
-  CHECK(actor.priority == 9);
+  CHECK(actor.priority == 42);
   CHECK_FALSE(actor.enabled);
-}
 
-TEST_CASE("缺字段策略先校验未知子树再覆盖 JSON 配置", "[serialization][json]") {
-  require_schema_partial_actor_metadata();
   caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
-  caors::serialization::context context;
-  context.config.schema.missing_fields = caors::serialization::missing_field_policy::keep_existing;
-  context.resolvers.memory.result_resource = &result_resource;
-  caors::serialization::json_options options;
-  options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::reject;
-  schema_partial_actor actor;
-  actor.priority = 42;
-  CHECK(caors::read_json_from(context, actor, R"({"priority":3,"extra":[{"a":1,"a":2}]})",
-                              options) == caors::serialization::errc::duplicate_name);
+  ser::execution_options options{.ignore_unknown_fields = true,
+                                 .result_resource = &result_resource};
+  for (auto text : {R"({"priority":3,"extra":[{"a":1,"a":2}]})",
+                    R"({"priority":3,"extra":[1e999]})", R"({"priority":3,"extra":[1,2,)"}) {
+    CHECK_FALSE(ser::read_json_from(plan, actor, text, options));
+    CHECK(actor.priority == 42);
+  }
+  auto unknown = ser::read_json_from(plan, actor, R"({"priority":3,"extra":1})");
+  REQUIRE_FALSE(unknown);
+  CHECK(unknown.error().path == caors::base::vector<caors::base::string>{"extra"});
   CHECK(actor.priority == 42);
-  CHECK(caors::read_json_from(context, actor, R"({"priority":3,"extra":[1e999]})", options) ==
-        caors::serialization::errc::invalid_argument);
-  CHECK(actor.priority == 42);
-  REQUIRE(caors::read_json_from(context, actor, R"({"priority":3,"extra":[1e-999]})", options)
-              .succeeded());
+  REQUIRE(ser::read_json_from(plan, actor, R"({"priority":3,"extra":[1e-999]})", options));
   CHECK(actor.priority == 3);
   CHECK(result_resource.statistics().allocation_count == 0);
 }

@@ -197,8 +197,6 @@ private:
       }
 
       switch (options_.duplicate_key_policy) {
-      case json_duplicate_key_policy::keep_all:
-        return {errc::duplicate_name};
       case json_duplicate_key_policy::use_first:
         return {};
       case json_duplicate_key_policy::use_last:

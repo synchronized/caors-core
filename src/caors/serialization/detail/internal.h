@@ -87,14 +87,7 @@ serialized_field_name(const serialization::field_schema& data) noexcept;
                                 const serialization::context& context);
 [[nodiscard]] error read_field(reader& reader, void* object,
                                const field_runtime_schema& field_schema,
-                               const serialization::context& context);
-[[nodiscard]] error read_configured_field(reader& reader, void* object,
-                                          const field_runtime_schema& field_schema,
-                                          const serialization::context& context);
-[[nodiscard]] error read_missing_tolerant_field(reader& reader, void* object,
-                                                const field_runtime_schema& field_schema,
-                                                const serialization::context& context);
-
+                               const serialization::context& context, bool required);
 } // namespace caors::serialization::detail
 
 #endif

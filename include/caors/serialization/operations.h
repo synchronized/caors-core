@@ -95,21 +95,8 @@ template <typename T>
                                         std::string_view text, json_options options) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
-  if (context.config.schema.unknown_fields != unknown_field_policy::ignore) {
-    value_result value = parse_json(text, options, context.effective_scratch_resource());
-    if (value.failed()) {
-      return value.error();
-    }
-
-    return read_dom_value_from(context, object, *value);
-  }
-
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
   serialization::json_reader reader{text, options, scratch_scope.resource()};
-  if (context.config.schema.missing_fields != missing_field_policy::reject) {
-    if (auto status = reader.validate())
-      return status;
-  }
   const meta::type type = find_registered_type<value_type>(context);
   if (!type.registered())
     return {errc::missing_type};
@@ -315,50 +302,6 @@ template <typename T>
   }
 
   return output;
-}
-
-/** @brief 把对象编码为 MessagePack 字节。 */
-template <typename T> [[nodiscard]] byte_buffer_result to_messagepack(const T& object) {
-  byte_buffer output = make_byte_buffer();
-  messagepack_writer writer{output};
-  const error status = serialize(object, writer);
-  if (status) {
-    return caors::unexpected{status};
-  }
-  return output;
-}
-
-/** @brief 按上下文把对象编码为 MessagePack 字节。 */
-template <typename T>
-[[nodiscard]] byte_buffer_result to_messagepack(const serialization::context& context,
-                                                const T& object) {
-  byte_buffer output = make_byte_buffer(context.effective_result_resource());
-  messagepack_writer writer{output, context.effective_scratch_resource()};
-  const error status = serialize(context, object, writer);
-  if (status) {
-    return caors::unexpected{status};
-  }
-  return output;
-}
-
-/** @brief 按上下文从一个完整 MessagePack 根值读回对象。 */
-template <typename T>
-[[nodiscard]] error read_messagepack_from(const serialization::context& context, T& object,
-                                          std::span<const std::byte> bytes,
-                                          messagepack_options options = {}) {
-  if (context.config.schema.unknown_fields == unknown_field_policy::ignore) {
-    return detail::read_indexed_messagepack(context, detail::find_registered_type<T>(context),
-                                            &object, bytes, options);
-  }
-  value_result value = parse_messagepack(bytes, options, context.effective_scratch_resource());
-  return value.failed() ? value.error() : read_value_from(context, object, *value);
-}
-
-/** @brief 从一个完整 MessagePack 根值读回对象。 */
-template <typename T>
-[[nodiscard]] error read_messagepack_from(T& object, std::span<const std::byte> bytes,
-                                          messagepack_options options = {}) {
-  return read_messagepack_from(serialization::context{}, object, bytes, options);
 }
 
 } // namespace caors::serialization

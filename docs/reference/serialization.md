@@ -5,7 +5,7 @@
 
 游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/plan_io.h)
 
-未传 Plan 的格式入口沿用原有反射调度。`to_value`、`parse_json`、`parse_messagepack` 返回不可变的 `core::value`。[旧格式入口](../../include/caors/serialization/operations.h)
+MessagePack 原生对象读写须传入冻结 Plan。无 Plan 的 JSON 与反射值入口暂时沿用旧调度。`to_value`、`parse_json`、`parse_messagepack` 返回不可变的 `core::value`。[旧格式入口](../../include/caors/serialization/operations.h)
 
 静态 Codec 的 `make_value` 回调返回 `result<core::value>`。`to_value` 直接返回采集的值。使用 `codec_ops` 的宿主和插件需一起重编译。
 
@@ -262,7 +262,7 @@ auto status = types.type<ticket>(ticket_id)
 - 提供 `serialization::value_reader` 和 `read_value_from()`，通过 DOM 中间对象写回基础反射字段。
 - 提供 `serialization::context`，支持指定 meta 类型上下文、按 schema version 过滤字段、配置多态
   envelope 字段名、传递运行期资源、解析资源引用和收集资源依赖。
-- 提供第一版 schema 兼容策略，支持未知字段忽略、收集和严格拒绝。
+- 冻结 Plan 默认拒绝未知字段，可按次选择忽略。
 - 提供 `serialization::codec_traits<T>` 和 `meta::type` codec capability，允许把特定 C++ 类型作为原子序列化值读写。
 - 支持已注册反射和序列化元信息的值类型结构体字段递归序列化和 DOM 反序列化。
 - 提供基于 traits 的顺序容器、集合容器、关联容器、pair、tuple 和 variant 访问，支持标量、wrapper、对象引用和已注册结构体元素。
@@ -350,11 +350,10 @@ buffer：
 | `serialization::write_json_to()` | 输出 JSON 到调用方字符串 | 适合复用字符串缓冲区 |
 | `serialization::parse_json()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json_options` |
 | `read_value_from(object, value)` | 从不可变值读回对象 | 内部使用 `value_reader` |
-| `read_json_from(object, text)` | 从 JSON 文本读回对象 | 默认使用 `json_reader` 直接按字段读入；开启未知字段保留或严格模式时先解析为 DOM |
+| `read_json_from(object, text)` | 从 JSON 文本读回对象 | 使用 `json_reader` 直接按字段读入 |
 | `serialization::context` | 单次读写上下文 | 按职责使用分组字段配置 |
 | `context.type_context` | 本次读写使用的 meta 类型上下文 | 为空时使用 `meta::default_context()` |
 | `context.config.fields` | schema version 字段过滤 | `0` 表示不启用版本过滤 |
-| `context.config.schema` | schema 兼容策略 | 控制未知字段忽略、保留或严格拒绝 |
 | `context.resolvers.external_refs` | 通用外部引用 resolver、解析策略和依赖收集 | 资源、对象等上层引用可共享该入口 |
 | `context.resolvers.construction` | 反序列化新建运行期值时使用的构造策略 | 可按字段、容器元素、wrapper 内部值和 variant 候选定制 |
 | `context.resolvers.memory` | 多态值、空拥有型 wrapper 和容器新增元素的运行期构造资源 | 不强行替换已有容器 allocator |
@@ -364,7 +363,7 @@ buffer：
 | `context.config.limits` | 递归深度等安全限制 | `max_depth = 0` 表示关闭递归深度限制 |
 | `json_options` | JSON reader、writer 和 parser 自己持有的格式层选项 | 不放入通用 context；控制格式化和 parser 安全/兼容策略 |
 
-公开序列化入口保留无 context 便捷重载；一旦需要上下文，统一把
+旧 JSON 和反射入口提供无 context 便捷重载。需要上下文时把
 `serialization::context` 放在第一个参数：
 
 ```cpp
@@ -772,30 +771,9 @@ caors::error status = caors::read_value_from(instance, *value);
 已注册反射/序列化元信息的值类型结构体字段、已适配的顺序/集合/关联容器字段、二元组字段、tuple-like 字段、裸指针和普通 wrapper
 字段，以及通过 resolver 解析的 `caors::objects::ptr<T>` 字段。
 
-反序列化缺失字段策略：
+旧字段调度显式登记的非必需字段缺失时保留目标现值，必需字段或自动登记字段缺失时报错。需要应用属性默认值的配置宿主可显式调用 `apply_config_defaults`。
 
-- 显式配置字段且 `required == false` 时，缺失字段会被跳过；如果属性登记了 `meta::property_default` 注解，读入时会写入默认值，否则目标对象保留已有值。
-- 显式配置字段且 `required == true` 时，缺失字段返回 `serialization::errc::not_found`。
-- 未显式配置字段时，反序列化按全部反射字段读入，缺失字段返回 `serialization::errc::not_found`。
-- DOM 中存在但未被目标类型声明的未知字段默认忽略。
-
-普通反序列化默认要求输入完整。配置对象等“先有默认值、再用输入局部覆盖”的场景，可以把
-`context.config.schema.missing_fields` 设置为 `missing_field_policy::keep_existing` 或
-`missing_field_policy::apply_default`。`assets::read_typed_factory_options<T>()` 默认使用
-`keep_existing`，因此会保留 `apply_config_defaults()` 和结构体成员初始化得到的值。
-
-未知字段策略通过 `context.config.schema.unknown_fields` 指定：
-
-- `unknown_field_policy::ignore`：默认行为，忽略目标类型 schema 未声明的 DOM 成员。
-- `unknown_field_policy::preserve`：把未知成员复制到
-  `context.state.schema.preserved_unknown_fields` 指向的兼容列表；如果提供
-  `context.state.schema.preserved_unknown_field_entries`，还会记录未知字段所在对象路径、目标 owner type
-  和未知 member 本身。两个列表都未提供时等价于忽略。
-- `unknown_field_policy::reject`：遇到未知成员立即返回 `serialization::errc::invalid_field`。
-
-未知字段策略会递归检查已注册 schema 的嵌套对象、顺序容器、集合容器和关联容器 mapped value。
-路径中的 `member` 片段表示对象字段，`element` 表示数组元素，`dictionary_value` 表示字典条目的 value；
-弱引用、对象指针和未注册数据仍按各自边界处理，不隐式展开。
+冻结 Plan 的原地恢复保留未提供的非必需字段。资产升版时，用 `record_revision::insertions` 提供新增字段的初始值。需要保留未知字段的编辑器可解析原始文档，在 `core::value` 上用 `replace_path` 或 `apply_patch` 修改已知字段，再编码整个结果。[离线编辑用例](../../tests/serialization/messagepack/messagepack_test.cpp)
 
 普通 JSON 与 MessagePack 对象以当前序列化字段名为键。涉及字段改名、删除或多步结构变化时，用源版本的 `data_schema` 解码为不可变值，再用相邻版本迁移规则升级数据和持久化路径。[历史配置迁移](#离线契约与格式往返)
 
@@ -838,7 +816,7 @@ caors::error status = caors::read_json_from(instance, text);
 - `pretty` / `indent`：writer 输出换行和缩进。
 - `max_parse_depth`：parser 最大对象 / 数组嵌套深度，`0` 表示不限制。
 - `allow_trailing_commas`：是否允许对象和数组末尾多一个逗号。
-- `duplicate_key_policy`：默认的 `keep_all` 在直接读取对象时按输入顺序匹配。显式调用 `parse_json()` 时，不可变记录要求字段名唯一，遇到重名会报错。可指定 `use_first` 或 `use_last` 选择保留的成员，或用 `reject` 在两个入口都拒绝重名。
+- `duplicate_key_policy` 默认为 `reject`。直接使用 JSON 后端或普通解析器时，可以显式选择 `use_first` 或 `use_last`；冻结 Plan 的记录读取拒绝重复字段。
 
 JSON 格式选项不属于 `serialization::context`。需要同时指定跨格式语义和 JSON 行为时，应显式把两者
 分别传给 JSON 便捷 API，或先使用选项构造 `json_reader` / `json_writer`，再调用通用
@@ -860,13 +838,12 @@ MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法�
 `encode_messagepack` 失败时释放临时缓冲区，结果只保存错误。
 
 MessagePack 后端不依赖第三方库。`messagepack_writer` 实现通用 `serialization::writer`，对象字段按
-序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。带 `serialization::context` 的便捷 API 复用与 JSON 相同的
-schema 和 Codec。典型读写如下。
+序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。原生对象的读写使用同一冻结计划。
 
 ```cpp
-caors::serialization::byte_buffer_result bytes = caors::to_messagepack(context, object);
-if (bytes.succeeded()) {
-  caors::error status = caors::read_messagepack_from(context, decoded, *bytes);
+auto bytes = caors::to_messagepack(plan, object);
+if (bytes) {
+  auto restored = caors::read_messagepack_from(plan, decoded, bytes->view());
 }
 ```
 
@@ -880,7 +857,7 @@ MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲�
 限制嵌套深度、字符串字节数及单个 array/map 的元素数量，`0` 表示不限制。多字节整数和长度始终按
 MessagePack 规定的大端字节序处理。
 
-编码结果使用 `encode_messagepack` 指定的结果资源。解析器只在调用期间借用输入和 scratch 资源，返回的不可变值可在资源释放后继续读取。多余字节、截断和超限在写入原生对象之前报错。默认的 context 读入按原始输入首次匹配登记字段，要求保留或拒绝未知字段时先解析不可变记录。开始逐字段恢复后，后续字段失败时已写入的字段保留新值。
+编码结果使用 `encode_messagepack` 指定的结果资源。解析器只在调用期间借用输入和 scratch 资源，返回的不可变值可在资源释放后继续读取。多余字节、截断和超限在写入原生对象之前报错。冻结计划先完成结构与字段预检，再原地写入；原生 setter 失败可能留下先前成功的写入。
 
 ### object pointers
 
@@ -1378,8 +1355,7 @@ caors::string text = *result;
 - `serialization::messagepack_writer`：把通用 writer 事件编码到拥有式字节缓冲或输出流。
 - `serialization::encode_messagepack()` / `serialization::parse_messagepack()`：MessagePack DOM
   编解码入口，从 byte span 解析；写出字节与读入暂存可指定资源。
-- `serialization::to_messagepack()` / `serialization::read_messagepack_from()`：MessagePack typed
-  便捷入口。
+- `serialization::to_messagepack()` / `serialization::read_messagepack_from()`：显式传入冻结 Plan 的原生对象读写。
 - `core::record_field` 保存字段名和不可变值。
 - `core::map_entry` 保存映射键和不可变值。
 - `serialize()`：通过指定 writer 后端序列化对象。

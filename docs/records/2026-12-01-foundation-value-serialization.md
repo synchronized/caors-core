@@ -157,3 +157,11 @@ JSON 读入用预计字段数预留暂存空间，实测输入含两个成员时
 第一版 Plan 写出普通 JSON、MessagePack 和独立的契约快照。销毁第一版计划集和注册代后，两种格式用保存的源契约解码为相同的逻辑值。第二版使用同一记录 GUID，将字段 `points` 改为 `score`，为新增的必需字段 `lives` 写入 3。原字段路径可以映射到新位置，第二版原生对象恢复为 `score == 73`、`lives == 3`。[跨版本回归](../../tests/serialization/value/record_migration_test.cpp)
 
 字段描述已移除旧名称和旧编号。跨翻译单元用例在一处登记属性，在另一处冻结计划、导出字段并写出 JSON。Windows x64 MSVC Debug 共享库完成本地构建，全量 81 组 CTest 通过。[跨翻译单元回归](../../tests/meta/cross_module/cross_module_test.cpp)
+
+## MessagePack 原生入口统一为冻结 Plan
+
+删除无 Plan 和接收旧 context 的原生 MessagePack 重载。独立解析器继续从完整字节构造拥有数据的不可变值。MessagePack 回归覆盖记录、异质 tuple Codec、带稳定 ID 的分支、位置序列和格式错误时保留宿主。small_vector 的 JSON 和 MessagePack 往返分别检查目标容器和元素的分配器。旧字段调度中的默认值写入、未知字段收集状态和默认重复键首次匹配已退役。[MessagePack 回归](../../tests/serialization/messagepack/messagepack_test.cpp) · [容器资源](../../tests/serialization/container/small_vector_test.cpp)
+
+配置通过 Plan 局部恢复时，未提供的字段保留当前值。选择忽略未知 JSON 字段时，嵌套重名、溢出或截断输入在修改宿主前失败。离线用例在原始 MessagePack 文档中修改已知字段，验证保存后未知子树仍相等。[字段覆盖与失败边界](../../tests/serialization/core/read_test.cpp)
+
+Windows x64 MSVC Debug 共享库全量构建通过，81 组 CTest 通过。全新安装和重定位的下游工程各通过 5 组测试，覆盖 JSON 和 MessagePack Plan 往返，以及旧 MessagePack 重载的编译期排除。[安装包消费](../../tests/installed_package/consumer/main.cpp)
