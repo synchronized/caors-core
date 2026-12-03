@@ -167,6 +167,11 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   CHECK_FALSE(json::restore_into(plan, ref, R"({"count":12,"extra":[[[5]]]})",
                                  {.max_depth = 3, .ignore_unknown_fields = true}));
   CHECK(target.n == 9);
+  auto missing = plan.restore_into(ref, core::value::record({}, {}).value());
+  REQUIRE_FALSE(missing);
+  CHECK(missing.error().cause == serialization::errc::not_found);
+  CHECK(missing.error().path == base::vector<base::string>{"count"});
+  CHECK(target.n == 9);
 }
 TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并往返自描述 JSON",
           "[serialization][codec]") {
@@ -284,6 +289,7 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
 }
 
 struct tagged_map {
+  static constexpr bool nullable = false;
   static error write(writer& out, const sample& item) {
     if (auto e = out.begin_tagged(core::global_tag{sample_id}))
       return e;
@@ -780,6 +786,55 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   REQUIRE_FALSE(bad);
   CHECK(bad.error().cause == serialization::errc::invalid_argument);
   CHECK(bad.error().path == base::vector<base::string>{"payload"});
+  CHECK(source.payload.n == 17);
+}
+
+TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位置", "[serialization][codec]") {
+  struct child_codec : tagged_map, decode {
+    static data_schema schema() {
+      return data_schema::build(
+                 std::array<schema_node, 5>{schema_tagged{{{core::global_tag{sample_id}, 1}}},
+                                            schema_map{2, 3}, core::value_kind::boolean,
+                                            schema_sequence{4, core::sequence_mode::identified},
+                                            core::value_kind::string})
+          .value();
+    }
+  };
+  struct parent_codec : envelope_codec {
+    static data_schema schema() {
+      return data_schema::build(std::array<schema_node, 1>{schema_opaque{false}}).value();
+    }
+  };
+  using codec = serialization::cap::codec;
+  meta::registry_builder types;
+  REQUIRE_FALSE(
+      types.type<sample>(sample_id).capability(codec::of<sample, child_codec>()).commit());
+  REQUIRE_FALSE(types.type<envelope_sample>(guid::literal("499426ff-b9e3-4444-a4bb-e5120113ef97"))
+                    .capability(codec::of<envelope_sample, parent_codec, sample>())
+                    .commit());
+  auto registry = types.build().value();
+  plan_set_builder builder{registry};
+  REQUIRE_FALSE(
+      builder.add_root<envelope_sample>(plan_operation::capture | plan_operation::restore_into));
+  auto plans = builder.build();
+  REQUIRE(plans);
+  auto type = registry.resolve<envelope_sample>();
+  auto plan = plans->find(type).value();
+  envelope_sample source{sample{17}};
+  auto host = meta::make_any_ref(type, source);
+  const base::vector<base::string> path{"payload", "$value", "0", "value", "0"};
+  auto written = plan.capture(host.as_const());
+  REQUIRE_FALSE(written);
+  CHECK(written.error().cause == serialization::errc::invalid_type);
+  CHECK(written.error().path == path);
+
+  value_writer out;
+  REQUIRE_FALSE(tagged_map::write(out.events(), source.payload));
+  core::record_field field{"payload", out.finish().value()};
+  auto restored = plan.restore_into(host, core::value::record({}, std::span{&field, 1U}).value());
+  REQUIRE_FALSE(restored);
+  CHECK(restored.error().cause == serialization::errc::invalid_type);
+  CHECK(restored.error().path == path);
   CHECK(source.payload.n == 17);
 }
 

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "../detail/utf8.h"
+#include "../detail/validate_codec_schema.h"
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
@@ -403,8 +404,8 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     auto value = input.materialize();
     if (!value)
       return failure(value.error());
-    auto valid = node.codec.schema()->validate(*value, detail::format_limits(options));
-    return valid ? status{} : status{failure(valid.error().cause)};
+    return detail::validate_codec_schema(*node.codec.schema(), *value,
+                                         detail::format_limits(options));
   }
   if (node.representation)
     return preflight(plans, node.element_node, input, options, depth, remaining, true, scan);

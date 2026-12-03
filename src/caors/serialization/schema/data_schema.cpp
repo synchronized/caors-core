@@ -3,8 +3,9 @@
 
 #include "caors/serialization/data_schema.h"
 
-#include "caors/serialization/error.h"
 #include "../detail/utf8.h"
+#include "../detail/validate_codec_schema.h"
+#include "caors/serialization/error.h"
 
 #include <algorithm>
 
@@ -89,26 +90,36 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
   return {};
 }
 
-class validator {
+template <typename Error> class validator {
 public:
   validator(std::span<const schema_node> schema, value_format_limits limits)
       : nodes_(schema), limits_(limits) {}
-  result<validation_status, schema_error> run(std::size_t root, const core::value& v) {
-    if (!visit(root, v, 1))
+  result<validation_status, Error> run(std::size_t root, const core::value& v) {
+    if (limits_.max_depth > 256) {
+      fail(errc::invalid_argument, root);
       return unexpected{std::move(issue_)};
+    }
+    if (!visit(root, v, 1)) {
+      // 仅在失败时沿调用栈收集位置，返回前转为从根到叶的顺序。
+      std::ranges::reverse(issue_.path);
+      return unexpected{std::move(issue_)};
+    }
     return status_;
   }
 
 private:
   bool fail(error cause, std::size_t index) {
-    issue_ = {cause, index < nodes_.size() ? index : opaque_owner_, path_};
+    issue_.cause = cause;
+    if constexpr (std::same_as<Error, schema_error>)
+      issue_.node = index < nodes_.size() ? index : opaque_owner_;
     return false;
   }
-  bool child(std::size_t index, const core::value& v, std::size_t depth, core::value_step step) {
-    path_.push_back(std::move(step));
-    const bool ok = visit(index, v, depth + 1);
-    path_.pop_back();
-    return ok;
+  bool at_field(const base::string& name) {
+    if constexpr (std::same_as<Error, schema_error>)
+      issue_.path.emplace_back(core::property_step{name});
+    else
+      issue_.path.push_back(name);
+    return false;
   }
   bool visit(std::size_t index, const core::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
@@ -165,8 +176,8 @@ private:
         return fail(large, index);
       std::size_t pos = 0;
       const auto missing = [&](const schema_field& f) {
-        path_.push_back(core::property_step{f.name});
-        return fail(errc::not_found, index);
+        fail(errc::not_found, index);
+        return at_field(f.name);
       };
       for (const auto& f : r->fields) {
         if (f.name.size() > limits_.max_string_bytes)
@@ -181,13 +192,13 @@ private:
             ++pos;
           }
           if (pos == contract->fields.size() || contract->fields[pos].name != f.name) {
-            path_.push_back(core::property_step{f.name});
-            return fail(errc::invalid_field, index);
+            fail(errc::invalid_field, index);
+            return at_field(f.name);
           }
           next = contract->fields[pos++].child;
         }
-        if (!child(next, f.content, depth, core::property_step{f.name}))
-          return false;
+        if (!visit(next, f.content, depth + 1))
+          return at_field(f.name);
       }
       while (contract && pos < contract->fields.size()) {
         if (contract->fields[pos].required)
@@ -203,20 +214,34 @@ private:
         return fail(large, index);
       for (std::size_t i = 0; i < seq->elements.size(); ++i) {
         const auto& e = seq->elements[i];
-        core::value_step step = core::index_step{i};
-        if (seq->mode == core::sequence_mode::identified)
-          step = core::identity_step{e.identity};
-        if (!child(contract ? contract->element : any, e.content, depth, std::move(step)))
+        if (!visit(contract ? contract->element : any, e.content, depth + 1)) {
+          if constexpr (std::same_as<Error, schema_error>) {
+            if (seq->mode == core::sequence_mode::identified)
+              issue_.path.emplace_back(core::identity_step{e.identity});
+            else
+              issue_.path.emplace_back(core::index_step{i});
+          } else {
+            issue_.path.emplace_back(std::to_string(i));
+          }
           return false;
+        }
       }
     } else if (auto* map = v.as_map()) {
       const auto* contract = shape ? std::get_if<schema_map>(shape) : nullptr;
       if (map->entries.size() > limits_.max_container_items)
         return fail(large, index);
-      for (const auto& e : map->entries) {
-        if (!child(contract ? contract->key : any, e.key, depth, core::key_step{e.key}) ||
-            !child(contract ? contract->mapped : any, e.content, depth, core::key_step{e.key}))
+      for (std::size_t i = 0; i < map->entries.size(); ++i) {
+        const auto& e = map->entries[i];
+        const bool valid_key = visit(contract ? contract->key : any, e.key, depth + 1);
+        if (!valid_key || !visit(contract ? contract->mapped : any, e.content, depth + 1)) {
+          if constexpr (std::same_as<Error, schema_error>) {
+            issue_.path.emplace_back(core::key_step{e.key});
+          } else {
+            issue_.path.emplace_back(valid_key ? "value" : "key");
+            issue_.path.emplace_back(std::to_string(i));
+          }
           return false;
+        }
       }
     } else if (auto* tag = v.as_tagged()) {
       auto next = any;
@@ -227,16 +252,23 @@ private:
           return fail(errc::invalid_type, index);
         next = branch->child;
       }
-      return child(next, tag->content, depth, core::tagged_step{tag->tag});
+      if (!visit(next, tag->content, depth + 1)) {
+        if constexpr (std::same_as<Error, schema_error>)
+          issue_.path.emplace_back(core::tagged_step{tag->tag});
+        else if (const auto* scoped = std::get_if<core::scoped_tag>(&tag->tag))
+          issue_.path.emplace_back(std::to_string(scoped->id));
+        else
+          issue_.path.emplace_back("$value");
+        return false;
+      }
     }
     return true;
   }
   std::span<const schema_node> nodes_;
   value_format_limits limits_;
   validation_status status_ = validation_status::complete;
-  core::value_path path_;
   std::size_t opaque_owner_{};
-  schema_error issue_{};
+  Error issue_{};
 };
 } // namespace
 
@@ -259,8 +291,15 @@ result<data_schema, schema_error> data_schema::build(std::span<const schema_node
 
 result<validation_status, schema_error> data_schema::validate(const core::value& v,
                                                               value_format_limits limits) const {
-  if (limits.max_depth > 256)
-    return unexpected{schema_error{errc::invalid_argument, root_}};
-  return validator{nodes(), limits}.run(root_, v);
+  return validator<schema_error>{nodes(), limits}.run(root_, v);
+}
+
+result<void, plan_error> detail::validate_codec_schema(const data_schema& schema,
+                                                       const core::value& value,
+                                                       value_format_limits limits) {
+  auto checked = validator<plan_error>{schema.nodes(), limits}.run(schema.root(), value);
+  if (!checked)
+    return unexpected{std::move(checked).error()};
+  return {};
 }
 } // namespace caors::serialization

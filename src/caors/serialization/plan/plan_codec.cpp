@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../detail/utf8.h"
+#include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
-#include "../detail/utf8.h"
 
 namespace caors::serialization::detail {
 namespace {
@@ -327,9 +328,9 @@ result<core::value, plan_error> capture_codec(const plan_set_data& plans, std::s
     return unexpected{std::move(*context.issue)};
   auto value = out.finish(status, codec.nullable());
   if (value && codec.schema()) {
-    auto checked = codec.schema()->validate(*value, limits);
+    auto checked = validate_codec_schema(*codec.schema(), *value, limits);
     if (!checked)
-      return unexpected{plan_error{checked.error().cause}};
+      return unexpected{std::move(checked).error()};
   }
   return value;
 }
