@@ -18,7 +18,9 @@ TEST_CASE("meta static type data is unique across translation units", "[meta]") 
         sequence_binding_from_support_tu());
 
   const caors::meta::type text = caors::meta::resolve<std::string>();
-  CHECK(text.get_raw_ops<caors::serialization::codec_ops>() == codec_ops_from_support_tu());
+  const auto* scalar = caors::meta::detail::selected_binding<caors::meta::cap::scalar>(text);
+  REQUIRE(scalar != nullptr);
+  CHECK(scalar == scalar_binding_from_support_tu());
 }
 
 TEST_CASE("另一翻译单元登记的属性可冻结为序列化计划", "[meta][serialization]") {

@@ -434,6 +434,8 @@ MessagePack 规定的大端字节序处理。
 
 ### serialization codec
 
+拥有型字符串、`guid` 和 `type_guid` 由冻结 Plan 的标量策略处理。借用的 `std::string_view` 需要显式登记只写 Codec 才能保存快照。
+
 冻结 Plan 的扩展协议是 `serialization::cap::codec`。[自定义 Codec](#plan-中的自定义-codec) 说明登记、契约和三个读写方向。
 
 直接使用兼容字段后端的类型可特化 `serialization::codec_traits<T>`，通过 `codec_of<T>()` 或 `find_codec(meta::type)` 取得静态 Codec。将它绑定到同类型的借用或拥有值后，可按已提供的方向调用 `write(context, field_writer)`、`read(context, field_reader)` 或 `make_value(context)`。读取前会检查宿主是否可写以及 `context` 是否满足该 Codec 的 `decode_requirement`。[静态 Codec 用例](../../tests/serialization/codec/custom_codec_test.cpp)
@@ -442,8 +444,7 @@ MessagePack 规定的大端字节序处理。
 
 ### 配置校验 schema
 
-`serialization/config_validation.h` 提供基于属性约束注解的配置校验。推荐流程是先把
-不可变值或 JSON 反序列化成明确的配置结构体，再调用 `serialization::validate_config(config)`：
+`serialization/config_validation.h` 提供独立的对象校验工具，从旧 `meta::context` 查找属性约束。需要这些约束的调用方可在加载配置后显式调用 `validate_config(config)`。冻结 Plan 的恢复和离线 `data_schema::validate` 均不会自动执行这些业务规则。
 
 ```cpp
 struct texture_config {

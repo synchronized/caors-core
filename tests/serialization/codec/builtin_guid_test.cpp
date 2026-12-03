@@ -7,8 +7,6 @@
 #include "caors/serialization/error.h"
 
 #include <map>
-#include <optional>
-#include <string_view>
 
 using namespace caors::tests::serialization;
 
@@ -28,36 +26,21 @@ auto guid_actor_plans() {
 
 } // namespace
 
-TEST_CASE("serialization - built in guid codecs use static capabilities without registration",
-          "[serialization]") {
-  CHECK_FALSE(caors::meta::find<caors::guid>());
-  CHECK_FALSE(caors::meta::find<caors::type_guid>());
-
-  const caors::serialization::codec_capability guid_codec =
-      caors::serialization::codec_of<caors::guid>();
-  REQUIRE(guid_codec);
-  CHECK(guid_codec.type() == caors::meta::id_of<caors::guid>());
-  CHECK(guid_codec.can_write());
-  CHECK(guid_codec.can_read());
-  CHECK(guid_codec.can_make_value());
-
-  const caors::serialization::codec_capability type_guid_codec =
-      caors::meta::resolve<caors::type_guid>()
-          .get_capability<caors::serialization::codec_capability>();
-  REQUIRE(type_guid_codec);
-  CHECK(type_guid_codec.type() == caors::meta::id_of<caors::type_guid>());
-  CHECK(type_guid_codec.can_write());
-  CHECK(type_guid_codec.can_read());
-  CHECK(type_guid_codec.can_make_value());
-
-  const std::optional<caors::guid> id = caors::guid::parse("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
-  REQUIRE(id.has_value());
-
-  const auto owned = caors::any::from(*id);
-  const auto value = guid_codec.bind(owned.ref()).make_value({});
-  REQUIRE(value.succeeded());
-  REQUIRE(value->as_string() != nullptr);
-  CHECK(*value->as_string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
+TEST_CASE("GUID 和类型 GUID 可以直接作为冻结计划的根", "[serialization][plan-io]") {
+  constexpr auto id = caors::guid::literal("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
+  const auto check_root = [id]<class T>(const T& source) {
+    caors::meta::registry_builder types;
+    auto [plans, type] = record_plans<T>(types);
+    const auto plan = plans.find(type).value();
+    const auto captured = plan.capture(caors::meta::make_any_ref(type, source));
+    REQUIRE(captured);
+    CHECK(*captured == caors::core::value{id});
+    T target{};
+    REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, target), *captured));
+    CHECK(target == source);
+  };
+  check_root(id);
+  check_root(caors::type_guid{id});
 }
 
 TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serialization][plan-io]") {

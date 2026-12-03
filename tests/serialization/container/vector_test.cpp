@@ -42,15 +42,18 @@ TEST_CASE("serialization - deserializes vector fields from arrays", "[serializat
   CHECK(actor.scores[1] == 6);
 }
 
-TEST_CASE("serialization - vector fields use sequence view instead of container codec",
-          "[serialization]") {
-  CHECK_FALSE(caors::serialization::codec_of<caors::vector<int>>());
-  CHECK_FALSE(caors::serialization::find_codec(caors::meta::resolve<caors::vector<int>>()));
-
+TEST_CASE("向量字段按冻结的序列策略读写", "[serialization]") {
   auto [plans, type] =
       single_field_plans<sequence_view_vector_actor, &sequence_view_vector_actor::scores>(
           caors::guid::literal("bcdcc18e-3428-5531-9c0a-2cfa1886142e"), "scores");
   const auto plan = plans.find(type).value();
+
+  const auto schema = plan.export_schema().value();
+  const auto& record = std::get<caors::serialization::schema_record>(schema.nodes()[schema.root()]);
+  REQUIRE(record.fields.size() == 1);
+  CHECK(record.fields.front().name == "scores");
+  CHECK(std::holds_alternative<caors::serialization::schema_sequence>(
+      schema.nodes()[record.fields.front().child]));
 
   sequence_view_vector_actor actor{};
   actor.scores.push_back(1);

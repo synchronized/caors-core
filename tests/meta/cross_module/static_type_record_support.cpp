@@ -17,8 +17,8 @@ const void* sequence_binding_from_support_tu() noexcept {
   return meta::detail::selected_binding<meta::cap::sequence>(meta::resolve<std::vector<int>>());
 }
 
-const void* codec_ops_from_support_tu() noexcept {
-  return meta::resolve<std::string>().get_raw_ops<serialization::codec_ops>();
+const void* scalar_binding_from_support_tu() noexcept {
+  return meta::detail::selected_binding<meta::cap::scalar>(meta::resolve<std::string>());
 }
 
 error register_schema_actor(meta::registry_builder& types) {

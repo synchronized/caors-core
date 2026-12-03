@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 移除字符串和 GUID 的五个内建 `codec_traits` 特化。拥有型字符串和 GUID 使用冻结 Plan 读写，`std::string_view` 可显式登记只写快照 Codec。[序列化参考](docs/reference/serialization.md#serialization-codec)
+
 - 移除 `serialization::context` 的旧构造回调、递归深度状态以及仅供旧写出端使用的调试类型名选项。原生记录的工厂改用 `factory_binding`，执行深度改用 `execution_options::max_depth`。使用兼容上下文的宿主和插件须一起重新编译。[序列化参考](docs/reference/serialization.md#api-速查)
 
 - 退役旧原生字段递归读写和 `serialization::positional_codec()`。兼容注册仍校验字段，`serialization::contains` 和 `size` 继续报告登记状态。pair 和 tuple 通过冻结 Plan 显式登记具名记录、表达类型或业务 Codec。使用旧入口的调用方须更新注册并重新编译。[元组的持久化](docs/reference/serialization.md#元组的持久化)
