@@ -7,6 +7,7 @@
 #include "caors/core/owned_object.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/serialization/error.h"
+#include "legacy_field_test_support.h"
 #include "serialization_polymorphic_value_wrapper_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -28,7 +29,7 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
   holder.owner = std::move(owner);
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(context, holder, writer).succeeded());
+  REQUIRE(write_legacy_fields(context, holder, writer).succeeded());
   const auto& json = writer.text();
   const auto value = caors::serialization::parse_json(json);
   REQUIRE(value.succeeded());
@@ -49,7 +50,7 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
 
   polymorphic_value_holder decoded{};
   caors::serialization::json_reader input{json};
-  const caors::error status = caors::deserialize(context, decoded, input);
+  const caors::error status = read_legacy_fields(context, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
@@ -94,7 +95,7 @@ TEST_CASE("serialization - polymorphic value wrappers reject unrelated dynamic t
   polymorphic_value_holder decoded{};
   const auto dom_value = caors::core::value::record({}, holder_fields).value();
   caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error status = caors::deserialize(decoded, dom_reader);
+  const caors::error status = read_legacy_fields({}, decoded, dom_reader);
 
   CHECK(status.failed());
   CHECK(status == caors::serialization::errc::invalid_type);
@@ -124,12 +125,12 @@ TEST_CASE("serialization - polymorphic value wrappers roundtrip derived values",
   holder.shared = std::move(shared);
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(holder, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, holder, writer).succeeded());
   const auto& json = writer.text();
 
   polymorphic_value_holder decoded{};
   caors::serialization::json_reader input{json};
-  const caors::error status = caors::deserialize(decoded, input);
+  const caors::error status = read_legacy_fields({}, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_value_player*>(decoded.owner.get());
@@ -229,11 +230,11 @@ TEST_CASE("内联指针在调用方注册表解析和恢复仅在本代登记的
   player->score = 37;
   source.owner = std::move(player);
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(context, source, writer).succeeded());
+  REQUIRE(write_legacy_fields(context, source, writer).succeeded());
   const auto& json = writer.text();
   polymorphic_value_holder restored;
   caors::serialization::json_reader input{json};
-  REQUIRE_FALSE(caors::deserialize(context, restored, input));
+  REQUIRE_FALSE(read_legacy_fields(context, restored, input));
   const auto* actual = dynamic_cast<const isolated_player*>(restored.owner.get());
   REQUIRE(actual);
   CHECK(actual->score == 37);

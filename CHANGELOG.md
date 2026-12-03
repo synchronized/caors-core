@@ -15,6 +15,8 @@
 
 - 冻结 Plan 的 `serialization::writer` 直接接收逻辑事件，JSON、MessagePack 和不可变值共用读写协议。`reader_node` 可以重复访问同一字段，格式 Reader 拥有解析结果。记录和字段元数据改为从类型或属性查询，数学类型使用具名记录。旧字段后端使用 `field_reader` 和 `field_writer`，自定义后端及插件需重新编译。[序列化参考](docs/reference/serialization.md)
 
+- 移除原生对象的 `serialize` 和 `deserialize` 重载，含显式传入 `context` 的版本。自定义逻辑后端通过 `plan.write(writer, root)` 写出，通过 `plan.restore_into(root, reader.root())` 读回。`guid` 和 `type_guid` 在冻结契约中均为 GUID。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
+
 - 普通 JSON 配置改用 `to_json(plan, object)` 和 `read_json_from(plan, object, text)`。移除无 Plan 的 JSON 重载及 `write_json_to`。直接写出的配置根可将 `json_writer` 绑定到调用方缓冲区并设置缩进。独立解析 JSON 继续使用 `parse_json(text)`。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
 - MessagePack 原生读写统一使用 `to_messagepack(plan, object)` 和 `read_messagepack_from(plan, object, bytes)`。移除旧 context 的缺失与未知字段策略。原地恢复保留未提供的非必需字段；离线工具可直接编辑不可变文档以保留未知字段。JSON 默认拒绝重复名称。使用旧公共接口的模块需一起重编译。[字段与格式迁移](docs/reference/serialization.md#用冻结-plan-读写普通配置)

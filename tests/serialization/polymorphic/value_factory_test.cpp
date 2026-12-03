@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_polymorphic_value_factory_polymorphic_value_factory_roundtrips_unique_pointer_test.cpp
 
+#include "legacy_field_test_support.h"
 #include "serialization_polymorphic_value_factory_test_support.h"
 
 #include <cstdint>
@@ -108,12 +109,12 @@ TEST_CASE("serialization - polymorphic value factory roundtrips unique pointer",
   holder.owner = std::move(owner);
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(holder, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, holder, writer).succeeded());
   const auto& json = writer.text();
 
   polymorphic_factory_unique_holder decoded{};
   caors::serialization::json_reader input{json};
-  const caors::error status = caors::deserialize(decoded, input);
+  const caors::error status = read_legacy_fields({}, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_factory_player*>(decoded.owner.get());
@@ -134,13 +135,13 @@ TEST_CASE("serialization - polymorphic value factory reads envelope through read
   holder.owner = std::move(owner);
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(holder, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, holder, writer).succeeded());
   const auto value = caors::serialization::parse_json(writer.text());
   REQUIRE(value.succeeded());
 
   envelope_reader reader{value.value()};
   polymorphic_factory_unique_holder decoded{};
-  const caors::error status = caors::deserialize(decoded, reader);
+  const caors::error status = read_legacy_fields({}, decoded, reader);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_factory_player*>(decoded.owner.get());
@@ -168,7 +169,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource for un
   holder.owner = std::move(owner);
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(holder, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, holder, writer).succeeded());
   const auto& json = writer.text();
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
@@ -177,7 +178,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource for un
 
   polymorphic_factory_unique_holder decoded{};
   caors::serialization::json_reader input{json};
-  const caors::error status = caors::deserialize(context, decoded, input);
+  const caors::error status = read_legacy_fields(context, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_owner = dynamic_cast<polymorphic_factory_player*>(decoded.owner.get());
@@ -209,7 +210,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource", "[se
   holder.shared = std::move(shared);
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(holder, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, holder, writer).succeeded());
   const auto& json = writer.text();
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
@@ -218,7 +219,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource", "[se
 
   polymorphic_factory_holder decoded{};
   caors::serialization::json_reader input{json};
-  const caors::error status = caors::deserialize(context, decoded, input);
+  const caors::error status = read_legacy_fields(context, decoded, input);
   REQUIRE(status.succeeded());
 
   auto* decoded_shared = dynamic_cast<polymorphic_factory_player*>(decoded.shared.get());

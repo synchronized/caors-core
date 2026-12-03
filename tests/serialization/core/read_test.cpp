@@ -5,6 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "immutable_value_test_support.h"
+#include "legacy_field_test_support.h"
 
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
@@ -76,12 +77,11 @@ TEST_CASE("serialization - parses json and deserializes reflected struct fields"
 }
 
 TEST_CASE("serialization - json reader deserializes unordered fields directly", "[serialization]") {
-  require_reader_actor_metadata();
-
-  caors::serialization::json_reader reader{R"({"name":"Ada","active":true,"health":95.5,"id":7})"};
-
+  auto [plans, type] = actor_plans();
+  const auto plan = plans.find(type).value();
   reader_actor actor{};
-  const caors::error result = caors::deserialize(actor, reader);
+  const auto result =
+      caors::read_json_from(plan, actor, R"({"name":"Ada","active":true,"health":95.5,"id":7})");
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
@@ -108,44 +108,21 @@ TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
 }
 
 TEST_CASE("serialization - json text reader applies duplicate key policy", "[serialization]") {
-  require_reader_actor_metadata();
+  namespace ser = caors::serialization;
+  constexpr std::string_view text = R"({"id":1,"id":2})";
+  ser::json_options options{};
+  options.duplicate_key_policy = ser::json_duplicate_key_policy::use_last;
+  auto last = ser::parse_json(text, options);
+  REQUIRE(last);
+  REQUIRE(last->find_field("id"));
+  CHECK(last->find_field("id")->content == caors::core::value{std::uint64_t{2}});
 
-  caors::serialization::json_options options{};
-  options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::use_last;
-
+  auto [plans, type] = actor_plans();
   reader_actor actor{};
-  caors::serialization::json_reader actor_input{
-      R"({"id":1,"id":2,"health":3.5,"active":true,"name":"Ada"})", options};
-  caors::error result = caors::deserialize(actor, actor_input);
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.id == 2);
-
-  options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::reject;
-  reader_actor rejected{};
-  caors::serialization::json_reader next_input{
-      R"({"id":1,"id":2,"health":3.5,"active":true,"name":"Ada"})", options};
-  result = caors::deserialize(rejected, next_input);
-
-  REQUIRE(result.failed());
-  CHECK(result == caors::serialization::errc::duplicate_name);
-}
-
-TEST_CASE("serialization - rejects invalid char and enum values", "[serialization]") {
-  require_scalar_actor_metadata();
-
-  scalar_actor actor{};
-
-  caors::serialization::json_reader invalid_char_input{R"({"code":"AB","color":1,"state":-1})"};
-  const caors::error invalid_char = caors::deserialize(actor, invalid_char_input);
-  REQUIRE(invalid_char.failed());
-  CHECK(invalid_char.code().category() == caors::serialization::error_category());
-
-  caors::serialization::json_reader invalid_enum_input{R"({"code":"A","color":300,"state":-1})"};
-  const caors::error invalid_enum = caors::deserialize(actor, invalid_enum_input);
-  REQUIRE(invalid_enum.failed());
-  CHECK(invalid_enum.code().category() == caors::serialization::error_category());
-  CHECK(invalid_enum == caors::serialization::errc::invalid_argument);
+  auto result = caors::read_json_from(plans.find(type).value(), actor, text);
+  REQUIRE_FALSE(result);
+  CHECK(result.error().cause == ser::errc::duplicate_name);
+  CHECK(actor.id == 0);
 }
 
 // 原测试文件：serialization_read_rejects_invalid_json_test.cpp
@@ -306,6 +283,11 @@ TEST_CASE("冻结记录按字符和登记的枚举名称往返", "[serialization
   CHECK(decoded.code == 'Z');
   CHECK(decoded.color == scalar_color::red);
   CHECK(decoded.state == scalar_state::disabled);
+  for (auto text : {R"({"code":"AB"})", R"({"color":"unknown"})", R"({"color":300})"}) {
+    CHECK_FALSE(caors::read_json_from(plan, decoded, text));
+    CHECK(decoded.code == 'Z');
+    CHECK(decoded.color == scalar_color::red);
+  }
 }
 
 // 原测试文件：serialization_read_value_reader_deserializes_reflected_struct_fields_test.cpp
@@ -380,13 +362,13 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   caors::serialization::context context_v2{};
   context_v2.config.fields.schema_version = 2;
   caors::serialization::text_writer writer_v2;
-  REQUIRE(caors::serialize(context_v2, actor, writer_v2).succeeded());
+  REQUIRE(write_legacy_fields(context_v2, actor, writer_v2).succeeded());
   CHECK(writer_v2.text() == R"({"id":1,"current":20})");
 
   caors::serialization::context context_v3{};
   context_v3.config.fields.schema_version = 3;
   caors::serialization::text_writer writer_v3;
-  REQUIRE(caors::serialize(context_v3, actor, writer_v3).succeeded());
+  REQUIRE(write_legacy_fields(context_v3, actor, writer_v3).succeeded());
   CHECK(writer_v3.text() == R"({"id":1,"current":20,"future":30})");
 
   caors::vector<caors::core::record_field> members;
@@ -402,7 +384,7 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   versioned_actor deserialized{};
   const auto dom_value = caors::core::value::record({}, members).value();
   caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error result = caors::deserialize(context_v2, deserialized, dom_reader);
+  const caors::error result = read_legacy_fields(context_v2, deserialized, dom_reader);
 
   REQUIRE(result.succeeded());
   CHECK(deserialized.id == 2);
@@ -431,7 +413,7 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
   versioned_actor filtered{0, 10, 0, 30};
   const auto filtered_value = caors::core::value::record({}, extra_members).value();
   caors::serialization::field_value_reader filtered_reader{filtered_value};
-  const caors::error filtered_result = caors::deserialize(context_v2, filtered, filtered_reader);
+  const caors::error filtered_result = read_legacy_fields(context_v2, filtered, filtered_reader);
 
   REQUIRE(filtered_result.succeeded());
   CHECK(filtered.id == 3);
@@ -454,7 +436,7 @@ TEST_CASE("serialization - context filters fields by schema version", "[serializ
       caors::core::value::record({}, missing_required_members).value();
   caors::serialization::field_value_reader missing_required_reader{missing_required_value};
   const caors::error missing_required_result =
-      caors::deserialize(context_v3, missing_required, missing_required_reader);
+      read_legacy_fields(context_v3, missing_required, missing_required_reader);
 
   CHECK(missing_required_result.failed());
   CHECK(missing_required_result.code().category() == caors::serialization::error_category());
@@ -586,30 +568,6 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   REQUIRE(ser::read_json_from(plan, actor, R"({"priority":3,"extra":[1e-999]})", options));
   CHECK(actor.priority == 3);
   CHECK(result_resource.statistics().allocation_count == 0);
-}
-
-// 原测试文件：serialization_reader_value_reader_reports_missing_fields_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - variant reader reports missing fields", "[serialization]") {
-  REQUIRE(registration_result_ok(caors::registration::type_<reader_missing_field_actor>(
-                                     "caors.test.serialization.reader_missing_field_actor")
-                                     .meta()
-                                     .property("id", &reader_missing_field_actor::id)
-                                     .serialization()
-                                     .commit()));
-
-  reader_missing_field_actor actor{};
-  const auto dom_value = caors::core::value::record({}, {}).value();
-  caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error result = caors::deserialize(actor, dom_reader);
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::not_found);
 }
 
 // 原测试文件：serialization_reader_value_reader_reports_missing_required_fields_test.cpp

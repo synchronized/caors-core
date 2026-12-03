@@ -4,6 +4,7 @@
 // 原测试文件：serialization_custom_codec_specialization_uses_static_capability_test.cpp
 
 #include "caors/serialization/error.h"
+#include "legacy_field_test_support.h"
 #include "serialization_custom_codec_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -88,7 +89,7 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
 
   const policy_custom_codec_actor actor{{42}};
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"value":142})");
 
   const auto owned = caors::any::from(actor.value);
@@ -100,7 +101,7 @@ TEST_CASE("serialization - custom codec specialization uses static capability", 
 
   policy_custom_codec_actor decoded{};
   caors::serialization::json_reader input{R"({"value":107})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const caors::error result = read_legacy_fields({}, decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.value.value == 7);
@@ -126,12 +127,12 @@ TEST_CASE("serialization - static codec handles erased values without registrati
 
   const static_codec_actor actor{{11}};
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"value":211})");
 
   static_codec_actor decoded{};
   caors::serialization::json_reader input{R"({"value":207})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const caors::error result = read_legacy_fields({}, decoded, input);
 
   REQUIRE(result.succeeded());
   CHECK(decoded.value.value == 7);
@@ -174,9 +175,9 @@ TEST_CASE("serialization - codec validates decode requirements before dispatch",
 
   borrowed_codec_actor actor{};
   caors::serialization::json_reader actor_input{R"({"value":23})"};
-  CHECK(caors::deserialize(actor, actor_input) == caors::serialization::errc::unsupported);
+  CHECK(read_legacy_fields({}, actor, actor_input) == caors::serialization::errc::unsupported);
   caors::serialization::json_reader next_input{R"({"value":23})"};
-  REQUIRE(caors::deserialize(context, actor, next_input).succeeded());
+  REQUIRE(read_legacy_fields(context, actor, next_input).succeeded());
   CHECK(actor.value.value == 23);
 }
 
@@ -197,7 +198,7 @@ TEST_CASE("serialization - writer features validate required field identifiers",
 
   numeric_field_writer writer;
   const numeric_writer_actor actor{5};
-  const caors::error result = caors::serialize(actor, writer);
+  const caors::error result = write_legacy_fields({}, actor, writer);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());

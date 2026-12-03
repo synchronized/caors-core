@@ -4,6 +4,7 @@
 // 原测试文件：serialization_pointer_wrapper_deserializes_non_null_values_into_empty_wrappers_test.cpp
 
 #include "caors/serialization/error.h"
+#include "legacy_field_test_support.h"
 #include "serialization_test_support.h"
 
 #include <memory>
@@ -21,7 +22,7 @@ TEST_CASE("serialization - deserializes non-null values into empty wrappers", "[
 
   caors::serialization::json_reader input{
       R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.raw == &raw);
@@ -59,7 +60,7 @@ TEST_CASE("serialization - deserializes null pointer and wrapper fields", "[seri
 
   caors::serialization::json_reader input{
       R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.raw == nullptr);
@@ -129,7 +130,7 @@ TEST_CASE("serialization - deserializes pointer and wrapper fields into existing
 
   const auto dom_value = caors::core::value::record({}, members).value();
   caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error result = caors::deserialize(actor, dom_reader);
+  const caors::error result = read_legacy_fields({}, actor, dom_reader);
 
   REQUIRE(result.succeeded());
   CHECK(actor.raw == raw_address);
@@ -160,7 +161,7 @@ TEST_CASE("serialization - rejects non-null values for empty raw pointers", "[se
 
   caors::serialization::json_reader input{
       R"({"raw":70,"shared":80,"unique":90,"optional":100,"stats":{"level":4,"score":5.5}})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -185,7 +186,7 @@ TEST_CASE("serialization - rejects null reference wrapper fields", "[serializati
 
   reference_wrapper_actor actor{7};
   caors::serialization::json_reader input{R"({"value":null})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -208,11 +209,11 @@ TEST_CASE("serialization - serializes and deserializes reference wrapper fields"
   reference_wrapper_actor actor{7};
 
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"value":7})");
 
   caors::serialization::json_reader input{R"({"value":11})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(&actor.value.get() == &actor.storage);
@@ -234,7 +235,7 @@ TEST_CASE("serialization - serializes empty pointer and wrapper fields as null",
   pointer_actor actor{};
 
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() ==
         R"({"raw":null,"shared":null,"unique":null,"optional":null,"stats":null})");
 }
@@ -261,7 +262,7 @@ TEST_CASE("serialization - serializes pointer and wrapper fields as inline value
   actor.stats = &stats;
 
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() ==
         R"({"raw":7,"shared":8,"unique":9,"optional":10,"stats":{"level":2,"score":3.5}})");
 }
@@ -274,7 +275,7 @@ TEST_CASE("serialization - expands nested inline wrapper values", "[serializatio
   actor.shared_optional = std::make_shared<std::optional<int>>(34);
 
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"nested_optional":12,"shared_optional":34})");
 }
 
@@ -284,7 +285,7 @@ TEST_CASE("serialization - deserializes nested inline wrapper values", "[seriali
   multi_wrapper_actor actor{};
 
   caors::serialization::json_reader input{R"({"nested_optional":56,"shared_optional":78})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.nested_optional.has_value());
@@ -303,7 +304,7 @@ TEST_CASE("serialization - resets outer nested inline wrappers from null", "[ser
   actor.shared_optional = std::make_shared<std::optional<int>>(34);
 
   caors::serialization::json_reader input{R"({"nested_optional":null,"shared_optional":null})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   CHECK_FALSE(actor.nested_optional.has_value());
@@ -321,7 +322,7 @@ TEST_CASE("serialization - stops raw pointer inline recursion at configured dept
   context.config.limits.max_depth = 2;
 
   caors::serialization::text_writer text_output;
-  const auto status = caors::serialize(context, node, text_output);
+  const auto status = write_legacy_fields(context, node, text_output);
 
   REQUIRE(status.failed());
   CHECK(status.code().category() == caors::serialization::error_category());
@@ -339,7 +340,7 @@ TEST_CASE("serialization - stops wrapper inline recursion at configured depth", 
   context.config.limits.max_depth = 2;
 
   caors::serialization::text_writer text_output;
-  const auto status = caors::serialize(context, *node, text_output);
+  const auto status = write_legacy_fields(context, *node, text_output);
 
   node->next.reset();
 
@@ -363,7 +364,7 @@ TEST_CASE("serialization - stops raw pointer deserialization recursion at config
 
   caors::serialization::json_reader input{
       R"({"value":1,"next":{"value":2,"next":{"value":3,"next":null}}})"};
-  const caors::error result = caors::deserialize(context, root, input);
+  const caors::error result = read_legacy_fields(context, root, input);
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -380,7 +381,7 @@ TEST_CASE("serialization - can disable inline recursion depth limit", "[serializ
   context.config.limits.max_depth = 0;
 
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(context, root, text_output).succeeded());
+  REQUIRE(write_legacy_fields(context, root, text_output).succeeded());
   CHECK(text_output.text() == R"({"value":1,"next":{"value":2,"next":null}})");
 }
 
@@ -389,7 +390,7 @@ TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]"
   multi_wrapper_actor actor{};
   caors::serialization::json_reader actor_input{
       R"({"nested_optional":"invalid","shared_optional":null})"};
-  REQUIRE(caors::deserialize(actor, actor_input).failed());
+  REQUIRE(read_legacy_fields({}, actor, actor_input).failed());
   CHECK_FALSE(actor.nested_optional.has_value());
 
   actor.nested_optional.emplace();
@@ -397,12 +398,12 @@ TEST_CASE("嵌套 Optional 的载荷失败时保持空状态", "[serialization]"
       caors::serialization::parse_json(R"({"nested_optional":"invalid","shared_optional":null})");
   REQUIRE(invalid);
   caors::serialization::field_value_reader dom_reader{*invalid};
-  REQUIRE(caors::deserialize(actor, dom_reader).failed());
+  REQUIRE(read_legacy_fields({}, actor, dom_reader).failed());
   REQUIRE(actor.nested_optional.has_value());
   CHECK_FALSE(actor.nested_optional->has_value());
 
   caors::serialization::json_reader next_input{R"({"nested_optional":17,"shared_optional":null})"};
-  REQUIRE(caors::deserialize(actor, next_input).succeeded());
+  REQUIRE(read_legacy_fields({}, actor, next_input).succeeded());
   REQUIRE(actor.nested_optional->has_value());
   CHECK(**actor.nested_optional == 17);
 }

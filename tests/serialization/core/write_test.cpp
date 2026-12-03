@@ -5,6 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "immutable_value_test_support.h"
+#include "legacy_field_test_support.h"
 
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
@@ -221,7 +222,7 @@ TEST_CASE("serialization - generic writer backend serializes fields", "[serializ
 
   numeric_field_writer writer;
   const writer_actor actor{42};
-  const caors::error result = caors::serialize(actor, writer);
+  const caors::error result = write_legacy_fields({}, actor, writer);
 
   REQUIRE(result.succeeded());
   CHECK(writer.object_open);

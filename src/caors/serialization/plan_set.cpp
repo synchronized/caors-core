@@ -43,9 +43,13 @@ result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
 }
 
 template <typename T>
-result<core::value, plan_error> read_exact(const meta::cap::scalar_ops*, const meta::any_ref& input,
-                                           const execution_options&) {
-  return core::value{*static_cast<const T*>(input.data())};
+result<core::value, plan_error> read_guid(const meta::cap::scalar_ops*, const meta::any_ref& input,
+                                          const execution_options&) {
+  const auto& native = *static_cast<const T*>(input.data());
+  if constexpr (std::same_as<T, base::type_guid>)
+    return core::value{native.value};
+  else
+    return core::value{native};
 }
 
 struct scalar_encoding {
@@ -64,7 +68,9 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
   using kind = core::value_kind;
   using scalar = meta::cap::scalar_ops;
   if (!ops && type.id() == runtime_type_of<base::guid>())
-    return scalar_encoding{kind::guid, &read_exact<base::guid>};
+    return scalar_encoding{kind::guid, &read_guid<base::guid>};
+  if (!ops && type.id() == runtime_type_of<base::type_guid>())
+    return scalar_encoding{kind::guid, &read_guid<base::type_guid>};
   if (!ops || !ops->valid() || ops->string_borrows_input)
     return std::nullopt;
   using enum meta::cap::scalar_kind;
@@ -96,7 +102,7 @@ bool key_strategy(const detail::plan_node& key) {
   if (key.enumeration)
     return true;
   if (!key.scalar_binding)
-    return key.is_scalar() && key.native.id() == runtime_type_of<base::guid>();
+    return key.is_scalar() && key.scalar_kind == core::value_kind::guid;
   const auto* scalar = key.scalar_binding;
   using enum meta::cap::scalar_kind;
   return scalar->ops.kind == boolean || scalar->ops.kind == signed_integer ||

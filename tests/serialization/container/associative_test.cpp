@@ -99,15 +99,16 @@ using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - generic associative traits work without type registration",
           "[serialization]") {
-  require_serializable_property_type<custom_map_actor>("caors.test.serialization.custom_map_actor",
-                                                       "labels", &custom_map_actor::labels);
+  auto [plans, type] = single_field_plans<custom_map_actor, &custom_map_actor::labels>(
+      caors::guid::literal("73558211-5f49-477c-a23f-316ee04eecef"), "labels");
+  const auto plan = plans.find(type).value();
 
   custom_map_actor actor{};
   actor.labels.values.emplace(6, caors::string{"six"});
 
-  caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
-  CHECK(text_output.text() == R"({"labels":[[6,"six"]]})");
+  const auto json = caors::to_json(plan, actor);
+  REQUIRE(json);
+  CHECK(*json == R"({"labels":[[6,"six"]]})");
 
   caors::vector<caors::core::map_entry> entries;
   entries.push_back(caors::core::map_entry{
@@ -122,9 +123,8 @@ TEST_CASE("serialization - generic associative traits work without type registra
   });
 
   custom_map_actor decoded{};
-  const auto dom_value = caors::core::value::record({}, members).value();
-  caors::serialization::field_value_reader dom_reader{dom_value};
-  const caors::error result = caors::deserialize(decoded, dom_reader);
+  const auto dom_value = caors::core::value::record(type.guid().value, members).value();
+  const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded), dom_value);
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.labels.values.size() == 1);

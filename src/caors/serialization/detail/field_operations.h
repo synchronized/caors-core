@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_DETAIL_OPERATIONS_H_
-#define CAORS_SERIALIZATION_DETAIL_OPERATIONS_H_
+#ifndef CAORS_SERIALIZATION_DETAIL_FIELD_OPERATIONS_H_
+#define CAORS_SERIALIZATION_DETAIL_FIELD_OPERATIONS_H_
 
 #include "caors/meta/type.h"
 #include "caors/serialization/detail/field_reader.h"

@@ -5,6 +5,7 @@
 #define CAORS_SERIALIZATION_DETAIL_INTERNAL_H_
 
 #include "caors/serialization.h"
+#include "field_operations.h"
 
 #include "caors/meta/property.h"
 #include "caors/meta/property_accessor.h"

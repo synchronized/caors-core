@@ -4,6 +4,7 @@
 // 原测试文件：serialization_non_default_value_rejects_empty_non_default_constructible_unique_pointers_test.cpp
 
 #include "caors/serialization/error.h"
+#include "legacy_field_test_support.h"
 #include "serialization_test_support.h"
 
 #include <memory>
@@ -18,7 +19,7 @@ TEST_CASE("serialization - rejects empty non default constructible unique pointe
   non_default_unique_ptr_actor actor{};
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -34,7 +35,7 @@ TEST_CASE("serialization - constructs empty non default unique pointers with con
   caors::serialization::context context = non_default_construction_context();
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = caors::deserialize(context, actor, input);
+  const caors::error result = read_legacy_fields(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.value != nullptr);
@@ -48,7 +49,7 @@ TEST_CASE("serialization - rejects empty non default optional values without con
   non_default_optional_actor actor{};
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -64,7 +65,7 @@ TEST_CASE("serialization - constructs empty non default optional values with con
   caors::serialization::context context = non_default_construction_context();
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = caors::deserialize(context, actor, input);
+  const caors::error result = read_legacy_fields(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.value.has_value());
@@ -80,7 +81,7 @@ TEST_CASE("serialization - destroys constructed values when wrapper takeover fai
   caors::serialization::context context = takeover_rollback_construction_context();
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = caors::deserialize(context, actor, input);
+  const caors::error result = read_legacy_fields(context, actor, input);
 
   REQUIRE(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -107,11 +108,11 @@ TEST_CASE("serialization - rejects non default constructible sequence elements",
   actor.values.emplace_back(1);
 
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"values":[{"value":1}]})");
 
   caors::serialization::json_reader input{R"({"values":[{"value":7}]})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -129,7 +130,7 @@ TEST_CASE("serialization - constructs non default sequence elements with context
   caors::serialization::context context = non_default_construction_context();
 
   caors::serialization::json_reader input{R"({"values":[{"value":7}]})"};
-  const caors::error result = caors::deserialize(context, actor, input);
+  const caors::error result = read_legacy_fields(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.values.size() == 1);
@@ -153,7 +154,7 @@ TEST_CASE("serialization - rejects switching to non default constructible varian
   actor.value = 3;
 
   caors::serialization::json_reader input{R"({"value":[1,{"value":7}]})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   CHECK(result.failed());
   CHECK(result.code().category() == caors::serialization::error_category());
@@ -171,7 +172,7 @@ TEST_CASE("serialization - constructs non default variant alternatives with cont
   caors::serialization::context context = non_default_construction_context();
 
   caors::serialization::json_reader input{R"({"value":[1,{"value":7}]})"};
-  const caors::error result = caors::deserialize(context, actor, input);
+  const caors::error result = read_legacy_fields(context, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(std::holds_alternative<non_default_value>(actor.value));
@@ -195,7 +196,7 @@ TEST_CASE("serialization - updates existing non default constructible unique poi
   actor.value = std::make_unique<non_default_value>(1);
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.value != nullptr);
@@ -219,7 +220,7 @@ TEST_CASE("serialization - updates existing non default constructible variant al
   actor.value.emplace<1>(1);
 
   caors::serialization::json_reader input{R"({"value":[1,{"value":7}]})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   REQUIRE(std::holds_alternative<non_default_value>(actor.value));
@@ -241,11 +242,11 @@ TEST_CASE("serialization - updates non default constructible direct fields", "[s
   non_default_field_actor actor{non_default_value{1}};
 
   caors::serialization::text_writer text_output;
-  REQUIRE(caors::serialize(actor, text_output).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, text_output).succeeded());
   CHECK(text_output.text() == R"({"value":{"value":1}})");
 
   caors::serialization::json_reader input{R"({"value":{"value":7}})"};
-  const caors::error result = caors::deserialize(actor, input);
+  const caors::error result = read_legacy_fields({}, actor, input);
 
   REQUIRE(result.succeeded());
   CHECK(actor.value.value == 7);

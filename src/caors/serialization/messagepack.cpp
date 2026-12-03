@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/messagepack.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/operations.h"
 

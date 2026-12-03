@@ -72,10 +72,6 @@ struct reader_field_id_actor {
   int id = 0;
 };
 
-struct reader_missing_field_actor {
-  int id = 0;
-};
-
 struct reader_field_policy_actor {
   int id = 10;
   int optional = 20;
@@ -385,18 +381,6 @@ inline void require_serializable_actor_metadata() {
           .commit()));
 }
 
-inline void require_reader_actor_metadata() {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<reader_actor>("caors.test.serialization.reader_actor")
-          .meta()
-          .property("id", &reader_actor::id)
-          .property("health", &reader_actor::health)
-          .property("active", &reader_actor::active)
-          .property("name", &reader_actor::name)
-          .serialization()
-          .commit()));
-}
-
 inline void require_pointer_actor_metadata() {
   REQUIRE(registration_result_ok(
       caors::registration::type_<nested_stats>("caors.test.serialization.nested_stats")
@@ -565,17 +549,6 @@ inline void require_unique_ptr_vector_actor_metadata() {
                                      .commit()));
 }
 
-inline void require_scalar_actor_metadata() {
-  REQUIRE(registration_result_ok(
-      caors::registration::type_<scalar_actor>("caors.test.serialization.scalar_actor")
-          .meta()
-          .property("code", &scalar_actor::code)
-          .property("color", &scalar_actor::color)
-          .property("state", &scalar_actor::state)
-          .serialization()
-          .commit()));
-}
-
 class numeric_field_writer final : public caors::serialization::field_writer {
 public:
   [[nodiscard]] caors::serialization::format_features features() const noexcept override {
@@ -734,6 +707,19 @@ template <typename K, typename V> struct associative_traits<caors::tests::serial
   static bool erase(map_type& m, const K& k) { return m.values.erase(k) != 0; }
   static bool insert_unique(map_type& m, const K& k, V& v) {
     return m.values.try_emplace(k, std::move(v)).second;
+  }
+  static const detail::keyed_bulk_ops* bulk_operations(std::type_identity<associative_traits>) {
+    using storage = decltype(map_type::values);
+    static const detail::keyed_bulk_ops bulk{
+        [](const void* host, std::span<void* const> keys, memory_resource* scratch) {
+          return detail::standard_keyed_bulk_ops<storage>().first_duplicate(
+              &static_cast<const map_type*>(host)->values, keys, scratch);
+        },
+        [](void* host, std::span<void* const> keys, std::span<void* const> values) {
+          return detail::standard_keyed_bulk_ops<storage>().replace(
+              &static_cast<map_type*>(host)->values, keys, values);
+        }};
+    return &bulk;
   }
   static const V* find(const map_type& m, const K& k) {
     auto entry = m.values.find(k);

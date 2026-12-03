@@ -3,6 +3,7 @@
 
 #include "caors/memory/tracking.h"
 #include "caors/serialization/error.h"
+#include "legacy_field_test_support.h"
 #include "serialization_test_support.h"
 
 #include <limits>
@@ -86,7 +87,7 @@ template <> struct codec_traits<caors::tests::serialization::api::context_codec_
 
 namespace {
 
-TEST_CASE("serialization - public context overloads are context-first", "[serialization]") {
+TEST_CASE("旧字段 Codec 接收调用方设置的版本", "[serialization]") {
   using namespace caors::tests::serialization::api;
 
   require_context_codec_metadata();
@@ -102,12 +103,12 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
   CHECK(*value == caors::core::value{507});
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(context, actor, writer).succeeded());
+  REQUIRE(write_legacy_fields(context, actor, writer).succeeded());
   CHECK(writer.text() == R"({"value":507})");
 
   context_codec_actor decoded{};
   caors::serialization::json_reader input{R"({"value":512})"};
-  REQUIRE(caors::deserialize(context, decoded, input).succeeded());
+  REQUIRE(read_legacy_fields(context, decoded, input).succeeded());
   CHECK(decoded.value.value == 12);
 
   caors::vector<caors::core::record_field> members;
@@ -119,7 +120,7 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
   context_codec_actor decoded_from_dom{};
   const auto dom_value = caors::core::value::record({}, members).value();
   caors::serialization::field_value_reader dom_reader{dom_value};
-  REQUIRE(caors::deserialize(context, decoded_from_dom, dom_reader).succeeded());
+  REQUIRE(read_legacy_fields(context, decoded_from_dom, dom_reader).succeeded());
   CHECK(decoded_from_dom.value.value == 15);
 }
 
@@ -139,7 +140,7 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   {
     caors::stack_scope scope{temporary};
     caors::serialization::json_field_writer writer{json, {}, &temporary};
-    REQUIRE(caors::serialize(context, source, writer).succeeded());
+    REQUIRE(write_legacy_fields(context, source, writer).succeeded());
     CHECK(temporary.statistics().bytes_in_use > 0);
   }
   CHECK(json == R"({"value":507})");
@@ -148,7 +149,7 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   {
     caors::stack_scope scope{temporary};
     caors::serialization::json_reader reader{json, {}, &temporary};
-    REQUIRE(caors::deserialize(context, from_json, reader).succeeded());
+    REQUIRE(read_legacy_fields(context, from_json, reader).succeeded());
     CHECK(temporary.statistics().bytes_in_use > 0);
   }
   CHECK(from_json.value.value == 7);
@@ -160,7 +161,7 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   {
     caors::stack_scope scope{temporary};
     caors::serialization::field_value_reader dom_reader{dom_value, &temporary};
-    REQUIRE(caors::deserialize(context, from_dom, dom_reader).succeeded());
+    REQUIRE(read_legacy_fields(context, from_dom, dom_reader).succeeded());
   }
   CHECK(from_dom.value.value == 9);
 
@@ -168,7 +169,7 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   {
     caors::stack_scope scope{temporary};
     caors::serialization::json_reader reader{R"({"value":)", {}, &temporary};
-    CHECK(caors::deserialize(context, invalid, reader).failed());
+    CHECK(read_legacy_fields(context, invalid, reader).failed());
   }
 
   CHECK(temporary.statistics().bytes_in_use == 0);
@@ -201,17 +202,17 @@ TEST_CASE("serialization - context can use an explicit type context", "[serializ
 
   const context_local_actor actor{42};
   caors::serialization::json_field_writer writer;
-  CHECK(caors::serialize(actor, writer) == caors::serialization::errc::missing_type);
+  CHECK_FALSE(caors::meta::find<context_local_actor>());
 
   caors::serialization::context context{};
   context.type_context = &type_context;
 
-  REQUIRE(caors::serialize(context, actor, writer).succeeded());
+  REQUIRE(write_legacy_fields(context, actor, writer).succeeded());
   CHECK(writer.text() == R"({"value":42})");
 
   context_local_actor decoded{};
   caors::serialization::json_reader input{writer.text()};
-  REQUIRE(caors::deserialize(context, decoded, input).succeeded());
+  REQUIRE(read_legacy_fields(context, decoded, input).succeeded());
   CHECK(decoded.value == 42);
 }
 

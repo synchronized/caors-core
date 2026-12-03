@@ -4,6 +4,7 @@
 // 原测试文件：serialization_vector_deserializes_vector_fields_from_arrays_test.cpp
 
 #include "actor_plan_test_support.h"
+#include "legacy_field_test_support.h"
 
 using namespace caors::tests::serialization;
 
@@ -251,13 +252,13 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
   actor.values.push_back(std::make_unique<int>(9));
 
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(actor, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, writer).succeeded());
   const auto& text = writer.text();
   CHECK(text == R"({"values":[7,null,9]})");
 
   unique_ptr_vector_actor decoded{};
   caors::serialization::json_reader input{R"({"values":[4,null,6]})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const caors::error result = read_legacy_fields({}, decoded, input);
   REQUIRE(result.succeeded());
   REQUIRE(decoded.values.size() == 3);
   REQUIRE(decoded.values[0] != nullptr);

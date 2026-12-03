@@ -112,6 +112,14 @@ static_assert(!captures<context, consumer_record>);
 static_assert(!captures<consumer_record> && !captures<caors::any> && !captures<caors::any_ref>);
 static_assert(!restores<consumer_record, caors::core::value> &&
               !restores<context, consumer_record, caors::core::value>);
+template <class... Args>
+concept writes_fields = requires(Args&... args) { serialize(args...); };
+template <class... Args>
+concept reads_fields = requires(Args&... args) { deserialize(args...); };
+static_assert(!writes_fields<consumer_record, field_writer> &&
+              !writes_fields<context, consumer_record, field_writer>);
+static_assert(!reads_fields<consumer_record, field_reader> &&
+              !reads_fields<context, consumer_record, field_reader>);
 } // namespace value_api
 using caors::serialization::context;
 using caors::serialization::json_options;

@@ -65,7 +65,7 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 
 #### 无 Plan 原生调用方与旧字段 Schema 的退役条件
 
-`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。原生对象采集和恢复以冻结 Plan 为目标。公开的原生对象采集入口已统一到 `plan.capture`。无 Plan 的字段读写仍服务于旧静态 Codec、指针和多态工厂用例。退役条件是这些用例已有对应的持久化契约或其旧行为已明确退役。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
+`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。公开的原生对象读写已统一到冻结 Plan。旧字段调度已移入源码私有头，仅供旧静态 Codec 的递归处理及指针、多态工厂等内部回归测试调用。退役条件是这些用例已有对应的持久化契约或其旧行为已明确退役。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
 
 | 仓内调用方 | 迁移判断 |
 | --- | --- |
@@ -73,7 +73,7 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 | 数据版本与动态上下文 | 迁移范围从首份由冻结 Plan 生成并归档契约的数据开始。字段改名、新增字段的初始值、结构变化与路径映射由相邻版本规则承担。旧调度生成的数据不列入兼容验收，已移除旧字段别名、反序列化时隐式写入属性默认值和未知字段收集列表，重复字段默认报错。借用视图通过业务登记的只写 Codec 保存快照；通用恢复使用拥有型存储，多态构造仍须保留宿主的所有权约束。[跨版本存档](../../tests/serialization/value/record_migration_test.cpp) · [视图快照](../../tests/serialization/codec/builtin_string_view_test.cpp) |
 | 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学具名记录 和基准直接写出均已解除对整份旧 Schema 的依赖。旧调度仍按类型级字段表处理注册、采集和恢复；跨翻译单元的登记、字段查询与写出已使用冻结 Plan。旧注册保留私有字段执行表，公开查询及动态库分离用例使用类型或属性的元数据。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学记录](../../include/caors/serialization/math_records.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
 
-冻结 Plan 通过同一套 `writer` 事件采集和写出，JSON、MessagePack 与不可变值提供 `reader_node`。普通配置直接写到可复用缓冲，格式输入先建立索引再预检，节点支持重复和乱序访问。旧通用反射入口、静态 Codec 和宿主动态构造仍有字段协议调用方，删除兼容调度须先迁移其生命周期和回滚测试。[统一执行协议](foundation/serialization.md) · [实现与用例](../../tests/serialization/value/plan_io_test.cpp)
+冻结 Plan 通过同一套 `writer` 事件采集和写出，JSON、MessagePack 与不可变值提供 `reader_node`。普通配置直接写到可复用缓冲，格式输入先建立索引再预检，节点支持重复和乱序访问。旧静态 Codec 和宿主动态构造仍有字段协议调用方，删除兼容调度须先迁移其生命周期和回滚测试。[统一执行协议](foundation/serialization.md) · [实现与用例](../../tests/serialization/value/plan_io_test.cpp)
 
 ## 批次与依赖
 

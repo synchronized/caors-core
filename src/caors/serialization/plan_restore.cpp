@@ -28,10 +28,8 @@ bool can_construct(const plan_node& node) {
 
 bool scalar_writable(const plan_node& node) {
   const auto* ops = node.scalar_binding ? &node.scalar_binding->ops : nullptr;
-  if (!ops && node.native.id() == runtime_type_of<base::guid>())
-    return true;
   if (!ops)
-    return false;
+    return node.scalar_kind == core::value_kind::guid;
   using enum meta::cap::scalar_kind;
   switch (ops->kind) {
   case boolean:
@@ -188,15 +186,6 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   return {};
 }
 
-template <typename T> error exact(reader_node input, void* dest) {
-  const auto* v = input.get_if<T>();
-  if (!v)
-    return errc::invalid_type;
-  if (dest)
-    *static_cast<T*>(dest) = *v;
-  return {};
-}
-
 // 非空目标使用同一个名称表完成写入；预检只读取输入。
 error assign_enumeration(const meta::cap::capability_binding<meta::cap::enumeration>& b,
                          reader_node input, void* dest, const execution_options& options) {
@@ -217,8 +206,18 @@ error assign_enumeration(const meta::cap::capability_binding<meta::cap::enumerat
 error scalar_value(const plan_node& node, reader_node input, void* dest,
                    const execution_options& options) {
   const auto id = node.native.id();
-  if (!node.scalar_binding)
-    return exact<base::guid>(input, dest);
+  if (!node.scalar_binding) {
+    const auto* guid = input.get_if<base::guid>();
+    if (!guid)
+      return errc::invalid_type;
+    if (dest) {
+      if (id == runtime_type_of<base::type_guid>())
+        *static_cast<base::type_guid*>(dest) = base::type_guid{*guid};
+      else
+        *static_cast<base::guid*>(dest) = *guid;
+    }
+    return {};
+  }
   const auto& ops = node.scalar_binding->ops;
   using enum meta::cap::scalar_kind;
   switch (ops.kind) {

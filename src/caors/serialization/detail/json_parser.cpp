@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
 #include "internal.h"
 #include "json_number.h"

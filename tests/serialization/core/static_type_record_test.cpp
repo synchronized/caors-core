@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_static_type_record_context_memory_resource_constructs_empty_wrapper_values_test.cpp
 
+#include "legacy_field_test_support.h"
 #include "serialization_static_type_record_test_support.h"
 
 #include <limits>
@@ -23,7 +24,7 @@ TEST_CASE("serialization - context memory resource constructs empty wrapper valu
     context_resource_holder decoded{};
     caors::serialization::json_reader input{
         R"({"unique":{"value":7},"shared":{"value":9},"names":["Ada","Grace"],"maybe":"present","choice":[1,"variant"]})"};
-    const caors::error status = caors::deserialize(context, decoded, input);
+    const caors::error status = read_legacy_fields(context, decoded, input);
     REQUIRE(status.succeeded());
 
     REQUIRE(decoded.unique != nullptr);
@@ -86,13 +87,13 @@ TEST_CASE("serialization - static enum data handles unregistered enum values", "
 
   const static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(actor, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, actor, writer).succeeded());
   const auto& text = writer.text();
   CHECK(text == R"({"colors":[2,1]})");
 
   static_enum_actor decoded{};
   caors::serialization::json_reader input{R"({"colors":[1,2]})"};
-  const caors::error result = caors::deserialize(decoded, input);
+  const caors::error result = read_legacy_fields({}, decoded, input);
   REQUIRE(result.succeeded());
   REQUIRE(decoded.colors.size() == 2);
   CHECK(decoded.colors[0] == static_enum_color::red);
@@ -124,19 +125,19 @@ TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[seriali
           .commit()));
   numeric_enum_fields object{};
   caors::serialization::json_reader object_input{R"({"flag":2,"value":18446744073709551615})"};
-  REQUIRE(caors::deserialize(object, object_input).succeeded());
+  REQUIRE(read_legacy_fields({}, object, object_input).succeeded());
   CHECK(object.flag == running);
   CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
   caors::serialization::json_field_writer writer;
-  REQUIRE(caors::serialize(object, writer).succeeded());
+  REQUIRE(write_legacy_fields({}, object, writer).succeeded());
   const auto& json = writer.text();
   CHECK(json == R"({"flag":2,"value":18446744073709551615})");
 
   caors::serialization::json_reader next_input{R"({"flag":3})"};
-  CHECK(caors::deserialize(object, next_input) == caors::serialization::errc::invalid_argument);
+  CHECK(read_legacy_fields({}, object, next_input) == caors::serialization::errc::invalid_argument);
   CHECK(object.flag == running);
   caors::serialization::json_reader last_input{R"({"flag":2,"value":-1})"};
-  CHECK(caors::deserialize(object, last_input) == caors::serialization::errc::invalid_argument);
+  CHECK(read_legacy_fields({}, object, last_input) == caors::serialization::errc::invalid_argument);
   CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
 
   auto record = [](std::uint64_t flag) {
@@ -147,12 +148,12 @@ TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[seriali
   numeric_enum_fields decoded{};
   const auto valid_value = record(2);
   caors::serialization::field_value_reader valid_reader{valid_value};
-  REQUIRE(caors::deserialize(decoded, valid_reader).succeeded());
+  REQUIRE(read_legacy_fields({}, decoded, valid_reader).succeeded());
   CHECK(decoded.flag == running);
   CHECK(static_cast<std::uint64_t>(decoded.value) == 7);
   const auto overflow_value = record(UINT64_MAX);
   caors::serialization::field_value_reader overflow_reader{overflow_value};
-  CHECK(caors::deserialize(decoded, overflow_reader) ==
+  CHECK(read_legacy_fields({}, decoded, overflow_reader) ==
         caors::serialization::errc::invalid_argument);
   CHECK(decoded.flag == running);
 }
