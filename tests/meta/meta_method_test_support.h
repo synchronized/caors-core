@@ -288,7 +288,6 @@ inline const caors::meta::argument_conversion_ops custom_argument_value_conversi
 [[nodiscard]] inline caors::meta::type require_method_type() {
   const caors::error result =
       caors::registration::type_<method_actor>("caors.test.meta.method_actor")
-          .meta()
           .property("value", &method_actor::value)
           .method("add", &method_actor::add)
           .method("add_to", &method_actor::add_to)

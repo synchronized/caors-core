@@ -61,7 +61,7 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 
 M05 已接通原生配置、离线存档及历史契约三条路径。普通配置与多态场景示例使用同一冻结 Plan；自描述 JSON 和 MessagePack 可往返全部逻辑种类；不带类型标记的历史配置可按旧快照读入，跨相邻版本同时迁移数据和持久化路径。调用方式和固定编码见[序列化参考](../reference/serialization.md#离线契约与格式往返)。相机配置示例已使用冻结计划和[数学记录](../reference/math.md#冻结计划的具名记录)。序列化基准和分配样本已迁至冻结计划。M08 已将命名元数据、属性默认值和 Codec 采集迁入不可变 Value。MessagePack 原生入口统一要求 Plan。可变 DOM 及其迁移回调已退役，保留未知字段的工具直接编辑不可变值。原生分支访问继续使用 `meta::cap::variant`。
 
-冻结计划在编译时绑定已枚举的实例属性和原生存储操作。字段配置通过类型化元数据查询；兼容字段注册在提交时校验声明的属性。继承字段的地址调整由计划使用的属性绑定负责。[属性绑定](../../src/caors/meta/property_binding.cpp) · [Schema 查询](../../src/caors/serialization/schema_query.cpp)
+冻结计划在编译时绑定已枚举的实例属性和原生存储操作。类型通过 record 元数据声明记录策略，field 元数据直接附在属性声明上。继承字段的地址调整由计划使用的属性绑定负责。[属性绑定](../../src/caors/meta/property_binding.cpp) · [记录与字段注解](../../include/caors/serialization/plan_set.h)
 
 #### 无 Plan 原生调用方与旧字段 Schema 的退役条件
 

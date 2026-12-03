@@ -12,7 +12,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - std pair property view exposes first and second values", "[meta]") {
   REQUIRE(caors::registration::type_<pair_holder>("caors.test.meta.pair_holder")
-              .meta()
               .property("value", &pair_holder::value)
               .commit()
               .succeeded());
@@ -61,7 +60,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
   REQUIRE(caors::registration::type_<tuple_holder>("caors.test.meta.tuple_holder")
-              .meta()
               .property("value", &tuple_holder::value)
               .commit()
               .succeeded());
@@ -116,7 +114,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - std variant property view exposes active alternative", "[meta]") {
   REQUIRE(caors::registration::type_<variant_holder>("caors.test.meta.variant_holder")
-              .meta()
               .property("value", &variant_holder::value)
               .commit()
               .succeeded());

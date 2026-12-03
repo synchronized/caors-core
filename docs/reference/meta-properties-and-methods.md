@@ -50,7 +50,6 @@ struct actor {
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .property("id", &actor::id)
     .property("health", &actor::health)
     .commit();
@@ -68,7 +67,6 @@ private:
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .property("health", &actor::health, &actor::set_health)
     .commit();
 ```
@@ -154,7 +152,6 @@ struct actor {
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .property("health", &actor::health)
     .method("damage", &actor::damage)
     .method("score", &actor::score)
@@ -224,7 +221,6 @@ struct actor {
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .method("add", &actor::add,
             caors::meta::registration::parameter_name("left"),
             caors::meta::registration::parameter_name("right"),
@@ -769,7 +765,6 @@ if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
 
 ```cpp
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .property("id", &actor::id)
     .commit();
 
@@ -809,7 +804,7 @@ auto reflected = caors::meta::find("game.actor");
 - `cap::sequence_view` / `cap::set_view` / `cap::associative_view` / `pair_view` / `tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
 - 属性声明类型的布局、值操作、类型语义和固定运行期能力集合通过 `meta::type` 提供。
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
-- `registration::type_<T>("name")`：推荐的跨模块链式注册入口，属性和方法通过 `.meta()` 段写入。
+- `registration::type_<T>("name")`：推荐的跨模块链式注册入口，属性和方法通过构建器直接登记。
 - `meta::registry`：全局 meta 注册表 facade。
 - `meta::find()` / `meta::get_registry().contains()`：类型查询入口。
 
@@ -818,7 +813,7 @@ auto reflected = caors::meta::find("game.actor");
 - 推荐公共头文件位于 `include/caors/meta/`：
   - `property.h`：属性元信息和属性访问。
   - `method.h`：成员方法元信息和运行期调用。
-  - `registration/type_builder.h`：`registration::type_<T>("name")` 的属性/方法注册段。
+  - `registration/type_builder.h`：`registration::type_<T>("name")` 的属性和方法注册接口。
 - `include/caors/meta.h` 是推荐 umbrella 头，包含属性和方法注册、查询入口。
 - `include/caors/traits/*.h` 提供 `type_name`、wrapper、容器、pair、tuple 和 variant 类型语义扩展点主模板。
 - `include/caors/object/ptr.h` 提供 `objects::ptr<T>` 和对象指针 trait；

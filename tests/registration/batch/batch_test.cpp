@@ -3,6 +3,7 @@
 
 #include "caors/meta/error.h"
 #include "caors/registration.h"
+#include "caors/serialization/plan_set.h"
 
 #if defined(CAORS_OBJECT_FACTORY_H_) || defined(CAORS_OBJECT_REGISTRY_H_)
 #error "普通注册入口不能引入旧 Object 工厂或注册适配器"
@@ -84,10 +85,8 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
   caors::registration::batch_builder batch = caors::registration::batch();
 
   batch.type_<batch_actor>("caors.test.registration.batch.actor")
-      .meta()
-      .property("id", &batch_actor::id)
-      .serialization()
-      .field("id");
+      .property("id", &batch_actor::id, caors::serialization::field{})
+      .metadata(caors::serialization::record{});
 
   batch.enum_<batch_state>("caors.test.registration.batch.state")(
       caors::registration::value("idle", batch_state::idle),
@@ -105,7 +104,7 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
   REQUIRE(actor_type.registered());
   CHECK(actor_type.name() == caors::base::string_name{"caors.test.registration.batch.actor"});
   CHECK(static_cast<bool>(actor_type.find_property("id")));
-  CHECK(caors::serialization::contains(actor_type));
+  CHECK(actor_type.metadata().find<caors::serialization::record>());
 
   const caors::meta::type state_type = caors::meta::find<batch_state>();
   REQUIRE(state_type.registered());
@@ -182,7 +181,6 @@ TEST_CASE("registration batch - explicit context registers into local registry",
   caors::registration::batch_builder batch = caors::registration::batch(ctx);
 
   batch.type_<batch_context_type>("caors.test.registration.batch.context_type")
-      .meta()
       .property("value", &batch_context_type::value);
   batch.enum_<batch_context_enum>("caors.test.registration.batch.context_enum")
       .value("first", batch_context_enum::first);
@@ -198,16 +196,13 @@ TEST_CASE("registration batch - explicit context registers into local registry",
 TEST_CASE("registration batch - keeps prior commits when a later item fails", "[registration]") {
   REQUIRE(caors::registration::type_<batch_lifecycle_duplicate_type>(
               "caors.test.registration.batch.lifecycle_duplicate")
-              .meta()
               .property("old_value", &batch_lifecycle_duplicate_type::old_value)
               .commit() == caors::error{});
 
   caors::registration::batch_builder batch = caors::registration::batch();
   batch.type_<batch_lifecycle_first_type>("caors.test.registration.batch.lifecycle_first")
-      .meta()
       .property("value", &batch_lifecycle_first_type::value);
   batch.type_<batch_lifecycle_duplicate_type>("caors.test.registration.batch.lifecycle_duplicate")
-      .meta()
       .property("new_value", &batch_lifecycle_duplicate_type::new_value);
   batch.type_<batch_lifecycle_after_type>("caors.test.registration.batch.lifecycle_after");
 

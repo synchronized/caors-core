@@ -3,6 +3,7 @@
 
 #include "caors/config.h"
 #include "caors/meta/error.h"
+#include "caors/serialization/plan_set.h"
 #if CAORS_HAS_EXCEPTIONS
 #include "../../failing_resource.h"
 #endif
@@ -26,7 +27,7 @@ struct registration_validate_type {
   int value = 0;
 };
 
-struct registration_invalid_schema_type {
+struct duplicate_field_annotation_actor {
   int value = 0;
 };
 
@@ -47,11 +48,9 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
 
   const caors::error status =
       caors::registration::type_<registration_actor>("caors.test.registration.actor")
-          .meta()
-          .property("value", &registration_actor::value)
+          .property("value", &registration_actor::value, caors::serialization::field{})
           .method("set_value", &registration_actor::set_value)
-          .serialization()
-          .field("value")
+          .metadata(caors::serialization::record{})
           .commit();
 
   REQUIRE(status == caors::error{});
@@ -70,7 +69,6 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   CHECK(static_cast<bool>(meta_type.find_property("value")));
   CHECK(static_cast<bool>(meta_type.find_method("set_value")));
 
-  REQUIRE(caors::serialization::contains(meta_type));
   const auto* record = meta_type.metadata().find<caors::serialization::record>();
   REQUIRE(record);
   CHECK(record->policy == caors::serialization::record_policy::explicit_only);
@@ -87,10 +85,8 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
   };
 
   REQUIRE(caors::registration::type_<duplicate_actor>("caors.test.registration.duplicate")
-              .meta()
-              .property("first", &duplicate_actor::first)
-              .serialization()
-              .field("first")
+              .property("first", &duplicate_actor::first, caors::serialization::field{})
+              .metadata(caors::serialization::record{})
               .commit() == caors::error{});
 
   const caors::meta::type old_meta_type = caors::meta::find<duplicate_actor>();
@@ -100,10 +96,8 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
 
   const caors::error duplicate_status =
       caors::registration::type_<duplicate_actor>("caors.test.registration.duplicate")
-          .meta()
-          .property("second", &duplicate_actor::second)
-          .serialization()
-          .field("second")
+          .property("second", &duplicate_actor::second, caors::serialization::field{})
+          .metadata(caors::serialization::record{})
           .commit();
   REQUIRE(duplicate_status);
   CHECK(duplicate_status == caors::meta::registration_errc::duplicate_id);
@@ -126,10 +120,8 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
 TEST_CASE("registration - type builder validate does not publish type", "[registration]") {
   auto builder = caors::registration::type_<registration_validate_type>(
       "caors.test.registration.validate_type");
-  builder.meta()
-      .property("value", &registration_validate_type::value)
-      .serialization()
-      .field("value");
+  builder.property("value", &registration_validate_type::value, caors::serialization::field{})
+      .metadata(caors::serialization::record{});
 
   REQUIRE(builder.validate() == caors::error{});
   CHECK_FALSE(caors::meta::find<registration_validate_type>());
@@ -138,20 +130,18 @@ TEST_CASE("registration - type builder validate does not publish type", "[regist
   CHECK(caors::meta::find<registration_validate_type>().registered());
 }
 
-TEST_CASE("registration - type builder validate catches schema errors before publish",
+TEST_CASE("registration - type builder rejects repeated field annotations before publish",
           "[registration]") {
-  auto builder = caors::registration::type_<registration_invalid_schema_type>(
-      "caors.test.registration.invalid_schema");
-  builder.meta()
-      .property("value", &registration_invalid_schema_type::value)
-      .serialization()
-      .field("missing");
+  auto builder = caors::registration::type_<duplicate_field_annotation_actor>(
+      "caors.test.registration.duplicate_field_annotation");
+  builder
+      .property("value", &duplicate_field_annotation_actor::value, caors::serialization::field{},
+                caors::serialization::field{})
+      .metadata(caors::serialization::record{});
 
-  const caors::error status = builder.validate();
-  REQUIRE(status);
-  CHECK(status.code().category() == caors::serialization::error_category());
-  CHECK(status == caors::serialization::errc::not_found);
-  CHECK_FALSE(caors::meta::find<registration_invalid_schema_type>());
+  CHECK(builder.validate() == caors::meta::registration_errc::duplicate_component);
+  CHECK(builder.commit() == caors::meta::registration_errc::duplicate_component);
+  CHECK_FALSE(caors::meta::find<duplicate_field_annotation_actor>());
 }
 
 TEST_CASE("registration - type builder validate reports frozen registry", "[registration]") {
@@ -161,7 +151,7 @@ TEST_CASE("registration - type builder validate reports frozen registry", "[regi
 
   auto builder = caors::registration::type_<registration_frozen_validate_type>(
       context, "caors.test.registration.frozen_validate");
-  builder.meta().property("value", &registration_frozen_validate_type::value);
+  builder.property("value", &registration_frozen_validate_type::value);
 
   const caors::error status = builder.validate();
   REQUIRE(status);
@@ -182,10 +172,8 @@ TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成�
     auto make = [&] {
       auto builder = registration::type_<registration_validate_type>(context, name);
       builder.guid(id)
-          .meta()
-          .property("value", &registration_validate_type::value)
-          .serialization()
-          .field("value");
+          .property("value", &registration_validate_type::value, caors::serialization::field{})
+          .metadata(caors::serialization::record{});
       return builder;
     };
     auto builder = make();

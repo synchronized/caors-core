@@ -126,7 +126,6 @@ void ensure_benchmark_types_registered() {
 
   const caors::error registration_status =
       caors::registration::type_<benchmark_actor>("caors.benchmark.actor")
-          .meta()
           .property("id", &benchmark_actor::id)
           .property("health", &benchmark_actor::health)
           .property("active", &benchmark_actor::active)

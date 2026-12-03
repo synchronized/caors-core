@@ -269,7 +269,6 @@ TEST_CASE("meta registry detach 让旧 property method 和 accessor 失效") {
     caors::meta::context layer_context{layer->get_registry()};
     REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
                       layer_context, "caors.test.meta.overlay_reflected")
-                      .meta()
                       .property("value", &overlay_reflected_type::value)
                       .method("get_value", &overlay_reflected_type::get_value)
                       .commit());
@@ -303,7 +302,6 @@ TEST_CASE("meta registry detach 后旧 view 查询和调用边界稳定") {
 
   REQUIRE_FALSE(caors::registration::type_<overlay_detach_boundary_type>(
                     layer_context, "caors.test.meta.overlay_detach_boundary")
-                    .meta()
                     .property("value", &overlay_detach_boundary_type::value)
                     .method("get_value", &overlay_detach_boundary_type::get_value)
                     .commit());
@@ -439,7 +437,6 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
 
     REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
                       context, "caors.test.meta.memory_domain_baseline")
-                      .meta()
                       .property("value", &overlay_reflected_type::value)
                       .method("get_value", &overlay_reflected_type::get_value)
                       .commit());
@@ -493,7 +490,6 @@ TEST_CASE("meta registry layer 可使用独立资源并在卸载后完整释放"
   caors::meta::context layer_context{layer->get_registry()};
   REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
                     layer_context, "caors.test.meta.memory_domain_layer")
-                    .meta()
                     .property("value", &overlay_reflected_type::value)
                     .method("get_value", &overlay_reflected_type::get_value)
                     .metadata("domain", "layer")
@@ -615,7 +611,6 @@ TEST_CASE("meta registry layer 容器类型关系查询不进入调用 guard") {
 
   REQUIRE_FALSE(caors::registration::type_<overlay_container_relation_type>(
                     layer_context, "caors.test.meta.overlay_container_relation")
-                    .meta()
                     .property("values", &overlay_container_relation_type::values)
                     .property("names", &overlay_container_relation_type::names)
                     .commit());

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/plan_set.h"
 #include "support/benchmark_support.h"
 
 #include "caors/registration.h"
@@ -49,11 +50,9 @@ void benchmark_meta_lookup(std::size_t iterations) {
   caors::meta::context primary_context{primary_registry};
   if (caors::registration::type_<registry_lookup_primary_type>(primary_context,
                                                                "caors.benchmark.registry.primary")
-          .meta()
-          .property("value", &registry_lookup_primary_type::value)
+          .property("value", &registry_lookup_primary_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_primary_type::get_value)
-          .serialization()
-          .field("value")
+          .metadata(caors::serialization::record{})
           .commit()
           .failed()) {
     return;
@@ -67,11 +66,9 @@ void benchmark_meta_lookup(std::size_t iterations) {
   caors::meta::context frozen_context{frozen_registry};
   if (caors::registration::type_<registry_lookup_frozen_type>(frozen_context,
                                                               "caors.benchmark.registry.frozen")
-          .meta()
-          .property("value", &registry_lookup_frozen_type::value)
+          .property("value", &registry_lookup_frozen_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_frozen_type::get_value)
-          .serialization()
-          .field("value")
+          .metadata(caors::serialization::record{})
           .commit()
           .failed() ||
       frozen_registry.freeze().failed()) {
@@ -89,11 +86,9 @@ void benchmark_meta_lookup(std::size_t iterations) {
   caors::meta::context layer_context{layer->get_registry()};
   if (caors::registration::type_<registry_lookup_layer_type>(layer_context,
                                                              "caors.benchmark.registry.layer")
-          .meta()
-          .property("value", &registry_lookup_layer_type::value)
+          .property("value", &registry_lookup_layer_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_layer_type::get_value)
-          .serialization()
-          .field("value")
+          .metadata(caors::serialization::record{})
           .commit()
           .failed() ||
       layered_registry.publish_layer(*layer).failed()) {

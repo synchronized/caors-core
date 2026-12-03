@@ -10,9 +10,6 @@
 
 namespace caors::serialization::detail {
 
-// 兼容注册查询只需知道本代是否已登记过序列化字段。
-struct registered_fields {};
-
 [[nodiscard]] base::string_name serialized_field_name(const field_schema& field) noexcept;
 [[nodiscard]] value_result parse_json_value(std::string_view text, json_options options,
                                             memory::memory_resource* scratch_resource = nullptr);

@@ -7,14 +7,14 @@
 
 ## 公共 API
 
-`caors::registration::type_<T>(name)` 将类型名、反射属性、方法和序列化 schema 收集到同一条注册链路。
-对象类型也使用这个入口。若宿主需要按运行期类型创建实例，在注册链上显式调用 `.meta().factory()`。
+`caors::registration::type_<T>(name)` 将类型名、反射属性、方法和类型化元数据收集到同一条注册链路。
+对象类型也使用这个入口。若宿主需要按运行期类型创建实例，在注册链上显式调用 `.factory()`。
 
 当前公共注册入口如下：
 
 | 入口 | 用途 |
 | --- | --- |
-| `registration::type_<T>(name)` | 使用指定名称注册普通 C++ 类型，并收集 meta、serialization 和显式 capability 数据。 |
+| `registration::type_<T>(name)` | 使用指定名称注册普通 C++ 类型，并收集反射信息、类型化元数据和显式能力。 |
 | `registration::type_<T>()` | 使用 `traits::type_identity<T>::name()` 提供的名称进行普通注册。 |
 | `registration::type_<T>(context, name)` | 将类型注册到指定上下文；使用 `.parent<Base>()` 声明可查询的继承关系。 |
 | `registration::enum_<T>(name)` | 注册枚举类型和枚举项。 |
@@ -30,11 +30,9 @@ type/enum builder 提供 `validate()` 预检入口。它会执行结构校验、
 ```cpp
 void register_actor() {
   caors::registration::type_<actor>("game.actor")
-      .meta()
-      .property("id", &actor::id)
+      .property("id", &actor::id, caors::serialization::field{})
       .method("rename", &actor::rename)
-      .serialization()
-      .field("id")
+      .metadata(caors::serialization::record{})
       .commit();
 }
 ```
@@ -64,10 +62,8 @@ caors::error register_game_types(caors::meta::context& ctx) {
   caors::registration::batch_builder batch = caors::registration::batch(ctx);
 
   batch.type_<actor>("game.actor")
-      .meta()
-      .property("id", &actor::id)
-      .serialization()
-      .field("id");
+      .property("id", &actor::id, caors::serialization::field{})
+      .metadata(caors::serialization::record{});
 
   batch.enum_<actor_state>("game.actor_state")
       (caors::registration::value("idle", actor_state::idle),
@@ -84,8 +80,7 @@ caors::error register_game_types(caors::meta::context& ctx) {
 `type_record` 不会再通过 `registration::type_<T>(name)` 或 `registration::enum_<T>(name)` 修改；重复提交
 同一个类型会返回 `meta::registration_errc::duplicate_id`，并保留已有注册数据。
 
-注册到局部上下文的完整示例见[按名称创建对象](../../examples/object/basic_object.cpp)。仅需字段读写的类型可直接配置属性并通过 `.serialization()` 写入 schema，同一次 `commit()` 发布完整 `type_record`。显式序列化字段会在提交阶段绑定到
-已注册属性，未显式填写字段时会按当前属性列表生成默认 schema。`meta::init_registry()` 仍负责执行
+局部上下文的注册与查询见[上下文测试](../../tests/meta/registry/context_test.cpp)。持久化类型通过 `metadata(serialization::record{})` 授权显式字段，并把 `serialization::field` 附在对应的属性声明上。需要包含全部本地实例属性时，显式指定 `record_policy::all`。`meta::init_registry()` 仍负责执行
 延迟注册函数并校验注册表。
 
 枚举注册统一使用 `registration::enum_<T>(name)`。枚举项、枚举项 metadata、类型 GUID、类型 metadata
@@ -157,7 +152,7 @@ GUID、对象工厂、meta 根类型、多态身份或按名称查询的业务�
 
 nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。目标类型必须先通过
 `registration::type_<Nested>(name)` 或 `registration::enum_<Nested>(name)` 独立注册；owner 再通过
-`.meta().nested<Nested>("short_name")` 或 `.meta().nested("short_name", nested_type)` 记录关系。
+`.nested<Nested>("short_name")` 或 `.nested("short_name", nested_type)` 记录关系。
 注册后可以通过 `meta::type::find_nested()`、`nested_at()` 和 `nested_name_at()` 查询。
 
 公共 API、registry 和 capability 的边界如下：
@@ -167,7 +162,7 @@ nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。�
 - registry 只保存显式注册后的稳定元数据和模块数据，例如名称、GUID、父类型、nested 关系、factory、
   字段、方法和序列化 Schema 元数据。
 - static capability 用于类型固有能力，例如对象指针和对象句柄的访问函数。序列化 Codec 通过注册代显式登记。
-- dynamic capability 用于用户或插件扩展能力，通过 `registration::type_<T>("name").meta().capability(ops).commit()`
+- dynamic capability 用于用户或插件扩展能力，通过 `registration::type_<T>("name").capability(ops).commit()`
   挂到注册类型数据；
   它不是业务类型注册，也不替代稳定 name/GUID/父类型等 meta 注册数据。
 - 公开业务注册不应直接调用 `meta::registry::register_type()`、`meta::detail::register_capability*()`、

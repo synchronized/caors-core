@@ -6,7 +6,6 @@
 #include "detail/registry_state.h"
 
 #include "caors/meta/detail/pending_type_record.h"
-#include "caors/meta/detail/type_access.h"
 #include "caors/meta/registry.h"
 
 #include <mutex>
@@ -380,11 +379,6 @@ error registry::validate_type(const detail::pending_type_record& pending,
 }
 
 error registry::commit_type(detail::pending_type_record pending, const std::type_info& cpp_type) {
-  return commit_type(std::move(pending), cpp_type, nullptr);
-}
-
-error registry::commit_type(detail::pending_type_record pending, const std::type_info& cpp_type,
-                            const std::function<error(const type&, metadata_set&)>& prepare) {
   error status = pending.validate();
   if (status) {
     return status;
@@ -403,22 +397,9 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
                 : registration_errc::missing_type};
   }
 
-  if (prepare) {
-    std::lock_guard lock(state_->mutex);
-    status = validate_pending_type_locked(*state_, candidate, cpp_type, dependencies_valid);
-    if (status)
-      return status;
-  }
   auto record =
       memory::make_unique<detail::type_record>(state_->resource, std::move(pending).release());
   record->rebind_resource(state_->resource);
-  // 字段缓存借用最终记录地址。准备期间可能查询父类型，故在发布锁外完成。
-  if (prepare) {
-    status = prepare(detail::type_access::make(this, record.get(), primary_layer_),
-                     record->annotations());
-    if (status)
-      return status;
-  }
   std::lock_guard lock(state_->mutex);
   status = validate_pending_type_locked(*state_, *record, cpp_type, dependencies_valid);
   if (status)

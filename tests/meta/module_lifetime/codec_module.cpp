@@ -3,6 +3,7 @@
 
 #include "caors/registration.h"
 #include "caors/serialization/cap/codec.h"
+#include "caors/serialization/plan_set.h"
 #include "fixture.h"
 
 namespace {
@@ -22,10 +23,8 @@ struct logical_codec {
 extern "C" bool register_fixture_types(caors::meta::registry& draft, module_observation&) {
   caors::meta::context context{draft};
   return !caors::registration::type_<second_plugin_type>(context, "caors.test.plugin.second")
-              .meta()
-              .property("value", &second_plugin_type::value)
+              .property("value", &second_plugin_type::value, caors::serialization::field{})
               .capability(caors::serialization::cap::codec::of<second_plugin_type, logical_codec>())
-              .serialization()
-              .field("value")
+              .metadata(caors::serialization::record{})
               .commit();
 }

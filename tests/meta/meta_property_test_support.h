@@ -341,7 +341,6 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
 [[nodiscard]] inline caors::meta::type require_property_traits_owner_meta() {
   const caors::error status =
       caors::registration::type_<field_traits_owner>("caors.test.meta.field_traits_owner")
-          .meta()
           .property("value", &field_traits_owner::value)
           .property("color", &field_traits_owner::color)
           .property("raw", &field_traits_owner::raw)

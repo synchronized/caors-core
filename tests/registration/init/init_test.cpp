@@ -40,7 +40,6 @@ TEST_CASE("registration - meta registry init runs registrations without becoming
   CHECK(caors::meta::find<macro_actor>().registered());
 
   REQUIRE(caors::registration::type_<late_actor>("caors.test.init.late")
-              .meta()
               .metadata("enabled", true)
               .commit() == caors::error{});
   const caors::meta::type late_type = caors::meta::find<late_actor>();

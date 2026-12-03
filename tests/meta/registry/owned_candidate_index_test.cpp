@@ -70,7 +70,6 @@ TEST_CASE("候选索引分配失败后可重试发布，卸载只移除本层候
          *static_cast<left_owner*>(target) = core::make_owned_as<left, both>();
        }});
   REQUIRE_FALSE(registration::type_<both>(draft, "test.index.both")
-                    .meta()
                     .capability(std::move(declarations))
                     .commit());
   meta::context context{registry};

@@ -158,7 +158,6 @@ TEST_CASE("meta type - registration records nested type relationships", "[meta]"
   REQUIRE(kind);
 
   REQUIRE(caors::registration::type_<nested_owner_type>("caors.test.type.nested_owner")
-              .meta()
               .nested<nested_inner_type>("inner")
               .nested("kind", kind)
               .commit() == caors::error{});
@@ -185,21 +184,18 @@ TEST_CASE("meta type - registration rejects invalid nested type relationships", 
 
   CHECK(caors::registration::type_<nested_duplicate_name_owner_type>(
             "caors.test.type.nested_owner_duplicate")
-            .meta()
             .nested<nested_duplicate_name_type>("same")
             .nested<nested_duplicate_id_type>("same")
             .commit() == caors::error{caors::meta::registration_errc::duplicate_name});
 
   CHECK(caors::registration::type_<nested_duplicate_id_owner_type>(
             "caors.test.type.nested_owner_duplicate_id")
-            .meta()
             .nested<nested_duplicate_name_type>("first")
             .nested<nested_duplicate_name_type>("second")
             .commit() == caors::error{caors::meta::registration_errc::duplicate_id});
 
   CHECK(
       caors::registration::type_<nested_missing_owner_type>("caors.test.type.nested_owner_missing")
-          .meta()
           .nested<nested_missing_type>("missing")
           .commit() == caors::error{caors::meta::registration_errc::missing_type});
   CHECK_FALSE(caors::meta::find<nested_missing_owner_type>());

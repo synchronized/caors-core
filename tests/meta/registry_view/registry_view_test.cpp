@@ -11,7 +11,6 @@ using namespace test_meta;
 TEST_CASE("meta - registration builder commits explicit meta type", "[meta]") {
   const caors::error status =
       caors::registration::type_<explicit_meta_actor>("caors.test.meta.explicit_meta_actor")
-          .meta()
           .property("id", &explicit_meta_actor::id)
           .commit();
   REQUIRE(status == caors::error{});
@@ -27,7 +26,6 @@ TEST_CASE("meta - registration builder commits explicit meta type", "[meta]") {
 
 TEST_CASE("meta - registration builder requires a name", "[meta]") {
   const caors::error status = caors::registration::type_<invalid_field_owner>("")
-                                  .meta()
                                   .property("id", &invalid_field_owner::id)
                                   .commit();
 
@@ -69,7 +67,6 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
   };
 
   REQUIRE(registration_ok(caors::registration::type_<parent_actor>("caors.test.meta.parent_actor")
-                              .meta()
                               .property("id", &parent_actor::id)
                               .method("base_score", &parent_actor::base_score)
                               .commit()));
@@ -78,7 +75,6 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
 
   REQUIRE(registration_ok(caors::registration::type_<child_player>("caors.test.meta.child_player")
                               .parent<parent_actor>()
-                              .meta()
                               .property("level", &child_player::level)
                               .method("child_score", &child_player::child_score)
                               .commit()));
@@ -94,13 +90,11 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   };
 
   REQUIRE(registration_ok(caors::registration::type_<parent_actor>("caors.test.meta.parent_actor")
-                              .meta()
                               .property("id", &parent_actor::id)
                               .method("base_score", &parent_actor::base_score)
                               .commit()));
   REQUIRE(registration_ok(caors::registration::type_<child_player>("caors.test.meta.child_player")
                               .parent<parent_actor>()
-                              .meta()
                               .property("level", &child_player::level)
                               .method("child_score", &child_player::child_score)
                               .commit()));
@@ -148,11 +142,9 @@ using namespace test_meta;
 
 TEST_CASE("meta - registry reports duplicate field", "[meta]") {
   REQUIRE(caors::registration::type_<duplicate_actor>("caors.test.meta.duplicate_actor")
-              .meta()
               .property("id", &duplicate_actor::id)
               .commit() == caors::error{});
   CHECK(caors::registration::type_<duplicate_actor>("caors.test.meta.duplicate_actor")
-            .meta()
             .property("id", &duplicate_actor::id)
             .commit() == caors::meta::registration_errc::duplicate_id);
 }
@@ -219,7 +211,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - registry validates duplicate fields", "[meta]") {
   CHECK(caors::registration::type_<duplicate_field_owner>("caors.test.meta.duplicate_field")
-            .meta()
             .property("id", &duplicate_field_owner::id)
             .property("id", &duplicate_field_owner::health)
             .commit() == caors::meta::registration_errc::duplicate_field);

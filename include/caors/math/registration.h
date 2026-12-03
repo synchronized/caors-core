@@ -81,7 +81,6 @@ template <typename T = float>
   }
 
   return registration::type_<vec2_t<T>>(name)
-      .meta()
       .property("x", &vec2_t<T>::x)
       .property("y", &vec2_t<T>::y)
       .commit();
@@ -95,7 +94,6 @@ template <typename T = float>
   }
 
   return registration::type_<vec3_t<T>>(name)
-      .meta()
       .property("x", &vec3_t<T>::x)
       .property("y", &vec3_t<T>::y)
       .property("z", &vec3_t<T>::z)
@@ -110,7 +108,6 @@ template <typename T = float>
   }
 
   return registration::type_<vec4_t<T>>(name)
-      .meta()
       .property("x", &vec4_t<T>::x)
       .property("y", &vec4_t<T>::y)
       .property("z", &vec4_t<T>::z)
@@ -126,7 +123,6 @@ template <typename T = float>
   }
 
   return registration::type_<quat_t<T>>(name)
-      .meta()
       .property("x", &quat_t<T>::x)
       .property("y", &quat_t<T>::y)
       .property("z", &quat_t<T>::z)
@@ -162,7 +158,6 @@ template <typename T = float>
   }
 
   return registration::type_<rect_t<T>>(name)
-      .meta()
       .property("position", &rect_t<T>::position)
       .property("size", &rect_t<T>::size)
       .commit();
@@ -176,7 +171,6 @@ template <typename T = float>
   }
 
   return registration::type_<aabb_t<T>>(name)
-      .meta()
       .property("min", &aabb_t<T>::min)
       .property("max", &aabb_t<T>::max)
       .commit();
@@ -190,7 +184,6 @@ template <typename T = float>
   }
 
   return registration::type_<ray_t<T>>(name)
-      .meta()
       .property("origin", &ray_t<T>::origin)
       .property("direction", &ray_t<T>::direction)
       .commit();
@@ -204,7 +197,6 @@ template <typename T = float>
   }
 
   return registration::type_<sphere_t<T>>(name)
-      .meta()
       .property("center", &sphere_t<T>::center)
       .property("radius", &sphere_t<T>::radius)
       .commit();
@@ -218,7 +210,6 @@ template <typename T = float>
   }
 
   return registration::type_<plane_t<T>>(name)
-      .meta()
       .property("normal", &plane_t<T>::normal)
       .property("distance", &plane_t<T>::distance)
       .commit();
@@ -232,7 +223,6 @@ template <typename T = float>
   }
 
   return registration::type_<frustum_t<T>>(name)
-      .meta()
       .property("left", &frustum_t<T>::left)
       .property("right", &frustum_t<T>::right)
       .property("bottom", &frustum_t<T>::bottom)

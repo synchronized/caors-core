@@ -287,7 +287,6 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。写出对象从 `writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
 - `caors/serialization/plan_set.h` 提供记录与字段元数据及冻结计划。
 - `caors/serialization/types.h` 提供共用的执行选项、计划错误和逻辑值解析结果类型。
-- `caors/serialization/schema_query.h`：序列化 schema 查询入口。
 - `caors/serialization/writer.h` 提供事件接口 `writer` 和收集单个不可变值的 `value_writer`。普通 JSON 写出后端见 `caors/serialization/json_writer.h`。
 - `caors/serialization/reader.h` 提供 `reader`、借用的 `reader_node`、从不可变值读取的 `value_reader`，以及多态封装读取函数。
 - `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
@@ -340,7 +339,7 @@ auto property = type.find_property("health");
 auto field = property.metadata().find<caors::serialization::field>();
 ```
 
-旧注册入口 `.serialization().field("health", "hp")` 在提交时校验属性，并记录兼容查询所需的登记标记。字段的公开选项仍可通过属性元数据取得。
+注册时用 `serialization::field{.name = "hp"}` 标注对应属性。记录策略保存在类型上，字段选项保存在属性上。
 
 ### 兼容字段后端的选项
 
@@ -480,18 +479,14 @@ if (root) {
 
 ### 高级用法：序列化 schema 注册
 
-序列化字段描述作为类型化元数据挂在对应 `meta::type` 上。业务类型通过统一 registration builder
-挂载序列化 schema：
+业务类型在注册时给类型标注记录策略，给参与持久化的属性标注字段策略。
 
 ```cpp
 caors::error status =
     caors::registration::type_<actor>("game.actor")
-        .meta()
-        .property("id", &actor::id)
-        .property("health", &actor::health)
-        .serialization()
-        .field("id")
-        .field("health")
+        .property("id", &actor::id, caors::serialization::field{})
+        .property("health", &actor::health, caors::serialization::field{})
+        .metadata(caors::serialization::record{})
         .commit();
 
 if (status) {
@@ -503,8 +498,7 @@ const auto* policy = type.metadata().find<caors::serialization::record>();
 ```
 
 记录策略和字段元数据指针借用所属注册代。重复注册同一个
-类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式 `.field()` 必须能在提交时解析到
-对应属性；兼容注册可通过 `serialization::contains(type)` 查询。序列化字段元数据推荐在启动期或
+类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式字段注解随属性一同登记，查询使用 `property.metadata().find<serialization::field>()`。序列化字段元数据推荐在启动期或
 模块加载期完成；`meta::init_registry()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
 进入只读运行期后可以调用 `meta::freeze_registry()` 冻结 primary 写入层，之后新的 schema 注册会返回
 `meta::registration_errc::frozen`；插件 schema 应通过 registry layer 发布。

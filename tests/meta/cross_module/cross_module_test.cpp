@@ -54,7 +54,6 @@ using namespace caors::tests::cross_module;
 TEST_CASE("meta - field handles remain valid after later registrations", "[meta]") {
   REQUIRE(meta_property_result_ok(
       caors::registration::type_<cross_module_actor>("caors.test.meta.cross_module_actor")
-          .meta()
           .property("id", &cross_module_actor::id)
           .property("health", &cross_module_actor::health)
           .commit()));
@@ -68,7 +67,6 @@ TEST_CASE("meta - field handles remain valid after later registrations", "[meta]
 
   REQUIRE(meta_property_result_ok(caors::registration::type_<cross_module_late_registered>(
                                       "caors.test.meta.cross_module_late_registered")
-                                      .meta()
                                       .property("value", &cross_module_late_registered::value)
                                       .commit()));
 

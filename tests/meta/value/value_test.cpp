@@ -94,7 +94,6 @@ TEST_CASE("meta value - can wrap any_ref and any fallback values", "[meta]") {
 TEST_CASE("meta value - integrates with property and method runtime APIs", "[meta]") {
   REQUIRE(type_result_ok(
       caors::registration::type_<runtime_value_actor>("caors.test.meta.runtime_value_actor")
-          .meta()
           .property("hp", &runtime_value_actor::hp)
           .property("speed", &runtime_value_actor::speed)
           .property("label", &runtime_value_actor::label)

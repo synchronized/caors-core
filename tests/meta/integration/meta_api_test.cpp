@@ -63,7 +63,6 @@ enum class meta_api_state {
 TEST_CASE("meta api - class builder registers properties and methods", "[meta][api]") {
   const caors::error status =
       caors::registration::type_<meta_api_actor>("caors.test.meta.api.actor")
-          .meta()
           .property("health", &meta_api_actor::health)
           .method("add_health", &meta_api_actor::add_health)
           .commit();
@@ -104,7 +103,6 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
 TEST_CASE("meta api - cached property and method handles support hot loops", "[meta][api]") {
   const caors::error status =
       caors::registration::type_<meta_api_cached_owner>("caors.test.meta.api.cached_owner")
-          .meta()
           .property("health", &meta_api_cached_owner::health)
           .method("add_health", &meta_api_cached_owner::add_health)
           .commit();
@@ -148,7 +146,6 @@ TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
 
 TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta][api]") {
   const caors::error status = caors::registration::type_<meta_api_instance_owner>(meta_api_instance_owner::registered_name)
-                                  .meta()
                                   .property("health", &meta_api_instance_owner::health)
                                   .method("add_health", &meta_api_instance_owner::add_health)
                                   .method("read_health", &meta_api_instance_owner::read_health)
@@ -207,7 +204,6 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
 TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   const caors::error status =
       caors::registration::type_<meta_api_const_owner>("caors.test.meta.api.const_owner")
-          .meta()
           .property("health", &meta_api_const_owner::health)
           .method("add_health", &meta_api_const_owner::add_health)
           .method("read_health", &meta_api_const_owner::read_health)

@@ -344,7 +344,7 @@ public:
 
 ## 创建和销毁
 
-需要按注册名创建实例时，在具体类型的注册链上调用 `.meta().factory()`。类型视图的 `create(resource)` 返回拥有实例的 `meta::any`。先检查拥有值，再用 `registry.upcast()` 获取已登记基类的借用指针。拥有值析构时释放实例，调用方须让指定的内存资源存活至释放完成。完整示例见[按名称创建对象](../../examples/object/basic_object.cpp)。
+需要按注册名创建实例时，在具体类型的注册链上调用 `.factory()`。类型视图的 `create(resource)` 返回拥有实例的 `meta::any`。先检查拥有值，再用 `registry.upcast()` 获取已登记基类的借用指针。拥有值析构时释放实例，调用方须让指定的内存资源存活至释放完成。工厂注册和实例创建见[工厂测试](../../tests/meta/factory/factory_test.cpp)。
 
 ## 当前已实现能力
 

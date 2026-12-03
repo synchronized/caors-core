@@ -5,6 +5,7 @@
 #include "caors/registration.h"
 #include "caors/serialization/cap/codec.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/plan_set.h"
 #include "fixture.h"
 
 #include <atomic>
@@ -83,7 +84,6 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
   observed = &observation;
   caors::meta::context context{draft};
   if (caors::registration::type_<plugin_object>(context, plugin_object::object_type_name)
-          .meta()
           .factory()
           .commit() ||
       caors::registration::enum_<plugin_enum>(context, "caors.test.plugin.enum")
@@ -95,9 +95,8 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
   }
   auto reflected =
       caors::registration::type_<plugin_reflected_type>(context, "caors.test.plugin.reflected");
-  return !reflected.meta()
-              .metadata("category", "fixture")
-              .property("value", &plugin_reflected_type::value)
+  return !reflected.metadata("category", "fixture")
+              .property("value", &plugin_reflected_type::value, caors::serialization::field{})
               .property("values", &plugin_reflected_type::values)
               .property("tags", &plugin_reflected_type::tags)
               .property("lookup", &plugin_reflected_type::lookup)
@@ -114,7 +113,6 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
               .capability<module_proxy_capability>()
               .factory()
               .constructor<int>()
-              .serialization()
-              .field("value")
+              .metadata(caors::serialization::record{})
               .commit();
 }

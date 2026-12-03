@@ -22,7 +22,6 @@ TEST_CASE("meta - method wrapper stores wide member pointer payloads", "[meta]")
 
 TEST_CASE("meta - class builder rejects duplicate method signatures", "[meta]") {
   CHECK(caors::registration::type_<duplicate_method_actor>("caors.test.meta.duplicate_method_actor")
-            .meta()
             .method("update", &duplicate_method_actor::first)
             .method("update", &duplicate_method_actor::second)
             .commit() == caors::meta::registration_errc::duplicate_method);
@@ -62,7 +61,6 @@ TEST_CASE("meta - method view describes member function signatures", "[meta]") {
 TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   const caors::error result =
       caors::registration::type_<overloaded_method_actor>("caors.test.meta.overloaded_method_actor")
-          .meta()
           .method("update", static_cast<void (overloaded_method_actor::*)(int)>(
                                 &overloaded_method_actor::update))
           .method("update", static_cast<void (overloaded_method_actor::*)(float)>(
@@ -112,7 +110,6 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
   const caors::error result =
       caors::registration::type_<const_context_overload_actor>(
           "caors.test.meta.const_context_overload_actor")
-          .meta()
           .method("read", static_cast<int (const_context_overload_actor::*)()>(
                               &const_context_overload_actor::read))
           .method("read", static_cast<int (const_context_overload_actor::*)() const>(
@@ -177,7 +174,6 @@ TEST_CASE("meta - method view invokes mutable and const member functions", "[met
 TEST_CASE("meta - method view invokes rvalue reference parameters through arguments", "[meta]") {
   const caors::error result =
       caors::registration::type_<rvalue_method_actor>("caors.test.meta.rvalue_method_actor")
-          .meta()
           .method("take", &rvalue_method_actor::take)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_method));
@@ -204,7 +200,6 @@ TEST_CASE("meta - method view invokes rvalue reference parameters through argume
 TEST_CASE("meta - method invoke result preserves void value and reference returns", "[meta]") {
   const caors::error result =
       caors::registration::type_<invoke_result_actor>("caors.test.meta.invoke_result_actor")
-          .meta()
           .method("set", &invoke_result_actor::set)
           .method("score", &invoke_result_actor::score)
           .method("ref", &invoke_result_actor::ref)
@@ -254,7 +249,6 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
 TEST_CASE("meta - method default arguments require explicit match option", "[meta]") {
   const caors::error result =
       caors::registration::type_<default_argument_actor>("caors.test.meta.default_argument_actor")
-          .meta()
           .method("add", &default_argument_actor::add,
                   caors::meta::registration::default_argument(8))
           .commit();
@@ -299,7 +293,6 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
 TEST_CASE("meta - method default arguments reject mismatched values", "[meta]") {
   const caors::error result = caors::registration::type_<default_argument_mismatch_actor>(
                                   "caors.test.meta.default_argument_mismatch_actor")
-                                  .meta()
                                   .method("add", &default_argument_mismatch_actor::add,
                                           caors::meta::registration::default_argument(1.0F))
                                   .commit();
@@ -310,7 +303,6 @@ TEST_CASE("meta - method default arguments reject mismatched values", "[meta]") 
 TEST_CASE("meta - method named arguments require explicit match option", "[meta]") {
   const caors::error result =
       caors::registration::type_<named_argument_actor>("caors.test.meta.named_argument_actor")
-          .meta()
           .method("add", &named_argument_actor::add,
                   caors::meta::registration::parameter_name("left"),
                   caors::meta::registration::parameter_name("right"))
@@ -349,7 +341,6 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
 TEST_CASE("meta - method named arguments can use registered defaults", "[meta]") {
   const caors::error result = caors::registration::type_<named_default_argument_actor>(
                                   "caors.test.meta.named_default_argument_actor")
-                                  .meta()
                                   .method("add", &named_default_argument_actor::add,
                                           caors::meta::registration::parameter_name("left"),
                                           caors::meta::registration::parameter_name("right"),
@@ -388,7 +379,6 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
 TEST_CASE("meta - method named defaults and string conversion compose explicitly", "[meta]") {
   const caors::error result = caors::registration::type_<named_default_conversion_actor>(
                                   "caors.test.meta.named_default_conversion_actor")
-                                  .meta()
                                   .method("add", &named_default_conversion_actor::add,
                                           caors::meta::registration::parameter_name("left"),
                                           caors::meta::registration::parameter_name("right"),
@@ -433,7 +423,6 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
   const caors::error result =
       caors::registration::type_<default_argument_overload_actor>(
           "caors.test.meta.default_argument_overload_actor")
-          .meta()
           .method("choose", static_cast<int (default_argument_overload_actor::*)(int)>(
                                 &default_argument_overload_actor::choose))
           .method("choose",
@@ -463,7 +452,6 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
 TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]") {
   const caors::error result =
       caors::registration::type_<move_only_return_actor>("caors.test.meta.move_only_return_actor")
-          .meta()
           .method("make", &move_only_return_actor::make)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
@@ -487,7 +475,6 @@ TEST_CASE("meta - method invoke result owns move-only by-value returns", "[meta]
 TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", "[meta]") {
   const caors::error result =
       caors::registration::type_<immovable_return_actor>("caors.test.meta.immovable_return_actor")
-          .meta()
           .method("make", &immovable_return_actor::make)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
@@ -517,7 +504,6 @@ TEST_CASE("meta - method invoke result diagnoses unsupported by-value returns", 
 TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[meta]") {
   const caors::error result = caors::registration::type_<numeric_conversion_actor>(
                                   "caors.test.meta.numeric_conversion_actor")
-                                  .meta()
                                   .method("take_i64", &numeric_conversion_actor::take_i64)
                                   .method("take_double", &numeric_conversion_actor::take_double)
                                   .commit();
@@ -560,7 +546,6 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
 TEST_CASE("meta - method numeric safe conversion rejects narrowing", "[meta]") {
   const caors::error result =
       caors::registration::type_<numeric_narrowing_actor>("caors.test.meta.numeric_narrowing_actor")
-          .meta()
           .method("take_i64", &numeric_narrowing_actor::take_i64)
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
@@ -581,7 +566,6 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
   const caors::error result =
       caors::registration::type_<numeric_conversion_overload_actor>(
           "caors.test.meta.numeric_conversion_overload_actor")
-          .meta()
           .method("select", static_cast<int (numeric_conversion_overload_actor::*)(int)>(
                                 &numeric_conversion_overload_actor::select))
           .method("select", static_cast<int (numeric_conversion_overload_actor::*)(long long)>(
@@ -613,7 +597,6 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
   const caors::error result =
       caors::registration::type_<numeric_conversion_ambiguous_actor>(
           "caors.test.meta.numeric_conversion_ambiguous_actor")
-          .meta()
           .method("select", static_cast<int (numeric_conversion_ambiguous_actor::*)(long long)>(
                                 &numeric_conversion_ambiguous_actor::select))
           .method("select", static_cast<int (numeric_conversion_ambiguous_actor::*)(double)>(
@@ -647,7 +630,6 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   const caors::error result =
       caors::registration::type_<string_parse_conversion_actor>(
           "caors.test.meta.string_parse_conversion_actor")
-          .meta()
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
@@ -702,7 +684,6 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
   const caors::error result =
       caors::registration::type_<string_parse_conversion_actor>(
           "caors.test.meta.string_parse_conversion_actor")
-          .meta()
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
@@ -736,7 +717,6 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
   const caors::error result =
       caors::registration::type_<string_parse_conversion_actor>(
           "caors.test.meta.string_parse_conversion_actor")
-          .meta()
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
@@ -766,7 +746,6 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
   const caors::error result =
       caors::registration::type_<string_parse_ambiguous_actor>(
           "caors.test.meta.string_parse_ambiguous_actor")
-          .meta()
           .method("select", static_cast<int (string_parse_ambiguous_actor::*)(int)>(
                                 &string_parse_ambiguous_actor::select))
           .method("select", static_cast<int (string_parse_ambiguous_actor::*)(bool)>(
@@ -800,7 +779,6 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   const caors::error result =
       caors::registration::type_<string_parse_conversion_actor>(
           "caors.test.meta.string_parse_conversion_actor")
-          .meta()
           .method("take_int", &string_parse_conversion_actor::take_int)
           .method("take_bool", &string_parse_conversion_actor::take_bool)
           .method("take_double", &string_parse_conversion_actor::take_double)
@@ -839,7 +817,6 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   const caors::error actor_result =
       caors::registration::type_<string_parse_extended_actor>(
           "caors.test.meta.string_parse_extended_actor")
-          .meta()
           .method("take_label", &string_parse_extended_actor::take_label)
           .method("take_guid", &string_parse_extended_actor::take_guid)
           .method("take_type_guid", &string_parse_extended_actor::take_type_guid)
@@ -894,7 +871,6 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
 TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   const caors::error source_result =
       caors::registration::type_<custom_argument_value>("caors.test.meta.custom_argument_value")
-          .meta()
           .capability(custom_argument_value_conversion)
           .commit();
   REQUIRE((source_result == caors::error{} ||
@@ -902,7 +878,6 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
 
   const caors::error actor_result = caors::registration::type_<custom_argument_conversion_actor>(
                                         "caors.test.meta.custom_argument_conversion_actor")
-                                        .meta()
                                         .method("take", &custom_argument_conversion_actor::take)
                                         .commit();
   REQUIRE((actor_result == caors::error{} ||

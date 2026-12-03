@@ -22,7 +22,8 @@
 
 - 移除 `serialization::context` 的旧构造回调、递归深度状态以及仅供旧写出端使用的调试类型名选项。原生记录的工厂改用 `factory_binding`，执行深度改用 `execution_options::max_depth`。使用兼容上下文的宿主和插件须一起重新编译。[序列化参考](docs/reference/serialization.md#api-速查)
 
-- 退役旧原生字段递归读写和 `serialization::positional_codec()`。兼容注册仍校验字段，`serialization::contains` 和 `size` 继续报告登记状态。pair 和 tuple 通过冻结 Plan 显式登记具名记录、表达类型或业务 Codec。使用旧入口的调用方须更新注册并重新编译。[元组的持久化](docs/reference/serialization.md#元组的持久化)
+- 移除注册构建器的 `.meta()`、`.serialization()` 分段和 `schema_query.h`。属性与方法直接登记，记录策略和字段选项分别通过类型、属性的 `metadata().find<T>()` 查询。使用旧入口的调用方须迁移并重新编译。[类型注册](docs/guides/type-registration.md)
+- 退役旧原生字段递归读写和 `serialization::positional_codec()`。pair 和 tuple 通过冻结 Plan 显式登记具名记录、表达类型或业务 Codec。使用旧入口的调用方须更新注册并重新编译。[元组的持久化](docs/reference/serialization.md#元组的持久化)
 
 - 类型化序列化 Codec 可通过 `construct(input, result_resource)` 把结果内存资源传给业务工厂，原有单参数构造签名继续可用。[自定义 Codec](docs/reference/serialization.md#plan-中的自定义-codec)
 
@@ -42,7 +43,7 @@
 
 - 自定义序列化后端需更新对象入口并与宿主一起重编译。Writer 覆写 `begin_object()`，Reader 覆写 `begin_object(std::size_t field_count_hint)`；字段名等信息继续由 `begin_field` 提供。[后端接口](docs/reference/serialization.md)
 
-- 退役 `find_metadata` 和 `serialization::schema_capability`。命名元数据改用 `metadata().find(key)`；按 C++ 类型查询继续使用 `metadata().find<T>()`。手工按旧能力键登记字段描述的模块须改用类型构建器的 `.serialization()` 段并重新编译。可分离模块通过 `serialization::contains(type)` 查询当前兼容登记状态。[Meta 查询](docs/reference/meta.md) · [Schema 注册](docs/reference/serialization.md#高级用法序列化-schema-注册)
+- 退役 `find_metadata` 和 `serialization::schema_capability`。命名元数据改用 `metadata().find(key)`；按 C++ 类型查询继续使用 `metadata().find<T>()`。类型和字段策略使用类型化元数据查询。[Meta 查询](docs/reference/meta.md) · [Schema 注册](docs/reference/serialization.md#高级用法序列化-schema-注册)
 
 - 冻结计划的 JSON 和 MessagePack 读写现在可直接接收原生对象。已有同代反射借用的调用方式仍然有效。[用冻结计划读写配置](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 

@@ -15,7 +15,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - associative property view exposes key and value metadata", "[meta]") {
   REQUIRE(caors::registration::type_<hash_map_holder>("caors.test.meta.hash_map_holder")
-              .meta()
               .property("values", &hash_map_holder::values)
               .commit()
               .succeeded());
@@ -43,7 +42,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - associative property view supports dynamic operations", "[meta]") {
   REQUIRE(caors::registration::type_<hash_map_ops_holder>("caors.test.meta.hash_map_ops_holder")
-              .meta()
               .property("values", &hash_map_ops_holder::values)
               .commit()
               .succeeded());
@@ -98,7 +96,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
   REQUIRE(caors::registration::type_<hash_set_holder>("caors.test.meta.hash_set_holder")
-              .meta()
               .property("values", &hash_set_holder::values)
               .commit()
               .succeeded());

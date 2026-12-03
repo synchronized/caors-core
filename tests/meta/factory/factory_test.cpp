@@ -10,7 +10,7 @@ using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - default factory rejects non-default-constructible types", "[meta]") {
   auto builder = caors::registration::type_<missing_default_factory_type>(
       "caors.test.type.factory_missing_default");
-  builder.meta().factory();
+  builder.factory();
 
   CHECK(builder.commit() == caors::meta::registration_errc::invalid_type);
   CHECK_FALSE(caors::meta::find<missing_default_factory_type>());
@@ -23,7 +23,7 @@ TEST_CASE("meta type - default factory rejects non-default-constructible types",
 using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - factory registers custom construction strategy", "[meta]") {
   auto builder = caors::registration::type_<custom_factory_type>("caors.test.type.factory_custom");
-  builder.meta().factory(&construct_custom_factory_type, &destroy_custom_factory_type);
+  builder.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   REQUIRE(builder.commit() == caors::error{});
 
   REQUIRE(builder.get().constructions().size() == 1);
@@ -52,7 +52,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
 
   auto duplicate =
       caors::registration::type_<custom_factory_type>("caors.test.type.factory_custom");
-  duplicate.meta().factory(&construct_custom_factory_type, &destroy_custom_factory_type);
+  duplicate.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   CHECK(duplicate.commit() == caors::meta::registration_errc::duplicate_id);
 }
 
@@ -149,7 +149,7 @@ using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - factory registers resource-aware default construction", "[meta]") {
   auto builder =
       caors::registration::type_<default_factory_type>("caors.test.type.factory_default");
-  builder.meta().factory();
+  builder.factory();
   REQUIRE(builder.commit() == caors::error{});
 
   const caors::meta::type type = builder.get();

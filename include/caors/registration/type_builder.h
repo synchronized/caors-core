@@ -19,9 +19,6 @@
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
-#include "caors/serialization/error.h"
-#include "caors/serialization/schema_query.h"
-#include "caors/serialization/schema_registration.h"
 
 #include <string_view>
 #include <type_traits>
@@ -30,8 +27,6 @@
 namespace caors::registration {
 
 template <typename T> class type_builder;
-template <typename T> class meta_section;
-template <typename T> class serialization_section;
 
 namespace detail {
 
@@ -89,9 +84,7 @@ inline constexpr bool is_method_entry_v =
 /**
  * @brief 跨模块类型注册构建器。
  *
- * builder 在注册阶段持有独立的 `pending_type_record`，meta 属性/方法、serialization schema 和
- * 显式能力都写入 pending 记录；`commit()` 校验成功后一次性发布为 registry 内的
- * `type_record`。
+ * 属性、方法和类型化元数据先写入草稿，由 commit() 一次发布。
  */
 template <typename T> class type_builder {
 public:
@@ -128,13 +121,234 @@ public:
     return *this;
   }
 
-  /** @brief 进入 meta 属性、方法和基础能力注册段。 */
-  [[nodiscard]] meta_section<T> meta() noexcept { return meta_section<T>{*this}; }
+  /** @brief 登记数据成员。 */
+  template <typename Member> type_builder& property(std::string_view name, Member member) {
+    (void)add_property(name, member);
+    return *this;
+  }
 
-  /** @brief 进入序列化 schema 注册段。 */
-  [[nodiscard]] serialization_section<T> serialization() noexcept {
-    serialization_enabled_ = true;
-    return serialization_section<T>{*this};
+  /** @brief 将注解绑定到本次声明的成员。 */
+  template <typename Member, typename... Entries>
+    requires(std::is_member_object_pointer_v<Member> && sizeof...(Entries) > 0 &&
+             (!std::is_convertible_v<Entries, std::string_view> && ...))
+  type_builder& property(std::string_view name, Member member, Entries&&... entries) {
+    const base::string_name property_name = add_property(name, member);
+    if (property_name) {
+      (apply_property_entry(property_name, std::forward<Entries>(entries)), ...);
+    }
+    return *this;
+  }
+
+  /** @brief 使用显式类型名登记数据成员。 */
+  template <typename Member>
+  type_builder& property(std::string_view name, Member member, std::string_view type_name) {
+    (void)add_property(name, member, type_name);
+    return *this;
+  }
+
+  /** @brief 将读取和写入成员函数绑定为同一属性。 */
+  template <typename Getter, typename Setter>
+  type_builder& property(std::string_view name, Getter getter, Setter setter)
+    requires(std::is_member_function_pointer_v<Getter> && std::is_member_function_pointer_v<Setter>)
+  {
+    (void)add_property(name, getter, setter);
+    return *this;
+  }
+
+  /** @brief 将读取成员函数绑定为只读属性。 */
+  template <typename Getter> type_builder& property_readonly(std::string_view name, Getter getter) {
+    (void)add_readonly_property(name, getter);
+    return *this;
+  }
+
+  /** @brief 登记成员方法。 */
+  template <typename Member> type_builder& method(std::string_view name, Member member) {
+    (void)add_method(name, member);
+    return *this;
+  }
+
+  /** @brief 将注解绑定到本次声明的成员。 */
+  template <typename Member, typename... Entries>
+    requires(sizeof...(Entries) > 0 && (detail::is_method_entry_v<Entries> && ...))
+  type_builder& method(std::string_view name, Member member, Entries&&... entries) {
+    const auto [method_name, overload_index] = add_method(name, member);
+    if (method_name) {
+      (apply_method_entry(method_name, overload_index, std::forward<Entries>(entries)), ...);
+    }
+    return *this;
+  }
+
+  /** @brief 按 C++ 类型登记具名嵌套关系。 */
+  template <typename Nested> type_builder& nested(std::string_view name) {
+    add_nested<Nested>(name);
+    return *this;
+  }
+
+  /** @brief 登记指向已解析类型的嵌套关系。 */
+  type_builder& nested(std::string_view name, meta::type nested_type) {
+    add_nested(name, nested_type);
+    return *this;
+  }
+
+  /** @brief 注册默认 factory。 */
+  type_builder& factory() {
+    return factory(meta::detail::resource_default_construct_fn_of<value_type>(),
+                   meta::detail::resource_destroy_fn_of<value_type>());
+  }
+
+  /** @brief 注册自定义 factory。 */
+  type_builder& factory(meta::value_ops::resource_construct_fn construct,
+                        meta::resource_destroy_fn destroy) {
+    if (status_)
+      return *this;
+    if (!construct || !destroy) {
+      status_ = {meta::registration_errc::invalid_type};
+    } else if (!pending_.add_construction(
+                   meta::native_construction::make_resource_factory<value_type>(
+                       *pending_.resource(), construct, destroy))) {
+      status_ = {meta::registration_errc::duplicate_component};
+    }
+    return *this;
+  }
+
+  /** @brief 登记可由运行期参数调用的原生构造签名。 */
+  template <typename... Arguments> type_builder& constructor() {
+    if (status_)
+      return *this;
+    if constexpr (std::is_constructible_v<value_type, Arguments...> &&
+                  std::is_nothrow_destructible_v<value_type> &&
+                  ((!std::is_volatile_v<std::remove_reference_t<Arguments>> &&
+                    !(std::is_rvalue_reference_v<Arguments> &&
+                      std::is_const_v<std::remove_reference_t<Arguments>>)) &&
+                   ...)) {
+      if (!pending_.add_construction(
+              meta::native_construction::make_constructor<value_type, Arguments...>(
+                  *pending_.resource())))
+        status_ = {meta::registration_errc::duplicate_component};
+    } else {
+      status_ = {meta::registration_errc::invalid_type};
+    }
+    return *this;
+  }
+
+  /** @brief 写入类型 metadata。 */
+  template <typename Value> type_builder& metadata(std::string_view key, Value&& value) {
+    if (!status_) {
+      const auto name = base::string_name::intern(key);
+      status_ = name ? pending_.set_type_metadata(
+                           name, meta::make_metadata_value(std::forward<Value>(value)))
+                     : error{meta::registration_errc::invalid_type};
+    }
+    return *this;
+  }
+
+  /** @brief 挂载外部生命周期管理的运行期 capability。 */
+  template <typename Capability> type_builder& capability(const Capability* capability) {
+    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
+    if (status_)
+      return *this;
+    status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), capability);
+    return *this;
+  }
+
+  /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
+  template <typename C> type_builder& capability(meta::cap::capability_binding<C> binding) {
+    if (!status_)
+      status_ = pending_.add_binding(std::move(binding));
+    return *this;
+  }
+
+  /** @brief 挂载由 CAORS 持有的运行期 capability。 */
+  template <typename Capability>
+    requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)
+  type_builder& capability(Capability&& capability) {
+    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
+    if (status_)
+      return *this;
+    status_ = pending_.add_owned_capability(
+        meta::capability_key_of<capability_type>(),
+        meta::detail::make_owned_capability<capability_type>(
+            capability_type{std::forward<Capability>(capability)}, pending_.resource()));
+    return *this;
+  }
+
+  /** @brief 按 capability 约定同时挂载 ops 函数表和动态数据。 */
+  template <typename Capability, typename Ops, typename Data>
+  type_builder& capability(Ops&& ops, Data&& data) {
+    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
+    if (status_)
+      return *this;
+    if constexpr (meta::detail::has_capability_ops_type_v<capability_type> &&
+                  meta::detail::has_capability_data_type_v<capability_type>) {
+      using ops_type = typename meta::detail::capability_ops_type<capability_type>::type;
+      using data_type = typename meta::detail::capability_data_type<capability_type>::type;
+
+      status_ =
+          pending_.add_owned_capability(meta::capability_key_of<ops_type>(),
+                                        meta::detail::make_owned_capability<ops_type>(
+                                            ops_type{std::forward<Ops>(ops)}, pending_.resource()));
+      if (!status_) {
+        status_ = pending_.add_owned_capability(
+            meta::capability_key_of<capability_type>(),
+            meta::detail::make_owned_capability<data_type>(data_type{std::forward<Data>(data)},
+                                                           pending_.resource()));
+      }
+    } else {
+      (void)ops;
+      (void)data;
+      status_ = {meta::registration_errc::unsupported};
+    }
+    return *this;
+  }
+
+  /** @brief 按 capability key 挂载外部生命周期管理的动态数据。 */
+  template <typename Capability>
+  type_builder&
+  capability_data(const typename meta::detail::capability_data_type<Capability>::type* data) {
+    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
+    if (status_)
+      return *this;
+    if constexpr (meta::detail::has_capability_data_type_v<capability_type>) {
+      status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), data);
+    } else {
+      (void)data;
+      status_ = {meta::registration_errc::unsupported};
+    }
+    return *this;
+  }
+
+  /** @brief 按 capability key 挂载由 CAORS 持有的动态数据。 */
+  template <typename Capability, typename Data> type_builder& capability_data(Data&& data) {
+    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
+    if (status_)
+      return *this;
+    if constexpr (meta::detail::has_capability_data_type_v<capability_type>) {
+      using data_type = typename meta::detail::capability_data_type<capability_type>::type;
+      status_ = pending_.add_owned_capability(
+          meta::capability_key_of<capability_type>(),
+          meta::detail::make_owned_capability<data_type>(data_type{std::forward<Data>(data)},
+                                                         pending_.resource()));
+    } else {
+      (void)data;
+      status_ = {meta::registration_errc::unsupported};
+    }
+    return *this;
+  }
+
+  /** @brief 从 C++ 类型静态 capability provider 挂载 capability。 */
+  template <typename Capability> type_builder& capability() {
+    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
+    if (status_)
+      return *this;
+    status_ = meta::detail::add_inferred_capability<capability_type, value_type>(pending_);
+    return *this;
+  }
+
+  /** @brief 将类型化元数据保存在本类型的草稿中，同类注解重复登记时返回错误。 */
+  template <typename M> type_builder& metadata(M value) {
+    if (!status_)
+      status_ = pending_.annotations().template emplace<M>(std::move(value));
+    return *this;
   }
 
   /** @brief 提交 pending 类型数据；已注册类型不会被继续修改。 */
@@ -144,34 +358,7 @@ public:
       return status_;
     }
 
-    if (serialization_enabled_) {
-      const auto policy = serialization_fields_.empty()
-                              ? serialization::record_policy::all
-                              : serialization::record_policy::explicit_only;
-      status_ = pending_.annotations().template emplace<serialization::record>(
-          serialization::record{policy});
-      if (status_)
-        return status_;
-      for (const auto& field : serialization_fields_) {
-        if (auto* annotations = pending_.property_annotations(field.field_name)) {
-          status_ = annotations->template emplace<serialization::field>(
-              serialization::field{core::string{field.serialized_name.view()},
-                                   field.skipped ? serialization::field_policy::exclude
-                                                 : serialization::field_policy::include,
-                                   field.required});
-          if (status_)
-            return status_;
-        }
-      }
-      status_ =
-          registry_->commit_type(std::move(pending_), typeid(value_type),
-                                 [this](const meta::type& owner, meta::metadata_set& annotations) {
-                                   return serialization::detail::prepare_registered_fields(
-                                       owner, serialization_fields_, annotations);
-                                 });
-    } else {
-      status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
-    }
+    status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
     if (!status_)
       committed_type_ = registry_->template find_type<value_type>();
     return status_;
@@ -198,15 +385,6 @@ public:
   [[nodiscard]] bool succeeded() const noexcept { return !status_; }
 
 private:
-  friend class meta_section<T>;
-  friend class serialization_section<T>;
-
-  /** @brief 注册默认 factory。 */
-  type_builder& register_factory() {
-    return register_factory(meta::detail::resource_default_construct_fn_of<value_type>(),
-                            meta::detail::resource_destroy_fn_of<value_type>());
-  }
-
   [[nodiscard]] error prepare_for_commit() {
     if (status_) {
       return status_;
@@ -218,179 +396,7 @@ private:
       return {meta::registration_errc::invalid_type};
     }
 
-    error result = pending_.set_static_data(fallback);
-    if (result) {
-      return result;
-    }
-
-    return validate_serialization_schema();
-  }
-
-  [[nodiscard]] error validate_serialization_schema() const {
-    if (!serialization_enabled_) {
-      return {};
-    }
-
-    if (serialization_fields_.empty()) {
-      return {};
-    }
-
-    const meta::type parent_type = pending_.parent_id() && registry_ != nullptr
-                                       ? registry_->find_type(pending_.parent_id())
-                                       : meta::type{};
-    for (const serialization::field_schema& field : serialization_fields_) {
-      if (!field.valid())
-        return serialization::errc::invalid_field;
-      const bool local_property = pending_.find_property_ptr(field.field_name) != nullptr;
-      const bool inherited_property =
-          parent_type && static_cast<bool>(parent_type.find_property(
-                             field.field_name, meta::member_search::include_bases));
-      if (!local_property && !inherited_property) {
-        return {serialization::errc::not_found};
-      }
-    }
-
-    return {};
-  }
-
-  /** @brief 注册自定义 factory。 */
-  type_builder& register_factory(meta::value_ops::resource_construct_fn construct,
-                                 meta::resource_destroy_fn destroy) {
-    if (!construct || !destroy) {
-      status_ = {meta::registration_errc::invalid_type};
-    } else if (!pending_.add_construction(
-                   meta::native_construction::make_resource_factory<value_type>(
-                       *pending_.resource(), construct, destroy))) {
-      status_ = {meta::registration_errc::duplicate_component};
-    }
-    return *this;
-  }
-
-  /** @brief 登记可由运行期参数调用的原生构造签名。 */
-  template <typename... Arguments> type_builder& register_constructor() {
-    if constexpr (std::is_constructible_v<value_type, Arguments...> &&
-                  std::is_nothrow_destructible_v<value_type> &&
-                  ((!std::is_volatile_v<std::remove_reference_t<Arguments>> &&
-                    !(std::is_rvalue_reference_v<Arguments> &&
-                      std::is_const_v<std::remove_reference_t<Arguments>>)) &&
-                   ...)) {
-      if (!pending_.add_construction(
-              meta::native_construction::make_constructor<value_type, Arguments...>(
-                  *pending_.resource())))
-        status_ = {meta::registration_errc::duplicate_component};
-    } else {
-      status_ = {meta::registration_errc::invalid_type};
-    }
-    return *this;
-  }
-
-  /** @brief 写入类型 metadata。 */
-  template <typename Value> type_builder& register_metadata(std::string_view key, Value&& value) {
-    return register_metadata(base::string_name::intern(key), std::forward<Value>(value));
-  }
-
-  /** @brief 写入类型 metadata。 */
-  template <typename Value> type_builder& register_metadata(base::string_name key, Value&& value) {
-    if (!key) {
-      status_ = {meta::registration_errc::invalid_type};
-      return *this;
-    }
-
-    status_ =
-        pending_.set_type_metadata(key, meta::make_metadata_value(std::forward<Value>(value)));
-    return *this;
-  }
-
-  /** @brief 挂载外部生命周期管理的运行期 capability。 */
-  template <typename Capability> type_builder& register_capability(const Capability* capability) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), capability);
-    return *this;
-  }
-
-  /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
-  template <typename C>
-  type_builder& register_capability(meta::cap::capability_binding<C> binding) {
-    if (!status_)
-      status_ = pending_.add_binding(std::move(binding));
-    return *this;
-  }
-
-  /** @brief 挂载由 CAORS 持有的运行期 capability。 */
-  template <typename Capability>
-    requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)
-  type_builder& register_capability(Capability&& capability) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    status_ = pending_.add_owned_capability(
-        meta::capability_key_of<capability_type>(),
-        meta::detail::make_owned_capability<capability_type>(
-            capability_type{std::forward<Capability>(capability)}, pending_.resource()));
-    return *this;
-  }
-
-  /** @brief 按 capability 约定同时挂载 ops 函数表和动态数据。 */
-  template <typename Capability, typename Ops, typename Data>
-  type_builder& register_capability(Ops&& ops, Data&& data) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if constexpr (meta::detail::has_capability_ops_type_v<capability_type> &&
-                  meta::detail::has_capability_data_type_v<capability_type>) {
-      using ops_type = typename meta::detail::capability_ops_type<capability_type>::type;
-      using data_type = typename meta::detail::capability_data_type<capability_type>::type;
-
-      status_ =
-          pending_.add_owned_capability(meta::capability_key_of<ops_type>(),
-                                        meta::detail::make_owned_capability<ops_type>(
-                                            ops_type{std::forward<Ops>(ops)}, pending_.resource()));
-      if (!status_) {
-        status_ = pending_.add_owned_capability(
-            meta::capability_key_of<capability_type>(),
-            meta::detail::make_owned_capability<data_type>(data_type{std::forward<Data>(data)},
-                                                           pending_.resource()));
-      }
-    } else {
-      (void)ops;
-      (void)data;
-      status_ = {meta::registration_errc::unsupported};
-    }
-    return *this;
-  }
-
-  /** @brief 按 capability key 挂载外部生命周期管理的动态数据。 */
-  template <typename Capability>
-  type_builder& register_capability_data(
-      const typename meta::detail::capability_data_type<Capability>::type* data) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if constexpr (meta::detail::has_capability_data_type_v<capability_type>) {
-      status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), data);
-    } else {
-      (void)data;
-      status_ = {meta::registration_errc::unsupported};
-    }
-    return *this;
-  }
-
-  /** @brief 按 capability key 挂载由 CAORS 持有的动态数据。 */
-  template <typename Capability, typename Data>
-  type_builder& register_capability_data(Data&& data) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if constexpr (meta::detail::has_capability_data_type_v<capability_type>) {
-      using data_type = typename meta::detail::capability_data_type<capability_type>::type;
-      status_ = pending_.add_owned_capability(
-          meta::capability_key_of<capability_type>(),
-          meta::detail::make_owned_capability<data_type>(data_type{std::forward<Data>(data)},
-                                                         pending_.resource()));
-    } else {
-      (void)data;
-      status_ = {meta::registration_errc::unsupported};
-    }
-    return *this;
-  }
-
-  /** @brief 从 C++ 类型静态 capability provider 挂载 capability。 */
-  template <typename Capability> type_builder& register_capability() {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    status_ = meta::detail::add_inferred_capability<capability_type, value_type>(pending_);
-    return *this;
+    return pending_.set_static_data(fallback);
   }
 
   template <typename Member>
@@ -428,6 +434,15 @@ private:
     return property_name;
   }
 
+  template <typename M>
+    requires(!detail::is_property_entry_v<M>)
+  type_builder& apply_property_entry(base::string_name property_name, M&& entry) {
+    if (!status_)
+      status_ = pending_.property_annotations(property_name)
+                    ->template emplace<std::remove_cvref_t<M>>(std::forward<M>(entry));
+    return *this;
+  }
+
   type_builder& apply_property_entry(base::string_name property_name,
                                      const meta::registration::metadata_entry& entry) {
     return set_property_entry(property_name, entry.key, entry.value);
@@ -442,13 +457,14 @@ private:
   type_builder& apply_property_entry(base::string_name property_name, C&& entry) {
     if (status_)
       return *this;
-    status_ = meta::registration_errc::invalid_argument;
     status_ = pending_.set_property_constraint(property_name, std::forward<C>(entry));
     return *this;
   }
 
   type_builder& set_property_entry(base::string_name property_name, meta::metadata_key key,
                                    meta::metadata_value value) {
+    if (status_)
+      return *this;
     if (!key || !property_name) {
       status_ = {meta::registration_errc::invalid_field};
       return *this;
@@ -629,196 +645,7 @@ private:
   meta::registry* registry_ = nullptr;
   meta::detail::pending_type_record pending_{};
   meta::type committed_type_{};
-  vector<serialization::field_schema> serialization_fields_{};
-  bool serialization_enabled_ = false;
   error status_{};
-};
-
-/** @brief `registration::type_builder` 的 meta 注册段。 */
-template <typename T> class meta_section {
-public:
-  explicit meta_section(type_builder<T>& owner) noexcept : owner_(&owner) {}
-
-  meta_section& guid(type_guid guid_value) {
-    owner_->guid(guid_value);
-    return *this;
-  }
-
-  meta_section& guid(caors::guid guid_value) {
-    owner_->guid(guid_value);
-    return *this;
-  }
-
-  meta_section& parent(type_id parent_id) {
-    owner_->parent(parent_id);
-    return *this;
-  }
-
-  template <typename Parent> meta_section& parent() {
-    owner_->template parent<Parent>();
-    return *this;
-  }
-
-  meta_section& factory() {
-    owner_->register_factory();
-    return *this;
-  }
-
-  meta_section& factory(meta::value_ops::resource_construct_fn construct,
-                        meta::resource_destroy_fn destroy) {
-    owner_->register_factory(construct, destroy);
-    return *this;
-  }
-
-  template <typename... Arguments> meta_section& constructor() {
-    owner_->template register_constructor<Arguments...>();
-    return *this;
-  }
-
-  template <typename Member> meta_section& property(std::string_view name, Member member) {
-    (void)owner_->add_property(name, member);
-    return *this;
-  }
-
-  template <typename Member, typename... Entries>
-    requires(sizeof...(Entries) > 0 && (detail::is_property_entry_v<Entries> && ...))
-  meta_section& property(std::string_view name, Member member, Entries&&... entries) {
-    const base::string_name property_name = owner_->add_property(name, member);
-    if (property_name) {
-      (owner_->apply_property_entry(property_name, std::forward<Entries>(entries)), ...);
-    }
-    return *this;
-  }
-
-  template <typename Member>
-  meta_section& property(std::string_view name, Member member, std::string_view type_name) {
-    (void)owner_->add_property(name, member, type_name);
-    return *this;
-  }
-
-  template <typename Getter, typename Setter>
-  meta_section& property(std::string_view name, Getter getter, Setter setter)
-    requires(!std::is_convertible_v<Setter, std::string_view> &&
-             !detail::is_property_entry_v<Setter>)
-  {
-    (void)owner_->add_property(name, getter, setter);
-    return *this;
-  }
-
-  template <typename Getter> meta_section& property_readonly(std::string_view name, Getter getter) {
-    (void)owner_->add_readonly_property(name, getter);
-    return *this;
-  }
-
-  template <typename Member> meta_section& method(std::string_view name, Member member) {
-    (void)owner_->add_method(name, member);
-    return *this;
-  }
-
-  template <typename Member, typename... Entries>
-    requires(sizeof...(Entries) > 0 && (detail::is_method_entry_v<Entries> && ...))
-  meta_section& method(std::string_view name, Member member, Entries&&... entries) {
-    const auto [method_name, overload_index] = owner_->add_method(name, member);
-    if (method_name) {
-      (owner_->apply_method_entry(method_name, overload_index, std::forward<Entries>(entries)),
-       ...);
-    }
-    return *this;
-  }
-
-  template <typename Nested> meta_section& nested(std::string_view name) {
-    owner_->template add_nested<Nested>(name);
-    return *this;
-  }
-
-  meta_section& nested(std::string_view name, meta::type nested_type) {
-    owner_->add_nested(name, nested_type);
-    return *this;
-  }
-
-  template <typename Capability> meta_section& capability(const Capability* capability) {
-    owner_->register_capability(capability);
-    return *this;
-  }
-
-  template <typename Capability>
-    requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)
-  meta_section& capability(Capability&& capability) {
-    owner_->register_capability(std::forward<Capability>(capability));
-    return *this;
-  }
-
-  template <typename Capability> meta_section& capability() {
-    owner_->template register_capability<Capability>();
-    return *this;
-  }
-
-  template <typename Capability, typename Ops, typename Data>
-  meta_section& capability(Ops&& ops, Data&& data) {
-    owner_->template register_capability<Capability>(std::forward<Ops>(ops),
-                                                     std::forward<Data>(data));
-    return *this;
-  }
-
-  template <typename Capability>
-  meta_section&
-  capability_data(const typename meta::detail::capability_data_type<Capability>::type* data) {
-    owner_->template register_capability_data<Capability>(data);
-    return *this;
-  }
-
-  template <typename Capability, typename Data> meta_section& capability_data(Data&& data) {
-    owner_->template register_capability_data<Capability>(std::forward<Data>(data));
-    return *this;
-  }
-
-  template <typename Value> meta_section& metadata(std::string_view key, Value&& value) {
-    owner_->register_metadata(key, std::forward<Value>(value));
-    return *this;
-  }
-
-  [[nodiscard]] serialization_section<T> serialization() noexcept {
-    return owner_->serialization();
-  }
-
-  [[nodiscard]] error commit() { return owner_->commit(); }
-  [[nodiscard]] error validate() { return owner_->validate(); }
-
-private:
-  type_builder<T>* owner_ = nullptr;
-};
-
-/** @brief `registration::type_builder` 的序列化 schema 注册段。 */
-template <typename T> class serialization_section {
-public:
-  explicit serialization_section(type_builder<T>& owner) noexcept : owner_(&owner) {}
-
-  serialization_section& field(std::string_view field_name, std::string_view serialized_name = {},
-                               bool skipped = false, std::uint32_t field_id = 0) {
-    owner_->serialization_fields_.emplace_back(
-        serialization::make_field(field_name, serialized_name, skipped, field_id));
-    return *this;
-  }
-
-  serialization_section& field(serialization::field_options options) {
-    owner_->serialization_fields_.emplace_back(std::move(options));
-    return *this;
-  }
-
-  serialization_section& fields(std::initializer_list<serialization::field_options> fields) {
-    for (const serialization::field_options& field : fields) {
-      owner_->serialization_fields_.emplace_back(field);
-    }
-    return *this;
-  }
-
-  [[nodiscard]] meta_section<T> meta() noexcept { return owner_->meta(); }
-
-  [[nodiscard]] error commit() { return owner_->commit(); }
-  [[nodiscard]] error validate() { return owner_->validate(); }
-
-private:
-  type_builder<T>* owner_ = nullptr;
 };
 
 /** @brief 创建跨模块类型注册构建器。 */

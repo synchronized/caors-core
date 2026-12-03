@@ -98,7 +98,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/query.h`：`meta::resolve<T>()`、`meta::find<T>()`、`meta::id_of<T>()` 等查询入口。
 - `caors/registration.h`：`registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 跨模块注册入口。
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
-- `caors/registration/type_builder.h`：普通类型的 meta、serialization 和 object 分段注册。
+- `caors/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
 - `caors/meta/capability_traits.h`：capability key、traits 和类型/实例能力查询扩展点。
 - `caors/meta/static_capability.h`：按 C++ 类型聚合静态能力的模块化扩展点。
 - `caors/meta/capability_facade.h`：类型级 capability facade 基类，以及 factory/constructor facade。
@@ -206,7 +206,7 @@ meta 类型记录由当前 `meta::context` 指向的注册表内部保存，普�
 `meta::find<T>()` 只查询已经注册的 C++ 类型；未注册类型即使能解析静态类型节点，也会返回空视图。
 `registration::type_<T>("name")` 链式 builder 在 `commit()` 时一次性发布完整类型数据；发布后的
 `type_record` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
-属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过 `.meta()` 段写入。
+属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
 
 identity 调试查询只用于诊断当前 runtime 已经分配过哪些 `type_id` / `capability_key`。它返回快照拷贝，
 不修改 registry，也不表示对应类型一定已经注册：
@@ -241,7 +241,6 @@ struct actor {
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .property("health", &actor::health)
     .method("add_health", &actor::add_health)
     .commit();
@@ -402,7 +401,6 @@ caors::registration::type_<outer::inner>("game.outer.inner").commit();
 caors::registration::enum_<outer::kind>("game.outer.kind").commit();
 
 caors::registration::type_<outer>("game.outer")
-    .meta()
     .nested<outer::inner>("inner")
     .nested("kind", caors::meta::find<outer::kind>())
     .commit();
@@ -441,7 +439,6 @@ struct actor {
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .constructor<int>()
     .commit();
 ```
@@ -456,8 +453,7 @@ caors::registration::type_<actor>("game.actor")
 未注册时返回空视图。`caors::meta::find(id/name/guid)` 是运行期已注册类型查询入口；按 `name` / `guid`
 只能找到显式注册类型，按 `id` 也只查询 registry 中已发布的记录。需要未注册 C++ 类型视图时使用
 `resolve<T>()`。
-普通业务类型仍应通过 `caors::registration::type_<T>("name")` 显式注册，再通过统一 builder 的
-`.meta()`、`.serialization()` 或对象自动注册能力一次性提交模块数据。
+普通业务类型仍应通过 `caors::registration::type_<T>("name")` 显式注册，通过同一构建器登记属性、类型化元数据和能力，再调用 `commit()` 发布。
 
 ### 普通入口：facade 和 view
 
@@ -488,7 +484,7 @@ caors::registration::type_<actor>("game.actor")
   它们通过 `meta::type` 查询，不要求类型先注册到 registry。
 - dynamic capability 用于用户或插件扩展能力。它挂在已注册类型的 `type_record` 上，
   适合矩阵、图、脚本桥接、编辑器扩展等 CAORS 不内置的 concept table。公开写入入口是
-  `registration::type_<T>("name").meta().capability(ops)`，由 CAORS 持有 `ops` 生命周期。
+  `registration::type_<T>("name").capability(ops)`，由 CAORS 持有 `ops` 生命周期。
 
 默认查询顺序是：`meta::type::get_capability<C>()` 先查静态能力，再回退到
 注册类型数据上的动态能力。普通调用方应使用这个统一入口，不直接关心能力来自 C++ 类型事实
@@ -591,7 +587,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 capability 索引。对象指针和对象句柄通过 `meta::type` 的统一入口查询公开 facade；
 内部 `objects::detail::ptr_ops` 和 `objects::detail::handle_ops` 只作为实现细节保留。
 
-动态扩展能力通过 `registration::type_<T>("name").meta().capability(ops)`、`registration::type_<T>("name").meta().capability<Capability>()`
+动态扩展能力通过 `registration::type_<T>("name").capability(ops)`、`registration::type_<T>("name").capability<Capability>()`
 或内部稳定指针入口挂接到注册类型数据；类型必须通过 `registration::type_<T>("name").commit()`
 注册。`meta::capabilities` 命名空间只保留静态能力提供者、
 静态能力聚合列表和诊断工具。`capability(ops)` 会把一份用户自定义 concept table 复制或移动到注册类型数据中，
@@ -607,10 +603,10 @@ capability 和 registry 的边界：
 - C++ 类型静态能力适合“编译期已知 C++ 类型即可生成”的只读函数表，例如对象指针访问函数和句柄访问函数。
 - 动态能力查询统一通过 `meta::type::get_capability<T>()`。当调用方只剩 `type_id` 时，应先通过
   `meta::find(id)` 从目标 registry 找回 `meta::type`，再查询 capability。
-- 公开写入动态能力时优先使用 `registration::type_<T>("name").meta().capability(ops)`，让 CAORS 持有用户自定义
+- 公开写入动态能力时优先使用 `registration::type_<T>("name").capability(ops)`，让 CAORS 持有用户自定义
   concept table。内部模块如果已经拥有进程生命周期的静态函数表，可以使用指针注册入口。
   如果能力来自 `static_capability<Capability, T>`，可以在类型注册后使用
-  `registration::type_<T>("name").meta().capability<Capability>()`。
+  `registration::type_<T>("name").capability<Capability>()`。
 - 普通调用方优先使用 `meta::type::get_capability<T>()`。该入口统一处理 C++ 类型静态能力和注册类型数据
   fallback，避免业务代码分别理解两套存储位置。
 - capability 不是 meta extension。它不拥有类型注册数据，也不表示该 C++ 类型已经注册到
@@ -683,7 +679,6 @@ registry 使用边界：
 ```cpp
 void register_game_types() {
   caors::registration::type_<actor>("game.actor")
-      .meta()
       .property("id", &actor::id)
       .commit();
 }
@@ -700,7 +695,6 @@ int main() {
 ```cpp
 CAORS_META_REGISTRATION(register_actor_meta) {
   caors::registration::type_<actor>("game.actor")
-      .meta()
       .property("id", &actor::id)
       .commit();
 
@@ -756,10 +750,8 @@ struct object_factory_meta {
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
-    .property("id", &actor::id)
-    .serialization()
-    .field("id")
+    .property("id", &actor::id, caors::serialization::field{})
+    .metadata(caors::serialization::record{})
     .commit();
 ```
 
@@ -875,16 +867,15 @@ const caors::meta::metadata_value* category =
 
 metadata 推荐使用 RTTR 风格的绑定语法。`meta::registration::metadata(key, value)` 创建一条写入项：
 
-- `registration::type_<T>("name").meta().metadata(key, value)` 写入类型 metadata。
-- `registration::type_<T>("name").meta().property(..., metadata(...))` 写入属性 metadata。
-- `registration::type_<T>("name").meta().method(..., metadata(...))` 写入方法 metadata。
+- `registration::type_<T>("name").metadata(key, value)` 写入类型 metadata。
+- `registration::type_<T>("name").property(..., metadata(...))` 写入属性 metadata。
+- `registration::type_<T>("name").method(..., metadata(...))` 写入方法 metadata。
 - 紧跟在 `registration::enum_<T>().value(...)` 后面的 `(...)` 写入枚举项 metadata。
 
-普通类型属性和方法 metadata 通过 `registration::type_<T>("name").meta()` 分段注册：
+普通类型属性和方法 metadata 通过 `registration::type_<T>("name")` 直接登记：
 
 ```cpp
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .metadata("category", "gameplay")
     .property("health", &actor::health,
               caors::meta::registration::metadata("display", "Health"),
@@ -954,7 +945,6 @@ struct my_ops {
 };
 
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .capability(my_ops{42})
     .commit();
 ```
@@ -1141,7 +1131,7 @@ if (view) view->set(1, 1, 42);
 
 `CAORS_META_DEF_MEM_DISPATCH(dispatch_type, member_name)` 会定义一个 dispatch 类型。`add_convention`
 使用该 dispatch 和 `R(Args...)` / `R(Args...) noexcept` 签名生成 capability。注册时如果目标
-C++ 类型存在同名成员函数，`registration::type_<T>("name").meta().capability<Capability>()` 会自动生成并注册
+C++ 类型存在同名成员函数，`registration::type_<T>("name").capability<Capability>()` 会自动生成并注册
 对应的协议绑定。新旧查询共用这份绑定。仅手工登记旧函数表的扩展仍可通过
 `get_capability<C>()` 查询，迁到 `capability<C>()` 时需按上例注册完整绑定。
 
@@ -1167,7 +1157,6 @@ C++ 类型存在同名成员函数，`registration::type_<T>("name").meta().capa
 
 ```cpp
 caors::registration::type_<actor>("game.actor")
-    .meta()
     .capability<my_ops>()
     .commit();
 ```
@@ -1211,7 +1200,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - 对象类型通过普通类型注册声明继承和可选工厂。需要动态创建实例的宿主通过已注册类型的 `create()` 创建拥有值。[对象类型 API](objects.md#对象类型-api)
 - 属性和方法直接保存在 meta 类型记录关联的数据中，并通过 `meta::type` / `meta::property` / `meta::method` 对外查询；
   `meta::type` / `meta::property` 是兼容视图。
-- `registration::type_<T>(name).serialization()` 在提交时解析字段。用 `type.metadata().find<serialization::record>()` 查询记录策略，用 `property.metadata().find<serialization::field>()` 查询显式字段选项。指针要求所属注册代存活。
+- 记录授权与属性注解随类型一起提交。用 `type.metadata().find<serialization::record>()` 查询记录策略，用 `property.metadata().find<serialization::field>()` 查询显式字段选项。指针要求所属注册代存活。
 
 这样对象、反射和序列化的全局注册入口不需要重复处理重名、重复 GUID、不一致类型描述和父类型缺失。
 属性、方法、capability 和常规序列化 schema 查询应通过 `meta::type` 返回稳定只读视图。
@@ -1237,8 +1226,8 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
   `meta::type::kind()` 为 `meta::type_kind::enumeration`。
 - 枚举声明、别名、注解及按整数读写的接口见[枚举项的类型化 metadata](#枚举项的类型化-metadata)。
 - `registration::type_<T>(name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
-- `registration::type_<T>(name).meta().factory()` 或 `.factory(construct, destroy)` 登记无参工厂及其销毁策略。
-- `registration::type_<T>(name).meta().constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用 `type.create(arguments)` 调用。
+- `registration::type_<T>(name).factory()` 或 `.factory(construct, destroy)` 登记无参工厂及其销毁策略。
+- `registration::type_<T>(name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用 `type.create(arguments)` 调用。
 
 - `meta::registry`：全局 meta 类型注册、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
 - `meta::value`：高频动态运行期值，内联保存常见标量、`string_name` 和 `meta::object*`，

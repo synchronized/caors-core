@@ -6,6 +6,7 @@
 #include "actor_plan_test_support.h"
 #include "caors/meta/error.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/plan_set.h"
 #include "serialization_test_support.h"
 
 namespace {
@@ -20,19 +21,18 @@ using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - registration builder commits meta and schema together",
           "[serialization]") {
-  const caors::error status = caors::registration::type_<explicit_meta_serialization_actor>(
-                                  "caors.test.serialization.explicit_meta_actor")
-                                  .meta()
-                                  .property("id", &explicit_meta_serialization_actor::id)
-                                  .serialization()
-                                  .field("id")
-                                  .commit();
+  const caors::error status =
+      caors::registration::type_<explicit_meta_serialization_actor>(
+          "caors.test.serialization.explicit_meta_actor")
+          .property("id", &explicit_meta_serialization_actor::id, caors::serialization::field{})
+          .metadata(caors::serialization::record{})
+          .commit();
   REQUIRE(registration_result_ok(status));
 
   const caors::meta::type type = caors::meta::find<explicit_meta_serialization_actor>();
   REQUIRE(type.valid());
   CHECK(caors::meta::find<explicit_meta_serialization_actor>().id() == type.id());
-  CHECK(caors::serialization::contains(type));
+  CHECK(type.metadata().find<caors::serialization::record>());
 
   const auto id = type.find_property("id");
   REQUIRE(id);
@@ -48,10 +48,9 @@ using namespace caors::tests::serialization;
 TEST_CASE("serialization - registration commits schema and fields atomically", "[serialization]") {
   REQUIRE(registration_result_ok(caors::registration::type_<serialization_first_actor>(
                                      "caors.test.serialization.serialization_first_actor")
-                                     .meta()
-                                     .property("id", &serialization_first_actor::id)
-                                     .serialization()
-                                     .field("id", "actor_id")
+                                     .property("id", &serialization_first_actor::id,
+                                               caors::serialization::field{.name = "actor_id"})
+                                     .metadata(caors::serialization::record{})
                                      .commit()));
 
   auto property = caors::meta::find<serialization_first_actor>().find_property("id");
@@ -67,18 +66,17 @@ TEST_CASE("serialization - registration commits schema and fields atomically", "
 
 using namespace caors::tests::serialization;
 
-TEST_CASE("serialization - reports missing configured reflection field", "[serialization]") {
+TEST_CASE("serialization - rejects duplicate annotated properties", "[serialization]") {
   const caors::error status =
       caors::registration::type_<missing_field_actor>("caors.test.serialization.missing_field")
-          .meta()
           .property("id", &missing_field_actor::id)
-          .serialization()
-          .field("missing")
+          .property("id", &missing_field_actor::id, caors::serialization::field{})
           .commit();
 
   CHECK(status.failed());
-  CHECK(status.code().category() == caors::serialization::error_category());
-  CHECK(status == caors::serialization::errc::not_found);
+  CHECK(status.code().category() == caors::meta::error_category());
+  CHECK(status == caors::meta::registration_errc::duplicate_field);
+  CHECK_FALSE(caors::meta::find<missing_field_actor>());
 }
 
 // 原测试文件：serialization_registration_error_reports_missing_serialization_metadata_test.cpp
@@ -134,7 +132,9 @@ using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - registration requires a valid named type", "[serialization]") {
   const caors::error status =
-      caors::registration::type_<explicit_meta_serialization_actor>("").serialization().commit();
+      caors::registration::type_<explicit_meta_serialization_actor>("")
+          .metadata(caors::serialization::record{caors::serialization::record_policy::all})
+          .commit();
 
   CHECK(status.failed());
   CHECK(status.code().category() == caors::meta::error_category());
@@ -171,13 +171,14 @@ using namespace caors::tests::serialization;
 TEST_CASE("serialization - registers type schema metadata", "[serialization]") {
   require_serializable_actor_metadata();
   const caors::meta::type type = caors::meta::find<serializable_actor>();
-  CHECK(caors::serialization::contains(type));
-  CHECK(type.metadata().find<caors::serialization::record>());
-  CHECK(caors::serialization::size() >= 1);
+  const auto* record = type.metadata().find<caors::serialization::record>();
+  REQUIRE(record);
+  CHECK(record->policy == caors::serialization::record_policy::all);
+  CHECK_FALSE(type.find_property("id").metadata().find<caors::serialization::field>());
 
   const caors::error duplicate =
       caors::registration::type_<serializable_actor>("caors.test.serialization.actor")
-          .serialization()
+          .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit();
   CHECK(duplicate.failed());
   CHECK(duplicate.code().category() == caors::meta::error_category());
@@ -187,11 +188,10 @@ TEST_CASE("serialization - registers type schema metadata", "[serialization]") {
 TEST_CASE("serialization - typed schema coexists with named metadata", "[serialization]") {
   const caors::error status = caors::registration::type_<schema_metadata_actor>(
                                   "caors.test.serialization.schema_metadata_actor")
-                                  .meta()
                                   .metadata("category", "serialization")
-                                  .property("value", &schema_metadata_actor::value)
-                                  .serialization()
-                                  .field("value", "v")
+                                  .property("value", &schema_metadata_actor::value,
+                                            caors::serialization::field{.name = "v"})
+                                  .metadata(caors::serialization::record{})
                                   .commit();
 
   REQUIRE(registration_result_ok(status));

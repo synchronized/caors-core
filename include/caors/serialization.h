@@ -16,7 +16,6 @@
 #include "caors/serialization/plan_set.h"
 #include "caors/serialization/reader.h"
 #include "caors/serialization/record_migration.h"
-#include "caors/serialization/schema_query.h"
 #include "caors/serialization/types.h"
 #include "caors/serialization/value_json.h"
 #include "caors/serialization/value_messagepack.h"

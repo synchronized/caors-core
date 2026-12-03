@@ -89,7 +89,6 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
 
   REQUIRE(
       caors::registration::type_<reflected_value_holder>("caors.test.meta.value_reflected_holder")
-          .meta()
           .property("value", &reflected_value_holder::value)
           .property("readonly", &reflected_value_holder::readonly)
           .commit() == caors::error{});
@@ -170,7 +169,6 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
   require_value_test_meta();
 
   REQUIRE(caors::registration::type_<move_only_value>("caors.test.meta.move_only_value")
-              .meta()
               .property("value", &move_only_value::value)
               .commit() == caors::error{});
 
@@ -265,7 +263,6 @@ TEST_CASE("meta any - static type fields do not require container type registrat
 
   REQUIRE(caors::registration::type_<unregistered_nested_vector_holder>(
               "caors.test.meta.unregistered_nested_vector_holder")
-              .meta()
               .property("values", &unregistered_nested_vector_holder::values)
               .commit() == caors::error{});
 

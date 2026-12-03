@@ -104,7 +104,6 @@ void ensure_math_benchmark_types_registered() {
 
   const caors::error status =
       caors::registration::type_<math_benchmark_actor>("caors.benchmark.math_actor")
-          .meta()
           .property("position", &math_benchmark_actor::position)
           .property("rotation", &math_benchmark_actor::rotation)
           .property("transform", &math_benchmark_actor::transform)

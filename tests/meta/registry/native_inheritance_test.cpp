@@ -26,7 +26,6 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
   REQUIRE_FALSE(registration::type_<actor>(context, "test.actor").guid(id).commit());
   REQUIRE_FALSE(registration::type_<player>(context, "test.player")
                     .parent<actor>()
-                    .meta()
                     .factory()
                     .commit());
   auto type = registry.find_type("test.player");

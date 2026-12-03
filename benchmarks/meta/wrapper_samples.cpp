@@ -82,7 +82,6 @@ template <std::size_t Index> [[nodiscard]] error register_property_sample(meta::
   const std::string_view type_name =
       make_type_name(name, "caors.benchmark.wrapper.property.", Index);
   return registration::type_<sample_type>(context, type_name)
-      .meta()
       .property("member", &sample_type::member)
       .property("accessor", &sample_type::get_accessor, &sample_type::set_accessor)
       .property_readonly("readonly", &sample_type::get_readonly)
@@ -96,7 +95,6 @@ template <std::size_t Index> [[nodiscard]] error register_method_sample(meta::co
   std::array<char, 64> name{};
   const std::string_view type_name = make_type_name(name, "caors.benchmark.wrapper.method.", Index);
   return registration::type_<sample_type>(context, type_name)
-      .meta()
       .method("add", static_cast<unary_method>(&sample_type::add))
       .method("add", static_cast<binary_const_method>(&sample_type::add))
       .method("reset", &sample_type::reset)

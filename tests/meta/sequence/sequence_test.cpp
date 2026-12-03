@@ -75,7 +75,6 @@ TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta
 TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
   REQUIRE(
       caors::registration::type_<custom_sequence_holder>("caors.test.meta.custom_sequence_holder")
-          .meta()
           .property("values", &custom_sequence_holder::values)
           .commit()
           .succeeded());
@@ -121,7 +120,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
   REQUIRE(caors::registration::type_<fixed_span_holder>("caors.test.meta.fixed_span_holder")
-              .meta()
               .property("values", &fixed_span_holder::values)
               .commit()
               .succeeded());
@@ -144,7 +142,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   REQUIRE(caors::registration::type_<list_holder>("caors.test.meta.list_holder")
-              .meta()
               .property("values", &list_holder::values)
               .commit()
               .succeeded());
@@ -189,7 +186,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   REQUIRE(caors::registration::type_<vector_holder>("caors.test.meta.vector_holder")
-              .meta()
               .property("values", &vector_holder::values)
               .commit()
               .succeeded());
@@ -273,7 +269,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]") {
   REQUIRE(caors::registration::type_<array_holder>("caors.test.meta.array_holder")
-              .meta()
               .property("values", &array_holder::values)
               .commit()
               .succeeded());
@@ -314,7 +309,6 @@ using namespace test_meta;
 
 TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   REQUIRE(caors::registration::type_<span_holder>("caors.test.meta.span_holder")
-              .meta()
               .property("values", &span_holder::values)
               .commit()
               .succeeded());

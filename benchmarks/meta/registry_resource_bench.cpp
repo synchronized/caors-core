@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/plan_set.h"
 #include "support/benchmark_support.h"
 
 #include "caors/memory/monotonic.h"
@@ -42,11 +43,9 @@ template <std::size_t Index> [[nodiscard]] bool register_resource_type(meta::con
   using value_type = registry_resource_type<Index>;
   const std::string name = "caors.benchmark.registry.resource." + std::to_string(Index);
   return registration::type_<value_type>(context, name)
-      .meta()
-      .property("value", &value_type::value)
+      .property("value", &value_type::value, caors::serialization::field{})
       .method("get_value", &value_type::get_value)
-      .serialization()
-      .field("value")
+      .metadata(caors::serialization::record{})
       .commit()
       .succeeded();
 }

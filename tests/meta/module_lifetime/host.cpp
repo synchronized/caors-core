@@ -21,7 +21,6 @@
 #include "caors/meta/value/view_factory.h"
 #include "caors/registration.h"
 #include "caors/serialization/cap/codec.h"
-#include "caors/serialization/schema_query.h"
 #include "fixture.h"
 
 #include <array>
@@ -105,7 +104,6 @@ int main(int argc, char** argv) {
     }
   }
 
-  const auto host_schema_count = caors::serialization::size(registry_context);
   auto first = register_module(observation, registry, argv[1]);
   if (!first) {
     return fail("首个插件注册失败");
@@ -125,6 +123,8 @@ int main(int argc, char** argv) {
   auto second_value = output.finish();
   if (!second_value || !second_value->as_string())
     return fail("插件 Codec 生成独立字符串失败");
+  if (!second_type.metadata().find<caors::serialization::record>())
+    return fail("宿主未读到第二个插件的记录注解");
   second_type = {};
   std::weak_ptr<const void> second_owner = second->binary;
   if (registry.detach_layer(*second->layer)) {
@@ -204,8 +204,8 @@ int main(int argc, char** argv) {
       !category || !category->as_string() || *category->as_string() != "fixture")
     return fail("宿主未读到插件登记的命名元数据");
   auto record_metadata = [&] { return reflected.metadata().find<caors::serialization::record>(); };
-  if (caors::serialization::size(registry_context) <= host_schema_count)
-    return fail("已发布插件的 Schema 未计入宿主注册表");
+  if (!reflected_property.metadata().find<caors::serialization::field>())
+    return fail("宿主未读到已发布插件的字段注解");
   auto proxy_facade = reflected.capability<module_proxy_capability>();
   auto proxy_result = owned.ref().capability<module_proxy_capability>();
   if (!proxy_result)
@@ -269,20 +269,18 @@ int main(int argc, char** argv) {
     (void)invocation.get();
     return fail("插件 method 没有进入 in-flight 状态");
   }
-  if (registry.detach_layer(*first->layer) ||
-      caors::serialization::size(registry_context) != host_schema_count ||
-      first->layer->in_flight_calls() == 0 || registry.find_type("caors.test.plugin.reflected") ||
-      reflected || reflected_property || reflected_accessor || reflected_method ||
-      reflected_overload || reflected_nested || owned || object ||
-      reflected.create_owned(caors::meta::construction_source::factory) || factory_owned ||
-      constructor_owned || codec || codec.can_write() || *codec_view ||
+  if (registry.detach_layer(*first->layer) || first->layer->in_flight_calls() == 0 ||
+      registry.find_type("caors.test.plugin.reflected") || reflected || reflected_property ||
+      reflected_accessor || reflected_method || reflected_overload || reflected_nested || owned ||
+      object || reflected.create_owned(caors::meta::construction_source::factory) ||
+      factory_owned || constructor_owned || codec || codec.can_write() || *codec_view ||
       codec_view->write(detached_output.events()) != caors::serialization::errc::unsupported ||
       reflected_object || created_owner || enum_value || record_metadata() ||
-      caors::serialization::contains(reflected) || reflected.metadata().find(category_key) ||
-      proxy_capability || proxy_facade || typed_proxy || typed_proxy.proxy_value() != 0 ||
-      proxy_view || sequence || set || associative || *key_iterator || (*map_iterator).first ||
-      key_iterator != set.end() || pair || tuple || variant || variant_value.available() ||
-      optional->valid() || optional_value.available()) {
+      reflected_property.metadata().find<caors::serialization::field>() ||
+      reflected.metadata().find(category_key) || proxy_capability || proxy_facade || typed_proxy ||
+      typed_proxy.proxy_value() != 0 || proxy_view || sequence || set || associative ||
+      *key_iterator || (*map_iterator).first || key_iterator != set.end() || pair || tuple ||
+      variant || variant_value.available() || optional->valid() || optional_value.available()) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
