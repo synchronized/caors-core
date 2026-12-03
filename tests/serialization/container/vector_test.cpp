@@ -4,6 +4,7 @@
 // 原测试文件：serialization_vector_deserializes_vector_fields_from_arrays_test.cpp
 
 #include "actor_plan_test_support.h"
+#include "caors/serialization/json.h"
 #include "owned_int_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -59,12 +60,13 @@ TEST_CASE("向量字段按冻结的序列策略读写", "[serialization]") {
   actor.scores.push_back(1);
   actor.scores.push_back(2);
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2]})");
 
   sequence_view_vector_actor decoded{};
-  const auto result = caors::read_json_from(plan, decoded, R"({"scores":[3,4]})");
+  const auto result =
+      caors::serialization::json::restore_into(plan, decoded, R"({"scores":[3,4]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.size() == 2);
@@ -94,14 +96,14 @@ TEST_CASE("冻结计划按 GUID 字符串读写向量字段", "[serialization]")
   actor.ids.push_back(*first);
   actor.ids.push_back(*second);
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(
       text.value() ==
       R"({"ids":["2f6d1f64-7a3a-4db2-9a2d-123456789abc","5ed39a97-7b20-4d87-86ac-e62a4a615b10"]})");
 
   guid_vector_actor decoded{};
-  const auto result = caors::read_json_from(
+  const auto result = caors::serialization::json::restore_into(
       plan, decoded,
       R"({"ids":["5ed39a97-7b20-4d87-86ac-e62a4a615b10","2f6d1f64-7a3a-4db2-9a2d-123456789abc"]})");
 
@@ -127,7 +129,7 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
   actor.groups.push_back(caors::vector<int>{1, 2});
   actor.groups.push_back(caors::vector<int>{3});
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"groups":[[1,2],[3]]})");
 
@@ -144,7 +146,8 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
              .content.get_if<std::int64_t>() == 2);
 
   nested_vector_values_actor decoded{};
-  const auto result = caors::read_json_from(plan, decoded, R"({"groups":[[4,5],[6]]})");
+  const auto result =
+      caors::serialization::json::restore_into(plan, decoded, R"({"groups":[[4,5],[6]]})");
   REQUIRE(result.succeeded());
   REQUIRE(decoded.groups.size() == 2);
   REQUIRE(decoded.groups[0].size() == 2);
@@ -186,7 +189,7 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
   actor.stats.push_back(nested_stats{1, 2.5F});
   actor.stats.push_back(nested_stats{3, 4.5F});
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
   CHECK(*text == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
 
@@ -263,14 +266,14 @@ TEST_CASE("显式选择可空整数表示后独占指针向量可以读写", "[s
   actor.values.push_back(std::unique_ptr<int>{});
   actor.values.push_back(std::make_unique<int>(9));
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
   CHECK(*text == R"({"values":[7,null,9]})");
 
   unique_ptr_vector_actor decoded{};
-  REQUIRE(caors::read_json_from(plan, decoded, R"({"values":[4,null,6]})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, decoded, R"({"values":[4,null,6]})"));
   auto* before = decoded.values.front().get();
-  CHECK_FALSE(caors::read_json_from(plan, decoded, R"({"values":[1,"bad"]})"));
+  CHECK_FALSE(caors::serialization::json::restore_into(plan, decoded, R"({"values":[1,"bad"]})"));
   CHECK(decoded.values.front().get() == before);
   REQUIRE(decoded.values.size() == 3);
   REQUIRE(decoded.values[0] != nullptr);
@@ -296,7 +299,7 @@ TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]
   actor.scores.push_back(2);
   actor.scores.push_back(3);
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[1,2,3]})");
 
@@ -320,11 +323,11 @@ TEST_CASE("位向量在 JSON 和不可变值中保持布尔数组", "[serializat
       caors::guid::literal("019e21ae-9c10-4cdf-b161-2838ea715cd4"), "flags");
   const auto plan = plans.find(type).value();
   bit_vector_actor source{{true, false, true}};
-  auto json = caors::to_json(plan, source);
+  auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json.succeeded());
   CHECK(json.value() == R"({"flags":[true,false,true]})");
   bit_vector_actor decoded{{false}};
-  REQUIRE(caors::read_json_from(plan, decoded, json.value()).succeeded());
+  REQUIRE(caors::serialization::json::restore_into(plan, decoded, json.value()).succeeded());
   CHECK(decoded.flags == source.flags);
   auto value = plan.capture(caors::meta::make_any_ref(type, source));
   REQUIRE(value.succeeded());

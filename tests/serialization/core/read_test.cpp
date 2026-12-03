@@ -4,8 +4,9 @@
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
 #include "actor_plan_test_support.h"
-#include "immutable_value_test_support.h"
+#include "caors/serialization/json.h"
 #include "caors/serialization/record_migration.h"
+#include "immutable_value_test_support.h"
 
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
@@ -37,7 +38,7 @@ TEST_CASE("serialization - parses json and deserializes reflected struct fields"
   auto [plans, type] = actor_plans();
   const auto plan = plans.find(type).value();
 
-  const caors::serialization::value_result parsed = caors::serialization::parse_json(
+  const caors::serialization::value_result parsed = caors::serialization::json::parse(
       R"({"id":7,"health":95.5,"active":true,"name":"Ada\nLovelace"})");
   REQUIRE(parsed.succeeded());
   REQUIRE(parsed->as_record());
@@ -47,8 +48,8 @@ TEST_CASE("serialization - parses json and deserializes reflected struct fields"
   CHECK(*name->content.as_string() == "Ada\nLovelace");
 
   reader_actor actor{};
-  const auto result =
-      caors::read_json_from(plan, actor, R"({"id":7,"health":95.5,"active":true,"name":"Ada"})");
+  const auto result = caors::serialization::json::restore_into(
+      plan, actor, R"({"id":7,"health":95.5,"active":true,"name":"Ada"})");
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
@@ -61,8 +62,8 @@ TEST_CASE("serialization - json reader deserializes unordered fields directly", 
   auto [plans, type] = actor_plans();
   const auto plan = plans.find(type).value();
   reader_actor actor{};
-  const auto result =
-      caors::read_json_from(plan, actor, R"({"name":"Ada","active":true,"health":95.5,"id":7})");
+  const auto result = caors::serialization::json::restore_into(
+      plan, actor, R"({"name":"Ada","active":true,"health":95.5,"id":7})");
 
   REQUIRE(result.succeeded());
   CHECK(actor.id == 7);
@@ -75,7 +76,7 @@ TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
   caors::core::value stored;
   {
     caors::stack_resource scratch{256};
-    auto parsed = caors::serialization::parse_json(R"({"items":["Alice"]})", {}, &scratch);
+    auto parsed = caors::serialization::json::parse(R"({"items":["Alice"]})", {}, &scratch);
     REQUIRE(parsed);
     stored = std::move(*parsed);
   }
@@ -91,16 +92,16 @@ TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
 TEST_CASE("serialization - json text reader applies duplicate key policy", "[serialization]") {
   namespace ser = caors::serialization;
   constexpr std::string_view text = R"({"id":1,"id":2})";
-  ser::json_options options{};
-  options.duplicate_key_policy = ser::json_duplicate_key_policy::use_last;
-  auto last = ser::parse_json(text, options);
+  ser::json::options options{};
+  options.duplicate_key_policy = ser::json::duplicate_key_policy::use_last;
+  auto last = ser::json::parse(text, options);
   REQUIRE(last);
   REQUIRE(last->find_field("id"));
   CHECK(last->find_field("id")->content == caors::core::value{std::uint64_t{2}});
 
   auto [plans, type] = actor_plans();
   reader_actor actor{};
-  auto result = caors::read_json_from(plans.find(type).value(), actor, text);
+  auto result = caors::serialization::json::restore_into(plans.find(type).value(), actor, text);
   REQUIRE_FALSE(result);
   CHECK(result.error().cause == ser::errc::duplicate_name);
   CHECK(actor.id == 0);
@@ -114,7 +115,7 @@ using namespace caors::tests::serialization;
 
 TEST_CASE("serialization - rejects invalid json", "[serialization]") {
   const caors::serialization::value_result parsed =
-      caors::serialization::parse_json(R"({"id":1,})");
+      caors::serialization::json::parse(R"({"id":1,})");
 
   CHECK(parsed.failed());
   CHECK(parsed.error().code().category() == caors::serialization::error_category());
@@ -122,33 +123,33 @@ TEST_CASE("serialization - rejects invalid json", "[serialization]") {
 }
 
 TEST_CASE("serialization - json parser applies parser side options", "[serialization]") {
-  caors::serialization::json_options options{};
+  caors::serialization::json::options options{};
 
   options.allow_trailing_commas = true;
   caors::serialization::value_result trailing =
-      caors::serialization::parse_json(R"({"id":1,})", options);
+      caors::serialization::json::parse(R"({"id":1,})", options);
   REQUIRE(trailing.succeeded());
   REQUIRE(trailing->as_record());
   CHECK(trailing->as_record()->fields.size() == 1U);
 
   options = {};
   options.max_parse_depth = 1;
-  caors::serialization::value_result shallow = caors::serialization::parse_json(R"([1])", options);
+  caors::serialization::value_result shallow = caors::serialization::json::parse(R"([1])", options);
   REQUIRE(shallow.succeeded());
   caors::serialization::value_result too_deep =
-      caors::serialization::parse_json(R"([[1]])", options);
+      caors::serialization::json::parse(R"([[1]])", options);
   REQUIRE(too_deep.failed());
   CHECK(too_deep.error() == caors::serialization::errc::recursion_limit);
 
   options = {};
-  options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::reject;
+  options.duplicate_key_policy = caors::serialization::json::duplicate_key_policy::reject;
   caors::serialization::value_result duplicate =
-      caors::serialization::parse_json(R"({"id":1,"id":2})", options);
+      caors::serialization::json::parse(R"({"id":1,"id":2})", options);
   REQUIRE(duplicate.failed());
   CHECK(duplicate.error() == caors::serialization::errc::duplicate_name);
 
-  options.duplicate_key_policy = caors::serialization::json_duplicate_key_policy::use_last;
-  duplicate = caors::serialization::parse_json(R"({"id":1,"id":2})", options);
+  options.duplicate_key_policy = caors::serialization::json::duplicate_key_policy::use_last;
+  duplicate = caors::serialization::json::parse(R"({"id":1,"id":2})", options);
   REQUIRE(duplicate.succeeded());
   const caors::core::value* id = test_field_value(*duplicate, "id");
   REQUIRE(id != nullptr);
@@ -157,10 +158,10 @@ TEST_CASE("serialization - json parser applies parser side options", "[serializa
 }
 
 TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[serialization]") {
-  using caors::serialization::parse_json;
-  const auto negative = parse_json("-9223372036854775808").value();
-  const auto positive = parse_json("18446744073709551615").value();
-  const auto exponent = parse_json("-12.5E-1").value();
+  using caors::serialization::json::parse;
+  const auto negative = caors::serialization::json::parse("-9223372036854775808").value();
+  const auto positive = caors::serialization::json::parse("18446744073709551615").value();
+  const auto exponent = caors::serialization::json::parse("-12.5E-1").value();
   REQUIRE(negative.get_if<std::int64_t>());
   REQUIRE(positive.get_if<std::uint64_t>());
   REQUIRE(exponent.get_if<double>());
@@ -170,7 +171,7 @@ TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[ser
   for (auto text : {"01", "-.5", "1.", "1e+", "1e999", "18446744073709551616",
                     "-9223372036854775809"}) {
     CAPTURE(text);
-    const auto parsed = parse_json(text);
+    const auto parsed = caors::serialization::json::parse(text);
     REQUIRE_FALSE(parsed);
     CHECK(parsed.error() == caors::serialization::errc::invalid_argument);
   }
@@ -178,7 +179,7 @@ TEST_CASE("旧 JSON DOM 读取保留整数符号、指数和数值边界", "[ser
 
 TEST_CASE("serialization - json parser decodes unicode escapes as utf8", "[serialization]") {
   const caors::serialization::value_result parsed =
-      caors::serialization::parse_json(R"({"text":"caf\u00e9 \ud83d\ude00"})");
+      caors::serialization::json::parse(R"({"text":"caf\u00e9 \ud83d\ude00"})");
   REQUIRE(parsed.succeeded());
   const caors::core::value* text = test_field_value(*parsed, "text");
   REQUIRE(text != nullptr);
@@ -193,7 +194,7 @@ TEST_CASE("serialization - json parser decodes unicode escapes as utf8", "[seria
                               "\x80");
 
   const caors::serialization::value_result invalid =
-      caors::serialization::parse_json(R"({"text":"\ud83d"})");
+      caors::serialization::json::parse(R"({"text":"\ud83d"})");
   REQUIRE(invalid.failed());
   CHECK(invalid.error() == caors::serialization::errc::invalid_argument);
 }
@@ -239,12 +240,13 @@ TEST_CASE("冻结记录按字符和登记的枚举名称往返", "[serialization
   CHECK(decoded.code == actor.code);
   CHECK(decoded.color == actor.color);
   CHECK(decoded.state == actor.state);
-  REQUIRE(caors::read_json_from(plan, decoded, R"({"code":"Z","color":"red","state":"disabled"})"));
+  REQUIRE(caors::serialization::json::restore_into(
+      plan, decoded, R"({"code":"Z","color":"red","state":"disabled"})"));
   CHECK(decoded.code == 'Z');
   CHECK(decoded.color == scalar_color::red);
   CHECK(decoded.state == scalar_state::disabled);
   for (auto text : {R"({"code":"AB"})", R"({"color":"unknown"})", R"({"color":300})"}) {
-    CHECK_FALSE(caors::read_json_from(plan, decoded, text));
+    CHECK_FALSE(caors::serialization::json::restore_into(plan, decoded, text));
     CHECK(decoded.code == 'Z');
     CHECK(decoded.color == scalar_color::red);
   }
@@ -315,8 +317,9 @@ TEST_CASE("冻结版本决定字段集合，新必填字段由相邻版本迁移
   const auto old_plan = v2.find(old_type).value();
   const auto new_plan = v3.find(new_type).value();
   const versioned_actor source{1, 10, 20, 30};
-  CHECK(caors::to_json(old_plan, source).value() == R"({"current":20,"id":1})");
-  CHECK(caors::to_json(new_plan, source).value() == R"({"current":20,"future":30,"id":1})");
+  CHECK(caors::serialization::json::encode(old_plan, source).value() == R"({"current":20,"id":1})");
+  CHECK(caors::serialization::json::encode(new_plan, source).value() ==
+        R"({"current":20,"future":30,"id":1})");
 
   const auto old = old_plan.capture(caors::meta::make_any_ref(old_type, source)).value();
   versioned_actor target{0, 11, 0, 33};
@@ -343,8 +346,9 @@ TEST_CASE("冻结版本决定字段集合，新必填字段由相邻版本迁移
   CHECK_FALSE(old.find_field("future"));
 
   constexpr auto extra = R"({"id":3,"legacy":33,"current":44,"future":55})";
-  CHECK_FALSE(caors::read_json_from(old_plan, target, extra));
-  REQUIRE(caors::read_json_from(old_plan, target, extra, {.ignore_unknown_fields = true}));
+  CHECK_FALSE(caors::serialization::json::restore_into(old_plan, target, extra));
+  REQUIRE(caors::serialization::json::restore_into(old_plan, target, extra,
+                                                   {.ignore_unknown_fields = true}));
   CHECK(target.id == 3);
   CHECK(target.current == 44);
   CHECK(target.legacy == 11);
@@ -458,7 +462,7 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   auto plan = frozen.find(registry.resolve<schema_partial_actor>()).value();
   schema_partial_actor actor{"initial", 42, false};
   // xml 是合法字符串；允许的业务格式由调用方检查。
-  REQUIRE(ser::read_json_from(plan, actor, R"({"format":"xml"})"));
+  REQUIRE(ser::json::restore_into(plan, actor, R"({"format":"xml"})"));
   CHECK(actor.format == "xml");
   CHECK(actor.priority == 42);
   CHECK_FALSE(actor.enabled);
@@ -468,14 +472,14 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
                                  .result_resource = &result_resource};
   for (auto text : {R"({"priority":3,"extra":[{"a":1,"a":2}]})",
                     R"({"priority":3,"extra":[1e999]})", R"({"priority":3,"extra":[1,2,)"}) {
-    CHECK_FALSE(ser::read_json_from(plan, actor, text, options));
+    CHECK_FALSE(ser::json::restore_into(plan, actor, text, options));
     CHECK(actor.priority == 42);
   }
-  auto unknown = ser::read_json_from(plan, actor, R"({"priority":3,"extra":1})");
+  auto unknown = ser::json::restore_into(plan, actor, R"({"priority":3,"extra":1})");
   REQUIRE_FALSE(unknown);
   CHECK(unknown.error().path == caors::base::vector<caors::base::string>{"extra"});
   CHECK(actor.priority == 42);
-  REQUIRE(ser::read_json_from(plan, actor, R"({"priority":3,"extra":[1e-999]})", options));
+  REQUIRE(ser::json::restore_into(plan, actor, R"({"priority":3,"extra":[1e-999]})", options));
   CHECK(actor.priority == 3);
   CHECK(result_resource.statistics().allocation_count == 0);
 }

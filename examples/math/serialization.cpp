@@ -3,8 +3,8 @@
 
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/serialization/json.h"
 #include "caors/serialization/math_records.h"
-#include "caors/serialization/plan_io.h"
 #include <iostream>
 
 namespace {
@@ -50,13 +50,13 @@ int main() {
   config.projection =
       caors::math::perspective_rh_zo(caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F, 100.0F);
 
-  auto text = ser::to_json(plan, config);
+  auto text = ser::json::encode(plan, config);
   if (!text)
     return 1;
   std::cout << *text << '\n';
 
   camera_config decoded{};
-  if (!ser::read_json_from(plan, decoded, *text) || decoded.position != config.position ||
+  if (!ser::json::restore_into(plan, decoded, *text) || decoded.position != config.position ||
       decoded.rotation != config.rotation || decoded.viewport != config.viewport ||
       decoded.projection != config.projection)
     return 1;

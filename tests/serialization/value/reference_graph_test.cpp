@@ -4,8 +4,8 @@
 #include "caors/core/type_identity.h"
 #include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/serialization/json.h"
 #include "caors/serialization/plan_set.h"
-#include "caors/serialization/value_json.h"
 
 #include <catch2/catch_all.hpp>
 #include <vector>
@@ -68,9 +68,9 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   const graph nodes{{a, {{b}, {b}, {}}}, {b, {{a}, {unknown}}}};
   auto captured = root.capture(meta::any_ref::from(registry.resolve<graph>(), &nodes));
   REQUIRE(captured);
-  auto json = encode_value_json(*captured);
+  auto json = json::encode(*captured);
   REQUIRE(json);
-  auto decoded = decode_value_json(*json);
+  auto decoded = json::decode(*json);
   REQUIRE(decoded);
   auto restored = root.construct(*decoded);
   REQUIRE(restored);

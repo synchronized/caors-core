@@ -5,6 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "caors/memory.h"
+#include "caors/serialization/json.h"
 #include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -61,7 +62,7 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
   source.labels.emplace("role", "engineer");
   source.maybe.emplace("present");
   source.choice.emplace<caors::string>("variant");
-  auto json = caors::to_json(plan, source);
+  auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
 
@@ -79,7 +80,8 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
   };
   REQUIRE(decoded != nullptr);
 
-  const auto result = caors::read_json_from(plan, *decoded, *json, {.result_resource = &tracking});
+  const auto result = caors::serialization::json::restore_into(plan, *decoded, *json,
+                                                               {.result_resource = &tracking});
   REQUIRE(result.succeeded());
 
   CHECK(decoded->names.get_allocator().resource() == &tracking);

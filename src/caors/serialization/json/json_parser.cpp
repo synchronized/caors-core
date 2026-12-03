@@ -3,7 +3,7 @@
 
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/json.h"
+#include "caors/serialization/json/value.h"
 #include "json_number.h"
 
 #include <cstddef>
@@ -16,7 +16,7 @@ namespace {
 
 class json_parser final : private json_cursor {
 public:
-  json_parser(std::string_view text, json_options options,
+  json_parser(std::string_view text, json::options options,
               memory::memory_resource* scratch_resource) noexcept
       : json_cursor(text, 0, text.size()), options_(options), scratch_resource_(scratch_resource) {}
 
@@ -198,12 +198,12 @@ private:
       }
 
       switch (options_.duplicate_key_policy) {
-      case json_duplicate_key_policy::use_first:
+      case json::duplicate_key_policy::use_first:
         return {};
-      case json_duplicate_key_policy::use_last:
+      case json::duplicate_key_policy::use_last:
         member.content = std::move(value);
         return {};
-      case json_duplicate_key_policy::reject:
+      case json::duplicate_key_policy::reject:
         return {errc::duplicate_name};
       }
       break;
@@ -213,7 +213,7 @@ private:
     return {};
   }
 
-  json_options options_{};
+  json::options options_{};
   memory::memory_resource* scratch_resource_ = nullptr;
 };
 
@@ -221,14 +221,14 @@ private:
 } // namespace caors::serialization::detail
 
 namespace caors::serialization {
-value_result parse_json(std::string_view text) { return parse_json(text, json_options{}); }
+value_result json::parse(std::string_view text) { return json::parse(text, json::options{}); }
 
-value_result parse_json(std::string_view text, json_options options) {
-  return parse_json(text, options, nullptr);
+value_result json::parse(std::string_view text, json::options options) {
+  return json::parse(text, options, nullptr);
 }
 
-value_result parse_json(std::string_view text, json_options options,
-                        memory_resource* scratch_resource) {
+value_result json::parse(std::string_view text, json::options options,
+                         memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   detail::json_parser parser{text, options, scope.resource()};
   return parser.parse();

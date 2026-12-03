@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/value_json.h"
+#include "caors/serialization/json/value.h"
 
 #include <catch2/catch_all.hpp>
 #include <limits>
@@ -9,16 +9,15 @@
 namespace {
 using namespace caors;
 using core::value;
-using serialization::encode_value_json;
 
 void check_node(const value& v, std::string_view expected) {
-  auto text = encode_value_json(v);
+  auto text = caors::serialization::json::encode(v);
   REQUIRE(text);
   base::string document{R"({"$format":"caors.value","$version":1,"$value":)"};
   document.append(expected);
   document.push_back('}');
   CHECK(*text == document);
-  auto restored = serialization::decode_value_json(document);
+  auto restored = serialization::json::decode(document);
   REQUIRE(restored);
   CHECK(*restored == v);
 }
@@ -59,23 +58,23 @@ TEST_CASE("自描述 JSON 保留集合模式、键的类型与标签", "[seriali
 }
 
 TEST_CASE("自描述 JSON 拒绝非法 UTF-8 及超预算输出", "[serialization]") {
-  CHECK_FALSE(encode_value_json(value{"\xff"}));
+  CHECK_FALSE(caors::serialization::json::encode(value{"\xff"}));
   std::array fields{core::record_field{"\xff", value{}}};
-  CHECK_FALSE(encode_value_json(*value::record({}, fields)));
-  CHECK_FALSE(encode_value_json(value{}, {.max_nodes = 0}));
-  auto sample = encode_value_json(value{});
+  CHECK_FALSE(caors::serialization::json::encode(*value::record({}, fields)));
+  CHECK_FALSE(caors::serialization::json::encode(value{}, {.max_nodes = 0}));
+  auto sample = caors::serialization::json::encode(value{});
   REQUIRE(sample);
-  CHECK(encode_value_json(value{}, {.max_bytes = sample->size()}));
-  CHECK_FALSE(encode_value_json(value{}, {.max_bytes = sample->size() - 1}));
+  CHECK(caors::serialization::json::encode(value{}, {.max_bytes = sample->size()}));
+  CHECK_FALSE(caors::serialization::json::encode(value{}, {.max_bytes = sample->size() - 1}));
   std::array elements{core::sequence_element{{}, value{}}};
   auto seq = value::sequence(core::sequence_mode::positional, elements);
   REQUIRE(seq);
-  CHECK_FALSE(encode_value_json(*seq, {.max_depth = 1}));
-  CHECK_FALSE(encode_value_json(*seq, {.max_nodes = 1}));
+  CHECK_FALSE(caors::serialization::json::encode(*seq, {.max_depth = 1}));
+  CHECK_FALSE(caors::serialization::json::encode(*seq, {.max_nodes = 1}));
 }
 TEST_CASE("自描述 JSON 接受成员换序并严格校验信封、数值和编码", "[serialization]") {
-  using serialization::decode_value_json;
-  auto good = decode_value_json(
+  using serialization::json::decode;
+  auto good = caors::serialization::json::decode(
       R"({"$value":{"$value":"7","$kind":"u64"},"$version":1,"$format":"caors.value"})");
   REQUIRE(good);
   CHECK(*good == value{7U});
@@ -93,13 +92,13 @@ TEST_CASE("自描述 JSON 接受成员换序并严格校验信封、数值和编
     base::string doc{R"({"$format":"caors.value","$version":1,"$value":)"};
     doc.append(payload);
     doc.push_back('}');
-    auto decoded = decode_value_json(doc);
+    auto decoded = caors::serialization::json::decode(doc);
     REQUIRE_FALSE(decoded);
     CHECK(decoded.error().offset <= doc.size());
   }
-  auto text = encode_value_json(value{"abcdef"});
+  auto text = caors::serialization::json::encode(value{"abcdef"});
   REQUIRE(text);
-  CHECK_FALSE(decode_value_json(*text, {.max_string_bytes = 5}));
-  CHECK_FALSE(decode_value_json(*text, {.max_bytes = text->size() - 1}));
+  CHECK_FALSE(caors::serialization::json::decode(*text, {.max_string_bytes = 5}));
+  CHECK_FALSE(caors::serialization::json::decode(*text, {.max_bytes = text->size() - 1}));
 }
 } // namespace

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/type_identity.h"
 #include "caors/meta/cap/identity_reference.h"
 #include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/cap/scalar.h"
 #include "caors/meta/cap/scalar/model.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/serialization/json.h"
 #include "caors/serialization/plan_set.h"
-#include "caors/serialization/value_json.h"
-#include "caors/core/type_identity.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -84,12 +84,12 @@ TEST_CASE("从本代显式根采集授权字段并写出自描述文档", "[seri
   CHECK_FALSE(
       plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source), {.max_nodes = 3}));
   source.transient = 0;
-  auto encoded = serialization::encode_value_json(*value);
+  auto encoded = serialization::json::encode(*value);
   REQUIRE(encoded);
   CHECK(
       *encoded ==
       R"({"$format":"caors.value","$version":1,"$value":{"$kind":"record","$type":"78618fa3-3339-46df-a002-93245574c022","$value":{"$type":{"$kind":"record","$type":"78618fa3-3339-46df-a002-93245574c021","$value":{"x":{"$kind":"f32","$value":1.25}}},"score":{"$kind":"i64","$value":"7"}}}})");
-  auto decoded = serialization::decode_value_json(*encoded);
+  auto decoded = serialization::json::decode(*encoded);
   REQUIRE(decoded);
   CHECK(*decoded == *value);
   CHECK_FALSE(plan->capture(meta::any_ref::from(registry.resolve<position>(), &source.location)));

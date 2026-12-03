@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/json.h"
 #include "serialization_test_support.h"
 
 #include "caors/base/clock.h"
@@ -91,7 +92,7 @@ TEST_CASE("serialization - built in codecs roundtrip chrono values as integers",
       std::chrono::system_clock::time_point{std::chrono::milliseconds{1700000000123}},
   };
 
-  const auto text = ser::to_json(plan, actor);
+  const auto text = ser::json::encode(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"timeout":2500,"timestamp":1700000000123})");
 
@@ -108,7 +109,7 @@ TEST_CASE("serialization - built in codecs roundtrip chrono values as integers",
 
   codec_chrono_actor decoded{};
   const auto result =
-      ser::read_json_from(plan, decoded, R"({"timeout":125,"timestamp":1700000000456})");
+      ser::json::restore_into(plan, decoded, R"({"timeout":125,"timestamp":1700000000456})");
 
   REQUIRE(result.succeeded());
   CHECK(decoded.timeout == std::chrono::milliseconds{125});
@@ -123,7 +124,7 @@ TEST_CASE("serialization - built in codecs roundtrip filesystem paths as strings
 
   codec_path_actor actor{std::filesystem::path{"assets/textures/albedo.png"}};
 
-  const auto text = ser::to_json(plan, actor);
+  const auto text = ser::json::encode(plan, actor);
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"path":"assets/textures/albedo.png"})");
 
@@ -135,7 +136,7 @@ TEST_CASE("serialization - built in codecs roundtrip filesystem paths as strings
   CHECK(*path->content.as_string() == "assets/textures/albedo.png");
 
   codec_path_actor decoded{};
-  const auto result = ser::read_json_from(plan, decoded, R"({"path":"levels/start.scene"})");
+  const auto result = ser::json::restore_into(plan, decoded, R"({"path":"levels/start.scene"})");
 
   REQUIRE(result.succeeded());
   CHECK(decoded.path.generic_string() == "levels/start.scene");

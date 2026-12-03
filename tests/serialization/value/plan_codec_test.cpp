@@ -6,9 +6,9 @@
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/cap/codec/std.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/plan_io.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 #include "caors/serialization/plan_set.h"
-#include "caors/serialization/value_json.h"
 
 #include <algorithm>
 #include <array>
@@ -92,10 +92,10 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   auto path_plan = plans.find(path_type).value();
   path name{u8"地图/角色"};
   auto host = meta::make_any_ref(path_type, name);
-  CHECK(to_json(path_plan, host.as_const()).value() == R"("地图/角色")");
-  auto wire = to_messagepack(path_plan, host.as_const()).value();
+  CHECK(json::encode(path_plan, host.as_const()).value() == R"("地图/角色")");
+  auto wire = messagepack::encode(path_plan, host.as_const()).value();
   name.clear();
-  REQUIRE(read_messagepack_from(path_plan, host, wire.view()));
+  REQUIRE(messagepack::restore_into(path_plan, host, wire.view()));
   CHECK(name == path{u8"地图/角色"});
   const char invalid_byte = static_cast<char>(0xff);
   const core::value invalid_text{std::string_view{&invalid_byte, 1}};
@@ -113,8 +113,8 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   auto time_plan = plans.find(time_type).value();
   instant time{std::chrono::duration_cast<instant::duration>(std::chrono::microseconds{-1999})};
   auto current = meta::make_any_ref(time_type, time);
-  CHECK(to_json(time_plan, current.as_const()).value() == "-1");
-  REQUIRE(read_json_from(time_plan, current, "14"));
+  CHECK(json::encode(time_plan, current.as_const()).value() == "-1");
+  REQUIRE(json::restore_into(time_plan, current, "14"));
   CHECK(time == instant{std::chrono::milliseconds{14}});
   if constexpr (std::ratio_less_v<instant::duration::period, std::milli>) {
     CHECK_FALSE(
@@ -140,7 +140,7 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   auto plan = frozen.find(type).value();
   sample target{12};
   auto ref = meta::make_any_ref(type, target);
-  CHECK(to_json(plan, ref.as_const()).value() == R"({"count":12})");
+  CHECK(json::encode(plan, ref.as_const()).value() == R"({"count":12})");
   value_writer output;
   REQUIRE(plan.write(output.events(), ref.as_const()));
   auto logical = output.finish();
@@ -148,17 +148,17 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   CHECK_FALSE(output.finish());
   CHECK(output.events().write_null());
   REQUIRE(plan.restore_into(ref, serialization::reader_node{*logical}));
-  auto wire = to_messagepack(plan, ref.as_const()).value();
+  auto wire = messagepack::encode(plan, ref.as_const()).value();
   target.n = 0;
-  REQUIRE(read_messagepack_from(plan, ref, wire.view()));
+  REQUIRE(messagepack::restore_into(plan, ref, wire.view()));
   CHECK(target.n == 12);
-  CHECK_FALSE(read_json_from(plan, ref, R"({"unsupported":9})"));
+  CHECK_FALSE(json::restore_into(plan, ref, R"({"unsupported":9})"));
   CHECK(target.n == 12);
-  REQUIRE(
-      read_json_from(plan, ref, R"({"count":9,"extra":[[[5]]]})", {.ignore_unknown_fields = true}));
+  REQUIRE(json::restore_into(plan, ref, R"({"count":9,"extra":[[[5]]]})",
+                             {.ignore_unknown_fields = true}));
   CHECK(target.n == 9);
-  CHECK_FALSE(read_json_from(plan, ref, R"({"count":12,"extra":[[[5]]]})",
-                             {.max_depth = 3, .ignore_unknown_fields = true}));
+  CHECK_FALSE(json::restore_into(plan, ref, R"({"count":12,"extra":[[[5]]]})",
+                                 {.max_depth = 3, .ignore_unknown_fields = true}));
   CHECK(target.n == 9);
 }
 TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并往返自描述 JSON",
@@ -185,9 +185,9 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
   auto ref = meta::any_ref::from(type, &item);
   auto captured = root.capture(ref);
   REQUIRE(captured);
-  auto json = encode_value_json(*captured);
+  auto json = json::encode(*captured);
   REQUIRE(json);
-  auto input = decode_value_json(*json);
+  auto input = json::decode(*json);
   REQUIRE(input);
   auto owned = root.construct(*input);
   REQUIRE(owned);

@@ -4,6 +4,7 @@
 #include "actor_plan_test_support.h"
 #include "caors/meta/cap/representation/model.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json.h"
 #include "owned_int_test_support.h"
 #include <memory>
 
@@ -37,7 +38,8 @@ TEST_CASE("冻结计划将异质 pair 字段按具名记录往返", "[serializat
   pair_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *captured));
   CHECK(decoded.entry == actor.entry);
-  REQUIRE(caors::read_json_from(plan, decoded, R"({"entry":{"number":9,"name":"nine"}})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, decoded,
+                                                   R"({"entry":{"number":9,"name":"nine"}})"));
   CHECK(decoded.entry.first == 9);
   CHECK(decoded.entry.second == "nine");
 }
@@ -101,13 +103,15 @@ TEST_CASE("异质 tuple 字段使用显式具名表达，失败时保留目标",
   auto [plans, type] = record_plans<tuple_actor>(types);
   auto plan = plans.find(type).value();
   const tuple_actor source{{7, "seven", 1.5F}};
-  const auto text = caors::to_json(plan, source).value();
+  const auto text = caors::serialization::json::encode(plan, source).value();
   CHECK(text == R"({"entry":{"name":"seven","number":7,"weight":1.5}})");
   tuple_actor restored;
-  REQUIRE(caors::read_json_from(plan, restored, text));
+  REQUIRE(caors::serialization::json::restore_into(plan, restored, text));
   CHECK(restored.entry == source.entry);
-  CHECK_FALSE(caors::read_json_from(plan, restored, R"({"entry":{"number":9,"name":"nine"}})"));
-  CHECK_FALSE(caors::read_json_from(plan, restored, R"({"entry":[9,"nine",2.5]})"));
+  CHECK_FALSE(caors::serialization::json::restore_into(plan, restored,
+                                                       R"({"entry":{"number":9,"name":"nine"}})"));
+  CHECK_FALSE(
+      caors::serialization::json::restore_into(plan, restored, R"({"entry":[9,"nine",2.5]})"));
   CHECK(restored.entry == source.entry);
 }
 
@@ -139,13 +143,13 @@ TEST_CASE("记录中的 variant 按稳定标签采集和恢复异质分支", "[s
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
   CHECK(decoded.entry == actor.entry);
   const variant_actor next{2.5F};
-  const auto json = caors::to_json(plan, next);
+  const auto json = caors::serialization::json::encode(plan, next);
   REQUIRE(json);
-  REQUIRE(caors::read_json_from(plan, decoded, *json));
+  REQUIRE(caors::serialization::json::restore_into(plan, decoded, *json));
   CHECK(decoded.entry == next.entry);
   for (auto bad : {R"({"entry":{"$case":40,"$value":1}})", R"({"entry":{"$case":10}})",
                    R"({"entry":{"$case":10,"$value":"bad"}})"}) {
-    REQUIRE_FALSE(caors::read_json_from(plan, decoded, bad));
+    REQUIRE_FALSE(caors::serialization::json::restore_into(plan, decoded, bad));
     CHECK(decoded.entry == next.entry);
   }
 }
@@ -175,13 +179,15 @@ TEST_CASE("只移动宿主按稳定标签恢复同类型的不同分支", "[seri
   auto [plans, type] = record_plans<repeated_variant_actor>(types);
   const auto plan = plans.find(type).value();
   repeated_variant_actor actor;
-  REQUIRE_FALSE(caors::read_json_from(plan, actor, R"({"entry":{"$case":40,"$value":"bad"}})"));
+  REQUIRE_FALSE(caors::serialization::json::restore_into(
+      plan, actor, R"({"entry":{"$case":40,"$value":"bad"}})"));
   REQUIRE(actor.entry.index() == 0);
   CHECK(std::get<0>(actor.entry) == 3);
-  REQUIRE(caors::read_json_from(plan, actor, R"({"entry":{"$case":40,"$value":11}})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, actor,
+                                                   R"({"entry":{"$case":40,"$value":11}})"));
   REQUIRE(actor.entry.index() == 1);
   CHECK(std::get<1>(actor.entry) == 11);
-  const auto json = caors::to_json(plan, actor);
+  const auto json = caors::serialization::json::encode(plan, actor);
   REQUIRE(json);
   CHECK(*json == R"({"entry":{"$case":40,"$value":11}})");
   actor.entry.emplace<2>(std::make_unique<int>(12));
@@ -205,12 +211,12 @@ TEST_CASE("显式二元素数组表达保留位置格式，长度或元素无效
   auto [plans, type] = record_plans<point>(types);
   const auto plan = plans.find(type).value();
   point value{3, 4};
-  CHECK(caors::to_json(plan, value).value() == "[3,4]");
+  CHECK(caors::serialization::json::encode(plan, value).value() == "[3,4]");
   for (auto invalid : {"[8]", "[8,9,10]", "[8,{}]"}) {
-    CHECK_FALSE(caors::read_json_from(plan, value, invalid));
+    CHECK_FALSE(caors::serialization::json::restore_into(plan, value, invalid));
     CHECK(value == point{3, 4});
   }
-  REQUIRE(caors::read_json_from(plan, value, "[8,9]"));
+  REQUIRE(caors::serialization::json::restore_into(plan, value, "[8,9]"));
   CHECK(value == point{8, 9});
 }
 
@@ -234,11 +240,11 @@ TEST_CASE("空 tuple 可显式登记为空记录，只读 pair 字段只允许�
   const auto plans = builder.build().value();
   const auto empty_plan = plans.find(registry.resolve<empty>()).value();
   empty blank;
-  CHECK(caors::to_json(empty_plan, blank).value() == "{}");
-  REQUIRE(caors::read_json_from(empty_plan, blank, "{}"));
+  CHECK(caors::serialization::json::encode(empty_plan, blank).value() == "{}");
+  REQUIRE(caors::serialization::json::restore_into(empty_plan, blank, "{}"));
   const auto plan = plans.find(registry.resolve<mixed>()).value();
   mixed source{3, 4};
-  CHECK(caors::to_json(plan, source).value() == R"({"left":3,"right":4})");
+  CHECK(caors::serialization::json::encode(plan, source).value() == R"({"left":3,"right":4})");
   ser::plan_set_builder reader{registry};
   REQUIRE_FALSE(reader.add_root<mixed>(ser::plan_operation::restore_into));
   const auto rejected = reader.build();

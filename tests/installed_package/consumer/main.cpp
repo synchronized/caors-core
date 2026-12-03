@@ -15,6 +15,8 @@
 #include "caors/meta/registry_builder.h"
 #include "caors/platform/shared_library.h"
 #include "caors/serialization.h"
+#include "caors/serialization/json/writer.h"
+#include "caors/serialization/messagepack/writer.h"
 #include "caors/version.h"
 #include "removed_io_api.h"
 
@@ -87,13 +89,15 @@ struct consumer_record {
 };
 
 template <typename... Args>
-concept writes_messagepack = requires(Args&... args) { caors::to_messagepack(args...); };
+concept writes_messagepack =
+    requires(Args&... args) { caors::serialization::messagepack::encode(args...); };
 template <typename... Args>
-concept reads_messagepack = requires(Args&... args) { caors::read_messagepack_from(args...); };
+concept reads_messagepack =
+    requires(Args&... args) { caors::serialization::messagepack::restore_into(args...); };
 template <class... Args>
-concept writes_json = requires(Args&... args) { caors::to_json(args...); };
+concept writes_json = requires(Args&... args) { caors::serialization::json::encode(args...); };
 template <class... Args>
-concept reads_json = requires(Args&... args) { caors::read_json_from(args...); };
+concept reads_json = requires(Args&... args) { caors::serialization::json::restore_into(args...); };
 namespace text_api {
 using namespace caors::serialization;
 template <class... Args> concept makes_text = requires(Args&... args) { to_text(args...); };
@@ -122,19 +126,19 @@ static_assert(!reads_fields<consumer_record, field_reader> &&
               !reads_fields<execution_options, consumer_record, field_reader>);
 } // namespace value_api
 using caors::serialization::execution_options;
-using caors::serialization::json_options;
-static_assert(std::derived_from<caors::serialization::json_writer, caors::serialization::writer>);
-static_assert(std::derived_from<caors::serialization::messagepack_writer, caors::serialization::writer>);
+static_assert(std::derived_from<caors::serialization::json::writer, caors::serialization::writer>);
+static_assert(
+    std::derived_from<caors::serialization::messagepack::writer, caors::serialization::writer>);
 static_assert(writes_json<caors::serialization::plan, consumer_record>);
 static_assert(reads_json<caors::serialization::plan, consumer_record, std::string_view>);
 static_assert(!writes_json<consumer_record>);
-static_assert(!writes_json<consumer_record, json_options>);
+static_assert(!writes_json<consumer_record, caors::serialization::json::options>);
 static_assert(!writes_json<execution_options, consumer_record>);
-static_assert(!writes_json<execution_options, consumer_record, json_options>);
+static_assert(!writes_json<execution_options, consumer_record, caors::serialization::json::options>);
 static_assert(!reads_json<consumer_record, std::string_view>);
-static_assert(!reads_json<consumer_record, std::string_view, json_options>);
+static_assert(!reads_json<consumer_record, std::string_view, caors::serialization::json::options>);
 static_assert(!reads_json<execution_options, consumer_record, std::string_view>);
-static_assert(!reads_json<execution_options, consumer_record, std::string_view, json_options>);
+static_assert(!reads_json<execution_options, consumer_record, std::string_view, caors::serialization::json::options>);
 static_assert(!writes_messagepack<consumer_record>);
 static_assert(!writes_messagepack<caors::serialization::execution_options, consumer_record>);
 static_assert(!reads_messagepack<consumer_record, std::span<const std::byte>>);
@@ -285,34 +289,34 @@ int main() {
     return 1;
   }
 
-  const auto json = ser::to_json(*plan, source);
+  const auto json = ser::json::encode(*plan, source);
   if (!json) {
     std::cerr << "安装包 JSON 写出失败，错误码：" << json.error().cause.value() << '\n';
     return 1;
   }
 
   consumer_record decoded{};
-  const auto read = ser::read_json_from(*plan, decoded, *json);
+  const auto read = ser::json::restore_into(*plan, decoded, *json);
   if (!read || decoded.id != source.id || decoded.count != source.count) {
     std::cerr << "安装包 JSON 往返失败\n";
     return 1;
   }
 
   // 旧写出顺序为 id、count，固定输入独立验证同一份计划按名读取。
-  const auto old = ser::read_json_from(*plan, decoded, R"({"id":12,"count":3})");
+  const auto old = ser::json::restore_into(*plan, decoded, R"({"id":12,"count":3})");
   if (!old || decoded.id != 12 || decoded.count != 3) {
     std::cerr << "安装包读取旧字段顺序失败\n";
     return 1;
   }
 
-  auto bytes = caors::to_messagepack(*plan, source);
-  if (!bytes || !caors::read_messagepack_from(*plan, decoded, bytes->view()) ||
+  auto bytes = caors::serialization::messagepack::encode(*plan, source);
+  if (!bytes || !caors::serialization::messagepack::restore_into(*plan, decoded, bytes->view()) ||
       decoded.id != source.id || decoded.count != source.count) {
     std::cerr << "安装包 MessagePack 往返失败" << std::endl;
     return 1;
   }
 
-  auto input = ser::open_messagepack_reader(*plan, bytes->view());
+  auto input = ser::messagepack::open_reader(*plan, bytes->view());
   if (!input || !(*input)->root().find("count") || !(*input)->root().find("id")) {
     std::cerr << "安装包格式节点读取失败" << std::endl;
     return 1;

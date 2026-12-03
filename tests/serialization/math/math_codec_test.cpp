@@ -3,8 +3,9 @@
 
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
+#include "caors/serialization/json.h"
 #include "caors/serialization/math_records.h"
-#include "caors/serialization/plan_io.h"
+#include "caors/serialization/messagepack.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -63,14 +64,14 @@ TEST_CASE("摄像机与几何字段通过同一数学记录计划往返", "[seri
 
   math_codec_actor decoded{};
   SECTION("JSON") {
-    auto json = ser::to_json(compiled, actor);
+    auto json = ser::json::encode(compiled, actor);
     REQUIRE(json);
-    REQUIRE(ser::read_json_from(compiled, decoded, *json));
+    REQUIRE(ser::json::restore_into(compiled, decoded, *json));
   }
   SECTION("MessagePack") {
-    auto bytes = ser::to_messagepack(compiled, actor);
+    auto bytes = ser::messagepack::encode(compiled, actor);
     REQUIRE(bytes);
-    REQUIRE(ser::read_messagepack_from(compiled, decoded, bytes->view()));
+    REQUIRE(ser::messagepack::restore_into(compiled, decoded, bytes->view()));
   }
   CHECK(caors::math::nearly_equal(decoded.position, actor.position));
   CHECK(caors::math::nearly_equal(decoded.rotation, actor.rotation));

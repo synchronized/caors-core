@@ -4,6 +4,7 @@
 #include "actor_plan_test_support.h"
 #include "caors/memory.h"
 #include "caors/meta/cap/representation/model.h"
+#include "caors/serialization/json.h"
 
 #include <limits>
 
@@ -30,7 +31,7 @@ TEST_CASE("标准容器内的拥有型字符串使用 Plan 的结果资源", "[s
     caors::serialization::execution_options options;
     options.result_resource = &result;
     options.scratch_resource = &scratch;
-    REQUIRE(caors::read_json_from(
+    REQUIRE(caors::serialization::json::restore_into(
         plan, restored,
         R"({"names":["first name long enough to allocate","second name long enough to allocate"]})",
         options));
@@ -106,11 +107,12 @@ TEST_CASE("枚举序列按名称往返，拒绝未知名称并定位未登记的
   auto [plans, type] = record_plans<static_enum_actor>(types);
   const auto plan = plans.find(type).value();
   static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
-  CHECK(caors::to_json(plan, actor).value() == R"({"colors":["blue","red"]})");
-  REQUIRE(caors::read_json_from(plan, actor, R"({"colors":["red","blue"]})"));
+  CHECK(caors::serialization::json::encode(plan, actor).value() == R"({"colors":["blue","red"]})");
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"colors":["red","blue"]})"));
   const std::vector expected{static_enum_color::red, static_enum_color::blue};
   CHECK(actor.colors == expected);
-  const auto invalid = caors::read_json_from(plan, actor, R"({"colors":["blue","green"]})");
+  const auto invalid =
+      caors::serialization::json::restore_into(plan, actor, R"({"colors":["blue","green"]})");
   REQUIRE_FALSE(invalid);
   CHECK(actor.colors == expected);
   actor.colors[1] = static_cast<static_enum_color>(9);
@@ -141,10 +143,10 @@ TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表
   const auto plan = plans.find(type).value();
   constexpr std::string_view json = R"({"flag":"running","value":18446744073709551615})";
   enum_fields actor;
-  REQUIRE(caors::read_json_from(plan, actor, json));
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, json));
   CHECK(actor.flag == running);
   CHECK(static_cast<std::uint64_t>(actor.value) == std::numeric_limits<std::uint64_t>::max());
-  CHECK(caors::to_json(plan, actor).value() == json);
+  CHECK(caors::serialization::json::encode(plan, actor).value() == json);
   const auto saved = plan.capture(meta::make_any_ref(type, actor));
   REQUIRE(saved);
   enum_fields restored;
@@ -152,7 +154,7 @@ TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表
   CHECK(restored.flag == running);
   CHECK(restored.value == actor.value);
   for (auto bad : {R"({"flag":2})", R"({"flag":"unknown"})", R"({"value":-1})"}) {
-    CHECK_FALSE(caors::read_json_from(plan, restored, bad));
+    CHECK_FALSE(caors::serialization::json::restore_into(plan, restored, bad));
     CHECK(restored.flag == running);
     CHECK(restored.value == actor.value);
   }

@@ -2,9 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/data_schema.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 #include "caors/serialization/record_migration.h"
-#include "caors/serialization/value_json.h"
-#include "caors/serialization/value_messagepack.h"
 #include <catch2/catch_all.hpp>
 
 namespace {
@@ -24,10 +24,9 @@ TEST_CASE("历史快照从普通 JSON 迁移玩家字段与路径，无需注册
   auto historic = snapshot(1, "points");
   auto current = snapshot(2, "score");
   auto doc = ser::encode_schema(historic).value();
-  auto exported = ser::encode_value_json(doc).value();
-  auto offline = ser::decode_schema(ser::decode_value_json(exported).value()).value();
-  auto old =
-      ser::decode_value_json(offline, R"({"players":[{"points":9223372036854775807}]})").value();
+  auto exported = ser::json::encode(doc).value();
+  auto offline = ser::decode_schema(ser::json::decode(exported).value()).value();
+  auto old = ser::json::decode(offline, R"({"players":[{"points":9223372036854775807}]})").value();
   auto step = ser::record_migration::build(
                   std::array{offline, current},
                   std::array{ser::record_revision{player, 1, 2, {{"points", "score"}}}})
@@ -38,12 +37,12 @@ TEST_CASE("历史快照从普通 JSON 迁移玩家字段与路径，无需注册
   auto upgraded = step.migrate(old).value();
   CHECK(core::read_path(upgraded, mapped.path).value() == core::value{INT64_MAX});
   REQUIRE(current.validate(upgraded).value() == ser::validation_status::complete);
-  CHECK(ser::encode_value_json(current, upgraded).value() ==
+  CHECK(ser::json::encode(current, upgraded).value() ==
         R"({"players":[{"score":9223372036854775807}]})");
   for (std::string_view bad : {R"({})", R"({"players":null})", R"({"players":[{"score":9}]})",
                                R"({"players":[{"points":1,"points":2}]})",
                                R"({"players":[{"points":9223372036854775808}]})"})
-    CHECK_FALSE(ser::decode_value_json(offline, bad));
+    CHECK_FALSE(ser::json::decode(offline, bad));
 }
 
 TEST_CASE("独立契约保存固定长度、身份、别名、严格键和分支，完整往返普通 JSON",
@@ -73,22 +72,22 @@ TEST_CASE("独立契约保存固定长度、身份、别名、严格键和分支
   auto recovered = ser::decode_schema(ser::encode_schema(schema).value()).value();
   constexpr std::string_view input =
       R"({"players":[{"$id":"ce6fac4e-64aa-4d49-b8f8-eba0a6344f56","$value":{"$case":0,"$value":"hero"}}],"overrides":[[18446744073709551615,null]],"bytes":"AP8=","extra":{"$kind":"f32","$value":"+inf"}})";
-  auto v = ser::decode_value_json(recovered, input);
+  auto v = ser::json::decode(recovered, input);
   REQUIRE(v);
   CHECK(recovered.validate(*v).value() == ser::validation_status::contains_opaque);
-  auto text = ser::encode_value_json(recovered, *v);
+  auto text = ser::json::encode(recovered, *v);
   REQUIRE(text);
-  CHECK(ser::decode_value_json(schema, *text).value() == *v);
-  const auto bytes = ser::encode_value_messagepack(schema, *v);
+  CHECK(ser::json::decode(schema, *text).value() == *v);
+  const auto bytes = ser::messagepack::encode(schema, *v);
   REQUIRE(bytes);
-  CHECK(ser::decode_value_messagepack(recovered, bytes->view()).value() == *v);
-  auto saved = ser::encode_value_messagepack(ser::encode_schema(schema).value()).value();
-  auto offline = ser::decode_schema(ser::decode_value_messagepack(saved.view()).value()).value();
+  CHECK(ser::messagepack::decode(recovered, bytes->view()).value() == *v);
+  auto saved = ser::messagepack::encode(ser::encode_schema(schema).value()).value();
+  auto offline = ser::decode_schema(ser::messagepack::decode(saved.view()).value()).value();
   CHECK(offline.validate(*v).value() == ser::validation_status::contains_opaque);
-  CHECK_FALSE(ser::decode_value_json(schema, input, {.max_nodes = 3}));
-  CHECK_FALSE(ser::decode_value_json(schema, input, {.max_depth = 2}));
-  CHECK_FALSE(ser::decode_value_json(schema, input, {.max_binary_bytes = 1}));
-  CHECK_FALSE(ser::decode_value_json(schema, R"({"players":[],"overrides":[]})"));
+  CHECK_FALSE(ser::json::decode(schema, input, {.max_nodes = 3}));
+  CHECK_FALSE(ser::json::decode(schema, input, {.max_depth = 2}));
+  CHECK_FALSE(ser::json::decode(schema, input, {.max_binary_bytes = 1}));
+  CHECK_FALSE(ser::json::decode(schema, R"({"players":[],"overrides":[]})"));
   CHECK_FALSE(ser::data_schema::build(std::array<ser::schema_node, 1>{ser::schema_optional{0}}));
 }
 
@@ -113,7 +112,7 @@ TEST_CASE("显式中间快照串联身份路径、严格键、分支与记录的
       ser::record_revision{player, 2, 3, {{"points", "score"}}}};
   const auto chain = ser::record_migration::build(schemas, steps).value();
   const auto source =
-      ser::decode_value_json(
+      ser::json::decode(
           schemas.front(),
           R"([{"$id":"33178eb6-1db2-4937-9ba9-d24021e9cbda","$value":{"hero":{"$type":"ce6fac4e-64aa-4d49-b8f8-eba0a6344f56","$value":{"old":77}}}}])")
           .value();
@@ -142,7 +141,7 @@ TEST_CASE("语义转换接管记录边界并重新验证输出", "[serialization
                          std::array<ser::schema_node, 2>{
                              ser::schema_record{player, 2, {{"enabled", 1, true}}}, kind::boolean})
                          .value();
-  const auto input = ser::decode_value_json(before, R"({"score":7})").value();
+  const auto input = ser::json::decode(before, R"({"score":7})").value();
   ser::record_revision rule{player, 1, 2};
   rule.transform = [&](const core::value&) -> result<core::value> { return input; };
   const std::array schemas{before, after};
@@ -156,8 +155,7 @@ TEST_CASE("语义转换接管记录边界并重新验证输出", "[serialization
             core::value{*v.as_record()->fields.front().content.get_if<std::int64_t>() > 0}}});
   };
   auto chain = compile();
-  CHECK(ser::encode_value_json(after, chain.migrate(input).value()).value() ==
-        R"({"enabled":true})");
+  CHECK(ser::json::encode(after, chain.migrate(input).value()).value() == R"({"enabled":true})");
   CHECK(chain.migrate_path(core::value_path{core::property_step{"score"}}).status ==
         ser::path_mapping_status::unresolved);
 }

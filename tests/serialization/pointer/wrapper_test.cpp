@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "actor_plan_test_support.h"
+#include "caors/serialization/json.h"
 #include "container/owned_int_test_support.h"
 
 namespace {
@@ -58,17 +59,17 @@ TEST_CASE("冻结记录只读写选中的 Optional，自引用和借用保持原
   links actor{nullptr, {}, {}, std::ref(backing), {}};
   actor.next = &actor;
   auto target = meta::make_any_ref(type, actor);
-  CHECK(caors::to_json(plan, actor).value() == R"({"score":null})");
-  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"score":"bad"})"));
+  CHECK(caors::serialization::json::encode(plan, actor).value() == R"({"score":null})");
+  CHECK_FALSE(caors::serialization::json::restore_into(plan, actor, R"({"score":"bad"})"));
   CHECK_FALSE(actor.score);
-  REQUIRE(caors::read_json_from(plan, actor, R"({"score":17})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"score":17})"));
   CHECK(actor.score == 17);
-  CHECK(caors::to_json(plan, actor).value() == R"({"score":17})");
+  CHECK(caors::serialization::json::encode(plan, actor).value() == R"({"score":17})");
   const auto saved = plan.capture(target);
   REQUIRE(saved);
-  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"score":"bad"})"));
+  CHECK_FALSE(caors::serialization::json::restore_into(plan, actor, R"({"score":"bad"})"));
   CHECK(actor.score == 17);
-  REQUIRE(caors::read_json_from(plan, actor, R"({"score":null})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"score":null})"));
   CHECK_FALSE(actor.score);
   REQUIRE(plan.restore_into(target, *saved));
   CHECK(actor.score == 17);
@@ -88,17 +89,17 @@ TEST_CASE("独占指针字段显式选用可空整数表达后可新建、替换
   auto plan = plans.find(type).value();
   int backing = 0;
   links actor{nullptr, {}, {}, std::ref(backing), {}};
-  REQUIRE(caors::read_json_from(plan, actor, R"({"owned":5})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"owned":5})"));
   REQUIRE(actor.owned);
   CHECK(*actor.owned == 5);
   auto* installed = actor.owned.get();
-  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"owned":"bad"})"));
+  CHECK_FALSE(caors::serialization::json::restore_into(plan, actor, R"({"owned":"bad"})"));
   CHECK(actor.owned.get() == installed);
-  REQUIRE(caors::read_json_from(plan, actor, R"({"owned":9})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"owned":9})"));
   REQUIRE(actor.owned);
   CHECK(*actor.owned == 9);
-  CHECK(caors::to_json(plan, actor).value() == R"({"owned":9})");
-  REQUIRE(caors::read_json_from(plan, actor, R"({"owned":null})"));
+  CHECK(caors::serialization::json::encode(plan, actor).value() == R"({"owned":9})");
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"owned":null})"));
   CHECK_FALSE(actor.owned);
 }
 
@@ -117,9 +118,9 @@ TEST_CASE("显式登记借用值的 getter 和 setter 可更新原对象", "[ser
   auto plan = plans.find(type).value();
   int score = 7;
   borrowed_score actor{std::ref(score)};
-  CHECK(caors::to_json(plan, actor).value() == R"({"score":7})");
-  REQUIRE(caors::read_json_from(plan, actor, R"({"score":11})"));
-  CHECK_FALSE(caors::read_json_from(plan, actor, R"({"score":null})"));
+  CHECK(caors::serialization::json::encode(plan, actor).value() == R"({"score":7})");
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"score":11})"));
+  CHECK_FALSE(caors::serialization::json::restore_into(plan, actor, R"({"score":null})"));
   CHECK(&actor.value.get() == &score);
   CHECK(score == 11);
 }

@@ -6,6 +6,7 @@
 #include "actor_plan_test_support.h"
 #include "caors/meta/error.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json.h"
 #include "caors/serialization/plan_set.h"
 #include "serialization_test_support.h"
 
@@ -159,7 +160,8 @@ TEST_CASE("serialization - field metadata renames and skips fields", "[serializa
           .metadata(ser::record{ser::record_policy::all})
           .commit());
   auto [plans, type] = record_plans<configured_actor>(types);
-  const auto result = caors::to_json(plans.find(type).value(), configured_actor{7, 42.5F, true});
+  const auto result = caors::serialization::json::encode(plans.find(type).value(),
+                                                         configured_actor{7, 42.5F, true});
   REQUIRE(result);
   CHECK(*result == R"({"hp":42.5,"id":7})");
 }

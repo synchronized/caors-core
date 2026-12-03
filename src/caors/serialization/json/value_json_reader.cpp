@@ -3,7 +3,7 @@
 
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/value_json.h"
+#include "caors/serialization/json/value.h"
 #include "json_cursor.h"
 
 #include <algorithm>
@@ -22,14 +22,14 @@ struct token {
 
 class decoder {
 public:
-  decoder(std::string_view input, value_json_limits limits)
+  decoder(std::string_view input, value_format_limits limits)
       : input_(input), cursor_(input, 0, input.size()), limits_(limits) {}
 
-  result<core::value, value_json_error> decode(const data_schema* schema = nullptr) {
+  result<core::value, value_format_error> decode(const data_schema* schema = nullptr) {
     if (limits_.max_depth > 256)
-      return unexpected{value_json_error{errc::invalid_argument, 0}};
+      return unexpected{value_format_error{errc::invalid_argument, 0}};
     if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
-      return unexpected{value_json_error{too_large(), 0}};
+      return unexpected{value_format_error{too_large(), 0}};
     if (!index_document())
       return unexpected{error_};
     if (schema) {
@@ -46,7 +46,7 @@ public:
     if (!string_at(doc.at("$format"), format))
       return unexpected{error_};
     if (format != "caors.value" || raw(doc.at("$version")) != "1")
-      return unexpected{value_json_error{
+      return unexpected{value_format_error{
           errc::unsupported,
           offset(format != "caors.value" ? doc.at("$format") : doc.at("$version"))}};
     core::value value;
@@ -669,20 +669,20 @@ private:
   std::span<const schema_node> schema_;
   std::string_view input_;
   detail::json_cursor cursor_;
-  value_json_limits limits_;
+  value_format_limits limits_;
   base::vector<token> tokens_;
   base::string scratch_;
   std::size_t nodes_ = 0;
-  value_json_error error_{};
+  value_format_error error_{};
 };
 } // namespace
 
-result<core::value, value_json_error> decode_value_json(std::string_view text,
-                                                        value_json_limits limits) {
+result<core::value, value_format_error> json::decode(std::string_view text,
+                                                     value_format_limits limits) {
   return decoder{text, limits}.decode();
 }
-result<core::value, value_json_error>
-decode_value_json(const data_schema& schema, std::string_view text, value_json_limits limits) {
+result<core::value, value_format_error>
+json::decode(const data_schema& schema, std::string_view text, value_format_limits limits) {
   return decoder{text, limits}.decode(&schema);
 }
 } // namespace caors::serialization

@@ -4,6 +4,7 @@
 #include "actor_plan_test_support.h"
 #include "caors/memory/tracking.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json.h"
 
 using namespace caors::tests::serialization;
 
@@ -32,20 +33,20 @@ TEST_CASE("冻结 Plan 的 JSON 和逻辑读入在暂存作用域结束后保留
     ser::execution_options options{.scratch_resource = &scratch};
     {
       caors::stack_scope scope{scratch};
-      auto written = caors::to_json(plan, source, options);
+      auto written = caors::serialization::json::encode(plan, source, options);
       REQUIRE(written);
       json = std::move(*written);
     }
     {
       caors::stack_scope scope{scratch};
-      auto reader = ser::open_json_reader(plan, json, options);
+      auto reader = ser::json::open_reader(plan, json, options);
       REQUIRE(reader);
       REQUIRE(
           plan.restore_into(caors::meta::make_any_ref(type, target), (*reader)->root(), options));
     }
     {
       caors::stack_scope scope{scratch};
-      CHECK_FALSE(caors::read_json_from(plan, target, R"({"value":)", options));
+      CHECK_FALSE(caors::serialization::json::restore_into(plan, target, R"({"value":)", options));
     }
     CHECK(scratch.statistics().peak_bytes_in_use > 0);
     CHECK(scratch.statistics().bytes_in_use == 0);
@@ -67,18 +68,18 @@ TEST_CASE("同一 C++ 类型在不同注册代使用各自冻结的字段名", "
   const auto local = local_plans.find(local_type).value();
   const auto other = other_plans.find(other_type).value();
   context_local_actor actor{42};
-  const auto json = caors::to_json(local, actor);
+  const auto json = caors::serialization::json::encode(local, actor);
   REQUIRE(json);
   CHECK(*json == R"({"local":42})");
   const auto foreign = local.capture(caors::meta::make_any_ref(other_type, actor));
   REQUIRE_FALSE(foreign);
   CHECK(foreign.error().cause == ser::errc::invalid_type);
   context_local_actor restored{};
-  CHECK_FALSE(caors::read_json_from(other, restored, *json));
+  CHECK_FALSE(caors::serialization::json::restore_into(other, restored, *json));
   CHECK(restored.value == 0);
-  REQUIRE(caors::read_json_from(local, restored, *json));
+  REQUIRE(caors::serialization::json::restore_into(local, restored, *json));
   CHECK(restored.value == 42);
-  REQUIRE(caors::read_json_from(other, restored, R"({"other":9})"));
+  REQUIRE(caors::serialization::json::restore_into(other, restored, R"({"other":9})"));
   CHECK(restored.value == 9);
 }
 } // namespace

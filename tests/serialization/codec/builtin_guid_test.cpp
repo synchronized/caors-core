@@ -5,6 +5,8 @@
 
 #include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 
 #include <map>
 
@@ -54,17 +56,17 @@ TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serializat
   REQUIRE(value->find_field("type"));
   CHECK(value->find_field("type")->content == caors::core::value{source.type.value});
 
-  auto json = caors::to_json(plan, source);
+  auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
   CHECK(
       *json ==
       R"({"id":"2f6d1f64-7a3a-4db2-9a2d-123456789abc","type":"5ed39a97-7b20-4d87-86ac-e62a4a615b10"})");
   codec_guid_actor target{};
-  REQUIRE(caors::read_json_from(plan, target, *json));
+  REQUIRE(caors::serialization::json::restore_into(plan, target, *json));
   CHECK(target.id == source.id);
   CHECK(target.type == source.type);
 
-  auto bad = caors::read_json_from(
+  auto bad = caors::serialization::json::restore_into(
       plan, target, R"({"id":"00000000-0000-0000-0000-000000000000","type":"invalid-guid"})");
   REQUIRE_FALSE(bad);
   CHECK(bad.error().cause == caors::serialization::errc::invalid_argument);
@@ -72,10 +74,10 @@ TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serializat
   CHECK(target.id == source.id);
   CHECK(target.type == source.type);
 
-  auto bytes = caors::to_messagepack(plan, source);
+  auto bytes = caors::serialization::messagepack::encode(plan, source);
   REQUIRE(bytes);
   codec_guid_actor binary{};
-  REQUIRE(caors::read_messagepack_from(plan, binary, *bytes));
+  REQUIRE(caors::serialization::messagepack::restore_into(plan, binary, *bytes));
   CHECK(binary.id == source.id);
   CHECK(binary.type == source.type);
 }
@@ -88,9 +90,9 @@ TEST_CASE("类型标识可作为冻结映射的键并保留空 GUID", "[serializ
   const mapping source{
       {caors::type_guid::nil(), 3},
       {caors::type_guid{caors::guid::literal("dba42bc9-a50d-425b-ae54-e34edeeabd64")}, 7}};
-  const auto json = caors::to_json(plan, source);
+  const auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
   mapping target;
-  REQUIRE(caors::read_json_from(plan, target, *json));
+  REQUIRE(caors::serialization::json::restore_into(plan, target, *json));
   CHECK(target == source);
 }

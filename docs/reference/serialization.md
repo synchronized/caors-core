@@ -3,9 +3,9 @@
 
 # Serialization
 
-游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/plan_io.h)
+游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/json.h)
 
-JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`parse_json` 和 `parse_messagepack` 可独立解析格式。[旧格式入口](../../include/caors/serialization/operations.h)
+JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`json::parse` 和 `messagepack::parse` 可独立解析格式。[JSON 格式入口](../../include/caors/serialization/json.h)
 
 业务 Codec 在注册代中显式登记。调用方选择对应版本的冻结 Plan，采集和恢复使用该代绑定的实现。
 
@@ -14,22 +14,22 @@ JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生
 根登记 `plan_operation::capture | plan_operation::restore_into` 后，保存冻结计划集，从中取出 `plan`，并在执行期间持有计划集。JSON 和 MessagePack 入口可以直接接收原生配置对象：它们使用计划所属注册代和编译好的字段绑定，宿主原生类型须匹配根类型。已有同代 `meta::any_ref` 的动态调用方也可传入借用。
 
 ```cpp
-auto loaded = caors::serialization::read_json_from(plan, config, json_text);
+auto loaded = caors::serialization::json::restore_into(plan, config, json_text);
 if (!loaded) return loaded.error().cause;
-auto saved = caors::serialization::to_json(plan, config);
+auto saved = caors::serialization::json::encode(plan, config);
 ```
 
 冻结记录的字段选择也覆盖显式登记的基类属性，绑定保存宿主到声明类的地址转换。记录写出稳定字段名，位置序列写成数组，枚举写登记名称。普通标识 `guid` 和类型标识 `type_guid` 均使用逻辑 GUID，JSON 将两者和身份引用写为字符串。可选字段缺失时原地恢复保留原值，显式 `null` 清空该字段。输入中的未知字段默认报错，可通过 `execution_options::ignore_unknown_fields` 跳过。普通 JSON writer 以可往返的十进制文本写出有限浮点数。64 位整数使用整数读写。`execution_options::max_bytes` 限制整份普通配置输入或输出的字节数，默认 64 MiB。
 
 记录、标量、枚举、GUID、可选值和位置序列可直接写到格式后端。遇到关联容器、身份序列、带标记的分支、独占对象或自定义 Codec 时，普通配置入口按该根冻结的契约编解码逻辑值。读取先完成解析和预检，再原地恢复。解析或预检失败保留宿主原值；原生 setter 失败可能保留之前成功的写入。[配置往返](../../tests/serialization/value/plan_io_test.cpp) · [独占对象往返](../../tests/serialization/value/owned_object_test.cpp)
 
-同一计划用 `to_messagepack(plan, host.as_const())` 写出字节，用 `read_messagepack_from(plan, host, bytes.view())` 读回。需要接收完整逻辑事件时可调用 `plan.write(logical_writer, host.as_const())`；`value_writer` 的 `finish()` 在收到一个完整根后交付值。外部 writer 在失败前可能已经收到部分事件。
+同一计划用 `messagepack::encode(plan, host.as_const())` 写出字节，用 `messagepack::restore_into(plan, host, bytes.view())` 读回。需要接收完整逻辑事件时可调用 `plan.write(logical_writer, host.as_const())`；`value_writer` 的 `finish()` 在收到一个完整根后交付值。外部 writer 在失败前可能已经收到部分事件。
 
 公共 reader、writer 和 Codec 回调可返回带有自定义标准分类的 `caors::error`。
 
 冻结 Plan 的 `writer` 以逻辑事件描述标量、字段、序列身份和标签等内容。普通配置可以直接写进调用方的缓冲区。需要保留完整逻辑值时使用 `value_writer`。
 
-`open_json_reader(plan, text)` 和 `open_messagepack_reader(plan, bytes)` 返回拥有解析结果的 Reader。输入缓冲可以释放，`root()`、`find(name)` 和 `at(index)` 取得的节点则须在 Reader 存活时使用。普通记录和位置序列使用成员索引，带标签或身份等形状由冻结契约解码成不可变值。`value_reader` 可借用已有的 `core::value`，各后端都支持重复、乱序读取。
+`json::open_reader(plan, text)` 和 `messagepack::open_reader(plan, bytes)` 返回拥有解析结果的 Reader。输入缓冲可以释放，`root()`、`find(name)` 和 `at(index)` 取得的节点则须在 Reader 存活时使用。普通记录和位置序列使用成员索引，带标签或身份等形状由冻结契约解码成不可变值。`value_reader` 可借用已有的 `core::value`，各后端都支持重复、乱序读取。
 
 ## 离线契约与格式往返
 
@@ -39,8 +39,8 @@ auto saved = caors::serialization::to_json(plan, config);
 
 | 资产或工具输入 | 写出与读回 |
 | --- | --- |
-| 按源版本契约写出的普通 JSON 配置 | `encode_value_json(schema, value)`、`decode_value_json(schema, text)` |
-| 已知契约的 MessagePack 存档 | `encode_value_messagepack(schema, value)`、`decode_value_messagepack(schema, bytes)` |
+| 按源版本契约写出的普通 JSON 配置 | `json::encode(schema, value)`、`json::decode(schema, text)` |
+| 已知契约的 MessagePack 存档 | `messagepack::encode(schema, value)`、`messagepack::decode(schema, bytes)` |
 | 无 Schema 的逻辑值或契约快照 | 同名函数省略 schema 参数，读写带版本的自描述文档 |
 
 普通 JSON 的字符串键映射写作对象，其他键写作键值对数组。身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../tests/serialization/value/data_schema_test.cpp)
@@ -263,7 +263,7 @@ auto status = types.type<ticket>(ticket_id)
 使用工厂时改为 `.factory<&make_ticket>()(caors::serialization::factory_binding{"id"})`。同一类型可以登记多个构造签名和工厂。计划只选择带有对应绑定的签名，多个签名带绑定或绑定种类与来源不符都会使计划构建失败。返回 `T` 的工厂可在最终地址生成不可移动对象；返回 `result<T,E>` 时，成功值须可移动或复制到目标，`E` 须可转换为 `caors::error`。工厂失败保留错误分类及所在字段路径，原生异常传播。参数句柄容器使用暂存资源，可转入最终对象的参数值使用结果资源。
 
 
-这条入口目前支持标量、GUID 和嵌套记录。`encode_value_json()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`decode_value_json()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_json_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。普通业务 JSON 通过对应契约的 `read_json_from(plan, object, text)` 读取。
+这条入口目前支持标量、GUID 和嵌套记录。`json::encode()` 可将 Core 的十三类值写成 `caors.value` v1 文档，`json::decode()` 可独立读回。格式保留整数符号、浮点宽度、记录 GUID、序列身份和分支标签；整数载荷为十进制字符串，二进制载荷为 Base64。读取失败时可查询 `error().offset` 获取原文的字节位置。`value_format_limits` 控制文档字节、节点、逻辑深度、容器项数、字符串与二进制长度，`execution_options` 独立控制原生操作的预算、暂存资源与新对象资源。采用该格式的读写双方需同时切换入口。普通业务 JSON 通过对应契约的 `json::restore_into(plan, object, text)` 读取。
 
 ## 设计目标
 
@@ -276,9 +276,9 @@ auto status = types.type<ticket>(ticket_id)
 序列化模块的推荐类型名位于 `caors::serialization` 命名空间，例如
 `serialization::record`、`serialization::field_options`、`serialization::field_schema`、
 `serialization::writer`、`serialization::reader`、
-`serialization::json_writer`、`serialization::json_reader`、`serialization::value_reader` 和
+`serialization::json::writer`、`serialization::json::field_reader`、`serialization::value_reader` 和
 `serialization::cap::codec`。
-根命名空间提供 `to_json`、`read_json_from`、`to_messagepack` 和 `read_messagepack_from` 四个配置入口的别名。其他入口使用 `serialization::` 下的名称。
+普通 JSON 与 MessagePack 的操作分别位于 `serialization::json` 与 `serialization::messagepack`。
 
 ### 文件组织
 
@@ -288,15 +288,13 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/metadata.h` 提供注册时填写的 `record`、`field`、`variant_schema`、`use_capability<C>` 和构造绑定。只登记这些注解的代码可以单独包含此头。
 - `caors/serialization/plan_set.h` 提供 `plan_set_builder`、`plan_set_ref` 与根 `plan`。它继续包含上述注册注解。
 - `caors/serialization/types.h` 提供共用的执行选项、计划错误和逻辑值解析结果类型。
-- `caors/serialization/writer.h` 提供事件接口 `writer` 和收集单个不可变值的 `value_writer`。普通 JSON 写出后端见 `caors/serialization/json_writer.h`。
+- `caors/serialization/writer.h` 提供事件接口 `writer` 和收集单个不可变值的 `value_writer`。普通 JSON 写出后端见 `caors/serialization/json/writer.h`。
 - `caors/serialization/reader.h` 提供 `reader`、借用的 `reader_node`、从不可变值读取的 `value_reader`，以及多态封装读取函数。
 - `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
-- `caors/serialization/json_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
-- `caors/serialization/json.h` 声明 `parse_json`，`caors/serialization/messagepack.h` 声明 `parse_messagepack`。两者均可将普通格式输入解析为不可变值。
-- `caors/serialization/value_json.h` 和 `caors/serialization/value_messagepack.h` 提供自描述 Value 的编解码，以及使用显式契约读写普通格式的重载。
+- `caors/serialization/json/field_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
+- `caors/serialization/json.h` 声明 `json::parse`，`caors/serialization/messagepack.h` 声明 `messagepack::parse`。两者均可将普通格式输入解析为不可变值。
+- 仅处理普通输入、离线契约或自描述 Value 的工具可直接包含 `caors/serialization/json/value.h`、`caors/serialization/messagepack/value.h`。两个格式总入口同时提供原生 Plan 重载。
 - `caors/serialization/data_schema.h` 定义离线数据契约，`caors/serialization/record_migration.h` 定义记录版本和持久化路径的迁移。
-- `caors/serialization/operations.h` 聚合格式入口并导出根命名空间下的原生格式读写函数。
-- `caors/serialization/plan_io.h` 提供冻结计划的 JSON 与 MessagePack 原生读写入口。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
 - `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
 - `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
@@ -305,13 +303,16 @@ auto status = types.type<ticket>(ticket_id)
 
 ### API 命名规则
 
-序列化公开入口按“动作 + 方向 + 格式”命名，避免同一个函数名同时表达 reader、DOM、JSON 文本和输出
-buffer：
+格式命名空间为 `caors::serialization::json` 和 `caors::serialization::messagepack`。两种后端采用相同的操作名。
 
-- `to_xxx()`：从对象生成一个新的结果，例如 `to_json(plan, object)`。
-- `plan.write(writer, root)` 将原生对象写到调用方提供的逻辑后端。
-- `read_xxx_from()`：从调用方提供的 source 读入已有对象，例如 `read_json_from(plan, object, text)`。
-- `parse_xxx()`：只表示把格式文本、流或路径解析为 DOM，不直接写入 C++ 对象。
+| 调用 | 写出的格式或读取效果 |
+| --- | --- |
+| `encode(value)` / `decode(input)` | 完整往返 caors.value v1 自描述文档。读取时严格校验信封。 |
+| `parse(input)` | 从普通 JSON 或 MessagePack 输入推导逻辑值。 |
+| `encode(schema, value)` / `decode(schema, input)` | 使用显式离线契约读写普通格式。 |
+| `encode(plan, object)` / `restore_into(plan, target, input)` | 保存原生对象，或原地恢复已有对象。 |
+| `open_reader(plan, input)` | 返回拥有解析结果的逻辑 Reader，可多次访问根及其子节点。 |
+| `messagepack::encode_plain(value)` | 将逻辑值直接编码为标准 MessagePack 字节。 |
 
 原生对象读写复用已冻结的根计划。编译时选择类型与契约，执行时用 `execution_options` 指定资源和预算。
 
@@ -320,15 +321,15 @@ buffer：
 | API / 配置 | 用途 | 备注 |
 | --- | --- | --- |
 | `plan.capture(root)` | 采集不可变值 | 接受同代的可写或只读根借用 |
-| `encode_value_json(schema, value)` | 按契约将不可变值写为普通 JSON | 返回拥有型文本 |
-| `to_json(plan, object)` | 输出普通配置 JSON | 按根的冻结契约编码 |
+| `json::encode(schema, value)` | 按契约将不可变值写为普通 JSON | 返回拥有型文本 |
+| `json::encode(plan, object)` | 输出普通配置 JSON | 按根的冻结契约编码 |
 | `plan.write(writer, root)` | 直接写到格式后端 | 支持直接写出的根可复用 JSON writer 的输出缓冲区 |
-| `serialization::parse_json()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json_options` |
+| `serialization::json::parse()` | 将 JSON 文本解析为不可变值 | 支持 parser 侧 `json::options` |
 | `plan.restore_into(root, value)` | 从不可变值读回对象 | 按冻结契约预检并写回可写根 |
-| `read_json_from(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
+| `json::restore_into(plan, object, text)` | 从普通配置 JSON 读回对象 | 按冻结契约解析、预检并恢复 |
 | `serialization::execution_options` | Plan 单次执行的资源与预算 | 设置结果资源、暂存资源、逻辑深度和大小上限 |
 | `read_polymorphic_envelope(node, type_field, value_field)` | 读取类型 GUID 并借用载荷 | 字段名默认为 `$type` 和 `$value` |
-| `json_options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
+| `json::options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
 
 自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。原生记录通过 `constructor_binding` 或 `factory_binding` 声明构造参数，自定义 Codec 可实现 `construct(reader_node, memory_resource*)`。根的深度为 1，单次操作用 `execution_options::max_depth` 限制逻辑树深度。
 
@@ -359,18 +360,18 @@ auto field = property.metadata().find<caors::serialization::field>();
 ### JSON
 
 JSON 字符串和字段名必须是有效 UTF-8。直接读取和 DOM 解析都检查原始字节与转义字符。
-向 `json_writer` 写入非法字符串或字段名会返回错误，调用者可以在同一位置重试。
+向 `json::writer` 写入非法字符串或字段名会返回错误，调用者可以在同一位置重试。
 
 JSON 写出入口：
 
 ```cpp
-auto text = caors::to_json(plan, instance);
+auto text = caors::serialization::json::encode(plan, instance);
 ```
 
-用 `parse_json()` 取得不可变值。
+用 `json::parse()` 取得不可变值。
 
 ```cpp
-auto value = caors::serialization::parse_json(R"({"score":42})");
+auto value = caors::serialization::json::parse(R"({"score":42})");
 if (value) {
   const auto* score = value->find_field("score");
 }
@@ -379,7 +380,7 @@ if (value) {
 按冻结计划将完整 JSON 恢复到原生对象：
 
 ```cpp
-auto status = caors::read_json_from(plan, instance, text);
+auto status = caors::serialization::json::restore_into(plan, instance, text);
 ```
 
 文件与网络读取由宿主完成，解析入口只接收完整内存文本。
@@ -387,41 +388,41 @@ auto status = caors::read_json_from(plan, instance, text);
 当前 JSON parser 支持对象、数组、字符串、整数、浮点、`true`、`false` 和 `null`。字符串支持常见转义、
 完整 `\uXXXX` UTF-8 解码和 surrogate pair。字段 id 无法从 JSON 对象名表达，因此 JSON 读入主要按字段名匹配。
 
-`json_options` 同时影响 JSON writer 和 parser：
+`json::options` 同时影响 JSON writer 和 parser：
 
 - `pretty` / `indent`：writer 输出换行和缩进。
 - `max_parse_depth`：parser 最大对象 / 数组嵌套深度，`0` 表示不限制。
 - `allow_trailing_commas`：是否允许对象和数组末尾多一个逗号。
 - `duplicate_key_policy` 默认为 `reject`。直接使用 JSON 后端或普通解析器时，可以显式选择 `use_first` 或 `use_last`；冻结 Plan 的记录读取拒绝重复字段。
 
-类型化 `json_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称和检查重复键的过程不会将输入文本写入进程驻留池。`parse_json` 和 `parse_messagepack` 把记录字段名保存为拥有式字符串。
+类型化 `json::field_reader` 扫描对象时，解码后的字段名由本次读取的暂存资源持有。比较字段名称和检查重复键的过程不会将输入文本写入进程驻留池。`json::parse` 和 `messagepack::parse` 把记录字段名保存为拥有式字符串。
 
 ### MessagePack
 
 MessagePack 的 `str` 值与对象字段名必须是有效 UTF-8。写入非法文本会返回错误；
-`encode_messagepack` 失败时释放临时缓冲区，结果只保存错误。
+`messagepack::encode_plain` 失败时释放临时缓冲区，结果只保存错误。
 
-MessagePack 后端不依赖第三方库。`messagepack_writer` 实现通用 `serialization::writer`，对象字段按
+MessagePack 后端不依赖第三方库。`messagepack::writer` 实现通用 `serialization::writer`，对象字段按
 序列化名称写为 map，数组和字典分别写为 MessagePack array 和 map。原生对象的读写使用同一冻结计划。
 
 ```cpp
-auto bytes = caors::to_messagepack(plan, object);
+auto bytes = caors::serialization::messagepack::encode(plan, object);
 if (bytes) {
-  auto restored = caors::read_messagepack_from(plan, decoded, bytes->view());
+  auto restored = caors::serialization::messagepack::restore_into(plan, decoded, bytes->view());
 }
 ```
 
-`messagepack_options` 配置解析器的格式层限制。当前支持
+`messagepack::options` 配置解析器的格式层限制。当前支持
 null、bool、整数、float32/float64、字符串、数组和 map；冻结 Plan 直接写出时保留原生 float32/float64 的宽度。bin、extension 和
 timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
 
 MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲区；不提供文件或流接口。
 
-`messagepack_options` 的 `max_parse_depth`、`max_string_size` 和 `max_container_size` 会在对应分配前
+`messagepack::options` 的 `max_parse_depth`、`max_string_size` 和 `max_container_size` 会在对应分配前
 限制嵌套深度、字符串字节数及单个 array/map 的元素数量，`0` 表示不限制。多字节整数和长度始终按
 MessagePack 规定的大端字节序处理。
 
-编码结果使用 `encode_messagepack` 指定的结果资源。解析器只在调用期间借用输入和 scratch 资源，返回的不可变值可在资源释放后继续读取。多余字节、截断和超限在写入原生对象之前报错。冻结计划先完成结构与字段预检，再原地写入；原生 setter 失败可能留下先前成功的写入。
+编码结果使用 `messagepack::encode_plain` 指定的结果资源。解析器只在调用期间借用输入和 scratch 资源，返回的不可变值可在资源释放后继续读取。多余字节、截断和超限在写入原生对象之前报错。冻结计划先完成结构与字段预检，再原地写入；原生 setter 失败可能留下先前成功的写入。
 
 ### object pointers
 
@@ -467,10 +468,10 @@ struct sequence_traits<my_sequence<T>> {
 
 ### 读取不可变值
 
-`serialization::parse_json` 和 `serialization::parse_messagepack` 返回 `result<core::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
+`serialization::json::parse` 和 `serialization::messagepack::parse` 返回 `result<core::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
 
 ```cpp
-auto root = caors::serialization::parse_json(R"({"score":80})");
+auto root = caors::serialization::json::parse(R"({"score":80})");
 if (root) {
   if (const auto* field = root->find_field("score")) {
     const auto* score = field->content.get_if<std::uint64_t>();

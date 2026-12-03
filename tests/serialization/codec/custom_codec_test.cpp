@@ -3,6 +3,7 @@
 
 #include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json.h"
 
 #include <array>
 #include <cstdint>
@@ -75,13 +76,14 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
   policy_custom_codec_actor restored{};
   REQUIRE(a.restore_into(meta::make_any_ref(first_type, restored), *snapshot));
   CHECK(restored.value.value == 142);
-  CHECK(caors::to_json(a, actor).value() == R"({"value":142})");
-  CHECK(caors::to_json(b, actor).value() == R"({"value":242})");
-  REQUIRE(caors::read_json_from(a, actor, R"({"value":207})"));
+  CHECK(caors::serialization::json::encode(a, actor).value() == R"({"value":142})");
+  CHECK(caors::serialization::json::encode(b, actor).value() == R"({"value":242})");
+  REQUIRE(caors::serialization::json::restore_into(a, actor, R"({"value":207})"));
   CHECK(actor.value.value == 107);
-  REQUIRE(caors::read_json_from(b, actor, R"({"value":207})"));
+  REQUIRE(caors::serialization::json::restore_into(b, actor, R"({"value":207})"));
   CHECK(actor.value.value == 7);
-  const auto rejected = caors::read_json_from(b, actor, R"({"value":-9223372036854775808})");
+  const auto rejected =
+      caors::serialization::json::restore_into(b, actor, R"({"value":-9223372036854775808})");
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::invalid_argument);
   CHECK(rejected.error().path == vector<string>{"value"});

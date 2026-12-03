@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/json_reader.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json/field_reader.h"
 
 #include "../io/field_name.h"
 #include "json_number.h"
@@ -14,7 +14,7 @@
 #include <optional>
 #include <string>
 
-namespace caors::serialization {
+namespace caors::serialization::json {
 namespace {
 
 using detail::invalid_json;
@@ -33,7 +33,7 @@ struct parsed_json_span {
 
 class json_span_cursor : public detail::json_cursor {
 public:
-  json_span_cursor(std::string_view text, json_options options, std::size_t begin, std::size_t end,
+  json_span_cursor(std::string_view text, options options, std::size_t begin, std::size_t end,
                    memory_resource* scratch, bool validate_all = false) noexcept
       : json_cursor(text, begin, end), options_(options), scratch_(scratch),
         validate_all_(validate_all) {}
@@ -246,7 +246,7 @@ private:
         return status;
       }
 
-      if (validate_all_ && options_.duplicate_key_policy == json_duplicate_key_policy::reject) {
+      if (validate_all_ && options_.duplicate_key_policy == duplicate_key_policy::reject) {
         if (std::find(names.begin(), names.end(), name) != names.end())
           return errc::duplicate_name;
         names.push_back(std::move(name));
@@ -300,15 +300,15 @@ private:
     }
   }
 
-  json_options options_{};
+  options options_{};
   memory_resource* scratch_;
   bool validate_all_;
 };
 
 } // namespace
 
-json_reader::json_reader(std::string_view text, json_options options,
-                         memory::memory_resource* scratch_resource)
+field_reader::field_reader(std::string_view text, options options,
+                           memory::memory_resource* scratch_resource)
     : text_(text), options_(options),
       scratch_resource_(scratch_resource != nullptr ? scratch_resource
                                                     : memory::get_default_memory_resource()),
@@ -323,7 +323,7 @@ json_reader::json_reader(std::string_view text, json_options options,
     root_ = {first, text.find_last_not_of(whitespace) + 1, true};
 }
 
-error json_reader::validate() const {
+error field_reader::validate() const {
   json_span_cursor cursor{text_, options_, 0, text_.size(), scratch_resource_, true};
   if (auto status = cursor.skip_value(0))
     return status;
@@ -331,12 +331,12 @@ error json_reader::validate() const {
   return cursor.eof() ? error{} : invalid_json();
 }
 
-format_features json_reader::features() const noexcept {
+format_features field_reader::features() const noexcept {
   return format_features::named_fields | format_features::ordered_fields |
          format_features::self_describing;
 }
 
-error json_reader::begin_object(std::size_t field_count_hint) {
+error field_reader::begin_object(std::size_t field_count_hint) {
   const json_span* value = current_span();
   if (value == nullptr || !value->valid) {
     return invalid_json();
@@ -353,13 +353,13 @@ error json_reader::begin_object(std::size_t field_count_hint) {
   return {};
 }
 
-result<std::string_view> json_reader::field_name_at(std::size_t index) const {
+result<std::string_view> field_reader::field_name_at(std::size_t index) const {
   if (object_stack_.empty() || index >= object_stack_.back().members.size())
     return unexpected{error{errc::not_found}};
   return std::string_view{object_stack_.back().members[index].name};
 }
 
-error json_reader::begin_field(const field_schema& field) {
+error field_reader::begin_field(const field_schema& field) {
   if (object_stack_.empty() || object_stack_.back().current != nullptr) {
     return invalid_json();
   }
@@ -386,7 +386,7 @@ error json_reader::begin_field(const field_schema& field) {
   return {errc::not_found};
 }
 
-error json_reader::begin_array(std::size_t& size) {
+error field_reader::begin_array(std::size_t& size) {
   const json_span* value = current_span();
   if (value == nullptr || !value->valid) {
     return invalid_json();
@@ -403,7 +403,7 @@ error json_reader::begin_array(std::size_t& size) {
   return {};
 }
 
-error json_reader::begin_element(std::size_t index) {
+error field_reader::begin_element(std::size_t index) {
   if (array_stack_.empty() || array_stack_.back().current != nullptr ||
       index >= array_stack_.back().elements.size()) {
     return invalid_json();
@@ -413,7 +413,7 @@ error json_reader::begin_element(std::size_t index) {
   return {};
 }
 
-error json_reader::begin_dictionary(std::size_t& size) {
+error field_reader::begin_dictionary(std::size_t& size) {
   const json_span* value = current_span();
   if (value == nullptr || !value->valid) {
     return invalid_json();
@@ -430,7 +430,7 @@ error json_reader::begin_dictionary(std::size_t& size) {
   return {};
 }
 
-error json_reader::begin_entry(std::size_t index) {
+error field_reader::begin_entry(std::size_t index) {
   if (dictionary_stack_.empty() || dictionary_stack_.back().entry != nullptr ||
       dictionary_stack_.back().current.valid || index >= dictionary_stack_.back().entries.size()) {
     return invalid_json();
@@ -440,7 +440,7 @@ error json_reader::begin_entry(std::size_t index) {
   return {};
 }
 
-error json_reader::begin_key() {
+error field_reader::begin_key() {
   if (dictionary_stack_.empty() || dictionary_stack_.back().entry == nullptr ||
       dictionary_stack_.back().current.valid) {
     return invalid_json();
@@ -450,7 +450,7 @@ error json_reader::begin_key() {
   return {};
 }
 
-error json_reader::end_key() {
+error field_reader::end_key() {
   if (dictionary_stack_.empty() || !dictionary_stack_.back().current.valid) {
     return invalid_json();
   }
@@ -459,7 +459,7 @@ error json_reader::end_key() {
   return {};
 }
 
-error json_reader::begin_value() {
+error field_reader::begin_value() {
   if (dictionary_stack_.empty() || dictionary_stack_.back().entry == nullptr ||
       dictionary_stack_.back().current.valid) {
     return invalid_json();
@@ -469,7 +469,7 @@ error json_reader::begin_value() {
   return {};
 }
 
-error json_reader::end_value() {
+error field_reader::end_value() {
   if (dictionary_stack_.empty() || !dictionary_stack_.back().current.valid) {
     return invalid_json();
   }
@@ -478,7 +478,7 @@ error json_reader::end_value() {
   return {};
 }
 
-error json_reader::end_entry() {
+error field_reader::end_entry() {
   if (dictionary_stack_.empty() || dictionary_stack_.back().entry == nullptr ||
       dictionary_stack_.back().current.valid) {
     return invalid_json();
@@ -488,7 +488,7 @@ error json_reader::end_entry() {
   return {};
 }
 
-error json_reader::end_dictionary() {
+error field_reader::end_dictionary() {
   if (dictionary_stack_.empty() || dictionary_stack_.back().entry != nullptr ||
       dictionary_stack_.back().current.valid) {
     return invalid_json();
@@ -498,7 +498,7 @@ error json_reader::end_dictionary() {
   return {};
 }
 
-error json_reader::read_bool(bool& value) {
+error field_reader::read_bool(bool& value) {
   const json_span* span = current_span();
   if (span == nullptr || !span->valid) {
     return invalid_json();
@@ -520,7 +520,7 @@ error json_reader::read_bool(bool& value) {
   return {errc::unsupported};
 }
 
-error json_reader::read_i64(std::int64_t& value) {
+error field_reader::read_i64(std::int64_t& value) {
   const json_span* span = current_span();
   if (span == nullptr || !span->valid) {
     return invalid_json();
@@ -540,7 +540,7 @@ error json_reader::read_i64(std::int64_t& value) {
   return ec == std::errc{} ? error{} : error{errc::unsupported};
 }
 
-error json_reader::read_u64(std::uint64_t& value) {
+error field_reader::read_u64(std::uint64_t& value) {
   const json_span* span = current_span();
   if (span == nullptr || !span->valid) {
     return invalid_json();
@@ -560,7 +560,7 @@ error json_reader::read_u64(std::uint64_t& value) {
   return ec == std::errc{} ? error{} : error{errc::unsupported};
 }
 
-error json_reader::read_f64(double& value) {
+error field_reader::read_f64(double& value) {
   const json_span* span = current_span();
   if (span == nullptr || !span->valid) {
     return invalid_json();
@@ -590,18 +590,18 @@ error json_reader::read_f64(double& value) {
   return {};
 }
 
-error json_reader::read_string(string& value) {
+error field_reader::read_string(string& value) {
   const json_span* span = current_span();
   return span != nullptr && span->valid ? read_string_span(*span, value) : invalid_json();
 }
 
-bool json_reader::is_null() const noexcept {
+bool field_reader::is_null() const noexcept {
   const json_span* span = current_span();
   return span != nullptr && span->valid && span->begin <= span->end && span->end <= text_.size() &&
          text_.substr(span->begin, span->end - span->begin) == "null";
 }
 
-error json_reader::end_element() {
+error field_reader::end_element() {
   if (array_stack_.empty() || array_stack_.back().current == nullptr) {
     return invalid_json();
   }
@@ -610,7 +610,7 @@ error json_reader::end_element() {
   return {};
 }
 
-error json_reader::end_array() {
+error field_reader::end_array() {
   if (array_stack_.empty() || array_stack_.back().current != nullptr) {
     return invalid_json();
   }
@@ -619,7 +619,7 @@ error json_reader::end_array() {
   return {};
 }
 
-error json_reader::end_field() {
+error field_reader::end_field() {
   if (object_stack_.empty() || object_stack_.back().current == nullptr) {
     return invalid_json();
   }
@@ -628,7 +628,7 @@ error json_reader::end_field() {
   return {};
 }
 
-error json_reader::end_object() {
+error field_reader::end_object() {
   if (object_stack_.empty() || object_stack_.back().current != nullptr) {
     return invalid_json();
   }
@@ -637,7 +637,7 @@ error json_reader::end_object() {
   return {};
 }
 
-const json_reader::json_span* json_reader::current_span() const noexcept {
+const field_reader::json_span* field_reader::current_span() const noexcept {
   const json_span* current = nullptr;
   auto select_span = [&current](const json_span* span) noexcept {
     if (span == nullptr || !span->valid) {
@@ -673,8 +673,8 @@ const json_reader::json_span* json_reader::current_span() const noexcept {
   return current;
 }
 
-error json_reader::scan_object(json_span span, vector<object_member>& members,
-                               std::size_t depth) const {
+error field_reader::scan_object(json_span span, vector<object_member>& members,
+                                std::size_t depth) const {
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   return cursor.scan_object_members(
       [&](core::string&& name, parsed_json_span value) -> error {
@@ -684,12 +684,12 @@ error json_reader::scan_object(json_span span, vector<object_member>& members,
           }
 
           switch (options_.duplicate_key_policy) {
-          case json_duplicate_key_policy::use_first:
+          case duplicate_key_policy::use_first:
             return {};
-          case json_duplicate_key_policy::use_last:
+          case duplicate_key_policy::use_last:
             member.value = json_span{value.begin, value.end, value.valid};
             return {};
-          case json_duplicate_key_policy::reject:
+          case duplicate_key_policy::reject:
             return {errc::duplicate_name};
           }
           break;
@@ -702,8 +702,8 @@ error json_reader::scan_object(json_span span, vector<object_member>& members,
       depth, scratch_resource_);
 }
 
-error json_reader::scan_array(json_span span, vector<json_span>& elements,
-                              std::size_t depth) const {
+error field_reader::scan_array(json_span span, vector<json_span>& elements,
+                               std::size_t depth) const {
   vector<parsed_json_span> parsed_elements{memory::allocator<parsed_json_span>{scratch_resource_}};
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   const error status = cursor.scan_array_elements(parsed_elements, depth);
@@ -718,8 +718,8 @@ error json_reader::scan_array(json_span span, vector<json_span>& elements,
   return {};
 }
 
-error json_reader::scan_dictionary(json_span span, vector<dictionary_entry>& entries,
-                                   std::size_t depth) const {
+error field_reader::scan_dictionary(json_span span, vector<dictionary_entry>& entries,
+                                    std::size_t depth) const {
   vector<json_span> elements{memory::allocator<json_span>{scratch_resource_}};
   error status = scan_array(span, elements, depth);
   if (status) {
@@ -743,7 +743,7 @@ error json_reader::scan_dictionary(json_span span, vector<dictionary_entry>& ent
   return {};
 }
 
-error json_reader::read_string_span(json_span span, string& value) const {
+error field_reader::read_string_span(json_span span, string& value) const {
   core::string decoded;
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   error status = cursor.parse_string(decoded);
@@ -759,13 +759,14 @@ error json_reader::read_string_span(json_span span, string& value) const {
   return {};
 }
 
-error json_reader::read_number_span(json_span span, bool& floating, std::string_view& value) const {
+error field_reader::read_number_span(json_span span, bool& floating,
+                                     std::string_view& value) const {
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   return cursor.read_number(floating, value);
 }
 
-std::size_t json_reader::current_container_depth() const noexcept {
+std::size_t field_reader::current_container_depth() const noexcept {
   return object_stack_.size() + array_stack_.size() + dictionary_stack_.size();
 }
 
-} // namespace caors::serialization
+} // namespace caors::serialization::json

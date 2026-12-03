@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_JSON_OPTIONS_H_
-#define CAORS_SERIALIZATION_JSON_OPTIONS_H_
+#pragma once
 
 #include <cstdint>
 
-namespace caors::serialization {
+namespace caors::serialization::json {
 
 /** @brief JSON 对象遇到重复 key 时的解析策略。 */
-enum class json_duplicate_key_policy {
+enum class duplicate_key_policy {
   /** @brief 保留第一项，后续同名成员会被忽略。 */
   use_first,
   /** @brief 保留最后一项，后续同名成员会覆盖前项。 */
@@ -19,7 +18,7 @@ enum class json_duplicate_key_policy {
 };
 
 /** @brief JSON reader、writer 和 parser 的格式层选项。 */
-struct json_options {
+struct options {
   /** @brief 是否输出换行和缩进；默认输出紧凑 JSON。 */
   bool pretty = false;
   /** @brief `pretty` 开启时每一层使用的空格数。 */
@@ -29,9 +28,7 @@ struct json_options {
   /** @brief parser 是否允许对象和数组末尾多一个逗号。 */
   bool allow_trailing_commas = false;
   /** @brief parser 遇到对象重复 key 时的处理策略。 */
-  json_duplicate_key_policy duplicate_key_policy = json_duplicate_key_policy::reject;
+  duplicate_key_policy duplicate_key_policy = duplicate_key_policy::reject;
 };
 
-} // namespace caors::serialization
-
-#endif
+} // namespace caors::serialization::json

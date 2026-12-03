@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/json.h"
 #include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -72,10 +73,10 @@ TEST_CASE("冻结时按操作区分原地更新与新建非默认构造的载荷
   const auto plans = builder.build().value();
   const auto plan = plans.find(registry.resolve<non_default_field_actor>()).value();
   non_default_field_actor actor{non_default_value{1}};
-  auto text = caors::to_json(plan, actor);
+  auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
   CHECK(*text == R"({"value":{"value":1}})");
-  REQUIRE(caors::read_json_from(plan, actor, R"({"value":{"value":7}})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, actor, R"({"value":{"value":7}})"));
   CHECK(actor.value.value == 7);
 }
 
@@ -87,7 +88,7 @@ TEST_CASE("可选值、序列及分支通过冻结的构造参数创建载荷", 
   const auto plans = builder.build().value();
   const auto plan = plans.find(registry.resolve<non_default_slots>()).value();
   non_default_slots target;
-  REQUIRE(caors::read_json_from(
+  REQUIRE(caors::serialization::json::restore_into(
       plan, target,
       R"({"maybe":{"value":5},"items":[{"value":6}],"choice":{"$case":23,"$value":{"value":7}}})"));
   REQUIRE(target.maybe);
@@ -99,7 +100,7 @@ TEST_CASE("可选值、序列及分支通过冻结的构造参数创建载荷", 
 
   for (auto bad : {R"({"maybe":{}})", R"({"items":[{"value":8},{}]})",
                    R"({"choice":{"$case":23,"$value":{}}})"}) {
-    CHECK_FALSE(caors::read_json_from(plan, target, bad));
+    CHECK_FALSE(caors::serialization::json::restore_into(plan, target, bad));
     REQUIRE(target.maybe);
     CHECK(target.maybe->value == 5);
     REQUIRE(target.items.size() == 1);
@@ -107,7 +108,7 @@ TEST_CASE("可选值、序列及分支通过冻结的构造参数创建载荷", 
     REQUIRE(target.choice.index() == 1);
     CHECK(std::get<1>(target.choice).value == 7);
   }
-  REQUIRE(caors::read_json_from(
+  REQUIRE(caors::serialization::json::restore_into(
       plan, target, R"({"maybe":null,"items":[],"choice":{"$case":23,"$value":{"value":9}}})"));
   CHECK_FALSE(target.maybe);
   CHECK(target.items.empty());
@@ -193,10 +194,10 @@ TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只
   const int destroyed = tracked_value::destroyed;
   owner_field target;
   SECTION("从空字段创建对象，替换已有对象") {
-    REQUIRE(caors::read_json_from(plan, target, R"({"item":{"value":7}})"));
+    REQUIRE(caors::serialization::json::restore_into(plan, target, R"({"item":{"value":7}})"));
     REQUIRE(target.installed);
     CHECK(target.installed->value == 7);
-    REQUIRE(caors::read_json_from(plan, target, R"({"item":{"value":9}})"));
+    REQUIRE(caors::serialization::json::restore_into(plan, target, R"({"item":{"value":9}})"));
     REQUIRE(target.installed);
     CHECK(target.installed->value == 9);
     CHECK(target.attempts == 2);
@@ -204,7 +205,8 @@ TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只
     CHECK(tracked_value::destroyed == destroyed + 1);
   }
   SECTION("工厂返回错误时不调用 setter") {
-    const auto status = caors::read_json_from(plan, target, R"({"item":{"value":-1}})");
+    const auto status =
+        caors::serialization::json::restore_into(plan, target, R"({"item":{"value":-1}})");
     REQUIRE_FALSE(status);
     CHECK(status.error().cause == ser::errc::invalid_argument);
     CHECK(status.error().path == caors::vector<caors::string>{"item"});
@@ -217,7 +219,8 @@ TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只
     target.installed = std::make_unique<tracked_value>(1);
     const auto* original = target.installed.get();
     target.accept = false;
-    const auto status = caors::read_json_from(plan, target, R"({"item":{"value":7}})");
+    const auto status =
+        caors::serialization::json::restore_into(plan, target, R"({"item":{"value":7}})");
     REQUIRE_FALSE(status);
     CHECK(status.error().cause == ser::errc::invalid_field);
     CHECK(status.error().path == caors::vector<caors::string>{"item"});

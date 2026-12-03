@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/value_json.h"
+#include "../detail/utf8.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json/value.h"
 #include "json_string.h"
-#include "../detail/utf8.h"
 
 #include <algorithm>
 #include <array>
@@ -17,7 +17,7 @@ namespace {
 
 class value_json_encoder {
 public:
-  explicit value_json_encoder(value_json_limits limits) : limits_(limits) {}
+  explicit value_json_encoder(value_format_limits limits) : limits_(limits) {}
 
   result<base::string> encode(const core::value& root) {
     if (limits_.max_depth > 256)
@@ -285,7 +285,7 @@ private:
     return fail(errc::invalid_type);
   }
 
-  value_json_limits limits_;
+  value_format_limits limits_;
   base::string output_;
   std::size_t nodes_ = 0;
   error failure_;
@@ -293,12 +293,12 @@ private:
 
 } // namespace
 
-result<base::string> encode_value_json(const core::value& root, value_json_limits limits) {
+result<base::string> json::encode(const core::value& root, value_format_limits limits) {
   return value_json_encoder{limits}.encode(root);
 }
 
-result<base::string, schema_error>
-encode_value_json(const data_schema& schema, const core::value& v, value_json_limits limits) {
+result<base::string, schema_error> json::encode(const data_schema& schema, const core::value& v,
+                                                value_format_limits limits) {
   auto valid = schema.validate(v, limits);
   if (!valid)
     return unexpected{std::move(valid).error()};

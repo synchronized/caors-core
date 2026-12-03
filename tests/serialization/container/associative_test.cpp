@@ -5,6 +5,7 @@
 
 #include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json.h"
 
 using namespace caors::tests::serialization;
 
@@ -52,7 +53,8 @@ TEST_CASE("serialization - deserializes hash map fields from pair arrays", "[ser
   const auto plan = plans.find(type).value();
 
   map_actor actor{};
-  const auto result = caors::read_json_from(plan, actor, R"({"labels":[[3,"three"]]})");
+  const auto result =
+      caors::serialization::json::restore_into(plan, actor, R"({"labels":[[3,"three"]]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.labels.size() == 1);
@@ -106,7 +108,7 @@ TEST_CASE("serialization - generic associative traits work without type registra
   custom_map_actor actor{};
   actor.labels.values.emplace(6, caors::string{"six"});
 
-  const auto json = caors::to_json(plan, actor);
+  const auto json = caors::serialization::json::encode(plan, actor);
   REQUIRE(json);
   CHECK(*json == R"({"labels":[[6,"six"]]})");
 
@@ -144,7 +146,8 @@ TEST_CASE("serialization - hash set reader rejects duplicate elements", "[serial
 
   set_actor actor{};
   actor.ids.insert(7);
-  const auto result = caors::read_json_from(plan, actor, R"({"ids":[[1,null],[1,null]]})");
+  const auto result =
+      caors::serialization::json::restore_into(plan, actor, R"({"ids":[[1,null],[1,null]]})");
   REQUIRE_FALSE(result);
   CHECK(result.error().cause == caors::errc::invalid_argument);
   REQUIRE(actor.ids.size() == 1);
@@ -166,13 +169,13 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
   actor.labels.emplace(2, caors::string{"two"});
   actor.labels.emplace(1, caors::string{"one"});
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
   CHECK(*text == R"({"labels":[[1,"one"],[2,"two"]]})");
 
   ordered_map_actor decoded{};
-  const auto result =
-      caors::read_json_from(plan, decoded, R"({"labels":[[3,"three"],[4,"four"]]})");
+  const auto result = caors::serialization::json::restore_into(
+      plan, decoded, R"({"labels":[[3,"three"],[4,"four"]]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.labels.size() == 2);
@@ -195,12 +198,13 @@ TEST_CASE("serialization - roundtrips std set fields", "[serialization]") {
   actor.ids.emplace(3);
   actor.ids.emplace(1);
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
   CHECK(*text == R"({"ids":[[1,null],[3,null]]})");
 
   ordered_set_actor decoded{};
-  const auto result = caors::read_json_from(plan, decoded, R"({"ids":[[2,null],[4,null]]})");
+  const auto result =
+      caors::serialization::json::restore_into(plan, decoded, R"({"ids":[[2,null],[4,null]]})");
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.ids.size() == 2);
@@ -222,7 +226,7 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
   map_actor actor{};
   actor.labels.emplace(7, caors::string{"seven"});
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
   CHECK(*text == R"({"labels":[[7,"seven"]]})");
 
@@ -250,7 +254,7 @@ TEST_CASE("serialization - serializes hash set fields as arrays", "[serializatio
   set_actor actor{};
   actor.ids.emplace(7);
 
-  const auto text = caors::to_json(plan, actor);
+  const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
   CHECK(*text == R"({"ids":[[7,null]]})");
 

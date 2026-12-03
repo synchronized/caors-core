@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/json.h"
 #include "cross_module_test_support.h"
 
 #include "caors/meta/detail/type_access.h"
@@ -41,7 +42,7 @@ TEST_CASE("另一翻译单元登记的属性可冻结为序列化计划", "[meta
   CHECK(record.fields.back().name == "health");
 
   const cross_module_schema_actor instance{42, 12.5F};
-  auto text = ser::to_json(plan, instance);
+  auto text = ser::json::encode(plan, instance);
   REQUIRE(text);
   CHECK(*text == R"({"actor_id":42,"health":12.5})");
 }

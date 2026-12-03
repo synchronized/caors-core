@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/containers.h"
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/messagepack.h"
+#include "caors/serialization/messagepack/value.h"
 #include "messagepack_cursor.h"
 
 namespace caors::serialization {
@@ -22,7 +23,7 @@ class indexed_input {
 public:
   explicit indexed_input(memory_resource* scratch) : nodes_(allocator<node>{scratch}) {}
 
-  error open(std::span<const std::byte> bytes, messagepack_options options) {
+  error open(std::span<const std::byte> bytes, messagepack::options options) {
     detail::mp::basic_cursor<false> input{
         bytes, options.max_string_size ? options.max_string_size : SIZE_MAX,
         options.max_container_size ? options.max_container_size : SIZE_MAX};
@@ -126,8 +127,8 @@ private:
 
 } // namespace
 
-value_result parse_messagepack(std::span<const std::byte> bytes, messagepack_options options,
-                               memory_resource* scratch_resource) {
+value_result messagepack::parse(std::span<const std::byte> bytes, messagepack::options options,
+                                memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   indexed_input input{scope.resource()};
   if (auto status = input.open(bytes, options))

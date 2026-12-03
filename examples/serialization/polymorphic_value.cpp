@@ -5,7 +5,7 @@
 #include "caors/memory/tracking.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/serialization/plan_io.h"
+#include "caors/serialization/json.h"
 
 #include <iostream>
 
@@ -51,12 +51,12 @@ int main() {
 
   scene source{core::make_owned_as<actor, player>()};
   static_cast<player&>(*source.owner).level = 12;
-  auto json = ser::to_json(plan, source);
+  auto json = ser::json::encode(plan, source);
   if (!json)
     return 1;
   tracking_resource tracking(&get_system_memory_resource());
   scene restored;
-  if (!ser::read_json_from(plan, restored, *json, {.result_resource = &tracking}))
+  if (!ser::json::restore_into(plan, restored, *json, {.result_resource = &tracking}))
     return 1;
   const auto* actual = dynamic_cast<const player*>(restored.owner.get());
   if (!actual || actual->level != 12)

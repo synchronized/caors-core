@@ -1,4 +1,5 @@
-<!-- SPDX-License-Identifier: MIT -->
+<!-- 序列化格式入口迁入 `serialization::json` 和 `serialization::messagepack`。原生对象用 `encode(plan, object)`、`restore_into(plan, target, input)`；完整 Value 往返用 `encode(value)`、`decode(input)`。原 `encode_messagepack(value)` 须迁为 `messagepack::encode_plain(value)` 以保留标准 MessagePack 字节。原 `json_reader` 改为 `json::field_reader`。使用旧入口的宿主和插件须更新源码并重新编译。[格式接口](docs/reference/serialization.md#api-速查)
+- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
 # 变更记录
@@ -35,9 +36,9 @@
 
 - 移除原生对象的 `serialize` 和 `deserialize` 重载，含显式传入 `context` 的版本。自定义逻辑后端通过 `plan.write(writer, root)` 写出，通过 `plan.restore_into(root, reader.root())` 读回。`guid` 和 `type_guid` 在冻结契约中均为 GUID。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
-- 普通 JSON 配置改用 `to_json(plan, object)` 和 `read_json_from(plan, object, text)`。移除无 Plan 的 JSON 重载及 `write_json_to`。直接写出的配置根可将 `json_writer` 绑定到调用方缓冲区并设置缩进。独立解析 JSON 继续使用 `parse_json(text)`。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
+- 普通 JSON 配置改用 `json::encode(plan, object)` 和 `json::restore_into(plan, object, text)`。移除无 Plan 的 JSON 重载及 `write_json_to`。直接写出的配置根可将 `json::writer` 绑定到调用方缓冲区并设置缩进。独立解析 JSON 继续使用 `json::parse(text)`。[配置读写](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
-- MessagePack 原生读写统一使用 `to_messagepack(plan, object)` 和 `read_messagepack_from(plan, object, bytes)`。移除旧 context 的缺失与未知字段策略。原地恢复保留未提供的非必需字段；离线工具可直接编辑不可变文档以保留未知字段。JSON 默认拒绝重复名称。使用旧公共接口的模块需一起重编译。[字段与格式迁移](docs/reference/serialization.md#用冻结-plan-读写普通配置)
+- MessagePack 原生读写统一使用 `messagepack::encode(plan, object)` 和 `messagepack::restore_into(plan, object, bytes)`。移除旧 context 的缺失与未知字段策略。原地恢复保留未提供的非必需字段；离线工具可直接编辑不可变文档以保留未知字段。JSON 默认拒绝重复名称。使用旧公共接口的模块需一起重编译。[字段与格式迁移](docs/reference/serialization.md#用冻结-plan-读写普通配置)
 
 - 删除字段注册的 `legacy_serialized_name` 和 `legacy_field_id`。宿主和后端需一起重编译。需跨版本加载的资产应随版本保存冻结 Plan 的契约快照，字段改名由相邻版本修订处理。[资产迁移](docs/reference/serialization.md#离线契约与格式往返)
 

@@ -1,21 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_JSON_READER_H_
-#define CAORS_SERIALIZATION_JSON_READER_H_
+#pragma once
 
 #include "caors/serialization/detail/field_reader.h"
-#include "caors/serialization/json_options.h"
-
+#include "caors/serialization/json/options.h"
 #include <string_view>
 
-namespace caors::serialization {
+namespace caors::serialization::json {
 
 /** @brief 从 JSON 文本范围直接读取对象字段的 reader 后端。 */
-class CAORS_API json_reader final : public field_reader {
+class CAORS_API field_reader final : public serialization::field_reader {
 public:
-  explicit json_reader(std::string_view text, json_options options = {},
-                       memory::memory_resource* scratch_resource = nullptr);
+  explicit field_reader(std::string_view text, options options = {},
+                        memory::memory_resource* scratch_resource = nullptr);
 
   /** @brief 校验完整输入、数值范围和各层重复键策略；调用后仍可从根读取。 */
   [[nodiscard]] error validate() const;
@@ -101,7 +99,7 @@ private:
   [[nodiscard]] std::size_t current_container_depth() const noexcept;
 
   std::string_view text_{};
-  json_options options_{};
+  options options_{};
   memory::memory_resource* scratch_resource_ = nullptr;
   json_span root_{};
   vector<object_context> object_stack_;
@@ -109,6 +107,4 @@ private:
   vector<dictionary_context> dictionary_stack_;
 };
 
-} // namespace caors::serialization
-
-#endif
+} // namespace caors::serialization::json

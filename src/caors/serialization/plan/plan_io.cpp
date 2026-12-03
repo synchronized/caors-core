@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/plan_io.h"
-#include "caors/serialization/value_json.h"
+#include "caors/serialization/json.h"
 
-#include "caors/serialization/json_reader.h"
-#include "caors/serialization/json_writer.h"
+#include "caors/serialization/json/field_reader.h"
+#include "caors/serialization/json/writer.h"
 
 #include "caors/core/value/builder.h"
 #include "caors/core/value/numeric.h"
@@ -250,20 +249,20 @@ std::unique_ptr<reader> detail::format_plan::document(core::value value) {
   return std::make_unique<owned_reader>(std::move(value));
 }
 
-result<base::string, plan_error> to_json(const plan& compiled, meta::const_any_ref host,
-                                         execution_options options) {
+result<base::string, plan_error> json::encode(const plan& compiled, meta::const_any_ref host,
+                                              execution_options options) {
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
     auto v = compiled.capture(host, options);
     if (!v)
       return unexpected{std::move(v).error()};
-    auto text = encode_value_json(format.schema, *v, detail::format_limits(options));
+    auto text = json::encode(format.schema, *v, detail::format_limits(options));
     if (!text)
       return failed(text.error().cause);
     return base::string{std::move(*text), base::allocator<char>{options.result_resource}};
   }
   base::string result{base::allocator<char>{options.result_resource}};
-  json_writer output{result, {}, options.scratch_resource};
+  json::writer output{result, {}, options.scratch_resource};
   auto written = compiled.write(output, host, options);
   if (!written)
     return unexpected{std::move(written).error()};
@@ -273,7 +272,7 @@ result<base::string, plan_error> to_json(const plan& compiled, meta::const_any_r
 }
 
 result<std::unique_ptr<reader>, plan_error>
-open_json_reader(const plan& compiled, std::string_view text, execution_options options) {
+json::open_reader(const plan& compiled, std::string_view text, execution_options options) {
   if (text.size() > options.max_bytes)
     return failed(std::make_error_code(std::errc::value_too_large));
   if (!options.max_depth)
@@ -282,15 +281,15 @@ open_json_reader(const plan& compiled, std::string_view text, execution_options 
     return failed(errc::invalid_argument);
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
-    auto v = decode_value_json(format.schema, text, detail::format_limits(options));
+    auto v = json::decode(format.schema, text, detail::format_limits(options));
     if (!v)
       return failed(v.error().cause);
     return detail::format_plan::document(std::move(*v));
   }
-  json_reader input{text,
-                    {.max_parse_depth = static_cast<std::uint32_t>(options.max_depth),
-                     .duplicate_key_policy = json_duplicate_key_policy::reject},
-                    options.scratch_resource};
+  json::field_reader input{text,
+                           {.max_parse_depth = static_cast<std::uint32_t>(options.max_depth),
+                            .duplicate_key_policy = json::duplicate_key_policy::reject},
+                           options.scratch_resource};
   // 跳过未知字段前仍须检查其完整载荷，包括嵌套重名和数值溢出。
   if (options.ignore_unknown_fields) {
     if (auto status = input.validate())
@@ -298,11 +297,11 @@ open_json_reader(const plan& compiled, std::string_view text, execution_options 
   }
   return detail::format_plan::index(compiled, input, options);
 }
-result<void, plan_error> read_json_from(const plan& compiled, const meta::any_ref& host,
-                                        std::string_view text, execution_options options) {
+result<void, plan_error> json::restore_into(const plan& compiled, const meta::any_ref& host,
+                                            std::string_view text, execution_options options) {
   auto temporary = options;
   temporary.result_resource = options.scratch_resource;
-  auto input = open_json_reader(compiled, text, temporary);
+  auto input = json::open_reader(compiled, text, temporary);
   if (!input)
     return unexpected{std::move(input).error()};
   return compiled.restore_into(host, (*input)->root(), options);

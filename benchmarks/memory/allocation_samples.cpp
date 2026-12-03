@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/json.h"
+#include "caors/serialization/json/writer.h"
+#include "caors/serialization/messagepack.h"
 #include "support/benchmark_support.h"
-
-#include "caors/serialization/plan_io.h"
 
 #include <cstdlib>
 #include <iostream>
@@ -15,7 +16,7 @@ void print_allocation_samples() {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
   const auto& fixture = frozen_actor_plan();
   const auto host = meta::make_any_ref(fixture.type, actor);
-  const auto encoded = serialization::to_messagepack(fixture.plan, host.as_const()).value();
+  const auto encoded = serialization::messagepack::encode(fixture.plan, host.as_const()).value();
 
   std::cout << "\nAllocation samples (iterations: " << iterations << ")\n";
 
@@ -39,7 +40,7 @@ void print_allocation_samples() {
     {
       caors::string output{caors::allocator<char>{&tracking}};
       output.reserve(benchmark_actor_json.size());
-      serialization::json_writer writer{output, {}, &tracking};
+      serialization::json::writer writer{output, {}, &tracking};
       for (std::size_t index = 0; index < iterations; ++index) {
         writer.reset();
         const auto status =
@@ -60,8 +61,8 @@ void print_allocation_samples() {
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
       auto status =
-          serialization::read_json_from(fixture.plan, meta::make_any_ref(fixture.type, target),
-                                        benchmark_actor_json, {.scratch_resource = &tracking});
+          serialization::json::restore_into(fixture.plan, meta::make_any_ref(fixture.type, target),
+                                            benchmark_actor_json, {.scratch_resource = &tracking});
       if (!status) {
         std::cerr << "统计 JSON 计划读取分配失败" << '\n';
 
@@ -82,10 +83,10 @@ void print_allocation_samples() {
     for (std::size_t index = 0; index < iterations; ++index) {
       caors::stack_scope scope{temporary};
       benchmark_actor target{};
-      const auto status = serialization::read_messagepack_from(
+      const auto status = serialization::messagepack::restore_into(
           fixture.plan, meta::make_any_ref(fixture.type, target), encoded.view(), options);
       if (status.failed()) {
-        std::cerr << "统计 read_messagepack_from 分配失败\n";
+        std::cerr << "统计 caors::serialization::messagepack::restore_into 分配失败\n";
         std::exit(EXIT_FAILURE);
       }
       consume(static_cast<std::uintptr_t>(target.id));

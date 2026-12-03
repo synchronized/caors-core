@@ -4,6 +4,7 @@
 // 原测试文件：serialization_polymorphic_value_factory_polymorphic_value_factory_roundtrips_unique_pointer_test.cpp
 
 #include "actor_plan_test_support.h"
+#include "caors/serialization/json.h"
 #include "serialization_polymorphic_value_factory_test_support.h"
 
 #include <cstdint>
@@ -110,9 +111,9 @@ template <class Holder, auto Member> void check_player_factory(guid holder_id, g
   auto& native = static_cast<player&>(*original);
   constexpr std::string_view player_name = "Una the keeper of the northern lighthouse";
   native.name = player_name;
-  const auto json = caors::to_json(plan, source);
+  const auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
-  REQUIRE(caors::read_json_from(plan, target, *json, options));
+  REQUIRE(caors::serialization::json::restore_into(plan, target, *json, options));
   auto* accepted = dynamic_cast<player*>(installed.get());
   REQUIRE(accepted);
   CHECK(accepted->name == player_name);
@@ -131,7 +132,7 @@ template <class Holder, auto Member> void check_player_factory(guid holder_id, g
   CHECK(accepted->name == player_name);
   CHECK(tracking.statistics().allocation_count > before.allocation_count);
   CHECK(tracking.statistics().bytes_in_use == before.bytes_in_use);
-  REQUIRE(caors::read_json_from(plan, target, R"({"actor":null})", options));
+  REQUIRE(caors::serialization::json::restore_into(plan, target, R"({"actor":null})", options));
   CHECK_FALSE(installed);
   CHECK(tracking.statistics().bytes_in_use == 0);
   CHECK(tracking.statistics().allocation_count == tracking.statistics().deallocation_count);

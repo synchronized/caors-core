@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/value_messagepack.h"
 #include "caors/core/value/numeric.h"
 #include "caors/serialization/data_schema.h"
+#include "caors/serialization/messagepack/value.h"
 #include "messagepack_cursor.h"
 #include "messagepack_output.h"
 #include <cmath>
@@ -645,21 +645,20 @@ private:
   value_format_error failure_{errc::invalid_argument, 0};
 };
 } // namespace
-result<core::shared_byte_buffer> encode_value_messagepack(const value& v,
-                                                          value_format_limits limits) {
+result<core::shared_byte_buffer> messagepack::encode(const value& v, value_format_limits limits) {
   return encoder{limits}.run(v);
 }
-result<value, value_format_error> decode_value_messagepack(std::span<const std::byte> b,
-                                                           value_format_limits limits) {
+result<value, value_format_error> messagepack::decode(std::span<const std::byte> b,
+                                                      value_format_limits limits) {
   return decoder{b, limits}.run();
 }
-result<core::shared_byte_buffer> encode_value_messagepack(const data_schema& schema, const value& v,
-                                                          value_format_limits limits) {
+result<core::shared_byte_buffer> messagepack::encode(const data_schema& schema, const value& v,
+                                                     value_format_limits limits) {
   return encoder{limits}.run(v, &schema);
 }
-result<value, value_format_error> decode_value_messagepack(const data_schema& schema,
-                                                           std::span<const std::byte> bytes,
-                                                           value_format_limits limits) {
+result<value, value_format_error> messagepack::decode(const data_schema& schema,
+                                                      std::span<const std::byte> bytes,
+                                                      value_format_limits limits) {
   return decoder{bytes, limits}.run(&schema);
 }
 } // namespace caors::serialization

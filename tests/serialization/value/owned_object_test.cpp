@@ -4,7 +4,8 @@
 #include "caors/core/owned_object.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/serialization/plan_io.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -89,12 +90,12 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   CHECK(tag->id == player_id);
   REQUIRE(plan.restore_into(dest, *encoded));
   CHECK(target.get() != original);
-  auto json = to_json(plan, host.as_const());
+  auto json = json::encode(plan, host.as_const());
   REQUIRE(json);
-  REQUIRE(read_json_from(plan, dest, *json));
-  auto bytes = to_messagepack(plan, host.as_const());
+  REQUIRE(json::restore_into(plan, dest, *json));
+  auto bytes = messagepack::encode(plan, host.as_const());
   REQUIRE(bytes);
-  REQUIRE(read_messagepack_from(plan, dest, bytes->view()));
+  REQUIRE(messagepack::restore_into(plan, dest, bytes->view()));
   CHECK(static_cast<player*>(target.get())->stored == 12);
   CHECK(player::live == previous_live);
   REQUIRE(plan.restore_into(dest, core::value{}));

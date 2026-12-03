@@ -130,7 +130,7 @@ caors::memory::callback_memory_resource resource(&allocate_fn, &deallocate_fn, u
 
 旧内存接口的 `get_default_memory_resource()` 固定指向 `get_system_memory_resource()`。Base 的标准 PMR 入口见[Base 容器](#base-容器)。
 
-原来调用 `set_default_memory_resource()` 的代码应在分配点注入资源。注册表使用 `meta::registry_options::internal_resource`，JSON DOM 使用 `parse_json(text, options, resource)`，旧容器工厂接受资源指针。需要跨作用域释放裸内存时，可使用记录原资源的 `memory_block`。
+原来调用 `set_default_memory_resource()` 的代码应在分配点注入资源。注册表使用 `meta::registry_options::internal_resource`，JSON DOM 使用 `json::parse(text, options, resource)`，旧容器工厂接受资源指针。需要跨作用域释放裸内存时，可使用记录原资源的 `memory_block`。
 
 ```cpp
 caors::tracking_resource tracking{&caors::get_system_memory_resource()};

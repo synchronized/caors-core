@@ -2,11 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/serialization/detail/field_reader.h"
-#include "caors/serialization/plan_io.h"
 
-#include "caors/serialization/value_messagepack.h"
-#include "messagepack_cursor.h"
 #include "../plan/plan_set_data.h"
+#include "caors/serialization/messagepack.h"
+#include "messagepack_cursor.h"
 
 #include <optional>
 #include <variant>
@@ -176,15 +175,15 @@ private:
 } // namespace
 
 result<std::unique_ptr<reader>, plan_error>
-open_messagepack_reader(const plan& compiled, std::span<const std::byte> bytes,
-                        execution_options options) {
+messagepack::open_reader(const plan& compiled, std::span<const std::byte> bytes,
+                         execution_options options) {
   if (bytes.size() > options.max_bytes)
     return unexpected{plan_error{std::make_error_code(std::errc::value_too_large)}};
   if (options.max_depth > 256)
     return unexpected{plan_error{errc::invalid_argument}};
   const auto& format = detail::format_plan::for_root(compiled);
   if (!format.direct_io) {
-    auto v = decode_value_messagepack(format.schema, bytes, detail::format_limits(options));
+    auto v = messagepack::decode(format.schema, bytes, detail::format_limits(options));
     if (!v)
       return unexpected{plan_error{v.error().cause}};
     return detail::format_plan::document(std::move(*v));
@@ -195,12 +194,13 @@ open_messagepack_reader(const plan& compiled, std::span<const std::byte> bytes,
   return detail::format_plan::index(compiled, input, options);
 }
 
-result<void, plan_error> read_messagepack_from(const plan& compiled, const meta::any_ref& target,
-                                               std::span<const std::byte> bytes,
-                                               execution_options options) {
+result<void, plan_error> messagepack::restore_into(const plan& compiled,
+                                                   const meta::any_ref& target,
+                                                   std::span<const std::byte> bytes,
+                                                   execution_options options) {
   auto temporary = options;
   temporary.result_resource = options.scratch_resource;
-  auto input = open_messagepack_reader(compiled, bytes, temporary);
+  auto input = messagepack::open_reader(compiled, bytes, temporary);
   if (!input)
     return unexpected{std::move(input).error()};
   return compiled.restore_into(target, (*input)->root(), options);

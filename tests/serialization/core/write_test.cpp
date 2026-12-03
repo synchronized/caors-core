@@ -4,12 +4,15 @@
 // 原测试文件：serialization_write_builds_variant_from_reflected_object_test.cpp
 
 #include "actor_plan_test_support.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/json/field_writer.h"
+#include "caors/serialization/messagepack.h"
 #include "immutable_value_test_support.h"
 
 #include "caors/serialization/error.h"
 #include "serialization_test_support.h"
 
-#include "caors/serialization/json_writer.h"
+#include "caors/serialization/json/writer.h"
 
 #include <string>
 
@@ -87,7 +90,7 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
   const auto* level = test_field_value(*value, "level");
   REQUIRE(level);
   CHECK(*level == caors::core::value{2});
-  REQUIRE(caors::read_json_from(plan, object, R"({"number":19,"level":5})"));
+  REQUIRE(caors::serialization::json::restore_into(plan, object, R"({"number":19,"level":5})"));
   CHECK(object.level == 5);
   CHECK(object.number == 19);
   CHECK(object.sentinel == 31);
@@ -208,13 +211,13 @@ TEST_CASE("冻结记录的 MessagePack 使用逻辑字段名作为键", "[serial
   auto [plans, type] = single_field_plans<writer_actor, &writer_actor::id>(
       caors::guid::literal("915210a0-3950-43ad-86a0-b81aed21e54f"), "id");
   const auto plan = plans.find(type).value();
-  const auto bytes = caors::to_messagepack(plan, writer_actor{42});
+  const auto bytes = caors::serialization::messagepack::encode(plan, writer_actor{42});
   REQUIRE(bytes);
-  const auto logical = caors::serialization::parse_messagepack(bytes->view());
+  const auto logical = caors::serialization::messagepack::parse(bytes->view());
   REQUIRE(logical);
   REQUIRE(logical->find_field("id"));
   writer_actor target{};
-  REQUIRE(caors::read_messagepack_from(plan, target, bytes->view()));
+  REQUIRE(caors::serialization::messagepack::restore_into(plan, target, bytes->view()));
   CHECK(target.id == 42);
 }
 
@@ -229,7 +232,7 @@ TEST_CASE("冻结计划将格式化 JSON 写入可复用缓冲区", "[serializat
   const auto plan = plans.find(type).value();
   const reader_actor actor{3, 10.5F, false, "Lin"};
   caors::string output = "previous";
-  caors::serialization::json_writer writer{output, {.pretty = true, .indent = 2}};
+  caors::serialization::json::writer writer{output, {.pretty = true, .indent = 2}};
   const auto root = caors::meta::make_any_ref(type, actor);
   REQUIRE(plan.write(writer, root));
   const auto first = output;
@@ -238,7 +241,7 @@ TEST_CASE("冻结计划将格式化 JSON 写入可复用缓冲区", "[serializat
   REQUIRE(plan.write(writer, root));
   CHECK(output == first);
   reader_actor decoded{};
-  REQUIRE(caors::read_json_from(plan, decoded, output));
+  REQUIRE(caors::serialization::json::restore_into(plan, decoded, output));
   CHECK(decoded.id == actor.id);
   CHECK(decoded.name == actor.name);
 }
@@ -247,15 +250,15 @@ TEST_CASE("冻结计划将记录和换行写为普通 JSON", "[serialization]") 
   auto [plans, type] = actor_plans();
   const auto plan = plans.find(type).value();
   const reader_actor actor{7, 95.5F, true, "Ada\nLovelace"};
-  const auto result = caors::to_json(plan, actor);
+  const auto result = caors::serialization::json::encode(plan, actor);
   REQUIRE(result);
   CHECK(result->find(R"(Ada\nLovelace)") != caors::string::npos);
-  const auto parsed = caors::serialization::parse_json(*result);
+  const auto parsed = caors::serialization::json::parse(*result);
   REQUIRE(parsed);
   REQUIRE(parsed->as_record());
   CHECK(parsed->as_record()->fields.size() == 4);
   reader_actor decoded{};
-  REQUIRE(caors::read_json_from(plan, decoded, *result));
+  REQUIRE(caors::serialization::json::restore_into(plan, decoded, *result));
   CHECK(decoded.id == actor.id);
   CHECK(decoded.health == actor.health);
   CHECK(decoded.active == actor.active);
@@ -272,11 +275,11 @@ TEST_CASE("冻结计划生成的 JSON 与调用方缓冲区中的内容一致", 
   auto [plans, type] = actor_plans();
   const auto plan = plans.find(type).value();
   const reader_actor actor{7, 95.5F, true, "Ada"};
-  const auto result = caors::to_json(plan, actor);
+  const auto result = caors::serialization::json::encode(plan, actor);
   REQUIRE(result);
   CHECK(*result == R"({"active":true,"health":95.5,"id":7,"name":"Ada"})");
   caors::string output = "previous";
-  caors::serialization::json_writer writer{output};
+  caors::serialization::json::writer writer{output};
   REQUIRE(plan.write(writer, caors::meta::make_any_ref(type, actor)));
   CHECK(output == *result);
 }
@@ -316,7 +319,7 @@ TEST_CASE("普通 JSON 保留匿名记录及其数组的输出形状", "[seriali
       ser::schema_sequence{2, caors::core::sequence_mode::positional},
       caors::core::value_kind::int64};
   auto schema = ser::data_schema::build(nodes).value();
-  const auto text = ser::encode_value_json(schema, caors::core::value::record({}, members).value());
+  const auto text = ser::json::encode(schema, caors::core::value::record({}, members).value());
   REQUIRE(text);
   CHECK(*text == R"({"items":[1,2]})");
 }
@@ -328,7 +331,7 @@ TEST_CASE("serialization - JSON escapes every ASCII control byte", "[serializati
   }
 
   caors::string encoded;
-  caors::serialization::json_field_writer writer{encoded};
+  caors::serialization::json::field_writer writer{encoded};
   REQUIRE(writer.write_string(control).succeeded());
   CHECK(encoded.find("\\u0000") != caors::string::npos);
   CHECK(encoded.find("\\u001f") != caors::string::npos);
@@ -336,7 +339,7 @@ TEST_CASE("serialization - JSON escapes every ASCII control byte", "[serializati
     CHECK(byte >= 0x20U);
   }
 
-  const auto decoded = caors::serialization::parse_json(encoded);
+  const auto decoded = caors::serialization::json::parse(encoded);
   REQUIRE(decoded.succeeded());
   REQUIRE(decoded->as_string());
   CHECK(*decoded->as_string() == control);

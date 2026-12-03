@@ -15,7 +15,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("headers - serialization reads a value without Object adapters", "[headers]") {
-  const auto value = caors::serialization::parse_json("true");
+  const auto value = caors::serialization::json::parse("true");
   REQUIRE(value.succeeded());
   REQUIRE(value->get_if<bool>());
   CHECK(*value->get_if<bool>());

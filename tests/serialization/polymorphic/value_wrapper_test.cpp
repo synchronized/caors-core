@@ -5,6 +5,7 @@
 #include "caors/core/owned_object.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/json.h"
 #include "serialization_polymorphic_value_wrapper_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -12,7 +13,7 @@ using namespace caors::tests::serialization::polymorphic_value_wrapper;
 
 TEST_CASE("逻辑节点按默认或自定义字段名读取多态封装", "[serialization]") {
   namespace ser = caors::serialization;
-  auto parse = [](std::string_view text) { return ser::parse_json(text).value(); };
+  auto parse = [](std::string_view text) { return ser::json::parse(text).value(); };
   const auto standard = parse(R"({"$type":"0fc27d83-344a-4258-909d-f90e5cb72002","$value":29})");
   auto envelope = ser::read_polymorphic_envelope(ser::reader_node{standard});
   REQUIRE(envelope);
@@ -108,10 +109,10 @@ TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对
   const auto other = second_plans.find(second_type).value();
   auto source = caors::core::make_owned_as<base, isolated_player>();
   static_cast<isolated_player&>(*source).score = 37;
-  auto json = caors::to_json(plan, source);
+  auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
   owner restored;
-  REQUIRE(caors::read_json_from(plan, restored, *json));
+  REQUIRE(caors::serialization::json::restore_into(plan, restored, *json));
   auto* actual = dynamic_cast<const isolated_player*>(restored.get());
   REQUIRE(actual);
   CHECK(actual->score == 37);
@@ -124,6 +125,6 @@ TEST_CASE("不同注册代独立授权多态候选，拒绝载荷时保留原对
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::invalid_type);
   CHECK(target.get() == original);
-  CHECK_FALSE(caors::read_json_from(other, target, *json));
+  CHECK_FALSE(caors::serialization::json::restore_into(other, target, *json));
   CHECK(target.get() == original);
 }

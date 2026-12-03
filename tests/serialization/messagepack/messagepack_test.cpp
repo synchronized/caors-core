@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack/field_writer.h"
 #include "immutable_value_test_support.h"
 
 #include "caors/core/value/builder.h"
@@ -9,7 +11,6 @@
 #include "caors/memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/messagepack.h"
-#include "caors/serialization/operations.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -71,21 +72,21 @@ struct entry_codec {
 TEST_CASE("serialization - MessagePack encodes scalar values with standard markers",
           "[serialization][messagepack]") {
   const caors::serialization::byte_buffer_result positive =
-      caors::serialization::encode_messagepack(caors::core::value(std::uint64_t{128}));
+      caors::serialization::messagepack::encode_plain(caors::core::value(std::uint64_t{128}));
   REQUIRE(positive.succeeded());
   REQUIRE(positive->size() == 2);
   CHECK(byte_at(positive.value(), 0) == 0xCC);
   CHECK(byte_at(positive.value(), 1) == 0x80);
 
   const caors::serialization::byte_buffer_result negative =
-      caors::serialization::encode_messagepack(caors::core::value(std::int64_t{-33}));
+      caors::serialization::messagepack::encode_plain(caors::core::value(std::int64_t{-33}));
   REQUIRE(negative.succeeded());
   REQUIRE(negative->size() == 2);
   CHECK(byte_at(negative.value(), 0) == 0xD0);
   CHECK(byte_at(negative.value(), 1) == 0xDF);
 
   const caors::serialization::byte_buffer_result floating =
-      caors::serialization::encode_messagepack(caors::core::value(1.0));
+      caors::serialization::messagepack::encode_plain(caors::core::value(1.0));
   REQUIRE(floating.succeeded());
   REQUIRE(floating->size() == 9);
   CHECK(byte_at(floating.value(), 0) == 0xCB);
@@ -95,7 +96,7 @@ TEST_CASE("serialization - MessagePack encodes scalar values with standard marke
 
 TEST_CASE("MessagePack 游标保留多字节整数的符号和两种浮点位宽", "[serialization][messagepack]") {
   auto decode = [](std::initializer_list<std::uint8_t> bytes) {
-    return caors::serialization::parse_messagepack(
+    return caors::serialization::messagepack::parse(
                std::as_bytes(std::span{bytes.begin(), bytes.size()}))
         .value();
   };
@@ -125,11 +126,11 @@ TEST_CASE("serialization - MessagePack DOM round trips nested values",
   auto root = std::move(root_builder).build().value();
 
   const caors::serialization::byte_buffer_result encoded =
-      caors::serialization::encode_messagepack(root);
+      caors::serialization::messagepack::encode_plain(root);
   REQUIRE(encoded.succeeded());
 
   const caors::serialization::value_result decoded =
-      caors::serialization::parse_messagepack(encoded.value());
+      caors::serialization::messagepack::parse(encoded.value());
   REQUIRE(decoded.succeeded());
   REQUIRE(decoded->as_record());
   const caors::core::value* enabled = test_field_value(*decoded, "enabled");
@@ -152,7 +153,7 @@ TEST_CASE("MessagePack 记录在释放暂存资源后仍拥有字符串", "[seri
   caors::core::value stored;
   {
     caors::stack_resource scratch{256};
-    auto parsed = caors::serialization::parse_messagepack(data, {}, &scratch);
+    auto parsed = caors::serialization::messagepack::parse(data, {}, &scratch);
     REQUIRE(parsed);
     stored = std::move(*parsed);
   }
@@ -166,53 +167,53 @@ TEST_CASE("serialization - MessagePack rejects truncated unsupported and trailin
           "[serialization][messagepack]") {
   const std::array truncated{std::byte{0xDA}, std::byte{0x00}};
   const caors::serialization::value_result truncated_result =
-      caors::serialization::parse_messagepack(truncated);
+      caors::serialization::messagepack::parse(truncated);
   CHECK(truncated_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array binary{std::byte{0xC4}, std::byte{0x00}};
   const caors::serialization::value_result binary_result =
-      caors::serialization::parse_messagepack(binary);
+      caors::serialization::messagepack::parse(binary);
   CHECK(binary_result.error() == caors::error{caors::serialization::errc::unsupported});
 
   caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
   const std::array trailing{std::byte{0x91}, std::byte{0x01}, std::byte{0xC0}};
   const caors::serialization::value_result trailing_result =
-      caors::serialization::parse_messagepack(trailing, {}, &result_resource);
+      caors::serialization::messagepack::parse(trailing, {}, &result_resource);
   CHECK(trailing_result.error() == caors::error{caors::serialization::errc::invalid_argument});
   CHECK(result_resource.statistics().bytes_in_use == 0);
 }
 
 TEST_CASE("serialization - MessagePack enforces parser limits", "[serialization][messagepack]") {
   const std::array nested{std::byte{0x91}, std::byte{0x91}, std::byte{0xC0}};
-  caors::serialization::messagepack_options depth_options;
+  caors::serialization::messagepack::options depth_options;
   depth_options.max_parse_depth = 1;
   const caors::serialization::value_result depth_result =
-      caors::serialization::parse_messagepack(nested, depth_options);
+      caors::serialization::messagepack::parse(nested, depth_options);
   CHECK(depth_result.error() == caors::error{caors::serialization::errc::recursion_limit});
 
   const std::array text{std::byte{0xA2}, std::byte{'o'}, std::byte{'k'}};
-  caors::serialization::messagepack_options string_options;
+  caors::serialization::messagepack::options string_options;
   string_options.max_string_size = 1;
   const caors::serialization::value_result string_result =
-      caors::serialization::parse_messagepack(text, string_options);
+      caors::serialization::messagepack::parse(text, string_options);
   CHECK(string_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array array{std::byte{0x92}, std::byte{0xC0}, std::byte{0xC0}};
-  caors::serialization::messagepack_options container_options;
+  caors::serialization::messagepack::options container_options;
   container_options.max_container_size = 1;
   const caors::serialization::value_result array_result =
-      caors::serialization::parse_messagepack(array, container_options);
+      caors::serialization::messagepack::parse(array, container_options);
   CHECK(array_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   const std::array map{std::byte{0x82}, std::byte{0x01}, std::byte{0xC0}, std::byte{0x02},
                        std::byte{0xC0}};
   const caors::serialization::value_result map_result =
-      caors::serialization::parse_messagepack(map, container_options);
+      caors::serialization::messagepack::parse(map, container_options);
   CHECK(map_result.error() == caors::error{caors::serialization::errc::invalid_argument});
 
   container_options.max_container_size = 2;
-  CHECK(caors::serialization::parse_messagepack(array, container_options).succeeded());
-  CHECK(caors::serialization::parse_messagepack(map, container_options).succeeded());
+  CHECK(caors::serialization::messagepack::parse(array, container_options).succeeded());
+  CHECK(caors::serialization::messagepack::parse(map, container_options).succeeded());
 }
 
 TEST_CASE("普通格式的原生读取和不可变记录均拒绝重复字段", "[serialization][messagepack][json]") {
@@ -221,19 +222,19 @@ TEST_CASE("普通格式的原生读取和不可变记录均拒绝重复字段", 
   const std::array<std::uint8_t, 9> bytes{0x82, 0xa2, 'i', 'd', 7, 0xa2, 'i', 'd', 8};
   const auto input = std::as_bytes(std::span{bytes});
   reader_actor actor{};
-  CHECK_FALSE(ser::read_messagepack_from(plan, actor, input));
+  CHECK_FALSE(ser::messagepack::restore_into(plan, actor, input));
   CHECK(actor.id == 0);
-  CHECK_FALSE(caors::serialization::parse_messagepack(input));
+  CHECK_FALSE(caors::serialization::messagepack::parse(input));
 
   constexpr std::string_view json = R"({"id":7,"id":8})";
-  CHECK_FALSE(ser::read_json_from(plan, actor, json));
+  CHECK_FALSE(ser::json::restore_into(plan, actor, json));
   CHECK(actor.id == 0);
-  const auto ambiguous = caors::serialization::parse_json(json);
+  const auto ambiguous = caors::serialization::json::parse(json);
   REQUIRE_FALSE(ambiguous);
   CHECK(ambiguous.error() == caors::serialization::errc::duplicate_name);
 
   const std::array<std::uint8_t, 4> composite_key{0x81, 0x91, 0x01, 0x02};
-  CHECK_FALSE(caors::serialization::parse_messagepack(std::as_bytes(std::span{composite_key})));
+  CHECK_FALSE(caors::serialization::messagepack::parse(std::as_bytes(std::span{composite_key})));
 }
 
 TEST_CASE("serialization - MessagePack temporary storage remains isolated across threads",
@@ -251,7 +252,7 @@ TEST_CASE("serialization - MessagePack temporary storage remains isolated across
       resources[thread_index] = &caors::library_temporary_resource();
       for (std::size_t iteration = 0; iteration < iteration_count; ++iteration) {
         const caors::serialization::value_result decoded =
-            caors::serialization::parse_messagepack(encoded);
+            caors::serialization::messagepack::parse(encoded);
         if (decoded.failed() || !decoded->as_sequence() ||
             decoded->as_sequence()->elements.size() != 2) {
           succeeded.store(false, std::memory_order_relaxed);
@@ -290,12 +291,12 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
   caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
   caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
   caors::stack_resource temporary{64, &temporary_tracking};
-  caors::serialization::messagepack_options options;
+  caors::serialization::messagepack::options options;
   options.max_parse_depth = depth;
 
   {
     const caors::serialization::value_result decoded =
-        caors::serialization::parse_messagepack(encoded, options, &temporary);
+        caors::serialization::messagepack::parse(encoded, options, &temporary);
     REQUIRE(decoded.succeeded());
     CHECK(temporary.active_scope_count() == 0);
     CHECK(temporary.statistics().peak_chunk_count > 1);
@@ -305,7 +306,7 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
   {
     const auto truncated = encoded.view().first(encoded.size() - 1);
     const caors::serialization::value_result decoded =
-        caors::serialization::parse_messagepack(truncated, options, &temporary);
+        caors::serialization::messagepack::parse(truncated, options, &temporary);
     CHECK(decoded.failed());
     CHECK(temporary.active_scope_count() == 0);
   }
@@ -332,8 +333,8 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
   caors::stack_resource temporary{128, &temporary_tracking};
 
   {
-    const caors::serialization::value_result decoded = caors::serialization::parse_messagepack(
-        encoded, caors::serialization::messagepack_options{}, &temporary);
+    const caors::serialization::value_result decoded = caors::serialization::messagepack::parse(
+        encoded, caors::serialization::messagepack::options{}, &temporary);
     REQUIRE(decoded.succeeded());
     REQUIRE(decoded->as_sequence());
     CHECK(decoded->as_sequence()->elements.size() == element_count);
@@ -362,12 +363,12 @@ TEST_CASE("普通 MessagePack 保留记录、序列和整数映射键", "[serial
   REQUIRE(root_builder.insert("labels", std::move(labels)));
   auto root = std::move(root_builder).build().value();
 
-  const auto bytes = caors::serialization::encode_messagepack(root);
+  const auto bytes = caors::serialization::messagepack::encode_plain(root);
   REQUIRE(bytes);
   REQUIRE_FALSE(bytes->empty());
 
   const caors::serialization::value_result decoded =
-      caors::serialization::parse_messagepack(bytes->view());
+      caors::serialization::messagepack::parse(bytes->view());
   REQUIRE(decoded.succeeded());
   const caors::core::value* id = test_field_value(*decoded, "id");
   REQUIRE(id != nullptr);
@@ -386,7 +387,7 @@ TEST_CASE("普通 MessagePack 保留记录、序列和整数映射键", "[serial
 }
 
 TEST_CASE("MessagePack 字段后端可重置后写入新的根", "[serialization][messagepack]") {
-  caors::serialization::messagepack_field_writer writer;
+  caors::serialization::messagepack::field_writer writer;
   REQUIRE(writer.write_i64(7).succeeded());
   writer.reset();
   CHECK(writer.bytes().empty());
@@ -398,7 +399,7 @@ TEST_CASE("MessagePack 字段后端可重置后写入新的根", "[serialization
 TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[serialization][messagepack]") {
   namespace ser = caors::serialization;
   ser::byte_buffer output;
-  ser::messagepack_field_writer writer{output};
+  ser::messagepack::field_writer writer{output};
   const ser::field_schema field{ser::make_field("f")};
   for (std::size_t count : {15U, 16U, 65535U, 65536U}) {
     writer.reset();
@@ -431,7 +432,7 @@ TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack
   caors::serialization::byte_buffer output;
 
   {
-    caors::serialization::messagepack_field_writer writer{output, &temporary};
+    caors::serialization::messagepack::field_writer writer{output, &temporary};
     REQUIRE(writer.begin_array(2).succeeded());
     REQUIRE(writer.begin_element(0).succeeded());
     REQUIRE(writer.write_string("first").succeeded());
@@ -445,7 +446,7 @@ TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack
   CHECK(temporary.active_scope_count() == 0);
   REQUIRE_FALSE(output.empty());
   const caors::serialization::value_result decoded =
-      caors::serialization::parse_messagepack(output);
+      caors::serialization::messagepack::parse(output);
   REQUIRE(decoded.succeeded());
   REQUIRE(decoded->as_sequence());
   CHECK(decoded->as_sequence()->elements.size() == 2);
@@ -461,7 +462,7 @@ TEST_CASE("MessagePack 结果与临时帧共用栈时由调用方管理结果寿
   caors::memory::stack_scope owner{storage};
   ser::byte_buffer bytes{storage};
   {
-    ser::messagepack_field_writer writer{bytes, &storage};
+    ser::messagepack::field_writer writer{bytes, &storage};
     REQUIRE_FALSE(writer.begin_array(1));
     REQUIRE_FALSE(writer.begin_element(0));
     CHECK(writer.end_element());
@@ -470,7 +471,7 @@ TEST_CASE("MessagePack 结果与临时帧共用栈时由调用方管理结果寿
     REQUIRE_FALSE(writer.end_element());
     REQUIRE_FALSE(writer.end_array());
   }
-  auto dom = ser::parse_messagepack(bytes.view(), {}, &storage);
+  auto dom = ser::messagepack::parse(bytes.view(), {}, &storage);
   REQUIRE(dom);
   CHECK(*dom->as_sequence()->elements[0].content.as_string() ==
         "result remains owned by the caller");
@@ -482,7 +483,7 @@ TEST_CASE("serialization - MessagePack selects string length markers",
   const auto require_marker = [](std::size_t size, std::uint8_t marker) {
     const std::string text(size, 'x');
     const caors::serialization::byte_buffer_result encoded =
-        caors::serialization::encode_messagepack(
+        caors::serialization::messagepack::encode_plain(
             caors::core::value(std::string_view{text.data(), text.size()}));
     REQUIRE(encoded.succeeded());
     REQUIRE_FALSE(encoded->empty());
@@ -504,7 +505,7 @@ TEST_CASE("serialization - MessagePack selects container length markers",
     caors::vector<caors::core::sequence_element> values;
     values.resize(size);
     const caors::serialization::byte_buffer_result encoded =
-        caors::serialization::encode_messagepack(
+        caors::serialization::messagepack::encode_plain(
             caors::core::value::sequence(caors::core::sequence_mode::positional, values).value());
     REQUIRE(encoded.succeeded());
     CHECK(byte_at(encoded.value(), 0) == marker);
@@ -520,7 +521,7 @@ TEST_CASE("serialization - MessagePack selects container length markers",
     for (std::size_t i = 0; i < size; ++i)
       entries.push_back({caors::core::value{i}, {}});
     const caors::serialization::byte_buffer_result encoded =
-        caors::serialization::encode_messagepack(caors::core::value::map(entries).value());
+        caors::serialization::messagepack::encode_plain(caors::core::value::map(entries).value());
     REQUIRE(encoded.succeeded());
     CHECK(byte_at(encoded.value(), 0) == marker);
     for (std::size_t index = 0; index < encoded_size.size(); ++index) {
@@ -550,11 +551,11 @@ TEST_CASE("serialization - MessagePack typed APIs round trip reflected objects",
   auto plan = plans.find(type).value();
   const reader_actor source{7, 95.5F, true, "Ada"};
 
-  const auto encoded = ser::to_messagepack(plan, source);
+  const auto encoded = ser::messagepack::encode(plan, source);
   REQUIRE(encoded.succeeded());
 
   reader_actor decoded{};
-  REQUIRE(ser::read_messagepack_from(plan, decoded, encoded->view()));
+  REQUIRE(ser::messagepack::restore_into(plan, decoded, encoded->view()));
   CHECK(decoded.id == source.id);
   CHECK(decoded.health == source.health);
   CHECK(decoded.active == source.active);
@@ -562,7 +563,7 @@ TEST_CASE("serialization - MessagePack typed APIs round trip reflected objects",
 
   const reader_actor previous = decoded;
   const std::array truncated{std::byte{0x81}, std::byte{0xA2}, std::byte{'i'}};
-  REQUIRE_FALSE(ser::read_messagepack_from(plan, decoded, truncated));
+  REQUIRE_FALSE(ser::messagepack::restore_into(plan, decoded, truncated));
   CHECK(decoded.id == previous.id);
   CHECK(decoded.health == previous.health);
   CHECK(decoded.active == previous.active);
@@ -580,8 +581,8 @@ TEST_CASE("MessagePack 字符串由宿主持有，视图可在释放输入后建
   {
     caors::stack_resource temporary{64};
     ser::execution_options options{.scratch_resource = &temporary};
-    auto bytes = ser::to_messagepack(plan, caors::string{"Mina"}, options).value();
-    REQUIRE(ser::read_messagepack_from(plan, owner, bytes.view(), options));
+    auto bytes = ser::messagepack::encode(plan, caors::string{"Mina"}, options).value();
+    REQUIRE(ser::messagepack::restore_into(plan, owner, bytes.view(), options));
   }
   std::string_view name{owner};
   CHECK(name == "Mina");
@@ -598,15 +599,15 @@ TEST_CASE("外层 MessagePack 写入期间可用同一暂存栈执行另一个 P
   caors::stack_resource scratch{64, &tracking};
   ser::byte_buffer bytes;
   {
-    ser::messagepack_field_writer outer{bytes, &scratch};
+    ser::messagepack::field_writer outer{bytes, &scratch};
     REQUIRE_FALSE(outer.begin_array(2));
     REQUIRE_FALSE(outer.begin_element(0));
     REQUIRE_FALSE(outer.write_i64(11));
     REQUIRE_FALSE(outer.end_element());
     const auto scopes = scratch.active_scope_count();
     REQUIRE(scopes > 0);
-    auto inner = ser::to_messagepack(plan, 22, {.scratch_resource = &scratch}).value();
-    REQUIRE(ser::parse_messagepack(inner.view()).value() == caors::core::value{std::uint64_t{22}});
+    auto inner = ser::messagepack::encode(plan, 22, {.scratch_resource = &scratch}).value();
+    REQUIRE(ser::messagepack::parse(inner.view()).value() == caors::core::value{std::uint64_t{22}});
     CHECK(scratch.active_scope_count() == scopes);
     REQUIRE_FALSE(outer.begin_element(1));
     REQUIRE_FALSE(outer.write_i64(33));
@@ -614,7 +615,7 @@ TEST_CASE("外层 MessagePack 写入期间可用同一暂存栈执行另一个 P
     REQUIRE_FALSE(outer.end_array());
   }
   CHECK(scratch.active_scope_count() == 0);
-  CHECK(ser::parse_messagepack(bytes).value() == ser::parse_json("[11,33]").value());
+  CHECK(ser::messagepack::parse(bytes).value() == ser::json::parse("[11,33]").value());
   scratch.reset();
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
@@ -622,17 +623,17 @@ TEST_CASE("外层 MessagePack 写入期间可用同一暂存栈执行另一个 P
 TEST_CASE("MessagePack 离线编辑已知字段时保留未知子树", "[serialization][messagepack]") {
   namespace ser = caors::serialization;
   namespace core = caors::core;
-  const auto original = ser::parse_json(R"({"id":7,"extra":{"name":"persistent"}})").value();
-  const auto input = ser::encode_messagepack(original).value();
+  const auto original = ser::json::parse(R"({"id":7,"extra":{"name":"persistent"}})").value();
+  const auto input = ser::messagepack::encode_plain(original).value();
   caors::tracking_resource tracking{&caors::get_system_memory_resource()};
   caors::stack_resource scratch{64, &tracking};
-  auto document = ser::parse_messagepack(input, {}, &scratch).value();
+  auto document = ser::messagepack::parse(input, {}, &scratch).value();
   scratch.reset();
   CHECK(tracking.statistics().bytes_in_use == 0);
   const core::value_path id{core::property_step{"id"}};
   auto edited = core::replace_path(document, id, core::value{std::uint64_t{9}}).value();
-  auto saved = ser::encode_messagepack(edited).value();
-  auto loaded = ser::parse_messagepack(saved).value();
+  auto saved = ser::messagepack::encode_plain(edited).value();
+  auto loaded = ser::messagepack::parse(saved).value();
   const core::value_path extra{core::property_step{"extra"}};
   CHECK(core::read_path(loaded, extra).value() == core::read_path(original, extra).value());
   CHECK(core::read_path(loaded, id).value() == core::value{std::uint64_t{9}});
@@ -658,9 +659,9 @@ TEST_CASE("MessagePack 计划恢复显式 tuple Codec、稳定分支和位置序
   auto frozen = plans.build().value();
   auto roundtrip = [&]<typename T>(const T& input) {
     auto plan = frozen.find(registry.resolve<T>()).value();
-    auto bytes = ser::to_messagepack(plan, input).value();
+    auto bytes = ser::messagepack::encode(plan, input).value();
     T output{};
-    REQUIRE(ser::read_messagepack_from(plan, output, bytes.view()));
+    REQUIRE(ser::messagepack::restore_into(plan, output, bytes.view()));
     CHECK(output == input);
   };
   roundtrip(entry{9, caors::string{"nine"}, 2.5F});
@@ -680,11 +681,11 @@ TEST_CASE("冻结计划在修改 MessagePack 目标前报告字段类型错误",
   REQUIRE(root_builder.insert("name", caors::core::value(std::string_view{"changed"})));
   auto root = std::move(root_builder).build().value();
   const caors::serialization::byte_buffer_result encoded =
-      caors::serialization::encode_messagepack(root);
+      caors::serialization::messagepack::encode_plain(root);
   REQUIRE(encoded.succeeded());
 
   reader_actor target{7, 95.5F, true, "original"};
-  const auto status = ser::read_messagepack_from(plan, target, encoded->view());
+  const auto status = ser::messagepack::restore_into(plan, target, encoded->view());
   REQUIRE_FALSE(status);
   CHECK(status.error().path == caors::base::vector<caors::base::string>{"health"});
   CHECK(target.id == 7);

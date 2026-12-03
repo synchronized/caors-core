@@ -1,25 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_JSON_WRITER_H_
-#define CAORS_SERIALIZATION_JSON_WRITER_H_
+#pragma once
 
-#include "caors/serialization/detail/direct_writer.h"
 #include "caors/serialization/detail/field_writer.h"
-#include "caors/serialization/json_options.h"
+#include "caors/serialization/json/options.h"
 
-namespace caors::serialization {
+namespace caors::serialization::json {
 
 /** @brief JSON 序列化写出后端。 */
-class CAORS_API json_field_writer final : public field_writer {
+class CAORS_API field_writer final : public serialization::field_writer {
 public:
-  json_field_writer() noexcept;
-  explicit json_field_writer(json_options options) noexcept;
-  json_field_writer(json_options options, memory::memory_resource* scratch_resource) noexcept;
-  explicit json_field_writer(string& output);
-  json_field_writer(string& output, json_options options);
-  json_field_writer(string& output, json_options options,
-                    memory::memory_resource* scratch_resource);
+  field_writer() noexcept;
+  explicit field_writer(options options) noexcept;
+  field_writer(options options, memory::memory_resource* scratch_resource) noexcept;
+  explicit field_writer(string& output);
+  field_writer(string& output, options options);
+  field_writer(string& output, options options, memory::memory_resource* scratch_resource);
 
   [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object() override;
@@ -70,7 +67,7 @@ private:
   [[nodiscard]] error write_json_string(std::string_view value);
   [[nodiscard]] error write_newline_and_indent(std::size_t depth);
 
-  json_options options_{};
+  options options_{};
   string owned_text_{};
   string* text_ = nullptr;
   vector<context> contexts_;
@@ -78,17 +75,4 @@ private:
   bool root_written_ = false;
 };
 
-/** @brief 将冻结计划的普通记录、位置序列和标量直接写入 JSON。 */
-class json_writer final : public detail::direct_writer<json_field_writer> {
-public:
-  explicit json_writer(json_options options = {}, memory_resource* scratch = nullptr)
-      : direct_writer(scratch, options, scratch) {}
-  explicit json_writer(string& output, json_options options = {},
-                       memory_resource* scratch = nullptr)
-      : direct_writer(scratch, output, options, scratch) {}
-  [[nodiscard]] const string& text() const noexcept { return backend_.text(); }
-};
-
-} // namespace caors::serialization
-
-#endif
+} // namespace caors::serialization::json

@@ -3,6 +3,8 @@
 
 #include "caors/base/small_vector.h"
 #include "caors/base/string.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 #include "serialization_test_support.h"
 
 namespace {
@@ -38,15 +40,15 @@ TEST_CASE("冻结 Plan 用 JSON 和 MessagePack 恢复 small_vector 并保留目
   REQUIRE_FALSE(source.values.uses_inline_storage());
 
   SECTION("JSON") {
-    auto encoded = ser::to_json(plan, source);
+    auto encoded = ser::json::encode(plan, source);
     REQUIRE(encoded);
     CHECK(*encoded == R"({"values":["Ada","Grace"]})");
-    REQUIRE(ser::read_json_from(plan, decoded, *encoded));
+    REQUIRE(ser::json::restore_into(plan, decoded, *encoded));
   }
   SECTION("MessagePack") {
-    auto encoded = ser::to_messagepack(plan, source);
+    auto encoded = ser::messagepack::encode(plan, source);
     REQUIRE(encoded);
-    REQUIRE(ser::read_messagepack_from(plan, decoded, encoded->view()));
+    REQUIRE(ser::messagepack::restore_into(plan, decoded, encoded->view()));
   }
   CHECK(decoded.values.resource() == &target_resource);
   REQUIRE(decoded.values.size() == 2);

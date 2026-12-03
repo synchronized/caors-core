@@ -2,7 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/registry_builder.h"
-#include "caors/serialization/plan_io.h"
+#include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 #include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -41,12 +42,12 @@ TEST_CASE("冻结计划读写嵌套记录和记录数组", "[serialization]") {
   nested_vector_actor actor{};
   actor.stats.push_back(nested_stats{1, 2.5F});
   actor.stats.push_back(nested_stats{3, 4.5F});
-  const auto json = ser::to_json(plan, actor);
+  const auto json = ser::json::encode(plan, actor);
   REQUIRE(json);
   CHECK(*json == fixture);
 
   nested_vector_actor loaded{};
-  REQUIRE(ser::read_json_from(plan, loaded, fixture));
+  REQUIRE(ser::json::restore_into(plan, loaded, fixture));
   REQUIRE(loaded.stats.size() == 2);
   CHECK(loaded.stats[0].level == 1);
   CHECK(loaded.stats[0].score == 2.5F);
@@ -57,13 +58,14 @@ TEST_CASE("冻结计划读写嵌套记录和记录数组", "[serialization]") {
   nested_actor record{7, {3, 12.5F}};
   auto captured =
       actor_plan.capture(caors::meta::make_any_ref(actor_plan.root_type(), record)).value();
-  CHECK(ser::to_json(actor_plan, record).value() == R"({"id":7,"stats":{"level":3,"score":12.5}})");
+  CHECK(ser::json::encode(actor_plan, record).value() ==
+        R"({"id":7,"stats":{"level":3,"score":12.5}})");
   record = {};
   REQUIRE(
       actor_plan.restore_into(caors::meta::make_any_ref(actor_plan.root_type(), record), captured));
   CHECK(record.stats.level == 3);
-  auto bytes = ser::to_messagepack(actor_plan, nested_actor{9, {4, 15.25F}}).value();
-  REQUIRE(ser::read_messagepack_from(actor_plan, record, bytes.view()));
+  auto bytes = ser::messagepack::encode(actor_plan, nested_actor{9, {4, 15.25F}}).value();
+  REQUIRE(ser::messagepack::restore_into(actor_plan, record, bytes.view()));
   CHECK(record.id == 9);
   CHECK(record.stats.level == 4);
   CHECK(record.stats.score == 15.25F);

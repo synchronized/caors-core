@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/json.h"
+#include "caors/serialization/json/writer.h"
+#include "caors/serialization/messagepack.h"
 #include "support/benchmark_support.h"
-
-#include "caors/serialization/plan_io.h"
 
 #include <ctrack.hpp>
 
@@ -34,10 +35,10 @@ void benchmark_serialization(std::size_t iterations) {
     }
   }
 
-  const auto encoded = serialization::to_messagepack(plan, instance.as_const()).value();
-  const auto parsed_json = serialization::decode_value_json(schema, benchmark_actor_json).value();
+  const auto encoded = serialization::messagepack::encode(plan, instance.as_const()).value();
+  const auto parsed_json = serialization::json::decode(schema, benchmark_actor_json).value();
   const auto parsed_messagepack =
-      serialization::decode_value_messagepack(schema, encoded.view()).value();
+      serialization::messagepack::decode(schema, encoded.view()).value();
   const auto expected = make_benchmark_actor_record(actor);
   if (parsed_json != expected || parsed_messagepack != expected ||
       plan.capture(instance).value() != expected) {
@@ -116,7 +117,7 @@ void benchmark_serialization(std::size_t iterations) {
   {
     CTRACK_NAME("serialization.schema_encode_json");
     for (std::size_t index = 0; index < iterations; ++index) {
-      auto json = serialization::encode_value_json(schema, expected).value();
+      auto json = serialization::json::encode(schema, expected).value();
       consume(json.size());
     }
   }
@@ -125,7 +126,7 @@ void benchmark_serialization(std::size_t iterations) {
     CTRACK_NAME("serialization.direct_json_writer_object");
     caors::string output;
     output.reserve(benchmark_actor_json.size());
-    caors::serialization::json_writer writer{output};
+    caors::serialization::json::writer writer{output};
     for (std::size_t index = 0; index < iterations; ++index) {
       output.clear();
       writer.reset();
@@ -142,7 +143,7 @@ void benchmark_serialization(std::size_t iterations) {
     CTRACK_NAME("serialization.plan_write_json_reused_buffer");
     caors::string output;
     output.reserve(benchmark_actor_json.size());
-    serialization::json_writer writer{output};
+    serialization::json::writer writer{output};
     for (std::size_t index = 0; index < iterations; ++index) {
       writer.reset();
       const auto status = plan.write(writer, instance.as_const());
@@ -157,7 +158,7 @@ void benchmark_serialization(std::size_t iterations) {
   {
     CTRACK_NAME("serialization.plan_to_json");
     for (std::size_t index = 0; index < iterations; ++index) {
-      auto result = serialization::to_json(plan, instance.as_const());
+      auto result = serialization::json::encode(plan, instance.as_const());
       if (result.failed()) {
         std::cerr << "JSON 序列化 benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
@@ -169,7 +170,7 @@ void benchmark_serialization(std::size_t iterations) {
   {
     CTRACK_NAME("serialization.schema_decode_json");
     for (std::size_t index = 0; index < iterations; ++index) {
-      auto result = serialization::decode_value_json(schema, benchmark_actor_json);
+      auto result = serialization::json::decode(schema, benchmark_actor_json);
       if (result.failed()) {
         std::cerr << "JSON parse benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
@@ -194,7 +195,7 @@ void benchmark_serialization(std::size_t iterations) {
   {
     CTRACK_NAME("serialization.schema_decode_messagepack");
     for (std::size_t index = 0; index < iterations; ++index) {
-      auto result = serialization::decode_value_messagepack(schema, encoded.view());
+      auto result = serialization::messagepack::decode(schema, encoded.view());
       if (result.failed()) {
         std::cerr << "MessagePack parse benchmark 对象失败\n";
         std::exit(EXIT_FAILURE);
@@ -221,7 +222,7 @@ void benchmark_serialization(std::size_t iterations) {
     CTRACK_NAME("serialization.plan_read_messagepack");
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
-      const auto status = serialization::read_messagepack_from(
+      const auto status = serialization::messagepack::restore_into(
           plan, meta::make_any_ref(actor_type, target), encoded.view());
       if (status.failed()) {
         std::cerr << "MessagePack typed benchmark 对象失败\n";
@@ -235,7 +236,7 @@ void benchmark_serialization(std::size_t iterations) {
     CTRACK_NAME("serialization.plan_read_json");
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
-      const auto status = serialization::read_json_from(
+      const auto status = serialization::json::restore_into(
           plan, meta::make_any_ref(actor_type, target), benchmark_actor_json);
       if (status.failed()) {
         std::cerr << "JSON 反序列化 benchmark 对象失败\n";
