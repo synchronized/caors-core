@@ -6,6 +6,8 @@
 #include "plan_set_data.h"
 
 #include <algorithm>
+#include <charconv>
+#include <limits>
 
 namespace caors::serialization {
 namespace {
@@ -315,15 +317,56 @@ const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
   return found == node.candidates.end() ? nullptr : &*found;
 }
 
+// 路径只借用当前遍历中的名称，命中引用时才复制到结果资源。
+struct reference_scan {
+  using step = std::variant<std::string_view, std::size_t>;
+  base::vector<step> path;
+  base::vector<reference_occurrence> hits;
+
+  explicit reference_scan(const execution_options& options)
+      : path(base::allocator<step>{options.scratch_resource}),
+        hits(base::allocator<reference_occurrence>{options.result_resource}) {}
+
+  void record(base::guid id, const plan_node& node) {
+    base::vector<base::string> location{hits.get_allocator()};
+    location.reserve(path.size());
+    for (const auto& part : path) {
+      if (const auto* name = std::get_if<std::string_view>(&part)) {
+        location.emplace_back(*name);
+      } else {
+        char digits[std::numeric_limits<std::size_t>::digits10 + 2];
+        const auto end =
+            std::to_chars(std::begin(digits), std::end(digits), std::get<std::size_t>(part)).ptr;
+        location.emplace_back(digits, end);
+      }
+    }
+    hits.push_back({id, node.reference->data.domain, node.reference_target, std::move(location)});
+  }
+};
+
 status preflight(const plan_set_data& plans, std::size_t index, reader_node input,
                  const execution_options& options, std::size_t depth, std::size_t& remaining,
-                 bool construct) {
+                 bool construct, reference_scan* scan = nullptr) {
   if (depth > options.max_depth)
     return failure(errc::recursion_limit);
   if (!remaining)
     return failure(std::make_error_code(std::errc::value_too_large));
   const auto& node = plans.nodes[index];
+  auto child = [&](std::size_t child_index, reader_node value, bool build,
+                   reference_scan::step step, std::string_view suffix = {}) {
+    if (!scan)
+      return preflight(plans, child_index, value, options, depth + 1, remaining, build);
+    const auto parent_size = scan->path.size();
+    scan->path.push_back(step);
+    if (!suffix.empty())
+      scan->path.emplace_back(suffix);
+    auto checked = preflight(plans, child_index, value, options, depth + 1, remaining, build, scan);
+    scan->path.resize(parent_size);
+    return checked;
+  };
   if (node.codec) {
+    if (scan)
+      return failure(errc::unsupported);
     if (!node.codec.nullable() && input.kind() == core::value_kind::null)
       return failure(errc::invalid_type);
     auto checked = detail::check_codec_input(input, options, depth, remaining);
@@ -336,9 +379,9 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return valid ? status{} : status{failure(valid.error().cause)};
   }
   if (node.representation)
-    return preflight(plans, node.element_node, input, options, depth, remaining, true);
+    return preflight(plans, node.element_node, input, options, depth, remaining, true, scan);
   if (node.optional && input.kind() != core::value_kind::null)
-    return preflight(plans, node.element_node, input, options, depth, remaining, true);
+    return preflight(plans, node.element_node, input, options, depth, remaining, true, scan);
   --remaining;
   if (node.owner) {
     if (input.kind() == core::value_kind::null)
@@ -347,12 +390,14 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     auto* candidate = owned_candidate(node, tagged);
     if (!candidate)
       return failure(errc::invalid_type);
-    return preflight(plans, candidate->child, *input.content(), options, depth + 1, remaining,
-                     false);
+    return child(candidate->child, *input.content(), false, "$value");
   }
   if (node.reference) {
-    if (!input.get_if<base::guid>())
+    const auto* id = input.get_if<base::guid>();
+    if (!id)
       return failure(errc::invalid_type);
+    if (scan && *id)
+      scan->record(*id, node);
     return {};
   }
   if (node.variant) {
@@ -361,8 +406,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     if (!selected)
       return unexpected{std::move(selected).error()};
     const auto& alt = node.alternatives[*selected];
-    auto checked =
-        preflight(plans, alt.child, *input.content(), options, depth + 1, remaining, true);
+    auto checked = child(alt.child, *input.content(), true, static_cast<std::size_t>(alt.id));
     if (!checked)
       return detail::at_index(std::move(checked).error(), alt.id);
     return {};
@@ -375,6 +419,13 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return {};
   }
   if (node.is_scalar()) {
+    if (scan) {
+      if (input.kind() != node.scalar_kind)
+        return failure(errc::invalid_type);
+      if (auto text = input.string(); text && text->size() > options.max_string_bytes)
+        return failure(std::make_error_code(std::errc::value_too_large));
+      return {};
+    }
     if (auto cause = scalar_value(node, input, nullptr, options))
       return failure(cause);
     return {};
@@ -386,13 +437,11 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
       return failure(std::make_error_code(std::errc::value_too_large));
     for (std::size_t i = 0; i < *input.size(); ++i) {
       const auto content = *input.at(i);
-      auto key =
-          preflight(plans, node.key_node, *input.key_at(i), options, depth + 1, remaining, true);
+      auto key = child(node.key_node, *input.key_at(i), true, i, "key");
       if (!key)
         return detail::at_entry(std::move(key).error(), i, true);
       if (node.mapped_node) {
-        auto checked =
-            preflight(plans, *node.mapped_node, content, options, depth + 1, remaining, true);
+        auto checked = child(*node.mapped_node, content, true, i, "value");
         if (!checked)
           return detail::at_entry(std::move(checked).error(), i, false);
       } else {
@@ -415,8 +464,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     if (count > options.max_container_items || count > remaining)
       return failure(std::make_error_code(std::errc::value_too_large));
     for (std::size_t i = 0; i < count; ++i) {
-      auto checked =
-          preflight(plans, node.element_node, *input.at(i), options, depth + 1, remaining, true);
+      auto checked = child(node.element_node, *input.at(i), true, i);
       if (!checked)
         return detail::at_index(std::move(checked).error(), i);
     }
@@ -436,12 +484,12 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
       ++incoming;
     }
     if (incoming == end || *input.field_name(incoming) != field.name) {
-      if (field.required || (construct && field.constructor_argument))
+      if (field.required || (!scan && construct && field.constructor_argument))
         return at_field(plan_error{errc::not_found}, field.name);
       continue;
     }
-    auto checked = preflight(plans, field.child, *input.at(incoming), options, depth + 1, remaining,
-                             construct && field.constructor_argument);
+    auto checked = child(field.child, *input.at(incoming), construct && field.constructor_argument,
+                         std::string_view{field.name});
     if (!checked)
       return at_field(std::move(checked).error(), field.name);
     ++incoming;
@@ -824,6 +872,18 @@ result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, 
       return checked;
   }
   return {};
+}
+
+result<base::vector<reference_occurrence>, plan_error>
+plan::scan_references(reader_node input, execution_options options) const {
+  if (options.max_depth > 256)
+    return failure(errc::invalid_argument);
+  reference_scan scan{options};
+  auto remaining = options.max_nodes;
+  auto checked = preflight(*data_, index_, input, options, 1, remaining, false, &scan);
+  if (!checked)
+    return unexpected{std::move(checked).error()};
+  return std::move(scan.hits);
 }
 
 result<meta::any, plan_error> plan::construct(reader_node input, execution_options options) const {

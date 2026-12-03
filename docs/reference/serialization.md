@@ -105,6 +105,14 @@ auto mapped = step->migrate_path(override_path);
 
 需要固定位置的数组时，同质元素可显式转换为 `std::array<T, N>`。长度或元素类型不匹配会使恢复失败。异质数组需要按其业务格式提供 `serialization::cap::codec`。[元组的冻结计划用例](../../tests/serialization/container/tuple_variant_test.cpp)
 
+## 扫描存档中的对象引用
+
+编辑器可以用 `plan.scan_references(value)` 从存档列出依赖，也可以传入 `json::open_reader` 或 `messagepack::open_reader` 返回的 Reader 的 `root()`。扫描借用现有冻结计划，只读逻辑数据，无需创建宿主或加载目标。
+
+例如，一个记录保存自己的 GUID 字段 `id`，还有一组登记了 `meta::cap::identity_reference` 的 `links`。若 `links` 依次为 B、B、nil，扫描返回两条 B，路径分别为 `["links", "0"]` 和 `["links", "1"]`。每条结果包含目标 GUID、引用域、声明的目标类型 ID 和拥有的路径。普通 GUID 和 nil 引用跳过，未加载目标的非空 GUID 仍会报告。[引用图用例](../../tests/serialization/value/reference_graph_test.cpp)
+
+路径中的序列和映射下标对应本次输入的位置，映射条目通过 `key` 或 `value` 区分两侧。可空值和显式表示类型使用内部值的位置。封闭分支使用分支编号，独占多态对象使用 `$value` 进入载荷。读取受执行预算约束，失败时返回 `plan_error`。当前遇到自定义 Codec 时返回 `unsupported`，其数据契约即使包含 GUID，也无法单独说明引用语义。
+
 ## Plan 中的自定义 Codec
 
 为类型登记 `serialization::cap::codec::of<T, Codec>()` 生成的能力绑定后，Plan 通过 Codec 的静态函数处理该类型。

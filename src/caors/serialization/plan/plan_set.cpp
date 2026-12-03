@@ -285,11 +285,13 @@ public:
       return index;
     }
     if (*choice == contract_id<meta::cap::identity_reference>()) {
-      if (!reference->data.domain || !plans_.registry.owns(reference->data.target_type(type)))
+      const auto target = reference->data.target_type(type);
+      if (!reference->data.domain || !plans_.registry.owns(target))
         return failure(errc::invalid_type);
       // GUID 的 nil 是普通 GUID 值。目标类型只用于描述引用，不递归编译目标计划。
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].reference = reference;
+      plans_.nodes[index].reference_target = target.id();
       return index;
     }
     if (*choice == contract_id<meta::cap::variant>()) {

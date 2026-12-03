@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增 `plan::scan_references`。编辑器可从存档读取显式领域引用、目标类型和位置，用于依赖检查。[引用扫描](docs/reference/serialization.md#扫描存档中的对象引用)
+
 - 移除 `type_guid` 和 `caors/base/type_guid.h`。类型声明、注册、查询直接使用 `caors::guid`，原先的 `type.guid().value` 改为 `type.guid()`。宿主与插件须一起重编译，存档中的 GUID 文本和字节编码兼容。[GUID](docs/reference/core.md#guid)
 
 - 离线契约统一使用 `data_schema`。使用 `plan.export_schema()` 导出，用 `record_migration::build(snapshots, revisions)` 编译相邻修订。旧记录契约类型、转换和导出入口已移除。[离线契约与格式往返](docs/reference/serialization.md#离线契约与格式往返)

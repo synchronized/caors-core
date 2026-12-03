@@ -25,6 +25,15 @@ constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept 
   return static_cast<plan_operation>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
 }
 
+/** @brief 一次非空领域引用。域和声明目标的类型 ID 仅在当前 runtime 内有效。 */
+struct reference_occurrence {
+  base::guid id;
+  base::type_id domain;
+  base::type_id target_type;
+  /** @brief 从存档根到引用的字段名和十进制下标；映射条目另带 key/value。 */
+  base::vector<base::string> path;
+};
+
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
 class plan final {
 public:
@@ -32,6 +41,14 @@ public:
   [[nodiscard]] CAORS_API meta::type root_type() const noexcept;
   /** @brief 冻结当前根所选的全部逻辑策略。返回的契约与注册代、原生操作和计划寿命独立。 */
   [[nodiscard]] CAORS_API result<data_schema, schema_error> export_schema() const;
+  /** @brief 按冻结契约遍历存档，返回每处引用的拥有副本，重复目标分别报告。
+   * 输入仅在调用期间借用。失败时返回诊断，结果使用 result_resource。 */
+  [[nodiscard]] CAORS_API result<base::vector<reference_occurrence>, plan_error>
+  scan_references(reader_node input, execution_options options = {}) const;
+  [[nodiscard]] result<base::vector<reference_occurrence>, plan_error>
+  scan_references(const core::value& input, execution_options options = {}) const {
+    return scan_references(reader_node{input}, options);
+  }
   /** @brief 从同代同类型的原生根采集不可变值。 */
   [[nodiscard]] CAORS_API result<core::value, plan_error>
   capture(meta::const_any_ref root, execution_options options = {}) const;

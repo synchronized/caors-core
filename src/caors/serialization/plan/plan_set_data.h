@@ -58,6 +58,7 @@ struct plan_node {
   meta::cap::representation_facade representation;
   const meta::cap::capability_binding<meta::cap::enumeration>* enumeration = nullptr;
   const meta::cap::capability_binding<meta::cap::identity_reference>* reference = nullptr;
+  base::type_id reference_target{};
   const meta::cap::variant_ops* variant = nullptr;
   base::vector<plan_alternative> alternatives;
   plan_nullability nullability = plan_nullability::unknown;

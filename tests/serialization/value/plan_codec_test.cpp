@@ -145,6 +145,9 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   REQUIRE(plan.write(output.events(), ref.as_const()));
   auto logical = output.finish();
   REQUIRE(logical);
+  auto scan = plan.scan_references(*logical);
+  REQUIRE_FALSE(scan);
+  CHECK(scan.error().cause == serialization::errc::unsupported);
   CHECK_FALSE(output.finish());
   CHECK(output.events().write_null());
   REQUIRE(plan.restore_into(ref, serialization::reader_node{*logical}));
