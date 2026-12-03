@@ -53,7 +53,7 @@ decode_requirement codec_capability::requirement() const noexcept {
   return guard && owner_ && ops_ ? ops_->requirement : decode_requirement::none;
 }
 
-error codec_view::write(const serialization::context& context, writer& writer) const {
+error codec_view::write(const serialization::context& context, field_writer& writer) const {
   const meta::detail::layer_call_guard codec_guard{owner_};
   const meta::detail::layer_call_guard host_guard{source_.get_type()};
   if (!codec_guard || !host_guard || !matches_host()) {
@@ -76,7 +76,7 @@ error codec_view::write(const serialization::context& context, writer& writer) c
   return {errc::unsupported};
 }
 
-error codec_view::read(const serialization::context& context, reader& reader) const {
+error codec_view::read(const serialization::context& context, field_reader& reader) const {
   const meta::detail::layer_call_guard codec_guard{owner_};
   const meta::detail::layer_call_guard host_guard{source_.get_type()};
   if (!codec_guard || !host_guard || !matches_host()) {

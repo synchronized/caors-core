@@ -39,7 +39,7 @@ namespace ser = caors::serialization;
 using entry = decltype(tuple_actor::entry);
 
 struct entry_codec {
-  static caors::error write(ser::logical::writer& out, const entry& data) {
+  static caors::error write(ser::writer& out, const entry& data) {
     const auto& [id, name, weight] = data;
     if (auto error = out.begin_sequence(caors::core::sequence_mode::positional, 3))
       return error;
@@ -52,7 +52,7 @@ struct entry_codec {
     return out.end_sequence();
   }
 
-  static caors::error restore_into(ser::logical::reader_node in, entry& data) {
+  static caors::error restore_into(ser::reader_node in, entry& data) {
     if (in.sequence_mode() != caors::core::sequence_mode::positional || in.size() != 3)
       return ser::errc::invalid_type;
     const auto* id = in.at(0)->get_if<std::int64_t>();
@@ -363,7 +363,7 @@ TEST_CASE("serialization - MessagePack writer accepts generic writer events",
   REQUIRE(root_builder.insert("labels", std::move(labels)));
   auto root = std::move(root_builder).build().value();
 
-  caors::serialization::messagepack_writer writer;
+  caors::serialization::messagepack_field_writer writer;
   REQUIRE(caors::serialization::write_value_to(writer, root).succeeded());
   REQUIRE_FALSE(writer.bytes().empty());
 
@@ -395,7 +395,7 @@ TEST_CASE("serialization - MessagePack writer accepts generic writer events",
 TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[serialization][messagepack]") {
   namespace ser = caors::serialization;
   ser::byte_buffer output;
-  ser::messagepack_writer writer{output};
+  ser::messagepack_field_writer writer{output};
   const ser::field_schema field{ser::make_field("f")};
   for (std::size_t count : {15U, 16U, 65535U, 65536U}) {
     writer.reset();
@@ -428,7 +428,7 @@ TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack
   caors::serialization::byte_buffer output;
 
   {
-    caors::serialization::messagepack_writer writer{output, &temporary};
+    caors::serialization::messagepack_field_writer writer{output, &temporary};
     REQUIRE(writer.begin_array(2).succeeded());
     REQUIRE(writer.begin_element(0).succeeded());
     REQUIRE(writer.write_string("first").succeeded());
@@ -458,7 +458,7 @@ TEST_CASE("MessagePack 结果与临时帧共用栈时由调用方管理结果寿
   caors::memory::stack_scope owner{storage};
   ser::byte_buffer bytes{storage};
   {
-    ser::messagepack_writer writer{bytes, &storage};
+    ser::messagepack_field_writer writer{bytes, &storage};
     REQUIRE_FALSE(writer.begin_array(1));
     REQUIRE_FALSE(writer.begin_element(0));
     CHECK(writer.end_element());
@@ -595,7 +595,7 @@ TEST_CASE("外层 MessagePack 写入期间可用同一暂存栈执行另一个 P
   caors::stack_resource scratch{64, &tracking};
   ser::byte_buffer bytes;
   {
-    ser::messagepack_writer outer{bytes, &scratch};
+    ser::messagepack_field_writer outer{bytes, &scratch};
     REQUIRE_FALSE(outer.begin_array(2));
     REQUIRE_FALSE(outer.begin_element(0));
     REQUIRE_FALSE(outer.write_i64(11));

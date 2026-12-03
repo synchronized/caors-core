@@ -26,7 +26,7 @@ struct sample {
 
 struct encode {
   static constexpr bool nullable = false;
-  static error write(logical::writer& out, const sample& item) {
+  static error write(writer& out, const sample& item) {
     if (auto e = out.begin_record({}, 1))
       return e;
     if (auto e = out.field("count"))
@@ -37,7 +37,7 @@ struct encode {
   }
 };
 struct decode {
-  static result<sample> construct(logical::reader_node in) {
+  static result<sample> construct(reader_node in) {
     auto child = in.find("count");
     auto* n = child ? child->get_if<std::int64_t>() : nullptr;
     if (!n || *n < 0)
@@ -46,7 +46,7 @@ struct decode {
   }
 };
 struct update {
-  static error restore_into(logical::reader_node in, sample& target) {
+  static error restore_into(reader_node in, sample& target) {
     auto item = decode::construct(in);
     if (!item)
       return item.error();
@@ -102,7 +102,7 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   CHECK_FALSE(path_plan.restore_into(host, invalid_text));
   auto path_view = path_type.capability<codec>().bind<meta::cap::access::read_write>(host);
   REQUIRE(path_view);
-  CHECK(path_view->restore_into(logical::reader_node{invalid_text}) ==
+  CHECK(path_view->restore_into(reader_node{invalid_text}) ==
         error{serialization::errc::invalid_argument});
   CHECK(name == path{u8"地图/角色"});
   auto duration_plan = plans.find(duration_type).value();
@@ -141,13 +141,13 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   sample target{12};
   auto ref = meta::make_any_ref(type, target);
   CHECK(to_json(plan, ref.as_const()).value() == R"({"count":12})");
-  logical::value_writer output;
+  value_writer output;
   REQUIRE(plan.write(output.events(), ref.as_const()));
   auto logical = output.finish();
   REQUIRE(logical);
   CHECK_FALSE(output.finish());
   CHECK(output.events().write_null());
-  REQUIRE(plan.restore_into(ref, serialization::logical::reader_node{*logical}));
+  REQUIRE(plan.restore_into(ref, serialization::reader_node{*logical}));
   auto wire = to_messagepack(plan, ref.as_const()).value();
   target.n = 0;
   REQUIRE(read_messagepack_from(plan, ref, wire.view()));
@@ -277,7 +277,7 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
 }
 
 struct tagged_map {
-  static error write(logical::writer& out, const sample& item) {
+  static error write(writer& out, const sample& item) {
     if (auto e = out.begin_tagged(core::global_tag{sample_id}))
       return e;
     if (auto e = out.begin_map(1))
@@ -312,7 +312,7 @@ TEST_CASE("Codec 的嵌套容器保留标签、键和元素身份并计入共享
   limits.max_depth = 4;
   auto value = root.capture(ref, limits);
   REQUIRE(value);
-  logical::reader_node tagged{*value};
+  reader_node tagged{*value};
   REQUIRE(tagged.tag());
   CHECK(*tagged.tag() == core::value_tag{core::global_tag{sample_id}});
   auto map = tagged.content();
@@ -333,7 +333,7 @@ TEST_CASE("Codec 的嵌套容器保留标签、键和元素身份并计入共享
 }
 
 struct malformed {
-  static error write(logical::writer& out, const sample& s) {
+  static error write(writer& out, const sample& s) {
     if (s.n == 1) {
       (void)out.write_null();
       (void)out.write_null();
@@ -442,7 +442,7 @@ TEST_CASE("同一数组的序列和自定义映射绑定分别安装自己的候
 }
 
 struct sum_codec {
-  static error write(logical::writer& out, const pair_array& value) {
+  static error write(writer& out, const pair_array& value) {
     return out.write_i64(static_cast<std::int64_t>(value[0]) + value[1]);
   }
 };
@@ -567,6 +567,6 @@ TEST_CASE("显式记录优先于为同一类型登记的 Codec", "[serialization
   auto compiled = plans.build().value();
   sample input{5};
   auto value = compiled.find(type).value().capture(meta::any_ref::from(type, &input)).value();
-  CHECK(logical::reader_node{value}.find("native_count").has_value());
+  CHECK(reader_node{value}.find("native_count").has_value());
 }
 } // namespace

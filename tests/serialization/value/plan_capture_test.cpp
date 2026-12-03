@@ -224,3 +224,53 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   CHECK(number == 7.0f);
   CHECK_FALSE(registry.resolve<long double>().capability<contract>());
 }
+
+TEST_CASE("指针只提供反射；选中字段后仍须独立的持久化策略", "[serialization]") {
+  using namespace caors;
+  namespace ser = caors::serialization;
+  struct links {
+    int number = 5;
+    int* raw = nullptr;
+    std::shared_ptr<int> shared;
+    std::unique_ptr<int> owned;
+  };
+  meta::registry_builder types;
+  auto registration = types.type<links>(guid::literal("fb915fcd-21d4-468d-bd94-ee1782531544"));
+  registration.property<&links::number>("number")(ser::field{});
+  registration.property<&links::raw>("raw");
+  registration.property<&links::shared>("shared");
+  registration.property<&links::owned>("owned");
+  SECTION("默认只选显式字段") {
+    REQUIRE_FALSE(registration.metadata(ser::record{}).commit());
+    auto registry = types.build().value();
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<links>());
+    auto frozen = plans.build();
+    REQUIRE(frozen);
+    links object;
+    auto type = registry.resolve<links>();
+    auto captured = frozen->find(type).value().capture(meta::make_any_ref(type, object));
+    REQUIRE(captured);
+    REQUIRE(captured->as_record());
+    CHECK(captured->as_record()->fields.size() == 1);
+    CHECK(captured->as_record()->fields[0].name == "number");
+    for (const auto& ptr : {registry.resolve<int*>(), registry.resolve<std::shared_ptr<int>>(),
+                            registry.resolve<std::unique_ptr<int>>()}) {
+      ser::plan_set_builder pointer_plan{registry};
+      REQUIRE_FALSE(pointer_plan.add_root(ptr));
+      auto rejected = pointer_plan.build();
+      REQUIRE_FALSE(rejected);
+      CHECK(rejected.error().cause == ser::errc::unsupported);
+    }
+  }
+  SECTION("全选时编译报告具体不支持的字段") {
+    REQUIRE_FALSE(registration.metadata(ser::record{ser::record_policy::all}).commit());
+    auto registry = types.build().value();
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<links>());
+    auto rejected = plans.build();
+    REQUIRE_FALSE(rejected);
+    REQUIRE(rejected.error().path.size() == 1);
+    CHECK(rejected.error().cause == ser::errc::unsupported);
+  }
+}

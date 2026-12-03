@@ -18,9 +18,9 @@ namespace caors::serialization::cap {
 
 /** @brief 格式无关的 Codec 擦除操作。写出、构造和就地恢复可独立提供。 */
 struct codec_ops {
-  error (*write)(logical::writer&, const void*){};
-  result<meta::any> (*construct)(meta::type, logical::reader_node, memory_resource*){};
-  error (*restore_into)(logical::reader_node, void*){};
+  error (*write)(writer&, const void*){};
+  result<meta::any> (*construct)(meta::type, reader_node, memory_resource*){};
+  error (*restore_into)(reader_node, void*){};
 };
 
 /** @brief 绑定的原生类型与逻辑空值约定。 */
@@ -60,13 +60,13 @@ class codec_view final : public meta::cap::type_capability_view_base<codec, A> {
 
 public:
   codec_view() = default;
-  [[nodiscard]] error write(logical::writer& out) const {
+  [[nodiscard]] error write(writer& out) const {
     meta::detail::layer_call_guard guard{this->get_type()};
     if (!guard || !this->valid() || !this->binding_->ops.write)
       return errc::unsupported;
     return this->binding_->ops.write(out, this->data());
   }
-  [[nodiscard]] error restore_into(logical::reader_node input) const
+  [[nodiscard]] error restore_into(reader_node input) const
     requires(A == meta::cap::access::read_write)
   {
     meta::detail::layer_call_guard guard{this->get_type()};
@@ -90,7 +90,7 @@ public:
     return valid() && binding_->ops.restore_into;
   }
   /** @brief 在指定资源上直接构造宿主值，错误时返回 Codec 的原因。 */
-  [[nodiscard]] result<meta::any> construct(logical::reader_node input,
+  [[nodiscard]] result<meta::any> construct(reader_node input,
                                             memory_resource* resource = nullptr) const {
     meta::detail::layer_call_guard guard{owner_};
     if (!guard || !can_construct())
@@ -118,16 +118,15 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
   static capability_binding<serialization::cap::codec> make() {
     using T = typename Traits::value_type;
     using Codec = typename Traits::implementation_type;
-    namespace logical = serialization::logical;
     static_assert(std::same_as<T, std::remove_cvref_t<T>> && std::is_object_v<T>);
-    constexpr bool writes = requires(logical::writer& out, const T& source) {
+    constexpr bool writes = requires(serialization::writer& out, const T& source) {
       { Codec::write(out, source) } -> std::same_as<error>;
     };
-    constexpr bool constructs = requires(logical::reader_node in) {
+    constexpr bool constructs = requires(serialization::reader_node in) {
       requires std::same_as<decltype(Codec::construct(in)), T> ||
                    std::same_as<decltype(Codec::construct(in)), result<T>>;
     };
-    constexpr bool restores = requires(logical::reader_node in, T& target) {
+    constexpr bool restores = requires(serialization::reader_node in, T& target) {
       { Codec::restore_into(in, target) } -> std::same_as<error>;
     };
     static_assert(writes || constructs || restores);
@@ -140,19 +139,19 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
                   })
       codec.data.schema = Codec::schema();
     if constexpr (writes) {
-      codec.ops.write = [](logical::writer& out, const void* source) {
+      codec.ops.write = [](serialization::writer& out, const void* source) {
         return Codec::write(out, *static_cast<const T*>(source));
       };
     }
     if constexpr (constructs) {
-      codec.ops.construct = [](meta::type type, logical::reader_node in,
+      codec.ops.construct = [](meta::type type, serialization::reader_node in,
                                memory_resource* resource) {
         return meta::detail::constructor_access::convert<T>(std::move(type), resource,
                                                             [&] { return Codec::construct(in); });
       };
     }
     if constexpr (restores) {
-      codec.ops.restore_into = [](logical::reader_node in, void* target) {
+      codec.ops.restore_into = [](serialization::reader_node in, void* target) {
         return Codec::restore_into(in, *static_cast<T*>(target));
       };
     }

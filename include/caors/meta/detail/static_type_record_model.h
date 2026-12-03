@@ -94,9 +94,9 @@ template <typename C, typename T>
 inline constexpr bool has_intrinsic_model = requires { intrinsic_model<C, T>::make(); };
 
 template <typename T, typename... Contracts> const auto& intrinsic_entries() {
-  constexpr auto legacy = meta::capabilities::static_capabilities_size<T>();
   static_assert(!cap::sequence_identity_traits<T>::enabled || cap::sequence_traits<T>::enabled);
   static const auto entries = [] {
+    constexpr auto legacy = meta::capabilities::static_capabilities_size<T>();
     std::array<capability_entry, (legacy + ... + has_intrinsic_model<Contracts, T>)> out{};
     if constexpr (legacy)
       std::copy_n(meta::capabilities::static_capabilities_data<T>(), legacy, out.begin());

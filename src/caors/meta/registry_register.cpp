@@ -384,7 +384,7 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
 }
 
 error registry::commit_type(detail::pending_type_record pending, const std::type_info& cpp_type,
-                            error (*prepare)(const type&, metadata_set&)) {
+                            const std::function<error(const type&, metadata_set&)>& prepare) {
   error status = pending.validate();
   if (status) {
     return status;

@@ -146,10 +146,10 @@ std::optional<meta::cap::enumeration_number> enum_number(const any_ref& value) {
 
 // DOM 区分整数符号，优先读取绑定的规范类型。跨符号输入在转换前检查范围。
 template <typename Native, typename Other>
-error read_enum_integer(reader& input,
+error read_enum_integer(field_reader& input,
                         const meta::cap::enumeration_view<meta::cap::access::read_write>& view,
-                        error (reader::*read_native)(Native&),
-                        error (reader::*read_other)(Other&)) {
+                        error (field_reader::*read_native)(Native&),
+                        error (field_reader::*read_other)(Other&)) {
   Native value{};
   if ((input.*read_native)(value).failed()) {
     Other other{};
@@ -164,7 +164,7 @@ error read_enum_integer(reader& input,
 
 } // namespace
 
-[[nodiscard]] error read_size_value(reader& reader, std::size_t& value) {
+[[nodiscard]] error read_size_value(field_reader& reader, std::size_t& value) {
   std::uint64_t unsigned_value = 0;
   if (reader.read_u64(unsigned_value).succeeded()) {
     if (unsigned_value > static_cast<std::uint64_t>(std::numeric_limits<std::size_t>::max())) {
@@ -200,7 +200,7 @@ error read_enum_integer(reader& input,
   return std::visit([](auto n) { return core::value(n); }, *number);
 }
 
-[[nodiscard]] error write_enum_value(writer& output, const any_ref& value) {
+[[nodiscard]] error write_enum_value(field_writer& output, const any_ref& value) {
   auto number = enum_number(value);
   if (!number)
     return errc::unsupported;
@@ -209,7 +209,7 @@ error read_enum_integer(reader& input,
   return output.write_u64(std::get<std::uint64_t>(*number));
 }
 
-[[nodiscard]] error read_enum_value(reader& input, const any_ref& target) {
+[[nodiscard]] error read_enum_value(field_reader& input, const any_ref& target) {
   using namespace meta::cap;
   const auto type = target.get_type();
   const meta::detail::layer_call_guard guard{type};
@@ -222,8 +222,8 @@ error read_enum_integer(reader& input,
   if (!view)
     return errc::unsupported;
   return binding->data.is_signed
-             ? read_enum_integer(input, *view, &reader::read_i64, &reader::read_u64)
-             : read_enum_integer(input, *view, &reader::read_u64, &reader::read_i64);
+             ? read_enum_integer(input, *view, &field_reader::read_i64, &field_reader::read_u64)
+             : read_enum_integer(input, *view, &field_reader::read_u64, &field_reader::read_i64);
 }
 
 [[nodiscard]] value_result make_polymorphic_indirect_value(const inline_wrapper& indirect,
@@ -266,7 +266,8 @@ error read_enum_integer(reader& input,
   return make_polymorphic_envelope(dynamic_type, *std::move(value), context);
 }
 
-[[nodiscard]] error read_polymorphic_indirect_value(reader& reader, const inline_wrapper& indirect,
+[[nodiscard]] error read_polymorphic_indirect_value(field_reader& reader,
+                                                    const inline_wrapper& indirect,
                                                     const serialization::context& context) {
   if (!indirect.valid() || !indirect.writable() ||
       (!indirect.can_set_value() && !indirect.can_set_value_with_context())) {
@@ -349,7 +350,8 @@ error read_enum_integer(reader& input,
   return {};
 }
 
-[[nodiscard]] error read_constructed_indirect_value(reader& reader, const inline_wrapper& indirect,
+[[nodiscard]] error read_constructed_indirect_value(field_reader& reader,
+                                                    const inline_wrapper& indirect,
                                                     const serialization::context& context) {
   const meta::type value_type = indirect.get_value_type();
   if (!value_type || (!indirect.can_emplace_value() && !indirect.can_set_value() &&
@@ -475,7 +477,7 @@ error read_enum_integer(reader& input,
   return make_serialized_value(value, nested_context);
 }
 
-[[nodiscard]] error write_inline_value(writer& writer, const any_ref& host,
+[[nodiscard]] error write_inline_value(field_writer& writer, const any_ref& host,
                                        const serialization::context& context) {
   const meta::detail::layer_call_guard guard{host.get_type()};
   if (!guard)
@@ -523,7 +525,7 @@ error read_enum_integer(reader& input,
   return write_serialized_value(writer, value, nested_context);
 }
 
-[[nodiscard]] error read_inline_value(reader& reader, const any_ref& host,
+[[nodiscard]] error read_inline_value(field_reader& reader, const any_ref& host,
                                       const serialization::context& context) {
   const meta::detail::layer_call_guard guard{host.get_type()};
   if (!guard)

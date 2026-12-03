@@ -8,7 +8,7 @@
 
 namespace caors::serialization {
 
-error write_value_to(writer& writer, const core::value& value) {
+error write_value_to(field_writer& writer, const core::value& value) {
   switch (value.kind()) {
   case core::value_kind::null:
     return writer.write_null();

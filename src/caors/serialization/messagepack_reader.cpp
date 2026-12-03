@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/detail/field_reader.h"
 #include "caors/serialization/plan_io.h"
-#include "caors/serialization/reader.h"
 
 #include "caors/serialization/value_messagepack.h"
 #include "detail/messagepack_cursor.h"
@@ -22,7 +22,7 @@ using detail::mp::token;
 using cursor = detail::mp::basic_cursor<false>;
 
 // 仅供配置 Plan 顺序消费。字段名借用输入，未被 Plan 选中的字段在枚举下一项时跳过。
-class config_input final : public reader {
+class config_input final : public field_reader {
 public:
   config_input(std::span<const std::byte> bytes, const execution_options& options)
       : input_(bytes, options.max_string_bytes, options.max_container_items),
@@ -175,9 +175,9 @@ private:
 
 } // namespace
 
-result<void, plan_error> read_messagepack_from(const plan& compiled, const meta::any_ref& target,
-                                               std::span<const std::byte> bytes,
-                                               execution_options options) {
+result<std::unique_ptr<reader>, plan_error>
+open_messagepack_reader(const plan& compiled, std::span<const std::byte> bytes,
+                        execution_options options) {
   if (bytes.size() > options.max_bytes)
     return unexpected{plan_error{std::make_error_code(std::errc::value_too_large)}};
   if (options.max_depth > 256)
@@ -187,12 +187,23 @@ result<void, plan_error> read_messagepack_from(const plan& compiled, const meta:
     auto v = decode_value_messagepack(format.schema, bytes, detail::format_limits(options));
     if (!v)
       return unexpected{plan_error{v.error().cause}};
-    return compiled.restore_into(target, *v, options);
+    return detail::format_plan::document(std::move(*v));
   }
   config_input input{bytes, options};
   if (auto status = input.start())
     return unexpected{plan_error{status}};
-  return compiled.restore_into(target, input, options);
+  return detail::format_plan::index(compiled, input, options);
+}
+
+result<void, plan_error> read_messagepack_from(const plan& compiled, const meta::any_ref& target,
+                                               std::span<const std::byte> bytes,
+                                               execution_options options) {
+  auto temporary = options;
+  temporary.result_resource = options.scratch_resource;
+  auto input = open_messagepack_reader(compiled, bytes, temporary);
+  if (!input)
+    return unexpected{std::move(input).error()};
+  return compiled.restore_into(target, (*input)->root(), options);
 }
 
 } // namespace caors::serialization

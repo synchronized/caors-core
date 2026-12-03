@@ -77,7 +77,7 @@ TEST_CASE("serialization - static enum data handles unregistered enum values", "
       "caors.test.serialization.static_enum_actor", "colors", &static_enum_actor::colors);
 
   const static_enum_actor actor{{static_enum_color::blue, static_enum_color::red}};
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(actor, writer).succeeded());
   const auto& text = writer.text();
   CHECK(text == R"({"colors":[2,1]})");
@@ -119,7 +119,7 @@ TEST_CASE("传统枚举读写按登记值和底层整数范围恢复", "[seriali
   REQUIRE(caors::deserialize(object, object_input).succeeded());
   CHECK(object.flag == running);
   CHECK(static_cast<std::uint64_t>(object.value) == std::numeric_limits<std::uint64_t>::max());
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(object, writer).succeeded());
   const auto& json = writer.text();
   CHECK(json == R"({"flag":2,"value":18446744073709551615})");

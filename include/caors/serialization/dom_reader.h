@@ -5,17 +5,17 @@
 #define CAORS_SERIALIZATION_DOM_READER_H_
 
 #include "caors/core/value/value.h"
-#include "caors/serialization/reader.h"
+#include "caors/serialization/detail/field_reader.h"
 
 namespace caors::serialization {
 
 /** @brief 借用不可变值的读入后端，根值和暂存资源须活过读取器。 */
-class CAORS_API value_reader final : public reader {
+class CAORS_API field_value_reader final : public field_reader {
 public:
-  explicit value_reader(const core::value& value,
-                        memory::memory_resource* scratch_resource = nullptr) noexcept;
+  explicit field_value_reader(const core::value& value,
+                              memory::memory_resource* scratch_resource = nullptr) noexcept;
 
-  value_reader(core::value&&, memory::memory_resource* = nullptr) = delete;
+  field_value_reader(core::value&&, memory::memory_resource* = nullptr) = delete;
 
   [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object(std::size_t field_count_hint = 0) override;

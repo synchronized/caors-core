@@ -11,9 +11,9 @@
 #include "caors/meta/value/any_ref.h"
 #include "caors/serialization/cap/codec/std.h"
 #include "caors/serialization/codec_ops.h"
+#include "caors/serialization/detail/field_reader.h"
+#include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/reader.h"
-#include "caors/serialization/writer.h"
 
 #include <array>
 #include <chrono>
@@ -41,11 +41,11 @@ template <typename T> struct codec_traits {
 
 namespace detail {
 
-[[nodiscard]] inline error read_caors_string(reader& reader, string& value) {
+[[nodiscard]] inline error read_caors_string(field_reader& reader, string& value) {
   return reader.read_string(value);
 }
 
-[[nodiscard]] inline error read_std_string(reader& reader, std::string& value) {
+[[nodiscard]] inline error read_std_string(field_reader& reader, std::string& value) {
   string text;
   const error status = reader.read_string(text);
   if (status) {
@@ -56,7 +56,7 @@ namespace detail {
   return {};
 }
 
-[[nodiscard]] inline error read_guid(reader& reader, guid& value) {
+[[nodiscard]] inline error read_guid(field_reader& reader, guid& value) {
   string text;
   const error status = reader.read_string(text);
   if (status) {
@@ -72,7 +72,7 @@ namespace detail {
   return {};
 }
 
-[[nodiscard]] inline error read_type_guid(reader& reader, type_guid& value) {
+[[nodiscard]] inline error read_type_guid(field_reader& reader, type_guid& value) {
   guid parsed;
   const error status = read_guid(reader, parsed);
   if (status) {
@@ -80,48 +80,6 @@ namespace detail {
   }
 
   value = type_guid{parsed};
-  return {};
-}
-
-[[nodiscard]] inline error read_filesystem_path(reader& reader, std::filesystem::path& value) {
-  string text;
-  const error status = reader.read_string(text);
-  if (status) {
-    return status;
-  }
-
-  value = std::filesystem::path{std::string_view{text.data(), text.size()}};
-  return {};
-}
-
-[[nodiscard]] inline error read_i64_or_u64(reader& reader, std::int64_t& value) {
-  error status = reader.read_i64(value);
-  if (!status) {
-    return {};
-  }
-
-  std::uint64_t unsigned_value = 0;
-  status = reader.read_u64(unsigned_value);
-  if (status) {
-    return status;
-  }
-
-  if (unsigned_value > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
-    return {errc::invalid_argument};
-  }
-
-  value = static_cast<std::int64_t>(unsigned_value);
-  return {};
-}
-
-template <typename T> [[nodiscard]] inline error read_chrono(reader& reader, T& target) {
-  std::int64_t count = 0;
-  if (auto status = read_i64_or_u64(reader, count))
-    return status;
-  auto decoded = cap::detail::chrono_count<T>::decode(count);
-  if (!decoded)
-    return decoded.error();
-  target = *decoded;
   return {};
 }
 
@@ -133,11 +91,11 @@ template <> struct codec_traits<string> {
   static constexpr bool can_read = true;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static error write(writer& writer, const string& value) {
+  [[nodiscard]] static error write(field_writer& writer, const string& value) {
     return writer.write_string(value);
   }
 
-  [[nodiscard]] static error read(reader& reader, string& value) {
+  [[nodiscard]] static error read(field_reader& reader, string& value) {
     return detail::read_caors_string(reader, value);
   }
 
@@ -152,11 +110,11 @@ template <> struct codec_traits<std::string> {
   static constexpr bool can_read = true;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static error write(writer& writer, const std::string& value) {
+  [[nodiscard]] static error write(field_writer& writer, const std::string& value) {
     return writer.write_string(value);
   }
 
-  [[nodiscard]] static error read(reader& reader, std::string& value) {
+  [[nodiscard]] static error read(field_reader& reader, std::string& value) {
     return detail::read_std_string(reader, value);
   }
 
@@ -171,7 +129,7 @@ template <> struct codec_traits<std::string_view> {
   static constexpr bool can_read = false;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static error write(writer& writer, std::string_view value) {
+  [[nodiscard]] static error write(field_writer& writer, std::string_view value) {
     return writer.write_string(value);
   }
 
@@ -186,12 +144,12 @@ template <> struct codec_traits<guid> {
   static constexpr bool can_read = true;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static error write(writer& writer, guid value) {
+  [[nodiscard]] static error write(field_writer& writer, guid value) {
     std::array<char, guid::text_size> buffer;
     return writer.write_string(value.format_to(buffer));
   }
 
-  [[nodiscard]] static error read(reader& reader, guid& value) {
+  [[nodiscard]] static error read(field_reader& reader, guid& value) {
     return detail::read_guid(reader, value);
   }
 
@@ -207,91 +165,16 @@ template <> struct codec_traits<type_guid> {
   static constexpr bool can_read = true;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static error write(writer& writer, type_guid value) {
+  [[nodiscard]] static error write(field_writer& writer, type_guid value) {
     return codec_traits<guid>::write(writer, value.value);
   }
 
-  [[nodiscard]] static error read(reader& reader, type_guid& value) {
+  [[nodiscard]] static error read(field_reader& reader, type_guid& value) {
     return detail::read_type_guid(reader, value);
   }
 
   [[nodiscard]] static result<core::value> make_value(type_guid value) {
     return codec_traits<guid>::make_value(value.value);
-  }
-};
-
-/** @brief `std::filesystem::path` 的通用路径字符串 codec。 */
-template <> struct codec_traits<std::filesystem::path> {
-  static constexpr bool can_write = true;
-  static constexpr bool can_read = true;
-  static constexpr bool can_make_value = true;
-
-  [[nodiscard]] static error write(writer& writer, const std::filesystem::path& value) {
-    return writer.write_string(value.generic_string());
-  }
-
-  [[nodiscard]] static error read(reader& reader, std::filesystem::path& value) {
-    return detail::read_filesystem_path(reader, value);
-  }
-
-  [[nodiscard]] static result<core::value> make_value(const std::filesystem::path& value) {
-    return core::value{value.generic_string()};
-  }
-};
-
-template <typename Duration> struct chrono_duration_codec_traits {
-  static constexpr bool can_write = true;
-  static constexpr bool can_read = true;
-  static constexpr bool can_make_value = true;
-
-  [[nodiscard]] static error write(writer& writer, const Duration& value) {
-    return writer.write_i64(static_cast<std::int64_t>(value.count()));
-  }
-
-  [[nodiscard]] static error read(reader& reader, Duration& value) {
-    return detail::read_chrono(reader, value);
-  }
-
-  [[nodiscard]] static result<core::value> make_value(const Duration& value) {
-    return core::value{static_cast<std::int64_t>(value.count())};
-  }
-};
-
-template <>
-struct codec_traits<std::chrono::nanoseconds>
-    : chrono_duration_codec_traits<std::chrono::nanoseconds> {};
-template <>
-struct codec_traits<std::chrono::microseconds>
-    : chrono_duration_codec_traits<std::chrono::microseconds> {};
-template <>
-struct codec_traits<std::chrono::milliseconds>
-    : chrono_duration_codec_traits<std::chrono::milliseconds> {};
-template <>
-struct codec_traits<std::chrono::seconds> : chrono_duration_codec_traits<std::chrono::seconds> {};
-template <>
-struct codec_traits<std::chrono::minutes> : chrono_duration_codec_traits<std::chrono::minutes> {};
-template <>
-struct codec_traits<std::chrono::hours> : chrono_duration_codec_traits<std::chrono::hours> {};
-
-/** @brief `system_clock::time_point` 按毫秒 epoch 整数读写。 */
-template <> struct codec_traits<std::chrono::system_clock::time_point> {
-  static constexpr bool can_write = true;
-  static constexpr bool can_read = true;
-  static constexpr bool can_make_value = true;
-
-  [[nodiscard]] static error write(writer& writer,
-                                   const std::chrono::system_clock::time_point& value) {
-    return writer.write_i64(
-        cap::detail::chrono_count<base::system_clock::time_point>::encode(value));
-  }
-
-  [[nodiscard]] static error read(reader& reader, std::chrono::system_clock::time_point& value) {
-    return detail::read_chrono(reader, value);
-  }
-
-  [[nodiscard]] static result<core::value>
-  make_value(const std::chrono::system_clock::time_point& value) {
-    return core::value{cap::detail::chrono_count<base::system_clock::time_point>::encode(value)};
   }
 };
 
@@ -309,10 +192,10 @@ public:
   [[nodiscard]] meta::type get_type() const noexcept { return valid() ? owner_ : meta::type{}; }
 
   /** @brief 写出当前绑定值。 */
-  [[nodiscard]] error write(const serialization::context& context, writer& writer) const;
+  [[nodiscard]] error write(const serialization::context& context, field_writer& writer) const;
 
   /** @brief 读入当前绑定值；只读 view 返回不支持。 */
-  [[nodiscard]] error read(const serialization::context& context, reader& reader) const;
+  [[nodiscard]] error read(const serialization::context& context, field_reader& reader) const;
 
   /** @brief 采集独立的不可变值；字符串和复合载荷可在注册层分离后继续使用。 */
   [[nodiscard]] result<core::value> make_value(const serialization::context& context) const;
@@ -387,7 +270,8 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
 
   [[nodiscard]] static error write_with_context(const serialization::context& context,
-                                                serialization::writer& writer, const any& source) {
+                                                serialization::field_writer& writer,
+                                                const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
       return {serialization::errc::invalid_type};
@@ -397,7 +281,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   }
 
   [[nodiscard]] static error write_ref_with_context(const serialization::context& context,
-                                                    serialization::writer& writer,
+                                                    serialization::field_writer& writer,
                                                     const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
@@ -408,7 +292,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   }
 
   [[nodiscard]] static error write_without_context(const serialization::context&,
-                                                   serialization::writer& writer,
+                                                   serialization::field_writer& writer,
                                                    const any& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
@@ -419,7 +303,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   }
 
   [[nodiscard]] static error write_ref_without_context(const serialization::context&,
-                                                       serialization::writer& writer,
+                                                       serialization::field_writer& writer,
                                                        const any_ref& source) {
     const type* stored = source.try_get<type>();
     if (stored == nullptr) {
@@ -430,7 +314,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   }
 
   [[nodiscard]] static error read_with_context(const serialization::context& context,
-                                               serialization::reader& reader,
+                                               serialization::field_reader& reader,
                                                const any_ref& target) {
     type decoded{};
     error status = Codec::read(context, reader, decoded);
@@ -446,7 +330,7 @@ template <typename Codec, typename T> struct codec_ops_model_from {
   }
 
   [[nodiscard]] static error read_without_context(const serialization::context&,
-                                                  serialization::reader& reader,
+                                                  serialization::field_reader& reader,
                                                   const any_ref& target) {
     type decoded{};
     error status = Codec::read(reader, decoded);
@@ -508,11 +392,12 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     }
 
     if constexpr (Codec::can_write) {
-      if constexpr (requires(const serialization::context& context, serialization::writer& writer,
+      if constexpr (requires(const serialization::context& context,
+                             serialization::field_writer& writer,
                              const type& value) { Codec::write(context, writer, value); }) {
         data.write = &write_with_context;
         data.write_ref = &write_ref_with_context;
-      } else if constexpr (requires(serialization::writer& writer, const type& value) {
+      } else if constexpr (requires(serialization::field_writer& writer, const type& value) {
                              Codec::write(writer, value);
                            }) {
         data.write = &write_without_context;
@@ -521,10 +406,11 @@ template <typename Codec, typename T> struct codec_ops_model_from {
     }
 
     if constexpr (Codec::can_read) {
-      if constexpr (requires(const serialization::context& context, serialization::reader& reader,
+      if constexpr (requires(const serialization::context& context,
+                             serialization::field_reader& reader,
                              type& value) { Codec::read(context, reader, value); }) {
         data.read = &read_with_context;
-      } else if constexpr (requires(serialization::reader& reader, type& value) {
+      } else if constexpr (requires(serialization::field_reader& reader, type& value) {
                              Codec::read(reader, value);
                            }) {
         data.read = &read_without_context;

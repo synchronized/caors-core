@@ -57,15 +57,13 @@ struct standard_codec<T> {
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 1>{core::value_kind::int64}).value();
   }
-  static error write(logical::writer& out, T value) {
-    return out.write_i64(chrono_count<T>::encode(value));
-  }
-  static result<T> construct(logical::reader_node in) {
+  static error write(writer& out, T value) { return out.write_i64(chrono_count<T>::encode(value)); }
+  static result<T> construct(reader_node in) {
     if (auto* count = in.get_if<std::int64_t>())
       return chrono_count<T>::decode(*count);
     return unexpected{error{errc::invalid_argument}};
   }
-  static error restore_into(logical::reader_node in, T& target) {
+  static error restore_into(reader_node in, T& target) {
     auto value = construct(in);
     if (!value)
       return value.error();
@@ -80,8 +78,8 @@ template <> struct CAORS_API standard_codec<std::filesystem::path> {
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 1>{core::value_kind::string}).value();
   }
-  static error write(logical::writer& out, const std::filesystem::path& value);
-  static result<std::filesystem::path> construct(logical::reader_node in);
-  static error restore_into(logical::reader_node in, std::filesystem::path& target);
+  static error write(writer& out, const std::filesystem::path& value);
+  static result<std::filesystem::path> construct(reader_node in);
+  static error restore_into(reader_node in, std::filesystem::path& target);
 };
 } // namespace caors::serialization::cap::detail

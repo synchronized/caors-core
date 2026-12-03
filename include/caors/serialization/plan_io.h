@@ -7,6 +7,15 @@
 #include "caors/serialization/plan_set.h"
 
 namespace caors::serialization {
+/** @brief 解析完整 JSON 并建立可重复读取的逻辑根。结果独立于输入和计划，节点借用 Reader。
+ * 自定义结果资源须活到 Reader 销毁。 */
+[[nodiscard]] CAORS_API result<std::unique_ptr<reader>, plan_error>
+open_json_reader(const plan& compiled, std::string_view text, execution_options options = {});
+/** @brief 按同一冻结契约建立 MessagePack 逻辑根，借用与资源约束同 open_json_reader。 */
+[[nodiscard]] CAORS_API result<std::unique_ptr<reader>, plan_error>
+open_messagepack_reader(const plan& compiled, std::span<const std::byte> bytes,
+                        execution_options options = {});
+
 /** @brief 用冻结计划写出普通配置 JSON，返回的文本拥有其数据。 */
 [[nodiscard]] CAORS_API result<base::string, plan_error>
 to_json(const plan& compiled, meta::const_any_ref host, execution_options options = {});

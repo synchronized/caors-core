@@ -24,9 +24,7 @@ struct representation;
 }
 
 namespace caors::serialization {
-
-class writer;
-class reader;
+struct string_storage;
 
 /** @brief 挂载到原生类型，指定整个计划使用的持久化协议。仅可选择有独立编码策略的协议。 */
 template <typename C> struct use_capability;
@@ -134,9 +132,12 @@ struct execution_options {
   std::size_t max_binary_bytes = 64U * 1024U * 1024U;
   /** @brief 单份普通配置输入或输出的最大字节数。 */
   std::size_t max_bytes = 64U * 1024U * 1024U;
+  /** @brief 恢复借用字符串时由调用方提供，须活过所有恢复的视图。 */
+  string_storage* string_view_storage = nullptr;
+  /** @brief 允许恢复显式登记的借用序列；调用方提供的可写区间必须与输入等长。 */
+  bool allow_caller_buffer_write = false;
 };
 
-namespace logical {
 /** @brief 接受一个根的逻辑事件，严格验证顺序、数量和预算。finish 成功后结果独立拥有数据。 */
 class CAORS_API value_writer final {
 public:
@@ -149,7 +150,6 @@ private:
   struct implementation;
   std::unique_ptr<implementation> data_;
 };
-} // namespace logical
 
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
 class plan final {
@@ -166,41 +166,32 @@ public:
   [[nodiscard]] CAORS_API result<core::value, plan_error>
   capture(const meta::any_ref& root, execution_options options = {}) const;
   /** @brief 将当前根按完整逻辑协议写入调用方提供的事件接收器。失败时接收器可能已收到部分事件。 */
-  [[nodiscard]] CAORS_API result<void, plan_error>
-  write(logical::writer& output, meta::const_any_ref root, execution_options options = {}) const;
-  /** @brief 按编译后的字段名将普通配置写到格式后端，输出失败时丢弃本次输出。 */
   [[nodiscard]] CAORS_API result<void, plan_error> write(writer& output, meta::const_any_ref root,
                                                          execution_options options = {}) const;
-  /** @brief 从具名字段格式读入并预检，再按原地恢复语义写入同代宿主。 */
-  [[nodiscard]] CAORS_API result<void, plan_error>
-  restore_into(const meta::any_ref& target, reader& input, execution_options options = {}) const;
-  /** @brief 值构造并恢复新对象。Any 拥有对象，反射查询仍借用注册代。 */
+  /** @brief 值构造并恢复新对象，返回的 Any 拥有结果。 */
   [[nodiscard]] CAORS_API result<meta::any, plan_error>
-  construct(const core::value& input, execution_options options = {}) const;
-  /** @brief 构造完整候选并写入同代位置。候选失败保留目标，安装遵循目标的原生保证。 */
-  [[nodiscard]] CAORS_API result<void, plan_error> replace(const meta::value_ref& target,
-                                                           const core::value& input,
-                                                           execution_options options = {}) const;
-  /** @brief 就地恢复，结构或数值预检失败保留原对象。原生 setter 失败可能留下先前写入。 */
+  construct(reader_node input, execution_options options = {}) const;
+  /** @brief 构造完整候选并安装，候选失败时保留目标。 */
   [[nodiscard]] CAORS_API result<void, plan_error>
-  restore_into(const meta::any_ref& target, const core::value& input,
+  replace(const meta::value_ref& target, reader_node input, execution_options options = {}) const;
+  /** @brief 先预检输入，再原地写入；原生 setter 失败可能留下先前写入。 */
+  [[nodiscard]] CAORS_API result<void, plan_error>
+  restore_into(const meta::any_ref& target, reader_node input,
                execution_options options = {}) const;
-  /** @brief 从借用节点构造对象，借用只在调用期间有效。 */
-  [[nodiscard]] result<meta::any, plan_error> construct(logical::reader_node input,
+  /** @brief 借用已有不可变值并走相同的节点读取协议。 */
+  [[nodiscard]] result<meta::any, plan_error> construct(const core::value& input,
                                                         execution_options options = {}) const {
-    return construct(input.value(), options);
+    return construct(reader_node{input}, options);
   }
-  /** @brief 从借用节点原地恢复目标。 */
-  [[nodiscard]] result<void, plan_error> restore_into(const meta::any_ref& target,
-                                                      logical::reader_node input,
-                                                      execution_options options = {}) const {
-    return restore_into(target, input.value(), options);
-  }
-  /** @brief 从借用节点构造完整候选并安装。 */
   [[nodiscard]] result<void, plan_error> replace(const meta::value_ref& target,
-                                                 logical::reader_node input,
+                                                 const core::value& input,
                                                  execution_options options = {}) const {
-    return replace(target, input.value(), options);
+    return replace(target, reader_node{input}, options);
+  }
+  [[nodiscard]] result<void, plan_error> restore_into(const meta::any_ref& target,
+                                                      const core::value& input,
+                                                      execution_options options = {}) const {
+    return restore_into(target, reader_node{input}, options);
   }
 
 private:

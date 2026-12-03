@@ -37,7 +37,7 @@ const plan_node& wire_node(const plan_set_data& plans, std::size_t index, bool i
   return *node;
 }
 
-result<value, plan_error> read_scalar(reader& input, const plan_node& node,
+result<value, plan_error> read_scalar(field_reader& input, const plan_node& node,
                                       const execution_options& options) {
   using enum meta::cap::scalar_kind;
   const auto kind = node.scalar_binding ? node.scalar_binding->ops.kind : none;
@@ -104,12 +104,25 @@ result<value, plan_error> read_scalar(reader& input, const plan_node& node,
     return failed(status);
 }
 
+class indexed_document final : public reader {
+public:
+  explicit indexed_document(memory_resource* resource)
+      : atoms(base::allocator<value>{resource}),
+        containers(base::allocator<detail::indexed_container>{resource}) {}
+  reader_node root() const noexcept override { return *root_node; }
+  base::deque<value> atoms;
+  base::deque<detail::indexed_container> containers;
+  std::optional<reader_node> root_node;
+};
+
 class config_reader {
 public:
-  config_reader(reader& input, const plan_set_data& plans, const execution_options& options)
-      : input_(input), plans_(plans), options_(options), remaining_(options.max_nodes) {}
+  config_reader(field_reader& input, const plan_set_data& plans, const execution_options& options,
+                indexed_document& document)
+      : input_(input), plans_(plans), options_(options), remaining_(options.max_nodes),
+        document_(document) {}
 
-  result<value, plan_error> read(std::size_t index, std::size_t depth) {
+  result<reader_node, plan_error> read(std::size_t index, std::size_t depth) {
     if (depth > options_.max_depth)
       return failed(errc::recursion_limit);
     if (!remaining_)
@@ -120,19 +133,24 @@ public:
     if (!node.supports_config())
       return failed(errc::unsupported);
     if (is_null)
-      return value{};
+      return reader_node{document_.atoms.emplace_back()};
     if (node.sequence)
       return read_sequence(node, depth);
-    if (node.is_scalar() || node.reference || node.enumeration)
-      return read_scalar(input_, node, options_);
+    if (node.is_scalar() || node.reference || node.enumeration) {
+      auto atom = read_scalar(input_, node, options_);
+      if (!atom)
+        return unexpected{std::move(atom).error()};
+      return reader_node{document_.atoms.emplace_back(std::move(*atom))};
+    }
     return read_record(node, depth);
   }
 
 private:
-  result<value, plan_error> read_record(const plan_node& node, std::size_t depth) {
+  result<reader_node, plan_error> read_record(const plan_node& node, std::size_t depth) {
     if (auto status = input_.begin_object(node.fields.size()))
       return failed(status);
-    core::record_builder fields{node.guid, options_.scratch_resource};
+    auto& container = add_container(core::value_kind::record, node.guid);
+    auto& fields = container.children;
     for (std::size_t i = 0;; ++i) {
       auto name = input_.field_name_at(i);
       if (!name) {
@@ -157,24 +175,26 @@ private:
         return in_field(std::move(child).error(), field->name);
       if (auto status = input_.end_field())
         return in_field(plan_error{status}, field->name);
-      if (auto inserted = fields.insert(field->name, *std::move(child)); !inserted)
-        return in_field(plan_error{inserted.error()}, field->name);
+      fields.push_back(
+          {base::string{field->name, base::allocator<char>{options_.result_resource}}, *child});
     }
     if (auto status = input_.end_object())
       return failed(status);
-    auto result = std::move(fields).build();
-    if (!result)
-      return failed(result.error());
-    return *std::move(result);
+    std::ranges::sort(fields, {}, &detail::indexed_child::name);
+    auto duplicate = std::ranges::adjacent_find(fields, {}, &detail::indexed_child::name);
+    if (duplicate != fields.end())
+      return in_field(plan_error{errc::duplicate_name}, duplicate->name);
+    return reader_node{container};
   }
 
-  result<value, plan_error> read_sequence(const plan_node& node, std::size_t depth) {
+  result<reader_node, plan_error> read_sequence(const plan_node& node, std::size_t depth) {
     std::size_t count{};
     if (auto status = input_.begin_array(count))
       return failed(status);
     if (count > options_.max_container_items || count > remaining_)
       return failed(std::make_error_code(std::errc::value_too_large));
-    core::sequence_builder elements{core::sequence_mode::positional, options_.scratch_resource};
+    auto& container = add_container(core::value_kind::sequence, {});
+    container.children.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
       if (auto status = input_.begin_element(i))
         return detail::at_index(plan_error{status}, i);
@@ -183,38 +203,51 @@ private:
         return detail::at_index(std::move(child).error(), i);
       if (auto status = input_.end_element())
         return detail::at_index(plan_error{status}, i);
-      if (auto added = elements.append({{}, *std::move(child)}); !added)
-        return detail::at_index(plan_error{added.error()}, i);
+      container.children.push_back({{}, *child});
     }
     if (auto status = input_.end_array())
       return failed(status);
-    auto result = std::move(elements).build();
-    if (!result)
-      return failed(result.error());
-    return *std::move(result);
+    return reader_node{container};
   }
 
-  reader& input_;
+  detail::indexed_container& add_container(core::value_kind kind, base::guid guid) {
+    document_.containers.push_back(
+        {kind, guid,
+         base::vector<detail::indexed_child>{
+             base::allocator<detail::indexed_child>{options_.result_resource}}});
+    return document_.containers.back();
+  }
+  field_reader& input_;
   const plan_set_data& plans_;
   const execution_options& options_;
   std::size_t remaining_;
+  indexed_document& document_;
 };
 
 } // namespace
 
-result<void, plan_error> plan::restore_into(const meta::any_ref& target, reader& input,
-                                            execution_options options) const {
-  if (!permits(plan_operation::restore_into))
-    return failed(errc::unsupported);
-  if (!target.mutable_data() || !data_->registry.owns(target.get_type()) ||
-      !data_->nodes[index_].native.same_context_type(target.get_type()))
-    return failed(errc::invalid_type);
-  if (options.max_depth > 256)
-    return failed(errc::invalid_argument);
-  auto logical = config_reader{input, *data_, options}.read(index_, 1);
-  if (!logical)
-    return unexpected{std::move(logical).error()};
-  return restore_into(target, *logical, options);
+result<std::unique_ptr<reader>, plan_error>
+detail::format_plan::index(const plan& compiled, field_reader& input,
+                           const execution_options& options) {
+  auto result = std::make_unique<indexed_document>(options.result_resource);
+  config_reader parser{input, *compiled.data_, options, *result};
+  auto root = parser.read(compiled.index_, 1);
+  if (!root)
+    return unexpected{std::move(root).error()};
+  result->root_node = *root;
+  return std::unique_ptr<reader>{std::move(result)};
+}
+
+std::unique_ptr<reader> detail::format_plan::document(core::value value) {
+  class owned_reader final : public reader {
+  public:
+    explicit owned_reader(core::value v) : value_(std::move(v)) {}
+    reader_node root() const noexcept override { return reader_node{value_}; }
+
+  private:
+    core::value value_;
+  };
+  return std::make_unique<owned_reader>(std::move(value));
 }
 
 result<base::string, plan_error> to_json(const plan& compiled, meta::const_any_ref host,
@@ -239,8 +272,8 @@ result<base::string, plan_error> to_json(const plan& compiled, meta::const_any_r
   return result;
 }
 
-result<void, plan_error> read_json_from(const plan& compiled, const meta::any_ref& host,
-                                        std::string_view text, execution_options options) {
+result<std::unique_ptr<reader>, plan_error>
+open_json_reader(const plan& compiled, std::string_view text, execution_options options) {
   if (text.size() > options.max_bytes)
     return failed(std::make_error_code(std::errc::value_too_large));
   if (!options.max_depth)
@@ -252,7 +285,7 @@ result<void, plan_error> read_json_from(const plan& compiled, const meta::any_re
     auto v = decode_value_json(format.schema, text, detail::format_limits(options));
     if (!v)
       return failed(v.error().cause);
-    return compiled.restore_into(host, *v, options);
+    return detail::format_plan::document(std::move(*v));
   }
   json_reader input{text,
                     {.max_parse_depth = static_cast<std::uint32_t>(options.max_depth),
@@ -263,6 +296,16 @@ result<void, plan_error> read_json_from(const plan& compiled, const meta::any_re
     if (auto status = input.validate())
       return failed(status);
   }
-  return compiled.restore_into(host, input, options);
+  return detail::format_plan::index(compiled, input, options);
 }
+result<void, plan_error> read_json_from(const plan& compiled, const meta::any_ref& host,
+                                        std::string_view text, execution_options options) {
+  auto temporary = options;
+  temporary.result_resource = options.scratch_resource;
+  auto input = open_json_reader(compiled, text, temporary);
+  if (!input)
+    return unexpected{std::move(input).error()};
+  return compiled.restore_into(host, (*input)->root(), options);
+}
+
 } // namespace caors::serialization

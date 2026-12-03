@@ -145,16 +145,30 @@ public:
     }
 
     if (serialization_enabled_) {
-      status_ = pending_.annotations().template emplace<serialization::type_schema>(
-          std::move(serialization_schema_));
+      const auto policy = serialization_fields_.empty()
+                              ? serialization::record_policy::all
+                              : serialization::record_policy::explicit_only;
+      status_ = pending_.annotations().template emplace<serialization::record>(
+          serialization::record{policy});
       if (status_)
         return status_;
-      status_ = registry_->commit_type(
-          std::move(pending_), typeid(value_type),
-          [](const meta::type& owner, meta::metadata_set& annotations) {
-            return serialization::prepare_type_schema(
-                owner, *annotations.find_mutable<serialization::type_schema>());
-          });
+      for (const auto& field : serialization_fields_) {
+        if (auto* annotations = pending_.property_annotations(field.field_name)) {
+          status_ = annotations->template emplace<serialization::field>(
+              serialization::field{core::string{field.serialized_name.view()},
+                                   field.skipped ? serialization::field_policy::exclude
+                                                 : serialization::field_policy::include,
+                                   field.required});
+          if (status_)
+            return status_;
+        }
+      }
+      status_ =
+          registry_->commit_type(std::move(pending_), typeid(value_type),
+                                 [this](const meta::type& owner, meta::metadata_set& annotations) {
+                                   return serialization::detail::prepare_registered_fields(
+                                       owner, serialization_fields_, annotations);
+                                 });
     } else {
       status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
     }
@@ -217,18 +231,16 @@ private:
       return {};
     }
 
-    if (!serialization_schema_.valid()) {
-      return {serialization::errc::invalid_field};
-    }
-
-    if (serialization_schema_.fields.empty()) {
+    if (serialization_fields_.empty()) {
       return {};
     }
 
     const meta::type parent_type = pending_.parent_id() && registry_ != nullptr
                                        ? registry_->find_type(pending_.parent_id())
                                        : meta::type{};
-    for (const serialization::field_schema& field : serialization_schema_.fields) {
+    for (const serialization::field_schema& field : serialization_fields_) {
+      if (!field.valid())
+        return serialization::errc::invalid_field;
       const bool local_property = pending_.find_property_ptr(field.field_name) != nullptr;
       const bool inherited_property =
           parent_type && static_cast<bool>(parent_type.find_property(
@@ -617,7 +629,7 @@ private:
   meta::registry* registry_ = nullptr;
   meta::detail::pending_type_record pending_{};
   meta::type committed_type_{};
-  serialization::type_schema serialization_schema_{};
+  vector<serialization::field_schema> serialization_fields_{};
   bool serialization_enabled_ = false;
   error status_{};
 };
@@ -783,19 +795,19 @@ public:
 
   serialization_section& field(std::string_view field_name, std::string_view serialized_name = {},
                                bool skipped = false, std::uint32_t field_id = 0) {
-    owner_->serialization_schema_.fields.emplace_back(
+    owner_->serialization_fields_.emplace_back(
         serialization::make_field(field_name, serialized_name, skipped, field_id));
     return *this;
   }
 
   serialization_section& field(serialization::field_options options) {
-    owner_->serialization_schema_.fields.emplace_back(std::move(options));
+    owner_->serialization_fields_.emplace_back(std::move(options));
     return *this;
   }
 
   serialization_section& fields(std::initializer_list<serialization::field_options> fields) {
     for (const serialization::field_options& field : fields) {
-      owner_->serialization_schema_.fields.emplace_back(field);
+      owner_->serialization_fields_.emplace_back(field);
     }
     return *this;
   }

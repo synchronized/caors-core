@@ -30,11 +30,11 @@
 #include <caors/math/geometry.h>
 ```
 
-反射注册和序列化 codec 是独立适配头：
+反射注册和序列化记录 是独立适配头：
 
 ```cpp
 #include <caors/math/registration.h>
-#include <caors/math/serialization.h>
+#include <caors/serialization/math_records.h>
 ```
 
 ## 当前类型和模板别名
@@ -206,10 +206,7 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 `mat3` 和 `mat4` 的 `columns` 字段分别是三列和四列的定长序列，每列都是具名向量。
 例如 `projection.columns[3].x` 对应原生矩阵的 `projection(0, 3)`。JSON 和 MessagePack 使用相同的字段和列序。
 
-旧配置中的向量、四元数和矩阵按数组保存，矩阵元素按行排列。迁移已有文件时，先用旧读取入口恢复原生对象，
-再用冻结计划写出新记录。[旧配置转换用例](../../tests/serialization/math/math_codec_test.cpp)
-
-### 旧上下文与数组格式
+### 反射属性注册
 
 `caors/math/registration.h` 提供 `caors::math::register_meta_types()`，用于一次注册当前内建数学值类型：
 
@@ -235,50 +232,7 @@ float 默认注册内容：
 - `sphere`：注册 `center` 和 `radius` 属性。
 - `plane`：注册 `normal` 和 `distance` 属性。
 - `frustum`：注册 `left/right/bottom/top/near/far` 六个裁剪平面属性。
-- `mat3`、`mat4`：当前只注册类型身份；矩阵元素通过 codec 按行主序数组读写，不暴露底层
-  `values` C 数组属性。
-
-`caors/math/serialization.h` 提供内建 `serialization::codec_traits<T>` 特化；`caors/serialization.h`
-会自动包含它。math codec 不要求数学类型先完成 meta 注册，编译期已知类型或通过 `any` / `any_ref`
-携带 `meta::type` 时即可查询到静态 codec。
-
-codec 覆盖 `vec*_t<T>`、`quat_t<T>`、`mat*_t<T>`、`rect_t<T>`、`aabb_t<T>`、`ray_t<T>`、
-`sphere_t<T>`、`plane_t<T>` 和 `frustum_t<T>`。`T` 当前应为算术标量；浮点写出为 JSON number，整型写出为整数
-number。
-
-序列化格式：
-
-- `vec2`：`[x, y]`
-- `vec3`：`[x, y, z]`
-- `vec4`：`[x, y, z, w]`
-- `quat`：`[x, y, z, w]`
-- `mat3`：行主序 9 元素数组。
-- `mat4`：行主序 16 元素数组。
-- `rect`：`{"position":[x,y],"size":[w,h]}`
-- `aabb`：`{"min":[x,y,z],"max":[x,y,z]}`
-- `ray`：`{"origin":[x,y,z],"direction":[x,y,z]}`
-- `sphere`：`{"center":[x,y,z],"radius":r}`
-- `plane`：`{"normal":[x,y,z],"distance":d}`
-- `frustum`：`{"left":plane,"right":plane,"bottom":plane,"top":plane,"near":plane,"far":plane}`
-
-math 类型作为已注册对象字段时会优先走 codec，因此配置结构可以直接暴露数学字段：
-
-```cpp
-struct camera_config {
-  caors::math::vec3 position;
-  caors::math::quat rotation;
-  caors::math::rect viewport;
-};
-
-caors::math::register_meta_types();
-caors::registration::type_<camera_config>("game.camera_config")
-    .meta()
-    .property("position", &camera_config::position)
-    .property("rotation", &camera_config::rotation)
-    .property("viewport", &camera_config::viewport)
-    .serialization()
-    .commit();
-```
+- `mat3`、`mat4` 在旧反射注册入口只登记类型身份。持久化矩阵时使用上面的冻结记录，列名和列内分量共同定义元素位置。
 
 ## 当前边界
 

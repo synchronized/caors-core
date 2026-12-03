@@ -5,8 +5,9 @@
 #define CAORS_SERIALIZATION_MESSAGEPACK_H_
 
 #include "caors/serialization/bytes.h"
+#include "caors/serialization/detail/direct_writer.h"
+#include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/types.h"
-#include "caors/serialization/writer.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -26,16 +27,20 @@ struct messagepack_options {
 };
 
 /** @brief 将通用 serialization writer 事件编码为标准 MessagePack。 */
-class CAORS_API messagepack_writer final : public writer {
+class CAORS_API messagepack_field_writer final : public field_writer {
 public:
-  messagepack_writer();
+  messagepack_field_writer();
   /** @brief 使用指定 scratch 资源构造 writer；为空时使用线程局部 scratch 资源。 */
-  explicit messagepack_writer(memory_resource* scratch_resource);
-  explicit messagepack_writer(byte_buffer& output, memory_resource* scratch_resource = nullptr);
-  ~messagepack_writer() override;
+  explicit messagepack_field_writer(memory_resource* scratch_resource);
+  explicit messagepack_field_writer(byte_buffer& output,
+                                    memory_resource* scratch_resource = nullptr);
+  ~messagepack_field_writer() override;
 
   [[nodiscard]] format_features features() const noexcept override;
   [[nodiscard]] error begin_object() override;
+  /** @brief 按文本字段名写出，无需驻留名称。 */
+  [[nodiscard]] error named_field(std::string_view name);
+  [[nodiscard]] error write_f32(float value);
   [[nodiscard]] error begin_field(const field_schema& field) override;
   [[nodiscard]] error begin_array(std::size_t size) override;
   [[nodiscard]] error begin_element(std::size_t index) override;
@@ -78,6 +83,16 @@ encode_messagepack(const core::value& value, memory_resource* result_resource = 
 [[nodiscard]] CAORS_API value_result parse_messagepack(std::span<const std::byte> bytes,
                                                        messagepack_options options = {},
                                                        memory_resource* scratch_resource = nullptr);
+
+/** @brief 将冻结计划的普通记录、位置序列和标量直接写入 MessagePack。 */
+class messagepack_writer final : public detail::direct_writer<messagepack_field_writer> {
+public:
+  explicit messagepack_writer(memory_resource* scratch = nullptr)
+      : direct_writer(scratch, scratch) {}
+  explicit messagepack_writer(byte_buffer& output, memory_resource* scratch = nullptr)
+      : direct_writer(scratch, output, scratch) {}
+  [[nodiscard]] const byte_buffer& bytes() const noexcept { return backend_.bytes(); }
+};
 
 } // namespace caors::serialization
 

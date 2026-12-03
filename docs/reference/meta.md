@@ -1213,9 +1213,7 @@ layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detacha
 - 对象类型通过普通类型注册声明继承和可选工厂。需要动态创建实例的宿主通过已注册类型的 `create()` 创建拥有值。[对象类型 API](objects.md#对象类型-api)
 - 属性和方法直接保存在 meta 类型记录关联的数据中，并通过 `meta::type` / `meta::property` / `meta::method` 对外查询；
   `meta::type` / `meta::property` 是兼容视图。
-- `registration::type_<T>(name).serialization()` 在提交时解析字段，并将 `serialization::type_schema`
-  随类型记录一起发布。通过 `type.metadata().find<serialization::type_schema>()` 借用原始数据，
-  或通过 `serialization::find_schema(type)` 取得随注册层失效的只读视图。
+- `registration::type_<T>(name).serialization()` 在提交时解析字段。用 `type.metadata().find<serialization::record>()` 查询记录策略，用 `property.metadata().find<serialization::field>()` 查询显式字段选项。指针要求所属注册代存活。
 
 这样对象、反射和序列化的全局注册入口不需要重复处理重名、重复 GUID、不一致类型描述和父类型缺失。
 属性、方法、capability 和常规序列化 schema 查询应通过 `meta::type` 返回稳定只读视图。

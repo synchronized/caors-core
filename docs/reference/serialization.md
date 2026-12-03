@@ -23,9 +23,13 @@ auto saved = caors::serialization::to_json(plan, config);
 
 记录、标量、枚举、GUID、可选值和位置序列可直接写到格式后端。遇到关联容器、身份序列、带标记的分支、独占对象或自定义 Codec 时，普通配置入口按该根冻结的契约编解码逻辑值。读取先完成解析和预检，再原地恢复。解析或预检失败保留宿主原值；原生 setter 失败可能保留之前成功的写入。[配置往返](../../tests/serialization/value/plan_io_test.cpp) · [独占对象往返](../../tests/serialization/value/owned_object_test.cpp)
 
-同一计划用 `to_messagepack(plan, host.as_const())` 写出字节，用 `read_messagepack_from(plan, host, bytes.view())` 读回。需要接收完整逻辑事件时可调用 `plan.write(logical_writer, host.as_const())`；`logical::value_writer` 的 `finish()` 在收到一个完整根后交付值。外部 writer 在失败前可能已经收到部分事件。
+同一计划用 `to_messagepack(plan, host.as_const())` 写出字节，用 `read_messagepack_from(plan, host, bytes.view())` 读回。需要接收完整逻辑事件时可调用 `plan.write(logical_writer, host.as_const())`；`value_writer` 的 `finish()` 在收到一个完整根后交付值。外部 writer 在失败前可能已经收到部分事件。
 
-公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
+公共 reader、writer 和 codec 回调可返回带有自定义标准分类的 `caors::error`。例如 `field_reader::begin_polymorphic_value` 以 `serialization::errc::unsupported` 请求回退到 Variant 读取，返回其他分类的同值错误会直接结束该次读取。
+
+冻结 Plan 的 `writer` 以逻辑事件描述标量、字段、序列身份和标签等内容。普通配置可以直接写进调用方的缓冲区。需要保留完整逻辑值时使用 `value_writer`。
+
+`open_json_reader(plan, text)` 和 `open_messagepack_reader(plan, bytes)` 返回拥有解析结果的 Reader。输入缓冲可以释放，`root()`、`find(name)` 和 `at(index)` 取得的节点则须在 Reader 存活时使用。普通记录和位置序列使用成员索引，带标签或身份等形状由冻结契约解码成不可变值。`value_reader` 可借用已有的 `core::value`，各后端都支持重复、乱序读取。
 
 ## 离线契约与格式往返
 
@@ -98,18 +102,18 @@ auto mapped = step->migrate_path(override_path);
 ## Plan 中的自定义 Codec
 
 为类型登记 `serialization::cap::codec::of<T, Codec>()` 生成的能力绑定后，Plan 通过 Codec 的静态函数处理该类型。
-三个方向按根请求分别检查。采集调用 `write(logical::writer&, const T&)`，构造调用
-`construct(logical::reader_node)`，就地更新调用 `restore_into(logical::reader_node, T&)`。
+三个方向按根请求分别检查。采集调用 `write(writer&, const T&)`，构造调用
+`construct(reader_node)`，就地更新调用 `restore_into(reader_node, T&)`。
 整值替换先构造候选，成功后才安装。Codec 可同时用于记录字段和容器元素。
 
 ```cpp
 struct distance { std::int64_t metres; };
 struct distance_codec {
   static constexpr bool nullable = false;
-  static caors::error write(caors::serialization::logical::writer& out, const distance& d) {
+  static caors::error write(caors::serialization::writer& out, const distance& d) {
     return out.write_i64(d.metres);
   }
-  static caors::result<distance> construct(caors::serialization::logical::reader_node in) {
+  static caors::result<distance> construct(caors::serialization::reader_node in) {
     if (const auto* n = in.get_if<std::int64_t>()) return distance{*n};
     return caors::unexpected{caors::error{caors::serialization::errc::invalid_type}};
   }
@@ -135,6 +139,12 @@ auto status = types.type<distance>(distance_guid)
 写出端接受一个完整逻辑值的事件，记录、序列、映射须给出实际项数。读入端可按字段名或下标
 借用子节点，借用仅在回调期间有效。Plan 的 Core Value 适配检查深度、节点、容器项数、
 文本和二进制字节限制。自定义读取错误会传给调用方，并保留外层记录字段或容器元素的路径。
+
+### 原生指针字段
+
+`T*`、`std::unique_ptr<T>`、`std::shared_ptr<T>` 可以通过反射检查。冻结 Plan 只处理记录策略选中的属性，默认 `record{}` 只包含显式标记的字段。选中的字段若缺乏持久化策略，构建阶段即返回错误及字段路径。需要保存资源 ID 或对象 ID 时，为业务类型登记身份引用或 Codec。需要按值保存独占多态对象时，登记具体候选并使用 `core::owned_object<Base>`。
+
+对借用文本，可为该类型显式选择 `use_capability<meta::cap::scalar>`，并在恢复时提供 `execution_options::string_view_storage`。对借用序列，可显式选择 `meta::cap::sequence`，恢复时设置 `allow_caller_buffer_write` 并提供等长缓冲。字符串存储和元素缓冲都由调用方管理。[字符串借用](../../tests/serialization/codec/builtin_string_view_test.cpp) · [缓冲区恢复](../../tests/serialization/container/sequence_test.cpp)
 
 ## Plan 中的身份引用
 
@@ -247,12 +257,12 @@ auto status = types.type<ticket>(ticket_id)
 
 当前已覆盖：
 
-- 用 `serialization::type_schema` 表示类型的序列化元信息。
+- 用 `serialization::record` 和 `serialization::field` 描述类型与属性的持久化选项。
 - 用 `serialization::field_options` 表示用户注册时填写的字段级序列化配置。
 - 用 `serialization::field_schema` 表示提交后的公开字段配置；运行期属性视图和调度缓存由序列化 detail 按需编译。
 - 默认将序列化字段元数据挂载到全局 `meta::registry` 的类型记录；需要隔离注册表时，可通过
   `serialization::context::type_context` 指定本次读写使用的 `meta::context`。
-- 提供 `serialization::schema_view` 查询序列化 schema；业务类型通过 `registration::type_<T>(name).serialization()` 完成跨模块注册。
+- 通过类型化元数据查询类型策略和字段配置；业务类型通过 `registration::type_<T>(name).serialization()` 完成跨模块注册。
 - 提供 `serialization::writer` 后端接口，让不同格式复用同一套字段遍历逻辑。
 - 提供 `serialization::reader` 后端接口，让不同格式复用同一套字段读入逻辑。
 - 提供 不可变的 `core::value`，方便工具、调试和多格式转换。
@@ -287,7 +297,7 @@ auto status = types.type<ticket>(ticket_id)
 ### 命名空间
 
 序列化模块的推荐类型名位于 `caors::serialization` 命名空间，例如
-`serialization::type_schema`、`serialization::field_options`、`serialization::field_schema`、`serialization::context`、
+`serialization::record`、`serialization::field_options`、`serialization::field_schema`、`serialization::context`、
 `serialization::writer`、`serialization::reader`、`serialization::text_writer`、
 `serialization::json_writer`、`serialization::json_reader`、`serialization::value_reader` 和
 `serialization::codec_traits<T>`。
@@ -300,7 +310,7 @@ auto status = types.type<ticket>(ticket_id)
 序列化模块按职责拆分公共头文件：
 
 - `caors/serialization/field_schema.h` 提供后端能力标记和单个字段描述。写出对象从 `writer::begin_object()` 开始，实际字段由 `begin_field(field)` 逐个给出。读入对象可传预计字段数给 `reader::begin_object(count)`，用于预留暂存空间，实际成员数由输入决定。
-- `caors/serialization/type_schema.h` 提供旧反射调度的类型级字段元数据和查询视图。
+- `caors/serialization/plan_set.h` 提供记录与字段元数据、冻结计划和执行选项。
 - `caors/serialization/external_ref.h`：通用外部引用、函数表 resolver/collector 和继承接口适配器。
 - `caors/serialization/types.h`：通用外部引用选项、对象工厂函数表、单次调度上下文和结果类型。
 - `caors/serialization/schema_query.h`：序列化 schema 查询入口。
@@ -432,7 +442,7 @@ caors::serialization::to_text(context, object);
 当前调用点包括：需要临时值的容器元素、集合元素、关联容器 key/value、空拥有型智能指针 wrapper 的内部值、variant
 候选切换、普通多态 wrapper 新建对象，以及字段整体临时值。裸指针仍表示借用，不会通过该策略自动分配内存。
 
-### 多态 object
+### 兼容字段调度的多态 object
 
 普通序列化入口默认支持 `meta::object` 的运行期真实类型。写出时，调度层读取对象的
 `type_id()`；如果运行期类型不同于调用点声明类型，就按真实类型写出 DOM envelope。动态类型必须已经
@@ -447,7 +457,7 @@ player instance{};
 actor& base = instance;
 
 caors::serialization::value_result value = caors::to_value(base);
-caors::serialization::json_writer writer;
+caors::serialization::json_field_writer writer;
 auto status = caors::serialize(base, writer);
 ```
 
@@ -461,7 +471,7 @@ context.config.polymorphic.value_field = caors::string_name{"data"};
 context.config.polymorphic.type_name_field = caors::string_name{"debug_type"};
 context.config.polymorphic.write_type_name = true;
 
-caors::serialization::json_writer writer;
+caors::serialization::json_field_writer writer;
 auto status = caors::serialize(context, base, writer);
 ```
 
@@ -488,7 +498,7 @@ auto status = caors::serialize(context, base, writer);
 - 不自动接管裸指针、`std::shared_ptr<Base>` 等字段的所有权；这类字段仍按现有指针/wrapper 规则处理。
 - 不保留对象图中的共享实例身份和循环引用；需要对象引用时继续使用 `objects::ptr<T>` 和 resolver。
 
-### 拥有型多态 wrapper
+### 兼容字段调度的拥有型多态 wrapper
 
 对于拥有型 wrapper 字段，序列化层支持一版明确边界的多态值语义：
 
@@ -621,43 +631,17 @@ caors::error status = caors::deserialize(context, holder, reader);
 - `std::reference_wrapper<Base>` 自动重绑定。
 - `std::weak_ptr<Base>` 读写；弱引用应通过对象句柄、资源 id 或 resolver 表达。
 
-### serialization::type_schema
+### 查询原生记录和字段配置
 
-`serialization::type_schema` 是随 Meta 类型记录发布的字段元数据。它保存提交后的公开字段 schema；具体输出格式由当前使用的 `writer` 后端决定：
-
-```cpp
-caors::registration::type_<actor>("game.actor")
-    .meta()
-    .property("health", &actor::health)
-    .property("debug_only", &actor::debug_only)
-    .serialization()
-    .field("health", "hp")
-    .field("debug_only", {}, true)
-    .commit();
-```
-
-用户注册时通过 `serialization::field_options` 按字段名引用 meta 属性。公共注册入口会在同一次
-`commit()` 中发布 meta 属性和 serialization schema；提交时会校验显式字段配置能解析到对应属性。
-提交前会编译字段访问、Codec 和标量调度缓存。如果显式字段配置找不到对应属性，`commit()` 会返回 `serialization::errc::not_found`。
-
-如果 `serialization::type_schema::fields` 为空，`commit()` 会按当前类型已注册属性生成默认字段；
-`has_explicit_fields == false` 用于保留默认字段读取语义。
-
-运行期可以通过只读视图遍历已登记的字段：
+用类型的 `metadata().find<serialization::record>()` 查询记录策略，用属性的 `metadata().find<serialization::field>()` 查询显式字段名、包含策略和必需标记。借用元数据的生命周期由所属注册代决定，卸载注册层后应通过有效句柄重新查询。
 
 ```cpp
-caors::meta::type type = caors::meta::find<actor>();
-caors::serialization::schema_view schema =
-    caors::serialization::find_schema(type);
-
-if (schema) {
-  for (std::size_t i = 0; i < schema.field_count(); ++i) {
-    const caors::serialization::field_schema* field = schema.field_at(i);
-  }
-}
+auto record = type.metadata().find<caors::serialization::record>();
+auto property = type.find_property("health");
+auto field = property.metadata().find<caors::serialization::field>();
 ```
 
-`type.metadata().find<serialization::type_schema>()` 借用原始描述，要求所属注册层存活。需要在注册层分离后检查有效性时使用 `find_schema(type)` 返回的视图。
+旧注册入口 `.serialization().field("health", "hp")` 在提交时解析属性，并将本地字段的公开选项挂到属性上。兼容调度单独保存当前类型已绑定的字段表，派生类型的继承字段配置限于该表。冻结 Plan 从自身注册代构建，导出离线契约使用 `plan.export_schema()`。
 
 ### serialization::field_options / field_schema
 
@@ -683,9 +667,9 @@ if (schema) {
 序列化负责描述字段如何存储；运行期缓存属于 serialization detail，不属于公开 schema ABI。
 调用方应在首次读写前完成类型、属性和 serialization schema 注册。
 
-### serialization::writer
+### 兼容字段写出后端
 
-`serialization::writer` 是格式后端接口。序列化调度层负责通过当前 `serialization::context`
+`serialization::field_writer` 是旧字段调度的格式后端接口。序列化调度层负责通过当前 `serialization::context`
 定位 meta registry、匹配反射字段和读取字段值；writer 只负责把对象、字段和值写成目标格式。
 
 writer 通过 `serialization::format_features` 声明能力：
@@ -703,7 +687,7 @@ writer 通过 `serialization::format_features` 声明能力：
 当前内置后端：
 
 - `serialization::text_writer`：声明 `named_fields | ordered_fields | self_describing`。
-- `serialization::json_writer`：声明 `named_fields | ordered_fields | self_describing`，默认输出紧凑 JSON。
+- `serialization::json_field_writer`：声明 `named_fields | ordered_fields | self_describing`，默认输出紧凑 JSON。
 
 直接写出的配置根可以复用输出字符串，并通过 JSON writer 设置缩进。再次写入前调用 `reset()` 清空缓冲区并重置 writer 状态。
 
@@ -716,14 +700,14 @@ auto status = plan.write(writer, root);
 
 包含自定义 Codec、身份序列或其他需要契约编码的根，使用 `to_json(plan, instance)` 选择对应的编码路径。
 
-### serialization::reader
+### 兼容字段读入后端
 
-`serialization::reader` 是格式读入后端接口。反序列化调度层负责通过当前 `serialization::context`
+`serialization::field_reader` 是旧字段调度的格式读入后端接口。反序列化调度层负责通过当前 `serialization::context`
 定位 meta registry、匹配反射字段和写入对象；reader 只负责按字段配置提供当前字段值。
 
 当前内置 reader：
 
-- `serialization::value_reader`：从 `core::value` 记录读取字段，声明
+- `serialization::field_value_reader`：从 `core::value` 记录读取字段，声明
   `named_fields | self_describing`。
 - `serialization::json_reader`：从 JSON 文本范围读取字段，声明
   `named_fields | ordered_fields | self_describing`；对象/数组只缓存成员或元素的文本范围，不构造
@@ -791,14 +775,14 @@ auto status = caors::read_json_from(plan, instance, text);
 - `allow_trailing_commas`：是否允许对象和数组末尾多一个逗号。
 - `duplicate_key_policy` 默认为 `reject`。直接使用 JSON 后端或普通解析器时，可以显式选择 `use_first` 或 `use_last`；冻结 Plan 的记录读取拒绝重复字段。
 
-旧 Codec 或自定义后端需要同时指定运行期上下文和 JSON 格式选项时，先用选项构造 `json_reader` / `json_writer`，再调用通用
+旧 Codec 或自定义后端需要同时指定运行期上下文和 JSON 格式选项时，先用选项构造 `json_reader` / `json_field_writer`，再调用通用
 `serialize(context, ...)` / `deserialize(context, ...)`：
 
 ```cpp
 caors::serialization::json_options options{};
 options.pretty = true;
 
-caors::serialization::json_writer writer{output, options};
+caors::serialization::json_field_writer writer{output, options};
 caors::serialize(context, object, writer);
 ```
 
@@ -820,7 +804,7 @@ if (bytes) {
 ```
 
 `messagepack_options` 是 parser 自己持有的格式层限制，不进入 `serialization::context`。当前支持
-null、bool、整数、float32/float64、字符串、数组和 map；普通格式写出浮点统一使用 float64。bin、extension 和
+null、bool、整数、float32/float64、字符串、数组和 map；冻结 Plan 直接写出时保留原生 float32/float64 的宽度。bin、extension 和
 timestamp extension 尚未实现，遇到这些标记会返回 `serialization::errc::unsupported`。
 
 MessagePack 接收完整 byte span，编码结果为拥有式内存字节缓冲区；不提供文件或流接口。
@@ -937,7 +921,7 @@ codec 和 meta 类型系统的边界：
 - `std::string_view`：按字符串写出和构造 DOM；反序列化默认拒绝，只有在
   `serialization::context::state.storage.string_view_storage` 指向外部 `serialization::string_storage`
   时才会读入该存储并让 view 指向其中一段字符串。
-- `std::filesystem::path`：按通用路径字符串读写，写出使用 `/` 分隔的 `generic_string()`。
+- 显式登记标准 `cap::codec` 后，`std::filesystem::path` 按通用路径字符串读写，写出使用 `/` 分隔的 `generic_string()`。
 - `std::chrono::nanoseconds` / `microseconds` / `milliseconds` / `seconds` / `minutes` / `hours`：
   按对应 duration 的整数 `count()` 读写。
 - `std::chrono::system_clock::time_point` 与 `caors::base::system_clock::time_point` 是同一类型。写出 Unix epoch 毫秒整数，亚毫秒向零截断。读取超出本机时钟可表示范围的毫秒值时返回 `serialization::errc::invalid_argument`，保留原时间点。
@@ -946,12 +930,7 @@ codec 和 meta 类型系统的边界：
 - `caors::resource_guid`：按标准 UUID/GUID 字符串读写。
 - `caors::resource_ref<T>`：非空引用按 `resource_guid` 字符串读写；空引用写 `null`，默认读回后只恢复 GUID。
   如果 `serialization::context` 配置了资源 resolver，也可以按策略立即解析到 manager/cache 中已有资源。
-- `caors::math::vec2_t<T>` / `vec3_t<T>` / `vec4_t<T>` / `quat_t<T>`：按分量数组读写。
-- `caors::math::mat3_t<T>` / `mat4_t<T>`：按行主序扁平数组读写。
-- `caors::math::rect_t<T>` / `aabb_t<T>`：按命名对象读写，分别使用 `position/size` 和 `min/max` 字段。
-- `caors::math::ray_t<T>` / `sphere_t<T>` / `plane_t<T>` / `frustum_t<T>`：按命名对象读写，分别使用
-  `origin/direction`、`center/radius`、`normal/distance` 和 `left/right/bottom/top/near/far` 字段。
-  默认短名 `vec2`、`vec3`、`mat4` 等仍是 float 别名，double/int/uint 常用别名也走同一套 codec。
+- 数学类型调用 `register_math_records(types)` 登记具名记录，字段和矩阵列序见[数学参考](math.md)。
 - `caors::vector<T>` / `std::vector<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
 - `caors::list<T>` / `std::list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组。
 - `std::forward_list<T>`：通过 `meta::cap::sequence_traits<T>` 和 `cap::sequence_view` 输出为数组；反射随机访问需要线性遍历。
@@ -965,8 +944,7 @@ codec 和 meta 类型系统的边界：
   `meta::cap::associative_traits<T>` 和 `cap::associative_view` 输出为字典 pair 数组。
 - `std::variant<Ts...>`：通过 `meta::cap::variant_traits<T>` 输出为 tagged union 数组 `[index, value]`。
 
-`caors/serialization.h` 会包含 STL 容器 traits 适配和 math codec 适配，常见容器字段和内建 math
-字段不需要额外 include。自定义容器只需要在
+`caors/serialization.h` 会包含 STL 容器 traits 适配，并提供数学记录的注册入口。自定义容器只需要在
 `caors::traits` 命名空间特化对应容器 traits；序列化层不再提供 `sequence_codec`、`set_codec`
 或 `associative_codec` 这类容器级 codec 基类，避免容器递归和 `meta::type` / view 路径重复实现。
 
@@ -1098,7 +1076,7 @@ template <> struct codec_traits<custom_value> {
 }
 ```
 
-### 指针和 wrapper 字段
+### 兼容字段调度的指针和 wrapper 字段
 
 反射层把裸指针和普通 wrapper 拆成“外层持有者”和“内部 value”两层。序列化层只处理内部 value：
 
@@ -1252,10 +1230,10 @@ if (status) {
 }
 
 caors::meta::type type = caors::meta::find<actor>();
-caors::serialization::schema_view schema = caors::serialization::find_schema(type);
+const auto* policy = type.metadata().find<caors::serialization::record>();
 ```
 
-`serialization::find_schema(type)` 返回借用同一份字段描述的视图。重复注册同一个
+记录策略和字段元数据指针借用所属注册代。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式 `.field()` 必须能在提交时解析到
 对应属性；未显式填写字段时会按当前属性列表生成默认 schema。序列化字段元数据推荐在启动期或
 模块加载期完成；`meta::init_registry()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
@@ -1303,7 +1281,7 @@ caors::string text = *result;
 
 ## 当前已实现能力
 
-- `serialization::type_schema`：已编译的类型化字段元数据。
+- `serialization::record`：记录级字段选择策略。
 - `serialization::field_schema`：字段级序列化配置。
 - `serialization::writer`：格式后端接口。
 - `serialization::reader`：格式读入后端接口。
@@ -1316,8 +1294,7 @@ caors::string text = *result;
 - `serialization::find_codec(meta::type)`：按 meta 类型查询静态 codec capability。
 - `serialization::codec_capability`：类型级 codec 查询 facade，通过 `bind(any_ref)` 创建实例 view。
 - `serialization::codec_view`：绑定实际运行期值，负责 codec 的 write、read 和 make_value。
-- `serialization::schema_view`：序列化 schema 的只读查询视图。
-- `serialization::find_schema()` / `serialization::contains()`：基于 `meta::type` 查询是否挂载了序列化 schema。
+- `serialization::contains()`：基于 `meta::type` 查询是否挂载了序列化 schema。
 - `serialization::size(meta::context&)`：统计指定类型上下文中已注册序列化 schema 的数量；无参数版本使用默认类型上下文。
 - `serialization::text_writer`：简单文本格式后端。
 - `core::value` 是序列化使用的不可变数据树。

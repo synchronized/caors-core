@@ -6,22 +6,14 @@
 
 #include "caors/error.h"
 #include "caors/meta/type.h"
-#include "caors/serialization/type_schema.h"
+#include "caors/serialization/field_schema.h"
+#include "caors/serialization/plan_set.h"
 
-namespace caors::serialization {
-
-/**
- * @brief 为已注册类型准备完整序列化 schema。
- *
- * 未显式配置字段时根据类型的本地属性生成默认字段；随后验证字段引用并编译内部运行时分派缓存。
- *
- * @param owner_type 持有稳定字段记录的类型。
- * @param schema 待准备的 schema；成功后作为类型元数据发布。
- * @return 成功返回空错误；类型、字段或属性无效时返回对应错误。
- */
-[[nodiscard]] CAORS_API error prepare_type_schema(const meta::type& owner_type,
-                                                  type_schema& schema);
-
-} // namespace caors::serialization
+namespace caors::serialization::detail {
+/** @brief 提交时编译旧字段回调使用的属性绑定，配置列表只在本次调用期间借用。 */
+[[nodiscard]] CAORS_API error prepare_registered_fields(const meta::type& owner,
+                                                        std::span<const field_schema> fields,
+                                                        meta::metadata_set& annotations);
+} // namespace caors::serialization::detail
 
 #endif

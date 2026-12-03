@@ -41,7 +41,7 @@ TEST_CASE("serialization - polymorphic value envelope names are configurable", "
   REQUIRE(stored_value != nullptr);
   REQUIRE(stored_value->content.as_record());
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(context, holder, writer).succeeded());
   const auto& json = writer.text();
   CHECK(json.find("kind") != caors::string::npos);
@@ -123,7 +123,7 @@ TEST_CASE("serialization - polymorphic value wrappers roundtrip derived values",
   shared->name = "Nia";
   holder.shared = std::move(shared);
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(holder, writer).succeeded());
   const auto& json = writer.text();
 
@@ -219,7 +219,7 @@ TEST_CASE("内联指针在调用方注册表解析和恢复仅在本代登记的
   auto player = std::make_unique<isolated_player>();
   player->score = 37;
   source.owner = std::move(player);
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(context, source, writer).succeeded());
   const auto& json = writer.text();
   polymorphic_value_holder restored;

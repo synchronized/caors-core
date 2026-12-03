@@ -27,7 +27,8 @@ public:
   metadata_set() = default;
   /** @brief 借用指定资源来存储条目和堆载荷，资源须活过这些分配。 */
   explicit metadata_set(base::memory_resource& resource)
-      : entries_(base::allocator<item>{resource}) {}
+      // MSVC 调试迭代器会在空向量构造时分配代理。使用可报告分配失败的计数构造。
+      : entries_(0, base::allocator<item>{resource}) {}
   metadata_set(const metadata_set&) = delete;
   metadata_set& operator=(const metadata_set&) = delete;
   metadata_set(metadata_set&&) noexcept = default;

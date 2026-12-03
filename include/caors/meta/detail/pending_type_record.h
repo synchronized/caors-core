@@ -88,6 +88,11 @@ public:
       return registration_errc::invalid_field;
     return store_property_constraint(property->mutable_metadata(), std::forward<C>(entry), true);
   }
+  /** @brief 返回待发布的本地属性元数据，继承属性由其声明类型持有。 */
+  [[nodiscard]] metadata_set* property_annotations(string_name name) {
+    auto* property = data_.mutable_find_property_ptr(name);
+    return property ? &property->mutable_metadata() : nullptr;
+  }
   void add_property(property_record property) { data_.add_property(std::move(property)); }
 
   [[nodiscard]] error set_method_metadata(string_name name, std::size_t overload_index,

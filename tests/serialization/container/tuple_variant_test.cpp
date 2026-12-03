@@ -227,7 +227,7 @@ TEST_CASE("旧数组格式由当前注册表为 pair 字段显式选择", "[seri
                     .serialization()
                     .commit());
   pair_actor actor{{7, caors::string{"seven"}}};
-  caors::serialization::json_writer missing_writer;
+  caors::serialization::json_field_writer missing_writer;
   CHECK(caors::serialize(context, actor, missing_writer) ==
         caors::serialization::errc::unsupported);
   const auto missing_dom = caors::to_value(context, actor);
@@ -247,7 +247,7 @@ TEST_CASE("旧数组格式由当前注册表为 pair 字段显式选择", "[seri
                     .commit());
   caors::serialization::json_reader next_input{R"({"entry":[9,"nine"]})"};
   REQUIRE_FALSE(caors::deserialize(context, actor, next_input));
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(context, actor, writer).succeeded());
   const auto& json = writer.text();
   CHECK(json == R"({"entry":[9,"nine"]})");

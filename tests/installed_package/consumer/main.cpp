@@ -96,6 +96,8 @@ template <class... Args>
 concept reads_json = requires(Args&... args) { caors::read_json_from(args...); };
 using caors::serialization::context;
 using caors::serialization::json_options;
+static_assert(std::derived_from<caors::serialization::json_writer, caors::serialization::writer>);
+static_assert(std::derived_from<caors::serialization::messagepack_writer, caors::serialization::writer>);
 static_assert(writes_json<caors::serialization::plan, consumer_record>);
 static_assert(reads_json<caors::serialization::plan, consumer_record, std::string_view>);
 static_assert(!writes_json<consumer_record>);
@@ -272,6 +274,12 @@ int main() {
   if (!bytes || !caors::read_messagepack_from(*plan, decoded, bytes->view()) ||
       decoded.id != source.id || decoded.count != source.count) {
     std::cerr << "安装包 MessagePack 往返失败" << std::endl;
+    return 1;
+  }
+
+  auto input = ser::open_messagepack_reader(*plan, bytes->view());
+  if (!input || !(*input)->root().find("count") || !(*input)->root().find("id")) {
+    std::cerr << "安装包格式节点读取失败" << std::endl;
     return 1;
   }
 

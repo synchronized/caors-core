@@ -8,6 +8,7 @@
 #include "caors/meta/type.h"
 #include "caors/serialization/bytes.h"
 #include "caors/serialization/codec.h"
+#include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/detail/operations.h"
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/dom_reader.h"
@@ -17,7 +18,6 @@
 #include "caors/serialization/messagepack.h"
 #include "caors/serialization/plan_io.h"
 #include "caors/serialization/schema_query.h"
-#include "caors/serialization/writer.h"
 
 #include <string_view>
 #include <type_traits>
@@ -41,7 +41,7 @@ template <typename T>
 } // namespace detail
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象写入指定后端。 */
-template <typename T> [[nodiscard]] error serialize(const T& object, writer& writer) {
+template <typename T> [[nodiscard]] error serialize(const T& object, field_writer& writer) {
   serialization::context context{};
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
@@ -54,7 +54,7 @@ template <typename T> [[nodiscard]] error serialize(const T& object, writer& wri
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文写入指定后端。 */
 template <typename T>
 [[nodiscard]] error serialize(const serialization::context& context, const T& object,
-                              writer& writer) {
+                              field_writer& writer) {
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
     return {errc::missing_type};
@@ -64,7 +64,7 @@ template <typename T>
 }
 
 /** @brief 将不可变值写入指定后端。 */
-[[nodiscard]] CAORS_API error write_value_to(writer& writer, const core::value& value);
+[[nodiscard]] CAORS_API error write_value_to(field_writer& writer, const core::value& value);
 
 /** @brief 解析 JSON 文本为不可变值。 */
 [[nodiscard]] CAORS_API value_result parse_json(std::string_view text);
@@ -93,7 +93,7 @@ template <typename T>
 } // namespace detail
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象从指定后端读入。 */
-template <typename T> [[nodiscard]] error deserialize(T& object, reader& reader) {
+template <typename T> [[nodiscard]] error deserialize(T& object, field_reader& reader) {
   serialization::context context{};
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
@@ -105,7 +105,8 @@ template <typename T> [[nodiscard]] error deserialize(T& object, reader& reader)
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文从指定后端读入。 */
 template <typename T>
-[[nodiscard]] error deserialize(const serialization::context& context, T& object, reader& reader) {
+[[nodiscard]] error deserialize(const serialization::context& context, T& object,
+                                field_reader& reader) {
   const meta::type type = detail::find_registered_type<T>(context);
   if (!type.registered()) {
     return {errc::missing_type};

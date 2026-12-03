@@ -576,7 +576,7 @@ inline void require_scalar_actor_metadata() {
           .commit()));
 }
 
-class numeric_field_writer final : public caors::serialization::writer {
+class numeric_field_writer final : public caors::serialization::field_writer {
 public:
   [[nodiscard]] caors::serialization::format_features features() const noexcept override {
     return caors::serialization::format_features::numeric_fields;

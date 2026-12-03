@@ -237,7 +237,7 @@ TEST_CASE("serialization - registers type schema metadata", "[serialization]") {
   CHECK(registration_result_ok(status));
   const caors::meta::type type = caors::meta::find<serializable_actor>();
   CHECK(caors::serialization::contains(type));
-  CHECK(caors::serialization::find_schema(type));
+  CHECK(type.metadata().find<caors::serialization::record>());
   CHECK(caors::serialization::size() >= 1);
 
   const caors::error duplicate =
@@ -263,16 +263,14 @@ TEST_CASE("serialization - typed schema coexists with named metadata", "[seriali
 
   const caors::meta::type type = caors::meta::find<schema_metadata_actor>();
   REQUIRE(type);
-  const auto schema = caors::serialization::find_schema(type);
-  REQUIRE(schema);
-  CHECK(schema.field_count() == 1);
-  REQUIRE(schema.field_at(0) != nullptr);
-  CHECK(schema.field_at(0)->field_name == "value");
-  CHECK(schema.field_at(0)->serialized_name == "v");
-
-  const auto* metadata = type.metadata().find<caors::serialization::type_schema>();
-  REQUIRE(metadata != nullptr);
-  CHECK(schema.get() == metadata);
+  const auto* record = type.metadata().find<caors::serialization::record>();
+  REQUIRE(record);
+  CHECK(record->policy == caors::serialization::record_policy::explicit_only);
+  const auto property = type.find_property("value");
+  REQUIRE(property);
+  const auto* field = property.metadata().find<caors::serialization::field>();
+  REQUIRE(field);
+  CHECK(field->name == "v");
 
   const caors::meta::metadata_value* category = type.metadata().find(caors::string_name{"category"});
   REQUIRE(category != nullptr);

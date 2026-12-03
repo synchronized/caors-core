@@ -59,7 +59,7 @@ R07A–F 保留原设计和验收编号。现有接口、格式 v1 和本机验�
 | SA07 | 稳定逻辑名称唯一字段身份；无 property_id/field_id；重命名迁移数据及持久化路径；格式局部索引非身份。 |
 | SA08–09 | 14 种策略及逻辑表达见下表。 |
 | SA10–11 | 显式策略优先，其次是本注册代专门登记的 Codec，最后推导唯一默认表示。详见[现行策略选择](#现行策略选择)。 |
-| SA12 | 指针、借用视图、智能指针、runtime handle、type_id、Meta Handle、resource、callable 不默认持久化。 |
+| SA12 | `T*`、`std::unique_ptr<T>`、`std::shared_ptr<T>`、借用视图、runtime handle、type_id、Meta Handle、resource、callable 不默认持久化。选中属性后仍须有类型自己的持久化策略，反射解引用不参与默认策略选择。 |
 | SA13–14 | 独立 immutable plan_set 强持 registry_ref；plan 借用 set；无反向所有权，无第二 Registry。 |
 | SA15–16 | plan_set_builder 显式 root、仅收集 root Metadata 的 declared roots，eager reachable；未登记 root 需 typed/type 入口；不在执行期编译。 |
 | SA17 | 递归占位与非拥有节点链接；结构递归合法，纯 representation 循环拒绝。 |

@@ -6,30 +6,21 @@
 
 #include "detail/internal.h"
 
-namespace caors::serialization {
-
-error prepare_type_schema(const meta::type& owner_type, type_schema& schema) {
-  if (!owner_type || !owner_type.registered()) {
-    return {errc::invalid_type};
+namespace caors::serialization::detail {
+error prepare_registered_fields(const meta::type& owner, std::span<const field_schema> fields,
+                                meta::metadata_set& annotations) {
+  if (!owner || !owner.registered())
+    return errc::invalid_type;
+  if (!fields.empty())
+    return compile_registered_fields(owner, fields, annotations);
+  vector<field_schema> local;
+  local.reserve(owner.property_count());
+  for (std::size_t i = 0; i < owner.property_count(); ++i) {
+    const auto property = owner.property_at(i);
+    if (!property)
+      return errc::invalid_field;
+    local.emplace_back(make_field(property.name().view())).required = true;
   }
-
-  schema.has_explicit_fields = !schema.fields.empty();
-  if (!schema.valid()) {
-    return {errc::invalid_field};
-  }
-
-  if (!schema.has_explicit_fields) {
-    schema.fields.reserve(owner_type.property_count());
-    for (std::size_t index = 0; index < owner_type.property_count(); ++index) {
-      const meta::property property = owner_type.property_at(index);
-      if (!property) {
-        return {errc::invalid_field};
-      }
-      schema.fields.emplace_back(make_field(property.name().view()));
-    }
-  }
-
-  return detail::compile_type_schema(owner_type, schema);
+  return compile_registered_fields(owner, local, annotations);
 }
-
-} // namespace caors::serialization
+} // namespace caors::serialization::detail

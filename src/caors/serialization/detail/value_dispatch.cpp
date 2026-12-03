@@ -63,7 +63,8 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   return caors::unexpected{caors::error{errc::unsupported}};
 }
 
-[[nodiscard]] error write_value_or_object_serialized_value(writer& writer, const any_ref& value,
+[[nodiscard]] error write_value_or_object_serialized_value(field_writer& writer,
+                                                           const any_ref& value,
                                                            const serialization::context& context,
                                                            const field_runtime_schema* field) {
   const meta::type type = value.get_type();
@@ -92,7 +93,8 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   return {errc::unsupported};
 }
 
-[[nodiscard]] error read_value_or_object_serialized_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_value_or_object_serialized_value(field_reader& reader,
+                                                          const any_ref& target,
                                                           const serialization::context& context,
                                                           const field_runtime_schema* field) {
   const meta::type type = target.get_type();
@@ -167,23 +169,17 @@ field_runtime_schema compile_field_schema(const meta::type& owner_type,
 
 } // namespace
 
-error compile_type_schema(const meta::type& owner_type, serialization::type_schema& schema) {
-  auto runtime = std::make_shared<type_runtime_schema>();
-  runtime->fields.reserve(schema.fields.size());
-  for (const serialization::field_schema& field : schema.fields) {
-    field_runtime_schema compiled = compile_field_schema(owner_type, field);
-    if (!compiled.valid()) {
-      return {errc::not_found};
-    }
-    runtime->fields.push_back(std::move(compiled));
+error compile_registered_fields(const meta::type& owner, std::span<const field_schema> fields,
+                                meta::metadata_set& annotations) {
+  type_runtime_schema table;
+  table.fields.reserve(fields.size());
+  for (const auto& field : fields) {
+    auto bound = compile_field_schema(owner, field);
+    if (!bound.valid())
+      return errc::not_found;
+    table.fields.push_back(std::move(bound));
   }
-
-  type_schema_access::set_runtime(schema, std::move(runtime));
-  return {};
-}
-
-const type_runtime_schema* runtime_schema(const serialization::type_schema& schema) noexcept {
-  return type_schema_access::runtime(schema);
+  return annotations.emplace<type_runtime_schema>(std::move(table));
 }
 
 any_ref get_field_ref(const field_runtime_schema& field_schema, const void* object) {
@@ -283,12 +279,12 @@ value_result make_serialized_value(const any_ref& value, const serialization::co
   return caors::unexpected{caors::error{errc::unsupported}};
 }
 
-error write_serialized_value(writer& writer, const any_ref& value,
+error write_serialized_value(field_writer& writer, const any_ref& value,
                              const serialization::context& context) {
   return write_serialized_value(writer, value, context, nullptr);
 }
 
-error write_serialized_value(writer& writer, const any_ref& value,
+error write_serialized_value(field_writer& writer, const any_ref& value,
                              const serialization::context& context,
                              const field_runtime_schema* field) {
   if (!value.valid()) {
@@ -352,12 +348,12 @@ error write_serialized_value(writer& writer, const any_ref& value,
   return {errc::unsupported};
 }
 
-error read_serialized_value(reader& reader, const any_ref& target,
+error read_serialized_value(field_reader& reader, const any_ref& target,
                             const serialization::context& context) {
   return read_serialized_value(reader, target, context, nullptr);
 }
 
-error read_serialized_value(reader& reader, const any_ref& target,
+error read_serialized_value(field_reader& reader, const any_ref& target,
                             const serialization::context& context,
                             const field_runtime_schema* field) {
   if (!target.valid() || !target.writable() || target.mutable_data() == nullptr) {
@@ -400,8 +396,8 @@ error read_serialized_value(reader& reader, const any_ref& target,
   return {errc::unsupported};
 }
 
-error write_field(writer& writer, const void* object, const field_runtime_schema& field_schema,
-                  const serialization::context& context) {
+error write_field(field_writer& writer, const void* object,
+                  const field_runtime_schema& field_schema, const serialization::context& context) {
   const meta::property& field = field_schema.property;
   if (!field.valid()) {
     return {errc::invalid_field};
@@ -442,7 +438,7 @@ error write_field(writer& writer, const void* object, const field_runtime_schema
   return writer.end_field();
 }
 
-error read_field(reader& reader, void* object, const field_runtime_schema& field_schema,
+error read_field(field_reader& reader, void* object, const field_runtime_schema& field_schema,
                  const serialization::context& context, bool required) {
   const meta::property& field = field_schema.property;
   if (!field.valid()) {
@@ -501,7 +497,7 @@ namespace caors::serialization {
 
 codec_ops positional_codec() noexcept {
   return {
-      .write_ref = [](const context& ctx, writer& out, const meta::any_ref& host) -> error {
+      .write_ref = [](const context& ctx, field_writer& out, const meta::any_ref& host) -> error {
         switch (host.get_type().kind()) {
         case meta::type_kind::pair:
           return detail::write_pair_value(out, meta::make_pair_view(host), ctx);
@@ -511,7 +507,7 @@ codec_ops positional_codec() noexcept {
           return errc::unsupported;
         }
       },
-      .read = [](const context& ctx, reader& in, const meta::any_ref& host) -> error {
+      .read = [](const context& ctx, field_reader& in, const meta::any_ref& host) -> error {
         switch (host.get_type().kind()) {
         case meta::type_kind::pair:
           return detail::read_pair_value(in, host, ctx);

@@ -117,7 +117,7 @@ error append_value(byte_buffer& output, const core::value& value) {
 
 } // namespace
 
-class messagepack_writer::implementation {
+class messagepack_field_writer::implementation {
 public:
   enum class frame_kind {
     object,
@@ -287,26 +287,33 @@ public:
   bool root_written_ = false;
 };
 
-messagepack_writer::messagepack_writer() : implementation_(std::make_unique<implementation>()) {}
+messagepack_field_writer::messagepack_field_writer()
+    : implementation_(std::make_unique<implementation>()) {}
 
-messagepack_writer::messagepack_writer(memory_resource* scratch_resource)
+messagepack_field_writer::messagepack_field_writer(memory_resource* scratch_resource)
     : implementation_(std::make_unique<implementation>(scratch_resource)) {}
 
-messagepack_writer::messagepack_writer(byte_buffer& output, memory_resource* scratch_resource)
+messagepack_field_writer::messagepack_field_writer(byte_buffer& output,
+                                                   memory_resource* scratch_resource)
     : implementation_(std::make_unique<implementation>(output, scratch_resource)) {}
 
-messagepack_writer::~messagepack_writer() = default;
+messagepack_field_writer::~messagepack_field_writer() = default;
 
-format_features messagepack_writer::features() const noexcept {
+format_features messagepack_field_writer::features() const noexcept {
   return format_features::named_fields | format_features::ordered_fields |
          format_features::self_describing;
 }
 
-error messagepack_writer::begin_object() {
+error messagepack_field_writer::begin_object() {
   return implementation_->begin_container(implementation::frame_kind::object, 0);
 }
 
-error messagepack_writer::begin_field(const field_schema& field) {
+error messagepack_field_writer::begin_field(const field_schema& field) {
+  const auto name = field.serialized_name.empty() ? field.field_name : field.serialized_name;
+  return named_field(name.view());
+}
+
+error messagepack_field_writer::named_field(std::string_view name) {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -314,22 +321,21 @@ error messagepack_writer::begin_field(const field_schema& field) {
   if (current.kind != implementation::frame_kind::object || current.slot_open) {
     return invalid_messagepack();
   }
-  const auto name = field.serialized_name.empty() ? field.field_name : field.serialized_name;
   if (name.empty() || current.count == UINT32_MAX) {
     return invalid_messagepack();
   }
-  if (auto status = append_string(implementation_->pending_, name.view()))
+  if (auto status = append_string(implementation_->pending_, name))
     return status;
   current.slot_open = true;
   current.slot_written = false;
   return {};
 }
 
-error messagepack_writer::begin_array(std::size_t size) {
+error messagepack_field_writer::begin_array(std::size_t size) {
   return implementation_->begin_container(implementation::frame_kind::array, size);
 }
 
-error messagepack_writer::begin_element(std::size_t index) {
+error messagepack_field_writer::begin_element(std::size_t index) {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -343,11 +349,11 @@ error messagepack_writer::begin_element(std::size_t index) {
   return {};
 }
 
-error messagepack_writer::begin_dictionary(std::size_t size) {
+error messagepack_field_writer::begin_dictionary(std::size_t size) {
   return implementation_->begin_container(implementation::frame_kind::dictionary, size);
 }
 
-error messagepack_writer::begin_entry(std::size_t index) {
+error messagepack_field_writer::begin_entry(std::size_t index) {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -361,7 +367,7 @@ error messagepack_writer::begin_entry(std::size_t index) {
   return {};
 }
 
-error messagepack_writer::begin_key() {
+error messagepack_field_writer::begin_key() {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -374,7 +380,7 @@ error messagepack_writer::begin_key() {
   return {};
 }
 
-error messagepack_writer::end_key() {
+error messagepack_field_writer::end_key() {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -387,7 +393,7 @@ error messagepack_writer::end_key() {
   return {};
 }
 
-error messagepack_writer::begin_value() {
+error messagepack_field_writer::begin_value() {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -400,7 +406,7 @@ error messagepack_writer::begin_value() {
   return {};
 }
 
-error messagepack_writer::end_value() {
+error messagepack_field_writer::end_value() {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -413,7 +419,7 @@ error messagepack_writer::end_value() {
   return {};
 }
 
-error messagepack_writer::end_entry() {
+error messagepack_field_writer::end_entry() {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -427,32 +433,40 @@ error messagepack_writer::end_entry() {
   return {};
 }
 
-error messagepack_writer::end_dictionary() {
+error messagepack_field_writer::end_dictionary() {
   return implementation_->end_container(implementation::frame_kind::dictionary);
 }
 
-error messagepack_writer::write_bool(bool value) {
+error messagepack_field_writer::write_bool(bool value) {
   return implementation_->scalar([value](byte_buffer& out) -> error {
     append_byte(out, value ? 0xc3 : 0xc2);
     return {};
   });
 }
 
-error messagepack_writer::write_i64(std::int64_t value) {
+error messagepack_field_writer::write_i64(std::int64_t value) {
   return implementation_->scalar([value](byte_buffer& out) -> error {
     append_signed(out, value);
     return {};
   });
 }
 
-error messagepack_writer::write_u64(std::uint64_t value) {
+error messagepack_field_writer::write_u64(std::uint64_t value) {
   return implementation_->scalar([value](byte_buffer& out) -> error {
     append_unsigned(out, value);
     return {};
   });
 }
 
-error messagepack_writer::write_f64(double value) {
+error messagepack_field_writer::write_f32(float value) {
+  return implementation_->scalar([value](byte_buffer& out) -> error {
+    append_byte(out, 0xca);
+    append_big_endian(out, std::bit_cast<std::uint32_t>(value));
+    return {};
+  });
+}
+
+error messagepack_field_writer::write_f64(double value) {
   return implementation_->scalar([value](byte_buffer& out) -> error {
     append_byte(out, 0xcb);
     append_big_endian(out, std::bit_cast<std::uint64_t>(value));
@@ -460,19 +474,19 @@ error messagepack_writer::write_f64(double value) {
   });
 }
 
-error messagepack_writer::write_string(std::string_view value) {
+error messagepack_field_writer::write_string(std::string_view value) {
   return implementation_->scalar(
       [value](byte_buffer& out) -> error { return append_string(out, value); });
 }
 
-error messagepack_writer::write_null() {
+error messagepack_field_writer::write_null() {
   return implementation_->scalar([](byte_buffer& out) -> error {
     append_byte(out, 0xc0);
     return {};
   });
 }
 
-error messagepack_writer::end_element() {
+error messagepack_field_writer::end_element() {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -486,11 +500,11 @@ error messagepack_writer::end_element() {
   return {};
 }
 
-error messagepack_writer::end_array() {
+error messagepack_field_writer::end_array() {
   return implementation_->end_container(implementation::frame_kind::array);
 }
 
-error messagepack_writer::end_field() {
+error messagepack_field_writer::end_field() {
   if (implementation_->frames_.empty()) {
     return invalid_messagepack();
   }
@@ -504,13 +518,15 @@ error messagepack_writer::end_field() {
   return {};
 }
 
-error messagepack_writer::end_object() {
+error messagepack_field_writer::end_object() {
   return implementation_->end_container(implementation::frame_kind::object);
 }
 
-const byte_buffer& messagepack_writer::bytes() const noexcept { return *implementation_->output_; }
+const byte_buffer& messagepack_field_writer::bytes() const noexcept {
+  return *implementation_->output_;
+}
 
-void messagepack_writer::reset() { implementation_->reset(); }
+void messagepack_field_writer::reset() { implementation_->reset(); }
 
 result<byte_buffer, plan_error> to_messagepack(const plan& compiled, meta::const_any_ref root,
                                                execution_options options) {

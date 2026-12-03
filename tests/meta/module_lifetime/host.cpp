@@ -119,7 +119,7 @@ int main(int argc, char** argv) {
   auto second_type = registry.find_type("caors.test.plugin.second");
   auto second_owned = caors::any::default_construct(second_type);
   auto logical_view = second_owned.ref().capability<caors::serialization::cap::codec>();
-  caors::serialization::logical::value_writer output{};
+  caors::serialization::value_writer output{};
   if (!logical_view || logical_view->write(output.events()))
     return fail("插件逻辑 Codec 写出失败");
   auto logical_value = output.finish();
@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
   if (const auto* category = reflected.metadata().find(category_key);
       !category || !category->as_string() || *category->as_string() != "fixture")
     return fail("宿主未读到插件登记的命名元数据");
-  auto schema = caors::serialization::find_schema(reflected);
+  auto record_metadata = [&] { return reflected.metadata().find<caors::serialization::record>(); };
   if (caors::serialization::size(registry_context) <= host_schema_count)
     return fail("已发布插件的 Schema 未计入宿主注册表");
   auto proxy_facade = reflected.capability<module_proxy_capability>();
@@ -252,9 +252,10 @@ int main(int argc, char** argv) {
       *optional_value.try_borrow_const().try_get<int>() != 10 || !created_owner ||
       !reflected_object || !created_owner.get_type().same_context_type(reflected_object) ||
       !enum_value || enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} ||
-      !schema || schema.field_count() != 1 || !schema.has_explicit_fields() || !proxy_capability ||
-      !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 || !proxy_view ||
-      proxy_view.proxy_value() != 42 || !codec || !reflected.constructible(1) ||
+      !record_metadata() ||
+      record_metadata()->policy != caors::serialization::record_policy::explicit_only ||
+      !proxy_capability || !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 ||
+      !proxy_view || proxy_view.proxy_value() != 42 || !codec || !reflected.constructible(1) ||
       !constructor_owned || constructed_value == nullptr || *constructed_value != 88 ||
       !codec.can_make_value() || !codec_view || !codec_value) {
     return fail("插件反射类型、方法或能力没有发布");
@@ -281,12 +282,12 @@ int main(int argc, char** argv) {
       reflected.create_owned(caors::meta::construction_source::factory) || factory_owned ||
       constructor_owned || codec || codec.can_make_value() || codec.can_read() ||
       codec.can_write() || codec_view || codec_view.make_value({}) || reflected_object ||
-      created_owner || enum_value || schema || schema.raw() != nullptr ||
-      schema.field_at(0) != nullptr || caors::serialization::find_schema(reflected) ||
-      reflected.metadata().find(category_key) || proxy_capability || proxy_facade || typed_proxy ||
-      typed_proxy.proxy_value() != 0 || proxy_view || sequence || set || associative ||
-      *key_iterator || (*map_iterator).first || key_iterator != set.end() || pair || tuple ||
-      variant || variant_value.available() || optional->valid() || optional_value.available()) {
+      created_owner || enum_value || record_metadata() ||
+      caors::serialization::contains(reflected) || reflected.metadata().find(category_key) ||
+      proxy_capability || proxy_facade || typed_proxy || typed_proxy.proxy_value() != 0 ||
+      proxy_view || sequence || set || associative || *key_iterator || (*map_iterator).first ||
+      key_iterator != set.end() || pair || tuple || variant || variant_value.available() ||
+      optional->valid() || optional_value.available()) {
     observation.release.store(true, std::memory_order_release);
     (void)invocation.get();
     return fail("detach 后 registry 句柄失效或已绑定容器 view 保活异常");
@@ -317,7 +318,6 @@ int main(int argc, char** argv) {
   optional_value = {};
   *optional = {};
   enum_value = {};
-  schema = {};
   proxy_capability = {};
   proxy_view = {};
   typed_proxy = {};

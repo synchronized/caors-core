@@ -70,23 +70,13 @@ value_result to_serialization_value(const serialization::context& context, const
     return caors::unexpected{caors::error{errc::invalid_argument}};
   }
 
-  const serialization::schema_view schema_view = serialization::find_schema(type);
-  const serialization::type_schema* schema = schema_view.raw();
-  if (schema == nullptr) {
+  const auto* runtime = type.metadata().find<type_runtime_schema>();
+  if (!runtime) {
     return caors::unexpected{caors::error{errc::missing_type}};
   }
 
-  if (!schema_view.valid()) {
-    return caors::unexpected{caors::error{errc::invalid_type}};
-  }
-  const serialization::detail::type_runtime_schema* runtime =
-      serialization::detail::runtime_schema(*schema);
-  if (runtime == nullptr || runtime->fields.size() != schema->fields.size()) {
-    return caors::unexpected{caors::error{errc::invalid_type}};
-  }
-
   vector<core::record_field> members;
-  members.reserve(schema->fields.size());
+  members.reserve(runtime->fields.size());
 
   for (const serialization::detail::field_runtime_schema& runtime_field : runtime->fields) {
     const serialization::field_schema& field = runtime_field.schema;

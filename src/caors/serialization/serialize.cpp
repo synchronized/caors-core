@@ -12,7 +12,7 @@
 namespace caors::serialization::detail {
 
 error serialize(const serialization::context& context, const meta::type& type, const void* object,
-                writer& writer) {
+                field_writer& writer) {
   if (!type.valid()) {
     return {errc::invalid_type};
   }
@@ -21,19 +21,9 @@ error serialize(const serialization::context& context, const meta::type& type, c
     return {errc::invalid_argument};
   }
 
-  const serialization::schema_view schema_view = serialization::find_schema(type);
-  const serialization::type_schema* schema = schema_view.raw();
-  if (schema == nullptr) {
+  const auto* runtime = type.metadata().find<type_runtime_schema>();
+  if (!runtime) {
     return {errc::missing_type};
-  }
-
-  if (!schema_view.valid()) {
-    return {errc::invalid_type};
-  }
-  const serialization::detail::type_runtime_schema* runtime =
-      serialization::detail::runtime_schema(*schema);
-  if (runtime == nullptr || runtime->fields.size() != schema->fields.size()) {
-    return {errc::invalid_type};
   }
 
   error status = writer.begin_object();

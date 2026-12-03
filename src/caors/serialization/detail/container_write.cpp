@@ -7,7 +7,7 @@
 namespace caors::serialization::detail {
 
 [[nodiscard]] error
-write_sequence_value(writer& writer,
+write_sequence_value(field_writer& writer,
                      const meta::cap::sequence_view<meta::cap::access::read_only>& view,
                      const serialization::context& context) {
   const auto size = view.size();
@@ -48,7 +48,7 @@ write_sequence_value(writer& writer,
   return writer.end_array();
 }
 
-[[nodiscard]] error write_set_value(writer& output,
+[[nodiscard]] error write_set_value(field_writer& output,
                                     const meta::cap::set_view<meta::cap::access::read_only>& view,
                                     const serialization::context& context) {
   const auto size = view.size();
@@ -75,7 +75,7 @@ write_sequence_value(writer& writer,
 }
 
 [[nodiscard]] error
-write_associative_value(writer& output,
+write_associative_value(field_writer& output,
                         const meta::cap::associative_view<meta::cap::access::read_only>& view,
                         const serialization::context& context) {
   const auto size = view.size();
@@ -116,7 +116,7 @@ write_associative_value(writer& output,
   return output.end_dictionary();
 }
 
-[[nodiscard]] error write_pair_value(writer& writer, const meta::pair_view& view,
+[[nodiscard]] error write_pair_value(field_writer& writer, const meta::pair_view& view,
                                      const serialization::context& context) {
   if (!view.valid()) {
     return {errc::unsupported};
@@ -175,7 +175,7 @@ write_associative_value(writer& output,
   return writer.end_array();
 }
 
-[[nodiscard]] error write_tuple_value(writer& writer, const meta::tuple_view& view,
+[[nodiscard]] error write_tuple_value(field_writer& writer, const meta::tuple_view& view,
                                       const serialization::context& context) {
   if (!view.valid()) {
     return {errc::unsupported};
@@ -218,7 +218,7 @@ write_associative_value(writer& output,
 }
 
 [[nodiscard]] error
-write_variant_value(writer& writer,
+write_variant_value(field_writer& writer,
                     const meta::cap::variant_view<meta::cap::access::read_only>& view,
                     const serialization::context& context) {
   const std::optional<std::size_t> active = view.index();

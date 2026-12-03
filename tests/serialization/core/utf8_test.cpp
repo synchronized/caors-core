@@ -37,11 +37,11 @@ TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[
     CHECK(parse_messagepack(fixstr(bytes)).failed());
     CHECK(encode_messagepack(caors::core::value(bytes)).failed());
 
-    json_writer json;
+    json_field_writer json;
     CHECK(json.write_string(bytes).failed());
     REQUIRE(json.write_string("ok").succeeded());
     CHECK(json.text() == R"("ok")");
-    messagepack_writer packed;
+    messagepack_field_writer packed;
     CHECK(packed.write_string(bytes).failed());
     REQUIRE(packed.write_string("ok").succeeded());
     CHECK(packed.bytes() == fixstr("ok"));
@@ -54,7 +54,7 @@ TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary sc
   using namespace std::string_view_literals;
   const auto bytes = "\0\x7F\xC2\x80\xDF\xBF\xE0\xA0\x80\xED\x9F\xBF"
                      "\xEE\x80\x80\xEF\xBF\xBF\xF0\x90\x80\x80\xF4\x8F\xBF\xBF"sv;
-  json_writer json;
+  json_field_writer json;
   REQUIRE(json.write_string(bytes).succeeded());
   const auto dom = parse_json(json.text());
   REQUIRE(dom.succeeded());
@@ -83,10 +83,11 @@ TEST_CASE("serialization - rejected text leaves the writer field available", "[s
   invalid_map.append(fixstr("\x80").view());
   invalid_map.push_back(std::byte{0xC0});
   CHECK(parse_messagepack(invalid_map).failed());
-  json_writer json;
-  messagepack_writer packed;
+  json_field_writer json;
+  messagepack_field_writer packed;
   field_schema field{};
-  for (writer* output : {static_cast<writer*>(&json), static_cast<writer*>(&packed)}) {
+  for (field_writer* output :
+       {static_cast<field_writer*>(&json), static_cast<field_writer*>(&packed)}) {
     REQUIRE(output->begin_object().succeeded());
     field.field_name = caors::string_name{"first"};
     REQUIRE(output->begin_field(field).succeeded());

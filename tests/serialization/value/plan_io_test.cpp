@@ -65,6 +65,33 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
   CHECK(*json == R"({"delays":[1,3],"spawn":{"limit":null,"seed":18446744073709551615}})");
   auto saved = plan.capture(host).value();
 
+  SECTION("两种格式的节点支持独立遍历并拥有解析结果") {
+    auto json_document = [&] {
+      const auto text = ser::to_json(plan, game).value();
+      return ser::open_json_reader(plan, text, {}).value();
+    }();
+    auto packed_document = [&] {
+      const auto bytes = ser::to_messagepack(plan, game).value();
+      return ser::open_messagepack_reader(plan, bytes.view(), {}).value();
+    }();
+    for (const auto* document : {json_document.get(), packed_document.get()}) {
+      const auto root = document->root();
+      const auto spawn = root.find("spawn");
+      REQUIRE(spawn);
+      const auto delays = root.find("delays");
+      REQUIRE(delays);
+      REQUIRE(delays->at(1));
+      CHECK(*delays->at(1)->get_if<std::int64_t>() == 3);
+      CHECK_FALSE(root.find("missing"));
+      REQUIRE(spawn->find("limit"));
+      CHECK(spawn->find("limit")->kind() == core::value_kind::null);
+      CHECK(root.find("spawn")->record_type() == spawn->record_type());
+      encounter restored;
+      REQUIRE(plan.restore_into(meta::make_any_ref(plan.root_type(), restored), root));
+      CHECK(restored.spawn.seed == game.spawn.seed);
+      CHECK(restored.delays == game.delays);
+    }
+  }
   SECTION("原生宿主必须匹配冻结计划的根") {
     wave other;
     const auto written = ser::to_json(plan, other);
@@ -222,3 +249,28 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
   }
 }
 } // namespace
+
+TEST_CASE("普通格式写出器保留浮点宽度并在 reset 后开始新根", "[serialization][plan-io]") {
+  namespace ser = caors::serialization;
+  ser::messagepack_writer bytes;
+  REQUIRE_FALSE(bytes.write_f32(1.5f));
+  REQUIRE(bytes.bytes().view().size() == 5);
+  CHECK(bytes.bytes().view()[0] == std::byte{0xca});
+  bytes.reset();
+  REQUIRE_FALSE(bytes.write_f64(1.5));
+  REQUIRE(bytes.bytes().view().size() == 9);
+  CHECK(bytes.bytes().view()[0] == std::byte{0xcb});
+
+  ser::json_writer text;
+  REQUIRE_FALSE(text.begin_record({}, 3));
+  REQUIRE_FALSE(text.field("z"));
+  REQUIRE_FALSE(text.write_bool(true));
+  REQUIRE_FALSE(text.field("a"));
+  REQUIRE_FALSE(text.write_null());
+  REQUIRE(text.field("z") == ser::errc::duplicate_name);
+  CHECK(text.field("b") == ser::errc::duplicate_name);
+  text.reset();
+  REQUIRE_FALSE(text.begin_record({}, 0));
+  REQUIRE_FALSE(text.end_record());
+  CHECK(text.text() == "{}");
+}

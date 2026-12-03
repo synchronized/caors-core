@@ -15,16 +15,16 @@
 
 namespace caors::serialization::detail {
 
-[[nodiscard]] error read_size_value(reader& reader, std::size_t& value);
+[[nodiscard]] error read_size_value(field_reader& reader, std::size_t& value);
 [[nodiscard]] bool type_uses_inline_indirect_value(const any_ref& value) noexcept;
 [[nodiscard]] value_result make_enum_value(const any_ref& value);
-[[nodiscard]] error write_enum_value(writer& writer, const any_ref& value);
-[[nodiscard]] error read_enum_value(reader& reader, const any_ref& target);
+[[nodiscard]] error write_enum_value(field_writer& writer, const any_ref& value);
+[[nodiscard]] error read_enum_value(field_reader& reader, const any_ref& target);
 [[nodiscard]] value_result make_inline_value(const any_ref& host,
                                              const serialization::context& context);
-[[nodiscard]] error write_inline_value(writer& writer, const any_ref& host,
+[[nodiscard]] error write_inline_value(field_writer& writer, const any_ref& host,
                                        const serialization::context& context);
-[[nodiscard]] error read_inline_value(reader& reader, const any_ref& host,
+[[nodiscard]] error read_inline_value(field_reader& reader, const any_ref& host,
                                       const serialization::context& context);
 
 // 可寻址元素直接借用，代理值由调用方的临时 Any 保活到本次元素编码结束。
@@ -43,7 +43,7 @@ sequence_element_for_read(const meta::cap::sequence_view<meta::cap::access::read
 }
 
 [[nodiscard]] error
-write_sequence_value(writer& writer,
+write_sequence_value(field_writer& writer,
                      const meta::cap::sequence_view<meta::cap::access::read_only>& view,
                      const serialization::context& context);
 // visit 的借用仅在回调期间有效。校验声明的长度，并保留首个编码错误。
@@ -65,33 +65,33 @@ error visit_keyed_entries(const View& view, std::size_t count, Encode&& encode) 
     return status;
   return complete && index == count ? error{} : error{errc::invalid_field};
 }
-[[nodiscard]] error write_set_value(writer& writer,
+[[nodiscard]] error write_set_value(field_writer& writer,
                                     const meta::cap::set_view<meta::cap::access::read_only>& view,
                                     const serialization::context& context);
 [[nodiscard]] error
-write_associative_value(writer& writer,
+write_associative_value(field_writer& writer,
                         const meta::cap::associative_view<meta::cap::access::read_only>& view,
                         const serialization::context& context);
-[[nodiscard]] error write_pair_value(writer& writer, const meta::pair_view& view,
+[[nodiscard]] error write_pair_value(field_writer& writer, const meta::pair_view& view,
                                      const serialization::context& context);
-[[nodiscard]] error write_tuple_value(writer& writer, const meta::tuple_view& view,
+[[nodiscard]] error write_tuple_value(field_writer& writer, const meta::tuple_view& view,
                                       const serialization::context& context);
 [[nodiscard]] error
-write_variant_value(writer& writer,
+write_variant_value(field_writer& writer,
                     const meta::cap::variant_view<meta::cap::access::read_only>& view,
                     const serialization::context& context);
 
-[[nodiscard]] error read_sequence_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_sequence_value(field_reader& reader, const any_ref& target,
                                         const serialization::context& context);
-[[nodiscard]] error read_set_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_set_value(field_reader& reader, const any_ref& target,
                                    const serialization::context& context);
-[[nodiscard]] error read_associative_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_associative_value(field_reader& reader, const any_ref& target,
                                            const serialization::context& context);
-[[nodiscard]] error read_pair_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_pair_value(field_reader& reader, const any_ref& target,
                                     const serialization::context& context);
-[[nodiscard]] error read_tuple_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_tuple_value(field_reader& reader, const any_ref& target,
                                      const serialization::context& context);
-[[nodiscard]] error read_variant_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_variant_value(field_reader& reader, const any_ref& target,
                                        const serialization::context& context);
 
 [[nodiscard]] value_result

@@ -231,7 +231,7 @@ TEST_CASE("serialization - roundtrips unique pointer vectors", "[serialization]"
   actor.values.push_back(std::unique_ptr<int>{});
   actor.values.push_back(std::make_unique<int>(9));
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(actor, writer).succeeded());
   const auto& text = writer.text();
   CHECK(text == R"({"values":[7,null,9]})");

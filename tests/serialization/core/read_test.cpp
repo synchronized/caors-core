@@ -275,7 +275,7 @@ TEST_CASE("serialization - roundtrips char and enum fields", "[serialization]") 
   actor.color = scalar_color::blue;
   actor.state = scalar_state::enabled;
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(actor, writer).succeeded());
   const auto& text = writer.text();
   CHECK(text == R"({"code":"A","color":2,"state":2})");

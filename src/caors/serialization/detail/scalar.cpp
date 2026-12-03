@@ -21,14 +21,14 @@ namespace {
   return true;
 }
 
-[[nodiscard]] bool write_scalar_string(writer& writer, const meta::cap::scalar_ops& ops,
+[[nodiscard]] bool write_scalar_string(field_writer& writer, const meta::cap::scalar_ops& ops,
                                        const any_ref& data) {
   std::string_view value;
   return ops.to_string != nullptr && ops.to_string(data.data(), value) &&
          writer.write_string(value).succeeded();
 }
 
-[[nodiscard]] bool read_scalar_string(reader& reader, const meta::cap::scalar_ops& ops,
+[[nodiscard]] bool read_scalar_string(field_reader& reader, const meta::cap::scalar_ops& ops,
                                       const any_ref& target,
                                       const serialization::context& context) {
   core::string value;
@@ -50,7 +50,8 @@ namespace {
 
 } // namespace
 
-bool try_write_scalar_value(writer& writer, const any_ref& data, const meta::cap::scalar_ops& ops) {
+bool try_write_scalar_value(field_writer& writer, const any_ref& data,
+                            const meta::cap::scalar_ops& ops) {
   switch (ops.kind) {
   case meta::cap::scalar_kind::boolean: {
     bool value = false;
@@ -126,7 +127,7 @@ value_result make_scalar_value(const any_ref& data, const meta::cap::scalar_ops&
   return caors::unexpected{caors::error{errc::unsupported}};
 }
 
-error read_scalar_value(reader& reader, const any_ref& target,
+error read_scalar_value(field_reader& reader, const any_ref& target,
                         const serialization::context& context, const meta::cap::scalar_ops& ops) {
   bool written = false;
   switch (ops.kind) {

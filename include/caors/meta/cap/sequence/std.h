@@ -151,6 +151,7 @@ struct sequence_traits<std::span<T, std::dynamic_extent>>
     : detail::indexed_reorder<std::span<T, std::dynamic_extent>> {
   using value_type = std::span<T, std::dynamic_extent>;
   static constexpr bool enabled = true;
+  static constexpr bool complete_coverage = true;
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept { return "std.span"; }
@@ -177,6 +178,7 @@ template <typename T, std::size_t Extent>
 struct sequence_traits<std::span<T, Extent>> : detail::indexed_reorder<std::span<T, Extent>> {
   using value_type = std::span<T, Extent>;
   static constexpr bool enabled = true;
+  static constexpr bool complete_coverage = true;
   static constexpr std::size_t fixed_size = Extent;
   using element_type = std::remove_cv_t<T>;
 

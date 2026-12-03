@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/serialization/plan_set.h"
+#include "detail/plan_set_data.h"
 
-namespace caors::serialization {
-namespace {
-error write_node(logical::writer& out, const core::value& v) {
+namespace caors::serialization::detail {
+error write_logical_value(writer& out, const core::value& v) {
   if (auto* r = v.as_record()) {
     if (auto e = out.begin_record(r->type, r->fields.size()))
       return e;
     for (const auto& f : r->fields) {
       if (auto e = out.field(f.name))
         return e;
-      if (auto e = write_node(out, f.content))
+      if (auto e = write_logical_value(out, f.content))
         return e;
     }
     return out.end_record();
@@ -24,7 +23,7 @@ error write_node(logical::writer& out, const core::value& v) {
       if (item.identity)
         if (auto e = out.element_identity(item.identity))
           return e;
-      if (auto e = write_node(out, item.content))
+      if (auto e = write_logical_value(out, item.content))
         return e;
     }
     return out.end_sequence();
@@ -35,7 +34,7 @@ error write_node(logical::writer& out, const core::value& v) {
     for (const auto& item : m->entries) {
       if (auto e = out.key(item.key))
         return e;
-      if (auto e = write_node(out, item.content))
+      if (auto e = write_logical_value(out, item.content))
         return e;
     }
     return out.end_map();
@@ -43,7 +42,7 @@ error write_node(logical::writer& out, const core::value& v) {
   if (auto* t = v.as_tagged()) {
     if (auto e = out.begin_tagged(t->tag))
       return e;
-    if (auto e = write_node(out, t->content))
+    if (auto e = write_logical_value(out, t->content))
       return e;
     return out.end_tagged();
   }
@@ -65,14 +64,31 @@ error write_node(logical::writer& out, const core::value& v) {
     return out.write_binary(b->view());
   return out.write_null();
 }
-} // namespace
-result<void, plan_error> plan::write(logical::writer& output, meta::const_any_ref root,
-                                     execution_options options) const {
-  auto v = capture(meta::detail::any_ref_access::read_only(root), options);
-  if (!v)
-    return unexpected{std::move(v).error()};
-  if (auto cause = write_node(output, *v))
-    return unexpected{plan_error{cause}};
-  return {};
+} // namespace caors::serialization::detail
+
+namespace caors::serialization {
+result<core::value> reader_node::materialize() const {
+  if (value_)
+    return *value_;
+  if (index_->kind == core::value_kind::record) {
+    base::vector<core::record_field> fields;
+    fields.reserve(index_->children.size());
+    for (const auto& child : index_->children) {
+      auto content = child.node.materialize();
+      if (!content)
+        return unexpected{content.error()};
+      fields.push_back({base::string{child.name}, std::move(*content)});
+    }
+    return core::value::record(index_->type, fields);
+  }
+  base::vector<core::sequence_element> elements;
+  elements.reserve(index_->children.size());
+  for (const auto& child : index_->children) {
+    auto content = child.node.materialize();
+    if (!content)
+      return unexpected{content.error()};
+    elements.push_back({{}, std::move(*content)});
+  }
+  return core::value::sequence(core::sequence_mode::positional, elements);
 }
 } // namespace caors::serialization

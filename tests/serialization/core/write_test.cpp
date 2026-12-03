@@ -290,7 +290,7 @@ TEST_CASE("serialization - JSON escapes every ASCII control byte", "[serializati
   }
 
   caors::string encoded;
-  caors::serialization::json_writer writer{encoded};
+  caors::serialization::json_field_writer writer{encoded};
   REQUIRE(writer.write_string(control).succeeded());
   CHECK(encoded.find("\\u0000") != caors::string::npos);
   CHECK(encoded.find("\\u001f") != caors::string::npos);

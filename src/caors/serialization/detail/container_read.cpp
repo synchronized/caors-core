@@ -14,7 +14,7 @@
 
 namespace caors::serialization::detail {
 
-[[nodiscard]] error read_sequence_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_sequence_value(field_reader& reader, const any_ref& target,
                                         const serialization::context& context) {
   const meta::detail::layer_call_guard guard{target.get_type()};
   if (!guard || target.get_type().capability<meta::cap::sequence_identity>())
@@ -178,7 +178,7 @@ error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_o
 }
 } // namespace
 
-[[nodiscard]] error read_set_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_set_value(field_reader& reader, const any_ref& target,
                                    const serialization::context& context) {
   const meta::detail::layer_call_guard guard{target.get_type()};
   if (!guard)
@@ -215,7 +215,7 @@ error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_o
   return install_keyed<meta::cap::set>(target, bulk, decoded, context, scratch);
 }
 
-[[nodiscard]] error read_associative_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_associative_value(field_reader& reader, const any_ref& target,
                                            const serialization::context& context) {
   const meta::detail::layer_call_guard guard{target.get_type()};
   if (!guard)
@@ -267,7 +267,7 @@ error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_o
   return install_keyed<meta::cap::associative>(target, bulk, decoded, context, scratch);
 }
 
-[[nodiscard]] error read_pair_into_view(reader& reader, const meta::pair_view& view,
+[[nodiscard]] error read_pair_into_view(field_reader& reader, const meta::pair_view& view,
                                         const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
     return {errc::invalid_field};
@@ -331,7 +331,7 @@ error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_o
   return reader.end_array();
 }
 
-[[nodiscard]] error read_pair_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_pair_value(field_reader& reader, const any_ref& target,
                                     const serialization::context& context) {
   if (target.assignable()) {
     any decoded = default_construct_for(target, context);
@@ -352,7 +352,7 @@ error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_o
   return read_pair_into_view(reader, meta::make_pair_view(target), context);
 }
 
-[[nodiscard]] error read_tuple_into_view(reader& reader, const meta::tuple_view& view,
+[[nodiscard]] error read_tuple_into_view(field_reader& reader, const meta::tuple_view& view,
                                          const serialization::context& context) {
   if (!view.valid() || !view.writable()) {
     return {errc::invalid_field};
@@ -398,7 +398,7 @@ error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_o
   return reader.end_array();
 }
 
-[[nodiscard]] error read_tuple_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_tuple_value(field_reader& reader, const any_ref& target,
                                      const serialization::context& context) {
   if (target.assignable()) {
     any decoded = default_construct_for(target, context);
@@ -419,7 +419,7 @@ error install_keyed(const any_ref& target, const meta::cap::detail::keyed_bulk_o
   return read_tuple_into_view(reader, meta::make_tuple_view(target), context);
 }
 
-[[nodiscard]] error read_variant_value(reader& reader, const any_ref& target,
+[[nodiscard]] error read_variant_value(field_reader& reader, const any_ref& target,
                                        const serialization::context& context) {
   const auto host_type = target.get_type();
   const meta::detail::layer_call_guard guard{host_type};

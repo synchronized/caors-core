@@ -4,15 +4,15 @@
 #ifndef CAORS_SERIALIZATION_JSON_READER_H_
 #define CAORS_SERIALIZATION_JSON_READER_H_
 
+#include "caors/serialization/detail/field_reader.h"
 #include "caors/serialization/json_options.h"
-#include "caors/serialization/reader.h"
 
 #include <string_view>
 
 namespace caors::serialization {
 
 /** @brief 从 JSON 文本范围直接读取对象字段的 reader 后端。 */
-class CAORS_API json_reader final : public reader {
+class CAORS_API json_reader final : public field_reader {
 public:
   explicit json_reader(std::string_view text, json_options options = {},
                        memory::memory_resource* scratch_resource = nullptr);

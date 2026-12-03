@@ -13,7 +13,7 @@
 #include "caors/serialization/codec_ops.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/external_ref.h"
-#include "caors/serialization/type_schema.h"
+#include "caors/serialization/field_schema.h"
 
 #include <cstddef>
 #include <cstdint>

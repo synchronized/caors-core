@@ -3,6 +3,7 @@
 
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/types.h"
 #include "detail/plan_set_data.h"
 
 #include <algorithm>
@@ -16,8 +17,8 @@ using status = result<void, plan_error>;
 
 unexpected<plan_error> failure(error cause) { return unexpected{plan_error{cause}}; }
 
-unexpected<plan_error> at_field(plan_error reason, const base::string& name) {
-  reason.path.insert(reason.path.begin(), name);
+unexpected<plan_error> at_field(plan_error reason, std::string_view name) {
+  reason.path.emplace(reason.path.begin(), name);
   return unexpected{std::move(reason)};
 }
 
@@ -30,7 +31,7 @@ bool scalar_writable(const plan_node& node) {
   const auto* ops = node.scalar_binding ? &node.scalar_binding->ops : nullptr;
   if (!ops && node.native.id() == runtime_type_of<base::guid>())
     return true;
-  if (!ops || ops->string_borrows_input)
+  if (!ops)
     return false;
   using enum meta::cap::scalar_kind;
   switch (ops->kind) {
@@ -145,6 +146,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     return qualify(plans, *node.mapped_node, seen, depth + 1, child_op);
   }
   if (node.sequence) {
+    if (construct && !node.sequence->data.owns_elements)
+      return failure(errc::unsupported);
     if (operation != plan_operation::capture) {
       const auto& ops = node.sequence->ops;
       const auto* storage = node.sequence_bulk;
@@ -154,7 +157,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       } else if (!(storage && storage->replace) && !(ops.insert && ops.erase)) {
         const auto* element = plans.nodes[node.element_node].storage;
         const bool assignable = element && (element->ops.assign || element->ops.move_assign);
-        if (node.sequence->data.fixed_extent == meta::cap::dynamic_sequence_size ||
+        if ((node.sequence->data.owns_elements &&
+             node.sequence->data.fixed_extent == meta::cap::dynamic_sequence_size) ||
             !(ops.write_proxy || (ops.mutable_element && assignable)))
           return failure(errc::unsupported);
       }
@@ -188,7 +192,7 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   return {};
 }
 
-template <typename T> error exact(const core::value& input, void* dest) {
+template <typename T> error exact(reader_node input, void* dest) {
   const auto* v = input.get_if<T>();
   if (!v)
     return errc::invalid_type;
@@ -199,8 +203,8 @@ template <typename T> error exact(const core::value& input, void* dest) {
 
 // 非空目标使用同一个名称表完成写入；预检只读取输入。
 error assign_enumeration(const meta::cap::capability_binding<meta::cap::enumeration>& b,
-                         const core::value& input, void* dest, const execution_options& options) {
-  const auto* text = input.as_string();
+                         reader_node input, void* dest, const execution_options& options) {
+  const auto text = input.string();
   if (!text)
     return errc::invalid_type;
   if (text->size() > options.max_string_bytes)
@@ -214,7 +218,7 @@ error assign_enumeration(const meta::cap::capability_binding<meta::cap::enumerat
 }
 
 // dest 为空时只验证，数值范围与写入使用同一份原生操作表。
-error scalar_value(const plan_node& node, const core::value& input, void* dest,
+error scalar_value(const plan_node& node, reader_node input, void* dest,
                    const execution_options& options) {
   const auto id = node.native.id();
   if (!node.scalar_binding)
@@ -264,7 +268,7 @@ error scalar_value(const plan_node& node, const core::value& input, void* dest,
   }
   case character:
   case string: {
-    const auto* text = input.as_string();
+    const auto text = input.string();
     if (!text)
       return errc::invalid_type;
     if (text->size() > options.max_string_bytes)
@@ -276,7 +280,13 @@ error scalar_value(const plan_node& node, const core::value& input, void* dest,
       if (!name)
         return errc::not_found;
     }
-    if (dest && !ops.from_string(dest, *text)) {
+    if (ops.string_borrows_input && !options.string_view_storage)
+      return errc::unsupported;
+    if (!dest)
+      return {};
+    const auto view =
+        ops.string_borrows_input ? options.string_view_storage->store(base::string{*text}) : *text;
+    if (!ops.from_string(dest, view)) {
       return errc::invalid_argument;
     }
     return {};
@@ -287,10 +297,10 @@ error scalar_value(const plan_node& node, const core::value& input, void* dest,
 }
 
 result<std::size_t, plan_error> tagged_index(const plan_node& node,
-                                             const core::tagged_value* tagged) {
+                                             std::optional<core::value_tag> tagged) {
   if (!tagged)
     return failure(errc::invalid_type);
-  const auto* tag = std::get_if<core::scoped_tag>(&tagged->tag);
+  const auto* tag = std::get_if<core::scoped_tag>(&*tagged);
   if (!tag || tag->domain != node.guid)
     return failure(errc::invalid_type);
   const auto at = std::ranges::find(node.alternatives, tag->id, &detail::plan_alternative::id);
@@ -300,10 +310,10 @@ result<std::size_t, plan_error> tagged_index(const plan_node& node,
 }
 
 const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
-                                                    const core::tagged_value* tagged) {
+                                                    std::optional<core::value_tag> tagged) {
   if (!tagged)
     return nullptr;
-  const auto* tag = std::get_if<core::global_tag>(&tagged->tag);
+  const auto* tag = std::get_if<core::global_tag>(&*tagged);
   if (!tag)
     return nullptr;
   const auto found =
@@ -311,7 +321,7 @@ const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
   return found == node.candidates.end() ? nullptr : &*found;
 }
 
-status preflight(const plan_set_data& plans, std::size_t index, const core::value& input,
+status preflight(const plan_set_data& plans, std::size_t index, reader_node input,
                  const execution_options& options, std::size_t depth, std::size_t& remaining,
                  bool construct) {
   if (depth > options.max_depth)
@@ -322,12 +332,14 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (node.codec) {
     if (!node.codec.nullable() && input.kind() == core::value_kind::null)
       return failure(errc::invalid_type);
-    if (node.codec.schema()) {
-      auto checked = node.codec.schema()->validate(input, detail::format_limits(options));
-      if (!checked)
-        return failure(checked.error().cause);
-    }
-    return detail::check_codec_input(input, options, depth, remaining);
+    auto checked = detail::check_codec_input(input, options, depth, remaining);
+    if (!checked || !node.codec.schema())
+      return checked;
+    auto value = input.materialize();
+    if (!value)
+      return failure(value.error());
+    auto valid = node.codec.schema()->validate(*value, detail::format_limits(options));
+    return valid ? status{} : status{failure(valid.error().cause)};
   }
   if (node.representation)
     return preflight(plans, node.element_node, input, options, depth, remaining, true);
@@ -337,11 +349,11 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
   if (node.owner) {
     if (input.kind() == core::value_kind::null)
       return {};
-    auto tagged = input.as_tagged();
+    auto tagged = input.tag();
     auto* candidate = owned_candidate(node, tagged);
     if (!candidate)
       return failure(errc::invalid_type);
-    return preflight(plans, candidate->child, tagged->content, options, depth + 1, remaining,
+    return preflight(plans, candidate->child, *input.content(), options, depth + 1, remaining,
                      false);
   }
   if (node.reference) {
@@ -350,13 +362,13 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
     return {};
   }
   if (node.variant) {
-    const auto* tagged = input.as_tagged();
+    const auto tagged = input.tag();
     auto selected = tagged_index(node, tagged);
     if (!selected)
       return unexpected{std::move(selected).error()};
     const auto& alt = node.alternatives[*selected];
     auto checked =
-        preflight(plans, alt.child, tagged->content, options, depth + 1, remaining, true);
+        preflight(plans, alt.child, *input.content(), options, depth + 1, remaining, true);
     if (!checked)
       return detail::at_index(std::move(checked).error(), alt.id);
     return {};
@@ -374,23 +386,23 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
     return {};
   }
   if (node.keyed) {
-    const auto* map = input.as_map();
-    if (!map)
+    if (input.kind() != core::value_kind::map)
       return failure(errc::invalid_type);
-    if (map->entries.size() > options.max_container_items || map->entries.size() > remaining / 2)
+    if (*input.size() > options.max_container_items || *input.size() > remaining / 2)
       return failure(std::make_error_code(std::errc::value_too_large));
-    for (std::size_t i = 0; i < map->entries.size(); ++i) {
-      const auto& entry = map->entries[i];
-      auto key = preflight(plans, node.key_node, entry.key, options, depth + 1, remaining, true);
+    for (std::size_t i = 0; i < *input.size(); ++i) {
+      const auto content = *input.at(i);
+      auto key =
+          preflight(plans, node.key_node, *input.key_at(i), options, depth + 1, remaining, true);
       if (!key)
         return detail::at_entry(std::move(key).error(), i, true);
       if (node.mapped_node) {
         auto checked =
-            preflight(plans, *node.mapped_node, entry.content, options, depth + 1, remaining, true);
+            preflight(plans, *node.mapped_node, content, options, depth + 1, remaining, true);
         if (!checked)
           return detail::at_entry(std::move(checked).error(), i, false);
       } else {
-        if (entry.content.kind() != core::value_kind::null)
+        if (content.kind() != core::value_kind::null)
           return detail::at_entry(plan_error{errc::invalid_type}, i, false);
         --remaining;
       }
@@ -398,58 +410,57 @@ status preflight(const plan_set_data& plans, std::size_t index, const core::valu
     return {};
   }
   if (node.sequence) {
-    const auto* seq = input.as_sequence();
+    if (!node.sequence->data.owns_elements && !options.allow_caller_buffer_write)
+      return failure(errc::unsupported);
     const auto mode =
         node.sequence_identity ? core::sequence_mode::identified : core::sequence_mode::positional;
-    if (!seq || seq->mode != mode)
+    if (input.sequence_mode() != mode)
       return failure(errc::invalid_type);
-    const auto count = seq->elements.size();
+    const auto count = *input.size();
     if (node.sequence->data.fixed_extent != meta::cap::dynamic_sequence_size &&
         count != node.sequence->data.fixed_extent)
       return failure(errc::invalid_argument);
     if (count > options.max_container_items || count > remaining)
       return failure(std::make_error_code(std::errc::value_too_large));
     for (std::size_t i = 0; i < count; ++i) {
-      auto checked = preflight(plans, node.element_node, seq->elements[i].content, options,
-                               depth + 1, remaining, true);
+      auto checked =
+          preflight(plans, node.element_node, *input.at(i), options, depth + 1, remaining, true);
       if (!checked)
         return detail::at_index(std::move(checked).error(), i);
     }
     return {};
   }
-  const auto* record = input.as_record();
-  if (!record || record->type != node.guid)
+  if (input.record_type() != node.guid)
     return failure(errc::invalid_type);
-  if (record->fields.size() > options.max_container_items)
+  if (*input.size() > options.max_container_items)
     return failure(std::make_error_code(std::errc::value_too_large));
   // 计划字段和不可变记录都按逻辑名称排序。合并扫描无需临时表，也不会触发原生访问器。
-  auto incoming = record->fields.begin();
-  const auto end = record->fields.end();
+  std::size_t incoming = 0;
+  const auto end = *input.size();
   for (const auto& field : node.fields) {
-    while (incoming != end && incoming->name < field.name) {
+    while (incoming != end && *input.field_name(incoming) < field.name) {
       if (!options.ignore_unknown_fields)
-        return at_field(plan_error{errc::invalid_field}, incoming->name);
+        return at_field(plan_error{errc::invalid_field}, *input.field_name(incoming));
       ++incoming;
     }
-    if (incoming == end || incoming->name != field.name) {
+    if (incoming == end || *input.field_name(incoming) != field.name) {
       if (field.required || (construct && field.constructor_argument))
         return at_field(plan_error{errc::not_found}, field.name);
       continue;
     }
-    auto checked = preflight(plans, field.child, incoming->content, options, depth + 1, remaining,
+    auto checked = preflight(plans, field.child, *input.at(incoming), options, depth + 1, remaining,
                              construct && field.constructor_argument);
     if (!checked)
       return at_field(std::move(checked).error(), field.name);
     ++incoming;
   }
   if (incoming != end && !options.ignore_unknown_fields)
-    return at_field(plan_error{errc::invalid_field}, incoming->name);
+    return at_field(plan_error{errc::invalid_field}, *input.field_name(incoming));
   return {};
 }
 
 result<meta::any, plan_error> construct_node(const plan_set_data& data, std::size_t index,
-                                             const core::value& input,
-                                             const execution_options& options);
+                                             reader_node input, const execution_options& options);
 
 // 占位完成后才保存 Any 内部地址，确保小对象也能跨所有候选的构造稳定存活。
 struct native_candidates {
@@ -467,7 +478,7 @@ struct native_candidates {
 };
 
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
-               const core::value& input, const execution_options& options,
+               reader_node input, const execution_options& options,
                bool after_constructor = false) {
   const auto& node = plans.nodes[index];
   if (!target.mutable_data())
@@ -476,7 +487,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto view = node.codec.bind<meta::cap::access::read_write>(target);
     if (!view)
       return failure(view.error());
-    if (auto cause = view->restore_into(logical::reader_node{input}))
+    if (auto cause = view->restore_into(input))
       return failure(cause);
     return {};
   }
@@ -500,7 +511,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       node.owner->reset(target.mutable_data());
       return {};
     }
-    auto tagged = input.as_tagged();
+    auto tagged = input.tag();
     auto* candidate = owned_candidate(node, tagged);
     if (!candidate)
       return failure(errc::invalid_type);
@@ -513,7 +524,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       return failure(errc::invalid_type);
     auto object = meta::detail::any_ref_access::from_erased(
         actual, node.owner->mutable_address(owner.mutable_data()), true);
-    auto written = restore(plans, candidate->child, object, tagged->content, options);
+    auto written = restore(plans, candidate->child, object, *input.content(), options);
     if (!written)
       return written;
     node.owner->install(target.mutable_data(), owner.mutable_data());
@@ -528,12 +539,12 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.variant) {
-    const auto* tagged = input.as_tagged();
+    const auto tagged = input.tag();
     auto selected = tagged_index(node, tagged);
     if (!selected)
       return unexpected{std::move(selected).error()};
     const auto& alt = node.alternatives[*selected];
-    auto candidate = construct_node(plans, alt.child, tagged->content, options);
+    auto candidate = construct_node(plans, alt.child, *input.content(), options);
     if (!candidate)
       return detail::at_index(std::move(candidate).error(), alt.id);
     if (!node.variant->emplace(target.mutable_data(), *selected, candidate->mutable_data()))
@@ -564,10 +575,10 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.keyed) {
-    const auto& entries = input.as_map()->entries;
-    native_candidates keys(entries.size(), options.scratch_resource);
-    for (std::size_t i = 0; i < entries.size(); ++i) {
-      auto key = construct_node(plans, node.key_node, entries[i].key, options);
+    const auto count = *input.size();
+    native_candidates keys(count, options.scratch_resource);
+    for (std::size_t i = 0; i < count; ++i) {
+      auto key = construct_node(plans, node.key_node, *input.key_at(i), options);
       if (!key)
         return detail::at_entry(std::move(key).error(), i, true);
       keys.append(std::move(*key));
@@ -575,12 +586,12 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     // 不同逻辑键在宿主上可能等价，先用目标的比较策略检查，再调用映射值的工厂。
     const auto conflict =
         node.keyed_bulk->first_duplicate(target.data(), keys.addresses, options.scratch_resource);
-    if (conflict < entries.size())
+    if (conflict < count)
       return detail::at_entry(plan_error{errc::already_exists}, conflict, true);
-    native_candidates mapped(node.mapped_node ? entries.size() : 0, options.scratch_resource);
+    native_candidates mapped(node.mapped_node ? count : 0, options.scratch_resource);
     if (node.mapped_node) {
-      for (std::size_t i = 0; i < entries.size(); ++i) {
-        auto value = construct_node(plans, *node.mapped_node, entries[i].content, options);
+      for (std::size_t i = 0; i < count; ++i) {
+        auto value = construct_node(plans, *node.mapped_node, *input.at(i), options);
         if (!value)
           return detail::at_entry(std::move(value).error(), i, false);
         mapped.append(std::move(*value));
@@ -591,19 +602,21 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.sequence) {
-    const auto& items = input.as_sequence()->elements;
-    native_candidates candidates(items.size(), options.scratch_resource);
-    for (std::size_t i = 0; i < items.size(); ++i) {
-      auto built = construct_node(plans, node.element_node, items[i].content, options);
+    const auto count = *input.size();
+    if (!node.sequence->data.owns_elements && node.sequence->ops.size(target.data()) != count)
+      return failure(errc::invalid_argument);
+    native_candidates candidates(count, options.scratch_resource);
+    for (std::size_t i = 0; i < count; ++i) {
+      auto built = construct_node(plans, node.element_node, *input.at(i), options);
       if (!built)
         return detail::at_index(std::move(built).error(), i);
       candidates.append(std::move(*built));
     }
     if (node.replace_identified) {
       base::vector<base::guid> ids{base::allocator<base::guid>{options.scratch_resource}};
-      ids.reserve(items.size());
-      for (const auto& item : items)
-        ids.push_back(item.identity);
+      ids.reserve(count);
+      for (std::size_t i = 0; i < count; ++i)
+        ids.push_back(*input.identity_at(i));
       if (!node.replace_identified(target.mutable_data(), ids, candidates.addresses))
         return failure(errc::invalid_field);
       return {};
@@ -622,7 +635,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       for (auto n = view->size(); n; --n)
         if (!view->erase(n - 1))
           return failure(errc::invalid_field);
-    } else if (view->size() != items.size()) {
+    } else if (view->size() != count) {
       return failure(errc::invalid_argument);
     }
     if (node.sequence_identity) {
@@ -630,12 +643,12 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
           target.capability<meta::cap::sequence_identity, meta::cap::access::read_write>();
       if (!identity)
         return failure(errc::invalid_field);
-      for (std::size_t i = 0; i < items.size(); ++i)
-        if (!identity->insert(i, items[i].identity, std::move(candidates.values[i])))
+      for (std::size_t i = 0; i < count; ++i)
+        if (!identity->insert(i, *input.identity_at(i), std::move(candidates.values[i])))
           return detail::at_index(plan_error{errc::invalid_field}, i);
       return {};
     }
-    for (std::size_t i = 0; i < items.size(); ++i) {
+    for (std::size_t i = 0; i < count; ++i) {
       auto& value = candidates.values[i];
       if (!(resizable ? view->insert(i, std::move(value))
                       : bool(view->at(i).set(std::move(value)))))
@@ -643,16 +656,16 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     }
     return {};
   }
-  const auto& fields = input.as_record()->fields;
-  auto incoming = fields.begin();
+  std::size_t incoming = 0;
+  const auto size = *input.size();
   const std::size_t count = after_constructor ? node.remaining_fields.size() : node.fields.size();
   for (std::size_t i = 0; i < count; ++i) {
     const auto& field = node.fields[after_constructor ? node.remaining_fields[i] : i];
-    while (incoming != fields.end() && incoming->name < field.name)
+    while (incoming < size && *input.field_name(incoming) < field.name)
       ++incoming;
-    if (incoming == fields.end() || incoming->name != field.name)
+    if (incoming == size || *input.field_name(incoming) != field.name)
       continue;
-    const auto& value = (incoming++)->content;
+    const auto value = *input.at(incoming++);
     if (detail::constructs_for_setter(plans.nodes[field.child], field.binding)) {
       auto candidate = construct_node(plans, field.child, value, options);
       if (!candidate)
@@ -691,11 +704,10 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
 
 // 参数容器只借用暂存资源；子对象可能被移动进最终结果，必须使用结果资源。
 result<meta::any, plan_error> construct_node(const plan_set_data& data, std::size_t index,
-                                             const core::value& input,
-                                             const execution_options& options) {
+                                             reader_node input, const execution_options& options) {
   const auto& node = data.nodes[index];
   if (node.codec) {
-    auto value = node.codec.construct(logical::reader_node{input}, options.result_resource);
+    auto value = node.codec.construct(input, options.result_resource);
     if (!value)
       return failure(value.error());
     return std::move(*value);
@@ -713,12 +725,9 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   if (node.construction) {
     base::vector<meta::any> arguments{base::allocator<meta::any>{options.scratch_resource}};
     arguments.reserve(node.argument_fields.size());
-    const auto& fields = input.as_record()->fields;
     for (const auto i : node.argument_fields) {
       const auto& field = node.fields[i];
-      const auto source =
-          std::ranges::lower_bound(fields, field.name, {}, &core::record_field::name);
-      auto argument = construct_node(data, field.child, source->content, options);
+      auto argument = construct_node(data, field.child, *input.find(field.name), options);
       if (!argument)
         return at_field(std::move(argument).error(), field.name);
       arguments.push_back(std::move(*argument));
@@ -740,7 +749,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   return candidate;
 }
 
-status validate_input(const plan_set_data& data, std::size_t index, const core::value& input,
+status validate_input(const plan_set_data& data, std::size_t index, reader_node input,
                       const execution_options& options, bool construct) {
   if (options.max_depth > 256)
     return failure(errc::invalid_argument);
@@ -749,7 +758,7 @@ status validate_input(const plan_set_data& data, std::size_t index, const core::
 }
 
 result<meta::any, plan_error> construct_checked(const plan_set_data& data, std::size_t index,
-                                                const core::value& input,
+                                                reader_node input,
                                                 const execution_options& options) {
   auto checked = validate_input(data, index, input, options, true);
   if (!checked)
@@ -774,14 +783,13 @@ result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, 
   return {};
 }
 
-result<meta::any, plan_error> plan::construct(const core::value& input,
-                                              execution_options options) const {
+result<meta::any, plan_error> plan::construct(reader_node input, execution_options options) const {
   if (!permits(plan_operation::construct))
     return failure(errc::unsupported);
   return construct_checked(*data_, index_, input, options);
 }
 
-result<void, plan_error> plan::replace(const meta::value_ref& target, const core::value& input,
+result<void, plan_error> plan::replace(const meta::value_ref& target, reader_node input,
                                        execution_options options) const {
   if (!permits(plan_operation::replace))
     return failure(errc::unsupported);
@@ -798,7 +806,7 @@ result<void, plan_error> plan::replace(const meta::value_ref& target, const core
   return {};
 }
 
-result<void, plan_error> plan::restore_into(const meta::any_ref& target, const core::value& input,
+result<void, plan_error> plan::restore_into(const meta::any_ref& target, reader_node input,
                                             execution_options options) const {
   if (!permits(plan_operation::restore_into))
     return failure(errc::unsupported);

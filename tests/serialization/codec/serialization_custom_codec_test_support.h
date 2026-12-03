@@ -45,11 +45,11 @@ template <> struct codec_traits<caors::tests::serialization::policy_custom_codec
   static constexpr bool can_read = true;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static caors::error write(writer& writer, const value_type& value) {
+  [[nodiscard]] static caors::error write(field_writer& writer, const value_type& value) {
     return writer.write_i64(static_cast<std::int64_t>(value.value + 100));
   }
 
-  [[nodiscard]] static caors::error read(reader& reader, value_type& value) {
+  [[nodiscard]] static caors::error read(field_reader& reader, value_type& value) {
     std::int64_t decoded = 0;
     caors::error status = reader.read_i64(decoded);
     if (status) {
@@ -82,11 +82,11 @@ template <> struct codec_traits<caors::tests::serialization::static_codec_value>
   static constexpr bool can_read = true;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static caors::error write(writer& writer, const value_type& value) {
+  [[nodiscard]] static caors::error write(field_writer& writer, const value_type& value) {
     return writer.write_i64(static_cast<std::int64_t>(value.value + 200));
   }
 
-  [[nodiscard]] static caors::error read(reader& reader, value_type& value) {
+  [[nodiscard]] static caors::error read(field_reader& reader, value_type& value) {
     std::int64_t decoded = 0;
     caors::error status = reader.read_i64(decoded);
     if (status) {
@@ -120,7 +120,7 @@ template <> struct codec_traits<caors::tests::serialization::borrowed_codec_valu
   static constexpr bool can_make_value = false;
   static constexpr decode_requirement requirement = decode_requirement::borrowed_storage;
 
-  [[nodiscard]] static caors::error read(reader& reader, value_type& value) {
+  [[nodiscard]] static caors::error read(field_reader& reader, value_type& value) {
     std::int64_t decoded = 0;
     const caors::error status = reader.read_i64(decoded);
     if (status) {

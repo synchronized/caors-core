@@ -151,29 +151,26 @@ void benchmark_meta_lookup(std::size_t iterations) {
   }
 
   {
-    CTRACK_NAME("meta.registry.locked_schema_lookup");
+    CTRACK_NAME("meta.registry.locked_record_metadata_lookup");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::serialization::schema_view schema =
-          caors::serialization::find_schema(primary_type);
-      consume(schema ? schema.field_count() : 0U);
+      const auto* record = primary_type.metadata().find<caors::serialization::record>();
+      consume(record ? 1U : 0U);
     }
   }
 
   {
-    CTRACK_NAME("meta.registry.frozen_schema_lookup");
+    CTRACK_NAME("meta.registry.frozen_record_metadata_lookup");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::serialization::schema_view schema =
-          caors::serialization::find_schema(frozen_type);
-      consume(schema ? schema.field_count() : 0U);
+      const auto* record = frozen_type.metadata().find<caors::serialization::record>();
+      consume(record ? 1U : 0U);
     }
   }
 
   {
-    CTRACK_NAME("meta.registry.layer_schema_lookup");
+    CTRACK_NAME("meta.registry.layer_record_metadata_lookup");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::serialization::schema_view schema =
-          caors::serialization::find_schema(layer_type);
-      consume(schema ? schema.field_count() : 0U);
+      const auto* record = layer_type.metadata().find<caors::serialization::record>();
+      consume(record ? 1U : 0U);
     }
   }
 }

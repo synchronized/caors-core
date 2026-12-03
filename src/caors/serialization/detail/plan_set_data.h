@@ -18,6 +18,10 @@
 
 #include <optional>
 
+namespace caors::serialization {
+class field_reader;
+}
+
 namespace caors::serialization::detail {
 
 struct plan_field {
@@ -93,14 +97,19 @@ inline bool constructs_for_setter(const plan_node& child, const meta::property_b
                               (!field.can_borrow_mutable() || !child.codec.can_restore_into())));
 }
 
+error write_logical_value(writer& output, const core::value& value);
+
 result<core::value, plan_error> capture_codec(const cap::codec_facade&, const meta::any_ref&,
                                               std::size_t depth, execution_options&);
-result<void, plan_error> check_codec_input(const core::value&, const execution_options&,
-                                           std::size_t depth, std::size_t& remaining);
+result<void, plan_error> check_codec_input(reader_node, const execution_options&, std::size_t depth,
+                                           std::size_t& remaining);
 
 struct format_plan {
   data_schema schema;
   bool direct_io;
+  static result<std::unique_ptr<reader>, plan_error> index(const plan&, field_reader&,
+                                                           const execution_options&);
+  static std::unique_ptr<reader> document(core::value value);
   static const format_plan& for_root(const plan& root);
 };
 

@@ -85,7 +85,7 @@ struct frame {
 };
 
 // 父计划已经计入根节点。每个子事件先检查限额，再复制数据，首个错误一直保留到 finish。
-class value_output final : public logical::writer {
+class value_output final : public writer {
 public:
   value_output(execution_options& budget, std::size_t depth)
       : budget_(budget), depth_(depth), stack_(base::allocator<frame>{budget.scratch_resource}) {}
@@ -282,69 +282,62 @@ result<core::value, plan_error> capture_codec(const cap::codec_facade& codec,
 }
 
 // 输入已经由 Core 验证结构唯一性。这里只检查执行预算，不调用原生 Codec。
-result<void, plan_error> check_codec_input(const core::value& value, const execution_options& opts,
+result<void, plan_error> check_codec_input(reader_node value, const execution_options& opts,
                                            std::size_t depth, std::size_t& remaining) {
   if (depth > opts.max_depth)
     return unexpected{plan_error{errc::recursion_limit}};
   if (!remaining)
     return unexpected{plan_error{too_large()}};
   --remaining;
-  if (auto* s = value.as_string()) {
+  if (auto s = value.string()) {
     if (auto e = check_text(*s, opts))
       return unexpected{plan_error{e}};
   } else if (auto* b = value.get_if<core::shared_byte_buffer>()) {
     if (b->view().size() > opts.max_binary_bytes)
       return unexpected{plan_error{too_large()}};
-  } else if (auto* r = value.as_record()) {
-    if (r->fields.size() > opts.max_container_items)
+  } else if (const auto count = value.size()) {
+    if (*count > opts.max_container_items)
       return unexpected{plan_error{too_large()}};
-    for (const auto& field : r->fields) {
-      if (auto e = check_text(field.name, opts))
-        return unexpected{plan_error{e}};
-      auto ok = check_codec_input(field.content, opts, depth + 1, remaining);
-      if (!ok) {
-        auto issue = std::move(ok).error();
-        issue.path.insert(issue.path.begin(), field.name);
-        return unexpected{std::move(issue)};
+    for (std::size_t i = 0; i < *count; ++i) {
+      const auto name = value.field_name(i);
+      if (name) {
+        if (auto cause = check_text(*name, opts))
+          return unexpected{plan_error{cause}};
+      }
+      if (auto key = value.key_at(i)) {
+        auto checked = check_codec_input(*key, opts, depth + 1, remaining);
+        if (!checked)
+          return at_entry(std::move(checked).error(), i, true);
+      }
+      auto checked = check_codec_input(*value.at(i), opts, depth + 1, remaining);
+      if (!checked) {
+        auto issue = std::move(checked).error();
+        if (name) {
+          issue.path.emplace(issue.path.begin(), *name);
+          return unexpected{std::move(issue)};
+        }
+        return value.kind() == core::value_kind::map ? at_entry(std::move(issue), i, false)
+                                                     : at_index(std::move(issue), i);
       }
     }
-  } else if (auto* sequence = value.as_sequence()) {
-    if (sequence->elements.size() > opts.max_container_items)
-      return unexpected{plan_error{too_large()}};
-    for (std::size_t i = 0; i < sequence->elements.size(); ++i) {
-      auto ok = check_codec_input(sequence->elements[i].content, opts, depth + 1, remaining);
-      if (!ok)
-        return at_index(std::move(ok).error(), i);
-    }
-  } else if (auto* m = value.as_map()) {
-    if (m->entries.size() > opts.max_container_items)
-      return unexpected{plan_error{too_large()}};
-    for (std::size_t i = 0; i < m->entries.size(); ++i) {
-      auto k = check_codec_input(m->entries[i].key, opts, depth + 1, remaining);
-      if (!k)
-        return at_entry(std::move(k).error(), i, true);
-      auto v = check_codec_input(m->entries[i].content, opts, depth + 1, remaining);
-      if (!v)
-        return at_entry(std::move(v).error(), i, false);
-    }
-  } else if (auto* t = value.as_tagged()) {
-    return check_codec_input(t->content, opts, depth + 1, remaining);
+  } else if (auto child = value.content()) {
+    return check_codec_input(*child, opts, depth + 1, remaining);
   }
   return {};
 }
 } // namespace caors::serialization::detail
 
-namespace caors::serialization::logical {
+namespace caors::serialization {
 struct value_writer::implementation {
   explicit implementation(execution_options options) : budget(options), output(budget, 1) {
     output.start_root_session();
   }
   execution_options budget;
-  detail::value_output output;
+  serialization::detail::value_output output;
 };
 value_writer::value_writer(execution_options options)
     : data_(std::make_unique<implementation>(options)) {}
 value_writer::~value_writer() = default;
 writer& value_writer::events() noexcept { return data_->output; }
 result<core::value, plan_error> value_writer::finish() { return data_->output.finish({}, true); }
-} // namespace caors::serialization::logical
+} // namespace caors::serialization

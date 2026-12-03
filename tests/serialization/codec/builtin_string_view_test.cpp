@@ -1,109 +1,50 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 原测试文件：serialization_builtin_string_view_codec_built_in_codecs_reject_string_view_deserialization_test.cpp
-
-#include "caors/serialization/error.h"
 #include "serialization_test_support.h"
-
-#include <string_view>
-
-using namespace caors::tests::serialization;
 
 namespace {
-
-void require_codec_string_view_actor_metadata() {
-  require_serializable_property_type<codec_string_view_actor>(
-      "caors.test.serialization.codec_string_view_actor", "name", &codec_string_view_actor::name);
-}
-
-} // namespace
-
-TEST_CASE("serialization - built in codecs reject string view deserialization", "[serialization]") {
-  require_codec_string_view_actor_metadata();
-
-  codec_string_view_actor actor{std::string_view{"original"}};
-  caors::serialization::json_reader input{R"({"name":"Ada"})"};
-  const caors::error result = caors::deserialize(actor, input);
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::unsupported);
-  CHECK(actor.name == "original");
-}
-
-// 原测试文件：serialization_builtin_string_view_codec_built_in_codecs_serialize_string_view_fields_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <string_view>
-
+using namespace caors;
 using namespace caors::tests::serialization;
+namespace ser = caors::serialization;
+using actor = codec_string_view_pair_actor;
 
-TEST_CASE("serialization - built in codecs serialize string view fields", "[serialization]") {
-  require_codec_string_view_actor_metadata();
-
-  const codec_string_view_actor actor{std::string_view{"Ada"}};
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"name":"Ada"})");
-}
-
-// 原测试文件：serialization_builtin_string_view_codec_string_view_deserialization_can_use_explicit_backing_storage_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <string_view>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - string view deserialization can use explicit backing storage",
-          "[serialization]") {
-  require_codec_string_view_actor_metadata();
-
-  codec_string_view_actor actor{std::string_view{"original"}};
-  caors::serialization::string_storage storage;
-  caors::serialization::context context{};
-  context.state.storage.string_view_storage = &storage;
-
-  caors::serialization::json_reader input{R"({"name":"Ada"})"};
-  const caors::error result = caors::deserialize(context, actor, input);
-
-  REQUIRE(result.succeeded());
-  REQUIRE(storage.size() == 1);
-  CHECK(actor.name == "Ada");
-}
-
-// 原测试文件：serialization_builtin_string_view_codec_string_view_storage_keeps_multiple_deserialized_strings_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <string_view>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - string view storage keeps multiple deserialized strings",
-          "[serialization]") {
-  REQUIRE(registration_result_ok(caors::registration::type_<codec_string_view_pair_actor>(
-                                     "caors.test.serialization.codec_string_view_pair_actor")
-                                     .meta()
-                                     .property("first", &codec_string_view_pair_actor::first)
-                                     .property("second", &codec_string_view_pair_actor::second)
-                                     .serialization()
-                                     .commit()));
-
-  codec_string_view_pair_actor actor{};
-  caors::serialization::string_storage storage;
-  caors::serialization::context context{};
-  context.state.storage.string_view_storage = &storage;
-
-  caors::serialization::json_reader input{R"({"first":"Ada","second":"Mina"})"};
-  const caors::error result = caors::deserialize(context, actor, input);
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.first == "Ada");
-  CHECK(actor.second == "Mina");
-  CHECK(actor.first.data() != actor.second.data());
+TEST_CASE("冻结 Plan 仅在提供稳定存储时恢复借用字符串", "[serialization]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<std::string_view>(guid::literal("32eb257a-83b3-4638-b352-74be780beea6"))
+                    .metadata(ser::use_capability<meta::cap::scalar>{})
+                    .commit());
+  REQUIRE_FALSE(types.type<actor>(guid::literal("87714892-0dbe-4611-9f1f-41c76b16b3e3"))
+                    .property<&actor::first>("first")
+                    .property<&actor::second>("second")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(
+      plans.add_root<actor>(ser::plan_operation::capture | ser::plan_operation::restore_into));
+  auto frozen = plans.build();
+  REQUIRE(frozen);
+  auto compiled = frozen->find(registry.resolve<actor>()).value();
+  actor target{"original", "other"};
+  REQUIRE(ser::to_json(compiled, target).value() == R"({"first":"original","second":"other"})");
+  ser::string_storage storage;
+  {
+    std::string input = R"({"first":"Ada","second":"Mina"})";
+    auto rejected = ser::read_json_from(compiled, target, input);
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().cause == ser::errc::unsupported);
+    CHECK(target.first == "original");
+    CHECK(target.second == "other");
+    REQUIRE(ser::read_json_from(compiled, target, input, {.string_view_storage = &storage}));
+  }
+  CHECK(target.first == "Ada");
+  CHECK(target.second == "Mina");
   CHECK(storage.size() == 2);
+  auto invalid = ser::read_json_from(compiled, target, R"({"first":"changed","second":1})",
+                                     {.string_view_storage = &storage});
+  REQUIRE_FALSE(invalid);
+  CHECK(storage.size() == 2);
+  CHECK(target.first == "Ada");
 }
+} // namespace

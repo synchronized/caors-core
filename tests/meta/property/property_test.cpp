@@ -540,12 +540,14 @@ TEST_CASE("meta - serialization field alias does not become property name", "[me
   CHECK(reflected.find_property("value"));
   CHECK_FALSE(reflected.find_property("v"));
 
-  const caors::serialization::schema_view schema = caors::serialization::find_schema(reflected);
-  REQUIRE(schema);
-  REQUIRE(schema.field_count() == 1);
-  REQUIRE(schema.field_at(0) != nullptr);
-  CHECK(schema.field_at(0)->field_name == "value");
-  CHECK(schema.field_at(0)->serialized_name == "v");
+  const auto* record = reflected.metadata().find<caors::serialization::record>();
+  REQUIRE(record);
+  CHECK(record->policy == caors::serialization::record_policy::explicit_only);
+  const auto property = reflected.find_property("value");
+  REQUIRE(property);
+  const auto* field = property.metadata().find<caors::serialization::field>();
+  REQUIRE(field);
+  CHECK(field->name == "v");
 }
 
 // 原测试文件：meta_property_property_view_rejects_writes_to_readonly_properties_test.cpp

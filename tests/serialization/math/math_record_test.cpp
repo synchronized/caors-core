@@ -46,7 +46,7 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   auto host = meta::make_any_ref(matrix, restored);
   const auto plan = frozen->find(matrix).value();
   auto value = plan.capture(host).value();
-  auto columns = ser::logical::reader_node{value}.find("columns");
+  auto columns = ser::reader_node{value}.find("columns");
   REQUIRE(columns);
   REQUIRE(columns->size() == 3);
   auto column = columns->at(0);

@@ -17,8 +17,7 @@ struct second_plugin_type {
 };
 
 struct logical_codec {
-  static caors::error write(caors::serialization::logical::writer& out,
-                            const second_plugin_type& item) {
+  static caors::error write(caors::serialization::writer& out, const second_plugin_type& item) {
     return out.write_i64(item.value);
   }
 };

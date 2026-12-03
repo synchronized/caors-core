@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/error.h"
-#include "caors/serialization/writer.h"
 
 #include <sstream>
 #include <string>

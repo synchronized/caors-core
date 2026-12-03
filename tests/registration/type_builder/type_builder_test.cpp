@@ -71,13 +71,12 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   CHECK(static_cast<bool>(meta_type.find_method("set_value")));
 
   REQUIRE(caors::serialization::contains(meta_type));
-  const caors::serialization::schema_view schema = caors::serialization::find_schema(meta_type);
-  REQUIRE(schema);
-  REQUIRE(schema.field_count() == 1);
-  const caors::serialization::field_schema* field = schema.field_at(0);
-  REQUIRE(field != nullptr);
-  CHECK(field->field_name == caors::base::string_name{"value"});
-  CHECK(static_cast<bool>(meta_type.find_property(field->field_name)));
+  const auto* record = meta_type.metadata().find<caors::serialization::record>();
+  REQUIRE(record);
+  CHECK(record->policy == caors::serialization::record_policy::explicit_only);
+  const auto property = meta_type.find_property("value");
+  REQUIRE(property);
+  CHECK(property.metadata().find<caors::serialization::field>());
 }
 
 TEST_CASE("registration - duplicate type builder commit does not mutate registered data",
@@ -116,12 +115,12 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
   CHECK(static_cast<bool>(old_meta_type.find_property("first")));
   CHECK_FALSE(static_cast<bool>(old_meta_type.find_property("second")));
 
-  const auto schema = caors::serialization::find_schema(meta_type);
-  REQUIRE(schema);
-  REQUIRE(schema.field_count() == 1);
-  const caors::serialization::field_schema* field = schema.field_at(0);
-  REQUIRE(field != nullptr);
-  CHECK(field->field_name == caors::base::string_name{"first"});
+  const auto* record = meta_type.metadata().find<caors::serialization::record>();
+  REQUIRE(record);
+  CHECK(record->policy == caors::serialization::record_policy::explicit_only);
+  const auto property = meta_type.find_property("first");
+  REQUIRE(property);
+  CHECK(property.metadata().find<caors::serialization::field>());
 }
 
 TEST_CASE("registration - type builder validate does not publish type", "[registration]") {
@@ -201,7 +200,7 @@ TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成�
       CHECK_FALSE(registry.find_type(typeid(registration_validate_type)));
       CHECK_FALSE(registry.find_type(runtime_type_of<registration_validate_type>()));
       REQUIRE_FALSE(make().commit());
-      REQUIRE(registry.find_type(name).metadata().find<serialization::type_schema>());
+      REQUIRE(registry.find_type(name).metadata().find<serialization::record>());
     }
   }
 }

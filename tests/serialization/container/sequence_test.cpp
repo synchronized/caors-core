@@ -96,123 +96,46 @@ TEST_CASE("serialization - rejects std array length mismatch", "[serialization]"
   CHECK(actor.scores == std::array<int, 3>{1, 2, 3});
 }
 
-// 原测试文件：serialization_sequence_rejects_std_span_deserialization_by_default_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - rejects std span deserialization by default", "[serialization]") {
-  require_serializable_property_type<span_actor>("caors.test.serialization.span_actor", "scores",
-                                                 &span_actor::scores);
-
+TEST_CASE("冻结 Plan 对借用序列先验证再写入调用方缓冲", "[serialization][memory]") {
+  using namespace caors;
+  namespace ser = caors::serialization;
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
+                    .metadata(ser::use_capability<meta::cap::sequence>{})
+                    .commit());
+  REQUIRE_FALSE(types.type<span_actor>(guid::literal("b5bdd469-0406-4a89-905f-e2135122dc33"))
+                    .property<&span_actor::scores>("scores")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  auto registry = types.build().value();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(
+      plans.add_root<span_actor>(ser::plan_operation::capture | ser::plan_operation::restore_into));
+  auto frozen = plans.build();
+  REQUIRE(frozen);
+  auto compiled = frozen->find(registry.resolve<span_actor>()).value();
   std::array<int, 3> storage{1, 2, 3};
-  span_actor actor{std::span<int>{storage}};
-
-  caors::serialization::json_reader input{R"({"scores":[5,6,7]})"};
-  const caors::error result = caors::deserialize(actor, input);
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::unsupported);
+  span_actor target{std::span<int>{storage}};
+  constexpr auto valid = R"({"scores":[5,6,7]})";
+  REQUIRE(ser::to_json(compiled, target).value() == R"({"scores":[1,2,3]})");
+  for (auto input : {valid, R"({"scores":[5,6]})"}) {
+    auto denied = ser::read_json_from(compiled, target, input);
+    REQUIRE_FALSE(denied);
+    CHECK(denied.error().cause == ser::errc::unsupported);
+    CHECK(storage == std::array<int, 3>{1, 2, 3});
+  }
+  tracking_resource scratch{&get_system_memory_resource()};
+  ser::execution_options options{.scratch_resource = &scratch, .allow_caller_buffer_write = true};
+  auto mismatch = ser::read_json_from(compiled, target, R"({"scores":[5,6]})", options);
+  REQUIRE_FALSE(mismatch);
+  CHECK(mismatch.error().cause == ser::errc::invalid_argument);
   CHECK(storage == std::array<int, 3>{1, 2, 3});
-}
-
-// 原测试文件：serialization_sequence_rejects_std_span_length_mismatch_without_writing_storage_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - rejects std span length mismatch without writing storage",
-          "[serialization]") {
-  require_serializable_property_type<span_actor>("caors.test.serialization.span_actor", "scores",
-                                                 &span_actor::scores);
-
-  std::array<int, 3> storage{1, 2, 3};
-  span_actor actor{std::span<int>{storage}};
-  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
-  const caors::error result = caors::deserialize(actor, input);
-
-  CHECK(result.failed());
-  CHECK(result.code().category() == caors::serialization::error_category());
-  CHECK(result == caors::serialization::errc::unsupported);
+  CHECK_FALSE(ser::read_json_from(compiled, target, R"({"scores":[5,"invalid",7]})", options));
   CHECK(storage == std::array<int, 3>{1, 2, 3});
-}
-
-TEST_CASE("serialization - writes std span caller buffers only when explicitly enabled",
-          "[serialization]") {
-  require_serializable_property_type<span_actor>("caors.test.serialization.span_actor", "scores",
-                                                 &span_actor::scores);
-
-  std::array<int, 3> storage{1, 2, 3};
-  span_actor actor{std::span<int>{storage}};
-  caors::serialization::context context;
-  context.config.borrowed_views.allow_caller_buffer_write = true;
-
-  REQUIRE(context.satisfies(caors::serialization::decode_requirement::caller_buffer));
-  caors::serialization::json_reader input{R"({"scores":[5,6,7]})"};
-  REQUIRE(caors::deserialize(context, actor, input).succeeded());
+  REQUIRE(ser::read_json_from(compiled, target, valid, options));
   CHECK(storage == std::array<int, 3>{5, 6, 7});
-}
-
-TEST_CASE("serialization - releases std span transaction storage after decoding",
-          "[serialization][memory]") {
-  require_serializable_property_type<span_actor>("caors.test.serialization.span_actor", "scores",
-                                                 &span_actor::scores);
-
-  caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
-  caors::stack_resource temporary{64, &temporary_tracking};
-  std::array<int, 3> storage{1, 2, 3};
-  span_actor actor{std::span<int>{storage}};
-  caors::serialization::context context;
-  context.config.borrowed_views.allow_caller_buffer_write = true;
-  context.resolvers.memory.scratch_resource = &temporary;
-
-  const auto document = caors::serialization::parse_json(R"({"scores":[5,6,7]})");
-  REQUIRE(document);
-  REQUIRE(caors::read_value_from(context, actor, *document).succeeded());
-  CHECK(storage == std::array<int, 3>{5, 6, 7});
-  CHECK(temporary.active_scope_count() == 0);
-  CHECK(temporary.statistics().peak_bytes_in_use > 0);
-  CHECK(temporary.statistics().bytes_in_use == 0);
-  CHECK(temporary.statistics().mark_count > 0);
-  CHECK(temporary.statistics().mark_count == temporary.statistics().rewind_count);
-
-  temporary.reset();
-  CHECK(temporary_tracking.statistics().bytes_in_use == 0);
-}
-
-TEST_CASE("serialization - validates std span caller buffer length before writing",
-          "[serialization]") {
-  require_serializable_property_type<span_actor>("caors.test.serialization.span_actor", "scores",
-                                                 &span_actor::scores);
-
-  std::array<int, 3> storage{1, 2, 3};
-  span_actor actor{std::span<int>{storage}};
-  caors::serialization::context context;
-  context.config.borrowed_views.allow_caller_buffer_write = true;
-
-  caors::serialization::json_reader input{R"({"scores":[5,6]})"};
-  const caors::error result = caors::deserialize(context, actor, input);
-  CHECK(result == caors::error{caors::serialization::errc::invalid_argument});
-  CHECK(storage == std::array<int, 3>{1, 2, 3});
-}
-
-TEST_CASE("serialization - keeps std span caller buffers unchanged when an element fails",
-          "[serialization]") {
-  require_serializable_property_type<span_actor>("caors.test.serialization.span_actor", "scores",
-                                                 &span_actor::scores);
-
-  std::array<int, 3> storage{1, 2, 3};
-  span_actor actor{std::span<int>{storage}};
-  caors::serialization::context context;
-  context.config.borrowed_views.allow_caller_buffer_write = true;
-
-  caors::serialization::json_reader input{R"({"scores":[5,"invalid",7]})"};
-  const caors::error result = caors::deserialize(context, actor, input);
-  CHECK(result.failed());
-  CHECK(storage == std::array<int, 3>{1, 2, 3});
+  CHECK(scratch.statistics().allocation_count > 0);
+  CHECK(scratch.statistics().bytes_in_use == 0);
 }
 
 // 原测试文件：serialization_sequence_roundtrips_std_array_fields_test.cpp
@@ -326,22 +249,4 @@ TEST_CASE("serialization - serializes list fields as arrays", "[serialization]")
   REQUIRE(scores->content.as_sequence());
   REQUIRE(scores->content.as_sequence()->elements.size() == 3);
   CHECK(*scores->content.as_sequence()->elements[2].content.get_if<std::int64_t>() == 3);
-}
-
-// 原测试文件：serialization_sequence_serializes_std_span_fields_as_borrowed_views_test.cpp
-
-#include "serialization_test_support.h"
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - serializes std span fields as borrowed views", "[serialization]") {
-  require_serializable_property_type<span_actor>("caors.test.serialization.span_actor", "scores",
-                                                 &span_actor::scores);
-
-  std::array<int, 3> storage{1, 2, 3};
-  span_actor actor{std::span<int>{storage}};
-
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-  REQUIRE(text.succeeded());
-  CHECK(text.value() == R"({"scores":[1,2,3]})");
 }

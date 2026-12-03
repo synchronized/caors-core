@@ -46,13 +46,13 @@ template <> struct codec_traits<caors::tests::serialization::api::context_codec_
   static constexpr bool can_read = true;
   static constexpr bool can_make_value = true;
 
-  [[nodiscard]] static error write(const serialization::context& context, writer& writer,
+  [[nodiscard]] static error write(const serialization::context& context, field_writer& writer,
                                    const value_type& value) {
     return writer.write_i64(static_cast<std::int64_t>(value.value) +
                             caors::tests::serialization::api::context_offset(context));
   }
 
-  [[nodiscard]] static error read(const serialization::context& context, reader& reader,
+  [[nodiscard]] static error read(const serialization::context& context, field_reader& reader,
                                   value_type& value) {
     std::int64_t decoded = 0;
     error status = reader.read_i64(decoded);
@@ -108,7 +108,7 @@ TEST_CASE("serialization - public context overloads are context-first", "[serial
   REQUIRE(member->content.get_if<std::int64_t>() != nullptr);
   CHECK(*member->content.get_if<std::int64_t>() == 507);
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(context, actor, writer).succeeded());
   CHECK(writer.text() == R"({"value":507})");
 
@@ -145,7 +145,7 @@ TEST_CASE("serialization - JSON and DOM backend frames use context temporary res
   caors::string json;
   {
     caors::stack_scope scope{temporary};
-    caors::serialization::json_writer writer{json, {}, &temporary};
+    caors::serialization::json_field_writer writer{json, {}, &temporary};
     REQUIRE(caors::serialize(context, source, writer).succeeded());
     CHECK(temporary.statistics().bytes_in_use > 0);
   }
@@ -199,11 +199,11 @@ TEST_CASE("serialization - context can use an explicit type context", "[serializ
   const caors::meta::type local_type = caors::meta::find<context_local_actor>(type_context);
   REQUIRE(local_type.valid());
   CHECK(caors::serialization::contains(local_type));
-  CHECK(caors::serialization::find_schema(local_type).valid());
+  CHECK(local_type.metadata().find<caors::serialization::record>());
   CHECK(caors::serialization::size(type_context) == 1);
 
   const context_local_actor actor{42};
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   CHECK(caors::serialize(actor, writer) == caors::serialization::errc::missing_type);
 
   caors::serialization::context context{};

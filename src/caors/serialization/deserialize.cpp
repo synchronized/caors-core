@@ -14,12 +14,12 @@ namespace caors::serialization::detail {
 error read_value(const serialization::context& context, const meta::type& type, void* object,
                  const core::value& value) {
   scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  serialization::value_reader reader{value, scratch_scope.resource()};
+  serialization::field_value_reader reader{value, scratch_scope.resource()};
   return detail::deserialize(context, type, object, reader);
 }
 
 error deserialize(const serialization::context& context, const meta::type& type, void* object,
-                  reader& reader) {
+                  field_reader& reader) {
   if (!type.valid()) {
     return {errc::invalid_type};
   }
@@ -28,22 +28,12 @@ error deserialize(const serialization::context& context, const meta::type& type,
     return {errc::invalid_argument};
   }
 
-  const serialization::schema_view schema_view = serialization::find_schema(type);
-  const serialization::type_schema* schema = schema_view.raw();
-  if (schema == nullptr) {
+  const auto* runtime = type.metadata().find<type_runtime_schema>();
+  if (!runtime) {
     return {errc::missing_type};
   }
 
-  if (!schema_view.valid()) {
-    return {errc::invalid_type};
-  }
-  const serialization::detail::type_runtime_schema* runtime =
-      serialization::detail::runtime_schema(*schema);
-  if (runtime == nullptr || runtime->fields.size() != schema->fields.size()) {
-    return {errc::invalid_type};
-  }
-
-  error status = reader.begin_object(schema->fields.size());
+  error status = reader.begin_object(runtime->fields.size());
   if (status) {
     return status;
   }
@@ -66,7 +56,7 @@ error deserialize(const serialization::context& context, const meta::type& type,
       return nested_status;
     }
 
-    const bool required = !schema->has_explicit_fields || field.required;
+    const bool required = field.required;
     status = read_field(reader, object, runtime_field, nested_context, required);
     if (status) {
       return status;

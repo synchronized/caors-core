@@ -7,8 +7,8 @@
 #include "detail/polymorphic.h"
 
 namespace caors::serialization {
-value_reader::value_reader(const core::value& value,
-                           memory::memory_resource* scratch_resource) noexcept
+field_value_reader::field_value_reader(const core::value& value,
+                                       memory::memory_resource* scratch_resource) noexcept
     : root_(&value), object_stack_(memory::allocator<const core::value*>{scratch_resource}),
       current_members_(memory::allocator<const core::record_field*>{scratch_resource}),
       array_stack_(memory::allocator<const core::value*>{scratch_resource}),
@@ -17,11 +17,11 @@ value_reader::value_reader(const core::value& value,
       polymorphic_values_(memory::allocator<const core::value*>{scratch_resource}),
       selected_(memory::allocator<const core::value*>{scratch_resource}) {}
 
-format_features value_reader::features() const noexcept {
+format_features field_value_reader::features() const noexcept {
   return format_features::named_fields | format_features::self_describing;
 }
 
-error value_reader::begin_object(std::size_t) {
+error field_value_reader::begin_object(std::size_t) {
   const core::value* object = current_value();
   if (object == nullptr || object->kind() != core::value_kind::record) {
     return {errc::invalid_argument};
@@ -32,7 +32,7 @@ error value_reader::begin_object(std::size_t) {
   return {};
 }
 
-const core::record_field* value_reader::find_member(const field_schema& field) const {
+const core::record_field* field_value_reader::find_member(const field_schema& field) const {
   if (object_stack_.empty()) {
     return nullptr;
   }
@@ -42,17 +42,17 @@ const core::record_field* value_reader::find_member(const field_schema& field) c
   return object->find_field(name.view());
 }
 
-const core::value* value_reader::current_value() const noexcept {
+const core::value* field_value_reader::current_value() const noexcept {
   return selected_.empty() ? root_ : selected_.back();
 }
 
-result<std::string_view> value_reader::field_name_at(std::size_t index) const {
+result<std::string_view> field_value_reader::field_name_at(std::size_t index) const {
   if (object_stack_.empty() || index >= object_stack_.back()->as_record()->fields.size())
     return unexpected{error{errc::not_found}};
   return std::string_view{object_stack_.back()->as_record()->fields[index].name};
 }
 
-error value_reader::begin_field(const field_schema& field) {
+error field_value_reader::begin_field(const field_schema& field) {
   if (object_stack_.empty() || current_members_.empty() || current_members_.back() != nullptr) {
     return {errc::invalid_argument};
   }
@@ -66,7 +66,7 @@ error value_reader::begin_field(const field_schema& field) {
   return {};
 }
 
-error value_reader::begin_array(std::size_t& size) {
+error field_value_reader::begin_array(std::size_t& size) {
   const core::value* array = current_value();
   if (array == nullptr || array->kind() != core::value_kind::sequence) {
     return {errc::invalid_argument};
@@ -78,7 +78,7 @@ error value_reader::begin_array(std::size_t& size) {
   return {};
 }
 
-error value_reader::begin_element(std::size_t index) {
+error field_value_reader::begin_element(std::size_t index) {
   if (array_stack_.empty() || current_elements_.empty() || current_elements_.back() != nullptr) {
     return {errc::invalid_argument};
   }
@@ -94,7 +94,7 @@ error value_reader::begin_element(std::size_t index) {
   return {};
 }
 
-error value_reader::begin_dictionary(std::size_t& size) {
+error field_value_reader::begin_dictionary(std::size_t& size) {
   const core::value* dictionary = current_value();
   if (dictionary == nullptr || (dictionary->kind() != core::value_kind::map &&
                                 dictionary->kind() != core::value_kind::sequence)) {
@@ -107,7 +107,7 @@ error value_reader::begin_dictionary(std::size_t& size) {
   return {};
 }
 
-error value_reader::begin_entry(std::size_t index) {
+error field_value_reader::begin_entry(std::size_t index) {
   if (dictionary_stack_.empty()) {
     return {errc::invalid_argument};
   }
@@ -139,7 +139,7 @@ error value_reader::begin_entry(std::size_t index) {
   return {};
 }
 
-error value_reader::begin_key() {
+error field_value_reader::begin_key() {
   if (dictionary_stack_.empty()) {
     return {errc::invalid_argument};
   }
@@ -155,7 +155,7 @@ error value_reader::begin_key() {
   return {};
 }
 
-error value_reader::end_key() {
+error field_value_reader::end_key() {
   if (dictionary_stack_.empty() || dictionary_stack_.back().current == nullptr ||
       selected_.empty() || selected_.back() != dictionary_stack_.back().current) {
     return {errc::invalid_argument};
@@ -166,7 +166,7 @@ error value_reader::end_key() {
   return {};
 }
 
-error value_reader::begin_value() {
+error field_value_reader::begin_value() {
   if (dictionary_stack_.empty()) {
     return {errc::invalid_argument};
   }
@@ -182,7 +182,7 @@ error value_reader::begin_value() {
   return {};
 }
 
-error value_reader::end_value() {
+error field_value_reader::end_value() {
   if (dictionary_stack_.empty() || dictionary_stack_.back().current == nullptr ||
       selected_.empty() || selected_.back() != dictionary_stack_.back().current) {
     return {errc::invalid_argument};
@@ -193,7 +193,7 @@ error value_reader::end_value() {
   return {};
 }
 
-error value_reader::end_entry() {
+error field_value_reader::end_entry() {
   if (dictionary_stack_.empty()) {
     return {errc::invalid_argument};
   }
@@ -208,7 +208,7 @@ error value_reader::end_entry() {
   return {};
 }
 
-error value_reader::end_dictionary() {
+error field_value_reader::end_dictionary() {
   if (dictionary_stack_.empty()) {
     return {errc::invalid_argument};
   }
@@ -222,7 +222,7 @@ error value_reader::end_dictionary() {
   return {};
 }
 
-error value_reader::read_bool(bool& value) {
+error field_value_reader::read_bool(bool& value) {
   const core::value* current = current_value();
   if (current == nullptr || current->kind() != core::value_kind::boolean) {
     return {errc::invalid_type};
@@ -232,7 +232,7 @@ error value_reader::read_bool(bool& value) {
   return {};
 }
 
-error value_reader::read_i64(std::int64_t& value) {
+error field_value_reader::read_i64(std::int64_t& value) {
   const core::value* current = current_value();
   if (current == nullptr || current->kind() != core::value_kind::int64) {
     return {errc::invalid_type};
@@ -242,7 +242,7 @@ error value_reader::read_i64(std::int64_t& value) {
   return {};
 }
 
-error value_reader::read_u64(std::uint64_t& value) {
+error field_value_reader::read_u64(std::uint64_t& value) {
   const core::value* current = current_value();
   if (current == nullptr || current->kind() != core::value_kind::uint64) {
     return {errc::invalid_type};
@@ -252,7 +252,7 @@ error value_reader::read_u64(std::uint64_t& value) {
   return {};
 }
 
-error value_reader::read_f64(double& value) {
+error field_value_reader::read_f64(double& value) {
   const core::value* current = current_value();
   if (current && current->get_if<float>()) {
     value = *current->get_if<float>();
@@ -266,7 +266,7 @@ error value_reader::read_f64(double& value) {
   return {};
 }
 
-error value_reader::read_string(core::string& value) {
+error field_value_reader::read_string(core::string& value) {
   const core::value* current = current_value();
   if (current == nullptr || current->kind() != core::value_kind::string) {
     return {errc::invalid_type};
@@ -276,18 +276,19 @@ error value_reader::read_string(core::string& value) {
   return {};
 }
 
-bool value_reader::is_null() const noexcept {
+bool field_value_reader::is_null() const noexcept {
   const core::value* current = current_value();
   return current != nullptr && current->kind() == core::value_kind::null;
 }
 
-bool value_reader::is_polymorphic_envelope(const serialization::context& context) const noexcept {
+bool field_value_reader::is_polymorphic_envelope(
+    const serialization::context& context) const noexcept {
   const core::value* current = current_value();
   return current != nullptr && detail::is_polymorphic_envelope(*current, context);
 }
 
-error value_reader::read_polymorphic_type_guid(const serialization::context& context,
-                                               type_guid& value) {
+error field_value_reader::read_polymorphic_type_guid(const serialization::context& context,
+                                                     type_guid& value) {
   const core::value* current = current_value();
   if (current == nullptr) {
     return {errc::unsupported};
@@ -302,7 +303,7 @@ error value_reader::read_polymorphic_type_guid(const serialization::context& con
   return {};
 }
 
-error value_reader::begin_polymorphic_value(const serialization::context& context) {
+error field_value_reader::begin_polymorphic_value(const serialization::context& context) {
   const core::value* current = current_value();
   if (current == nullptr || !detail::is_polymorphic_envelope(*current, context)) {
     return {errc::invalid_argument};
@@ -318,7 +319,7 @@ error value_reader::begin_polymorphic_value(const serialization::context& contex
   return {};
 }
 
-error value_reader::end_polymorphic_value() {
+error field_value_reader::end_polymorphic_value() {
   if (polymorphic_values_.empty() || selected_.empty() ||
       selected_.back() != polymorphic_values_.back()) {
     return {errc::invalid_argument};
@@ -329,7 +330,7 @@ error value_reader::end_polymorphic_value() {
   return {};
 }
 
-error value_reader::end_element() {
+error field_value_reader::end_element() {
   if (current_elements_.empty() || current_elements_.back() == nullptr || selected_.empty() ||
       selected_.back() != current_elements_.back()) {
     return {errc::invalid_argument};
@@ -340,7 +341,7 @@ error value_reader::end_element() {
   return {};
 }
 
-error value_reader::end_array() {
+error field_value_reader::end_array() {
   if (array_stack_.empty() || current_elements_.empty() || current_elements_.back() != nullptr) {
     return {errc::invalid_argument};
   }
@@ -350,7 +351,7 @@ error value_reader::end_array() {
   return {};
 }
 
-error value_reader::end_field() {
+error field_value_reader::end_field() {
   if (current_members_.empty() || current_members_.back() == nullptr || selected_.empty() ||
       selected_.back() != &current_members_.back()->content) {
     return {errc::invalid_argument};
@@ -361,7 +362,7 @@ error value_reader::end_field() {
   return {};
 }
 
-error value_reader::end_object() {
+error field_value_reader::end_object() {
   if (object_stack_.empty() || current_members_.empty() || current_members_.back() != nullptr) {
     return {errc::invalid_argument};
   }

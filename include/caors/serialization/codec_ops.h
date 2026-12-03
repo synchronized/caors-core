@@ -17,8 +17,8 @@ class any;
 namespace caors::serialization {
 
 struct context;
-class reader;
-class writer;
+class field_reader;
+class field_writer;
 
 /** @brief codec 解码前必须由调用上下文满足的外部条件。 */
 enum class decode_requirement {
@@ -31,11 +31,11 @@ enum class decode_requirement {
 
 /** @brief 单个类型的序列化 codec 操作表。 */
 struct codec_ops {
-  using write_fn = error (*)(const serialization::context& context, writer& writer,
+  using write_fn = error (*)(const serialization::context& context, field_writer& writer,
                              const meta::any& data);
-  using write_ref_fn = error (*)(const serialization::context& context, writer& writer,
+  using write_ref_fn = error (*)(const serialization::context& context, field_writer& writer,
                                  const meta::any_ref& data);
-  using read_fn = error (*)(const serialization::context& context, reader& reader,
+  using read_fn = error (*)(const serialization::context& context, field_reader& reader,
                             const meta::any_ref& target);
   using value_fn = result<core::value> (*)(const serialization::context& context,
                                            const meta::any& data);

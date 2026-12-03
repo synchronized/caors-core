@@ -171,3 +171,11 @@ Windows x64 MSVC Debug 共享库全量构建通过，81 组 CTest 通过。全�
 普通记录、GUID 向量、嵌套向量和位向量经冻结计划读写普通 JSON。直接写出的记录覆盖缩进、换行转义及复用外部缓冲区。旧静态 Codec、多态构造和借用存储用例通过具体后端验证原有行为。[记录读写](../../tests/serialization/core/write_test.cpp) · [容器读写](../../tests/serialization/container/vector_test.cpp)
 
 Windows x64 MSVC Debug 共享库构建通过，CTest 全量 81 组通过。原安装目录与重定位目录分别通过 5 项消费测试，公有头编译断言覆盖带 Plan 的原生 JSON 读写与被移除的旧重载。[安装包消费用例](../../tests/installed_package/consumer/main.cpp)
+
+### 2026-12-03 冻结 Plan 的读写协议
+
+普通配置、不可变值与 Codec 已共用逻辑读写协议。格式 Reader 持有解析后的标量和成员索引，支持输入释放后乱序读取。路径和时间使用显式 Codec，数学类型采用具名记录。显式选择的借用字符串和序列分别要求稳定存储和等长可写缓冲。原生指针和智能指针仍按 SA12 处理，字段被选中且缺少持久化策略时，计划编译返回字段路径。[计划与格式用例](../../tests/serialization/value/plan_io_test.cpp) · [字段授权用例](../../tests/serialization/value/plan_capture_test.cpp)
+
+Windows x64 MSVC Debug 共享构建通过，CTest 81/81。安装包在原位置和重定位后分别通过 5/5 项消费测试。Windows Clang Debug 编译并运行现有基准程序。旧的通用反射读写、静态自定义 Codec、外部引用及动态工厂仍有字段调度调用方；整体退役须先迁移这些调用及其所有权、错误回滚用例。此项仍阻塞旧调度的删除。
+
+在同一台机器，用相同的 MSVC Debug 消费程序分别链接迁移前与本批安装包。对含一个 float 和一个 int 的记录预热后，复用同一个缓冲区每批写出 1,000 次 JSON，每进程测 7 批，两版交替各运行 3 次。旧版与本批均输出 26 字节，每批在显式跟踪的输出和暂存资源上均新增 0 次分配。三次进程中位数的中位数分别为 18.40 和 19.20 微秒/次；样本范围有重叠，发布时间性能仍需优化构建数据。

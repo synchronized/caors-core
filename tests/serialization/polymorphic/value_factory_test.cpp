@@ -12,7 +12,7 @@ using namespace caors::tests::serialization::polymorphic_value_factory;
 
 namespace {
 
-class envelope_reader final : public caors::serialization::reader {
+class envelope_reader final : public caors::serialization::field_reader {
 public:
   explicit envelope_reader(const caors::core::value& value) noexcept : reader_(value) {}
 
@@ -91,7 +91,7 @@ public:
   [[nodiscard]] caors::error end_object() override { return reader_.end_object(); }
 
 private:
-  caors::serialization::value_reader reader_;
+  caors::serialization::field_value_reader reader_;
 };
 
 } // namespace
@@ -107,7 +107,7 @@ TEST_CASE("serialization - polymorphic value factory roundtrips unique pointer",
   player->name = "Una";
   holder.owner = std::move(owner);
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(holder, writer).succeeded());
   const auto& json = writer.text();
 
@@ -165,7 +165,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource for un
   player->name = "Uma";
   holder.owner = std::move(owner);
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(holder, writer).succeeded());
   const auto& json = writer.text();
 
@@ -206,7 +206,7 @@ TEST_CASE("serialization - polymorphic value factory uses memory resource", "[se
   shared->name = "Rin";
   holder.shared = std::move(shared);
 
-  caors::serialization::json_writer writer;
+  caors::serialization::json_field_writer writer;
   REQUIRE(caors::serialize(holder, writer).succeeded());
   const auto& json = writer.text();
 

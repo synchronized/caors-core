@@ -82,68 +82,27 @@ core::value make_benchmark_actor_record(const benchmark_actor& actor) {
   return value::record(actor_guid, fields).value();
 }
 
-caors::error
-write_benchmark_actor_json_direct(caors::serialization::writer& writer,
-                                  const benchmark_actor& actor,
-                                  std::span<const caors::serialization::field_schema, 4> fields) {
-  caors::error status = writer.begin_object();
-  if (status.failed()) {
-    return status;
-  }
-
-  status = writer.begin_field(fields[0]);
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.write_i64(static_cast<std::int64_t>(actor.id));
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.end_field();
-  if (status.failed()) {
-    return status;
-  }
-
-  status = writer.begin_field(fields[1]);
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.write_f64(static_cast<double>(actor.health));
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.end_field();
-  if (status.failed()) {
-    return status;
-  }
-
-  status = writer.begin_field(fields[2]);
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.write_bool(actor.active);
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.end_field();
-  if (status.failed()) {
-    return status;
-  }
-
-  status = writer.begin_field(fields[3]);
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.write_string(std::string_view{actor.name.data(), actor.name.size()});
-  if (status.failed()) {
-    return status;
-  }
-  status = writer.end_field();
-  if (status.failed()) {
-    return status;
-  }
-
-  return writer.end_object();
+caors::error write_benchmark_actor_json_direct(caors::serialization::writer& writer,
+                                               const benchmark_actor& actor) {
+  if (auto e = writer.begin_record({}, 4))
+    return e;
+  if (auto e = writer.field("id"))
+    return e;
+  if (auto e = writer.write_i64(actor.id))
+    return e;
+  if (auto e = writer.field("health"))
+    return e;
+  if (auto e = writer.write_f32(actor.health))
+    return e;
+  if (auto e = writer.field("active"))
+    return e;
+  if (auto e = writer.write_bool(actor.active))
+    return e;
+  if (auto e = writer.field("name"))
+    return e;
+  if (auto e = writer.write_string(actor.name))
+    return e;
+  return writer.end_record();
 }
 
 void print_memory_statistics(std::string_view name, const caors::memory_statistics& statistics,

@@ -11,7 +11,7 @@ namespace {
 using path_codec = standard_codec<std::filesystem::path>;
 } // namespace
 
-error path_codec::write(logical::writer& out, const std::filesystem::path& value) {
+error path_codec::write(writer& out, const std::filesystem::path& value) {
   std::u8string text;
 #if CAORS_HAS_EXCEPTIONS
   try {
@@ -28,14 +28,14 @@ error path_codec::write(logical::writer& out, const std::filesystem::path& value
   return out.write_string(bytes);
 }
 
-result<std::filesystem::path> path_codec::construct(logical::reader_node in) {
+result<std::filesystem::path> path_codec::construct(reader_node in) {
   auto text = in.string();
   if (!text || !serialization::detail::is_valid_utf8(*text))
     return unexpected{error{errc::invalid_argument}};
   return std::filesystem::path{std::u8string{text->begin(), text->end()}};
 }
 
-error path_codec::restore_into(logical::reader_node in, std::filesystem::path& target) {
+error path_codec::restore_into(reader_node in, std::filesystem::path& target) {
   auto value = construct(in);
   if (!value)
     return value.error();

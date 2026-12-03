@@ -4,7 +4,7 @@
 #ifndef CAORS_SERIALIZATION_H_
 #define CAORS_SERIALIZATION_H_
 
-#include "caors/math/serialization.h"
+#include "caors/math.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/serialization/codec.h"
 #include "caors/serialization/config_validation.h"
@@ -12,6 +12,7 @@
 #include "caors/serialization/json_options.h"
 #include "caors/serialization/json_reader.h"
 #include "caors/serialization/json_writer.h"
+#include "caors/serialization/math_records.h"
 #include "caors/serialization/messagepack.h"
 #include "caors/serialization/operations.h"
 #include "caors/serialization/plan_set.h"
