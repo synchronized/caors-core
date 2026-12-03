@@ -333,7 +333,7 @@ buffer：
 | `serialization::context` | 兼容静态 Codec 的调用上下文 | 由使用该接口的回调解释其配置 |
 | `json_options` | JSON 格式选项 | 由具体 reader、writer 或解析入口接收 |
 
-自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。构造参数和工厂由原生记录上的绑定确定。
+自定义逻辑后端使用 `plan.write(writer, root)` 写出，使用 `plan.restore_into(root, reader.root())` 读取。原生记录通过 `constructor_binding` 或 `factory_binding` 声明构造参数，自定义 Codec 可实现 `construct(reader_node, memory_resource*)`。根的深度为 1，单次操作用 `execution_options::max_depth` 限制逻辑树深度。
 
 ### 查询原生记录和字段配置
 

@@ -22,70 +22,15 @@
 
 namespace caors::serialization {
 
-struct context;
-
-inline constexpr std::size_t construction_request_no_index = static_cast<std::size_t>(-1);
-
-/** @brief 序列化读入时需要新建运行期值的位置。 */
-enum class construction_site {
-  value,
-  field,
-  indirect_value,
-  sequence_element,
-  set_element,
-  associative_key,
-  associative_value,
-  pair_first,
-  pair_second,
-  tuple_element,
-  variant_alternative,
-  polymorphic_value,
-};
-
-/** @brief 序列化读入时传给自定义构造策略的上下文信息。 */
-struct construction_request {
-  meta::type type{};
-  meta::type owner_type{};
-  string_name field_name{};
-  construction_site site = construction_site::value;
-  std::size_t index = construction_request_no_index;
-};
-
-/**
- * @brief 自定义构造策略返回的运行期对象和匹配销毁函数。
- *
- * 返回对象会逃出当前临时工作作用域。构造回调必须使用 `context.effective_result_resource()` 或其他
- * 生命周期足够长的资源，不能把对象放入 `context.effective_scratch_resource()`。
- */
-struct construction_result {
-  void* value = nullptr;
-  meta::resource_destroy_fn destroy = nullptr;
-
-  [[nodiscard]] constexpr bool valid() const noexcept {
-    return value != nullptr && destroy != nullptr;
-  }
-};
-
-/**
- * @brief 多态对象和值 wrapper 的 envelope 输出配置。
- *
- * 字段名保持空值时使用默认 `$type`、`$value` 和 `$type_name`。`$type` 始终写入稳定
- * `type_guid`，`$type_name` 只用于调试输出，默认不写出，读入时也不作为类型身份依据。
- */
+/** @brief 兼容 Reader 识别多态封装的字段名；空值分别使用 `$type` 和 `$value`。 */
 struct polymorphic_options {
   string_name type_field{};
   string_name value_field{};
-  string_name type_name_field{};
-  bool write_type_name = false;
 };
 
-/** @brief 字段版本过滤相关的序列化语义选项。 */
+/** @brief 兼容静态 Codec 可读取的调用方版本。 */
 struct field_filter_options {
-  /**
-   * @brief 当前读写使用的 schema version。
-   *
-   * `0` 表示不启用字段版本过滤。传入非 0 版本时，调度层只处理当前版本可见的字段。
-   */
+  /** @brief 由 Codec 解释的版本号，默认值为 0。 */
   std::uint32_t schema_version = 0;
 };
 
@@ -112,44 +57,6 @@ struct string_storage {
 
 private:
   list<string> values_;
-};
-
-/**
- * @brief 反序列化需要创建运行期值时使用的构造策略。
- *
- * 自定义回调返回的对象由反序列化流程接管，失败时调用配套 destroy 回滚；成功转移后由目标值持有。
- * 回调不得返回指向临时工作资源的对象。
- */
-struct construction_options {
-  using construct_fn = construction_result (*)(const construction_request& request,
-                                               const serialization::context& context,
-                                               void* user_data);
-
-  construct_fn construct = nullptr;
-  void* user_data = nullptr;
-  bool use_registered_factory = true;
-  bool use_registered_constructor = true;
-  /** @brief 是否允许使用类型静态节点提供的默认或资源感知构造操作作为最终兜底。 */
-  bool allow_type_default_construction = true;
-
-  [[nodiscard]] constexpr bool has_custom_construct() const noexcept {
-    return construct != nullptr;
-  }
-
-  [[nodiscard]] construction_result create(const construction_request& request,
-                                           const serialization::context& context) const {
-    return construct != nullptr ? construct(request, context, user_data) : construction_result{};
-  }
-};
-
-/** @brief 递归和输入规模相关的序列化限制。 */
-struct limit_options {
-  /**
-   * @brief 最大嵌套深度。
-   *
-   * 默认值用于防止裸指针、wrapper、容器或对象图意外形成无限递归。`0` 表示不限制深度。
-   */
-  std::uint32_t max_depth = 64;
 };
 
 /** @brief 运行期构造和销毁相关的序列化语义选项。 */
@@ -181,7 +88,6 @@ struct borrowed_view_options {
 /** @brief 单次序列化调度的策略配置。 */
 struct context_config {
   field_filter_options fields{};
-  limit_options limits{};
   polymorphic_options polymorphic{};
   borrowed_view_options borrowed_views{};
 };
@@ -189,23 +95,15 @@ struct context_config {
 /** @brief 单次序列化调度可使用的外部服务和解析器。 */
 struct context_resolvers {
   external_ref_options external_refs{};
-  construction_options construction{};
   operation_memory memory{};
 };
 
 /** @brief 单次序列化调度的可变运行期状态。 */
 struct context_state {
   storage_options storage{};
-  construction_request construction{};
-  std::uint32_t current_depth = 0;
 };
 
-/**
- * @brief 单次序列化调度上下文。
- *
- * `config.fields.schema_version == 0` 表示不启用字段版本过滤。传入非 0 版本时，调度层只处理当前
- * 版本可见的字段。
- */
+/** @brief 兼容静态 Codec 和字段后端使用的调用上下文。 */
 struct context {
   meta::context* type_context = nullptr;
   context_config config{};
@@ -241,7 +139,7 @@ struct context {
   /**
    * @brief 判断当前上下文是否满足 codec 的解码前置条件。
    *
-   * 调用方缓冲区和对象图需要专用解码入口；通用上下文暂不隐式提供这两项能力。
+   * 调用方缓冲区须显式授权；对象图解码由宿主管理。
    */
   [[nodiscard]] bool satisfies(decode_requirement requirement) const noexcept {
     switch (requirement) {
@@ -265,54 +163,6 @@ struct context {
 
   [[nodiscard]] memory::memory_resource* effective_scratch_resource() const noexcept {
     return resolvers.memory.scratch_resource;
-  }
-
-  [[nodiscard]] const serialization::construction_options&
-  effective_construction_options() const noexcept {
-    return resolvers.construction;
-  }
-
-  [[nodiscard]] construction_request
-  make_construction_request(meta::type type, construction_site site,
-                            std::size_t index = construction_request_no_index) const noexcept {
-    construction_request request = state.construction;
-    request.type = type;
-    request.site = site;
-    request.index = index;
-    return request;
-  }
-
-  [[nodiscard]] std::uint32_t current_depth() const noexcept { return state.current_depth; }
-
-  [[nodiscard]] bool at_depth_limit() const noexcept {
-    return config.limits.max_depth != 0 && state.current_depth >= config.limits.max_depth;
-  }
-
-  /** @brief 创建下一层嵌套上下文，失败时不修改输出参数。 */
-  [[nodiscard]] error enter_nested_value(context& nested) const noexcept {
-    if (at_depth_limit()) {
-      return {errc::recursion_limit};
-    }
-
-    nested = *this;
-    ++nested.state.current_depth;
-    return {};
-  }
-
-  /** @brief 创建字段读入使用的嵌套上下文，并写入当前字段构造请求。 */
-  [[nodiscard]] error enter_nested_field_value(context& nested, meta::type owner_type,
-                                               string_name field_name,
-                                               meta::type field_type) const noexcept {
-    if (const error status = enter_nested_value(nested); status) {
-      return status;
-    }
-
-    nested.state.construction.owner_type = owner_type;
-    nested.state.construction.field_name = field_name;
-    nested.state.construction.type = field_type;
-    nested.state.construction.site = construction_site::field;
-    nested.state.construction.index = construction_request_no_index;
-    return {};
   }
 };
 

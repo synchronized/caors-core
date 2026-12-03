@@ -57,7 +57,7 @@ Jobs 使用静态 DAG，宿主选择共享或独立执行池，阻塞等待与�
 | 存档字段和类型随版本演进 | 旧 `field_schema` 同时描述原生属性名、写出名和数字 ID；普通配置使用登记的字段名或别名。现有 MessagePack 对象写出用字段名作键。新 Record 以稳定逻辑名标识字段，具名类型保留 GUID，身份序列的元素保留 GUID。[旧字段模型](../../include/caors/serialization/field_schema.h) · [MessagePack 编码](../../src/caors/serialization/messagepack.cpp) | 新数据模型使用稳定名称。若有实际旧样本依赖数字 ID、枚举数值或 Variant 分支下标，在旧格式读入边界按源版本映射成新名称或稳定分支标记。覆盖旧样本所需的兼容不等于保留整套旧 API。 |
 | 同一类型既可按命名字段又可按序列保存 | 新 Plan 已支持显式选择、注册代 Codec 和歧义诊断；旧静态 Codec 走另一条调度路径。[现行选择规则](foundation/serialization.md#现行策略选择) · [策略测试](../../tests/serialization/value/plan_codec_test.cpp) | 延续已确认的规则。显式选择优先，其次注册代 Codec，其余要求唯一默认候选。新增一种反射能力时，已有存档形状不能因遍历顺序而悄然改变。 |
 | 场景对象持有另一个对象或引用资产 | 旧上下文可配置外部引用解析和收集。新 Plan 区分拥有对象和身份引用，前者按已授权的实际类型保存内容，后者只读写 GUID。[旧引用选项](../../include/caors/serialization/external_ref.h) · [身份引用测试](../../tests/serialization/value/reference_graph_test.cpp) | 保留两种所有权语义。资产查找、加载时机和引用失效策略由宿主决定，读一个引用无需遍历整个对象图。 |
-| 离线升级资产、修复持久化路径 | 原生上下文提供字段版本过滤，历史数据通过源版本 Schema 和不可变值迁移。设计还要求脱离旧原生代码的 Data Schema、相邻版本迁移和路径映射。[数据契约](../../include/caors/serialization/data_schema.h) · [设计 R07E/F](foundation/serialization.md) | 用一个有源、目标 Schema 的字段改名样本贯通数据和持久化路径，验证后再扩展规则。保留版本验收项；多文档事务、文件覆写和 Prefab 冲突处理归宿主。 |
+| 离线升级资产、修复持久化路径 | 每一版冻结契约决定字段集合，历史数据通过源版本 Schema 和不可变值迁移。设计还要求脱离旧原生代码的 Data Schema、相邻版本迁移和路径映射。[数据契约](../../include/caors/serialization/data_schema.h) · [设计 R07E/F](foundation/serialization.md) | 用一个有源、目标 Schema 的字段改名样本贯通数据和持久化路径，验证后再扩展规则。保留版本验收项；多文档事务、文件覆写和 Prefab 冲突处理归宿主。 |
 
 M05 已接通原生配置、离线存档及历史契约三条路径。普通配置与多态场景示例使用同一冻结 Plan；自描述 JSON 和 MessagePack 可往返全部逻辑种类；不带类型标记的历史配置可按旧快照读入，跨相邻版本同时迁移数据和持久化路径。调用方式和固定编码见[序列化参考](../reference/serialization.md#离线契约与格式往返)。相机配置示例已使用冻结计划和[数学记录](../reference/math.md#冻结计划的具名记录)。序列化基准和分配样本已迁至冻结计划。M08 已将命名元数据、属性默认值和 Codec 采集迁入不可变 Value。MessagePack 原生入口统一要求 Plan。可变 DOM 及其迁移回调已退役，保留未知字段的工具直接编辑不可变值。原生分支访问继续使用 `meta::cap::variant`。
 
@@ -65,15 +65,15 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 
 #### 无 Plan 原生调用方与旧字段 Schema 的退役条件
 
-`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。公开的原生对象读写已统一到冻结 Plan。旧位置 Codec 和测试对私有字段调度的调用已移除。多态工厂、元组、具名字段和版本迁移已通过冻结 Plan 验证。兼容 Reader 仍可直接解析自定义多态封装；原生对象读写统一由冻结 Plan 执行，旧注册查询只保存类型登记标记。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
+`serialization::type_schema`、`schema_view` 和 `find_schema(type)` 已移除，改用类型与属性的 `metadata().find<T>()`。公开的原生对象读写已统一到冻结 Plan。旧位置 Codec 和测试对私有字段调度的调用已移除。多态工厂、元组、具名字段和版本迁移已通过冻结 Plan 验证。兼容 Reader 仍可直接解析自定义多态封装；字段递归调度使用的上下文构造回调和深度栈已移除。离线 `data_schema` 继续描述逻辑数据，普通 JSON／MessagePack 解析为 `core::value` 时也无需原生注册代。
 
 | 仓内调用方 | 迁移判断 |
 | --- | --- |
 | 示例、序列化基准、安装包使用方 | 相机、多态场景和基准已使用 Plan。安装包使用方通过同代属性绑定和显式根读写 JSON。嵌套记录数组也可保持旧样本的字段名、数值和数组顺序。[安装包用例](../../tests/installed_package/consumer/main.cpp) · [嵌套配置用例](../../tests/serialization/core/nested_struct_test.cpp) |
 | 数据版本与动态上下文 | 迁移范围从首份由冻结 Plan 生成并归档契约的数据开始。字段改名、新增字段的初始值、结构变化与路径映射由相邻版本规则承担。旧调度生成的数据不列入兼容验收，已移除旧字段别名、反序列化时隐式写入属性默认值和未知字段收集列表，重复字段默认报错。借用视图通过业务登记的只写 Codec 保存快照；通用恢复使用拥有型存储，多态构造仍须保留宿主的所有权约束。[跨版本存档](../../tests/serialization/value/record_migration_test.cpp) · [视图快照](../../tests/serialization/codec/builtin_string_view_test.cpp) |
-| 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学具名记录 和基准直接写出均已解除对整份旧 Schema 的依赖。旧调度仍按类型级字段表处理注册、采集和恢复；跨翻译单元的登记、字段查询与写出已使用冻结 Plan。旧注册保留私有字段执行表，公开查询及动态库分离用例使用类型或属性的元数据。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学记录](../../include/caors/serialization/math_records.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
+| 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学具名记录 和基准直接写出均已解除对整份旧 Schema 的依赖。旧注册在提交时校验字段并保存类型登记标记。跨翻译单元的字段查询使用类型或属性的元数据，写出使用冻结 Plan。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学记录](../../include/caors/serialization/math_records.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
 
-冻结 Plan 通过同一套 `writer` 事件采集和写出，JSON、MessagePack 与不可变值提供 `reader_node`。普通配置直接写到可复用缓冲，格式输入先建立索引再预检，节点支持重复和乱序访问。旧静态 Codec 和宿主动态构造仍有字段协议调用方，删除兼容调度须先迁移其生命周期和回滚测试。[统一执行协议](foundation/serialization.md) · [实现与用例](../../tests/serialization/value/plan_io_test.cpp)
+冻结 Plan 通过同一套 `writer` 事件采集和写出，JSON、MessagePack 与不可变值提供 `reader_node`。普通配置直接写到可复用缓冲，格式输入先建立索引再预检，节点支持重复和乱序访问。兼容静态 Codec 可直接使用字段协议；原生对象构造由冻结的构造绑定或业务 Codec 执行。[统一执行协议](foundation/serialization.md) · [实现与用例](../../tests/serialization/value/plan_io_test.cpp)
 
 ## 批次与依赖
 

@@ -365,7 +365,7 @@ public:
 - `objects::weak_ref<T>`：引用计数对象的弱引用，可通过 `lock()` 尝试提升为强引用。
 - `objects::make_ref<T>()`：接入 `memory_resource` 创建引用计数对象并返回强引用。
 - 运行期整数 ID 和持久 GUID 由宿主对象表解析，回调与数据格式见[对象引用序列化](serialization.md#object-pointers)。
-- 读入已有多态实例时由宿主负责其所有权。创建新值可使用序列化上下文的 `resolvers.construction`。
+- 按值恢复独占多态对象时，在注册代登记获准的派生类型。非默认构造的派生对象可通过显式 Codec 的工厂创建，所有权由接管它的字段持有。[原生指针字段](serialization.md#原生指针字段)
 
 ## 后续路线图
 
