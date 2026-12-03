@@ -16,6 +16,7 @@
 #include <vector>
 
 namespace {
+namespace cap = caors::meta::cap;
 
 struct runtime_capability {
   int value = 0;
@@ -32,12 +33,20 @@ struct creator_ops {
   [[nodiscard]] bool valid() const noexcept { return value != nullptr; }
 };
 
-class creator_capability final : public caors::meta::type_capability_base<creator_ops> {
-public:
-  using base_type = caors::meta::type_capability_base<creator_ops>;
-  using base_type::base_type;
+class creator_facade;
+struct creator_capability {
+  using ops_type = creator_ops;
+  using facade_type = creator_facade;
+  static bool validate(const cap::capability_binding<creator_capability>& b) {
+    return b.ops.valid();
+  }
+};
+class creator_facade final : public cap::type_capability_base<creator_capability> {
+  friend class caors::meta::type;
+  using type_capability_base::type_capability_base;
 
-  [[nodiscard]] int value() const noexcept { return valid() ? ops_->value() : 0; }
+public:
+  [[nodiscard]] int value() const noexcept { return valid() ? binding_->ops.value() : 0; }
 };
 
 struct owned_matrix {
@@ -81,29 +90,38 @@ struct matrix_ops {
   }
 };
 
-class matrix_view final : public caors::meta::capability_view_base<matrix_ops> {
-public:
-  using base_type = caors::meta::capability_view_base<matrix_ops>;
-  using base_type::base_type;
-
-  matrix_view() noexcept = default;
-
-  [[nodiscard]] std::size_t rows() const noexcept { return ops()->rows(data()); }
-  [[nodiscard]] std::size_t columns() const noexcept { return ops()->columns(data()); }
-  [[nodiscard]] int get(std::size_t row, std::size_t column) const {
-    return ops()->get(data(), row, column);
-  }
-  void set(std::size_t row, std::size_t column, int value) const {
-    ops()->set(mutable_data(), row, column, value);
+template <cap::access A> class matrix_view;
+class matrix_facade;
+struct matrix_capability {
+  using ops_type = matrix_ops;
+  using facade_type = matrix_facade;
+  template <cap::access A> using view_type = matrix_view<A>;
+  static bool validate(const cap::capability_binding<matrix_capability>& b) {
+    return b.ops.valid();
   }
 };
 
-class matrix_capability final : public caors::meta::type_capability_base<matrix_ops, matrix_view> {
-public:
-  using base_type = caors::meta::type_capability_base<matrix_ops, matrix_view>;
+class matrix_facade final : public cap::type_capability_base<matrix_capability> {
+  friend class caors::meta::type;
+  using type_capability_base::type_capability_base;
+};
 
-  matrix_capability() noexcept = default;
-  explicit matrix_capability(caors::meta::type type) noexcept : base_type(type) {}
+template <cap::access A>
+class matrix_view final : public cap::type_capability_view_base<matrix_capability, A> {
+  friend class cap::type_capability_base<matrix_capability>;
+  using cap::type_capability_view_base<matrix_capability, A>::type_capability_view_base;
+
+public:
+  [[nodiscard]] std::size_t rows() const { return this->binding_->ops.rows(this->data()); }
+  [[nodiscard]] std::size_t columns() const { return this->binding_->ops.columns(this->data()); }
+  [[nodiscard]] int get(std::size_t row, std::size_t column) const {
+    return this->binding_->ops.get(this->data(), row, column);
+  }
+  void set(std::size_t row, std::size_t column, int value) const
+    requires(A == cap::access::read_write)
+  {
+    this->binding_->ops.set(this->host_.mutable_data(), row, column, value);
+  }
 };
 
 struct matrix_settings {
@@ -313,7 +331,7 @@ TEST_CASE("枚举显式注册借用的能力时保留原地址", "[meta]") {
         &capability);
 }
 
-TEST_CASE("meta - type builder stores owned runtime concept table", "[meta]") {
+TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", "[meta]") {
   matrix_ops local_capability{
       &matrix_rows,
       &matrix_columns,
@@ -322,62 +340,48 @@ TEST_CASE("meta - type builder stores owned runtime concept table", "[meta]") {
   };
 
   REQUIRE(caors::registration::type_<owned_matrix>("caors.test.owned_matrix")
-              .capability(local_capability)
+              .capability(cap::capability_binding<matrix_capability>{local_capability})
               .commit()
               .succeeded());
 
   const caors::meta::type type = caors::meta::resolve<owned_matrix>();
-  const matrix_ops* found = type.get_capability<matrix_ops>();
-  REQUIRE(found != nullptr);
-  CHECK(found != &local_capability);
-  CHECK(found->rows != nullptr);
-  CHECK(found->columns != nullptr);
-  CHECK(found->get != nullptr);
-  CHECK(found->set != nullptr);
-
-  CHECK(type.get_capability<matrix_ops>() == found);
-  const matrix_capability capability = type.get_capability<matrix_capability>();
+  local_capability = {};
+  auto capability = type.capability<matrix_capability>();
   REQUIRE(capability);
 
   owned_matrix matrix{};
-  caors::meta::any_ref matrix_ref = caors::meta::any_ref::from(matrix);
-  const matrix_view view = capability.bind(matrix_ref);
+  auto matrix_ref = caors::meta::any_ref::from(matrix);
+  auto view = capability.bind<cap::access::read_write>(matrix_ref);
   REQUIRE(view);
-  view.set(1, 0, 17);
-  CHECK(found->rows(&matrix) == 2);
-  CHECK(found->columns(&matrix) == 2);
-  CHECK(view.rows() == 2);
-  CHECK(view.columns() == 2);
-  CHECK(found->get(&matrix, 1, 0) == 17);
-  CHECK(view.get(1, 0) == 17);
+  view->set(1, 0, 17);
+  CHECK(view->rows() == 2);
+  CHECK(view->columns() == 2);
+  CHECK(matrix.values[2] == 17);
 
-  const matrix_view direct_view = matrix_ref.get_capability<matrix_capability>();
-  REQUIRE(direct_view);
-  CHECK(direct_view.get(1, 0) == 17);
-
-  const matrix_view capability_view = matrix_ref.get_capability<matrix_capability>();
-  REQUIRE(capability_view);
-  CHECK(capability_view.get(1, 0) == 17);
+  auto readonly = matrix_ref.as_const().capability<matrix_capability>();
+  REQUIRE(readonly);
+  CHECK(readonly->get(1, 0) == 17);
+  CHECK_FALSE(
+      capability.bind<cap::access::read_write>(caors::meta::any_ref::from(std::as_const(matrix))));
 
   int wrong_value = 0;
   CHECK_FALSE(capability.bind(caors::meta::any_ref::from(wrong_value)));
 }
 
-TEST_CASE("meta - type capability base auto exposes custom type facade", "[meta]") {
+TEST_CASE("纯类型级创建器协议通过 facade 调用", "[meta]") {
   creator_ops local_ops{&creator_value};
 
   REQUIRE(caors::registration::type_<creator_capability_type>("caors.test.creator_capability_type")
-              .capability(local_ops)
+              .capability(cap::capability_binding<creator_capability>{local_ops})
               .commit()
               .succeeded());
 
   const caors::meta::type type = caors::meta::resolve<creator_capability_type>();
-  const creator_capability capability = type.get_capability<creator_capability>();
+  const auto capability = type.capability<creator_capability>();
 
   REQUIRE(capability);
   CHECK(capability.get_type().id() == type.id());
   CHECK(capability.value() == 31);
-  CHECK(type.has_capability<creator_capability>());
 }
 
 TEST_CASE("meta - type capability combines ops and dynamic data", "[meta]") {

@@ -327,27 +327,17 @@ template <typename Target>
 }
 
 template <typename Target>
-[[nodiscard]] bool custom_argument_conversion_available(const argument& value) noexcept {
-  using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
-  if (!value || !value.get_type()) {
-    return false;
-  }
-
-  const argument_conversion_ops* ops =
-      value.get_type().template get_capability<argument_conversion_ops>();
-  const meta::type target = meta::resolve<target_type>();
-  return ops != nullptr && ops->valid() && target && ops->can_convert(target);
-}
-
-template <typename Target>
 [[nodiscard]] std::optional<argument> try_convert_custom_argument(const argument& value) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
-  if (!value || !value.get_type()) {
+  const auto source = value.get_type();
+  if (!value || !source)
     return std::nullopt;
-  }
 
-  const argument_conversion_ops* ops =
-      value.get_type().template get_capability<argument_conversion_ops>();
+  const layer_call_guard guard{source};
+  if (!guard)
+    return std::nullopt;
+  const auto* ops = static_cast<const argument_conversion_ops*>(
+      find_type_capability(source, capability_key_of<argument_conversion_ops>()));
   const meta::type target = meta::resolve<target_type>();
   if (ops == nullptr || !ops->valid() || !target || !ops->can_convert(target)) {
     return std::nullopt;

@@ -52,8 +52,8 @@ meta value 提供细粒度头和完整聚合头。细粒度头不再依赖 `any.
 | `caors/meta/value/any_ref.h` | `caors::meta::any_ref`、`caors::any_ref` | 需要引用外部 C++ 对象或反射属性。 |
 | `caors/meta/argument.h` | `caors::meta::argument`、`caors::argument`、`meta::arg()`、`meta::move_arg()` | 需要调用反射方法，尤其是需要表达 `T&&` 参数时。 |
 | `caors/meta/value/view_factory.h` | 间接值、pair 和 tuple 的显式 `make_*_view()` 工厂 | 高级代码或内部适配层需要显式创建具体 view。 |
-| `caors/meta/capability_facade.h` | 类型级 capability facade 基类 | 用 `type_capability_base<Ops>` 或 `type_capability_base<Ops, View>` 定义类型级能力。 |
-| `caors/meta/capability_bind.h` | capability 绑定和实例 view helper | 用 `capability_view_base<Ops>`、`capability_bind_traits` 和自动 traits 减少实例 view 样板代码。 |
+| `caors/meta/cap/type_capability_base.h` | 类型级协议句柄 | 通过 `type.capability<C>()` 取得。 |
+| `caors/meta/cap/type_capability_view_base.h` | 绑定对象的协议视图 | 通过 `ref.capability<C>()` 取得，写入需请求读写权限。 |
 | `caors/meta/value/view_factory.h` | 显式创建 pair、tuple 元素视图 | 对现有引用调用 `make_pair_view(ref)` 或 `make_tuple_view(ref)`。 |
 | `caors/meta/cap/associative.h`、`caors/meta/cap/set.h` | `cap::associative_view`、`cap::set_view` | 按键查找、同步访问或遍历只读键值。 |
 | `caors/meta/cap/variant.h` | `cap::variant`、`cap::variant_view` | 查询候选类型，访问当前分支或在可写宿主中安装候选。 |

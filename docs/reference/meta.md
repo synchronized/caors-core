@@ -101,7 +101,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
 - `caors/meta/capability_traits.h`：capability key、traits 和类型/实例能力查询扩展点。
 - `caors/meta/static_capability.h`：按 C++ 类型聚合静态能力的模块化扩展点。
-- `caors/meta/capability_facade.h`：类型级 capability facade 基类，以及 factory/constructor facade。
+- `caors/meta/cap/type_capability_base.h`：提供类型级协议句柄和宿主绑定。
 - `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
 - `caors/meta/value_ops.h`：值布局、生命周期、factory 和 constructor 的底层 ops 结构体。
 - `caors/meta/value.h`：`meta::value`、`meta::any`、`meta::any_ref`、运行期容器 view 和
@@ -975,13 +975,12 @@ if (const matrix_ops* ops = caors::meta::find<matrix>().get_capability<matrix_op
 
 - `meta::type::get_capability<T>()` / `has_capability<T>()`：面向普通运行期扩展能力。默认返回
   `const T*`，内置公开 facade 可特化为直接返回能力对象。
-- `meta::type::capability<meta::cap::sequence>()`、`get_capability<objects::ptr_capability>()`
+- `meta::type::capability<meta::cap::sequence>()`
   和 `capability<serialization::cap::codec>()`：面向类型级公开 facade。
 - `meta::type::get_raw_ops<T>()` / `has_raw_ops<T>()`：面向 `*_ops` 这类类型擦除函数表。调用点需要自行处理
   空指针、对象绑定和类型匹配。
 - 实例级访问优先使用 capability 查询绑定后的 view，例如
-  `any_ref::capability<meta::cap::sequence>()` 或
-  `any_ref::get_capability<objects::ptr_capability>()`，避免业务代码直接传递 `void*`。
+  `any_ref::capability<meta::cap::sequence>()`，避免业务代码直接传递 `void*`。
 
 ### raw ops
 
@@ -994,8 +993,7 @@ API；它的约束是更接近 concept table，需要调用方明确绑定对象
 - 返回值可能为空，调用前需要检查。
 - raw ops 只描述类型能力，不绑定具体对象实例。
 - 传入 `void*` / `const void*` 时，调用方必须保证对象实际类型和 ops 对应类型一致。
-- 普通业务代码优先使用 `get_capability<Capability>()` 或
-  `any_ref::get_capability<Capability>()`。
+- 协议使用方优先通过 `type.capability<C>()` 或 `ref.capability<C>()` 访问。
 - 对外 API 如果需要暴露能力，优先包一层 `*_capability` 或 `*_view`，不要直接要求用户操作 raw ops。
 
 典型模式是把 raw ops 封装进一个类型级 facade，再由 facade 绑定到具体实例；完整示例见下方用户自定义
@@ -1010,87 +1008,7 @@ auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta:
 auto view = sequence.bind(caors::meta::any_ref::from(values));
 ```
 
-用户自定义 capability 默认直接返回 `const Capability*`。如果希望对外也像内置能力一样返回 facade，
-可以按能力形态分成两类：
-
-- 纯类型级能力继承 `meta::type_capability_base<Ops>`，例如 factory、codec 或编辑器元信息查询。
-- 绑定实例后使用的能力继承 `meta::capability_view_base<Ops>`，例如矩阵元素访问、容器视图或对象指针视图。
-
-纯类型级能力只需要定义 `*_ops` 和 facade 类，不需要手写 `type_capability_traits`：
-
-```cpp
-struct matrix_factory_ops {
-  matrix* (*create)() = nullptr;
-
-  [[nodiscard]] bool valid() const noexcept {
-    return create != nullptr;
-  }
-};
-
-class matrix_factory : public caors::meta::type_capability_base<matrix_factory_ops> {
-public:
-  using base_type = caors::meta::type_capability_base<matrix_factory_ops>;
-  using base_type::base_type;
-
-  [[nodiscard]] matrix* create() const {
-    return valid() ? ops_->create() : nullptr;
-  }
-};
-
-auto factory = caors::meta::resolve<matrix>().get_capability<matrix_factory>();
-matrix* value = factory.create();
-```
-
-实例级能力推荐同时提供类型级 facade 和实例级 view：定义 `*_ops` 函数表，让 view 继承
-`meta::capability_view_base<Ops>`，再让 capability 继承 `meta::type_capability_base<Ops, View>`。
-这样 `meta::type::get_capability<Capability>()` 返回类型级 facade，
-`any_ref::get_capability<Capability>()` 返回绑定后的实例 view，并且不需要手写 `view_type` 和 `bind()`。
-
-```cpp
-struct matrix_ops {
-  std::size_t (*rows)(const void*) = nullptr;
-  std::size_t (*columns)(const void*) = nullptr;
-
-  [[nodiscard]] bool valid() const noexcept {
-    return rows != nullptr && columns != nullptr;
-  }
-};
-
-class matrix_view : public caors::meta::capability_view_base<matrix_ops> {
-public:
-  using base_type = caors::meta::capability_view_base<matrix_ops>;
-  using base_type::base_type;
-
-  [[nodiscard]] std::size_t rows() const noexcept { return ops()->rows(data()); }
-  [[nodiscard]] std::size_t columns() const noexcept { return ops()->columns(data()); }
-};
-
-class matrix_capability : public caors::meta::type_capability_base<matrix_ops, matrix_view> {
-public:
-  using base_type = caors::meta::type_capability_base<matrix_ops, matrix_view>;
-  using base_type::base_type;
-};
-```
-
-注册后可以直接从类型或实例查询：
-
-```cpp
-caors::registration::type_<matrix>("game.matrix")
-    .capability(matrix_ops{&matrix_rows, &matrix_columns})
-    .commit();
-
-auto matrix_type = caors::meta::resolve<matrix>();
-auto capability = matrix_type.get_capability<matrix_capability>();
-
-matrix value{};
-auto view = capability.bind(caors::meta::any_ref::from(value));
-auto rows = view.rows();
-
-auto direct_view = caors::meta::any_ref::from(value).get_capability<matrix_capability>();
-```
-
-这个 helper 解决的是重复编写 `type_capability_traits<Facade>`、`capability_view_traits<Capability>` 和基础存储的问题。
-实例查询应传入 capability 类型；`any_ref::get_capability<View>()` 这类直接传 view 的旧查询方式不再保留。
+自定义协议用 Contract 声明 `ops_type` 和 `facade_type`。纯类型级协议可直接在 `meta::cap::type_capability_base<C>` 的派生类上提供查询。需要访问对象时，再声明 `template <meta::cap::access A> using view_type`，并让视图继承 `meta::cap::type_capability_view_base<C, A>`。将函数表和可选配置作为一份 `meta::cap::capability_binding<C>` 登记。`type.capability<C>()` 取得类型句柄，`ref.capability<C>()` 绑定只读视图，写入须显式请求 `cap::access::read_write`。[创建器与矩阵示例](../../tests/meta/capability/capability_test.cpp)
 
 推荐优先使用 Proxy 风格的 convention builder。它把“成员名”和“函数签名”分开描述，用户不需要手写
 `ops`、`view`、调用参数名或 model：

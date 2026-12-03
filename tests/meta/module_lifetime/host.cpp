@@ -12,7 +12,6 @@
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/variant.h"
-#include "caors/meta/capability_facade.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_accessor.h"

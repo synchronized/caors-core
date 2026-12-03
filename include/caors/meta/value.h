@@ -4,7 +4,6 @@
 #ifndef CAORS_META_VALUE_H_
 #define CAORS_META_VALUE_H_
 
-#include "caors/meta/capability_bind.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/any_storage.h"

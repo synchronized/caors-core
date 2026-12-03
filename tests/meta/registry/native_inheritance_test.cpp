@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/memory/tracking.h"
-#include "caors/meta/capability_facade.h"
 #include "caors/meta/error.h"
 #include "caors/registration.h"
 

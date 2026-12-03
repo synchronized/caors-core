@@ -4,7 +4,6 @@
 #ifndef CAORS_REGISTRATION_ENUM_BUILDER_H_
 #define CAORS_REGISTRATION_ENUM_BUILDER_H_
 
-#include "caors/meta/capability_bind.h"
 #include "caors/meta/detail/enumeration_registration.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/static_type_record_model.h"

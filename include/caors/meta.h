@@ -8,7 +8,6 @@
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/scalar.h"
 #include "caors/meta/capability.h"
-#include "caors/meta/capability_facade.h"
 #include "caors/meta/context.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/method.h"
