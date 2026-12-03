@@ -57,6 +57,7 @@ struct plan_node {
   plan_nullability nullability = plan_nullability::unknown;
   const meta::cap::optional_ops* optional = nullptr;
   meta::type native;
+  const meta::value_storage_ops* storage = nullptr;
   base::guid guid{};
   std::uint32_t record_version = 0;
   core::value_kind scalar_kind{};

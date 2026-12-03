@@ -11,12 +11,12 @@
 
 ## 用冻结 Plan 读写普通配置
 
-根登记 `plan_operation::capture | plan_operation::restore_into` 后，从计划集取出 `plan`，用同代的 `meta::any_ref` 绑定宿主。下面的 `host` 指向一个已存在的配置对象。
+根登记 `plan_operation::capture | plan_operation::restore_into` 后，从计划集取出 `plan`。JSON 和 MessagePack 入口可以直接接收原生配置对象：它们使用计划所属注册代和编译好的字段绑定，宿主原生类型须匹配根类型。已有同代 `meta::any_ref` 的动态调用方也可传入借用。
 
 ```cpp
-auto loaded = caors::serialization::read_json_from(plan, host, json_text);
+auto loaded = caors::serialization::read_json_from(plan, config, json_text);
 if (!loaded) return loaded.error().cause;
-auto saved = caors::serialization::to_json(plan, host.as_const());
+auto saved = caors::serialization::to_json(plan, config);
 ```
 
 记录写出稳定字段名，位置序列写成数组，枚举写登记名称，GUID 和身份引用写为字符串。可选字段缺失时原地恢复保留原值，显式 `null` 清空该字段。输入中的未知字段默认报错，可通过 `execution_options::ignore_unknown_fields` 跳过。普通 JSON writer 以可往返的十进制文本写出有限浮点数。64 位整数使用整数读写。`execution_options::max_bytes` 限制整份普通配置输入或输出的字节数，默认 64 MiB。

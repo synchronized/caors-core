@@ -51,13 +51,12 @@ int main() {
 
   scene source{core::make_owned_as<actor, player>()};
   static_cast<player&>(*source.owner).level = 12;
-  auto json = ser::to_json(plan, meta::make_any_ref(type, source).as_const());
+  auto json = ser::to_json(plan, source);
   if (!json)
     return 1;
   tracking_resource tracking(&get_system_memory_resource());
   scene restored;
-  if (!ser::read_json_from(plan, meta::make_any_ref(type, restored), *json,
-                           {.result_resource = &tracking}))
+  if (!ser::read_json_from(plan, restored, *json, {.result_resource = &tracking}))
     return 1;
   const auto* actual = dynamic_cast<const player*>(restored.owner.get());
   if (!actual || actual->level != 12)

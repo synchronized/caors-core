@@ -133,3 +133,7 @@ Windows x64 MSVC Debug 共享库全量构建通过，81 组 CTest 全部通过�
 固定 JSON 和 MessagePack 输入都能把旧名 `points` 读为现有字段 `score`。带两个 `id` 的原生配置沿用首次匹配，显式解析不可变记录时报告重复名称。嵌套字段和字符串在释放解析用栈后仍可读。[字段别名回归](../../tests/serialization/core/read_test.cpp) · [固定字节与生命周期](../../tests/serialization/messagepack/messagepack_test.cpp)
 
 Windows x64 MSVC Debug 共享库全量构建及 81 组 CTest 全部通过，静态库的 9 组序列化测试全部通过。在全新前缀安装共享库后，5 组下游消费测试全部通过，已验证安装目录中没有旧 DOM 头文件。兼容性验证使用仓内固定样本，尚未覆盖项目外的实际存档。
+
+## 2026-12-03 冻结计划接收原生宿主并复用反射绑定
+
+在同一份冻结计划下，原生宿主和同代反射借用通过相同的 JSON、MessagePack 入口。关卡样本覆盖改名字段、排除的临时字段、固定字节和错误宿主类型，跨代属性绑定被拒绝。兼容读取沿已登记属性检查嵌套未知字段。Windows x64 MSVC Debug 共享库全量 81 组 CTest 通过，静态库的 Meta Value、Serialization Core 和 Serialization Value 三组通过。相机配置和独占多态对象两个示例均完成读写往返。[普通格式用例](../../tests/serialization/value/plan_io_test.cpp) · [属性权限用例](../../tests/meta/value/any_ref_access_test.cpp)

@@ -163,6 +163,7 @@ public:
     const auto index = plans_.nodes.size();
     indices_.emplace(type.id().value(), index);
     plans_.nodes.emplace_back().native = type;
+    plans_.nodes[index].storage = type.get_raw_ops<meta::value_storage_ops>();
     const auto* policy = type.metadata().find<record>();
     const meta::native_construction* construction = nullptr;
     std::span<const base::string> bound_fields;
@@ -380,7 +381,7 @@ public:
         return at_field(plan_error{errc::invalid_field}, name);
       if (!names.insert(name).second)
         return at_field(plan_error{errc::duplicate_name}, name);
-      auto reader = meta::property_binding::bind(plans_.registry, type, property.name());
+      auto reader = meta::property_binding::bind(plans_.registry, property);
       if (!reader)
         return at_field(plan_error{reader.error()}, name);
       auto child = compile(reader->value_type(), depth + 1);
@@ -813,6 +814,8 @@ unexpected<plan_error> detail::at_entry(plan_error reason, std::size_t index, bo
   reason.path.emplace(reason.path.begin(), key ? "key" : "value");
   return at_index(std::move(reason), index);
 }
+
+meta::type plan::root_type() const noexcept { return data_->nodes[index_].native; }
 
 error plan_set_builder::add_root(meta::type type, plan_operation operations) {
   if (!registry_.owns(type))

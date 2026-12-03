@@ -50,15 +50,15 @@ int main() {
   config.projection =
       caors::math::perspective_rh_zo(caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F, 100.0F);
 
-  auto text = ser::to_json(plan, meta::make_any_ref(type, config).as_const());
+  auto text = ser::to_json(plan, config);
   if (!text)
     return 1;
   std::cout << *text << '\n';
 
   camera_config decoded{};
-  if (!ser::read_json_from(plan, meta::make_any_ref(type, decoded), *text) ||
-      decoded.position != config.position || decoded.rotation != config.rotation ||
-      decoded.viewport != config.viewport || decoded.projection != config.projection)
+  if (!ser::read_json_from(plan, decoded, *text) || decoded.position != config.position ||
+      decoded.rotation != config.rotation || decoded.viewport != config.viewport ||
+      decoded.projection != config.projection)
     return 1;
   std::cout << "decoded_position=(" << decoded.position.x << ", " << decoded.position.y << ", "
             << decoded.position.z << ")\n";

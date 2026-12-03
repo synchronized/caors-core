@@ -4,7 +4,6 @@
 #ifndef CAORS_SERIALIZATION_OPERATIONS_H_
 #define CAORS_SERIALIZATION_OPERATIONS_H_
 
-#include "caors/meta/property.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/serialization/bytes.h"
@@ -39,11 +38,6 @@ template <typename T>
   return caors::meta::find<T>(context.effective_type_context());
 }
 
-[[nodiscard]] inline meta::type find_registered_type(const serialization::context& context,
-                                                     type_id id) {
-  return meta::find(context.effective_type_context(), id);
-}
-
 } // namespace detail
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象写入指定后端。 */
@@ -54,12 +48,7 @@ template <typename T> [[nodiscard]] error serialize(const T& object, writer& wri
     return {errc::missing_type};
   }
 
-  const meta::type meta_type = detail::find_registered_type(context, type.id());
-  if (!meta_type) {
-    return {errc::not_found};
-  }
-
-  return detail::serialize(context, meta_type, &object, writer);
+  return detail::serialize(context, type, &object, writer);
 }
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文写入指定后端。 */
@@ -71,12 +60,7 @@ template <typename T>
     return {errc::missing_type};
   }
 
-  const meta::type meta_type = detail::find_registered_type(context, type.id());
-  if (!meta_type) {
-    return {errc::not_found};
-  }
-
-  return detail::serialize(context, meta_type, &object, writer);
+  return detail::serialize(context, type, &object, writer);
 }
 
 /** @brief 将不可变值写入指定后端。 */
@@ -94,215 +78,6 @@ template <typename T>
 
 namespace detail {
 
-[[nodiscard]] inline base::string_name
-schema_serialized_field_name(const serialization::field_schema& field) noexcept {
-  return field.serialized_name.empty() ? field.field_name : field.serialized_name;
-}
-
-[[nodiscard]] inline bool
-schema_member_matches_field(const core::record_field& member,
-                            const serialization::field_schema& field) noexcept {
-  const base::string_name name = schema_serialized_field_name(field);
-  if (!name.empty() && member.name == name) {
-    return true;
-  }
-
-  return !field.legacy_serialized_name.empty() && member.name == field.legacy_serialized_name;
-}
-
-[[nodiscard]] inline const serialization::field_schema*
-find_schema_member_field(const serialization::type_schema& schema,
-                         const core::record_field& member) noexcept {
-  for (const serialization::field_schema& field : schema.fields) {
-    if (schema_member_matches_field(member, field)) {
-      return &field;
-    }
-  }
-
-  return nullptr;
-}
-
-[[nodiscard]] inline schema_path append_schema_member_path(const schema_path& path,
-                                                           const core::record_field& member) {
-  schema_path nested = path;
-  nested.push_back(schema_path_segment{
-      schema_path_segment_kind::member,
-      string_name{member.name},
-      0,
-      0,
-  });
-  return nested;
-}
-
-[[nodiscard]] inline schema_path append_schema_index_path(const schema_path& path,
-                                                          schema_path_segment_kind kind,
-                                                          std::size_t index) {
-  schema_path nested = path;
-  nested.push_back(schema_path_segment{
-      kind,
-      {},
-      0,
-      index,
-  });
-  return nested;
-}
-
-[[nodiscard]] inline meta::type schema_unwrap_inline_indirect_type(meta::type type) {
-  for (std::uint32_t depth = 0; type && depth < 64; ++depth) {
-    const meta::type_kind kind = type.kind();
-    if ((kind != meta::type_kind::raw_pointer && kind != meta::type_kind::wrapper) ||
-        type.wrapper() != meta::wrapper_semantics::inline_value) {
-      break;
-    }
-
-    type = type.get_value_type();
-  }
-
-  return type;
-}
-
-[[nodiscard]] inline meta::type schema_field_type(const meta::type& owner_type,
-                                                  const serialization::field_schema& field) {
-  const meta::property property =
-      owner_type.find_property(field.field_name, meta::member_search::include_bases);
-  return property ? property.get_type() : meta::type{};
-}
-
-[[nodiscard]] inline error schema_check_path_depth(const serialization::context& context,
-                                                   const schema_path& path) noexcept {
-  return context.config.limits.max_depth != 0 && path.size() >= context.config.limits.max_depth
-             ? error{errc::recursion_limit}
-             : error{};
-}
-
-[[nodiscard]] inline error apply_unknown_field_policy_tree(const serialization::context& context,
-                                                           const meta::type& type,
-                                                           const core::value& value,
-                                                           const schema_path& path);
-
-[[nodiscard]] inline error
-apply_unknown_field_policy_to_nested_value(const serialization::context& context,
-                                           meta::type value_type, const core::value& value,
-                                           const schema_path& path) {
-  if (const error status = schema_check_path_depth(context, path); status) {
-    return status;
-  }
-
-  value_type = schema_unwrap_inline_indirect_type(value_type);
-  if (value_type.kind() == meta::type_kind::sequence || value_type.kind() == meta::type_kind::set) {
-    const meta::type element_type = schema_unwrap_inline_indirect_type(value_type.get_value_type());
-    const core::value_sequence* elements = value.as_sequence();
-    if (elements == nullptr || !serialization::contains(element_type)) {
-      return {};
-    }
-
-    for (std::size_t index = 0; index < elements->elements.size(); ++index) {
-      schema_path element_path =
-          append_schema_index_path(path, schema_path_segment_kind::element, index);
-      if (const error status = apply_unknown_field_policy_tree(
-              context, element_type, elements->elements[index].content, element_path);
-          status) {
-        return status;
-      }
-    }
-
-    return {};
-  }
-
-  if (value_type.kind() == meta::type_kind::associative) {
-    const meta::type mapped_type = schema_unwrap_inline_indirect_type(value_type.get_value_type());
-    const core::value_map* entries = value.as_map();
-    if (entries == nullptr || !serialization::contains(mapped_type)) {
-      return {};
-    }
-
-    for (std::size_t index = 0; index < entries->entries.size(); ++index) {
-      schema_path mapped_path =
-          append_schema_index_path(path, schema_path_segment_kind::dictionary_value, index);
-      if (const error status = apply_unknown_field_policy_tree(
-              context, mapped_type, entries->entries[index].content, mapped_path);
-          status) {
-        return status;
-      }
-    }
-
-    return {};
-  }
-
-  if (!value.as_record() || !serialization::contains(value_type)) {
-    return {};
-  }
-
-  return apply_unknown_field_policy_tree(context, value_type, value, path);
-}
-
-[[nodiscard]] inline error apply_unknown_field_policy(const serialization::context& context,
-                                                      const meta::type& type,
-                                                      const core::value& value) {
-  scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  const schema_path root{allocator<schema_path_segment>{scratch_scope.resource()}};
-  return apply_unknown_field_policy_tree(context, type, value, root);
-}
-
-[[nodiscard]] inline error apply_unknown_field_policy_tree(const serialization::context& context,
-                                                           const meta::type& type,
-                                                           const core::value& value,
-                                                           const schema_path& path) {
-  if (context.config.schema.unknown_fields == unknown_field_policy::ignore || !value.as_record()) {
-    return {};
-  }
-
-  const serialization::schema_view schema_view = serialization::find_schema(type);
-  const serialization::type_schema* schema = schema_view.raw();
-  if (schema == nullptr) {
-    return {errc::missing_type};
-  }
-
-  if (!schema_view.valid()) {
-    return {errc::invalid_type};
-  }
-
-  for (const core::record_field& member : value.as_record()->fields) {
-    const serialization::field_schema* field = find_schema_member_field(*schema, member);
-    if (field != nullptr) {
-      const meta::type field_type = schema_field_type(type, *field);
-      schema_path nested_path = append_schema_member_path(path, member);
-      if (const error status = apply_unknown_field_policy_to_nested_value(
-              context, field_type, member.content, nested_path);
-          status) {
-        return status;
-      }
-      continue;
-    }
-
-    switch (context.config.schema.unknown_fields) {
-    case unknown_field_policy::ignore:
-      break;
-    case unknown_field_policy::preserve:
-      if (context.state.schema.preserved_unknown_fields != nullptr) {
-        context.state.schema.preserved_unknown_fields->push_back(member);
-      }
-      if (context.state.schema.preserved_unknown_field_entries != nullptr) {
-        schema_path preserved_path{
-            path.begin(),
-            path.end(),
-            allocator<schema_path_segment>{context.effective_result_resource()},
-        };
-        context.state.schema.preserved_unknown_field_entries->push_back(preserved_unknown_field{
-            std::move(preserved_path),
-            type,
-            member,
-        });
-      }
-      break;
-    case unknown_field_policy::reject:
-      return {errc::invalid_field};
-    }
-  }
-
-  return {};
-}
-
 template <typename T>
 [[nodiscard]] error read_dom_value_from(const serialization::context& context, T& object,
                                         const core::value& value) {
@@ -312,20 +87,7 @@ template <typename T>
     return {errc::missing_type};
   }
 
-  const meta::type meta_type = find_registered_type(context, type.id());
-  if (!meta_type) {
-    return {errc::not_found};
-  }
-
-  if (context.config.schema.unknown_fields != unknown_field_policy::ignore && value.as_record()) {
-    if (const error status = apply_unknown_field_policy(context, meta_type, value); status) {
-      return status;
-    }
-  }
-
-  scratch_memory_scope scratch_scope{context.effective_scratch_resource()};
-  serialization::value_reader reader{value, scratch_scope.resource()};
-  return detail::deserialize(context, meta_type, &object, reader);
+  return detail::read_value(context, type, &object, value);
 }
 
 template <typename T>
@@ -351,12 +113,7 @@ template <typename T>
   const meta::type type = find_registered_type<value_type>(context);
   if (!type.registered())
     return {errc::missing_type};
-  const meta::type meta_type = find_registered_type(context, type.id());
-  if (!meta_type) {
-    return {errc::not_found};
-  }
-
-  return deserialize(context, meta_type, &object, reader);
+  return deserialize(context, type, &object, reader);
 }
 
 } // namespace detail
@@ -369,12 +126,7 @@ template <typename T> [[nodiscard]] error deserialize(T& object, reader& reader)
     return {errc::missing_type};
   }
 
-  const meta::type meta_type = detail::find_registered_type(context, type.id());
-  if (!meta_type) {
-    return {errc::not_found};
-  }
-
-  return detail::deserialize(context, meta_type, &object, reader);
+  return detail::deserialize(context, type, &object, reader);
 }
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文从指定后端读入。 */
@@ -385,12 +137,7 @@ template <typename T>
     return {errc::missing_type};
   }
 
-  const meta::type meta_type = detail::find_registered_type(context, type.id());
-  if (!meta_type) {
-    return {errc::not_found};
-  }
-
-  return detail::deserialize(context, meta_type, &object, reader);
+  return detail::deserialize(context, type, &object, reader);
 }
 
 /** @brief 按上下文从不可变值读回对象。 */
@@ -438,12 +185,7 @@ template <typename T> [[nodiscard]] value_result to_value(const T& object) {
     return caors::unexpected{caors::error{errc::missing_type}};
   }
 
-  const meta::type meta_type = detail::find_registered_type(context, type.id());
-  if (!meta_type) {
-    return caors::unexpected{caors::error{errc::not_found}};
-  }
-
-  return detail::to_serialization_value(context, meta_type, &object);
+  return detail::to_serialization_value(context, type, &object);
 }
 
 /** @brief 把已注册序列化和 meta 字段信息的 C++ 对象按上下文转换为不可变值。 */
@@ -454,12 +196,7 @@ template <typename T>
     return caors::unexpected{caors::error{errc::missing_type}};
   }
 
-  const meta::type meta_type = detail::find_registered_type(context, type.id());
-  if (!meta_type) {
-    return caors::unexpected{caors::error{errc::not_found}};
-  }
-
-  return detail::to_serialization_value(context, meta_type, &object);
+  return detail::to_serialization_value(context, type, &object);
 }
 
 /** @brief 把对象写入简单文本 buffer。 */

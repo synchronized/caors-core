@@ -91,6 +91,7 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   CHECK(object.number == 11);
   auto other = build();
   auto foreign = meta::make_any_ref(other.resolve<host>(), object);
+  CHECK_FALSE(meta::property_binding::bind(other, type.property_at(0)));
   auto field = type.find_property("number");
   CHECK(field.get_ref(ro).get_type().same_context_type(registry.resolve<int>()));
   CHECK_FALSE(field.get_ref(foreign));

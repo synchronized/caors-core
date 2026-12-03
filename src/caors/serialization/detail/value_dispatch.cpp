@@ -172,8 +172,6 @@ make_value_or_object_serialized_value(const any_ref& value, const serialization:
   return {errc::unsupported};
 }
 
-} // namespace
-
 field_runtime_schema compile_field_schema(const meta::type& owner_type,
                                           const serialization::field_schema& field) {
   field_runtime_schema result{};
@@ -217,6 +215,8 @@ field_runtime_schema compile_field_schema(const meta::type& owner_type,
                              kind == meta::type_kind::variant;
   return result;
 }
+
+} // namespace
 
 error compile_type_schema(const meta::type& owner_type, serialization::type_schema& schema) {
   auto runtime = std::make_shared<type_runtime_schema>();

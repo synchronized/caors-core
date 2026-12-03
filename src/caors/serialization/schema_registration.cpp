@@ -29,12 +29,6 @@ error prepare_type_schema(const meta::type& owner_type, type_schema& schema) {
     }
   }
 
-  for (const field_schema& field : schema.fields) {
-    if (!owner_type.find_property(field.field_name, meta::member_search::include_bases)) {
-      return {errc::not_found};
-    }
-  }
-
   return detail::compile_type_schema(owner_type, schema);
 }
 

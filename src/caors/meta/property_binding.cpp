@@ -12,8 +12,19 @@ result<property_binding> property_binding::bind(const registry_ref& registry, co
                                                 string_name name) {
   if (!registry.owns(owner))
     return unexpected{error{registration_errc::invalid_type}};
+  const auto member = owner.find_property(name, member_search::local_only);
+  if (!member)
+    return unexpected{error{registration_errc::invalid_field}};
+  return bind(registry, member);
+}
+
+result<property_binding> property_binding::bind(const registry_ref& registry,
+                                                const property& member) {
+  const auto owner = member.get_owner_type();
+  if (!registry.owns(owner))
+    return unexpected{error{registration_errc::invalid_type}};
   property_binding reader;
-  reader.property_ = owner.find_property(name, member_search::local_only);
+  reader.property_ = member;
   const auto* data = detail::property_access::data_of(reader.property_);
   if (!data)
     return unexpected{error{registration_errc::invalid_field}};

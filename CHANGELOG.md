@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 冻结计划的 JSON 和 MessagePack 读写现在可直接接收原生对象。已有同代反射借用的调用方式仍然有效。[用冻结计划读写配置](docs/reference/serialization.md#用冻结-plan-读写普通配置)
+
 - 退役可变 `meta::variant`、按数字字段 ID 编辑 DOM 和 `schema_migration_ops`。普通格式解析及 `to_value` 返回 `core::value`，按名称用 `find_field` 查询。旧存档可按历史 Schema 解码再迁移。[迁移说明](docs/reference/serialization.md#读取不可变值)
 
 - 命名元数据、属性默认值和传统 Codec 的 `make_value` 改用不可变的 `core::value`。自定义多态 Reader 通过载荷接口读取，原先重写 `current_variant()` 的后端需要迁移。宿主及插件需一起重编译。[接口迁移](docs/reference/serialization.md)

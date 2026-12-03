@@ -53,17 +53,28 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
   encounter game;
   auto host = meta::make_any_ref(registry.resolve<encounter>(), game);
   constexpr std::string_view config = R"({"spawn":{"seed":18446744073709551615},"delays":[1,3]})";
-  REQUIRE(ser::read_json_from(plan, host, config));
+  REQUIRE(ser::read_json_from(plan, game, config));
   CHECK(game.spawn.seed == std::numeric_limits<std::uint64_t>::max());
   CHECK(game.spawn.limit == 3);
   CHECK(game.delays == std::vector<int>{1, 3});
   REQUIRE(
       ser::read_json_from(plan, host, R"({"spawn":{"limit":null,"seed":18446744073709551615}})"));
   CHECK_FALSE(game.spawn.limit.has_value());
-  auto json = ser::to_json(plan, host.as_const());
+  auto json = ser::to_json(plan, std::as_const(game));
   REQUIRE(json);
   CHECK(*json == R"({"delays":[1,3],"spawn":{"limit":null,"seed":18446744073709551615}})");
   auto saved = plan.capture(host).value();
+
+  SECTION("原生宿主必须匹配冻结计划的根") {
+    wave other;
+    const auto written = ser::to_json(plan, other);
+    REQUIRE_FALSE(written);
+    CHECK(written.error().cause == ser::errc::invalid_type);
+    const auto restored = ser::read_json_from(plan, other, config);
+    REQUIRE_FALSE(restored);
+    CHECK(restored.error().cause == ser::errc::invalid_type);
+    CHECK(other.seed == 7);
+  }
 
   SECTION("二进制后端通过同一组字段和策略恢复记录") {
     constexpr std::uint8_t fixture[] = {0x82, 0xa6, 'd',  'e',  'l',  'a',  'y',  's',  0x92, 1,
@@ -71,7 +82,7 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
                                         'i',  'm',  'i',  't',  0xc0, 0xa4, 's',  'e',  'e',  'd',
                                         0xcf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
     const auto bytes = std::as_bytes(std::span{fixture});
-    auto encoded = ser::to_messagepack(plan, host.as_const());
+    auto encoded = ser::to_messagepack(plan, game);
     REQUIRE(encoded);
     CHECK(std::ranges::equal(encoded->view(), bytes));
     CHECK_FALSE(ser::to_messagepack(plan, host.as_const(), {.max_bytes = bytes.size() - 1}));
@@ -84,7 +95,7 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
     REQUIRE(old_dom);
     CHECK(ser::encode_messagepack(*old_dom).value() == *encoded);
     game = {};
-    REQUIRE(ser::read_messagepack_from(plan, host, bytes));
+    REQUIRE(ser::read_messagepack_from(plan, game, bytes));
     CHECK(plan.capture(host).value() == saved);
     CHECK(game.transient == 90);
   }

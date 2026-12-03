@@ -29,6 +29,11 @@ namespace caors::serialization::detail {
 [[nodiscard]] CAORS_API error deserialize(const serialization::context& context,
                                           const meta::type& type, void* object, reader& reader);
 
+/** @brief 使用已绑定字段检查未知成员，再将不可变值读入目标。 */
+[[nodiscard]] CAORS_API error read_value(const serialization::context& context,
+                                         const meta::type& type, void* object,
+                                         const core::value& value);
+
 /** @brief 通过反射类型视图和上下文构造序列化中间值。 */
 [[nodiscard]] CAORS_API value_result to_serialization_value(const serialization::context& context,
                                                             const meta::type& type,

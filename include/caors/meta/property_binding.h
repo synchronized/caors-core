@@ -18,6 +18,9 @@ public:
   /** @brief 获取本地实例属性，拒绝跨代类型和全局属性。 */
   [[nodiscard]] static CAORS_API result<property_binding> bind(const registry_ref& registry,
                                                                const type& owner, string_name name);
+  /** @brief 绑定已解析的本代实例属性，供遍历属性编译计划时使用。 */
+  [[nodiscard]] static CAORS_API result<property_binding> bind(const registry_ref& registry,
+                                                               const property& member);
   /** @brief 将同代宿主绑定为属性位置，保留宿主的读写权限。 */
   [[nodiscard]] CAORS_API basic_value_ref<true> bind(any_ref host) const;
   [[nodiscard]] CAORS_API basic_value_ref<false> bind(const_any_ref host) const;

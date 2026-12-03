@@ -154,6 +154,8 @@ private:
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
 class plan final {
 public:
+  /** @brief 返回编译根在本注册代中的原生类型，可用于借用宿主。 */
+  [[nodiscard]] CAORS_API meta::type root_type() const noexcept;
   /** @brief 冻结当前根所选的全部逻辑策略。返回的契约与注册代、原生操作和计划寿命独立。 */
   [[nodiscard]] CAORS_API result<data_schema, schema_error> export_schema() const;
   /** @brief 导出此根可达的版本化记录，根位于首项。结果独立拥有字段名，可在计划集销毁后用于迁移。
