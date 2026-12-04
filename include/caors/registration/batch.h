@@ -4,6 +4,7 @@
 #ifndef CAORS_REGISTRATION_BATCH_H_
 #define CAORS_REGISTRATION_BATCH_H_
 
+#include "caors/core/type_name.h"
 #include "caors/core/containers.h"
 #include "caors/base/error.h"
 #include "caors/memory/unique_ptr.h"

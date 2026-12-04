@@ -7,11 +7,49 @@
 #include "caors/meta/registry_builder.h"
 #include "meta_type_basic_test_support.h"
 
+#include <vector>
+
 using namespace caors::tests::meta_type_basic;
+
+namespace {
+struct named_type {};
+struct identified_type {};
+constexpr auto declared_guid = caors::guid::literal("fc367773-91e1-489a-8121-35d3c077a45c");
+} // namespace
+
+template <> struct caors::core::type_name_traits<named_type> {
+  static constexpr std::string_view value = "test.named";
+};
+
+template <> struct caors::core::type_guid_traits<identified_type> {
+  static constexpr auto value = declared_guid;
+};
+
+TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta]") {
+  using namespace caors;
+  static_assert(core::declared_type_name<const named_type&>() == "test.named");
+  static_assert(core::declared_type_guid<named_type>().is_nil());
+  static_assert(core::declared_type_name<identified_type>().empty());
+  static_assert(core::declared_type_guid<volatile identified_type&&>() == declared_guid);
+  static_assert(core::declared_type_guid<identified_type*>().is_nil());
+  static_assert(core::declared_type_name<std::vector<int>>().empty());
+  CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<int>");
+
+  constexpr auto assigned = guid::literal("eae8e622-d495-469a-80b2-30ad0542c43e");
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<named_type>(assigned).commit());
+  REQUIRE_FALSE(builder.type<identified_type>({}, "test.identified").commit());
+  const auto registry = builder.build().value();
+  REQUIRE(registry.resolve(assigned).registered());
+  CHECK(registry.resolve(assigned).same_context_type(registry.resolve("test.named")));
+  REQUIRE(registry.resolve("test.identified").registered());
+  CHECK(registry.resolve("test.identified").guid() == declared_guid);
+}
+
 TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
-  CHECK(caors::core::type_name<int>::value == "int");
-  CHECK(caors::core::type_name<float>::value == "float");
-  CHECK(caors::core::type_name<bool>::value == "bool");
+  CHECK(caors::core::type_name_traits<int>::value == "int");
+  CHECK(caors::core::type_name_traits<float>::value == "float");
+  CHECK(caors::core::type_name_traits<bool>::value == "bool");
 }
 
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {

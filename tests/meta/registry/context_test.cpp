@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/type_name.h"
+#include "caors/core/type_guid.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/scalar/model.h"
 #include "caors/registration.h"
@@ -35,14 +37,12 @@ struct context_capability {
 
 namespace caors::core {
 
-template <> struct type_identity<tests::meta_context::context_identity_type> {
-  [[nodiscard]] static constexpr std::string_view name() noexcept {
-    return "caors.test.meta.context.identity";
-  }
+template <> struct type_name_traits<tests::meta_context::context_identity_type> {
+  static constexpr std::string_view value = "caors.test.meta.context.identity";
+};
 
-  [[nodiscard]] static constexpr base::guid guid() noexcept {
-    return tests::meta_context::context_identity_guid;
-  }
+template <> struct type_guid_traits<tests::meta_context::context_identity_type> {
+  static constexpr base::guid value = tests::meta_context::context_identity_guid;
 };
 
 } // namespace caors::core

@@ -4,7 +4,7 @@
 #ifndef CAORS_REGISTRATION_TYPE_BUILDER_H_
 #define CAORS_REGISTRATION_TYPE_BUILDER_H_
 
-#include "caors/core/type_identity.h"
+#include "caors/core/type_name.h"
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/parent_cast_ops.h"

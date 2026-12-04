@@ -3,35 +3,35 @@
 
 # Traits
 
-类型名称和对象指针的扩展点位于 `caors::traits`。反射能力的强类型适配位于 `caors::meta::cap`。
+类型名称和稳定 GUID 的定制点位于 `caors::core`。反射能力的强类型适配位于 `caors::meta::cap`。
 
 ## 头文件边界
 
-- `caors/traits/type_name.h` 和 `caors/traits/object_ptr.h` 提供类型名称和对象指针的主模板。
+- `caors/core/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/core/type_guid.h` 提供 `type_guid_traits<T>` 和 GUID 查询。
 - `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
 - 各能力子目录的 `traits.h` 定义适配主模板，`std.h` 提供相应的标准库特化。例如顺序容器使用 `caors/meta/cap/sequence/traits.h` 和 `caors/meta/cap/sequence/std.h`。
 - `caors/meta/cap/intrinsic_traits.h` 汇集描述符装配使用的内置适配。
 
-## type_name<T>
+## 类型名称与稳定 GUID
 
-`traits::type_name<T>` 是 C++ 类型到默认类型名的映射。用户类型可以特化它，也可以在注册时直接传入名称。
+两个 trait 可以独立特化。把特化放在使用该类型的翻译单元都能看见的公共头中，位于首次查询或实例化原生描述之前。名称文本须具有静态存储期。
 
 ```cpp
-namespace caors::traits {
+#include "caors/core/type_name.h"
+#include "caors/core/type_guid.h"
 
-template <>
-struct type_name<game::actor> {
-  inline static constexpr std::string_view value = "game.actor";
+template <> struct caors::core::type_name_traits<game::actor> {
+  static constexpr std::string_view value = "game.actor";
 };
 
-} // namespace caors::traits
+template <> struct caors::core::type_guid_traits<game::actor> {
+  static constexpr auto value = caors::guid::literal("e4902927-4f7a-469d-a177-5fe63ae767dc");
+};
 ```
 
-没有默认类型名的类型仍然可以通过显式注册使用：
+通过 `core::declared_type_name<T>()` 和 `core::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref，未声明时分别返回空视图和 nil GUID。Meta 可以组合出 `std.vector<int>` 等容器名称，Core 查询仅返回 trait 的声明值。
 
-```cpp
-caors::registration::type_<game::actor>("game.actor");
-```
+注册时可以补充缺少的名称或 GUID。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 
 ## wrapper_traits<T>
 

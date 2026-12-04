@@ -12,7 +12,7 @@
 #include "caors/meta/cap/tuple/traits.h"
 #include "caors/meta/cap/variant/traits.h"
 #include "caors/meta/cap/wrapper/traits.h"
-#include "caors/core/type_identity.h"
+#include "caors/core/type_name.h"
 
 #include <cstddef>
 #include <string>

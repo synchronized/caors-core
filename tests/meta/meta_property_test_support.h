@@ -58,7 +58,7 @@ template <typename T> struct wrapper_traits<test_meta::custom_inline_wrapper<T>>
 
 namespace caors::core {
 
-template <> struct type_name<test_meta::named_field_value> {
+template <> struct type_name_traits<test_meta::named_field_value> {
   static constexpr std::string_view value = "caors.test.meta.named_field_value";
 };
 

@@ -15,7 +15,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `registration::type_<T>(name)` | 使用指定名称注册普通 C++ 类型，并收集反射信息、类型化元数据和显式能力。 |
-| `registration::type_<T>()` | 使用 `traits::type_identity<T>::name()` 提供的名称进行普通注册。 |
+| `registration::type_<T>()` | 使用 `core::declared_type_name<T>()` 提供的名称进行普通注册。 |
 | `registration::type_<T>(context, name)` | 将类型注册到指定上下文；使用 `.parent<Base>()` 声明可查询的继承关系。 |
 | `registration::enum_<T>(name)` | 注册枚举类型和枚举项。 |
 | `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(name)(...)`。 |

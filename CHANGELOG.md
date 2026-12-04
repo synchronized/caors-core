@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 类型名称和稳定 GUID 改为独立声明。将 `core::type_name<T>::value` 或 `core::type_identity<T>::name()` 迁移到 `core::type_name_traits<T>::value`，将 `core::type_identity<T>::guid()` 迁移到 `core::type_guid_traits<T>::value`。原 `core::has_type_name_v<T>` 的调用方可改用 `!core::declared_type_name<T>().empty()`。[定制示例](docs/reference/traits.md#类型名称与稳定-guid)
+
 - 原生值操作拆为 `core::storage_ops` 和 `meta::native_type_ops`，移除 `meta::value_storage_ops` 和 `caors/meta/value_ops.h`。复制构造通过 `type.storage_ops()` 查询，原生值初始化和赋值通过 `type.native_ops()` 查询。Any 使用 Core 的小对象存储与 PMR 堆存储，宿主及共享库须同步重编译。[反射参考](docs/reference/meta.md)
 
 - 退役 `meta::cap::wrapper_access<T>`、`wrapper_set_context` 和内部 wrapper 操作表。自定义包装类型可继续通过 `wrapper_traits<T>` 提供反射描述，需要保存的字段通过显式策略接入序列化。宿主和共享库须同步重新编译。[迁移说明](docs/reference/traits.md#wrapper_traitst)

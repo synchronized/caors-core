@@ -332,11 +332,11 @@ public:
 
 namespace caors::core {
 
-template <> struct type_name<caors::tests::serialization::unsupported_field_value> {
+template <> struct type_name_traits<caors::tests::serialization::unsupported_field_value> {
   static constexpr std::string_view value = "caors.test.serialization.unsupported_value";
 };
 
-template <> struct type_name<caors::tests::serialization::nested_stats> {
+template <> struct type_name_traits<caors::tests::serialization::nested_stats> {
   static constexpr std::string_view value = "caors.test.serialization.nested_stats";
 };
 

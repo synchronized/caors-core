@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/type_guid.h"
+#include "caors/core/type_name.h"
 #include "caors/base/assert.h"
 #include "caors/base/clock.h"
 #include "caors/base/containers.h"
@@ -25,7 +27,8 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 
-#if __has_include(<caors/error.h>) || __has_include(<caors/result.h>) || \
+#if __has_include(<caors/core/type_identity.h>) || __has_include(<caors/error.h>) || \
+    __has_include(<caors/result.h>) || \
     __has_include(<caors/meta/value/any_storage.h>) || \
     __has_include(<caors/meta/value/any_value.h>) || \
     __has_include(<caors/meta/detail/type_identity.h>) || __has_include(<caors/tasks/inline_executor.h>)
@@ -104,7 +107,8 @@ static_assert(std::is_same_v<caors::memory::allocator<int>, caors::allocator<int
 static_assert(std::is_same_v<caors::string, caors::base::string>);
 static_assert(std::is_same_v<caors::core::vector<int>, caors::base::vector<int>>);
 static_assert(std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
-static_assert(caors::core::type_name<caors::base::string>::value == "caors.string");
+static_assert(caors::core::type_name_traits<caors::base::string>::value == "caors.string");
+static_assert(caors::core::declared_type_guid<const int&>().is_nil());
 static_assert(std::is_same_v<caors::base::memory_resource, caors::memory_resource>);
 static_assert(std::is_same_v<caors::memory::memory_resource, std::pmr::memory_resource>);
 static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);

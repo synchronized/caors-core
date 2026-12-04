@@ -89,7 +89,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/base/type_id.h` 提供进程内的 `type_id`。
 - `caors/meta/identity_id.h`：`type_id` / `capability_key` 的进程内 identity 调试查询。
 - `caors/base/guid.h`：`guid` 稳定类型标识。
-- `caors/traits/type_name.h`：`traits::type_name<T>` 默认类型名映射。
+- `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - `caors/meta/cap/wrapper/traits.h`：包装形态与内部类型的反射 traits 主模板。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
@@ -301,25 +301,9 @@ capability 时会使用所属 registry。兼容入口 `meta::find<T>()`、
 `registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 都等价于显式传入
 `meta::default_context()`。
 
-### traits::type_name<T>
+### 类型名称与注册
 
-`traits::type_name<T>` 是 C++ 类型到 CAORS 类型名的默认映射。内置基础类型已经提供默认名称，例如：
-
-```cpp
-caors::traits::type_name<int>::value;   // "int"
-caors::traits::type_name<float>::value; // "float"
-```
-
-用户类型可以通过特化 `traits::type_name<T>` 提供默认显示名，也可以直接通过
-`registration::type_<T>("name")` 显式注册。默认显示名只用于属性、`any` 和容器视图的调试/展示回退，
-不等价于 meta 注册；模板注册入口会把 C++ 类型和注册后的 `meta::type` 绑定起来，后续可以用
-C++ 类型查询：
-
-```cpp
-caors::registration::type_<actor>("game.actor").commit();
-
-auto type = caors::meta::find<actor>();
-```
+`core::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
 
 也可以使用 RTTR 风格入口：
 
@@ -449,8 +433,7 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 ### 内部结构：type_record 和 ops
 
 原生类型描述保存类型 ID、大小、对齐、存储表、原生构造与赋值操作，以及固有能力。静态类型节点和注册代中的记录借用该描述。属性、方法和显式能力绑定随注册代保存。
-静态名称和稳定 GUID 统一由 `traits::type_identity<T>` 提供；默认名称兼容
-`traits::type_name<T>`，object 模块将 `object_type_name/static_guid` 适配到同一入口。
+静态记录分别读取 `core::declared_type_name<T>()` 和 `core::declared_type_guid<T>()`。
 显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `meta::registration_errc::inconsistent_type`，不会发布部分记录。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
@@ -497,11 +480,11 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 额外挂载到注册表。反射属性会保存声明类型的 `meta::type` 视图，因此
 `std::vector<T>`、`std::optional<T>`、`std::tuple<...>` 这类结构类型不要求
 自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 Schema 元数据；如果
-`traits::type_identity<T>` 能提供静态名称或 GUID，`type_name()` / `guid()` 仍可返回相应身份。
+类型声明了静态名称或 GUID，`type.name()` 和 `type.guid()` 可以分别读取。
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
 `meta::type` 使用布局、值操作和运行期视图能力。
 
-meta 不会因为存在 `traits::type_name<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
+meta 不会因为存在 `core::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
 反射属性列表或多态序列化身份的 C++ 类型仍应通过 `registration::type_<T>("name")` 显式注册。
 
 ### meta::registry
@@ -911,7 +894,7 @@ if (view) view->set(1, 1, 42);
 - `meta::type::registered()`：判断类型视图是否带有稳定注册数据。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
-- `traits::type_name<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
+- `core::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部静态 `type_record` 节点：布局、值操作、类型语义、内置 ops 和静态能力表，不属于公开 API。
 - `meta::cap::wrapper_traits<T>`：声明包装形态、可空性和内部类型。[Traits 参考](traits.md#wrapper_traitst)
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。

@@ -4,6 +4,7 @@
 #ifndef CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 #define CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 
+#include "caors/core/type_guid.h"
 #include "caors/meta/cap/detail/intrinsic_capabilities.h"
 #include "caors/meta/detail/native_type_ops_model.h"
 #include "caors/meta/detail/static_type_name.h"
