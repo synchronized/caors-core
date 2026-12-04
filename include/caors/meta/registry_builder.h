@@ -7,6 +7,7 @@
 #include "caors/core/owned_object.h"
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/owned_object/contract.h"
+#include "caors/meta/detail/canonical_type_name.h"
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
@@ -151,7 +152,7 @@ public:
       if (!can_edit())
         return *this;
       using host = core::owned_object<Base>;
-      const auto key = cap::capability_key_of<cap::detail::owned_candidate_key<host>>();
+      const auto key = type_id_of<cap::detail::owned_candidate_key<host>>();
       if (candidates_.find(key)) {
         status_ = registration_errc::duplicate_component;
       } else {
@@ -227,7 +228,7 @@ public:
       registry_.reset();
       if (!candidates_.entries.empty()) {
         using declarations = cap::detail::owned_candidate_declarations;
-        status_ = pending_.add_owned_capability(cap::capability_key_of<declarations>(),
+        status_ = pending_.add_owned_capability(type_id_of<declarations>(),
                                                 cap::detail::make_owned_capability<declarations>(
                                                     std::move(candidates_), pending_.resource()));
         if (status_)

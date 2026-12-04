@@ -66,7 +66,7 @@ Result 分支/异常/不可复制及非默认构造；GUID 标准向量、格式
 CB07–24。2026-12-04 修订：原生取号统一使用 `caors::type_id_of<T>() noexcept`，直接返回 `type_id`。
 同一 Runtime 按编译器类型名递增取号，编号不回收，零无效。忽略顶层 cv/ref，保留指针目标和模板实参的限定符，void 返回零。
 跨 DLL 以相同命名类型的 ODR 定义和兼容工具链、ABI 为前提。移除显式共享键、组合键编码和原生 ABI 修订校验。
-稳定 GUID 由反射声明或注册提供；Capability 使用独立编号域。身份域标签使用普通 C++ 类型编号。
+稳定 GUID 由反射声明或注册提供；Capability 与原生类型共用 Base 编号表，协议身份按 [Meta MC26](meta.md) 取 Contract 自身的类型编号。身份域标签使用普通 C++ 类型编号。
 
 StringName：显式 intern(text)、find(text)、view；空名称无 entry，find(空) 返回空名称候选。不可变稳定 entry，永久池，无 reset/引用计数；mutex 查找/登记，已有 entry 无锁读取。索引 string_view 借用唯一拥有文本，避免临时分配。相等指针，**缓存内容 hash**（CM25 覆盖早期指针 hash），透明 hash/equal 支持 string_view 查询，排序字节字典序；不自动驻留不可信输入。池内存纳入 Tag 统计。进程寿命，统一 Runtime 实现。持久化文本而非指针。
 

@@ -83,16 +83,16 @@ int main(int argc, char** argv) {
     return fail("无法查找插件类型注册函数");
   }
 
-  const auto plugin_a_capability_key =
-      reloaded_plugin_a.find_function<caors::tests::plugin_identity::capability_key_fn>(
-          "caors_test_plugin_a_capability_key");
-  const auto plugin_b_capability_key =
-      plugin_b.find_function<caors::tests::plugin_identity::capability_key_fn>(
-          "caors_test_plugin_b_capability_key");
+  const auto plugin_a_contract_id =
+      reloaded_plugin_a.find_function<caors::tests::plugin_identity::type_id_fn>(
+          "caors_test_plugin_a_contract_id");
+  const auto plugin_b_contract_id =
+      plugin_b.find_function<caors::tests::plugin_identity::type_id_fn>(
+          "caors_test_plugin_b_contract_id");
   using namespace caors::tests::plugin_identity;
-  const auto host_key = caors::meta::cap::contract_id<marker_contract>().value();
-  if (!plugin_a_capability_key || !plugin_b_capability_key ||
-      plugin_a_capability_key() != host_key || plugin_b_capability_key() != host_key) {
+  const auto host_contract_id = caors::type_id_of<marker_contract>().value();
+  if (!plugin_a_contract_id || !plugin_b_contract_id ||
+      plugin_a_contract_id() != host_contract_id || plugin_b_contract_id() != host_contract_id) {
     return fail("宿主与两个共享库的 Contract ID 不一致");
   }
   // 注册代及其函数表在提供它们的共享库卸载前销毁。

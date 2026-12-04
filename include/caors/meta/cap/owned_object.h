@@ -13,9 +13,9 @@
 namespace caors::meta::cap {
 namespace detail {
 [[nodiscard]] CAORS_API base::vector<meta::type> owned_candidates(const meta::type& owner,
-                                                                  capability_key key);
+                                                                  type_id key);
 inline const owned_candidate* candidate_for(const meta::type& owner, const meta::type& actual,
-                                            capability_key key) {
+                                            type_id key) {
   if (!actual || meta::detail::type_access::registry_of(owner) !=
                      meta::detail::type_access::registry_of(actual))
     return nullptr;
@@ -23,7 +23,7 @@ inline const owned_candidate* candidate_for(const meta::type& owner, const meta:
   if (!record)
     return nullptr;
   const auto* declarations = static_cast<const owned_candidate_declarations*>(
-      record->find_capability(capability_key_of<owned_candidate_declarations>()));
+      record->find_capability(type_id_of<owned_candidate_declarations>()));
   return declarations ? declarations->find(key) : nullptr;
 }
 }

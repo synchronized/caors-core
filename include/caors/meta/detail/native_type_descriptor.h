@@ -34,6 +34,6 @@ struct native_type_descriptor {
   }
 
   [[nodiscard]] CAORS_API bool matches(const native_type_descriptor& other) const noexcept;
-  [[nodiscard]] CAORS_API const void* find_capability(cap::capability_key key) const noexcept;
+  [[nodiscard]] CAORS_API const void* find_capability(type_id key) const noexcept;
 };
 } // namespace caors::meta::detail

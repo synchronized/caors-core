@@ -27,7 +27,7 @@ bool native_type_descriptor::matches(const native_type_descriptor& other) const 
   return true;
 }
 
-const void* native_type_descriptor::find_capability(cap::capability_key key) const noexcept {
+const void* native_type_descriptor::find_capability(type_id key) const noexcept {
   if (!key) {
     return nullptr;
   }

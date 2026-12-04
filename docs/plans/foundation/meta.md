@@ -273,7 +273,7 @@ meta/cap/
 ```
 其余能力按需拆分，不强制空文件。contract.h 定义 Contract/Ops/Data 和关联类型前置声明；sequence.h 定义 Facade/View；traits.h 强类型适配；model.h 擦除装配。普通使用者 include sequence.h；规范 descriptor 装配入口保证完整一致 Traits。通用发现实现位于 meta/detail。
 
-MC26 命名：`sequence`、`sequence_ops`、`sequence_data`、`sequence_facade`、`sequence_view<Access>`、`sequence_traits<T>`；不使用 sequence_contract/sequence_capability/basic_sequence_view 作为第二套名称。Contract 独立 capability_id（不以 Ops 或 Native Type ID 替代），关联 ops_type/data_type/facade_type、可选 view_type<Access>/traits_type<T>。Contract 完整时 Facade/View 可仅前置声明；Concept 不要求其完整或可构造，避免循环。
+MC26 命名：`sequence`、`sequence_ops`、`sequence_data`、`sequence_facade`、`sequence_view<Access>`、`sequence_traits<T>`；不使用 sequence_contract/sequence_capability/basic_sequence_view 作为第二套名称。MC26 修订：Contract 以协议类型自身的 Base `type_id` 标识，`cap::contract_id<C>()` 返回 `type_id_of<C>()`。宿主类型与 Ops 类型分别按各自的类型取号。Contract 关联 ops_type/data_type/facade_type、可选 view_type<Access>/traits_type<T>。Contract 完整时 Facade/View 可仅前置声明；Concept 不要求其完整或可构造，避免循环。
 
 MC27 `capability_model<C,Traits>` 唯一模板扩展点，各 Contract 偏特化；Traits 默认 enabled=false，启用提供 value_type 和协议关联类型，强类型操作不接触 void*/Registry/Serialization；Model 检查实际可行性、生成 Ops/Binding，非业务入口。
 

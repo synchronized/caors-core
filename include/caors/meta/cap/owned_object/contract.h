@@ -19,13 +19,13 @@ struct owned_object_ops {
 };
 /** @brief 候选由实际原生类型显式登记，可同时服务于多个基类。 */
 struct owned_object_data {
-  capability_key candidate_key{};
+  type_id candidate_key{};
   meta::type (*base_type)(const meta::type&) noexcept = nullptr;
 };
 namespace detail {
 template <typename Base> struct owned_candidate_key;
 struct owned_candidate {
-  capability_key owner_key{};
+  type_id owner_key{};
   void (*create)(void*) = nullptr;
 };
 /** @brief 一个派生类型显式授权的所有 Owner 及其创建函数，随注册记录一起冻结。 */
@@ -33,7 +33,7 @@ struct owned_candidate_declarations {
   explicit owned_candidate_declarations(base::memory_resource* resource)
       : entries(base::allocator<owned_candidate>{resource}) {}
   base::vector<owned_candidate> entries;
-  [[nodiscard]] const owned_candidate* find(capability_key key) const noexcept {
+  [[nodiscard]] const owned_candidate* find(type_id key) const noexcept {
     for (const auto& entry : entries)
       if (entry.owner_key == key)
         return &entry;

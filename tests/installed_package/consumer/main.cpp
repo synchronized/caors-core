@@ -35,6 +35,10 @@
 #error "安装包仍包含已退役的转发头"
 #endif
 
+#if __has_include(<caors/meta/cap/identity.h>)
+#error "安装包仍包含已退役的独立能力编号头"
+#endif
+
 #if __has_include(<caors/meta/capability.h>) || __has_include(<caors/meta/capability_traits.h>) || \
     __has_include(<caors/meta/static_capability.h>) || __has_include(<caors/meta/proxy.h>) || \
     __has_include(<caors/meta/detail/capability_data.h>) || \

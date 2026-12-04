@@ -3,21 +3,18 @@
 
 #pragma once
 
-#include "caors/meta/cap/identity.h"
+#include "caors/base/type_id.h"
 
 namespace caors::meta::cap {
-namespace detail {
-template <typename> struct protocol_identity;
-}
 /** @brief 协议声明仅关联类型，Facade 可在公共能力头中稍后定义。 */
 template <typename C>
 concept capability_contract = requires {
   typename C::ops_type;
   typename C::facade_type;
 };
-/** @brief 内置或外部协议以 Contract 类型标识；标识独立于原生类型及函数表类型。 */
-template <typename Contract> capability_id contract_id() noexcept {
-  return capability_key_of<detail::protocol_identity<Contract>>();
+/** @brief 以 Contract 自身的原生类型编号查询本进程内的协议绑定。 */
+template <typename Contract> [[nodiscard]] type_id contract_id() noexcept {
+  return type_id_of<Contract>();
 }
 /** @brief 无配置的协议使用空数据。 */
 struct empty_data {};

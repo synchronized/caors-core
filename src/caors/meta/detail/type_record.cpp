@@ -384,7 +384,7 @@ error type_record::add_nested_type(nested_type_data nested_type) {
   return {};
 }
 
-const void* type_record::find_capability(cap::capability_key key) const noexcept {
+const void* type_record::find_capability(type_id key) const noexcept {
   if (!key) {
     return nullptr;
   }
@@ -402,12 +402,12 @@ const void* type_record::find_capability(cap::capability_key key) const noexcept
   return nullptr;
 }
 
-bool type_record::contains_capability(cap::capability_key key) const noexcept {
+bool type_record::contains_capability(type_id key) const noexcept {
   return find_capability(key) != nullptr;
 }
 
 error type_record::add_owned_capability(
-    cap::capability_key key, memory::unique_ptr<cap::detail::owned_capability_base> capability) {
+    type_id key, memory::unique_ptr<cap::detail::owned_capability_base> capability) {
   if (!key || capability == nullptr || capability->data() == nullptr) {
     return {registration_errc::invalid_argument};
   }

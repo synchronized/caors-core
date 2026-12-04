@@ -87,7 +87,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 新代码可以直接包含 `caors/meta.h` 使用完整类型元数据 API；如果只需要局部能力，也可以包含对应子头文件：
 
 - `caors/base/type_id.h` 提供进程内的 `type_id`。
-- `caors/meta/identity_id.h`：`type_id` / `capability_key` 的进程内 identity 调试查询。
+- `caors/meta/identity_id.h`：原生类型和能力协议共用的进程内编号调试查询。
 - `caors/base/guid.h`：`guid` 稳定类型标识。
 - `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - `caors/meta/cap/wrapper/traits.h`：包装形态与内部类型的反射 traits 主模板。
@@ -99,7 +99,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/registration.h`：`registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 跨模块注册入口。
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
 - `caors/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
-- `caors/meta/cap/identity.h` 和 `caors/meta/cap/info.h` 提供能力身份与可选稳定描述。Proxy 协议生成器位于 `caors/meta/cap/proxy.h`。
+- `caors/meta/cap/contract.h` 和 `caors/meta/cap/info.h` 提供能力身份与可选稳定描述。Proxy 协议生成器位于 `caors/meta/cap/proxy.h`。
 - `caors/meta/cap/type_capability_base.h`：提供类型级协议句柄和宿主绑定。
 - `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
 - `caors/core/storage_ops.h` 定义对象存储操作，`caors/meta/native_type_ops.h` 定义原生值初始化与赋值操作。
@@ -187,17 +187,15 @@ meta 类型记录由当前 `meta::context` 指向的注册表内部保存，普�
 `type_record` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
 属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
 
-identity 调试查询只用于诊断当前 runtime 已经分配过哪些 `type_id` / `capability_key`。它返回快照拷贝，
-不修改 registry，也不表示对应类型一定已经注册：
+调试快照包含当前运行时已经分配的所有 `type_id`，包括已取号的 Contract。查询已登记的反射类型使用注册表。
 
 ```cpp
 caors::type_id id = caors::type_id_of<player>();
 
-std::string_view canonical_name = caors::meta::find_identity_debug_name(
-    caors::meta::identity_debug_domain::type, id.value());
+std::string_view canonical_name = caors::meta::find_identity_debug_name(id);
 
 caors::vector<caors::meta::identity_debug_record> records =
-    caors::meta::identity_debug_snapshot(caors::meta::identity_debug_domain::type);
+    caors::meta::identity_debug_snapshot();
 ```
 
 `meta::type` 是对外查询返回的只读视图：
@@ -454,7 +452,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 二元组和 tuple-like 类型通过 `meta::cap::tuple` 的绑定视图访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
-内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。运行期身份使用 `meta::cap::contract_id<C>()`，诊断名称、稳定 GUID 和版本可通过 `meta::cap::capability_traits<C>` 定义，使用 `meta::cap::capability_info_of<C>()` 读取。
+内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。协议标识 `meta::cap::contract_id<C>()` 直接返回 `type_id_of<C>()`。共享同一运行时的模块通过相同的 Contract 类型查询，多个协议可复用同一函数表类型。诊断名称、稳定 GUID 和版本可通过 `meta::cap::capability_traits<C>` 定义，使用 `meta::cap::capability_info_of<C>()` 读取。
 
 序列元素、映射键值、元组元素和变体分支各自由对应能力描述。关联类型在宿主的注册代中解析。属性保存声明类型的视图，因此容器和包装类型无需
 自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 Schema 元数据；如果

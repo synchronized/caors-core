@@ -147,7 +147,7 @@ public:
                                 cap::detail::make_owned_capability(std::move(binding), resource()));
   }
   [[nodiscard]] error
-  add_owned_capability(cap::capability_key key,
+  add_owned_capability(type_id key,
                        memory::unique_ptr<cap::detail::owned_capability_base> capability) {
     return data_.add_owned_capability(key, std::move(capability));
   }

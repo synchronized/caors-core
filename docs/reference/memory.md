@@ -476,7 +476,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
 更久。scratch 只适合同步、栈式嵌套工作；返回值、registry 数据和异步任务不得引用 scratch 内存。
 
-`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如全局 module 索引。类型及能力身份表分别使用 Base 的 `caors.type_identity` 和 `caors.capability_identity` 标签。旧的进程资源入口固定使用系统资源。
+`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如全局 module 索引。原生类型与能力协议共用 Base 的编号表，分配计入 `caors.type_identity` 标签。旧的进程资源入口固定使用系统资源。
 
 `library_resource()` 保留为兼容入口，当前与 `process_resource()` 返回同一资源。新代码不应把它当作
 通用内部分配器：registry/type 数据应使用所属 Registry 的长期资源，单次操作使用 scratch，返回对象使用

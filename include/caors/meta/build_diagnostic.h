@@ -5,7 +5,6 @@
 
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
-#include "caors/meta/cap/identity.h"
 #include "caors/meta/error.h"
 
 #include <optional>
@@ -18,7 +17,7 @@ struct build_diagnostic {
   string_name name{};
   string_name property{};
   type_id annotation{};
-  cap::capability_id capability{};
+  type_id capability{};
   type_id related{};
   /** @brief 出错扩展按成功 commit 顺序的零基下标。 */
   std::optional<std::size_t> extension{};

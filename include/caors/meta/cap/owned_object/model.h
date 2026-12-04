@@ -33,7 +33,7 @@ struct capability_model<owned_object, owned_object_traits<core::owned_object<T>>
       traits::install(*static_cast<host*>(p), *static_cast<host*>(v));
     };
     return {ops,
-            {capability_key_of<detail::owned_candidate_key<host>>(), &detail::related_type<T>}};
+            {type_id_of<detail::owned_candidate_key<host>>(), &detail::related_type<T>}};
   }
 };
 } // namespace caors::meta::cap

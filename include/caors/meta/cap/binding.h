@@ -38,7 +38,7 @@ class type;
 
 namespace caors::meta::cap::detail {
 [[nodiscard]] CAORS_API const void* find_contract_binding(const meta::type& owner,
-                                                          cap::capability_id id) noexcept;
+                                                          type_id id) noexcept;
 template <typename C>
 const cap::capability_binding<C>* selected_binding(const meta::type& owner) noexcept {
   return static_cast<const cap::capability_binding<C>*>(

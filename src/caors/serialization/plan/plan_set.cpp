@@ -137,7 +137,7 @@ bool key_strategy(const detail::plan_node& key) {
 }
 
 struct strategy_candidate {
-  meta::cap::capability_id id;
+  type_id id;
   std::string_view name;
   bool requested;
   bool available;
@@ -152,7 +152,7 @@ strategy_candidate candidate(const meta::type& type, bool available, bool implic
 }
 
 // 空协议 ID 表示 Record。默认候选没有先后顺序；诊断同时保留所有冲突项及外层字段路径。
-result<meta::cap::capability_id, plan_error>
+result<type_id, plan_error>
 select_strategy(std::span<const strategy_candidate> options, bool registered_codec) {
   const bool explicit_choice = std::ranges::any_of(options, &strategy_candidate::requested);
   if (!explicit_choice && registered_codec)

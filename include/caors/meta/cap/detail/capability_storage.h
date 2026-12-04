@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/memory/unique_ptr.h"
-#include "caors/meta/cap/identity.h"
+#include "caors/base/type_id.h"
 
 #include <type_traits>
 #include <utility>
@@ -13,7 +13,7 @@ namespace caors::meta::cap::detail {
 
 /** @brief 已登记的静态能力键和借用的数据指针。 */
 struct capability_entry {
-  capability_key key{};
+  type_id key{};
   const void* data = nullptr;
 
   [[nodiscard]] bool valid() const noexcept { return key && data != nullptr; }
@@ -60,7 +60,7 @@ make_owned_capability(Capability capability, memory::memory_resource* resource =
 
 /** @brief 注册类型上的一条动态 capability 记录，可保存 ops/concept table 或每类型动态数据。 */
 struct capability_data {
-  capability_key key{};
+  type_id key{};
   const void* data = nullptr;
   memory::unique_ptr<owned_capability_base> owned{};
 

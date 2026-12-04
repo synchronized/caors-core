@@ -9,7 +9,7 @@
 namespace caors::meta::cap {
 /** @brief 能力类型的可选稳定描述信息。 */
 struct capability_info {
-  capability_key key{};
+  type_id key{};
   std::string_view name{};
   guid stable_guid{};
   std::uint32_t version = 0;
@@ -21,7 +21,7 @@ struct capability_info {
 /**
  * @brief 能力类型的描述信息扩展点。
  *
- * `capability_key` 仍是当前进程内的快速查询 key；`name`、`stable_guid` 和 `version` 用于诊断、
+ * `key` 是协议类型在当前运行时的编号。`name`、`stable_guid` 和 `version` 用于诊断、
  * 插件协议和未来跨模块协商。默认表示该能力没有稳定描述信息。
  */
 template <typename Capability> struct capability_traits {

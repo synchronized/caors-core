@@ -1,108 +1,32 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/type_id.h"
-
-#include "../../base/detail/native_identity_table.h"
-#include "../../detail/process_lifetime.h"
-
-#include "caors/base/memory_resource.h"
-
-#include "caors/core/containers.h"
-#include "caors/meta/cap/identity.h"
 #include "caors/meta/identity_id.h"
 
-#include <exception>
-#include <string_view>
+#include "../../base/detail/native_identity_table.h"
 
-namespace caors::meta::detail {
-namespace {
+#include <utility>
 
-using base::detail::native_identity_table;
+namespace caors::meta {
 
-struct capability_identities {
-  native_identity_table table{
-      &base::resource(base::register_memory_tag("caors.capability_identity"))};
-};
-
-template <typename Domain> native_identity_table& table(Domain domain) {
-  if (domain == Domain::capability)
-    return ::caors::detail::process_lifetime_instance<capability_identities>().table;
-  return base::detail::type_identity_table();
-}
-
-} // namespace
-
-std::uint64_t get_or_create_identity_id(identity_domain domain, const char* canonical_name,
-                                        std::size_t length) noexcept {
-  if (canonical_name == nullptr) {
-    std::terminate();
-  }
-  return table(domain).intern(std::string_view{canonical_name, length});
-}
-
-vector<identity_debug_record> identity_debug_snapshot_impl(identity_debug_domain domain) {
-  const auto names = table(domain).names();
+vector<identity_debug_record> identity_debug_snapshot() {
+  const auto names = base::detail::type_identity_table().names();
   auto records = make_vector<identity_debug_record>(&memory::process_resource());
   records.reserve(names.size());
   for (const auto name : names) {
     auto text = make_string(&memory::process_resource());
     text.assign(name.data(), name.size());
-    records.push_back({domain, records.size() + std::uint64_t{1}, std::move(text)});
+    records.push_back({type_id{records.size() + std::uint64_t{1}}, std::move(text)});
   }
   return records;
 }
 
-vector<identity_debug_record> identity_debug_snapshot_impl() {
-  auto records = make_vector<identity_debug_record>(&memory::process_resource());
-  auto type_records = identity_debug_snapshot_impl(identity_debug_domain::type);
-  auto capability_records = identity_debug_snapshot_impl(identity_debug_domain::capability);
-  records.reserve(type_records.size() + capability_records.size());
-  for (auto& record : type_records) {
-    records.push_back(std::move(record));
-  }
-  for (auto& record : capability_records) {
-    records.push_back(std::move(record));
-  }
-  return records;
+std::string_view find_identity_debug_name(type_id id) noexcept {
+  return base::detail::type_identity_table().find_name(id.value());
 }
 
-std::string_view find_identity_debug_name_impl(identity_debug_domain domain,
-                                               std::uint64_t id) noexcept {
-  return table(domain).find_name(id);
-}
-
-std::uint64_t find_identity_debug_id_impl(identity_debug_domain domain,
-                                          std::string_view canonical_name) noexcept {
-  return table(domain).find_id(canonical_name);
-}
-
-} // namespace caors::meta::detail
-
-namespace caors::meta {
-
-vector<identity_debug_record> identity_debug_snapshot(identity_debug_domain domain) {
-  return detail::identity_debug_snapshot_impl(domain);
-}
-
-vector<identity_debug_record> identity_debug_snapshot() {
-  return detail::identity_debug_snapshot_impl();
-}
-
-std::string_view find_identity_debug_name(identity_debug_domain domain, std::uint64_t id) noexcept {
-  return detail::find_identity_debug_name_impl(domain, id);
-}
-
-std::uint64_t find_identity_debug_id(identity_debug_domain domain,
-                                     std::string_view canonical_name) noexcept {
-  return detail::find_identity_debug_id_impl(domain, canonical_name);
+type_id find_identity_debug_id(std::string_view canonical_name) noexcept {
+  return type_id{base::detail::type_identity_table().find_id(canonical_name)};
 }
 
 } // namespace caors::meta
-
-namespace caors::meta::cap::detail {
-capability_id get_or_create_capability_id(const char* canonical_name, std::size_t length) noexcept {
-  return capability_id{meta::detail::get_or_create_identity_id(
-      meta::detail::identity_domain::capability, canonical_name, length)};
-}
-} // namespace caors::meta::cap::detail

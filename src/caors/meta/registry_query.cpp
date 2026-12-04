@@ -20,7 +20,7 @@ const detail::type_record* find_record(const detail::registry_state& state, type
 
 } // namespace
 
-base::vector<type> cap::detail::owned_candidates(const type& owner, capability_key key) {
+base::vector<type> cap::detail::owned_candidates(const type& owner, type_id key) {
   base::vector<type> result;
   const auto* registry = meta::detail::type_access::registry_of(owner);
   if (!registry || !key)
@@ -37,7 +37,7 @@ base::vector<type> cap::detail::owned_candidates(const type& owner, capability_k
           ordered = true;
         } else {
           // 兼容旧的可变 Registry：只在冻结前读取登记声明。
-          const auto declarations_key = capability_key_of<owned_candidate_declarations>();
+          const auto declarations_key = type_id_of<owned_candidate_declarations>();
           for (const auto& entry : state.types) {
             const auto& record = *entry.second;
             const auto* declared = static_cast<const owned_candidate_declarations*>(

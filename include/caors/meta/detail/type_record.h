@@ -102,10 +102,10 @@ public:
   [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id id) const noexcept;
   [[nodiscard]] error add_nested_type(nested_type_data nested_type);
-  [[nodiscard]] const void* find_capability(cap::capability_key key) const noexcept;
-  [[nodiscard]] bool contains_capability(cap::capability_key key) const noexcept;
+  [[nodiscard]] const void* find_capability(type_id key) const noexcept;
+  [[nodiscard]] bool contains_capability(type_id key) const noexcept;
   [[nodiscard]] error
-  add_owned_capability(cap::capability_key key,
+  add_owned_capability(type_id key,
                        memory::unique_ptr<cap::detail::owned_capability_base> capability);
 
 private:

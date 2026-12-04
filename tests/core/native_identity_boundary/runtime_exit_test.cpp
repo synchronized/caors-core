@@ -3,6 +3,7 @@
 
 #include "caors/base/string_name.h"
 #include "caors/meta/identity_id.h"
+#include "caors/meta/cap/contract.h"
 
 #include <cstdlib>
 #include <string_view>
@@ -12,30 +13,23 @@ namespace {
 constexpr std::string_view first = "caors.test.runtime.exit.original";
 constexpr std::string_view second = "caors.test.runtime.exit.late";
 std::string_view original_text;
-std::uint64_t original_type{};
-std::uint64_t original_capability{};
-
-using caors::meta::identity_debug_domain;
-using caors::meta::detail::get_or_create_identity_id;
-using caors::meta::detail::identity_domain;
+struct original_contract {};
+struct late_contract {};
+caors::type_id original_id;
+std::string_view original_type_name;
 
 void check_at_exit() {
   const auto previous = caors::string_name::find(first);
   if (!previous || previous->view().data() != original_text.data() || previous->view() != first ||
-      caors::meta::find_identity_debug_id(identity_debug_domain::type, first) != original_type ||
-      caors::meta::find_identity_debug_name(identity_debug_domain::capability,
-                                            original_capability) != first) {
+      caors::meta::find_identity_debug_id(original_type_name) != original_id ||
+      caors::meta::find_identity_debug_name(original_id) != original_type_name) {
     std::_Exit(EXIT_FAILURE);
   }
   const caors::string_name late_name{second};
-  const auto type = get_or_create_identity_id(identity_domain::type, second.data(), second.size());
-  const auto capability =
-      get_or_create_identity_id(identity_domain::capability, second.data(), second.size());
-  if (late_name.view() != second || !type || !capability || type == original_type ||
-      capability == original_capability ||
-      caors::meta::find_identity_debug_name(identity_debug_domain::type, type) != second ||
-      caors::meta::find_identity_debug_id(identity_debug_domain::capability, second) !=
-          capability) {
+  const auto late_id = caors::meta::cap::contract_id<late_contract>();
+  const auto late_type_name = caors::meta::find_identity_debug_name(late_id);
+  if (late_name.view() != second || !late_id || late_id == original_id || late_type_name.empty() ||
+      caors::meta::find_identity_debug_id(late_type_name) != late_id) {
     std::_Exit(EXIT_FAILURE);
   }
 }
@@ -55,8 +49,9 @@ int main() {
     return EXIT_FAILURE;
   }
   original_text = caors::string_name::intern(first).view();
-  original_type = get_or_create_identity_id(identity_domain::type, first.data(), first.size());
-  original_capability =
-      get_or_create_identity_id(identity_domain::capability, first.data(), first.size());
+  original_id = caors::type_id_of<original_contract>();
+  original_type_name = caors::meta::find_identity_debug_name(original_id);
+  if (original_type_name.empty())
+    return EXIT_FAILURE;
   return EXIT_SUCCESS;
 }

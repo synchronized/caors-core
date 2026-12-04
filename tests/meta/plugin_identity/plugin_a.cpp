@@ -26,7 +26,7 @@ caors_test_plugin_a_register_type(caors::meta::registry_builder* builder,
                 .commit();
 }
 
-CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_a_capability_key() noexcept {
+CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_a_contract_id() noexcept {
   return caors::meta::cap::contract_id<caors::tests::plugin_identity::marker_contract>().value();
 }
 
