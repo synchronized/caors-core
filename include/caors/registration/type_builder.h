@@ -8,7 +8,6 @@
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/pending_type_record.h"
-#include "caors/meta/detail/property_model.h"
 #include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/error.h"
@@ -17,6 +16,7 @@
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
+#include "caors/registration/detail/property.h"
 
 #include <optional>
 #include <string_view>
@@ -298,8 +298,7 @@ private:
                   "Property member pointer owner must match builder type");
 
     meta::detail::property_record property =
-        meta::detail::make_property_record<value_type, typename traits_type::property_type>(
-            *registry_, name, type_name, meta::detail::member_offset(member), pending_.resource());
+        detail::make_property_record(*registry_, name, type_name, member, pending_.resource());
     if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
       status_ = {property.valid() ? meta::registration_errc::duplicate_field
                                   : meta::registration_errc::invalid_field};
@@ -333,8 +332,7 @@ private:
                   "registration::type_builder::property setter must be a member function pointer");
 
     meta::detail::property_record property =
-        meta::detail::make_accessor_property_record<value_type>(name, getter, setter,
-                                                                pending_.resource());
+        detail::make_accessor_property_record<value_type>(name, getter, setter, pending_.resource());
     if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
       status_ = {property.valid() ? meta::registration_errc::duplicate_field
                                   : meta::registration_errc::invalid_field};
@@ -358,7 +356,7 @@ private:
         "registration::type_builder::property_readonly requires a member function pointer");
 
     meta::detail::property_record property =
-        meta::detail::make_readonly_property_record<value_type>(name, getter, pending_.resource());
+        detail::make_readonly_property_record<value_type>(name, getter, pending_.resource());
     if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
       status_ = {property.valid() ? meta::registration_errc::duplicate_field
                                   : meta::registration_errc::invalid_field};

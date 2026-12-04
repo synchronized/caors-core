@@ -9,32 +9,10 @@
 
 #include <functional>
 #include <memory>
-#include <string_view>
 #include <type_traits>
 #include <utility>
 
 namespace caors::meta::detail {
-
-template <typename T>
-[[nodiscard]] bool property_type_matches_name(const registry& context, std::string_view name) {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const meta::type registered = context.find_type(type_id_of<type>());
-  return registered && !registered.name().empty() && registered.name() == name;
-}
-
-template <typename Value>
-[[nodiscard]] bool assign_property_value(void* storage, const any* source) {
-  using value_type = std::remove_cv_t<Value>;
-  if constexpr (std::is_const_v<Value>) {
-    return false;
-  } else {
-    if (!source || !source->template matches_type<value_type>())
-      return false;
-    const meta::type expected = source->get_type();
-    const auto* native = expected.native_ops();
-    return storage && native && native->copy_assign && native->copy_assign(storage, source->data());
-  }
-}
 
 template <typename Class, typename Property, Property Class::* Member = nullptr>
 struct member_property_model {
@@ -99,8 +77,7 @@ struct member_property_model {
     }
     case property_request_kind::set_any: {
       auto& request = payload.get<property_set_any_request>();
-      request.result =
-          assign_property_value<Property>(model.mutable_data(request.object), request.source);
+      request.result = request.copy_source_to<Property>(model.mutable_data(request.object));
       return true;
     }
     }
@@ -290,142 +267,5 @@ struct accessor_property_model {
     return false;
   }
 };
-
-template <typename Property> struct global_property_model {
-  Property* value = nullptr;
-  using value_type = std::remove_cv_t<Property>;
-
-  static bool invoke(void* state, property_request_kind kind, request_payload payload) {
-    auto& model = *static_cast<global_property_model*>(state);
-
-    switch (kind) {
-    case property_request_kind::owner_type:
-      payload.get<property_type_request>().result = {};
-      return true;
-    case property_request_kind::value_type:
-      payload.get<property_type_request>().result = resolve_native_type<value_type>(nullptr);
-      return true;
-    case property_request_kind::storage_info:
-      payload.get<property_storage_info>() = property_storage_info{
-          property_storage_kind::global,
-          0,
-          resolve_native_type<value_type>(payload.get<property_storage_info>().context),
-          !std::is_const_v<Property>,
-          true,
-          !std::is_const_v<Property>,
-          false,
-      };
-      return true;
-    case property_request_kind::const_data:
-      payload.get<property_const_data_request>().result = model.value;
-      return true;
-    case property_request_kind::mutable_data:
-      if constexpr (std::is_const_v<Property>) {
-        payload.get<property_mutable_data_request>().result = nullptr;
-      } else {
-        payload.get<property_mutable_data_request>().result = model.value;
-      }
-      return true;
-    case property_request_kind::get_any: {
-      auto& request = payload.get<property_get_any_request>();
-      request.result = model.value != nullptr
-                           ? any::copy_from_raw(request.value_type, model.value, request.resource)
-                           : any{};
-      return true;
-    }
-    case property_request_kind::set_any: {
-      auto& request = payload.get<property_set_any_request>();
-      if constexpr (std::is_const_v<Property>) {
-        request.result = false;
-      } else {
-        request.result = assign_property_value<Property>(model.value, request.source);
-      }
-      return true;
-    }
-    }
-
-    return false;
-  }
-};
-
-template <typename Class, typename Property>
-[[nodiscard]] property_record make_property_record(const registry& context, std::string_view name,
-                                                   std::string_view type_name, std::size_t offset,
-                                                   memory::memory_resource* resource = nullptr) {
-  using property_type = std::remove_cv_t<Property>;
-  if (!resolve_native_type<property_type>(nullptr) ||
-      (!type_name.empty() && !property_type_matches_name<property_type>(context, type_name))) {
-    return {};
-  }
-
-  using model_type = member_property_model<Class, Property>;
-  return property_record{
-      string_name{name},
-      make_property_wrapper_with_resource<model_type>(resource, model_type{offset}), resource};
-}
-
-template <typename Property>
-[[nodiscard]] property_record
-make_global_property_record(std::string_view name, Property* pointer,
-                            memory::memory_resource* resource = nullptr) {
-  using property_type = std::remove_cv_t<Property>;
-  if (pointer == nullptr || !resolve_native_type<property_type>(nullptr)) {
-    return {};
-  }
-
-  using model_type = global_property_model<Property>;
-  return property_record{
-      string_name{name},
-      make_property_wrapper_with_resource<model_type>(resource, model_type{pointer}), resource};
-}
-
-template <typename Class, typename Getter>
-[[nodiscard]] property_record
-make_readonly_property_record(std::string_view name, Getter getter,
-                              memory::memory_resource* resource = nullptr) {
-  using getter_traits = const_member_getter_traits<Getter>;
-  static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
-  using value_type = typename getter_traits::value_type;
-  if (!resolve_native_type<value_type>(nullptr)) {
-    return {};
-  }
-
-  using model_type = accessor_property_model<Class, Getter>;
-  return property_record{
-      string_name{name},
-      make_property_wrapper_with_resource<model_type>(resource, model_type{getter, nullptr}),
-      resource,
-  };
-}
-
-template <typename Class, typename Getter, typename Setter>
-[[nodiscard]] property_record
-make_accessor_property_record(std::string_view name, Getter getter, Setter setter,
-                              memory::memory_resource* resource = nullptr) {
-  using getter_traits = const_member_getter_traits<Getter>;
-  using setter_traits = member_setter_traits<Setter>;
-  static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
-  static_assert(std::is_same_v<typename setter_traits::class_type, Class>);
-  static_assert(
-      std::is_same_v<typename getter_traits::value_type, typename setter_traits::value_type>);
-  using value_type = typename getter_traits::value_type;
-  if (!resolve_native_type<value_type>(nullptr)) {
-    return {};
-  }
-
-  using model_type = accessor_property_model<Class, Getter, Setter>;
-  return property_record{
-      string_name{name},
-      make_property_wrapper_with_resource<model_type>(resource, model_type{getter, setter}),
-      resource,
-  };
-}
-
-template <typename Class, typename Property>
-[[nodiscard]] std::size_t member_offset(Property Class::* member) noexcept {
-  const auto* object = reinterpret_cast<const volatile Class*>(0x1000);
-  const auto* property = &(object->*member);
-  return reinterpret_cast<std::uintptr_t>(property) - reinterpret_cast<std::uintptr_t>(object);
-}
 
 } // namespace caors::meta::detail

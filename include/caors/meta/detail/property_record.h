@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
 #include <utility>
 
 namespace caors::meta::detail {
@@ -75,6 +76,18 @@ struct property_set_any_request {
   bool result = false;
   const void* exact_copy = nullptr;
   void* exact_move = nullptr;
+
+  /** @brief 将 source 中的精确类型值复制赋给成员或全局变量。 */
+  template <typename Value> [[nodiscard]] bool copy_source_to(void* target) const {
+    if constexpr (std::is_const_v<Value>) {
+      return false;
+    } else {
+      if (!target || !source || !source->template matches_type<Value>())
+        return false;
+      const auto* ops = source->get_type().native_ops();
+      return ops && ops->copy_assign && ops->copy_assign(target, source->data());
+    }
+  }
 };
 
 /** @brief 拥有具体属性模型的最小类型擦除 wrapper。 */

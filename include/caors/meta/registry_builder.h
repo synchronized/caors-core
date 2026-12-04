@@ -10,7 +10,7 @@
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/pending_type_record.h"
-#include "caors/meta/detail/property_model.h"
+#include "caors/meta/detail/property/model.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
