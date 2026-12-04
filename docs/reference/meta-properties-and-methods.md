@@ -177,7 +177,7 @@ auto status = registration.commit();
 - 重载解析先比较所有可用候选的精确匹配与转换匹配，精确匹配优先。对于同级候选，可写左值优先绑定到同类型的可写引用，显式右值优先绑定到右值引用。命名参数按调用方提供的名称比较。
 - 调用成员方法时，只读宿主只能调用 const 方法，可写宿主优先非 const 方法。仅提供参数的 `match` 和 `resolve` 没有宿主权限信息。如果两个候选各有优势，或完全同级，则报告歧义。登记顺序不会改变结果。
 - `argument_match_options::allow_custom_conversions` 默认关闭。开启后，匹配会查询来源类型注册的
-  `meta::cap::argument_conversion` capability；该能力只负责把来源参数转换成目标参数类型，转换结果仍必须精确匹配目标类型。
+  `meta::cap::argument_conversion` capability；匹配只用 `can_convert(target)` 判断候选。选定方法后，调用对每个需要自定义转换的实参执行一次 `convert`。如果具体值转换失败或结果属于其他注册代，调用返回 `argument_mismatch`，原生方法不会执行。
 - 转换产生的临时值由本次调用持有，生命周期覆盖本次 `invoke()` 调用。
   `argument_match_options::scratch_resource` 可显式指定参数补全、重排和内建转换使用的临时资源；
   为空时使用当前线程临时资源。传入 `stack_resource` 时，调用入口会建立嵌套作用域，并在临时对象

@@ -408,8 +408,17 @@ template <typename Parameter>
   }
 
   if constexpr (!std::is_reference_v<Parameter>) {
+    const bool allow_custom = options.allow_custom_conversions;
+    options.allow_custom_conversions = false;
     if (try_convert_argument<Parameter>(value, options).has_value()) {
       return argument_match_rank::conversion;
+    }
+    if (allow_custom && value && value.get_type()) {
+      const auto source = value.get_type();
+      const auto target = resolve_native_type<argument_value_type<Parameter>>(
+          options.context ? options.context : type_access::registry_of(source));
+      if (source.capability<cap::argument_conversion>().can_convert(target))
+        return argument_match_rank::conversion;
     }
   }
 
@@ -469,19 +478,6 @@ template <typename Parameter> argument_pass_type<Parameter> argument_value(const
 }
 
 // 空参数包展开后不会访问匹配选项或游标。
-template <typename... Arguments>
-[[nodiscard]] bool
-arguments_match(std::span<const argument> arguments,
-                [[maybe_unused]] argument_resolution_options options = {}) noexcept {
-  if (arguments.size() != sizeof...(Arguments)) {
-    return false;
-  }
-
-  [[maybe_unused]] std::size_t index = 0;
-  return ((argument_rank<Arguments>(arguments[index++], options) != argument_match_rank::none) &&
-          ...);
-}
-
 template <typename... Arguments>
 [[nodiscard]] argument_match_rank
 arguments_rank(std::span<const argument> arguments,

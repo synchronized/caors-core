@@ -34,6 +34,10 @@ class argument_conversion_facade final : public facade_base<argument_conversion>
   using facade_base::facade_base;
 
 public:
+  /** @brief 查询已登记转换声明是否接受目标类型，实际值在调用时转换。 */
+  [[nodiscard]] bool can_convert(type target) const noexcept {
+    return valid() && target && binding_->ops.can_convert(target);
+  }
   [[nodiscard]] any convert(const argument& source, type target) const {
     if (!valid() || !target || !owner_.same_context_type(source.get_type()) ||
         !binding_->ops.can_convert(target))

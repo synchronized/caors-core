@@ -4,25 +4,20 @@
 #pragma once
 
 #include "caors/base/vector.h"
+#include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/detail/argument_access.h"
-#include "caors/meta/detail/request_payload.h"
 #include "caors/meta/detail/temporary_memory.h"
 
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/method.h"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
-#include <cstdint>
-#include <cstring>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -53,196 +48,31 @@ method_match_kind_from_rank(argument_match_rank rank) noexcept {
   }
 }
 
-enum class method_request_kind : std::uint32_t {
-  owner_type = 1,
-  return_type = 2,
-  parameter_count = 3,
-  parameter_type = 4,
-  rank_arguments = 5,
-  prepare_arguments = 6,
-  invoke = 7,
-  signature = 8,
-};
+struct method_signature {
+  using resolve_type = meta::type (*)(const registry*) noexcept;
 
-struct method_type_request {
-  const registry* context = nullptr;
-  meta::type result{};
-};
-
-struct method_parameter_count_request {
-  const method_record* method = nullptr;
-  std::size_t result = 0;
-};
-
-struct method_parameter_type_request {
-  const registry* context = nullptr;
-  std::size_t index = 0;
-  std::optional<meta::type> result{};
-};
-
-struct method_signature_request {
+  resolve_type owner = nullptr;
+  resolve_type result = nullptr;
+  invoke_result_kind return_kind = invoke_result_kind::failed;
+  bool const_method = false;
   std::span<const parameter_descriptor> parameters{};
+  std::span<const resolve_type> parameter_types{};
 };
 
-struct method_rank_arguments_request {
-  const method_record* method = nullptr;
-  std::span<const argument> arguments{};
-  argument_resolution_options options{};
-  argument_match_rank result = argument_match_rank::none;
+struct method_ops {
+  method_signature signature;
+  argument_match_rank (*rank)(std::span<const argument>, argument_resolution_options) noexcept;
+  vector<argument> (*prepare)(std::span<const argument>, vector<any>&, argument_resolution_options);
+  invoke_result (*invoke)(const void*, const registry*, const void*, std::span<const argument>);
 };
 
-struct method_prepare_arguments_request {
-  const method_record* method = nullptr;
-  std::span<const argument> arguments{};
-  argument_resolution_options options{};
-  vector<any>& owners;
-  vector<argument> result{};
-};
-
-struct method_invoke_request {
-  const method_record* method = nullptr;
-  const void* object = nullptr;
-  bool mutable_object = false;
-  std::span<const argument> arguments{};
-  bool has_temporaries;
-  const registry* context;
-  invoke_result result{};
-};
-
-struct method_callable_storage_base {
-  virtual ~method_callable_storage_base() = default;
-};
-
-template <typename Callable>
-struct method_callable_storage_model final : method_callable_storage_base {
-  template <typename Value>
-  explicit method_callable_storage_model(Value&& stored) : value(std::forward<Value>(stored)) {}
-
-  Callable value;
-};
-
-struct method_wrapper_state {
-  static constexpr std::size_t storage_size = sizeof(void*) * 4U;
-
-  explicit method_wrapper_state(memory::memory_resource* resource) noexcept
-      : member_resource(resource != nullptr ? resource : &memory::process_resource()) {}
-  ~method_wrapper_state() { reset_member_storage(); }
-
-  method_wrapper_state(const method_wrapper_state&) = delete;
-  method_wrapper_state& operator=(const method_wrapper_state&) = delete;
-  method_wrapper_state(method_wrapper_state&&) = delete;
-  method_wrapper_state& operator=(method_wrapper_state&&) = delete;
-
-  void reset_member_storage() noexcept {
-    if (member_heap != nullptr) {
-      member_resource->deallocate(member_heap, member_size, member_alignment);
-      member_heap = nullptr;
-      member_size = 0;
-      member_alignment = alignof(std::max_align_t);
-    }
+// 转换值先于其借用视图构造、后于视图销毁。精确位置调用直接使用调用方的 span。
+struct call_frame {
+  explicit call_frame(memory::memory_resource* resource)
+      : owners(memory::allocator<any>{resource}), arguments(memory::allocator<argument>{resource}) {
   }
-
-  alignas(std::max_align_t) std::array<std::byte, storage_size> storage{};
-  void* member_heap = nullptr;
-  std::size_t member_size = 0;
-  std::size_t member_alignment = alignof(std::max_align_t);
-  memory::memory_resource* member_resource = nullptr;
-  std::shared_ptr<const method_callable_storage_base> callable{};
-};
-
-class method_wrapper final {
-public:
-  using invoke_fn = bool (*)(void*, method_request_kind, request_payload);
-  using destroy_fn = void (*)(void*, memory::memory_resource*) noexcept;
-
-  method_wrapper() noexcept = default;
-  explicit method_wrapper(invoke_fn invoke, memory::memory_resource* resource = nullptr)
-      : resource_(resource != nullptr ? resource : &memory::process_resource()),
-        state_(memory::make<method_wrapper_state>(resource_, resource_)), invoke_(invoke),
-        destroy_(&destroy) {}
-
-  method_wrapper(const method_wrapper&) = delete;
-  method_wrapper& operator=(const method_wrapper&) = delete;
-  method_wrapper(method_wrapper&& other) noexcept
-      : resource_(std::exchange(other.resource_, nullptr)),
-        state_(std::exchange(other.state_, nullptr)),
-        invoke_(std::exchange(other.invoke_, nullptr)),
-        destroy_(std::exchange(other.destroy_, nullptr)) {}
-  method_wrapper& operator=(method_wrapper&& other) noexcept {
-    if (this != &other) {
-      reset();
-      resource_ = std::exchange(other.resource_, nullptr);
-      state_ = std::exchange(other.state_, nullptr);
-      invoke_ = std::exchange(other.invoke_, nullptr);
-      destroy_ = std::exchange(other.destroy_, nullptr);
-    }
-    return *this;
-  }
-  ~method_wrapper() { reset(); }
-
-  [[nodiscard]] bool valid() const noexcept { return state_ != nullptr && invoke_ != nullptr; }
-
-  [[nodiscard]] bool invoke(method_request_kind kind, request_payload payload) const {
-    return valid() && invoke_(state_, kind, payload);
-  }
-
-  template <typename Member> void store_member(Member member) {
-    static_assert(std::is_trivially_copyable_v<Member>);
-    auto* state = static_cast<method_wrapper_state*>(state_);
-    state->reset_member_storage();
-    if constexpr (sizeof(Member) <= method_wrapper_state::storage_size) {
-      std::memcpy(state->storage.data(), &member, sizeof(Member));
-    } else {
-      state->member_heap = state->member_resource->allocate(sizeof(Member), alignof(Member));
-      state->member_size = sizeof(Member);
-      state->member_alignment = alignof(Member);
-      std::memcpy(state->member_heap, &member, sizeof(Member));
-    }
-  }
-
-  template <typename Member> [[nodiscard]] Member load_member() const noexcept {
-    Member member{};
-    const auto* state = static_cast<const method_wrapper_state*>(state_);
-    const void* source = state->member_heap != nullptr
-                             ? state->member_heap
-                             : static_cast<const void*>(state->storage.data());
-    std::memcpy(&member, source, sizeof(Member));
-    return member;
-  }
-
-  template <typename Callable> void store_callable(Callable&& callable) {
-    using value_type = std::decay_t<Callable>;
-    static_cast<method_wrapper_state*>(state_)->callable =
-        std::allocate_shared<method_callable_storage_model<value_type>>(
-            memory::allocator<method_callable_storage_model<value_type>>{resource_},
-            std::forward<Callable>(callable));
-  }
-
-  template <typename Callable> [[nodiscard]] const Callable* callable() const noexcept {
-    const auto* storage = dynamic_cast<const method_callable_storage_model<Callable>*>(
-        static_cast<const method_wrapper_state*>(state_)->callable.get());
-    return storage != nullptr ? &storage->value : nullptr;
-  }
-
-private:
-  static void destroy(void* state, memory::memory_resource* resource) noexcept {
-    memory::destroy(static_cast<method_wrapper_state*>(state), resource);
-  }
-
-  void reset() noexcept {
-    if (state_ != nullptr && destroy_ != nullptr) {
-      destroy_(state_, resource_);
-    }
-    resource_ = nullptr;
-    state_ = nullptr;
-    invoke_ = nullptr;
-    destroy_ = nullptr;
-  }
-
-  memory::memory_resource* resource_ = nullptr;
-  void* state_ = nullptr;
-  invoke_fn invoke_ = nullptr;
-  destroy_fn destroy_ = nullptr;
+  vector<any> owners;
+  vector<argument> arguments;
 };
 
 /**
@@ -255,15 +85,18 @@ class method_record final {
 public:
   method_record() noexcept = default;
 
-  method_record(string_name method_name, method_wrapper::invoke_fn invoke, bool is_const_method,
+  template <typename Callable>
+  method_record(string_name method_name, const method_ops& ops, Callable&& callable,
                 memory::memory_resource* resource = nullptr)
-      : name_(method_name), const_method_(is_const_method),
+      : name_(method_name), ops_(&ops),
         default_arguments_(
             memory::allocator<any>{resource != nullptr ? resource : &memory::process_resource()}),
         parameter_names_(memory::allocator<string_name>{
             resource != nullptr ? resource : &memory::process_resource()}),
         resource_(resource != nullptr ? resource : &memory::process_resource()),
-        wrapper_(invoke, resource_) {}
+        state_(*resource_) {
+    state_.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
+  }
 
   method_record(const method_record&) = delete;
   method_record& operator=(const method_record&) = delete;
@@ -277,10 +110,10 @@ public:
   }
   ~method_record() = default;
 
-  [[nodiscard]] bool valid() const noexcept { return !name_.empty() && wrapper_.valid(); }
+  [[nodiscard]] bool valid() const noexcept { return !name_.empty() && state_.data() != nullptr; }
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
-  [[nodiscard]] bool const_method() const noexcept { return const_method_; }
+  [[nodiscard]] bool const_method() const noexcept { return signature().const_method; }
   [[nodiscard]] const metadata_set& metadata() const noexcept {
     return metadata_ ? *metadata_ : empty_metadata_set();
   }
@@ -291,31 +124,26 @@ public:
     return *metadata_;
   }
 
+  [[nodiscard]] const method_signature& signature() const noexcept {
+    static constexpr method_signature empty{};
+    return ops_ ? ops_->signature : empty;
+  }
+
   [[nodiscard]] meta::type get_owner_type(const registry* context = nullptr) const noexcept {
-    method_type_request request{context};
-    return wrapper_.invoke(method_request_kind::owner_type, request_payload{request})
-               ? request.result
-               : meta::type{};
+    return signature().owner ? signature().owner(context) : meta::type{};
   }
   [[nodiscard]] meta::type get_return_type(const registry* context = nullptr) const noexcept {
-    method_type_request request{context};
-    return wrapper_.invoke(method_request_kind::return_type, request_payload{request})
-               ? request.result
-               : meta::type{};
+    return signature().result ? signature().result(context) : meta::type{};
   }
-  [[nodiscard]] std::size_t parameter_count() const noexcept {
-    method_parameter_count_request request{this};
-    return wrapper_.invoke(method_request_kind::parameter_count, request_payload{request})
-               ? request.result
-               : 0;
-  }
+  [[nodiscard]] std::size_t parameter_count() const noexcept { return parameters().size(); }
 
   [[nodiscard]] std::optional<meta::type>
   get_parameter_type(std::size_t index, const registry* context = nullptr) const noexcept {
-    method_parameter_type_request request{context, index};
-    return wrapper_.invoke(method_request_kind::parameter_type, request_payload{request})
-               ? request.result
-               : std::nullopt;
+    if (index < parameter_count()) {
+      if (auto type = signature().parameter_types[index](context))
+        return type;
+    }
+    return std::nullopt;
   }
 
   [[nodiscard]] string_name get_parameter_name(std::size_t index) const noexcept {
@@ -335,20 +163,18 @@ public:
   [[nodiscard]] argument_match_rank
   match_rank(std::span<const argument> arguments,
              argument_resolution_options options = {}) const noexcept {
+    if (!valid())
+      return argument_match_rank::none;
+    if (arguments.size() == parameter_count() &&
+        options.conversion_policy == argument_conversion_policy::exact_only &&
+        !options.allow_custom_conversions)
+      return ops_->rank(arguments, options);
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
-    if (rank_model_arguments(arguments, {}) == argument_match_rank::exact) {
-      return argument_match_rank::exact;
-    }
-
-    const argument_match_rank direct_rank = rank_model_arguments(arguments, options);
-    if (direct_rank != argument_match_rank::none) {
-      return direct_rank;
-    }
-
+    if (arguments.size() == parameter_count())
+      return ops_->rank(arguments, options);
     vector<argument> completed = complete_positional_arguments(arguments, options);
-    return !completed.empty() ? rank_model_arguments(completed, options)
-                              : argument_match_rank::none;
+    return !completed.empty() ? ops_->rank(completed, options) : argument_match_rank::none;
   }
 
   [[nodiscard]] argument_match_rank
@@ -357,14 +183,11 @@ public:
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
     vector<argument> completed = normalize_named_arguments(arguments, options);
-    return !completed.empty() ? rank_model_arguments(completed, options)
-                              : argument_match_rank::none;
+    return !completed.empty() ? ops_->rank(completed, options) : argument_match_rank::none;
   }
 
   [[nodiscard]] std::span<const parameter_descriptor> parameters() const noexcept {
-    method_signature_request request{};
-    (void)wrapper_.invoke(method_request_kind::signature, request_payload{request});
-    return request.parameters;
+    return signature().parameters;
   }
 
   [[nodiscard]] bool same_signature(const method_record& other) const noexcept {
@@ -373,81 +196,54 @@ public:
            std::ranges::equal(parameters(), other.parameters());
   }
 
+  template <typename Arg>
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
-                                     std::span<const argument> arguments,
+                                     std::span<const Arg> arguments,
                                      argument_resolution_options options = {}) const {
+    if (!valid())
+      return invoke_result::failed(invoke_failure_reason::invalid_method);
+    if (signature().owner) {
+      if (!object)
+        return invoke_result::failed(invoke_failure_reason::invalid_object);
+      if (!const_method() && !mutable_object)
+        return invoke_result::failed(invoke_failure_reason::const_violation);
+    }
+
+    if constexpr (std::is_same_v<Arg, argument>) {
+      if (ops_->rank(arguments, {}) == argument_match_rank::exact)
+        return ops_->invoke(state_.data(), options.context, object, arguments);
+    }
+
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
-    if (get_owner_type()) {
-      if (object == nullptr) {
-        return invoke_result::failed(invoke_failure_reason::invalid_object);
-      }
-      if (!const_method_ && !mutable_object) {
-        return invoke_result::failed(invoke_failure_reason::const_violation);
-      }
+    call_frame frame{scratch.resource()};
+    std::span<const argument> ordered;
+    if constexpr (std::is_same_v<Arg, named_argument>) {
+      frame.arguments = normalize_named_arguments(arguments, options);
+      if (frame.arguments.empty())
+        return invoke_result::failed(invoke_failure_reason::argument_mismatch);
+      ordered = frame.arguments;
+    } else if (arguments.size() == parameter_count()) {
+      ordered = arguments;
+    } else {
+      frame.arguments = complete_positional_arguments(arguments, options);
+      if (frame.arguments.empty())
+        return invoke_result::failed(invoke_failure_reason::argument_mismatch);
+      ordered = frame.arguments;
     }
 
-    vector<any> owners{memory::allocator<any>{options.scratch_resource}};
-    vector<argument> completed = prepare_positional_arguments(arguments, options, owners);
-    if (completed.empty() && parameter_count() > 0) {
-      return invoke_result::failed(invoke_failure_reason::argument_mismatch);
+    if (ops_->rank(ordered, {}) != argument_match_rank::exact) {
+      frame.arguments = ops_->prepare(ordered, frame.owners, options);
+      if (frame.arguments.size() != parameter_count() || frame.arguments.empty())
+        return invoke_result::failed(invoke_failure_reason::argument_mismatch);
+      ordered = frame.arguments;
     }
 
-    invoke_result result =
-        invoke_model(object, mutable_object, completed, !owners.empty(), options.context);
-    if (result || result.failure_reason() != invoke_failure_reason::none) {
-      return result;
-    }
-    return invoke_result::failed(invoke_failure_reason::invocation_failed);
-  }
-
-  [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
-                                     std::span<const named_argument> arguments,
-                                     argument_resolution_options options = {}) const {
-    temporary_memory_scope scratch{options.scratch_resource};
-    options.scratch_resource = scratch.resource();
-    if (get_owner_type()) {
-      if (object == nullptr) {
-        return invoke_result::failed(invoke_failure_reason::invalid_object);
-      }
-      if (!const_method_ && !mutable_object) {
-        return invoke_result::failed(invoke_failure_reason::const_violation);
-      }
-    }
-
-    vector<argument> completed = normalize_named_arguments(arguments, options);
-    if (completed.empty()) {
-      return invoke_result::failed(invoke_failure_reason::argument_mismatch);
-    }
-
-    vector<any> owners{memory::allocator<any>{options.scratch_resource}};
-    vector<argument> prepared = prepare_model_arguments(completed, options, owners);
-    if (prepared.empty() && parameter_count() > 0) {
-      return invoke_result::failed(invoke_failure_reason::argument_mismatch);
-    }
-
-    invoke_result result =
-        invoke_model(object, mutable_object, prepared, !owners.empty(), options.context);
-    if (result || result.failure_reason() != invoke_failure_reason::none) {
-      return result;
-    }
-    return invoke_result::failed(invoke_failure_reason::invocation_failed);
-  }
-
-  template <typename Member> [[nodiscard]] Member load_member_pointer() const noexcept {
-    return wrapper_.template load_member<Member>();
-  }
-
-  template <typename Member> void store_member_pointer(Member member) {
-    wrapper_.store_member(member);
-  }
-
-  template <typename Callable> void store_callable(Callable&& callable) {
-    wrapper_.store_callable(std::forward<Callable>(callable));
-  }
-
-  template <typename Callable> [[nodiscard]] const Callable* callable() const noexcept {
-    return wrapper_.template callable<Callable>();
+    const auto kind = signature().return_kind;
+    if (!frame.owners.empty() &&
+        (kind == invoke_result_kind::reference || kind == invoke_result_kind::const_reference))
+      return invoke_result::failed(invoke_failure_reason::unsupported_return_value);
+    return ops_->invoke(state_.data(), options.context, object, ordered);
   }
 
   [[nodiscard]] std::size_t default_argument_count() const noexcept {
@@ -489,34 +285,6 @@ public:
   }
 
 private:
-  [[nodiscard]] argument_match_rank
-  rank_model_arguments(std::span<const argument> arguments,
-                       argument_resolution_options options) const noexcept {
-    method_rank_arguments_request request{this, arguments, options};
-    return wrapper_.invoke(method_request_kind::rank_arguments, request_payload{request})
-               ? request.result
-               : argument_match_rank::none;
-  }
-
-  [[nodiscard]] vector<argument> prepare_model_arguments(std::span<const argument> arguments,
-                                                         argument_resolution_options options,
-                                                         vector<any>& owners) const {
-    method_prepare_arguments_request request{
-        this, arguments, options, owners,
-        vector<argument>{memory::allocator<argument>{options.scratch_resource}}};
-    (void)wrapper_.invoke(method_request_kind::prepare_arguments, request_payload{request});
-    return std::move(request.result);
-  }
-
-  [[nodiscard]] invoke_result invoke_model(const void* object, bool mutable_object,
-                                           std::span<const argument> arguments,
-                                           bool has_temporaries, const registry* context) const {
-    method_invoke_request request{this,      object,          mutable_object,
-                                  arguments, has_temporaries, context};
-    (void)wrapper_.invoke(method_request_kind::invoke, request_payload{request});
-    return std::move(request.result);
-  }
-
   [[nodiscard]] argument default_argument_for_parameter(std::size_t parameter_index,
                                                         const registry* context) const {
     const std::size_t count = parameter_count();
@@ -555,28 +323,6 @@ private:
     }
 
     return completed;
-  }
-
-  [[nodiscard]] vector<argument> prepare_positional_arguments(std::span<const argument> arguments,
-                                                              argument_resolution_options options,
-                                                              vector<any>& owners) const {
-    if (rank_model_arguments(arguments, {}) == argument_match_rank::exact) {
-      argument_resolution_options exact_options{};
-      exact_options.scratch_resource = options.scratch_resource;
-      return prepare_model_arguments(arguments, exact_options, owners);
-    }
-
-    vector<argument> prepared = prepare_model_arguments(arguments, options, owners);
-    if (!prepared.empty() || parameter_count() == 0) {
-      return prepared;
-    }
-
-    vector<argument> completed = complete_positional_arguments(arguments, options);
-    if (completed.empty()) {
-      return {};
-    }
-
-    return prepare_model_arguments(completed, options, owners);
   }
 
   [[nodiscard]] vector<argument>
@@ -638,17 +384,19 @@ private:
   }
 
   string_name name_{};
-  bool const_method_ = false;
+  const method_ops* ops_ = nullptr;
   vector<any> default_arguments_{};
   vector<string_name> parameter_names_{};
   memory::unique_ptr<metadata_set> metadata_{};
   memory::memory_resource* resource_ = &memory::process_resource();
-  method_wrapper wrapper_{};
+  core::erased_storage state_{};
 };
 
 /** @brief 同名成员方法的一组重载。 */
 class method_set_record final {
 public:
+  enum class host_access { unspecified, absent, read_only, read_write };
+
   method_set_record() noexcept = default;
   explicit method_set_record(string_name method_name,
                              memory::memory_resource* resource = nullptr) noexcept
@@ -690,7 +438,8 @@ public:
   }
 
   [[nodiscard]] method_resolution match(std::span<const argument> arguments,
-                                        argument_resolution_options options = {}) const;
+                                        argument_resolution_options options = {},
+                                        host_access host = host_access::unspecified) const;
 
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
                                      std::span<const argument> arguments,
@@ -706,7 +455,8 @@ public:
   }
 
   [[nodiscard]] method_resolution match(std::span<const named_argument> arguments,
-                                        argument_resolution_options options = {}) const;
+                                        argument_resolution_options options = {},
+                                        host_access host = host_access::unspecified) const;
 
   [[nodiscard]] bool contains_signature(const method_record& method) const noexcept {
     for (const method_record& overload : overloads_) {
@@ -728,8 +478,6 @@ public:
   }
 
 private:
-  // 未提供宿主时只解析参数；调用时另行校验成员宿主和 const 权限。
-  enum class host_access { unspecified, absent, read_only, read_write };
   template <typename Arg>
   [[nodiscard]] method_resolution
   select(std::span<const Arg> args, argument_resolution_options options, host_access host) const;

@@ -33,7 +33,7 @@ template <typename Arg>
 bool preferred(const method_record& left, const method_record& right, std::span<const Arg> args,
                bool mutable_host) {
   bool better = false;
-  if (mutable_host && left.get_owner_type() && right.get_owner_type()) {
+  if (mutable_host && left.signature().owner && right.signature().owner) {
     if (left.const_method() && !right.const_method())
       return false;
     better = !left.const_method() && right.const_method();
@@ -64,7 +64,7 @@ method_resolution method_set_record::select(std::span<const Arg> args,
     const auto rank = method.match_rank(args, options);
     if (rank == argument_match_rank::none || rank < best)
       continue;
-    if (host != host_access::unspecified && method.get_owner_type()) {
+    if (host != host_access::unspecified && method.signature().owner) {
       if (host == host_access::absent) {
         failure = invoke_failure_reason::invalid_object;
         continue;
@@ -98,13 +98,15 @@ method_resolution method_set_record::select(std::span<const Arg> args,
 }
 
 method_resolution method_set_record::match(std::span<const argument> arguments,
-                                           argument_resolution_options options) const {
-  return select(arguments, options, host_access::unspecified);
+                                           argument_resolution_options options,
+                                           host_access host) const {
+  return select(arguments, options, host);
 }
 
 method_resolution method_set_record::match(std::span<const named_argument> arguments,
-                                           argument_resolution_options options) const {
-  return select(arguments, options, host_access::unspecified);
+                                           argument_resolution_options options,
+                                           host_access host) const {
+  return select(arguments, options, host);
 }
 
 invoke_result method_set_record::invoke(const void* object, bool mutable_object,
@@ -112,7 +114,7 @@ invoke_result method_set_record::invoke(const void* object, bool mutable_object,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent
                             : (mutable_object ? host_access::read_write : host_access::read_only);
-  const auto result = select(arguments, options, host);
+  const auto result = match(arguments, options, host);
   if (!result.matched()) {
     return invoke_result::failed(result.failure_reason);
   }
@@ -124,7 +126,7 @@ invoke_result method_set_record::invoke(const void* object, bool mutable_object,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent
                             : (mutable_object ? host_access::read_write : host_access::read_only);
-  const auto result = select(arguments, options, host);
+  const auto result = match(arguments, options, host);
   if (!result.matched()) {
     return invoke_result::failed(result.failure_reason);
   }

@@ -23,19 +23,6 @@ struct method_actor {
   [[nodiscard]] int score() const { return value * 2; }
 };
 
-struct wide_method_member_payload {
-  std::array<std::byte, sizeof(void*) * 8U> bytes{};
-
-  friend bool operator==(const wide_method_member_payload& lhs,
-                         const wide_method_member_payload& rhs) noexcept = default;
-};
-
-[[nodiscard]] inline bool
-dummy_method_wrapper_invoke(void*, caors::meta::detail::method_request_kind,
-                            caors::meta::detail::request_payload) noexcept {
-  return false;
-}
-
 struct duplicate_method_actor {
   void first() {}
   void second() {}
@@ -256,6 +243,7 @@ struct string_parse_ambiguous_actor {
 
 struct custom_argument_value {
   int value = 0;
+  int* conversions = nullptr;
 };
 
 struct custom_argument_conversion_actor {
@@ -278,7 +266,11 @@ custom_argument_value_convert(const caors::meta::argument& source, caors::meta::
   }
 
   const custom_argument_value* value = source.try_get<custom_argument_value>();
-  return value != nullptr ? caors::any::copy_from_raw(target, &value->value) : caors::any{};
+  if (!value)
+    return {};
+  if (value->conversions)
+    ++*value->conversions;
+  return caors::any::copy_from_raw(target, &value->value);
 }
 
 inline const caors::meta::cap::argument_conversion_ops custom_argument_value_conversion{

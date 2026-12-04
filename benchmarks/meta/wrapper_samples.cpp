@@ -175,10 +175,10 @@ void print_meta_wrapper_layout_samples() {
                alignof(meta::detail::property_ops));
   print_layout("meta.detail.property_record", sizeof(meta::detail::property_record),
                alignof(meta::detail::property_record));
-  print_layout("meta.detail.method_wrapper", sizeof(meta::detail::method_wrapper),
-               alignof(meta::detail::method_wrapper));
-  print_layout("meta.detail.method_wrapper_state", sizeof(meta::detail::method_wrapper_state),
-               alignof(meta::detail::method_wrapper_state));
+  print_layout("meta.detail.method_ops", sizeof(meta::detail::method_ops),
+               alignof(meta::detail::method_ops));
+  print_layout("meta.detail.method_signature", sizeof(meta::detail::method_signature),
+               alignof(meta::detail::method_signature));
   print_layout("meta.detail.method_record", sizeof(meta::detail::method_record),
                alignof(meta::detail::method_record));
   print_layout("meta.property", sizeof(meta::property), alignof(meta::property));

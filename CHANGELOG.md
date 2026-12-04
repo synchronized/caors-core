@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 反射方法改用静态签名和具名操作表。宿主和提供方法注册的模块须用同版头文件重新编译。启用自定义实参转换时，重载匹配只查询支持的目标类型，实际转换在选定方法后执行。[方法调用](docs/reference/meta-properties-and-methods.md)
+
 - 属性声明改用具名操作表，模块全局属性和两种注册入口共享这套内部协议。注册模块和宿主须使用同版头文件重新编译。冻结会检查继承属性重名，可写引用 getter 可显式登记 `meta::allow_mutable_borrow`。[属性位置](docs/reference/meta-values.md)
 
 - 实例属性的位置改由 `property.bind(host)` 定位。原先包含 `caors/meta/property_binding.h` 的调用方改为包含 `caors/meta/property.h`。原生属性路径现在也可以按名访问继承字段。[反射值与位置](docs/reference/meta-values.md)

@@ -13,15 +13,28 @@ using namespace caors::tests::meta_method;
 
 static_assert(!std::is_copy_constructible_v<caors::meta::invoke_result>);
 
-TEST_CASE("meta - method wrapper stores wide member pointer payloads", "[meta]") {
-  caors::meta::detail::method_wrapper wrapper{&dummy_method_wrapper_invoke};
-  wide_method_member_payload payload{};
-  for (std::size_t index = 0; index < payload.bytes.size(); ++index) {
-    payload.bytes[index] = static_cast<std::byte>((index * 17U) & 0xFFU);
-  }
-
-  wrapper.store_member(payload);
-  CHECK(wrapper.load_member<wide_method_member_payload>() == payload);
+TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标", "[meta][method]") {
+  namespace meta = caors::meta;
+  int calls = 0;
+  std::array<int, 32> captured{};
+  captured.back() = 42;
+  auto record = meta::detail::make_global_callable_method_record(
+      "sample",
+      [captured, &calls]() {
+        ++calls;
+        return captured.back();
+      },
+      nullptr);
+  auto moved = std::move(record);
+  std::span<const caors::argument> args;
+  REQUIRE(moved.matches_arguments(args));
+  CHECK(moved.signature().return_kind == meta::invoke_result_kind::value);
+  CHECK(moved.parameter_count() == 0);
+  CHECK(calls == 0);
+  auto result = moved.invoke(nullptr, false, args);
+  REQUIRE(result.try_get<int>());
+  CHECK(*result.try_get<int>() == 42);
+  CHECK(calls == 1);
 }
 
 TEST_CASE("meta - class builder rejects duplicate method signatures", "[meta]") {
@@ -887,7 +900,8 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   const caors::meta::method_set take = reflected.find_method("take");
   REQUIRE(take);
 
-  custom_argument_value input{23};
+  int conversions = 0;
+  custom_argument_value input{23, &conversions};
   const auto source = caors::meta::find<custom_argument_value>();
   std::array<caors::argument, 1> arguments{caors::arg(caors::meta::make_any_ref(source, input))};
   CHECK_FALSE(take.resolve(arguments));
@@ -899,6 +913,7 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   REQUIRE(match);
   CHECK(match.kind() == caors::meta::method_match_kind::conversion);
 
+  CHECK(conversions == 0);
   custom_argument_conversion_actor instance{};
   const caors::meta::invoke_result invoke_result =
       take.invoke(caors::meta::make_any_ref(reflected, instance), arguments, options);
@@ -906,6 +921,7 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 23);
   CHECK(instance.value == 23);
+  CHECK(conversions == 1);
 }
 
 TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][method]") {
@@ -920,6 +936,9 @@ TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][m
       [](const meta::argument&, meta::type) { return meta::any::from(23); }};
   REQUIRE_FALSE(
       second.type<custom_argument_value>({}).capability<contract>({wrong_result}).commit());
+  REQUIRE_FALSE(second.type<custom_argument_conversion_actor>({})
+                    .method<&custom_argument_conversion_actor::take>("take")
+                    .commit());
   auto a = first.build().value();
   auto b = second.build().value();
   auto source_a = a.resolve<custom_argument_value>();
@@ -938,6 +957,17 @@ TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][m
   auto invalid_result = source_b.capability<contract>();
   REQUIRE(invalid_result);
   CHECK_FALSE(invalid_result.convert(arg_b, target));
+
+  custom_argument_conversion_actor instance{};
+  const auto host = b.resolve<custom_argument_conversion_actor>();
+  const auto take = host.find_method("take");
+  const std::array args{arg_b};
+  meta::argument_match_options options{};
+  options.allow_custom_conversions = true;
+  REQUIRE(take.match(args, options).kind() == meta::method_match_kind::conversion);
+  auto rejected = take.invoke(meta::make_any_ref(host, instance), args, options);
+  CHECK(rejected.failure_reason() == meta::invoke_failure_reason::argument_mismatch);
+  CHECK(instance.value == 0);
 }
 
 TEST_CASE("meta - method invoke result reports direct call failures", "[meta]") {
