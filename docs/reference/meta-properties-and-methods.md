@@ -538,8 +538,7 @@ overload 合并进同一个 `method_set`。
 - `get_type().capability<C>()` 查询声明类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
 - `get_type().wrapped_type()` 查询包装目标，`indirect()` 和 `nullable()` 描述属性的间接性和可空性。
 - `offset()` / `size()` / `alignment()` / `writable()`：查询属性布局和可写性。
-- 通过 `metadata().find<T>()` 查询属性注解，使用 `metadata().find(key)` 读取命名表中的值。
-  配置校验、编辑器提示和导入管线可以按约定键读取。
+- 配置校验、编辑器提示和导入管线通过 `metadata().find<T>()` 查询各自的属性注解。
 - `try_get<T>()` / `try_set<T>()`：按静态类型读写属性。
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
 - 文本解析和自定义转换通过 `try_set_any` 的 `property_write_options` 启用。
@@ -557,7 +556,7 @@ overload 合并进同一个 `method_set`。
 - `get_parameter_name()`：查询已注册参数名；未注册参数名或下标越界返回空名称。
 - `default_argument_count()`：查询已注册的尾部默认参数数量。
 - `const_method()`：判断是否是 `const` 成员函数。
-- 通过 `metadata().find<T>()` 查询方法元数据，脚本导出和编辑器命令可用 `metadata().find(key)` 读取约定键。
+- 脚本导出和编辑器命令通过 `metadata().find<T>()` 查询各自的方法注解。
 - `matches_arguments(args, options)`：按参数列表检查该具体方法是否可调用。
 - `invoke(instance, args, options)`：在实例上调用成员方法，并返回 `meta::invoke_result`。
 - `invoke(args, options)`：调用全局函数，并返回 `meta::invoke_result`。

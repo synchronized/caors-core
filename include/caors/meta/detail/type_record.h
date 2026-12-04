@@ -10,7 +10,6 @@
 #include "caors/meta/detail/native_type_descriptor.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/native_type_descriptor_fwd.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
@@ -86,7 +85,6 @@ public:
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] metadata_set& annotations();
-  void set_metadata(meta::metadata_key key, meta::metadata_value value);
   [[nodiscard]] std::size_t property_count() const noexcept;
   [[nodiscard]] const property_record* property_at(std::size_t index) const noexcept;
   [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept;
@@ -95,7 +93,6 @@ public:
   [[nodiscard]] std::size_t method_count() const noexcept;
   [[nodiscard]] const method_set_record* method_at(std::size_t index) const noexcept;
   [[nodiscard]] const method_set_record* find_method_ptr(string_name name) const noexcept;
-  [[nodiscard]] method_set_record* mutable_find_method_ptr(string_name name) noexcept;
   [[nodiscard]] std::optional<method_position> add_method_overload(method_record method);
   [[nodiscard]] std::size_t nested_type_count() const noexcept;
   [[nodiscard]] const nested_type_data* nested_type_at(std::size_t index) const noexcept;

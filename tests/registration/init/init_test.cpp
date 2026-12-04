@@ -14,6 +14,7 @@ struct init_actor {};
 struct macro_actor {};
 
 struct late_actor {};
+struct enabled {};
 
 } // namespace
 
@@ -40,13 +41,11 @@ TEST_CASE("registration - meta registry init runs registrations without becoming
   CHECK(caors::meta::find<macro_actor>().valid());
 
   REQUIRE(caors::registration::type_<late_actor>("caors.test.init.late")
-              .metadata("enabled", true)
+              .metadata(enabled{})
               .commit() == caors::error{});
   const caors::meta::type late_type = caors::meta::find<late_actor>();
   REQUIRE(late_type.valid());
-  const auto* enabled = late_type.metadata().find(caors::string_name{"enabled"});
-  REQUIRE(enabled);
-  CHECK(*enabled->get_if<bool>());
+  CHECK(late_type.metadata().find<enabled>());
 
   CHECK(caors::meta::find<late_actor>().id() == late_type.id());
   CHECK(caors::meta::find<init_actor>().id() == type.id());

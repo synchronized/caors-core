@@ -6,6 +6,7 @@
 #include "caors/meta/cap/proxy.h"
 
 #include <atomic>
+#include <string_view>
 
 namespace caors::meta {
 class registry;
@@ -16,6 +17,10 @@ struct module_observation {
   std::atomic<bool> release{false};
   std::atomic<int> destructions{0};
   std::atomic<int> object_destructions{0};
+};
+
+struct module_category {
+  std::string_view text;
 };
 
 struct module_capability {

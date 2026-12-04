@@ -12,6 +12,7 @@
 #include <array>
 #include <memory>
 #include <span>
+#include <string_view>
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - registration builder commits complete type data once", "[meta]") {
@@ -93,15 +94,22 @@ TEST_CASE("meta type - fluent builder registers name and guid", "[meta]") {
   CHECK(caors::meta::find(*guid).id() == type.id());
 }
 
+namespace {
+struct category {
+  std::string_view text;
+};
+struct display_name {
+  std::string_view text;
+};
+struct scriptable {};
+} // namespace
+
 TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   auto builder =
       caors::registration::type_<reflected_meta_actor>("caors.test.meta.reflected_actor");
-  builder.metadata("category", "gameplay").metadata("display_name", "Actor");
-  builder
-      .property("health", &reflected_meta_actor::health,
-                caors::meta::registration::metadata("display", "Health"))
-      .method("add_health", &reflected_meta_actor::add_health,
-              caors::meta::registration::metadata("scriptable", true));
+  builder.metadata(category{"gameplay"}).metadata(display_name{"Actor"});
+  builder.property("health", &reflected_meta_actor::health, display_name{"Health"})
+      .method("add_health", &reflected_meta_actor::add_health, scriptable{});
 
   REQUIRE(builder.commit() == caors::error{});
 
@@ -109,32 +117,20 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   REQUIRE(type);
   CHECK(type.property_count() == 1);
   CHECK(type.method_count() == 1);
-  const caors::string_name category_key{"category"};
-  CHECK_FALSE(caors::meta::type{}.metadata().find(category_key));
-  const auto* category = type.metadata().find(category_key);
-  REQUIRE(category);
-  const auto* type_names = type.metadata().find<caors::meta::metadata_map>();
-  REQUIRE(type_names);
-  REQUIRE(type_names->contains(category_key));
-  CHECK(&type_names->at(category_key) == category);
-  CHECK(*category->as_string() == "gameplay");
-  const caors::string_name display_name_key{"display_name"};
-  REQUIRE(type.metadata().find(display_name_key) != nullptr);
-  CHECK(*type.metadata().find(display_name_key)->as_string() == "Actor");
+  CHECK_FALSE(caors::meta::type{}.metadata().find<category>());
+  REQUIRE(type.metadata().find<category>());
+  CHECK(type.metadata().find<category>()->text == "gameplay");
+  REQUIRE(type.metadata().find<display_name>());
+  CHECK(type.metadata().find<display_name>()->text == "Actor");
 
   const caors::meta::property health = type.find_property("health");
   REQUIRE(health);
   CHECK(health.name() == "health");
   CHECK(health.get_owner_type().id() == type.id());
   CHECK(health.get_type().id() == caors::type_id_of<int>());
-  const caors::string_name display_key{"display"};
-  CHECK_FALSE(health.metadata().find(category_key));
-  REQUIRE(health.metadata().find(display_key) != nullptr);
-  const auto* health_names = health.metadata().find<caors::meta::metadata_map>();
-  REQUIRE(health_names);
-  REQUIRE(health_names->contains(display_key));
-  CHECK(&health_names->at(display_key) == health.metadata().find(display_key));
-  CHECK(*health.metadata().find(display_key)->as_string() == "Health");
+  CHECK_FALSE(health.metadata().find<category>());
+  REQUIRE(health.metadata().find<display_name>());
+  CHECK(health.metadata().find<display_name>()->text == "Health");
 
   reflected_meta_actor actor{};
   CHECK(health.try_set(caors::meta::make_any_ref(type, actor), 20));
@@ -143,13 +139,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   const caors::meta::method add_health = type.find_method("add_health").single();
   REQUIRE(add_health);
   CHECK(add_health.parameter_count() == 1);
-  const caors::string_name scriptable_key{"scriptable"};
-  REQUIRE(add_health.metadata().find(scriptable_key) != nullptr);
-  const auto* add_health_names = add_health.metadata().find<caors::meta::metadata_map>();
-  REQUIRE(add_health_names);
-  REQUIRE(add_health_names->contains(scriptable_key));
-  CHECK(&add_health_names->at(scriptable_key) == add_health.metadata().find(scriptable_key));
-  CHECK(*add_health.metadata().find(scriptable_key)->get_if<bool>());
+  REQUIRE(add_health.metadata().find<scriptable>());
 
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(delta)};
@@ -162,14 +152,30 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(actor.health == 25);
 }
 
+TEST_CASE("重复的具名注解使登记失败并保留第一个错误", "[meta]") {
+  using namespace caors;
+  struct sample {
+    void action(int) {}
+  };
+  meta::registry registry;
+  meta::context context{registry};
+  auto builder = registration::type_<sample>(context, "test.duplicate_annotation");
+  SECTION("类型") { builder.metadata(category{"first"}).metadata(category{"second"}); }
+  SECTION("方法与参数选项混合") {
+    builder.method("action", &sample::action, scriptable{}, scriptable{},
+                   meta::registration::parameter_name("amount"));
+  }
+  CHECK(builder.commit() == meta::registration_errc::duplicate_component);
+  CHECK_FALSE(registry.find_type<sample>());
+}
+
 TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
   struct editor_hidden {};
   auto builder =
       caors::registration::enum_<reflected_meta_state>("caors.test.meta.reflected_state");
   builder(caors::registration::value("idle", reflected_meta_state::idle),
           caors::registration::value("running", reflected_meta_state::running))
-      .value("hidden", reflected_meta_state::hidden)(
-          editor_hidden{}, caors::meta::registration::metadata("editor_hidden", true));
+      .value("hidden", reflected_meta_state::hidden)(editor_hidden{}).metadata(category{"state"});
 
   REQUIRE(builder.commit() == caors::error{});
   REQUIRE(builder.succeeded());
@@ -177,6 +183,8 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
   const caors::meta::type type = caors::meta::find<reflected_meta_state>();
   REQUIRE(type);
   CHECK(type.capability<caors::meta::cap::enumeration>());
+  REQUIRE(type.metadata().find<category>());
+  CHECK(type.metadata().find<category>()->text == "state");
   auto values = type.capability<caors::meta::cap::enumeration>();
   REQUIRE(values);
   REQUIRE(values.entries().size() == 3);
@@ -190,10 +198,6 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
   CHECK(hidden.name == "hidden");
   REQUIRE(hidden.metadata().find<editor_hidden>());
   CHECK_FALSE(idle->metadata().find<editor_hidden>());
-  CHECK_FALSE(idle->metadata().find(caors::string_name{"editor_hidden"}));
-  const auto* flag = hidden.metadata().find(caors::string_name{"editor_hidden"});
-  REQUIRE(flag);
-  CHECK(*flag->get_if<bool>());
 }
 
 TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {
@@ -223,6 +227,20 @@ struct immovable_label {
 };
 } // namespace
 
+TEST_CASE("属性约束保留浮点和文本的值语义", "[meta]") {
+  namespace reg = caors::meta::registration;
+  const auto lower = reg::range_min(1.25f);
+  REQUIRE(lower.value.get_if<double>());
+  CHECK(*lower.value.get_if<double>() == 1.25);
+  const char* missing = nullptr;
+  const auto empty = reg::default_value(missing);
+  REQUIRE(empty.value.as_string());
+  CHECK(empty.value.as_string()->empty());
+  const auto named = reg::default_value(caors::string_name{"actor"});
+  REQUIRE(named.value.as_string());
+  CHECK(*named.value.as_string() == "actor");
+}
+
 TEST_CASE("冻结注册的属性约束按端点登记并保留显式 null 默认值", "[meta][registry]") {
   using namespace caors;
   namespace reg = caors::meta::registration;
@@ -231,7 +249,7 @@ TEST_CASE("冻结注册的属性约束按端点登记并保留显式 null 默认
       builder.type<annotated_sample>(guid::literal("ab9a662d-b7cf-4b58-8114-c703d413bd04"));
   auto first = entry.property<&annotated_sample::field>("first");
   SECTION("组合范围与单独登记的端点可以按相同类型查询") {
-    first(reg::range(1, 4), reg::required(false), reg::default_value(meta::metadata_value{}));
+    first(reg::range(1, 4), reg::required(false), reg::default_value(core::value{}));
     REQUIRE_FALSE(
         entry.property<&annotated_sample::other>("other")(reg::range_max(4), reg::range_min(1))
             .commit());

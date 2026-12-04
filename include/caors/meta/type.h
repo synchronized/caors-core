@@ -11,7 +11,6 @@
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/cap/wrapper/traits.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/native_type_ops.h"
 

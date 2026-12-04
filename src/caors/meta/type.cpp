@@ -8,7 +8,6 @@
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/detail/type_view.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registry.h"

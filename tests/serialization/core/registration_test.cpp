@@ -12,6 +12,10 @@
 
 namespace {
 
+struct category {
+  std::string_view text;
+};
+
 struct schema_metadata_actor {
   int value = 0;
 };
@@ -187,10 +191,10 @@ TEST_CASE("serialization - registers type schema metadata", "[serialization]") {
   CHECK(duplicate == caors::meta::registration_errc::duplicate_id);
 }
 
-TEST_CASE("serialization - typed schema coexists with named metadata", "[serialization]") {
+TEST_CASE("序列化记录和游戏分类注解可以独立查询", "[serialization]") {
   const caors::error status = caors::registration::type_<schema_metadata_actor>(
                                   "caors.test.serialization.schema_metadata_actor")
-                                  .metadata("category", "serialization")
+                                  .metadata(category{"serialization"})
                                   .property("value", &schema_metadata_actor::value,
                                             caors::serialization::field{.name = "v"})
                                   .metadata(caors::serialization::record{})
@@ -209,7 +213,7 @@ TEST_CASE("serialization - typed schema coexists with named metadata", "[seriali
   REQUIRE(field);
   CHECK(field->name == "v");
 
-  const caors::meta::metadata_value* category = type.metadata().find(caors::string_name{"category"});
-  REQUIRE(category != nullptr);
-  CHECK(*category->as_string() == "serialization");
+  const auto* annotation = type.metadata().find<category>();
+  REQUIRE(annotation);
+  CHECK(annotation->text == "serialization");
 }

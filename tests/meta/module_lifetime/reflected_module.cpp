@@ -95,7 +95,7 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
   }
   auto reflected =
       caors::registration::type_<plugin_reflected_type>(context, "caors.test.plugin.reflected");
-  return !reflected.metadata("category", "fixture")
+  return !reflected.metadata(module_category{"fixture"})
               .property("value", &plugin_reflected_type::value, caors::serialization::field{})
               .property("values", &plugin_reflected_type::values)
               .property("tags", &plugin_reflected_type::tags)

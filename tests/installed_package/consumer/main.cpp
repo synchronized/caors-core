@@ -48,6 +48,10 @@
 #error "安装包仍包含迁移到 Base 的类型身份头"
 #endif
 
+#if __has_include(<caors/meta/metadata.h>)
+#error "安装包仍包含已退役的字符串键元数据接口"
+#endif
+
 #if __has_include(<caors/meta/cap/identity.h>)
 #error "安装包仍包含已退役的独立能力编号头"
 #endif

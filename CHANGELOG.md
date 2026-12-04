@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 反射元数据统一按注解类型登记和查询。原 `metadata("category", value)` 可迁为 `metadata(category{value})`，读取使用 `metadata().find<category>()`。同一目标重复登记同一注解类型会报错。原 `caors/meta/metadata.h`、`metadata_map` 和按名查询已退役，宿主与共享库须同步重编译。[反射参考](docs/reference/meta.md#metadata)
+
 - 类型编号调试查询和快照迁入 Base。调用方改为包含 `caors/base/type_id_debug.h`，将相应的 `caors::meta::` 限定名改为 `caors::base::` 并重新编译。[反射参考](docs/reference/meta.md)
 
 - 精简 `meta::cap` 公共名称。协议约束、绑定和适配模型分别使用 `contract`、`binding` 和 `model`。外部 Facade 和 View 改用 `facade_base.h`、`view_base.h` 及其同名基类。协议描述使用 `contract_traits`、`contract_info` 和 `contract_info_of`，Proxy 构建器使用 `proxy::builder`。更新外部特化及引用后，宿主和共享库须同步重编译。[反射参考](docs/reference/meta.md#自定义-capability)

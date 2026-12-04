@@ -274,16 +274,7 @@ public:
       static_assert(Target == detail::proxy_target::method || !(parameter_name || default_argument),
                     "Method options require a method declaration");
       if constexpr (Target == detail::proxy_target::method) {
-        auto& method = *pending_.mutable_method_at(index);
-        if constexpr (parameter_name)
-          return method.add_parameter_name(entry.name) ? error{}
-                                                       : error{registration_errc::invalid_field};
-        else if constexpr (default_argument)
-          return method.add_default_argument(std::forward<M>(entry).value)
-                     ? error{}
-                     : error{registration_errc::invalid_field};
-        else
-          return method.mutable_metadata().template emplace<M>(std::forward<M>(entry));
+        return pending_.apply_method_entry(index, std::forward<M>(entry));
       } else if constexpr (Target == detail::proxy_target::property) {
         auto& metadata = pending_.mutable_property_at(index)->mutable_metadata();
         if constexpr (std::same_as<entry_type, registration::property_range>)

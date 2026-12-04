@@ -6,7 +6,6 @@
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/error.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registration/enumeration.h"
@@ -84,24 +83,10 @@ public:
    * `meta::registration_errc::duplicate_name`，重复数值允许作为别名。 */
   enum_value_bind<T> value(string_name name, T enum_value);
 
-  /** @brief 写入枚举类型 metadata。 */
-  template <typename Value> enum_builder& metadata(std::string_view key, Value&& value) {
-    return metadata(base::string_name{key}, std::forward<Value>(value));
-  }
-
-  /** @brief 写入枚举类型 metadata。 */
-  template <typename Value> enum_builder& metadata(base::string_name key, Value&& value) {
-    if (status_) {
-      return *this;
-    }
-
-    if (!key) {
-      status_ = {meta::registration_errc::invalid_type};
-      return *this;
-    }
-
-    status_ =
-        pending_.set_type_metadata(key, meta::make_metadata_value(std::forward<Value>(value)));
+  /** @brief 登记枚举类型注解，同类型重复登记时保留第一个错误。 */
+  template <typename M> enum_builder& metadata(M&& entry) {
+    if (!status_)
+      status_ = pending_.annotations().template emplace<M>(std::forward<M>(entry));
     return *this;
   }
 
@@ -169,17 +154,7 @@ private:
       status_ = meta::registration_errc::invalid_argument;
       return;
     }
-    if constexpr (std::same_as<std::remove_cvref_t<M>, meta::registration::metadata_entry>) {
-      if (!entry.key) {
-        status_ = meta::registration_errc::invalid_type;
-        return;
-      }
-      auto& annotations = values_.binding.data.entries[index].metadata();
-      meta::detail::set_named_metadata(annotations, entry.key, std::forward<M>(entry).value,
-                                       pending_.resource());
-    } else {
-      status_ = values_.annotate(index, std::forward<M>(entry));
-    }
+    status_ = values_.annotate(index, std::forward<M>(entry));
   }
 
   enum_builder& add_enum_value(string_name name, T value) {
@@ -237,12 +212,8 @@ public:
     return builder_->template capability<C>(std::move(binding));
   }
 
-  template <typename Value> enum_builder<T>& metadata(std::string_view key, Value&& value) {
-    return builder_->metadata(key, std::forward<Value>(value));
-  }
-
-  template <typename Value> enum_builder<T>& metadata(string_name key, Value&& value) {
-    return builder_->metadata(key, std::forward<Value>(value));
+  template <typename M> enum_builder<T>& metadata(M&& entry) {
+    return builder_->metadata(std::forward<M>(entry));
   }
 
   [[nodiscard]] error commit() { return builder_->commit(); }

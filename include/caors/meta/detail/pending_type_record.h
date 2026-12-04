@@ -8,7 +8,7 @@
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/error.h"
-#include "caors/meta/metadata.h"
+#include "caors/meta/method_registration.h"
 #include "caors/meta/property_constraints.h"
 
 namespace caors::meta::detail {
@@ -71,15 +71,6 @@ public:
   [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept {
     return data_.find_property_ptr(name);
   }
-  [[nodiscard]] error set_property_metadata(string_name name, metadata_key key,
-                                            metadata_value value) {
-    property_record* property = data_.mutable_find_property_ptr(name);
-    if (property == nullptr || !key) {
-      return {registration_errc::invalid_field};
-    }
-    property->set_metadata(key, std::move(value));
-    return {};
-  }
   template <property_constraint_entry C>
   [[nodiscard]] error set_property_constraint(string_name name, C&& entry) {
     auto* property = data_.mutable_find_property_ptr(name);
@@ -94,43 +85,25 @@ public:
   }
   void add_property(property_record property) { data_.add_property(std::move(property)); }
 
-  [[nodiscard]] error set_method_metadata(string_name name, std::size_t overload_index,
-                                          metadata_key key, metadata_value value) {
-    method_set_record* method_set = data_.mutable_find_method_ptr(name);
-    method_record* method =
-        method_set != nullptr ? method_set->mutable_overload_at(overload_index) : nullptr;
-    if (method == nullptr || !key) {
-      return {registration_errc::invalid_field};
-    }
-    method->set_metadata(key, std::move(value));
-    return {};
-  }
-  [[nodiscard]] error add_method_default_argument(string_name name, std::size_t overload_index,
-                                                  any value) {
-    method_set_record* method_set = data_.mutable_find_method_ptr(name);
-    method_record* method =
-        method_set != nullptr ? method_set->mutable_overload_at(overload_index) : nullptr;
-    if (method == nullptr || !method->add_default_argument(std::move(value))) {
-      return {registration_errc::invalid_field};
-    }
-    return {};
-  }
-  [[nodiscard]] error add_method_parameter_name(string_name method_name, std::size_t overload_index,
-                                                string_name name) {
-    method_set_record* method_set = data_.mutable_find_method_ptr(method_name);
-    method_record* method =
-        method_set != nullptr ? method_set->mutable_overload_at(overload_index) : nullptr;
-    if (method == nullptr || !method->add_parameter_name(name)) {
-      return {registration_errc::invalid_field};
-    }
-    return {};
-  }
   [[nodiscard]] std::optional<method_position> add_method_overload(method_record method) {
     return data_.add_method_overload(std::move(method));
   }
   [[nodiscard]] method_record* mutable_method_at(method_position index) noexcept {
     auto* group = const_cast<method_set_record*>(data_.method_at(index.group));
     return group ? group->mutable_overload_at(index.overload) : nullptr;
+  }
+
+  template <typename M> error apply_method_entry(method_position position, M&& entry) {
+    auto& method = *mutable_method_at(position);
+    using entry_type = std::remove_cvref_t<M>;
+    if constexpr (std::same_as<entry_type, registration::method_parameter_name_entry>)
+      return method.add_parameter_name(entry.name) ? error{}
+                                                   : error{registration_errc::invalid_field};
+    else if constexpr (std::same_as<entry_type, registration::method_default_argument_entry>)
+      return method.add_default_argument(std::forward<M>(entry).value)
+                 ? error{} : error{registration_errc::invalid_field};
+    else
+      return method.mutable_metadata().template emplace<M>(std::forward<M>(entry));
   }
 
   [[nodiscard]] error add_nested_type(nested_type_data nested_type) {
@@ -160,14 +133,6 @@ public:
   }
 
   [[nodiscard]] metadata_set& annotations() { return data_.annotations(); }
-
-  [[nodiscard]] error set_type_metadata(metadata_key key, metadata_value value) {
-    if (!key) {
-      return {registration_errc::invalid_type};
-    }
-    data_.set_metadata(key, std::move(value));
-    return {};
-  }
 
   /** @brief 校验不依赖 registry 状态的记录结构。 */
   [[nodiscard]] error validate() const noexcept;

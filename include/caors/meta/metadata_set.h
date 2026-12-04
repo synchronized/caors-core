@@ -4,17 +4,12 @@
 #pragma once
 
 #include "caors/base/containers.h"
-#include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
 #include "caors/core/erased_storage.h"
 #include "caors/meta/error.h"
 
 #include <type_traits>
 #include <utility>
-
-namespace caors::core {
-class value;
-}
 
 namespace caors::meta {
 namespace detail {
@@ -49,9 +44,6 @@ public:
     entries_.push_back({type_id_of<value_type>(), std::move(payload)});
     return {};
   }
-
-  /** @brief 按名称借用元数据值。没有命名表或键时返回空指针，借用要求所属集合有效。 */
-  [[nodiscard]] CAORS_API const core::value* find(base::string_name key) const noexcept;
 
   /** @brief 在构建期间查询可写注解，后续插入可能使借用失效。 */
   template <typename T> [[nodiscard]] std::remove_cvref_t<T>* find_mutable() noexcept {

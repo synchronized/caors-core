@@ -5,7 +5,6 @@
 
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/detail/request_payload.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
@@ -182,10 +181,6 @@ public:
     if (!metadata_)
       metadata_ = memory::make_unique<metadata_set>(resource_, *resource_);
     return *metadata_;
-  }
-
-  void set_metadata(meta::metadata_key key, meta::metadata_value value) {
-    set_named_metadata(mutable_metadata(), key, std::move(value), resource_);
   }
 
   [[nodiscard]] meta::type get_owner_type() const noexcept {

@@ -679,39 +679,21 @@ return builder.type<player>(player_guid).property<&player::health>("health").com
 `metadata().find<M>()` 查询。不同签名可各自登记同类型注解。相同参数类型和传递方式的构造函数、
 同一个工厂或同一签名上的重复注解会使整份类型提交失败。调用签名时须持有并传入其所属注册代。
 
-字符串键和不可变的 `core::value` 值保存在集合的一项 `meta::metadata_map` 中。以前直接遍历 `metadata()`
-的调用方可用 `metadata().find<meta::metadata_map>()` 取得命名表。类型、属性、方法和枚举项均可用 `metadata().find(key)` 直接借用其中一个值。键或命名表缺失时返回空指针。
+固定含义的注解由使用它的模块声明。以下分类和显示名都保存文本，查询时由类型区分。
+对同一个目标重复登记 `category` 会得到 `duplicate_component`。有动态键需求的模块可以把自己的字典作为一条注解登记。
 
 ```cpp
-caors::registration::type_<actor>("game.actor")
-    .metadata("category", "gameplay")
-    .metadata("spawnable", true)
-    .commit();
+struct category { caors::base::string text; };
+struct display_name { caors::base::string text; };
+struct scriptable {};
 
-caors::meta::type type = caors::meta::find<actor>();
-const caors::meta::metadata_value* category =
-    type.metadata().find(caors::string_name{"category"});
-```
-
-metadata 推荐使用 RTTR 风格的绑定语法。`meta::registration::metadata(key, value)` 创建一条写入项：
-
-- `registration::type_<T>("name").metadata(key, value)` 写入类型 metadata。
-- `registration::type_<T>("name").property(..., metadata(...))` 写入属性 metadata。
-- `registration::type_<T>("name").method(..., metadata(...))` 写入方法 metadata。
-- 紧跟在 `registration::enum_<T>().value(...)` 后面的 `(...)` 写入枚举项 metadata。
-
-普通类型属性和方法 metadata 通过 `registration::type_<T>("name")` 直接登记：
-
-```cpp
-caors::registration::type_<actor>("game.actor")
-    .metadata("category", "gameplay")
-    .property("health", &actor::health,
-              caors::meta::registration::metadata("display", "Health"),
-              caors::meta::registration::metadata("range_min", 0),
-              caors::meta::registration::metadata("range_max", 100))
-    .method("damage", &actor::damage,
-            caors::meta::registration::metadata("scriptable", true))
-    .commit();
+auto declaration = builder.type<actor>(actor_guid);
+declaration.metadata(category{"gameplay"})
+    .property<&actor::health>("health")(display_name{"Health"})
+    .method<&actor::damage>("damage")(scriptable{});
+if (auto status = declaration.commit()) return status;
+auto registry = builder.build().value();
+const auto* group = registry.resolve<actor>().metadata().find<category>();
 ```
 
 ### 枚举项的类型化 metadata
@@ -742,7 +724,6 @@ if (const auto* entry = values.find("on")) {
 `caors/meta/metadata_set.h` 提供 `meta::metadata_set`。每项按去掉 cv/ref 的原生类型 ID 保存一份载荷；
 同一项重复登记同类型会返回 `registration_errc::duplicate_component`。装配绑定时可用
 `metadata().emplace<T>(args...)` 原位构造不可移动的注解。冻结后的查询返回只读借用，使用期间须持有有效注册代。
-旧的 `registration::metadata("key", value)` 输入由原有枚举构建器接收，按名称查询时使用 `entry->metadata().find(key)`。
 
 ```cpp
 namespace cap = caors::meta::cap;

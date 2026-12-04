@@ -12,13 +12,13 @@
 #include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/error.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/property.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -66,17 +66,6 @@ struct member_function_pointer_traits<Return (Class::*)(Arguments...) const noex
   using return_type = Return;
   static constexpr bool is_const = true;
 };
-
-template <typename Entry>
-inline constexpr bool is_property_entry_v =
-    std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::metadata_entry> ||
-    meta::detail::property_constraint_entry<Entry>;
-
-template <typename Entry>
-inline constexpr bool is_method_entry_v =
-    std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::metadata_entry> ||
-    std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::method_default_argument_entry> ||
-    std::is_same_v<std::remove_cvref_t<Entry>, meta::registration::method_parameter_name_entry>;
 
 } // namespace detail
 
@@ -165,11 +154,14 @@ public:
 
   /** @brief 将注解绑定到本次声明的成员。 */
   template <typename Member, typename... Entries>
-    requires(sizeof...(Entries) > 0 && (detail::is_method_entry_v<Entries> && ...))
+    requires(sizeof...(Entries) > 0)
   type_builder& method(std::string_view name, Member member, Entries&&... entries) {
-    const auto [method_name, overload_index] = add_method(name, member);
-    if (method_name) {
-      (apply_method_entry(method_name, overload_index, std::forward<Entries>(entries)), ...);
+    if (const auto position = add_method(name, member)) {
+      auto apply = [&](auto&& entry) {
+        if (!status_)
+          status_ = pending_.apply_method_entry(*position, std::forward<decltype(entry)>(entry));
+      };
+      (apply(std::forward<Entries>(entries)), ...);
     }
     return *this;
   }
@@ -223,17 +215,6 @@ public:
         status_ = {meta::registration_errc::duplicate_component};
     } else {
       status_ = {meta::registration_errc::invalid_type};
-    }
-    return *this;
-  }
-
-  /** @brief 写入类型 metadata。 */
-  template <typename Value> type_builder& metadata(std::string_view key, Value&& value) {
-    if (!status_) {
-      const auto name = base::string_name::intern(key);
-      status_ = name ? pending_.set_type_metadata(
-                           name, meta::make_metadata_value(std::forward<Value>(value)))
-                     : error{meta::registration_errc::invalid_type};
     }
     return *this;
   }
@@ -332,7 +313,7 @@ private:
   }
 
   template <typename M>
-    requires(!detail::is_property_entry_v<M>)
+    requires(!meta::detail::property_constraint_entry<M>)
   type_builder& apply_property_entry(base::string_name property_name, M&& entry) {
     if (!status_)
       status_ = pending_.property_annotations(property_name)
@@ -340,34 +321,11 @@ private:
     return *this;
   }
 
-  type_builder& apply_property_entry(base::string_name property_name,
-                                     const meta::registration::metadata_entry& entry) {
-    return set_property_entry(property_name, entry.key, entry.value);
-  }
-
-  type_builder& apply_property_entry(base::string_name property_name,
-                                     meta::registration::metadata_entry&& entry) {
-    return set_property_entry(property_name, entry.key, std::move(entry.value));
-  }
-
   template <meta::detail::property_constraint_entry C>
   type_builder& apply_property_entry(base::string_name property_name, C&& entry) {
     if (status_)
       return *this;
     status_ = pending_.set_property_constraint(property_name, std::forward<C>(entry));
-    return *this;
-  }
-
-  type_builder& set_property_entry(base::string_name property_name, meta::metadata_key key,
-                                   meta::metadata_value value) {
-    if (status_)
-      return *this;
-    if (!key || !property_name) {
-      status_ = {meta::registration_errc::invalid_field};
-      return *this;
-    }
-
-    status_ = pending_.set_property_metadata(property_name, key, std::move(value));
     return *this;
   }
 
@@ -423,8 +381,8 @@ private:
   }
 
   template <typename Member>
-  [[nodiscard]] std::pair<base::string_name, std::size_t> add_method(std::string_view name,
-                                                                     Member member) {
+  [[nodiscard]] std::optional<meta::detail::method_position> add_method(std::string_view name,
+                                                                        Member member) {
     if (status_) {
       return {};
     }
@@ -443,7 +401,6 @@ private:
       return {};
     }
 
-    const base::string_name method_name = method.name();
     const auto position = pending_.add_method_overload(std::move(method));
     if (!position) {
       status_ = {meta::registration_errc::duplicate_method};
@@ -451,7 +408,7 @@ private:
     }
 
     status_ = {};
-    return {method_name, position->overload};
+    return position;
   }
 
   type_builder& add_nested(std::string_view name, meta::type nested_type) {
@@ -480,64 +437,6 @@ private:
     }
 
     return add_nested(name, nested);
-  }
-
-  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
-                                   const meta::registration::metadata_entry& entry) {
-    return set_method_metadata(method_name, overload_index, entry.key, entry.value);
-  }
-
-  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
-                                   meta::registration::metadata_entry&& entry) {
-    return set_method_metadata(method_name, overload_index, entry.key, std::move(entry.value));
-  }
-
-  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
-                                   const meta::registration::method_default_argument_entry& entry) {
-    return add_method_default_argument(method_name, overload_index, entry.value);
-  }
-
-  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
-                                   meta::registration::method_default_argument_entry&& entry) {
-    return add_method_default_argument(method_name, overload_index, std::move(entry.value));
-  }
-
-  type_builder& apply_method_entry(base::string_name method_name, std::size_t overload_index,
-                                   meta::registration::method_parameter_name_entry entry) {
-    return add_method_parameter_name(method_name, overload_index, entry.name);
-  }
-
-  type_builder& set_method_metadata(base::string_name method_name, std::size_t overload_index,
-                                    meta::metadata_key key, meta::metadata_value value) {
-    if (!key || !method_name || overload_index == static_cast<std::size_t>(-1)) {
-      status_ = {meta::registration_errc::invalid_field};
-      return *this;
-    }
-
-    status_ = pending_.set_method_metadata(method_name, overload_index, key, std::move(value));
-    return *this;
-  }
-
-  type_builder& add_method_default_argument(base::string_name method_name,
-                                            std::size_t overload_index, meta::any value) {
-    if (!value || !method_name || overload_index == static_cast<std::size_t>(-1)) {
-      status_ = {meta::registration_errc::invalid_field};
-      return *this;
-    }
-
-    status_ = pending_.add_method_default_argument(method_name, overload_index, std::move(value));
-    return *this;
-  }
-
-  type_builder& add_method_parameter_name(base::string_name method_name, std::size_t overload_index,
-                                          base::string_name name) {
-    if (!name || !method_name || overload_index == static_cast<std::size_t>(-1)) {
-      status_ = {meta::registration_errc::invalid_field};
-      return *this;
-    }
-
-    status_ = pending_.add_method_parameter_name(method_name, overload_index, name);
-    return *this;
   }
 
   meta::registry* registry_ = nullptr;

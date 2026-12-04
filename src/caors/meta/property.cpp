@@ -6,7 +6,6 @@
 #include "caors/meta/detail/argument_access.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"

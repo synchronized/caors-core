@@ -5,7 +5,6 @@
 
 #include "caors/base/export.h"
 #include "caors/base/error.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/property_constraints.h"
 
 #include <string_view>

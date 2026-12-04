@@ -157,10 +157,9 @@ int main(int argc, char** argv) {
     if (!bound_enum)
       return fail("无法绑定枚举");
     auto enum_value = std::move(*bound_enum);
-    const caors::string_name category_key{"category"};
-    if (const auto* category = reflected.metadata().find(category_key);
-        !category || !category->as_string() || *category->as_string() != "fixture")
-      return fail("宿主未读到插件登记的命名元数据");
+    const auto* category = reflected.metadata().find<module_category>();
+    if (!category || category->text != "fixture")
+      return fail("宿主未读到插件登记的分类注解");
     auto record_metadata = [&] {
       return reflected.metadata().find<caors::serialization::record>();
     };

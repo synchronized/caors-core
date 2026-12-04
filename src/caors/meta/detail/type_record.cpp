@@ -9,7 +9,6 @@
 #include "caors/memory/resource.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/registration/extension_builder.h"
 
 #include <algorithm>
@@ -87,13 +86,10 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
   replacement->parent_id = details_->parent_id;
   replacement->parent_cast = details_->parent_cast;
 
-  // 命名表随记录重建到目标资源，其余原生注解保留各自载荷的资源与移动语义。
+  // 条目容器使用目标资源，擦除载荷保留原有资源和移动语义。
   auto& source = details_->annotations;
   auto& target = replacement->annotations;
   target.entries_.reserve(source.entries_.size());
-  if (const auto* named = source.find<meta::metadata_map>()) {
-    (void)target.emplace<meta::metadata_map>(*named, meta::metadata_map::allocator_type{resolved});
-  }
   replacement->properties.insert(replacement->properties.end(),
                                  std::make_move_iterator(details_->properties.begin()),
                                  std::make_move_iterator(details_->properties.end()));
@@ -110,10 +106,8 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
                                    std::make_move_iterator(details_->capabilities.begin()),
                                    std::make_move_iterator(details_->capabilities.end()));
 
-  for (auto& entry : source.entries_) {
-    if (entry.id != type_id_of<meta::metadata_map>())
-      target.entries_.push_back(std::move(entry));
-  }
+  for (auto& entry : source.entries_)
+    target.entries_.push_back(std::move(entry));
   memory::destroy(details_, resource_);
   details_ = replacement.release();
   resource_ = resolved;
@@ -206,10 +200,6 @@ const metadata_set& type_record::metadata() const noexcept {
 
 metadata_set& type_record::annotations() { return ensure_details().annotations; }
 
-void type_record::set_metadata(meta::metadata_key key, meta::metadata_value value) {
-  set_named_metadata(annotations(), key, std::move(value), resource_);
-}
-
 std::size_t type_record::property_count() const noexcept {
   const type_details* value = details();
   return value != nullptr ? value->properties.size() : 0;
@@ -276,20 +266,6 @@ const method_set_record* type_record::find_method_ptr(base::string_name name) co
     return nullptr;
   }
   for (const method_set_record& method_set : value->methods) {
-    if (method_set.name() == name) {
-      return &method_set;
-    }
-  }
-
-  return nullptr;
-}
-
-method_set_record* type_record::mutable_find_method_ptr(base::string_name name) noexcept {
-  if (!name) {
-    return nullptr;
-  }
-
-  for (method_set_record& method_set : ensure_details().methods) {
     if (method_set.name() == name) {
       return &method_set;
     }

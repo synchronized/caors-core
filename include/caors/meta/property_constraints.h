@@ -3,7 +3,9 @@
 
 #pragma once
 
-#include "caors/meta/metadata.h"
+#include "caors/base/string_name.h"
+#include "caors/core/value/value.h"
+#include "caors/meta/metadata_set.h"
 
 #include <concepts>
 #include <initializer_list>
@@ -25,23 +27,42 @@ struct property_non_empty {
 
 /** @brief 数值属性的包含式下界。 */
 struct property_minimum {
-  metadata_value value;
+  core::value value;
 };
 
 /** @brief 数值属性的包含式上界。 */
 struct property_maximum {
-  metadata_value value;
+  core::value value;
 };
 
 /** @brief 配置校验接受的字符串候选；空集合允许任意值。 */
 struct property_choices {
-  metadata_value values;
+  core::value values;
 };
 
 /** @brief 显式登记的属性默认值；载荷可以为 null。 */
 struct property_default {
-  metadata_value value;
+  core::value value;
 };
+
+namespace detail {
+// 约束中的浮点数统一保存为 double，空字符指针沿用空文本语义。
+[[nodiscard]] inline core::value constraint_value(const char* text) {
+  return core::value{text ? std::string_view{text} : std::string_view{}};
+}
+[[nodiscard]] inline core::value constraint_value(base::string_name name) {
+  return core::value{name.view()};
+}
+template <std::floating_point T> [[nodiscard]] core::value constraint_value(T value) {
+  return core::value{static_cast<double>(value)};
+}
+template <typename T>
+  requires(!std::floating_point<std::remove_cvref_t<T>> &&
+           !std::is_convertible_v<T, const char*>)
+[[nodiscard]] core::value constraint_value(T&& value) {
+  return core::value{std::forward<T>(value)};
+}
+} // namespace detail
 
 namespace registration {
 
@@ -59,12 +80,12 @@ struct property_range {
 
 /** @brief 声明数值下界，保留已登记的上界。 */
 template <typename T> [[nodiscard]] property_minimum range_min(T&& value) {
-  return {make_metadata_value(std::forward<T>(value))};
+  return {detail::constraint_value(std::forward<T>(value))};
 }
 
 /** @brief 声明数值上界，保留已登记的下界。 */
 template <typename T> [[nodiscard]] property_maximum range_max(T&& value) {
-  return {make_metadata_value(std::forward<T>(value))};
+  return {detail::constraint_value(std::forward<T>(value))};
 }
 
 /** @brief 同时声明数值上下界。 */
@@ -74,15 +95,19 @@ template <typename Min, typename Max> [[nodiscard]] property_range range(Min&& m
 
 /** @brief 声明字符串候选集合。 */
 [[nodiscard]] inline property_choices one_of(std::initializer_list<std::string_view> values) {
-  return {make_metadata_string_array(values)};
+  base::vector<core::sequence_element> elements;
+  elements.reserve(values.size());
+  for (auto text : values)
+    elements.push_back({{}, core::value{text}});
+  return {core::value::sequence(core::sequence_mode::positional, elements).value()};
 }
 
-/** @brief 通过 metadata 数组声明候选集合。 */
-[[nodiscard]] inline property_choices one_of(metadata_value values) { return {std::move(values)}; }
+/** @brief 通过值序列声明候选集合。 */
+[[nodiscard]] inline property_choices one_of(core::value values) { return {std::move(values)}; }
 
 /** @brief 声明配置或读取缺失字段时使用的默认值。 */
 template <typename T> [[nodiscard]] property_default default_value(T&& value) {
-  return {make_metadata_value(std::forward<T>(value))};
+  return {detail::constraint_value(std::forward<T>(value))};
 }
 
 } // namespace registration
