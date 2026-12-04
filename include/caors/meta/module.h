@@ -27,9 +27,9 @@ class property_record;
 } // namespace detail
 
 /** @brief 冻结注册代中的 module 借用视图。调用方须保持该代有效。 */
-class CAORS_API module_view final {
+class CAORS_API module final {
 public:
-  module_view() noexcept = default;
+  module() noexcept = default;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
@@ -45,7 +45,7 @@ public:
 
 private:
   friend class detail::module_access;
-  module_view(const registry* registry, const detail::module_record* data) noexcept;
+  module(const registry* registry, const detail::module_record* data) noexcept;
 
   // 全局成员没有声明类型，但仍在本代解析参数和结果。
   meta::type scope_{};

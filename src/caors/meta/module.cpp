@@ -119,44 +119,44 @@ std::optional<std::size_t> module_record::add_method(method_record method) {
 
 } // namespace detail
 
-module_view::module_view(const registry* registry, const detail::module_record* data) noexcept
+module::module(const registry* registry, const detail::module_record* data) noexcept
     : scope_(detail::type_access::make(registry, nullptr)), data_(data) {}
 
-bool module_view::valid() const noexcept { return data_ != nullptr && data_->valid(); }
+bool module::valid() const noexcept { return data_ != nullptr && data_->valid(); }
 
-base::string_name module_view::name() const noexcept {
-  const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? module->name() : base::string_name{};
+base::string_name module::name() const noexcept {
+  const detail::module_record* record = detail::module_access::data_of(*this);
+  return record != nullptr ? record->name() : base::string_name{};
 }
 
-property_range module_view::properties() const noexcept {
+property_range module::properties() const noexcept {
   const auto* record = detail::module_access::data_of(*this);
   return record ? property_range{scope_, record->properties()} : property_range{};
 }
 
-property module_view::find_property(base::string_name name) const {
-  const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::property_access::make(module->find_property_ptr(name), scope_)
+property module::find_property(base::string_name name) const {
+  const detail::module_record* record = detail::module_access::data_of(*this);
+  return record != nullptr ? detail::property_access::make(record->find_property_ptr(name), scope_)
                            : property{};
 }
 
-property module_view::find_property(std::string_view name) const {
+property module::find_property(std::string_view name) const {
   const std::optional<base::string_name> interned_name = base::string_name::find(name);
   return interned_name.has_value() ? find_property(*interned_name) : property{};
 }
 
-method_range module_view::methods() const noexcept {
+method_range module::methods() const noexcept {
   const auto* record = detail::module_access::data_of(*this);
   return record ? method_range{scope_, record->methods()} : method_range{};
 }
 
-method_set module_view::find_method(base::string_name name) const {
-  const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::method_access::make_set(module->find_method_ptr(name), scope_)
+method_set module::find_method(base::string_name name) const {
+  const detail::module_record* record = detail::module_access::data_of(*this);
+  return record != nullptr ? detail::method_access::make_set(record->find_method_ptr(name), scope_)
                            : method_set{};
 }
 
-method_set module_view::find_method(std::string_view name) const {
+method_set module::find_method(std::string_view name) const {
   const std::optional<base::string_name> interned_name = base::string_name::find(name);
   return interned_name.has_value() ? find_method(*interned_name) : method_set{};
 }
@@ -195,17 +195,17 @@ module_builder registry_builder::module(std::string_view name) {
   return module_builder{registry_, string_name::intern(name)};
 }
 
-module_view registry_ref::find_module(std::string_view name) const {
+meta::module registry_ref::find_module(std::string_view name) const {
   const auto key = string_name::find(name);
-  return key ? find_module(*key) : module_view{};
+  return key ? find_module(*key) : module{};
 }
 
-module_view registry_ref::find_module(string_name name) const {
+meta::module registry_ref::find_module(string_name name) const {
   if (!registry_ || !name)
     return {};
   const auto& modules = detail::registry_access::state(*registry_)->modules;
   const auto found = modules.find(name);
-  return found == modules.end() ? module_view{}
+  return found == modules.end() ? module{}
                                 : detail::module_access::make(registry_.get(), &found->second);
 }
 

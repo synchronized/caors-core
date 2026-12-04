@@ -29,8 +29,8 @@ public:
   /** @brief 按已驻留名称查询本代已登记类型。 */
   [[nodiscard]] CAORS_API meta::type resolve(string_name name) const;
   /** @brief 按名称查找本代模块。空代或未登记时返回空视图，未知名称不会被驻留。 */
-  [[nodiscard]] CAORS_API module_view find_module(std::string_view name) const;
-  [[nodiscard]] CAORS_API module_view find_module(string_name name) const;
+  [[nodiscard]] CAORS_API module find_module(std::string_view name) const;
+  [[nodiscard]] CAORS_API module find_module(string_name name) const;
   /** @brief 枚举本代已登记类型，顺序未指定。返回的视图借用本代。 */
   [[nodiscard]] CAORS_API base::vector<meta::type> types() const;
   /** @brief 判断视图是否属于本代。 */

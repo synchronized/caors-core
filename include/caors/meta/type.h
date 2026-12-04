@@ -30,7 +30,7 @@ class type;
 class property;
 class method;
 class method_set;
-class module_view;
+class module;
 class native_construction;
 enum class construction_source;
 

@@ -35,7 +35,7 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   REQUIRE(builder.succeeded());
   const auto registry = types.build().value();
 
-  const caors::meta::module_view module = registry.find_module("caors.test.meta.module.global");
+  const caors::meta::module module = registry.find_module("caors.test.meta.module.global");
   REQUIRE(module);
   CHECK(module.properties().size() == 2);
   CHECK(module.methods().size() == 1);
@@ -87,7 +87,7 @@ TEST_CASE("meta - module registers static properties and functions", "[meta]") {
   REQUIRE(builder.succeeded());
   const auto registry = types.build().value();
 
-  const caors::meta::module_view module = registry.find_module("caors.test.meta.module.static");
+  const caors::meta::module module = registry.find_module("caors.test.meta.module.static");
   REQUIRE(module);
 
   const caors::meta::property value = module.find_property("value");
@@ -123,7 +123,7 @@ TEST_CASE("meta - module registers lambda and function object callables", "[meta
   REQUIRE(builder.succeeded());
   const auto registry = types.build().value();
 
-  const caors::meta::module_view module = registry.find_module("caors.test.meta.module.callable");
+  const caors::meta::module module = registry.find_module("caors.test.meta.module.callable");
   REQUIRE(module);
   CHECK(module.methods().size() == 4);
 

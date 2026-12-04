@@ -584,7 +584,7 @@ builder.module("game")
     .function("add_offset", [offset](int value) { return value + offset; });
 
 auto registry = builder.build().value();
-auto game = registry.find_module("game");
+caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
 caors::meta::method_set add_function = game.find_method("add");
 

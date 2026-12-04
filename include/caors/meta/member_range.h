@@ -27,7 +27,7 @@ class member_range final
   using base = std::ranges::transform_view<std::ranges::iota_view<std::size_t, std::size_t>,
                                            member_projection<Member, Record>>;
   friend class meta::type;
-  friend class meta::module_view;
+  friend class meta::module;
   member_range(type owner, std::span<const Record> records) noexcept
       : base(std::views::iota(std::size_t{}, records.size()), {owner, records.data()}) {}
 
