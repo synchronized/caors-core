@@ -99,7 +99,6 @@ scheduler，也不是完整作业系统：
 - `caors/tasks/task.h`
 - `caors/tasks/executor.h`
 - `caors/tasks/external_executor.h`
-- `caors/tasks/inline_executor.h`
 - `caors/tasks/execution_context.h`
 - `caors/tasks/thread_pool.h`
 - `caors/tasks/request.h`

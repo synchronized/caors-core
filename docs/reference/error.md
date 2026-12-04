@@ -14,7 +14,7 @@ Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认�
 | 读写、codec 和注册时的 schema 校验 | `caors::serialization::errc` | `invalid_field`、`not_found`、`recursion_limit` |
 | 动态库加载与关闭 | `caors::platform::library_errc` | `invalid_path`、`load_failed` |
 
-Base 状态入口是 `caors/base/error.h`，原 `caors/error.h` 转发到同一类型。Meta 与序列化分别提供 `caors/meta/error.h` 和 `caors/serialization/error.h`。跨模块 API 可直接返回收到的 `caors::error`，应用定义的标准错误分类也可通过 `std::error_code` 传入。旧版的 `error_domain` 和 `rethrow_as` 已移除。需要转换含义时，比较来源枚举后显式返回目标枚举。
+Base 状态入口是 `caors/base/error.h`。Meta 与序列化分别提供 `caors/meta/error.h` 和 `caors/serialization/error.h`。跨模块 API 可直接返回收到的 `caors::error`，应用定义的标准错误分类也可通过 `std::error_code` 传入。旧版的 `error_domain` 和 `rethrow_as` 已移除。需要转换含义时，比较来源枚举后显式返回目标枚举。
 
 ### 公共注册 API
 
@@ -31,7 +31,7 @@ Base 枚举构造仍支持常量求值。模块枚举转换为状态时取得对
 
 ### result
 
-通过 `<caors/base/result.h>` 或 `<caors/result.h>` 使用 `caors::result<T, E>`。结果只构造成功值或错误中的一个。默认错误类型为 `caors::error`，也可以直接使用模块自己的枚举或对象。错误值无需可转换为 bool；分支由构造方式决定。
+通过 `<caors/base/result.h>` 使用 `caors::result<T, E>`。结果只构造成功值或错误中的一个。默认错误类型为 `caors::error`，也可以直接使用模块自己的枚举或对象。错误值无需可转换为 bool；分支由构造方式决定。
 
 ```cpp
 enum class parse_error { missing, invalid };
@@ -90,5 +90,5 @@ if (!loaded) {
 
 ## 相关入口
 
-- 公共头文件：`include/caors/error.h`。
+- 公共头文件：`include/caors/base/error.h`。
 - 行为测试：`tests/error/`。

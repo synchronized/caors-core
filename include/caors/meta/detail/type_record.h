@@ -6,7 +6,7 @@
 
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
-#include "caors/error.h"
+#include "caors/base/error.h"
 #include "caors/meta/detail/capability_data.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/static_type_record_fwd.h"

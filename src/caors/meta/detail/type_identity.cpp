@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/type_identity.h"
+#include "caors/base/type_id.h"
 
 #include "../../base/detail/native_identity_table.h"
 #include "../../detail/process_lifetime.h"

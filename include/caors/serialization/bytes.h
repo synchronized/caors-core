@@ -3,7 +3,7 @@
 #ifndef CAORS_SERIALIZATION_BYTES_H_
 #define CAORS_SERIALIZATION_BYTES_H_
 #include "caors/core/byte_buffer.h"
-#include "caors/result.h"
+#include "caors/base/result.h"
 #include <cstddef>
 namespace caors::serialization {
 /** @brief 序列化编码的拥有式字节结果；不包含文件或流语义。 */

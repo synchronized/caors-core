@@ -5,7 +5,7 @@
 #define CAORS_TASKS_REQUEST_H_
 
 #include "caors/config.h"
-#include "caors/error.h"
+#include "caors/base/error.h"
 #include "caors/memory/resource.h"
 #include "caors/tasks/detail/abandon_guard.h"
 #include "caors/tasks/executor.h"

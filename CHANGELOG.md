@@ -10,6 +10,17 @@
 
 ## Unreleased
 
+- 移除六个转发头。已有源码请更新 `#include` 路径。
+
+  | 已退役 | 替代入口 |
+  | --- | --- |
+  | `caors/error.h` | `caors/base/error.h` |
+  | `caors/result.h` | `caors/base/result.h` |
+  | `caors/meta/value/any_storage.h` | `caors/meta/value/any.h` |
+  | `caors/meta/value/any_value.h` | `caors/meta/value/any_ref.h` |
+  | `caors/meta/detail/type_identity.h` | `caors/base/type_id.h` |
+  | `caors/tasks/inline_executor.h` | `caors/tasks/executor.h` |
+
 - 移除 `get_capability<T>()` 和配套的 `type.has_capability<T>()`。协议通过 `type.capability<C>()` 或 `ref.capability<C>()` 查询，描述数据通过 `type.metadata().find<T>()` 查询。Proxy 写入须显式请求读写视图；使用旧接口的宿主与插件需要同步迁移并重新编译。[反射参考](docs/reference/meta.md)
 
 - 移除 `meta/capability_facade.h` 和 `meta/capability_bind.h`。使用旧基类的自定义扩展需改为登记 `capability_binding<C>`，通过 `type.capability<C>()` 或 `ref.capability<C>()` 查询，并重新编译。[反射能力参考](docs/reference/meta.md)

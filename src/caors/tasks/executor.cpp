@@ -3,8 +3,6 @@
 
 #include "caors/tasks/executor.h"
 
-#include "caors/tasks/inline_executor.h"
-
 #include "executor_control_block.h"
 
 #include <utility>

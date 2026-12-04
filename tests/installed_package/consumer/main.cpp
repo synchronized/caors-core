@@ -20,6 +20,13 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 
+#if __has_include(<caors/error.h>) || __has_include(<caors/result.h>) || \
+    __has_include(<caors/meta/value/any_storage.h>) || \
+    __has_include(<caors/meta/value/any_value.h>) || \
+    __has_include(<caors/meta/detail/type_identity.h>) || __has_include(<caors/tasks/inline_executor.h>)
+#error "安装包仍包含已退役的转发头"
+#endif
+
 #if __has_include(<caors/meta/value/variant.h>)
 #error "安装包不应提供旧可变 DOM 编辑接口"
 #endif

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/error.h"
+#include "caors/base/error.h"
 #include "caors/meta/error.h"
 #include "caors/serialization/error.h"
 

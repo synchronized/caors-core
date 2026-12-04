@@ -4,7 +4,7 @@
 #include "caors/config.h"
 #include "caors/tasks/coroutine.h"
 #include "caors/tasks/execution_context.h"
-#include "caors/tasks/inline_executor.h"
+#include "caors/tasks/executor.h"
 #include "caors/tasks/thread_pool.h"
 
 #include <catch2/catch_all.hpp>

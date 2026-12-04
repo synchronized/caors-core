@@ -5,7 +5,7 @@
 #define CAORS_REGISTRATION_BATCH_H_
 
 #include "caors/core/containers.h"
-#include "caors/error.h"
+#include "caors/base/error.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/context.h"
 #include "caors/meta/error.h"

@@ -4,7 +4,7 @@
 #include "caors/memory/tracking.h"
 #include "caors/tasks/coroutine.h"
 #include "caors/tasks/execution_context.h"
-#include "caors/tasks/inline_executor.h"
+#include "caors/tasks/executor.h"
 
 #include <catch2/catch_all.hpp>
 
