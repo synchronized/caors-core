@@ -21,6 +21,8 @@
 
 ## 测量记录
 
+- [Windows MSVC 冻结属性借用成本](2026-12-05-windows-msvc-property-borrow.md)
+
 - [Windows MSVC 原生身份登记表规模基线](2026-11-30-windows-msvc-native-identity.md)
 
 - [Windows MSVC 驻留名称查询基线](2026-11-30-windows-msvc-string-name.md)

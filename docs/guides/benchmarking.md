@@ -99,7 +99,7 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 `property.bind(host).try_borrow()`，`frozen_bound` 复用同一宿主的逻辑位置；
 `frozen_get_ref` 使用类型化宿主直接借用，`frozen_compiled` 将属性声明类的子对象地址传给已编译的
 `property_accessor`。常规反射和序列化 Plan 使用 `property.bind(host)` 校验宿主及继承路径。
-已知宿主类型且需要反复借用时可以缓存 accessor，调用方负责地址调整和生命周期。
+已知宿主类型且需要反复借用时可以缓存 accessor，调用方负责地址调整和生命周期。[本机测量结果](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)
 
 - `math`：`vec3` 点积/叉积/归一化、`mat4` 乘法、`mat4 * vec4`、四元数旋转、TRS 构造、
   透视投影矩阵构造、frustum 粗略裁剪和 project/unproject。
