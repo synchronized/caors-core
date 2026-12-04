@@ -326,10 +326,10 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
   if (name == "test.custom_sequence<int>") {
     return caors::meta::resolve<test_meta::custom_sequence<int>>().id();
   }
-  if (name == "caors.hash_map<int,int>") {
+  if (name == "caors.unordered_map<int,int>") {
     return caors::meta::resolve<caors::base::unordered_map<int, int>>().id();
   }
-  if (name == "caors.hash_set<int>") {
+  if (name == "caors.unordered_set<int>") {
     return caors::meta::resolve<caors::base::unordered_set<int>>().id();
   }
   if (name == "caors.test.meta.color") {

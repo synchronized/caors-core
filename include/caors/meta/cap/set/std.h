@@ -52,7 +52,7 @@ struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>>
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
     if constexpr (std::is_same_v<Allocator, allocator<T>>) {
-      return "caors.hash_set";
+      return "caors.unordered_set";
     } else {
       return "std.unordered_set";
     }
