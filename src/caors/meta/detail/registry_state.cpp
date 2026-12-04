@@ -54,7 +54,7 @@ const type_record* find_type_record(const registry_state& state, type_id id) {
 
 namespace {
 
-error validate_representations(const registry_state& state) {
+build_diagnostic validate_representations(const registry_state& state) {
   const auto contract = cap::contract_id<cap::representation>();
   std::unordered_map<const type_record*, bool> complete;
   std::vector<const type_record*> path;
@@ -69,13 +69,15 @@ error validate_representations(const registry_state& state) {
       auto [it, added] = complete.try_emplace(record, false);
       if (!added) {
         if (!it->second)
-          return {registration_errc::inconsistent_type};
+          return {
+              registration_errc::inconsistent_type, record->id(), record->name(), {}, {}, contract};
         break;
       }
       path.push_back(record);
       const auto& binding = *static_cast<const cap::capability_binding<cap::representation>*>(raw);
       if (!cap::representation::validate(binding))
-        return {registration_errc::invalid_argument};
+        return {
+            registration_errc::invalid_argument, record->id(), record->name(), {}, {}, contract};
       record = find_type_record(state, binding.data.native_id);
     }
     for (auto* done : path)
@@ -87,47 +89,56 @@ error validate_representations(const registry_state& state) {
 
 } // namespace
 
-error validate_registry(const registry_state& state) {
+build_diagnostic validate_registry(const registry_state& state) {
   for (const auto& [raw_id, stored] : state.types) {
     if (stored == nullptr || !stored->registered() || stored->id().value() != raw_id) {
-      return {registration_errc::invalid_type};
+      return {registration_errc::invalid_type, stored ? stored->id() : type_id{},
+              stored ? stored->name() : string_name{}};
     }
 
     if (stored->parent_id() && !state.types.contains(stored->parent_id().value())) {
-      return {registration_errc::missing_parent};
+      return {registration_errc::missing_parent,
+              stored->id(),
+              stored->name(),
+              {},
+              {},
+              {},
+              stored->parent_id()};
     }
 
     if (stored->name()) {
       const auto name_position = state.names.find(stored->name());
       if (name_position == state.names.end() || name_position->second != stored.get()) {
-        return {registration_errc::inconsistent_type};
+        return {registration_errc::inconsistent_type, stored->id(), stored->name()};
       }
     }
 
     if (stored->guid()) {
       const auto guid_position = state.guids.find(stored->guid());
       if (guid_position == state.guids.end() || guid_position->second != stored.get()) {
-        return {registration_errc::inconsistent_type};
+        return {registration_errc::inconsistent_type, stored->id(), stored->name()};
       }
     }
 
     const parent_cast_ops* cast = stored->parent_cast();
     if (cast != nullptr && (!cast->valid() || cast->parent != stored->parent_id() ||
                             !state.types.contains(cast->parent.value()))) {
-      return {registration_errc::invalid_type};
+      return {
+          registration_errc::invalid_type, stored->id(), stored->name(), {}, {}, {}, cast->parent};
     }
 
     if (!stored->members_valid()) {
-      return {registration_errc::invalid_type};
+      return {registration_errc::invalid_type, stored->id(), stored->name()};
     }
 
     for (std::size_t index = 0; index < stored->nested_type_count(); ++index) {
       const nested_type_data* nested_type = stored->nested_type_at(index);
       if (nested_type == nullptr || !nested_type->valid()) {
-        return {registration_errc::invalid_type};
+        return {registration_errc::invalid_type, stored->id(), stored->name()};
       }
       if (!state.types.contains(nested_type->nested_type.value())) {
-        return {registration_errc::missing_type};
+        return {registration_errc::missing_type, stored->id(), stored->name(), {}, {}, {},
+                nested_type->nested_type};
       }
     }
   }

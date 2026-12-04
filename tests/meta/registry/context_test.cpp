@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/meta/cap/scalar/model.h"
 #include "caors/registration.h"
 
 #include <catch2/catch_all.hpp>
@@ -12,6 +13,15 @@ struct context_local_type {};
 struct context_find_only_type {};
 struct context_capability_type {};
 struct context_identity_type {};
+struct extension_host {
+  int health{};
+};
+struct extension_child : extension_host {};
+struct fixed_note {
+  explicit fixed_note(int n) : value(n) {}
+  fixed_note(const fixed_note&) = delete;
+  int value;
+};
 
 inline constexpr auto context_identity_guid =
     guid::from_bytes({0x21, 0x32, 0x43, 0x54, 0x65, 0x76, 0x87, 0x98, 0xA9, 0xBA, 0xCB, 0xDC, 0xED,
@@ -38,6 +48,76 @@ template <> struct type_identity<tests::meta_context::context_identity_type> {
 } // namespace caors::core
 
 using namespace caors::tests::meta_context;
+
+TEST_CASE("扩展可先于声明提交，缺失属性可补声明后重试", "[meta][registry]") {
+  using namespace caors;
+  meta::registry_builder builder;
+  auto ext = builder.extend<extension_host>();
+  ext.emplace_metadata<fixed_note>(7).emplace_property_metadata<fixed_note>("health", 9);
+  auto moved = std::move(builder);
+  REQUIRE_FALSE(ext.commit());
+  CHECK(ext.commit() == meta::registration_errc::invalid_argument);
+  auto failure = moved.build();
+  REQUIRE_FALSE(failure);
+  CHECK(failure.error().cause == meta::registration_errc::invalid_field);
+  CHECK(failure.error().target == runtime_type_of<extension_host>());
+  CHECK(failure.error().property == "health");
+  CHECK(failure.error().annotation == runtime_type_of<fixed_note>());
+  REQUIRE_FALSE(moved.type<extension_host>(guid::nil(), "game.host")
+                    .property<&extension_host::health>("health")
+                    .commit());
+  REQUIRE_FALSE(moved.extend<extension_host>().metadata(context_capability{11}).commit());
+  auto unused = moved.extend<extension_host>();
+  auto generation = moved.build().value();
+  CHECK(unused.commit() == meta::registration_errc::invalid_argument);
+  const auto type = generation.resolve<extension_host>();
+  REQUIRE(type.metadata().find<fixed_note>());
+  CHECK(type.metadata().find<fixed_note>()->value == 7);
+  REQUIRE(type.metadata().find<context_capability>());
+  CHECK(type.metadata().find<context_capability>()->value == 11);
+  const auto health = type.find_property("health");
+  REQUIRE(health.metadata().find<fixed_note>());
+  CHECK(health.metadata().find<fixed_note>()->value == 9);
+}
+
+TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][registry]") {
+  using namespace caors;
+  meta::registry_builder b;
+  REQUIRE_FALSE(b.type<extension_host>(guid::nil())
+                    .property<&extension_host::health>("health")(context_capability{1})
+                    .commit());
+  SECTION("正式声明与扩展的属性注解冲突") {
+    REQUIRE_FALSE(b.extend<extension_host>().property("health", context_capability{2}).commit());
+    auto r = b.build();
+    REQUIRE_FALSE(r);
+    CHECK(r.error().cause == meta::registration_errc::duplicate_component);
+    CHECK(r.error().property == "health");
+    CHECK(r.error().annotation == runtime_type_of<context_capability>());
+    CHECK(r.error().extension == 0);
+    CHECK_FALSE(r.error().previous_extension);
+  }
+  SECTION("不允许修改继承属性") {
+    REQUIRE_FALSE(b.type<extension_child>(guid::nil()).base<extension_host>().commit());
+    REQUIRE_FALSE(b.extend<extension_child>().property("health", context_capability{2}).commit());
+    auto r = b.build();
+    REQUIRE_FALSE(r);
+    CHECK(r.error().cause == meta::registration_errc::invalid_field);
+    CHECK(r.error().target == runtime_type_of<extension_child>());
+  }
+  SECTION("扩展可单独为原生类型创建记录，丢弃的候选不影响本代") {
+    auto rejected = b.extend<int>();
+    CHECK(rejected.metadata(context_capability{1}).metadata(context_capability{2}).commit() ==
+          meta::registration_errc::duplicate_component);
+    REQUIRE_FALSE(
+        b.extend<int>().capability<meta::cap::scalar>().metadata(context_capability{3}).commit());
+    auto generation = b.build().value();
+    auto integer = generation.resolve(runtime_type_of<int>());
+    REQUIRE(integer.registered());
+    REQUIRE(integer.metadata().find<context_capability>());
+    CHECK(integer.metadata().find<context_capability>()->value == 3);
+    CHECK_FALSE(meta::resolve<int>().metadata().find<context_capability>());
+  }
+}
 
 TEST_CASE("冻结代按身份查询和枚举只返回本代登记的类型", "[meta]") {
   namespace meta = caors::meta;

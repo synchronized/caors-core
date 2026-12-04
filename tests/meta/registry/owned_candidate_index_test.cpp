@@ -57,6 +57,39 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
 }
 
 #if CAORS_HAS_EXCEPTIONS
+TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只安装一次", "[meta][registry]") {
+  struct host {
+    int n;
+  };
+  std::size_t allocations = 0;
+  for (std::size_t step = 0; step <= allocations; ++step) {
+    tests::failing_resource resource;
+    meta::registry_builder builder{meta::registry_options{&resource}};
+    REQUIRE_FALSE(builder.extend<int>().metadata(3).commit());
+    REQUIRE_FALSE(builder.type<host>({}).property<&host::n>("n").commit());
+    REQUIRE_FALSE(builder.extend<host>().metadata(7).property("n", 9).commit());
+    const auto before = resource.allocations;
+    if (step) {
+      resource.fail_at = before + step;
+      REQUIRE_THROWS_AS(builder.build(), std::bad_alloc);
+    }
+    auto generation = builder.build().value();
+    if (!step) {
+      allocations = resource.allocations - before;
+      REQUIRE(allocations >= 2);
+    }
+    auto integer = generation.resolve(runtime_type_of<int>());
+    REQUIRE(integer.metadata().find<int>());
+    CHECK(*integer.metadata().find<int>() == 3);
+    auto type = generation.resolve<host>();
+    REQUIRE(type.metadata().find<int>());
+    CHECK(*type.metadata().find<int>() == 7);
+    auto field = type.find_property("n");
+    REQUIRE(field.metadata().find<int>());
+    CHECK(*field.metadata().find<int>() == 9);
+  }
+}
+
 TEST_CASE("候选索引分配失败后可重试冻结，已冻结的旧代保持独立", "[meta][registry]") {
   tests::failing_resource resource;
   auto original = meta::registry_builder{}.build().value();

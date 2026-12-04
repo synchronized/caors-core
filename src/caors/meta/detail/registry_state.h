@@ -6,6 +6,7 @@
 
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
+#include "caors/meta/build_diagnostic.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
@@ -54,7 +55,7 @@ public:
 
 [[nodiscard]] type_record* find_type_record(registry_state& state, type_id id);
 [[nodiscard]] const type_record* find_type_record(const registry_state& state, type_id id);
-[[nodiscard]] error validate_registry(const registry_state& state);
+[[nodiscard]] build_diagnostic validate_registry(const registry_state& state);
 
 template <typename Callback>
 decltype(auto) read_registry_state(const registry_state& state, Callback&& callback) {

@@ -710,6 +710,22 @@ const auto* minimum = property.metadata().find<caors::meta::property_minimum>();
 同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
 类型构建器的 `.emplace_metadata<M>(args...)` 可直接构造不可移动的注解。
 
+多个模块可以向同一个 `registry_builder` 提交独立扩展。例如，序列化模块先提供 Codec，
+游戏模块随后提供稳定身份和属性，两次提交也可以交换顺序。
+
+```cpp
+auto codec = caors::serialization::cap::codec::of<player, player_codec>();
+if (auto status = builder.extend<player>().capability(std::move(codec)).commit())
+  return status;
+return builder.type<player>(player_guid).property<&player::health>("health").commit();
+```
+
+`extend<T>().metadata(M{...})` 添加类型注解，`.property("health", M{...})` 给 T 直接声明的属性添加注解。
+仅扩展类型注解或能力时，也可以由扩展创建原生类型的注册记录。跨提交的冲突在 `build()` 时报告，
+`.error()` 给出错误码 `cause`、目标类型、属性名和发生冲突的注解或协议 ID。
+`extension` 是本次扩展按提交顺序的零基下标，`previous_extension` 指出已有键来自哪次扩展；
+键来自正式声明时后者为空。缺少属性声明时可补交类型后重试，重复键需要在新的构建器中更正。
+
 `.constructor<Args...>()(M{...})` 和 `.factory<&fn>()(M{...})` 将注解登记到具体构造签名或工厂。
 `type.constructions()` 按声明顺序返回只读签名，每项可用 `source()`、`parameters()` 和
 `metadata().find<M>()` 查询。不同签名可各自登记同类型注解。相同参数类型和传递方式的构造函数、

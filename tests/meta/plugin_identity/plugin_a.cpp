@@ -18,7 +18,10 @@ CAORS_TEST_PLUGIN_EXPORT void
 caors_test_plugin_a_register_type(caors::meta::registry_builder* builder,
                                   caors::error* status) noexcept {
   using namespace caors::tests::plugin_identity;
-  *status = builder->type<shared_plugin_type>({})
+  *status = builder->type<shared_plugin_type>({}).commit();
+  if (*status)
+    return;
+  *status = builder->extend<shared_plugin_type>()
                 .capability<marker_contract>({{[] { return 7; }}})
                 .commit();
 }

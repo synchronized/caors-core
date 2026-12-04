@@ -68,6 +68,8 @@ struct nested_type_data {
  * 仍由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
  */
 class CAORS_API type_record {
+  friend struct extension_entry;
+
 public:
   type_record() = default;
   type_record(type_id id, string_name name = {}, caors::guid guid = caors::guid::nil(),

@@ -70,6 +70,9 @@ public:
   template <typename C> Owner& capability(cap::capability_binding<C> binding) const {
     return owner_.template capability<C>(std::move(binding));
   }
+  template <typename C, typename... Traits> Owner& capability() const {
+    return owner_.template capability<C, Traits...>();
+  }
   template <typename... A> auto constructor() const { return owner_.template constructor<A...>(); }
   template <auto Factory> auto factory() const { return owner_.template factory<Factory>(); }
   template <typename... A, typename M> Owner& constructor(M&& annotation) const {

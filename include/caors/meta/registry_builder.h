@@ -14,6 +14,7 @@
 #include "caors/meta/method_registration.h"
 #include "caors/meta/property_constraints.h"
 #include "caors/meta/registration/enumeration.h"
+#include "caors/meta/registration/extension_builder.h"
 #include "caors/meta/registration/proxy.h"
 #include "caors/meta/registry_ref.h"
 
@@ -167,6 +168,13 @@ public:
       if (can_edit())
         status_ = pending_.add_binding(std::move(binding));
       return *this;
+    }
+    /** @brief 使用协议对 T 的默认适配或指定 Traits 构造完整绑定。 */
+    template <typename C, typename Traits = typename C::template traits_type<T>>
+    type_registration& capability() {
+      if (!can_edit())
+        return *this;
+      return capability<C>(cap::capability_model<C, Traits>::make());
     }
     /** @brief 类型拥有该类型化扩展值，多个模块可独立挂载各自定义的元信息。 */
     template <typename M> type_registration& metadata(M value) {
@@ -323,17 +331,24 @@ public:
   [[nodiscard]] type_registration<T> type(base::guid guid, std::string_view name) {
     return type_registration<T>{registry_, guid, name};
   }
-  /** @brief 校验成功后一次性移交注册代。冻结失败可重试，已移交的构建器返回 invalid_argument。 */
-  [[nodiscard]] result<registry_ref> build() {
-    if (!registry_)
-      return unexpected{error{registration_errc::invalid_argument}};
-    if (auto status = registry_->freeze())
-      return unexpected{status};
-    return registry_ref{std::move(registry_)};
+  /** @brief 追加一个独立扩展；可先于正式声明提交，也可只登记原生类型的能力或注解。 */
+  template <typename T> [[nodiscard]] auto extend() {
+    using U = std::remove_cvref_t<T>;
+    if (registry_ && !extensions_)
+      extensions_ = std::make_shared<detail::extension_queue>();
+    const auto& native = *detail::static_type_record_ptr_of<U>();
+    const auto name =
+        native.name() ? native.name() : string_name{detail::canonical_cpp_type_name<U>()};
+    return extension_builder<U>{extensions_, native, name,
+                                registry_ ? *registry_->internal_resource()
+                                          : memory::process_resource()};
   }
+  /** @brief 解析所有扩展并冻结本代。失败返回冲突位置，保留已提交的声明和扩展以供重试。 */
+  [[nodiscard]] CAORS_API result<registry_ref, build_diagnostic> build();
 
 private:
   std::shared_ptr<registry> registry_ = std::make_shared<registry>();
+  std::shared_ptr<detail::extension_queue> extensions_;
 };
 
 } // namespace caors::meta

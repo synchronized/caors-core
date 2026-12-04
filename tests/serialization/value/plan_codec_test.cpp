@@ -58,10 +58,25 @@ struct full_codec : encode, decode, update {};
 
 template <typename Codec> auto registry_with_codec() {
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<sample>(sample_id)
-                    .capability(serialization::cap::codec::of<sample, Codec>())
-                    .commit());
+  REQUIRE_FALSE(
+      builder.extend<sample>().capability(serialization::cap::codec::of<sample, Codec>()).commit());
+  REQUIRE_FALSE(builder.type<sample>(sample_id).commit());
   return builder.build().value();
+}
+
+TEST_CASE("重复 Codec 诊断指向同一注册代的两份扩展", "[serialization][codec]") {
+  using contract = serialization::cap::codec;
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.extend<sample>().capability(contract::of<sample, full_codec>()).commit());
+  REQUIRE_FALSE(builder.type<sample>(sample_id).commit());
+  REQUIRE_FALSE(builder.extend<sample>().capability(contract::of<sample, encode>()).commit());
+  auto result = builder.build();
+  REQUIRE_FALSE(result);
+  CHECK(result.error().cause == meta::registration_errc::duplicate_component);
+  CHECK(result.error().target == runtime_type_of<sample>());
+  CHECK(result.error().capability == meta::cap::contract_id<contract>());
+  CHECK(result.error().extension == 1);
+  CHECK(result.error().previous_extension == 0);
 }
 
 TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serialization][codec]") {

@@ -10,6 +10,7 @@
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/metadata.h"
+#include "caors/meta/registration/extension_builder.h"
 
 #include <algorithm>
 #include <iterator>
@@ -18,12 +19,15 @@
 namespace caors::meta::detail {
 
 struct type_details {
+  // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
+  static constexpr std::move_iterator<native_construction*> empty_signatures{};
   explicit type_details(memory::memory_resource* resource)
-      : annotations(*resource), properties(memory::allocator<property_record>{resource}),
-        methods(memory::allocator<method_set_record>{resource}),
-        constructions(memory::allocator<native_construction>{resource}),
-        nested_types(memory::allocator<nested_type_data>{resource}),
-        capabilities(memory::allocator<cap::detail::capability_data>{resource}) {}
+      : annotations(*resource), properties(0, memory::allocator<property_record>{resource}),
+        methods(0, memory::allocator<method_set_record>{resource}),
+        constructions(empty_signatures, empty_signatures,
+                      memory::allocator<native_construction>{resource}),
+        nested_types(0, memory::allocator<nested_type_data>{resource}),
+        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {}
 
   type_id parent_id{};
   parent_cast_ops parent_cast{};
@@ -481,4 +485,38 @@ error type_record::add_owned_capability(
   return {};
 }
 
+error extension_entry::apply(type_record& record, build_diagnostic& location) {
+  location.property = property;
+  if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
+    location.annotation = annotation->id;
+    auto* member = property ? record.mutable_find_property_ptr(property) : nullptr;
+    if (property && !member)
+      return registration_errc::invalid_field;
+    auto& entries = (member ? member->mutable_metadata() : record.annotations()).entries_;
+    if (std::ranges::find(entries, annotation->id, &metadata_entry::id) != entries.end())
+      return registration_errc::duplicate_component;
+    entries.push_back(std::move(*annotation));
+  } else {
+    auto& binding = std::get<cap::detail::capability_data>(payload);
+    location.capability = binding.key;
+    if (record.contains_capability(binding.key))
+      return registration_errc::duplicate_component;
+    record.ensure_details().capabilities.push_back(std::move(binding));
+  }
+  return {};
+}
+
+void extension_entry::undo(type_record& record) noexcept {
+  if (auto* annotation = std::get_if<metadata_entry>(&payload)) {
+    auto& entries = (property ? record.mutable_find_property_ptr(property)->mutable_metadata()
+                              : record.annotations())
+                        .entries_;
+    *annotation = std::move(entries.back());
+    entries.pop_back();
+  } else {
+    auto& bindings = record.ensure_details().capabilities;
+    std::get<cap::detail::capability_data>(payload) = std::move(bindings.back());
+    bindings.pop_back();
+  }
+}
 } // namespace caors::meta::detail

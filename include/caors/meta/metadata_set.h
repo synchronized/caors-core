@@ -19,6 +19,11 @@ class value;
 namespace caors::meta {
 namespace detail {
 class type_record;
+struct extension_entry;
+struct metadata_entry {
+  base::type_id id;
+  core::erased_storage payload;
+};
 } // namespace detail
 
 /** @brief 单个登记目标拥有的类型化元数据。每个归一化原生类型只能登记一次。 */
@@ -28,7 +33,7 @@ public:
   /** @brief 借用指定资源来存储条目和堆载荷，资源须活过这些分配。 */
   explicit metadata_set(base::memory_resource& resource)
       // MSVC 调试迭代器会在空向量构造时分配代理。使用可报告分配失败的计数构造。
-      : entries_(0, base::allocator<item>{resource}) {}
+      : entries_(0, base::allocator<detail::metadata_entry>{resource}) {}
   metadata_set(const metadata_set&) = delete;
   metadata_set& operator=(const metadata_set&) = delete;
   metadata_set(metadata_set&&) noexcept = default;
@@ -63,11 +68,8 @@ public:
 
 private:
   friend class detail::type_record;
-  struct item {
-    base::type_id id;
-    core::erased_storage payload;
-  };
-  base::vector<item> entries_;
+  friend struct detail::extension_entry;
+  base::vector<detail::metadata_entry> entries_;
 };
 namespace detail {
 [[nodiscard]] inline const metadata_set& empty_metadata_set() noexcept {

@@ -99,15 +99,15 @@ error registry::freeze() {
   }
 
   std::lock_guard lock{state_->mutex};
-  if (auto status = detail::validate_registry(*state_))
-    return status;
+  if (auto status = detail::validate_registry(*state_); status.cause)
+    return status.cause;
   state_->freeze();
   return {};
 }
 
 error registry::validate() const {
   std::lock_guard lock{state_->mutex};
-  return detail::validate_registry(*state_);
+  return detail::validate_registry(*state_).cause;
 }
 
 registry& get_registry() noexcept { return registry::instance(); }
