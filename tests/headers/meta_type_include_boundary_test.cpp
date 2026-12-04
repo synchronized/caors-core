@@ -9,12 +9,13 @@
 
 TEST_CASE("headers - meta type query and creation headers expose type facade",
           "[headers]") {
+  caors::meta::registry registry;
   caors::meta::type empty{};
   CHECK_FALSE(empty.valid());
 
   const caors::meta::type integer = caors::meta::resolve<int>();
   REQUIRE(integer.valid());
-  CHECK_FALSE(caors::meta::find<int>().valid());
+  CHECK_FALSE(caors::meta::find<int>(registry).valid());
   CHECK(integer.size() == sizeof(int));
   CHECK(integer.alignment() == alignof(int));
 

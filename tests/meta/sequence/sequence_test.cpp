@@ -74,13 +74,14 @@ TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta
 }
 
 TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
-  REQUIRE(
-      caors::registration::type_<custom_sequence_holder>("caors.test.meta.custom_sequence_holder")
-          .property("values", &custom_sequence_holder::values)
-          .commit()
-          .succeeded());
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<custom_sequence_holder>(
+              test_registry, "caors.test.meta.custom_sequence_holder")
+              .property("values", &custom_sequence_holder::values)
+              .commit()
+              .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.custom_sequence_holder");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.custom_sequence_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -88,7 +89,7 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
   CHECK(values.get_type().name() == "test.custom_sequence<int>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id("int"));
+        registered_type_id(test_registry, "int"));
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().name() == "int");
 
   custom_sequence_holder instance{};
@@ -125,12 +126,14 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
-  REQUIRE(caors::registration::type_<fixed_span_holder>("caors.test.meta.fixed_span_holder")
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<fixed_span_holder>(test_registry,
+                                                        "caors.test.meta.fixed_span_holder")
               .property("values", &fixed_span_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.fixed_span_holder");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.fixed_span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -138,7 +141,7 @@ TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
   CHECK(values.get_type().name() == "std.span<int,3>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id("int"));
+        registered_type_id(test_registry, "int"));
 }
 
 // 原测试文件：meta_sequence_list_view_uses_sequence_traits_test.cpp
@@ -148,12 +151,13 @@ TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
-  REQUIRE(caors::registration::type_<list_holder>("caors.test.meta.list_holder")
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<list_holder>(test_registry, "caors.test.meta.list_holder")
               .property("values", &list_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.list_holder");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.list_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -161,7 +165,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
   CHECK(values.get_type().name() == "caors.list<int>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id("int"));
+        registered_type_id(test_registry, "int"));
 
   list_holder instance{};
   instance.values.push_back(3);
@@ -195,19 +199,20 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
-  REQUIRE(caors::registration::type_<vector_holder>("caors.test.meta.vector_holder")
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<vector_holder>(test_registry, "caors.test.meta.vector_holder")
               .property("values", &vector_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.vector_holder");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.vector_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id("int"));
+        registered_type_id(test_registry, "int"));
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().name() == "int");
 
   vector_holder instance{};
@@ -222,7 +227,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   CHECK(sequence.is_mutable());
   const auto element_type =
       sequence.get_type().capability<caors::meta::cap::sequence>().element_type();
-  CHECK(element_type.id() == registered_type_id("int"));
+  CHECK(element_type.id() == registered_type_id(test_registry, "int"));
   CHECK(element_type.name() == "int");
 
   int sequence_sum = 0;
@@ -281,12 +286,13 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]") {
-  REQUIRE(caors::registration::type_<array_holder>("caors.test.meta.array_holder")
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<array_holder>(test_registry, "caors.test.meta.array_holder")
               .property("values", &array_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.array_holder");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.array_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -294,7 +300,7 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
   CHECK(values.get_type().name() == "std.array<int,3>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id("int"));
+        registered_type_id(test_registry, "int"));
 
   array_holder instance{{1, 2, 3}};
   auto sequence =
@@ -324,12 +330,13 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
 using namespace test_meta;
 
 TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
-  REQUIRE(caors::registration::type_<span_holder>("caors.test.meta.span_holder")
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<span_holder>(test_registry, "caors.test.meta.span_holder")
               .property("values", &span_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.span_holder");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -337,7 +344,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
   CHECK(values.get_type().name() == "std.span<int>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id("int"));
+        registered_type_id(test_registry, "int"));
 
   std::array<int, 3> storage{1, 2, 3};
   span_holder instance{std::span<int>{storage}};

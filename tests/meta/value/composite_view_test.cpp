@@ -11,7 +11,8 @@
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   std::pair<int, int> value{3, 5};
 
@@ -46,7 +47,8 @@ TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates sequence views from static span type data", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   std::array<int, 3> storage{3, 5, 8};
   std::span<int> value{storage};
@@ -79,7 +81,8 @@ TEST_CASE("meta any_ref - creates sequence views from static span type data", "[
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   std::tuple<int, int, caors::string> value{3, 5, caors::string{"five"}};
 
@@ -119,7 +122,8 @@ TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") 
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   std::variant<int, caors::string> value{3};
 
@@ -160,7 +164,8 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   std::array<int, 3> storage{3, 5, 8};
   std::span<int> value{storage};

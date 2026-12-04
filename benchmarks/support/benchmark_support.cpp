@@ -118,14 +118,9 @@ void print_memory_statistics(std::string_view name, const caors::memory_statisti
             << ", live=" << statistics.bytes_in_use << '\n';
 }
 
-void ensure_benchmark_types_registered() {
-  static bool registered = false;
-  if (registered) {
-    return;
-  }
-
+void ensure_benchmark_types_registered(caors::meta::registry& test_registry) {
   const caors::error registration_status =
-      caors::registration::type_<benchmark_actor>("caors.benchmark.actor")
+      caors::registration::type_<benchmark_actor>(test_registry, "caors.benchmark.actor")
           .property("id", &benchmark_actor::id)
           .property("health", &benchmark_actor::health)
           .property("active", &benchmark_actor::active)
@@ -148,8 +143,6 @@ void ensure_benchmark_types_registered() {
     std::cerr << "注册 benchmark 类型失败\n";
     std::exit(EXIT_FAILURE);
   }
-
-  registered = true;
 }
 
 } // namespace caors::benchmarks

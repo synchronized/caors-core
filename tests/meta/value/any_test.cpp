@@ -13,7 +13,8 @@ static_assert(!std::is_copy_constructible_v<caors::any>);
 static_assert(!std::is_copy_assignable_v<caors::any>);
 
 TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   caors::any stored = caors::any::from(7);
   caors::any copied = stored.clone();
@@ -41,7 +42,8 @@ TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
   caors::any stored =
@@ -84,19 +86,20 @@ TEST_CASE("meta any - default constructs small trivial values inline", "[meta]")
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
-  REQUIRE(
-      caors::registration::type_<reflected_value_holder>("caors.test.meta.value_reflected_holder")
-          .property("value", &reflected_value_holder::value)
-          .property("readonly", &reflected_value_holder::readonly)
-          .commit() == caors::error{});
+  REQUIRE(caors::registration::type_<reflected_value_holder>(
+              test_registry, "caors.test.meta.value_reflected_holder")
+              .property("value", &reflected_value_holder::value)
+              .property("readonly", &reflected_value_holder::readonly)
+              .commit() == caors::error{});
 
   reflected_value_holder holder{1, 7};
   const caors::meta::property value =
-      require_reflected_field("caors.test.meta.value_reflected_holder", "value");
+      require_reflected_field(test_registry, "caors.test.meta.value_reflected_holder", "value");
   const caors::meta::property readonly =
-      require_reflected_field("caors.test.meta.value_reflected_holder", "readonly");
+      require_reflected_field(test_registry, "caors.test.meta.value_reflected_holder", "readonly");
 
   caors::any copied = value.get_any(caors::meta::make_any_ref(value.get_owner_type(), holder));
   CHECK(copied.valid());
@@ -165,15 +168,17 @@ TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
-  REQUIRE(caors::registration::type_<move_only_value>("caors.test.meta.move_only_value")
-              .property("value", &move_only_value::value)
-              .commit() == caors::error{});
+  REQUIRE(
+      caors::registration::type_<move_only_value>(test_registry, "caors.test.meta.move_only_value")
+          .property("value", &move_only_value::value)
+          .commit() == caors::error{});
 
   move_only_value holder{std::make_unique<int>(7)};
   const caors::meta::property field =
-      require_reflected_field("caors.test.meta.move_only_value", "value");
+      require_reflected_field(test_registry, "caors.test.meta.move_only_value", "value");
 
   caors::any copied = field.get_any(caors::meta::make_any_ref(field.get_owner_type(), holder));
   CHECK_FALSE(copied.valid());
@@ -214,7 +219,8 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates static type views for unregistered nested vectors", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   std::vector<std::vector<int>> values{{1, 2}, {3}};
 
@@ -259,7 +265,8 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - static type fields do not require container type registration", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   caors::meta::registry_builder builder;
   REQUIRE(builder
@@ -313,7 +320,8 @@ TEST_CASE("meta any - static type fields do not require container type registrat
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - references external typed values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   int source = 7;
   caors::any_ref reference = caors::any_ref::from(source);
@@ -356,7 +364,8 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - stores copied values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   int source = 7;
   caors::any stored = caors::any::from(source);

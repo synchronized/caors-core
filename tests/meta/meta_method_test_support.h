@@ -278,9 +278,9 @@ inline const caors::meta::cap::argument_conversion_ops custom_argument_value_con
     &custom_argument_value_convert,
 };
 
-[[nodiscard]] inline caors::meta::type require_method_type() {
+[[nodiscard]] inline caors::meta::type require_method_type(caors::meta::registry& registry) {
   const caors::error result =
-      caors::registration::type_<method_actor>("caors.test.meta.method_actor")
+      caors::registration::type_<method_actor>(registry, "caors.test.meta.method_actor")
           .property("value", &method_actor::value)
           .method("add", &method_actor::add)
           .method("add_to", &method_actor::add_to)
@@ -288,7 +288,7 @@ inline const caors::meta::cap::argument_conversion_ops custom_argument_value_con
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
-  auto reflected = caors::meta::find("caors.test.meta.method_actor");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.method_actor");
   REQUIRE(reflected);
   return reflected;
 }

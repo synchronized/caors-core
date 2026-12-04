@@ -284,7 +284,4 @@ private:
   return batch_builder{registry};
 }
 
-/** @brief 使用默认注册表创建批量注册器。 */
-[[nodiscard]] inline batch_builder batch() noexcept { return batch(meta::get_registry()); }
-
 } // namespace caors::registration

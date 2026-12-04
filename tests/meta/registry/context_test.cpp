@@ -151,6 +151,7 @@ TEST_CASE("冻结代按身份查询和枚举只返回本代登记的类型", "[m
 }
 
 TEST_CASE("meta registry - local registry isolates registered type data", "[meta]") {
+  caors::meta::registry test_registry;
   caors::meta::registry registry;
 
   const caors::meta::type static_type = caors::meta::resolve<context_local_type>(registry);
@@ -166,8 +167,8 @@ TEST_CASE("meta registry - local registry isolates registered type data", "[meta
   CHECK(local.name() == "caors.test.meta.context.local");
   CHECK(caors::meta::find(registry, "caors.test.meta.context.local").id() == local.id());
 
-  CHECK_FALSE(caors::meta::find<context_local_type>());
-  CHECK_FALSE(caors::meta::find("caors.test.meta.context.local"));
+  CHECK_FALSE(caors::meta::find<context_local_type>(test_registry));
+  CHECK_FALSE(caors::meta::find(test_registry, "caors.test.meta.context.local"));
 }
 
 TEST_CASE("meta registry - typed find does not mutate local registry", "[meta]") {
@@ -184,6 +185,7 @@ TEST_CASE("meta registry - typed find does not mutate local registry", "[meta]")
 }
 
 TEST_CASE("meta registry - 类型化元数据只在所属注册表可见", "[meta]") {
+  caors::meta::registry test_registry;
   caors::meta::registry registry;
 
   const context_capability capability{42};
@@ -198,7 +200,7 @@ TEST_CASE("meta registry - 类型化元数据只在所属注册表可见", "[met
   REQUIRE(found != nullptr);
   CHECK(found->value == 42);
 
-  CHECK_FALSE(caors::meta::find<context_capability_type>());
+  CHECK_FALSE(caors::meta::find<context_capability_type>(test_registry));
   CHECK(caors::meta::resolve<context_capability_type>().metadata().find<context_capability>() ==
         nullptr);
 }

@@ -202,18 +202,18 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 ### 反射属性注册
 
-`caors/math/registration.h` 提供 `caors::math::register_meta_types()`，用于一次注册当前内建数学值类型：
+`caors/math/registration.h` 提供 `caors::math::register_meta_types(registry)`，将内建数学值类型登记到指定实例。重复调用保留该实例中已有的登记。
 
 ```cpp
-caors::error status = caors::math::register_meta_types();
+caors::error status = caors::math::register_meta_types(registry);
 ```
 
-默认批量注册只注册 float 短名类型，避免把所有标量组合自动塞进全局 registry。需要 double/int
+默认批量注册只注册 float 短名类型，避免把所有标量组合自动塞进目标 registry。需要 double/int
 别名时，显式调用对应模板注册函数：
 
 ```cpp
-caors::math::register_vec3<double>();        // caors.math.dvec3
-caors::math::register_vec2<std::int32_t>();  // caors.math.ivec2
+caors::math::register_vec3<double>(registry);        // caors.math.dvec3
+caors::math::register_vec2<std::int32_t>(registry);  // caors.math.ivec2
 ```
 
 float 默认注册内容：

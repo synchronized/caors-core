@@ -48,7 +48,7 @@ bool type::constructible(std::size_t argument_count) const noexcept {
     return false;
   for (const auto& signature : constructions()) {
     if (signature.parameters().size() == argument_count &&
-        (signature.source() == construction_source::constructor || !argument_count))
+        signature.source() == construction_source::constructor)
       return true;
   }
   return argument_count == 0 && value_constructible();
@@ -64,16 +64,11 @@ any type::create(std::span<const meta::argument> arguments,
     return {};
   }
 
-  bool has_constructor = false;
   for (const auto& signature : constructions()) {
-    if (signature.parameters().size() != arguments.size())
-      continue;
-    if (arguments.empty() && signature.source() == construction_source::factory)
-      return create(construction_source::factory, {}, result_resource);
-    has_constructor |= signature.source() == construction_source::constructor;
+    if (signature.source() == construction_source::constructor &&
+        signature.parameters().size() == arguments.size())
+      return create(construction_source::constructor, arguments, result_resource);
   }
-  if (has_constructor)
-    return create(construction_source::constructor, arguments, result_resource);
   return arguments.empty() ? create_value(result_resource) : any{};
 }
 

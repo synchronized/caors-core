@@ -8,12 +8,13 @@
 
 using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - default factory rejects non-default-constructible types", "[meta]") {
+  caors::meta::registry test_registry;
   auto builder = caors::registration::type_<missing_default_factory_type>(
-      "caors.test.type.factory_missing_default");
+      test_registry, "caors.test.type.factory_missing_default");
   builder.factory();
 
   CHECK(builder.commit() == caors::meta::registration_errc::invalid_type);
-  CHECK_FALSE(caors::meta::find<missing_default_factory_type>());
+  CHECK_FALSE(caors::meta::find<missing_default_factory_type>(test_registry));
 }
 
 // 原测试文件：meta_type_factory_meta_type_factory_registers_custom_construction_strategy_test.cpp
@@ -22,7 +23,9 @@ TEST_CASE("meta type - default factory rejects non-default-constructible types",
 
 using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - factory registers custom construction strategy", "[meta]") {
-  auto builder = caors::registration::type_<custom_factory_type>("caors.test.type.factory_custom");
+  caors::meta::registry test_registry;
+  auto builder = caors::registration::type_<custom_factory_type>(test_registry,
+                                                                 "caors.test.type.factory_custom");
   builder.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   REQUIRE(builder.commit() == caors::error{});
 
@@ -43,7 +46,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   REQUIRE(moved_value != nullptr);
   CHECK(moved_value->value == 23);
 
-  caors::any owned = builder.get().create();
+  caors::any owned = builder.get().create(caors::meta::construction_source::factory);
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_get_mutable<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
@@ -54,15 +57,16 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   owned.reset();
   CHECK(custom_factory_type::destroy_calls == before + 2);
 
-  auto duplicate =
-      caors::registration::type_<custom_factory_type>("caors.test.type.factory_custom");
+  auto duplicate = caors::registration::type_<custom_factory_type>(
+      test_registry, "caors.test.type.factory_custom");
   duplicate.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   CHECK(duplicate.commit() == caors::meta::registration_errc::duplicate_id);
 }
 
 TEST_CASE("meta type - factory registers resource-aware default construction", "[meta]") {
-  auto builder =
-      caors::registration::type_<default_factory_type>("caors.test.type.factory_default");
+  caors::meta::registry test_registry;
+  auto builder = caors::registration::type_<default_factory_type>(
+      test_registry, "caors.test.type.factory_default");
   builder.factory();
   REQUIRE(builder.commit() == caors::error{});
 
@@ -85,7 +89,7 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
-  caors::any owned = type.create(&tracking);
+  caors::any owned = type.create(caors::meta::construction_source::factory, {}, &tracking);
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_get_mutable<default_factory_type>();
   REQUIRE(owned_value != nullptr);
@@ -104,14 +108,16 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
 
 using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - resource default construction propagates allocator", "[meta]") {
+  caors::meta::registry test_registry;
   using value_type = caors::vector<int>;
 
   const caors::meta::type static_type = caors::meta::resolve<value_type>();
   REQUIRE(static_type);
   REQUIRE_FALSE(static_type.name().empty());
-  REQUIRE(caors::registration::type_<value_type>(static_type.name().view()).commit() ==
-          caors::error{});
-  const caors::meta::type type = caors::meta::find<value_type>();
+  REQUIRE(
+      caors::registration::type_<value_type>(test_registry, static_type.name().view()).commit() ==
+      caors::error{});
+  const caors::meta::type type = caors::meta::find<value_type>(test_registry);
   REQUIRE(type.valid());
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
@@ -146,6 +152,6 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
   REQUIRE_FALSE(builder.commit());
   auto type = builder.get();
   REQUIRE(type.create_value());
-  CHECK_FALSE(type.create());
+  CHECK(type.create());
   CHECK_FALSE(type.create(caors::meta::construction_source::factory));
 }

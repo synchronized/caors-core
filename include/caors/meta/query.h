@@ -32,26 +32,19 @@ template <typename T> [[nodiscard]] type find(const registry& registry) {
   return registry.find_type(type_id_of<value_type>());
 }
 
-/** @brief 使用默认注册表按 C++ 类型查找已注册基础类型。 */
-template <typename T> [[nodiscard]] type find() { return find<T>(get_registry()); }
-
 /** @brief 按类型 id 查找基础类型。 */
 [[nodiscard]] CAORS_API type find(const registry& registry, type_id id);
 
 /** @brief 按稳定 GUID 查找基础类型。 */
-[[nodiscard]] CAORS_API type find(caors::guid guid);
 [[nodiscard]] CAORS_API type find(const registry& registry, caors::guid guid);
 
 /** @brief 按类型名查找基础类型。 */
-[[nodiscard]] CAORS_API type find(std::string_view name);
 [[nodiscard]] CAORS_API type find(const registry& registry, std::string_view name);
 
 /** @brief 按类型名查找基础类型。 */
-[[nodiscard]] CAORS_API type find(string_name name);
 [[nodiscard]] CAORS_API type find(const registry& registry, string_name name);
 
-/** @brief 在全局元数据注册表中判断类型继承关系。 */
-[[nodiscard]] CAORS_API bool is_a(type_id id, type_id base_id);
+/** @brief 在给定注册表中判断类型继承关系。 */
 [[nodiscard]] CAORS_API bool is_a(const registry& registry, type_id id, type_id base_id);
 
 } // namespace caors::meta

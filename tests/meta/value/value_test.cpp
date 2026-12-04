@@ -33,20 +33,22 @@ struct runtime_value_actor {
 } // namespace
 
 TEST_CASE("meta value - integrates with property and method runtime APIs", "[meta]") {
-  REQUIRE(type_result_ok(
-      caors::registration::type_<runtime_value_actor>("caors.test.meta.runtime_value_actor")
-          .property("hp", &runtime_value_actor::hp)
-          .property("speed", &runtime_value_actor::speed)
-          .property("label", &runtime_value_actor::label)
-          .property("tag", &runtime_value_actor::tag)
-          .method("add", &runtime_value_actor::add)
-          .method("multiply", &runtime_value_actor::multiply)
-          .method("append_label", &runtime_value_actor::append_label)
-          .method("tag_name", &runtime_value_actor::tag_name)
-          .method("ref", &runtime_value_actor::ref)
-          .commit()));
+  caors::meta::registry registry;
+  REQUIRE(type_result_ok(caors::registration::type_<runtime_value_actor>(
+                             registry, "caors.test.meta.runtime_value_actor")
+                             .property("hp", &runtime_value_actor::hp)
+                             .property("speed", &runtime_value_actor::speed)
+                             .property("label", &runtime_value_actor::label)
+                             .property("tag", &runtime_value_actor::tag)
+                             .method("add", &runtime_value_actor::add)
+                             .method("multiply", &runtime_value_actor::multiply)
+                             .method("append_label", &runtime_value_actor::append_label)
+                             .method("tag_name", &runtime_value_actor::tag_name)
+                             .method("ref", &runtime_value_actor::ref)
+                             .commit()));
 
-  const caors::meta::type reflected = caors::meta::find("caors.test.meta.runtime_value_actor");
+  const caors::meta::type reflected =
+      caors::meta::find(registry, "caors.test.meta.runtime_value_actor");
   REQUIRE(reflected);
 
   runtime_value_actor actor{};

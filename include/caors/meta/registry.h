@@ -57,13 +57,11 @@ struct registry_options {
  * @brief 类型元数据注册表。
  *
  * `meta::registry` 以 `type_id` 为 key，先注册内部基础类型数据，再按类型挂载父类、
- * 反射描述、序列化描述等扩展数据。普通代码可使用默认注册表；需要测试隔离、插件隔离或自定义
- * 生命周期时，可以创建独立 registry 并通过引用显式传递。
+ * 反射描述、序列化描述等扩展数据。宿主持有注册表并将其传给注册和查询操作。
+ * 借用该注册表的类型、属性和方法视图仅在实例存活期间有效。
  */
 class CAORS_API registry final {
 public:
-  [[nodiscard]] static registry& instance() noexcept;
-
   registry();
   explicit registry(registry_options options);
   ~registry();
@@ -142,9 +140,6 @@ public:
 };
 
 } // namespace detail
-
-/** @brief 获取进程内全局类型元数据注册表。 */
-[[nodiscard]] CAORS_API registry& get_registry() noexcept;
 
 } // namespace caors::meta
 

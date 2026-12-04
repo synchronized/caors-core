@@ -35,8 +35,7 @@ public:
   /**
    * @brief 从 C++ 值创建运行期值。
    *
-   * 无显式类型名时，值会使用 `meta::resolve<T>()` 得到的 C++ 类型视图创建；该类型不要求已经注册到
-   * 全局 meta 注册表。
+   * 使用 `meta::resolve<T>()` 取得原生类型视图并复制源值。
    */
   template <typename T> [[nodiscard]] static any from(const T& source) {
     using type = std::remove_cv_t<std::remove_reference_t<T>>;

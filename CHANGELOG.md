@@ -11,7 +11,7 @@
 ## Unreleased
 
 - 退役反射的 wrapper traits、间接类型和可空性查询；属性通过原生类型及具体能力查询。普通 Record 授权由序列化层检查，指针和借用字段需选择合适的持久化策略。[序列化](docs/reference/serialization.md)
-- 删除 `meta::context`、`default_context()` 和顶层 `caors::runtime`、`caors::runtime_options`。原 `runtime.get_meta_registry()` 调用方直接持有 `meta::registry`，通过 `meta::registry_options` 配置资源。兼容入口共用 `meta::get_registry()` 返回的默认注册表。宿主和注册模块须使用同版头文件重新编译。[显式注册表](docs/reference/meta.md#显式注册表)
+- 删除 `meta::context`、`default_context()` 和顶层 `caors::runtime`、`caors::runtime_options`。原 `runtime.get_meta_registry()` 调用方直接持有 `meta::registry`，通过 `meta::registry_options` 配置资源。类型注册、Math 注册和已注册类型查询均须传入目标注册表。工厂调用改用 `type.create(meta::construction_source::factory, {}, resource)`，普通 `create()` 走构造路径。宿主和注册模块须使用同版头文件重新编译。[显式注册表](docs/reference/meta.md#显式注册表)
 
 - 嵌套类型改用 `type::nested_types()` 遍历。原 `nested_count()` 对应范围的 `size()`，原 `nested_name_at(i)` 和 `nested_at(i)` 分别对应 `at(i).name` 和 `at(i).type`。[嵌套类型](docs/reference/meta.md)
 

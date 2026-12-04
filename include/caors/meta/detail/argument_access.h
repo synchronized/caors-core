@@ -3,11 +3,12 @@
 
 #pragma once
 
+#include "caors/base/guid.h"
 #include "caors/base/string.h"
 #include "caors/base/vector.h"
-#include "caors/base/guid.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
+#include "caors/meta/detail/exact_argument.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
 
@@ -43,26 +44,6 @@ template <typename Argument> struct call_argument_supported {
 template <typename... Arguments>
 inline constexpr bool call_arguments_supported_v =
     (call_argument_supported<Arguments>::value && ...);
-
-template <typename Parameter> [[nodiscard]] bool argument_matches(const argument& value) noexcept {
-  using value_type = argument_value_type<Parameter>;
-  if (!value.template matches_type<value_type>()) {
-    return false;
-  }
-
-  if constexpr (std::is_rvalue_reference_v<Parameter>) {
-    return value.rvalue() && value.writable() &&
-           !std::is_const_v<std::remove_reference_t<Parameter>>;
-  } else if constexpr (std::is_lvalue_reference_v<Parameter> &&
-                       !std::is_const_v<std::remove_reference_t<Parameter>>) {
-    return value.writable() && !value.rvalue();
-  } else if constexpr (!std::is_reference_v<Parameter> &&
-                       !std::is_copy_constructible_v<value_type>) {
-    return value.rvalue() && value.writable();
-  } else {
-    return true;
-  }
-}
 
 enum class argument_match_rank : unsigned char {
   none,
@@ -442,39 +423,6 @@ template <typename Parameter>
   }
 
   return {};
-}
-
-template <typename Parameter>
-using argument_pass_type =
-    std::conditional_t<std::is_rvalue_reference_v<Parameter>, argument_value_type<Parameter>&&,
-                       std::conditional_t<std::is_lvalue_reference_v<Parameter> &&
-                                              !std::is_const_v<std::remove_reference_t<Parameter>>,
-                                          argument_value_type<Parameter>&,
-                                          std::conditional_t<std::is_lvalue_reference_v<Parameter>,
-                                                             const argument_value_type<Parameter>&,
-                                                             argument_value_type<Parameter>>>>;
-
-template <typename Parameter> argument_pass_type<Parameter> argument_value(const argument& value) {
-  using value_type = argument_value_type<Parameter>;
-  if constexpr (std::is_rvalue_reference_v<Parameter> ||
-                (!std::is_reference_v<Parameter> && !std::is_copy_constructible_v<value_type>)) {
-    auto* result = value.template try_get_mutable<value_type>();
-
-    return std::move(*result);
-  } else if constexpr (std::is_lvalue_reference_v<Parameter> &&
-                       !std::is_const_v<std::remove_reference_t<Parameter>>) {
-    return *value.template try_get_mutable<value_type>();
-  } else if constexpr (!std::is_reference_v<Parameter>) {
-    if (value.rvalue()) {
-      auto* result = value.template try_get_mutable<value_type>();
-
-      return std::move(*result);
-    }
-
-    return *value.template try_get<value_type>();
-  } else {
-    return *value.template try_get<value_type>();
-  }
 }
 
 // 空参数包展开后不会访问匹配选项或游标。

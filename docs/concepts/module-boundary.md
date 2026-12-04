@@ -104,7 +104,7 @@ capability / capability data；只读标签和工具提示使用 metadata；需�
 
 ## 推荐使用规则
 
-- 普通业务查询使用 `meta::resolve<T>()`、`meta::find<T>()` 和 `meta::type::capability<C>()`。
+- 普通业务查询使用 `meta::resolve<T>()`、`meta::find<T>(registry)` 和 `meta::type::capability<C>()`。
 - 插件 ABI 使用 GUID、name、schema 和 C ABI descriptor，不直接暴露 `meta::type`、`any` 或 raw ops。
 - view/facade 只在当前调用链内使用，跨帧或跨线程缓存时优先缓存 `type_id` / `guid` 后重新查询。
 - 需要跨模块共享 C++ 类型时，把类型、traits、adapter、GUID 和注册代码放在公共头或明确的注册模块中。

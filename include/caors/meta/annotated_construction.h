@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/meta/argument.h"
 #include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/detail/exact_argument.h"
 #include "caors/meta/registry_ref.h"
 
 #include <array>
@@ -40,39 +40,8 @@ template <typename A> decltype(auto) constructor_argument(any& candidate) {
     return std::move(*candidate.try_get_mutable<U>());
 }
 
-// 先匹配整个参数列表，只有原生构造开始后才允许移动实参。
-template <typename A> bool construction_matches(const argument& arg) noexcept {
-  using U = std::remove_cvref_t<A>;
-  if (!arg.matches_type<U>())
-    return false;
-  if constexpr (std::is_rvalue_reference_v<A> ||
-                (!std::is_reference_v<A> && !std::is_copy_constructible_v<U>))
-    return arg.rvalue() && arg.writable();
-  else if constexpr (std::is_lvalue_reference_v<A> && !std::is_const_v<std::remove_reference_t<A>>)
-    return arg.writable() && !arg.rvalue();
-  else
-    return true;
-}
-
 template <typename A> decltype(auto) constructor_argument(const argument& arg) {
-  using U = std::remove_cvref_t<A>;
-  if constexpr (std::is_lvalue_reference_v<A> && !std::is_const_v<std::remove_reference_t<A>>) {
-    return *arg.try_get_mutable<U>();
-  } else if constexpr (std::is_lvalue_reference_v<A> ||
-                       (!std::is_reference_v<A> && !std::is_move_constructible_v<U>)) {
-    return *arg.try_get<U>();
-  } else if constexpr (std::is_rvalue_reference_v<A> || !std::is_copy_constructible_v<U>) {
-    auto* value = arg.try_get_mutable<U>();
-
-    return std::move(*value);
-  } else {
-    if (arg.rvalue()) {
-      auto* value = arg.try_get_mutable<U>();
-
-      return U(std::move(*value));
-    }
-    return U(*arg.try_get<U>());
-  }
+  return argument_value<A>(arg);
 }
 
 } // namespace detail
@@ -164,7 +133,7 @@ private:
     signature.invoke_borrowed_ = call;
     signature.matches_ = [](std::span<const argument> args) {
       [[maybe_unused]] std::size_t index = 0;
-      return args.size() == sizeof...(A) && (detail::construction_matches<A>(args[index++]) && ...);
+      return args.size() == sizeof...(A) && (detail::argument_matches<A>(args[index++]) && ...);
     };
     return signature;
   }

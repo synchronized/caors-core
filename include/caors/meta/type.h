@@ -33,9 +33,7 @@ class native_construction;
 struct nested_type;
 enum class construction_source;
 
-[[nodiscard]] CAORS_API registry& get_registry() noexcept;
 template <typename T> [[nodiscard]] type resolve();
-template <typename T> [[nodiscard]] type find();
 
 namespace detail {
 
@@ -101,7 +99,7 @@ public:
   [[nodiscard]] bool constructible(std::size_t argument_count) const noexcept;
   /** @brief 查询类型是否支持默认值构造能力。 */
   [[nodiscard]] bool value_constructible() const noexcept;
-  /** @brief 创建运行期值，优先 factory，再匹配无参 constructor，最后回退默认值构造能力。 */
+  /** @brief 调用已登记的无参构造；未登记时使用原生默认值构造。工厂须显式选择。 */
   [[nodiscard]] any create(memory::memory_resource* result_resource = nullptr) const;
   /** @brief 使用运行期参数列表创建运行期值；非空参数列表按精确参数匹配构造签名。 */
   [[nodiscard]] any create(std::span<const argument> arguments,

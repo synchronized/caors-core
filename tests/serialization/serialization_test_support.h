@@ -273,18 +273,18 @@ struct nested_vector_actor {
 }
 
 template <typename T, typename Member>
-void require_serializable_property_type(std::string_view type_name, std::string_view property_name,
-                                        Member member) {
+void require_serializable_property_type(caors::meta::registry& registry, std::string_view type_name,
+                                        std::string_view property_name, Member member) {
   REQUIRE(registration_result_ok(
-      caors::registration::type_<T>(type_name)
+      caors::registration::type_<T>(registry, type_name)
           .property(property_name, member)
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit()));
 }
 
-inline void require_serializable_actor_metadata() {
+inline void require_serializable_actor_metadata(caors::meta::registry& registry) {
   REQUIRE(registration_result_ok(
-      caors::registration::type_<serializable_actor>("caors.test.serialization.actor")
+      caors::registration::type_<serializable_actor>(registry, "caors.test.serialization.actor")
           .property("id", &serializable_actor::id)
           .property("health", &serializable_actor::health)
           .property("active", &serializable_actor::active)

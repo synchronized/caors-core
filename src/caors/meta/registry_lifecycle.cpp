@@ -18,11 +18,6 @@ registry::registry(registry_options options)
 
 registry::~registry() { memory::destroy(state_, state_resource_); }
 
-registry& registry::instance() noexcept {
-  static registry default_registry;
-  return default_registry;
-}
-
 memory::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
 
 bool registry::frozen() const noexcept { return state_->frozen.load(std::memory_order_acquire); }
@@ -48,7 +43,7 @@ error registry::add_registration(registration_fn fn) {
     run_now = state_->registrations_ran;
   }
 
-  return run_now ? fn() : error{};
+  return run_now ? fn(*this) : error{};
 }
 
 error registry::run_registrations() {
@@ -71,7 +66,7 @@ error registry::run_registrations() {
       return {registration_errc::invalid_argument};
     }
 
-    const error status = fn();
+    const error status = fn(*this);
     if (status) {
       return status;
     }
@@ -112,21 +107,5 @@ error registry::validate() const {
   std::lock_guard lock{state_->mutex};
   return detail::validate_registry(*state_).cause;
 }
-
-registry& get_registry() noexcept { return registry::instance(); }
-
-namespace detail {
-
-error register_registration(registration_fn fn) { return get_registry().add_registration(fn); }
-
-} // namespace detail
-
-error run_registrations() { return get_registry().run_registrations(); }
-
-error init_registry() { return get_registry().init(); }
-
-error freeze_registry() { return get_registry().freeze(); }
-
-error validate_registry() { return get_registry().validate(); }
 
 } // namespace caors::meta

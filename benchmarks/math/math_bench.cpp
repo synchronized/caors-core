@@ -81,19 +81,14 @@ struct math_benchmark_actor {
   void set_transform(caors::math::mat4 value) noexcept { transform = value; }
 };
 
-void ensure_math_benchmark_types_registered() {
-  static bool registered = false;
-  if (registered) {
-    return;
-  }
-
-  if (const caors::error status = caors::math::register_meta_types(); status.failed()) {
+void ensure_math_benchmark_types_registered(caors::meta::registry& registry) {
+  if (const caors::error status = caors::math::register_meta_types(registry); status.failed()) {
     std::cerr << "注册 math meta 类型失败\n";
     std::exit(EXIT_FAILURE);
   }
 
   const caors::error status =
-      caors::registration::type_<math_benchmark_actor>("caors.benchmark.math_actor")
+      caors::registration::type_<math_benchmark_actor>(registry, "caors.benchmark.math_actor")
           .property("position", &math_benchmark_actor::position)
           .property("rotation", &math_benchmark_actor::rotation)
           .property("transform", &math_benchmark_actor::transform)
@@ -105,14 +100,13 @@ void ensure_math_benchmark_types_registered() {
     std::cerr << "注册 math benchmark 类型失败\n";
     std::exit(EXIT_FAILURE);
   }
-
-  registered = true;
 }
 
 } // namespace
 
 void benchmark_math(std::size_t iterations) {
-  ensure_math_benchmark_types_registered();
+  caors::meta::registry registry;
+  ensure_math_benchmark_types_registered(registry);
 
   const caors::math::vec3 left{1.0F, 2.0F, 3.0F};
   const caors::math::vec3 right{4.0F, 5.0F, 6.0F};
@@ -289,7 +283,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_vec3_typed");
     math_benchmark_actor actor{};
-    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto type = caors::meta::find<math_benchmark_actor>(registry);
     const auto instance = caors::meta::make_any_ref(type, actor);
     const caors::meta::property position = type.find_property("position");
     if (!position) {
@@ -312,7 +306,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_vec3_any");
     math_benchmark_actor actor{};
-    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto type = caors::meta::find<math_benchmark_actor>(registry);
     const auto instance = caors::meta::make_any_ref(type, actor);
     const caors::meta::property position = type.find_property("position");
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -330,7 +324,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_mat4_typed");
     math_benchmark_actor actor{};
-    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto type = caors::meta::find<math_benchmark_actor>(registry);
     const auto instance = caors::meta::make_any_ref(type, actor);
     const caors::meta::property transform = type.find_property("transform");
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -359,7 +353,7 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.method_vec3_any");
     math_benchmark_actor actor{};
-    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto type = caors::meta::find<math_benchmark_actor>(registry);
     const auto instance = caors::meta::make_any_ref(type, actor);
     const caors::meta::method offset = type.find_method("offset").single();
     for (std::size_t index = 0; index < iterations; ++index) {

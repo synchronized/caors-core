@@ -11,7 +11,7 @@ CAORS 对象系统第一阶段只解决几件事：
 
 - 对象实例有运行期唯一标识。
 - 对象类型复用 `meta::type`，包含类型标识、名称、稳定 GUID、大小、对齐和父类型。
-- 对象类型通过 `registration::type_<T>()` 写入 `meta::registry`。
+- 对象类型通过 `registration::type_<T>(registry)` 写入 `meta::registry`。
 - 需要按运行期类型创建对象时，注册 Meta 工厂，由返回的拥有值管理实例。
 - 对象创建和销毁可以接入 `memory_resource`。
 - 宿主拥有对象，并按其生命周期规则查询和移除实例。

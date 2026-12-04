@@ -427,14 +427,9 @@ template <typename T>
   return type_builder<T>{registry, name};
 }
 
-/** @brief 使用默认注册表创建跨模块类型注册构建器。 */
-template <typename T> [[nodiscard]] type_builder<T> type_(std::string_view name) {
-  return type_<T>(meta::get_registry(), name);
-}
-
 /** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */
-template <typename T> [[nodiscard]] type_builder<T> type_() {
-  return type_<T>(core::declared_type_name<T>());
+template <typename T> [[nodiscard]] type_builder<T> type_(meta::registry& registry) {
+  return type_<T>(registry, core::declared_type_name<T>());
 }
 
 } // namespace caors::registration

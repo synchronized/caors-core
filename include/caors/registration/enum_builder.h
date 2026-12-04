@@ -246,9 +246,4 @@ template <typename T>
   return enum_builder<T>{registry, name};
 }
 
-/** @brief 使用默认注册表创建枚举类型注册构建器。 */
-template <typename T> [[nodiscard]] enum_builder<T> enum_(std::string_view name) {
-  return enum_<T>(meta::get_registry(), name);
-}
-
 } // namespace caors::registration

@@ -67,14 +67,14 @@ struct benchmark_actor_plan {
                                                              const benchmark_actor& actor);
 void print_memory_statistics(std::string_view name, const caors::memory_statistics& statistics,
                              std::size_t iterations);
-void ensure_benchmark_types_registered();
+void ensure_benchmark_types_registered(caors::meta::registry& registry);
 
 void benchmark_string_name(std::size_t iterations);
 void benchmark_small_vector(std::size_t iterations);
-void benchmark_meta_lookup(std::size_t iterations);
+void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iterations);
 void benchmark_registry_resources(std::size_t iterations);
-void benchmark_properties(std::size_t iterations);
-void benchmark_method_calls(std::size_t iterations);
+void benchmark_properties(caors::meta::registry& registry, std::size_t iterations);
+void benchmark_method_calls(caors::meta::registry& registry, std::size_t iterations);
 void benchmark_any(std::size_t iterations);
 void benchmark_math(std::size_t iterations);
 void benchmark_serialization(std::size_t iterations);

@@ -9,8 +9,9 @@
 #include <iostream>
 
 int main(int argc, char** argv) {
+  caors::meta::registry registry;
   const std::size_t iterations = caors::benchmarks::parse_iterations(argc, argv);
-  caors::benchmarks::ensure_benchmark_types_registered();
+  caors::benchmarks::ensure_benchmark_types_registered(registry);
 
   std::cout << "CAORS benchmark iterations: " << iterations << '\n';
   caors::benchmarks::print_meta_wrapper_layout_samples();
@@ -18,10 +19,10 @@ int main(int argc, char** argv) {
 
   caors::benchmarks::benchmark_string_name(iterations);
   caors::benchmarks::benchmark_small_vector(iterations);
-  caors::benchmarks::benchmark_meta_lookup(iterations);
+  caors::benchmarks::benchmark_meta_lookup(registry, iterations);
   caors::benchmarks::benchmark_registry_resources(iterations);
-  caors::benchmarks::benchmark_properties(iterations);
-  caors::benchmarks::benchmark_method_calls(iterations);
+  caors::benchmarks::benchmark_properties(registry, iterations);
+  caors::benchmarks::benchmark_method_calls(registry, iterations);
   caors::benchmarks::benchmark_any(iterations);
   caors::benchmarks::benchmark_math(iterations);
   caors::benchmarks::benchmark_serialization(iterations);

@@ -11,12 +11,13 @@
 using namespace test_meta;
 
 TEST_CASE("meta - std pair property view exposes first and second values", "[meta]") {
-  REQUIRE(caors::registration::type_<pair_holder>("caors.test.meta.pair_holder")
+  caors::meta::registry registry;
+  REQUIRE(caors::registration::type_<pair_holder>(registry, "caors.test.meta.pair_holder")
               .property("value", &pair_holder::value)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.pair_holder");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.pair_holder");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
@@ -24,14 +25,14 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
   CHECK(value.get_type().capability<caors::meta::cap::tuple>());
   CHECK(value.get_type().name() == "std.pair<int,caors.string>");
   CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
-        registered_type_id("int"));
+        registered_type_id(registry, "int"));
   CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(0).name() == "int");
   CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
-        registered_type_id("caors.string"));
+        registered_type_id(registry, "caors.string"));
   CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).name() ==
         "caors.string");
   CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
-        registered_type_id("caors.string"));
+        registered_type_id(registry, "caors.string"));
 
   pair_holder instance{{7, caors::string{"seven"}}};
   auto pair = value.get_ref(caors::meta::make_any_ref(reflected, instance))
@@ -40,9 +41,9 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
   REQUIRE(pair.valid());
   CHECK(pair.is_mutable());
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
-        registered_type_id("int"));
+        registered_type_id(registry, "int"));
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
-        registered_type_id("caors.string"));
+        registered_type_id(registry, "caors.string"));
 
   caors::any_ref first = pair.at(0);
   REQUIRE(first.valid());
@@ -65,12 +66,13 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 using namespace test_meta;
 
 TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
-  REQUIRE(caors::registration::type_<tuple_holder>("caors.test.meta.tuple_holder")
+  caors::meta::registry registry;
+  REQUIRE(caors::registration::type_<tuple_holder>(registry, "caors.test.meta.tuple_holder")
               .property("value", &tuple_holder::value)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.tuple_holder");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.tuple_holder");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
@@ -90,11 +92,11 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
   REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1));
   REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(2));
   CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
-        registered_type_id("int"));
+        registered_type_id(registry, "int"));
   CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
-        registered_type_id("caors.string"));
+        registered_type_id(registry, "caors.string"));
   CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(2).id() ==
-        registered_type_id("float"));
+        registered_type_id(registry, "float"));
   CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1).name() ==
         "caors.string");
 
@@ -123,12 +125,13 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - std variant property view exposes active alternative", "[meta]") {
-  REQUIRE(caors::registration::type_<variant_holder>("caors.test.meta.variant_holder")
+  caors::meta::registry registry;
+  REQUIRE(caors::registration::type_<variant_holder>(registry, "caors.test.meta.variant_holder")
               .property("value", &variant_holder::value)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.variant_holder");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.variant_holder");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
@@ -150,11 +153,11 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   REQUIRE(facade.alternative_type(0));
   REQUIRE(facade.alternative_type(1));
   REQUIRE(facade.alternative_type(2));
-  CHECK(facade.alternative_type(0).id() == registered_type_id("int"));
-  CHECK(facade.alternative_type(1).id() == registered_type_id("caors.string"));
-  CHECK(facade.alternative_type(2).id() == registered_type_id("float"));
+  CHECK(facade.alternative_type(0).id() == registered_type_id(registry, "int"));
+  CHECK(facade.alternative_type(1).id() == registered_type_id(registry, "caors.string"));
+  CHECK(facade.alternative_type(2).id() == registered_type_id(registry, "float"));
   CHECK(facade.alternative_type(1).name() == "caors.string");
-  CHECK(variant.value().get_type().id() == registered_type_id("int"));
+  CHECK(variant.value().get_type().id() == registered_type_id(registry, "int"));
 
   caors::any_ref active = variant.value().try_borrow();
   REQUIRE(active.valid());

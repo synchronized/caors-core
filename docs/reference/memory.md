@@ -483,8 +483,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 通用内部分配器：registry/type 数据应使用所属 Registry 的长期资源，单次操作使用 scratch，返回对象使用
 调用方提供的 result resource。
 
-`meta::registry::instance()` 与 `meta::get_registry()` 返回同一个默认注册表。
-测试和嵌入场景可创建独立的 `meta::registry`，通过 `meta::registry_options::internal_resource`
+宿主持有独立的 `meta::registry`，通过 `meta::registry_options::internal_resource`
 指定各自的内存资源。类型标识、能力标识和 `string_name` 仍由宿主和插件在进程内共享。
 
 ## 当前已实现能力

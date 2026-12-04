@@ -104,20 +104,22 @@ void destroy_meta_factory_constructor_priority_type(caors::memory_resource* reso
 
 } // namespace
 
-TEST_CASE("meta type creation - uses registered factory before default construction",
+TEST_CASE("meta type creation - explicit factory and default construction are independent",
           "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status =
-      caors::registration::type_<meta_factory_create_type>("caors.test.meta.factory_create")
+      caors::registration::type_<meta_factory_create_type>(test_registry,
+                                                           "caors.test.meta.factory_create")
           .factory(&construct_meta_factory_create_type, &destroy_meta_factory_create_type)
           .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_factory_create_type>();
+  caors::meta::type type = caors::meta::find<meta_factory_create_type>(test_registry);
   REQUIRE(type.valid());
   CHECK(type.constructible());
   CHECK(type.value_constructible());
 
-  caors::any value = type.create();
+  caors::any value = type.create(caors::meta::construction_source::factory);
   REQUIRE(value.valid());
   auto* created = value.try_get_mutable<meta_factory_create_type>();
   REQUIRE(created != nullptr);
@@ -132,12 +134,13 @@ TEST_CASE("meta type creation - uses registered factory before default construct
 
 TEST_CASE("meta type creation - falls back to static value default construction",
           "[meta][type_creation]") {
-  const caors::error status =
-      caors::registration::type_<meta_default_create_type>("caors.test.meta.default_create")
-          .commit();
+  caors::meta::registry test_registry;
+  const caors::error status = caors::registration::type_<meta_default_create_type>(
+                                  test_registry, "caors.test.meta.default_create")
+                                  .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_default_create_type>();
+  caors::meta::type type = caors::meta::find<meta_default_create_type>(test_registry);
   REQUIRE(type.valid());
   CHECK(type.constructible());
   CHECK(type.value_constructible());
@@ -150,12 +153,13 @@ TEST_CASE("meta type creation - falls back to static value default construction"
 }
 
 TEST_CASE("meta type creation - reports non constructible types", "[meta][type_creation]") {
-  const caors::error status =
-      caors::registration::type_<meta_missing_create_type>("caors.test.meta.missing_create")
-          .commit();
+  caors::meta::registry test_registry;
+  const caors::error status = caors::registration::type_<meta_missing_create_type>(
+                                  test_registry, "caors.test.meta.missing_create")
+                                  .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_missing_create_type>();
+  caors::meta::type type = caors::meta::find<meta_missing_create_type>(test_registry);
   REQUIRE(type.valid());
   CHECK_FALSE(type.constructible());
   CHECK_FALSE(type.value_constructible());
@@ -164,21 +168,23 @@ TEST_CASE("meta type creation - reports non constructible types", "[meta][type_c
 }
 
 TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status = caors::registration::type_<meta_resource_factory_create_type>(
-                                  "caors.test.meta.resource_factory_create")
+                                  test_registry, "caors.test.meta.resource_factory_create")
                                   .factory(&construct_meta_resource_factory_create_type,
                                            &destroy_meta_resource_factory_create_type)
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_resource_factory_create_type>();
+  caors::meta::type type = caors::meta::find<meta_resource_factory_create_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK(type.constructible());
+  CHECK_FALSE(type.constructible());
+  CHECK_FALSE(type.create());
   CHECK_FALSE(type.value_constructible());
 
   caors::tracking_resource tracking{&caors::get_system_memory_resource()};
 
-  caors::any value = type.create(&tracking);
+  caors::any value = type.create(caors::meta::construction_source::factory, {}, &tracking);
   REQUIRE(value.valid());
   auto* created = value.try_get_mutable<meta_resource_factory_create_type>();
   REQUIRE(created != nullptr);
@@ -192,13 +198,14 @@ TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_
 }
 
 TEST_CASE("meta type creation - uses registered constructor arguments", "[meta][type_creation]") {
-  const caors::error status =
-      caors::registration::type_<meta_constructor_create_type>("caors.test.meta.constructor_create")
-          .constructor<int>()
-          .commit();
+  caors::meta::registry test_registry;
+  const caors::error status = caors::registration::type_<meta_constructor_create_type>(
+                                  test_registry, "caors.test.meta.constructor_create")
+                                  .constructor<int>()
+                                  .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_constructor_create_type>();
+  caors::meta::type type = caors::meta::find<meta_constructor_create_type>(test_registry);
   REQUIRE(type.valid());
   CHECK_FALSE(type.constructible());
   CHECK(type.constructible(1));
@@ -221,13 +228,14 @@ TEST_CASE("meta type creation - uses registered constructor arguments", "[meta][
 }
 
 TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status = caors::registration::type_<meta_rvalue_constructor_create_type>(
-                                  "caors.test.meta.rvalue_constructor_create")
+                                  test_registry, "caors.test.meta.rvalue_constructor_create")
                                   .constructor<int&&>()
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_rvalue_constructor_create_type>();
+  caors::meta::type type = caors::meta::find<meta_rvalue_constructor_create_type>(test_registry);
   REQUIRE(type.valid());
   CHECK(type.constructible(1));
 
@@ -247,17 +255,18 @@ TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][
   CHECK(created->value == 21);
 }
 
-TEST_CASE("meta type creation - keeps factory before zero argument constructor",
+TEST_CASE("meta type creation - selects constructor and factory independently",
           "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status = caors::registration::type_<meta_factory_constructor_priority_type>(
-                                  "caors.test.meta.factory_constructor_priority")
+                                  test_registry, "caors.test.meta.factory_constructor_priority")
                                   .factory(&construct_meta_factory_constructor_priority_type,
                                            &destroy_meta_factory_constructor_priority_type)
                                   .constructor<>()
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_factory_constructor_priority_type>();
+  caors::meta::type type = caors::meta::find<meta_factory_constructor_priority_type>(test_registry);
   REQUIRE(type.valid());
   CHECK(type.constructible());
   CHECK(type.constructible(0));
@@ -266,7 +275,10 @@ TEST_CASE("meta type creation - keeps factory before zero argument constructor",
   REQUIRE(value.valid());
   auto* created = value.try_get_mutable<meta_factory_constructor_priority_type>();
   REQUIRE(created != nullptr);
-  CHECK(created->value == 44);
+  CHECK(created->value == 3);
+  auto factory_value = type.create(caors::meta::construction_source::factory);
+  REQUIRE(factory_value.try_get<meta_factory_constructor_priority_type>());
+  CHECK(factory_value.try_get<meta_factory_constructor_priority_type>()->value == 44);
 }
 
 TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta][type_creation]") {

@@ -16,10 +16,12 @@
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - registration builder commits complete type data once", "[meta]") {
+  caors::meta::registry test_registry;
   const auto guid = caors::guid::parse("2f7cc996-e0bc-4b61-85ea-b0263b876081");
   REQUIRE(guid.has_value());
 
-  auto builder = caors::registration::type_<stable_builder_type>("caors.test.type.stable_builder");
+  auto builder = caors::registration::type_<stable_builder_type>(test_registry,
+                                                                 "caors.test.type.stable_builder");
   builder.guid(*guid);
   REQUIRE(builder.commit() == caors::error{});
 
@@ -32,11 +34,11 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
   CHECK(value.size() == sizeof(stable_builder_type));
   CHECK(value.alignment() == alignof(stable_builder_type));
 
-  auto duplicate =
-      caors::registration::type_<stable_builder_type>("caors.test.type.stable_builder");
+  auto duplicate = caors::registration::type_<stable_builder_type>(
+      test_registry, "caors.test.type.stable_builder");
   duplicate.guid(*guid);
   CHECK(duplicate.commit() == caors::error{caors::meta::registration_errc::duplicate_id});
-  CHECK(caors::meta::find<stable_builder_type>().guid() == *guid);
+  CHECK(caors::meta::find<stable_builder_type>(test_registry).guid() == *guid);
 }
 
 // 原测试文件：meta_type_builder_meta_type_builder_without_name_does_not_register_type_test.cpp
@@ -45,10 +47,11 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - builder without name does not register type", "[meta]") {
-  auto builder = caors::registration::type_<lazy_meta_builder_type>("");
+  caors::meta::registry test_registry;
+  auto builder = caors::registration::type_<lazy_meta_builder_type>(test_registry, "");
   CHECK(builder.commit() == caors::error{caors::meta::registration_errc::invalid_argument});
   CHECK(caors::meta::resolve<lazy_meta_builder_type>());
-  CHECK_FALSE(caors::meta::find<lazy_meta_builder_type>());
+  CHECK_FALSE(caors::meta::find<lazy_meta_builder_type>(test_registry));
 }
 
 // 原测试文件：meta_type_builder_meta_type_explicit_type_access_does_not_create_missing_types_test.cpp
@@ -57,17 +60,19 @@ TEST_CASE("meta type - builder without name does not register type", "[meta]") {
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - resolve creates unregistered static views", "[meta]") {
+  caors::meta::registry test_registry;
   const caors::meta::type missing = caors::meta::resolve<missing_find_type>();
   REQUIRE(missing);
-  CHECK_FALSE(caors::meta::find<missing_find_type>());
+  CHECK_FALSE(caors::meta::find<missing_find_type>(test_registry));
 
-  auto builder = caors::registration::type_<explicit_find_type>("caors.test.type.explicit_find");
+  auto builder = caors::registration::type_<explicit_find_type>(test_registry,
+                                                                "caors.test.type.explicit_find");
   REQUIRE(builder.commit() == caors::error{});
   const caors::meta::type type = builder.get();
   REQUIRE(type.valid());
   CHECK(type.valid());
 
-  const caors::meta::type found = caors::meta::find<explicit_find_type>();
+  const caors::meta::type found = caors::meta::find<explicit_find_type>(test_registry);
   REQUIRE(found.valid());
   CHECK(found.valid());
   CHECK(found.id() == type.id());
@@ -79,10 +84,12 @@ TEST_CASE("meta type - resolve creates unregistered static views", "[meta]") {
 
 using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - fluent builder registers name and guid", "[meta]") {
+  caors::meta::registry test_registry;
   const auto guid = caors::guid::parse("d2953377-4ffc-4c81-aeef-7e020272a536");
   REQUIRE(guid.has_value());
 
-  auto builder = caors::registration::type_<fluent_meta_type>("caors.test.type.fluent_meta");
+  auto builder =
+      caors::registration::type_<fluent_meta_type>(test_registry, "caors.test.type.fluent_meta");
   builder.guid(*guid);
 
   REQUIRE(builder.commit() == caors::error{});
@@ -90,8 +97,8 @@ TEST_CASE("meta type - fluent builder registers name and guid", "[meta]") {
   REQUIRE(type);
   CHECK(type.name() == "caors.test.type.fluent_meta");
   CHECK(type.guid() == *guid);
-  CHECK(caors::meta::find<fluent_meta_type>().id() == type.id());
-  CHECK(caors::meta::find(*guid).id() == type.id());
+  CHECK(caors::meta::find<fluent_meta_type>(test_registry).id() == type.id());
+  CHECK(caors::meta::find(test_registry, *guid).id() == type.id());
 }
 
 namespace {
@@ -105,15 +112,16 @@ struct scriptable {};
 } // namespace
 
 TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
-  auto builder =
-      caors::registration::type_<reflected_meta_actor>("caors.test.meta.reflected_actor");
+  caors::meta::registry test_registry;
+  auto builder = caors::registration::type_<reflected_meta_actor>(
+      test_registry, "caors.test.meta.reflected_actor");
   builder.metadata(category{"gameplay"}).metadata(display_name{"Actor"});
   builder.property("health", &reflected_meta_actor::health, display_name{"Health"})
       .method("add_health", &reflected_meta_actor::add_health, scriptable{});
 
   REQUIRE(builder.commit() == caors::error{});
 
-  const caors::meta::type type = caors::meta::find<reflected_meta_actor>();
+  const caors::meta::type type = caors::meta::find<reflected_meta_actor>(test_registry);
   REQUIRE(type);
   CHECK(type.properties().size() == 1);
   CHECK(type.methods().size() == 1);
@@ -169,9 +177,10 @@ TEST_CASE("重复的具名注解使登记失败并保留第一个错误", "[meta
 }
 
 TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
+  caors::meta::registry test_registry;
   struct editor_hidden {};
-  auto builder =
-      caors::registration::enum_<reflected_meta_state>("caors.test.meta.reflected_state");
+  auto builder = caors::registration::enum_<reflected_meta_state>(
+      test_registry, "caors.test.meta.reflected_state");
   builder(caors::registration::value("idle", reflected_meta_state::idle),
           caors::registration::value("running", reflected_meta_state::running))
       .value("hidden", reflected_meta_state::hidden)(editor_hidden{}).metadata(category{"state"});
@@ -179,7 +188,7 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
   REQUIRE(builder.commit() == caors::error{});
   REQUIRE(builder.succeeded());
 
-  const caors::meta::type type = caors::meta::find<reflected_meta_state>();
+  const caors::meta::type type = caors::meta::find<reflected_meta_state>(test_registry);
   REQUIRE(type);
   CHECK(type.capability<caors::meta::cap::enumeration>());
   REQUIRE(type.metadata().find<category>());
@@ -200,15 +209,16 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
 }
 
 TEST_CASE("meta enum - builder rejects duplicate value names", "[meta]") {
-  auto builder =
-      caors::registration::enum_<duplicate_meta_state>("caors.test.meta.duplicate_state");
+  caors::meta::registry test_registry;
+  auto builder = caors::registration::enum_<duplicate_meta_state>(
+      test_registry, "caors.test.meta.duplicate_state");
   builder.value("same", duplicate_meta_state::first);
   REQUIRE(builder.succeeded());
 
   const auto duplicate = builder.value("same", duplicate_meta_state::second);
   CHECK(duplicate.result() == caors::error{caors::meta::registration_errc::duplicate_name});
   CHECK(builder.commit() == caors::error{caors::meta::registration_errc::duplicate_name});
-  CHECK_FALSE(caors::meta::find<duplicate_meta_state>());
+  CHECK_FALSE(caors::meta::find<duplicate_meta_state>(test_registry));
 }
 
 namespace {

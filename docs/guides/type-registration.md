@@ -7,20 +7,19 @@
 
 ## 公共 API
 
-`caors::registration::type_<T>(name)` 将类型名、反射属性、方法和类型化元数据收集到同一条注册链路。
+`caors::registration::type_<T>(registry, name)` 将类型名、反射属性、方法和类型化元数据收集到同一条注册链路。
 对象类型也使用这个入口。若宿主需要按运行期类型创建实例，在注册链上显式调用 `.factory()`。
 
 当前公共注册入口如下：
 
 | 入口 | 用途 |
 | --- | --- |
-| `registration::type_<T>(name)` | 使用指定名称注册普通 C++ 类型，并收集反射信息、类型化元数据和显式能力。 |
-| `registration::type_<T>()` | 使用 `core::declared_type_name<T>()` 提供的名称进行普通注册。 |
-| `registration::type_<T>(context, name)` | 将类型注册到指定上下文；使用 `.parent<Base>()` 声明可查询的继承关系。 |
-| `registration::enum_<T>(name)` | 注册枚举类型和枚举项。 |
-| `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(name)(...)`。 |
-| `registration::batch(registry)` / `registration::batch()` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
-| `CAORS_META_REGISTRATION(name)` | 可选的延迟注册函数收集入口，最终仍应调用统一 registration builder。 |
+| `registration::type_<T>(registry, name)` | 使用指定名称注册普通 C++ 类型，并收集反射信息、类型化元数据和显式能力。 |
+| `registration::type_<T>(registry)` | 使用 `core::declared_type_name<T>()` 提供的名称进行普通注册。 |
+| `registration::enum_<T>(registry, name)` | 注册枚举类型和枚举项。 |
+| `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(registry, name)(...)`。 |
+| `registration::batch(registry)` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
+| `registry.add_registration(fn)` | 可选的延迟注册函数收集入口，最终仍应调用统一 registration builder。 |
 
 type/enum builder 提供 `validate()` 预检入口。它会执行结构校验、registry 冲突检查和可提前检查的模块数据校验，
 但不会发布类型记录。`validate()` 成功后同一个 builder 仍可继续 `commit()`；失败后 builder 保留失败状态。
@@ -28,8 +27,8 @@ type/enum builder 提供 `validate()` 预检入口。它会执行结构校验、
 普通类型示例：
 
 ```cpp
-void register_actor() {
-  caors::registration::type_<actor>("game.actor")
+void register_actor(caors::meta::registry& registry) {
+  caors::registration::type_<actor>(registry, "game.actor")
       .property("id", &actor::id, caors::serialization::field{})
       .method("rename", &actor::rename)
       .metadata(caors::serialization::record{})
@@ -46,8 +45,8 @@ enum class actor_state {
   hidden,
 };
 
-void register_actor_state() {
-  caors::registration::enum_<actor_state>("game.actor_state")
+void register_actor_state(caors::meta::registry& registry) {
+  caors::registration::enum_<actor_state>(registry, "game.actor_state")
       (caors::registration::value("idle", actor_state::idle),
        caors::registration::value("running", actor_state::running))
       .value("hidden", actor_state::hidden)
@@ -77,14 +76,14 @@ caors::error register_game_types(caors::meta::registry& registry) {
 
 当前聚合入口使用 registry pending model：builder 在注册阶段收集 meta 属性/方法、序列化 schema、
 显式工厂和其他类型能力，`commit()` 时一次性发布完整 `type_record`。发布后的
-`type_record` 不会再通过 `registration::type_<T>(name)` 或 `registration::enum_<T>(name)` 修改；重复提交
+`type_record` 不会再通过 `registration::type_<T>(registry, name)` 或 `registration::enum_<T>(registry, name)` 修改；重复提交
 同一个类型会返回 `meta::registration_errc::duplicate_id`，并保留已有注册数据。
 
-局部上下文的注册与查询见[上下文测试](../../tests/meta/registry/context_test.cpp)。持久化类型通过 `metadata(serialization::record{})` 授权显式字段，并把 `serialization::field` 附在对应的属性声明上。需要包含全部本地实例属性时，显式指定 `record_policy::all`。`meta::init_registry()` 仍负责执行
+局部上下文的注册与查询见[上下文测试](../../tests/meta/registry/context_test.cpp)。持久化类型通过 `metadata(serialization::record{})` 授权显式字段，并把 `serialization::field` 附在对应的属性声明上。需要包含全部本地实例属性时，显式指定 `record_policy::all`。`registry.init()` 仍负责执行
 延迟注册函数并校验注册表。
 
-枚举注册统一使用 `registration::enum_<T>(name)`。枚举项、枚举项 metadata、类型 GUID、类型 metadata
-和 capability 都在 builder pending 阶段收集；只有 `.commit()` 成功后，`meta::find<T>()` 才能查到该枚举类型。
+枚举注册统一使用 `registration::enum_<T>(registry, name)`。枚举项、枚举项 metadata、类型 GUID、类型 metadata
+和 capability 都在 builder pending 阶段收集；只有 `.commit()` 成功后，`meta::find<T>(registry)` 才能查到该枚举类型。
 如果枚举项名称重复或类型名为空，builder 会保存错误状态，`commit()` 不会发布半成品类型。
 
 Registry 在冻结前追加类型，重复类型、名称或 GUID 会报告错误。宿主将候选 Registry 显式传给模块。各模块成功注册并通过冻结校验后，宿主才切换环境。借用视图的使用者须持有对应代的所有者。
@@ -101,7 +100,7 @@ ID/name 重复；它不发布任何记录。它不是完整事务提交：如果
 批量注册错误处理示例：
 
 ```cpp
-caors::registration::batch_builder batch = caors::registration::batch();
+caors::registration::batch_builder batch = caors::registration::batch(registry);
 batch.type_<actor>("game.actor");
 batch.enum_<actor_state>("game.actor_state")
     .value("idle", actor_state::idle)
@@ -130,18 +129,18 @@ if (status) {
 `validate()` / `validate_all()` 是当前的 dry-run 形式。它们只保证调用时刻的结构和冲突检查成立，
 不提供跨线程事务隔离；真正的全事务提交仍需要独立的候选 Registry 作为边界。
 
-字段声明类型不要求全部完成 `registration::type_<T>("name")` 注册。属性保留声明的原生类型；标量、容器、optional、tuple 和 variant 由各自的能力描述，指针字段的持久化须显式选择策略。只有需要稳定名称、
+字段声明类型不要求全部完成 `registration::type_<T>(registry, "name")` 注册。属性保留声明的原生类型；标量、容器、optional、tuple 和 variant 由各自的能力描述，指针字段的持久化须显式选择策略。只有需要稳定名称、
 GUID、对象工厂、meta 根类型、多态身份或按名称查询的业务类型，才应显式注册到 meta。
 字段注册不会为字段类型隐式创建 meta 类型，序列化 codec 注册也不会隐式创建 meta 类型。
 
 nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。目标类型必须先通过
-`registration::type_<Nested>(name)` 或 `registration::enum_<Nested>(name)` 独立注册；owner 再通过
+`registration::type_<Nested>(registry, name)` 或 `registration::enum_<Nested>(registry, name)` 独立注册；owner 再通过
 `.nested<Nested>("short_name")` 或 `.nested("short_name", nested_type)` 记录关系。
 注册后用 `owner.find_nested("short_name")` 按短名查询，或用 `for (auto [name, target] : owner.nested_types())` 遍历本地声明。
 
 公共 API、registry 和 capability 的边界如下：
 
-- `meta::type` 是统一类型视图。`meta::resolve<T>()` 可返回未注册 C++ 类型视图，`meta::find<T>()`
+- `meta::type` 是统一类型视图。`meta::resolve<T>()` 可返回未注册 C++ 类型视图，`meta::find<T>(registry)`
   只返回已注册类型。
 - registry 只保存显式注册后的稳定元数据和模块数据，例如名称、GUID、父类型、nested 关系、factory、
   字段、方法和序列化 Schema 元数据。
@@ -154,9 +153,10 @@ nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。�
 
 ```cpp
 int main() {
-  register_core_types();
-  register_game_types();
-  caors::meta::init_registry();
+  caors::meta::registry registry;
+  register_core_types(registry);
+  register_game_types(registry);
+  registry.init();
   run_app();
 }
 ```
@@ -165,34 +165,31 @@ int main() {
 
 ## 延迟注册函数
 
-`CAORS_META_REGISTRATION(name)` 可以把注册函数加入全局队列，`meta::init_registry()` 会执行这些函数并校验注册表：
+注册函数接收执行它的注册表。宿主在启动期将函数加入指定实例：
 
 ```cpp
-CAORS_META_REGISTRATION(register_actor) {
-  return caors::registration::type_<actor>("game.actor").commit();
+caors::error register_actor(caors::meta::registry& registry) {
+  return caors::registration::type_<actor>(registry, "game.actor").commit();
+}
+
+caors::error initialize(caors::meta::registry& registry) {
+  if (auto status = registry.add_registration(register_actor))
+    return status;
+  return registry.init();
 }
 ```
 
-该方式适合模块局部自注册，但有这些限制：
-
-- 静态库中未被最终程序引用的翻译单元可能不会参与链接，因此注册函数也不会进入队列。
-- 多个翻译单元之间的注册函数执行顺序不应被依赖。
-- 如果 `init_registry()` 后又加载了带注册函数的模块，新注册函数会立即执行；调用方仍需保证此时没有其他线程并发读取依赖中的半成品类型。
-- 冻结后，延迟注册和直接注册都会返回 `meta::registration_errc::frozen`。
-
-如果类型之间有明确依赖，优先使用显式 `register_all()`。
-
 ## 初始化和校验
 
-`meta::init_registry()` 的语义是：
+`registry.init()` 的语义是：
 
 - 执行已收集的延迟注册函数。
 - 校验 meta 层基础索引和父类型关系。
 - 不冻结注册表，也不阻止后续注册。
 
-`meta::freeze_registry()` 执行尚未运行的延迟注册函数，校验并冻结全局 Registry。后续写入返回 `meta::registration_errc::frozen`。
+`registry.freeze()` 执行尚未运行的延迟注册函数，校验并冻结当前 Registry。后续写入返回 `meta::registration_errc::frozen`。
 
-`meta::validate_registry()` 只做一致性校验，不执行延迟注册函数。
+`registry.validate()` 只做一致性校验，不执行延迟注册函数。
 
 宿主在启动或测试初始化时显式传入候选 Registry。所有模块注册完成后冻结，主循环只读查询。冻结前的单次操作由注册表同步，整次环境切换由宿主同步。
 
@@ -206,6 +203,6 @@ CAORS_META_REGISTRATION(register_actor) {
 - `meta::registration_errc::missing_parent`：父类型尚未注册。
 - `meta::registration_errc::invalid_field`：meta 属性描述无效、属性名冲突，或属性类型无法生成有效 `meta::type` 能力。
 
-公共业务代码使用 `registration::type_<T>(name)` 完成跨模块注册。用户代码不应直接调用各模块的
+公共业务代码使用 `registration::type_<T>(registry, name)` 完成跨模块注册。用户代码不应直接调用各模块的
 `detail` 命名空间函数。属性和方法直接通过 meta 注册能力写入，不再保留独立 reflection 注册入口；
 serialization 和 object 的注册能力也收敛到统一 registration builder。
