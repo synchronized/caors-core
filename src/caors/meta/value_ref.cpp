@@ -26,7 +26,7 @@ struct direct_location {
   any_ref target;
 
   location_access access() const {
-    const auto* storage = target.get_type().get_raw_ops<value_storage_ops>();
+    const auto* storage = target.get_type().storage_ops();
     const bool mut = target.mutable_data() != nullptr;
     return {target.valid(),
             storage && storage->ops.clone,
@@ -42,12 +42,12 @@ struct direct_location {
     return any::copy_from_raw(target.get_type(), target.data(), r);
   }
   result<void> write_copy(const any_ref& source) const {
-    const auto* storage = target.get_type().get_raw_ops<value_storage_ops>();
+    const auto* storage = target.get_type().storage_ops();
     return written(target.data() == source.data() ||
                    storage->ops.assign(target.mutable_data(), source.data()));
   }
   result<void> write_move(any& source) const {
-    const auto* storage = target.get_type().get_raw_ops<value_storage_ops>();
+    const auto* storage = target.get_type().storage_ops();
     return written(storage->ops.move_assign(target.mutable_data(), source.mutable_data()));
   }
 };
@@ -85,7 +85,7 @@ struct proxy_location {
     auto at = address.position();
     const bool available = at && *at < address.sequence->size(address.host.data());
     const bool writable = available && address.host.writable() && address.sequence->write_proxy;
-    const auto* storage = address.element.get_raw_ops<value_storage_ops>();
+    const auto* storage = address.element.storage_ops();
     return {available, available && storage && storage->ops.clone, false, false, writable, false};
   }
   any_ref borrow_const() const { return {}; }
@@ -200,7 +200,7 @@ struct property_location {
 
   location_access access() const {
     const bool available = binding.accepts(host);
-    const auto* storage = binding.value_type().get_raw_ops<value_storage_ops>();
+    const auto* storage = binding.value_type().storage_ops();
     const bool mut = host.mutable_data() != nullptr;
     const bool direct = mut && binding.can_borrow_mutable() && !binding.can_set();
     return {available,
@@ -248,7 +248,7 @@ result<key_step> key_step::copy(const any_ref& key) {
       return unexpected{error{registration_errc::unsupported}};
     return key_step{std::shared_ptr<const any>{saved, &saved->value}};
   }
-  const auto* scalar = detail::selected_binding<cap::scalar>(key.get_type());
+  const auto* scalar = cap::detail::selected_binding<cap::scalar>(key.get_type());
   if (scalar && scalar->ops.string_borrows_input)
     return unexpected{error{registration_errc::unsupported}};
   auto copy = any::copy_from_raw(key.get_type(), key.data());
@@ -274,7 +274,7 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::property(property_binding bin
 template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::sequence_element(any_ref host,
                                                                     std::size_t index) {
-  return bound_element(host, detail::selected_binding<cap::sequence>(host.get_type()), nullptr,
+  return bound_element(host, cap::detail::selected_binding<cap::sequence>(host.get_type()), nullptr,
                        index, {});
 }
 
@@ -282,8 +282,9 @@ template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::identified_element(any_ref host, base::guid id) {
   if (!id)
     return {};
-  return bound_element(host, detail::selected_binding<cap::sequence>(host.get_type()),
-                       detail::selected_binding<cap::sequence_identity>(host.get_type()), 0, id);
+  return bound_element(host, cap::detail::selected_binding<cap::sequence>(host.get_type()),
+                       cap::detail::selected_binding<cap::sequence_identity>(host.get_type()), 0,
+                       id);
 }
 
 template <bool Mutable>

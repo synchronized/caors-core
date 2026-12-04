@@ -33,17 +33,17 @@ any type::create(construction_source source, std::span<const argument> args,
 }
 
 std::size_t type::size() const noexcept {
-  const meta::value_storage_ops* storage = get_raw_ops<meta::value_storage_ops>();
+  const meta::value_storage_ops* storage = storage_ops();
   return storage != nullptr ? storage->layout.size : 0;
 }
 
 std::size_t type::alignment() const noexcept {
-  const meta::value_storage_ops* storage = get_raw_ops<meta::value_storage_ops>();
+  const meta::value_storage_ops* storage = storage_ops();
   return storage != nullptr ? storage->layout.alignment : 0;
 }
 
 bool type::value_constructible() const noexcept {
-  const meta::value_storage_ops* storage = get_raw_ops<meta::value_storage_ops>();
+  const meta::value_storage_ops* storage = storage_ops();
   return storage != nullptr && storage->ops.default_construct != nullptr &&
          storage->ops.destroy != nullptr;
 }

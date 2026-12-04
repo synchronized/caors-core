@@ -138,12 +138,6 @@ public:
     return data_.add_nested_type(std::move(nested_type));
   }
 
-  [[nodiscard]] bool contains_capability(capability_key key) const noexcept {
-    return data_.contains_capability(key);
-  }
-  [[nodiscard]] error add_capability(capability_key key, const void* capability) {
-    return data_.add_capability(key, capability);
-  }
   /** @brief 校验整份绑定并按协议标识保存，供各注册入口共用。 */
   template <typename C> [[nodiscard]] error add_binding(cap::capability_binding<C> binding) {
     if constexpr (requires { C::validate(binding); }) {
@@ -151,10 +145,11 @@ public:
         return registration_errc::invalid_argument;
     }
     return add_owned_capability(cap::contract_id<C>(),
-                                make_owned_capability(std::move(binding), resource()));
+                                cap::detail::make_owned_capability(std::move(binding), resource()));
   }
-  [[nodiscard]] error add_owned_capability(capability_key key,
-                                           memory::unique_ptr<owned_capability_base> capability) {
+  [[nodiscard]] error
+  add_owned_capability(cap::capability_key key,
+                       memory::unique_ptr<cap::detail::owned_capability_base> capability) {
     return data_.add_owned_capability(key, std::move(capability));
   }
 

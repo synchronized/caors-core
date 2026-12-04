@@ -65,8 +65,8 @@ result<void> scalar_convert(const value_ref& target, const any_ref& source,
   if (!source || !target.writable())
     return unexpected{error{registration_errc::invalid_field}};
   const auto native = target.get_type();
-  const auto* from = detail::selected_binding<cap::scalar>(source.get_type());
-  const auto* to = detail::selected_binding<cap::scalar>(native);
+  const auto* from = cap::detail::selected_binding<cap::scalar>(source.get_type());
+  const auto* to = cap::detail::selected_binding<cap::scalar>(native);
   if (!from || !to)
     return unexpected{error{registration_errc::unsupported}};
   auto input = visit_number<core::value>(from->ops, [&]<typename T>() -> result<core::value> {

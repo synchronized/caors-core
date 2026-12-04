@@ -12,7 +12,6 @@
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/cap/wrapper/traits.h"
-#include "caors/meta/capability.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/value_ops.h"
@@ -45,9 +44,6 @@ namespace detail {
 
 class type_record;
 class type_access;
-
-[[nodiscard]] CAORS_API const void* find_type_static_capability(const type& source,
-                                                                capability_key key) noexcept;
 
 } // namespace detail
 
@@ -158,30 +154,11 @@ public:
   /** @brief 按协议选择本类型的完整绑定。能力缺失时返回空 Facade。 */
   template <cap::capability_contract C>
   [[nodiscard]] typename C::facade_type capability() const noexcept {
-    return typename C::facade_type{*this, detail::selected_binding<C>(*this)};
+    return typename C::facade_type{*this, cap::detail::selected_binding<C>(*this)};
   }
 
-  /**
-   * @brief 查询该类型视图具备的 raw ops 函数表。
-   *
-   * `*_ops` 是 CAORS 内部和高级扩展使用的类型擦除函数表，不是普通业务 API。
-   * 普通实例访问应优先通过 `any_ref::capability<C>()` 获取绑定后的 view；
-   * 只有实现新的 capability facade、跨模块桥接或性能敏感适配层时才应直接使用本入口。
-   */
-  template <typename Ops> [[nodiscard]] const Ops* get_raw_ops() const noexcept {
-    using ops_type = std::remove_cv_t<std::remove_reference_t<Ops>>;
-    if constexpr (std::is_same_v<ops_type, value_storage_ops>) {
-      return static_cast<const ops_type*>(
-          detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
-    } else {
-      return type_capability_traits<ops_type>::get_raw(*this);
-    }
-  }
-
-  /** @brief 判断该类型视图是否具备指定 raw ops 函数表。 */
-  template <typename Ops> [[nodiscard]] bool has_raw_ops() const noexcept {
-    return get_raw_ops<Ops>() != nullptr;
-  }
+  /** @brief 借用原生值的布局与生命周期操作。无有效描述时返回空指针。 */
+  [[nodiscard]] const value_storage_ops* storage_ops() const noexcept;
 
 private:
   friend class detail::type_access;

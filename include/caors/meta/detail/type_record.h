@@ -4,10 +4,10 @@
 #ifndef CAORS_META_DETAIL_TYPE_RECORD_H_
 #define CAORS_META_DETAIL_TYPE_RECORD_H_
 
+#include "caors/base/error.h"
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
-#include "caors/base/error.h"
-#include "caors/meta/detail/capability_data.h"
+#include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/static_type_record_fwd.h"
 #include "caors/meta/metadata.h"
@@ -75,8 +75,8 @@ public:
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
   type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
               type_semantics semantics, const wrapper_storage* wrapper,
-              const capability_entry* static_capabilities, std::size_t static_capability_count,
-              bool registered) noexcept;
+              const cap::detail::capability_entry* static_capabilities,
+              std::size_t static_capability_count, bool registered) noexcept;
   type_record(const type_record& other) = delete;
   type_record& operator=(const type_record& other) = delete;
   type_record(type_record&&) noexcept;
@@ -130,13 +130,12 @@ public:
   [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id id) const noexcept;
   [[nodiscard]] error add_nested_type(nested_type_data nested_type);
-  [[nodiscard]] const void* find_capability(capability_key key) const noexcept;
-  [[nodiscard]] const void* find_static_capability(capability_key key) const noexcept;
-  [[nodiscard]] bool contains_capability(capability_key key) const noexcept;
-  [[nodiscard]] std::size_t capability_count() const noexcept;
-  [[nodiscard]] error add_capability(capability_key key, const void* capability);
-  [[nodiscard]] error add_owned_capability(capability_key key,
-                                           memory::unique_ptr<owned_capability_base> capability);
+  [[nodiscard]] const void* find_capability(cap::capability_key key) const noexcept;
+  [[nodiscard]] const void* find_static_capability(cap::capability_key key) const noexcept;
+  [[nodiscard]] bool contains_capability(cap::capability_key key) const noexcept;
+  [[nodiscard]] error
+  add_owned_capability(cap::capability_key key,
+                       memory::unique_ptr<cap::detail::owned_capability_base> capability);
 
 private:
   [[nodiscard]] type_details& ensure_details();
@@ -148,7 +147,7 @@ private:
   value_storage_ops value_{};
   type_semantics semantics_{};
   const wrapper_storage* wrapper_{};
-  const capability_entry* static_capabilities_ = nullptr;
+  const cap::detail::capability_entry* static_capabilities_ = nullptr;
   std::size_t static_capability_count_ = 0;
   bool registered_ = false;
   memory::memory_resource* resource_ = &memory::process_resource();

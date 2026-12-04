@@ -42,8 +42,7 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   const caors::meta::type fallback = caors::meta::resolve<registration_actor>();
   REQUIRE(fallback);
   REQUIRE_FALSE(fallback.registered());
-  const caors::meta::value_storage_ops* fallback_value_ops =
-      fallback.get_raw_ops<caors::meta::value_storage_ops>();
+  const caors::meta::value_storage_ops* fallback_value_ops = fallback.storage_ops();
   REQUIRE(fallback_value_ops != nullptr);
 
   const caors::error status =
@@ -59,8 +58,7 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   REQUIRE(meta_type.registered());
   CHECK(meta_type.name() == caors::base::string_name{"caors.test.registration.actor"});
   CHECK(meta_type.kind() == fallback.kind());
-  const caors::meta::value_storage_ops* registered_value_ops =
-      meta_type.get_raw_ops<caors::meta::value_storage_ops>();
+  const caors::meta::value_storage_ops* registered_value_ops = meta_type.storage_ops();
   REQUIRE(registered_value_ops != nullptr);
   CHECK(registered_value_ops->layout.size == fallback_value_ops->layout.size);
   CHECK(registered_value_ops->layout.alignment == fallback_value_ops->layout.alignment);

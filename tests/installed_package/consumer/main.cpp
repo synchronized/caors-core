@@ -12,6 +12,9 @@
 #include "caors/base/string_name.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta.h"
+#include "caors/meta/cap/argument_conversion.h"
+#include "caors/meta/cap/info.h"
+#include "caors/meta/cap/proxy.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/platform/shared_library.h"
 #include "caors/serialization.h"
@@ -25,6 +28,13 @@
     __has_include(<caors/meta/value/any_value.h>) || \
     __has_include(<caors/meta/detail/type_identity.h>) || __has_include(<caors/tasks/inline_executor.h>)
 #error "安装包仍包含已退役的转发头"
+#endif
+
+#if __has_include(<caors/meta/capability.h>) || __has_include(<caors/meta/capability_traits.h>) || \
+    __has_include(<caors/meta/static_capability.h>) || __has_include(<caors/meta/proxy.h>) || \
+    __has_include(<caors/meta/detail/capability_data.h>) || \
+    __has_include(<caors/meta/detail/enumeration_registration.h>)
+#error "安装包仍包含已迁移的能力或枚举登记头"
 #endif
 
 #if __has_include(<caors/meta/value/variant.h>)

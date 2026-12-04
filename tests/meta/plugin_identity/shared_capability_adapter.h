@@ -1,30 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TESTS_META_PLUGIN_IDENTITY_SHARED_CAPABILITY_ADAPTER_H_
-#define CAORS_TESTS_META_PLUGIN_IDENTITY_SHARED_CAPABILITY_ADAPTER_H_
+#pragma once
 
-#include "plugin_identity_test_support.h"
+#include "caors/meta/cap/type_capability_base.h"
 
-#include "caors/meta/static_capability.h"
-
-namespace caors::meta::capabilities {
-
-template <>
-struct static_capability<::caors::tests::plugin_identity::shared_static_capability,
-                         ::caors::tests::plugin_identity::consistent_plugin_type> {
-  [[nodiscard]] static const ::caors::tests::plugin_identity::shared_static_capability* get() {
-    static const ::caors::tests::plugin_identity::shared_static_capability capability{7};
-    return &capability;
-  }
+namespace caors::tests::plugin_identity {
+class marker_facade;
+struct marker_contract {
+  struct ops_type {
+    int (*read)();
+  };
+  using facade_type = marker_facade;
 };
+class marker_facade final : public meta::cap::type_capability_base<marker_contract> {
+  friend class caors::meta::type;
+  using type_capability_base::type_capability_base;
 
-template <>
-struct module_static_capability_list<custom_static_capability_module,
-                                     ::caors::tests::plugin_identity::consistent_plugin_type> {
-  using type = type_list<::caors::tests::plugin_identity::shared_static_capability>;
+public:
+  int read() const { return binding_->ops.read(); }
 };
-
-} // namespace caors::meta::capabilities
-
-#endif
+} // namespace caors::tests::plugin_identity

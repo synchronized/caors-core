@@ -13,7 +13,7 @@ class sequence_identity_facade final : public type_capability_base<sequence_iden
   friend class meta::type;
   using base = type_capability_base<sequence_identity>;
   sequence_identity_facade(meta::type owner, const capability_binding<sequence_identity>* binding)
-      : base(owner, binding), sequence_(meta::detail::selected_binding<sequence>(owner)) {
+      : base(owner, binding), sequence_(meta::cap::detail::selected_binding<sequence>(owner)) {
     if (!sequence_)
       binding_ = nullptr;
   }

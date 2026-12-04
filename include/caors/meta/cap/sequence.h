@@ -31,7 +31,7 @@ public:
   [[nodiscard]] bool resizable() const noexcept {
     if (!valid() || !binding_->ops.erase)
       return false;
-    auto* identity = meta::detail::selected_binding<sequence_identity>(owner_);
+    auto* identity = meta::cap::detail::selected_binding<sequence_identity>(owner_);
     return identity ? identity->ops.insert != nullptr : binding_->ops.insert != nullptr;
   }
   /** @brief 是否能在保持长度的情况下移动已有元素。 */
@@ -48,7 +48,7 @@ template <cap::access A> class sequence_view final : public type_capability_view
   using base = type_capability_view_base<sequence, A>;
   sequence_view(any_ref host, const capability_binding<sequence>* binding) noexcept
       : sequence_view(host, binding,
-                      meta::detail::selected_binding<sequence_identity>(host.get_type()) !=
+                      meta::cap::detail::selected_binding<sequence_identity>(host.get_type()) !=
                           nullptr) {}
   sequence_view(any_ref host, const capability_binding<sequence>* binding, bool identified) noexcept
       : base(std::move(host), binding), identified_(identified) {}

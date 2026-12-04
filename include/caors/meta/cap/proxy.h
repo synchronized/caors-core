@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_PROXY_H_
-#define CAORS_META_PROXY_H_
+#ifndef CAORS_META_CAP_PROXY_H_
+#define CAORS_META_CAP_PROXY_H_
 
 #include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/detail/capability_data.h"
 #include "caors/meta/error.h"
-#include "caors/meta/static_capability.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
 
@@ -16,15 +14,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::meta {
-
-/**
- * @brief C++ 类型到 capability ops 的声明式 model 扩展点。
- *
- * 默认没有 model。用户可以特化该模板，让 `registration::type_<T>("name").capability<Capability>()`
- * 自动注册对应 `ops`。
- */
-template <typename Capability, typename T> struct capability_model {};
+namespace caors::meta::cap {
 
 namespace proxy {
 
@@ -411,7 +401,6 @@ template <typename Capability, typename T> struct convention_model {
 
   /** @brief 为独立注册代生成一份完整绑定。 */
   [[nodiscard]] static cap::capability_binding<Capability> make() { return {value, {}}; }
-  [[nodiscard]] static const ops_type* get() noexcept { return value.valid() ? &value : nullptr; }
 };
 
 /** @brief Proxy 的类型级视图。冻结后的函数表由注册代或模块持有。 */
@@ -499,25 +488,11 @@ template <typename... Conventions> struct capability_builder_state {
 
 } // namespace proxy
 
-// 高级 raw ops 查询支持协议绑定和直接登记的函数表。
-template <typename... I> struct type_capability_traits<proxy::convention_ops<I...>> {
-  using ops_type = proxy::convention_ops<I...>;
-  using result_type = const ops_type*;
-  static result_type get_raw(const type& owner) noexcept {
-    if (!owner)
-      return nullptr;
-    if (auto* binding = detail::selected_binding<proxy::convention_capability<I...>>(owner))
-      return &binding->ops;
-    return static_cast<result_type>(
-        detail::find_type_capability(owner, capability_key_of<ops_type>()));
-  }
-};
-
 /**
  * @brief Proxy 风格 capability 构建器。
  *
  * `add_convention<Dispatch, Signature>` 增加一个成员访问约定，`build` 生成可直接用于
- * `registration::type_<T>("name").capability<Capability>()` 和
+ * `registration::type_<T>("name").capability(Capability::model<T>::make())` 和
  * `any_ref::capability<Capability>()` 的 capability 类型。
  */
 class capability_builder {
@@ -530,87 +505,7 @@ public:
       proxy::capability_builder_state<proxy::type_convention<Dispatch, Signature>>;
 };
 
-namespace detail {
-
-template <typename Capability, typename T, typename = void>
-struct has_capability_model : std::false_type {};
-
-template <typename Capability, typename T>
-struct has_capability_model<
-    Capability, T,
-    std::void_t<typename capability_model<std::remove_cv_t<std::remove_reference_t<Capability>>,
-                                          std::remove_cv_t<std::remove_reference_t<T>>>::ops_type,
-                decltype(capability_model<std::remove_cv_t<std::remove_reference_t<Capability>>,
-                                          std::remove_cv_t<std::remove_reference_t<T>>>::get())>> {
-  using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using model_type = capability_model<capability_type, value_type>;
-  using ops_type = typename model_type::ops_type;
-
-  static constexpr bool value = std::is_same_v<ops_type, typename capability_type::ops_type> &&
-                                std::is_convertible_v<decltype(model_type::get()), const ops_type*>;
-};
-
-template <typename Capability, typename T>
-inline constexpr bool has_capability_model_v = has_capability_model<Capability, T>::value;
-
-template <typename Capability, typename T, typename = void>
-struct has_capability_auto_model : std::false_type {};
-
-template <typename Capability, typename T>
-struct has_capability_auto_model<
-    Capability, T,
-    std::void_t<typename std::remove_cv_t<std::remove_reference_t<Capability>>::template model<
-                    std::remove_cv_t<std::remove_reference_t<T>>>::ops_type,
-                decltype(std::remove_cv_t<std::remove_reference_t<Capability>>::template model<
-                         std::remove_cv_t<std::remove_reference_t<T>>>::get())>> {
-  using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  using model_type = typename capability_type::template model<value_type>;
-  using ops_type = typename model_type::ops_type;
-
-  static constexpr bool value = std::is_same_v<ops_type, typename capability_type::ops_type> &&
-                                std::is_convertible_v<decltype(model_type::get()), const ops_type*>;
-};
-
-template <typename Capability, typename T>
-inline constexpr bool has_capability_auto_model_v = has_capability_auto_model<Capability, T>::value;
-
-template <typename C> inline constexpr bool is_proxy_capability = false;
-template <typename... I>
-inline constexpr bool is_proxy_capability<proxy::convention_capability<I...>> = true;
-
-// 两个旧注册 builder 共享相同的模型优先级，Proxy 按协议键发布整份绑定。
-template <typename C, typename T, typename Pending>
-error add_inferred_capability(Pending& pending) {
-  if constexpr (has_capability_model_v<C, T> || has_capability_auto_model_v<C, T>) {
-    const typename C::ops_type* ops = [] {
-      if constexpr (has_capability_model_v<C, T>)
-        return capability_model<C, T>::get();
-      else
-        return C::template model<T>::get();
-    }();
-    if (!ops)
-      return registration_errc::unsupported;
-    if constexpr (is_proxy_capability<C>) {
-      cap::capability_binding<C> binding{*ops, {}};
-      if (!C::validate(binding))
-        return registration_errc::unsupported;
-      return pending.add_owned_capability(
-          cap::contract_id<C>(), make_owned_capability(std::move(binding), pending.resource()));
-    } else {
-      return pending.add_capability(capability_key_of<typename C::ops_type>(), ops);
-    }
-  } else {
-    const C* data = capabilities::get<C, T>();
-    return data ? pending.add_capability(capability_key_of<C>(), data)
-                : error{registration_errc::unsupported};
-  }
-}
-
-} // namespace detail
-
-} // namespace caors::meta
+} // namespace caors::meta::cap
 
 #define CAORS_META_DEF_MEM_DISPATCH(dispatch_name, member_name)                                    \
   struct dispatch_name {                                                                           \
@@ -620,23 +515,23 @@ error add_inferred_capability(Pending& pending) {
     template <typename Convention, typename View> struct view_mixin;                               \
                                                                                                    \
     template <std::size_t Index, typename R, typename... Args, typename View>                      \
-    struct view_mixin<caors::meta::proxy::indexed_convention<Index, dispatch_name, R(Args...)>,    \
+    struct view_mixin<caors::meta::cap::proxy::indexed_convention<Index, dispatch_name, R(Args...)>,    \
                       View> {                                                                      \
       R member_name(Args... args) const {                                                          \
         return static_cast<const View*>(this)                                                      \
             ->template invoke<                                                                     \
-                caors::meta::proxy::indexed_convention<Index, dispatch_name, R(Args...)>, R>(      \
+                caors::meta::cap::proxy::indexed_convention<Index, dispatch_name, R(Args...)>, R>(      \
                 std::forward<Args>(args)...);                                                      \
       }                                                                                            \
     };                                                                                             \
                                                                                                    \
     template <std::size_t Index, typename R, typename... Args, typename View>                      \
     struct view_mixin<                                                                             \
-        caors::meta::proxy::indexed_convention<Index, dispatch_name, R(Args...) noexcept>, View> { \
+        caors::meta::cap::proxy::indexed_convention<Index, dispatch_name, R(Args...) noexcept>, View> { \
       R member_name(Args... args) const noexcept {                                                 \
         return static_cast<const View*>(this)                                                      \
             ->template invoke<                                                                     \
-                caors::meta::proxy::indexed_convention<Index, dispatch_name, R(Args...) noexcept>, \
+                caors::meta::cap::proxy::indexed_convention<Index, dispatch_name, R(Args...) noexcept>, \
                 R>(std::forward<Args>(args)...);                                                   \
       }                                                                                            \
     };                                                                                             \
@@ -651,22 +546,22 @@ error add_inferred_capability(Pending& pending) {
                                                                                                    \
     template <std::size_t Index, typename R, typename... Args, typename Facade>                    \
     struct facade_mixin<                                                                           \
-        caors::meta::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, Facade> {   \
+        caors::meta::cap::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, Facade> {   \
       R member_name(Args... args) const {                                                          \
         return static_cast<const Facade*>(this)                                                    \
             ->template invoke_type<                                                                \
-                caors::meta::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, R>( \
+                caors::meta::cap::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, R>( \
                 std::forward<Args>(args)...);                                                      \
       }                                                                                            \
     };                                                                                             \
                                                                                                    \
     template <std::size_t Index, typename R, typename... Args, typename Facade>                    \
     struct facade_mixin<                                                                           \
-        caors::meta::proxy::indexed_type_convention<Index, dispatch_name, R(Args...) noexcept>,    \
+        caors::meta::cap::proxy::indexed_type_convention<Index, dispatch_name, R(Args...) noexcept>,    \
         Facade> {                                                                                  \
       R member_name(Args... args) const noexcept {                                                 \
         return static_cast<const Facade*>(this)                                                    \
-            ->template invoke_type<caors::meta::proxy::indexed_type_convention<                    \
+            ->template invoke_type<caors::meta::cap::proxy::indexed_type_convention<                    \
                                        Index, dispatch_name, R(Args...) noexcept>,                 \
                                    R>(std::forward<Args>(args)...);                                \
       }                                                                                            \
@@ -681,22 +576,22 @@ error add_inferred_capability(Pending& pending) {
                                                                                                    \
     template <std::size_t Index, typename R, typename... Args, typename Facade>                    \
     struct facade_mixin<                                                                           \
-        caors::meta::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, Facade> {   \
+        caors::meta::cap::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, Facade> {   \
       R member_name(Args... args) const {                                                          \
         return static_cast<const Facade*>(this)                                                    \
             ->template invoke_type<                                                                \
-                caors::meta::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, R>( \
+                caors::meta::cap::proxy::indexed_type_convention<Index, dispatch_name, R(Args...)>, R>( \
                 std::forward<Args>(args)...);                                                      \
       }                                                                                            \
     };                                                                                             \
                                                                                                    \
     template <std::size_t Index, typename R, typename... Args, typename Facade>                    \
     struct facade_mixin<                                                                           \
-        caors::meta::proxy::indexed_type_convention<Index, dispatch_name, R(Args...) noexcept>,    \
+        caors::meta::cap::proxy::indexed_type_convention<Index, dispatch_name, R(Args...) noexcept>,    \
         Facade> {                                                                                  \
       R member_name(Args... args) const noexcept {                                                 \
         return static_cast<const Facade*>(this)                                                    \
-            ->template invoke_type<caors::meta::proxy::indexed_type_convention<                    \
+            ->template invoke_type<caors::meta::cap::proxy::indexed_type_convention<                    \
                                        Index, dispatch_name, R(Args...) noexcept>,                 \
                                    R>(std::forward<Args>(args)...);                                \
       }                                                                                            \

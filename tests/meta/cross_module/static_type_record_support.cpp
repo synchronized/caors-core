@@ -14,11 +14,12 @@ const void* static_type_record_from_support_tu() noexcept {
 }
 
 const void* sequence_binding_from_support_tu() noexcept {
-  return meta::detail::selected_binding<meta::cap::sequence>(meta::resolve<std::vector<int>>());
+  return meta::cap::detail::selected_binding<meta::cap::sequence>(
+      meta::resolve<std::vector<int>>());
 }
 
 const void* scalar_binding_from_support_tu() noexcept {
-  return meta::detail::selected_binding<meta::cap::scalar>(meta::resolve<std::string>());
+  return meta::cap::detail::selected_binding<meta::cap::scalar>(meta::resolve<std::string>());
 }
 
 error register_schema_actor(meta::registry_builder& types) {

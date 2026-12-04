@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_CAPABILITY_DATA_H_
-#define CAORS_META_DETAIL_CAPABILITY_DATA_H_
+#ifndef CAORS_META_CAP_DETAIL_CAPABILITY_STORAGE_H_
+#define CAORS_META_CAP_DETAIL_CAPABILITY_STORAGE_H_
 
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/cap/identity.h"
@@ -10,7 +10,15 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::meta::detail {
+namespace caors::meta::cap::detail {
+
+/** @brief 已登记的静态能力键和借用的数据指针。 */
+struct capability_entry {
+  capability_key key{};
+  const void* data = nullptr;
+
+  [[nodiscard]] bool valid() const noexcept { return key && data != nullptr; }
+};
 
 /** @brief 注册类型拥有的 capability 数据基类。内部用于保存 concept table 或动态数据。 */
 class owned_capability_base {
@@ -60,6 +68,6 @@ struct capability_data {
   [[nodiscard]] bool valid() const noexcept { return key && data != nullptr; }
 };
 
-} // namespace caors::meta::detail
+} // namespace caors::meta::cap::detail
 
 #endif

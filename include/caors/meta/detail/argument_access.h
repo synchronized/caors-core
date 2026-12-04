@@ -6,7 +6,7 @@
 
 #include "caors/base/guid.h"
 #include "caors/core/containers.h"
-#include "caors/meta/argument.h"
+#include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
@@ -346,17 +346,9 @@ template <typename Target>
   if (!value || !source)
     return std::nullopt;
 
-  const auto* ops = static_cast<const argument_conversion_ops*>(
-      find_type_capability(source, capability_key_of<argument_conversion_ops>()));
-  if (ops == nullptr || !ops->valid() || !target || !ops->can_convert(target)) {
+  any converted = source.capability<cap::argument_conversion>().convert(value, target);
+  if (!converted)
     return std::nullopt;
-  }
-
-  any converted = ops->convert(value, target);
-  if (!converted.get_type().same_context_type(target)) {
-    return std::nullopt;
-  }
-
   return converted;
 }
 

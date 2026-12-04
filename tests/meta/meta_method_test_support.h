@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/error.h"
 #include "meta_property_test_support.h"
 
@@ -277,10 +278,10 @@ custom_argument_value_convert(const caors::meta::argument& source, caors::meta::
   }
 
   const custom_argument_value* value = source.try_get<custom_argument_value>();
-  return value != nullptr ? caors::any::from(value->value) : caors::any{};
+  return value != nullptr ? caors::any::copy_from_raw(target, &value->value) : caors::any{};
 }
 
-inline const caors::meta::argument_conversion_ops custom_argument_value_conversion{
+inline const caors::meta::cap::argument_conversion_ops custom_argument_value_conversion{
     &custom_argument_value_can_convert,
     &custom_argument_value_convert,
 };

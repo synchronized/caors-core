@@ -110,7 +110,7 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
               .metadata(test_capability)
               .capability(
                   caors::serialization::cap::codec::of<plugin_reflected_type, reflected_codec>())
-              .capability<module_proxy_capability>()
+              .capability(module_proxy_capability::model<plugin_reflected_type>::make())
               .factory()
               .constructor<int>()
               .metadata(caors::serialization::record{})

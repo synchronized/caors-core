@@ -8,12 +8,12 @@
 #include "caors/core/owned_object.h"
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/owned_object/contract.h"
-#include "caors/meta/detail/enumeration_registration.h"
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/property_constraints.h"
+#include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/proxy.h"
 #include "caors/meta/registry_ref.h"
 
@@ -151,7 +151,7 @@ public:
       if (!can_edit())
         return *this;
       using host = core::owned_object<Base>;
-      const auto key = capability_key_of<cap::detail::owned_candidate_key<host>>();
+      const auto key = cap::capability_key_of<cap::detail::owned_candidate_key<host>>();
       if (candidates_.find(key)) {
         status_ = registration_errc::duplicate_component;
       } else {
@@ -220,8 +220,8 @@ public:
       registry_.reset();
       if (!candidates_.entries.empty()) {
         using declarations = cap::detail::owned_candidate_declarations;
-        status_ = pending_.add_owned_capability(capability_key_of<declarations>(),
-                                                detail::make_owned_capability<declarations>(
+        status_ = pending_.add_owned_capability(cap::capability_key_of<declarations>(),
+                                                cap::detail::make_owned_capability<declarations>(
                                                     std::move(candidates_), pending_.resource()));
         if (status_)
           return status_;

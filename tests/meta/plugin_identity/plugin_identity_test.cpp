@@ -2,7 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/error.h"
+#include "caors/meta/registry_builder.h"
 #include "plugin_identity_test_support.h"
+#include "shared_capability_adapter.h"
 
 #include "caors/base/string_name.h"
 #include "caors/base/error.h"
@@ -81,44 +83,39 @@ int main(int argc, char** argv) {
     return fail("无法查找插件类型注册函数");
   }
 
-  caors::error registration_status;
-  plugin_a_register(&registration_status);
-  if (registration_status) {
-    return fail("plugin A 无法注册基础静态类型模型");
-  }
-  plugin_b_register(&registration_status);
-  if (registration_status != caors::meta::registration_errc::inconsistent_type_model) {
-    return fail("不同插件中的冲突静态类型模型没有被诊断");
-  }
-
-  const auto plugin_a_register_consistent =
-      reloaded_plugin_a.find_function<caors::tests::plugin_identity::register_type_fn>(
-          "caors_test_plugin_a_register_consistent_type");
-  const auto plugin_b_register_consistent =
-      plugin_b.find_function<caors::tests::plugin_identity::register_type_fn>(
-          "caors_test_plugin_b_register_consistent_type");
   const auto plugin_a_capability_key =
       reloaded_plugin_a.find_function<caors::tests::plugin_identity::capability_key_fn>(
           "caors_test_plugin_a_capability_key");
   const auto plugin_b_capability_key =
       plugin_b.find_function<caors::tests::plugin_identity::capability_key_fn>(
           "caors_test_plugin_b_capability_key");
-  if (plugin_a_register_consistent == nullptr || plugin_b_register_consistent == nullptr ||
-      plugin_a_capability_key == nullptr || plugin_b_capability_key == nullptr) {
-    return fail("无法查找一致模型测试函数");
+  using namespace caors::tests::plugin_identity;
+  const auto host_key = caors::meta::cap::contract_id<marker_contract>().value();
+  if (!plugin_a_capability_key || !plugin_b_capability_key ||
+      plugin_a_capability_key() != host_key || plugin_b_capability_key() != host_key) {
+    return fail("宿主与两个共享库的 Contract ID 不一致");
   }
-
-  if (plugin_a_capability_key() != plugin_b_capability_key()) {
-    return fail("相同 capability 类型没有获得统一的 runtime key");
-  }
-  plugin_a_register_consistent(&registration_status);
-  if (registration_status) {
-    return fail("plugin A 无法注册一致静态类型模型");
-  }
-  plugin_b_register_consistent(&registration_status);
-  if (registration_status != caors::meta::registration_errc::duplicate_id) {
-    return fail("相同静态类型模型被错误诊断为冲突");
-  }
+  // 注册代及其函数表在提供它们的共享库卸载前销毁。
+  caors::meta::registry_builder first_builder, second_builder;
+  caors::error status;
+  plugin_a_register(&first_builder, &status);
+  if (status)
+    return fail("共享库 A 登记失败");
+  plugin_b_register(&first_builder, &status);
+  if (status != caors::meta::registration_errc::duplicate_id)
+    return fail("同代重复类型未被拒绝");
+  plugin_b_register(&second_builder, &status);
+  if (status)
+    return fail("共享库 B 登记失败");
+  auto a = first_builder.build();
+  auto b = second_builder.build();
+  if (!a || !b)
+    return fail("共享库注册代冻结失败");
+  auto left = a->resolve<shared_plugin_type>().capability<marker_contract>();
+  auto right = b->resolve<shared_plugin_type>().capability<marker_contract>();
+  if (!left || !right || left.read() != 7 || right.read() != 42 ||
+      caors::meta::resolve<shared_plugin_type>().capability<marker_contract>())
+    return fail("共享库显式绑定未按注册代隔离");
 
   using name_fn = void (*)(caors::string_name*);
   const auto name_a = reloaded_plugin_a.find_function<name_fn>("caors_test_plugin_a_name");

@@ -41,11 +41,6 @@ std::uint64_t get_or_create_identity_id(identity_domain domain, const char* cano
   return table(domain).insert_legacy(std::string_view{canonical_name, length});
 }
 
-capability_id get_or_create_capability_id(const char* canonical_name, std::size_t length) noexcept {
-  return capability_id{
-      get_or_create_identity_id(identity_domain::capability, canonical_name, length)};
-}
-
 vector<identity_debug_record> identity_debug_snapshot_impl(identity_debug_domain domain) {
   const auto names = table(domain).names();
   auto records = make_vector<identity_debug_record>(&memory::process_resource());
@@ -104,3 +99,10 @@ std::uint64_t find_identity_debug_id(identity_debug_domain domain,
 }
 
 } // namespace caors::meta
+
+namespace caors::meta::cap::detail {
+capability_id get_or_create_capability_id(const char* canonical_name, std::size_t length) noexcept {
+  return capability_id{meta::detail::get_or_create_identity_id(
+      meta::detail::identity_domain::capability, canonical_name, length)};
+}
+} // namespace caors::meta::cap::detail

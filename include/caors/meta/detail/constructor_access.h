@@ -63,7 +63,7 @@ public:
   /** @brief 为擦除后的原位构造器准备最终存储。回调失败或抛出时存储中不得有活对象。 */
   template <typename Init>
   static result<any> construct_at(meta::type type, memory_resource* resource, Init&& init) {
-    const auto* storage = type.get_raw_ops<value_storage_ops>();
+    const auto* storage = type.storage_ops();
     if (!storage || !storage->layout.valid() || !storage->ops.resource_destroy)
       return unexpected{error{registration_errc::unsupported}};
     any candidate;

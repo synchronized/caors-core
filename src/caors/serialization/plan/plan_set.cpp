@@ -137,7 +137,7 @@ bool key_strategy(const detail::plan_node& key) {
 }
 
 struct strategy_candidate {
-  meta::capability_id id;
+  meta::cap::capability_id id;
   std::string_view name;
   bool requested;
   bool available;
@@ -152,8 +152,8 @@ strategy_candidate candidate(const meta::type& type, bool available, bool implic
 }
 
 // 空协议 ID 表示 Record。默认候选没有先后顺序；诊断同时保留所有冲突项及外层字段路径。
-result<meta::capability_id, plan_error> select_strategy(std::span<const strategy_candidate> options,
-                                                        bool registered_codec) {
+result<meta::cap::capability_id, plan_error>
+select_strategy(std::span<const strategy_candidate> options, bool registered_codec) {
   const bool explicit_choice = std::ranges::any_of(options, &strategy_candidate::requested);
   if (!explicit_choice && registered_codec)
     return meta::cap::contract_id<cap::codec>();
@@ -200,7 +200,7 @@ private:
     const auto index = plans_.nodes.size();
     indices_.emplace(type.id().value(), index);
     plans_.nodes.emplace_back().native = type;
-    plans_.nodes[index].storage = type.get_raw_ops<meta::value_storage_ops>();
+    plans_.nodes[index].storage = type.storage_ops();
     const auto* policy = type.metadata().find<record>();
     const meta::native_construction* construction = nullptr;
     std::span<const base::string> bound_fields;
@@ -220,19 +220,20 @@ private:
     const auto* codec = local ? static_cast<const meta::cap::capability_binding<cap::codec>*>(
                                     local->find_capability(meta::cap::contract_id<cap::codec>()))
                               : nullptr;
-    const auto* variant = meta::detail::selected_binding<meta::cap::variant>(type);
-    const auto* scalar_binding = meta::detail::selected_binding<meta::cap::scalar>(type);
+    const auto* variant = meta::cap::detail::selected_binding<meta::cap::variant>(type);
+    const auto* scalar_binding = meta::cap::detail::selected_binding<meta::cap::scalar>(type);
     const auto scalar = scalar_strategy(type, scalar_binding ? &scalar_binding->ops : nullptr);
-    const auto* seq = meta::detail::selected_binding<meta::cap::sequence>(type);
-    const auto* identity = meta::detail::selected_binding<meta::cap::sequence_identity>(type);
-    const auto* map = meta::detail::selected_binding<meta::cap::associative>(type);
-    const auto* set = meta::detail::selected_binding<meta::cap::set>(type);
-    const auto* optional = meta::detail::selected_binding<meta::cap::optional>(type);
-    const auto* enumeration = meta::detail::selected_binding<meta::cap::enumeration>(type);
-    const auto* owner = meta::detail::selected_binding<meta::cap::owned_object>(type);
+    const auto* seq = meta::cap::detail::selected_binding<meta::cap::sequence>(type);
+    const auto* identity = meta::cap::detail::selected_binding<meta::cap::sequence_identity>(type);
+    const auto* map = meta::cap::detail::selected_binding<meta::cap::associative>(type);
+    const auto* set = meta::cap::detail::selected_binding<meta::cap::set>(type);
+    const auto* optional = meta::cap::detail::selected_binding<meta::cap::optional>(type);
+    const auto* enumeration = meta::cap::detail::selected_binding<meta::cap::enumeration>(type);
+    const auto* owner = meta::cap::detail::selected_binding<meta::cap::owned_object>(type);
     const bool named_enum = enumeration && !enumeration->data.entries.empty();
-    const auto* reference = meta::detail::selected_binding<meta::cap::identity_reference>(type);
-    const auto* rep_binding = meta::detail::selected_binding<meta::cap::representation>(type);
+    const auto* reference =
+        meta::cap::detail::selected_binding<meta::cap::identity_reference>(type);
+    const auto* rep_binding = meta::cap::detail::selected_binding<meta::cap::representation>(type);
     using meta::cap::contract_id;
     const std::array options{
         strategy_candidate{{}, "record", policy || construction, policy != nullptr, false},

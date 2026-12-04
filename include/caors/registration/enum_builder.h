@@ -4,16 +4,14 @@
 #ifndef CAORS_REGISTRATION_ENUM_BUILDER_H_
 #define CAORS_REGISTRATION_ENUM_BUILDER_H_
 
-#include "caors/meta/detail/enumeration_registration.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/static_type_record_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/metadata.h"
-#include "caors/meta/proxy.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
+#include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registry.h"
-#include "caors/meta/static_capability.h"
 
 #include <cstdint>
 #include <string_view>
@@ -70,44 +68,12 @@ public:
     return *this;
   }
 
-  /** @brief 挂载外部生命周期管理的运行期 capability。 */
-  template <typename Capability> enum_builder& capability(const Capability* capability) {
-    if (status_)
-      return *this;
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), capability);
-    return *this;
-  }
-
   /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
   template <typename C>
-    requires meta::detail::has_capability_ops_type_v<C>
+    requires meta::cap::capability_contract<C>
   enum_builder& capability(meta::cap::capability_binding<C> binding) {
     if (!status_)
       status_ = pending_.add_binding(std::move(binding));
-    return *this;
-  }
-
-  /** @brief 挂载由 CAORS 持有的运行期 capability。 */
-  template <typename Capability>
-    requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)
-  enum_builder& capability(Capability&& capability) {
-    if (status_)
-      return *this;
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    status_ =
-        pending_.add_owned_capability(meta::capability_key_of<capability_type>(),
-                                      meta::detail::make_owned_capability<capability_type>(
-                                          capability_type{std::forward<Capability>(capability)}));
-    return *this;
-  }
-
-  /** @brief 从 C++ 类型静态 capability provider 挂载 capability。 */
-  template <typename Capability> enum_builder& capability() {
-    if (status_)
-      return *this;
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    status_ = meta::detail::add_inferred_capability<capability_type, value_type>(pending_);
     return *this;
   }
 
@@ -156,11 +122,7 @@ public:
       return status_;
     }
 
-    using contract = meta::cap::enumeration;
-    using binding_type = meta::cap::capability_binding<contract>;
-    status_ = pending_.add_owned_capability(meta::cap::contract_id<contract>(),
-                                            meta::detail::make_owned_capability<binding_type>(
-                                                std::move(values_.binding), pending_.resource()));
+    status_ = pending_.add_binding(std::move(values_.binding));
     if (status_)
       return status_;
     status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
@@ -272,18 +234,9 @@ public:
 
   enum_builder<T>& guid(caors::guid guid_value) { return builder_->guid(guid_value); }
 
-  template <typename Capability> enum_builder<T>& capability(const Capability* capability) {
-    return builder_->capability(capability);
-  }
-
-  template <typename Capability>
-    requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)
-  enum_builder<T>& capability(Capability&& capability) {
-    return builder_->capability(std::forward<Capability>(capability));
-  }
-
-  template <typename Capability> enum_builder<T>& capability() {
-    return builder_->template capability<Capability>();
+  template <meta::cap::capability_contract C>
+  enum_builder<T>& capability(meta::cap::capability_binding<C> binding) {
+    return builder_->template capability<C>(std::move(binding));
   }
 
   template <typename Value> enum_builder<T>& metadata(std::string_view key, Value&& value) {

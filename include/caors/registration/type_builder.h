@@ -15,7 +15,6 @@
 #include "caors/meta/metadata.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/property.h"
-#include "caors/meta/proxy.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
@@ -239,73 +238,12 @@ public:
     return *this;
   }
 
-  /** @brief 挂载外部生命周期管理的运行期 capability。 */
-  template <typename Capability> type_builder& capability(const Capability* capability) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if (status_)
-      return *this;
-    status_ = pending_.add_capability(meta::capability_key_of<capability_type>(), capability);
-    return *this;
-  }
-
   /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
   template <typename C>
-    requires meta::detail::has_capability_ops_type_v<C>
+    requires meta::cap::capability_contract<C>
   type_builder& capability(meta::cap::capability_binding<C> binding) {
     if (!status_)
       status_ = pending_.add_binding(std::move(binding));
-    return *this;
-  }
-
-  /** @brief 挂载由 CAORS 持有的运行期 capability。 */
-  template <typename Capability>
-    requires(!std::is_pointer_v<std::remove_reference_t<Capability>>)
-  type_builder& capability(Capability&& capability) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if (status_)
-      return *this;
-    status_ = pending_.add_owned_capability(
-        meta::capability_key_of<capability_type>(),
-        meta::detail::make_owned_capability<capability_type>(
-            capability_type{std::forward<Capability>(capability)}, pending_.resource()));
-    return *this;
-  }
-
-  /** @brief 按 capability 约定同时挂载 ops 函数表和动态数据。 */
-  template <typename Capability, typename Ops, typename Data>
-  type_builder& capability(Ops&& ops, Data&& data) {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if (status_)
-      return *this;
-    if constexpr (meta::detail::has_capability_ops_type_v<capability_type> &&
-                  meta::detail::has_capability_data_type_v<capability_type>) {
-      using ops_type = typename meta::detail::capability_ops_type<capability_type>::type;
-      using data_type = typename meta::detail::capability_data_type<capability_type>::type;
-
-      status_ =
-          pending_.add_owned_capability(meta::capability_key_of<ops_type>(),
-                                        meta::detail::make_owned_capability<ops_type>(
-                                            ops_type{std::forward<Ops>(ops)}, pending_.resource()));
-      if (!status_) {
-        status_ = pending_.add_owned_capability(
-            meta::capability_key_of<capability_type>(),
-            meta::detail::make_owned_capability<data_type>(data_type{std::forward<Data>(data)},
-                                                           pending_.resource()));
-      }
-    } else {
-      (void)ops;
-      (void)data;
-      status_ = {meta::registration_errc::unsupported};
-    }
-    return *this;
-  }
-
-  /** @brief 从 C++ 类型静态 capability provider 挂载 capability。 */
-  template <typename Capability> type_builder& capability() {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    if (status_)
-      return *this;
-    status_ = meta::detail::add_inferred_capability<capability_type, value_type>(pending_);
     return *this;
   }
 

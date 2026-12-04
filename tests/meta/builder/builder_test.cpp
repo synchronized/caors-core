@@ -294,7 +294,6 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     CHECK_FALSE(property.metadata().find<immovable_label>());
     CHECK_FALSE(meta::property{}.metadata().find<label>());
     CHECK_FALSE(meta::method{}.metadata().find<label>());
-    CHECK_FALSE(type.get_raw_ops<label>());
     meta::registry_builder next;
     auto other = next.build().value();
     CHECK_FALSE(other.resolve<annotated_sample>().metadata().find<label>());

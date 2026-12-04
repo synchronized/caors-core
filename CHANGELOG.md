@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 外部反射能力改用目标注册代显式登记的 `meta::cap::capability_binding<C>`。旧静态能力列表、按裸函数表登记及查询的入口已退役。Proxy 包含 `caors/meta/cap/proxy.h`，用 `C::model<T>::make()` 生成绑定；原生值的布局与生命周期操作改用 `type.storage_ops()`。能力身份与稳定描述迁到 `meta::cap`，宿主及共享库须同步重编译。[反射能力](docs/reference/meta.md#自定义-capability)
+
 - 移除六个转发头。已有源码请更新 `#include` 路径。
 
   | 已退役 | 替代入口 |

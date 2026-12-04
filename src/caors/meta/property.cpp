@@ -202,13 +202,13 @@ std::size_t property::offset() const noexcept {
 
 std::size_t property::size() const noexcept {
   const meta::type meta = get_type();
-  const meta::value_storage_ops* value_ops = meta.get_raw_ops<meta::value_storage_ops>();
+  const meta::value_storage_ops* value_ops = meta.storage_ops();
   return value_ops != nullptr ? value_ops->layout.size : 0;
 }
 
 std::size_t property::alignment() const noexcept {
   const meta::type meta = get_type();
-  const meta::value_storage_ops* value_ops = meta.get_raw_ops<meta::value_storage_ops>();
+  const meta::value_storage_ops* value_ops = meta.storage_ops();
   return value_ops != nullptr ? value_ops->layout.alignment : 0;
 }
 

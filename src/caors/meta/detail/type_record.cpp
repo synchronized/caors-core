@@ -23,7 +23,7 @@ struct type_details {
         methods(memory::allocator<method_set_record>{resource}),
         constructions(memory::allocator<native_construction>{resource}),
         nested_types(memory::allocator<nested_type_data>{resource}),
-        capabilities(memory::allocator<capability_data>{resource}) {}
+        capabilities(memory::allocator<cap::detail::capability_data>{resource}) {}
 
   type_id parent_id{};
   parent_cast_ops parent_cast{};
@@ -32,7 +32,7 @@ struct type_details {
   vector<method_set_record> methods{};
   vector<native_construction> constructions;
   vector<nested_type_data> nested_types{};
-  vector<capability_data> capabilities{};
+  vector<cap::detail::capability_data> capabilities{};
 };
 
 type_record::type_record(type_id id, string_name name, caors::guid guid, type_id parent_id,
@@ -45,7 +45,7 @@ type_record::type_record(type_id id, string_name name, caors::guid guid, type_id
 
 type_record::type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
                          type_semantics semantics, const wrapper_storage* wrapper,
-                         const capability_entry* static_capabilities,
+                         const cap::detail::capability_entry* static_capabilities,
                          std::size_t static_capability_count, bool registered) noexcept
     : id_(id), name_(name), guid_(guid), value_(value), semantics_(semantics), wrapper_(wrapper),
       static_capabilities_(static_capabilities), static_capability_count_(static_capability_count),
@@ -167,8 +167,8 @@ bool type_record::static_model_matches(const type_record& other) const noexcept 
   }
 
   for (std::size_t index = 0; index < static_capability_count_; ++index) {
-    const capability_entry& lhs = static_capabilities_[index];
-    const capability_entry& rhs = other.static_capabilities_[index];
+    const cap::detail::capability_entry& lhs = static_capabilities_[index];
+    const cap::detail::capability_entry& rhs = other.static_capabilities_[index];
     if (lhs.key != rhs.key || (lhs.data != nullptr) != (rhs.data != nullptr)) {
       return false;
     }
@@ -230,7 +230,7 @@ bool type_record::members_valid() const noexcept {
     }
   }
 
-  for (const capability_data& capability : value->capabilities) {
+  for (const cap::detail::capability_data& capability : value->capabilities) {
     if (!capability.valid()) {
       return false;
     }
@@ -450,7 +450,7 @@ error type_record::add_nested_type(nested_type_data nested_type) {
   return {};
 }
 
-const void* type_record::find_capability(capability_key key) const noexcept {
+const void* type_record::find_capability(cap::capability_key key) const noexcept {
   if (!key) {
     return nullptr;
   }
@@ -459,7 +459,7 @@ const void* type_record::find_capability(capability_key key) const noexcept {
   if (value == nullptr) {
     return nullptr;
   }
-  for (const capability_data& capability : value->capabilities) {
+  for (const cap::detail::capability_data& capability : value->capabilities) {
     if (capability.key == key) {
       return capability.data;
     }
@@ -468,17 +468,13 @@ const void* type_record::find_capability(capability_key key) const noexcept {
   return nullptr;
 }
 
-const void* type_record::find_static_capability(capability_key key) const noexcept {
+const void* type_record::find_static_capability(cap::capability_key key) const noexcept {
   if (!key) {
     return nullptr;
   }
 
-  if (key == capability_key_of<value_storage_ops>()) {
-    return value_.valid() ? &value_ : nullptr;
-  }
-
   for (std::size_t index = 0; index < static_capability_count_; ++index) {
-    const capability_entry& entry = static_capabilities_[index];
+    const cap::detail::capability_entry& entry = static_capabilities_[index];
     if (entry.key == key && entry.data != nullptr) {
       return entry.data;
     }
@@ -487,33 +483,12 @@ const void* type_record::find_static_capability(capability_key key) const noexce
   return nullptr;
 }
 
-bool type_record::contains_capability(capability_key key) const noexcept {
+bool type_record::contains_capability(cap::capability_key key) const noexcept {
   return find_capability(key) != nullptr;
 }
 
-std::size_t type_record::capability_count() const noexcept {
-  const type_details* value = details();
-  return value != nullptr ? value->capabilities.size() : 0;
-}
-
-error type_record::add_capability(capability_key key, const void* capability) {
-  if (!key || capability == nullptr) {
-    return {registration_errc::invalid_argument};
-  }
-
-  if (contains_capability(key)) {
-    return {registration_errc::duplicate_component};
-  }
-
-  capability_data data{};
-  data.key = key;
-  data.data = capability;
-  ensure_details().capabilities.push_back(std::move(data));
-  return {};
-}
-
-error type_record::add_owned_capability(capability_key key,
-                                        memory::unique_ptr<owned_capability_base> capability) {
+error type_record::add_owned_capability(
+    cap::capability_key key, memory::unique_ptr<cap::detail::owned_capability_base> capability) {
   if (!key || capability == nullptr || capability->data() == nullptr) {
     return {registration_errc::invalid_argument};
   }
@@ -522,7 +497,7 @@ error type_record::add_owned_capability(capability_key key,
     return {registration_errc::duplicate_component};
   }
 
-  capability_data data{};
+  cap::detail::capability_data data{};
   data.key = key;
   data.data = capability->data();
   data.owned = std::move(capability);

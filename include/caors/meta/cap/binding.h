@@ -37,14 +37,14 @@ namespace caors::meta {
 class type;
 }
 
-namespace caors::meta::detail {
+namespace caors::meta::cap::detail {
 [[nodiscard]] CAORS_API const void* find_contract_binding(const meta::type& owner,
-                                                          capability_id id) noexcept;
+                                                          cap::capability_id id) noexcept;
 template <typename C>
 const cap::capability_binding<C>* selected_binding(const meta::type& owner) noexcept {
   return static_cast<const cap::capability_binding<C>*>(
       find_contract_binding(owner, cap::contract_id<C>()));
 }
-} // namespace caors::meta::detail
+} // namespace caors::meta::cap::detail
 
 #endif

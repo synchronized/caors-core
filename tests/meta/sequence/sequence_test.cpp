@@ -455,7 +455,7 @@ TEST_CASE("动态序列按最终下标移动并在插入成功时消费候选", 
 TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta][capability]") {
   auto check = []<typename C>(const C& values) {
     auto native = caors::meta::resolve<C>();
-    auto binding = caors::meta::detail::selected_binding<cap::sequence>(native);
+    auto binding = caors::meta::cap::detail::selected_binding<cap::sequence>(native);
     auto storage = cap::detail::selected_bulk(*binding);
     REQUIRE(storage);
     REQUIRE(storage->walk);
@@ -480,8 +480,8 @@ TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta
 TEST_CASE("身份批量替换同时校验位置和 GUID 绑定", "[meta][capability]") {
   using native = caors::core::identified_sequence<int>;
   const auto type = caors::meta::resolve<native>();
-  auto sequence = *caors::meta::detail::selected_binding<cap::sequence>(type);
-  auto identity = *caors::meta::detail::selected_binding<cap::sequence_identity>(type);
+  auto sequence = *caors::meta::cap::detail::selected_binding<cap::sequence>(type);
+  auto identity = *caors::meta::cap::detail::selected_binding<cap::sequence_identity>(type);
   REQUIRE(identity.data.select_replace);
   REQUIRE(identity.data.select_replace(sequence, identity));
   SECTION("位置操作被覆盖") { sequence.ops.mutable_element = nullptr; }

@@ -13,30 +13,6 @@
 
 namespace caors::meta {
 
-/** @brief capability concept 的进程内查询 ID。 */
-class capability_id {
-public:
-  constexpr capability_id() noexcept = default;
-  explicit constexpr capability_id(std::uint64_t value) noexcept : value_(value) {}
-
-  [[nodiscard]] static constexpr capability_id invalid() noexcept { return capability_id{}; }
-  [[nodiscard]] constexpr std::uint64_t value() const noexcept { return value_; }
-  [[nodiscard]] explicit constexpr operator bool() const noexcept { return value_ != 0; }
-
-  friend constexpr bool operator==(capability_id lhs, capability_id rhs) noexcept {
-    return lhs.value_ == rhs.value_;
-  }
-
-  friend constexpr bool operator!=(capability_id lhs, capability_id rhs) noexcept {
-    return !(lhs == rhs);
-  }
-
-private:
-  std::uint64_t value_ = 0;
-};
-
-using capability_key = capability_id;
-
 /** @brief identity 调试查询的 domain。 */
 enum class identity_debug_domain {
   type,
@@ -66,9 +42,6 @@ identity_debug_snapshot(identity_debug_domain domain);
 find_identity_debug_id(identity_debug_domain domain, std::string_view canonical_name) noexcept;
 
 namespace detail {
-
-using ::caors::meta::capability_id;
-using ::caors::meta::capability_key;
 
 /** @brief identity 发号器的内部 domain。 */
 enum class identity_domain {

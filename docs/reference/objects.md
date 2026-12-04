@@ -43,12 +43,6 @@ resolver、构造策略和格式后端仍由 `serialization` 模块负责。
 `caors::type_id`、`caors::object_base<T>`、`caors::object_ptr<T>`、`caors::object_handle`、
 `caors::typed_object_handle<T>`、`caors::object_ref<T>` 和 `caors::object_weak_ref<T>`。
 
-`objects::ptr<T>`、`objects::handle` 和 `objects::typed_handle<T>` 的运行期读写函数表作为
-`meta::capabilities` 模块静态能力声明，并接入 `meta::type` 静态能力查询链路。
-拿得到 `meta::type` 时可通过 `objects::ptr_capability` 或
-`objects::handle_capability` 查询类型级能力；拿到 `any_ref` 时，对象模块会从
-`any_ref` 携带的 `meta::type` 查询并绑定为 `ptr_view` 或 `handle_view`。
-
 ### object_id
 
 `object_id` 是运行期对象实例标识。`0` 保留为无效值。普通对象构造时会通过

@@ -15,11 +15,11 @@ TEST_CASE("meta static type data is unique across translation units", "[meta]") 
   CHECK(caors::meta::detail::type_access::data_of(local) == static_type_record_from_support_tu());
 
   const caors::meta::type sequence = caors::meta::resolve<std::vector<int>>();
-  CHECK(caors::meta::detail::selected_binding<caors::meta::cap::sequence>(sequence) ==
+  CHECK(caors::meta::cap::detail::selected_binding<caors::meta::cap::sequence>(sequence) ==
         sequence_binding_from_support_tu());
 
   const caors::meta::type text = caors::meta::resolve<std::string>();
-  const auto* scalar = caors::meta::detail::selected_binding<caors::meta::cap::scalar>(text);
+  const auto* scalar = caors::meta::cap::detail::selected_binding<caors::meta::cap::scalar>(text);
   REQUIRE(scalar != nullptr);
   CHECK(scalar == scalar_binding_from_support_tu());
 }

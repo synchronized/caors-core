@@ -32,7 +32,7 @@ template <typename Value>
     if (!source || !source->template matches_type<value_type>())
       return false;
     const meta::type expected = source->get_type();
-    const meta::value_storage_ops* value_ops = expected.get_raw_ops<meta::value_storage_ops>();
+    const meta::value_storage_ops* value_ops = expected.storage_ops();
     if (storage == nullptr || value_ops == nullptr || source->size() != value_ops->layout.size ||
         source->alignment() != value_ops->layout.alignment || value_ops->ops.assign == nullptr) {
       return false;

@@ -124,26 +124,9 @@ public:
     return valid() ? ref_.template try_get_mutable<T>() : nullptr;
   }
 
-
 private:
   any_ref ref_{};
   bool rvalue_ = false;
-};
-
-/**
- * @brief 反射方法参数自定义转换函数表。
- *
- * 该能力挂在来源类型上。方法参数匹配开启 `allow_custom_conversions` 后，会先按目标参数类型查询
- * 来源类型的转换能力；转换结果必须能精确匹配目标参数类型。
- */
-struct argument_conversion_ops {
-  using can_convert_fn = bool (*)(meta::type target) noexcept;
-  using convert_fn = any (*)(const argument& source, meta::type target);
-
-  can_convert_fn can_convert = nullptr;
-  convert_fn convert = nullptr;
-
-  [[nodiscard]] bool valid() const noexcept { return can_convert != nullptr && convert != nullptr; }
 };
 
 /** @brief 带名称的反射方法调用参数。 */

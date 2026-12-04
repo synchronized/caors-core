@@ -863,7 +863,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
 TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   const caors::error source_result =
       caors::registration::type_<custom_argument_value>("caors.test.meta.custom_argument_value")
-          .capability(custom_argument_value_conversion)
+          .capability<caors::meta::cap::argument_conversion>({custom_argument_value_conversion})
           .commit();
   REQUIRE((source_result == caors::error{} ||
            source_result == caors::meta::registration_errc::duplicate_id));
@@ -899,6 +899,38 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 23);
   CHECK(instance.value == 23);
+}
+
+TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][method]") {
+  namespace meta = caors::meta;
+  using contract = meta::cap::argument_conversion;
+  meta::registry_builder first, second;
+  REQUIRE_FALSE(first.type<custom_argument_value>({})
+                    .capability<contract>({custom_argument_value_conversion})
+                    .commit());
+  const meta::cap::argument_conversion_ops wrong_result{
+      &custom_argument_value_can_convert,
+      [](const meta::argument&, meta::type) { return meta::any::from(23); }};
+  REQUIRE_FALSE(
+      second.type<custom_argument_value>({}).capability<contract>({wrong_result}).commit());
+  auto a = first.build().value();
+  auto b = second.build().value();
+  auto source_a = a.resolve<custom_argument_value>();
+  auto source_b = b.resolve<custom_argument_value>();
+  custom_argument_value input{23};
+  auto arg_a = meta::arg(meta::make_any_ref(source_a, input));
+  auto arg_b = meta::arg(meta::make_any_ref(source_b, input));
+  auto target = b.resolve<int>();
+  auto valid = source_a.capability<contract>();
+  REQUIRE(valid);
+  auto converted = valid.convert(arg_a, target);
+  REQUIRE(converted.get_type().same_context_type(target));
+  REQUIRE(converted.try_get<int>());
+  CHECK(*converted.try_get<int>() == 23);
+  CHECK_FALSE(valid.convert(arg_b, target));
+  auto invalid_result = source_b.capability<contract>();
+  REQUIRE(invalid_result);
+  CHECK_FALSE(invalid_result.convert(arg_b, target));
 }
 
 TEST_CASE("meta - method invoke result reports direct call failures", "[meta]") {

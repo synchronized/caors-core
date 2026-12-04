@@ -64,7 +64,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 以下对象不应作为插件 ABI 字段、跨 DLL 持久缓存或跨 runtime 数据传递：
 
 - `type_record*`、registry/detail 内部节点和 raw record 指针；
-- `meta::type::get_raw_ops<Ops>()` 返回的 ops 指针；
+- `meta::type::storage_ops()` 返回的 ops 指针；
 - 用户 capability 默认返回的 `const Capability*`，除非协议明确它只在当前调用期间有效；
 - 指向插件静态数据或插件对象的 capability raw pointer；
 - `memory_resource*`、allocator、容器内部 buffer 或由另一份 runtime 分配的内存；

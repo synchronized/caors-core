@@ -25,6 +25,11 @@ bool type::valid() const noexcept {
   return data != nullptr && data->valid() && data->value_ops().valid();
 }
 
+const value_storage_ops* type::storage_ops() const noexcept {
+  const auto* record = detail::type_access::data_of(*this);
+  return record && record->value_ops().valid() ? &record->value_ops() : nullptr;
+}
+
 bool type::registered() const noexcept {
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
   return data != nullptr && data->registered();
@@ -64,7 +69,7 @@ type_kind type::kind() const noexcept {
 }
 
 cap::scalar_kind type::scalar() const noexcept {
-  const auto* binding = detail::selected_binding<cap::scalar>(*this);
+  const auto* binding = cap::detail::selected_binding<cap::scalar>(*this);
   return binding ? binding->ops.kind : cap::scalar_kind::none;
 }
 

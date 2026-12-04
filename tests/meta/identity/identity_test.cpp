@@ -2,6 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/meta/cap/identity.h"
+#include "caors/meta/identity_id.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -26,8 +28,8 @@ contains_identity(const caors::vector<caors::meta::identity_debug_record>& recor
 
 TEST_CASE("meta identity - debug snapshot exposes allocated type and capability ids", "[meta]") {
   const caors::type_id type_id = caors::meta::id_of<identity_debug_type>();
-  const caors::meta::capability_key capability_key =
-      caors::meta::capability_key_of<identity_debug_capability>();
+  const caors::meta::cap::capability_key capability_key =
+      caors::meta::cap::capability_key_of<identity_debug_capability>();
 
   REQUIRE(type_id);
   REQUIRE(capability_key);

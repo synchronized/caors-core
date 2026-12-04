@@ -8,27 +8,19 @@
 
 #include <cstdint>
 
+namespace caors::meta {
+class registry_builder;
+}
+
 namespace caors::tests::plugin_identity {
 
 struct shared_plugin_type final {
   int value = 0;
 };
 
-struct consistent_plugin_type final {
-  int value = 0;
-};
-
 using type_id_fn = std::uint64_t (*)() noexcept;
-using register_type_fn = void (*)(caors::error*) noexcept;
+using register_type_fn = void (*)(meta::registry_builder*, caors::error*) noexcept;
 using capability_key_fn = std::uint64_t (*)() noexcept;
-
-struct conflicting_static_capability final {
-  int marker = 0;
-};
-
-struct shared_static_capability final {
-  int marker = 0;
-};
 
 } // namespace caors::tests::plugin_identity
 

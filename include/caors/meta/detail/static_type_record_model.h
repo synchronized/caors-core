@@ -4,30 +4,12 @@
 #ifndef CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 #define CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 
-#include "caors/meta/cap/associative/model.h"
-#include "caors/meta/cap/associative/traits.h"
-#include "caors/meta/cap/enumeration/model.h"
-#include "caors/meta/cap/intrinsic_traits.h"
-#include "caors/meta/cap/optional/model.h"
-#include "caors/meta/cap/owned_object/model.h"
-#include "caors/meta/cap/pair/traits.h"
-#include "caors/meta/cap/scalar/model.h"
-#include "caors/meta/cap/sequence/model.h"
-#include "caors/meta/cap/sequence/traits.h"
-#include "caors/meta/cap/sequence_identity/model.h"
-#include "caors/meta/cap/set/model.h"
-#include "caors/meta/cap/set/traits.h"
-#include "caors/meta/cap/tuple/model.h"
-#include "caors/meta/cap/variant/model.h"
-#include "caors/meta/cap/variant/traits.h"
-#include "caors/meta/cap/wrapper/traits.h"
+#include "caors/meta/cap/detail/intrinsic_capabilities.h"
 #include "caors/meta/detail/static_type_name.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/detail/value_ops_model.h"
 #include "caors/meta/detail/wrapper_storage_model.h"
 #include "caors/meta/type_semantics.h"
-#include <algorithm>
-#include <array>
 
 #include <type_traits>
 
@@ -88,30 +70,6 @@ template <typename T> [[nodiscard]] type_semantics static_type_semantics() {
   return result;
 }
 
-template <typename C, typename T>
-using intrinsic_model = cap::capability_model<C, typename C::template traits_type<T>>;
-template <typename C, typename T>
-inline constexpr bool has_intrinsic_model = requires { intrinsic_model<C, T>::make(); };
-
-template <typename T, typename... Contracts> const auto& intrinsic_entries() {
-  static_assert(!cap::sequence_identity_traits<T>::enabled || cap::sequence_traits<T>::enabled);
-  static const auto entries = [] {
-    constexpr auto legacy = meta::capabilities::static_capabilities_size<T>();
-    std::array<capability_entry, (legacy + ... + has_intrinsic_model<Contracts, T>)> out{};
-    if constexpr (legacy)
-      std::copy_n(meta::capabilities::static_capabilities_data<T>(), legacy, out.begin());
-    std::size_t index = legacy;
-    auto add = [&]<typename C>() {
-      if constexpr (has_intrinsic_model<C, T>)
-        out[index++] = {cap::contract_id<C>(),
-                        &cap::detail::intrinsic_binding<C, typename C::template traits_type<T>>()};
-    };
-    (add.template operator()<Contracts>(), ...);
-    return out;
-  }();
-  return entries;
-}
-
 template <typename T> [[nodiscard]] type_record make_static_type_record() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   const meta::value_storage_ops value{
@@ -132,10 +90,7 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
           std::is_trivially_default_constructible_v<type>,
       },
   };
-  const auto& entries =
-      intrinsic_entries<type, cap::scalar, cap::enumeration, cap::sequence, cap::sequence_identity,
-                        cap::associative, cap::set, cap::tuple, cap::optional, cap::variant,
-                        cap::owned_object>();
+  const auto& entries = cap::detail::intrinsic_capabilities<type>();
   return type_record{
       static_type_id<type>(),
       static_type_name<type>(),
