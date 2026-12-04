@@ -18,6 +18,8 @@ public:
   template <typename T> [[nodiscard]] meta::type resolve() const {
     return registry_ ? detail::resolve_record_type<T>(registry_.get()) : meta::type{};
   }
+  /** @brief 将已有类型视图解析到本代。未登记时仅保留原生描述，空输入返回空视图。 */
+  [[nodiscard]] CAORS_API meta::type resolve(meta::type source) const;
   /** @brief 按运行期 ID 查询本代已登记类型，未命中返回空视图。 */
   [[nodiscard]] CAORS_API meta::type resolve(type_id id) const;
   /** @brief 按稳定 GUID 查询本代已登记类型，未命中返回空视图。 */

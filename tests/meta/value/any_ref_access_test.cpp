@@ -110,6 +110,45 @@ TEST_CASE("原生借用保留 const，拥有值只在左值上出借", "[meta][a
   CHECK(*std::as_const(owner).borrow().try_cast<int>() == 12);
 }
 
+TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][any-ref]") {
+  host object;
+  meta::registry_builder target_builder;
+  REQUIRE_FALSE(target_builder.type<host>({}).property<&host::number>("new").commit());
+  const auto target = target_builder.build().value();
+  meta::registry_builder empty_builder;
+  const auto empty = empty_builder.build().value();
+  meta::any_ref rebound;
+  meta::const_any_ref fallback;
+  {
+    meta::registry_builder source_builder;
+    REQUIRE_FALSE(source_builder.type<host>({}).property<&host::number>("old").commit());
+    const auto source = source_builder.build().value();
+    const auto old_type = source.resolve<host>();
+    const auto original = meta::make_any_ref(old_type, object);
+    rebound = meta::make_any_ref(target, original);
+    fallback = meta::make_any_ref(empty, original.as_const());
+    CHECK(target.resolve(old_type).same_context_type(target.resolve<host>()));
+    CHECK(source.owns(original.get_type()));
+    CHECK(original.get_type().find_property("old"));
+    const auto readonly = meta::any_ref::from(old_type, &std::as_const(object));
+    REQUIRE(readonly);
+    CHECK_FALSE(meta::make_any_ref(target, readonly).writable());
+  }
+  REQUIRE(target.owns(rebound.get_type()));
+  CHECK(rebound.try_cast<host>() == &object);
+  CHECK_FALSE(rebound.get_type().find_property("old"));
+  REQUIRE(rebound.get_type().find_property("new").try_set_any(rebound, meta::any::from(12)));
+  CHECK(object.number == 12);
+  REQUIRE(empty.owns(fallback.get_type()));
+  CHECK_FALSE(fallback.get_type().registered());
+  CHECK(fallback.try_cast<host>() == &object);
+  CHECK(fallback.get_type().property_count() == 0);
+  CHECK_FALSE(empty.resolve(caors::type_id_of<host>()));
+  CHECK_FALSE(target.resolve(meta::type{}));
+  CHECK_FALSE(meta::make_any_ref(meta::registry_ref{}, rebound));
+  CHECK_FALSE(meta::make_any_ref(target, meta::const_any_ref{}));
+}
+
 TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", "[meta][any-ref]") {
   auto build = [] {
     meta::registry_builder types;
@@ -150,7 +189,7 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   REQUIRE(increment.invoke(mut));
   CHECK(object.number == 11);
   auto other = build();
-  auto foreign = meta::make_any_ref(other.resolve<host>(), object);
+  auto foreign = meta::make_any_ref(other, mut);
   CHECK_FALSE(meta::property_binding::bind(other, type.property_at(0)));
   auto field = type.find_property("number");
   CHECK(field.get_ref(ro).get_type().same_context_type(registry.resolve<int>()));

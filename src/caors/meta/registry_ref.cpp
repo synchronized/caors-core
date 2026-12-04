@@ -7,6 +7,13 @@
 #include "detail/registry_state.h"
 
 namespace caors::meta {
+type registry_ref::resolve(type source) const {
+  if (!registry_ || !source)
+    return {};
+  const auto* descriptor = detail::type_access::data_of(source)->descriptor();
+  return detail::make_type_view(*registry_, descriptor->id, descriptor->native_record());
+}
+
 type registry_ref::resolve(type_id id) const {
   return registry_ ? registry_->find_type(id) : type{};
 }

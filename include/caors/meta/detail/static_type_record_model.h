@@ -77,7 +77,8 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
       alignof(type),
       storage_for<type>(),
       {value_construct_fn_of<type>(), value_assign_fn_of<type>(), value_move_assign_fn_of<type>()},
-      cap::detail::intrinsic_capabilities<type>()};
+      cap::detail::intrinsic_capabilities<type>(),
+      &static_type_record_ptr_of<type>};
   return type_record{descriptor, static_type_name<type>(), core::declared_type_guid<type>(),
                      static_type_semantics<type>()};
 }

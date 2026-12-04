@@ -2,10 +2,20 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/value/any_ref.h"
+#include "caors/meta/registry_ref.h"
 
 #include <utility>
 
 namespace caors::meta {
+
+any_ref make_any_ref(const registry_ref& target, any_ref source) {
+  return detail::any_ref_access::from_erased(target.resolve(source.get_type()), source.data(),
+                                             source.writable());
+}
+
+const_any_ref make_any_ref(const registry_ref& target, const_any_ref source) {
+  return make_any_ref(target, detail::any_ref_access::read_only(source)).as_const();
+}
 
 any::~any() = default;
 any::any(any&& other) noexcept = default;

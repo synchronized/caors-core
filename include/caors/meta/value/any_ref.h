@@ -9,6 +9,8 @@
 
 namespace caors::meta {
 
+class registry_ref;
+
 namespace detail {
 struct any_ref_access;
 }
@@ -236,6 +238,11 @@ template <typename T>
 
 template <typename T> void make_any_ref(const T&&) = delete;
 template <typename T> void make_any_ref(meta::type, const T&&) = delete;
+
+/** @brief 在目标注册代重新借用同一对象，保留原引用的读写权限。对象和目标代须活过结果。 */
+[[nodiscard]] CAORS_API any_ref make_any_ref(const registry_ref& target, any_ref source);
+/** @brief 在目标注册代重新借用只读对象。源引用或目标代为空时返回空借用。 */
+[[nodiscard]] CAORS_API const_any_ref make_any_ref(const registry_ref& target, const_any_ref source);
 
 namespace detail {
 

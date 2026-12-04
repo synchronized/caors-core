@@ -263,6 +263,9 @@ auto inherited_id = caors::meta::find<player>().find_property(
 - 持有冻结代 `registry_ref r` 时，`r.resolve<T>()` 返回本代的类型视图，未登记的类型仍可使用固有能力。
   属性、方法、Metadata 和显式登记的 Codec 从该代读取。`r.resolve(id/guid/name)` 只查已登记记录，
   未命中返回空视图。`r.types()` 枚举这一代登记的类型，结果中的视图借用这一代。
+- 已有运行期类型视图时，用 `r.resolve(source_type)` 换到目标代。已有对象借用时，用
+  `meta::make_any_ref(r, source_ref)` 取得同一地址、同一读写权限的新借用。两个入口都只使用目标代的登记信息；
+  目标代未登记时回退到原生描述。使用新借用期间须保持对象、目标注册代及其依赖的原生代码有效。
 - `meta::find<T>()` / `meta::find(name/guid)`：查询已注册类型。需要稳定名称、GUID、父类型、
   factory、反射属性、方法、metadata 或动态 capability 时使用这个入口；未注册 C++ 类型返回空视图。
 

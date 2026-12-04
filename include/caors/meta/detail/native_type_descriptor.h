@@ -9,6 +9,8 @@
 #include <span>
 
 namespace caors::meta::detail {
+class type_record;
+
 /** @brief 原生类型的静态描述，各注册代共享。仅可借用的类型具有布局但没有拥有存储表。 */
 struct native_type_descriptor {
   type_id id;
@@ -17,5 +19,7 @@ struct native_type_descriptor {
   const core::storage_ops* storage;
   native_type_ops native;
   std::span<const cap::detail::capability_entry> intrinsic;
+  // 换代时只借用静态原生记录，避免把源注册代的数据带入目标代。
+  const type_record* (*native_record)() noexcept;
 };
 } // namespace caors::meta::detail
