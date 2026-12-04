@@ -33,7 +33,7 @@ template <cap::access A> class optional_view final : public view_base<optional, 
   friend class facade_base<optional>;
   template <cap::access> friend class optional_view;
   using base = view_base<optional, A>;
-  optional_view(any_ref host, const binding<optional>* binding) noexcept
+  optional_view(basic_any_ref<A> host, const binding<optional>* binding) noexcept
       : base(std::move(host), binding) {}
 
 public:
@@ -54,7 +54,7 @@ public:
     if (!this->valid() || !candidate || !this->binding_->ops.emplace ||
         !this->binding_->data.value_type(this->get_type()).same_context_type(candidate.get_type()))
       return false;
-    auto* destination = this->host_.mutable_data();
+    auto* destination = this->host_.data();
     auto* candidate_data = candidate.data();
     if (!destination || !candidate_data)
       return false;
@@ -71,7 +71,7 @@ public:
   bool reset() const
     requires(A == cap::access::read_write)
   {
-    auto* host = this->host_.mutable_data();
+    auto* host = this->host_.data();
     return host && this->binding_ && this->binding_->ops.reset && this->binding_->ops.reset(host);
   }
   [[nodiscard]] optional_view<cap::access::read_only> as_const() const {

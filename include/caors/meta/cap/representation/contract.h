@@ -9,7 +9,7 @@
 namespace caors::meta::cap {
 /** @brief 单步原生值转换，调用成功时返回拥有结果的 Any。两个方向可分别实现。 */
 struct representation_ops {
-  using convert = result<any> (*)(const any_ref&, meta::type, memory_resource*);
+  using convert = result<any> (*)(const const_any_ref&, meta::type, memory_resource*);
   convert to = nullptr;
   convert from = nullptr;
 };

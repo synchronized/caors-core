@@ -25,7 +25,7 @@ template <typename Return, typename Call>
     auto type = resolve_native_type<T>(context);
     if constexpr (std::is_lvalue_reference_v<Return>) {
       auto& returned = call();
-      return invoke_result::reference(any_ref::from(type, std::addressof(returned)));
+      return invoke_result::reference(meta::make_any_ref(type, returned));
     } else if constexpr (std::is_trivially_copyable_v<T> && std::is_copy_constructible_v<T>) {
       auto returned = call();
       return invoke_result::value(any::copy_from_raw(type, &returned));

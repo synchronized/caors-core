@@ -459,9 +459,9 @@ ref.try_set(9);
 
 ### any_ref
 
-`any_ref` 是运行期 C++ 类型引用，保存类型 id、对象地址、可写性和 `meta::type`。
+`any_ref` 借用可写对象，`const_any_ref` 借用只读对象。两种句柄都保存对象地址和 `meta::type`。
 它不拥有对象，不复制对象，也不析构对象，适合零拷贝访问属性和不可拷贝属性。
-无显式类型名的 `any_ref::from<T>()` 不要求 `T` 已注册到 meta；显式类型名重载仍要求类型已注册且名称匹配。
+`meta::make_any_ref(object)` 可借用未登记的原生类型，显式传入类型时会校验类型 ID、大小和对齐。
 
 `any_ref` 当前提供：
 
@@ -470,7 +470,7 @@ ref.try_set(9);
 - `get_type()`：查询运行期类型身份；需要 id 或名称时读取 `id()` / `name()`。
 - `matches_type<T>()`：判断是否匹配指定 C++ 类型。
 - `try_get<T>()`：获取只读指针。
-- `try_get_mutable<T>()`：获取可写指针；只读引用会返回 `nullptr`。
+- `try_get_mutable<T>()`：从可写引用获取指针，类型不匹配时返回 `nullptr`。
 - `try_set<T>()` / `try_set(any)` / `try_set(any_ref)`：从同类型值或引用写入当前引用指向的对象。
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
@@ -537,7 +537,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `try_get<T>()` / `try_set<T>()`：按静态类型读写属性。
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
 - 文本解析和自定义转换通过 `try_set_any` 的 `property_write_options` 启用。
-- `get_ref(host)`：按运行期 `any_ref` 引用属性，权限由实例可写性决定。
+- `get_ref(host)`：请求与宿主权限相同的属性借用。属性只读时通过 `get_ref(host.as_const())` 读取。
 - 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
   应由 `objects`、`resources` 或序列化上下文中的 resolver 处理。
@@ -591,10 +591,10 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 - `cap::associative_view` 的 `find(key)` 拥有键副本，每次使用时按容器的原生等价关系重新定位映射值。可写视图支持 `insert(key, std::move(candidate))` 和 `erase(key)`。
 - `cap::set_view` 的可写视图通过 `insert(key)` 复制键，通过 `erase(key)` 删除。两个视图遇到重复插入或键不存在的删除均返回 false。
-- 标准有序和无序容器均支持 `begin()/end()` 和范围 for。映射视图解引用为一对只读 `any_ref`，Set 解引用为一个只读 `any_ref`。迭代器副本独立前进，宿主须保持存活，结构修改后重新获取。无序容器的遍历顺序由宿主决定。
+- 标准有序和无序容器均支持 `begin()/end()` 和范围 for。映射视图解引用为一对 `const_any_ref`，Set 解引用为一个 `const_any_ref`。迭代器副本独立前进，宿主须保持存活，结构修改后重新获取。无序容器的遍历顺序由宿主决定。
 - 自定义适配器提供 `begin/end` 和只读前向迭代器时，映射视图通过 `key(it)/mapped(it)` 返回元素地址，Set 通过 `value(it)` 返回元素地址。只有同步访问的绑定可用 `visit`，其 `iterable()` 返回 false，`begin() == end()`。
 
-二元组和 tuple 的类型信息由 `cap::tuple_facade::element_type(i)` 提供。绑定视图的 `at(i)` 按位置借用元素，可写元素通过返回引用的 `try_set(...)` 写入。
+二元组和 tuple 的类型信息由 `cap::tuple_facade::element_type(i)` 提供。绑定视图的 `at(i)` 按位置借用元素，可写元素通过返回引用的 `try_set(...)` 写入。可写视图通过 `as_const().at(i)` 读取只读元素。
 
 通过 `type.capability<cap::variant>()` 获取 facade，用 `alternative_count()` 和
 `alternative_type(i)` 查询候选。绑定实例后，`index()` 返回当前下标，`value()` 返回该分支的位置。
@@ -617,10 +617,10 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 namespace cap = caors::meta::cap;
 caors::base::unordered_map<int, int> values;
-auto host = caors::any_ref::from(values);
+auto host = caors::meta::make_any_ref(values);
 if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
   int key = 1;
-  if (map->insert(caors::any_ref::from(key), caors::any::from(2))) {
+  if (map->insert(caors::meta::make_any_ref(key), caors::any::from(2))) {
     for (auto [k, v] : *map) {
       // k 和 v 都只读。通过 map->find(k) 可以取得映射值的可写位置。
     }

@@ -28,7 +28,7 @@ TEST_CASE("只读位置可拥有仅提供读取操作的自定义模型", "[meta
   auto registry = meta::registry_builder{}.build().value();
   const auto type = registry.resolve<int>();
   int number = 17;
-  auto view = meta::const_value_ref::locate(type, readonly{meta::any_ref::from(type, &number)});
+  auto view = meta::const_value_ref::locate(type, readonly{meta::make_any_ref(type, number)});
   REQUIRE(view.try_borrow_const());
   CHECK_FALSE(view.try_borrow_const().writable());
   auto result = view.read();
@@ -39,7 +39,7 @@ TEST_CASE("只读位置可拥有仅提供读取操作的自定义模型", "[meta
 TEST_CASE("序列位置跨扩容和元素重排按下标重新定位", "[meta]") {
   auto registry = meta::registry_builder{}.build().value();
   std::vector<int> items{7, 8};
-  auto host = meta::any_ref::from(registry.resolve<std::vector<int>>(), &items);
+  auto host = meta::make_any_ref(registry.resolve<std::vector<int>>(), items);
   auto slot = meta::value_ref::sequence_element(host, 1);
   REQUIRE(slot.valid());
   REQUIRE(slot.get_type().same_context_type(registry.resolve<int>()));
@@ -65,7 +65,7 @@ TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地
   using namespace meta;
   auto registry = registry_builder{}.build().value();
   std::vector<bool> bits{true, false};
-  auto host = any_ref::from(registry.resolve<decltype(bits)>(), &bits);
+  auto host = meta::make_any_ref(registry.resolve<decltype(bits)>(), bits);
   auto view = host.capability<cap::sequence, cap::access::read_write>().value();
   auto slot = view.at(1);
   REQUIRE(slot.available());
@@ -87,7 +87,7 @@ TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地
   }));
   CHECK_FALSE(bits[1]);
   bool bit = true;
-  REQUIRE(set_path(registry, host, path, any_ref::from(registry.resolve<bool>(), &bit)));
+  REQUIRE(set_path(registry, host, path, meta::make_any_ref(registry.resolve<bool>(), bit)));
   auto ro = view.as_const().at(1);
   CHECK_FALSE(ro.writable());
   CHECK_FALSE(ro.try_borrow_const());
@@ -116,7 +116,7 @@ TEST_CASE("本代只读代理绑定保留读取能力并拒绝写回", "[meta][c
                     .commit());
   auto registry = builder.build().value();
   bits values{false};
-  auto host = meta::any_ref::from(registry.resolve<bits>(), &values);
+  auto host = meta::make_any_ref(registry.resolve<bits>(), values);
   auto slot = meta::value_ref::sequence_element(host, 0);
   REQUIRE(slot.readable());
   CHECK_FALSE(slot.writable());
@@ -133,7 +133,7 @@ TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta
   auto registry = meta::registry_builder{}.build().value();
   const int value = 9;
   std::span<const int> view{&value, 1};
-  auto host = meta::any_ref::from(registry.resolve<decltype(view)>(), &view);
+  auto host = meta::make_any_ref(registry.resolve<decltype(view)>(), view);
   auto slot = meta::value_ref::sequence_element(host, 0);
   REQUIRE(slot.available());
   REQUIRE(slot.const_borrowable());
@@ -149,7 +149,7 @@ TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta
 TEST_CASE("可空值位置在元素重建后重新定位，写入不创建元素", "[meta][capability]") {
   namespace cap = caors::meta::cap;
   std::optional<int> host;
-  auto ref = caors::meta::any_ref::from(host);
+  auto ref = caors::meta::make_any_ref(host);
   auto view = ref.capability<cap::optional, cap::access::read_write>();
   REQUIRE(view);
   auto location = view->value();

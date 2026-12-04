@@ -28,7 +28,8 @@ namespace {
 template <cap::access A> using location = basic_value_ref<A == cap::access::read_write>;
 
 template <cap::access A>
-location<A> next_location(const registry_ref& registry, any_ref host, const value_step& step) {
+location<A> next_location(const registry_ref& registry, basic_any_ref<A> host,
+                          const value_step& step) {
   using ref = location<A>;
   return std::visit(
       [&](const auto& part) -> ref {
@@ -46,13 +47,13 @@ location<A> next_location(const registry_ref& registry, any_ref host, const valu
         } else if constexpr (std::same_as<step_type, identity_step>) {
           return ref::identified_element(host, part.identity);
         } else if constexpr (std::same_as<step_type, key_step>) {
-          auto map = host.capability<cap::associative, A>();
+          auto map = host.template capability<cap::associative, A>();
           return map ? map->find(part) : ref{};
         } else if constexpr (std::same_as<step_type, optional_step>) {
-          auto optional = host.capability<cap::optional, A>();
+          auto optional = host.template capability<cap::optional, A>();
           return optional ? optional->value() : ref{};
         } else if constexpr (std::same_as<step_type, variant_step>) {
-          auto variant = host.capability<cap::variant, A>();
+          auto variant = host.template capability<cap::variant, A>();
           return variant ? variant->alternative(part.index) : ref{};
         } else {
           return ref::owned_element(host, part.actual_type);
@@ -77,18 +78,15 @@ template <cap::access A> struct frames {
 };
 
 template <cap::access A>
-result<location<A>> descend(const registry_ref& registry, any_ref root,
+result<location<A>> descend(const registry_ref& registry,
+                            std::type_identity_t<basic_any_ref<A>> root,
                             std::span<const value_step> path, frames<A>* keep_alive,
                             memory_resource* resource, const any* source = nullptr) {
   if (!root || !registry.owns(root.get_type()))
     return unexpected{error{registration_errc::invalid_type}};
-  if constexpr (A == cap::access::read_write) {
-    if (!root.writable())
-      return unexpected{error{registration_errc::invalid_field}};
-  }
   auto current = location<A>::direct(root);
   for (const auto& step : path) {
-    any_ref host;
+    basic_any_ref<A> host;
     bool borrow;
     if constexpr (A == cap::access::read_write) {
       if (source && detail::value_path_access::aliases(current, *source))
@@ -101,7 +99,7 @@ result<location<A>> descend(const registry_ref& registry, any_ref root,
     } else {
       borrow = current.const_borrowable();
       if (borrow)
-        host = detail::any_ref_access::read_only(current.try_borrow_const());
+        host = current.try_borrow_const();
     }
     if (!borrow) {
       if (!keep_alive)
@@ -113,7 +111,7 @@ result<location<A>> descend(const registry_ref& registry, any_ref root,
       if constexpr (A == cap::access::read_write)
         host = frame.candidate.borrow();
       else
-        host = detail::any_ref_access::read_only(frame.candidate.borrow_const());
+        host = frame.candidate.borrow_const();
     }
     if (!host)
       return unexpected{error{registration_errc::invalid_field}};
@@ -127,7 +125,8 @@ result<location<A>> descend(const registry_ref& registry, any_ref root,
 } // namespace
 
 template <cap::access A>
-result<location<A>> resolve_path(const registry_ref& registry, any_ref root,
+result<location<A>> resolve_path(const registry_ref& registry,
+                                 std::type_identity_t<basic_any_ref<A>> root,
                                  std::span<const value_step> path) {
   return descend<A>(registry, root, path, nullptr, nullptr);
 }
@@ -135,14 +134,14 @@ result<location<A>> resolve_path(const registry_ref& registry, any_ref root,
 template CAORS_API result<value_ref>
 resolve_path<cap::access::read_write>(const registry_ref&, any_ref, std::span<const value_step>);
 template CAORS_API result<const_value_ref>
-resolve_path<cap::access::read_only>(const registry_ref&, any_ref, std::span<const value_step>);
+resolve_path<cap::access::read_only>(const registry_ref&, const_any_ref,
+                                     std::span<const value_step>);
 
 result<any> read_path(const registry_ref& registry, const_any_ref root,
                       std::span<const value_step> path, memory_resource* resource) {
   constexpr auto access = cap::access::read_only;
   frames<access> stack{resource};
-  auto leaf =
-      descend<access>(registry, detail::any_ref_access::read_only(root), path, &stack, resource);
+  auto leaf = descend<access>(registry, root, path, &stack, resource);
   if (!leaf)
     return unexpected{leaf.error()};
   return leaf->read(resource);

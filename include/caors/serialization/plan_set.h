@@ -85,7 +85,7 @@ public:
 private:
   friend class plan_set_ref;
   friend struct detail::format_plan;
-  error prepare_capture(const meta::any_ref& root, execution_options& limits) const;
+  error prepare_capture(const meta::const_any_ref& root, execution_options& limits) const;
   plan(const detail::plan_set_data* data, std::size_t index, plan_operation operations)
       : data_(data), index_(index), operations_(operations) {}
   bool permits(plan_operation operation) const noexcept {

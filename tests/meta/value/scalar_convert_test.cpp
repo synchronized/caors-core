@@ -58,7 +58,7 @@ TEST_CASE("标量转换经过正式 setter，预检和只写位置均不读旧�
   meter object;
   auto owner = registry.resolve<meter>();
   auto location = [&](const char* name) {
-    return owner.find_property(name).bind(meta::any_ref::from(owner, &object));
+    return owner.find_property(name).bind(meta::make_any_ref(owner, object));
   };
   auto target = location("write");
   CHECK(target.writable());
@@ -66,7 +66,7 @@ TEST_CASE("标量转换经过正式 setter，预检和只写位置均不读旧�
   CHECK_FALSE(target.const_borrowable());
   CHECK_FALSE(target.read());
   auto convert = [&](const meta::value_ref& slot, double n) {
-    return meta::scalar_convert(slot, meta::any_ref::from(registry.resolve<double>(), &n));
+    return meta::scalar_convert(slot, meta::make_any_ref(registry.resolve<double>(), n));
   };
   REQUIRE(convert(target, 127.0));
   CHECK_FALSE(convert(target, 128.0));
@@ -84,9 +84,8 @@ TEST_CASE("标量转换经过正式 setter，预检和只写位置均不读旧�
 TEST_CASE("标量转换检查浮点有效位、整数上界和规范类型", "[meta][scalar]") {
   auto registry = meta::registry_builder{}.build().value();
   auto convert = [&]<typename To, typename From>(To& destination, From input) {
-    auto target =
-        meta::value_ref::direct(meta::any_ref::from(registry.resolve<To>(), &destination));
-    return meta::scalar_convert(target, meta::any_ref::from(registry.resolve<From>(), &input));
+    auto target = meta::value_ref::direct(meta::make_any_ref(registry.resolve<To>(), destination));
+    return meta::scalar_convert(target, meta::make_any_ref(registry.resolve<From>(), input));
   };
   float f = 0;
   REQUIRE(convert(f, (1U << 24) + 2));
@@ -116,9 +115,9 @@ TEST_CASE("本代标量构造操作支持无默认构造的目标", "[meta][scal
                     .commit());
   auto registry = builder.build().value();
   quantity stored{5};
-  auto target = meta::value_ref::direct(meta::any_ref::from(registry.resolve<quantity>(), &stored));
+  auto target = meta::value_ref::direct(meta::make_any_ref(registry.resolve<quantity>(), stored));
   double input = 8;
-  auto source = meta::any_ref::from(registry.resolve<double>(), &input);
+  auto source = meta::make_any_ref(registry.resolve<double>(), input);
   REQUIRE(meta::scalar_convert(target, source));
   CHECK(stored.number == 8);
   input = -1;

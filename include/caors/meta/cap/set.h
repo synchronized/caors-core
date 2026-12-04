@@ -44,29 +44,30 @@ template <cap::access A> class set_view final : public detail::keyed_view_base<s
   friend class facade_base<set>;
   template <cap::access> friend class set_view;
   using base = detail::keyed_view_base<set, A>;
-  set_view(any_ref host, const binding<set>* binding) noexcept : base(std::move(host), binding) {}
-  bool accepts(any_ref key) const {
+  set_view(basic_any_ref<A> host, const binding<set>* binding) noexcept
+      : base(std::move(host), binding) {}
+  bool accepts(const_any_ref key) const {
     return this->valid() && key.valid() &&
            this->binding_->data.key_type(this->get_type()).same_context_type(key.get_type());
   }
 
 public:
   set_view() = default;
-  [[nodiscard]] bool contains(any_ref key) const {
+  [[nodiscard]] bool contains(const_any_ref key) const {
     return accepts(key) && this->binding_->ops.contains(this->data(), key.data());
   }
   /** @brief 复制键，已存在等价键时返回 false。 */
-  bool insert(any_ref key) const
+  bool insert(const_any_ref key) const
     requires(A == cap::access::read_write)
   {
     return accepts(key) && this->binding_->ops.insert &&
-           this->binding_->ops.insert(this->host_.mutable_data(), key.data());
+           this->binding_->ops.insert(this->host_.data(), key.data());
   }
-  bool erase(any_ref key) const
+  bool erase(const_any_ref key) const
     requires(A == cap::access::read_write)
   {
     return accepts(key) && this->binding_->ops.erase &&
-           this->binding_->ops.erase(this->host_.mutable_data(), key.data());
+           this->binding_->ops.erase(this->host_.data(), key.data());
   }
   /** @brief 同步传递只读借用，回调返回 false 停止。回调期间宿主须保持存活并禁止结构修改。 */
   template <typename F> bool visit(F&& visitor) const {
@@ -75,8 +76,7 @@ public:
     const auto key_type = this->binding_->data.key_type(this->get_type());
 
     auto call = [&](const void* key, const void*) {
-      return static_cast<bool>(
-          visitor(meta::detail::any_ref_access::from_erased(key_type, key, false)));
+      return static_cast<bool>(visitor(meta::detail::any_ref_access::from_erased(key_type, key)));
     };
     return this->binding_->ops.visit(this->data(), &call,
                                      [](void* ctx, const void* key, const void* mapped) {

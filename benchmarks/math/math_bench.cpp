@@ -370,7 +370,7 @@ void benchmark_math(std::size_t iterations) {
     caors::math::vec3 value{};
     for (std::size_t index = 0; index < iterations; ++index) {
       value.x = static_cast<float>(index % 31U);
-      caors::any_ref ref = caors::any_ref::from(value);
+      caors::any_ref ref = caors::meta::make_any_ref(value);
       consume_vec3(*ref.try_get<caors::math::vec3>());
     }
   }

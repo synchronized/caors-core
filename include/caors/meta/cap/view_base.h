@@ -22,12 +22,9 @@ public:
 
 protected:
   view_base() = default;
-  view_base(any_ref host, const binding<C>* binding) noexcept
-      : host_(A == cap::access::read_only
-                  ? meta::detail::any_ref_access::from_erased(host.get_type(), host.data(), false)
-                  : host),
-        binding_(binding) {}
-  any_ref host_{};
+  view_base(basic_any_ref<A> host, const binding<C>* binding) noexcept
+      : host_(host), binding_(binding) {}
+  basic_any_ref<A> host_{};
   const binding<C>* binding_{};
 };
 } // namespace caors::meta::cap

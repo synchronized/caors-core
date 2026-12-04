@@ -53,7 +53,7 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   CHECK(facade.base_type().same_context_type(registry.resolve<base_part>()));
   REQUIRE(facade.candidates().size() == 1);
   owner source;
-  auto host = meta::any_ref::from(type, &source);
+  auto host = meta::make_any_ref(type, source);
   auto view = host.capability<contract, meta::cap::access::read_write>();
   REQUIRE(view);
   CHECK_FALSE(view->object());
@@ -62,7 +62,9 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   REQUIRE(native);
   CHECK(static_cast<void*>(native) != static_cast<void*>(source.get()));
   CHECK(static_cast<base_part*>(native) == source.get());
-  CHECK_FALSE(view->as_const().object().mutable_data());
+  const auto readonly = view->as_const().object();
+  static_assert(std::same_as<decltype(readonly.data()), const void*>);
+  CHECK(readonly.data() == native);
   auto foreign = meta::registry_builder{}.build().value();
   CHECK_FALSE(view->emplace(foreign.resolve<player>()));
   CHECK_FALSE(view->emplace(registry.resolve<other>()));
@@ -72,7 +74,7 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   REQUIRE(frozen);
   auto plan = frozen->find(type).value();
   owner target = core::make_owned_as<base_part, player>();
-  auto dest = meta::any_ref::from(type, &target);
+  auto dest = meta::make_any_ref(type, target);
   auto* original = target.get();
   const auto previous_live = player::live;
   native->stored = -1;
@@ -101,5 +103,5 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   REQUIRE(plan.restore_into(dest, core::value{}));
   CHECK_FALSE(target);
   auto unauthorized = core::make_owned_as<base_part, other>();
-  CHECK_FALSE(plan.capture(meta::any_ref::from(type, &unauthorized)));
+  CHECK_FALSE(plan.capture(meta::make_any_ref(type, unauthorized)));
 }

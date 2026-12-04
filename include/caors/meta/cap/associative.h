@@ -48,20 +48,20 @@ class associative_view final : public detail::keyed_view_base<associative, A> {
   friend class facade_base<associative>;
   template <cap::access> friend class associative_view;
   using base = detail::keyed_view_base<associative, A>;
-  associative_view(any_ref host, const binding<associative>* binding) noexcept
+  associative_view(basic_any_ref<A> host, const binding<associative>* binding) noexcept
       : base(std::move(host), binding) {}
-  bool accepts(any_ref key) const {
+  bool accepts(const_any_ref key) const {
     return this->valid() && key.valid() &&
            this->binding_->data.key_type(this->get_type()).same_context_type(key.get_type());
   }
 
 public:
   associative_view() = default;
-  [[nodiscard]] bool contains(any_ref key) const {
+  [[nodiscard]] bool contains(const_any_ref key) const {
     return accepts(key) && this->binding_->ops.contains(this->data(), key.data());
   }
   /** @brief 拥有键的副本，每次使用按宿主的原生等价关系重新定位映射值。 */
-  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(any_ref key) const {
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(const_any_ref key) const {
     using ref = basic_value_ref<A == cap::access::read_write>;
     if (!accepts(key))
       return {};
@@ -74,7 +74,7 @@ public:
     return accepts(key.ref()) ? ref::bound_mapped(this->host_, this->binding_, key) : ref{};
   }
   /** @brief 成功后消费候选。重复键、类型或注册代不匹配时保留候选。 */
-  bool insert(any_ref key, any&& value) const
+  bool insert(const_any_ref key, any&& value) const
     requires(A == cap::access::read_write)
   {
     if (!accepts(key) || !value.valid() || !this->binding_->ops.insert ||
@@ -84,16 +84,16 @@ public:
     const auto candidate = reinterpret_cast<std::uintptr_t>(value.data());
     if ((host >= candidate && host - candidate < value.size()) || contains(key))
       return false;
-    if (!this->binding_->ops.insert(this->host_.mutable_data(), key.data(), value.data()))
+    if (!this->binding_->ops.insert(this->host_.data(), key.data(), value.data()))
       return false;
     value.reset();
     return true;
   }
-  bool erase(any_ref key) const
+  bool erase(const_any_ref key) const
     requires(A == cap::access::read_write)
   {
     return accepts(key) && this->binding_->ops.erase &&
-           this->binding_->ops.erase(this->host_.mutable_data(), key.data());
+           this->binding_->ops.erase(this->host_.data(), key.data());
   }
   /** @brief 同步传递只读借用，回调返回 false 停止。回调期间宿主须保持存活并禁止结构修改。 */
   template <typename F> bool visit(F&& visitor) const {
@@ -103,8 +103,8 @@ public:
     const auto mapped_type = this->binding_->data.mapped_type(this->get_type());
     auto call = [&](const void* key, const void* mapped) {
       return static_cast<bool>(
-          visitor(meta::detail::any_ref_access::from_erased(key_type, key, false),
-                  meta::detail::any_ref_access::from_erased(mapped_type, mapped, false)));
+          visitor(meta::detail::any_ref_access::from_erased(key_type, key),
+                  meta::detail::any_ref_access::from_erased(mapped_type, mapped)));
     };
     return this->binding_->ops.visit(this->data(), &call,
                                      [](void* ctx, const void* key, const void* mapped) {

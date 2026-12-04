@@ -60,7 +60,7 @@ result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding
 
 } // namespace
 
-result<void> scalar_convert(const value_ref& target, const any_ref& source,
+result<void> scalar_convert(const value_ref& target, const const_any_ref& source,
                             memory_resource* resource) {
   if (!source || !target.writable())
     return unexpected{error{registration_errc::invalid_field}};

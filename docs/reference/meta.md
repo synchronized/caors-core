@@ -720,7 +720,7 @@ if (view) {
 std::vector<int> values{1, 2, 3};
 
 auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta::cap::sequence>();
-auto view = sequence.bind(caors::meta::any_ref::from(values));
+auto view = sequence.bind(caors::meta::make_any_ref(values));
 ```
 
 自定义协议用 Contract 声明 `ops_type` 和 `facade_type`。纯类型级协议可直接在 `meta::cap::facade_base<C>` 的派生类上提供查询。需要访问对象时，再声明 `template <meta::cap::access A> using view_type`，并让视图继承 `meta::cap::view_base<C, A>`。将函数表和可选配置作为一份 `meta::cap::binding<C>` 登记。`type.capability<C>()` 取得类型句柄，`ref.capability<C>()` 绑定只读视图，写入须显式请求 `cap::access::read_write`。[创建器与矩阵示例](../../tests/meta/capability/capability_test.cpp)
@@ -757,7 +757,7 @@ auto created = capability.create();
 auto made = capability.make();
 
 matrix value{};
-auto host = caors::meta::any_ref::from(type, &value);
+auto host = caors::meta::make_any_ref(type, value);
 auto view = host.capability<matrix_capability, caors::meta::cap::access::read_write>();
 if (view) view->set(1, 1, 42);
 ```

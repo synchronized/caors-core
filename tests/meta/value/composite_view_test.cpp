@@ -16,7 +16,7 @@ TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
 
   std::pair<int, int> value{3, 5};
 
-  caors::any_ref reference = caors::any_ref::from(value);
+  caors::any_ref reference = caors::meta::make_any_ref(value);
   REQUIRE(reference.valid());
 
   auto pair =
@@ -53,7 +53,7 @@ TEST_CASE("meta any_ref - creates sequence views from static span type data", "[
   std::array<int, 3> storage{3, 5, 8};
   std::span<int> value{storage};
 
-  caors::any_ref reference = caors::any_ref::from(value);
+  caors::any_ref reference = caors::meta::make_any_ref(value);
   REQUIRE(reference.valid());
 
   auto sequence =
@@ -86,7 +86,7 @@ TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") 
 
   std::tuple<int, int, caors::string> value{3, 5, caors::string{"five"}};
 
-  caors::any_ref reference = caors::any_ref::from(value);
+  caors::any_ref reference = caors::meta::make_any_ref(value);
   REQUIRE(reference.valid());
 
   auto tuple =
@@ -127,7 +127,7 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
 
   std::variant<int, caors::string> value{3};
 
-  caors::any_ref reference = caors::any_ref::from(value);
+  caors::any_ref reference = caors::meta::make_any_ref(value);
   REQUIRE(reference.valid());
 
   namespace cap = caors::meta::cap;
@@ -170,7 +170,7 @@ TEST_CASE("meta any_ref - keeps readonly span views immutable", "[meta]") {
   std::array<int, 3> storage{3, 5, 8};
   std::span<int> value{storage};
 
-  auto reference = caors::any_ref::from_const(value);
+  auto reference = caors::meta::make_any_ref(std::as_const(value));
   REQUIRE(reference.valid());
   CHECK_FALSE(reference.writable());
 
@@ -196,11 +196,12 @@ TEST_CASE("显式位置视图保留局部注册表和只读元素", "[meta]") {
   REQUIRE_FALSE(
       caors::registration::type_<local_element>(registry, "local.position_element").commit());
   std::pair<const local_element, int> pair{{7}, 3};
-  auto pair_ref = caors::meta::any_ref::from(caors::meta::resolve<decltype(pair)>(registry), &pair);
+  auto pair_ref = caors::meta::make_any_ref(caors::meta::resolve<decltype(pair)>(registry), pair);
   auto pair_view =
       pair_ref.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();
   REQUIRE(pair_view);
-  auto first = pair_view.at(0);
+  CHECK_FALSE(pair_view.at(0));
+  auto first = pair_view.as_const().at(0);
   CHECK(first.data() == &pair.first);
   CHECK_FALSE(first.writable());
   CHECK(first.get_type().name() == "local.position_element");
@@ -208,11 +209,12 @@ TEST_CASE("显式位置视图保留局部注册表和只读元素", "[meta]") {
 
   std::tuple<const local_element, int> tuple{local_element{2}, 5};
   auto tuple_ref =
-      caors::meta::any_ref::from(caors::meta::resolve<decltype(tuple)>(registry), &tuple);
+      caors::meta::make_any_ref(caors::meta::resolve<decltype(tuple)>(registry), tuple);
   auto tuple_view =
       tuple_ref.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();
   REQUIRE(tuple_view);
-  auto element = tuple_view.at(0);
+  CHECK_FALSE(tuple_view.at(0));
+  auto element = tuple_view.as_const().at(0);
   CHECK(element.data() == &std::get<0>(tuple));
   CHECK_FALSE(element.writable());
   CHECK(element.get_type().name() == "local.position_element");

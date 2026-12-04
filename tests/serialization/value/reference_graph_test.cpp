@@ -168,7 +168,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   constexpr auto b = guid::literal("3cb9de47-4650-46e6-81dc-f1f96a57608c");
   constexpr auto unknown = guid::literal("487f1419-bbe1-4fe5-982a-54984c74bac6");
   const graph nodes{{a, {{b}, {b}, {}}}, {b, {{a}, {unknown}}}};
-  auto captured = root.capture(meta::any_ref::from(registry.resolve<graph>(), &nodes));
+  auto captured = root.capture(meta::make_any_ref(registry.resolve<graph>(), nodes));
   REQUIRE(captured);
   auto json = json::encode(*captured);
   REQUIRE(json);

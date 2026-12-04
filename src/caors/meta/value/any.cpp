@@ -9,12 +9,11 @@
 namespace caors::meta {
 
 any_ref make_any_ref(const registry_ref& target, any_ref source) {
-  return detail::any_ref_access::from_erased(target.resolve(source.get_type()), source.data(),
-                                             source.writable());
+  return detail::any_ref_access::from_erased(target.resolve(source.get_type()), source.data());
 }
 
 const_any_ref make_any_ref(const registry_ref& target, const_any_ref source) {
-  return make_any_ref(target, detail::any_ref_access::read_only(source)).as_const();
+  return detail::any_ref_access::from_erased(target.resolve(source.get_type()), source.data());
 }
 
 any::~any() = default;
@@ -45,9 +44,9 @@ void* any::data() & noexcept {
   return valid() && factory_object_ ? factory_object_ : storage_.data();
 }
 
-any_ref any::borrow() & { return detail::any_ref_access::from_erased(get_type(), data(), true); }
+any_ref any::borrow() & { return detail::any_ref_access::from_erased(get_type(), data()); }
 const_any_ref any::borrow() const& {
-  return detail::any_ref_access::from_erased(get_type(), data(), false);
+  return detail::any_ref_access::from_erased(get_type(), data());
 }
 
 const_any_ref any::borrow_const() const& { return borrow(); }
@@ -106,73 +105,6 @@ any any::copy_from_raw(meta::type type, const void* source, memory_resource* res
 
 any any::clone(memory_resource* resource) const {
   return copy_from_raw(get_type(), data(), resource);
-}
-
-bool any_ref::valid() const noexcept { return type_.valid() && data_ != nullptr; }
-
-meta::type any_ref::get_type() const noexcept { return valid() ? type_ : meta::type{}; }
-
-const void* any_ref::data() const noexcept { return valid() ? data_ : nullptr; }
-
-void* any_ref::mutable_data() const noexcept {
-  return valid() && writable_ ? const_cast<void*>(data_) : nullptr;
-}
-
-std::size_t any_ref::size() const noexcept { return type_.size(); }
-
-std::size_t any_ref::alignment() const noexcept { return type_.alignment(); }
-
-bool any_ref::writable() const noexcept { return valid() && writable_; }
-
-bool any_ref::assignable() const noexcept {
-  const auto* ops = type_.native_ops();
-  return writable() && ops != nullptr && ops->copy_assign != nullptr;
-}
-
-bool any_ref::matches_type(const any& other) const noexcept {
-  return valid() && other.valid() && get_type().id() == other.get_type().id() &&
-         size() == other.size() && alignment() == other.alignment();
-}
-
-bool any_ref::matches_type(const any_ref& other) const noexcept {
-  return valid() && other.valid() && get_type().id() == other.get_type().id() &&
-         size() == other.size() && alignment() == other.alignment();
-}
-
-bool any_ref::try_set(const any& source) const {
-  const auto* ops = type_.native_ops();
-  if (!matches_type(source) || !writable_ || ops == nullptr || ops->copy_assign == nullptr) {
-    return false;
-  }
-
-  return ops->copy_assign(const_cast<void*>(data_), source.data());
-}
-
-bool any_ref::try_set(const any_ref& source) const {
-  const auto* ops = type_.native_ops();
-  if (!matches_type(source) || !writable_ || ops == nullptr || ops->copy_assign == nullptr) {
-    return false;
-  }
-
-  return ops->copy_assign(const_cast<void*>(data_), source.data_);
-}
-
-bool any_ref::try_set(const const_any_ref& source) const {
-  return try_set(detail::any_ref_access::read_only(source));
-}
-
-any any_ref::to_any() const { return any::copy_from_raw(get_type(), data_); }
-
-any_ref any_ref::from_erased(meta::type type, const void* data, bool writable) noexcept {
-  if (data == nullptr || !type) {
-    return {};
-  }
-
-  any_ref result;
-  result.type_ = type;
-  result.data_ = data;
-  result.writable_ = writable;
-  return result;
 }
 
 any any::default_construct(meta::type type, memory::memory_resource* result_resource) {

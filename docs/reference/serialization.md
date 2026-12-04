@@ -239,7 +239,7 @@ auto registration = builder.add_root(type, plan_operation::capture |
 auto plans = builder.build().value();
 auto root = plans.find(type).value();
 player source{12, 5};
-auto ref = caors::meta::any_ref::from(type, &source);
+auto ref = caors::meta::make_any_ref(type, source);
 auto saved = root.capture(ref).value();
 auto candidate = root.construct(saved).value();
 auto restored = root.restore_into(ref, saved);

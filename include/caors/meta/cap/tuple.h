@@ -37,18 +37,18 @@ public:
   [[nodiscard]] std::size_t size() const noexcept {
     return this->valid() ? this->binding_->ops.elements.size() : 0;
   }
-  /** @brief 借用下标处的元素，越界或无法借用时返回无效引用。 */
-  [[nodiscard]] any_ref at(std::size_t index) const noexcept {
+  /** @brief 借用下标处的元素，越界或元素不支持所请求的权限时返回空引用。通过 as_const().at(index)
+   * 可读取只读元素。 */
+  [[nodiscard]] basic_any_ref<A> at(std::size_t index) const noexcept {
     if (!this->valid() || index >= this->binding_->ops.elements.size())
       return {};
     const auto& slot = this->binding_->ops.elements[index];
     const auto type = slot.type(this->get_type());
     if constexpr (A == cap::access::read_write) {
-      if (slot.mutable_element)
-        if (auto* value = slot.mutable_element(this->host_.mutable_data()))
-          return meta::detail::any_ref_access::from_erased(type, value, true);
-    }
-    return meta::detail::any_ref_access::from_erased(type, slot.element(this->data()), false);
+      auto* value = slot.mutable_element ? slot.mutable_element(this->host_.data()) : nullptr;
+      return meta::detail::any_ref_access::from_erased(type, value);
+    } else
+      return meta::detail::any_ref_access::from_erased(type, slot.element(this->data()));
   }
   [[nodiscard]] tuple_view<cap::access::read_only> as_const() const noexcept {
     return {this->host_, this->binding_};

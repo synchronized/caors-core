@@ -46,21 +46,18 @@ position.try_set(9);
 
 ## any_ref
 
-`meta::make_any_ref(object)` 从原生左值创建借用。可写对象得到 `any_ref`，const 对象得到 `const_any_ref`；`make_any_ref(type, object)` 指定所属注册代。对象和注册代须活过借用。可写句柄用 `as_const()` 降低权限。精确访问使用 `try_cast<T>()`，只读句柄只返回 const 指针。
+`meta::make_any_ref(object)` 从原生左值创建借用。可写对象得到 `any_ref`，const 对象得到 `const_any_ref`；`make_any_ref(type, object)` 指定所属注册代。对象和注册代须活过借用。可写句柄用 `as_const()` 降低权限。精确访问使用 `try_cast<T>()`，只读句柄只返回 const 指针。即使句柄本身声明为 `const any_ref`，它的 `data()` 仍返回 `void*`；`const_any_ref::data()` 返回 `const void*`。
 
 拥有者为可写左值时，`borrow()` 返回 `any_ref`；const 左值的 `borrow()` 和任意左值的 `borrow_const()` 返回 `const_any_ref`。直接访问原生对象用 `owner.try_cast<T>()`，类型不匹配返回空指针。只读访问可写拥有者时用 `owner.try_cast<const T>()`。用 `owner.data()` 获取原生地址时，可写左值返回 `void*`，const 左值返回 `const void*`。先把临时拥有值保存为局部变量，再借用或取地址；拥有者移动、重置或销毁会使这些借用失效。
 
-属性绑定的 `bind(host)` 根据宿主权限返回 `value_ref` 或 `const_value_ref`，位置的 `try_borrow_const()` 总是返回 `const_any_ref`。成员方法及重载集的 `invoke(host, arguments)` 接受两种宿主，校验注册代并按声明的基类调整地址。旧 `any_ref::from(runtime_type, pointer)` 继续提供动态权限检查。
+属性绑定的 `bind(host)` 根据宿主权限返回 `value_ref` 或 `const_value_ref`，位置的 `try_borrow_const()` 总是返回 `const_any_ref`。若属性自身只读，可以从可写宿主的位置调用 `try_borrow_const()`；使用属性的直接接口时传 `host.as_const()`。成员方法及重载集的 `invoke(host, arguments)` 接受两种宿主，校验注册代并按声明的基类调整地址。
 
 常见来源：
 
-- `caors::any_ref::from(value)`：引用普通 C++ 对象。
-- `caors::any_ref::from(runtime_type, pointer)`：显式传入运行期类型，并校验其与指针静态类型的
-  ID、大小和对齐；可写性由指针的 const 性自动推导。
-- `meta::property::get_ref(object)`：引用反射属性。
-- `cap::tuple` 绑定视图的 `at(i)` 借用指定位置。
+- `meta::make_any_ref(value)` 借用原生左值。
+- `meta::make_any_ref(runtime_type, value)` 同时校验原生类型 ID、大小和对齐，类型不匹配时返回空句柄。
 
-`any_ref` 可以写回同类型值；只读引用、类型不匹配或底层类型不支持赋值时返回失败。
+`any_ref` 可以写回同类型值；类型不匹配或底层类型不支持赋值时返回失败。
 完全擦除的 `meta::type + void*` 构造入口仅供 any、property、view 和 serialization 内部使用。
 
 ## 运行期视图
@@ -97,7 +94,7 @@ auto optional = ref.capability<caors::meta::cap::optional>();
 std::vector<int> values{1, 2, 3};
 
 auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta::cap::sequence>();
-auto view = sequence.bind(caors::meta::any_ref::from(values));
+auto view = sequence.bind(caors::meta::make_any_ref(values));
 ```
 
 类型级 facade 保留所属类型上下文，实例由调用方管理。它把 `meta::type`

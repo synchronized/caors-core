@@ -65,7 +65,7 @@ result<void, plan_error> freeze_codec_references(const cap::codec_data& codec,
 
 template <typename T, auto Convert>
 result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
-                                            const meta::any_ref& input,
+                                            const meta::const_any_ref& input,
                                             const execution_options& options) {
   T value{};
   if (!ops || !(ops->*Convert) || !(ops->*Convert)(input.data(), value))
@@ -77,7 +77,8 @@ result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
   return core::value{value};
 }
 
-result<core::value, plan_error> read_guid(const meta::cap::scalar_ops*, const meta::any_ref& input,
+result<core::value, plan_error> read_guid(const meta::cap::scalar_ops*,
+                                          const meta::const_any_ref& input,
                                           const execution_options&) {
   return core::value{*static_cast<const base::guid*>(input.data())};
 }
@@ -508,9 +509,9 @@ result<void, plan_error> resolve_nullability(detail::plan_set_data& plans) {
 }
 
 template <typename Visit>
-result<void, plan_error> visit_elements(const detail::plan_set_data& plans,
-                                        const detail::plan_node& node, const meta::any_ref& source,
-                                        std::size_t count, Visit&& visit) {
+result<void, plan_error>
+visit_elements(const detail::plan_set_data& plans, const detail::plan_node& node,
+               const meta::const_any_ref& source, std::size_t count, Visit&& visit) {
   std::size_t visited_count = 0;
   const auto native = plans.nodes[node.element_node].native;
   std::optional<plan_error> issue;
@@ -522,7 +523,7 @@ result<void, plan_error> visit_elements(const detail::plan_set_data& plans,
       issue = detail::at_index(plan_error{errc::invalid_field}, i).reason;
       return false;
     }
-    auto child = meta::detail::any_ref_access::from_erased(native, data, false);
+    auto child = meta::detail::any_ref_access::from_erased(native, data);
     auto status = visit(i, child);
     if (!status) {
       issue = detail::at_index(std::move(status).error(), i).reason;
@@ -550,20 +551,21 @@ result<void, plan_error> visit_elements(const detail::plan_set_data& plans,
 }
 
 template <typename Visit>
-result<void, plan_error> visit_fields(const detail::plan_node& node, const meta::any_ref& source,
+result<void, plan_error> visit_fields(const detail::plan_node& node,
+                                      const meta::const_any_ref& source,
                                       memory_resource* scratch_resource, Visit&& visit) {
   for (const auto& field : node.fields) {
     meta::any owned;
-    meta::any_ref child;
+    meta::const_any_ref child;
     auto location = field.binding.bind(source.as_const());
     if (location.const_borrowable()) {
-      child = meta::detail::any_ref_access::read_only(location.try_borrow_const());
+      child = location.try_borrow_const();
     } else {
       auto read = location.read(scratch_resource);
       if (!read)
         return at_field(plan_error{errc::invalid_field}, field.name);
       owned = std::move(*read);
-      child = meta::detail::any_ref_access::read_only(owned.borrow_const());
+      child = owned.borrow_const();
     }
     auto status = visit(field, child);
     if (!status)
@@ -573,11 +575,12 @@ result<void, plan_error> visit_fields(const detail::plan_node& node, const meta:
 }
 
 result<void, plan_error> write_native(writer& out, const detail::plan_set_data& plans,
-                                      std::size_t index, const meta::any_ref& source,
+                                      std::size_t index, const meta::const_any_ref& source,
                                       std::size_t depth, execution_options& budget);
 
 result<core::value, plan_error> capture_subtree(const detail::plan_set_data& plans,
-                                                std::size_t index, const meta::any_ref& source,
+                                                std::size_t index,
+                                                const meta::const_any_ref& source,
                                                 std::size_t depth, execution_options& budget) {
   // 父节点已预留此根；收集器独立校验事件，原生遍历继续消耗同一份执行预算。
   auto limits = budget;
@@ -590,9 +593,11 @@ result<core::value, plan_error> capture_subtree(const detail::plan_set_data& pla
   return collector.finish();
 }
 
-result<core::value, plan_error>
-capture_logical_shape(const detail::plan_set_data& plans, std::size_t index,
-                      const meta::any_ref& source, std::size_t depth, execution_options& budget) {
+result<core::value, plan_error> capture_logical_shape(const detail::plan_set_data& plans,
+                                                      std::size_t index,
+                                                      const meta::const_any_ref& source,
+                                                      std::size_t depth,
+                                                      execution_options& budget) {
   if (!source)
     return failure(errc::invalid_field);
   const auto& node = plans.nodes[index];
@@ -612,8 +617,8 @@ capture_logical_shape(const detail::plan_set_data& plans, std::size_t index,
     if (!budget.max_nodes)
       return failure(std::make_error_code(std::errc::value_too_large));
     --budget.max_nodes;
-    auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[candidate->child].native,
-                                                         address, false);
+    auto ref =
+        meta::detail::any_ref_access::from_erased(plans.nodes[candidate->child].native, address);
     auto content = capture_subtree(plans, candidate->child, ref, depth + 1, budget);
     if (!content)
       return content;
@@ -635,8 +640,7 @@ capture_logical_shape(const detail::plan_set_data& plans, std::size_t index,
       return failure(std::make_error_code(std::errc::value_too_large));
     --budget.max_nodes;
     auto ref = meta::detail::any_ref_access::from_erased(
-        plans.nodes[alternative.child].native, node.variant->value(source.data(), *selected),
-        false);
+        plans.nodes[alternative.child].native, node.variant->value(source.data(), *selected));
     auto child = capture_subtree(plans, alternative.child, ref, depth + 1, budget);
     if (!child)
       return detail::at_index(std::move(child).error(), alternative.id);
@@ -673,8 +677,7 @@ capture_logical_shape(const detail::plan_set_data& plans, std::size_t index,
         return false;
       }
       auto capture = [&](std::size_t child, const void* storage) {
-        auto ref =
-            meta::detail::any_ref_access::from_erased(plans.nodes[child].native, storage, false);
+        auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[child].native, storage);
         return capture_subtree(plans, child, ref, depth + 1, budget);
       };
       auto key = capture(node.key_node, k);
@@ -720,7 +723,7 @@ capture_logical_shape(const detail::plan_set_data& plans, std::size_t index,
     result.reserve(count);
     auto status = visit_elements(
         plans, node, source, count,
-        [&](std::size_t i, const meta::any_ref& child) -> caors::result<void, plan_error> {
+        [&](std::size_t i, const meta::const_any_ref& child) -> caors::result<void, plan_error> {
           auto value = capture_subtree(plans, node.element_node, child, depth + 1, budget);
           if (!value)
             return unexpected{std::move(value).error()};
@@ -740,7 +743,7 @@ capture_logical_shape(const detail::plan_set_data& plans, std::size_t index,
 }
 
 result<void, plan_error> write_native(writer& out, const detail::plan_set_data& plans,
-                                      std::size_t index, const meta::any_ref& source,
+                                      std::size_t index, const meta::const_any_ref& source,
                                       std::size_t depth, execution_options& budget) {
   if (!source)
     return failure(errc::invalid_field);
@@ -757,8 +760,8 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
         return failure(cause);
       return {};
     }
-    auto ref = meta::detail::any_ref_access::from_erased(
-        plans.nodes[node.element_node].native, node.optional->value(source.data()), false);
+    auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[node.element_node].native,
+                                                         node.optional->value(source.data()));
     return write_native(out, plans, node.element_node, ref, depth, budget);
   }
   // 带契约的 Codec、带身份的集合和带标签的载荷先验证自身约束，再交付事件。
@@ -780,8 +783,8 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
   if (node.sequence) {
     if (auto cause = out.begin_sequence(core::sequence_mode::positional, count))
       return failure(cause);
-    auto status =
-        visit_elements(plans, node, source, count, [&](std::size_t, const meta::any_ref& child) {
+    auto status = visit_elements(
+        plans, node, source, count, [&](std::size_t, const meta::const_any_ref& child) {
           return write_native(out, plans, node.element_node, child, depth + 1, budget);
         });
     if (!status)
@@ -794,7 +797,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
     auto status =
         visit_fields(node, source, budget.scratch_resource,
                      [&](const detail::plan_field& field,
-                         const meta::any_ref& child) -> result<void, plan_error> {
+                         const meta::const_any_ref& child) -> result<void, plan_error> {
                        if (auto cause = out.field(field.name))
                          return failure(cause);
                        return write_native(out, plans, field.child, child, depth + 1, budget);
@@ -813,7 +816,7 @@ result<core::value, plan_error> detail::capture_codec_child(const plan_set_data&
                                                             std::size_t index, const void* source,
                                                             std::size_t depth,
                                                             execution_options& budget) {
-  auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[index].native, source, false);
+  auto ref = meta::detail::any_ref_access::from_erased(plans.nodes[index].native, source);
   return capture_subtree(plans, index, ref, depth, budget);
 }
 
@@ -883,7 +886,7 @@ result<plan, plan_error> plan_set_ref::find(meta::type type) const {
   return plan{data_.get(), found->second.first, found->second.second};
 }
 
-error plan::prepare_capture(const meta::any_ref& root, execution_options& limits) const {
+error plan::prepare_capture(const meta::const_any_ref& root, execution_options& limits) const {
   if (!permits(plan_operation::capture))
     return errc::unsupported;
   if (!root || !data_->registry.owns(root.get_type()) ||
@@ -902,10 +905,9 @@ error plan::prepare_capture(const meta::any_ref& root, execution_options& limits
 result<void, plan_error> plan::write(writer& output, meta::const_any_ref root,
                                      execution_options options) const {
   const detail::diagnostic_context context{root_type(), plan_phase::capture};
-  const auto source = meta::detail::any_ref_access::read_only(root);
-  if (auto status = prepare_capture(source, options))
+  if (auto status = prepare_capture(root, options))
     return context.fail(status);
-  return context.finish(write_native(output, *data_, index_, source, 1, options));
+  return context.finish(write_native(output, *data_, index_, root, 1, options));
 }
 
 result<core::value, plan_error> plan::capture(meta::const_any_ref root,

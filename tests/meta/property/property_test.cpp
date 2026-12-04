@@ -53,17 +53,18 @@ TEST_CASE("meta - compiled property accessor hides node storage", "[meta]") {
   CHECK(object.value == 42);
 
   const compiled_property_actor& const_object = object;
-  const caors::meta::any_ref const_ref = value.get_ref(&const_object);
+  const caors::meta::const_any_ref const_ref = value.get_ref(&const_object);
   REQUIRE(const_ref);
   REQUIRE(const_ref.try_get<int>() != nullptr);
   CHECK(*const_ref.try_get<int>() == 42);
-  CHECK_FALSE(const_ref.try_set(9));
+  static_assert(std::same_as<decltype(const_ref.data()), const void*>);
 
-  const caors::meta::any_ref readonly_ref = readonly_value.get_ref(&object);
+  CHECK_FALSE(readonly_value.get_ref(&object));
+  const auto readonly_ref = readonly_value.get_ref(&const_object);
   REQUIRE(readonly_ref);
   REQUIRE(readonly_ref.try_get<int>() != nullptr);
   CHECK(*readonly_ref.try_get<int>() == 11);
-  CHECK_FALSE(readonly_ref.try_set(12));
+  CHECK_FALSE(readonly_ref.writable());
 }
 
 TEST_CASE("meta - property view describes composite traits", "[meta]") {
@@ -317,8 +318,8 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   CHECK(instance.health == 75);
 
   CHECK_FALSE(level.writable());
-  const caors::meta::any_ref level_ref =
-      level.get_ref(caors::meta::make_any_ref(reflected, instance));
+  CHECK_FALSE(level.get_ref(object));
+  const auto level_ref = level.get_ref(object.as_const());
   REQUIRE(level_ref);
   REQUIRE(level_ref.try_get<int>() != nullptr);
   CHECK(*level_ref.try_get<int>() == 7);
@@ -387,7 +388,8 @@ TEST_CASE("meta - property value write keeps accessor write access explicit", "[
   const auto readonly_ref =
       value.get_ref(caors::meta::make_any_ref(value.get_owner_type(), readonly));
   CHECK_FALSE(readonly_ref.writable());
-  CHECK_FALSE(value.try_set_any(caors::meta::any_ref::from(readonly), caors::meta::any::from(9)));
+  static_assert(
+      !std::convertible_to<decltype(caors::meta::make_any_ref(readonly)), caors::meta::any_ref>);
   CHECK(instance.value == 3);
 }
 

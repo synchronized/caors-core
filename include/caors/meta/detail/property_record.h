@@ -104,13 +104,13 @@ public:
     auto value = read(object, native, resource);
     return value ? std::move(*value) : any{};
   }
-  any_ref get_ref(type native, const void* object) const {
-    return any_ref_access::from_erased(native, data(object), false);
+  const_any_ref get_ref(type native, const void* object) const {
+    return any_ref_access::from_erased(native, data(object));
   }
   any_ref get_ref(type native, void* object) const {
     if (auto* address = mutable_data(object))
-      return any_ref_access::from_erased(native, address, true);
-    return get_ref(native, static_cast<const void*>(object));
+      return any_ref_access::from_erased(native, address);
+    return {};
   }
   result<void> set_copy(void* object, const void* source, type native) const {
     if (ops_->set_copy)

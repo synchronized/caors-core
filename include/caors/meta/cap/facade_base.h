@@ -21,23 +21,13 @@ public:
 
   template <access A = access::read_only, typename Contract = C>
     requires std::same_as<Contract, C> && requires { typename Contract::template view_type<A>; }
-  [[nodiscard]] result<typename Contract::template view_type<A>> bind(any_ref host) const {
+  [[nodiscard]] result<typename Contract::template view_type<A>>
+  bind(std::type_identity_t<basic_any_ref<A>> host) const {
     if (!valid())
       return unexpected{error{registration_errc::unsupported}};
     if (!host.valid() || !owner_.same_context_type(host.get_type()))
       return unexpected{error{registration_errc::invalid_type}};
-    if constexpr (A == access::read_write) {
-      if (!host.writable())
-        return unexpected{error{registration_errc::invalid_field}};
-    }
     return typename Contract::template view_type<A>{std::move(host), binding_};
-  }
-
-  template <access A = access::read_only, typename Contract = C>
-    requires(A == access::read_only && std::same_as<Contract, C> &&
-             requires { typename Contract::template view_type<A>; })
-  [[nodiscard]] result<typename Contract::template view_type<A>> bind(const_any_ref host) const {
-    return bind<A>(meta::detail::any_ref_access::read_only(host));
   }
 
 protected:

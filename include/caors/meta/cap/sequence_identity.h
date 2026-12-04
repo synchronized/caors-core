@@ -20,14 +20,12 @@ class sequence_identity_facade final : public facade_base<sequence_identity> {
 public:
   sequence_identity_facade() = default;
   template <cap::access A = cap::access::read_only>
-  [[nodiscard]] result<sequence_identity_view<A>> bind(any_ref host) const {
+  [[nodiscard]] result<sequence_identity_view<A>>
+  bind(std::type_identity_t<basic_any_ref<A>> host) const {
     if (!valid())
       return unexpected{error{registration_errc::unsupported}};
     if (!host.valid() || !owner_.same_context_type(host.get_type()))
       return unexpected{error{registration_errc::invalid_type}};
-    if constexpr (A == cap::access::read_write)
-      if (!host.writable())
-        return unexpected{error{registration_errc::invalid_field}};
     return sequence_identity_view<A>{std::move(host), binding_, sequence_};
   }
 
@@ -40,7 +38,7 @@ class sequence_identity_view final : public view_base<sequence_identity, A> {
   friend class sequence_identity_facade;
   template <cap::access> friend class sequence_identity_view;
   using base = view_base<sequence_identity, A>;
-  sequence_identity_view(any_ref host, const binding<sequence_identity>* identity,
+  sequence_identity_view(basic_any_ref<A> host, const binding<sequence_identity>* identity,
                          const binding<sequence>* sequence_binding)
       : base(std::move(host), identity), sequence_(sequence_binding) {}
 
@@ -68,7 +66,7 @@ public:
     const auto source = reinterpret_cast<std::uintptr_t>(value.data());
     if (host >= source && host - source < value.size())
       return false;
-    if (!this->binding_->ops.insert(this->host_.mutable_data(), index, id, value.data()))
+    if (!this->binding_->ops.insert(this->host_.data(), index, id, value.data()))
       return false;
     value.reset();
     return true;

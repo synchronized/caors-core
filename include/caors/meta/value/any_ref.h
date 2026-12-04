@@ -14,188 +14,102 @@ namespace detail {
 struct any_ref_access;
 }
 
-/**
- * @brief 运行期 C++ 类型引用。
- *
- * `any_ref` 不拥有对象，只保存外部对象地址和运行期类型信息。调用方必须保证被引用对象在
- * `any_ref` 使用期间仍然存活；可写引用只能从非 const 对象或可写属性创建。
- */
-template <> class CAORS_API basic_any_ref<cap::access::read_write> final {
+/** @brief 借用原生左值。对象和注册代须活过句柄。权限由对象决定，复制句柄不会提升权限。 */
+template <cap::access A> class basic_any_ref final {
+  static constexpr bool mutable_access = A == cap::access::read_write;
+  using pointer = std::conditional_t<mutable_access, void*, const void*>;
+  friend struct detail::any_ref_access;
+
 public:
   basic_any_ref() noexcept = default;
+  /** @brief 将可写借用降为只读借用。 */
+  template <cap::access Other>
+    requires(!mutable_access && Other == cap::access::read_write)
+  basic_any_ref(basic_any_ref<Other> source) noexcept
+      : type_(source.get_type()), data_(source.data()) {}
 
-  /** @brief 从可写 C++ 对象创建引用。 */
-  template <typename T> [[nodiscard]] static any_ref from(T& source) {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    return from(meta::resolve<type>(), std::addressof(source));
-  }
-
-  /** @brief 从只读 C++ 对象创建引用。 */
-  template <typename T> [[nodiscard]] static const_any_ref from_const(T& source);
-  template <typename T> static const_any_ref from_const(const T&&) = delete;
-  [[nodiscard]] const_any_ref as_const() const noexcept;
-
-  /**
-   * @brief 从显式运行期类型和已知 C++ 类型地址创建引用。
-   *
-   * `runtime_type` 必须与 `T` 的类型 ID、大小和对齐一致。引用的可写性由 `T` 的 const
-   * 修饰自动推导；空地址、volatile 类型或类型不匹配时返回无效引用。
-   */
-  template <typename T>
-  [[nodiscard]] static any_ref from(meta::type runtime_type, T* source) noexcept {
-    using value_type = std::remove_cv_t<T>;
-    static_assert(!std::is_void_v<value_type>, "any_ref cannot reference void");
-
-    if constexpr (std::is_volatile_v<T>) {
-      return {};
-    } else {
-      if (source == nullptr || !runtime_type ||
-          runtime_type.id() != type_id_of<value_type>() ||
-          runtime_type.size() != sizeof(value_type) ||
-          runtime_type.alignment() != alignof(value_type)) {
-        return {};
-      }
-
-      return from_erased(runtime_type, source, !std::is_const_v<T>);
-    }
-  }
-
-  /** @brief 取得对象的协议视图。动态权限的 any_ref 默认绑定只读视图，可显式请求可写。 */
-  template <typename C, cap::access A = cap::access::read_only>
-    requires requires { typename C::template view_type<A>; }
-  [[nodiscard]] auto capability() const {
-    return get_type().template capability<C>().template bind<A>(*this);
-  }
-
-  [[nodiscard]] bool valid() const noexcept;
-
+  [[nodiscard]] const_any_ref as_const() const noexcept { return *this; }
+  [[nodiscard]] bool valid() const noexcept { return data_ != nullptr; }
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
+  [[nodiscard]] meta::type get_type() const noexcept { return type_; }
+  [[nodiscard]] pointer data() const noexcept { return data_; }
+  [[nodiscard]] std::size_t size() const noexcept { return type_.size(); }
+  [[nodiscard]] std::size_t alignment() const noexcept { return type_.alignment(); }
+  [[nodiscard]] bool writable() const noexcept { return mutable_access && valid(); }
+  [[nodiscard]] bool assignable() const noexcept {
+    const auto* ops = type_.native_ops();
+    return writable() && ops && ops->copy_assign;
+  }
 
-  [[nodiscard]] meta::type get_type() const noexcept;
-  [[nodiscard]] const void* data() const noexcept;
-  [[nodiscard]] void* mutable_data() const noexcept;
-  [[nodiscard]] std::size_t size() const noexcept;
-  [[nodiscard]] std::size_t alignment() const noexcept;
-  [[nodiscard]] bool writable() const noexcept;
-  [[nodiscard]] bool assignable() const noexcept;
+  template <typename C, cap::access Mode = cap::access::read_only>
+    requires((mutable_access || Mode == cap::access::read_only) &&
+             requires { typename C::template view_type<Mode>; })
+  [[nodiscard]] auto capability() const {
+    return get_type().template capability<C>().template bind<Mode>(*this);
+  }
 
-  /** @brief 判断当前引用是否匹配指定 C++ 类型。 */
   template <typename T> [[nodiscard]] bool matches_type() const noexcept {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    return valid() && get_type().id() == type_id_of<type>() && size() == sizeof(type) &&
+    using type = std::remove_cvref_t<T>;
+    return valid() && type_.id() == type_id_of<type>() && size() == sizeof(type) &&
            alignment() == alignof(type);
   }
-
-  /** @brief 判断两个运行期值是否具有相同 C++ 类型。 */
-  [[nodiscard]] bool matches_type(const any& other) const noexcept;
-
-  /** @brief 判断两个运行期引用是否具有相同 C++ 类型。 */
-  [[nodiscard]] bool matches_type(const any_ref& other) const noexcept;
-
-  /** @brief 按指定类型获取只读指针。 */
-  template <typename T>
-  [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    if (!matches_type<type>()) {
-      return nullptr;
-    }
-
-    return static_cast<const type*>(data_);
+  [[nodiscard]] bool matches_type(const_any_ref source) const noexcept {
+    return valid() && source && type_.id() == source.get_type().id() && size() == source.size() &&
+           alignment() == source.alignment();
+  }
+  [[nodiscard]] bool matches_type(const any& source) const noexcept {
+    return matches_type(source.borrow());
   }
 
-  /** @brief 按指定类型获取可写指针。 */
-  template <typename T>
-  [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() const noexcept {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    if (!matches_type<type>() || !writable_) {
-      return nullptr;
-    }
-
-    return static_cast<type*>(const_cast<void*>(data_));
-  }
-
-  /** @brief 精确借用原生对象。动态只读的旧句柄只能取得 const 指针。 */
+  /** @brief 精确类型匹配后返回地址，保留句柄和 T 的只读权限。 */
   template <typename T>
     requires(std::is_object_v<T> && !std::is_volatile_v<T>)
-  [[nodiscard]] T* try_cast() const noexcept {
-    if constexpr (std::is_const_v<T>)
-      return try_get<T>();
-    else
-      return try_get_mutable<T>();
+  [[nodiscard]] auto try_cast() const noexcept -> std::conditional_t<mutable_access, T*, const T*> {
+    using result = std::conditional_t<mutable_access, T*, const T*>;
+    return matches_type<T>() ? static_cast<result>(data_) : nullptr;
+  }
+  template <typename T> [[nodiscard]] auto try_get() const noexcept {
+    return try_cast<const std::remove_cvref_t<T>>();
+  }
+  template <typename T>
+    requires mutable_access
+  [[nodiscard]] auto try_get_mutable() const noexcept {
+    return try_cast<std::remove_cvref_t<T>>();
   }
 
-  /** @brief 从同类型 C++ 值写入当前引用指向的对象。 */
-  template <typename T> bool try_set(const T& source) const {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    const auto* native = type_.native_ops();
-    if (!matches_type<type>() || !writable_ || native == nullptr ||
-        native->copy_assign == nullptr) {
-      return false;
-    }
-
-    return native->copy_assign(const_cast<void*>(data_), &source);
+  template <typename T>
+    requires mutable_access
+  bool try_set(const T& source) const {
+    return matches_type<T>() && assignable() && type_.native_ops()->copy_assign(data_, &source);
   }
-
-  /** @brief 从同类型运行期值写入当前引用指向的对象。 */
-  bool try_set(const any& source) const;
-
-  /** @brief 从同类型运行期引用写入当前引用指向的对象。 */
-  bool try_set(const any_ref& source) const;
-  /** @brief 从只读宿主复制同类型的值。 */
-  bool try_set(const const_any_ref& source) const;
-
-  /** @brief 尝试复制引用指向的对象。不可拷贝对象会返回无效 `any`。 */
-  [[nodiscard]] any to_any() const;
+  template <cap::access Other>
+    requires mutable_access
+  bool try_set(const basic_any_ref<Other>& source) const {
+    return matches_type(source) && assignable() &&
+           type_.native_ops()->copy_assign(data_, source.data());
+  }
+  bool try_set(const any& source) const
+    requires mutable_access
+  {
+    return try_set(source.borrow());
+  }
+  [[nodiscard]] any to_any() const { return any::copy_from_raw(type_, data_); }
 
 private:
-  friend const_any_ref;
-  friend struct detail::any_ref_access;
-  friend class any;
-
-  [[nodiscard]] static any_ref from_erased(meta::type type, const void* data,
-                                           bool writable) noexcept;
-
+  basic_any_ref(meta::type native, pointer data) noexcept : type_(native), data_(data) {}
   meta::type type_{};
-  const void* data_ = nullptr;
-  bool writable_ = false;
+  pointer data_{};
 };
 
-/** @brief 原生对象的浅只读借用。宿主和所属注册代须活过句柄。 */
-template <> class basic_any_ref<cap::access::read_only> final {
-public:
-  basic_any_ref() noexcept = default;
-  basic_any_ref(any_ref source) noexcept : ref_(std::move(source)) { ref_.writable_ = false; }
-  [[nodiscard]] bool valid() const noexcept { return ref_.valid(); }
-  [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] meta::type get_type() const noexcept { return ref_.get_type(); }
-  [[nodiscard]] const void* data() const noexcept { return ref_.data(); }
-  [[nodiscard]] static constexpr bool writable() noexcept { return false; }
-  template <typename T>
-    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
-  [[nodiscard]] const T* try_cast() const noexcept {
-    return ref_.try_get<T>();
+namespace detail {
+/** @brief 已擦除地址的内部入口。指针类型决定借用权限。 */
+struct any_ref_access final {
+  template <typename T> [[nodiscard]] static auto from_erased(meta::type native, T* data) noexcept {
+    using ref = std::conditional_t<std::is_const_v<T>, const_any_ref, any_ref>;
+    return native && data ? ref{native, data} : ref{};
   }
-  template <typename T>
-    requires(std::is_object_v<T> && !std::is_volatile_v<T>)
-  [[nodiscard]] const T* try_get() const noexcept {
-    return try_cast<T>();
-  }
-  [[nodiscard]] any to_any() const { return ref_.to_any(); }
-  template <typename C, cap::access A = cap::access::read_only>
-    requires(A == cap::access::read_only && requires { typename C::template view_type<A>; })
-  [[nodiscard]] auto capability() const {
-    return ref_.template capability<C, A>();
-  }
-
-private:
-  friend struct detail::any_ref_access;
-  any_ref ref_{};
 };
-
-inline const_any_ref any_ref::as_const() const noexcept { return *this; }
-template <typename T> const_any_ref any_ref::from_const(T& source) {
-  return any_ref::from(source).as_const();
-}
+} // namespace detail
 
 /** @brief 在指定类型上下文借用原生左值，保留其 const 权限。 */
 template <typename T>
@@ -203,11 +117,11 @@ template <typename T>
            !std::same_as<std::remove_const_t<T>, const_any_ref> &&
            !std::same_as<std::remove_const_t<T>, any>)
 [[nodiscard]] auto make_any_ref(meta::type native, T& value) noexcept {
-  auto ref = any_ref::from(native, std::addressof(value));
-  if constexpr (std::is_const_v<T>)
-    return ref.as_const();
-  else
-    return ref;
+  using ref = std::conditional_t<std::is_const_v<T>, const_any_ref, any_ref>;
+  if (!native || native.id() != type_id_of<std::remove_const_t<T>>() ||
+      native.size() != sizeof(T) || native.alignment() != alignof(T))
+    return ref{};
+  return detail::any_ref_access::from_erased(native, std::addressof(value));
 }
 template <typename T>
   requires requires(meta::type t, T& v) { make_any_ref(t, v); }
@@ -222,20 +136,6 @@ template <typename T> void make_any_ref(meta::type, const T&&) = delete;
 [[nodiscard]] CAORS_API any_ref make_any_ref(const registry_ref& target, any_ref source);
 /** @brief 在目标注册代重新借用只读对象。源引用或目标代为空时返回空借用。 */
 [[nodiscard]] CAORS_API const_any_ref make_any_ref(const registry_ref& target, const_any_ref source);
-
-namespace detail {
-
-/** @brief 为内部完全擦除流程提供 any_ref 构造入口。 */
-struct any_ref_access final {
-  /** @brief 旧接口使用动态权限；返回的句柄只能读取。 */
-  [[nodiscard]] static any_ref read_only(const_any_ref source) noexcept { return source.ref_; }
-  [[nodiscard]] static any_ref from_erased(meta::type type, const void* data,
-                                           bool writable) noexcept {
-    return any_ref::from_erased(type, data, writable);
-  }
-};
-
-} // namespace detail
 
 } // namespace caors::meta
 

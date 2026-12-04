@@ -615,7 +615,7 @@ struct native_candidates {
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
                reader_node input, const read_execution& options, bool after_constructor = false) {
   const auto& node = plans.nodes[index];
-  if (!target.mutable_data())
+  if (!target.data())
     return failure(errc::invalid_field);
   if (node.codec) {
     auto view = node.codec.bind<meta::cap::access::read_write>(target);
@@ -638,15 +638,15 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       return failure(errc::unsupported);
     const bool installed =
         native->move_assign
-            ? native->move_assign(target.mutable_data(), candidate->data())
-            : native->copy_assign && native->copy_assign(target.mutable_data(), candidate->data());
+            ? native->move_assign(target.data(), candidate->data())
+            : native->copy_assign && native->copy_assign(target.data(), candidate->data());
     if (!installed)
       return failure(errc::invalid_field);
     return {};
   }
   if (node.owner) {
     if (input.kind() == core::value_kind::null) {
-      node.owner->reset(target.mutable_data());
+      node.owner->reset(target.data());
       return {};
     }
     auto tagged = input.tag();
@@ -661,18 +661,18 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     if (node.owner->dynamic_id(owner.data()) != actual.id())
       return failure(errc::invalid_type);
     auto object = meta::detail::any_ref_access::from_erased(
-        actual, node.owner->mutable_address(owner.data()), true);
+        actual, node.owner->mutable_address(owner.data()));
     auto written = restore(plans, candidate->child, object, *input.content(), options);
     if (!written)
       return written;
-    node.owner->install(target.mutable_data(), owner.data());
+    node.owner->install(target.data(), owner.data());
     return {};
   }
   if (node.reference) {
     const auto* id = input.get_if<base::guid>();
     if (!id)
       return failure(errc::invalid_type);
-    if (!node.reference->ops.write(target.mutable_data(), *id))
+    if (!node.reference->ops.write(target.data(), *id))
       return failure(errc::invalid_field);
     return {};
   }
@@ -685,30 +685,30 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto candidate = construct_node(plans, alt.child, *input.content(), options);
     if (!candidate)
       return detail::at_index(std::move(candidate).error(), alt.id);
-    if (!node.variant->emplace(target.mutable_data(), *selected, candidate->data()))
+    if (!node.variant->emplace(target.data(), *selected, candidate->data()))
       return detail::at_index(plan_error{errc::invalid_field}, alt.id);
     return {};
   }
   if (node.optional) {
     if (input.kind() == core::value_kind::null) {
-      if (!node.optional->reset(target.mutable_data()))
+      if (!node.optional->reset(target.data()))
         return failure(errc::invalid_field);
       return {};
     }
     auto candidate = construct_node(plans, node.element_node, input, options);
     if (!candidate)
       return unexpected{std::move(candidate).error()};
-    if (!node.optional->emplace(target.mutable_data(), candidate->data()))
+    if (!node.optional->emplace(target.data(), candidate->data()))
       return failure(errc::invalid_field);
     return {};
   }
   if (node.enumeration) {
-    if (auto cause = assign_enumeration(*node.enumeration, input, target.mutable_data(), options))
+    if (auto cause = assign_enumeration(*node.enumeration, input, target.data(), options))
       return failure(cause);
     return {};
   }
   if (node.is_scalar()) {
-    if (auto cause = scalar_value(node, input, target.mutable_data(), options))
+    if (auto cause = scalar_value(node, input, target.data(), options))
       return failure(cause);
     return {};
   }
@@ -735,7 +735,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
         mapped.append(std::move(*value));
       }
     }
-    if (!node.keyed_bulk->replace(target.mutable_data(), keys.addresses, mapped.addresses))
+    if (!node.keyed_bulk->replace(target.data(), keys.addresses, mapped.addresses))
       return failure(errc::invalid_field);
     return {};
   }
@@ -753,12 +753,12 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       ids.reserve(count);
       for (std::size_t i = 0; i < count; ++i)
         ids.push_back(*input.identity_at(i));
-      if (!node.replace_identified(target.mutable_data(), ids, candidates.addresses))
+      if (!node.replace_identified(target.data(), ids, candidates.addresses))
         return failure(errc::invalid_field);
       return {};
     }
     if (!node.sequence_identity && node.sequence_bulk && node.sequence_bulk->replace) {
-      if (!node.sequence_bulk->replace(target.mutable_data(), candidates.addresses))
+      if (!node.sequence_bulk->replace(target.data(), candidates.addresses))
         return failure(errc::invalid_field);
       return {};
     }
@@ -967,7 +967,7 @@ result<void, plan_error> plan::restore_into(const meta::any_ref& target, reader_
   const detail::diagnostic_context context{root_type(), plan_phase::restore_into};
   if (!permits(plan_operation::restore_into))
     return context.fail(errc::unsupported);
-  if (!target.mutable_data() || !data_->registry.owns(target.get_type()) ||
+  if (!target.data() || !data_->registry.owns(target.get_type()) ||
       target.get_type().id() != data_->nodes[index_].native.id())
     return context.fail(errc::invalid_type);
   auto checked = validate_input(*data_, index_, input, options, false);

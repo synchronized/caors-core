@@ -45,11 +45,11 @@ template <cap::access A> class sequence_view final : public view_base<sequence, 
   friend class facade_base<sequence>;
   template <cap::access> friend class sequence_view;
   using base = view_base<sequence, A>;
-  sequence_view(any_ref host, const binding<sequence>* binding) noexcept
+  sequence_view(basic_any_ref<A> host, const binding<sequence>* binding) noexcept
       : sequence_view(host, binding,
                       meta::cap::detail::selected_binding<sequence_identity>(host.get_type()) !=
                           nullptr) {}
-  sequence_view(any_ref host, const binding<sequence>* binding, bool identified) noexcept
+  sequence_view(basic_any_ref<A> host, const binding<sequence>* binding, bool identified) noexcept
       : base(std::move(host), binding), identified_(identified) {}
   bool identified_ = false;
 
@@ -75,7 +75,7 @@ public:
     const auto start = reinterpret_cast<std::uintptr_t>(value.data());
     if (host >= start && host - start < value.size())
       return false;
-    if (!this->binding_->ops.insert(this->host_.mutable_data(), index, value.data()))
+    if (!this->binding_->ops.insert(this->host_.data(), index, value.data()))
       return false;
     value.reset();
     return true;
@@ -86,7 +86,7 @@ public:
     requires(A == cap::access::read_write)
   {
     return this->valid() && this->binding_->ops.erase && index < size() &&
-           this->binding_->ops.erase(this->host_.mutable_data(), index);
+           this->binding_->ops.erase(this->host_.data(), index);
   }
 
   /** @brief 将 from 移动到最终下标 to。两个下标均须指向现有元素。 */
@@ -97,7 +97,7 @@ public:
       return false;
     const auto count = size();
     return from < count && to < count &&
-           (from == to || this->binding_->ops.move(this->host_.mutable_data(), from, to));
+           (from == to || this->binding_->ops.move(this->host_.data(), from, to));
   }
   [[nodiscard]] sequence_view<cap::access::read_only> as_const() const {
     return {this->host_, this->binding_, identified_};

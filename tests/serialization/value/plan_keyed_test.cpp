@@ -62,7 +62,7 @@ TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[s
   memory::tracking_resource arena, scratch, output;
   container target(by_group{10}, &arena);
   target.try_emplace(40, 4);
-  auto ref = meta::any_ref::from(native, &target);
+  auto ref = meta::make_any_ref(native, target);
   execution_options options{.scratch_resource = &scratch, .result_resource = &output};
   calls = 0;
   auto bad =
@@ -102,7 +102,7 @@ TEST_CASE("运行期比较器可采集和恢复，构造资格单独检查", "[s
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   container dest(order);
-  auto ref = meta::any_ref::from(native, &dest);
+  auto ref = meta::make_any_ref(native, dest);
   REQUIRE(root.restore_into(ref, table({{core::value{12}, {}}, {core::value{21}, {}}})));
   CHECK(dest.contains(18));
   CHECK_FALSE(root.restore_into(ref, table({{core::value{11}, {}}, {core::value{18}, {}}})));
@@ -127,7 +127,7 @@ TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null"
   auto map_plan = plans.find(map_type).value();
   map unordered{{7, 1}, {2, 9}};
   unordered.max_load_factor(0.4F);
-  auto map_ref = meta::any_ref::from(map_type, &unordered);
+  auto map_ref = meta::make_any_ref(map_type, unordered);
   auto saved = map_plan.capture(map_ref).value();
   CHECK(saved.as_map()->entries.front().key == core::value{2});
   REQUIRE(map_plan.restore_into(map_ref, table({{core::value{8}, core::value{6}}})));
@@ -138,7 +138,7 @@ TEST_CASE("哈希映射与集合生成规范键序，集合的值必须为 Null"
   auto set_type = registry.resolve<hash_set>();
   auto set_plan = plans.find(set_type).value();
   hash_set set{9};
-  auto ref = meta::any_ref::from(set_type, &set);
+  auto ref = meta::make_any_ref(set_type, set);
   auto input = table({{core::value{8}, {}}, {core::value{2}, {}}});
   CHECK_FALSE(set_plan.restore_into(ref, input, {.max_nodes = 4}));
   REQUIRE(set_plan.restore_into(ref, input, {.max_nodes = 5}));
@@ -174,7 +174,7 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
   REQUIRE_FALSE(capture.add_root(type, plan_operation::capture));
   auto plans = capture.build().value();
   native values{1, 3};
-  auto host = meta::any_ref::from(type, &values);
+  auto host = meta::make_any_ref(type, values);
   auto view = host.capability<cap::set>().value();
   CHECK_FALSE(view.iterable());
   CHECK(view.begin() == view.end());

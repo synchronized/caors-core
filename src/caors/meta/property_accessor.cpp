@@ -12,19 +12,20 @@ namespace caors::meta {
 
 bool property_accessor::valid() const noexcept { return state_ != nullptr && value_type_.valid(); }
 
-any_ref property_accessor::get_ref(const void* object) const {
+const_any_ref property_accessor::get_ref(const void* object) const {
   if (valid() && member_ && object != nullptr) {
     const auto* bytes = static_cast<const unsigned char*>(object);
-    return detail::any_ref_access::from_erased(value_type_, bytes + offset_, false);
+    return detail::any_ref_access::from_erased(value_type_, bytes + offset_);
   }
   const auto* data = static_cast<const detail::property_record*>(state_);
-  return valid() ? data->get_ref(value_type_, object) : any_ref{};
+  return valid() ? data->get_ref(value_type_, object) : const_any_ref{};
 }
 
 any_ref property_accessor::get_ref(void* object) const {
   if (valid() && member_ && object != nullptr) {
     auto* bytes = static_cast<unsigned char*>(object);
-    return detail::any_ref_access::from_erased(value_type_, bytes + offset_, writable_);
+    return writable_ ? detail::any_ref_access::from_erased(value_type_, bytes + offset_)
+                     : any_ref{};
   }
   const auto* data = static_cast<const detail::property_record*>(state_);
   return valid() ? data->get_ref(value_type_, object) : any_ref{};

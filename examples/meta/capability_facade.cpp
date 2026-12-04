@@ -22,7 +22,7 @@ int main() {
   }
 
   auto view = sequence.bind<caors::meta::cap::access::read_write>(
-      caors::meta::any_ref::from(sequence_type, &values));
+      caors::meta::make_any_ref(sequence_type, values));
   if (!view) {
     return 1;
   }

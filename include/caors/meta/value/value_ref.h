@@ -34,7 +34,7 @@ struct location_ops {
   any_ref (*borrow_mutable)(const void*);
   bool (*aliases_owner)(const void*, const any&);
   result<any> (*read)(const void*, memory_resource*);
-  result<void> (*write_copy)(const void*, const any_ref&);
+  result<void> (*write_copy)(const void*, const const_any_ref&);
   result<void> (*write_move)(const void*, any&);
 };
 } // namespace detail
@@ -42,23 +42,18 @@ struct location_ops {
 /** @brief 拥有定位参数，借用宿主和注册代。移动位置句柄会转移访问权。 */
 template <bool Mutable> class basic_value_ref final {
 public:
+  using host_ref = std::conditional_t<Mutable, any_ref, const_any_ref>;
   basic_value_ref() = default;
   /** @brief 创建直接位置。源引用的只读性始终生效。 */
-  [[nodiscard]] static CAORS_API basic_value_ref direct(any_ref object);
-  [[nodiscard]] static basic_value_ref direct(const_any_ref object)
-    requires(!Mutable)
-  {
-    return direct(detail::any_ref_access::read_only(object));
-  }
-
+  [[nodiscard]] static CAORS_API basic_value_ref direct(host_ref object);
   /** @brief 按下标定位序列。每次操作重新查找，越界时暂不可用，原宿主须继续存活。 */
-  [[nodiscard]] static CAORS_API basic_value_ref sequence_element(any_ref host, std::size_t index);
+  [[nodiscard]] static CAORS_API basic_value_ref sequence_element(host_ref host, std::size_t index);
 
   /** @brief 按 GUID 定位身份序列元素。重排后随身份移动，删除后暂不可用。 */
-  [[nodiscard]] static CAORS_API basic_value_ref identified_element(any_ref host, base::guid id);
+  [[nodiscard]] static CAORS_API basic_value_ref identified_element(host_ref host, base::guid id);
 
   /** @brief 按预期原生类型定位独占对象；所有者清空或换成其他类型时位置暂不可用。 */
-  [[nodiscard]] static CAORS_API basic_value_ref owned_element(any_ref host, type_id actual);
+  [[nodiscard]] static CAORS_API basic_value_ref owned_element(host_ref host, type_id actual);
 
   /** @brief 拥有自定义定位模型。模型在每次操作时定位对象，宿主和资源须活过句柄。
    * 只读模型提供 access、borrow_const、read。可写模型另提供 borrow_mutable、write_copy 和
@@ -87,7 +82,7 @@ public:
           else
             return false;
         };
-        table.write_copy = [](const void* p, const any_ref& v) {
+        table.write_copy = [](const void* p, const const_any_ref& v) {
           return static_cast<const Model*>(p)->write_copy(v);
         };
         table.write_move = [](const void* p, any& v) {
@@ -139,7 +134,7 @@ public:
     if (!borrowable())
       return {};
     auto ref = ops_->borrow_mutable(storage_.data());
-    return ref.mutable_data() && type_.same_context_type(ref.get_type()) ? ref : any_ref{};
+    return ref.data() && type_.same_context_type(ref.get_type()) ? ref : any_ref{};
   }
   /** @brief 返回拥有的值。原生 getter 的异常原样传播。 */
   [[nodiscard]] result<any> read(memory_resource* resource = nullptr) const {
@@ -157,7 +152,7 @@ public:
     auto a = access();
     if (!a.available || !a.copy_write || !type_.same_context_type(source.get_type()))
       return unexpected{error{registration_errc::invalid_field}};
-    return ops_->write_copy(storage_.data(), detail::any_ref_access::read_only(source));
+    return ops_->write_copy(storage_.data(), source);
   }
   /** @brief 优先移动写入，成功后清空候选。进入原生操作后失败可改变候选值。 */
   [[nodiscard]] result<void> set(any&& source) const
@@ -220,28 +215,26 @@ private:
     // 候选若拥有目标本身，消费候选会销毁宿主；复制回退同样需要此检查。
     if (ops_->aliases_owner(storage_.data(), source))
       return unexpected{error{registration_errc::invalid_field}};
-    return a.move_write
-               ? ops_->write_move(storage_.data(), source)
-               : ops_->write_copy(storage_.data(),
-                                  detail::any_ref_access::read_only(source.borrow_const()));
+    return a.move_write ? ops_->write_move(storage_.data(), source)
+                        : ops_->write_copy(storage_.data(), source.borrow_const());
   }
 
   template <bool> friend class basic_value_ref;
   template <cap::access> friend class cap::variant_view;
-  static CAORS_API basic_value_ref bound_variant(any_ref host,
+  static CAORS_API basic_value_ref bound_variant(host_ref host,
                                                  const cap::binding<cap::variant>* binding,
                                                  std::size_t index);
   template <cap::access> friend class cap::optional_view;
-  static CAORS_API basic_value_ref bound_optional(any_ref host,
+  static CAORS_API basic_value_ref bound_optional(host_ref host,
                                                   const cap::binding<cap::optional>* binding);
   template <cap::access> friend class cap::associative_view;
-  static CAORS_API basic_value_ref bound_mapped(any_ref host,
+  static CAORS_API basic_value_ref bound_mapped(host_ref host,
                                                 const cap::binding<cap::associative>* binding,
                                                 const key_step& key);
   template <cap::access> friend class cap::sequence_view;
   template <cap::access> friend class cap::sequence_identity_view;
   static CAORS_API basic_value_ref bound_element(
-      any_ref host, const cap::binding<cap::sequence>* sequence,
+      host_ref host, const cap::binding<cap::sequence>* sequence,
       const cap::binding<cap::sequence_identity>* identity, std::size_t index, base::guid id);
   location_access access() const {
     return valid() ? ops_->access(storage_.data()) : location_access{};
@@ -259,7 +252,8 @@ using const_value_ref = basic_value_ref<false>;
  * 两端使用各自注册代的绑定。布尔、文本、越界和有损转换返回失败。
  * 转换不读取目标旧值；候选构造或转换失败时不会调用 setter。
  */
-[[nodiscard]] CAORS_API result<void> scalar_convert(const value_ref& target, const any_ref& source,
+[[nodiscard]] CAORS_API result<void> scalar_convert(const value_ref& target,
+                                                    const const_any_ref& source,
                                                     memory_resource* resource = nullptr);
 
 } // namespace caors::meta

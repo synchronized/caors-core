@@ -23,13 +23,13 @@ bool contains_host(const any& owner, const void* host) {
   return address >= start && address - start < owner.size();
 }
 
-struct direct_location {
-  any_ref target;
+template <typename Ref> struct direct_location {
+  Ref target;
 
   location_access access() const {
     const auto* storage = target.get_type().storage_ops();
     const auto* native = target.get_type().native_ops();
-    const bool mut = target.mutable_data() != nullptr;
+    const bool mut = target.writable();
     return {target.valid(),
             storage && storage->copy_construct,
             target.valid(),
@@ -38,24 +38,24 @@ struct direct_location {
             mut && native && native->move_assign};
   }
   bool aliases_owner(const any& owner) const { return contains_host(owner, target.data()); }
-  any_ref borrow_const() const { return target; }
+  const_any_ref borrow_const() const { return target; }
   any_ref borrow_mutable() const { return target; }
   result<any> read(memory_resource* r) const {
     return any::copy_from_raw(target.get_type(), target.data(), r);
   }
-  result<void> write_copy(const any_ref& source) const {
+  result<void> write_copy(const const_any_ref& source) const {
     const auto* native = target.get_type().native_ops();
     return written(target.data() == source.data() ||
-                   native->copy_assign(target.mutable_data(), source.data()));
+                   native->copy_assign(target.data(), source.data()));
   }
   result<void> write_move(any& source) const {
     const auto* native = target.get_type().native_ops();
-    return written(native->move_assign(target.mutable_data(), source.data()));
+    return written(native->move_assign(target.data(), source.data()));
   }
 };
 
-struct indexed_address {
-  any_ref host;
+template <typename Ref> struct indexed_address {
+  Ref host;
   type element;
   const cap::sequence_ops* sequence;
   const cap::sequence_identity_ops* identity;
@@ -68,20 +68,22 @@ struct indexed_address {
     return identity ? identity->find_index(host.data(), id) : std::optional{index};
   }
 
-  any_ref current() const {
+  template <bool Write> std::conditional_t<Write, any_ref, const_any_ref> current() const {
     auto at = position();
     if (!at)
       return {};
-    if (host.writable() && sequence->mutable_element) {
-      if (auto* value = sequence->mutable_element(host.mutable_data(), *at))
-        return detail::any_ref_access::from_erased(element, value, true);
+    if constexpr (Write) {
+      auto* value =
+          sequence->mutable_element ? sequence->mutable_element(host.data(), *at) : nullptr;
+      return detail::any_ref_access::from_erased(element, value);
+    } else {
+      return detail::any_ref_access::from_erased(element, sequence->element(host.data(), *at));
     }
-    return detail::any_ref_access::from_erased(element, sequence->element(host.data(), *at), false);
   }
 };
 
-struct proxy_location {
-  indexed_address address;
+template <typename Ref> struct proxy_location {
+  indexed_address<Ref> address;
 
   location_access access() const {
     auto at = address.position();
@@ -91,7 +93,7 @@ struct proxy_location {
     return {available, available && storage && storage->copy_construct, false, false, writable,
             false};
   }
-  any_ref borrow_const() const { return {}; }
+  const_any_ref borrow_const() const { return {}; }
   any_ref borrow_mutable() const { return {}; }
   bool aliases_owner(const any& owner) const { return contains_host(owner, address.host.data()); }
   result<any> read(memory_resource* resource) const {
@@ -105,103 +107,117 @@ struct proxy_location {
       return unexpected{error{registration_errc::invalid_field}};
     return copy;
   }
-  result<void> write_copy(const any_ref& source) const {
+  result<void> write_copy(const const_any_ref& source) const {
     auto at = address.position();
     return written(at && address.host.writable() && address.sequence->write_proxy &&
-                   address.sequence->write_proxy(address.host.mutable_data(), *at, source.data()));
+                   address.sequence->write_proxy(address.host.data(), *at, source.data()));
   }
-  result<void> write_move(any& source) const {
-    return write_copy(detail::any_ref_access::read_only(source.borrow_const()));
-  }
+  result<void> write_move(any& source) const { return write_copy(source.borrow_const()); }
 };
 
-struct optional_address {
-  any_ref host;
+template <typename Ref> struct optional_address {
+  Ref host;
   type element;
   const cap::optional_ops* ops;
 
-  any_ref current() const {
+  template <bool Write> std::conditional_t<Write, any_ref, const_any_ref> current() const {
     const void* data = host.data();
     if (!data || !ops->has_value(data))
       return {};
-    if (void* writable = host.mutable_data(); writable && ops->mutable_value) {
-      if (auto* value = ops->mutable_value(writable))
-        return detail::any_ref_access::from_erased(element, value, true);
+    if constexpr (Write) {
+      auto* value = ops->mutable_value ? ops->mutable_value(host.data()) : nullptr;
+      return detail::any_ref_access::from_erased(element, value);
+    } else {
+      return detail::any_ref_access::from_erased(element, ops->value(data));
     }
-    return detail::any_ref_access::from_erased(element, ops->value(data), false);
   }
 };
 
-struct variant_address {
-  any_ref host;
+template <typename Ref> struct variant_address {
+  Ref host;
   type element;
   const cap::variant_ops* ops;
   std::size_t index;
-  any_ref current() const {
+  template <bool Write> std::conditional_t<Write, any_ref, const_any_ref> current() const {
     if (!host.valid() || ops->index(host.data()) != index)
       return {};
-    if (host.writable() && ops->mutable_value) {
-      if (auto* value = ops->mutable_value(host.mutable_data(), index))
-        return detail::any_ref_access::from_erased(element, value, true);
+    if constexpr (Write) {
+      auto* value = ops->mutable_value ? ops->mutable_value(host.data(), index) : nullptr;
+      return detail::any_ref_access::from_erased(element, value);
+    } else {
+      return detail::any_ref_access::from_erased(element, ops->value(host.data(), index));
     }
-    return detail::any_ref_access::from_erased(element, ops->value(host.data(), index), false);
   }
 };
 
 template <cap::access A> struct owned_address {
-  any_ref host;
+  basic_any_ref<A> host;
   cap::owned_object_view<A> owner;
   type element;
-  any_ref current() const {
-    auto object = owner.object();
-    return element.same_context_type(object.get_type()) ? object : any_ref{};
+  template <bool Write> std::conditional_t<Write, any_ref, const_any_ref> current() const {
+    auto object = [&] {
+      if constexpr (Write)
+        return owner.object();
+      else
+        return owner.as_const().object();
+    }();
+    return element.same_context_type(object.get_type()) ? object : decltype(object){};
   }
 };
 
-struct mapped_address {
-  any_ref host;
+template <typename Ref> struct mapped_address {
+  Ref host;
   type element;
   const cap::associative_ops* ops;
   key_step key;
 
-  any_ref current() const {
+  template <bool Write> std::conditional_t<Write, any_ref, const_any_ref> current() const {
     if (!host.valid())
       return {};
-    if (host.writable() && ops->find_mutable) {
-      if (auto* value = ops->find_mutable(host.mutable_data(), key.ref().data()))
-        return detail::any_ref_access::from_erased(element, value, true);
+    if constexpr (Write) {
+      auto* value = ops->find_mutable ? ops->find_mutable(host.data(), key.ref().data()) : nullptr;
+      return detail::any_ref_access::from_erased(element, value);
+    } else {
+      return detail::any_ref_access::from_erased(element, ops->find(host.data(), key.ref().data()));
     }
-    return detail::any_ref_access::from_erased(element, ops->find(host.data(), key.ref().data()),
-                                               false);
   }
 };
 
 template <typename Address> struct located_element {
   Address address;
-  location_access access() const { return direct_location{address.current()}.access(); }
-  any_ref borrow_const() const { return address.current(); }
-  any_ref borrow_mutable() const { return address.current(); }
-  bool aliases_owner(const any& owner) const {
-    return contains_host(owner, address.host.data()) || owner.data() == address.current().data();
+  location_access access() const {
+    if constexpr (std::is_same_v<decltype(address.host), any_ref>) {
+      if (auto target = address.template current<true>())
+        return direct_location<decltype(target)>{target}.access();
+    }
+    return direct_location<const_any_ref>{address.template current<false>()}.access();
   }
-  result<any> read(memory_resource* r) const { return direct_location{address.current()}.read(r); }
-  result<void> write_copy(const any_ref& source) const {
-    auto target = address.current();
-    if (!target.mutable_data())
+  const_any_ref borrow_const() const { return address.template current<false>(); }
+  any_ref borrow_mutable() const { return address.template current<true>(); }
+  bool aliases_owner(const any& owner) const {
+    return contains_host(owner, address.host.data()) ||
+           owner.data() == address.template current<false>().data();
+  }
+  result<any> read(memory_resource* r) const {
+    return direct_location<const_any_ref>{address.template current<false>()}.read(r);
+  }
+  result<void> write_copy(const const_any_ref& source) const {
+    auto target = address.template current<true>();
+    if (!target.data())
       return written(false);
-    return direct_location{target}.write_copy(source);
+    return direct_location<decltype(target)>{target}.write_copy(source);
   }
   result<void> write_move(any& source) const {
-    auto target = address.current();
-    if (!target.mutable_data())
+    auto target = address.template current<true>();
+    if (!target.data())
       return written(false);
-    return direct_location{target}.write_move(source);
+    return direct_location<decltype(target)>{target}.write_move(source);
   }
 };
 
 } // namespace
 
-result<key_step> key_step::copy(const any_ref& key) {
+result<key_step> key_step::copy(const const_any_ref& key) {
   if (!key)
     return unexpected{error{registration_errc::invalid_argument}};
   if (auto text = key.try_get<std::string_view>()) {
@@ -227,9 +243,9 @@ result<key_step> key_step::copy(const any_ref& key) {
   return key_step{std::make_shared<any>(std::move(copy))};
 }
 
-template <bool Mutable> basic_value_ref<Mutable> basic_value_ref<Mutable>::direct(any_ref object) {
+template <bool Mutable> basic_value_ref<Mutable> basic_value_ref<Mutable>::direct(host_ref object) {
   auto native = object.get_type();
-  return locate(std::move(native), direct_location{std::move(object)});
+  return locate(std::move(native), direct_location<decltype(object)>{std::move(object)});
 }
 
 value_ref property::bind(any_ref host) const {
@@ -238,18 +254,20 @@ value_ref property::bind(any_ref host) const {
 }
 
 const_value_ref property::bind(const_any_ref host) const {
-  return bind(detail::any_ref_access::read_only(host)).as_const();
+  auto binding = detail::property_binding::compile(host.get_type(), *this);
+  return binding ? binding->bind(host) : const_value_ref{};
 }
 
 template <bool Mutable>
-basic_value_ref<Mutable> basic_value_ref<Mutable>::sequence_element(any_ref host,
+basic_value_ref<Mutable> basic_value_ref<Mutable>::sequence_element(host_ref host,
                                                                     std::size_t index) {
   return bound_element(host, cap::detail::selected_binding<cap::sequence>(host.get_type()), nullptr,
                        index, {});
 }
 
 template <bool Mutable>
-basic_value_ref<Mutable> basic_value_ref<Mutable>::identified_element(any_ref host, base::guid id) {
+basic_value_ref<Mutable> basic_value_ref<Mutable>::identified_element(host_ref host,
+                                                                      base::guid id) {
   if (!id)
     return {};
   return bound_element(host, cap::detail::selected_binding<cap::sequence>(host.get_type()),
@@ -259,7 +277,7 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::identified_element(any_ref ho
 
 template <bool Mutable>
 basic_value_ref<Mutable>
-basic_value_ref<Mutable>::bound_element(any_ref host, const cap::binding<cap::sequence>* sequence,
+basic_value_ref<Mutable>::bound_element(host_ref host, const cap::binding<cap::sequence>* sequence,
                                         const cap::binding<cap::sequence_identity>* identity,
                                         std::size_t index, base::guid id) {
   if (!host.valid() || !sequence || (id && !identity))
@@ -268,19 +286,17 @@ basic_value_ref<Mutable>::bound_element(any_ref host, const cap::binding<cap::se
   if (!element || detail::type_access::registry_of(element) !=
                       detail::type_access::registry_of(host.get_type()))
     return {};
-  if constexpr (!Mutable)
-    host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
-  indexed_address address{host,  element, &sequence->ops, identity ? &identity->ops : nullptr,
-                          index, id};
+  indexed_address<host_ref> address{
+      host, element, &sequence->ops, identity ? &identity->ops : nullptr, index, id};
   if (sequence->ops.read_proxy)
-    return locate(element, proxy_location{std::move(address)});
-  return locate(element, located_element<indexed_address>{std::move(address)});
+    return locate(element, proxy_location<host_ref>{std::move(address)});
+  return locate(element, located_element<indexed_address<host_ref>>{std::move(address)});
 }
 
 template <bool Mutable>
-basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(any_ref host, type_id actual) {
+basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(host_ref host, type_id actual) {
   constexpr auto access = Mutable ? cap::access::read_write : cap::access::read_only;
-  auto owner = host.capability<cap::owned_object, access>();
+  auto owner = host.template capability<cap::owned_object, access>();
   if (!owner)
     return {};
   auto element = owner->dynamic_type();
@@ -291,7 +307,7 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(any_ref host, t
 
 template <bool Mutable>
 basic_value_ref<Mutable>
-basic_value_ref<Mutable>::bound_mapped(any_ref host, const cap::binding<cap::associative>* binding,
+basic_value_ref<Mutable>::bound_mapped(host_ref host, const cap::binding<cap::associative>* binding,
                                        const key_step& key) {
   if (!binding || !host.valid() || !key.ref() ||
       !binding->data.key_type(host.get_type()).same_context_type(key.ref().get_type()))
@@ -300,28 +316,27 @@ basic_value_ref<Mutable>::bound_mapped(any_ref host, const cap::binding<cap::ass
   if (!element || detail::type_access::registry_of(element) !=
                       detail::type_access::registry_of(host.get_type()))
     return {};
-  if constexpr (!Mutable)
-    host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
-  return locate(element, located_element<mapped_address>{{host, element, &binding->ops, key}});
+  return locate(element,
+                located_element<mapped_address<host_ref>>{{host, element, &binding->ops, key}});
 }
 
 template <bool Mutable>
 basic_value_ref<Mutable>
-basic_value_ref<Mutable>::bound_optional(any_ref host, const cap::binding<cap::optional>* binding) {
+basic_value_ref<Mutable>::bound_optional(host_ref host,
+                                         const cap::binding<cap::optional>* binding) {
   if (!binding || !host.valid())
     return {};
   const auto element = binding->data.value_type(host.get_type());
   if (!element || detail::type_access::registry_of(element) !=
                       detail::type_access::registry_of(host.get_type()))
     return {};
-  if constexpr (!Mutable)
-    host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
-  return locate(element, located_element<optional_address>{{host, element, &binding->ops}});
+  return locate(element,
+                located_element<optional_address<host_ref>>{{host, element, &binding->ops}});
 }
 
 template <bool Mutable>
 basic_value_ref<Mutable>
-basic_value_ref<Mutable>::bound_variant(any_ref host, const cap::binding<cap::variant>* binding,
+basic_value_ref<Mutable>::bound_variant(host_ref host, const cap::binding<cap::variant>* binding,
                                         std::size_t index) {
   if (!binding || !host.valid() || index >= binding->data.count)
     return {};
@@ -329,9 +344,8 @@ basic_value_ref<Mutable>::bound_variant(any_ref host, const cap::binding<cap::va
   if (!element || detail::type_access::registry_of(element) !=
                       detail::type_access::registry_of(host.get_type()))
     return {};
-  if constexpr (!Mutable)
-    host = detail::any_ref_access::from_erased(host.get_type(), host.data(), false);
-  return locate(element, located_element<variant_address>{{host, element, &binding->ops, index}});
+  return locate(element,
+                located_element<variant_address<host_ref>>{{host, element, &binding->ops, index}});
 }
 
 template class basic_value_ref<true>;

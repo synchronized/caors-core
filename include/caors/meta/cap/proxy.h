@@ -323,14 +323,12 @@ public:
   using ops_type = Ops;
   basic_convention_view() noexcept = default;
   basic_convention_view(
-      any_ref host,
+      basic_any_ref<A> host,
       const cap::binding<convention_capability<IndexedConventions...>>* binding) noexcept
       : basic_convention_view(host.get_type(), binding ? &binding->ops : nullptr, host) {}
-  basic_convention_view(meta::type owner, const Ops* ops, any_ref source) noexcept {
+  basic_convention_view(meta::type owner, const Ops* ops, basic_any_ref<A> source) noexcept {
     if (owner.same_context_type(source.get_type())) {
-      host_ = A == cap::access::read_only
-                  ? meta::detail::any_ref_access::read_only(source.as_const())
-                  : source;
+      host_ = source;
       ops_ = ops;
     }
   }
@@ -352,22 +350,23 @@ public:
         } else {
           return slot.const_call(host_.data(), std::forward<Args>(args)...);
         }
-      } else if (slot.mutable_call != nullptr && host_.writable()) {
-        if constexpr (std::is_void_v<R>) {
-          slot.mutable_call(host_.mutable_data(), std::forward<Args>(args)...);
-        } else {
-          return slot.mutable_call(host_.mutable_data(), std::forward<Args>(args)...);
+      } else if constexpr (A == cap::access::read_write) {
+        if (slot.mutable_call) {
+          if constexpr (std::is_void_v<R>) {
+            slot.mutable_call(host_.data(), std::forward<Args>(args)...);
+          } else {
+            return slot.mutable_call(host_.data(), std::forward<Args>(args)...);
+          }
         }
       }
     }
-
     if constexpr (!std::is_void_v<R>) {
       return R{};
     }
   }
 
 private:
-  any_ref host_{};
+  basic_any_ref<A> host_{};
   const Ops* ops_ = nullptr;
 };
 

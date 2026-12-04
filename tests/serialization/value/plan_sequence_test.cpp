@@ -76,7 +76,7 @@ TEST_CASE("显式序列映射的采集和恢复使用同一绑定", "[serializat
   auto plans = builder.build().value();
   auto root = plans.find(type).value();
   native values{1, 2};
-  auto ref = meta::any_ref::from(type, &values);
+  auto ref = meta::make_any_ref(type, values);
   CHECK(root.capture(ref).value() == items({core::value{2}, core::value{1}}));
   REQUIRE(root.restore_into(ref, items({core::value{5}, core::value{6}})));
   CHECK(values == native{6, 5});
@@ -105,7 +105,7 @@ TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源
   CHECK(*captured == input);
   container dest(&target);
   dest.emplace_back(9);
-  auto ref = meta::any_ref::from(native, &dest);
+  auto ref = meta::make_any_ref(native, dest);
   calls = 0;
   auto invalid = root.restore_into(ref, items({row(1), core::value{2}}), options);
   REQUIRE_FALSE(invalid);
@@ -138,7 +138,7 @@ TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留
                                                plan_operation::restore_into));
     auto plans = builder.build().value();
     auto root = plans.find(native).value();
-    auto ref = meta::any_ref::from(native, &values);
+    auto ref = meta::make_any_ref(native, values);
     const execution_options options{.result_resource = &output};
     REQUIRE(root.restore_into(ref, input, options));
     CHECK(std::ranges::equal(values, std::array{4, 1, 4}, {}, &item::number));
@@ -175,7 +175,7 @@ TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留
   REQUIRE_FALSE(builder.add_root(type, plan_operation::restore_into));
   auto plans = builder.build().value();
   auto root = plans.find(type).value();
-  REQUIRE(root.restore_into(meta::any_ref::from(type, &small), items({row(3)})));
+  REQUIRE(root.restore_into(meta::make_any_ref(type, small), items({row(3)})));
   REQUIRE(small.uses_inline_storage());
   CHECK(small.front().number == 3);
 }
@@ -201,8 +201,8 @@ TEST_CASE("small_vector 从候选恢复显式删除移动构造的内联元素",
   REQUIRE_FALSE(builder.add_root(native, plan_operation::restore_into));
   auto plans = builder.build().value();
   container values;
-  REQUIRE(plans.find(native).value().restore_into(meta::any_ref::from(native, &values),
-                                                  items({row(7)})));
+  REQUIRE(
+      plans.find(native).value().restore_into(meta::make_any_ref(native, values), items({row(7)})));
   REQUIRE(values.size() == 1);
   CHECK(values.front().number == 7);
   CHECK(values.uses_inline_storage());
@@ -216,7 +216,7 @@ TEST_CASE("链表采集保留失败节点的下标", "[serialization]") {
   REQUIRE_FALSE(builder.add_root(native, plan_operation::capture));
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
-  auto failed = root.capture(meta::any_ref::from(native, &source), {.max_string_bytes = 1});
+  auto failed = root.capture(meta::make_any_ref(native, source), {.max_string_bytes = 1});
   REQUIRE_FALSE(failed);
   CHECK(failed.error().cause.code() == std::make_error_code(std::errc::value_too_large));
   REQUIRE(failed.error().path.size() == 1);
@@ -250,7 +250,7 @@ TEST_CASE("记录内的集合 setter 接收完整候选，出错时报告字段�
   auto type = registry.resolve<roster>();
   auto root = plans.find(type).value();
   roster dest;
-  auto ref = meta::any_ref::from(type, &dest);
+  auto ref = meta::make_any_ref(type, dest);
   auto data = [](core::value seq) {
     return core::value::record(fixture_guid,
                                std::array{core::record_field{"items", std::move(seq)}})
@@ -278,7 +278,7 @@ TEST_CASE("固定序列检查长度和模式，借用序列缺少默认持久化
   auto native = registry.resolve<pair>();
   auto root = plans.find(native).value();
   pair dest{1, 2};
-  auto ref = meta::any_ref::from(native, &dest);
+  auto ref = meta::make_any_ref(native, dest);
   CHECK_FALSE(root.restore_into(ref, items({core::value{3}})));
   CHECK_FALSE(
       root.restore_into(ref, core::value::sequence(core::sequence_mode::identified, {}).value()));
@@ -300,7 +300,7 @@ TEST_CASE("三维原生数组逐维恢复，形状或叶值错误在写入前报
   auto plans = builder.build().value();
   auto root = plans.find(native).value();
   cube target{{{11, 12, 13}}, {{21, 22, 23}}};
-  auto host = meta::any_ref::from(native, &target);
+  auto host = meta::make_any_ref(native, target);
   auto before = root.capture(host).value();
   auto first = items({core::value{1}, core::value{2}, core::value{3}});
   auto second = items({core::value{4}, core::value{5}, core::value{6}});
@@ -357,7 +357,7 @@ TEST_CASE("二维数组恢复容器叶值时保留每个目标元素的资源", 
   matrix target{{cell(&left)}, {cell(&right)}};
   auto input =
       items({items({items({core::value{1}})}), items({items({core::value{2}, core::value{3}})})});
-  REQUIRE(root.restore_into(meta::any_ref::from(native, &target), input,
+  REQUIRE(root.restore_into(meta::make_any_ref(native, target), input,
                             {.result_resource = &temporary}));
   CHECK(std::ranges::equal(target[0][0], std::array{1}));
   CHECK(std::ranges::equal(target[1][0], std::array{2, 3}));
@@ -377,7 +377,7 @@ TEST_CASE("位向量计划采集和恢复布尔序列，失败保留原位与分
   auto root = plans.find(native).value();
   memory::tracking_resource resource;
   bits target(&resource);
-  auto host = meta::any_ref::from(native, &target);
+  auto host = meta::make_any_ref(native, target);
   auto input = items({core::value{true}, core::value{false}, core::value{true}});
   REQUIRE(root.restore_into(host, input));
   CHECK(root.capture(host).value() == input);
@@ -410,7 +410,7 @@ TEST_CASE("序列计划独立选择身份协议并保留 GUID 和顺序", "[seri
                                                       core::sequence_element{a, core::value{11}}})
                          .value();
   container dest;
-  auto host = meta::any_ref::from(native, &dest);
+  auto host = meta::make_any_ref(native, dest);
   REQUIRE(root.restore_into(host, input));
   REQUIRE(dest.size() == 2);
   CHECK(dest.identity_at(0) == b);

@@ -313,7 +313,7 @@ private:
 } // namespace
 
 result<core::value, plan_error> capture_codec(const plan_set_data& plans, std::size_t index,
-                                              const meta::any_ref& source, std::size_t depth,
+                                              const meta::const_any_ref& source, std::size_t depth,
                                               execution_options& options) {
   const auto& codec = plans.nodes[index].codec;
   auto limits = format_limits(options);

@@ -18,7 +18,7 @@ struct model<representation, Traits> {
   static binding<representation> make() {
     representation_ops ops{};
     if constexpr (requires(const native& n) { Traits::to_representation(n); })
-      ops.to = [](const any_ref& src, meta::type dest, memory_resource* r) -> result<any> {
+      ops.to = [](const const_any_ref& src, meta::type dest, memory_resource* r) -> result<any> {
         auto* n = src.try_get<native>();
         if (!n)
           return unexpected{error{registration_errc::invalid_type}};
@@ -26,7 +26,7 @@ struct model<representation, Traits> {
             dest, r, [&] { return Traits::to_representation(*n); });
       };
     if constexpr (requires(const rep& v) { Traits::from_representation(v); })
-      ops.from = [](const any_ref& src, meta::type dest, memory_resource* r) -> result<any> {
+      ops.from = [](const const_any_ref& src, meta::type dest, memory_resource* r) -> result<any> {
         auto* v = src.try_get<rep>();
         if (!v)
           return unexpected{error{registration_errc::invalid_type}};

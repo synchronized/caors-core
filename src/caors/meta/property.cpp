@@ -215,18 +215,16 @@ any property::get_any() const {
 }
 
 any_ref property::get_ref(const any_ref& object) const {
-  const detail::property_record* property = info();
-  const void* address = detail::member_address(owner_, object);
-  if (!property || !address) {
-    return {};
-  }
-
-  const auto type = get_type();
-  return object.writable() ? property->get_ref(type, const_cast<void*>(address))
-                           : property->get_ref(type, address);
+  auto* address = detail::mutable_member_address(owner_, object);
+  return info() && address ? info()->get_ref(get_type(), address) : any_ref{};
 }
 
-any_ref property::get_ref() const {
+const_any_ref property::get_ref(const const_any_ref& object) const {
+  const auto* address = detail::member_address(owner_, object);
+  return info() && address ? info()->get_ref(get_type(), address) : const_any_ref{};
+}
+
+const_any_ref property::get_ref() const {
   const detail::property_record* property = info();
   if (property == nullptr) {
     return {};

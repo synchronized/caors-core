@@ -64,11 +64,14 @@ public:
   [[nodiscard]] static argument from(any_ref value) noexcept {
     argument result{};
     result.ref_ = value;
+    result.mutable_data_ = value.data();
     return result;
   }
 
   [[nodiscard]] static argument from(const_any_ref value) noexcept {
-    return from(detail::any_ref_access::read_only(value));
+    argument result;
+    result.ref_ = value;
+    return result;
   }
 
   [[nodiscard]] static argument ref(const_any_ref value) noexcept { return from(value); }
@@ -82,12 +85,12 @@ public:
 
   /** @brief 从可写 C++ 对象创建左值参数。 */
   template <typename T> [[nodiscard]] static argument ref(T& value) {
-    return from(any_ref::from(value));
+    return from(meta::make_any_ref(value));
   }
 
   /** @brief 从只读 C++ 对象创建 const 左值参数。 */
   template <typename T> [[nodiscard]] static argument cref(const T& value) {
-    return from(any_ref::from_const(value));
+    return from(meta::make_any_ref(std::as_const(value)));
   }
 
   [[nodiscard]] static argument cref(const_any_ref value) noexcept { return from(value); }
@@ -106,7 +109,7 @@ public:
   [[nodiscard]] bool valid() const noexcept { return ref_.valid(); }
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
   [[nodiscard]] meta::type get_type() const noexcept { return ref_.get_type(); }
-  [[nodiscard]] bool writable() const noexcept { return ref_.writable(); }
+  [[nodiscard]] bool writable() const noexcept { return mutable_data_ != nullptr; }
   [[nodiscard]] bool rvalue() const noexcept { return rvalue_; }
 
   template <typename T> [[nodiscard]] bool matches_type() const noexcept {
@@ -120,11 +123,12 @@ public:
 
   template <typename T>
   [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() const noexcept {
-    return valid() ? ref_.template try_get_mutable<T>() : nullptr;
+    return matches_type<T>() ? static_cast<std::remove_cvref_t<T>*>(mutable_data_) : nullptr;
   }
 
 private:
-  any_ref ref_{};
+  const_any_ref ref_{};
+  void* mutable_data_{};
   bool rvalue_ = false;
 };
 
@@ -160,7 +164,7 @@ template <typename T> argument carg(const T&&) = delete;
 template <typename T>
   requires(!std::is_const_v<T>)
 [[nodiscard]] argument move_arg(T& value) {
-  return argument::move(any_ref::from(value));
+  return argument::move(meta::make_any_ref(value));
 }
 
 /** @brief 从已有运行期引用创建命名左值参数。 */

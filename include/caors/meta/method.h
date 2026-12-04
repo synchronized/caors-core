@@ -16,6 +16,7 @@
 #include <string_view>
 #include <type_traits>
 #include <utility>
+#include <variant>
 
 namespace caors::meta {
 
@@ -83,6 +84,7 @@ public:
   }
   [[nodiscard]] static invoke_result value(any value);
   [[nodiscard]] static invoke_result reference(any_ref ref) noexcept;
+  [[nodiscard]] static invoke_result reference(const_any_ref ref) noexcept;
 
   [[nodiscard]] bool succeeded() const noexcept { return kind_ != invoke_result_kind::failed; }
   [[nodiscard]] explicit operator bool() const noexcept { return succeeded(); }
@@ -97,10 +99,13 @@ public:
   [[nodiscard]] any& mutable_value() noexcept { return value_; }
   /** @brief 取得可写返回引用。只读返回或其他结果产生空引用。 */
   [[nodiscard]] any_ref ref() const noexcept {
-    return kind_ == invoke_result_kind::reference ? ref_ : any_ref{};
+    return kind_ == invoke_result_kind::reference ? std::get<any_ref>(ref_) : any_ref{};
   }
   /** @brief 借用可写或只读的原生引用返回值。 */
-  [[nodiscard]] const_any_ref const_ref() const noexcept { return ref_.as_const(); }
+  [[nodiscard]] const_any_ref const_ref() const noexcept {
+    return kind_ == invoke_result_kind::const_reference ? std::get<const_any_ref>(ref_)
+                                                        : ref().as_const();
+  }
 
   template <typename T>
   [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
@@ -108,7 +113,7 @@ public:
       return value_.try_cast<std::remove_cvref_t<T>>();
     }
 
-    return has_reference() ? ref_.template try_get<T>() : nullptr;
+    return has_reference() ? const_ref().template try_get<T>() : nullptr;
   }
 
   template <typename T>
@@ -117,14 +122,14 @@ public:
       return value_.try_cast<std::remove_cvref_t<T>>();
     }
 
-    return has_reference() ? ref_.template try_get_mutable<T>() : nullptr;
+    return ref().template try_get_mutable<T>();
   }
 
 private:
   invoke_result_kind kind_ = invoke_result_kind::failed;
   invoke_failure_reason failure_reason_ = invoke_failure_reason::none;
   any value_{};
-  any_ref ref_{};
+  std::variant<any_ref, const_any_ref> ref_{};
 };
 
 /**
@@ -160,16 +165,12 @@ public:
   [[nodiscard]] invoke_result invoke(any_ref object, std::span<const argument> arguments = {},
                                      argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke(const_any_ref object, std::span<const argument> arguments = {},
-                                     argument_match_options options = {}) const {
-    return invoke(detail::any_ref_access::read_only(object), arguments, options);
-  }
+                                     argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke(any_ref object, std::span<const named_argument> arguments,
                                      argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke(const_any_ref object,
                                      std::span<const named_argument> arguments,
-                                     argument_match_options options = {}) const {
-    return invoke(detail::any_ref_access::read_only(object), arguments, options);
-  }
+                                     argument_match_options options = {}) const;
 
   /** @brief 调用全局函数，保留 void / 值 / 引用返回语义。 */
   [[nodiscard]] invoke_result invoke(std::span<const argument> arguments = {},
@@ -284,16 +285,12 @@ public:
   [[nodiscard]] invoke_result invoke(any_ref object, std::span<const argument> arguments = {},
                                      argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke(const_any_ref object, std::span<const argument> arguments = {},
-                                     argument_match_options options = {}) const {
-    return invoke(detail::any_ref_access::read_only(object), arguments, options);
-  }
+                                     argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke(any_ref object, std::span<const named_argument> arguments,
                                      argument_match_options options = {}) const;
   [[nodiscard]] invoke_result invoke(const_any_ref object,
                                      std::span<const named_argument> arguments,
-                                     argument_match_options options = {}) const {
-    return invoke(detail::any_ref_access::read_only(object), arguments, options);
-  }
+                                     argument_match_options options = {}) const;
 
   /** @brief 调用唯一匹配的全局函数重载，保留 void / 值 / 引用返回语义。 */
   [[nodiscard]] invoke_result invoke(std::span<const argument> arguments = {},

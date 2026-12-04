@@ -259,11 +259,11 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
   const auto codec = type.capability<serialization::cap::codec>();
   REQUIRE(codec);
   sample host{25};
-  auto readonly = meta::any_ref::from(type, &std::as_const(host));
+  auto readonly = meta::make_any_ref(type, std::as_const(host));
   REQUIRE(codec.bind(readonly));
-  CHECK_FALSE(codec.bind<meta::cap::access::read_write>(readonly));
+  static_assert(!std::convertible_to<decltype(readonly), meta::any_ref>);
   auto foreign = registry_with_codec<full_codec>();
-  CHECK_FALSE(codec.bind(meta::any_ref::from(foreign.resolve<sample>(), &host)));
+  CHECK_FALSE(codec.bind(meta::make_any_ref(foreign.resolve<sample>(), host)));
   CHECK(codec.can_write());
   CHECK(codec.can_construct());
   CHECK(codec.can_restore_into());
@@ -273,7 +273,7 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
   auto plans = builder.build().value();
   auto root = plans.find(type).value();
   sample item{47};
-  auto ref = meta::any_ref::from(type, &item);
+  auto ref = meta::make_any_ref(type, item);
   auto captured = root.capture(ref);
   REQUIRE(captured);
   auto json = json::encode(*captured);
@@ -353,7 +353,7 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
   auto compiled = plans.build().value();
   auto root = compiled.find(type).value();
   envelope object;
-  auto target = meta::any_ref::from(type, &object);
+  auto target = meta::make_any_ref(type, object);
   core::record_field count{"count", core::value{11}};
   core::record_field inner{"inner", core::value::record({}, std::span{&count, 1U}).value()};
   REQUIRE(root.restore_into(target, core::value::record(outer_id, std::span{&inner, 1U}).value()));
@@ -398,7 +398,7 @@ TEST_CASE("Codec 的嵌套容器保留标签、键和元素身份并计入共享
   const auto type = registry.resolve<sample>();
   auto root = plans.find(type).value();
   sample source{7};
-  auto ref = meta::any_ref::from(type, &source);
+  auto ref = meta::make_any_ref(type, source);
   execution_options limits{};
   limits.max_nodes = 5;
   limits.max_depth = 4;
@@ -446,7 +446,7 @@ TEST_CASE("Codec 错误的事件序列不能发布部分值", "[serialization][c
   auto root = plans.find(type).value();
   for (const int n : {0, 1}) {
     sample value{n};
-    auto out = root.capture(meta::any_ref::from(type, &value));
+    auto out = root.capture(meta::make_any_ref(type, value));
     REQUIRE_FALSE(out);
     CHECK(out.error().cause == serialization::errc::invalid_argument);
   }
@@ -527,7 +527,7 @@ TEST_CASE("同一数组的序列和自定义映射绑定分别安装自己的候
   REQUIRE(plans);
   auto root = plans->find(type).value();
   pair_array values{};
-  auto ref = meta::any_ref::from(type, &values);
+  auto ref = meta::make_any_ref(type, values);
   REQUIRE(root.restore_into(ref, input));
   CHECK(values == pair_array{5, 9});
   CHECK(root.capture(ref).value() == input);
@@ -609,7 +609,7 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   }
   REQUIRE(compiled);
   pair_array input{3, 7};
-  auto value = compiled->find(type).value().capture(meta::any_ref::from(type, &input));
+  auto value = compiled->find(type).value().capture(meta::make_any_ref(type, input));
   REQUIRE(value);
   REQUIRE(value->kind() == expected);
   if (expected == core::value_kind::int64)
@@ -647,7 +647,7 @@ TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册
   auto compiled = defaults.build().value();
   pair_array values{1, 2};
   auto type = other.resolve<pair_array>();
-  auto captured = compiled.find(type).value().capture(meta::any_ref::from(type, &values));
+  auto captured = compiled.find(type).value().capture(meta::make_any_ref(type, values));
   REQUIRE(captured);
   CHECK(captured->kind() == core::value_kind::sequence);
 }
@@ -665,7 +665,7 @@ TEST_CASE("显式记录优先于为同一类型登记的 Codec", "[serialization
   REQUIRE_FALSE(plans.add_root(type));
   auto compiled = plans.build().value();
   sample input{5};
-  auto value = compiled.find(type).value().capture(meta::any_ref::from(type, &input)).value();
+  auto value = compiled.find(type).value().capture(meta::make_any_ref(type, input)).value();
   CHECK(reader_node{value}.find("native_count").has_value());
 }
 struct envelope_sample {

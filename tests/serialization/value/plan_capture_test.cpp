@@ -75,12 +75,12 @@ TEST_CASE("从本代显式根采集授权字段并写出自描述文档", "[seri
   auto plan = compiled->find(registry.resolve<actor>());
   REQUIRE(plan);
   actor source{{1.25F}, 6};
-  auto value = plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source));
+  auto value = plan->capture(meta::make_any_ref(registry.resolve<actor>(), source));
   REQUIRE(value);
   CHECK_FALSE(
-      plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source), {.max_depth = 2}));
+      plan->capture(meta::make_any_ref(registry.resolve<actor>(), source), {.max_depth = 2}));
   CHECK_FALSE(
-      plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source), {.max_nodes = 3}));
+      plan->capture(meta::make_any_ref(registry.resolve<actor>(), source), {.max_nodes = 3}));
   source.transient = 0;
   auto encoded = serialization::json::encode(*value);
   REQUIRE(encoded);
@@ -90,11 +90,11 @@ TEST_CASE("从本代显式根采集授权字段并写出自描述文档", "[seri
   auto decoded = serialization::json::decode(*encoded);
   REQUIRE(decoded);
   CHECK(*decoded == *value);
-  CHECK_FALSE(plan->capture(meta::any_ref::from(registry.resolve<position>(), &source.location)));
+  CHECK_FALSE(plan->capture(meta::make_any_ref(registry.resolve<position>(), source.location)));
   auto other = generation();
   CHECK(plans.add_root(other.resolve<actor>()));
-  CHECK_FALSE(plan->capture(meta::any_ref::from(other.resolve<actor>(), &source)));
-  CHECK(plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source)));
+  CHECK_FALSE(plan->capture(meta::make_any_ref(other.resolve<actor>(), source)));
+  CHECK(plan->capture(meta::make_any_ref(registry.resolve<actor>(), source)));
 }
 
 TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置", "[serialization]") {
@@ -137,7 +137,7 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   CHECK(
       facade.target_type().same_context_type(registry.resolve<identity_reference_test::target>()));
   native ref;
-  auto host = meta::any_ref::from(type, &ref);
+  auto host = meta::make_any_ref(type, ref);
   auto view = host.capability<contract, meta::cap::access::read_write>();
   REQUIRE(view);
   CHECK(view->as_const().read().value() == guid{});
@@ -157,7 +157,7 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   CHECK(view->read().value() == guid{});
   CHECK(root.capture(host).value() == core::value{guid{}});
   const auto other = meta::registry_builder{}.build().value();
-  CHECK_FALSE(facade.bind(meta::any_ref::from(other.resolve<native>(), &ref)));
+  CHECK_FALSE(facade.bind(meta::make_any_ref(other.resolve<native>(), ref)));
 }
 
 TEST_CASE("只读引用绑定支持采集，拒绝要求写入的计划", "[serialization][capability]") {
@@ -208,7 +208,7 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   auto registry = builder.build().value();
   auto type = registry.resolve<float>();
   float number = 41.0f;
-  auto host = meta::any_ref::from(type, &number);
+  auto host = meta::make_any_ref(type, number);
   auto view = host.capability<contract, meta::cap::access::read_write>();
   REQUIRE(view);
   float single = 0;

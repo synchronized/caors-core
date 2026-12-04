@@ -297,7 +297,7 @@ private:
     if (!type)
       return {};
     return argument::from(
-        any_ref_access::from_erased(*type, default_arguments_[default_index].data(), false));
+        any_ref_access::from_erased(*type, default_arguments_[default_index].data()));
   }
 
   [[nodiscard]] vector<argument>

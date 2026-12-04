@@ -45,7 +45,7 @@ TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
   const auto type = caors::meta::resolve<move_only_sequence>();
   REQUIRE(type.capability<caors::meta::cap::sequence>());
   CHECK_FALSE(caors::any::copy_from_raw(type, &source));
-  auto view = caors::meta::any_ref::from(source)
+  auto view = caors::meta::make_any_ref(source)
                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
                   .value();
   REQUIRE(view);
@@ -64,7 +64,7 @@ TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta
   CHECK(type.id() != caors::meta::resolve<caors::small_vector<int, 8>>().id());
 
   small_type values{1, 2};
-  auto view = caors::meta::any_ref::from(values)
+  auto view = caors::meta::make_any_ref(values)
                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
                   .value();
   REQUIRE(view);
@@ -388,7 +388,7 @@ TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][c
   auto registry = builder.build().value();
   auto type = registry.resolve<native>();
   native values{11, 22};
-  auto host = caors::meta::any_ref::from(type, &values);
+  auto host = caors::meta::make_any_ref(type, values);
   auto facade = type.capability<cap::sequence>();
   REQUIRE(facade);
   CHECK(facade.fixed_extent() == 1);
@@ -400,10 +400,11 @@ TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][c
   CHECK(location.try_borrow_const().data() == &values.back());
   CHECK_FALSE(location.borrowable());
   CHECK(view->as_const().at(0).try_borrow_const().data() == &values.back());
-  CHECK_FALSE(facade.bind<cap::access::read_write>(
-      caors::meta::any_ref::from(type, &std::as_const(values))));
+  static_assert(
+      !std::convertible_to<decltype(caors::meta::make_any_ref(type, std::as_const(values))),
+                           caors::any_ref>);
   auto other = caors::meta::registry_builder{}.build().value();
-  CHECK_FALSE(facade.bind(caors::meta::any_ref::from(other.resolve<native>(), &values)));
+  CHECK_FALSE(facade.bind(caors::meta::make_any_ref(other.resolve<native>(), values)));
   CHECK_FALSE(type.capability<cap::sequence_identity>());
 }
 
@@ -415,7 +416,7 @@ TEST_CASE("身份定位随 GUID 移动并在同一身份重插后恢复", "[meta
   native values;
   REQUIRE(values.emplace(0, a, 10));
   REQUIRE(values.emplace(1, b, 20));
-  auto host = caors::meta::any_ref::from(values);
+  auto host = caors::meta::make_any_ref(values);
   auto identity = host.capability<cap::sequence_identity>();
   REQUIRE(identity);
   auto location = identity->find(a);
@@ -449,7 +450,9 @@ TEST_CASE("动态序列按最终下标移动并在插入成功时消费候选", 
     auto facade = type.template capability<cap::sequence>();
     REQUIRE(facade.resizable());
     REQUIRE(facade.reorderable());
-    auto view = facade.template bind<cap::access::read_write>(any_ref::from(type, &values)).value();
+    auto view =
+        facade.template bind<cap::access::read_write>(caors::meta::make_any_ref(type, values))
+            .value();
     int n = 5;
     auto value = any::copy_from_raw(registry.resolve<int>(), &n);
     auto foreign = any::copy_from_raw(other.resolve<int>(), &n);
@@ -518,7 +521,7 @@ TEST_CASE("身份批量替换同时校验位置和 GUID 绑定", "[meta][capabil
 TEST_CASE("定长数组和借用区间按元素可写性声明重排能力", "[meta][capability]") {
   using namespace caors::meta;
   std::array<int, 3> storage{1, 2, 3};
-  auto array = any_ref::from(storage);
+  auto array = caors::meta::make_any_ref(storage);
   auto facade = array.get_type().capability<cap::sequence>();
   CHECK(facade.fixed_extent() == 3);
   CHECK_FALSE(facade.resizable());
@@ -528,14 +531,16 @@ TEST_CASE("定长数组和借用区间按元素可写性声明重排能力", "[m
   REQUIRE(view.move(0, 2));
   CHECK((storage == std::array{2, 3, 1}));
   std::span<int> span{storage};
-  auto dynamic = any_ref::from(span).get_type().capability<cap::sequence>();
+  auto dynamic = caors::meta::make_any_ref(span).get_type().capability<cap::sequence>();
   CHECK(dynamic.fixed_extent() == cap::dynamic_sequence_size);
   CHECK_FALSE(dynamic.resizable());
   CHECK(dynamic.reorderable());
   std::span<const int> frozen{storage};
-  CHECK_FALSE(any_ref::from(frozen).get_type().capability<cap::sequence>().reorderable());
+  CHECK_FALSE(
+      caors::meta::make_any_ref(frozen).get_type().capability<cap::sequence>().reorderable());
   std::vector<bool> bits{true, false, false};
-  auto bit_view = any_ref::from(bits).capability<cap::sequence, cap::access::read_write>().value();
+  auto bit_view =
+      caors::meta::make_any_ref(bits).capability<cap::sequence, cap::access::read_write>().value();
   REQUIRE(bit_view.move(0, 2));
   REQUIRE(bit_view.insert(1, any::from(true)));
   CHECK((bits == std::vector<bool>{false, true, false, true}));
@@ -547,7 +552,7 @@ TEST_CASE("带身份的序列只允许提供唯一 GUID 的插入并保持移动
   constexpr auto b = caors::guid::literal("5c73dfeb-22d3-43d0-9a5f-b20c7714595b");
   caors::core::identified_sequence<int> values;
   REQUIRE(values.emplace(0, a, 10));
-  auto host = any_ref::from(values);
+  auto host = caors::meta::make_any_ref(values);
   CHECK(host.get_type().capability<cap::sequence>().resizable());
   auto sequence = host.capability<cap::sequence, cap::access::read_write>().value();
   auto identity = host.capability<cap::sequence_identity, cap::access::read_write>().value();
@@ -591,7 +596,7 @@ TEST_CASE("显式身份绑定限制普通序列视图插入元素", "[meta][capa
                     .commit());
   auto registry = builder.build().value();
   native values{1};
-  auto host = any_ref::from(registry.resolve<native>(), &values);
+  auto host = caors::meta::make_any_ref(registry.resolve<native>(), values);
   CHECK(host.capability<cap::sequence_identity>().value().identity_at(0) == id);
   CHECK_FALSE(host.get_type().capability<cap::sequence>().resizable());
   auto value = any::copy_from_raw(registry.resolve<int>(), &values.front());
@@ -604,7 +609,7 @@ TEST_CASE("显式身份绑定限制普通序列视图插入元素", "[meta][capa
 TEST_CASE("原生数组保留逐维长度，元素访问遵守宿主权限", "[meta][capability]") {
   using namespace caors::meta;
   int matrix[2][3]{{1, 2, 3}, {4, 5, 6}};
-  auto host = any_ref::from(matrix);
+  auto host = caors::meta::make_any_ref(matrix);
   auto outer = host.get_type().capability<cap::sequence>();
   REQUIRE(outer.fixed_extent() == 2);
   auto inner = outer.element_type().capability<cap::sequence>();
@@ -618,7 +623,8 @@ TEST_CASE("原生数组保留逐维长度，元素访问遵守宿主权限", "[m
   auto candidate = any::from(8);
   REQUIRE(row.at(1).set(std::move(candidate)));
   CHECK(matrix[1][1] == 8);
-  CHECK_FALSE(inner.bind<cap::access::read_write>(any_ref::from(std::as_const(matrix[1]))));
+  static_assert(!std::convertible_to<decltype(caors::meta::make_any_ref(std::as_const(matrix[1]))),
+                                     caors::any_ref>);
 }
 
 namespace {

@@ -128,7 +128,7 @@ public:
   void set(std::size_t row, std::size_t column, int value) const
     requires(A == cap::access::read_write)
   {
-    this->binding_->ops.set(this->host_.mutable_data(), row, column, value);
+    this->binding_->ops.set(this->host_.data(), row, column, value);
   }
 };
 
@@ -286,7 +286,7 @@ TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", 
   REQUIRE(capability);
 
   owned_matrix matrix{};
-  auto matrix_ref = caors::meta::any_ref::from(type, &matrix);
+  auto matrix_ref = caors::meta::make_any_ref(type, matrix);
   auto view = capability.bind<cap::access::read_write>(matrix_ref);
   REQUIRE(view);
   view->set(1, 0, 17);
@@ -297,11 +297,12 @@ TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", 
   auto readonly = matrix_ref.as_const().capability<matrix_capability>();
   REQUIRE(readonly);
   CHECK(readonly->get(1, 0) == 17);
-  CHECK_FALSE(capability.bind<cap::access::read_write>(
-      caors::meta::any_ref::from(type, &std::as_const(matrix))));
+  static_assert(
+      !std::convertible_to<decltype(caors::meta::make_any_ref(type, std::as_const(matrix))),
+                           caors::any_ref>);
 
   int wrong_value = 0;
-  CHECK_FALSE(capability.bind(caors::meta::any_ref::from(wrong_value)));
+  CHECK_FALSE(capability.bind(caors::meta::make_any_ref(wrong_value)));
 }
 
 TEST_CASE("纯类型级创建器协议通过 facade 调用", "[meta]") {
@@ -365,7 +366,7 @@ TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]
   REQUIRE(facade);
   CHECK(facade.create().values[0] == 5);
   CHECK(facade.make().values[1] == 9);
-  const auto host = caors::meta::any_ref::from(type, &matrix);
+  const auto host = caors::meta::make_any_ref(type, matrix);
   auto reader = host.capability<C>();
   REQUIRE(reader);
   reader->set(1, 1, 12);
@@ -395,12 +396,13 @@ TEST_CASE("Proxy 绑定校验函数表、宿主权限和注册代", "[meta]") {
   auto facade = owner.capability<C>();
   REQUIRE(facade);
   builder_proxy_matrix matrix{};
-  CHECK_FALSE(facade.bind(meta::any_ref::from(other.resolve<builder_proxy_matrix>(), &matrix)));
-  const auto reader = facade.bind(meta::any_ref::from(owner, &matrix).as_const());
+  CHECK_FALSE(
+      facade.bind(caors::meta::make_any_ref(other.resolve<builder_proxy_matrix>(), matrix)));
+  const auto reader = facade.bind(caors::meta::make_any_ref(owner, matrix).as_const());
   REQUIRE(reader);
   CHECK(reader->rows() == 2);
-  auto readonly = meta::any_ref::from(owner, &std::as_const(matrix));
-  CHECK_FALSE(facade.bind<meta::cap::access::read_write>(readonly));
+  auto readonly = caors::meta::make_any_ref(owner, std::as_const(matrix));
+  static_assert(!std::convertible_to<decltype(readonly), caors::any_ref>);
 }
 
 TEST_CASE("meta - type capability facade binds built in value views", "[meta]") {
@@ -412,17 +414,17 @@ TEST_CASE("meta - type capability facade binds built in value views", "[meta]") 
   CHECK(sequence_type.capability<caors::meta::cap::sequence>());
   CHECK(sequence.element_type().id() == caors::meta::resolve<int>().id());
 
-  const auto view = sequence.bind(caors::meta::any_ref::from(values));
+  const auto view = sequence.bind(caors::meta::make_any_ref(values));
   REQUIRE(view);
   CHECK(view->size() == 3);
 
   const auto direct_view =
-      caors::meta::any_ref::from(values).capability<caors::meta::cap::sequence>();
+      caors::meta::make_any_ref(values).capability<caors::meta::cap::sequence>();
   REQUIRE(direct_view);
   CHECK(direct_view->size() == 3);
 
   int wrong_value = 0;
-  CHECK_FALSE(sequence.bind(caors::meta::any_ref::from(wrong_value)));
+  CHECK_FALSE(sequence.bind(caors::meta::make_any_ref(wrong_value)));
   CHECK_FALSE(caors::meta::resolve<int>().capability<caors::meta::cap::sequence>());
 }
 
@@ -434,7 +436,7 @@ TEST_CASE("meta - enum type capability facade converts bound enum values", "[met
   auto capability = type.capability<cap::enumeration>();
   REQUIRE(capability);
   CHECK(capability.is_signed());
-  auto ref = caors::meta::any_ref::from(value);
+  auto ref = caors::meta::make_any_ref(value);
   auto view = capability.bind<cap::access::read_write>(ref);
   REQUIRE(view);
   CHECK(view->read() == cap::enumeration_number{std::int64_t{9}});
@@ -444,11 +446,11 @@ TEST_CASE("meta - enum type capability facade converts bound enum values", "[met
   REQUIRE(direct);
   CHECK(direct->read() == cap::enumeration_number{std::int64_t{-1}});
   const facade_enum readonly_value = facade_enum::high;
-  auto readonly = caors::meta::any_ref::from(readonly_value);
+  auto readonly = caors::meta::make_any_ref(readonly_value);
   CHECK(capability.bind(readonly));
-  CHECK_FALSE(capability.bind<cap::access::read_write>(readonly));
+  static_assert(!std::convertible_to<decltype(readonly), caors::any_ref>);
   int wrong_type = 0;
-  CHECK_FALSE(capability.bind(caors::meta::any_ref::from(wrong_type)));
+  CHECK_FALSE(capability.bind(caors::meta::make_any_ref(wrong_type)));
 }
 
 TEST_CASE("同一函数表类型的两个外部协议按 Contract 独立登记", "[meta]") {

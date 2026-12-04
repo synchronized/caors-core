@@ -76,7 +76,7 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   const auto type = registry.resolve<key>();
   std::array foreign{meta::arg(input)};
   CHECK_FALSE(type.find_construction(meta::construction_source::factory, foreign));
-  std::array local{meta::arg(meta::any_ref::from(registry.resolve<int>(), &input))};
+  std::array local{meta::arg(meta::make_any_ref(registry.resolve<int>(), input))};
   const auto* factory = type.find_construction(meta::construction_source::factory, local);
   REQUIRE(factory);
   CHECK_FALSE(factory->invoke(type, foreign));
@@ -150,7 +150,7 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   CHECK_FALSE(signatures[0].invoke(other.resolve<quantity>()));
 
   int negative = -2;
-  std::array args{meta::arg(meta::any_ref::from(registry.resolve<int>(), &negative))};
+  std::array args{meta::arg(meta::make_any_ref(registry.resolve<int>(), negative))};
   const auto* checked_factory = type.find_construction(meta::construction_source::factory, args);
   REQUIRE(checked_factory == &signatures[1]);
   auto rejected = checked_factory->invoke(type, args);
@@ -202,7 +202,7 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   quantity_slot slot;
   auto owner = registry.resolve<quantity_slot>();
   const auto field = owner.find_property("stored");
-  auto target = field.bind(meta::any_ref::from(owner, &slot));
+  auto target = field.bind(meta::make_any_ref(owner, slot));
   CHECK_FALSE(root.construct(data(2)));
   REQUIRE_FALSE(root.replace(target, data(-1)));
   CHECK(calls == 1);
@@ -223,15 +223,15 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   CHECK(slot.reads == 1);
   CHECK(slot.stored.value == 9);
 
-  auto direct = meta::value_ref::direct(meta::any_ref::from(native, &slot.stored));
+  auto direct = meta::value_ref::direct(meta::make_any_ref(native, slot.stored));
   REQUIRE(root.replace(direct, data(12)));
   CHECK(slot.stored.value == 12);
-  auto readonly =
-      field.bind(meta::any_ref::from(owner, &std::as_const(slot)));
+  auto readonly = field.bind(meta::make_any_ref(owner, std::as_const(slot)));
   const auto before = calls;
-  auto wrong = meta::value_ref::direct(meta::any_ref::from(slot.stored));
+  auto wrong = meta::value_ref::direct(meta::make_any_ref(slot.stored));
   CHECK_FALSE(root.replace(wrong, data(3)));
-  CHECK_FALSE(root.replace(readonly, data(3)));
+  static_assert(std::same_as<decltype(readonly), meta::const_value_ref>);
+  CHECK_FALSE(readonly.writable());
   CHECK(calls == before);
   auto view = std::move(direct).as_const();
   CHECK_FALSE(direct.valid());
@@ -245,7 +245,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   auto native = registry.resolve<items>();
   memory::tracking_resource resource;
   items original{&resource};
-  auto location = meta::value_ref::direct(meta::any_ref::from(native, &original));
+  auto location = meta::value_ref::direct(meta::make_any_ref(native, original));
   auto candidate = meta::any::default_construct(native);
   candidate.try_cast<items>()->push_back(8);
   REQUIRE(location.set(std::move(candidate)));
@@ -263,7 +263,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   CHECK_FALSE(self.set(std::move(owned)));
   REQUIRE(owned);
   std::unique_ptr<int> destination;
-  auto direct = meta::value_ref::direct(meta::any_ref::from(pointer, &destination));
+  auto direct = meta::value_ref::direct(meta::make_any_ref(pointer, destination));
   REQUIRE(direct.set(std::move(owned)));
   REQUIRE(destination);
   CHECK(*destination == 17);

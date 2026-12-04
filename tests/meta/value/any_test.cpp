@@ -207,7 +207,7 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
   CHECK_FALSE(writable.try_set(replacement));
 
   int numeric = 15;
-  caors::any_ref numeric_ref = caors::any_ref::from(numeric);
+  caors::any_ref numeric_ref = caors::meta::make_any_ref(numeric);
   CHECK(numeric_ref.try_set(21));
   CHECK(numeric == 21);
 }
@@ -224,7 +224,7 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
 
   std::vector<std::vector<int>> values{{1, 2}, {3}};
 
-  caors::any_ref reference = caors::any_ref::from(values);
+  caors::any_ref reference = caors::meta::make_any_ref(values);
   REQUIRE(reference.valid());
   CHECK(reference.get_type().name() == "std.vector<std.vector<int>>");
 
@@ -324,7 +324,7 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   require_value_test_meta(test_registry);
 
   int source = 7;
-  caors::any_ref reference = caors::any_ref::from(source);
+  caors::any_ref reference = caors::meta::make_any_ref(source);
 
   CHECK(reference.valid());
   CHECK(reference.writable());
@@ -344,7 +344,7 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   CHECK(source == 17);
 
   const int readonly = 3;
-  auto readonly_reference = caors::any_ref::from_const(readonly);
+  auto readonly_reference = caors::meta::make_any_ref(std::as_const(readonly));
   CHECK(readonly_reference.valid());
   CHECK_FALSE(readonly_reference.writable());
   static_assert(std::same_as<decltype(readonly_reference.try_cast<int>()), const int*>);
@@ -352,7 +352,7 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   CHECK(*readonly_reference.try_get<int>() == 3);
 
   int target = 0;
-  caors::any_ref target_reference = caors::any_ref::from(target);
+  caors::any_ref target_reference = caors::meta::make_any_ref(target);
   CHECK(target_reference.try_set(readonly_reference));
   CHECK(target == 3);
 }
@@ -451,7 +451,7 @@ struct movable_small_value {
 TEST_CASE("抛析构类型可反射借用但无法创建拥有值", "[meta]") {
   using namespace caors::meta;
   borrow_only_value source{17};
-  auto ref = any_ref::from(source);
+  auto ref = caors::meta::make_any_ref(source);
   REQUIRE(ref);
   CHECK(ref.size() == sizeof(source));
   CHECK(ref.get_type().storage_ops() == nullptr);

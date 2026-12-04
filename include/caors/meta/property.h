@@ -80,15 +80,13 @@ public:
   /** @brief 获取全局属性值的精确 C++ 拷贝。成员属性会返回无效 `any`。 */
   [[nodiscard]] any get_any() const;
 
-  /** @brief 获取实例属性值引用；可写实例返回可写引用，只读实例返回只读引用。 */
+  /** @brief 获取实例属性的可写借用。属性仅可读或不允许直接写入时返回空。 */
   [[nodiscard]] any_ref get_ref(const any_ref& object) const;
   /** @brief 从只读宿主读取属性。 */
-  [[nodiscard]] const_any_ref get_ref(const const_any_ref& object) const {
-    return get_ref(detail::any_ref_access::read_only(object));
-  }
+  [[nodiscard]] const_any_ref get_ref(const const_any_ref& object) const;
 
   /** @brief 获取全局属性值的只读运行期引用。成员属性会返回无效引用。 */
-  [[nodiscard]] any_ref get_ref() const;
+  [[nodiscard]] const_any_ref get_ref() const;
 
   /** @brief 从精确 C++ 运行期值写入实例属性。 */
   bool try_set_any(const any_ref& object, const any& source,
@@ -105,7 +103,7 @@ public:
     static_assert(std::is_copy_constructible_v<property_type>,
                   "Reflected property values must be copy constructible");
 
-    const auto ref = get_ref(object);
+    const auto ref = get_ref(object.as_const());
     const property_type* value = ref.template try_get<property_type>();
     if (value == nullptr) {
       return std::nullopt;
@@ -121,7 +119,7 @@ public:
     static_assert(std::is_copy_constructible_v<property_type>,
                   "Reflected property values must be copy constructible");
 
-    const any_ref ref = get_ref();
+    const auto ref = get_ref();
     const property_type* value = ref.template try_get<property_type>();
     if (value == nullptr) {
       return std::nullopt;
@@ -138,8 +136,7 @@ public:
 
   /** @brief 按指定类型写入全局属性值。 */
   template <typename Property> bool try_set(const Property& value) const {
-    const any_ref ref = get_ref();
-    return ref.try_set(value);
+    return try_set_any(any::from(value));
   }
 
 private:

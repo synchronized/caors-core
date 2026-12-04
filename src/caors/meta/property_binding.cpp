@@ -10,10 +10,10 @@
 
 namespace caors::meta::detail {
 namespace {
-struct property_location {
+template <typename Ref> struct property_location {
   const property_record* record;
   type native;
-  any_ref object;
+  Ref object;
   const void* host;
   property_permissions permissions;
 
@@ -34,17 +34,17 @@ struct property_location {
   }
 
   const_any_ref borrow_const() const {
-    return any_ref_access::from_erased(native, record->data(object.data()), false);
+    return any_ref_access::from_erased(native, record->data(object.data()));
   }
   any_ref borrow_mutable() const {
-    return any_ref_access::from_erased(native, record->mutable_data(object.mutable_data()), true);
+    return any_ref_access::from_erased(native, record->mutable_data(object.data()));
   }
   result<any> read(memory_resource* r) const { return record->read(object.data(), native, r); }
-  result<void> write_copy(const any_ref& source) const {
-    return record->set_copy(object.mutable_data(), source.data(), native);
+  result<void> write_copy(const const_any_ref& source) const {
+    return record->set_copy(object.data(), source.data(), native);
   }
   result<void> write_move(any& source) const {
-    return record->set_move(object.mutable_data(), source.data(), native);
+    return record->set_move(object.data(), source.data(), native);
   }
 };
 } // namespace
@@ -87,26 +87,32 @@ result<property_binding> property_binding::compile(const type& host, const prope
   return binding;
 }
 
-value_ref property_binding::bind(any_ref host) const {
+template <bool Mutable>
+basic_value_ref<Mutable>
+property_binding::bind_host(typename basic_value_ref<Mutable>::host_ref host) const {
   if (!host || !host.get_type().same_context_type(owner_))
     return {};
-  const void* address = host.data();
+  auto* address = host.data();
   if (!base_path_.empty()) {
     for (const auto& cast : base_path_)
-      address = cast.const_upcast(address);
+      if constexpr (Mutable)
+        address = cast.mutable_upcast(address);
+      else
+        address = cast.const_upcast(address);
   } else if (!owner_.same_context_type(declaring_)) {
     // 可变的旧注册表没有冻结索引，按当前登记的继承关系定位。
     address = type_access::registry_of(owner_)->upcast(owner_.id(), declaring_.id(), address);
   }
   if (!address)
     return {};
-  auto object = any_ref_access::from_erased(declaring_, address, host.writable());
-  return value_ref::locate(
-      value_type_, property_location{record_, value_type_, object, host.data(), permissions_});
+  auto object = any_ref_access::from_erased(declaring_, address);
+  return basic_value_ref<Mutable>::locate(
+      value_type_,
+      property_location<decltype(object)>{record_, value_type_, object, host.data(), permissions_});
 }
 
-const_value_ref property_binding::bind(const_any_ref host) const {
-  return bind(any_ref_access::read_only(host)).as_const();
-}
+value_ref property_binding::bind(any_ref host) const { return bind_host<true>(host); }
+
+const_value_ref property_binding::bind(const_any_ref host) const { return bind_host<false>(host); }
 
 } // namespace caors::meta::detail

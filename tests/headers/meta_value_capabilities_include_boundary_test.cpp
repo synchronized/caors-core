@@ -14,7 +14,7 @@ TEST_CASE("headers - meta value capabilities expose type facade", "[headers]") {
   auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta::cap::sequence>();
   REQUIRE(sequence);
 
-  auto view = sequence.bind(caors::meta::any_ref::from(values));
+  auto view = sequence.bind(caors::meta::make_any_ref(values));
   REQUIRE(view);
   CHECK(view->size() == 3);
 }
@@ -50,7 +50,7 @@ TEST_CASE("类型级协议使用独立身份且无需对象视图", "[headers][c
   CHECK(cap::contract_id<type_only_contract>() != cap::contract_id<other_contract>());
   CHECK_FALSE(caors::meta::resolve<int>().capability<type_only_contract>());
   std::vector<int> values{7};
-  auto view = caors::meta::any_ref::from(values).capability<cap::sequence>();
+  auto view = caors::meta::make_any_ref(values).capability<cap::sequence>();
   REQUIRE(view);
   CHECK(view->at(0).try_borrow_const().data() == &values.front());
 }

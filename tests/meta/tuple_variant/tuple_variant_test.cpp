@@ -180,7 +180,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
 TEST_CASE("重复原生类型按分支下标定位，切回时重新借用", "[meta][capability]") {
   namespace cap = caors::meta::cap;
   std::variant<int, int> source(std::in_place_index<0>, 4);
-  auto host = caors::meta::any_ref::from(source);
+  auto host = caors::meta::make_any_ref(source);
   auto view = host.capability<cap::variant, cap::access::read_write>();
   REQUIRE(view);
   auto facade = host.get_type().capability<cap::variant>();
@@ -217,7 +217,7 @@ TEST_CASE("失败的分支移动使 valueless 可见", "[meta][capability]") {
   namespace cap = caors::meta::cap;
   using native = std::variant<int, failed_alternative>;
   native source(std::in_place_index<0>, 7), incoming(std::in_place_index<1>);
-  auto view = caors::meta::any_ref::from(source).capability<cap::variant>();
+  auto view = caors::meta::make_any_ref(source).capability<cap::variant>();
   REQUIRE(view);
   auto old = view->value();
   REQUIRE_THROWS(source = std::move(incoming));
@@ -236,7 +236,7 @@ TEST_CASE("不可安装的候选使通用分支适配仅提供只读元素", "[m
   };
   namespace cap = caors::meta::cap;
   std::variant<int, stationary> host;
-  auto view = caors::meta::any_ref::from(host).capability<cap::variant, cap::access::read_write>();
+  auto view = caors::meta::make_any_ref(host).capability<cap::variant, cap::access::read_write>();
   REQUIRE(view);
   CHECK(view->value().readable());
   CHECK_FALSE(view->value().borrowable());

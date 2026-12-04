@@ -14,11 +14,11 @@ template <typename Contract, access A> class keyed_view_base;
 template <typename Contract> class keyed_iterator {
   template <typename, access> friend class keyed_view_base;
   static constexpr bool map = requires(typename Contract::data_type d) { d.mapped_type; };
-  any_ref host_;
+  const_any_ref host_;
   const binding<Contract>* binding_{};
   core::erased_storage cursor_;
 
-  keyed_iterator(any_ref host, const binding<Contract>* binding, bool end)
+  keyed_iterator(const_any_ref host, const binding<Contract>* binding, bool end)
       : host_(std::move(host)), binding_(binding) {
     if (host_.valid() && binding_ && binding_->ops.iteration &&
         binding_->ops.iteration->valid_for(binding_->ops.visit))
@@ -26,7 +26,8 @@ template <typename Contract> class keyed_iterator {
   }
 
 public:
-  using value_type = std::conditional_t<map, std::pair<any_ref, any_ref>, any_ref>;
+  using value_type =
+      std::conditional_t<map, std::pair<const_any_ref, const_any_ref>, const_any_ref>;
   using reference = value_type;
   using difference_type = std::ptrdiff_t;
   using iterator_concept = std::forward_iterator_tag;
@@ -53,10 +54,10 @@ public:
     if (!host_.valid() || !cursor_.data())
       return {};
     auto [key, mapped] = binding_->ops.iteration->entry(cursor_.data());
-    auto k = meta::detail::any_ref_access::from_erased(binding_->data.key_type(owner), key, false);
+    auto k = meta::detail::any_ref_access::from_erased(binding_->data.key_type(owner), key);
     if constexpr (map)
-      return {k, meta::detail::any_ref_access::from_erased(binding_->data.mapped_type(owner),
-                                                           mapped, false)};
+      return {k,
+              meta::detail::any_ref_access::from_erased(binding_->data.mapped_type(owner), mapped)};
     else
       return k;
   }

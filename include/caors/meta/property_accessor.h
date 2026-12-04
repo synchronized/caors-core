@@ -24,7 +24,7 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   /** @brief 从所属对象取得只读属性引用。 */
-  [[nodiscard]] any_ref get_ref(const void* object) const;
+  [[nodiscard]] const_any_ref get_ref(const void* object) const;
 
   /** @brief 从所属对象取得可写属性引用。 */
   [[nodiscard]] any_ref get_ref(void* object) const;

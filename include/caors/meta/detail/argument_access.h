@@ -298,7 +298,7 @@ template <typename Target>
   } else if constexpr (std::is_enum_v<target_type>) {
     const auto facade = target.capability<cap::enumeration>();
     target_type parsed{};
-    auto view = facade.template bind<cap::access::read_write>(any_ref::from(target, &parsed));
+    auto view = facade.template bind<cap::access::read_write>(meta::make_any_ref(target, parsed));
     if (!view)
       return std::nullopt;
     cap::enumeration_number number;

@@ -30,9 +30,9 @@ bool arguments_in_context(const meta::type& owner, std::span<const Arg> args) no
   return true;
 }
 
-template <typename Record, typename Arg>
+template <typename Record, typename Arg, cap::access A>
 invoke_result invoke_member(const Record* record, const meta::type& owner,
-                            const detail::member_path* path, any_ref host,
+                            const detail::member_path* path, basic_any_ref<A> host,
                             std::span<const Arg> args, argument_match_options options) {
   if (!record)
     return invoke_result::failed(invoke_failure_reason::invalid_method);
@@ -75,8 +75,18 @@ invoke_result invoke_result::reference(any_ref ref) noexcept {
   }
 
   invoke_result result{};
-  result.kind_ =
-      ref.writable() ? invoke_result_kind::reference : invoke_result_kind::const_reference;
+  result.kind_ = invoke_result_kind::reference;
+  result.ref_ = ref;
+  return result;
+}
+
+invoke_result invoke_result::reference(const_any_ref ref) noexcept {
+  if (!ref) {
+    return failed();
+  }
+
+  invoke_result result{};
+  result.kind_ = invoke_result_kind::const_reference;
   result.ref_ = ref;
   return result;
 }
@@ -155,7 +165,17 @@ invoke_result method::invoke(any_ref object, std::span<const argument> arguments
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
+invoke_result method::invoke(const_any_ref object, std::span<const argument> arguments,
+                             argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
+}
+
 invoke_result method::invoke(any_ref object, std::span<const named_argument> arguments,
+                             argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
+}
+
+invoke_result method::invoke(const_any_ref object, std::span<const named_argument> arguments,
                              argument_match_options options) const {
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }
@@ -276,7 +296,17 @@ invoke_result method_set::invoke(any_ref object, std::span<const argument> argum
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
+invoke_result method_set::invoke(const_any_ref object, std::span<const argument> arguments,
+                                 argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
+}
+
 invoke_result method_set::invoke(any_ref object, std::span<const named_argument> arguments,
+                                 argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
+}
+
+invoke_result method_set::invoke(const_any_ref object, std::span<const named_argument> arguments,
                                  argument_match_options options) const {
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }

@@ -29,6 +29,8 @@ public:
   const property_permissions& access() const noexcept { return permissions_; }
 
 private:
+  template <bool Mutable>
+  basic_value_ref<Mutable> bind_host(typename basic_value_ref<Mutable>::host_ref host) const;
   const property_record* record_{};
   type owner_{};
   type declaring_{};

@@ -47,7 +47,7 @@ template <access A> class owned_object_view final : public view_base<owned_objec
   friend class facade_base<owned_object>;
   template <cap::access> friend class owned_object_view;
   using base = view_base<owned_object, A>;
-  owned_object_view(any_ref host, const binding<owned_object>* b) noexcept
+  owned_object_view(basic_any_ref<A> host, const binding<owned_object>* b) noexcept
       : base(std::move(host), b) {}
 
 public:
@@ -66,17 +66,18 @@ public:
       return declared;
     return meta::detail::make_type_view(meta::detail::type_access::registry_of(owner), id, nullptr);
   }
-  [[nodiscard]] any_ref object() const noexcept {
+  [[nodiscard]] basic_any_ref<A> object() const noexcept {
     auto type = dynamic_type();
     if (!type)
       return {};
     if constexpr (A == cap::access::read_write) {
       if (this->binding_->ops.mutable_address)
         return meta::detail::any_ref_access::from_erased(
-            type, this->binding_->ops.mutable_address(this->host_.mutable_data()), true);
-    }
-    return meta::detail::any_ref_access::from_erased(
-        type, this->binding_->ops.address(this->data()), false);
+            type, this->binding_->ops.mutable_address(this->host_.data()));
+      return {};
+    } else
+      return meta::detail::any_ref_access::from_erased(type,
+                                                       this->binding_->ops.address(this->data()));
   }
   /** @brief 就地构造指定候选。构造失败时原所有者继续持有原对象。 */
   bool emplace(const meta::type& actual) const
@@ -88,7 +89,7 @@ public:
         detail::candidate_for(this->get_type(), actual, this->binding_->data.candidate_key);
     if (!candidate || !candidate->create)
       return false;
-    candidate->create(this->host_.mutable_data());
+    candidate->create(this->host_.data());
     return true;
   }
   bool reset() const noexcept
@@ -96,7 +97,7 @@ public:
   {
     if (!this->valid() || !this->binding_->ops.reset)
       return false;
-    this->binding_->ops.reset(this->host_.mutable_data());
+    this->binding_->ops.reset(this->host_.data());
     return true;
   }
   [[nodiscard]] owned_object_view<cap::access::read_only> as_const() const {

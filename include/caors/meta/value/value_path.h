@@ -34,14 +34,8 @@ using value_path = base::vector<value_step>;
  */
 template <cap::access A = cap::access::read_only>
 [[nodiscard]] CAORS_API result<basic_value_ref<A == cap::access::read_write>>
-resolve_path(const registry_ref& registry, any_ref root, std::span<const value_step> path);
-
-template <cap::access A = cap::access::read_only>
-  requires(A == cap::access::read_only)
-[[nodiscard]] result<const_value_ref> resolve_path(const registry_ref& registry, const_any_ref root,
-                                                   std::span<const value_step> path) {
-  return resolve_path<A>(registry, detail::any_ref_access::read_only(root), path);
-}
+resolve_path(const registry_ref& registry, std::type_identity_t<basic_any_ref<A>> root,
+             std::span<const value_step> path);
 
 /** @brief 返回拥有的叶值。中间按值 getter 的结果活到叶值复制完成。 */
 [[nodiscard]] CAORS_API result<any> read_path(const registry_ref& registry, const_any_ref root,

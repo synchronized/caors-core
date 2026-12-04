@@ -57,7 +57,7 @@ struct plan_field {
 };
 
 using scalar_reader = result<core::value, plan_error> (*)(const meta::cap::scalar_ops*,
-                                                          const meta::any_ref&,
+                                                          const meta::const_any_ref&,
                                                           const execution_options&);
 
 enum class plan_nullability { unknown, never_null, may_be_null };
@@ -140,7 +140,7 @@ result<core::value, plan_error> capture_codec_child(const plan_set_data&, std::s
                                                     const void* source, std::size_t depth,
                                                     execution_options&);
 result<core::value, plan_error> capture_codec(const plan_set_data&, std::size_t index,
-                                              const meta::any_ref&, std::size_t depth,
+                                              const meta::const_any_ref&, std::size_t depth,
                                               execution_options&);
 result<void, plan_error> check_codec_input(reader_node, const execution_options&, std::size_t depth,
                                            std::size_t& remaining);

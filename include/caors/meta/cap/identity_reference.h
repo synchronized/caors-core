@@ -37,7 +37,7 @@ class identity_reference_view final : public view_base<identity_reference, A> {
   friend class facade_base<identity_reference>;
   template <cap::access> friend class identity_reference_view;
   using base_type = view_base<identity_reference, A>;
-  identity_reference_view(any_ref host, const binding<identity_reference>* b) noexcept
+  identity_reference_view(basic_any_ref<A> host, const binding<identity_reference>* b) noexcept
       : base_type(std::move(host), b) {}
 
 public:
@@ -53,7 +53,7 @@ public:
     requires(A == cap::access::read_write)
   {
     return this->valid() && this->binding_->ops.write &&
-           this->binding_->ops.write(this->host_.mutable_data(), id);
+           this->binding_->ops.write(this->host_.data(), id);
   }
   [[nodiscard]] identity_reference_view<cap::access::read_only> as_const() const {
     return {this->host_, this->binding_};

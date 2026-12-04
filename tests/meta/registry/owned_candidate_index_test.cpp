@@ -48,7 +48,7 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
   auto next_generation = next.build().value();
   CHECK(next_generation.resolve<left_owner>().capability<contract>().candidates().empty());
   left_owner host;
-  auto view = meta::any_ref::from(registry.resolve<left_owner>(), &host)
+  auto view = meta::make_any_ref(registry.resolve<left_owner>(), host)
                   .capability<contract, meta::cap::access::read_write>();
   REQUIRE(view);
   CHECK_FALSE(view->emplace(next_generation.resolve<both>()));

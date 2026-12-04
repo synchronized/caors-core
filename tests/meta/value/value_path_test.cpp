@@ -70,8 +70,8 @@ meta::registry_ref types() {
   return b.build().value();
 }
 
-template <typename T> meta::any_ref ref(const meta::registry_ref& r, T& value) {
-  return meta::any_ref::from(r.resolve<T>(), &value);
+template <typename T> auto ref(const meta::registry_ref& r, T& value) {
+  return meta::make_any_ref(r.resolve<T>(), value);
 }
 
 struct first_base {
@@ -218,7 +218,7 @@ TEST_CASE("空路径绑定根并保留只读权限、注册代和自别名检查
   auto leaf = meta::resolve_path(r, ro, {});
   REQUIRE(leaf);
   CHECK(leaf->try_borrow_const().data() == &number);
-  CHECK_FALSE(meta::resolve_path<read_write>(r, ro, {}));
+  static_assert(!std::convertible_to<decltype(ro), meta::any_ref>);
   CHECK_FALSE(meta::read_path(types(), ro, {}));
   auto owned = meta::any::copy_from_raw(r.resolve<int>(), &number);
   CHECK_FALSE(meta::set_path(r, owned.borrow(), {}, std::move(owned)));

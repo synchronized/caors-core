@@ -62,7 +62,7 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
   const auto compiled_plans = plans.build().value();
   auto plan = compiled_plans.find(type).value();
   state current = state::idle;
-  auto host = meta::any_ref::from(type, &current);
+  auto host = meta::make_any_ref(type, current);
   REQUIRE(plan.restore_into(host, core::value{std::string_view{"on"}}));
   CHECK(current == state::active);
   CHECK(plan.capture(host).value() == core::value{std::string_view{"active"}});
@@ -84,7 +84,7 @@ TEST_CASE("非作用域枚举拒绝未声明值、符号错误及越界值", "[m
           .commit());
   auto registry = builder.build().value();
   flag current = enabled;
-  auto view = meta::any_ref::from(registry.resolve<flag>(), &current)
+  auto view = meta::make_any_ref(registry.resolve<flag>(), current)
                   .capability<contract, meta::cap::access::read_write>();
   REQUIRE(view);
   CHECK_FALSE(view->write(std::int64_t{3}));

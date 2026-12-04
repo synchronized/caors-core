@@ -149,10 +149,10 @@ public:
     if (!this->valid())
       return errc::unsupported;
     if (context && this->binding_->ops.restore_fields)
-      return this->binding_->ops.restore_fields(input, this->host_.mutable_data(), *context);
+      return this->binding_->ops.restore_fields(input, this->host_.data(), *context);
     if (!this->binding_->ops.restore_into)
       return errc::unsupported;
-    return this->binding_->ops.restore_into(input, this->host_.mutable_data());
+    return this->binding_->ops.restore_into(input, this->host_.data());
   }
 };
 

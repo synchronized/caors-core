@@ -53,7 +53,7 @@ TEST_CASE("meta static type data - scalar capability describes primitive aliases
   CHECK(int_type.scalar() == caors::meta::cap::scalar_kind::signed_integer);
 
   int number = 32;
-  const auto integer = caors::meta::any_ref::from(number).capability<caors::meta::cap::scalar>();
+  const auto integer = caors::meta::make_any_ref(number).capability<caors::meta::cap::scalar>();
   REQUIRE(integer);
   std::int64_t signed_value = 0;
   CHECK(integer->read(signed_value));
@@ -76,7 +76,7 @@ TEST_CASE("meta static type data - scalar capability describes primitive aliases
   CHECK(caors_string_type.scalar() == caors::meta::cap::scalar_kind::string);
 
   caors::string text = "Ada";
-  const auto scalar_text = caors::meta::any_ref::from(text).capability<caors::meta::cap::scalar>();
+  const auto scalar_text = caors::meta::make_any_ref(text).capability<caors::meta::cap::scalar>();
   REQUIRE(scalar_text);
   std::string_view view;
   CHECK(scalar_text->read(view));
@@ -93,7 +93,7 @@ TEST_CASE("meta static type data - enum capability describes integer conversion"
   REQUIRE(facade);
   CHECK(facade.is_signed());
   static_type_enum value = static_type_enum::positive;
-  auto view = facade.bind<cap::access::read_write>(caors::meta::any_ref::from(value));
+  auto view = facade.bind<cap::access::read_write>(caors::meta::make_any_ref(value));
   REQUIRE(view);
   CHECK(view->read() == cap::enumeration_number{std::int64_t{7}});
   CHECK(view->write(std::int64_t{-1}));
@@ -124,7 +124,7 @@ TEST_CASE("meta static type data - sequence set and associative capabilities des
   REQUIRE(sequence);
   CHECK(sequence.element_type().id() == type_id_of<int>());
   std::vector<int> values{1, 2, 3};
-  auto view = sequence.bind(caors::meta::any_ref::from(values));
+  auto view = sequence.bind(caors::meta::make_any_ref(values));
   REQUIRE(view);
   CHECK(view->size() == 3);
   CHECK(view->at(1).try_borrow_const().data() == &values[1]);
@@ -133,7 +133,7 @@ TEST_CASE("meta static type data - sequence set and associative capabilities des
   const auto set = caors::meta::resolve<decltype(keys)>().capability<caors::meta::cap::set>();
   REQUIRE(set);
   CHECK(set.key_type().id() == type_id_of<int>());
-  CHECK(set.bind(caors::meta::any_ref::from(keys)).value().size() == 2);
+  CHECK(set.bind(caors::meta::make_any_ref(keys)).value().size() == 2);
 
   std::map<int, std::string> values_by_key{{7, "seven"}};
   const auto map =
@@ -141,13 +141,13 @@ TEST_CASE("meta static type data - sequence set and associative capabilities des
   REQUIRE(map);
   CHECK(map.key_type().id() == type_id_of<int>());
   CHECK(map.mapped_type().id() == type_id_of<std::string>());
-  CHECK(map.bind(caors::meta::any_ref::from(values_by_key)).value().size() == 1);
+  CHECK(map.bind(caors::meta::make_any_ref(values_by_key)).value().size() == 1);
 }
 
 TEST_CASE("meta static type data - pair tuple and variant capabilities describe heterogeneous values",
           "[meta]") {
   std::pair<int, std::string> pair{3, "three"};
-  auto pair_view = caors::meta::any_ref::from(pair)
+  auto pair_view = caors::meta::make_any_ref(pair)
                        .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                        .value();
   REQUIRE(pair_view);
@@ -159,7 +159,7 @@ TEST_CASE("meta static type data - pair tuple and variant capabilities describe 
   CHECK(pair_view.at(1).data() == &pair.second);
 
   std::tuple<int, std::string, double> tuple{1, "one", 1.5};
-  auto tuple_view = caors::meta::any_ref::from(tuple)
+  auto tuple_view = caors::meta::make_any_ref(tuple)
                         .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                         .value();
   REQUIRE(tuple_view);
@@ -183,7 +183,7 @@ TEST_CASE("meta static type data - pair tuple and variant capabilities describe 
   CHECK(facade.alternative_type(0).id() == type_id_of<int>());
   CHECK(facade.alternative_type(1).id() == type_id_of<std::string>());
   variant_type variant{std::string{"text"}};
-  auto active = facade.bind(caors::meta::any_ref::from(variant)).value();
+  auto active = facade.bind(caors::meta::make_any_ref(variant)).value();
   CHECK(active.index() == 1);
   CHECK(active.value().try_borrow_const().data() == &std::get<1>(variant));
 }

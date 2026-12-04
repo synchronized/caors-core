@@ -28,7 +28,7 @@ template <access A> class scalar_view final : public view_base<scalar, A> {
   friend class facade_base<scalar>;
   template <cap::access> friend class scalar_view;
   using base = view_base<scalar, A>;
-  scalar_view(any_ref host, const binding<scalar>* binding) noexcept
+  scalar_view(basic_any_ref<A> host, const binding<scalar>* binding) noexcept
       : base(std::move(host), binding) {}
 
 public:
@@ -48,7 +48,7 @@ public:
     if (!this->valid())
       return false;
     auto fn = this->binding_->ops.template writer<T>();
-    return fn && fn(this->host_.mutable_data(), value);
+    return fn && fn(this->host_.data(), value);
   }
   [[nodiscard]] scalar_view<cap::access::read_only> as_const() const {
     return {this->host_, this->binding_};

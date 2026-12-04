@@ -66,16 +66,18 @@ TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", 
     CHECK(registry.owns(view.get_type()));
     CHECK(view.try_get_mutable<mode>() == &object.current);
     const auto getter = type.find_property("read");
-    auto read_only = meta::compile_property_accessor(getter).get_ref(&object);
+    auto read_only = meta::compile_property_accessor(getter).get_ref(&std::as_const(object));
     CHECK(registry.owns(read_only.get_type()));
     CHECK_FALSE(read_only.writable());
-    CHECK(getter.get_ref(host_ref).try_get<mode>() == &object.current);
+    CHECK(getter.get_ref(host_ref.as_const()).try_get<mode>() == &object.current);
   };
   check(first, mode::first);
   check(second, mode::second);
 }
 template <typename T>
-concept mutable_pointer = requires(T ref) { ref.mutable_data(); };
+concept mutable_pointer = requires(const T ref) {
+  { ref.data() } -> std::same_as<void*>;
+};
 template <typename T>
 concept writable_ref = requires(T ref) { ref.try_set(4); };
 template <typename T>
@@ -92,6 +94,9 @@ concept can_read_data = requires(T&& v) { std::forward<T>(v).data(); };
 template <typename T>
 concept native_borrow = requires(T&& v) { meta::make_any_ref(std::forward<T>(v)); };
 static_assert(!std::convertible_to<meta::const_any_ref, meta::any_ref>);
+static_assert(mutable_pointer<meta::any_ref>);
+static_assert(
+    std::same_as<decltype(std::declval<const meta::const_any_ref&>().data()), const void*>);
 static_assert(!mutable_pointer<meta::const_any_ref> && !writable_ref<meta::const_any_ref>);
 static_assert(!bind_mutable<meta::const_any_ref> && bind_mutable<meta::any_ref>);
 static_assert(!can_borrow<meta::any> && !can_borrow<const meta::any> &&
@@ -145,7 +150,7 @@ TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][a
     CHECK(target.resolve(old_type).same_context_type(target.resolve<host>()));
     CHECK(source.owns(original.get_type()));
     CHECK(original.get_type().find_property("old"));
-    const auto readonly = meta::any_ref::from(old_type, &std::as_const(object));
+    const auto readonly = meta::make_any_ref(old_type, std::as_const(object));
     REQUIRE(readonly);
     CHECK_FALSE(meta::make_any_ref(target, readonly).writable());
   }

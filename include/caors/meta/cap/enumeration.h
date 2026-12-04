@@ -47,7 +47,7 @@ template <access A> class enumeration_view final : public view_base<enumeration,
   friend class facade_base<enumeration>;
   template <cap::access> friend class enumeration_view;
   using base = view_base<enumeration, A>;
-  enumeration_view(any_ref host, const binding<enumeration>* b) noexcept
+  enumeration_view(basic_any_ref<A> host, const binding<enumeration>* b) noexcept
       : base(std::move(host), b) {}
 
 public:
@@ -61,7 +61,7 @@ public:
   [[nodiscard]] bool write(enumeration_number v) const noexcept
     requires(A == cap::access::read_write)
   {
-    void* host = this->host_.mutable_data();
+    void* host = this->host_.data();
     if (!host || !this->binding_ || !this->binding_->ops.write)
       return false;
     return this->binding_->ops.write(host, v, this->binding_->data);

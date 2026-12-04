@@ -39,7 +39,7 @@ template <cap::access A> class variant_view final : public view_base<variant, A>
   template <cap::access> friend class variant_view;
   friend class facade_base<variant>;
   using base = view_base<variant, A>;
-  variant_view(any_ref host, const binding<variant>* b) : base(std::move(host), b) {}
+  variant_view(basic_any_ref<A> host, const binding<variant>* b) : base(std::move(host), b) {}
 
 public:
   variant_view() = default;
@@ -72,7 +72,7 @@ public:
     const auto source = reinterpret_cast<std::uintptr_t>(candidate.data());
     if (host >= source && host - source < candidate.size())
       return false;
-    if (!this->binding_->ops.emplace(this->host_.mutable_data(), i, candidate.data()))
+    if (!this->binding_->ops.emplace(this->host_.data(), i, candidate.data()))
       return false;
     candidate.reset();
     return true;

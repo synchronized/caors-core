@@ -81,7 +81,7 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   auto read = readonly.capability<cap::associative>();
   REQUIRE(read);
   std::size_t count = 0;
-  CHECK(read->visit([&](caors::any_ref entry_key, caors::any_ref mapped) {
+  CHECK(read->visit([&](caors::const_any_ref entry_key, caors::const_any_ref mapped) {
     REQUIRE(entry_key.try_get<int>());
     REQUIRE(mapped.try_get<int>());
     CHECK(*entry_key.try_get<int>() == k);
@@ -139,7 +139,7 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
   CHECK(set->size() == 1);
   auto readonly = values.get_ref(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   CHECK_FALSE(readonly.writable());
-  REQUIRE(set->as_const().visit([&](caors::any_ref element) {
+  REQUIRE(set->as_const().visit([&](caors::const_any_ref element) {
     REQUIRE(element.try_get<int>());
     CHECK(*element.try_get<int>() == k);
     CHECK_FALSE(element.writable());
@@ -154,7 +154,7 @@ TEST_CASE("Map 和 Set 迭代器复制后独立前进并只读借用原生元素
   std::map<int, std::unique_ptr<int>> values;
   values.emplace(2, std::make_unique<int>(3));
   values.emplace(9, std::make_unique<int>(10));
-  auto host = caors::any_ref::from(values);
+  auto host = caors::meta::make_any_ref(values);
   auto map = host.capability<cap::associative, cap::access::read_write>().value();
   REQUIRE(map.iterable());
   static_assert(std::ranges::forward_range<decltype(map)>);
@@ -179,7 +179,7 @@ TEST_CASE("Map 和 Set 迭代器复制后独立前进并只读借用原生元素
   CHECK(visited == values.size());
 
   std::set<int> keys;
-  auto set = caors::any_ref::from(keys).capability<cap::set>().value();
+  auto set = caors::meta::make_any_ref(keys).capability<cap::set>().value();
   REQUIRE(set.iterable());
   static_assert(std::ranges::forward_range<decltype(set)>);
   CHECK(set.begin() == set.end());
@@ -201,10 +201,10 @@ TEST_CASE("映射位置拥有键副本并按宿主等价关系重新定位", "[m
   auto facade = native.capability<cap::associative>();
   REQUIRE(facade);
   CHECK(integer.same_context_type(facade.mapped_type()));
-  auto view = facade.bind<cap::access::read_write>(caors::meta::any_ref::from(native, &map));
+  auto view = facade.bind<cap::access::read_write>(caors::meta::make_any_ref(native, map));
   REQUIRE(view);
   int k = 12, v = 47;
-  auto key = caors::meta::any_ref::from(integer, &k);
+  auto key = caors::meta::make_any_ref(integer, k);
   auto location = view->find(key);
   CHECK_FALSE(location.available());
   auto candidate = caors::meta::any::copy_from_raw(integer, &v);
@@ -229,17 +229,17 @@ TEST_CASE("映射位置拥有键副本并按宿主等价关系重新定位", "[m
   }));
   CHECK(count == 1);
   auto other = caors::meta::registry_builder{}.build().value();
-  auto foreign_key = caors::meta::any_ref::from(other.resolve<int>(), &k);
+  auto foreign_key = caors::meta::make_any_ref(other.resolve<int>(), k);
   CHECK_FALSE(view->find(foreign_key).valid());
 }
 
 TEST_CASE("集合复制键并通过只读引用访问", "[meta][capability]") {
   namespace cap = caors::meta::cap;
   std::set<int> set;
-  auto view = caors::meta::any_ref::from(set).capability<cap::set, cap::access::read_write>();
+  auto view = caors::meta::make_any_ref(set).capability<cap::set, cap::access::read_write>();
   REQUIRE(view);
   int k = 4;
-  auto key = caors::meta::any_ref::from(k);
+  auto key = caors::meta::make_any_ref(k);
   REQUIRE(view->insert(key));
   CHECK_FALSE(view->insert(key));
   auto readonly = view->as_const();
