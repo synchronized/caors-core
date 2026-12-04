@@ -22,11 +22,11 @@ bool arguments_belong_to(type target, std::span<const argument> args) noexcept {
 }
 } // namespace
 
-const native_construction* type::find_construction(construction_source source,
-                                                   std::span<const argument> args) const noexcept {
+const construction* type::find_construction(construction_source source,
+                                            std::span<const argument> args) const noexcept {
   if (!arguments_belong_to(*this, args))
     return nullptr;
-  const native_construction* selected = nullptr;
+  const construction* selected = nullptr;
   for (const auto& signature : constructions()) {
     if (signature.source() == source && signature.matches(args)) {
       if (selected)
@@ -37,8 +37,8 @@ const native_construction* type::find_construction(construction_source source,
   return selected;
 }
 
-result<any> native_construction::invoke(type target, std::span<const argument> args,
-                                        memory_resource* resource) const {
+result<any> construction::invoke(type target, std::span<const argument> args,
+                                 memory_resource* resource) const {
   if (!belongs_to(target))
     return unexpected{error{registration_errc::invalid_argument}};
   if (!arguments_belong_to(target, args) || !matches(args))

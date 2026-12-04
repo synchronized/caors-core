@@ -19,12 +19,12 @@ namespace caors::meta::detail {
 
 struct type_details {
   // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
-  static constexpr std::move_iterator<native_construction*> empty_signatures{};
+  static constexpr std::move_iterator<construction*> empty_signatures{};
   explicit type_details(memory::memory_resource* resource)
       : annotations(*resource), properties(0, memory::allocator<property_record>{resource}),
         methods(0, memory::allocator<method_set_record>{resource}),
         constructions(empty_signatures, empty_signatures,
-                      memory::allocator<native_construction>{resource}),
+                      memory::allocator<construction>{resource}),
         nested_types(0, memory::allocator<nested_type_data>{resource}),
         capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {}
 
@@ -33,7 +33,7 @@ struct type_details {
   metadata_set annotations;
   vector<property_record> properties{};
   vector<method_set_record> methods{};
-  vector<native_construction> constructions;
+  vector<construction> constructions;
   vector<nested_type_data> nested_types{};
   vector<cap::detail::capability_data> capabilities{};
 };
@@ -167,16 +167,16 @@ bool type_record::members_valid() const noexcept {
   return true;
 }
 
-std::span<const native_construction> type_record::constructions() const noexcept {
-  return details_ ? std::span<const native_construction>{details_->constructions}
-                  : std::span<const native_construction>{};
+std::span<const construction> type_record::constructions() const noexcept {
+  return details_ ? std::span<const construction>{details_->constructions}
+                  : std::span<const construction>{};
 }
 
 metadata_set& type_record::construction_metadata(std::size_t index) {
   return details_->constructions.at(index).metadata_;
 }
 
-std::optional<std::size_t> type_record::add_construction(native_construction&& signature) {
+std::optional<std::size_t> type_record::add_construction(construction&& signature) {
   auto& entries = ensure_details().constructions;
   for (const auto& entry : entries) {
     if (entry.source() != signature.source())

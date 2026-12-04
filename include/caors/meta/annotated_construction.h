@@ -47,7 +47,7 @@ template <typename A> decltype(auto) constructor_argument(const argument& arg) {
 } // namespace detail
 
 /** @brief 可执行的精确构造签名，借用所属注册代及原生模块。 */
-class native_construction final {
+class construction final {
 public:
   using resource_factory_fn = void* (*)(memory_resource*);
   using resource_destroy_fn = void (*)(memory_resource*, void*) noexcept;
@@ -108,10 +108,10 @@ private:
   }
 
   template <typename T>
-  static native_construction make_resource_factory(memory_resource& record_resource,
-                                                   resource_factory_fn create,
-                                                   resource_destroy_fn destroy) {
-    native_construction signature{
+  static construction make_resource_factory(memory_resource& record_resource,
+                                            resource_factory_fn create,
+                                            resource_destroy_fn destroy) {
+    construction signature{
         type_id_of<T>(), {}, nullptr, construction_source::factory, record_resource};
     signature.resource_factory_ = create;
     signature.destroy_ = destroy;
@@ -120,19 +120,18 @@ private:
 
   friend class detail::type_record;
   using invoker = result<any> (*)(meta::type, std::span<any>, memory_resource*);
-  native_construction(type_id owner, std::span<const constructor_parameter> parameters,
-                      invoker call, construction_source source, memory_resource& resource)
+  construction(type_id owner, std::span<const constructor_parameter> parameters, invoker call,
+               construction_source source, memory_resource& resource)
       : owner_(owner), parameters_(parameters), invoke_(call), source_(source),
         metadata_(resource) {}
 
   template <typename T, typename... A, typename Call>
-  static native_construction
-  describe(memory_resource& resource, Call call,
-           construction_source source = construction_source::constructor) {
+  static construction describe(memory_resource& resource, Call call,
+                               construction_source source = construction_source::constructor) {
     static_assert(std::is_nothrow_destructible_v<T>);
     static const std::array<constructor_parameter, sizeof...(A)> parameters{
         {{type_id_of<std::remove_cvref_t<A>>(), detail::parameter_mode_of<A>()}...}};
-    native_construction signature{type_id_of<T>(), parameters, call, source, resource};
+    construction signature{type_id_of<T>(), parameters, call, source, resource};
     signature.invoke_borrowed_ = call;
     signature.matches_ = [](std::span<const argument> args) {
       [[maybe_unused]] std::size_t index = 0;
@@ -141,14 +140,13 @@ private:
     return signature;
   }
 
-  template <typename T, typename... A>
-  static native_construction make(memory_resource& record_resource) {
+  template <typename T, typename... A> static construction make(memory_resource& record_resource) {
     static_assert((detail::native_parameter<A> && ...));
     return make_constructor<T, A...>(record_resource);
   }
 
   template <typename T, typename... A>
-  static native_construction make_constructor(memory_resource& record_resource) {
+  static construction make_constructor(memory_resource& record_resource) {
     return describe<T, A...>(
         record_resource, [](meta::type type, auto args, memory_resource* resource) -> result<any> {
           return [&]<std::size_t... I>(std::index_sequence<I...>) {
@@ -159,7 +157,7 @@ private:
   }
 
   template <typename T, auto Factory, typename R, typename... A>
-  static native_construction make_factory(memory_resource& record_resource, R (*)(A...)) {
+  static construction make_factory(memory_resource& record_resource, R (*)(A...)) {
     static_assert(Factory != nullptr);
     static_assert((detail::native_parameter<A> && ...));
 

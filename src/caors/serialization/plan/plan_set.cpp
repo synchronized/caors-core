@@ -205,7 +205,7 @@ private:
     plans_.nodes[index].storage = type.storage_ops();
     plans_.nodes[index].native_ops = type.native_ops();
     const auto* policy = type.metadata().find<record>();
-    const meta::native_construction* construction = nullptr;
+    const meta::construction* construction = nullptr;
     std::span<const base::string> bound_fields;
     for (const auto& signature : type.constructions()) {
       const auto* ctor = signature.metadata().find<constructor_binding>();

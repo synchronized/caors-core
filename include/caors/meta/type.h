@@ -29,7 +29,7 @@ class property;
 class method;
 class method_set;
 class module;
-class native_construction;
+class construction;
 struct nested_type;
 enum class construction_source;
 
@@ -93,9 +93,9 @@ public:
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
-  [[nodiscard]] std::span<const native_construction> constructions() const noexcept;
+  [[nodiscard]] std::span<const construction> constructions() const noexcept;
   /** @brief 借用指定来源中唯一精确匹配的签名。无匹配或歧义返回空指针，查询不消费实参。 */
-  [[nodiscard]] const native_construction*
+  [[nodiscard]] const construction*
   find_construction(construction_source source,
                     std::span<const argument> arguments = {}) const noexcept;
 

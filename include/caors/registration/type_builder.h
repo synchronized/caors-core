@@ -178,15 +178,14 @@ public:
   }
 
   /** @brief 注册自定义 factory。 */
-  type_builder& factory(meta::native_construction::resource_factory_fn construct,
-                        meta::native_construction::resource_destroy_fn destroy) {
+  type_builder& factory(meta::construction::resource_factory_fn construct,
+                        meta::construction::resource_destroy_fn destroy) {
     if (status_)
       return *this;
     if (!construct || !destroy || !std::is_nothrow_destructible_v<value_type>) {
       status_ = {meta::registration_errc::invalid_type};
-    } else if (!pending_.add_construction(
-                   meta::native_construction::make_resource_factory<value_type>(
-                       *pending_.resource(), construct, destroy))) {
+    } else if (!pending_.add_construction(meta::construction::make_resource_factory<value_type>(
+                   *pending_.resource(), construct, destroy))) {
       status_ = {meta::registration_errc::duplicate_component};
     }
     return *this;
@@ -203,8 +202,7 @@ public:
                       std::is_const_v<std::remove_reference_t<Arguments>>)) &&
                    ...)) {
       if (!pending_.add_construction(
-              meta::native_construction::make_constructor<value_type, Arguments...>(
-                  *pending_.resource())))
+              meta::construction::make_constructor<value_type, Arguments...>(*pending_.resource())))
         status_ = {meta::registration_errc::duplicate_component};
     } else {
       status_ = {meta::registration_errc::invalid_type};

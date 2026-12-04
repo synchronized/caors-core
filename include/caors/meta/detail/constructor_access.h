@@ -8,12 +8,12 @@
 #include "caors/meta/value/any.h"
 
 namespace caors::meta {
-class native_construction;
+class construction;
 namespace detail {
 /** @brief 在 Any 的最终存储上构造对象。对象一经构造即由返回值持有。 */
 struct constructor_access {
 private:
-  friend class meta::native_construction;
+  friend class meta::construction;
   template <typename T, typename... A>
   static any emplace(meta::type type, memory_resource* resource, A&&... args) {
     auto result = construct_at(type, resource, [&](void* dest) {

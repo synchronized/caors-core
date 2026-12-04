@@ -119,7 +119,7 @@ struct plan_node {
            keyed || optional || variant || reference || representation;
   }
   base::vector<plan_field> fields{};
-  const meta::native_construction* construction{};
+  const meta::construction* construction{};
   base::vector<std::size_t> argument_fields{};
   base::vector<std::size_t> remaining_fields{};
 };

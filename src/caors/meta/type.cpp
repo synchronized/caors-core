@@ -58,9 +58,9 @@ cap::scalar_kind type::scalar() const noexcept {
 
 bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
 
-std::span<const native_construction> type::constructions() const noexcept {
+std::span<const construction> type::constructions() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);
-  return record ? record->constructions() : std::span<const native_construction>{};
+  return record ? record->constructions() : std::span<const construction>{};
 }
 
 const metadata_set& type::metadata() const noexcept {
