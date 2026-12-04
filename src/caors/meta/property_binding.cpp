@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "detail/property_binding.h"
 #include "caors/meta/detail/property_access.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_access.h"
+#include "caors/meta/property/binding.h"
 
 #include "detail/registry_state.h"
 
-namespace caors::meta::detail {
+namespace caors::meta {
 namespace {
 template <typename Ref> struct property_location {
-  const property_record* record;
+  const detail::property_record* record;
   type native;
   Ref object;
   const void* host;
@@ -34,10 +34,10 @@ template <typename Ref> struct property_location {
   }
 
   const_any_ref borrow_const() const {
-    return any_ref_access::from_erased(native, record->data(object.data()));
+    return detail::any_ref_access::from_erased(native, record->data(object.data()));
   }
   any_ref borrow_mutable() const {
-    return any_ref_access::from_erased(native, record->mutable_data(object.data()));
+    return detail::any_ref_access::from_erased(native, record->mutable_data(object.data()));
   }
   result<any> read(memory_resource* r) const { return record->read(object.data(), native, r); }
   result<void> write_copy(const const_any_ref& source) const {
@@ -50,17 +50,17 @@ template <typename Ref> struct property_location {
 } // namespace
 
 result<property_binding> property_binding::compile(const type& host, const property& member) {
-  const auto* registry = type_access::registry_of(host);
+  const auto* registry = detail::type_access::registry_of(host);
   const auto owner = member.get_owner_type();
-  const auto* record = property_access::data_of(member);
-  if (!host || !owner || !registry || type_access::registry_of(owner) != registry)
+  const auto* record = detail::property_access::data_of(member);
+  if (!host || !owner || !registry || detail::type_access::registry_of(owner) != registry)
     return unexpected{error{registration_errc::invalid_type}};
   if (!record)
     return unexpected{error{registration_errc::invalid_field}};
 
   property_binding binding;
   if (!host.same_context_type(owner) && registry->frozen()) {
-    const auto* state = registry_access::state(*registry);
+    const auto* state = detail::registry_access::state(*registry);
     const auto* field = state->find_property(host.id(), member.name());
     if (!field || !field->castable || field->member != record)
       return unexpected{error{registration_errc::invalid_type}};
@@ -68,8 +68,8 @@ result<property_binding> property_binding::compile(const type& host, const prope
   }
 
   const auto info = record->storage_info(registry);
-  if (info.kind == property_storage_kind::global || !info.value_type ||
-      type_access::registry_of(info.value_type) != registry)
+  if (info.kind == detail::property_storage_kind::global || !info.value_type ||
+      detail::type_access::registry_of(info.value_type) != registry)
     return unexpected{error{registration_errc::invalid_field}};
   binding.owner_ = host;
   binding.declaring_ = owner;
@@ -101,11 +101,12 @@ property_binding::bind_host(typename basic_value_ref<Mutable>::host_ref host) co
         address = cast.const_upcast(address);
   } else if (!owner_.same_context_type(declaring_)) {
     // 可变的旧注册表没有冻结索引，按当前登记的继承关系定位。
-    address = type_access::registry_of(owner_)->upcast(owner_.id(), declaring_.id(), address);
+    address =
+        detail::type_access::registry_of(owner_)->upcast(owner_.id(), declaring_.id(), address);
   }
   if (!address)
     return {};
-  auto object = any_ref_access::from_erased(declaring_, address);
+  auto object = detail::any_ref_access::from_erased(declaring_, address);
   return basic_value_ref<Mutable>::locate(
       value_type_,
       property_location<decltype(object)>{record_, value_type_, object, host.data(), permissions_});
@@ -115,4 +116,14 @@ value_ref property_binding::bind(any_ref host) const { return bind_host<true>(ho
 
 const_value_ref property_binding::bind(const_any_ref host) const { return bind_host<false>(host); }
 
-} // namespace caors::meta::detail
+value_ref property::bind(any_ref host) const {
+  auto binding = property_binding::compile(host.get_type(), *this);
+  return binding ? binding->bind(host) : value_ref{};
+}
+
+const_value_ref property::bind(const_any_ref host) const {
+  auto binding = property_binding::compile(host.get_type(), *this);
+  return binding ? binding->bind(host) : const_value_ref{};
+}
+
+} // namespace caors::meta

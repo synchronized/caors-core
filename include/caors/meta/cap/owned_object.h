@@ -4,11 +4,12 @@
 #pragma once
 
 #include "caors/base/vector.h"
-#include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/cap/view_base.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
+#include "caors/meta/value/value_ref.h"
 
 namespace caors::meta::cap {
 namespace detail {
@@ -52,6 +53,8 @@ template <access A> class owned_object_view final : public view_base<owned_objec
 
 public:
   owned_object_view() = default;
+  /** @brief 按动态类型定位对象，宿主清空或替换为其他类型时位置暂不可用。 */
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> locate(type_id actual) const;
   [[nodiscard]] bool has_value() const noexcept {
     return this->valid() && this->binding_->ops.address(this->data());
   }

@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/meta/cap/binding.h"
-#include "caors/meta/detail/method_record.h"
+#include "caors/meta/detail/method/overload_set.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/error.h"

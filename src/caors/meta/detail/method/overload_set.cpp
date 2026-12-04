@@ -1,13 +1,27 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/method_record.h"
+#include "caors/meta/detail/method/overload_set.h"
 
 #include "caors/base/small_vector.h"
+#include "caors/meta/detail/temporary_memory.h"
 #include <utility>
 
 namespace caors::meta::detail {
 namespace {
+[[nodiscard]] constexpr method_match_kind
+method_match_kind_from_rank(argument_match_rank rank) noexcept {
+  switch (rank) {
+  case argument_match_rank::exact:
+    return method_match_kind::exact;
+  case argument_match_rank::conversion:
+    return method_match_kind::conversion;
+  case argument_match_rank::none:
+  default:
+    return method_match_kind::none;
+  }
+}
+
 using signature = std::span<const parameter_descriptor>;
 
 parameter_descriptor supplied_parameter(const method_record&, signature parameters,

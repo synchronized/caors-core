@@ -6,7 +6,7 @@
 #include "caors/meta/detail/argument_access.h"
 #include "caors/meta/detail/callable_signature.h"
 #include "caors/meta/detail/constructor_access.h"
-#include "caors/meta/detail/method_record.h"
+#include "caors/meta/detail/method/record.h"
 
 #include <array>
 #include <functional>

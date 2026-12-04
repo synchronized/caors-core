@@ -5,16 +5,9 @@
 
 #include "caors/base/result.h"
 #include "caors/core/erased_storage.h"
-#include "caors/meta/cap/associative/contract.h"
-#include "caors/meta/cap/optional/contract.h"
-#include "caors/meta/cap/sequence/contract.h"
-#include "caors/meta/cap/sequence_identity/contract.h"
-#include "caors/meta/cap/variant/contract.h"
 #include "caors/meta/value/any_ref.h"
 
 namespace caors::meta {
-
-class key_step;
 
 /** @brief 当前位置的能力。查询不得执行属性 getter 或使借用失效。 */
 struct location_access {
@@ -46,15 +39,6 @@ public:
   basic_value_ref() = default;
   /** @brief 创建直接位置。源引用的只读性始终生效。 */
   [[nodiscard]] static CAORS_API basic_value_ref direct(host_ref object);
-  /** @brief 按下标定位序列。每次操作重新查找，越界时暂不可用，原宿主须继续存活。 */
-  [[nodiscard]] static CAORS_API basic_value_ref sequence_element(host_ref host, std::size_t index);
-
-  /** @brief 按 GUID 定位身份序列元素。重排后随身份移动，删除后暂不可用。 */
-  [[nodiscard]] static CAORS_API basic_value_ref identified_element(host_ref host, base::guid id);
-
-  /** @brief 按预期原生类型定位独占对象；所有者清空或换成其他类型时位置暂不可用。 */
-  [[nodiscard]] static CAORS_API basic_value_ref owned_element(host_ref host, type_id actual);
-
   /** @brief 拥有自定义定位模型。模型在每次操作时定位对象，宿主和资源须活过句柄。
    * 只读模型提供 access、borrow_const、read。可写模型另提供 borrow_mutable、write_copy 和
    * write_move。 若候选可能拥有宿主，模型须提供 aliases_owner(any) 检查。写入模型只修改对象，
@@ -220,22 +204,6 @@ private:
   }
 
   template <bool> friend class basic_value_ref;
-  template <cap::access> friend class cap::variant_view;
-  static CAORS_API basic_value_ref bound_variant(host_ref host,
-                                                 const cap::binding<cap::variant>* binding,
-                                                 std::size_t index);
-  template <cap::access> friend class cap::optional_view;
-  static CAORS_API basic_value_ref bound_optional(host_ref host,
-                                                  const cap::binding<cap::optional>* binding);
-  template <cap::access> friend class cap::associative_view;
-  static CAORS_API basic_value_ref bound_mapped(host_ref host,
-                                                const cap::binding<cap::associative>* binding,
-                                                const key_step& key);
-  template <cap::access> friend class cap::sequence_view;
-  template <cap::access> friend class cap::sequence_identity_view;
-  static CAORS_API basic_value_ref bound_element(
-      host_ref host, const cap::binding<cap::sequence>* sequence,
-      const cap::binding<cap::sequence_identity>* identity, std::size_t index, base::guid id);
   location_access access() const {
     return valid() ? ops_->access(storage_.data()) : location_access{};
   }

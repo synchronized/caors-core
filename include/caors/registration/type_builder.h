@@ -4,11 +4,11 @@
 #pragma once
 
 #include "caors/core/type_name.h"
-#include "caors/meta/annotated_construction.h"
-#include "caors/meta/detail/method_model.h"
+#include "caors/meta/detail/construction/model.h"
+#include "caors/meta/detail/method/model.h"
+#include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/pending_type_record.h"
-#include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/error.h"
 #include "caors/meta/method_registration.h"

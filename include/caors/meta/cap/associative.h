@@ -66,13 +66,10 @@ public:
     if (!accepts(key))
       return {};
     auto saved = key_step::copy(key);
-    return saved ? ref::bound_mapped(this->host_, this->binding_, *saved) : ref{};
+    return saved ? find(*saved) : ref{};
   }
   /** @brief 复用路径已持有的键；返回的位置独立持有同一键。 */
-  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(const key_step& key) const {
-    using ref = basic_value_ref<A == cap::access::read_write>;
-    return accepts(key.ref()) ? ref::bound_mapped(this->host_, this->binding_, key) : ref{};
-  }
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(const key_step& key) const;
   /** @brief 成功后消费候选。重复键、类型或注册代不匹配时保留候选。 */
   bool insert(const_any_ref key, any&& value) const
     requires(A == cap::access::read_write)

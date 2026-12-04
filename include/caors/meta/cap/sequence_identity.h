@@ -50,11 +50,7 @@ public:
   [[nodiscard]] std::optional<std::size_t> find_index(caors::base::guid id) const noexcept {
     return this->valid() && id ? this->binding_->ops.find_index(this->data(), id) : std::nullopt;
   }
-  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(caors::base::guid id) const {
-    using ref = basic_value_ref<A == cap::access::read_write>;
-    return this->valid() && id ? ref::bound_element(this->host_, sequence_, this->binding_, 0, id)
-                               : ref{};
-  }
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(caors::base::guid id) const;
   [[nodiscard]] bool insert(std::size_t index, caors::base::guid id, any&& value) const
     requires(A == cap::access::read_write)
   {

@@ -3,6 +3,7 @@
 
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
+#include "caors/memory/stack.h"
 #include "actor_plan_test_support.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/record_migration.h"

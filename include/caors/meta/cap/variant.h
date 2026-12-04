@@ -50,10 +50,7 @@ public:
     return i && *i < this->binding_->data.count ? i : std::nullopt;
   }
   /** @brief 创建指定分支的位置，分支未激活时位置暂不可用。 */
-  [[nodiscard]] basic_value_ref<A == cap::access::read_write> alternative(std::size_t i) const {
-    using ref = basic_value_ref<A == cap::access::read_write>;
-    return ref::bound_variant(this->host_, this->binding_, i);
-  }
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> alternative(std::size_t i) const;
   /** @brief 固定当前下标，valueless 返回无效位置。 */
   [[nodiscard]] basic_value_ref<A == cap::access::read_write> value() const {
     auto i = index();

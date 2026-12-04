@@ -3,8 +3,8 @@
 
 #include "caors/meta/method.h"
 
+#include "caors/meta/detail/method/overload_set.h"
 #include "caors/meta/detail/method_access.h"
-#include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/type_access.h"
 #include "detail/member_address.h"
 
@@ -232,16 +232,17 @@ base::string_name method_set::name() const noexcept {
   return method_set != nullptr ? method_set->name() : base::string_name{};
 }
 
-std::size_t method_set::overload_count() const noexcept {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? method_set->overload_count() : 0;
+method
+detail::member_projection<method, detail::method_record>::operator()(std::size_t i) const noexcept {
+  return detail::method_access::make(first + i, owner, path);
 }
 
-method method_set::overload_at(std::size_t index) const {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr
-             ? detail::method_access::make(method_set->overload_at(index), owner_, path_)
-             : method{};
+overload_range method_set::overloads() const noexcept {
+  const auto* group = info();
+  if (!group)
+    return {};
+  auto records = group->overloads();
+  return {records.size(), {owner_, records.data(), path_}};
 }
 
 method method_set::single() const {

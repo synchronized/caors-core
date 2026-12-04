@@ -43,10 +43,7 @@ public:
     return host && this->binding_ && this->binding_->ops.has_value(host);
   }
   /** @brief 创建跨清空和重建的元素位置；空宿主的位置有效但暂不可读写。 */
-  [[nodiscard]] basic_value_ref<A == cap::access::read_write> value() const {
-    using ref = basic_value_ref<A == cap::access::read_write>;
-    return this->valid() ? ref::bound_optional(this->host_, this->binding_) : ref{};
-  }
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> value() const;
   /** @brief 用候选重建所含值。成功后清空候选并使已有借用失效。 */
   bool emplace(any&& candidate) const
     requires(A == cap::access::read_write)

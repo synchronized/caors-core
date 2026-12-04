@@ -6,17 +6,17 @@
 #include "caors/meta/member_range.h"
 
 #include "caors/base/export.h"
-#include "caors/meta/argument.h"
+#include "caors/meta/call/argument.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
+#include "caors/meta/call/invoke_result.h"
 #include <cstddef>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <type_traits>
 #include <utility>
-#include <variant>
 
 namespace caors::meta {
 
@@ -29,107 +29,12 @@ struct member_path;
 
 class method_set;
 
-/** @brief 反射函数调用结果类型。 */
-enum class invoke_result_kind {
-  failed,
-  void_value,
-  value,
-  reference,
-  const_reference,
-};
-
 /** @brief 方法匹配结果分类。 */
 enum class method_match_kind {
   none,
   exact,
   conversion,
   ambiguous,
-};
-
-/** @brief 方法调用失败原因。 */
-enum class invoke_failure_reason {
-  none,
-  invalid_method,
-  invalid_object,
-  const_violation,
-  argument_mismatch,
-  ambiguous_overload,
-  invocation_failed,
-  unsupported_return_value,
-};
-
-/**
- * @brief 反射函数调用结果。
- *
- * `invoke_result` 明确区分调用失败、`void` 成功、拥有值返回和引用返回。
- */
-class CAORS_API invoke_result final {
-public:
-  invoke_result() noexcept = default;
-  invoke_result(const invoke_result&) = delete;
-  invoke_result& operator=(const invoke_result&) = delete;
-  invoke_result(invoke_result&&) noexcept = default;
-  invoke_result& operator=(invoke_result&&) noexcept = default;
-
-  [[nodiscard]] static invoke_result failed() noexcept { return {}; }
-  [[nodiscard]] static invoke_result failed(invoke_failure_reason reason) noexcept {
-    invoke_result result{};
-    result.failure_reason_ = reason;
-    return result;
-  }
-  [[nodiscard]] static invoke_result void_value() noexcept {
-    invoke_result result{};
-    result.kind_ = invoke_result_kind::void_value;
-    return result;
-  }
-  [[nodiscard]] static invoke_result value(any value);
-  [[nodiscard]] static invoke_result reference(any_ref ref) noexcept;
-  [[nodiscard]] static invoke_result reference(const_any_ref ref) noexcept;
-
-  [[nodiscard]] bool succeeded() const noexcept { return kind_ != invoke_result_kind::failed; }
-  [[nodiscard]] explicit operator bool() const noexcept { return succeeded(); }
-  [[nodiscard]] invoke_result_kind kind() const noexcept { return kind_; }
-  [[nodiscard]] invoke_failure_reason failure_reason() const noexcept { return failure_reason_; }
-  [[nodiscard]] bool has_value() const noexcept { return kind_ == invoke_result_kind::value; }
-  [[nodiscard]] bool has_reference() const noexcept {
-    return kind_ == invoke_result_kind::reference || kind_ == invoke_result_kind::const_reference;
-  }
-
-  [[nodiscard]] const any& value() const noexcept { return value_; }
-  [[nodiscard]] any& mutable_value() noexcept { return value_; }
-  /** @brief 取得可写返回引用。只读返回或其他结果产生空引用。 */
-  [[nodiscard]] any_ref ref() const noexcept {
-    return kind_ == invoke_result_kind::reference ? std::get<any_ref>(ref_) : any_ref{};
-  }
-  /** @brief 借用可写或只读的原生引用返回值。 */
-  [[nodiscard]] const_any_ref const_ref() const noexcept {
-    return kind_ == invoke_result_kind::const_reference ? std::get<const_any_ref>(ref_)
-                                                        : ref().as_const();
-  }
-
-  template <typename T>
-  [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
-    if (has_value()) {
-      return value_.try_cast<std::remove_cvref_t<T>>();
-    }
-
-    return has_reference() ? const_ref().template try_get<T>() : nullptr;
-  }
-
-  template <typename T>
-  [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() noexcept {
-    if (has_value()) {
-      return value_.try_cast<std::remove_cvref_t<T>>();
-    }
-
-    return ref().template try_get_mutable<T>();
-  }
-
-private:
-  invoke_result_kind kind_ = invoke_result_kind::failed;
-  invoke_failure_reason failure_reason_ = invoke_failure_reason::none;
-  any value_{};
-  std::variant<any_ref, const_any_ref> ref_{};
 };
 
 /**
@@ -259,6 +164,19 @@ private:
   method method_{};
 };
 
+namespace detail {
+// 继承得到的重载须保留查找时确定的基类路径。
+template <> struct member_projection<method, method_record> {
+  type owner{};
+  const method_record* first{};
+  const member_path* path{};
+  CAORS_API method operator()(std::size_t index) const noexcept;
+};
+} // namespace detail
+
+/** @brief 按登记顺序借用同名方法的具体重载。 */
+using overload_range = detail::member_range<method, detail::method_record>;
+
 /**
  * @brief 同名成员方法重载集合只读视图。
  *
@@ -273,8 +191,8 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] std::size_t overload_count() const noexcept;
-  [[nodiscard]] method overload_at(std::size_t index) const;
+  /** @brief 返回借用所属注册代的重载范围，无效方法组返回空范围。 */
+  [[nodiscard]] overload_range overloads() const noexcept;
   [[nodiscard]] method single() const;
   [[nodiscard]] method_match_result match(std::span<const argument> arguments = {},
                                           argument_match_options options = {}) const;

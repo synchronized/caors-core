@@ -299,7 +299,7 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
   auto type = caors::meta::find<picked>(registry);
   REQUIRE(type.constructions().size() == 2);
   CHECK(type.constructions()[0].parameters()[0].mode ==
-        caors::meta::constructor_parameter_mode::mutable_reference);
+        caors::meta::parameter_mode::mutable_reference);
 
   int input = 4;
   std::array borrowed{caors::arg(input)};

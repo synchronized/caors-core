@@ -6,6 +6,7 @@
 #include "caors/base/guid.h"
 #include "caors/base/string.h"
 #include "caors/base/vector.h"
+#include "caors/meta/call/detail/argument_match.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/exact_argument.h"
@@ -27,13 +28,6 @@
 
 namespace caors::meta::detail {
 
-// 匹配和实调共享同一目的注册代；公开调用选项只描述转换策略。
-struct argument_resolution_options : argument_match_options {
-  argument_resolution_options(argument_match_options options = {}, const registry* target = nullptr)
-      : argument_match_options(options), context(target) {}
-  const registry* context;
-};
-
 template <typename T> using argument_value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
 template <typename Argument> struct call_argument_supported {
@@ -44,12 +38,6 @@ template <typename Argument> struct call_argument_supported {
 template <typename... Arguments>
 inline constexpr bool call_arguments_supported_v =
     (call_argument_supported<Arguments>::value && ...);
-
-enum class argument_match_rank : unsigned char {
-  none,
-  conversion,
-  exact,
-};
 
 template <typename Target, typename Source>
 [[nodiscard]] consteval bool safe_numeric_conversion() noexcept {

@@ -247,7 +247,8 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   auto methods = native.find_method("increment", meta::member_search::include_bases);
   REQUIRE(methods);
   auto ref = meta::make_any_ref(native, object);
-  REQUIRE(methods.single().invoke(ref));
+  REQUIRE(methods.overloads().size() == 1);
+  REQUIRE(methods.overloads().front().invoke(ref));
   CHECK(object.number == 4);
   auto field = native.find_property("number", meta::member_search::include_bases);
   REQUIRE(field);

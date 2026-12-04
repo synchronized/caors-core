@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/vector.h"
 #include "caors/meta/detail/type_record.h"
-#include "caors/meta/annotated_construction.h"
+#include "caors/base/vector.h"
+#include "caors/meta/construction.h"
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/method_record.h"
+#include "caors/meta/detail/method/overload_set.h"
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/registration/extension_builder.h"
 

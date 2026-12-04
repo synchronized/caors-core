@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/annotated_construction.h"
+#include "caors/meta/construction.h"
+#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/registry_ref.h"
 
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/native_type_ops.h"
@@ -9,6 +11,28 @@
 #include "detail/registry_state.h"
 
 namespace caors::meta {
+
+result<any> construction::invoke(const registry_ref& registry, type target,
+                                 std::span<any> arguments, memory_resource* resource) const {
+  if (!registry.owns(target) || !belongs_to(target) || arguments.size() != parameters_.size())
+    return unexpected{error{registration_errc::invalid_argument}};
+  for (std::size_t i = 0; i < arguments.size(); ++i) {
+    const auto actual = arguments[i].get_type();
+    if (!registry.owns(actual) || actual.id() != parameters_[i].native)
+      return unexpected{error{registration_errc::invalid_type}};
+  }
+  if (resource_factory_)
+    return call_resource_factory(target, resource);
+  return invoke_(std::move(target), arguments, resource);
+}
+
+result<any> construction::call_resource_factory(type target, memory_resource* resource) const {
+  auto owned =
+      detail::constructor_access::adopt(target, resource_factory_(resource), resource, destroy_);
+  if (!owned)
+    return unexpected{error{registration_errc::invalid_argument}};
+  return owned;
+}
 
 namespace {
 bool arguments_belong_to(type target, std::span<const argument> args) noexcept {

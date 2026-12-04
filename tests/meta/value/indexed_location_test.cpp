@@ -40,7 +40,9 @@ TEST_CASE("序列位置跨扩容和元素重排按下标重新定位", "[meta]")
   auto registry = meta::registry_builder{}.build().value();
   std::vector<int> items{7, 8};
   auto host = meta::make_any_ref(registry.resolve<std::vector<int>>(), items);
-  auto slot = meta::value_ref::sequence_element(host, 1);
+  auto sequence = host.capability<meta::cap::sequence, meta::cap::access::read_write>();
+  REQUIRE(sequence);
+  auto slot = sequence->at(1);
   REQUIRE(slot.valid());
   REQUIRE(slot.get_type().same_context_type(registry.resolve<int>()));
   auto candidate = meta::any::default_construct(registry.resolve<int>());
@@ -117,7 +119,9 @@ TEST_CASE("本代只读代理绑定保留读取能力并拒绝写回", "[meta][c
   auto registry = builder.build().value();
   bits values{false};
   auto host = meta::make_any_ref(registry.resolve<bits>(), values);
-  auto slot = meta::value_ref::sequence_element(host, 0);
+  auto sequence = host.capability<meta::cap::sequence, meta::cap::access::read_write>();
+  REQUIRE(sequence);
+  auto slot = sequence->at(0);
   REQUIRE(slot.readable());
   CHECK_FALSE(slot.writable());
   auto cleared = slot.read().value();
@@ -134,7 +138,9 @@ TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta
   const int value = 9;
   std::span<const int> view{&value, 1};
   auto host = meta::make_any_ref(registry.resolve<decltype(view)>(), view);
-  auto slot = meta::value_ref::sequence_element(host, 0);
+  auto sequence = host.capability<meta::cap::sequence, meta::cap::access::read_write>();
+  REQUIRE(sequence);
+  auto slot = sequence->at(0);
   REQUIRE(slot.available());
   REQUIRE(slot.const_borrowable());
   REQUIRE(slot.readable());

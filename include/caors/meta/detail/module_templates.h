@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/meta/detail/method_model.h"
-#include "caors/meta/detail/module_record.h"
+#include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/module/global_property.h"
+#include "caors/meta/detail/module_record.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
 

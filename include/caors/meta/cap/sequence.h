@@ -58,12 +58,7 @@ public:
   [[nodiscard]] std::size_t size() const {
     return this->valid() ? this->binding_->ops.size(this->data()) : 0;
   }
-  [[nodiscard]] basic_value_ref<A == cap::access::read_write> at(std::size_t index) const {
-    using ref = basic_value_ref<A == cap::access::read_write>;
-    if (!this->valid())
-      return {};
-    return ref::bound_element(this->host_, this->binding_, nullptr, index, {});
-  }
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> at(std::size_t index) const;
   /** @brief 在 index 前安装同代同类型候选。成功才清空候选，原生操作抛出的异常向上传播。 */
   [[nodiscard]] bool insert(std::size_t index, any&& value) const
     requires(A == cap::access::read_write)

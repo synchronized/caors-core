@@ -400,9 +400,9 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
     auto registry = builder.build().value();
     auto type = registry.resolve<method_sample>();
     const auto methods = type.find_method("update");
-    REQUIRE(methods.overload_count() == 2);
-    const auto getter = methods.overload_at(0);
-    const auto setter = methods.overload_at(1);
+    REQUIRE(methods.overloads().size() == 2);
+    const auto getter = methods.overloads().at(0);
+    const auto setter = methods.overloads().at(1);
     const auto reset_method = type.find_method("reset").single();
     REQUIRE(getter.metadata().find<label>());
     REQUIRE(setter.metadata().find<label>());

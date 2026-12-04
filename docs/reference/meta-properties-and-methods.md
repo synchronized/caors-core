@@ -538,6 +538,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
 - 文本解析和自定义转换通过 `try_set_any` 的 `property_write_options` 启用。
 - `get_ref(host)`：请求与宿主权限相同的属性借用。属性只读时通过 `get_ref(host.as_const())` 读取。
+- 需要对多个同类型宿主重复访问同一属性时，包含 `caors/meta/property/binding.h`，通过 `meta::property_binding::compile(host_type, property)` 预解析继承路径和权限，再用 `binding.bind(host)` 取得位置。注册代须活过绑定，宿主须活过位置。
 - 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
   应由 `objects`、`resources` 或序列化上下文中的 resolver 处理。
@@ -577,7 +578,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 - `valid()`：判断同名方法集合是否有效。
 - `name()`：查询方法名。
-- `overload_count()` / `overload_at()`：遍历同名重载；索引越界时返回无效 `meta::method`。
+- `overloads()` 返回按登记顺序借用的重载范围；可用范围 for 遍历，用 `.at(i)` 访问时越界返回无效方法。
 - `single()`：只有一个重载时返回该 `meta::method`；存在多个重载时返回无效视图。
 - `match(args, options)`：返回结构化 `meta::method_match_result`，区分未匹配、精确匹配、转换匹配和歧义匹配。
 - `resolve(args, options)`：按参数列表匹配唯一重载；没有匹配或匹配不唯一时返回无效视图。开启默认参数或

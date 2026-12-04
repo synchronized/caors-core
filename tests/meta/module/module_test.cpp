@@ -60,7 +60,7 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
 
   const caors::meta::method_set add = module.find_method("add");
   REQUIRE(add);
-  CHECK(add.overload_count() == 1);
+  CHECK(add.overloads().size() == 1);
   const caors::meta::method add_method = add.single();
   REQUIRE(add_method);
   CHECK_FALSE(add_method.get_owner_type());

@@ -5,6 +5,8 @@
 
 #include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/optional.h"
+#include "caors/meta/cap/owned_object.h"
+#include "caors/meta/cap/sequence_identity.h"
 #include "caors/meta/cap/variant.h"
 
 #include "caors/meta/property.h"
@@ -43,9 +45,11 @@ location<A> next_location(const registry_ref& registry, basic_any_ref<A> host,
           else
             return member.bind(host.as_const());
         } else if constexpr (std::same_as<step_type, index_step>) {
-          return ref::sequence_element(host, part.index);
+          auto sequence = host.template capability<cap::sequence, A>();
+          return sequence ? sequence->at(part.index) : ref{};
         } else if constexpr (std::same_as<step_type, identity_step>) {
-          return ref::identified_element(host, part.identity);
+          auto sequence = host.template capability<cap::sequence_identity, A>();
+          return sequence ? sequence->find(part.identity) : ref{};
         } else if constexpr (std::same_as<step_type, key_step>) {
           auto map = host.template capability<cap::associative, A>();
           return map ? map->find(part) : ref{};
@@ -56,7 +60,8 @@ location<A> next_location(const registry_ref& registry, basic_any_ref<A> host,
           auto variant = host.template capability<cap::variant, A>();
           return variant ? variant->alternative(part.index) : ref{};
         } else {
-          return ref::owned_element(host, part.actual_type);
+          auto owner = host.template capability<cap::owned_object, A>();
+          return owner ? owner->locate(part.actual_type) : ref{};
         }
       },
       step);

@@ -4,6 +4,7 @@
 // 原测试文件：meta_method_registration_rejects_duplicate_method_names_test.cpp
 
 #include "caors/base/string.h"
+#include "caors/memory/stack.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_method_test_support.h"
@@ -126,7 +127,24 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   const caors::meta::method_set update = reflected.find_method("update");
   REQUIRE(update);
   CHECK(update.name() == "update");
-  CHECK(update.overload_count() == 3);
+  const auto overloads = update.overloads();
+  REQUIRE(overloads.size() == 3);
+  CHECK_FALSE(overloads.at(3));
+  CHECK(caors::meta::method_set{}.overloads().empty());
+  std::size_t index = 0;
+  for (const auto overload : overloads) {
+    CAPTURE(index);
+    if (index < 2) {
+      REQUIRE(overload.parameters().size() == 1);
+      CHECK(overload.parameters().front().native ==
+            (index == 0 ? caors::type_id_of<int>() : caors::type_id_of<float>()));
+    } else {
+      CHECK(overload.parameters().empty());
+      CHECK(overload.const_method());
+    }
+    ++index;
+  }
+  CHECK(index == 3);
   CHECK_FALSE(update.single());
 
   overloaded_method_actor instance{10};
@@ -1294,7 +1312,7 @@ TEST_CASE("冻结注册代按引用限定保留两个同名原生重载", "[meta
   host object;
   auto type = frozen->resolve<host>();
   auto methods = type.find_method("edit");
-  REQUIRE(methods.overload_count() == 2);
+  REQUIRE(methods.overloads().size() == 2);
   int input = 2;
   auto ref = meta::make_any_ref(frozen->resolve<int>(), input);
   auto native = meta::make_any_ref(type, object);

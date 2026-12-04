@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
       return fail("插件 Codec 写出整数失败");
     const auto codec_value = encoded.finish();
     if (!reflected || !reflected_property || !reflected_accessor || !reflected_method ||
-        !reflected_overload || reflected_method.overload_count() != 1 || !reflected_nested ||
+        !reflected_overload || reflected_method.overloads().size() != 1 || !reflected_nested ||
         reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
         reflected_capability->value != 73 || !owned || !object ||
         !object.get_type().find_property("value") || !sequence || sequence.size() != 3 ||

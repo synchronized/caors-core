@@ -11,7 +11,7 @@
 
 在新 Builder 上，`.property<&T::get, &T::set>("field")(meta::allow_mutable_borrow{})` 允许从可写宿主借用 getter 返回的可写左值引用。按值或只读引用 getter 使用该选项会导致提交失败。即使允许直接借用，`set()` 也调用正式 setter，拒绝时返回失败。冻结时，派生类型与基类的同名属性会产生带字段名的诊断。
 
-通过 `meta::value_ref::sequence_element(host, index)` 可保存宿主和位置下标。容器扩容后，
+通过已绑定序列视图的 `sequence.at(index)` 可保存宿主和位置下标。容器扩容后，
 下一次读写会重新定位元素。在该下标之前插入项会改变位置指向的元素；越界期间位置暂不可用，
 长度恢复后可再次访问。先前取得的原生借用仍遵循容器的迭代器失效规则。
 只读自定义模型可以用 `const_value_ref::locate` 接入读取和借用操作。

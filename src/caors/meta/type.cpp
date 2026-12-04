@@ -2,8 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
-#include "detail/registry_state.h"
-#include "caors/meta/annotated_construction.h"
+#include "caors/meta/construction.h"
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/property_access.h"
 #include "caors/meta/detail/type_access.h"
@@ -12,6 +11,7 @@
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registry.h"
+#include "detail/registry_state.h"
 
 #include "detail/registry_state.h"
 
