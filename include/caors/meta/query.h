@@ -41,7 +41,6 @@ template <typename T> [[nodiscard]] type find(context& ctx) {
 template <typename T> [[nodiscard]] type find() { return find<T>(default_context()); }
 
 /** @brief 按类型 id 查找基础类型。 */
-[[nodiscard]] CAORS_API type find(type_id id);
 [[nodiscard]] CAORS_API type find(context& ctx, type_id id);
 
 /** @brief 按稳定 GUID 查找基础类型。 */
@@ -55,14 +54,6 @@ template <typename T> [[nodiscard]] type find() { return find<T>(default_context
 /** @brief 按类型名查找基础类型。 */
 [[nodiscard]] CAORS_API type find(string_name name);
 [[nodiscard]] CAORS_API type find(context& ctx, string_name name);
-
-/** @brief 根据已注册类型名查询运行期类型 id。 */
-[[nodiscard]] CAORS_API type_id id(string_name name) noexcept;
-[[nodiscard]] CAORS_API type_id id(context& ctx, string_name name) noexcept;
-
-/** @brief 根据已注册类型名查询运行期类型 id。 */
-[[nodiscard]] CAORS_API type_id id(std::string_view name);
-[[nodiscard]] CAORS_API type_id id(context& ctx, std::string_view name);
 
 /** @brief 在全局元数据注册表中判断类型继承关系。 */
 [[nodiscard]] CAORS_API bool is_a(type_id id, type_id base_id);

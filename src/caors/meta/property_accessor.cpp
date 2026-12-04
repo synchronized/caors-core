@@ -36,7 +36,7 @@ property_accessor compile_property_accessor(const property& source) noexcept {
   }
 
   const detail::property_storage_info info =
-      source.property_->storage_info(detail::member_registry(source.owner_));
+      source.property_->storage_info(detail::type_access::registry_of(source.owner_));
   return property_accessor{source.property_, info.value_type, info.offset,
                            info.kind == detail::property_storage_kind::member, info.writable};
 }

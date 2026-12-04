@@ -72,7 +72,7 @@ TEST_CASE("meta type - global registry finds types by C++ type", "[meta]") {
   auto type = caors::meta::find<cpp_sample_type>();
   REQUIRE(type);
   CHECK(type.name() == "caors.test.type.cpp_sample");
-  CHECK(caors::meta::id("caors.test.type.cpp_sample") == type.id());
+  CHECK(caors::type_id_of<cpp_sample_type>() == type.id());
 }
 
 // 原测试文件：meta_type_registry_meta_type_global_registry_finds_types_by_stable_guid_test.cpp

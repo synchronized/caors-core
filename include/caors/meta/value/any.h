@@ -53,33 +53,8 @@ public:
     return copy_from_raw(meta::resolve<type>(), &source, result_resource);
   }
 
-  /** @brief 从 C++ 值和显式类型名创建运行期值；类型名必须已经注册并匹配该 C++ 类型。 */
-  template <typename T> [[nodiscard]] static any from(const T& source, std::string_view name) {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    static_assert(std::is_copy_constructible_v<type>, "any requires copy constructible types");
-
-    const meta::type registered = caors::meta::find<type>();
-    if (!registered.registered() || registered.name().empty() || registered.name() != name) {
-      return {};
-    }
-
-    return copy_from_raw(registered, &source);
-  }
-
-  /** @brief 按运行期类型 id 默认构造一个值。不可默认构造类型会返回无效 `any`。 */
-  [[nodiscard]] static any default_construct(type_id type);
-
   /** @brief 按运行期类型视图默认构造一个值。不可默认构造类型会返回无效 `any`。 */
   [[nodiscard]] static any default_construct(meta::type type);
-
-  /**
-   * @brief 按运行期类型 id 用指定内存资源默认构造一个值。
-   *
-   * 返回的 `any`
-   * 按原生值初始化规则构造对象，支持分配器的类型接收指定资源。
-   */
-  [[nodiscard]] static any default_construct(type_id type,
-                                             memory::memory_resource* result_resource);
 
   /**
    * @brief 按运行期类型视图用指定内存资源默认构造一个值。

@@ -6,33 +6,8 @@
 #include "caors/meta/type.h"
 
 #include <string_view>
-#include <typeinfo>
 
 namespace caors::meta {
-
-type_id id(base::string_name name) noexcept {
-  return id(default_context(), name);
-}
-
-type_id id(context& ctx, base::string_name name) noexcept {
-  if (!name) {
-    return type_id::invalid();
-  }
-
-  const type type = ctx.get_registry().find_type(name);
-  return type ? type.id() : type_id::invalid();
-}
-
-type_id id(std::string_view name) {
-  return id(default_context(), name);
-}
-
-type_id id(context& ctx, std::string_view name) {
-  const type type = ctx.get_registry().find_type(name);
-  return type ? type.id() : type_id::invalid();
-}
-
-type find(type_id id) { return find(default_context(), id); }
 
 type find(context& ctx, type_id id) { return ctx.get_registry().find_type(id); }
 

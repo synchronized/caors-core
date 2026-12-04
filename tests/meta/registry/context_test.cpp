@@ -166,7 +166,6 @@ TEST_CASE("meta context - local registry isolates registered type data", "[meta]
   CHECK(local.registered());
   CHECK(local.name() == "caors.test.meta.context.local");
   CHECK(caors::meta::find(ctx, "caors.test.meta.context.local").id() == local.id());
-  CHECK(caors::meta::id(ctx, "caors.test.meta.context.local") == local.id());
 
   CHECK_FALSE(caors::meta::find<context_local_type>());
   CHECK_FALSE(caors::meta::find("caors.test.meta.context.local"));

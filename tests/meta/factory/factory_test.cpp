@@ -115,7 +115,7 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
   REQUIRE(type.valid());
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::any value = caors::any::default_construct(type.id(), &tracking);
+  caors::any value = caors::any::default_construct(type, &tracking);
 
   REQUIRE(value.valid());
   auto* values = value.try_get_mutable<value_type>();

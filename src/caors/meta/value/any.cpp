@@ -31,17 +31,7 @@ any& any::operator=(any&& other) noexcept {
   return *this;
 }
 
-any any::default_construct(type_id type) {
-  const meta::type meta = caors::meta::find(type);
-  return meta.valid() ? default_construct(meta) : any{};
-}
-
 any any::default_construct(meta::type type) { return default_construct(type, nullptr); }
-
-any any::default_construct(type_id type, memory::memory_resource* result_resource) {
-  const meta::type meta = caors::meta::find(type);
-  return meta.valid() ? default_construct(meta, result_resource) : any{};
-}
 
 bool any::valid() const noexcept { return storage_.data() != nullptr; }
 

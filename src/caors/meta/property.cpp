@@ -159,7 +159,7 @@ meta::type property::get_owner_type() const noexcept {
 
 meta::type property::get_type() const noexcept {
   const detail::property_record* property = info();
-  return property ? property->storage_info(detail::member_registry(owner_)).value_type
+  return property ? property->storage_info(detail::type_access::registry_of(owner_)).value_type
                   : meta::type{};
 }
 

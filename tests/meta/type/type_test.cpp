@@ -4,6 +4,7 @@
 // 原测试文件：meta_type_basic_meta_type_built_in_c_types_have_default_names_test.cpp
 
 #include "caors/meta/error.h"
+#include "caors/meta/registry_builder.h"
 #include "meta_type_basic_test_support.h"
 
 using namespace caors::tests::meta_type_basic;
@@ -56,7 +57,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
 
 using namespace caors::tests::meta_type_basic;
 TEST_CASE("meta type - static type id is available before explicit registration", "[meta]") {
-  CHECK_FALSE(caors::meta::id("caors.test.type.unregistered_name"));
+  caors::meta::registry_builder builder;
   const caors::meta::type static_type = caors::meta::resolve<anonymous_cpp_type>();
   REQUIRE(static_type);
   CHECK_FALSE(static_type.registered());
@@ -67,9 +68,9 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   CHECK(static_value.size() == sizeof(anonymous_cpp_type));
   CHECK(static_value.alignment() == alignof(anonymous_cpp_type));
 
-  REQUIRE(
-      caors::registration::type_<anonymous_cpp_type>("caors.test.type.anonymous_cpp").commit() ==
-      caors::error{});
+  REQUIRE_FALSE(builder.type<anonymous_cpp_type>({}, "caors.test.type.anonymous_cpp").commit());
+  const auto registry = builder.build().value();
+  CHECK_FALSE(registry.resolve("caors.test.type.unregistered_name").id());
 
   const caors::type_id first = caors::type_id_of<anonymous_cpp_type>();
   const caors::type_id second = caors::type_id_of<anonymous_cpp_type>();
@@ -78,14 +79,14 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   CHECK(first == second);
   CHECK(first == static_type.id());
 
-  auto named = caors::meta::find("caors.test.type.anonymous_cpp");
+  auto named = registry.resolve("caors.test.type.anonymous_cpp");
   REQUIRE(named);
   CHECK(named.registered());
   CHECK(named.id() == first);
-  CHECK(caors::meta::find<anonymous_cpp_type>().id() == first);
-  CHECK(caors::any::default_construct(named.id()).valid());
-  CHECK(caors::any::from(anonymous_cpp_type{}, "caors.test.type.anonymous_cpp").valid());
-  CHECK(caors::meta::id("caors.test.type.anonymous_cpp") == first);
+  CHECK(registry.resolve<anonymous_cpp_type>().id() == first);
+  CHECK(caors::any::default_construct(registry.resolve(first)).valid());
+  anonymous_cpp_type object;
+  CHECK(registry.owns(caors::meta::make_any_ref(named, object).to_any().get_type()));
 }
 
 // 原测试文件：meta_type_basic_meta_type_view_describes_layout_test.cpp
@@ -109,7 +110,7 @@ TEST_CASE("meta type view - describes layout", "[meta]") {
   CHECK_FALSE(type.parent_id());
   CHECK(type.kind() == caors::meta::type_kind::value);
 
-  caors::any value = caors::any::default_construct(type.id());
+  caors::any value = caors::any::default_construct(type);
   REQUIRE(value.valid());
   REQUIRE(value.try_get_mutable<sample_type>() != nullptr);
   CHECK(value.try_set(sample_type{7}));

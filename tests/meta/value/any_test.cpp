@@ -4,6 +4,7 @@
 // 原测试文件：value_any_copies_deeply_and_rejects_mismatched_writes_test.cpp
 
 #include "caors/meta/cap/sequence.h"
+#include "caors/meta/registry_builder.h"
 #include "meta_value_test_common.h"
 
 using namespace caors::tests::meta_value;
@@ -43,8 +44,8 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
   require_value_test_meta();
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::any stored = caors::any::default_construct(
-      caors::meta::id("caors.test.meta.any_resource_value"), &tracking);
+  caors::any stored =
+      caors::any::default_construct(caors::meta::resolve<any_resource_value>(), &tracking);
 
   REQUIRE(stored.valid());
   REQUIRE(stored.try_get<any_resource_value>() != nullptr);
@@ -61,12 +62,10 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - default constructs small trivial values inline", "[meta]") {
-  require_registered_type<tracked_small_trivial>("caors.test.meta.tracked_small_trivial");
   tracked_small_trivial::allocation_count = 0;
   tracked_small_trivial::deallocation_count = 0;
 
-  caors::any stored =
-      caors::any::default_construct(caors::meta::id("caors.test.meta.tracked_small_trivial"));
+  caors::any stored = caors::any::default_construct(caors::meta::resolve<tracked_small_trivial>());
 
   REQUIRE(stored.valid());
   REQUIRE(stored.try_get<tracked_small_trivial>() != nullptr);
@@ -231,7 +230,6 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
   const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
   REQUIRE(row_type);
   CHECK(row_type.id());
-  CHECK_FALSE(caors::meta::find(row_type.id()).registered());
   CHECK_FALSE(row_type.registered());
   CHECK(row_type.name() == "std.vector<int>");
 
@@ -263,12 +261,15 @@ using namespace caors::tests::meta_value;
 TEST_CASE("meta any - static type fields do not require container type registration", "[meta]") {
   require_value_test_meta();
 
-  REQUIRE(caors::registration::type_<unregistered_nested_vector_holder>(
-              "caors.test.meta.unregistered_nested_vector_holder")
-              .property("values", &unregistered_nested_vector_holder::values)
+  caors::meta::registry_builder builder;
+  REQUIRE(builder
+              .type<unregistered_nested_vector_holder>(
+                  {}, "caors.test.meta.unregistered_nested_vector_holder")
+              .property<&unregistered_nested_vector_holder::values>("values")
               .commit() == caors::error{});
 
-  auto reflected = caors::meta::find("caors.test.meta.unregistered_nested_vector_holder");
+  const auto registry = builder.build().value();
+  auto reflected = registry.resolve("caors.test.meta.unregistered_nested_vector_holder");
   REQUIRE(reflected);
   auto values_field = reflected.find_property("values");
   REQUIRE(values_field);
@@ -277,7 +278,7 @@ TEST_CASE("meta any - static type fields do not require container type registrat
   CHECK(values_field.alignment() == alignof(std::vector<std::vector<int>>));
   CHECK(values_field.kind() == caors::meta::type_kind::sequence);
   CHECK(static_cast<bool>(values_field.get_value_type().id()));
-  CHECK_FALSE(caors::meta::find(values_field.get_value_type().id()).registered());
+  CHECK_FALSE(registry.resolve(values_field.get_value_type().id()).registered());
   CHECK(values_field.get_type());
   CHECK_FALSE(values_field.get_type().registered());
   CHECK(values_field.get_value_type());

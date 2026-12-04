@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_builder_registration_accepts_fields_with_static_only_types_test.cpp
 
+#include "caors/meta/registry_builder.h"
 #include "meta_property_test_support.h"
 
 using namespace test_meta;
@@ -13,17 +14,19 @@ TEST_CASE("meta - registration builder accepts fields with unregistered static t
     unregistered_field field{};
   };
 
-  REQUIRE(caors::registration::type_<owner>("caors.test.meta.owner")
-              .property("field", &owner::field)
-              .commit() == caors::error{});
+  caors::meta::registry_builder builder;
+  REQUIRE(
+      builder.type<owner>({}, "caors.test.meta.owner").property<&owner::field>("field").commit() ==
+      caors::error{});
 
-  auto reflected = caors::meta::find("caors.test.meta.owner");
+  const auto registry = builder.build().value();
+  auto reflected = registry.resolve("caors.test.meta.owner");
   REQUIRE(reflected);
 
   auto field = reflected.find_property("field");
   REQUIRE(field);
   CHECK(field.get_type().name().empty());
-  CHECK_FALSE(caors::meta::find(field.get_type().id()).registered());
+  CHECK_FALSE(registry.resolve(field.get_type().id()).registered());
   CHECK(field.get_value_type().id() == field.get_type().id());
   CHECK_FALSE(field.indirect());
 

@@ -12,8 +12,9 @@ namespace caors::meta::detail {
 /** @brief 注册表内部保存的 module 数据，用于全局属性和全局函数。 */
 class module_record final {
 public:
-  module_record() = default;
-  explicit module_record(string_name module_name) noexcept : name_(module_name) {}
+  module_record(string_name name, memory::memory_resource* resource)
+      : name_(name), properties_(memory::allocator<property_record>{resource}),
+        methods_(memory::allocator<method_set_record>{resource}) {}
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] string_name name() const noexcept { return name_; }

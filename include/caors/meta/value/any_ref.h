@@ -31,23 +31,9 @@ public:
     return from(meta::resolve<type>(), std::addressof(source));
   }
 
-  /** @brief 从可写 C++ 对象和显式类型名创建引用；类型名必须已经注册并匹配该 C++ 类型。 */
-  template <typename T> [[nodiscard]] static any_ref from(T& source, std::string_view name) {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    const meta::type registered = caors::meta::find<type>();
-    if (!registered.registered() || registered.name().empty() || registered.name() != name) {
-      return {};
-    }
-
-    return from(registered, std::addressof(source));
-  }
-
   /** @brief 从只读 C++ 对象创建引用。 */
   template <typename T> [[nodiscard]] static const_any_ref from_const(T& source);
-  template <typename T>
-  [[nodiscard]] static const_any_ref from_const(T& source, std::string_view name);
   template <typename T> static const_any_ref from_const(const T&&) = delete;
-  template <typename T> static const_any_ref from_const(const T&&, std::string_view) = delete;
   [[nodiscard]] const_any_ref as_const() const noexcept;
 
   /**
@@ -210,9 +196,6 @@ private:
 inline const_any_ref any_ref::as_const() const noexcept { return *this; }
 template <typename T> const_any_ref any_ref::from_const(T& source) {
   return any_ref::from(source).as_const();
-}
-template <typename T> const_any_ref any_ref::from_const(T& source, std::string_view name) {
-  return any_ref::from(source, name).as_const();
 }
 inline any_ref any::borrow() & { return ref(); }
 inline const_any_ref any::borrow() const& { return ref(); }

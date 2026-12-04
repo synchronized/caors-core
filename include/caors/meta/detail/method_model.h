@@ -276,11 +276,13 @@ template <typename Return, typename... Arguments>
 
 template <typename Return, typename... Arguments>
 [[nodiscard]] method_record make_global_method_record(std::string_view name,
-                                                      Return (*function)(Arguments...)) {
+                                                      Return (*function)(Arguments...),
+                                                      memory::memory_resource* resource) {
   method_record method{
       string_name{name},
       global_method_dispatch<Return, Arguments...>(),
       true,
+      resource,
   };
   method.store_member_pointer(function);
   return method;
@@ -296,11 +298,13 @@ struct global_callable_method_factory<Callable, function_signature<Return, Argum
   }
 
   template <typename Value>
-  [[nodiscard]] static method_record make(std::string_view name, Value&& callable) {
+  [[nodiscard]] static method_record make(std::string_view name, Value&& callable,
+                                          memory::memory_resource* resource) {
     method_record method{
         string_name{name},
         dispatch(),
         true,
+        resource,
     };
     method.store_callable(std::forward<Value>(callable));
     return method;
@@ -309,11 +313,12 @@ struct global_callable_method_factory<Callable, function_signature<Return, Argum
 
 template <typename Callable>
 [[nodiscard]] method_record make_global_callable_method_record(std::string_view name,
-                                                               Callable&& callable) {
+                                                               Callable&& callable,
+                                                               memory::memory_resource* resource) {
   using value_type = std::decay_t<Callable>;
   using signature = callable_signature_t<value_type>;
   return global_callable_method_factory<value_type, signature>::make(
-      name, std::forward<Callable>(callable));
+      name, std::forward<Callable>(callable), resource);
 }
 
 } // namespace caors::meta::detail

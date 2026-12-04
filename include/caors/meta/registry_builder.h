@@ -320,6 +320,9 @@ public:
     error status_;
   };
 
+  /** @brief 获取或创建本代模块。同名登记合并，冻结后禁止继续写入。 */
+  [[nodiscard]] CAORS_API module_builder module(std::string_view name);
+
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
   template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
     const auto name = detail::static_type_record_ptr_of<T>()->name();

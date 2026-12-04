@@ -8,63 +8,14 @@
 #include "caors/meta/detail/module_access.h"
 #include "caors/meta/detail/property_access.h"
 
-#include "caors/core/containers.h"
-#include "caors/memory/resource.h"
-#include "caors/memory/unique_ptr.h"
+#include "caors/meta/detail/type_access.h"
+#include "caors/meta/registry_builder.h"
+#include "detail/registry_state.h"
 
-#include <mutex>
 #include <optional>
 #include <utility>
 
 namespace caors::meta {
-namespace {
-
-class module_registry {
-public:
-  module_registry()
-      : modules_(typename core::hash_map<base::string_name,
-                                         memory::unique_ptr<detail::module_record>>::allocator_type{
-            &memory::process_resource()}) {}
-
-  detail::module_record* ensure(base::string_name name) {
-    if (!name) {
-      return nullptr;
-    }
-
-    std::lock_guard lock{mutex_};
-    auto position = modules_.find(name);
-    if (position != modules_.end()) {
-      return position->second.get();
-    }
-
-    auto data = memory::make_unique<detail::module_record>(&memory::process_resource(), name);
-    detail::module_record* result = data.get();
-    modules_.try_emplace(name, std::move(data));
-    return result;
-  }
-
-  const detail::module_record* find(base::string_name name) const {
-    if (!name) {
-      return nullptr;
-    }
-
-    std::lock_guard lock{mutex_};
-    auto position = modules_.find(name);
-    return position != modules_.end() ? position->second.get() : nullptr;
-  }
-
-private:
-  mutable std::mutex mutex_;
-  core::hash_map<base::string_name, memory::unique_ptr<detail::module_record>> modules_;
-};
-
-module_registry& modules() {
-  static module_registry registry;
-  return registry;
-}
-
-} // namespace
-
 namespace detail {
 
 bool module_record::valid() const noexcept {
@@ -164,7 +115,7 @@ std::optional<std::size_t> module_record::add_method(method_record method) {
     return existing->add_overload(std::move(method));
   }
 
-  method_set_record method_set{method.name()};
+  method_set_record method_set{method.name(), methods_.get_allocator().resource()};
   std::optional<std::size_t> overload_index = method_set.add_overload(std::move(method));
   if (!overload_index.has_value()) {
     return std::nullopt;
@@ -176,7 +127,8 @@ std::optional<std::size_t> module_record::add_method(method_record method) {
 
 } // namespace detail
 
-module_view::module_view(const detail::module_record* data) noexcept : data_(data) {}
+module_view::module_view(const registry* registry, const detail::module_record* data) noexcept
+    : scope_(detail::type_access::make(registry, nullptr)), data_(data) {}
 
 bool module_view::valid() const noexcept { return data_ != nullptr && data_->valid(); }
 
@@ -192,12 +144,13 @@ std::size_t module_view::property_count() const noexcept {
 
 property module_view::property_at(std::size_t index) const {
   const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::property_access::make(module->property_at(index)) : property{};
+  return module != nullptr ? detail::property_access::make(module->property_at(index), scope_)
+                           : property{};
 }
 
 property module_view::find_property(base::string_name name) const {
   const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::property_access::make(module->find_property_ptr(name))
+  return module != nullptr ? detail::property_access::make(module->find_property_ptr(name), scope_)
                            : property{};
 }
 
@@ -213,13 +166,13 @@ std::size_t module_view::method_count() const noexcept {
 
 method_set module_view::method_at(std::size_t index) const {
   const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::method_access::make_set(module->method_at(index))
+  return module != nullptr ? detail::method_access::make_set(module->method_at(index), scope_)
                            : method_set{};
 }
 
 method_set module_view::find_method(base::string_name name) const {
   const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::method_access::make_set(module->find_method_ptr(name))
+  return module != nullptr ? detail::method_access::make_set(module->find_method_ptr(name), scope_)
                            : method_set{};
 }
 
@@ -228,42 +181,52 @@ method_set module_view::find_method(std::string_view name) const {
   return interned_name.has_value() ? find_method(*interned_name) : method_set{};
 }
 
-module_builder::module_builder(std::string_view name) : name_(base::string_name::intern(name)) {
-  refresh();
-  if (module_ == nullptr) {
-    status_ = {registration_errc::invalid_argument};
+module_builder::module_builder(const std::shared_ptr<registry>& target, string_name name)
+    : registry_(target) {
+  if (!name || !target) {
+    status_ = registration_errc::invalid_argument;
+    return;
   }
+  auto& state = *detail::registry_access::state(*target);
+  module_ = &state.modules.try_emplace(name, name, state.resource).first->second;
+}
+
+std::shared_ptr<registry> module_builder::writable_registry() {
+  if (status_)
+    return {};
+  auto target = registry_.lock();
+  if (!target || target->frozen()) {
+    status_ = registration_errc::frozen;
+    return {};
+  }
+  return target;
 }
 
 error module_builder::add_property(detail::property_record property) {
-  if (module_ == nullptr) {
-    return {registration_errc::invalid_argument};
-  }
-
   return module_->add_property(std::move(property));
 }
 
 error module_builder::add_method(detail::method_record method) {
-  if (module_ == nullptr || !module_->add_method(std::move(method)).has_value()) {
-    return {registration_errc::duplicate_method};
-  }
-
-  return {};
+  return module_->add_method(std::move(method)) ? error{}
+                                                : error{registration_errc::duplicate_method};
 }
 
-void module_builder::refresh() noexcept { module_ = modules().ensure(name_); }
-
-module_view module_builder::get() const noexcept { return detail::module_access::make(module_); }
-
-module_builder module(std::string_view name) { return module_builder{name}; }
-
-module_view find_module(std::string_view name) {
-  const std::optional<base::string_name> interned_name = base::string_name::find(name);
-  return interned_name.has_value() ? find_module(*interned_name) : module_view{};
+module_builder registry_builder::module(std::string_view name) {
+  return module_builder{registry_, string_name::intern(name)};
 }
 
-module_view find_module(base::string_name name) {
-  return detail::module_access::make(modules().find(name));
+module_view registry_ref::find_module(std::string_view name) const {
+  const auto key = string_name::find(name);
+  return key ? find_module(*key) : module_view{};
+}
+
+module_view registry_ref::find_module(string_name name) const {
+  if (!registry_ || !name)
+    return {};
+  const auto& modules = detail::registry_access::state(*registry_)->modules;
+  const auto found = modules.find(name);
+  return found == modules.end() ? module_view{}
+                                : detail::module_access::make(registry_.get(), &found->second);
 }
 
 } // namespace caors::meta

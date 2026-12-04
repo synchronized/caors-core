@@ -12,8 +12,9 @@ namespace caors::meta::detail {
 /** @brief `meta::module_view` 的内部访问口。 */
 class module_access final {
 public:
-  [[nodiscard]] static module_view make(const module_record* data) noexcept {
-    return module_view{data};
+  [[nodiscard]] static module_view make(const registry* registry,
+                                        const module_record* data) noexcept {
+    return module_view{registry, data};
   }
 
   [[nodiscard]] static const module_record* data_of(const module_view& view) noexcept {

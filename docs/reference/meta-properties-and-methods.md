@@ -188,7 +188,7 @@ auto status = registration.commit();
   默认参数从右向左追加，由方法声明持有。位置调用和命名调用均按方法所属注册代只读借用默认值。
   传入另一代创建的 `any` 后，来源注册表可在登记完成后释放。若该值使用了显式内存资源，资源须活过默认值。
 - 自由函数、静态函数、唯一 `operator()` 签名的 lambda 和函数对象不挂到 `meta::type` 上；它们通过
-  `meta::module(name).function(...)` 注册为 module 级函数，调用时不需要传入 instance。
+  `builder.module(name).function(...)` 注册为 module 级函数，调用时不需要传入 instance。
 - `argument_match_options::conversion_policy` 默认是 `exact_only`。显式设置为 `numeric_safe` 时，
   方法匹配允许安全数值 widening，例如 `int -> long long`、`unsigned int -> unsigned long long`、
   `float -> double`，以及能完整表示来源整数精度的整数到浮点转换；窄化、浮点到整数、

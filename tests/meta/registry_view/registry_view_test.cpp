@@ -4,21 +4,24 @@
 // 原测试文件：meta_registry_registration_can_attach_to_explicit_meta_type_test.cpp
 
 #include "caors/meta/error.h"
+#include "caors/meta/registry_builder.h"
 #include "meta_registry_view_test_support.h"
 
 using namespace test_meta;
 
 TEST_CASE("meta - registration builder commits explicit meta type", "[meta]") {
+  caors::meta::registry_builder builder;
   const caors::error status =
-      caors::registration::type_<explicit_meta_actor>("caors.test.meta.explicit_meta_actor")
-          .property("id", &explicit_meta_actor::id)
+      builder.type<explicit_meta_actor>({}, "caors.test.meta.explicit_meta_actor")
+          .property<&explicit_meta_actor::id>("id")
           .commit();
   REQUIRE(status == caors::error{});
 
-  const caors::meta::type type = caors::meta::find<explicit_meta_actor>();
+  const auto registry = builder.build().value();
+  const caors::meta::type type = registry.resolve<explicit_meta_actor>();
   REQUIRE(type.valid());
 
-  auto reflected = caors::meta::find(type.id());
+  auto reflected = registry.resolve(type.id());
   REQUIRE(reflected);
   CHECK(reflected.property_count() == 1);
   CHECK(reflected.find_property("id"));

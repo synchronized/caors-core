@@ -131,8 +131,10 @@ caors::type_id id = caors::type_id_of<player>();
 类型注册后，也可以通过名称查询当前进程内的运行期 id：
 
 ```cpp
-caors::registration::type_<player>("game.player");
-caors::type_id id = caors::meta::id("game.player");
+caors::meta::registry_builder builder;
+builder.type<player>({}, "game.player").commit();
+auto registry = builder.build().value();
+caors::type_id id = registry.resolve("game.player").id();
 ```
 
 `type_id` 适合当前进程内的运行期查找，不适合作为序列化长期稳定 ID。需要长期稳定身份时使用
@@ -422,7 +424,7 @@ caors::registration::type_<actor>("game.actor")
 
 当前 meta 层按公共 API、注册表和能力三类边界分工：
 
-- `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、`meta::find<T>()`、`meta::find(id)` 和
+- `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、`meta::find<T>()`、`registry.resolve(id)` 和
   `meta::type::capability<C>()` 查询类型身份、注册数据和能力。
 - `meta::registry` 是注册后元数据和模块数据索引。只有显式 `registration::type_<T>("name")` 注册后的类型，
   才拥有稳定名称、GUID、父类型关系、属性、方法、对象数据和序列化 Schema 元数据 等全局可查询数据。
@@ -528,7 +530,7 @@ registry 使用边界：
 - registry 写入推荐集中在启动期、模块加载期或测试初始化阶段，之后调用 `meta::init_registry()` 做延迟注册和一致性校验；
   进入业务主循环和工作线程后只做只读查询。
 - `meta::detail::*` 的 registry 写入入口只服务内部实现和专项 detail 测试。业务代码应通过
-  `registration::type_<T>()` / `registration::enum_<T>()` / `meta::module()` 这类公开注册入口写入数据。
+  `registration::type_<T>()` / `registration::enum_<T>()` / `registry_builder::module()` 这类公开注册入口写入数据。
 
 推荐生命周期：
 
@@ -607,7 +609,7 @@ caors::registration::type_<actor>("game.actor")
 
 ### meta::module
 
-`meta::module` 是挂在 meta registry 上的全局命名空间，用来注册不依赖实例的全局属性和全局函数。
+模块属于单个注册代。同名模块在构建期间可追加属性和函数；冻结后，模块视图借用该代，旧构建器不能继续写入。
 类的 `static` 成员变量和 `static` 成员函数也按同一套 global 入口注册到 module 上；它们不属于某个
 `meta::type` 的成员属性或成员方法，调用时不需要传入 instance。
 
@@ -623,12 +625,14 @@ int add(int left, int right) {
 
 int offset = 10;
 
-caors::meta::module("game")
+caors::meta::registry_builder builder;
+builder.module("game")
     .property("version", &version)
     .function("add", &add)
     .function("add_offset", [offset](int value) { return value + offset; });
 
-caors::meta::module_view game = caors::meta::find_module("game");
+auto registry = builder.build().value();
+auto game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
 caors::meta::method_set add_function = game.find_method("add");
 
@@ -637,8 +641,8 @@ version_property.try_set_any(caors::any::from(2));
 int left = 1;
 int right = 2;
 std::array<caors::argument, 2> args{
-    caors::arg(left),
-    caors::arg(right),
+    caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), left)),
+    caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), right)),
 };
 caors::meta::invoke_result sum = add_function.invoke(args);
 ```
@@ -646,8 +650,8 @@ caors::meta::invoke_result sum = add_function.invoke(args);
 module 和 class 的边界：
 
 - `registration::type_<T>(name)`：注册 C++ 类型、成员属性、成员方法、父类型、factory 和类型级 capability。
-- `meta::module(name)`：注册全局/静态属性和全局/静态函数，查询时通过 module 名称进入。
-- `meta::module(name).function(name, callable)` 支持函数指针、静态成员函数指针、唯一
+- `builder.module(name)`：注册全局/静态属性和全局/静态函数，查询时通过 module 名称进入。
+- `builder.module(name).function(name, callable)` 支持函数指针、静态成员函数指针、唯一
   `operator()` 签名的 lambda 和函数对象。带捕获 lambda 会由 module method 持有；泛型 lambda
   或重载 `operator()` 的函数对象需要先包装成唯一签名。
 - module 上的 `property::get_any()`、`property::get_any()`、`property::get_ref()`、`property::try_set_any()`
@@ -906,7 +910,7 @@ if (view) view->set(1, 1, 42);
 - `meta::find<T>()`：查询已注册 C++ 类型；未注册类型返回空视图。
 - `meta::type::registered()`：判断类型视图是否带有稳定注册数据。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
-- `meta::id()`：根据已注册类型名查询运行期类型标识。
+- `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
 - `traits::type_name<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部静态 `type_record` 节点：布局、值操作、类型语义、内置 ops 和静态能力表，不属于公开 API。
 - `meta::cap::wrapper_traits<T>`：声明包装形态、可空性和内部类型。[Traits 参考](traits.md#wrapper_traitst)

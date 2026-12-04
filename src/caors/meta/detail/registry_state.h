@@ -7,6 +7,7 @@
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
+#include "caors/meta/detail/module_record.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
@@ -33,6 +34,7 @@ public:
         registrations(core::vector<registration_fn>::allocator_type{resource}),
         types(core::hash_map<std::uint64_t, memory::unique_ptr<type_record>>::allocator_type{
             resource}),
+        modules(decltype(modules)::allocator_type{resource}),
         cpp_types(core::hash_map<std::type_index, type_record*>::allocator_type{resource}),
         names(core::hash_map<base::string_name, type_record*>::allocator_type{resource}),
         guids(core::hash_map<base::guid, type_record*, base::guid_hash>::allocator_type{resource}),
@@ -47,6 +49,7 @@ public:
   bool registrations_ran = false;
   core::vector<registration_fn> registrations;
   core::hash_map<std::uint64_t, memory::unique_ptr<type_record>> types;
+  core::hash_map<base::string_name, module_record> modules;
   core::hash_map<std::type_index, type_record*> cpp_types;
   core::hash_map<base::string_name, type_record*> names;
   core::hash_map<base::guid, type_record*, base::guid_hash> guids;

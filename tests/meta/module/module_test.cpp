@@ -2,8 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/meta/registry_builder.h"
 
 #include <array>
+#include <memory>
 
 #include <catch2/catch_all.hpp>
 
@@ -25,13 +27,15 @@ struct module_static_fixture {
 TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   module_test_counter = 7;
 
-  auto builder = caors::meta::module("caors.test.meta.module.global")
+  caors::meta::registry_builder types;
+  auto builder = types.module("caors.test.meta.module.global")
                      .property("counter", &module_test_counter)
                      .property("limit", &module_test_limit)
                      .function("add", &module_test_add);
   REQUIRE(builder.succeeded());
+  const auto registry = types.build().value();
 
-  const caors::meta::module_view module = caors::meta::find_module("caors.test.meta.module.global");
+  const caors::meta::module_view module = registry.find_module("caors.test.meta.module.global");
   REQUIRE(module);
   CHECK(module.property_count() == 2);
   CHECK(module.method_count() == 1);
@@ -64,7 +68,9 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
 
   const auto input_1 = 3;
   const auto input_2 = 5;
-  std::array<caors::argument, 2> arguments{caors::arg(input_1), caors::arg(input_2)};
+  std::array<caors::argument, 2> arguments{
+      caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_1)),
+      caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_2))};
   const caors::meta::invoke_result add_result = add.invoke(arguments);
   REQUIRE(add_result.has_value());
   REQUIRE(add_result.try_get<int>() != nullptr);
@@ -74,12 +80,14 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
 TEST_CASE("meta - module registers static properties and functions", "[meta]") {
   module_static_fixture::value = 4;
 
-  auto builder = caors::meta::module("caors.test.meta.module.static")
+  caors::meta::registry_builder types;
+  auto builder = types.module("caors.test.meta.module.static")
                      .property("value", &module_static_fixture::value)
                      .function("multiply", &module_static_fixture::multiply);
   REQUIRE(builder.succeeded());
+  const auto registry = types.build().value();
 
-  const caors::meta::module_view module = caors::meta::find_module("caors.test.meta.module.static");
+  const caors::meta::module_view module = registry.find_module("caors.test.meta.module.static");
   REQUIRE(module);
 
   const caors::meta::property value = module.find_property("value");
@@ -88,7 +96,8 @@ TEST_CASE("meta - module registers static properties and functions", "[meta]") {
   CHECK(module_static_fixture::value == 6);
 
   const auto input_1 = 7;
-  std::array<caors::argument, 1> arguments{caors::arg(input_1)};
+  std::array<caors::argument, 1> arguments{
+      caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_1))};
   const caors::meta::invoke_result result = module.find_method("multiply").invoke(arguments);
   REQUIRE(result.has_value());
   REQUIRE(result.try_get<int>() != nullptr);
@@ -105,20 +114,22 @@ TEST_CASE("meta - module registers lambda and function object callables", "[meta
     int operator()(int value) const { return value * factor; }
   };
 
-  auto builder = caors::meta::module("caors.test.meta.module.callable")
+  caors::meta::registry_builder types;
+  auto builder = types.module("caors.test.meta.module.callable")
                      .function("add_base", [base](int value) { return base + value; })
                      .function("set_reference", [&referenced](int value) { referenced = value; })
                      .function("reference", [&referenced]() -> int& { return referenced; })
                      .function("multiply", multiplier{3});
   REQUIRE(builder.succeeded());
+  const auto registry = types.build().value();
 
-  const caors::meta::module_view module =
-      caors::meta::find_module("caors.test.meta.module.callable");
+  const caors::meta::module_view module = registry.find_module("caors.test.meta.module.callable");
   REQUIRE(module);
   CHECK(module.method_count() == 4);
 
   const auto input_1 = 7;
-  std::array<caors::argument, 1> arguments{caors::arg(input_1)};
+  std::array<caors::argument, 1> arguments{
+      caors::arg(caors::meta::make_any_ref(registry.resolve<int>(), input_1))};
 
   caors::meta::invoke_result add_result = module.find_method("add_base").invoke(arguments);
   REQUIRE(add_result.has_value());
@@ -140,4 +151,60 @@ TEST_CASE("meta - module registers lambda and function object callables", "[meta
   REQUIRE(multiply_result.has_value());
   REQUIRE(multiply_result.try_get<int>() != nullptr);
   CHECK(*multiply_result.try_get<int>() == 21);
+}
+
+TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", "[meta][module]") {
+  namespace meta = caors::meta;
+  int first = 3;
+  int second = 7;
+  meta::registry_builder a;
+  meta::registry_builder b;
+  auto draft = a.module("game");
+  REQUIRE(draft.property("version", &first).succeeded());
+  REQUIRE(a.module("game").function("add", &module_test_add).succeeded());
+  REQUIRE(b.module("game").property("version", &second).succeeded());
+  const auto ra = a.build().value();
+  const auto rb = b.build().value();
+  CHECK(draft.property("late", &first).result() == meta::registration_errc::frozen);
+  const auto ma = ra.find_module("game");
+  const auto mb = rb.find_module("game");
+  REQUIRE(ma);
+  REQUIRE(mb);
+  CHECK_FALSE(ma.find_property("late"));
+  CHECK_FALSE(mb.find_method("add"));
+  CHECK(ma.property_at(0).get_ref().data() == &first);
+  CHECK(mb.property_at(0).get_ref().data() == &second);
+  CHECK(ra.owns(ma.find_property("version").get_type()));
+  CHECK(rb.owns(mb.find_property("version").get_any().get_type()));
+  const auto add = ma.method_at(0);
+  const auto method = add.single();
+  CHECK(ra.owns(method.get_return_type()));
+  REQUIRE(method.get_parameter_type(0));
+  CHECK(ra.owns(*method.get_parameter_type(0)));
+  const std::array args{caors::arg(meta::make_any_ref(rb.resolve<int>(), second)),
+                        caors::arg(meta::make_any_ref(rb.resolve<int>(), second))};
+  CHECK_FALSE(add.match(args).value());
+  CHECK_FALSE(add.invoke(args));
+  CHECK_FALSE(method.invoke(args));
+  CHECK_FALSE(ra.find_module("unknown.module"));
+  CHECK_FALSE(caors::string_name::find("unknown.module"));
+}
+
+TEST_CASE("模块回调随最后一个注册代持有者释放", "[meta][module]") {
+  namespace meta = caors::meta;
+  meta::registry_builder builder;
+  auto draft = builder.module("lifetime");
+  auto state = std::make_shared<int>(5);
+  std::weak_ptr<int> observer = state;
+  REQUIRE(draft.function("read", [state] { return *state; }).succeeded());
+  state.reset();
+  {
+    const auto registry = builder.build().value();
+    auto value = registry.find_module("lifetime").find_method("read").invoke();
+    REQUIRE(value.try_get<int>());
+    CHECK(*value.try_get<int>() == 5);
+    CHECK_FALSE(observer.expired());
+  }
+  CHECK(observer.expired());
+  CHECK(draft.function("late", &module_test_add).result() == meta::registration_errc::frozen);
 }
