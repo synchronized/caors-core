@@ -48,7 +48,7 @@ template <std::size_t... Indices>
 void query_resource_types(meta::registry& registry, std::size_t iterations,
                           std::index_sequence<Indices...>) {
   for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-    ((consume(registry.find_type(runtime_type_of<registry_resource_type<Indices>>()).registered()
+    ((consume(registry.find_type(type_id_of<registry_resource_type<Indices>>()).registered()
                   ? 1U
                   : 0U)),
      ...);

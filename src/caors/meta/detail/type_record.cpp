@@ -119,7 +119,7 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
                                    std::make_move_iterator(details_->capabilities.end()));
 
   for (auto& entry : source.entries_) {
-    if (entry.id != runtime_type_of<meta::metadata_map>())
+    if (entry.id != type_id_of<meta::metadata_map>())
       target.entries_.push_back(std::move(entry));
   }
   memory::destroy(details_, resource_);

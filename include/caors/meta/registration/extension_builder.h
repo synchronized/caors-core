@@ -133,7 +133,7 @@ private:
     using U = std::remove_cvref_t<M>;
     if (!editable())
       return *this;
-    const auto id = runtime_type_of<U>();
+    const auto id = type_id_of<U>();
     for (const auto& entry : batch_->entries) {
       const auto* prior = std::get_if<detail::metadata_entry>(&entry.payload);
       if (entry.property == property && prior && prior->id == id) {

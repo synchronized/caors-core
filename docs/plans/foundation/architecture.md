@@ -110,7 +110,7 @@ Math 与 Core Value 专题已归档。R06-07A：属性使用稳定逻辑名称�
 | Module boundaries | 八模块，IO/VFS 留 Gneiss | 避免底座膨胀；Tasks 拆分 |
 | Runtime ABI | 单 Runtime Static/Shared | 不拆多 DLL；受控 ABI |
 | Registry generations | Frozen + Generation | 不保留动态 Layer；宿主保活 DLL |
-| Native identity | 方案 C 显式共享类型 | 不要求任意 Lambda ID；key 算法待验证 |
+| Native identity | 进程内统一取号 | 跨 DLL 命名类型的 ODR 和 ABI 约束见 [Base 设计](base.md) |
 | Memory contract | 标准 PMR、固定默认、非传播 allocator | 替换自定义 Resource；迁移旧调用者 |
 | Ownership | 稳定 owner 与 SBO 分离 | 不支持任意 adopt/release |
 | Execution model | Execution/Async/Jobs 分离 | 不统一为一种 Task；IO 外部 completion |

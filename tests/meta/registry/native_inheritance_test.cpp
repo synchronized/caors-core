@@ -28,18 +28,18 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
                     .factory()
                     .commit());
   auto type = registry.find_type("test.player");
-  REQUIRE(registry.is_a(type.id(), runtime_type_of<actor>()));
+  REQUIRE(registry.is_a(type.id(), type_id_of<actor>()));
   tracking_resource resource{&get_system_memory_resource()};
   {
     auto owner = type.create(meta::construction_source::factory, {}, &resource);
     REQUIRE(owner);
     auto* native = static_cast<player*>(owner.mutable_data());
-    auto* adjusted = registry.upcast(type.id(), runtime_type_of<actor>(), native);
+    auto* adjusted = registry.upcast(type.id(), type_id_of<actor>(), native);
     CHECK(adjusted == static_cast<actor*>(native));
     CHECK(resource.statistics().bytes_in_use > 0);
   }
   CHECK(resource.statistics().bytes_in_use == 0);
   CHECK(registration::type_<first_base>(context, "test.unrelated").guid(id).commit() ==
         meta::registration_errc::duplicate_guid);
-  CHECK(registry.find_type(id).id() == runtime_type_of<actor>());
+  CHECK(registry.find_type(id).id() == type_id_of<actor>());
 }

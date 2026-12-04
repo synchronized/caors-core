@@ -61,7 +61,7 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   REQUIRE(static_type);
   CHECK_FALSE(static_type.registered());
   CHECK_FALSE(caors::meta::find<anonymous_cpp_type>());
-  CHECK(caors::meta::id_of<anonymous_cpp_type>() == static_type.id());
+  CHECK(caors::type_id_of<anonymous_cpp_type>() == static_type.id());
   const caors::any static_value = caors::any::default_construct(static_type);
   REQUIRE(static_value.valid());
   CHECK(static_value.size() == sizeof(anonymous_cpp_type));
@@ -71,8 +71,8 @@ TEST_CASE("meta type - static type id is available before explicit registration"
       caors::registration::type_<anonymous_cpp_type>("caors.test.type.anonymous_cpp").commit() ==
       caors::error{});
 
-  const caors::type_id first = caors::meta::id_of<anonymous_cpp_type>();
-  const caors::type_id second = caors::meta::id_of<anonymous_cpp_type>();
+  const caors::type_id first = caors::type_id_of<anonymous_cpp_type>();
+  const caors::type_id second = caors::type_id_of<anonymous_cpp_type>();
 
   CHECK(first);
   CHECK(first == second);

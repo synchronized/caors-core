@@ -64,7 +64,7 @@ struct capability_model<scalar, Traits> {
       }
       scalar_data data{};
       if constexpr (requires(value v) { Traits::construct(v); }) {
-        data.native_id = runtime_type_of<host>();
+        data.native_id = type_id_of<host>();
         data.construct = [](void* dest, scalar_value input) -> error {
           const auto* v = std::get_if<value>(&input);
           if (!v)

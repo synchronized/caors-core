@@ -31,8 +31,8 @@ TEST_CASE("异质 tuple 与二元组按位置约束写入", "[meta][tuple]") {
     auto facade = host.get_type().template capability<contract>();
     REQUIRE(facade);
     CHECK(facade.size() == 2);
-    CHECK(facade.element_type(0).id() == caors::runtime_type_of<int>());
-    CHECK(facade.element_type(1).id() == caors::runtime_type_of<double>());
+    CHECK(facade.element_type(0).id() == caors::type_id_of<int>());
+    CHECK(facade.element_type(1).id() == caors::type_id_of<double>());
     auto view = facade.template bind<meta::cap::access::read_write>(host).value();
     CHECK(view.at(0).data() == &std::get<0>(value));
     CHECK_FALSE(view.at(0).writable());

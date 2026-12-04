@@ -21,7 +21,7 @@ namespace caors::meta::detail {
 
 template <typename T> type resolve_record_type(const registry* context) noexcept {
   using value_type = std::remove_cvref_t<T>;
-  return make_type_view(context, runtime_type_of<value_type>(),
+  return make_type_view(context, type_id_of<value_type>(),
                         static_type_record_ptr_of<value_type>());
 }
 

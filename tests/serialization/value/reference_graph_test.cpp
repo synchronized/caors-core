@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/type_identity.h"
 #include "caors/core/value/path.h"
 #include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/registry_builder.h"
@@ -68,11 +67,6 @@ struct item_codec {
 };
 } // namespace graph_test
 
-namespace caors::core {
-template <> struct type_identity<graph_test::domain> {
-  static constexpr std::string_view shared_key = "test.caors.graph";
-};
-} // namespace caors::core
 
 TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serialization][codec]") {
   using namespace caors;
@@ -127,7 +121,7 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
     REQUIRE(hits->size() == 1);
     CHECK(hits->front().id == id);
     CHECK(hits->front().path == base::vector<base::string>{"target"});
-    CHECK(hits->front().domain == *base::type_id_of<graph_test::domain>());
+    CHECK(hits->front().domain == caors::type_id_of<graph_test::domain>());
     CHECK(hits->front().target_type == registry.resolve<graph_test::node>().id());
   };
   auto text = json::encode(root, item).value();
@@ -194,7 +188,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
     CHECK((*hits)[2].path == base::vector<base::string>{"1", "links", "0"});
     CHECK((*hits)[3].path == base::vector<base::string>{"1", "links", "1"});
     for (const auto& hit : *hits) {
-      CHECK(hit.domain == *base::type_id_of<graph_test::domain>());
+      CHECK(hit.domain == caors::type_id_of<graph_test::domain>());
       CHECK(hit.target_type == registry.resolve<graph_test::node>().id());
     }
   };

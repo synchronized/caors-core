@@ -145,7 +145,7 @@ bool method_model_dispatch(void*, method_request_kind kind, request_payload payl
   }
   case method_request_kind::signature: {
     static const std::array<parameter_descriptor, sizeof...(Arguments)> parameters{
-        {{runtime_type_of<Arguments>(), parameter_mode_of<Arguments>()}...}};
+        {{type_id_of<Arguments>(), parameter_mode_of<Arguments>()}...}};
     payload.get<method_signature_request>().parameters = parameters;
     return true;
   }

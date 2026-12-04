@@ -32,7 +32,7 @@ template <typename Target>
 try_make_converted_property_any_for_type(meta::type expected, const any& source,
                                          property_write_options options) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
-  if (!expected || expected.id() != runtime_type_of<target_type>()) {
+  if (!expected || expected.id() != type_id_of<target_type>()) {
     return std::nullopt;
   }
 

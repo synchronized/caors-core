@@ -19,7 +19,7 @@ namespace caors::meta::detail {
 template <typename T>
 [[nodiscard]] bool property_type_matches_name(const registry& context, std::string_view name) {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const meta::type registered = context.find_type(runtime_type_of<type>());
+  const meta::type registered = context.find_type(type_id_of<type>());
   return registered && !registered.name().empty() && registered.name() == name;
 }
 

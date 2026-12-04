@@ -54,7 +54,7 @@ int main(int argc, char** argv) {
   second.join();
 
   const std::uint64_t host_id =
-      caors::runtime_type_of<caors::tests::plugin_identity::shared_plugin_type>()
+      caors::type_id_of<caors::tests::plugin_identity::shared_plugin_type>()
           .value();
   if (first_id == 0 || first_id != second_id || first_id != host_id) {
     return fail("host 与插件没有获得统一的 type_id");

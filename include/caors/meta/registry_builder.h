@@ -297,7 +297,7 @@ public:
 
     type_registration(const std::shared_ptr<registry>& target, base::guid guid,
                       std::string_view name)
-        : registry_(target), pending_(runtime_type_of<T>(), string_name{name},
+        : registry_(target), pending_(type_id_of<T>(), string_name{name},
                                       target ? target->internal_resource() : nullptr),
           candidates_(pending_.resource()) {
       if (!target) {

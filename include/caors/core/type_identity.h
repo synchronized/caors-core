@@ -15,8 +15,7 @@ namespace caors::core {
  * @brief C++ 类型的静态名称和稳定 GUID 定制点。
  *
  * 默认名称复用 `type_name<T>`，默认 GUID 为空。模块可以对第二模板参数做受约束偏特化，
- * 用户类型也可以直接特化本 traits，以非空 constexpr shared_key 声明显式共享身份，
- * 用可选 uint32_t abi_revision 标明布局协议修订。
+ * 用户类型可以直接特化名称或 GUID。
  */
 template <typename T, typename = void> struct type_identity {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -32,7 +31,7 @@ template <typename T, typename = void> struct type_identity {
   [[nodiscard]] static constexpr base::guid guid() noexcept { return base::guid::nil(); }
 };
 
-/** @brief 查询可选的反射显示名，允许特化只声明共享键。 */
+/** @brief 查询可选的反射显示名，允许特化只声明 GUID。 */
 template <typename T> [[nodiscard]] std::string_view declared_type_name() {
   if constexpr (requires { type_identity<T>::name(); })
     return type_identity<T>::name();

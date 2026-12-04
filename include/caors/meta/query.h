@@ -21,7 +21,7 @@ namespace caors::meta {
  */
 template <typename T> [[nodiscard]] type resolve(context& ctx) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  return detail::make_type_view(ctx.get_registry(), runtime_type_of<value_type>(),
+  return detail::make_type_view(ctx.get_registry(), type_id_of<value_type>(),
                                 detail::static_type_record_ptr_of<value_type>());
 }
 
@@ -33,7 +33,7 @@ template <typename T> [[nodiscard]] type resolve() {
 /** @brief 按 C++ 类型查找已注册基础类型；类型未显式注册时返回空视图。 */
 template <typename T> [[nodiscard]] type find(context& ctx) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const type stored = ctx.get_registry().find_type(runtime_type_of<value_type>());
+  const type stored = ctx.get_registry().find_type(type_id_of<value_type>());
   return stored.registered() ? stored : type{};
 }
 
@@ -55,12 +55,6 @@ template <typename T> [[nodiscard]] type find() { return find<T>(default_context
 /** @brief 按类型名查找基础类型。 */
 [[nodiscard]] CAORS_API type find(string_name name);
 [[nodiscard]] CAORS_API type find(context& ctx, string_name name);
-
-/** @brief 获取 C++ 类型的运行期类型 id；类型不要求已经显式注册。 */
-template <typename T> [[nodiscard]] type_id id_of() {
-  const type stored = resolve<T>();
-  return stored ? stored.id() : type_id::invalid();
-}
 
 /** @brief 根据已注册类型名查询运行期类型 id。 */
 [[nodiscard]] CAORS_API type_id id(string_name name) noexcept;

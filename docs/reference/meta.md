@@ -95,7 +95,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/type_creation.h`：调用 `meta::type::create()` / `create_value()` 时需要的完整依赖头。
 - `caors/meta/context.h`：`meta::context` 和 `meta::default_context()` 注册表定位入口。
-- `caors/meta/query.h`：`meta::resolve<T>()`、`meta::find<T>()`、`meta::id_of<T>()` 等查询入口。
+- `caors/meta/query.h`：`meta::resolve<T>()`、`meta::find<T>()` 等查询入口。
 - `caors/registration.h`：`registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 跨模块注册入口。
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
 - `caors/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
@@ -116,35 +116,16 @@ Meta 注册使用 `string_name::intern(text)` 保存名称，按文本查找已�
 
 ### type_id
 
-`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Base 和 Meta 共享同一类型编号表。Base 的 `type_id_of<T>()` 只接受 `shared_native_type`，返回 `result<type_id, native_identity_status>`。成功时解引用取得编号，失败时用 `error()` 取得登记状态。Meta 查询已声明的类型时复用同一编号，其余类型在迁移期继续按编译器生成的 canonical C++ 名登记。
+`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Base 和 Meta 共享同一类型编号表。通过 `<caors/base/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
+查询忽略顶层 cv/ref，保留指针目标和模板实参的限定符。`void` 返回无效编号。
 
-在各模块共同包含的头中声明类型，例如：
-
-```cpp
-#include <caors/base/native_identity.h>
-#include <caors/traits/type_identity.h>
-
-struct player { int score; };
-
-template <> struct caors::traits::type_identity<player> {
-  static constexpr std::string_view shared_key = "game.player";
-  static constexpr std::uint32_t abi_revision = 1;
-};
-
-inline auto player_identity() {
-  return caors::base::type_id_of<player>();
-}
-```
-
-`shared_key` 必须是非空常量字符串。可选的 `guid()` 返回 `caors::guid`，全零表示未指定。未指定 `abi_revision` 时使用 1。库内置算术类型和 `std::nullptr_t`，支持由共享类型组成的指针和 `std::pair`。查询忽略顶层 cv/ref，保留指针目标和模板实参的 cv。登记组合类型时先检查组成类型。
-
-各模块须链接同一份 Runtime。首次成功登记复制键。大小、对齐、ABI 修订号或 GUID 不同的同键声明返回 `incompatible`，其他键占用同一非空 GUID 时返回 `duplicate_guid`。内存分配失败抛出 `std::bad_alloc`，该条目不会占用编号，之前已成功登记的组成类型继续有效。
-
-需要处理冲突的宿主应先调用 Base 并检查登记结果。迁移期 Meta 的旧初始化路径保留 `noexcept`，登记失败会终止进程。布局检查只覆盖提供的描述，调用方仍须统一类型定义及工具链 ABI。Meta 调试快照对显式共享类型返回编码键，分配编号和键编码只供进程内使用。
+宿主和 DLL 须使用兼容工具链与 ABI、同一份 Runtime，并共享一致的命名类型定义。
+Runtime 复制编译器生成的类型名并集中取号，调试快照可按该名称查询。
+调用方负责保证类型定义一致。存档等跨运行场景使用显式稳定 GUID。
 
 ```cpp
 caors::registration::type_<player>("game.player");
-caors::type_id id = caors::meta::id_of<player>();
+caors::type_id id = caors::type_id_of<player>();
 ```
 
 类型注册后，也可以通过名称查询当前进程内的运行期 id：
@@ -194,7 +175,7 @@ meta 类型记录由当前 `meta::context` 指向的注册表内部保存，普�
 - `parent_id`
 - `is_object`
 
-`meta::type` 是当前类型系统的公共视图。`meta::resolve<T>()` 和 `meta::id_of<T>()`
+`meta::type` 是当前类型系统的公共视图。`meta::resolve<T>()` 和 `caors::type_id_of<T>()`
 可以为未显式注册的 C++ 类型返回有效类型视图和运行期 `type_id`。
 `size()` / `alignment()`、默认构造、复制、析构和赋值能力也通过这个视图查询。
 `is_object()` 表示该类型是否是已注册 `meta::object` 或其派生类型；对象生命周期和工厂入口仍由
@@ -210,7 +191,7 @@ identity 调试查询只用于诊断当前 runtime 已经分配过哪些 `type_i
 不修改 registry，也不表示对应类型一定已经注册：
 
 ```cpp
-caors::type_id id = caors::meta::id_of<player>();
+caors::type_id id = caors::type_id_of<player>();
 
 std::string_view canonical_name = caors::meta::find_identity_debug_name(
     caors::meta::identity_debug_domain::type, id.value());
@@ -921,7 +902,7 @@ if (view) view->set(1, 1, 42);
 - `meta::resolve<T>()`：查询 C++ 类型视图；未注册类型也可返回有效视图。
 - `meta::find<T>()`：查询已注册 C++ 类型；未注册类型返回空视图。
 - `meta::type::registered()`：判断类型视图是否带有稳定注册数据。
-- `meta::id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
+- `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `meta::id()`：根据已注册类型名查询运行期类型标识。
 - `traits::type_name<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部静态 `type_record` 节点：布局、值操作、类型语义、内置 ops 和静态能力表，不属于公开 API。

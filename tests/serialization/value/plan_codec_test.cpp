@@ -73,7 +73,7 @@ TEST_CASE("重复 Codec 诊断指向同一注册代的两份扩展", "[serializa
   auto result = builder.build();
   REQUIRE_FALSE(result);
   CHECK(result.error().cause == meta::registration_errc::duplicate_component);
-  CHECK(result.error().target == runtime_type_of<sample>());
+  CHECK(result.error().target == type_id_of<sample>());
   CHECK(result.error().capability == meta::cap::contract_id<contract>());
   CHECK(result.error().extension == 1);
   CHECK(result.error().previous_extension == 0);
@@ -633,7 +633,7 @@ TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册
   REQUIRE(result.error().path.size() == 1);
   CHECK(result.error().path.front() == "items");
   CHECK(result.error().phase == caors::serialization::plan_phase::build);
-  CHECK(result.error().native_type == caors::runtime_type_of<pair_array>());
+  CHECK(result.error().native_type == caors::type_id_of<pair_array>());
   CHECK(result.error().type_guid == sample_id);
   CHECK(result.error().candidates.size() == 2);
 

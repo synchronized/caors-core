@@ -90,9 +90,9 @@ R07A Root/查询修订及 R07B–C 已归档，未实施。
 
 全部为计划，未运行测试。BT01–17：Result 分支/异常、GUID v4/v5、Type ID cv/ref/隔离/跨 DLL/匿名限制、StringName 并发/跨 DLL/不驻留查询、对齐、跨 DLL 分配、allocator、Static/Shared、Web、退出。MT01–20：过度对齐/溢出/构造异常/跨线程/跨 DLL、传播/不等价移动/pair、tag 等价、Arena 多块/marker/reset/release/外部块、固定容量、tracking 递归/重复、透明查找、small_vector、Native/WASM、ABI。CT01–22：SBO/heap/不可移动/异常/对齐、稳定地址/多继承/真实析构、move-only callable/跨 DLL、delegate、handle、signal 自断/嵌套/新增/销毁/异常、slice/freeze、budget 并发/寿命、DLL symbol、随机复现。
 
-P0 原型：共享 key 算法及 ODR 限制、跨 DLL TypeID/Capability、PMR 与 allocator 嵌套、Header/Tag 释放、静态退出。后续跨 DLL coroutine 创建/恢复/取消/destroy、TLS、job、异常及 drain。Windows MSVC/Clang、Linux GCC/Clang、Emscripten 单线程；macOS 目标待环境。ASan 等适用检查。性能固定环境比较分配次数、峰值、尾延迟、竞争、WASM 体积、编译时间；不以 CI 耗时替代正式 benchmark。
+P0 原型：同一 ODR 类型跨 DLL 的 TypeID 一致性、跨 DLL Capability、PMR 与 allocator 嵌套、Header/Tag 释放、静态退出。后续跨 DLL coroutine 创建/恢复/取消/destroy、TLS、job、异常及 drain。Windows MSVC/Clang、Linux GCC/Clang、Emscripten 单线程；macOS 目标待环境。ASan 等适用检查。性能固定环境比较分配次数、峰值、尾延迟、竞争、WASM 体积、编译时间；不以 CI 耗时替代正式 benchmark。
 
-未决：expected 依赖、共享 key 编码/冲突 API、Header 布局、tracking 默认、SBO 容量、flat hash、signal 嵌套可见性/稳定存储、具体 ABI 配置。均需原型/测试，不视为验收通过。
+未决：expected 依赖、Header 布局、tracking 默认、SBO 容量、flat hash、signal 嵌套可见性/稳定存储、具体 ABI 配置。均需原型/测试，不视为验收通过。
 
 R04 Math 验收见 math；R05 VT01–20 见 value。增加稳定名称、无 property_id、未知字段不驻留及旧矩阵布局迁移验证。
 

@@ -83,7 +83,7 @@ TEST_CASE("meta - registration builder resolves explicitly registered C++ field 
 
   auto value_type = caors::meta::find("caors.test.meta.named_field_value");
   REQUIRE(value_type);
-  CHECK(value_type.id() == caors::meta::id_of<test_meta::named_field_value>());
+  CHECK(value_type.id() == caors::type_id_of<test_meta::named_field_value>());
 
   auto reflected = caors::meta::find("caors.test.meta.named_field_owner");
   REQUIRE(reflected);

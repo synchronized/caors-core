@@ -56,7 +56,7 @@ public:
 
   enum_builder(meta::context& ctx, std::string_view name)
       : registry_(&ctx.get_registry()),
-        pending_(runtime_type_of<value_type>(), base::string_name{name}) {
+        pending_(type_id_of<value_type>(), base::string_name{name}) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
     }

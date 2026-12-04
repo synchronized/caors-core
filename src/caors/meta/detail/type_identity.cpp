@@ -38,7 +38,7 @@ std::uint64_t get_or_create_identity_id(identity_domain domain, const char* cano
   if (canonical_name == nullptr) {
     std::terminate();
   }
-  return table(domain).insert_legacy(std::string_view{canonical_name, length});
+  return table(domain).intern(std::string_view{canonical_name, length});
 }
 
 vector<identity_debug_record> identity_debug_snapshot_impl(identity_debug_domain domain) {

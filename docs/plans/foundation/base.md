@@ -63,13 +63,14 @@ Result 分支/异常/不可复制及非默认构造；GUID 标准向量、格式
 
 目标设计，不代表 v0.8.0 已实现；API 片段为设计示意。
 
-CB07–24；用户选择 C：共享类型身份与局部操作分离。
-
-`type_name<T>()` 仅诊断；`type_id_of<T>()` 仅 shared_native_type，未声明类型编译拒绝；顶层 cv/ref 移除，保留指针目标 const。uint64、0 无效、递增不回收；同 Runtime 跨 Registry/DLL 一致，不持久化。显式 traits::type_identity<T> 共享 key、可选稳定 GUID；内置类型和常用模板由库提供，组合 key 编码待原型。Lambda/Callable/Promise 无需全局 ID，Ops 只用于操作。Capability ID 独立强类型域。首次登记可能 bad_alloc，不声明 noexcept；冲突明确失败。检测 key/GUID/size/alignment/ABI 不一致，但无法证明 ODR。RTTI 非强制，可用于诊断。共享声明算法、冲突报告及模板覆盖为 P0 验证，不宣称已实现。
+CB07–24。2026-12-04 修订：原生取号统一使用 `caors::type_id_of<T>() noexcept`，直接返回 `type_id`。
+同一 Runtime 按编译器类型名递增取号，编号不回收，零无效。忽略顶层 cv/ref，保留指针目标和模板实参的限定符，void 返回零。
+跨 DLL 以相同命名类型的 ODR 定义和兼容工具链、ABI 为前提。移除显式共享键、组合键编码和原生 ABI 修订校验。
+稳定 GUID 由反射声明或注册提供；Capability 使用独立编号域。身份域标签使用普通 C++ 类型编号。
 
 StringName：显式 intern(text)、find(text)、view；空名称无 entry，find(空) 返回空名称候选。不可变稳定 entry，永久池，无 reset/引用计数；mutex 查找/登记，已有 entry 无锁读取。索引 string_view 借用唯一拥有文本，避免临时分配。相等指针，**缓存内容 hash**（CM25 覆盖早期指针 hash），透明 hash/equal 支持 string_view 查询，排序字节字典序；不自动驻留不可信输入。池内存纳入 Tag 统计。进程寿命，统一 Runtime 实现。持久化文本而非指针。
 
-测试：跨 DLL 同类型、不同共享类型、匿名/局部拒绝、模板规范化、冲突、并发首次登记、OOM、透明查询不分配/不驻留、退出顺序。
+验证原生身份时覆盖跨 DLL 同一命名类型、不同类型、cv/ref 规范化、模板实参区分、并发首次登记、分配失败重试和退出期间取号。StringName 另验证透明查询无需分配或驻留。
 
 ---
 

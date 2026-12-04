@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/type_identity.h"
 #include "caors/meta/cap/identity_reference.h"
 #include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/cap/scalar.h"
@@ -29,12 +28,11 @@ struct adapter {
     return true;
   }
 };
-} // namespace identity_reference_test
-namespace caors::core {
-template <> struct type_identity<identity_reference_test::domain> {
-  static constexpr std::string_view shared_key = "test.caors.reference.domain";
+struct resource_domain {};
+struct resource_adapter : adapter {
+  using domain_type = resource_domain;
 };
-} // namespace caors::core
+} // namespace identity_reference_test
 
 namespace {
 struct position {
@@ -130,7 +128,13 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   auto type = registry.resolve<native>();
   auto facade = type.capability<contract>();
   REQUIRE(facade);
-  CHECK(facade.domain() == base::type_id_of<identity_reference_test::domain>().value());
+  CHECK(facade.domain() == caors::type_id_of<identity_reference_test::domain>());
+  using resource_model =
+      meta::cap::capability_model<contract, identity_reference_test::resource_adapter>;
+  const auto resource_binding = resource_model::make();
+  CHECK(resource_binding.data.domain ==
+        caors::type_id_of<identity_reference_test::resource_domain>());
+  CHECK(resource_binding.data.domain != facade.domain());
   CHECK(
       facade.target_type().same_context_type(registry.resolve<identity_reference_test::target>()));
   native ref;

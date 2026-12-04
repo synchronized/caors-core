@@ -71,7 +71,7 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   caors::meta::type type = caors::meta::find<meta_api_actor>();
   REQUIRE(type.valid());
   CHECK(type.name() == "caors.test.meta.api.actor");
-  CHECK(type.id() == caors::meta::id_of<meta_api_actor>());
+  CHECK(type.id() == caors::type_id_of<meta_api_actor>());
   CHECK(type.size() == sizeof(meta_api_actor));
   CHECK(type.alignment() == alignof(meta_api_actor));
   CHECK(type.value_constructible());

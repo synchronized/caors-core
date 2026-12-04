@@ -141,7 +141,7 @@ private:
                                                    resource_factory_fn create,
                                                    resource_destroy_fn destroy) {
     native_construction signature{
-        runtime_type_of<T>(), {}, nullptr, construction_source::factory, record_resource};
+        type_id_of<T>(), {}, nullptr, construction_source::factory, record_resource};
     signature.resource_factory_ = create;
     signature.destroy_ = destroy;
     return signature;
@@ -160,8 +160,8 @@ private:
            construction_source source = construction_source::constructor) {
     static_assert(std::is_nothrow_destructible_v<T>);
     static const std::array<constructor_parameter, sizeof...(A)> parameters{
-        {{runtime_type_of<std::remove_cvref_t<A>>(), detail::parameter_mode_of<A>()}...}};
-    native_construction signature{runtime_type_of<T>(), parameters, call, source, resource};
+        {{type_id_of<std::remove_cvref_t<A>>(), detail::parameter_mode_of<A>()}...}};
+    native_construction signature{type_id_of<T>(), parameters, call, source, resource};
     signature.invoke_borrowed_ = call;
     signature.matches_ = [](std::span<const argument> args) {
       [[maybe_unused]] std::size_t index = 0;

@@ -60,9 +60,9 @@ TEST_CASE("扩展可先于声明提交，缺失属性可补声明后重试", "[m
   auto failure = moved.build();
   REQUIRE_FALSE(failure);
   CHECK(failure.error().cause == meta::registration_errc::invalid_field);
-  CHECK(failure.error().target == runtime_type_of<extension_host>());
+  CHECK(failure.error().target == type_id_of<extension_host>());
   CHECK(failure.error().property == "health");
-  CHECK(failure.error().annotation == runtime_type_of<fixed_note>());
+  CHECK(failure.error().annotation == type_id_of<fixed_note>());
   REQUIRE_FALSE(moved.type<extension_host>(guid::nil(), "game.host")
                     .property<&extension_host::health>("health")
                     .commit());
@@ -92,7 +92,7 @@ TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][r
     REQUIRE_FALSE(r);
     CHECK(r.error().cause == meta::registration_errc::duplicate_component);
     CHECK(r.error().property == "health");
-    CHECK(r.error().annotation == runtime_type_of<context_capability>());
+    CHECK(r.error().annotation == type_id_of<context_capability>());
     CHECK(r.error().extension == 0);
     CHECK_FALSE(r.error().previous_extension);
   }
@@ -102,7 +102,7 @@ TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][r
     auto r = b.build();
     REQUIRE_FALSE(r);
     CHECK(r.error().cause == meta::registration_errc::invalid_field);
-    CHECK(r.error().target == runtime_type_of<extension_child>());
+    CHECK(r.error().target == type_id_of<extension_child>());
   }
   SECTION("扩展可单独为原生类型创建记录，丢弃的候选不影响本代") {
     auto rejected = b.extend<int>();
@@ -111,7 +111,7 @@ TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][r
     REQUIRE_FALSE(
         b.extend<int>().capability<meta::cap::scalar>().metadata(context_capability{3}).commit());
     auto generation = b.build().value();
-    auto integer = generation.resolve(runtime_type_of<int>());
+    auto integer = generation.resolve(type_id_of<int>());
     REQUIRE(integer.registered());
     REQUIRE(integer.metadata().find<context_capability>());
     CHECK(integer.metadata().find<context_capability>()->value == 3);
@@ -135,7 +135,7 @@ TEST_CASE("冻结代按身份查询和枚举只返回本代登记的类型", "[m
   CHECK_FALSE(generation->resolve("caors.test.meta.context.unknown"));
   CHECK_FALSE(caors::string_name::find("caors.test.meta.context.unknown"));
   CHECK_FALSE(generation->resolve(caors::guid::nil()));
-  CHECK_FALSE(generation->resolve(caors::runtime_type_of<int>()));
+  CHECK_FALSE(generation->resolve(caors::type_id_of<int>()));
   CHECK(generation->owns(generation->resolve<int>()));
   CHECK_FALSE(generation->owns(meta::resolve<int>()));
   const auto all = generation->types();
@@ -143,7 +143,7 @@ TEST_CASE("冻结代按身份查询和枚举只返回本代登记的类型", "[m
   CHECK(all[0].id() != all[1].id());
   for (const auto& t : all) {
     CHECK(generation->owns(t));
-    CHECK((t.id() == target.id() || t.id() == caors::runtime_type_of<context_local_type>()));
+    CHECK((t.id() == target.id() || t.id() == caors::type_id_of<context_local_type>()));
   }
   const meta::registry_ref empty;
   CHECK(empty.types().empty());

@@ -95,7 +95,7 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
                                                const meta::cap::scalar_ops* ops) {
   using kind = core::value_kind;
   using scalar = meta::cap::scalar_ops;
-  if (!ops && type.id() == runtime_type_of<base::guid>())
+  if (!ops && type.id() == type_id_of<base::guid>())
     return scalar_encoding{kind::guid, &read_guid};
   if (!ops || !ops->valid() || ops->string_borrows_input)
     return std::nullopt;

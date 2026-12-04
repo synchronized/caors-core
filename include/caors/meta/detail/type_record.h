@@ -151,14 +151,14 @@ private:
 template <typename T>
 [[nodiscard]] type_record make_type_record(string_name name,
                                            type_id parent_id = type_id::invalid()) noexcept {
-  return type_record{runtime_type_of<T>(), name, caors::guid::nil(), parent_id};
+  return type_record{type_id_of<T>(), name, caors::guid::nil(), parent_id};
 }
 
 /** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
 template <typename T>
 [[nodiscard]] type_record make_type_record(string_name name, caors::guid guid,
                                            type_id parent_id = type_id::invalid()) noexcept {
-  return type_record{runtime_type_of<T>(), name, guid, parent_id};
+  return type_record{type_id_of<T>(), name, guid, parent_id};
 }
 
 /** @brief 创建基础元类型注册描述。 */

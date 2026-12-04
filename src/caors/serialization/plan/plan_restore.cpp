@@ -280,7 +280,7 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
       return std::make_error_code(std::errc::value_too_large);
     if (ops.kind == character && text->size() != 1)
       return errc::invalid_argument;
-    if (id == runtime_type_of<base::string_name>() && !options.allow_intern) {
+    if (id == type_id_of<base::string_name>() && !options.allow_intern) {
       auto name = base::string_name::find(*text);
       if (!name)
         return errc::not_found;

@@ -243,7 +243,7 @@ TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动
   CHECK_FALSE(indexed->available());
 
   auto owned = core::make_owned<int>(8);
-  meta::value_path object{meta::owned_object_step{runtime_type_of<int>()}};
+  meta::value_path object{meta::owned_object_step{type_id_of<int>()}};
   auto slot = meta::resolve_path<read_write>(r, ref(r, owned), object);
   REQUIRE(slot);
   owned.reset();
@@ -251,7 +251,7 @@ TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动
   owned = core::make_owned<int>(9);
   REQUIRE(slot->available());
   CHECK(*slot->try_borrow().try_get<int>() == 9);
-  object.front() = meta::owned_object_step{runtime_type_of<float>()};
+  object.front() = meta::owned_object_step{type_id_of<float>()};
   CHECK_FALSE(meta::read_path(r, ref(r, owned), object));
 }
 } // namespace

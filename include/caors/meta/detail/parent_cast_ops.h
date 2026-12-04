@@ -29,7 +29,7 @@ template <typename Child, typename Parent>
   static_assert(std::is_base_of_v<parent_type, child_type>, "Parent must be a base class of Child");
 
   return parent_cast_ops{
-      runtime_type_of<parent_type>(),
+      type_id_of<parent_type>(),
       [](const void* value) noexcept -> const void* {
         return value != nullptr
                    ? static_cast<const parent_type*>(static_cast<const child_type*>(value))

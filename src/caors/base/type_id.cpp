@@ -4,10 +4,27 @@
 #include "caors/base/type_id.h"
 #include "detail/native_identity_table.h"
 
-namespace caors::base {
-type_id detail::intern_runtime_type(const char* name, std::size_t length) noexcept {
-  if (!name || length == 0)
-    std::terminate();
-  return type_id{type_identity_table().insert_legacy({name, length})};
+#include "../detail/process_lifetime.h"
+#include "caors/base/assert.h"
+#include "caors/base/memory_resource.h"
+
+namespace caors::base::detail {
+namespace {
+
+struct type_identities {
+  native_identity_table table{&resource(register_memory_tag("caors.type_identity"))};
+};
+
+} // namespace
+
+native_identity_table& type_identity_table() {
+  return ::caors::detail::process_lifetime_instance<type_identities>().table;
 }
-} // namespace caors::base
+
+type_id intern_runtime_type(const char* name, std::size_t length) noexcept {
+  if (name == nullptr) {
+    CAORS_FATAL("原生类型名称为空");
+  }
+  return type_id{type_identity_table().intern({name, length})};
+}
+} // namespace caors::base::detail

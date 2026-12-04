@@ -26,7 +26,7 @@ public:
   codec_write_context& operator=(const codec_write_context&) = delete;
   /** @brief 向当前记录写入字段名及子值，失败时保留首个字段诊断。 */
   template <typename T> [[nodiscard]] error write_field(std::string_view name, const T& value) {
-    return write(name, runtime_type_of<T>(), std::addressof(value));
+    return write(name, type_id_of<T>(), std::addressof(value));
   }
   /** @brief 按借用对象的实际类型写字段。该类型须属于同代、具有稳定 GUID 且已声明为子类型。 */
   [[nodiscard]] virtual error write_dynamic_field(std::string_view, meta::const_any_ref) {
@@ -48,7 +48,7 @@ public:
   codec_read_context& operator=(const codec_read_context&) = delete;
   /** @brief 从当前输入记录构造具名字段。字段缺失时返回 not_found。 */
   template <typename T> [[nodiscard]] result<meta::any> construct_field(std::string_view name) {
-    return construct(name, runtime_type_of<T>());
+    return construct(name, type_id_of<T>());
   }
   /** @brief 按 Codec 提供的稳定类型 GUID，在预声明子类型中选择字段构造计划。 */
   [[nodiscard]] virtual result<meta::any> construct_dynamic_field(std::string_view, base::guid) {
@@ -108,7 +108,7 @@ struct codec {
   using reference_fields = base::vector<codec_reference_field>;
   /** @brief 按存档字段名委托扫描，Child 须列在 of 的子类型中。 */
   template <typename Child> static codec_reference_field field(std::string_view name) {
-    return {base::string{name}, runtime_type_of<Child>()};
+    return {base::string{name}, type_id_of<Child>()};
   }
   using ops_type = codec_ops;
   using data_type = codec_data;
@@ -237,7 +237,7 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
     static_assert(writes || constructs || restores || writes_fields || constructs_fields ||
                   restores_fields);
     capability_binding<serialization::cap::codec> codec;
-    codec.data.owner = runtime_type_of<T>();
+    codec.data.owner = type_id_of<T>();
     if constexpr (requires { Codec::nullable; })
       codec.data.nullable = Codec::nullable;
     if constexpr (requires { Codec::references(); })

@@ -86,7 +86,7 @@ template <typename View, typename Actual, typename... Args>
   requires detail::owned_object_constructible<View, Actual, Args...>
 [[nodiscard]] owned_object<View> make_owned_as(Args&&... args) {
   auto* object = base::create<Actual>({}, std::forward<Args>(args)...);
-  return {object, static_cast<View*>(object), runtime_type_of<Actual>(),
+  return {object, static_cast<View*>(object), type_id_of<Actual>(),
           [](void* address) noexcept { base::destroy(static_cast<Actual*>(address)); }};
 }
 

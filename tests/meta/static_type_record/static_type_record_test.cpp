@@ -32,9 +32,7 @@ enum class static_type_enum : int {
   positive = 7,
 };
 
-template <typename T> [[nodiscard]] caors::type_id type_id_of() {
-  return caors::meta::resolve<T>().id();
-}
+using caors::type_id_of;
 
 } // namespace
 

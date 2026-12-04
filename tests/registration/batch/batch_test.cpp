@@ -133,13 +133,13 @@ TEST_CASE("registration batch - stops at first failed item and records diagnosti
   REQUIRE(diagnostic != nullptr);
   CHECK(diagnostic->kind == caors::registration::batch_item_kind::type);
   CHECK(diagnostic->index == 0);
-  CHECK(diagnostic->id == caors::meta::id_of<batch_duplicate_type>());
+  CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_type>());
   CHECK(diagnostic->name == caors::base::string_name{"caors.test.registration.batch.duplicate"});
   CHECK(diagnostic->status == status);
   CHECK(batch.has_diagnostic());
   CHECK(batch.failed_kind() == caors::registration::batch_item_kind::type);
   CHECK(batch.failed_index() == 0);
-  CHECK(batch.failed_type_id() == caors::meta::id_of<batch_duplicate_type>());
+  CHECK(batch.failed_type_id() == caors::type_id_of<batch_duplicate_type>());
   CHECK(batch.failed_name() == caors::base::string_name{"caors.test.registration.batch.duplicate"});
   CHECK(batch.diagnostic_message() ==
         "registration batch failed at item 0: type caors.test.registration.batch.duplicate "
@@ -164,7 +164,7 @@ TEST_CASE("registration batch - records enum item failure and stops following it
   REQUIRE(diagnostic != nullptr);
   CHECK(diagnostic->kind == caors::registration::batch_item_kind::enumeration);
   CHECK(diagnostic->index == 0);
-  CHECK(diagnostic->id == caors::meta::id_of<batch_duplicate_enum>());
+  CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_enum>());
   CHECK(diagnostic->name ==
         caors::base::string_name{"caors.test.registration.batch.duplicate_enum"});
   CHECK(batch.diagnostic_message() ==

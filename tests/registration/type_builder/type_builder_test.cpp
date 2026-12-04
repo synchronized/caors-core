@@ -184,7 +184,7 @@ TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成�
       CHECK_FALSE(registry.find_type(name));
       CHECK_FALSE(registry.find_type(id));
       CHECK_FALSE(registry.find_type(typeid(registration_validate_type)));
-      CHECK_FALSE(registry.find_type(runtime_type_of<registration_validate_type>()));
+      CHECK_FALSE(registry.find_type(type_id_of<registration_validate_type>()));
       REQUIRE_FALSE(make().commit());
       REQUIRE(registry.find_type(name).metadata().find<serialization::record>());
     }

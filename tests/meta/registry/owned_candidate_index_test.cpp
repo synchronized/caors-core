@@ -36,9 +36,9 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
   REQUIRE(for_left.size() == 2);
   CHECK(for_left[0].id().value() < for_left[1].id().value());
   CHECK(
-      (for_left[0].id() == runtime_type_of<both>() || for_left[1].id() == runtime_type_of<both>()));
-  CHECK((for_left[0].id() == runtime_type_of<left_only>() ||
-         for_left[1].id() == runtime_type_of<left_only>()));
+      (for_left[0].id() == type_id_of<both>() || for_left[1].id() == type_id_of<both>()));
+  CHECK((for_left[0].id() == type_id_of<left_only>() ||
+         for_left[1].id() == type_id_of<left_only>()));
   auto for_right = registry.resolve<right_owner>().capability<contract>().candidates();
   REQUIRE(for_right.size() == 1);
   CHECK(for_right.front().same_context_type(registry.resolve<both>()));
@@ -78,7 +78,7 @@ TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只
       allocations = resource.allocations - before;
       REQUIRE(allocations >= 2);
     }
-    auto integer = generation.resolve(runtime_type_of<int>());
+    auto integer = generation.resolve(type_id_of<int>());
     REQUIRE(integer.metadata().find<int>());
     CHECK(*integer.metadata().find<int>() == 3);
     auto type = generation.resolve<host>();

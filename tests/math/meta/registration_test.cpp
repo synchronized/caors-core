@@ -40,13 +40,13 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(rect_type);
   const caors::meta::property position = rect_type.find_property("position");
   REQUIRE(position);
-  CHECK(position.get_type().id() == caors::meta::id_of<caors::math::vec2>());
+  CHECK(position.get_type().id() == caors::type_id_of<caors::math::vec2>());
 
   const caors::meta::type aabb_type = caors::meta::find<caors::math::aabb>();
   REQUIRE(aabb_type);
   const caors::meta::property minimum = aabb_type.find_property("min");
   REQUIRE(minimum);
-  CHECK(minimum.get_type().id() == caors::meta::id_of<caors::math::vec3>());
+  CHECK(minimum.get_type().id() == caors::type_id_of<caors::math::vec3>());
 
   const caors::meta::type mat4_type = caors::meta::find<caors::math::mat4>();
   REQUIRE(mat4_type);
@@ -58,20 +58,20 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   CHECK(ray_type.name() == "caors.math.ray");
   CHECK(ray_type.property_count() == 2);
   CHECK(ray_type.find_property("origin").get_type().id() ==
-        caors::meta::id_of<caors::math::vec3>());
+        caors::type_id_of<caors::math::vec3>());
   CHECK(ray_type.find_property("direction").get_type().id() ==
-        caors::meta::id_of<caors::math::vec3>());
+        caors::type_id_of<caors::math::vec3>());
 
   const caors::meta::type sphere_type = caors::meta::find<caors::math::sphere>();
   REQUIRE(sphere_type);
   CHECK(sphere_type.find_property("center").get_type().id() ==
-        caors::meta::id_of<caors::math::vec3>());
+        caors::type_id_of<caors::math::vec3>());
   CHECK(sphere_type.find_property("radius").get_type().name() == "float");
 
   const caors::meta::type plane_type = caors::meta::find<caors::math::plane>();
   REQUIRE(plane_type);
   CHECK(plane_type.find_property("normal").get_type().id() ==
-        caors::meta::id_of<caors::math::vec3>());
+        caors::type_id_of<caors::math::vec3>());
   CHECK(plane_type.find_property("distance").get_type().name() == "float");
 
   const caors::meta::type frustum_type = caors::meta::find<caors::math::frustum>();
@@ -79,7 +79,7 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   CHECK(frustum_type.name() == "caors.math.frustum");
   CHECK(frustum_type.property_count() == 6);
   CHECK(frustum_type.find_property("near").get_type().id() ==
-        caors::meta::id_of<caors::math::plane>());
+        caors::type_id_of<caors::math::plane>());
 }
 
 TEST_CASE("math - meta registration helper supports scalar template aliases", "[math][meta]") {

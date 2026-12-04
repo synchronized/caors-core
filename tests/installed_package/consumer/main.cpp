@@ -6,7 +6,7 @@
 #include "caors/base/containers.h"
 #include "caors/base/guid.h"
 #include "caors/base/heap.h"
-#include "caors/base/native_identity.h"
+#include "caors/base/type_id.h"
 #include "caors/base/sha256.h"
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
@@ -227,8 +227,8 @@ int main() {
   if (!names.contains(name.view()) || caors::base::string_name::find(name.view()) != name) {
     return 1;
   }
-  const auto native = caors::base::type_id_of<const int&>();
-  if (!native || *native != caors::meta::id_of<int>()) {
+  const auto native = caors::type_id_of<const int&>();
+  if (!native || native != caors::meta::resolve<int>().id()) {
     return 1;
   }
   const auto tag = caors::base::register_memory_tag("caors.test.installed.pmr");

@@ -9,7 +9,7 @@
 #include "caors/meta/registry_builder.h"
 
 CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_a_type_id() noexcept {
-  return caors::runtime_type_of<
+  return caors::type_id_of<
              caors::tests::plugin_identity::shared_plugin_type>()
       .value();
 }

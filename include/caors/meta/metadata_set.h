@@ -46,7 +46,7 @@ public:
       return registration_errc::duplicate_component;
     core::erased_storage payload{*entries_.get_allocator().resource()};
     payload.emplace<value_type>(std::forward<Args>(args)...);
-    entries_.push_back({runtime_type_of<value_type>(), std::move(payload)});
+    entries_.push_back({type_id_of<value_type>(), std::move(payload)});
     return {};
   }
 
@@ -59,7 +59,7 @@ public:
   }
   /** @brief 查询借用的注解，缺失时返回空指针。冻结后的借用要求注册代存活。 */
   template <typename T> [[nodiscard]] const std::remove_cvref_t<T>* find() const noexcept {
-    const auto id = runtime_type_of<T>();
+    const auto id = type_id_of<T>();
     for (const auto& entry : entries_)
       if (entry.id == id)
         return static_cast<const std::remove_cvref_t<T>*>(entry.payload.data());

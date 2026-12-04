@@ -27,7 +27,7 @@ contains_identity(const caors::vector<caors::meta::identity_debug_record>& recor
 } // namespace
 
 TEST_CASE("meta identity - debug snapshot exposes allocated type and capability ids", "[meta]") {
-  const caors::type_id type_id = caors::meta::id_of<identity_debug_type>();
+  const caors::type_id type_id = caors::type_id_of<identity_debug_type>();
   const caors::meta::cap::capability_key capability_key =
       caors::meta::cap::capability_key_of<identity_debug_capability>();
 
