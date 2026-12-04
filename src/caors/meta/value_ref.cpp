@@ -50,7 +50,7 @@ struct direct_location {
   }
   result<void> write_move(any& source) const {
     const auto* native = target.get_type().native_ops();
-    return written(native->move_assign(target.mutable_data(), source.mutable_data()));
+    return written(native->move_assign(target.mutable_data(), source.data()));
   }
 };
 

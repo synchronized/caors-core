@@ -43,7 +43,7 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
     REQUIRE(factory);
     auto owner = factory->invoke(type, {}, &resource).value();
     REQUIRE(owner);
-    auto* native = static_cast<player*>(owner.mutable_data());
+    auto* native = static_cast<player*>(owner.data());
     auto* adjusted = registry.upcast(type.id(), type_id_of<actor>(), native);
     CHECK(adjusted == static_cast<actor*>(native));
     CHECK(resource.statistics().bytes_in_use > 0);

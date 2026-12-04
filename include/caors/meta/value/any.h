@@ -81,9 +81,9 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
   [[nodiscard]] meta::type get_type() const noexcept;
   /** @brief 借用原生地址。拥有者须为左值，且在使用地址期间保持有效。 */
+  [[nodiscard]] void* data() & noexcept;
   [[nodiscard]] const void* data() const& noexcept;
   const void* data() const&& = delete;
-  [[nodiscard]] void* mutable_data() & noexcept;
   /** @brief 借用拥有的对象，宿主的 const 性决定返回权限。 */
   [[nodiscard]] any_ref borrow() &;
   [[nodiscard]] const_any_ref borrow() const&;
@@ -113,7 +113,7 @@ public:
   template <typename T>
     requires(std::is_object_v<T> && !std::is_volatile_v<T>)
   [[nodiscard]] T* try_cast() & noexcept {
-    return matches_type<T>() ? static_cast<T*>(mutable_data()) : nullptr;
+    return matches_type<T>() ? static_cast<T*>(data()) : nullptr;
   }
   template <typename T>
     requires(std::is_object_v<T> && !std::is_volatile_v<T>)

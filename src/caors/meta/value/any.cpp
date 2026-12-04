@@ -41,7 +41,7 @@ const void* any::data() const& noexcept {
   return valid() && factory_object_ ? factory_object_ : storage_.data();
 }
 
-void* any::mutable_data() & noexcept {
+void* any::data() & noexcept {
   return valid() && factory_object_ ? factory_object_ : storage_.data();
 }
 
@@ -85,7 +85,7 @@ bool any::try_set(const any& source) {
 
 bool any::try_set_raw(const void* source) {
   const auto* ops = get_type().native_ops();
-  return source && ops && ops->copy_assign && ops->copy_assign(mutable_data(), source);
+  return source && ops && ops->copy_assign && ops->copy_assign(data(), source);
 }
 
 any any::copy_from_raw(meta::type type, const void* source) {

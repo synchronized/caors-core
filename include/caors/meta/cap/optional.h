@@ -55,7 +55,7 @@ public:
         !this->binding_->data.value_type(this->get_type()).same_context_type(candidate.get_type()))
       return false;
     auto* destination = this->host_.mutable_data();
-    auto* candidate_data = candidate.mutable_data();
+    auto* candidate_data = candidate.data();
     if (!destination || !candidate_data)
       return false;
     const auto host = reinterpret_cast<std::uintptr_t>(destination);

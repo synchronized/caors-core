@@ -44,7 +44,7 @@ struct property_location {
     return record->set_copy(object.mutable_data(), source.data(), native);
   }
   result<void> write_move(any& source) const {
-    return record->set_move(object.mutable_data(), source.mutable_data(), native);
+    return record->set_move(object.mutable_data(), source.data(), native);
   }
 };
 } // namespace

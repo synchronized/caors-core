@@ -75,7 +75,7 @@ public:
     const auto start = reinterpret_cast<std::uintptr_t>(value.data());
     if (host >= start && host - start < value.size())
       return false;
-    if (!this->binding_->ops.insert(this->host_.mutable_data(), index, value.mutable_data()))
+    if (!this->binding_->ops.insert(this->host_.mutable_data(), index, value.data()))
       return false;
     value.reset();
     return true;

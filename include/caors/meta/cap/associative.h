@@ -84,7 +84,7 @@ public:
     const auto candidate = reinterpret_cast<std::uintptr_t>(value.data());
     if ((host >= candidate && host - candidate < value.size()) || contains(key))
       return false;
-    if (!this->binding_->ops.insert(this->host_.mutable_data(), key.data(), value.mutable_data()))
+    if (!this->binding_->ops.insert(this->host_.mutable_data(), key.data(), value.data()))
       return false;
     value.reset();
     return true;

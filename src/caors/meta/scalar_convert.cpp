@@ -53,7 +53,7 @@ result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding
   auto candidate = any::default_construct(native, resource);
   if (!candidate)
     return unexpected{error{registration_errc::unsupported}};
-  if (!write(candidate.mutable_data(), *number))
+  if (!write(candidate.data(), *number))
     return unexpected{error{registration_errc::invalid_argument}};
   return candidate;
 }

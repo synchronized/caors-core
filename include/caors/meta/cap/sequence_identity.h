@@ -68,7 +68,7 @@ public:
     const auto source = reinterpret_cast<std::uintptr_t>(value.data());
     if (host >= source && host - source < value.size())
       return false;
-    if (!this->binding_->ops.insert(this->host_.mutable_data(), index, id, value.mutable_data()))
+    if (!this->binding_->ops.insert(this->host_.mutable_data(), index, id, value.data()))
       return false;
     value.reset();
     return true;

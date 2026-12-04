@@ -606,7 +606,7 @@ struct native_candidates {
   }
   void append(meta::any value) {
     values.push_back(std::move(value));
-    addresses.push_back(values.back().mutable_data());
+    addresses.push_back(values.back().data());
   }
   base::vector<meta::any> values;
   base::vector<void*> addresses;
@@ -638,7 +638,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       return failure(errc::unsupported);
     const bool installed =
         native->move_assign
-            ? native->move_assign(target.mutable_data(), candidate->mutable_data())
+            ? native->move_assign(target.mutable_data(), candidate->data())
             : native->copy_assign && native->copy_assign(target.mutable_data(), candidate->data());
     if (!installed)
       return failure(errc::invalid_field);
@@ -656,16 +656,16 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto owner = meta::any::default_construct(node.native, options.scratch_resource);
     if (!owner)
       return failure(errc::invalid_type);
-    candidate->factory->create(owner.mutable_data());
+    candidate->factory->create(owner.data());
     const auto& actual = plans.nodes[candidate->child].native;
     if (node.owner->dynamic_id(owner.data()) != actual.id())
       return failure(errc::invalid_type);
     auto object = meta::detail::any_ref_access::from_erased(
-        actual, node.owner->mutable_address(owner.mutable_data()), true);
+        actual, node.owner->mutable_address(owner.data()), true);
     auto written = restore(plans, candidate->child, object, *input.content(), options);
     if (!written)
       return written;
-    node.owner->install(target.mutable_data(), owner.mutable_data());
+    node.owner->install(target.mutable_data(), owner.data());
     return {};
   }
   if (node.reference) {
@@ -685,7 +685,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto candidate = construct_node(plans, alt.child, *input.content(), options);
     if (!candidate)
       return detail::at_index(std::move(candidate).error(), alt.id);
-    if (!node.variant->emplace(target.mutable_data(), *selected, candidate->mutable_data()))
+    if (!node.variant->emplace(target.mutable_data(), *selected, candidate->data()))
       return detail::at_index(plan_error{errc::invalid_field}, alt.id);
     return {};
   }
@@ -698,7 +698,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto candidate = construct_node(plans, node.element_node, input, options);
     if (!candidate)
       return unexpected{std::move(candidate).error()};
-    if (!node.optional->emplace(target.mutable_data(), candidate->mutable_data()))
+    if (!node.optional->emplace(target.mutable_data(), candidate->data()))
       return failure(errc::invalid_field);
     return {};
   }

@@ -90,8 +90,6 @@ concept can_cast = requires(T&& v) { std::forward<T>(v).template try_cast<int>()
 template <typename T>
 concept can_read_data = requires(T&& v) { std::forward<T>(v).data(); };
 template <typename T>
-concept can_write_data = requires(T&& v) { std::forward<T>(v).mutable_data(); };
-template <typename T>
 concept native_borrow = requires(T&& v) { meta::make_any_ref(std::forward<T>(v)); };
 static_assert(!std::convertible_to<meta::const_any_ref, meta::any_ref>);
 static_assert(!mutable_pointer<meta::const_any_ref> && !writable_ref<meta::const_any_ref>);
@@ -101,7 +99,8 @@ static_assert(!can_borrow<meta::any> && !can_borrow<const meta::any> &&
 static_assert(!can_borrow_const<meta::any> && !can_borrow_const<const meta::any>);
 static_assert(!can_cast<meta::any> && !can_cast<const meta::any>);
 static_assert(!can_read_data<meta::any> && !can_read_data<const meta::any>);
-static_assert(!can_write_data<meta::any> && can_write_data<meta::any&>);
+static_assert(std::same_as<decltype(std::declval<meta::any&>().data()), void*>);
+static_assert(std::same_as<decltype(std::declval<const meta::any&>().data()), const void*>);
 static_assert(std::same_as<decltype(std::declval<meta::any&>().borrow()), meta::any_ref>);
 static_assert(
     std::same_as<decltype(std::declval<const meta::any&>().borrow()), meta::const_any_ref>);
