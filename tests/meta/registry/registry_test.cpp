@@ -7,7 +7,6 @@
 #include "caors/meta/error.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/runtime.h"
 #include "meta_type_registry_test_support.h"
 
 #include <memory>
@@ -206,25 +205,21 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
   CHECK(released.bytes_in_use == 0);
 }
 
-TEST_CASE("不同 runtime 拥有独立注册表") {
-  CHECK(&caors::runtime::instance().get_meta_registry() == &caors::meta::registry::instance());
-  CHECK(&caors::runtime::instance().get_meta_registry() == &caors::meta::get_registry());
+TEST_CASE("默认入口共享注册表，显式注册表各自拥有登记数据和资源") {
+  CHECK(&caors::meta::registry::instance() == &caors::meta::get_registry());
 
   caors::tracking_resource first_tracking{&caors::get_system_memory_resource()};
   caors::tracking_resource second_tracking{&caors::get_system_memory_resource()};
   {
-    caors::runtime first{caors::runtime_options{
-        .meta_registry = caors::meta::registry_options{.internal_resource = &first_tracking},
-    }};
-    caors::runtime second{caors::runtime_options{
-        .meta_registry = caors::meta::registry_options{.internal_resource = &second_tracking},
-    }};
+    caors::meta::registry first{{.internal_resource = &first_tracking}};
+    caors::meta::registry second{{.internal_resource = &second_tracking}};
 
     REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
-                      first.get_meta_registry(), "caors.test.meta.isolated_runtime")
+                      first, "caors.test.meta.isolated_registry")
                       .commit());
-    CHECK(first.get_meta_registry().find_type<overlay_reflected_type>());
-    CHECK_FALSE(second.get_meta_registry().find_type<overlay_reflected_type>());
+    CHECK(first.find_type<overlay_reflected_type>());
+    CHECK_FALSE(second.find_type<overlay_reflected_type>());
+    CHECK_FALSE(caors::meta::find("caors.test.meta.isolated_registry"));
   }
 
   CHECK(first_tracking.statistics().bytes_in_use == 0);

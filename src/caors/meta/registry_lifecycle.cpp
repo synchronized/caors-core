@@ -5,7 +5,6 @@
 #include "caors/memory/resource.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
-#include "caors/runtime.h"
 #include "detail/registry_state.h"
 
 namespace caors::meta {
@@ -19,7 +18,10 @@ registry::registry(registry_options options)
 
 registry::~registry() { memory::destroy(state_, state_resource_); }
 
-registry& registry::instance() noexcept { return runtime::instance().get_meta_registry(); }
+registry& registry::instance() noexcept {
+  static registry default_registry;
+  return default_registry;
+}
 
 memory::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
 
