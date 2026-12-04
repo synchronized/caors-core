@@ -10,6 +10,7 @@
 
 ## Unreleased
 
+- `meta::any::ref()` 迁为 `borrow()` 或 `borrow_const()`。对拥有者的 `try_get<T>()` 迁为 `try_cast<const T>()`，`try_get_mutable<T>()` 迁为 `try_cast<T>()`。获取借用或原生指针时须持有左值拥有者。[Meta 值与运行期视图](docs/reference/meta-values.md#拥有原生对象)
 - 反射构造签名从 `meta::native_construction` 更名为 `meta::construction`。显式引用该类型的调用方需更新类型名并重新编译。[构造与工厂](docs/reference/meta.md#构造与工厂)
 - 退役反射的 wrapper traits、间接类型和可空性查询；属性通过原生类型及具体能力查询。普通 Record 授权由序列化层检查，指针和借用字段需选择合适的持久化策略。[序列化](docs/reference/serialization.md)
 - 删除 `meta::context`、`default_context()` 和顶层 `caors::runtime`、`caors::runtime_options`。原 `runtime.get_meta_registry()` 调用方直接持有 `meta::registry`，通过 `meta::registry_options` 配置资源。类型注册、Math 注册和已注册类型查询均须传入目标注册表。宿主和注册模块须使用同版头文件重新编译。[显式注册表](docs/reference/meta.md#显式注册表)

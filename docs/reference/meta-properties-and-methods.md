@@ -404,7 +404,7 @@ id.try_set_any(host, caors::any::from(caors::string{"42"}), options);
 ```cpp
 caors::any value = id.get_any(caors::meta::make_any_ref(reflected, instance));
 
-if (const int* current = value.try_get<int>()) {
+if (const int* current = value.try_cast<const int>()) {
   // 使用 current 读取属性值。
 }
 
@@ -448,8 +448,7 @@ ref.try_set(9);
 - `valid()`：判断值是否有效。
 - `get_type()`：查询运行期类型身份；需要 id 或名称时读取 `id()` / `name()`。
 - `matches_type<T>()`：判断是否匹配指定 C++ 类型。
-- `try_get<T>()`：获取只读指针。
-- `try_get_mutable<T>()`：获取可写指针。
+- `try_cast<const T>()` 获取只读指针，可写拥有者可用 `try_cast<T>()` 获取可写指针。
 - `try_set<T>()`：从同类型 C++ 值写入当前 `any`。
 - `try_set(any)`：从同类型运行期值写入当前 `any`。
 - `capability<meta::cap::sequence>()` 返回只读序列视图的绑定结果。

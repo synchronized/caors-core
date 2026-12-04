@@ -70,7 +70,7 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   const auto root = plans.find(registry.resolve<key>()).value();
   auto candidate = root.construct(data(7));
   REQUIRE(candidate);
-  CHECK(candidate->try_get<key>()->value == 8);
+  CHECK(candidate->try_cast<const key>()->value == 8);
 
   int input = 7;
   const auto type = registry.resolve<key>();
@@ -81,8 +81,8 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   REQUIRE(factory);
   CHECK_FALSE(factory->invoke(type, foreign));
   auto owned = factory->invoke(type, local).value();
-  REQUIRE(owned.ref().try_get<key>());
-  CHECK(owned.ref().try_get<key>()->value == 8);
+  REQUIRE(owned.try_cast<const key>());
+  CHECK(owned.try_cast<const key>()->value == 8);
 }
 
 TEST_CASE("失败工厂保留错误分类，成功工厂只消费一次参数", "[serialization]") {
@@ -103,9 +103,9 @@ TEST_CASE("失败工厂保留错误分类，成功工厂只消费一次参数", 
   CHECK(bad.error().cause == error{std::make_error_code(std::errc::result_out_of_range)});
   auto good = root.construct(data(9));
   REQUIRE(good);
-  CHECK(good->try_get<quantity>()->value == 9);
-  REQUIRE(root.restore_into(good->ref(), data(-3)));
-  CHECK(good->try_get<quantity>()->value == -3);
+  CHECK(good->try_cast<const quantity>()->value == 9);
+  REQUIRE(root.restore_into(good->borrow(), data(-3)));
+  CHECK(good->try_cast<const quantity>()->value == -3);
 }
 
 TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进入计划", "[serialization][meta]") {
@@ -140,8 +140,8 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   const auto root = compiled_plans.find(type).value();
   const auto restored = root.construct(data(-2));
   REQUIRE(restored);
-  REQUIRE(restored->try_get<quantity>());
-  CHECK(restored->try_get<quantity>()->value == -2);
+  REQUIRE(restored->try_cast<const quantity>());
+  CHECK(restored->try_cast<const quantity>()->value == -2);
 
   meta::registry_builder next;
   REQUIRE_FALSE(next.type<quantity>(key_id).constructor<>().commit());
@@ -158,8 +158,8 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   CHECK(rejected.error() == error{std::make_error_code(std::errc::result_out_of_range)});
   auto made = signatures[0].invoke(registry, type, {}, nullptr);
   REQUIRE(made);
-  REQUIRE(made->try_get<quantity>());
-  CHECK(made->try_get<quantity>()->value == 42);
+  REQUIRE(made->try_cast<const quantity>());
+  CHECK(made->try_cast<const quantity>()->value == 42);
 }
 
 TEST_CASE("重复构造声明和同一签名上的重复注解拒绝整份候选", "[meta]") {
@@ -247,7 +247,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   items original{&resource};
   auto location = meta::value_ref::direct(meta::any_ref::from(native, &original));
   auto candidate = meta::any::default_construct(native);
-  candidate.try_get_mutable<items>()->push_back(8);
+  candidate.try_cast<items>()->push_back(8);
   REQUIRE(location.set(std::move(candidate)));
   CHECK_FALSE(candidate);
   REQUIRE(original.size() == 1);
@@ -256,10 +256,10 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
 
   auto pointer = registry.resolve<std::unique_ptr<int>>();
   auto owned = meta::any::default_construct(pointer);
-  *owned.try_get_mutable<std::unique_ptr<int>>() = std::make_unique<int>(17);
+  *owned.try_cast<std::unique_ptr<int>>() = std::make_unique<int>(17);
   CHECK_FALSE(location.set(std::move(owned)));
   REQUIRE(owned);
-  auto self = meta::value_ref::direct(owned.ref());
+  auto self = meta::value_ref::direct(owned.borrow());
   CHECK_FALSE(self.set(std::move(owned)));
   REQUIRE(owned);
   std::unique_ptr<int> destination;
@@ -307,7 +307,7 @@ TEST_CASE("零参数工厂在没有逻辑字段时仍可生成对象", "[seriali
   const auto root = plans.find(registry.resolve<key>()).value();
   auto value = root.construct(core::value::record(key_id, {}).value());
   REQUIRE(value);
-  CHECK(value->try_get<key>()->value == 91);
+  CHECK(value->try_cast<const key>()->value == 91);
 }
 
 #if CAORS_HAS_EXCEPTIONS

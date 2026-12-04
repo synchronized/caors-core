@@ -992,8 +992,8 @@ TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][m
   REQUIRE(valid);
   auto converted = valid.convert(arg_a, target);
   REQUIRE(converted.get_type().same_context_type(target));
-  REQUIRE(converted.try_get<int>());
-  CHECK(*converted.try_get<int>() == 23);
+  REQUIRE(converted.try_cast<const int>());
+  CHECK(*converted.try_cast<const int>() == 23);
   CHECK_FALSE(valid.convert(arg_b, target));
   auto invalid_result = source_b.capability<contract>();
   REQUIRE(invalid_result);

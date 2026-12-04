@@ -84,7 +84,13 @@ concept bind_mutable =
 template <typename T>
 concept can_borrow = requires(T&& v) { std::forward<T>(v).borrow(); };
 template <typename T>
-concept can_ref = requires(T&& v) { std::forward<T>(v).ref(); };
+concept can_borrow_const = requires(T&& v) { std::forward<T>(v).borrow_const(); };
+template <typename T>
+concept can_cast = requires(T&& v) { std::forward<T>(v).template try_cast<int>(); };
+template <typename T>
+concept can_read_data = requires(T&& v) { std::forward<T>(v).data(); };
+template <typename T>
+concept can_write_data = requires(T&& v) { std::forward<T>(v).mutable_data(); };
 template <typename T>
 concept native_borrow = requires(T&& v) { meta::make_any_ref(std::forward<T>(v)); };
 static_assert(!std::convertible_to<meta::const_any_ref, meta::any_ref>);
@@ -92,7 +98,14 @@ static_assert(!mutable_pointer<meta::const_any_ref> && !writable_ref<meta::const
 static_assert(!bind_mutable<meta::const_any_ref> && bind_mutable<meta::any_ref>);
 static_assert(!can_borrow<meta::any> && !can_borrow<const meta::any> &&
               can_borrow<const meta::any&>);
-static_assert(!can_ref<meta::any> && !can_ref<const meta::any>);
+static_assert(!can_borrow_const<meta::any> && !can_borrow_const<const meta::any>);
+static_assert(!can_cast<meta::any> && !can_cast<const meta::any>);
+static_assert(!can_read_data<meta::any> && !can_read_data<const meta::any>);
+static_assert(!can_write_data<meta::any> && can_write_data<meta::any&>);
+static_assert(std::same_as<decltype(std::declval<meta::any&>().borrow()), meta::any_ref>);
+static_assert(
+    std::same_as<decltype(std::declval<const meta::any&>().borrow()), meta::const_any_ref>);
+static_assert(std::same_as<decltype(std::declval<const meta::any&>().try_cast<int>()), const int*>);
 static_assert(!native_borrow<int> && !native_borrow<const int> && native_borrow<const int&>);
 
 TEST_CASE("原生借用保留 const，拥有值只在左值上出借", "[meta][any-ref]") {
@@ -106,7 +119,10 @@ TEST_CASE("原生借用保留 const，拥有值只在左值上出借", "[meta][a
   CHECK(mut.as_const().try_cast<int>() == ro.data());
   CHECK_FALSE(ro.try_cast<double>());
   auto owner = meta::any::from(n);
+  static_assert(std::same_as<decltype(owner.borrow_const()), meta::const_any_ref>);
+  static_assert(std::same_as<decltype(owner.try_cast<int>()), int*>);
   REQUIRE(owner.borrow().try_set(12));
+  CHECK(owner.borrow_const().try_cast<int>() == owner.try_cast<const int>());
   CHECK(*std::as_const(owner).borrow().try_cast<int>() == 12);
 }
 

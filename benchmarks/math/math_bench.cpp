@@ -317,7 +317,7 @@ void benchmark_math(std::size_t iterations) {
         std::exit(EXIT_FAILURE);
       }
       const caors::any current = position.get_any(instance);
-      consume_vec3(*current.try_get<caors::math::vec3>());
+      consume_vec3(*current.try_cast<const caors::math::vec3>());
     }
   }
 
@@ -380,7 +380,7 @@ void benchmark_math(std::size_t iterations) {
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
       caors::any value = caors::any::from(caors::math::vec3{step, step, step});
-      consume_vec3(*value.try_get<caors::math::vec3>());
+      consume_vec3(*value.try_cast<const caors::math::vec3>());
     }
   }
 

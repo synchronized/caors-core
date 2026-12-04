@@ -150,7 +150,7 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   CHECK(root.capture(host).value() == core::value{absent});
   auto built = root.construct(core::value{absent});
   REQUIRE(built);
-  CHECK(built->try_get<native>()->id == absent);
+  CHECK(built->try_cast<const native>()->id == absent);
   CHECK_FALSE(root.restore_into(host, core::value{}));
   CHECK(ref.id == absent);
   REQUIRE(root.restore_into(host, core::value{guid{}}));

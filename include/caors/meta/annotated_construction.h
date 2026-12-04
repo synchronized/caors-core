@@ -32,12 +32,12 @@ concept native_parameter =
 template <typename A> decltype(auto) constructor_argument(any& candidate) {
   using U = std::remove_cvref_t<A>;
   if constexpr (std::is_lvalue_reference_v<A> && !std::is_const_v<std::remove_reference_t<A>>)
-    return *candidate.try_get_mutable<U>();
+    return *candidate.try_cast<U>();
   else if constexpr (std::is_lvalue_reference_v<A> ||
                      (!std::is_reference_v<A> && !std::is_move_constructible_v<U>))
-    return *candidate.try_get<U>();
+    return *candidate.try_cast<const U>();
   else
-    return std::move(*candidate.try_get_mutable<U>());
+    return std::move(*candidate.try_cast<U>());
 }
 
 template <typename A> decltype(auto) constructor_argument(const argument& arg) {

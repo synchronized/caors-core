@@ -80,11 +80,11 @@ try_set_enum_from_argument(const cap::enumeration_facade& capability,
 
   if (capability.is_signed()) {
     if (auto converted = detail::try_convert_numeric_argument<std::int64_t>(argument_value)) {
-      const std::int64_t* value = converted->try_get<std::int64_t>();
+      const std::int64_t* value = converted->try_cast<const std::int64_t>();
       return value != nullptr && target.write(*value);
     }
   } else if (auto converted = detail::try_convert_numeric_argument<std::uint64_t>(argument_value)) {
-    const std::uint64_t* value = converted->try_get<std::uint64_t>();
+    const std::uint64_t* value = converted->try_cast<const std::uint64_t>();
     return value != nullptr && target.write(*value);
   }
 
@@ -105,7 +105,7 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
   }
 
   any target = any::default_construct(expected);
-  auto view = capability.bind<cap::access::read_write>(target.ref());
+  auto view = capability.bind<cap::access::read_write>(target.borrow());
   if (!view || !try_set_enum_from_argument(capability, *view, argument_value)) {
     return std::nullopt;
   }

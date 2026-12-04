@@ -77,14 +77,14 @@ TEST_CASE("按精确参数顺序构造不可移动的根并恢复剩余字段", 
     REQUIRE(result);
     native = std::move(*result);
   }
-  const auto* doc = native.try_get<document>();
+  const auto* doc = native.try_cast<const document>();
   REQUIRE(doc);
   CHECK(doc->id.number == 37);
   CHECK(doc->title == text);
   CHECK(doc->title.get_allocator().resource() == &output);
   CHECK(doc->version == 9);
   CHECK_FALSE(doc->enabled);
-  CHECK(root.capture(native.ref()).value() == saved);
+  CHECK(root.capture(native.borrow()).value() == saved);
   CHECK(token::live == before + 1);
   native.reset();
   CHECK(token::live == before);

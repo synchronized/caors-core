@@ -117,7 +117,7 @@ TEST_CASE("原生路径保活临时 getter，解析持久位置要求中间节�
   CHECK(log.empty());
   auto read = meta::read_path(r, object, path);
   REQUIRE(read);
-  CHECK(*read->try_get<int>() == 3);
+  CHECK(*read->try_cast<const int>() == 3);
   CHECK(log == "rb");
 
   log.clear();
@@ -135,7 +135,7 @@ TEST_CASE("原生路径保活临时 getter，解析持久位置要求中间节�
   }));
   CHECK(log == "rbBR");
   CHECK(host.child.child.number == 4);
-  CHECK(*read->try_get<int>() == 3);
+  CHECK(*read->try_cast<const int>() == 3);
 }
 
 struct lifetime_state {
@@ -177,7 +177,7 @@ TEST_CASE("多级不可复制 getter 在读取和定位失败时都先析构子�
                         meta::property_step{"n"}};
   auto result = meta::read_path(registry, ref(registry, root), path);
   REQUIRE(result);
-  CHECK(*result->try_get<int>() == 7);
+  CHECK(*result->try_cast<const int>() == 7);
   CHECK_FALSE(state.parent_alive);
   CHECK(state.child_destroyed_first);
   state.child_destroyed_first = false;
@@ -221,7 +221,7 @@ TEST_CASE("空路径绑定根并保留只读权限、注册代和自别名检查
   CHECK_FALSE(meta::resolve_path<read_write>(r, ro, {}));
   CHECK_FALSE(meta::read_path(types(), ro, {}));
   auto owned = meta::any::copy_from_raw(r.resolve<int>(), &number);
-  CHECK_FALSE(meta::set_path(r, owned.ref(), {}, std::move(owned)));
+  CHECK_FALSE(meta::set_path(r, owned.borrow(), {}, std::move(owned)));
   REQUIRE(owned);
   int target = 0;
   REQUIRE(meta::set_path(r, ref(r, target), {}, std::move(owned)));

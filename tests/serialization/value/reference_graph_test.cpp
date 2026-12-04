@@ -228,7 +228,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
 
   auto restored = root.construct(*decoded);
   REQUIRE(restored);
-  const auto* copy = restored->try_get<graph>();
+  const auto* copy = restored->try_cast<const graph>();
   REQUIRE(copy);
   CHECK(*copy == nodes);
 }

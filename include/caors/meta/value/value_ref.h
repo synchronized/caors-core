@@ -191,7 +191,7 @@ public:
     auto candidate = read(resource);
     if (!candidate)
       return unexpected{candidate.error()};
-    auto target = candidate->ref();
+    auto target = candidate->borrow();
     result<void> edited = std::forward<Edit>(edit)(target);
     if (!edited)
       return edited;
@@ -220,8 +220,10 @@ private:
     // 候选若拥有目标本身，消费候选会销毁宿主；复制回退同样需要此检查。
     if (ops_->aliases_owner(storage_.data(), source))
       return unexpected{error{registration_errc::invalid_field}};
-    return a.move_write ? ops_->write_move(storage_.data(), source)
-                        : ops_->write_copy(storage_.data(), std::as_const(source).ref());
+    return a.move_write
+               ? ops_->write_move(storage_.data(), source)
+               : ops_->write_copy(storage_.data(),
+                                  detail::any_ref_access::read_only(source.borrow_const()));
   }
 
   template <bool> friend class basic_value_ref;

@@ -21,6 +21,6 @@ TEST_CASE("headers - meta type query and creation headers expose type facade",
 
   caors::meta::any value = caors::meta::any::default_construct(integer);
   REQUIRE(value.valid());
-  REQUIRE(value.try_get<int>() != nullptr);
-  CHECK(*value.try_get<int>() == 0);
+  REQUIRE(value.try_cast<const int>() != nullptr);
+  CHECK(*value.try_cast<const int>() == 0);
 }

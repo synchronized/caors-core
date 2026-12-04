@@ -216,10 +216,10 @@ TEST_CASE("meta type view - describes layout", "[meta]") {
 
   caors::any value = caors::any::default_construct(type);
   REQUIRE(value.valid());
-  REQUIRE(value.try_get_mutable<sample_type>() != nullptr);
+  REQUIRE(value.try_cast<sample_type>() != nullptr);
   CHECK(value.try_set(sample_type{7}));
-  REQUIRE(value.try_get<sample_type>() != nullptr);
-  CHECK(value.try_get<sample_type>()->value == 7);
+  REQUIRE(value.try_cast<const sample_type>() != nullptr);
+  CHECK(value.try_cast<const sample_type>()->value == 7);
 }
 
 // 原测试文件：meta_type_basic_meta_type_view_describes_stable_type_guid_test.cpp

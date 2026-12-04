@@ -351,8 +351,8 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
     REQUIRE_FALSE(source.type<payload>({}).commit());
     const auto registry = source.build().value();
     auto owned = meta::any::default_construct(registry.resolve<payload>());
-    REQUIRE(owned.try_get<payload>());
-    owned_number = owned.try_get<payload>()->number.get();
+    REQUIRE(owned.try_cast<const payload>());
+    owned_number = owned.try_cast<const payload>()->number.get();
     entry.method<&receiver::read>("read")(meta::registration::parameter_name("fallback"),
                                           meta::registration::default_argument(std::move(owned)));
   }

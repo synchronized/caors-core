@@ -87,7 +87,7 @@ TEST_CASE("映射预检使用目标比较器，键冲突不构造映射值", "[s
   CHECK(root.capture(ref).value() == expected);
   auto owned = root.construct(expected, options);
   REQUIRE(owned);
-  CHECK(owned->try_get<container>()->get_allocator().resource() == &output);
+  CHECK(owned->try_cast<const container>()->get_allocator().resource() == &output);
   CHECK(scratch.statistics().bytes_in_use == 0);
 }
 

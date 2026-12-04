@@ -127,8 +127,8 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   auto duration_plan = plans.find(duration_type).value();
   auto built = duration_plan.construct(core::value{std::int64_t{-7}});
   REQUIRE(built);
-  REQUIRE(built->try_get<duration>());
-  CHECK(*built->try_get<duration>() == duration{-7});
+  REQUIRE(built->try_cast<const duration>());
+  CHECK(*built->try_cast<const duration>() == duration{-7});
   auto time_plan = plans.find(time_type).value();
   instant time{std::chrono::duration_cast<instant::duration>(std::chrono::microseconds{-1999})};
   auto current = meta::make_any_ref(time_type, time);
@@ -282,8 +282,8 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
   REQUIRE(input);
   auto owned = root.construct(*input);
   REQUIRE(owned);
-  REQUIRE(owned->try_get<sample>());
-  CHECK(owned->try_get<sample>()->n == 47);
+  REQUIRE(owned->try_cast<const sample>());
+  CHECK(owned->try_cast<const sample>()->n == 47);
   item.n = 11;
   SECTION("原位恢复") {
     REQUIRE(root.restore_into(ref, *input));
@@ -741,12 +741,12 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
     REQUIRE(text);
     REQUIRE(bytes);
     REQUIRE(json::restore_into(plan, restored, *text));
-    REQUIRE(restored.value.try_get<T>());
-    CHECK(*restored.value.try_get<T>() == n);
+    REQUIRE(restored.value.try_cast<const T>());
+    CHECK(*restored.value.try_cast<const T>() == n);
     restored = {};
     REQUIRE(messagepack::restore_into(plan, restored, bytes->view()));
-    REQUIRE(restored.value.try_get<T>());
-    CHECK(*restored.value.try_get<T>() == n);
+    REQUIRE(restored.value.try_cast<const T>());
+    CHECK(*restored.value.try_cast<const T>() == n);
   };
   roundtrip(seconds{7});
   roundtrip(milliseconds{7});
@@ -763,8 +763,8 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
     CHECK(rejected.error().path == base::vector<base::string>{"value"});
     CHECK(rejected.error().cause ==
           (id ? serialization::errc::unsupported : serialization::errc::invalid_type));
-    REQUIRE(restored.value.try_get<milliseconds>());
-    CHECK(*restored.value.try_get<milliseconds>() == milliseconds{7});
+    REQUIRE(restored.value.try_cast<const milliseconds>());
+    CHECK(*restored.value.try_cast<const milliseconds>() == milliseconds{7});
   }
   auto other = make_registry();
   auto foreign = meta::any::default_construct(other.resolve<seconds>());
@@ -799,7 +799,7 @@ struct envelope_codec {
     auto child = ctx.construct_field<sample>("payload");
     if (!child)
       return caors::unexpected{child.error()};
-    return envelope_sample{*child->try_get<sample>()};
+    return envelope_sample{*child->try_cast<const sample>()};
   }
   static error restore_into(reader_node in, envelope_sample& target, codec_read_context& ctx) {
     auto value = construct(in, nullptr, ctx);
@@ -850,7 +850,7 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   REQUIRE(captured);
   auto built = compiled.construct(*captured, {.max_depth = 3, .max_nodes = 3});
   REQUIRE(built);
-  CHECK(built->try_get<envelope_sample>()->payload.n == 17);
+  CHECK(built->try_cast<const envelope_sample>()->payload.n == 17);
   source.payload.n = 0;
   REQUIRE(compiled.restore_into(host, *captured));
   CHECK(source.payload.n == 17);

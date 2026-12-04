@@ -634,13 +634,13 @@ TEST_CASE("拥有的原生数组按目标资源构造各维元素并在中途失
   using matrix = array_probe[2][2];
   auto type = resolve<matrix>();
   auto heap = any::default_construct(type);
-  REQUIRE(heap.try_get<matrix>());
-  CHECK((*heap.try_get<matrix>())[1][1].payload.size() == 16);
+  REQUIRE(heap.try_cast<const matrix>());
+  CHECK((*heap.try_cast<const matrix>())[1][1].payload.size() == 16);
 
   caors::tests::failing_resource resource;
   auto owned = any::default_construct(type, &resource);
-  REQUIRE(owned.try_get<matrix>());
-  for (const auto& row : *owned.try_get<matrix>())
+  REQUIRE(owned.try_cast<const matrix>());
+  for (const auto& row : *owned.try_cast<const matrix>())
     for (const auto& element : row)
       CHECK(element.payload.get_allocator().resource() == &resource);
   // 调试标准库还可能为每个容器分配迭代器控制块。

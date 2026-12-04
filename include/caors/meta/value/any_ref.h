@@ -196,9 +196,6 @@ inline const_any_ref any_ref::as_const() const noexcept { return *this; }
 template <typename T> const_any_ref any_ref::from_const(T& source) {
   return any_ref::from(source).as_const();
 }
-inline any_ref any::borrow() & { return ref(); }
-inline const_any_ref any::borrow() const& { return ref(); }
-inline const_any_ref any::borrow_const() const& { return borrow(); }
 
 /** @brief 在指定类型上下文借用原生左值，保留其 const 权限。 */
 template <typename T>

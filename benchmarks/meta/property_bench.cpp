@@ -94,7 +94,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
         std::exit(EXIT_FAILURE);
       }
       const caors::meta::any current = id_property.get_any(instance);
-      consume(static_cast<std::uintptr_t>(*current.try_get<int>()));
+      consume(static_cast<std::uintptr_t>(*current.try_cast<const int>()));
     }
   }
 
@@ -108,7 +108,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
         std::exit(EXIT_FAILURE);
       }
       const caors::meta::any current = instance.get_type().find_property("id").get_any(instance);
-      consume(static_cast<std::uintptr_t>(*current.try_get<int>()));
+      consume(static_cast<std::uintptr_t>(*current.try_cast<const int>()));
     }
   }
 
@@ -122,7 +122,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
         std::exit(EXIT_FAILURE);
       }
       caors::any current = health_property.get_any(instance);
-      const int* current_value = current.try_get<int>();
+      const int* current_value = current.try_cast<const int>();
       consume(static_cast<std::uintptr_t>(current_value == nullptr ? 0 : *current_value));
     }
   }

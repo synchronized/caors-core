@@ -48,7 +48,9 @@ position.try_set(9);
 
 `meta::make_any_ref(object)` 从原生左值创建借用。可写对象得到 `any_ref`，const 对象得到 `const_any_ref`；`make_any_ref(type, object)` 指定所属注册代。对象和注册代须活过借用。可写句柄用 `as_const()` 降低权限。精确访问使用 `try_cast<T>()`，只读句柄只返回 const 指针。
 
-拥有值通过左值 `any.borrow()` 或 `any.borrow_const()` 出借。属性绑定的 `bind(host)` 根据宿主权限返回 `value_ref` 或 `const_value_ref`，位置的 `try_borrow_const()` 总是返回 `const_any_ref`。成员方法及重载集的 `invoke(host, arguments)` 接受两种宿主，校验注册代并按声明的基类调整地址。旧 `any_ref::from(runtime_type, pointer)` 继续提供动态权限检查。
+拥有者为可写左值时，`borrow()` 返回 `any_ref`；const 左值的 `borrow()` 和任意左值的 `borrow_const()` 返回 `const_any_ref`。直接访问原生对象用 `owner.try_cast<T>()`，类型不匹配返回空指针。只读访问可写拥有者时用 `owner.try_cast<const T>()`。先把临时拥有值保存为局部变量，再借用或取地址；拥有者移动、重置或销毁会使这些借用失效。
+
+属性绑定的 `bind(host)` 根据宿主权限返回 `value_ref` 或 `const_value_ref`，位置的 `try_borrow_const()` 总是返回 `const_any_ref`。成员方法及重载集的 `invoke(host, arguments)` 接受两种宿主，校验注册代并按声明的基类调整地址。旧 `any_ref::from(runtime_type, pointer)` 继续提供动态权限检查。
 
 常见来源：
 

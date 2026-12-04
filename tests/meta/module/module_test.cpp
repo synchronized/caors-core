@@ -46,8 +46,8 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   CHECK(counter.writable());
 
   const caors::meta::any counter_value = counter.get_any();
-  REQUIRE(counter_value.try_get<int>() != nullptr);
-  CHECK(*counter_value.try_get<int>() == 7);
+  REQUIRE(counter_value.try_cast<const int>() != nullptr);
+  CHECK(*counter_value.try_cast<const int>() == 7);
 
   CHECK(counter.try_set_any(caors::meta::any::from(11)));
   CHECK(module_test_counter == 11);

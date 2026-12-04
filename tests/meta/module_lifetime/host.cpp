@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
   }
   auto second_type = registry.find_type("caors.test.plugin.second");
   auto second_owned = caors::any::default_construct(second_type);
-  auto logical_view = second_owned.ref().capability<caors::serialization::cap::codec>();
+  auto logical_view = second_owned.borrow().capability<caors::serialization::cap::codec>();
   caors::serialization::value_writer output{};
   if (!logical_view || logical_view->write(output.events()))
     return fail("插件逻辑 Codec 写出失败");
@@ -101,7 +101,7 @@ int main(int argc, char** argv) {
     auto reflected_nested = reflected.find_nested("nested");
     const auto* reflected_capability = reflected.metadata().find<module_capability>();
     auto owned = caors::any::default_construct(reflected);
-    auto object = owned.ref();
+    auto object = owned.borrow();
     auto bound_sequence = object.get_type()
                               .find_property("values")
                               .get_ref(object)
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
     if (!reflected_property.metadata().find<caors::serialization::field>())
       return fail("宿主未读到已发布插件的字段注解");
     auto proxy_facade = reflected.capability<module_proxy_capability>();
-    auto proxy_result = owned.ref().capability<module_proxy_capability>();
+    auto proxy_result = owned.borrow().capability<module_proxy_capability>();
     if (!proxy_result)
       return fail("插件 Proxy 绑定失败");
     auto typed_proxy = std::move(*proxy_result);
@@ -188,9 +188,9 @@ int main(int argc, char** argv) {
     if (!constructor_owned)
       return fail("本代构造参数未能创建模块对象");
     const int* constructed_value =
-        reflected_property.get_ref(constructor_owned->ref()).try_get<int>();
+        reflected_property.get_ref(constructor_owned->borrow()).try_get<int>();
     auto codec = reflected.capability<caors::serialization::cap::codec>();
-    auto codec_view = owned.ref().capability<caors::serialization::cap::codec>();
+    auto codec_view = owned.borrow().capability<caors::serialization::cap::codec>();
     caors::serialization::value_writer encoded{};
     if (!codec_view || codec_view->write(encoded.events()))
       return fail("插件 Codec 写出整数失败");

@@ -99,8 +99,8 @@ TEST_CASE("向量按完整序列构造只移动元素，恢复保留目标资源
   auto input = items({row(1), row(2)});
   auto value = root.construct(input, options);
   REQUIRE(value);
-  CHECK(value->try_get<container>()->get_allocator().resource() == &output);
-  auto captured = root.capture(value->ref());
+  CHECK(value->try_cast<const container>()->get_allocator().resource() == &output);
+  auto captured = root.capture(value->borrow());
   REQUIRE(captured);
   CHECK(*captured == input);
   container dest(&target);
@@ -152,10 +152,10 @@ TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留
     CHECK(std::ranges::equal(values, std::array{4, 1, 4}, {}, &item::number));
     auto built = root.construct(input, options);
     REQUIRE(built);
-    const auto* owned = built->template try_get<C>();
+    const auto* owned = built->template try_cast<const C>();
     REQUIRE(owned);
     CHECK(owned->get_allocator().resource() == &output);
-    CHECK(root.capture(built->ref()).value() == input);
+    CHECK(root.capture(built->borrow()).value() == input);
     built->reset();
     REQUIRE(root.restore_into(ref, items({}), options));
     CHECK(values.empty());
@@ -338,8 +338,8 @@ TEST_CASE("三维原生数组逐维恢复，形状或叶值错误在写入前报
   memory::tracking_resource output;
   auto built = root.construct(input, {.result_resource = &output});
   REQUIRE(built);
-  REQUIRE(built->try_get<cube>());
-  CHECK(root.capture(built->ref()).value() == input);
+  REQUIRE(built->try_cast<const cube>());
+  CHECK(root.capture(built->borrow()).value() == input);
   built->reset();
   CHECK(output.statistics().bytes_in_use == 0);
 }
@@ -389,9 +389,9 @@ TEST_CASE("位向量计划采集和恢复布尔序列，失败保留原位与分
   CHECK(root.capture(host).value() == input);
   auto value = root.construct(input, {.result_resource = &resource});
   REQUIRE(value);
-  REQUIRE(value->try_get<bits>());
-  CHECK(*value->try_get<bits>() == target);
-  CHECK(value->try_get<bits>()->get_allocator().resource() == &resource);
+  REQUIRE(value->try_cast<const bits>());
+  CHECK(*value->try_cast<const bits>() == target);
+  CHECK(value->try_cast<const bits>()->get_allocator().resource() == &resource);
   REQUIRE(root.restore_into(host, items({})));
   CHECK(target.empty());
 }

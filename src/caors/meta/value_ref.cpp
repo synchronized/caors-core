@@ -110,7 +110,9 @@ struct proxy_location {
     return written(at && address.host.writable() && address.sequence->write_proxy &&
                    address.sequence->write_proxy(address.host.mutable_data(), *at, source.data()));
   }
-  result<void> write_move(any& source) const { return write_copy(std::as_const(source).ref()); }
+  result<void> write_move(any& source) const {
+    return write_copy(detail::any_ref_access::read_only(source.borrow_const()));
+  }
 };
 
 struct optional_address {

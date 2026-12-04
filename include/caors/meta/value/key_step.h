@@ -14,7 +14,9 @@ public:
   /** @brief 复制键及 string_view 的文本。自定义键的副本须独立拥有比较所需的数据。 */
   [[nodiscard]] static CAORS_API result<key_step> copy(const any_ref& key);
   /** @brief 取得键在原注册代中的只读借用。 */
-  [[nodiscard]] any_ref ref() const { return key_ ? key_->ref() : any_ref{}; }
+  [[nodiscard]] any_ref ref() const {
+    return key_ ? detail::any_ref_access::read_only(key_->borrow()) : any_ref{};
+  }
 
 private:
   explicit key_step(std::shared_ptr<const any> key) : key_(std::move(key)) {}

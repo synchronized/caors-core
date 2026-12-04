@@ -825,7 +825,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
           return at_field(plan_error{errc::invalid_field}, field.name);
         candidate = std::move(*read);
       }
-      child = candidate.ref();
+      child = candidate.borrow();
     }
     auto restored = restore(plans, field.child, child, value, options);
     if (!restored)
@@ -855,7 +855,8 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
     auto encoded = construct_node(data, node.element_node, input, options);
     if (!encoded)
       return unexpected{std::move(encoded).error()};
-    auto decoded = node.representation.from_representation(encoded->ref(), options.result_resource);
+    auto decoded =
+        node.representation.from_representation(encoded->borrow(), options.result_resource);
     if (!decoded)
       return failure(decoded.error());
     return std::move(*decoded);
@@ -882,7 +883,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   if (!candidate)
     return failure(errc::invalid_type);
   auto restored =
-      restore(data, index, candidate.ref(), input, options, node.construction != nullptr);
+      restore(data, index, candidate.borrow(), input, options, node.construction != nullptr);
   if (!restored)
     return unexpected{std::move(restored).error()};
   return candidate;

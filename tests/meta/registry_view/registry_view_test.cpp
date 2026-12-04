@@ -206,7 +206,7 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
 
   caors::any health_value = health.get_any(caors::meta::make_any_ref(reflected, instance));
   REQUIRE(health_value.valid());
-  const float* copied_health = health_value.try_get<float>();
+  const float* copied_health = health_value.try_cast<const float>();
   REQUIRE(copied_health != nullptr);
   CHECK(*copied_health == 90.0F);
 

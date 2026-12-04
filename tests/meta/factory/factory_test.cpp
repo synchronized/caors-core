@@ -39,20 +39,20 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   REQUIRE(signature);
   auto constructed = signature->invoke(type).value();
   REQUIRE(constructed.valid());
-  auto* constructed_value = constructed.ref().try_get_mutable<custom_factory_type>();
+  auto* constructed_value = constructed.try_cast<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
   CHECK(constructed_value->value == 23);
 
   caors::any moved = std::move(constructed);
   REQUIRE(moved.valid());
   CHECK_FALSE(constructed.valid());
-  auto* moved_value = moved.try_get_mutable<custom_factory_type>();
+  auto* moved_value = moved.try_cast<custom_factory_type>();
   REQUIRE(moved_value != nullptr);
   CHECK(moved_value->value == 23);
 
   auto owned = signature->invoke(type).value();
   REQUIRE(owned.valid());
-  auto* owned_value = owned.try_get_mutable<custom_factory_type>();
+  auto* owned_value = owned.try_cast<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
   CHECK(owned_value->value == 23);
 
@@ -85,7 +85,7 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
   REQUIRE(signature);
   auto constructed = signature->invoke(type, {}, &tracking).value();
   REQUIRE(constructed.valid());
-  auto* constructed_value = constructed.ref().try_get_mutable<custom_factory_type>();
+  auto* constructed_value = constructed.try_cast<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
   CHECK(constructed_value->value == 23);
   CHECK(tracking.statistics().allocation_count == 1);
@@ -97,7 +97,7 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
 
   auto owned = signature->invoke(type, {}, &tracking).value();
   REQUIRE(owned.valid());
-  auto* owned_value = owned.try_get_mutable<custom_factory_type>();
+  auto* owned_value = owned.try_cast<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
   CHECK(owned_value->value == 23);
   CHECK(tracking.statistics().allocation_count == 2);
@@ -130,7 +130,7 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
   caors::any value = caors::any::default_construct(type, &tracking);
 
   REQUIRE(value.valid());
-  auto* values = value.try_get_mutable<value_type>();
+  auto* values = value.try_cast<value_type>();
   REQUIRE(values != nullptr);
   CHECK(values->get_allocator().resource() == &tracking);
 

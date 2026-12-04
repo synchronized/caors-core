@@ -122,13 +122,13 @@ TEST_CASE("meta type creation - explicit factory and default construction are in
   REQUIRE(signature);
   auto value = signature->invoke(type).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_factory_create_type>();
+  auto* created = value.try_cast<meta_factory_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 42);
 
   caors::any default_value = caors::any::default_construct(type);
   REQUIRE(default_value.valid());
-  auto* default_created = default_value.try_get_mutable<meta_factory_create_type>();
+  auto* default_created = default_value.try_cast<meta_factory_create_type>();
   REQUIRE(default_created != nullptr);
   CHECK(default_created->value == 1);
 }
@@ -148,7 +148,7 @@ TEST_CASE("meta type creation - value initializes a type without a registered co
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
   auto value = caors::any::default_construct(type);
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_default_create_type>();
+  auto* created = value.try_cast<meta_default_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 11);
 }
@@ -187,7 +187,7 @@ TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_
   REQUIRE(signature);
   auto value = signature->invoke(type, {}, &tracking).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_resource_factory_create_type>();
+  auto* created = value.try_cast<meta_resource_factory_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 43);
   CHECK(tracking.statistics().allocation_count == 1);
@@ -218,7 +218,7 @@ TEST_CASE("meta type creation - uses registered constructor arguments", "[meta][
   REQUIRE(signature);
   auto value = signature->invoke(type, arguments).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_constructor_create_type>();
+  auto* created = value.try_cast<meta_constructor_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 37);
 
@@ -252,7 +252,7 @@ TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][
   REQUIRE(signature);
   auto value = signature->invoke(type, rvalue_arguments).value();
   REQUIRE(value.valid());
-  const auto* created = value.try_get<meta_rvalue_constructor_create_type>();
+  const auto* created = value.try_cast<const meta_rvalue_constructor_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 21);
 }
@@ -275,14 +275,14 @@ TEST_CASE("meta type creation - selects constructor and factory independently",
   REQUIRE(signature);
   auto value = signature->invoke(type).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_factory_constructor_priority_type>();
+  auto* created = value.try_cast<meta_factory_constructor_priority_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 3);
   const auto* factory = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(factory);
   auto factory_value = factory->invoke(type).value();
-  REQUIRE(factory_value.try_get<meta_factory_constructor_priority_type>());
-  CHECK(factory_value.try_get<meta_factory_constructor_priority_type>()->value == 44);
+  REQUIRE(factory_value.try_cast<const meta_factory_constructor_priority_type>());
+  CHECK(factory_value.try_cast<const meta_factory_constructor_priority_type>()->value == 44);
 }
 
 TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta][type_creation]") {
@@ -307,8 +307,8 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
       type.find_construction(caors::meta::construction_source::constructor, borrowed);
   REQUIRE(mutable_signature);
   auto first = mutable_signature->invoke(type, borrowed).value();
-  REQUIRE(first.try_get<picked>());
-  CHECK(first.try_get<picked>()->value == 5);
+  REQUIRE(first.try_cast<const picked>());
+  CHECK(first.try_cast<const picked>()->value == 5);
   CHECK(input == 5);
 
   const int readonly = 4;
@@ -323,8 +323,8 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
       type.find_construction(caors::meta::construction_source::constructor, moved);
   REQUIRE(move_signature);
   auto second = move_signature->invoke(type, moved).value();
-  REQUIRE(second.try_get<picked>());
-  CHECK(second.try_get<picked>()->value == 12);
+  REQUIRE(second.try_cast<const picked>());
+  CHECK(second.try_cast<const picked>()->value == 12);
   CHECK(moved.front().try_get<float>() == &movable);
 }
 

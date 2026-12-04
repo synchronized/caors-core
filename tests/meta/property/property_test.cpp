@@ -300,8 +300,8 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
 
   CHECK(health.writable());
   caors::meta::any health_value = health.get_any(caors::meta::make_any_ref(reflected, instance));
-  REQUIRE(health_value.try_get<int>() != nullptr);
-  CHECK(*health_value.try_get<int>() == 10);
+  REQUIRE(health_value.try_cast<const int>() != nullptr);
+  CHECK(*health_value.try_cast<const int>() == 10);
   CHECK_FALSE(health.get_ref(caors::meta::make_any_ref(reflected, instance)));
 
   CHECK(health.try_set_any(caors::meta::make_any_ref(reflected, instance),

@@ -20,19 +20,19 @@ TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
   caors::any copied = stored.clone();
 
   REQUIRE(stored.try_set(8));
-  REQUIRE(copied.try_get<int>() != nullptr);
-  CHECK(*copied.try_get<int>() == 7);
-  CHECK(*stored.try_get<int>() == 8);
+  REQUIRE(copied.try_cast<const int>() != nullptr);
+  CHECK(*copied.try_cast<const int>() == 7);
+  CHECK(*stored.try_cast<const int>() == 8);
 
   float other = 1.0F;
   CHECK_FALSE(stored.matches_type<float>());
   CHECK_FALSE(stored.try_set(caors::any::from(other)));
-  CHECK(*stored.try_get<int>() == 8);
+  CHECK(*stored.try_cast<const int>() == 8);
 
   caors::any moved = std::move(stored);
   CHECK(moved.valid());
   CHECK_FALSE(stored.valid());
-  CHECK(*moved.try_get<int>() == 8);
+  CHECK(*moved.try_cast<const int>() == 8);
 }
 
 // 原测试文件：value_any_default_construction_can_use_memory_resource_test.cpp
@@ -50,8 +50,8 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
       caors::any::default_construct(caors::meta::resolve<any_resource_value>(), &tracking);
 
   REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<any_resource_value>() != nullptr);
-  CHECK(stored.try_get<any_resource_value>()->value == 17);
+  REQUIRE(stored.try_cast<const any_resource_value>() != nullptr);
+  CHECK(stored.try_cast<const any_resource_value>()->value == 17);
   CHECK(tracking.statistics().allocation_count == 0);
   stored.reset();
   CHECK(tracking.statistics().bytes_in_use == 0);
@@ -70,8 +70,8 @@ TEST_CASE("meta any - default constructs small trivial values inline", "[meta]")
   caors::any stored = caors::any::default_construct(caors::meta::resolve<tracked_small_trivial>());
 
   REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(stored.try_get<tracked_small_trivial>()->value == 0);
+  REQUIRE(stored.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(stored.try_cast<const tracked_small_trivial>()->value == 0);
   CHECK(tracked_small_trivial::allocation_count == 0);
 
   stored.reset();
@@ -104,11 +104,11 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
   caors::any copied = value.get_any(caors::meta::make_any_ref(value.get_owner_type(), holder));
   CHECK(copied.valid());
   CHECK(copied.matches_type<int>());
-  REQUIRE(copied.try_get<int>() != nullptr);
-  CHECK(*copied.try_get<int>() == 1);
+  REQUIRE(copied.try_cast<const int>() != nullptr);
+  CHECK(*copied.try_cast<const int>() == 1);
 
   CHECK(copied.try_set(10));
-  CHECK(*copied.try_get<int>() == 10);
+  CHECK(*copied.try_cast<const int>() == 10);
   CHECK(holder.value == 1);
 
   CHECK(value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder), copied));
@@ -122,10 +122,10 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
   caors::any readonly_value =
       readonly.get_any(caors::meta::make_any_ref(value.get_owner_type(), holder));
   CHECK(readonly_value.valid());
-  REQUIRE(readonly_value.try_get<int>() != nullptr);
-  CHECK(*readonly_value.try_get<int>() == 7);
+  REQUIRE(readonly_value.try_cast<const int>() != nullptr);
+  CHECK(*readonly_value.try_cast<const int>() == 7);
   CHECK(readonly_value.try_set(8));
-  CHECK(*readonly_value.try_get<int>() == 8);
+  CHECK(*readonly_value.try_cast<const int>() == 8);
   CHECK_FALSE(readonly.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder),
                                    readonly_value));
   CHECK(holder.readonly == 7);
@@ -143,16 +143,16 @@ TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
   source.value = 64;
   auto stored = caors::any::from(source, &tracking);
   REQUIRE(stored);
-  REQUIRE(stored.try_get<tracked_large_trivial>());
-  CHECK(stored.try_get<tracked_large_trivial>()->value == 64);
+  REQUIRE(stored.try_cast<const tracked_large_trivial>());
+  CHECK(stored.try_cast<const tracked_large_trivial>()->value == 64);
   CHECK(tracking.statistics().allocation_count == 1);
   const auto* address = stored.data();
   auto moved = std::move(stored);
   CHECK(moved.data() == address);
   {
     auto copied = moved.clone(&tracking);
-    REQUIRE(copied.try_get<tracked_large_trivial>());
-    CHECK(copied.try_get<tracked_large_trivial>()->value == 64);
+    REQUIRE(copied.try_cast<const tracked_large_trivial>());
+    CHECK(copied.try_cast<const tracked_large_trivial>()->value == 64);
     CHECK(copied.data() != moved.data());
     CHECK(tracking.statistics().allocation_count == 2);
   }
@@ -378,18 +378,18 @@ TEST_CASE("meta any - stores copied values", "[meta]") {
   CHECK(stored.alignment() == alignof(int));
 
   source = 8;
-  const int* read = stored.try_get<int>();
+  const int* read = stored.try_cast<const int>();
   REQUIRE(read != nullptr);
   CHECK(*read == 7);
 
-  int* write = stored.try_get_mutable<int>();
+  int* write = stored.try_cast<int>();
   REQUIRE(write != nullptr);
   *write = 9;
   CHECK(source == 8);
-  CHECK(*stored.try_get<int>() == 9);
+  CHECK(*stored.try_cast<const int>() == 9);
 
   CHECK(stored.try_set(10));
-  CHECK(*stored.try_get<int>() == 10);
+  CHECK(*stored.try_cast<const int>() == 10);
 }
 
 // 原测试文件：value_any_stores_small_trivial_values_inline_test.cpp
@@ -406,23 +406,23 @@ TEST_CASE("meta any - stores small trivial values inline", "[meta]") {
   caors::any stored = caors::any::from(source);
 
   REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(stored.try_get<tracked_small_trivial>()->value == 42);
+  REQUIRE(stored.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(stored.try_cast<const tracked_small_trivial>()->value == 42);
   CHECK(tracked_small_trivial::allocation_count == 0);
 
   caors::any copied = stored.clone();
-  REQUIRE(copied.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(copied.try_get<tracked_small_trivial>()->value == 42);
+  REQUIRE(copied.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(copied.try_cast<const tracked_small_trivial>()->value == 42);
   CHECK(tracked_small_trivial::allocation_count == 0);
 
   REQUIRE(stored.try_set(tracked_small_trivial{77}));
-  CHECK(stored.try_get<tracked_small_trivial>()->value == 77);
-  CHECK(copied.try_get<tracked_small_trivial>()->value == 42);
+  CHECK(stored.try_cast<const tracked_small_trivial>()->value == 77);
+  CHECK(copied.try_cast<const tracked_small_trivial>()->value == 42);
 
   caors::any moved = std::move(stored);
   CHECK_FALSE(stored.valid());
-  REQUIRE(moved.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(moved.try_get<tracked_small_trivial>()->value == 77);
+  REQUIRE(moved.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(moved.try_cast<const tracked_small_trivial>()->value == 77);
 
   moved.reset();
   copied.reset();
@@ -473,9 +473,9 @@ TEST_CASE("Any 内联搬迁非平凡小值并结束源对象寿命", "[meta]") {
   const void* previous = original.data();
   auto moved = std::move(original);
   CHECK_FALSE(original);
-  REQUIRE(moved.try_get<movable_small_value>());
+  REQUIRE(moved.try_cast<const movable_small_value>());
   CHECK(moved.data() != previous);
-  CHECK(moved.try_get<movable_small_value>()->destroyed == &destroyed);
+  CHECK(moved.try_cast<const movable_small_value>()->destroyed == &destroyed);
   CHECK(tracking.statistics().allocation_count == 0);
   moved.reset();
   CHECK(destroyed == 1);

@@ -13,7 +13,7 @@ TEST_CASE("headers - meta value umbrella exposes complete value module", "[heade
   caors::meta::any value = caors::meta::any::from(7);
   REQUIRE(value.valid());
 
-  caors::meta::any_ref ref = value.ref();
+  caors::meta::any_ref ref = value.borrow();
   REQUIRE(ref.valid());
   CHECK(ref.matches_type(value));
 }

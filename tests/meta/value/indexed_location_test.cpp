@@ -33,7 +33,7 @@ TEST_CASE("只读位置可拥有仅提供读取操作的自定义模型", "[meta
   CHECK_FALSE(view.try_borrow_const().writable());
   auto result = view.read();
   REQUIRE(result);
-  CHECK(*result->try_get<int>() == 17);
+  CHECK(*result->try_cast<const int>() == 17);
 }
 
 TEST_CASE("序列位置跨扩容和元素重排按下标重新定位", "[meta]") {
@@ -44,7 +44,7 @@ TEST_CASE("序列位置跨扩容和元素重排按下标重新定位", "[meta]")
   REQUIRE(slot.valid());
   REQUIRE(slot.get_type().same_context_type(registry.resolve<int>()));
   auto candidate = meta::any::default_construct(registry.resolve<int>());
-  *candidate.try_get_mutable<int>() = 42;
+  *candidate.try_cast<int>() = 42;
   items.reserve(items.capacity() + 20);
   items.insert(items.begin(), 55);
   REQUIRE(slot.set(std::move(candidate)));
@@ -74,11 +74,12 @@ TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地
   CHECK_FALSE(slot.try_borrow_const());
   auto before = slot.read();
   REQUIRE(before);
-  CHECK_FALSE(*before->try_get<bool>());
+  CHECK_FALSE(*before->try_cast<const bool>());
   bits.reserve(bits.capacity() + 128);
   bits.insert(bits.begin(), false);
-  CHECK(*slot.read().value().try_get<bool>());
-  CHECK_FALSE(*before->try_get<bool>());
+  auto changed = slot.read().value();
+  CHECK(*changed.try_cast<const bool>());
+  CHECK_FALSE(*before->try_cast<const bool>());
   value_path path{index_step{1}};
   REQUIRE(modify_path(registry, host, path, [](any_ref value) -> result<void> {
     *value.try_get_mutable<bool>() = false;
@@ -90,7 +91,8 @@ TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地
   auto ro = view.as_const().at(1);
   CHECK_FALSE(ro.writable());
   CHECK_FALSE(ro.try_borrow_const());
-  REQUIRE(*read_path(registry, host, path).value().try_get<bool>());
+  auto from_path = read_path(registry, host, path).value();
+  REQUIRE(*from_path.try_cast<const bool>());
   auto source = any::copy_from_raw(registry.resolve<bool>(), &bit);
   bits.clear();
   CHECK_FALSE(slot.available());
@@ -118,7 +120,8 @@ TEST_CASE("本代只读代理绑定保留读取能力并拒绝写回", "[meta][c
   auto slot = meta::value_ref::sequence_element(host, 0);
   REQUIRE(slot.readable());
   CHECK_FALSE(slot.writable());
-  CHECK_FALSE(*slot.read().value().try_get<bool>());
+  auto cleared = slot.read().value();
+  CHECK_FALSE(*cleared.try_cast<const bool>());
   bool bit = true;
   auto candidate = meta::any::copy_from_raw(registry.resolve<bool>(), &bit);
   CHECK_FALSE(slot.set(std::move(candidate)));
@@ -139,7 +142,7 @@ TEST_CASE("可写 span 对象的只读元素保持可读并拒绝写入", "[meta
   CHECK_FALSE(slot.borrowable());
   auto copy = slot.read();
   REQUIRE(copy);
-  CHECK(*copy->try_get<int>() == 9);
+  CHECK(*copy->try_cast<const int>() == 9);
 }
 } // namespace
 

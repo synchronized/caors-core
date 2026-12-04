@@ -111,9 +111,9 @@ result<location<A>> descend(const registry_ref& registry, any_ref root,
         return unexpected{value.error()};
       auto& frame = keep_alive->nodes.emplace_front(std::move(current), std::move(*value));
       if constexpr (A == cap::access::read_write)
-        host = frame.candidate.ref();
+        host = frame.candidate.borrow();
       else
-        host = std::as_const(frame.candidate).ref();
+        host = detail::any_ref_access::read_only(frame.candidate.borrow_const());
     }
     if (!host)
       return unexpected{error{registration_errc::invalid_field}};

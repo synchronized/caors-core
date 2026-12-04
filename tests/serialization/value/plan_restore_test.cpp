@@ -158,16 +158,16 @@ TEST_CASE("原生构造保留初值，部分 setter 恢复保留未提供的成�
                                       {"position", data(point_id, {{"x", core::value{5}}})}});
   auto native = root.construct(input);
   REQUIRE(native);
-  auto* player = native->try_get_mutable<saved_player>();
+  auto* player = native->try_cast<saved_player>();
   REQUIRE(player);
   CHECK(player->level == 7);
   CHECK(player->point.y == 22);
   CHECK(player->writes == 1);
   player->point.y = 99;
-  REQUIRE(root.restore_into(native->ref(), input));
+  REQUIRE(root.restore_into(native->borrow(), input));
   CHECK(player->point.y == 99);
   CHECK(player->writes == 2);
-  CHECK_FALSE(root.capture(native->ref()));
+  CHECK_FALSE(root.capture(native->borrow()));
 }
 
 TEST_CASE("先预检完整输入，原生 setter 拒绝时析构新构造的候选", "[serialization]") {
@@ -287,8 +287,8 @@ TEST_CASE("透明可空字段按一个值计费，区分 Null 和内部值", "[s
   CHECK_FALSE(target);
   auto built = root.construct(core::value{7}, one);
   REQUIRE(built);
-  REQUIRE(built->try_get<native>());
-  CHECK(built->try_get<native>()->value() == 7);
+  REQUIRE(built->try_cast<const native>());
+  CHECK(built->try_cast<const native>()->value() == 7);
   plan_set_builder nested{registry};
   REQUIRE_FALSE(
       nested.add_root(registry.resolve<std::optional<native>>(), plan_operation::capture));
@@ -323,7 +323,7 @@ TEST_CASE("分支计划按域和稳定 ID 恢复重复类型，拒绝未知标�
   CHECK(root.capture(host).value() == encoded(domain, 0, 42));
   auto built = root.construct(encoded(domain, 91, 53));
   REQUIRE(built);
-  CHECK(std::get<0>(*built->try_get<native>()) == 53);
+  CHECK(std::get<0>(*built->try_cast<const native>()) == 53);
   meta::registry_builder bad;
   REQUIRE_FALSE(bad.type<native>(type_id).metadata(variant_schema{domain, {5, 5}}).commit());
   auto duplicate = bad.build().value();
@@ -400,7 +400,7 @@ TEST_CASE("表达链逐步构造非默认原生对象且失败不写入", "[seri
   CHECK(root.capture(host).value() == core::value{37});
   auto candidate = root.construct(core::value{51});
   REQUIRE(candidate);
-  CHECK(candidate->try_get<length>()->value == 51);
+  CHECK(candidate->try_cast<const length>()->value == 51);
   CHECK_FALSE(root.restore_into(host, core::value{-1}));
   CHECK(value.value == 37);
   REQUIRE(root.restore_into(host, core::value{41}));

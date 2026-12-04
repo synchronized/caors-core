@@ -37,16 +37,20 @@ bool any::valid() const noexcept { return storage_.data() != nullptr; }
 
 meta::type any::get_type() const noexcept { return valid() ? type_ : meta::type{}; }
 
-const void* any::data() const noexcept {
+const void* any::data() const& noexcept {
   return valid() && factory_object_ ? factory_object_ : storage_.data();
 }
 
-void* any::mutable_data() noexcept {
+void* any::mutable_data() & noexcept {
   return valid() && factory_object_ ? factory_object_ : storage_.data();
 }
 
-any_ref any::ref() & { return detail::any_ref_access::from_erased(get_type(), data(), true); }
-any_ref any::ref() const& { return detail::any_ref_access::from_erased(get_type(), data(), false); }
+any_ref any::borrow() & { return detail::any_ref_access::from_erased(get_type(), data(), true); }
+const_any_ref any::borrow() const& {
+  return detail::any_ref_access::from_erased(get_type(), data(), false);
+}
+
+const_any_ref any::borrow_const() const& { return borrow(); }
 
 std::size_t any::size() const noexcept { return get_type().size(); }
 std::size_t any::alignment() const noexcept { return get_type().alignment(); }

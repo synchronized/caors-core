@@ -105,7 +105,7 @@ public:
   template <typename T>
   [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
     if (has_value()) {
-      return value_.template try_get<T>();
+      return value_.try_cast<std::remove_cvref_t<T>>();
     }
 
     return has_reference() ? ref_.template try_get<T>() : nullptr;
@@ -114,7 +114,7 @@ public:
   template <typename T>
   [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() noexcept {
     if (has_value()) {
-      return value_.template try_get_mutable<T>();
+      return value_.try_cast<std::remove_cvref_t<T>>();
     }
 
     return has_reference() ? ref_.template try_get_mutable<T>() : nullptr;

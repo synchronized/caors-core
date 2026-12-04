@@ -85,8 +85,8 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
 
   meta_api_actor actor{};
   const caors::meta::any health = property.get_any(caors::meta::make_any_ref(type, actor));
-  REQUIRE(health.try_get<int>() != nullptr);
-  CHECK(*health.try_get<int>() == 7);
+  REQUIRE(health.try_cast<const int>() != nullptr);
+  CHECK(*health.try_cast<const int>() == 7);
   CHECK(property.try_set_any(caors::meta::make_any_ref(type, actor), caors::meta::any::from(11)));
   CHECK(actor.health == 11);
 
@@ -126,8 +126,8 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
   for (int index = 0; index < 3; ++index) {
     REQUIRE(health.try_set_any(instance, caors::meta::any::from(index)));
     const caors::meta::any current = health.get_any(instance);
-    REQUIRE(current.try_get<int>() != nullptr);
-    CHECK(*current.try_get<int>() == index);
+    REQUIRE(current.try_cast<const int>() != nullptr);
+    CHECK(*current.try_cast<const int>() == index);
 
     const auto input_1 = 1;
     std::array<caors::argument, 1> arguments{caors::arg(input_1)};
@@ -171,8 +171,8 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
   CHECK(instance.get_type().methods().at(1).valid());
 
   const caors::meta::any health = instance.get_type().find_property("health").get_any(instance);
-  REQUIRE(health.try_get<int>() != nullptr);
-  CHECK(*health.try_get<int>() == 7);
+  REQUIRE(health.try_cast<const int>() != nullptr);
+  CHECK(*health.try_cast<const int>() == 7);
 
   CHECK(instance.get_type().find_property("health").try_set_any(instance, caors::any::from(11)));
   CHECK(owner.health == 11);
@@ -232,8 +232,8 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   CHECK_FALSE(instance.writable());
 
   const caors::meta::any health = instance.get_type().find_property("health").get_any(instance);
-  REQUIRE(health.try_get<int>() != nullptr);
-  CHECK(*health.try_get<int>() == 7);
+  REQUIRE(health.try_cast<const int>() != nullptr);
+  CHECK(*health.try_cast<const int>() == 7);
 
   const auto health_ref = instance.get_type().find_property("health").get_ref(instance);
   REQUIRE(health_ref.valid());

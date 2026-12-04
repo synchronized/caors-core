@@ -563,7 +563,7 @@ result<void, plan_error> visit_fields(const detail::plan_node& node, const meta:
       if (!read)
         return at_field(plan_error{errc::invalid_field}, field.name);
       owned = std::move(*read);
-      child = std::as_const(owned).ref();
+      child = meta::detail::any_ref_access::read_only(owned.borrow_const());
     }
     auto status = visit(field, child);
     if (!status)
@@ -749,7 +749,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
     auto converted = node.representation.to_representation(source, budget.scratch_resource);
     if (!converted)
       return failure(converted.error());
-    return write_native(out, plans, node.element_node, converted->ref(), depth, budget);
+    return write_native(out, plans, node.element_node, converted->borrow(), depth, budget);
   }
   if (node.optional) {
     if (!node.optional->has_value(source.data())) {

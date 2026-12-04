@@ -80,11 +80,10 @@ public:
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
   [[nodiscard]] meta::type get_type() const noexcept;
-  [[nodiscard]] const void* data() const noexcept;
-  [[nodiscard]] void* mutable_data() noexcept;
-  [[nodiscard]] any_ref ref() &;
-  [[nodiscard]] any_ref ref() const&;
-  any_ref ref() const&& = delete;
+  /** @brief 借用原生地址。拥有者须为左值，且在使用地址期间保持有效。 */
+  [[nodiscard]] const void* data() const& noexcept;
+  const void* data() const&& = delete;
+  [[nodiscard]] void* mutable_data() & noexcept;
   /** @brief 借用拥有的对象，宿主的 const 性决定返回权限。 */
   [[nodiscard]] any_ref borrow() &;
   [[nodiscard]] const_any_ref borrow() const&;
@@ -110,38 +109,16 @@ public:
   /** @brief 判断两个运行期值是否具有相同 C++ 类型。 */
   [[nodiscard]] bool matches_type(const any& other) const noexcept;
 
-  /** @brief 按指定类型获取只读指针。 */
-  template <typename T>
-  [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    if (!matches_type<type>()) {
-      return nullptr;
-    }
-
-    return static_cast<const type*>(data());
-  }
-
-  /** @brief 按指定类型获取可写指针。 */
-  template <typename T>
-  [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() noexcept {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    if (!matches_type<type>()) {
-      return nullptr;
-    }
-
-    return static_cast<type*>(mutable_data());
-  }
-
   /** @brief 精确访问所拥有的对象。返回指针随拥有值移动、替换或销毁而失效。 */
   template <typename T>
     requires(std::is_object_v<T> && !std::is_volatile_v<T>)
   [[nodiscard]] T* try_cast() & noexcept {
-    return try_get_mutable<T>();
+    return matches_type<T>() ? static_cast<T*>(mutable_data()) : nullptr;
   }
   template <typename T>
     requires(std::is_object_v<T> && !std::is_volatile_v<T>)
   [[nodiscard]] const T* try_cast() const& noexcept {
-    return try_get<T>();
+    return matches_type<T>() ? static_cast<const T*>(data()) : nullptr;
   }
   template <typename T> const T* try_cast() const&& = delete;
 

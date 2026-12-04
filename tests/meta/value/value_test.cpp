@@ -58,26 +58,26 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   REQUIRE(hp);
 
   caors::meta::any hp_value = hp.get_any(instance);
-  REQUIRE(hp_value.try_get<int>() != nullptr);
-  CHECK(*hp_value.try_get<int>() == 10);
+  REQUIRE(hp_value.try_cast<const int>() != nullptr);
+  CHECK(*hp_value.try_cast<const int>() == 10);
 
   const caors::meta::property speed = reflected.find_property("speed");
   REQUIRE(speed);
   caors::meta::any speed_value = speed.get_any(instance);
-  REQUIRE(speed_value.try_get<double>() != nullptr);
-  CHECK(*speed_value.try_get<double>() == 2.5);
+  REQUIRE(speed_value.try_cast<const double>() != nullptr);
+  CHECK(*speed_value.try_cast<const double>() == 2.5);
 
   const caors::meta::property label = reflected.find_property("label");
   REQUIRE(label);
   caors::meta::any label_value = label.get_any(instance);
-  REQUIRE(label_value.try_get<caors::string>());
-  CHECK(*label_value.try_get<caors::string>() == "actor");
+  REQUIRE(label_value.try_cast<const caors::string>());
+  CHECK(*label_value.try_cast<const caors::string>() == "actor");
 
   const caors::meta::property tag = reflected.find_property("tag");
   REQUIRE(tag);
   caors::meta::any tag_value = tag.get_any(instance);
-  REQUIRE(tag_value.try_get<caors::string_name>());
-  CHECK(tag_value.try_get<caors::string_name>()->view() == "caors.test.meta.value.tag");
+  REQUIRE(tag_value.try_cast<const caors::string_name>());
+  CHECK(tag_value.try_cast<const caors::string_name>()->view() == "caors.test.meta.value.tag");
 
   CHECK(hp.try_set_any(instance, caors::meta::any::from(12)));
   CHECK(actor.hp == 12);
