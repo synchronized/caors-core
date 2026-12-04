@@ -37,8 +37,8 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
 
   const caors::meta::module_view module = registry.find_module("caors.test.meta.module.global");
   REQUIRE(module);
-  CHECK(module.property_count() == 2);
-  CHECK(module.method_count() == 1);
+  CHECK(module.properties().size() == 2);
+  CHECK(module.methods().size() == 1);
 
   const caors::meta::property counter = module.find_property("counter");
   REQUIRE(counter);
@@ -125,7 +125,7 @@ TEST_CASE("meta - module registers lambda and function object callables", "[meta
 
   const caors::meta::module_view module = registry.find_module("caors.test.meta.module.callable");
   REQUIRE(module);
-  CHECK(module.method_count() == 4);
+  CHECK(module.methods().size() == 4);
 
   const auto input_1 = 7;
   std::array<caors::argument, 1> arguments{
@@ -172,11 +172,11 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   REQUIRE(mb);
   CHECK_FALSE(ma.find_property("late"));
   CHECK_FALSE(mb.find_method("add"));
-  CHECK(ma.property_at(0).get_ref().data() == &first);
-  CHECK(mb.property_at(0).get_ref().data() == &second);
+  CHECK(ma.properties().at(0).get_ref().data() == &first);
+  CHECK(mb.properties().at(0).get_ref().data() == &second);
   CHECK(ra.owns(ma.find_property("version").get_type()));
   CHECK(rb.owns(mb.find_property("version").get_any().get_type()));
-  const auto add = ma.method_at(0);
+  const auto add = ma.methods().at(0);
   const auto method = add.single();
   CHECK(ra.owns(method.get_return_type()));
   REQUIRE(method.get_parameter_type(0));

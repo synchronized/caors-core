@@ -30,7 +30,7 @@ TEST_CASE("另一翻译单元登记的属性可冻结为序列化计划", "[meta
   REQUIRE_FALSE(register_schema_actor(types));
   auto registry = types.build().value();
   auto type = registry.resolve<cross_module_schema_actor>();
-  REQUIRE(type.property_count() == 2);
+  REQUIRE(type.properties().size() == 2);
   ser::plan_set_builder plans{registry};
   REQUIRE_FALSE(plans.add_root<cross_module_schema_actor>(ser::plan_operation::capture));
   auto frozen = plans.build().value();

@@ -516,20 +516,20 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 
 - `valid()`：判断视图是否仍有效。
 - `info()` / `id()` / `name()` / `guid()`：查询类型身份。
-- `property_count()` / `property_at()`：按索引遍历属性；索引越界时返回无效 `meta::property`。
+- `properties()` 返回 `property_range`，按声明顺序遍历本地属性。
 - `find_property(name, search)`：按属性名查询属性视图；未命中时返回无效 `meta::property`。
   `search` 默认是 `meta::member_search::local_only`，只查当前类型；传入
-  `meta::member_search::include_bases` 时会沿父类链查询，子类同名属性优先。
+  `meta::member_search::include_bases` 时也查询继承属性。冻结注册表要求有效属性名唯一。
   这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name`、legacy name 或字段 id
   不会作为 `find_property()` 别名。
-- `method_count()` / `method_at()`：按索引遍历同名方法集合；索引越界时返回无效 `meta::method_set`。
+- `methods()` 返回 `method_range`，每个元素为一个 `method_set`。同名重载在范围中占一个位置。
 - `find_method(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::method_set`。
-  `search` 默认只查当前类型；传入 `include_bases` 时会沿父类链查询，子类同名方法集合优先。
+  `search` 默认只查当前类型；传入 `include_bases` 时查询最近的同名声明。冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
 
-父类查询只影响按名称查询，不改变 `property_count()` / `property_at()` 和
-`method_count()` / `method_at()` 的本地遍历语义。这样工具和序列化层可以明确区分“本类型声明的成员”和
-“继承链可访问的成员”。当前 `include_bases` 查询遇到子类和父类同名方法时返回子类方法集合，不会自动把父类
-overload 合并进同一个 `method_set`。
+使用属性范围时包含 `caors/meta/property.h`，使用方法范围时包含 `caors/meta/method.h`。
+类型和模块都支持范围循环、`size()`、`empty()` 和有效位置的 `operator[]`。`at(i)` 越界返回无效句柄。
+范围借用注册代中的记录，未冻结时重新分配成员存储会使已有范围失效。迭代器借用范围对象。
+类型的范围只包含本地声明，按名查询继承方法时，最近的声明隐藏整组基类方法。
 
 `meta::property` 当前提供：
 

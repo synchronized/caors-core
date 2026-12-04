@@ -432,8 +432,7 @@ private:
 
     base::set<std::string_view> names;
     for (auto declaring = type; declaring; declaring = declaring.parent()) {
-      for (std::size_t i = 0; i < declaring.property_count(); ++i) {
-        const auto property = declaring.property_at(i);
+      for (const auto property : declaring.properties()) {
         const auto source = property.name().view();
         const field* option = property.metadata().find<field>();
         const auto selection = option ? option->policy : field_policy::inherit;

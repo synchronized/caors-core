@@ -14,7 +14,7 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   const caors::meta::type vec3_type = caors::meta::find<caors::math::vec3>();
   REQUIRE(vec3_type);
   CHECK(vec3_type.name() == "caors.math.vec3");
-  CHECK(vec3_type.property_count() == 3);
+  CHECK(vec3_type.properties().size() == 3);
 
   const caors::meta::property x = vec3_type.find_property("x");
   const caors::meta::property y = vec3_type.find_property("y");
@@ -51,12 +51,12 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   const caors::meta::type mat4_type = caors::meta::find<caors::math::mat4>();
   REQUIRE(mat4_type);
   CHECK(mat4_type.name() == "caors.math.mat4");
-  CHECK(mat4_type.property_count() == 0);
+  CHECK(mat4_type.properties().size() == 0);
 
   const caors::meta::type ray_type = caors::meta::find<caors::math::ray>();
   REQUIRE(ray_type);
   CHECK(ray_type.name() == "caors.math.ray");
-  CHECK(ray_type.property_count() == 2);
+  CHECK(ray_type.properties().size() == 2);
   CHECK(ray_type.find_property("origin").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
   CHECK(ray_type.find_property("direction").get_type().id() ==
@@ -77,7 +77,7 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   const caors::meta::type frustum_type = caors::meta::find<caors::math::frustum>();
   REQUIRE(frustum_type);
   CHECK(frustum_type.name() == "caors.math.frustum");
-  CHECK(frustum_type.property_count() == 6);
+  CHECK(frustum_type.properties().size() == 6);
   CHECK(frustum_type.find_property("near").get_type().id() ==
         caors::type_id_of<caors::math::plane>());
 }
@@ -94,35 +94,35 @@ TEST_CASE("math - meta registration helper supports scalar template aliases", "[
   const caors::meta::type dvec2_type = caors::meta::find<caors::math::dvec2>();
   REQUIRE(dvec2_type);
   CHECK(dvec2_type.name() == "caors.math.dvec2");
-  CHECK(dvec2_type.property_count() == 2);
+  CHECK(dvec2_type.properties().size() == 2);
 
   const caors::meta::type ivec3_type = caors::meta::find<caors::math::ivec3>();
   REQUIRE(ivec3_type);
   CHECK(ivec3_type.name() == "caors.math.ivec3");
-  CHECK(ivec3_type.property_count() == 3);
+  CHECK(ivec3_type.properties().size() == 3);
 
   const caors::meta::type irect_type = caors::meta::find<caors::math::irect>();
   REQUIRE(irect_type);
   CHECK(irect_type.name() == "caors.math.irect");
-  CHECK(irect_type.property_count() == 2);
+  CHECK(irect_type.properties().size() == 2);
 
   const caors::meta::type dray_type = caors::meta::find<caors::math::dray>();
   REQUIRE(dray_type);
   CHECK(dray_type.name() == "caors.math.dray");
-  CHECK(dray_type.property_count() == 2);
+  CHECK(dray_type.properties().size() == 2);
 
   const caors::meta::type dsphere_type = caors::meta::find<caors::math::dsphere>();
   REQUIRE(dsphere_type);
   CHECK(dsphere_type.name() == "caors.math.dsphere");
-  CHECK(dsphere_type.property_count() == 2);
+  CHECK(dsphere_type.properties().size() == 2);
 
   const caors::meta::type dplane_type = caors::meta::find<caors::math::dplane>();
   REQUIRE(dplane_type);
   CHECK(dplane_type.name() == "caors.math.dplane");
-  CHECK(dplane_type.property_count() == 2);
+  CHECK(dplane_type.properties().size() == 2);
 
   const caors::meta::type dfrustum_type = caors::meta::find<caors::math::dfrustum>();
   REQUIRE(dfrustum_type);
   CHECK(dfrustum_type.name() == "caors.math.dfrustum");
-  CHECK(dfrustum_type.property_count() == 6);
+  CHECK(dfrustum_type.properties().size() == 6);
 }

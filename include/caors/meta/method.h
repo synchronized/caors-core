@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/meta/member_range.h"
+
 #include "caors/base/export.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/metadata_set.h"
@@ -21,6 +23,7 @@ namespace detail {
 class method_record;
 class method_set_record;
 class method_access;
+struct member_path;
 } // namespace detail
 
 class method_set;
@@ -211,10 +214,12 @@ public:
 private:
   friend class detail::method_access;
 
-  method(const detail::method_record* reflected_method, meta::type owner) noexcept;
+  method(const detail::method_record* reflected_method, meta::type owner,
+         const detail::member_path* path) noexcept;
   [[nodiscard]] const detail::method_record* info() const noexcept;
 
   meta::type owner_{};
+  const detail::member_path* path_ = nullptr;
   const detail::method_record* method_ = nullptr;
 };
 
@@ -299,10 +304,12 @@ public:
 private:
   friend class detail::method_access;
 
-  method_set(const detail::method_set_record* reflected_method_set, meta::type owner) noexcept;
+  method_set(const detail::method_set_record* reflected_method_set, meta::type owner,
+             const detail::member_path* path) noexcept;
   [[nodiscard]] const detail::method_set_record* info() const noexcept;
 
   meta::type owner_{};
+  const detail::member_path* path_ = nullptr;
   const detail::method_set_record* method_set_ = nullptr;
 };
 

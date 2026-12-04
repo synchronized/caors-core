@@ -115,8 +115,8 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
 
   const caors::meta::type type = caors::meta::find<reflected_meta_actor>();
   REQUIRE(type);
-  CHECK(type.property_count() == 1);
-  CHECK(type.method_count() == 1);
+  CHECK(type.properties().size() == 1);
+  CHECK(type.methods().size() == 1);
   CHECK_FALSE(caors::meta::type{}.metadata().find<category>());
   REQUIRE(type.metadata().find<category>());
   CHECK(type.metadata().find<category>()->text == "gameplay");

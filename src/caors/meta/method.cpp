@@ -31,11 +31,24 @@ bool arguments_in_context(const meta::type& owner, std::span<const Arg> args) no
 }
 
 template <typename Record, typename Arg>
-invoke_result invoke_member(const Record* record, const meta::type& owner, any_ref host,
+invoke_result invoke_member(const Record* record, const meta::type& owner,
+                            const detail::member_path* path, any_ref host,
                             std::span<const Arg> args, argument_match_options options) {
   if (!record)
     return invoke_result::failed(invoke_failure_reason::invalid_method);
-  const auto* address = detail::member_address(owner, host);
+  const void* address;
+  if (path && host && host.get_type().id() == path->host &&
+      detail::type_access::registry_of(host.get_type()) ==
+          detail::type_access::registry_of(owner)) {
+    if (!path->castable)
+      return invoke_result::failed(invoke_failure_reason::invalid_object);
+    address = host.data();
+    const auto* state = detail::registry_access::state(*detail::type_access::registry_of(owner));
+    for (const auto& cast : state->cast_path(*path))
+      address = cast.const_upcast(address);
+  } else {
+    address = detail::member_address(owner, host);
+  }
   if (!address)
     return invoke_result::failed(invoke_failure_reason::invalid_object);
   if (!arguments_in_context(owner, args))
@@ -68,8 +81,9 @@ invoke_result invoke_result::reference(any_ref ref) noexcept {
   return result;
 }
 
-method::method(const detail::method_record* method, meta::type owner) noexcept
-    : owner_(std::move(owner)), method_(method) {}
+method::method(const detail::method_record* method, meta::type owner,
+               const detail::member_path* path) noexcept
+    : owner_(std::move(owner)), path_(path), method_(method) {}
 
 bool method::valid() const noexcept { return method_ != nullptr && method_->valid(); }
 
@@ -138,12 +152,12 @@ std::size_t method::default_argument_count() const noexcept {
 
 invoke_result method::invoke(any_ref object, std::span<const argument> arguments,
                              argument_match_options options) const {
-  return invoke_member(info(), owner_, object, arguments, options);
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
 invoke_result method::invoke(any_ref object, std::span<const named_argument> arguments,
                              argument_match_options options) const {
-  return invoke_member(info(), owner_, object, arguments, options);
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
 invoke_result method::invoke(std::span<const argument> arguments,
@@ -180,8 +194,9 @@ const detail::method_record* method::info() const noexcept {
   return method_;
 }
 
-method_set::method_set(const detail::method_set_record* method_set, meta::type owner) noexcept
-    : owner_(std::move(owner)), method_set_(method_set) {}
+method_set::method_set(const detail::method_set_record* method_set, meta::type owner,
+                       const detail::member_path* path) noexcept
+    : owner_(std::move(owner)), path_(path), method_set_(method_set) {}
 
 bool method_set::valid() const noexcept { return method_set_ != nullptr && method_set_->valid(); }
 
@@ -197,13 +212,14 @@ std::size_t method_set::overload_count() const noexcept {
 
 method method_set::overload_at(std::size_t index) const {
   const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? detail::method_access::make(method_set->overload_at(index), owner_)
-                               : method{};
+  return method_set != nullptr
+             ? detail::method_access::make(method_set->overload_at(index), owner_, path_)
+             : method{};
 }
 
 method method_set::single() const {
   const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? detail::method_access::make(method_set->single(), owner_)
+  return method_set != nullptr ? detail::method_access::make(method_set->single(), owner_, path_)
                                : method{};
 }
 
@@ -220,9 +236,10 @@ method_match_result method_set::match(std::span<const argument> arguments,
     return method_match_result::ambiguous();
   }
 
-  return result.matched() ? method_match_result::matched(
-                                detail::method_access::make(result.method, owner_), result.kind)
-                          : method_match_result::none();
+  return result.matched()
+             ? method_match_result::matched(
+                   detail::method_access::make(result.method, owner_, path_), result.kind)
+             : method_match_result::none();
 }
 
 method_match_result method_set::match(std::span<const named_argument> arguments,
@@ -238,9 +255,10 @@ method_match_result method_set::match(std::span<const named_argument> arguments,
     return method_match_result::ambiguous();
   }
 
-  return result.matched() ? method_match_result::matched(
-                                detail::method_access::make(result.method, owner_), result.kind)
-                          : method_match_result::none();
+  return result.matched()
+             ? method_match_result::matched(
+                   detail::method_access::make(result.method, owner_, path_), result.kind)
+             : method_match_result::none();
 }
 
 method method_set::resolve(std::span<const argument> arguments,
@@ -255,12 +273,12 @@ method method_set::resolve(std::span<const named_argument> arguments,
 
 invoke_result method_set::invoke(any_ref object, std::span<const argument> arguments,
                                  argument_match_options options) const {
-  return invoke_member(info(), owner_, object, arguments, options);
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
 invoke_result method_set::invoke(any_ref object, std::span<const named_argument> arguments,
                                  argument_match_options options) const {
-  return invoke_member(info(), owner_, object, arguments, options);
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
 invoke_result method_set::invoke(std::span<const argument> arguments,

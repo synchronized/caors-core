@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/meta/member_range.h"
+
 #include "caors/base/export.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/metadata_set.h"

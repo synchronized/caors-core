@@ -142,7 +142,7 @@ TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][a
   REQUIRE(empty.owns(fallback.get_type()));
   CHECK_FALSE(empty.resolve(fallback.get_type().id()));
   CHECK(fallback.try_cast<host>() == &object);
-  CHECK(fallback.get_type().property_count() == 0);
+  CHECK(fallback.get_type().properties().size() == 0);
   CHECK_FALSE(empty.resolve(caors::type_id_of<host>()));
   CHECK_FALSE(target.resolve(meta::type{}));
   CHECK_FALSE(meta::make_any_ref(meta::registry_ref{}, rebound));

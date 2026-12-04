@@ -538,7 +538,7 @@ TEST_CASE("meta - type view stores and finds fields", "[meta]") {
   const caors::meta::type type = require_reflected("caors.test.meta.stored_fields_actor");
 
   CHECK(type.valid());
-  CHECK(type.property_count() == 2);
+  CHECK(type.properties().size() == 2);
 
   auto health = type.find_property("health");
   REQUIRE(health);

@@ -60,12 +60,13 @@ public:
   }
   void set_parent_cast(parent_cast_ops cast) { data_.set_parent_cast(cast); }
 
-  [[nodiscard]] std::size_t property_count() const noexcept { return data_.property_count(); }
+  [[nodiscard]] std::size_t property_count() const noexcept { return data_.properties().size(); }
   [[nodiscard]] const property_record* property_at(std::size_t index) const noexcept {
-    return data_.property_at(index);
+    const auto fields = data_.properties();
+    return index < fields.size() ? &fields[index] : nullptr;
   }
   [[nodiscard]] property_record* mutable_property_at(std::size_t index) noexcept {
-    return const_cast<property_record*>(data_.property_at(index));
+    return const_cast<property_record*>(property_at(index));
   }
   [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept {
     return data_.find_property_ptr(name);
@@ -89,7 +90,9 @@ public:
     return data_.add_method_overload(std::move(method));
   }
   [[nodiscard]] method_record* mutable_method_at(method_position index) noexcept {
-    auto* group = const_cast<method_set_record*>(data_.method_at(index.group));
+    auto* group = index.group < data_.methods().size()
+                      ? const_cast<method_set_record*>(&data_.methods()[index.group])
+                      : nullptr;
     return group ? group->mutable_overload_at(index.overload) : nullptr;
   }
 

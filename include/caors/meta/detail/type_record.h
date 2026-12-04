@@ -85,13 +85,11 @@ public:
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] metadata_set& annotations();
-  [[nodiscard]] std::size_t property_count() const noexcept;
-  [[nodiscard]] const property_record* property_at(std::size_t index) const noexcept;
+  [[nodiscard]] std::span<const property_record> properties() const noexcept;
   [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept;
   [[nodiscard]] property_record* mutable_find_property_ptr(string_name name) noexcept;
   void add_property(property_record property);
-  [[nodiscard]] std::size_t method_count() const noexcept;
-  [[nodiscard]] const method_set_record* method_at(std::size_t index) const noexcept;
+  [[nodiscard]] std::span<const method_set_record> methods() const noexcept;
   [[nodiscard]] const method_set_record* find_method_ptr(string_name name) const noexcept;
   [[nodiscard]] std::optional<method_position> add_method_overload(method_record method);
   [[nodiscard]] std::size_t nested_type_count() const noexcept;

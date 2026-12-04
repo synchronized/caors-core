@@ -23,7 +23,7 @@ TEST_CASE("meta - registration builder commits explicit meta type", "[meta]") {
 
   auto reflected = registry.resolve(type.id());
   REQUIRE(reflected);
-  CHECK(reflected.property_count() == 1);
+  CHECK(reflected.properties().size() == 1);
   CHECK(reflected.find_property("id"));
 }
 
@@ -51,7 +51,7 @@ TEST_CASE("meta - registry registers and finds types", "[meta]") {
   auto by_name = caors::meta::find("caors.test.meta.registry_actor");
   REQUIRE(by_name);
   CHECK(caors::meta::get_registry().contains(by_name.id()));
-  CHECK(by_name.property_count() == 2);
+  CHECK(by_name.properties().size() == 2);
 
   auto by_guid = caors::meta::find(registry_actor_guid);
   REQUIRE(by_guid);
@@ -107,8 +107,8 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
   REQUIRE(reflected_actor);
   REQUIRE(reflected_player);
 
-  CHECK(reflected_player.property_count() == 1);
-  CHECK(reflected_player.method_count() == 1);
+  CHECK(reflected_player.properties().size() == 1);
+  CHECK(reflected_player.methods().size() == 1);
 
   CHECK_FALSE(reflected_player.find_property("id"));
   const caors::meta::property inherited_id =
@@ -169,15 +169,15 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
   CHECK(reflected.id() == registered_type_id("caors.test.meta.view_actor"));
   CHECK(reflected.name() == "caors.test.meta.view_actor");
   CHECK(reflected.guid() == view_actor_guid);
-  CHECK(reflected.property_count() == 2);
+  CHECK(reflected.properties().size() == 2);
 
-  auto id = reflected.property_at(0);
+  auto id = reflected.properties().at(0);
   REQUIRE(id);
   CHECK(id.valid());
   CHECK(id.name() == "id");
   CHECK(id.get_type().name() == "int");
   CHECK(id.get_type().id() == registered_type_id("int"));
-  CHECK_FALSE(reflected.property_at(99));
+  CHECK_FALSE(reflected.properties().at(99));
 
   auto health = reflected.find_property("health");
   REQUIRE(health);
@@ -242,4 +242,78 @@ TEST_CASE("meta - views remain valid for append-only registry", "[meta]") {
 
   CHECK(reflected.valid());
   CHECK(field.valid());
+}
+
+TEST_CASE("冻结的方法索引保留最近声明和多层基类地址，范围只枚举本地成员", "[meta][method]") {
+  namespace meta = caors::meta;
+  struct prefix {
+    int guard = 93;
+  };
+  struct root {
+    int value = 7;
+    void increment() { ++value; }
+    int read() const { return value; }
+    void select(int) { value = 100; }
+  };
+  struct middle : prefix, root {
+    int select() const { return guard; }
+  };
+  struct leaf : middle {
+    int extra = 17;
+  };
+
+  static_assert(std::ranges::random_access_range<const meta::property_range>);
+  static_assert(std::ranges::random_access_range<const meta::method_range>);
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<root>({}, "range.root")
+                    .property<&root::value>("value")
+                    .method<&root::increment>("increment")
+                    .method<&root::read>("read")
+                    .method<&root::select>("select")
+                    .commit());
+  REQUIRE_FALSE(builder.type<middle>({}, "range.middle")
+                    .base<root>()
+                    .method<&middle::select>("select")
+                    .commit());
+  REQUIRE_FALSE(
+      builder.type<leaf>({}, "range.leaf").base<middle>().property<&leaf::extra>("extra").commit());
+  auto registry = builder.build().value();
+  auto type = registry.resolve<leaf>();
+  const auto fields = type.properties();
+  REQUIRE(fields.size() == 1);
+  CHECK(fields[0].name() == "extra");
+  CHECK(type.methods().empty());
+  std::vector<caors::string_name> names;
+  for (auto group : registry.resolve<root>().methods())
+    names.push_back(group.name());
+  REQUIRE(names.size() == 3);
+  CHECK(names[0] == "increment");
+  CHECK(names[1] == "read");
+  CHECK(names[2] == "select");
+  CHECK_FALSE(type.find_method("read"));
+
+  constexpr auto inherited = meta::member_search::include_bases;
+  leaf object{};
+  REQUIRE(static_cast<const void*>(&object) !=
+          static_cast<const void*>(static_cast<root*>(&object)));
+  auto host = meta::make_any_ref(type, object);
+  auto increment = type.find_method("increment", inherited);
+  REQUIRE(increment);
+  auto method = increment.resolve();
+  REQUIRE(method);
+  CHECK(method.get_owner_type().same_context_type(registry.resolve<root>()));
+  CHECK(method.invoke(host.as_const()).failure_reason() ==
+        meta::invoke_failure_reason::const_violation);
+  REQUIRE(method.invoke(host));
+  CHECK(object.value == 8);
+  CHECK(object.guard == 93);
+  auto read = type.find_method("read", inherited).invoke(host.as_const());
+  REQUIRE(read.try_get<int>());
+  CHECK(*read.try_get<int>() == 8);
+  const auto selected = type.find_method("select", inherited);
+  REQUIRE(selected.single());
+  CHECK(selected.single().get_owner_type().same_context_type(registry.resolve<middle>()));
+  CHECK(selected.single().parameter_count() == 0);
+  CHECK_FALSE(selected.match(
+      std::array{meta::arg(meta::make_any_ref(registry.resolve<int>(), object.extra))}));
 }

@@ -28,15 +28,21 @@ struct indexed_owned_candidate {
   const type_record* actual;
 };
 
-struct indexed_property {
+struct member_path {
   type_id host;
-  string_name name;
-  const type_record* declaring;
-  const property_record* member;
   std::size_t path_start;
   std::size_t depth;
   bool castable;
 };
+
+template <typename Record> struct indexed_member : member_path {
+  string_name name;
+  const type_record* declaring;
+  const Record* member;
+};
+
+using indexed_property = indexed_member<property_record>;
+using indexed_method = indexed_member<method_set_record>;
 
 class registry_state {
 public:
@@ -58,8 +64,9 @@ public:
   /** @brief 在持有注册表写锁时构建候选索引；分配失败仍可重试。 */
   build_diagnostic freeze();
   const indexed_property* find_property(type_id host, string_name name) const;
-  std::span<const parent_cast_ops> cast_path(const indexed_property& field) const noexcept {
-    return std::span{property_casts}.subspan(field.path_start, field.depth);
+  const indexed_method* find_method(type_id host, string_name name) const;
+  std::span<const parent_cast_ops> cast_path(const member_path& field) const noexcept {
+    return std::span{member_casts}.subspan(field.path_start, field.depth);
   }
   bool registrations_ran = false;
   base::vector<registration_fn> registrations;
@@ -70,7 +77,8 @@ public:
   base::unordered_map<base::guid, type_record*, base::guid_hash> guids;
   base::vector<indexed_owned_candidate> owned_candidates;
   base::vector<indexed_property> inherited_properties{base::allocator<indexed_property>{resource}};
-  base::vector<parent_cast_ops> property_casts{base::allocator<parent_cast_ops>{resource}};
+  base::vector<indexed_method> inherited_methods{base::allocator<indexed_method>{resource}};
+  base::vector<parent_cast_ops> member_casts{base::allocator<parent_cast_ops>{resource}};
 };
 
 [[nodiscard]] type_record* find_type_record(registry_state& state, type_id id);

@@ -82,15 +82,13 @@ const metadata_set& type::metadata() const noexcept {
   return record ? record->metadata() : detail::empty_metadata_set();
 }
 
-std::size_t type::property_count() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->property_count() : 0;
+property detail::project_member(type owner, const property_record* first, std::size_t i) noexcept {
+  return property_access::make(first + i, owner);
 }
 
-property type::property_at(std::size_t index) const {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? detail::property_access::make(data->property_at(index), *this)
-                         : property{};
+property_range type::properties() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? property_range{*this, record->properties()} : property_range{};
 }
 
 property type::find_property(base::string_name property_name, member_search search) const {
@@ -138,15 +136,14 @@ property type::find_property(std::string_view property_name, member_search searc
   return find_property(*interned_name, search);
 }
 
-std::size_t type::method_count() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->method_count() : 0;
+method_set detail::project_member(type owner, const method_set_record* first,
+                                  std::size_t i) noexcept {
+  return method_access::make_set(first + i, owner);
 }
 
-method_set type::method_at(std::size_t index) const {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? detail::method_access::make_set(data->method_at(index), *this)
-                         : method_set{};
+method_range type::methods() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? method_range{*this, record->methods()} : method_range{};
 }
 
 method_set type::find_method(base::string_name method_name, member_search search) const {
@@ -154,6 +151,12 @@ method_set type::find_method(base::string_name method_name, member_search search
     return {};
   }
 
+  if (search == member_search::include_bases && parent_id() && registry_ && registry_->frozen()) {
+    const auto* entry = detail::registry_access::state(*registry_)->find_method(id(), method_name);
+    return entry ? detail::method_access::make_set(
+                       entry->member, detail::type_access::make(registry_, entry->declaring), entry)
+                 : method_set{};
+  }
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
     method_set found = detail::method_access::make_set(data->find_method_ptr(method_name), *this);

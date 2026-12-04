@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 类型与模块的成员枚举统一为 `properties()` 和 `methods()`。原 `*_count()` 改用范围的 `size()`，原 `*_at(i)` 改用 `at(i)`。继承方法查询和调用使用冻结的声明及基类路径索引。宿主与注册模块须一起重新编译。[成员枚举](docs/reference/meta-properties-and-methods.md)
+
 - 反射方法改用静态签名和具名操作表。宿主和提供方法注册的模块须用同版头文件重新编译。启用自定义实参转换时，重载匹配只查询支持的目标类型，实际转换在选定方法后执行。[方法调用](docs/reference/meta-properties-and-methods.md)
 
 - 属性声明改用具名操作表，模块全局属性和两种注册入口共享这套内部协议。注册模块和宿主须使用同版头文件重新编译。冻结会检查继承属性重名，可写引用 getter 可显式登记 `meta::allow_mutable_borrow`。[属性位置](docs/reference/meta-values.md)

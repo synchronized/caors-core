@@ -34,12 +34,12 @@ public:
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] std::size_t property_count() const noexcept;
-  [[nodiscard]] property property_at(std::size_t index) const;
+  /** @brief 按登记顺序借用本模块声明的属性，须保持注册代有效。 */
+  [[nodiscard]] property_range properties() const noexcept;
   [[nodiscard]] property find_property(string_name name) const;
   [[nodiscard]] property find_property(std::string_view name) const;
-  [[nodiscard]] std::size_t method_count() const noexcept;
-  [[nodiscard]] method_set method_at(std::size_t index) const;
+  /** @brief 按登记顺序借用本模块声明的方法重载组，须保持注册代有效。 */
+  [[nodiscard]] method_range methods() const noexcept;
   [[nodiscard]] method_set find_method(string_name name) const;
   [[nodiscard]] method_set find_method(std::string_view name) const;
 

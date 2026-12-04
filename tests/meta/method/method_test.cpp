@@ -53,7 +53,7 @@ using namespace caors::tests::meta_method;
 TEST_CASE("meta - method view describes member function signatures", "[meta]") {
   const caors::meta::type reflected = require_method_type();
 
-  CHECK(reflected.method_count() == 3);
+  CHECK(reflected.methods().size() == 3);
 
   const caors::meta::method add = require_method(reflected, "add");
   CHECK(add.name() == "add");
@@ -71,7 +71,7 @@ TEST_CASE("meta - method view describes member function signatures", "[meta]") {
   CHECK(score.get_return_type().name() == "int");
   CHECK(score.parameter_count() == 0);
 
-  CHECK_FALSE(reflected.method_at(100));
+  CHECK_FALSE(reflected.methods().at(100));
   CHECK_FALSE(reflected.find_method("missing"));
 }
 
@@ -89,7 +89,7 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
 
   const caors::meta::type reflected = caors::meta::find("caors.test.meta.overloaded_method_actor");
   REQUIRE(reflected);
-  CHECK(reflected.method_count() == 1);
+  CHECK(reflected.methods().size() == 1);
 
   const caors::meta::method_set update = reflected.find_method("update");
   REQUIRE(update);

@@ -30,6 +30,7 @@ class type;
 class property;
 class method;
 class method_set;
+class module_view;
 class native_construction;
 enum class construction_source;
 
@@ -43,8 +44,16 @@ namespace detail {
 class type_record;
 struct native_type_descriptor;
 class type_access;
+class property_record;
+class method_set_record;
+template <typename Member, typename Record> class member_range;
 
 } // namespace detail
+
+/** @brief 按声明顺序遍历属性的借用视图。 */
+using property_range = detail::member_range<property, detail::property_record>;
+/** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
+using method_range = detail::member_range<method_set, detail::method_set_record>;
 
 /** @brief 类型成员查询范围。 */
 enum class member_search {
@@ -111,14 +120,14 @@ public:
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
   [[nodiscard]] std::span<const native_construction> constructions() const noexcept;
-  [[nodiscard]] std::size_t property_count() const noexcept;
-  [[nodiscard]] property property_at(std::size_t index) const;
+  /** @brief 按登记顺序借用本类型声明的属性，须保持注册代有效。 */
+  [[nodiscard]] property_range properties() const noexcept;
   [[nodiscard]] property find_property(string_name name,
                                        member_search search = member_search::local_only) const;
   [[nodiscard]] property find_property(std::string_view name,
                                        member_search search = member_search::local_only) const;
-  [[nodiscard]] std::size_t method_count() const noexcept;
-  [[nodiscard]] method_set method_at(std::size_t index) const;
+  /** @brief 按登记顺序借用本类型声明的方法重载组，须保持注册代有效。 */
+  [[nodiscard]] method_range methods() const noexcept;
   [[nodiscard]] method_set find_method(string_name name,
                                        member_search search = member_search::local_only) const;
   [[nodiscard]] method_set find_method(std::string_view name,

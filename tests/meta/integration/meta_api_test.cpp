@@ -76,8 +76,8 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   CHECK(type.size() == sizeof(meta_api_actor));
   CHECK(type.alignment() == alignof(meta_api_actor));
   CHECK(type.value_constructible());
-  CHECK(type.property_count() == 1);
-  CHECK(type.method_count() == 1);
+  CHECK(type.properties().size() == 1);
+  CHECK(type.methods().size() == 1);
 
   caors::meta::property property = type.find_property("health");
   REQUIRE(property.valid());
@@ -159,10 +159,10 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
   auto instance = caors::meta::make_any_ref(caors::meta::find<meta_api_instance_owner>(), owner);
   REQUIRE(instance);
   CHECK(instance.get_type().name() == meta_api_instance_owner::registered_name);
-  CHECK(instance.get_type().property_count() == 1);
-  CHECK(instance.get_type().method_count() == 2);
-  CHECK(instance.get_type().property_at(0).name() == "health");
-  CHECK(instance.get_type().method_at(1).valid());
+  CHECK(instance.get_type().properties().size() == 1);
+  CHECK(instance.get_type().methods().size() == 2);
+  CHECK(instance.get_type().properties().at(0).name() == "health");
+  CHECK(instance.get_type().methods().at(1).valid());
 
   const caors::meta::any health = instance.get_type().find_property("health").get_any(instance);
   REQUIRE(health.try_get<int>() != nullptr);
@@ -184,8 +184,8 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
   caors::meta::any_ref invalid{};
   CHECK_FALSE(invalid);
   CHECK_FALSE(invalid.get_type());
-  CHECK(invalid.get_type().property_count() == 0);
-  CHECK(invalid.get_type().method_count() == 0);
+  CHECK(invalid.get_type().properties().size() == 0);
+  CHECK(invalid.get_type().methods().size() == 0);
   CHECK_FALSE(invalid.get_type().find_property("missing"));
   CHECK_FALSE(invalid.get_type().find_method("missing"));
   CHECK_FALSE(invalid.get_type().find_property("missing").get_any(invalid));

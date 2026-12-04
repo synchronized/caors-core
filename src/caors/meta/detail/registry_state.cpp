@@ -14,15 +14,25 @@
 
 namespace caors::meta::detail {
 namespace {
-auto field_key(const indexed_property& field) {
+template <typename Record> auto member_key(const indexed_member<Record>& field) {
   return std::pair{field.host.value(), field.name.view()};
 }
+template <typename Record>
+const indexed_member<Record>* find_member(const base::vector<indexed_member<Record>>& entries,
+                                          type_id host, string_name name) {
+  const auto key = std::pair{host.value(), name.view()};
+  const auto it = std::ranges::lower_bound(entries, key, {}, member_key<Record>);
+  return it != entries.end() && member_key(*it) == key ? &*it : nullptr;
+}
+
 } // namespace
 
 const indexed_property* registry_state::find_property(type_id host, string_name name) const {
-  const auto key = std::pair{host.value(), name.view()};
-  const auto it = std::ranges::lower_bound(inherited_properties, key, {}, field_key);
-  return it != inherited_properties.end() && field_key(*it) == key ? &*it : nullptr;
+  return find_member(inherited_properties, host, name);
+}
+
+const indexed_method* registry_state::find_method(type_id host, string_name name) const {
+  return find_member(inherited_methods, host, name);
 }
 
 build_diagnostic registry_state::freeze() {
@@ -43,7 +53,8 @@ build_diagnostic registry_state::freeze() {
     return std::pair{item.owner_key, item.actual->id().value()};
   });
   decltype(inherited_properties) fields(0, inherited_properties.get_allocator());
-  decltype(property_casts) casts(0, property_casts.get_allocator());
+  decltype(inherited_methods) methods(0, inherited_methods.get_allocator());
+  decltype(member_casts) casts(0, member_casts.get_allocator());
   for (const auto& [id, host] : types) {
     if (!host->parent_id())
       continue;
@@ -53,10 +64,11 @@ build_diagnostic registry_state::freeze() {
       const auto depth = casts.size() - start;
       if (depth >= types.size())
         return {registration_errc::inconsistent_type, host->id(), host->name()};
-      for (std::size_t i = 0; i < owner->property_count(); ++i) {
-        auto* field = owner->property_at(i);
-        fields.push_back({host->id(), field->name(), owner, field, start, depth, castable});
-      }
+      const member_path path{host->id(), start, depth, castable};
+      for (const auto& field : owner->properties())
+        fields.push_back({path, field.name(), owner, &field});
+      for (const auto& group : owner->methods())
+        methods.push_back({path, group.name(), owner, &group});
       if (!owner->parent_id())
         break;
       const auto* cast = owner->parent_cast();
@@ -64,15 +76,22 @@ build_diagnostic registry_state::freeze() {
       casts.push_back(cast ? *cast : parent_cast_ops{});
     }
   }
-  std::ranges::sort(fields, {}, field_key);
+  std::ranges::sort(fields, {}, member_key<property_record>);
   for (std::size_t i = 1; i < fields.size(); ++i) {
-    if (field_key(fields[i - 1]) == field_key(fields[i])) {
+    if (member_key(fields[i - 1]) == member_key(fields[i])) {
       const auto* host = find_type_record(*this, fields[i].host);
       return {registration_errc::duplicate_field, host->id(), host->name(), fields[i].name};
     }
   }
+  // 同名方法由最近的声明隐藏整组基类重载。
+  std::ranges::sort(methods, {}, [](const indexed_method& item) {
+    return std::pair{member_key(item), item.depth};
+  });
+  auto hidden = std::ranges::unique(methods, {}, member_key<method_set_record>);
+  methods.erase(hidden.begin(), hidden.end());
+  inherited_methods.swap(methods);
   inherited_properties.swap(fields);
-  property_casts.swap(casts);
+  member_casts.swap(casts);
   owned_candidates.swap(index);
   frozen.store(true, std::memory_order_release);
   return {};

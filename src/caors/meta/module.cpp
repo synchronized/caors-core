@@ -38,11 +38,7 @@ bool module_record::valid() const noexcept {
   return true;
 }
 
-std::size_t module_record::property_count() const noexcept { return properties_.size(); }
-
-const property_record* module_record::property_at(std::size_t index) const noexcept {
-  return index < properties_.size() ? &properties_[index] : nullptr;
-}
+std::span<const property_record> module_record::properties() const noexcept { return properties_; }
 
 const property_record* module_record::find_property_ptr(base::string_name name) const noexcept {
   if (!name) {
@@ -71,11 +67,7 @@ error module_record::add_property(property_record property) {
   return {};
 }
 
-std::size_t module_record::method_count() const noexcept { return methods_.size(); }
-
-const method_set_record* module_record::method_at(std::size_t index) const noexcept {
-  return index < methods_.size() ? &methods_[index] : nullptr;
-}
+std::span<const method_set_record> module_record::methods() const noexcept { return methods_; }
 
 method_set_record* module_record::mutable_find_method_ptr(base::string_name name) noexcept {
   if (!name) {
@@ -137,15 +129,9 @@ base::string_name module_view::name() const noexcept {
   return module != nullptr ? module->name() : base::string_name{};
 }
 
-std::size_t module_view::property_count() const noexcept {
-  const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? module->property_count() : 0;
-}
-
-property module_view::property_at(std::size_t index) const {
-  const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::property_access::make(module->property_at(index), scope_)
-                           : property{};
+property_range module_view::properties() const noexcept {
+  const auto* record = detail::module_access::data_of(*this);
+  return record ? property_range{scope_, record->properties()} : property_range{};
 }
 
 property module_view::find_property(base::string_name name) const {
@@ -159,15 +145,9 @@ property module_view::find_property(std::string_view name) const {
   return interned_name.has_value() ? find_property(*interned_name) : property{};
 }
 
-std::size_t module_view::method_count() const noexcept {
-  const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? module->method_count() : 0;
-}
-
-method_set module_view::method_at(std::size_t index) const {
-  const detail::module_record* module = detail::module_access::data_of(*this);
-  return module != nullptr ? detail::method_access::make_set(module->method_at(index), scope_)
-                           : method_set{};
+method_range module_view::methods() const noexcept {
+  const auto* record = detail::module_access::data_of(*this);
+  return record ? method_range{scope_, record->methods()} : method_range{};
 }
 
 method_set module_view::find_method(base::string_name name) const {

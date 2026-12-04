@@ -200,14 +200,9 @@ const metadata_set& type_record::metadata() const noexcept {
 
 metadata_set& type_record::annotations() { return ensure_details().annotations; }
 
-std::size_t type_record::property_count() const noexcept {
-  const type_details* value = details();
-  return value != nullptr ? value->properties.size() : 0;
-}
-
-const property_record* type_record::property_at(std::size_t index) const noexcept {
-  const type_details* value = details();
-  return value != nullptr && index < value->properties.size() ? &value->properties[index] : nullptr;
+std::span<const property_record> type_record::properties() const noexcept {
+  return details_ ? std::span<const property_record>{details_->properties}
+                  : std::span<const property_record>{};
 }
 
 const property_record* type_record::find_property_ptr(base::string_name name) const noexcept {
@@ -246,14 +241,9 @@ void type_record::add_property(property_record property) {
   ensure_details().properties.push_back(std::move(property));
 }
 
-std::size_t type_record::method_count() const noexcept {
-  const type_details* value = details();
-  return value != nullptr ? value->methods.size() : 0;
-}
-
-const method_set_record* type_record::method_at(std::size_t index) const noexcept {
-  const type_details* value = details();
-  return value != nullptr && index < value->methods.size() ? &value->methods[index] : nullptr;
+std::span<const method_set_record> type_record::methods() const noexcept {
+  return details_ ? std::span<const method_set_record>{details_->methods}
+                  : std::span<const method_set_record>{};
 }
 
 const method_set_record* type_record::find_method_ptr(base::string_name name) const noexcept {
