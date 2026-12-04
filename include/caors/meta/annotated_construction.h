@@ -16,19 +16,8 @@ template <typename T> class type_builder;
 
 namespace caors::meta {
 
-/** @brief 签名中的参数传递方式。传统接口保留可写左值，冻结构造声明使用值、只读引用或右值引用。 */
-enum class constructor_parameter_mode {
-  value,
-  const_reference,
-  rvalue_reference,
-  mutable_reference
-};
-
-struct constructor_parameter {
-  type_id native;
-  constructor_parameter_mode mode;
-  friend bool operator==(const constructor_parameter&, const constructor_parameter&) = default;
-};
+using constructor_parameter_mode = parameter_mode;
+using constructor_parameter = parameter_descriptor;
 
 /** @brief 类型选择的原生构造入口。 */
 enum class construction_source { constructor, factory };
@@ -40,17 +29,6 @@ concept native_parameter =
     !std::is_volatile_v<std::remove_reference_t<A>> &&
     (!std::is_lvalue_reference_v<A> || std::is_const_v<std::remove_reference_t<A>>) &&
     (!std::is_rvalue_reference_v<A> || !std::is_const_v<std::remove_reference_t<A>>);
-
-template <typename A> constexpr auto parameter_mode() {
-  if constexpr (std::is_lvalue_reference_v<A>)
-    return std::is_const_v<std::remove_reference_t<A>>
-               ? constructor_parameter_mode::const_reference
-               : constructor_parameter_mode::mutable_reference;
-  else if constexpr (std::is_rvalue_reference_v<A>)
-    return constructor_parameter_mode::rvalue_reference;
-  else
-    return constructor_parameter_mode::value;
-}
 
 template <typename A> decltype(auto) constructor_argument(any& candidate) {
   using U = std::remove_cvref_t<A>;
@@ -179,7 +157,7 @@ private:
            construction_source source = construction_source::constructor) {
     static_assert(std::is_nothrow_destructible_v<T>);
     static const std::array<constructor_parameter, sizeof...(A)> parameters{
-        {{runtime_type_of<std::remove_cvref_t<A>>(), detail::parameter_mode<A>()}...}};
+        {{runtime_type_of<std::remove_cvref_t<A>>(), detail::parameter_mode_of<A>()}...}};
     native_construction signature{runtime_type_of<T>(), parameters, call, source, resource};
     signature.invoke_borrowed_ = call;
     signature.matches_ = [](std::span<const argument> args) {

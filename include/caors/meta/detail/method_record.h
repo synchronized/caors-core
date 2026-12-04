@@ -14,6 +14,7 @@
 #include "caors/meta/metadata.h"
 #include "caors/meta/method.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -31,15 +32,6 @@ namespace caors::meta::detail {
 class method_record;
 
 struct method_resolution {
-  const method_record* method = nullptr;
-  method_match_kind kind = method_match_kind::none;
-
-  [[nodiscard]] bool matched() const noexcept {
-    return kind == method_match_kind::exact || kind == method_match_kind::conversion;
-  }
-};
-
-struct method_invocation_resolution {
   const method_record* method = nullptr;
   method_match_kind kind = method_match_kind::none;
   invoke_failure_reason failure_reason = invoke_failure_reason::argument_mismatch;
@@ -70,6 +62,7 @@ enum class method_request_kind : std::uint32_t {
   rank_arguments = 5,
   prepare_arguments = 6,
   invoke = 7,
+  signature = 8,
 };
 
 struct method_type_request {
@@ -86,6 +79,10 @@ struct method_parameter_type_request {
   const method_record* method = nullptr;
   std::size_t index = 0;
   std::optional<meta::type> result{};
+};
+
+struct method_signature_request {
+  std::span<const parameter_descriptor> parameters{};
 };
 
 struct method_rank_arguments_request {
@@ -368,21 +365,16 @@ public:
                               : argument_match_rank::none;
   }
 
+  [[nodiscard]] std::span<const parameter_descriptor> parameters() const noexcept {
+    method_signature_request request{};
+    (void)wrapper_.invoke(method_request_kind::signature, request_payload{request});
+    return request.parameters;
+  }
+
   [[nodiscard]] bool same_signature(const method_record& other) const noexcept {
-    if (!valid() || !other.valid() || name() != other.name() ||
-        const_method() != other.const_method() || parameter_count() != other.parameter_count()) {
-      return false;
-    }
-
-    for (std::size_t index = 0; index < parameter_count(); ++index) {
-      const std::optional<meta::type> left = get_parameter_type(index);
-      const std::optional<meta::type> right = other.get_parameter_type(index);
-      if (!left.has_value() || !right.has_value() || left->id() != right->id()) {
-        return false;
-      }
-    }
-
-    return true;
+    return valid() && other.valid() && name() == other.name() &&
+           const_method() == other.const_method() &&
+           std::ranges::equal(parameters(), other.parameters());
   }
 
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
@@ -690,33 +682,12 @@ public:
   }
 
   [[nodiscard]] const method_record* resolve(std::span<const argument> arguments,
-                                             argument_match_options options = {}) const noexcept {
+                                             argument_match_options options = {}) const {
     return match(arguments, options).method;
   }
 
   [[nodiscard]] method_resolution match(std::span<const argument> arguments,
-                                        argument_match_options options = {}) const noexcept {
-    const method_record* matched = nullptr;
-    argument_match_rank best_rank = argument_match_rank::none;
-    for (const method_record& method : overloads_) {
-      const argument_match_rank rank = method.match_rank(arguments, options);
-      if (rank == argument_match_rank::none) {
-        continue;
-      }
-
-      if (matched != nullptr && rank == best_rank) {
-        return method_resolution{nullptr, method_match_kind::ambiguous};
-      }
-
-      if (matched == nullptr ||
-          static_cast<unsigned char>(rank) > static_cast<unsigned char>(best_rank)) {
-        matched = &method;
-        best_rank = rank;
-      }
-    }
-
-    return method_resolution{matched, method_match_kind_from_rank(best_rank)};
-  }
+                                        argument_match_options options = {}) const;
 
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
                                      std::span<const argument> arguments,
@@ -729,33 +700,12 @@ public:
                                      const meta::type& owner = {}) const;
 
   [[nodiscard]] const method_record* resolve(std::span<const named_argument> arguments,
-                                             argument_match_options options = {}) const noexcept {
+                                             argument_match_options options = {}) const {
     return match(arguments, options).method;
   }
 
   [[nodiscard]] method_resolution match(std::span<const named_argument> arguments,
-                                        argument_match_options options = {}) const noexcept {
-    const method_record* matched = nullptr;
-    argument_match_rank best_rank = argument_match_rank::none;
-    for (const method_record& method : overloads_) {
-      const argument_match_rank rank = method.match_rank(arguments, options);
-      if (rank == argument_match_rank::none) {
-        continue;
-      }
-
-      if (matched != nullptr && rank == best_rank) {
-        return method_resolution{nullptr, method_match_kind::ambiguous};
-      }
-
-      if (matched == nullptr ||
-          static_cast<unsigned char>(rank) > static_cast<unsigned char>(best_rank)) {
-        matched = &method;
-        best_rank = rank;
-      }
-    }
-
-    return method_resolution{matched, method_match_kind_from_rank(best_rank)};
-  }
+                                        argument_match_options options = {}) const;
 
   [[nodiscard]] bool contains_signature(const method_record& method) const noexcept {
     for (const method_record& overload : overloads_) {
@@ -777,55 +727,11 @@ public:
   }
 
 private:
-  template <typename Arguments>
-  [[nodiscard]] method_invocation_resolution
-  match_invocable(Arguments arguments, argument_match_options options, const void* object,
-                  bool mutable_object) const noexcept {
-    const method_record* matched = nullptr;
-    argument_match_rank best_rank = argument_match_rank::none;
-    bool object_blocked = false;
-    bool const_blocked = false;
-
-    for (const method_record& method : overloads_) {
-      const argument_match_rank rank = method.match_rank(arguments, options);
-      if (rank == argument_match_rank::none) {
-        continue;
-      }
-
-      if (method.get_owner_type()) {
-        if (object == nullptr) {
-          object_blocked = true;
-          continue;
-        }
-        if (!method.const_method() && !mutable_object) {
-          const_blocked = true;
-          continue;
-        }
-      }
-
-      if (matched != nullptr && rank == best_rank) {
-        return {nullptr, method_match_kind::ambiguous, invoke_failure_reason::ambiguous_overload};
-      }
-
-      if (matched == nullptr ||
-          static_cast<unsigned char>(rank) > static_cast<unsigned char>(best_rank)) {
-        matched = &method;
-        best_rank = rank;
-      }
-    }
-
-    if (matched != nullptr) {
-      return {matched, method_match_kind_from_rank(best_rank), invoke_failure_reason::none};
-    }
-
-    if (const_blocked) {
-      return {nullptr, method_match_kind::none, invoke_failure_reason::const_violation};
-    }
-    if (object_blocked) {
-      return {nullptr, method_match_kind::none, invoke_failure_reason::invalid_object};
-    }
-    return {};
-  }
+  // 未提供宿主时只解析参数；调用时另行校验成员宿主和 const 权限。
+  enum class host_access { unspecified, absent, read_only, read_write };
+  template <typename Arg>
+  [[nodiscard]] method_resolution select(std::span<const Arg> args, argument_match_options options,
+                                         host_access host) const;
 
   string_name name_{};
   vector<method_record> overloads_{};

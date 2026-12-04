@@ -148,6 +148,12 @@ bool method_model_dispatch(void*, method_request_kind kind, request_payload payl
     request.result = method_parameter_type<Arguments...>(*request.method, request.index);
     return true;
   }
+  case method_request_kind::signature: {
+    static const std::array<parameter_descriptor, sizeof...(Arguments)> parameters{
+        {{runtime_type_of<Arguments>(), parameter_mode_of<Arguments>()}...}};
+    payload.get<method_signature_request>().parameters = parameters;
+    return true;
+  }
   case method_request_kind::rank_arguments: {
     auto& request = payload.get<method_rank_arguments_request>();
     request.result =

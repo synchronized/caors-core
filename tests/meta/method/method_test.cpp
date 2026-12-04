@@ -4,6 +4,7 @@
 // 原测试文件：meta_method_registration_rejects_duplicate_method_names_test.cpp
 
 #include "caors/meta/error.h"
+#include "caors/meta/registry_builder.h"
 #include "meta_method_test_support.h"
 
 using namespace test_meta;
@@ -999,4 +1000,163 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
   REQUIRE(moved.try_get<int>());
   CHECK(*moved.try_get<int>() == 42);
   CHECK(item == nullptr);
+}
+
+TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生方法", "[meta][method]") {
+  namespace meta = caors::meta;
+  struct sample {
+    mutable int calls = 0;
+    int mutate(int&) {
+      ++calls;
+      return 1;
+    }
+    int inspect(const int&) {
+      ++calls;
+      return 2;
+    }
+    int consume(int&&) {
+      ++calls;
+      return 3;
+    }
+    int read() {
+      ++calls;
+      return 4;
+    }
+    int read_const() const {
+      ++calls;
+      return 5;
+    }
+    int exact(int) {
+      ++calls;
+      return 6;
+    }
+    int wide(long long) {
+      ++calls;
+      return 7;
+    }
+    int real(double) {
+      ++calls;
+      return 8;
+    }
+    int mutable_left(int&, const float&) {
+      ++calls;
+      return 9;
+    }
+    int readonly_left(const float&, const int&) {
+      ++calls;
+      return 10;
+    }
+    int first(int&, const int&) { return ++calls; }
+    int second(const int&, int&) { return ++calls; }
+  };
+  for (bool reverse : {false, true}) {
+    CAPTURE(reverse);
+    meta::registry registry;
+    meta::context context{registry};
+    auto builder = caors::registration::type_<sample>(context, "local.overload_order");
+    if (reverse) {
+      builder.method("edit", &sample::consume)
+          .method("edit", &sample::inspect)
+          .method("edit", &sample::mutate)
+          .method("read", &sample::read_const)
+          .method("read", &sample::read)
+          .method("number", &sample::exact)
+          .method("number", &sample::real)
+          .method("number", &sample::wide);
+    } else {
+      builder.method("edit", &sample::mutate)
+          .method("edit", &sample::inspect)
+          .method("edit", &sample::consume)
+          .method("read", &sample::read)
+          .method("read", &sample::read_const)
+          .method("number", &sample::wide)
+          .method("number", &sample::real)
+          .method("number", &sample::exact);
+    }
+    using meta::registration::parameter_name;
+    builder.method("cross", &sample::first, parameter_name("left"), parameter_name("right"))
+        .method("cross", &sample::second, parameter_name("left"), parameter_name("right"))
+        .method("named", &sample::first, parameter_name("left"), parameter_name("right"))
+        .method("named", &sample::second, parameter_name("right"), parameter_name("left"));
+    builder
+        .method("reorder", &sample::mutable_left, parameter_name("left"), parameter_name("right"))
+        .method("reorder", &sample::readonly_left, parameter_name("right"), parameter_name("left"));
+    REQUIRE_FALSE(builder.commit());
+    const auto type = builder.get();
+    sample object;
+    const auto host = meta::make_any_ref(type, object);
+    auto invoke_as = [&](const meta::method_set& methods, const auto& args, int expected,
+                         meta::argument_match_options options = {}) {
+      REQUIRE(methods.match(args, options).kind() == meta::method_match_kind::exact);
+      const auto selected = methods.resolve(args, options);
+      REQUIRE(selected);
+      auto direct = selected.invoke(host, args, options);
+      auto dispatched = methods.invoke(host, args, options);
+      REQUIRE(direct.template try_get<int>());
+      REQUIRE(dispatched.template try_get<int>());
+      CHECK(*direct.template try_get<int>() == expected);
+      CHECK(*dispatched.template try_get<int>() == expected);
+    };
+    int input = 0;
+    std::array writable{meta::arg(input)};
+    const auto edit = type.find_method("edit");
+    invoke_as(edit, writable, 1);
+    invoke_as(edit, std::array{meta::carg(input)}, 2);
+    invoke_as(edit, std::array{meta::move_arg(input)}, 3);
+    meta::argument_match_options convert{};
+    convert.conversion_policy = meta::argument_conversion_policy::numeric_safe;
+    invoke_as(type.find_method("number"), writable, 6, convert);
+    const auto read = type.find_method("read");
+    const std::span<const meta::argument> empty;
+    CHECK(read.match(empty).is_ambiguous());
+    CHECK_FALSE(read.resolve(empty));
+    auto mutable_read = read.invoke(host);
+    auto const_read = read.invoke(host.as_const());
+    REQUIRE(mutable_read.try_get<int>());
+    REQUIRE(const_read.try_get<int>());
+    CHECK(*mutable_read.try_get<int>() == 4);
+    CHECK(*const_read.try_get<int>() == 5);
+
+    meta::argument_match_options named{};
+    named.allow_named_arguments = true;
+    float right = 0;
+    const std::array reordered{meta::narg("right", right), meta::narg("left", input)};
+    invoke_as(type.find_method("reorder"), reordered, 9, named);
+    std::array both{meta::narg("right", input), meta::narg("left", input)};
+    for (const auto key : {"cross", "named"}) {
+      const auto methods = type.find_method(key);
+      const auto before = object.calls;
+      CHECK(methods.match(both, named).is_ambiguous());
+      CHECK_FALSE(methods.resolve(both, named));
+      CHECK(methods.invoke(host, both, named).failure_reason() ==
+            meta::invoke_failure_reason::ambiguous_overload);
+      CHECK(object.calls == before);
+    }
+  }
+}
+
+TEST_CASE("冻结注册代按引用限定保留两个同名原生重载", "[meta][method]") {
+  namespace meta = caors::meta;
+  struct host {
+    int edit(int& x) { return ++x; }
+    int edit(const int& x) { return x; }
+  };
+  meta::registry_builder builder;
+  auto entry = builder.type<host>(caors::guid::literal("512f2ea5-7723-44ef-ac59-72581386051a"));
+  entry.method<static_cast<int (host::*)(const int&)>(&host::edit)>("edit");
+  entry.method<static_cast<int (host::*)(int&)>(&host::edit)>("edit");
+  REQUIRE_FALSE(entry.commit());
+  auto frozen = builder.build();
+  REQUIRE(frozen);
+  host object;
+  auto type = frozen->resolve<host>();
+  auto methods = type.find_method("edit");
+  REQUIRE(methods.overload_count() == 2);
+  int input = 2;
+  auto ref = meta::make_any_ref(frozen->resolve<int>(), input);
+  auto native = meta::make_any_ref(type, object);
+  REQUIRE(methods.invoke(native, std::array{meta::arg(ref)}));
+  CHECK(input == 3);
+  REQUIRE(methods.invoke(native, std::array{meta::arg(ref.as_const())}));
+  CHECK(input == 3);
 }
