@@ -10,8 +10,8 @@ namespace caors::meta {
 type registry_ref::resolve(type source) const {
   if (!registry_ || !source)
     return {};
-  const auto* descriptor = detail::type_access::data_of(source)->descriptor();
-  return detail::make_type_view(*registry_, descriptor->id, descriptor->native_record());
+  const auto* descriptor = detail::type_access::native_of(source);
+  return detail::make_type_view(registry_.get(), descriptor->id, descriptor);
 }
 
 type registry_ref::resolve(type_id id) const {

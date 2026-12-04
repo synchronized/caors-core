@@ -305,7 +305,7 @@ public:
         return;
       }
       pending_.set_guid(guid);
-      status_ = pending_.set_static_data(detail::static_type_record_ptr_of<T>());
+      status_ = pending_.set_static_data(detail::native_descriptor_of<T>());
     }
     std::weak_ptr<registry> registry_;
     detail::pending_type_record pending_;
@@ -325,7 +325,7 @@ public:
 
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
   template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
-    const auto name = detail::static_type_record_ptr_of<T>()->name();
+    const auto name = detail::native_descriptor_of<T>()->name;
     return type<T>(guid, name ? name.view() : detail::canonical_cpp_type_name<T>());
   }
 
@@ -339,9 +339,8 @@ public:
     using U = std::remove_cvref_t<T>;
     if (registry_ && !extensions_)
       extensions_ = std::make_shared<detail::extension_queue>();
-    const auto& native = *detail::static_type_record_ptr_of<U>();
-    const auto name =
-        native.name() ? native.name() : string_name{detail::canonical_cpp_type_name<U>()};
+    const auto& native = *detail::native_descriptor_of<U>();
+    const auto name = native.name ? native.name : string_name{detail::canonical_cpp_type_name<U>()};
     return extension_builder<U>{extensions_, native, name,
                                 registry_ ? *registry_->internal_resource()
                                           : memory::process_resource()};

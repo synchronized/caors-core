@@ -75,7 +75,7 @@ public:
   /** @brief 校验目标原生类型后，在最终存储上直接构造转换结果。 */
   template <typename T, typename Generate>
   static result<any> convert(meta::type type, memory_resource* r, Generate&& fn) {
-    if (!type || type.id() != static_type_id<T>())
+    if (!type || type.id() != type_id_of<T>())
       return unexpected{error{registration_errc::invalid_type}};
     if (!type.storage_ops())
       return unexpected{error{registration_errc::unsupported}};

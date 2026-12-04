@@ -95,39 +95,15 @@ caors::registration::type_<actor>("game.actor")
   内置特化支持 `std::tuple<Ts...>`。
 - 如果属性类型满足 `meta::cap::variant_traits<T>::is_variant`，属性类型能力会同步记录每个候选类型语义。
   内置特化支持 `std::variant<Ts...>`。
-- 属性类型语义最多支持一层裸指针或 wrapper；`T**`、`std::unique_ptr<T*>`、
-  `std::optional<std::shared_ptr<T>>` 这类嵌套组合会触发静态断言。
+属性的声明类型通过 `property.get_type()` 取得。对裸指针和包装类型，`wrapped_type()` 给出一层目标类型，`nullable()` 描述可空性。例如 `shared_ptr<T>` 可空，`reference_wrapper<T>` 始终引用一个值，`weak_ptr<T>` 的包装语义为 `unsupported`。
 
-属性形态规则：
-
-- `T`：`meta::type_kind::value`，`value_type` 为 `T`。
-- `enum`：`meta::type_kind::enumeration`，`value_type` 为枚举类型。
-- `T*`：`meta::type_kind::raw_pointer`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `meta::cap::wrapper_semantics` 为 `inline_value`。
-- `std::unique_ptr<T>` / `caors::memory::unique_ptr<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `meta::cap::wrapper_semantics` 为 `inline_value`。
-- `std::shared_ptr<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `meta::cap::wrapper_semantics` 为 `inline_value`。
-- `std::weak_ptr<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `meta::cap::wrapper_semantics` 为 `unsupported`，不默认展开内部值。
-- `std::optional<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，`nullable` 为 `true`，
-  `meta::cap::wrapper_semantics` 为 `inline_value`。
-- `std::reference_wrapper<T>`：`meta::type_kind::wrapper`，`value_type` 为 `T`，不表示空值，
-  `meta::cap::wrapper_semantics` 为 `inline_value`。
-- `meta::cap::sequence_traits<T>` 顺序容器：`meta::type_kind::sequence`，value 类型为元素类型；`get_element_type()`
-  是对外语义别名。属性视图可以查询元素数量、访问元素引用，并在 traits 支持时执行清空、调整大小和追加元素。内置 `caors::vector<T>` 会生成
-  `caors.vector<T>` 类型名。
-- `meta::cap::set_traits<T>` 集合容器：`meta::type_kind::set`，value 类型为元素类型；`get_element_type()` 是对外语义别名。内置
-  `caors::hash_set<T>` 会生成 `caors.hash_set<T>` 类型名。
-- `meta::cap::associative_traits<T>` 关联容器：`meta::type_kind::associative`，`key_type` 为 key 类型，`value_type` 为
-  mapped/value 类型；`get_mapped_type()` 是对外语义别名。内置 `caors::hash_map<K, V>` 会生成 `caors.hash_map<K,V>` 类型名。
-- `meta::cap::pair_traits<T>` 二元组：`meta::type_kind::pair`，`key_type` 为 first 类型，`value_type` 为 second 类型；
-  `get_first_type()` / `get_second_type()` 是对外语义别名。内置 `std::pair<T, U>` 会生成 `std.pair<T,U>` 类型名。
-- `meta::cap::tuple_traits<T>` tuple-like 类型：`meta::type_kind::tuple`，元素类型由 `tuple_view::get_element_type(index)` 查询。
-  内置 `std::tuple<Ts...>` 会生成 `std.tuple<Ts...>` 类型名。
-- `meta::cap::variant_traits<T>` variant-like 类型：`meta::type_kind::variant`，候选类型由
-  `cap::variant_facade::alternative_type(index)` 查询，当前分支下标由绑定视图的 `index()` 查询。
-  内置 `std::variant<Ts...>` 会生成 `std.variant<Ts...>` 类型名。
+| 能力 | 在类型 Facade 上查询 |
+| --- | --- |
+| `cap::sequence` | `element_type()` |
+| `cap::set` | `key_type()` |
+| `cap::associative` | `key_type()` 和 `mapped_type()` |
+| `cap::tuple`（含 pair） | `element_type(index)` |
+| `cap::variant` | `alternative_type(index)` |
 
 指针和包装类型的形态用于属性查询。持久化策略由冻结 Plan 选择，对象的生命周期由其所有者管理。[包装类型的反射与持久化](traits.md#wrapper_traitst)
 
@@ -559,16 +535,8 @@ overload 合并进同一个 `method_set`。
 
 - `valid()`：判断视图是否仍有效。
 - `name()` / `get_type()`：查询属性声明类型信息。`get_type()` 返回 `meta::type`。
-- `get_value_type()`：查询统一 value 类型。对普通值是属性自身类型；对指针和 wrapper
-  是内部值类型；对 sequence/set 是元素类型；对 associative 是 mapped/value 类型；对 pair 是
-  second 类型。
-- `get_element_type()`：查询 sequence/set 属性的元素类型信息，是 `get_value_type()` 的语义别名。
-- `get_key_type()`：查询 associative 属性的 key 类型信息；pair
-  属性内部也复用它保存 first 类型。
-- `get_first_type()`：查询 pair 属性的 first 类型信息。
-- `get_mapped_type()`：查询 associative 属性的 mapped/value 类型信息，是 `get_value_type()` 的语义别名。
-- `get_second_type()`：查询 pair 属性的 second 类型信息，是 `get_value_type()` 的语义别名。
-- `kind()` / `wrapper_semantics()` / `indirect()` / `nullable()`：查询属性形态语义。
+- `get_type().capability<C>()` 查询声明类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
+- `get_type().wrapped_type()` 查询包装目标，`indirect()` 和 `nullable()` 描述属性的间接性和可空性。
 - `offset()` / `size()` / `alignment()` / `writable()`：查询属性布局和可写性。
 - 通过 `metadata().find<T>()` 查询属性注解，使用 `metadata().find(key)` 读取命名表中的值。
   配置校验、编辑器提示和导入管线可以按约定键读取。
@@ -579,12 +547,6 @@ overload 合并进同一个 `method_set`。
 - 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
   应由 `objects`、`resources` 或序列化上下文中的 resolver 处理。
-- `is_sequence()`：判断属性是否是顺序容器属性。
-- `is_set()`：判断属性是否是集合容器属性。
-- `is_associative()`：判断属性是否是关联容器属性。
-- `is_pair()`：判断属性是否是二元组属性。
-- `is_tuple()`：判断属性是否是 tuple-like 属性。
-- `is_variant()`：判断属性是否是 variant-like 属性。
 
 `meta::method` 当前提供：
 

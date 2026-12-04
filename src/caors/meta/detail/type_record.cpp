@@ -41,21 +41,15 @@ struct type_details {
 
 type_record::type_record(type_id id, string_name name, caors::guid guid, type_id parent_id,
                          memory::memory_resource* resource)
-    : id_(id), name_(name), guid_(guid), registered_(true),
+    : id_(id), name_(name), guid_(guid),
       resource_(resource != nullptr ? resource : &memory::process_resource()),
       details_(memory::make<type_details>(resource_, resource_)) {
   details_->parent_id = parent_id;
 }
 
-type_record::type_record(const native_type_descriptor& descriptor, string_name name,
-                         caors::guid guid, type_semantics semantics) noexcept
-    : id_(descriptor.id), name_(name), guid_(guid), descriptor_(&descriptor),
-      semantics_(semantics) {}
-
 type_record::type_record(type_record&& other) noexcept
     : id_(other.id_), name_(other.name_), guid_(other.guid_), descriptor_(other.descriptor_),
-      semantics_(other.semantics_), registered_(other.registered_), resource_(other.resource_),
-      details_(std::exchange(other.details_, nullptr)) {}
+      resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
 
 type_record& type_record::operator=(type_record&& other) noexcept {
   if (this != &other) {
@@ -66,8 +60,6 @@ type_record& type_record::operator=(type_record&& other) noexcept {
     name_ = other.name_;
     guid_ = other.guid_;
     descriptor_ = other.descriptor_;
-    semantics_ = other.semantics_;
-    registered_ = other.registered_;
     resource_ = other.resource_;
     details_ = std::exchange(other.details_, nullptr);
   }
@@ -125,45 +117,6 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
   memory::destroy(details_, resource_);
   details_ = replacement.release();
   resource_ = resolved;
-}
-
-bool type_record::static_model_matches(const type_record& other) const noexcept {
-  const auto* a = descriptor_;
-  const auto* b = other.descriptor_;
-  if (!valid() || !other.valid() || id_ != other.id_ || !a || !b || a->size != b->size ||
-      a->alignment != b->alignment || bool(a->storage) != bool(b->storage) ||
-      (a->storage && (bool(a->storage->copy_construct) != bool(b->storage->copy_construct) ||
-                      bool(a->storage->relocate_nothrow) != bool(b->storage->relocate_nothrow))) ||
-      bool(a->native.value_construct) != bool(b->native.value_construct) ||
-      bool(a->native.copy_assign) != bool(b->native.copy_assign) ||
-      bool(a->native.move_assign) != bool(b->native.move_assign) ||
-      semantics_.kind != other.semantics_.kind || semantics_.wrapper != other.semantics_.wrapper ||
-      semantics_.key_type.id != other.semantics_.key_type.id ||
-      (semantics_.key_type.fallback != nullptr) !=
-          (other.semantics_.key_type.fallback != nullptr) ||
-      semantics_.value_type.id != other.semantics_.value_type.id ||
-      (semantics_.value_type.fallback != nullptr) !=
-          (other.semantics_.value_type.fallback != nullptr) ||
-      semantics_.indirect != other.semantics_.indirect ||
-      semantics_.nullable != other.semantics_.nullable ||
-      a->intrinsic.size() != b->intrinsic.size()) {
-    return false;
-  }
-
-  for (std::size_t index = 0; index < a->intrinsic.size(); ++index) {
-    const auto& lhs = a->intrinsic[index];
-    const auto& rhs = b->intrinsic[index];
-    if (lhs.key != rhs.key || (lhs.data != nullptr) != (rhs.data != nullptr)) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-void type_record::set_static_data(const type_record& source) noexcept {
-  descriptor_ = source.descriptor_;
-  semantics_ = source.semantics_;
 }
 
 type_details& type_record::ensure_details() {
@@ -443,20 +396,6 @@ const void* type_record::find_capability(cap::capability_key key) const noexcept
   for (const cap::detail::capability_data& capability : value->capabilities) {
     if (capability.key == key) {
       return capability.data;
-    }
-  }
-
-  return nullptr;
-}
-
-const void* type_record::find_static_capability(cap::capability_key key) const noexcept {
-  if (!descriptor_ || !key) {
-    return nullptr;
-  }
-
-  for (const auto& entry : descriptor_->intrinsic) {
-    if (entry.key == key && entry.data != nullptr) {
-      return entry.data;
     }
   }
 

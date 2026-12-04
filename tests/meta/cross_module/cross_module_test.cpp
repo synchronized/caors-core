@@ -12,7 +12,7 @@ using namespace caors::tests::cross_module;
 
 TEST_CASE("meta static type data is unique across translation units", "[meta]") {
   const caors::meta::type local = caors::meta::resolve<cross_module_static_type>();
-  CHECK(caors::meta::detail::type_access::data_of(local) == static_type_record_from_support_tu());
+  CHECK(caors::meta::detail::type_access::native_of(local) == native_descriptor_from_support_tu());
 
   const caors::meta::type sequence = caors::meta::resolve<std::vector<int>>();
   CHECK(caors::meta::cap::detail::selected_binding<caors::meta::cap::sequence>(sequence) ==

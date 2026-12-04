@@ -46,7 +46,7 @@ struct extension_transaction {
         if (it->record->guid())
           state.guids.erase(it->record->guid());
         state.cpp_types.erase(std::type_index{it->batch.cpp_type});
-        state.types.erase(it->batch.native.id().value());
+        state.types.erase(it->batch.native.id.value());
       }
     }
   }
@@ -64,7 +64,7 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
     for (auto& candidate : extensions_->batches) {
       auto& batch = *candidate;
       auto& applied = transaction.batches.emplace_back(applied_batch{batch});
-      const auto id = batch.native.id();
+      const auto id = batch.native.id;
       build_diagnostic target{{}, id, batch.name};
       target.extension = transaction.batches.size() - 1;
       auto* record = detail::find_type_record(state, id);
@@ -79,7 +79,7 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
         }
         record = detail::find_type_record(state, id);
         applied.created = true;
-      } else if (!record->static_model_matches(batch.native)) {
+      } else if (!record->descriptor() || !record->descriptor()->matches(batch.native)) {
         target.cause = registration_errc::inconsistent_type_model;
         target.name = record->name();
         return unexpected{target};

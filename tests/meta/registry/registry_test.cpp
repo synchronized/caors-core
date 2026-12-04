@@ -252,11 +252,11 @@ TEST_CASE("构建器移交注册代后拒绝迟交，候选不延长主构建器
   REQUIRE_FALSE(moved.commit());
   auto published = owner.build();
   REQUIRE(published);
-  CHECK(published->resolve<overlay_reflected_type>().registered());
+  CHECK(published->resolve(caors::type_id_of<overlay_reflected_type>()));
   CHECK_FALSE(owner.build());
   CHECK(owner.type<overlay_child_type>({}).commit() == closed);
   CHECK(late.commit() == closed);
-  CHECK_FALSE(published->resolve<overlay_base_type>().registered());
+  CHECK_FALSE(published->resolve(caors::type_id_of<overlay_base_type>()));
 }
 
 TEST_CASE("缺失基类的候选可在基类提交后重试") {

@@ -4,7 +4,7 @@
 #ifndef CAORS_META_DETAIL_REGISTRY_TEMPLATES_H_
 #define CAORS_META_DETAIL_REGISTRY_TEMPLATES_H_
 
-#include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
 
@@ -31,12 +31,12 @@ template <typename T>
     return type_info_status;
   }
 
-  const detail::type_record* fallback = detail::static_type_record_ptr_of<value_type>();
-  if (fallback == nullptr || !fallback->valid() || !fallback->descriptor()) {
+  const detail::native_type_descriptor* fallback = detail::native_descriptor_of<value_type>();
+  if (!fallback) {
     return {registration_errc::invalid_type};
   }
 
-  const error static_data_status = ensure_static_type_record(*fallback);
+  const error static_data_status = install_native_descriptor(*fallback);
   if (static_data_status) {
     return static_data_status;
   }

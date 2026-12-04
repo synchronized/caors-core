@@ -94,8 +94,8 @@ try_set_enum_from_argument(const cap::enumeration_facade& capability,
 [[nodiscard]] std::optional<any>
 try_make_converted_enum_property_any(meta::type expected, const any& source,
                                      property_write_options options) {
-  if (!expected || expected.kind() != meta::type_kind::enumeration ||
-      !should_try_property_conversion(options)) {
+  const auto capability = expected.capability<cap::enumeration>();
+  if (!capability || !should_try_property_conversion(options)) {
     return std::nullopt;
   }
 
@@ -105,7 +105,6 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
   }
 
   any target = any::default_construct(expected);
-  const auto capability = expected.capability<cap::enumeration>();
   auto view = capability.bind<cap::access::read_write>(target.ref());
   if (!view || !try_set_enum_from_argument(capability, *view, argument_value)) {
     return std::nullopt;
@@ -162,20 +161,6 @@ meta::type property::get_type() const noexcept {
   return property ? property->storage_info(detail::type_access::registry_of(owner_)).value_type
                   : meta::type{};
 }
-
-meta::type property::get_value_type() const noexcept { return get_type().get_value_type(); }
-
-meta::type property::get_element_type() const noexcept { return get_value_type(); }
-
-meta::type property::get_key_type() const noexcept { return get_type().get_key_type(); }
-
-meta::type property::get_first_type() const noexcept { return get_key_type(); }
-
-meta::type property::get_mapped_type() const noexcept { return get_value_type(); }
-
-meta::type property::get_second_type() const noexcept { return get_value_type(); }
-
-meta::type_kind property::kind() const noexcept { return get_type().kind(); }
 
 meta::wrapper_semantics property::wrapper_semantics() const noexcept {
   return get_type().wrapper();
@@ -279,17 +264,5 @@ bool property::try_set_any(const any& source, property_write_options options) co
   return property->try_set_value(nullptr, source) ||
          try_set_converted_runtime_value(*property, get_type(), nullptr, source, options);
 }
-
-bool property::is_sequence() const noexcept { return kind() == meta::type_kind::sequence; }
-
-bool property::is_set() const noexcept { return kind() == meta::type_kind::set; }
-
-bool property::is_associative() const noexcept { return kind() == meta::type_kind::associative; }
-
-bool property::is_pair() const noexcept { return kind() == meta::type_kind::pair; }
-
-bool property::is_tuple() const noexcept { return kind() == meta::type_kind::tuple; }
-
-bool property::is_variant() const noexcept { return kind() == meta::type_kind::variant; }
 
 } // namespace caors::meta

@@ -5,7 +5,7 @@
 #define CAORS_REGISTRATION_ENUM_BUILDER_H_
 
 #include "caors/meta/detail/pending_type_record.h"
-#include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/query.h"
@@ -197,9 +197,9 @@ private:
     if (!meta::cap::enumeration::validate(values_.binding))
       return meta::registration_errc::invalid_argument;
 
-    const meta::detail::type_record* fallback =
-        meta::detail::static_type_record_ptr_of<value_type>();
-    if (fallback == nullptr || !fallback->valid() || !fallback->descriptor()) {
+    const meta::detail::native_type_descriptor* fallback =
+        meta::detail::native_descriptor_of<value_type>();
+    if (!fallback) {
       return {meta::registration_errc::invalid_type};
     }
 

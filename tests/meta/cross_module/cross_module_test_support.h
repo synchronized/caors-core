@@ -30,7 +30,7 @@ struct cross_module_static_type {
   int value = 0;
 };
 
-[[nodiscard]] const void* static_type_record_from_support_tu() noexcept;
+[[nodiscard]] const void* native_descriptor_from_support_tu() noexcept;
 [[nodiscard]] const void* sequence_binding_from_support_tu() noexcept;
 [[nodiscard]] const void* scalar_binding_from_support_tu() noexcept;
 

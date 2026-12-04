@@ -230,7 +230,7 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
   const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
   REQUIRE(row_type);
   CHECK(row_type.id());
-  CHECK_FALSE(row_type.registered());
+  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(row_type));
   CHECK(row_type.name() == "std.vector<int>");
 
   caors::any_ref first_row = outer.at(0).try_borrow();
@@ -276,13 +276,17 @@ TEST_CASE("meta any - static type fields do not require container type registrat
   CHECK(values_field.get_type().name() == "std.vector<std.vector<int>>");
   CHECK(values_field.size() == sizeof(std::vector<std::vector<int>>));
   CHECK(values_field.alignment() == alignof(std::vector<std::vector<int>>));
-  CHECK(values_field.kind() == caors::meta::type_kind::sequence);
-  CHECK(static_cast<bool>(values_field.get_value_type().id()));
-  CHECK_FALSE(registry.resolve(values_field.get_value_type().id()).registered());
+  CHECK(values_field.get_type().capability<caors::meta::cap::sequence>());
+  CHECK(static_cast<bool>(
+      values_field.get_type().capability<caors::meta::cap::sequence>().element_type().id()));
+  CHECK_FALSE(
+      registry
+          .resolve(
+              values_field.get_type().capability<caors::meta::cap::sequence>().element_type().id())
+          .valid());
   CHECK(values_field.get_type());
-  CHECK_FALSE(values_field.get_type().registered());
-  CHECK(values_field.get_value_type());
-  CHECK_FALSE(values_field.get_value_type().registered());
+  CHECK_FALSE(registry.resolve(values_field.get_type().id()));
+  CHECK(values_field.get_type().capability<caors::meta::cap::sequence>().element_type());
 
   unregistered_nested_vector_holder holder{{{1, 2}, {3}}};
   auto outer = values_field.get_ref(caors::meta::make_any_ref(reflected, holder))

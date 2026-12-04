@@ -32,15 +32,9 @@ any type::create(construction_source source, std::span<const argument> args,
   return selected ? selected->invoke_borrowed(*this, args, resource) : any{};
 }
 
-std::size_t type::size() const noexcept {
-  const auto* record = detail::type_access::data_of(*this);
-  return record && record->descriptor() ? record->descriptor()->size : 0;
-}
+std::size_t type::size() const noexcept { return native_ ? native_->size : 0; }
 
-std::size_t type::alignment() const noexcept {
-  const auto* record = detail::type_access::data_of(*this);
-  return record && record->descriptor() ? record->descriptor()->alignment : 0;
-}
+std::size_t type::alignment() const noexcept { return native_ ? native_->alignment : 0; }
 
 bool type::value_constructible() const noexcept {
   const auto* native = native_ops();

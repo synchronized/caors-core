@@ -36,7 +36,7 @@ template <typename Value>
   using value_type = std::remove_cvref_t<Value>;
   static_assert(std::is_copy_constructible_v<value_type>);
   return default_argument(
-      any::copy_from_raw(detail::resolve_record_type<value_type>(nullptr), std::addressof(value)));
+      any::copy_from_raw(detail::resolve_native_type<value_type>(nullptr), std::addressof(value)));
 }
 
 /** @brief 创建一条方法参数名写入项。参数名按从左到右的顺序追加。 */

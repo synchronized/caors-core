@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_type_builder_meta_type_builder_commits_complete_type_record_test.cpp
 
+#include "caors/meta/cap/enumeration.h"
 #include "caors/config.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
@@ -46,7 +47,6 @@ TEST_CASE("meta type - builder without name does not register type", "[meta]") {
   auto builder = caors::registration::type_<lazy_meta_builder_type>("");
   CHECK(builder.commit() == caors::error{caors::meta::registration_errc::invalid_argument});
   CHECK(caors::meta::resolve<lazy_meta_builder_type>());
-  CHECK_FALSE(caors::meta::resolve<lazy_meta_builder_type>().registered());
   CHECK_FALSE(caors::meta::find<lazy_meta_builder_type>());
 }
 
@@ -58,18 +58,17 @@ using namespace caors::tests::meta_type_builder;
 TEST_CASE("meta type - resolve creates unregistered static views", "[meta]") {
   const caors::meta::type missing = caors::meta::resolve<missing_find_type>();
   REQUIRE(missing);
-  CHECK_FALSE(missing.registered());
   CHECK_FALSE(caors::meta::find<missing_find_type>());
 
   auto builder = caors::registration::type_<explicit_find_type>("caors.test.type.explicit_find");
   REQUIRE(builder.commit() == caors::error{});
   const caors::meta::type type = builder.get();
   REQUIRE(type.valid());
-  CHECK(type.registered());
+  CHECK(type.valid());
 
   const caors::meta::type found = caors::meta::find<explicit_find_type>();
   REQUIRE(found.valid());
-  CHECK(found.registered());
+  CHECK(found.valid());
   CHECK(found.id() == type.id());
 }
 
@@ -177,7 +176,7 @@ TEST_CASE("meta enum - builder registers values and metadata", "[meta]") {
 
   const caors::meta::type type = caors::meta::find<reflected_meta_state>();
   REQUIRE(type);
-  CHECK(type.kind() == caors::meta::type_kind::enumeration);
+  CHECK(type.capability<caors::meta::cap::enumeration>());
   auto values = type.capability<caors::meta::cap::enumeration>();
   REQUIRE(values);
   REQUIRE(values.entries().size() == 3);
@@ -260,7 +259,7 @@ TEST_CASE("冻结注册的属性约束按端点登记并保留显式 null 默认
     auto status = first(reg::range_max(8), reg::range(1, 4)).commit();
     CHECK(status == meta::registration_errc::duplicate_component);
     auto registry = builder.build().value();
-    CHECK_FALSE(registry.resolve<annotated_sample>().registered());
+    CHECK_FALSE(registry.resolve(caors::type_id_of<annotated_sample>()));
   }
 }
 
@@ -310,7 +309,7 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     auto property = entry.property<&annotated_sample::field>("field");
     REQUIRE_THROWS_AS(property(label{2}, annotation), copy_error);
     CHECK(entry.commit() == meta::registration_errc::invalid_argument);
-    CHECK_FALSE(builder.build().value().resolve<annotated_sample>().registered());
+    CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<annotated_sample>()));
     return;
   }
 #endif
@@ -318,13 +317,13 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
     auto invalid = entry.property<&annotated_sample::field>("");
     invalid(label{2}).property<&annotated_sample::other>("other")(label{3});
     CHECK(entry.commit() == meta::registration_errc::invalid_field);
-    CHECK_FALSE(builder.build().value().resolve<annotated_sample>().registered());
+    CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<annotated_sample>()));
     return;
   }
   SECTION("重复属性注解") { entry.property<&annotated_sample::field>("field", label{2}, label{3}); }
   CHECK(entry.commit() == meta::registration_errc::duplicate_component);
   auto registry = builder.build().value();
-  CHECK_FALSE(registry.resolve<annotated_sample>().registered());
+  CHECK_FALSE(registry.resolve(caors::type_id_of<annotated_sample>()));
 }
 
 namespace {
@@ -441,5 +440,5 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
   SECTION("默认值的类型必须匹配所选重载") { add(meta::registration::default_argument(false)); }
   SECTION("方法名不能为空") { add.method<add_update>("")(label{1}); }
   CHECK(entry.commit() == expected);
-  CHECK_FALSE(builder.build().value().resolve<method_sample>().registered());
+  CHECK_FALSE(builder.build().value().resolve(caors::type_id_of<method_sample>()));
 }

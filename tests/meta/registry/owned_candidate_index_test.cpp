@@ -106,7 +106,7 @@ TEST_CASE("候选索引分配失败后可重试冻结，已冻结的旧代保持
   auto visible = result->resolve<left_owner>().capability<contract>().candidates();
   REQUIRE(visible.size() == 1);
   CHECK(visible.front().same_context_type(result->resolve<both>()));
-  CHECK(result->resolve<left_only>().registered());
+  CHECK(result->resolve(caors::type_id_of<left_only>()));
   CHECK(old_facade.candidates().empty());
   CHECK_FALSE(next.build());
 }

@@ -16,43 +16,26 @@
 #include "detail/registry_state.h"
 
 namespace caors::meta {
-const detail::type_record* detail::type_access::data_of(const type& value) noexcept {
-  return value.data_;
-}
-
-bool type::valid() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr && data->valid() && data->descriptor();
-}
+bool type::valid() const noexcept { return native_ != nullptr; }
 
 const core::storage_ops* type::storage_ops() const noexcept {
-  const auto* record = detail::type_access::data_of(*this);
-  return record && record->descriptor() ? record->descriptor()->storage : nullptr;
+  return native_ ? native_->storage : nullptr;
 }
 
 const native_type_ops* type::native_ops() const noexcept {
-  const auto* record = detail::type_access::data_of(*this);
-  return record && record->descriptor() ? &record->descriptor()->native : nullptr;
-}
-
-bool type::registered() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr && data->registered();
+  return native_ ? &native_->native : nullptr;
 }
 
 type_id type::id() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->id() : type_id::invalid();
+  return native_ ? native_->id : data_ ? data_->id() : type_id{};
 }
 
 base::string_name type::name() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->name() : base::string_name{};
+  return data_ ? data_->name() : native_ ? native_->name : base::string_name{};
 }
 
 base::guid type::guid() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->guid() : base::guid::nil();
+  return data_ ? data_->guid() : native_ ? native_->guid : base::guid{};
 }
 
 type_id type::parent_id() const noexcept {
@@ -68,11 +51,6 @@ type type::parent() const noexcept {
   return registry_->find_type(parent_id());
 }
 
-type_kind type::kind() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->semantics().kind : type_kind::value;
-}
-
 cap::scalar_kind type::scalar() const noexcept {
   const auto* binding = cap::detail::selected_binding<cap::scalar>(*this);
   return binding ? binding->ops.kind : cap::scalar_kind::none;
@@ -81,29 +59,18 @@ cap::scalar_kind type::scalar() const noexcept {
 bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
 
 wrapper_semantics type::wrapper() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->semantics().wrapper : wrapper_semantics::none;
+  return native_ ? native_->wrapper : wrapper_semantics::none;
 }
 
-bool type::indirect() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr && data->semantics().indirect;
+bool type::indirect() const noexcept { return native_ && native_->wrapped_type; }
+
+bool type::nullable() const noexcept { return native_ && native_->nullable; }
+
+type type::wrapped_type() const noexcept {
+  if (!indirect())
+    return {};
+  return detail::make_type_view(registry_, native_->wrapped_id, native_->wrapped_type());
 }
-
-bool type::nullable() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr && data->semantics().nullable;
-}
-
-namespace {
-
-[[nodiscard]] type type_relation_view(const registry* source_registry,
-                                      const detail::type_relation& relation) noexcept {
-  return relation.valid() ? detail::make_type_view(source_registry, relation.id, relation.fallback)
-                          : type{};
-}
-
-} // namespace
 
 std::span<const native_construction> type::constructions() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);
@@ -113,55 +80,6 @@ std::span<const native_construction> type::constructions() const noexcept {
 const metadata_set& type::metadata() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);
   return record ? record->metadata() : detail::empty_metadata_set();
-}
-
-type type::get_value_type() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  if (data == nullptr) {
-    return {};
-  }
-
-  switch (data->semantics().kind) {
-  case type_kind::value:
-  case type_kind::enumeration:
-    return *this;
-  case type_kind::raw_pointer:
-  case type_kind::wrapper:
-  case type_kind::sequence:
-  case type_kind::set:
-  case type_kind::associative:
-  case type_kind::pair:
-    return type_relation_view(registry_, data->semantics().value_type);
-  case type_kind::tuple:
-  case type_kind::variant:
-    break;
-  }
-
-  return {};
-}
-
-type type::get_key_type() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  if (data == nullptr) {
-    return {};
-  }
-
-  switch (data->semantics().kind) {
-  case type_kind::associative:
-  case type_kind::pair:
-    return type_relation_view(registry_, data->semantics().key_type);
-  case type_kind::value:
-  case type_kind::enumeration:
-  case type_kind::raw_pointer:
-  case type_kind::wrapper:
-  case type_kind::sequence:
-  case type_kind::set:
-  case type_kind::tuple:
-  case type_kind::variant:
-    break;
-  }
-
-  return {};
 }
 
 std::size_t type::property_count() const noexcept {
@@ -309,15 +227,8 @@ type type::find_nested(std::string_view nested_name) const {
 
 namespace detail {
 
-type make_type_view(registry& registry, type_id id, const type_record* fallback) noexcept {
-  return make_type_view(std::as_const(registry), id, fallback);
-}
-
-type make_type_view(const registry& registry, type_id id, const type_record* fallback) noexcept {
-  return make_type_view(&registry, id, fallback);
-}
-
-type make_type_view(const registry* context, type_id id, const type_record* fallback) noexcept {
+type make_type_view(const registry* context, type_id id,
+                    const native_type_descriptor* fallback) noexcept {
   if (context && id) {
     meta::type registered = context->find_type(id);
     if (registered) {
@@ -325,11 +236,11 @@ type make_type_view(const registry* context, type_id id, const type_record* fall
     }
   }
 
-  if (fallback == nullptr || !fallback->valid() || !fallback->descriptor()) {
+  if (!fallback) {
     return {};
   }
 
-  return type_access::make(context, fallback);
+  return type_access::from_native(context, fallback);
 }
 
 } // namespace detail

@@ -22,7 +22,7 @@ struct extension_entry {
 };
 
 struct extension_batch {
-  const type_record& native;
+  const native_type_descriptor& native;
   const std::type_info& cpp_type;
   string_name name;
   base::vector<extension_entry> entries;
@@ -116,7 +116,8 @@ public:
 private:
   friend class registry_builder;
   extension_builder(const std::shared_ptr<detail::extension_queue>& queue,
-                    const detail::type_record& native, string_name name, memory_resource& resource)
+                    const detail::native_type_descriptor& native, string_name name,
+                    memory_resource& resource)
       : queue_(queue), resource_(&resource),
         batch_(memory::make_unique<detail::extension_batch>(
             &resource, native, typeid(T), name,

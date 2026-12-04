@@ -469,7 +469,7 @@ TEST_CASE("冻结计划拒绝错误的 Codec 宿主与冲突的显式策略", "[
   }
   auto registry = builder.build().value();
   plan_set_builder plans{registry};
-  REQUIRE_FALSE(plans.add_root(registry.resolve<other>().registered()
+  REQUIRE_FALSE(plans.add_root(registry.resolve(caors::type_id_of<other>())
                                    ? registry.resolve<other>()
                                    : registry.resolve<sample>()));
   CHECK_FALSE(plans.build());
@@ -574,6 +574,10 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   SECTION("显式选择关联容器") {
     native.metadata(use_capability<mc::associative>{});
     expected = core::value_kind::map;
+  }
+  SECTION("显式 Record 授权支持具有固有序列能力的类型") {
+    native.metadata(record{record_policy::all});
+    expected = core::value_kind::record;
   }
   SECTION("两个显式选择冲突") {
     native.metadata(use_capability<mc::sequence>{}).metadata(use_capability<mc::associative>{});

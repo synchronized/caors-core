@@ -21,14 +21,17 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
   auto value = reflected.find_property("value");
   REQUIRE(value);
-  CHECK(value.kind() == caors::meta::type_kind::pair);
-  CHECK(value.is_pair());
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>());
   CHECK(value.get_type().name() == "std.pair<int,caors.string>");
-  CHECK(value.get_first_type().id() == registered_type_id("int"));
-  CHECK(value.get_first_type().name() == "int");
-  CHECK(value.get_second_type().id() == registered_type_id("caors.string"));
-  CHECK(value.get_second_type().name() == "caors.string");
-  CHECK(value.get_value_type().id() == registered_type_id("caors.string"));
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        registered_type_id("int"));
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(0).name() == "int");
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id("caors.string"));
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).name() ==
+        "caors.string");
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id("caors.string"));
 
   pair_holder instance{{7, caors::string{"seven"}}};
   auto pair = value.get_ref(caors::meta::make_any_ref(reflected, instance))
@@ -72,8 +75,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 
   auto value = reflected.find_property("value");
   REQUIRE(value);
-  CHECK(value.kind() == caors::meta::type_kind::tuple);
-  CHECK(value.is_tuple());
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>());
   CHECK(value.get_type().name() == "std.tuple<int,caors.string,float>");
 
   tuple_holder instance{std::tuple<int, caors::string, float>{7, caors::string{"seven"}, 1.5F}};
@@ -131,8 +133,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
 
   auto value = reflected.find_property("value");
   REQUIRE(value);
-  CHECK(value.kind() == caors::meta::type_kind::variant);
-  CHECK(value.is_variant());
+  CHECK(value.get_type().capability<caors::meta::cap::variant>());
   CHECK(value.get_type().name() == "std.variant<int,caors.string,float>");
 
   variant_holder instance{std::variant<int, caors::string, float>{7}};

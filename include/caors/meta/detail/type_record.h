@@ -10,7 +10,7 @@
 #include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/detail/native_type_descriptor.h"
 #include "caors/meta/detail/parent_cast_ops.h"
-#include "caors/meta/detail/static_type_record_fwd.h"
+#include "caors/meta/detail/native_type_descriptor_fwd.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
@@ -35,24 +35,6 @@ struct method_position {
   std::size_t overload{};
 };
 
-/** @brief 类型语义中引用的另一个 C++ 类型。 */
-struct type_relation {
-  type_id id{};
-  const type_record* fallback = nullptr;
-
-  [[nodiscard]] constexpr bool valid() const noexcept { return id && fallback != nullptr; }
-};
-
-/** @brief C++ 类型的运行期语义摘要。 */
-struct type_semantics {
-  type_kind kind = type_kind::value;
-  wrapper_semantics wrapper = wrapper_semantics::none;
-  type_relation key_type{};
-  type_relation value_type{};
-  bool indirect = false;
-  bool nullable = false;
-};
-
 /** @brief 注册类型内部声明的嵌套类型关系。 */
 struct nested_type_data {
   string_name name{};
@@ -74,8 +56,6 @@ public:
   type_record() = default;
   type_record(type_id id, string_name name = {}, caors::guid guid = caors::guid::nil(),
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
-  type_record(const native_type_descriptor& descriptor, string_name name, caors::guid guid,
-              type_semantics semantics) noexcept;
   type_record(const type_record& other) = delete;
   type_record& operator=(const type_record& other) = delete;
   type_record(type_record&&) noexcept;
@@ -87,13 +67,10 @@ public:
   [[nodiscard]] constexpr caors::guid guid() const noexcept { return guid_; }
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] const native_type_descriptor* descriptor() const noexcept { return descriptor_; }
-  [[nodiscard]] constexpr const type_semantics& semantics() const noexcept { return semantics_; }
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 
   [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id_); }
-  [[nodiscard]] constexpr bool registered() const noexcept { return valid() && registered_; }
   [[nodiscard]] constexpr memory::memory_resource* resource() const noexcept { return resource_; }
-  [[nodiscard]] bool static_model_matches(const type_record& other) const noexcept;
 
   /** @brief 将记录拥有的动态存储迁移到指定注册表资源。 */
   void rebind_resource(memory::memory_resource* resource);
@@ -101,7 +78,7 @@ public:
   constexpr void set_name(string_name name) noexcept { name_ = name; }
   constexpr void set_guid(caors::guid guid) noexcept { guid_ = guid; }
   void set_parent_id(type_id parent_id);
-  void set_static_data(const type_record& source) noexcept;
+  void set_descriptor(const native_type_descriptor& native) noexcept { descriptor_ = &native; }
   void set_parent_cast(parent_cast_ops cast);
 
   [[nodiscard]] bool members_valid() const noexcept;
@@ -127,7 +104,6 @@ public:
   [[nodiscard]] bool contains_nested_type(type_id id) const noexcept;
   [[nodiscard]] error add_nested_type(nested_type_data nested_type);
   [[nodiscard]] const void* find_capability(cap::capability_key key) const noexcept;
-  [[nodiscard]] const void* find_static_capability(cap::capability_key key) const noexcept;
   [[nodiscard]] bool contains_capability(cap::capability_key key) const noexcept;
   [[nodiscard]] error
   add_owned_capability(cap::capability_key key,
@@ -141,8 +117,6 @@ private:
   string_name name_{};
   caors::guid guid_{};
   const native_type_descriptor* descriptor_{};
-  type_semantics semantics_{};
-  bool registered_ = false;
   memory::memory_resource* resource_ = &memory::process_resource();
   type_details* details_ = nullptr;
 };

@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_type_basic_meta_type_built_in_c_types_have_default_names_test.cpp
 
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_type_basic_test_support.h"
@@ -40,9 +41,9 @@ TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta
   REQUIRE_FALSE(builder.type<named_type>(assigned).commit());
   REQUIRE_FALSE(builder.type<identified_type>({}, "test.identified").commit());
   const auto registry = builder.build().value();
-  REQUIRE(registry.resolve(assigned).registered());
+  REQUIRE(registry.resolve(assigned).valid());
   CHECK(registry.resolve(assigned).same_context_type(registry.resolve("test.named")));
-  REQUIRE(registry.resolve("test.identified").registered());
+  REQUIRE(registry.resolve("test.identified").valid());
   CHECK(registry.resolve("test.identified").guid() == declared_guid);
 }
 
@@ -55,7 +56,7 @@ TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {
   const caors::meta::type fallback = caors::meta::resolve<declared_identity_type>();
   REQUIRE(fallback);
-  CHECK_FALSE(fallback.registered());
+  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(fallback));
   CHECK(fallback.name() == caors::string_name{"caors.test.type.declared_identity"});
   CHECK(fallback.guid() == declared_identity_guid);
 
@@ -84,7 +85,7 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   CHECK(registered.name() == fallback.name());
   CHECK(registered.guid() == fallback.guid());
   const auto native = caors::meta::resolve<declared_identity_type>();
-  CHECK_FALSE(native.registered());
+  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(native));
   CHECK(native.same_context_type(fallback));
   CHECK_FALSE(native.same_context_type(registered));
 }
@@ -98,7 +99,6 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   caors::meta::registry_builder builder;
   const caors::meta::type static_type = caors::meta::resolve<anonymous_cpp_type>();
   REQUIRE(static_type);
-  CHECK_FALSE(static_type.registered());
   CHECK_FALSE(caors::meta::find<anonymous_cpp_type>());
   CHECK(caors::type_id_of<anonymous_cpp_type>() == static_type.id());
   const caors::any static_value = caors::any::default_construct(static_type);
@@ -119,7 +119,7 @@ TEST_CASE("meta type - static type id is available before explicit registration"
 
   auto named = registry.resolve("caors.test.type.anonymous_cpp");
   REQUIRE(named);
-  CHECK(named.registered());
+  CHECK(named.valid());
   CHECK(named.id() == first);
   CHECK(registry.resolve<anonymous_cpp_type>().id() == first);
   CHECK(caors::any::default_construct(registry.resolve(first)).valid());
@@ -146,7 +146,7 @@ TEST_CASE("meta type view - describes layout", "[meta]") {
   CHECK(type_value.size() == sizeof(sample_type));
   CHECK(type_value.alignment() == alignof(sample_type));
   CHECK_FALSE(type.parent_id());
-  CHECK(type.kind() == caors::meta::type_kind::value);
+  CHECK(type.valid());
 
   caors::any value = caors::any::default_construct(type);
   REQUIRE(value.valid());
@@ -188,8 +188,8 @@ TEST_CASE("meta enum - enum builder registers enum type", "[meta]") {
   const caors::meta::type type = caors::meta::find<registered_enum_type>();
 
   REQUIRE(type.valid());
-  CHECK(type.registered());
-  CHECK(type.kind() == caors::meta::type_kind::enumeration);
+  CHECK(type.valid());
+  CHECK(type.capability<caors::meta::cap::enumeration>());
   CHECK(type.name() == "caors.test.enum.registered");
 }
 

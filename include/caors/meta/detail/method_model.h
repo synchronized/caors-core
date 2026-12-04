@@ -21,7 +21,7 @@ template <typename Return, typename Call>
     return invoke_result::void_value();
   } else {
     using T = std::remove_cvref_t<Return>;
-    auto type = resolve_record_type<T>(context);
+    auto type = resolve_native_type<T>(context);
     if constexpr (std::is_lvalue_reference_v<Return>) {
       auto& returned = call();
       return invoke_result::reference(any_ref::from(type, std::addressof(returned)));
@@ -86,7 +86,7 @@ template <typename Return>
   if constexpr (std::is_void_v<method_value_type<Return>>) {
     return {};
   } else {
-    return resolve_record_type<Return>(context);
+    return resolve_native_type<Return>(context);
   }
 }
 
@@ -100,7 +100,7 @@ template <typename... Arguments>
       return std::nullopt;
     }
 
-    std::array<meta::type, sizeof...(Arguments)> types{resolve_record_type<Arguments>(context)...};
+    std::array<meta::type, sizeof...(Arguments)> types{resolve_native_type<Arguments>(context)...};
     if (!types[index]) {
       return std::nullopt;
     }
@@ -124,7 +124,7 @@ bool method_model_dispatch(void*, method_request_kind kind, request_payload payl
     if constexpr (std::is_void_v<Owner>) {
       request.result = {};
     } else {
-      request.result = resolve_record_type<Owner>(request.context);
+      request.result = resolve_native_type<Owner>(request.context);
     }
     return true;
   }

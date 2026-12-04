@@ -6,12 +6,13 @@
 
 namespace caors::meta::cap::detail {
 const void* find_contract_binding(const meta::type& owner, cap::capability_id id) noexcept {
-  const auto* record = meta::detail::type_access::data_of(owner);
-  if (!record || !id)
+  if (!id)
     return nullptr;
-  if (const auto* binding = record->find_capability(id))
-    return binding;
-  return record->find_static_capability(id);
+  if (const auto* record = meta::detail::type_access::registered_data_of(owner))
+    if (const auto* binding = record->find_capability(id))
+      return binding;
+  const auto* native = meta::detail::type_access::native_of(owner);
+  return native ? native->find_capability(id) : nullptr;
 }
 
 } // namespace caors::meta::cap::detail

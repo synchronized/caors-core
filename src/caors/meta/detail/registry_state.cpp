@@ -62,8 +62,8 @@ build_diagnostic validate_representations(const registry_state& state) {
     const type_record* record = entry.second.get();
     while (record) {
       auto* raw = record->find_capability(contract);
-      if (!raw)
-        raw = record->find_static_capability(contract);
+      if (!raw && record->descriptor())
+        raw = record->descriptor()->find_capability(contract);
       if (!raw)
         break;
       auto [it, added] = complete.try_emplace(record, false);
@@ -91,7 +91,7 @@ build_diagnostic validate_representations(const registry_state& state) {
 
 build_diagnostic validate_registry(const registry_state& state) {
   for (const auto& [raw_id, stored] : state.types) {
-    if (stored == nullptr || !stored->registered() || stored->id().value() != raw_id) {
+    if (stored == nullptr || !stored->valid() || stored->id().value() != raw_id) {
       return {registration_errc::invalid_type, stored ? stored->id() : type_id{},
               stored ? stored->name() : string_name{}};
     }

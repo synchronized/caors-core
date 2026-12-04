@@ -275,7 +275,7 @@ private:
         if (!child)
           return child;
         plans_.nodes[index].codec_children.push_back(
-            {*child, native.registered() ? native.guid() : base::guid{}});
+            {*child, plans_.registry.resolve(native.id()).guid()});
       }
       auto references = freeze_codec_references(codec->data, plans_, plans_.nodes[index]);
       if (!references)
@@ -420,10 +420,9 @@ private:
       }
       return index;
     }
-    const auto kind = type.kind();
-    const bool record_kind = kind == meta::type_kind::value || kind == meta::type_kind::pair ||
-                             kind == meta::type_kind::tuple;
-    if (!policy || !type.guid() || !record_kind || type.is_scalar())
+    // Record 由本代显式授权；借用视图和间接值须使用对应的持久化策略。
+    if (!local || !policy || !type.guid() || type.indirect() || type.is_scalar() || enumeration ||
+        (seq && !seq->data.owns_elements))
       return failure(errc::unsupported);
     plans_.nodes[index].nullability = detail::plan_nullability::never_null;
     plans_.nodes[index].guid = type.guid();

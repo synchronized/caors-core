@@ -24,14 +24,15 @@ TEST_CASE("meta - associative property view exposes key and value metadata", "[m
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
-  CHECK(values.kind() == caors::meta::type_kind::associative);
-  CHECK(values.is_associative());
+  CHECK(values.get_type().capability<caors::meta::cap::associative>());
   CHECK(values.get_type().name() == "caors.hash_map<int,int>");
-  CHECK(values.get_key_type().id() == registered_type_id("int"));
-  CHECK(values.get_key_type().name() == "int");
-  CHECK(values.get_value_type().id() == registered_type_id("int"));
-  CHECK(values.get_mapped_type().id() == registered_type_id("int"));
-  CHECK(values.get_mapped_type().name() == "int");
+  CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().id() ==
+        registered_type_id("int"));
+  CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().name() == "int");
+  CHECK(values.get_type().capability<caors::meta::cap::associative>().mapped_type().id() ==
+        registered_type_id("int"));
+  CHECK(values.get_type().capability<caors::meta::cap::associative>().mapped_type().name() ==
+        "int");
 }
 
 // 原测试文件：meta_associative_associative_view_supports_dynamic_operations_test.cpp
@@ -106,12 +107,11 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
 
   auto values = reflected.find_property("values");
   REQUIRE(values);
-  CHECK(values.kind() == caors::meta::type_kind::set);
-  CHECK(values.is_set());
+  CHECK(values.get_type().capability<caors::meta::cap::set>());
   CHECK(values.get_type().name() == "caors.hash_set<int>");
-  CHECK(values.get_value_type().id() == registered_type_id("int"));
-  CHECK(values.get_element_type().id() == registered_type_id("int"));
-  CHECK(values.get_element_type().name() == "int");
+  CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().id() ==
+        registered_type_id("int"));
+  CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().name() == "int");
 
   hash_set_holder instance{};
   namespace cap = caors::meta::cap;

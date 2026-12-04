@@ -26,8 +26,8 @@ TEST_CASE("meta - registration builder accepts fields with unregistered static t
   auto field = reflected.find_property("field");
   REQUIRE(field);
   CHECK(field.get_type().name().empty());
-  CHECK_FALSE(registry.resolve(field.get_type().id()).registered());
-  CHECK(field.get_value_type().id() == field.get_type().id());
+  CHECK_FALSE(registry.resolve(field.get_type().id()).valid());
+  CHECK(field.get_type().id() == caors::type_id_of<unregistered_field>());
   CHECK_FALSE(field.indirect());
 
   owner instance{};

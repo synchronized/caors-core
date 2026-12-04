@@ -41,7 +41,7 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
           "[registration]") {
   const caors::meta::type fallback = caors::meta::resolve<registration_actor>();
   REQUIRE(fallback);
-  REQUIRE_FALSE(fallback.registered());
+  REQUIRE_FALSE(caors::meta::detail::type_access::registered_data_of(fallback));
   const auto* fallback_value_ops = fallback.storage_ops();
   REQUIRE(fallback_value_ops != nullptr);
 
@@ -55,9 +55,9 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   REQUIRE(status == caors::error{});
 
   const caors::meta::type meta_type = caors::meta::find<registration_actor>();
-  REQUIRE(meta_type.registered());
+  REQUIRE(meta_type.valid());
   CHECK(meta_type.name() == caors::base::string_name{"caors.test.registration.actor"});
-  CHECK(meta_type.kind() == fallback.kind());
+  CHECK(meta_type.id() == fallback.id());
   const auto* registered_value_ops = meta_type.storage_ops();
   REQUIRE(registered_value_ops != nullptr);
   CHECK(registered_value_ops->size == fallback_value_ops->size);
@@ -88,7 +88,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
               .commit() == caors::error{});
 
   const caors::meta::type old_meta_type = caors::meta::find<duplicate_actor>();
-  REQUIRE(old_meta_type.registered());
+  REQUIRE(old_meta_type.valid());
   REQUIRE(static_cast<bool>(old_meta_type.find_property("first")));
   REQUIRE_FALSE(static_cast<bool>(old_meta_type.find_property("second")));
 
@@ -101,7 +101,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
   CHECK(duplicate_status == caors::meta::registration_errc::duplicate_id);
 
   const caors::meta::type meta_type = caors::meta::find<duplicate_actor>();
-  REQUIRE(meta_type.registered());
+  REQUIRE(meta_type.valid());
   CHECK(static_cast<bool>(meta_type.find_property("first")));
   CHECK_FALSE(static_cast<bool>(meta_type.find_property("second")));
   CHECK(static_cast<bool>(old_meta_type.find_property("first")));
@@ -125,7 +125,7 @@ TEST_CASE("registration - type builder validate does not publish type", "[regist
   CHECK_FALSE(caors::meta::find<registration_validate_type>());
 
   REQUIRE(builder.commit() == caors::error{});
-  CHECK(caors::meta::find<registration_validate_type>().registered());
+  CHECK(caors::meta::find<registration_validate_type>().valid());
 }
 
 TEST_CASE("registration - type builder rejects repeated field annotations before publish",

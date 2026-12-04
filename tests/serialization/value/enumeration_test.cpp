@@ -106,7 +106,7 @@ TEST_CASE("重复枚举注解拒绝整项注册，不可移动注解可原位构
   auto candidate = builder.type<state>(state_id);
   candidate.value("active", state::active)(label{1}, label{2});
   CHECK(candidate.commit() == meta::registration_errc::duplicate_component);
-  REQUIRE_FALSE(builder.build().value().resolve<state>().registered());
+  REQUIRE_FALSE(builder.build().value().resolve(caors::type_id_of<state>()));
 
   auto binding = model<state>::make({{"active", state::active}});
   auto& metadata = binding.data.entries.front().metadata();

@@ -101,13 +101,13 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
   CHECK(batch.diagnostic_message().empty());
 
   const caors::meta::type actor_type = caors::meta::find<batch_actor>();
-  REQUIRE(actor_type.registered());
+  REQUIRE(actor_type.valid());
   CHECK(actor_type.name() == caors::base::string_name{"caors.test.registration.batch.actor"});
   CHECK(static_cast<bool>(actor_type.find_property("id")));
   CHECK(actor_type.metadata().find<caors::serialization::record>());
 
   const caors::meta::type state_type = caors::meta::find<batch_state>();
-  REQUIRE(state_type.registered());
+  REQUIRE(state_type.valid());
   auto values = state_type.capability<caors::meta::cap::enumeration>();
   REQUIRE(values);
   CHECK(values.entries().size() == 2);
@@ -187,8 +187,8 @@ TEST_CASE("registration batch - explicit context registers into local registry",
 
   REQUIRE(batch.commit() == caors::error{});
 
-  CHECK(caors::meta::find<batch_context_type>(ctx).registered());
-  CHECK(caors::meta::find<batch_context_enum>(ctx).registered());
+  CHECK(caors::meta::find<batch_context_type>(ctx).valid());
+  CHECK(caors::meta::find<batch_context_enum>(ctx).valid());
   CHECK_FALSE(caors::meta::find<batch_context_type>());
   CHECK_FALSE(caors::meta::find<batch_context_enum>());
 }
@@ -216,11 +216,11 @@ TEST_CASE("registration batch - keeps prior commits when a later item fails", "[
   CHECK(diagnostic->index == 1);
 
   const caors::meta::type first_type = caors::meta::find<batch_lifecycle_first_type>();
-  REQUIRE(first_type.registered());
+  REQUIRE(first_type.valid());
   CHECK(static_cast<bool>(first_type.find_property("value")));
 
   const caors::meta::type duplicate_type = caors::meta::find<batch_lifecycle_duplicate_type>();
-  REQUIRE(duplicate_type.registered());
+  REQUIRE(duplicate_type.valid());
   CHECK(static_cast<bool>(duplicate_type.find_property("old_value")));
   CHECK_FALSE(static_cast<bool>(duplicate_type.find_property("new_value")));
 

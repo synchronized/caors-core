@@ -37,13 +37,13 @@ TEST_CASE("registration - meta registry init runs registrations without becoming
   REQUIRE(type.valid());
 
   CHECK(caors::meta::init_registry() == caors::error{});
-  CHECK(caors::meta::find<macro_actor>().registered());
+  CHECK(caors::meta::find<macro_actor>().valid());
 
   REQUIRE(caors::registration::type_<late_actor>("caors.test.init.late")
               .metadata("enabled", true)
               .commit() == caors::error{});
   const caors::meta::type late_type = caors::meta::find<late_actor>();
-  REQUIRE(late_type.registered());
+  REQUIRE(late_type.valid());
   const auto* enabled = late_type.metadata().find(caors::string_name{"enabled"});
   REQUIRE(enabled);
   CHECK(*enabled->get_if<bool>());

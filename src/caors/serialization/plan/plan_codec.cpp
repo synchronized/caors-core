@@ -283,7 +283,8 @@ private:
     if (issue)
       return issue->cause;
     const auto type = source.get_type();
-    if (!source || !plans_.registry.owns(type) || !type.registered() || !type.guid()) {
+    if (!source || !plans_.registry.owns(type) || !plans_.registry.resolve(type.id()) ||
+        !type.guid()) {
       issue = plan_error{errc::invalid_type};
       issue->path.emplace_back(name);
       return issue->cause;

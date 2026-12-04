@@ -57,25 +57,6 @@ public:
   /** @brief 查询属性声明类型视图。 */
   [[nodiscard]] meta::type get_type() const noexcept;
 
-  /** @brief 查询统一 value 类型。容器属性返回元素或 mapped/value 类型。 */
-  [[nodiscard]] meta::type get_value_type() const noexcept;
-
-  /** @brief 查询 sequence/set 属性的元素类型，等价于对应语义下的 `get_value_type()`。 */
-  [[nodiscard]] meta::type get_element_type() const noexcept;
-
-  /** @brief 查询 associative 属性的 key 类型。 */
-  [[nodiscard]] meta::type get_key_type() const noexcept;
-
-  /** @brief 查询 pair 属性的 first 类型，当前等价于对应语义下的 `get_key_type()`。 */
-  [[nodiscard]] meta::type get_first_type() const noexcept;
-
-  /** @brief 查询 associative 属性的 mapped/value 类型，等价于 `get_value_type()`。 */
-  [[nodiscard]] meta::type get_mapped_type() const noexcept;
-
-  /** @brief 查询 pair 属性的 second 类型，当前等价于对应语义下的 `get_value_type()`。 */
-  [[nodiscard]] meta::type get_second_type() const noexcept;
-
-  [[nodiscard]] meta::type_kind kind() const noexcept;
   [[nodiscard]] meta::wrapper_semantics wrapper_semantics() const noexcept;
   [[nodiscard]] bool indirect() const noexcept;
   [[nodiscard]] bool nullable() const noexcept;
@@ -108,24 +89,6 @@ public:
 
   /** @brief 从精确 C++ 运行期值写入全局属性。成员属性会返回 false。 */
   bool try_set_any(const any& source, property_write_options options = {}) const;
-
-  /** @brief 判断属性是否是顺序容器。 */
-  [[nodiscard]] bool is_sequence() const noexcept;
-
-  /** @brief 判断属性是否是集合容器。 */
-  [[nodiscard]] bool is_set() const noexcept;
-
-  /** @brief 判断属性是否是关联容器。 */
-  [[nodiscard]] bool is_associative() const noexcept;
-
-  /** @brief 判断属性是否是二元组。 */
-  [[nodiscard]] bool is_pair() const noexcept;
-
-  /** @brief 判断属性是否是 tuple-like 类型。 */
-  [[nodiscard]] bool is_tuple() const noexcept;
-
-  /** @brief 判断属性是否是 variant-like 类型。 */
-  [[nodiscard]] bool is_variant() const noexcept;
 
   /** @brief 按指定类型读取实例属性值。 */
   template <typename Property, cap::access A>

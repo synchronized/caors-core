@@ -3,13 +3,15 @@
 
 #pragma once
 
+#include "caors/base/guid.h"
+#include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
+#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/native_type_ops.h"
 #include <span>
 
 namespace caors::meta::detail {
-class type_record;
 
 /** @brief 原生类型的静态描述，各注册代共享。仅可借用的类型具有布局但没有拥有存储表。 */
 struct native_type_descriptor {
@@ -19,7 +21,14 @@ struct native_type_descriptor {
   const core::storage_ops* storage;
   native_type_ops native;
   std::span<const cap::detail::capability_entry> intrinsic;
-  // 换代时只借用静态原生记录，避免把源注册代的数据带入目标代。
-  const type_record* (*native_record)() noexcept;
+  string_name name;
+  caors::guid guid;
+  cap::wrapper_semantics wrapper;
+  bool nullable;
+  type_id wrapped_id;
+  const native_type_descriptor* (*wrapped_type)() noexcept;
+
+  [[nodiscard]] CAORS_API bool matches(const native_type_descriptor& other) const noexcept;
+  [[nodiscard]] CAORS_API const void* find_capability(cap::capability_key key) const noexcept;
 };
 } // namespace caors::meta::detail

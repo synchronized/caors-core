@@ -42,6 +42,10 @@
 #error "安装包仍包含已迁移的能力或枚举登记头"
 #endif
 
+#if __has_include(<caors/meta/type_semantics.h>)
+#error "安装包仍包含已退役的类型分类接口"
+#endif
+
 #if __has_include(<caors/meta/value_ops.h>)
 #error "安装包仍提供已拆分的原生值操作表"
 #endif
@@ -280,7 +284,7 @@ int main() {
   const caors::meta::property id_property = reflected.find_property("id");
   const std::optional<int> reflected_id =
       id_property.try_get<int>(caors::meta::make_any_ref(reflected, source));
-  if (!reflected.registered() || !id_property || reflected_id != source.id) {
+  if (!reflected.valid() || !id_property || reflected_id != source.id) {
     std::cerr << "安装包 meta 属性查询失败\n";
     return 1;
   }

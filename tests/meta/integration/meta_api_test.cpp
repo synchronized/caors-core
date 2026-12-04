@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta.h"
 #include "caors/registration.h"
 
@@ -143,7 +144,7 @@ TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
   caors::meta::type type = caors::meta::find<meta_api_state>();
   REQUIRE(type.valid());
   CHECK(type.name() == "caors.test.meta.api.state");
-  CHECK(type.kind() == caors::meta::type_kind::enumeration);
+  CHECK(type.capability<caors::meta::cap::enumeration>());
 }
 
 TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta][api]") {

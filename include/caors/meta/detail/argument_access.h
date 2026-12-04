@@ -172,7 +172,7 @@ template <typename Target>
 template <typename Target>
 [[nodiscard]] std::optional<any> try_convert_numeric_argument(const argument& value) {
   return try_convert_numeric_argument<Target>(
-      value, resolve_record_type<Target>(type_access::registry_of(value.get_type())), nullptr);
+      value, resolve_native_type<Target>(type_access::registry_of(value.get_type())), nullptr);
 }
 
 [[nodiscard]] inline std::optional<std::string_view>
@@ -362,7 +362,7 @@ template <typename Target>
     if (options.conversion_policy == argument_conversion_policy::exact_only &&
         !options.allow_custom_conversions)
       return std::nullopt;
-    const auto target = resolve_record_type<value_type>(
+    const auto target = resolve_native_type<value_type>(
         options.context ? options.context : type_access::registry_of(value.get_type()));
     if constexpr (std::is_arithmetic_v<value_type>) {
       if (options.conversion_policy == argument_conversion_policy::numeric_safe) {

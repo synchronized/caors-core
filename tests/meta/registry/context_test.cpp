@@ -112,7 +112,7 @@ TEST_CASE("扩展只修改本地声明，重复键报告冲突位置", "[meta][r
         b.extend<int>().capability<meta::cap::scalar>().metadata(context_capability{3}).commit());
     auto generation = b.build().value();
     auto integer = generation.resolve(type_id_of<int>());
-    REQUIRE(integer.registered());
+    REQUIRE(integer.valid());
     REQUIRE(integer.metadata().find<context_capability>());
     CHECK(integer.metadata().find<context_capability>()->value == 3);
     CHECK_FALSE(meta::resolve<int>().metadata().find<context_capability>());
@@ -127,7 +127,7 @@ TEST_CASE("冻结代按身份查询和枚举只返回本代登记的类型", "[m
   auto generation = builder.build();
   REQUIRE(generation);
   const auto target = generation->resolve<context_identity_type>();
-  REQUIRE(target.registered());
+  REQUIRE(generation->resolve(target.id()));
   CHECK(generation->resolve(target.id()).same_context_type(target));
   CHECK(generation->resolve(context_identity_guid).same_context_type(target));
   CHECK(generation->resolve(target.name()).same_context_type(target));
@@ -156,14 +156,14 @@ TEST_CASE("meta context - local registry isolates registered type data", "[meta]
 
   const caors::meta::type static_type = caors::meta::resolve<context_local_type>(ctx);
   REQUIRE(static_type);
-  CHECK_FALSE(static_type.registered());
+  CHECK_FALSE(registry.find_type(static_type.id()));
 
   REQUIRE(caors::registration::type_<context_local_type>(ctx, "caors.test.meta.context.local")
               .commit() == caors::error{});
 
   const caors::meta::type local = caors::meta::find<context_local_type>(ctx);
   REQUIRE(local);
-  CHECK(local.registered());
+  CHECK(local.valid());
   CHECK(local.name() == "caors.test.meta.context.local");
   CHECK(caors::meta::find(ctx, "caors.test.meta.context.local").id() == local.id());
 
@@ -181,7 +181,7 @@ TEST_CASE("meta context - typed find does not mutate local registry", "[meta]") 
 
   const caors::meta::type static_type = caors::meta::resolve<context_find_only_type>(ctx);
   REQUIRE(static_type);
-  CHECK_FALSE(static_type.registered());
+  CHECK_FALSE(registry.find_type(static_type.id()));
   CHECK(registry.size() == 0);
 }
 

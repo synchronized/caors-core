@@ -6,7 +6,7 @@
 #include "caors/meta/context.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
-#include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/registration.h"
 
@@ -57,7 +57,7 @@ template <std::size_t Index> struct method_registration_sample {
 }
 
 template <typename T> void warm_registration_type(std::string_view name) {
-  (void)meta::detail::static_type_record_ptr_of<T>();
+  (void)meta::detail::native_descriptor_of<T>();
   (void)string_name{name};
 }
 

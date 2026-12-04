@@ -225,48 +225,48 @@ namespace {
                      stored_id);
 }
 
-[[nodiscard]] error store_static_type_record(detail::registry_state& state,
-                                             const detail::type_record& fallback) {
-  if (!fallback.valid() || !fallback.id() || !fallback.descriptor()) {
+[[nodiscard]] error store_native_descriptor(detail::registry_state& state,
+                                            const detail::native_type_descriptor& fallback) {
+  if (!fallback.id) {
     return {registration_errc::invalid_type};
   }
 
-  detail::type_record* stored = detail::find_type_record(state, fallback.id());
+  detail::type_record* stored = detail::find_type_record(state, fallback.id);
   if (stored == nullptr) {
     return {registration_errc::missing_type};
   }
 
-  if (stored->name() && fallback.name() && stored->name() != fallback.name()) {
+  if (stored->name() && fallback.name && stored->name() != fallback.name) {
     return {registration_errc::inconsistent_type};
   }
-  if (stored->guid() && fallback.guid() && stored->guid() != fallback.guid()) {
+  if (stored->guid() && fallback.guid && stored->guid() != fallback.guid) {
     return {registration_errc::inconsistent_type};
   }
 
-  if (!stored->name() && fallback.name()) {
-    if (state.names.contains(fallback.name())) {
+  if (!stored->name() && fallback.name) {
+    if (state.names.contains(fallback.name)) {
       return {registration_errc::duplicate_name};
     }
-    stored->set_name(fallback.name());
+    stored->set_name(fallback.name);
     state.names.emplace(stored->name(), stored);
   }
-  if (!stored->guid() && fallback.guid()) {
-    if (state.guids.contains(fallback.guid())) {
+  if (!stored->guid() && fallback.guid) {
+    if (state.guids.contains(fallback.guid)) {
       return {registration_errc::duplicate_guid};
     }
-    stored->set_guid(fallback.guid());
+    stored->set_guid(fallback.guid);
     state.guids.emplace(stored->guid(), stored);
   }
 
   if (stored->descriptor()) {
-    if (!stored->static_model_matches(fallback)) {
+    if (!stored->descriptor()->matches(fallback)) {
       return {registration_errc::inconsistent_type_model};
     }
 
     return {};
   }
 
-  stored->set_static_data(fallback);
+  stored->set_descriptor(fallback);
   return {};
 }
 
@@ -327,7 +327,8 @@ namespace {
 
   if (state.types.contains(candidate.id().value())) {
     const detail::type_record* existing = detail::find_type_record(state, candidate.id());
-    return existing != nullptr && !existing->static_model_matches(candidate)
+    return existing && (!existing->descriptor() || !candidate.descriptor() ||
+                        !existing->descriptor()->matches(*candidate.descriptor()))
                ? error{registration_errc::inconsistent_type_model}
                : error{registration_errc::duplicate_id};
   }
@@ -407,16 +408,16 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
   return insert_type(*state_, std::move(record), nullptr, &cpp_type);
 }
 
-error registry::ensure_static_type_record(const detail::type_record& fallback) {
+error registry::install_native_descriptor(const detail::native_type_descriptor& fallback) {
   std::lock_guard lock(state_->mutex);
   if (state_->frozen) {
     return {registration_errc::frozen};
   }
-  if (!fallback.valid() || !fallback.id()) {
+  if (!fallback.id) {
     return {registration_errc::invalid_type};
   }
 
-  return store_static_type_record(*state_, fallback);
+  return store_native_descriptor(*state_, fallback);
 }
 
 error registry::set_type_guid(type_id id, caors::guid guid) {

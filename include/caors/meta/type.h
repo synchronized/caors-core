@@ -43,23 +43,10 @@ template <typename T> [[nodiscard]] type find();
 namespace detail {
 
 class type_record;
+struct native_type_descriptor;
 class type_access;
 
 } // namespace detail
-
-/** @brief 类型运行期形态。 */
-enum class type_kind {
-  value,
-  enumeration,
-  raw_pointer,
-  wrapper,
-  sequence,
-  set,
-  associative,
-  pair,
-  tuple,
-  variant,
-};
 
 /** @brief 类型成员查询范围。 */
 enum class member_search {
@@ -81,7 +68,6 @@ public:
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] bool registered() const noexcept;
 
   [[nodiscard]] type_id id() const noexcept;
   /** @brief 两个有效视图是否属于同一注册表且指向相同原生类型。 */
@@ -92,11 +78,12 @@ public:
   [[nodiscard]] caors::guid guid() const noexcept;
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] type parent() const noexcept;
-  [[nodiscard]] type_kind kind() const noexcept;
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
   [[nodiscard]] cap::scalar_kind scalar() const noexcept;
   [[nodiscard]] bool is_scalar() const noexcept;
   [[nodiscard]] wrapper_semantics wrapper() const noexcept;
+  /** @brief 按本代解析指针或包装类型的目标。没有可描述的目标时返回空视图。 */
+  [[nodiscard]] type wrapped_type() const noexcept;
   [[nodiscard]] bool indirect() const noexcept;
   [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
@@ -126,8 +113,6 @@ public:
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
   [[nodiscard]] std::span<const native_construction> constructions() const noexcept;
-  [[nodiscard]] type get_value_type() const noexcept;
-  [[nodiscard]] type get_key_type() const noexcept;
   [[nodiscard]] std::size_t property_count() const noexcept;
   [[nodiscard]] property property_at(std::size_t index) const;
   [[nodiscard]] property find_property(string_name name,
@@ -165,10 +150,12 @@ public:
 private:
   friend class detail::type_access;
 
-  type(const registry* registry, const detail::type_record* data) noexcept
-      : registry_(registry), data_(data) {}
+  type(const registry* registry, const detail::native_type_descriptor* native,
+       const detail::type_record* data) noexcept
+      : registry_(registry), native_(native), data_(data) {}
 
   const registry* registry_ = nullptr;
+  const detail::native_type_descriptor* native_ = nullptr;
   const detail::type_record* data_ = nullptr;
 };
 

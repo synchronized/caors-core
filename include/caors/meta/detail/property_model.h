@@ -64,16 +64,16 @@ struct member_property_model {
 
     switch (kind) {
     case property_request_kind::owner_type:
-      payload.get<property_type_request>().result = resolve_record_type<Class>(nullptr);
+      payload.get<property_type_request>().result = resolve_native_type<Class>(nullptr);
       return true;
     case property_request_kind::value_type:
-      payload.get<property_type_request>().result = resolve_record_type<value_type>(nullptr);
+      payload.get<property_type_request>().result = resolve_native_type<value_type>(nullptr);
       return true;
     case property_request_kind::storage_info:
       payload.get<property_storage_info>() = property_storage_info{
           Member == nullptr ? property_storage_kind::member : property_storage_kind::accessor,
           model.offset,
-          resolve_record_type<value_type>(payload.get<property_storage_info>().context),
+          resolve_native_type<value_type>(payload.get<property_storage_info>().context),
           !std::is_const_v<Property>,
           true,
           !std::is_const_v<Property>,
@@ -189,16 +189,16 @@ struct accessor_property_model {
 
     switch (kind) {
     case property_request_kind::owner_type:
-      payload.get<property_type_request>().result = resolve_record_type<Class>(nullptr);
+      payload.get<property_type_request>().result = resolve_native_type<Class>(nullptr);
       return true;
     case property_request_kind::value_type:
-      payload.get<property_type_request>().result = resolve_record_type<value_type>(nullptr);
+      payload.get<property_type_request>().result = resolve_native_type<value_type>(nullptr);
       return true;
     case property_request_kind::storage_info:
       payload.get<property_storage_info>() = property_storage_info{
           property_storage_kind::accessor,
           0,
-          resolve_record_type<value_type>(payload.get<property_storage_info>().context),
+          resolve_native_type<value_type>(payload.get<property_storage_info>().context),
           writable(),
           std::is_lvalue_reference_v<return_type>,
           false,
@@ -304,13 +304,13 @@ template <typename Property> struct global_property_model {
       payload.get<property_type_request>().result = {};
       return true;
     case property_request_kind::value_type:
-      payload.get<property_type_request>().result = resolve_record_type<value_type>(nullptr);
+      payload.get<property_type_request>().result = resolve_native_type<value_type>(nullptr);
       return true;
     case property_request_kind::storage_info:
       payload.get<property_storage_info>() = property_storage_info{
           property_storage_kind::global,
           0,
-          resolve_record_type<value_type>(payload.get<property_storage_info>().context),
+          resolve_native_type<value_type>(payload.get<property_storage_info>().context),
           !std::is_const_v<Property>,
           true,
           !std::is_const_v<Property>,
@@ -354,7 +354,7 @@ template <typename Class, typename Property>
                                                    std::string_view type_name, std::size_t offset,
                                                    memory::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
-  if (!resolve_record_type<property_type>(nullptr) ||
+  if (!resolve_native_type<property_type>(nullptr) ||
       (!type_name.empty() && !property_type_matches_name<property_type>(context, type_name))) {
     return {};
   }
@@ -370,7 +370,7 @@ template <typename Property>
 make_global_property_record(std::string_view name, Property* pointer,
                             memory::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
-  if (pointer == nullptr || !resolve_record_type<property_type>(nullptr)) {
+  if (pointer == nullptr || !resolve_native_type<property_type>(nullptr)) {
     return {};
   }
 
@@ -387,7 +387,7 @@ make_readonly_property_record(std::string_view name, Getter getter,
   using getter_traits = const_member_getter_traits<Getter>;
   static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
   using value_type = typename getter_traits::value_type;
-  if (!resolve_record_type<value_type>(nullptr)) {
+  if (!resolve_native_type<value_type>(nullptr)) {
     return {};
   }
 
@@ -410,7 +410,7 @@ make_accessor_property_record(std::string_view name, Getter getter, Setter sette
   static_assert(
       std::is_same_v<typename getter_traits::value_type, typename setter_traits::value_type>);
   using value_type = typename getter_traits::value_type;
-  if (!resolve_record_type<value_type>(nullptr)) {
+  if (!resolve_native_type<value_type>(nullptr)) {
     return {};
   }
 

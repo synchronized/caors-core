@@ -37,7 +37,7 @@ void benchmark_meta_lookup(std::size_t iterations) {
     CTRACK_NAME("meta.find_registered");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::type type = caors::meta::find<benchmark_actor>();
-      consume(type.registered() ? 1U : 0U);
+      consume(type.valid() ? 1U : 0U);
     }
   }
 
@@ -78,7 +78,7 @@ void benchmark_meta_lookup(std::size_t iterations) {
     CTRACK_NAME("meta.registry.locked_find_type_id");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::type type = primary_registry.find_type(primary_id);
-      consume(type.registered() ? 1U : 0U);
+      consume(type.valid() ? 1U : 0U);
     }
   }
 
@@ -86,7 +86,7 @@ void benchmark_meta_lookup(std::size_t iterations) {
     CTRACK_NAME("meta.registry.frozen_find_type_id");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::type type = frozen_registry.find_type(frozen_id);
-      consume(type.registered() ? 1U : 0U);
+      consume(type.valid() ? 1U : 0U);
     }
   }
 

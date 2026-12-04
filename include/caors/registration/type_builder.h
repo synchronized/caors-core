@@ -10,7 +10,8 @@
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
-#include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/detail/native_type_descriptor_model.h"
+#include "caors/meta/detail/type_access.h"
 #include "caors/meta/error.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/method_registration.h"
@@ -293,9 +294,9 @@ private:
       return status_;
     }
 
-    const meta::detail::type_record* fallback =
-        meta::detail::static_type_record_ptr_of<value_type>();
-    if (fallback == nullptr || !fallback->valid() || !fallback->descriptor()) {
+    const meta::detail::native_type_descriptor* fallback =
+        meta::detail::native_descriptor_of<value_type>();
+    if (!fallback) {
       return {meta::registration_errc::invalid_type};
     }
 
@@ -459,7 +460,8 @@ private:
       return *this;
     }
 
-    if (name.empty() || !nested_type.registered() || nested_type.id() == pending_.id()) {
+    if (name.empty() || !meta::detail::type_access::registered_data_of(nested_type) ||
+        nested_type.id() == pending_.id()) {
       status_ = {meta::registration_errc::invalid_type};
       return *this;
     }
@@ -473,7 +475,7 @@ private:
     using nested_type = std::remove_cv_t<std::remove_reference_t<Nested>>;
     meta::type nested =
         registry_ != nullptr ? registry_->template find_type<nested_type>() : meta::type{};
-    if (!nested.registered()) {
+    if (!meta::detail::type_access::registered_data_of(nested)) {
       status_ = {meta::registration_errc::missing_type};
       return *this;
     }

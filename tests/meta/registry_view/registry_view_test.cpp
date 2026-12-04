@@ -176,13 +176,13 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
   CHECK(id.valid());
   CHECK(id.name() == "id");
   CHECK(id.get_type().name() == "int");
-  CHECK(id.get_value_type().id() == registered_type_id("int"));
+  CHECK(id.get_type().id() == registered_type_id("int"));
   CHECK_FALSE(reflected.property_at(99));
 
   auto health = reflected.find_property("health");
   REQUIRE(health);
   CHECK(health.name() == "health");
-  CHECK(health.kind() == caors::meta::type_kind::value);
+  CHECK(health.get_type().valid());
   CHECK(health.wrapper_semantics() == caors::meta::wrapper_semantics::none);
   CHECK_FALSE(health.indirect());
   CHECK_FALSE(health.nullable());

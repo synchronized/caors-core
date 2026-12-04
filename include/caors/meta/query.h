@@ -5,7 +5,7 @@
 #define CAORS_META_QUERY_H_
 
 #include "caors/meta/context.h"
-#include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/meta/registry.h"
 
@@ -20,21 +20,18 @@ namespace caors::meta {
  * 在给定上下文中优先返回注册记录，未登记时返回属于该上下文的原生类型视图。
  */
 template <typename T> [[nodiscard]] type resolve(context& ctx) {
-  using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  return detail::make_type_view(ctx.get_registry(), type_id_of<value_type>(),
-                                detail::static_type_record_ptr_of<value_type>());
+  return detail::resolve_native_type<T>(&ctx.get_registry());
 }
 
 /** @brief 获取无注册代的原生类型视图，只提供原生描述和固有能力。 */
 template <typename T> [[nodiscard]] type resolve() {
-  return detail::resolve_record_type<T>(nullptr);
+  return detail::resolve_native_type<T>(nullptr);
 }
 
 /** @brief 按 C++ 类型查找已注册基础类型；类型未显式注册时返回空视图。 */
 template <typename T> [[nodiscard]] type find(context& ctx) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const type stored = ctx.get_registry().find_type(type_id_of<value_type>());
-  return stored.registered() ? stored : type{};
+  return ctx.get_registry().find_type(type_id_of<value_type>());
 }
 
 /** @brief 使用默认上下文按 C++ 类型查找已注册基础类型。 */

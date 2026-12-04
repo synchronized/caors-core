@@ -140,7 +140,7 @@ TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][a
   REQUIRE(rebound.get_type().find_property("new").try_set_any(rebound, meta::any::from(12)));
   CHECK(object.number == 12);
   REQUIRE(empty.owns(fallback.get_type()));
-  CHECK_FALSE(fallback.get_type().registered());
+  CHECK_FALSE(empty.resolve(fallback.get_type().id()));
   CHECK(fallback.try_cast<host>() == &object);
   CHECK(fallback.get_type().property_count() == 0);
   CHECK_FALSE(empty.resolve(caors::type_id_of<host>()));

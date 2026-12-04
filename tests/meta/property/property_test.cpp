@@ -3,6 +3,11 @@
 
 // 原测试文件：meta_property_property_view_describes_composite_traits_test.cpp
 
+#include "caors/meta/cap/associative.h"
+#include "caors/meta/cap/enumeration.h"
+#include "caors/meta/cap/sequence.h"
+#include "caors/meta/cap/tuple.h"
+#include "caors/meta/cap/variant.h"
 #include "caors/meta/error.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/serialization/metadata.h"
@@ -61,19 +66,21 @@ TEST_CASE("meta - property view describes composite traits", "[meta]") {
   const caors::meta::type reflected = require_property_traits_owner_meta();
 
   const caors::meta::property pair = require_property(reflected, "pair");
-  CHECK(pair.kind() == caors::meta::type_kind::pair);
-  CHECK(pair.get_key_type().id() == registered_type_id("int"));
-  CHECK(pair.get_value_type().id() == registered_type_id("caors.string"));
+  CHECK(pair.get_type().capability<caors::meta::cap::tuple>());
+  CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        registered_type_id("int"));
+  CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id("caors.string"));
 
   const caors::meta::property tuple = require_property(reflected, "tuple");
-  CHECK(tuple.kind() == caors::meta::type_kind::tuple);
-  CHECK_FALSE(static_cast<bool>(tuple.get_key_type().id()));
-  CHECK_FALSE(static_cast<bool>(tuple.get_value_type().id()));
+  const auto tuple_shape = tuple.get_type().capability<caors::meta::cap::tuple>();
+  REQUIRE(tuple_shape);
+  CHECK(tuple_shape.element_type(2).id() == caors::type_id_of<float>());
 
   const caors::meta::property variant = require_property(reflected, "variant");
-  CHECK(variant.kind() == caors::meta::type_kind::variant);
-  CHECK_FALSE(static_cast<bool>(variant.get_key_type().id()));
-  CHECK_FALSE(static_cast<bool>(variant.get_value_type().id()));
+  const auto variant_shape = variant.get_type().capability<caors::meta::cap::variant>();
+  REQUIRE(variant_shape);
+  CHECK(variant_shape.alternative_type(2).id() == caors::type_id_of<float>());
 }
 
 // 原测试文件：meta_property_property_view_describes_property_layout_test.cpp
@@ -94,10 +101,8 @@ TEST_CASE("meta - property view describes field layout", "[meta]") {
   CHECK(field.name() == "health");
   CHECK(field.get_type().id() == registered_type_id("float"));
   CHECK(field.get_type().name() == "float");
-  CHECK(field.get_type().id() == registered_type_id("float"));
   CHECK(field.offset() == offsetof(field_layout_actor, health));
   CHECK(field.writable());
-  CHECK(field.get_type().name() == "float");
   CHECK(field.size() == sizeof(float));
   CHECK(field.alignment() == alignof(float));
 }
@@ -178,46 +183,46 @@ TEST_CASE("meta - property view describes indirect wrapper traits", "[meta]") {
   const caors::meta::type reflected = require_property_traits_owner_meta();
 
   const caors::meta::property raw = require_property(reflected, "raw");
-  CHECK(raw.kind() == caors::meta::type_kind::raw_pointer);
+  CHECK(raw.get_type().indirect());
   CHECK(raw.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(raw.get_value_type().id() == registered_type_id("int"));
+  CHECK(raw.get_type().wrapped_type().id() == registered_type_id("int"));
   CHECK(raw.indirect());
   CHECK(raw.nullable());
 
   const caors::meta::property unique = require_property(reflected, "unique");
-  CHECK(unique.kind() == caors::meta::type_kind::wrapper);
+  CHECK(unique.get_type().indirect());
   CHECK(unique.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(unique.get_value_type().id() == registered_type_id("int"));
+  CHECK(unique.get_type().wrapped_type().id() == registered_type_id("int"));
   CHECK(unique.nullable());
 
   const caors::meta::property shared = require_property(reflected, "shared");
-  CHECK(shared.kind() == caors::meta::type_kind::wrapper);
+  CHECK(shared.get_type().indirect());
   CHECK(shared.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(shared.get_value_type().id() == registered_type_id("int"));
+  CHECK(shared.get_type().wrapped_type().id() == registered_type_id("int"));
   CHECK(shared.nullable());
 
   const caors::meta::property weak = require_property(reflected, "weak");
-  CHECK(weak.kind() == caors::meta::type_kind::wrapper);
+  CHECK(weak.get_type().indirect());
   CHECK(weak.wrapper_semantics() == caors::meta::wrapper_semantics::unsupported);
-  CHECK(weak.get_value_type().id() == registered_type_id("int"));
+  CHECK(weak.get_type().wrapped_type().id() == registered_type_id("int"));
   CHECK(weak.nullable());
 
   const caors::meta::property optional = require_property(reflected, "optional");
-  CHECK(optional.kind() == caors::meta::type_kind::wrapper);
+  CHECK(optional.get_type().indirect());
   CHECK(optional.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(optional.get_value_type().id() == registered_type_id("int"));
+  CHECK(optional.get_type().wrapped_type().id() == registered_type_id("int"));
   CHECK(optional.nullable());
 
   const caors::meta::property wrapper = require_property(reflected, "wrapper");
-  CHECK(wrapper.kind() == caors::meta::type_kind::wrapper);
+  CHECK(wrapper.get_type().indirect());
   CHECK(wrapper.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(wrapper.get_value_type().id() == registered_type_id("int"));
+  CHECK(wrapper.get_type().wrapped_type().id() == registered_type_id("int"));
   CHECK_FALSE(wrapper.nullable());
 
   const caors::meta::property custom_inline = require_property(reflected, "custom_inline");
-  CHECK(custom_inline.kind() == caors::meta::type_kind::wrapper);
+  CHECK(custom_inline.get_type().indirect());
   CHECK(custom_inline.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(custom_inline.get_value_type().id() == registered_type_id("int"));
+  CHECK(custom_inline.get_type().wrapped_type().id() == registered_type_id("int"));
   CHECK_FALSE(custom_inline.nullable());
 }
 
@@ -231,10 +236,9 @@ TEST_CASE("meta - property view describes object ptr traits", "[meta]") {
   const caors::meta::type reflected = require_property_traits_owner_meta();
   const caors::meta::property reference = require_property(reflected, "reference");
 
-  CHECK(reference.kind() == caors::meta::type_kind::value);
+  CHECK(reference.get_type().valid());
   CHECK(reference.wrapper_semantics() == caors::meta::wrapper_semantics::none);
-  CHECK(reference.get_value_type().id() ==
-        registered_type_id("caors.test.meta.reference"));
+  CHECK(reference.get_type().id() == registered_type_id("caors.test.meta.reference"));
   CHECK_FALSE(reference.nullable());
 }
 
@@ -248,14 +252,14 @@ TEST_CASE("meta - property view describes sequence traits", "[meta]") {
   const caors::meta::type reflected = require_property_traits_owner_meta();
 
   const caors::meta::property sequence = require_property(reflected, "sequence");
-  CHECK(sequence.kind() == caors::meta::type_kind::sequence);
-  CHECK(sequence.get_value_type().id() == registered_type_id("int"));
-  CHECK(sequence.get_element_type().id() == registered_type_id("int"));
-  CHECK(sequence.get_value_type().id() == registered_type_id("int"));
+  CHECK(sequence.get_type().capability<caors::meta::cap::sequence>());
+  CHECK(sequence.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
+        registered_type_id("int"));
 
   const caors::meta::property span = require_property(reflected, "span");
-  CHECK(span.kind() == caors::meta::type_kind::sequence);
-  CHECK(span.get_value_type().id() == registered_type_id("int"));
+  CHECK(span.get_type().capability<caors::meta::cap::sequence>());
+  CHECK(span.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
+        registered_type_id("int"));
 }
 
 // 原测试文件：meta_property_property_view_describes_value_and_enum_traits_test.cpp
@@ -268,16 +272,15 @@ TEST_CASE("meta - property view describes value and enum traits", "[meta]") {
   const caors::meta::type reflected = require_property_traits_owner_meta();
 
   const caors::meta::property value = require_property(reflected, "value");
-  CHECK(value.kind() == caors::meta::type_kind::value);
+  CHECK(value.get_type().valid());
   CHECK(value.wrapper_semantics() == caors::meta::wrapper_semantics::none);
-  CHECK(value.get_value_type().id() == registered_type_id("int"));
-  CHECK(value.get_value_type().id() == registered_type_id("int"));
+  CHECK(value.get_type().id() == registered_type_id("int"));
   CHECK_FALSE(value.indirect());
   CHECK_FALSE(value.nullable());
 
   const caors::meta::property enumeration = require_property(reflected, "color");
-  CHECK(enumeration.kind() == caors::meta::type_kind::enumeration);
-  CHECK(enumeration.get_value_type().id() == registered_type_id("caors.test.meta.color"));
+  CHECK(enumeration.get_type().capability<caors::meta::cap::enumeration>());
+  CHECK(enumeration.get_type().id() == registered_type_id("caors.test.meta.color"));
   CHECK_FALSE(enumeration.nullable());
 }
 

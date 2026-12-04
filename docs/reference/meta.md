@@ -182,9 +182,7 @@ meta 类型记录由当前 `meta::context` 指向的注册表内部保存，普�
 `size()` / `alignment()`、默认构造、复制、析构和赋值能力也通过这个视图查询。
 `is_object()` 表示该类型是否是已注册 `meta::object` 或其派生类型；对象生命周期和工厂入口仍由
 `objects` 模块提供。
-`registered()` 表示该类型是否已经通过 `registration::type_<T>("name")` 写入稳定注册数据；只有已注册类型
-才有稳定注册名、GUID、父类型、metadata 和动态 capability data。
-`meta::find<T>()` 只查询已经注册的 C++ 类型；未注册类型即使能解析静态类型节点，也会返回空视图。
+`registry.resolve(type_id_of<T>())` 查询该代已发布的记录，未登记时返回空视图。属性、父类、元数据和显式能力绑定均来自该记录。
 `registration::type_<T>("name")` 链式 builder 在 `commit()` 时一次性发布完整类型数据；发布后的
 `type_record` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
 属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
@@ -383,11 +381,7 @@ caors::registration::type_<actor>("game.actor")
 传入可写引用。
 `type.create(arguments)` 返回拥有值。`type.create(meta::construction_source::constructor, arguments, resource)` 返回可转移所有权的句柄。一个类型可登记多个构造签名；指定来源中恰有一个签名匹配时才调用，匹配失败或歧义返回空句柄。右值引用参数通过 `caors::move_arg(...)` 传入。冻结注册代要求参数类型也来自同一代，可用 `type.constructions()` 查看各签名及其注解。
 
-`caors::meta::resolve<T>()` 是 C++ 类型到 `meta::type` 视图的入口；类型未显式注册时仍可能返回有效
-`meta::type`，但 `registered()` 为 false。`caors::meta::find<T>()` 是 C++ 类型到已注册类型的入口，
-未注册时返回空视图。`caors::meta::find(id/name/guid)` 是运行期已注册类型查询入口；按 `name` / `guid`
-只能找到显式注册类型，按 `id` 也只查询 registry 中已发布的记录。需要未注册 C++ 类型视图时使用
-`resolve<T>()`。
+`meta::resolve<T>()` 取得无注册代的原生视图。`registry.resolve<T>()` 优先使用本代记录，未登记时返回绑定到本代的原生视图。按 ID、名称或 GUID 查询只匹配本代已登记的记录。
 普通业务类型仍应通过 `caors::registration::type_<T>("name")` 显式注册，通过同一构建器登记属性、类型化元数据和能力，再调用 `commit()` 发布。
 
 ### 普通入口：facade 和 view
@@ -432,8 +426,7 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 
 ### 内部结构：type_record 和 ops
 
-原生类型描述保存类型 ID、大小、对齐、存储表、原生构造与赋值操作，以及固有能力。静态类型节点和注册代中的记录借用该描述。属性、方法和显式能力绑定随注册代保存。
-静态记录分别读取 `core::declared_type_name<T>()` 和 `core::declared_type_guid<T>()`。
+每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称与 GUID 分别读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。
 显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `meta::registration_errc::inconsistent_type`，不会发布部分记录。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
@@ -449,9 +442,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 覆盖标准绑定的元素映射、键视图或类型配置后，原模型的批量操作自动失效；适配器可以在绑定上提供自己的选择函数。
 手工装配绑定时，`data.select_bulk(binding)` 可返回本绑定的操作表，或返回空指针表示不提供。映射和集合的整批恢复需要同时提供 `first_duplicate` 与 `replace`，前者使用目标容器的键等价规则，返回首个冲突下标或键数。身份序列的 `data.select_replace(sequence, identity)` 还接收位置绑定，只有两者描述同一组元素时才应返回安装函数。自定义表及其回调应活过借用该绑定的注册代。调用方和共享库须用同一版能力头文件重新编译。
 
-`meta/detail/type_record.h` 保存类型节点及可选详情，`meta/detail/static_type_record_model.h` 构建静态节点。
-`meta/detail/parent_cast_ops.h` 只保留类型层级 parent cast 能力；`meta/type_semantics.h`
-只保留类型语义判断 helper。
+`meta/detail/native_type_descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_record.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
 
 #### 能力协议与绑定
 
@@ -459,26 +450,13 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `cap::capability_binding<C>` 把函数表和配置作为整体保存。`type.capability<C>()` 取得 Facade，`ref.capability<C>()` 取得绑定到宿主的只读 View。
 - 内置协议由 `cap::capability_model<C, Traits>::make()` 生成绑定。Proxy 生成的外部协议提供 `C::model<T>::make()`。两者都可通过类型 Builder 显式登记。
 
-`type_semantics` 描述以下语义：
-
-- `kind`：值、枚举、裸指针、wrapper、顺序容器、集合容器、关联容器、二元组、tuple-like 或 variant-like 类型。
-- `meta::cap::wrapper_semantics`：wrapper 或裸指针的处理语义，例如内联值或不支持。
-- `indirect`：该类型是否具备一层间接值语义，例如裸指针或 wrapper。
-- `nullable`：运行期值是否可能为空。
+类型可以同时拥有多种能力。用 `type.capability<C>()` 分别查询，包装关系则由 `type.wrapped_type()`、`wrapper()`、`indirect()` 和 `nullable()` 描述。
 
 二元组和 tuple-like 类型通过 `meta::cap::tuple` 的绑定视图访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
 内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。运行期身份使用 `meta::cap::contract_id<C>()`，诊断名称、稳定 GUID 和版本可通过 `meta::cap::capability_traits<C>` 定义，使用 `meta::cap::capability_info_of<C>()` 读取。
 
-统一 `value_type` / `key_type` 不作为公开 `type_record` 顶层属性暴露。普通值和枚举直接使用
-静态节点自身的 `type_id`；裸指针、wrapper、sequence、set、associative 和 pair 的常见子类型关系缓存在
-`type_record::semantics()` 内部，公开 API 通过 `meta::type::get_value_type()` /
-`get_key_type()`、`property`、`cap::sequence_view`、`cap::tuple_view` 等视图查询。tuple 和 variant 的多元素关系仍由
-对应能力视图按 index 查询。
-
-类型形态和通用类型关系只从静态 `type_record` 节点查询，不再把语义数据、枚举 ops、容器 ops 或间接访问 ops
-额外挂载到注册表。反射属性会保存声明类型的 `meta::type` 视图，因此
-`std::vector<T>`、`std::optional<T>`、`std::tuple<...>` 这类结构类型不要求
+序列元素、映射键值、元组元素和变体分支各自由对应能力描述。关联类型在宿主的注册代中解析。属性保存声明类型的视图，因此容器和包装类型无需
 自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 Schema 元数据；如果
 类型声明了静态名称或 GUID，`type.name()` 和 `type.guid()` 可以分别读取。
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
@@ -506,7 +484,7 @@ registry 使用边界：
   静态 capability 或 `any` / `any_ref` 的局部值访问。
 - 模块注册入口应接收已经存在的 `meta::type`，或者由调用方先显式 `registration::type_<T>("name")` 注册业务
   类型。序列化等模块不应为了挂载 capability data 隐式创建业务类型注册记录。
-- `meta::resolve<T>()` 始终返回原生视图。在 `registry_ref` 上调用 `resolve<T>().registered()` 可判断本代是否登记了该类型。
+- `meta::resolve<T>()` 始终返回原生视图。在 `registry_ref` 上调用 `resolve(type_id_of<T>())` 可判断本代是否登记了该类型。
 - `meta::find<T>()` 只查询已注册 C++ 类型；未注册类型返回空视图。
 - `meta::find(name)` 和 `meta::find(guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
   索引。
@@ -562,7 +540,7 @@ CAORS_META_REGISTRATION(register_actor_meta) {
 
 注册表维护几类索引和类型记录：
 
-- `type_id -> 内部 meta 类型记录`：运行期主索引，保存静态类型节点、父类转换、
+- `type_id -> 内部 meta 类型记录`：运行期主索引，保存注册记录、父类转换、
   属性、方法、enum 值、metadata 和 capability。
 - `typeid(T) -> type_id`：当前进程内 RTTI 查询索引，用于普通 C++ 多态辅助。
 - `type_name -> type_id`：名称查询索引，可选。
@@ -891,18 +869,17 @@ if (view) view->set(1, 1, 42);
 - `string_name`：运行期 interned 名称，定义在 `caors/core/string_name.h`。
 - `meta::resolve<T>()`：查询 C++ 类型视图；未注册类型也可返回有效视图。
 - `meta::find<T>()`：查询已注册 C++ 类型；未注册类型返回空视图。
-- `meta::type::registered()`：判断类型视图是否带有稳定注册数据。
+- `registry.resolve(type.id())` 查询该代是否登记了这个运行期 ID。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
 - `core::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
-- 内部静态 `type_record` 节点：布局、值操作、类型语义、内置 ops 和静态能力表，不属于公开 API。
+- 内部 `native_type_descriptor` 保存布局、值操作、包装关系和固有能力。
 - `meta::cap::wrapper_traits<T>`：声明包装形态、可空性和内部类型。[Traits 参考](traits.md#wrapper_traitst)
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。
 - `registration::type_<T>("name")`：跨模块链式元类型注册入口；调用 `.commit()` 后发布类型数据。
 - `registration::type_<T>("name")`：推荐的显式命名注册入口。
-- `registration::enum_<T>("name")`：枚举类型注册入口；调用 `.commit()` 后发布枚举类型数据，注册后
-  `meta::type::kind()` 为 `meta::type_kind::enumeration`。
+- `registration::enum_<T>("name")`：枚举类型注册入口；调用 `.commit()` 后发布枚举类型数据，可通过 `type.capability<meta::cap::enumeration>()` 查询枚举能力。
 - 枚举声明、别名、注解及按整数读写的接口见[枚举项的类型化 metadata](#枚举项的类型化-metadata)。
 - `registration::type_<T>(name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
 - `registration::type_<T>(name).factory()` 或 `.factory(construct, destroy)` 登记无参工厂及其销毁策略。

@@ -9,8 +9,8 @@
 
 namespace caors::tests::cross_module {
 
-const void* static_type_record_from_support_tu() noexcept {
-  return meta::detail::type_access::data_of(meta::resolve<cross_module_static_type>());
+const void* native_descriptor_from_support_tu() noexcept {
+  return meta::detail::type_access::native_of(meta::resolve<cross_module_static_type>());
 }
 
 const void* sequence_binding_from_support_tu() noexcept {

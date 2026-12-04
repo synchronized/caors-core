@@ -38,26 +38,26 @@ public:
 
   constexpr void set_guid(caors::guid guid) noexcept { data_.set_guid(guid); }
   void set_parent_id(type_id parent_id) { data_.set_parent_id(parent_id); }
-  [[nodiscard]] error set_static_data(const type_record* fallback) noexcept {
-    if (fallback == nullptr || !fallback->valid() || fallback->id() != data_.id()) {
+  [[nodiscard]] error set_static_data(const native_type_descriptor* fallback) noexcept {
+    if (!fallback || fallback->id != data_.id()) {
       return {registration_errc::invalid_type};
     }
 
-    if (data_.name() && fallback->name() && data_.name() != fallback->name()) {
+    if (data_.name() && fallback->name && data_.name() != fallback->name) {
       return {registration_errc::inconsistent_type};
     }
     if (!data_.name()) {
-      data_.set_name(fallback->name());
+      data_.set_name(fallback->name);
     }
 
-    if (data_.guid() && fallback->guid() && data_.guid() != fallback->guid()) {
+    if (data_.guid() && fallback->guid && data_.guid() != fallback->guid) {
       return {registration_errc::inconsistent_type};
     }
     if (!data_.guid()) {
-      data_.set_guid(fallback->guid());
+      data_.set_guid(fallback->guid);
     }
 
-    data_.set_static_data(*fallback);
+    data_.set_descriptor(*fallback);
     return {};
   }
   void set_parent_cast(parent_cast_ops cast) { data_.set_parent_cast(cast); }
