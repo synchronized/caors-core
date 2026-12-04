@@ -8,6 +8,7 @@
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/registry.h"
 
+#include <algorithm>
 #include <mutex>
 #include <optional>
 #include <typeindex>
@@ -15,6 +16,13 @@
 
 namespace caors::meta {
 namespace {
+
+bool has_dependencies(const registry& registry, const detail::type_record& candidate) {
+  return (!candidate.parent_id() || registry.contains(candidate.parent_id())) &&
+         std::ranges::all_of(candidate.nested_types(), [&](const auto& nested) {
+           return nested.valid() && registry.contains(nested.nested_type);
+         });
+}
 
 [[nodiscard]] std::optional<type_id> find_existing_type_id(const detail::registry_state& state,
                                                            const detail::type_record& type,
@@ -199,13 +207,12 @@ namespace {
     return {registration_errc::missing_parent};
   }
 
-  for (std::size_t index = 0; index < incoming.nested_type_count(); ++index) {
-    const detail::nested_type_data* nested_type = incoming.nested_type_at(index);
-    if (nested_type == nullptr || !nested_type->valid()) {
+  for (const auto& nested : incoming.nested_types()) {
+    if (!nested.valid()) {
       return {registration_errc::invalid_type};
     }
 
-    if (!state.types.contains(nested_type->nested_type.value()) && !dependencies_valid) {
+    if (!state.types.contains(nested.nested_type.value()) && !dependencies_valid) {
       return {registration_errc::missing_type};
     }
   }
@@ -368,12 +375,7 @@ error registry::validate_type(const detail::pending_type_record& pending,
   }
 
   const detail::type_record& candidate = pending.data();
-  bool dependencies_valid = !candidate.parent_id() || contains(candidate.parent_id());
-  for (std::size_t index = 0; dependencies_valid && index < candidate.nested_type_count();
-       ++index) {
-    const detail::nested_type_data* nested = candidate.nested_type_at(index);
-    dependencies_valid = nested != nullptr && nested->valid() && contains(nested->nested_type);
-  }
+  const bool dependencies_valid = has_dependencies(*this, candidate);
 
   std::lock_guard lock(state_->mutex);
   return validate_pending_type_locked(*state_, candidate, cpp_type, dependencies_valid);
@@ -386,12 +388,7 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
   }
 
   const detail::type_record& candidate = pending.data();
-  bool dependencies_valid = !candidate.parent_id() || contains(candidate.parent_id());
-  for (std::size_t index = 0; dependencies_valid && index < candidate.nested_type_count();
-       ++index) {
-    const detail::nested_type_data* nested = candidate.nested_type_at(index);
-    dependencies_valid = nested != nullptr && nested->valid() && contains(nested->nested_type);
-  }
+  const bool dependencies_valid = has_dependencies(*this, candidate);
   if (!dependencies_valid) {
     return {candidate.parent_id() && !contains(candidate.parent_id())
                 ? registration_errc::missing_parent

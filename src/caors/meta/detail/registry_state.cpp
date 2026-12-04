@@ -194,14 +194,18 @@ build_diagnostic validate_registry(const registry_state& state) {
       return {registration_errc::invalid_type, stored->id(), stored->name()};
     }
 
-    for (std::size_t index = 0; index < stored->nested_type_count(); ++index) {
-      const nested_type_data* nested_type = stored->nested_type_at(index);
-      if (nested_type == nullptr || !nested_type->valid()) {
+    for (const auto& nested : stored->nested_types()) {
+      if (!nested.valid()) {
         return {registration_errc::invalid_type, stored->id(), stored->name()};
       }
-      if (!state.types.contains(nested_type->nested_type.value())) {
-        return {registration_errc::missing_type, stored->id(), stored->name(), {}, {}, {},
-                nested_type->nested_type};
+      if (!state.types.contains(nested.nested_type.value())) {
+        return {registration_errc::missing_type,
+                stored->id(),
+                stored->name(),
+                {},
+                {},
+                {},
+                nested.nested_type};
       }
     }
   }

@@ -92,8 +92,7 @@ public:
   [[nodiscard]] std::span<const method_set_record> methods() const noexcept;
   [[nodiscard]] const method_set_record* find_method_ptr(string_name name) const noexcept;
   [[nodiscard]] std::optional<method_position> add_method_overload(method_record method);
-  [[nodiscard]] std::size_t nested_type_count() const noexcept;
-  [[nodiscard]] const nested_type_data* nested_type_at(std::size_t index) const noexcept;
+  [[nodiscard]] std::span<const nested_type_data> nested_types() const noexcept;
   [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id id) const noexcept;
   [[nodiscard]] error add_nested_type(nested_type_data nested_type);

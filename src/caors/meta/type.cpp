@@ -191,27 +191,15 @@ method_set type::find_method(std::string_view method_name, member_search search)
   return find_method(*interned_name, search);
 }
 
-std::size_t type::nested_count() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->nested_type_count() : 0;
+nested_type detail::project_member(type owner, const nested_type_data* first, std::size_t i) {
+  const auto& entry = first[i];
+  const auto* registry = type_access::registry_of(owner);
+  return {entry.name, registry ? registry->find_type(entry.nested_type) : type{}};
 }
 
-base::string_name type::nested_name_at(std::size_t index) const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  const detail::nested_type_data* nested_type =
-      data != nullptr ? data->nested_type_at(index) : nullptr;
-  return nested_type != nullptr ? nested_type->name : base::string_name{};
-}
-
-type type::nested_at(std::size_t index) const {
-  if (registry_ == nullptr) {
-    return {};
-  }
-
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  const detail::nested_type_data* nested_type =
-      data != nullptr ? data->nested_type_at(index) : nullptr;
-  return nested_type != nullptr ? registry_->find_type(nested_type->nested_type) : type{};
+nested_type_range type::nested_types() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? nested_type_range{*this, record->nested_types()} : nested_type_range{};
 }
 
 type type::find_nested(base::string_name nested_name) const {

@@ -13,11 +13,15 @@ CAORS_API property project_member(type owner, const property_record* first, std:
 CAORS_API method_set project_member(type owner, const method_set_record* first,
                                     std::size_t i) noexcept;
 
+CAORS_API nested_type project_member(type owner, const nested_type_data* first, std::size_t i);
+
 // 索引投影在库内生成公开句柄，调用方无需看到内部记录的大小和布局。
 template <typename Member, typename Record> struct member_projection {
   type owner{};
   const Record* first = nullptr;
-  Member operator()(std::size_t i) const noexcept { return project_member(owner, first, i); }
+  Member operator()(std::size_t i) const noexcept(noexcept(project_member(owner, first, i))) {
+    return project_member(owner, first, i);
+  }
 };
 
 template <typename Member, typename Record>
@@ -34,7 +38,8 @@ class member_range final
 public:
   member_range() = default;
   /** @brief 按位置借用成员，越界时返回无效句柄。 */
-  [[nodiscard]] Member at(std::size_t i) const noexcept {
+  [[nodiscard]] Member at(std::size_t i) const
+      noexcept(noexcept(member_projection<Member, Record>{}(i))) {
     return i < this->size() ? (*this)[static_cast<std::ptrdiff_t>(i)] : Member{};
   }
 };

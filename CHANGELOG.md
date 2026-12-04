@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 嵌套类型改用 `type::nested_types()` 遍历。原 `nested_count()` 对应范围的 `size()`，原 `nested_name_at(i)` 和 `nested_at(i)` 分别对应 `at(i).name` 和 `at(i).type`。[嵌套类型](docs/reference/meta.md)
+
 - 模块查询句柄 `meta::module_view` 更名为 `meta::module`。显式使用旧类型名的调用方须更新名称，宿主和注册模块须使用同版库重新编译。[模块查询](docs/reference/meta.md#metamodule)
 
 - 类型与模块的成员枚举统一为 `properties()` 和 `methods()`。原 `*_count()` 改用范围的 `size()`，原 `*_at(i)` 改用 `at(i)`。继承方法查询和调用使用冻结的声明及基类路径索引。宿主与注册模块须一起重新编译。[成员枚举](docs/reference/meta-properties-and-methods.md)

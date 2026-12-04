@@ -32,6 +32,7 @@ class method;
 class method_set;
 class module;
 class native_construction;
+struct nested_type;
 enum class construction_source;
 
 [[nodiscard]] CAORS_API registry& get_registry() noexcept;
@@ -46,6 +47,7 @@ struct native_type_descriptor;
 class type_access;
 class property_record;
 class method_set_record;
+struct nested_type_data;
 template <typename Member, typename Record> class member_range;
 
 } // namespace detail
@@ -54,6 +56,9 @@ template <typename Member, typename Record> class member_range;
 using property_range = detail::member_range<property, detail::property_record>;
 /** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
 using method_range = detail::member_range<method_set, detail::method_set_record>;
+
+/** @brief 按声明顺序遍历本地嵌套类型关系的借用视图。 */
+using nested_type_range = detail::member_range<nested_type, detail::nested_type_data>;
 
 /** @brief 类型成员查询范围。 */
 enum class member_search {
@@ -132,12 +137,8 @@ public:
                                        member_search search = member_search::local_only) const;
   [[nodiscard]] method_set find_method(std::string_view name,
                                        member_search search = member_search::local_only) const;
-  /** @brief 查询本类型声明的 nested 类型关系数量；不包含父类型声明的 nested 关系。 */
-  [[nodiscard]] std::size_t nested_count() const noexcept;
-  /** @brief 查询指定 nested 关系在 owner 内部使用的短名；索引越界时返回空名。 */
-  [[nodiscard]] string_name nested_name_at(std::size_t index) const noexcept;
-  /** @brief 按索引查询 nested 类型；目标类型未注册或索引越界时返回空视图。 */
-  [[nodiscard]] type nested_at(std::size_t index) const;
+  /** @brief 借用本类型声明的嵌套类型范围。遍历需包含 member_range.h，并保持所属注册代有效。 */
+  [[nodiscard]] nested_type_range nested_types() const noexcept;
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
   [[nodiscard]] type find_nested(string_name name) const;
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
@@ -163,6 +164,12 @@ private:
   const registry* registry_ = nullptr;
   const detail::native_type_descriptor* native_ = nullptr;
   const detail::type_record* data_ = nullptr;
+};
+
+/** @brief 一条本地嵌套声明，包含声明内的短名和同一注册代中的目标类型。 */
+struct nested_type {
+  string_name name{};
+  meta::type type{};
 };
 
 } // namespace caors::meta

@@ -269,14 +269,23 @@ TEST_CASE("meta type - registration records nested type relationships", "[meta]"
 
   const caors::meta::type owner = caors::meta::find<nested_owner_type>();
   REQUIRE(owner);
-  CHECK(owner.nested_count() == 2);
-  CHECK(owner.nested_name_at(0) == "inner");
-  CHECK(owner.nested_at(0).id() == caors::meta::find<nested_inner_type>().id());
+  const auto nested = owner.nested_types();
+  static_assert(std::ranges::random_access_range<decltype(nested)>);
+  REQUIRE(nested.size() == 2);
+  std::array expected_names{"inner", "kind"};
+  std::size_t index = 0;
+  for (const auto [name, target] : nested) {
+    CHECK(name == expected_names[index++]);
+    CHECK(target.same_context_type(owner.find_nested(name)));
+  }
+  CHECK(nested[0].type.id() == caors::meta::find<nested_inner_type>().id());
   CHECK(owner.find_nested("inner").name() == "caors.test.type.nested_inner");
   CHECK(owner.find_nested("kind").id() == kind.id());
   CHECK_FALSE(owner.find_nested("missing"));
-  CHECK_FALSE(owner.nested_at(99));
-  CHECK_FALSE(owner.nested_name_at(99));
+  CHECK_FALSE(nested.at(99).type);
+  CHECK_FALSE(nested.at(99).name);
+  CHECK(kind.nested_types().empty());
+  CHECK(caors::meta::type{}.nested_types().empty());
 }
 
 TEST_CASE("meta type - registration rejects invalid nested type relationships", "[meta]") {

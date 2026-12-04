@@ -331,7 +331,7 @@ caors::meta::type outer_type = caors::meta::find<outer>();
 caors::meta::type inner_type = outer_type.find_nested("inner");
 ```
 
-`nested_count()` / `nested_name_at(index)` / `nested_at(index)` 用于遍历本类型声明的 nested 列表；
+`nested_types()` 返回借用的 `nested_type_range`（包含 `caors/meta/member_range.h`）。按登记顺序遍历时，每项给出本地短名 `name` 和同一注册代的目标 `type`。范围只枚举本类型的声明，`at(i)` 越界时两者均为空。
 `find_nested(name)` 按 owner 内部使用的短名查询。nested 目标必须已经注册，否则提交返回
 `meta::registration_errc::missing_type`。nested 关系不会把 owner 和 nested 类型合并成同一个生命周期单元，也不会隐式注册
 nested 类型。

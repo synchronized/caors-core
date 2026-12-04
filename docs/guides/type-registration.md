@@ -138,7 +138,7 @@ GUID、对象工厂、meta 根类型、多态身份或按名称查询的业务�
 nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。目标类型必须先通过
 `registration::type_<Nested>(name)` 或 `registration::enum_<Nested>(name)` 独立注册；owner 再通过
 `.nested<Nested>("short_name")` 或 `.nested("short_name", nested_type)` 记录关系。
-注册后可以通过 `meta::type::find_nested()`、`nested_at()` 和 `nested_name_at()` 查询。
+注册后用 `owner.find_nested("short_name")` 按短名查询，或用 `for (auto [name, target] : owner.nested_types())` 遍历本地声明。
 
 公共 API、registry 和 capability 的边界如下：
 

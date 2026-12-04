@@ -286,15 +286,9 @@ std::optional<method_position> type_record::add_method_overload(method_record me
   return method_position{groups.size() - 1, *overload};
 }
 
-std::size_t type_record::nested_type_count() const noexcept {
-  const type_details* value = details();
-  return value != nullptr ? value->nested_types.size() : 0;
-}
-
-const nested_type_data* type_record::nested_type_at(std::size_t index) const noexcept {
-  const type_details* value = details();
-  return value != nullptr && index < value->nested_types.size() ? &value->nested_types[index]
-                                                                : nullptr;
+std::span<const nested_type_data> type_record::nested_types() const noexcept {
+  return details_ ? std::span<const nested_type_data>{details_->nested_types}
+                  : std::span<const nested_type_data>{};
 }
 
 const nested_type_data* type_record::find_nested_type_ptr(base::string_name name) const noexcept {
