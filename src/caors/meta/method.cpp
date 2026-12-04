@@ -114,10 +114,17 @@ meta::type method::get_return_type() const noexcept {
                            : meta::type{};
 }
 
-std::size_t method::parameter_count() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->parameter_count() : 0;
+invoke_result_kind method::return_kind() const noexcept {
+  const auto* record = info();
+  return record ? record->signature().return_kind : invoke_result_kind::failed;
 }
+
+std::span<const parameter_descriptor> method::parameters() const noexcept {
+  const auto* record = info();
+  return record ? record->parameters() : std::span<const parameter_descriptor>{};
+}
+
+std::size_t method::parameter_count() const noexcept { return parameters().size(); }
 
 std::optional<meta::type> method::get_parameter_type(std::size_t index) const noexcept {
   const detail::method_record* method = info();

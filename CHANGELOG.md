@@ -10,6 +10,7 @@
 
 ## Unreleased
 
+- `meta::method` 新增 `parameters()` 和 `return_kind()`，可在调用前查询参数的传递方式和声明的返回形式。[方法反射](docs/reference/meta-properties-and-methods.md)
 - 原生借用统一由 `meta::make_any_ref(object)` 或 `meta::make_any_ref(type, object)` 创建。可写借用用 `data()` 取地址，只读借用的类型为 `const_any_ref`。读取混合权限的 tuple 元素可用 `view.as_const().at(i)`。[Meta 借用](docs/reference/meta-values.md#any_ref)
 - `meta::any::ref()` 迁为 `borrow()` 或 `borrow_const()`。对拥有者的 `try_get<T>()` 迁为 `try_cast<const T>()`，`try_get_mutable<T>()` 迁为 `try_cast<T>()`。原 `meta::any::mutable_data()` 迁为 `data()`，其返回指针随拥有者的 const 性区分读写。获取借用或原生指针时须持有左值拥有者。[Meta 值与运行期视图](docs/reference/meta-values.md#拥有原生对象)
 - 反射构造签名从 `meta::native_construction` 更名为 `meta::construction`。显式引用该类型的调用方需更新类型名并重新编译。[构造与工厂](docs/reference/meta.md#构造与工厂)

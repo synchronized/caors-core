@@ -73,9 +73,35 @@ TEST_CASE("meta - method view describes member function signatures", "[meta]") {
   CHECK(score.get_return_type().id() == registered_type_id(test_registry, "int"));
   CHECK(score.get_return_type().name() == "int");
   CHECK(score.parameter_count() == 0);
+  CHECK(score.parameters().empty());
+
+  const caors::meta::method invalid;
+  CHECK(invalid.parameters().empty());
+  CHECK(invalid.return_kind() == caors::meta::invoke_result_kind::failed);
 
   CHECK_FALSE(reflected.methods().at(100));
   CHECK_FALSE(reflected.find_method("missing"));
+}
+
+TEST_CASE("方法签名按声明顺序区分值、可写引用、只读引用和右值引用参数", "[meta][method]") {
+  namespace meta = caors::meta;
+  struct sample {
+    void update(int, float&, const int&, int&&) {}
+  };
+  meta::registry registry;
+  REQUIRE_FALSE(caors::registration::type_<sample>(registry, "local.method_signature")
+                    .method("update", &sample::update)
+                    .commit());
+  const auto method = require_method(meta::find(registry, "local.method_signature"), "update");
+  const auto parameters = method.parameters();
+  const std::array expected{
+      meta::parameter_descriptor{caors::type_id_of<int>(), meta::parameter_mode::value},
+      meta::parameter_descriptor{caors::type_id_of<float>(), meta::parameter_mode::mutable_reference},
+      meta::parameter_descriptor{caors::type_id_of<int>(), meta::parameter_mode::const_reference},
+      meta::parameter_descriptor{caors::type_id_of<int>(), meta::parameter_mode::rvalue_reference}};
+  REQUIRE(parameters.size() == expected.size());
+  for (std::size_t i = 0; i < expected.size(); ++i)
+    CHECK(parameters[i] == expected[i]);
 }
 
 TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
@@ -237,6 +263,12 @@ TEST_CASE("meta - method invoke result preserves void value and reference return
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.invoke_result_actor");
   REQUIRE(reflected);
+
+  using kind = caors::meta::invoke_result_kind;
+  CHECK(require_method(reflected, "set").return_kind() == kind::void_value);
+  CHECK(require_method(reflected, "score").return_kind() == kind::value);
+  CHECK(require_method(reflected, "ref").return_kind() == kind::reference);
+  CHECK(require_method(reflected, "cref").return_kind() == kind::const_reference);
 
   invoke_result_actor instance{5};
   auto object = caors::meta::make_any_ref(reflected, instance);

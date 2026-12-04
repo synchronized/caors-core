@@ -547,7 +547,9 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `valid()`：判断视图是否仍有效。
 - `name()`：查询方法名。
 - `get_return_type()`：查询返回值类型；`void` 返回值返回无效 `meta::type`。
-- `parameter_count()` / `get_parameter_type()`：查询参数列表。
+- `return_kind()` 区分声明的 `void_value`、`value`、`reference` 和 `const_reference`。无效方法返回 `failed`。
+- `parameters()` 以只读范围返回声明顺序上的参数，与 `construction::parameters()` 使用相同的描述类型。每项的 `native` 是原生类型 ID，`mode` 是传递方式。无效或无参方法返回空范围。
+- `parameter_count()` 返回参数个数。`get_parameter_type(i)` 在方法所属注册表中解析第 `i` 个参数的类型，越界返回 `std::nullopt`。
 - `get_parameter_name()`：查询已注册参数名；未注册参数名或下标越界返回空名称。
 - `default_argument_count()`：查询已注册的尾部默认参数数量。
 - `const_method()`：判断是否是 `const` 成员函数。

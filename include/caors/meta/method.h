@@ -149,6 +149,10 @@ public:
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] meta::type get_owner_type() const noexcept;
   [[nodiscard]] meta::type get_return_type() const noexcept;
+  /** @brief 查询声明的返回形式。无效方法返回 failed，返回 void 的方法返回 void_value。 */
+  [[nodiscard]] invoke_result_kind return_kind() const noexcept;
+  /** @brief 按声明顺序借用参数的原生类型 ID 和传递方式。无效或无参方法返回空范围。 */
+  [[nodiscard]] std::span<const parameter_descriptor> parameters() const noexcept;
   [[nodiscard]] std::size_t parameter_count() const noexcept;
   [[nodiscard]] std::optional<meta::type> get_parameter_type(std::size_t index) const noexcept;
   [[nodiscard]] string_name get_parameter_name(std::size_t index) const noexcept;
