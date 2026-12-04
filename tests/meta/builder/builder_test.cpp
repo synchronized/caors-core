@@ -348,14 +348,14 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
   };
   meta::registry_builder builder;
   auto entry = builder.type<receiver>({});
-  const payload* stored = nullptr;
+  const int* owned_number = nullptr;
   {
     meta::registry_builder source;
     REQUIRE_FALSE(source.type<payload>({}).commit());
     const auto registry = source.build().value();
     auto owned = meta::any::default_construct(registry.resolve<payload>());
-    stored = owned.try_get<payload>();
-    REQUIRE(stored);
+    REQUIRE(owned.try_get<payload>());
+    owned_number = owned.try_get<payload>()->number.get();
     entry.method<&receiver::read>("read")(meta::registration::parameter_name("fallback"),
                                           meta::registration::default_argument(std::move(owned)));
   }
@@ -368,13 +368,19 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
   const auto methods = type.find_method("read");
   const meta::argument_match_options options{.allow_default_arguments = true,
                                              .allow_named_arguments = true};
+  const payload* frozen_default = nullptr;
   auto check = [&](auto args) {
     REQUIRE(methods.resolve(args, options));
     auto result = methods.invoke(host, args, options);
     REQUIRE(result.has_reference());
     CHECK_FALSE(result.ref());
     CHECK(result.const_ref().get_type().same_context_type(registry.resolve<payload>()));
-    REQUIRE(result.try_get<payload>() == stored);
+    const auto* borrowed = result.try_get<payload>();
+    REQUIRE(borrowed);
+    CHECK(borrowed->number.get() == owned_number);
+    if (frozen_default)
+      CHECK(borrowed == frozen_default);
+    frozen_default = borrowed;
     CHECK(*result.try_get<payload>()->number == 73);
   };
   check(std::span<const meta::argument>{});

@@ -44,18 +44,10 @@ TEST_CASE("meta static type data - detects incompatible runtime models", "[meta]
   REQUIRE(expected != nullptr);
   CHECK(expected->static_model_matches(*expected));
 
-  caors::meta::value_storage_ops incompatible_value = expected->value_ops();
-  ++incompatible_value.layout.size;
-  const caors::meta::detail::type_record incompatible{
-      expected->id(),
-      expected->name(),
-      expected->guid(),
-      incompatible_value,
-      expected->semantics(),
-      nullptr,
-      0,
-      false,
-  };
+  auto descriptor = *expected->descriptor();
+  ++descriptor.size;
+  const caors::meta::detail::type_record incompatible{descriptor, expected->name(),
+                                                      expected->guid(), expected->semantics()};
 
   CHECK_FALSE(expected->static_model_matches(incompatible));
 }

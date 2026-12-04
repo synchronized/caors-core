@@ -4,7 +4,7 @@
 #ifndef CAORS_META_CAP_SEQUENCE_INDEXED_EDIT_H_
 #define CAORS_META_CAP_SEQUENCE_INDEXED_EDIT_H_
 
-#include "caors/meta/detail/value_ops_model.h"
+#include "caors/meta/detail/native_type_ops_model.h"
 
 #include <algorithm>
 #include <cstddef>

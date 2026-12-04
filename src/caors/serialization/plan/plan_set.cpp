@@ -201,6 +201,7 @@ private:
     indices_.emplace(type.id().value(), index);
     plans_.nodes.emplace_back().native = type;
     plans_.nodes[index].storage = type.storage_ops();
+    plans_.nodes[index].native_ops = type.native_ops();
     const auto* policy = type.metadata().find<record>();
     const meta::native_construction* construction = nullptr;
     std::span<const base::string> bound_fields;

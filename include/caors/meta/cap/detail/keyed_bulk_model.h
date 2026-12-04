@@ -5,7 +5,7 @@
 #define CAORS_META_CAP_DETAIL_KEYED_BULK_MODEL_H_
 
 #include "caors/meta/cap/detail/keyed_ops.h"
-#include "caors/meta/detail/value_ops_model.h"
+#include "caors/meta/detail/native_type_ops_model.h"
 
 #include <map>
 #include <set>

@@ -5,8 +5,8 @@
 #define CAORS_META_DETAIL_PROPERTY_MODEL_H_
 
 #include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/detail/native_type_ops_model.h"
 #include "caors/meta/detail/property_record.h"
-#include "caors/meta/detail/value_ops_model.h"
 
 #include <functional>
 #include <memory>
@@ -32,12 +32,8 @@ template <typename Value>
     if (!source || !source->template matches_type<value_type>())
       return false;
     const meta::type expected = source->get_type();
-    const meta::value_storage_ops* value_ops = expected.storage_ops();
-    if (storage == nullptr || value_ops == nullptr || source->size() != value_ops->layout.size ||
-        source->alignment() != value_ops->layout.alignment || value_ops->ops.assign == nullptr) {
-      return false;
-    }
-    return value_ops->ops.assign(storage, source->data());
+    const auto* native = expected.native_ops();
+    return storage && native && native->copy_assign && native->copy_assign(storage, source->data());
   }
 }
 

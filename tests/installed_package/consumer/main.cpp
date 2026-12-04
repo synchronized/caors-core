@@ -11,7 +11,9 @@
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
 #include "caors/memory/tracking.h"
+#include "caors/core/storage_ops.h"
 #include "caors/meta.h"
+#include "caors/meta/native_type_ops.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/info.h"
 #include "caors/meta/cap/proxy.h"
@@ -35,6 +37,10 @@
     __has_include(<caors/meta/detail/capability_data.h>) || \
     __has_include(<caors/meta/detail/enumeration_registration.h>)
 #error "安装包仍包含已迁移的能力或枚举登记头"
+#endif
+
+#if __has_include(<caors/meta/value_ops.h>)
+#error "安装包仍提供已拆分的原生值操作表"
 #endif
 
 #if __has_include(<caors/meta/value/variant.h>)
@@ -86,6 +92,9 @@
 #include <vector>
 
 namespace {
+
+static_assert(std::is_same_v<decltype(caors::meta::type{}.storage_ops()), const caors::core::storage_ops*>);
+static_assert(std::is_same_v<decltype(caors::meta::type{}.native_ops()), const caors::meta::native_type_ops*>);
 
 template <typename R>
 concept replaceable_default_resource = requires(R* resource) { set_default_memory_resource(resource); };

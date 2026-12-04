@@ -5,9 +5,9 @@
 #define CAORS_META_DETAIL_STATIC_TYPE_RECORD_MODEL_H_
 
 #include "caors/meta/cap/detail/intrinsic_capabilities.h"
+#include "caors/meta/detail/native_type_ops_model.h"
 #include "caors/meta/detail/static_type_name.h"
 #include "caors/meta/detail/type_record.h"
-#include "caors/meta/detail/value_ops_model.h"
 #include "caors/meta/type_semantics.h"
 
 #include <type_traits>
@@ -71,35 +71,15 @@ template <typename T> [[nodiscard]] type_semantics static_type_semantics() {
 
 template <typename T> [[nodiscard]] type_record make_static_type_record() {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const meta::value_storage_ops value{
-      meta::type_layout{sizeof(type), alignof(type)},
-      meta::value_ops{
-          default_construct_fn_of<type>(),
-          value_clone_fn_of<type>(),
-          value_resource_clone_fn_of<type>(),
-          value_destroy_fn_of<type>(),
-          value_assign_fn_of<type>(),
-          resource_default_construct_fn_of<type>(),
-          resource_destroy_fn_of<type>(),
-          value_move_assign_fn_of<type>(),
-      },
-      meta::value_traits{
-          std::is_trivially_copyable_v<type>,
-          std::is_trivially_destructible_v<type>,
-          std::is_trivially_default_constructible_v<type>,
-      },
-  };
-  const auto& entries = cap::detail::intrinsic_capabilities<type>();
-  return type_record{
+  static const native_type_descriptor descriptor{
       static_type_id<type>(),
-      static_type_name<type>(),
-      core::declared_type_guid<type>(),
-      value,
-      static_type_semantics<type>(),
-      entries.data(),
-      entries.size(),
-      false,
-  };
+      sizeof(type),
+      alignof(type),
+      storage_for<type>(),
+      {value_construct_fn_of<type>(), value_assign_fn_of<type>(), value_move_assign_fn_of<type>()},
+      cap::detail::intrinsic_capabilities<type>()};
+  return type_record{descriptor, static_type_name<type>(), core::declared_type_guid<type>(),
+                     static_type_semantics<type>()};
 }
 
 template <typename T> [[nodiscard]] const type_record* static_type_record_ptr_of() noexcept {

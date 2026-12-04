@@ -43,20 +43,15 @@ type_record::type_record(type_id id, string_name name, caors::guid guid, type_id
   details_->parent_id = parent_id;
 }
 
-type_record::type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
-                         type_semantics semantics,
-                         const cap::detail::capability_entry* static_capabilities,
-                         std::size_t static_capability_count, bool registered) noexcept
-    : id_(id), name_(name), guid_(guid), value_(value), semantics_(semantics),
-      static_capabilities_(static_capabilities), static_capability_count_(static_capability_count),
-      registered_(registered) {}
+type_record::type_record(const native_type_descriptor& descriptor, string_name name,
+                         caors::guid guid, type_semantics semantics) noexcept
+    : id_(descriptor.id), name_(name), guid_(guid), descriptor_(&descriptor),
+      semantics_(semantics) {}
 
 type_record::type_record(type_record&& other) noexcept
-    : id_(other.id_), name_(other.name_), guid_(other.guid_), value_(other.value_),
-      semantics_(other.semantics_),
-      static_capabilities_(other.static_capabilities_),
-      static_capability_count_(other.static_capability_count_), registered_(other.registered_),
-      resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
+    : id_(other.id_), name_(other.name_), guid_(other.guid_), descriptor_(other.descriptor_),
+      semantics_(other.semantics_), registered_(other.registered_), resource_(other.resource_),
+      details_(std::exchange(other.details_, nullptr)) {}
 
 type_record& type_record::operator=(type_record&& other) noexcept {
   if (this != &other) {
@@ -66,10 +61,8 @@ type_record& type_record::operator=(type_record&& other) noexcept {
     id_ = other.id_;
     name_ = other.name_;
     guid_ = other.guid_;
-    value_ = other.value_;
+    descriptor_ = other.descriptor_;
     semantics_ = other.semantics_;
-    static_capabilities_ = other.static_capabilities_;
-    static_capability_count_ = other.static_capability_count_;
     registered_ = other.registered_;
     resource_ = other.resource_;
     details_ = std::exchange(other.details_, nullptr);
@@ -131,21 +124,15 @@ void type_record::rebind_resource(memory::memory_resource* resource) {
 }
 
 bool type_record::static_model_matches(const type_record& other) const noexcept {
-  if (!valid() || !other.valid() || id_ != other.id_ ||
-      value_.layout.size != other.value_.layout.size ||
-      value_.layout.alignment != other.value_.layout.alignment ||
-      value_.traits.trivially_copyable != other.value_.traits.trivially_copyable ||
-      value_.traits.trivially_destructible != other.value_.traits.trivially_destructible ||
-      value_.traits.trivially_default_constructible !=
-          other.value_.traits.trivially_default_constructible ||
-      (value_.ops.default_construct != nullptr) !=
-          (other.value_.ops.default_construct != nullptr) ||
-      (value_.ops.clone != nullptr) != (other.value_.ops.clone != nullptr) ||
-      (value_.ops.destroy != nullptr) != (other.value_.ops.destroy != nullptr) ||
-      (value_.ops.assign != nullptr) != (other.value_.ops.assign != nullptr) ||
-      (value_.ops.resource_construct != nullptr) !=
-          (other.value_.ops.resource_construct != nullptr) ||
-      (value_.ops.resource_destroy != nullptr) != (other.value_.ops.resource_destroy != nullptr) ||
+  const auto* a = descriptor_;
+  const auto* b = other.descriptor_;
+  if (!valid() || !other.valid() || id_ != other.id_ || !a || !b || a->size != b->size ||
+      a->alignment != b->alignment || bool(a->storage) != bool(b->storage) ||
+      (a->storage && (bool(a->storage->copy_construct) != bool(b->storage->copy_construct) ||
+                      bool(a->storage->relocate_nothrow) != bool(b->storage->relocate_nothrow))) ||
+      bool(a->native.value_construct) != bool(b->native.value_construct) ||
+      bool(a->native.copy_assign) != bool(b->native.copy_assign) ||
+      bool(a->native.move_assign) != bool(b->native.move_assign) ||
       semantics_.kind != other.semantics_.kind || semantics_.wrapper != other.semantics_.wrapper ||
       semantics_.key_type.id != other.semantics_.key_type.id ||
       (semantics_.key_type.fallback != nullptr) !=
@@ -155,18 +142,13 @@ bool type_record::static_model_matches(const type_record& other) const noexcept 
           (other.semantics_.value_type.fallback != nullptr) ||
       semantics_.indirect != other.semantics_.indirect ||
       semantics_.nullable != other.semantics_.nullable ||
-      static_capability_count_ != other.static_capability_count_) {
+      a->intrinsic.size() != b->intrinsic.size()) {
     return false;
   }
 
-  if (static_capability_count_ > 0 &&
-      (static_capabilities_ == nullptr || other.static_capabilities_ == nullptr)) {
-    return false;
-  }
-
-  for (std::size_t index = 0; index < static_capability_count_; ++index) {
-    const cap::detail::capability_entry& lhs = static_capabilities_[index];
-    const cap::detail::capability_entry& rhs = other.static_capabilities_[index];
+  for (std::size_t index = 0; index < a->intrinsic.size(); ++index) {
+    const auto& lhs = a->intrinsic[index];
+    const auto& rhs = b->intrinsic[index];
     if (lhs.key != rhs.key || (lhs.data != nullptr) != (rhs.data != nullptr)) {
       return false;
     }
@@ -176,10 +158,8 @@ bool type_record::static_model_matches(const type_record& other) const noexcept 
 }
 
 void type_record::set_static_data(const type_record& source) noexcept {
-  value_ = source.value_;
+  descriptor_ = source.descriptor_;
   semantics_ = source.semantics_;
-  static_capabilities_ = source.static_capabilities_;
-  static_capability_count_ = source.static_capability_count_;
 }
 
 type_details& type_record::ensure_details() {
@@ -466,12 +446,11 @@ const void* type_record::find_capability(cap::capability_key key) const noexcept
 }
 
 const void* type_record::find_static_capability(cap::capability_key key) const noexcept {
-  if (!key) {
+  if (!descriptor_ || !key) {
     return nullptr;
   }
 
-  for (std::size_t index = 0; index < static_capability_count_; ++index) {
-    const cap::detail::capability_entry& entry = static_capabilities_[index];
+  for (const auto& entry : descriptor_->intrinsic) {
     if (entry.key == key && entry.data != nullptr) {
       return entry.data;
     }

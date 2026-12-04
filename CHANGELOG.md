@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 原生值操作拆为 `core::storage_ops` 和 `meta::native_type_ops`，移除 `meta::value_storage_ops` 和 `caors/meta/value_ops.h`。复制构造通过 `type.storage_ops()` 查询，原生值初始化和赋值通过 `type.native_ops()` 查询。Any 使用 Core 的小对象存储与 PMR 堆存储，宿主及共享库须同步重编译。[反射参考](docs/reference/meta.md)
+
 - 退役 `meta::cap::wrapper_access<T>`、`wrapper_set_context` 和内部 wrapper 操作表。自定义包装类型可继续通过 `wrapper_traits<T>` 提供反射描述，需要保存的字段通过显式策略接入序列化。宿主和共享库须同步重新编译。[迁移说明](docs/reference/traits.md#wrapper_traitst)
 
 - 外部反射能力改用目标注册代显式登记的 `meta::cap::capability_binding<C>`。旧静态能力列表、按裸函数表登记及查询的入口已退役。Proxy 包含 `caors/meta/cap/proxy.h`，用 `C::model<T>::make()` 生成绑定；原生值的布局与生命周期操作改用 `type.storage_ops()`。能力身份与稳定描述迁到 `meta::cap`，宿主及共享库须同步重编译。[反射能力](docs/reference/meta.md#自定义-capability)

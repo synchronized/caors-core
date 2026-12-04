@@ -7,7 +7,7 @@
 namespace caors::meta::detail {
 
 error pending_type_record::validate() const noexcept {
-  if (!data_.valid() || !data_.id() || !data_.name() || !data_.value_ops().valid() ||
+  if (!data_.valid() || !data_.id() || !data_.name() || !data_.descriptor() ||
       !data_.members_valid()) {
     return {registration_errc::invalid_type};
   }

@@ -227,7 +227,7 @@ namespace {
 
 [[nodiscard]] error store_static_type_record(detail::registry_state& state,
                                              const detail::type_record& fallback) {
-  if (!fallback.valid() || !fallback.id() || !fallback.value_ops().valid()) {
+  if (!fallback.valid() || !fallback.id() || !fallback.descriptor()) {
     return {registration_errc::invalid_type};
   }
 
@@ -258,7 +258,7 @@ namespace {
     state.guids.emplace(stored->guid(), stored);
   }
 
-  if (stored->value_ops().valid()) {
+  if (stored->descriptor()) {
     if (!stored->static_model_matches(fallback)) {
       return {registration_errc::inconsistent_type_model};
     }

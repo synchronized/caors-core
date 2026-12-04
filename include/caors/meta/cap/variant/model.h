@@ -7,7 +7,7 @@
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/variant/contract.h"
-#include "caors/meta/detail/value_ops_model.h"
+#include "caors/meta/detail/native_type_ops_model.h"
 #include <array>
 namespace caors::meta::cap {
 /** @brief 以编译期下标装配每个分支，所有候选均可安装时才提供切换操作。 */

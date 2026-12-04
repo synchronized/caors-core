@@ -16,47 +16,42 @@ struct constructor_access {
 private:
   friend class meta::native_construction;
   template <typename, typename, typename> friend struct accessor_property_model;
-  template <typename T> static any prepare(meta::type type, memory_resource* resource) {
-    any result;
-    result.type_ = std::move(type);
-    result.resource_ = resource ? resource : &base::default_resource();
-    result.resource_destroy_ = [](memory_resource* r, void* p) noexcept {
-      memory::destroy(static_cast<T*>(p), r);
-    };
-    result.mode_ = any::storage_mode::resource_value;
-    return result;
-  }
-
   template <typename T, typename... A>
   static any emplace(meta::type type, memory_resource* resource, A&&... args) {
-    auto result = prepare<T>(std::move(type), resource);
-    result.data_ = memory::make<T>(result.resource_, std::forward<A>(args)...);
-    return result;
+    auto result = construct_at(type, resource, [&](void* dest) {
+      base::allocator<T>{resource ? resource : &base::default_resource()}.construct(
+          static_cast<T*>(dest), std::forward<A>(args)...);
+      return error{};
+    });
+    return result ? std::move(*result) : any{};
   }
 
 public:
   template <typename T, typename Generate>
   static any generate(meta::type type, memory_resource* resource, Generate&& generate) {
-    auto result = prepare<T>(std::move(type), resource);
-    auto storage = memory::allocate_block(sizeof(T), alignof(T), result.resource_);
-    // 在最终地址直接初始化不可移动对象；工厂抛异常时分配块自动释放。
-    ::new (storage.data()) T(generate());
-    result.data_ = storage.release();
-    return result;
+    auto result = construct_at(type, resource, [&](void* dest) {
+      ::new (dest) T(generate());
+      return error{};
+    });
+    return result ? std::move(*result) : any{};
   }
 
 private:
   static any adopt(type target, void* data, memory_resource* resource,
-                   resource_destroy_fn destroy) {
-    any owned;
-    if (data) {
-      owned.type_ = std::move(target);
-      owned.data_ = data;
-      owned.resource_ = resource;
-      owned.resource_destroy_ = destroy;
-      owned.mode_ = any::storage_mode::resource_value;
-    }
-    return owned;
+                   void (*destroy)(memory_resource*, void*) noexcept) {
+    if (!data)
+      return {};
+    struct factory_deleter {
+      memory_resource* resource;
+      void (*destroy)(memory_resource*, void*) noexcept;
+      void operator()(void* object) const noexcept { destroy(resource, object); }
+    };
+    using owner = std::unique_ptr<void, factory_deleter>;
+    owner object{data, factory_deleter{resource, destroy}};
+    any result(target, resource);
+    result.storage_.emplace<owner>(std::move(object));
+    result.factory_object_ = data;
+    return result;
   }
 
 public:
@@ -64,27 +59,26 @@ public:
   template <typename Init>
   static result<any> construct_at(meta::type type, memory_resource* resource, Init&& init) {
     const auto* storage = type.storage_ops();
-    if (!storage || !storage->layout.valid() || !storage->ops.resource_destroy)
+    if (!storage)
       return unexpected{error{registration_errc::unsupported}};
-    any candidate;
-    candidate.type_ = type;
-    candidate.resource_ = resource ? resource : &base::default_resource();
-    candidate.resource_destroy_ = storage->ops.resource_destroy;
-    auto block = memory::allocate_block(storage->layout.size, storage->layout.alignment,
-                                        candidate.resource_);
-    if (auto status = init(block.data()))
+    any candidate(type, resource);
+    error status;
+    candidate.storage_.emplace_erased(*storage, [&](void* dest) {
+      status = init(dest);
+      return !status;
+    });
+    if (status)
       return unexpected{status};
-    candidate.data_ = block.release();
-    candidate.mode_ = any::storage_mode::resource_value;
     return candidate;
   }
 
   /** @brief 校验目标原生类型后，在最终存储上直接构造转换结果。 */
-public:
   template <typename T, typename Generate>
   static result<any> convert(meta::type type, memory_resource* r, Generate&& fn) {
     if (!type || type.id() != static_type_id<T>())
       return unexpected{error{registration_errc::invalid_type}};
+    if (!type.storage_ops())
+      return unexpected{error{registration_errc::unsupported}};
     using R = std::invoke_result_t<Generate&>;
     if constexpr (std::same_as<R, T>) {
       return generate<T>(std::move(type), r, std::forward<Generate>(fn));

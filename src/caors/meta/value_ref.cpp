@@ -27,13 +27,14 @@ struct direct_location {
 
   location_access access() const {
     const auto* storage = target.get_type().storage_ops();
+    const auto* native = target.get_type().native_ops();
     const bool mut = target.mutable_data() != nullptr;
     return {target.valid(),
-            storage && storage->ops.clone,
+            storage && storage->copy_construct,
             target.valid(),
             mut,
-            mut && storage && storage->ops.assign,
-            mut && storage && storage->ops.move_assign};
+            mut && native && native->copy_assign,
+            mut && native && native->move_assign};
   }
   bool aliases_owner(const any& owner) const { return contains_host(owner, target.data()); }
   any_ref borrow_const() const { return target; }
@@ -42,13 +43,13 @@ struct direct_location {
     return any::copy_from_raw(target.get_type(), target.data(), r);
   }
   result<void> write_copy(const any_ref& source) const {
-    const auto* storage = target.get_type().storage_ops();
+    const auto* native = target.get_type().native_ops();
     return written(target.data() == source.data() ||
-                   storage->ops.assign(target.mutable_data(), source.data()));
+                   native->copy_assign(target.mutable_data(), source.data()));
   }
   result<void> write_move(any& source) const {
-    const auto* storage = target.get_type().storage_ops();
-    return written(storage->ops.move_assign(target.mutable_data(), source.mutable_data()));
+    const auto* native = target.get_type().native_ops();
+    return written(native->move_assign(target.mutable_data(), source.mutable_data()));
   }
 };
 
@@ -86,7 +87,8 @@ struct proxy_location {
     const bool available = at && *at < address.sequence->size(address.host.data());
     const bool writable = available && address.host.writable() && address.sequence->write_proxy;
     const auto* storage = address.element.storage_ops();
-    return {available, available && storage && storage->ops.clone, false, false, writable, false};
+    return {available, available && storage && storage->copy_construct, false, false, writable,
+            false};
   }
   any_ref borrow_const() const { return {}; }
   any_ref borrow_mutable() const { return {}; }
@@ -201,14 +203,15 @@ struct property_location {
   location_access access() const {
     const bool available = binding.accepts(host);
     const auto* storage = binding.value_type().storage_ops();
+    const auto* native = binding.value_type().native_ops();
     const bool mut = host.mutable_data() != nullptr;
     const bool direct = mut && binding.can_borrow_mutable() && !binding.can_set();
     return {available,
-            binding.can_get() && (!binding.can_borrow() || (storage && storage->ops.clone)),
+            binding.can_get() && (!binding.can_borrow() || (storage && storage->copy_construct)),
             binding.can_borrow(),
             direct,
-            (mut && binding.can_set_copy()) || (direct && storage && storage->ops.assign),
-            (mut && binding.can_set_move()) || (direct && storage && storage->ops.move_assign)};
+            (mut && binding.can_set_copy()) || (direct && native && native->copy_assign),
+            (mut && binding.can_set_move()) || (direct && native && native->move_assign)};
   }
   bool aliases_owner(const any& owner) const {
     // 宿主也可能是候选对象中的基类或成员子对象。

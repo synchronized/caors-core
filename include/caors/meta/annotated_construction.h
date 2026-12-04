@@ -81,6 +81,9 @@ template <typename A> decltype(auto) constructor_argument(const argument& arg) {
 /** @brief 可执行的精确构造签名，借用所属注册代及原生模块。 */
 class native_construction final {
 public:
+  using resource_factory_fn = void* (*)(memory_resource*);
+  using resource_destroy_fn = void (*)(memory_resource*, void*) noexcept;
+
   [[nodiscard]] type_id owner() const noexcept { return owner_; }
   [[nodiscard]] std::span<const constructor_parameter> parameters() const noexcept {
     return parameters_;
@@ -135,7 +138,7 @@ private:
 
   template <typename T>
   static native_construction make_resource_factory(memory_resource& record_resource,
-                                                   value_ops::resource_construct_fn create,
+                                                   resource_factory_fn create,
                                                    resource_destroy_fn destroy) {
     native_construction signature{
         runtime_type_of<T>(), {}, nullptr, construction_source::factory, record_resource};
@@ -220,7 +223,7 @@ private:
   invoker invoke_;
   result<any> (*invoke_borrowed_)(type, std::span<const argument>, memory_resource*){};
   bool (*matches_)(std::span<const argument>){};
-  value_ops::resource_construct_fn resource_factory_{};
+  resource_factory_fn resource_factory_{};
   resource_destroy_fn destroy_{};
   construction_source source_;
   std::size_t index_{};

@@ -3,52 +3,21 @@
 
 #include "caors/meta/value/any_ref.h"
 
-#include "caors/meta/detail/type_access.h"
-#include "caors/meta/query.h"
-
-#include "../detail/registry_state.h"
-
-#include <cstring>
 #include <utility>
 
 namespace caors::meta {
-namespace {
 
-[[nodiscard]] bool can_store_inline(const meta::value_storage_ops& value) noexcept {
-  constexpr std::size_t inline_storage_size = sizeof(void*) * 3;
-  constexpr std::size_t inline_storage_alignment = alignof(std::max_align_t);
-  return value.valid() && value.layout.size <= inline_storage_size &&
-         value.layout.alignment <= inline_storage_alignment && value.traits.trivially_copyable &&
-         value.traits.trivially_destructible;
-}
-
-[[nodiscard]] bool can_default_construct_inline(const meta::value_storage_ops& value) noexcept {
-  return can_store_inline(value) && value.traits.trivially_default_constructible;
-}
-
-[[nodiscard]] meta::type_layout layout_of(meta::type type) noexcept {
-  const meta::value_storage_ops* value_ops = type.storage_ops();
-  return value_ops != nullptr ? value_ops->layout : meta::type_layout{};
-}
-
-[[nodiscard]] const meta::value_ops* value_ops_of(meta::type type) noexcept {
-  const meta::value_storage_ops* storage = type.storage_ops();
-  return storage != nullptr ? &storage->ops : nullptr;
-}
-
-} // namespace
-
-any::~any() { reset(); }
-
-any::any(any&& other) noexcept { move_from(other); }
-
+any::~any() = default;
+any::any(any&& other) noexcept = default;
 any& any::operator=(any&& other) noexcept {
-  if (this == &other) {
-    return *this;
+  if (this != &other) {
+    // 源值可能属于当前对象，释放原存储前先取出描述和工厂对象地址。
+    const auto type = std::exchange(other.type_, {});
+    auto* object = std::exchange(other.factory_object_, nullptr);
+    storage_ = std::move(other.storage_);
+    type_ = type;
+    factory_object_ = object;
   }
-
-  reset();
-  move_from(other);
   return *this;
 }
 
@@ -64,39 +33,28 @@ any any::default_construct(type_id type, memory::memory_resource* result_resourc
   return meta.valid() ? default_construct(meta, result_resource) : any{};
 }
 
-bool any::valid() const noexcept { return type_.valid() && data_ != nullptr; }
+bool any::valid() const noexcept { return storage_.data() != nullptr; }
 
 meta::type any::get_type() const noexcept { return valid() ? type_ : meta::type{}; }
 
-const void* any::data() const noexcept { return valid() ? data_ : nullptr; }
+const void* any::data() const noexcept {
+  return valid() && factory_object_ ? factory_object_ : storage_.data();
+}
 
-void* any::mutable_data() noexcept { return valid() ? data_ : nullptr; }
+void* any::mutable_data() noexcept {
+  return valid() && factory_object_ ? factory_object_ : storage_.data();
+}
 
-any_ref any::ref() & { return detail::any_ref_access::from_erased(get_type(), data_, true); }
+any_ref any::ref() & { return detail::any_ref_access::from_erased(get_type(), data(), true); }
+any_ref any::ref() const& { return detail::any_ref_access::from_erased(get_type(), data(), false); }
 
-any_ref any::ref() const& { return detail::any_ref_access::from_erased(get_type(), data_, false); }
-
-std::size_t any::size() const noexcept { return layout_of(type_).size; }
-
-std::size_t any::alignment() const noexcept { return layout_of(type_).alignment; }
+std::size_t any::size() const noexcept { return get_type().size(); }
+std::size_t any::alignment() const noexcept { return get_type().alignment(); }
 
 void any::reset() noexcept {
-  if (data_ != nullptr) {
-    if (stores_inline()) {
-      // 内联路径只接收平凡析构类型，不需要调用销毁函数。
-    } else if (resource_destroy_ != nullptr) {
-      resource_destroy_(resource_, data_);
-    } else if (destroy_ != nullptr) {
-      destroy_(data_);
-    }
-  }
-
+  storage_.reset();
   type_ = {};
-  data_ = nullptr;
-  resource_ = nullptr;
-  resource_destroy_ = nullptr;
-  destroy_ = nullptr;
-  mode_ = storage_mode::empty;
+  factory_object_ = nullptr;
 }
 
 void any::swap(any& other) noexcept {
@@ -118,113 +76,33 @@ bool any::try_set(const any& source) {
   if (!matches_type(source)) {
     return false;
   }
-  return try_set_raw(source.data_);
+  return try_set_raw(source.data());
 }
 
 bool any::try_set_raw(const void* source) {
-  const meta::value_ops* ops = value_ops_of(type_);
-  if (source == nullptr || ops == nullptr || ops->assign == nullptr) {
-    return false;
-  }
-
-  return ops->assign(data_, source);
+  const auto* ops = get_type().native_ops();
+  return source && ops && ops->copy_assign && ops->copy_assign(mutable_data(), source);
 }
 
 any any::copy_from_raw(meta::type type, const void* source) {
-  const meta::value_storage_ops* value_ops = type.storage_ops();
-  if (!type || value_ops == nullptr) {
-    return {};
-  }
-
-  if (source == nullptr || value_ops->ops.clone == nullptr || value_ops->ops.destroy == nullptr) {
-    return {};
-  }
-
-  if (can_store_inline(*value_ops)) {
-    any result;
-    result.type_ = type;
-    result.data_ = result.inline_data();
-    result.mode_ = storage_mode::inline_value;
-    std::memcpy(result.data_, source, value_ops->layout.size);
-    return result;
-  }
-
-  if (value_ops->ops.clone == nullptr || value_ops->ops.destroy == nullptr) {
-    return {};
-  }
-
-  void* copy = value_ops->ops.clone(source);
-  if (copy == nullptr) {
-    return {};
-  }
-
-  any result;
-  result.type_ = type;
-  result.data_ = copy;
-  result.destroy_ = value_ops->ops.destroy;
-  result.mode_ = storage_mode::heap_value;
-  return result;
+  return copy_from_raw(type, source, nullptr);
 }
 
-any any::copy_from_raw(meta::type type, const void* source,
-                       memory::memory_resource* result_resource) {
-  if (result_resource == nullptr) {
-    return copy_from_raw(type, source);
-  }
-
-  const meta::value_storage_ops* value_ops = type.storage_ops();
-  if (!type || value_ops == nullptr || source == nullptr ||
-      value_ops->ops.resource_clone == nullptr || value_ops->ops.resource_destroy == nullptr) {
+any any::copy_from_raw(meta::type type, const void* source, memory_resource* resource) {
+  const auto* ops = type.storage_ops();
+  if (!source || !ops || !ops->copy_construct)
     return {};
-  }
-
-  if (can_store_inline(*value_ops)) {
-    return copy_from_raw(type, source);
-  }
-
-  void* copy = value_ops->ops.resource_clone(result_resource, source);
-  if (copy == nullptr) {
-    return {};
-  }
-
-  any result;
-  result.type_ = type;
-  result.data_ = copy;
-  result.resource_ = result_resource;
-  result.resource_destroy_ = value_ops->ops.resource_destroy;
-  result.mode_ = storage_mode::resource_value;
+  any result(type, resource);
+  result.storage_.emplace_erased(*ops, [&](void* dest) {
+    ops->copy_construct(dest, source, resource);
+    return true;
+  });
   return result;
 }
 
 any any::clone(memory_resource* resource) const {
   return copy_from_raw(get_type(), data(), resource);
 }
-
-void any::move_from(any& other) noexcept {
-  type_ = other.type_;
-  resource_ = other.resource_;
-  resource_destroy_ = other.resource_destroy_;
-  destroy_ = other.destroy_;
-  mode_ = other.mode_;
-
-  if (other.stores_inline()) {
-    data_ = inline_data();
-    std::memcpy(data_, other.inline_data(), other.size());
-  } else {
-    data_ = other.data_;
-  }
-
-  other.type_ = {};
-  other.data_ = nullptr;
-  other.resource_ = nullptr;
-  other.resource_destroy_ = nullptr;
-  other.destroy_ = nullptr;
-  other.mode_ = storage_mode::empty;
-}
-
-void* any::inline_data() noexcept { return static_cast<void*>(inline_storage_); }
-
-const void* any::inline_data() const noexcept { return static_cast<const void*>(inline_storage_); }
 
 bool any_ref::valid() const noexcept { return type_.valid() && data_ != nullptr; }
 
@@ -236,15 +114,15 @@ void* any_ref::mutable_data() const noexcept {
   return valid() && writable_ ? const_cast<void*>(data_) : nullptr;
 }
 
-std::size_t any_ref::size() const noexcept { return layout_of(type_).size; }
+std::size_t any_ref::size() const noexcept { return type_.size(); }
 
-std::size_t any_ref::alignment() const noexcept { return layout_of(type_).alignment; }
+std::size_t any_ref::alignment() const noexcept { return type_.alignment(); }
 
 bool any_ref::writable() const noexcept { return valid() && writable_; }
 
 bool any_ref::assignable() const noexcept {
-  const meta::value_ops* ops = value_ops_of(type_);
-  return writable() && ops != nullptr && ops->assign != nullptr;
+  const auto* ops = type_.native_ops();
+  return writable() && ops != nullptr && ops->copy_assign != nullptr;
 }
 
 bool any_ref::matches_type(const any& other) const noexcept {
@@ -258,21 +136,21 @@ bool any_ref::matches_type(const any_ref& other) const noexcept {
 }
 
 bool any_ref::try_set(const any& source) const {
-  const meta::value_ops* ops = value_ops_of(type_);
-  if (!matches_type(source) || !writable_ || ops == nullptr || ops->assign == nullptr) {
+  const auto* ops = type_.native_ops();
+  if (!matches_type(source) || !writable_ || ops == nullptr || ops->copy_assign == nullptr) {
     return false;
   }
 
-  return ops->assign(const_cast<void*>(data_), source.data());
+  return ops->copy_assign(const_cast<void*>(data_), source.data());
 }
 
 bool any_ref::try_set(const any_ref& source) const {
-  const meta::value_ops* ops = value_ops_of(type_);
-  if (!matches_type(source) || !writable_ || ops == nullptr || ops->assign == nullptr) {
+  const auto* ops = type_.native_ops();
+  if (!matches_type(source) || !writable_ || ops == nullptr || ops->copy_assign == nullptr) {
     return false;
   }
 
-  return ops->assign(const_cast<void*>(data_), source.data_);
+  return ops->copy_assign(const_cast<void*>(data_), source.data_);
 }
 
 bool any_ref::try_set(const const_any_ref& source) const {
@@ -294,43 +172,15 @@ any_ref any_ref::from_erased(meta::type type, const void* data, bool writable) n
 }
 
 any any::default_construct(meta::type type, memory::memory_resource* result_resource) {
-  const meta::value_storage_ops* value_ops = type.storage_ops();
-  if (!type || value_ops == nullptr || value_ops->ops.default_construct == nullptr ||
-      value_ops->ops.destroy == nullptr) {
+  const auto* storage = type.storage_ops();
+  const auto* native = type.native_ops();
+  if (!storage || !native || !native->value_construct)
     return {};
-  }
-
-  if (result_resource == nullptr && can_default_construct_inline(*value_ops)) {
-    any result;
-    result.type_ = type;
-    result.data_ = result.inline_data();
-    result.mode_ = any::storage_mode::inline_value;
-    std::memset(result.data_, 0, value_ops->layout.size);
-    return result;
-  }
-
-  void* value = nullptr;
-  meta::resource_destroy_fn resource_destroy = nullptr;
-  if (result_resource != nullptr && value_ops->ops.resource_construct != nullptr &&
-      value_ops->ops.resource_destroy != nullptr) {
-    value = value_ops->ops.resource_construct(result_resource);
-    resource_destroy = value_ops->ops.resource_destroy;
-  } else {
-    value = value_ops->ops.default_construct();
-  }
-
-  if (value == nullptr) {
-    return {};
-  }
-
-  any result;
-  result.type_ = type;
-  result.data_ = value;
-  result.resource_ = resource_destroy != nullptr ? result_resource : nullptr;
-  result.resource_destroy_ = resource_destroy;
-  result.destroy_ = resource_destroy == nullptr ? value_ops->ops.destroy : nullptr;
-  result.mode_ = resource_destroy != nullptr ? any::storage_mode::resource_value
-                                             : any::storage_mode::heap_value;
+  any result(type, result_resource);
+  result.storage_.emplace_erased(*storage, [&](void* dest) {
+    native->value_construct(dest, result_resource);
+    return true;
+  });
   return result;
 }
 

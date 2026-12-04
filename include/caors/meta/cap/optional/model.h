@@ -7,7 +7,7 @@
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/optional/contract.h"
-#include "caors/meta/detail/value_ops_model.h"
+#include "caors/meta/detail/native_type_ops_model.h"
 namespace caors::meta::cap {
 /** @brief 将可空对象的强类型操作装配成不可变绑定。 */
 template <typename Traits>

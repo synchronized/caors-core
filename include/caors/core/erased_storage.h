@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/core/storage_ops.h"
 #include "caors/memory/resource.h"
 
 #include <cstddef>
@@ -40,20 +41,45 @@ public:
     requires std::is_nothrow_destructible_v<T> && std::is_object_v<T> && (!std::is_array_v<T>) &&
              std::is_same_v<T, std::remove_cv_t<T>>
   T& emplace(Args&&... args) {
-    if (!ops_) {
-      return construct<T>(std::forward<Args>(args)...);
-    }
-    erased_storage candidate(*resource_);
-    candidate.construct<T>(std::forward<Args>(args)...);
-    reset();
-    take(candidate);
+    emplace_erased(storage_ops_for<T>(), [&](void* p) {
+      std::construct_at(static_cast<T*>(p), std::forward<Args>(args)...);
+      return true;
+    });
     return *static_cast<T*>(data_);
+  }
+
+  /** @brief 按借用的静态操作表构造。init 成功时在目标地址留下活对象，失败或异常时保持原值。 */
+  template <typename Init> bool emplace_erased(const storage_ops& ops, Init&& init) {
+    if (ops_) {
+      erased_storage candidate(*resource_);
+      if (!candidate.emplace_erased(ops, init))
+        return false;
+      reset();
+      take(candidate);
+      return true;
+    }
+    if (ops.size <= inline_size && ops.alignment <= alignof(std::max_align_t) &&
+        ops.relocate_nothrow) {
+      if (!init(bytes_))
+        return false;
+      data_ = bytes_;
+    } else {
+      auto block = memory::allocate_block(ops.size, ops.alignment, resource_);
+      if (!init(block.data()))
+        return false;
+      data_ = block.release();
+    }
+    ops_ = &ops;
+    return true;
   }
 
   /** @brief 销毁当前对象，释放其堆存储，保留资源供下次构造使用。 */
   void reset() noexcept {
     if (const auto* ops = std::exchange(ops_, nullptr)) {
-      ops->destroy(std::exchange(data_, nullptr), *resource_);
+      auto* object = std::exchange(data_, nullptr);
+      ops->destroy(object);
+      if (object != bytes_)
+        resource_->deallocate(object, ops->size, ops->alignment);
     }
   }
   /** @brief 返回由当前句柄借用的堆存储资源。 */
@@ -65,57 +91,18 @@ public:
 
 private:
   static constexpr std::size_t inline_size = 32;
-  template <typename T>
-  static constexpr bool fits_inline =
-      sizeof(T) <= inline_size && alignof(T) <= alignof(std::max_align_t) &&
-      std::is_nothrow_move_constructible_v<T>;
-  struct operations {
-    void (*destroy)(void*, memory_resource&) noexcept;
-    void* (*transfer)(void*, std::byte*) noexcept;
-  };
-  template <typename T> static const operations& model() noexcept {
-    static constexpr operations table{
-        [](void* address, [[maybe_unused]] memory_resource& resource) noexcept {
-          std::destroy_at(static_cast<T*>(address));
-          if constexpr (!fits_inline<T>) {
-            resource.deallocate(address, sizeof(T), alignof(T));
-          }
-        },
-        [](void* address, [[maybe_unused]] std::byte* bytes) noexcept -> void* {
-          if constexpr (fits_inline<T>) {
-            auto* source = static_cast<T*>(address);
-            T* target = std::construct_at(reinterpret_cast<T*>(bytes), std::move(*source));
-            std::destroy_at(source);
-            return target;
-          } else {
-            return address;
-          }
-        }};
-    return table;
-  }
-
-  template <typename T, typename... Args> T& construct(Args&&... args) {
-    if constexpr (fits_inline<T>) {
-      data_ = std::construct_at(reinterpret_cast<T*>(bytes_), std::forward<Args>(args)...);
-    } else {
-      auto block = memory::allocate_block(sizeof(T), alignof(T), resource_);
-      data_ = std::construct_at(static_cast<T*>(block.data()), std::forward<Args>(args)...);
-      (void)block.release();
-    }
-    ops_ = &model<T>();
-    return *static_cast<T*>(data_);
-  }
-
   void take(erased_storage& other) noexcept {
     ops_ = std::exchange(other.ops_, nullptr);
-    if (ops_) {
-      data_ = ops_->transfer(std::exchange(other.data_, nullptr), bytes_);
+    data_ = std::exchange(other.data_, nullptr);
+    if (data_ == other.bytes_) {
+      ops_->relocate_nothrow(bytes_, data_);
+      data_ = bytes_;
     }
   }
 
   alignas(std::max_align_t) std::byte bytes_[inline_size];
   memory_resource* resource_;
-  const operations* ops_ = nullptr;
+  const storage_ops* ops_ = nullptr;
   void* data_ = nullptr;
 };
 

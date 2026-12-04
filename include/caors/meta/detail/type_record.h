@@ -8,12 +8,12 @@
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/detail/capability_storage.h"
+#include "caors/meta/detail/native_type_descriptor.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/static_type_record_fwd.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
-#include "caors/meta/value_ops.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -72,10 +72,8 @@ public:
   type_record() = default;
   type_record(type_id id, string_name name = {}, caors::guid guid = caors::guid::nil(),
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
-  type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
-              type_semantics semantics,
-              const cap::detail::capability_entry* static_capabilities,
-              std::size_t static_capability_count, bool registered) noexcept;
+  type_record(const native_type_descriptor& descriptor, string_name name, caors::guid guid,
+              type_semantics semantics) noexcept;
   type_record(const type_record& other) = delete;
   type_record& operator=(const type_record& other) = delete;
   type_record(type_record&&) noexcept;
@@ -86,7 +84,7 @@ public:
   [[nodiscard]] constexpr string_name name() const noexcept { return name_; }
   [[nodiscard]] constexpr caors::guid guid() const noexcept { return guid_; }
   [[nodiscard]] type_id parent_id() const noexcept;
-  [[nodiscard]] constexpr const value_storage_ops& value_ops() const noexcept { return value_; }
+  [[nodiscard]] const native_type_descriptor* descriptor() const noexcept { return descriptor_; }
   [[nodiscard]] constexpr const type_semantics& semantics() const noexcept { return semantics_; }
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 
@@ -140,10 +138,8 @@ private:
   type_id id_{};
   string_name name_{};
   caors::guid guid_{};
-  value_storage_ops value_{};
+  const native_type_descriptor* descriptor_{};
   type_semantics semantics_{};
-  const cap::detail::capability_entry* static_capabilities_ = nullptr;
-  std::size_t static_capability_count_ = 0;
   bool registered_ = false;
   memory::memory_resource* resource_ = &memory::process_resource();
   type_details* details_ = nullptr;

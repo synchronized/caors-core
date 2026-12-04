@@ -49,11 +49,8 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
   REQUIRE(stored.valid());
   REQUIRE(stored.try_get<any_resource_value>() != nullptr);
   CHECK(stored.try_get<any_resource_value>()->value == 17);
-  CHECK(tracking.statistics().allocation_count == 1);
-  CHECK(tracking.statistics().bytes_in_use >= sizeof(any_resource_value));
-
+  CHECK(tracking.statistics().allocation_count == 0);
   stored.reset();
-  CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
@@ -136,30 +133,27 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
-  tracked_large_trivial::allocation_count = 0;
-  tracked_large_trivial::deallocation_count = 0;
-
+  caors::tracking_resource tracking;
   tracked_large_trivial source{};
   source.value = 64;
-
-  caors::any stored = caors::any::from(source);
-  REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<tracked_large_trivial>() != nullptr);
+  auto stored = caors::any::from(source, &tracking);
+  REQUIRE(stored);
+  REQUIRE(stored.try_get<tracked_large_trivial>());
   CHECK(stored.try_get<tracked_large_trivial>()->value == 64);
-  CHECK(tracked_large_trivial::allocation_count == 1);
-
+  CHECK(tracking.statistics().allocation_count == 1);
+  const auto* address = stored.data();
+  auto moved = std::move(stored);
+  CHECK(moved.data() == address);
   {
-    caors::any copied = stored.clone();
-    REQUIRE(copied.try_get<tracked_large_trivial>() != nullptr);
+    auto copied = moved.clone(&tracking);
+    REQUIRE(copied.try_get<tracked_large_trivial>());
     CHECK(copied.try_get<tracked_large_trivial>()->value == 64);
-    CHECK(tracked_large_trivial::allocation_count == 2);
+    CHECK(copied.data() != moved.data());
+    CHECK(tracking.statistics().allocation_count == 2);
   }
-
-  CHECK(tracked_large_trivial::deallocation_count == 1);
-
-  stored.reset();
-  CHECK(tracked_large_trivial::allocation_count == 2);
-  CHECK(tracked_large_trivial::deallocation_count == 2);
+  moved.reset();
+  CHECK(tracking.statistics().deallocation_count == 2);
+  CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
 // 原测试文件：value_any_noncopyable_fields_return_invalid_values_test.cpp
@@ -415,4 +409,55 @@ TEST_CASE("meta any - stores small trivial values inline", "[meta]") {
   copied.reset();
   CHECK(tracked_small_trivial::allocation_count == 0);
   CHECK(tracked_small_trivial::deallocation_count == 0);
+}
+
+namespace {
+struct borrow_only_value {
+  int value{};
+  ~borrow_only_value() noexcept(false) {}
+};
+struct movable_small_value {
+  int* destroyed;
+  explicit movable_small_value(int& counter) : destroyed(&counter) {}
+  movable_small_value(const movable_small_value&) = default;
+  movable_small_value(movable_small_value&& source) noexcept
+      : destroyed(std::exchange(source.destroyed, nullptr)) {}
+  ~movable_small_value() {
+    if (destroyed)
+      ++*destroyed;
+  }
+};
+}
+
+TEST_CASE("抛析构类型可反射借用但无法创建拥有值", "[meta]") {
+  using namespace caors::meta;
+  borrow_only_value source{17};
+  auto ref = any_ref::from(source);
+  REQUIRE(ref);
+  CHECK(ref.size() == sizeof(source));
+  CHECK(ref.get_type().storage_ops() == nullptr);
+  REQUIRE(ref.get_type().native_ops());
+  CHECK(ref.try_get<borrow_only_value>()->value == 17);
+  borrow_only_value replacement{29};
+  CHECK(ref.try_set(replacement));
+  CHECK(source.value == 29);
+  CHECK_FALSE(ref.to_any());
+  CHECK_FALSE(any::default_construct(ref.get_type()));
+}
+
+TEST_CASE("Any 内联搬迁非平凡小值并结束源对象寿命", "[meta]") {
+  caors::tracking_resource tracking;
+  int destroyed = 0;
+  movable_small_value source{destroyed};
+  auto original = caors::any::from(source, &tracking);
+  REQUIRE(original);
+  const void* previous = original.data();
+  auto moved = std::move(original);
+  CHECK_FALSE(original);
+  REQUIRE(moved.try_get<movable_small_value>());
+  CHECK(moved.data() != previous);
+  CHECK(moved.try_get<movable_small_value>()->destroyed == &destroyed);
+  CHECK(tracking.statistics().allocation_count == 0);
+  moved.reset();
+  CHECK(destroyed == 1);
 }

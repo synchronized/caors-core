@@ -16,6 +16,7 @@
 #include "caors/meta/method.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/module.h"
+#include "caors/meta/native_type_ops.h"
 #include "caors/meta/property.h"
 #include "caors/meta/property_constraints.h"
 #include "caors/meta/query.h"
@@ -25,6 +26,5 @@
 #include "caors/meta/type_creation.h"
 #include "caors/meta/type_semantics.h"
 #include "caors/meta/value.h"
-#include "caors/meta/value_ops.h"
 
 #endif

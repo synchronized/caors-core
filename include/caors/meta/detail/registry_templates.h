@@ -32,7 +32,7 @@ template <typename T>
   }
 
   const detail::type_record* fallback = detail::static_type_record_ptr_of<value_type>();
-  if (fallback == nullptr || !fallback->valid() || !fallback->value_ops().valid()) {
+  if (fallback == nullptr || !fallback->valid() || !fallback->descriptor()) {
     return {registration_errc::invalid_type};
   }
 

@@ -26,8 +26,7 @@ unexpected<plan_error> at_field(plan_error reason, std::string_view name) {
 }
 
 bool can_construct(const plan_node& node) {
-  const auto* ops = node.storage;
-  return ops && ops->ops.default_construct && ops->ops.destroy;
+  return node.storage && node.native_ops && node.native_ops->value_construct;
 }
 
 bool scalar_writable(const plan_node& node) {
@@ -63,6 +62,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
   seen[index] |= bit;
   const auto& node = plans.nodes[index];
   const bool construct = operation == plan_operation::construct;
+  if (construct && !node.storage)
+    return failure(errc::unsupported);
   if (node.codec) {
     if ((operation == plan_operation::capture && !node.codec.can_write()) ||
         (construct && !node.codec.can_construct()) ||
@@ -88,8 +89,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     if (!node.representation.can_decode())
       return failure(errc::unsupported);
     if (operation == plan_operation::restore_into) {
-      const auto* storage = node.storage;
-      if (!storage || (!storage->ops.assign && !storage->ops.move_assign))
+      const auto* native = node.native_ops;
+      if (!native || (!native->copy_assign && !native->move_assign))
         return failure(errc::unsupported);
     }
     return qualify(plans, node.element_node, seen, depth + 1, plan_operation::construct);
@@ -163,8 +164,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
         if (!node.replace_identified && !(node.sequence_identity->insert && ops.erase))
           return failure(errc::unsupported);
       } else if (!(storage && storage->replace) && !(ops.insert && ops.erase)) {
-        const auto* element = plans.nodes[node.element_node].storage;
-        const bool assignable = element && (element->ops.assign || element->ops.move_assign);
+        const auto* element = plans.nodes[node.element_node].native_ops;
+        const bool assignable = element && (element->copy_assign || element->move_assign);
         if (node.sequence->data.fixed_extent == meta::cap::dynamic_sequence_size ||
             !(ops.write_proxy || (ops.mutable_element && assignable)))
           return failure(errc::unsupported);
@@ -187,9 +188,9 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
       child_operation = plan_operation::construct;
     } else if (!field.binding.can_borrow_mutable()) {
       if (!field.binding.can_set() || !storage ||
-          (child.complete_value()
-               ? !can_construct(child)
-               : !field.binding.can_get() || (field.binding.can_borrow() && !storage->ops.clone)))
+          (child.complete_value() ? !can_construct(child)
+                                  : !field.binding.can_get() ||
+                                        (field.binding.can_borrow() && !storage->copy_construct)))
         return at_field(plan_error{errc::unsupported}, field.name);
     }
     auto checked = qualify(plans, field.child, seen, depth + 1, child_operation);
@@ -632,13 +633,13 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto candidate = construct_node(plans, index, input, options);
     if (!candidate)
       return unexpected{std::move(candidate).error()};
-    const auto* storage = node.storage;
-    if (!storage)
+    const auto* native = node.native_ops;
+    if (!native)
       return failure(errc::unsupported);
     const bool installed =
-        storage->ops.move_assign
-            ? storage->ops.move_assign(target.mutable_data(), candidate->mutable_data())
-            : storage->ops.assign && storage->ops.assign(target.mutable_data(), candidate->data());
+        native->move_assign
+            ? native->move_assign(target.mutable_data(), candidate->mutable_data())
+            : native->copy_assign && native->copy_assign(target.mutable_data(), candidate->data());
     if (!installed)
       return failure(errc::invalid_field);
     return {};

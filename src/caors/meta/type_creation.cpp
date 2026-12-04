@@ -4,7 +4,7 @@
 #include "caors/meta/type_creation.h"
 
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/value_ops.h"
+#include "caors/meta/native_type_ops.h"
 
 #include "detail/registry_state.h"
 
@@ -33,19 +33,18 @@ any type::create(construction_source source, std::span<const argument> args,
 }
 
 std::size_t type::size() const noexcept {
-  const meta::value_storage_ops* storage = storage_ops();
-  return storage != nullptr ? storage->layout.size : 0;
+  const auto* record = detail::type_access::data_of(*this);
+  return record && record->descriptor() ? record->descriptor()->size : 0;
 }
 
 std::size_t type::alignment() const noexcept {
-  const meta::value_storage_ops* storage = storage_ops();
-  return storage != nullptr ? storage->layout.alignment : 0;
+  const auto* record = detail::type_access::data_of(*this);
+  return record && record->descriptor() ? record->descriptor()->alignment : 0;
 }
 
 bool type::value_constructible() const noexcept {
-  const meta::value_storage_ops* storage = storage_ops();
-  return storage != nullptr && storage->ops.default_construct != nullptr &&
-         storage->ops.destroy != nullptr;
+  const auto* native = native_ops();
+  return storage_ops() && native && native->value_construct;
 }
 
 bool type::constructible() const noexcept { return constructible(0); }

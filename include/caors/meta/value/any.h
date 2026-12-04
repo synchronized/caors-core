@@ -4,6 +4,7 @@
 #ifndef CAORS_META_VALUE_ANY_H_
 #define CAORS_META_VALUE_ANY_H_
 
+#include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/query.h"
 #include "caors/meta/value/fwd.h"
@@ -75,8 +76,7 @@ public:
    * @brief 按运行期类型 id 用指定内存资源默认构造一个值。
    *
    * 返回的 `any`
-   * 会记住对应资源，并在析构时用匹配的资源销毁函数释放对象。若类型没有资源感知构造函数表，
-   * 会回退到普通默认构造。
+   * 按原生值初始化规则构造对象，支持分配器的类型接收指定资源。
    */
   [[nodiscard]] static any default_construct(type_id type,
                                              memory::memory_resource* result_resource);
@@ -189,29 +189,13 @@ private:
   friend struct detail::constructor_access;
   friend class detail::method_record;
 
-  enum class storage_mode : unsigned char {
-    empty,
-    inline_value,
-    heap_value,
-    resource_value,
-  };
-
-  static constexpr std::size_t inline_storage_size = sizeof(void*) * 3;
-  static constexpr std::size_t inline_storage_alignment = alignof(std::max_align_t);
-
-  void move_from(any& other) noexcept;
+  explicit any(meta::type type, memory_resource* resource) noexcept
+      : type_(type), storage_(resource ? *resource : base::default_resource()) {}
   bool try_set_raw(const void* source);
-  [[nodiscard]] void* inline_data() noexcept;
-  [[nodiscard]] const void* inline_data() const noexcept;
-  [[nodiscard]] bool stores_inline() const noexcept { return mode_ == storage_mode::inline_value; }
-
   meta::type type_{};
-  void* data_ = nullptr;
-  memory::memory_resource* resource_ = nullptr;
-  meta::resource_destroy_fn resource_destroy_ = nullptr;
-  meta::destroy_fn destroy_ = nullptr;
-  storage_mode mode_ = storage_mode::empty;
-  alignas(std::max_align_t) unsigned char inline_storage_[inline_storage_size]{};
+  core::erased_storage storage_;
+  // 自定义资源工厂可以返回使用专用释放回调的对象，storage_ 持有其所有者。
+  void* factory_object_ = nullptr;
 };
 
 void swap(any& lhs, any& rhs) noexcept;

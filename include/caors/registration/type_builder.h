@@ -193,11 +193,11 @@ public:
   }
 
   /** @brief 注册自定义 factory。 */
-  type_builder& factory(meta::value_ops::resource_construct_fn construct,
-                        meta::resource_destroy_fn destroy) {
+  type_builder& factory(meta::native_construction::resource_factory_fn construct,
+                        meta::native_construction::resource_destroy_fn destroy) {
     if (status_)
       return *this;
-    if (!construct || !destroy) {
+    if (!construct || !destroy || !std::is_nothrow_destructible_v<value_type>) {
       status_ = {meta::registration_errc::invalid_type};
     } else if (!pending_.add_construction(
                    meta::native_construction::make_resource_factory<value_type>(
@@ -295,7 +295,7 @@ private:
 
     const meta::detail::type_record* fallback =
         meta::detail::static_type_record_ptr_of<value_type>();
-    if (fallback == nullptr || !fallback->valid() || !fallback->value_ops().valid()) {
+    if (fallback == nullptr || !fallback->valid() || !fallback->descriptor()) {
       return {meta::registration_errc::invalid_type};
     }
 

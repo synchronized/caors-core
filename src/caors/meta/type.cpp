@@ -22,12 +22,17 @@ const detail::type_record* detail::type_access::data_of(const type& value) noexc
 
 bool type::valid() const noexcept {
   const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr && data->valid() && data->value_ops().valid();
+  return data != nullptr && data->valid() && data->descriptor();
 }
 
-const value_storage_ops* type::storage_ops() const noexcept {
+const core::storage_ops* type::storage_ops() const noexcept {
   const auto* record = detail::type_access::data_of(*this);
-  return record && record->value_ops().valid() ? &record->value_ops() : nullptr;
+  return record && record->descriptor() ? record->descriptor()->storage : nullptr;
+}
+
+const native_type_ops* type::native_ops() const noexcept {
+  const auto* record = detail::type_access::data_of(*this);
+  return record && record->descriptor() ? &record->descriptor()->native : nullptr;
 }
 
 bool type::registered() const noexcept {
@@ -328,7 +333,7 @@ type make_type_view(const registry* context, type_id id, const type_record* fall
     }
   }
 
-  if (fallback == nullptr || !fallback->valid() || !fallback->value_ops().valid()) {
+  if (fallback == nullptr || !fallback->valid() || !fallback->descriptor()) {
     return {};
   }
 

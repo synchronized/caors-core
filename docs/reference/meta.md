@@ -102,7 +102,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/cap/identity.h` 和 `caors/meta/cap/info.h` 提供能力身份与可选稳定描述。Proxy 协议生成器位于 `caors/meta/cap/proxy.h`。
 - `caors/meta/cap/type_capability_base.h`：提供类型级协议句柄和宿主绑定。
 - `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
-- `caors/meta/value_ops.h`：值布局、生命周期、factory 和 constructor 的底层 ops 结构体。
+- `caors/core/storage_ops.h` 定义对象存储操作，`caors/meta/native_type_ops.h` 定义原生值初始化与赋值操作。
 - `caors/meta/value.h`：`meta::any`、`meta::any_ref`、运行期容器 view 和
   相关值接口的聚合头。
 - `caors/meta/cap/intrinsic_traits.h`、`caors/meta/cap/wrapper/std.h`：STL/CAORS 类型的默认 traits 特化。
@@ -460,24 +460,18 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 
 ### 内部结构：type_record 和 ops
 
-每个 C++ 类型拥有一份静态 `type_record` 节点，其中直接保存布局、值操作、类型语义、内置 ops
-和静态能力表；未注册结构类型也可以通过 `any`、`any_ref` 或反射属性携带的静态类型节点访问同一套能力。
-显式注册后，registry 中的 `type_record` 复制这些固有字段，并增加属性、方法和动态扩展详情。
+原生类型描述保存类型 ID、大小、对齐、存储表、原生构造与赋值操作，以及固有能力。静态类型节点和注册代中的记录借用该描述。属性、方法和显式能力绑定随注册代保存。
 静态名称和稳定 GUID 统一由 `traits::type_identity<T>` 提供；默认名称兼容
 `traits::type_name<T>`，object 模块将 `object_type_name/static_guid` 适配到同一入口。
 显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `meta::registration_errc::inconsistent_type`，不会发布部分记录。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
 `meta::registration_errc::duplicate_id` 语义。
-通过 `type.capability<C>()` 查询协议。原生布局和生命周期操作可通过 `type.storage_ops()` 借用。
+通过 `type.capability<C>()` 查询协议。原生布局通过 `type.size()` 和 `type.alignment()` 查询。
 
-静态类型节点内部按职责拆分：
-
-- `type_layout`：保存 `size` 和 `alignment`。
-- `value_ops`：保存默认构造、复制、析构和赋值的类型擦除函数；相关函数指针类型嵌套在
-  `value_ops` 内部，定义在 `meta/value_ops.h`。
-- `type_semantics`：保存该类型在反射、序列化和 value 模块中的运行期形态。
-- `static_capabilities` 保存按协议查询的静态能力绑定。
+- `type.storage_ops()` 借用 `core::storage_ops`，提供析构、可选的复制构造与无异常搬迁。析构可能抛异常的类型仍可通过 `any_ref` 借用，其存储表为空。
+- `type.native_ops()` 借用 `meta::native_type_ops`。值初始化在未初始化的目标存储上构造对象，复制赋值和移动赋值作用于已有对象。各操作按类型支持情况提供。
+- `meta::any` 通过 Core 存储管理自身构造的对象。满足大小、对齐和无异常搬迁要求的小对象内联存放，其余对象使用内存资源分配。显式复制可指定目标资源。使用自定义资源工厂创建的对象由对应的释放回调销毁。
 
 序列的批量遍历、替换由选中的 `cap::sequence` 绑定提供。带 GUID 的整批替换还须匹配 `cap::sequence_identity`。
 `cap::associative` 与 `cap::set` 分别提供符合自身键策略的查重和替换操作。冻结 Plan 在编译时取得这些操作。

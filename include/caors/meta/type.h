@@ -14,7 +14,7 @@
 #include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/metadata_set.h"
-#include "caors/meta/value_ops.h"
+#include "caors/meta/native_type_ops.h"
 
 #include <cstddef>
 #include <memory>
@@ -157,8 +157,10 @@ public:
     return typename C::facade_type{*this, cap::detail::selected_binding<C>(*this)};
   }
 
-  /** @brief 借用原生值的布局与生命周期操作。无有效描述时返回空指针。 */
-  [[nodiscard]] const value_storage_ops* storage_ops() const noexcept;
+  /** @brief 借用静态存储表。仅可借用的原生类型返回空指针。 */
+  [[nodiscard]] const core::storage_ops* storage_ops() const noexcept;
+  /** @brief 借用静态构造与赋值操作。无原生描述时返回空指针。 */
+  [[nodiscard]] const native_type_ops* native_ops() const noexcept;
 
 private:
   friend class detail::type_access;

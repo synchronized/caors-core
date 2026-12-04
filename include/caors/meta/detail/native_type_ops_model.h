@@ -1,24 +1,23 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_VALUE_OPS_MODEL_H_
-#define CAORS_META_DETAIL_VALUE_OPS_MODEL_H_
+#ifndef CAORS_META_DETAIL_NATIVE_TYPE_OPS_MODEL_H_
+#define CAORS_META_DETAIL_NATIVE_TYPE_OPS_MODEL_H_
 
+#include "caors/memory/resource.h"
 #include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/optional/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
 #include "caors/meta/cap/set/traits.h"
 #include "caors/meta/cap/variant/traits.h"
-#include "caors/meta/value_ops.h"
+#include "caors/meta/native_type_ops.h"
 
 #include <memory>
 #include <type_traits>
 #include <utility>
 
 namespace caors::meta::detail {
-
-using meta::value_storage_ops;
 
 template <typename T> struct meta_copy_constructible;
 
@@ -147,72 +146,27 @@ template <typename T> struct meta_copy_assignable {
   }();
 };
 
-template <typename T> void* default_construct_value() {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_default_constructible<type>()) {
-    if constexpr (std::is_bounded_array_v<type>)
-      return new type[1]();
-    else
-      return new type();
-  } else {
-    return nullptr;
-  }
-}
-
-template <typename T> void* clone_value(const void* source) {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_copy_constructible<type>::value) {
-    return new type(*static_cast<const type*>(source));
-  } else {
-    return nullptr;
-  }
-}
-
-template <typename T>
-void* resource_clone_value(memory::memory_resource* resource, const void* source) {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_copy_constructible<type>::value) {
-    void* storage = resource->allocate(sizeof(type), alignof(type));
-#if CAORS_HAS_EXCEPTIONS
-    try {
-#endif
-      if constexpr (requires(const type& value, memory::memory_resource* target) {
-                      type(value, typename type::allocator_type{target});
-                    }) {
-        return std::construct_at(static_cast<type*>(storage), *static_cast<const type*>(source),
-                                 typename type::allocator_type{resource});
-      } else {
-        return std::construct_at(static_cast<type*>(storage), *static_cast<const type*>(source));
-      }
-#if CAORS_HAS_EXCEPTIONS
-    } catch (...) {
-      resource->deallocate(storage, sizeof(type), alignof(type));
-      throw;
+template <typename T> void copy_construct_at(void* dest, const void* source, memory_resource* r) {
+  const auto& value = *static_cast<const T*>(source);
+  if constexpr (requires { T(value, typename T::allocator_type{r}); }) {
+    if (r) {
+      std::construct_at(static_cast<T*>(dest), value, typename T::allocator_type{r});
+      return;
     }
-#endif
-  } else {
-    return nullptr;
   }
+  std::construct_at(static_cast<T*>(dest), value);
 }
 
-template <typename T> void destroy_value(void* value) noexcept {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_bounded_array_v<type>)
-    delete[] static_cast<type*>(value);
+template <typename T> const core::storage_ops* storage_for() noexcept {
+  if constexpr (!std::is_nothrow_destructible_v<T>)
+    return nullptr;
+  else if constexpr (meta_copy_constructible<T>::value)
+    return &core::storage_ops_for<T, &copy_construct_at<T>>();
   else
-    delete static_cast<type*>(value);
+    return &core::storage_ops_for<T>();
 }
 
 // 逐元素传递目标资源。嵌套数组与构造失败时均按构造的逆序清理。
-template <typename T> void destroy_array_element(T* value) noexcept {
-  if constexpr (std::is_bounded_array_v<T>) {
-    for (std::size_t i = std::extent_v<T>; i > 0; --i)
-      destroy_array_element(std::addressof((*value)[i - 1]));
-  } else {
-    std::destroy_at(value);
-  }
-}
-
 template <typename T> void construct_array_element(T* value, memory::memory_resource* resource) {
   if constexpr (std::is_bounded_array_v<T>) {
     std::size_t count = 0;
@@ -224,7 +178,7 @@ template <typename T> void construct_array_element(T* value, memory::memory_reso
 #if CAORS_HAS_EXCEPTIONS
     } catch (...) {
       while (count > 0)
-        destroy_array_element(std::addressof((*value)[--count]));
+        core::detail::destroy_at_reverse(std::addressof((*value)[--count]));
       throw;
     }
 #endif
@@ -238,49 +192,19 @@ template <typename T> void construct_array_element(T* value, memory::memory_reso
   }
 }
 
-template <typename T> void* resource_default_construct_value(memory::memory_resource* resource) {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_default_constructible<type>()) {
-    using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
-    if constexpr (std::is_bounded_array_v<type>) {
-      auto* resolved = resource ? resource : &base::default_resource();
-      std::pmr::polymorphic_allocator<type> allocator{resolved};
-      auto* value = allocator.allocate(1);
-#if CAORS_HAS_EXCEPTIONS
-      try {
-#endif
-        construct_array_element(value, resolved);
-        return value;
-#if CAORS_HAS_EXCEPTIONS
-      } catch (...) {
-        allocator.deallocate(value, 1);
-        throw;
-      }
-#endif
-    } else if constexpr (std::uses_allocator_v<type, pmr_allocator> &&
-                         !std::uses_allocator_v<type, base::allocator<std::byte>> &&
-                         std::is_constructible_v<type, pmr_allocator>)
-      return memory::make<type>(resource,
-                                pmr_allocator{resource ? resource : &base::default_resource()});
-    else
-      return memory::make<type>(resource);
-  } else {
-    return nullptr;
-  }
+// 旧式资源工厂返回已分配对象，释放须回到创建它的资源。
+template <typename T> void* resource_default_construct_value(memory_resource* resource) {
+  auto* target = resource ? resource : &base::default_resource();
+  auto block = memory::allocate_block(sizeof(T), alignof(T), target);
+  construct_array_element(static_cast<T*>(block.data()), target);
+  return block.release();
 }
 
 template <typename T>
-void resource_destroy_value(memory::memory_resource* resource, void* value) noexcept {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_bounded_array_v<type>) {
-    if (value) {
-      auto* array = static_cast<type*>(value);
-      destroy_array_element(array);
-      std::pmr::polymorphic_allocator<type>{resource ? resource : &base::default_resource()}
-          .deallocate(array, 1);
-    }
-  } else {
-    memory::destroy(static_cast<type*>(value), resource);
+void resource_destroy_value(memory_resource* resource, void* object) noexcept {
+  if (object) {
+    core::detail::destroy_at_reverse(static_cast<T*>(object));
+    (resource ? resource : &base::default_resource())->deallocate(object, sizeof(T), alignof(T));
   }
 }
 
@@ -294,39 +218,14 @@ template <typename T> bool assign_value(void* target, const void* source) {
   }
 }
 
-template <typename T>
-[[nodiscard]] value_ops::default_construct_fn default_construct_fn_of() noexcept {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_default_constructible<type>()) {
-    return &default_construct_value<type>;
-  } else {
-    return nullptr;
-  }
-}
-
-template <typename T> [[nodiscard]] value_ops::clone_fn value_clone_fn_of() noexcept {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_copy_constructible<type>::value) {
-    return &clone_value<type>;
-  } else {
-    return nullptr;
-  }
-}
-
-template <typename T>
-[[nodiscard]] value_ops::resource_clone_fn value_resource_clone_fn_of() noexcept {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_copy_constructible<type>::value) {
-    return &resource_clone_value<type>;
-  } else {
-    return nullptr;
-  }
-}
-
-template <typename T> [[nodiscard]] meta::destroy_fn value_destroy_fn_of() noexcept {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_destructible_v<type>) {
-    return &destroy_value<type>;
+template <typename T> native_type_ops::construct_fn value_construct_fn_of() noexcept {
+  if constexpr (meta_default_constructible<T>() && std::is_destructible_v<T>) {
+    return [](void* dest, memory_resource* r) {
+      if (r)
+        construct_array_element(static_cast<T*>(dest), r);
+      else
+        ::new (dest) T();
+    };
   } else {
     return nullptr;
   }
@@ -354,7 +253,8 @@ template <typename T> consteval bool meta_move_assignable() {
   return true;
 }
 
-template <typename T> [[nodiscard]] value_ops::move_assign_fn value_move_assign_fn_of() noexcept {
+template <typename T>
+[[nodiscard]] native_type_ops::move_assign_fn value_move_assign_fn_of() noexcept {
   if constexpr (meta_move_assignable<T>()) {
     return [](void* dest, void* source) {
       *static_cast<T*>(dest) = std::move(*static_cast<T*>(source));
@@ -365,7 +265,7 @@ template <typename T> [[nodiscard]] value_ops::move_assign_fn value_move_assign_
   }
 }
 
-template <typename T> [[nodiscard]] value_ops::assign_fn value_assign_fn_of() noexcept {
+template <typename T> [[nodiscard]] native_type_ops::assign_fn value_assign_fn_of() noexcept {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (meta_copy_assignable<type>::value) {
     return &assign_value<type>;
@@ -375,7 +275,7 @@ template <typename T> [[nodiscard]] value_ops::assign_fn value_assign_fn_of() no
 }
 
 template <typename T>
-[[nodiscard]] value_ops::resource_construct_fn resource_default_construct_fn_of() noexcept {
+[[nodiscard]] auto resource_default_construct_fn_of() noexcept -> void* (*)(memory_resource*) {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (meta_default_constructible<type>()) {
     return &resource_default_construct_value<type>;
@@ -384,9 +284,10 @@ template <typename T>
   }
 }
 
-template <typename T> [[nodiscard]] meta::resource_destroy_fn resource_destroy_fn_of() noexcept {
+template <typename T>
+[[nodiscard]] auto resource_destroy_fn_of() noexcept -> void (*)(memory_resource*, void*) noexcept {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_destructible_v<type>) {
+  if constexpr (std::is_nothrow_destructible_v<type>) {
     return &resource_destroy_value<type>;
   } else {
     return nullptr;

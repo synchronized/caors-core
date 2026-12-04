@@ -94,7 +94,8 @@ struct plan_node {
   plan_nullability nullability = plan_nullability::unknown;
   const meta::cap::optional_ops* optional = nullptr;
   meta::type native;
-  const meta::value_storage_ops* storage = nullptr;
+  const core::storage_ops* storage = nullptr;
+  const meta::native_type_ops* native_ops = nullptr;
   base::guid guid{};
   std::uint32_t record_version = 0;
   core::value_kind scalar_kind{};
@@ -130,8 +131,8 @@ inline bool constructs_for_field(const plan_node& child, const meta::property_bi
   if (!child.codec || !child.codec.can_construct() ||
       (field.can_borrow_mutable() && child.codec.can_restore_into()))
     return false;
-  return field.can_set() || (field.can_borrow_mutable() && child.storage &&
-                             (child.storage->ops.move_assign || child.storage->ops.assign));
+  return field.can_set() || (field.can_borrow_mutable() && child.native_ops &&
+                             (child.native_ops->move_assign || child.native_ops->copy_assign));
 }
 
 struct plan_set_data;
