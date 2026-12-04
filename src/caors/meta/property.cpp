@@ -251,8 +251,9 @@ bool property::try_set_any(const any_ref& object, const any& source,
     return false;
   }
 
-  return property->try_set_value(address, source) ||
-         try_set_converted_runtime_value(*property, get_type(), address, source, options);
+  if (source.get_type().id() == get_type().id())
+    return property->try_set_value(address, source);
+  return try_set_converted_runtime_value(*property, get_type(), address, source, options);
 }
 
 bool property::try_set_any(const any& source, property_write_options options) const {
@@ -261,8 +262,9 @@ bool property::try_set_any(const any& source, property_write_options options) co
     return false;
   }
 
-  return property->try_set_value(nullptr, source) ||
-         try_set_converted_runtime_value(*property, get_type(), nullptr, source, options);
+  if (source.get_type().id() == get_type().id())
+    return property->try_set_value(nullptr, source);
+  return try_set_converted_runtime_value(*property, get_type(), nullptr, source, options);
 }
 
 } // namespace caors::meta

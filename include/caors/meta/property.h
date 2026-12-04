@@ -19,6 +19,9 @@ namespace caors::meta {
 class property;
 class property_accessor;
 
+/** @brief 显式允许从可写宿主借用 getter 返回的可写左值引用。 */
+struct allow_mutable_borrow {};
+
 [[nodiscard]] CAORS_API property_accessor
 compile_property_accessor(const property& source) noexcept;
 

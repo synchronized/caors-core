@@ -14,7 +14,6 @@ namespace detail {
 struct constructor_access {
 private:
   friend class meta::native_construction;
-  template <typename, typename, typename> friend struct accessor_property_model;
   template <typename T, typename... A>
   static any emplace(meta::type type, memory_resource* resource, A&&... args) {
     auto result = construct_at(type, resource, [&](void* dest) {

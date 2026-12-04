@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
+#include "detail/registry_state.h"
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/property_access.h"
@@ -103,6 +104,12 @@ property type::find_property(base::string_name property_name, member_search sear
     if (found || search == member_search::local_only) {
       return found;
     }
+  }
+
+  if (registry_ && registry_->frozen()) {
+    const auto* field = detail::registry_access::state(*registry_)->find_property(id(), property_name);
+    return field ? detail::property_access::make(field->member, detail::type_access::make(registry_, field->declaring))
+                 : property{};
   }
 
   type base = parent();

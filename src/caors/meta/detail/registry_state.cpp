@@ -13,9 +13,21 @@
 #include <utility>
 
 namespace caors::meta::detail {
-void registry_state::freeze() {
+namespace {
+auto field_key(const indexed_property& field) {
+  return std::pair{field.host.value(), field.name.view()};
+}
+} // namespace
+
+const indexed_property* registry_state::find_property(type_id host, string_name name) const {
+  const auto key = std::pair{host.value(), name.view()};
+  const auto it = std::ranges::lower_bound(inherited_properties, key, {}, field_key);
+  return it != inherited_properties.end() && field_key(*it) == key ? &*it : nullptr;
+}
+
+build_diagnostic registry_state::freeze() {
   if (frozen.load(std::memory_order_relaxed))
-    return;
+    return {};
   // 按元素数量构造，允许调试迭代器控制块的分配失败向调用方传播。
   decltype(owned_candidates) index(0, owned_candidates.get_allocator());
   using declarations = cap::detail::owned_candidate_declarations;
@@ -30,8 +42,40 @@ void registry_state::freeze() {
   std::ranges::sort(index, {}, [](const indexed_owned_candidate& item) {
     return std::pair{item.owner_key, item.actual->id().value()};
   });
+  decltype(inherited_properties) fields(0, inherited_properties.get_allocator());
+  decltype(property_casts) casts(0, property_casts.get_allocator());
+  for (const auto& [id, host] : types) {
+    if (!host->parent_id())
+      continue;
+    const auto start = casts.size();
+    bool castable = true;
+    for (const type_record* owner = host.get(); owner; owner = find_type_record(*this, owner->parent_id())) {
+      const auto depth = casts.size() - start;
+      if (depth >= types.size())
+        return {registration_errc::inconsistent_type, host->id(), host->name()};
+      for (std::size_t i = 0; i < owner->property_count(); ++i) {
+        auto* field = owner->property_at(i);
+        fields.push_back({host->id(), field->name(), owner, field, start, depth, castable});
+      }
+      if (!owner->parent_id())
+        break;
+      const auto* cast = owner->parent_cast();
+      castable = castable && cast && cast->valid();
+      casts.push_back(cast ? *cast : parent_cast_ops{});
+    }
+  }
+  std::ranges::sort(fields, {}, field_key);
+  for (std::size_t i = 1; i < fields.size(); ++i) {
+    if (field_key(fields[i - 1]) == field_key(fields[i])) {
+      const auto* host = find_type_record(*this, fields[i].host);
+      return {registration_errc::duplicate_field, host->id(), host->name(), fields[i].name};
+    }
+  }
+  inherited_properties.swap(fields);
+  property_casts.swap(casts);
   owned_candidates.swap(index);
   frozen.store(true, std::memory_order_release);
+  return {};
 }
 
 type_record* find_type_record(registry_state& state, type_id id) {

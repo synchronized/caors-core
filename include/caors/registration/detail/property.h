@@ -38,12 +38,15 @@ make_property_record(const meta::registry& context, std::string_view name,
     return {};
   }
 
-  using model_type = meta::detail::member_property_model<Class, Property>;
-  return meta::detail::property_record{
-      string_name{name},
-      meta::detail::make_property_wrapper_with_resource<model_type>(
-          resource, model_type{member_offset(member)}),
-      resource};
+  using state = meta::detail::stored_accessors<Property Class::*, std::nullptr_t>;
+  static constexpr auto ops = meta::detail::make_property_ops<Class, state>();
+  return {string_name{name},
+          ops,
+          meta::detail::property_storage_kind::member,
+          ops.borrow_mutable != nullptr,
+          resource,
+          state{member, nullptr},
+          member_offset(member)};
 }
 
 template <typename Class, typename Getter>
@@ -57,13 +60,11 @@ make_readonly_property_record(std::string_view name, Getter getter,
     return {};
   }
 
-  using model_type = meta::detail::accessor_property_model<Class, Getter>;
-  return meta::detail::property_record{
-      string_name{name},
-      meta::detail::make_property_wrapper_with_resource<model_type>(resource,
-                                                                    model_type{getter, nullptr}),
-      resource,
-  };
+  using state = meta::detail::stored_accessors<Getter, std::nullptr_t>;
+  static constexpr auto ops = meta::detail::make_property_ops<Class, state>();
+  return {
+      string_name{name},      ops, meta::detail::property_storage_kind::accessor, false, resource,
+      state{getter, nullptr}, 0};
 }
 
 template <typename Class, typename Getter, typename Setter>
@@ -81,13 +82,11 @@ make_accessor_property_record(std::string_view name, Getter getter, Setter sette
     return {};
   }
 
-  using model_type = meta::detail::accessor_property_model<Class, Getter, Setter>;
-  return meta::detail::property_record{
-      string_name{name},
-      meta::detail::make_property_wrapper_with_resource<model_type>(resource,
-                                                                    model_type{getter, setter}),
-      resource,
-  };
+  using state = meta::detail::stored_accessors<Getter, Setter>;
+  static constexpr auto ops = meta::detail::make_property_ops<Class, state>();
+  return {
+      string_name{name},     ops, meta::detail::property_storage_kind::accessor, false, resource,
+      state{getter, setter}, 0};
 }
 
 } // namespace caors::registration::detail

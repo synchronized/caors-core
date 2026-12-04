@@ -126,13 +126,13 @@ struct plan_node {
 
 // 优先就地恢复可写成员。只有构造入口的 Codec 需要可安装完整候选的字段位置。
 inline bool constructs_for_field(const plan_node& child, const meta::detail::property_binding& field) {
+  const auto& access = field.access();
   if (child.representation)
-    return field.can_set();
+    return access.has_setter;
   if (!child.codec || !child.codec.can_construct() ||
-      (field.can_borrow_mutable() && child.codec.can_restore_into()))
+      ((!access.has_setter && access.mutable_borrow) && child.codec.can_restore_into()))
     return false;
-  return field.can_set() || (field.can_borrow_mutable() && child.native_ops &&
-                             (child.native_ops->move_assign || child.native_ops->copy_assign));
+  return access.move_write || access.copy_write;
 }
 
 struct plan_set_data;

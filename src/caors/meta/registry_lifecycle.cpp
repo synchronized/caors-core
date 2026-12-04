@@ -103,8 +103,7 @@ error registry::freeze() {
   std::lock_guard lock{state_->mutex};
   if (auto status = detail::validate_registry(*state_); status.cause)
     return status.cause;
-  state_->freeze();
-  return {};
+  return state_->freeze().cause;
 }
 
 error registry::validate() const {

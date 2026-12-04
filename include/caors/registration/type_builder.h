@@ -299,16 +299,12 @@ private:
 
     meta::detail::property_record property =
         detail::make_property_record(*registry_, name, type_name, member, pending_.resource());
-    if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
-      status_ = {property.valid() ? meta::registration_errc::duplicate_field
-                                  : meta::registration_errc::invalid_field};
+    const auto index = pending_.add_property(std::move(property));
+    if (!index) {
+      status_ = index.error();
       return {};
     }
-
-    const base::string_name property_name = property.name();
-    pending_.add_property(std::move(property));
-    status_ = {};
-    return property_name;
+    return pending_.property_at(*index)->name();
   }
 
   template <typename M>
@@ -333,16 +329,12 @@ private:
 
     meta::detail::property_record property =
         detail::make_accessor_property_record<value_type>(name, getter, setter, pending_.resource());
-    if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
-      status_ = {property.valid() ? meta::registration_errc::duplicate_field
-                                  : meta::registration_errc::invalid_field};
+    const auto index = pending_.add_property(std::move(property));
+    if (!index) {
+      status_ = index.error();
       return {};
     }
-
-    const base::string_name property_name = property.name();
-    pending_.add_property(std::move(property));
-    status_ = {};
-    return property_name;
+    return pending_.property_at(*index)->name();
   }
 
   template <typename Getter>
@@ -357,16 +349,12 @@ private:
 
     meta::detail::property_record property =
         detail::make_readonly_property_record<value_type>(name, getter, pending_.resource());
-    if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
-      status_ = {property.valid() ? meta::registration_errc::duplicate_field
-                                  : meta::registration_errc::invalid_field};
+    const auto index = pending_.add_property(std::move(property));
+    if (!index) {
+      status_ = index.error();
       return {};
     }
-
-    const base::string_name property_name = property.name();
-    pending_.add_property(std::move(property));
-    status_ = {};
-    return property_name;
+    return pending_.property_at(*index)->name();
   }
 
   template <typename Member>

@@ -171,8 +171,8 @@ void print_registration_statistics(std::string_view name, const memory_statistic
 
 void print_meta_wrapper_layout_samples() {
   std::cout << "\nMeta wrapper layout samples\n";
-  print_layout("meta.detail.property_wrapper", sizeof(meta::detail::property_wrapper),
-               alignof(meta::detail::property_wrapper));
+  print_layout("meta.detail.property_ops", sizeof(meta::detail::property_ops),
+               alignof(meta::detail::property_ops));
   print_layout("meta.detail.property_record", sizeof(meta::detail::property_record),
                alignof(meta::detail::property_record));
   print_layout("meta.detail.method_wrapper", sizeof(meta::detail::method_wrapper),

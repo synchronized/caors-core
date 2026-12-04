@@ -197,42 +197,6 @@ template <typename Address> struct located_element {
   }
 };
 
-struct property_location {
-  detail::property_binding binding;
-  any_ref host;
-
-  location_access access() const {
-    const bool available = binding.accepts(host);
-    const auto* storage = binding.value_type().storage_ops();
-    const auto* native = binding.value_type().native_ops();
-    const bool mut = host.mutable_data() != nullptr;
-    const bool direct = mut && binding.can_borrow_mutable() && !binding.can_set();
-    return {available,
-            binding.can_get() && (!binding.can_borrow() || (storage && storage->copy_construct)),
-            binding.can_borrow(),
-            direct,
-            (mut && binding.can_set_copy()) || (direct && native && native->copy_assign),
-            (mut && binding.can_set_move()) || (direct && native && native->move_assign)};
-  }
-  bool aliases_owner(const any& owner) const {
-    // 宿主也可能是候选对象中的基类或成员子对象。
-    return contains_host(owner, host.data());
-  }
-  const_any_ref borrow_const() const { return binding.borrow(host); }
-  any_ref borrow_mutable() const { return binding.borrow_mutable(host); }
-  result<any> read(memory_resource* r) const { return binding.read(host, r); }
-  result<void> write_copy(const any_ref& source) const {
-    if (binding.can_set())
-      return written(binding.set_copy(host, source));
-    return direct_location{borrow_mutable()}.write_copy(source);
-  }
-  result<void> write_move(any& source) const {
-    if (binding.can_set())
-      return written(binding.set_move(host, source));
-    return direct_location{borrow_mutable()}.write_move(source);
-  }
-};
-
 } // namespace
 
 result<key_step> key_step::copy(const any_ref& key) {
@@ -268,10 +232,7 @@ template <bool Mutable> basic_value_ref<Mutable> basic_value_ref<Mutable>::direc
 
 value_ref property::bind(any_ref host) const {
   auto binding = detail::property_binding::compile(host.get_type(), *this);
-  if (!binding || !host)
-    return {};
-  auto native = binding->value_type();
-  return value_ref::locate(native, property_location{std::move(*binding), host});
+  return binding ? binding->bind(host) : value_ref{};
 }
 
 const_value_ref property::bind(const_any_ref host) const {
@@ -374,8 +335,4 @@ basic_value_ref<Mutable>::bound_variant(any_ref host, const cap::binding<cap::va
 template class basic_value_ref<true>;
 template class basic_value_ref<false>;
 
-value_ref detail::property_binding::bind(any_ref host) const {
-  return accepts(host) ? value_ref::locate(value_type(), property_location{*this, host})
-                       : value_ref{};
-}
 } // namespace caors::meta

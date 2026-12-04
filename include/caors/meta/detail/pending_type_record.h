@@ -75,7 +75,15 @@ public:
     auto* property = data_.mutable_find_property_ptr(name);
     return property ? &property->mutable_metadata() : nullptr;
   }
-  void add_property(property_record property) { data_.add_property(std::move(property)); }
+  [[nodiscard]] result<std::size_t> add_property(property_record property) {
+    if (!property.valid())
+      return unexpected{error{registration_errc::invalid_field}};
+    if (find_property_ptr(property.name()))
+      return unexpected{error{registration_errc::duplicate_field}};
+    const auto index = property_count();
+    data_.add_property(std::move(property));
+    return index;
+  }
 
   [[nodiscard]] std::optional<method_position> add_method_overload(method_record method) {
     return data_.add_method_overload(std::move(method));

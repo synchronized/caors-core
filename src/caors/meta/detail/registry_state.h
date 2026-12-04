@@ -28,6 +28,16 @@ struct indexed_owned_candidate {
   const type_record* actual;
 };
 
+struct indexed_property {
+  type_id host;
+  string_name name;
+  const type_record* declaring;
+  const property_record* member;
+  std::size_t path_start;
+  std::size_t depth;
+  bool castable;
+};
+
 class registry_state {
 public:
   explicit registry_state(memory::memory_resource* internal_resource = nullptr)
@@ -46,7 +56,11 @@ public:
   // 发布标记之前完成索引构造；只读查询通过 acquire 观察完整状态。
   std::atomic<bool> frozen{false};
   /** @brief 在持有注册表写锁时构建候选索引；分配失败仍可重试。 */
-  void freeze();
+  build_diagnostic freeze();
+  const indexed_property* find_property(type_id host, string_name name) const;
+  std::span<const parent_cast_ops> cast_path(const indexed_property& field) const noexcept {
+    return std::span{property_casts}.subspan(field.path_start, field.depth);
+  }
   bool registrations_ran = false;
   base::vector<registration_fn> registrations;
   base::unordered_map<std::uint64_t, memory::unique_ptr<type_record>> types;
@@ -55,6 +69,8 @@ public:
   base::unordered_map<base::string_name, type_record*> names;
   base::unordered_map<base::guid, type_record*, base::guid_hash> guids;
   base::vector<indexed_owned_candidate> owned_candidates;
+  base::vector<indexed_property> inherited_properties{base::allocator<indexed_property>{resource}};
+  base::vector<parent_cast_ops> property_casts{base::allocator<parent_cast_ops>{resource}};
 };
 
 [[nodiscard]] type_record* find_type_record(registry_state& state, type_id id);

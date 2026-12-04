@@ -55,39 +55,13 @@ public:
     template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
       if (!can_edit())
         return {*this, 0};
-      const auto index = pending_.property_count();
-      const string_name key{name};
-      if (key.empty() || pending_.find_property_ptr(key)) {
-        status_ =
-            key.empty() ? registration_errc::invalid_field : registration_errc::duplicate_field;
-        return {*this, index};
+      auto index = pending_.add_property(
+          detail::property_model<T, Member, Setter>::make(string_name{name}, pending_.resource()));
+      if (!index) {
+        status_ = index.error();
+        return {*this, 0};
       }
-
-      detail::property_record property;
-      if constexpr (std::is_member_object_pointer_v<decltype(Member)>) {
-        static_assert(std::is_same_v<decltype(Setter), std::nullptr_t>);
-        using P = std::remove_reference_t<decltype(std::declval<T&>().*Member)>;
-        using model = detail::member_property_model<T, P, Member>;
-        property = detail::property_record{
-            key, detail::make_property_wrapper_with_resource<model>(pending_.resource(), model{}),
-            pending_.resource()};
-      } else {
-        using getter = decltype(Member);
-        if constexpr (std::is_same_v<getter, std::nullptr_t>) {
-          static_assert(
-              std::same_as<typename detail::member_setter_traits<decltype(Setter)>::class_type, T>);
-        } else {
-          static_assert(
-              std::same_as<typename detail::const_member_getter_traits<getter>::class_type, T>);
-        }
-        using model = detail::accessor_property_model<T, getter, decltype(Setter)>;
-        property = detail::property_record{key,
-                                           detail::make_property_wrapper_with_resource<model>(
-                                               pending_.resource(), model{Member, Setter}),
-                                           pending_.resource()};
-      }
-      pending_.add_property(std::move(property));
-      return {*this, index};
+      return {*this, *index};
     }
 
     /** @brief 声明属性并在同一次调用中添加注解，等价于在属性代理上调用 operator()。 */
@@ -272,7 +246,11 @@ public:
           std::is_same_v<entry_type, registration::method_default_argument_entry>;
       static_assert(Target == detail::proxy_target::method || !(parameter_name || default_argument),
                     "Method options require a method declaration");
-      if constexpr (Target == detail::proxy_target::method) {
+      if constexpr (std::same_as<entry_type, allow_mutable_borrow>) {
+        static_assert(Target == detail::proxy_target::property);
+        return pending_.mutable_property_at(index)->enable_mutable_borrow()
+                   ? error{} : error{registration_errc::invalid_field};
+      } else if constexpr (Target == detail::proxy_target::method) {
         return pending_.apply_method_entry(index, std::forward<M>(entry));
       } else if constexpr (Target == detail::proxy_target::property) {
         auto& metadata = pending_.mutable_property_at(index)->mutable_metadata();

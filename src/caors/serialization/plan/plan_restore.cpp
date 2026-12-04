@@ -178,19 +178,19 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     const auto& child = plans.nodes[field.child];
     const auto* storage = child.storage;
     auto child_operation = plan_operation::restore_into;
+    const auto& access = field.binding.access();
     if (operation == plan_operation::capture) {
-      if (!field.binding.can_get())
+      if (!access.readable && !access.const_borrow)
         return at_field(plan_error{errc::unsupported}, field.name);
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
       child_operation = plan_operation::construct;
     } else if (detail::constructs_for_field(child, field.binding)) {
       child_operation = plan_operation::construct;
-    } else if (!field.binding.can_borrow_mutable()) {
-      if (!field.binding.can_set() || !storage ||
+    } else if (access.has_setter || !access.mutable_borrow) {
+      if ((!access.copy_write && !access.move_write) || !storage ||
           (child.complete_value() ? !can_construct(child)
-                                  : !field.binding.can_get() ||
-                                        (field.binding.can_borrow() && !storage->copy_construct)))
+                                  : !access.readable))
         return at_field(plan_error{errc::unsupported}, field.name);
     }
     auto checked = qualify(plans, field.child, seen, depth + 1, child_operation);
@@ -803,33 +803,35 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     if (incoming == size || *input.field_name(incoming) != field.name)
       continue;
     const auto value = *input.at(incoming++);
+    auto location = field.binding.bind(target);
     if (detail::constructs_for_field(plans.nodes[field.child], field.binding)) {
       auto candidate = construct_node(plans, field.child, value, options);
       if (!candidate)
         return at_field(std::move(candidate).error(), field.name);
-      if (!field.binding.bind(target).set(std::move(*candidate)))
+      if (!location.set(std::move(*candidate)))
         return at_field(plan_error{errc::invalid_field}, field.name);
       continue;
     }
     meta::any candidate;
     meta::any_ref child;
-    if (field.binding.can_borrow_mutable()) {
-      child = field.binding.borrow_mutable(target);
+    if (!field.binding.access().has_setter && location.borrowable()) {
+      child = location.try_borrow();
     } else {
-      candidate =
-          plans.nodes[field.child].complete_value()
-              ? meta::any::default_construct(field.binding.value_type(), options.result_resource)
-              : field.binding.read(target, options.result_resource);
+      if (plans.nodes[field.child].complete_value()) {
+        candidate = meta::any::default_construct(location.get_type(), options.result_resource);
+      } else {
+        auto read = location.read(options.result_resource);
+        if (!read)
+          return at_field(plan_error{errc::invalid_field}, field.name);
+        candidate = std::move(*read);
+      }
       child = candidate.ref();
     }
     auto restored = restore(plans, field.child, child, value, options);
     if (!restored)
       return at_field(std::move(restored).error(), field.name);
     if (candidate) {
-      const bool installed = field.binding.can_set_move()
-                                 ? field.binding.set_move(target, candidate)
-                                 : field.binding.set(target, candidate);
-      if (!installed)
+      if (!location.set(std::move(candidate)))
         return at_field(plan_error{errc::invalid_field}, field.name);
     }
   }

@@ -6,101 +6,107 @@
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_access.h"
 
+#include "detail/registry_state.h"
+
 namespace caors::meta::detail {
+namespace {
+struct property_location {
+  const property_record* record;
+  type native;
+  any_ref object;
+  const void* host;
+  property_permissions permissions;
+
+  location_access access() const {
+    const bool mut = object.writable();
+    return {true,
+            permissions.readable,
+            permissions.const_borrow,
+            mut && permissions.mutable_borrow,
+            mut && permissions.copy_write,
+            mut && permissions.move_write};
+  }
+
+  bool aliases_owner(const any& owner) const {
+    const auto address = reinterpret_cast<std::uintptr_t>(host);
+    const auto start = reinterpret_cast<std::uintptr_t>(owner.data());
+    return address >= start && address - start < owner.size();
+  }
+
+  const_any_ref borrow_const() const {
+    return any_ref_access::from_erased(native, record->data(object.data()), false);
+  }
+  any_ref borrow_mutable() const {
+    return any_ref_access::from_erased(native, record->mutable_data(object.mutable_data()), true);
+  }
+  result<any> read(memory_resource* r) const { return record->read(object.data(), native, r); }
+  result<void> write_copy(const any_ref& source) const {
+    return record->set_copy(object.mutable_data(), source.data(), native);
+  }
+  result<void> write_move(any& source) const {
+    return record->set_move(object.mutable_data(), source.mutable_data(), native);
+  }
+};
+} // namespace
 
 result<property_binding> property_binding::compile(const type& host, const property& member) {
   const auto* registry = type_access::registry_of(host);
   const auto owner = member.get_owner_type();
-  if (!registry || !host || !owner || type_access::registry_of(owner) != registry)
+  const auto* record = property_access::data_of(member);
+  if (!host || !owner || !registry || type_access::registry_of(owner) != registry)
     return unexpected{error{registration_errc::invalid_type}};
-  property_binding reader;
-  for (auto current = host; !current.same_context_type(owner); current = current.parent()) {
-    const auto* record = type_access::registered_data_of(current);
-    const auto* cast = record ? record->parent_cast() : nullptr;
-    if (!cast || !cast->valid())
+  if (!record)
+    return unexpected{error{registration_errc::invalid_field}};
+
+  property_binding binding;
+  if (!host.same_context_type(owner) && registry->frozen()) {
+    const auto* state = registry_access::state(*registry);
+    const auto* field = state->find_property(host.id(), member.name());
+    if (!field || !field->castable || field->member != record)
       return unexpected{error{registration_errc::invalid_type}};
-    reader.base_path_.push_back(*cast);
+    binding.base_path_ = state->cast_path(*field);
   }
-  reader.property_ = member;
-  const auto* data = property_access::data_of(reader.property_);
-  if (!data)
+
+  const auto info = record->storage_info(registry);
+  if (info.kind == property_storage_kind::global || !info.value_type ||
+      type_access::registry_of(info.value_type) != registry)
     return unexpected{error{registration_errc::invalid_field}};
-  const auto storage = data->storage_info(registry);
-  if ((storage.kind != property_storage_kind::member &&
-       storage.kind != property_storage_kind::accessor) ||
-      !storage.value_type || type_access::registry_of(storage.value_type) != registry)
-    return unexpected{error{registration_errc::invalid_field}};
-  reader.owner_ = host;
-  reader.value_type_ = storage.value_type;
-  reader.has_getter_ = storage.has_getter;
-  reader.const_borrow_ = storage.const_borrow;
-  reader.mutable_borrow_ = storage.mutable_borrow;
-  reader.copy_setter_ = storage.copy_setter;
-  reader.move_setter_ = storage.move_setter;
-  return reader;
+  binding.owner_ = host;
+  binding.declaring_ = owner;
+  binding.record_ = record;
+  binding.value_type_ = info.value_type;
+  const auto* storage = info.value_type.storage_ops();
+  const auto* ops = info.value_type.native_ops();
+  binding.permissions_ = {
+      info.has_getter && (!info.const_borrow || (storage && storage->copy_construct)),
+      info.const_borrow,
+      info.mutable_borrow,
+      info.has_setter ? info.copy_setter : info.mutable_borrow && ops && ops->copy_assign,
+      info.has_setter ? info.move_setter : info.mutable_borrow && ops && ops->move_assign,
+      info.has_setter};
+  return binding;
 }
 
-const void* property_binding::declaring_address(const void* host) const noexcept {
-  for (const auto& cast : base_path_)
-    host = cast.const_upcast(host);
-  return host;
-}
-
-void* property_binding::declaring_address(void* host) const noexcept {
-  for (const auto& cast : base_path_)
-    host = cast.mutable_upcast(host);
-  return host;
-}
-
-bool property_binding::accepts(const_any_ref object) const noexcept {
-  return object && owner_.same_context_type(object.get_type());
-}
-
-const_any_ref property_binding::borrow(const_any_ref object) const {
-  if (!const_borrow_ || !accepts(object))
+value_ref property_binding::bind(any_ref host) const {
+  if (!host || !host.get_type().same_context_type(owner_))
     return {};
-  const auto* data = property_access::data_of(property_);
-  return any_ref_access::from_erased(value_type_,
-                                             data->data(declaring_address(object.data())), false);
-}
-
-any_ref property_binding::borrow_mutable(const any_ref& object) const {
-  if (!mutable_borrow_ || !accepts(object) || !object.mutable_data())
-    return {};
-  const auto* data = property_access::data_of(property_);
-  return any_ref_access::from_erased(
-      value_type_, data->mutable_data(declaring_address(object.mutable_data())), true);
-}
-
-bool property_binding::set(const any_ref& object, const any& value) const {
-  return set_copy(object, value.ref());
-}
-
-bool property_binding::set_copy(const any_ref& object, const_any_ref source) const {
-  if (!copy_setter_ || !object.mutable_data() || !accepts(object) ||
-      !value_type_.same_context_type(source.get_type()))
-    return false;
-  return property_access::data_of(property_)->try_set_value(
-      {.object = declaring_address(object.mutable_data()), .exact_copy = source.data()});
-}
-
-bool property_binding::set_move(const any_ref& object, any& source) const {
-  if (!move_setter_ || !object.mutable_data() || !accepts(object) ||
-      !value_type_.same_context_type(source.get_type()))
-    return false;
-  return property_access::data_of(property_)->try_set_value(
-      {.object = declaring_address(object.mutable_data()), .exact_move = source.mutable_data()});
-}
-
-any property_binding::read(const_any_ref object, memory_resource* resource) const {
-  if (!has_getter_ || !accepts(object))
-    return {};
-  if (const_borrow_) {
-    const auto ref = borrow(object);
-    return ref ? any::copy_from_raw(value_type_, ref.data(), resource) : any{};
+  const void* address = host.data();
+  if (!base_path_.empty()) {
+    for (const auto& cast : base_path_)
+      address = cast.const_upcast(address);
+  } else if (!owner_.same_context_type(declaring_)) {
+    // 可变的旧注册表没有冻结索引，按当前登记的继承关系定位。
+    address = type_access::registry_of(owner_)->upcast(owner_.id(), declaring_.id(), address);
   }
-  return property_access::data_of(property_)->get_value(declaring_address(object.data()),
-                                                                value_type_, resource);
+  if (!address)
+    return {};
+  auto object = any_ref_access::from_erased(declaring_, address, host.writable());
+  return value_ref::locate(
+      value_type_, property_location{record_, value_type_, object, host.data(), permissions_});
+}
+
+const_value_ref property_binding::bind(const_any_ref host) const {
+  return bind(any_ref_access::read_only(host)).as_const();
 }
 
 } // namespace caors::meta::detail

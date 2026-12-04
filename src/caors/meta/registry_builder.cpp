@@ -100,7 +100,8 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
   }
   if (auto diagnostic = detail::validate_registry(state); diagnostic.cause)
     return unexpected{diagnostic};
-  state.freeze();
+  if (auto diagnostic = state.freeze(); diagnostic.cause)
+    return unexpected{diagnostic};
   transaction.batches.clear();
   extensions_.reset();
   return registry_ref{std::move(registry_)};

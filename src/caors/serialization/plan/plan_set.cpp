@@ -556,10 +556,14 @@ result<void, plan_error> visit_fields(const detail::plan_node& node, const meta:
   for (const auto& field : node.fields) {
     meta::any owned;
     meta::any_ref child;
-    if (field.binding.can_borrow()) {
-      child = meta::detail::any_ref_access::read_only(field.binding.borrow(source));
+    auto location = field.binding.bind(source.as_const());
+    if (location.const_borrowable()) {
+      child = meta::detail::any_ref_access::read_only(location.try_borrow_const());
     } else {
-      owned = field.binding.read(source, scratch_resource);
+      auto read = location.read(scratch_resource);
+      if (!read)
+        return at_field(plan_error{errc::invalid_field}, field.name);
+      owned = std::move(*read);
       child = std::as_const(owned).ref();
     }
     auto status = visit(field, child);
