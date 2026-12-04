@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/meta/detail/callable_signature.h"
+#include "caors/meta/call/detail/callable_signature.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 
