@@ -44,6 +44,10 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   REQUIRE(registered);
   CHECK(registered.name() == fallback.name());
   CHECK(registered.guid() == fallback.guid());
+  const auto native = caors::meta::resolve<declared_identity_type>();
+  CHECK_FALSE(native.registered());
+  CHECK(native.same_context_type(fallback));
+  CHECK_FALSE(native.same_context_type(registered));
 }
 
 // 原测试文件：meta_type_basic_meta_type_type_id_is_allocated_by_explicit_registration_test.cpp

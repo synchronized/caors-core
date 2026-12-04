@@ -248,15 +248,16 @@ caors::meta::property health = type.find_property("health");
 caors::meta::method add_health = type.find_method("add_health").single();
 ```
 
-属性和方法直接接收宿主借用。用 `make_any_ref(object)` 借用左值。从独立注册表取得的描述符应配合
-`make_any_ref(registry.resolve<T>(), object)` 使用。只读宿主可以读取属性和调用 const 成员函数。
+属性和方法直接接收宿主借用。用同代的宿主类型创建借用，例如 `make_any_ref(registry.resolve<T>(), object)`。
+只读宿主可以读取属性和调用 const 成员函数。
 查找继承成员时，描述符按注册的继承关系调整宿主地址。对象须活过调用和返回的借用。
 
 属性副本通过 `get_any()` 和 `try_set_any()` 读写。方法以 `argument` 借用实参，返回 `invoke_result`。
 
 ```cpp
 int delta = 5;
-auto host = caors::meta::make_any_ref(actor);
+actor object;
+auto host = caors::meta::make_any_ref(type, object);
 auto result = host.get_type().find_method("add_health").invoke(host, std::array{caors::arg(delta)});
 if (const int* health = result.try_get<int>()) {
   // 读取调用后的生命值。
@@ -277,9 +278,10 @@ auto inherited_id = caors::meta::find<player>().find_property(
 
 类型查询按用途分为两条路径：
 
-- `meta::resolve<T>()`：解析 C++ 类型视图，优先返回已注册 `meta::type`；没有注册时退回
-  C++ 类型视图。反射、序列化、value 和对象模块在只需要布局、类型形态、内置 ops、
-  static capability 时使用这个入口。序列化 Codec 从目标注册代查询。
+- `meta::resolve<T>()` 返回无注册代的原生类型视图，提供布局、原生操作和固有能力。
+- 持有冻结代 `registry_ref r` 时，`r.resolve<T>()` 返回本代的类型视图，未登记的类型仍可使用固有能力。
+  属性、方法、Metadata 和显式登记的 Codec 从该代读取。`r.resolve(id/guid/name)` 只查已登记记录，
+  未命中返回空视图。`r.types()` 枚举这一代登记的类型，结果中的视图借用这一代。
 - `meta::find<T>()` / `meta::find(name/guid)`：查询已注册类型。需要稳定名称、GUID、父类型、
   factory、反射属性、方法、metadata 或动态 capability 时使用这个入口；未注册 C++ 类型返回空视图。
 
@@ -309,7 +311,7 @@ caors::meta::type type = caors::meta::find<actor>(ctx);
 
 同一个 C++ 类型在不同 registry 中可以有独立的注册数据。`meta::resolve<T>(ctx)` 返回的
 未注册类型视图也会绑定到该 context 的 registry，因此后续通过 `meta::type` 查询动态
-capability 时会查找所属 registry。默认 `meta::resolve<T>()`、`meta::find<T>()`、
+capability 时会使用所属 registry。兼容入口 `meta::find<T>()`、
 `registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 都等价于显式传入
 `meta::default_context()`。
 
@@ -535,8 +537,7 @@ registry 使用边界：
   静态 capability 或 `any` / `any_ref` 的局部值访问。
 - 模块注册入口应接收已经存在的 `meta::type`，或者由调用方先显式 `registration::type_<T>("name")` 注册业务
   类型。序列化等模块不应为了挂载 capability data 隐式创建业务类型注册记录。
-- `meta::resolve<T>()` 返回 C++ 类型视图，未注册类型也可能有效；`registered()` 才表示
-  registry 中已经存在稳定注册数据。
+- `meta::resolve<T>()` 始终返回原生视图。在 `registry_ref` 上调用 `resolve<T>().registered()` 可判断本代是否登记了该类型。
 - `meta::find<T>()` 只查询已注册 C++ 类型；未注册类型返回空视图。
 - `meta::find(name)` 和 `meta::find(guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
   索引。
@@ -782,7 +783,7 @@ if (const auto* entry = values.find("on")) {
 ```cpp
 namespace cap = caors::meta::cap;
 actor_state state = actor_state::running;
-auto view = caors::meta::any_ref::from(state).capability<cap::enumeration, cap::access::read_write>();
+auto view = caors::meta::make_any_ref(state_type, state).capability<cap::enumeration, cap::access::read_write>();
 if (view) {
   auto number = view->read();
   auto facade = state_type.capability<cap::enumeration>();

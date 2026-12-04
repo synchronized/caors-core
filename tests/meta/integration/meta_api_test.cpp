@@ -82,10 +82,10 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   REQUIRE(property.valid());
 
   meta_api_actor actor{};
-  const caors::meta::any health = property.get_any(caors::meta::make_any_ref(actor));
+  const caors::meta::any health = property.get_any(caors::meta::make_any_ref(type, actor));
   REQUIRE(health.try_get<int>() != nullptr);
   CHECK(*health.try_get<int>() == 7);
-  CHECK(property.try_set_any(caors::meta::make_any_ref(actor), caors::meta::any::from(11)));
+  CHECK(property.try_set_any(caors::meta::make_any_ref(type, actor), caors::meta::any::from(11)));
   CHECK(actor.health == 11);
 
   caors::meta::method method = type.find_method("add_health").single();
@@ -94,7 +94,7 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   const auto input_1 = 5;
   std::array<caors::argument, 1> arguments{caors::arg(input_1)};
   const caors::meta::invoke_result result =
-      method.invoke(caors::meta::make_any_ref(actor), arguments);
+      method.invoke(caors::meta::make_any_ref(type, actor), arguments);
   REQUIRE(result.has_value());
   REQUIRE(result.try_get<int>() != nullptr);
   CHECK(*result.try_get<int>() == 16);
@@ -118,7 +118,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
   REQUIRE(add_health);
 
   meta_api_cached_owner owner{};
-  const auto instance = caors::meta::make_any_ref(owner);
+  const auto instance = caors::meta::make_any_ref(type, owner);
 
   for (int index = 0; index < 3; ++index) {
     REQUIRE(health.try_set_any(instance, caors::meta::any::from(index)));
@@ -155,7 +155,7 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
   CHECK_FALSE(status);
 
   meta_api_instance_owner owner{};
-  auto instance = caors::meta::make_any_ref(owner);
+  auto instance = caors::meta::make_any_ref(caors::meta::find<meta_api_instance_owner>(), owner);
   REQUIRE(instance);
   CHECK(instance.get_type().name() == meta_api_instance_owner::registered_name);
   CHECK(instance.get_type().property_count() == 1);
@@ -194,7 +194,7 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
   CHECK_FALSE(invalid.get_type().find_method("missing").invoke(invalid));
 
   meta_api_instance_owner owner{};
-  auto instance = caors::meta::make_any_ref(owner);
+  auto instance = caors::meta::make_any_ref(caors::meta::find<meta_api_instance_owner>(), owner);
   CHECK_FALSE(instance.get_type().find_property("missing"));
   CHECK_FALSE(instance.get_type().find_method("missing"));
   CHECK_FALSE(instance.get_type().find_property("missing").get_any(instance));
@@ -216,7 +216,8 @@ TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   meta_api_const_owner owner{};
   const meta_api_const_owner& readonly = owner;
 
-  auto instance = caors::meta::make_any_ref(std::as_const(readonly));
+  auto instance =
+      caors::meta::make_any_ref(caors::meta::find<meta_api_const_owner>(), std::as_const(readonly));
   REQUIRE(instance);
   CHECK_FALSE(instance.writable());
 

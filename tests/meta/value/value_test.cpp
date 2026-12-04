@@ -50,7 +50,7 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   REQUIRE(reflected);
 
   runtime_value_actor actor{};
-  auto instance = caors::meta::make_any_ref(actor);
+  auto instance = caors::meta::make_any_ref(reflected, actor);
 
   const caors::meta::property hp = reflected.find_property("hp");
   REQUIRE(hp);

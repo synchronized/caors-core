@@ -138,7 +138,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   CHECK(*health.metadata().find(display_key)->as_string() == "Health");
 
   reflected_meta_actor actor{};
-  CHECK(health.try_set(caors::meta::make_any_ref(actor), 20));
+  CHECK(health.try_set(caors::meta::make_any_ref(type, actor), 20));
   CHECK(actor.health == 20);
 
   const caors::meta::method add_health = type.find_method("add_health").single();
@@ -155,7 +155,7 @@ TEST_CASE("meta type - class builder registers fields and methods", "[meta]") {
   int delta = 5;
   std::array<caors::argument, 1> arguments{caors::arg(delta)};
   const caors::meta::invoke_result result =
-      add_health.invoke(caors::meta::make_any_ref(actor),
+      add_health.invoke(caors::meta::make_any_ref(type, actor),
                         std::span<const caors::argument>{arguments.data(), arguments.size()});
   REQUIRE(result.has_value());
   REQUIRE(result.try_get<int>() != nullptr);

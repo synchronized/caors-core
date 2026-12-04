@@ -54,7 +54,7 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
 
   hash_map_ops_holder instance{};
   namespace cap = caors::meta::cap;
-  auto host = values.get_ref(caors::meta::make_any_ref(instance));
+  auto host = values.get_ref(caors::meta::make_any_ref(reflected, instance));
   auto facade = host.get_type().capability<cap::associative>();
   REQUIRE(facade);
   CHECK(facade.key_type().id() == registered_type_id("int"));
@@ -62,13 +62,14 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   auto map = facade.bind<cap::access::read_write>(host);
   REQUIRE(map);
   int k = 7;
-  auto key = caors::any_ref::from(k);
-  REQUIRE(map->insert(key, caors::any::from(70)));
-  CHECK_FALSE(map->insert(key, caors::any::from(700)));
+  auto key = caors::meta::make_any_ref(facade.key_type(), k);
+  REQUIRE(map->insert(key, copy_integer(facade.mapped_type(), 70)));
+  CHECK_FALSE(map->insert(key, copy_integer(facade.mapped_type(), 700)));
   float wrong_key = 8.0F;
-  CHECK_FALSE(map->insert(caors::meta::make_any_ref(wrong_key), caors::any::from(80)));
+  CHECK_FALSE(map->insert(caors::meta::make_any_ref(caors::meta::resolve<float>(caors::meta::default_context()), wrong_key), copy_integer(facade.mapped_type(), 80)));
   CHECK(map->size() == 1);
-  const auto readonly = values.get_ref(caors::meta::make_any_ref(std::as_const(instance)));
+  const auto readonly =
+      values.get_ref(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   CHECK_FALSE(readonly.writable());
   auto read = readonly.capability<cap::associative>();
   REQUIRE(read);
@@ -114,20 +115,20 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
 
   hash_set_holder instance{};
   namespace cap = caors::meta::cap;
-  auto host = values.get_ref(caors::meta::make_any_ref(instance));
+  auto host = values.get_ref(caors::meta::make_any_ref(reflected, instance));
   auto facade = host.get_type().capability<cap::set>();
   REQUIRE(facade);
   CHECK(facade.key_type().name() == "int");
   auto set = facade.bind<cap::access::read_write>(host);
   REQUIRE(set);
   int k = 11;
-  auto key = caors::any_ref::from(k);
+  auto key = caors::meta::make_any_ref(facade.key_type(), k);
   REQUIRE(set->insert(key));
   CHECK_FALSE(set->insert(key));
   float wrong_key = 2.0F;
-  CHECK_FALSE(set->insert(caors::meta::make_any_ref(wrong_key)));
+  CHECK_FALSE(set->insert(caors::meta::make_any_ref(caors::meta::resolve<float>(caors::meta::default_context()), wrong_key)));
   CHECK(set->size() == 1);
-  auto readonly = values.get_ref(caors::meta::make_any_ref(std::as_const(instance)));
+  auto readonly = values.get_ref(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   CHECK_FALSE(readonly.writable());
   REQUIRE(set->as_const().visit([&](caors::any_ref element) {
     REQUIRE(element.try_get<int>());

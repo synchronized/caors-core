@@ -299,23 +299,23 @@ TEST_CASE("meta - property view reads and writes field values", "[meta]") {
 
   read_write_actor instance{1, 25.0F};
 
-  auto id_value = id.try_get<int>(caors::meta::make_any_ref(instance));
+  auto id_value = id.try_get<int>(caors::meta::make_any_ref(reflected, instance));
   REQUIRE(id_value.has_value());
   CHECK(*id_value == 1);
 
-  CHECK(id.try_set<int>(caors::meta::make_any_ref(instance), 42));
+  CHECK(id.try_set<int>(caors::meta::make_any_ref(reflected, instance), 42));
   CHECK(instance.id == 42);
 
-  auto health_value = health.try_get<float>(caors::meta::make_any_ref(instance));
+  auto health_value = health.try_get<float>(caors::meta::make_any_ref(reflected, instance));
   REQUIRE(health_value.has_value());
   CHECK(*health_value == 25.0F);
 
-  CHECK(health.try_set<float>(caors::meta::make_any_ref(instance), 75.0F));
+  CHECK(health.try_set<float>(caors::meta::make_any_ref(reflected, instance), 75.0F));
   CHECK(instance.health == 75.0F);
 
-  CHECK_FALSE(id.try_get<float>(caors::meta::make_any_ref(instance)).has_value());
+  CHECK_FALSE(id.try_get<float>(caors::meta::make_any_ref(reflected, instance)).has_value());
   CHECK_FALSE(id.try_get<int>(caors::meta::any_ref{}).has_value());
-  CHECK_FALSE(id.try_set<float>(caors::meta::make_any_ref(instance), 1.0F));
+  CHECK_FALSE(id.try_set<float>(caors::meta::make_any_ref(reflected, instance), 1.0F));
   CHECK_FALSE(id.try_set<int>(caors::meta::any_ref{}, 1));
 }
 
@@ -380,28 +380,31 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   accessor_property_actor instance{};
 
   CHECK(health.writable());
-  caors::meta::any health_value = health.get_any(caors::meta::make_any_ref(instance));
+  caors::meta::any health_value = health.get_any(caors::meta::make_any_ref(reflected, instance));
   REQUIRE(health_value.try_get<int>() != nullptr);
   CHECK(*health_value.try_get<int>() == 10);
-  CHECK_FALSE(health.get_ref(caors::meta::make_any_ref(instance)));
+  CHECK_FALSE(health.get_ref(caors::meta::make_any_ref(reflected, instance)));
 
-  CHECK(health.try_set_any(caors::meta::make_any_ref(instance), caors::meta::any::from(42)));
+  CHECK(health.try_set_any(caors::meta::make_any_ref(reflected, instance),
+                           caors::meta::any::from(42)));
   CHECK(instance.health == 42);
-  CHECK_FALSE(
-      health.try_set_any(caors::meta::make_any_ref(instance), caors::meta::any::from(3.0F)));
+  CHECK_FALSE(health.try_set_any(caors::meta::make_any_ref(reflected, instance),
+                                 caors::meta::any::from(3.0F)));
 
-  auto object = caors::meta::make_any_ref(instance);
+  auto object = caors::meta::make_any_ref(reflected, instance);
   CHECK(object.get_type().find_property("health").try_set_any(object, caors::any::from(64)));
   CHECK(instance.health == 64);
   CHECK(object.get_type().find_property("health").try_set_any(object, caors::meta::any::from(75)));
   CHECK(instance.health == 75);
 
   CHECK_FALSE(level.writable());
-  const caors::meta::any_ref level_ref = level.get_ref(caors::meta::make_any_ref(instance));
+  const caors::meta::any_ref level_ref =
+      level.get_ref(caors::meta::make_any_ref(reflected, instance));
   REQUIRE(level_ref);
   REQUIRE(level_ref.try_get<int>() != nullptr);
   CHECK(*level_ref.try_get<int>() == 7);
-  CHECK_FALSE(level.try_set_any(caors::meta::make_any_ref(instance), caors::meta::any::from(11)));
+  CHECK_FALSE(level.try_set_any(caors::meta::make_any_ref(reflected, instance),
+                                caors::meta::any::from(11)));
   CHECK_FALSE(object.get_type().find_property("level").try_set_any(object, caors::any::from(11)));
 }
 
@@ -421,15 +424,15 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
 
   property_conversion_actor instance{};
   caors::meta::any text = caors::meta::any::from(caors::core::string{"42"});
-  CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(instance), text));
+  CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(reflected, instance), text));
   CHECK(instance.value == 0);
 
   caors::meta::property_write_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
-  CHECK(value.try_set_any(caors::meta::make_any_ref(instance), text, options));
+  CHECK(value.try_set_any(caors::meta::make_any_ref(reflected, instance), text, options));
   CHECK(instance.value == 42);
 
-  auto object = caors::meta::make_any_ref(instance);
+  auto object = caors::meta::make_any_ref(reflected, instance);
   CHECK(object.get_type().find_property("enabled").try_set_any(
       object, caors::meta::any::from(caors::base::string_name{"true"}), options));
   CHECK(instance.enabled);
@@ -455,11 +458,13 @@ TEST_CASE("meta - property value write keeps accessor write access explicit", "[
 
   failing_setter_property_actor instance{};
   CHECK(value.writable());
-  CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(instance), caors::meta::any::from(9)));
+  CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), instance),
+                                caors::meta::any::from(9)));
   CHECK(instance.value == 3);
 
   const failing_setter_property_actor& readonly = instance;
-  const auto readonly_ref = value.get_ref(caors::meta::make_any_ref(readonly));
+  const auto readonly_ref =
+      value.get_ref(caors::meta::make_any_ref(value.get_owner_type(), readonly));
   CHECK_FALSE(readonly_ref.writable());
   CHECK_FALSE(value.try_set_any(caors::meta::any_ref::from(readonly), caors::meta::any::from(9)));
   CHECK(instance.value == 3);
@@ -486,7 +491,7 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   const caors::meta::type reflected =
       require_reflected("caors.test.meta.property_conversion_extended_actor");
   property_conversion_extended_actor instance{};
-  const auto object = caors::meta::make_any_ref(instance);
+  const auto object = caors::meta::make_any_ref(reflected, instance);
 
   caors::meta::property_write_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
@@ -558,10 +563,10 @@ TEST_CASE("meta - property view rejects writes to readonly fields", "[meta]") {
   readonly_actor instance{};
   CHECK_FALSE(id.writable());
 
-  auto id_value = id.try_get<int>(caors::meta::make_any_ref(instance));
+  auto id_value = id.try_get<int>(caors::meta::make_any_ref(id.get_owner_type(), instance));
   REQUIRE(id_value.has_value());
   CHECK(*id_value == 7);
-  CHECK_FALSE(id.try_set<int>(caors::meta::make_any_ref(instance), 8));
+  CHECK_FALSE(id.try_set<int>(caors::meta::make_any_ref(id.get_owner_type(), instance), 8));
 }
 
 // 原测试文件：meta_property_type_view_stores_and_finds_fields_test.cpp

@@ -39,6 +39,37 @@ template <> struct type_identity<tests::meta_context::context_identity_type> {
 
 using namespace caors::tests::meta_context;
 
+TEST_CASE("冻结代按身份查询和枚举只返回本代登记的类型", "[meta]") {
+  namespace meta = caors::meta;
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<context_identity_type>(context_identity_guid).commit());
+  REQUIRE_FALSE(builder.type<context_local_type>(caors::guid::nil()).commit());
+  auto generation = builder.build();
+  REQUIRE(generation);
+  const auto target = generation->resolve<context_identity_type>();
+  REQUIRE(target.registered());
+  CHECK(generation->resolve(target.id()).same_context_type(target));
+  CHECK(generation->resolve(context_identity_guid).same_context_type(target));
+  CHECK(generation->resolve(target.name()).same_context_type(target));
+  CHECK(generation->resolve(target.name().view()).same_context_type(target));
+  CHECK_FALSE(generation->resolve("caors.test.meta.context.unknown"));
+  CHECK_FALSE(caors::string_name::find("caors.test.meta.context.unknown"));
+  CHECK_FALSE(generation->resolve(caors::guid::nil()));
+  CHECK_FALSE(generation->resolve(caors::runtime_type_of<int>()));
+  CHECK(generation->owns(generation->resolve<int>()));
+  CHECK_FALSE(generation->owns(meta::resolve<int>()));
+  const auto all = generation->types();
+  REQUIRE(all.size() == 2);
+  CHECK(all[0].id() != all[1].id());
+  for (const auto& t : all) {
+    CHECK(generation->owns(t));
+    CHECK((t.id() == target.id() || t.id() == caors::runtime_type_of<context_local_type>()));
+  }
+  const meta::registry_ref empty;
+  CHECK(empty.types().empty());
+  CHECK_FALSE(empty.resolve(target.id()));
+}
+
 TEST_CASE("meta context - local registry isolates registered type data", "[meta]") {
   caors::meta::registry registry;
   caors::meta::context ctx{registry};

@@ -13,8 +13,8 @@ namespace caors::benchmarks {
 
 void benchmark_method_calls(std::size_t iterations) {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
-  const auto instance = caors::meta::make_any_ref(actor);
   const caors::meta::type type = caors::meta::find<benchmark_actor>();
+  const auto instance = caors::meta::make_any_ref(type, actor);
   const caors::meta::method sum_method = type.find_method("sum").single();
   const caors::meta::method assign_method = type.find_method("assign").single();
   const caors::meta::method_set select_methods = type.find_method("select");

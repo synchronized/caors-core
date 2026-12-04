@@ -91,11 +91,11 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
 
   custom_sequence_holder instance{};
   auto sequence =
-      values.get_ref(caors::meta::make_any_ref(instance))
+      values.get_ref(caors::meta::make_any_ref(reflected, instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
-  CHECK(sequence.insert(sequence.size(), caors::any::from(21)));
-  CHECK(sequence.insert(sequence.size(), caors::any::from(34)));
+  CHECK(sequence.insert(sequence.size(), copy_integer(values.get_element_type(), 21)));
+  CHECK(sequence.insert(sequence.size(), copy_integer(values.get_element_type(), 34)));
 
   CHECK(sequence.size() == 2);
 
@@ -160,7 +160,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   instance.values.push_back(5);
 
   auto sequence =
-      values.get_ref(caors::meta::make_any_ref(instance))
+      values.get_ref(caors::meta::make_any_ref(reflected, instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
@@ -174,7 +174,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   std::advance(iterator, 1);
   CHECK(*iterator == 8);
 
-  CHECK(sequence.insert(sequence.size(), caors::any::from(13)));
+  CHECK(sequence.insert(sequence.size(), copy_integer(values.get_element_type(), 13)));
   CHECK(instance.values.back() == 13);
 }
 
@@ -206,7 +206,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   instance.values.push_back(5);
 
   auto sequence =
-      values.get_ref(caors::meta::make_any_ref(instance))
+      values.get_ref(caors::meta::make_any_ref(reflected, instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   CHECK(sequence.valid());
@@ -229,7 +229,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
 
   const vector_holder& readonly_instance = instance;
   auto readonly_sequence =
-      values.get_ref(caors::meta::make_any_ref(std::as_const(readonly_instance)))
+      values.get_ref(caors::meta::make_any_ref(reflected, std::as_const(readonly_instance)))
           .capability<caors::meta::cap::sequence>()
           .value();
   CHECK(readonly_sequence.valid());
@@ -248,11 +248,11 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   CHECK(second.try_set<int>(8));
   CHECK(instance.values[1] == 8);
 
-  CHECK(sequence.insert(sequence.size(), caors::any::from(13)));
+  CHECK(sequence.insert(sequence.size(), copy_integer(values.get_element_type(), 13)));
   REQUIRE(instance.values.size() == 3);
   CHECK(instance.values[2] == 13);
 
-  CHECK(sequence.insert(sequence.size(), caors::any::from(0)));
+  CHECK(sequence.insert(sequence.size(), copy_integer(values.get_element_type(), 0)));
   REQUIRE(instance.values.size() == 4);
   CHECK(instance.values[3] == 0);
 
@@ -284,7 +284,7 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
 
   array_holder instance{{1, 2, 3}};
   auto sequence =
-      values.get_ref(caors::meta::make_any_ref(instance))
+      values.get_ref(caors::meta::make_any_ref(reflected, instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
@@ -298,7 +298,7 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
   CHECK(instance.values[1] == 8);
 
   CHECK_FALSE(sequence.erase(2));
-  CHECK_FALSE(sequence.insert(sequence.size(), caors::any::from(13)));
+  CHECK_FALSE(sequence.insert(sequence.size(), copy_integer(values.get_element_type(), 13)));
 }
 
 // 原测试文件：meta_sequence_std_span_view_is_borrowed_sequence_test.cpp
@@ -325,7 +325,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   std::array<int, 3> storage{1, 2, 3};
   span_holder instance{std::span<int>{storage}};
   auto sequence =
-      values.get_ref(caors::meta::make_any_ref(instance))
+      values.get_ref(caors::meta::make_any_ref(reflected, instance))
           .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
           .value();
   REQUIRE(sequence.valid());
@@ -339,7 +339,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   CHECK(storage[1] == 8);
 
   CHECK_FALSE(sequence.erase(2));
-  CHECK_FALSE(sequence.insert(sequence.size(), caors::any::from(13)));
+  CHECK_FALSE(sequence.insert(sequence.size(), copy_integer(values.get_element_type(), 13)));
 }
 
 TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][capability]") {

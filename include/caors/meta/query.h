@@ -17,9 +17,7 @@ namespace caors::meta {
 /**
  * @brief 解析 C++ 类型视图；类型不要求已经显式注册。
  *
- * `resolve<T>()` 优先返回已注册 `meta::type`；类型尚未注册时退回未注册 C++ 类型视图。
- * 需要强制判断是否存在稳定名称、GUID、父类型、metadata 或动态 capability 时，应使用 `find<T>()`
- * 查询已注册类型。
+ * 在给定上下文中优先返回注册记录，未登记时返回属于该上下文的原生类型视图。
  */
 template <typename T> [[nodiscard]] type resolve(context& ctx) {
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
@@ -27,8 +25,10 @@ template <typename T> [[nodiscard]] type resolve(context& ctx) {
                                 detail::static_type_record_ptr_of<value_type>());
 }
 
-/** @brief 使用默认上下文解析 C++ 类型视图。 */
-template <typename T> [[nodiscard]] type resolve() { return resolve<T>(default_context()); }
+/** @brief 获取无注册代的原生类型视图，只提供原生描述和固有能力。 */
+template <typename T> [[nodiscard]] type resolve() {
+  return detail::resolve_record_type<T>(nullptr);
+}
 
 /** @brief 按 C++ 类型查找已注册基础类型；类型未显式注册时返回空视图。 */
 template <typename T> [[nodiscard]] type find(context& ctx) {

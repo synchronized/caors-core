@@ -248,7 +248,7 @@ TEST_CASE("描述数据由注册表持有并按类型查询", "[meta]") {
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::resolve<runtime_capability_type>();
+  const caors::meta::type type = caors::meta::find<runtime_capability_type>();
   const runtime_capability* found = type.metadata().find<runtime_capability>();
   REQUIRE(found != nullptr);
   capability.value = 0;
@@ -262,7 +262,7 @@ TEST_CASE("枚举以完整绑定登记显式协议", "[meta]") {
               .capability<creator_capability>({capability})
               .commit()
               .succeeded());
-  CHECK(caors::meta::resolve<runtime_capability_enum>().capability<creator_capability>().value() ==
+  CHECK(caors::meta::find<runtime_capability_enum>().capability<creator_capability>().value() ==
         31);
 }
 
@@ -279,13 +279,13 @@ TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", 
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::resolve<owned_matrix>();
+  const caors::meta::type type = caors::meta::find<owned_matrix>();
   local_capability = {};
   auto capability = type.capability<matrix_capability>();
   REQUIRE(capability);
 
   owned_matrix matrix{};
-  auto matrix_ref = caors::meta::any_ref::from(matrix);
+  auto matrix_ref = caors::meta::any_ref::from(type, &matrix);
   auto view = capability.bind<cap::access::read_write>(matrix_ref);
   REQUIRE(view);
   view->set(1, 0, 17);
@@ -296,8 +296,8 @@ TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", 
   auto readonly = matrix_ref.as_const().capability<matrix_capability>();
   REQUIRE(readonly);
   CHECK(readonly->get(1, 0) == 17);
-  CHECK_FALSE(
-      capability.bind<cap::access::read_write>(caors::meta::any_ref::from(std::as_const(matrix))));
+  CHECK_FALSE(capability.bind<cap::access::read_write>(
+      caors::meta::any_ref::from(type, &std::as_const(matrix))));
 
   int wrong_value = 0;
   CHECK_FALSE(capability.bind(caors::meta::any_ref::from(wrong_value)));
@@ -311,7 +311,7 @@ TEST_CASE("纯类型级创建器协议通过 facade 调用", "[meta]") {
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::resolve<creator_capability_type>();
+  const caors::meta::type type = caors::meta::find<creator_capability_type>();
   const auto capability = type.capability<creator_capability>();
 
   REQUIRE(capability);
@@ -334,7 +334,7 @@ TEST_CASE("meta - type capability combines ops and dynamic data", "[meta]") {
           .commit()
           .succeeded());
 
-  const caors::meta::type type = caors::meta::resolve<configured_matrix>();
+  const caors::meta::type type = caors::meta::find<configured_matrix>();
   settings.bias = 0;
   const auto view = type.capability<configured_matrix_capability>();
   REQUIRE(view);
@@ -351,7 +351,7 @@ TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::resolve<builder_proxy_matrix>();
+  const caors::meta::type type = caors::meta::find<builder_proxy_matrix>();
   builder_proxy_matrix matrix{};
   using C = builder_matrix_capability;
   namespace cap = caors::meta::cap;
@@ -359,7 +359,7 @@ TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]
   REQUIRE(facade);
   CHECK(facade.create().values[0] == 5);
   CHECK(facade.make().values[1] == 9);
-  const auto host = caors::meta::any_ref::from(matrix);
+  const auto host = caors::meta::any_ref::from(type, &matrix);
   auto reader = host.capability<C>();
   REQUIRE(reader);
   reader->set(1, 1, 12);

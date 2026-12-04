@@ -231,9 +231,9 @@ options.allow_default_arguments = true;
 options.allow_named_arguments = true;
 options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
-auto result = caors::meta::find<actor>()
-                  .find_method("add")
-                  .invoke(caors::meta::make_any_ref(instance), args, options);
+auto reflected = caors::meta::find<actor>();
+auto result = reflected.find_method("add")
+                  .invoke(caors::meta::make_any_ref(reflected, instance), args, options);
 ```
 
 自定义包装类型可以特化 `meta::cap::wrapper_traits<T>`，声明内部类型和可空性。[自定义包装类型示例](traits.md#wrapper_traitst)
@@ -416,7 +416,7 @@ struct variant_traits<my_variant<Ts...>> {
 
 ```cpp
 auto id = reflected.find_property("id");
-auto host = caors::meta::make_any_ref(instance);
+auto host = caors::meta::make_any_ref(reflected, instance);
 caors::meta::property_write_options options{};
 options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 id.try_set_any(host, caors::any::from(caors::string{"42"}), options);
@@ -429,7 +429,7 @@ id.try_set_any(host, caors::any::from(caors::string{"42"}), options);
 也可以通过 `get_any()` 获取精确 C++ 运行期值拷贝：
 
 ```cpp
-caors::any value = id.get_any(caors::meta::make_any_ref(instance));
+caors::any value = id.get_any(caors::meta::make_any_ref(reflected, instance));
 
 if (const int* current = value.try_get<int>()) {
   // 使用 current 读取属性值。
@@ -443,14 +443,14 @@ value.try_set(7);
 
 ```cpp
 int source = 42;
-id.try_set_any(caors::meta::make_any_ref(instance), caors::any::from(source));
+id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::any::from(source));
 ```
 
 如果只需要访问属性本体，或者属性不可拷贝，可以使用 `get_ref()` 获取运行期引用。传入
 `const void*` 时返回只读引用，传入 `void*` 时返回可写引用：
 
 ```cpp
-caors::any_ref ref = id.get_ref(caors::meta::make_any_ref(instance));
+caors::any_ref ref = id.get_ref(caors::meta::make_any_ref(reflected, instance));
 
 if (int* current = ref.try_get_mutable<int>()) {
   *current = 7;
@@ -515,12 +515,12 @@ auto reflected = caors::meta::find("game.actor");
 auto field = reflected.find_property("health");
 
 actor instance{};
-field.try_set<float>(caors::meta::make_any_ref(instance), 75.0F);
+field.try_set<float>(caors::meta::make_any_ref(reflected, instance), 75.0F);
 
 auto damage = reflected.find_method("damage");
 int amount = 10;
 std::array<caors::meta::argument, 1> args{caors::meta::arg(amount)};
-damage.invoke(caors::meta::make_any_ref(instance), args);
+damage.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
 
 需要调用 `T&&` 参数时，借用仍然存活的可移动对象：
@@ -531,7 +531,7 @@ auto take = reflected.find_method("take").single();
 std::array<caors::meta::argument, 1> args{
     caors::meta::move_arg(input),
 };
-take.invoke(caors::meta::make_any_ref(instance), args);
+take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
 
 `meta::type`、`meta::property`、`meta::method_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及编译后的 accessor 的使用期。切换注册代后，已有视图继续读取原来的记录。

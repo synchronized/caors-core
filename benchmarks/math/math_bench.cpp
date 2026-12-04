@@ -289,9 +289,9 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_vec3_typed");
     math_benchmark_actor actor{};
-    const auto instance = caors::meta::make_any_ref(actor);
-    const caors::meta::property position =
-        caors::meta::find<math_benchmark_actor>().find_property("position");
+    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto instance = caors::meta::make_any_ref(type, actor);
+    const caors::meta::property position = type.find_property("position");
     if (!position) {
       std::cerr << "math benchmark position 属性未注册\n";
       std::exit(EXIT_FAILURE);
@@ -312,9 +312,9 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_vec3_any");
     math_benchmark_actor actor{};
-    const auto instance = caors::meta::make_any_ref(actor);
-    const caors::meta::property position =
-        caors::meta::find<math_benchmark_actor>().find_property("position");
+    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto instance = caors::meta::make_any_ref(type, actor);
+    const caors::meta::property position = type.find_property("position");
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
       const caors::any source = caors::any::from(caors::math::vec3{step, step * 2.0F, step * 3.0F});
@@ -330,9 +330,9 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.property_mat4_typed");
     math_benchmark_actor actor{};
-    const auto instance = caors::meta::make_any_ref(actor);
-    const caors::meta::property transform =
-        caors::meta::find<math_benchmark_actor>().find_property("transform");
+    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto instance = caors::meta::make_any_ref(type, actor);
+    const caors::meta::property transform = type.find_property("transform");
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 17U) * 0.01F;
       const caors::math::mat4 source =
@@ -359,9 +359,9 @@ void benchmark_math(std::size_t iterations) {
   {
     CTRACK_NAME("math.meta.method_vec3_any");
     math_benchmark_actor actor{};
-    const auto instance = caors::meta::make_any_ref(actor);
-    const caors::meta::method offset =
-        caors::meta::find<math_benchmark_actor>().find_method("offset").single();
+    const auto type = caors::meta::find<math_benchmark_actor>();
+    const auto instance = caors::meta::make_any_ref(type, actor);
+    const caors::meta::method offset = type.find_method("offset").single();
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
       caors::math::vec3 delta{step, step, step};

@@ -4,6 +4,7 @@
 #ifndef CAORS_META_REGISTRY_REF_H_
 #define CAORS_META_REGISTRY_REF_H_
 
+#include "caors/base/containers.h"
 #include "caors/meta/query.h"
 
 namespace caors::meta {
@@ -15,11 +16,18 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return static_cast<bool>(registry_); }
   /** @brief 按原生类型取得本代视图，未注册类型保留其固有描述。 */
   template <typename T> [[nodiscard]] meta::type resolve() const {
-    using U = std::remove_cvref_t<T>;
-    return registry_ ? detail::make_type_view(*registry_, runtime_type_of<U>(),
-                                              detail::static_type_record_ptr_of<U>())
-                     : meta::type{};
+    return registry_ ? detail::resolve_record_type<T>(registry_.get()) : meta::type{};
   }
+  /** @brief 按运行期 ID 查询本代已登记类型，未命中返回空视图。 */
+  [[nodiscard]] CAORS_API meta::type resolve(type_id id) const;
+  /** @brief 按稳定 GUID 查询本代已登记类型，未命中返回空视图。 */
+  [[nodiscard]] CAORS_API meta::type resolve(caors::guid id) const;
+  /** @brief 按名称查询本代已登记类型，未命中的名称不会被驻留。 */
+  [[nodiscard]] CAORS_API meta::type resolve(std::string_view name) const;
+  /** @brief 按已驻留名称查询本代已登记类型。 */
+  [[nodiscard]] CAORS_API meta::type resolve(string_name name) const;
+  /** @brief 枚举本代已登记类型，顺序未指定。返回的视图借用本代。 */
+  [[nodiscard]] CAORS_API base::vector<meta::type> types() const;
   /** @brief 判断视图是否属于本代。 */
   [[nodiscard]] CAORS_API bool owns(const meta::type& type) const noexcept;
 

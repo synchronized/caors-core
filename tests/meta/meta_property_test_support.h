@@ -379,6 +379,10 @@ template <typename T> void register_common_type(std::string_view name) {
   return true;
 }();
 
+inline caors::any copy_integer(caors::meta::type type, int value) {
+  return caors::meta::make_any_ref(type, value).to_any();
+}
+
 } // namespace test_meta
 
 #endif

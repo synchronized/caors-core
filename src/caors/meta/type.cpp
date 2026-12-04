@@ -99,16 +99,8 @@ namespace {
 
 [[nodiscard]] type type_relation_view(const registry* source_registry,
                                       const detail::type_relation& relation) noexcept {
-  if (source_registry == nullptr || !relation.valid()) {
-    return {};
-  }
-
-  meta::type registered = source_registry->find_type(relation.id);
-  if (registered) {
-    return registered;
-  }
-
-  return detail::type_access::make(source_registry, relation.fallback);
+  return relation.valid() ? detail::make_type_view(source_registry, relation.id, relation.fallback)
+                          : type{};
 }
 
 } // namespace

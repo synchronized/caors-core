@@ -65,8 +65,7 @@ public:
     const auto declared = this->binding_->data.base_type(owner);
     if (declared.id() == id)
       return declared;
-    return meta::detail::make_type_view(*meta::detail::type_access::registry_of(owner), id,
-                                        nullptr);
+    return meta::detail::make_type_view(meta::detail::type_access::registry_of(owner), id, nullptr);
   }
   [[nodiscard]] any_ref object() const noexcept {
     auto type = dynamic_type();
