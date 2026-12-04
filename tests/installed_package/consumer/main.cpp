@@ -5,11 +5,11 @@
 #include "caors/core/type_name.h"
 #include "caors/base/assert.h"
 #include "caors/base/clock.h"
+#include "caors/base/compiler_type_name.h"
 #include "caors/base/containers.h"
 #include "caors/base/guid.h"
 #include "caors/base/heap.h"
 #include "caors/base/type_id.h"
-#include "caors/base/type_id_debug.h"
 #include "caors/base/sha256.h"
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
@@ -46,6 +46,11 @@
 
 #if __has_include(<caors/meta/identity_id.h>) || __has_include(<caors/meta/detail/canonical_type_name.h>)
 #error "安装包仍包含迁移到 Base 的类型身份头"
+#endif
+
+#if __has_include(<caors/base/type_id_debug.h>) || \
+    __has_include(<caors/base/detail/compiler_type_name.hpp>)
+#error "安装包仍包含已退役的类型编号诊断头或旧类型名称头"
 #endif
 
 #if __has_include(<caors/core/containers.h>)
@@ -271,9 +276,9 @@ int main() {
     return 1;
   }
   const auto native = caors::type_id_of<const int&>();
-  const auto native_name = caors::base::find_identity_debug_name(native);
-  if (!native || native != caors::meta::resolve<int>().id() ||
-      caors::base::find_identity_debug_id(native_name) != native) {
+  static_assert(caors::base::compiler_type_name<int>() !=
+                caors::base::compiler_type_name<const int&>());
+  if (!native || native != caors::meta::resolve<int>().id()) {
     return 1;
   }
   const auto tag = caors::base::register_memory_tag("caors.test.installed.pmr");

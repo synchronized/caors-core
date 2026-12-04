@@ -5,9 +5,9 @@
 
 #include <string_view>
 
-namespace caors::base::detail {
+namespace caors::base {
 
-namespace compiler_type_name_detail {
+namespace detail {
 
 [[nodiscard]] constexpr std::string_view
 extract_msvc_type_name(std::string_view signature) noexcept {
@@ -47,23 +47,22 @@ extract_pretty_function_type_name(std::string_view signature) noexcept {
   return signature.substr(begin, end - begin);
 }
 
-} // namespace compiler_type_name_detail
+} // namespace detail
 
-/** 返回编译器生成的类型名称；调用方负责顶层 cv/ref 归一化。
- * 返回值引用静态函数签名文本，仅用于相同工具链和 ABI 下的运行类型身份合并，
- * 不是显示名称或持久化名称。 */
+/** @brief 返回编译器对 T 的拼写，保留 cv/ref 和数组维度。
+ * 返回视图借用静态函数签名文本。拼写取决于工具链及 ABI，持久化身份使用 GUID。 */
 template <typename T> [[nodiscard]] constexpr std::string_view compiler_type_name() noexcept {
 #if defined(__clang__)
   constexpr std::string_view signature = __PRETTY_FUNCTION__;
   constexpr std::string_view name =
-      compiler_type_name_detail::extract_pretty_function_type_name(signature);
+      detail::extract_pretty_function_type_name(signature);
 #elif defined(_MSC_VER)
   constexpr std::string_view signature = __FUNCSIG__;
-  constexpr std::string_view name = compiler_type_name_detail::extract_msvc_type_name(signature);
+  constexpr std::string_view name = detail::extract_msvc_type_name(signature);
 #elif defined(__GNUC__)
   constexpr std::string_view signature = __PRETTY_FUNCTION__;
   constexpr std::string_view name =
-      compiler_type_name_detail::extract_pretty_function_type_name(signature);
+      detail::extract_pretty_function_type_name(signature);
 #else
 #error "当前编译器尚未实现 C++ 类型名提取"
 #endif
@@ -72,4 +71,4 @@ template <typename T> [[nodiscard]] constexpr std::string_view compiler_type_nam
   return name;
 }
 
-} // namespace caors::base::detail
+} // namespace caors::base

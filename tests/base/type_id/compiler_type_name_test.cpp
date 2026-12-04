@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/detail/compiler_type_name.hpp"
+#include "caors/base/compiler_type_name.h"
 #include "caors/base/type_id.h"
 
 #include <catch2/catch_all.hpp>
@@ -16,9 +16,12 @@ struct canonical_test_type {};
 using function_type = int(double, const char*);
 using member_pointer_type = int canonical_test_type::*;
 
-using caors::base::detail::compiler_type_name;
+using caors::base::compiler_type_name;
 
 static_assert(!compiler_type_name<int>().empty());
+static_assert(compiler_type_name<int>() != compiler_type_name<const int>());
+static_assert(compiler_type_name<int>() != compiler_type_name<int&>());
+static_assert(compiler_type_name<const int&>() != compiler_type_name<const int&&>());
 static_assert(compiler_type_name<int>() != compiler_type_name<canonical_test_type>());
 
 } // namespace

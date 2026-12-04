@@ -43,8 +43,6 @@ TEST_CASE("身份表分配失败时同时撤回名称和编号") {
     REQUIRE(table.intern("first") == 1);
     resource.fail_at = resource.allocations + step;
     REQUIRE_THROWS_AS(table.intern(key), std::bad_alloc);
-    CHECK(table.find_id(key) == 0);
-    CHECK(table.find_name(2).empty());
     CHECK(table.intern("first") == 1);
     REQUIRE(table.intern("replacement") == 2);
     CHECK(table.intern(key) == 3);

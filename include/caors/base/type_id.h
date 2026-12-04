@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/detail/compiler_type_name.hpp"
+#include "caors/base/compiler_type_name.h"
 #include "caors/base/export.h"
 
 #include <cstddef>
@@ -46,7 +46,7 @@ template <class T> [[nodiscard]] type_id type_id_of() noexcept {
   if constexpr (std::is_void_v<type>)
     return {};
   else {
-    constexpr auto name = detail::compiler_type_name<type>();
+    constexpr auto name = compiler_type_name<type>();
     static const auto id = detail::intern_runtime_type(name.data(), name.size());
     return id;
   }
