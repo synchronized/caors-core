@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_NATIVE_TYPE_NAME_H_
-#define CAORS_META_DETAIL_NATIVE_TYPE_NAME_H_
+#pragma once
 
 #include "caors/base/string_name.h"
 #include "caors/core/type_name.h"
@@ -101,5 +100,3 @@ template <typename T> [[nodiscard]] string_name native_type_name() {
 }
 
 } // namespace caors::meta::detail
-
-#endif

@@ -38,6 +38,7 @@
 ## 代码规范
 
 - 使用 C++20，不引入低于项目标准的兼容写法。
+- 自有普通头文件使用 `#pragma once`，放在文件顶部的版权声明之后。新建头文件时直接采用，修改已有头文件时一并替换其外层包含保护宏。
 - 采用偏 STL / RTTR 的库风格：公共 API 使用小写下划线命名，例如 `get_version()`。
 - 仅在单个 `.cpp` 文件内部使用的自由函数、变量和辅助类型应放入匿名 namespace，避免暴露翻译单元外符号。
 - CMake 使用 target-based 写法，优先使用 `target_sources`、`target_include_directories`、`target_link_libraries` 和 `target_compile_features`。
