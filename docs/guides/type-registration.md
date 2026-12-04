@@ -119,11 +119,11 @@ if (status) {
 `registration batch failed at item 1: enum game.actor_state duplicate name` 的可读文本。
 需要结构化处理时优先读取 `diagnostic()`；只需要日志时使用 `diagnostic_message()`。
 
-## Registry 策略方向
+## 构建和移交注册代
 
-当前默认策略是 `locked_append_only`：启动期或模块加载期集中注册，发布后只读查询，view 可以保持
-稳定指向已发布数据。这是普通游戏运行期、工具启动和测试环境的推荐模型。`frozen_read_optimized`
-适合初始化结束后显式冻结 Registry；`manual_synchronization` 预留给调用方自行管理同步的高级场景。
+用 `registry_builder::type<T>()` 创建候选并显式 `commit()`。主构建器可以移动，未提交候选仍指向同一代。成员注解代理借用具体候选，在候选移动或销毁前使用。
+
+`build()` 成功时交出 `registry_ref` 并结束本次构建。重复发布、在已结束的构建器上提交，以及主构建器销毁后通过旧候选提交，都返回 `registration_errc::invalid_argument`。冻结失败时构建器继续持有该代，修复原因后可重试。通过 `registry_options::internal_resource` 指定的资源须覆盖候选及已发布注册代的寿命。
 
 宿主需要更换注册结果时，独立构建下一代，并在同步点切换。模块的注册和关闭顺序见[动态模块接入](plugin-integration.md)。
 

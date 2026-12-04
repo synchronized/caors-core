@@ -59,33 +59,22 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("候选索引分配失败后可重试冻结，已冻结的旧代保持独立", "[meta][registry]") {
   tests::failing_resource resource;
-  meta::registry registry;
-  REQUIRE_FALSE(registry.freeze());
-  meta::registry next{meta::registry_options{.internal_resource = &resource}};
-  meta::context draft{next};
-  meta::cap::detail::owned_candidate_declarations declarations{&resource};
-  declarations.entries.push_back(
-      {meta::capability_key_of<meta::cap::detail::owned_candidate_key<left_owner>>(),
-       [](void* target) {
-         *static_cast<left_owner*>(target) = core::make_owned_as<left, both>();
-       }});
-  REQUIRE_FALSE(registration::type_<both>(draft, "test.index.both")
-                    .capability(std::move(declarations))
-                    .commit());
-  meta::context context{registry};
-  auto facade = meta::resolve<left_owner>(context).capability<contract>();
-  REQUIRE(facade);
-  CHECK(facade.candidates().empty());
-  auto draft_facade = meta::resolve<left_owner>(draft).capability<contract>();
-  REQUIRE(draft_facade.candidates().size() == 1);
+  auto original = meta::registry_builder{}.build().value();
+  auto old_facade = original.resolve<left_owner>().capability<contract>();
+  meta::registry_builder next{meta::registry_options{.internal_resource = &resource}};
+  REQUIRE_FALSE(next.type<both>(both_id).polymorphic_as<left>().commit());
+  auto pending = next.type<left_only>(left_id);
   resource.fail_at = resource.allocations + 1;
-  REQUIRE_THROWS_AS(next.freeze(), std::bad_alloc);
-  CHECK_FALSE(next.frozen());
-  CHECK(facade.candidates().empty());
-  REQUIRE_FALSE(next.freeze());
-  auto visible = draft_facade.candidates();
+  REQUIRE_THROWS_AS(next.build(), std::bad_alloc);
+  CHECK(old_facade.candidates().empty());
+  REQUIRE_FALSE(pending.commit());
+  auto result = next.build();
+  REQUIRE(result);
+  auto visible = result->resolve<left_owner>().capability<contract>().candidates();
   REQUIRE(visible.size() == 1);
-  CHECK(visible.front().same_context_type(next.find_type(runtime_type_of<both>())));
-  CHECK(facade.candidates().empty());
+  CHECK(visible.front().same_context_type(result->resolve<both>()));
+  CHECK(result->resolve<left_only>().registered());
+  CHECK(old_facade.candidates().empty());
+  CHECK_FALSE(next.build());
 }
 #endif

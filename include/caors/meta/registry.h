@@ -49,19 +49,8 @@ template <typename T> class type_builder;
 
 namespace caors::meta {
 
-/** @brief registry 注册和查询同步策略。 */
-enum class registry_management_policy {
-  /** @brief 默认策略：注册和查询都由 registry 内部同步，类型提交后不隐式替换。 */
-  locked_append_only,
-  /** @brief 初始化期可写，冻结后查询走只读优化路径。 */
-  frozen_read_optimized,
-  /** @brief 调用方自行保证注册与查询之间没有数据竞争。 */
-  manual_synchronization,
-};
-
 /** @brief registry 创建选项。 */
 struct registry_options {
-  registry_management_policy management = registry_management_policy::locked_append_only;
   /** @brief registry 内部状态使用的资源；为空时使用 CAORS process/library 资源。 */
   memory::memory_resource* internal_resource = nullptr;
 };
@@ -106,8 +95,6 @@ public:
   [[nodiscard]] const void* upcast(type_id id, type_id base_id, const void* value) const;
   [[nodiscard]] void* upcast(type_id id, type_id base_id, void* value) const;
   [[nodiscard]] std::size_t size() const noexcept;
-  /** @brief 返回 registry 的管理策略。 */
-  [[nodiscard]] registry_management_policy management_policy() const noexcept;
   /** @brief 返回 registry 内部长期数据使用的资源。 */
   [[nodiscard]] memory::memory_resource* internal_resource() const noexcept;
 
@@ -135,7 +122,6 @@ private:
   [[nodiscard]] error register_cpp_type_info(const std::type_info& info, type_id id);
 
   memory::memory_resource* state_resource_ = nullptr;
-  registry_options options_{};
   detail::registry_state* state_ = nullptr;
 };
 

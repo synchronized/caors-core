@@ -13,16 +13,11 @@ registry::registry() : registry(registry_options{}) {}
 registry::registry(registry_options options)
     : state_resource_(options.internal_resource != nullptr ? options.internal_resource
                                                            : &memory::process_resource()),
-      options_(options),
       state_(memory::make<detail::registry_state>(state_resource_, state_resource_)) {}
 
 registry::~registry() { memory::destroy(state_, state_resource_); }
 
 registry& registry::instance() noexcept { return runtime::instance().get_meta_registry(); }
-
-registry_management_policy registry::management_policy() const noexcept {
-  return options_.management;
-}
 
 memory::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
 
@@ -87,16 +82,7 @@ error registry::init() {
     return registration_status;
   }
 
-  const error validation_status = validate();
-  if (validation_status) {
-    return validation_status;
-  }
-
-  if (options_.management == registry_management_policy::frozen_read_optimized) {
-    return freeze();
-  }
-
-  return {};
+  return validate();
 }
 
 error registry::freeze() {

@@ -1031,10 +1031,7 @@ caors::registration::type_<actor>("game.actor")
 
 ## 线程安全边界
 
-`meta::registry` 支持三种管理策略：默认 `locked_append_only`、显式冻结后的
-`frozen_read_optimized` 和预留的 `manual_synchronization`。推荐在启动期或模块加载期单线程通过
-registration builder 完成注册，并调用 `meta::init_registry()` 做延迟注册和一致性校验。进入运行期后，
-业务主循环和工作线程应只做只读查询。
+宿主在启动期集中注册。`registry::init()` 执行延迟注册并校验，`registry::freeze()` 显式结束写入。使用 `registry_builder` 时，`build()` 完成冻结并将注册代所有权移交给返回的 `registry_ref`。
 
 冻结前查询与写入通过 Registry 互斥锁同步。冻结时先校验并完成索引，再发布只读状态。冻结后的查询直接读取本代索引。宿主负责独立构建并切换新一代，保留旧视图所借用的注册代。
 

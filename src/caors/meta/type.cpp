@@ -307,10 +307,6 @@ type type::find_nested(std::string_view nested_name) const {
 
 namespace detail {
 
-type make_type_view(type_id id, const type_record* fallback) noexcept {
-  return make_type_view(get_registry(), id, fallback);
-}
-
 type make_type_view(registry& registry, type_id id, const type_record* fallback) noexcept {
   return make_type_view(std::as_const(registry), id, fallback);
 }

@@ -56,8 +56,7 @@ void benchmark_meta_lookup(std::size_t iterations) {
       caors::meta::find<registry_lookup_primary_type>(primary_context);
   const caors::type_id primary_id = primary_type.id();
 
-  caors::meta::registry frozen_registry{caors::meta::registry_options{
-      caors::meta::registry_management_policy::frozen_read_optimized}};
+  caors::meta::registry frozen_registry;
   caors::meta::context frozen_context{frozen_registry};
   if (caors::registration::type_<registry_lookup_frozen_type>(frozen_context,
                                                               "caors.benchmark.registry.frozen")

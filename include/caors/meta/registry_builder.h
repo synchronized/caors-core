@@ -23,12 +23,19 @@ namespace caors::meta {
 class registry_builder final {
 public:
   registry_builder() = default;
+  /** @brief 自定义资源须覆盖本代注册表和所有待提交候选的寿命。 */
+  explicit registry_builder(registry_options options)
+      : registry_(std::make_shared<registry>(options)) {}
+  registry_builder(registry_builder&&) noexcept = default;
+  registry_builder& operator=(registry_builder&&) noexcept = default;
   registry_builder(const registry_builder&) = delete;
   registry_builder& operator=(const registry_builder&) = delete;
 
   /** @brief 单个类型的待提交描述。注册失败保留第一个错误。 */
   template <typename T> class type_registration final {
   public:
+    type_registration(type_registration&&) = default;
+    type_registration& operator=(type_registration&&) = default;
     type_registration(const type_registration&) = delete;
     type_registration& operator=(const type_registration&) = delete;
 
@@ -198,8 +205,11 @@ public:
     [[nodiscard]] error commit() {
       if (status_)
         return status_;
-      if (!registry_)
+      auto target = writable_registry();
+      if (!target)
         return registration_errc::invalid_argument;
+      if (pending_.parent_id() && !target->contains(pending_.parent_id()))
+        return registration_errc::missing_parent;
       if constexpr (std::is_enum_v<T> && cap::enumeration_traits<T>::enabled) {
         if (!enumerators_.binding.data.entries.empty()) {
           capability<cap::enumeration>(std::move(enumerators_.binding));
@@ -207,7 +217,7 @@ public:
             return status_;
         }
       }
-      auto* target = std::exchange(registry_, nullptr);
+      registry_.reset();
       if (!candidates_.entries.empty()) {
         using declarations = cap::detail::owned_candidate_declarations;
         status_ = pending_.add_owned_capability(capability_key_of<declarations>(),
@@ -233,8 +243,13 @@ public:
       return {*this, *index};
     }
 
+    [[nodiscard]] std::shared_ptr<registry> writable_registry() const {
+      auto target = registry_.lock();
+      return target && !target->frozen() ? target : nullptr;
+    }
+
     bool can_edit() {
-      if (!registry_ && !status_)
+      if (!status_ && !writable_registry())
         status_ = registration_errc::invalid_argument;
       return !status_;
     }
@@ -272,14 +287,19 @@ public:
       }
     }
 
-    type_registration(registry& target, base::guid guid, std::string_view name)
-        : registry_(&target),
-          pending_(runtime_type_of<T>(), string_name{name}, target.internal_resource()),
+    type_registration(const std::shared_ptr<registry>& target, base::guid guid,
+                      std::string_view name)
+        : registry_(target), pending_(runtime_type_of<T>(), string_name{name},
+                                      target ? target->internal_resource() : nullptr),
           candidates_(pending_.resource()) {
+      if (!target) {
+        status_ = registration_errc::invalid_argument;
+        return;
+      }
       pending_.set_guid(guid);
       status_ = pending_.set_static_data(detail::static_type_record_ptr_of<T>());
     }
-    registry* registry_;
+    std::weak_ptr<registry> registry_;
     detail::pending_type_record pending_;
     cap::detail::owned_candidate_declarations candidates_;
 #if defined(_MSC_VER)
@@ -301,13 +321,15 @@ public:
   /** @brief 使用显式名称登记原生类型。 */
   template <typename T>
   [[nodiscard]] type_registration<T> type(base::guid guid, std::string_view name) {
-    return type_registration<T>{*registry_, guid, name};
+    return type_registration<T>{registry_, guid, name};
   }
-  /** @brief 执行注册校验并发布，共享句柄独立于构建器寿命。 */
+  /** @brief 校验成功后一次性移交注册代。冻结失败可重试，已移交的构建器返回 invalid_argument。 */
   [[nodiscard]] result<registry_ref> build() {
+    if (!registry_)
+      return unexpected{error{registration_errc::invalid_argument}};
     if (auto status = registry_->freeze())
       return unexpected{status};
-    return registry_ref{registry_};
+    return registry_ref{std::move(registry_)};
   }
 
 private:

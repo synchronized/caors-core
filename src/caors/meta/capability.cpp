@@ -46,10 +46,6 @@ error register_capability(registry& registry, type_id id, capability_key key,
   return type->add_capability(key, capability);
 }
 
-error register_capability(type_id id, capability_key key, const void* capability) {
-  return register_capability(get_registry(), id, key, capability);
-}
-
 error register_owned_capability(registry& registry, type_id id, capability_key key,
                                 memory::unique_ptr<owned_capability_base> capability) {
   if (!id) {
@@ -73,11 +69,6 @@ error register_owned_capability(registry& registry, type_id id, capability_key k
   return type->add_owned_capability(key, std::move(capability));
 }
 
-error register_owned_capability(type_id id, capability_key key,
-                                memory::unique_ptr<owned_capability_base> capability) {
-  return register_owned_capability(get_registry(), id, key, std::move(capability));
-}
-
 const void* find_capability(const registry& registry, type_id id, capability_key key) noexcept {
   if (!id || !key) {
     return nullptr;
@@ -88,10 +79,6 @@ const void* find_capability(const registry& registry, type_id id, capability_key
                                const auto* type = find_type_record(state, id);
                                return type ? type->find_capability(key) : nullptr;
                              });
-}
-
-const void* find_capability(type_id id, capability_key key) noexcept {
-  return find_capability(get_registry(), id, key);
 }
 
 const void* find_contract_binding(const meta::type& owner, capability_id id) noexcept {
@@ -128,10 +115,6 @@ bool contains_capability(const registry& registry, type_id id, capability_key ke
   return find_capability(registry, id, key) != nullptr;
 }
 
-bool contains_capability(type_id id, capability_key key) noexcept {
-  return contains_capability(get_registry(), id, key);
-}
-
 std::size_t capability_count(const registry& registry, capability_key key) noexcept {
   if (!key) {
     return 0;
@@ -147,10 +130,6 @@ std::size_t capability_count(const registry& registry, capability_key key) noexc
     }
     return count;
   });
-}
-
-std::size_t capability_count(capability_key key) noexcept {
-  return capability_count(get_registry(), key);
 }
 
 } // namespace caors::meta::detail

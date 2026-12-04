@@ -17,8 +17,8 @@ namespace {
 
 struct overlay_base_type {};
 struct overlay_child_type : overlay_base_type {};
-struct overlay_frozen_policy_type {};
-struct overlay_frozen_policy_late_type {};
+struct overlay_init_type {};
+struct overlay_init_late_type {};
 struct overlay_explicit_freeze_type {};
 struct overlay_explicit_freeze_late_type {};
 struct overlay_reflected_type {
@@ -181,17 +181,6 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   REQUIRE(accessor.get_ref(&object).try_get<int>() == &object.value);
 }
 
-TEST_CASE("meta registry 管理策略保持创建选项") {
-  caors::meta::registry default_registry{};
-  CHECK(default_registry.management_policy() ==
-        caors::meta::registry_management_policy::locked_append_only);
-
-  caors::meta::registry manual_registry{caors::meta::registry_options{
-      caors::meta::registry_management_policy::manual_synchronization}};
-  CHECK(manual_registry.management_policy() ==
-        caors::meta::registry_management_policy::manual_synchronization);
-}
-
 TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态") {
   caors::tracking_resource tracking{&caors::get_system_memory_resource()};
   {
@@ -243,21 +232,61 @@ TEST_CASE("runtime 可隔离 registry 和 context") {
   CHECK(second_tracking.statistics().bytes_in_use == 0);
 }
 
-TEST_CASE("meta registry frozen_read_optimized 在 init 后冻结注册表") {
-  caors::meta::registry registry{caors::meta::registry_options{
-      caors::meta::registry_management_policy::frozen_read_optimized}};
+TEST_CASE("构建器移交注册代后拒绝迟交，候选不延长主构建器寿命") {
+  using namespace caors;
+  constexpr auto id = guid::literal("a4928679-91a0-4698-9c49-a94f0b29e741");
+  const auto closed = meta::registration_errc::invalid_argument;
+  auto orphan = [id] {
+    meta::registry_builder owner;
+    return owner.type<overlay_reflected_type>(id);
+  }();
+  CHECK(orphan.property<&overlay_reflected_type::value>("value").commit() == closed);
+
+  meta::registry_builder source;
+  auto pending = source.type<overlay_reflected_type>(id);
+  auto late = source.type<overlay_base_type>({});
+  auto moved = std::move(pending);
+  auto owner = std::move(source);
+  CHECK_FALSE(source.build());
+  CHECK(pending.commit() == closed);
+  REQUIRE_FALSE(moved.commit());
+  auto published = owner.build();
+  REQUIRE(published);
+  CHECK(published->resolve<overlay_reflected_type>().registered());
+  CHECK_FALSE(owner.build());
+  CHECK(owner.type<overlay_child_type>({}).commit() == closed);
+  CHECK(late.commit() == closed);
+  CHECK_FALSE(published->resolve<overlay_base_type>().registered());
+}
+
+TEST_CASE("缺失基类的候选可在基类提交后重试") {
+  using namespace caors;
+  meta::registry_builder builder;
+  auto child = builder.type<overlay_child_type>({});
+  child.base<overlay_base_type>();
+  CHECK(child.commit() == meta::registration_errc::missing_parent);
+  REQUIRE_FALSE(builder.type<overlay_base_type>({}).commit());
+  REQUIRE_FALSE(child.commit());
+  auto registry = builder.build();
+  REQUIRE(registry);
+  CHECK(registry->resolve<overlay_child_type>().parent().same_context_type(
+      registry->resolve<overlay_base_type>()));
+}
+
+TEST_CASE("init 校验注册表，之后仍可追加类型") {
+  caors::meta::registry registry;
   caors::meta::context context{registry};
 
-  REQUIRE_FALSE(caors::registration::type_<overlay_frozen_policy_type>(
-                    context, "caors.test.meta.frozen_policy")
-                    .commit());
+  REQUIRE_FALSE(
+      caors::registration::type_<overlay_init_type>(context, "caors.test.meta.init").commit());
   REQUIRE_FALSE(registry.init());
 
-  CHECK(caors::meta::find<overlay_frozen_policy_type>(context));
+  CHECK(caors::meta::find<overlay_init_type>(context));
   CHECK(registry.size() == 1);
-  CHECK(caors::registration::type_<overlay_frozen_policy_late_type>(
-            context, "caors.test.meta.frozen_policy_late")
-            .commit() == caors::error{caors::meta::registration_errc::frozen});
+  CHECK_FALSE(registry.frozen());
+  CHECK_FALSE(
+      caors::registration::type_<overlay_init_late_type>(context, "caors.test.meta.init_late")
+          .commit());
 }
 
 TEST_CASE("meta registry 显式 freeze 拒绝后续写入") {
