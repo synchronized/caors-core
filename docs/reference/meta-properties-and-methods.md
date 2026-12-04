@@ -129,13 +129,7 @@ caors::registration::type_<actor>("game.actor")
   `cap::variant_facade::alternative_type(index)` 查询，当前分支下标由绑定视图的 `index()` 查询。
   内置 `std::variant<Ts...>` 会生成 `std.variant<Ts...>` 类型名。
 
-`inline_value` 只表示运行期可以通过属性 view 访问内部 `T`，不表示序列化层拥有对象图身份信息。
-序列化裸指针、引用 wrapper 或普通 wrapper 时会按内部值递归展开；父指针、自环和共享对象图需要调用方
-跳过对应属性，或改用对象/资源引用语义。
-
-STL 智能指针和裸指针只作为外部属性类型被 meta 描述。CAORS 不根据这些属性接管对象生命周期；
-用户如果直接使用这些类型，需要自行保证释放、引用有效性和线程安全。后续 CAORS 自身的对象句柄、
-引用计数或分配器类型会作为独立 wrapper 接入反射规则。
+指针和包装类型的形态用于属性查询。持久化策略由冻结 Plan 选择，对象的生命周期由其所有者管理。[包装类型的反射与持久化](traits.md#wrapper_traitst)
 
 ### 方法注册
 
@@ -242,35 +236,7 @@ auto result = caors::meta::find<actor>()
                   .invoke(caors::meta::make_any_ref(instance), args, options);
 ```
 
-wrapper 识别通过 `meta::cap::wrapper_traits<T>` 扩展，而不是固定写死所有 wrapper 类型：
-
-```cpp
-namespace caors::meta::cap {
-
-template <typename T>
-struct wrapper_traits<my_box<T>> {
-  static constexpr bool is_wrapper = true;
-  static constexpr bool nullable = false;
-  static constexpr wrapper_semantics semantics = wrapper_semantics::inline_value;
-  using wrapped_type = T;
-};
-
-template <typename T>
-struct wrapper_access<my_box<T>> {
-  using wrapped_type = T;
-
-  static const wrapped_type* value(const my_box<T>& source) noexcept;
-  static wrapped_type* mutable_value(my_box<T>& source) noexcept;
-  static bool has_value(const my_box<T>& source) noexcept;
-  static bool reset(my_box<T>& source) noexcept;
-};
-
-} // namespace caors::meta::cap
-```
-
-旧序列化格式通过 `meta::cap::wrapper_traits<T>` 识别内联指针，并通过 `meta::cap::wrapper_access<T>` 读写内部值。
-反射调用方使用 `cap::optional` 查询可空值，使用 `cap::owned_object` 查询显式独占所有者。
-`std::weak_ptr<T>` 保留 unsupported 语义。
+自定义包装类型可以特化 `meta::cap::wrapper_traits<T>`，声明内部类型和可空性。[自定义包装类型示例](traits.md#wrapper_traitst)
 
 顺序容器识别通过 `meta::cap::sequence_traits<T>` 扩展。traits 需要提供元素类型、类型名前缀和基础元素访问函数：
 
@@ -444,12 +410,7 @@ struct variant_traits<my_variant<Ts...>> {
 内置适配已覆盖 `std::variant<Ts...>`。variant 默认按 tagged union 数组 `[index, value]` 序列化；
 反序列化时数组长度必须等于 2，`index` 必须落在候选类型范围内。切换分支时，读取器通过构造上下文或默认构造创建候选，完整解码后再安装。
 
-`meta::cap::wrapper_semantics` 当前含义：
-
-- `none`：不是 wrapper，也不是需要特殊处理的指针。
-- `inline_value`：序列化时按包装的 `T` 本体处理。`T*`、标准智能指针和 `optional<T>`
-  默认都属于该语义。
-- `unsupported`：明确识别为 wrapper，但当前序列化层不支持。
+属性的 `wrapper_semantics()` 与其类型的 `wrapper()` 返回相同的形态标记。[标记含义](traits.md#wrapper_traitst)
 
 读写拥有副本使用 `get_any()` 与 `try_set_any()`。需要解析文本时显式传入策略。
 

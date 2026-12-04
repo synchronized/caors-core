@@ -35,7 +35,7 @@ caors::registration::type_<game::actor>("game.actor");
 
 ## wrapper_traits<T>
 
-`meta::cap::wrapper_traits<T>` 描述某个类型是否是 wrapper，以及它的序列化语义。
+`meta::cap::wrapper_traits<T>` 描述包装类型的形态、可空性和内部类型，供反射查询。
 
 ```cpp
 namespace caors::meta::cap {
@@ -51,49 +51,9 @@ struct wrapper_traits<game::box<T>> {
 } // namespace caors::meta::cap
 ```
 
-`wrapper_semantics` 当前含义：
+反射调用方可通过 `type.wrapper()` 或 `property.wrapper_semantics()` 读取形态。`none` 表示普通类型，`inline_value` 表示描述了内部值（如 `T*` 或 `std::optional<T>`），`unsupported` 表示已识别但未提供内部访问（如 `std::weak_ptr<T>`）。
 
-- `none`：不是 wrapper，也不是需要特殊处理的指针。
-- `inline_value`：序列化时按内部 `T` 本体处理。
-- `unsupported`：能识别形态，但当前不支持展开或序列化。
-
-## wrapper_access<T>
-
-`meta::cap::wrapper_access<T>` 是可选访问适配。只要系统需要读取、修改、重置或按需构造 wrapper
-内部值，就应同时特化它。
-
-```cpp
-namespace caors::meta::cap {
-
-template <typename T>
-struct wrapper_access<game::box<T>> {
-  using wrapped_type = T;
-
-  static const wrapped_type* value(const game::box<T>& source) noexcept;
-  static wrapped_type* mutable_value(game::box<T>& source) noexcept;
-  static bool has_value(const game::box<T>& source) noexcept;
-  static bool reset(game::box<T>& source) noexcept;
-  static bool ensure_value(game::box<T>& source);
-  static bool ensure_value(game::box<T>& source, caors::memory_resource* resource);
-};
-
-} // namespace caors::meta::cap
-```
-
-第二个 `ensure_value` 重载是可选的。反序列化上下文提供 `memory_resource` 时，序列化层会优先调用
-这个重载；没有提供时或 wrapper 不支持资源接管时，可以只实现普通 `ensure_value(source)`。
-
-标准 wrapper 的资源语义：
-
-- 普通 `std::unique_ptr<T>` 的 deleter 类型固定，空值构造和非多态读回保持标准 `new` / `delete`
-  语义，不接管 `memory_resource`。
-- `caors::memory::unique_ptr<T>` 使用可擦除 deleter。反序列化上下文提供 `memory_resource` 时，可以保存匹配的销毁回调。
-- `std::shared_ptr<T>` 在上下文提供 `memory_resource` 且需要构造空内部值时，使用
-  `std::allocate_shared<T>(caors::allocator<T>{resource})`。用户已经创建好的 `shared_ptr` 保持其原始控制块和分配策略。
-- `std::optional<T>` 在自身对象内部原地构造 `T`，不单独分配；反序列化上下文提供 `memory_resource`
-  时，会优先通过标准 uses-allocator 规则构造 allocator-aware 的 `T`。
-
-持久化对象引用由宿主登记 `meta::cap::identity_reference` 协议。[序列化参考](serialization.md)
+序列化 Plan 对 `std::optional<T>` 使用 `meta::cap::optional`。选中的裸指针、智能指针或借用字段需要显式持久化策略，例如为业务类型登记 Codec、为身份引用登记 `meta::cap::identity_reference`，或通过属性 getter/setter 暴露需要保存的值。[序列化参考](serialization.md)
 
 ## object_ptr_traits<T>
 

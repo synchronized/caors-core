@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -51,7 +52,6 @@ TEST_CASE("meta static type data - detects incompatible runtime models", "[meta]
       expected->guid(),
       incompatible_value,
       expected->semantics(),
-      expected->inline_wrapper_storage(),
       nullptr,
       0,
       false,
@@ -114,6 +114,17 @@ TEST_CASE("meta static type data - enum capability describes integer conversion"
   CHECK(view->read() == cap::enumeration_number{std::int64_t{7}});
   CHECK(view->write(std::int64_t{-1}));
   CHECK(value == static_type_enum::negative);
+}
+
+TEST_CASE("描述指向只读值的智能指针无需实例化写入操作", "[meta]") {
+  namespace meta = caors::meta;
+  const auto pointer = meta::resolve<std::shared_ptr<const int>>();
+  REQUIRE(pointer);
+  CHECK(pointer.kind() == meta::type_kind::wrapper);
+  CHECK(pointer.wrapper() == meta::wrapper_semantics::inline_value);
+  CHECK(pointer.indirect());
+  CHECK(pointer.nullable());
+  CHECK_FALSE(pointer.capability<meta::cap::optional>());
 }
 
 TEST_CASE("裸指针保留指向类型，optional 通过独立能力提供元素类型", "[meta]") {

@@ -44,16 +44,16 @@ type_record::type_record(type_id id, string_name name, caors::guid guid, type_id
 }
 
 type_record::type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
-                         type_semantics semantics, const wrapper_storage* wrapper,
+                         type_semantics semantics,
                          const cap::detail::capability_entry* static_capabilities,
                          std::size_t static_capability_count, bool registered) noexcept
-    : id_(id), name_(name), guid_(guid), value_(value), semantics_(semantics), wrapper_(wrapper),
+    : id_(id), name_(name), guid_(guid), value_(value), semantics_(semantics),
       static_capabilities_(static_capabilities), static_capability_count_(static_capability_count),
       registered_(registered) {}
 
 type_record::type_record(type_record&& other) noexcept
     : id_(other.id_), name_(other.name_), guid_(other.guid_), value_(other.value_),
-      semantics_(other.semantics_), wrapper_(other.wrapper_),
+      semantics_(other.semantics_),
       static_capabilities_(other.static_capabilities_),
       static_capability_count_(other.static_capability_count_), registered_(other.registered_),
       resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
@@ -68,7 +68,6 @@ type_record& type_record::operator=(type_record&& other) noexcept {
     guid_ = other.guid_;
     value_ = other.value_;
     semantics_ = other.semantics_;
-    wrapper_ = other.wrapper_;
     static_capabilities_ = other.static_capabilities_;
     static_capability_count_ = other.static_capability_count_;
     registered_ = other.registered_;
@@ -156,7 +155,6 @@ bool type_record::static_model_matches(const type_record& other) const noexcept 
           (other.semantics_.value_type.fallback != nullptr) ||
       semantics_.indirect != other.semantics_.indirect ||
       semantics_.nullable != other.semantics_.nullable ||
-      (wrapper_ != nullptr) != (other.wrapper_ != nullptr) ||
       static_capability_count_ != other.static_capability_count_) {
     return false;
   }
@@ -180,7 +178,6 @@ bool type_record::static_model_matches(const type_record& other) const noexcept 
 void type_record::set_static_data(const type_record& source) noexcept {
   value_ = source.value_;
   semantics_ = source.semantics_;
-  wrapper_ = source.wrapper_;
   static_capabilities_ = source.static_capabilities_;
   static_capability_count_ = source.static_capability_count_;
 }

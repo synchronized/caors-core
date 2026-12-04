@@ -90,7 +90,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/identity_id.h`：`type_id` / `capability_key` 的进程内 identity 调试查询。
 - `caors/base/guid.h`：`guid` 稳定类型标识。
 - `caors/traits/type_name.h`：`traits::type_name<T>` 默认类型名映射。
-- `caors/meta/cap/wrapper/traits.h`：`meta::cap::wrapper_traits<T>` 和 `meta::cap::wrapper_access<T>` 主模板。
+- `caors/meta/cap/wrapper/traits.h`：包装形态与内部类型的反射 traits 主模板。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/type_creation.h`：调用 `meta::type::create()` / `create_value()` 时需要的完整依赖头。
@@ -162,9 +162,8 @@ caors::type_id id = caors::meta::id("game.player");
 CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里的稳定身份仍使用 `guid`，
 必要时再结合类型名和版本迁移策略。完整约束见 [DLL 与插件使用规范](../guides/plugin-integration.md)。
 
-注册 C++ 类型时，注册表还会记录 `typeid(T) -> type_id` 的进程内映射。该映射只用于运行期 RTTI
-辅助，例如普通 C++ 多态 wrapper 从 `Base*` 查到真实 `Derived` 类型；它不是类型身份来源，
-也不承诺跨进程或跨 ABI 不兼容模块稳定。模板查询和类型注册不依赖该 RTTI map 生成主身份。
+注册 C++ 类型时，注册表还会记录 `typeid(T) -> type_id` 的进程内映射。该映射供运行期 RTTI
+辅助查询，仅在当前进程和兼容的 ABI 内有效。类型身份由共享的 `type_id` 表达。
 
 ### 稳定类型 GUID
 
@@ -350,10 +349,7 @@ caors::registration::type_<player>("game.player")
     .commit();
 ```
 
-`.parent<actor>()` 不只保存 `parent_id`，还会保存 `player* -> actor*` 的安全 upcast 回调。普通类
-多态序列化读入 `std::unique_ptr<actor>` / `std::shared_ptr<actor>` 时需要这份回调把新建的
-`player` 对象交给声明基类 wrapper。`.parent(type_id)` 仍可用于只需要关系查询的场景，但不会提供
-typed upcast 能力。
+`.parent<actor>()` 同时记录父类型身份和 `player* -> actor*` 的安全向上转换回调。`.parent(type_id)` 仅登记类型关系。
 
 如果类型需要表达 C++ 嵌套类型关系，先把 nested 类型作为独立 meta 类型注册，再在 owner 的 meta
 段记录关系：
@@ -470,7 +466,7 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 静态名称和稳定 GUID 统一由 `traits::type_identity<T>` 提供；默认名称兼容
 `traits::type_name<T>`，object 模块将 `object_type_name/static_guid` 适配到同一入口。
 显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `meta::registration_errc::inconsistent_type`，不会发布部分记录。
-registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义、wrapper 存储和
+registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
 `meta::registration_errc::duplicate_id` 语义。
 通过 `type.capability<C>()` 查询协议。原生布局和生命周期操作可通过 `type.storage_ops()` 借用。
@@ -541,7 +537,7 @@ registry 使用边界：
 
 - 用 registry：需要全局稳定查询、按名称或 GUID 查找、跨模块 capability 查询、父类型关系、对象工厂、
   反射属性列表、序列化属性配置或多态构造。
-- 不用 registry：只需要当前 C++ 类型的布局、构造/析构、容器视图、wrapper 视图、枚举转换、
+- 不用 registry：只需要当前 C++ 类型的布局、构造/析构、容器视图、wrapper 类型描述、枚举转换、
   静态 capability 或 `any` / `any_ref` 的局部值访问。
 - 模块注册入口应接收已经存在的 `meta::type`，或者由调用方先显式 `registration::type_<T>("name")` 注册业务
   类型。序列化等模块不应为了挂载 capability data 隐式创建业务类型注册记录。
@@ -918,7 +914,7 @@ if (view) view->set(1, 1, 42);
 - `meta::id()`：根据已注册类型名查询运行期类型标识。
 - `traits::type_name<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部静态 `type_record` 节点：布局、值操作、类型语义、内置 ops 和静态能力表，不属于公开 API。
-- `meta::cap::wrapper_traits<T>` / `meta::cap::wrapper_access<T>`：wrapper 类型语义和内部值访问扩展点。
+- `meta::cap::wrapper_traits<T>`：声明包装形态、可空性和内部类型。[Traits 参考](traits.md#wrapper_traitst)
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。
 - `registration::type_<T>("name")`：跨模块链式元类型注册入口；调用 `.commit()` 后发布类型数据。

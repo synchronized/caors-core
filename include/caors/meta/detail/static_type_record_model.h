@@ -8,7 +8,6 @@
 #include "caors/meta/detail/static_type_name.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/detail/value_ops_model.h"
-#include "caors/meta/detail/wrapper_storage_model.h"
 #include "caors/meta/type_semantics.h"
 
 #include <type_traits>
@@ -97,7 +96,6 @@ template <typename T> [[nodiscard]] type_record make_static_type_record() {
       core::declared_type_guid<type>(),
       value,
       static_type_semantics<type>(),
-      wrapper_storage_of<type>(),
       entries.data(),
       entries.size(),
       false,

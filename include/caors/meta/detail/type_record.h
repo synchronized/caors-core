@@ -28,7 +28,6 @@ class method_record;
 class method_set_record;
 class property_record;
 struct type_details;
-struct wrapper_storage;
 
 /** @brief 类型候选中方法集及其具体重载的局部下标。 */
 struct method_position {
@@ -74,7 +73,7 @@ public:
   type_record(type_id id, string_name name = {}, caors::guid guid = caors::guid::nil(),
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
   type_record(type_id id, string_name name, caors::guid guid, value_storage_ops value,
-              type_semantics semantics, const wrapper_storage* wrapper,
+              type_semantics semantics,
               const cap::detail::capability_entry* static_capabilities,
               std::size_t static_capability_count, bool registered) noexcept;
   type_record(const type_record& other) = delete;
@@ -89,9 +88,6 @@ public:
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] constexpr const value_storage_ops& value_ops() const noexcept { return value_; }
   [[nodiscard]] constexpr const type_semantics& semantics() const noexcept { return semantics_; }
-  [[nodiscard]] constexpr const wrapper_storage* inline_wrapper_storage() const noexcept {
-    return wrapper_;
-  }
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 
   [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id_); }
@@ -146,7 +142,6 @@ private:
   caors::guid guid_{};
   value_storage_ops value_{};
   type_semantics semantics_{};
-  const wrapper_storage* wrapper_{};
   const cap::detail::capability_entry* static_capabilities_ = nullptr;
   std::size_t static_capability_count_ = 0;
   bool registered_ = false;
