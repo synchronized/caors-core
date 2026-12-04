@@ -73,6 +73,4 @@ private:
   base::vector<std::string_view> names_;
 };
 
-[[nodiscard]] native_identity_table& type_identity_table();
-
 } // namespace caors::base::detail

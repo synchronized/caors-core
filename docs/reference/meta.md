@@ -87,7 +87,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 新代码可以直接包含 `caors/meta.h` 使用完整类型元数据 API；如果只需要局部能力，也可以包含对应子头文件：
 
 - `caors/base/type_id.h` 提供进程内的 `type_id`。
-- `caors/meta/identity_id.h`：原生类型和能力协议共用的进程内编号调试查询。
+- `caors/base/type_id_debug.h` 提供原生类型和能力协议共用的进程内编号调试查询。
 - `caors/base/guid.h`：`guid` 稳定类型标识。
 - `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - `caors/meta/cap/wrapper/traits.h`：包装形态与内部类型的反射 traits 主模板。
@@ -192,10 +192,9 @@ meta 类型记录由当前 `meta::context` 指向的注册表内部保存，普�
 ```cpp
 caors::type_id id = caors::type_id_of<player>();
 
-std::string_view canonical_name = caors::meta::find_identity_debug_name(id);
+std::string_view canonical_name = caors::base::find_identity_debug_name(id);
 
-caors::vector<caors::meta::identity_debug_record> records =
-    caors::meta::identity_debug_snapshot();
+auto records = caors::base::identity_debug_snapshot();
 ```
 
 `meta::type` 是对外查询返回的只读视图：
@@ -426,6 +425,8 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 
 每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。
 显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<int>`。
+
+省略注册名且类型缺少声明名、组合名时，`builder.type<T>(guid)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。该名称与 `type_id_of<T>()` 的调试名称一致，可能随工具链变化。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
 `meta::registration_errc::duplicate_id` 语义。

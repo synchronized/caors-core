@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_type_basic_meta_type_built_in_c_types_have_default_names_test.cpp
 
+#include "caors/base/type_id_debug.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
@@ -27,6 +28,20 @@ template <> struct caors::core::type_name_traits<named_type> {
 template <> struct caors::core::type_guid_traits<identified_type> {
   static constexpr auto value = declared_guid;
 };
+
+TEST_CASE("无声明名称时，登记与扩展使用原生编号对应的名称", "[meta]") {
+  using namespace caors;
+  meta::registry_builder builder;
+  SECTION("登记类型") { REQUIRE_FALSE(builder.type<identified_type>(declared_guid).commit()); }
+  SECTION("仅登记带 cv/ref 的扩展") {
+    REQUIRE_FALSE(builder.extend<const identified_type&>().metadata(7).commit());
+  }
+  const auto registry = builder.build();
+  REQUIRE(registry);
+  const auto registered = registry.value().resolve(type_id_of<identified_type>());
+  REQUIRE(registered.valid());
+  CHECK(registered.name().view() == base::find_identity_debug_name(registered.id()));
+}
 
 TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta]") {
   using namespace caors;

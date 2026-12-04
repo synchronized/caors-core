@@ -9,6 +9,7 @@
 #include "caors/base/guid.h"
 #include "caors/base/heap.h"
 #include "caors/base/type_id.h"
+#include "caors/base/type_id_debug.h"
 #include "caors/base/sha256.h"
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
@@ -41,6 +42,10 @@
     __has_include(<caors/meta/cap/type_capability_view_base.h>) || \
     __has_include(<caors/meta/cap/detail/intrinsic_capabilities.h>)
 #error "安装包仍包含改名前的能力基类或固有绑定头"
+#endif
+
+#if __has_include(<caors/meta/identity_id.h>) || __has_include(<caors/meta/detail/canonical_type_name.h>)
+#error "安装包仍包含迁移到 Base 的类型身份头"
 #endif
 
 #if __has_include(<caors/meta/cap/identity.h>)
@@ -254,7 +259,9 @@ int main() {
     return 1;
   }
   const auto native = caors::type_id_of<const int&>();
-  if (!native || native != caors::meta::resolve<int>().id()) {
+  const auto native_name = caors::base::find_identity_debug_name(native);
+  if (!native || native != caors::meta::resolve<int>().id() ||
+      caors::base::find_identity_debug_id(native_name) != native) {
     return 1;
   }
   const auto tag = caors::base::register_memory_tag("caors.test.installed.pmr");

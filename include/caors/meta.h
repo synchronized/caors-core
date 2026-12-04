@@ -10,7 +10,6 @@
 #include "caors/meta/cap/proxy.h"
 #include "caors/meta/cap/scalar.h"
 #include "caors/meta/context.h"
-#include "caors/meta/identity_id.h"
 #include "caors/meta/metadata.h"
 #include "caors/meta/method.h"
 #include "caors/meta/method_registration.h"

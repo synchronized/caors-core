@@ -3,11 +3,11 @@
 
 #pragma once
 
+#include "caors/base/detail/compiler_type_name.hpp"
 #include "caors/base/result.h"
 #include "caors/core/owned_object.h"
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/owned_object/contract.h"
-#include "caors/meta/detail/canonical_type_name.h"
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/property_model.h"
@@ -17,6 +17,8 @@
 #include "caors/meta/registration/extension_builder.h"
 #include "caors/meta/registration/proxy.h"
 #include "caors/meta/registry_ref.h"
+
+#include <type_traits>
 
 namespace caors::meta {
 
@@ -325,8 +327,9 @@ public:
 
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
   template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
-    const auto name = detail::native_descriptor_of<T>()->name;
-    return type<T>(guid, name ? name.view() : detail::canonical_cpp_type_name<T>());
+    using U = std::remove_cvref_t<T>;
+    const auto name = detail::native_descriptor_of<U>()->name;
+    return type<T>(guid, name ? name.view() : base::detail::compiler_type_name<U>());
   }
 
   /** @brief 使用显式名称登记原生类型。 */
@@ -340,7 +343,7 @@ public:
     if (registry_ && !extensions_)
       extensions_ = std::make_shared<detail::extension_queue>();
     const auto& native = *detail::native_descriptor_of<U>();
-    const auto name = native.name ? native.name : string_name{detail::canonical_cpp_type_name<U>()};
+    const auto name = native.name ? native.name : string_name{base::detail::compiler_type_name<U>()};
     return extension_builder<U>{extensions_, native, name,
                                 registry_ ? *registry_->internal_resource()
                                           : memory::process_resource()};

@@ -3,12 +3,12 @@
 
 #pragma once
 
+#include "caors/base/containers.h"
 #include "caors/base/type_id.h"
-#include "caors/core/containers.h"
 
 #include <string_view>
 
-namespace caors::meta {
+namespace caors::base {
 
 /** @brief 进程内已分配的类型编号及其编译器名称。 */
 struct identity_debug_record {
@@ -25,4 +25,4 @@ struct identity_debug_record {
 /** @brief 按编译器名称查询已有编号，未命中返回无效编号。 */
 [[nodiscard]] CAORS_API type_id find_identity_debug_id(std::string_view canonical_name) noexcept;
 
-} // namespace caors::meta
+} // namespace caors::base
