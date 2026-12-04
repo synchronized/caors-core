@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/record.h"
 #include "caors/meta/query.h"
 
 namespace caors::meta::detail {

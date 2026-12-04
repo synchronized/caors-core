@@ -95,11 +95,12 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 - `small_vector` 内联/溢出路径，以及系统资源、fixed pool、size class pool 与标准 PMR pool 的混合尺寸分配。
 - tasks coroutine：请求已完成、单等待者和四等待者的显式资源分配及 p50/p95。
 
-对于属性热点循环，先缓存 `meta::property`，需要进一步降低通用类型校验与 request dispatch 成本时，
-使用 `compile_property_accessor()`。compiled accessor 的有效期不得超过所属 registry record 和注册
-模块；它是热点优化入口，不替代具备完整动态语义的通用 property API。2026-07-31 的 Windows Clang
-三轮结果中，compiled member accessor 明显快于 cached typed property，因此当前保留两级 API，不调整
-wrapper 的所有权与擦除结构。
+冻结属性的四组样本对同一个可写整数成员执行相同的读写。`frozen_bind` 每次调用
+`property.bind(host).try_borrow()`，`frozen_bound` 复用同一宿主的逻辑位置；
+`frozen_get_ref` 使用类型化宿主直接借用，`frozen_compiled` 将属性声明类的子对象地址传给已编译的
+`property_accessor`。常规反射和序列化 Plan 使用 `property.bind(host)` 校验宿主及继承路径。
+已知宿主类型且需要反复借用时可以缓存 accessor，调用方负责地址调整和生命周期。
+
 - `math`：`vec3` 点积/叉积/归一化、`mat4` 乘法、`mat4 * vec4`、四元数旋转、TRS 构造、
   透视投影矩阵构造、frustum 粗略裁剪和 project/unproject。
 - math 动态路径：`math.meta.property_vec3_typed/value/any`、`math.meta.property_mat4_typed`、

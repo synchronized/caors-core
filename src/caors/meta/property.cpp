@@ -5,7 +5,7 @@
 #include "caors/meta/property.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/argument_access.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/record.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any.h"

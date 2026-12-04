@@ -21,10 +21,15 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
   const caors::meta::property health_property = type.find_property("health_int");
   const caors::meta::property referenced_property = type.find_property("referenced_value");
   const caors::meta::property readonly_property = type.find_property("readonly_id");
-  const caors::meta::property_accessor id_accessor =
-      caors::meta::compile_property_accessor(id_property);
+  const auto id_accessor = meta::compile_property_accessor(id_property);
+  const auto frozen_type = frozen_actor_plan().type;
+  const auto frozen_host = meta::make_any_ref(frozen_type, actor);
+  const auto field = frozen_type.find_property("id");
+  const auto accessor = meta::compile_property_accessor(field);
+  const auto position = field.bind(frozen_host);
   if (!id_property || !health_property || !referenced_property || !readonly_property ||
-      !id_accessor) {
+      !id_accessor || !accessor || accessor.get_ref(&actor).data() != &actor.id ||
+      position.try_borrow().data() != &actor.id) {
     std::cerr << "benchmark 属性未注册\n";
     std::exit(EXIT_FAILURE);
   }
@@ -50,38 +55,58 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
     }
   }
 
-  {
-    CTRACK_NAME("meta.property.member_get_set_compiled");
+  // 相同字段、宿主和读写负载，分别测量每次定位及复用同一宿主位置的开销。
+  const auto measure_borrow = [&](auto borrow) {
     for (std::size_t index = 0; index < iterations; ++index) {
-      const int value = static_cast<int>(index);
-      caors::any_ref ref = id_accessor.get_ref(&actor);
-      if (!ref.try_set(value)) {
-        std::cerr << "写入 compiled member 属性失败\n";
+      const auto ref = borrow();
+      if (!ref.try_set(static_cast<int>(index))) {
+        std::cerr << "写入借用属性失败\n";
         std::exit(EXIT_FAILURE);
       }
-      const int* current = ref.try_get<int>();
+      const int* current = ref.template try_get<int>();
       consume(static_cast<std::uintptr_t>(current == nullptr ? 0 : *current));
     }
+  };
+  {
+    CTRACK_NAME("meta.property.member_get_set_compiled");
+    measure_borrow([&] { return id_accessor.get_ref(&actor); });
+  }
+  {
+    CTRACK_NAME("meta.property.frozen_compiled");
+    measure_borrow([&] { return accessor.get_ref(&actor); });
+  }
+  {
+    CTRACK_NAME("meta.property.frozen_get_ref");
+    measure_borrow([&] { return field.get_ref(frozen_host); });
+  }
+  {
+    CTRACK_NAME("meta.property.frozen_bind");
+    measure_borrow([&] { return field.bind(frozen_host).try_borrow(); });
+  }
+  {
+    CTRACK_NAME("meta.property.frozen_bound");
+    measure_borrow([&] { return position.try_borrow(); });
   }
 
   {
-    CTRACK_NAME("meta.property.readonly_get_typed");
+    CTRACK_NAME("meta.property.readonly_get_any");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const std::optional<int> current = readonly_property.try_get<int>(instance);
-      consume(static_cast<std::uintptr_t>(current.value_or(0)));
+      const auto current = readonly_property.get_any(instance);
+      consume(static_cast<std::uintptr_t>(*current.try_cast<const int>()));
     }
   }
 
   {
-    CTRACK_NAME("meta.property.reference_accessor_get_set_typed");
+    const auto location = referenced_property.bind(instance);
+    const auto native = referenced_property.get_type();
+    CTRACK_NAME("meta.property.reference_setter_borrow");
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index % 100);
-      if (!referenced_property.try_set(instance, value)) {
+      if (!location.set(meta::make_any_ref(native, value))) {
         std::cerr << "写入 reference getter/setter typed 属性失败\n";
         std::exit(EXIT_FAILURE);
       }
-      const std::optional<int> current = referenced_property.try_get<int>(instance);
-      consume(static_cast<std::uintptr_t>(current.value_or(0)));
+      consume(static_cast<std::uintptr_t>(*location.try_borrow_const().try_get<int>()));
     }
   }
 

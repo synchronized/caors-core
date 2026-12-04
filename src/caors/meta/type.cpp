@@ -4,7 +4,7 @@
 #include "caors/meta/type.h"
 #include "caors/meta/construction.h"
 #include "caors/meta/detail/method_access.h"
-#include "caors/meta/detail/property_access.h"
+#include "caors/meta/detail/property/access.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/detail/type_view.h"

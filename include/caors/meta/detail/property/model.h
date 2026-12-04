@@ -5,7 +5,7 @@
 
 #include "caors/meta/detail/constructor_access.h"
 #include "caors/meta/detail/property/traits.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/record.h"
 
 #include <functional>
 

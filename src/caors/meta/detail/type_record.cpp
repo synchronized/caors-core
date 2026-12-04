@@ -8,7 +8,7 @@
 
 #include "caors/memory/resource.h"
 #include "caors/meta/detail/method/overload_set.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/record.h"
 #include "caors/meta/registration/extension_builder.h"
 
 #include <algorithm>

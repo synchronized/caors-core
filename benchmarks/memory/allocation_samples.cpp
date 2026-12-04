@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/memory/stack.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/json/writer.h"
 #include "caors/serialization/messagepack.h"

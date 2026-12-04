@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/record.h"
 #include "caors/meta/detail/type_access.h"
 
 #include "detail/registry_state.h"

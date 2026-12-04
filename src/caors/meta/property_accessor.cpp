@@ -3,7 +3,7 @@
 
 #include "caors/meta/property_accessor.h"
 
-#include "caors/meta/detail/property_record.h"
+#include "caors/meta/detail/property/record.h"
 #include "caors/meta/detail/type_access.h"
 
 #include "detail/member_address.h"

@@ -6,7 +6,7 @@
 
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/module_access.h"
-#include "caors/meta/detail/property_access.h"
+#include "caors/meta/detail/property/access.h"
 
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/registry_builder.h"
