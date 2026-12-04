@@ -9,6 +9,10 @@
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/value/any_ref.h"
 
+namespace caors::meta {
+struct property_permissions;
+}
+
 namespace caors::meta::detail {
 
 enum class property_storage_kind { member, accessor, global };
@@ -18,12 +22,6 @@ struct property_storage_info {
   std::size_t offset;
   type value_type;
   bool writable;
-  bool const_borrow;
-  bool mutable_borrow;
-  bool has_setter;
-  bool copy_setter;
-  bool move_setter;
-  bool has_getter;
 };
 
 /** @brief 属性声明拥有运行时绑定状态与注解，操作表由注册模块提供。 */
@@ -62,21 +60,14 @@ public:
     return ops_ && ops_->owner ? ops_->owner(nullptr) : type{};
   }
   type get_type() const noexcept { return ops_ ? ops_->value(nullptr) : type{}; }
+  bool is_instance() const noexcept { return kind_ != property_storage_kind::global; }
+  property_permissions permissions(type native) const noexcept;
   bool writable() const noexcept {
     return ops_ && (ops_->set_copy || ops_->set_move || mutable_borrow_);
   }
   std::size_t offset() const noexcept { return offset_; }
   property_storage_info storage_info(const registry* context = nullptr) const noexcept {
-    return {kind_,
-            offset_,
-            ops_->value(context),
-            writable(),
-            ops_->borrow_const != nullptr,
-            mutable_borrow_,
-            ops_->set_copy || ops_->set_move,
-            ops_->set_copy != nullptr,
-            ops_->set_move != nullptr,
-            ops_->read || ops_->borrow_const};
+    return {kind_, offset_, ops_->value(context), writable()};
   }
   const void* data(const void* object) const {
     return ops_->borrow_const && (object || kind_ == property_storage_kind::global)

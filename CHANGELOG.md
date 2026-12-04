@@ -29,7 +29,7 @@
 
 - 属性声明改用具名操作表，模块全局属性和两种注册入口共享这套内部协议。注册模块和宿主须使用同版头文件重新编译。冻结会检查继承属性重名，可写引用 getter 可显式登记 `meta::allow_mutable_borrow`。[属性位置](docs/reference/meta-values.md)
 
-- 实例属性的位置改由 `property.bind(host)` 定位。原先包含 `caors/meta/property_binding.h` 的调用方改为包含 `caors/meta/property.h`。原生属性路径现在也可以按名访问继承字段。[反射值与位置](docs/reference/meta-values.md)
+- 实例属性的位置改由 `property.bind(host)` 定位。曾使用独立属性绑定的调用方改为包含 `caors/meta/property.h`，保存 `meta::property` 即可重复绑定实例。原生属性路径现在也可以按名访问继承字段。[反射值与位置](docs/reference/meta-values.md)
 
 - 基础容器统一在 Base，每种容器有同名公共头，聚合入口为 `caors/base/containers.h`。原 `caors/core/containers.h` 的使用方改用 Base 头；`hash_map/hash_set` 改用 `base::unordered_map/unordered_set`，按默认反射名称查询时，前缀也从 `caors.hash_map`、`caors.hash_set` 改为 `caors.unordered_map`、`caors.unordered_set`。字符串可用 `base::make_string(resource)` 创建，其余容器通过构造函数选取资源。[基础容器用法](docs/reference/core.md#基础容器)
 

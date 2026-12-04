@@ -178,14 +178,14 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
     const auto& child = plans.nodes[field.child];
     const auto* storage = child.storage;
     auto child_operation = plan_operation::restore_into;
-    const auto& access = field.binding.access();
+    const auto& access = field.access;
     if (operation == plan_operation::capture) {
       if (!access.readable && !access.const_borrow)
         return at_field(plan_error{errc::unsupported}, field.name);
       child_operation = plan_operation::capture;
     } else if (construct && field.constructor_argument) {
       child_operation = plan_operation::construct;
-    } else if (detail::constructs_for_field(child, field.binding)) {
+    } else if (detail::constructs_for_field(child, field.access)) {
       child_operation = plan_operation::construct;
     } else if (access.has_setter || !access.mutable_borrow) {
       if ((!access.copy_write && !access.move_write) || !storage ||
@@ -803,8 +803,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     if (incoming == size || *input.field_name(incoming) != field.name)
       continue;
     const auto value = *input.at(incoming++);
-    auto location = field.binding.bind(target);
-    if (detail::constructs_for_field(plans.nodes[field.child], field.binding)) {
+    auto location = field.property.bind(target);
+    if (detail::constructs_for_field(plans.nodes[field.child], field.access)) {
       auto candidate = construct_node(plans, field.child, value, options);
       if (!candidate)
         return at_field(std::move(candidate).error(), field.name);
@@ -814,7 +814,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     }
     meta::any candidate;
     meta::any_ref child;
-    if (!field.binding.access().has_setter && location.borrowable()) {
+    if (!field.access.has_setter && location.borrowable()) {
       child = location.try_borrow();
     } else {
       if (plans.nodes[field.child].complete_value()) {

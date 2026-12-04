@@ -18,6 +18,16 @@
 
 namespace caors::meta {
 
+/** @brief 类型级权限；具体位置还受宿主只读性约束。 */
+struct property_permissions {
+  bool readable{};
+  bool const_borrow{};
+  bool mutable_borrow{};
+  bool copy_write{};
+  bool move_write{};
+  bool has_setter{};
+};
+
 class property;
 class property_accessor;
 
@@ -30,6 +40,7 @@ compile_property_accessor(const property& source) noexcept;
 namespace detail {
 class property_record;
 class property_access;
+struct member_path;
 } // namespace detail
 
 class type;
@@ -66,6 +77,9 @@ public:
   [[nodiscard]] std::size_t offset() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
+
+  /** @brief 查询当前实例属性的类型级访问权限。全局属性或不可转换的继承路径返回错误。 */
+  [[nodiscard]] result<property_permissions> permissions() const noexcept;
 
   /** @brief 绑定本代宿主上的实例属性，支持继承。宿主不匹配时返回空位置。
    * 位置借用宿主和注册表，两者须在使用位置期间存活。
@@ -143,11 +157,16 @@ private:
   friend class detail::property_access;
   friend CAORS_API property_accessor compile_property_accessor(const property& source) noexcept;
 
-  property(const detail::property_record* reflected_property, meta::type owner) noexcept;
+  property(const detail::property_record* reflected_property, meta::type owner,
+           const detail::member_path* path) noexcept;
+  template <bool Mutable>
+  basic_value_ref<Mutable> bind_host(typename basic_value_ref<Mutable>::host_ref host) const;
   [[nodiscard]] const detail::property_record* info() const noexcept;
 
   const detail::property_record* property_ = nullptr;
   meta::type owner_{};
+  meta::type frozen_value_type_{};
+  const detail::member_path* path_{};
 };
 
 } // namespace caors::meta

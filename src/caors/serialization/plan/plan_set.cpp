@@ -445,14 +445,17 @@ private:
           return at_field(plan_error{errc::invalid_field}, name);
         if (!names.insert(name).second)
           return at_field(plan_error{errc::duplicate_name}, name);
-        auto reader = meta::property_binding::compile(type, property);
-        if (!reader)
-          return at_field(plan_error{reader.error()}, name);
-        auto child = compile(reader->value_type(), depth + 1);
+        const auto member = type.same_context_type(declaring)
+                                ? property
+                                : type.find_property(property.name(), meta::member_search::include_bases);
+        auto access = member.permissions();
+        if (!access)
+          return at_field(plan_error{access.error()}, name);
+        auto child = compile(member.get_type(), depth + 1);
         if (!child)
           return at_field(std::move(child).error(), name);
         plans_.nodes[index].fields.push_back(
-            {base::string{name}, std::move(*reader), *child, option && option->required});
+            {base::string{name}, member, *access, *child, option && option->required});
       }
     }
     auto& node = plans_.nodes[index];
@@ -468,7 +471,7 @@ private:
         if (field == node.fields.end() || field->name != bound_fields[i] ||
             field->constructor_argument)
           return at_field(plan_error{errc::invalid_field}, bound_fields[i]);
-        if (field->binding.value_type().id() != parameters[i].native)
+        if (field->property.get_type().id() != parameters[i].native)
           return at_field(plan_error{errc::invalid_type}, bound_fields[i]);
         node.argument_fields.push_back(static_cast<std::size_t>(field - node.fields.begin()));
         field->constructor_argument = true;
@@ -557,7 +560,7 @@ result<void, plan_error> visit_fields(const detail::plan_node& node,
   for (const auto& field : node.fields) {
     meta::any owned;
     meta::const_any_ref child;
-    auto location = field.binding.bind(source.as_const());
+    auto location = field.property.bind(source.as_const());
     if (location.const_borrowable()) {
       child = location.try_borrow_const();
     } else {

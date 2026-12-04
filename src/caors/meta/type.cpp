@@ -92,7 +92,8 @@ property type::find_property(base::string_name property_name, member_search sear
 
   if (registry_ && registry_->frozen()) {
     const auto* field = detail::registry_access::state(*registry_)->find_property(id(), property_name);
-    return field ? detail::property_access::make(field->member, detail::type_access::make(registry_, field->declaring))
+    return field ? detail::property_access::make(
+                       field->member, detail::type_access::make(registry_, field->declaring), field)
                  : property{};
   }
 

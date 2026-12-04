@@ -256,7 +256,7 @@ TEST_CASE("meta - views remain valid for append-only registry", "[meta]") {
   CHECK(field.valid());
 }
 
-TEST_CASE("冻结的方法索引保留最近声明和多层基类地址，范围只枚举本地成员", "[meta][method]") {
+TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只枚举本地成员", "[meta][property][method]") {
   namespace meta = caors::meta;
   struct prefix {
     int guard = 93;
@@ -309,6 +309,22 @@ TEST_CASE("冻结的方法索引保留最近声明和多层基类地址，范围
   REQUIRE(static_cast<const void*>(&object) !=
           static_cast<const void*>(static_cast<root*>(&object)));
   auto host = meta::make_any_ref(type, object);
+  const auto field = type.find_property("value", inherited);
+  REQUIRE(field.get_owner_type().same_context_type(registry.resolve<root>()));
+  REQUIRE(field.permissions());
+  CHECK(field.permissions()->mutable_borrow);
+  CHECK(field.bind(host).try_borrow().data() == &object.value);
+  leaf second{};
+  CHECK(field.bind(meta::make_any_ref(type, std::as_const(second))).try_borrow_const().data() ==
+        &second.value);
+  root base{};
+  CHECK(field.bind(meta::make_any_ref(registry.resolve<root>(), base)).try_borrow().data() ==
+        &base.value);
+  meta::registry_builder other_builder;
+  auto other_registry = other_builder.build().value();
+  auto foreign = meta::make_any_ref(other_registry.resolve<leaf>(), second);
+  REQUIRE(foreign);
+  CHECK_FALSE(field.bind(foreign).valid());
   auto increment = type.find_method("increment", inherited);
   REQUIRE(increment);
   auto method = increment.resolve();

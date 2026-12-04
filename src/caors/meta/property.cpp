@@ -141,8 +141,13 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
 
 } // namespace
 
-property::property(const detail::property_record* property, meta::type owner) noexcept
-    : property_(property), owner_(std::move(owner)) {}
+property::property(const detail::property_record* property, meta::type owner,
+                   const detail::member_path* path) noexcept
+    : property_(property), owner_(owner), path_(path) {
+  const auto* registry = detail::type_access::registry_of(owner);
+  if (property && registry && registry->frozen())
+    frozen_value_type_ = property->storage_info(registry).value_type;
+}
 
 bool property::valid() const noexcept { return property_ != nullptr && property_->valid(); }
 
@@ -157,6 +162,8 @@ meta::type property::get_owner_type() const noexcept {
 }
 
 meta::type property::get_type() const noexcept {
+  if (frozen_value_type_)
+    return frozen_value_type_;
   const detail::property_record* property = info();
   return property ? property->storage_info(detail::type_access::registry_of(owner_)).value_type
                   : meta::type{};

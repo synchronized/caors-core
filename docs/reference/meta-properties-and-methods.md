@@ -538,7 +538,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `get_any()` / `try_set_any()`：按精确 C++ 运行期 `any` 读写属性。
 - 文本解析和自定义转换通过 `try_set_any` 的 `property_write_options` 启用。
 - `get_ref(host)`：请求与宿主权限相同的属性借用。属性只读时通过 `get_ref(host.as_const())` 读取。
-- 需要对多个同类型宿主重复访问同一属性时，包含 `caors/meta/property/binding.h`，通过 `meta::property_binding::compile(host_type, property)` 预解析继承路径和权限，再用 `binding.bind(host)` 取得位置。注册代须活过绑定，宿主须活过位置。
+- 对多个同类型宿主重复访问同一字段时，可保存 `type.find_property(name, member_search::include_bases)` 返回的 `property`，逐个调用 `property.bind(host)`。继承属性复用冻结索引中的基类转换路径；`property.permissions()` 可在绑定前查询类型级权限。注册代须活过句柄和位置，宿主须活过位置。
 - 对声明了稳定引用协议的属性，可用 `field.get_ref(host).capability<meta::cap::identity_reference>()` 绑定只读视图。
 - `meta::property` 不负责对象生命周期、对象身份解析或对象引用计数。对象关系、资源引用和其他领域语义
   应由 `objects`、`resources` 或序列化上下文中的 resolver 处理。

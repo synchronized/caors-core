@@ -50,7 +50,7 @@ position.try_set(9);
 
 拥有者为可写左值时，`borrow()` 返回 `any_ref`；const 左值的 `borrow()` 和任意左值的 `borrow_const()` 返回 `const_any_ref`。直接访问原生对象用 `owner.try_cast<T>()`，类型不匹配返回空指针。只读访问可写拥有者时用 `owner.try_cast<const T>()`。用 `owner.data()` 获取原生地址时，可写左值返回 `void*`，const 左值返回 `const void*`。先把临时拥有值保存为局部变量，再借用或取地址；拥有者移动、重置或销毁会使这些借用失效。
 
-属性绑定的 `bind(host)` 根据宿主权限返回 `value_ref` 或 `const_value_ref`，位置的 `try_borrow_const()` 总是返回 `const_any_ref`。若属性自身只读，可以从可写宿主的位置调用 `try_borrow_const()`；使用属性的直接接口时传 `host.as_const()`。成员方法及重载集的 `invoke(host, arguments)` 接受两种宿主，校验注册代并按声明的基类调整地址。
+`property.bind(host)` 根据宿主权限返回 `value_ref` 或 `const_value_ref`，位置的 `try_borrow_const()` 总是返回 `const_any_ref`。若属性自身只读，可以从可写宿主的位置调用 `try_borrow_const()`；使用属性的直接接口时传 `host.as_const()`。成员方法及重载集的 `invoke(host, arguments)` 接受两种宿主，校验注册代并按声明的基类调整地址。
 
 常见来源：
 
