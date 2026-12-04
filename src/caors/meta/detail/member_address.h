@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_MEMBER_ADDRESS_H_
-#define CAORS_META_DETAIL_MEMBER_ADDRESS_H_
+#pragma once
 
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/registry.h"
@@ -30,5 +29,3 @@ inline void* mutable_member_address(const meta::type& owner, const any_ref& host
 }
 
 } // namespace caors::meta::detail
-
-#endif

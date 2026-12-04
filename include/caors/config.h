@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CONFIG_H_
-#define CAORS_CONFIG_H_
+#pragma once
 
 #include <cstddef>
 
@@ -39,5 +38,3 @@ inline constexpr std::size_t default_new_alignment = alignof(std::max_align_t);
 #endif
 
 }
-
-#endif

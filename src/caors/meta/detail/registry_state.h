@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_REGISTRY_STATE_H_
-#define CAORS_META_DETAIL_REGISTRY_STATE_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
@@ -71,5 +70,3 @@ decltype(auto) read_registry_state(const registry_state& state, Callback&& callb
 }
 
 } // namespace caors::meta::detail
-
-#endif

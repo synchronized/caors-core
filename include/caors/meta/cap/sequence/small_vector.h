@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_SEQUENCE_SMALL_VECTOR_H_
-#define CAORS_META_CAP_SEQUENCE_SMALL_VECTOR_H_
+#pragma once
 
 #include "caors/base/small_vector.h"
 #include "caors/meta/cap/sequence/bulk_model.h"
@@ -48,5 +47,3 @@ struct sequence_traits<base::small_vector<T, InlineCapacity>>
 };
 
 } // namespace caors::meta::cap
-
-#endif

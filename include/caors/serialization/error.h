@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_ERROR_H_
-#define CAORS_SERIALIZATION_ERROR_H_
+#pragma once
 
 #include "caors/base/error.h"
 
@@ -33,5 +32,3 @@ enum class errc {
 namespace std {
 template <> struct is_error_code_enum<caors::serialization::errc> : true_type {};
 } // namespace std
-
-#endif

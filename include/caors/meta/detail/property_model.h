@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_PROPERTY_MODEL_H_
-#define CAORS_META_DETAIL_PROPERTY_MODEL_H_
+#pragma once
 
 #include "caors/meta/detail/constructor_access.h"
 #include "caors/meta/detail/native_type_ops_model.h"
@@ -430,5 +429,3 @@ template <typename Class, typename Property>
 }
 
 } // namespace caors::meta::detail
-
-#endif

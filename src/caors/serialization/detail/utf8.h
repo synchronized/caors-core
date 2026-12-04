@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_DETAIL_UTF8_H_
-#define CAORS_SERIALIZATION_DETAIL_UTF8_H_
+#pragma once
 
 #include <cstddef>
 #include <string_view>
@@ -35,5 +34,3 @@ namespace caors::serialization::detail {
 }
 
 } // namespace caors::serialization::detail
-
-#endif

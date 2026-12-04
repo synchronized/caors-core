@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_ASSOCIATIVE_H_
-#define CAORS_META_CAP_ASSOCIATIVE_H_
+#pragma once
 
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/detail/keyed_view_base.h"
@@ -117,5 +116,3 @@ public:
   }
 };
 } // namespace caors::meta::cap
-
-#endif

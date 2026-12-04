@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_METHOD_H_
-#define CAORS_META_METHOD_H_
+#pragma once
 
 #include "caors/base/export.h"
 #include "caors/meta/argument.h"
@@ -308,5 +307,3 @@ private:
 };
 
 } // namespace caors::meta
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_REGISTRATION_TYPE_BUILDER_H_
-#define CAORS_REGISTRATION_TYPE_BUILDER_H_
+#pragma once
 
 #include "caors/core/type_name.h"
 #include "caors/meta/annotated_construction.h"
@@ -564,5 +563,3 @@ template <typename T> [[nodiscard]] type_builder<T> type_() {
 }
 
 } // namespace caors::registration
-
-#endif

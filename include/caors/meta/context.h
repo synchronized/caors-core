@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CONTEXT_H_
-#define CAORS_META_CONTEXT_H_
+#pragma once
 
 #include "caors/base/export.h"
 #include "caors/meta/registry.h"
@@ -30,5 +29,3 @@ private:
 [[nodiscard]] CAORS_API context& default_context() noexcept;
 
 } // namespace caors::meta
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_DETAIL_RELATED_TYPE_H_
-#define CAORS_META_CAP_DETAIL_RELATED_TYPE_H_
+#pragma once
 
 #include "caors/meta/detail/native_type_descriptor_fwd.h"
 #include "caors/meta/detail/type_access.h"
@@ -14,5 +13,3 @@ template <typename T> meta::type related_type(const meta::type& owner) noexcept 
                : meta::type{};
 }
 } // namespace caors::meta::cap::detail
-
-#endif

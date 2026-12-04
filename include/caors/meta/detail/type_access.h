@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_TYPE_ACCESS_H_
-#define CAORS_META_DETAIL_TYPE_ACCESS_H_
+#pragma once
 
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/type.h"
@@ -38,5 +37,3 @@ public:
 };
 
 } // namespace caors::meta::detail
-
-#endif

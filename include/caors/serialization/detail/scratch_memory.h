@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_DETAIL_SCRATCH_MEMORY_H_
-#define CAORS_SERIALIZATION_DETAIL_SCRATCH_MEMORY_H_
+#pragma once
 
 #include "caors/memory/stack.h"
 
@@ -36,5 +35,3 @@ private:
 };
 
 } // namespace caors::serialization::detail
-
-#endif

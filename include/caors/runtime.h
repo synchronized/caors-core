@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_RUNTIME_H_
-#define CAORS_RUNTIME_H_
+#pragma once
 
 #include "caors/base/export.h"
 #include "caors/meta/context.h"
@@ -48,5 +47,3 @@ private:
 };
 
 } // namespace caors
-
-#endif

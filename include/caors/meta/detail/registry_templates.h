@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_REGISTRY_TEMPLATES_H_
-#define CAORS_META_DETAIL_REGISTRY_TEMPLATES_H_
+#pragma once
 
 #include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/error.h"
@@ -72,5 +71,3 @@ template <typename Child, typename Parent> [[nodiscard]] error registry::set_typ
 }
 
 } // namespace caors::meta
-
-#endif

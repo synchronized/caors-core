@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TESTS_META_PLUGIN_IDENTITY_TEST_SUPPORT_H_
-#define CAORS_TESTS_META_PLUGIN_IDENTITY_TEST_SUPPORT_H_
+#pragma once
 
 #include "caors/base/error.h"
 
@@ -28,6 +27,4 @@ using capability_key_fn = std::uint64_t (*)() noexcept;
 #define CAORS_TEST_PLUGIN_EXPORT extern "C" __declspec(dllexport)
 #else
 #define CAORS_TEST_PLUGIN_EXPORT extern "C" __attribute__((visibility("default")))
-#endif
-
 #endif

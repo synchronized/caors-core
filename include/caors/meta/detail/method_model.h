@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_METHOD_MODEL_H_
-#define CAORS_META_DETAIL_METHOD_MODEL_H_
+#pragma once
 
 #include "caors/meta/detail/argument_access.h"
 #include "caors/meta/detail/callable_signature.h"
@@ -322,5 +321,3 @@ template <typename Callable>
 }
 
 } // namespace caors::meta::detail
-
-#endif

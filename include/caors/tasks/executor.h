@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TASKS_EXECUTOR_H_
-#define CAORS_TASKS_EXECUTOR_H_
+#pragma once
 
 #include "caors/base/error.h"
 #include "caors/base/export.h"
@@ -64,5 +63,3 @@ private:
 inline void swap(executor& lhs, executor& rhs) noexcept { lhs.swap(rhs); }
 
 } // namespace caors::tasks
-
-#endif

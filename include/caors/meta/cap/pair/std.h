@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_PAIR_STD_H_
-#define CAORS_META_CAP_PAIR_STD_H_
+#pragma once
 
 #include "caors/meta/cap/pair/traits.h"
 
@@ -50,5 +49,3 @@ template <typename First, typename Second> struct pair_traits<std::pair<First, S
 };
 
 } // namespace caors::meta::cap
-
-#endif

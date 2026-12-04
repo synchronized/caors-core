@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_TUPLE_STD_H_
-#define CAORS_META_CAP_TUPLE_STD_H_
+#pragma once
 
 #include "caors/meta/cap/tuple/traits.h"
 
@@ -45,5 +44,3 @@ template <typename... Types> struct tuple_traits<std::tuple<Types...>> {
 };
 
 } // namespace caors::meta::cap
-
-#endif

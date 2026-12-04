@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TASKS_COROUTINE_H_
-#define CAORS_TASKS_COROUTINE_H_
+#pragma once
 
 #include "caors/tasks/request.h"
 
@@ -353,5 +352,3 @@ inline request spawn(executor target, async_operation operation, memory_resource
 }
 
 } // namespace caors::tasks
-
-#endif

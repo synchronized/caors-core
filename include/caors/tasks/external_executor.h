@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TASKS_EXTERNAL_EXECUTOR_H_
-#define CAORS_TASKS_EXTERNAL_EXECUTOR_H_
+#pragma once
 
 #include "caors/tasks/executor.h"
 
@@ -51,5 +50,3 @@ private:
 };
 
 } // namespace caors::tasks
-
-#endif

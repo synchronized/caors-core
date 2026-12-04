@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
-#ifndef CAORS_SERIALIZATION_BYTES_H_
-#define CAORS_SERIALIZATION_BYTES_H_
+#pragma once
 #include "caors/core/byte_buffer.h"
 #include "caors/base/result.h"
 #include <cstddef>
@@ -15,4 +14,3 @@ using byte_buffer_result = result<byte_buffer>;
   return byte_buffer{resource ? *resource : base::default_resource()};
 }
 }
-#endif

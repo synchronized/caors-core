@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_BINDING_H_
-#define CAORS_META_CAP_BINDING_H_
+#pragma once
 
 #include "caors/meta/cap/contract.h"
 
@@ -46,5 +45,3 @@ const cap::capability_binding<C>* selected_binding(const meta::type& owner) noex
       find_contract_binding(owner, cap::contract_id<C>()));
 }
 } // namespace caors::meta::cap::detail
-
-#endif

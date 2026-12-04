@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_TEMPORARY_MEMORY_H_
-#define CAORS_META_DETAIL_TEMPORARY_MEMORY_H_
+#pragma once
 
 #include "caors/memory/stack.h"
 
@@ -31,5 +30,3 @@ private:
 };
 
 } // namespace caors::meta::detail
-
-#endif

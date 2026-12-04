@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_DETAIL_KEYED_OPS_H_
-#define CAORS_META_CAP_DETAIL_KEYED_OPS_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 #include <cstddef>
@@ -48,5 +47,3 @@ struct keyed_container_ops {
 };
 
 } // namespace caors::meta::cap::detail
-
-#endif

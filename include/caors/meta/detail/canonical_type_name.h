@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_CANONICAL_TYPE_NAME_H_
-#define CAORS_META_DETAIL_CANONICAL_TYPE_NAME_H_
+#pragma once
 
 #include <string_view>
 #include <type_traits>
@@ -84,5 +83,3 @@ template <typename T> [[nodiscard]] constexpr std::string_view canonical_cpp_typ
 }
 
 } // namespace caors::meta::detail
-
-#endif

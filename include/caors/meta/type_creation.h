@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_TYPE_CREATION_H_
-#define CAORS_META_TYPE_CREATION_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 #include "caors/meta/annotated_construction.h"
@@ -18,5 +17,3 @@
  * `meta::any` 的完整定义。调用 `meta::type::create()`、`create_value()` 或处理返回的
  * `meta::any` 时，应包含本头或 `caors/meta.h`。
  */
-
-#endif

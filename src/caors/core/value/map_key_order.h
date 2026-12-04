@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_VALUE_MAP_KEY_ORDER_H_
-#define CAORS_CORE_VALUE_MAP_KEY_ORDER_H_
+#pragma once
 
 #include "caors/core/value/value.h"
 
@@ -26,5 +25,3 @@ inline bool map_key_less(const value& a, const value& b) noexcept {
   }
 }
 } // namespace caors::core::detail
-
-#endif

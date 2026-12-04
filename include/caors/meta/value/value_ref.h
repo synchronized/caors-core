@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_VALUE_VALUE_REF_H_
-#define CAORS_META_VALUE_VALUE_REF_H_
+#pragma once
 
 #include "caors/core/erased_storage.h"
 #include "caors/meta/cap/associative/contract.h"
@@ -269,5 +268,3 @@ using const_value_ref = basic_value_ref<false>;
                                                     memory_resource* resource = nullptr);
 
 } // namespace caors::meta
-
-#endif

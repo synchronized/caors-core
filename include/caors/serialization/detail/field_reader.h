@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_DETAIL_FIELD_READER_H_
-#define CAORS_SERIALIZATION_DETAIL_FIELD_READER_H_
+#pragma once
 
 #include "caors/base/result.h"
 #include "caors/core/containers.h"
@@ -53,5 +52,3 @@ public:
 };
 
 } // namespace caors::serialization
-
-#endif

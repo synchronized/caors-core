@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_NATIVE_TYPE_DESCRIPTOR_MODEL_H_
-#define CAORS_META_DETAIL_NATIVE_TYPE_DESCRIPTOR_MODEL_H_
+#pragma once
 
 #include "caors/core/type_guid.h"
 #include "caors/meta/cap/detail/intrinsic_capabilities.h"
@@ -59,5 +58,3 @@ template <typename T> [[nodiscard]] const native_type_descriptor* native_descrip
 }
 
 } // namespace caors::meta::detail
-
-#endif

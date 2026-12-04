@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TASKS_DETAIL_ABANDON_GUARD_H_
-#define CAORS_TASKS_DETAIL_ABANDON_GUARD_H_
+#pragma once
 
 #include "caors/tasks/task.h"
 
@@ -61,5 +60,3 @@ private:
 };
 
 } // namespace caors::tasks::detail
-
-#endif

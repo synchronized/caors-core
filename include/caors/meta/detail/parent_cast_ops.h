@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_PARENT_CAST_OPS_H_
-#define CAORS_META_DETAIL_PARENT_CAST_OPS_H_
+#pragma once
 
 #include "caors/base/type_id.h"
 
@@ -43,5 +42,3 @@ template <typename Child, typename Parent>
 }
 
 } // namespace caors::meta::detail
-
-#endif

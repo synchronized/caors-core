@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_PLATFORM_SHARED_LIBRARY_H_
-#define CAORS_PLATFORM_SHARED_LIBRARY_H_
+#pragma once
 
 #include "caors/base/result.h"
 #include "caors/base/export.h"
@@ -105,5 +104,3 @@ private:
 namespace std {
 template <> struct is_error_code_enum<caors::platform::library_errc> : true_type {};
 } // namespace std
-
-#endif

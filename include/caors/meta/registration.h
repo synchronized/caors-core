@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_REGISTRATION_H_
-#define CAORS_META_REGISTRATION_H_
+#pragma once
 
 #include "caors/base/export.h"
 #include "caors/base/error.h"
@@ -55,5 +54,3 @@ namespace detail {
       name##_caors_meta_registration_auto_register_instance{};                                     \
   }                                                                                                \
   static ::caors::error name()
-
-#endif

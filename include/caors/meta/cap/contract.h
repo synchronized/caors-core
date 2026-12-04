@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_CONTRACT_H_
-#define CAORS_META_CAP_CONTRACT_H_
+#pragma once
 
 #include "caors/meta/cap/identity.h"
 
@@ -23,5 +22,3 @@ template <typename Contract> capability_id contract_id() noexcept {
 /** @brief 无配置的协议使用空数据。 */
 struct empty_data {};
 } // namespace caors::meta::cap
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_VALUE_ANY_REF_H_
-#define CAORS_META_VALUE_ANY_REF_H_
+#pragma once
 
 #include "caors/meta/cap/access.h"
 #include "caors/meta/value/any.h"
@@ -249,5 +248,3 @@ using meta::any_ref;
 using meta::const_any_ref;
 
 } // namespace caors
-
-#endif

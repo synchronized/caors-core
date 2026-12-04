@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SRC_TASKS_TASK_QUEUE_H_
-#define CAORS_SRC_TASKS_TASK_QUEUE_H_
+#pragma once
 
 #include "caors/base/assert.h"
 #include "caors/tasks/task.h"
@@ -82,5 +81,3 @@ private:
 };
 
 } // namespace caors::tasks::detail
-
-#endif

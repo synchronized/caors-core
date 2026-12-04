@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TASKS_REQUEST_H_
-#define CAORS_TASKS_REQUEST_H_
+#pragma once
 
 #include "caors/config.h"
 #include "caors/base/error.h"
@@ -360,5 +359,3 @@ inline bool request::cancel() const { return detail::request_access::cancel(stat
 }
 
 } // namespace caors::tasks
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_VALUE_FWD_H_
-#define CAORS_META_VALUE_FWD_H_
+#pragma once
 
 #include "caors/base/memory_resource.h"
 #include "caors/base/string_name.h"
@@ -19,5 +18,3 @@ namespace caors::meta {
 class any;
 
 } // namespace caors::meta
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_SEQUENCE_INDEXED_EDIT_H_
-#define CAORS_META_CAP_SEQUENCE_INDEXED_EDIT_H_
+#pragma once
 
 #include "caors/meta/detail/native_type_ops_model.h"
 
@@ -54,5 +53,3 @@ template <typename Container> struct indexed_edit : indexed_reorder<Container> {
   }
 };
 } // namespace caors::meta::cap::detail
-
-#endif

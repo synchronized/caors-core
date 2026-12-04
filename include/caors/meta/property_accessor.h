@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_PROPERTY_ACCESSOR_H_
-#define CAORS_META_PROPERTY_ACCESSOR_H_
+#pragma once
 
 #include "caors/base/export.h"
 #include "caors/meta/property.h"
@@ -54,5 +53,3 @@ private:
 compile_property_accessor(const property& source) noexcept;
 
 } // namespace caors::meta
-
-#endif

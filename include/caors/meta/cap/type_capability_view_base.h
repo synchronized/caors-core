@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_TYPE_CAPABILITY_VIEW_BASE_H_
-#define CAORS_META_CAP_TYPE_CAPABILITY_VIEW_BASE_H_
+#pragma once
 
 #include "caors/meta/cap/access.h"
 #include "caors/meta/value/any_ref.h"
@@ -32,5 +31,3 @@ protected:
   const capability_binding<C>* binding_{};
 };
 } // namespace caors::meta::cap
-
-#endif

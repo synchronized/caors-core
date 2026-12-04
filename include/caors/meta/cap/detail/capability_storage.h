@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_DETAIL_CAPABILITY_STORAGE_H_
-#define CAORS_META_CAP_DETAIL_CAPABILITY_STORAGE_H_
+#pragma once
 
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/cap/identity.h"
@@ -69,5 +68,3 @@ struct capability_data {
 };
 
 } // namespace caors::meta::cap::detail
-
-#endif

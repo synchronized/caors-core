@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_WRAPPER_STD_H_
-#define CAORS_META_CAP_WRAPPER_STD_H_
+#pragma once
 
 #include "caors/meta/cap/wrapper/traits.h"
 
@@ -49,5 +48,3 @@ template <typename T> struct wrapper_traits<std::reference_wrapper<T>> {
 };
 
 } // namespace caors::meta::cap
-
-#endif

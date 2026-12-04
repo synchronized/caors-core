@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_SEQUENCE_STD_H_
-#define CAORS_META_CAP_SEQUENCE_STD_H_
+#pragma once
 
 #include "caors/core/containers.h"
 #include "caors/meta/cap/sequence/bulk_model.h"
@@ -359,5 +358,3 @@ template <typename T, typename Allocator> struct sequence_traits<std::forward_li
 };
 
 } // namespace caors::meta::cap
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_TYPES_H_
-#define CAORS_SERIALIZATION_TYPES_H_
+#pragma once
 
 #include "caors/base/type_id.h"
 #include "caors/core/value/value.h"
@@ -60,5 +59,3 @@ struct execution_options {
 using value_result = result<core::value>;
 
 } // namespace caors::serialization
-
-#endif

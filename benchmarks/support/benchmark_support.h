@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BENCHMARKS_SUPPORT_BENCHMARK_SUPPORT_H_
-#define CAORS_BENCHMARKS_SUPPORT_BENCHMARK_SUPPORT_H_
+#pragma once
 
 #include "caors/memory/tracking.h"
 #include "caors/meta.h"
@@ -86,5 +85,3 @@ void print_meta_wrapper_registration_samples();
 void print_allocation_samples();
 
 } // namespace caors::benchmarks
-
-#endif

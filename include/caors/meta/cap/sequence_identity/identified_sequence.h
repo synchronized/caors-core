@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_SEQUENCE_IDENTITY_IDENTIFIED_SEQUENCE_H_
-#define CAORS_META_CAP_SEQUENCE_IDENTITY_IDENTIFIED_SEQUENCE_H_
+#pragma once
 
 #include "caors/core/identified_sequence.h"
 #include "caors/meta/cap/sequence_identity/traits.h"
@@ -45,5 +44,3 @@ template <typename T> struct sequence_identity_traits<core::identified_sequence<
   }
 };
 } // namespace caors::meta::cap
-
-#endif

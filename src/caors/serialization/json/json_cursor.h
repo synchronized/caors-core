@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_DETAIL_JSON_CURSOR_H_
-#define CAORS_SERIALIZATION_DETAIL_JSON_CURSOR_H_
+#pragma once
 
 #include "caors/core/containers.h"
 #include "caors/serialization/error.h"
@@ -255,5 +254,3 @@ protected:
 };
 
 } // namespace caors::serialization::detail
-
-#endif

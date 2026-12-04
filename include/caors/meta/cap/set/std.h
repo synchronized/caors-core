@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_SET_STD_H_
-#define CAORS_META_CAP_SET_STD_H_
+#pragma once
 
 #include "caors/core/containers.h"
 #include "caors/meta/cap/detail/keyed_bulk_model.h"
@@ -78,5 +77,3 @@ struct set_traits<std::set<T, Compare, Allocator>>
 };
 
 } // namespace caors::meta::cap
-
-#endif

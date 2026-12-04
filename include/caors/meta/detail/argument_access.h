@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_ARGUMENT_ACCESS_H_
-#define CAORS_META_DETAIL_ARGUMENT_ACCESS_H_
+#pragma once
 
 #include "caors/base/guid.h"
 #include "caors/core/containers.h"
@@ -534,5 +533,3 @@ template <typename... Arguments>
 }
 
 } // namespace caors::meta::detail
-
-#endif

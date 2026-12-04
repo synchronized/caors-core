@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_H_
-#define CAORS_MEMORY_H_
+#pragma once
 
 #include "caors/memory/debug_tools.h"
 #include "caors/memory/debug_tracking.h"
@@ -13,5 +12,3 @@
 #include "caors/memory/stack.h"
 #include "caors/memory/tracking.h"
 #include "caors/memory/unique_ptr.h"
-
-#endif

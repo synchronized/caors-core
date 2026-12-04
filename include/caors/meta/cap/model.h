@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_MODEL_H_
-#define CAORS_META_CAP_MODEL_H_
+#pragma once
 
 namespace caors::meta::cap {
 /** @brief 按 Contract 偏特化，将强类型 Traits 装配为 capability_binding。 */
@@ -20,5 +19,3 @@ bool matches_model(const Binding& selected) {
 }
 } // namespace detail
 } // namespace caors::meta::cap
-
-#endif

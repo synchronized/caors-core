@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_VALUE_ANY_H_
-#define CAORS_META_VALUE_ANY_H_
+#pragma once
 
 #include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
@@ -182,5 +181,3 @@ namespace caors {
 using meta::any;
 
 } // namespace caors
-
-#endif

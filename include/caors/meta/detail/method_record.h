@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_METHOD_RECORD_H_
-#define CAORS_META_DETAIL_METHOD_RECORD_H_
+#pragma once
 
 #include "caors/core/containers.h"
 #include "caors/memory/resource.h"
@@ -744,5 +743,3 @@ private:
 };
 
 } // namespace caors::meta::detail
-
-#endif

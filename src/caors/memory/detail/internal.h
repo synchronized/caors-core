@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_DETAIL_INTERNAL_H_
-#define CAORS_MEMORY_DETAIL_INTERNAL_H_
+#pragma once
 
 #include "caors/memory.h"
 
@@ -32,5 +31,3 @@ void subtract_saturating(std::atomic<std::size_t>& value, std::size_t amount) no
 [[nodiscard]] memory_resource& resolve_resource(memory_resource* resource) noexcept;
 
 } // namespace caors::memory::detail
-
-#endif

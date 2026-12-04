@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TASKS_TASK_H_
-#define CAORS_TASKS_TASK_H_
+#pragma once
 
 #include "caors/core/unique_function.h"
 #include "caors/base/error.h"
@@ -118,5 +117,3 @@ private:
 inline void swap(task& lhs, task& rhs) noexcept { lhs.swap(rhs); }
 
 } // namespace caors::tasks
-
-#endif

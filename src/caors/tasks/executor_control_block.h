@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TASKS_EXECUTOR_CONTROL_BLOCK_H_
-#define CAORS_TASKS_EXECUTOR_CONTROL_BLOCK_H_
+#pragma once
 
 #include "caors/base/error.h"
 #include "caors/memory/resource.h"
@@ -40,5 +39,3 @@ inline void release_executor_control(executor_control_block* control) noexcept {
 }
 
 } // namespace caors::tasks::detail
-
-#endif

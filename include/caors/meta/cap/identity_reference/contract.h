@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_IDENTITY_REFERENCE_CONTRACT_H_
-#define CAORS_META_CAP_IDENTITY_REFERENCE_CONTRACT_H_
+#pragma once
 
 #include "caors/base/guid.h"
 #include "caors/base/type_id.h"
@@ -35,5 +34,3 @@ struct identity_reference {
   }
 };
 } // namespace caors::meta::cap
-
-#endif

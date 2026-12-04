@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_REPRESENTATION_CONTRACT_H_
-#define CAORS_META_CAP_REPRESENTATION_CONTRACT_H_
+#pragma once
 
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/value/any_ref.h"
@@ -31,5 +30,3 @@ struct representation {
   }
 };
 } // namespace caors::meta::cap
-
-#endif

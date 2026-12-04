@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_PROXY_H_
-#define CAORS_META_CAP_PROXY_H_
+#pragma once
 
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/error.h"
@@ -597,5 +596,3 @@ public:
       }                                                                                            \
     };                                                                                             \
   }
-
-#endif

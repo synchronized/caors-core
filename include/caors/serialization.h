@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_H_
-#define CAORS_SERIALIZATION_H_
+#pragma once
 
 #include "caors/math.h"
 #include "caors/meta/cap/intrinsic_traits.h"
@@ -20,5 +19,3 @@
 #include "caors/serialization/record_migration.h"
 #include "caors/serialization/types.h"
 #include "caors/serialization/writer.h"
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_NATIVE_TYPE_OPS_MODEL_H_
-#define CAORS_META_DETAIL_NATIVE_TYPE_OPS_MODEL_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 #include "caors/meta/cap/associative/traits.h"
@@ -295,5 +294,3 @@ template <typename T>
 }
 
 } // namespace caors::meta::detail
-
-#endif

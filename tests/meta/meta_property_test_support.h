@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TESTS_META_PROPERTY_TEST_SUPPORT_H_
-#define CAORS_TESTS_META_PROPERTY_TEST_SUPPORT_H_
+#pragma once
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
@@ -384,5 +383,3 @@ inline caors::any copy_integer(caors::meta::type type, int value) {
 }
 
 } // namespace test_meta
-
-#endif

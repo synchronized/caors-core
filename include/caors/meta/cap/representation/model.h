@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_REPRESENTATION_MODEL_H_
-#define CAORS_META_CAP_REPRESENTATION_MODEL_H_
+#pragma once
 
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
@@ -38,5 +37,3 @@ struct capability_model<representation, Traits> {
   }
 };
 } // namespace caors::meta::cap
-
-#endif

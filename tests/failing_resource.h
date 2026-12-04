@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TESTS_FAILING_RESOURCE_H_
-#define CAORS_TESTS_FAILING_RESOURCE_H_
+#pragma once
 
 #include <cstddef>
 #include <limits>
@@ -36,5 +35,3 @@ private:
 };
 
 } // namespace caors::tests
-
-#endif

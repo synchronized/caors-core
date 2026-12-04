@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_H_
-#define CAORS_META_H_
+#pragma once
 
 #include "caors/meta/argument.h"
 #include "caors/meta/cap/argument_conversion.h"
@@ -25,5 +24,3 @@
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/type_creation.h"
 #include "caors/meta/value.h"
-
-#endif

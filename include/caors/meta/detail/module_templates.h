@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_MODULE_TEMPLATES_H_
-#define CAORS_META_DETAIL_MODULE_TEMPLATES_H_
+#pragma once
 
 #include "caors/meta/detail/method_model.h"
 #include "caors/meta/detail/module_record.h"
@@ -69,5 +68,3 @@ module_builder& module_builder::function(std::string_view name, Callable&& calla
 }
 
 } // namespace caors::meta
-
-#endif

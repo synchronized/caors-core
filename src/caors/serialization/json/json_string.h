@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_DETAIL_JSON_STRING_H_
-#define CAORS_SERIALIZATION_DETAIL_JSON_STRING_H_
+#pragma once
 
 #include <string_view>
 
@@ -66,5 +65,3 @@ template <typename Append> bool append_json_string(std::string_view value, Appen
 }
 
 } // namespace caors::serialization::detail
-
-#endif

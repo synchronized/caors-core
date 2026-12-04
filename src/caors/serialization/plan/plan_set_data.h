@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
-#define CAORS_SERIALIZATION_DETAIL_PLAN_SET_DATA_H_
+#pragma once
 
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
@@ -189,5 +188,3 @@ unexpected<plan_error> at_index(plan_error reason, std::size_t index);
 result<void, plan_error> qualify_operations(const plan_set_data& plans, std::size_t index,
                                             plan_operation requested);
 } // namespace caors::serialization::detail
-
-#endif

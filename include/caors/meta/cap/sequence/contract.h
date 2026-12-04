@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_SEQUENCE_CONTRACT_H_
-#define CAORS_META_CAP_SEQUENCE_CONTRACT_H_
+#pragma once
 
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
@@ -75,5 +74,3 @@ struct sequence {
 };
 
 } // namespace caors::meta::cap
-
-#endif

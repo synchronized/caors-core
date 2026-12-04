@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_REGISTRATION_ENUM_BUILDER_H_
-#define CAORS_REGISTRATION_ENUM_BUILDER_H_
+#pragma once
 
 #include "caors/meta/detail/pending_type_record.h"
 #include "caors/meta/detail/native_type_descriptor_model.h"
@@ -283,5 +282,3 @@ template <typename T> [[nodiscard]] enum_builder<T> enum_(std::string_view name)
 }
 
 } // namespace caors::registration
-
-#endif

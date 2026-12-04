@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_TUPLE_TRAITS_H_
-#define CAORS_META_CAP_TUPLE_TRAITS_H_
+#pragma once
 
 namespace caors::meta::cap {
 
@@ -12,5 +11,3 @@ template <typename T> struct tuple_traits {
 };
 
 } // namespace caors::meta::cap
-
-#endif

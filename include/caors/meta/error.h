@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_ERROR_H_
-#define CAORS_META_ERROR_H_
+#pragma once
 
 #include "caors/base/error.h"
 
@@ -40,5 +39,3 @@ enum class registration_errc {
 namespace std {
 template <> struct is_error_code_enum<caors::meta::registration_errc> : true_type {};
 } // namespace std
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_REGISTRATION_BATCH_H_
-#define CAORS_REGISTRATION_BATCH_H_
+#pragma once
 
 #include "caors/core/type_name.h"
 #include "caors/core/containers.h"
@@ -285,5 +284,3 @@ private:
 [[nodiscard]] inline batch_builder batch() noexcept { return batch(meta::default_context()); }
 
 } // namespace caors::registration
-
-#endif

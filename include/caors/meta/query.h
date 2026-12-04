@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_QUERY_H_
-#define CAORS_META_QUERY_H_
+#pragma once
 
 #include "caors/meta/context.h"
 #include "caors/meta/detail/native_type_descriptor_model.h"
@@ -57,5 +56,3 @@ template <typename T> [[nodiscard]] type find() { return find<T>(default_context
 [[nodiscard]] CAORS_API bool is_a(context& ctx, type_id id, type_id base_id);
 
 } // namespace caors::meta
-
-#endif

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_CAP_INTRINSIC_TRAITS_H_
-#define CAORS_META_CAP_INTRINSIC_TRAITS_H_
+#pragma once
 
 // 原生描述符统一从此处装配内置适配，调用方的包含顺序不参与选择。
 #include "caors/meta/cap/enumeration/std.h"
@@ -19,5 +18,3 @@
 #include "caors/meta/cap/tuple/std.h"
 #include "caors/meta/cap/variant/std.h"
 #include "caors/meta/cap/wrapper/std.h"
-
-#endif

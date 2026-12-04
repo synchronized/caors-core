@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_TYPE_VIEW_H_
-#define CAORS_META_DETAIL_TYPE_VIEW_H_
+#pragma once
 
 #include "caors/meta/detail/native_type_descriptor_fwd.h"
 #include "caors/meta/type.h"
@@ -19,5 +18,3 @@ template <typename T> type resolve_native_type(const registry* context) noexcept
 }
 
 } // namespace caors::meta::detail
-
-#endif

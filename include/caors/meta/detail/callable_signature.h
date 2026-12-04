@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_CALLABLE_SIGNATURE_H_
-#define CAORS_META_DETAIL_CALLABLE_SIGNATURE_H_
+#pragma once
 
 #include <type_traits>
 
@@ -43,5 +42,3 @@ using callable_signature_t =
     typename callable_signature<decltype(&std::decay_t<Callable>::operator())>::type;
 
 } // namespace caors::meta::detail
-
-#endif

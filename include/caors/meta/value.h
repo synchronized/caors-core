@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_VALUE_H_
-#define CAORS_META_VALUE_H_
+#pragma once
 
 #include "caors/meta/value/any.h"
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/value/value_path.h"
-
-#endif

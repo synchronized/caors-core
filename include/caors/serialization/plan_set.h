@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_PLAN_SET_H_
-#define CAORS_SERIALIZATION_PLAN_SET_H_
+#pragma once
 
 #include "caors/core/value/value.h"
 #include "caors/meta/registry_ref.h"
@@ -127,5 +126,3 @@ private:
 };
 
 } // namespace caors::serialization
-
-#endif
