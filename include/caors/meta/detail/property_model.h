@@ -16,9 +16,10 @@
 
 namespace caors::meta::detail {
 
-template <typename T> [[nodiscard]] bool property_type_matches_name(std::string_view name) {
+template <typename T>
+[[nodiscard]] bool property_type_matches_name(const registry& context, std::string_view name) {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  const meta::type registered = caors::meta::find<type>();
+  const meta::type registered = context.find_type(runtime_type_of<type>());
   return registered && !registered.name().empty() && registered.name() == name;
 }
 
@@ -28,23 +29,16 @@ template <typename Value>
   if constexpr (std::is_const_v<Value>) {
     return false;
   } else {
-    const meta::type expected = meta::resolve<value_type>();
+    if (!source || !source->template matches_type<value_type>())
+      return false;
+    const meta::type expected = source->get_type();
     const meta::value_storage_ops* value_ops = expected.get_raw_ops<meta::value_storage_ops>();
-    if (storage == nullptr || source == nullptr || !source->valid() ||
-        source->get_type().id() != expected.id() || value_ops == nullptr ||
-        source->size() != value_ops->layout.size ||
+    if (storage == nullptr || value_ops == nullptr || source->size() != value_ops->layout.size ||
         source->alignment() != value_ops->layout.alignment || value_ops->ops.assign == nullptr) {
       return false;
     }
     return value_ops->ops.assign(storage, source->data());
   }
-}
-
-// 在计划所属的一代中解析属性类型，允许未注册的内建类型使用其静态描述。
-template <typename T> meta::type storage_value_type(const property_storage_info& request) {
-  if (request.context)
-    return make_type_view(*request.context, static_type_id<T>(), static_type_record_ptr_of<T>());
-  return meta::resolve<T>();
 }
 
 template <typename Class, typename Property, Property Class::* Member = nullptr>
@@ -74,16 +68,16 @@ struct member_property_model {
 
     switch (kind) {
     case property_request_kind::owner_type:
-      payload.get<property_type_request>().result = meta::resolve<Class>();
+      payload.get<property_type_request>().result = resolve_record_type<Class>(nullptr);
       return true;
     case property_request_kind::value_type:
-      payload.get<property_type_request>().result = meta::resolve<value_type>();
+      payload.get<property_type_request>().result = resolve_record_type<value_type>(nullptr);
       return true;
     case property_request_kind::storage_info:
       payload.get<property_storage_info>() = property_storage_info{
           Member == nullptr ? property_storage_kind::member : property_storage_kind::accessor,
           model.offset,
-          storage_value_type<value_type>(payload.get<property_storage_info>()),
+          resolve_record_type<value_type>(payload.get<property_storage_info>().context),
           !std::is_const_v<Property>,
           true,
           !std::is_const_v<Property>,
@@ -103,22 +97,9 @@ struct member_property_model {
     case property_request_kind::get_any: {
       auto& request = payload.get<property_get_any_request>();
       const auto* value = static_cast<const value_type*>(model.data(request.object));
-      request.result =
-          value != nullptr ? any::copy_from_raw(meta::resolve<value_type>(), value) : any{};
-      return true;
-    }
-    case property_request_kind::get_const_ref: {
-      auto& request = payload.get<property_get_const_ref_request>();
-      const auto* value = static_cast<const value_type*>(model.data(request.object));
-      request.result =
-          value != nullptr ? any_ref::from(meta::resolve<value_type>(), value) : any_ref{};
-      return true;
-    }
-    case property_request_kind::get_mutable_ref: {
-      auto& request = payload.get<property_get_mutable_ref_request>();
-      auto* value = static_cast<value_type*>(model.mutable_data(request.object));
-      request.result =
-          value != nullptr ? any_ref::from(meta::resolve<value_type>(), value) : any_ref{};
+      request.result = value != nullptr
+                           ? any::copy_from_raw(request.value_type, value, request.resource)
+                           : any{};
       return true;
     }
     case property_request_kind::set_any: {
@@ -212,16 +193,16 @@ struct accessor_property_model {
 
     switch (kind) {
     case property_request_kind::owner_type:
-      payload.get<property_type_request>().result = meta::resolve<Class>();
+      payload.get<property_type_request>().result = resolve_record_type<Class>(nullptr);
       return true;
     case property_request_kind::value_type:
-      payload.get<property_type_request>().result = meta::resolve<value_type>();
+      payload.get<property_type_request>().result = resolve_record_type<value_type>(nullptr);
       return true;
     case property_request_kind::storage_info:
       payload.get<property_storage_info>() = property_storage_info{
           property_storage_kind::accessor,
           0,
-          storage_value_type<value_type>(payload.get<property_storage_info>()),
+          resolve_record_type<value_type>(payload.get<property_storage_info>().context),
           writable(),
           std::is_lvalue_reference_v<return_type>,
           false,
@@ -260,7 +241,7 @@ struct accessor_property_model {
       else {
         if (!request.object)
           return true;
-        auto type = request.value_type ? request.value_type : meta::resolve<value_type>();
+        const auto& type = request.value_type;
         if constexpr (!std::is_reference_v<return_type>) {
           request.result = constructor_access::generate<value_type>(
               type, request.resource, [&]() -> value_type { return model.get(request.object); });
@@ -270,31 +251,6 @@ struct accessor_property_model {
         }
         return true;
       }
-    }
-    case property_request_kind::get_const_ref: {
-      auto& request = payload.get<property_get_const_ref_request>();
-      if constexpr (std::is_lvalue_reference_v<return_type>) {
-        request.result = request.object != nullptr
-                             ? any_ref::from(meta::resolve<value_type>(),
-                                             std::addressof(model.get(request.object)))
-                             : any_ref{};
-      } else {
-        request.result = {};
-      }
-      return true;
-    }
-    case property_request_kind::get_mutable_ref: {
-      auto& request = payload.get<property_get_mutable_ref_request>();
-      if constexpr (std::is_lvalue_reference_v<return_type> &&
-                    !std::is_const_v<std::remove_reference_t<return_type>>) {
-        request.result = request.object != nullptr
-                             ? any_ref::from(meta::resolve<value_type>(),
-                                             std::addressof(model.get(request.object)))
-                             : any_ref{};
-      } else {
-        request.result = {};
-      }
-      return true;
     }
     case property_request_kind::set_any: {
       auto& request = payload.get<property_set_any_request>();
@@ -352,13 +308,13 @@ template <typename Property> struct global_property_model {
       payload.get<property_type_request>().result = {};
       return true;
     case property_request_kind::value_type:
-      payload.get<property_type_request>().result = meta::resolve<value_type>();
+      payload.get<property_type_request>().result = resolve_record_type<value_type>(nullptr);
       return true;
     case property_request_kind::storage_info:
       payload.get<property_storage_info>() = property_storage_info{
           property_storage_kind::global,
           0,
-          storage_value_type<value_type>(payload.get<property_storage_info>()),
+          resolve_record_type<value_type>(payload.get<property_storage_info>().context),
           !std::is_const_v<Property>,
           true,
           !std::is_const_v<Property>,
@@ -378,26 +334,8 @@ template <typename Property> struct global_property_model {
     case property_request_kind::get_any: {
       auto& request = payload.get<property_get_any_request>();
       request.result = model.value != nullptr
-                           ? any::copy_from_raw(meta::resolve<value_type>(), model.value)
+                           ? any::copy_from_raw(request.value_type, model.value, request.resource)
                            : any{};
-      return true;
-    }
-    case property_request_kind::get_const_ref: {
-      auto& request = payload.get<property_get_const_ref_request>();
-      request.result = model.value != nullptr
-                           ? any_ref::from(meta::resolve<value_type>(), model.value)
-                           : any_ref{};
-      return true;
-    }
-    case property_request_kind::get_mutable_ref: {
-      auto& request = payload.get<property_get_mutable_ref_request>();
-      if constexpr (std::is_const_v<Property>) {
-        request.result = {};
-      } else {
-        request.result = model.value != nullptr
-                             ? any_ref::from(meta::resolve<value_type>(), model.value)
-                             : any_ref{};
-      }
       return true;
     }
     case property_request_kind::set_any: {
@@ -416,12 +354,12 @@ template <typename Property> struct global_property_model {
 };
 
 template <typename Class, typename Property>
-[[nodiscard]] property_record make_property_record(std::string_view name,
+[[nodiscard]] property_record make_property_record(const registry& context, std::string_view name,
                                                    std::string_view type_name, std::size_t offset,
                                                    memory::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
-  if (!meta::resolve<property_type>() ||
-      (!type_name.empty() && !property_type_matches_name<property_type>(type_name))) {
+  if (!resolve_record_type<property_type>(nullptr) ||
+      (!type_name.empty() && !property_type_matches_name<property_type>(context, type_name))) {
     return {};
   }
 
@@ -436,7 +374,7 @@ template <typename Property>
 make_global_property_record(std::string_view name, Property* pointer,
                             memory::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
-  if (pointer == nullptr || !meta::resolve<property_type>()) {
+  if (pointer == nullptr || !resolve_record_type<property_type>(nullptr)) {
     return {};
   }
 
@@ -453,7 +391,7 @@ make_readonly_property_record(std::string_view name, Getter getter,
   using getter_traits = const_member_getter_traits<Getter>;
   static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
   using value_type = typename getter_traits::value_type;
-  if (!meta::resolve<value_type>()) {
+  if (!resolve_record_type<value_type>(nullptr)) {
     return {};
   }
 
@@ -476,7 +414,7 @@ make_accessor_property_record(std::string_view name, Getter getter, Setter sette
   static_assert(
       std::is_same_v<typename getter_traits::value_type, typename setter_traits::value_type>);
   using value_type = typename getter_traits::value_type;
-  if (!meta::resolve<value_type>()) {
+  if (!resolve_record_type<value_type>(nullptr)) {
     return {};
   }
 

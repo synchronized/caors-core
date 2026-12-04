@@ -8,6 +8,8 @@
 #include "caors/core/containers.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/cap/enumeration.h"
+#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type_view.h"
 
 #include <array>
 #include <charconv>
@@ -23,6 +25,13 @@
 #include <utility>
 
 namespace caors::meta::detail {
+
+// 匹配和实调共享同一目的注册代；公开调用选项只描述转换策略。
+struct argument_resolution_options : argument_match_options {
+  argument_resolution_options(argument_match_options options = {}, const registry* target = nullptr)
+      : argument_match_options(options), context(target) {}
+  const registry* context;
+};
 
 template <typename T> using argument_value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
@@ -92,7 +101,7 @@ template <typename Target, typename Source>
 }
 
 template <typename Target, typename Source>
-[[nodiscard]] std::optional<any> try_convert_numeric_from(const argument& value,
+[[nodiscard]] std::optional<any> try_convert_numeric_from(const argument& value, meta::type target,
                                                           memory::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   using source_type = std::remove_cv_t<std::remove_reference_t<Source>>;
@@ -106,7 +115,7 @@ template <typename Target, typename Source>
     }
 
     const target_type converted = static_cast<target_type>(*source);
-    return any::from(converted, resource);
+    return any::copy_from_raw(target, &converted, resource);
   } else {
     return std::nullopt;
   }
@@ -114,44 +123,46 @@ template <typename Target, typename Source>
 
 template <typename Target>
 [[nodiscard]] std::optional<any> try_convert_numeric_argument(const argument& value,
+                                                              meta::type target,
                                                               memory::memory_resource* resource) {
-  if (auto converted = try_convert_numeric_from<Target, char>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, char>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, signed char>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, signed char>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, unsigned char>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, unsigned char>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, short>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, short>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, unsigned short>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, unsigned short>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, int>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, int>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, unsigned int>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, unsigned int>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, long>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, long>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, unsigned long>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, unsigned long>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, long long>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, long long>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, unsigned long long>(value, resource)) {
+  if (auto converted =
+          try_convert_numeric_from<Target, unsigned long long>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, float>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, float>(value, target, resource)) {
     return converted;
   }
-  if (auto converted = try_convert_numeric_from<Target, double>(value, resource)) {
+  if (auto converted = try_convert_numeric_from<Target, double>(value, target, resource)) {
     return converted;
   }
 
@@ -160,7 +171,8 @@ template <typename Target>
 
 template <typename Target>
 [[nodiscard]] std::optional<any> try_convert_numeric_argument(const argument& value) {
-  return try_convert_numeric_argument<Target>(value, nullptr);
+  return try_convert_numeric_argument<Target>(
+      value, resolve_record_type<Target>(type_access::registry_of(value.get_type())), nullptr);
 }
 
 [[nodiscard]] inline std::optional<std::string_view>
@@ -267,7 +279,7 @@ template <typename Target>
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<any> try_parse_string_argument(const argument& value,
+[[nodiscard]] std::optional<any> try_parse_string_argument(const argument& value, meta::type target,
                                                            memory::memory_resource* resource) {
   using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
   const std::optional<std::string_view> text = try_get_argument_string_view(value);
@@ -281,28 +293,31 @@ template <typename Target>
       return std::nullopt;
     }
 
-    return any::from(parsed, resource);
+    return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_floating_point_v<target_type>) {
     target_type parsed{};
     if (!parse_floating_argument(*text, parsed)) {
       return std::nullopt;
     }
 
-    return any::from(parsed, resource);
+    return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, base::string_name>) {
-    return any::from(base::string_name{*text}, resource);
+    const base::string_name parsed{*text};
+    return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, core::string>) {
-    return any::from(core::string{*text}, resource);
+    const core::string parsed{*text};
+    return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, std::string>) {
-    return any::from(std::string{*text}, resource);
+    const std::string parsed{*text};
+    return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, base::guid>) {
     const std::optional<base::guid> parsed = base::guid::parse(*text);
-    return parsed.has_value() ? std::optional<any>{any::from(*parsed, resource)} : std::nullopt;
+    return parsed.has_value() ? std::optional<any>{any::copy_from_raw(target, &*parsed, resource)}
+                              : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {
-    const meta::type enum_type = meta::resolve<target_type>();
-    const auto facade = enum_type.capability<cap::enumeration>();
+    const auto facade = target.capability<cap::enumeration>();
     target_type parsed{};
-    auto view = facade.template bind<cap::access::read_write>(any_ref::from(enum_type, &parsed));
+    auto view = facade.template bind<cap::access::read_write>(any_ref::from(target, &parsed));
     if (!view)
       return std::nullopt;
     cap::enumeration_number number;
@@ -319,28 +334,26 @@ template <typename Target>
     }
     if (!view->write(number))
       return std::nullopt;
-    return any::from(parsed, resource);
+    return any::copy_from_raw(target, &parsed, resource);
   } else {
     return std::nullopt;
   }
 }
 
-template <typename Target>
-[[nodiscard]] std::optional<any> try_convert_custom_argument(const argument& value) {
-  using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
+[[nodiscard]] inline std::optional<any> try_convert_custom_argument(const argument& value,
+                                                                    meta::type target) {
   const auto source = value.get_type();
   if (!value || !source)
     return std::nullopt;
 
   const auto* ops = static_cast<const argument_conversion_ops*>(
       find_type_capability(source, capability_key_of<argument_conversion_ops>()));
-  const meta::type target = meta::resolve<target_type>();
   if (ops == nullptr || !ops->valid() || !target || !ops->can_convert(target)) {
     return std::nullopt;
   }
 
   any converted = ops->convert(value, target);
-  if (!converted.template matches_type<target_type>()) {
+  if (!converted.get_type().same_context_type(target)) {
     return std::nullopt;
   }
 
@@ -349,28 +362,34 @@ template <typename Target>
 
 template <typename Target>
 [[nodiscard]] std::optional<any> try_convert_argument(const argument& value,
-                                                      argument_match_options options) {
+                                                      argument_resolution_options options) {
   using value_type = argument_value_type<Target>;
   if constexpr (std::is_reference_v<Target>) {
     return std::nullopt;
   } else {
+    if (options.conversion_policy == argument_conversion_policy::exact_only &&
+        !options.allow_custom_conversions)
+      return std::nullopt;
+    const auto target = resolve_record_type<value_type>(
+        options.context ? options.context : type_access::registry_of(value.get_type()));
     if constexpr (std::is_arithmetic_v<value_type>) {
       if (options.conversion_policy == argument_conversion_policy::numeric_safe) {
         if (auto converted =
-                try_convert_numeric_argument<value_type>(value, options.scratch_resource)) {
+                try_convert_numeric_argument<value_type>(value, target, options.scratch_resource)) {
           return converted;
         }
       }
     }
 
     if (options.conversion_policy == argument_conversion_policy::string_parse) {
-      if (auto converted = try_parse_string_argument<value_type>(value, options.scratch_resource)) {
+      if (auto converted =
+              try_parse_string_argument<value_type>(value, target, options.scratch_resource)) {
         return converted;
       }
     }
 
     if (options.allow_custom_conversions) {
-      if (auto converted = try_convert_custom_argument<value_type>(value)) {
+      if (auto converted = try_convert_custom_argument(value, target)) {
         return converted;
       }
     }
@@ -380,10 +399,10 @@ template <typename Target>
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<any> try_convert_argument(const argument& value,
-                                                      argument_conversion_policy policy,
-                                                      bool allow_custom_conversions) {
-  argument_match_options options{};
+[[nodiscard]] std::optional<any>
+try_convert_argument(const argument& value, argument_conversion_policy policy,
+                     bool allow_custom_conversions, const registry* context) {
+  argument_resolution_options options{{}, context};
   options.conversion_policy = policy;
   options.allow_custom_conversions = allow_custom_conversions;
   return try_convert_argument<Target>(value, options);
@@ -391,7 +410,7 @@ template <typename Target>
 
 template <typename Parameter>
 [[nodiscard]] argument_match_rank argument_rank(const argument& value,
-                                                argument_match_options options) noexcept {
+                                                argument_resolution_options options) noexcept {
   if (argument_matches<Parameter>(value)) {
     return argument_match_rank::exact;
   }
@@ -406,7 +425,7 @@ template <typename Parameter>
 }
 
 template <typename Parameter>
-[[nodiscard]] argument prepare_argument(const argument& value, argument_match_options options,
+[[nodiscard]] argument prepare_argument(const argument& value, argument_resolution_options options,
                                         vector<any>& owners, std::size_t capacity) {
   if (argument_matches<Parameter>(value)) {
     return value;
@@ -459,8 +478,9 @@ template <typename Parameter> argument_pass_type<Parameter> argument_value(const
 
 // 空参数包展开后不会访问匹配选项或游标。
 template <typename... Arguments>
-[[nodiscard]] bool arguments_match(std::span<const argument> arguments,
-                                   [[maybe_unused]] argument_match_options options = {}) noexcept {
+[[nodiscard]] bool
+arguments_match(std::span<const argument> arguments,
+                [[maybe_unused]] argument_resolution_options options = {}) noexcept {
   if (arguments.size() != sizeof...(Arguments)) {
     return false;
   }
@@ -473,7 +493,7 @@ template <typename... Arguments>
 template <typename... Arguments>
 [[nodiscard]] argument_match_rank
 arguments_rank(std::span<const argument> arguments,
-               [[maybe_unused]] argument_match_options options = {}) noexcept {
+               [[maybe_unused]] argument_resolution_options options = {}) noexcept {
   if (arguments.size() != sizeof...(Arguments)) {
     return argument_match_rank::none;
   }
@@ -496,7 +516,7 @@ arguments_rank(std::span<const argument> arguments,
 template <typename... Arguments>
 [[nodiscard]] vector<argument> prepare_arguments(std::span<const argument> arguments,
                                                  vector<any>& owners,
-                                                 argument_match_options options = {}) {
+                                                 argument_resolution_options options = {}) {
   if (arguments.size() != sizeof...(Arguments)) {
     return {};
   }

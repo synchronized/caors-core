@@ -33,8 +33,6 @@ enum class property_request_kind : std::uint32_t {
   const_data = 4,
   mutable_data = 5,
   get_any = 6,
-  get_const_ref = 7,
-  get_mutable_ref = 8,
   set_any = 9,
 };
 
@@ -71,16 +69,6 @@ struct property_get_any_request {
   any result{};
   meta::type value_type{};
   memory_resource* resource = nullptr;
-};
-
-struct property_get_const_ref_request {
-  const void* object = nullptr;
-  any_ref result{};
-};
-
-struct property_get_mutable_ref_request {
-  void* object = nullptr;
-  any_ref result{};
 };
 
 struct property_set_any_request {
@@ -241,34 +229,21 @@ public:
                : nullptr;
   }
 
-  [[nodiscard]] any get_value(const void* object, meta::type value_type = {},
+  [[nodiscard]] any get_value(const void* object, meta::type value_type,
                               memory_resource* resource = nullptr) const {
     property_get_any_request request{object, {}, std::move(value_type), resource};
     (void)wrapper_.invoke(property_request_kind::get_any, request_payload{request});
     return std::move(request.result);
   }
 
-  [[nodiscard]] any_ref get_ref(const void* object) const {
-    property_get_const_ref_request request{object};
-    (void)wrapper_.invoke(property_request_kind::get_const_ref, request_payload{request});
-    return request.result;
+  [[nodiscard]] any_ref get_ref(meta::type type, const void* object) const {
+    return any_ref_access::from_erased(type, data(object), false);
   }
 
-  [[nodiscard]] any_ref get_ref(void* object) const {
-    property_get_mutable_ref_request mutable_request{object};
-    if (wrapper_.invoke(property_request_kind::get_mutable_ref, request_payload{mutable_request}) &&
-        mutable_request.result) {
-      return mutable_request.result;
-    }
-    return get_ref(static_cast<const void*>(object));
-  }
-
-  [[nodiscard]] any_ref get_ref_unchecked(meta::type, const void* object) const {
-    return get_ref(object);
-  }
-
-  [[nodiscard]] any_ref get_ref_unchecked(meta::type, void* object) const {
-    return get_ref(object);
+  [[nodiscard]] any_ref get_ref(meta::type type, void* object) const {
+    if (void* address = mutable_data(object))
+      return any_ref_access::from_erased(type, address, true);
+    return get_ref(type, static_cast<const void*>(object));
   }
 
   bool try_set_value(void* object, const any& source) const {
@@ -279,7 +254,6 @@ public:
     return wrapper_.invoke(property_request_kind::set_any, request_payload{request}) &&
            request.result;
   }
-
 
 private:
   string_name name_{};

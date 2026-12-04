@@ -312,8 +312,12 @@ type make_type_view(registry& registry, type_id id, const type_record* fallback)
 }
 
 type make_type_view(const registry& registry, type_id id, const type_record* fallback) noexcept {
-  if (id) {
-    meta::type registered = registry.find_type(id);
+  return make_type_view(&registry, id, fallback);
+}
+
+type make_type_view(const registry* context, type_id id, const type_record* fallback) noexcept {
+  if (context && id) {
+    meta::type registered = context->find_type(id);
     if (registered) {
       return registered;
     }
@@ -323,7 +327,7 @@ type make_type_view(const registry& registry, type_id id, const type_record* fal
     return {};
   }
 
-  return type_access::make(&registry, fallback);
+  return type_access::make(context, fallback);
 }
 
 } // namespace detail

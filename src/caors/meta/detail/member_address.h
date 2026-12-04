@@ -10,6 +10,11 @@
 
 namespace caors::meta::detail {
 
+// 旧的模块级函数与全局属性没有声明类型，沿用其注册时的默认环境。
+inline const registry* member_registry(const meta::type& owner) noexcept {
+  return owner ? type_access::registry_of(owner) : &get_registry();
+}
+
 // 成员调用在宿主所属注册代校验声明类型，并按登记的继承关系调整子对象地址。
 template <cap::access A>
 const void* member_address(const meta::type& owner, const basic_any_ref<A>& host) {

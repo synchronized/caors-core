@@ -375,18 +375,12 @@ private:
                   "registration::type_builder::property requires a data member pointer");
     using traits_type = detail::member_object_pointer_traits<Member>;
     using owner_type = typename traits_type::class_type;
-    using property_type = std::remove_cv_t<typename traits_type::property_type>;
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Property member pointer owner must match builder type");
 
-    if (type_name.empty() && !caors::meta::resolve<property_type>()) {
-      status_ = {meta::registration_errc::invalid_field};
-      return {};
-    }
-
     meta::detail::property_record property =
         meta::detail::make_property_record<value_type, typename traits_type::property_type>(
-            name, type_name, meta::detail::member_offset(member), pending_.resource());
+            *registry_, name, type_name, meta::detail::member_offset(member), pending_.resource());
     if (!property.valid() || pending_.find_property_ptr(property.name()) != nullptr) {
       status_ = {property.valid() ? meta::registration_errc::duplicate_field
                                   : meta::registration_errc::invalid_field};

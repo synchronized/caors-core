@@ -6,7 +6,7 @@
 #include "caors/meta/detail/property_record.h"
 #include "caors/meta/detail/type_access.h"
 
-#include "detail/registry_state.h"
+#include "detail/member_address.h"
 
 namespace caors::meta {
 
@@ -18,7 +18,7 @@ any_ref property_accessor::get_ref(const void* object) const {
     return detail::any_ref_access::from_erased(value_type_, bytes + offset_, false);
   }
   const auto* data = static_cast<const detail::property_record*>(state_);
-  return valid() ? data->get_ref_unchecked(value_type_, object) : any_ref{};
+  return valid() ? data->get_ref(value_type_, object) : any_ref{};
 }
 
 any_ref property_accessor::get_ref(void* object) const {
@@ -27,7 +27,7 @@ any_ref property_accessor::get_ref(void* object) const {
     return detail::any_ref_access::from_erased(value_type_, bytes + offset_, writable_);
   }
   const auto* data = static_cast<const detail::property_record*>(state_);
-  return valid() ? data->get_ref_unchecked(value_type_, object) : any_ref{};
+  return valid() ? data->get_ref(value_type_, object) : any_ref{};
 }
 
 property_accessor compile_property_accessor(const property& source) noexcept {
@@ -36,7 +36,7 @@ property_accessor compile_property_accessor(const property& source) noexcept {
   }
 
   const detail::property_storage_info info =
-      source.property_->storage_info(detail::type_access::registry_of(source.owner_));
+      source.property_->storage_info(detail::member_registry(source.owner_));
   return property_accessor{source.property_, info.value_type, info.offset,
                            info.kind == detail::property_storage_kind::member, info.writable};
 }

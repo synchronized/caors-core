@@ -53,7 +53,7 @@ bool preferred(const method_record& left, const method_record& right, std::span<
 
 template <typename Arg>
 method_resolution method_set_record::select(std::span<const Arg> args,
-                                            argument_match_options options,
+                                            argument_resolution_options options,
                                             host_access host) const {
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
@@ -98,39 +98,37 @@ method_resolution method_set_record::select(std::span<const Arg> args,
 }
 
 method_resolution method_set_record::match(std::span<const argument> arguments,
-                                           argument_match_options options) const {
+                                           argument_resolution_options options) const {
   return select(arguments, options, host_access::unspecified);
 }
 
 method_resolution method_set_record::match(std::span<const named_argument> arguments,
-                                           argument_match_options options) const {
+                                           argument_resolution_options options) const {
   return select(arguments, options, host_access::unspecified);
 }
 
 invoke_result method_set_record::invoke(const void* object, bool mutable_object,
                                         std::span<const argument> arguments,
-                                        argument_match_options options,
-                                        const meta::type& owner) const {
+                                        argument_resolution_options options) const {
   const auto host = !object ? host_access::absent
                             : (mutable_object ? host_access::read_write : host_access::read_only);
   const auto result = select(arguments, options, host);
   if (!result.matched()) {
     return invoke_result::failed(result.failure_reason);
   }
-  return result.method->invoke(object, mutable_object, arguments, options, owner);
+  return result.method->invoke(object, mutable_object, arguments, options);
 }
 
 invoke_result method_set_record::invoke(const void* object, bool mutable_object,
                                         std::span<const named_argument> arguments,
-                                        argument_match_options options,
-                                        const meta::type& owner) const {
+                                        argument_resolution_options options) const {
   const auto host = !object ? host_access::absent
                             : (mutable_object ? host_access::read_write : host_access::read_only);
   const auto result = select(arguments, options, host);
   if (!result.matched()) {
     return invoke_result::failed(result.failure_reason);
   }
-  return result.method->invoke(object, mutable_object, arguments, options, owner);
+  return result.method->invoke(object, mutable_object, arguments, options);
 }
 
 } // namespace caors::meta::detail

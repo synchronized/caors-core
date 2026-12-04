@@ -41,7 +41,7 @@ invoke_result invoke_member(const Record* record, const meta::type& owner, any_r
     return invoke_result::failed(invoke_failure_reason::invalid_object);
   if (!arguments_in_context(owner, args))
     return invoke_result::failed(invoke_failure_reason::argument_mismatch);
-  return record->invoke(address, host.writable(), args, options, owner);
+  return record->invoke(address, host.writable(), args, {options, detail::member_registry(owner)});
 }
 } // namespace
 
@@ -80,12 +80,13 @@ base::string_name method::name() const noexcept {
 
 meta::type method::get_owner_type() const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->get_owner_type() : meta::type{};
+  return method != nullptr ? method->get_owner_type(detail::member_registry(owner_)) : meta::type{};
 }
 
 meta::type method::get_return_type() const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->get_return_type() : meta::type{};
+  return method != nullptr ? method->get_return_type(detail::member_registry(owner_))
+                           : meta::type{};
 }
 
 std::size_t method::parameter_count() const noexcept {
@@ -95,7 +96,8 @@ std::size_t method::parameter_count() const noexcept {
 
 std::optional<meta::type> method::get_parameter_type(std::size_t index) const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->get_parameter_type(index) : std::nullopt;
+  return method != nullptr ? method->get_parameter_type(index, detail::member_registry(owner_))
+                           : std::nullopt;
 }
 
 base::string_name method::get_parameter_name(std::size_t index) const noexcept {
@@ -117,14 +119,14 @@ bool method::matches_arguments(std::span<const argument> arguments,
                                argument_match_options options) const noexcept {
   const detail::method_record* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
-         method->matches_arguments(arguments, options);
+         method->matches_arguments(arguments, {options, detail::member_registry(owner_)});
 }
 
 bool method::matches_arguments(std::span<const named_argument> arguments,
                                argument_match_options options) const noexcept {
   const detail::method_record* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
-         method->matches_arguments(arguments, options);
+         method->matches_arguments(arguments, {options, detail::member_registry(owner_)});
 }
 
 std::size_t method::default_argument_count() const noexcept {
@@ -149,7 +151,7 @@ invoke_result method::invoke(std::span<const argument> arguments,
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
 
-  return method->invoke(nullptr, false, arguments, options);
+  return method->invoke(nullptr, false, arguments, {options, detail::member_registry(owner_)});
 }
 
 invoke_result method::invoke(std::span<const named_argument> arguments,
@@ -159,7 +161,7 @@ invoke_result method::invoke(std::span<const named_argument> arguments,
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
 
-  return method->invoke(nullptr, false, arguments, options);
+  return method->invoke(nullptr, false, arguments, {options, detail::member_registry(owner_)});
 }
 
 const detail::method_record* method::info() const noexcept {
@@ -204,7 +206,8 @@ method_match_result method_set::match(std::span<const argument> arguments,
     return method_match_result::none();
   }
 
-  const detail::method_resolution result = method_set->match(arguments, options);
+  const detail::method_resolution result =
+      method_set->match(arguments, {options, detail::member_registry(owner_)});
   if (result.kind == method_match_kind::ambiguous) {
     return method_match_result::ambiguous();
   }
@@ -221,7 +224,8 @@ method_match_result method_set::match(std::span<const named_argument> arguments,
     return method_match_result::none();
   }
 
-  const detail::method_resolution result = method_set->match(arguments, options);
+  const detail::method_resolution result =
+      method_set->match(arguments, {options, detail::member_registry(owner_)});
   if (result.kind == method_match_kind::ambiguous) {
     return method_match_result::ambiguous();
   }
@@ -258,7 +262,7 @@ invoke_result method_set::invoke(std::span<const argument> arguments,
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
 
-  return method_set->invoke(nullptr, false, arguments, options);
+  return method_set->invoke(nullptr, false, arguments, {options, detail::member_registry(owner_)});
 }
 
 invoke_result method_set::invoke(std::span<const named_argument> arguments,
@@ -268,7 +272,7 @@ invoke_result method_set::invoke(std::span<const named_argument> arguments,
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
 
-  return method_set->invoke(nullptr, false, arguments, options);
+  return method_set->invoke(nullptr, false, arguments, {options, detail::member_registry(owner_)});
 }
 
 const detail::method_set_record* method_set::info() const noexcept {

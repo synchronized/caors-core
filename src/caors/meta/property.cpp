@@ -22,11 +22,6 @@
 namespace caors::meta {
 namespace {
 
-[[nodiscard]] any_ref bind_property_ref(any_ref source, meta::type source_type) noexcept {
-  return source ? detail::any_ref_access::from_erased(source_type, source.data(), source.writable())
-                : any_ref{};
-}
-
 [[nodiscard]] bool should_try_property_conversion(property_write_options options) noexcept {
   return options.conversion_policy != argument_conversion_policy::exact_only ||
          options.allow_custom_conversions;
@@ -47,7 +42,8 @@ try_make_converted_property_any_for_type(meta::type expected, const any& source,
   }
 
   return detail::try_convert_argument<target_type>(argument_value, options.conversion_policy,
-                                                   options.allow_custom_conversions);
+                                                   options.allow_custom_conversions,
+                                                   detail::type_access::registry_of(expected));
 }
 
 template <typename... Targets>
@@ -133,14 +129,14 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
 }
 
 [[nodiscard]] bool try_set_converted_runtime_value(const detail::property_record& property,
-                                                   void* object, const any& source,
+                                                   meta::type expected, void* object,
+                                                   const any& source,
                                                    property_write_options options) {
   if (!should_try_property_conversion(options)) {
     return false;
   }
 
-  std::optional<any> converted =
-      try_make_converted_property_any(property.get_type(), source, options);
+  std::optional<any> converted = try_make_converted_property_any(expected, source, options);
   return converted.has_value() && property.try_set_value(object, *converted);
 }
 
@@ -163,7 +159,7 @@ meta::type property::get_owner_type() const noexcept {
 
 meta::type property::get_type() const noexcept {
   const detail::property_record* property = info();
-  return property ? property->storage_info(detail::type_access::registry_of(owner_)).value_type
+  return property ? property->storage_info(detail::member_registry(owner_)).value_type
                   : meta::type{};
 }
 
@@ -240,7 +236,7 @@ any property::get_any() const {
     return {};
   }
 
-  return property->get_value(nullptr);
+  return property->get_value(nullptr, get_type());
 }
 
 any_ref property::get_ref(const any_ref& object) const {
@@ -250,9 +246,9 @@ any_ref property::get_ref(const any_ref& object) const {
     return {};
   }
 
-  any_ref result = object.writable() ? property->get_ref(const_cast<void*>(address))
-                                     : property->get_ref(address);
-  return bind_property_ref(result, get_type());
+  const auto type = get_type();
+  return object.writable() ? property->get_ref(type, const_cast<void*>(address))
+                           : property->get_ref(type, address);
 }
 
 any_ref property::get_ref() const {
@@ -261,7 +257,7 @@ any_ref property::get_ref() const {
     return {};
   }
 
-  return bind_property_ref(property->get_ref(static_cast<const void*>(nullptr)), get_type());
+  return property->get_ref(get_type(), static_cast<const void*>(nullptr));
 }
 
 bool property::try_set_any(const any_ref& object, const any& source,
@@ -273,7 +269,7 @@ bool property::try_set_any(const any_ref& object, const any& source,
   }
 
   return property->try_set_value(address, source) ||
-         try_set_converted_runtime_value(*property, address, source, options);
+         try_set_converted_runtime_value(*property, get_type(), address, source, options);
 }
 
 bool property::try_set_any(const any& source, property_write_options options) const {
@@ -283,7 +279,7 @@ bool property::try_set_any(const any& source, property_write_options options) co
   }
 
   return property->try_set_value(nullptr, source) ||
-         try_set_converted_runtime_value(*property, nullptr, source, options);
+         try_set_converted_runtime_value(*property, get_type(), nullptr, source, options);
 }
 
 bool property::is_sequence() const noexcept { return kind() == meta::type_kind::sequence; }

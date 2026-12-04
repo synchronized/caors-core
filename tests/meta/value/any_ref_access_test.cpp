@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/scalar.h"
+#include "caors/meta/property_accessor.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/value/value_path.h"
 #include <catch2/catch_all.hpp>
@@ -15,6 +16,64 @@ struct host {
   void increment() { ++number; }
   int add(int delta) { return number += delta; }
 };
+enum class mode { first, second };
+struct setting {
+  mode current{};
+  mode select(mode item) { return current = item; }
+  const mode& read() const { return current; }
+};
+
+TEST_CASE("成员类型、访问器和文本参数转换使用所属注册代", "[meta][registry]") {
+  auto build = [](mode selection) {
+    meta::registry_builder builder;
+    REQUIRE_FALSE(builder.type<mode>({}).value("selected", selection).commit());
+    REQUIRE_FALSE(builder.type<setting>({})
+                      .property<&setting::current>("current")
+                      .property<&setting::read>("read")
+                      .method<&setting::select>("select")
+                      .commit());
+    return builder.build().value();
+  };
+  const auto first = build(mode::first);
+  const auto second = build(mode::second);
+  auto check = [](const meta::registry_ref& registry, mode expected) {
+    const auto type = registry.resolve<setting>();
+    setting object;
+    auto host_ref = meta::make_any_ref(type, object);
+    auto method = type.find_method("select").single();
+    CHECK(registry.owns(method.get_owner_type()));
+    CHECK(registry.owns(method.get_return_type()));
+    REQUIRE(method.get_parameter_type(0));
+    CHECK(registry.owns(*method.get_parameter_type(0)));
+    CHECK_FALSE(method.get_parameter_type(1));
+    std::string_view text{"selected"};
+    std::array args{meta::arg(meta::make_any_ref(registry.resolve<std::string_view>(), text))};
+    meta::argument_match_options options{};
+    options.conversion_policy = meta::argument_conversion_policy::string_parse;
+    REQUIRE(method.matches_arguments(args, options));
+    auto result = method.invoke(host_ref, args, options);
+    REQUIRE(result);
+    CHECK(registry.owns(result.value().get_type()));
+    CHECK(object.current == expected);
+    const auto field = type.find_property("current");
+    object.current = expected == mode::first ? mode::second : mode::first;
+    const auto input = meta::any::copy_from_raw(registry.resolve<std::string_view>(), &text);
+    REQUIRE(field.try_set_any(host_ref, input, {meta::argument_conversion_policy::string_parse}));
+    CHECK(object.current == expected);
+    auto copy = field.get_any(host_ref);
+    REQUIRE(registry.owns(copy.get_type()));
+    auto view = meta::compile_property_accessor(field).get_ref(&object);
+    CHECK(registry.owns(view.get_type()));
+    CHECK(view.try_get_mutable<mode>() == &object.current);
+    const auto getter = type.find_property("read");
+    auto read_only = meta::compile_property_accessor(getter).get_ref(&object);
+    CHECK(registry.owns(read_only.get_type()));
+    CHECK_FALSE(read_only.writable());
+    CHECK(getter.get_ref(host_ref).try_get<mode>() == &object.current);
+  };
+  check(first, mode::first);
+  check(second, mode::second);
+}
 template <typename T>
 concept mutable_pointer = requires(T ref) { ref.mutable_data(); };
 template <typename T>

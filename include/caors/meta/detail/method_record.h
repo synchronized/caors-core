@@ -66,7 +66,7 @@ enum class method_request_kind : std::uint32_t {
 };
 
 struct method_type_request {
-  const method_record* method = nullptr;
+  const registry* context = nullptr;
   meta::type result{};
 };
 
@@ -76,7 +76,7 @@ struct method_parameter_count_request {
 };
 
 struct method_parameter_type_request {
-  const method_record* method = nullptr;
+  const registry* context = nullptr;
   std::size_t index = 0;
   std::optional<meta::type> result{};
 };
@@ -88,14 +88,14 @@ struct method_signature_request {
 struct method_rank_arguments_request {
   const method_record* method = nullptr;
   std::span<const argument> arguments{};
-  argument_match_options options{};
+  argument_resolution_options options{};
   argument_match_rank result = argument_match_rank::none;
 };
 
 struct method_prepare_arguments_request {
   const method_record* method = nullptr;
   std::span<const argument> arguments{};
-  argument_match_options options{};
+  argument_resolution_options options{};
   vector<any>& owners;
   vector<argument> result{};
 };
@@ -106,7 +106,7 @@ struct method_invoke_request {
   bool mutable_object = false;
   std::span<const argument> arguments{};
   bool has_temporaries;
-  const meta::type& owner;
+  const registry* context;
   invoke_result result{};
 };
 
@@ -296,14 +296,14 @@ public:
     set_named_metadata(mutable_metadata(), key, std::move(value), resource_);
   }
 
-  [[nodiscard]] meta::type get_owner_type() const noexcept {
-    method_type_request request{this};
+  [[nodiscard]] meta::type get_owner_type(const registry* context = nullptr) const noexcept {
+    method_type_request request{context};
     return wrapper_.invoke(method_request_kind::owner_type, request_payload{request})
                ? request.result
                : meta::type{};
   }
-  [[nodiscard]] meta::type get_return_type() const noexcept {
-    method_type_request request{this};
+  [[nodiscard]] meta::type get_return_type(const registry* context = nullptr) const noexcept {
+    method_type_request request{context};
     return wrapper_.invoke(method_request_kind::return_type, request_payload{request})
                ? request.result
                : meta::type{};
@@ -315,8 +315,9 @@ public:
                : 0;
   }
 
-  [[nodiscard]] std::optional<meta::type> get_parameter_type(std::size_t index) const noexcept {
-    method_parameter_type_request request{this, index};
+  [[nodiscard]] std::optional<meta::type>
+  get_parameter_type(std::size_t index, const registry* context = nullptr) const noexcept {
+    method_parameter_type_request request{context, index};
     return wrapper_.invoke(method_request_kind::parameter_type, request_payload{request})
                ? request.result
                : std::nullopt;
@@ -327,18 +328,18 @@ public:
   }
 
   [[nodiscard]] bool matches_arguments(std::span<const argument> arguments,
-                                       argument_match_options options = {}) const noexcept {
+                                       argument_resolution_options options = {}) const noexcept {
     return match_rank(arguments, options) != argument_match_rank::none;
   }
-
 
   [[nodiscard]] bool matches_arguments(std::span<const named_argument> arguments,
-                                       argument_match_options options = {}) const noexcept {
+                                       argument_resolution_options options = {}) const noexcept {
     return match_rank(arguments, options) != argument_match_rank::none;
   }
 
-  [[nodiscard]] argument_match_rank match_rank(std::span<const argument> arguments,
-                                               argument_match_options options = {}) const noexcept {
+  [[nodiscard]] argument_match_rank
+  match_rank(std::span<const argument> arguments,
+             argument_resolution_options options = {}) const noexcept {
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
     if (rank_model_arguments(arguments, {}) == argument_match_rank::exact) {
@@ -355,9 +356,9 @@ public:
                               : argument_match_rank::none;
   }
 
-
-  [[nodiscard]] argument_match_rank match_rank(std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const noexcept {
+  [[nodiscard]] argument_match_rank
+  match_rank(std::span<const named_argument> arguments,
+             argument_resolution_options options = {}) const noexcept {
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
     vector<argument> completed = normalize_named_arguments(arguments, options);
@@ -379,8 +380,7 @@ public:
 
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
                                      std::span<const argument> arguments,
-                                     argument_match_options options = {},
-                                     const meta::type& owner = {}) const {
+                                     argument_resolution_options options = {}) const {
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
     if (get_owner_type()) {
@@ -398,7 +398,8 @@ public:
       return invoke_result::failed(invoke_failure_reason::argument_mismatch);
     }
 
-    invoke_result result = invoke_model(object, mutable_object, completed, !owners.empty(), owner);
+    invoke_result result =
+        invoke_model(object, mutable_object, completed, !owners.empty(), options.context);
     if (result || result.failure_reason() != invoke_failure_reason::none) {
       return result;
     }
@@ -407,8 +408,7 @@ public:
 
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
                                      std::span<const named_argument> arguments,
-                                     argument_match_options options = {},
-                                     const meta::type& owner = {}) const {
+                                     argument_resolution_options options = {}) const {
     temporary_memory_scope scratch{options.scratch_resource};
     options.scratch_resource = scratch.resource();
     if (get_owner_type()) {
@@ -431,7 +431,8 @@ public:
       return invoke_result::failed(invoke_failure_reason::argument_mismatch);
     }
 
-    invoke_result result = invoke_model(object, mutable_object, prepared, !owners.empty(), owner);
+    invoke_result result =
+        invoke_model(object, mutable_object, prepared, !owners.empty(), options.context);
     if (result || result.failure_reason() != invoke_failure_reason::none) {
       return result;
     }
@@ -492,7 +493,7 @@ public:
 private:
   [[nodiscard]] argument_match_rank
   rank_model_arguments(std::span<const argument> arguments,
-                       argument_match_options options) const noexcept {
+                       argument_resolution_options options) const noexcept {
     method_rank_arguments_request request{this, arguments, options};
     return wrapper_.invoke(method_request_kind::rank_arguments, request_payload{request})
                ? request.result
@@ -500,7 +501,7 @@ private:
   }
 
   [[nodiscard]] vector<argument> prepare_model_arguments(std::span<const argument> arguments,
-                                                         argument_match_options options,
+                                                         argument_resolution_options options,
                                                          vector<any>& owners) const {
     method_prepare_arguments_request request{
         this, arguments, options, owners,
@@ -511,8 +512,9 @@ private:
 
   [[nodiscard]] invoke_result invoke_model(const void* object, bool mutable_object,
                                            std::span<const argument> arguments,
-                                           bool has_temporaries, const meta::type& owner) const {
-    method_invoke_request request{this, object, mutable_object, arguments, has_temporaries, owner};
+                                           bool has_temporaries, const registry* context) const {
+    method_invoke_request request{this,      object,          mutable_object,
+                                  arguments, has_temporaries, context};
     (void)wrapper_.invoke(method_request_kind::invoke, request_payload{request});
     return std::move(request.result);
   }
@@ -529,7 +531,7 @@ private:
 
   [[nodiscard]] vector<argument>
   complete_positional_arguments(std::span<const argument> arguments,
-                                argument_match_options options) const {
+                                argument_resolution_options options) const {
     if (!options.allow_default_arguments || arguments.size() >= parameter_count()) {
       return {};
     }
@@ -555,10 +557,10 @@ private:
   }
 
   [[nodiscard]] vector<argument> prepare_positional_arguments(std::span<const argument> arguments,
-                                                              argument_match_options options,
+                                                              argument_resolution_options options,
                                                               vector<any>& owners) const {
     if (rank_model_arguments(arguments, {}) == argument_match_rank::exact) {
-      argument_match_options exact_options{};
+      argument_resolution_options exact_options{};
       exact_options.scratch_resource = options.scratch_resource;
       return prepare_model_arguments(arguments, exact_options, owners);
     }
@@ -578,7 +580,7 @@ private:
 
   [[nodiscard]] vector<argument>
   normalize_named_arguments(std::span<const named_argument> arguments,
-                            argument_match_options options) const {
+                            argument_resolution_options options) const {
     if (!options.allow_named_arguments || parameter_count() == 0 ||
         arguments.size() > parameter_count()) {
       return {};
@@ -682,30 +684,28 @@ public:
   }
 
   [[nodiscard]] const method_record* resolve(std::span<const argument> arguments,
-                                             argument_match_options options = {}) const {
+                                             argument_resolution_options options = {}) const {
     return match(arguments, options).method;
   }
 
   [[nodiscard]] method_resolution match(std::span<const argument> arguments,
-                                        argument_match_options options = {}) const;
+                                        argument_resolution_options options = {}) const;
 
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
                                      std::span<const argument> arguments,
-                                     argument_match_options options = {},
-                                     const meta::type& owner = {}) const;
+                                     argument_resolution_options options = {}) const;
 
   [[nodiscard]] invoke_result invoke(const void* object, bool mutable_object,
                                      std::span<const named_argument> arguments,
-                                     argument_match_options options = {},
-                                     const meta::type& owner = {}) const;
+                                     argument_resolution_options options = {}) const;
 
   [[nodiscard]] const method_record* resolve(std::span<const named_argument> arguments,
-                                             argument_match_options options = {}) const {
+                                             argument_resolution_options options = {}) const {
     return match(arguments, options).method;
   }
 
   [[nodiscard]] method_resolution match(std::span<const named_argument> arguments,
-                                        argument_match_options options = {}) const;
+                                        argument_resolution_options options = {}) const;
 
   [[nodiscard]] bool contains_signature(const method_record& method) const noexcept {
     for (const method_record& overload : overloads_) {
@@ -730,8 +730,8 @@ private:
   // 未提供宿主时只解析参数；调用时另行校验成员宿主和 const 权限。
   enum class host_access { unspecified, absent, read_only, read_write };
   template <typename Arg>
-  [[nodiscard]] method_resolution select(std::span<const Arg> args, argument_match_options options,
-                                         host_access host) const;
+  [[nodiscard]] method_resolution
+  select(std::span<const Arg> args, argument_resolution_options options, host_access host) const;
 
   string_name name_{};
   vector<method_record> overloads_{};
