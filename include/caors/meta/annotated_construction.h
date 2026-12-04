@@ -62,27 +62,26 @@ public:
   /** @brief 返回此签名独立拥有的只读注解。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept { return metadata_; }
 
-  /** @brief 按已登记签名调用构造函数。参数须为同代的独立候选，按值和右值参数可被消费。
+  /** @brief 按本签名调用构造或工厂。冻结注册表要求目标与实参属于同一代；
+   * 校验成功后才允许消费右值。工厂错误原样返回，结果资源须活过返回对象。
+   */
+  [[nodiscard]] CAORS_API result<any> invoke(type target, std::span<const argument> arguments = {},
+                                             memory_resource* resource = nullptr) const;
+
+  /** @brief 调用构造或工厂。参数须为同代的独立候选，按值和右值参数可被消费。
    * 构造函数不得保存对临时参数的引用，原生异常原样传播。结果资源须活过返回对象。
    */
   [[nodiscard]] result<any> invoke(const registry_ref& registry, type target,
                                    std::span<any> arguments, memory_resource* resource) const {
-    if (!registry.owns(target) || target.id() != owner_ || arguments.size() != parameters_.size())
-      return unexpected{error{registration_errc::invalid_argument}};
-    const auto signatures = target.constructions();
-    if (index_ >= signatures.size() || &signatures[index_] != this)
+    if (!registry.owns(target) || !belongs_to(target) || arguments.size() != parameters_.size())
       return unexpected{error{registration_errc::invalid_argument}};
     for (std::size_t i = 0; i < arguments.size(); ++i) {
       const auto actual = arguments[i].get_type();
       if (!registry.owns(actual) || actual.id() != parameters_[i].native)
         return unexpected{error{registration_errc::invalid_type}};
     }
-    if (resource_factory_) {
-      auto owned = call_resource_factory(target, resource);
-      if (!owned)
-        return unexpected{error{registration_errc::invalid_argument}};
-      return owned;
-    }
+    if (resource_factory_)
+      return call_resource_factory(target, resource);
     return invoke_(std::move(target), arguments, resource);
   }
 
@@ -91,17 +90,21 @@ private:
   friend class type;
   template <typename T> friend class caors::registration::type_builder;
 
-  [[nodiscard]] any call_resource_factory(type target, memory_resource* resource) const {
-    return detail::constructor_access::adopt(target, resource_factory_(resource), resource,
-                                             destroy_);
+  [[nodiscard]] bool belongs_to(type target) const noexcept {
+    const auto signatures = target.constructions();
+    return target.id() == owner_ && index_ < signatures.size() && &signatures[index_] == this;
   }
 
-  [[nodiscard]] any invoke_borrowed(type target, std::span<const argument> args,
-                                    memory_resource* resource) const {
-    if (resource_factory_)
-      return call_resource_factory(target, resource);
-    auto candidate = invoke_borrowed_(target, args, resource);
-    return candidate ? std::move(*candidate) : any{};
+  [[nodiscard]] result<any> call_resource_factory(type target, memory_resource* resource) const {
+    auto owned =
+        detail::constructor_access::adopt(target, resource_factory_(resource), resource, destroy_);
+    if (!owned)
+      return unexpected{error{registration_errc::invalid_argument}};
+    return owned;
+  }
+
+  [[nodiscard]] bool matches(std::span<const argument> args) const noexcept {
+    return matches_ ? matches_(args) : args.empty();
   }
 
   template <typename T>

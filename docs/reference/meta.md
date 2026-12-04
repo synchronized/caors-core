@@ -92,7 +92,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
-- `caors/meta/type_creation.h`：调用 `meta::type::create()` / `create_value()` 时需要的完整依赖头。
+- `caors/meta/annotated_construction.h`：已登记的构造与工厂签名及其调用接口。
 - `caors/meta/query.h`：`meta::resolve<T>()`、`meta::find<T>(registry)` 等查询入口。
 - `caors/registration.h`：`registration::type_<T>(registry, name)` 和 `registration::enum_<T>(registry, name)` 跨模块注册入口。
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
@@ -321,7 +321,9 @@ caors::meta::type inner_type = outer_type.find_nested("inner");
 `meta::registration_errc::missing_type`。nested 关系不会把 owner 和 nested 类型合并成同一个生命周期单元，也不会隐式注册
 nested 类型。
 
-如果类型需要在运行期由序列化层创建，可以注册资源感知 factory：
+### 构造与工厂
+
+宿主可以为运行期对象登记接收结果资源的工厂。
 
 ```cpp
 void* construct_player(caors::memory_resource* resource);
@@ -330,12 +332,13 @@ void destroy_player(caors::memory_resource* resource, void* value) noexcept;
 caors::registration::type_<player>(registry, "game.player")
     .guid(player_guid)
     .parent<actor>()
-    .factory(&construct_player, &destroy_player);
+    .factory(&construct_player, &destroy_player)
+    .commit();
 ```
 
 `.factory()` 无参数重载使用 `memory::make<T>()` / `memory::destroy<T>()` 注册默认构造策略，要求 `T`
 可默认构造。带函数指针的重载用于不可默认构造类型，`destroy` 必须匹配 `construct` 的分配策略。
-无参 `type.create(resource)` 调用已登记的无参构造，未登记时使用原生默认构造，返回拥有对象的 `meta::any`。显式选择构造来源时使用 `type.create(meta::construction_source::factory, {}, resource)`，由返回的 Any 负责销毁。
+需要原生值初始化时，调用 `meta::any::default_construct(type, resource)`。反射构造与工厂有各自的登记来源，两者都通过选中的签名调用。
 
 需要按参数创建实例时，可以登记构造签名：
 
@@ -353,7 +356,21 @@ caors::registration::type_<actor>(registry, "game.actor")
 `constructor<Args...>()` 使用 `std::span<const meta::argument>` 参数列表做精确匹配：参数数量必须一致，
 参数类型必须和 `Args...` 去 cv/ref 后一致；非 const 左值引用参数要求通过 `caors::arg(ref)`
 传入可写引用。
-`type.create(arguments)` 返回拥有值。`type.create(meta::construction_source::constructor, arguments, resource)` 返回可转移所有权的句柄。一个类型可登记多个构造签名；指定来源中恰有一个签名匹配时才调用，匹配失败或歧义返回空句柄。右值引用参数通过 `caors::move_arg(...)` 传入。冻结注册代要求参数类型也来自同一代，可用 `type.constructions()` 查看各签名及其注解。
+按来源和实参选择签名，再调用该签名。以下函数接收宿主选择的来源，既可用于 `construction_source::constructor`，也可用于 `construction_source::factory`。
+
+```cpp
+caors::result<caors::meta::any> instantiate(caors::meta::type type,
+                                           caors::meta::construction_source source,
+                                           std::span<const caors::meta::argument> args,
+                                           caors::memory_resource* resource) {
+  const auto* signature = type.find_construction(source, args);
+  if (!signature)
+    return caors::unexpected{caors::error{caors::meta::registration_errc::invalid_argument}};
+  return signature->invoke(type, args, resource);
+}
+```
+
+查询精确匹配类型与引用权限，无匹配或歧义时返回空指针。调用前会重新校验目标和实参；冻结注册代要求参数类型来自同一代。只有实际调用才可能消费通过 `move_arg` 指定的右值。工厂返回的错误透传给调用方。
 
 `meta::resolve<T>()` 取得无注册代的原生视图。`registry.resolve<T>()` 优先使用本代记录，未登记时返回绑定到本代的原生视图。按 ID、名称或 GUID 查询只匹配本代已登记的记录。
 普通业务类型仍应通过 `caors::registration::type_<T>(registry, "name")` 显式注册，通过同一构建器登记属性、类型化元数据和能力，再调用 `commit()` 发布。
@@ -784,7 +801,7 @@ if (view) view->set(1, 1, 42);
 
 宿主持有的 `meta::registry` 是共享元数据层：
 
-- 对象类型通过普通类型注册声明继承和可选工厂。需要动态创建实例的宿主通过已注册类型的 `create()` 创建拥有值。[对象类型 API](objects.md#对象类型-api)
+- 对象类型通过普通类型注册声明继承和可选工厂。需要动态创建实例的宿主选择已登记的工厂签名并调用 `invoke()` 创建拥有值。[对象类型 API](objects.md#对象类型-api)
 - 属性和方法直接保存在 meta 类型记录关联的数据中，并通过 `meta::type` / `meta::property` / `meta::method` 对外查询；
   `meta::type` / `meta::property` 是兼容视图。
 - 记录授权与属性注解随类型一起提交。用 `type.metadata().find<serialization::record>()` 查询记录策略，用 `property.metadata().find<serialization::field>()` 查询显式字段选项。指针要求所属注册代存活。
@@ -812,7 +829,7 @@ if (view) view->set(1, 1, 42);
 - 枚举声明、别名、注解及按整数读写的接口见[枚举项的类型化 metadata](#枚举项的类型化-metadata)。
 - `registration::type_<T>(registry, name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
 - `registration::type_<T>(registry, name).factory()` 或 `.factory(construct, destroy)` 登记无参工厂及其销毁策略。
-- `registration::type_<T>(registry, name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用 `type.create(arguments)` 调用。
+- `registration::type_<T>(registry, name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用选中签名的 `invoke(type, arguments)` 调用。
 
 - `meta::registry`：在指定注册表内登记类型、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
 - `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `core::value`。

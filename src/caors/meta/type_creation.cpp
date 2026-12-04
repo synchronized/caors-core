@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/type_creation.h"
+#include "caors/meta/annotated_construction.h"
 
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/native_type_ops.h"
@@ -10,26 +10,42 @@
 
 namespace caors::meta {
 
-any type::create(construction_source source, std::span<const argument> args,
-                 memory::memory_resource* resource) const {
-  if (!valid())
-    return {};
-  const auto* registry = detail::type_access::registry_of(*this);
+namespace {
+bool arguments_belong_to(type target, std::span<const argument> args) noexcept {
+  const auto* registry = detail::type_access::registry_of(target);
   if (registry && registry->frozen()) {
     for (const auto& arg : args)
       if (detail::type_access::registry_of(arg.get_type()) != registry)
-        return {};
+        return false;
   }
+  return true;
+}
+} // namespace
+
+const native_construction* type::find_construction(construction_source source,
+                                                   std::span<const argument> args) const noexcept {
+  if (!arguments_belong_to(*this, args))
+    return nullptr;
   const native_construction* selected = nullptr;
   for (const auto& signature : constructions()) {
-    if (signature.source() != source ||
-        !(signature.matches_ ? signature.matches_(args) : args.empty()))
-      continue;
-    if (selected)
-      return {};
-    selected = &signature;
+    if (signature.source() == source && signature.matches(args)) {
+      if (selected)
+        return nullptr;
+      selected = &signature;
+    }
   }
-  return selected ? selected->invoke_borrowed(*this, args, resource) : any{};
+  return selected;
+}
+
+result<any> native_construction::invoke(type target, std::span<const argument> args,
+                                        memory_resource* resource) const {
+  if (!belongs_to(target))
+    return unexpected{error{registration_errc::invalid_argument}};
+  if (!arguments_belong_to(target, args) || !matches(args))
+    return unexpected{error{registration_errc::invalid_type}};
+  if (resource_factory_)
+    return call_resource_factory(target, resource);
+  return invoke_borrowed_(target, args, resource);
 }
 
 std::size_t type::size() const noexcept { return native_ ? native_->size : 0; }
@@ -39,41 +55,6 @@ std::size_t type::alignment() const noexcept { return native_ ? native_->alignme
 bool type::value_constructible() const noexcept {
   const auto* native = native_ops();
   return storage_ops() && native && native->value_construct;
-}
-
-bool type::constructible() const noexcept { return constructible(0); }
-
-bool type::constructible(std::size_t argument_count) const noexcept {
-  if (!valid())
-    return false;
-  for (const auto& signature : constructions()) {
-    if (signature.parameters().size() == argument_count &&
-        signature.source() == construction_source::constructor)
-      return true;
-  }
-  return argument_count == 0 && value_constructible();
-}
-
-any type::create(memory::memory_resource* result_resource) const {
-  return create(std::span<const meta::argument>{}, result_resource);
-}
-
-any type::create(std::span<const meta::argument> arguments,
-                 memory::memory_resource* result_resource) const {
-  if (!valid()) {
-    return {};
-  }
-
-  for (const auto& signature : constructions()) {
-    if (signature.source() == construction_source::constructor &&
-        signature.parameters().size() == arguments.size())
-      return create(construction_source::constructor, arguments, result_resource);
-  }
-  return arguments.empty() ? create_value(result_resource) : any{};
-}
-
-any type::create_value(memory::memory_resource* result_resource) const {
-  return valid() ? any::default_construct(*this, result_resource) : any{};
 }
 
 } // namespace caors::meta

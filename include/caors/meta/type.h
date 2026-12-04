@@ -88,31 +88,17 @@ public:
   [[nodiscard]] bool is_scalar() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
-  /**
-   * @brief 查询该类型是否能通过高层创建入口构造运行期值。
-   *
-   * 调用创建 API 时应包含 `caors/meta/type_creation.h` 或 `caors/meta.h`，以获得
-   * `meta::any` 的完整定义。
-   */
-  [[nodiscard]] bool constructible() const noexcept;
-  /** @brief 查询该类型是否能使用指定参数数量通过高层创建入口构造运行期值。 */
-  [[nodiscard]] bool constructible(std::size_t argument_count) const noexcept;
   /** @brief 查询类型是否支持默认值构造能力。 */
   [[nodiscard]] bool value_constructible() const noexcept;
-  /** @brief 调用已登记的无参构造；未登记时使用原生默认值构造。工厂须显式选择。 */
-  [[nodiscard]] any create(memory::memory_resource* result_resource = nullptr) const;
-  /** @brief 使用运行期参数列表创建运行期值；非空参数列表按精确参数匹配构造签名。 */
-  [[nodiscard]] any create(std::span<const argument> arguments,
-                           memory::memory_resource* result_resource = nullptr) const;
-  /** @brief 从指定来源选择唯一匹配的原生签名。失败返回空句柄，成功后可转移所有权及销毁回调。 */
-  [[nodiscard]] any create(construction_source source, std::span<const argument> arguments = {},
-                           memory::memory_resource* result_resource = nullptr) const;
-  /** @brief 使用类型默认值构造能力创建运行期值，只使用原生默认构造。 */
-  [[nodiscard]] any create_value(memory::memory_resource* result_resource = nullptr) const;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
   [[nodiscard]] std::span<const native_construction> constructions() const noexcept;
+  /** @brief 借用指定来源中唯一精确匹配的签名。无匹配或歧义返回空指针，查询不消费实参。 */
+  [[nodiscard]] const native_construction*
+  find_construction(construction_source source,
+                    std::span<const argument> arguments = {}) const noexcept;
+
   /** @brief 按登记顺序借用本类型声明的属性，须保持注册代有效。 */
   [[nodiscard]] property_range properties() const noexcept;
   [[nodiscard]] property find_property(string_name name,

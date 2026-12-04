@@ -33,7 +33,10 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   CHECK(builder.get().constructions().front().source() ==
         caors::meta::construction_source::factory);
 
-  caors::any constructed = builder.get().create(caors::meta::construction_source::factory);
+  const auto type = builder.get();
+  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  REQUIRE(signature);
+  auto constructed = signature->invoke(type).value();
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.ref().try_get_mutable<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
@@ -46,7 +49,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   REQUIRE(moved_value != nullptr);
   CHECK(moved_value->value == 23);
 
-  caors::any owned = builder.get().create(caors::meta::construction_source::factory);
+  auto owned = signature->invoke(type).value();
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_get_mutable<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
@@ -77,7 +80,9 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   CHECK(type.constructions().front().source() == caors::meta::construction_source::factory);
 
   caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::any constructed = type.create(caors::meta::construction_source::factory, {}, &tracking);
+  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  REQUIRE(signature);
+  auto constructed = signature->invoke(type, {}, &tracking).value();
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.ref().try_get_mutable<default_factory_type>();
   REQUIRE(constructed_value != nullptr);
@@ -89,7 +94,7 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
-  caors::any owned = type.create(caors::meta::construction_source::factory, {}, &tracking);
+  auto owned = signature->invoke(type, {}, &tracking).value();
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_get_mutable<default_factory_type>();
   REQUIRE(owned_value != nullptr);
@@ -151,7 +156,8 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
       +[](caors::memory_resource*, void*) noexcept {});
   REQUIRE_FALSE(builder.commit());
   auto type = builder.get();
-  REQUIRE(type.create_value());
-  CHECK(type.create());
-  CHECK_FALSE(type.create(caors::meta::construction_source::factory));
+  REQUIRE(caors::any::default_construct(type));
+  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  REQUIRE(signature);
+  CHECK_FALSE(signature->invoke(type));
 }

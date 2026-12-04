@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/meta/annotated_construction.h"
 #include "caors/meta/argument.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
@@ -19,5 +20,4 @@
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/meta/type_creation.h"
 #include "caors/meta/value.h"

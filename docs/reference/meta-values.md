@@ -33,7 +33,7 @@
 
 手中只有运行期类型 ID 或登记名称时，先用所属注册代的 `registry.resolve(id_or_name)` 取得类型视图，再传给 `any::default_construct(type, resource)`。复制已有的具名对象可用 `make_any_ref(type, object).to_any()`；类型与对象不匹配时返回空值。
 
-工厂、构造器和值返回的方法都直接返回拥有结果。不可移动的方法返回值在最终地址构造。选择特定构造来源可用 `type.create(meta::construction_source::factory, {}, resource)`。通过 `borrow()` 读写结果，移动拥有者前结束借用。
+工厂、构造器和值返回的方法都直接返回拥有结果。不可移动的方法返回值在最终地址构造。原生值初始化用 `meta::any::default_construct(type, resource)`。已登记签名的选择与调用见[构造与工厂](meta.md#构造与工厂)。通过 `borrow()` 读写结果，移动拥有者前结束借用。
 
 ```cpp
 auto owned = caors::meta::any::from(7);

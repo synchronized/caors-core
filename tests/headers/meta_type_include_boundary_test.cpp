@@ -3,7 +3,7 @@
 
 #include <caors/meta/query.h>
 #include <caors/meta/type.h>
-#include <caors/meta/type_creation.h>
+#include <caors/meta/value/any.h>
 
 #include <catch2/catch_all.hpp>
 
@@ -19,7 +19,7 @@ TEST_CASE("headers - meta type query and creation headers expose type facade",
   CHECK(integer.size() == sizeof(int));
   CHECK(integer.alignment() == alignof(int));
 
-  caors::meta::any value = integer.create_value();
+  caors::meta::any value = caors::meta::any::default_construct(integer);
   REQUIRE(value.valid());
   REQUIRE(value.try_get<int>() != nullptr);
   CHECK(*value.try_get<int>() == 0);

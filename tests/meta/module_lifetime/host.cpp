@@ -169,20 +169,25 @@ int main(int argc, char** argv) {
       return fail("插件 Proxy 绑定失败");
     auto typed_proxy = std::move(*proxy_result);
     auto reflected_object = registry.find_type("caors.test.plugin.object");
-    auto created_owner =
-        reflected_object.create(caors::meta::construction_source::factory, {}, &object_resource);
-    auto factory_owned = reflected.create(caors::meta::construction_source::factory);
+    const auto* object_factory =
+        reflected_object.find_construction(caors::meta::construction_source::factory);
+    const auto* factory = reflected.find_construction(caors::meta::construction_source::factory);
+    if (!object_factory || !factory)
+      return fail("未找到插件登记的工厂");
+    auto created_owner = object_factory->invoke(reflected_object, {}, &object_resource);
+    auto factory_owned = factory->invoke(reflected);
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
         caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
-    auto constructor_owned =
-        reflected.create(caors::meta::construction_source::constructor,
-                         std::span<const caors::argument>{constructor_arguments.data(),
-                                                          constructor_arguments.size()});
+    const auto* constructor = reflected.find_construction(
+        caors::meta::construction_source::constructor, constructor_arguments);
+    if (!constructor)
+      return fail("未找到匹配实参的插件构造签名");
+    auto constructor_owned = constructor->invoke(reflected, constructor_arguments);
     if (!constructor_owned)
       return fail("本代构造参数未能创建模块对象");
     const int* constructed_value =
-        reflected_property.get_ref(constructor_owned.ref()).try_get<int>();
+        reflected_property.get_ref(constructor_owned->ref()).try_get<int>();
     auto codec = reflected.capability<caors::serialization::cap::codec>();
     auto codec_view = owned.ref().capability<caors::serialization::cap::codec>();
     caors::serialization::value_writer encoded{};
@@ -204,15 +209,14 @@ int main(int argc, char** argv) {
         *variant_value.try_borrow_const().try_get<int>() != 9 || !optional->has_value() ||
         optional_value.try_borrow_const().try_get<int>() == nullptr ||
         *optional_value.try_borrow_const().try_get<int>() != 10 || !created_owner ||
-        !reflected_object || !created_owner.get_type().same_context_type(reflected_object) ||
+        !reflected_object || !created_owner->get_type().same_context_type(reflected_object) ||
         !enum_value ||
         enum_value.read() != caors::meta::cap::enumeration_number{std::int64_t{12}} ||
         !record_metadata() ||
         record_metadata()->policy != caors::serialization::record_policy::explicit_only ||
         !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 || !codec ||
-        !reflected.constructible(1) || !constructor_owned || constructed_value == nullptr ||
-        *constructed_value != 88 || !codec.can_write() || !codec_value ||
-        *codec_value != caors::core::value{std::int64_t{42}}) {
+        constructed_value == nullptr || *constructed_value != 88 || !codec.can_write() ||
+        !codec_value || *codec_value != caors::core::value{std::int64_t{42}}) {
       return fail("插件反射类型、方法或能力没有发布");
     }
     observation.destructions.store(0);

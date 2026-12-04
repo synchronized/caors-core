@@ -11,7 +11,7 @@
 ## Unreleased
 
 - 退役反射的 wrapper traits、间接类型和可空性查询；属性通过原生类型及具体能力查询。普通 Record 授权由序列化层检查，指针和借用字段需选择合适的持久化策略。[序列化](docs/reference/serialization.md)
-- 删除 `meta::context`、`default_context()` 和顶层 `caors::runtime`、`caors::runtime_options`。原 `runtime.get_meta_registry()` 调用方直接持有 `meta::registry`，通过 `meta::registry_options` 配置资源。类型注册、Math 注册和已注册类型查询均须传入目标注册表。工厂调用改用 `type.create(meta::construction_source::factory, {}, resource)`，普通 `create()` 走构造路径。宿主和注册模块须使用同版头文件重新编译。[显式注册表](docs/reference/meta.md#显式注册表)
+- 删除 `meta::context`、`default_context()` 和顶层 `caors::runtime`、`caors::runtime_options`。原 `runtime.get_meta_registry()` 调用方直接持有 `meta::registry`，通过 `meta::registry_options` 配置资源。类型注册、Math 注册和已注册类型查询均须传入目标注册表。宿主和注册模块须使用同版头文件重新编译。[显式注册表](docs/reference/meta.md#显式注册表)
 
 - 嵌套类型改用 `type::nested_types()` 遍历。原 `nested_count()` 对应范围的 `size()`，原 `nested_name_at(i)` 和 `nested_at(i)` 分别对应 `at(i).name` 和 `at(i).type`。[嵌套类型](docs/reference/meta.md)
 
@@ -119,7 +119,7 @@
 
 - 冻结计划的自定义 Codec 由 metadata 改为能力登记，调用方改用 `.capability(serialization::cap::codec::of<T, C>())`。多能力类型可用 `use_capability<C>` 固定存档策略；使用原生表达转换的类型须显式选择 `representation`。[选择规则与迁移](docs/reference/serialization.md#plan-如何选择持久化策略)
 
-- 工厂和构造登记统一保存在 `type.constructions()`。旧 facade 调用可改为 `type.create()` 或按来源调用 `type.create_owned()`，转移所有权时保留结果资源和原始销毁函数。[构造与工厂](docs/reference/meta.md)
+- 退役 `type.create(...)`、`type.create_value()` 与按参数数量推断的 `constructible()`。原生值初始化使用 `meta::any::default_construct(type)`；登记的构造或工厂先用 `type.find_construction(source, args)` 选择，再用签名的 `invoke(type, args, resource)` 调用。工厂可返回具体错误。[构造与工厂](docs/reference/meta.md#构造与工厂)
 
 - 标量查询统一使用 `meta::cap::scalar`。原先读取标量 raw ops 的调用方可通过 facade 查询分类、通过绑定视图读写规范值。[反射参考](docs/reference/meta.md)
 
