@@ -5,7 +5,6 @@
 #define CAORS_META_PROXY_H_
 
 #include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/capability_data.h"
 #include "caors/meta/error.h"
 #include "caors/meta/static_capability.h"
@@ -346,10 +345,7 @@ public:
       ops_ = ops;
     }
   }
-  [[nodiscard]] bool valid() const noexcept {
-    const meta::detail::layer_call_guard guard{host_.get_type()};
-    return guard && host_ && ops_ && ops_->valid();
-  }
+  [[nodiscard]] bool valid() const noexcept { return host_ && ops_ && ops_->valid(); }
   explicit operator bool() const noexcept { return valid(); }
   [[nodiscard]] meta::type get_type() const noexcept {
     return valid() ? host_.get_type() : meta::type{};
@@ -358,8 +354,7 @@ public:
 
   template <typename Convention, typename R, typename... Args>
   R invoke(Args&&... args) const noexcept(Convention::is_noexcept) {
-    const meta::detail::layer_call_guard guard{host_.get_type()};
-    const Ops* ops = guard && host_ ? ops_ : nullptr;
+    const Ops* ops = host_ ? ops_ : nullptr;
     if (ops && ops->valid()) {
       const auto& slot = ops->template get<Convention::index>();
       if (slot.const_call != nullptr) {
@@ -432,8 +427,7 @@ public:
       : base_type(owner, binding) {}
   template <typename Convention, typename R, typename... Args>
   R invoke_type(Args&&... args) const noexcept(Convention::is_noexcept) {
-    const meta::detail::layer_call_guard guard{this->owner_};
-    const auto* ops = guard && this->valid() ? &this->binding_->ops : nullptr;
+    const auto* ops = this->valid() ? &this->binding_->ops : nullptr;
     if (!ops || !ops->valid()) {
       if constexpr (!std::is_void_v<R>) {
         return R{};
@@ -453,7 +447,6 @@ public:
       return R{};
     }
   }
-
 };
 
 template <typename... I> class convention_capability final {
@@ -518,7 +511,6 @@ template <typename... I> struct type_capability_traits<proxy::convention_ops<I..
     return static_cast<result_type>(
         detail::find_type_capability(owner, capability_key_of<ops_type>()));
   }
-
 };
 
 /**

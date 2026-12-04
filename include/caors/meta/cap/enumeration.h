@@ -6,7 +6,6 @@
 #include "caors/meta/cap/enumeration/contract.h"
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/cap/type_capability_view_base.h"
-#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/type_access.h"
 
 #include <optional>
@@ -22,8 +21,7 @@ public:
   enumeration_facade() = default;
   /** @brief 返回本注册代中的底层整数类型。 */
   [[nodiscard]] meta::type underlying_type() const noexcept {
-    const meta::detail::layer_call_guard guard{owner_};
-    if (!guard || !valid() || !binding_->data.underlying_type)
+    if (!valid() || !binding_->data.underlying_type)
       return {};
     auto underlying = binding_->data.underlying_type(owner_);
     return underlying && meta::detail::type_access::registry_of(underlying) ==
@@ -56,18 +54,16 @@ class enumeration_view final : public type_capability_view_base<enumeration, A> 
 public:
   enumeration_view() = default;
   [[nodiscard]] std::optional<enumeration_number> read() const noexcept {
-    const meta::detail::layer_call_guard guard{this->get_type()};
     const void* host = this->data();
-    if (!guard || !host || !this->binding_)
+    if (!host || !this->binding_)
       return {};
     return this->binding_->ops.read(host);
   }
   [[nodiscard]] bool write(enumeration_number v) const noexcept
     requires(A == cap::access::read_write)
   {
-    const meta::detail::layer_call_guard guard{this->get_type()};
     void* host = this->host_.mutable_data();
-    if (!guard || !host || !this->binding_ || !this->binding_->ops.write)
+    if (!host || !this->binding_ || !this->binding_->ops.write)
       return false;
     return this->binding_->ops.write(host, v, this->binding_->data);
   }

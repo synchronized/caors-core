@@ -8,7 +8,6 @@
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/cap/type_capability_view_base.h"
-#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/value/value_ref.h"
 
 namespace caors::meta::cap {
@@ -20,8 +19,7 @@ class sequence_facade final : public type_capability_base<sequence> {
 public:
   sequence_facade() = default;
   [[nodiscard]] meta::type element_type() const noexcept {
-    const meta::detail::layer_call_guard guard{owner_};
-    return guard && valid() ? binding_->data.element_type(owner_) : meta::type{};
+    return valid() ? binding_->data.element_type(owner_) : meta::type{};
   }
   [[nodiscard]] bool owns_elements() const noexcept {
     return valid() && binding_->data.owns_elements;
@@ -59,8 +57,7 @@ template <cap::access A> class sequence_view final : public type_capability_view
 public:
   sequence_view() = default;
   [[nodiscard]] std::size_t size() const {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && this->valid() ? this->binding_->ops.size(this->data()) : 0;
+    return this->valid() ? this->binding_->ops.size(this->data()) : 0;
   }
   [[nodiscard]] basic_value_ref<A == cap::access::read_write> at(std::size_t index) const {
     using ref = basic_value_ref<A == cap::access::read_write>;
@@ -72,8 +69,7 @@ public:
   [[nodiscard]] bool insert(std::size_t index, any&& value) const
     requires(A == cap::access::read_write)
   {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid() || identified_ || !this->binding_->ops.insert || index > size() ||
+    if (!this->valid() || identified_ || !this->binding_->ops.insert || index > size() ||
         !this->binding_->data.element_type(this->get_type()).same_context_type(value.get_type()))
       return false;
     const auto host = reinterpret_cast<std::uintptr_t>(this->data());
@@ -90,8 +86,7 @@ public:
   [[nodiscard]] bool erase(std::size_t index) const
     requires(A == cap::access::read_write)
   {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && this->valid() && this->binding_->ops.erase && index < size() &&
+    return this->valid() && this->binding_->ops.erase && index < size() &&
            this->binding_->ops.erase(this->host_.mutable_data(), index);
   }
 
@@ -99,8 +94,7 @@ public:
   [[nodiscard]] bool move(std::size_t from, std::size_t to) const
     requires(A == cap::access::read_write)
   {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid() || !this->binding_->ops.move)
+    if (!this->valid() || !this->binding_->ops.move)
       return false;
     const auto count = size();
     return from < count && to < count &&

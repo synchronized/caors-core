@@ -7,7 +7,6 @@
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/cap/type_capability_view_base.h"
-#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
 
@@ -86,9 +85,6 @@ public:
     requires(A == cap::access::read_write)
   {
     if (!this->valid())
-      return false;
-    meta::detail::layer_call_guard guard{actual};
-    if (!guard)
       return false;
     const auto* candidate =
         detail::candidate_for(this->get_type(), actual, this->binding_->data.candidate_key);

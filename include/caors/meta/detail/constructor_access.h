@@ -46,7 +46,6 @@ public:
   }
 
 private:
-  // 调用开始时宿主已校验。即使此时 layer 刚被摘除，也必须接管或销毁返回的地址。
   static any adopt(type target, void* data, memory_resource* resource,
                    resource_destroy_fn destroy) {
     any owned;

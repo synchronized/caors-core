@@ -9,7 +9,6 @@
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/type_capability_base.h"
 #include "caors/meta/cap/type_capability_view_base.h"
-#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/constructor_access.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
@@ -135,8 +134,7 @@ class codec_view final : public meta::cap::type_capability_view_base<codec, A> {
 public:
   codec_view() = default;
   [[nodiscard]] error write(writer& out, codec_write_context* context = nullptr) const {
-    meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid())
+    if (!this->valid())
       return errc::unsupported;
     if (context && this->binding_->ops.write_fields)
       return this->binding_->ops.write_fields(out, this->data(), *context);
@@ -147,8 +145,7 @@ public:
   [[nodiscard]] error restore_into(reader_node input, codec_read_context* context = nullptr) const
     requires(A == meta::cap::access::read_write)
   {
-    meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid())
+    if (!this->valid())
       return errc::unsupported;
     if (context && this->binding_->ops.restore_fields)
       return this->binding_->ops.restore_fields(input, this->host_.mutable_data(), *context);
@@ -178,8 +175,7 @@ public:
   /** @brief 在指定资源上直接构造宿主值，错误时返回 Codec 的原因。 */
   [[nodiscard]] result<meta::any> construct(reader_node input, memory_resource* resource = nullptr,
                                             codec_read_context* context = nullptr) const {
-    meta::detail::layer_call_guard guard{owner_};
-    if (!guard || !valid())
+    if (!valid())
       return unexpected{error{errc::unsupported}};
     if (context && binding_->ops.construct_fields)
       return binding_->ops.construct_fields(owner_, input, resource, *context);

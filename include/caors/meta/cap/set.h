@@ -7,7 +7,6 @@
 #include "caors/meta/cap/detail/keyed_view_base.h"
 #include "caors/meta/cap/set/contract.h"
 #include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/type_access.h"
 
 namespace caors::meta::cap {
@@ -16,8 +15,7 @@ class set_facade final : public type_capability_base<set> {
   friend class meta::type;
   set_facade(meta::type owner, const capability_binding<set>* binding) noexcept
       : type_capability_base<set>(owner, binding) {
-    const meta::detail::layer_call_guard guard{owner};
-    if (!guard || !binding) {
+    if (!binding) {
       binding_ = nullptr;
       return;
     }
@@ -32,8 +30,7 @@ class set_facade final : public type_capability_base<set> {
 public:
   set_facade() = default;
   [[nodiscard]] meta::type key_type() const noexcept {
-    const meta::detail::layer_call_guard guard{owner_};
-    return guard && valid() ? binding_->data.key_type(owner_) : meta::type{};
+    return valid() ? binding_->data.key_type(owner_) : meta::type{};
   }
 
   [[nodiscard]] bool owns_elements() const noexcept {
@@ -58,28 +55,24 @@ template <cap::access A> class set_view final : public detail::keyed_view_base<s
 public:
   set_view() = default;
   [[nodiscard]] bool contains(any_ref key) const {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && accepts(key) && this->binding_->ops.contains(this->data(), key.data());
+    return accepts(key) && this->binding_->ops.contains(this->data(), key.data());
   }
   /** @brief 复制键，已存在等价键时返回 false。 */
   bool insert(any_ref key) const
     requires(A == cap::access::read_write)
   {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && accepts(key) && this->binding_->ops.insert &&
+    return accepts(key) && this->binding_->ops.insert &&
            this->binding_->ops.insert(this->host_.mutable_data(), key.data());
   }
   bool erase(any_ref key) const
     requires(A == cap::access::read_write)
   {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && accepts(key) && this->binding_->ops.erase &&
+    return accepts(key) && this->binding_->ops.erase &&
            this->binding_->ops.erase(this->host_.mutable_data(), key.data());
   }
   /** @brief 同步传递只读借用，回调返回 false 停止。回调期间宿主须保持存活并禁止结构修改。 */
   template <typename F> bool visit(F&& visitor) const {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid())
+    if (!this->valid())
       return false;
     const auto key_type = this->binding_->data.key_type(this->get_type());
 

@@ -24,9 +24,6 @@ template <typename Return, typename Call>
     using T = std::remove_cvref_t<Return>;
     auto type = owner ? cap::detail::related_type<T>(owner) : meta::resolve<T>();
     if constexpr (std::is_lvalue_reference_v<Return>) {
-      // 返回借用也随声明方法的插件层失效，即便字段本身是内建类型。
-      if (const auto& layer = type_access::layer_of(owner); layer && !type_access::layer_of(type))
-        type = type_access::make(type_access::registry_of(type), type_access::data_of(type), layer);
       auto& returned = call();
       return invoke_result::reference(any_ref::from(type, std::addressof(returned)));
     } else if constexpr (std::is_trivially_copyable_v<T> && std::is_copy_constructible_v<T>) {

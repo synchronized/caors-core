@@ -57,12 +57,12 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
 }
 
 #if CAORS_HAS_EXCEPTIONS
-TEST_CASE("候选索引分配失败后可重试发布，卸载只移除本层候选", "[meta][registry]") {
+TEST_CASE("候选索引分配失败后可重试冻结，已冻结的旧代保持独立", "[meta][registry]") {
   tests::failing_resource resource;
   meta::registry registry;
   REQUIRE_FALSE(registry.freeze());
-  auto layer = registry.create_layer(meta::registry_layer_options{.internal_resource = &resource});
-  meta::context draft{layer->get_registry()};
+  meta::registry next{meta::registry_options{.internal_resource = &resource}};
+  meta::context draft{next};
   meta::cap::detail::owned_candidate_declarations declarations{&resource};
   declarations.entries.push_back(
       {meta::capability_key_of<meta::cap::detail::owned_candidate_key<left_owner>>(),
@@ -79,16 +79,13 @@ TEST_CASE("候选索引分配失败后可重试发布，卸载只移除本层候
   auto draft_facade = meta::resolve<left_owner>(draft).capability<contract>();
   REQUIRE(draft_facade.candidates().size() == 1);
   resource.fail_at = resource.allocations + 1;
-  REQUIRE_THROWS_AS(registry.publish_layer(*layer), std::bad_alloc);
-  CHECK_FALSE(layer->get_registry().frozen());
-  CHECK_FALSE(layer->published());
+  REQUIRE_THROWS_AS(next.freeze(), std::bad_alloc);
+  CHECK_FALSE(next.frozen());
   CHECK(facade.candidates().empty());
-  REQUIRE_FALSE(registry.publish_layer(*layer));
-  auto visible = facade.candidates();
+  REQUIRE_FALSE(next.freeze());
+  auto visible = draft_facade.candidates();
   REQUIRE(visible.size() == 1);
-  CHECK(visible.front().same_context_type(registry.find_type(runtime_type_of<both>())));
-  REQUIRE_FALSE(registry.detach_layer(*layer));
-  CHECK_FALSE(visible.front());
+  CHECK(visible.front().same_context_type(next.find_type(runtime_type_of<both>())));
   CHECK(facade.candidates().empty());
 }
 #endif

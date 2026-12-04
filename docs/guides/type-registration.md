@@ -87,13 +87,7 @@ caors::error register_game_types(caors::meta::context& ctx) {
 和 capability 都在 builder pending 阶段收集；只有 `.commit()` 成功后，`meta::find<T>()` 才能查到该枚举类型。
 如果枚举项名称重复或类型名为空，builder 会保存错误状态，`commit()` 不会发布半成品类型。
 
-primary registry 使用 append-only 生命周期。普通注册不提供 replace、update 或覆盖语义；一旦
-`commit()` 成功发布 `type_record`，后续重复类型、重复名称或重复 GUID 注册都会返回错误，已经发布的
-属性、方法、nested 关系、序列化 schema、对象能力、metadata 和 capability 保持不变。插件注册可以
-先写入独立 draft layer；layer 发布后同样不可变，但可以在插件卸载时从新的 registry snapshot
-整体 detach。已经获取的 view 通过 layer lease 保持底层数据存活，并在 detachable layer 失活后返回无效。
-插件必须通过 Host meta registration extension 取得自身 draft registry，并使用显式 `meta::context`
-注册；无论插件采用何种 lifetime，都不得使用默认 context 写入 primary 或其他外部 registry。
+Registry 在冻结前追加类型，重复类型、名称或 GUID 会报告错误。宿主将候选 Registry 显式传给模块。各模块成功注册并通过冻结校验后，宿主才切换环境。借用视图的使用者须持有对应代的所有者。
 
 批量注册第一版不提供事务回滚。`registration::batch_builder::commit()` 会按追加顺序提交每个 builder，
 遇到第一个错误立即停止并通过 `diagnostic()` 返回失败项的 index、kind、type id、name 和 error。已经成功提交的
@@ -129,21 +123,12 @@ if (status) {
 
 当前默认策略是 `locked_append_only`：启动期或模块加载期集中注册，发布后只读查询，view 可以保持
 稳定指向已发布数据。这是普通游戏运行期、工具启动和测试环境的推荐模型。`frozen_read_optimized`
-适合初始化结束后显式冻结 primary registry；`manual_synchronization` 预留给调用方自行管理同步的高级场景。
+适合初始化结束后显式冻结 Registry；`manual_synchronization` 预留给调用方自行管理同步的高级场景。
 
-插件热加载使用现有 registry layer / snapshot；脚本动态类型或编辑器热替换仍应使用独立动态注册系统，
-而不是让默认 primary registry 隐式变成可变结构。当前不计划在 primary registry 上支持原地 replace。
-可继续评估的策略包括：
-
-- `mutable_registry`：允许显式替换或删除类型数据，但需要 generation、失效检测和更严格的锁策略；旧 view
-  不能继续假定永久稳定。
-- `snapshot_registry`：在后台构建新快照，提交时原子切换读取快照；旧 view 的生命周期绑定到旧快照，
-  适合读多写少的工具或热重载场景。
-- 插件 registry layer（已实现）：应用 primary registry 保持 append-only，插件注册写入 draft layer；
-  publish 时原子替换查询 snapshot，detach 时从新 snapshot 整体移除该 layer，避免修改 primary 数据。
+宿主需要更换注册结果时，独立构建下一代，并在同步点切换。模块的注册和关闭顺序见[动态模块接入](plugin-integration.md)。
 
 `validate()` / `validate_all()` 是当前的 dry-run 形式。它们只保证调用时刻的结构和冲突检查成立，
-不提供跨线程事务隔离；真正的全事务提交仍需要独立 registry draft 或 layer 作为边界。
+不提供跨线程事务隔离；真正的全事务提交仍需要独立的候选 Registry 作为边界。
 
 字段声明类型不要求全部完成 `registration::type_<T>("name")` 注册。基础标量、字符串、容器、指针、
 wrapper、pair、tuple 和 variant 可以通过 `meta::type` 能力参与属性访问和序列化。只有需要稳定名称、
@@ -198,8 +183,7 @@ CAORS_META_REGISTRATION(register_actor) {
 - 静态库中未被最终程序引用的翻译单元可能不会参与链接，因此注册函数也不会进入队列。
 - 多个翻译单元之间的注册函数执行顺序不应被依赖。
 - 如果 `init_registry()` 后又加载了带注册函数的模块，新注册函数会立即执行；调用方仍需保证此时没有其他线程并发读取依赖中的半成品类型。
-- 如果已经调用 `meta::freeze_registry()`，后续延迟注册和直接注册都会返回 `meta::registration_errc::frozen`；插件或模块热加载应通过
-  独立 registry layer 发布。
+- 冻结后，延迟注册和直接注册都会返回 `meta::registration_errc::frozen`。
 
 如果类型之间有明确依赖，优先使用显式 `register_all()`。
 
@@ -211,15 +195,11 @@ CAORS_META_REGISTRATION(register_actor) {
 - 校验 meta 层基础索引和父类型关系。
 - 不冻结注册表，也不阻止后续注册。
 
-`meta::freeze_registry()` 会执行尚未运行的延迟注册函数、校验注册表，并冻结全局 registry 的 primary 写入层。
-冻结后 primary 上的类型、枚举、metadata 和 capability data 注册返回 `meta::registration_errc::frozen`；已发布插件 layer
-仍可以按生命周期参与查询和 detach。
+`meta::freeze_registry()` 执行尚未运行的延迟注册函数，校验并冻结全局 Registry。后续写入返回 `meta::registration_errc::frozen`。
 
 `meta::validate_registry()` 只做一致性校验，不执行延迟注册函数。
 
-注册表内部会对单次注册和查询加锁，但 CAORS 不保证“运行期一边读一边改注册表”的业务一致性。推荐由
-应用在启动期、模块加载期或测试初始化阶段完成 primary 注册；进入主循环后只做查询。插件注册使用
-manager 分配的独立 layer；脚本类型和编辑器热替换仍应使用独立动态注册系统。
+宿主在启动或测试初始化时显式传入候选 Registry。所有模块注册完成后冻结，主循环只读查询。冻结前的单次操作由注册表同步，整次环境切换由宿主同步。
 
 ## 注册失败处理
 

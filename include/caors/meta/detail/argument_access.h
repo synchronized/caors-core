@@ -300,9 +300,6 @@ template <typename Target>
     return parsed.has_value() ? std::optional<any>{any::from(*parsed, resource)} : std::nullopt;
   } else if constexpr (std::is_enum_v<target_type>) {
     const meta::type enum_type = meta::resolve<target_type>();
-    const layer_call_guard guard{enum_type};
-    if (!guard)
-      return std::nullopt;
     const auto facade = enum_type.capability<cap::enumeration>();
     target_type parsed{};
     auto view = facade.template bind<cap::access::read_write>(any_ref::from(enum_type, &parsed));
@@ -335,9 +332,6 @@ template <typename Target>
   if (!value || !source)
     return std::nullopt;
 
-  const layer_call_guard guard{source};
-  if (!guard)
-    return std::nullopt;
   const auto* ops = static_cast<const argument_conversion_ops*>(
       find_type_capability(source, capability_key_of<argument_conversion_ops>()));
   const meta::type target = meta::resolve<target_type>();

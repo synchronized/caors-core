@@ -273,9 +273,7 @@ auto inherited_id = caors::meta::find<player>().find_property(
     "id", caors::meta::member_search::include_bases);
 ```
 
-`meta::type` 是轻量只读 view；类型已注册时引用所属 registry layer 中不可变的 meta 类型记录，并通过
-layer lease 保证记录生命周期。primary layer 在发布后保持 append-only；detachable 插件 layer
-从新 snapshot 移除后，旧 `meta::type` 不再允许访问插件能力。
+已注册的 `meta::type` 借用所属 Registry 的类型记录。保存视图时，调用方须同时保留这一代的所有者。
 未注册类型仍可以作为 C++ 类型视图参与 value、反射字段和序列化内部调度。需要查询类型信息时使用
 `meta::type`。
 
@@ -604,15 +602,7 @@ caors::error result = caors::registration::type_<actor>("game.actor").commit();
 ```
 
 注册表只面向 C++ 类型。脚本或动态类型不应直接写入当前注册表，后续应放到独立系统，再由上层 resolver
-统一查询。primary layer 是 append-only：meta 类型注册后不可清理或撤销，重复注册相同类型会返回
-重复结果。插件可以先写入独立 draft layer；publish 后该 layer 同样不可变，detach 只会让新的
-snapshot 不再包含整个 layer，不会原地删除 record。对象、序列化能力、属性和方法也遵循“发布后
-不替换”的约束。primary view 可在进程生命周期内稳定使用；detachable layer 的旧 view 在 detach
-后失效，但其 lease 会继续保活底层数据和动态库，直到最后一个引用释放。
-
-插件必须在 `initialize()` 期间通过 Host meta registration extension 取得自身 draft registry，并使用
-显式 `meta::context` 注册。插件不得使用默认 context，也不得直接向 primary 或其他外部 registry
-注册；该规则同样适用于 `pinned_process` 插件。
+统一查询。每个 Registry 只追加类型，重复提交由注册校验报告错误。模块向宿主传入的候选 Registry 显式注册。冻结后的属性、方法和能力与本代一起存活。
 
 registry 使用边界：
 
@@ -665,15 +655,9 @@ CAORS_META_REGISTRATION(register_actor_meta) {
 
 如果应用希望进入只读查询阶段，可以显式调用 `meta::freeze_registry()` 或
 `meta::get_registry().freeze()`。`freeze()` 会执行尚未运行的延迟注册函数、校验 registry，然后冻结
-primary 写入层；之后直接向 primary 提交类型、枚举、metadata 或 capability data 会返回 `meta::registration_errc::frozen`。
-`registry::create_layer()`、`publish_layer()` 和 `detach_layer()` 仍可用于插件或模块热加载场景；已发布 layer
-按各自生命周期参与 snapshot 查询，detach 后从新 snapshot 中移除。
+本代 Registry。冻结后提交类型、枚举、metadata 或 capability 会返回 `meta::registration_errc::frozen`。
 
-registry 的长期内存按 layer 隔离。`registry_options::internal_resource` 指定 primary registry 状态和
-默认 layer 资源；`registry_layer_options::internal_resource` 可以为单个插件 draft 指定独立资源，为空时
-继承宿主 registry 的资源。发布不会迁移或复制 layer 数据；detach 只从新 snapshot 移除 layer，底层记录
-要等旧 view、owning value、in-flight 调用和其他 lease 全部释放后才销毁。因此资源必须覆盖该 layer 的
-完整 lease 生命周期，不能使用线程局部 scratch 或调用栈上的短生命周期资源。
+`registry_options::internal_resource` 提供 Registry 的长期存储，资源须覆盖整个 Registry 的寿命。
 
 属性/方法查询返回的容器属于调用方结果域；方法匹配、默认参数补全和内建转换使用调用选项中的 scratch
 资源，为空时使用线程局部临时资源。同步调用结束后 scratch 会回滚，任何返回的 `meta::any`、参数值或
@@ -1052,18 +1036,7 @@ caors::registration::type_<actor>("game.actor")
 registration builder 完成注册，并调用 `meta::init_registry()` 做延迟注册和一致性校验。进入运行期后，
 业务主循环和工作线程应只做只读查询。
 
-查询一致性由 registry snapshot 表达。默认 primary layer 仍走保守同步路径；调用
-`meta::freeze_registry()` / `registry::freeze()` 后，primary 写入层冻结，后续查询可以走只读快路径。
-插件或模块通过 `registry::create_layer()` 写入 draft，`publish_layer()` 后 layer 不可变并进入 snapshot；
-新查询看到新的 snapshot，旧查询继续持有旧 snapshot。
-
-普通 metadata、property/method 查找、capability/schema 查询和 `type::get_value_type()` /
-`get_key_type()` 不进入插件函数指针，也不应使用调用级 guard。真正调用底层 ops 的路径仍会按
-layer 生命周期处理：`pinned_process` layer 的 guard 是 no-op；`detachable` layer 在进入插件代码前
-增加 in-flight 计数，detach/unload 时据此等待或返回 pending。
-
-当前不会保证运行期并发写注册表的业务一致性。脚本类型、异步加载、卸载和热重载应放到独立注册系统中处理，
-或通过插件 layer 的 publish/detach 边界进入 registry。
+冻结前查询与写入通过 Registry 互斥锁同步。冻结时先校验并完成索引，再发布只读状态。冻结后的查询直接读取本代索引。宿主负责独立构建并切换新一代，保留旧视图所借用的注册代。
 
 ## 与对象和反射的关系
 

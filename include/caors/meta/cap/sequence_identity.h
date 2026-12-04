@@ -48,14 +48,10 @@ class sequence_identity_view final : public type_capability_view_base<sequence_i
 public:
   sequence_identity_view() = default;
   [[nodiscard]] caors::base::guid identity_at(std::size_t i) const noexcept {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && this->valid() ? this->binding_->ops.identity_at(this->data(), i)
-                                  : caors::base::guid{};
+    return this->valid() ? this->binding_->ops.identity_at(this->data(), i) : caors::base::guid{};
   }
   [[nodiscard]] std::optional<std::size_t> find_index(caors::base::guid id) const noexcept {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && this->valid() && id ? this->binding_->ops.find_index(this->data(), id)
-                                        : std::nullopt;
+    return this->valid() && id ? this->binding_->ops.find_index(this->data(), id) : std::nullopt;
   }
   [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(caors::base::guid id) const {
     using ref = basic_value_ref<A == cap::access::read_write>;
@@ -65,8 +61,7 @@ public:
   [[nodiscard]] bool insert(std::size_t index, caors::base::guid id, any&& value) const
     requires(A == cap::access::read_write)
   {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    if (!guard || !this->valid() || !this->binding_->ops.insert || !id ||
+    if (!this->valid() || !this->binding_->ops.insert || !id ||
         index > sequence_->ops.size(this->data()) || find_index(id) ||
         !sequence_->data.element_type(this->get_type()).same_context_type(value.get_type()))
       return false;

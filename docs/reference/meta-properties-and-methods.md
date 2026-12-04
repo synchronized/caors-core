@@ -15,7 +15,7 @@
 - 在 `meta::registry` 的类型记录上保存属性和成员方法数据。
 - 通过 RTTR 风格 builder 描述属性和成员方法。
 - 提供按类型 id、类型名和稳定 GUID 查询 meta 类型；新代码直接使用 `meta::find()`。
-- 提供 append-only primary layer、可整体 detach 的插件 layer，以及带 layer lease 的类型、属性和方法视图。
+- 类型、属性和方法视图借用其所属注册代。
 - 提供属性基础读写入口和运行期值拷贝。
 - 提供 getter / setter 属性、只读 getter 属性和成员方法基础调用入口。
 - 提供同名成员方法重载集合，并按运行期 `argument` 参数精确匹配唯一重载。
@@ -571,13 +571,7 @@ std::array<caors::meta::argument, 1> args{
 take.invoke(caors::meta::make_any_ref(instance), args);
 ```
 
-`meta::type`、`meta::property`、`meta::method_set` 和 `meta::method` 是轻量只读视图，内部引用
-`meta::registry` layer 保存的属性和方法数据。primary layer 是进程级 append-only 注册层，其有效
-视图可以在进程生命周期内稳定使用。插件 draft layer 发布后同样不可变；detachable layer 从新
-snapshot 移除后，旧视图立即失效，但 layer lease 会继续保活底层记录和动态库。
-
-属性和方法视图的稳定性依赖“发布后冻结”约束：已发布类型不会再追加、删除或替换成员。当前插件卸载
-只整体 detach layer，不原地修改成员存储；脚本热替换或类型 record 原地 replace 仍需要独立设计。
+`meta::type`、`meta::property`、`meta::method_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及编译后的 accessor 的使用期。切换注册代后，已有视图继续读取原来的记录。
 
 `meta::type` 当前提供：
 
@@ -734,7 +728,7 @@ auto reflected = caors::meta::find("game.actor");
 属性/方法注册推荐在启动期或模块加载期完成，并在进入运行期前调用 `meta::init_registry()` 做延迟注册和一致性校验。
 `init_registry()` 不会冻结注册表；如果后续继续注册属性或方法，调用方需要自行保证没有并发读取依赖中的半成品类型。
 如果应用进入主循环后不再允许 primary registry 写入，可以调用 `meta::freeze_registry()`；冻结后新的属性/方法注册会返回
-`meta::registration_errc::frozen`，插件或模块热加载应通过 registry layer 发布。
+`meta::registration_errc::frozen`。宿主可构建独立的新注册代。
 
 `meta::registry` 由库内部管理；注册后不提供清理和撤销入口。
 

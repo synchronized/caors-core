@@ -20,11 +20,6 @@ struct registry_lookup_frozen_type {
   [[nodiscard]] int get_value() const noexcept { return value; }
 };
 
-struct registry_lookup_layer_type {
-  int value = 0;
-  [[nodiscard]] int get_value() const noexcept { return value; }
-};
-
 } // namespace
 
 namespace caors::benchmarks {
@@ -80,24 +75,6 @@ void benchmark_meta_lookup(std::size_t iterations) {
   const caors::string_name frozen_property_name{"value"};
   const caors::string_name frozen_method_name{"get_value"};
 
-  caors::meta::registry layered_registry{};
-  caors::meta::context layered_context{layered_registry};
-  auto layer = layered_registry.create_layer();
-  caors::meta::context layer_context{layer->get_registry()};
-  if (caors::registration::type_<registry_lookup_layer_type>(layer_context,
-                                                             "caors.benchmark.registry.layer")
-          .property("value", &registry_lookup_layer_type::value, caors::serialization::field{})
-          .method("get_value", &registry_lookup_layer_type::get_value)
-          .metadata(caors::serialization::record{})
-          .commit()
-          .failed() ||
-      layered_registry.publish_layer(*layer).failed()) {
-    return;
-  }
-  const caors::meta::type layer_type =
-      caors::meta::find<registry_lookup_layer_type>(layered_context);
-  const caors::type_id layer_id = layer_type.id();
-
   {
     CTRACK_NAME("meta.registry.locked_find_type_id");
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -110,14 +87,6 @@ void benchmark_meta_lookup(std::size_t iterations) {
     CTRACK_NAME("meta.registry.frozen_find_type_id");
     for (std::size_t index = 0; index < iterations; ++index) {
       const caors::meta::type type = frozen_registry.find_type(frozen_id);
-      consume(type.registered() ? 1U : 0U);
-    }
-  }
-
-  {
-    CTRACK_NAME("meta.registry.layer_find_type_id");
-    for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::type type = layered_registry.find_type(layer_id);
       consume(type.registered() ? 1U : 0U);
     }
   }
@@ -157,14 +126,6 @@ void benchmark_meta_lookup(std::size_t iterations) {
     CTRACK_NAME("meta.registry.frozen_record_metadata_lookup");
     for (std::size_t index = 0; index < iterations; ++index) {
       const auto* record = frozen_type.metadata().find<caors::serialization::record>();
-      consume(record ? 1U : 0U);
-    }
-  }
-
-  {
-    CTRACK_NAME("meta.registry.layer_record_metadata_lookup");
-    for (std::size_t index = 0; index < iterations; ++index) {
-      const auto* record = layer_type.metadata().find<caors::serialization::record>();
       consume(record ? 1U : 0U);
     }
   }

@@ -232,20 +232,6 @@ int main() {
     return 1;
   }
 
-  auto owner = std::make_shared<int>(0);
-  std::weak_ptr<const void> observed = owner;
-  auto layer = caors::meta::registry::instance().create_layer(
-      caors::meta::registry_layer_options{.lifetime_owner = std::move(owner)});
-  if (observed.expired()) {
-    std::cerr << "安装包注册层未持有宿主资源\n";
-    return 1;
-  }
-  layer.reset();
-  if (!observed.expired()) {
-    std::cerr << "安装包注册层未释放宿主资源\n";
-    return 1;
-  }
-
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
   if (!check(

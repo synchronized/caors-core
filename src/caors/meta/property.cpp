@@ -22,24 +22,9 @@
 namespace caors::meta {
 namespace {
 
-[[nodiscard]] detail::layer_call_guard
-call_guard_for(const std::shared_ptr<detail::registry_layer_state>& layer) noexcept {
-  return detail::layer_call_guard{layer};
-}
-
-[[nodiscard]] any_ref
-bind_ref_to_layer(any_ref source, meta::type source_type,
-                  const std::shared_ptr<detail::registry_layer_state>& layer) noexcept {
-  if (!source) {
-    return {};
-  }
-  if (!layer) {
-    return detail::any_ref_access::from_erased(source_type, source.data(), source.writable());
-  }
-  const meta::type bound_type =
-      detail::type_access::make(detail::type_access::registry_of(source_type),
-                                detail::type_access::data_of(source_type), layer);
-  return detail::any_ref_access::from_erased(bound_type, source.data(), source.writable());
+[[nodiscard]] any_ref bind_property_ref(any_ref source, meta::type source_type) noexcept {
+  return source ? detail::any_ref_access::from_erased(source_type, source.data(), source.writable())
+                : any_ref{};
 }
 
 [[nodiscard]] bool should_try_property_conversion(property_write_options options) noexcept {
@@ -124,9 +109,6 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
     return std::nullopt;
   }
 
-  const detail::layer_call_guard guard{expected};
-  if (!guard)
-    return std::nullopt;
   any target = any::default_construct(expected);
   const auto capability = expected.capability<cap::enumeration>();
   auto view = capability.bind<cap::access::read_write>(target.ref());
@@ -165,13 +147,10 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
 
 } // namespace
 
-property::property(const detail::property_record* property,
-                   std::shared_ptr<detail::registry_layer_state> layer, meta::type owner) noexcept
-    : property_(property), layer_(std::move(layer)), owner_(std::move(owner)) {}
+property::property(const detail::property_record* property, meta::type owner) noexcept
+    : property_(property), owner_(std::move(owner)) {}
 
-bool property::valid() const noexcept {
-  return property_ != nullptr && (layer_ == nullptr || layer_->active()) && property_->valid();
-}
+bool property::valid() const noexcept { return property_ != nullptr && property_->valid(); }
 
 base::string_name property::name() const noexcept {
   const detail::property_record* property = info();
@@ -247,10 +226,6 @@ const detail::property_record* property::info() const noexcept {
 }
 
 any property::get_any(const const_any_ref& object) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return {};
-  }
   const detail::property_record* property = info();
   const void* address = detail::member_address(owner_, object);
   if (!property || !address) {
@@ -261,10 +236,6 @@ any property::get_any(const const_any_ref& object) const {
 }
 
 any property::get_any() const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return {};
-  }
   const detail::property_record* property = info();
   if (property == nullptr) {
     return {};
@@ -274,10 +245,6 @@ any property::get_any() const {
 }
 
 any_ref property::get_ref(const any_ref& object) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return {};
-  }
   const detail::property_record* property = info();
   const void* address = detail::member_address(owner_, object);
   if (!property || !address) {
@@ -286,29 +253,20 @@ any_ref property::get_ref(const any_ref& object) const {
 
   any_ref result = object.writable() ? property->get_ref(const_cast<void*>(address))
                                      : property->get_ref(address);
-  return bind_ref_to_layer(result, get_type(), layer_);
+  return bind_property_ref(result, get_type());
 }
 
 any_ref property::get_ref() const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return {};
-  }
   const detail::property_record* property = info();
   if (property == nullptr) {
     return {};
   }
 
-  return bind_ref_to_layer(property->get_ref(static_cast<const void*>(nullptr)), get_type(),
-                           layer_);
+  return bind_property_ref(property->get_ref(static_cast<const void*>(nullptr)), get_type());
 }
 
 bool property::try_set_any(const any_ref& object, const any& source,
                            property_write_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return false;
-  }
   const detail::property_record* property = info();
   void* address = detail::mutable_member_address(owner_, object);
   if (!property || !address) {
@@ -320,10 +278,6 @@ bool property::try_set_any(const any_ref& object, const any& source,
 }
 
 bool property::try_set_any(const any& source, property_write_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return false;
-  }
   const detail::property_record* property = info();
   if (property == nullptr) {
     return false;

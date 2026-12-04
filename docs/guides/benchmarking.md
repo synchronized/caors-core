@@ -79,15 +79,8 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 
 - `core::string_name`：热路径 intern 查找和轻量比较。
 - `meta::resolve<T>()` / `meta::find<T>()`：运行期类型查询。
-- registry 查询快路径：`meta.registry.locked_find_type_id`、`frozen_find_type_id`、
-  `layer_find_type_id`、`frozen_contains`、`frozen_property_lookup`、`frozen_method_lookup`
-  以及 `locked/frozen/layer_schema_lookup`，用于对比默认加锁 primary、冻结 primary 和已发布
-  layer 的只读查询成本。
-- registry layer 资源策略：`meta.registry.resource.<system|monotonic|pool>.<register|query|unload>`
-  使用隔离 registry 和同一组类型，对比 system、monotonic 与 size class pool 的注册、查询和卸载。
-  同时输出 `live`、`unloaded`、`released` 三阶段的上游分配统计；`released` 阶段
-  `bytes_in_use` 应回到 0。monotonic 和 pool 在 `unloaded` 阶段仍保留内存属于策略行为，不能直接
-  判定为泄漏。
+- Registry 查询对比可写注册表的加锁查询与冻结后的类型、属性、方法和记录元数据查询。
+- Registry 资源基准使用相同的注册类型，测量 system、monotonic 和 pool 的注册、查询和销毁。`meta.registry.resource.<system|monotonic|pool>.<register|query|destroy>` 输出对应阶段耗时。`destroyed` 记录 Registry 析构后池或单调资源保留的内存，`released` 记录资源释放后的余额。
 - `meta::property` / `meta::any_ref`：成员属性、readonly 属性和 getter/setter 属性的 typed、
   `value`、`any`、compiled accessor 与直接成员访问路径。返回值 getter 使用装箱路径，返回引用的
   accessor 才参与 typed 原地读写。
@@ -131,7 +124,7 @@ wrapper 的所有权与擦除结构。
 同机重复运行结果为准。
 
 registry 资源策略同样属于相对测量。注册和卸载每种策略只执行一次，查询次数才由命令行迭代参数控制；
-因此正式判断应至少运行三轮，并结合分配次数、峰值、卸载后的保留量与真实 registry layer 生命周期，
+因此正式判断应至少运行三轮，并结合分配次数、峰值、销毁后的保留量与实际 Registry 生命周期，
 不能根据一次冒烟结果直接替换默认资源。
 
 ## Math Fast Path 判断

@@ -4,7 +4,6 @@
 #include "caors/meta/value/value_ref.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/cap/sequence/visit.h"
-#include "caors/meta/detail/call_guard.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/key_step.h"
 
@@ -68,9 +67,6 @@ struct indexed_address {
   }
 
   any_ref current() const {
-    const detail::layer_call_guard guard{host.get_type()};
-    if (!guard)
-      return {};
     auto at = position();
     if (!at)
       return {};
@@ -86,8 +82,7 @@ struct proxy_location {
   indexed_address address;
 
   location_access access() const {
-    const detail::layer_call_guard guard{address.host.get_type()};
-    auto at = guard ? address.position() : std::nullopt;
+    auto at = address.position();
     const bool available = at && *at < address.sequence->size(address.host.data());
     const bool writable = available && address.host.writable() && address.sequence->write_proxy;
     const auto* storage = address.element.get_raw_ops<value_storage_ops>();
@@ -98,8 +93,7 @@ struct proxy_location {
   bool aliases_owner(const any& owner) const { return contains_host(owner, address.host.data()); }
   result<any> read(memory_resource* resource) const {
     any copy;
-    const detail::layer_call_guard guard{address.host.get_type()};
-    auto at = guard ? address.position() : std::nullopt;
+    auto at = address.position();
     if (!at ||
         !cap::detail::visit_sequence_element(
             *address.sequence, address.host.data(), *at,
@@ -109,8 +103,7 @@ struct proxy_location {
     return copy;
   }
   result<void> write_copy(const any_ref& source) const {
-    const detail::layer_call_guard guard{address.host.get_type()};
-    auto at = guard ? address.position() : std::nullopt;
+    auto at = address.position();
     return written(at && address.host.writable() && address.sequence->write_proxy &&
                    address.sequence->write_proxy(address.host.mutable_data(), *at, source.data()));
   }
@@ -123,9 +116,8 @@ struct optional_address {
   const cap::optional_ops* ops;
 
   any_ref current() const {
-    const detail::layer_call_guard guard{host.get_type()};
     const void* data = host.data();
-    if (!guard || !data || !ops->has_value(data))
+    if (!data || !ops->has_value(data))
       return {};
     if (void* writable = host.mutable_data(); writable && ops->mutable_value) {
       if (auto* value = ops->mutable_value(writable))
@@ -141,8 +133,7 @@ struct variant_address {
   const cap::variant_ops* ops;
   std::size_t index;
   any_ref current() const {
-    const detail::layer_call_guard guard{host.get_type()};
-    if (!guard || !host.valid() || ops->index(host.data()) != index)
+    if (!host.valid() || ops->index(host.data()) != index)
       return {};
     if (host.writable() && ops->mutable_value) {
       if (auto* value = ops->mutable_value(host.mutable_data(), index))
@@ -169,8 +160,7 @@ struct mapped_address {
   key_step key;
 
   any_ref current() const {
-    const detail::layer_call_guard guard{host.get_type()};
-    if (!guard || !host.valid())
+    if (!host.valid())
       return {};
     if (host.writable() && ops->find_mutable) {
       if (auto* value = ops->find_mutable(host.mutable_data(), key.ref().data()))
@@ -301,8 +291,7 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_element(
     any_ref host, const cap::capability_binding<cap::sequence>* sequence,
     const cap::capability_binding<cap::sequence_identity>* identity, std::size_t index,
     base::guid id) {
-  const detail::layer_call_guard guard{host.get_type()};
-  if (!guard || !host.valid() || !sequence || (id && !identity))
+  if (!host.valid() || !sequence || (id && !identity))
     return {};
   auto element = sequence->data.element_type(host.get_type());
   if (!element || detail::type_access::registry_of(element) !=
@@ -332,8 +321,7 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(any_ref host, t
 template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_mapped(
     any_ref host, const cap::capability_binding<cap::associative>* binding, const key_step& key) {
-  const detail::layer_call_guard guard{host.get_type()};
-  if (!guard || !binding || !host.valid() || !key.ref() ||
+  if (!binding || !host.valid() || !key.ref() ||
       !binding->data.key_type(host.get_type()).same_context_type(key.ref().get_type()))
     return {};
   auto element = binding->data.mapped_type(host.get_type());
@@ -363,8 +351,7 @@ basic_value_ref<Mutable>::bound_optional(any_ref host,
 template <bool Mutable>
 basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_variant(
     any_ref host, const cap::capability_binding<cap::variant>* binding, std::size_t index) {
-  const detail::layer_call_guard guard{host.get_type()};
-  if (!guard || !binding || !host.valid() || index >= binding->data.count)
+  if (!binding || !host.valid() || index >= binding->data.count)
     return {};
   auto element = binding->data.alternative_type(host.get_type(), index);
   if (!element || detail::type_access::registry_of(element) !=

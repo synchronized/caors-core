@@ -10,7 +10,7 @@ Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认�
 | 调用来源 | 失败类型 | 示例 |
 | --- | --- | --- |
 | 基础设施和现有任务接口 | `caors::errc` | `pending`、`cancelled`、`out_of_memory` |
-| 类型、枚举、注册层及成员校验 | `caors::meta::registration_errc` | `duplicate_name`、`duplicate_guid`、`inconsistent_type_model` |
+| 类型、枚举、注册表及成员校验 | `caors::meta::registration_errc` | `duplicate_name`、`duplicate_guid`、`inconsistent_type_model` |
 | 读写、codec 和注册时的 schema 校验 | `caors::serialization::errc` | `invalid_field`、`not_found`、`recursion_limit` |
 | 动态库加载与关闭 | `caors::platform::library_errc` | `invalid_path`、`load_failed` |
 

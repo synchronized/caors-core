@@ -6,7 +6,6 @@
 #include "caors/core/erased_storage.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/cap/type_capability_view_base.h"
-#include "caors/meta/detail/call_guard.h"
 #include <iterator>
 
 namespace caors::meta::cap::detail {
@@ -21,8 +20,7 @@ template <typename Contract> class keyed_iterator {
 
   keyed_iterator(any_ref host, const capability_binding<Contract>* binding, bool end)
       : host_(std::move(host)), binding_(binding) {
-    const meta::detail::layer_call_guard guard{host_.get_type()};
-    if (guard && host_.valid() && binding_ && binding_->ops.iteration &&
+    if (host_.valid() && binding_ && binding_->ops.iteration &&
         binding_->ops.iteration->valid_for(binding_->ops.visit))
       binding_->ops.iteration->open(cursor_, host_.data(), end);
   }
@@ -38,8 +36,7 @@ public:
 
   keyed_iterator() = default;
   keyed_iterator(const keyed_iterator& other) : host_(other.host_), binding_(other.binding_) {
-    const meta::detail::layer_call_guard guard{host_.get_type()};
-    if (guard && host_.valid() && other.cursor_.data())
+    if (host_.valid() && other.cursor_.data())
       binding_->ops.iteration->copy(cursor_, other.cursor_.data());
   }
   keyed_iterator(keyed_iterator&&) noexcept = default;
@@ -53,8 +50,7 @@ public:
 
   reference operator*() const {
     const auto owner = host_.get_type();
-    const meta::detail::layer_call_guard guard{owner};
-    if (!guard || !host_.valid() || !cursor_.data())
+    if (!host_.valid() || !cursor_.data())
       return {};
     auto [key, mapped] = binding_->ops.iteration->entry(cursor_.data());
     auto k = meta::detail::any_ref_access::from_erased(binding_->data.key_type(owner), key, false);
@@ -66,8 +62,7 @@ public:
   }
 
   keyed_iterator& operator++() {
-    const meta::detail::layer_call_guard guard{host_.get_type()};
-    if (guard && host_.valid() && cursor_.data())
+    if (host_.valid() && cursor_.data())
       binding_->ops.iteration->advance(cursor_.data());
     return *this;
   }
@@ -83,9 +78,7 @@ public:
       return left == right;
     if (a.binding_ != b.binding_ || a.host_.data() != b.host_.data())
       return false;
-    const meta::detail::layer_call_guard guard{a.host_.get_type()};
-    return !guard || !a.host_.valid() ||
-           a.binding_->ops.iteration->equal(a.cursor_.data(), b.cursor_.data());
+    return !a.host_.valid() || a.binding_->ops.iteration->equal(a.cursor_.data(), b.cursor_.data());
   }
 };
 
@@ -106,8 +99,7 @@ public:
   /** @brief 返回尾后位置；不支持迭代的绑定返回空区间，可通过 visit 访问。 */
   [[nodiscard]] iterator end() const { return iterator{this->host_, this->binding_, true}; }
   [[nodiscard]] std::size_t size() const {
-    const meta::detail::layer_call_guard guard{this->get_type()};
-    return guard && this->valid() ? this->binding_->ops.size(this->data()) : 0;
+    return this->valid() ? this->binding_->ops.size(this->data()) : 0;
   }
 };
 } // namespace caors::meta::cap::detail

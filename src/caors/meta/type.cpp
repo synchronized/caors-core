@@ -17,7 +17,7 @@
 
 namespace caors::meta {
 const detail::type_record* detail::type_access::data_of(const type& value) noexcept {
-  return value.layer_ == nullptr || value.layer_->active() ? value.data_ : nullptr;
+  return value.data_;
 }
 
 bool type::valid() const noexcept {
@@ -169,10 +169,8 @@ std::size_t type::property_count() const noexcept {
 
 property type::property_at(std::size_t index) const {
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr
-             ? detail::property_access::make(data->property_at(index),
-                                             detail::type_access::layer_of(*this), *this)
-             : property{};
+  return data != nullptr ? detail::property_access::make(data->property_at(index), *this)
+                         : property{};
 }
 
 property type::find_property(base::string_name property_name, member_search search) const {
@@ -182,8 +180,7 @@ property type::find_property(base::string_name property_name, member_search sear
 
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
-    property found = detail::property_access::make(data->find_property_ptr(property_name),
-                                                   detail::type_access::layer_of(*this), *this);
+    property found = detail::property_access::make(data->find_property_ptr(property_name), *this);
     if (found || search == member_search::local_only) {
       return found;
     }
@@ -193,8 +190,8 @@ property type::find_property(base::string_name property_name, member_search sear
   while (base) {
     const detail::type_record* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
-      property found = detail::property_access::make(base_data->find_property_ptr(property_name),
-                                                     detail::type_access::layer_of(base), base);
+      property found =
+          detail::property_access::make(base_data->find_property_ptr(property_name), base);
       if (found) {
         return found;
       }
@@ -222,8 +219,7 @@ std::size_t type::method_count() const noexcept {
 
 method_set type::method_at(std::size_t index) const {
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? detail::method_access::make_set(
-                               data->method_at(index), detail::type_access::layer_of(*this), *this)
+  return data != nullptr ? detail::method_access::make_set(data->method_at(index), *this)
                          : method_set{};
 }
 
@@ -234,8 +230,7 @@ method_set type::find_method(base::string_name method_name, member_search search
 
   const detail::type_record* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
-    method_set found = detail::method_access::make_set(data->find_method_ptr(method_name),
-                                                       detail::type_access::layer_of(*this), *this);
+    method_set found = detail::method_access::make_set(data->find_method_ptr(method_name), *this);
     if (found || search == member_search::local_only) {
       return found;
     }
@@ -245,8 +240,8 @@ method_set type::find_method(base::string_name method_name, member_search search
   while (base) {
     const detail::type_record* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
-      method_set found = detail::method_access::make_set(base_data->find_method_ptr(method_name),
-                                                         detail::type_access::layer_of(base), base);
+      method_set found =
+          detail::method_access::make_set(base_data->find_method_ptr(method_name), base);
       if (found) {
         return found;
       }

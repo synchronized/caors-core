@@ -6,8 +6,6 @@
 #include "caors/runtime.h"
 #include "detail/registry_state.h"
 
-#include <vector>
-
 namespace caors::meta {
 
 registry::registry() : registry(registry_options{}) {}
@@ -15,74 +13,10 @@ registry::registry() : registry(registry_options{}) {}
 registry::registry(registry_options options)
     : state_resource_(options.internal_resource != nullptr ? options.internal_resource
                                                            : &memory::process_resource()),
-      options_(options), primary_layer_(std::make_shared<detail::registry_layer_state>(
-                             state_resource_, registry_layer_lifetime::pinned_process)),
-      snapshot_(std::make_shared<detail::registry_snapshot>(primary_layer_)),
-      state_(&primary_layer_->state()) {}
+      options_(options),
+      state_(memory::make<detail::registry_state>(state_resource_, state_resource_)) {}
 
-registry::registry(std::shared_ptr<detail::registry_snapshot> base_snapshot,
-                   registry_layer_options options)
-    : state_resource_(options.internal_resource),
-      primary_layer_(std::make_shared<detail::registry_layer_state>(
-          state_resource_, options.lifetime, std::move(options.lifetime_owner))),
-      state_(&primary_layer_->state()) {
-  core::vector<std::shared_ptr<detail::registry_layer_state>> layers{
-      core::vector<std::shared_ptr<detail::registry_layer_state>>::allocator_type{
-          state_resource_}};
-  layers.push_back(primary_layer_);
-  if (base_snapshot != nullptr) {
-    layers.insert(layers.end(), base_snapshot->layers().begin(), base_snapshot->layers().end());
-  }
-  snapshot_.store(std::make_shared<detail::registry_snapshot>(std::move(layers)),
-                  std::memory_order_relaxed);
-}
-
-registry::~registry() = default;
-
-registry_layer::registry_layer(std::shared_ptr<detail::registry_snapshot> base_snapshot,
-                               registry_layer_options options)
-    : registry_(new registry{std::move(base_snapshot), std::move(options)}) {}
-
-registry_layer::~registry_layer() { delete registry_; }
-
-registry& registry_layer::get_registry() noexcept { return *registry_; }
-
-const registry& registry_layer::get_registry() const noexcept { return *registry_; }
-
-bool registry_layer::published() const noexcept { return published_; }
-
-bool registry_layer::active() const noexcept {
-  return registry_ != nullptr && registry_->primary_layer_->active();
-}
-
-registry_layer_lifetime registry_layer::lifetime() const noexcept {
-  return registry_ != nullptr ? registry_->primary_layer_->lifetime()
-                              : registry_layer_lifetime::detachable;
-}
-
-std::size_t registry_layer::in_flight_calls() const noexcept {
-  return registry_ != nullptr ? registry_->primary_layer_->in_flight_calls() : 0;
-}
-
-std::unique_ptr<registry_layer> registry::create_layer() const {
-  return create_layer(registry_layer_lifetime::detachable);
-}
-
-std::unique_ptr<registry_layer> registry::create_layer(registry_layer_lifetime lifetime) const {
-  return create_layer(registry_layer_options{.lifetime = lifetime});
-}
-
-std::unique_ptr<registry_layer> registry::create_layer(registry_layer_options options) const {
-  if (options.internal_resource == nullptr) {
-    options.internal_resource = state_resource_;
-  }
-  return std::unique_ptr<registry_layer>{
-      new registry_layer{capture_snapshot(), std::move(options)}};
-}
-
-std::shared_ptr<detail::registry_snapshot> registry::capture_snapshot() const noexcept {
-  return snapshot_.load(std::memory_order_acquire);
-}
+registry::~registry() { memory::destroy(state_, state_resource_); }
 
 registry& registry::instance() noexcept { return runtime::instance().get_meta_registry(); }
 
@@ -92,9 +26,7 @@ registry_management_policy registry::management_policy() const noexcept {
 
 memory::memory_resource* registry::internal_resource() const noexcept { return state_resource_; }
 
-bool registry::frozen() const noexcept {
-  return state_->frozen.load(std::memory_order_acquire);
-}
+bool registry::frozen() const noexcept { return state_->frozen.load(std::memory_order_acquire); }
 
 error registry::add_registration(registration_fn fn) {
   if (fn == nullptr) {
@@ -167,24 +99,6 @@ error registry::init() {
   return {};
 }
 
-namespace {
-// 所有层的记录在同一组锁内校验；冻结时不留出再次修改 primary 的窗口。
-error validate_snapshot(const detail::registry_snapshot& snapshot,
-                        detail::registry_state* freeze_target) {
-  std::vector<std::unique_lock<std::mutex>> locks;
-  locks.reserve(snapshot.layers().size());
-  for (const auto& layer : snapshot.layers())
-    locks.emplace_back(layer->state().mutex);
-  for (const auto& layer : snapshot.layers()) {
-    if (auto status = detail::validate_registry(layer->state(), &snapshot))
-      return status;
-  }
-  if (freeze_target)
-    freeze_target->freeze();
-  return {};
-}
-} // namespace
-
 error registry::freeze() {
   {
     std::lock_guard lock{state_->mutex};
@@ -198,11 +112,16 @@ error registry::freeze() {
     return registration_status;
   }
 
-  return validate_snapshot(*capture_snapshot(), state_);
+  std::lock_guard lock{state_->mutex};
+  if (auto status = detail::validate_registry(*state_))
+    return status;
+  state_->freeze();
+  return {};
 }
 
 error registry::validate() const {
-  return validate_snapshot(*capture_snapshot(), nullptr);
+  std::lock_guard lock{state_->mutex};
+  return detail::validate_registry(*state_);
 }
 
 registry& get_registry() noexcept { return registry::instance(); }
@@ -210,18 +129,6 @@ registry& get_registry() noexcept { return registry::instance(); }
 namespace detail {
 
 error register_registration(registration_fn fn) { return get_registry().add_registration(fn); }
-
-bool registry_snapshot_active(const std::shared_ptr<registry_snapshot>& snapshot) noexcept {
-  if (snapshot == nullptr) {
-    return false;
-  }
-  for (const auto& layer : snapshot->layers()) {
-    if (layer == nullptr || !layer->active()) {
-      return false;
-    }
-  }
-  return true;
-}
 
 } // namespace detail
 

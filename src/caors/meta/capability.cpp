@@ -14,15 +14,6 @@
 #include <utility>
 
 namespace caors::meta::detail {
-namespace {
-
-struct capability_lookup {
-  bool type_found = false;
-  const void* capability = nullptr;
-};
-
-} // namespace
-
 const void* find_type_static_capability(const meta::type& type, capability_key key) noexcept {
   const type_record* data = type_access::data_of(type);
   if (data == nullptr || !key) {
@@ -92,18 +83,11 @@ const void* find_capability(const registry& registry, type_id id, capability_key
     return nullptr;
   }
 
-  const auto snapshot = registry_access::snapshot(registry);
-  for (const auto& layer : snapshot->layers()) {
-    const capability_lookup lookup = read_layer_state(*layer, [id, key](const auto& state) {
-      const type_record* type = find_type_record(state, id);
-      return capability_lookup{type != nullptr,
-                               type != nullptr ? type->find_capability(key) : nullptr};
-    });
-    if (lookup.type_found) {
-      return lookup.capability;
-    }
-  }
-  return nullptr;
+  return read_registry_state(*registry_access::state(registry),
+                             [id, key](const auto& state) -> const void* {
+                               const auto* type = find_type_record(state, id);
+                               return type ? type->find_capability(key) : nullptr;
+                             });
 }
 
 const void* find_capability(type_id id, capability_key key) noexcept {
@@ -153,22 +137,16 @@ std::size_t capability_count(const registry& registry, capability_key key) noexc
     return 0;
   }
 
-  const auto snapshot = registry_access::snapshot(registry);
-  std::size_t result = 0;
-  for (const auto& layer : snapshot->layers()) {
-    result += read_layer_state(*layer, [key](const auto& state) {
-      std::size_t count = 0;
-      for (const auto& [raw_id, type] : state.types) {
-        (void)raw_id;
-        if (type != nullptr && type->contains_capability(key)) {
-          ++count;
-        }
+  return read_registry_state(*registry_access::state(registry), [key](const auto& state) {
+    std::size_t count = 0;
+    for (const auto& [raw_id, type] : state.types) {
+      (void)raw_id;
+      if (type != nullptr && type->contains_capability(key)) {
+        ++count;
       }
-      return count;
-    });
-  }
-
-  return result;
+    }
+    return count;
+  });
 }
 
 std::size_t capability_count(capability_key key) noexcept {

@@ -12,8 +12,7 @@ namespace caors::meta {
 
 any type::create(construction_source source, std::span<const argument> args,
                  memory::memory_resource* resource) const {
-  const detail::layer_call_guard guard{*this};
-  if (!guard || !valid())
+  if (!valid())
     return {};
   const auto* registry = detail::type_access::registry_of(*this);
   if (registry && registry->frozen()) {
@@ -52,8 +51,7 @@ bool type::value_constructible() const noexcept {
 bool type::constructible() const noexcept { return constructible(0); }
 
 bool type::constructible(std::size_t argument_count) const noexcept {
-  const detail::layer_call_guard guard{*this};
-  if (!guard || !valid())
+  if (!valid())
     return false;
   for (const auto& signature : constructions()) {
     if (signature.parameters().size() == argument_count &&
@@ -69,8 +67,7 @@ any type::create(memory::memory_resource* result_resource) const {
 
 any type::create(std::span<const meta::argument> arguments,
                  memory::memory_resource* result_resource) const {
-  const detail::layer_call_guard guard{*this};
-  if (!guard || !valid()) {
+  if (!valid()) {
     return {};
   }
 

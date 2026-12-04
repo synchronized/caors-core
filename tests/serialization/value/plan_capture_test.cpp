@@ -96,6 +96,7 @@ TEST_CASE("从本代显式根采集授权字段并写出自描述文档", "[seri
   auto other = generation();
   CHECK(plans.add_root(other.resolve<actor>()));
   CHECK_FALSE(plan->capture(meta::any_ref::from(other.resolve<actor>(), &source)));
+  CHECK(plan->capture(meta::any_ref::from(registry.resolve<actor>(), &source)));
 }
 
 TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置", "[serialization]") {

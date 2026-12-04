@@ -57,8 +57,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 - `objects::ptr_view`、`objects::handle_view`；
 - `serialization::cap::codec_facade`、`serialization::cap::codec_view<A>` 等 facade/view。
 
-这些对象内部可能引用 registry layer、`type_record`、运行期对象地址或类型擦除 ops。插件 layer
-detach 后，旧视图应失效；调用方不能绕过有效性检查继续访问内部指针。
+这些对象可能借用注册记录、运行期对象地址和类型擦除 ops。调用方须在相应 Registry、对象和模块代码的寿命内使用它们。
 
 ## 不应跨 ABI 边界共享的对象
 
@@ -85,14 +84,7 @@ host 复制字符串和 descriptor 数据。
 - 属性、方法、枚举、nested type、metadata 和动态 capability；
 - 可能由插件注册的 factory、constructor、codec 或用户自定义 concept table。
 
-因此 `meta::type` 可以在同一 runtime、同一进程、插件 layer 活着时短期传递；不能当作跨 DLL 稳定
-ABI 数据包。需要跨边界持久表达类型时，传 `guid`、注册名或短期 `type_id`，使用时重新查询。
-插件注册必须写入宿主为当前插件创建的 draft layer，不允许使用默认 context 向
-primary 或其他外部 registry 注册；`pinned_process` 也不例外。
-
-`meta::any` 和 `meta::any_ref` 的风险更高：`any_ref` 引用外部对象，`any` 可能拥有对象并在析构时调用
-类型擦除 destroy ops。如果对象类型来自插件，插件卸载必须等待这些值释放，或由 registry layer lease
-保活到析构完成。
+`meta::type` 可以在共享 Runtime 的模块间借用，使用期间所属 Registry 和模块都须存活。持久表达类型身份可使用 GUID。模块显式注册到宿主提供的候选 Registry。`meta::any` 可能调用模块中的析构函数，宿主须在释放库句柄前销毁这些值。
 
 ## Capability 和 Host Extension
 
@@ -100,26 +92,16 @@ primary 或其他外部 registry 注册；`pinned_process` 也不例外。
 runtime 的 capability key，不是插件协议身份。
 
 动态 capability 由注册 builder 写入已注册类型的 `type_record`。CAORS 可以拥有 ops 对象生命周期，
-但 ops 内部如果保存插件函数指针或插件对象指针，仍受插件 layer 生命周期约束。
+ops 引用的模块代码和对象由宿主保活。
 
 `meta` 不再提供注册类型上的独立 extension 数据槽。需要挂在类型上的行为或动态数据应使用
 capability / capability data；只读标签和工具提示使用 metadata；需要批量扫描或替换策略时由模块维护自己的索引。
 
 插件服务发现由宿主协议定义，宿主可以按服务 ID 和版本查询。
 
-## 插件卸载约束
+## 宿主关闭顺序
 
-插件 unload 前必须满足：
-
-- 插件线程已停止；
-- registry layer 已 detach，新的查询不会再看到该插件类型；
-- 没有新的 property/method/capability/view 调用能进入插件代码；
-- 已进入的调用完成，或由 layer lease 保活；
-- 插件创建且需要插件析构代码的 `meta::any` / owned value 已释放；
-- host 不再持有需要插件对象生命周期的 `any_ref`、container view、object view 或 raw ops 指针。
-
-如果不能证明这些条件，插件应保持加载到进程结束。只调用 `FreeLibrary` / `dlclose` 而不清理 registry
-和擦除值是不安全的。
+首版 Gameplay 模块保持加载至宿主退出。关闭时停止接纳新工作，等待在途调用并排空回调。先释放擦除值、工厂对象和注册数据，最后释放共享库句柄。
 
 ## 推荐使用规则
 

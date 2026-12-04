@@ -365,7 +365,7 @@ auto status = types.type<ticket>(ticket_id)
 
 ### 查询原生记录和字段配置
 
-用类型的 `metadata().find<serialization::record>()` 查询记录策略，用属性的 `metadata().find<serialization::field>()` 查询显式字段名、包含策略和必需标记。借用元数据的生命周期由所属注册代决定，卸载注册层后应通过有效句柄重新查询。
+用类型的 `metadata().find<serialization::record>()` 查询记录策略，用属性的 `metadata().find<serialization::field>()` 查询显式字段名、包含策略和必需标记。借用元数据的生命周期由所属注册代决定，使用借用结果时须持有对应代的所有者。
 
 ```cpp
 auto record = type.metadata().find<caors::serialization::record>();
@@ -538,8 +538,8 @@ const auto* policy = type.metadata().find<caors::serialization::record>();
 记录策略和字段元数据指针借用所属注册代。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式字段注解随属性一同登记，查询使用 `property.metadata().find<serialization::field>()`。序列化字段元数据推荐在启动期或
 模块加载期完成；`meta::init_registry()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
-进入只读运行期后可以调用 `meta::freeze_registry()` 冻结 primary 写入层，之后新的 schema 注册会返回
-`meta::registration_errc::frozen`；插件 schema 应通过 registry layer 发布。
+进入只读运行期后可以调用 `meta::freeze_registry()` 冻结注册表，之后新的 schema 注册会返回
+`meta::registration_errc::frozen`；模块应在冻结前向候选 Registry 注册。
 
 ## 验证入口
 

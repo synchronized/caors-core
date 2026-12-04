@@ -13,7 +13,7 @@
 
 #include <cstddef>
 #include <iostream>
-#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -25,18 +25,6 @@ constexpr std::size_t registry_resource_type_count = 8;
 template <std::size_t Index> struct registry_resource_type {
   int value = static_cast<int>(Index);
   [[nodiscard]] int get_value() const noexcept { return value; }
-};
-
-struct registry_resource_fixture {
-  explicit registry_resource_fixture(memory_resource& layer_resource)
-      : layer(host.create_layer(meta::registry_layer_options{
-            .internal_resource = &layer_resource,
-        })),
-        context(layer->get_registry()) {}
-
-  meta::registry host{};
-  std::unique_ptr<meta::registry_layer> layer;
-  meta::context context;
 };
 
 template <std::size_t Index> [[nodiscard]] bool register_resource_type(meta::context& context) {
@@ -67,20 +55,11 @@ void query_resource_types(meta::registry& registry, std::size_t iterations,
   }
 }
 
-[[nodiscard]] bool register_and_publish(registry_resource_fixture& fixture) {
-  if (!register_resource_types(fixture.context,
-                               std::make_index_sequence<registry_resource_type_count>{})) {
-    return false;
-  }
-  return fixture.host.publish_layer(*fixture.layer).succeeded();
-}
-
-[[nodiscard]] bool unload(registry_resource_fixture& fixture) {
-  if (fixture.host.detach_layer(*fixture.layer).failed()) {
-    return false;
-  }
-  fixture.layer.reset();
-  return true;
+[[nodiscard]] bool register_and_freeze(meta::registry& registry) {
+  meta::context context{registry};
+  return register_resource_types(context,
+                                 std::make_index_sequence<registry_resource_type_count>{}) &&
+         registry.freeze().succeeded();
 }
 
 void print_memory_sample(std::string_view strategy, std::string_view phase,
@@ -95,10 +74,11 @@ void print_memory_sample(std::string_view strategy, std::string_view phase,
 
 void benchmark_system_resource(std::size_t iterations) {
   tracking_resource tracking{&get_system_memory_resource()};
-  registry_resource_fixture fixture{tracking};
+  std::optional<meta::registry> registry{std::in_place,
+                                         meta::registry_options{.internal_resource = &tracking}};
   {
     CTRACK_NAME("meta.registry.resource.system.register");
-    if (!register_and_publish(fixture)) {
+    if (!register_and_freeze(*registry)) {
       std::cerr << "system registry resource benchmark 注册失败\n";
       return;
     }
@@ -106,15 +86,12 @@ void benchmark_system_resource(std::size_t iterations) {
   print_memory_sample("system", "live", tracking.statistics());
   {
     CTRACK_NAME("meta.registry.resource.system.query");
-    query_resource_types(fixture.host, iterations,
+    query_resource_types(*registry, iterations,
                          std::make_index_sequence<registry_resource_type_count>{});
   }
   {
-    CTRACK_NAME("meta.registry.resource.system.unload");
-    if (!unload(fixture)) {
-      std::cerr << "system registry resource benchmark 卸载失败\n";
-      return;
-    }
+    CTRACK_NAME("meta.registry.resource.system.destroy");
+    registry.reset();
   }
   print_memory_sample("system", "released", tracking.statistics());
 }
@@ -122,10 +99,11 @@ void benchmark_system_resource(std::size_t iterations) {
 void benchmark_monotonic_resource(std::size_t iterations) {
   tracking_resource tracking{&get_system_memory_resource()};
   monotonic_resource monotonic{4096, &tracking};
-  registry_resource_fixture fixture{monotonic};
+  std::optional<meta::registry> registry{std::in_place,
+                                         meta::registry_options{.internal_resource = &monotonic}};
   {
     CTRACK_NAME("meta.registry.resource.monotonic.register");
-    if (!register_and_publish(fixture)) {
+    if (!register_and_freeze(*registry)) {
       std::cerr << "monotonic registry resource benchmark 注册失败\n";
       return;
     }
@@ -133,17 +111,14 @@ void benchmark_monotonic_resource(std::size_t iterations) {
   print_memory_sample("monotonic", "live", tracking.statistics());
   {
     CTRACK_NAME("meta.registry.resource.monotonic.query");
-    query_resource_types(fixture.host, iterations,
+    query_resource_types(*registry, iterations,
                          std::make_index_sequence<registry_resource_type_count>{});
   }
   {
-    CTRACK_NAME("meta.registry.resource.monotonic.unload");
-    if (!unload(fixture)) {
-      std::cerr << "monotonic registry resource benchmark 卸载失败\n";
-      return;
-    }
+    CTRACK_NAME("meta.registry.resource.monotonic.destroy");
+    registry.reset();
   }
-  print_memory_sample("monotonic", "unloaded", tracking.statistics());
+  print_memory_sample("monotonic", "destroyed", tracking.statistics());
   monotonic.reset();
   print_memory_sample("monotonic", "released", tracking.statistics());
 }
@@ -151,10 +126,11 @@ void benchmark_monotonic_resource(std::size_t iterations) {
 void benchmark_pool_resource(std::size_t iterations) {
   tracking_resource tracking{&get_system_memory_resource()};
   size_class_pool_resource pool{&tracking};
-  registry_resource_fixture fixture{pool};
+  std::optional<meta::registry> registry{std::in_place,
+                                         meta::registry_options{.internal_resource = &pool}};
   {
     CTRACK_NAME("meta.registry.resource.pool.register");
-    if (!register_and_publish(fixture)) {
+    if (!register_and_freeze(*registry)) {
       std::cerr << "pool registry resource benchmark 注册失败\n";
       return;
     }
@@ -162,17 +138,14 @@ void benchmark_pool_resource(std::size_t iterations) {
   print_memory_sample("pool", "live", tracking.statistics());
   {
     CTRACK_NAME("meta.registry.resource.pool.query");
-    query_resource_types(fixture.host, iterations,
+    query_resource_types(*registry, iterations,
                          std::make_index_sequence<registry_resource_type_count>{});
   }
   {
-    CTRACK_NAME("meta.registry.resource.pool.unload");
-    if (!unload(fixture)) {
-      std::cerr << "pool registry resource benchmark 卸载失败\n";
-      return;
-    }
+    CTRACK_NAME("meta.registry.resource.pool.destroy");
+    registry.reset();
   }
-  print_memory_sample("pool", "unloaded", tracking.statistics());
+  print_memory_sample("pool", "destroyed", tracking.statistics());
   pool.release();
   print_memory_sample("pool", "released", tracking.statistics());
 }

@@ -19,9 +19,8 @@ namespace caors::meta::detail {
  */
 class type_access final {
 public:
-  [[nodiscard]] static type make(const registry* registry, const type_record* data,
-                                 std::shared_ptr<registry_layer_state> layer = {}) noexcept {
-    return type{registry, data, std::move(layer)};
+  [[nodiscard]] static type make(const registry* registry, const type_record* data) noexcept {
+    return type{registry, data};
   }
 
   [[nodiscard]] static const registry* registry_of(const type& value) noexcept {
@@ -29,11 +28,6 @@ public:
   }
 
   [[nodiscard]] CAORS_API static const type_record* data_of(const type& value) noexcept;
-
-  [[nodiscard]] static const std::shared_ptr<registry_layer_state>&
-  layer_of(const type& value) noexcept {
-    return value.layer_;
-  }
 
   [[nodiscard]] static const type_record* registered_data_of(const type& value) noexcept {
     const type_record* data = data_of(value);
