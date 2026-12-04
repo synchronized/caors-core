@@ -5,8 +5,10 @@
 #define CAORS_META_METHOD_REGISTRATION_H_
 
 #include "caors/base/string_name.h"
+#include "caors/meta/detail/type_view.h"
 #include "caors/meta/value/any.h"
 
+#include <memory>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -31,8 +33,10 @@ struct method_parameter_name_entry {
 /** @brief 创建一条方法默认参数写入项。 */
 template <typename Value>
 [[nodiscard]] method_default_argument_entry default_argument(Value&& value) {
-  using value_type = std::remove_cv_t<std::remove_reference_t<Value>>;
-  return default_argument(any::from(static_cast<const value_type&>(value)));
+  using value_type = std::remove_cvref_t<Value>;
+  static_assert(std::is_copy_constructible_v<value_type>);
+  return default_argument(
+      any::copy_from_raw(detail::resolve_record_type<value_type>(nullptr), std::addressof(value)));
 }
 
 /** @brief 创建一条方法参数名写入项。参数名按从左到右的顺序追加。 */

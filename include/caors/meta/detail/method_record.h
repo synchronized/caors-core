@@ -467,10 +467,13 @@ public:
     const std::size_t parameter_index = parameter_count() - default_arguments_.size() - 1U;
     const std::optional<meta::type> parameter_type = get_parameter_type(parameter_index);
     if (!parameter_type.has_value() || !*parameter_type ||
-        parameter_type->id() != value.get_type().id()) {
+        parameter_type->id() != value.get_type().id() || parameter_type->size() != value.size() ||
+        parameter_type->alignment() != value.alignment()) {
       return false;
     }
 
+    // 存储随声明移交，使用签名的静态原生描述，避免借用默认值来源的注册表。
+    value.type_ = *parameter_type;
     default_arguments_.push_back(std::move(value));
     return true;
   }
@@ -519,14 +522,19 @@ private:
     return std::move(request.result);
   }
 
-  [[nodiscard]] const any* default_argument_for_parameter(std::size_t parameter_index) const {
+  [[nodiscard]] argument default_argument_for_parameter(std::size_t parameter_index,
+                                                        const registry* context) const {
     const std::size_t count = parameter_count();
     if (parameter_index >= count || count - parameter_index > default_arguments_.size()) {
-      return nullptr;
+      return {};
     }
 
     const std::size_t default_index = count - parameter_index - 1U;
-    return &default_arguments_[default_index];
+    const auto type = get_parameter_type(parameter_index, context);
+    if (!type)
+      return {};
+    return argument::from(
+        any_ref_access::from_erased(*type, default_arguments_[default_index].data(), false));
   }
 
   [[nodiscard]] vector<argument>
@@ -547,10 +555,8 @@ private:
       completed.push_back(value);
     }
 
-    const std::size_t first_default = missing_count - 1U;
-    for (std::size_t index = 0; index < missing_count; ++index) {
-      const any& value = default_arguments_[first_default - index];
-      completed.push_back(argument::from(value.ref()));
+    for (std::size_t index = arguments.size(); index < parameter_count(); ++index) {
+      completed.push_back(default_argument_for_parameter(index, options.context));
     }
 
     return completed;
@@ -625,12 +631,12 @@ private:
         continue;
       }
 
-      const any* default_value = default_argument_for_parameter(index);
-      if (default_value == nullptr || !options.allow_default_arguments) {
+      if (!options.allow_default_arguments) {
         return {};
       }
-
-      completed[index] = argument::from(default_value->ref());
+      completed[index] = default_argument_for_parameter(index, options.context);
+      if (!completed[index])
+        return {};
     }
 
     return completed;

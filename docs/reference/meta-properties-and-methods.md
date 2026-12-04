@@ -191,7 +191,8 @@ auto status = registration.commit();
   `meta::argument_match_options` 并开启 `allow_named_arguments` 时，才会用命名参数按已注册参数名重排。
 - 方法可以显式注册尾部默认参数。默认调用和 `resolve(args)` 仍保持精确参数数量匹配；只有传入
   `meta::argument_match_options` 并开启 `allow_default_arguments` 时，才会用已注册的尾部默认参数补齐缺失参数。
-  默认参数按从最右侧参数向左的顺序追加。
+  默认参数从右向左追加，由方法声明持有。位置调用和命名调用均按方法所属注册代只读借用默认值。
+  传入另一代创建的 `any` 后，来源注册表可在登记完成后释放。若该值使用了显式内存资源，资源须活过默认值。
 - 自由函数、静态函数、唯一 `operator()` 签名的 lambda 和函数对象不挂到 `meta::type` 上；它们通过
   `meta::module(name).function(...)` 注册为 module 级函数，调用时不需要传入 instance。
 - `argument_match_options::conversion_policy` 默认是 `exact_only`。显式设置为 `numeric_safe` 时，

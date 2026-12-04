@@ -9,6 +9,7 @@
 #include "meta_type_builder_test_support.h"
 
 #include <array>
+#include <memory>
 #include <span>
 
 using namespace caors::tests::meta_type_builder;
@@ -337,6 +338,49 @@ struct method_sample {
 constexpr auto read_update = static_cast<int (method_sample::*)() const>(&method_sample::update);
 constexpr auto add_update = static_cast<int (method_sample::*)(int)>(&method_sample::update);
 } // namespace
+
+TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[meta][registry][method-default]") {
+  using namespace caors;
+  struct payload {
+    std::unique_ptr<int> number = std::make_unique<int>(73);
+  };
+  struct receiver {
+    const payload& read(const payload& fallback) const { return fallback; }
+  };
+  meta::registry_builder builder;
+  auto entry = builder.type<receiver>({});
+  const payload* stored = nullptr;
+  {
+    meta::registry_builder source;
+    REQUIRE_FALSE(source.type<payload>({}).commit());
+    const auto registry = source.build().value();
+    auto owned = meta::any::default_construct(registry.resolve<payload>());
+    stored = owned.try_get<payload>();
+    REQUIRE(stored);
+    entry.method<&receiver::read>("read")(meta::registration::parameter_name("fallback"),
+                                          meta::registration::default_argument(std::move(owned)));
+  }
+  REQUIRE_FALSE(entry.commit());
+  REQUIRE_FALSE(builder.type<payload>({}).commit());
+  const auto registry = builder.build().value();
+  const auto type = registry.resolve<receiver>();
+  receiver object;
+  const auto host = meta::make_any_ref(type, object);
+  const auto methods = type.find_method("read");
+  const meta::argument_match_options options{.allow_default_arguments = true,
+                                             .allow_named_arguments = true};
+  auto check = [&](auto args) {
+    REQUIRE(methods.resolve(args, options));
+    auto result = methods.invoke(host, args, options);
+    REQUIRE(result.has_reference());
+    CHECK_FALSE(result.ref());
+    CHECK(result.const_ref().get_type().same_context_type(registry.resolve<payload>()));
+    REQUIRE(result.try_get<payload>() == stored);
+    CHECK(*result.try_get<payload>()->number == 73);
+  };
+  check(std::span<const meta::argument>{});
+  check(std::span<const meta::named_argument>{});
+}
 
 TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自的注解", "[meta][registry]") {
   using namespace caors;
