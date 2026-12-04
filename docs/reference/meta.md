@@ -69,7 +69,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - 用 `meta::type` 暴露类型形态、通用类型关系和具体访问能力。
 - 在原生工厂签名中登记资源感知构造和销毁回调，供普通类多态反序列化等需要运行期创建值的路径使用。
 - 用 `meta::type` 作为对外只读类型视图，避免直接暴露注册表内部数据。
-- 用 `meta::context` 定位当前使用的 `meta::registry`，默认上下文覆盖普通全局用法。
+- 用 `meta::registry&` 显式指定注册目标。
 - 用 `meta::registry` 集中处理 meta 类型注册、查找、继承关系判断和 capability / metadata 查询。
 - 避免对象系统、meta 属性/方法和序列化系统各自重复实现类型注册和属性/方法索引逻辑。
 
@@ -90,11 +90,9 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/base/compiler_type_name.h` 提供编译期类型名称查询。
 - `caors/base/guid.h`：`guid` 稳定类型标识。
 - `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
-- `caors/meta/cap/wrapper/traits.h`：包装形态与内部类型的反射 traits 主模板。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/type_creation.h`：调用 `meta::type::create()` / `create_value()` 时需要的完整依赖头。
-- `caors/meta/context.h`：`meta::context` 和 `meta::default_context()` 注册表定位入口。
 - `caors/meta/query.h`：`meta::resolve<T>()`、`meta::find<T>()` 等查询入口。
 - `caors/registration.h`：`registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 跨模块注册入口。
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
@@ -105,7 +103,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/core/storage_ops.h` 定义对象存储操作，`caors/meta/native_type_ops.h` 定义原生值初始化与赋值操作。
 - `caors/meta/value.h`：`meta::any`、`meta::any_ref`、运行期容器 view 和
   相关值接口的聚合头。
-- `caors/meta/cap/intrinsic_traits.h`、`caors/meta/cap/wrapper/std.h`：STL/CAORS 类型的默认 traits 特化。
+- `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 类型的默认 traits 特化。
 - `caors/meta/registry.h`：`meta::registry`、注册错误状态和注册 helper。
 
 ## 核心概念
@@ -166,7 +164,7 @@ caors::registration::type_<player>("game.player")
 
 ### meta::type
 
-meta 类型记录由当前 `meta::context` 指向的注册表内部保存，普通代码不直接构造或修改。对外查询统一返回
+meta 类型记录由所属注册表内部保存，普通代码不直接构造或修改。对外查询统一返回
 `meta::type`，它提供以下只读信息：
 
 - `id`
@@ -263,30 +261,18 @@ auto inherited_id = caors::meta::find<player>().find_property(
 `std::string` 和 `caors::string` 是不同 C++ 类型，但都报告为字符串标量。标量语义不等价于
 显式 meta 注册，它只用于 value、序列化和工具层的默认类型擦除转换。
 
-### meta::context
+### 显式注册表
 
-`meta::context` 是 meta API 的 registry 定位器。普通代码直接使用默认上下文：
-
-```cpp
-caors::registration::type_<actor>("game.actor").commit();
-caors::meta::type type = caors::meta::find<actor>();
-```
-
-需要测试隔离、工具沙箱或插件注册隔离时，可以创建独立 registry 并显式传入 context：
+查询和注册可直接传入注册表。同一个 C++ 类型可以在两个注册表中独立登记。
 
 ```cpp
 caors::meta::registry registry;
-caors::meta::context ctx{registry};
-
-caors::registration::type_<actor>(ctx, "game.actor").commit();
-caors::meta::type type = caors::meta::find<actor>(ctx);
+caors::registration::type_<actor>(registry, "game.actor").commit();
+auto type = caors::meta::find<actor>(registry);
 ```
 
-同一个 C++ 类型在不同 registry 中可以有独立的注册数据。`meta::resolve<T>(ctx)` 返回的
-未注册类型视图也会绑定到该 context 的 registry，因此后续通过 `meta::type` 查询动态
-capability 时会使用所属 registry。兼容入口 `meta::find<T>()`、
-`registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 都等价于显式传入
-`meta::default_context()`。
+`meta::resolve<T>(registry)` 为尚未登记的类型生成属于该注册表的原生视图；无参 `resolve<T>()` 返回无注册代的原生视图。
+兼容入口 `meta::find<T>()`、`registration::type_<T>(name)` 和 `registration::enum_<T>(name)` 使用 `meta::get_registry()`。
 
 ### 类型名称与注册
 
@@ -441,7 +427,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 - `cap::binding<C>` 把函数表和配置作为整体保存。`type.capability<C>()` 取得 Facade，`ref.capability<C>()` 取得绑定到宿主的只读 View。
 - 内置协议由 `cap::model<C, Traits>::make()` 生成绑定。Proxy 生成的外部协议提供 `C::model<T>::make()`。两者都可通过类型 Builder 显式登记。
 
-类型可以同时拥有多种能力。用 `type.capability<C>()` 分别查询，包装关系则由 `type.wrapped_type()`、`wrapper()`、`indirect()` 和 `nullable()` 描述。
+类型可以同时拥有多种能力。用 `type.capability<C>()` 分别查询，Optional 的元素类型由 `cap::optional` 描述。
 
 二元组和 tuple-like 类型通过 `meta::cap::tuple` 的绑定视图访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
@@ -471,7 +457,7 @@ registry 使用边界：
 
 - 用 registry：需要全局稳定查询、按名称或 GUID 查找、跨模块 capability 查询、父类型关系、对象工厂、
   反射属性列表、序列化属性配置或多态构造。
-- 不用 registry：只需要当前 C++ 类型的布局、构造/析构、容器视图、wrapper 类型描述、枚举转换、
+- 不用 registry：只需要当前 C++ 类型的布局、构造/析构、容器视图、枚举转换、
   静态 capability 或 `any` / `any_ref` 的局部值访问。
 - 模块注册入口应接收已经存在的 `meta::type`，或者由调用方先显式 `registration::type_<T>("name")` 注册业务
   类型。序列化等模块不应为了挂载 capability data 隐式创建业务类型注册记录。
@@ -838,7 +824,6 @@ if (view) view->set(1, 1, 42);
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
 - `core::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部 `native_type_descriptor` 保存布局、值操作、包装关系和固有能力。
-- `meta::cap::wrapper_traits<T>`：声明包装形态、可空性和内部类型。[Traits 参考](traits.md#wrapper_traitst)
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。
 - `registration::type_<T>("name")`：跨模块链式元类型注册入口；调用 `.commit()` 后发布类型数据。

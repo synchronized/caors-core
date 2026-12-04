@@ -139,8 +139,7 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
     int value = 7;
   };
   caors::meta::registry registry;
-  caors::meta::context types{registry};
-  auto builder = caors::registration::type_<sample>(types, "local.null_factory");
+  auto builder = caors::registration::type_<sample>(registry, "local.null_factory");
   builder.factory(
       +[](caors::memory_resource*) -> void* { return nullptr; },
       +[](caors::memory_resource*, void*) noexcept {});

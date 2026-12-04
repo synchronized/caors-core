@@ -187,11 +187,10 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
     caors::meta::registry registry{caors::meta::registry_options{
         .internal_resource = &tracking,
     }};
-    caors::meta::context context{registry};
     const caors::memory_statistics baseline = tracking.statistics();
 
     REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
-                      context, "caors.test.meta.memory_domain_baseline")
+                      registry, "caors.test.meta.memory_domain_baseline")
                       .property("value", &overlay_reflected_type::value)
                       .method("get_value", &overlay_reflected_type::get_value)
                       .commit());
@@ -207,9 +206,9 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
   CHECK(released.bytes_in_use == 0);
 }
 
-TEST_CASE("runtime 可隔离 registry 和 context") {
+TEST_CASE("不同 runtime 拥有独立注册表") {
   CHECK(&caors::runtime::instance().get_meta_registry() == &caors::meta::registry::instance());
-  CHECK(&caors::runtime::instance().get_meta_context() == &caors::meta::default_context());
+  CHECK(&caors::runtime::instance().get_meta_registry() == &caors::meta::get_registry());
 
   caors::tracking_resource first_tracking{&caors::get_system_memory_resource()};
   caors::tracking_resource second_tracking{&caors::get_system_memory_resource()};
@@ -222,7 +221,7 @@ TEST_CASE("runtime 可隔离 registry 和 context") {
     }};
 
     REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
-                      first.get_meta_context(), "caors.test.meta.isolated_runtime")
+                      first.get_meta_registry(), "caors.test.meta.isolated_runtime")
                       .commit());
     CHECK(first.get_meta_registry().find_type<overlay_reflected_type>());
     CHECK_FALSE(second.get_meta_registry().find_type<overlay_reflected_type>());
@@ -275,33 +274,31 @@ TEST_CASE("缺失基类的候选可在基类提交后重试") {
 
 TEST_CASE("init 校验注册表，之后仍可追加类型") {
   caors::meta::registry registry;
-  caors::meta::context context{registry};
 
   REQUIRE_FALSE(
-      caors::registration::type_<overlay_init_type>(context, "caors.test.meta.init").commit());
+      caors::registration::type_<overlay_init_type>(registry, "caors.test.meta.init").commit());
   REQUIRE_FALSE(registry.init());
 
-  CHECK(caors::meta::find<overlay_init_type>(context));
+  CHECK(caors::meta::find<overlay_init_type>(registry));
   CHECK(registry.size() == 1);
   CHECK_FALSE(registry.frozen());
   CHECK_FALSE(
-      caors::registration::type_<overlay_init_late_type>(context, "caors.test.meta.init_late")
+      caors::registration::type_<overlay_init_late_type>(registry, "caors.test.meta.init_late")
           .commit());
 }
 
 TEST_CASE("meta registry 显式 freeze 拒绝后续写入") {
   caors::meta::registry registry{};
-  caors::meta::context context{registry};
 
   REQUIRE_FALSE(caors::registration::type_<overlay_explicit_freeze_type>(
-                    context, "caors.test.meta.explicit_freeze")
+                    registry, "caors.test.meta.explicit_freeze")
                     .commit());
   REQUIRE_FALSE(registry.freeze());
   CHECK(registry.frozen());
   CHECK_FALSE(registry.freeze());
-  CHECK(caors::meta::find<overlay_explicit_freeze_type>(context));
+  CHECK(caors::meta::find<overlay_explicit_freeze_type>(registry));
   CHECK(caors::registration::type_<overlay_explicit_freeze_late_type>(
-            context, "caors.test.meta.explicit_freeze_late")
+            registry, "caors.test.meta.explicit_freeze_late")
             .commit() == caors::error{caors::meta::registration_errc::frozen});
 
   CHECK(registry.size() == 1);

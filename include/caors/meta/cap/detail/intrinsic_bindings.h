@@ -20,7 +20,6 @@
 #include "caors/meta/cap/tuple/model.h"
 #include "caors/meta/cap/variant/model.h"
 #include "caors/meta/cap/variant/traits.h"
-#include "caors/meta/cap/wrapper/traits.h"
 
 #include <array>
 

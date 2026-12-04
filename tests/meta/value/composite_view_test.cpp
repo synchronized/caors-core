@@ -188,11 +188,10 @@ struct local_element {
 
 TEST_CASE("显式位置视图保留局部注册表和只读元素", "[meta]") {
   caors::meta::registry registry;
-  caors::meta::context types{registry};
   REQUIRE_FALSE(
-      caors::registration::type_<local_element>(types, "local.position_element").commit());
+      caors::registration::type_<local_element>(registry, "local.position_element").commit());
   std::pair<const local_element, int> pair{{7}, 3};
-  auto pair_ref = caors::meta::any_ref::from(caors::meta::resolve<decltype(pair)>(types), &pair);
+  auto pair_ref = caors::meta::any_ref::from(caors::meta::resolve<decltype(pair)>(registry), &pair);
   auto pair_view =
       pair_ref.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();
   REQUIRE(pair_view);
@@ -203,7 +202,8 @@ TEST_CASE("显式位置视图保留局部注册表和只读元素", "[meta]") {
   CHECK(pair_view.at(1).writable());
 
   std::tuple<const local_element, int> tuple{local_element{2}, 5};
-  auto tuple_ref = caors::meta::any_ref::from(caors::meta::resolve<decltype(tuple)>(types), &tuple);
+  auto tuple_ref =
+      caors::meta::any_ref::from(caors::meta::resolve<decltype(tuple)>(registry), &tuple);
   auto tuple_view =
       tuple_ref.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();
   REQUIRE(tuple_view);

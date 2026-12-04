@@ -162,14 +162,6 @@ meta::type property::get_type() const noexcept {
                   : meta::type{};
 }
 
-meta::wrapper_semantics property::wrapper_semantics() const noexcept {
-  return get_type().wrapper();
-}
-
-bool property::indirect() const noexcept { return get_type().indirect(); }
-
-bool property::nullable() const noexcept { return get_type().nullable(); }
-
 bool property::writable() const noexcept {
   const detail::property_record* property = info();
   return property != nullptr && property->writable();

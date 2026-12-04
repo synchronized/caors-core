@@ -33,28 +33,6 @@ template <> struct caors::core::type_guid_traits<game::actor> {
 
 注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 
-## wrapper_traits<T>
-
-`meta::cap::wrapper_traits<T>` 描述包装类型的形态、可空性和内部类型，供反射查询。
-
-```cpp
-namespace caors::meta::cap {
-
-template <typename T>
-struct wrapper_traits<game::box<T>> {
-  static constexpr bool is_wrapper = true;
-  static constexpr bool nullable = false;
-  static constexpr wrapper_semantics semantics = wrapper_semantics::inline_value;
-  using wrapped_type = T;
-};
-
-} // namespace caors::meta::cap
-```
-
-反射调用方可通过 `type.wrapper()` 或 `property.wrapper_semantics()` 读取形态。`none` 表示普通类型，`inline_value` 表示描述了内部值（如 `T*` 或 `std::optional<T>`），`unsupported` 表示已识别但未提供内部访问（如 `std::weak_ptr<T>`）。
-
-序列化 Plan 对 `std::optional<T>` 使用 `meta::cap::optional`。选中的裸指针、智能指针或借用字段需要显式持久化策略，例如为业务类型登记 Codec、为身份引用登记 `meta::cap::identity_reference`，或通过属性 getter/setter 暴露需要保存的值。[序列化参考](serialization.md)
-
 ## object_ptr_traits<T>
 
 `traits::object_ptr_traits<T>` 描述某个类型是否表达对象指针语义。对象指针不拥有对象，也不按内部

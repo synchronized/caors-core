@@ -327,8 +327,8 @@ auto status = types.type<ticket>(ticket_id)
 - 仅处理普通输入、离线契约或自描述 Value 的工具可直接包含 `caors/serialization/json/value.h`、`caors/serialization/messagepack/value.h`。两个格式总入口同时提供原生 Plan 重载。
 - `caors/serialization/data_schema.h` 定义离线数据契约，`caors/serialization/record_migration.h` 定义记录版本和持久化路径的迁移。
 - `caors/serialization.h`：序列化模块聚合入口，包含序列化入口和 STL 容器 traits 适配。
-- `caors/traits/*.h`：类型名、wrapper 和容器类扩展点主模板。
-- `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器、wrapper 和反射 traits 的适配聚合入口。
+- `caors/traits/*.h`：类型名和容器类扩展点主模板。
+- `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器和反射 traits 的适配聚合入口。
 
 `src/caors/serialization/` 下，`plan/` 负责计划编译、采集与恢复，`io/` 放格式间共用的读写实现。`json/` 和 `messagepack/` 各自维护解析、写出及 Value 编解码，`schema/` 维护离线契约、契约文档和记录迁移。
 
@@ -388,6 +388,8 @@ auto field = property.metadata().find<caors::serialization::field>();
 格式后端能定位输入错误时，原生恢复返回的 `plan_error.offset` 是从零起算的字节位置。JSON 和 MessagePack 按 Codec 契约读取时，`path` 同时给出已定位的字段和元素。例如第二项的 `count` 类型错误，会返回 `["samples", "1", "count"]` 和该值的起始偏移。缺少必填字段时，路径包含缺失字段名，偏移指向所属记录的开头。遇到 JSON 语法截断时，路径可定位到已识别的记录字段或位置序列元素；复杂格式包装尚未解析时，路径停在外层。直接从逻辑值恢复时，诊断使用 `path`，`offset` 为空。[格式入口诊断用例](../../tests/serialization/value/plan_codec_test.cpp)
 
 ### 恢复多态对象
+
+普通 Record 授权在类型注解登记时绑定到目标原生类型。裸指针、标准智能指针、`reference_wrapper`、`span` 和 `string_view` 不能仅凭 Record 注解持久化。需要保存领域含义时显式选择 Representation、Codec 或引用身份策略。Optional 的空值语义由其能力决定。
 
 对已注册的独占多态对象调用 `json::restore_into(plan, owner, text)`。冻结计划根据类型 GUID 选择当前注册代允许的派生类型，验证并构造载荷后替换目标。[多态封装用例](../../tests/serialization/polymorphic/value_wrapper_test.cpp)
 

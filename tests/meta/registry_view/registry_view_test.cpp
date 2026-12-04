@@ -183,9 +183,6 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
   REQUIRE(health);
   CHECK(health.name() == "health");
   CHECK(health.get_type().valid());
-  CHECK(health.wrapper_semantics() == caors::meta::wrapper_semantics::none);
-  CHECK_FALSE(health.indirect());
-  CHECK_FALSE(health.nullable());
   CHECK(health.writable());
   CHECK(health.offset() == offsetof(view_actor, health));
   CHECK(health.size() == sizeof(float));

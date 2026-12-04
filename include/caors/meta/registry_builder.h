@@ -159,7 +159,8 @@ public:
     /** @brief 直接构造类型注解，支持不可移动的载荷。重复类型导致本次提交失败。 */
     template <typename M, typename... Args> type_registration& emplace_metadata(Args&&... args) {
       if (can_edit())
-        status_ = pending_.annotations().template emplace<M>(std::forward<Args>(args)...);
+        status_ = detail::emplace_type_metadata<T, M>(pending_.annotations(),
+                                                      std::forward<Args>(args)...);
       return *this;
     }
 

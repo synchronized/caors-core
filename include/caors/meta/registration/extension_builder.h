@@ -124,7 +124,11 @@ private:
       }
     }
     core::erased_storage payload{*resource_};
-    payload.emplace<U>(std::forward<A>(args)...);
+    [[maybe_unused]] auto& value = payload.emplace<U>(std::forward<A>(args)...);
+    if constexpr (detail::target_bound_metadata<T, U>) {
+      if (!property)
+        bind_metadata_target(std::type_identity<T>{}, value);
+    }
     batch_->entries.push_back({property, detail::metadata_entry{id, std::move(payload)}});
     return *this;
   }

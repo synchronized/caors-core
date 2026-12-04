@@ -10,7 +10,6 @@
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"
-#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/native_type_ops.h"
 
@@ -24,7 +23,6 @@ namespace caors::meta {
 
 class any;
 class argument;
-class context;
 class registry;
 class type;
 class property;
@@ -36,7 +34,6 @@ struct nested_type;
 enum class construction_source;
 
 [[nodiscard]] CAORS_API registry& get_registry() noexcept;
-[[nodiscard]] CAORS_API context& default_context() noexcept;
 template <typename T> [[nodiscard]] type resolve();
 template <typename T> [[nodiscard]] type find();
 
@@ -66,8 +63,6 @@ enum class member_search {
   include_bases,
 };
 
-using wrapper_semantics = caors::meta::cap::wrapper_semantics;
-
 /**
  * @brief 元类型只读视图。
  *
@@ -93,11 +88,6 @@ public:
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
   [[nodiscard]] cap::scalar_kind scalar() const noexcept;
   [[nodiscard]] bool is_scalar() const noexcept;
-  [[nodiscard]] wrapper_semantics wrapper() const noexcept;
-  /** @brief 按本代解析指针或包装类型的目标。没有可描述的目标时返回空视图。 */
-  [[nodiscard]] type wrapped_type() const noexcept;
-  [[nodiscard]] bool indirect() const noexcept;
-  [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
   /**

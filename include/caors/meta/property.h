@@ -60,9 +60,6 @@ public:
   /** @brief 查询属性声明类型视图。 */
   [[nodiscard]] meta::type get_type() const noexcept;
 
-  [[nodiscard]] meta::wrapper_semantics wrapper_semantics() const noexcept;
-  [[nodiscard]] bool indirect() const noexcept;
-  [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] bool writable() const noexcept;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;

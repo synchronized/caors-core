@@ -1042,13 +1042,12 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
     int take(std::unique_ptr<int> item) { return *item; }
   };
   caors::meta::registry registry;
-  caors::meta::context types{registry};
-  REQUIRE_FALSE(caors::registration::type_<host>(types, "local.argument_frame")
+  REQUIRE_FALSE(caors::registration::type_<host>(registry, "local.argument_frame")
                     .method("remember", &host::remember)
                     .method("current", &host::current)
                     .method("take", &host::take)
                     .commit());
-  const auto type = caors::meta::find<host>(types);
+  const auto type = caors::meta::find<host>(registry);
   host object{};
   auto ref = caors::meta::make_any_ref(type, object);
   int small = 1;
@@ -1122,8 +1121,7 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
   for (bool reverse : {false, true}) {
     CAPTURE(reverse);
     meta::registry registry;
-    meta::context context{registry};
-    auto builder = caors::registration::type_<sample>(context, "local.overload_order");
+    auto builder = caors::registration::type_<sample>(registry, "local.overload_order");
     if (reverse) {
       builder.method("edit", &sample::consume)
           .method("edit", &sample::inspect)

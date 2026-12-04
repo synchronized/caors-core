@@ -19,7 +19,7 @@
 | `registration::type_<T>(context, name)` | 将类型注册到指定上下文；使用 `.parent<Base>()` 声明可查询的继承关系。 |
 | `registration::enum_<T>(name)` | 注册枚举类型和枚举项。 |
 | `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(name)(...)`。 |
-| `registration::batch(ctx)` / `registration::batch()` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
+| `registration::batch(registry)` / `registration::batch()` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |
 | `CAORS_META_REGISTRATION(name)` | 可选的延迟注册函数收集入口，最终仍应调用统一 registration builder。 |
 
 type/enum builder 提供 `validate()` 预检入口。它会执行结构校验、registry 冲突检查和可提前检查的模块数据校验，
@@ -58,8 +58,8 @@ void register_actor_state() {
 批量注册示例：
 
 ```cpp
-caors::error register_game_types(caors::meta::context& ctx) {
-  caors::registration::batch_builder batch = caors::registration::batch(ctx);
+caors::error register_game_types(caors::meta::registry& registry) {
+  caors::registration::batch_builder batch = caors::registration::batch(registry);
 
   batch.type_<actor>("game.actor")
       .property("id", &actor::id, caors::serialization::field{})
@@ -130,8 +130,7 @@ if (status) {
 `validate()` / `validate_all()` 是当前的 dry-run 形式。它们只保证调用时刻的结构和冲突检查成立，
 不提供跨线程事务隔离；真正的全事务提交仍需要独立的候选 Registry 作为边界。
 
-字段声明类型不要求全部完成 `registration::type_<T>("name")` 注册。基础标量、字符串、容器、指针、
-wrapper、pair、tuple 和 variant 可以通过 `meta::type` 能力参与属性访问和序列化。只有需要稳定名称、
+字段声明类型不要求全部完成 `registration::type_<T>("name")` 注册。属性保留声明的原生类型；标量、容器、optional、tuple 和 variant 由各自的能力描述，指针字段的持久化须显式选择策略。只有需要稳定名称、
 GUID、对象工厂、meta 根类型、多态身份或按名称查询的业务类型，才应显式注册到 meta。
 字段注册不会为字段类型隐式创建 meta 类型，序列化 codec 注册也不会隐式创建 meta 类型。
 

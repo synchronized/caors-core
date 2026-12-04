@@ -10,6 +10,9 @@
 
 ## Unreleased
 
+- 退役反射的 wrapper traits、间接类型和可空性查询；属性通过原生类型及具体能力查询。普通 Record 授权由序列化层检查，指针和借用字段需选择合适的持久化策略。[序列化](docs/reference/serialization.md)
+- 删除 `meta::context` 和 `default_context()`。显式注册、查询和批量注册直接传入注册表；可用 `runtime.get_meta_registry()` 取得所属实例的注册表。宿主和注册模块须使用同版头文件重新编译。[显式注册表](docs/reference/meta.md#显式注册表)
+
 - 嵌套类型改用 `type::nested_types()` 遍历。原 `nested_count()` 对应范围的 `size()`，原 `nested_name_at(i)` 和 `nested_at(i)` 分别对应 `at(i).name` 和 `at(i).type`。[嵌套类型](docs/reference/meta.md)
 
 - 模块查询句柄 `meta::module_view` 更名为 `meta::module`。显式使用旧类型名的调用方须更新名称，宿主和注册模块须使用同版库重新编译。[模块查询](docs/reference/meta.md#metamodule)

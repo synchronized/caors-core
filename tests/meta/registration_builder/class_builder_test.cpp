@@ -28,7 +28,6 @@ TEST_CASE("meta - registration builder accepts fields with unregistered static t
   CHECK(field.get_type().name().empty());
   CHECK_FALSE(registry.resolve(field.get_type().id()).valid());
   CHECK(field.get_type().id() == caors::type_id_of<unregistered_field>());
-  CHECK_FALSE(field.indirect());
 
   owner instance{};
   CHECK(field.try_get<unregistered_field>(caors::meta::make_any_ref(reflected, instance))

@@ -10,7 +10,6 @@
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/tuple.h"
 #include "caors/meta/cap/variant.h"
-#include "caors/meta/cap/wrapper/std.h"
 #include "caors/meta/query.h"
 
 #include <catch2/catch_all.hpp>
@@ -27,8 +26,6 @@
 
 namespace {
 
-struct recursive_wrapper {};
-
 enum class static_type_enum : int {
   negative = -1,
   positive = 7,
@@ -37,20 +34,6 @@ enum class static_type_enum : int {
 using caors::type_id_of;
 
 } // namespace
-
-template <> struct caors::meta::cap::wrapper_traits<recursive_wrapper> {
-  using wrapped_type = recursive_wrapper;
-  static constexpr bool is_wrapper = true;
-  static constexpr bool nullable = false;
-  static constexpr auto semantics = caors::meta::cap::wrapper_semantics::inline_value;
-};
-
-TEST_CASE("自引用包装类型按需解析目标描述", "[meta]") {
-  const auto wrapper = caors::meta::resolve<recursive_wrapper>();
-  REQUIRE(wrapper);
-  REQUIRE(wrapper.indirect());
-  CHECK(wrapper.wrapped_type().same_context_type(wrapper));
-}
 
 TEST_CASE("meta static type data - detects incompatible runtime models", "[meta]") {
   const auto* expected = caors::meta::detail::native_descriptor_of<int>();
@@ -121,18 +104,12 @@ TEST_CASE("描述指向只读值的智能指针无需实例化写入操作", "[m
   namespace meta = caors::meta;
   const auto pointer = meta::resolve<std::shared_ptr<const int>>();
   REQUIRE(pointer);
-  CHECK(pointer.wrapped_type().id() == type_id_of<int>());
-  CHECK(pointer.wrapper() == meta::wrapper_semantics::inline_value);
-  CHECK(pointer.indirect());
-  CHECK(pointer.nullable());
   CHECK_FALSE(pointer.capability<meta::cap::optional>());
 }
 
-TEST_CASE("裸指针保留指向类型，optional 通过独立能力提供元素类型", "[meta]") {
+TEST_CASE("裸指针按原生类型反射，optional 通过独立能力提供元素类型", "[meta]") {
   const auto pointer = caors::meta::resolve<int*>();
   REQUIRE(pointer);
-  CHECK(pointer.indirect());
-  CHECK(pointer.wrapped_type().id() == type_id_of<int>());
   CHECK_FALSE(pointer.capability<caors::meta::cap::optional>());
 
   const auto optional =

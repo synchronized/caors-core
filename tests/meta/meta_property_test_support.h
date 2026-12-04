@@ -31,10 +31,6 @@
 
 namespace test_meta {
 
-template <typename T> struct custom_inline_wrapper {
-  T value{};
-};
-
 struct named_field_value {
   int value = 0;
 };
@@ -48,17 +44,6 @@ template <typename T> struct custom_sequence {
 };
 
 } // namespace test_meta
-
-namespace caors::meta::cap {
-
-template <typename T> struct wrapper_traits<test_meta::custom_inline_wrapper<T>> {
-  static constexpr bool is_wrapper = true;
-  static constexpr bool nullable = false;
-  static constexpr wrapper_semantics semantics = wrapper_semantics::inline_value;
-  using wrapped_type = T;
-};
-
-} // namespace caors::meta::cap
 
 namespace caors::core {
 
@@ -244,7 +229,6 @@ struct field_traits_owner {
   std::weak_ptr<int> weak{};
   std::optional<int> optional{};
   std::reference_wrapper<int> wrapper{value};
-  custom_inline_wrapper<int> custom_inline{};
   reflected_reference reference{};
   caors::vector<int> sequence{};
   std::span<int> span{};
@@ -353,7 +337,6 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
           .property("weak", &field_traits_owner::weak)
           .property("optional", &field_traits_owner::optional)
           .property("wrapper", &field_traits_owner::wrapper)
-          .property("custom_inline", &field_traits_owner::custom_inline)
           .property("reference", &field_traits_owner::reference)
           .property("sequence", &field_traits_owner::sequence)
           .property("span", &field_traits_owner::span)

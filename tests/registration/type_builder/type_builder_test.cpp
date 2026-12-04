@@ -144,18 +144,17 @@ TEST_CASE("registration - type builder rejects repeated field annotations before
 
 TEST_CASE("registration - type builder validate reports frozen registry", "[registration]") {
   caors::meta::registry registry;
-  caors::meta::context context{registry};
   REQUIRE(registry.freeze() == caors::error{});
 
   auto builder = caors::registration::type_<registration_frozen_validate_type>(
-      context, "caors.test.registration.frozen_validate");
+      registry, "caors.test.registration.frozen_validate");
   builder.property("value", &registration_frozen_validate_type::value);
 
   const caors::error status = builder.validate();
   REQUIRE(status);
   CHECK(status.code().category() == caors::meta::error_category());
   CHECK(status == caors::meta::registration_errc::frozen);
-  CHECK_FALSE(caors::meta::find<registration_frozen_validate_type>(context));
+  CHECK_FALSE(caors::meta::find<registration_frozen_validate_type>(registry));
 }
 
 #if CAORS_HAS_EXCEPTIONS
@@ -166,9 +165,8 @@ TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成�
   for (std::size_t attempt = 1;; ++attempt) {
     tests::failing_resource resource;
     meta::registry registry{meta::registry_options{.internal_resource = &resource}};
-    meta::context context{registry};
     auto make = [&] {
-      auto builder = registration::type_<registration_validate_type>(context, name);
+      auto builder = registration::type_<registration_validate_type>(registry, name);
       builder.guid(id)
           .property("value", &registration_validate_type::value, caors::serialization::field{})
           .metadata(caors::serialization::record{});

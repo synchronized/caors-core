@@ -62,9 +62,7 @@ int main(int argc, char** argv) {
   if (!first || !second || !failure)
     return fail("无法加载跨库反射测试模块");
   caors::meta::registry registry{};
-  caors::meta::context registry_context{registry};
-  if (caors::registration::type_<host_primary_type>(registry_context,
-                                                    "caors.test.plugin.host_primary")
+  if (caors::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
           .commit()) {
     return fail("host primary 类型注册失败");
   }
@@ -176,7 +174,7 @@ int main(int argc, char** argv) {
     auto factory_owned = reflected.create(caors::meta::construction_source::factory);
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
-        caors::meta::make_any_ref(caors::meta::resolve<int>(registry_context), constructor_input))};
+        caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
     auto constructor_owned =
         reflected.create(caors::meta::construction_source::constructor,
                          std::span<const caors::argument>{constructor_arguments.data(),

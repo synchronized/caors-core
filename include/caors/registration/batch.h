@@ -3,15 +3,15 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
-#include "caors/memory/resource.h"
-#include "caors/core/type_name.h"
 #include "caors/base/error.h"
-#include "caors/memory/unique_ptr.h"
-#include "caors/meta/context.h"
-#include "caors/meta/error.h"
+#include "caors/base/string.h"
 #include "caors/base/type_id.h"
+#include "caors/base/vector.h"
+#include "caors/core/type_name.h"
+#include "caors/memory/resource.h"
+#include "caors/memory/unique_ptr.h"
+#include "caors/meta/error.h"
+#include "caors/meta/registry.h"
 #include "caors/registration/enum_builder.h"
 #include "caors/registration/type_builder.h"
 
@@ -62,8 +62,8 @@ class batch_builder final {
   template <typename Builder> class item_model;
 
 public:
-  explicit batch_builder(meta::context& ctx) noexcept
-      : context_(&ctx), resource_(ctx.get_registry().internal_resource()),
+  explicit batch_builder(meta::registry& registry) noexcept
+      : registry_(&registry), resource_(registry.internal_resource()),
         items_(item_list::allocator_type{resource_}) {}
 
   batch_builder(const batch_builder&) = delete;
@@ -81,7 +81,7 @@ public:
   /** @brief 追加普通类型注册项。 */
   template <typename T> type_builder<T>& type_(std::string_view name) {
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-    auto builder = registration::type_<value_type>(*context_, name);
+    auto builder = registration::type_<value_type>(*registry_, name);
     auto item = make_item<type_builder<value_type>>(batch_item_kind::type,
                                                     type_id_of<value_type>(),
                                                     base::string_name{name}, std::move(builder));
@@ -100,7 +100,7 @@ public:
   /** @brief 追加枚举类型注册项。 */
   template <typename T> enum_builder<T>& enum_(std::string_view name) {
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-    auto builder = registration::enum_<value_type>(*context_, name);
+    auto builder = registration::enum_<value_type>(*registry_, name);
     auto item = make_item<enum_builder<value_type>>(batch_item_kind::enumeration,
                                                     type_id_of<value_type>(),
                                                     base::string_name{name}, std::move(builder));
@@ -271,7 +271,7 @@ private:
   using erased_item_ptr = memory::unique_ptr<item_base>;
   using item_list = base::vector<erased_item_ptr>;
 
-  meta::context* context_ = nullptr;
+  meta::registry* registry_ = nullptr;
   memory::memory_resource* resource_ = &memory::process_resource();
   item_list items_{};
   error status_{};
@@ -279,10 +279,12 @@ private:
   bool committed_ = false;
 };
 
-/** @brief 在指定上下文中创建批量注册器。 */
-[[nodiscard]] inline batch_builder batch(meta::context& ctx) noexcept { return batch_builder{ctx}; }
+/** @brief 在指定注册表中创建批量注册器。 */
+[[nodiscard]] inline batch_builder batch(meta::registry& registry) noexcept {
+  return batch_builder{registry};
+}
 
-/** @brief 使用默认上下文创建批量注册器。 */
-[[nodiscard]] inline batch_builder batch() noexcept { return batch(meta::default_context()); }
+/** @brief 使用默认注册表创建批量注册器。 */
+[[nodiscard]] inline batch_builder batch() noexcept { return batch(meta::get_registry()); }
 
 } // namespace caors::registration

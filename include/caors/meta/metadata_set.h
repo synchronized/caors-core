@@ -64,6 +64,22 @@ private:
   base::vector<detail::metadata_entry> entries_;
 };
 namespace detail {
+// 类型注解可通过 ADL 在类型擦除前记录目标相关信息，其他注解无需实现此操作。
+template <typename Owner, typename M>
+concept target_bound_metadata = requires(M& value) {
+  { bind_metadata_target(std::type_identity<Owner>{}, value) } noexcept;
+};
+
+template <typename Owner, typename M, typename... A>
+error emplace_type_metadata(metadata_set& set, A&&... args) {
+  auto status = set.template emplace<M>(std::forward<A>(args)...);
+  if constexpr (target_bound_metadata<Owner, std::remove_cvref_t<M>>) {
+    if (!status)
+      bind_metadata_target(std::type_identity<Owner>{}, *set.template find_mutable<M>());
+  }
+  return status;
+}
+
 [[nodiscard]] inline const metadata_set& empty_metadata_set() noexcept {
   static const metadata_set empty;
   return empty;

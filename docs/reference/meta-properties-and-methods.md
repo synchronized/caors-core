@@ -79,7 +79,7 @@ caors::registration::type_<actor>("game.actor")
   `meta::type`，仍可作为属性注册，并通过 `any_ref` 使用布局、值操作和运行期视图能力。
 - 对内置基础类型和能由 traits 推导名称的结构类型，`property::get_type().name()` 会在没有 meta 注册时
   回退到默认显示名；这只是调试/展示名称，不等价于该类型已经注册到 meta。
-- 容器、指针、wrapper、pair、tuple 和 variant 等结构类型可以由 `meta::type` 能力描述，不要求每一种
+- 容器、optional、pair、tuple 和 variant 等结构类型可以由 `meta::type` 能力描述，不要求每一种
   模板组合都显式注册到 meta。
 - 如果属性类型满足 `meta::cap::sequence_traits<T>::enabled`，属性类型能力会同步记录元素类型语义。
   内置特化支持 `caors::vector<T>`、
@@ -95,7 +95,7 @@ caors::registration::type_<actor>("game.actor")
   内置特化支持 `std::tuple<Ts...>`。
 - 如果属性类型满足 `meta::cap::variant_traits<T>::is_variant`，属性类型能力会同步记录每个候选类型语义。
   内置特化支持 `std::variant<Ts...>`。
-属性的声明类型通过 `property.get_type()` 取得。对裸指针和包装类型，`wrapped_type()` 给出一层目标类型，`nullable()` 描述可空性。例如 `shared_ptr<T>` 可空，`reference_wrapper<T>` 始终引用一个值，`weak_ptr<T>` 的包装语义为 `unsupported`。
+属性的原生类型由 `property.get_type()` 查询，Optional 的元素由 `cap::optional::facade_type::value_type()` 查询。
 
 | 能力 | 在类型 Facade 上查询 |
 | --- | --- |
@@ -105,7 +105,6 @@ caors::registration::type_<actor>("game.actor")
 | `cap::tuple`（含 pair） | `element_type(index)` |
 | `cap::variant` | `alternative_type(index)` |
 
-指针和包装类型的形态用于属性查询。持久化策略由冻结 Plan 选择，对象的生命周期由其所有者管理。[包装类型的反射与持久化](traits.md#wrapper_traitst)
 
 ### 方法注册
 
@@ -212,7 +211,6 @@ auto result = reflected.find_method("add")
                   .invoke(caors::meta::make_any_ref(reflected, instance), args, options);
 ```
 
-自定义包装类型可以特化 `meta::cap::wrapper_traits<T>`，声明内部类型和可空性。[自定义包装类型示例](traits.md#wrapper_traitst)
 
 顺序容器识别通过 `meta::cap::sequence_traits<T>` 扩展。traits 需要提供元素类型、类型名前缀和基础元素访问函数：
 
@@ -386,7 +384,6 @@ struct variant_traits<my_variant<Ts...>> {
 内置适配已覆盖 `std::variant<Ts...>`。variant 默认按 tagged union 数组 `[index, value]` 序列化；
 反序列化时数组长度必须等于 2，`index` 必须落在候选类型范围内。切换分支时，读取器通过构造上下文或默认构造创建候选，完整解码后再安装。
 
-属性的 `wrapper_semantics()` 与其类型的 `wrapper()` 返回相同的形态标记。[标记含义](traits.md#wrapper_traitst)
 
 读写拥有副本使用 `get_any()` 与 `try_set_any()`。需要解析文本时显式传入策略。
 
@@ -536,7 +533,6 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `valid()`：判断视图是否仍有效。
 - `name()` / `get_type()`：查询属性声明类型信息。`get_type()` 返回 `meta::type`。
 - `get_type().capability<C>()` 查询声明类型的能力，例如通过 `cap::sequence` 的 `element_type()` 查询元素。
-- `get_type().wrapped_type()` 查询包装目标，`indirect()` 和 `nullable()` 描述属性的间接性和可空性。
 - `offset()` / `size()` / `alignment()` / `writable()`：查询属性布局和可写性。
 - 配置校验、编辑器提示和导入管线通过 `metadata().find<T>()` 查询各自的属性注解。
 - `try_get<T>()` / `try_set<T>()`：按静态类型读写属性。
@@ -609,7 +605,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 内部容器类型能力保存 value/key、元素或候选类型的 `meta::type` 查询函数和容器操作函数。
 `get_*_type()` 会优先返回已注册 meta 类型，未注册时返回未注册 C++ 类型视图；名称查询也会回退到默认显示名。
 
-容器、指针、wrapper、pair、tuple 和 variant 这类结构类型不要求自身注册到 `meta::registry`。
+容器、指针、optional、pair、tuple 和 variant 这类类型不要求自身注册到 `meta::registry`。
 业务对象、枚举、标量命名类型等需要被名称、GUID、反射属性或多态构造策略稳定识别的类型仍应显式注册。
 
 容器、pair、tuple 和 variant 视图不要求值一定来自反射属性。反射属性场景可以先通过 `get_ref()` 创建 `any_ref`，
@@ -691,9 +687,9 @@ auto reflected = caors::meta::find("game.actor");
   - `registration/type_builder.h`：`registration::type_<T>("name")` 的属性和方法注册接口。
 - `include/caors/meta.h` 是推荐 umbrella 头，包含属性和方法注册、查询入口。
 - 类型名称和稳定 GUID 的静态声明见[类型定制点](traits.md#类型名称与稳定-guid)。
-- `include/caors/meta/cap/intrinsic_traits.h` 和 `include/caors/meta/cap/wrapper/std.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
+- `include/caors/meta/cap/intrinsic_traits.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
   `std::pair`、`std::tuple`、`std::variant`、`std::set`、`std::unordered_set`、`std::map`、`std::unordered_map` 以及 CAORS 容器别名的默认 traits 特化。
-- `include/caors/meta/cap/intrinsic_traits.h` 是 STL/CAORS 容器、wrapper 和反射 traits 适配的聚合入口，不包含序列化 codec。
+- `include/caors/meta/cap/intrinsic_traits.h` 是 STL/CAORS 容器和反射 traits 适配的聚合入口，不包含序列化 codec。
 - `include/caors/meta/value.h` 是 meta value umbrella 头，提供运行期值和借用入口；持久化数据使用 `caors::core::value`。
 - 相关可运行示例位于 `examples/meta/` 和 `examples/serialization/`，示例组织规则见
   [examples/README.md](../../examples/README.md)。

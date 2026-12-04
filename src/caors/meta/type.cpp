@@ -58,20 +58,6 @@ cap::scalar_kind type::scalar() const noexcept {
 
 bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
 
-wrapper_semantics type::wrapper() const noexcept {
-  return native_ ? native_->wrapper : wrapper_semantics::none;
-}
-
-bool type::indirect() const noexcept { return native_ && native_->wrapped_type; }
-
-bool type::nullable() const noexcept { return native_ && native_->nullable; }
-
-type type::wrapped_type() const noexcept {
-  if (!indirect())
-    return {};
-  return detail::make_type_view(registry_, native_->wrapped_id, native_->wrapped_type());
-}
-
 std::span<const native_construction> type::constructions() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);
   return record ? record->constructions() : std::span<const native_construction>{};

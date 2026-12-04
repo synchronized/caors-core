@@ -38,6 +38,22 @@ template <auto Member> void check_unsupported_field(std::string_view name) {
   }
 }
 
+TEMPLATE_TEST_CASE("普通 Record 注解不授权指针或借用根类型", "[serialization]", int*,
+                   std::shared_ptr<int>, std::unique_ptr<int>, std::weak_ptr<int>,
+                   std::reference_wrapper<int>) {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<TestType>(links_id).commit());
+  REQUIRE_FALSE(types.extend<TestType>().metadata(ser::record{}).commit());
+  auto registry = types.build().value();
+  for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<TestType>(operation));
+    auto frozen = plans.build();
+    REQUIRE_FALSE(frozen);
+    CHECK(frozen.error().cause == ser::errc::unsupported);
+  }
+}
+
 TEST_CASE("选中的指针和借用字段需要持久化策略，冻结失败时指出字段", "[serialization]") {
   check_unsupported_field<&links::next>("next");
   check_unsupported_field<&links::shared>("shared");
@@ -51,8 +67,8 @@ TEST_CASE("冻结记录只读写选中的 Optional，自引用和借用保持原
                     .property<&links::next>("next")
                     .property<&links::borrowed>("borrowed")
                     .property<&links::score>("score")(ser::field{})
-                    .metadata(ser::record{})
                     .commit());
+  REQUIRE_FALSE(types.extend<links>().metadata(ser::record{}).commit());
   auto [plans, type] = record_plans<links>(types);
   auto plan = plans.find(type).value();
   int backing = 11;

@@ -276,12 +276,11 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
     int value;
   };
   caors::meta::registry registry;
-  caors::meta::context types{registry};
-  REQUIRE_FALSE(caors::registration::type_<picked>(types, "local.picked")
+  REQUIRE_FALSE(caors::registration::type_<picked>(registry, "local.picked")
                     .constructor<int&>()
                     .constructor<float&&>()
                     .commit());
-  auto type = caors::meta::find<picked>(types);
+  auto type = caors::meta::find<picked>(registry);
   REQUIRE(type.constructions().size() == 2);
   CHECK(type.constructions()[0].parameters()[0].mode ==
         caors::meta::constructor_parameter_mode::mutable_reference);
@@ -310,13 +309,12 @@ TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {
     explicit picked(const int&) {}
   };
   caors::meta::registry registry;
-  caors::meta::context types{registry};
-  REQUIRE_FALSE(caors::registration::type_<picked>(types, "local.ambiguous")
+  REQUIRE_FALSE(caors::registration::type_<picked>(registry, "local.ambiguous")
                     .constructor<const int&>()
                     .constructor<int&&>()
                     .commit());
   auto movable = 7;
   std::array args{caors::move_arg(movable)};
-  CHECK_FALSE(caors::meta::find<picked>(types).create(args));
+  CHECK_FALSE(caors::meta::find<picked>(registry).create(args));
   CHECK(movable == 7);
 }

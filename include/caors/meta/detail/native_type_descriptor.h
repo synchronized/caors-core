@@ -6,7 +6,6 @@
 #include "caors/base/guid.h"
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
-#include "caors/meta/cap/wrapper/traits.h"
 #include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/native_type_ops.h"
 #include <span>
@@ -23,11 +22,7 @@ struct native_type_descriptor {
   std::span<const cap::detail::capability_entry> intrinsic;
   string_name name;
   caors::guid guid;
-  cap::wrapper_semantics wrapper;
-  bool nullable;
   bool name_is_declared;
-  type_id wrapped_id;
-  const native_type_descriptor* (*wrapped_type)() noexcept;
 
   [[nodiscard]] bool conflicts_with_name(string_name proposed) const noexcept {
     return name_is_declared && proposed && name != proposed;

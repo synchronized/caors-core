@@ -158,8 +158,7 @@ TEST_CASE("重复的具名注解使登记失败并保留第一个错误", "[meta
     void action(int) {}
   };
   meta::registry registry;
-  meta::context context{registry};
-  auto builder = registration::type_<sample>(context, "test.duplicate_annotation");
+  auto builder = registration::type_<sample>(registry, "test.duplicate_annotation");
   SECTION("类型") { builder.metadata(category{"first"}).metadata(category{"second"}); }
   SECTION("方法与参数选项混合") {
     builder.method("action", &sample::action, scriptable{}, scriptable{},

@@ -27,10 +27,10 @@ template <std::size_t Index> struct registry_resource_type {
   [[nodiscard]] int get_value() const noexcept { return value; }
 };
 
-template <std::size_t Index> [[nodiscard]] bool register_resource_type(meta::context& context) {
+template <std::size_t Index> [[nodiscard]] bool register_resource_type(meta::registry& registry) {
   using value_type = registry_resource_type<Index>;
   const std::string name = "caors.benchmark.registry.resource." + std::to_string(Index);
-  return registration::type_<value_type>(context, name)
+  return registration::type_<value_type>(registry, name)
       .property("value", &value_type::value, caors::serialization::field{})
       .method("get_value", &value_type::get_value)
       .metadata(caors::serialization::record{})
@@ -39,9 +39,9 @@ template <std::size_t Index> [[nodiscard]] bool register_resource_type(meta::con
 }
 
 template <std::size_t... Indices>
-[[nodiscard]] bool register_resource_types(meta::context& context,
+[[nodiscard]] bool register_resource_types(meta::registry& registry,
                                            std::index_sequence<Indices...>) {
-  return (register_resource_type<Indices>(context) && ...);
+  return (register_resource_type<Indices>(registry) && ...);
 }
 
 template <std::size_t... Indices>
@@ -54,8 +54,7 @@ void query_resource_types(meta::registry& registry, std::size_t iterations,
 }
 
 [[nodiscard]] bool register_and_freeze(meta::registry& registry) {
-  meta::context context{registry};
-  return register_resource_types(context,
+  return register_resource_types(registry,
                                  std::make_index_sequence<registry_resource_type_count>{}) &&
          registry.freeze().succeeded();
 }

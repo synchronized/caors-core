@@ -82,19 +82,17 @@ struct reflected_codec {
 extern "C" bool register_fixture_types(caors::meta::registry& draft,
                                        module_observation& observation) {
   observed = &observation;
-  caors::meta::context context{draft};
-  if (caors::registration::type_<plugin_object>(context, plugin_object::object_type_name)
+  if (caors::registration::type_<plugin_object>(draft, plugin_object::object_type_name)
           .factory()
           .commit() ||
-      caors::registration::enum_<plugin_enum>(context, "caors.test.plugin.enum")
+      caors::registration::enum_<plugin_enum>(draft, "caors.test.plugin.enum")
           .value("value", plugin_enum::value)
           .commit() ||
-      caors::registration::type_<plugin_nested_type>(context, "caors.test.plugin.nested")
-          .commit()) {
+      caors::registration::type_<plugin_nested_type>(draft, "caors.test.plugin.nested").commit()) {
     return false;
   }
   auto reflected =
-      caors::registration::type_<plugin_reflected_type>(context, "caors.test.plugin.reflected");
+      caors::registration::type_<plugin_reflected_type>(draft, "caors.test.plugin.reflected");
   return !reflected.metadata(module_category{"fixture"})
               .property("value", &plugin_reflected_type::value, caors::serialization::field{})
               .property("values", &plugin_reflected_type::values)

@@ -52,9 +52,8 @@ template <typename T> class enum_builder {
 public:
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
-  enum_builder(meta::context& ctx, std::string_view name)
-      : registry_(&ctx.get_registry()),
-        pending_(type_id_of<value_type>(), base::string_name{name}) {
+  enum_builder(meta::registry& registry, std::string_view name)
+      : registry_(&registry), pending_(type_id_of<value_type>(), base::string_name{name}) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
     }
@@ -86,7 +85,8 @@ public:
   /** @brief 登记枚举类型注解，同类型重复登记时保留第一个错误。 */
   template <typename M> enum_builder& metadata(M&& entry) {
     if (!status_)
-      status_ = pending_.annotations().template emplace<M>(std::forward<M>(entry));
+      status_ =
+          meta::detail::emplace_type_metadata<T, M>(pending_.annotations(), std::forward<M>(entry));
     return *this;
   }
 
@@ -240,15 +240,15 @@ template <typename T> enum_value_bind<T> enum_builder<T>::value(string_name name
   return enum_value_bind<T>{*this, index};
 }
 
-/** @brief 在指定上下文中创建枚举类型注册构建器。 */
+/** @brief 在指定注册表中创建枚举类型注册构建器。 */
 template <typename T>
-[[nodiscard]] enum_builder<T> enum_(meta::context& ctx, std::string_view name) {
-  return enum_builder<T>{ctx, name};
+[[nodiscard]] enum_builder<T> enum_(meta::registry& registry, std::string_view name) {
+  return enum_builder<T>{registry, name};
 }
 
-/** @brief 使用默认上下文创建枚举类型注册构建器。 */
+/** @brief 使用默认注册表创建枚举类型注册构建器。 */
 template <typename T> [[nodiscard]] enum_builder<T> enum_(std::string_view name) {
-  return enum_<T>(meta::default_context(), name);
+  return enum_<T>(meta::get_registry(), name);
 }
 
 } // namespace caors::registration

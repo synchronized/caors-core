@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/optional.h"
 // 原测试文件：meta_property_property_view_describes_composite_traits_test.cpp
 
 #include "caors/base/string.h"
@@ -117,64 +118,18 @@ TEST_CASE("旧注册入口拒绝同一属性上的重复领域注解", "[meta]")
     int priority;
   };
   caors::meta::registry registry;
-  caors::meta::context context{registry};
-  auto builder = caors::registration::type_<actor>(context, "game.actor");
+  auto builder = caors::registration::type_<actor>(registry, "game.actor");
   builder.property("priority", &actor::priority, editor_range{0, 100}, editor_range{1, 100});
   CHECK(builder.commit() == caors::meta::registration_errc::duplicate_component);
   CHECK_FALSE(registry.find_type<actor>());
 }
 
-// 原测试文件：meta_property_property_view_describes_indirect_wrapper_traits_test.cpp
-
-#include "meta_property_test_support.h"
-
-using namespace test_meta;
-
-TEST_CASE("meta - property view describes indirect wrapper traits", "[meta]") {
-  const caors::meta::type reflected = require_property_traits_owner_meta();
-
-  const caors::meta::property raw = require_property(reflected, "raw");
-  CHECK(raw.get_type().indirect());
-  CHECK(raw.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(raw.get_type().wrapped_type().id() == registered_type_id("int"));
-  CHECK(raw.indirect());
-  CHECK(raw.nullable());
-
-  const caors::meta::property unique = require_property(reflected, "unique");
-  CHECK(unique.get_type().indirect());
-  CHECK(unique.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(unique.get_type().wrapped_type().id() == registered_type_id("int"));
-  CHECK(unique.nullable());
-
-  const caors::meta::property shared = require_property(reflected, "shared");
-  CHECK(shared.get_type().indirect());
-  CHECK(shared.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(shared.get_type().wrapped_type().id() == registered_type_id("int"));
-  CHECK(shared.nullable());
-
-  const caors::meta::property weak = require_property(reflected, "weak");
-  CHECK(weak.get_type().indirect());
-  CHECK(weak.wrapper_semantics() == caors::meta::wrapper_semantics::unsupported);
-  CHECK(weak.get_type().wrapped_type().id() == registered_type_id("int"));
-  CHECK(weak.nullable());
-
-  const caors::meta::property optional = require_property(reflected, "optional");
-  CHECK(optional.get_type().indirect());
-  CHECK(optional.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(optional.get_type().wrapped_type().id() == registered_type_id("int"));
-  CHECK(optional.nullable());
-
-  const caors::meta::property wrapper = require_property(reflected, "wrapper");
-  CHECK(wrapper.get_type().indirect());
-  CHECK(wrapper.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(wrapper.get_type().wrapped_type().id() == registered_type_id("int"));
-  CHECK_FALSE(wrapper.nullable());
-
-  const caors::meta::property custom_inline = require_property(reflected, "custom_inline");
-  CHECK(custom_inline.get_type().indirect());
-  CHECK(custom_inline.wrapper_semantics() == caors::meta::wrapper_semantics::inline_value);
-  CHECK(custom_inline.get_type().wrapped_type().id() == registered_type_id("int"));
-  CHECK_FALSE(custom_inline.nullable());
+TEST_CASE("指针属性保留原生身份，Optional 提供值能力", "[meta]") {
+  const auto owner = require_property_traits_owner_meta();
+  CHECK(require_property(owner, "raw").get_type().id() == caors::type_id_of<int*>());
+  CHECK(require_property(owner, "shared").get_type().id() ==
+        caors::type_id_of<std::shared_ptr<int>>());
+  CHECK(require_property(owner, "optional").get_type().capability<caors::meta::cap::optional>());
 }
 
 // 原测试文件：meta_property_property_view_describes_reference_traits_test.cpp
@@ -188,9 +143,7 @@ TEST_CASE("meta - property view describes object ptr traits", "[meta]") {
   const caors::meta::property reference = require_property(reflected, "reference");
 
   CHECK(reference.get_type().valid());
-  CHECK(reference.wrapper_semantics() == caors::meta::wrapper_semantics::none);
   CHECK(reference.get_type().id() == registered_type_id("caors.test.meta.reference"));
-  CHECK_FALSE(reference.nullable());
 }
 
 // 原测试文件：meta_property_property_view_describes_sequence_traits_test.cpp
@@ -224,15 +177,11 @@ TEST_CASE("meta - property view describes value and enum traits", "[meta]") {
 
   const caors::meta::property value = require_property(reflected, "value");
   CHECK(value.get_type().valid());
-  CHECK(value.wrapper_semantics() == caors::meta::wrapper_semantics::none);
   CHECK(value.get_type().id() == registered_type_id("int"));
-  CHECK_FALSE(value.indirect());
-  CHECK_FALSE(value.nullable());
 
   const caors::meta::property enumeration = require_property(reflected, "color");
   CHECK(enumeration.get_type().capability<caors::meta::cap::enumeration>());
   CHECK(enumeration.get_type().id() == registered_type_id("caors.test.meta.color"));
-  CHECK_FALSE(enumeration.nullable());
 }
 
 // 原测试文件：meta_property_property_view_reads_and_writes_property_values_test.cpp

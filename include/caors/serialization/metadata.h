@@ -7,9 +7,15 @@
 #include "caors/base/vector.h"
 #include "caors/base/guid.h"
 
+#include "caors/base/type_id.h"
 #include <cstdint>
+
+#include <functional>
 #include <initializer_list>
+#include <memory>
+#include <span>
 #include <string_view>
+#include <type_traits>
 
 namespace caors::meta::cap {
 struct associative;
@@ -78,11 +84,33 @@ struct field {
   bool required = false;
 };
 
+namespace detail {
+// 标准指针及借用视图须由显式的持久化策略解释。
+template <typename T>
+inline constexpr bool record_target = std::is_class_v<T> || std::is_union_v<T>;
+template <typename T, typename D>
+inline constexpr bool record_target<std::unique_ptr<T, D>> = false;
+template <typename T> inline constexpr bool record_target<std::shared_ptr<T>> = false;
+template <typename T> inline constexpr bool record_target<std::weak_ptr<T>> = false;
+template <typename T> inline constexpr bool record_target<std::reference_wrapper<T>> = false;
+template <typename T, std::size_t N> inline constexpr bool record_target<std::span<T, N>> = false;
+template <typename C, typename Traits>
+inline constexpr bool record_target<std::basic_string_view<C, Traits>> = false;
+} // namespace detail
+
 /** @brief 挂载到反射类型上的显式记录授权。 */
 struct record {
   record_policy policy = record_policy::explicit_only;
   /** @brief 此 GUID 的局部存档版本。0 表示未版本化，导出迁移契约时须指定正版本。 */
   std::uint32_t version = 0;
+  /** @brief 注册时按实际目标填写；冻结时据此检查普通 Record 的准入资格。 */
+  base::type_id target{};
+
+  template <typename T>
+  friend void bind_metadata_target(std::type_identity<T>, record& value) noexcept {
+    using native = std::remove_cvref_t<T>;
+    value.target = detail::record_target<native> ? base::type_id_of<native>() : base::type_id{};
+  }
 };
 
 /** @brief Variant 的持久化授权。非 nil 域内的稳定 ID 按原生分支下标排列，允许零值。 */

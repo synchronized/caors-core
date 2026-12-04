@@ -42,8 +42,7 @@ void benchmark_meta_lookup(std::size_t iterations) {
   }
 
   caors::meta::registry primary_registry{};
-  caors::meta::context primary_context{primary_registry};
-  if (caors::registration::type_<registry_lookup_primary_type>(primary_context,
+  if (caors::registration::type_<registry_lookup_primary_type>(primary_registry,
                                                                "caors.benchmark.registry.primary")
           .property("value", &registry_lookup_primary_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_primary_type::get_value)
@@ -53,12 +52,11 @@ void benchmark_meta_lookup(std::size_t iterations) {
     return;
   }
   const caors::meta::type primary_type =
-      caors::meta::find<registry_lookup_primary_type>(primary_context);
+      caors::meta::find<registry_lookup_primary_type>(primary_registry);
   const caors::type_id primary_id = primary_type.id();
 
   caors::meta::registry frozen_registry;
-  caors::meta::context frozen_context{frozen_registry};
-  if (caors::registration::type_<registry_lookup_frozen_type>(frozen_context,
+  if (caors::registration::type_<registry_lookup_frozen_type>(frozen_registry,
                                                               "caors.benchmark.registry.frozen")
           .property("value", &registry_lookup_frozen_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_frozen_type::get_value)
@@ -69,7 +67,7 @@ void benchmark_meta_lookup(std::size_t iterations) {
     return;
   }
   const caors::meta::type frozen_type =
-      caors::meta::find<registry_lookup_frozen_type>(frozen_context);
+      caors::meta::find<registry_lookup_frozen_type>(frozen_registry);
   const caors::type_id frozen_id = frozen_type.id();
   const caors::string_name frozen_property_name{"value"};
   const caors::string_name frozen_method_name{"get_value"};

@@ -423,8 +423,8 @@ private:
       return index;
     }
     // Record 由本代显式授权；借用视图和间接值须使用对应的持久化策略。
-    if (!local || !policy || !type.guid() || type.indirect() || type.is_scalar() || enumeration ||
-        (seq && !seq->data.owns_elements))
+    if (!local || !policy || policy->target != type.id() || !type.guid() || type.is_scalar() ||
+        enumeration || (seq && !seq->data.owns_elements))
       return failure(errc::unsupported);
     plans_.nodes[index].nullability = detail::plan_nullability::never_null;
     plans_.nodes[index].guid = type.guid();

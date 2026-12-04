@@ -177,8 +177,7 @@ TEST_CASE("registration batch - records enum item failure and stops following it
 
 TEST_CASE("registration batch - explicit context registers into local registry", "[registration]") {
   caors::meta::registry registry;
-  caors::meta::context ctx{registry};
-  caors::registration::batch_builder batch = caors::registration::batch(ctx);
+  caors::registration::batch_builder batch = caors::registration::batch(registry);
 
   batch.type_<batch_context_type>("caors.test.registration.batch.context_type")
       .property("value", &batch_context_type::value);
@@ -187,8 +186,8 @@ TEST_CASE("registration batch - explicit context registers into local registry",
 
   REQUIRE(batch.commit() == caors::error{});
 
-  CHECK(caors::meta::find<batch_context_type>(ctx).valid());
-  CHECK(caors::meta::find<batch_context_enum>(ctx).valid());
+  CHECK(caors::meta::find<batch_context_type>(registry).valid());
+  CHECK(caors::meta::find<batch_context_enum>(registry).valid());
   CHECK_FALSE(caors::meta::find<batch_context_type>());
   CHECK_FALSE(caors::meta::find<batch_context_enum>());
 }

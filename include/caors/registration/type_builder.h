@@ -78,10 +78,9 @@ template <typename T> class type_builder {
 public:
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
-  type_builder(meta::context& ctx, std::string_view name)
-      : registry_(&ctx.get_registry()),
-        pending_(type_id_of<value_type>(), base::string_name::intern(name),
-                 registry_->state_resource_) {
+  type_builder(meta::registry& registry, std::string_view name)
+      : registry_(&registry), pending_(type_id_of<value_type>(), base::string_name::intern(name),
+                                       registry_->state_resource_) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
     }
@@ -231,7 +230,7 @@ public:
   /** @brief 将类型化元数据保存在本类型的草稿中，同类注解重复登记时返回错误。 */
   template <typename M> type_builder& metadata(M value) {
     if (!status_)
-      status_ = pending_.annotations().template emplace<M>(std::move(value));
+      status_ = meta::detail::emplace_type_metadata<T, M>(pending_.annotations(), std::move(value));
     return *this;
   }
 
@@ -424,13 +423,13 @@ private:
 
 /** @brief 创建跨模块类型注册构建器。 */
 template <typename T>
-[[nodiscard]] type_builder<T> type_(meta::context& ctx, std::string_view name) {
-  return type_builder<T>{ctx, name};
+[[nodiscard]] type_builder<T> type_(meta::registry& registry, std::string_view name) {
+  return type_builder<T>{registry, name};
 }
 
-/** @brief 使用默认上下文创建跨模块类型注册构建器。 */
+/** @brief 使用默认注册表创建跨模块类型注册构建器。 */
 template <typename T> [[nodiscard]] type_builder<T> type_(std::string_view name) {
-  return type_<T>(meta::default_context(), name);
+  return type_<T>(meta::get_registry(), name);
 }
 
 /** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */

@@ -67,7 +67,9 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   REQUIRE(map->insert(key, copy_integer(facade.mapped_type(), 70)));
   CHECK_FALSE(map->insert(key, copy_integer(facade.mapped_type(), 700)));
   float wrong_key = 8.0F;
-  CHECK_FALSE(map->insert(caors::meta::make_any_ref(caors::meta::resolve<float>(caors::meta::default_context()), wrong_key), copy_integer(facade.mapped_type(), 80)));
+  CHECK_FALSE(map->insert(caors::meta::make_any_ref(
+                              caors::meta::resolve<float>(caors::meta::get_registry()), wrong_key),
+                          copy_integer(facade.mapped_type(), 80)));
   CHECK(map->size() == 1);
   const auto readonly =
       values.get_ref(caors::meta::make_any_ref(reflected, std::as_const(instance)));
@@ -126,7 +128,8 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
   REQUIRE(set->insert(key));
   CHECK_FALSE(set->insert(key));
   float wrong_key = 2.0F;
-  CHECK_FALSE(set->insert(caors::meta::make_any_ref(caors::meta::resolve<float>(caors::meta::default_context()), wrong_key)));
+  CHECK_FALSE(set->insert(caors::meta::make_any_ref(
+      caors::meta::resolve<float>(caors::meta::get_registry()), wrong_key)));
   CHECK(set->size() == 1);
   auto readonly = values.get_ref(caors::meta::make_any_ref(reflected, std::as_const(instance)));
   CHECK_FALSE(readonly.writable());
