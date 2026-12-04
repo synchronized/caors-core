@@ -30,12 +30,12 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
   std::optional<type_id> existing_id;
 
   const auto merge_candidate = [&](const detail::type_record* candidate, error result) {
-    if (candidate == nullptr || !candidate->id()) {
+    if (candidate == nullptr || !candidate->id) {
       conflict = {registration_errc::invalid_type};
       return false;
     }
 
-    const type_id candidate_id = candidate->id();
+    const type_id candidate_id = candidate->id;
     if (existing_id.has_value() && *existing_id != candidate_id) {
       conflict = result;
       return false;
@@ -45,24 +45,24 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     return true;
   };
 
-  if (type.id()) {
-    const auto position = state.types.find(type.id().value());
+  if (type.id) {
+    const auto position = state.types.find(type.id.value());
     if (position != state.types.end() &&
         !merge_candidate(position->second.get(), {registration_errc::duplicate_id})) {
       return std::nullopt;
     }
   }
 
-  if (type.name()) {
-    const auto name_position = state.names.find(type.name());
+  if (type.name) {
+    const auto name_position = state.names.find(type.name);
     if (name_position != state.names.end() &&
         !merge_candidate(name_position->second, {registration_errc::duplicate_name})) {
       return std::nullopt;
     }
   }
 
-  if (type.guid()) {
-    const auto guid_position = state.guids.find(type.guid());
+  if (type.guid) {
+    const auto guid_position = state.guids.find(type.guid);
     if (guid_position != state.guids.end() &&
         !merge_candidate(guid_position->second, {registration_errc::duplicate_guid})) {
       return std::nullopt;
@@ -74,18 +74,18 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 
 [[nodiscard]] error duplicate_identity_error(const detail::registry_state& state,
                                              const detail::type_record& type, type_id existing_id) {
-  if (type.name()) {
-    const auto name_position = state.names.find(type.name());
+  if (type.name) {
+    const auto name_position = state.names.find(type.name);
     if (name_position != state.names.end() && name_position->second != nullptr &&
-        name_position->second->id() == existing_id) {
+        name_position->second->id == existing_id) {
       return {registration_errc::duplicate_name};
     }
   }
 
-  if (type.guid()) {
-    const auto guid_position = state.guids.find(type.guid());
+  if (type.guid) {
+    const auto guid_position = state.guids.find(type.guid);
     if (guid_position != state.guids.end() && guid_position->second != nullptr &&
-        guid_position->second->id() == existing_id) {
+        guid_position->second->id == existing_id) {
       return {registration_errc::duplicate_guid};
     }
   }
@@ -96,7 +96,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 [[nodiscard]] error merge_type_record(detail::registry_state& state, detail::type_record& stored,
                                       const detail::type_record& incoming,
                                       bool dependencies_valid) {
-  if (!incoming.valid() || !incoming.id() || incoming.id() != stored.id()) {
+  if (!incoming.valid() || !incoming.id || incoming.id != stored.id) {
     return {registration_errc::invalid_type};
   }
 
@@ -117,36 +117,36 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     }
   }
 
-  if (incoming.name()) {
-    const auto name_position = state.names.find(incoming.name());
+  if (incoming.name) {
+    const auto name_position = state.names.find(incoming.name);
     if (name_position != state.names.end() && name_position->second != &stored) {
       return {registration_errc::duplicate_name};
     }
 
-    if (stored.name() && stored.name() != incoming.name()) {
+    if (stored.name && stored.name != incoming.name) {
       return {registration_errc::invalid_type};
     }
 
-    if (!stored.name()) {
-      stored.set_name(incoming.name());
-      state.names.emplace(stored.name(), &stored);
+    if (!stored.name) {
+      stored.name = incoming.name;
+      state.names.emplace(stored.name, &stored);
       changed = true;
     }
   }
 
-  if (incoming.guid()) {
-    const auto guid_position = state.guids.find(incoming.guid());
+  if (incoming.guid) {
+    const auto guid_position = state.guids.find(incoming.guid);
     if (guid_position != state.guids.end() && guid_position->second != &stored) {
       return {registration_errc::duplicate_guid};
     }
 
-    if (stored.guid() && stored.guid() != incoming.guid()) {
+    if (stored.guid && stored.guid != incoming.guid) {
       return {registration_errc::invalid_type};
     }
 
-    if (!stored.guid()) {
-      stored.set_guid(incoming.guid());
-      state.guids.emplace(stored.guid(), &stored);
+    if (!stored.guid) {
+      stored.guid = incoming.guid;
+      state.guids.emplace(stored.guid, &stored);
       changed = true;
     }
   }
@@ -157,7 +157,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 [[nodiscard]] error insert_type(detail::registry_state& state,
                                 memory::unique_ptr<detail::type_record> record, type_id* stored_id,
                                 const std::type_info* cpp_type = nullptr) {
-  const type_id id = record->id();
+  const type_id id = record->id;
   auto [position, inserted] = state.types.try_emplace(id.value(), std::move(record));
   if (!inserted) {
     return {registration_errc::duplicate_id};
@@ -167,19 +167,19 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
-    if (stored->name())
-      state.names.emplace(stored->name(), stored);
-    if (stored->guid())
-      state.guids.emplace(stored->guid(), stored);
+    if (stored->name)
+      state.names.emplace(stored->name, stored);
+    if (stored->guid)
+      state.guids.emplace(stored->guid, stored);
     if (cpp_type)
       state.cpp_types.emplace(std::type_index{*cpp_type}, stored);
 #if CAORS_HAS_EXCEPTIONS
   } catch (...) {
     // 索引节点可能分别分配，完整发布前必须同时撤销已写入的索引与记录。
-    if (stored->guid())
-      state.guids.erase(stored->guid());
-    if (stored->name())
-      state.names.erase(stored->name());
+    if (stored->guid)
+      state.guids.erase(stored->guid);
+    if (stored->name)
+      state.names.erase(stored->name);
     state.types.erase(position);
     throw;
   }
@@ -194,11 +194,11 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 
 [[nodiscard]] error store_new_type(detail::registry_state& state, detail::type_record&& incoming,
                                    type_id* stored_id = nullptr, bool dependencies_valid = false) {
-  if (!incoming.valid() || !incoming.id()) {
+  if (!incoming.valid() || !incoming.id) {
     return {registration_errc::invalid_type};
   }
 
-  if (state.types.contains(incoming.id().value())) {
+  if (state.types.contains(incoming.id.value())) {
     return {registration_errc::duplicate_id};
   }
 
@@ -217,11 +217,11 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     }
   }
 
-  if (incoming.name() && state.names.contains(incoming.name())) {
+  if (incoming.name && state.names.contains(incoming.name)) {
     return {registration_errc::duplicate_name};
   }
 
-  if (incoming.guid() && state.guids.contains(incoming.guid())) {
+  if (incoming.guid && state.guids.contains(incoming.guid)) {
     return {registration_errc::duplicate_guid};
   }
 
@@ -243,44 +243,44 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     return {registration_errc::missing_type};
   }
 
-  if (fallback.conflicts_with_name(stored->name())) {
+  if (fallback.conflicts_with_name(stored->name)) {
     return {registration_errc::inconsistent_type};
   }
-  if (stored->guid() && fallback.guid && stored->guid() != fallback.guid) {
+  if (stored->guid && fallback.guid && stored->guid != fallback.guid) {
     return {registration_errc::inconsistent_type};
   }
 
-  if (!stored->name() && fallback.name) {
+  if (!stored->name && fallback.name) {
     if (state.names.contains(fallback.name)) {
       return {registration_errc::duplicate_name};
     }
-    stored->set_name(fallback.name);
-    state.names.emplace(stored->name(), stored);
+    stored->name = fallback.name;
+    state.names.emplace(stored->name, stored);
   }
-  if (!stored->guid() && fallback.guid) {
+  if (!stored->guid && fallback.guid) {
     if (state.guids.contains(fallback.guid)) {
       return {registration_errc::duplicate_guid};
     }
-    stored->set_guid(fallback.guid);
-    state.guids.emplace(stored->guid(), stored);
+    stored->guid = fallback.guid;
+    state.guids.emplace(stored->guid, stored);
   }
 
-  if (stored->descriptor()) {
-    if (!stored->descriptor()->matches(fallback)) {
+  if (stored->descriptor) {
+    if (!stored->descriptor->matches(fallback)) {
       return {registration_errc::inconsistent_type_model};
     }
 
     return {};
   }
 
-  stored->set_descriptor(fallback);
+  stored->descriptor = &fallback;
   return {};
 }
 
 [[nodiscard]] error register_type_impl(detail::registry_state& state, detail::type_record type,
                                        type_id* stored_id = nullptr,
                                        bool dependencies_valid = false) {
-  if (!type.valid() || !type.id()) {
+  if (!type.valid() || !type.id) {
     return {registration_errc::invalid_type};
   }
 
@@ -306,7 +306,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     }
 
     if (stored_id != nullptr) {
-      *stored_id = existing->id();
+      *stored_id = existing->id;
     }
 
     return status;
@@ -319,7 +319,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
                                                  const detail::type_record& candidate,
                                                  const std::type_info& cpp_type,
                                                  bool dependencies_valid) {
-  if (!candidate.valid() || !candidate.id()) {
+  if (!candidate.valid() || !candidate.id) {
     return {registration_errc::invalid_type};
   }
 
@@ -332,10 +332,10 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
                                   : registration_errc::missing_type};
   }
 
-  if (state.types.contains(candidate.id().value())) {
-    const detail::type_record* existing = detail::find_type_record(state, candidate.id());
-    return existing && (!existing->descriptor() || !candidate.descriptor() ||
-                        !existing->descriptor()->matches(*candidate.descriptor()))
+  if (state.types.contains(candidate.id.value())) {
+    const detail::type_record* existing = detail::find_type_record(state, candidate.id);
+    return existing && (!existing->descriptor || !candidate.descriptor ||
+                        !existing->descriptor->matches(*candidate.descriptor))
                ? error{registration_errc::inconsistent_type_model}
                : error{registration_errc::duplicate_id};
   }
@@ -345,11 +345,11 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     return {registration_errc::invalid_type};
   }
 
-  if (candidate.name() && state.names.contains(candidate.name())) {
+  if (candidate.name && state.names.contains(candidate.name)) {
     return {registration_errc::duplicate_name};
   }
 
-  if (candidate.guid() && state.guids.contains(candidate.guid())) {
+  if (candidate.guid && state.guids.contains(candidate.guid)) {
     return {registration_errc::duplicate_guid};
   }
 
@@ -435,8 +435,8 @@ error registry::set_type_guid(type_id id, caors::guid guid) {
     return {registration_errc::duplicate_id};
   }
 
-  if (stored->guid()) {
-    return stored->guid() == guid ? error{registration_errc::duplicate_id}
+  if (stored->guid) {
+    return stored->guid == guid ? error{registration_errc::duplicate_id}
                                   : error{registration_errc::invalid_type};
   }
 
@@ -444,7 +444,7 @@ error registry::set_type_guid(type_id id, caors::guid guid) {
     return {registration_errc::duplicate_guid};
   }
 
-  stored->set_guid(guid);
+  stored->guid = guid;
   state_->guids.emplace(guid, stored);
   return {};
 }
@@ -465,7 +465,7 @@ error registry::register_cpp_type_info(const std::type_info& info, type_id id) {
   const std::type_index index{info};
   const auto position = state_->cpp_types.find(index);
   if (position != state_->cpp_types.end()) {
-    return position->second != nullptr && position->second->id() == id
+    return position->second != nullptr && position->second->id == id
                ? error{}
                : error{registration_errc::invalid_type};
   }

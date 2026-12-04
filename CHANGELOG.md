@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Meta 方法记录移除了重复的内存资源指针。升级共享库时，请用同一版头文件重新编译登记反射方法的宿主和模块。
+
 - 方法组通过 `overloads()` 遍历；构造、调用实参和调用结果的头文件分别为 `caors/meta/construction.h`、`caors/meta/call/argument.h` 和 `caors/meta/call/invoke_result.h`。构造和方法共用 `parameter_descriptor` 和 `parameter_mode`。序列元素位置通过能力视图的 `at(index)` 取得。[反射接口](docs/reference/meta-properties-and-methods.md)
 
 - `meta::method` 新增 `parameters()` 和 `return_kind()`，可在调用前查询参数的传递方式和声明的返回形式。[方法反射](docs/reference/meta-properties-and-methods.md)

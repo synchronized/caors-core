@@ -21,7 +21,7 @@
 namespace caors::meta {
 
 namespace detail {
-class method_record;
+struct method_record;
 class method_set_record;
 class method_access;
 struct member_path;

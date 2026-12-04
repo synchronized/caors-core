@@ -22,9 +22,9 @@
 namespace caors::meta::detail {
 
 class registry_state;
-class method_record;
+struct method_record;
 class method_set_record;
-class property_record;
+struct property_record;
 struct type_details;
 
 /** @brief 类型候选中方法集及其具体重载的局部下标。 */
@@ -47,12 +47,14 @@ struct nested_type_data {
  * 类型注册 builder 会在调用模块中构造临时记录，因此共享库构建必须导出其非模板操作。记录最终
  * 仍由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
  */
-class CAORS_API type_record {
-  friend struct extension_entry;
+struct CAORS_API type_record {
+  type_id id{};
+  string_name name{};
+  caors::guid guid{};
+  const native_type_descriptor* descriptor{};
 
-public:
   type_record() = default;
-  type_record(type_id id, string_name name = {}, caors::guid guid = caors::guid::nil(),
+  type_record(type_id type_key, string_name type_name = {}, caors::guid type_guid = caors::guid::nil(),
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
   type_record(const type_record& other) = delete;
   type_record& operator=(const type_record& other) = delete;
@@ -60,23 +62,16 @@ public:
   type_record& operator=(type_record&&) noexcept;
   ~type_record();
 
-  [[nodiscard]] constexpr type_id id() const noexcept { return id_; }
-  [[nodiscard]] constexpr string_name name() const noexcept { return name_; }
-  [[nodiscard]] constexpr caors::guid guid() const noexcept { return guid_; }
   [[nodiscard]] type_id parent_id() const noexcept;
-  [[nodiscard]] const native_type_descriptor* descriptor() const noexcept { return descriptor_; }
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 
-  [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id_); }
+  [[nodiscard]] constexpr bool valid() const noexcept { return static_cast<bool>(id); }
   [[nodiscard]] constexpr memory::memory_resource* resource() const noexcept { return resource_; }
 
   /** @brief 将记录拥有的动态存储迁移到指定注册表资源。 */
   void rebind_resource(memory::memory_resource* resource);
 
-  constexpr void set_name(string_name name) noexcept { name_ = name; }
-  constexpr void set_guid(caors::guid guid) noexcept { guid_ = guid; }
   void set_parent_id(type_id parent_id);
-  void set_descriptor(const native_type_descriptor& native) noexcept { descriptor_ = &native; }
   void set_parent_cast(parent_cast_ops cast);
 
   [[nodiscard]] bool members_valid() const noexcept;
@@ -86,15 +81,15 @@ public:
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] metadata_set& annotations();
   [[nodiscard]] std::span<const property_record> properties() const noexcept;
-  [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept;
-  [[nodiscard]] property_record* mutable_find_property_ptr(string_name name) noexcept;
+  [[nodiscard]] const property_record* find_property_ptr(string_name property_name) const noexcept;
+  [[nodiscard]] property_record* mutable_find_property_ptr(string_name property_name) noexcept;
   void add_property(property_record property);
   [[nodiscard]] std::span<const method_set_record> methods() const noexcept;
-  [[nodiscard]] const method_set_record* find_method_ptr(string_name name) const noexcept;
+  [[nodiscard]] const method_set_record* find_method_ptr(string_name method_name) const noexcept;
   [[nodiscard]] std::optional<method_position> add_method_overload(method_record method);
   [[nodiscard]] std::span<const nested_type_data> nested_types() const noexcept;
-  [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name name) const noexcept;
-  [[nodiscard]] bool contains_nested_type(type_id id) const noexcept;
+  [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name nested_name) const noexcept;
+  [[nodiscard]] bool contains_nested_type(type_id nested_id) const noexcept;
   [[nodiscard]] error add_nested_type(nested_type_data nested_type);
   [[nodiscard]] const void* find_capability(type_id key) const noexcept;
   [[nodiscard]] bool contains_capability(type_id key) const noexcept;
@@ -103,13 +98,9 @@ public:
                        memory::unique_ptr<cap::detail::owned_capability_base> capability);
 
 private:
+  friend struct extension_entry;
   [[nodiscard]] type_details& ensure_details();
-  [[nodiscard]] const type_details* details() const noexcept { return details_; }
 
-  type_id id_{};
-  string_name name_{};
-  caors::guid guid_{};
-  const native_type_descriptor* descriptor_{};
   memory::memory_resource* resource_ = &memory::process_resource();
   type_details* details_ = nullptr;
 };

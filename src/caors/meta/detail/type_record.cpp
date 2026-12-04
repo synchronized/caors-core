@@ -38,16 +38,16 @@ struct type_details {
   vector<cap::detail::capability_data> capabilities{};
 };
 
-type_record::type_record(type_id id, string_name name, caors::guid guid, type_id parent_id,
-                         memory::memory_resource* resource)
-    : id_(id), name_(name), guid_(guid),
+type_record::type_record(type_id type_key, string_name type_name, caors::guid type_guid,
+                         type_id parent_id, memory::memory_resource* resource)
+    : id(type_key), name(type_name), guid(type_guid),
       resource_(resource != nullptr ? resource : &memory::process_resource()),
       details_(memory::make<type_details>(resource_, resource_)) {
   details_->parent_id = parent_id;
 }
 
 type_record::type_record(type_record&& other) noexcept
-    : id_(other.id_), name_(other.name_), guid_(other.guid_), descriptor_(other.descriptor_),
+    : id(other.id), name(other.name), guid(other.guid), descriptor(other.descriptor),
       resource_(other.resource_), details_(std::exchange(other.details_, nullptr)) {}
 
 type_record& type_record::operator=(type_record&& other) noexcept {
@@ -55,10 +55,10 @@ type_record& type_record::operator=(type_record&& other) noexcept {
     if (details_ != nullptr) {
       memory::destroy(details_, resource_);
     }
-    id_ = other.id_;
-    name_ = other.name_;
-    guid_ = other.guid_;
-    descriptor_ = other.descriptor_;
+    id = other.id;
+    name = other.name;
+    guid = other.guid;
+    descriptor = other.descriptor;
     resource_ = other.resource_;
     details_ = std::exchange(other.details_, nullptr);
   }
@@ -121,12 +121,12 @@ type_details& type_record::ensure_details() {
 }
 
 type_id type_record::parent_id() const noexcept {
-  const type_details* value = details();
+  const type_details* value = details_;
   return value != nullptr ? value->parent_id : type_id::invalid();
 }
 
 const parent_cast_ops* type_record::parent_cast() const noexcept {
-  const type_details* value = details();
+  const type_details* value = details_;
   return value != nullptr && value->parent_cast.valid() ? &value->parent_cast : nullptr;
 }
 
@@ -135,7 +135,7 @@ void type_record::set_parent_id(type_id parent_id) { ensure_details().parent_id 
 void type_record::set_parent_cast(parent_cast_ops cast) { ensure_details().parent_cast = cast; }
 
 bool type_record::members_valid() const noexcept {
-  const type_details* value = details();
+  const type_details* value = details_;
   if (value == nullptr) {
     return true;
   }
@@ -205,17 +205,17 @@ std::span<const property_record> type_record::properties() const noexcept {
                   : std::span<const property_record>{};
 }
 
-const property_record* type_record::find_property_ptr(base::string_name name) const noexcept {
-  if (!name) {
+const property_record* type_record::find_property_ptr(base::string_name property_name) const noexcept {
+  if (!property_name) {
     return nullptr;
   }
 
-  const type_details* value = details();
+  const type_details* value = details_;
   if (value == nullptr) {
     return nullptr;
   }
   for (const property_record& property : value->properties) {
-    if (property.name() == name) {
+    if (property.name == property_name) {
       return &property;
     }
   }
@@ -223,13 +223,13 @@ const property_record* type_record::find_property_ptr(base::string_name name) co
   return nullptr;
 }
 
-property_record* type_record::mutable_find_property_ptr(base::string_name name) noexcept {
-  if (!name) {
+property_record* type_record::mutable_find_property_ptr(base::string_name property_name) noexcept {
+  if (!property_name) {
     return nullptr;
   }
 
   for (property_record& property : ensure_details().properties) {
-    if (property.name() == name) {
+    if (property.name == property_name) {
       return &property;
     }
   }
@@ -246,17 +246,17 @@ std::span<const method_set_record> type_record::methods() const noexcept {
                   : std::span<const method_set_record>{};
 }
 
-const method_set_record* type_record::find_method_ptr(base::string_name name) const noexcept {
-  if (!name) {
+const method_set_record* type_record::find_method_ptr(base::string_name method_name) const noexcept {
+  if (!method_name) {
     return nullptr;
   }
 
-  const type_details* value = details();
+  const type_details* value = details_;
   if (value == nullptr) {
     return nullptr;
   }
   for (const method_set_record& method_set : value->methods) {
-    if (method_set.name() == name) {
+    if (method_set.name() == method_name) {
       return &method_set;
     }
   }
@@ -270,7 +270,7 @@ std::optional<method_position> type_record::add_method_overload(method_record me
 
   auto& groups = ensure_details().methods;
   for (std::size_t i = 0; i < groups.size(); ++i) {
-    if (groups[i].name() == method.name()) {
+    if (groups[i].name() == method.name) {
       const auto overload = groups[i].add_overload(std::move(method));
       if (!overload)
         return std::nullopt;
@@ -278,7 +278,7 @@ std::optional<method_position> type_record::add_method_overload(method_record me
     }
   }
 
-  method_set_record group{method.name(), resource_};
+  method_set_record group{method.name, resource_};
   const auto overload = group.add_overload(std::move(method));
   if (!overload)
     return std::nullopt;
@@ -291,17 +291,17 @@ std::span<const nested_type_data> type_record::nested_types() const noexcept {
                   : std::span<const nested_type_data>{};
 }
 
-const nested_type_data* type_record::find_nested_type_ptr(base::string_name name) const noexcept {
-  if (!name) {
+const nested_type_data* type_record::find_nested_type_ptr(base::string_name nested_name) const noexcept {
+  if (!nested_name) {
     return nullptr;
   }
 
-  const type_details* value = details();
+  const type_details* value = details_;
   if (value == nullptr) {
     return nullptr;
   }
   for (const nested_type_data& nested_type : value->nested_types) {
-    if (nested_type.name == name) {
+    if (nested_type.name == nested_name) {
       return &nested_type;
     }
   }
@@ -309,17 +309,17 @@ const nested_type_data* type_record::find_nested_type_ptr(base::string_name name
   return nullptr;
 }
 
-bool type_record::contains_nested_type(type_id id) const noexcept {
-  if (!id) {
+bool type_record::contains_nested_type(type_id nested_id) const noexcept {
+  if (!nested_id) {
     return false;
   }
 
-  const type_details* value = details();
+  const type_details* value = details_;
   if (value == nullptr) {
     return false;
   }
   for (const nested_type_data& nested_type : value->nested_types) {
-    if (nested_type.nested_type == id) {
+    if (nested_type.nested_type == nested_id) {
       return true;
     }
   }
@@ -349,7 +349,7 @@ const void* type_record::find_capability(type_id key) const noexcept {
     return nullptr;
   }
 
-  const type_details* value = details();
+  const type_details* value = details_;
   if (value == nullptr) {
     return nullptr;
   }

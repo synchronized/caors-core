@@ -27,15 +27,15 @@ const native_type_ops* type::native_ops() const noexcept {
 }
 
 type_id type::id() const noexcept {
-  return native_ ? native_->id : data_ ? data_->id() : type_id{};
+  return native_ ? native_->id : data_ ? data_->id : type_id{};
 }
 
 base::string_name type::name() const noexcept {
-  return data_ ? data_->name() : native_ ? native_->name : base::string_name{};
+  return data_ ? data_->name : native_ ? native_->name : base::string_name{};
 }
 
 base::guid type::guid() const noexcept {
-  return data_ ? data_->guid() : native_ ? native_->guid : base::guid{};
+  return data_ ? data_->guid : native_ ? native_->guid : base::guid{};
 }
 
 type_id type::parent_id() const noexcept {

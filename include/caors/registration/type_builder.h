@@ -295,7 +295,7 @@ private:
       status_ = index.error();
       return {};
     }
-    return pending_.property_at(*index)->name();
+    return pending_.property_at(*index)->name;
   }
 
   template <typename M>
@@ -325,7 +325,7 @@ private:
       status_ = index.error();
       return {};
     }
-    return pending_.property_at(*index)->name();
+    return pending_.property_at(*index)->name;
   }
 
   template <typename Getter>
@@ -345,7 +345,7 @@ private:
       status_ = index.error();
       return {};
     }
-    return pending_.property_at(*index)->name();
+    return pending_.property_at(*index)->name;
   }
 
   template <typename Member>

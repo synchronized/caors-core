@@ -18,6 +18,40 @@ struct call_frame {
 
 } // namespace
 
+bool method_record::add_default_argument(any value) {
+  if (!value || default_arguments.size() >= parameter_count()) {
+    return false;
+  }
+
+  const std::size_t parameter_index = parameter_count() - default_arguments.size() - 1U;
+  const std::optional<meta::type> parameter_type = get_parameter_type(parameter_index);
+  if (!parameter_type.has_value() || !*parameter_type ||
+      parameter_type->id() != value.get_type().id() || parameter_type->size() != value.size() ||
+      parameter_type->alignment() != value.alignment()) {
+    return false;
+  }
+
+  // 存储随声明移交，使用签名的静态原生描述，避免借用默认值来源的注册表。
+  value.type_ = *parameter_type;
+  default_arguments.push_back(std::move(value));
+  return true;
+}
+
+bool method_record::add_parameter_name(string_name parameter_name) {
+  if (!parameter_name || parameter_names.size() >= parameter_count()) {
+    return false;
+  }
+
+  for (string_name existing : parameter_names) {
+    if (existing == parameter_name) {
+      return false;
+    }
+  }
+
+  parameter_names.push_back(parameter_name);
+  return true;
+}
+
 template <typename Arg>
 invoke_result method_record::invoke_impl(const void* object, bool mutable_object,
                                          std::span<const Arg> arguments,
@@ -27,13 +61,13 @@ invoke_result method_record::invoke_impl(const void* object, bool mutable_object
   if (signature().owner) {
     if (!object)
       return invoke_result::failed(invoke_failure_reason::invalid_object);
-    if (!const_method() && !mutable_object)
+    if (!signature().const_method && !mutable_object)
       return invoke_result::failed(invoke_failure_reason::const_violation);
   }
 
   if constexpr (std::is_same_v<Arg, argument>) {
-    if (ops_->rank(arguments, {}) == argument_match_rank::exact)
-      return ops_->invoke(state_.data(), options.context, object, arguments);
+    if (ops->rank(arguments, {}) == argument_match_rank::exact)
+      return ops->invoke(state.data(), options.context, object, arguments);
   }
 
   temporary_memory_scope scratch{options.scratch_resource};
@@ -54,8 +88,8 @@ invoke_result method_record::invoke_impl(const void* object, bool mutable_object
     ordered = frame.arguments;
   }
 
-  if (ops_->rank(ordered, {}) != argument_match_rank::exact) {
-    frame.arguments = ops_->prepare(ordered, frame.owners, options);
+  if (ops->rank(ordered, {}) != argument_match_rank::exact) {
+    frame.arguments = ops->prepare(ordered, frame.owners, options);
     if (frame.arguments.size() != parameter_count() || frame.arguments.empty())
       return invoke_result::failed(invoke_failure_reason::argument_mismatch);
     ordered = frame.arguments;
@@ -65,7 +99,7 @@ invoke_result method_record::invoke_impl(const void* object, bool mutable_object
   if (!frame.owners.empty() &&
       (kind == invoke_result_kind::reference || kind == invoke_result_kind::const_reference))
     return invoke_result::failed(invoke_failure_reason::unsupported_return_value);
-  return ops_->invoke(state_.data(), options.context, object, ordered);
+  return ops->invoke(state.data(), options.context, object, ordered);
 }
 
 invoke_result method_record::invoke(const void* object, bool mutable_object,
@@ -85,7 +119,7 @@ argument_match_rank method_record::match_rank(std::span<const named_argument> ar
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
   vector<argument> completed = normalize_named_arguments(arguments, options);
-  return !completed.empty() ? ops_->rank(completed, options) : argument_match_rank::none;
+  return !completed.empty() ? ops->rank(completed, options) : argument_match_rank::none;
 }
 
 argument_match_rank method_record::match_rank(std::span<const argument> arguments,
@@ -95,19 +129,19 @@ argument_match_rank method_record::match_rank(std::span<const argument> argument
   if (arguments.size() == parameter_count() &&
       options.conversion_policy == argument_conversion_policy::exact_only &&
       !options.allow_custom_conversions)
-    return ops_->rank(arguments, options);
+    return ops->rank(arguments, options);
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
   if (arguments.size() == parameter_count())
-    return ops_->rank(arguments, options);
+    return ops->rank(arguments, options);
   vector<argument> completed = complete_positional_arguments(arguments, options);
-  return !completed.empty() ? ops_->rank(completed, options) : argument_match_rank::none;
+  return !completed.empty() ? ops->rank(completed, options) : argument_match_rank::none;
 }
 
 argument method_record::default_argument_for_parameter(std::size_t parameter_index,
                                                        const registry* context) const {
   const std::size_t count = parameter_count();
-  if (parameter_index >= count || count - parameter_index > default_arguments_.size()) {
+  if (parameter_index >= count || count - parameter_index > default_arguments.size()) {
     return {};
   }
 
@@ -116,7 +150,7 @@ argument method_record::default_argument_for_parameter(std::size_t parameter_ind
   if (!type)
     return {};
   return argument::from(
-      any_ref_access::from_erased(*type, default_arguments_[default_index].data()));
+      any_ref_access::from_erased(*type, default_arguments[default_index].data()));
 }
 
 vector<argument>
@@ -127,7 +161,7 @@ method_record::complete_positional_arguments(std::span<const argument> arguments
   }
 
   const std::size_t missing_count = parameter_count() - arguments.size();
-  if (missing_count > default_arguments_.size()) {
+  if (missing_count > default_arguments.size()) {
     return {};
   }
 

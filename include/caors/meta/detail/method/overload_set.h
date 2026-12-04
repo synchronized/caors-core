@@ -35,7 +35,7 @@ public:
     }
 
     for (const method_record& method : overloads_) {
-      if (!method.valid() || method.name() != name_) {
+      if (!method.valid() || method.name != name_) {
         return false;
       }
     }
@@ -91,7 +91,7 @@ public:
   }
 
   [[nodiscard]] std::optional<std::size_t> add_overload(method_record method) {
-    if (!method.valid() || method.name() != name_ || contains_signature(method)) {
+    if (!method.valid() || method.name != name_ || contains_signature(method)) {
       return std::nullopt;
     }
 

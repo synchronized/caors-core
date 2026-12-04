@@ -48,25 +48,13 @@ template <typename Ref> struct property_location {
 };
 } // namespace
 
-property_permissions detail::property_record::permissions(type native) const noexcept {
-  const auto* storage = native.storage_ops();
-  const auto* ops = native.native_ops();
-  const bool setter = ops_->set_copy || ops_->set_move;
-  return {ops_->borrow_const ? storage && storage->copy_construct : ops_->read != nullptr,
-          ops_->borrow_const != nullptr,
-          mutable_borrow_,
-          setter ? ops_->set_copy != nullptr : mutable_borrow_ && ops && ops->copy_assign,
-          setter ? ops_->set_move != nullptr : mutable_borrow_ && ops && ops->move_assign,
-          setter};
-}
-
 result<property_permissions> property::permissions() const noexcept {
   if (path_ && !path_->castable)
     return unexpected{error{registration_errc::invalid_type}};
   const auto native = get_type();
   const auto* registry = detail::type_access::registry_of(owner_);
   if (!registry || !native || detail::type_access::registry_of(native) != registry ||
-      !property_->is_instance())
+      property_->kind == detail::property_storage_kind::global)
     return unexpected{error{registration_errc::invalid_field}};
   return property_->permissions(native);
 }
@@ -77,7 +65,8 @@ basic_value_ref<Mutable> property::bind_host(typename basic_value_ref<Mutable>::
   if (!host || !registry || detail::type_access::registry_of(host.get_type()) != registry)
     return {};
   const auto native = get_type();
-  if (!native || detail::type_access::registry_of(native) != registry || !property_->is_instance())
+  if (!native || detail::type_access::registry_of(native) != registry ||
+      property_->kind == detail::property_storage_kind::global)
     return {};
 
   auto* address = host.data();

@@ -34,7 +34,7 @@ namespace caors::meta::detail {
 class registry_state;
 class registry_access;
 class pending_type_record;
-class type_record;
+struct type_record;
 
 } // namespace caors::meta::detail
 

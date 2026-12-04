@@ -28,34 +28,34 @@ public:
   pending_type_record(pending_type_record&&) noexcept = default;
   pending_type_record& operator=(pending_type_record&&) noexcept = default;
 
-  [[nodiscard]] constexpr type_id id() const noexcept { return data_.id(); }
+  [[nodiscard]] constexpr type_id id() const noexcept { return data_.id; }
   [[nodiscard]] constexpr memory::memory_resource* resource() const noexcept {
     return data_.resource();
   }
   [[nodiscard]] type_id parent_id() const noexcept { return data_.parent_id(); }
 
-  constexpr void set_guid(caors::guid guid) noexcept { data_.set_guid(guid); }
+  constexpr void set_guid(caors::guid guid) noexcept { data_.guid = guid; }
   void set_parent_id(type_id parent_id) { data_.set_parent_id(parent_id); }
   [[nodiscard]] error set_static_data(const native_type_descriptor* fallback) noexcept {
-    if (!fallback || fallback->id != data_.id()) {
+    if (!fallback || fallback->id != data_.id) {
       return {registration_errc::invalid_type};
     }
 
-    if (fallback->conflicts_with_name(data_.name())) {
+    if (fallback->conflicts_with_name(data_.name)) {
       return {registration_errc::inconsistent_type};
     }
-    if (!data_.name()) {
-      data_.set_name(fallback->name);
+    if (!data_.name) {
+      data_.name = fallback->name;
     }
 
-    if (data_.guid() && fallback->guid && data_.guid() != fallback->guid) {
+    if (data_.guid && fallback->guid && data_.guid != fallback->guid) {
       return {registration_errc::inconsistent_type};
     }
-    if (!data_.guid()) {
-      data_.set_guid(fallback->guid);
+    if (!data_.guid) {
+      data_.guid = fallback->guid;
     }
 
-    data_.set_descriptor(*fallback);
+    data_.descriptor = fallback;
     return {};
   }
   void set_parent_cast(parent_cast_ops cast) { data_.set_parent_cast(cast); }
@@ -79,7 +79,7 @@ public:
   [[nodiscard]] result<std::size_t> add_property(property_record property) {
     if (!property.valid())
       return unexpected{error{registration_errc::invalid_field}};
-    if (find_property_ptr(property.name()))
+    if (find_property_ptr(property.name))
       return unexpected{error{registration_errc::duplicate_field}};
     const auto index = property_count();
     data_.add_property(std::move(property));

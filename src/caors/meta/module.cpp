@@ -46,7 +46,7 @@ const property_record* module_record::find_property_ptr(base::string_name name) 
   }
 
   for (const property_record& property : properties_) {
-    if (property.name() == name) {
+    if (property.name == name) {
       return &property;
     }
   }
@@ -59,7 +59,7 @@ error module_record::add_property(property_record property) {
     return {registration_errc::invalid_argument};
   }
 
-  if (find_property_ptr(property.name()) != nullptr) {
+  if (find_property_ptr(property.name) != nullptr) {
     return {registration_errc::duplicate_field};
   }
 
@@ -98,16 +98,16 @@ const method_set_record* module_record::find_method_ptr(base::string_name name) 
 }
 
 std::optional<std::size_t> module_record::add_method(method_record method) {
-  if (!method.valid() || !method.name()) {
+  if (!method.valid() || !method.name) {
     return std::nullopt;
   }
 
-  method_set_record* existing = mutable_find_method_ptr(method.name());
+  method_set_record* existing = mutable_find_method_ptr(method.name);
   if (existing != nullptr) {
     return existing->add_overload(std::move(method));
   }
 
-  method_set_record method_set{method.name(), methods_.get_allocator().resource()};
+  method_set_record method_set{method.name, methods_.get_allocator().resource()};
   std::optional<std::size_t> overload_index = method_set.add_overload(std::move(method));
   if (!overload_index.has_value()) {
     return std::nullopt;

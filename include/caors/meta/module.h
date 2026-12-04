@@ -20,10 +20,10 @@ class registry_ref;
 class registry;
 
 namespace detail {
-class method_record;
+struct method_record;
 class module_access;
 class module_record;
-class property_record;
+struct property_record;
 } // namespace detail
 
 /** @brief 冻结注册代中的 module 借用视图。调用方须保持该代有效。 */

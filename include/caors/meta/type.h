@@ -37,10 +37,10 @@ template <typename T> [[nodiscard]] type resolve();
 
 namespace detail {
 
-class type_record;
+struct type_record;
 struct native_type_descriptor;
 class type_access;
-class property_record;
+struct property_record;
 class method_set_record;
 struct nested_type_data;
 template <typename Member, typename Record> class member_range;

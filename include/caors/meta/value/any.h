@@ -18,7 +18,7 @@
 namespace caors::meta {
 namespace detail {
 struct constructor_access;
-class method_record;
+struct method_record;
 }
 
 /** @brief 独占运行期 C++ 对象。移动转移所有权，显式 clone 复制可复制的对象。 */
@@ -137,7 +137,7 @@ public:
 private:
   friend any_ref;
   friend struct detail::constructor_access;
-  friend class detail::method_record;
+  friend struct detail::method_record;
 
   explicit any(meta::type type, memory_resource* resource) noexcept
       : type_(type), storage_(resource ? *resource : base::default_resource()) {}

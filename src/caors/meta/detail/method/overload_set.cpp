@@ -48,12 +48,12 @@ bool preferred(const method_record& left, const method_record& right, std::span<
                bool mutable_host) {
   bool better = false;
   if (mutable_host && left.signature().owner && right.signature().owner) {
-    if (left.const_method() && !right.const_method())
+    if (left.signature().const_method && !right.signature().const_method)
       return false;
-    better = !left.const_method() && right.const_method();
+    better = !left.signature().const_method && right.signature().const_method;
   }
-  const auto lhs = left.parameters();
-  const auto rhs = right.parameters();
+  const auto lhs = left.signature().parameters;
+  const auto rhs = right.signature().parameters;
   for (std::size_t i = 0; i < args.size(); ++i) {
     const auto a = supplied_parameter(left, lhs, i, args[i]);
     const auto b = supplied_parameter(right, rhs, i, args[i]);
@@ -83,7 +83,7 @@ method_resolution method_set_record::select(std::span<const Arg> args,
         failure = invoke_failure_reason::invalid_object;
         continue;
       }
-      if (host == host_access::read_only && !method.const_method()) {
+      if (host == host_access::read_only && !method.signature().const_method) {
         failure = invoke_failure_reason::const_violation;
         continue;
       }

@@ -17,7 +17,7 @@ namespace caors::meta::detail {
 class type_access final {
 public:
   [[nodiscard]] static type make(const registry* registry, const type_record* data) noexcept {
-    return type{registry, data ? data->descriptor() : nullptr, data};
+    return type{registry, data ? data->descriptor : nullptr, data};
   }
 
   [[nodiscard]] static const registry* registry_of(const type& value) noexcept {

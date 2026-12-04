@@ -13,7 +13,7 @@
 
 namespace caors::meta {
 namespace detail {
-class type_record;
+struct type_record;
 struct extension_entry;
 struct metadata_entry {
   base::type_id id;
@@ -59,7 +59,7 @@ public:
   }
 
 private:
-  friend class detail::type_record;
+  friend struct detail::type_record;
   friend struct detail::extension_entry;
   base::vector<detail::metadata_entry> entries_;
 };

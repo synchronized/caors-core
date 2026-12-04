@@ -42,9 +42,9 @@ struct extension_transaction {
       while (it->applied)
         it->batch.entries[--it->applied].undo(*it->record);
       if (it->created) {
-        state.names.erase(it->record->name());
-        if (it->record->guid())
-          state.guids.erase(it->record->guid());
+        state.names.erase(it->record->name);
+        if (it->record->guid)
+          state.guids.erase(it->record->guid);
         state.cpp_types.erase(std::type_index{it->batch.cpp_type});
         state.types.erase(it->batch.native.id.value());
       }
@@ -79,13 +79,13 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
         }
         record = detail::find_type_record(state, id);
         applied.created = true;
-      } else if (!record->descriptor() || !record->descriptor()->matches(batch.native)) {
+      } else if (!record->descriptor || !record->descriptor->matches(batch.native)) {
         target.cause = registration_errc::inconsistent_type_model;
-        target.name = record->name();
+        target.name = record->name;
         return unexpected{target};
       }
       applied.record = record;
-      target.name = record->name();
+      target.name = record->name;
       for (auto& entry : batch.entries) {
         auto location = target;
         if (auto status = entry.apply(*record, location)) {

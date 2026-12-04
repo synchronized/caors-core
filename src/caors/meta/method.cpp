@@ -99,7 +99,7 @@ bool method::valid() const noexcept { return method_ != nullptr && method_->vali
 
 base::string_name method::name() const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->name() : base::string_name{};
+  return method != nullptr ? method->name : base::string_name{};
 }
 
 meta::type method::get_owner_type() const noexcept {
@@ -121,7 +121,7 @@ invoke_result_kind method::return_kind() const noexcept {
 
 std::span<const parameter_descriptor> method::parameters() const noexcept {
   const auto* record = info();
-  return record ? record->parameters() : std::span<const parameter_descriptor>{};
+  return record ? record->signature().parameters : std::span<const parameter_descriptor>{};
 }
 
 std::size_t method::parameter_count() const noexcept { return parameters().size(); }
@@ -140,12 +140,12 @@ base::string_name method::get_parameter_name(std::size_t index) const noexcept {
 
 bool method::const_method() const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr && method->const_method();
+  return method != nullptr && method->signature().const_method;
 }
 
 const metadata_set& method::metadata() const noexcept {
   const auto* record = info();
-  return record ? record->metadata() : detail::empty_metadata_set();
+  return record && record->metadata ? *record->metadata : detail::empty_metadata_set();
 }
 
 bool method::matches_arguments(std::span<const argument> arguments,
@@ -164,7 +164,7 @@ bool method::matches_arguments(std::span<const named_argument> arguments,
 
 std::size_t method::default_argument_count() const noexcept {
   const detail::method_record* method = info();
-  return method != nullptr ? method->default_argument_count() : 0;
+  return method != nullptr ? method->default_arguments.size() : 0;
 }
 
 invoke_result method::invoke(any_ref object, std::span<const argument> arguments,

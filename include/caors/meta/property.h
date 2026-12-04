@@ -38,7 +38,7 @@ struct allow_mutable_borrow {};
 compile_property_accessor(const property& source) noexcept;
 
 namespace detail {
-class property_record;
+struct property_record;
 class property_access;
 struct member_path;
 } // namespace detail
