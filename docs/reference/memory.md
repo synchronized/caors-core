@@ -181,7 +181,7 @@ tracking.deallocate(ptr, 128, 64);
 
 ### 基础容器适配
 
-`caors::allocator<T>` 可以把 CAORS `memory_resource` 接入标准容器。`caors/core/containers.h`
+`caors::allocator<T>` 可以把 CAORS `memory_resource` 接入标准容器。`caors/base/containers.h`
 进一步提供常用容器别名：
 
 ```cpp
@@ -190,14 +190,15 @@ caors::tracking_resource tracking(&caors::get_system_memory_resource());
 caors::vector<int> values{caors::allocator<int>{&tracking}};
 values.push_back(42);
 
-auto names = caors::make_hash_map<int, caors::string>(&tracking);
+using table = caors::base::unordered_map<int, caors::string>;
+table names{table::allocator_type{tracking}};
 names.emplace(1, caors::string{"player", caors::allocator<char>{&tracking}});
 ```
 
-`caors::allocator<T>`、`caors::memory::allocator<T>` 和 `caors::base::allocator<T>` 是同一类型。引用和非空指针借用指定资源，空指针选择固定默认资源。Core 容器和 `make_*` 工厂沿用 [Base 容器](#base-容器)的复制、移动和交换规则。需要保留源资源的独立副本时，显式传入分配器，例如 `caors::vector<int> copy(source, source.get_allocator());`。
+`caors::allocator<T>`、`caors::memory::allocator<T>` 和 `caors::base::allocator<T>` 是同一类型。引用和非空指针借用指定资源，空指针选择固定默认资源。容器使用 [Base 容器](#base-容器)的复制、移动和交换规则。需要保留源资源的独立副本时，显式传入分配器，例如 `caors::vector<int> copy(source, source.get_allocator());`。
 
 `caors::make<T>(resource, ...)` 会使用标准 uses-allocator construction 构造对象。对
-`caors::vector<T>`、`caors::string`、`caors::hash_map<K, V>` 等 allocator-aware 类型，传入的
+`caors::vector<T>`、`caors::string`、`caors::base::unordered_map<K, V>` 等 allocator-aware 类型，传入的
 `memory_resource` 会转换成对应 `caors::allocator` 并传给对象构造函数；`caors::allocator<T>`
 在构造容器元素时也会继续使用同样规则，因此 `caors::vector<caors::string>` 这类嵌套
 allocator-aware 类型可以继续向内传播资源。
@@ -282,7 +283,7 @@ debug.set_violation_callback(
 
 ### 容器依赖边界
 
-`caors/core/containers.h` 的底层只依赖 `caors/memory/resource.h`，不会反向包含完整 `memory.h`。需要遍历
+基础容器使用 `caors/base/allocator.h` 和 Base 的 PMR 接口。调用旧 Memory 资源函数的文件应直接包含 `caors/memory/resource.h`。需要遍历
 memory 内部调试记录时，底层 `debug_tracking_resource` API 使用 callback：
 
 ```cpp

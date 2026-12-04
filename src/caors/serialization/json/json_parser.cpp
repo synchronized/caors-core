@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -65,7 +67,7 @@ private:
       }
       return parse_array(depth + 1U);
     case '"': {
-      core::string value;
+      base::string value;
       const error status = parse_string(value);
       if (status) {
         return caors::unexpected{status};
@@ -109,7 +111,7 @@ private:
     }
 
     while (true) {
-      core::string name_text;
+      base::string name_text;
       error status = parse_string(name_text);
       if (status) {
         return caors::unexpected{status};

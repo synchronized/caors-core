@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include "caors/core/containers.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/vector.h"
 #include "caors/events/sink.h"
 #include "caors/memory/resource.h"
 
@@ -171,7 +172,7 @@ private:
     [[nodiscard]] std::size_t size() const noexcept override { return events_.size(); }
 
   private:
-    using event_list = core::vector<Event>;
+    using event_list = base::vector<Event>;
 
     memory_resource* resource_ = nullptr;
     event_list events_;
@@ -198,8 +199,8 @@ private:
   };
 
   using queue_ptr = std::unique_ptr<queue_base, queue_deleter>;
-  using queue_map = core::hash_map<detail::event_key, queue_ptr>;
-  using queue_order = core::vector<detail::event_key>;
+  using queue_map = base::unordered_map<detail::event_key, queue_ptr>;
+  using queue_order = base::vector<detail::event_key>;
 
   template <typename Event>
   [[nodiscard]] static queue_ptr make_queue_ptr(memory_resource* resource) {

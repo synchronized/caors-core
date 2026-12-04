@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/set.h"
 #include "../detail/guided_decode.h"
 #include "caors/core/value/numeric.h"
 #include "caors/serialization/data_schema.h"

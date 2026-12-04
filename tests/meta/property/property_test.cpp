@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_property_property_view_describes_composite_traits_test.cpp
 
+#include "caors/base/string.h"
 #include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/sequence.h"
@@ -376,7 +377,7 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   const caors::meta::property scale = require_property(reflected, "scale");
 
   property_conversion_actor instance{};
-  caors::meta::any text = caors::meta::any::from(caors::core::string{"42"});
+  caors::meta::any text = caors::meta::any::from(caors::base::string{"42"});
   CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(reflected, instance), text));
   CHECK(instance.value == 0);
 
@@ -391,11 +392,11 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   CHECK(instance.enabled);
 
   CHECK(object.get_type().find_property("scale").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"3.5"}), options));
+      object, caors::meta::any::from(caors::base::string{"3.5"}), options));
   CHECK(instance.scale == 3.5);
 
   CHECK_FALSE(object.get_type().find_property("value").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"not-number"}), options));
+      object, caors::meta::any::from(caors::base::string{"not-number"}), options));
   CHECK(instance.value == 42);
 }
 
@@ -450,29 +451,29 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 
   CHECK(object.get_type().find_property("label").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"runtime.label"}), options));
+      object, caors::meta::any::from(caors::base::string{"runtime.label"}), options));
   CHECK(instance.label == "runtime.label");
 
   CHECK(object.get_type().find_property("guid").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"}),
+      object, caors::meta::any::from(caors::base::string{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"}),
       options));
   CHECK(instance.guid.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
 
   CHECK(object.get_type().find_property("type").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"}),
+      object, caors::meta::any::from(caors::base::string{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"}),
       options));
   CHECK(instance.type.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
   CHECK(object.get_type().find_property("state").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"on"}), options));
+      object, caors::meta::any::from(caors::base::string{"on"}), options));
   CHECK(instance.state == property_conversion_state::running);
 
   CHECK(object.get_type().find_property("state").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"1"}), options));
+      object, caors::meta::any::from(caors::base::string{"1"}), options));
   CHECK(instance.state == property_conversion_state::idle);
 
   CHECK_FALSE(object.get_type().find_property("guid").try_set_any(
-      object, caors::meta::any::from(caors::core::string{"not-guid"}), options));
+      object, caors::meta::any::from(caors::base::string{"not-guid"}), options));
   CHECK(instance.guid.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
 }
 

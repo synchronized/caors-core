@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include "caors/base/containers.h"
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/base/small_vector.h"
 #include "caors/base/string_name.h"
 #include "caors/core/unique_function.h"

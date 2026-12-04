@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/vector.h"
 #include "caors/meta/build_diagnostic.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/detail/type_record.h"

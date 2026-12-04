@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/vector.h"
 #include "caors/core/delegate.h"
 #include "caors/core/value/path.h"
 #include "caors/meta/value/key_step.h"

@@ -3,6 +3,7 @@
 
 // 原测试文件：meta_sequence_custom_sequence_traits_expose_sequence_view_test.cpp
 
+#include "caors/base/small_vector.h"
 #include "../../failing_resource.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/sequence/model.h"

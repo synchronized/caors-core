@@ -4,7 +4,6 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/core/containers.h"
 #include "caors/serialization/field_schema.h"
 
 #include <cstddef>

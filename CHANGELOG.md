@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 基础容器统一在 Base，每种容器有同名公共头，聚合入口为 `caors/base/containers.h`。原 `caors/core/containers.h` 的使用方改用 Base 头；`hash_map/hash_set` 改用 `base::unordered_map/unordered_set`，原有反射名称继续可用。字符串可用 `base::make_string(resource)` 创建，其余容器通过构造函数选取资源。[基础容器用法](docs/reference/core.md#基础容器)
+
 - 移除 `caors/meta/property_constraints.h` 及其范围、默认值、必填、非空和候选值注册函数。原 `property.schema()` 的调用方可登记编辑器或配置模块自有的属性注解，并通过 `property.metadata().find<T>()` 查询；存档字段必填继续使用 `serialization::field::required`。[属性注解迁移](docs/reference/meta.md#属性约束)
 
 - 反射元数据统一按注解类型登记和查询。原 `metadata("category", value)` 可迁为 `metadata(category{value})`，读取使用 `metadata().find<category>()`。同一目标重复登记同一注解类型会报错。原 `caors/meta/metadata.h`、`metadata_map` 和按名查询已退役，宿主与共享库须同步重编译。[反射参考](docs/reference/meta.md#metadata)

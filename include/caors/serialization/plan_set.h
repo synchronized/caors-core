@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/core/value/value.h"
 #include "caors/meta/registry_ref.h"
 #include "caors/meta/value/value_ref.h"

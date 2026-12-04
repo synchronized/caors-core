@@ -3,6 +3,9 @@
 
 // 原测试文件：meta_any_ref_view_test.cpp
 
+#include "caors/base/unordered_map.h"
+#include "caors/base/unordered_set.h"
+#include "caors/base/vector.h"
 #include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
@@ -50,7 +53,7 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   CHECK(second_score.try_set(25));
   CHECK(scores[1] == 25);
 
-  caors::hash_set<int> ids{};
+  caors::base::unordered_set<int> ids{};
   caors::any_ref ids_ref = caors::any_ref::from(ids);
   REQUIRE(ids_ref.valid());
 
@@ -62,7 +65,7 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   CHECK(set->insert(key));
   CHECK(ids.contains(3));
 
-  caors::hash_map<int, int> values{};
+  caors::base::unordered_map<int, int> values{};
   auto ref = caors::any_ref::from(values);
   auto map = ref.capability<cap::associative, cap::access::read_write>();
   REQUIRE(map);

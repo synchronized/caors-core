@@ -3,6 +3,11 @@
 
 #pragma once
 
+#include "caors/base/list.h"
+#include "caors/base/string.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/unordered_set.h"
+#include "caors/base/vector.h"
 #include "caors/meta.h"
 #include "caors/meta/error.h"
 #include "caors/registration.h"
@@ -214,11 +219,11 @@ struct forward_list_actor {
 };
 
 struct map_actor {
-  caors::hash_map<int, caors::string> labels{};
+  caors::base::unordered_map<int, caors::string> labels{};
 };
 
 struct set_actor {
-  caors::hash_set<int> ids{};
+  caors::base::unordered_set<int> ids{};
 };
 
 struct ordered_set_actor {
@@ -238,7 +243,7 @@ struct custom_sequence_actor {
 };
 
 template <typename K, typename V> struct custom_map {
-  caors::hash_map<K, V> values{};
+  caors::base::unordered_map<K, V> values{};
 };
 
 struct custom_map_actor {
@@ -400,7 +405,7 @@ template <typename K, typename V> struct associative_traits<caors::tests::serial
     return values.values.size();
   }
 
-  using const_iterator = typename caors::hash_map<K, V>::const_iterator;
+  using const_iterator = typename caors::base::unordered_map<K, V>::const_iterator;
   static const_iterator begin(const map_type& m) { return m.values.begin(); }
   static const_iterator end(const map_type& m) { return m.values.end(); }
   static const K* key(const const_iterator& i) { return &i->first; }

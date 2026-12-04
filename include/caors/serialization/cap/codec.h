@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/detail/related_type.h"

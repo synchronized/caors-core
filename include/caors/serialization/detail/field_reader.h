@@ -3,8 +3,8 @@
 
 #pragma once
 
+#include "caors/base/string.h"
 #include "caors/base/result.h"
-#include "caors/core/containers.h"
 #include "caors/serialization/field_schema.h"
 #include "caors/serialization/types.h"
 

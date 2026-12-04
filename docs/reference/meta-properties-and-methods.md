@@ -85,10 +85,10 @@ caors::registration::type_<actor>("game.actor")
   内置特化支持 `caors::vector<T>`、
   `std::vector<T, Allocator>`、`caors::list<T>`、`std::list<T, Allocator>`、`std::deque<T, Allocator>`、
   `std::array<T, N>` 和 `std::span<T, Extent>`。
-- 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::hash_set<T>`、
+- 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::base::unordered_set<T>`、
   `std::unordered_set<T, ...>` 和 `std::set<T, ...>`。
 - 如果属性类型满足 `meta::cap::associative_traits<T>::is_associative`，属性类型能力会同步记录 key/value 类型语义。内置特化支持
-  `caors::hash_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
+  `caors::base::unordered_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
 - 如果属性类型满足 `meta::cap::pair_traits<T>::is_pair`，属性类型能力会同步记录 first/value 类型语义。
   内置特化支持 `std::pair<T, U>`。
 - 如果属性类型满足 `meta::cap::tuple_traits<T>::is_tuple`，属性类型能力会同步记录每个元素类型语义。
@@ -169,8 +169,8 @@ auto status = registration.commit();
   方法匹配允许安全数值 widening，例如 `int -> long long`、`unsigned int -> unsigned long long`、
   `float -> double`，以及能完整表示来源整数精度的整数到浮点转换；窄化、浮点到整数、
   有符号到无符号、可能丢失取值范围的转换和字符串解析都不会隐式发生。
-- 显式设置为 `string_parse` 时，方法匹配允许把 `core::string`、`core::string_name` 或
-  `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`core::string`、`std::string`、
+- 显式设置为 `string_parse` 时，方法匹配允许把 `base::string`、`core::string_name` 或
+  `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`base::string`、`std::string`、
   `guid` 和枚举值。枚举优先按已注册枚举项名称匹配，未命中时再按底层整数文本解析。
   解析要求完整消费输入；解析失败、溢出或非有限浮点值都视为参数不匹配。该策略不包含
   `numeric_safe` 的数值 widening。
@@ -621,7 +621,7 @@ overload 合并进同一个 `method_set`。
 #include <caors/meta/cap/associative.h>
 
 namespace cap = caors::meta::cap;
-caors::hash_map<int, int> values;
+caors::base::unordered_map<int, int> values;
 auto host = caors::any_ref::from(values);
 if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
   int key = 1;

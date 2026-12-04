@@ -3,7 +3,6 @@
 
 #include "caors/meta/method.h"
 
-#include "caors/core/containers.h"
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/type_access.h"

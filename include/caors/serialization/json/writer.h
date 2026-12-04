@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/string.h"
 #include "caors/serialization/detail/direct_writer.h"
 #include "caors/serialization/json/field_writer.h"
 

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/containers.h"
-#include "caors/core/containers.h"
+#include "caors/base/small_vector.h"
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
@@ -138,9 +139,9 @@ TEST_CASE("core small vector - zero inline capacity is valid", "[core][small_vec
   CHECK(values.uses_inline_storage());
 }
 
-TEST_CASE("core small vector - factory binds the requested resource", "[core][small_vector]") {
+TEST_CASE("core small vector - constructor binds the requested resource", "[core][small_vector]") {
   std::pmr::monotonic_buffer_resource tracking;
-  auto values = caors::make_small_vector<int, 3>(tracking);
+  caors::base::small_vector<int, 3> values(tracking);
 
   CHECK(values.resource() == &tracking);
   CHECK(values.capacity() == 3);

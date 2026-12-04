@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/map.h"
 #include "caors/meta/annotated_construction.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/cap/enumeration/contract.h"

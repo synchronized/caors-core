@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/set.h"
 #include "caors/core/value/value.h"
 #include "map_key_order.h"
 

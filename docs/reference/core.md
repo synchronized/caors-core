@@ -3,7 +3,7 @@
 
 # Core
 
-本文档说明 CAORS core 主题。该主题放置不依赖对象、反射、序列化等上层模块的通用基础类型和基础容器。
+本文档说明 CAORS core 主题。本页也列出 Core 使用的 Base 基础类型和容器入口。
 
 ## 当前范围
 
@@ -13,7 +13,7 @@
 - `caors/base/guid.h` 提供 128 位稳定标识值类型。
 - `caors/base/sha256.h` 提供一次性和分块的内容摘要。
 - `caors/base/clock.h` 提供标准单调时钟和系统时钟的别名。
-- `caors/core/containers.h`：基于 CAORS allocator 的基础容器和容器别名。
+- `caors/base/containers.h` 汇集 Base 的基础容器。Core 的字节缓冲区和带身份的序列分别见 `caors/core/byte_buffer.h` 和 `caors/core/identified_sequence.h`。
 
 后续可以按需要扩展：
 
@@ -57,7 +57,7 @@ if (existing && *existing == actor) {
 
 `string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
-`name.string()` 返回拥有文本的 `caors::base::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。`caors::core::string` 与返回类型相同，Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
+`name.string()` 返回拥有文本的 `caors::base::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。`caors::string` 与返回类型相同，Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
 
 ## guid
 
@@ -117,34 +117,21 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 ## 基础容器
 
-`caors/core/containers.h` 提供使用 CAORS allocator 的轻量别名，以及带内联存储的
-`small_vector`：
+每个基础容器可以独立包含。例如 `caors/base/vector.h`、`caors/base/string.h` 和
+`caors/base/unordered_map.h` 分别提供对应类型；`caors/base/containers.h` 是可选聚合头。
+各容器默认使用 Runtime 的固定资源，可以显式传入分配器。字符串也可以用 `base::make_string` 指定资源。
 
 ```cpp
-caors::vector<int> values;
-caors::list<int> queue;
-caors::string text;
-caors::hash_map<int, caors::string> names;
-caors::small_vector<int, 8> recent_values;
-```
-
-Core 与根命名空间的容器名指向对应的 Base 容器。默认分配器使用固定 CAORS 资源，跨资源赋值和显式复制的行为见[内存参考](memory.md#base-容器)。
-
-需要显式资源时，可以直接传入 `caors::allocator<T>`，或使用工厂函数传入 `memory_resource`：
-
-```cpp
-caors::tracking_resource tracking(&caors::get_system_memory_resource());
-caors::vector<int> values{caors::allocator<int>{&tracking}};
-
-auto default_values = caors::make_vector<int>();
-auto queue = caors::make_list<int>(&tracking);
-auto text = caors::make_string(&tracking);
-auto map = caors::make_hash_map<int, caors::string>(&tracking);
+namespace base = caors::base;
 std::pmr::monotonic_buffer_resource scratch;
-auto recent_values = caors::make_small_vector<int, 8>(scratch);
+base::vector<int> values{base::allocator<int>{scratch}};
+auto text = base::make_string(&scratch);
+using names = base::unordered_map<int, base::string>;
+names labels{names::allocator_type{scratch}};
+base::small_vector<int, 8> recent_values(scratch);
 ```
 
-三个名称 `caors::small_vector`、`base::small_vector` 和 `base::small_vector` 指向同一类型。
+根命名空间的 `caors::vector`、`caors::list`、`caors::string` 和 `caors::small_vector` 指向对应的 Base 类型。
 直接包含 `caors/base/small_vector.h` 即可使用 Base 入口。默认构造时可在对象内追加前 `N` 个元素，
 溢出时通过绑定的标准 PMR 分配连续缓冲区。扩容、插入、收缩和交换都可能使引用和迭代器失效。
 宿主与动态库须使用匹配的 C++ ABI，资源须活过借用它的容器和元素。复制、移动与交换规则见[Base 容器](memory.md#base-容器)。

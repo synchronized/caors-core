@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/field_reader.h"
 
@@ -58,7 +60,7 @@ public:
       }
       break;
     case '"': {
-      auto ignored = core::make_string(scratch_);
+      auto ignored = base::make_string(scratch_);
       if (const error status = parse_string(ignored); status) {
         return status;
       }
@@ -115,7 +117,7 @@ public:
     }
 
     while (true) {
-      auto name = core::make_string(scratch);
+      auto name = base::make_string(scratch);
       error status = parse_string(name);
       if (status) {
         return status;
@@ -227,9 +229,9 @@ private:
       return {};
     }
 
-    vector<core::string> names{allocator<core::string>{scratch_}};
+    vector<base::string> names{allocator<base::string>{scratch_}};
     while (true) {
-      auto name = core::make_string(scratch_);
+      auto name = base::make_string(scratch_);
       error status = parse_string(name);
       if (status) {
         return status;
@@ -312,9 +314,9 @@ field_reader::field_reader(std::string_view text, options options,
       scratch_resource_(scratch_resource != nullptr ? scratch_resource
                                                     : memory::get_default_memory_resource()),
       root_{0, text.size(), true},
-      object_stack_(memory::allocator<object_context>{scratch_resource_}),
-      array_stack_(memory::allocator<array_context>{scratch_resource_}),
-      dictionary_stack_(memory::allocator<dictionary_context>{scratch_resource_}) {
+      object_stack_(base::allocator<object_context>{scratch_resource_}),
+      array_stack_(base::allocator<array_context>{scratch_resource_}),
+      dictionary_stack_(base::allocator<dictionary_context>{scratch_resource_}) {
   // 子节点的区间已去除空白，根标量也遵循相同约定。
   constexpr std::string_view whitespace = " \t\n\r";
   const auto first = text.find_first_not_of(whitespace);
@@ -676,7 +678,7 @@ error field_reader::scan_object(json_span span, vector<object_member>& members,
                                 std::size_t depth) const {
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   return cursor.scan_object_members(
-      [&](core::string&& name, parsed_json_span value) -> error {
+      [&](base::string&& name, parsed_json_span value) -> error {
         for (object_member& member : members) {
           if (member.name != name) {
             continue;
@@ -703,7 +705,7 @@ error field_reader::scan_object(json_span span, vector<object_member>& members,
 
 error field_reader::scan_array(json_span span, vector<json_span>& elements,
                                std::size_t depth) const {
-  vector<parsed_json_span> parsed_elements{memory::allocator<parsed_json_span>{scratch_resource_}};
+  vector<parsed_json_span> parsed_elements{base::allocator<parsed_json_span>{scratch_resource_}};
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   const error status = cursor.scan_array_elements(parsed_elements, depth);
   if (status) {
@@ -719,7 +721,7 @@ error field_reader::scan_array(json_span span, vector<json_span>& elements,
 
 error field_reader::scan_dictionary(json_span span, vector<dictionary_entry>& entries,
                                     std::size_t depth) const {
-  vector<json_span> elements{memory::allocator<json_span>{scratch_resource_}};
+  vector<json_span> elements{base::allocator<json_span>{scratch_resource_}};
   error status = scan_array(span, elements, depth);
   if (status) {
     return status;
@@ -727,7 +729,7 @@ error field_reader::scan_dictionary(json_span span, vector<dictionary_entry>& en
 
   entries.reserve(elements.size());
   for (json_span entry_span : elements) {
-    vector<json_span> pair{memory::allocator<json_span>{scratch_resource_}};
+    vector<json_span> pair{base::allocator<json_span>{scratch_resource_}};
     status = scan_array(entry_span, pair, depth + 1U);
     if (status) {
       return status;
@@ -743,7 +745,7 @@ error field_reader::scan_dictionary(json_span span, vector<dictionary_entry>& en
 }
 
 error field_reader::read_string_span(json_span span, string& value) const {
-  core::string decoded;
+  base::string decoded;
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
   error status = cursor.parse_string(decoded);
   if (status) {

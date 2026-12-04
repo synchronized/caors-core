@@ -3,8 +3,9 @@
 
 #pragma once
 
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/base/guid.h"
-#include "caors/core/containers.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/type_access.h"
@@ -179,7 +180,7 @@ try_get_argument_string_view(const argument& value) noexcept {
   if (const auto* text = value.try_get<std::string_view>(); text != nullptr) {
     return *text;
   }
-  if (const auto* text = value.try_get<core::string>(); text != nullptr) {
+  if (const auto* text = value.try_get<base::string>(); text != nullptr) {
     return std::string_view{text->data(), text->size()};
   }
   if (const auto* text = value.try_get<base::string_name>(); text != nullptr) {
@@ -303,8 +304,8 @@ template <typename Target>
   } else if constexpr (std::is_same_v<target_type, base::string_name>) {
     const base::string_name parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, core::string>) {
-    const core::string parsed{*text};
+  } else if constexpr (std::is_same_v<target_type, base::string>) {
+    const base::string parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, std::string>) {
     const std::string parsed{*text};

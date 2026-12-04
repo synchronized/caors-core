@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/serialization/detail/field_reader.h"
 #include "caors/serialization/json/options.h"
 #include <string_view>
@@ -51,13 +53,13 @@ private:
   };
 
   struct object_member {
-    core::string name;
+    base::string name;
     json_span value{};
   };
 
   struct object_context {
     explicit object_context(memory::memory_resource* resource)
-        : members(memory::allocator<object_member>{resource}) {}
+        : members(base::allocator<object_member>{resource}) {}
 
     vector<object_member> members;
     const object_member* current = nullptr;
@@ -66,7 +68,7 @@ private:
 
   struct array_context {
     explicit array_context(memory::memory_resource* resource)
-        : elements(memory::allocator<json_span>{resource}) {}
+        : elements(base::allocator<json_span>{resource}) {}
 
     vector<json_span> elements;
     const json_span* current = nullptr;
@@ -79,7 +81,7 @@ private:
 
   struct dictionary_context {
     explicit dictionary_context(memory::memory_resource* resource)
-        : entries(memory::allocator<dictionary_entry>{resource}) {}
+        : entries(base::allocator<dictionary_entry>{resource}) {}
 
     vector<dictionary_entry> entries;
     const dictionary_entry* entry = nullptr;

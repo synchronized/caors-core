@@ -2,6 +2,11 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
+#include "caors/base/list.h"
+#include "caors/base/string.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/unordered_set.h"
+#include "caors/base/vector.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
@@ -204,16 +209,16 @@ struct custom_sequence_holder {
 };
 
 struct hash_map_holder {
-  caors::hash_map<int, int> values{};
+  caors::base::unordered_map<int, int> values{};
 };
 
 struct hash_map_ops_holder {
   int prefix = 0;
-  caors::hash_map<int, int> values{};
+  caors::base::unordered_map<int, int> values{};
 };
 
 struct hash_set_holder {
-  caors::hash_set<int> values{};
+  caors::base::unordered_set<int> values{};
 };
 
 struct readonly_actor {
@@ -322,10 +327,10 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
     return caors::meta::resolve<test_meta::custom_sequence<int>>().id();
   }
   if (name == "caors.hash_map<int,int>") {
-    return caors::meta::resolve<caors::hash_map<int, int>>().id();
+    return caors::meta::resolve<caors::base::unordered_map<int, int>>().id();
   }
   if (name == "caors.hash_set<int>") {
-    return caors::meta::resolve<caors::hash_set<int>>().id();
+    return caors::meta::resolve<caors::base::unordered_set<int>>().id();
   }
   if (name == "caors.test.meta.color") {
     return caors::meta::resolve<reflected_color>().id();

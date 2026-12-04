@@ -3,6 +3,9 @@
 
 // 原测试文件：serialization_container_resource_test.cpp
 
+#include "caors/base/string.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/vector.h"
 #include "actor_plan_test_support.h"
 #include "caors/memory.h"
 #include "caors/serialization/json.h"
@@ -20,12 +23,12 @@ struct resource_propagation_holder {
   explicit resource_propagation_holder(const allocator_type& allocator)
       : names(caors::allocator<caors::string>{allocator.resource()}),
         groups(caors::allocator<caors::vector<int>>{allocator.resource()}),
-        labels(typename caors::hash_map<caors::string, caors::string>::allocator_type{
+        labels(typename caors::base::unordered_map<caors::string, caors::string>::allocator_type{
             allocator.resource()}) {}
 
   caors::vector<caors::string> names{};
   caors::vector<caors::vector<int>> groups{};
-  caors::hash_map<caors::string, caors::string> labels{};
+  caors::base::unordered_map<caors::string, caors::string> labels{};
   std::optional<caors::string> maybe{};
   std::variant<int, caors::string, caors::vector<int>> choice{0};
 };

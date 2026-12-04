@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/core/value/path.h"
 
 namespace caors::core {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/containers.h"
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/messagepack/value.h"

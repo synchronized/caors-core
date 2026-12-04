@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include "caors/base/map.h"
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
 #include "caors/core/value/path.h"
 #include "caors/core/value/value.h"
 #include "caors/serialization/value_format.h"

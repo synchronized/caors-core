@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include "caors/core/containers.h"
+#include "caors/base/small_vector.h"
+#include "caors/base/string.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/writer.h"
 

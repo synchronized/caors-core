@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/unordered_map.h"
+#include "caors/memory/resource.h"
 #include "caors/memory/debug_tracking.h"
 
-#include "caors/core/containers.h"
 #include "detail/internal.h"
 
 #include <array>
@@ -87,13 +88,13 @@ struct debug_tracking_state {
   debug_tracking_state(memory_resource* upstream_resource, memory_resource* storage_resource,
                        memory_debug_options debug_options) noexcept
       : upstream(upstream_resource), storage(storage_resource), options(debug_options),
-        allocations(hash_map<void*, debug_allocation_record>::allocator_type{storage_resource}) {}
+        allocations(base::unordered_map<void*, debug_allocation_record>::allocator_type{storage_resource}) {}
 
   memory_resource* upstream = nullptr;
   memory_resource* storage = nullptr;
   memory_debug_options options;
   mutable std::mutex mutex;
-  hash_map<void*, debug_allocation_record> allocations;
+  base::unordered_map<void*, debug_allocation_record> allocations;
   debug_tracking_resource::violation_fn violation_callback = nullptr;
   void* violation_user_data = nullptr;
   std::atomic<std::size_t> allocation_count{0};

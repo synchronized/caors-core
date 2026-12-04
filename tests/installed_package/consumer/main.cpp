@@ -48,6 +48,10 @@
 #error "安装包仍包含迁移到 Base 的类型身份头"
 #endif
 
+#if __has_include(<caors/core/containers.h>)
+#error "安装包仍包含已迁移到 Base 的旧容器头"
+#endif
+
 #if __has_include(<caors/meta/property_constraints.h>)
 #error "安装包仍包含已退役的 Meta 属性约束"
 #endif
@@ -140,7 +144,7 @@ static_assert(!replaceable_default_resource<caors::memory::callback_memory_resou
 static_assert(std::is_same_v<caors::allocator<int>, caors::base::allocator<int>>);
 static_assert(std::is_same_v<caors::memory::allocator<int>, caors::allocator<int>>);
 static_assert(std::is_same_v<caors::string, caors::base::string>);
-static_assert(std::is_same_v<caors::core::vector<int>, caors::base::vector<int>>);
+static_assert(std::is_same_v<caors::vector<int>, caors::base::vector<int>>);
 static_assert(std::is_same_v<caors::vector<int, std::allocator<int>>, std::vector<int>>);
 static_assert(caors::core::type_name_traits<caors::base::string>::value == "caors.string");
 static_assert(caors::core::declared_type_guid<const int&>().is_nil());

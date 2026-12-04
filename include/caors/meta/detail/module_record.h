@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/vector.h"
 #include "caors/meta/detail/method_record.h"
 #include "caors/meta/detail/property_record.h"
 

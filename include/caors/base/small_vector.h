@@ -745,3 +745,7 @@ private:
 };
 
 } // namespace caors::base
+
+namespace caors {
+using base::small_vector;
+} // namespace caors

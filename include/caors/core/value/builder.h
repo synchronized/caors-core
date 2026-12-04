@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/vector.h"
 #include "caors/core/value/value.h"
 
 namespace caors::core {

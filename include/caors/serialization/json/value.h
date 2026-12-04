@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/string.h"
 #include "caors/serialization/json/options.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/types.h"

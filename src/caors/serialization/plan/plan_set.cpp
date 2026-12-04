@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/map.h"
+#include "caors/base/set.h"
 #include "caors/serialization/plan_set.h"
 
 #include "caors/core/value/builder.h"

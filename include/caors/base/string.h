@@ -18,4 +18,14 @@ using string = basic_string<char>;
 /** @brief 非拥有的字节视图，底层字符必须在访问期间有效。 */
 using string_view = std::string_view;
 
+/** @brief 使用指定资源创建空字符串，空指针选择 Base 的固定默认资源。 */
+[[nodiscard]] inline string make_string(memory_resource* resource = nullptr) {
+  return string{allocator<char>{resource}};
+}
+
 } // namespace caors::base
+
+namespace caors {
+using base::make_string;
+using base::string;
+} // namespace caors

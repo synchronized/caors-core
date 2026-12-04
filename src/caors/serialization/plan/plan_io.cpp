@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/deque.h"
 #include "../detail/guided_decode.h"
 #include "caors/serialization/json.h"
 

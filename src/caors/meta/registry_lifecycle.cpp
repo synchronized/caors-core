@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/vector.h"
+#include "caors/memory/resource.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
 #include "caors/runtime.h"
@@ -48,7 +50,7 @@ error registry::add_registration(registration_fn fn) {
 }
 
 error registry::run_registrations() {
-  core::vector<registration_fn> registrations;
+  base::vector<registration_fn> registrations;
   {
     std::lock_guard lock(state_->mutex);
     if (state_->frozen) {
