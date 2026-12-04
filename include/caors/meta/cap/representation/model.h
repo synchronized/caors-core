@@ -12,10 +12,10 @@ namespace caors::meta::cap {
 /** @brief 将强类型的单步转换装配成绑定；转换可返回目标原生值或 result。 */
 template <typename Traits>
   requires Traits::enabled
-struct capability_model<representation, Traits> {
+struct model<representation, Traits> {
   using native = typename Traits::value_type;
   using rep = typename Traits::representation_type;
-  static capability_binding<representation> make() {
+  static binding<representation> make() {
     representation_ops ops{};
     if constexpr (requires(const native& n) { Traits::to_representation(n); })
       ops.to = [](const any_ref& src, meta::type dest, memory_resource* r) -> result<any> {

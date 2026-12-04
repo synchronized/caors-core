@@ -146,7 +146,7 @@ nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。�
   只返回已注册类型。
 - registry 只保存显式注册后的稳定元数据和模块数据，例如名称、GUID、父类型、nested 关系、factory、
   字段、方法和序列化 Schema 元数据。
-- CAORS 规范适配提供固有能力。领域模块使用 `registry_builder` 为目标类型登记 `cap::capability_binding<C>`。序列化 Codec 同样通过注册代显式登记。
+- CAORS 规范适配提供固有能力。领域模块使用 `registry_builder` 为目标类型登记 `cap::binding<C>`。序列化 Codec 同样通过注册代显式登记。
 - `type.capability<C>()` 优先选择本代的完整绑定，再查找类型的固有绑定。
 
 ## 显式初始化

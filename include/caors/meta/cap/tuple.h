@@ -4,14 +4,14 @@
 #pragma once
 
 #include "caors/meta/cap/tuple/contract.h"
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 
 namespace caors::meta::cap {
 /** @brief 固定位置的类型级查询，支持在绑定实例前查询元数和元素类型。 */
-class tuple_facade final : public type_capability_base<tuple> {
+class tuple_facade final : public facade_base<tuple> {
   friend class meta::type;
-  using type_capability_base<tuple>::type_capability_base;
+  using facade_base<tuple>::facade_base;
 
 public:
   tuple_facade() = default;
@@ -27,10 +27,10 @@ public:
 };
 
 /** @brief 借用固定位置的真实元素。宿主须持续存活，权限同时受宿主与该位置限制。 */
-template <cap::access A> class tuple_view final : public type_capability_view_base<tuple, A> {
-  friend class type_capability_base<tuple>;
+template <cap::access A> class tuple_view final : public view_base<tuple, A> {
+  friend class facade_base<tuple>;
   template <cap::access> friend class tuple_view;
-  using type_capability_view_base<tuple, A>::type_capability_view_base;
+  using view_base<tuple, A>::view_base;
 
 public:
   tuple_view() = default;

@@ -19,6 +19,8 @@
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/info.h"
 #include "caors/meta/cap/proxy.h"
+#include "caors/meta/cap/sequence/model.h"
+#include "caors/meta/cap/sequence/std.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/platform/shared_library.h"
 #include "caors/serialization.h"
@@ -33,6 +35,12 @@
     __has_include(<caors/meta/value/any_value.h>) || \
     __has_include(<caors/meta/detail/type_identity.h>) || __has_include(<caors/tasks/inline_executor.h>)
 #error "安装包仍包含已退役的转发头"
+#endif
+
+#if __has_include(<caors/meta/cap/type_capability_base.h>) || \
+    __has_include(<caors/meta/cap/type_capability_view_base.h>) || \
+    __has_include(<caors/meta/cap/detail/intrinsic_capabilities.h>)
+#error "安装包仍包含改名前的能力基类或固有绑定头"
 #endif
 
 #if __has_include(<caors/meta/cap/identity.h>)
@@ -103,6 +111,12 @@
 #include <vector>
 
 namespace {
+
+namespace cap = caors::meta::cap;
+static_assert(cap::contract<cap::sequence>);
+using vector_model = cap::model<cap::sequence, cap::sequence_traits<std::vector<int>>>;
+static_assert(std::is_same_v<decltype(vector_model::make()), cap::binding<cap::sequence>>);
+static_assert(std::is_same_v<decltype(cap::contract_info_of<cap::sequence>()), cap::contract_info>);
 
 static_assert(std::is_same_v<decltype(caors::meta::type{}.storage_ops()), const caors::core::storage_ops*>);
 static_assert(std::is_same_v<decltype(caors::meta::type{}.native_ops()), const caors::meta::native_type_ops*>);

@@ -25,7 +25,7 @@ struct representation {
   using ops_type = representation_ops;
   using data_type = representation_data;
   using facade_type = representation_facade;
-  static bool validate(const capability_binding<representation>& b) noexcept {
+  static bool validate(const binding<representation>& b) noexcept {
     return (b.ops.to || b.ops.from) && b.data.native_id && b.data.representation_type;
   }
 };

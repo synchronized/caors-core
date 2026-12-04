@@ -16,7 +16,7 @@
 `as_const()` 保留同一份绑定并降为只读。也可直接使用 `host.capability<meta::cap::sequence>()`。
 
 稳定 GUID 由 `caors/meta/cap/sequence_identity.h` 中的独立协议提供。普通序列只需实现
-`sequence`。适配者在对应能力目录提供强类型 Traits，通过 `capability_model<C, Traits>`
+`sequence`。适配者在对应能力目录提供强类型 Traits，通过 `model<C, Traits>`
 生成绑定。注册表可为同一协议整体覆盖固有绑定。其余内置能力的迁移范围见
 [Meta 设计](../plans/foundation/meta.md)。
 
@@ -46,7 +46,7 @@ View 的 `index()` 在 valueless 状态返回空；`value()` 固定当前分支�
 
 `caors/meta/cap/identity_reference.h` 提供单 GUID 引用协议。领域适配声明宿主类型、
 具有共享原生身份的域标记类型、声明目标类型及强类型读写函数。通过
-`capability_model<identity_reference, Traits>::make()` 生成绑定，使用 Registry Builder 显式登记。
+`model<identity_reference, Traits>::make()` 生成绑定，使用 Registry Builder 显式登记。
 Facade 的 `domain()` 返回进程内共享类型 ID，`target_type()` 在宿主注册代内查询声明目标。
 View 读取或写入宿主保存的 GUID，nil 表示空引用；目标解析与加载由领域处理。
 
@@ -100,7 +100,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
 - `caors/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
 - `caors/meta/cap/contract.h` 和 `caors/meta/cap/info.h` 提供能力身份与可选稳定描述。Proxy 协议生成器位于 `caors/meta/cap/proxy.h`。
-- `caors/meta/cap/type_capability_base.h`：提供类型级协议句柄和宿主绑定。
+- `caors/meta/cap/facade_base.h`：提供类型级协议句柄和宿主绑定。
 - `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
 - `caors/core/storage_ops.h` 定义对象存储操作，`caors/meta/native_type_ops.h` 定义原生值初始化与赋值操作。
 - `caors/meta/value.h`：`meta::any`、`meta::any_ref`、运行期容器 view 和
@@ -445,14 +445,14 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 #### 能力协议与绑定
 
 - Contract 声明 `ops_type` 和 `facade_type`。需要额外配置时声明 `data_type`，需要绑定实例时声明 `view_type<Access>`。
-- `cap::capability_binding<C>` 把函数表和配置作为整体保存。`type.capability<C>()` 取得 Facade，`ref.capability<C>()` 取得绑定到宿主的只读 View。
-- 内置协议由 `cap::capability_model<C, Traits>::make()` 生成绑定。Proxy 生成的外部协议提供 `C::model<T>::make()`。两者都可通过类型 Builder 显式登记。
+- `cap::binding<C>` 把函数表和配置作为整体保存。`type.capability<C>()` 取得 Facade，`ref.capability<C>()` 取得绑定到宿主的只读 View。
+- 内置协议由 `cap::model<C, Traits>::make()` 生成绑定。Proxy 生成的外部协议提供 `C::model<T>::make()`。两者都可通过类型 Builder 显式登记。
 
 类型可以同时拥有多种能力。用 `type.capability<C>()` 分别查询，包装关系则由 `type.wrapped_type()`、`wrapper()`、`indirect()` 和 `nullable()` 描述。
 
 二元组和 tuple-like 类型通过 `meta::cap::tuple` 的绑定视图访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
-内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。协议标识 `meta::cap::contract_id<C>()` 直接返回 `type_id_of<C>()`。共享同一运行时的模块通过相同的 Contract 类型查询，多个协议可复用同一函数表类型。诊断名称、稳定 GUID 和版本可通过 `meta::cap::capability_traits<C>` 定义，使用 `meta::cap::capability_info_of<C>()` 读取。
+内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。协议标识 `meta::cap::contract_id<C>()` 直接返回 `type_id_of<C>()`。共享同一运行时的模块通过相同的 Contract 类型查询，多个协议可复用同一函数表类型。诊断名称、稳定 GUID 和版本可通过 `meta::cap::contract_traits<C>` 定义，使用 `meta::cap::contract_info_of<C>()` 读取。
 
 序列元素、映射键值、元组元素和变体分支各自由对应能力描述。关联类型在宿主的注册代中解析。属性保存声明类型的视图，因此容器和包装类型无需
 自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 Schema 元数据；如果
@@ -756,7 +756,7 @@ if (view) {
 ```
 
 `read()` 保留底层符号并允许未命名值。`write()` 检查符号和底层范围，非作用域枚举还要求数值已登记。
-反射属性和方法参数按名称解析时都接受同值别名。手工提供的绑定须声明 `data.underlying_type` 和与规范数值一致的 `data.is_signed`，使用 `capability_model` 时由模型填充。
+反射属性和方法参数按名称解析时都接受同值别名。手工提供的绑定须声明 `data.underlying_type` 和与规范数值一致的 `data.is_signed`，使用 `model` 时由模型填充。
 
 类型名称与 GUID 表达类型身份。注解的使用方定义其语义，例如配置校验器读取属性约束，序列化 Plan 读取记录和字段策略。
 
@@ -764,7 +764,7 @@ if (view) {
 
 ### 自定义 capability
 
-外部扩展定义自己的 Contract，把操作和可选配置组成 `cap::capability_binding<C>`，通过类型 Builder 提交。类型查询与实例绑定复用所属注册代选定的同一份 Binding。描述性数据通过 `metadata().find<T>()` 查询。
+外部扩展定义自己的 Contract，把操作和可选配置组成 `cap::binding<C>`，通过类型 Builder 提交。类型查询与实例绑定复用所属注册代选定的同一份 Binding。描述性数据通过 `metadata().find<T>()` 查询。
 
 类型级 facade 可以再绑定到具体实例：
 
@@ -775,7 +775,7 @@ auto sequence = caors::meta::resolve<std::vector<int>>().capability<caors::meta:
 auto view = sequence.bind(caors::meta::any_ref::from(values));
 ```
 
-自定义协议用 Contract 声明 `ops_type` 和 `facade_type`。纯类型级协议可直接在 `meta::cap::type_capability_base<C>` 的派生类上提供查询。需要访问对象时，再声明 `template <meta::cap::access A> using view_type`，并让视图继承 `meta::cap::type_capability_view_base<C, A>`。将函数表和可选配置作为一份 `meta::cap::capability_binding<C>` 登记。`type.capability<C>()` 取得类型句柄，`ref.capability<C>()` 绑定只读视图，写入须显式请求 `cap::access::read_write`。[创建器与矩阵示例](../../tests/meta/capability/capability_test.cpp)
+自定义协议用 Contract 声明 `ops_type` 和 `facade_type`。纯类型级协议可直接在 `meta::cap::facade_base<C>` 的派生类上提供查询。需要访问对象时，再声明 `template <meta::cap::access A> using view_type`，并让视图继承 `meta::cap::view_base<C, A>`。将函数表和可选配置作为一份 `meta::cap::binding<C>` 登记。`type.capability<C>()` 取得类型句柄，`ref.capability<C>()` 绑定只读视图，写入须显式请求 `cap::access::read_write`。[创建器与矩阵示例](../../tests/meta/capability/capability_test.cpp)
 
 推荐优先使用 Proxy 风格的 convention builder。它把“成员名”和“函数签名”分开描述，用户不需要手写
 `ops`、`view`、调用参数名或 model：
@@ -791,7 +791,7 @@ CAORS_META_DEF_TYPE_DISPATCH(matrix_create, create);
 CAORS_META_DEF_FREE_TYPE_DISPATCH(matrix_make, make, &make_matrix);
 
 using matrix_capability =
-    caors::meta::cap::capability_builder::add_convention<matrix_rows, std::size_t() noexcept>::
+    caors::meta::cap::proxy::builder::add_convention<matrix_rows, std::size_t() noexcept>::
         add_convention<matrix_columns, std::size_t() noexcept>::
             add_convention<matrix_get, int(std::size_t, std::size_t)>::
                 add_convention<matrix_set, void(std::size_t, std::size_t, int)>::

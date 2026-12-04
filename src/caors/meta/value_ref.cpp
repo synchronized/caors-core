@@ -291,10 +291,10 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::identified_element(any_ref ho
 }
 
 template <bool Mutable>
-basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_element(
-    any_ref host, const cap::capability_binding<cap::sequence>* sequence,
-    const cap::capability_binding<cap::sequence_identity>* identity, std::size_t index,
-    base::guid id) {
+basic_value_ref<Mutable>
+basic_value_ref<Mutable>::bound_element(any_ref host, const cap::binding<cap::sequence>* sequence,
+                                        const cap::binding<cap::sequence_identity>* identity,
+                                        std::size_t index, base::guid id) {
   if (!host.valid() || !sequence || (id && !identity))
     return {};
   auto element = sequence->data.element_type(host.get_type());
@@ -323,8 +323,9 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::owned_element(any_ref host, t
 }
 
 template <bool Mutable>
-basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_mapped(
-    any_ref host, const cap::capability_binding<cap::associative>* binding, const key_step& key) {
+basic_value_ref<Mutable>
+basic_value_ref<Mutable>::bound_mapped(any_ref host, const cap::binding<cap::associative>* binding,
+                                       const key_step& key) {
   if (!binding || !host.valid() || !key.ref() ||
       !binding->data.key_type(host.get_type()).same_context_type(key.ref().get_type()))
     return {};
@@ -339,8 +340,7 @@ basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_mapped(
 
 template <bool Mutable>
 basic_value_ref<Mutable>
-basic_value_ref<Mutable>::bound_optional(any_ref host,
-                                         const cap::capability_binding<cap::optional>* binding) {
+basic_value_ref<Mutable>::bound_optional(any_ref host, const cap::binding<cap::optional>* binding) {
   if (!binding || !host.valid())
     return {};
   const auto element = binding->data.value_type(host.get_type());
@@ -353,8 +353,9 @@ basic_value_ref<Mutable>::bound_optional(any_ref host,
 }
 
 template <bool Mutable>
-basic_value_ref<Mutable> basic_value_ref<Mutable>::bound_variant(
-    any_ref host, const cap::capability_binding<cap::variant>* binding, std::size_t index) {
+basic_value_ref<Mutable>
+basic_value_ref<Mutable>::bound_variant(any_ref host, const cap::binding<cap::variant>* binding,
+                                        std::size_t index) {
   if (!binding || !host.valid() || index >= binding->data.count)
     return {};
   auto element = binding->data.alternative_type(host.get_type(), index);

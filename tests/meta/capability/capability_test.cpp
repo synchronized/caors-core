@@ -37,13 +37,11 @@ class creator_facade;
 struct creator_capability {
   using ops_type = creator_ops;
   using facade_type = creator_facade;
-  static bool validate(const cap::capability_binding<creator_capability>& b) {
-    return b.ops.valid();
-  }
+  static bool validate(const cap::binding<creator_capability>& b) { return b.ops.valid(); }
 };
-class creator_facade final : public cap::type_capability_base<creator_capability> {
+class creator_facade final : public cap::facade_base<creator_capability> {
   friend class caors::meta::type;
-  using type_capability_base::type_capability_base;
+  using facade_base::facade_base;
 
 public:
   [[nodiscard]] int value() const noexcept { return valid() ? binding_->ops.value() : 0; }
@@ -54,9 +52,9 @@ struct alternate_creator {
   using ops_type = creator_ops;
   using facade_type = alternate_creator_facade;
 };
-class alternate_creator_facade final : public cap::type_capability_base<alternate_creator> {
+class alternate_creator_facade final : public cap::facade_base<alternate_creator> {
   friend class caors::meta::type;
-  using type_capability_base::type_capability_base;
+  using facade_base::facade_base;
 
 public:
   int value() const { return binding_->ops.value(); }
@@ -109,20 +107,17 @@ struct matrix_capability {
   using ops_type = matrix_ops;
   using facade_type = matrix_facade;
   template <cap::access A> using view_type = matrix_view<A>;
-  static bool validate(const cap::capability_binding<matrix_capability>& b) {
-    return b.ops.valid();
-  }
+  static bool validate(const cap::binding<matrix_capability>& b) { return b.ops.valid(); }
 };
 
-class matrix_facade final : public cap::type_capability_base<matrix_capability> {
+class matrix_facade final : public cap::facade_base<matrix_capability> {
   friend class caors::meta::type;
-  using type_capability_base::type_capability_base;
+  using facade_base::facade_base;
 };
 
-template <cap::access A>
-class matrix_view final : public cap::type_capability_view_base<matrix_capability, A> {
-  friend class cap::type_capability_base<matrix_capability>;
-  using cap::type_capability_view_base<matrix_capability, A>::type_capability_view_base;
+template <cap::access A> class matrix_view final : public cap::view_base<matrix_capability, A> {
+  friend class cap::facade_base<matrix_capability>;
+  using cap::view_base<matrix_capability, A>::view_base;
 
 public:
   [[nodiscard]] std::size_t rows() const { return this->binding_->ops.rows(this->data()); }
@@ -147,10 +142,9 @@ struct configured_matrix_capability {
   using data_type = matrix_settings;
   using facade_type = configured_matrix_facade;
 };
-class configured_matrix_facade final
-    : public cap::type_capability_base<configured_matrix_capability> {
+class configured_matrix_facade final : public cap::facade_base<configured_matrix_capability> {
   friend class caors::meta::type;
-  using type_capability_base::type_capability_base;
+  using facade_base::facade_base;
 
 public:
   [[nodiscard]] int bias() const { return binding_->data.bias; }
@@ -190,19 +184,20 @@ CAORS_META_DEF_MEM_DISPATCH(test_builder_set, set);
 CAORS_META_DEF_TYPE_DISPATCH(test_builder_create, create);
 CAORS_META_DEF_FREE_TYPE_DISPATCH(test_builder_make, make, &make_builder_proxy_matrix);
 
-using builder_matrix_capability = caors::meta::cap::capability_builder::add_convention<
-    test_builder_rows, std::size_t() noexcept>::add_convention<test_builder_columns,
-                                                               std::size_t() noexcept>::
-    add_convention<test_builder_get, int(std::size_t, std::size_t)>::add_convention<
-        test_builder_set, void(std::size_t, std::size_t, int)>::
-        add_type_convention<test_builder_create, builder_proxy_matrix()>::add_type_convention<
-            test_builder_make, builder_proxy_matrix()>::build;
+using builder_matrix_capability =
+    caors::meta::cap::proxy::builder::add_convention<test_builder_rows, std::size_t() noexcept>::
+        add_convention<test_builder_columns, std::size_t() noexcept>::add_convention<
+            test_builder_get,
+            int(std::size_t, std::size_t)>::add_convention<test_builder_set,
+                                                           void(std::size_t, std::size_t, int)>::
+            add_type_convention<test_builder_create, builder_proxy_matrix()>::add_type_convention<
+                test_builder_make, builder_proxy_matrix()>::build;
 
 } // namespace
 
 namespace caors::meta::cap {
 
-template <> struct capability_traits<named_capability> {
+template <> struct contract_traits<named_capability> {
   static constexpr std::string_view name = "caors.test.meta.named_capability";
   static constexpr guid stable_guid = guid::from_bytes(guid::byte_array{
       0x2b,
@@ -228,8 +223,8 @@ template <> struct capability_traits<named_capability> {
 } // namespace caors::meta::cap
 
 TEST_CASE("meta - capability info exposes optional stable metadata", "[meta]") {
-  const caors::meta::cap::capability_info info =
-      caors::meta::cap::capability_info_of<named_capability>();
+  const caors::meta::cap::contract_info info =
+      caors::meta::cap::contract_info_of<named_capability>();
 
   CHECK(info.valid());
   CHECK(info.key == caors::meta::cap::contract_id<named_capability>());
@@ -275,7 +270,7 @@ TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", 
   };
 
   REQUIRE(caors::registration::type_<owned_matrix>("caors.test.owned_matrix")
-              .capability(cap::capability_binding<matrix_capability>{local_capability})
+              .capability(cap::binding<matrix_capability>{local_capability})
               .commit()
               .succeeded());
 
@@ -307,7 +302,7 @@ TEST_CASE("纯类型级创建器协议通过 facade 调用", "[meta]") {
   creator_ops local_ops{&creator_value};
 
   REQUIRE(caors::registration::type_<creator_capability_type>("caors.test.creator_capability_type")
-              .capability(cap::capability_binding<creator_capability>{local_ops})
+              .capability(cap::binding<creator_capability>{local_ops})
               .commit()
               .succeeded());
 
@@ -328,11 +323,10 @@ TEST_CASE("meta - type capability combines ops and dynamic data", "[meta]") {
   };
   matrix_settings settings{13};
 
-  REQUIRE(
-      caors::registration::type_<configured_matrix>("caors.test.configured_matrix")
-          .capability(cap::capability_binding<configured_matrix_capability>{local_ops, settings})
-          .commit()
-          .succeeded());
+  REQUIRE(caors::registration::type_<configured_matrix>("caors.test.configured_matrix")
+              .capability(cap::binding<configured_matrix_capability>{local_ops, settings})
+              .commit()
+              .succeeded());
 
   const caors::meta::type type = caors::meta::find<configured_matrix>();
   settings.bias = 0;
@@ -376,8 +370,7 @@ TEST_CASE("Proxy 绑定校验函数表、宿主权限和注册代", "[meta]") {
   using C = builder_matrix_capability;
   constexpr auto id = guid::literal("114d3a0f-6a22-4fd3-8bc6-43bd644bbe7c");
   meta::registry_builder first, second;
-  REQUIRE(
-      first.type<builder_proxy_matrix>(id).capability(meta::cap::capability_binding<C>{}).commit());
+  REQUIRE(first.type<builder_proxy_matrix>(id).capability(meta::cap::binding<C>{}).commit());
   REQUIRE_FALSE(first.type<builder_proxy_matrix>(id)
                     .capability(C::model<builder_proxy_matrix>::make())
                     .commit());

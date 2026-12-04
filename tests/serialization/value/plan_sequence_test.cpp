@@ -60,7 +60,7 @@ core::value items(std::initializer_list<core::value> values) {
 TEST_CASE("显式序列映射的采集和恢复使用同一绑定", "[serialization]") {
   using native = std::array<int, 2>;
   using namespace meta::cap;
-  auto binding = capability_model<sequence, sequence_traits<native>>::make();
+  auto binding = model<sequence, sequence_traits<native>>::make();
   binding.ops.element = [](const void* ptr, std::size_t i) noexcept -> const void* {
     return i < 2 ? &(*static_cast<const native*>(ptr))[1 - i] : nullptr;
   };

@@ -29,7 +29,7 @@ struct optional {
   using data_type = optional_data;
   using facade_type = optional_facade;
   template <access A> using view_type = optional_view<A>;
-  static bool validate(const capability_binding<optional>& b) noexcept {
+  static bool validate(const binding<optional>& b) noexcept {
     return b.ops.has_value && b.ops.value && b.data.value_type;
   }
 };

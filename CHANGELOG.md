@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 精简 `meta::cap` 公共名称。协议约束、绑定和适配模型分别使用 `contract`、`binding` 和 `model`。外部 Facade 和 View 改用 `facade_base.h`、`view_base.h` 及其同名基类。协议描述使用 `contract_traits`、`contract_info` 和 `contract_info_of`，Proxy 构建器使用 `proxy::builder`。更新外部特化及引用后，宿主和共享库须同步重编译。[反射参考](docs/reference/meta.md#自定义-capability)
+
 - 反射能力与原生类型统一使用 `type_id`。原 `capability_id`、`capability_key` 迁为 `type_id`，查询协议使用 `meta::cap::contract_id<C>()`，头文件为 `caors/meta/cap/contract.h`。调试快照与名称查询统一使用同一编号域，宿主和共享库须同步重编译。[反射参考](docs/reference/meta.md)
 
 - 可为只有组合名称的容器或指针指定本代注册名。例如同一个 `std::vector<int>` 可以在游戏和编辑器注册代分别命名。[反射参考](docs/reference/meta.md)
@@ -22,7 +24,7 @@
 
 - 退役 `meta::cap::wrapper_access<T>`、`wrapper_set_context` 和内部 wrapper 操作表。自定义包装类型可继续通过 `wrapper_traits<T>` 提供反射描述，需要保存的字段通过显式策略接入序列化。宿主和共享库须同步重新编译。[迁移说明](docs/reference/traits.md#wrapper_traitst)
 
-- 外部反射能力改用目标注册代显式登记的 `meta::cap::capability_binding<C>`。旧静态能力列表、按裸函数表登记及查询的入口已退役。Proxy 包含 `caors/meta/cap/proxy.h`，用 `C::model<T>::make()` 生成绑定；原生值的布局与生命周期操作改用 `type.storage_ops()`。能力身份与稳定描述迁到 `meta::cap`，宿主及共享库须同步重编译。[反射能力](docs/reference/meta.md#自定义-capability)
+- 外部反射能力改用目标注册代显式登记的 `meta::cap::binding<C>`。旧静态能力列表、按裸函数表登记及查询的入口已退役。Proxy 包含 `caors/meta/cap/proxy.h`，用 `C::model<T>::make()` 生成绑定；原生值的布局与生命周期操作改用 `type.storage_ops()`。能力身份与稳定描述迁到 `meta::cap`，宿主及共享库须同步重编译。[反射能力](docs/reference/meta.md#自定义-capability)
 
 - 移除六个转发头。已有源码请更新 `#include` 路径。
 
@@ -37,7 +39,7 @@
 
 - 移除 `get_capability<T>()` 和配套的 `type.has_capability<T>()`。协议通过 `type.capability<C>()` 或 `ref.capability<C>()` 查询，描述数据通过 `type.metadata().find<T>()` 查询。Proxy 写入须显式请求读写视图；使用旧接口的宿主与插件需要同步迁移并重新编译。[反射参考](docs/reference/meta.md)
 
-- 移除 `meta/capability_facade.h` 和 `meta/capability_bind.h`。使用旧基类的自定义扩展需改为登记 `capability_binding<C>`，通过 `type.capability<C>()` 或 `ref.capability<C>()` 查询，并重新编译。[反射能力参考](docs/reference/meta.md)
+- 移除 `meta/capability_facade.h` 和 `meta/capability_bind.h`。使用旧基类的自定义扩展需改为登记 `meta::cap::binding<C>`，通过 `type.capability<C>()` 或 `ref.capability<C>()` 查询，并重新编译。[反射能力参考](docs/reference/meta.md)
 
 - 新增 `plan::scan_references`。编辑器可从存档读取显式领域引用、目标类型和位置。Codec 可用 `references()` 声明无对象引用，或指定由子计划扫描的字段。标准路径和时间 Codec 已声明无引用。宿主与提供 Codec 的插件须一起重编译。[引用扫描](docs/reference/serialization.md#扫描存档中的对象引用)
 

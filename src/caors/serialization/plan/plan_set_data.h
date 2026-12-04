@@ -85,8 +85,8 @@ struct plan_node {
   const meta::cap::owned_object_ops* owner = nullptr;
   base::vector<plan_owned_candidate> candidates;
   meta::cap::representation_facade representation;
-  const meta::cap::capability_binding<meta::cap::enumeration>* enumeration = nullptr;
-  const meta::cap::capability_binding<meta::cap::identity_reference>* reference = nullptr;
+  const meta::cap::binding<meta::cap::enumeration>* enumeration = nullptr;
+  const meta::cap::binding<meta::cap::identity_reference>* reference = nullptr;
   base::type_id reference_target{};
   const meta::cap::variant_ops* variant = nullptr;
   base::vector<plan_alternative> alternatives;
@@ -99,8 +99,8 @@ struct plan_node {
   std::uint32_t record_version = 0;
   core::value_kind scalar_kind{};
   scalar_reader scalar = nullptr;
-  const meta::cap::capability_binding<meta::cap::scalar>* scalar_binding = nullptr;
-  const meta::cap::capability_binding<meta::cap::sequence>* sequence = nullptr;
+  const meta::cap::binding<meta::cap::scalar>* scalar_binding = nullptr;
+  const meta::cap::binding<meta::cap::sequence>* sequence = nullptr;
   const meta::cap::sequence_bulk_ops* sequence_bulk = nullptr;
   const meta::cap::sequence_identity_ops* sequence_identity = nullptr;
   meta::cap::sequence_identity_data::replace_fn replace_identified = nullptr;

@@ -233,21 +233,21 @@ private:
 
   template <bool> friend class basic_value_ref;
   template <cap::access> friend class cap::variant_view;
-  static CAORS_API basic_value_ref bound_variant(
-      any_ref host, const cap::capability_binding<cap::variant>* binding, std::size_t index);
+  static CAORS_API basic_value_ref bound_variant(any_ref host,
+                                                 const cap::binding<cap::variant>* binding,
+                                                 std::size_t index);
   template <cap::access> friend class cap::optional_view;
-  static CAORS_API basic_value_ref
-  bound_optional(any_ref host, const cap::capability_binding<cap::optional>* binding);
+  static CAORS_API basic_value_ref bound_optional(any_ref host,
+                                                  const cap::binding<cap::optional>* binding);
   template <cap::access> friend class cap::associative_view;
   static CAORS_API basic_value_ref bound_mapped(any_ref host,
-                                                const cap::capability_binding<cap::associative>* binding,
+                                                const cap::binding<cap::associative>* binding,
                                                 const key_step& key);
   template <cap::access> friend class cap::sequence_view;
   template <cap::access> friend class cap::sequence_identity_view;
-  static CAORS_API basic_value_ref
-  bound_element(any_ref host, const cap::capability_binding<cap::sequence>* sequence,
-                const cap::capability_binding<cap::sequence_identity>* identity, std::size_t index,
-                base::guid id);
+  static CAORS_API basic_value_ref bound_element(
+      any_ref host, const cap::binding<cap::sequence>* sequence,
+      const cap::binding<cap::sequence_identity>* identity, std::size_t index, base::guid id);
   location_access access() const {
     return valid() ? ops_->access(storage_.data()) : location_access{};
   }

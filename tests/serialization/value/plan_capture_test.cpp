@@ -119,7 +119,7 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   using namespace caors::serialization;
   using native = identity_reference_test::reference;
   using contract = meta::cap::identity_reference;
-  using model = meta::cap::capability_model<contract, identity_reference_test::adapter>;
+  using model = meta::cap::model<contract, identity_reference_test::adapter>;
   constexpr auto type_id = guid::literal("5e368754-da98-4fac-9392-5279a977ece0");
   constexpr auto absent = guid::literal("1058d744-12c8-4f32-8690-7813f1c703ba");
   meta::registry_builder builder;
@@ -129,8 +129,7 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
   auto facade = type.capability<contract>();
   REQUIRE(facade);
   CHECK(facade.domain() == caors::type_id_of<identity_reference_test::domain>());
-  using resource_model =
-      meta::cap::capability_model<contract, identity_reference_test::resource_adapter>;
+  using resource_model = meta::cap::model<contract, identity_reference_test::resource_adapter>;
   const auto resource_binding = resource_model::make();
   CHECK(resource_binding.data.domain ==
         caors::type_id_of<identity_reference_test::resource_domain>());
@@ -166,7 +165,7 @@ TEST_CASE("只读引用绑定支持采集，拒绝要求写入的计划", "[seri
   using namespace caors::serialization;
   using native = identity_reference_test::reference;
   using contract = meta::cap::identity_reference;
-  auto binding = meta::cap::capability_model<contract, identity_reference_test::adapter>::make();
+  auto binding = meta::cap::model<contract, identity_reference_test::adapter>::make();
   binding.ops.write = nullptr;
   meta::registry_builder builder;
   REQUIRE_FALSE(builder.type<native>(guid::literal("efb25603-f331-4ddc-aa08-9a3885190c40"))
@@ -202,7 +201,7 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   using namespace caors::serialization;
   using contract = meta::cap::scalar;
   meta::registry_builder builder;
-  auto binding = meta::cap::capability_model<contract, shifted_float>::make();
+  auto binding = meta::cap::model<contract, shifted_float>::make();
   REQUIRE_FALSE(builder.type<float>(guid::literal("e05128d1-51b9-41f2-85d7-048a18ba278e"))
                     .capability<contract>(binding)
                     .commit());

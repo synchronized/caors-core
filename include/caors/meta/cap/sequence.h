@@ -5,15 +5,15 @@
 
 #include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 #include "caors/meta/value/value_ref.h"
 
 namespace caors::meta::cap {
 /** @brief 序列的类型级查询，绑定宿主前即可取得本代元素描述。 */
-class sequence_facade final : public type_capability_base<sequence> {
+class sequence_facade final : public facade_base<sequence> {
   friend class meta::type;
-  using type_capability_base<sequence>::type_capability_base;
+  using facade_base<sequence>::facade_base;
 
 public:
   sequence_facade() = default;
@@ -41,15 +41,15 @@ public:
 };
 
 /** @brief 绑定到真实宿主的序列视图。位置在每次操作时按下标重新定位。 */
-template <cap::access A> class sequence_view final : public type_capability_view_base<sequence, A> {
-  friend class type_capability_base<sequence>;
+template <cap::access A> class sequence_view final : public view_base<sequence, A> {
+  friend class facade_base<sequence>;
   template <cap::access> friend class sequence_view;
-  using base = type_capability_view_base<sequence, A>;
-  sequence_view(any_ref host, const capability_binding<sequence>* binding) noexcept
+  using base = view_base<sequence, A>;
+  sequence_view(any_ref host, const binding<sequence>* binding) noexcept
       : sequence_view(host, binding,
                       meta::cap::detail::selected_binding<sequence_identity>(host.get_type()) !=
                           nullptr) {}
-  sequence_view(any_ref host, const capability_binding<sequence>* binding, bool identified) noexcept
+  sequence_view(any_ref host, const binding<sequence>* binding, bool identified) noexcept
       : base(std::move(host), binding), identified_(identified) {}
   bool identified_ = false;
 

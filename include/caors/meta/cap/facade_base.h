@@ -11,7 +11,7 @@
 
 namespace caors::meta::cap {
 /** @brief 类型级协议句柄。借用已选绑定，绑定宿主时校验原生类型、注册代和权限。 */
-template <typename C> class type_capability_base {
+template <typename C> class facade_base {
   friend class meta::type;
 
 public:
@@ -41,10 +41,10 @@ public:
   }
 
 protected:
-  type_capability_base() = default;
-  type_capability_base(meta::type owner, const capability_binding<C>* binding) noexcept
+  facade_base() = default;
+  facade_base(meta::type owner, const binding<C>* binding) noexcept
       : owner_(std::move(owner)), binding_(binding) {}
   meta::type owner_{};
-  const capability_binding<C>* binding_{};
+  const binding<C>* binding_{};
 };
 } // namespace caors::meta::cap

@@ -92,7 +92,7 @@ TEST_CASE("异质 tuple 字段使用显式具名表达，失败时保留目标",
           .commit());
   REQUIRE_FALSE(
       types.type<tuple_entry>(caors::guid::literal("8613bcfb-7d69-4933-8800-888257020286"))
-          .capability(caors::meta::cap::capability_model<contract, entry_representation>::make())
+          .capability(caors::meta::cap::model<contract, entry_representation>::make())
           .metadata(ser::use_capability<contract>{})
           .commit());
   REQUIRE_FALSE(
@@ -205,7 +205,7 @@ TEST_CASE("显式二元素数组表达保留位置格式，长度或元素无效
   using contract = caors::meta::cap::representation;
   caors::meta::registry_builder types;
   REQUIRE_FALSE(types.type<point>(caors::guid::literal("ed433d65-b317-4cd1-8669-4f5bd8aa29e8"))
-                    .capability(caors::meta::cap::capability_model<contract, coordinates>::make())
+                    .capability(caors::meta::cap::model<contract, coordinates>::make())
                     .metadata(ser::use_capability<contract>{})
                     .commit());
   auto [plans, type] = record_plans<point>(types);

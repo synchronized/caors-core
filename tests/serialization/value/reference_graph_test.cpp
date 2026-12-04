@@ -75,10 +75,9 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   using link_type = graph_test::link;
   using contract = meta::cap::identity_reference;
   meta::registry_builder builder;
-  REQUIRE_FALSE(
-      builder.type<link_type>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
-          .capability<contract>(meta::cap::capability_model<contract, graph_test::adapter>::make())
-          .commit());
+  REQUIRE_FALSE(builder.type<link_type>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
+                    .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
+                    .commit());
   auto binding = codec::of<graph_test::item, graph_test::item_codec, link_type>();
   caors::error expected;
   base::string field = "target";
@@ -149,7 +148,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   meta::registry_builder builder;
   REQUIRE_FALSE(
       builder.type<graph_test::link>(guid::literal("5e368754-da98-4fac-9392-5279a977ecc7"))
-          .capability<contract>(meta::cap::capability_model<contract, graph_test::adapter>::make())
+          .capability<contract>(meta::cap::model<contract, graph_test::adapter>::make())
           .commit());
   REQUIRE_FALSE(
       builder.type<graph_test::node>(guid::literal("89616db3-7f3d-41cb-90ba-720bb120a44b"))

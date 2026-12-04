@@ -14,12 +14,12 @@ namespace caors::meta::cap {
 /** @brief 将强类型枚举与有序名称表装配为自包含绑定；登记时检查空名和重名。 */
 template <typename Traits>
   requires Traits::enabled
-struct capability_model<enumeration, Traits> {
+struct model<enumeration, Traits> {
   using host = typename Traits::value_type;
   using number = typename Traits::number_type;
-  static capability_binding<enumeration>
+  static binding<enumeration>
   make(std::initializer_list<std::pair<std::string_view, host>> entries = {}) {
-    capability_binding<enumeration> b{};
+    binding<enumeration> b{};
     if constexpr (std::is_enum_v<host>)
       b.data.underlying_type = &detail::related_type<std::underlying_type_t<host>>;
     else if constexpr (requires { typename Traits::underlying; })

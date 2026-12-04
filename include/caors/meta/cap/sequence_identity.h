@@ -8,10 +8,10 @@
 
 namespace caors::meta::cap {
 /** @brief 身份协议独立选择绑定，并验证同代宿主的顺序容器依赖。 */
-class sequence_identity_facade final : public type_capability_base<sequence_identity> {
+class sequence_identity_facade final : public facade_base<sequence_identity> {
   friend class meta::type;
-  using base = type_capability_base<sequence_identity>;
-  sequence_identity_facade(meta::type owner, const capability_binding<sequence_identity>* binding)
+  using base = facade_base<sequence_identity>;
+  sequence_identity_facade(meta::type owner, const binding<sequence_identity>* binding)
       : base(owner, binding), sequence_(meta::cap::detail::selected_binding<sequence>(owner)) {
     if (!sequence_)
       binding_ = nullptr;
@@ -32,17 +32,17 @@ public:
   }
 
 private:
-  const capability_binding<sequence>* sequence_{};
+  const binding<sequence>* sequence_{};
 };
 
 template <cap::access A>
-class sequence_identity_view final : public type_capability_view_base<sequence_identity, A> {
+class sequence_identity_view final : public view_base<sequence_identity, A> {
   friend class sequence_identity_facade;
   template <cap::access> friend class sequence_identity_view;
-  using base = type_capability_view_base<sequence_identity, A>;
-  sequence_identity_view(any_ref host, const capability_binding<sequence_identity>* binding,
-                         const capability_binding<sequence>* seq)
-      : base(std::move(host), binding), sequence_(seq) {}
+  using base = view_base<sequence_identity, A>;
+  sequence_identity_view(any_ref host, const binding<sequence_identity>* identity,
+                         const binding<sequence>* sequence_binding)
+      : base(std::move(host), identity), sequence_(sequence_binding) {}
 
 public:
   sequence_identity_view() = default;
@@ -78,6 +78,6 @@ public:
   }
 
 private:
-  const capability_binding<sequence>* sequence_{};
+  const binding<sequence>* sequence_{};
 };
 } // namespace caors::meta::cap

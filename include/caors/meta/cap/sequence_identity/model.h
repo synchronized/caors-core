@@ -10,11 +10,11 @@ namespace caors::meta::cap {
 /** @brief 将带身份的强类型操作装配成独立绑定。 */
 template <typename Traits>
   requires Traits::enabled
-struct capability_model<sequence_identity, Traits> {
+struct model<sequence_identity, Traits> {
   using native = typename Traits::value_type;
   using element = typename Traits::element_type;
 
-  static capability_binding<sequence_identity> make() {
+  static binding<sequence_identity> make() {
     sequence_identity_ops ops{};
     ops.identity_at = [](const void* p, std::size_t i) noexcept {
       return Traits::identity_at(*static_cast<const native*>(p), i);
@@ -35,9 +35,9 @@ struct capability_model<sequence_identity, Traits> {
                            std::span<void* const> elements) {
                     Traits::replace_identified(c, ids, elements);
                   })
-      data.select_replace = [](const capability_binding<sequence>& seq,
-                               const capability_binding<sequence_identity>& identity)
-          -> sequence_identity_data::replace_fn {
+      data.select_replace =
+          [](const binding<sequence>& seq,
+             const binding<sequence_identity>& identity) -> sequence_identity_data::replace_fn {
         if (!detail::matches_model<sequence, sequence_traits<native>>(seq) ||
             !detail::matches_model<sequence_identity, Traits>(identity))
           return nullptr;

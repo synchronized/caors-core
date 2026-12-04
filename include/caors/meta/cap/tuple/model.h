@@ -48,7 +48,7 @@ struct native_tuple_traits<T> {
 /** @brief 把各位置的强类型访问器装配成共享的静态操作表，无须为对象分配内存。 */
 template <typename Traits>
   requires Traits::is_tuple
-struct capability_model<tuple, Traits> {
+struct model<tuple, Traits> {
   using host = typename Traits::value_type;
 
   template <std::size_t I> static constexpr tuple_element_ops slot() {
@@ -63,7 +63,7 @@ struct capability_model<tuple, Traits> {
       };
     return ops;
   }
-  static capability_binding<tuple> make() {
+  static binding<tuple> make() {
     static constexpr auto slots = []<std::size_t... I>(std::index_sequence<I...>) {
       return std::array<tuple_element_ops, sizeof...(I)>{slot<I>()...};
     }(std::make_index_sequence<Traits::size>{});

@@ -363,7 +363,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
 TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][capability]") {
   namespace cap = caors::meta::cap;
   using native = std::vector<int>;
-  auto binding = cap::capability_model<cap::sequence, cap::sequence_traits<native>>::make();
+  auto binding = cap::model<cap::sequence, cap::sequence_traits<native>>::make();
   binding.data.fixed_extent = 1;
   binding.ops.insert = nullptr;
   binding.ops.erase = nullptr;
@@ -563,7 +563,7 @@ TEST_CASE("带身份的序列只允许提供唯一 GUID 的插入并保持移动
 TEST_CASE("显式身份绑定限制普通序列视图插入元素", "[meta][capability]") {
   using namespace caors::meta;
   using native = std::vector<int>;
-  cap::capability_binding<cap::sequence_identity> binding{};
+  cap::binding<cap::sequence_identity> binding{};
   constexpr auto id = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
   binding.ops.identity_at = [](const void* p, std::size_t i) noexcept {
     return i == 0 && !static_cast<const native*>(p)->empty()

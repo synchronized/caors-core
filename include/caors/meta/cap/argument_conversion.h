@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/meta/argument.h"
-#include "caors/meta/cap/type_capability_base.h"
+#include "caors/meta/cap/facade_base.h"
 
 namespace caors::meta::cap {
 /** @brief 按来源类型登记的实参转换操作，转换结果须属于调用方指定的目标注册代。 */
@@ -23,15 +23,15 @@ class argument_conversion_facade;
 struct argument_conversion {
   using ops_type = argument_conversion_ops;
   using facade_type = argument_conversion_facade;
-  static bool validate(const capability_binding<argument_conversion>& binding) noexcept {
+  static bool validate(const binding<argument_conversion>& binding) noexcept {
     return binding.ops.valid();
   }
 };
 
 /** @brief 使用来源类型所属注册代的绑定转换实参，不能转换时返回空值。 */
-class argument_conversion_facade final : public type_capability_base<argument_conversion> {
+class argument_conversion_facade final : public facade_base<argument_conversion> {
   friend class meta::type;
-  using type_capability_base::type_capability_base;
+  using facade_base::facade_base;
 
 public:
   [[nodiscard]] any convert(const argument& source, type target) const {

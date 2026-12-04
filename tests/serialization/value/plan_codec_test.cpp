@@ -504,7 +504,7 @@ TEST_CASE("同一数组的序列和自定义映射绑定分别安装自己的候
   namespace mc = meta::cap;
   meta::registry_builder types;
   auto native = types.type<pair_array>(sample_id);
-  auto mapping = mc::capability_model<mc::associative, single_mapping>::make();
+  auto mapping = mc::model<mc::associative, single_mapping>::make();
   native.capability(mapping);
   core::value input;
   SECTION("按映射写入唯一键值对") {
@@ -550,8 +550,8 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   using codec = serialization::cap::codec;
   meta::registry_builder types;
   auto native = types.type<pair_array>(sample_id);
-  native.capability(mc::capability_model<mc::associative, single_mapping>::make());
-  native.capability(mc::capability_model<mc::representation, array_expression>::make());
+  native.capability(mc::model<mc::associative, single_mapping>::make());
+  native.capability(mc::model<mc::representation, array_expression>::make());
   core::value_kind expected = core::value_kind::null;
   std::int64_t expected_number = 10;
   base::vector<base::string> conflicts;
@@ -623,7 +623,7 @@ TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册
   };
   meta::registry_builder types;
   REQUIRE_FALSE(types.type<pair_array>(sample_id)
-                    .capability(mc::capability_model<mc::associative, single_mapping>::make())
+                    .capability(mc::model<mc::associative, single_mapping>::make())
                     .commit());
   REQUIRE_FALSE(types.type<holder>(guid::literal("eec99fbe-b7e7-4f81-9710-96b77aed9114"))
                     .metadata(record{record_policy::all})

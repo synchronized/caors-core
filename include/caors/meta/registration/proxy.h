@@ -67,7 +67,7 @@ public:
   {
     return owner_.template polymorphic_as<Base>();
   }
-  template <typename C> Owner& capability(cap::capability_binding<C> binding) const {
+  template <typename C> Owner& capability(cap::binding<C> binding) const {
     return owner_.template capability<C>(std::move(binding));
   }
   template <typename C, typename... Traits> Owner& capability() const {

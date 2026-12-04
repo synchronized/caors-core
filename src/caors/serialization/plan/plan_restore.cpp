@@ -201,8 +201,8 @@ status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsig
 }
 
 // 非空目标使用同一个名称表完成写入；预检只读取输入。
-error assign_enumeration(const meta::cap::capability_binding<meta::cap::enumeration>& b,
-                         reader_node input, void* dest, const execution_options& options) {
+error assign_enumeration(const meta::cap::binding<meta::cap::enumeration>& b, reader_node input,
+                         void* dest, const execution_options& options) {
   const auto text = input.string();
   if (!text)
     return errc::invalid_type;

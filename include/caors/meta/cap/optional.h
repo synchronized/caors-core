@@ -4,16 +4,16 @@
 #pragma once
 
 #include "caors/meta/cap/optional/contract.h"
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/value_ref.h"
 namespace caors::meta::cap {
 /** @brief 可空宿主的类型级能力，可在实例为空时查询元素类型。 */
-class optional_facade final : public type_capability_base<optional> {
+class optional_facade final : public facade_base<optional> {
   friend class meta::type;
-  optional_facade(meta::type owner, const capability_binding<optional>* binding) noexcept
-      : type_capability_base<optional>(owner, binding) {
+  optional_facade(meta::type owner, const binding<optional>* binding) noexcept
+      : facade_base<optional>(owner, binding) {
     if (binding) {
       auto element = binding->data.value_type(owner);
       if (!element || meta::detail::type_access::registry_of(owner) !=
@@ -29,11 +29,11 @@ public:
   }
 };
 /** @brief 可空值的实例视图。宿主和注册代须活过视图及其位置。 */
-template <cap::access A> class optional_view final : public type_capability_view_base<optional, A> {
-  friend class type_capability_base<optional>;
+template <cap::access A> class optional_view final : public view_base<optional, A> {
+  friend class facade_base<optional>;
   template <cap::access> friend class optional_view;
-  using base = type_capability_view_base<optional, A>;
-  optional_view(any_ref host, const capability_binding<optional>* binding) noexcept
+  using base = view_base<optional, A>;
+  optional_view(any_ref host, const binding<optional>* binding) noexcept
       : base(std::move(host), binding) {}
 
 public:

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/cap/type_capability_base.h"
+#include "caors/meta/cap/facade_base.h"
 
 namespace caors::tests::plugin_identity {
 class marker_facade;
@@ -13,9 +13,9 @@ struct marker_contract {
   };
   using facade_type = marker_facade;
 };
-class marker_facade final : public meta::cap::type_capability_base<marker_contract> {
+class marker_facade final : public meta::cap::facade_base<marker_contract> {
   friend class caors::meta::type;
-  using type_capability_base::type_capability_base;
+  using facade_base::facade_base;
 
 public:
   int read() const { return binding_->ops.read(); }

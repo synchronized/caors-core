@@ -129,11 +129,10 @@ TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表
   flags.value("running", running);
   REQUIRE_FALSE(flags.commit());
   using contract = meta::cap::representation;
-  REQUIRE_FALSE(
-      types.type<wide_state>(guid::literal("526f885b-936e-4198-bbae-afac93246efb"))
-          .capability(meta::cap::capability_model<contract, wide_state_representation>::make())
-          .metadata(ser::use_capability<contract>{})
-          .commit());
+  REQUIRE_FALSE(types.type<wide_state>(guid::literal("526f885b-936e-4198-bbae-afac93246efb"))
+                    .capability(meta::cap::model<contract, wide_state_representation>::make())
+                    .metadata(ser::use_capability<contract>{})
+                    .commit());
   REQUIRE_FALSE(types.type<enum_fields>(guid::literal("11f489be-95c9-4bdb-ad39-5aba6d50600e"))
                     .property<&enum_fields::flag>("flag")
                     .property<&enum_fields::value>("value")

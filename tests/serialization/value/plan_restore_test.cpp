@@ -78,10 +78,9 @@ struct write_only_number_traits {
 TEST_CASE("只写标量支持恢复并在构建采集计划时报告缺少读操作", "[serialization]") {
   using scalar = meta::cap::scalar;
   meta::registry_builder builder;
-  REQUIRE_FALSE(
-      builder.type<write_only_number>(point_id)
-          .capability<scalar>(meta::cap::capability_model<scalar, write_only_number_traits>::make())
-          .commit());
+  REQUIRE_FALSE(builder.type<write_only_number>(point_id)
+                    .capability<scalar>(meta::cap::model<scalar, write_only_number_traits>::make())
+                    .commit());
   const auto registry = builder.build().value();
   auto type = registry.resolve<write_only_number>();
   plan_set_builder plans{registry};
@@ -374,16 +373,16 @@ TEST_CASE("表达链逐步构造非默认原生对象且失败不写入", "[seri
   constexpr auto a = guid::literal("ee630302-3e66-4b85-bc32-0bb890462808");
   constexpr auto b = guid::literal("44ec2c6c-c351-4b48-9e0c-035bc166658e");
   meta::registry_builder builder;
-  REQUIRE_FALSE(builder.type<length>(a)
-                    .metadata(use_capability<cap::representation>{})
-                    .capability<cap::representation>(
-                        cap::capability_model<cap::representation, to_ticks>::make())
-                    .commit());
-  REQUIRE_FALSE(builder.type<ticks>(b)
-                    .metadata(use_capability<cap::representation>{})
-                    .capability<cap::representation>(
-                        cap::capability_model<cap::representation, to_count>::make())
-                    .commit());
+  REQUIRE_FALSE(
+      builder.type<length>(a)
+          .metadata(use_capability<cap::representation>{})
+          .capability<cap::representation>(cap::model<cap::representation, to_ticks>::make())
+          .commit());
+  REQUIRE_FALSE(
+      builder.type<ticks>(b)
+          .metadata(use_capability<cap::representation>{})
+          .capability<cap::representation>(cap::model<cap::representation, to_count>::make())
+          .commit());
   auto registry = builder.build().value();
   auto type = registry.resolve<length>();
   auto facade = type.capability<cap::representation>();
@@ -408,16 +407,16 @@ TEST_CASE("表达链逐步构造非默认原生对象且失败不写入", "[seri
   CHECK(value.value == 41);
 
   meta::registry_builder cycle;
-  REQUIRE_FALSE(cycle.type<length>(a)
-                    .metadata(use_capability<cap::representation>{})
-                    .capability<cap::representation>(
-                        cap::capability_model<cap::representation, to_ticks>::make())
-                    .commit());
-  REQUIRE_FALSE(cycle.type<ticks>(b)
-                    .metadata(use_capability<cap::representation>{})
-                    .capability<cap::representation>(
-                        cap::capability_model<cap::representation, ticks_to_length>::make())
-                    .commit());
+  REQUIRE_FALSE(
+      cycle.type<length>(a)
+          .metadata(use_capability<cap::representation>{})
+          .capability<cap::representation>(cap::model<cap::representation, to_ticks>::make())
+          .commit());
+  REQUIRE_FALSE(
+      cycle.type<ticks>(b)
+          .metadata(use_capability<cap::representation>{})
+          .capability<cap::representation>(cap::model<cap::representation, ticks_to_length>::make())
+          .commit());
   CHECK_FALSE(cycle.build());
 }
 
@@ -425,7 +424,7 @@ TEST_CASE("单独提供原生表达转换不会隐式授权持久化", "[seriali
   namespace cap = meta::cap;
   meta::registry_builder builder;
   REQUIRE_FALSE(builder.type<ticks>(guid::literal("ff59ec2f-0d94-4c8a-aac3-fe927a3a8484"))
-                    .capability(cap::capability_model<cap::representation, to_count>::make())
+                    .capability(cap::model<cap::representation, to_count>::make())
                     .commit());
   auto registry = builder.build().value();
   REQUIRE(registry.resolve<ticks>().capability<cap::representation>());
@@ -436,7 +435,7 @@ TEST_CASE("单独提供原生表达转换不会隐式授权持久化", "[seriali
 
 TEST_CASE("单向表达绑定按每个根操作分别检查资格", "[serialization][capability]") {
   namespace cap = caors::meta::cap;
-  auto binding = cap::capability_model<cap::representation, to_count>::make();
+  auto binding = cap::model<cap::representation, to_count>::make();
   binding.ops.from = nullptr;
   meta::registry_builder builder;
   REQUIRE_FALSE(builder.type<ticks>(guid::literal("e262fb3b-a5ef-455c-b820-d984f03d43de"))

@@ -11,10 +11,10 @@ namespace caors::meta::cap {
 /** @brief 将可空对象的强类型操作装配成不可变绑定。 */
 template <typename Traits>
   requires Traits::enabled
-struct capability_model<optional, Traits> {
+struct model<optional, Traits> {
   using host = typename Traits::value_type;
   using element = typename Traits::element_type;
-  static capability_binding<optional> make() {
+  static binding<optional> make() {
     optional_ops ops{};
     ops.has_value = [](const void* p) { return Traits::has_value(*static_cast<const host*>(p)); };
     ops.value = [](const void* p) -> const void* {

@@ -218,7 +218,7 @@ private:
     }
     const auto* schema = type.metadata().find<variant_schema>();
     const auto* local = meta::detail::type_access::registered_data_of(type);
-    const auto* codec = local ? static_cast<const meta::cap::capability_binding<cap::codec>*>(
+    const auto* codec = local ? static_cast<const meta::cap::binding<cap::codec>*>(
                                     local->find_capability(meta::cap::contract_id<cap::codec>()))
                               : nullptr;
     const auto* variant = meta::cap::detail::selected_binding<meta::cap::variant>(type);

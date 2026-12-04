@@ -51,7 +51,7 @@ struct owned_object {
   using data_type = owned_object_data;
   using facade_type = owned_object_facade;
   template <access A> using view_type = owned_object_view<A>;
-  static bool validate(const capability_binding<owned_object>& b) noexcept {
+  static bool validate(const binding<owned_object>& b) noexcept {
     return b.ops.dynamic_id && b.ops.address && b.data.base_type && b.data.candidate_key;
   }
 };

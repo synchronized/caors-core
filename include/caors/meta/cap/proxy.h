@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/cap/type_capability_base.h"
+#include "caors/meta/cap/facade_base.h"
 #include "caors/meta/error.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref.h"
@@ -324,7 +324,7 @@ public:
   basic_convention_view() noexcept = default;
   basic_convention_view(
       any_ref host,
-      const cap::capability_binding<convention_capability<IndexedConventions...>>* binding) noexcept
+      const cap::binding<convention_capability<IndexedConventions...>>* binding) noexcept
       : basic_convention_view(host.get_type(), binding ? &binding->ops : nullptr, host) {}
   basic_convention_view(meta::type owner, const Ops* ops, any_ref source) noexcept {
     if (owner.same_context_type(source.get_type())) {
@@ -399,19 +399,19 @@ template <typename Capability, typename T> struct convention_model {
   }();
 
   /** @brief 为独立注册代生成一份完整绑定。 */
-  [[nodiscard]] static cap::capability_binding<Capability> make() { return {value, {}}; }
+  [[nodiscard]] static cap::binding<Capability> make() { return {value, {}}; }
 };
 
 /** @brief Proxy 的类型级视图。冻结后的函数表由注册代或模块持有。 */
 template <typename... I>
-class convention_facade : public cap::type_capability_base<convention_capability<I...>>,
+class convention_facade : public cap::facade_base<convention_capability<I...>>,
                           public type_facade_mixin_for<I, convention_facade<I...>>... {
 public:
   using contract = convention_capability<I...>;
   using ops_type = convention_ops<I...>;
-  using base_type = cap::type_capability_base<contract>;
+  using base_type = cap::facade_base<contract>;
   convention_facade() noexcept = default;
-  convention_facade(meta::type owner, const cap::capability_binding<contract>* binding) noexcept
+  convention_facade(meta::type owner, const cap::binding<contract>* binding) noexcept
       : base_type(owner, binding) {}
   template <typename Convention, typename R, typename... Args>
   R invoke_type(Args&&... args) const noexcept(Convention::is_noexcept) {
@@ -446,12 +446,12 @@ public:
   template <typename T> static void apply_conventions(ops_type& ops) {
     proxy::apply_conventions<T, ops_type, I...>(ops);
   }
-  static bool validate(const cap::capability_binding<convention_capability>& binding) noexcept {
+  static bool validate(const cap::binding<convention_capability>& binding) noexcept {
     return binding.ops.valid();
   }
 };
 
-template <typename... Conventions> struct capability_builder_state;
+template <typename... Conventions> struct builder_state;
 
 template <std::size_t Index, typename Convention> struct index_convention;
 
@@ -472,38 +472,35 @@ struct build_convention_capability<std::index_sequence<Indexes...>, Conventions.
   using type = convention_capability<typename index_convention<Indexes, Conventions>::type...>;
 };
 
-template <typename... Conventions> struct capability_builder_state {
+template <typename... Conventions> struct builder_state {
   template <typename Dispatch, typename Signature>
-  using add_convention = capability_builder_state<Conventions..., convention<Dispatch, Signature>>;
+  using add_convention = builder_state<Conventions..., convention<Dispatch, Signature>>;
 
   template <typename Dispatch, typename Signature>
-  using add_type_convention =
-      capability_builder_state<Conventions..., type_convention<Dispatch, Signature>>;
+  using add_type_convention = builder_state<Conventions..., type_convention<Dispatch, Signature>>;
 
   using build =
       typename build_convention_capability<std::make_index_sequence<sizeof...(Conventions)>,
                                            Conventions...>::type;
 };
 
-} // namespace proxy
-
 /**
- * @brief Proxy 风格 capability 构建器。
+ * @brief 通过成员访问约定构建外部协议。
  *
  * `add_convention<Dispatch, Signature>` 增加一个成员访问约定，`build` 生成可直接用于
  * `registration::type_<T>("name").capability(Capability::model<T>::make())` 和
  * `any_ref::capability<Capability>()` 的 capability 类型。
  */
-class capability_builder {
+class builder {
 public:
   template <typename Dispatch, typename Signature>
-  using add_convention = proxy::capability_builder_state<proxy::convention<Dispatch, Signature>>;
+  using add_convention = builder_state<convention<Dispatch, Signature>>;
 
   template <typename Dispatch, typename Signature>
-  using add_type_convention =
-      proxy::capability_builder_state<proxy::type_convention<Dispatch, Signature>>;
+  using add_type_convention = builder_state<type_convention<Dispatch, Signature>>;
 };
 
+} // namespace proxy
 } // namespace caors::meta::cap
 
 #define CAORS_META_DEF_MEM_DISPATCH(dispatch_name, member_name)                                    \

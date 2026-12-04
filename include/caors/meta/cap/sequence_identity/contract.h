@@ -21,8 +21,8 @@ struct sequence_identity;
 /** @brief 按序列和身份两份绑定选择批量安装，GUID 与元素必须一一对应。 */
 struct sequence_identity_data {
   using replace_fn = bool (*)(void*, std::span<const base::guid>, std::span<void* const>);
-  replace_fn (*select_replace)(const capability_binding<sequence>&,
-                               const capability_binding<sequence_identity>&) = nullptr;
+  replace_fn (*select_replace)(const binding<sequence>&,
+                               const binding<sequence_identity>&) = nullptr;
   bool operator==(const sequence_identity_data&) const = default;
 };
 template <typename T> struct sequence_identity_traits;
@@ -35,7 +35,7 @@ struct sequence_identity {
   using data_type = sequence_identity_data;
   using facade_type = sequence_identity_facade;
   template <access A> using view_type = sequence_identity_view<A>;
-  static bool validate(const capability_binding<sequence_identity>& b) noexcept {
+  static bool validate(const binding<sequence_identity>& b) noexcept {
     return b.ops.identity_at && b.ops.find_index;
   }
 };

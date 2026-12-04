@@ -154,7 +154,7 @@ struct scalar {
   using data_type = scalar_data;
   using facade_type = scalar_facade;
   template <access A> using view_type = scalar_view<A>;
-  static bool validate(const capability_binding<scalar>& b) noexcept {
+  static bool validate(const binding<scalar>& b) noexcept {
     return b.ops.valid() && (static_cast<bool>(b.data.native_id) == (b.data.construct != nullptr));
   }
 };

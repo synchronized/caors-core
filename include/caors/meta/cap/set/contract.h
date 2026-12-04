@@ -23,7 +23,7 @@ struct set_data {
   bool owns_elements = false;
   bool complete_coverage = false;
   /** @brief 取得与当前键映射和比较策略一致的批量操作。 */
-  const detail::keyed_bulk_ops* (*select_bulk)(const capability_binding<set>&) = nullptr;
+  const detail::keyed_bulk_ops* (*select_bulk)(const binding<set>&) = nullptr;
 };
 template <typename T> struct set_traits;
 class set_facade;
@@ -35,7 +35,7 @@ struct set {
   using data_type = set_data;
   using facade_type = set_facade;
   template <access A> using view_type = set_view<A>;
-  static bool validate(const capability_binding<set>& b) noexcept {
+  static bool validate(const binding<set>& b) noexcept {
     return b.data.key_type && b.ops.contains && b.ops.visit && b.ops.size;
   }
 };

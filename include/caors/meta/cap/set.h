@@ -5,15 +5,15 @@
 
 #include "caors/meta/cap/detail/keyed_view_base.h"
 #include "caors/meta/cap/set/contract.h"
-#include "caors/meta/cap/type_capability_base.h"
+#include "caors/meta/cap/facade_base.h"
 #include "caors/meta/detail/type_access.h"
 
 namespace caors::meta::cap {
 /** @brief 集合的类型描述，借用此注册代选中的绑定。 */
-class set_facade final : public type_capability_base<set> {
+class set_facade final : public facade_base<set> {
   friend class meta::type;
-  set_facade(meta::type owner, const capability_binding<set>* binding) noexcept
-      : type_capability_base<set>(owner, binding) {
+  set_facade(meta::type owner, const binding<set>* binding) noexcept
+      : facade_base<set>(owner, binding) {
     if (!binding) {
       binding_ = nullptr;
       return;
@@ -41,11 +41,10 @@ public:
 };
 /** @brief 集合对象视图。键只读，访问按原生比较器或哈希等价关系进行。 */
 template <cap::access A> class set_view final : public detail::keyed_view_base<set, A> {
-  friend class type_capability_base<set>;
+  friend class facade_base<set>;
   template <cap::access> friend class set_view;
   using base = detail::keyed_view_base<set, A>;
-  set_view(any_ref host, const capability_binding<set>* binding) noexcept
-      : base(std::move(host), binding) {}
+  set_view(any_ref host, const binding<set>* binding) noexcept : base(std::move(host), binding) {}
   bool accepts(any_ref key) const {
     return this->valid() && key.valid() &&
            this->binding_->data.key_type(this->get_type()).same_context_type(key.get_type());

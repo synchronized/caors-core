@@ -13,7 +13,7 @@ namespace caors::meta::cap {
 template <typename Traits>
   requires Traits::enabled &&
            meta::detail::meta_copy_constructible<typename Traits::key_type>::value
-struct capability_model<associative, Traits> {
+struct model<associative, Traits> {
   using C = typename Traits::value_type;
   using key = typename Traits::key_type;
   using mapped = typename Traits::mapped_type;
@@ -22,7 +22,7 @@ struct capability_model<associative, Traits> {
       return visitor(ctx, std::addressof(k), std::addressof(v));
     });
   }
-  static capability_binding<associative> make() {
+  static binding<associative> make() {
     associative_ops ops{};
     associative_data data{};
     if constexpr (requires { Traits::owns_elements; })
@@ -56,7 +56,7 @@ struct capability_model<associative, Traits> {
     data.key_type = &detail::related_type<key>;
     data.mapped_type = &detail::related_type<mapped>;
     if constexpr (requires { Traits::bulk_operations(std::type_identity<Traits>{}); })
-      data.select_bulk = [](const capability_binding<associative>& binding) {
+      data.select_bulk = [](const binding<associative>& binding) {
         return detail::matches_model<associative, Traits>(binding)
                    ? Traits::bulk_operations(std::type_identity<Traits>{})
                    : nullptr;

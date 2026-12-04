@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/core/type_guid.h"
-#include "caors/meta/cap/detail/intrinsic_capabilities.h"
+#include "caors/meta/cap/detail/intrinsic_bindings.h"
 #include "caors/meta/detail/native_type_ops_model.h"
 #include "caors/meta/detail/native_type_name.h"
 #include "caors/meta/detail/native_type_descriptor.h"
@@ -28,7 +28,7 @@ template <typename T> [[nodiscard]] const native_type_descriptor* native_descrip
                                     storage_for<type>(),
                                     {value_construct_fn_of<type>(), value_assign_fn_of<type>(),
                                      value_move_assign_fn_of<type>()},
-                                    cap::detail::intrinsic_capabilities<type>(),
+                                    cap::detail::intrinsic_bindings<type>(),
                                     native_type_name<type>(),
                                     core::declared_type_guid<type>(),
                                     cap::wrapper_semantics::none,

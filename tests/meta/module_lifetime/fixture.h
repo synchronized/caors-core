@@ -24,7 +24,7 @@ struct module_capability {
 
 CAORS_META_DEF_MEM_DISPATCH(module_proxy_value, proxy_value);
 using module_proxy_capability =
-    caors::meta::cap::capability_builder::add_convention<module_proxy_value, int() noexcept>::build;
+    caors::meta::cap::proxy::builder::add_convention<module_proxy_value, int() noexcept>::build;
 
 #if defined(CAORS_TEST_MODULE_EXPORTS) && defined(_WIN32)
 #define CAORS_TEST_MODULE_API __declspec(dllexport)

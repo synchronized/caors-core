@@ -26,7 +26,7 @@ result<Result> visit_number(const cap::scalar_ops& ops, F&& visit) {
 }
 
 template <typename T>
-result<any> make_candidate(type native, const cap::capability_binding<cap::scalar>& binding,
+result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding,
                            const core::value& input, memory_resource* resource) {
   auto number = core::numeric_cast<T>(input);
   if (!number)

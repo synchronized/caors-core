@@ -18,7 +18,7 @@ namespace caors::meta::cap {
 /** @brief 把原生序列 Traits 擦除并与所属注册代的元素描述绑定。 */
 template <typename Traits>
   requires Traits::enabled
-struct capability_model<sequence, Traits> {
+struct model<sequence, Traits> {
   using type = typename Traits::value_type;
   using element_type = typename Traits::element_type;
 
@@ -86,7 +86,7 @@ struct capability_model<sequence, Traits> {
     return result;
   }
 
-  static capability_binding<sequence> make() {
+  static binding<sequence> make() {
     sequence_data data{&detail::related_type<element_type>};
     if constexpr (requires { Traits::fixed_size; })
       data.fixed_extent = Traits::fixed_size;
@@ -96,7 +96,7 @@ struct capability_model<sequence, Traits> {
       data.complete_coverage = Traits::complete_coverage;
     if constexpr (requires { typename Traits::bulk_adapter; } &&
                   std::is_same_v<Traits, sequence_traits<type>>)
-      data.select_bulk = [](const capability_binding<sequence>& binding) {
+      data.select_bulk = [](const binding<sequence>& binding) {
         return detail::matches_model<sequence, Traits>(binding)
                    ? detail::sequence_bulk_for<Traits>()
                    : nullptr;

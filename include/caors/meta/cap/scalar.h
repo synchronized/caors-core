@@ -4,14 +4,14 @@
 #pragma once
 
 #include "caors/meta/cap/scalar/contract.h"
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 
 namespace caors::meta::cap {
 /** @brief 查询标量的规范类型，并把选定绑定用于同代宿主。 */
-class scalar_facade final : public type_capability_base<scalar> {
+class scalar_facade final : public facade_base<scalar> {
   friend class meta::type;
-  using type_capability_base<scalar>::type_capability_base;
+  using facade_base<scalar>::facade_base;
 
 public:
   scalar_facade() = default;
@@ -24,11 +24,11 @@ public:
 };
 
 /** @brief 按规范类型访问借用的标量；读出的字符串视图随原文本失效。 */
-template <access A> class scalar_view final : public type_capability_view_base<scalar, A> {
-  friend class type_capability_base<scalar>;
+template <access A> class scalar_view final : public view_base<scalar, A> {
+  friend class facade_base<scalar>;
   template <cap::access> friend class scalar_view;
-  using base = type_capability_view_base<scalar, A>;
-  scalar_view(any_ref host, const capability_binding<scalar>* binding) noexcept
+  using base = view_base<scalar, A>;
+  scalar_view(any_ref host, const binding<scalar>* binding) noexcept
       : base(std::move(host), binding) {}
 
 public:

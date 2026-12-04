@@ -3,17 +3,16 @@
 
 #pragma once
 
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 #include "caors/meta/cap/variant/contract.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/value_ref.h"
 namespace caors::meta::cap {
 /** @brief 查询所有候选的注册代类型；同类型的不同分支各占一个下标。 */
-class variant_facade final : public type_capability_base<variant> {
+class variant_facade final : public facade_base<variant> {
   friend class meta::type;
-  variant_facade(meta::type owner, const capability_binding<variant>* b) noexcept
-      : type_capability_base(owner, b) {
+  variant_facade(meta::type owner, const binding<variant>* b) noexcept : facade_base(owner, b) {
     if (b)
       for (std::size_t i = 0; i < b->data.count; ++i) {
         const auto t = b->data.alternative_type(owner, i);
@@ -36,11 +35,11 @@ public:
   }
 };
 /** @brief 绑定到分支宿主的视图。切换或重建分支会使原元素的借用失效。 */
-template <cap::access A> class variant_view final : public type_capability_view_base<variant, A> {
+template <cap::access A> class variant_view final : public view_base<variant, A> {
   template <cap::access> friend class variant_view;
-  friend class type_capability_base<variant>;
-  using base = type_capability_view_base<variant, A>;
-  variant_view(any_ref host, const capability_binding<variant>* b) : base(std::move(host), b) {}
+  friend class facade_base<variant>;
+  using base = view_base<variant, A>;
+  variant_view(any_ref host, const binding<variant>* b) : base(std::move(host), b) {}
 
 public:
   variant_view() = default;

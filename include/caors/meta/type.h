@@ -136,8 +136,7 @@ public:
   [[nodiscard]] type find_nested(std::string_view name) const;
 
   /** @brief 按协议选择本类型的完整绑定。能力缺失时返回空 Facade。 */
-  template <cap::capability_contract C>
-  [[nodiscard]] typename C::facade_type capability() const noexcept {
+  template <cap::contract C> [[nodiscard]] typename C::facade_type capability() const noexcept {
     return typename C::facade_type{*this, cap::detail::selected_binding<C>(*this)};
   }
 

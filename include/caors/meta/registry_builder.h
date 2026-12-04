@@ -164,7 +164,7 @@ public:
       return *this;
     }
     /** @brief 为本代安装完整协议绑定，覆盖固有绑定。重复登记同一协议返回错误。 */
-    template <typename C> type_registration& capability(cap::capability_binding<C> binding) {
+    template <typename C> type_registration& capability(cap::binding<C> binding) {
       if (can_edit())
         status_ = pending_.add_binding(std::move(binding));
       return *this;
@@ -174,7 +174,7 @@ public:
     type_registration& capability() {
       if (!can_edit())
         return *this;
-      return capability<C>(cap::capability_model<C, Traits>::make());
+      return capability<C>(cap::model<C, Traits>::make());
     }
     /** @brief 类型拥有该类型化扩展值，多个模块可独立挂载各自定义的元信息。 */
     template <typename M> type_registration& metadata(M value) {

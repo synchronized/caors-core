@@ -240,8 +240,8 @@ public:
 
   /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
   template <typename C>
-    requires meta::cap::capability_contract<C>
-  type_builder& capability(meta::cap::capability_binding<C> binding) {
+    requires meta::cap::contract<C>
+  type_builder& capability(meta::cap::binding<C> binding) {
     if (!status_)
       status_ = pending_.add_binding(std::move(binding));
     return *this;

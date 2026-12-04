@@ -5,7 +5,7 @@
 
 #include "caors/core/erased_storage.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/view_base.h"
 #include <iterator>
 
 namespace caors::meta::cap::detail {
@@ -15,10 +15,10 @@ template <typename Contract> class keyed_iterator {
   template <typename, access> friend class keyed_view_base;
   static constexpr bool map = requires(typename Contract::data_type d) { d.mapped_type; };
   any_ref host_;
-  const capability_binding<Contract>* binding_{};
+  const binding<Contract>* binding_{};
   core::erased_storage cursor_;
 
-  keyed_iterator(any_ref host, const capability_binding<Contract>* binding, bool end)
+  keyed_iterator(any_ref host, const binding<Contract>* binding, bool end)
       : host_(std::move(host)), binding_(binding) {
     if (host_.valid() && binding_ && binding_->ops.iteration &&
         binding_->ops.iteration->valid_for(binding_->ops.visit))
@@ -82,10 +82,9 @@ public:
   }
 };
 
-template <typename Contract, cap::access A>
-class keyed_view_base : public type_capability_view_base<Contract, A> {
+template <typename Contract, cap::access A> class keyed_view_base : public view_base<Contract, A> {
 protected:
-  using type_capability_view_base<Contract, A>::type_capability_view_base;
+  using view_base<Contract, A>::view_base;
 
 public:
   using iterator = keyed_iterator<Contract>;

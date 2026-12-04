@@ -26,7 +26,7 @@
 
 namespace caors::meta::cap::detail {
 template <typename C, typename T>
-using intrinsic_model = cap::capability_model<C, typename C::template traits_type<T>>;
+using intrinsic_model = cap::model<C, typename C::template traits_type<T>>;
 template <typename C, typename T>
 inline constexpr bool has_intrinsic_model = requires { intrinsic_model<C, T>::make(); };
 
@@ -46,7 +46,7 @@ template <typename T, typename... Contracts> const auto& intrinsic_entries() {
   return entries;
 }
 
-template <typename T> const auto& intrinsic_capabilities() {
+template <typename T> const auto& intrinsic_bindings() {
   return intrinsic_entries<T, cap::scalar, cap::enumeration, cap::sequence, cap::sequence_identity,
                            cap::associative, cap::set, cap::tuple, cap::optional, cap::variant,
                            cap::owned_object>();

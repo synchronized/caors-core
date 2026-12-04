@@ -15,8 +15,8 @@ namespace caors::meta::cap {
 /** @brief 将标量适配提供的完整操作表冻结到同一绑定中。 */
 template <typename Traits>
   requires Traits::enabled
-struct capability_model<scalar, Traits> {
-  static capability_binding<scalar> make() {
+struct model<scalar, Traits> {
+  static binding<scalar> make() {
     if constexpr (requires { Traits::operations(); }) {
       return {Traits::operations(), {}};
     } else {

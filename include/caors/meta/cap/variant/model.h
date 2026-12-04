@@ -12,7 +12,7 @@ namespace caors::meta::cap {
 /** @brief 以编译期下标装配每个分支，所有候选均可安装时才提供切换操作。 */
 template <typename Traits>
   requires Traits::enabled && (Traits::size > 0)
-struct capability_model<variant, Traits> {
+struct model<variant, Traits> {
   using host = typename Traits::value_type;
   template <std::size_t I> using element = typename Traits::template alternative_type<I>;
   template <std::size_t I>
@@ -20,8 +20,7 @@ struct capability_model<variant, Traits> {
       (std::is_move_constructible_v<element<I>> ||
        meta::detail::meta_copy_constructible<element<I>>::value) &&
       requires(host& h, element<I>& e) { Traits::template install<I>(h, e); };
-  template <std::size_t... I>
-  static capability_binding<variant> assemble(std::index_sequence<I...>) {
+  template <std::size_t... I> static binding<variant> assemble(std::index_sequence<I...>) {
     static constexpr std::array types{&detail::related_type<element<I>>...};
     static constexpr std::array values{
         +[](const host& h) -> const void* { return Traits::template alternative<I>(h); }...};
@@ -54,8 +53,6 @@ struct capability_model<variant, Traits> {
                     return i < types.size() ? types[i](owner) : meta::type{};
                   }}};
   }
-  static capability_binding<variant> make() {
-    return assemble(std::make_index_sequence<Traits::size>{});
-  }
+  static binding<variant> make() { return assemble(std::make_index_sequence<Traits::size>{}); }
 };
 } // namespace caors::meta::cap

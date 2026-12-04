@@ -22,9 +22,9 @@ TEST_CASE("headers - meta value capabilities expose type facade", "[headers]") {
 namespace {
 struct type_only_contract;
 struct other_contract;
-template <typename C> class type_only_facade : public caors::meta::cap::type_capability_base<C> {
+template <typename C> class type_only_facade : public caors::meta::cap::facade_base<C> {
   friend class caors::meta::type;
-  using base = caors::meta::cap::type_capability_base<C>;
+  using base = caors::meta::cap::facade_base<C>;
   using base::base;
 
 public:
@@ -41,9 +41,8 @@ struct other_contract {
 template <typename C>
 concept host_queryable = requires(caors::meta::any_ref host) { host.template capability<C>(); };
 static_assert(!host_queryable<type_only_contract>);
-static_assert(
-    std::is_same_v<decltype(caors::meta::cap::capability_binding<type_only_contract>{}.data),
-                   caors::meta::cap::empty_data>);
+static_assert(std::is_same_v<decltype(caors::meta::cap::binding<type_only_contract>{}.data),
+                             caors::meta::cap::empty_data>);
 } // namespace
 
 TEST_CASE("类型级协议使用独立身份且无需对象视图", "[headers][capability]") {

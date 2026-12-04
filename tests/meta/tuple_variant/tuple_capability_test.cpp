@@ -64,7 +64,7 @@ TEST_CASE("位置视图使用宿主注册代选择的绑定", "[meta][tuple]") {
   namespace meta = caors::meta;
   namespace cap = meta::cap;
   using pair = std::pair<int, double>;
-  using model = cap::capability_model<cap::tuple, cap::tuple::traits_type<pair>>;
+  using model = cap::model<cap::tuple, cap::tuple::traits_type<pair>>;
   // 调换两个位置，让视图绕过注册代、直接使用原生操作表的错误可见。
   static const auto swapped = [] {
     auto binding = model::make();
@@ -74,7 +74,7 @@ TEST_CASE("位置视图使用宿主注册代选择的绑定", "[meta][tuple]") {
   REQUIRE_FALSE(types
                     .type<pair>(caors::guid::literal("d7357786-e420-4ed9-a84c-4dc7407ff014"),
                                 meta::resolve<pair>().name().view())
-                    .capability(cap::capability_binding<cap::tuple>{cap::tuple_ops{swapped}})
+                    .capability(cap::binding<cap::tuple>{cap::tuple_ops{swapped}})
                     .commit());
   auto registry = types.build().value();
   pair source{1, 3.5};

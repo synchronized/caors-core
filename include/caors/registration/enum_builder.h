@@ -69,8 +69,8 @@ public:
 
   /** @brief 按协议标识发布完整绑定，供类型和宿主查询。 */
   template <typename C>
-    requires meta::cap::capability_contract<C>
-  enum_builder& capability(meta::cap::capability_binding<C> binding) {
+    requires meta::cap::contract<C>
+  enum_builder& capability(meta::cap::binding<C> binding) {
     if (!status_)
       status_ = pending_.add_binding(std::move(binding));
     return *this;
@@ -233,8 +233,7 @@ public:
 
   enum_builder<T>& guid(caors::guid guid_value) { return builder_->guid(guid_value); }
 
-  template <meta::cap::capability_contract C>
-  enum_builder<T>& capability(meta::cap::capability_binding<C> binding) {
+  template <meta::cap::contract C> enum_builder<T>& capability(meta::cap::binding<C> binding) {
     return builder_->template capability<C>(std::move(binding));
   }
 

@@ -26,7 +26,7 @@ struct associative_data {
   bool owns_elements = false;
   bool complete_coverage = false;
   /** @brief 取得与当前键映射和比较策略一致的批量操作。 */
-  const detail::keyed_bulk_ops* (*select_bulk)(const capability_binding<associative>&) = nullptr;
+  const detail::keyed_bulk_ops* (*select_bulk)(const binding<associative>&) = nullptr;
 };
 template <typename T> struct associative_traits;
 class associative_facade;
@@ -38,7 +38,7 @@ struct associative {
   using data_type = associative_data;
   using facade_type = associative_facade;
   template <access A> using view_type = associative_view<A>;
-  static bool validate(const capability_binding<associative>& b) noexcept {
+  static bool validate(const binding<associative>& b) noexcept {
     return b.data.key_type && b.ops.contains && b.ops.visit && b.ops.size && b.ops.find &&
            b.data.mapped_type;
   }

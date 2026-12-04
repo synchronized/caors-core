@@ -7,8 +7,8 @@
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/model.h"
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 #include "caors/meta/detail/constructor_access.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
@@ -114,21 +114,20 @@ struct codec {
   using data_type = codec_data;
   using facade_type = codec_facade;
   template <meta::cap::access A> using view_type = codec_view<A>;
-  static bool validate(const meta::cap::capability_binding<codec>& b) noexcept {
+  static bool validate(const meta::cap::binding<codec>& b) noexcept {
     return b.data.owner && (b.ops.write || b.ops.construct || b.ops.restore_into ||
                             b.ops.write_fields || b.ops.construct_fields || b.ops.restore_fields);
   }
   /** @brief 为 T 装配逻辑回调。Children 指定可委托给子计划的原生字段类型。
    * 冻结计划优先使用接收上下文的重载。构造结果使用的资源须活过结果对象。 */
   template <typename T, typename Codec = detail::standard_codec<T>, typename... Children>
-  [[nodiscard]] static meta::cap::capability_binding<codec> of();
+  [[nodiscard]] static meta::cap::binding<codec> of();
 };
 
 /** @brief 借用实例执行逻辑 Codec。宿主须活过调用，恢复只对可写借用开放。 */
-template <meta::cap::access A>
-class codec_view final : public meta::cap::type_capability_view_base<codec, A> {
-  using base = meta::cap::type_capability_view_base<codec, A>;
-  friend class meta::cap::type_capability_base<codec>;
+template <meta::cap::access A> class codec_view final : public meta::cap::view_base<codec, A> {
+  using base = meta::cap::view_base<codec, A>;
+  friend class meta::cap::facade_base<codec>;
   using base::base;
 
 public:
@@ -156,10 +155,10 @@ public:
 };
 
 /** @brief 借用注册代中的绑定，查询本类型提供的 Codec 操作。 */
-class codec_facade final : public meta::cap::type_capability_base<codec> {
+class codec_facade final : public meta::cap::facade_base<codec> {
   friend class meta::type;
-  codec_facade(meta::type owner, const meta::cap::capability_binding<codec>* b) noexcept
-      : type_capability_base(owner, b && b->data.owner == owner.id() ? b : nullptr) {}
+  codec_facade(meta::type owner, const meta::cap::binding<codec>* b) noexcept
+      : facade_base(owner, b && b->data.owner == owner.id() ? b : nullptr) {}
 
 public:
   codec_facade() = default;
@@ -200,8 +199,8 @@ template <typename T, typename C> struct typed_codec {
 
 namespace caors::meta::cap {
 /** @brief 将强类型逻辑读写回调装配为同一份 Codec 绑定。 */
-template <typename Traits> struct capability_model<serialization::cap::codec, Traits> {
-  static capability_binding<serialization::cap::codec> make() {
+template <typename Traits> struct model<serialization::cap::codec, Traits> {
+  static binding<serialization::cap::codec> make() {
     using T = typename Traits::value_type;
     using Codec = typename Traits::implementation_type;
     static_assert(std::same_as<T, std::remove_cvref_t<T>> && std::is_object_v<T>);
@@ -236,7 +235,7 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
         };
     static_assert(writes || constructs || restores || writes_fields || constructs_fields ||
                   restores_fields);
-    capability_binding<serialization::cap::codec> codec;
+    binding<serialization::cap::codec> codec;
     codec.data.owner = type_id_of<T>();
     if constexpr (requires { Codec::nullable; })
       codec.data.nullable = Codec::nullable;
@@ -287,9 +286,8 @@ template <typename Traits> struct capability_model<serialization::cap::codec, Tr
 } // namespace caors::meta::cap
 
 namespace caors::serialization::cap {
-template <typename T, typename Codec, typename... Children>
-meta::cap::capability_binding<codec> codec::of() {
-  auto binding = meta::cap::capability_model<codec, detail::typed_codec<T, Codec>>::make();
+template <typename T, typename Codec, typename... Children> meta::cap::binding<codec> codec::of() {
+  auto binding = meta::cap::model<codec, detail::typed_codec<T, Codec>>::make();
   binding.data.dependencies = {&meta::cap::detail::related_type<Children>...};
   return binding;
 }

@@ -24,8 +24,7 @@ struct immovable {
 enum flag : signed char { disabled = -1, enabled = 2 };
 using namespace caors;
 using contract = meta::cap::enumeration;
-template <typename E>
-using model = meta::cap::capability_model<contract, meta::cap::enumeration_traits<E>>;
+template <typename E> using model = meta::cap::model<contract, meta::cap::enumeration_traits<E>>;
 constexpr auto state_id = guid::literal("498d4ecb-daa9-4698-bfad-3b66a5ccfed9");
 }
 

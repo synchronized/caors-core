@@ -5,8 +5,8 @@
 
 #include "caors/base/containers.h"
 #include "caors/meta/cap/owned_object/contract.h"
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
 
@@ -28,9 +28,9 @@ inline const owned_candidate* candidate_for(const meta::type& owner, const meta:
 }
 }
 /** @brief 查询声明基类和本代显式授权的可创建类型。 */
-class owned_object_facade final : public type_capability_base<owned_object> {
+class owned_object_facade final : public facade_base<owned_object> {
   friend class meta::type;
-  using type_capability_base<owned_object>::type_capability_base;
+  using facade_base<owned_object>::facade_base;
 
 public:
   owned_object_facade() = default;
@@ -43,12 +43,11 @@ public:
   }
 };
 /** @brief 只借用宿主；替换或清空所有者会使先前的对象借用失效。 */
-template <access A>
-class owned_object_view final : public type_capability_view_base<owned_object, A> {
-  friend class type_capability_base<owned_object>;
+template <access A> class owned_object_view final : public view_base<owned_object, A> {
+  friend class facade_base<owned_object>;
   template <cap::access> friend class owned_object_view;
-  using base = type_capability_view_base<owned_object, A>;
-  owned_object_view(any_ref host, const capability_binding<owned_object>* b) noexcept
+  using base = view_base<owned_object, A>;
+  owned_object_view(any_ref host, const binding<owned_object>* b) noexcept
       : base(std::move(host), b) {}
 
 public:

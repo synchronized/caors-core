@@ -5,16 +5,16 @@
 
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/detail/keyed_view_base.h"
-#include "caors/meta/cap/type_capability_base.h"
+#include "caors/meta/cap/facade_base.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/key_step.h"
 #include "caors/meta/value/value_ref.h"
 namespace caors::meta::cap {
 /** @brief 映射的类型描述，借用此注册代选中的绑定。 */
-class associative_facade final : public type_capability_base<associative> {
+class associative_facade final : public facade_base<associative> {
   friend class meta::type;
-  associative_facade(meta::type owner, const capability_binding<associative>* binding) noexcept
-      : type_capability_base<associative>(owner, binding) {
+  associative_facade(meta::type owner, const binding<associative>* binding) noexcept
+      : facade_base<associative>(owner, binding) {
     if (!binding) {
       binding_ = nullptr;
       return;
@@ -45,10 +45,10 @@ public:
 /** @brief 映射对象视图。键只读，访问按原生比较器或哈希等价关系进行。 */
 template <cap::access A>
 class associative_view final : public detail::keyed_view_base<associative, A> {
-  friend class type_capability_base<associative>;
+  friend class facade_base<associative>;
   template <cap::access> friend class associative_view;
   using base = detail::keyed_view_base<associative, A>;
-  associative_view(any_ref host, const capability_binding<associative>* binding) noexcept
+  associative_view(any_ref host, const binding<associative>* binding) noexcept
       : base(std::move(host), binding) {}
   bool accepts(any_ref key) const {
     return this->valid() && key.valid() &&

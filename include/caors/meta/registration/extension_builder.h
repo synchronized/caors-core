@@ -75,7 +75,7 @@ public:
     }
   }
   /** @brief 安装完整绑定，允许覆盖固有能力，同代显式绑定只能有一份。 */
-  template <typename C> extension_builder& capability(cap::capability_binding<C> binding) {
+  template <typename C> extension_builder& capability(cap::binding<C> binding) {
     if (!editable())
       return *this;
     const auto key = cap::contract_id<C>();
@@ -102,7 +102,7 @@ public:
   extension_builder& capability() {
     if (!editable())
       return *this;
-    return capability<C>(cap::capability_model<C, Traits>::make());
+    return capability<C>(cap::model<C, Traits>::make());
   }
   /** @brief 将整份扩展交给构建器，未提交的扩展随子构建器销毁。 */
   [[nodiscard]] error commit() {

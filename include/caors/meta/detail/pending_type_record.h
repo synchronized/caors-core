@@ -138,7 +138,7 @@ public:
   }
 
   /** @brief 校验整份绑定并按协议标识保存，供各注册入口共用。 */
-  template <typename C> [[nodiscard]] error add_binding(cap::capability_binding<C> binding) {
+  template <typename C> [[nodiscard]] error add_binding(cap::binding<C> binding) {
     if constexpr (requires { C::validate(binding); }) {
       if (!C::validate(binding))
         return registration_errc::invalid_argument;

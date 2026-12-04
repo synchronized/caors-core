@@ -156,7 +156,7 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
           "[serialization][capability]") {
   namespace cap = caors::meta::cap;
   using native = std::set<int>;
-  auto binding = cap::capability_model<cap::set, cap::set_traits<native>>::make();
+  auto binding = cap::model<cap::set, cap::set_traits<native>>::make();
   binding.ops.visit = [](const void* host, void* ctx, cap::detail::keyed_visitor visitor) {
     const auto& keys = *static_cast<const native*>(host);
     return keys.empty() || visitor(ctx, &*keys.rbegin(), nullptr);

@@ -29,7 +29,7 @@ struct tuple {
   using ops_type = tuple_ops;
   using facade_type = tuple_facade;
   template <access A> using view_type = tuple_view<A>;
-  static bool validate(const capability_binding<tuple>& b) noexcept {
+  static bool validate(const binding<tuple>& b) noexcept {
     for (const auto& slot : b.ops.elements)
       if (!slot.type || !slot.element)
         return false;

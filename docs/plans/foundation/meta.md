@@ -77,7 +77,7 @@ struct native_type_descriptor {
     size_t size, alignment;
     const storage_ops* storage;
     native_type_ops native;
-    span<const capability_entry> intrinsic_capabilities;
+    span<const capability_entry> intrinsic_bindings;
 };
 class type {
     const registry* registry_ = nullptr;
@@ -207,7 +207,7 @@ MRV06：Argument 不保存 consumed；显式借用调用由注册者和调用者
 
 ### 通用机制 MC01–09
 - MC01/02：开放非互斥协议；不使用 type_kind 分类，不新增 object/record/choice/flags/serializable/installable/indirect 通用协议。Native Ops、Property、Metadata 独立。
-- MC03/04：`capability_binding<C>{C::ops_type ops, C::data_type data}`，空 Data 可用 no_unique_address；无 Data 的 Contract 统一通过默认空类型适配。Ops 类型擦除，Data 不可变、可拥有配置，不得有业务可变状态、缓存或 Registry 强引用环。
+- MC03/04：`binding<C>{C::ops_type ops, C::data_type data}`，空 Data 可用 no_unique_address；无 Data 的 Contract 统一通过默认空类型适配。Ops 类型擦除，Data 不可变、可拥有配置，不得有业务可变状态、缓存或 Registry 强引用环。
 - MC05：Intrinsic 与 Registry 使用同一 Binding 布局；Registry 整体优先，无逐操作回退、合并或 configure_capability；重复 Contract 拒绝。
 - MC06：规范适配头提供固定 intrinsic 候选集合，不能因 include 顺序或领域模块聚合改变 Native Descriptor；外部扩展优先显式 Registry 注册。关联 descriptor 延迟 thunk，避免递归初始化；模板递归另行限制。
 - MC07/08：Facade 类型级，View 绑定真实 Any Ref，复用同一个 Binding，不重新查询；要求同 Registry 和匹配原生类型。浅 const，权限降级不重新选择 Binding；不绑定 Value Ref，候选写回由 modify 管理。均不保活 Registry/宿主。
@@ -264,7 +264,7 @@ MC24 `caors::meta::cap`，内部 detail；MC25 按能力聚合，CAORS 使用 .h
 ```
 meta/cap/
   contract.h binding.h model.h access.h
-  type_capability_base.h type_capability_view_base.h
+  facade_base.h view_base.h
   sequence.h
   sequence/contract.h
   sequence/traits.h
@@ -273,11 +273,11 @@ meta/cap/
 ```
 其余能力按需拆分，不强制空文件。contract.h 定义 Contract/Ops/Data 和关联类型前置声明；sequence.h 定义 Facade/View；traits.h 强类型适配；model.h 擦除装配。普通使用者 include sequence.h；规范 descriptor 装配入口保证完整一致 Traits。通用发现实现位于 meta/detail。
 
-MC26 命名：`sequence`、`sequence_ops`、`sequence_data`、`sequence_facade`、`sequence_view<Access>`、`sequence_traits<T>`；不使用 sequence_contract/sequence_capability/basic_sequence_view 作为第二套名称。MC26 修订：Contract 以协议类型自身的 Base `type_id` 标识，`cap::contract_id<C>()` 返回 `type_id_of<C>()`。宿主类型与 Ops 类型分别按各自的类型取号。Contract 关联 ops_type/data_type/facade_type、可选 view_type<Access>/traits_type<T>。Contract 完整时 Facade/View 可仅前置声明；Concept 不要求其完整或可构造，避免循环。
+MC26 命名：`sequence`、`sequence_ops`、`sequence_data`、`sequence_facade`、`sequence_view<Access>`、`sequence_traits<T>`；不使用 sequence_contract/sequence_capability/basic_sequence_view 作为第二套名称。通用协议使用 `cap::contract`、`cap::binding<C>`。协议描述使用 `cap::contract_traits<C>`、`cap::contract_info` 和 `cap::contract_info_of<C>()`，Proxy 协议构建器使用 `cap::proxy::builder`。Contract 以协议类型自身的 Base `type_id` 标识，`cap::contract_id<C>()` 返回 `type_id_of<C>()`。宿主类型与 Ops 类型分别按各自的类型取号。Contract 关联 ops_type/data_type/facade_type、可选 view_type<Access>/traits_type<T>。Contract 完整时 Facade/View 可仅前置声明；Concept 不要求其完整或可构造，避免循环。
 
-MC27 `capability_model<C,Traits>` 唯一模板扩展点，各 Contract 偏特化；Traits 默认 enabled=false，启用提供 value_type 和协议关联类型，强类型操作不接触 void*/Registry/Serialization；Model 检查实际可行性、生成 Ops/Binding，非业务入口。
+MC27 `model<C,Traits>` 唯一模板扩展点，各 Contract 偏特化；Traits 默认 enabled=false，启用提供 value_type 和协议关联类型，强类型操作不接触 void*/Registry/Serialization；Model 检查实际可行性、生成 Ops/Binding，非业务入口。
 
-MC28 非 CRTP `type_capability_base<C>`、`type_capability_view_base<C,Access>`；Facade 保存 type+selected binding，View 保存 host+同一 binding；不公开任意 Ops 注入。View 提供 access/is_mutable、valid/get_type/data/as_const，浅 const，权限不可提升。纯类型级能力不实例化 View。具体访问权限 Ops 签名仍待编译原型，不能让只读 host 产生可写 Value Ref。
+MC28 非 CRTP `facade_base<C>`、`view_base<C,Access>`；Facade 保存 type+selected binding，View 保存 host+同一 binding；不公开任意 Ops 注入。View 提供 access/is_mutable、valid/get_type/data/as_const，浅 const，权限不可提升。纯类型级能力不实例化 View。具体访问权限 Ops 签名仍待编译原型，不能让只读 host 产生可写 Value Ref。
 
 MC29 `type.capability<C>() -> C::facade_type`（缺失空 Facade），`facade.bind(host)` 与 `host.capability<C>() -> result<C::view_type<A>>`；绑定失败明确错误；无 View 的 Contract 不开放实例入口。MC30 外部 Contract 在领域命名空间如 gneiss::animation::cap，Model 偏特化在 caors::meta::cap，显式注册；不为已有 identity_reference 重复定义 Asset Reference。
 

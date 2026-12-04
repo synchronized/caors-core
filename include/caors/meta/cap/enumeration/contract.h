@@ -65,7 +65,7 @@ struct enumeration {
   using data_type = enumeration_data;
   using facade_type = enumeration_facade;
   template <access A> using view_type = enumeration_view<A>;
-  static bool validate(const capability_binding<enumeration>& b) noexcept {
+  static bool validate(const binding<enumeration>& b) noexcept {
     if (!b.ops.read || !b.ops.in_range || !b.data.underlying_type)
       return false;
     for (const auto& e : b.data.entries)

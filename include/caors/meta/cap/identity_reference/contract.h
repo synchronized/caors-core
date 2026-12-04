@@ -29,7 +29,7 @@ struct identity_reference {
   using data_type = identity_reference_data;
   using facade_type = identity_reference_facade;
   template <access A> using view_type = identity_reference_view<A>;
-  static bool validate(const capability_binding<identity_reference>& b) noexcept {
+  static bool validate(const binding<identity_reference>& b) noexcept {
     return b.ops.read && b.data.domain && b.data.target_type;
   }
 };

@@ -54,7 +54,7 @@ struct sequence_data {
   bool owns_elements = false;
   bool complete_coverage = false;
   /** @brief 返回与当前元素映射一致的批量操作；空表示逐元素访问。 */
-  const sequence_bulk_ops* (*select_bulk)(const capability_binding<sequence>&) = nullptr;
+  const sequence_bulk_ops* (*select_bulk)(const binding<sequence>&) = nullptr;
   bool operator==(const sequence_data&) const = default;
 };
 template <typename T> struct sequence_traits;
@@ -67,7 +67,7 @@ struct sequence {
   using data_type = sequence_data;
   using facade_type = sequence_facade;
   template <access A> using view_type = sequence_view<A>;
-  static bool validate(const capability_binding<sequence>& b) noexcept {
+  static bool validate(const binding<sequence>& b) noexcept {
     return b.ops.valid() && b.data.element_type &&
            (b.data.fixed_extent == dynamic_sequence_size || (!b.ops.insert && !b.ops.erase));
   }

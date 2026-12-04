@@ -29,7 +29,7 @@ struct variant {
   using data_type = variant_data;
   using facade_type = variant_facade;
   template <access A> using view_type = variant_view<A>;
-  static bool validate(const capability_binding<variant>& b) noexcept {
+  static bool validate(const binding<variant>& b) noexcept {
     return b.data.count && b.data.alternative_type && b.ops.index && b.ops.value;
   }
 };

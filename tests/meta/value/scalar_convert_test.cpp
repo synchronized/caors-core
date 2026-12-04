@@ -112,10 +112,9 @@ TEST_CASE("本代标量构造操作支持无默认构造的目标", "[meta][scal
   using scalar = meta::cap::scalar;
   meta::registry_builder builder;
   constexpr auto id = guid::literal("351b91df-8f66-46b7-87de-bf1af35f39cf");
-  REQUIRE_FALSE(
-      builder.type<quantity>(id)
-          .capability<scalar>(meta::cap::capability_model<scalar, quantity_traits>::make())
-          .commit());
+  REQUIRE_FALSE(builder.type<quantity>(id)
+                    .capability<scalar>(meta::cap::model<scalar, quantity_traits>::make())
+                    .commit());
   auto registry = builder.build().value();
   quantity stored{5};
   auto target = meta::value_ref::direct(meta::any_ref::from(registry.resolve<quantity>(), &stored));

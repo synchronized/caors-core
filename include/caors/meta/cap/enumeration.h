@@ -4,8 +4,8 @@
 #pragma once
 
 #include "caors/meta/cap/enumeration/contract.h"
-#include "caors/meta/cap/type_capability_base.h"
-#include "caors/meta/cap/type_capability_view_base.h"
+#include "caors/meta/cap/facade_base.h"
+#include "caors/meta/cap/view_base.h"
 #include "caors/meta/detail/type_access.h"
 
 #include <optional>
@@ -13,9 +13,9 @@
 
 namespace caors::meta::cap {
 /** @brief 查询枚举声明；名称和条目视图借用本注册代的完整绑定。 */
-class enumeration_facade final : public type_capability_base<enumeration> {
+class enumeration_facade final : public facade_base<enumeration> {
   friend class meta::type;
-  using type_capability_base<enumeration>::type_capability_base;
+  using facade_base<enumeration>::facade_base;
 
 public:
   enumeration_facade() = default;
@@ -43,12 +43,11 @@ public:
   }
 };
 /** @brief 对真实宿主精确读写枚举；未登记的名称不会触发字符串驻留。 */
-template <access A>
-class enumeration_view final : public type_capability_view_base<enumeration, A> {
-  friend class type_capability_base<enumeration>;
+template <access A> class enumeration_view final : public view_base<enumeration, A> {
+  friend class facade_base<enumeration>;
   template <cap::access> friend class enumeration_view;
-  using base = type_capability_view_base<enumeration, A>;
-  enumeration_view(any_ref host, const capability_binding<enumeration>* b) noexcept
+  using base = view_base<enumeration, A>;
+  enumeration_view(any_ref host, const binding<enumeration>* b) noexcept
       : base(std::move(host), b) {}
 
 public:

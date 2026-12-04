@@ -13,9 +13,9 @@ namespace caors::meta::cap {
 /** @brief 从领域提供的宿主、引用域、声明目标及强类型读写函数生成显式注册绑定。 */
 template <typename Traits>
   requires Traits::enabled && (!std::is_void_v<std::remove_cvref_t<typename Traits::domain_type>>)
-struct capability_model<identity_reference, Traits> {
+struct model<identity_reference, Traits> {
   using native = typename Traits::value_type;
-  static capability_binding<identity_reference> make() {
+  static binding<identity_reference> make() {
     const auto domain = base::type_id_of<typename Traits::domain_type>();
     identity_reference_ops ops{};
     ops.read = [](const void* p) -> base::guid {

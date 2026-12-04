@@ -106,7 +106,7 @@ TEST_CASE("位向量按索引读写，扩容后重新定位且不暴露元素地
 TEST_CASE("本代只读代理绑定保留读取能力并拒绝写回", "[meta][capability]") {
   namespace cap = meta::cap;
   using bits = std::vector<bool>;
-  auto binding = cap::capability_model<cap::sequence, cap::sequence_traits<bits>>::make();
+  auto binding = cap::model<cap::sequence, cap::sequence_traits<bits>>::make();
   binding.ops.write_proxy = nullptr;
   meta::registry_builder builder;
   REQUIRE_FALSE(builder.type<bits>(guid::literal("024b4651-2244-4934-85eb-f0f3639447ff"))

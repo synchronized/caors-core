@@ -74,7 +74,7 @@ build_diagnostic validate_representations(const registry_state& state) {
         break;
       }
       path.push_back(record);
-      const auto& binding = *static_cast<const cap::capability_binding<cap::representation>*>(raw);
+      const auto& binding = *static_cast<const cap::binding<cap::representation>*>(raw);
       if (!cap::representation::validate(binding))
         return {
             registration_errc::invalid_argument, record->id(), record->name(), {}, {}, contract};
