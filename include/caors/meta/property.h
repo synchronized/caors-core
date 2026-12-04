@@ -7,7 +7,7 @@
 #include "caors/meta/argument.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
-#include "caors/meta/value/any_ref.h"
+#include "caors/meta/value/value_ref.h"
 
 #include <cstddef>
 #include <optional>
@@ -40,8 +40,7 @@ struct property_write_options {
 /**
  * @brief 属性反射只读视图。
  *
- * `meta::property` 是全局 `meta::registry` 返回的属性只读句柄。属性数据注册后不可撤销，
- * 因此有效视图可以在进程生命周期内稳定使用。
+ * 属性句柄借用声明记录，所属注册表须在使用句柄期间存活。
  */
 class CAORS_API property final {
 public:
@@ -65,6 +64,13 @@ public:
   [[nodiscard]] std::size_t offset() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
+
+  /** @brief 绑定本代宿主上的实例属性，支持继承。宿主不匹配时返回空位置。
+   * 位置借用宿主和注册表，两者须在使用位置期间存活。
+   */
+  [[nodiscard]] value_ref bind(any_ref host) const;
+  /** @brief 从只读宿主取得只读属性位置。 */
+  [[nodiscard]] const_value_ref bind(const_any_ref host) const;
 
   /** @brief 获取实例属性值的精确 C++ 拷贝。 */
   [[nodiscard]] any get_any(const const_any_ref& object) const;

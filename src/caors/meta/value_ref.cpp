@@ -6,6 +6,7 @@
 #include "caors/meta/cap/sequence/visit.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/value/key_step.h"
+#include "detail/property_binding.h"
 
 namespace caors::meta {
 namespace {
@@ -197,7 +198,7 @@ template <typename Address> struct located_element {
 };
 
 struct property_location {
-  property_binding binding;
+  detail::property_binding binding;
   any_ref host;
 
   location_access access() const {
@@ -265,13 +266,16 @@ template <bool Mutable> basic_value_ref<Mutable> basic_value_ref<Mutable>::direc
   return locate(std::move(native), direct_location{std::move(object)});
 }
 
-template <bool Mutable>
-basic_value_ref<Mutable> basic_value_ref<Mutable>::property(property_binding binding,
-                                                            any_ref host) {
-  if (!binding.accepts(host))
+value_ref property::bind(any_ref host) const {
+  auto binding = detail::property_binding::compile(host.get_type(), *this);
+  if (!binding || !host)
     return {};
-  auto native = binding.value_type();
-  return locate(std::move(native), property_location{std::move(binding), std::move(host)});
+  auto native = binding->value_type();
+  return value_ref::locate(native, property_location{std::move(*binding), host});
+}
+
+const_value_ref property::bind(const_any_ref host) const {
+  return bind(detail::any_ref_access::read_only(host)).as_const();
 }
 
 template <bool Mutable>
@@ -370,8 +374,8 @@ basic_value_ref<Mutable>::bound_variant(any_ref host, const cap::binding<cap::va
 template class basic_value_ref<true>;
 template class basic_value_ref<false>;
 
-value_ref property_binding::bind(any_ref host) const { return value_ref::property(*this, host); }
-const_value_ref property_binding::bind(const_any_ref host) const {
-  return const_value_ref::property(*this, host);
+value_ref detail::property_binding::bind(any_ref host) const {
+  return accepts(host) ? value_ref::locate(value_type(), property_location{*this, host})
+                       : value_ref{};
 }
 } // namespace caors::meta

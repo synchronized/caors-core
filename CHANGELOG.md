@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 实例属性的位置改由 `property.bind(host)` 定位。原先包含 `caors/meta/property_binding.h` 的调用方改为包含 `caors/meta/property.h`。原生属性路径现在也可以按名访问继承字段。[反射值与位置](docs/reference/meta-values.md)
+
 - 基础容器统一在 Base，每种容器有同名公共头，聚合入口为 `caors/base/containers.h`。原 `caors/core/containers.h` 的使用方改用 Base 头；`hash_map/hash_set` 改用 `base::unordered_map/unordered_set`，按默认反射名称查询时，前缀也从 `caors.hash_map`、`caors.hash_set` 改为 `caors.unordered_map`、`caors.unordered_set`。字符串可用 `base::make_string(resource)` 创建，其余容器通过构造函数选取资源。[基础容器用法](docs/reference/core.md#基础容器)
 
 - 移除 `caors/meta/property_constraints.h` 及其范围、默认值、必填、非空和候选值注册函数。原 `property.schema()` 的调用方可登记编辑器或配置模块自有的属性注解，并通过 `property.metadata().find<T>()` 查询；存档字段必填继续使用 `serialization::field::required`。[属性注解迁移](docs/reference/meta.md#属性约束)

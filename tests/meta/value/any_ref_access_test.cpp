@@ -165,11 +165,11 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   host object;
   auto mut = meta::make_any_ref(type, object);
   auto ro = meta::make_any_ref(type, std::as_const(object));
-  auto binding = meta::property_binding::bind(registry, type, caors::string_name{"number"}).value();
-  auto position = binding.bind(ro);
+  const auto field = type.find_property("number");
+  auto position = field.bind(ro);
   static_assert(std::same_as<decltype(position), meta::const_value_ref>);
   CHECK(position.try_borrow_const().try_cast<int>() == &object.number);
-  REQUIRE(binding.bind(mut).try_borrow().try_set(8));
+  REQUIRE(field.bind(mut).try_borrow().try_set(8));
   const meta::value_path path{meta::property_step{"number"}};
   auto read_path = meta::read_path(registry, ro, path);
   REQUIRE(read_path);
@@ -190,8 +190,6 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   CHECK(object.number == 11);
   auto other = build();
   auto foreign = meta::make_any_ref(other, mut);
-  CHECK_FALSE(meta::property_binding::bind(other, type.property_at(0)));
-  auto field = type.find_property("number");
   CHECK(field.get_ref(ro).get_type().same_context_type(registry.resolve<int>()));
   CHECK_FALSE(field.get_ref(foreign));
   CHECK_FALSE(field.try_set_any(foreign, meta::any::from(0)));
@@ -207,7 +205,7 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   auto returned = inspect.invoke(ro);
   REQUIRE(returned);
   CHECK(returned.value().get_type().same_context_type(registry.resolve<int>()));
-  CHECK_FALSE(binding.bind(foreign).valid());
+  CHECK_FALSE(field.bind(foreign).valid());
   CHECK(inspect.invoke(foreign).failure_reason() == meta::invoke_failure_reason::invalid_object);
 }
 struct prefix {

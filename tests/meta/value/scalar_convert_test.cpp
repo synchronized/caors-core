@@ -58,8 +58,7 @@ TEST_CASE("标量转换经过正式 setter，预检和只写位置均不读旧�
   meter object;
   auto owner = registry.resolve<meter>();
   auto location = [&](const char* name) {
-    auto binding = meta::property_binding::bind(registry, owner, string_name{name}).value();
-    return meta::value_ref::property(binding, meta::any_ref::from(owner, &object));
+    return owner.find_property(name).bind(meta::any_ref::from(owner, &object));
   };
   auto target = location("write");
   CHECK(target.writable());

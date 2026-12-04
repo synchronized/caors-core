@@ -445,7 +445,7 @@ private:
           return at_field(plan_error{errc::invalid_field}, name);
         if (!names.insert(name).second)
           return at_field(plan_error{errc::duplicate_name}, name);
-        auto reader = meta::property_binding::bind(plans_.registry, type, property);
+        auto reader = meta::detail::property_binding::compile(type, property);
         if (!reader)
           return at_field(plan_error{reader.error()}, name);
         auto child = compile(reader->value_type(), depth + 1);

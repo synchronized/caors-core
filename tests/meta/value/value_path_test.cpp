@@ -74,6 +74,37 @@ template <typename T> meta::any_ref ref(const meta::registry_ref& r, T& value) {
   return meta::any_ref::from(r.resolve<T>(), &value);
 }
 
+struct first_base {
+  int sentinel = 23;
+};
+struct derived_leaf : first_base, leaf {};
+
+TEST_CASE("派生宿主按名定位非首基类的属性并调用只写 setter", "[meta][path]") {
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<leaf>(leaf_id)
+                    .property<&leaf::number>("number")
+                    .property<nullptr, &leaf::install>("write")
+                    .commit());
+  REQUIRE_FALSE(builder.type<derived_leaf>(root_id).base<leaf>().commit());
+  const auto registry = builder.build().value();
+  std::string log;
+  derived_leaf object{{}, {4, &log}};
+  auto host = ref(registry, object);
+  const meta::value_path number{meta::property_step{"number"}};
+  auto location = meta::resolve_path(registry, host.as_const(), number);
+  REQUIRE(location);
+  CHECK(location->try_borrow_const().try_cast<int>() == &object.number);
+  const meta::value_path write{meta::property_step{"write"}};
+  auto target = meta::resolve_path<read_write>(registry, host, write);
+  REQUIRE(target);
+  CHECK_FALSE(target->readable());
+  int value = 9;
+  REQUIRE(target->set(ref(registry, value)));
+  CHECK(object.number == 9);
+  CHECK(object.sentinel == 23);
+  CHECK(log == "L");
+}
+
 TEST_CASE("原生路径保活临时 getter，解析持久位置要求中间节点可借用", "[meta][path]") {
   auto r = types();
   std::string log;

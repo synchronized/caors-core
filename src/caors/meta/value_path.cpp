@@ -7,6 +7,9 @@
 #include "caors/meta/cap/optional.h"
 #include "caors/meta/cap/variant.h"
 
+#include "caors/meta/property.h"
+#include "caors/meta/registry_ref.h"
+
 #include <forward_list>
 
 namespace caors::meta {
@@ -31,11 +34,13 @@ location<A> next_location(const registry_ref& registry, any_ref host, const valu
       [&](const auto& part) -> ref {
         using step_type = std::remove_cvref_t<decltype(part)>;
         if constexpr (std::same_as<step_type, property_step>) {
-          auto name = string_name::find(part.name);
-          if (!name)
+          if (!registry.owns(host.get_type()))
             return {};
-          auto binding = property_binding::bind(registry, host.get_type(), *name);
-          return binding ? ref::property(*binding, host) : ref{};
+          const auto member = host.get_type().find_property(part.name, member_search::include_bases);
+          if constexpr (A == cap::access::read_write)
+            return member.bind(host);
+          else
+            return member.bind(host.as_const());
         } else if constexpr (std::same_as<step_type, index_step>) {
           return ref::sequence_element(host, part.index);
         } else if constexpr (std::same_as<step_type, identity_step>) {

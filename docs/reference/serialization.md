@@ -253,7 +253,7 @@ auto restored = root.restore_into(ref, saved);
 
 需要用完整输入替换原值时，在根上登记 `plan_operation::replace`，然后调用
 `root.replace(meta::value_ref::direct(ref), input)`。若目标是属性，可用
-`meta::value_ref::property(binding, host)` 定位。执行先检查目标注册代、原生类型和写入权限，
+`property.bind(host)` 定位。执行先检查目标注册代、原生类型和写入权限，
 再构造独立候选。缺失的可选字段沿用候选的构造初值。构造失败会返回原始错误，目标保持原值。
 安装调用一次原生赋值或登记的 setter，目标属性的 getter 不参与此步骤。原生写入失败时，
 目标状态遵循该赋值或 setter 的保证。

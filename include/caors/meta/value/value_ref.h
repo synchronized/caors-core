@@ -3,13 +3,14 @@
 
 #pragma once
 
+#include "caors/base/result.h"
 #include "caors/core/erased_storage.h"
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/cap/sequence/contract.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
-#include "caors/meta/property_binding.h"
+#include "caors/meta/value/any_ref.h"
 
 namespace caors::meta {
 
@@ -44,18 +45,10 @@ public:
   basic_value_ref() = default;
   /** @brief 创建直接位置。源引用的只读性始终生效。 */
   [[nodiscard]] static CAORS_API basic_value_ref direct(any_ref object);
-  /** @brief 定位本地实例属性。宿主类型或注册代不匹配时返回空位置。 */
-  [[nodiscard]] static CAORS_API basic_value_ref property(property_binding binding, any_ref host);
-
   [[nodiscard]] static basic_value_ref direct(const_any_ref object)
     requires(!Mutable)
   {
     return direct(detail::any_ref_access::read_only(object));
-  }
-  [[nodiscard]] static basic_value_ref property(property_binding binding, const_any_ref host)
-    requires(!Mutable)
-  {
-    return property(std::move(binding), detail::any_ref_access::read_only(host));
   }
 
   /** @brief 按下标定位序列。每次操作重新查找，越界时暂不可用，原宿主须继续存活。 */

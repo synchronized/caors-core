@@ -13,7 +13,7 @@
 #include "caors/meta/cap/representation.h"
 #include "caors/meta/cap/sequence_identity/contract.h"
 #include "caors/meta/cap/variant/contract.h"
-#include "caors/meta/property_binding.h"
+#include "../../meta/detail/property_binding.h"
 #include "caors/serialization/plan_set.h"
 
 #include <optional>
@@ -50,7 +50,7 @@ struct diagnostic_context {
 
 struct plan_field {
   base::string name;
-  meta::property_binding binding;
+  meta::detail::property_binding binding;
   std::size_t child;
   bool required;
   bool constructor_argument = false;
@@ -125,7 +125,7 @@ struct plan_node {
 };
 
 // 优先就地恢复可写成员。只有构造入口的 Codec 需要可安装完整候选的字段位置。
-inline bool constructs_for_field(const plan_node& child, const meta::property_binding& field) {
+inline bool constructs_for_field(const plan_node& child, const meta::detail::property_binding& field) {
   if (child.representation)
     return field.can_set();
   if (!child.codec || !child.codec.can_construct() ||

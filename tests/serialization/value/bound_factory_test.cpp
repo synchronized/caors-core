@@ -189,8 +189,8 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   auto root = plans.find(native).value();
   quantity_slot slot;
   auto owner = registry.resolve<quantity_slot>();
-  auto binding = meta::property_binding::bind(registry, owner, string_name{"stored"}).value();
-  auto target = meta::value_ref::property(binding, meta::any_ref::from(owner, &slot));
+  const auto field = owner.find_property("stored");
+  auto target = field.bind(meta::any_ref::from(owner, &slot));
   CHECK_FALSE(root.construct(data(2)));
   REQUIRE_FALSE(root.replace(target, data(-1)));
   CHECK(calls == 1);
@@ -215,7 +215,7 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   REQUIRE(root.replace(direct, data(12)));
   CHECK(slot.stored.value == 12);
   auto readonly =
-      meta::value_ref::property(binding, meta::any_ref::from(owner, &std::as_const(slot)));
+      field.bind(meta::any_ref::from(owner, &std::as_const(slot)));
   const auto before = calls;
   auto wrong = meta::value_ref::direct(meta::any_ref::from(slot.stored));
   CHECK_FALSE(root.replace(wrong, data(3)));
