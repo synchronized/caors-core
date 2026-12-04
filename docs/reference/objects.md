@@ -290,7 +290,7 @@ public:
 
 ## 创建和销毁
 
-需要按注册名创建实例时，在具体类型的注册链上调用 `.factory()`。用 `type.find_construction(meta::construction_source::factory)` 选择无参工厂，调用 `factory->invoke(type, {}, resource)` 取得 `result<meta::any>`。先检查拥有值，再用 `registry.upcast()` 获取已登记基类的借用指针。拥有值析构时释放实例，调用方须让指定的内存资源存活至释放完成。工厂注册和实例创建见[工厂测试](../../tests/meta/factory/factory_test.cpp)。
+需要按注册名调用无参构造时，登记 `.constructor<>()` 并选择 `construction_source::constructor`。需要按原分配方式销毁实例时，登记显式回调 `.factory(construct, destroy)`。用 `type.find_construction(meta::construction_source::factory)` 选择无参工厂，调用 `factory->invoke(type, {}, resource)` 取得 `result<meta::any>`。先检查拥有值，再用 `registry.upcast()` 获取已登记基类的借用指针。拥有值析构时释放实例，调用方须让指定的内存资源存活至释放完成。工厂注册和实例创建见[工厂测试](../../tests/meta/factory/factory_test.cpp)。
 
 ## 当前已实现能力
 

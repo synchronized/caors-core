@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/memory/resource.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/error.h"
 #include "caors/registration.h"
@@ -15,6 +16,14 @@ struct actor {
   int health = 8;
 };
 struct player : first_base, actor {};
+
+void* create_player(caors::memory_resource* resource) {
+  return caors::memory::make<player>(resource);
+}
+
+void destroy_player(caors::memory_resource* resource, void* object) noexcept {
+  caors::memory::destroy(static_cast<player*>(object), resource);
+}
 }
 
 TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调整地址", "[meta][registry]") {
@@ -22,8 +31,10 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
   meta::registry registry;
   constexpr auto id = guid::literal("b728d8f3-f03b-4178-a972-adcbc7459350");
   REQUIRE_FALSE(registration::type_<actor>(registry, "test.actor").guid(id).commit());
-  REQUIRE_FALSE(
-      registration::type_<player>(registry, "test.player").parent<actor>().factory().commit());
+  REQUIRE_FALSE(registration::type_<player>(registry, "test.player")
+                    .parent<actor>()
+                    .factory(&create_player, &destroy_player)
+                    .commit());
   auto type = registry.find_type("test.player");
   REQUIRE(registry.is_a(type.id(), type_id_of<actor>()));
   tracking_resource resource{&get_system_memory_resource()};

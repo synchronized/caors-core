@@ -12,10 +12,6 @@
 
 namespace caors::tests::meta_type_factory {
 
-struct default_factory_type {
-  int value = 11;
-};
-
 struct missing_default_factory_type {
   explicit missing_default_factory_type(int input) : value(input) {}
 

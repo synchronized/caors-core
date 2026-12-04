@@ -7,11 +7,12 @@
 #include "meta_type_factory_test_support.h"
 
 using namespace caors::tests::meta_type_factory;
-TEST_CASE("meta type - default factory rejects non-default-constructible types", "[meta]") {
+TEST_CASE("meta type - zero argument constructor rejects non-default-constructible types",
+          "[meta]") {
   caors::meta::registry test_registry;
   auto builder = caors::registration::type_<missing_default_factory_type>(
       test_registry, "caors.test.type.factory_missing_default");
-  builder.factory();
+  builder.constructor<>();
 
   CHECK(builder.commit() == caors::meta::registration_errc::invalid_type);
   CHECK_FALSE(caors::meta::find<missing_default_factory_type>(test_registry));
@@ -66,11 +67,11 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   CHECK(duplicate.commit() == caors::meta::registration_errc::duplicate_id);
 }
 
-TEST_CASE("meta type - factory registers resource-aware default construction", "[meta]") {
+TEST_CASE("meta type - factory registers resource-aware custom construction", "[meta]") {
   caors::meta::registry test_registry;
-  auto builder = caors::registration::type_<default_factory_type>(
-      test_registry, "caors.test.type.factory_default");
-  builder.factory();
+  auto builder = caors::registration::type_<custom_factory_type>(
+      test_registry, "caors.test.type.factory_resource");
+  builder.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   REQUIRE(builder.commit() == caors::error{});
 
   const caors::meta::type type = builder.get();
@@ -84,11 +85,11 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
   REQUIRE(signature);
   auto constructed = signature->invoke(type, {}, &tracking).value();
   REQUIRE(constructed.valid());
-  auto* constructed_value = constructed.ref().try_get_mutable<default_factory_type>();
+  auto* constructed_value = constructed.ref().try_get_mutable<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
-  CHECK(constructed_value->value == 11);
+  CHECK(constructed_value->value == 23);
   CHECK(tracking.statistics().allocation_count == 1);
-  CHECK(tracking.statistics().bytes_in_use >= sizeof(default_factory_type));
+  CHECK(tracking.statistics().bytes_in_use >= sizeof(custom_factory_type));
 
   constructed.reset();
   CHECK(tracking.statistics().deallocation_count == 1);
@@ -96,11 +97,11 @@ TEST_CASE("meta type - factory registers resource-aware default construction", "
 
   auto owned = signature->invoke(type, {}, &tracking).value();
   REQUIRE(owned.valid());
-  auto* owned_value = owned.try_get_mutable<default_factory_type>();
+  auto* owned_value = owned.try_get_mutable<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
-  CHECK(owned_value->value == 11);
+  CHECK(owned_value->value == 23);
   CHECK(tracking.statistics().allocation_count == 2);
-  CHECK(tracking.statistics().bytes_in_use >= sizeof(default_factory_type));
+  CHECK(tracking.statistics().bytes_in_use >= sizeof(custom_factory_type));
 
   owned.reset();
   CHECK(tracking.statistics().deallocation_count == 2);

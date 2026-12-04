@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/memory/resource.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/registration.h"
 #include "caors/serialization/cap/codec.h"
@@ -25,6 +26,14 @@ public:
   static constexpr std::string_view object_type_name = "caors.test.plugin.object";
   ~plugin_object();
 };
+
+void* create_plugin_object(caors::memory_resource* resource) {
+  return caors::memory::make<plugin_object>(resource);
+}
+
+void destroy_plugin_object(caors::memory_resource* resource, void* object) noexcept {
+  caors::memory::destroy(static_cast<plugin_object*>(object), resource);
+}
 
 enum class plugin_enum : int {
   value = 12,
@@ -83,7 +92,7 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
                                        module_observation& observation) {
   observed = &observation;
   if (caors::registration::type_<plugin_object>(draft, plugin_object::object_type_name)
-          .factory()
+          .factory(&create_plugin_object, &destroy_plugin_object)
           .commit() ||
       caors::registration::enum_<plugin_enum>(draft, "caors.test.plugin.enum")
           .value("value", plugin_enum::value)
@@ -109,7 +118,7 @@ extern "C" bool register_fixture_types(caors::meta::registry& draft,
               .capability(
                   caors::serialization::cap::codec::of<plugin_reflected_type, reflected_codec>())
               .capability(module_proxy_capability::model<plugin_reflected_type>::make())
-              .factory()
+              .constructor<>()
               .constructor<int>()
               .metadata(caors::serialization::record{})
               .commit();

@@ -177,12 +177,6 @@ public:
     return *this;
   }
 
-  /** @brief 注册默认 factory。 */
-  type_builder& factory() {
-    return factory(meta::detail::resource_default_construct_fn_of<value_type>(),
-                   meta::detail::resource_destroy_fn_of<value_type>());
-  }
-
   /** @brief 注册自定义 factory。 */
   type_builder& factory(meta::native_construction::resource_factory_fn construct,
                         meta::native_construction::resource_destroy_fn destroy) {

@@ -336,8 +336,7 @@ caors::registration::type_<player>(registry, "game.player")
     .commit();
 ```
 
-`.factory()` 无参数重载使用 `memory::make<T>()` / `memory::destroy<T>()` 注册默认构造策略，要求 `T`
-可默认构造。带函数指针的重载用于不可默认构造类型，`destroy` 必须匹配 `construct` 的分配策略。
+`.constructor<>()` 登记可反射调用的无参构造。使用 `.factory(construct, destroy)` 时，`destroy` 必须按 `construct` 的分配方式释放对象。
 需要原生值初始化时，调用 `meta::any::default_construct(type, resource)`。反射构造与工厂有各自的登记来源，两者都通过选中的签名调用。
 
 需要按参数创建实例时，可以登记构造签名：
@@ -828,7 +827,7 @@ if (view) view->set(1, 1, 42);
 - `registration::enum_<T>(registry, "name")`：枚举类型注册入口；调用 `.commit()` 后发布枚举类型数据，可通过 `type.capability<meta::cap::enumeration>()` 查询枚举能力。
 - 枚举声明、别名、注解及按整数读写的接口见[枚举项的类型化 metadata](#枚举项的类型化-metadata)。
 - `registration::type_<T>(registry, name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
-- `registration::type_<T>(registry, name).factory()` 或 `.factory(construct, destroy)` 登记无参工厂及其销毁策略。
+- `registration::type_<T>(registry, name).factory(construct, destroy)` 登记由指定资源分配对象的工厂及配对的销毁回调。
 - `registration::type_<T>(registry, name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用选中签名的 `invoke(type, arguments)` 调用。
 
 - `meta::registry`：在指定注册表内登记类型、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。

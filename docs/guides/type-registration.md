@@ -8,7 +8,7 @@
 ## 公共 API
 
 `caors::registration::type_<T>(registry, name)` 将类型名、反射属性、方法和类型化元数据收集到同一条注册链路。
-对象类型也使用这个入口。若宿主需要按运行期类型创建实例，在注册链上显式调用 `.factory()`。
+对象类型也使用这个入口。若宿主需要按运行期类型调用默认构造，在注册链上使用 `.constructor<>()`。需要配对管理分配与销毁时使用 `.factory(construct, destroy)`。
 
 当前公共注册入口如下：
 

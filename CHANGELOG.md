@@ -119,6 +119,7 @@
 
 - 冻结计划的自定义 Codec 由 metadata 改为能力登记，调用方改用 `.capability(serialization::cap::codec::of<T, C>())`。多能力类型可用 `use_capability<C>` 固定存档策略；使用原生表达转换的类型须显式选择 `representation`。[选择规则与迁移](docs/reference/serialization.md#plan-如何选择持久化策略)
 
+- 删除自动生成默认工厂的 `registration::type_builder<T>::factory()`。反射无参构造改用 `.constructor<>()`，并按 `construction_source::constructor` 查找；依赖独立分配和配对销毁的调用方应显式登记 `.factory(construct, destroy)`。[构造与工厂](docs/reference/meta.md#构造与工厂)
 - 退役 `type.create(...)`、`type.create_value()` 与按参数数量推断的 `constructible()`。原生值初始化使用 `meta::any::default_construct(type)`；登记的构造或工厂先用 `type.find_construction(source, args)` 选择，再用签名的 `invoke(type, args, resource)` 调用。工厂可返回具体错误。[构造与工厂](docs/reference/meta.md#构造与工厂)
 
 - 标量查询统一使用 `meta::cap::scalar`。原先读取标量 raw ops 的调用方可通过 facade 查询分类、通过绑定视图读写规范值。[反射参考](docs/reference/meta.md)

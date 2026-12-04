@@ -171,11 +171,12 @@ int main(int argc, char** argv) {
     auto reflected_object = registry.find_type("caors.test.plugin.object");
     const auto* object_factory =
         reflected_object.find_construction(caors::meta::construction_source::factory);
-    const auto* factory = reflected.find_construction(caors::meta::construction_source::factory);
-    if (!object_factory || !factory)
-      return fail("未找到插件登记的工厂");
+    const auto* default_constructor =
+        reflected.find_construction(caors::meta::construction_source::constructor);
+    if (!object_factory || !default_constructor)
+      return fail("未找到插件登记的对象工厂或无参构造");
     auto created_owner = object_factory->invoke(reflected_object, {}, &object_resource);
-    auto factory_owned = factory->invoke(reflected);
+    auto default_owned = default_constructor->invoke(reflected);
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
         caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
@@ -199,7 +200,7 @@ int main(int argc, char** argv) {
         reflected_nested.name() != "caors.test.plugin.nested" || reflected_capability == nullptr ||
         reflected_capability->value != 73 || !owned || !object ||
         !object.get_type().find_property("value") || !sequence || sequence.size() != 3 ||
-        !factory_owned || !set || set.size() != 2 || !associative || associative.size() != 1 ||
+        !default_owned || !set || set.size() != 2 || !associative || associative.size() != 1 ||
         !(*key_iterator) || !(*map_iterator).first || !pair ||
         pair.at(0).try_get<int>() == nullptr || *pair.at(0).try_get<int>() != 7 || !tuple ||
         tuple.size() != 2 || tuple.at(1).try_get<int>() == nullptr ||

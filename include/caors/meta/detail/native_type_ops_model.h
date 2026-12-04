@@ -192,21 +192,6 @@ template <typename T> void construct_array_element(T* value, memory::memory_reso
 }
 
 // 旧式资源工厂返回已分配对象，释放须回到创建它的资源。
-template <typename T> void* resource_default_construct_value(memory_resource* resource) {
-  auto* target = resource ? resource : &base::default_resource();
-  auto block = memory::allocate_block(sizeof(T), alignof(T), target);
-  construct_array_element(static_cast<T*>(block.data()), target);
-  return block.release();
-}
-
-template <typename T>
-void resource_destroy_value(memory_resource* resource, void* object) noexcept {
-  if (object) {
-    core::detail::destroy_at_reverse(static_cast<T*>(object));
-    (resource ? resource : &base::default_resource())->deallocate(object, sizeof(T), alignof(T));
-  }
-}
-
 template <typename T> bool assign_value(void* target, const void* source) {
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (meta_copy_assignable<type>::value) {
@@ -268,26 +253,6 @@ template <typename T> [[nodiscard]] native_type_ops::assign_fn value_assign_fn_o
   using type = std::remove_cv_t<std::remove_reference_t<T>>;
   if constexpr (meta_copy_assignable<type>::value) {
     return &assign_value<type>;
-  } else {
-    return nullptr;
-  }
-}
-
-template <typename T>
-[[nodiscard]] auto resource_default_construct_fn_of() noexcept -> void* (*)(memory_resource*) {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (meta_default_constructible<type>()) {
-    return &resource_default_construct_value<type>;
-  } else {
-    return nullptr;
-  }
-}
-
-template <typename T>
-[[nodiscard]] auto resource_destroy_fn_of() noexcept -> void (*)(memory_resource*, void*) noexcept {
-  using type = std::remove_cv_t<std::remove_reference_t<T>>;
-  if constexpr (std::is_nothrow_destructible_v<type>) {
-    return &resource_destroy_value<type>;
   } else {
     return nullptr;
   }
