@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 可为只有组合名称的容器或指针指定本代注册名。例如同一个 `std::vector<int>` 可以在游戏和编辑器注册代分别命名。[反射参考](docs/reference/meta.md)
+
 - 反射类型视图拆分原生描述和注册代记录。原 `type.registered()` 迁到 `registry.resolve(type.id())`，原 `type_kind` 及属性上的容器分类、元素和键值查询迁到 `type.capability<C>()`，包装目标用 `type.wrapped_type()`。视图布局已改变，宿主及共享库须同步重编译。[反射参考](docs/reference/meta.md)
 
 - 类型名称和稳定 GUID 改为独立声明。将 `core::type_name<T>::value` 或 `core::type_identity<T>::name()` 迁移到 `core::type_name_traits<T>::value`，将 `core::type_identity<T>::guid()` 迁移到 `core::type_guid_traits<T>::value`。原 `core::has_type_name_v<T>` 的调用方可改用 `!core::declared_type_name<T>().empty()`。[定制示例](docs/reference/traits.md#类型名称与稳定-guid)

@@ -236,7 +236,7 @@ namespace {
     return {registration_errc::missing_type};
   }
 
-  if (stored->name() && fallback.name && stored->name() != fallback.name) {
+  if (fallback.conflicts_with_name(stored->name())) {
     return {registration_errc::inconsistent_type};
   }
   if (stored->guid() && fallback.guid && stored->guid() != fallback.guid) {

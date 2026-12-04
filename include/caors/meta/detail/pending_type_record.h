@@ -43,7 +43,7 @@ public:
       return {registration_errc::invalid_type};
     }
 
-    if (data_.name() && fallback->name && data_.name() != fallback->name) {
+    if (fallback->conflicts_with_name(data_.name())) {
       return {registration_errc::inconsistent_type};
     }
     if (!data_.name()) {

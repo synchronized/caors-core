@@ -426,8 +426,8 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 
 ### 内部结构：type_record 和 ops
 
-每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称与 GUID 分别读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。
-显式注册名称或 GUID 与静态声明冲突时，pending 校验返回 `meta::registration_errc::inconsistent_type`，不会发布部分记录。
+每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。
+显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<int>`。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
 `meta::registration_errc::duplicate_id` 语义。

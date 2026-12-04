@@ -31,7 +31,7 @@ template <> struct caors::core::type_guid_traits<game::actor> {
 
 通过 `core::declared_type_name<T>()` 和 `core::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref，未声明时分别返回空视图和 nil GUID。Meta 可以组合出 `std.vector<int>` 等容器名称，Core 查询仅返回 trait 的声明值。
 
-注册时可以补充缺少的名称或 GUID。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
+注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 
 ## wrapper_traits<T>
 

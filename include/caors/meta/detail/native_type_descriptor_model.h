@@ -7,7 +7,7 @@
 #include "caors/core/type_guid.h"
 #include "caors/meta/cap/detail/intrinsic_capabilities.h"
 #include "caors/meta/detail/native_type_ops_model.h"
-#include "caors/meta/detail/static_type_name.h"
+#include "caors/meta/detail/native_type_name.h"
 #include "caors/meta/detail/native_type_descriptor.h"
 #include "caors/meta/detail/native_type_descriptor_fwd.h"
 
@@ -30,10 +30,11 @@ template <typename T> [[nodiscard]] const native_type_descriptor* native_descrip
                                     {value_construct_fn_of<type>(), value_assign_fn_of<type>(),
                                      value_move_assign_fn_of<type>()},
                                     cap::detail::intrinsic_capabilities<type>(),
-                                    static_type_name<type>(),
+                                    native_type_name<type>(),
                                     core::declared_type_guid<type>(),
                                     cap::wrapper_semantics::none,
                                     false,
+                                    !core::declared_type_name<type>().empty(),
                                     {},
                                     nullptr};
       // 只记录目标类型的取号和解析函数，构造描述符时不进入关联描述符的初始化。

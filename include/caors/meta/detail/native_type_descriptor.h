@@ -25,8 +25,13 @@ struct native_type_descriptor {
   caors::guid guid;
   cap::wrapper_semantics wrapper;
   bool nullable;
+  bool name_is_declared;
   type_id wrapped_id;
   const native_type_descriptor* (*wrapped_type)() noexcept;
+
+  [[nodiscard]] bool conflicts_with_name(string_name proposed) const noexcept {
+    return name_is_declared && proposed && name != proposed;
+  }
 
   [[nodiscard]] CAORS_API bool matches(const native_type_descriptor& other) const noexcept;
   [[nodiscard]] CAORS_API const void* find_capability(cap::capability_key key) const noexcept;
