@@ -48,6 +48,10 @@
 #error "安装包仍包含迁移到 Base 的类型身份头"
 #endif
 
+#if __has_include(<caors/meta/property_constraints.h>)
+#error "安装包仍包含已退役的 Meta 属性约束"
+#endif
+
 #if __has_include(<caors/meta/metadata.h>)
 #error "安装包仍包含已退役的字符串键元数据接口"
 #endif

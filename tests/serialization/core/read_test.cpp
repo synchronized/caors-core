@@ -12,7 +12,6 @@
 #include "serialization_test_support.h"
 
 #include "caors/memory/tracking.h"
-#include "caors/meta/property_constraints.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -448,10 +447,8 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   caors::meta::registry_builder types;
   REQUIRE_FALSE(
       types.type<schema_partial_actor>(caors::guid::literal("94c43df1-ee5d-4766-9526-886db1fcd95f"))
-          .property<&schema_partial_actor::format>(
-              "format", caors::meta::registration::one_of({"json", "binary"}))
-          .property<&schema_partial_actor::priority>(
-              "priority", caors::meta::property_default{caors::core::value{5}})
+          .property<&schema_partial_actor::format>("format")
+          .property<&schema_partial_actor::priority>("priority")
           .property<&schema_partial_actor::enabled>("enabled")
           .metadata(ser::record{ser::record_policy::all})
           .commit());

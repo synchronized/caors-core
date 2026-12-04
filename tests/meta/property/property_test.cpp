@@ -107,70 +107,20 @@ TEST_CASE("meta - property view describes field layout", "[meta]") {
   CHECK(field.alignment() == alignof(float));
 }
 
-// 原测试文件：meta_property_property_view_exposes_builtin_schema_test.cpp
-
-#include "meta_property_test_support.h"
-
-using namespace test_meta;
-
-namespace {
-
-struct schema_actor {
-  caors::string format{};
-  int priority = 0;
-};
-
-} // namespace
-
-TEST_CASE("属性约束使用类型化 metadata 并保留旧登记的覆盖顺序", "[meta]") {
-  REQUIRE(caors::registration::type_<schema_actor>("caors.test.meta.schema_actor")
-              .property("format", &schema_actor::format, caors::meta::registration::required(),
-                        caors::meta::registration::non_empty(),
-                        caors::meta::registration::one_of({"json", "binary"}),
-                        caors::meta::registration::default_value("json"))
-              .property("priority", &schema_actor::priority,
-                        caors::meta::registration::range(0, 100),
-                        caors::meta::registration::range_min(1),
-                        caors::meta::registration::default_value(10))
-              .commit() == caors::error{});
-
-  const caors::meta::type reflected = require_reflected("caors.test.meta.schema_actor");
-
-  const caors::meta::property format = require_property(reflected, "format");
-  namespace meta = caors::meta;
-  const auto& annotations = format.metadata();
-  REQUIRE(annotations.find<meta::property_required>());
-  CHECK(annotations.find<meta::property_required>()->enabled);
-  REQUIRE(annotations.find<meta::property_non_empty>());
-  CHECK(annotations.find<meta::property_non_empty>()->enabled);
-  const auto* choices = annotations.find<meta::property_choices>();
-  REQUIRE(choices);
-  const auto* allowed = choices->values.as_sequence();
-  REQUIRE(allowed);
-  REQUIRE(allowed->elements.size() == 2);
-  REQUIRE(allowed->elements[0].content.as_string());
-  REQUIRE(allowed->elements[1].content.as_string());
-  CHECK(*allowed->elements[0].content.as_string() == "json");
-  CHECK(*allowed->elements[1].content.as_string() == "binary");
-  const auto* text = annotations.find<meta::property_default>();
-  REQUIRE(text);
-  REQUIRE(text->value.as_string());
-  CHECK(*text->value.as_string() == "json");
-
-  const auto& bounds = require_property(reflected, "priority").metadata();
-  const auto* min = bounds.find<meta::property_minimum>();
-  const auto* max = bounds.find<meta::property_maximum>();
-  const auto* initial = bounds.find<meta::property_default>();
-  REQUIRE(min);
-  REQUIRE(max);
-  REQUIRE(initial);
-  REQUIRE(min->value.get_if<std::int64_t>());
-  REQUIRE(max->value.get_if<std::int64_t>());
-  REQUIRE(initial->value.get_if<std::int64_t>());
-  CHECK(*min->value.get_if<std::int64_t>() == 1);
-  CHECK(*max->value.get_if<std::int64_t>() == 100);
-  CHECK(*initial->value.get_if<std::int64_t>() == 10);
-  CHECK_FALSE(bounds.find<meta::property_required>());
+TEST_CASE("旧注册入口拒绝同一属性上的重复领域注解", "[meta]") {
+  struct editor_range {
+    int min;
+    int max;
+  };
+  struct actor {
+    int priority;
+  };
+  caors::meta::registry registry;
+  caors::meta::context context{registry};
+  auto builder = caors::registration::type_<actor>(context, "game.actor");
+  builder.property("priority", &actor::priority, editor_range{0, 100}, editor_range{1, 100});
+  CHECK(builder.commit() == caors::meta::registration_errc::duplicate_component);
+  CHECK_FALSE(registry.find_type<actor>());
 }
 
 // 原测试文件：meta_property_property_view_describes_indirect_wrapper_traits_test.cpp

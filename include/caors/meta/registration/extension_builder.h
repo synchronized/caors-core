@@ -3,11 +3,9 @@
 
 #pragma once
 
-#include "caors/config.h"
 #include "caors/meta/build_diagnostic.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/detail/type_record.h"
-#include "caors/meta/property_constraints.h"
 
 #include <memory>
 #include <typeinfo>
@@ -52,27 +50,9 @@ public:
       status_ = registration_errc::invalid_field;
     return annotate<M>(string_name{property}, std::forward<A>(args)...);
   }
-  /** @brief 为指定属性追加注解。range 与属性声明使用相同的上下界键。 */
+  /** @brief 为指定属性追加一条类型化注解。 */
   template <typename M> extension_builder& property(std::string_view name, M&& value) {
-    if constexpr (std::same_as<std::remove_cvref_t<M>, registration::property_range>) {
-      if (!editable())
-        return *this;
-#if CAORS_HAS_EXCEPTIONS
-      const auto count = batch_->entries.size();
-      try {
-#endif
-        property(name, std::forward<M>(value).minimum);
-        return property(name, std::forward<M>(value).maximum);
-#if CAORS_HAS_EXCEPTIONS
-      } catch (...) {
-        while (batch_->entries.size() > count)
-          batch_->entries.pop_back();
-        throw;
-      }
-#endif
-    } else {
-      return emplace_property_metadata<M>(name, std::forward<M>(value));
-    }
+    return emplace_property_metadata<M>(name, std::forward<M>(value));
   }
   /** @brief 安装完整绑定，允许覆盖固有能力，同代显式绑定只能有一份。 */
   template <typename C> extension_builder& capability(cap::binding<C> binding) {

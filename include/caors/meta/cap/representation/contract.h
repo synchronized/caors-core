@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/result.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/value/any_ref.h"
 namespace caors::meta::cap {

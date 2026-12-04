@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 移除 `caors/meta/property_constraints.h` 及其范围、默认值、必填、非空和候选值注册函数。原 `property.schema()` 的调用方可登记编辑器或配置模块自有的属性注解，并通过 `property.metadata().find<T>()` 查询；存档字段必填继续使用 `serialization::field::required`。[属性注解迁移](docs/reference/meta.md#属性约束)
+
 - 反射元数据统一按注解类型登记和查询。原 `metadata("category", value)` 可迁为 `metadata(category{value})`，读取使用 `metadata().find<category>()`。同一目标重复登记同一注解类型会报错。原 `caors/meta/metadata.h`、`metadata_map` 和按名查询已退役，宿主与共享库须同步重编译。[反射参考](docs/reference/meta.md#metadata)
 
 - 类型编号调试查询和快照迁入 Base。调用方改为包含 `caors/base/type_id_debug.h`，将相应的 `caors::meta::` 限定名改为 `caors::base::` 并重新编译。[反射参考](docs/reference/meta.md)
@@ -99,8 +101,6 @@
 - 移除 `meta::instance` 和 `meta::view`、`meta::view_const`。用 `meta::make_any_ref` 借用宿主，通过 `host.get_type()` 查询属性或方法，再将宿主传给描述符。只读属性借用返回 `meta::const_any_ref`。更换接口后需重新编译。[宿主借用示例](docs/reference/meta-values.md#基本用法)
 
 - 冻结计划的自定义 Codec 由 metadata 改为能力登记，调用方改用 `.capability(serialization::cap::codec::of<T, C>())`。多能力类型可用 `use_capability<C>` 固定存档策略；使用原生表达转换的类型须显式选择 `representation`。[选择规则与迁移](docs/reference/serialization.md#plan-如何选择持久化策略)
-
-- 属性约束改为按需存储的类型化注解。使用 `property.schema()` 的调用方可按约束类型迁移至 `property.metadata().find<T>()` 并重新编译。现有范围、默认值等登记写法继续可用。[迁移对照](docs/reference/meta.md#属性约束)
 
 - 工厂和构造登记统一保存在 `type.constructions()`。旧 facade 调用可改为 `type.create()` 或按来源调用 `type.create_owned()`，转移所有权时保留结果资源和原始销毁函数。[构造与工厂](docs/reference/meta.md)
 

@@ -313,19 +313,10 @@ private:
   }
 
   template <typename M>
-    requires(!meta::detail::property_constraint_entry<M>)
   type_builder& apply_property_entry(base::string_name property_name, M&& entry) {
     if (!status_)
       status_ = pending_.property_annotations(property_name)
                     ->template emplace<std::remove_cvref_t<M>>(std::forward<M>(entry));
-    return *this;
-  }
-
-  template <meta::detail::property_constraint_entry C>
-  type_builder& apply_property_entry(base::string_name property_name, C&& entry) {
-    if (status_)
-      return *this;
-    status_ = pending_.set_property_constraint(property_name, std::forward<C>(entry));
     return *this;
   }
 

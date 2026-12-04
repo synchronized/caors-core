@@ -16,7 +16,6 @@
 #include "caors/meta/module.h"
 #include "caors/meta/native_type_ops.h"
 #include "caors/meta/property.h"
-#include "caors/meta/property_constraints.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"

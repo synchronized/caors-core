@@ -227,58 +227,29 @@ struct immovable_label {
 };
 } // namespace
 
-TEST_CASE("属性约束保留浮点和文本的值语义", "[meta]") {
-  namespace reg = caors::meta::registration;
-  const auto lower = reg::range_min(1.25f);
-  REQUIRE(lower.value.get_if<double>());
-  CHECK(*lower.value.get_if<double>() == 1.25);
-  const char* missing = nullptr;
-  const auto empty = reg::default_value(missing);
-  REQUIRE(empty.value.as_string());
-  CHECK(empty.value.as_string()->empty());
-  const auto named = reg::default_value(caors::string_name{"actor"});
-  REQUIRE(named.value.as_string());
-  CHECK(*named.value.as_string() == "actor");
-}
-
-TEST_CASE("冻结注册的属性约束按端点登记并保留显式 null 默认值", "[meta][registry]") {
+TEST_CASE("声明与扩展按使用方定义的类型登记编辑器范围", "[meta][registry]") {
   using namespace caors;
-  namespace reg = caors::meta::registration;
+  struct editor_range {
+    int min;
+    int max;
+  };
   meta::registry_builder builder;
   auto entry =
       builder.type<annotated_sample>(guid::literal("ab9a662d-b7cf-4b58-8114-c703d413bd04"));
-  auto first = entry.property<&annotated_sample::field>("first");
-  SECTION("组合范围与单独登记的端点可以按相同类型查询") {
-    first(reg::range(1, 4), reg::required(false), reg::default_value(core::value{}));
-    REQUIRE_FALSE(
-        entry.property<&annotated_sample::other>("other")(reg::range_max(4), reg::range_min(1))
-            .commit());
-    auto registry = builder.build().value();
-    auto type = registry.resolve<annotated_sample>();
-    for (const auto name : {"first", "other"}) {
-      const auto& annotations = type.find_property(name).metadata();
-      const auto* min = annotations.find<meta::property_minimum>();
-      const auto* max = annotations.find<meta::property_maximum>();
-      REQUIRE(min);
-      REQUIRE(max);
-      REQUIRE(min->value.get_if<std::int64_t>());
-      REQUIRE(max->value.get_if<std::int64_t>());
-      CHECK(*min->value.get_if<std::int64_t>() == 1);
-      CHECK(*max->value.get_if<std::int64_t>() == 4);
-    }
-    const auto& annotations = type.find_property("first").metadata();
-    REQUIRE(annotations.find<meta::property_required>());
-    CHECK_FALSE(annotations.find<meta::property_required>()->enabled);
-    REQUIRE(annotations.find<meta::property_default>());
-    CHECK(annotations.find<meta::property_default>()->value.kind() == caors::core::value_kind::null);
-    CHECK_FALSE(type.find_property("other").metadata().find<meta::property_default>());
-  }
-  SECTION("重复上界使整份类型提交失败") {
-    auto status = first(reg::range_max(8), reg::range(1, 4)).commit();
-    CHECK(status == meta::registration_errc::duplicate_component);
-    auto registry = builder.build().value();
-    CHECK_FALSE(registry.resolve(caors::type_id_of<annotated_sample>()));
-  }
+  entry.property<&annotated_sample::field>("field")(editor_range{1, 4});
+  REQUIRE_FALSE(entry.property<&annotated_sample::other>("other").commit());
+  REQUIRE_FALSE(builder.extend<annotated_sample>().property("other", editor_range{2, 8}).commit());
+
+  const auto registry = builder.build().value();
+  const auto type = registry.resolve<annotated_sample>();
+  const auto* field = type.find_property("field").metadata().find<editor_range>();
+  const auto* other = type.find_property("other").metadata().find<editor_range>();
+  REQUIRE(field);
+  REQUIRE(other);
+  CHECK(field->min == 1);
+  CHECK(field->max == 4);
+  CHECK(other->min == 2);
+  CHECK(other->max == 8);
 }
 
 TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒绝整个类型", "[meta][registry]") {

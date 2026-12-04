@@ -622,29 +622,21 @@ module 和 class 的边界：
 
 ### 属性约束
 
-内置属性约束定义在 `caors/meta/property_constraints.h`，与自定义注解共用 `property.metadata()`。每个属性只存储实际登记的注解。旧登记接口和冻结注册接口都支持 `meta::registration` 的便利函数。
+编辑器或配置模块定义自己消费的属性注解。例如，编辑器可用 `editor_range` 描述滑条的范围：
 
 ```cpp
-namespace reg = caors::meta::registration;
+struct editor_range { int minimum, maximum; };
+
 builder.type<texture_config>(texture_guid)
-    .property<&texture_config::priority>("priority")(reg::range(1, 100), reg::default_value(1))
+    .property<&texture_config::priority>("priority")(editor_range{1, 100})
     .commit();
 
 const auto property = registry.resolve<texture_config>().find_property("priority");
-const auto* minimum = property.metadata().find<caors::meta::property_minimum>();
+const auto* range = property.metadata().find<editor_range>();
 ```
 
-示例中的 `registry` 来自 `builder.build()`。查询返回只读借用，缺少对应约束时返回空指针。
-
-| 登记函数 | 用 `metadata().find<T>()` 查询的类型 | 含义 |
-| --- | --- | --- |
-| `required(bool)` | `meta::property_required` | 配置值必须有效，`enabled` 记录开关 |
-| `non_empty(bool)` | `meta::property_non_empty` | 文本配置值必须非空 |
-| `range_min(value)`、`range_max(value)` | `meta::property_minimum`、`meta::property_maximum` | 包含端点的数值范围，两个端点可独立声明 |
-| `one_of({...})` | `meta::property_choices` | 允许的字符串集合 |
-| `default_value(value)` | `meta::property_default` | 默认值，存在此注解时其载荷也可以是 null |
-
-`range(min, max)` 一次登记两个端点。旧 `registration::type_<T>()` 对重复约束沿用最后一次声明的值；冻结注册接口对同一属性重复登记同一端点或其他同类注解会拒绝提交。持久化字段在输入中是否必须出现，由 Serialization 的 `field::required` 决定。
+示例中的 `registry` 来自 `builder.build()`。声明和扩展都按类型登记整条注解，每个属性只能登记一次同类型注解。
+业务层负责校验写入值，成员初值或构造函数提供对象初值，存档字段的存在性由 `serialization::field::required` 表达。
 
 ### metadata
 

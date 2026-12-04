@@ -9,7 +9,6 @@
 #include "caors/meta/detail/type_record.h"
 #include "caors/meta/error.h"
 #include "caors/meta/method_registration.h"
-#include "caors/meta/property_constraints.h"
 
 namespace caors::meta::detail {
 
@@ -70,13 +69,6 @@ public:
   }
   [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept {
     return data_.find_property_ptr(name);
-  }
-  template <property_constraint_entry C>
-  [[nodiscard]] error set_property_constraint(string_name name, C&& entry) {
-    auto* property = data_.mutable_find_property_ptr(name);
-    if (!property)
-      return registration_errc::invalid_field;
-    return store_property_constraint(property->mutable_metadata(), std::forward<C>(entry), true);
   }
   /** @brief 返回待发布的本地属性元数据，继承属性由其声明类型持有。 */
   [[nodiscard]] metadata_set* property_annotations(string_name name) {
