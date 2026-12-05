@@ -23,6 +23,10 @@ jobs:
   linux:
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
+    container: debian:12
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -34,6 +38,9 @@ jobs:
           - preset: linux-gcc-release
             shared: ON
             sanitizer: false
+          - preset: linux-gcc-static-release
+            shared: OFF
+            sanitizer: false
           - preset: linux-clang-asan
             shared: ON
             sanitizer: true
@@ -44,6 +51,12 @@ jobs:
             shared: OFF
             sanitizer: false
     steps:
+      - name: 准备固定的编译器与标准库
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends ca-certificates git cmake ninja-build python3 binutils zstd curl gcc-12 g++-12 clang-19 libclang-rt-19-dev
+          for tool in gcc g++; do ln -sf "/usr/bin/$tool-12" "/usr/local/bin/$tool"; done
+          for tool in clang clang++; do ln -sf "/usr/bin/$tool-19" "/usr/local/bin/$tool"; done
       - uses: actions/checkout@v5
       - name: 恢复第三方归档与只读源码缓存
         uses: actions/cache@v5
@@ -53,10 +66,6 @@ jobs:
             vendor/cache/sources
           # 按依赖集合分键，避免只含 Catch2 的快任务占据完整基准缓存键。
           key: ${{ runner.os }}-caors-source-${{ matrix.preset == 'linux-clang-release' && 'with-ctrack' || 'catch2' }}-${{ hashFiles('cmake/caors_dependency_catalog.cmake', 'cmake/caors_dependency_cache.cmake') }}
-      - name: 安装构建工具
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes ninja-build clang gcc g++
       - name: 记录环境
         run: |
           uname -a
