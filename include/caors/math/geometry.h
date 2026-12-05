@@ -56,6 +56,13 @@ template <typename T> struct frustum_t {
   plane_type far_plane{};
 };
 
+/** @brief 六个裁剪面对包围盒的保守分类，边界属于视锥。 */
+enum class containment {
+  outside,      ///< 空盒，或整个盒都在某个裁剪面外。
+  intersecting, ///< 六个面无法剔除该盒，且盒有部分位于裁剪面外。
+  inside,       ///< 整个非空盒均在视锥内。
+};
+
 using rayf = ray_t<float>;
 using ray = rayf;
 using dray = ray_t<double>;
@@ -193,22 +200,36 @@ template <typename T, typename U>
          bounds.far_plane.signed_distance(value.center) >= -value.radius;
 }
 
+/** @brief 按六个内向半空间分类。位于视锥棱角附近的候选盒可能需要进一步求交。 */
+template <typename T, typename U>
+[[nodiscard]] constexpr containment classify(const frustum_t<T>& bounds,
+                                             const aabb_t<U>& value) noexcept {
+  if (value.is_empty())
+    return containment::outside;
+  containment result = containment::inside;
+  const plane_t<T>* planes[] = {&bounds.left, &bounds.right, &bounds.bottom,
+                                &bounds.top, &bounds.near_plane, &bounds.far_plane};
+  for (const auto* plane : planes) {
+    const auto& n = plane->normal;
+    const vec3_t<U> positive{n.x >= 0 ? value.max.x : value.min.x,
+                             n.y >= 0 ? value.max.y : value.min.y,
+                             n.z >= 0 ? value.max.z : value.min.z};
+    if (plane->signed_distance(positive) < 0)
+      return containment::outside;
+    if (result == containment::inside) {
+      const vec3_t<U> negative{n.x >= 0 ? value.min.x : value.max.x,
+                               n.y >= 0 ? value.min.y : value.max.y,
+                               n.z >= 0 ? value.min.z : value.max.z};
+      if (plane->signed_distance(negative) < 0)
+        result = containment::intersecting;
+    }
+  }
+  return result;
+}
+
 template <typename T, typename U>
 [[nodiscard]] constexpr bool intersects(frustum_t<T> bounds, aabb_t<U> value) noexcept {
-  if (value.is_empty())
-    return false;
-  const auto outside = [](plane_t<T> plane, aabb_t<U> box) noexcept {
-    const vec3_t<U> positive{
-        plane.normal.x >= T{} ? box.max.x : box.min.x,
-        plane.normal.y >= T{} ? box.max.y : box.min.y,
-        plane.normal.z >= T{} ? box.max.z : box.min.z,
-    };
-    return plane.signed_distance(positive) < common_scalar_t<T, U>{};
-  };
-
-  return !outside(bounds.left, value) && !outside(bounds.right, value) &&
-         !outside(bounds.bottom, value) && !outside(bounds.top, value) &&
-         !outside(bounds.near_plane, value) && !outside(bounds.far_plane, value);
+  return classify(bounds, value) != containment::outside;
 }
 
 template <typename T, typename U, typename E>

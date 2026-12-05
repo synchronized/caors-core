@@ -256,6 +256,45 @@ TEST_CASE("math - frustum extraction exposes culling planes", "[math]") {
   CHECK_FALSE(caors::math::contains(depth01, caors::math::vec3{0.0F, 0.0F, -0.1F}));
 }
 
+TEST_CASE("视锥六个闭合裁剪面对包围盒使用同一分类规则", "[math][frustum]") {
+  using namespace caors::math;
+  const auto clip = extract_frustum<clip_depth::negative_one_to_one>(mat4{1});
+  const auto check = [&](const daabb& box, containment expected) {
+    CHECK(classify(clip, box) == expected);
+    CHECK(intersects(clip, box) == (expected != containment::outside));
+  };
+  check(daabb::empty(), containment::outside);
+  check({dvec3{-1}, dvec3{1}}, containment::inside);
+  check({dvec3{-2}, dvec3{2}}, containment::intersecting);
+  for (int axis = 0; axis < 3; ++axis) {
+    for (double sign : {-1.0, 1.0}) {
+      CAPTURE(axis, sign);
+      const auto box_at = [&](double position, double half_width) {
+        daabb box{dvec3{-0.25}, dvec3{0.25}};
+        box.min[axis] = sign * position - half_width;
+        box.max[axis] = sign * position + half_width;
+        return box;
+      };
+      check(box_at(0.75, 0.25), containment::inside);
+      check(box_at(1.0, 0.0), containment::inside);
+      check(box_at(1.0, 0.25), containment::intersecting);
+      check(box_at(1.25, 0.25), containment::intersecting);
+      check(box_at(1.25 + 1e-12, 0.25), containment::outside);
+    }
+  }
+}
+
+TEST_CASE("斜裁剪面按各轴法线符号选取包围盒角点", "[math][frustum]") {
+  using namespace caors::math;
+  auto clip = extract_frustum<clip_depth::negative_one_to_one>(mat4{1});
+  clip.near_plane = plane::from_point_normal(vec3{0}, vec3{1, -1, 1});
+  CHECK(classify(clip, aabb{{0.5F, 0, 0.5F}, {1, 0.5F, 1}}) == containment::inside);
+  CHECK(classify(clip, aabb{{0, 0, 0}, {0.5F, 1, 0.25F}}) == containment::intersecting);
+  CHECK(classify(clip, aabb{{-1, 0.5F, -1}, {0, 1, 0}}) == containment::outside);
+  // 跨过左面后，仍须检查能否被后续平面完全剔除。
+  CHECK(classify(clip, aabb{{-2, 2, 0}, {0, 3, 1}}) == containment::outside);
+}
+
 TEST_CASE("空盒与原点、平面和其他零体积包围盒可以区分", "[math][aabb]") {
   using namespace caors::math;
   constexpr aabb origin{};

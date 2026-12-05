@@ -117,6 +117,8 @@ caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F
 
 用 `math::transform_aabb(world_matrix, local_bounds)` 从局部盒计算世界轴对齐包围盒。传入有限仿射矩阵，可含旋转、镜像、剪切或零缩放。压成平面或点的结果仍是有效包围盒，空盒经过变换仍为空。
 
+`math::classify(frustum, box)` 返回 `math::containment`。空盒或完全处在任一裁剪面外侧的盒为 `outside`。六个半空间都包含整个盒时为 `inside`，包括从内侧贴面的盒。其余候选盒为 `intersecting`，包括从外侧刚好接触裁剪面的盒。六面测试用于保守剔除，棱角附近可能保留实际分离的候选盒。`math::intersects(frustum, box)` 对后两类返回真。
+
 ## 变换和投影
 
 用 `caors::transform` 保存局部平移、旋转和缩放。默认值是单位变换。矩阵通过 `matrix * vector` 作用于列向量，先缩放，再旋转，最后平移。

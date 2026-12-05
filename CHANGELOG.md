@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增 `math::classify(frustum, box)`，区分可剔除、可能相交和完全在视锥内的包围盒。现有 `intersects()` 复用该分类。[包围盒](docs/reference/math.md#包围盒)
+
 - 数学包围盒新增显式空盒与 `transform_aabb()`，支持从含负缩放或剪切的世界矩阵计算轴对齐包围盒。[包围盒](docs/reference/math.md#包围盒)
 
 - 新增 `math::try_decompose_trs()`，可从矩阵恢复包含负缩放的局部变换，剪切超出容差时返回空。[变换和投影](docs/reference/math.md#变换和投影)
