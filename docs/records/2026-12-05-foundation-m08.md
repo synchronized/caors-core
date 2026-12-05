@@ -41,4 +41,4 @@ Windows x64、Ninja、Debug。公共头独立编译随全量构建执行。共�
 
 在同机优化构建复测了[驻留名称查询](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)和[冻结属性借用](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)。专项目标以外的性能覆盖及发布预算仍待复核。
 
-本机 WSL 未启用。本轮未运行 Linux x64 GCC/Clang、Linux 共享库及相应 sanitizer，需在 Linux 环境或版本平台 CI 中执行后才能关闭 M08。已有 Windows ASan 证据覆盖 Async 与 Jobs 两项，Web 证据覆盖 Emscripten 单线程路径，各自范围见 [M07 记录](2026-12-05-async-jobs.md)。M09 的实际场景、资源与世界销毁链路需要 Gneiss 验收，仍阻塞 v0.9.0 发布。
+本机 WSL 未启用。本轮未运行 Linux x64 GCC/Clang、Linux 共享库及相应 sanitizer，需在 Linux 环境或版本平台 CI 中执行后才能关闭 M08。已有 Windows ASan 证据覆盖 Async 与 Jobs 两项，Web 证据覆盖 Emscripten 单线程路径，各自范围见 [M07 记录](2026-12-05-async-jobs.md)。本次复验未覆盖实际 Gneiss 场景、资源与世界销毁链路。后续排期已调整为 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。

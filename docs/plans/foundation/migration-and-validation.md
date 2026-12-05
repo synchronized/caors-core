@@ -219,7 +219,7 @@ L0 编译与头文件/模板约束；L1 单元/契约；L2 跨模块；L3 ABI/�
 
 全部未运行；原型优先于对应模块大规模实施。性能建立可重复基线：身份/名称查询，Core storage/callable/buffer 分配，Meta 属性/调用，Serialization 编译/直接 writer/capture/construct，Value patch/diff/共享，Execution 吞吐/尾延迟/背压，Async frame/恢复/跨线程，Jobs 调度/扩展效率。比较 v0.8.0、直接 C++ 及适用第三方；记录硬件、配置、分配/峰值、WASM 体积、编译时间；阈值待基线，解释明显回退。
 
-发布门槛：P0 全通过，必需平台验收，无已知严重内存/并发错误，Reference 与实现一致，迁移清单闭环，可重复 Benchmark，Gneiss 最小纵向原型通过。未通过不得发布 v0.9.0。
+v0.12 原稿曾将 Gneiss 最小纵向原型列入发布门槛。现行 [v0.9.0 发布门槛](../../versions/v0.9.0.md#发布门槛)以 CAORS 仓内与平台验收为范围，实际 Gneiss 原型在发布后执行。
 
 ### R13 与后续待办
 见 [Gneiss Integration](gneiss-integration.md)。M00 是下一实施入口。未决事项：逐 API 审计及 Plugin/Object 归属；身份/PMR/稳定地址；MessagePack 精确编码与历史 Schema 依赖；Continuation 许可、完成竞争、Job memory order/公平性；macOS 环境；性能阈值；Gneiss 领域完整设计。原有未决事项继续有效。新增 P01–P12 为原型索引，不替代已有测试 ID。

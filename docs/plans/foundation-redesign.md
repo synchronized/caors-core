@@ -5,7 +5,7 @@
 
 ## 状态与维护边界
 
-状态：M00 已完成基线审计，M01–M07 已进入仓内集成，当前进行 M08 跨模块与平台验收。原型到测试的对应关系和本机覆盖见 [M08 记录](../records/2026-12-05-foundation-m08.md)。M09 实际下游验收仍待执行。
+状态：M00 已完成基线审计，M01–M07 已进入仓内集成，当前进行 M08 跨模块与平台验收。原型到测试的对应关系和本机覆盖见 [M08 记录](../records/2026-12-05-foundation-m08.md)。M09 排在 v0.9.0 发布后。
 源码基线为 `ee680d5e4bd2468e67cc7f8834d066513f3e0032`；工程版本仍为 v0.8.0。
 本页是活动任务、依赖和实施状态的唯一维护入口；[v0.9.0](../versions/v0.9.0.md)维护版本范围与发布出口。
 
@@ -89,10 +89,10 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 
 主线为 M00 → M01 → M02 → M03 → M04 → M05；Math 可在 Base 就绪后推进。
 M06 在 Base/Core 对应契约就绪后可与 Meta/Serialization 分开实施；M07 的 Async、Jobs 分别依赖 M06。
-M08 汇总所有分支的专项验证，M09 完成实际 Gneiss 接入后才能进入版本收口。
+M08 汇总所有分支的专项验证，达到[版本门槛](../versions/v0.9.0.md#发布门槛)后进入发布收口。Gneiss 在 v0.9.0 发布后启动 M09。
 M00 基线审计已完成。M01 的内存边界与 M02 的 Core 所有权、擦除存储、Arena 和字节预算已通过 Windows 共享库专项。任务队列和同步订阅已迁移，MessagePack 输出已接到 Core 字节缓冲。专用池按真实负载评估。Math 的 GLM 类型与坐标约定、变换、几何、具名记录和安装包消费见 [Math 仓内验收](../records/2026-12-05-foundation-math.md)。
 
-M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操作、逆补丁和确定性差异，并接入集合构建器与精确数值转换。仓内调用方已迁出旧可变 DOM，路径编辑、补丁失败保留原值与两种格式往返均已通过[本机专项验收](../records/2026-12-05-foundation-base-core-value.md)。M04/M05 的注册代与冻结计划已接通原生恢复、格式及历史迁移。M06 的[手动执行器](../reference/tasks.md#execution-手动执行器)与[固定线程池](../reference/tasks.md#execution-线程池)已共用容量、续体许可及排空规则。[串行执行器](../reference/tasks.md#execution-串行执行器)已接入底层投递和续体许可，发布顺序与关闭行为见[本机验收](../records/2026-12-05-serial-executor.md)。三个执行器已接入[执行上下文查询](../reference/tasks.md#execution-执行上下文)。[定时器](../reference/tasks.md#execution-定时器)已接入原生定时线程和 Web 轮询，到期、取消与关闭竞争见[专项验收](../records/2026-12-05-execution-timers.md)。M07 已完成 [P09 帧寿命与恢复原型](../records/2026-12-05-async-frame.md)。任务与外部生产者可以登记到子作用域，父任务可[等待整组清理](../reference/tasks.md#等待一组工作)，共享等待者可独立撤回。[睡眠与超时](../reference/tasks.md#睡眠与超时)已接入 Execution 定时服务。任务组合、静态 Jobs 图、并行算法与协程适配已完成[本机 P10/P11 与组合验收](../records/2026-12-05-async-jobs.md)。M08 已开始仓内验收，M09 待实际下游接入。
+M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操作、逆补丁和确定性差异，并接入集合构建器与精确数值转换。仓内调用方已迁出旧可变 DOM，路径编辑、补丁失败保留原值与两种格式往返均已通过[本机专项验收](../records/2026-12-05-foundation-base-core-value.md)。M04/M05 的注册代与冻结计划已接通原生恢复、格式及历史迁移。M06 的[手动执行器](../reference/tasks.md#execution-手动执行器)与[固定线程池](../reference/tasks.md#execution-线程池)已共用容量、续体许可及排空规则。[串行执行器](../reference/tasks.md#execution-串行执行器)已接入底层投递和续体许可，发布顺序与关闭行为见[本机验收](../records/2026-12-05-serial-executor.md)。三个执行器已接入[执行上下文查询](../reference/tasks.md#execution-执行上下文)。[定时器](../reference/tasks.md#execution-定时器)已接入原生定时线程和 Web 轮询，到期、取消与关闭竞争见[专项验收](../records/2026-12-05-execution-timers.md)。M07 已完成 [P09 帧寿命与恢复原型](../records/2026-12-05-async-frame.md)。任务与外部生产者可以登记到子作用域，父任务可[等待整组清理](../reference/tasks.md#等待一组工作)，共享等待者可独立撤回。[睡眠与超时](../reference/tasks.md#睡眠与超时)已接入 Execution 定时服务。任务组合、静态 Jobs 图、并行算法与协程适配已完成[本机 P10/P11 与组合验收](../records/2026-12-05-async-jobs.md)。M08 已开始仓内验收。
 
 | 批次 | 任务与交付物 | 依赖及出口 |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操
 | M06 Execution | executor_ref/work_item、有限队列、串行与手动执行；接纳/continuation 许可；accepting/draining/stopped；timer 与 Web poll | M01/M02；P08 通过，投递失败不消费任务、不在提交栈内执行，已接纳工作能收口 |
 | M07 Async/Jobs | Async：惰性单消费者 task、scope/join、外部 completion、取消与超时；Jobs：同步 noexcept CPU job、静态 DAG、有限 pump 和取消终态 | M06；两条路径分别通过 P09/P10 与 P11，再完成组合测试，不建立模块互依赖 |
 | M08 清理与全量验收 | 迁移自有消费者、删除替代完成的旧入口；公共头/安装消费、共享与静态链接、DLL、sanitizer、平台、性能和文档 | M01–M07；P12 及所需平台通过，无已知严重生命周期或并发缺陷，迁移清单无悬空项 |
-| M09 Gneiss 验收 | 实际下游完成 Schema→场景对象→异步资源→Jobs Transform→Game executor 发布→destroyWorld 取消与 drain | M05/M07/M08；真实集成证据齐全，CAORS 内部 mock 不能代替此出口 |
+| M09 Gneiss 验收 | 实际下游完成 Schema→场景对象→异步资源→Jobs Transform→Game executor 发布→destroyWorld 取消与 drain | v0.9.0 已发布、Gneiss 选用该版本后启动；以真实下游运行记录完成 M09 |
 
 ### M00 首批工作包
 
@@ -184,7 +184,7 @@ M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操
 | continuation 许可、关闭接纳边界、完成竞争、Jobs 公平性 | P08–P11 验证既接纳工作和外部回调在关闭时的清理路径，不能用普通队列容量代替续体保证 |
 | 性能阈值 | M00/M08 建立可复现基线后确定预算与退化阈值；没有数据时不承诺具体提升比例 |
 | macOS、Web pthread、sanitizer 支持 | macOS ARM64 待环境可用后验证；Web pthread 不在本次范围。逐工具记录支持性与替代验证，不记为已通过 |
-| Gneiss 领域细节 | M09 开始前与实际下游实现对齐；领域设计未定或仓库不可用时记录阻塞，不用模拟接入替代发布门槛 |
+| Gneiss 领域细节 | M09 开始前与实际下游实现对齐；领域设计未定或仓库不可用时记录为 M09 待办，验收依据为真实集成证据 |
 
 已接受方向若需要改变，应补充独立 ADR 并更新相关契约；同等优先级的冲突须明确决策后继续。
 
@@ -200,7 +200,7 @@ M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操
 首轮不支持任意运行时插件卸载；Registry/能力回调引用的模块代码保持有效直到约定结束。
 
 性能结果放在 `benchmarks/results/`，同时记录 v0.8.0 与直接 C++/适当对照的成本，包含分配数、峰值内存、尾延迟、争用、WASM 体积和编译成本。
-延期必须写清未完成项、原因、恢复条件和是否阻塞；必需平台、P0 和真实 Gneiss 门槛不因环境不足自动豁免。
+延期必须写清未完成项、原因、恢复条件和是否阻塞；v0.9.0 的必需平台与 P0 仓内原型须在发布前验收。
 
 每批完成后更新当前 Reference、公共头注释、示例与必要的迁移说明；详细命令和结果另建 Record。
 只有任务交付物、相应验证和消费者迁移均完成，才能将本页批次改为已完成。
