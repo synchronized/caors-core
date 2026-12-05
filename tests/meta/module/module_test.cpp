@@ -183,6 +183,10 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   CHECK(ra.owns(*method.get_parameter_type(0)));
   const std::array args{caors::arg(meta::make_any_ref(rb.resolve<int>(), second)),
                         caors::arg(meta::make_any_ref(rb.resolve<int>(), second))};
+  auto sum = ma.invoke("add", first, 4);
+  REQUIRE(sum.try_get<int>());
+  CHECK(*sum.try_get<int>() == 7);
+  CHECK(ma.invoke("add", args[0], 4).failure_reason() == meta::invoke_failure_reason::argument_mismatch);
   CHECK_FALSE(add.match(args).value());
   CHECK_FALSE(add.invoke(args));
   CHECK_FALSE(method.invoke(args));
@@ -200,7 +204,7 @@ TEST_CASE("模块回调随最后一个注册代持有者释放", "[meta][module]
   state.reset();
   {
     const auto registry = builder.build().value();
-    auto value = registry.find_module("lifetime").find_method("read").invoke();
+    auto value = registry.find_module("lifetime").invoke("read");
     REQUIRE(value.try_get<int>());
     CHECK(*value.try_get<int>() == 5);
     CHECK_FALSE(observer.expired());

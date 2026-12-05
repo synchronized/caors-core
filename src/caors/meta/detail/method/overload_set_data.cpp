@@ -69,6 +69,26 @@ template <typename Arg>
 method_resolution overload_set_data::select(std::span<const Arg> args,
                                             argument_resolution_options options,
                                             host_access host) const {
+  auto host_error = [host](const method_data& method) {
+    if (method.signature().owner) {
+      if (host == host_access::absent)
+        return invoke_failure_reason::invalid_object;
+      if (host == host_access::read_only && !method.signature().const_method)
+        return invoke_failure_reason::const_violation;
+    }
+    return invoke_failure_reason::none;
+  };
+
+  if (const auto* only = single()) {
+    const auto rank = only->match_rank(args, options);
+    if (rank == argument_match_rank::none)
+      return {};
+    const auto failure = host_error(*only);
+    if (failure != invoke_failure_reason::none)
+      return {nullptr, method_match_kind::none, failure};
+    return {only, method_match_kind_from_rank(rank), invoke_failure_reason::none};
+  }
+
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
   base::small_vector<const method_data*, 4> candidates{*scratch.resource()};
@@ -78,15 +98,10 @@ method_resolution overload_set_data::select(std::span<const Arg> args,
     const auto rank = method.match_rank(args, options);
     if (rank == argument_match_rank::none || rank < best)
       continue;
-    if (host != host_access::unspecified && method.signature().owner) {
-      if (host == host_access::absent) {
-        failure = invoke_failure_reason::invalid_object;
-        continue;
-      }
-      if (host == host_access::read_only && !method.signature().const_method) {
-        failure = invoke_failure_reason::const_violation;
-        continue;
-      }
+    const auto host_failure = host_error(method);
+    if (host_failure != invoke_failure_reason::none) {
+      failure = host_failure;
+      continue;
     }
     if (rank > best) {
       candidates.clear();
@@ -132,6 +147,13 @@ invoke_result overload_set_data::invoke(const void* object, bool mutable_object,
   if (!result.matched()) {
     return invoke_result::failed(result.failure_reason);
   }
+  const auto kind = result.method->signature().return_kind;
+  if (!options.allow_reference &&
+      (kind == invoke_result_kind::reference || kind == invoke_result_kind::const_reference))
+    return invoke_result::failed(invoke_failure_reason::unsupported_return_value);
+  if (result.kind == method_match_kind::exact &&
+      arguments.size() == result.method->parameter_count())
+    return result.method->invoke_exact(options.context, object, arguments);
   return result.method->invoke(object, mutable_object, arguments, options);
 }
 

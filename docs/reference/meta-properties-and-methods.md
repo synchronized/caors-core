@@ -152,6 +152,8 @@ auto status = registration.commit();
 - `invoke()` 返回 `meta::invoke_result`，可以区分调用失败、`void` 成功、拥有值返回和
   `any_ref` 引用返回。`T&` / `const T&` 返回值会保留为引用，调用方必须保证原对象生命周期覆盖引用使用期。
   按值返回的对象由结果独占，支持在最终地址构造不可移动类型。
+- 按名同步调用本地成员方法可写 `type.invoke("update", host, dt)`；模块函数可写 `module.invoke("distance", a, b)`。成员调用包含 `caors/meta/method.h`，模块调用包含 `caors/meta/module.h`。两者返回 `invoke_result`，使用精确的位置实参匹配。原生实参按目标注册代借用，已有反射借用保留原注册代和权限。
+- 可写右值在选定方法后才允许被消费。只读右值返回参数不匹配。只要传入原生右值或临时拥有值，选中的引用返回方法会在执行前以 `unsupported_return_value` 失败。传入左值或显式借用时，调用方须保证引用结果的来源持续有效。
 - 同名成员方法保存为 `meta::overload_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
   `overload_set::invoke(...)`。
 - 需要区分匹配失败原因时使用 `overload_set::match(args, options)`。返回的 `method_match_result`

@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 反射支持直接按名调用本地成员方法和模块函数，可写 `type.invoke(name, host, args...)` 或 `module.invoke(name, args...)`。宿主与注册模块须使用同版头文件和库重新编译。[方法调用](docs/reference/meta-properties-and-methods.md)
+
 - 反射的同名重载集合从 `meta::method_set` 更名为 `meta::overload_set`。显式声明使用新类型名；按名查找仍用 `find_method(name)`，选定的单个重载仍是 `meta::method`。宿主与注册模块须使用同一版头文件和库重新编译。[方法反射](docs/reference/meta-properties-and-methods.md)
 
 - Meta 方法记录移除了重复的内存资源指针。升级共享库时，请用同一版头文件重新编译登记反射方法的宿主和模块。

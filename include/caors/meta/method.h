@@ -7,6 +7,7 @@
 
 #include "caors/base/export.h"
 #include "caors/meta/call/argument.h"
+#include "caors/meta/call/detail/native_arguments.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
@@ -222,13 +223,33 @@ public:
 private:
   friend class detail::method_access;
 
+  friend class type;
+  friend class module;
+  [[nodiscard]] const registry* context() const noexcept;
+  [[nodiscard]] invoke_result invoke_positional(any_ref host, std::span<const argument> args,
+                                                argument_match_options options,
+                                                bool allow_reference) const;
+  [[nodiscard]] invoke_result invoke_positional(const_any_ref host, std::span<const argument> args,
+                                                argument_match_options options,
+                                                bool allow_reference) const;
+  [[nodiscard]] invoke_result invoke_positional(std::span<const argument> args,
+                                                argument_match_options options,
+                                                bool allow_reference) const;
+
   overload_set(const detail::overload_set_data* data, meta::type owner,
-             const detail::member_path* path) noexcept;
+               const detail::member_path* path) noexcept;
   [[nodiscard]] const detail::overload_set_data* info() const noexcept;
 
   meta::type owner_{};
   const detail::member_path* path_ = nullptr;
   const detail::overload_set_data* data_ = nullptr;
 };
+
+template <cap::access A, typename... Args>
+invoke_result type::invoke(std::string_view name, basic_any_ref<A> host, Args&&... args) const {
+  const auto group = find_method(name);
+  const detail::native_arguments<Args...> call{registry_, std::forward<Args>(args)...};
+  return group.invoke_positional(host, call.values, {}, call.allow_reference);
+}
 
 } // namespace caors::meta

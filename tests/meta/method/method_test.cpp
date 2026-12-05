@@ -1162,6 +1162,14 @@ TEST_CASE("借用实参保留移动来源且转换临时不能逃逸", "[meta][m
   REQUIRE(moved.try_get<int>());
   CHECK(*moved.try_get<int>() == 42);
   CHECK(item == nullptr);
+
+  item = std::make_unique<int>(7);
+  CHECK_FALSE(type.invoke("take", ref.as_const(), std::move(item)));
+  REQUIRE(item);
+  auto consumed = type.invoke("take", ref, std::move(item));
+  REQUIRE(consumed.try_get<int>());
+  CHECK(*consumed.try_get<int>() == 7);
+  CHECK_FALSE(item);
 }
 
 TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生方法", "[meta][method]") {
@@ -1287,6 +1295,8 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
     for (const auto key : {"cross", "named"}) {
       const auto methods = type.find_method(key);
       const auto before = object.calls;
+      CHECK(type.invoke(key, host, input, input).failure_reason() ==
+            meta::invoke_failure_reason::ambiguous_overload);
       CHECK(methods.match(both, named).is_ambiguous());
       CHECK_FALSE(methods.resolve(both, named));
       CHECK(methods.invoke(host, both, named).failure_reason() ==
@@ -1320,4 +1330,54 @@ TEST_CASE("冻结注册代按引用限定保留两个同名原生重载", "[meta
   CHECK(input == 3);
   REQUIRE(methods.invoke(native, std::array{meta::arg(ref.as_const())}));
   CHECK(input == 3);
+}
+
+TEST_CASE("按名调用使用宿主权限和原生实参类别，在执行前检查借用寿命", "[meta][method]") {
+  namespace meta = caors::meta;
+  struct actor {
+    int calls{};
+    int edit(int& x) { return ++x; }
+    int edit(int&& x) { return x + 10; }
+    int read() const { return 9; }
+    const int& borrow(const int& x) {
+      ++calls;
+      return x;
+    }
+  };
+
+  meta::registry_builder types;
+  auto entry = types.type<actor>(caors::guid::literal("a5cb5e35-230c-4bbc-9306-d2f457cc23ec"));
+  entry.method<static_cast<int (actor::*)(int&)>(&actor::edit)>("edit")
+      .method<static_cast<int (actor::*)(int&&)>(&actor::edit)>("edit")
+      .method<&actor::read>("read")
+      .method<&actor::borrow>("borrow");
+  REQUIRE_FALSE(entry.commit());
+  auto frozen = types.build().value();
+  auto type = frozen.resolve<actor>();
+  actor object;
+  auto host = meta::make_any_ref(type, object);
+  int x = 3;
+  auto left = type.invoke("edit", host, x);
+  REQUIRE(left.try_get<int>());
+  CHECK(x == 4);
+  CHECK(*left.try_get<int>() == 4);
+  auto right = type.invoke("edit", host, 3);
+  REQUIRE(right.try_get<int>());
+  CHECK(*right.try_get<int>() == 13);
+  auto read = type.invoke("read", host.as_const());
+  REQUIRE(read.try_get<int>());
+  CHECK(*read.try_get<int>() == 9);
+  CHECK(type.invoke("edit", host.as_const(), x).failure_reason() ==
+        meta::invoke_failure_reason::const_violation);
+  CHECK(type.invoke("missing", host).failure_reason() ==
+        meta::invoke_failure_reason::invalid_method);
+  CHECK(type.invoke("edit", host, 3.0).failure_reason() ==
+        meta::invoke_failure_reason::argument_mismatch);
+  CHECK(type.invoke("borrow", host, 4).failure_reason() ==
+        meta::invoke_failure_reason::unsupported_return_value);
+  CHECK(object.calls == 0);
+  auto ref = type.invoke("borrow", host, x);
+  REQUIRE(ref.has_reference());
+  CHECK(ref.const_ref().data() == &x);
+  CHECK(object.calls == 1);
 }

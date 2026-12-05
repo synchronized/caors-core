@@ -67,7 +67,7 @@ invoke_result method_data::invoke_impl(const void* object, bool mutable_object,
 
   if constexpr (std::is_same_v<Arg, argument>) {
     if (ops->rank(arguments, {}) == argument_match_rank::exact)
-      return ops->invoke(state.data(), options.context, object, arguments);
+      return invoke_exact(options.context, object, arguments);
   }
 
   temporary_memory_scope scratch{options.scratch_resource};
@@ -99,7 +99,7 @@ invoke_result method_data::invoke_impl(const void* object, bool mutable_object,
   if (!frame.owners.empty() &&
       (kind == invoke_result_kind::reference || kind == invoke_result_kind::const_reference))
     return invoke_result::failed(invoke_failure_reason::unsupported_return_value);
-  return ops->invoke(state.data(), options.context, object, ordered);
+  return invoke_exact(options.context, object, ordered);
 }
 
 invoke_result method_data::invoke(const void* object, bool mutable_object,

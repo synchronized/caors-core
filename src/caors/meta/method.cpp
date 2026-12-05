@@ -33,7 +33,8 @@ bool arguments_in_context(const meta::type& owner, std::span<const Arg> args) no
 template <typename Record, typename Arg, cap::access A>
 invoke_result invoke_member(const Record* record, const meta::type& owner,
                             const detail::member_path* path, basic_any_ref<A> host,
-                            std::span<const Arg> args, argument_match_options options) {
+                            std::span<const Arg> args, argument_match_options options,
+                            bool allow_reference = true) {
   if (!record)
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   const void* address;
@@ -54,7 +55,7 @@ invoke_result invoke_member(const Record* record, const meta::type& owner,
   if (!arguments_in_context(owner, args))
     return invoke_result::failed(invoke_failure_reason::argument_mismatch);
   return record->invoke(address, host.writable(), args,
-                        {options, detail::type_access::registry_of(owner)});
+                        {options, detail::type_access::registry_of(owner), allow_reference});
 }
 } // namespace
 
@@ -300,12 +301,25 @@ method overload_set::resolve(std::span<const named_argument> arguments,
 
 invoke_result overload_set::invoke(any_ref object, std::span<const argument> arguments,
                                    argument_match_options options) const {
-  return invoke_member(info(), owner_, path_, object, arguments, options);
+  return invoke_positional(object, arguments, options, true);
+}
+
+invoke_result overload_set::invoke_positional(any_ref object, std::span<const argument> arguments,
+                                              argument_match_options options,
+                                              bool allow_reference) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options, allow_reference);
 }
 
 invoke_result overload_set::invoke(const_any_ref object, std::span<const argument> arguments,
                                    argument_match_options options) const {
-  return invoke_member(info(), owner_, path_, object, arguments, options);
+  return invoke_positional(object, arguments, options, true);
+}
+
+invoke_result overload_set::invoke_positional(const_any_ref object,
+                                              std::span<const argument> arguments,
+                                              argument_match_options options,
+                                              bool allow_reference) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options, allow_reference);
 }
 
 invoke_result overload_set::invoke(any_ref object, std::span<const named_argument> arguments,
@@ -320,6 +334,12 @@ invoke_result overload_set::invoke(const_any_ref object, std::span<const named_a
 
 invoke_result overload_set::invoke(std::span<const argument> arguments,
                                    argument_match_options options) const {
+  return invoke_positional(arguments, options, true);
+}
+
+invoke_result overload_set::invoke_positional(std::span<const argument> arguments,
+                                              argument_match_options options,
+                                              bool allow_reference) const {
   const detail::overload_set_data* data = info();
   if (data == nullptr) {
     return invoke_result::failed(invoke_failure_reason::invalid_method);
@@ -327,8 +347,7 @@ invoke_result overload_set::invoke(std::span<const argument> arguments,
 
   if (!arguments_in_context(owner_, arguments))
     return invoke_result::failed(invoke_failure_reason::argument_mismatch);
-  return data->invoke(nullptr, false, arguments,
-                      {options, detail::type_access::registry_of(owner_)});
+  return data->invoke(nullptr, false, arguments, {options, context(), allow_reference});
 }
 
 invoke_result overload_set::invoke(std::span<const named_argument> arguments,
@@ -342,6 +361,10 @@ invoke_result overload_set::invoke(std::span<const named_argument> arguments,
     return invoke_result::failed(invoke_failure_reason::argument_mismatch);
   return data->invoke(nullptr, false, arguments,
                       {options, detail::type_access::registry_of(owner_)});
+}
+
+const registry* overload_set::context() const noexcept {
+  return detail::type_access::registry_of(owner_);
 }
 
 const detail::overload_set_data* overload_set::info() const noexcept {

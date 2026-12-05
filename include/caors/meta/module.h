@@ -43,6 +43,14 @@ public:
   [[nodiscard]] overload_set find_method(string_name name) const;
   [[nodiscard]] overload_set find_method(std::string_view name) const;
 
+  /** @brief 按名同步调用模块函数，使用本注册代精确匹配原生位置实参。 */
+  template <typename... Args>
+  [[nodiscard]] invoke_result invoke(std::string_view name, Args&&... args) const {
+    const auto group = find_method(name);
+    const detail::native_arguments<Args...> call{group.context(), std::forward<Args>(args)...};
+    return group.invoke_positional(call.values, {}, call.allow_reference);
+  }
+
 private:
   friend class detail::module_access;
   module(const registry* registry, const detail::module_data* data) noexcept;

@@ -118,6 +118,12 @@ struct method_data final {
            std::ranges::equal(signature().parameters, other.signature().parameters);
   }
 
+  // 调用方已校验宿主，并确认所有位置实参逐项精确匹配。
+  [[nodiscard]] invoke_result invoke_exact(const registry* context, const void* object,
+                                          std::span<const argument> args) const {
+    return ops->invoke(state.data(), context, object, args);
+  }
+
   [[nodiscard]] CAORS_API invoke_result invoke(const void* object, bool mutable_object,
                                                std::span<const argument> arguments,
                                                argument_resolution_options options = {}) const;

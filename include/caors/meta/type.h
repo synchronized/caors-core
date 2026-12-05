@@ -12,6 +12,7 @@
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/native_type_ops.h"
+#include "caors/meta/value/any_ref_fwd.h"
 
 #include <cstddef>
 #include <memory>
@@ -23,6 +24,7 @@ namespace caors::meta {
 
 class any;
 class argument;
+class invoke_result;
 class registry;
 class type;
 class property;
@@ -111,6 +113,10 @@ public:
                                        member_search search = member_search::local_only) const;
   [[nodiscard]] overload_set find_method(std::string_view name,
                                        member_search search = member_search::local_only) const;
+  /** @brief 按名同步调用本地成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
+  template <cap::access A, typename... Args>
+  [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,
+                                     Args&&... args) const;
   /** @brief 借用本类型声明的嵌套类型范围。遍历需包含 member_range.h，并保持所属注册代有效。 */
   [[nodiscard]] nested_type_range nested_types() const noexcept;
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
