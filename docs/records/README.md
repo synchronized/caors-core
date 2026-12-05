@@ -11,6 +11,7 @@
 
 ## Foundation 实施
 
+- [M08 仓内契约与平台复验](2026-12-05-foundation-m08.md)按 P01–P12 对照测试和实测平台。
 - [旧 Tasks 退役验收](2026-12-05-tasks-retirement.md)记录公开 Async、取消后的 DLL 卸载顺序、安装包及 Web 消费结果。
 - [Async 与 Jobs 本机验收](2026-12-05-async-jobs.md)记录任务组合、静态图、并发与 Web 宿主驱动。
 - [P09 协程帧验收](2026-12-05-async-frame.md)记录父子帧所有权、跨 DLL 恢复和 Web 深层转移的实测结果。
