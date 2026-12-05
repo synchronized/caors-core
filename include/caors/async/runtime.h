@@ -12,6 +12,10 @@
 #include <stdexcept>
 #include <vector>
 
+namespace caors::execution {
+class timer_service;
+}
+
 namespace caors::async {
 
 /** @brief 操作已确认取消，读取结果时抛出。 */
@@ -67,6 +71,7 @@ struct runtime_options {
   void (*on_unhandled_error)(std::exception_ptr) noexcept = [](std::exception_ptr) noexcept {
     std::terminate();
   };
+  execution::timer_service* timers{}; ///< 可选的借用服务，须活过定时操作及其清理。
 };
 
 /** @brief 任务和外部生产者的结构化所有者。父作用域与运行时须活过子作用域。 */
@@ -165,6 +170,8 @@ public:
   explicit async_runtime(runtime_options options = {}) : root_(*this, options) {}
   /** @brief 取得本运行时的根作用域。 */
   scope& root_scope() noexcept { return root_; }
+  /** @brief 返回宿主为此运行时提供的定时服务，未配置时为空。 */
+  execution::timer_service* timers() const noexcept { return root_.options_.timers; }
   void close() noexcept { root_.close(); }
   void request_cancel() noexcept { root_.request_cancel(); }
   bool drained() const noexcept { return root_.empty(); }

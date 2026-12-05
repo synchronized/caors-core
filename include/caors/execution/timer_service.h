@@ -44,7 +44,12 @@ public:
    * 目标执行器及适配代码须活过定时任务的取消或投递，已投递任务由目标负责排空。 */
   [[nodiscard]] result<timer_handle, submit_error>
   schedule_at(clock::time_point deadline, executor_ref target, work_item&& item) noexcept;
-  /** @brief 取消尚未被取走的任务并归还许可。返回 true 表示本次取消胜出。 */
+  /** @brief 取消或关闭时使用同一许可投递 on_cancel，到期时投递 item。失败时保留两者。 */
+  [[nodiscard]] result<timer_handle, submit_error> schedule_at(clock::time_point deadline,
+                                                               executor_ref target,
+                                                               work_item&& item,
+                                                               work_item&& on_cancel) noexcept;
+  /** @brief 取消尚未被取走的任务。成功时用许可投递已设置的取消回调，否则直接归还许可。 */
   [[nodiscard]] bool cancel(timer_handle handle) noexcept;
   /** @brief 按调用时的时钟最多投递 limit 个已到期任务，返回本次投递数。 */
   std::size_t poll(std::size_t limit = (std::numeric_limits<std::size_t>::max)()) noexcept;

@@ -28,6 +28,8 @@ using execution::executor_ref;
 using execution::work_item;
 struct promise_base;
 struct scope_join;
+struct timer_environment;
+struct timer_wait;
 struct frame {
   std::coroutine_handle<> handle{};
   promise_base* promise{};
@@ -52,6 +54,10 @@ struct promise_base {
   }
   schedule_on&& await_transform(schedule_on&& op) const noexcept { return std::move(op); }
   scope_join&& await_transform(scope_join&& op) const noexcept { return std::move(op); }
+  timer_environment&& await_transform(timer_environment&& op) const noexcept {
+    return std::move(op);
+  }
+  timer_wait&& await_transform(timer_wait&& op) const noexcept { return std::move(op); }
   this_coro::cancellation_token&&
   await_transform(this_coro::cancellation_token&& op) const noexcept {
     return std::move(op);

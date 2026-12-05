@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/async/completion.h"
+#include "caors/async/timer.h"
+#include "caors/execution/manual_executor.h"
+#include <catch2/catch_all.hpp>
+#if CAORS_HAS_BACKGROUND_THREADS
+#include "caors/execution/thread_pool.h"
+#include <thread>
+#endif
+
+namespace {
+using namespace caors::async;
+using namespace caors::execution;
+using namespace std::chrono_literals;
+using clock_type = timer_service::clock;
+
+template <class F> bool pump_until(timer_service& timers, manual_executor& queue, F done) {
+  const auto limit = clock_type::now() + 2s;
+  while (!done() && clock_type::now() < limit) {
+    timers.poll();
+    queue.poll();
+  }
+  return done();
+}
+
+task<int> finish_after(scope& group, bool& stopped, bool& cleaned) {
+  auto token = co_await this_coro::cancellation_token{};
+  std::stop_callback note{token, [&]() noexcept { stopped = true; }};
+  co_await group.join();
+  cleaned = true;
+  co_return 7;
+}
+
+TEST_CASE("定时睡眠在到期、取消和服务关闭后回到原执行器") {
+  timer_service timers{1};
+  manual_executor queue{1, 1};
+  async_runtime rt{{.timers = &timers}};
+  auto deadline = (clock_type::time_point::max)();
+  SECTION("睡眠到期") {
+    const auto start = clock_type::now();
+    auto h = rt.root_scope().spawn(sleep_for(5ms), executor_ref{queue});
+    REQUIRE(h);
+    REQUIRE(pump_until(timers, queue, [&] { return h->ready(); }));
+    std::move(*h).get();
+    CHECK(clock_type::now() - start >= 5ms);
+  }
+  SECTION("已关闭的执行器仍能兑现取消") {
+    auto h = rt.root_scope().spawn(sleep_until(deadline), executor_ref{queue});
+    REQUIRE(h);
+    REQUIRE(queue.poll() == 1);
+    queue.close();
+    REQUIRE(h->request_cancel());
+    CHECK_FALSE(h->ready());
+    REQUIRE(queue.poll() == 1);
+    CHECK(h->cancelled());
+  }
+  SECTION("服务关闭唤醒等待者") {
+    auto h = rt.root_scope().spawn(sleep_until(deadline), executor_ref{queue});
+    REQUIRE(h);
+    REQUIRE(queue.poll() == 1);
+    timers.close();
+    REQUIRE(queue.poll() == 1);
+    CHECK(h->cancelled());
+  }
+  CHECK(rt.drained());
+}
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("超时先请求取消，直到子任务结束清理才报告结果") {
+  timer_service timers{1};
+  manual_executor queue{1, 2};
+  async_runtime rt{{.timers = &timers}};
+  auto group = rt.root_scope().make_child();
+  auto gate = make_completion(group);
+  REQUIRE(gate);
+  bool stopped{}, cleaned{};
+  auto run = [&](clock_type::duration delay) {
+    return rt.root_scope().spawn(with_timeout(finish_after(group, stopped, cleaned), delay),
+                                 executor_ref{queue});
+  };
+  SECTION("到期时仍有外部工作") {
+    auto h = run(20ms);
+    REQUIRE(h);
+    REQUIRE(pump_until(timers, queue, [&] { return stopped; }));
+    CHECK_FALSE(h->ready());
+    CHECK_FALSE(cleaned);
+    REQUIRE(gate->first.try_set_value());
+    REQUIRE(pump_until(timers, queue, [&] { return h->ready(); }));
+    CHECK(cleaned);
+    CHECK_THROWS_AS(std::move(*h).get(), operation_timed_out);
+  }
+  SECTION("父任务取消与超时分别报告") {
+    auto h = run(1h);
+    REQUIRE(h);
+    REQUIRE(queue.poll() == 1);
+    REQUIRE(h->request_cancel());
+    CHECK(stopped);
+    queue.poll();
+    CHECK_FALSE(h->ready());
+    REQUIRE(gate->first.try_set_value());
+    REQUIRE(pump_until(timers, queue, [&] { return h->ready(); }));
+    CHECK(cleaned);
+    CHECK(h->cancelled());
+  }
+  SECTION("工作先结束时保留原值") {
+    auto h = run(1h);
+    REQUIRE(h);
+    REQUIRE(queue.poll() == 1);
+    REQUIRE(gate->first.try_set_value());
+    REQUIRE(pump_until(timers, queue, [&] { return h->ready(); }));
+    CHECK_FALSE(stopped);
+    CHECK(std::move(*h).get() == 7);
+  }
+  CHECK(rt.drained());
+}
+
+TEST_CASE("定时操作报告配置错误、容量不足和子任务异常") {
+  timer_service timers{1};
+  manual_executor queue{1, 1};
+  async_runtime rt{{.timers = &timers}}, bare;
+  auto target = executor_ref{queue};
+  auto missing = bare.root_scope().spawn(sleep_for(1h), target);
+  REQUIRE(missing);
+  queue.poll();
+  CHECK_THROWS_AS(std::move(*missing).get(), std::logic_error);
+  auto zero = bare.root_scope().spawn(sleep_for(0ms), target);
+  REQUIRE(zero);
+  queue.poll();
+  std::move(*zero).get();
+  auto busy = rt.root_scope().spawn(with_timeout(sleep_for(1h), 2h), target);
+  REQUIRE(busy);
+  REQUIRE(pump_until(timers, queue, [&] { return busy->ready(); }));
+  CHECK_THROWS_AS(std::move(*busy).get(), std::runtime_error);
+  auto skipped = rt.root_scope().spawn(with_timeout(sleep_for(1h), 0ms), target);
+  REQUIRE(skipped);
+  queue.poll();
+  CHECK_THROWS_AS(std::move(*skipped).get(), operation_timed_out);
+  CHECK(rt.drained());
+}
+#endif
+
+#if CAORS_HAS_BACKGROUND_THREADS && CAORS_HAS_EXCEPTIONS
+task<std::unique_ptr<int>> switched_value(executor_ref target) {
+  if (!(co_await schedule_on{target}))
+    throw std::runtime_error{"executor rejected transfer"};
+  co_return std::make_unique<int>(42);
+}
+
+TEST_CASE("限时子任务跨 worker 返回只移动结果，清理与父任务取消可并发") {
+  timer_service timers{2};
+  thread_pool pool{{.worker_count = 2, .queue_capacity = 2, .continuation_capacity = 4}};
+  async_runtime rt{{.timers = &timers}};
+  auto target = executor_ref{pool};
+  for (int i = 0; i < 32; ++i) {
+    auto h = rt.root_scope().spawn(with_timeout(switched_value(target), 1h), target);
+    REQUIRE(h);
+    if (i % 2) {
+      std::this_thread::yield();
+      h->request_cancel();
+    }
+    while (!rt.drained())
+      std::this_thread::yield();
+    if (!h->cancelled())
+      CHECK(*std::move(*h).get() == 42);
+  }
+  REQUIRE(pool.join());
+}
+#endif
+} // namespace

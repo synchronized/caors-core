@@ -20,6 +20,7 @@ struct timer_service::impl {
     clock::time_point deadline;
     std::uint64_t id{};
     work_item item;
+    work_item on_cancel;
     continuation_permit permit;
     entry* next{};
   };
@@ -71,6 +72,7 @@ struct timer_service::impl {
   void release(entry& slot) noexcept {
     slot.permit.reset();
     slot.item.reset();
+    slot.on_cancel.reset();
     std::lock_guard lock{mutex};
     slot.next = std::exchange(free, &slot);
   }
@@ -82,15 +84,23 @@ struct timer_service::impl {
     return slot;
   }
 
-  void post_first(std::unique_lock<std::mutex>& lock) noexcept {
-    auto& slot = pop_first();
-    lock.unlock();
-    work_item item{std::move(slot.item)};
+  void dispatch(entry& slot, work_item&& selected) noexcept {
+    if (!selected) {
+      release(slot);
+      return;
+    }
+    work_item item{std::move(selected)};
     auto permit = std::move(slot.permit);
     // 目标 worker 可在投递返回前开始回调，先归还席位以允许容量为一的服务再次定时。
     release(slot);
     if (!permit.try_post(std::move(item)))
       CAORS_FATAL("timer continuation was rejected");
+  }
+
+  void post_first(std::unique_lock<std::mutex>& lock) noexcept {
+    auto& slot = pop_first();
+    lock.unlock();
+    dispatch(slot, std::move(slot.item));
     lock.lock();
   }
 
@@ -126,7 +136,13 @@ timer_service::~timer_service() {
 result<timer_handle, submit_error> timer_service::schedule_at(clock::time_point deadline,
                                                               executor_ref target,
                                                               work_item&& item) noexcept {
-  if (!item)
+  return schedule_at(deadline, target, std::move(item), {});
+}
+
+result<timer_handle, submit_error> timer_service::schedule_at(clock::time_point deadline,
+                                                              executor_ref target, work_item&& item,
+                                                              work_item&& on_cancel) noexcept {
+  if (!item || &item == &on_cancel)
     return unexpected{submit_error::invalid};
   auto acquired = impl_->acquire();
   if (!acquired)
@@ -139,6 +155,7 @@ result<timer_handle, submit_error> timer_service::schedule_at(clock::time_point 
   }
   slot.permit = std::move(*permit);
   slot.item = std::move(item);
+  slot.on_cancel = std::move(on_cancel);
   slot.deadline = deadline;
   {
     std::lock_guard lock{impl_->mutex};
@@ -154,6 +171,7 @@ result<timer_handle, submit_error> timer_service::schedule_at(clock::time_point 
     }
   }
   item = std::move(slot.item);
+  on_cancel = std::move(slot.on_cancel);
   impl_->release(slot);
   return unexpected{submit_error::closed};
 }
@@ -179,7 +197,7 @@ bool timer_service::cancel(timer_handle handle) noexcept {
     std::make_heap(heap.begin(), heap.end(), impl::later);
   }
   lock.unlock();
-  impl_->release(*slot);
+  impl_->dispatch(*slot, std::move(slot->on_cancel));
   return true;
 }
 
@@ -204,7 +222,7 @@ void timer_service::close() noexcept {
     auto* slot = impl_->heap.back();
     impl_->heap.pop_back();
     lock.unlock();
-    impl_->release(*slot);
+    impl_->dispatch(*slot, std::move(slot->on_cancel));
     lock.lock();
   }
 }

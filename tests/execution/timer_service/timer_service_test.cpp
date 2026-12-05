@@ -16,6 +16,26 @@ using namespace std::chrono_literals;
 using clock_type = timer_service::clock;
 } // namespace
 
+TEST_CASE("定时取消回调复用已预留的席位，提交失败保留两个回调") {
+  manual_executor queue{0, 1}, full{0, 0};
+  timer_service timers{1};
+  int expired{}, cancelled{};
+  work_item fire{[&]() noexcept { ++expired; }}, stop{[&]() noexcept { ++cancelled; }};
+  auto deadline = (clock_type::time_point::max)();
+  CHECK_FALSE(timers.schedule_at(deadline, executor_ref{full}, std::move(fire), std::move(stop)));
+  REQUIRE(fire);
+  REQUIRE(stop);
+  auto h = timers.schedule_at(deadline, executor_ref{queue}, std::move(fire), std::move(stop));
+  REQUIRE(h);
+  queue.close();
+  REQUIRE(timers.cancel(*h));
+  CHECK(cancelled == 0);
+  timers.close();
+  CHECK(queue.poll() == 1);
+  CHECK(cancelled == 1);
+  CHECK(expired == 0);
+}
+
 TEST_CASE("取消仅命中原服务当前的定时任务，归还两层席位") {
   manual_executor queue{0, 2};
   timer_service timers{3}, other{1};

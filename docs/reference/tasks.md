@@ -63,7 +63,7 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 `execution::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，因此目标须配置续体容量。返回 `submit_error::full` 或 `closed` 时，调用方仍持有任务。
 
 - **到期**。服务把工作项投递给指定的执行器。目标关闭后仍能接收先前预留的投递。手动执行器需要另行调用 `target.poll()` 运行回调。
-- **取消**。`timers.cancel(handle)` 返回 `true` 表示取回了待调度任务并归还许可，回调不会运行。若到期方已经取走任务，即使目标尚未执行回调，取消也返回 `false`。句柄只在原服务存活期间使用。当前实现使用最小堆调度到期任务，按句柄取消需要线性时间。
+- **取消**。`timers.cancel(handle)` 返回 `true` 表示取回了待调度任务。三参数 `schedule_at` 直接归还许可；若通过第四个参数提供了取消回调，主动取消或关闭服务会使用这张许可，将取消回调排到原执行器。若到期方已经取走任务，取消返回 `false`。句柄只在原服务存活期间使用。当前实现使用最小堆调度到期任务，按句柄取消需要线性时间。
 - **驱动**。原生后台线程等待最近的截止时间，更早的任务入队会将其唤醒。单线程 Web 宿主每轮先调用 `timers.poll(limit)` 投递最多 `limit` 项，再按帧预算轮询目标执行器。未来截止时间不会阻塞轮询。
 - **关闭**。`timers.close()` 停止接纳并取消仍待调度的任务。已经取走的任务可继续投递。宿主应先结束对定时服务的并发访问并销毁服务，再完成目标执行器的排空和销毁。用来保存工作项的资源和回调代码须活过工作项。
 
@@ -83,6 +83,14 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 用 `auto group = runtime.root_scope().make_child()` 建立子作用域。用 `group.spawn(...)` 启动任务，用 `make_completion<T>(group)` 登记属于该组的外部工作。每项工作同时计入所有祖先。父级关闭后，后代也会拒绝新工作；父级请求取消会向后代传播。父作用域须活过子作用域，作用域析构前须排空。
 
 父任务可先调用 `group.close()`，再 `co_await group.join()`。组内任务、后代任务和外部生产者都完成清理后，每个等待方回到自己的执行器。空组可以立即返回；接纳仍开放时，返回后可能再有新工作加入。等待期间请求取消仍会等到清理结束。等待自身或祖先会形成自等待，因此和跨运行时等待一样，会报告 `std::logic_error`。任务异常仍由各自的 `join_handle` 读取。
+
+### 睡眠与超时
+
+包含 `caors/async/timer.h`，并用 `async_runtime rt{{.timers = &timers}}` 借用宿主的 `execution::timer_service`。定时服务及目标执行器须活过定时回调。单线程 Web 宿主每轮驱动 `timers.poll()` 和目标执行器。每个在途定时操作占用一个定时器席位和一个目标执行器续体席位，预留失败会报告错误。
+
+- `co_await sleep_for(20ms)` 从任务实际开始计时。`sleep_until(deadline)` 使用单调时钟的绝对时间。截止时间已过时可立即返回。取消睡眠或关闭服务会在原执行器上报告 `operation_cancelled`。
+- `co_await with_timeout(std::move(task), 100ms)` 在期限内转交子任务的值或异常。到期后向子任务请求取消，等它退出并完成定时回调清理，再报告 `operation_timed_out`。非正时长直接报告超时，子任务不会启动。父任务取消或服务关闭时，通过同一清理路径报告 `operation_cancelled`。
+- 计时回调由执行器调度。若子任务长时间占用执行器，包装任务在子任务返回时也会检查截止时间。若子任务在清理时等待外部 I/O，实际返回时间可以晚于截止时间。共享 I/O 的单个等待者撤回后，生产者仍由其所属作用域追踪。
 
 ## 外部完成通知
 
