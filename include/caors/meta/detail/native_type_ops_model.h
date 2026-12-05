@@ -181,6 +181,8 @@ template <typename T> void construct_array_element(T* value, memory::memory_reso
       throw;
     }
 #endif
+  } else if (!resource) {
+    std::construct_at(value);
   } else {
     using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
     if constexpr (std::uses_allocator_v<T, pmr_allocator> &&
@@ -205,10 +207,7 @@ template <typename T> bool assign_value(void* target, const void* source) {
 template <typename T> native_type_ops::construct_fn value_construct_fn_of() noexcept {
   if constexpr (meta_default_constructible<T>() && std::is_destructible_v<T>) {
     return [](void* dest, memory_resource* r) {
-      if (r)
-        construct_array_element(static_cast<T*>(dest), r);
-      else
-        ::new (dest) T();
+      construct_array_element(static_cast<T*>(dest), r);
     };
   } else {
     return nullptr;

@@ -354,12 +354,11 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   CHECK(instance.value == 42);
 
   auto object = caors::meta::make_any_ref(reflected, instance);
-  CHECK(object.get_type().find_property("enabled").try_set_any(
-      object, caors::meta::any::from(caors::base::string_name{"true"}), options));
+  CHECK(enabled.try_set_any(object, caors::meta::any::from(caors::base::string_name{"true"}),
+                            options));
   CHECK(instance.enabled);
 
-  CHECK(object.get_type().find_property("scale").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"3.5"}), options));
+  CHECK(scale.try_set_any(object, caors::meta::any::from(caors::base::string{"3.5"}), options));
   CHECK(instance.scale == 3.5);
 
   CHECK_FALSE(object.get_type().find_property("value").try_set_any(
