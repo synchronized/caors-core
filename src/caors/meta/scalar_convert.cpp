@@ -5,7 +5,7 @@
 
 #include "caors/core/value/numeric.h"
 #include "caors/meta/cap/scalar/contract.h"
-#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/value/detail/any_construction.h"
 
 namespace caors::meta {
 namespace {
@@ -43,7 +43,7 @@ result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding
   if (binding.data.construct) {
     if (native.id() != binding.data.native_id)
       return unexpected{error{registration_errc::invalid_type}};
-    return detail::constructor_access::construct_at(native, resource, [&](void* storage) {
+    return detail::any_construction::construct_at(native, resource, [&](void* storage) {
       return binding.data.construct(storage, cap::scalar_value{*number});
     });
   }

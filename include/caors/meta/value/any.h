@@ -17,7 +17,7 @@
 
 namespace caors::meta {
 namespace detail {
-struct constructor_access;
+struct any_construction;
 struct method_record;
 }
 
@@ -136,7 +136,7 @@ public:
 
 private:
   friend any_ref;
-  friend struct detail::constructor_access;
+  friend struct detail::any_construction;
   friend struct detail::method_record;
 
   explicit any(meta::type type, memory_resource* resource) noexcept

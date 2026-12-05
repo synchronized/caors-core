@@ -5,7 +5,7 @@
 
 #include "caors/meta/call/detail/exact_argument.h"
 #include "caors/meta/construction.h"
-#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/value/detail/any_construction.h"
 #include <array>
 
 namespace caors::meta {
@@ -72,7 +72,7 @@ construction construction::make_constructor(memory_resource& record_resource) {
   return describe<T, A...>(
       record_resource, [](meta::type type, auto args, memory_resource* resource) -> result<any> {
         return [&]<std::size_t... I>(std::index_sequence<I...>) {
-          return detail::constructor_access::emplace<T>(
+          return detail::any_construction::emplace<T>(
               std::move(type), resource, detail::constructor_argument<A>(args[I])...);
         }(std::index_sequence_for<A...>{});
       });
@@ -86,25 +86,11 @@ construction construction::make_factory(memory_resource& record_resource, R (*)(
   return describe<T, A...>(
       record_resource,
       [](meta::type type, auto args, memory_resource* resource) -> result<any> {
-        auto call = [&]<std::size_t... I>(std::index_sequence<I...>) -> R {
-          return Factory(detail::constructor_argument<A>(args[I])...);
-        };
-        if constexpr (std::same_as<R, T>) {
-          return detail::constructor_access::generate<T>(std::move(type), resource, [&]() -> T {
-            return call(std::index_sequence_for<A...>{});
+        return [&]<std::size_t... I>(std::index_sequence<I...>) {
+          return detail::any_construction::from_factory<T>(std::move(type), resource, [&]() -> R {
+            return Factory(detail::constructor_argument<A>(args[I])...);
           });
-        } else {
-          static_assert(std::same_as<R, result<T, typename R::error_type>>);
-          auto produced = call(std::index_sequence_for<A...>{});
-          if (!produced)
-            return unexpected{error{std::move(produced).error()}};
-          if constexpr (std::is_move_constructible_v<T>)
-            return detail::constructor_access::emplace<T>(std::move(type), resource,
-                                                          std::move(*produced));
-          else
-            return detail::constructor_access::emplace<T>(std::move(type), resource,
-                                                          std::as_const(*produced));
-        }
+        }(std::index_sequence_for<A...>{});
       },
       construction_source::factory);
 }

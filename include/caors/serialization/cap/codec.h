@@ -11,7 +11,7 @@
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/facade_base.h"
 #include "caors/meta/cap/view_base.h"
-#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/value/detail/any_construction.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/reader.h"
@@ -255,7 +255,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
     if constexpr (constructs) {
       codec.ops.construct = [](meta::type type, serialization::reader_node in,
                                memory_resource* resource) {
-        return meta::detail::constructor_access::convert<T>(std::move(type), resource, [&] {
+        return meta::detail::any_construction::convert<T>(std::move(type), resource, [&] {
           if constexpr (uses_resource)
             return Codec::construct(in, resource);
           else
@@ -275,7 +275,7 @@ template <typename Traits> struct model<serialization::cap::codec, Traits> {
     if constexpr (constructs_fields)
       codec.ops.construct_fields = [](meta::type type, serialization::reader_node in,
                                       memory_resource* resource, read_context& ctx) {
-        return meta::detail::constructor_access::convert<T>(
+        return meta::detail::any_construction::convert<T>(
             std::move(type), resource, [&] { return Codec::construct(in, resource, ctx); });
       };
     if constexpr (restores_fields)

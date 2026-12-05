@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/construction.h"
-#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/value/detail/any_construction.h"
 #include "caors/meta/registry_ref.h"
 
 #include "caors/meta/detail/type_access.h"
@@ -28,7 +28,7 @@ result<any> construction::invoke(const registry_ref& registry, type target,
 
 result<any> construction::call_resource_factory(type target, memory_resource* resource) const {
   auto owned =
-      detail::constructor_access::adopt(target, resource_factory_(resource), resource, destroy_);
+      detail::any_construction::adopt(target, resource_factory_(resource), resource, destroy_);
   if (!owned)
     return unexpected{error{registration_errc::invalid_argument}};
   return owned;

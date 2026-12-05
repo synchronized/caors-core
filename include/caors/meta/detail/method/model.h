@@ -5,7 +5,7 @@
 
 #include "caors/meta/call/detail/callable_signature.h"
 #include "caors/meta/call/detail/prepare_arguments.h"
-#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/value/detail/any_construction.h"
 #include "caors/meta/detail/method/record.h"
 
 #include <array>
@@ -30,7 +30,7 @@ template <typename Return, typename Call>
       auto returned = call();
       return invoke_result::value(any::copy_from_raw(type, &returned));
     } else {
-      return invoke_result::value(constructor_access::generate<T>(std::move(type), nullptr, call));
+      return invoke_result::value(any_construction::generate<T>(std::move(type), nullptr, call));
     }
   }
 }

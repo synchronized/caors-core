@@ -4,6 +4,9 @@
 #include "caors/meta/value/any_ref.h"
 #include "caors/meta/registry_ref.h"
 
+#include "caors/meta/value/detail/any_construction.h"
+
+#include <memory>
 #include <utility>
 
 namespace caors::meta {
@@ -28,6 +31,23 @@ any& any::operator=(any&& other) noexcept {
     factory_object_ = object;
   }
   return *this;
+}
+
+any detail::any_construction::adopt(type target, void* data, memory_resource* resource,
+                                    void (*destroy)(memory_resource*, void*) noexcept) {
+  if (!data)
+    return {};
+  struct factory_deleter {
+    memory_resource* resource;
+    void (*destroy)(memory_resource*, void*) noexcept;
+    void operator()(void* object) const noexcept { destroy(resource, object); }
+  };
+  using owner = std::unique_ptr<void, factory_deleter>;
+  owner object{data, factory_deleter{resource, destroy}};
+  any result(target, resource);
+  result.storage_.emplace<owner>(std::move(object));
+  result.factory_object_ = data;
+  return result;
 }
 
 any any::default_construct(meta::type type) { return default_construct(type, nullptr); }

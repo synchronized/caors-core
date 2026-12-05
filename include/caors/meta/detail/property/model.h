@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/value/detail/any_construction.h"
 #include "caors/meta/detail/property/traits.h"
 #include "caors/meta/detail/property/record.h"
 
@@ -80,7 +80,7 @@ template <typename Owner, typename Accessors> constexpr property_ops make_proper
       } else {
         ops.read = [](const void* state, const void* host, type native,
                       memory_resource* resource) -> result<any> {
-          auto value = constructor_access::generate<V>(native, resource, [&]() -> V {
+          auto value = any_construction::generate<V>(native, resource, [&]() -> V {
             return std::invoke(accessors_at<Accessors>(state).get,
                                *static_cast<const Owner*>(host));
           });

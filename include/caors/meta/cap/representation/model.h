@@ -7,7 +7,7 @@
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/representation/contract.h"
 #include "caors/meta/cap/representation/traits.h"
-#include "caors/meta/detail/constructor_access.h"
+#include "caors/meta/value/detail/any_construction.h"
 namespace caors::meta::cap {
 /** @brief 将强类型的单步转换装配成绑定；转换可返回目标原生值或 result。 */
 template <typename Traits>
@@ -22,7 +22,7 @@ struct model<representation, Traits> {
         auto* n = src.try_get<native>();
         if (!n)
           return unexpected{error{registration_errc::invalid_type}};
-        return meta::detail::constructor_access::convert<rep>(
+        return meta::detail::any_construction::convert<rep>(
             dest, r, [&] { return Traits::to_representation(*n); });
       };
     if constexpr (requires(const rep& v) { Traits::from_representation(v); })
@@ -30,7 +30,7 @@ struct model<representation, Traits> {
         auto* v = src.try_get<rep>();
         if (!v)
           return unexpected{error{registration_errc::invalid_type}};
-        return meta::detail::constructor_access::convert<native>(
+        return meta::detail::any_construction::convert<native>(
             dest, r, [&] { return Traits::from_representation(*v); });
       };
     return {ops, {type_id_of<rep>(), &detail::related_type<rep>}};
