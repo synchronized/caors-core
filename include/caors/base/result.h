@@ -158,7 +158,9 @@ private:
     if (auto* current = std::get_if<Index>(&data_)) {
       *current = std::forward<U>(source);
     } else if constexpr (std::is_nothrow_constructible_v<next, U>) {
-      data_.template emplace<Index>(std::forward<U>(source));
+      // 整体重建使常量求值也能开始新分支的生命周期；此处分支构造保证不抛。
+      std::destroy_at(std::addressof(data_));
+      std::construct_at(std::addressof(data_), std::in_place_index<Index>, std::forward<U>(source));
     } else if constexpr (std::is_nothrow_move_constructible_v<next>) {
       next ready(std::forward<U>(source));
       data_.template emplace<Index>(std::move(ready));

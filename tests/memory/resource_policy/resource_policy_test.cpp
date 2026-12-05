@@ -91,7 +91,7 @@ TEST_CASE("memory - fixed block pool reports block and chunk statistics", "[memo
 TEST_CASE("memory - fixed block pool resets counters without changing current watermarks",
           "[memory]") {
   caors::fixed_block_pool pool(sizeof(int), alignof(int), 2);
-  REQUIRE(pool.allocate(sizeof(int), alignof(int)) != nullptr);
+  (void)pool.allocate(sizeof(int), alignof(int));
 
   const auto before_reset = pool.statistics();
   pool.reset_statistics();

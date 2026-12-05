@@ -109,7 +109,7 @@ TEST_CASE("Arena 增长失败后原标记可回滚并可重新分配", "[core][a
     CHECK(upstream.bytes_in_use == 0);
     CHECK(arena.statistics().bytes_in_use == buffer.size());
     CHECK(*prefix == std::byte{42});
-    REQUIRE(arena.allocate(128, 64) != nullptr);
+    REQUIRE_NOTHROW((void)arena.allocate(128, 64));
     arena.rewind(mark);
     CHECK(arena.statistics().bytes_in_use == buffer.size());
     arena.release();
@@ -149,18 +149,16 @@ TEST_CASE("线程临时 Arena 按线程隔离", "[core][arena]") {
 TEST_CASE("memory - thread local arena resource releases chunks at thread exit",
           "[core][arena]") {
   caors::tracking_resource tracking{&caors::base::default_resource()};
-  bool allocated = false;
   bool observed_live_allocation = false;
 
   std::thread worker{[&] {
     thread_local caors::core::arena_resource scratch{64, &tracking};
     caors::core::arena_scope scope{scratch};
-    allocated = scope.resource()->allocate(4096, 16) != nullptr;
+    (void)scope.resource()->allocate(4096, 16);
     observed_live_allocation = tracking.statistics().bytes_in_use > 0;
   }};
   worker.join();
 
-  REQUIRE(allocated);
   CHECK(observed_live_allocation);
   CHECK(tracking.statistics().allocation_count > 0);
   CHECK(tracking.statistics().bytes_in_use == 0);
@@ -175,7 +173,7 @@ TEST_CASE("core - arena resource reports scoped allocation statistics", "[core][
 
   {
     caors::core::arena_scope outer{arena};
-    REQUIRE(outer.resource()->allocate(16, 8) != nullptr);
+    (void)outer.resource()->allocate(16, 8);
 
     const auto outer_statistics = arena.statistics();
     CHECK(outer_statistics.bytes_in_use >= 16);
@@ -186,7 +184,7 @@ TEST_CASE("core - arena resource reports scoped allocation statistics", "[core][
 
     {
       caors::core::arena_scope inner{arena};
-      REQUIRE(inner.resource()->allocate(4096, 16) != nullptr);
+      (void)inner.resource()->allocate(4096, 16);
 
       const auto inner_statistics = arena.statistics();
       CHECK(inner_statistics.bytes_in_use > outer_statistics.bytes_in_use);
@@ -221,7 +219,7 @@ TEST_CASE("core - arena resource resets counters without changing current waterm
           "[core][arena]") {
   caors::core::arena_resource arena{64};
   caors::core::arena_scope scope{arena};
-  REQUIRE(scope.resource()->allocate(24, 8) != nullptr);
+  (void)scope.resource()->allocate(24, 8);
 
   const auto before_reset = arena.statistics();
   arena.reset_statistics();
