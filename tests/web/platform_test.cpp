@@ -3,6 +3,7 @@
 
 #include "caors/config.h"
 #include "caors/base/guid.h"
+#include "caors/execution/current.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/serial_executor.h"
 #include "caors/execution/thread_pool.h"
@@ -47,11 +48,18 @@ TEST_CASE("Web 按轮询预算驱动串行任务及关闭后的续体", "[web]")
   auto permit = serial.reserve_continuation();
   REQUIRE(permit);
   int calls = 0;
-  REQUIRE(serial.try_post(work_item{[&]() noexcept { calls = 1; }}));
+  bool inside_serial{};
+  REQUIRE(serial.try_post(work_item{[&]() noexcept {
+    inside_serial = current_executor().has_value() && !current_worker();
+    calls = 1;
+  }}));
   serial.close();
   main.close();
   REQUIRE(permit->try_post(work_item{[&]() noexcept { calls = calls * 10 + 2; }}));
   CHECK(main.poll_n(1) == 1);
+  CHECK(inside_serial);
+  CHECK_FALSE(current_executor());
+  CHECK_FALSE(current_worker());
   CHECK(calls == 1);
   CHECK(serial.state() == executor_state::draining);
   CHECK(main.poll() == 1);

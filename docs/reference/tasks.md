@@ -52,6 +52,14 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 [串行执行器接口](../../include/caors/execution/serial_executor.h) · [顺序、重试与关闭用例](../../tests/execution/serial_executor/serial_executor_test.cpp)
 
+## Execution 执行上下文
+
+包含 `caors/execution/current.h`。在三个内置执行器的工作项中，`current_executor()` 返回当前执行器的借用句柄，直到工作项及其捕获对象析构完毕。嵌套执行期间返回最内层执行器，退出该层后恢复外层。工作项外返回空值。投递目标仍由调用方显式指定。
+
+`current_worker()` 返回当前 Execution 线程池及从零开始的 worker 编号。从池内的串行回调调用 `manual.poll()` 时，两层回调看到相同的池和编号，手动回调看到的执行器则是 `manual`。主线程自行轮询时也能查到手动执行器，此时 worker 为空。宿主与模块链接同一份 CAORS 共享库时，共用该线程的上下文。
+
+[查询接口](../../include/caors/execution/current.h) · [嵌套执行与跨模块用例](../../tests/execution/current/host.cpp)
+
 ## 定位与适用范围
 
 `executor` 是任务提交的公共抽象，与 `task`、request 和协程适配共同表达任务提交和完成。

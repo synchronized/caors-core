@@ -23,8 +23,9 @@ struct serial_dispatch {
 class bounded_queue final {
 public:
   using clock = std::chrono::steady_clock;
-  bounded_queue(std::size_t capacity, std::size_t continuations, memory_resource& resource,
-                std::condition_variable* wake = nullptr, serial_dispatch* serial = nullptr);
+  bounded_queue(executor_ref executor, std::size_t capacity, std::size_t continuations,
+                memory_resource& resource, std::condition_variable* wake = nullptr,
+                serial_dispatch* serial = nullptr);
   ~bounded_queue();
   result<void, submit_error> try_post(work_item&& item) noexcept;
   result<continuation_permit, submit_error> reserve_continuation() noexcept;
@@ -57,6 +58,7 @@ private:
   void execute_front(std::unique_lock<std::mutex>& lock) noexcept;
   void complete() noexcept;
 
+  executor_ref executor_;
   std::pmr::vector<slot> normal_slots_;
   std::pmr::vector<slot> continuation_slots_;
   slot* normal_free_{};

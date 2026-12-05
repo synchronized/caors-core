@@ -3,8 +3,10 @@
 
 #include "caors/execution/thread_pool.h"
 
+#include "caors/execution/current.h"
 #include "caors/execution/detail/bounded_queue.h"
 #include "caors/memory/resource.h"
+#include "scoped_binding.h"
 
 #include <algorithm>
 #include <array>
@@ -22,7 +24,7 @@
 namespace caors::execution {
 namespace {
 #if CAORS_HAS_BACKGROUND_THREADS
-thread_local const void* current_pool = nullptr;
+thread_local const worker_info* active_worker = nullptr;
 
 // POSIX/Linux 含结尾零最多 16 字节。各平台取相同的完整 UTF-8 前缀。
 using worker_name = std::array<char, 16>;
@@ -52,6 +54,14 @@ void set_worker_name(const worker_name& name) noexcept {
 #endif
 } // namespace
 
+std::optional<worker_info> current_worker() noexcept {
+#if CAORS_HAS_BACKGROUND_THREADS
+  if (active_worker)
+    return *active_worker;
+#endif
+  return std::nullopt;
+}
+
 struct thread_pool::impl {
   memory_resource& resource;
   std::condition_variable wake;
@@ -61,19 +71,18 @@ struct thread_pool::impl {
   std::pmr::vector<std::thread> workers;
   const worker_name name;
 
-  explicit impl(const thread_pool_options& options)
-      : resource(options.resource),
-        queue(options.queue_capacity, options.continuation_capacity, resource, &wake),
+  impl(thread_pool& pool, const thread_pool_options& options)
+      : resource(options.resource), queue(executor_ref{pool}, options.queue_capacity,
+                                          options.continuation_capacity, resource, &wake),
         workers(options.worker_count, &resource), name(make_worker_name(options.thread_name)) {
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif
-      for (auto& worker : workers) {
-        worker = std::thread{[this] {
-          current_pool = this;
+      for (std::size_t i = 0; i < workers.size(); ++i) {
+        workers[i] = std::thread{[this, worker = worker_info{&pool, i}] {
+          detail::scoped_binding context{active_worker, worker};
           set_worker_name(name);
           queue.run_worker();
-          current_pool = nullptr;
         }};
       }
 #if CAORS_HAS_EXCEPTIONS
@@ -103,7 +112,7 @@ thread_pool::thread_pool(const thread_pool_options& options) {
     CAORS_FATAL("thread_pool requires a worker");
 #endif
   }
-  impl_ = caors::make<impl>(&options.resource, options);
+  impl_ = caors::make<impl>(&options.resource, *this, options);
 #else
   (void)options;
 #if CAORS_HAS_EXCEPTIONS
@@ -131,7 +140,7 @@ executor_state thread_pool::state() const noexcept { return impl_->queue.state()
 
 bool thread_pool::join() noexcept {
 #if CAORS_HAS_BACKGROUND_THREADS
-  if (current_pool == impl_)
+  if (active_worker && active_worker->pool == this)
     return false;
   impl_->join();
 #endif

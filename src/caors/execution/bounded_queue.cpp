@@ -2,15 +2,26 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/execution/detail/bounded_queue.h"
+#include "caors/execution/current.h"
+#include "scoped_binding.h"
 
 #include <algorithm>
 
-namespace caors::execution::detail {
+namespace caors::execution {
+namespace {
+thread_local const executor_ref* active_executor = nullptr;
+}
 
-bounded_queue::bounded_queue(std::size_t queue_capacity, std::size_t continuation_capacity,
-                             memory_resource& resource, std::condition_variable* wake,
-                             serial_dispatch* serial)
-    : normal_slots_(queue_capacity, &resource),
+std::optional<executor_ref> current_executor() noexcept {
+  return active_executor ? std::optional{*active_executor} : std::nullopt;
+}
+
+namespace detail {
+
+bounded_queue::bounded_queue(executor_ref executor, std::size_t queue_capacity,
+                             std::size_t continuation_capacity, memory_resource& resource,
+                             std::condition_variable* wake, serial_dispatch* serial)
+    : executor_(executor), normal_slots_(queue_capacity, &resource),
       continuation_slots_(continuation_capacity, &resource), wake_(wake), serial_(serial) {
   for (auto& entry : normal_slots_)
     entry.next = std::exchange(normal_free_, &entry);
@@ -178,6 +189,7 @@ void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
   --queued_;
   lock.unlock();
   {
+    scoped_binding context{active_executor, executor_};
     work_item item{std::move(entry->item)};
     lock.lock();
     if (serial_)
@@ -221,4 +233,5 @@ std::size_t bounded_queue::poll_batch(std::size_t count, const clock::duration* 
   return executed;
 }
 
-} // namespace caors::execution::detail
+} // namespace detail
+} // namespace caors::execution
