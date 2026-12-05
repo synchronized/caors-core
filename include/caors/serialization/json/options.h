@@ -28,7 +28,7 @@ struct options {
   /** @brief parser 是否允许对象和数组末尾多一个逗号。 */
   bool allow_trailing_commas = false;
   /** @brief parser 遇到对象重复 key 时的处理策略。 */
-  duplicate_key_policy duplicate_key_policy = duplicate_key_policy::reject;
+  json::duplicate_key_policy duplicate_key_policy = json::duplicate_key_policy::reject;
 };
 
 } // namespace caors::serialization::json
