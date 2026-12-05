@@ -52,7 +52,7 @@ using indexed_method = indexed_member<overload_set_data>;
 class registry_state {
 public:
   explicit registry_state(memory::memory_resource* internal_resource = nullptr)
-      : resource(internal_resource != nullptr ? internal_resource : &memory::process_resource()),
+      : resource(internal_resource != nullptr ? internal_resource : &base::default_resource()),
         registrations(base::vector<registration_fn>::allocator_type{resource}),
         types(base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
             resource}),

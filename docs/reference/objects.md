@@ -213,7 +213,7 @@ public:
   static constexpr std::string_view object_type_name = "game.actor";
 };
 
-caors::tracking_resource tracking(&caors::get_system_memory_resource());
+caors::tracking_resource tracking(&caors::base::default_resource());
 caors::objects::ref<actor> owner = caors::objects::make_ref<actor>(&tracking);
 caors::objects::ref<actor> copy = owner;
 caors::objects::weak_ref<actor> weak = owner;

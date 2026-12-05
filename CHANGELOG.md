@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 默认 PMR 资源统一为 `caors::base::default_resource()`（头文件 `caors/base/memory_resource.h`）。原 `get_system_memory_resource()`、`process_resource()` 和 `library_resource()` 改用该引用，原 `get_default_memory_resource()` 改取该引用的地址。调用旧导出函数的宿主和模块须重新编译。[内存资源](docs/reference/memory.md#固定默认资源与迁移)
+
 - 同步订阅接口由 `caors::core` 提供。使用旧 Events 别名的调用方须将命名空间改为 `caors::core`，包含对应的 `caors/core/{delegate,signal,sink,connection}.h`。`scoped_connection` 与 `connection` 共用头文件。`caors::events::dispatcher` 仍可通过 `caors/events.h` 使用。[同步订阅与事件派发](docs/reference/events.md#命名空间和头文件)
 
 - 反射支持直接按名调用本地成员方法和模块函数，可写 `type.invoke(name, host, args...)` 或 `module.invoke(name, args...)`。宿主与注册模块须使用同版头文件和库重新编译。[方法调用](docs/reference/meta-properties-and-methods.md)

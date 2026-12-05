@@ -32,7 +32,7 @@ struct property_data final {
                   property_storage_kind storage, bool borrow_mutable, memory_resource* resource,
                   std::size_t member_offset = 0)
       : name(field_name), ops(&operations),
-        state(resource ? *resource : memory::process_resource()), offset(member_offset),
+        state(resource ? *resource : base::default_resource()), offset(member_offset),
         kind(storage), mutable_borrow(borrow_mutable) {}
 
   template <typename State>

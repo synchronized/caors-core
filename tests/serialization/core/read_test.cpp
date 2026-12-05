@@ -465,7 +465,7 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   CHECK(actor.priority == 42);
   CHECK_FALSE(actor.enabled);
 
-  caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
+  caors::tracking_resource result_resource{&caors::base::default_resource()};
   ser::execution_options options{.ignore_unknown_fields = true,
                                  .result_resource = &result_resource};
   for (auto text : {R"({"priority":3,"extra":[{"a":1,"a":2}]})",

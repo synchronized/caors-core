@@ -34,7 +34,7 @@ TEST_CASE("tasks - empty task reports invalid argument", "[tasks]") {
 }
 
 TEST_CASE("tasks - task uses configured memory resource", "[tasks]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   {
     caors::tasks::task current{&tracking, [] {}};

@@ -50,7 +50,7 @@ bool executor::valid() const noexcept {
 
 memory_resource* executor::resource() const noexcept {
   return control_ != nullptr && control_->resource != nullptr ? control_->resource
-                                                              : get_default_memory_resource();
+                                                              : &base::default_resource();
 }
 
 void executor::swap(executor& other) noexcept { std::swap(control_, other.control_); }

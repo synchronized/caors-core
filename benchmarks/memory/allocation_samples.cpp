@@ -22,7 +22,7 @@ void print_allocation_samples() {
   std::cout << "\nAllocation samples (iterations: " << iterations << ")\n";
 
   {
-    caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+    caors::tracking_resource tracking{&caors::base::default_resource()};
     serialization::execution_options options{.scratch_resource = &tracking};
     for (std::size_t index = 0; index < iterations; ++index) {
       auto result = fixture.plan.capture(host, options);
@@ -37,7 +37,7 @@ void print_allocation_samples() {
   }
 
   {
-    caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+    caors::tracking_resource tracking{&caors::base::default_resource()};
     {
       caors::string output{caors::allocator<char>{&tracking}};
       output.reserve(benchmark_actor_json.size());
@@ -58,7 +58,7 @@ void print_allocation_samples() {
   }
 
   {
-    caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+    caors::tracking_resource tracking{&caors::base::default_resource()};
     for (std::size_t index = 0; index < iterations; ++index) {
       benchmark_actor target{};
       auto status =
@@ -76,8 +76,8 @@ void print_allocation_samples() {
   }
 
   {
-    caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
-    caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
+    caors::tracking_resource result_tracking{&caors::base::default_resource()};
+    caors::tracking_resource temporary_tracking{&caors::base::default_resource()};
     caors::stack_resource temporary{64 * 1024, &temporary_tracking};
     serialization::execution_options options{.scratch_resource = &temporary,
                                              .result_resource = &result_tracking};

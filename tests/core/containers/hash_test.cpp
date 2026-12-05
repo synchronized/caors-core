@@ -11,7 +11,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("core containers - hash containers use the selected allocator", "[core]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   using table = caors::base::unordered_map<int, caors::string>;
   table names{table::allocator_type{tracking}};

@@ -7,7 +7,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("core containers - string uses caors allocator", "[core]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::string text{caors::allocator<char>{&tracking}};
 
   text.assign(64, 'x');

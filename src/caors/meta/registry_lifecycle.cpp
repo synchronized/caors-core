@@ -13,7 +13,7 @@ registry::registry() : registry(registry_options{}) {}
 
 registry::registry(registry_options options)
     : state_resource_(options.internal_resource != nullptr ? options.internal_resource
-                                                           : &memory::process_resource()),
+                                                           : &base::default_resource()),
       state_(memory::make<detail::registry_state>(state_resource_, state_resource_)) {}
 
 registry::~registry() { memory::destroy(state_, state_resource_); }

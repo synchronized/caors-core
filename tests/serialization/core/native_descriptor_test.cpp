@@ -24,9 +24,9 @@ TEST_CASE("标准容器内的拥有型字符串使用 Plan 的结果资源", "[s
   auto [plans, type] = single_field_plans<names_record, &names_record::names>(
       caors::guid::literal("88f49535-562b-4bff-99dd-4f073036bf19"), "names");
   auto plan = plans.find(type).value();
-  caors::tracking_resource result{&caors::get_system_memory_resource()};
+  caors::tracking_resource result{&caors::base::default_resource()};
   {
-    caors::tracking_resource scratch{&caors::get_system_memory_resource()};
+    caors::tracking_resource scratch{&caors::base::default_resource()};
     names_record restored;
     caors::serialization::execution_options options;
     options.result_resource = &result;

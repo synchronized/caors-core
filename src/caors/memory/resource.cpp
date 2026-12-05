@@ -106,16 +106,6 @@ void memory_block::reset() noexcept {
   resource_ = nullptr;
 }
 
-memory_resource& get_system_memory_resource() noexcept { return base::default_resource(); }
-
-memory_resource* get_default_memory_resource() noexcept {
-  return &get_system_memory_resource();
-}
-
-memory_resource& process_resource() noexcept { return get_system_memory_resource(); }
-
-memory_resource& library_resource() noexcept { return process_resource(); }
-
 void* allocate(std::size_t size, std::size_t alignment, memory_resource* resource) {
   detail::validate_alignment_or_fail(alignment);
   return detail::resolve_resource(resource).allocate(size, alignment);

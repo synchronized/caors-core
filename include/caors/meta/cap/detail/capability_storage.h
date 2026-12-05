@@ -49,7 +49,7 @@ template <typename Capability>
   using storage_type = owned_capability<capability_type>;
 
   memory::memory_resource* resolved =
-      resource != nullptr ? resource : memory::get_default_memory_resource();
+      resource != nullptr ? resource : &base::default_resource();
   auto* storage = memory::make<storage_type>(resolved, capability_type{std::move(capability)});
   std::unique_ptr<storage_type, memory::erased_deleter<owned_capability_base>> result{storage};
   result.get_deleter().reset(resolved, [](void* user_data, void* value) noexcept {

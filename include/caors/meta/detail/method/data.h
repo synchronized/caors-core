@@ -42,10 +42,10 @@ struct method_data final {
                 memory::memory_resource* resource = nullptr)
       : name(method_name), ops(&operations),
         default_arguments(
-            memory::allocator<any>{resource ? resource : &memory::process_resource()}),
+            memory::allocator<any>{resource ? resource : &base::default_resource()}),
         parameter_names(memory::allocator<string_name>{
-            resource ? resource : &memory::process_resource()}),
-        state(resource ? *resource : memory::process_resource()) {
+            resource ? resource : &base::default_resource()}),
+        state(resource ? *resource : base::default_resource()) {
     state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
   }
 

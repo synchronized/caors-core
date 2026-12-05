@@ -80,7 +80,7 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
   REQUIRE(type.constructions().size() == 1);
   CHECK(type.constructions().front().source() == caors::meta::construction_source::factory);
 
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   const auto* signature = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(signature);
   auto constructed = signature->invoke(type, {}, &tracking).value();
@@ -126,7 +126,7 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
   const caors::meta::type type = caors::meta::find<value_type>(test_registry);
   REQUIRE(type.valid());
 
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::any value = caors::any::default_construct(type, &tracking);
 
   REQUIRE(value.valid());

@@ -45,7 +45,7 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
   caors::meta::registry test_registry;
   require_value_test_meta(test_registry);
 
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::any stored =
       caors::any::default_construct(caors::meta::resolve<any_resource_value>(), &tracking);
 

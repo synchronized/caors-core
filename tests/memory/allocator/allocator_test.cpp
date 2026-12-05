@@ -13,7 +13,7 @@
 #include <string_view>
 
 TEST_CASE("memory - allocator adapts resources for standard containers", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::vector<int> values{caors::allocator<int>(&tracking)};
 
   values.push_back(1);
@@ -36,7 +36,7 @@ TEST_CASE("memory - allocator adapts resources for standard containers", "[memor
 #include <string_view>
 
 TEST_CASE("memory - containers accept an explicit resource", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   {
     caors::vector<int> values{caors::allocator<int>{tracking}};
@@ -52,7 +52,7 @@ TEST_CASE("memory - containers accept an explicit resource", "[memory]") {
   }
 
   CHECK(caors::make_string().get_allocator().resource() == &caors::base::default_resource());
-  CHECK(caors::vector<int>{}.get_allocator().resource() == caors::get_default_memory_resource());
+  CHECK(caors::vector<int>{}.get_allocator().resource() == &caors::base::default_resource());
   CHECK(tracking.statistics().allocation_count > 0);
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
@@ -66,7 +66,7 @@ TEST_CASE("memory - containers accept an explicit resource", "[memory]") {
 #include <string_view>
 
 TEST_CASE("memory - caors containers route through selected resource", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   caors::vector<int> values{caors::allocator<int>{&tracking}};
   values.push_back(1);
@@ -100,7 +100,7 @@ TEST_CASE("memory - make and destroy use the selected resource", "[memory]") {
     int value = 0;
   };
 
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   object* ptr = caors::make<object>(&tracking, 42);
 
@@ -123,7 +123,7 @@ TEST_CASE("memory - make and destroy use the selected resource", "[memory]") {
 #include <string_view>
 
 TEST_CASE("memory - make propagates resource to allocator-aware values", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   auto* values = caors::make<caors::vector<caors::string>>(&tracking);
 

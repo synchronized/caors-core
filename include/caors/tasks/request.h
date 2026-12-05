@@ -39,7 +39,7 @@ struct request_waiter {
 
 struct request_state {
   explicit request_state(memory_resource* memory) noexcept
-      : resource(memory != nullptr ? memory : get_default_memory_resource()),
+      : resource(memory != nullptr ? memory : &base::default_resource()),
         waiters(allocator<request_waiter>{resource}) {}
 
   memory_resource* resource = nullptr;
@@ -91,7 +91,7 @@ public:
 
   /** @brief 查询共享状态使用的长期内存资源；空请求返回当前默认资源。 */
   [[nodiscard]] memory_resource* resource() const noexcept {
-    return state_ != nullptr ? state_->resource : get_default_memory_resource();
+    return state_ != nullptr ? state_->resource : &base::default_resource();
   }
 
   /** @brief 查询任务是否成功完成。 */
@@ -122,7 +122,7 @@ public:
   using state_type = request_state;
 
   [[nodiscard]] static request make(memory_resource* resource = nullptr) {
-    memory_resource* resolved = resource != nullptr ? resource : get_default_memory_resource();
+    memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
     return request{std::allocate_shared<state_type>(allocator<state_type>{resolved}, resolved)};
   }
 

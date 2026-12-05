@@ -76,7 +76,7 @@ template <class Owner> struct player_codec {
     return candidate;
   }
   static Owner create(int level, memory_resource* resource) {
-    auto* r = resource ? resource : get_default_memory_resource();
+    auto* r = resource ? resource : &caors::base::default_resource();
     if constexpr (std::same_as<Owner, shared_actor>) {
       return std::allocate_shared<player>(caors::allocator<player>{r}, level, r);
     } else {
@@ -101,7 +101,7 @@ template <class Holder, auto Member> void check_player_factory(guid holder_id, g
                     .commit());
   auto [plans, type] = record_plans<Holder>(types);
   const auto plan = plans.find(type).value();
-  tracking_resource tracking{&get_system_memory_resource()};
+  tracking_resource tracking{&caors::base::default_resource()};
   ser::execution_options options{.result_resource = &tracking};
   Holder source, target;
   auto& original = source.*Member;

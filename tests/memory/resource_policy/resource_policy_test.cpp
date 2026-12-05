@@ -8,7 +8,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("memory - fixed block pool reuses released blocks", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::fixed_block_pool pool(sizeof(int), alignof(int), 2, &tracking);
 
   void* first = pool.allocate(sizeof(int), alignof(int));
@@ -117,7 +117,7 @@ TEST_CASE("memory - fixed block pool resets counters without changing current wa
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("memory - monotonic resource releases allocations on reset", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::monotonic_resource monotonic(64, &tracking);
 
   void* first = monotonic.allocate(16, 16);
@@ -190,7 +190,7 @@ TEST_CASE("memory - monotonic resource resets counters without changing current 
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("memory - tracking resource records allocation statistics", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   void* ptr = tracking.allocate(80, 16);
 

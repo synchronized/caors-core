@@ -41,7 +41,7 @@ template <typename T> [[nodiscard]] event_key event_type_key_of() noexcept {
 class dispatcher final {
 public:
   explicit dispatcher(memory_resource* resource = nullptr)
-      : resource_(resource != nullptr ? resource : get_default_memory_resource()),
+      : resource_(resource != nullptr ? resource : &base::default_resource()),
         queues_(typename queue_map::allocator_type{resource_}),
         queue_order_(typename queue_order::allocator_type{resource_}) {}
 
@@ -145,7 +145,7 @@ private:
   template <typename Event> class event_queue final : public queue_base {
   public:
     explicit event_queue(memory_resource* resource)
-        : resource_(resource != nullptr ? resource : get_default_memory_resource()),
+        : resource_(resource != nullptr ? resource : &base::default_resource()),
           events_(typename event_list::allocator_type{resource_}), listeners_(resource_) {}
 
     [[nodiscard]] core::sink<void(const Event&)> sink() noexcept {

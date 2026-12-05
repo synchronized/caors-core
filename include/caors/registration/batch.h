@@ -272,7 +272,7 @@ private:
   using item_list = base::vector<erased_item_ptr>;
 
   meta::registry* registry_ = nullptr;
-  memory::memory_resource* resource_ = &memory::process_resource();
+  memory::memory_resource* resource_ = &base::default_resource();
   item_list items_{};
   error status_{};
   batch_diagnostic failure_{};

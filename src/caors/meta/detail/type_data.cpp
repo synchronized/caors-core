@@ -44,7 +44,7 @@ struct type_details {
 type_data::type_data(type_id type_key, string_name type_name, caors::guid type_guid,
                          type_id parent_id, memory::memory_resource* resource)
     : id(type_key), name(type_name), guid(type_guid),
-      resource_(resource != nullptr ? resource : &memory::process_resource()),
+      resource_(resource != nullptr ? resource : &base::default_resource()),
       details_(memory::make<type_details>(resource_, resource_, parent_id)) {}
 
 type_data::type_data(type_data&& other) noexcept
@@ -73,7 +73,7 @@ type_data::~type_data() {
 }
 
 void type_data::rebind_resource(memory::memory_resource* resource) {
-  memory::memory_resource* resolved = resource != nullptr ? resource : &memory::process_resource();
+  memory::memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
   if (resolved == resource_) {
     return;
   }

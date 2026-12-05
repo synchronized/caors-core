@@ -37,7 +37,7 @@ template <typename Container> void append_large_values(Container& values) {
 
 void print_small_vector_allocation_samples(std::size_t iterations) {
   const std::size_t sample_iterations = (std::min)(iterations, std::size_t{10'000});
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
     caors::small_vector<int, 8> values(tracking);

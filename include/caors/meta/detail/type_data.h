@@ -103,7 +103,7 @@ private:
   friend struct extension_entry;
   [[nodiscard]] type_details& ensure_details();
 
-  memory::memory_resource* resource_ = &memory::process_resource();
+  memory::memory_resource* resource_ = &base::default_resource();
   type_details* details_ = nullptr;
 };
 

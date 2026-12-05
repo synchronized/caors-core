@@ -91,7 +91,7 @@ int main(int argc, char** argv) {
     return fail("宿主未读到第二个插件的记录注解");
   if (*second_value->as_string() != "second-plugin-result-requires-owned-storage")
     return fail("第二个模块返回的字符串内容错误");
-  caors::tracking_resource object_resource{&caors::get_system_memory_resource()};
+  caors::tracking_resource object_resource{&caors::base::default_resource()};
   {
     auto reflected = registry.find_type("caors.test.plugin.reflected");
     auto reflected_property = reflected.find_property("value");

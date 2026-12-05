@@ -70,7 +70,7 @@ void print_memory_sample(std::string_view strategy, std::string_view phase,
 }
 
 void benchmark_system_resource(std::size_t iterations) {
-  tracking_resource tracking{&get_system_memory_resource()};
+  tracking_resource tracking{&caors::base::default_resource()};
   std::optional<meta::registry> registry{std::in_place,
                                          meta::registry_options{.internal_resource = &tracking}};
   {
@@ -94,7 +94,7 @@ void benchmark_system_resource(std::size_t iterations) {
 }
 
 void benchmark_monotonic_resource(std::size_t iterations) {
-  tracking_resource tracking{&get_system_memory_resource()};
+  tracking_resource tracking{&caors::base::default_resource()};
   monotonic_resource monotonic{4096, &tracking};
   std::optional<meta::registry> registry{std::in_place,
                                          meta::registry_options{.internal_resource = &monotonic}};
@@ -121,7 +121,7 @@ void benchmark_monotonic_resource(std::size_t iterations) {
 }
 
 void benchmark_pool_resource(std::size_t iterations) {
-  tracking_resource tracking{&get_system_memory_resource()};
+  tracking_resource tracking{&caors::base::default_resource()};
   size_class_pool_resource pool{&tracking};
   std::optional<meta::registry> registry{std::in_place,
                                          meta::registry_options{.internal_resource = &pool}};

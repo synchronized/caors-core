@@ -13,7 +13,7 @@ struct entity {
 };
 
 int main() {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::fixed_block_pool pool(sizeof(entity), alignof(entity), 32, &tracking);
 
   entity* single = caors::make<entity>(&pool, 7);

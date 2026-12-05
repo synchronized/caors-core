@@ -120,7 +120,7 @@ template <std::size_t... Index>
 
 template <typename Register>
 [[nodiscard]] memory_statistics measure_registration_allocations(Register&& register_samples) {
-  tracking_resource tracking{&get_system_memory_resource()};
+  tracking_resource tracking{&caors::base::default_resource()};
   {
     meta::registry registry{meta::registry_options{.internal_resource = &tracking}};
     const error status = std::forward<Register>(register_samples)(registry);

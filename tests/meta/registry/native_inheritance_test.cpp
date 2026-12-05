@@ -39,7 +39,7 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
                     .commit());
   auto type = registry.find_type("test.player");
   REQUIRE(registry.is_a(type.id(), type_id_of<actor>()));
-  tracking_resource resource{&get_system_memory_resource()};
+  tracking_resource resource{&caors::base::default_resource()};
   {
     const auto* factory = type.find_construction(meta::construction_source::factory);
     REQUIRE(factory);

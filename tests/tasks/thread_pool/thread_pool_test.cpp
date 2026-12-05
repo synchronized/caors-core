@@ -69,7 +69,7 @@ TEST_CASE("tasks - thread pool executor can post back to execution context", "[t
 }
 
 TEST_CASE("tasks - thread pool executor uses configured memory resource", "[tasks]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   {
     caors::tasks::thread_pool pool{1, &tracking};

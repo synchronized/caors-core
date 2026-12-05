@@ -303,7 +303,7 @@ public:
     const auto name = native.name ? native.name : string_name{base::compiler_type_name<U>()};
     return extension_builder<U>{extensions_, native, name,
                                 registry_ ? *registry_->internal_resource()
-                                          : memory::process_resource()};
+                                          : base::default_resource()};
   }
   /** @brief 解析所有扩展并冻结本代。失败返回冲突位置，保留已提交的声明和扩展以供重试。 */
   [[nodiscard]] CAORS_API result<registry_ref, build_diagnostic> build();

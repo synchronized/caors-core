@@ -27,7 +27,7 @@ TEST_CASE("冻结 Plan 的 JSON 和逻辑读入在暂存作用域结束后保留
   const auto plan = plans.find(type).value();
   const context_local_actor source{507};
   context_local_actor target{};
-  caors::tracking_resource upstream{&caors::get_system_memory_resource()};
+  caors::tracking_resource upstream{&caors::base::default_resource()};
   caors::string json;
   {
     caors::stack_resource scratch{64, &upstream};

@@ -55,7 +55,7 @@ external_executor::external_executor(std::shared_ptr<external_executor_context> 
   if (!context) {
     return;
   }
-  auto* memory = resource != nullptr ? resource : get_default_memory_resource();
+  auto* memory = resource != nullptr ? resource : &base::default_resource();
   auto* control = caors::make<external_control>(memory);
   control->resource = memory;
   control->post = &post_external;

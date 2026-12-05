@@ -11,7 +11,7 @@
 #include <thread>
 
 TEST_CASE("memory - stack resource rewinds nested scopes independently", "[memory][stack]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::stack_resource stack{64, &tracking};
 
   void* inner_address = nullptr;
@@ -51,7 +51,7 @@ TEST_CASE("memory - stack resource satisfies over-aligned allocations", "[memory
 }
 
 TEST_CASE("memory - stack resource releases large chunks on rewind", "[memory][stack]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::stack_resource stack{64, &tracking};
 
   std::size_t ordinary_bytes = 0;
@@ -76,7 +76,7 @@ TEST_CASE("memory - stack resource releases large chunks on rewind", "[memory][s
 }
 
 TEST_CASE("memory - stack resource trim releases cached growth chunks", "[memory][stack]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::stack_resource stack{64, &tracking};
 
   {
@@ -98,7 +98,7 @@ TEST_CASE("memory - stack resource trim releases cached growth chunks", "[memory
 }
 
 TEST_CASE("memory - stack resource trim releases a large first chunk", "[memory][stack]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::stack_resource stack{64, &tracking};
 
   {
@@ -141,7 +141,7 @@ TEST_CASE("memory - library temporary resource is isolated per thread", "[memory
 
 TEST_CASE("memory - thread local stack resource releases chunks at thread exit",
           "[memory][stack]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   bool allocated = false;
   bool observed_live_allocation = false;
 

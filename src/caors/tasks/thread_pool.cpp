@@ -146,7 +146,7 @@ std::size_t thread_pool::default_thread_count() noexcept {
 }
 
 thread_pool::thread_pool(std::size_t count, memory_resource* resource) {
-  memory_resource* resolved = resource != nullptr ? resource : get_default_memory_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
   const std::size_t resolved_count = count != 0 ? count : default_thread_count();
   control_ = caors::make<pool_control>(resolved, resolved, resolved_count);
   executor_ = executor{control_, true};

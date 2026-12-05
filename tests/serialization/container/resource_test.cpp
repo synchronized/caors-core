@@ -67,7 +67,7 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
   source.choice.emplace<caors::string>("variant");
   auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   struct holder_deleter {
     caors::memory_resource* resource = nullptr;

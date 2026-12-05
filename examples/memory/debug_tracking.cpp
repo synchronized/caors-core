@@ -6,7 +6,7 @@
 #include <iostream>
 
 int main() {
-  caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+  caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
   void* buffer = debug.allocate_debug(128, 64, "temporary-buffer");
 

@@ -9,7 +9,7 @@
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - detects deallocation mismatches", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+  caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
   void* ptr = debug.allocate(32, 16);
   debug.deallocate(ptr, 64, 16);
@@ -27,7 +27,7 @@ TEST_CASE("memory debug tracking - detects deallocation mismatches", "[memory]")
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - detects invalid deallocation", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+  caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
   void* ptr = debug.allocate(32, 16);
   debug.deallocate(ptr, 32, 16);
@@ -63,7 +63,7 @@ TEST_CASE("memory debug tracking - keeps failed allocations out of live records"
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - records live allocations", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+  caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
   void* ptr = debug.allocate_debug(64, 32, "debug-buffer");
 

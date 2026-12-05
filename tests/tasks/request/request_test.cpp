@@ -197,7 +197,7 @@ TEST_CASE("tasks - request factories expose terminal and empty states", "[tasks]
 }
 
 TEST_CASE("tasks - request uses configured memory resource", "[tasks]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::tasks::executor executor = caors::tasks::inline_executor();
 
   {

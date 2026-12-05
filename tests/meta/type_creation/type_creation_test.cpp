@@ -181,7 +181,7 @@ TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
   CHECK_FALSE(type.value_constructible());
 
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   const auto* signature = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(signature);

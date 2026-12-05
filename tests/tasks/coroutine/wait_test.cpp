@@ -67,7 +67,7 @@ TEST_CASE("tasks - async wait resumes when source is cancelled", "[tasks][corout
 }
 
 TEST_CASE("tasks - async wait does not suspend for terminal request", "[tasks][coroutine]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::tasks::executor start = caors::tasks::inline_executor();
   caors::tasks::request source = caors::tasks::request::make_completed(&tracking);
   const caors::memory_statistics baseline = tracking.statistics();
@@ -80,7 +80,7 @@ TEST_CASE("tasks - async wait does not suspend for terminal request", "[tasks][c
 }
 
 TEST_CASE("tasks - async wait state uses request long lived resource", "[tasks][coroutine]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::tasks::executor start = caors::tasks::inline_executor();
   caors::tasks::request source = caors::tasks::request::make(&tracking);
   const std::size_t baseline = tracking.statistics().bytes_in_use;

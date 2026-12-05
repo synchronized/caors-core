@@ -12,7 +12,7 @@
 #include <vector>
 
 TEST_CASE("memory - size class pool routes and reuses pooled blocks", "[memory][size_class]") {
-  caors::tracking_resource upstream{&caors::get_system_memory_resource()};
+  caors::tracking_resource upstream{&caors::base::default_resource()};
   caors::size_class_pool_options options{};
   options.smallest_block_size = 16;
   options.largest_block_size = 64;
@@ -65,7 +65,7 @@ TEST_CASE("memory - size class pool preserves requested alignment", "[memory][si
 
 TEST_CASE("memory - size class pool falls back for large and over-aligned requests",
           "[memory][size_class]") {
-  caors::tracking_resource upstream{&caors::get_system_memory_resource()};
+  caors::tracking_resource upstream{&caors::base::default_resource()};
   caors::size_class_pool_options options{};
   options.largest_block_size = 64;
   options.pooled_alignment = 16;
@@ -244,7 +244,7 @@ TEST_CASE("memory - size class pool exposes configured options", "[memory][size_
   CHECK(pool.options().blocks_per_chunk == 7);
   CHECK(pool.options().target_chunk_size == 2048);
   CHECK(pool.options().pooled_alignment == 32);
-  CHECK(pool.upstream_resource() == &caors::get_system_memory_resource());
+  CHECK(pool.upstream_resource() == &caors::base::default_resource());
 }
 
 TEST_CASE("memory - size class pool normalizes zero-sized allocation", "[memory][size_class]") {

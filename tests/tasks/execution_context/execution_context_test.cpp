@@ -96,7 +96,7 @@ TEST_CASE("tasks - executor is a one pointer handle", "[tasks]") {
 }
 
 TEST_CASE("tasks - execution context uses configured long lived resource", "[tasks]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::tasks::executor executor;
 
   {

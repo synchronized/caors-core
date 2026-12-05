@@ -312,7 +312,7 @@ field_reader::field_reader(std::string_view text, options options,
                            memory::memory_resource* scratch_resource)
     : text_(text), options_(options),
       scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                    : memory::get_default_memory_resource()),
+                                                    : &base::default_resource()),
       root_{0, text.size(), true},
       object_stack_(base::allocator<object_context>{scratch_resource_}),
       array_stack_(base::allocator<array_context>{scratch_resource_}),

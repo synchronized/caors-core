@@ -127,7 +127,7 @@ TEST_CASE("tasks - schedule coordinates fast concurrent completion", "[tasks][co
 }
 
 TEST_CASE("tasks - schedule state uses executor long lived resource", "[tasks][coroutine]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::tasks::execution_context context{&tracking};
   const std::size_t baseline = tracking.statistics().bytes_in_use;
 

@@ -64,7 +64,7 @@ struct alignas(64) over_aligned_value {
 } // namespace
 
 TEST_CASE("memory - PMR resource routes standard containers through caors", "[memory][pmr]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   {
     std::pmr::vector<int> values{&tracking};
@@ -83,7 +83,7 @@ TEST_CASE("memory - PMR resource routes standard containers through caors", "[me
 }
 
 TEST_CASE("memory - PMR resource preserves extended alignment", "[memory][pmr]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   std::pmr::polymorphic_allocator<over_aligned_value> allocator{&tracking};
   over_aligned_value* value = allocator.allocate(1);
@@ -96,8 +96,8 @@ TEST_CASE("memory - PMR resource preserves extended alignment", "[memory][pmr]")
 }
 
 TEST_CASE("memory - PMR resource equality follows the caors resource", "[memory][pmr]") {
-  caors::tracking_resource first{&caors::get_system_memory_resource()};
-  caors::tracking_resource second{&caors::get_system_memory_resource()};
+  caors::tracking_resource first{&caors::base::default_resource()};
+  caors::tracking_resource second{&caors::base::default_resource()};
 
   CHECK(first.is_equal(first));
   CHECK_FALSE(first.is_equal(second));

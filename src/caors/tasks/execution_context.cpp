@@ -87,7 +87,7 @@ struct context_control final : detail::executor_control_block {
 } // namespace
 
 execution_context::execution_context(memory_resource* resource) {
-  memory_resource* resolved = resource != nullptr ? resource : get_default_memory_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
   control_ = caors::make<context_control>(resolved, resolved);
 }
 

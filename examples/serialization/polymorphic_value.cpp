@@ -54,7 +54,7 @@ int main() {
   auto json = ser::json::encode(plan, source);
   if (!json)
     return 1;
-  tracking_resource tracking(&get_system_memory_resource());
+  tracking_resource tracking(&caors::base::default_resource());
   scene restored;
   if (!ser::json::restore_into(plan, restored, *json, {.result_resource = &tracking}))
     return 1;

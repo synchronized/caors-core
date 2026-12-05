@@ -31,7 +31,7 @@ void require(bool success) {
 
 template <typename Operation> void measure(std::string_view name, Operation operation) {
   constexpr std::size_t iterations = 10'000;
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   operation(&tracking);
   const auto statistics = tracking.statistics();
   require(statistics.bytes_in_use == 0);
@@ -40,7 +40,7 @@ template <typename Operation> void measure(std::string_view name, Operation oper
   const auto total_begin = std::chrono::steady_clock::now();
   for (std::size_t index = 0; index < iterations; ++index) {
     const auto begin = std::chrono::steady_clock::now();
-    operation(&caors::get_system_memory_resource());
+    operation(&caors::base::default_resource());
     samples.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(
                           std::chrono::steady_clock::now() - begin)
                           .count());
@@ -118,7 +118,7 @@ int main() {
     std::binary_semaphore completed{0};
     require(!post(target, caors::tasks::task{resource, [] {}}));
     // 单 worker 的下一任务开始时，前一任务的 callable 已释放；屏障自身使用系统资源。
-    require(!post(target, caors::tasks::task{&caors::get_system_memory_resource(),
+    require(!post(target, caors::tasks::task{&caors::base::default_resource(),
                                              [&] { completed.release(); }}));
     completed.acquire();
   });

@@ -39,7 +39,7 @@ CAORS 内存层希望同时支持两类用法：
 - 性能敏感或生命周期明确的模块可以显式传入 `memory_resource`，让不同系统使用不同分配策略。
 
 这套设计接近标准库 allocator/resource 分层：资源负责分配策略，`allocator<T>` 和 CAORS 基础容器负责把资源接入对象与容器。
-未指定资源的旧内存入口固定使用系统资源。
+未指定资源的通用分配入口使用 Base 的固定默认资源。
 
 依赖方向固定为：
 
@@ -63,7 +63,7 @@ meta / serialization / object
 
 内存模块按职责拆分公共头文件：
 
-- `caors/memory/resource.h`：`memory_resource`、系统后端、回调后端、默认资源入口、`allocator<T>`、`make<T>()` / `destroy<T>()`。
+- `caors/memory/resource.h`：`memory_resource`、回调后端、`allocator<T>`、`make<T>()` / `destroy<T>()`。
 - `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
 - `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
@@ -86,7 +86,7 @@ meta / serialization / object
 调用者可以直接使用某个资源：
 
 ```cpp
-caors::memory_resource& resource = caors::get_system_memory_resource();
+caors::memory_resource& resource = caors::base::default_resource();
 void* ptr = resource.allocate(128, 64);
 resource.deallocate(ptr, 128, 64);
 ```
@@ -104,7 +104,7 @@ caors::deallocate(ptr, 128, 64, &resource);
 
 ### 系统资源
 
-`get_system_memory_resource()`、`*get_default_memory_resource()` 和 `process_resource()` 共享 Base 标签 0 的固定标准 PMR。需要显式选择标准库的原始系统资源时，可传入 `std::pmr::new_delete_resource()`。
+`caors::base::default_resource()` 返回 CAORS 的 Tag 0 PMR，分配会计入该标签。需要显式选择标准库的原始系统资源时，可传入 `std::pmr::new_delete_resource()`。
 
 ### callback_memory_resource
 
@@ -128,12 +128,12 @@ caors::memory::callback_memory_resource resource(&allocate_fn, &deallocate_fn, u
 
 ### 固定默认资源与迁移
 
-旧内存接口的 `get_default_memory_resource()` 固定指向 `get_system_memory_resource()`。Base 的标准 PMR 入口见[Base 容器](#base-容器)。
+需要默认资源的引用时使用 `caors::base::default_resource()`，需要指针时使用 `&caors::base::default_resource()`。
 
 原来调用 `set_default_memory_resource()` 的代码应在分配点注入资源。注册表使用 `meta::registry_options::internal_resource`，JSON DOM 使用 `json::parse(text, options, resource)`，旧容器工厂接受资源指针。需要跨作用域释放裸内存时，可使用记录原资源的 `memory_block`。
 
 ```cpp
-caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+caors::tracking_resource tracking{&caors::base::default_resource()};
 auto storage = caors::allocate_block(128, 64, &tracking);
 ```
 
@@ -145,7 +145,7 @@ auto storage = caors::allocate_block(128, 64, &tracking);
 `memory_resource*`，析构或 `reset()` 时会用同一个资源释放内存，不再读取当前默认资源：
 
 ```cpp
-caors::tracking_resource tracking(&caors::get_system_memory_resource());
+caors::tracking_resource tracking(&caors::base::default_resource());
 
 caors::memory_block block = caors::allocate_block(128, 64, &tracking);
 // block 析构时自动调用 tracking.deallocate(ptr, 128, 64)
@@ -185,7 +185,7 @@ tracking.deallocate(ptr, 128, 64);
 进一步提供常用容器别名：
 
 ```cpp
-caors::tracking_resource tracking(&caors::get_system_memory_resource());
+caors::tracking_resource tracking(&caors::base::default_resource());
 
 caors::vector<int> values{caors::allocator<int>{&tracking}};
 values.push_back(42);
@@ -250,7 +250,7 @@ options.allocation_fill_pattern = std::byte{0xCD};
 options.deallocation_fill_pattern = std::byte{0xDD};
 
 caors::memory::debug_tracking_resource debug(
-    &caors::get_system_memory_resource(), options);
+    &caors::base::default_resource(), options);
 ```
 
 可以通过统计分别观察前越界和后越界：
@@ -345,7 +345,7 @@ caors::size_class_pool_options options{};
 options.largest_block_size = 4096;
 options.blocks_per_chunk = 64;
 
-caors::size_class_pool_resource pool{options, &caors::get_system_memory_resource()};
+caors::size_class_pool_resource pool{options, &caors::base::default_resource()};
 caors::vector<int> values{caors::allocator<int>{&pool}};
 ```
 
@@ -440,7 +440,7 @@ caors::allocate()
 推荐通过 `allocate_debug()` 捕获调用点和标签：
 
 ```cpp
-caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
 void* ptr = debug.allocate_debug(128, 64, "temporary-buffer");
 
@@ -469,19 +469,13 @@ CAORS 按数据的实际生命周期区分四类内存域：
 
 | 内存域 | 典型数据 | 生命周期与释放 | 默认来源 |
 |---|---|---|---|
-| process | 全局模块索引、身份表及字符串驻留表 | 随进程结束，不支持运行期整体回收 | 模块索引用 `process_resource()`，身份表与驻留表用 Base 标签 |
+| process | 身份表、字符串驻留表 | 随进程结束 | `base::resource(tag)`，分别计入 `caors.type_identity` 和 `caors.string_name` |
 | Registry | 本代的类型记录、属性、方法和 capability | 属于本代 Registry | `registry_options::internal_resource` |
 | scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `library_temporary_resource()` |
 | result/user | 返回容器、DOM、拥有型值和调用方对象 | 由返回值或所属子系统决定 | 显式 `result_resource`，为空时由具体 API 解析默认资源 |
 
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
 更久。scratch 只适合同步、栈式嵌套工作；返回值、registry 数据和异步任务不得引用 scratch 内存。
-
-`process_resource()` 专门用于进程生命周期内不会卸载的永久数据，例如全局 module 索引。原生类型与能力协议共用 Base 的编号表，分配计入 `caors.type_identity` 标签。旧的进程资源入口固定使用系统资源。
-
-`library_resource()` 保留为兼容入口，当前与 `process_resource()` 返回同一资源。新代码不应把它当作
-通用内部分配器：registry/type 数据应使用所属 Registry 的长期资源，单次操作使用 scratch，返回对象使用
-调用方提供的 result resource。
 
 宿主持有独立的 `meta::registry`，通过 `meta::registry_options::internal_resource`
 指定各自的内存资源。类型标识、能力标识和 `string_name` 仍由宿主和插件在进程内共享。
@@ -492,7 +486,6 @@ CAORS 按数据的实际生命周期区分四类内存域：
 - STL 适配：`allocator<T>`
 - 基础容器：`string` / `vector` / `hash_map` / `hash_set`
 - 对象入口：`make<T>()` / `destroy<T>()`
-- 系统后端：`get_system_memory_resource()`
 - 回调后端：`callback_memory_resource`
 - 统计包装：`tracking_resource`
 - 调试包装：`debug_tracking_resource`，支持存活记录、guard、分配/释放填充和违规回调
@@ -500,8 +493,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 - 作用域临时策略：`stack_resource` / `stack_scope` / `library_temporary_resource()`
 - 固定块策略：`fixed_block_pool`
 - 分级块策略：`size_class_pool_resource`
-- 固定默认资源入口：`get_default_memory_resource()`
-- 进程永久数据入口：`process_resource()`；`library_resource()` 仅作为兼容别名
+- 固定默认资源入口：`caors::base::default_resource()`
 - 全局分配入口：`allocate()` / `deallocate()`
 - 基础对齐分配
 - 基础配置常量：`caors::config::default_new_alignment` / `caors::config::has_exceptions`

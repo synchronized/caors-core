@@ -175,7 +175,7 @@ TEST_CASE("serialization - MessagePack rejects truncated unsupported and trailin
       caors::serialization::messagepack::parse(binary);
   CHECK(binary_result.error() == caors::error{caors::serialization::errc::unsupported});
 
-  caors::tracking_resource result_resource{&caors::get_system_memory_resource()};
+  caors::tracking_resource result_resource{&caors::base::default_resource()};
   const std::array trailing{std::byte{0x91}, std::byte{0x01}, std::byte{0xC0}};
   const caors::serialization::value_result trailing_result =
       caors::serialization::messagepack::parse(trailing, {}, &result_resource);
@@ -288,8 +288,8 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
   }
   encoded.push_back(std::byte{0xC0});
 
-  caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
-  caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource result_tracking{&caors::base::default_resource()};
+  caors::tracking_resource temporary_tracking{&caors::base::default_resource()};
   caors::stack_resource temporary{64, &temporary_tracking};
   caors::serialization::messagepack::options options;
   options.max_parse_depth = depth;
@@ -328,8 +328,8 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
   encoded.push_back(std::byte{0x00});
   encoded.resize(encoded.size() + element_count);
 
-  caors::tracking_resource result_tracking{&caors::get_system_memory_resource()};
-  caors::tracking_resource temporary_tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource result_tracking{&caors::base::default_resource()};
+  caors::tracking_resource temporary_tracking{&caors::base::default_resource()};
   caors::stack_resource temporary{128, &temporary_tracking};
 
   {
@@ -427,7 +427,7 @@ TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[seriali
 
 TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack resource",
           "[serialization][messagepack][memory]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::stack_resource temporary{64, &tracking};
   caors::serialization::byte_buffer output;
 
@@ -595,7 +595,7 @@ TEST_CASE("外层 MessagePack 写入期间可用同一暂存栈执行另一个 P
   REQUIRE_FALSE(plans.add_root<int>());
   auto frozen = plans.build().value();
   auto plan = frozen.find(registry.resolve<int>()).value();
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::stack_resource scratch{64, &tracking};
   ser::byte_buffer bytes;
   {
@@ -625,7 +625,7 @@ TEST_CASE("MessagePack 离线编辑已知字段时保留未知子树", "[seriali
   namespace core = caors::core;
   const auto original = ser::json::parse(R"({"id":7,"extra":{"name":"persistent"}})").value();
   const auto input = ser::messagepack::encode_plain(original).value();
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
   caors::stack_resource scratch{64, &tracking};
   auto document = ser::messagepack::parse(input, {}, &scratch).value();
   scratch.reset();

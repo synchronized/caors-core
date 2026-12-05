@@ -87,18 +87,6 @@ private:
   memory_resource* resource_ = nullptr;
 };
 
-[[nodiscard]] CAORS_API memory_resource& get_system_memory_resource() noexcept;
-/** @brief 旧资源接口的固定默认值，与 get_system_memory_resource() 指向同一实例。 */
-[[nodiscard]] CAORS_API memory_resource* get_default_memory_resource() noexcept;
-/** @brief 旧资源接口中用于进程寿命数据的固定系统资源。 */
-[[nodiscard]] CAORS_API memory_resource& process_resource() noexcept;
-/**
- * @brief 兼容旧代码的库内部资源入口。
- *
- * 新代码应按生命周期选择 `process_resource()`、registry 注入资源、scratch 或 result resource。
- */
-[[nodiscard]] CAORS_API memory_resource& library_resource() noexcept;
-
 namespace detail {
 // 供明确返回空值的分配路径使用，调用方提供有效的 PMR 对齐。
 [[nodiscard]] CAORS_API void* try_resource_allocate(memory_resource& resource, std::size_t size,
@@ -124,7 +112,7 @@ using base::operator==;
 
 template <typename T, typename... Args>
 [[nodiscard]] T* make(memory_resource* resource, Args&&... args) {
-  memory_resource* resolved = resource != nullptr ? resource : get_default_memory_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
   void* storage = resolved->allocate(sizeof(T), alignof(T));
 
 #if CAORS_HAS_EXCEPTIONS
@@ -159,7 +147,7 @@ template <typename T> void destroy(T* ptr, memory_resource* resource = nullptr) 
     return;
   }
 
-  memory_resource* resolved = resource != nullptr ? resource : get_default_memory_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
   ptr->~T();
   resolved->deallocate(ptr, sizeof(T), alignof(T));
 }
@@ -171,12 +159,8 @@ namespace caors {
 using memory::deallocate;
 using memory::default_memory_alignment;
 using memory::destroy;
-using memory::get_default_memory_resource;
-using memory::get_system_memory_resource;
-using memory::library_resource;
 using memory::make;
 using memory::memory_block;
-using memory::process_resource;
 using memory::operator!=;
 using memory::operator==;
 using memory::allocate;

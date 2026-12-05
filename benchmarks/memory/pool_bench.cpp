@@ -255,7 +255,7 @@ private:
 } // namespace
 
 void benchmark_memory_pools(std::size_t iterations) {
-  caors::memory_resource& system = caors::get_system_memory_resource();
+  caors::memory_resource& system = caors::base::default_resource();
 
   {
     CTRACK_NAME("memory.pool.system_fixed");
