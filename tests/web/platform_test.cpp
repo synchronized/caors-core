@@ -7,6 +7,7 @@
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/serial_executor.h"
 #include "caors/execution/thread_pool.h"
+#include "caors/execution/timer_service.h"
 #include "caors/meta/call/detail/argument_conversion.h"
 #include "caors/platform/shared_library.h"
 #include "caors/tasks/thread_pool.h"
@@ -65,6 +66,41 @@ TEST_CASE("Web 按轮询预算驱动串行任务及关闭后的续体", "[web]")
   CHECK(main.poll() == 1);
   CHECK(calls == 12);
   CHECK(serial.state() == executor_state::stopped);
+}
+
+TEST_CASE("Web 分批投递到期定时任务，回调由目标执行器驱动", "[web]") {
+  using namespace caors::execution;
+  manual_executor main{0, 4};
+  timer_service timers{4};
+  using clock = timer_service::clock;
+  int sequence{};
+  auto schedule = [&](clock::time_point deadline, int digit) {
+    return timers.schedule_at(deadline, executor_ref{main}, work_item{[&, digit]() noexcept {
+      sequence = 10 * sequence + digit;
+    }});
+  };
+  const auto now = clock::now();
+  auto second = schedule(now, 2);
+  auto future = schedule(now + std::chrono::hours{1}, 4);
+  auto first = schedule(now - std::chrono::milliseconds{1}, 1);
+  auto third = schedule(now, 3);
+  REQUIRE(first);
+  REQUIRE(second);
+  REQUIRE(third);
+  REQUIRE(future);
+  main.close();
+  CHECK(timers.poll(0) == 0);
+  CHECK(timers.poll(1) == 1);
+  CHECK_FALSE(timers.cancel(*first));
+  CHECK(sequence == 0);
+  CHECK(main.poll() == 1);
+  CHECK(sequence == 1);
+  CHECK(timers.poll() == 2);
+  CHECK(timers.poll() == 0);
+  CHECK(main.poll() == 2);
+  CHECK(sequence == 123);
+  CHECK(timers.cancel(*future));
+  CHECK(main.state() == executor_state::stopped);
 }
 
 TEST_CASE("Web 保留浮点文本解析边界", "[web]") {

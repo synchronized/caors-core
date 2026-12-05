@@ -11,6 +11,7 @@
 
 ## Foundation 实施
 
+- [定时器验收](2026-12-05-execution-timers.md)记录到期与取消竞争、关闭后的投递和 Web 分批轮询。
 - [执行上下文验收](2026-12-05-execution-context.md)记录宿主与 DLL 观察嵌套任务、worker 隔离及 Web 轮询恢复的结果。
 - [串行执行器验收](2026-12-05-serial-executor.md)记录多生产者顺序、共享 worker、分层续体许可和 Web 轮询结果。
 - [有界线程池验收](2026-12-05-execution-thread-pool.md)记录多 worker、预留续体、排空、安装包与 Web 平台结果。

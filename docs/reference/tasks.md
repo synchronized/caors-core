@@ -60,6 +60,17 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 [查询接口](../../include/caors/execution/current.h) · [嵌套执行与跨模块用例](../../tests/execution/current/host.cpp)
 
+## Execution 定时器
+
+`execution::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，因此目标须配置续体容量。返回 `submit_error::full` 或 `closed` 时，调用方仍持有任务。
+
+- **到期**。服务把工作项投递给指定的执行器。目标关闭后仍能接收先前预留的投递。手动执行器需要另行调用 `target.poll()` 运行回调。
+- **取消**。`timers.cancel(handle)` 返回 `true` 表示取回了待调度任务并归还许可，回调不会运行。若到期方已经取走任务，即使目标尚未执行回调，取消也返回 `false`。句柄只在原服务存活期间使用。当前实现使用最小堆调度到期任务，按句柄取消需要线性时间。
+- **驱动**。原生后台线程等待最近的截止时间，更早的任务入队会将其唤醒。单线程 Web 宿主每轮先调用 `timers.poll(limit)` 投递最多 `limit` 项，再按帧预算轮询目标执行器。未来截止时间不会阻塞轮询。
+- **关闭**。`timers.close()` 停止接纳并取消仍待调度的任务。已经取走的任务可继续投递。宿主应先结束对定时服务的并发访问并销毁服务，再完成目标执行器的排空和销毁。用来保存工作项的资源和回调代码须活过工作项。
+
+[定时器接口](../../include/caors/execution/timer_service.h) · [原生到期与取消用例](../../tests/execution/timer_service/timer_service_test.cpp) · [Web 分批轮询](../../tests/web/platform_test.cpp)
+
 ## 定位与适用范围
 
 `executor` 是任务提交的公共抽象，与 `task`、request 和协程适配共同表达任务提交和完成。
