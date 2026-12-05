@@ -36,7 +36,7 @@ public:
 
   constexpr void set_guid(caors::guid guid) noexcept { data_.guid = guid; }
   void set_parent_id(type_id parent_id) { data_.set_parent_id(parent_id); }
-  [[nodiscard]] error set_static_data(const native_type_descriptor* fallback) noexcept {
+  [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept {
     if (!fallback || fallback->id != data_.id) {
       return {registration_errc::invalid_type};
     }

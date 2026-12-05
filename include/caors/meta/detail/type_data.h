@@ -7,9 +7,9 @@
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
 #include "caors/meta/cap/detail/capability_storage.h"
-#include "caors/meta/detail/native_type_descriptor.h"
+#include "caors/meta/detail/type_descriptor.h"
 #include "caors/meta/detail/parent_cast_ops.h"
-#include "caors/meta/detail/native_type_descriptor_fwd.h"
+#include "caors/meta/detail/type_descriptor_fwd.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
@@ -51,7 +51,7 @@ struct CAORS_API type_data {
   type_id id{};
   string_name name{};
   caors::guid guid{};
-  const native_type_descriptor* descriptor{};
+  const type_descriptor* descriptor{};
 
   type_data() = default;
   type_data(type_id type_key, string_name type_name = {}, caors::guid type_guid = caors::guid::nil(),

@@ -5,8 +5,8 @@
 
 namespace caors::meta::detail {
 
-struct native_type_descriptor;
+struct type_descriptor;
 
-template <typename T> [[nodiscard]] const native_type_descriptor* native_descriptor_of() noexcept;
+template <typename T> [[nodiscard]] const type_descriptor* type_descriptor_of() noexcept;
 
 } // namespace caors::meta::detail

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/native_type_descriptor.h"
+#include "caors/meta/detail/type_descriptor.h"
 
 namespace caors::meta::detail {
 
-bool native_type_descriptor::matches(const native_type_descriptor& other) const noexcept {
+bool type_descriptor::matches(const type_descriptor& other) const noexcept {
   if (id != other.id || size != other.size || alignment != other.alignment ||
       bool(storage) != bool(other.storage) ||
       (storage && (bool(storage->copy_construct) != bool(other.storage->copy_construct) ||
@@ -26,7 +26,7 @@ bool native_type_descriptor::matches(const native_type_descriptor& other) const 
   return true;
 }
 
-const void* native_type_descriptor::find_capability(type_id key) const noexcept {
+const void* type_descriptor::find_capability(type_id key) const noexcept {
   if (!key) {
     return nullptr;
   }

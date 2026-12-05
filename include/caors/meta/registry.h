@@ -110,7 +110,7 @@ private:
   template <typename T>
   [[nodiscard]] error register_type_for(string_name name, caors::guid guid = caors::guid::nil(),
                                         type_id parent_id = type_id::invalid());
-  [[nodiscard]] error install_native_descriptor(const detail::native_type_descriptor& fallback);
+  [[nodiscard]] error install_type_descriptor(const detail::type_descriptor& fallback);
   [[nodiscard]] error set_type_guid(type_id id, caors::guid guid);
   [[nodiscard]] error set_type_parent(type_id id, type_id parent_id);
   [[nodiscard]] error set_type_parent(type_id id, type_id parent_id, detail::parent_cast_ops cast);

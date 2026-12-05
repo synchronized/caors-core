@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/meta/detail/pending_type.h"
-#include "caors/meta/detail/native_type_descriptor_model.h"
+#include "caors/meta/detail/type_descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/query.h"
 #include "caors/meta/registration.h"
@@ -171,8 +171,8 @@ private:
     if (!meta::cap::enumeration::validate(values_))
       return meta::registration_errc::invalid_argument;
 
-    const meta::detail::native_type_descriptor* fallback =
-        meta::detail::native_descriptor_of<value_type>();
+    const meta::detail::type_descriptor* fallback =
+        meta::detail::type_descriptor_of<value_type>();
     if (!fallback) {
       return {meta::registration_errc::invalid_type};
     }

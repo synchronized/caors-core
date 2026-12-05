@@ -36,7 +36,7 @@ using caors::type_id_of;
 } // namespace
 
 TEST_CASE("meta static type data - detects incompatible runtime models", "[meta]") {
-  const auto* expected = caors::meta::detail::native_descriptor_of<int>();
+  const auto* expected = caors::meta::detail::type_descriptor_of<int>();
   REQUIRE(expected);
   CHECK(expected->matches(*expected));
   auto incompatible = *expected;

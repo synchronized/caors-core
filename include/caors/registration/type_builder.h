@@ -6,7 +6,7 @@
 #include "caors/core/type_name.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"
-#include "caors/meta/detail/native_type_descriptor_model.h"
+#include "caors/meta/detail/type_descriptor_model.h"
 #include "caors/meta/detail/parent_cast_ops.h"
 #include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/type_access.h"
@@ -265,8 +265,8 @@ private:
       return status_;
     }
 
-    const meta::detail::native_type_descriptor* fallback =
-        meta::detail::native_descriptor_of<value_type>();
+    const meta::detail::type_descriptor* fallback =
+        meta::detail::type_descriptor_of<value_type>();
     if (!fallback) {
       return {meta::registration_errc::invalid_type};
     }

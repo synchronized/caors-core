@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/native_type_descriptor_model.h"
+#include "caors/meta/detail/type_descriptor_model.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/meta/registry.h"
 

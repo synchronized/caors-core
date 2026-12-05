@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/native_type_descriptor_fwd.h"
+#include "caors/meta/detail/type_descriptor_fwd.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_view.h"
 namespace caors::meta::cap::detail {

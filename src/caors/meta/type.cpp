@@ -220,7 +220,7 @@ type type::find_nested(std::string_view nested_name) const {
 namespace detail {
 
 type make_type_view(const registry* context, type_id id,
-                    const native_type_descriptor* fallback) noexcept {
+                    const type_descriptor* fallback) noexcept {
   if (context && id) {
     meta::type registered = context->find_type(id);
     if (registered) {

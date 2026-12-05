@@ -236,8 +236,8 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
   return insert_type(state, incoming, stored_id);
 }
 
-[[nodiscard]] error store_native_descriptor(detail::registry_state& state,
-                                            const detail::native_type_descriptor& fallback) {
+[[nodiscard]] error store_type_descriptor(detail::registry_state& state,
+                                          const detail::type_descriptor& fallback) {
   if (!fallback.id) {
     return {registration_errc::invalid_type};
   }
@@ -411,7 +411,7 @@ error registry::stage_type(detail::pending_type& pending, const std::type_info& 
   return insert_pending_type(*state_, pending, cpp_type, {});
 }
 
-error registry::install_native_descriptor(const detail::native_type_descriptor& fallback) {
+error registry::install_type_descriptor(const detail::type_descriptor& fallback) {
   std::lock_guard lock(state_->mutex);
   if (state_->frozen) {
     return {registration_errc::frozen};
@@ -420,7 +420,7 @@ error registry::install_native_descriptor(const detail::native_type_descriptor& 
     return {registration_errc::invalid_type};
   }
 
-  return store_native_descriptor(*state_, fallback);
+  return store_type_descriptor(*state_, fallback);
 }
 
 error registry::set_type_guid(type_id id, caors::guid guid) {

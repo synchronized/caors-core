@@ -13,7 +13,7 @@
 namespace caors::meta::detail {
 
 /** @brief 原生类型的静态描述，各注册代共享。仅可借用的类型具有布局但没有拥有存储表。 */
-struct native_type_descriptor {
+struct type_descriptor {
   type_id id;
   std::size_t size;
   std::size_t alignment;
@@ -28,7 +28,7 @@ struct native_type_descriptor {
     return name_is_declared && proposed && name != proposed;
   }
 
-  [[nodiscard]] CAORS_API bool matches(const native_type_descriptor& other) const noexcept;
+  [[nodiscard]] CAORS_API bool matches(const type_descriptor& other) const noexcept;
   [[nodiscard]] CAORS_API const void* find_capability(type_id key) const noexcept;
 };
 } // namespace caors::meta::detail

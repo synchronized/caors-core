@@ -40,7 +40,7 @@ template <typename T> [[nodiscard]] type resolve();
 namespace detail {
 
 struct type_data;
-struct native_type_descriptor;
+struct type_descriptor;
 class type_access;
 struct parent_cast_ops;
 struct property_data;
@@ -144,12 +144,12 @@ public:
 private:
   friend class detail::type_access;
 
-  type(const registry* registry, const detail::native_type_descriptor* native,
+  type(const registry* registry, const detail::type_descriptor* native,
        const detail::type_data* data) noexcept
       : registry_(registry), native_(native), data_(data) {}
 
   const registry* registry_ = nullptr;
-  const detail::native_type_descriptor* native_ = nullptr;
+  const detail::type_descriptor* native_ = nullptr;
   const detail::type_data* data_ = nullptr;
 };
 

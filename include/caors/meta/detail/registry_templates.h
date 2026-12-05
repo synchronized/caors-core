@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/native_type_descriptor_model.h"
+#include "caors/meta/detail/type_descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
 
@@ -30,12 +30,12 @@ template <typename T>
     return type_info_status;
   }
 
-  const detail::native_type_descriptor* fallback = detail::native_descriptor_of<value_type>();
+  const detail::type_descriptor* fallback = detail::type_descriptor_of<value_type>();
   if (!fallback) {
     return {registration_errc::invalid_type};
   }
 
-  const error static_data_status = install_native_descriptor(*fallback);
+  const error static_data_status = install_type_descriptor(*fallback);
   if (static_data_status) {
     return static_data_status;
   }

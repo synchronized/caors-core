@@ -25,10 +25,10 @@ public:
   }
 
   [[nodiscard]] static type from_native(const registry* registry,
-                                        const native_type_descriptor* native) noexcept {
+                                        const type_descriptor* native) noexcept {
     return type{registry, native, nullptr};
   }
-  [[nodiscard]] static const native_type_descriptor* native_of(const type& value) noexcept {
+  [[nodiscard]] static const type_descriptor* native_of(const type& value) noexcept {
     return value.native_;
   }
   [[nodiscard]] static const type_data* registered_data_of(const type& value) noexcept {
