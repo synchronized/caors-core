@@ -42,6 +42,39 @@ struct waiter {
       CAORS_FATAL("invalid async continuation permit");
   }
 };
+struct group_progress {
+  explicit group_progress(std::size_t count) : remaining(count) {}
+  std::optional<waiter> arrive(std::size_t slot, bool cancel = false) noexcept {
+    std::lock_guard lock{mutex};
+    if (!remaining)
+      return {};
+    if (!cancel && --remaining)
+      return {};
+    remaining = 0;
+    index = slot;
+    cancelled = cancel;
+    return std::exchange(pending, {});
+  }
+  std::mutex mutex;
+  std::size_t remaining;
+  std::size_t index{};
+  bool cancelled{};
+  std::optional<waiter> pending;
+};
+// 登记项驻留在等待协程帧中。持操作锁取走待投递许可，解锁后才唤醒等待方。
+struct completion_link {
+  completion_link* next{};
+  group_progress* group{};
+  std::size_t index{};
+};
+struct completion_state {
+  explicit completion_state(std::stop_token identity) : runtime_token(std::move(identity)) {}
+  std::stop_token runtime_token;
+  std::mutex mutex;
+  std::atomic<bool> ready{};
+  completion_link* observers{};
+};
+struct join_access;
 struct scope_join {
   scope& target;
   waiter pending{};
@@ -109,6 +142,7 @@ public:
 private:
   friend class async_runtime;
   friend struct detail::scope_join;
+  friend struct detail::group_wait;
   template <class> friend struct detail::operation_state;
   template <class, bool> friend struct detail::result_awaiter;
   scope(async_runtime& runtime, runtime_options options, scope* parent = nullptr)
@@ -202,7 +236,7 @@ template <class P> bool scope_join::await_suspend(std::coroutine_handle<P> h) {
   return true;
 }
 
-template <class T> struct operation_state {
+template <class T> struct operation_state : completion_state {
   using value_type = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
   static result<std::shared_ptr<operation_state>, execution::submit_error>
   create(scope& owner, bool cancellable) {
@@ -227,21 +261,18 @@ template <class T> struct operation_state {
 #endif
   }
   explicit operation_state(scope& owner)
-      : home(owner), runtime_token(owner.runtime_.root_scope().stop_.get_token()),
+      : completion_state(owner.runtime_.root_scope().stop_.get_token()), home(owner),
         on_error(owner.options_.on_unhandled_error), waiters(&owner.options_.resource) {}
   ~operation_state() {
     if (error && !observed && on_error)
       on_error(error);
   }
   scope& home;
-  // 保留根停止状态的身份，即使后来有运行时复用同一地址也不会误认已完成的结果。
-  std::stop_token runtime_token;
   void (*on_error)(std::exception_ptr) noexcept;
-  std::mutex mutex;
   std::pmr::vector<waiter> waiters;
   std::optional<value_type> value;
   std::exception_ptr error;
-  std::atomic<bool> claimed{}, ready{}, observed{};
+  std::atomic<bool> claimed{}, observed{};
   std::stop_source stop{std::nostopstate};
   std::optional<std::stop_callback<propagate_stop>> parent_stop;
   bool cancelled{};
@@ -249,9 +280,17 @@ template <class T> struct operation_state {
     {
       std::pmr::vector<waiter> notify{&home.options_.resource};
       {
-        std::lock_guard lock{mutex};
+        std::unique_lock lock{mutex};
         notify.swap(waiters);
         ready.store(true, std::memory_order_release);
+        while (observers) {
+          auto* entry = std::exchange(observers, observers->next);
+          if (auto wake = entry->group->arrive(entry->index)) {
+            lock.unlock();
+            wake->notify();
+            lock.lock();
+          }
+        }
       }
       for (auto& entry : notify)
         entry.notify();
@@ -370,6 +409,7 @@ template <class T, bool Shared> struct result_awaiter {
 /** @brief 单消费者结果句柄。丢弃句柄不会取消任务；完成后可用右值 get 或 co_await 取结果。 */
 template <class T> class join_handle {
   friend class scope;
+  friend struct detail::join_access;
   explicit join_handle(std::shared_ptr<detail::operation_state<T>> state)
       : state_(std::move(state)) {}
 

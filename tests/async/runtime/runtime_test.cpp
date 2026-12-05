@@ -326,6 +326,32 @@ TEST_CASE("登记汇合与最后一个外部生产者结束并发时总能排空
     CHECK(rt.drained());
   }
 }
+TEST_CASE("关闭与新根任务竞争只产生完整接纳或拒绝") {
+  for (int i = 0; i < 32; ++i) {
+    async_runtime rt;
+    manual_executor q{1, 0};
+    int calls{};
+    auto pending = increment(calls);
+    std::barrier start{2};
+    std::thread close{[&] {
+      start.arrive_and_wait();
+      rt.close();
+    }};
+    start.arrive_and_wait();
+    auto h = rt.root_scope().spawn(std::move(pending), executor_ref{q});
+    close.join();
+    CHECK_FALSE(make_completion(rt));
+    q.poll();
+    if (h) {
+      CHECK(h->ready());
+      CHECK(calls == 1);
+    } else {
+      CHECK(h.error() == submit_error::closed);
+      CHECK(calls == 0);
+    }
+    CHECK(rt.drained());
+  }
+}
 TEST_CASE("生产者完成与等待者注销竞争只投递一次") {
   for (int i = 0; i < 32; ++i) {
     async_runtime rt;

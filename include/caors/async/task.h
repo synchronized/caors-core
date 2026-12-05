@@ -18,8 +18,11 @@ template <class T> class task;
 template <class T> class join_handle;
 template <class T> class shared_operation;
 struct schedule_on;
+struct yield;
 namespace this_coro {
 struct cancellation_token;
+struct runtime;
+struct executor;
 }
 
 namespace detail {
@@ -30,6 +33,7 @@ struct promise_base;
 struct scope_join;
 struct timer_environment;
 struct timer_wait;
+struct group_wait;
 struct frame {
   std::coroutine_handle<> handle{};
   promise_base* promise{};
@@ -53,11 +57,19 @@ struct promise_base {
     return op;
   }
   schedule_on&& await_transform(schedule_on&& op) const noexcept { return std::move(op); }
+  yield&& await_transform(yield&& op) const noexcept { return std::move(op); }
+  this_coro::runtime&& await_transform(this_coro::runtime&& op) const noexcept {
+    return std::move(op);
+  }
+  this_coro::executor&& await_transform(this_coro::executor&& op) const noexcept {
+    return std::move(op);
+  }
   scope_join&& await_transform(scope_join&& op) const noexcept { return std::move(op); }
   timer_environment&& await_transform(timer_environment&& op) const noexcept {
     return std::move(op);
   }
   timer_wait&& await_transform(timer_wait&& op) const noexcept { return std::move(op); }
+  group_wait&& await_transform(group_wait&& op) const noexcept { return std::move(op); }
   this_coro::cancellation_token&&
   await_transform(this_coro::cancellation_token&& op) const noexcept {
     return std::move(op);
@@ -203,7 +215,45 @@ struct schedule_on {
   }
   auto await_resume() const noexcept { return status; }
 };
+/** @brief 将当前协程重新排入当前执行器，预留失败时返回提交错误。 */
+struct yield {
+  result<void, execution::submit_error> status{};
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    auto& p = h.promise();
+    auto permit = p.executor->reserve_continuation();
+    if (!permit) {
+      status = unexpected{permit.error()};
+      return false;
+    }
+    detail::frame next{h, &p};
+    if (!permit->try_post(execution::work_item{[next]() noexcept { detail::resume(next); }}))
+      CAORS_FATAL("invalid yield permit");
+    return true;
+  }
+  auto await_resume() const noexcept { return status; }
+};
 namespace this_coro {
+/** @brief 取得启动当前任务的运行时。 */
+struct runtime : std::suspend_never {
+  async_runtime* owner{};
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    owner = h.promise().runtime;
+    return false;
+  }
+  async_runtime& await_resume() const noexcept { return *owner; }
+};
+/** @brief 取得当前协程执行器的借用句柄。 */
+struct executor : std::suspend_never {
+  std::optional<execution::executor_ref> target;
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    target = h.promise().executor;
+    return false;
+  }
+  execution::executor_ref await_resume() const noexcept { return *target; }
+};
 /** @brief 查询当前协程继承的 scope 取消令牌。 */
 struct cancellation_token : std::suspend_never {
   std::stop_token token;
