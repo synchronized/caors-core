@@ -15,6 +15,8 @@
 
 ## 模块范围调整
 
+编译目标、页大小、处理器亲和性和指令集查询见 [Platform 参考](reference/platform.md)。
+
 资源、资产和 IO 已退出底座；接入与破坏性变化见[退出指南](guides/application-modules-removal.md)。
 原宿主资源加载计划已停止，历史版本的资源和文件能力不代表当前工作树仍提供这些接口。
 

@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- Platform 新增编译目标、工具链、ABI 和标准库探测，以及页大小、可用逻辑处理器和基础 CPU 指令集查询。[接口与失败行为](docs/reference/platform.md)
+
 - 退役 `caors/tasks.h` 和 `caors/tasks/*`。有界投递迁至 Execution，协程结果、取消与完成通知迁至 Async。旧宿主须更新源码并重新编译。[迁移对照](docs/reference/tasks.md#从旧-tasks-迁移)
 
 - 新增 `execution::serial_executor`，可在已有线程池或手动执行器上按顺序执行回调，支持有界重试和关闭后兑现预留续体。使用先前开发版 Execution 头文件的消费者须重新编译。[串行执行器](docs/reference/tasks.md#execution-串行执行器)

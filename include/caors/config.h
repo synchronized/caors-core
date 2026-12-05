@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "caors/platform/detection.h"
+
 #include <cstddef>
 
 #if defined(CAORS_FORCE_DISABLE_EXCEPTIONS)
@@ -14,7 +16,7 @@
 #endif
 
 // Web 单线程基线不提供后台线程或原生动态模块。
-#if defined(__EMSCRIPTEN__)
+#if CAORS_PLATFORM_WEB
 #define CAORS_HAS_BACKGROUND_THREADS 0
 #define CAORS_HAS_DYNAMIC_LIBRARIES 0
 #else

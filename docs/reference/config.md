@@ -11,6 +11,7 @@
 当前已实现：
 
 - `caors::config::has_exceptions`：当前编译单元是否启用 C++ 异常。
+- `has_background_threads`、`has_dynamic_libraries` 表示当前构建是否提供后台线程、原生动态加载。单线程 Web 两者均为 false。编译目标和系统查询见 [Platform](platform.md)。
 - `caors::config::default_new_alignment`：当前标准库默认 `operator new` 对齐值。
 
 ## 异常检测

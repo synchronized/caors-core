@@ -9,7 +9,7 @@
 #include <utility>
 
 #if CAORS_HAS_DYNAMIC_LIBRARIES
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
@@ -83,7 +83,7 @@ result<shared_library, library_errc> shared_library::open(const std::filesystem:
 #if CAORS_HAS_DYNAMIC_LIBRARIES
   // 路径复制可能抛出；在取得原生句柄前完成复制，之后只移动所有权。
   auto owned_path = path;
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
   static_cast<void>(mode);
   HMODULE native = LoadLibraryExW(owned_path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
   void* handle = reinterpret_cast<void*>(native);
@@ -112,7 +112,7 @@ void* shared_library::find_symbol(std::string_view name) const {
   }
 
   const std::string terminated{name};
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
   const FARPROC symbol = GetProcAddress(reinterpret_cast<HMODULE>(handle_), terminated.c_str());
   return reinterpret_cast<void*>(symbol);
 #else
@@ -131,7 +131,7 @@ result<void, library_errc> shared_library::close() noexcept {
     return {};
   }
 
-#if defined(_WIN32)
+#if CAORS_PLATFORM_WINDOWS
   const bool succeeded = FreeLibrary(reinterpret_cast<HMODULE>(handle_)) != 0;
 #else
   const bool succeeded = dlclose(handle_) == 0;

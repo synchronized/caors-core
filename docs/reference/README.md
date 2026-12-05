@@ -9,6 +9,8 @@
 
 ## 基础设施
 
+- [Platform](platform.md) 介绍编译目标、系统页大小、可用逻辑处理器与基础指令集查询。
+
 - [Core](core.md) 介绍 string_name、GUID 和基础容器。
 - [编译期配置](config.md)：异常检测、内部分配策略和默认 new 对齐。
 - [统一错误](error.md)：Base 状态、模块错误分类、result 和 std::error_code 适配。
