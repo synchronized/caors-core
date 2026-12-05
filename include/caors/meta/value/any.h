@@ -3,10 +3,12 @@
 
 #pragma once
 
+#include "caors/base/type_id.h"
 #include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/query.h"
-#include "caors/meta/value/fwd.h"
+#include "caors/meta/type.h"
+#include "caors/meta/value/any_ref_fwd.h"
 
 #include <cstddef>
 #include <optional>

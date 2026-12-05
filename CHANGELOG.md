@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 删除 `caors/meta/value/fwd.h`。使用 `meta::any` 时包含 `caors/meta/value/any.h`；只需声明借用类型时包含 `caors/meta/value/any_ref_fwd.h`。
+
 - Math 集中提供基础类型头、六方向常量和四元数插值。投影默认右手系与零到一深度，几何头可按类型包含，二阶矩阵与三角形支持具名记录。反射适配入口为 `caors/registration/math.h`，原包含路径仍可使用。[Math 参考](docs/reference/math.md)
 
 - 透视投影支持将远裁剪距离设为正无穷，涵盖左右手系与两种裁剪深度范围。[变换和投影](docs/reference/math.md#变换和投影)
