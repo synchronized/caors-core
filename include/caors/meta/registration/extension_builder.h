@@ -74,8 +74,9 @@ public:
       }
     }
     auto owned = cap::detail::make_owned_capability(std::move(binding), resource_);
-    batch_->entries.push_back(
-        {{}, cap::detail::capability_data{key, owned->data(), std::move(owned)}});
+    const void* data = owned->data();
+    batch_->entries.emplace_back(
+        string_name{}, cap::detail::capability_data{key, data, std::move(owned)});
     return *this;
   }
   /** @brief 由指定 Traits 或协议对 T 的默认 Traits 生成绑定。 */
@@ -129,7 +130,7 @@ private:
       if (!property)
         bind_metadata_target(std::type_identity<T>{}, value);
     }
-    batch_->entries.push_back({property, detail::metadata_entry{id, std::move(payload)}});
+    batch_->entries.emplace_back(property, detail::metadata_entry{id, std::move(payload)});
     return *this;
   }
   std::weak_ptr<detail::extension_queue> queue_;

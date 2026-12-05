@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
+#include <cstddef>
 #include <cstdlib>
 #include <limits>
 #include <map>
@@ -84,7 +85,9 @@ private:
     alignment = std::max(alignment, alignof(Header));
     const auto prefix = prefix_size<Header>(alignment);
     const auto payload = std::max(bytes, std::size_t{1});
-    if (payload > std::numeric_limits<std::size_t>::max() - prefix) {
+    // 头部和载荷位于同一块字节存储，块内偏移必须可以用 ptrdiff_t 表示。
+    constexpr auto max_block = static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max());
+    if (prefix > max_block || payload > max_block - prefix) {
       allocation_failure();
     }
     void* block = std::pmr::new_delete_resource()->allocate(prefix + payload, alignment);

@@ -24,7 +24,14 @@ template <typename E> unexpected(E) -> unexpected<E>;
  */
 template <typename T, typename E = error> class result {
   static_assert(!std::is_reference_v<T> && std::is_object_v<E>);
-  using stored_value = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
+  // 枚举错误常按寄存器整块返回，让 void 成功分支也初始化这部分存储。
+  struct enum_success {
+    constexpr enum_success() noexcept = default;
+  private:
+    [[maybe_unused]] E reserved{};
+  };
+  using void_value = std::conditional_t<std::is_enum_v<E>, enum_success, std::monostate>;
+  using stored_value = std::conditional_t<std::is_void_v<T>, void_value, T>;
   using storage = std::variant<stored_value, E>;
   static constexpr bool can_switch =
       std::is_nothrow_move_constructible_v<stored_value> || std::is_nothrow_move_constructible_v<E>;

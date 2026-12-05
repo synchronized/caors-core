@@ -52,25 +52,13 @@ public:
   template <typename Init> bool emplace_erased(const storage_ops& ops, Init&& init) {
     if (ops_) {
       erased_storage candidate(*resource_);
-      if (!candidate.emplace_erased(ops, init))
+      if (!candidate.construct_empty(ops, init))
         return false;
       reset();
       take(candidate);
       return true;
     }
-    if (ops.size <= inline_size && ops.alignment <= alignof(std::max_align_t) &&
-        ops.relocate_nothrow) {
-      if (!init(bytes_))
-        return false;
-      data_ = bytes_;
-    } else {
-      auto block = allocate_block(ops.size, ops.alignment, resource_);
-      if (!init(block.data()))
-        return false;
-      data_ = block.release();
-    }
-    ops_ = &ops;
-    return true;
+    return construct_empty(ops, init);
   }
 
   /** @brief 销毁当前对象，释放其堆存储，保留资源供下次构造使用。 */
@@ -91,6 +79,22 @@ public:
 
 private:
   static constexpr std::size_t inline_size = 32;
+  template <typename Init> bool construct_empty(const storage_ops& ops, Init& init) {
+    if (ops.size <= inline_size && ops.alignment <= alignof(std::max_align_t) &&
+        ops.relocate_nothrow) {
+      if (!init(bytes_))
+        return false;
+      data_ = bytes_;
+    } else {
+      auto block = allocate_block(ops.size, ops.alignment, resource_);
+      if (!init(block.data()))
+        return false;
+      data_ = block.release();
+    }
+    ops_ = &ops;
+    return true;
+  }
+
   void take(erased_storage& other) noexcept {
     ops_ = std::exchange(other.ops_, nullptr);
     data_ = std::exchange(other.data_, nullptr);

@@ -301,9 +301,13 @@ TEST_CASE("类型和属性分别拥有原生注解，同一目标重复登记拒
   SECTION("注解构造抛出后拒绝发布已经写入的条目") {
     struct copy_error {};
     struct throwing_annotation {
-      throwing_annotation() = default;
-      throwing_annotation(const throwing_annotation&) { throw copy_error{}; }
-    } annotation;
+      bool reject_copy{};
+      explicit throwing_annotation(bool reject) : reject_copy(reject) {}
+      throwing_annotation(const throwing_annotation& other) : reject_copy(other.reject_copy) {
+        if (reject_copy)
+          throw copy_error{};
+      }
+    } annotation{true};
     auto property = entry.property<&annotated_sample::field>("field");
     REQUIRE_THROWS_AS(property(label{2}, annotation), copy_error);
     CHECK(entry.commit() == meta::registration_errc::invalid_argument);
