@@ -17,6 +17,25 @@
 
 [公开接口](../../include/caors/execution/manual_executor.h) · [重试与关闭用例](../../tests/execution/manual_executor/manual_executor_test.cpp)
 
+## Execution 线程池
+
+`execution::thread_pool` 接受 `thread_pool_options`。指定后台线程数、普通队列容量、续体容量和长期内存资源；可选的 `thread_name` 给 worker 设置调试名称，最多使用 15 字节的完整 UTF-8 前缀。任务按发布顺序出队，多个 worker 的执行和完成顺序取决于调度。
+
+```cpp
+using namespace caors::execution;
+thread_pool pool{{.worker_count = 2, .queue_capacity = 64, .continuation_capacity = 4}};
+executor_ref background{pool};
+```
+
+普通提交的重试和预留续体的用法与手动执行器相同。容量限制计入已接纳、正在发布或等待出队的任务。worker 取走任务后，普通席位可供生产者重用；直到回调执行完且捕获对象析构，该任务才算排空。
+
+- 任意线程均可调用 `close()`，包括正在执行回调的 worker。关闭后仍须兑现或释放先前获得的续体许可。
+- 池外线程调用 `join()` 会关闭线程池，等待全部工作排空和所有 worker 退出，然后返回 `true`。本池 worker 调用会立即返回 `false`，池的状态与原先一致。析构也会关闭并等待，宿主应先安排好外部许可的归还，随后在池外销毁对象。
+- 跨执行器使用时，应先在目标处取得所需的续体许可。若主线程持有许可或负责轮询另一个执行器，应先驱动这些操作，再阻塞等待线程池退出。
+- 单线程 Web 可用 `thread_pool::supported()` 判断后台线程可用性，并以 `manual_executor` 驱动任务。
+
+[线程池接口](../../include/caors/execution/thread_pool.h) · [并发与关闭用例](../../tests/execution/thread_pool/thread_pool_test.cpp)
+
 ## 定位与适用范围
 
 `executor` 是任务提交的公共抽象，与 `task`、request 和协程适配共同表达任务提交和完成。

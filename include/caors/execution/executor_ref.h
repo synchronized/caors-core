@@ -19,6 +19,13 @@ using work_item = core::unique_function<void() noexcept>;
 /** @brief 提交或预留失败的原因。 */
 enum class submit_error { invalid, full, closed };
 
+/** @brief 接受新工作、仅排空已接纳工作、全部结束。 */
+enum class executor_state { accepting, draining, stopped };
+
+namespace detail {
+class bounded_queue;
+}
+
 /** @brief 单次续体许可。执行器须活过许可；放弃许可会归还席位。 */
 class continuation_permit final {
 public:
@@ -50,7 +57,7 @@ public:
   }
 
 private:
-  friend class manual_executor;
+  friend class detail::bounded_queue;
   using finish_fn = void (*)(void*, work_item*) noexcept;
   continuation_permit(void* token, finish_fn finish) noexcept : token_(token), finish_(finish) {}
   void* token_{};

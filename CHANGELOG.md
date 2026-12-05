@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增 `execution::thread_pool`，支持有界投递、关闭后兑现预留续体和池外 `join()`。与手动执行器共用队列实现，使用旧开发版头文件编译的消费者须重新编译。[线程池接口](docs/reference/tasks.md#execution-线程池)
+
 - 新增有界手动执行器。队列满时保留任务供调用方重试，预留的续体在关闭后仍可入队。[Execution 手动执行器](docs/reference/tasks.md#execution-手动执行器)
 
 - 删除 `caors/meta/value/fwd.h`。使用 `meta::any` 时包含 `caors/meta/value/any.h`；只需声明借用类型时包含 `caors/meta/value/any_ref_fwd.h`。

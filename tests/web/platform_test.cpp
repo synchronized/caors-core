@@ -3,6 +3,8 @@
 
 #include "caors/config.h"
 #include "caors/base/guid.h"
+#include "caors/execution/manual_executor.h"
+#include "caors/execution/thread_pool.h"
 #include "caors/meta/call/detail/argument_conversion.h"
 #include "caors/platform/shared_library.h"
 #include "caors/tasks/thread_pool.h"
@@ -17,6 +19,25 @@ TEST_CASE("Web 显式拒绝后台线程和动态加载", "[web]") {
   auto library = caors::platform::shared_library::open("module.wasm");
   REQUIRE_FALSE(library);
   REQUIRE(library.error() == caors::platform::library_errc::unsupported);
+}
+TEST_CASE("Web 使用手动执行器排空，创建后台线程池返回不支持", "[web]") {
+  using namespace caors::execution;
+  REQUIRE_FALSE(thread_pool::supported());
+  try {
+    thread_pool pool{thread_pool_options{}};
+    FAIL("Web 单线程目标创建了后台线程池");
+  } catch (const std::system_error& error) {
+    CHECK(error.code() == std::errc::operation_not_supported);
+  }
+  manual_executor main{1, 1};
+  auto permit = main.reserve_continuation();
+  REQUIRE(permit);
+  bool completed = false;
+  main.close();
+  REQUIRE(permit->try_post(work_item{[&]() noexcept { completed = true; }}));
+  CHECK(main.poll() == 1);
+  CHECK(completed);
+  CHECK(main.state() == executor_state::stopped);
 }
 TEST_CASE("Web 保留浮点文本解析边界", "[web]") {
   long double value = 0;

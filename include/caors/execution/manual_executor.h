@@ -3,16 +3,11 @@
 
 #pragma once
 
-#include "caors/execution/executor_ref.h"
+#include "caors/execution/detail/bounded_queue.h"
 
 #include <chrono>
-#include <mutex>
-#include <vector>
 
 namespace caors::execution {
-
-/** @brief 接受新工作、仅排空已接纳工作、全部结束。 */
-enum class executor_state { accepting, draining, stopped };
 
 /** @brief 多生产者、单轮询者的有界执行器。宿主在销毁前应驱动完队列并释放全部许可。 */
 class CAORS_API manual_executor final {
@@ -38,29 +33,7 @@ public:
   std::size_t poll_for(std::chrono::steady_clock::duration budget) noexcept;
 
 private:
-  struct slot {
-    manual_executor* owner{};
-    slot* next{};
-    work_item item;
-    bool continuation{};
-  };
-  using clock = std::chrono::steady_clock;
-  void publish(slot& entry, work_item& item) noexcept;
-  void recycle(slot& entry) noexcept;
-  static void finish_permit(void* token, work_item* item) noexcept;
-  std::size_t poll_batch(std::size_t count, const clock::duration* budget) noexcept;
-
-  std::pmr::vector<slot> normal_slots_;
-  std::pmr::vector<slot> continuation_slots_;
-  slot* normal_free_{};
-  slot* continuation_free_{};
-  slot* head_{};
-  slot* tail_{};
-  std::size_t queued_{};
-  std::size_t outstanding_{};
-  mutable std::mutex mutex_;
-  bool closed_{};
-  bool polling_{};
+  detail::bounded_queue queue_;
 };
 
 } // namespace caors::execution

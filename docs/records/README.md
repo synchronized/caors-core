@@ -11,6 +11,7 @@
 
 ## Foundation 实施
 
+- [有界线程池验收](2026-12-05-execution-thread-pool.md)记录多 worker、预留续体、排空、安装包与 Web 平台结果。
 - [手动执行器首次验收](2026-12-05-manual-executor.md)记录有界队列、续体、关闭竞争与共享库消费结果。
 - [Base 内存、Core 生命周期与不可变值验收](2026-12-05-foundation-base-core-value.md)记录跨 DLL 释放、并发预算、补丁原子性和旧 DOM 调用方核对结果。
 - [Math 仓内验收](2026-12-05-foundation-math.md)记录公开头、几何、注册、格式和独立消费者的验证结果。
