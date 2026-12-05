@@ -50,13 +50,13 @@ void consume_vec4(caors::math::vec4 value) noexcept {
 }
 
 void consume_mat4(const caors::math::mat4& value) noexcept {
-  consume(hash_float(value(0, 0)) ^ (hash_float(value(1, 1)) << 1U) ^
-          (hash_float(value(2, 2)) << 2U) ^ (hash_float(value(3, 3)) << 3U));
+  consume(hash_float(value[0][0]) ^ (hash_float(value[1][1]) << 1U) ^
+          (hash_float(value[2][2]) << 2U) ^ (hash_float(value[3][3]) << 3U));
 }
 
 void consume_dmat4(const caors::math::dmat4& value) noexcept {
-  consume(hash_double(value(0, 0)) ^ (hash_double(value(1, 1)) << 1U) ^
-          (hash_double(value(2, 2)) << 2U) ^ (hash_double(value(3, 3)) << 3U));
+  consume(hash_double(value[0][0]) ^ (hash_double(value[1][1]) << 1U) ^
+          (hash_double(value[2][2]) << 2U) ^ (hash_double(value[3][3]) << 3U));
 }
 
 void consume_frustum(const caors::math::frustum& value) noexcept {
@@ -68,7 +68,7 @@ void consume_frustum(const caors::math::frustum& value) noexcept {
 struct math_benchmark_actor {
   caors::math::vec3 position{1.0F, 2.0F, 3.0F};
   caors::math::quat rotation = caors::math::quat{1, 0, 0, 0};
-  caors::math::mat4 transform = caors::math::mat4::identity();
+  caors::math::mat4 transform{1};
 
   [[nodiscard]] caors::math::vec3 offset(caors::math::vec3 delta) const noexcept {
     return position + delta;
@@ -129,9 +129,9 @@ void benchmark_math(std::size_t iterations) {
         caors::math::vec3{2.0F, 2.0F, 2.0F});
     const caors::math::mat4 projection =
         caors::math::perspective_rh_zo(caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F, 100.0F);
-    caors::math::mat4 accumulator = caors::math::mat4::identity();
+    caors::math::mat4 accumulator{1};
     for (std::size_t index = 0; index < iterations; ++index) {
-      transform(0, 3) = static_cast<float>(index % 31U);
+      transform[3][0] = static_cast<float>(index % 31U);
       accumulator = projection * transform;
       consume_mat4(accumulator);
     }
@@ -147,9 +147,9 @@ void benchmark_math(std::size_t iterations) {
         caors::math::perspective<caors::math::handedness::right,
                                  caors::math::clip_depth::zero_to_one>(caors::math::radians(60.0),
                                                                        16.0 / 9.0, 0.1, 100.0);
-    caors::math::dmat4 accumulator = caors::math::dmat4::identity();
+    caors::math::dmat4 accumulator{1};
     for (std::size_t index = 0; index < iterations; ++index) {
-      transform(0, 3) = static_cast<double>(index % 31U);
+      transform[3][0] = static_cast<double>(index % 31U);
       accumulator = projection * transform;
       consume_dmat4(accumulator);
     }
@@ -195,7 +195,7 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.trs");
-    caors::math::mat4 accumulator = caors::math::mat4::identity();
+    caors::math::mat4 accumulator{1};
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 360U);
       accumulator = caors::math::trs(
@@ -208,7 +208,7 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.perspective_rh_zo");
-    caors::math::mat4 accumulator = caors::math::mat4::identity();
+    caors::math::mat4 accumulator{1};
     for (std::size_t index = 0; index < iterations; ++index) {
       const float aspect = 1.0F + static_cast<float>(index % 16U) * 0.01F;
       accumulator =
@@ -256,7 +256,7 @@ void benchmark_math(std::size_t iterations) {
             caors::math::vec3{0}, caors::math::vec3{0.0F, 0.0F, -1.0F},
             caors::math::vec3{0.0F, 1.0F, 0.0F}, caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F,
             100.0F);
-    caors::math::mat4 inverse_view_projection{};
+    caors::math::mat4 inverse_view_projection{0};
     if (!caors::math::try_inverse(view_projection, inverse_view_projection)) {
       return;
     }

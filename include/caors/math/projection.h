@@ -27,8 +27,8 @@ enum class clip_depth {
 namespace detail {
 
 template <typename T>
-[[nodiscard]] constexpr vec4_t<T> matrix_row(const mat4_t<T>& matrix, std::size_t row) noexcept {
-  return {matrix(row, 0), matrix(row, 1), matrix(row, 2), matrix(row, 3)};
+[[nodiscard]] constexpr vec4_t<T> matrix_row(const mat4_t<T>& matrix, glm::length_t row) noexcept {
+  return {matrix[0][row], matrix[1][row], matrix[2][row], matrix[3][row]};
 }
 
 template <typename T> [[nodiscard]] inline plane_t<T> plane_from_coefficients(vec4_t<T> value) {
@@ -41,40 +41,40 @@ template <typename T> [[nodiscard]] inline plane_t<T> plane_from_coefficients(ve
 template <handedness Handedness, typename T>
 [[nodiscard]] inline mat4_t<T> look_at(vec3_t<T> eye, vec3_t<T> target, vec3_t<T> up) noexcept {
   const vec3_t<T> forward = normalized(target - eye);
-  mat4_t<T> result = mat4_t<T>::identity();
+  mat4_t<T> result{1};
 
   if constexpr (Handedness == handedness::right) {
     const vec3_t<T> side = normalized(math::cross(forward, up));
     const vec3_t<T> camera_up = math::cross(side, forward);
 
-    result(0, 0) = side.x;
-    result(0, 1) = side.y;
-    result(0, 2) = side.z;
-    result(0, 3) = -math::dot(side, eye);
-    result(1, 0) = camera_up.x;
-    result(1, 1) = camera_up.y;
-    result(1, 2) = camera_up.z;
-    result(1, 3) = -math::dot(camera_up, eye);
-    result(2, 0) = -forward.x;
-    result(2, 1) = -forward.y;
-    result(2, 2) = -forward.z;
-    result(2, 3) = math::dot(forward, eye);
+    result[0][0] = side.x;
+    result[1][0] = side.y;
+    result[2][0] = side.z;
+    result[3][0] = -math::dot(side, eye);
+    result[0][1] = camera_up.x;
+    result[1][1] = camera_up.y;
+    result[2][1] = camera_up.z;
+    result[3][1] = -math::dot(camera_up, eye);
+    result[0][2] = -forward.x;
+    result[1][2] = -forward.y;
+    result[2][2] = -forward.z;
+    result[3][2] = math::dot(forward, eye);
   } else {
     const vec3_t<T> side = normalized(math::cross(up, forward));
     const vec3_t<T> camera_up = math::cross(forward, side);
 
-    result(0, 0) = side.x;
-    result(0, 1) = side.y;
-    result(0, 2) = side.z;
-    result(0, 3) = -math::dot(side, eye);
-    result(1, 0) = camera_up.x;
-    result(1, 1) = camera_up.y;
-    result(1, 2) = camera_up.z;
-    result(1, 3) = -math::dot(camera_up, eye);
-    result(2, 0) = forward.x;
-    result(2, 1) = forward.y;
-    result(2, 2) = forward.z;
-    result(2, 3) = -math::dot(forward, eye);
+    result[0][0] = side.x;
+    result[1][0] = side.y;
+    result[2][0] = side.z;
+    result[3][0] = -math::dot(side, eye);
+    result[0][1] = camera_up.x;
+    result[1][1] = camera_up.y;
+    result[2][1] = camera_up.z;
+    result[3][1] = -math::dot(camera_up, eye);
+    result[0][2] = forward.x;
+    result[1][2] = forward.y;
+    result[2][2] = forward.z;
+    result[3][2] = -math::dot(forward, eye);
   }
 
   return result;
@@ -84,28 +84,28 @@ template <handedness Handedness, typename T>
 template <handedness Handedness, clip_depth Depth, typename T>
 [[nodiscard]] inline mat4_t<T> perspective(T fov_y, T aspect, T near_z, T far_z) noexcept {
   const T focal_length = T{1} / static_cast<T>(std::tan(fov_y * T{0.5}));
-  mat4_t<T> result{};
-  result(0, 0) = focal_length / aspect;
-  result(1, 1) = focal_length;
+  mat4_t<T> result{0};
+  result[0][0] = focal_length / aspect;
+  result[1][1] = focal_length;
 
   if constexpr (Handedness == handedness::right) {
     if constexpr (Depth == clip_depth::zero_to_one) {
-      result(2, 2) = far_z / (near_z - far_z);
-      result(2, 3) = (far_z * near_z) / (near_z - far_z);
+      result[2][2] = far_z / (near_z - far_z);
+      result[3][2] = (far_z * near_z) / (near_z - far_z);
     } else {
-      result(2, 2) = (far_z + near_z) / (near_z - far_z);
-      result(2, 3) = (T{2} * far_z * near_z) / (near_z - far_z);
+      result[2][2] = (far_z + near_z) / (near_z - far_z);
+      result[3][2] = (T{2} * far_z * near_z) / (near_z - far_z);
     }
-    result(3, 2) = -T{1};
+    result[2][3] = -T{1};
   } else {
     if constexpr (Depth == clip_depth::zero_to_one) {
-      result(2, 2) = far_z / (far_z - near_z);
-      result(2, 3) = -(far_z * near_z) / (far_z - near_z);
+      result[2][2] = far_z / (far_z - near_z);
+      result[3][2] = -(far_z * near_z) / (far_z - near_z);
     } else {
-      result(2, 2) = (far_z + near_z) / (far_z - near_z);
-      result(2, 3) = -(T{2} * far_z * near_z) / (far_z - near_z);
+      result[2][2] = (far_z + near_z) / (far_z - near_z);
+      result[3][2] = -(T{2} * far_z * near_z) / (far_z - near_z);
     }
-    result(3, 2) = T{1};
+    result[2][3] = T{1};
   }
 
   return result;
@@ -115,27 +115,27 @@ template <handedness Handedness, clip_depth Depth, typename T>
 template <handedness Handedness, clip_depth Depth, typename T>
 [[nodiscard]] constexpr mat4_t<T> orthographic(T left, T right, T bottom, T top, T near_z,
                                                T far_z) noexcept {
-  mat4_t<T> result = mat4_t<T>::identity();
-  result(0, 0) = T{2} / (right - left);
-  result(0, 3) = -(right + left) / (right - left);
-  result(1, 1) = T{2} / (top - bottom);
-  result(1, 3) = -(top + bottom) / (top - bottom);
+  mat4_t<T> result{1};
+  result[0][0] = T{2} / (right - left);
+  result[3][0] = -(right + left) / (right - left);
+  result[1][1] = T{2} / (top - bottom);
+  result[3][1] = -(top + bottom) / (top - bottom);
 
   if constexpr (Handedness == handedness::right) {
     if constexpr (Depth == clip_depth::zero_to_one) {
-      result(2, 2) = T{1} / (near_z - far_z);
-      result(2, 3) = near_z / (near_z - far_z);
+      result[2][2] = T{1} / (near_z - far_z);
+      result[3][2] = near_z / (near_z - far_z);
     } else {
-      result(2, 2) = T{2} / (near_z - far_z);
-      result(2, 3) = (far_z + near_z) / (near_z - far_z);
+      result[2][2] = T{2} / (near_z - far_z);
+      result[3][2] = (far_z + near_z) / (near_z - far_z);
     }
   } else {
     if constexpr (Depth == clip_depth::zero_to_one) {
-      result(2, 2) = T{1} / (far_z - near_z);
-      result(2, 3) = -near_z / (far_z - near_z);
+      result[2][2] = T{1} / (far_z - near_z);
+      result[3][2] = -near_z / (far_z - near_z);
     } else {
-      result(2, 2) = T{2} / (far_z - near_z);
-      result(2, 3) = -(far_z + near_z) / (far_z - near_z);
+      result[2][2] = T{2} / (far_z - near_z);
+      result[3][2] = -(far_z + near_z) / (far_z - near_z);
     }
   }
 
@@ -238,7 +238,7 @@ template <clip_depth Depth, typename T>
 [[nodiscard]] constexpr bool try_unproject_point_from_view_projection(
     const mat4_t<T>& view_projection_matrix, rect_t<T> viewport, vec3_t<T> point, vec3_t<T>& output,
     T min_depth = T{}, T max_depth = T{1}, T epsilon = static_cast<T>(0.000001)) noexcept {
-  mat4_t<T> inverse_view_projection = mat4_t<T>::zero();
+  mat4_t<T> inverse_view_projection{0};
   if (!try_inverse(view_projection_matrix, inverse_view_projection, epsilon)) {
     output = vec3_t<T>{0};
     return false;

@@ -51,7 +51,7 @@ public:
         detail::registration_proxy<type_registration, detail::proxy_target::enum_value>;
 
     /** @brief 绑定成员或 getter/setter，返回借用类型候选的属性代理。用 property<nullptr, Setter>
-     * 登记只写属性。 */
+     * 登记只写属性。外部类型可绑定以 const T& 读取、以 T& 写入的自由函数。 */
     template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
       if (!can_edit())
         return {*this, 0};

@@ -3,6 +3,7 @@
 
 #include <glm/glm.hpp>
 #include "caors/math/quaternion.h"
+#include "caors/math/transform.h"
 #include "caors/math/vector.h"
 #include "caors/core/memory_block.h"
 #include "caors/core/type_guid.h"
@@ -238,6 +239,10 @@ static_assert(std::is_same_v<caors::vec3, glm::vec3>);
 static_assert(std::is_same_v<caors::quat, glm::quat>);
 
 int main() {
+  glm::mat4 local{1};
+  local[3] = glm::vec4{3, 4, 5, 1};
+  if (caors::math::transform_point(local, caors::vec3{1, 2, 3}) != caors::vec3{4, 6, 8})
+    return 1;
   std::array<std::byte, 512> storage;
   std::pmr::monotonic_buffer_resource arena{storage.data(), storage.size()};
   caors::tracking_resource allocations{&arena};

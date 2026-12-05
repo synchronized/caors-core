@@ -18,7 +18,7 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   REQUIRE_FALSE(ser::register_math_records(types));
   auto registry = types.build().value();
   auto vector = registry.resolve<glm::vec3>();
-  auto matrix = registry.resolve<math::mat3>();
+  auto matrix = registry.resolve<glm::mat3>();
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
   REQUIRE_FALSE(plans.add_root(vector, operations));
@@ -52,11 +52,13 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   REQUIRE(quat_value.as_record());
   CHECK(quat_value.as_record()->type == guid::literal("4c7a7131-724f-4e57-bc0c-eccd4f260474"));
 
-  const math::mat3 original{{1, 2, 3, 4, 5, 6, 7, 8, 9}};
+  const caors::mat3 original{{1, 4, 7}, {2, 5, 8}, {3, 6, 9}};
   math::mat3 restored = original;
   auto host = meta::make_any_ref(matrix, restored);
   const auto plan = frozen->find(matrix).value();
   auto value = plan.capture(host).value();
+  REQUIRE(value.as_record());
+  CHECK(value.as_record()->type == guid::literal("fe1834de-ed67-4ca6-adca-d4406fcccaba"));
   auto columns = ser::reader_node{value}.find("columns");
   REQUIRE(columns);
   REQUIRE(columns->size() == 3);
@@ -68,11 +70,21 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   CHECK(*first->get_if<float>() == 7.0F);
   auto json = ser::json::encode(plan, host.as_const()).value();
   auto wire = ser::messagepack::encode(plan, host.as_const()).value();
-  restored = {};
+  restored = caors::mat3{0};
   REQUIRE(ser::json::restore_into(plan, host, json));
   CHECK(restored == original);
-  restored = {};
+  restored = caors::mat3{0};
   REQUIRE(ser::messagepack::restore_into(plan, host, wire.view()));
+  CHECK(restored == original);
+
+  constexpr auto fixture =
+      R"({"columns":[{"x":1,"y":4,"z":7},{"x":2,"y":5,"z":8},{"x":3,"y":6,"z":9}]})";
+  restored = caors::mat3{0};
+  REQUIRE(ser::json::restore_into(plan, host, fixture));
+  CHECK(restored == original);
+  auto fixture_bytes = ser::messagepack::encode_plain(ser::json::parse(fixture).value()).value();
+  restored = caors::mat3{0};
+  REQUIRE(ser::messagepack::restore_into(plan, host, fixture_bytes.view()));
   CHECK(restored == original);
   CHECK_FALSE(ser::json::restore_into(plan, host, R"({"columns":[]})"));
   CHECK(restored == original);
@@ -121,9 +133,9 @@ TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", 
     CHECK(object == original);
   };
 
-  math::dmat4 transform{};
-  transform(1, 3) = 1.0 + std::numeric_limits<double>::epsilon();
-  transform(3, 1) = -16777217.0;
+  math::dmat4 transform{0};
+  transform[3][1] = 1.0 + std::numeric_limits<double>::epsilon();
+  transform[1][3] = -16777217.0;
   round_trip(transform);
   round_trip(math::iaabb{{std::numeric_limits<std::int32_t>::min(), -1, 0},
                          {std::numeric_limits<std::int32_t>::max(), 1, 0}});

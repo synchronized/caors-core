@@ -134,7 +134,7 @@ template <typename T = float>
       .commit();
 }
 
-/** @brief 注册 `math::mat3` 的 meta 类型；矩阵元素通过 serialization codec 读写。 */
+/** @brief 注册三阶方阵的反射身份。序列化模块通过具名记录读写各列。 */
 template <typename T = float>
 [[nodiscard]] inline error register_mat3(meta::registry& registry,
                                          std::string_view name = mat3_meta_name_of<T>) {
@@ -145,7 +145,7 @@ template <typename T = float>
   return registration::type_<mat3_t<T>>(registry, name).commit();
 }
 
-/** @brief 注册 `math::mat4` 的 meta 类型；矩阵元素通过 serialization codec 读写。 */
+/** @brief 注册四阶方阵的反射身份。序列化模块通过具名记录读写各列。 */
 template <typename T = float>
 [[nodiscard]] inline error register_mat4(meta::registry& registry,
                                          std::string_view name = mat4_meta_name_of<T>) {

@@ -10,7 +10,7 @@
 
 ## 头文件
 
-链接 `caors::caors` 后可通过 `<caors/math/config.h>` 使用固定版本的 GLM。该头检查紧凑 CPU 布局、右手坐标和零到一的裁剪深度。库和调用方须共用这些约定。现有 `caors::math::mat4` 仍按行存储，对照 GLM 矩阵时使用 `glm_matrix[col][row] = current(row, col)`，两者都以列向量计算。[依赖与构建](../guides/third-party-dependencies.md)
+链接 `caors::caors` 后可通过 `<caors/math/config.h>` 使用固定版本的 GLM。该头检查紧凑 CPU 布局、右手坐标和零到一的裁剪深度。库和调用方须共用这些约定。根命名空间的矩阵别名直接使用 GLM 的紧凑方阵。[依赖与构建](../guides/third-party-dependencies.md)
 
 ```cpp
 #include <caors/math.h>
@@ -47,7 +47,7 @@
 
 - `vec2_t<T>` / `vec3_t<T>` / `vec4_t<T>`
 - `quat_t<T>`
-- `mat3_t<T>` / `mat4_t<T>`
+- `mat2_t<T>` / `mat3_t<T>` / `mat4_t<T>`
 - `rect_t<T>`
 - `aabb_t<T>`
 - `ray_t<T>` / `sphere_t<T>` / `plane_t<T>` / `frustum_t<T>`
@@ -56,13 +56,13 @@
 
 - `caors::math::vec2` / `vec3` / `vec4`，等价于 `vec2f` / `vec3f` / `vec4f`
 - `caors::math::quat`，等价于 `quatf`
-- `caors::math::mat3` / `mat4`，等价于 `mat3f` / `mat4f`
+- `caors::mat2`、`caors::mat3`、`caors::mat4`，在 `caors::math` 下也可使用
 - `caors::math::rect`，等价于 `rectf`
 - `caors::math::aabb`，等价于 `aabbf`
 
 当前还提供这些常用标量别名：
 
-- 双精度：`dvec2`、`dvec3`、`dvec4`、`dquat`、`dmat3`、`dmat4`、`drect`、`daabb`、
+- 双精度：`dvec2`、`dvec3`、`dvec4`、`dquat`、`dmat2`、`dmat3`、`dmat4`、`drect`、`daabb`、
   `dray`、`dsphere`、`dplane`
 - 32 位整型：`ivec2`、`ivec3`、`ivec4`、`irect`、`iaabb`
 - 32 位无符号整型向量：`uvec2`、`uvec3`、`uvec4`
@@ -92,10 +92,10 @@ float distance = caors::math::length(position);
 caors::math::vec3 direction = caors::math::normalized(position);
 ```
 
-矩阵使用行主序存储，`operator()(row, column)` 不做边界检查，调用方需要保证下标合法。
+矩阵使用列主序，`m[col][row]` 访问指定元素。旧行主序数组逐元素按 `m[col][row] = old[row * N + col]` 迁移。用 `mat4{0}` 构造零矩阵，`mat4{1}` 构造单位矩阵。
 
 ```cpp
-caors::math::mat4 transform = caors::math::mat4::identity();
+caors::mat4 transform{1};
 caors::math::vec4 point = transform * caors::math::vec4{1.0F, 2.0F, 3.0F, 1.0F};
 ```
 
@@ -111,7 +111,7 @@ caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F
 
 ## 变换和投影
 
-矩阵按行主序存储，但使用列向量语义，即 `matrix * vector`。因此 TRS 组合顺序是：
+矩阵通过 `matrix * vector` 作用于列向量。以下 TRS 先缩放，再旋转，最后平移。
 
 ```cpp
 caors::math::mat4 transform =
@@ -184,7 +184,7 @@ caors::math::vec3 screen =
 如果反投影在热点循环中使用，推荐先对 view-projection 求逆并复用结果：
 
 ```cpp
-caors::math::mat4 inverse_vp{};
+caors::math::mat4 inverse_vp{0};
 if (caors::math::try_inverse(vp, inverse_vp)) {
   caors::math::vec3 world{};
   caors::math::try_unproject_point<clip_depth::zero_to_one>(inverse_vp, viewport, screen, world);
@@ -204,7 +204,7 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 向量、四元数使用 `x/y/z/w` 中对应的具名分量。矩形、包围盒、射线、球体、平面和视锥使用各自的具名字段。
 `mat3` 和 `mat4` 的 `columns` 字段分别是三列和四列的定长序列，每列都是具名向量。
-例如 `projection.columns[3].x` 对应原生矩阵的 `projection(0, 3)`。JSON 和 MessagePack 使用相同的字段和列序。
+例如 `projection.columns[3].x` 对应原生矩阵的 `projection[3][0]`。JSON 和 MessagePack 使用相同的字段和列序。
 
 ### 反射属性注册
 
@@ -253,4 +253,4 @@ float 默认注册内容：
 - `quaternion_traits<T>`、`rect_traits<T>`、`aabb_traits<T>`、`ray_traits<T>`、
   `sphere_traits<T>`、`plane_traits<T>`、`frustum_traits<T>`：对应类型的命名成员访问。
 
-当前 traits 描述 GLM 向量和 CAORS 数学值类型的结构。GLM 的编译配置及矩阵下标约定见[头文件](#头文件)。
+当前 traits 描述 GLM 和 CAORS 数学值类型的结构。GLM 的编译配置及矩阵下标约定见[头文件](#头文件)。

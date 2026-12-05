@@ -38,7 +38,7 @@ TEST_CASE("math - vector and matrix aliases cover common scalar types", "[math]"
   CHECK(pixels.contains(caors::math::ivec2{138, 84}));
   CHECK_FALSE(pixels.contains(caors::math::ivec2{139, 84}));
 
-  const caors::math::dmat4 identity = caors::math::dmat4::identity();
+  const caors::math::dmat4 identity{1};
   CHECK(identity * caors::math::dvec4{1.0, 2.0, 3.0, 1.0} ==
         caors::math::dvec4{1.0, 2.0, 3.0, 1.0});
 }
@@ -54,8 +54,8 @@ TEST_CASE("math - quaternion rotates vectors", "[math]") {
 }
 
 TEST_CASE("math - matrix identity preserves vectors", "[math]") {
-  const caors::math::mat3 identity3 = caors::math::mat3::identity();
-  const caors::math::mat4 identity4 = caors::math::mat4::identity();
+  const caors::math::mat3 identity3{1};
+  const caors::math::mat4 identity4{1};
 
   CHECK(identity3 * caors::math::vec3{1.0F, 2.0F, 3.0F} == caors::math::vec3{1.0F, 2.0F, 3.0F});
   CHECK(identity4 * caors::math::vec4{1.0F, 2.0F, 3.0F, 1.0F} ==
@@ -68,13 +68,14 @@ TEST_CASE("math - matrix inverse recovers identity for affine transforms", "[mat
       caors::math::translation(caors::math::vec3{1.0F, 2.0F, 3.0F}) *
       caors::math::scaling(caors::math::vec3{2.0F, 3.0F, 4.0F});
 
-  caors::math::mat4 inverse = caors::math::mat4::zero();
+  caors::math::mat4 inverse{0};
   REQUIRE(caors::math::try_inverse(transform, inverse));
-  CHECK(caors::math::nearly_equal(transform * inverse, caors::math::mat4::identity()));
+  CHECK(caors::math::nearly_equal(transform * inverse, caors::math::mat4{1}));
 
-  caors::math::mat4 singular = caors::math::mat4::identity();
-  singular(3, 3) = 0.0F;
+  caors::math::mat4 singular{1};
+  singular[3][3] = 0.0F;
   CHECK_FALSE(caors::math::try_inverse(singular, inverse));
+  CHECK(inverse == caors::mat4{0});
 }
 
 TEST_CASE("math - rect and aabb expose containment helpers", "[math]") {
@@ -103,7 +104,7 @@ TEST_CASE("math - helpers provide common scalar and vector utilities", "[math]")
       caors::math::vec3{1.0F, 4.0F, 1.0F});
 }
 
-TEST_CASE("math - transforms use row-major storage and column-vector semantics", "[math]") {
+TEST_CASE("math - transforms use column-major storage and column-vector semantics", "[math]") {
   const caors::math::mat4 transform =
       caors::math::trs(caors::math::vec3{10.0F, 20.0F, 30.0F},
                        glm::angleAxis(caors::math::half_pi, caors::math::vec3{0.0F, 0.0F, 1.0F}),
@@ -194,8 +195,8 @@ TEST_CASE("math - look-at helpers encode right and left handed view spaces", "[m
       caors::math::look_at_lh(caors::math::vec3{0}, caors::math::vec3{0.0F, 0.0F, 1.0F},
                               caors::math::vec3{0.0F, 1.0F, 0.0F});
 
-  CHECK(right == caors::math::mat4::identity());
-  CHECK(left == caors::math::mat4::identity());
+  CHECK(right == caors::math::mat4{1});
+  CHECK(left == caors::math::mat4{1});
 
   const caors::math::vec3 eye{1.0F, 2.0F, 3.0F};
   const caors::math::mat4 moved_right = caors::math::look_at_rh(
@@ -239,7 +240,7 @@ TEST_CASE("math - view projection helpers project and unproject points", "[math]
 TEST_CASE("math - frustum extraction exposes culling planes", "[math]") {
   const caors::math::frustum clip =
       caors::math::extract_frustum<caors::math::clip_depth::negative_one_to_one>(
-          caors::math::mat4::identity());
+          caors::math::mat4{1});
   CHECK(caors::math::contains(clip, caors::math::vec3{0}));
   CHECK_FALSE(caors::math::contains(clip, caors::math::vec3{2.0F, 0.0F, 0.0F}));
   CHECK(caors::math::intersects(clip, caors::math::sphere{{0.0F, 0.0F, 0.0F}, 0.5F}));
@@ -250,8 +251,7 @@ TEST_CASE("math - frustum extraction exposes culling planes", "[math]") {
       caors::math::intersects(clip, caors::math::aabb{{2.0F, 2.0F, 2.0F}, {3.0F, 3.0F, 3.0F}}));
 
   const caors::math::frustum depth01 =
-      caors::math::extract_frustum<caors::math::clip_depth::zero_to_one>(
-          caors::math::mat4::identity());
+      caors::math::extract_frustum<caors::math::clip_depth::zero_to_one>(caors::math::mat4{1});
   CHECK(caors::math::contains(depth01, caors::math::vec3{0.0F, 0.0F, 0.5F}));
   CHECK_FALSE(caors::math::contains(depth01, caors::math::vec3{0.0F, 0.0F, -0.1F}));
 }
@@ -291,11 +291,11 @@ TEST_CASE("math - traits expose scalar and component access", "[math]") {
   caors::math::vector_traits<caors::math::vec3>::get(value, 2U) = 4.0F;
   CHECK(value.z == 4.0F);
 
-  caors::math::mat4 matrix = caors::math::mat4::identity();
+  caors::math::mat4 matrix{1};
   CHECK(caors::math::matrix_traits<caors::math::mat4>::rows == 4U);
   CHECK(caors::math::matrix_traits<caors::math::mat4>::columns == 4U);
   caors::math::matrix_traits<caors::math::mat4>::get(matrix, 0U, 3U) = 12.0F;
-  CHECK(matrix(0, 3) == 12.0F);
+  CHECK(matrix[3][0] == 12.0F);
 
   caors::math::ray ray{};
   caors::math::ray_traits<caors::math::ray>::origin(ray) = caors::math::vec3{1.0F, 2.0F, 3.0F};

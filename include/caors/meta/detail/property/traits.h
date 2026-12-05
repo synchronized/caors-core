@@ -23,6 +23,15 @@ struct const_member_getter_traits<Return (Class::*)() const noexcept> {
   using value_type = std::remove_cv_t<std::remove_reference_t<Return>>;
 };
 
+// 外部类型的属性可通过以宿主为首参的函数接入，同样由 std::invoke 调用。
+template <typename Class, typename Return>
+struct const_member_getter_traits<Return (*)(const Class&)>
+    : const_member_getter_traits<Return (Class::*)() const> {};
+
+template <typename Class, typename Return>
+struct const_member_getter_traits<Return (*)(const Class&) noexcept>
+    : const_member_getter_traits<Return (*)(const Class&)> {};
+
 template <typename Setter> struct member_setter_traits;
 
 template <typename Class, typename Return, typename Argument>
@@ -40,6 +49,14 @@ struct member_setter_traits<Return (Class::*)(Argument) noexcept> {
   using argument_type = Argument;
   using value_type = std::remove_cv_t<std::remove_reference_t<Argument>>;
 };
+
+template <typename Class, typename Return, typename Argument>
+struct member_setter_traits<Return (*)(Class&, Argument)>
+    : member_setter_traits<Return (Class::*)(Argument)> {};
+
+template <typename Class, typename Return, typename Argument>
+struct member_setter_traits<Return (*)(Class&, Argument) noexcept>
+    : member_setter_traits<Return (*)(Class&, Argument)> {};
 
 template <typename Getter, typename Setter>
 struct accessor_types : const_member_getter_traits<Getter> {};

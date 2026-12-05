@@ -8,6 +8,8 @@
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/metadata.h"
 
+#include <array>
+
 namespace caors::serialization {
 
 namespace {
@@ -45,16 +47,25 @@ void add_fields(meta::registry_builder::type_registration<math::quat_t<S>>& type
   type.template property<&native::w>("w");
 }
 
-template <typename S>
-void add_fields(meta::registry_builder::type_registration<math::mat3_t<S>>& type) {
-  using native = math::mat3_t<S>;
-  type.template property<&native::columns, &native::set_columns>("columns");
+template <glm::length_t N, typename S> using matrix_columns = std::array<glm::vec<N, S>, N>;
+
+template <glm::length_t N, typename S>
+matrix_columns<N, S> read_columns(const glm::mat<N, N, S>& matrix) noexcept {
+  matrix_columns<N, S> columns;
+  for (glm::length_t i = 0; i < N; ++i)
+    columns[i] = matrix[i];
+  return columns;
 }
 
-template <typename S>
-void add_fields(meta::registry_builder::type_registration<math::mat4_t<S>>& type) {
-  using native = math::mat4_t<S>;
-  type.template property<&native::columns, &native::set_columns>("columns");
+template <glm::length_t N, typename S>
+void write_columns(glm::mat<N, N, S>& matrix, const matrix_columns<N, S>& columns) noexcept {
+  for (glm::length_t i = 0; i < N; ++i)
+    matrix[i] = columns[i];
+}
+
+template <glm::length_t N, typename S>
+void add_fields(meta::registry_builder::type_registration<glm::mat<N, N, S>>& type) {
+  type.template property<&read_columns<N, S>, &write_columns<N, S>>("columns");
 }
 
 template <typename S>

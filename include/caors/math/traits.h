@@ -69,37 +69,19 @@ template <typename T> struct vector_traits<vec4_t<T>> {
   }
 };
 
-/** @brief `mat3_t<T>` 的统一矩阵 traits。 */
-template <typename T> struct matrix_traits<mat3_t<T>> {
+/** @brief 方阵仍可按逻辑行、列访问，底层为 GLM 列主序。 */
+template <glm::length_t N, typename T> struct matrix_traits<glm::mat<N, N, T>> {
   using value_type = T;
-  static constexpr std::size_t rows = 3;
-  static constexpr std::size_t columns = 3;
+  static constexpr std::size_t rows = N;
+  static constexpr std::size_t columns = N;
 
-  [[nodiscard]] static constexpr value_type& get(mat3_t<T>& value, std::size_t row,
-                                                 std::size_t column) noexcept {
-    return value(row, column);
+  [[nodiscard]] static constexpr T& get(glm::mat<N, N, T>& value, std::size_t row,
+                                        std::size_t column) noexcept {
+    return value[static_cast<glm::length_t>(column)][static_cast<glm::length_t>(row)];
   }
-
-  [[nodiscard]] static constexpr const value_type& get(const mat3_t<T>& value, std::size_t row,
-                                                       std::size_t column) noexcept {
-    return value(row, column);
-  }
-};
-
-/** @brief `mat4_t<T>` 的统一矩阵 traits。 */
-template <typename T> struct matrix_traits<mat4_t<T>> {
-  using value_type = T;
-  static constexpr std::size_t rows = 4;
-  static constexpr std::size_t columns = 4;
-
-  [[nodiscard]] static constexpr value_type& get(mat4_t<T>& value, std::size_t row,
-                                                 std::size_t column) noexcept {
-    return value(row, column);
-  }
-
-  [[nodiscard]] static constexpr const value_type& get(const mat4_t<T>& value, std::size_t row,
-                                                       std::size_t column) noexcept {
-    return value(row, column);
+  [[nodiscard]] static constexpr const T& get(const glm::mat<N, N, T>& value, std::size_t row,
+                                              std::size_t column) noexcept {
+    return value[static_cast<glm::length_t>(column)][static_cast<glm::length_t>(row)];
   }
 };
 

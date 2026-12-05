@@ -12,19 +12,19 @@ namespace caors::math {
 
 /** @brief 创建平移矩阵。矩阵按列向量语义使用，即 `matrix * vector`。 */
 template <typename T> [[nodiscard]] constexpr mat4_t<T> translation(vec3_t<T> offset) noexcept {
-  mat4_t<T> result = mat4_t<T>::identity();
-  result(0, 3) = offset.x;
-  result(1, 3) = offset.y;
-  result(2, 3) = offset.z;
+  mat4_t<T> result{1};
+  result[3][0] = offset.x;
+  result[3][1] = offset.y;
+  result[3][2] = offset.z;
   return result;
 }
 
 /** @brief 创建缩放矩阵。 */
 template <typename T> [[nodiscard]] constexpr mat4_t<T> scaling(vec3_t<T> scale) noexcept {
-  mat4_t<T> result = mat4_t<T>::identity();
-  result(0, 0) = scale.x;
-  result(1, 1) = scale.y;
-  result(2, 2) = scale.z;
+  mat4_t<T> result{1};
+  result[0][0] = scale.x;
+  result[1][1] = scale.y;
+  result[2][2] = scale.z;
   return result;
 }
 
@@ -32,11 +32,11 @@ template <typename T> [[nodiscard]] constexpr mat4_t<T> scaling(vec3_t<T> scale)
 template <typename T> [[nodiscard]] inline mat4_t<T> rotation_x(T radians) noexcept {
   const T cosine = static_cast<T>(std::cos(radians));
   const T sine = static_cast<T>(std::sin(radians));
-  mat4_t<T> result = mat4_t<T>::identity();
-  result(1, 1) = cosine;
-  result(1, 2) = -sine;
-  result(2, 1) = sine;
-  result(2, 2) = cosine;
+  mat4_t<T> result{1};
+  result[1][1] = cosine;
+  result[2][1] = -sine;
+  result[1][2] = sine;
+  result[2][2] = cosine;
   return result;
 }
 
@@ -44,11 +44,11 @@ template <typename T> [[nodiscard]] inline mat4_t<T> rotation_x(T radians) noexc
 template <typename T> [[nodiscard]] inline mat4_t<T> rotation_y(T radians) noexcept {
   const T cosine = static_cast<T>(std::cos(radians));
   const T sine = static_cast<T>(std::sin(radians));
-  mat4_t<T> result = mat4_t<T>::identity();
-  result(0, 0) = cosine;
-  result(0, 2) = sine;
-  result(2, 0) = -sine;
-  result(2, 2) = cosine;
+  mat4_t<T> result{1};
+  result[0][0] = cosine;
+  result[2][0] = sine;
+  result[0][2] = -sine;
+  result[2][2] = cosine;
   return result;
 }
 
@@ -56,38 +56,17 @@ template <typename T> [[nodiscard]] inline mat4_t<T> rotation_y(T radians) noexc
 template <typename T> [[nodiscard]] inline mat4_t<T> rotation_z(T radians) noexcept {
   const T cosine = static_cast<T>(std::cos(radians));
   const T sine = static_cast<T>(std::sin(radians));
-  mat4_t<T> result = mat4_t<T>::identity();
-  result(0, 0) = cosine;
-  result(0, 1) = -sine;
-  result(1, 0) = sine;
-  result(1, 1) = cosine;
+  mat4_t<T> result{1};
+  result[0][0] = cosine;
+  result[1][0] = -sine;
+  result[0][1] = sine;
+  result[1][1] = cosine;
   return result;
 }
 
 /** @brief 将四元数转换为旋转矩阵。 */
 template <typename T> [[nodiscard]] inline mat4_t<T> rotation(quat_t<T> value) noexcept {
-  const quat_t<T> unit = normalized(value);
-  const T xx = unit.x * unit.x;
-  const T yy = unit.y * unit.y;
-  const T zz = unit.z * unit.z;
-  const T xy = unit.x * unit.y;
-  const T xz = unit.x * unit.z;
-  const T yz = unit.y * unit.z;
-  const T xw = unit.x * unit.w;
-  const T yw = unit.y * unit.w;
-  const T zw = unit.z * unit.w;
-
-  mat4_t<T> result = mat4_t<T>::identity();
-  result(0, 0) = T{1} - T{2} * (yy + zz);
-  result(0, 1) = T{2} * (xy - zw);
-  result(0, 2) = T{2} * (xz + yw);
-  result(1, 0) = T{2} * (xy + zw);
-  result(1, 1) = T{1} - T{2} * (xx + zz);
-  result(1, 2) = T{2} * (yz - xw);
-  result(2, 0) = T{2} * (xz - yw);
-  result(2, 1) = T{2} * (yz + xw);
-  result(2, 2) = T{1} - T{2} * (xx + yy);
-  return result;
+  return glm::mat4_cast(normalized(value));
 }
 
 /** @brief 创建平移、旋转、缩放组合矩阵。 */

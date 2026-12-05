@@ -16,6 +16,9 @@ static_assert(std::is_same_v<caors::dvec4, glm::dvec4>);
 static_assert(std::is_same_v<caors::ivec3, glm::ivec3>);
 static_assert(std::is_same_v<caors::uvec2, glm::uvec2>);
 static_assert(std::is_same_v<caors::quat, glm::quat>);
+static_assert(std::is_same_v<caors::mat2, glm::mat2>);
+static_assert(std::is_same_v<caors::mat3, glm::mat3>);
+static_assert(std::is_same_v<caors::mat4, glm::mat4>);
 static_assert(std::is_same_v<caors::math::dquat, glm::dquat>);
 
 TEST_CASE("math - quaternion rotation preserves component order and normalization", "[math][glm]") {
@@ -54,7 +57,7 @@ TEST_CASE("math - GLM preserves the existing TRS transform", "[math][glm]") {
                       glm::scale(identity, glm::vec3{2, 3, 4});
   for (int col = 0; col < 4; ++col) {
     for (int row = 0; row < 4; ++row)
-      CHECK(matrix[col][row] == Catch::Approx(current(row, col)).margin(1e-5));
+      CHECK(matrix[col][row] == Catch::Approx(current[col][row]).margin(1e-5));
   }
   const auto point = math::transform_point(current, math::vec3{-1, 2, 3});
   const auto projected = matrix * glm::vec4{-1, 2, 3, 1};

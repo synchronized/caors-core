@@ -15,7 +15,7 @@ struct math_codec_actor {
   caors::math::quat rotation{1, 0, 0, 0};
   caors::math::rect viewport{};
   caors::math::aabb bounds{};
-  caors::math::mat4 transform{};
+  caors::math::mat4 transform{0};
   caors::math::ray ray{};
   caors::math::sphere sphere{};
   caors::math::plane plane{};
@@ -52,15 +52,15 @@ TEST_CASE("摄像机与几何字段通过同一数学记录计划往返", "[seri
   actor.rotation = caors::quat{4, 1, 2, 3};
   actor.viewport = {{10.0F, 20.0F}, {800.0F, 600.0F}};
   actor.bounds = {{-1.0F, -2.0F, -3.0F}, {1.0F, 2.0F, 3.0F}};
-  actor.transform = caors::math::mat4::identity();
-  actor.transform(0, 1) = 2.0F;
-  actor.transform(0, 3) = 7.0F;
-  actor.transform(2, 3) = -3.0F;
+  actor.transform = caors::math::mat4{1};
+  actor.transform[1][0] = 2.0F;
+  actor.transform[3][0] = 7.0F;
+  actor.transform[3][2] = -3.0F;
   actor.ray = {{0.0F, 1.0F, 2.0F}, {0.0F, 0.0F, -1.0F}};
   actor.sphere = {{1.0F, 2.0F, 3.0F}, 4.0F};
   actor.plane = {{0.0F, 1.0F, 0.0F}, 0.0F};
   actor.frustum = caors::math::extract_frustum<caors::math::clip_depth::negative_one_to_one>(
-      caors::math::mat4::identity());
+      caors::math::mat4{1});
 
   math_codec_actor decoded{};
   SECTION("JSON") {

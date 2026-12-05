@@ -32,7 +32,7 @@ int main() {
       caors::math::perspective_view_projection<handedness::right, clip_depth::zero_to_one>(
           eye, target, up, caors::math::radians(60.0F), aspect, 0.1F, 100.0F);
 
-  caors::math::mat4 inverse_view_projection{};
+  caors::math::mat4 inverse_view_projection{0};
   if (!caors::math::try_inverse(view_projection, inverse_view_projection)) {
     std::cerr << "view-projection 矩阵不可逆\n";
     return 1;
