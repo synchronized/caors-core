@@ -90,6 +90,43 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   CHECK(restored == original);
 }
 
+TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往返", "[serialization][math]") {
+  using namespace caors;
+  namespace ser = serialization;
+  meta::registry_builder types;
+  REQUIRE_FALSE(ser::register_math_records(types));
+  auto registry = types.build().value();
+  auto type = registry.resolve<transform>();
+  ser::plan_set_builder plans{registry};
+  const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
+  REQUIRE_FALSE(plans.add_root(type, operations));
+  auto frozen = plans.build().value();
+  auto plan = frozen.find(type).value();
+
+  const transform local{{3, -5, 7}, {0.5F, -0.5F, 0.5F, 0.5F}, {-2, 3, 4}};
+  auto source = meta::make_any_ref(type, local);
+  auto value = plan.capture(source).value();
+  REQUIRE(value.as_record());
+  CHECK(value.as_record()->type == guid::literal("86864fe6-e765-4888-8616-fde6b951368c"));
+  REQUIRE(value.as_record()->fields.size() == 3);
+  for (auto name : {"translation", "rotation", "scale"}) {
+    CHECK(ser::reader_node{value}.find(name));
+  }
+  transform restored;
+  SECTION("JSON") {
+    auto json = ser::json::encode(plan, source).value();
+    REQUIRE(ser::json::restore_into(plan, restored, json));
+  }
+  SECTION("MessagePack") {
+    auto bytes = ser::messagepack::encode(plan, source).value();
+    REQUIRE(ser::messagepack::restore_into(plan, restored, bytes.view()));
+  }
+  CHECK(restored.translation == local.translation);
+  CHECK(restored.rotation == local.rotation);
+  CHECK(restored.scale == local.scale);
+  CHECK(math::to_matrix(restored) == math::to_matrix(local));
+}
+
 TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", "[serialization][math]") {
   using namespace caors;
   namespace ser = serialization;

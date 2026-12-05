@@ -111,11 +111,11 @@ caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F
 
 ## 变换和投影
 
-矩阵通过 `matrix * vector` 作用于列向量。以下 TRS 先缩放，再旋转，最后平移。
+用 `caors::transform` 保存局部平移、旋转和缩放。默认值是单位变换。矩阵通过 `matrix * vector` 作用于列向量，先缩放，再旋转，最后平移。
 
 ```cpp
-caors::math::mat4 transform =
-    caors::math::trs(position, rotation, scale);
+caors::transform local{position, rotation, scale};
+caors::mat4 transform = caors::math::to_matrix(local);
 ```
 
 这等价于：
@@ -199,7 +199,7 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 ### 冻结计划的具名记录
 
 在创建游戏配置的注册代时，包含 `caors/serialization/math_records.h` 并调用
-`serialization::register_math_records(builder)`。它登记十二种单精度类型、对应的十二种双精度类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
+`serialization::register_math_records(builder)`。它登记单精度局部变换、十二组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
 相机示例把这些记录与业务类型一起冻结，用同一计划写出并恢复配置。[相机配置示例](../../examples/math/serialization.cpp)
 
 向量、四元数使用 `x/y/z/w` 中对应的具名分量。矩形、包围盒、射线、球体、平面和视锥使用各自的具名字段。
@@ -226,6 +226,7 @@ float 默认注册内容：
 
 - `vec2`、`vec3`、`vec4`：注册 `x/y/z/w` 分量属性。
 - `quat`：注册 `(x, y, z, w)` 分量属性，其中 `w` 是标量部分。
+- `transform` 的反射和持久化共用三个字段名。`translation` 和 `scale` 使用三维向量，`rotation` 使用四元数。
 - `rect`：注册 `position` 和 `size` 属性。
 - `aabb`：注册 `min` 和 `max` 属性。
 - `ray`：注册 `origin` 和 `direction` 属性。

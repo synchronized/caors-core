@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增局部变换值类型 `caors::transform` 和矩阵转换函数 `math::to_matrix()`。三个分量支持反射编辑及 JSON、MessagePack 往返。[变换和投影](docs/reference/math.md#变换和投影)
+
 - 方阵已迁至 GLM，提供 `caors::mat2/3/4` 和双精度别名。下游须重新编译，将旧下标 `m(row, col)` 改为 `m[col][row]`，零矩阵和单位矩阵分别用 `{0}` 和 `{1}` 显式构造。不同精度参与普通矩阵运算时先显式转换。原有数学记录的 GUID 和 `columns` 字段沿用原格式。[矩阵与变换](docs/reference/math.md#使用示例)
 
 - 四元数迁为 GLM 原生类型。下游需重新编译，并将旧的四分量构造 `{x, y, z, w}` 调整为 `{w, x, y, z}`。单位旋转使用 `caors::quat{1, 0, 0, 0}`，轴角使用 `glm::angleAxis(radians, unit_axis)`。已有具名记录沿用原 GUID 和字段名。[四元数用法](docs/reference/math.md#使用示例)

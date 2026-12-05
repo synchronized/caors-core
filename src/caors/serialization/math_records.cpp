@@ -47,6 +47,12 @@ void add_fields(meta::registry_builder::type_registration<math::quat_t<S>>& type
   type.template property<&native::w>("w");
 }
 
+void add_fields(meta::registry_builder::type_registration<transform>& type) {
+  type.property<&transform::translation>("translation");
+  type.property<&transform::rotation>("rotation");
+  type.property<&transform::scale>("scale");
+}
+
 template <glm::length_t N, typename S> using matrix_columns = std::array<glm::vec<N, S>, N>;
 
 template <glm::length_t N, typename S>
@@ -136,6 +142,8 @@ error register_math_records(meta::registry_builder& builder) {
       {add_record<vec3>, guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"), "caors.math.vec3"},
       {add_record<vec4>, guid::literal("142728e5-6c99-4c85-ae77-3250338aeb58"), "caors.math.vec4"},
       {add_record<quat>, guid::literal("4c7a7131-724f-4e57-bc0c-eccd4f260474"), "caors.math.quat"},
+      {add_record<transform>, guid::literal("86864fe6-e765-4888-8616-fde6b951368c"),
+       "caors.math.transform"},
       {add_record<mat3>, guid::literal("fe1834de-ed67-4ca6-adca-d4406fcccaba"), "caors.math.mat3"},
       {add_record<mat4>, guid::literal("222dfa86-5e51-437c-be00-cb8560ac6d2a"), "caors.math.mat4"},
       {add_record<rect>, guid::literal("ebefb1ca-d090-4f92-9d01-69e706a54d45"), "caors.math.rect"},

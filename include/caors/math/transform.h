@@ -8,6 +8,19 @@
 
 #include <cmath>
 
+namespace caors {
+
+/** @brief 局部平移、旋转和缩放。默认构造得到单位变换。 */
+struct transform {
+  vec3 translation{0.0F};                ///< 父坐标系中的平移量。
+  quat rotation{1.0F, 0.0F, 0.0F, 0.0F}; ///< 局部旋转，使用单位四元数。
+  vec3 scale{1.0F};                      ///< 沿局部坐标轴的缩放因子。
+};
+
+static_assert(sizeof(transform) == 40);
+
+} // namespace caors
+
 namespace caors::math {
 
 /** @brief 创建平移矩阵。矩阵按列向量语义使用，即 `matrix * vector`。 */
@@ -74,6 +87,11 @@ template <typename T>
 [[nodiscard]] inline mat4_t<T> trs(vec3_t<T> position, quat_t<T> orientation,
                                    vec3_t<T> scale) noexcept {
   return translation(position) * rotation(orientation) * scaling(scale);
+}
+
+/** @brief 生成作用于列向量的局部矩阵，依次应用缩放、旋转、平移。 */
+[[nodiscard]] inline mat4 to_matrix(const transform& local) noexcept {
+  return trs(local.translation, local.rotation, local.scale);
 }
 
 /** @brief 按点语义变换三维坐标，使用 `w = 1`，不做透视除法。 */

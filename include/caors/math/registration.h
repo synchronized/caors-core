@@ -15,6 +15,7 @@ inline constexpr std::string_view vec2_meta_name = "caors.math.vec2";
 inline constexpr std::string_view vec3_meta_name = "caors.math.vec3";
 inline constexpr std::string_view vec4_meta_name = "caors.math.vec4";
 inline constexpr std::string_view quat_meta_name = "caors.math.quat";
+inline constexpr std::string_view transform_meta_name = "caors.math.transform";
 inline constexpr std::string_view mat3_meta_name = "caors.math.mat3";
 inline constexpr std::string_view mat4_meta_name = "caors.math.mat4";
 inline constexpr std::string_view rect_meta_name = "caors.math.rect";
@@ -131,6 +132,19 @@ template <typename T = float>
       .property("y", &quat_t<T>::y)
       .property("z", &quat_t<T>::z)
       .property("w", &quat_t<T>::w)
+      .commit();
+}
+
+/** @brief 注册局部变换及其平移、旋转和缩放属性。 */
+[[nodiscard]] inline error register_transform(meta::registry& registry,
+                                              std::string_view name = transform_meta_name) {
+  if (meta::find<transform>(registry)) {
+    return {};
+  }
+  return registration::type_<transform>(registry, name)
+      .property("translation", &transform::translation)
+      .property("rotation", &transform::rotation)
+      .property("scale", &transform::scale)
       .commit();
 }
 
@@ -256,6 +270,9 @@ template <typename T = float>
     return status;
   }
   if (const error status = register_quat(registry); status) {
+    return status;
+  }
+  if (const error status = register_transform(registry); status) {
     return status;
   }
   if (const error status = register_mat3(registry); status) {

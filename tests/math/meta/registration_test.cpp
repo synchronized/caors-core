@@ -44,6 +44,14 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   REQUIRE(quat_type);
   CHECK(quat_type.find_property("w"));
 
+  const auto transform_type = caors::meta::find<caors::transform>(registry);
+  REQUIRE(transform_type);
+  CHECK(transform_type.name() == "caors.math.transform");
+  CHECK(transform_type.properties().size() == 3);
+  CHECK(transform_type.find_property("translation").get_type().id() == vec3_type.id());
+  CHECK(transform_type.find_property("rotation").get_type().id() == quat_type.id());
+  CHECK(transform_type.find_property("scale").get_type().id() == vec3_type.id());
+
   const caors::meta::type rect_type = caors::meta::find<caors::math::rect>(registry);
   REQUIRE(rect_type);
   const caors::meta::property position = rect_type.find_property("position");

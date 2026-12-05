@@ -49,8 +49,14 @@ TEST_CASE("math - GLM vectors retain zero and integer normalization", "[math][gl
 TEST_CASE("math - GLM preserves the existing TRS transform", "[math][glm]") {
   namespace math = caors::math;
   constexpr float angle = 0.7F;
-  const math::mat4 current =
-      math::trs({3, -5, 7}, glm::angleAxis(angle, caors::vec3{0, 0, 1}), math::vec3{2, 3, 4});
+  const caors::transform local{{3, -5, 7}, glm::angleAxis(angle, caors::vec3{0, 0, 1}), {2, 3, 4}};
+  const math::mat4 current = math::to_matrix(local);
+  CHECK(current == math::trs(local.translation, local.rotation, local.scale));
+  const caors::transform defaults;
+  CHECK(defaults.translation == caors::vec3{0});
+  CHECK(defaults.rotation == caors::quat{1, 0, 0, 0});
+  CHECK(defaults.scale == caors::vec3{1});
+  CHECK(math::to_matrix(defaults) == math::mat4{1});
   const glm::mat4 identity{1.0F};
   const auto matrix = glm::translate(identity, glm::vec3{3, -5, 7}) *
                       glm::rotate(identity, angle, glm::vec3{0, 0, 1}) *
