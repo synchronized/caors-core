@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/memory_block.h"
 #include "caors/core/type_guid.h"
 #include "caors/core/type_name.h"
 #include "caors/base/assert.h"
@@ -237,7 +238,7 @@ int main() {
   {
     std::pmr::vector<int> values{&allocations};
     values.push_back(42);
-    auto block = caors::allocate_block(32, 32, &arena);
+    auto block = caors::core::allocate_block(32, 32, &arena);
     if (block.resource() != &arena || values.back() != 42) {
       return 1;
     }

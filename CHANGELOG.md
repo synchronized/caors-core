@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 裸内存句柄 `memory_block`、`allocate_block()` 和 `try_allocate_block()` 移至 `caors::core`。原来通过 `caors::` 或 `caors::memory::` 使用它们的调用方须包含 `caors/core/memory_block.h`、更新命名空间，并使用同版库重新编译。[裸内存句柄](docs/reference/memory.md#memory_block)
+
 - 临时内存统一使用 `caors/core/arena_resource.h` 中的 `core::arena_resource`、`core::arena_scope` 和 `core::thread_scratch()`。原 `stack_resource`、`monotonic_resource` 的 `reset()` 若用于归还内存，请改用 `release()`。新 `reset()` 与作用域回滚均保留容量，包括大块。旧 `trim()` 调用若需归还缓存，可用 `release()` 归还全部自有块。[Core Arena](docs/reference/memory.md#core-arena)
 
 - 默认 PMR 资源统一为 `caors::base::default_resource()`（头文件 `caors/base/memory_resource.h`）。原 `get_system_memory_resource()`、`process_resource()` 和 `library_resource()` 改用该引用，原 `get_default_memory_resource()` 改取该引用的地址。调用旧导出函数的宿主和模块须重新编译。[内存资源](docs/reference/memory.md#固定默认资源与迁移)

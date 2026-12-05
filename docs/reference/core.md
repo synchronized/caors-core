@@ -113,6 +113,8 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `core::unique_function<R(Args...)>` 独占调用目标。它支持只移动的捕获、可变函数对象，以及用 `std::in_place_type<T>` 直接构造的不可移动目标。调用会转发实参、返回值和目标异常。对空句柄调用会触发 `CAORS_FATAL`。后备资源和保存目标代码的模块都须活过目标。[可调用对象公共头](../../include/caors/core/unique_function.h)
 
+独占一块原始 PMR 存储可使用 `core::memory_block`。分配、释放和移交所有权的示例见[裸内存句柄](memory.md#memory_block)。
+
 同步临时存储可使用 `core::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [Core Arena](memory.md#core-arena)。
 
 同步订阅支持拥有回调和显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/memory_block.h"
 #include "memory_backend_test_support.h"
 
 using namespace caors::tests::memory_backend;
@@ -9,14 +10,14 @@ TEST_CASE("memory - default allocations use the fixed system resource", "[memory
   caors::memory::callback_memory_resource resource(&test_allocate, &test_deallocate, &state);
 
   const auto before = caors::base::statistics({});
-  auto owned = caors::allocate_block(24, 32);
+  auto owned = caors::core::allocate_block(24, 32);
   CHECK(owned.resource() == &caors::base::default_resource());
   CHECK(owned.resource() == &caors::base::resource({}));
   CHECK(caors::base::statistics({}).live_bytes == before.live_bytes + 24);
   owned.reset();
   CHECK(caors::base::statistics({}).live_bytes == before.live_bytes);
 
-  auto selected = caors::allocate_block(24, 32, &resource);
+  auto selected = caors::core::allocate_block(24, 32, &resource);
   CHECK(selected.resource() == &resource);
   selected.reset();
   CHECK(state.allocate_count == 1);

@@ -3,15 +3,16 @@
 
 // 原测试文件：memory_block_memory_memory_block_moves_ownership_test.cpp
 
+#include "caors/core/memory_block.h"
 #include "memory_block_test_support.h"
 
 using namespace caors::tests::memory_block;
 TEST_CASE("memory - memory block moves ownership", "[memory]") {
   caors::tracking_resource tracking(&caors::base::default_resource());
-  caors::memory_block block = caors::allocate_block(64, 16, &tracking);
+  caors::core::memory_block block = caors::core::allocate_block(64, 16, &tracking);
   void* ptr = block.data();
 
-  caors::memory_block moved = std::move(block);
+  caors::core::memory_block moved = std::move(block);
 
   CHECK_FALSE(block);
   CHECK(moved);
@@ -33,7 +34,7 @@ TEST_CASE("memory - memory block moves ownership", "[memory]") {
 using namespace caors::tests::memory_block;
 TEST_CASE("memory - memory block release transfers manual ownership", "[memory]") {
   caors::tracking_resource tracking(&caors::base::default_resource());
-  caors::memory_block block = caors::allocate_block(80, 16, &tracking);
+  caors::core::memory_block block = caors::core::allocate_block(80, 16, &tracking);
   caors::memory_resource* resource = block.resource();
   const std::size_t size = block.size();
   const std::size_t alignment = block.alignment();
@@ -62,7 +63,7 @@ TEST_CASE("memory - memory block releases with selected resource", "[memory]") {
   caors::tracking_resource tracking(&caors::base::default_resource());
 
   {
-    caors::memory_block block = caors::allocate_block(96, 32, &tracking);
+    caors::core::memory_block block = caors::core::allocate_block(96, 32, &tracking);
 
     REQUIRE(block);
     REQUIRE(block.data() != nullptr);
@@ -86,8 +87,8 @@ using namespace caors::tests::memory_block;
 TEST_CASE("memory - move assignment releases each block through its owner", "[memory]") {
   caors::tracking_resource first(&caors::base::default_resource());
   caors::tracking_resource second(&caors::base::default_resource());
-  caors::memory_block block = caors::allocate_block(40, 16, &second);
-  block = caors::allocate_block(80, 32, &first);
+  caors::core::memory_block block = caors::core::allocate_block(40, 16, &second);
+  block = caors::core::allocate_block(80, 32, &first);
   CHECK(block.resource() == &first);
   CHECK(second.statistics().bytes_in_use == 0);
   block.reset();
@@ -108,7 +109,7 @@ TEST_CASE("memory - try allocate block returns empty on failure", "[memory]") {
   callback_memory_state state;
   caors::memory::callback_memory_resource resource(&test_failed_allocate, &test_deallocate, &state);
 
-  caors::memory_block block = caors::try_allocate_block(48, 32, &resource);
+  caors::core::memory_block block = caors::core::try_allocate_block(48, 32, &resource);
 
   CHECK_FALSE(block);
   CHECK(block.data() == nullptr);

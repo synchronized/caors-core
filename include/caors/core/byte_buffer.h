@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/memory/resource.h"
+#include "caors/core/memory_block.h"
 
 #include <algorithm>
 #include <memory>
@@ -90,7 +90,7 @@ public:
   }
 
 private:
-  memory::memory_block block_;
+  memory_block block_;
   std::size_t size_ = 0;
   memory_resource* resource_;
 };

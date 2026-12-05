@@ -3,6 +3,7 @@
 
 #include "caors/core/byte_buffer.h"
 #include "caors/base/assert.h"
+#include "caors/base/allocator.h"
 
 #include <cstring>
 #include <limits>
@@ -33,7 +34,7 @@ void byte_buffer::reserve(std::size_t capacity) {
     return;
   if (capacity > max_bytes)
     length_failure();
-  auto replacement = memory::allocate_block(capacity, alignof(std::byte), resource_);
+  auto replacement = allocate_block(capacity, alignof(std::byte), resource_);
   if (size_)
     std::memcpy(replacement.data(), data(), size_);
   block_ = std::move(replacement);
@@ -63,7 +64,7 @@ void byte_buffer::append(std::span<const std::byte> bytes) {
   } else {
     // 输入可指向原块，完成两次复制后再释放原块。
     auto replacement =
-        memory::allocate_block(growth(capacity(), next), alignof(std::byte), resource_);
+        allocate_block(growth(capacity(), next), alignof(std::byte), resource_);
     auto* target = static_cast<std::byte*>(replacement.data());
     if (size_)
       std::memcpy(target, data(), size_);
@@ -81,7 +82,7 @@ result<shared_byte_buffer> byte_buffer::freeze() && {
   if (!(base::default_resource() == *resource_))
     return unexpected{error{errc::invalid_argument}};
   const auto* address = data();
-  auto owner = std::allocate_shared<memory::memory_block>(base::allocator<memory::memory_block>{},
+  auto owner = std::allocate_shared<memory_block>(base::allocator<memory_block>{},
                                                           std::move(block_));
   return shared_byte_buffer{std::shared_ptr<const std::byte>{std::move(owner), address},
                             std::exchange(size_, 0)};
