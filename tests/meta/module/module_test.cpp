@@ -223,6 +223,7 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   meta::registry_builder types;
   auto draft = types.module("game");
   REQUIRE(draft.property("counter", &counter).function("add", &module_test_add).succeeded());
+  REQUIRE(draft.function("identity", [](int value) { return value; }).succeeded());
 
   CHECK(draft.property("counter", &counter).result() == errc::duplicate_field);
   CHECK(draft.function("ignored", &module_test_add).result() == errc::duplicate_field);
@@ -237,8 +238,12 @@ TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册
   const auto game = registry.find_module("game");
   REQUIRE(game);
   CHECK(game.properties().size() == 1);
-  CHECK(game.methods().size() == 1);
-  CHECK(game.find_method("add").overloads().size() == 2);
+  const auto methods = game.methods();
+  REQUIRE(methods.size() == 2);
+  CHECK(methods.at(0).name() == "add");
+  CHECK(methods.at(0).overloads().size() == 2);
+  CHECK(methods.at(1).name() == "identity");
+  CHECK(methods.at(1).overloads().size() == 1);
   CHECK_FALSE(game.find_property("invalid"));
   CHECK_FALSE(game.find_method("ignored"));
   const auto empty = registry.find_module("empty");

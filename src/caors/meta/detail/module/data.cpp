@@ -4,6 +4,7 @@
 #include "data.h"
 
 #include "caors/meta/error.h"
+#include "../method/registration.h"
 
 #include <algorithm>
 #include <utility>
@@ -33,16 +34,8 @@ error module_data::add_property(property_data property) {
 error module_data::add_method(method_data method) {
   if (!method.valid())
     return registration_errc::invalid_argument;
-  const auto it = std::ranges::find(methods_, method.name, &overload_set_data::name);
-  if (it != methods_.end())
-    return it->add_overload(std::move(method)) ? error{}
-                                               : error{registration_errc::duplicate_method};
-
-  overload_set_data group{method.name, methods_.get_allocator().resource()};
-  if (!group.add_overload(std::move(method)))
-    return registration_errc::duplicate_method;
-  methods_.push_back(std::move(group));
-  return {};
+  return register_overload(methods_, std::move(method)) ? error{}
+                                                        : error{registration_errc::duplicate_method};
 }
 
 } // namespace caors::meta::detail

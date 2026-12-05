@@ -388,9 +388,9 @@ TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自
   using namespace caors;
   meta::registry_builder builder;
   auto entry = builder.type<method_sample>(guid::literal("10d67711-1133-466f-86eb-89fa60238535"));
-  auto read = entry.property<&method_sample::n>("n").method<read_update>("update");
+  auto reset = entry.property<&method_sample::n>("n").method<&method_sample::reset>("reset");
+  auto read = reset.method<read_update>("update");
   auto add = read.method<add_update>("update");
-  auto reset = add.method<&method_sample::reset>("reset");
 
   SECTION("同名重载分别保留注解、参数选项和调用行为") {
     reset(label{3});

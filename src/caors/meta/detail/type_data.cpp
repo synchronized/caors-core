@@ -7,9 +7,9 @@
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/method/overload_set_data.h"
 #include "caors/meta/detail/property/data.h"
 #include "caors/meta/registration/extension_builder.h"
+#include "method/registration.h"
 
 #include <algorithm>
 #include <iterator>
@@ -268,22 +268,7 @@ std::optional<method_position> type_data::add_method_overload(method_data method
   if (!method.valid())
     return std::nullopt;
 
-  auto& groups = ensure_details().methods;
-  for (std::size_t i = 0; i < groups.size(); ++i) {
-    if (groups[i].name() == method.name) {
-      const auto overload = groups[i].add_overload(std::move(method));
-      if (!overload)
-        return std::nullopt;
-      return method_position{i, *overload};
-    }
-  }
-
-  overload_set_data group{method.name, resource_};
-  const auto overload = group.add_overload(std::move(method));
-  if (!overload)
-    return std::nullopt;
-  groups.push_back(std::move(group));
-  return method_position{groups.size() - 1, *overload};
+  return register_overload(ensure_details().methods, std::move(method));
 }
 
 std::span<const nested_type_data> type_data::nested_types() const noexcept {
