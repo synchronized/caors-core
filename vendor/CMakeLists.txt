@@ -57,6 +57,8 @@ if(CAORS_BUILD_TESTING AND BUILD_TESTING)
     add_library(Catch2::Catch2WithMain ALIAS caors_catch_main)
     target_compile_features(caors_catch_main PUBLIC cxx_std_20)
     target_link_libraries(caors_catch_main PUBLIC Catch2::Catch2)
+    # Windows STL 要求测试入口与被测目标使用相同的容器 ASan 注解。
+    caors_target_asan(caors_catch_main PRIVATE)
   endif()
 endif()
 
