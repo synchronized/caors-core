@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_DEBUG_TRACKING_H_
-#define CAORS_MEMORY_DEBUG_TRACKING_H_
+#pragma once
 
 #include "caors/memory/tracking.h"
 
@@ -128,7 +127,7 @@ public:
                  std::source_location location = std::source_location::current());
 
 private:
-  void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept override;
+  void* do_allocate(std::size_t size, std::size_t alignment) override;
   void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept override;
   bool do_is_equal(const memory_resource& other) const noexcept override;
 
@@ -140,7 +139,3 @@ private:
 };
 
 } // namespace caors::memory
-
-namespace caors {} // namespace caors
-
-#endif

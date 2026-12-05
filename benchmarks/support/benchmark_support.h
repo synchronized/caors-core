@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_BENCHMARKS_SUPPORT_BENCHMARK_SUPPORT_H_
-#define CAORS_BENCHMARKS_SUPPORT_BENCHMARK_SUPPORT_H_
+#pragma once
 
 #include "caors/memory/tracking.h"
 #include "caors/meta.h"
@@ -11,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string_view>
 
 namespace caors::benchmarks {
@@ -55,31 +55,33 @@ struct benchmark_actor {
 inline constexpr std::string_view benchmark_actor_json{
     R"({"id":7,"health":95.5,"active":true,"name":"Ada"})"};
 
-[[nodiscard]] caors::serialization::type_schema make_benchmark_actor_schema();
-[[nodiscard]] caors::variant make_benchmark_actor_variant_direct(const benchmark_actor& actor);
-[[nodiscard]] caors::error
-write_benchmark_actor_json_direct(caors::serialization::writer& writer,
-                                  const benchmark_actor& actor,
-                                  const caors::serialization::type_schema& schema);
+struct benchmark_actor_plan {
+  meta::type type;
+  serialization::plan_set_ref plans;
+  serialization::plan plan;
+};
+
+[[nodiscard]] const benchmark_actor_plan& frozen_actor_plan();
+[[nodiscard]] core::value make_benchmark_actor_record(const benchmark_actor& actor);
+[[nodiscard]] caors::error write_benchmark_actor_json_direct(caors::serialization::writer& writer,
+                                                             const benchmark_actor& actor);
 void print_memory_statistics(std::string_view name, const caors::memory_statistics& statistics,
                              std::size_t iterations);
-void ensure_benchmark_types_registered();
+void ensure_benchmark_types_registered(caors::meta::registry& registry);
 
 void benchmark_string_name(std::size_t iterations);
 void benchmark_small_vector(std::size_t iterations);
-void benchmark_meta_lookup(std::size_t iterations);
+void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iterations);
 void benchmark_registry_resources(std::size_t iterations);
-void benchmark_properties(std::size_t iterations);
-void benchmark_method_calls(std::size_t iterations);
+void benchmark_properties(caors::meta::registry& registry, std::size_t iterations);
+void benchmark_method_calls(caors::meta::registry& registry, std::size_t iterations);
 void benchmark_any(std::size_t iterations);
 void benchmark_math(std::size_t iterations);
 void benchmark_serialization(std::size_t iterations);
-void benchmark_task_coroutines(std::size_t iterations);
+void benchmark_async_completions(std::size_t iterations);
 void benchmark_memory_pools(std::size_t iterations);
 void print_meta_wrapper_layout_samples();
 void print_meta_wrapper_registration_samples();
 void print_allocation_samples();
 
 } // namespace caors::benchmarks
-
-#endif

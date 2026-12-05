@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_TEMPORARY_MEMORY_H_
-#define CAORS_META_DETAIL_TEMPORARY_MEMORY_H_
+#pragma once
 
-#include "caors/memory/stack.h"
+#include "caors/core/arena_resource.h"
 
 #include <optional>
 
 namespace caors::meta::detail {
 
-/** @brief 为一次 meta 操作解析临时资源，并在栈资源上建立自动回滚作用域。 */
+/** @brief 为一次 meta 操作解析临时资源，并在Arena 上建立自动回滚作用域。 */
 class temporary_memory_scope final {
 public:
   explicit temporary_memory_scope(memory::memory_resource* resource)
-      : resource_(resource != nullptr ? resource : &memory::library_temporary_resource()) {
-    if (auto* stack = dynamic_cast<memory::stack_resource*>(resource_); stack != nullptr) {
-      stack_scope_.emplace(*stack);
+      : resource_(resource != nullptr ? resource : &core::thread_scratch()) {
+    if (auto* arena = dynamic_cast<core::arena_resource*>(resource_); arena != nullptr) {
+      arena_scope_.emplace(*arena);
     }
   }
 
@@ -27,9 +26,7 @@ public:
 
 private:
   memory::memory_resource* resource_ = nullptr;
-  std::optional<memory::stack_scope> stack_scope_{};
+  std::optional<core::arena_scope> arena_scope_{};
 };
 
 } // namespace caors::meta::detail
-
-#endif

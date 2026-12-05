@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/unordered_map.h"
+#include "caors/memory/resource.h"
 #include "caors/memory/debug_tracking.h"
 
-#include "caors/core/containers.h"
 #include "detail/internal.h"
 
 #include <array>
@@ -87,13 +88,13 @@ struct debug_tracking_state {
   debug_tracking_state(memory_resource* upstream_resource, memory_resource* storage_resource,
                        memory_debug_options debug_options) noexcept
       : upstream(upstream_resource), storage(storage_resource), options(debug_options),
-        allocations(hash_map<void*, debug_allocation_record>::allocator_type{storage_resource}) {}
+        allocations(base::unordered_map<void*, debug_allocation_record>::allocator_type{storage_resource}) {}
 
   memory_resource* upstream = nullptr;
   memory_resource* storage = nullptr;
   memory_debug_options options;
   mutable std::mutex mutex;
-  hash_map<void*, debug_allocation_record> allocations;
+  base::unordered_map<void*, debug_allocation_record> allocations;
   debug_tracking_resource::violation_fn violation_callback = nullptr;
   void* violation_user_data = nullptr;
   std::atomic<std::size_t> allocation_count{0};
@@ -116,7 +117,7 @@ debug_tracking_resource::debug_tracking_resource(memory_resource* upstream,
                                                  memory_debug_options options)
     : state_(nullptr) {
   memory_resource& resolved = detail::resolve_resource(upstream);
-  memory_resource& storage = process_resource();
+  memory_resource& storage = base::default_resource();
   state_ = make<debug_tracking_state>(&storage, &resolved, &storage, options);
 }
 
@@ -206,8 +207,8 @@ void* debug_tracking_resource::allocate_debug(std::size_t size, const char* labe
   return allocate_debug(size, default_memory_alignment, label, location);
 }
 
-void* debug_tracking_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
-  return try_allocate_recorded(size, alignment, nullptr, std::source_location{});
+void* debug_tracking_resource::do_allocate(std::size_t size, std::size_t alignment) {
+  return allocate_debug(size, alignment, nullptr, std::source_location{});
 }
 
 void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
@@ -297,7 +298,9 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
   }
 }
 
-bool debug_tracking_resource::do_is_equal(const memory_resource&) const noexcept { return false; }
+bool debug_tracking_resource::do_is_equal(const memory_resource& other) const noexcept {
+  return this == &other;
+}
 
 void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size_t alignment,
                                                      const char* label,
@@ -315,7 +318,7 @@ void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size
   debug_allocation_layout layout;
   layout.raw_size = raw_size;
   layout.raw_alignment = alignment;
-  layout.raw_ptr = state_->upstream->try_allocate(raw_size, alignment);
+  layout.raw_ptr = detail::try_resource_allocate(*state_->upstream, raw_size, alignment);
   if (layout.raw_ptr == nullptr ||
       !try_compute_user_pointer(layout.raw_ptr, state_->options.guard_size, alignment,
                                 layout.user_ptr)) {

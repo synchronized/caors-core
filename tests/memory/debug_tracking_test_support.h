@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "caors/core/containers.h"
 #include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>

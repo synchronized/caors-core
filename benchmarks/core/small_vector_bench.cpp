@@ -3,7 +3,9 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/core/containers.h"
+#include "caors/base/small_vector.h"
+#include "caors/base/vector.h"
+#include "caors/memory/tracking.h"
 
 #include <ctrack.hpp>
 
@@ -35,10 +37,10 @@ template <typename Container> void append_large_values(Container& values) {
 
 void print_small_vector_allocation_samples(std::size_t iterations) {
   const std::size_t sample_iterations = (std::min)(iterations, std::size_t{10'000});
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
-    caors::small_vector<int, 8> values{&tracking};
+    caors::small_vector<int, 8> values(tracking);
     append_ints(values, 4);
   }
   print_memory_statistics("core.small_vector.inline4.allocations", tracking.statistics(),
@@ -46,7 +48,7 @@ void print_small_vector_allocation_samples(std::size_t iterations) {
 
   tracking.reset_statistics();
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
-    caors::small_vector<int, 8> values{&tracking};
+    caors::small_vector<int, 8> values(tracking);
     append_ints(values, 12);
   }
   print_memory_statistics("core.small_vector.overflow12.allocations", tracking.statistics(),

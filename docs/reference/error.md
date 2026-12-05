@@ -3,171 +3,53 @@
 
 # Error
 
-本文档说明 CAORS 的统一错误模型。当前错误层目标是为 io、meta、object、resources 和
-serialization 等模块提供一致的跨模块错误表达。
+Base 的 `caors::error` 透传一个整数值及其标准错误分类。默认构造或数值为零表示成功，布尔值为真表示失败。`status.code()` 取得 `std::error_code`，供日志和跨模块诊断使用。分类由提供它的 Runtime 或动态库拥有，在使用错误期间须保持加载。宿主与模块共用同一个 CAORS Runtime，才能按同一个 CAORS 分类判等。
 
-## 设计目标
+## 错误分类与迁移
 
-第一阶段解决几件事：
+| 调用来源 | 失败类型 | 示例 |
+| --- | --- | --- |
+| 基础设施和现有任务接口 | `caors::errc` | `pending`、`cancelled`、`out_of_memory` |
+| 类型、枚举、注册表及成员校验 | `caors::meta::registration_errc` | `duplicate_name`、`duplicate_guid`、`inconsistent_type_model` |
+| 读写、codec 和注册时的 schema 校验 | `caors::serialization::errc` | `invalid_field`、`not_found`、`recursion_limit` |
+| 动态库加载与关闭 | `caors::platform::library_errc` | `invalid_path`、`load_failed` |
 
-- 用 `caors::errc` 表达跨模块通用错误码。
-- 用 `caors::error_domain` 保留错误来源模块。
-- 用 `caors::error` 表达轻量错误状态，不分配动态消息。
-- 用 `caors::result<T>` 表达携带值的轻量返回结果。
-- 用 `caors::result<void>` 表达需要统一 `result` 流程但没有返回值的结果。
-- 让 `caors::errc` 可以转换为 `std::error_code`，方便接入标准库生态。
-
-当前不会包含：
-
-- 动态错误消息。
-- 调用栈或诊断上下文。
-- 需要抛异常的返回值封装。
-
-这些能力可以在序列化和跨模块 API 稳定后再评估。
-
-## 核心概念
-
-### errc
-
-`errc` 是 CAORS 的通用错误码，类似 `std::errc` 的项目内版本：
-
-```cpp
-std::error_code code = caors::errc::invalid_type;
-```
-
-转换后的 `std::error_code` 使用 `caors::error_category()`。这适合和标准库、日志系统或上层工具链
-互操作。
-
-### error_domain
-
-`error_domain` 描述错误来源：
-
-```cpp
-caors::error error{caors::error_domain::meta, caors::errc::invalid_field};
-```
-
-同一个通用错误码在不同模块可能有不同含义。比如 `duplicate_name` 可能来自 meta 类型注册，也可能
-来自对象类型或序列化 schema 注册。`error_domain` 用来保留这层边界。
-
-### error
-
-`error` 是不分配内存的轻量状态对象。布尔上下文中 `true` 表示失败，`false` 表示成功：
-
-```cpp
-caors::error status = caors::registration::type_<actor>("game.actor").commit();
-
-if (status) {
-  std::error_code code = status.code();
-}
-```
-
-默认构造的 `error` 表示成功。`succeeded()` / `failed()` 仍可用于需要显式表达状态的代码。
+Base 状态入口是 `caors/base/error.h`。Meta 与序列化分别提供 `caors/meta/error.h` 和 `caors/serialization/error.h`。跨模块 API 可直接返回收到的 `caors::error`，应用定义的标准错误分类也可通过 `std::error_code` 传入。旧版的 `error_domain` 和 `rethrow_as` 已移除。需要转换含义时，比较来源枚举后显式返回目标枚举。
 
 ### 公共注册 API
 
-公共注册 API 统一返回 `caors::error`：
+`commit()`、`validate()` 和批量注册返回的状态保留最先报告的失败。一个注册调用既可能遇到 Meta 身份冲突，也可能遇到序列化字段校验失败。旧代码中的 `status.domain()` 和 `status.value() == caors::errc::…` 应合为带分类的比较。单独的 `value()` 是该分类内的数字，不能用于跨分类判等。
 
 ```cpp
-caors::error status = caors::registration::type_<actor>("game.actor").commit();
-
-if (status.domain() == caors::error_domain::meta &&
-    status.value() == caors::errc::duplicate_name) {
-  // 处理 meta 类型重名。
+caors::error status = caors::registration::type_<actor>(registry, "game.actor").commit();
+if (status == caors::meta::registration_errc::duplicate_name) {
+  // 处理已被其他类型使用的名称。
 }
 ```
 
-重复注册同一个稳定名称会返回 `errc::duplicate_name`：
-
-```cpp
-caors::registration::type_<actor>("game.actor").commit();
-caors::error status = caors::registration::type_<enemy>("game.actor").commit();
-// status.value() == caors::errc::duplicate_name
-```
-
-异步或跨阶段 API 可以用 `errc::pending` 表示结果尚未完成，用 `errc::cancelled`
-表示调用方已取消请求：
-
-```cpp
-auto result = request.result();
-if (result.error().value() == caors::errc::pending) {
-  // 稍后再查询。
-}
-```
-
-依赖图、预加载、打包等需要拓扑顺序的流程可以用 `errc::cycle_detected`
-表示发现循环依赖：
-
-```cpp
-auto plan = database.plan_preload<texture>(texture_id);
-if (plan.error().value() == caors::errc::cycle_detected) {
-  // plan.cycle 保存一个闭合依赖路径。
-}
-```
-
-序列化按 inline value 展开对象、容器、指针和 wrapper 时，如果超过
-`serialization::context::limits.max_depth`，会返回 `errc::recursion_limit`：
-
-```cpp
-caors::serialization::context context{};
-context.config.limits.max_depth = 8;
-
-auto result = caors::to_json(context, node);
-if (result.error().value() == caors::errc::recursion_limit) {
-  // 检查是否存在自环、父指针或过深嵌套。
-}
-```
-
-### rethrow_as
-
-跨模块 API 边界可以用 `rethrow_as()` 保留底层错误码，并替换为当前模块的错误来源域：
-
-```cpp
-caors::error status = caors::registration::type_<actor>("game.actor")
-                          .serialization()
-                          .field("id")
-                          .commit();
-return caors::rethrow_as(status, caors::error_domain::serialization);
-```
-
-如果底层错误码在当前模块有更准确的对外语义，可以只声明这一处差异：
-
-```cpp
-return caors::rethrow_as(status,
-                         caors::error_domain::serialization,
-                         caors::errc::duplicate_component,
-                         caors::errc::duplicate_field);
-```
+Base 枚举构造仍支持常量求值。模块枚举转换为状态时取得对应 Runtime 的分类。保留的错误原因沿用原来的数值，错误分类和 `caors::error` 布局已变动，宿主、插件及使用这些类型的消费者须一起重编译。持久数据或外部协议应定义自己的错误编码。
 
 ### result
 
-需要同时返回错误状态和值的 API 可以使用 `caors::result<T>`：
+通过 `<caors/base/result.h>` 使用 `caors::result<T, E>`。结果只构造成功值或错误中的一个。默认错误类型为 `caors::error`，也可以直接使用模块自己的枚举或对象。错误值无需可转换为 bool；分支由构造方式决定。
 
 ```cpp
-caors::result<caors::string> result = caors::ok(caors::string{"text"});
+enum class parse_error { missing, invalid };
 
-if (result.has_value()) {
-  caors::string text = *result;
+caors::result<int, parse_error> read_count(bool present) {
+  if (!present) {
+    return caors::unexpected{parse_error::missing};
+  }
+  return 42;
 }
 ```
 
-失败结果可以用 `fail<T>()` 构造，避免调用点手写 `{status, value}` 聚合初始化：
+- `has_value()`、`succeeded()` 和布尔转换检查成功分支。先检查 `failed()` 再用 `error()` 取回错误。
+- `value()` 检查分支，失败时抛出 `std::bad_variant_access`。禁用异常的标准库会终止程序。`*` 和 `->` 要求成功。
+- `value_or(fallback)` 在失败时返回备用值，对右值结果可以移出成功值。构造、复制和移动期间，值或错误抛出的异常直接传给调用方。
+- `std::in_place` 支持原地构造不可移动的值。T 可以没有默认构造函数；T 和 E 均不可为引用。跨分支赋值要求值或错误至少一方可无异常移动构造，以便在另一方构造失败时保留原分支。
 
-```cpp
-caors::result<caors::string> result =
-    caors::fail<caors::string>(
-        caors::error{caors::error_domain::serialization, caors::errc::invalid_type});
-```
-
-`result<T>` 提供接近 `expected<T, error>` 的访问方式：
-
-- `has_value()` / `operator bool()`：是否成功并拥有可用值。
-- `error()`：失败状态，返回 `caors::error`。
-- `operator*` / `operator->`：访问结果值。
-- `value_or(fallback)`：失败时返回备用值。
-
-`result<T>` 目前仍保留 `status` 和 `value` 聚合字段，方便内部和历史调用点逐步迁移。新代码优先使用
-上面的访问器，避免继续扩散字段名依赖。布尔上下文中 `true` 表示成功且有可用值，
-这和 `caors::error` 的布尔语义相反：`error` 的 `true` 表示失败。
+旧调用方请将成功返回 `{{}, value}` 改为 `return value;`，失败返回 `{status, {}}` 改为 `return caors::unexpected{status};`。读旧 `.status` 字段的代码应先检查分支；成功时用 `value()` 或解引用，失败时用 `error()`。原有 `ok` 和 `fail<T>` 工厂继续可用。跨动态库传递结果的宿主和模块需要一起重编译。
 
 ### result<void>
 
@@ -184,13 +66,29 @@ if (!status) {
 如果一个 API 只表达“成功或失败”，没有结果值、没有后续组合流程，仍优先直接返回 `caors::error`。
 `result<void>` 更适合需要和泛型 `result<T>` 统一处理的场景，例如批处理步骤、异步流程节点或后续可能扩展值结果的 API。
 
-## 后续方向
+## 动态库错误
 
-- 新模块和新的公共注册入口优先返回或暴露统一 `caors::error`。
-- `result<T>` 后续可继续评估是否隐藏聚合字段、增加 `and_then` / `transform` 等组合操作。
-- 需要详细诊断的工具链 API 可以在 `error` 之外增加诊断对象，避免让底层热路径默认承担分配成本。
+`platform::shared_library::open` 返回 `result<shared_library, platform::library_errc>`。空路径和含零字符的路径返回 `invalid_path`。原生加载失败时，若确认指定文件不存在，返回 `not_found`；其余加载失败返回 `load_failed`。禁用动态加载的目标对有效路径返回 `unsupported`。
+
+`close()` 返回 `result<void, platform::library_errc>`。成功或已关闭时结果为真，卸载失败时错误为 `close_failed`，库对象保留句柄和路径。原来用 `if (status)` 检查旧 `error` 失败的代码应改为 `if (!status)`。宿主可直接比较枚举，也可用标准错误码统一报告不同模块的失败。
+
+```cpp
+auto loaded = caors::platform::shared_library::open(path);
+if (!loaded) {
+  std::error_code code = loaded.error();
+  report(code);
+}
+```
+
+错误分类由提供加载接口的 Runtime 拥有，保存并使用错误码期间该 Runtime 须保持加载。
+
+## 不变量与诊断
+
+`caors/base/assert.h` 提供三个宏。`CAORS_ASSERT(condition)` 在启用断言时求值一次，失败会终止进程。调用方定义 `NDEBUG` 时跳过整个表达式。必需的操作应放在断言外。
+
+`CAORS_VERIFY(condition)` 在所有配置中求值一次并返回布尔结果。条件为假时，它向标准错误输出表达式、调用文件和行号，调用方可以根据返回值决定如何继续。`CAORS_FATAL(message)` 输出调用位置和以零结尾的消息，刷新标准错误后调用 `std::terminate()`。三个宏均可用于仅依赖 Base 的代码。
 
 ## 相关入口
 
-- 公共头文件：`include/caors/error.h`。
+- 公共头文件：`include/caors/base/error.h`。
 - 行为测试：`tests/error/`。

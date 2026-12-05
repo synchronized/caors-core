@@ -9,7 +9,7 @@
 单项任务的范围与状态由[计划索引](plans/README.md)指向的 Plan 维护，当前能力见
 [文档中心](README.md)，稳定性边界见[API 政策](reference/api-stability.md)。
 
-最新版本为 [v0.7.0：Emscripten 单线程平台接入](versions/v0.7.0.md)，
+最新版本为 [v0.8.0：底座职责收缩](versions/v0.8.0.md)，
 已发布 alpha 源码并完成验收与公开下载复核；详细范围与发布证据由版本页关联。
 [v0.3.0：异步 loader 与宿主 I/O 接入](versions/v0.3.0.md)保留其范围及发布证据。
 [v0.4.0：统一 VFS 与异步范围读取](versions/v0.4.0.md)保留其范围及发布证据；固定 Linux 性能复验继续由[来源快照计划](plans/provider-snapshot-cost.md)跟踪。
@@ -19,47 +19,14 @@ CAORS 独立 Web 平台已交付；Gneiss 联调继续由关联计划跟踪，�
 以下其他候选方向尚不构成承诺排期，启动时再明确范围和验收。
 原有逐 API 完成清单归档到[整理前基线](records/history/2026-10-19-roadmap-baseline.md)。
 
-## 0. Core 基础设施
+## Foundation 重构主线
 
-基础身份、容器和错误底座已提供；当前用法见[core](reference/core.md)、[error](reference/error.md)。
-`small_vector` 的正式性能与业务接入评估继续按[容器计划](plans/small-vector.md)跟踪。
-`stable_vector` 仅在真实地址稳定需求出现后另立范围。
+下一目标为 [v0.9.0](versions/v0.9.0.md)，以附件 v0.12 目标设计为依据。
+[开发计划](plans/foundation-redesign.md)维护 M00–M09 依赖与状态。审计、原型及各模块集成之后，M08 交付 [Platform MVP](plans/foundation-redesign.md#m08-platform-mvp) 并完成跨平台验收。Gneiss 在 v0.9.0 发布后接入。
+基线审计已交付，当前批次由开发计划维护。当前 API 继续以 [Reference](reference/README.md) 为准。
 
-## 0.5. Math 基础数学类型
-
-现有类型与适配以[math 参考](reference/math.md)为准。后续评估：
-
-- 基于实际脚本、编辑器或动态调用负载，决定 vec2/vec3/vec4/quat 是否进入 meta::value 快路径。
-  较大类型优先维持 any/any_ref 或 capability 路径，测量方法见[Benchmark 指南](guides/benchmarking.md#math-fast-path-判断)。
-- 根据真实渲染负载评估 mat4 乘法展开、SIMD 和 affine transform 优化。
-- 在已有双精度、整型向量和相机 helper 基础上评估更完整相机、碰撞和坐标系辅助能力。
-
-## 1. 类型元数据底座
-
-当前模型、注册和查询见[meta](reference/meta.md)。后续 Proxy 方向包括减少 ops/view/model 样板、
-模板方法、重载选择、引用返回与借用生命周期策略；无宏 DSL、未来静态反射或代码生成按实际需求评估。
-独立稳定跨 ABI capability 协议不是现有能力，约束见[模块边界](concepts/module-boundary.md)。
-
-## 2. 定制化分配器
-
-当前资源与策略见[memory](reference/memory.md)。分级池、内存域和固定环境复验由
-[计划索引](plans/README.md)跟踪，不在本页复制验证矩阵。
-候选扩展包括同步包装器和可选第三方分配后端；引入前需证明工作负载收益并说明依赖影响。
-
-## 3. 对象系统
-
-当前身份、指针、handle、manager 和 resolver 见[对象参考](reference/objects.md)。
-后续评估完整对象/场景图存档的版本、共享身份、循环引用和加载修复策略，以及线程安全对象容器或数据库。
-
-## 4. Meta 属性和方法
-
-当前字段、调用和能力契约见[属性与方法参考](reference/meta-properties-and-methods.md)。后续动态访问优化复用
-类型元数据及值系统方向，以[既有性能记录](../benchmarks/results/README.md)和业务负载决定独立计划。
-
-## 5. 序列化
-
-JSON、MessagePack、codec 和 resolver 的现状及限制见[序列化参考](reference/serialization.md)。
-后续 schema 演进、字段迁移与未知字段保留需要先定义兼容和失败行为，不能以已有底座替代完整承诺。
+原有 Math 快路径、对象图、分配器等候选方向需要在 M00 逐项对照，不能直接沿用为并行架构承诺。
+已有计划和测试保留历史证据，是否复用、替代或延期由活动计划审计决定。
 
 ## 6. 应用策略边界
 
@@ -70,8 +37,7 @@ JSON、MessagePack、codec 和 resolver 的现状及限制见[序列化参考](r
 
 统一 context、轻量 executor 和协程请求等待已有迁移验收；内置后端已[移除 Asio](plans/standard-thread-backends.md)，延期扩展验证见
 [Tasks 计划](plans/asio-task-redesign.md)。当前 API 见[tasks](reference/tasks.md)。
-优先级、阻塞等待、取消传播、timer/超时、任务图、work stealing 和平台异步 I/O 作为独立需求评估。
-Task SBO、operation allocator 和批量调度仅在独立实验及真实负载证明收益后实施。
+后续 Execution/Async/Jobs 的任务和边界统一由 [Foundation 计划](plans/foundation-redesign.md)维护；旧候选不构成额外排期。
 
 ## 8. 事件与委托
 

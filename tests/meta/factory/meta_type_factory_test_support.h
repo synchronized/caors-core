@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "caors/core/containers.h"
 #include "caors/memory.h"
 #include "caors/meta.h"
 #include "caors/meta/value.h"
@@ -13,10 +12,6 @@
 
 namespace caors::tests::meta_type_factory {
 
-struct default_factory_type {
-  int value = 11;
-};
-
 struct missing_default_factory_type {
   explicit missing_default_factory_type(int input) : value(input) {}
 
@@ -24,29 +19,11 @@ struct missing_default_factory_type {
 };
 
 struct custom_factory_type {
+  inline static int destroy_calls = 0;
   explicit custom_factory_type(int input) : value(input) {}
 
   int value = 0;
 };
-
-struct owned_value_custom_destroy_type {
-  explicit owned_value_custom_destroy_type(int input) : value(input) {}
-  ~owned_value_custom_destroy_type() { ++destructor_count; }
-
-  static void reset_counts() noexcept {
-    custom_destroy_count = 0;
-    destructor_count = 0;
-  }
-
-  inline static int custom_destroy_count = 0;
-  inline static int destructor_count = 0;
-
-  int value = 0;
-};
-
-[[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {
-  return {caors::error_domain::meta, code};
-}
 
 inline void* construct_custom_factory_type(caors::memory_resource* resource) {
   if (resource != nullptr) {
@@ -57,6 +34,7 @@ inline void* construct_custom_factory_type(caors::memory_resource* resource) {
 }
 
 inline void destroy_custom_factory_type(caors::memory_resource* resource, void* value) noexcept {
+  ++custom_factory_type::destroy_calls;
   auto* typed = static_cast<custom_factory_type*>(value);
   if (resource != nullptr) {
     caors::memory::destroy(typed, resource);
@@ -64,11 +42,6 @@ inline void destroy_custom_factory_type(caors::memory_resource* resource, void* 
   }
 
   delete typed;
-}
-
-inline void destroy_owned_value_custom_destroy_type(void* value) noexcept {
-  ++owned_value_custom_destroy_type::custom_destroy_count;
-  delete static_cast<owned_value_custom_destroy_type*>(value);
 }
 
 } // namespace caors::tests::meta_type_factory

@@ -9,6 +9,29 @@
 
 - [资源、资产与 IO 移除记录](2026-11-27-application-modules-removal.md)。
 
+## Foundation 实施
+
+- [M08 仓内契约与平台复验](2026-12-05-foundation-m08.md)按 P01–P12 对照测试和实测平台。
+- [旧 Tasks 退役验收](2026-12-05-tasks-retirement.md)记录公开 Async、取消后的 DLL 卸载顺序、安装包及 Web 消费结果。
+- [Async 与 Jobs 本机验收](2026-12-05-async-jobs.md)记录任务组合、静态图、并发与 Web 宿主驱动。
+- [P09 协程帧验收](2026-12-05-async-frame.md)记录父子帧所有权、跨 DLL 恢复和 Web 深层转移的实测结果。
+- [定时器验收](2026-12-05-execution-timers.md)记录到期与取消竞争、关闭后的投递和 Web 分批轮询。
+- [执行上下文验收](2026-12-05-execution-context.md)记录宿主与 DLL 观察嵌套任务、worker 隔离及 Web 轮询恢复的结果。
+- [串行执行器验收](2026-12-05-serial-executor.md)记录多生产者顺序、共享 worker、分层续体许可和 Web 轮询结果。
+- [有界线程池验收](2026-12-05-execution-thread-pool.md)记录多 worker、预留续体、排空、安装包与 Web 平台结果。
+- [手动执行器首次验收](2026-12-05-manual-executor.md)记录有界队列、续体、关闭竞争与共享库消费结果。
+- [Base 内存、Core 生命周期与不可变值验收](2026-12-05-foundation-base-core-value.md)记录跨 DLL 释放、并发预算、补丁原子性和旧 DOM 调用方核对结果。
+- [Math 仓内验收](2026-12-05-foundation-math.md)记录公开头、几何、注册、格式和独立消费者的验证结果。
+- [原生记录与不可变值链路](2026-12-01-foundation-value-serialization.md)记录本机集中编译范围及待运行项。
+
+- [M01 实施记录](2026-12-01-foundation-m01.md)记录正式 Runtime 的迁移与验证。
+- [M00 基线审计](2026-11-30-foundation-m00.md)记录文件盘点、Gneiss 边界、基线和原型实测。
+- [M00 公共声明与仓内调用点](foundation-m00-api.md)按源码位置追踪消费者、迁移条件和未决入口。
+
+## 设计导入
+
+- [Foundation v0.12 设计导入](2026-11-30-foundation-design-import.md)：来源、文件映射和文档检查，仅为规划证据。
+
 ## 版本验收
 
 - [v0.8.0 发布验收](2026-11-30-v0.8.0-acceptance.md)：最终提交验收、alpha 源码发布及公开下载复核通过。

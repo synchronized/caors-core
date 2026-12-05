@@ -1,108 +1,53 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_SERIALIZATION_WRITER_H_
-#define CAORS_SERIALIZATION_WRITER_H_
+#pragma once
 
 #include "caors/serialization/types.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <string_view>
+#include <memory>
 
 namespace caors::serialization {
 
-/** @brief 序列化写出后端接口。 */
-class CAORS_API writer {
+/** @brief 格式无关的逻辑写出事件。一次调用写一个根，容器须声明准确数量。
+ * field、key、element_identity 后跟对应的值；位置序列直接写元素。写入失败后丢弃本次输出。
+ */
+class writer {
 public:
-  writer() = default;
-  virtual ~writer();
-
-  writer(const writer&) = delete;
-  writer& operator=(const writer&) = delete;
-  writer(writer&&) = delete;
-  writer& operator=(writer&&) = delete;
-
-  [[nodiscard]] virtual format_features features() const noexcept = 0;
-  [[nodiscard]] virtual error begin_object(const type_schema& type) = 0;
-  [[nodiscard]] virtual error begin_field(const field_schema& field) = 0;
-  [[nodiscard]] virtual error begin_array(std::size_t size) = 0;
-  [[nodiscard]] virtual error begin_element(std::size_t index) = 0;
-  [[nodiscard]] virtual error begin_dictionary(std::size_t size);
-  [[nodiscard]] virtual error begin_entry(std::size_t index);
-  [[nodiscard]] virtual error begin_key();
-  [[nodiscard]] virtual error end_key();
-  [[nodiscard]] virtual error begin_value();
-  [[nodiscard]] virtual error end_value();
-  [[nodiscard]] virtual error end_entry();
-  [[nodiscard]] virtual error end_dictionary();
-  [[nodiscard]] virtual error write_bool(bool value) = 0;
-  [[nodiscard]] virtual error write_i64(std::int64_t value) = 0;
-  [[nodiscard]] virtual error write_u64(std::uint64_t value) = 0;
-  [[nodiscard]] virtual error write_f64(double value) = 0;
-  [[nodiscard]] virtual error write_string(std::string_view value) = 0;
-  [[nodiscard]] virtual error write_null();
-  [[nodiscard]] virtual error end_element() = 0;
-  [[nodiscard]] virtual error end_array() = 0;
-  [[nodiscard]] virtual error end_field() = 0;
-  [[nodiscard]] virtual error end_object() = 0;
+  virtual ~writer() = default;
+  [[nodiscard]] virtual error write_null() = 0;
+  [[nodiscard]] virtual error write_bool(bool) = 0;
+  [[nodiscard]] virtual error write_i64(std::int64_t) = 0;
+  [[nodiscard]] virtual error write_u64(std::uint64_t) = 0;
+  [[nodiscard]] virtual error write_f32(float) = 0;
+  [[nodiscard]] virtual error write_f64(double) = 0;
+  [[nodiscard]] virtual error write_guid(base::guid) = 0;
+  [[nodiscard]] virtual error write_string(std::string_view) = 0;
+  [[nodiscard]] virtual error write_binary(std::span<const std::byte>) = 0;
+  [[nodiscard]] virtual error begin_record(base::guid type, std::size_t count) = 0;
+  [[nodiscard]] virtual error field(std::string_view name) = 0;
+  [[nodiscard]] virtual error end_record() = 0;
+  [[nodiscard]] virtual error begin_sequence(core::sequence_mode mode, std::size_t count) = 0;
+  [[nodiscard]] virtual error element_identity(base::guid id) = 0;
+  [[nodiscard]] virtual error end_sequence() = 0;
+  [[nodiscard]] virtual error begin_map(std::size_t count) = 0;
+  [[nodiscard]] virtual error key(const core::value& key) = 0;
+  [[nodiscard]] virtual error end_map() = 0;
+  [[nodiscard]] virtual error begin_tagged(core::value_tag tag) = 0;
+  [[nodiscard]] virtual error end_tagged() = 0;
 };
 
-/** @brief 简单文本序列化写出后端。 */
-class CAORS_API text_writer final : public writer {
+/** @brief 接受一个根的逻辑事件，严格验证顺序、数量和预算。finish 成功后结果独立拥有数据。 */
+class CAORS_API value_writer final {
 public:
-  text_writer() noexcept;
-  explicit text_writer(string& output);
-
-  [[nodiscard]] format_features features() const noexcept override;
-  [[nodiscard]] error begin_object(const type_schema& type) override;
-  [[nodiscard]] error begin_field(const field_schema& field) override;
-  [[nodiscard]] error begin_array(std::size_t size) override;
-  [[nodiscard]] error begin_element(std::size_t index) override;
-  [[nodiscard]] error begin_dictionary(std::size_t size) override;
-  [[nodiscard]] error begin_entry(std::size_t index) override;
-  [[nodiscard]] error begin_key() override;
-  [[nodiscard]] error end_key() override;
-  [[nodiscard]] error begin_value() override;
-  [[nodiscard]] error end_value() override;
-  [[nodiscard]] error end_entry() override;
-  [[nodiscard]] error end_dictionary() override;
-  [[nodiscard]] error write_bool(bool value) override;
-  [[nodiscard]] error write_i64(std::int64_t value) override;
-  [[nodiscard]] error write_u64(std::uint64_t value) override;
-  [[nodiscard]] error write_f64(double value) override;
-  [[nodiscard]] error write_string(std::string_view value) override;
-  [[nodiscard]] error write_null() override;
-  [[nodiscard]] error end_element() override;
-  [[nodiscard]] error end_array() override;
-  [[nodiscard]] error end_field() override;
-  [[nodiscard]] error end_object() override;
-
-  [[nodiscard]] const string& text() const noexcept { return *text_; }
-  void reset();
+  explicit value_writer(execution_options options = {});
+  ~value_writer();
+  [[nodiscard]] writer& events() noexcept;
+  [[nodiscard]] result<core::value, plan_error> finish();
 
 private:
-  enum class context_kind {
-    object,
-    array,
-  };
-
-  struct context {
-    context_kind kind = context_kind::object;
-    bool first = true;
-  };
-
-  [[nodiscard]] error prepare_value();
-  void mark_value_written() noexcept;
-  [[nodiscard]] string& output() noexcept { return *text_; }
-
-  string owned_text_{};
-  string* text_ = nullptr;
-  vector<context> contexts_{};
-  bool expecting_value_ = false;
-  bool root_written_ = false;
+  struct implementation;
+  std::unique_ptr<implementation> data_;
 };
 
 } // namespace caors::serialization
-
-#endif

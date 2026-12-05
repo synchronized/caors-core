@@ -11,6 +11,11 @@ param(
     [ValidateSet("x64", "x86", "arm64")]
     [string]$Architecture = "x64",
 
+    [ValidatePattern('^\d+\.\d+(\.\d+)?$')]
+    [string]$ToolsetVersion,
+
+    [string]$ClangClPath,
+
     [ValidateRange(0, 2147483647)]
     [int]$Jobs = 0,
 
@@ -52,7 +57,8 @@ if (-not (Test-Path -LiteralPath $vsDevCmd)) {
 }
 
 # 批处理脚本无法直接修改父 PowerShell，因此读取其环境并导入当前进程。
-$environmentLines = & $env:ComSpec /d /s /c "`"$vsDevCmd`" -no_logo -arch=$Architecture -host_arch=x64 && set"
+$toolsetArgument = if ($ToolsetVersion) { " -vcvars_ver=$ToolsetVersion" } else { "" }
+$environmentLines = & $env:ComSpec /d /s /c "`"$vsDevCmd`" -no_logo -arch=$Architecture -host_arch=x64$toolsetArgument && set"
 if ($LASTEXITCODE -ne 0) {
     throw "初始化 Visual Studio 开发环境失败。"
 }
@@ -65,6 +71,13 @@ foreach ($line in $environmentLines) {
 
 $buildArguments = @("--build", "--preset", $Preset)
 $configureArguments = @("--preset", $Preset)
+if ($ToolsetVersion -and $env:VCToolsVersion.TrimEnd('\') -notmatch "^$([regex]::Escape($ToolsetVersion))(\.|$)") {
+    throw "请求工具集 $ToolsetVersion，实际加载 $env:VCToolsVersion"
+}
+if ($ClangClPath) {
+    $compiler = (Resolve-Path -LiteralPath $ClangClPath -ErrorAction Stop).Path
+    $configureArguments += @("-DCMAKE_C_COMPILER:FILEPATH=$compiler", "-DCMAKE_CXX_COMPILER:FILEPATH=$compiler")
+}
 if ($Fresh) {
     $configureArguments += "--fresh"
 }

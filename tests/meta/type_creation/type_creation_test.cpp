@@ -104,85 +104,90 @@ void destroy_meta_factory_constructor_priority_type(caors::memory_resource* reso
 
 } // namespace
 
-TEST_CASE("meta type creation - uses registered factory before default construction",
+TEST_CASE("meta type creation - explicit factory and default construction are independent",
           "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status =
-      caors::registration::type_<meta_factory_create_type>("caors.test.meta.factory_create")
-          .meta()
+      caors::registration::type_<meta_factory_create_type>(test_registry,
+                                                           "caors.test.meta.factory_create")
           .factory(&construct_meta_factory_create_type, &destroy_meta_factory_create_type)
           .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_factory_create_type>();
+  caors::meta::type type = caors::meta::find<meta_factory_create_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK(type.constructible());
   CHECK(type.value_constructible());
 
-  caors::any value = type.create();
+  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  REQUIRE(signature);
+  auto value = signature->invoke(type).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_factory_create_type>();
+  auto* created = value.try_cast<meta_factory_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 42);
 
-  caors::any default_value = type.create_value();
+  caors::any default_value = caors::any::default_construct(type);
   REQUIRE(default_value.valid());
-  auto* default_created = default_value.try_get_mutable<meta_factory_create_type>();
+  auto* default_created = default_value.try_cast<meta_factory_create_type>();
   REQUIRE(default_created != nullptr);
   CHECK(default_created->value == 1);
 }
 
-TEST_CASE("meta type creation - falls back to static value default construction",
+TEST_CASE("meta type creation - value initializes a type without a registered constructor",
           "[meta][type_creation]") {
-  const caors::error status =
-      caors::registration::type_<meta_default_create_type>("caors.test.meta.default_create")
-          .commit();
+  caors::meta::registry test_registry;
+  const caors::error status = caors::registration::type_<meta_default_create_type>(
+                                  test_registry, "caors.test.meta.default_create")
+                                  .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_default_create_type>();
+  caors::meta::type type = caors::meta::find<meta_default_create_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK(type.constructible());
   CHECK(type.value_constructible());
 
-  caors::any value = type.create();
+  CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
+  auto value = caors::any::default_construct(type);
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_default_create_type>();
+  auto* created = value.try_cast<meta_default_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 11);
 }
 
 TEST_CASE("meta type creation - reports non constructible types", "[meta][type_creation]") {
-  const caors::error status =
-      caors::registration::type_<meta_missing_create_type>("caors.test.meta.missing_create")
-          .commit();
+  caors::meta::registry test_registry;
+  const caors::error status = caors::registration::type_<meta_missing_create_type>(
+                                  test_registry, "caors.test.meta.missing_create")
+                                  .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_missing_create_type>();
+  caors::meta::type type = caors::meta::find<meta_missing_create_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK_FALSE(type.constructible());
   CHECK_FALSE(type.value_constructible());
-  CHECK_FALSE(type.create());
-  CHECK_FALSE(type.create_value());
+  CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
+  CHECK_FALSE(caors::any::default_construct(type));
 }
 
 TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status = caors::registration::type_<meta_resource_factory_create_type>(
-                                  "caors.test.meta.resource_factory_create")
-                                  .meta()
+                                  test_registry, "caors.test.meta.resource_factory_create")
                                   .factory(&construct_meta_resource_factory_create_type,
                                            &destroy_meta_resource_factory_create_type)
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_resource_factory_create_type>();
+  caors::meta::type type = caors::meta::find<meta_resource_factory_create_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK(type.constructible());
+  CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
   CHECK_FALSE(type.value_constructible());
 
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
-  caors::any value = type.create(&tracking);
+  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  REQUIRE(signature);
+  auto value = signature->invoke(type, {}, &tracking).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_resource_factory_create_type>();
+  auto* created = value.try_cast<meta_resource_factory_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 43);
   CHECK(tracking.statistics().allocation_count == 1);
@@ -194,81 +199,147 @@ TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_
 }
 
 TEST_CASE("meta type creation - uses registered constructor arguments", "[meta][type_creation]") {
-  const caors::error status =
-      caors::registration::type_<meta_constructor_create_type>("caors.test.meta.constructor_create")
-          .meta()
-          .constructor<int>()
-          .commit();
+  caors::meta::registry test_registry;
+  const caors::error status = caors::registration::type_<meta_constructor_create_type>(
+                                  test_registry, "caors.test.meta.constructor_create")
+                                  .constructor<int>()
+                                  .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_constructor_create_type>();
+  caors::meta::type type = caors::meta::find<meta_constructor_create_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK_FALSE(type.constructible());
-  CHECK(type.constructible(1));
   CHECK_FALSE(type.value_constructible());
-  CHECK_FALSE(type.create());
+  CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
 
   int input = 37;
   std::array<caors::argument, 1> arguments{caors::arg(input)};
-  caors::any value =
-      type.create(std::span<const caors::argument>{arguments.data(), arguments.size()});
+  const auto* signature =
+      type.find_construction(caors::meta::construction_source::constructor, arguments);
+  REQUIRE(signature);
+  auto value = signature->invoke(type, arguments).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_constructor_create_type>();
+  auto* created = value.try_cast<meta_constructor_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 37);
 
   float wrong = 3.0F;
   std::array<caors::argument, 1> wrong_arguments{caors::arg(wrong)};
-  CHECK_FALSE(type.create(
-      std::span<const caors::argument>{wrong_arguments.data(), wrong_arguments.size()}));
+  CHECK_FALSE(
+      type.find_construction(caors::meta::construction_source::constructor, wrong_arguments));
 }
 
 TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status = caors::registration::type_<meta_rvalue_constructor_create_type>(
-                                  "caors.test.meta.rvalue_constructor_create")
-                                  .meta()
+                                  test_registry, "caors.test.meta.rvalue_constructor_create")
                                   .constructor<int&&>()
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_rvalue_constructor_create_type>();
+  caors::meta::type type = caors::meta::find<meta_rvalue_constructor_create_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK(type.constructible(1));
 
   int input = 17;
   std::array<caors::argument, 1> lvalue_arguments{caors::arg(input)};
-  CHECK_FALSE(type.create(
-      std::span<const caors::argument>{lvalue_arguments.data(), lvalue_arguments.size()}));
+  CHECK_FALSE(
+      type.find_construction(caors::meta::construction_source::constructor, lvalue_arguments));
   CHECK(input == 17);
 
-  std::array<caors::argument, 1> rvalue_arguments{caors::move_arg(21)};
-  caors::any value = type.create(
-      std::span<const caors::argument>{rvalue_arguments.data(), rvalue_arguments.size()});
+  auto movable = 21;
+  std::array<caors::argument, 1> rvalue_arguments{caors::move_arg(movable)};
+  const auto* signature =
+      type.find_construction(caors::meta::construction_source::constructor, rvalue_arguments);
+  REQUIRE(signature);
+  auto value = signature->invoke(type, rvalue_arguments).value();
   REQUIRE(value.valid());
-  const auto* created = value.try_get<meta_rvalue_constructor_create_type>();
+  const auto* created = value.try_cast<const meta_rvalue_constructor_create_type>();
   REQUIRE(created != nullptr);
   CHECK(created->value == 21);
 }
 
-TEST_CASE("meta type creation - keeps factory before zero argument constructor",
+TEST_CASE("meta type creation - selects constructor and factory independently",
           "[meta][type_creation]") {
+  caors::meta::registry test_registry;
   const caors::error status = caors::registration::type_<meta_factory_constructor_priority_type>(
-                                  "caors.test.meta.factory_constructor_priority")
-                                  .meta()
+                                  test_registry, "caors.test.meta.factory_constructor_priority")
                                   .factory(&construct_meta_factory_constructor_priority_type,
                                            &destroy_meta_factory_constructor_priority_type)
                                   .constructor<>()
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_factory_constructor_priority_type>();
+  caors::meta::type type = caors::meta::find<meta_factory_constructor_priority_type>(test_registry);
   REQUIRE(type.valid());
-  CHECK(type.constructible());
-  CHECK(type.constructible(0));
 
-  caors::any value = type.create();
+  const auto* signature = type.find_construction(caors::meta::construction_source::constructor);
+  REQUIRE(signature);
+  auto value = signature->invoke(type).value();
   REQUIRE(value.valid());
-  auto* created = value.try_get_mutable<meta_factory_constructor_priority_type>();
+  auto* created = value.try_cast<meta_factory_constructor_priority_type>();
   REQUIRE(created != nullptr);
-  CHECK(created->value == 44);
+  CHECK(created->value == 3);
+  const auto* factory = type.find_construction(caors::meta::construction_source::factory);
+  REQUIRE(factory);
+  auto factory_value = factory->invoke(type).value();
+  REQUIRE(factory_value.try_cast<const meta_factory_constructor_priority_type>());
+  CHECK(factory_value.try_cast<const meta_factory_constructor_priority_type>()->value == 44);
+}
+
+TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta][type_creation]") {
+  struct picked {
+    explicit picked(int& source) : value(++source) {}
+    explicit picked(float&& source) : value(static_cast<int>(source)) {}
+    int value;
+  };
+  caors::meta::registry registry;
+  REQUIRE_FALSE(caors::registration::type_<picked>(registry, "local.picked")
+                    .constructor<int&>()
+                    .constructor<float&&>()
+                    .commit());
+  auto type = caors::meta::find<picked>(registry);
+  REQUIRE(type.constructions().size() == 2);
+  CHECK(type.constructions()[0].parameters()[0].mode ==
+        caors::meta::parameter_mode::mutable_reference);
+
+  int input = 4;
+  std::array borrowed{caors::arg(input)};
+  const auto* mutable_signature =
+      type.find_construction(caors::meta::construction_source::constructor, borrowed);
+  REQUIRE(mutable_signature);
+  auto first = mutable_signature->invoke(type, borrowed).value();
+  REQUIRE(first.try_cast<const picked>());
+  CHECK(first.try_cast<const picked>()->value == 5);
+  CHECK(input == 5);
+
+  const int readonly = 4;
+  std::array rejected{caors::arg(readonly)};
+  CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor, rejected));
+  CHECK_FALSE(mutable_signature->invoke(type, rejected));
+  CHECK(input == 5);
+
+  auto movable = 12.0F;
+  std::array moved{caors::move_arg(movable)};
+  const auto* move_signature =
+      type.find_construction(caors::meta::construction_source::constructor, moved);
+  REQUIRE(move_signature);
+  auto second = move_signature->invoke(type, moved).value();
+  REQUIRE(second.try_cast<const picked>());
+  CHECK(second.try_cast<const picked>()->value == 12);
+  CHECK(moved.front().try_get<float>() == &movable);
+}
+
+TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {
+  struct picked {
+    explicit picked(const int&) {}
+  };
+  caors::meta::registry registry;
+  REQUIRE_FALSE(caors::registration::type_<picked>(registry, "local.ambiguous")
+                    .constructor<const int&>()
+                    .constructor<int&&>()
+                    .commit());
+  auto movable = 7;
+  std::array args{caors::move_arg(movable)};
+  CHECK_FALSE(caors::meta::find<picked>(registry).find_construction(
+      caors::meta::construction_source::constructor, args));
+  CHECK(movable == 7);
 }

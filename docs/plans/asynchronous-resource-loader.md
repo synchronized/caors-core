@@ -14,7 +14,7 @@
 版本范围和发布门槛由版本页维护；当前同步接口见[资源参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/resources.md)与[Assets 参考](https://github.com/synchronized/caors-core/blob/c912d089/docs/reference/assets.md)。
 
 改动前，`loader<T>::load()` 必须同步返回 `load_result<T>`，`request_load()` 只是把该调用放入后台 executor。
-[外部 executor](../reference/tasks.md#外部-executor)解决执行位置，不能让同步 loader 在返回后交付 I/O 结果。
+[外部 executor](../reference/tasks.md#从旧-tasks-迁移)解决执行位置，不能让同步 loader 在返回后交付 I/O 结果。
 新协议要释放发起任务所在的 worker，而不是在 worker 中等待宿主回调。
 
 ## 已确定的设计方向

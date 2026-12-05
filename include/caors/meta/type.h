@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_TYPE_H_
-#define CAORS_META_TYPE_H_
+#pragma once
 
-#include "caors/core/string_name.h"
-#include "caors/export.h"
-#include "caors/meta/capability.h"
-#include "caors/meta/metadata.h"
-#include "caors/meta/ops/scalar_ops.h"
-#include "caors/meta/type_id.h"
-#include "caors/meta/type_ops.h"
-#include "caors/meta/value_ops.h"
-#include "caors/traits/wrapper.h"
+#include "caors/base/export.h"
+#include "caors/base/guid.h"
+#include "caors/base/memory_resource.h"
+#include "caors/base/string_name.h"
+#include "caors/base/type_id.h"
+#include "caors/meta/cap/binding.h"
+#include "caors/meta/cap/scalar/contract.h"
+#include "caors/meta/metadata_set.h"
+#include "caors/meta/native_type_ops.h"
+#include "caors/meta/value/any_ref_fwd.h"
 
 #include <cstddef>
 #include <memory>
@@ -20,66 +20,52 @@
 #include <string_view>
 #include <type_traits>
 
-namespace caors::memory {
-class memory_resource;
-} // namespace caors::memory
-
 namespace caors::meta {
 
 class any;
 class argument;
-class context;
+class invoke_result;
 class registry;
 class type;
 class property;
 class method;
-class method_set;
-struct associative_ops;
-struct enum_ops;
-struct indirect_ops;
-struct pair_ops;
-struct sequence_ops;
-struct set_ops;
-struct tuple_ops;
-struct variant_ops;
+class overload_set;
+class module;
+class construction;
+struct nested_type;
+enum class construction_source;
 
-[[nodiscard]] CAORS_API registry& get_registry() noexcept;
-[[nodiscard]] CAORS_API context& default_context() noexcept;
 template <typename T> [[nodiscard]] type resolve();
-template <typename T> [[nodiscard]] type find();
 
 namespace detail {
 
-class type_record;
+struct type_data;
+struct type_descriptor;
 class type_access;
-class registry_layer_state;
-
-[[nodiscard]] CAORS_API const void* find_type_static_capability(const type& source,
-                                                                capability_key key) noexcept;
+struct parent_cast_ops;
+struct property_data;
+class overload_set_data;
+struct nested_type_data;
+template <typename Member, typename Record> class member_range;
 
 } // namespace detail
 
-/** @brief 类型运行期形态。 */
-enum class type_kind {
-  value,
-  enumeration,
-  raw_pointer,
-  wrapper,
-  sequence,
-  set,
-  associative,
-  pair,
-  tuple,
-  variant,
-};
+/** @brief 按登记顺序借用直接基类。 */
+using base_range = detail::member_range<type, detail::parent_cast_ops>;
+
+/** @brief 按声明顺序遍历属性的借用视图。 */
+using property_range = detail::member_range<property, detail::property_data>;
+/** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
+using method_range = detail::member_range<overload_set, detail::overload_set_data>;
+
+/** @brief 按声明顺序遍历本地嵌套类型关系的借用视图。 */
+using nested_type_range = detail::member_range<nested_type, detail::nested_type_data>;
 
 /** @brief 类型成员查询范围。 */
 enum class member_search {
   local_only,
   include_bases,
 };
-
-using wrapper_semantics = traits::wrapper_semantics;
 
 /**
  * @brief 元类型只读视图。
@@ -93,124 +79,84 @@ public:
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
-  [[nodiscard]] bool registered() const noexcept;
 
   [[nodiscard]] type_id id() const noexcept;
+  /** @brief 两个有效视图是否属于同一注册表且指向相同原生类型。 */
+  [[nodiscard]] bool same_context_type(const type& other) const noexcept {
+    return valid() && other.valid() && registry_ == other.registry_ && id() == other.id();
+  }
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] type_guid guid() const noexcept;
+  [[nodiscard]] caors::guid guid() const noexcept;
+  /** @brief 枚举所有直接基类。 */
+  [[nodiscard]] base_range bases() const noexcept;
+  /** @brief 恰有一个直接基类时返回其标识。 */
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] type parent() const noexcept;
-  [[nodiscard]] type_kind kind() const noexcept;
-  /** @brief 查询类型是否是已注册的 `meta::object` 类型或其派生类型。 */
-  [[nodiscard]] bool is_object() const noexcept;
-  [[nodiscard]] scalar_kind scalar() const noexcept;
+  /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
+  [[nodiscard]] cap::scalar_kind scalar() const noexcept;
   [[nodiscard]] bool is_scalar() const noexcept;
-  [[nodiscard]] wrapper_semantics wrapper() const noexcept;
-  [[nodiscard]] bool indirect() const noexcept;
-  [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
-  /**
-   * @brief 查询该类型是否能通过高层创建入口构造运行期值。
-   *
-   * 调用创建 API 时应包含 `caors/meta/type_creation.h` 或 `caors/meta.h`，以获得
-   * `meta::any` 的完整定义。
-   */
-  [[nodiscard]] bool constructible() const noexcept;
-  /** @brief 查询该类型是否能使用指定参数数量通过高层创建入口构造运行期值。 */
-  [[nodiscard]] bool constructible(std::size_t argument_count) const noexcept;
   /** @brief 查询类型是否支持默认值构造能力。 */
   [[nodiscard]] bool value_constructible() const noexcept;
-  /** @brief 创建运行期值，优先 factory，再匹配无参 constructor，最后回退默认值构造能力。 */
-  [[nodiscard]] any create(memory::memory_resource* result_resource = nullptr) const;
-  /** @brief 使用运行期参数列表创建运行期值；非空参数列表只匹配 constructor capability。 */
-  [[nodiscard]] any create(std::span<const argument> arguments,
-                           memory::memory_resource* result_resource = nullptr) const;
-  /** @brief 使用类型默认值构造能力创建运行期值，不查询 factory capability。 */
-  [[nodiscard]] any create_value(memory::memory_resource* result_resource = nullptr) const;
-  [[nodiscard]] const metadata_map& metadata() const noexcept;
-  [[nodiscard]] const metadata_value* find_metadata(metadata_key key) const noexcept;
-  [[nodiscard]] type get_value_type() const noexcept;
-  [[nodiscard]] type get_key_type() const noexcept;
-  [[nodiscard]] std::size_t property_count() const noexcept;
-  [[nodiscard]] property property_at(std::size_t index) const;
+  /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
+  [[nodiscard]] const metadata_set& metadata() const noexcept;
+  /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
+  [[nodiscard]] std::span<const construction> constructions() const noexcept;
+  /** @brief 借用指定来源中唯一精确匹配的签名。无匹配或歧义返回空指针，查询不消费实参。 */
+  [[nodiscard]] const construction*
+  find_construction(construction_source source,
+                    std::span<const argument> arguments = {}) const noexcept;
+
+  /** @brief 按登记顺序借用本类型声明的属性，须保持注册代有效。 */
+  [[nodiscard]] property_range properties() const noexcept;
   [[nodiscard]] property find_property(string_name name,
                                        member_search search = member_search::local_only) const;
   [[nodiscard]] property find_property(std::string_view name,
                                        member_search search = member_search::local_only) const;
-  [[nodiscard]] std::size_t method_count() const noexcept;
-  [[nodiscard]] method_set method_at(std::size_t index) const;
-  [[nodiscard]] method_set find_method(string_name name,
+  /** @brief 按登记顺序借用本类型声明的方法重载组，须保持注册代有效。 */
+  [[nodiscard]] method_range methods() const noexcept;
+  [[nodiscard]] overload_set find_method(string_name name,
                                        member_search search = member_search::local_only) const;
-  [[nodiscard]] method_set find_method(std::string_view name,
+  [[nodiscard]] overload_set find_method(std::string_view name,
                                        member_search search = member_search::local_only) const;
-  /** @brief 查询本类型声明的 nested 类型关系数量；不包含父类型声明的 nested 关系。 */
-  [[nodiscard]] std::size_t nested_count() const noexcept;
-  /** @brief 查询指定 nested 关系在 owner 内部使用的短名；索引越界时返回空名。 */
-  [[nodiscard]] string_name nested_name_at(std::size_t index) const noexcept;
-  /** @brief 按索引查询 nested 类型；目标类型未注册或索引越界时返回空视图。 */
-  [[nodiscard]] type nested_at(std::size_t index) const;
+  /** @brief 按名同步调用本地成员方法。直接传入位置实参，精确匹配；使用时包含 method.h。 */
+  template <cap::access A, typename... Args>
+  [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,
+                                     Args&&... args) const;
+  /** @brief 借用本类型声明的嵌套类型范围。遍历需包含 member_range.h，并保持所属注册代有效。 */
+  [[nodiscard]] nested_type_range nested_types() const noexcept;
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
   [[nodiscard]] type find_nested(string_name name) const;
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
   [[nodiscard]] type find_nested(std::string_view name) const;
 
-  /**
-   * @brief 查询该类型视图具备的能力。
-   *
-   * 默认返回 `const Capability*`；公开 facade 可通过 `type_capability_traits`
-   * 特化返回轻量能力对象。
-   */
-  template <typename Capability> [[nodiscard]] auto get_capability() const noexcept {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    return type_capability_traits<capability_type>::get(*this);
+  /** @brief 按协议选择本类型的完整绑定。能力缺失时返回空 Facade。 */
+  template <cap::contract C> [[nodiscard]] typename C::facade_type capability() const noexcept {
+    return typename C::facade_type{*this, cap::detail::selected_binding<C>(*this)};
   }
 
-  /** @brief 判断该类型视图是否具备指定能力。 */
-  template <typename Capability> [[nodiscard]] bool has_capability() const noexcept {
-    using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
-    return type_capability_traits<capability_type>::has(*this);
-  }
-
-  /**
-   * @brief 查询该类型视图具备的 raw ops 函数表。
-   *
-   * `*_ops` 是 CAORS 内部和高级扩展使用的类型擦除函数表，不是普通业务 API。
-   * 普通实例访问应优先通过 `any_ref::get_capability<Capability>()` 获取绑定后的 view；
-   * 只有实现新的 capability facade、跨模块桥接或性能敏感适配层时才应直接使用本入口。
-   */
-  template <typename Ops> [[nodiscard]] const Ops* get_raw_ops() const noexcept {
-    using ops_type = std::remove_cv_t<std::remove_reference_t<Ops>>;
-    if constexpr (std::is_same_v<ops_type, value_storage_ops> ||
-                  std::is_same_v<ops_type, scalar_ops> || std::is_same_v<ops_type, enum_ops> ||
-                  std::is_same_v<ops_type, indirect_ops> ||
-                  std::is_same_v<ops_type, sequence_ops> || std::is_same_v<ops_type, set_ops> ||
-                  std::is_same_v<ops_type, associative_ops> || std::is_same_v<ops_type, pair_ops> ||
-                  std::is_same_v<ops_type, tuple_ops> || std::is_same_v<ops_type, variant_ops>) {
-      return static_cast<const ops_type*>(
-          detail::find_type_static_capability(*this, capability_key_of<ops_type>()));
-    } else {
-      return type_capability_traits<ops_type>::get_raw(*this);
-    }
-  }
-
-  /** @brief 判断该类型视图是否具备指定 raw ops 函数表。 */
-  template <typename Ops> [[nodiscard]] bool has_raw_ops() const noexcept {
-    return get_raw_ops<Ops>() != nullptr;
-  }
+  /** @brief 借用静态存储表。仅可借用的原生类型返回空指针。 */
+  [[nodiscard]] const core::storage_ops* storage_ops() const noexcept;
+  /** @brief 借用静态构造与赋值操作。无原生描述时返回空指针。 */
+  [[nodiscard]] const native_type_ops* native_ops() const noexcept;
 
 private:
   friend class detail::type_access;
 
-  type(const registry* registry, const detail::type_record* data,
-       std::shared_ptr<detail::registry_layer_state> layer) noexcept
-      : registry_(registry), data_(data), layer_(std::move(layer)) {}
+  type(const registry* registry, const detail::type_descriptor* native,
+       const detail::type_data* data) noexcept
+      : registry_(registry), native_(native), data_(data) {}
 
   const registry* registry_ = nullptr;
-  const detail::type_record* data_ = nullptr;
-  std::shared_ptr<detail::registry_layer_state> layer_{};
+  const detail::type_descriptor* native_ = nullptr;
+  const detail::type_data* data_ = nullptr;
+};
+
+/** @brief 一条本地嵌套声明，包含声明内的短名和同一注册代中的目标类型。 */
+struct nested_type {
+  string_name name{};
+  meta::type type{};
 };
 
 } // namespace caors::meta
-
-#endif

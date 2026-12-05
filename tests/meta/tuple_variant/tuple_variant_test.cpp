@@ -3,47 +3,53 @@
 
 // 原测试文件：meta_tuple_variant_view_std_pair_view_exposes_first_and_second_values_test.cpp
 
+#include "caors/meta/cap/variant.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/cap/tuple.h"
 
 using namespace test_meta;
 
 TEST_CASE("meta - std pair property view exposes first and second values", "[meta]") {
-  REQUIRE(caors::registration::type_<pair_holder>("caors.test.meta.pair_holder")
-              .meta()
+  caors::meta::registry registry;
+  REQUIRE(caors::registration::type_<pair_holder>(registry, "caors.test.meta.pair_holder")
               .property("value", &pair_holder::value)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.pair_holder");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.pair_holder");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
   REQUIRE(value);
-  CHECK(value.kind() == caors::meta::type_kind::pair);
-  CHECK(value.is_pair());
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>());
   CHECK(value.get_type().name() == "std.pair<int,caors.string>");
-  CHECK(value.get_first_type().id() == registered_type_id("int"));
-  CHECK(value.get_first_type().name() == "int");
-  CHECK(value.get_second_type().id() == registered_type_id("caors.string"));
-  CHECK(value.get_second_type().name() == "caors.string");
-  CHECK(value.get_value_type().id() == registered_type_id("caors.string"));
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        registered_type_id(registry, "int"));
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(0).name() == "int");
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id(registry, "caors.string"));
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).name() ==
+        "caors.string");
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id(registry, "caors.string"));
 
   pair_holder instance{{7, caors::string{"seven"}}};
-  caors::meta::pair_view pair =
-      value.get_ref(caors::meta::view(instance)).get_capability<caors::meta::pair_capability>();
+  auto pair = value.get_ref(caors::meta::make_any_ref(reflected, instance))
+                  .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
+                  .value();
   REQUIRE(pair.valid());
-  CHECK(pair.writable());
-  CHECK(pair.get_first_type().id() == registered_type_id("int"));
-  CHECK(pair.get_second_type().id() == registered_type_id("caors.string"));
+  CHECK(pair.is_mutable());
+  CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        registered_type_id(registry, "int"));
+  CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id(registry, "caors.string"));
 
-  caors::any_ref first = pair.first_ref();
+  caors::any_ref first = pair.at(0);
   REQUIRE(first.valid());
   CHECK(first.try_set(9));
 
-  caors::any_ref second = pair.second_ref();
+  caors::any_ref second = pair.at(1);
   REQUIRE(second.valid());
   CHECK(second.try_set(caors::string{"nine"}));
 
@@ -55,45 +61,48 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/cap/tuple.h"
 
 using namespace test_meta;
 
 TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
-  REQUIRE(caors::registration::type_<tuple_holder>("caors.test.meta.tuple_holder")
-              .meta()
+  caors::meta::registry registry;
+  REQUIRE(caors::registration::type_<tuple_holder>(registry, "caors.test.meta.tuple_holder")
               .property("value", &tuple_holder::value)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.tuple_holder");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.tuple_holder");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
   REQUIRE(value);
-  CHECK(value.kind() == caors::meta::type_kind::tuple);
-  CHECK(value.is_tuple());
+  CHECK(value.get_type().capability<caors::meta::cap::tuple>());
   CHECK(value.get_type().name() == "std.tuple<int,caors.string,float>");
 
   tuple_holder instance{std::tuple<int, caors::string, float>{7, caors::string{"seven"}, 1.5F}};
-  caors::meta::tuple_view tuple =
-      value.get_ref(caors::meta::view(instance)).get_capability<caors::meta::tuple_capability>();
+  auto tuple = value.get_ref(caors::meta::make_any_ref(reflected, instance))
+                   .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
+                   .value();
   REQUIRE(tuple.valid());
-  CHECK(tuple.writable());
+  CHECK(tuple.is_mutable());
   CHECK(tuple.size() == 3);
 
-  REQUIRE(tuple.get_element_type(0).has_value());
-  REQUIRE(tuple.get_element_type(1).has_value());
-  REQUIRE(tuple.get_element_type(2).has_value());
-  CHECK(tuple.get_element_type(0)->id() == registered_type_id("int"));
-  CHECK(tuple.get_element_type(1)->id() == registered_type_id("caors.string"));
-  CHECK(tuple.get_element_type(2)->id() == registered_type_id("float"));
-  CHECK(tuple.get_element_type(1)->name() == "caors.string");
+  REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0));
+  REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1));
+  REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(2));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
+        registered_type_id(registry, "int"));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
+        registered_type_id(registry, "caors.string"));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(2).id() ==
+        registered_type_id(registry, "float"));
+  CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(1).name() ==
+        "caors.string");
 
-  caors::any_ref first = tuple.element_ref(0);
-  caors::any_ref second = tuple.element_ref(1);
-  caors::any_ref third = tuple.element_ref(2);
+  caors::any_ref first = tuple.at(0);
+  caors::any_ref second = tuple.at(1);
+  caors::any_ref third = tuple.at(2);
   REQUIRE(first.valid());
   REQUIRE(second.valid());
   REQUIRE(third.valid());
@@ -111,57 +120,127 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
 
 #include "meta_property_test_support.h"
 
-#include "caors/meta/value/associative_entry_ref.h"
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/cap/tuple.h"
 
 using namespace test_meta;
 
 TEST_CASE("meta - std variant property view exposes active alternative", "[meta]") {
-  REQUIRE(caors::registration::type_<variant_holder>("caors.test.meta.variant_holder")
-              .meta()
+  caors::meta::registry registry;
+  REQUIRE(caors::registration::type_<variant_holder>(registry, "caors.test.meta.variant_holder")
               .property("value", &variant_holder::value)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find("caors.test.meta.variant_holder");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.variant_holder");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
   REQUIRE(value);
-  CHECK(value.kind() == caors::meta::type_kind::variant);
-  CHECK(value.is_variant());
+  CHECK(value.get_type().capability<caors::meta::cap::variant>());
   CHECK(value.get_type().name() == "std.variant<int,caors.string,float>");
 
   variant_holder instance{std::variant<int, caors::string, float>{7}};
-  caors::meta::variant_view variant =
-      value.get_ref(caors::meta::view(instance)).get_capability<caors::meta::variant_capability>();
+  namespace cap = caors::meta::cap;
+  auto host = value.get_ref(caors::meta::make_any_ref(reflected, instance));
+  auto facade = host.get_type().capability<cap::variant>();
+  auto variant = facade.bind<cap::access::read_write>(host).value();
   REQUIRE(variant.valid());
-  CHECK(variant.writable());
-  CHECK(variant.size() == 3);
+  CHECK(variant.is_mutable());
+  CHECK(facade.alternative_count() == 3);
 
   REQUIRE(variant.index().has_value());
   CHECK(*variant.index() == 0);
-  REQUIRE(variant.get_alternative_type(0).has_value());
-  REQUIRE(variant.get_alternative_type(1).has_value());
-  REQUIRE(variant.get_alternative_type(2).has_value());
-  CHECK(variant.get_alternative_type(0)->id() == registered_type_id("int"));
-  CHECK(variant.get_alternative_type(1)->id() == registered_type_id("caors.string"));
-  CHECK(variant.get_alternative_type(2)->id() == registered_type_id("float"));
-  CHECK(variant.get_alternative_type(1)->name() == "caors.string");
-  CHECK(variant.get_value_type().id() == registered_type_id("int"));
+  REQUIRE(facade.alternative_type(0));
+  REQUIRE(facade.alternative_type(1));
+  REQUIRE(facade.alternative_type(2));
+  CHECK(facade.alternative_type(0).id() == registered_type_id(registry, "int"));
+  CHECK(facade.alternative_type(1).id() == registered_type_id(registry, "caors.string"));
+  CHECK(facade.alternative_type(2).id() == registered_type_id(registry, "float"));
+  CHECK(facade.alternative_type(1).name() == "caors.string");
+  CHECK(variant.value().get_type().id() == registered_type_id(registry, "int"));
 
-  caors::any_ref active = variant.value_ref();
+  caors::any_ref active = variant.value().try_borrow();
   REQUIRE(active.valid());
   CHECK(active.try_set(9));
   CHECK(std::get<int>(instance.value) == 9);
 
-  REQUIRE(variant.emplace(1));
+  auto candidate = caors::any::default_construct(facade.alternative_type(1));
+  REQUIRE(candidate);
+  REQUIRE(variant.emplace(1, std::move(candidate)));
   REQUIRE(variant.index().has_value());
   CHECK(*variant.index() == 1);
-  CHECK(variant.get_value_type().name() == "caors.string");
+  CHECK(variant.value().get_type().name() == "caors.string");
 
-  active = variant.value_ref();
+  active = variant.value().try_borrow();
   REQUIRE(active.valid());
   CHECK(active.try_set(caors::string{"nine"}));
   CHECK(std::get<caors::string>(instance.value) == "nine");
+}
+
+TEST_CASE("重复原生类型按分支下标定位，切回时重新借用", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  std::variant<int, int> source(std::in_place_index<0>, 4);
+  auto host = caors::meta::make_any_ref(source);
+  auto view = host.capability<cap::variant, cap::access::read_write>();
+  REQUIRE(view);
+  auto facade = host.get_type().capability<cap::variant>();
+  CHECK(facade.alternative_count() == 2);
+  CHECK(facade.alternative_type(0).same_context_type(facade.alternative_type(1)));
+  auto first = view->value();
+  auto second = view->alternative(1);
+  CHECK(first.available());
+  CHECK_FALSE(second.available());
+  auto candidate = caors::meta::any::from(8);
+  CHECK_FALSE(view->emplace(2, std::move(candidate)));
+  REQUIRE(candidate);
+  REQUIRE(view->emplace(1, std::move(candidate)));
+  CHECK_FALSE(candidate);
+  CHECK(view->index() == 1);
+  CHECK_FALSE(first.available());
+  CHECK(second.try_borrow().data() == std::get_if<1>(&source));
+  CHECK_FALSE(view->as_const().value().try_borrow_const().writable());
+  source.emplace<0>(12);
+  CHECK(first.try_borrow().data() == std::get_if<0>(&source));
+  CHECK_FALSE(second.available());
+}
+
+#if CAORS_HAS_EXCEPTIONS
+namespace {
+struct failed_alternative {
+  failed_alternative() = default;
+  failed_alternative(const failed_alternative&) = delete;
+  failed_alternative(failed_alternative&&) { throw 1; }
+  failed_alternative& operator=(failed_alternative&&) = default;
+};
+}
+TEST_CASE("失败的分支移动使 valueless 可见", "[meta][capability]") {
+  namespace cap = caors::meta::cap;
+  using native = std::variant<int, failed_alternative>;
+  native source(std::in_place_index<0>, 7), incoming(std::in_place_index<1>);
+  auto view = caors::meta::make_any_ref(source).capability<cap::variant>();
+  REQUIRE(view);
+  auto old = view->value();
+  REQUIRE_THROWS(source = std::move(incoming));
+  REQUIRE(source.valueless_by_exception());
+  CHECK_FALSE(view->index().has_value());
+  CHECK_FALSE(view->value().valid());
+  CHECK_FALSE(old.available());
+}
+#endif
+
+TEST_CASE("不可安装的候选使通用分支适配仅提供只读元素", "[meta][capability]") {
+  struct stationary {
+    stationary() = default;
+    stationary(const stationary&) = delete;
+    stationary(stationary&&) = delete;
+  };
+  namespace cap = caors::meta::cap;
+  std::variant<int, stationary> host;
+  auto view = caors::meta::make_any_ref(host).capability<cap::variant, cap::access::read_write>();
+  REQUIRE(view);
+  CHECK(view->value().readable());
+  CHECK_FALSE(view->value().borrowable());
+  auto candidate = caors::meta::any::from(17);
+  CHECK_FALSE(view->emplace(0, std::move(candidate)));
+  CHECK(candidate);
 }

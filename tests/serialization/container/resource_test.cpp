@@ -3,7 +3,12 @@
 
 // 原测试文件：serialization_container_resource_test.cpp
 
+#include "caors/base/string.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/vector.h"
+#include "actor_plan_test_support.h"
 #include "caors/memory.h"
+#include "caors/serialization/json.h"
 #include "serialization_test_support.h"
 
 using namespace caors::tests::serialization;
@@ -18,38 +23,51 @@ struct resource_propagation_holder {
   explicit resource_propagation_holder(const allocator_type& allocator)
       : names(caors::allocator<caors::string>{allocator.resource()}),
         groups(caors::allocator<caors::vector<int>>{allocator.resource()}),
-        labels(typename caors::hash_map<caors::string, caors::string>::allocator_type{
+        labels(typename caors::base::unordered_map<caors::string, caors::string>::allocator_type{
             allocator.resource()}) {}
 
   caors::vector<caors::string> names{};
   caors::vector<caors::vector<int>> groups{};
-  caors::hash_map<caors::string, caors::string> labels{};
+  caors::base::unordered_map<caors::string, caors::string> labels{};
   std::optional<caors::string> maybe{};
   std::variant<int, caors::string, caors::vector<int>> choice{0};
 };
 
-void require_resource_propagation_holder_metadata() {
-  REQUIRE(registration_result_ok(caors::registration::type_<resource_propagation_holder>(
-                                     "caors.test.serialization.resource_propagation_holder")
-                                     .meta()
-                                     .property("names", &resource_propagation_holder::names)
-                                     .property("groups", &resource_propagation_holder::groups)
-                                     .property("labels", &resource_propagation_holder::labels)
-                                     .property("maybe", &resource_propagation_holder::maybe)
-                                     .property("choice", &resource_propagation_holder::choice)
-                                     .serialization()
-                                     .commit()));
+auto resource_plans() {
+  namespace ser = caors::serialization;
+  using holder = resource_propagation_holder;
+  caors::meta::registry_builder types;
+  REQUIRE_FALSE(types
+                    .type<decltype(holder::choice)>(
+                        caors::guid::literal("a2a1e4cf-717a-426e-be93-e323c28db757"))
+                    .metadata(ser::variant_schema{
+                        caors::guid::literal("acd8e9e5-d432-4c82-96a5-fa63e60b67ef"), {10, 20, 30}})
+                    .commit());
+  REQUIRE_FALSE(types.type<holder>(caors::guid::literal("6636185b-9365-41dc-a4e1-52be21ca2266"))
+                    .property<&holder::names>("names")
+                    .property<&holder::groups>("groups")
+                    .property<&holder::labels>("labels")
+                    .property<&holder::maybe>("maybe")
+                    .property<&holder::choice>("choice")
+                    .metadata(ser::record{ser::record_policy::all})
+                    .commit());
+  return record_plans<holder>(types);
 }
 
 } // namespace
 
-TEST_CASE("serialization - propagates context resource through allocator aware values",
-          "[serialization]") {
-  require_resource_propagation_holder_metadata();
-
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::serialization::context context{};
-  context.resolvers.memory.result_resource = &tracking;
+TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", "[serialization][memory]") {
+  auto [plans, type] = resource_plans();
+  const auto plan = plans.find(type).value();
+  resource_propagation_holder source;
+  source.names = {"Ada", "Grace"};
+  source.groups = {{1, 2}, {3}};
+  source.labels.emplace("role", "engineer");
+  source.maybe.emplace("present");
+  source.choice.emplace<caors::string>("variant");
+  auto json = caors::serialization::json::encode(plan, source);
+  REQUIRE(json);
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   struct holder_deleter {
     caors::memory_resource* resource = nullptr;
@@ -65,10 +83,8 @@ TEST_CASE("serialization - propagates context resource through allocator aware v
   };
   REQUIRE(decoded != nullptr);
 
-  const caors::error result = caors::read_json_from(
-      context, *decoded,
-      R"({"names":["Ada","Grace"],"groups":[[1,2],[3]],"labels":[["role","engineer"]],"maybe":"present","choice":[1,"variant"]})");
-
+  const auto result = caors::serialization::json::restore_into(plan, *decoded, *json,
+                                                               {.result_resource = &tracking});
   REQUIRE(result.succeeded());
 
   CHECK(decoded->names.get_allocator().resource() == &tracking);

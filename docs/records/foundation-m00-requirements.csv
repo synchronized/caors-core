@@ -1,0 +1,193 @@
+来源,需求,实施批次,验收场景,当前证据与缺口
+caors-requirements-v0.02.md,CR01,M00/M08,父项目仅链接 caors::caors 并独立消费安装包,src/CMakeLists.txt 有目标别名；重构后安装消费待测
+caors-requirements-v0.02.md,CR02,M08,必需工具链完整构建及 Web 单线程执行,本机 MSVC 基线；新契约平台矩阵待测
+caors-requirements-v0.02.md,CR03,M01/M02/M04,不可复制对象的拥有及显式 clone，非法构造编译拒绝,P04 非复制对象与 clone 失败已验证；Meta 集成待测
+caors-requirements-v0.02.md,CR04,M02/M04/M06/M07,对象移动后的借用、回调寿命和关闭时清理,P04 原型验证移动地址与析构；借用协议及 P08–P10 待测
+caors-requirements-v0.02.md,CR05,M01/M02,跨 DLL 的 PMR 分配释放、嵌套资源、对齐与 Tag 等价,P02 标准 PMR 子项见 M00 记录；CAORS 固定资源和 Tag 未实现
+caors-requirements-v0.02.md,CR06,M01/M04,跨 DLL 身份一致、冲突诊断和 GUID 持久化,P01 已验证显式键、冲突及失败重试；生产 Runtime 接入待测
+caors-requirements-v0.02.md,CR07,M04,freeze 后的稳定地址、方法调用和跨 DLL Capability,P03 已验证属性记录的跨代地址与继承访问；正式方法调用和 P05 待验
+caors-requirements-v0.02.md,CR08,M03,不可变值树的路径、身份及补丁冲突，失败不发布部分值,VT01–20 待关联测试
+caors-requirements-v0.02.md,CR09,M05,独立 Schema、相邻版本迁移和 JSON/MessagePack 往返,P06/P07 待执行
+caors-requirements-v0.02.md,CR10,M06/M07,投递及 drain、scope 取消清理、静态 DAG 可见性,P08–P11 待执行
+caors-requirements-v0.02.md,CR11,M02,锁定 GLM 后验证 TRS、负缩放与深度范围,旧 tests/math 为对照；新约定待测
+caors-math-v0.01.md#GLM 与公共类型,M01,M02,锁定 GLM 和公开编译选项并验证根命名空间类型别名,tests/math/basic 现有标量别名可作对照；待在独立消费者核实相同配置
+caors-math-v0.01.md#坐标、矩阵、精度,M02–M04,M02/M09,右手列向量及零到一深度；验证显式双精度和宿主后端适配,旧投影及视图测试覆盖四种组合；GLM 索引和真实后端仍待测
+caors-math-v0.01.md#Transform,M05,M02,非均匀负缩放父节点与旋转子节点产生剪切；保留完整世界矩阵,tests/math/basic 有反射和剪切对照；分解拒绝剪切与非有限值及失败后的层级保持待验
+caors-math-v0.01.md#Geometry,M06,M02,覆盖空或零体积包围盒及非单位射线的仿射参数与退化三角形,旧边界包含和视锥测试可复用；退化表示及射线规则待定并验证
+caors-math-v0.01.md#布局与 SIMD,M07,M02/M08,编译期核实 packed CPU 类型尺寸并对照各工具链,旧类型的标量别名不能证明 GLM 布局；渲染侧另验 GPU 布局
+caors-math-v0.01.md#Meta 与 Serialization,M08,M04/M05,别名共用原生身份；具名数学字段及固定矩阵列序可持久化,现有 math_codec 测试有不对称旧矩阵输入；新记录与迁移待测
+caors-math-v0.01.md#目录及实施,M09,M02/M08/M09,分阶段验证布局、投影、几何、Meta 和宿主渲染,前三类旧测试已定位；锁版后需复跑并完成新契约与真实宿主验证
+caors-requirements-v0.02.md,CR12,M01/M04/M08,共享 Runtime、静态安装、Generation 与模块代码寿命,tests/platform/callback_lifetime 和 tests/meta/module_lifetime 覆盖跨库回调及旧层分离；新 Generation、静态安装与最终平台组合仍待验
+caors-requirements-v0.02.md,CR13,M00/M08,同机比较分配数、峰值、延迟、WASM 体积与编译成本,固定环境测量和阈值待建立
+caors-requirements-v0.02.md,CR14,M08/M09,平台分层验证与真实宿主从场景构造到取消并清理,P12 和真实下游验收待执行
+execution-async-jobs.md#验收,EV01,M06,普通队列填满后拒绝新工作；预留续体可在关闭中入队,P08 待实现；external_executor_test 只覆盖提交与关闭竞争
+execution-async-jobs.md#验收,EV02,M06,队列为空时 producer 仍持有许可；释放后才能 drained,3e4e6c4d 已覆盖旧线程池在途回调；跨域 producer 许可待测
+execution-async-jobs.md#验收,EV03,M06/M07,跨 DLL 创建和销毁协程帧并核对资源,P09 待建跨 DLL frame fixture；P02 的一般内存释放不足以覆盖
+execution-async-jobs.md#验收,EV04,M06,宿主与 DLL 读取同一 current_executor 并在嵌套调用后恢复,待实现 Runtime TLS；P01 只验证类型身份
+execution-async-jobs.md#验收,EV05,M06/M07,两个 runtime 共用 executor 时分别 close 和 drain,待构造两个 runtime 并核对对方仍可完成
+execution-async-jobs.md#验收,AV01,M07,外部完成与 await_suspend 交错且只恢复一次,schedule_test 有提前完成基线；P10 待测外部操作协议
+execution-async-jobs.md#验收,AV02,M07,取消与成功同时发生并只发布一个终态,request_test 有取消基线；待核对 producer 清理和新结果语义
+execution-async-jobs.md#验收,AV03,M07,scope 关闭后拒绝 start 并 join 已接纳子任务和异常,spawn_test 有异常转换基线；结构化 scope 待测
+execution-async-jobs.md#验收,AV04,M07,深层子协程通过 symmetric transfer 完成且栈有界,P09 待执行；旧 schedule 测试未覆盖深层链
+execution-async-jobs.md#验收,AV05,M07,共享结果中注销等待者并验证其余等待者和结果寿命,wait_test 有多等待者基线；注销与恢复竞争待测
+execution-async-jobs.md#验收,AV06,M07/M08,Web 单线程 poll 驱动挂起协程在正确 executor 恢复,P12 待验证新 Async 的恢复链
+execution-async-jobs.md#验收,AV07,M07,并发 close 和 start 的接纳边界清晰且可 join,P10 待检查已接纳计数和被拒任务的清理
+execution-async-jobs.md#验收,AV08,M07,子 task 继承执行上下文并显式切换执行器,schedule_test 有目标线程检查；父子继承待测
+execution-async-jobs.md#验收,AV09,M07,发起取消后等待外部 producer 停止访问再报告 drained,P10 待覆盖迟到回调与资源释放
+execution-async-jobs.md#验收,AV10,M07,成功、拒绝和取消路径中帧与状态按来源资源释放,spawn_test 有帧销毁基线；P09 待对账帧与状态分配
+execution-async-jobs.md#验收,AV11,M07,拒绝直接等待其他 runtime 中的操作,待实现 runtime 身份检查及失败用例
+execution-async-jobs.md#验收,AV12,M07,活动操作等待自身 runtime 排空时得到诊断,待实现自等待检测；覆盖单线程驱动避免死锁
+execution-async-jobs.md#验收,JV01,M07,前驱写入普通内存后所有后继均可见,P11 待构造菱形依赖并在多 worker 重复执行
+execution-async-jobs.md#验收,JV02,M07,取消运行中图使未启动后继最终进入取消终态,P11 待覆盖取消与节点发布交错
+execution-async-jobs.md#验收,JV03,M07,有限 pump 预算下不同 run 持续取得进展,P11 待验证长队列与短任务并存
+execution-async-jobs.md#验收,JV04,M07,改变执行时序后固定分块归约仍产生相同结果,待验证固定划分和合并顺序
+execution-async-jobs.md#验收,JV05,M07,比较 work stealing 调度成本与收益,首版固定 DAG 和有限 pump；启用窃取设计再测收益；此比较不阻塞首版
+execution-async-jobs.md#验收,JV06,M07,显式 help_until 执行其他 run 时允许重入且无自等待,P11 待测嵌套帮助；普通 wait 必须保持纯阻塞
+execution-async-jobs.md#验收,JV07,M07/M08,Web manual executor 有限 pump 后把控制权还给宿主,P11/P12 待交错驱动多图和非 Jobs 工作
+caors-validation-v0.08.md#验收,BT01–17,M01/M08,Result 分支、身份、驻留名称、跨库及退出顺序,P01 原型和 result 调用方已有证据；正式 ABI、GUID 向量及产品退出语义待验
+caors-validation-v0.08.md#验收,MT01–20,M01/M02,分配传播、对齐、失败、arena 标记、跟踪、透明查找与容器,P02 候选已覆盖跨库与嵌套；正式固定资源、Tag 与 arena 待验
+caors-validation-v0.08.md#验收,CT01–22,M02,存储、稳定拥有、可调用对象、事件、字节缓冲和并发预算,P04 原型与旧 signal 异常回归已执行；正式存储、预算和缓冲待验
+caors-value-v0.01.md#验收,VT01–20,M03,不可变值、身份序列、严格路径及 Patch/Diff,需构造独立于 Meta 的 Value；旧 variant 测试只能提供输入
+caors-meta-registry-v0.02.md#迁移与验收,MRT01–18,M04,构建与冻结失败原子、Generation 稳定、前向引用和基类调整,P03 已验证逐分配点回滚、重名修正重试及持有旧代的并发读者；前向引用及跨 DLL 等仍待验
+caors-meta-any-v0.01.md#验收,MAT01–08,M04,内联与堆存储、显式 clone、临时借用拒绝、跨 Registry 与 DLL,P04 已有地址和析构对账；在正式 Any 中复验并验证借用权限
+caors-meta-value-ref-v0.02.md#验收,MVT01–18,M04,Property/Locator 的直接借用、候选编辑及嵌套安装,tests/meta/property 与容器视图有旧用例；新 Locator 失效及写回待验
+caors-meta-method-v0.02.md#验收,MIT01–18,M04,Method/Constructor 绑定、消费参数、引用返回与失败,tests/meta/method 和 type_creation 可复用；新绑定和临时引用约束待验
+caors-meta-capability-v0.02.md#验收,MCT01–25,M04,内建形状、只读与安装、跨模块能力与表示,tests/meta/capability 与 plugin_identity 作基线；P05 和新操作表待验
+caors-meta-registration-v0.01.md#验收,MDT01–20,M04,批次注册、Adapter 扩展、Metadata 寿命、NTTP 与原子提交,tests/registration 复用现有 fixture；新 DSL 的失败事务与深层不可变待验
+caors-serialization-plan-v0.02.md#验收,SAT01–20,M05,显式授权、策略唯一性、递归节点、根资格和并发读取,P06 待验证编译失败不发布、类型递归与表示循环
+caors-serialization-execution-v0.01.md#验收,SBT01–28,M05,Capture/Construct/RestoreInto/Replace 的地址和失败语义,旧 non_default_value 及 polymorphic fixture 可复用；P06 候选析构与执行状态待验
+caors-serialization-codec-v0.01.md#验收,SCT01–18,M05,构造绑定、Factory slot、显式 Codec、最终拥有对象及借用,旧 codec 与工厂 fixture 提供基线；P06/P07 待验证执行资格及失败清理
+migration-and-validation.md#v0.10,SDT01,M05,重复读取及乱序字段并区分缺失和 null,待实现 reader_node；复验父节点和借用寿命
+migration-and-validation.md#v0.10,SDT02,M05,writer 单根、计数和重复项规则,用 value_writer 检查失败时无法取出部分结果
+migration-and-validation.md#v0.10,SDT03,M05,两种格式 profile 的完整逻辑值往返,P07 待补 64 位数、浮点、GUID、Binary、空身份序列和 Tag
+migration-and-validation.md#v0.10,SDT04,M05,格式信封与业务字段同名、未知字段策略,P07 待构造同名字段并分别验证 reject 与 ignore
+migration-and-validation.md#v0.10,SDT05,M05,输入及执行限制、长度溢出、UTF-8 及错误寿命,tests/serialization/core/utf8_test.cpp 已覆盖旧格式字符串与字段名；新格式、执行预算与错误寿命待验
+migration-and-validation.md#v0.10,SDT06,M05,计划执行与 Codec 共用预算且无隐式编译,P06 待在执行期间检查无全局 context 或计划补编译
+migration-and-validation.md#v0.10,SET01,M05,不依赖 Native 类型的历史 Schema 导入与导出,P07 待测节点表链接、递归与无效引用
+migration-and-validation.md#v0.10,SET02,M05,Schema 的必填字段、Tag、枚举、Map、Sequence 和 opaque,待核对 opaque 的不完整验证状态
+migration-and-validation.md#v0.10,SET03,M05,guided format 使用源 Schema 和明确依赖版本,在当前 Registry 已移除旧类型时验证历史数据读取
+migration-and-validation.md#v0.10,SFT01,M05,相邻迁移链、缺失步骤和历史版本,P07 待验证每个中间版本与目标版本
+migration-and-validation.md#v0.10,SFT02,M05,自动迁移边界、显式规则及递归预算,待验证嵌套迁移只执行一次
+migration-and-validation.md#v0.10,SFT03,M05,迁移失败时原值保留及路径映射四状态,待验证候选未交付并核对每个映射状态
+caors-meta-review-v0.01.md#R06 Review,MRV01,M04,延迟描述符解析及递归模板首次访问,P03/P05 待验证递归类型在不同翻译单元首次解析
+caors-meta-review-v0.01.md#R06 Review,MRV02,M04,子 builder 在主构建状态结束后销毁候选,P03 待验证候选不使用已释放的 arena
+caors-meta-review-v0.01.md#R06 Review,MRV03,M04,Any 析构独立于 Registry,P04 需验证代码和资源仍存活时可以析构且失效 Registry 无法反射
+caors-meta-review-v0.01.md#R06 Review,MRV04,M04,消费可移动 Locator 的只读降级,需编译检查移动权限以及普通借用视图的复制降级
+caors-meta-review-v0.01.md#R06 Review,MRV05,M04,先确定写入路径再选择复制或移动,待区分预检失败与执行失败的拥有状态及禁止回退重试
+caors-meta-review-v0.01.md#R06 Review,MRV06,M04,借用参数与临时对象的引用返回边界,待编译测试临时参数便利调用拒绝返回借用引用
+caors-meta-review-v0.01.md#R06 Review,MRV07,M04,发布后 Metadata 与 Binding 深层不可变,P03 需验证构建侧别名无法修改已发布数据
+caors-meta-review-v0.01.md#R06 Review,MRV08,M04,Intrinsic 能力装配,P05 待覆盖代理元素、递归节点、外部类型和跨 DLL
+caors-meta-review-v0.01.md#R06 Review,MRV09,M04,按具体类型在最终 Owner 构造并保留基址调整,P04 有多继承地址基线；多态 thunk 与失败回滚待测
+caors-meta-review-v0.01.md#R06 Review,MRV10,M04/M05,Serialization 单向依赖 Meta 和 Core Value,待以独立头编译验证 Meta 无反向持久化依赖
+caors-meta-review-v0.01.md#R06 Review,MRV11,M04/M08,跨库操作函数与 allocator 的代码寿命,P01/P02 已有子项；最终 Generation 与回调清理仍待验
+caors-meta-review-v0.01.md#R06 Review,MRV12,M00/M04/M09,对照宿主原文的旧契约覆盖,已固定 Gneiss 源码版本；逐条差异需与实现及 M09 实际链路核对
+caors-serialization-plan-v0.02.md#R07A,SA01,M05,独立授予 Native、反射、序列化与编辑资格,P06 待验证仅可反射的类型不能隐式持久化
+caors-serialization-plan-v0.02.md#R07A,SA02–03,M05,以类型安全 Metadata 注册记录与字段策略,待用独立编译检查 Meta 与序列化的依赖方向
+caors-serialization-plan-v0.02.md#R07A,SA04–05,M05,逐字段验证 explicit_only、all 和覆盖规则,待覆盖显式选中不可用字段时构建失败
+caors-serialization-plan-v0.02.md#R07A,SA06,M05,分别处理必需字段缺失、非必需缺失和 Null,需同时验证原地恢复和新构造的初值
+caors-serialization-plan-v0.02.md#R07A,SA07,M05,字段按稳定名称匹配，重命名时迁移持久路径,P07 待核对旧路径映射
+caors-serialization-plan-v0.02.md#R07A,SA08–09,M05,逐项验证十四种策略的逻辑表达,P06 待检查选定节点及其逻辑值
+caors-serialization-plan-v0.02.md#R07A,SA10–11,M05,显式策略、禁止策略和默认候选的优先级,待验证候选歧义与选中策略失败均不回退
+caors-serialization-plan-v0.02.md#R07A,SA12,M05,指针、借用视图和运行期句柄默认不可持久化,待逐类检查默认策略
+caors-serialization-plan-v0.02.md#R07A,SA13–14,M05,Plan 借用不可变集合，集合保活 Registry,P06 待检查最后一个集合释放之前的 Registry 寿命
+caors-serialization-plan-v0.02.md#R07A,SA15–16,M05,显式根与声明根只在构建期收集可达节点,待检查执行期无编译及未登记根处理
+caors-serialization-plan-v0.02.md#R07A,SA17,M05,递归占位、结构递归与纯表示循环,待验证合法共享链接及非法循环诊断
+caors-serialization-plan-v0.02.md#R07A,SA18–19,M05,四种操作独立判定根资格,待分别构建仅捕获与要求替换的根
+caors-serialization-plan-v0.02.md#R07A,SA20,M05,节点缓存选定字段、绑定、子计划与构造操作,P06 待检查执行时不重复选择策略
+caors-serialization-plan-v0.02.md#R07A,SA21,M05,拒绝跨 Registry 上下文的类型,待使用两代 Registry 交叉查询
+caors-serialization-plan-v0.02.md#R07A,SA22,M05,三态 nullability 与透明 Optional 的内部约束,待验证不可区分的嵌套空值在构建期被拒绝
+caors-serialization-plan-v0.02.md#R07A,SA23,M05,Key 原生等价关系、确定性排序与 Set 的 Null 值,待覆盖键转换冲突与错误 Set 值
+caors-serialization-plan-v0.02.md#R07A,SA24,M05,格式独立计划可直接读写,P07 待以同一计划驱动不同后端
+caors-serialization-plan-v0.02.md#R07A,SA25,M05,新环境构建成功后发布，失败保留旧环境,待注入构建失败并从旧环境再次读取
+caors-serialization-plan-v0.02.md#R07A,SA26,M05,区别持久化类型和根，合并重复根操作要求,待分别检查显式与声明根
+caors-serialization-plan-v0.02.md#R07A,SA27,M05,按类型、ID 或 GUID 查询稳定的可达节点,待验证缺失返回无效及跨上下文拒绝
+caors-serialization-plan-v0.02.md#R07A,SA28,M05,按计划执行，缓存只在所属集合存活期间有效,依 SD54–55 待验证切换代际后重新查询及实际安装资格
+caors-serialization-execution-v0.01.md#R07B,SB01–02,M05,四种执行入口按计划分别交付结果,P06 待验证借用和返回值契约
+caors-serialization-execution-v0.01.md#R07B,SB03–04,M05,优先常量借用捕获全部选中字段,待验证 Getter 失败不回退且不交付部分记录
+caors-serialization-execution-v0.01.md#R07B,SB05–06,M05,构造失败回收候选，原地恢复保持根地址,待对账候选析构并核对成功恢复的根地址
+caors-serialization-execution-v0.01.md#R07B,SB07–08,M05,恢复前检查记录形状、字段身份及必需项,待验证缺失可选字段保留初值或现值
+caors-serialization-execution-v0.01.md#R07B,SB09–10,M05,按借用、Setter 和候选选择恢复路径,待验证部分 Setter 写回保留未给出的字段
+caors-serialization-execution-v0.01.md#R07B,SB11–12,M05,替换前先构造候选并检查安装条件,待验证不等价 allocator 与失败安装
+caors-serialization-execution-v0.01.md#R07B,SB13–14,M05,序列完整恢复并保留目标资源与逻辑顺序,待验证固定长度、重复身份及 nil 身份
+caors-serialization-execution-v0.01.md#R07B,SB15,M05,Map 与 Set 整体恢复并验证键等价,待验证原生等价冲突及 Set 非 Null 值
+caors-serialization-execution-v0.01.md#R07B,SB16–17,M05,按 Null 和稳定标签恢复 Optional 与 Variant,待验证未知标签与 valueless 状态
+caors-serialization-execution-v0.01.md#R07B,SB18,M05,直接在候选 Owner 中构造实际派生对象,P04 有地址基线；与 P06 联合核对失败析构
+caors-serialization-execution-v0.01.md#R07B,SB19–20,M05,表示整体构造，身份引用读写 GUID,待验证身份引用的读入不触发加载
+caors-serialization-execution-v0.01.md#R07B,SB21–22,M05,执行状态传播 scratch 和结果资源,待回收 scratch 后访问正式结果
+caors-serialization-execution-v0.01.md#R07B,SB23–24,M05,显式选择驻留与未知字段策略,待验证 existing_only 及 reject、ignore
+caors-serialization-execution-v0.01.md#R07B,SB25,M05,Value Patch 后由领域选择如何同步原生对象,待以显式恢复路径验证变化
+caors-serialization-execution-v0.01.md#R07B,SB26–27,M05,错误拥有路径和消息，执行受各项预算限制,SDT05 已有旧格式输入子项；执行预算与错误寿命待验
+caors-serialization-execution-v0.01.md#R07B,SB28,M05,执行期间不自动完成业务激活,待使用带外部副作用的模型核对调用记录
+caors-serialization-codec-v0.01.md#R07C,SC01–03,M05,表达和构造策略独立，支持原生默认构造,P06 待验证无已注册构造函数时的默认资格
+caors-serialization-codec-v0.01.md#R07C,SC04–06,M05,构造参数有序绑定当前记录的直接字段,待验证局部索引、参数模式及剩余字段表
+caors-serialization-codec-v0.01.md#R07C,SC07–09,M05,构造必需字段只消费一次，限制借用参数类型,待核对消费计数及被拒绝的形参
+caors-serialization-codec-v0.01.md#R07C,SC10–11,M05,Factory 绑定支持值和可安装的 Result,待验证不可移动结果的安装资格
+caors-serialization-codec-v0.01.md#R07C,SC12–13,M05,受控 slot 在最终位置构造一次,待验证重复构造拒绝及失败后的析构次数
+caors-serialization-codec-v0.01.md#R07C,SC14–16,M05,区分原生表示转换与逻辑 Codec,P07 待对照直接格式与 Value adapter
+caors-serialization-codec-v0.01.md#R07C,SC17–18,M05,显式 Codec 分别声明读写和恢复资格,待构建只写 Codec 并验证各操作
+caors-serialization-codec-v0.01.md#R07C,SC19–21,M05,声明子计划、Schema 与引用扫描语义,待覆盖 opaque、显式依赖及 GUID 普通字段
+caors-serialization-codec-v0.01.md#R07C,SC22,M05,构造绑定唯一，冲突失败且不回退,待检查仅捕获计划无需构造
+serialization.md#专题 04,SP01–09,M05,节点稳定拥有、占位递归及冻结前检查策略和链接,SPT01 待验证扩容后的链接与表示循环拒绝
+serialization.md#专题 04,SP10–20,M05,构造种类与策略一致、参数缓存及剩余字段,SPT01 待验证已消费字段不重复恢复以及四种操作各自资格
+serialization.md#专题 05 统一执行协议,SD01–28、SD54–55,M05,按计划执行和受限 Codec 使用同一逻辑协议与预算,对应 SDT06；待检查子计划执行及跨 Registry 拒绝
+serialization.md#专题 05 Reader / Writer,SD29–38、SD53,M05,可重复读取的借用节点和单根流式 writer 的结构检查,对应 SDT01–02；新 reader 的父子寿命和 writer 完整交付待验
+serialization.md#专题 05 Format,SD39–52,M05,两种格式 profile、格式信封、拒绝有损输入及独立预算,对应 SDT03–05；现有 JSON 与 MessagePack 已查 UTF-8，逻辑格式全量往返待验
+serialization.md#专题 06,SE01–17,M05,Schema 脱离原生环境持久化及验证，保留稳定身份、依赖版本和 opaque 状态,对应 SET01–03；待用历史图验证独立读取和递归节点链接
+serialization.md#专题 07,SF01–18,M05,逐相邻版本迁移并核对中间 Schema，失败时保留原值且不交付部分结果,对应 SFT01–03；待验证保守转换、子树单次迁移与四种路径映射状态
+migration-and-validation.md#v0.10,MRT01,M04,Record vector 扩容时 proxy 索引有效、冻结后指针稳定及继承 cast path,tests/meta/builder/freeze_test.cpp 已验证属性记录、两代并存及两步基类转换；正式 Registry 待复验
+migration-and-validation.md#v0.10,SPT01,M05,递归计划预留与共享子节点、拒绝表示循环并核对构造绑定索引,P06 待验证冻结后的子链接与字段索引
+architecture.md#决策分组,CA01–12,M00/M08,所有权与可移动性逐 API 审计、受控破坏性迁移,基线声明和消费者已盘点；M08 复核替代入口与安装使用方
+architecture.md#决策分组,CA13–28,M01/M02/M04/M05/M09,对象管理与资源域迁至宿主，保留基础所有权、数学和独立 Schema,Object 索引回滚与旧格式已有样本；实际宿主生命周期待验
+architecture.md#决策分组,CA29–42,M01/M06/M08,单 Runtime 的类型身份和线程状态，静态 Web 与共享库部署,P01/P02 已有跨 DLL 子项；M08 复核最终安装组合
+architecture.md#决策分组,CA43–54,M04/M08/M09,启动加载模块，完整冻结新代后发布，宿主保活原生代码,P03 已验证属性记录；真实模块注册及进程退出待验
+architecture.md#决策分组,CA55–70,M06/M07/M09,宿主显式拥有执行域，Async 与 Jobs 独立消费 Execution,P08–P12 待测外部完成、工作泵及宿主收尾
+base.md#Base 重构设计,B01–16、CB01–06、CB24,M01/M08,结果互斥存储、GUID 标准向量、断言求值、模块错误和时间来源,BT01–17；非默认构造值、异常及各平台导出待验
+base.md#原生身份与驻留名称,CB07–24,M01,共享类型显式登记、局部类型拒绝、驻留名称透明查询与进程退出,P01 及驻留名称基准已登记；模板组合键和 Tag 归属待验
+base.md#Memory 重构设计,CM01–CM27,M01/M02,标准 PMR 与普通堆各自释放，Tag 归属、资源等价及 Arena 生命周期,MT01–20；P02 已验证嵌套与跨标签释放，正式固定资源待验
+base.md#Container 与 Allocator,Allocator／容器,M01,复制、移动赋值保留目标资源，嵌套 pair 传播与不等价资源的异常,P02 已有跨 DLL 嵌套样本；small_vector 及安装消费者待复验
+core.md#Core 重构设计,CC01–CC21,M02,稳定拥有与擦除存储、借用 delegate、同步信号、字节预算和缓冲,CT01–22；P04 与旧信号重入已测，新的 owning callable 与预算待验
+core.md#模型与所有权,CV01–04,M03,13 类逻辑值与不可变共享，持有子值的复制与移动,VT01–20；需独立编译确认 Core 不依赖 Meta
+core.md#结构,CV05–09,M03,记录名、键种类、空身份序列及全局与局部标签,VT01–20；待验证身份唯一、规范排序及未知名称未驻留
+core.md#构建与相等,CV10–12,M03,发布后不可变、严格数值边界、同种 NaN 与有符号零的相等及哈希,VT01–20；待在临时资源销毁后读取结果
+core.md#Path / Patch / Diff,CV13–17,M03,严格路径及八种操作，补丁失败不改原树，逆补丁和确定性 diff 往返,VT01–20；待验证子树共享及身份序列重排
+core.md#边界及实现,CV18–20,M03/M05/M09,直接格式与逻辑 Value 等价，领域 Override 与 Rebase 归宿主,P07 与 M09 待验证具有身份的场景数据
+math.md#迁移补充,CMATH01–14,M02/M05/M09,GLM 别名、非均匀缩放、剪切及逻辑持久化,原矩阵和四元数格式有基线；GLM 布局与宿主转换待验
+execution-async-jobs.md#R08,EX01–07,M06,非拥有 executor、move-only 工作项、有界接纳及拒绝时所有权,EV01–05；旧 executor 按值接管任务，P08 待核对失败不消费
+execution-async-jobs.md#R08,EX08–10、EX15,M06,续体许可独立于普通队列，关闭后完成已接纳操作,P08 待覆盖满队列、清理续体与最终 drain
+execution-async-jobs.md#R08,EX11–14,M06,嵌套 TLS 恢复、timer 取消和 Web 单线程推进,EV01–05；待验证取消与到期竞争
+execution-async-jobs.md#R09,AS01–09,M07,惰性单消费者、挂起与恢复、深链 symmetric transfer,P09 待测未启动帧和消费后的帧析构
+execution-async-jobs.md#R09,AS10–17,M07,结构化取消、scope/join、一次外部完成与多等待者,P10 待测提前完成、注销和 producer 放弃
+execution-async-jobs.md#R09,AS18-R、AS21–31,M07,启动时绑定显式 runtime，关闭期间清理及跨 runtime 拒绝,AV07–12；待核对独立实例与外部生产者确认
+execution-async-jobs.md#R09,AS19-R,M07,await 返回值与异常，取消传播及显式 as_result,AV01–12；待验证业务 Result 与异步错误分别传递
+execution-async-jobs.md#R09,AS20,M07,帧的分配释放及模块代码寿命，超时后等待真实收尾,P09/P10 待核对取消期间仍在使用的外部缓冲
+execution-async-jobs.md#R10,JB01–05,M07,静态 DAG 构建拒绝无效边与循环，限制同一图并发运行,P11 待测重复边、自环和可变 callable 捕获
+execution-async-jobs.md#R10,JB06–10,M07,前驱结果可见、就绪队列、有限 worker pump,JV01、JV03；待验证已接纳图不受后续普通队列满的影响
+execution-async-jobs.md#R10,JB11–20,M07,运行中与未启动节点取消、终态收口和外部等待,JV02、JV06、JV07；待覆盖依赖后继和手动推进
+execution-async-jobs.md#R10,JB21–25,M07,共享或独立执行池、静态图、阻塞 wait 与显式 help 分离,P11 待验证帮助执行的重入边界和公平性
+caors-meta-registry-v0.02.md#R06A,MR01–05,M01/M04,无 Registry 的原生描述与显式登记后的类型视图,MRT01–18；P01 的跨库身份可复用，待验证 fallback 和显式重绑定
+caors-meta-registry-v0.02.md#R06A,MR06–12,M04,局部提交与冻结失败保留候选，仅同步发布完整新代,P03 已有故障注入原型；待用正式主子 Builder 及显式 registry_ref 验证旧代寿命
+caors-meta-registry-v0.02.md#R06A,MR13–17,M04,继承转换按路径调整指针，原生操作和依赖 Registry 的操作分别校验,P03 已覆盖两段继承转换；待验证虚菱形拒绝、同上下文绑定及默认 Registry 退出
+caors-meta-any-v0.01.md#R06B,MA01–09,M04,只移动拥有值与显式 clone，读写权限降级、精确 cast 和别名安装,MAT01–08；P04 提供不可移动对象与 clone 对照，临时借用和自别名仍待验证
+caors-meta-any-v0.01.md#R06B,MA10–17,M02/M04,内联与堆存储均使旧借用在移动后失效，直接构造及独立分配资源,MAT01–08；待在正式 Any 上检查生成不可移动值、析构及移除 instance 后的调用点
+caors-meta-value-ref-v0.02.md#R06C,MV01–12,M04,绑定逻辑位置、正式 Setter 优先、直接编辑与候选写回,MVT01–18；待验证只写属性和 Setter 拒绝时目标未改，按 MRV04/05 复核权限
+caors-meta-value-ref-v0.02.md#R06C,MV13–23,M04,Locator 拥有键并重定位，嵌套路径编辑成功才逐层写回,MVT01–18；待测身份排序、Map 删除再插入、临时 Getter 寿命和 scalar_convert
+caors-meta-method-v0.02.md#R06D,MI01–13,M04,实参借用、准备期不消费、精确重载和基类宿主调整,MIT01–18；tests/meta/method 是旧调用基线，新 Call Frame 和歧义诊断待验
+caors-meta-method-v0.02.md#R06D,MI14–21,M04,返回 void、拥有值或受限引用，构造到最终存储并区分用户异常,MIT01–18；待验证临时参数引用逃逸在调用前拒绝及不可移动结果
+caors-meta-capability-v0.02.md#R06E,MC01–09,M04,显式注册的完整 Binding 优先，Facade 与 View 共用绑定且不可提升权限,MCT01–25；待验证跨上下文拒绝、递归描述与冻结校验
+caors-meta-capability-v0.02.md#R06E,MC10–17,M03/M04,标量和枚举精确访问，容器位置重定位、身份唯一和可选分支失效,MCT01–25；旧容器视图可对照，新身份序列、代理元素与只读适配待验
+caors-meta-capability-v0.02.md#R06E,MC18–23,M04/M05,动态拥有对象完整地址、单步表示和身份引用，按声明执行安装,P04 及已有多基类读写可对照；P05/P06 待测最终位置构造、表示循环及禁止隐式解析
+caors-meta-capability-v0.02.md#R06E,MC24–30,M04,Contract、Traits 与 Model 分工，外部能力显式安装且头顺序不改变描述,MCT01–25 及组织规则编译探针；待测跨 TU/DLL 和无 View 能力的约束
+caors-meta-registration-v0.01.md#R06F,MD01–08,M04,子 Builder 独立候选、显式原子 commit、Proxy 绑定到正确声明,MDT01–20；待测主 Builder 移动或过期后的提交及选项适用目标
+caors-meta-registration-v0.01.md#R06F,MD09–20,M04,深层不可变 Metadata、前向扩展、能力整表及三种适配归属,MDT01–20；待测重复键、不可移动条目、扩展冲突及跨 TU 装配
+caors-meta-registration-v0.01.md#R06F,MD21–24,M04,模块显式注册、失败丢弃候选、诊断定位到目标和关系,tests/meta/module_lifetime 已迁到显式草稿入口；新注册 DSL 的静态与共享组合仍待验
+gneiss-integration.md#R13,Reflection Generation,M04/M05/M09,同一次发布包含冻结 Registry、计划及独立 Schema，编译失败时继续使用旧组合,P03/P06/P07；当前宿主有冻结 Registry，组合发布与离线 Schema 读取待验
+gneiss-integration.md#R13,Scene 与 Prefab,M03/M05/M09,按源 Schema 解码并迁移，再构造组件并由 World 建立父子关系,gneiss 的 scene_instantiation_test.cpp 有组件 GUID 和资源引用输入；使用 CAORS 的迁移和失败回滚待验
+gneiss-integration.md#R13,IO 与 Asset,M05/M06/M07/M09,异步加载 Mesh/Texture，缓存命中可复用，操作取消后保留其他请求的寿命,gneiss 的 texture_load_application_test.cpp 有混合请求、独立请求及取消；CAORS completion 和资源释放待验
+gneiss-integration.md#R13,Transform 与发布,M02/M06/M07/M09,Jobs 计算父子变换后在 Game executor 发布，Web 经有限 poll 推进,gneiss 的 scene_tree_transform_test.cpp 有多级局部变换；新 DAG 的可见性和所属线程发布待验
+gneiss-integration.md#R13,World 销毁与排空,M06/M07/M09,停止接纳并交错排空外部 producer、Async 和 Jobs，最后归还资源,gneiss 的 native_world_lifecycle_test.cpp 检查线程归属；真实关闭期间的回调、帧和预算余额待验
+execution-async-jobs.md#R09,D01,M07,选 B，显式 Async Runtime 借用 Executor，多实例独立关闭,AS18-R、AV07–12；P09/P10 待运行
+execution-async-jobs.md#R09,D02,M07,选 A，await 返回值，异常和取消按对应通道传播，可显式取得 Result,AS19-R；待用原生异常、取消及正常业务失败分别验证
+execution-async-jobs.md#R10,D03–05,M07,选 A，由宿主选择执行池，首版静态 DAG，阻塞等待和显式帮助分开,JB21–25；JV03、JV06、JV07 待验
+architecture.md#v0.12 最终设计状态,D06,M08/M09,P0、平台和真实宿主验收后准备 v0.9.0,发布前固定最终提交并完成发布清单
+gneiss-integration.md#R13,D07,M08/M09,宿主统一迁移到验证过的 CAORS 版本，不建立旧 API 兼容层,当前 Gneiss 边界检查仍拒绝 CAORS；在下游接入后执行纵向验收
+core.md#Signal,F07（历史）,M02,旧禁止同 signal 重入的约束由 CC14 覆盖，嵌套派发有独立轮次,旧 signal 已有嵌套断开与异常基线；拥有回调存储稳定性仍待验

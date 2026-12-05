@@ -41,7 +41,11 @@ target_sources(
 )
 
 target_compile_features(${TARGET_NAME} PUBLIC cxx_std_20)
+target_link_libraries(${TARGET_NAME} PUBLIC caors_glm)
 caors_target_compile_warnings(${TARGET_NAME})
+if(WIN32)
+  target_link_libraries(${TARGET_NAME} PRIVATE bcrypt)
+endif()
 if(NOT EMSCRIPTEN)
   find_package(Threads REQUIRED)
   target_link_libraries(${TARGET_NAME} PRIVATE Threads::Threads ${CMAKE_DL_LIBS})
@@ -53,15 +57,9 @@ target_compile_options(
     "$<$<AND:$<COMPILE_LANGUAGE:C>,$<C_COMPILER_ID:MSVC>>:/utf-8>"
     "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/utf-8>"
     "$<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CXX_COMPILER_ID:MSVC>>:/EHsc>"
-    "$<$<AND:$<BOOL:${CAORS_ENABLE_ASAN}>,$<COMPILE_LANG_AND_ID:CXX,Clang,GNU>>:-fsanitize=address>"
-    "$<$<AND:$<BOOL:${CAORS_ENABLE_ASAN}>,$<COMPILE_LANG_AND_ID:CXX,Clang,GNU>>:-fno-omit-frame-pointer>"
 )
 
-target_link_options(
-  ${TARGET_NAME}
-  PUBLIC
-    "$<$<AND:$<BOOL:${CAORS_ENABLE_ASAN}>,$<LINK_LANG_AND_ID:CXX,Clang,GNU>>:-fsanitize=address>"
-)
+caors_target_asan(${TARGET_NAME} PUBLIC)
 
 target_include_directories(
   ${TARGET_NAME}
@@ -77,7 +75,6 @@ target_compile_definitions(
     CAORS_BUILDING_LIBRARY
   PUBLIC
     $<$<NOT:$<BOOL:${CAORS_BUILD_SHARED}>>:CAORS_STATIC_DEFINE>
-    $<$<BOOL:${CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE}>:CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=1>
     CAORS_USE_DEBUG_OUTPUT=$<BOOL:${CAORS_USE_DEBUG_OUTPUT}>
     CAORS_USE_LOG=$<BOOL:${CAORS_USE_LOG}>
     CAORS_USE_LOG_SEVERITY=${CAORS_USE_LOG_SEVERITY}

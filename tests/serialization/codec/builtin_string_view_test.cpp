@@ -1,106 +1,136 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 原测试文件：serialization_builtin_string_view_codec_built_in_codecs_reject_string_view_deserialization_test.cpp
-
 #include "serialization_test_support.h"
-
-#include <string_view>
-
-using namespace caors::tests::serialization;
 
 namespace {
+using namespace caors;
+namespace ser = caors::serialization;
 
-void require_codec_string_view_actor_metadata() {
-  require_serializable_property_type<codec_string_view_actor>(
-      "caors.test.serialization.codec_string_view_actor", "name", &codec_string_view_actor::name);
+struct text_snapshot {
+  static error write(ser::writer& out, const std::string_view& text) {
+    return out.write_string(text);
+  }
+};
+
+struct scores_snapshot {
+  static error write(ser::writer& out, const std::span<int>& scores) {
+    if (auto status = out.begin_sequence(core::sequence_mode::positional, scores.size()))
+      return status;
+    for (auto score : scores)
+      if (auto status = out.write_i64(score))
+        return status;
+    return out.end_sequence();
+  }
+};
+
+constexpr auto text_id = guid::literal("32eb257a-83b3-4638-b352-74be780beea6");
+
+TEST_CASE("借用文本不能通过内建 Scalar 获得持久化资格", "[serialization]") {
+  meta::registry_builder types;
+  SECTION("默认策略") {}
+  SECTION("显式选择 Scalar") {
+    REQUIRE_FALSE(types.type<std::string_view>(text_id)
+                      .metadata(ser::use_capability<meta::cap::scalar>{})
+                      .commit());
+  }
+  auto registry = types.build().value();
+  for (auto operation : {ser::plan_operation::capture, ser::plan_operation::restore_into}) {
+    ser::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root<std::string_view>(operation));
+    auto rejected = plans.build();
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().cause == ser::errc::unsupported);
+  }
 }
 
+TEST_CASE("显式只写 Codec 生成独立的文本和序列快照", "[serialization][codec]") {
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<std::string_view>(text_id)
+                    .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
+                    .commit());
+  REQUIRE_FALSE(types.type<std::span<int>>(guid::literal("c6943dc5-6625-4418-bf18-cf682e062ad4"))
+                    .capability(ser::cap::codec::of<std::span<int>, scores_snapshot>())
+                    .commit());
+  auto registry = types.build().value();
+  const auto text_type = registry.resolve<std::string_view>();
+  const auto scores_type = registry.resolve<std::span<int>>();
+  ser::plan_set_builder plans{registry};
+  REQUIRE_FALSE(plans.add_root(text_type, ser::plan_operation::capture));
+  REQUIRE_FALSE(plans.add_root(scores_type, ser::plan_operation::capture));
+  const auto owned_text = registry.resolve<std::string>();
+  const auto owned_scores = registry.resolve<std::vector<int>>();
+  REQUIRE_FALSE(plans.add_root(owned_text, ser::plan_operation::restore_into));
+  REQUIRE_FALSE(plans.add_root(owned_scores, ser::plan_operation::restore_into));
+  auto frozen = plans.build().value();
+
+  const auto text = [&] {
+    std::string storage = "a borrowed name";
+    std::string_view view{storage};
+    return frozen.find(text_type).value().capture(meta::make_any_ref(text_type, view)).value();
+  }();
+  std::string restored_text;
+  REQUIRE(frozen.find(owned_text)
+              .value()
+              .restore_into(meta::make_any_ref(owned_text, restored_text), text));
+  CHECK(restored_text == "a borrowed name");
+
+  const auto scores = [&] {
+    std::array storage{4, 7};
+    std::span<int> view{storage};
+    return frozen.find(scores_type).value().capture(meta::make_any_ref(scores_type, view)).value();
+  }();
+  std::vector<int> restored_scores;
+  REQUIRE(frozen.find(owned_scores)
+              .value()
+              .restore_into(meta::make_any_ref(owned_scores, restored_scores), scores));
+  CHECK(restored_scores == std::vector<int>{4, 7});
+
+  for (auto type : {text_type, scores_type}) {
+    for (auto operation : {ser::plan_operation::restore_into, ser::plan_operation::construct,
+                           ser::plan_operation::replace}) {
+      ser::plan_set_builder readers{registry};
+      REQUIRE_FALSE(readers.add_root(type, operation));
+      auto rejected = readers.build();
+      REQUIRE_FALSE(rejected);
+      CHECK(rejected.error().cause == ser::errc::unsupported);
+    }
+  }
+}
+
+TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报告字段名", "[serialization][codec]") {
+  struct label {
+    std::string_view name;
+  };
+  meta::registry_builder types;
+  REQUIRE_FALSE(types.type<std::string_view>(text_id)
+                    .capability(ser::cap::codec::of<std::string_view, text_snapshot>())
+                    .commit());
+  REQUIRE_FALSE(types.type<label>(guid::literal("2d94082c-c7af-45a4-86e4-2e774e6e95c7"))
+                    .property<&label::name>("name")(ser::field{})
+                    .metadata(ser::record{})
+                    .commit());
+  auto registry = types.build().value();
+  const auto type = registry.resolve<label>();
+  ser::plan_set_builder writer{registry};
+  REQUIRE_FALSE(writer.add_root(type, ser::plan_operation::capture));
+  const auto plans = writer.build().value();
+  const auto plan = plans.find(type).value();
+  const auto snapshot = [&] {
+    std::string temporary = "borrowed from the game";
+    label source{temporary};
+    return plan.capture(meta::make_any_ref(type, source)).value();
+  }();
+  const auto* field = snapshot.find_field("name");
+  REQUIRE(field);
+  REQUIRE(field->content.as_string());
+  CHECK(*field->content.as_string() == "borrowed from the game");
+
+  ser::plan_set_builder reader{registry};
+  REQUIRE_FALSE(reader.add_root(type, ser::plan_operation::restore_into));
+  const auto rejected = reader.build();
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == ser::errc::unsupported);
+  CHECK(rejected.error().path == vector<string>{"name"});
+}
 } // namespace
-
-TEST_CASE("serialization - built in codecs reject string view deserialization", "[serialization]") {
-  require_codec_string_view_actor_metadata();
-
-  codec_string_view_actor actor{std::string_view{"original"}};
-  const caors::error result = caors::read_json_from(actor, R"({"name":"Ada"})");
-
-  CHECK(result.failed());
-  CHECK(result.domain() == caors::error_domain::serialization);
-  CHECK(result.value() == caors::errc::unsupported);
-  CHECK(actor.name == "original");
-}
-
-// 原测试文件：serialization_builtin_string_view_codec_built_in_codecs_serialize_string_view_fields_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <string_view>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - built in codecs serialize string view fields", "[serialization]") {
-  require_codec_string_view_actor_metadata();
-
-  const codec_string_view_actor actor{std::string_view{"Ada"}};
-  const caors::serialization::serialization_text_result text = caors::serialization::to_text(actor);
-
-  REQUIRE(text.succeeded());
-  CHECK(text.value == R"({"name":"Ada"})");
-}
-
-// 原测试文件：serialization_builtin_string_view_codec_string_view_deserialization_can_use_explicit_backing_storage_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <string_view>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - string view deserialization can use explicit backing storage",
-          "[serialization]") {
-  require_codec_string_view_actor_metadata();
-
-  codec_string_view_actor actor{std::string_view{"original"}};
-  caors::serialization::string_storage storage;
-  caors::serialization::context context{};
-  context.state.storage.string_view_storage = &storage;
-
-  const caors::error result = caors::read_json_from(context, actor, R"({"name":"Ada"})");
-
-  REQUIRE(result.succeeded());
-  REQUIRE(storage.size() == 1);
-  CHECK(actor.name == "Ada");
-}
-
-// 原测试文件：serialization_builtin_string_view_codec_string_view_storage_keeps_multiple_deserialized_strings_test.cpp
-
-#include "serialization_test_support.h"
-
-#include <string_view>
-
-using namespace caors::tests::serialization;
-
-TEST_CASE("serialization - string view storage keeps multiple deserialized strings",
-          "[serialization]") {
-  REQUIRE(registration_result_ok(caors::registration::type_<codec_string_view_pair_actor>(
-                                     "caors.test.serialization.codec_string_view_pair_actor")
-                                     .meta()
-                                     .property("first", &codec_string_view_pair_actor::first)
-                                     .property("second", &codec_string_view_pair_actor::second)
-                                     .serialization()
-                                     .commit()));
-
-  codec_string_view_pair_actor actor{};
-  caors::serialization::string_storage storage;
-  caors::serialization::context context{};
-  context.state.storage.string_view_storage = &storage;
-
-  const caors::error result =
-      caors::read_json_from(context, actor, R"({"first":"Ada","second":"Mina"})");
-
-  REQUIRE(result.succeeded());
-  CHECK(actor.first == "Ada");
-  CHECK(actor.second == "Mina");
-  CHECK(actor.first.data() != actor.second.data());
-  CHECK(storage.size() == 2);
-}

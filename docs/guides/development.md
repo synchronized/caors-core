@@ -8,6 +8,16 @@
 文档的职责、目录、事实来源、计划收尾及验收记录规则见
 [项目文档规范](../../DOCUMENTATION_GUIDE.md)。
 
+## 游戏底座的设计取舍
+
+- 从具体调用方出发。新增公共类型、策略或扩展点时，说明哪个游戏运行时或工具场景需要它，现有接口在哪一步表达不了需求。标准库类型、已有能力或模块内函数能够完整表达契约时，优先复用。
+- 按数据和代码的所有者划分职责。CAORS 提供可独立使用的值、反射、序列化和执行机制。资源加载、World/ECS、Prefab 合并、编辑器交互和文件提交由宿主组合。比如，读取资产引用只还原持久身份，何时加载资产由宿主决定。
+- 先定义可观察的行为，再选择实现。公共入口说明谁拥有结果、借用何时失效、哪些输入会失败，以及失败后目标可能发生的变化。格式、线程模型或分配器的内部优化都应遵守这些契约。
+- 用实际负载决定性能取舍。配置读取关注可诊断性，批量资源或存档读写关注临时分配、峰值内存和尾延迟。出现两种有实质成本差异的方案时，用同一份代表性数据比较；有益于一种负载的快路径可以留在后端。
+- Alpha 重构允许替换公共接口。源码兼容和已写出的数据分开评估，用真实格式样本确定要迁移的语义。设计给出的候选签名按实现和调用方校正，版本承诺的调整在活动计划和版本范围中明确记录。
+
+以上取舍依据[架构设计中的基础需求和模块边界](../plans/foundation/architecture.md)。
+
 ## 目录结构
 
 ```text
@@ -28,6 +38,7 @@
 ## 代码规范
 
 - 使用 C++20，不引入低于项目标准的兼容写法。
+- 自有普通头文件使用 `#pragma once`，放在文件顶部的版权声明之后。
 - 采用偏 STL / RTTR 的库风格：公共 API 使用小写下划线命名，例如 `get_version()`。
 - 仅在单个 `.cpp` 文件内部使用的自由函数、变量和辅助类型应放入匿名 namespace，避免暴露翻译单元外符号。
 - CMake 使用 target-based 写法，优先使用 `target_sources`、`target_include_directories`、`target_link_libraries` 和 `target_compile_features`。
@@ -60,9 +71,9 @@ CMake 约定的 `CMakeLists.txt`、`caorsConfig.cmake.in` 和生成的包文件�
 - 不把低层策略对象、临时结果、请求状态、配置条目、注册 helper、`*_ops`、`*_fn` 或 source/provider/loader
   这类组合件放入根命名空间。新增根别名前应确认它比模块命名空间更清晰，并且不会扩大普通用户的 API 表面噪声。
 - 当前允许保留在根命名空间的典型类别包括：基础错误和值结果类型、核心容器和字符串、GUID / type_id
-  这类基础身份、内存资源基础 API、`meta::any` / `any_ref` / `variant` 这类跨模块值类型、对象的高频语义别名、
-  以及 `serialize` / `deserialize` / `to_value` / `to_string` 这类顶层操作入口。
-- events、tasks、plugins 的公开 API 默认只放在对应模块命名空间；对象模块只把高频身份、引用和 handle
+  这类基础身份、内存资源基础 API、`meta::any` / `any_ref` / `variant` 这类跨模块值类型和对象的高频语义别名。
+  序列化格式操作位于 `caors::serialization::json` 和 `caors::serialization::messagepack`。
+- events、tasks、platform 的公开 API 默认只放在对应模块命名空间；对象模块只把高频身份、引用和 handle
   类型放入根命名空间，manager、index、resolver、source、provider、loader、request 等组合件不放根命名空间。
 - 不保留阻碍模块边界收敛的旧兼容转发头。meta value 相关代码统一使用
   `caors/meta/value*.h` 与 `caors::meta::*`。

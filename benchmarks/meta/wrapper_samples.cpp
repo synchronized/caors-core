@@ -3,12 +3,11 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/config.h"
-#include "caors/meta/context.h"
-#include "caors/meta/detail/method_record.h"
-#include "caors/meta/detail/property_record.h"
-#include "caors/meta/detail/static_type_record_model.h"
+#include "caors/meta/detail/method/data.h"
+#include "caors/meta/detail/type_descriptor_model.h"
+#include "caors/meta/detail/property/data.h"
 #include "caors/meta/property_accessor.h"
+#include "caors/meta/registry.h"
 #include "caors/registration.h"
 
 #include <algorithm>
@@ -43,17 +42,6 @@ template <std::size_t Index> struct method_registration_sample {
   void reset() noexcept { value = 0; }
 };
 
-struct default_resource_scope final {
-  explicit default_resource_scope(memory_resource* resource) noexcept
-      : previous(set_default_memory_resource(resource)) {}
-
-  default_resource_scope(const default_resource_scope&) = delete;
-  default_resource_scope& operator=(const default_resource_scope&) = delete;
-  ~default_resource_scope() { (void)set_default_memory_resource(previous); }
-
-  memory_resource* previous = nullptr;
-};
-
 [[nodiscard]] std::string_view make_type_name(std::span<char> buffer, std::string_view prefix,
                                               std::size_t index) {
   if (buffer.size() <= prefix.size()) {
@@ -69,7 +57,7 @@ struct default_resource_scope final {
 }
 
 template <typename T> void warm_registration_type(std::string_view name) {
-  (void)meta::detail::static_type_record_ptr_of<T>();
+  (void)meta::detail::type_descriptor_of<T>();
   (void)string_name{name};
 }
 
@@ -88,27 +76,26 @@ template <std::size_t... Index> void warm_method_registration_types(std::index_s
    ...);
 }
 
-template <std::size_t Index> [[nodiscard]] error register_property_sample(meta::context& context) {
+template <std::size_t Index>
+[[nodiscard]] error register_property_sample(meta::registry& registry) {
   using sample_type = property_registration_sample<Index>;
   std::array<char, 64> name{};
   const std::string_view type_name =
       make_type_name(name, "caors.benchmark.wrapper.property.", Index);
-  return registration::type_<sample_type>(context, type_name)
-      .meta()
+  return registration::type_<sample_type>(registry, type_name)
       .property("member", &sample_type::member)
       .property("accessor", &sample_type::get_accessor, &sample_type::set_accessor)
       .property_readonly("readonly", &sample_type::get_readonly)
       .commit();
 }
 
-template <std::size_t Index> [[nodiscard]] error register_method_sample(meta::context& context) {
+template <std::size_t Index> [[nodiscard]] error register_method_sample(meta::registry& registry) {
   using sample_type = method_registration_sample<Index>;
   using unary_method = int (sample_type::*)(int) noexcept;
   using binary_const_method = int (sample_type::*)(int, int) const noexcept;
   std::array<char, 64> name{};
   const std::string_view type_name = make_type_name(name, "caors.benchmark.wrapper.method.", Index);
-  return registration::type_<sample_type>(context, type_name)
-      .meta()
+  return registration::type_<sample_type>(registry, type_name)
       .method("add", static_cast<unary_method>(&sample_type::add))
       .method("add", static_cast<binary_const_method>(&sample_type::add))
       .method("reset", &sample_type::reset)
@@ -116,28 +103,27 @@ template <std::size_t Index> [[nodiscard]] error register_method_sample(meta::co
 }
 
 template <std::size_t... Index>
-[[nodiscard]] error register_property_samples(meta::context& context,
+[[nodiscard]] error register_property_samples(meta::registry& registry,
                                               std::index_sequence<Index...>) {
   error status{};
-  ((status = status.failed() ? status : register_property_sample<Index>(context)), ...);
+  ((status = status.failed() ? status : register_property_sample<Index>(registry)), ...);
   return status;
 }
 
 template <std::size_t... Index>
-[[nodiscard]] error register_method_samples(meta::context& context, std::index_sequence<Index...>) {
+[[nodiscard]] error register_method_samples(meta::registry& registry,
+                                            std::index_sequence<Index...>) {
   error status{};
-  ((status = status.failed() ? status : register_method_sample<Index>(context)), ...);
+  ((status = status.failed() ? status : register_method_sample<Index>(registry)), ...);
   return status;
 }
 
 template <typename Register>
 [[nodiscard]] memory_statistics measure_registration_allocations(Register&& register_samples) {
-  tracking_resource tracking{&get_system_memory_resource()};
+  tracking_resource tracking{&caors::base::default_resource()};
   {
-    default_resource_scope resource_scope{&tracking};
-    meta::registry registry{};
-    meta::context context{registry};
-    const error status = std::forward<Register>(register_samples)(context);
+    meta::registry registry{meta::registry_options{.internal_resource = &tracking}};
+    const error status = std::forward<Register>(register_samples)(registry);
     if (status.failed()) {
       std::cerr << "统计 meta wrapper 注册分配失败，错误码: " << status.value() << '\n';
       std::exit(EXIT_FAILURE);
@@ -186,16 +172,16 @@ void print_registration_statistics(std::string_view name, const memory_statistic
 
 void print_meta_wrapper_layout_samples() {
   std::cout << "\nMeta wrapper layout samples\n";
-  print_layout("meta.detail.property_wrapper", sizeof(meta::detail::property_wrapper),
-               alignof(meta::detail::property_wrapper));
-  print_layout("meta.detail.property_record", sizeof(meta::detail::property_record),
-               alignof(meta::detail::property_record));
-  print_layout("meta.detail.method_wrapper", sizeof(meta::detail::method_wrapper),
-               alignof(meta::detail::method_wrapper));
-  print_layout("meta.detail.method_wrapper_state", sizeof(meta::detail::method_wrapper_state),
-               alignof(meta::detail::method_wrapper_state));
-  print_layout("meta.detail.method_record", sizeof(meta::detail::method_record),
-               alignof(meta::detail::method_record));
+  print_layout("meta.detail.property_ops", sizeof(meta::detail::property_ops),
+               alignof(meta::detail::property_ops));
+  print_layout("meta.detail.property_data", sizeof(meta::detail::property_data),
+               alignof(meta::detail::property_data));
+  print_layout("meta.detail.method_ops", sizeof(meta::detail::method_ops),
+               alignof(meta::detail::method_ops));
+  print_layout("meta.detail.method_signature", sizeof(meta::detail::method_signature),
+               alignof(meta::detail::method_signature));
+  print_layout("meta.detail.method_data", sizeof(meta::detail::method_data),
+               alignof(meta::detail::method_data));
   print_layout("meta.property", sizeof(meta::property), alignof(meta::property));
   print_layout("meta.method", sizeof(meta::method), alignof(meta::method));
   print_layout("meta.property_accessor", sizeof(meta::property_accessor),
@@ -204,12 +190,6 @@ void print_meta_wrapper_layout_samples() {
 
 void print_meta_wrapper_registration_samples() {
   std::cout << "\nMeta wrapper registration allocation samples\n";
-  if constexpr (!config::internal_allocations_use_default_resource) {
-    std::cout
-        << "disabled: configure with "
-           "CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE=ON to collect registration samples\n";
-    return;
-  }
 
   (void)string_name{"member"};
   (void)string_name{"accessor"};
@@ -220,13 +200,14 @@ void print_meta_wrapper_registration_samples() {
   warm_method_registration_types(std::make_index_sequence<registration_sample_count>{});
 
   const memory_statistics empty =
-      measure_registration_allocations([](meta::context&) { return error{}; });
-  const memory_statistics properties = measure_registration_allocations([](meta::context& context) {
-    return register_property_samples(context,
-                                     std::make_index_sequence<registration_sample_count>{});
-  });
-  const memory_statistics methods = measure_registration_allocations([](meta::context& context) {
-    return register_method_samples(context, std::make_index_sequence<registration_sample_count>{});
+      measure_registration_allocations([](meta::registry&) { return error{}; });
+  const memory_statistics properties =
+      measure_registration_allocations([](meta::registry& registry) {
+        return register_property_samples(registry,
+                                         std::make_index_sequence<registration_sample_count>{});
+      });
+  const memory_statistics methods = measure_registration_allocations([](meta::registry& registry) {
+    return register_method_samples(registry, std::make_index_sequence<registration_sample_count>{});
   });
 
   std::cout << "meta.registration.empty_registry"

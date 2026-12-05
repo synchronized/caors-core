@@ -32,11 +32,8 @@ void tracking_resource::reset_statistics() noexcept {
   peak_bytes_in_use_.store(0, std::memory_order_relaxed);
 }
 
-void* tracking_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
-  void* ptr = upstream_->try_allocate(size, alignment);
-  if (ptr == nullptr) {
-    return nullptr;
-  }
+void* tracking_resource::do_allocate(std::size_t size, std::size_t alignment) {
+  void* ptr = upstream_->allocate(size, alignment);
 
   allocation_count_.fetch_add(1, std::memory_order_relaxed);
   bytes_allocated_.fetch_add(size, std::memory_order_relaxed);
@@ -54,6 +51,8 @@ void tracking_resource::do_deallocate(void* ptr, std::size_t size, std::size_t a
   detail::subtract_saturating(bytes_in_use_, size);
 }
 
-bool tracking_resource::do_is_equal(const memory_resource&) const noexcept { return false; }
+bool tracking_resource::do_is_equal(const memory_resource& other) const noexcept {
+  return this == &other;
+}
 
 } // namespace caors::memory

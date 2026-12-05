@@ -3,12 +3,10 @@
 
 #include "caors/meta/method.h"
 
-#include "caors/core/containers.h"
-#include "caors/meta/detail/method_access.h"
-#include "caors/meta/detail/method_record.h"
-#include "caors/meta/instance.h"
-
-#include "detail/registry_state.h"
+#include "caors/meta/detail/method/overload_set_data.h"
+#include "detail/method/access.h"
+#include "caors/meta/detail/type_access.h"
+#include "detail/member_address.h"
 
 #include <optional>
 #include <utility>
@@ -16,17 +14,61 @@
 namespace caors::meta {
 namespace {
 
-[[nodiscard]] const metadata_map& empty_metadata_map() noexcept {
-  static const metadata_map empty{
-      typename metadata_map::allocator_type{&memory::process_resource()}};
-  return empty;
+const argument& parameter_of(const argument& value) noexcept { return value; }
+const argument& parameter_of(const named_argument& value) noexcept { return value.value; }
+
+template <typename Arg>
+bool arguments_in_context(const meta::type& owner, std::span<const Arg> args) noexcept {
+  const auto* registry = detail::type_access::registry_of(owner);
+  if (!registry || !registry->frozen())
+    return true;
+  for (const auto& item : args)
+    if (detail::type_access::registry_of(parameter_of(item).get_type()) != registry)
+      return false;
+  return true;
 }
 
-[[nodiscard]] detail::layer_call_guard
-call_guard_for(const std::shared_ptr<detail::registry_layer_state>& layer) noexcept {
-  return detail::layer_call_guard{layer};
+template <typename Record, typename Arg, cap::access A>
+invoke_result invoke_member(const Record* record, const meta::type& owner,
+                            const detail::member_path* path, basic_any_ref<A> host,
+                            std::span<const Arg> args, argument_match_options options,
+                            bool allow_reference = true) {
+  if (!record)
+    return invoke_result::failed(invoke_failure_reason::invalid_method);
+  const auto* address = detail::member_address(owner, host, path);
+  if (!address)
+    return invoke_result::failed(invoke_failure_reason::invalid_object);
+  if (!arguments_in_context(owner, args))
+    return invoke_result::failed(invoke_failure_reason::argument_mismatch);
+  return record->invoke(address, host.writable(), args,
+                        {options, detail::type_access::registry_of(owner), allow_reference});
 }
 
+template <typename Record, typename Arg>
+invoke_result invoke_global(const Record* record, const meta::type& owner, std::span<const Arg> args,
+                            argument_match_options options, bool allow_reference = true) {
+  if (!record)
+    return invoke_result::failed(invoke_failure_reason::invalid_method);
+  if (!arguments_in_context(owner, args))
+    return invoke_result::failed(invoke_failure_reason::argument_mismatch);
+  return record->invoke(nullptr, false, args,
+                        {options, detail::type_access::registry_of(owner), allow_reference});
+}
+
+template <typename Arg>
+method_match_result match_overload(const detail::overload_set_data* group, const meta::type& owner,
+                                   const detail::member_path* path, std::span<const Arg> args,
+                                   argument_match_options options) {
+  if (!group || !arguments_in_context(owner, args))
+    return method_match_result::none();
+  const auto result = group->match(args, {options, detail::type_access::registry_of(owner)});
+  if (result.kind == method_match_kind::ambiguous)
+    return method_match_result::ambiguous();
+  if (!result.matched())
+    return method_match_result::none();
+  return method_match_result::matched(detail::method_access::make(result.method, owner, path),
+                                      result.kind);
+}
 } // namespace
 
 invoke_result invoke_result::value(any value) {
@@ -51,167 +93,124 @@ invoke_result invoke_result::reference(any_ref ref) noexcept {
   return result;
 }
 
-method::method(const detail::method_record* method,
-               std::shared_ptr<detail::registry_layer_state> layer) noexcept
-    : method_(method), layer_(std::move(layer)) {}
+invoke_result invoke_result::reference(const_any_ref ref) noexcept {
+  if (!ref) {
+    return failed();
+  }
 
-bool method::valid() const noexcept {
-  return method_ != nullptr && (layer_ == nullptr || layer_->active()) && method_->valid();
+  invoke_result result{};
+  result.kind_ = invoke_result_kind::const_reference;
+  result.ref_ = ref;
+  return result;
 }
 
-core::string_name method::name() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->name() : core::string_name{};
+method::method(const detail::method_data* method, meta::type owner,
+               const detail::member_path* path) noexcept
+    : owner_(std::move(owner)), path_(path), method_(method) {}
+
+bool method::valid() const noexcept { return method_ != nullptr && method_->valid(); }
+
+base::string_name method::name() const noexcept {
+  const detail::method_data* method = info();
+  return method != nullptr ? method->name : base::string_name{};
 }
 
 meta::type method::get_owner_type() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->get_owner_type() : meta::type{};
+  const detail::method_data* method = info();
+  return method != nullptr ? method->get_owner_type(detail::type_access::registry_of(owner_))
+                           : meta::type{};
 }
 
 meta::type method::get_return_type() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->get_return_type() : meta::type{};
+  const detail::method_data* method = info();
+  return method != nullptr ? method->get_return_type(detail::type_access::registry_of(owner_))
+                           : meta::type{};
 }
 
-std::size_t method::parameter_count() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->parameter_count() : 0;
+invoke_result_kind method::return_kind() const noexcept {
+  const auto* record = info();
+  return record ? record->signature().return_kind : invoke_result_kind::failed;
 }
+
+std::span<const parameter_descriptor> method::parameters() const noexcept {
+  const auto* record = info();
+  return record ? record->signature().parameters : std::span<const parameter_descriptor>{};
+}
+
+std::size_t method::parameter_count() const noexcept { return parameters().size(); }
 
 std::optional<meta::type> method::get_parameter_type(std::size_t index) const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->get_parameter_type(index) : std::nullopt;
+  const detail::method_data* method = info();
+  return method != nullptr
+             ? method->get_parameter_type(index, detail::type_access::registry_of(owner_))
+             : std::nullopt;
 }
 
-core::string_name method::get_parameter_name(std::size_t index) const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->get_parameter_name(index) : core::string_name{};
+base::string_name method::get_parameter_name(std::size_t index) const noexcept {
+  const detail::method_data* method = info();
+  return method != nullptr ? method->get_parameter_name(index) : base::string_name{};
 }
 
 bool method::const_method() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr && method->const_method();
+  const detail::method_data* method = info();
+  return method != nullptr && method->signature().const_method;
 }
 
-const meta::metadata_map& method::metadata() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->metadata() : empty_metadata_map();
-}
-
-const meta::metadata_value* method::find_metadata(meta::metadata_key key) const noexcept {
-  return meta::find_metadata(metadata(), key);
+const metadata_set& method::metadata() const noexcept {
+  const auto* record = info();
+  return record && record->metadata ? *record->metadata : detail::empty_metadata_set();
 }
 
 bool method::matches_arguments(std::span<const argument> arguments,
                                argument_match_options options) const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr && method->matches_arguments(arguments, options);
+  const detail::method_data* method = info();
+  return method != nullptr && arguments_in_context(owner_, arguments) &&
+         method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});
 }
 
 bool method::matches_arguments(std::span<const named_argument> arguments,
                                argument_match_options options) const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr && method->matches_arguments(arguments, options);
+  const detail::method_data* method = info();
+  return method != nullptr && arguments_in_context(owner_, arguments) &&
+         method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});
 }
 
 std::size_t method::default_argument_count() const noexcept {
-  const detail::method_record* method = info();
-  return method != nullptr ? method->default_argument_count() : 0;
+  const detail::method_data* method = info();
+  return method != nullptr ? method->default_arguments.size() : 0;
 }
 
-invoke_result method::invoke_result_of(const instance& object, std::span<const argument> arguments,
-                                       argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_record* method = info();
-  if (method == nullptr || !object) {
-    return invoke_result::failed(method == nullptr ? invoke_failure_reason::invalid_method
-                                                   : invoke_failure_reason::invalid_object);
-  }
-
-  return method->invoke_result_of(object.writable() ? object.mutable_data() : object.data(),
-                                  object.writable(), arguments, options);
+invoke_result method::invoke(any_ref object, std::span<const argument> arguments,
+                             argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_result method::invoke_result_of(const instance& object,
-                                       std::span<const named_argument> arguments,
-                                       argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_record* method = info();
-  if (method == nullptr || !object) {
-    return invoke_result::failed(method == nullptr ? invoke_failure_reason::invalid_method
-                                                   : invoke_failure_reason::invalid_object);
-  }
-
-  return method->invoke_result_of(object.writable() ? object.mutable_data() : object.data(),
-                                  object.writable(), arguments, options);
+invoke_result method::invoke(const_any_ref object, std::span<const argument> arguments,
+                             argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_result method::invoke_result_of(std::span<const argument> arguments,
-                                       argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_record* method = info();
-  if (method == nullptr) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-
-  return method->invoke_result_of(nullptr, false, arguments, options);
+invoke_result method::invoke(any_ref object, std::span<const named_argument> arguments,
+                             argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_result method::invoke_result_of(std::span<const named_argument> arguments,
-                                       argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_record* method = info();
-  if (method == nullptr) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-
-  return method->invoke_result_of(nullptr, false, arguments, options);
+invoke_result method::invoke(const_any_ref object, std::span<const named_argument> arguments,
+                             argument_match_options options) const {
+  return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_value_result method::invoke(const instance& object, std::span<const meta::value> arguments,
-                                   argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_value_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_record* method = info();
-  if (method == nullptr || !object) {
-    return invoke_value_result::failed(method == nullptr ? invoke_failure_reason::invalid_method
-                                                         : invoke_failure_reason::invalid_object);
-  }
-
-  return method->invoke_runtime_value(object.writable() ? object.mutable_data() : object.data(),
-                                      object.writable(), arguments, options);
+invoke_result method::invoke(std::span<const argument> arguments,
+                             argument_match_options options) const {
+  return invoke_global(info(), owner_, arguments, options);
 }
 
-invoke_value_result method::invoke(std::span<const meta::value> arguments,
-                                   argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_value_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_record* method = info();
-  if (method == nullptr) {
-    return invoke_value_result::failed(invoke_failure_reason::invalid_method);
-  }
-
-  return method->invoke_runtime_value(nullptr, false, arguments, options);
+invoke_result method::invoke(std::span<const named_argument> arguments,
+                             argument_match_options options) const {
+  return invoke_global(info(), owner_, arguments, options);
 }
 
-const detail::method_record* method::info() const noexcept {
+const detail::method_data* method::info() const noexcept {
   if (!valid()) {
     return nullptr;
   }
@@ -219,180 +218,103 @@ const detail::method_record* method::info() const noexcept {
   return method_;
 }
 
-method_set::method_set(const detail::method_set_record* method_set,
-                       std::shared_ptr<detail::registry_layer_state> layer) noexcept
-    : method_set_(method_set), layer_(std::move(layer)) {}
+overload_set::overload_set(const detail::overload_set_data* data, meta::type owner,
+                           const detail::member_path* path) noexcept
+    : owner_(std::move(owner)), path_(path), data_(data) {}
 
-bool method_set::valid() const noexcept {
-  return method_set_ != nullptr && (layer_ == nullptr || layer_->active()) && method_set_->valid();
+bool overload_set::valid() const noexcept { return data_ != nullptr; }
+
+base::string_name overload_set::name() const noexcept {
+  return data_ ? data_->name() : base::string_name{};
 }
 
-core::string_name method_set::name() const noexcept {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? method_set->name() : core::string_name{};
+method
+detail::member_projection<method, detail::method_data>::operator()(std::size_t i) const noexcept {
+  return detail::method_access::make(first + i, owner, path);
 }
 
-std::size_t method_set::overload_count() const noexcept {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? method_set->overload_count() : 0;
+overload_range overload_set::overloads() const noexcept {
+  if (!data_)
+    return {};
+  auto records = data_->overloads();
+  return {records.size(), {owner_, records.data(), path_}};
 }
 
-method method_set::overload_at(std::size_t index) const {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? detail::method_access::make(method_set->overload_at(index), layer_)
-                               : method{};
+method overload_set::single() const {
+  return data_ ? detail::method_access::make(data_->single(), owner_, path_) : method{};
 }
 
-method method_set::single() const {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? detail::method_access::make(method_set->single(), layer_)
-                               : method{};
+method_match_result overload_set::match(std::span<const argument> arguments,
+                                        argument_match_options options) const {
+  return match_overload(data_, owner_, path_, arguments, options);
 }
 
-method_match_result method_set::match(std::span<const argument> arguments,
-                                      argument_match_options options) const {
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr) {
-    return method_match_result::none();
-  }
-
-  const detail::method_resolution result = method_set->match(arguments, options);
-  if (result.kind == method_match_kind::ambiguous) {
-    return method_match_result::ambiguous();
-  }
-
-  return result.matched() ? method_match_result::matched(
-                                detail::method_access::make(result.method, layer_), result.kind)
-                          : method_match_result::none();
+method_match_result overload_set::match(std::span<const named_argument> arguments,
+                                        argument_match_options options) const {
+  return match_overload(data_, owner_, path_, arguments, options);
 }
 
-method_match_result method_set::match(std::span<const named_argument> arguments,
-                                      argument_match_options options) const {
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr) {
-    return method_match_result::none();
-  }
-
-  const detail::method_resolution result = method_set->match(arguments, options);
-  if (result.kind == method_match_kind::ambiguous) {
-    return method_match_result::ambiguous();
-  }
-
-  return result.matched() ? method_match_result::matched(
-                                detail::method_access::make(result.method, layer_), result.kind)
-                          : method_match_result::none();
-}
-
-method method_set::resolve(std::span<const argument> arguments,
-                           argument_match_options options) const {
+method overload_set::resolve(std::span<const argument> arguments,
+                             argument_match_options options) const {
   return match(arguments, options).value();
 }
 
-method method_set::resolve(std::span<const named_argument> arguments,
-                           argument_match_options options) const {
+method overload_set::resolve(std::span<const named_argument> arguments,
+                             argument_match_options options) const {
   return match(arguments, options).value();
 }
 
-invoke_result method_set::invoke_result_of(const instance& object,
-                                           std::span<const argument> arguments,
-                                           argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr || !object) {
-    return invoke_result::failed(method_set == nullptr ? invoke_failure_reason::invalid_method
-                                                       : invoke_failure_reason::invalid_object);
-  }
-
-  return method_set->invoke_result_of(object.writable() ? object.mutable_data() : object.data(),
-                                      object.writable(), arguments, options);
+invoke_result overload_set::invoke(any_ref object, std::span<const argument> arguments,
+                                   argument_match_options options) const {
+  return invoke_positional(object, arguments, options, true);
 }
 
-invoke_result method_set::invoke_result_of(const instance& object,
-                                           std::span<const named_argument> arguments,
-                                           argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr || !object) {
-    return invoke_result::failed(method_set == nullptr ? invoke_failure_reason::invalid_method
-                                                       : invoke_failure_reason::invalid_object);
-  }
-
-  return method_set->invoke_result_of(object.writable() ? object.mutable_data() : object.data(),
-                                      object.writable(), arguments, options);
+invoke_result overload_set::invoke_positional(any_ref object, std::span<const argument> arguments,
+                                              argument_match_options options,
+                                              bool allow_reference) const {
+  return invoke_member(data_, owner_, path_, object, arguments, options, allow_reference);
 }
 
-invoke_result method_set::invoke_result_of(std::span<const argument> arguments,
-                                           argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-
-  return method_set->invoke_result_of(nullptr, false, arguments, options);
+invoke_result overload_set::invoke(const_any_ref object, std::span<const argument> arguments,
+                                   argument_match_options options) const {
+  return invoke_positional(object, arguments, options, true);
 }
 
-invoke_result method_set::invoke_result_of(std::span<const named_argument> arguments,
-                                           argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr) {
-    return invoke_result::failed(invoke_failure_reason::invalid_method);
-  }
-
-  return method_set->invoke_result_of(nullptr, false, arguments, options);
+invoke_result overload_set::invoke_positional(const_any_ref object,
+                                              std::span<const argument> arguments,
+                                              argument_match_options options,
+                                              bool allow_reference) const {
+  return invoke_member(data_, owner_, path_, object, arguments, options, allow_reference);
 }
 
-invoke_value_result method_set::invoke(const instance& object,
-                                       std::span<const meta::value> arguments,
-                                       argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_value_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr || !object) {
-    return invoke_value_result::failed(method_set == nullptr
-                                           ? invoke_failure_reason::invalid_method
-                                           : invoke_failure_reason::invalid_object);
-  }
-
-  return method_set->invoke_runtime_value(object.writable() ? object.mutable_data() : object.data(),
-                                          object.writable(), arguments, options);
+invoke_result overload_set::invoke(any_ref object, std::span<const named_argument> arguments,
+                                   argument_match_options options) const {
+  return invoke_member(data_, owner_, path_, object, arguments, options);
 }
 
-invoke_value_result method_set::invoke(std::span<const meta::value> arguments,
-                                       argument_match_options options) const {
-  const auto guard = call_guard_for(layer_);
-  if (!guard) {
-    return invoke_value_result::failed(invoke_failure_reason::invalid_method);
-  }
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr) {
-    return invoke_value_result::failed(invoke_failure_reason::invalid_method);
-  }
-
-  return method_set->invoke_runtime_value(nullptr, false, arguments, options);
+invoke_result overload_set::invoke(const_any_ref object, std::span<const named_argument> arguments,
+                                   argument_match_options options) const {
+  return invoke_member(data_, owner_, path_, object, arguments, options);
 }
 
-const detail::method_set_record* method_set::info() const noexcept {
-  if (!valid()) {
-    return nullptr;
-  }
+invoke_result overload_set::invoke(std::span<const argument> arguments,
+                                   argument_match_options options) const {
+  return invoke_positional(arguments, options, true);
+}
 
-  return method_set_;
+invoke_result overload_set::invoke_positional(std::span<const argument> arguments,
+                                              argument_match_options options,
+                                              bool allow_reference) const {
+  return invoke_global(data_, owner_, arguments, options, allow_reference);
+}
+
+invoke_result overload_set::invoke(std::span<const named_argument> arguments,
+                                   argument_match_options options) const {
+  return invoke_global(data_, owner_, arguments, options);
+}
+
+const registry* overload_set::context() const noexcept {
+  return detail::type_access::registry_of(owner_);
 }
 
 } // namespace caors::meta

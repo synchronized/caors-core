@@ -3,30 +3,36 @@
 
 // 原测试文件：value_any_copies_deeply_and_rejects_mismatched_writes_test.cpp
 
+#include "caors/meta/cap/sequence.h"
+#include "caors/meta/registry_builder.h"
 #include "meta_value_test_common.h"
 
 using namespace caors::tests::meta_value;
 
+static_assert(!std::is_copy_constructible_v<caors::any>);
+static_assert(!std::is_copy_assignable_v<caors::any>);
+
 TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   caors::any stored = caors::any::from(7);
-  caors::any copied = stored;
+  caors::any copied = stored.clone();
 
   REQUIRE(stored.try_set(8));
-  REQUIRE(copied.try_get<int>() != nullptr);
-  CHECK(*copied.try_get<int>() == 7);
-  CHECK(*stored.try_get<int>() == 8);
+  REQUIRE(copied.try_cast<const int>() != nullptr);
+  CHECK(*copied.try_cast<const int>() == 7);
+  CHECK(*stored.try_cast<const int>() == 8);
 
   float other = 1.0F;
   CHECK_FALSE(stored.matches_type<float>());
   CHECK_FALSE(stored.try_set(caors::any::from(other)));
-  CHECK(*stored.try_get<int>() == 8);
+  CHECK(*stored.try_cast<const int>() == 8);
 
   caors::any moved = std::move(stored);
   CHECK(moved.valid());
   CHECK_FALSE(stored.valid());
-  CHECK(*moved.try_get<int>() == 8);
+  CHECK(*moved.try_cast<const int>() == 8);
 }
 
 // 原测试文件：value_any_default_construction_can_use_memory_resource_test.cpp
@@ -36,20 +42,18 @@ TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::any stored = caors::any::default_construct(
-      caors::meta::id("caors.test.meta.any_resource_value"), &tracking);
+  caors::tracking_resource tracking(&caors::base::default_resource());
+  caors::any stored =
+      caors::any::default_construct(caors::meta::resolve<any_resource_value>(), &tracking);
 
   REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<any_resource_value>() != nullptr);
-  CHECK(stored.try_get<any_resource_value>()->value == 17);
-  CHECK(tracking.statistics().allocation_count == 1);
-  CHECK(tracking.statistics().bytes_in_use >= sizeof(any_resource_value));
-
+  REQUIRE(stored.try_cast<const any_resource_value>() != nullptr);
+  CHECK(stored.try_cast<const any_resource_value>()->value == 17);
+  CHECK(tracking.statistics().allocation_count == 0);
   stored.reset();
-  CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
@@ -60,16 +64,14 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - default constructs small trivial values inline", "[meta]") {
-  require_registered_type<tracked_small_trivial>("caors.test.meta.tracked_small_trivial");
   tracked_small_trivial::allocation_count = 0;
   tracked_small_trivial::deallocation_count = 0;
 
-  caors::any stored =
-      caors::any::default_construct(caors::meta::id("caors.test.meta.tracked_small_trivial"));
+  caors::any stored = caors::any::default_construct(caors::meta::resolve<tracked_small_trivial>());
 
   REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(stored.try_get<tracked_small_trivial>()->value == 0);
+  REQUIRE(stored.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(stored.try_cast<const tracked_small_trivial>()->value == 0);
   CHECK(tracked_small_trivial::allocation_count == 0);
 
   stored.reset();
@@ -84,45 +86,48 @@ TEST_CASE("meta any - default constructs small trivial values inline", "[meta]")
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
-  REQUIRE(
-      caors::registration::type_<reflected_value_holder>("caors.test.meta.value_reflected_holder")
-          .meta()
-          .property("value", &reflected_value_holder::value)
-          .property("readonly", &reflected_value_holder::readonly)
-          .commit() == caors::error{});
+  REQUIRE(caors::registration::type_<reflected_value_holder>(
+              test_registry, "caors.test.meta.value_reflected_holder")
+              .property("value", &reflected_value_holder::value)
+              .property("readonly", &reflected_value_holder::readonly)
+              .commit() == caors::error{});
 
   reflected_value_holder holder{1, 7};
   const caors::meta::property value =
-      require_reflected_field("caors.test.meta.value_reflected_holder", "value");
+      require_reflected_field(test_registry, "caors.test.meta.value_reflected_holder", "value");
   const caors::meta::property readonly =
-      require_reflected_field("caors.test.meta.value_reflected_holder", "readonly");
+      require_reflected_field(test_registry, "caors.test.meta.value_reflected_holder", "readonly");
 
-  caors::any copied = value.get_any(caors::meta::view(holder));
+  caors::any copied = value.get_any(caors::meta::make_any_ref(value.get_owner_type(), holder));
   CHECK(copied.valid());
   CHECK(copied.matches_type<int>());
-  REQUIRE(copied.try_get<int>() != nullptr);
-  CHECK(*copied.try_get<int>() == 1);
+  REQUIRE(copied.try_cast<const int>() != nullptr);
+  CHECK(*copied.try_cast<const int>() == 1);
 
   CHECK(copied.try_set(10));
-  CHECK(*copied.try_get<int>() == 10);
+  CHECK(*copied.try_cast<const int>() == 10);
   CHECK(holder.value == 1);
 
-  CHECK(value.try_set_any(caors::meta::view(holder), copied));
+  CHECK(value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder), copied));
   CHECK(holder.value == 10);
 
   caors::any mismatch = caors::any::from(2.0F);
-  CHECK_FALSE(value.try_set_any(caors::meta::view(holder), mismatch));
+  CHECK_FALSE(
+      value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder), mismatch));
   CHECK(holder.value == 10);
 
-  caors::any readonly_value = readonly.get_any(caors::meta::view(holder));
+  caors::any readonly_value =
+      readonly.get_any(caors::meta::make_any_ref(value.get_owner_type(), holder));
   CHECK(readonly_value.valid());
-  REQUIRE(readonly_value.try_get<int>() != nullptr);
-  CHECK(*readonly_value.try_get<int>() == 7);
+  REQUIRE(readonly_value.try_cast<const int>() != nullptr);
+  CHECK(*readonly_value.try_cast<const int>() == 7);
   CHECK(readonly_value.try_set(8));
-  CHECK(*readonly_value.try_get<int>() == 8);
-  CHECK_FALSE(readonly.try_set_any(caors::meta::view(holder), readonly_value));
+  CHECK(*readonly_value.try_cast<const int>() == 8);
+  CHECK_FALSE(readonly.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder),
+                                   readonly_value));
   CHECK(holder.readonly == 7);
 }
 
@@ -133,30 +138,27 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
-  tracked_large_trivial::allocation_count = 0;
-  tracked_large_trivial::deallocation_count = 0;
-
+  caors::tracking_resource tracking;
   tracked_large_trivial source{};
   source.value = 64;
-
-  caors::any stored = caors::any::from(source);
-  REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<tracked_large_trivial>() != nullptr);
-  CHECK(stored.try_get<tracked_large_trivial>()->value == 64);
-  CHECK(tracked_large_trivial::allocation_count == 1);
-
+  auto stored = caors::any::from(source, &tracking);
+  REQUIRE(stored);
+  REQUIRE(stored.try_cast<const tracked_large_trivial>());
+  CHECK(stored.try_cast<const tracked_large_trivial>()->value == 64);
+  CHECK(tracking.statistics().allocation_count == 1);
+  const auto* address = stored.data();
+  auto moved = std::move(stored);
+  CHECK(moved.data() == address);
   {
-    caors::any copied = stored;
-    REQUIRE(copied.try_get<tracked_large_trivial>() != nullptr);
-    CHECK(copied.try_get<tracked_large_trivial>()->value == 64);
-    CHECK(tracked_large_trivial::allocation_count == 2);
+    auto copied = moved.clone(&tracking);
+    REQUIRE(copied.try_cast<const tracked_large_trivial>());
+    CHECK(copied.try_cast<const tracked_large_trivial>()->value == 64);
+    CHECK(copied.data() != moved.data());
+    CHECK(tracking.statistics().allocation_count == 2);
   }
-
-  CHECK(tracked_large_trivial::deallocation_count == 1);
-
-  stored.reset();
-  CHECK(tracked_large_trivial::allocation_count == 2);
-  CHECK(tracked_large_trivial::deallocation_count == 2);
+  moved.reset();
+  CHECK(tracking.statistics().deallocation_count == 2);
+  CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
 // 原测试文件：value_any_noncopyable_fields_return_invalid_values_test.cpp
@@ -166,22 +168,24 @@ TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
-  REQUIRE(caors::registration::type_<move_only_value>("caors.test.meta.move_only_value")
-              .meta()
-              .property("value", &move_only_value::value)
-              .commit() == caors::error{});
+  REQUIRE(
+      caors::registration::type_<move_only_value>(test_registry, "caors.test.meta.move_only_value")
+          .property("value", &move_only_value::value)
+          .commit() == caors::error{});
 
   move_only_value holder{std::make_unique<int>(7)};
   const caors::meta::property field =
-      require_reflected_field("caors.test.meta.move_only_value", "value");
+      require_reflected_field(test_registry, "caors.test.meta.move_only_value", "value");
 
-  caors::any copied = field.get_any(caors::meta::view(holder));
+  caors::any copied = field.get_any(caors::meta::make_any_ref(field.get_owner_type(), holder));
   CHECK_FALSE(copied.valid());
 
   const move_only_value& readonly_holder = holder;
-  caors::any_ref referenced = field.get_ref(caors::meta::view_const(readonly_holder));
+  auto referenced = field.get_ref(
+      caors::meta::make_any_ref(field.get_owner_type(), std::as_const(readonly_holder)));
   CHECK(referenced.valid());
   CHECK_FALSE(referenced.writable());
   const std::unique_ptr<int>* stored = referenced.try_get<std::unique_ptr<int>>();
@@ -189,7 +193,8 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
   REQUIRE(*stored);
   CHECK(**stored == 7);
 
-  caors::any_ref writable = field.get_ref(caors::meta::view(holder));
+  caors::any_ref writable =
+      field.get_ref(caors::meta::make_any_ref(field.get_owner_type(), holder));
   CHECK(writable.valid());
   CHECK(writable.writable());
   std::unique_ptr<int>* writable_stored = writable.try_get_mutable<std::unique_ptr<int>>();
@@ -202,7 +207,7 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
   CHECK_FALSE(writable.try_set(replacement));
 
   int numeric = 15;
-  caors::any_ref numeric_ref = caors::any_ref::from(numeric);
+  caors::any_ref numeric_ref = caors::meta::make_any_ref(numeric);
   CHECK(numeric_ref.try_set(21));
   CHECK(numeric == 21);
 }
@@ -214,35 +219,41 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - creates static type views for unregistered nested vectors", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   std::vector<std::vector<int>> values{{1, 2}, {3}};
 
-  caors::any_ref reference = caors::any_ref::from(values);
+  caors::any_ref reference = caors::meta::make_any_ref(values);
   REQUIRE(reference.valid());
   CHECK(reference.get_type().name() == "std.vector<std.vector<int>>");
 
-  caors::meta::sequence_view outer = reference.get_capability<caors::meta::sequence_capability>();
+  auto outer =
+      reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   REQUIRE(outer.valid());
-  CHECK(outer.writable());
-  CHECK(static_cast<bool>(outer.get_value_type().id()));
-  CHECK_FALSE(caors::meta::find(outer.get_value_type().id()).registered());
-  CHECK(outer.get_value_type());
-  CHECK_FALSE(outer.get_value_type().registered());
-  CHECK(outer.get_value_type().name() == "std.vector<int>");
+  CHECK(outer.is_mutable());
+  const auto row_type = outer.get_type().capability<caors::meta::cap::sequence>().element_type();
+  REQUIRE(row_type);
+  CHECK(row_type.id());
+  CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(row_type));
+  CHECK(row_type.name() == "std.vector<int>");
 
-  caors::any_ref first_row = outer.element_ref(0);
+  caors::any_ref first_row = outer.at(0).try_borrow();
   REQUIRE(first_row.valid());
-  caors::meta::sequence_view inner = first_row.get_capability<caors::meta::sequence_capability>();
+  auto inner =
+      first_row.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+          .value();
   REQUIRE(inner.valid());
-  CHECK(inner.get_value_type().id() == caors::any::from(0).get_type().id());
+  CHECK(inner.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
+        caors::any::from(0).get_type().id());
 
-  caors::any_ref second = inner.element_ref(1);
+  caors::any_ref second = inner.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.try_set(8));
   CHECK(values[0][1] == 8);
 
-  CHECK(outer.append_value(caors::any::from(std::vector<int>{13, 21})));
+  CHECK(outer.insert(outer.size(), caors::any::from(std::vector<int>{13, 21})));
   REQUIRE(values.size() == 3);
   CHECK(values[2][0] == 13);
 }
@@ -254,41 +265,51 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - static type fields do not require container type registration", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
-  REQUIRE(caors::registration::type_<unregistered_nested_vector_holder>(
-              "caors.test.meta.unregistered_nested_vector_holder")
-              .meta()
-              .property("values", &unregistered_nested_vector_holder::values)
+  caors::meta::registry_builder builder;
+  REQUIRE(builder
+              .type<unregistered_nested_vector_holder>(
+                  {}, "caors.test.meta.unregistered_nested_vector_holder")
+              .property<&unregistered_nested_vector_holder::values>("values")
               .commit() == caors::error{});
 
-  auto reflected = caors::meta::find("caors.test.meta.unregistered_nested_vector_holder");
+  const auto registry = builder.build().value();
+  auto reflected = registry.resolve("caors.test.meta.unregistered_nested_vector_holder");
   REQUIRE(reflected);
   auto values_field = reflected.find_property("values");
   REQUIRE(values_field);
   CHECK(values_field.get_type().name() == "std.vector<std.vector<int>>");
   CHECK(values_field.size() == sizeof(std::vector<std::vector<int>>));
   CHECK(values_field.alignment() == alignof(std::vector<std::vector<int>>));
-  CHECK(values_field.kind() == caors::meta::type_kind::sequence);
-  CHECK(static_cast<bool>(values_field.get_value_type().id()));
-  CHECK_FALSE(caors::meta::find(values_field.get_value_type().id()).registered());
+  CHECK(values_field.get_type().capability<caors::meta::cap::sequence>());
+  CHECK(static_cast<bool>(
+      values_field.get_type().capability<caors::meta::cap::sequence>().element_type().id()));
+  CHECK_FALSE(
+      registry
+          .resolve(
+              values_field.get_type().capability<caors::meta::cap::sequence>().element_type().id())
+          .valid());
   CHECK(values_field.get_type());
-  CHECK_FALSE(values_field.get_type().registered());
-  CHECK(values_field.get_value_type());
-  CHECK_FALSE(values_field.get_value_type().registered());
+  CHECK_FALSE(registry.resolve(values_field.get_type().id()));
+  CHECK(values_field.get_type().capability<caors::meta::cap::sequence>().element_type());
 
   unregistered_nested_vector_holder holder{{{1, 2}, {3}}};
-  caors::meta::sequence_view outer = values_field.get_ref(caors::meta::view(holder))
-                                         .get_capability<caors::meta::sequence_capability>();
+  auto outer = values_field.get_ref(caors::meta::make_any_ref(reflected, holder))
+                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+                   .value();
   REQUIRE(outer.valid());
-  REQUIRE(outer.size().has_value());
-  CHECK(*outer.size() == 2);
+  CHECK(outer.size() == 2);
 
-  caors::meta::sequence_view inner =
-      outer.element_ref(0).get_capability<caors::meta::sequence_capability>();
+  auto inner = outer.at(0)
+                   .try_borrow()
+                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
+                   .value();
   REQUIRE(inner.valid());
-  CHECK(inner.get_element_type().id() == caors::any::from(0).get_type().id());
-  CHECK(inner.element_ref(0).try_set(5));
+  CHECK(inner.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
+        caors::any::from(0).get_type().id());
+  CHECK(inner.at(0).try_borrow().try_set(5));
   CHECK(holder.values[0][0] == 5);
 }
 
@@ -299,10 +320,11 @@ TEST_CASE("meta any - static type fields do not require container type registrat
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any_ref - references external typed values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   int source = 7;
-  caors::any_ref reference = caors::any_ref::from(source);
+  caors::any_ref reference = caors::meta::make_any_ref(source);
 
   CHECK(reference.valid());
   CHECK(reference.writable());
@@ -322,16 +344,15 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   CHECK(source == 17);
 
   const int readonly = 3;
-  caors::any_ref readonly_reference = caors::any_ref::from_const(readonly);
+  auto readonly_reference = caors::meta::make_any_ref(std::as_const(readonly));
   CHECK(readonly_reference.valid());
   CHECK_FALSE(readonly_reference.writable());
-  CHECK(readonly_reference.try_get_mutable<int>() == nullptr);
-  CHECK_FALSE(readonly_reference.try_set(4));
+  static_assert(std::same_as<decltype(readonly_reference.try_cast<int>()), const int*>);
   REQUIRE(readonly_reference.try_get<int>() != nullptr);
   CHECK(*readonly_reference.try_get<int>() == 3);
 
   int target = 0;
-  caors::any_ref target_reference = caors::any_ref::from(target);
+  caors::any_ref target_reference = caors::meta::make_any_ref(target);
   CHECK(target_reference.try_set(readonly_reference));
   CHECK(target == 3);
 }
@@ -343,7 +364,8 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
 using namespace caors::tests::meta_value;
 
 TEST_CASE("meta any - stores copied values", "[meta]") {
-  require_value_test_meta();
+  caors::meta::registry test_registry;
+  require_value_test_meta(test_registry);
 
   int source = 7;
   caors::any stored = caors::any::from(source);
@@ -356,18 +378,18 @@ TEST_CASE("meta any - stores copied values", "[meta]") {
   CHECK(stored.alignment() == alignof(int));
 
   source = 8;
-  const int* read = stored.try_get<int>();
+  const int* read = stored.try_cast<const int>();
   REQUIRE(read != nullptr);
   CHECK(*read == 7);
 
-  int* write = stored.try_get_mutable<int>();
+  int* write = stored.try_cast<int>();
   REQUIRE(write != nullptr);
   *write = 9;
   CHECK(source == 8);
-  CHECK(*stored.try_get<int>() == 9);
+  CHECK(*stored.try_cast<const int>() == 9);
 
   CHECK(stored.try_set(10));
-  CHECK(*stored.try_get<int>() == 10);
+  CHECK(*stored.try_cast<const int>() == 10);
 }
 
 // 原测试文件：value_any_stores_small_trivial_values_inline_test.cpp
@@ -384,26 +406,77 @@ TEST_CASE("meta any - stores small trivial values inline", "[meta]") {
   caors::any stored = caors::any::from(source);
 
   REQUIRE(stored.valid());
-  REQUIRE(stored.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(stored.try_get<tracked_small_trivial>()->value == 42);
+  REQUIRE(stored.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(stored.try_cast<const tracked_small_trivial>()->value == 42);
   CHECK(tracked_small_trivial::allocation_count == 0);
 
-  caors::any copied = stored;
-  REQUIRE(copied.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(copied.try_get<tracked_small_trivial>()->value == 42);
+  caors::any copied = stored.clone();
+  REQUIRE(copied.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(copied.try_cast<const tracked_small_trivial>()->value == 42);
   CHECK(tracked_small_trivial::allocation_count == 0);
 
   REQUIRE(stored.try_set(tracked_small_trivial{77}));
-  CHECK(stored.try_get<tracked_small_trivial>()->value == 77);
-  CHECK(copied.try_get<tracked_small_trivial>()->value == 42);
+  CHECK(stored.try_cast<const tracked_small_trivial>()->value == 77);
+  CHECK(copied.try_cast<const tracked_small_trivial>()->value == 42);
 
   caors::any moved = std::move(stored);
   CHECK_FALSE(stored.valid());
-  REQUIRE(moved.try_get<tracked_small_trivial>() != nullptr);
-  CHECK(moved.try_get<tracked_small_trivial>()->value == 77);
+  REQUIRE(moved.try_cast<const tracked_small_trivial>() != nullptr);
+  CHECK(moved.try_cast<const tracked_small_trivial>()->value == 77);
 
   moved.reset();
   copied.reset();
   CHECK(tracked_small_trivial::allocation_count == 0);
   CHECK(tracked_small_trivial::deallocation_count == 0);
+}
+
+namespace {
+struct borrow_only_value {
+  int value{};
+  ~borrow_only_value() noexcept(false) {}
+};
+struct movable_small_value {
+  int* destroyed;
+  explicit movable_small_value(int& counter) : destroyed(&counter) {}
+  movable_small_value(const movable_small_value&) = default;
+  movable_small_value(movable_small_value&& source) noexcept
+      : destroyed(std::exchange(source.destroyed, nullptr)) {}
+  ~movable_small_value() {
+    if (destroyed)
+      ++*destroyed;
+  }
+};
+}
+
+TEST_CASE("抛析构类型可反射借用但无法创建拥有值", "[meta]") {
+  using namespace caors::meta;
+  borrow_only_value source{17};
+  auto ref = caors::meta::make_any_ref(source);
+  REQUIRE(ref);
+  CHECK(ref.size() == sizeof(source));
+  CHECK(ref.get_type().storage_ops() == nullptr);
+  REQUIRE(ref.get_type().native_ops());
+  CHECK(ref.try_get<borrow_only_value>()->value == 17);
+  borrow_only_value replacement{29};
+  CHECK(ref.try_set(replacement));
+  CHECK(source.value == 29);
+  CHECK_FALSE(ref.to_any());
+  CHECK_FALSE(any::default_construct(ref.get_type()));
+}
+
+TEST_CASE("Any 内联搬迁非平凡小值并结束源对象寿命", "[meta]") {
+  caors::tracking_resource tracking;
+  int destroyed = 0;
+  movable_small_value source{destroyed};
+  auto original = caors::any::from(source, &tracking);
+  REQUIRE(original);
+  const void* previous = original.data();
+  auto moved = std::move(original);
+  CHECK_FALSE(original);
+  REQUIRE(moved.try_cast<const movable_small_value>());
+  CHECK(moved.data() != previous);
+  CHECK(moved.try_cast<const movable_small_value>()->destroyed == &destroyed);
+  CHECK(tracking.statistics().allocation_count == 0);
+  moved.reset();
+  CHECK(destroyed == 1);
 }

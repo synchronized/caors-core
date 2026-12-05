@@ -32,7 +32,7 @@ Windows/Linux 和 sanitizer 验证通过，记录 API 契约、线程模型及�
 
 ## 已确定取舍
 
-采用 `external_executor_context` 的拥有型 post/close 协议和 `external_executor` 所有者。上下文封闭队列并排空或销毁工作，适配器句柄可晚存活；接受后丢弃通过请求保护进入失败终态。同步执行可重入；不提供 libuv 实现，不改变 cache 所属线程规则。接口见[任务参考](../reference/tasks.md#外部-executor)。
+采用 `external_executor_context` 的拥有型 post/close 协议和 `external_executor` 所有者。上下文封闭队列并排空或销毁工作，适配器句柄可晚存活；接受后丢弃通过请求保护进入失败终态。同步执行可重入；不提供 libuv 实现，不改变 cache 所属线程规则。接口见[任务参考](../reference/tasks.md#从旧-tasks-迁移)。
 
 ## 验收收口
 

@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#pragma once
+
+#include <cstdint>
+
+namespace caors::serialization::json {
+
+/** @brief JSON 对象遇到重复 key 时的解析策略。 */
+enum class duplicate_key_policy {
+  /** @brief 保留第一项，后续同名成员会被忽略。 */
+  use_first,
+  /** @brief 保留最后一项，后续同名成员会覆盖前项。 */
+  use_last,
+  /** @brief 遇到重复 key 直接解析失败。 */
+  reject,
+};
+
+/** @brief JSON reader、writer 和 parser 的格式层选项。 */
+struct options {
+  /** @brief 是否输出换行和缩进；默认输出紧凑 JSON。 */
+  bool pretty = false;
+  /** @brief `pretty` 开启时每一层使用的空格数。 */
+  std::uint32_t indent = 2;
+  /** @brief parser 允许的最大对象 / 数组嵌套深度；0 表示不限制。 */
+  std::uint32_t max_parse_depth = 64;
+  /** @brief parser 是否允许对象和数组末尾多一个逗号。 */
+  bool allow_trailing_commas = false;
+  /** @brief parser 遇到对象重复 key 时的处理策略。 */
+  json::duplicate_key_policy duplicate_key_policy = json::duplicate_key_policy::reject;
+};
+
+} // namespace caors::serialization::json

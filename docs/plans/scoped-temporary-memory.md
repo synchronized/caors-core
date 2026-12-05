@@ -5,6 +5,8 @@
 
 ## 文档状态
 
+本文保留该阶段的设计与验收记录。当前版本的读入路径和结果所有权见[序列化参考](../reference/serialization.md#读取不可变值)。
+
 - 当前状态：实现与 Windows、Linux Clang/GCC、ASan 验证已完成；
 - 目标：为同步、嵌套调用提供低成本临时分配，并在作用域结束时回滚到进入前的位置；
 - 首个使用方：serialization 的 MessagePack writer/parser 和事务式容器读入；

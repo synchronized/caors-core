@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/core/value/builder.h"
+#include "caors/core/value/numeric.h"
+#include "caors/memory/tracking.h"
+
+#include <catch2/catch_all.hpp>
+
+namespace {
+using namespace caors::core;
+
+TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称可先释放", "[core]") {
+  value output;
+  constexpr std::string_view expected = "field-with-name-longer-than-inline-string-capacity";
+  {
+    caors::memory::tracking_resource scratch;
+    {
+      record_builder record{{}, &scratch};
+      std::string name(expected);
+      REQUIRE(record.insert(name, value{1}));
+      name.front() = '!';
+      CHECK_FALSE(record.insert(expected, value{4}));
+      CHECK_FALSE(record.set("missing", value{3}));
+      CHECK_FALSE(record.erase("missing"));
+      REQUIRE(record.set(expected, value{2}));
+      map_builder map{&scratch};
+      REQUIRE(map.insert(value{1}, value{3}));
+      REQUIRE(map.insert(value{1U}, value{4}));
+      CHECK_FALSE(map.insert(value{1U}, value{5}));
+      CHECK_FALSE(map.insert(value{1.0}, value{}));
+      REQUIRE(map.erase(value{1}));
+      REQUIRE(map.set(value{1U}, value{5}));
+      REQUIRE(record.insert("map", std::move(map).build().value()));
+      REQUIRE(record.insert("temporary", value{}));
+      REQUIRE(record.erase("temporary"));
+      output = std::move(record).build().value();
+    }
+    CHECK(scratch.statistics().allocation_count > 0);
+    CHECK(scratch.statistics().bytes_in_use == 0);
+  }
+  const auto& fields = output.as_record()->fields;
+  REQUIRE(fields.size() == 2);
+  CHECK(fields.front().name == expected);
+  CHECK(fields.front().content == value{2});
+  REQUIRE(fields.back().content.as_map()->entries.size() == 1);
+  CHECK(fields.back().content.as_map()->entries.front().key == value{1U});
+  CHECK(fields.back().content.as_map()->entries.front().content == value{5});
+}
+
+TEST_CASE("序列构建器检查身份且发布后保留空模式", "[core]") {
+  constexpr auto id = caors::base::guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40309");
+  sequence_builder seq{sequence_mode::identified};
+  CHECK_FALSE(seq.append({{}, value{7}}));
+  REQUIRE(seq.append({id, value{7}}));
+  CHECK_FALSE(seq.append({id, value{8}}));
+  REQUIRE(seq.set(0, value{9}));
+  CHECK_FALSE(seq.erase(1));
+  auto published = std::move(seq).build().value();
+  CHECK(published.as_sequence()->elements.front().content == value{9});
+  CHECK(published.as_sequence()->elements.front().identity == id);
+  auto empty = std::move(seq).build().value();
+  CHECK(empty.as_sequence()->elements.empty());
+  CHECK(empty.as_sequence()->mode == sequence_mode::identified);
+}
+
+TEST_CASE("精确数值转换校验整数端点、浮点有效位和非有限值", "[core]") {
+  using i64 = std::int64_t;
+  using u64 = std::uint64_t;
+  CHECK(numeric_cast<std::int8_t>(value{127U}).value() == 127);
+  CHECK(numeric_cast<std::int8_t>(value{128}).error() == numeric_errc::out_of_range);
+  CHECK(numeric_cast<unsigned>(value{-1}).error() == numeric_errc::out_of_range);
+  CHECK(numeric_cast<int>(value{-0.0}).value() == 0);
+  CHECK(numeric_cast<int>(value{2.5}).error() == numeric_errc::fractional);
+  CHECK(numeric_cast<int>(value{std::numeric_limits<double>::infinity()}).error() ==
+        numeric_errc::nonfinite);
+  CHECK(numeric_cast<u64>(value{std::numeric_limits<float>::quiet_NaN()}).error() ==
+        numeric_errc::nonfinite);
+  CHECK(numeric_cast<int>(value{true}).error() == numeric_errc::wrong_kind);
+  CHECK(numeric_cast<int>(value{"42"}).error() == numeric_errc::wrong_kind);
+  CHECK(numeric_cast<float>(value{(1U << 24) + 1}).error() == numeric_errc::precision_loss);
+  CHECK(numeric_cast<float>(value{(1U << 24) + 2}).value() == 16777218.0F);
+  CHECK(numeric_cast<double>(value{(std::numeric_limits<u64>::max)()}).error() ==
+        numeric_errc::precision_loss);
+  CHECK(numeric_cast<double>(value{(std::numeric_limits<i64>::min)()}).value() == -0x1p63);
+  CHECK(numeric_cast<i64>(value{-0x1p63}).value() == (std::numeric_limits<i64>::min)());
+  CHECK(numeric_cast<i64>(value{0x1p63}).error() == numeric_errc::out_of_range);
+  CHECK(numeric_cast<u64>(value{0x1p64}).error() == numeric_errc::out_of_range);
+  CHECK(numeric_cast<u64>(value{0x1.fffffffffffffp63}).value() ==
+        (std::numeric_limits<u64>::max)() - 2047);
+  CHECK(numeric_cast<float>(value{0x1p-150}).error() == numeric_errc::precision_loss);
+  CHECK(numeric_cast<float>(value{0x1p-149}).value() == std::numeric_limits<float>::denorm_min());
+  CHECK(numeric_cast<float>(value{0x1p128}).error() == numeric_errc::out_of_range);
+}
+} // namespace

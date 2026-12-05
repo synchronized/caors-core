@@ -6,11 +6,11 @@
 `caors::math` 是 CAORS 的基础数学值类型模块。它面向游戏、编辑器、资源导入和运行期动态调用等常见场景，
 提供稳定、轻量、无额外所有权语义的值类型。
 
-核心数学值类型头只依赖 C++ 标准库，不依赖 `meta`、`serialization`、`objects` 或 `resources`。这样可以让
-上层模块按需为数学类型增加注册、序列化、编辑器属性或 `meta::value` fast path，而不会让底层数学类型
-反向依赖运行期系统。需要这些能力时包含对应适配头。
+数学值类型使用 C++ 标准库与 GLM。反射注册、序列化等运行期能力由上层按需包含对应适配头。
 
 ## 头文件
+
+链接 `caors::caors` 后可通过 `<caors/math/config.h>` 使用固定版本的 GLM。该头检查紧凑 CPU 布局、右手坐标和零到一的裁剪深度。库和调用方须共用这些约定。根命名空间的矩阵别名直接使用 GLM 的紧凑方阵。[依赖与构建](../guides/third-party-dependencies.md)
 
 ```cpp
 #include <caors/math.h>
@@ -20,45 +20,52 @@
 
 ```cpp
 #include <caors/math/vector.h>
+#include <caors/math/types.h>
+#include <caors/math/constants.h>
 #include <caors/math/functions.h>
 #include <caors/math/quaternion.h>
 #include <caors/math/matrix.h>
 #include <caors/math/transform.h>
 #include <caors/math/projection.h>
 #include <caors/math/rect.h>
-#include <caors/math/aabb.h>
+#include <caors/math/geometry/aabb.h>
 #include <caors/math/geometry.h>
 ```
 
-反射注册和序列化 codec 是独立适配头：
+`types.h` 汇集基础类型别名。几何类型可分别包含 `geometry/` 下的 `aabb.h`、`sphere.h`、`plane.h`、`frustum.h`、`ray.h`、`triangle.h`。反射注册和序列化记录使用独立适配头：
 
 ```cpp
-#include <caors/math/registration.h>
-#include <caors/math/serialization.h>
+#include <caors/registration/math.h>
+#include <caors/serialization/math_records.h>
 ```
 
 ## 当前类型和模板别名
+
+`caors::vec2/3/4` 以及对应的 `dvec`、`ivec`、`uvec` 直接使用 GLM 的紧凑向量类型。
+`caors::vec3`、`caors::math::vec3` 和 `glm::vec3` 可传给同一函数、查询同一反射类型。
+使用 `caors::vec3{0}` 或 `caors::vec3{1}` 显式填充分量。普通向量运算采用 GLM 的规则，混合精度表达式先将操作数显式转换为目标向量和标量类型。
 
 基础类型使用模板实现，并提供常用别名：
 
 - `vec2_t<T>` / `vec3_t<T>` / `vec4_t<T>`
 - `quat_t<T>`
-- `mat3_t<T>` / `mat4_t<T>`
+- `mat2_t<T>` / `mat3_t<T>` / `mat4_t<T>`
 - `rect_t<T>`
 - `aabb_t<T>`
 - `ray_t<T>` / `sphere_t<T>` / `plane_t<T>` / `frustum_t<T>`
+- `triangle_t<T>` / `ray_hit_t<T>`，单精度别名为 `triangle` / `ray_hit`，双精度为 `dtriangle` / `dray_hit`
 
 默认短名仍表示单精度版本：
 
 - `caors::math::vec2` / `vec3` / `vec4`，等价于 `vec2f` / `vec3f` / `vec4f`
 - `caors::math::quat`，等价于 `quatf`
-- `caors::math::mat3` / `mat4`，等价于 `mat3f` / `mat4f`
+- `caors::mat2`、`caors::mat3`、`caors::mat4`，在 `caors::math` 下也可使用
 - `caors::math::rect`，等价于 `rectf`
 - `caors::math::aabb`，等价于 `aabbf`
 
 当前还提供这些常用标量别名：
 
-- 双精度：`dvec2`、`dvec3`、`dvec4`、`dquat`、`dmat3`、`dmat4`、`drect`、`daabb`、
+- 双精度：`dvec2`、`dvec3`、`dvec4`、`dquat`、`dmat2`、`dmat3`、`dmat4`、`drect`、`daabb`、
   `dray`、`dsphere`、`dplane`
 - 32 位整型：`ivec2`、`ivec3`、`ivec4`、`irect`、`iaabb`
 - 32 位无符号整型向量：`uvec2`、`uvec3`、`uvec4`
@@ -78,6 +85,8 @@
 
 ## 使用示例
 
+世界空间使用右手系，长度用米，时间用秒，角度用弧度。`math::direction` 提供六个单精度单位向量：`right/left` 对应 ±X，`up/down` 对应 ±Y，`forward` 指向 −Z，`backward` 指向 +Z。
+
 ```cpp
 caors::math::vec3 position{1.0F, 2.0F, 3.0F};
 caors::math::vec3 velocity{0.0F, 1.0F, 0.0F};
@@ -88,28 +97,48 @@ float distance = caors::math::length(position);
 caors::math::vec3 direction = caors::math::normalized(position);
 ```
 
-矩阵使用行主序存储，`operator()(row, column)` 不做边界检查，调用方需要保证下标合法。
+矩阵使用列主序，`m[col][row]` 访问指定元素。旧行主序数组逐元素按 `m[col][row] = old[row * N + col]` 迁移。用 `mat4{0}` 构造零矩阵，`mat4{1}` 构造单位矩阵。
 
 ```cpp
-caors::math::mat4 transform = caors::math::mat4::identity();
+caors::mat4 transform{1};
 caors::math::vec4 point = transform * caors::math::vec4{1.0F, 2.0F, 3.0F, 1.0F};
 ```
 
-四元数使用 `(x, y, z, w)` 存储，`w` 是标量部分。
+四元数 `caors::quat` 和 `caors::dquat` 分别是 GLM 的单精度和双精度类型。`w` 是标量部分，
+四标量构造顺序为 `(w, x, y, z)`。显式使用 `caors::quat{1, 0, 0, 0}` 表示单位旋转。
+反射和序列化仍按 `x`、`y`、`z`、`w` 的字段名绑定。使用 `glm::angleAxis` 时传入弧度和单位轴，
+若原轴长度未知，先检查非零并归一化。
+
+对两个单位四元数插值时，`math::slerp(a, b, t)` 使用 GLM 的最短弧球面插值，均匀改变角度。`math::nlerp(a, b, t)` 将端点对齐到同一半球，线性混合后归一化。两者的插值参数均取 `[0, 1]`，端点 `q` 与 `-q` 表示同一姿态。
 
 ```cpp
-caors::math::quat rotation =
-    caors::math::quat::from_axis_angle(caors::math::vec3{0.0F, 0.0F, 1.0F}, radians);
+caors::quat rotation = glm::angleAxis(radians, caors::vec3{0.0F, 0.0F, 1.0F});
 caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F, 0.0F, 0.0F});
 ```
 
+## 包围盒
+
+`aabb{}` 表示原点上的一个点。累积一组对象的边界时用 `aabb::empty()` 作为初值。任一轴上 `min > max` 表示空盒，相等的边界仍包含该坐标。空盒沿用现有的 `min`、`max` 记录字段，工厂函数分别将三个分量设为 1 和 0。
+
+空盒与任何盒或视锥均无交集。按集合包含关系，任何盒都包含空盒。`merge(empty, box)` 返回该盒，`expanded(empty, point)` 得到仅含该点的盒。空盒的 `size()` 和 `center()` 返回零向量，判空使用 `is_empty()`。
+
+用 `math::transform_aabb(world_matrix, local_bounds)` 从局部盒计算世界轴对齐包围盒。传入有限仿射矩阵，可含旋转、镜像、剪切或零缩放。压成平面或点的结果仍是有效包围盒，空盒经过变换仍为空。
+
+`math::classify(frustum, box)` 返回 `math::containment`。空盒或完全处在任一裁剪面外侧的盒为 `outside`。六个半空间都包含整个盒时为 `inside`，包括从内侧贴面的盒。其余候选盒为 `intersecting`，包括从外侧刚好接触裁剪面的盒。六面测试用于保守剔除，棱角附近可能保留实际分离的候选盒。`math::intersects(frustum, box)` 对后两类返回真。
+
+## 射线求交
+
+包含 `<caors/math/geometry/intersection.h>` 或聚合头 `<caors/math.h>` 后，可调用 `math::intersect(ray, box)` 和 `math::intersect(ray, triangle)`。两者返回可选的 `ray_hit_t<T>`，其中 `T` 是输入标量的公共类型。命中记录仅保存最早的非负参数 `t`。命中点为 `ray.origin + t * ray.direction`，单位方向下的 `t` 才等于距离。将射线移到另一仿射坐标系时，把起点按点变换、方向按向量变换，即可沿用这个参数。
+
+包围盒包含边界，起点在盒内或表面时返回 `t = 0`。三角形接受两面、边和顶点，平行、共面、退化或投影面积落入舍入误差范围时返回空。两种查询都要求有限坐标和非零方向，未命中或命中参数超出结果类型的表示范围时返回空。
+
 ## 变换和投影
 
-矩阵按行主序存储，但使用列向量语义，即 `matrix * vector`。因此 TRS 组合顺序是：
+用 `caors::transform` 保存局部平移、旋转和缩放。默认值是单位变换。矩阵通过 `matrix * vector` 作用于列向量，先缩放，再旋转，最后平移。
 
 ```cpp
-caors::math::mat4 transform =
-    caors::math::trs(position, rotation, scale);
+caors::transform local{position, rotation, scale};
+caors::mat4 transform = caors::math::to_matrix(local);
 ```
 
 这等价于：
@@ -128,7 +157,17 @@ caors::math::vec3 world_vector = caors::math::transform_vector(transform, local_
 caors::math::vec3 world_direction = caors::math::transform_direction(transform, local_direction);
 ```
 
-投影矩阵用模板参数表达手系和裁剪空间深度范围：
+表面法线用 `math::try_transform_normal(matrix, normal)`。它对法线应用线性部分的逆转置并返回单位向量，在非均匀缩放和剪切后仍与变换后的切线垂直。零法线或含非有限分量的法线返回空。
+
+`math::try_inverse_affine(matrix)` 返回仿射逆矩阵。两个接口都要求矩阵有限且末行为 `(0, 0, 0, 1)`。当线性部分的行列式绝对值不超过三列长度之积乘以单精度机器 epsilon 时，两者均返回空。逆矩阵超出单精度范围时求逆返回空，法线仍可独立计算。投影矩阵求逆沿用 `math::try_inverse()`。
+
+`math::try_decompose_trs(matrix, tolerance)` 从有限仿射矩阵恢复局部变换。缩放符号可以与旋转互相抵消，所以分解结果采用固定约定：保持方向时三个缩放均为正，发生镜像时只在 X 轴保留负号。需要比较变换时，用 `to_matrix()` 重组后比较。
+
+容差默认 `1e-5F`，须有限且非负。它同时约束单位基轴间的点积绝对值，以及重组后每列相对于原列长度的误差。零缩放、退化基轴、透视和超出容差的剪切均返回空。例如，父节点的非均匀缩放叠加子节点旋转后可能产生剪切，此时世界变换应保留为矩阵。
+
+透视投影的 `far_z` 可传 `std::numeric_limits<float>::infinity()`（双精度用 `double`），`near_z` 仍须为有限正数。`perspective()` 和 `perspective_view_projection()` 均支持这种用法。深度随距离趋近 1；提取出的远平面法线为零，点、球和包围盒继续按近面及四个侧面裁剪。
+
+省略投影模板参数时使用右手系和 `[0, 1]` 深度。也可显式选择手系和裁剪深度：
 
 ```cpp
 using caors::math::clip_depth;
@@ -178,7 +217,7 @@ caors::math::vec3 screen =
 如果反投影在热点循环中使用，推荐先对 view-projection 求逆并复用结果：
 
 ```cpp
-caors::math::mat4 inverse_vp{};
+caors::math::mat4 inverse_vp{0};
 if (caors::math::try_inverse(vp, inverse_vp)) {
   caors::math::vec3 world{};
   caors::math::try_unproject_point<clip_depth::zero_to_one>(inverse_vp, viewport, screen, world);
@@ -188,90 +227,54 @@ if (caors::math::try_inverse(vp, inverse_vp)) {
 `examples/math/render_pipeline.cpp` 展示了更完整的组合方式：构造 camera view-projection，提取
 frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反投影回世界坐标。
 
-## 与 meta::value fast path 的关系
-
-数学类型当前不直接内联到 `meta::value`，通过 `any` / `any_ref` 或 capability 承载。
-较大结构直接内联会增加 tagged value 的大小与分支成本；后续候选与启动条件由
-[路线图](../roadmap.md#05-math-基础数学类型)维护，测量方法见[Benchmark 指南](../guides/benchmarking.md#math-fast-path-判断)。
-
 ## Meta 注册和序列化
 
-`caors/math/registration.h` 提供 `caors::math::register_meta_types()`，用于一次注册当前内建数学值类型：
+### 冻结计划的具名记录
+
+在创建游戏配置的注册代时，包含 `caors/serialization/math_records.h` 并调用
+`serialization::register_math_records(builder)`。它登记单精度局部变换、十四组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
+相机示例把这些记录与业务类型一起冻结，用同一计划写出并恢复配置。[相机配置示例](../../examples/math/serialization.cpp)
+
+向量、四元数使用 `x/y/z/w` 中对应的具名分量。矩形、包围盒、射线、球体、平面和视锥使用各自的具名字段。
+`triangle` 以 `a`、`b`、`c` 三个具名顶点持久化。`mat2/3/4` 的 `columns` 字段按维度保存定长列序列，每列都是具名向量。
+例如 `projection.columns[3].x` 对应原生矩阵的 `projection[3][0]`。JSON 和 MessagePack 使用相同的字段和列序。
+
+### 反射属性注册
+
+`caors/registration/math.h` 提供 `caors::math::register_meta_types(registry)`，将内建数学值类型登记到指定实例。重复调用保留该实例中已有的登记。
 
 ```cpp
-caors::error status = caors::math::register_meta_types();
+caors::error status = caors::math::register_meta_types(registry);
 ```
 
-默认批量注册只注册 float 短名类型，避免把所有标量组合自动塞进全局 registry。需要 double/int
+默认批量注册只注册 float 短名类型，避免把所有标量组合自动塞进目标 registry。需要 double/int
 别名时，显式调用对应模板注册函数：
 
 ```cpp
-caors::math::register_vec3<double>();        // caors.math.dvec3
-caors::math::register_vec2<std::int32_t>();  // caors.math.ivec2
+caors::math::register_vec3<double>(registry);        // caors.math.dvec3
+caors::math::register_vec2<std::int32_t>(registry);  // caors.math.ivec2
 ```
 
 float 默认注册内容：
 
 - `vec2`、`vec3`、`vec4`：注册 `x/y/z/w` 分量属性。
 - `quat`：注册 `(x, y, z, w)` 分量属性，其中 `w` 是标量部分。
+- `transform` 的反射和持久化共用三个字段名。`translation` 和 `scale` 使用三维向量，`rotation` 使用四元数。
 - `rect`：注册 `position` 和 `size` 属性。
 - `aabb`：注册 `min` 和 `max` 属性。
 - `ray`：注册 `origin` 和 `direction` 属性。
 - `sphere`：注册 `center` 和 `radius` 属性。
 - `plane`：注册 `normal` 和 `distance` 属性。
 - `frustum`：注册 `left/right/bottom/top/near/far` 六个裁剪平面属性。
-- `mat3`、`mat4`：当前只注册类型身份；矩阵元素通过 codec 按行主序数组读写，不暴露底层
-  `values` C 数组属性。
-
-`caors/math/serialization.h` 提供内建 `serialization::codec_traits<T>` 特化；`caors/serialization.h`
-会自动包含它。math codec 不要求数学类型先完成 meta 注册，编译期已知类型或通过 `any` / `any_ref`
-携带 `meta::type` 时即可查询到静态 codec。
-
-codec 覆盖 `vec*_t<T>`、`quat_t<T>`、`mat*_t<T>`、`rect_t<T>`、`aabb_t<T>`、`ray_t<T>`、
-`sphere_t<T>`、`plane_t<T>` 和 `frustum_t<T>`。`T` 当前应为算术标量；浮点写出为 JSON number，整型写出为整数
-number。
-
-序列化格式：
-
-- `vec2`：`[x, y]`
-- `vec3`：`[x, y, z]`
-- `vec4`：`[x, y, z, w]`
-- `quat`：`[x, y, z, w]`
-- `mat3`：行主序 9 元素数组。
-- `mat4`：行主序 16 元素数组。
-- `rect`：`{"position":[x,y],"size":[w,h]}`
-- `aabb`：`{"min":[x,y,z],"max":[x,y,z]}`
-- `ray`：`{"origin":[x,y,z],"direction":[x,y,z]}`
-- `sphere`：`{"center":[x,y,z],"radius":r}`
-- `plane`：`{"normal":[x,y,z],"distance":d}`
-- `frustum`：`{"left":plane,"right":plane,"bottom":plane,"top":plane,"near":plane,"far":plane}`
-
-math 类型作为已注册对象字段时会优先走 codec，因此配置结构可以直接暴露数学字段：
-
-```cpp
-struct camera_config {
-  caors::math::vec3 position;
-  caors::math::quat rotation;
-  caors::math::rect viewport;
-};
-
-caors::math::register_meta_types();
-caors::registration::type_<camera_config>("game.camera_config")
-    .meta()
-    .property("position", &camera_config::position)
-    .property("rotation", &camera_config::rotation)
-    .property("viewport", &camera_config::viewport)
-    .serialization()
-    .commit();
-```
+- `triangle` 注册 `a`、`b`、`c` 三个顶点属性。
+- `mat2/3/4` 在旧反射注册入口只登记类型身份。持久化矩阵时使用上面的冻结记录，列名和列内分量共同定义元素位置。
 
 ## 当前边界
 
 - 当前没有 SIMD 后端。
-- 当前只做标量模板化，没有做“维度作为模板参数”的统一 `vec<T, N>` / `mat<T, R, C>`。
+- 向量和矩阵的维度、标量与存储布局沿用 GLM，GPU 缓冲的对齐和步长由渲染模块定义。
 - 当前没有完整相机对象、骨骼或完整碰撞系统；frustum 只提供基础平面提取和粗略裁剪 helper。
-- 当前没有接入 `meta::value` fast path。
-- 当前 benchmark 已覆盖 math 纯计算和 `meta::property` / `meta::method` / `meta::value` /
+- 当前 benchmark 已覆盖 math 纯计算和 `meta::property` / `meta::method` /
   `any` / `any_ref` 动态路径；是否把 `vec2`、`vec3`、`vec4`、`quat` 加入 fast path 后续以这些数据为依据。
 
 这些能力会根据实际使用和 benchmark 数据逐步加入。
@@ -285,5 +288,4 @@ caors::registration::type_<camera_config>("game.camera_config")
 - `quaternion_traits<T>`、`rect_traits<T>`、`aabb_traits<T>`、`ray_traits<T>`、
   `sphere_traits<T>`、`plane_traits<T>`、`frustum_traits<T>`：对应类型的命名成员访问。
 
-这层只描述数学类型的结构，不引入 GLM、Eigen 等第三方依赖。后续如果需要接入外部数学库，应优先在
-`caors/adapters` 中为外部类型提供类似 traits，而不是让 `caors::math` 直接依赖第三方库。
+当前 traits 描述 GLM 和 CAORS 数学值类型的结构。GLM 的编译配置及矩阵下标约定见[头文件](#头文件)。

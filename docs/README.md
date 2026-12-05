@@ -15,8 +15,23 @@
 
 ## 模块范围调整
 
+编译目标、页大小、处理器亲和性和指令集查询见 [Platform 参考](reference/platform.md)。
+
 资源、资产和 IO 已退出底座；接入与破坏性变化见[退出指南](guides/application-modules-removal.md)。
 原宿主资源加载计划已停止，历史版本的资源和文件能力不代表当前工作树仍提供这些接口。
+
+## 后续规划
+
+Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内验收](records/2026-12-05-foundation-math.md)。
+跨 DLL 内存、Arena、并发预算和不可变值往返的运行结果见 [Base 与 Core 专项验收](records/2026-12-05-foundation-base-core-value.md)。
+执行器的队列重试与关闭后续体投递见[手动执行器首次验收](records/2026-12-05-manual-executor.md)。
+多 worker 并发与退出顺序见[有界线程池验收](records/2026-12-05-execution-thread-pool.md)。
+游戏 CPU 工作的依赖、协程等待及关闭顺序见 [Jobs 参考](reference/jobs.md) 和 [M07 验收](records/2026-12-05-async-jobs.md)。
+各模块原型的失败路径、跨 DLL 边界与本机复验范围见 [M08 验收记录](records/2026-12-05-foundation-m08.md)。
+共用执行器时的顺序与分层许可见[串行执行器验收](records/2026-12-05-serial-executor.md)。
+
+[v0.9.0 Foundation 重构](versions/v0.9.0.md)正在进行 M08，实施证据见[M08 记录](records/2026-12-05-foundation-m08.md)；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
+按旧 API 查找仓内消费者和迁移条件，见[M00 逐声明审计](records/foundation-m00-api.md)。
 
 ## 当前版本
 
@@ -46,7 +61,7 @@
 | concepts | runtime、模块协作和 ABI 原理 | [架构与原理](concepts/README.md) |
 | checklists | 如何重复执行检查，哪些条件必须满足 | [验收清单](checklists/README.md) |
 | plans | 单项工作怎样设计、实施和验收 | [计划索引](plans/README.md) |
-| records | 实际执行、审计与历史证据 | [记录索引](records/README.md) |
+| records | 实际执行、审计与历史证据 | [记录索引](records/README.md)、[原生记录与不可变值链路](records/2026-12-01-foundation-value-serialization.md) |
 | versions | 单次版本的固定范围、依赖与出口 | [版本规划](versions/README.md) |
 | templates | 创建版本与验收文档需要哪些字段 | [文档模板](templates/README.md) |
 

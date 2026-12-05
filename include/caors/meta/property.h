@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_PROPERTY_H_
-#define CAORS_META_PROPERTY_H_
+#pragma once
 
-#include "caors/export.h"
-#include "caors/meta/argument.h"
-#include "caors/meta/property_schema.h"
+#include "caors/meta/member_range.h"
+
+#include "caors/base/export.h"
+#include "caors/meta/call/argument.h"
+#include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
-#include "caors/meta/value/any_ref.h"
-#include "caors/meta/value/value.h"
+#include "caors/meta/value/value_ref.h"
 
 #include <cstddef>
 #include <optional>
@@ -18,19 +18,32 @@
 
 namespace caors::meta {
 
+/** @brief 类型级权限；具体位置还受宿主只读性约束。 */
+struct property_permissions {
+  bool readable{};
+  bool const_borrow{};
+  bool mutable_borrow{};
+  bool copy_write{};
+  bool move_write{};
+  bool has_setter{};
+};
+
 class property;
 class property_accessor;
+
+/** @brief 显式允许从可写宿主借用 getter 返回的可写左值引用。 */
+struct allow_mutable_borrow {};
 
 [[nodiscard]] CAORS_API property_accessor
 compile_property_accessor(const property& source) noexcept;
 
 namespace detail {
-class property_record;
+struct property_data;
 class property_access;
+struct member_path;
 } // namespace detail
 
 class type;
-class instance;
 
 /** @brief 属性高层值写入选项。默认保持现有精确/fast path 写入行为。 */
 struct property_write_options {
@@ -43,8 +56,7 @@ struct property_write_options {
 /**
  * @brief 属性反射只读视图。
  *
- * `meta::property` 是全局 `meta::registry` 返回的属性只读句柄。属性数据注册后不可撤销，
- * 因此有效视图可以在进程生命周期内稳定使用。
+ * 属性句柄借用声明记录，所属注册表须在使用句柄期间存活。
  */
 class CAORS_API property final {
 public:
@@ -59,98 +71,53 @@ public:
   /** @brief 查询属性声明类型视图。 */
   [[nodiscard]] meta::type get_type() const noexcept;
 
-  /** @brief 查询统一 value 类型。容器属性返回元素或 mapped/value 类型。 */
-  [[nodiscard]] meta::type get_value_type() const noexcept;
-
-  /** @brief 查询 sequence/set 属性的元素类型，等价于对应语义下的 `get_value_type()`。 */
-  [[nodiscard]] meta::type get_element_type() const noexcept;
-
-  /** @brief 查询 associative 属性的 key 类型。 */
-  [[nodiscard]] meta::type get_key_type() const noexcept;
-
-  /** @brief 查询 pair 属性的 first 类型，当前等价于对应语义下的 `get_key_type()`。 */
-  [[nodiscard]] meta::type get_first_type() const noexcept;
-
-  /** @brief 查询 associative 属性的 mapped/value 类型，等价于 `get_value_type()`。 */
-  [[nodiscard]] meta::type get_mapped_type() const noexcept;
-
-  /** @brief 查询 pair 属性的 second 类型，当前等价于对应语义下的 `get_value_type()`。 */
-  [[nodiscard]] meta::type get_second_type() const noexcept;
-
-  [[nodiscard]] meta::type_kind kind() const noexcept;
-  [[nodiscard]] meta::wrapper_semantics wrapper_semantics() const noexcept;
-  [[nodiscard]] bool indirect() const noexcept;
-  [[nodiscard]] bool nullable() const noexcept;
   [[nodiscard]] bool writable() const noexcept;
-  [[nodiscard]] const meta::property_schema& schema() const noexcept;
-  [[nodiscard]] const meta::metadata_map& metadata() const noexcept;
-  [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;
+  /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
+  [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] std::size_t offset() const noexcept;
   [[nodiscard]] std::size_t size() const noexcept;
   [[nodiscard]] std::size_t alignment() const noexcept;
 
-  /** @brief 获取实例属性值的高层运行期值。 */
-  [[nodiscard]] meta::value get_value(const instance& object) const;
+  /** @brief 查询当前实例属性的类型级访问权限。全局属性或不可转换的继承路径返回错误。 */
+  [[nodiscard]] result<property_permissions> permissions() const noexcept;
 
-  /** @brief 获取全局属性值的高层运行期值。成员属性会返回 `null`。 */
-  [[nodiscard]] meta::value get_value() const;
+  /** @brief 绑定本代宿主上的实例属性，支持继承。宿主不匹配时返回空位置。
+   * 位置借用宿主和注册表，两者须在使用位置期间存活。
+   */
+  [[nodiscard]] value_ref bind(any_ref host) const;
+  /** @brief 从只读宿主取得只读属性位置。 */
+  [[nodiscard]] const_value_ref bind(const_any_ref host) const;
 
   /** @brief 获取实例属性值的精确 C++ 拷贝。 */
-  [[nodiscard]] any get_any(const instance& object) const;
+  [[nodiscard]] any get_any(const const_any_ref& object) const;
 
   /** @brief 获取全局属性值的精确 C++ 拷贝。成员属性会返回无效 `any`。 */
   [[nodiscard]] any get_any() const;
 
-  /** @brief 获取实例属性值引用；可写实例返回可写引用，只读实例返回只读引用。 */
-  [[nodiscard]] any_ref get_ref(const instance& object) const;
+  /** @brief 获取实例属性的可写借用。属性仅可读或不允许直接写入时返回空。 */
+  [[nodiscard]] any_ref get_ref(const any_ref& object) const;
+  /** @brief 从只读宿主读取属性。 */
+  [[nodiscard]] const_any_ref get_ref(const const_any_ref& object) const;
 
   /** @brief 获取全局属性值的只读运行期引用。成员属性会返回无效引用。 */
-  [[nodiscard]] any_ref get_ref() const;
-
-  /** @brief 从高层运行期值写入实例属性。 */
-  bool try_set_value(const instance& object, const meta::value& source) const;
-  /** @brief 从高层运行期值写入实例属性，并在默认写入失败后按 options 尝试显式转换。 */
-  bool try_set_value(const instance& object, const meta::value& source,
-                     property_write_options options) const;
-
-  /** @brief 从高层运行期值写入全局属性。成员属性会返回 false。 */
-  bool try_set_value(const meta::value& source) const;
-  /** @brief 从高层运行期值写入全局属性，并在默认写入失败后按 options 尝试显式转换。 */
-  bool try_set_value(const meta::value& source, property_write_options options) const;
+  [[nodiscard]] const_any_ref get_ref() const;
 
   /** @brief 从精确 C++ 运行期值写入实例属性。 */
-  bool try_set_any(const instance& object, const any& source) const;
+  bool try_set_any(const any_ref& object, const any& source,
+                   property_write_options options = {}) const;
 
   /** @brief 从精确 C++ 运行期值写入全局属性。成员属性会返回 false。 */
-  bool try_set_any(const any& source) const;
-
-  /** @brief 判断属性是否是顺序容器。 */
-  [[nodiscard]] bool is_sequence() const noexcept;
-
-  /** @brief 判断属性是否是集合容器。 */
-  [[nodiscard]] bool is_set() const noexcept;
-
-  /** @brief 判断属性是否是关联容器。 */
-  [[nodiscard]] bool is_associative() const noexcept;
-
-  /** @brief 判断属性是否是二元组。 */
-  [[nodiscard]] bool is_pair() const noexcept;
-
-  /** @brief 判断属性是否是 tuple-like 类型。 */
-  [[nodiscard]] bool is_tuple() const noexcept;
-
-  /** @brief 判断属性是否是 variant-like 类型。 */
-  [[nodiscard]] bool is_variant() const noexcept;
+  bool try_set_any(const any& source, property_write_options options = {}) const;
 
   /** @brief 按指定类型读取实例属性值。 */
-  template <typename Property>
+  template <typename Property, cap::access A>
   [[nodiscard]] std::optional<std::remove_cv_t<std::remove_reference_t<Property>>>
-  try_get(const instance& object) const {
+  try_get(const basic_any_ref<A>& object) const {
     using property_type = std::remove_cv_t<std::remove_reference_t<Property>>;
     static_assert(std::is_copy_constructible_v<property_type>,
                   "Reflected property values must be copy constructible");
 
-    const any_ref ref = get_ref(object);
+    const auto ref = get_ref(object.as_const());
     const property_type* value = ref.template try_get<property_type>();
     if (value == nullptr) {
       return std::nullopt;
@@ -166,7 +133,7 @@ public:
     static_assert(std::is_copy_constructible_v<property_type>,
                   "Reflected property values must be copy constructible");
 
-    const any_ref ref = get_ref();
+    const auto ref = get_ref();
     const property_type* value = ref.template try_get<property_type>();
     if (value == nullptr) {
       return std::nullopt;
@@ -176,29 +143,30 @@ public:
   }
 
   /** @brief 按指定类型写入实例属性值。 */
-  template <typename Property> bool try_set(const instance& object, const Property& value) const {
-    const any_ref ref = get_ref(object);
+  template <typename Property> bool try_set(const any_ref& object, const Property& value) const {
+    const auto ref = get_ref(object);
     return ref.try_set(value);
   }
 
   /** @brief 按指定类型写入全局属性值。 */
   template <typename Property> bool try_set(const Property& value) const {
-    const any_ref ref = get_ref();
-    return ref.try_set(value);
+    return try_set_any(any::from(value));
   }
 
 private:
   friend class detail::property_access;
   friend CAORS_API property_accessor compile_property_accessor(const property& source) noexcept;
 
-  property(const detail::property_record* reflected_property,
-           std::shared_ptr<detail::registry_layer_state> layer) noexcept;
-  [[nodiscard]] const detail::property_record* info() const noexcept;
+  property(const detail::property_data* reflected_property, meta::type owner,
+           const detail::member_path* path) noexcept;
+  template <bool Mutable>
+  basic_value_ref<Mutable> bind_host(typename basic_value_ref<Mutable>::host_ref host) const;
+  [[nodiscard]] const detail::property_data* info() const noexcept;
 
-  const detail::property_record* property_ = nullptr;
-  std::shared_ptr<detail::registry_layer_state> layer_{};
+  const detail::property_data* property_ = nullptr;
+  meta::type owner_{};
+  meta::type frozen_value_type_{};
+  const detail::member_path* path_{};
 };
 
 } // namespace caors::meta
-
-#endif

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta.h"
+#include "caors/meta/error.h"
 #include "caors/registration.h"
 
 #include <catch2/catch_all.hpp>
@@ -10,47 +11,52 @@ namespace {
 
 struct init_actor {};
 
-struct macro_actor {};
+struct deferred_actor {};
 
 struct late_actor {};
+struct enabled {};
 
-[[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {
-  return {caors::error_domain::meta, code};
+caors::error register_deferred_actor(caors::meta::registry& registry) {
+  const caors::error status =
+      caors::registration::type_<deferred_actor>(registry, "caors.test.init.deferred_actor")
+          .commit();
+  if (status) {
+    return status;
+  }
+  const caors::meta::type type = caors::meta::find<deferred_actor>(registry);
+  return type.valid() ? caors::error{} : caors::meta::registration_errc::invalid_type;
 }
 
 } // namespace
 
-CAORS_META_REGISTRATION(register_init_macro_actor) {
-  const caors::error status =
-      caors::registration::type_<macro_actor>("caors.test.init.macro_actor").commit();
-  if (status) {
-    return status;
-  }
-  const caors::meta::type type = caors::meta::find<macro_actor>();
-  return type.valid() ? caors::error{} : meta_error(caors::errc::invalid_type);
-}
-
 TEST_CASE("registration - meta registry init runs registrations without becoming read only",
           "[registration]") {
-  CHECK_FALSE(caors::meta::find<macro_actor>());
+  caors::meta::registry registry;
+  REQUIRE(registry.add_registration(register_deferred_actor).succeeded());
+  CHECK_FALSE(caors::meta::find<deferred_actor>(registry));
 
-  REQUIRE(caors::registration::type_<init_actor>("caors.test.init.actor").commit() ==
+  REQUIRE(caors::registration::type_<init_actor>(registry, "caors.test.init.actor").commit() ==
           caors::error{});
-  const caors::meta::type type = caors::meta::find<init_actor>();
+  const caors::meta::type type = caors::meta::find<init_actor>(registry);
   REQUIRE(type.valid());
 
-  CHECK(caors::meta::init_registry() == caors::error{});
-  CHECK(caors::meta::find<macro_actor>().registered());
+  CHECK(registry.init() == caors::error{});
+  CHECK(caors::meta::find<deferred_actor>(registry).valid());
 
-  REQUIRE(caors::registration::type_<late_actor>("caors.test.init.late")
-              .meta()
-              .metadata("enabled", true)
+  caors::meta::registry other;
+  CHECK_FALSE(caors::meta::find<deferred_actor>(other));
+  REQUIRE(other.add_registration(register_deferred_actor).succeeded());
+  REQUIRE(other.freeze().succeeded());
+  CHECK(caors::meta::find<deferred_actor>(other));
+  CHECK_FALSE(registry.frozen());
+
+  REQUIRE(caors::registration::type_<late_actor>(registry, "caors.test.init.late")
+              .metadata(enabled{})
               .commit() == caors::error{});
-  const caors::meta::type late_type = caors::meta::find<late_actor>();
-  REQUIRE(late_type.registered());
-  REQUIRE(late_type.find_metadata(caors::string_name{"enabled"}) != nullptr);
-  CHECK(late_type.find_metadata(caors::string_name{"enabled"})->as_bool());
+  const caors::meta::type late_type = caors::meta::find<late_actor>(registry);
+  REQUIRE(late_type.valid());
+  CHECK(late_type.metadata().find<enabled>());
 
-  CHECK(caors::meta::find<late_actor>().id() == late_type.id());
-  CHECK(caors::meta::find<init_actor>().id() == type.id());
+  CHECK(caors::meta::find<late_actor>(registry).id() == late_type.id());
+  CHECK(caors::meta::find<init_actor>(registry).id() == type.id());
 }

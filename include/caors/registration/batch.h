@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_REGISTRATION_BATCH_H_
-#define CAORS_REGISTRATION_BATCH_H_
+#pragma once
 
-#include "caors/core/containers.h"
-#include "caors/error.h"
+#include "caors/base/error.h"
+#include "caors/base/string.h"
+#include "caors/base/type_id.h"
+#include "caors/base/vector.h"
+#include "caors/core/type_name.h"
+#include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
-#include "caors/meta/context.h"
-#include "caors/meta/object.h"
-#include "caors/meta/type_id.h"
+#include "caors/meta/error.h"
+#include "caors/meta/registry.h"
 #include "caors/registration/enum_builder.h"
 #include "caors/registration/type_builder.h"
 
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -32,7 +35,7 @@ struct batch_diagnostic {
   batch_item_kind kind = batch_item_kind::type;
   std::size_t index = static_cast<std::size_t>(-1);
   type_id id{};
-  core::string_name name{};
+  base::string_name name{};
   error status{};
 };
 
@@ -59,42 +62,48 @@ class batch_builder final {
   template <typename Builder> class item_model;
 
 public:
-  explicit batch_builder(meta::context& ctx) noexcept
-      : context_(&ctx), resource_(ctx.get_registry().internal_resource()),
+  explicit batch_builder(meta::registry& registry) noexcept
+      : registry_(&registry), resource_(registry.internal_resource()),
         items_(item_list::allocator_type{resource_}) {}
 
   batch_builder(const batch_builder&) = delete;
   batch_builder& operator=(const batch_builder&) = delete;
   batch_builder(batch_builder&&) noexcept = default;
-  batch_builder& operator=(batch_builder&&) noexcept = default;
+  batch_builder& operator=(batch_builder&& other) noexcept {
+    if (this != &other) {
+      // 注册资源与其容器一起转移，保证后续写入使用同一资源。
+      std::destroy_at(this);
+      std::construct_at(this, std::move(other));
+    }
+    return *this;
+  }
 
   /** @brief 追加普通类型注册项。 */
   template <typename T> type_builder<T>& type_(std::string_view name) {
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-    auto builder = registration::type_<value_type>(*context_, name);
+    auto builder = registration::type_<value_type>(*registry_, name);
     auto item = make_item<type_builder<value_type>>(batch_item_kind::type,
-                                                    meta::detail::static_type_id<value_type>(),
-                                                    core::string_name{name}, std::move(builder));
+                                                    type_id_of<value_type>(),
+                                                    base::string_name{name}, std::move(builder));
     auto* model = static_cast<item_model<type_builder<value_type>>*>(item.get());
     type_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));
     return result;
   }
 
-  /** @brief 追加使用对象静态身份名称的注册项。 */
+  /** @brief 追加使用类型身份名称的普通注册项。 */
   template <typename T>
-    requires(std::is_base_of_v<meta::object, T>)
   type_builder<T>& type_() {
-    return type_<T>(traits::type_identity<T>::name());
+    return type_<T>(core::declared_type_name<T>());
   }
 
   /** @brief 追加枚举类型注册项。 */
   template <typename T> enum_builder<T>& enum_(std::string_view name) {
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
-    auto builder = registration::enum_<value_type>(*context_, name);
+    auto builder = registration::enum_<value_type>(*registry_, name);
     auto item = make_item<enum_builder<value_type>>(batch_item_kind::enumeration,
-                                                    meta::detail::static_type_id<value_type>(),
-                                                    core::string_name{name}, std::move(builder));
+                                                    type_id_of<value_type>(),
+                                                    base::string_name{name}, std::move(builder));
     auto* model = static_cast<item_model<enum_builder<value_type>>*>(item.get());
     enum_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));
@@ -132,10 +141,10 @@ public:
 
     failure_ = {};
     status_ = {};
-    core::vector<type_id> seen_ids{
-        core::vector<type_id>::allocator_type{resource_}};
-    core::vector<core::string_name> seen_names{
-        core::vector<core::string_name>::allocator_type{resource_}};
+    base::vector<type_id> seen_ids{
+        base::vector<type_id>::allocator_type{resource_}};
+    base::vector<base::string_name> seen_names{
+        base::vector<base::string_name>::allocator_type{resource_}};
 
     for (std::size_t index = 0; index < items_.size(); ++index) {
       item_base& item = *items_[index];
@@ -172,15 +181,15 @@ public:
   [[nodiscard]] batch_item_kind failed_kind() const noexcept { return failure_.kind; }
   [[nodiscard]] std::size_t failed_index() const noexcept { return failure_.index; }
   [[nodiscard]] type_id failed_type_id() const noexcept { return failure_.id; }
-  [[nodiscard]] core::string_name failed_name() const noexcept { return failure_.name; }
+  [[nodiscard]] base::string_name failed_name() const noexcept { return failure_.name; }
 
   /** @brief 返回首个失败项的可读诊断文本；没有失败时返回空字符串。 */
-  [[nodiscard]] core::string diagnostic_message() const {
+  [[nodiscard]] base::string diagnostic_message() const {
     if (!has_diagnostic()) {
-      return core::make_string(resource_);
+      return base::make_string(resource_);
     }
 
-    core::string message = core::make_string(resource_);
+    base::string message = base::make_string(resource_);
     message += "registration batch failed at item ";
     message += std::to_string(failure_.index).c_str();
     message += ": ";
@@ -203,12 +212,12 @@ private:
     [[nodiscard]] virtual error validate() = 0;
     [[nodiscard]] virtual batch_item_kind kind() const noexcept = 0;
     [[nodiscard]] virtual type_id id() const noexcept = 0;
-    [[nodiscard]] virtual core::string_name name() const noexcept = 0;
+    [[nodiscard]] virtual base::string_name name() const noexcept = 0;
   };
 
   template <typename Builder> class item_model final : public item_base {
   public:
-    item_model(batch_item_kind kind_value, type_id id_value, core::string_name name_value,
+    item_model(batch_item_kind kind_value, type_id id_value, base::string_name name_value,
                Builder&& builder_value)
         : builder(std::move(builder_value)), kind_(kind_value), id_(id_value), name_(name_value) {}
 
@@ -216,19 +225,19 @@ private:
     [[nodiscard]] error validate() override { return builder.validate(); }
     [[nodiscard]] batch_item_kind kind() const noexcept override { return kind_; }
     [[nodiscard]] type_id id() const noexcept override { return id_; }
-    [[nodiscard]] core::string_name name() const noexcept override { return name_; }
+    [[nodiscard]] base::string_name name() const noexcept override { return name_; }
 
     Builder builder;
 
   private:
     batch_item_kind kind_ = batch_item_kind::type;
     type_id id_{};
-    core::string_name name_{};
+    base::string_name name_{};
   };
 
   template <typename Builder>
   [[nodiscard]] memory::unique_ptr<item_base> make_item(batch_item_kind kind, type_id id,
-                                                        core::string_name name, Builder&& builder) {
+                                                        base::string_name name, Builder&& builder) {
     using item_type = item_model<Builder>;
     auto* raw = memory::make<item_type>(resource_, kind, id, name, std::move(builder));
     memory::unique_ptr<item_base> result{raw};
@@ -240,18 +249,18 @@ private:
   }
 
   [[nodiscard]] static error
-  validate_unique_batch_identity(const item_base& item, const core::vector<type_id>& seen_ids,
-                                 const core::vector<core::string_name>& seen_names) {
+  validate_unique_batch_identity(const item_base& item, const base::vector<type_id>& seen_ids,
+                                 const base::vector<base::string_name>& seen_names) {
     for (type_id seen_id : seen_ids) {
       if (seen_id == item.id()) {
-        return {error_domain::meta, errc::duplicate_id};
+        return {meta::registration_errc::duplicate_id};
       }
     }
 
     if (item.name()) {
-      for (core::string_name seen_name : seen_names) {
+      for (base::string_name seen_name : seen_names) {
         if (seen_name == item.name()) {
-          return {error_domain::meta, errc::duplicate_name};
+          return {meta::registration_errc::duplicate_name};
         }
       }
     }
@@ -260,22 +269,19 @@ private:
   }
 
   using erased_item_ptr = memory::unique_ptr<item_base>;
-  using item_list = core::vector<erased_item_ptr>;
+  using item_list = base::vector<erased_item_ptr>;
 
-  meta::context* context_ = nullptr;
-  memory::memory_resource* resource_ = &memory::process_resource();
+  meta::registry* registry_ = nullptr;
+  memory::memory_resource* resource_ = &base::default_resource();
   item_list items_{};
   error status_{};
   batch_diagnostic failure_{};
   bool committed_ = false;
 };
 
-/** @brief 在指定上下文中创建批量注册器。 */
-[[nodiscard]] inline batch_builder batch(meta::context& ctx) noexcept { return batch_builder{ctx}; }
-
-/** @brief 使用默认上下文创建批量注册器。 */
-[[nodiscard]] inline batch_builder batch() noexcept { return batch(meta::default_context()); }
+/** @brief 在指定注册表中创建批量注册器。 */
+[[nodiscard]] inline batch_builder batch(meta::registry& registry) noexcept {
+  return batch_builder{registry};
+}
 
 } // namespace caors::registration
-
-#endif

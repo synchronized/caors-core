@@ -3,7 +3,7 @@
 
 # 第三方依赖与源码缓存
 
-本页维护 CAORS C++ 开发依赖的获取、复用、离线、并发和缓存恢复规则。
+本页维护 CAORS C++ 公共依赖和开发依赖的获取、复用、离线、并发和缓存恢复规则。
 版本、上游提交、下载地址、SHA-256、入口和许可证标识唯一维护在
 [依赖清单](../../cmake/caors_dependency_catalog.cmake)，目标组装在 [vendor](../../vendor/CMakeLists.txt)。
 
@@ -12,11 +12,16 @@
 
 ## 范围与目标复用
 
+GLM 是 Math 的公共头文件依赖。链接 `caors::caors` 会取得 GLM 头文件和统一的投影配置。
+默认从锁定归档准备头文件，随 CAORS 安装头文件和上游许可证。离线首次构建需要预填 GLM 缓存。
+父工程也可提供同版本的 `glm::glm-header-only` 目标和 `glm_VERSION`，此时安装包通过
+`find_dependency(glm ... EXACT CONFIG)` 复用外部包。两种方式均使用纯头文件实现。
+
 Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安装包的传递依赖。
 父项目已提供对应目标时优先复用；Catch2 必须同时有 Catch2::Catch2 与 Catch2::Catch2WithMain，
 并提供匹配的 Catch2_VERSION 或可验证包元数据；ctrack 必须提供 ctrack::ctrack 与匹配的 ctrack_VERSION。
 不完整、未知或不匹配的版本会失败，不以下载另一份同名目标掩盖冲突。
-关闭测试（含 BUILD_TESTING）或基准后不获取对应依赖；两者都关闭时不创建源码缓存目录。
+关闭测试（含 BUILD_TESTING）或基准后会跳过对应的开发依赖。
 
 缓存 Catch2 使用上游聚合源，并在当前 build/vendor/catch2-compat 生成 catch2/catch_all.hpp
 适配头；不复制或改写共享源码。ctrack 继续使用单头目标与 CTRACK_DISABLE_EXECUTION_POLICY，
@@ -47,7 +52,7 @@ vendor/
 
 ## 首次准备和离线构建
 
-开发依赖首次配置需要访问锁定上游。可以在有网络的 Linux 环境先配置以填充两个依赖：
+可以在有网络的 Linux 环境先配置以填充所需依赖：
 
 ```sh
 cmake --preset linux-clang-release -DCAORS_BUILD_BENCHMARKS=ON
@@ -81,6 +86,6 @@ CI 仅缓存 archives/sources，按平台、依赖集合及清单/缓存实现�
 
 ## 来源与许可证
 
-Catch2 为 BSL-1.0，ctrack 为 MIT；上游许可文本位于对应源码根目录的 LICENSE.txt / LICENSE。
+GLM 采用其 MIT 许可选项，许可文本在 `copying.txt`。Catch2 为 BSL-1.0，ctrack 为 MIT，上游许可文本分别位于源码根目录的 LICENSE.txt 和 LICENSE。
 源码来源与固定提交见清单；迁移未升级版本，现有聚合代码与上游内容经比对一致，仅保留构建目录适配。
 实际比对、缓存测试、构建及安装证据见[迁移记录](../records/2026-10-20-dependency-source-cache.md)。

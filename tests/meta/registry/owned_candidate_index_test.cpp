@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/config.h"
+#include "caors/meta/cap/enumeration.h"
+#include "caors/meta/cap/owned_object.h"
+#include "caors/meta/registry_builder.h"
+#include "caors/registration.h"
+
+#include <catch2/catch_all.hpp>
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
+
+namespace {
+using namespace caors;
+struct left {};
+struct right {};
+struct both : left, right {};
+struct left_only : left {};
+using contract = meta::cap::owned_object;
+using left_owner = core::owned_object<left>;
+using right_owner = core::owned_object<right>;
+constexpr auto both_id = guid::literal("5c3a708f-cf36-4288-8d90-10a02571a78a");
+constexpr auto left_id = guid::literal("d44d74ac-d57d-41a9-b778-4f645886a86b");
+}
+
+TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布", "[meta][registry]") {
+  meta::registry_builder builder;
+  CHECK(builder.type<both>(both_id).polymorphic_as<left>().polymorphic_as<left>().commit() ==
+        meta::registration_errc::duplicate_component);
+  REQUIRE_FALSE(
+      builder.type<both>(both_id).polymorphic_as<left>().polymorphic_as<right>().commit());
+  REQUIRE_FALSE(builder.type<left_only>(left_id).polymorphic_as<left>().commit());
+  auto registry = builder.build().value();
+  auto for_left = registry.resolve<left_owner>().capability<contract>().candidates();
+  REQUIRE(for_left.size() == 2);
+  CHECK(for_left[0].id().value() < for_left[1].id().value());
+  CHECK(
+      (for_left[0].id() == type_id_of<both>() || for_left[1].id() == type_id_of<both>()));
+  CHECK((for_left[0].id() == type_id_of<left_only>() ||
+         for_left[1].id() == type_id_of<left_only>()));
+  auto for_right = registry.resolve<right_owner>().capability<contract>().candidates();
+  REQUIRE(for_right.size() == 1);
+  CHECK(for_right.front().same_context_type(registry.resolve<both>()));
+
+  meta::registry_builder next;
+  REQUIRE_FALSE(next.type<both>(both_id).polymorphic_as<right>().commit());
+  auto next_generation = next.build().value();
+  CHECK(next_generation.resolve<left_owner>().capability<contract>().candidates().empty());
+  left_owner host;
+  auto view = meta::make_any_ref(registry.resolve<left_owner>(), host)
+                  .capability<contract, meta::cap::access::read_write>();
+  REQUIRE(view);
+  CHECK_FALSE(view->emplace(next_generation.resolve<both>()));
+  REQUIRE(view->emplace(registry.resolve<both>()));
+  CHECK(view->dynamic_type().same_context_type(registry.resolve<both>()));
+}
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("类型提交在任一分配点失败后可用原候选继续登记", "[meta][registry]") {
+  std::size_t allocations = 0;
+  for (std::size_t step = 0; step <= allocations; ++step) {
+    CAPTURE(step);
+    tests::failing_resource resource;
+    {
+      meta::registry_builder builder{meta::registry_options{&resource}};
+      auto candidate = builder.type<both>(both_id, "retry.both");
+      candidate.polymorphic_as<left>().metadata(17);
+      const auto before = resource.allocations;
+      if (step) {
+        resource.fail_at = before + step;
+        REQUIRE_THROWS_AS(candidate.commit(), std::bad_alloc);
+        candidate.polymorphic_as<right>();
+      }
+      REQUIRE_FALSE(candidate.commit());
+      if (!step) {
+        allocations = resource.allocations - before;
+        REQUIRE(allocations > 0);
+      }
+      CHECK(candidate.commit() == meta::registration_errc::invalid_argument);
+      auto generation = builder.build().value();
+      auto type = generation.resolve<both>();
+      CHECK(generation.resolve(both_id).same_context_type(type));
+      CHECK(generation.resolve(std::string_view{"retry.both"}).same_context_type(type));
+      REQUIRE(type.metadata().find<int>());
+      CHECK(*type.metadata().find<int>() == 17);
+      auto candidates = generation.resolve<left_owner>().capability<contract>().candidates();
+      REQUIRE(candidates.size() == 1);
+      CHECK(candidates.front().same_context_type(type));
+      if (step) {
+        auto added = generation.resolve<right_owner>().capability<contract>().candidates();
+        REQUIRE(added.size() == 1);
+        CHECK(added.front().same_context_type(type));
+      }
+    }
+    CHECK(resource.bytes_in_use == 0);
+  }
+}
+
+TEST_CASE("枚举候选提交失败后原有枚举项和代理仍可用", "[meta][registry]") {
+  enum class mode { idle, running };
+  tests::failing_resource resource;
+  meta::registry_builder builder{meta::registry_options{&resource}};
+  auto candidate = builder.type<mode>({});
+  auto idle = candidate.value("idle", mode::idle);
+  idle(11);
+  resource.fail_at = resource.allocations + 1;
+  REQUIRE_THROWS_AS(candidate.commit(), std::bad_alloc);
+  candidate.value("running", mode::running)(22);
+  idle(true);
+  REQUIRE_FALSE(candidate.commit());
+  auto generation = builder.build().value();
+  auto values = generation.resolve<mode>().capability<meta::cap::enumeration>();
+  REQUIRE(values.entries().size() == 2);
+  REQUIRE(values.find("idle"));
+  REQUIRE(values.find("running"));
+  const auto& first = values.find("idle")->metadata();
+  const auto& second = values.find("running")->metadata();
+  REQUIRE(first.find<int>());
+  REQUIRE(first.find<bool>());
+  REQUIRE(second.find<int>());
+  CHECK(*first.find<int>() == 11);
+  CHECK(*first.find<bool>());
+  CHECK(*second.find<int>() == 22);
+}
+
+TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][registry]") {
+  std::size_t allocations = 0;
+  for (std::size_t step = 0; step <= allocations; ++step) {
+    tests::failing_resource resource;
+    {
+      meta::registry_builder builder{meta::registry_options{&resource}};
+      REQUIRE_FALSE(builder.type<left>({}).commit());
+      REQUIRE_FALSE(builder.type<right>({}).commit());
+      REQUIRE_FALSE(builder.type<both>(both_id).base<left>().base<right>().commit());
+      const auto before = resource.allocations;
+      if (step) {
+        resource.fail_at = before + step;
+        REQUIRE_THROWS_AS(builder.build(), std::bad_alloc);
+      }
+      auto result = builder.build();
+      REQUIRE(result);
+      if (!step)
+        allocations = resource.allocations - before;
+      CHECK(result->resolve<both>().bases().size() == 2);
+    }
+    CHECK(resource.bytes_in_use == 0);
+  }
+}
+
+TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只安装一次", "[meta][registry]") {
+  struct host {
+    int n;
+  };
+  std::size_t allocations = 0;
+  for (std::size_t step = 0; step <= allocations; ++step) {
+    tests::failing_resource resource;
+    meta::registry_builder builder{meta::registry_options{&resource}};
+    REQUIRE_FALSE(builder.extend<int>().metadata(3).commit());
+    REQUIRE_FALSE(builder.type<host>({}).property<&host::n>("n").commit());
+    REQUIRE_FALSE(builder.extend<host>().metadata(7).property("n", 9).commit());
+    const auto before = resource.allocations;
+    if (step) {
+      resource.fail_at = before + step;
+      REQUIRE_THROWS_AS(builder.build(), std::bad_alloc);
+    }
+    auto generation = builder.build().value();
+    if (!step) {
+      allocations = resource.allocations - before;
+      REQUIRE(allocations >= 2);
+    }
+    auto integer = generation.resolve(type_id_of<int>());
+    REQUIRE(integer.metadata().find<int>());
+    CHECK(*integer.metadata().find<int>() == 3);
+    auto type = generation.resolve<host>();
+    REQUIRE(type.metadata().find<int>());
+    CHECK(*type.metadata().find<int>() == 7);
+    auto field = type.find_property("n");
+    REQUIRE(field.metadata().find<int>());
+    CHECK(*field.metadata().find<int>() == 9);
+  }
+}
+
+TEST_CASE("候选索引分配失败后可重试冻结，已冻结的旧代保持独立", "[meta][registry]") {
+  tests::failing_resource resource;
+  auto original = meta::registry_builder{}.build().value();
+  auto old_facade = original.resolve<left_owner>().capability<contract>();
+  meta::registry_builder next{meta::registry_options{.internal_resource = &resource}};
+  REQUIRE_FALSE(next.type<both>(both_id).polymorphic_as<left>().commit());
+  auto pending = next.type<left_only>(left_id);
+  resource.fail_at = resource.allocations + 1;
+  REQUIRE_THROWS_AS(next.build(), std::bad_alloc);
+  CHECK(old_facade.candidates().empty());
+  REQUIRE_FALSE(pending.commit());
+  auto result = next.build();
+  REQUIRE(result);
+  auto visible = result->resolve<left_owner>().capability<contract>().candidates();
+  REQUIRE(visible.size() == 1);
+  CHECK(visible.front().same_context_type(result->resolve<both>()));
+  CHECK(result->resolve(caors::type_id_of<left_only>()));
+  CHECK(old_facade.candidates().empty());
+  CHECK_FALSE(next.build());
+}
+#endif

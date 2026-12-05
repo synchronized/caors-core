@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_SIZE_CLASS_POOL_H_
-#define CAORS_MEMORY_SIZE_CLASS_POOL_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -65,10 +64,13 @@ public:
   /** @brief 释放全部池化 chunk；调用前不得仍有池内存活分配。 */
   void release() noexcept;
 
+  /** @brief 尝试从池分配，容量不足或对齐无效时返回空。 */
+  [[nodiscard]] void* try_allocate(std::size_t size, std::size_t alignment) noexcept;
+
 private:
   struct state;
 
-  void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept override;
+  void* do_allocate(std::size_t size, std::size_t alignment) override;
   void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept override;
   [[nodiscard]] bool do_is_equal(const memory_resource& other) const noexcept override;
 
@@ -84,5 +86,3 @@ using memory::size_class_pool_resource;
 using memory::size_class_pool_statistics;
 
 } // namespace caors
-
-#endif

@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta.h"
+#include "caors/meta/error.h"
 #include "caors/registration.h"
+#include "caors/serialization/metadata.h"
+
+#if defined(CAORS_OBJECT_FACTORY_H_) || defined(CAORS_OBJECT_REGISTRY_H_)
+#error "普通注册入口不能引入旧 Object 工厂或注册适配器"
+#endif
+
+#include "caors/meta.h"
 #include "caors/serialization.h"
 
 #include <catch2/catch_all.hpp>
@@ -75,13 +82,12 @@ struct batch_validate_after_existing_type {
 } // namespace
 
 TEST_CASE("registration batch - commits type and enum in order", "[registration]") {
-  caors::registration::batch_builder batch = caors::registration::batch();
+  caors::meta::registry test_registry;
+  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
 
   batch.type_<batch_actor>("caors.test.registration.batch.actor")
-      .meta()
-      .property("id", &batch_actor::id)
-      .serialization()
-      .field("id");
+      .property("id", &batch_actor::id, caors::serialization::field{})
+      .metadata(caors::serialization::record{});
 
   batch.enum_<batch_state>("caors.test.registration.batch.state")(
       caors::registration::value("idle", batch_state::idle),
@@ -95,57 +101,59 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
   CHECK(batch.diagnostic() == nullptr);
   CHECK(batch.diagnostic_message().empty());
 
-  const caors::meta::type actor_type = caors::meta::find<batch_actor>();
-  REQUIRE(actor_type.registered());
-  CHECK(actor_type.name() == caors::core::string_name{"caors.test.registration.batch.actor"});
+  const caors::meta::type actor_type = caors::meta::find<batch_actor>(test_registry);
+  REQUIRE(actor_type.valid());
+  CHECK(actor_type.name() == caors::base::string_name{"caors.test.registration.batch.actor"});
   CHECK(static_cast<bool>(actor_type.find_property("id")));
-  CHECK(caors::serialization::contains(actor_type));
+  CHECK(actor_type.metadata().find<caors::serialization::record>());
 
-  const caors::meta::type state_type = caors::meta::find<batch_state>();
-  REQUIRE(state_type.registered());
-  const caors::meta::enum_capability values =
-      state_type.get_capability<caors::meta::enum_capability>();
+  const caors::meta::type state_type = caors::meta::find<batch_state>(test_registry);
+  REQUIRE(state_type.valid());
+  auto values = state_type.capability<caors::meta::cap::enumeration>();
   REQUIRE(values);
-  CHECK(values.value_count() == 2);
-  CHECK(values.find_value("running").get<batch_state>() == batch_state::running);
+  CHECK(values.entries().size() == 2);
+  REQUIRE(values.find("running"));
+  CHECK(values.find("running")->value == caors::meta::cap::enumeration_number{std::int64_t{1}});
 }
 
 TEST_CASE("registration batch - stops at first failed item and records diagnostic",
           "[registration]") {
-  REQUIRE(
-      caors::registration::type_<batch_duplicate_type>("caors.test.registration.batch.duplicate")
-          .commit() == caors::error{});
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<batch_duplicate_type>(
+              test_registry, "caors.test.registration.batch.duplicate")
+              .commit() == caors::error{});
 
-  caors::registration::batch_builder batch = caors::registration::batch();
+  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
   batch.type_<batch_duplicate_type>("caors.test.registration.batch.duplicate");
   batch.type_<batch_after_failure_type>("caors.test.registration.batch.after_failure");
 
   const caors::error status = batch.commit();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_id);
+  CHECK(status == caors::meta::registration_errc::duplicate_id);
 
   const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
   CHECK(diagnostic->kind == caors::registration::batch_item_kind::type);
   CHECK(diagnostic->index == 0);
-  CHECK(diagnostic->id == caors::meta::id_of<batch_duplicate_type>());
-  CHECK(diagnostic->name == caors::core::string_name{"caors.test.registration.batch.duplicate"});
+  CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_type>());
+  CHECK(diagnostic->name == caors::base::string_name{"caors.test.registration.batch.duplicate"});
   CHECK(diagnostic->status == status);
   CHECK(batch.has_diagnostic());
   CHECK(batch.failed_kind() == caors::registration::batch_item_kind::type);
   CHECK(batch.failed_index() == 0);
-  CHECK(batch.failed_type_id() == caors::meta::id_of<batch_duplicate_type>());
-  CHECK(batch.failed_name() == caors::core::string_name{"caors.test.registration.batch.duplicate"});
+  CHECK(batch.failed_type_id() == caors::type_id_of<batch_duplicate_type>());
+  CHECK(batch.failed_name() == caors::base::string_name{"caors.test.registration.batch.duplicate"});
   CHECK(batch.diagnostic_message() ==
         "registration batch failed at item 0: type caors.test.registration.batch.duplicate "
         "duplicate id");
 
-  CHECK_FALSE(caors::meta::find<batch_after_failure_type>());
+  CHECK_FALSE(caors::meta::find<batch_after_failure_type>(test_registry));
 }
 
 TEST_CASE("registration batch - records enum item failure and stops following items",
           "[registration]") {
-  caors::registration::batch_builder batch = caors::registration::batch();
+  caors::meta::registry test_registry;
+  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
   batch.enum_<batch_duplicate_enum>("caors.test.registration.batch.duplicate_enum")
       .value("same", batch_duplicate_enum::first)
       .value("same", batch_duplicate_enum::second);
@@ -153,82 +161,81 @@ TEST_CASE("registration batch - records enum item failure and stops following it
 
   const caors::error status = batch.commit();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_name);
+  CHECK(status == caors::meta::registration_errc::duplicate_name);
 
   const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
   CHECK(diagnostic->kind == caors::registration::batch_item_kind::enumeration);
   CHECK(diagnostic->index == 0);
-  CHECK(diagnostic->id == caors::meta::id_of<batch_duplicate_enum>());
+  CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_enum>());
   CHECK(diagnostic->name ==
-        caors::core::string_name{"caors.test.registration.batch.duplicate_enum"});
+        caors::base::string_name{"caors.test.registration.batch.duplicate_enum"});
   CHECK(batch.diagnostic_message() ==
         "registration batch failed at item 0: enum caors.test.registration.batch.duplicate_enum "
         "duplicate name");
 
-  CHECK_FALSE(caors::meta::find<batch_duplicate_enum>());
-  CHECK_FALSE(caors::meta::find<batch_after_enum_failure_type>());
+  CHECK_FALSE(caors::meta::find<batch_duplicate_enum>(test_registry));
+  CHECK_FALSE(caors::meta::find<batch_after_enum_failure_type>(test_registry));
 }
 
 TEST_CASE("registration batch - explicit context registers into local registry", "[registration]") {
+  caors::meta::registry test_registry;
   caors::meta::registry registry;
-  caors::meta::context ctx{registry};
-  caors::registration::batch_builder batch = caors::registration::batch(ctx);
+  caors::registration::batch_builder batch = caors::registration::batch(registry);
 
   batch.type_<batch_context_type>("caors.test.registration.batch.context_type")
-      .meta()
       .property("value", &batch_context_type::value);
   batch.enum_<batch_context_enum>("caors.test.registration.batch.context_enum")
       .value("first", batch_context_enum::first);
 
   REQUIRE(batch.commit() == caors::error{});
 
-  CHECK(caors::meta::find<batch_context_type>(ctx).registered());
-  CHECK(caors::meta::find<batch_context_enum>(ctx).registered());
-  CHECK_FALSE(caors::meta::find<batch_context_type>());
-  CHECK_FALSE(caors::meta::find<batch_context_enum>());
+  CHECK(caors::meta::find<batch_context_type>(registry).valid());
+  CHECK(caors::meta::find<batch_context_enum>(registry).valid());
+  CHECK_FALSE(caors::meta::find<batch_context_type>(test_registry));
+  CHECK_FALSE(caors::meta::find<batch_context_enum>(test_registry));
 }
 
 TEST_CASE("registration batch - keeps prior commits when a later item fails", "[registration]") {
+  caors::meta::registry test_registry;
   REQUIRE(caors::registration::type_<batch_lifecycle_duplicate_type>(
-              "caors.test.registration.batch.lifecycle_duplicate")
-              .meta()
+              test_registry, "caors.test.registration.batch.lifecycle_duplicate")
               .property("old_value", &batch_lifecycle_duplicate_type::old_value)
               .commit() == caors::error{});
 
-  caors::registration::batch_builder batch = caors::registration::batch();
+  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
   batch.type_<batch_lifecycle_first_type>("caors.test.registration.batch.lifecycle_first")
-      .meta()
       .property("value", &batch_lifecycle_first_type::value);
   batch.type_<batch_lifecycle_duplicate_type>("caors.test.registration.batch.lifecycle_duplicate")
-      .meta()
       .property("new_value", &batch_lifecycle_duplicate_type::new_value);
   batch.type_<batch_lifecycle_after_type>("caors.test.registration.batch.lifecycle_after");
 
   const caors::error status = batch.commit();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_id);
+  CHECK(status == caors::meta::registration_errc::duplicate_id);
 
   const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
   CHECK(diagnostic->kind == caors::registration::batch_item_kind::type);
   CHECK(diagnostic->index == 1);
 
-  const caors::meta::type first_type = caors::meta::find<batch_lifecycle_first_type>();
-  REQUIRE(first_type.registered());
+  const caors::meta::type first_type = caors::meta::find<batch_lifecycle_first_type>(test_registry);
+  REQUIRE(first_type.valid());
   CHECK(static_cast<bool>(first_type.find_property("value")));
 
-  const caors::meta::type duplicate_type = caors::meta::find<batch_lifecycle_duplicate_type>();
-  REQUIRE(duplicate_type.registered());
+  const caors::meta::type duplicate_type =
+      caors::meta::find<batch_lifecycle_duplicate_type>(test_registry);
+  REQUIRE(duplicate_type.valid());
   CHECK(static_cast<bool>(duplicate_type.find_property("old_value")));
   CHECK_FALSE(static_cast<bool>(duplicate_type.find_property("new_value")));
 
-  CHECK_FALSE(caors::meta::find<batch_lifecycle_after_type>());
+  CHECK_FALSE(caors::meta::find<batch_lifecycle_after_type>(test_registry));
 }
 
 TEST_CASE("registration batch - validate_all catches batch-local duplicates without commit",
           "[registration]") {
-  caors::registration::batch_builder batch = caors::registration::batch();
+  caors::meta::registry test_registry;
+  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
   batch.type_<batch_validate_duplicate_first_type>(
       "caors.test.registration.batch.validate_duplicate");
   batch.type_<batch_validate_duplicate_second_type>(
@@ -236,27 +243,28 @@ TEST_CASE("registration batch - validate_all catches batch-local duplicates with
 
   const caors::error status = batch.validate_all();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_name);
+  CHECK(status == caors::meta::registration_errc::duplicate_name);
   CHECK(batch.failed_index() == 1);
   CHECK(batch.failed_kind() == caors::registration::batch_item_kind::type);
-  CHECK_FALSE(caors::meta::find<batch_validate_duplicate_first_type>());
-  CHECK_FALSE(caors::meta::find<batch_validate_duplicate_second_type>());
+  CHECK_FALSE(caors::meta::find<batch_validate_duplicate_first_type>(test_registry));
+  CHECK_FALSE(caors::meta::find<batch_validate_duplicate_second_type>(test_registry));
 }
 
 TEST_CASE("registration batch - validate_all catches registry conflicts before partial commit",
           "[registration]") {
+  caors::meta::registry test_registry;
   REQUIRE(caors::registration::type_<batch_validate_existing_type>(
-              "caors.test.registration.batch.validate_existing")
+              test_registry, "caors.test.registration.batch.validate_existing")
               .commit() == caors::error{});
 
-  caors::registration::batch_builder batch = caors::registration::batch();
+  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
   batch.type_<batch_validate_after_existing_type>(
       "caors.test.registration.batch.validate_after_existing");
   batch.type_<batch_validate_existing_type>("caors.test.registration.batch.validate_existing");
 
   const caors::error status = batch.validate_all();
   REQUIRE(status);
-  CHECK(status.value() == caors::errc::duplicate_id);
+  CHECK(status == caors::meta::registration_errc::duplicate_id);
   CHECK(batch.failed_index() == 1);
-  CHECK_FALSE(caors::meta::find<batch_validate_after_existing_type>());
+  CHECK_FALSE(caors::meta::find<batch_validate_after_existing_type>(test_registry));
 }

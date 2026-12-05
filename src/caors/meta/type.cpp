@@ -2,61 +2,52 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
-#include "caors/meta/detail/method_access.h"
-#include "caors/meta/detail/property_access.h"
+#include "caors/meta/construction.h"
+#include "detail/method/access.h"
+#include "detail/property/access.h"
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/detail/type_view.h"
-#include "caors/meta/metadata.h"
 #include "caors/meta/method.h"
-#include "caors/meta/object.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registry.h"
-
 #include "detail/registry_state.h"
 
 namespace caors::meta {
-namespace {
+bool type::valid() const noexcept { return native_ != nullptr; }
 
-[[nodiscard]] const metadata_map& empty_metadata_map() noexcept {
-  static const metadata_map empty{
-      typename metadata_map::allocator_type{&memory::process_resource()}};
-  return empty;
+const core::storage_ops* type::storage_ops() const noexcept {
+  return native_ ? native_->storage : nullptr;
 }
 
-} // namespace
-
-const detail::type_record* detail::type_access::data_of(const type& value) noexcept {
-  return value.layer_ == nullptr || value.layer_->active() ? value.data_ : nullptr;
-}
-
-bool type::valid() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr && data->valid() && data->value_ops().valid();
-}
-
-bool type::registered() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr && data->registered();
+const native_type_ops* type::native_ops() const noexcept {
+  return native_ ? &native_->native : nullptr;
 }
 
 type_id type::id() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->id() : type_id::invalid();
+  return native_ ? native_->id : data_ ? data_->id : type_id{};
 }
 
-core::string_name type::name() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->name() : core::string_name{};
+base::string_name type::name() const noexcept {
+  return data_ ? data_->name : native_ ? native_->name : base::string_name{};
 }
 
-core::type_guid type::guid() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->guid() : core::type_guid::nil();
+base::guid type::guid() const noexcept {
+  return data_ ? data_->guid : native_ ? native_->guid : base::guid{};
+}
+
+type detail::project_member(type owner, const parent_cast_ops* first, std::size_t i) {
+  const auto* registry = type_access::registry_of(owner);
+  return registry ? registry->find_type(first[i].parent) : type{};
+}
+
+base_range type::bases() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? base_range{*this, record->bases()} : base_range{};
 }
 
 type_id type::parent_id() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   return data != nullptr ? data->parent_id() : type_id::invalid();
 }
 
@@ -68,154 +59,58 @@ type type::parent() const noexcept {
   return registry_->find_type(parent_id());
 }
 
-type_kind type::kind() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->semantics().kind : type_kind::value;
+cap::scalar_kind type::scalar() const noexcept {
+  const auto* binding = cap::detail::selected_binding<cap::scalar>(*this);
+  return binding ? binding->ops.kind : cap::scalar_kind::none;
 }
 
-bool type::is_object() const noexcept {
-  if (!registered() || registry_ == nullptr) {
-    return false;
-  }
+bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
 
-  const type_id object_id = detail::static_type_id<meta::object>();
-  return id() == object_id || registry_->is_a(id(), object_id);
+std::span<const construction> type::constructions() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? record->constructions() : std::span<const construction>{};
 }
 
-scalar_kind type::scalar() const noexcept {
-  const auto* ops = get_raw_ops<meta::scalar_ops>();
-  return ops != nullptr ? ops->kind : scalar_kind::none;
+const metadata_set& type::metadata() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? record->metadata() : detail::empty_metadata_set();
 }
 
-bool type::is_scalar() const noexcept { return scalar() != scalar_kind::none; }
-
-wrapper_semantics type::wrapper() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr ? data->semantics().wrapper : wrapper_semantics::none;
+property detail::project_member(type owner, const property_data* first, std::size_t i) noexcept {
+  return property_access::make(first + i, owner);
 }
 
-bool type::indirect() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr && data->semantics().indirect;
+property_range type::properties() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? property_range{*this, record->properties()} : property_range{};
 }
 
-bool type::nullable() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  return data != nullptr && data->semantics().nullable;
-}
-
-namespace {
-
-[[nodiscard]] type type_relation_view(const registry* source_registry,
-                                      const detail::type_relation& relation) noexcept {
-  if (source_registry == nullptr || !relation.valid()) {
-    return {};
-  }
-
-  meta::type registered = source_registry->find_type(relation.id);
-  if (registered) {
-    return registered;
-  }
-
-  return detail::type_access::make(source_registry, relation.fallback);
-}
-
-} // namespace
-
-const metadata_map& type::metadata() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  if (data == nullptr) {
-    return empty_metadata_map();
-  }
-
-  return data->metadata();
-}
-
-const metadata_value* type::find_metadata(metadata_key key) const noexcept {
-  return meta::find_metadata(metadata(), key);
-}
-
-type type::get_value_type() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  if (data == nullptr) {
-    return {};
-  }
-
-  switch (data->semantics().kind) {
-  case type_kind::value:
-  case type_kind::enumeration:
-    return *this;
-  case type_kind::raw_pointer:
-  case type_kind::wrapper:
-  case type_kind::sequence:
-  case type_kind::set:
-  case type_kind::associative:
-  case type_kind::pair:
-    return type_relation_view(registry_, data->semantics().value_type);
-  case type_kind::tuple:
-  case type_kind::variant:
-    break;
-  }
-
-  return {};
-}
-
-type type::get_key_type() const noexcept {
-  const detail::type_record* data = detail::type_access::data_of(*this);
-  if (data == nullptr) {
-    return {};
-  }
-
-  switch (data->semantics().kind) {
-  case type_kind::associative:
-  case type_kind::pair:
-    return type_relation_view(registry_, data->semantics().key_type);
-  case type_kind::value:
-  case type_kind::enumeration:
-  case type_kind::raw_pointer:
-  case type_kind::wrapper:
-  case type_kind::sequence:
-  case type_kind::set:
-  case type_kind::tuple:
-  case type_kind::variant:
-    break;
-  }
-
-  return {};
-}
-
-std::size_t type::property_count() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->property_count() : 0;
-}
-
-property type::property_at(std::size_t index) const {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? detail::property_access::make(data->property_at(index),
-                                                         detail::type_access::layer_of(*this))
-                         : property{};
-}
-
-property type::find_property(core::string_name property_name, member_search search) const {
+property type::find_property(base::string_name property_name, member_search search) const {
   if (!property_name) {
     return {};
   }
 
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
-    property found = detail::property_access::make(data->find_property_ptr(property_name),
-                                                   detail::type_access::layer_of(*this));
+    property found = detail::property_access::make(data->find_property_ptr(property_name), *this);
     if (found || search == member_search::local_only) {
       return found;
     }
   }
 
+  if (registry_ && registry_->frozen()) {
+    const auto* field = detail::registry_access::state(*registry_)->find_property(id(), property_name);
+    return field ? detail::property_access::make(
+                       field->member, detail::type_access::make(registry_, field->declaring), field)
+                 : property{};
+  }
+
   type base = parent();
   while (base) {
-    const detail::type_record* base_data = detail::type_access::registered_data_of(base);
+    const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
-      property found = detail::property_access::make(base_data->find_property_ptr(property_name),
-                                                     detail::type_access::layer_of(base));
+      property found =
+          detail::property_access::make(base_data->find_property_ptr(property_name), base);
       if (found) {
         return found;
       }
@@ -228,7 +123,7 @@ property type::find_property(core::string_name property_name, member_search sear
 }
 
 property type::find_property(std::string_view property_name, member_search search) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(property_name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(property_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -236,27 +131,30 @@ property type::find_property(std::string_view property_name, member_search searc
   return find_property(*interned_name, search);
 }
 
-std::size_t type::method_count() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->method_count() : 0;
+overload_set detail::project_member(type owner, const overload_set_data* first,
+                                  std::size_t i) noexcept {
+  return method_access::make_set(first + i, owner);
 }
 
-method_set type::method_at(std::size_t index) const {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? detail::method_access::make_set(data->method_at(index),
-                                                           detail::type_access::layer_of(*this))
-                         : method_set{};
+method_range type::methods() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? method_range{*this, record->methods()} : method_range{};
 }
 
-method_set type::find_method(core::string_name method_name, member_search search) const {
+overload_set type::find_method(base::string_name method_name, member_search search) const {
   if (!method_name) {
     return {};
   }
 
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  if (search == member_search::include_bases && registry_ && registry_->frozen() && !bases().empty()) {
+    const auto* entry = detail::registry_access::state(*registry_)->find_method(id(), method_name);
+    return entry ? detail::method_access::make_set(
+                       entry->member, detail::type_access::make(registry_, entry->declaring), entry)
+                 : overload_set{};
+  }
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
-    method_set found = detail::method_access::make_set(data->find_method_ptr(method_name),
-                                                       detail::type_access::layer_of(*this));
+    overload_set found = detail::method_access::make_set(data->find_method_ptr(method_name), *this);
     if (found || search == member_search::local_only) {
       return found;
     }
@@ -264,10 +162,10 @@ method_set type::find_method(core::string_name method_name, member_search search
 
   type base = parent();
   while (base) {
-    const detail::type_record* base_data = detail::type_access::registered_data_of(base);
+    const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
-      method_set found = detail::method_access::make_set(base_data->find_method_ptr(method_name),
-                                                         detail::type_access::layer_of(base));
+      overload_set found =
+          detail::method_access::make_set(base_data->find_method_ptr(method_name), base);
       if (found) {
         return found;
       }
@@ -279,8 +177,8 @@ method_set type::find_method(core::string_name method_name, member_search search
   return {};
 }
 
-method_set type::find_method(std::string_view method_name, member_search search) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(method_name);
+overload_set type::find_method(std::string_view method_name, member_search search) const {
+  const std::optional<base::string_name> interned_name = base::string_name::find(method_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -288,42 +186,30 @@ method_set type::find_method(std::string_view method_name, member_search search)
   return find_method(*interned_name, search);
 }
 
-std::size_t type::nested_count() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->nested_type_count() : 0;
+nested_type detail::project_member(type owner, const nested_type_data* first, std::size_t i) {
+  const auto& entry = first[i];
+  const auto* registry = type_access::registry_of(owner);
+  return {entry.name, registry ? registry->find_type(entry.nested_type) : type{}};
 }
 
-core::string_name type::nested_name_at(std::size_t index) const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  const detail::nested_type_data* nested_type =
-      data != nullptr ? data->nested_type_at(index) : nullptr;
-  return nested_type != nullptr ? nested_type->name : core::string_name{};
+nested_type_range type::nested_types() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? nested_type_range{*this, record->nested_types()} : nested_type_range{};
 }
 
-type type::nested_at(std::size_t index) const {
-  if (registry_ == nullptr) {
-    return {};
-  }
-
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
-  const detail::nested_type_data* nested_type =
-      data != nullptr ? data->nested_type_at(index) : nullptr;
-  return nested_type != nullptr ? registry_->find_type(nested_type->nested_type) : type{};
-}
-
-type type::find_nested(core::string_name nested_name) const {
+type type::find_nested(base::string_name nested_name) const {
   if (registry_ == nullptr || !nested_name) {
     return {};
   }
 
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   const detail::nested_type_data* nested_type =
       data != nullptr ? data->find_nested_type_ptr(nested_name) : nullptr;
   return nested_type != nullptr ? registry_->find_type(nested_type->nested_type) : type{};
 }
 
 type type::find_nested(std::string_view nested_name) const {
-  const std::optional<core::string_name> interned_name = core::string_name::find(nested_name);
+  const std::optional<base::string_name> interned_name = base::string_name::find(nested_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -333,23 +219,20 @@ type type::find_nested(std::string_view nested_name) const {
 
 namespace detail {
 
-type make_type_view(type_id id, const type_record* fallback) noexcept {
-  return make_type_view(get_registry(), id, fallback);
-}
-
-type make_type_view(registry& registry, type_id id, const type_record* fallback) noexcept {
-  if (id) {
-    meta::type registered = registry.find_type(id);
+type make_type_view(const registry* context, type_id id,
+                    const type_descriptor* fallback) noexcept {
+  if (context && id) {
+    meta::type registered = context->find_type(id);
     if (registered) {
       return registered;
     }
   }
 
-  if (fallback == nullptr || !fallback->valid() || !fallback->value_ops().valid()) {
+  if (!fallback) {
     return {};
   }
 
-  return type_access::make(&registry, fallback);
+  return type_access::from_native(context, fallback);
 }
 
 } // namespace detail

@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_TYPE_VIEW_H_
-#define CAORS_META_DETAIL_TYPE_VIEW_H_
+#pragma once
 
+#include "caors/meta/detail/type_descriptor_fwd.h"
 #include "caors/meta/type.h"
 
 namespace caors::meta::detail {
 
-/** @brief 创建未注册或已注册 C++ 类型的内部只读视图。 */
-[[nodiscard]] CAORS_API type make_type_view(type_id id, const type_record* fallback) noexcept;
+/** @brief 使用指定注册表创建已注册或固有 C++ 类型的借用视图。 */
+[[nodiscard]] CAORS_API type make_type_view(const registry* context, type_id id,
+                                            const type_descriptor* fallback) noexcept;
 
-/** @brief 使用指定注册表创建 C++ 类型的内部只读视图。 */
-[[nodiscard]] CAORS_API type make_type_view(registry& registry, type_id id,
-                                            const type_record* fallback) noexcept;
+template <typename T> type resolve_native_type(const registry* context) noexcept {
+  using value_type = std::remove_cvref_t<T>;
+  return make_type_view(context, type_id_of<value_type>(), type_descriptor_of<value_type>());
+}
 
 } // namespace caors::meta::detail
-
-#endif

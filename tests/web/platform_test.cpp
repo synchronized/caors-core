@@ -2,22 +2,103 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
-#include "caors/core/guid.h"
-#include "caors/meta/detail/argument_access.h"
+#include "caors/base/guid.h"
+#include "caors/execution/current.h"
+#include "caors/execution/manual_executor.h"
+#include "caors/execution/serial_executor.h"
+#include "caors/execution/thread_pool.h"
+#include "caors/execution/timer_service.h"
+#include "caors/meta/call/detail/argument_conversion.h"
 #include "caors/platform/shared_library.h"
-#include "caors/tasks/thread_pool.h"
 #include <catch2/catch_all.hpp>
 #include <system_error>
 
 TEST_CASE("Web 显式拒绝后台线程和动态加载", "[web]") {
   REQUIRE_FALSE(caors::config::has_background_threads);
-  REQUIRE_FALSE(caors::tasks::thread_pool::supported());
-  REQUIRE(caors::tasks::thread_pool::default_thread_count() == 0);
-  REQUIRE_THROWS_AS(caors::tasks::thread_pool{}, std::system_error);
   auto library = caors::platform::shared_library::open("module.wasm");
   REQUIRE_FALSE(library);
-  REQUIRE(library.error().value() == caors::errc::unsupported);
+  REQUIRE(library.error() == caors::platform::library_errc::unsupported);
 }
+TEST_CASE("Web 使用手动执行器排空，创建后台线程池返回不支持", "[web]") {
+  using namespace caors::execution;
+  REQUIRE_FALSE(thread_pool::supported());
+  try {
+    thread_pool pool{thread_pool_options{}};
+    FAIL("Web 单线程目标创建了后台线程池");
+  } catch (const std::system_error& error) {
+    CHECK(error.code() == std::errc::operation_not_supported);
+  }
+  manual_executor main{1, 1};
+  auto permit = main.reserve_continuation();
+  REQUIRE(permit);
+  bool completed = false;
+  main.close();
+  REQUIRE(permit->try_post(work_item{[&]() noexcept { completed = true; }}));
+  CHECK(main.poll() == 1);
+  CHECK(completed);
+  CHECK(main.state() == executor_state::stopped);
+}
+TEST_CASE("Web 按轮询预算驱动串行任务及关闭后的续体", "[web]") {
+  using namespace caors::execution;
+  manual_executor main{1, 1};
+  serial_executor serial{executor_ref{main}, 1, 1};
+  auto permit = serial.reserve_continuation();
+  REQUIRE(permit);
+  int calls = 0;
+  bool inside_serial{};
+  REQUIRE(serial.try_post(work_item{[&]() noexcept {
+    inside_serial = current_executor().has_value() && !current_worker();
+    calls = 1;
+  }}));
+  serial.close();
+  main.close();
+  REQUIRE(permit->try_post(work_item{[&]() noexcept { calls = calls * 10 + 2; }}));
+  CHECK(main.poll_n(1) == 1);
+  CHECK(inside_serial);
+  CHECK_FALSE(current_executor());
+  CHECK_FALSE(current_worker());
+  CHECK(calls == 1);
+  CHECK(serial.state() == executor_state::draining);
+  CHECK(main.poll() == 1);
+  CHECK(calls == 12);
+  CHECK(serial.state() == executor_state::stopped);
+}
+
+TEST_CASE("Web 分批投递到期定时任务，回调由目标执行器驱动", "[web]") {
+  using namespace caors::execution;
+  manual_executor main{0, 4};
+  timer_service timers{4};
+  using clock = timer_service::clock;
+  int sequence{};
+  auto schedule = [&](clock::time_point deadline, int digit) {
+    return timers.schedule_at(deadline, executor_ref{main}, work_item{[&, digit]() noexcept {
+      sequence = 10 * sequence + digit;
+    }});
+  };
+  const auto now = clock::now();
+  auto second = schedule(now, 2);
+  auto future = schedule(now + std::chrono::hours{1}, 4);
+  auto first = schedule(now - std::chrono::milliseconds{1}, 1);
+  auto third = schedule(now, 3);
+  REQUIRE(first);
+  REQUIRE(second);
+  REQUIRE(third);
+  REQUIRE(future);
+  main.close();
+  CHECK(timers.poll(0) == 0);
+  CHECK(timers.poll(1) == 1);
+  CHECK_FALSE(timers.cancel(*first));
+  CHECK(sequence == 0);
+  CHECK(main.poll() == 1);
+  CHECK(sequence == 1);
+  CHECK(timers.poll() == 2);
+  CHECK(timers.poll() == 0);
+  CHECK(main.poll() == 2);
+  CHECK(sequence == 123);
+  CHECK(timers.cancel(*future));
+  CHECK(main.state() == executor_state::stopped);
+}
+
 TEST_CASE("Web 保留浮点文本解析边界", "[web]") {
   long double value = 0;
   REQUIRE(caors::meta::detail::parse_floating_argument("1.25", value));

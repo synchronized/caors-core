@@ -5,7 +5,7 @@
 
 ## 文档状态
 
-- 当前状态：已完成；
+- 当前状态：已被 Foundation MC11 取代。下文保留当时的迁移记录，现行入口见[枚举项的类型化 metadata](../reference/meta.md#枚举项的类型化-metadata)。
 - 实施范围：enum capability 与实例 view 职责收敛及相关测试。
 
 ## 背景

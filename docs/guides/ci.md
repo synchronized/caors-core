@@ -11,12 +11,12 @@
 
 | 入口 | 触发 | 实际覆盖 |
 | --- | --- | --- |
-| [Linux](../../.github/workflows/linux.yml) | 手动；每周一北京时间 02:00 | 下列 5 组；普通 Release 验证安装迁移，动态 Release 审计符号与依赖 |
-| [Windows](../../.github/workflows/windows.yml) | 手动；每周一北京时间 02:00 | 下列 3 组，均验证安装与迁移 consumer |
+| [Linux](../../.github/workflows/linux.yml) | 手动；每周一北京时间 02:00 | 下列 6 组；普通 Release 验证安装迁移，动态 Release 审计符号与依赖 |
+| [Windows](../../.github/workflows/windows.yml) | 手动；每周一北京时间 02:00 | 下列 4 组，均验证安装与迁移 consumer |
 | [Emscripten](../../.github/workflows/emscripten.yml) | 手动；每周一北京时间 02:00 | 单组静态 Release：完整库、公共头、Node 协议测试、浏览器与安装迁移 consumer |
 | [Linux Stress](../../.github/workflows/linux-stress.yml) | 手动 | Clang Shared ASan；插件卸载 20 轮；内存与 MessagePack 10 轮 |
 | [MSVC 包装脚本](../../scripts/msvc.ps1) | 本地调用 | 初始化 Visual Studio 环境，按 preset 配置、构建与测试 |
-| [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Tasks、Tasks coroutine、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
+| [安装包验证](../../cmake/caors_verify_installed_package.cmake) | 本地或 Linux 工作流调用 | 基础、Execution、Async 协程、共享宿主、静态宿主五类 consumer，原始与迁移前缀 |
 
 当前没有 Documentation 或 Release workflow，没有版本准备和正式发布脚本。
 普通分支 push、PR 更新及 main push 不自动运行 Linux/Windows CI；本页不引入新的自动触发。
@@ -24,15 +24,16 @@
 
 ## 常规矩阵
 
-Linux 共 5 组：`linux-clang-release`、`linux-gcc-release`、`linux-clang-asan`、
-`linux-clang-ubsan`、`linux-clang-static-release`。
-Windows 共 3 组：`windows-clang-release`、`windows-msvc-release`、`windows-clang-static-release`。
+Linux 的 GCC 组合用 Debian 13 的 GCC 12.4 与配套 libstdc++ 头文件，Clang 组合用 Debian 12 的 Clang 19 与 libstdc++ 12。常规配置为
+`linux-clang-release`、`linux-gcc-release`、`linux-clang-static-release`、`linux-gcc-static-release`、`linux-clang-asan`、`linux-clang-ubsan`。
+Windows 固定 MSVC 14.41 工具集和配套 STL，clang-cl 使用 LLVM 19.1.7。常规配置为
+`windows-msvc-release`、`windows-msvc-static-release`、`windows-clang-cl-release`、`windows-clang-cl-static-release`。
 Emscripten 另设一组 `emscripten-static-release`，使用固定工具链；操作与平台边界见 [Web 指南](emscripten.md)。
 没有 static 的名称均为动态库。ASan 与 UBSan 保持独立 Debug 配置，分别检查内存和未定义行为。
 普通 Release 覆盖两种编译器与两种链接方式，不再排列全部 Debug/Release 笛卡尔积。
 
-Debug、GCC static、MSVC static、clang-cl、Visual Studio generator presets 仍可本地按需验证，
-不宣称这些配置每次都由常规 CI 覆盖。涉及调试宏、调试 CRT、断言或特定编译器问题时补相应 Debug/工具链组合。
+Debug、Windows 的 clang++ 驱动和 Visual Studio generator presets 可在本地按需验证。
+涉及调试宏、调试 CRT、断言或特定编译器问题时补相应组合。
 
 ## 按改动选择检查
 

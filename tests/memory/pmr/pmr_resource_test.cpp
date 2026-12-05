@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/containers.h"
+#include "caors/core/memory_block.h"
+#include "caors/base/vector.h"
 #include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>
@@ -13,6 +14,8 @@
 #include <new>
 #include <string>
 #include <vector>
+
+static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
 
 namespace {
 
@@ -61,16 +64,15 @@ struct alignas(64) over_aligned_value {
 
 } // namespace
 
-TEST_CASE("memory - pmr resource view routes standard containers through caors", "[memory][pmr]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view view{tracking};
+TEST_CASE("memory - PMR resource routes standard containers through caors", "[memory][pmr]") {
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
   {
-    std::pmr::vector<int> values{&view};
+    std::pmr::vector<int> values{&tracking};
     values.push_back(1);
     values.push_back(2);
 
-    std::pmr::string text{&view};
+    std::pmr::string text{&tracking};
     text.assign(128, 'a');
 
     CHECK(values[1] == 2);
@@ -81,11 +83,10 @@ TEST_CASE("memory - pmr resource view routes standard containers through caors",
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
-TEST_CASE("memory - pmr resource view preserves extended alignment", "[memory][pmr]") {
-  caors::tracking_resource tracking{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view view{tracking};
+TEST_CASE("memory - PMR resource preserves extended alignment", "[memory][pmr]") {
+  caors::tracking_resource tracking{&caors::base::default_resource()};
 
-  std::pmr::polymorphic_allocator<over_aligned_value> allocator{&view};
+  std::pmr::polymorphic_allocator<over_aligned_value> allocator{&tracking};
   over_aligned_value* value = allocator.allocate(1);
 
   REQUIRE(value != nullptr);
@@ -95,24 +96,20 @@ TEST_CASE("memory - pmr resource view preserves extended alignment", "[memory][p
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
-TEST_CASE("memory - pmr resource view equality follows the caors resource", "[memory][pmr]") {
-  caors::tracking_resource first{&caors::get_system_memory_resource()};
-  caors::tracking_resource second{&caors::get_system_memory_resource()};
-  caors::pmr_resource_view first_view{first};
-  caors::pmr_resource_view same_view{first};
-  caors::pmr_resource_view second_view{second};
+TEST_CASE("memory - PMR resource equality follows the caors resource", "[memory][pmr]") {
+  caors::tracking_resource first{&caors::base::default_resource()};
+  caors::tracking_resource second{&caors::base::default_resource()};
 
-  CHECK(first_view.is_equal(same_view));
-  CHECK_FALSE(first_view.is_equal(second_view));
-  CHECK_FALSE(first_view.is_equal(*std::pmr::new_delete_resource()));
+  CHECK(first.is_equal(first));
+  CHECK_FALSE(first.is_equal(second));
+  CHECK_FALSE(first.is_equal(*std::pmr::new_delete_resource()));
 }
 
-TEST_CASE("memory - caors resource view routes caors containers through pmr", "[memory][pmr]") {
+TEST_CASE("memory - CAORS caller routes caors containers through pmr", "[memory][pmr]") {
   recording_pmr_resource resource;
-  caors::caors_resource_view view{resource};
 
   {
-    caors::vector<int> values{caors::allocator<int>{&view}};
+    caors::vector<int> values{caors::allocator<int>{&resource}};
     values.push_back(7);
     values.push_back(9);
 
@@ -124,52 +121,47 @@ TEST_CASE("memory - caors resource view routes caors containers through pmr", "[
   CHECK(resource.deallocation_count == resource.allocation_count);
 }
 
-TEST_CASE("memory - caors resource view preserves size and alignment", "[memory][pmr]") {
+TEST_CASE("memory - CAORS caller preserves size and alignment", "[memory][pmr]") {
   recording_pmr_resource resource;
-  caors::caors_resource_view view{resource};
 
-  void* ptr = view.try_allocate(sizeof(over_aligned_value), alignof(over_aligned_value));
+  void* ptr = caors::allocate(sizeof(over_aligned_value), alignof(over_aligned_value), &resource);
 
   REQUIRE(ptr != nullptr);
   CHECK(resource.last_size == sizeof(over_aligned_value));
   CHECK(resource.last_alignment == alignof(over_aligned_value));
 
-  view.deallocate(ptr, sizeof(over_aligned_value), alignof(over_aligned_value));
+  caors::deallocate(ptr, sizeof(over_aligned_value), alignof(over_aligned_value), &resource);
   CHECK(resource.deallocation_count == 1);
 }
 
-TEST_CASE("memory - caors resource view preserves caors zero size normalization", "[memory][pmr]") {
+TEST_CASE("memory - PMR allocation and release forward the same zero size", "[memory][pmr]") {
   recording_pmr_resource resource;
-  caors::caors_resource_view view{resource};
 
-  void* ptr = view.try_allocate(0);
+  void* ptr = caors::allocate(0, 64, &resource);
 
   REQUIRE(ptr != nullptr);
-  CHECK(resource.last_size == 1);
+  CHECK(resource.last_size == 0);
 
-  view.deallocate(ptr, 0);
-  CHECK(resource.last_size == 1);
+  caors::deallocate(ptr, 0, 64, &resource);
+  CHECK(resource.last_size == 0);
   CHECK(resource.deallocation_count == 1);
 }
 
 #if CAORS_HAS_EXCEPTIONS
-TEST_CASE("memory - caors resource view converts pmr allocation failure", "[memory][pmr]") {
+TEST_CASE("memory - CAORS caller converts pmr allocation failure", "[memory][pmr]") {
   recording_pmr_resource resource{true};
-  caors::caors_resource_view view{resource};
 
-  CHECK(view.try_allocate(64) == nullptr);
-  CHECK_THROWS_AS(view.allocate(64), std::bad_alloc);
+  CHECK_FALSE(caors::core::try_allocate_block(64, 16, &resource));
+  CHECK_THROWS_AS(caors::allocate(64, 16, &resource), std::bad_alloc);
 }
 #endif
 
-TEST_CASE("memory - caors resource view equality follows the pmr resource", "[memory][pmr]") {
+TEST_CASE("memory - CAORS allocator equality follows the standard resource", "[memory][pmr]") {
   recording_pmr_resource first;
   recording_pmr_resource second;
-  caors::caors_resource_view first_view{first};
-  caors::caors_resource_view same_view{first};
-  caors::caors_resource_view second_view{second};
 
-  CHECK(first_view.is_equal(same_view));
-  CHECK_FALSE(first_view.is_equal(second_view));
-  CHECK_FALSE(first_view.is_equal(caors::get_system_memory_resource()));
+  caors::allocator<int> values{&first};
+  CHECK(values == caors::allocator<char>{&first});
+  CHECK(values != caors::allocator<int>{&second});
+  CHECK(values != caors::allocator<int>{});
 }

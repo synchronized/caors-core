@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_CORE_DETAIL_SHARED_SNAPSHOT_H_
-#define CAORS_CORE_DETAIL_SHARED_SNAPSHOT_H_
+#pragma once
 
 #include <atomic>
 #include <memory>
@@ -86,4 +85,3 @@ private:
 };
 
 } // namespace caors::detail
-#endif

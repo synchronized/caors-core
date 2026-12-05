@@ -13,6 +13,11 @@
 
 ## 状态索引
 
+### Foundation 重构（M00 实施中）
+
+- [活动开发计划](foundation-redesign.md)：M00–M09 任务、依赖和 P0 原型。当前进行 M08，M09 在 v0.9.0 发布后启动。
+- [目标设计索引](foundation/README.md)：附件 v0.12 按主题归档，目标软件范围见 [v0.9.0](../versions/v0.9.0.md)。
+
 ### 宿主驱动资源加载（已取代）
 
 - [宿主驱动的资源加载与 IO 退出](host-driven-resource-loading.md)：已停止，改为整体移除资源、资产及 IO；见[退出指南](../guides/application-modules-removal.md)。
@@ -137,8 +142,7 @@
   工作区与用户结果内存的统一生命周期域计划。
 - [scoped-temporary-memory.md](scoped-temporary-memory.md)：支持嵌套 checkpoint/rewind 的
   线程局部临时资源，以及 serialization 双资源接入计划。
-- [pmr-resource-adapters.md](pmr-resource-adapters.md)：CAORS 与标准 PMR 资源的双向
-  非拥有适配、失败语义和生命周期边界计划。
+- [PMR 适配器历史计划](pmr-resource-adapters.md) 已由标准 PMR 的直接接入取代。现行用法见[内存参考](../reference/memory.md#标准-pmr-迁移)。
 - [memory-debug-guards.md](memory-debug-guards.md)：显式调试资源的前后越界检测、分配/释放填充和
   违规报告计划。
 - [size-class-pool.md](size-class-pool.md)：面向中小型混合分配的非线程安全分级块池、上游回退和
@@ -153,7 +157,7 @@
 - [meta-type-data-redesign.md](meta-type-data-redesign.md)：静态类型数据与 registry 注册数据
   重构需求、外部方案调研和分阶段实施计划。
 - [meta-record-naming-migration.md](meta-record-naming-migration.md)：meta 运行时记录的
-  `*_record` 命名迁移计划。
+  早期命名迁移记录；现行命名见 [Meta 基础设计](foundation/meta.md)。
 - [meta-wrapper-model-redesign.md](meta-wrapper-model-redesign.md)：meta 内部 wrapper、ops
   和模板 model 的行为内聚计划。
 - [meta-erased-wrapper-redesign.md](meta-erased-wrapper-redesign.md)：将 property、method 的

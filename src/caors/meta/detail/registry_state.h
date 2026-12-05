@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_REGISTRY_STATE_H_
-#define CAORS_META_DETAIL_REGISTRY_STATE_H_
+#pragma once
 
+#include "caors/base/unordered_map.h"
+#include "caors/base/vector.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
-#include "caors/meta/detail/call_guard.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/build_diagnostic.h"
+#include "module/data.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 
@@ -16,96 +18,93 @@
 #include <memory>
 #include <mutex>
 #include <span>
+#include <type_traits>
 #include <typeindex>
 #include <utility>
 
 namespace caors::meta::detail {
 
+struct indexed_owned_candidate {
+  std::uint64_t owner_key;
+  const type_data* actual;
+};
+
+struct member_path {
+  type_id host;
+  std::size_t path_start;
+  std::size_t depth;
+  bool castable;
+};
+
+struct indexed_base : member_path {
+  type_id base;
+};
+
+template <typename Record> struct indexed_member : member_path {
+  string_name name;
+  const type_data* declaring;
+  const Record* member;
+};
+
+using indexed_property = indexed_member<property_data>;
+using indexed_method = indexed_member<overload_set_data>;
+
 class registry_state {
 public:
   explicit registry_state(memory::memory_resource* internal_resource = nullptr)
-      : resource(internal_resource != nullptr ? internal_resource : &memory::process_resource()),
-        registrations(core::vector<registration_fn>::allocator_type{resource}),
-        types(core::hash_map<std::uint64_t, memory::unique_ptr<type_record>>::allocator_type{
+      : resource(internal_resource != nullptr ? internal_resource : &base::default_resource()),
+        registrations(base::vector<registration_fn>::allocator_type{resource}),
+        types(base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
             resource}),
-        cpp_types(core::hash_map<std::type_index, type_record*>::allocator_type{resource}),
-        names(core::hash_map<core::string_name, type_record*>::allocator_type{resource}),
-        guids(core::hash_map<core::guid, type_record*, core::guid_hash>::allocator_type{resource}) {
-  }
+        modules(decltype(modules)::allocator_type{resource}),
+        cpp_types(base::unordered_map<std::type_index, type_data*>::allocator_type{resource}),
+        names(base::unordered_map<base::string_name, type_data*>::allocator_type{resource}),
+        guids(base::unordered_map<base::guid, type_data*, base::guid_hash>::allocator_type{resource}),
+        owned_candidates(base::vector<indexed_owned_candidate>::allocator_type{resource}) {}
 
   mutable std::mutex mutex;
   memory::memory_resource* resource = nullptr;
-  bool frozen = false;
+  // 发布标记之前完成索引构造；只读查询通过 acquire 观察完整状态。
+  std::atomic<bool> frozen{false};
+  /** @brief 在持有注册表写锁时构建候选索引；分配失败仍可重试。 */
+  build_diagnostic freeze();
+  const indexed_base* find_base(type_id host, type_id base) const;
+  const indexed_property* find_property(type_id host, string_name name) const;
+  const indexed_method* find_method(type_id host, string_name name) const;
+  template <typename T> T* upcast(const member_path& path, T* address) const {
+    if (!path.castable)
+      return nullptr;
+    for (const auto& edge : std::span{member_casts}.subspan(path.path_start, path.depth)) {
+      if constexpr (std::is_const_v<T>)
+        address = edge.const_upcast(address);
+      else
+        address = edge.mutable_upcast(address);
+      if (!address)
+        break;
+    }
+    return address;
+  }
   bool registrations_ran = false;
-  core::vector<registration_fn> registrations;
-  core::hash_map<std::uint64_t, memory::unique_ptr<type_record>> types;
-  core::hash_map<std::type_index, type_record*> cpp_types;
-  core::hash_map<core::string_name, type_record*> names;
-  core::hash_map<core::guid, type_record*, core::guid_hash> guids;
+  base::vector<registration_fn> registrations;
+  base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>> types;
+  base::unordered_map<base::string_name, module_data> modules;
+  base::unordered_map<std::type_index, type_data*> cpp_types;
+  base::unordered_map<base::string_name, type_data*> names;
+  base::unordered_map<base::guid, type_data*, base::guid_hash> guids;
+  base::vector<indexed_owned_candidate> owned_candidates;
+  base::vector<indexed_property> inherited_properties{base::allocator<indexed_property>{resource}};
+  base::vector<indexed_method> inherited_methods{base::allocator<indexed_method>{resource}};
+  base::vector<indexed_base> base_paths{base::allocator<indexed_base>{resource}};
+  base::vector<parent_cast_ops> member_casts{base::allocator<parent_cast_ops>{resource}};
 };
 
-/** @brief 单个 registry layer 的稳定状态所有者。 */
-class registry_layer_state final {
-public:
-  explicit registry_layer_state(
-      memory::memory_resource* resource,
-      registry_layer_lifetime lifetime = registry_layer_lifetime::detachable);
-  ~registry_layer_state();
-
-  registry_layer_state(const registry_layer_state&) = delete;
-  registry_layer_state& operator=(const registry_layer_state&) = delete;
-
-  [[nodiscard]] registry_state& state() noexcept { return *state_; }
-  [[nodiscard]] const registry_state& state() const noexcept { return *state_; }
-  [[nodiscard]] registry_layer_lifetime lifetime() const noexcept { return lifetime_; }
-  [[nodiscard]] bool frozen() const noexcept { return frozen_; }
-  [[nodiscard]] bool active() const noexcept { return active_.load(std::memory_order_acquire); }
-  [[nodiscard]] std::uint64_t generation() const noexcept { return generation_; }
-  void freeze() noexcept { frozen_ = true; }
-  void deactivate() noexcept { active_.store(false, std::memory_order_release); }
-  [[nodiscard]] bool try_enter_call() noexcept;
-  void leave_call() noexcept;
-  [[nodiscard]] std::size_t in_flight_calls() const noexcept;
-  [[nodiscard]] error attach_lifetime(std::shared_ptr<void> owner);
-
-private:
-  memory::memory_resource* resource_ = nullptr;
-  registry_state* state_ = nullptr;
-  registry_layer_lifetime lifetime_ = registry_layer_lifetime::detachable;
-  std::atomic<bool> active_{true};
-  std::atomic<std::size_t> in_flight_calls_{0};
-  /** @brief 保持注册代码所属模块存活；必须晚于 state_ 所有 record 和 wrapper 释放。 */
-  std::shared_ptr<void> lifetime_owner_{};
-  std::uint64_t generation_ = 0;
-  bool frozen_ = false;
-};
-
-/** @brief 一次 registry 查询固定持有的有序 layer 集合。 */
-class registry_snapshot final {
-public:
-  explicit registry_snapshot(std::shared_ptr<registry_layer_state> primary);
-  explicit registry_snapshot(core::vector<std::shared_ptr<registry_layer_state>> layers);
-
-  [[nodiscard]] std::span<const std::shared_ptr<registry_layer_state>> layers() const noexcept {
-    return layers_;
-  }
-  [[nodiscard]] const std::shared_ptr<registry_layer_state>& primary() const noexcept {
-    return layers_.front();
-  }
-
-private:
-  core::vector<std::shared_ptr<registry_layer_state>> layers_;
-};
-
-[[nodiscard]] type_record* find_type_record(registry_state& state, type_id id);
-[[nodiscard]] const type_record* find_type_record(const registry_state& state, type_id id);
-[[nodiscard]] error validate_registry(const registry_state& state,
-                                      const registry_snapshot* snapshot = nullptr);
+[[nodiscard]] type_data* find_type_data(registry_state& state, type_id id);
+[[nodiscard]] const type_data* find_type_data(const registry_state& state, type_id id);
+[[nodiscard]] build_diagnostic validate_registry(const registry_state& state);
 
 template <typename Callback>
-decltype(auto) read_layer_state(const registry_layer_state& layer, Callback&& callback) {
-  const registry_state& state = layer.state();
-  if (layer.frozen() || state.frozen) {
+decltype(auto) read_registry_state(const registry_state& state, Callback&& callback) {
+  if (state.frozen.load(std::memory_order_acquire)) {
     return std::invoke(std::forward<Callback>(callback), state);
   }
 
@@ -114,5 +113,3 @@ decltype(auto) read_layer_state(const registry_layer_state& layer, Callback&& ca
 }
 
 } // namespace caors::meta::detail
-
-#endif

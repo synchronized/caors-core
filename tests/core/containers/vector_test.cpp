@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/containers.h"
+#include "caors/base/vector.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("core containers - vector uses caors allocator", "[core]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::vector<int> values{caors::allocator<int>{&tracking}};
 
   values.push_back(1);

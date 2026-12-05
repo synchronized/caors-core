@@ -15,16 +15,18 @@ function(caors_target_compile_warnings target)
     return()
   endif()
 
-  target_compile_options(
-    ${target}
-    PRIVATE
-      $<$<COMPILE_LANG_AND_ID:C,MSVC>:/W4>
-      $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/W4>
-      $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-Wall>
-      $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wall>
-      $<$<COMPILE_LANG_AND_ID:C,GNU,Clang,AppleClang>:-Wextra>
-      $<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wextra>
-  )
+  foreach(lang IN ITEMS C CXX)
+    # clang-cl 将 -Wall 解析为 MSVC /Wall；显式转交给 Clang 才是项目选用的警告组。
+    if(CMAKE_${lang}_COMPILER_ID STREQUAL "Clang" AND
+       CMAKE_${lang}_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+      target_compile_options(${target} PRIVATE
+        "$<$<COMPILE_LANGUAGE:${lang}>:/clang:-Wall;/clang:-Wextra>")
+    else()
+      target_compile_options(${target} PRIVATE
+        "$<$<COMPILE_LANG_AND_ID:${lang},MSVC>:/W4>"
+        "$<$<COMPILE_LANG_AND_ID:${lang},GNU,Clang,AppleClang>:-Wall;-Wextra>")
+    endif()
+  endforeach()
 
   # CAORS 的 C++ DLL 要求宿主统一重编译；不导出 STL 实现类型，也保留显式对齐填充。
   # 仅豁免这三个布局诊断，其他 /W4 诊断仍由 /WX 拦截，选项不传给下游。
