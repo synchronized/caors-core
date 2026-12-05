@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增 `math::try_inverse_affine()` 和 `math::try_transform_normal()`，支持包含非均匀缩放、反射和剪切的仿射变换。[变换和投影](docs/reference/math.md#变换和投影)
+
 - 新增局部变换值类型 `caors::transform` 和矩阵转换函数 `math::to_matrix()`。三个分量支持反射编辑及 JSON、MessagePack 往返。[变换和投影](docs/reference/math.md#变换和投影)
 
 - 方阵已迁至 GLM，提供 `caors::mat2/3/4` 和双精度别名。下游须重新编译，将旧下标 `m(row, col)` 改为 `m[col][row]`，零矩阵和单位矩阵分别用 `{0}` 和 `{1}` 显式构造。不同精度参与普通矩阵运算时先显式转换。原有数学记录的 GUID 和 `columns` 字段沿用原格式。[矩阵与变换](docs/reference/math.md#使用示例)

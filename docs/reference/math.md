@@ -134,6 +134,10 @@ caors::math::vec3 world_vector = caors::math::transform_vector(transform, local_
 caors::math::vec3 world_direction = caors::math::transform_direction(transform, local_direction);
 ```
 
+表面法线用 `math::try_transform_normal(matrix, normal)`。它对法线应用线性部分的逆转置并返回单位向量，在非均匀缩放和剪切后仍与变换后的切线垂直。零法线或含非有限分量的法线返回空。
+
+`math::try_inverse_affine(matrix)` 返回仿射逆矩阵。两个接口都要求矩阵有限且末行为 `(0, 0, 0, 1)`。当线性部分的行列式绝对值不超过三列长度之积乘以单精度机器 epsilon 时，两者均返回空。逆矩阵超出单精度范围时求逆返回空，法线仍可独立计算。投影矩阵求逆沿用 `math::try_inverse()`。
+
 投影矩阵用模板参数表达手系和裁剪空间深度范围：
 
 ```cpp

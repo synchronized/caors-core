@@ -8,6 +8,7 @@
 #include <catch2/catch_all.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
+#include <limits>
 #include <type_traits>
 
 static_assert(std::is_same_v<caors::vec2, glm::vec2>);
@@ -79,4 +80,53 @@ TEST_CASE("math - GLM projects right-handed near and far planes to zero and one"
   const auto far_point = projection * glm::vec4{0, 0, -100, 1};
   CHECK(near_point.z / near_point.w == Catch::Approx(0.0F).margin(1e-6));
   CHECK(far_point.z / far_point.w == Catch::Approx(1.0F));
+}
+
+TEST_CASE("仿射求逆和法线变换支持非均匀缩放、反射和剪切", "[math][transform]") {
+  using namespace caors::math;
+  mat4 matrix = scaling(vec3{-2, 3, 4});
+  matrix[1].x = 1.5F;
+  matrix[3] = vec4{4, -8, 3, 1};
+
+  const auto inverse = try_inverse_affine(matrix);
+  REQUIRE(inverse);
+  CHECK(nearly_equal(matrix * *inverse, mat4{1}));
+  CHECK(nearly_equal(*inverse * matrix, mat4{1}));
+
+  const auto normal = try_transform_normal(matrix, vec3{1, 1, 0});
+  REQUIRE(normal);
+  const vec3 tangent = transform_vector(matrix, vec3{1, -1, 0});
+  CHECK(glm::dot(*normal, tangent) == Catch::Approx(0).margin(1e-6));
+  CHECK(nearly_equal(*normal, normalized(vec3{-6, 7, 0})));
+  matrix[3] = vec4{0, 0, 0, 1};
+  CHECK(try_transform_normal(matrix, vec3{1, 1, 0}) == normal);
+}
+
+TEST_CASE("仿射求逆和法线变换报告无效输入", "[math][transform]") {
+  using namespace caors::math;
+  const float infinity = std::numeric_limits<float>::infinity();
+  mat4 matrix{1};
+  SECTION("零缩放") { matrix[1].y = 0; }
+  SECTION("非零但接近平行的基轴") { matrix[1] = vec4{1, 1e-8F, 0, 0}; }
+  SECTION("透视投影") { matrix = glm::perspective(1.0F, 1.5F, 0.25F, 100.0F); }
+  SECTION("非单位齐次分量") { matrix[3].w = 2; }
+  SECTION("非有限线性分量") { matrix[1].x = std::numeric_limits<float>::quiet_NaN(); }
+  SECTION("非有限平移") { matrix[3].z = infinity; }
+  CHECK_FALSE(try_inverse_affine(matrix));
+  CHECK_FALSE(try_transform_normal(matrix, vec3{1, 0, 0}));
+  CHECK_FALSE(try_transform_normal(mat4{1}, vec3{0}));
+  CHECK_FALSE(try_transform_normal(mat4{1}, vec3{infinity, 1, 0}));
+}
+
+TEST_CASE("小尺度可逆且法线与逆平移的表示范围无关", "[math][transform]") {
+  using namespace caors::math;
+  mat4 matrix = scaling(vec3{1e-20F});
+  const auto inverse = try_inverse_affine(matrix);
+  REQUIRE(inverse);
+  CHECK(nearly_equal(*inverse * matrix, mat4{1}));
+  matrix[3].x = std::numeric_limits<float>::max();
+  CHECK_FALSE(try_inverse_affine(matrix));
+  const auto normal = try_transform_normal(matrix, vec3{1e30F, 0, 0});
+  REQUIRE(normal);
+  CHECK(*normal == vec3{1, 0, 0});
 }

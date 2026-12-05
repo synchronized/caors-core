@@ -7,6 +7,8 @@
 #include "caors/math/quaternion.h"
 
 #include <cmath>
+#include <limits>
+#include <optional>
 
 namespace caors {
 
@@ -92,6 +94,59 @@ template <typename T>
 /** @brief 生成作用于列向量的局部矩阵，依次应用缩放、旋转、平移。 */
 [[nodiscard]] inline mat4 to_matrix(const transform& local) noexcept {
   return trs(local.translation, local.rotation, local.scale);
+}
+
+namespace detail {
+
+[[nodiscard]] inline std::optional<dmat3> inverse_affine_linear(const mat4& matrix) noexcept {
+  for (glm::length_t column = 0; column < 4; ++column) {
+    for (glm::length_t row = 0; row < 4; ++row) {
+      if (!std::isfinite(matrix[column][row]))
+        return std::nullopt;
+    }
+  }
+  if (matrix[0].w != 0 || matrix[1].w != 0 || matrix[2].w != 0 || matrix[3].w != 1)
+    return std::nullopt;
+
+  // 用三列长度的乘积衡量相对体积，避免把小尺度的正交基误判为奇异。
+  const dmat3 linear{mat3{matrix}};
+  const double volume_scale =
+      glm::length(linear[0]) * glm::length(linear[1]) * glm::length(linear[2]);
+  if (std::abs(glm::determinant(linear)) <= std::numeric_limits<float>::epsilon() * volume_scale)
+    return std::nullopt;
+  return glm::inverse(linear);
+}
+
+} // namespace detail
+
+/** @brief 求仿射矩阵的逆。含非有限值、非仿射、基轴线性相关或接近相关、结果溢出时返回空。 */
+[[nodiscard]] inline std::optional<mat4> try_inverse_affine(const mat4& matrix) noexcept {
+  const auto linear_inverse = detail::inverse_affine_linear(matrix);
+  if (!linear_inverse)
+    return std::nullopt;
+
+  dmat4 inverse{*linear_inverse};
+  inverse[3] = dvec4{-(*linear_inverse * dvec3{matrix[3]}), 1.0};
+  const dvec4 max_component{std::numeric_limits<float>::max()};
+  for (glm::length_t column = 0; column < 4; ++column) {
+    if (glm::any(glm::greaterThan(glm::abs(inverse[column]), max_component)))
+      return std::nullopt;
+  }
+  return mat4{inverse};
+}
+
+/** @brief 用仿射线性部分的逆转置变换法线并归一化。无效矩阵、零法线或非有限法线返回空。 */
+[[nodiscard]] inline std::optional<vec3> try_transform_normal(const mat4& matrix,
+                                                              const vec3& normal) noexcept {
+  const auto linear_inverse = detail::inverse_affine_linear(matrix);
+  if (!linear_inverse)
+    return std::nullopt;
+
+  const dvec3 transformed = glm::transpose(*linear_inverse) * dvec3{normal};
+  const double length = glm::length(transformed);
+  if (!std::isfinite(length) || length == 0.0)
+    return std::nullopt;
+  return vec3{transformed / length};
 }
 
 /** @brief 按点语义变换三维坐标，使用 `w = 1`，不做透视除法。 */
