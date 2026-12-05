@@ -31,6 +31,10 @@ source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
 | 8 | [gneiss-caors-integration-design-v0.12.md](gneiss-integration.md) | Gneiss 作为宿主使用 CAORS 的集成边界，不反向改变 CAORS 基础模块的通用契约。 | 1 |
 | 9 | [caors-execution-async-jobs-design-v0.12.md](execution-async-jobs.md) | Execution / Async / Jobs，D01–05 最终决策及验收。 | 会话决策 |
 
+## 补充设计草案
+
+- [Platform 模块设计](platform-design.md)：平台探测、系统信息、能力与原生操作。独立草案，尚未全面审计或验证，不自动扩展原八模块架构或 v0.9.0 范围。
+
 ## 维护与版本策略
 
 - 统一设计版本：`0.12`；历史版本由原文件与仓库提交保留，下一轮讨论直接编辑相应主题文档。
