@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/stack.h"
+#include "caors/core/arena_resource.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/json/writer.h"
 #include "caors/serialization/messagepack.h"
@@ -78,11 +78,11 @@ void print_allocation_samples() {
   {
     caors::tracking_resource result_tracking{&caors::base::default_resource()};
     caors::tracking_resource temporary_tracking{&caors::base::default_resource()};
-    caors::stack_resource temporary{64 * 1024, &temporary_tracking};
+    caors::core::arena_resource temporary{64 * 1024, &temporary_tracking};
     serialization::execution_options options{.scratch_resource = &temporary,
                                              .result_resource = &result_tracking};
     for (std::size_t index = 0; index < iterations; ++index) {
-      caors::stack_scope scope{temporary};
+      caors::core::arena_scope scope{temporary};
       benchmark_actor target{};
       const auto status = serialization::messagepack::restore_into(
           fixture.plan, meta::make_any_ref(fixture.type, target), encoded.view(), options);
@@ -93,8 +93,8 @@ void print_allocation_samples() {
       consume(static_cast<std::uintptr_t>(target.id));
     }
 
-    const caors::stack_resource_statistics temporary_statistics = temporary.statistics();
-    temporary.reset();
+    const caors::core::arena_resource_statistics temporary_statistics = temporary.statistics();
+    temporary.release();
     print_memory_statistics("serialization.plan_read_messagepack.result",
                             result_tracking.statistics(), iterations);
     print_memory_statistics("serialization.plan_read_messagepack.temporary_upstream",

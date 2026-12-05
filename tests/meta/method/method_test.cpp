@@ -4,7 +4,8 @@
 // 原测试文件：meta_method_registration_rejects_duplicate_method_names_test.cpp
 
 #include "caors/base/string.h"
-#include "caors/memory/stack.h"
+#include "caors/core/arena_resource.h"
+#include "caors/memory/tracking.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_method_test_support.h"
@@ -786,7 +787,8 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
           .find_method("take_int");
   REQUIRE(take_int);
 
-  caors::stack_resource scratch{64};
+  caors::tracking_resource upstream;
+  caors::core::arena_resource scratch{64, &upstream};
   caors::base::string input{"42"};
   std::array<caors::argument, 1> arguments{caors::arg(input)};
   caors::meta::argument_match_options options{};
@@ -795,12 +797,12 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
 
   const std::size_t rewind_count = scratch.statistics().rewind_count;
   string_parse_conversion_actor instance{};
-  const caors::meta::invoke_result invoke_result = take_int.invoke(
-      caors::meta::make_any_ref(caors::meta::find<string_parse_conversion_actor>(test_registry),
-                                instance),
-      arguments, options);
-
-  REQUIRE(invoke_result.has_value());
+  const auto host = caors::meta::make_any_ref(
+      caors::meta::find<string_parse_conversion_actor>(test_registry), instance);
+  REQUIRE(take_int.invoke(host, arguments, options).has_value());
+  const auto warm = upstream.statistics();
+  REQUIRE(take_int.invoke(host, arguments, options).has_value());
+  CHECK(upstream.statistics().allocation_count == warm.allocation_count);
   CHECK(instance.value == 42);
   CHECK(scratch.active_scope_count() == 0);
   CHECK(scratch.statistics().bytes_in_use == 0);

@@ -7,7 +7,7 @@
 #include "caors/serialization/messagepack/writer.h"
 
 #include "caors/base/string_name.h"
-#include "caors/memory/stack.h"
+#include "caors/core/arena_resource.h"
 #include "messagepack_output.h"
 #include "../plan/plan_set_data.h"
 
@@ -151,14 +151,14 @@ public:
 
   explicit implementation(memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                      : &memory::library_temporary_resource()),
+                                                      : &core::thread_scratch()),
         output_(&owned_output_), frames_(vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
   }
 
   implementation(byte_buffer& output, memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                      : &memory::library_temporary_resource()),
+                                                      : &core::thread_scratch()),
         output_(&output), pending_(output.resource()),
         frames_(vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
@@ -273,14 +273,14 @@ public:
   }
 
   void begin_scratch_scope() {
-    if (auto* stack = dynamic_cast<memory::stack_resource*>(scratch_resource_);
-        stack && !stack->is_equal(output_->resource())) {
-      scratch_scope_.emplace(*stack);
+    if (auto* arena = dynamic_cast<core::arena_resource*>(scratch_resource_);
+        arena && !arena->is_equal(output_->resource())) {
+      scratch_scope_.emplace(*arena);
     }
   }
 
   memory_resource* scratch_resource_ = nullptr;
-  std::optional<memory::stack_scope> scratch_scope_{};
+  std::optional<core::arena_scope> scratch_scope_{};
   byte_buffer owned_output_{};
   byte_buffer* output_ = nullptr;
   byte_buffer pending_{};

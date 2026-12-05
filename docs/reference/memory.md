@@ -67,15 +67,14 @@ meta / serialization / object
 - `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
 - `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
-- `caors/memory/monotonic.h`：线性分配策略资源。
-- `caors/memory/stack.h`：支持嵌套标记和作用域回滚的线程局部临时资源。
+- `caors/core/arena_resource.h`：Core Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
 - `caors/memory/fixed_block_pool.h`：固定块池策略资源。
 - `caors/memory/size_class_pool.h`：面向中小型混合分配的分级块池策略资源。
 - `caors/memory/resource.h`：同时提供裸内存 RAII 句柄 `memory_block` 和
   `allocate_block()` / `try_allocate_block()`。
 - `caors/memory/unique_ptr.h`：可保存运行期销毁回调的 `erased_deleter<T>` 和
   `memory::unique_ptr<T>`。
-- `caors/memory.h`：内存模块聚合入口，包含以上所有常用入口。
+- `caors/memory.h`：内存模块聚合入口，汇集 memory 目录下的公共接口。
 
 实现文件也按相同职责拆分在 `src/caors/memory/`；共享的内部对齐、溢出检查、默认资源解析等工具保留在私有头 `src/caors/memory/detail/internal.h`。
 
@@ -329,8 +328,7 @@ caors::vector<caors::memory::memory_debug_record> records =
 
 当前已实现：
 
-- `monotonic_resource`：线性分配器，适合一批对象一起释放的临时内存。
-- `stack_resource`：支持严格 LIFO 的 mark/rewind，适合同步嵌套调用的临时工作内存。
+- `core::arena_resource`：按块增长，支持批量复用和同步嵌套操作的回滚。
 - `fixed_block_pool`：固定块池，适合同尺寸对象频繁创建和销毁。
 - `size_class_pool_resource`：分级块池，适合多种中小尺寸的频繁分配和释放。
 
@@ -357,48 +355,34 @@ caors::vector<int> values{caors::allocator<int>{&pool}};
 可用于观察当前内部碎片；若要观察池向上游产生的所有真实分配，继续在上游组合
 `tracking_resource`。
 
-### stack_resource
+### Core Arena
 
-`stack_resource` 是基于 chunk 的单调栈式资源。单次 `deallocate()` 不回收空间；调用方通过
-`stack_scope` 在进入时创建 marker，并在离开作用域时回滚到原位置：
+`caors/core/arena_resource.h` 提供 `core::arena_resource` 和 `core::arena_scope`。Arena 借用上游 PMR，默认使用 Base 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
 
 ```cpp
-caors::stack_resource temporary;
-
+std::array<std::byte, 1024> buffer;
+caors::core::arena_resource scratch{buffer};
 {
-  caors::stack_scope outer{temporary};
-  void* outer_data = outer.resource()->allocate(128, 16);
-
-  {
-    caors::stack_scope inner{temporary};
-    void* inner_data = inner.resource()->allocate(256, 16);
-    // inner_data 只在 inner 作用域内有效。
-  }
-
-  // 内层已经回滚，outer_data 仍然有效。
-}
+  caors::core::arena_scope scope{scratch};
+  caors::vector<int> ids{caors::allocator<int>{scratch}};
+  ids.resize(512);
+} // 先析构容器，再回滚到进入作用域时的位置。
+scratch.release(); // 归还上游块，buffer 仍属于调用方。
 ```
 
-marker 必须由同一个资源创建、在同一线程使用，并严格按后进先出顺序回滚。`reset()` 和 `trim()` 只能在
-没有活动 marker 时调用。Debug 构建会断言跨资源 marker、过期 marker 和乱序回滚。
+| 操作 | 有效范围和容量 |
+| --- | --- |
+| `mark()` / `rewind(mark)` | 同一实例、同一线程内按后进先出顺序回滚。标记前的数据继续有效，增长块留给下次使用。 |
+| `reset()` | 清零全部已用空间，保留容量。适合在同一实例中重复相同负载。 |
+| `release()` | 清空已用空间并归还全部自有块。借用的初始缓冲区可以再次使用。 |
 
-回滚只回收字节，不调用对象析构函数。使用该资源的容器或非平凡对象必须先析构，随后才能析构
-`stack_scope`。任何返回值、目标对象或借用 view 都不得保存指向已回滚区域的地址。
-
-`library_temporary_resource()` 返回当前线程复用的 `stack_resource`。同步调用不需要每次创建资源，只需
-创建轻量 `stack_scope`；普通 chunk 可以复用，large chunk 会在回滚时释放。该资源不是线程安全的，也不能
-假设不同 DLL/plugin 内的线程局部实例相同。跨模块调用应由 host 显式传入临时资源，使分配和最终释放位于
-同一 runtime 边界。
-
-长期空闲或完成异常大的任务后，可以在没有活动 marker 时调用 `trim()`，释放基础 chunk 之外的缓存；
-`reset()` 则释放全部 chunk。
+回滚只回收存储，对象须在回滚前析构。调用 `reset()` 或 `release()` 前须结束所有标记。大块也会保留到 `release()` 或析构，长期空闲时可显式归还。`core::thread_scratch()` 返回每线程复用的 Arena，在线程退出时释放。临时存储限同步使用，返回对象和跨线程或跨挂起点的任务需要自己的资源。
 
 ### strategy resource 统计
 
-四种内置策略资源都提供独立的 `statistics()` 快照和 `reset_statistics()`：
+Arena 和两种池均提供独立的 `statistics()` 快照和 `reset_statistics()`。
 
-- `stack_resource_statistics`：占用字节、chunk、large allocation、mark、rewind、trim 和 reset；
-- `monotonic_resource_statistics`：占用字节、chunk、large allocation 和 reset；
+- `core::arena_resource_statistics`：已用字节（含对齐填充）、自有块数量、峰值和回滚、重置、释放次数。上游实际保留字节可用 `tracking_resource` 观察。
 - `fixed_block_pool_statistics`：使用/空闲/总块数、chunk、分配/归还、拒绝请求、上游失败和 release。
 - `size_class_pool_statistics`：池化/回退请求、chunk、请求/class 使用字节、峰值和保留容量。
 
@@ -461,7 +445,7 @@ debug.deallocate(ptr, 128, 64);
 
 ## 线程安全
 
-不同线程可以同时使用固定系统资源。显式注入的资源由其自身决定并发约束。例如，同一 `stack_resource` 的分配和回滚需要在所属线程上依次进行；资源必须活过所有借用方。
+不同线程可以同时使用固定系统资源。显式注入的资源由其自身决定并发约束。例如，同一 `core::arena_resource` 的分配和回滚需要在所属线程上依次进行；资源必须活过所有借用方。
 
 ## 生命周期资源入口
 
@@ -471,7 +455,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 |---|---|---|---|
 | process | 身份表、字符串驻留表 | 随进程结束 | `base::resource(tag)`，分别计入 `caors.type_identity` 和 `caors.string_name` |
 | Registry | 本代的类型记录、属性、方法和 capability | 属于本代 Registry | `registry_options::internal_resource` |
-| scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `library_temporary_resource()` |
+| scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `core::thread_scratch()` |
 | result/user | 返回容器、DOM、拥有型值和调用方对象 | 由返回值或所属子系统决定 | 显式 `result_resource`，为空时由具体 API 解析默认资源 |
 
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
@@ -489,8 +473,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 - 回调后端：`callback_memory_resource`
 - 统计包装：`tracking_resource`
 - 调试包装：`debug_tracking_resource`，支持存活记录、guard、分配/释放填充和违规回调
-- 线性策略：`monotonic_resource`
-- 作用域临时策略：`stack_resource` / `stack_scope` / `library_temporary_resource()`
+- 作用域临时策略：`core::arena_resource` / `core::arena_scope` / `core::thread_scratch()`
 - 固定块策略：`fixed_block_pool`
 - 分级块策略：`size_class_pool_resource`
 - 固定默认资源入口：`caors::base::default_resource()`

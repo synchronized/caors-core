@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/arena_resource.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/messagepack/field_writer.h"
 #include "immutable_value_test_support.h"
@@ -152,7 +153,7 @@ TEST_CASE("MessagePack 记录在释放暂存资源后仍拥有字符串", "[seri
                         std::byte{'A'},  std::byte{'d'},  std::byte{'a'}};
   caors::core::value stored;
   {
-    caors::stack_resource scratch{256};
+    caors::core::arena_resource scratch{256};
     auto parsed = caors::serialization::messagepack::parse(data, {}, &scratch);
     REQUIRE(parsed);
     stored = std::move(*parsed);
@@ -242,14 +243,14 @@ TEST_CASE("serialization - MessagePack temporary storage remains isolated across
   constexpr std::size_t thread_count = 4;
   constexpr std::size_t iteration_count = 128;
   const std::array encoded{std::byte{0x92}, std::byte{0x01}, std::byte{0x02}};
-  std::array<caors::stack_resource*, thread_count> resources{};
+  std::array<caors::core::arena_resource*, thread_count> resources{};
   std::array<std::thread, thread_count> threads;
   std::barrier ready{static_cast<std::ptrdiff_t>(thread_count)};
   std::atomic<bool> succeeded{true};
 
   for (std::size_t thread_index = 0; thread_index < thread_count; ++thread_index) {
     threads[thread_index] = std::thread{[&, thread_index] {
-      resources[thread_index] = &caors::library_temporary_resource();
+      resources[thread_index] = &caors::core::thread_scratch();
       for (std::size_t iteration = 0; iteration < iteration_count; ++iteration) {
         const caors::serialization::value_result decoded =
             caors::serialization::messagepack::parse(encoded);
@@ -290,7 +291,7 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
 
   caors::tracking_resource result_tracking{&caors::base::default_resource()};
   caors::tracking_resource temporary_tracking{&caors::base::default_resource()};
-  caors::stack_resource temporary{64, &temporary_tracking};
+  caors::core::arena_resource temporary{64, &temporary_tracking};
   caors::serialization::messagepack::options options;
   options.max_parse_depth = depth;
 
@@ -302,6 +303,14 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
     CHECK(temporary.statistics().peak_chunk_count > 1);
   }
   CHECK(result_tracking.statistics().bytes_in_use == 0);
+  CHECK(temporary.statistics().bytes_in_use == 0);
+  const auto allocated = temporary_tracking.statistics().allocation_count;
+  {
+    const auto again = caors::serialization::messagepack::parse(encoded, options, &temporary);
+    REQUIRE(again.succeeded());
+    CHECK(temporary_tracking.statistics().allocation_count == allocated);
+    CHECK(temporary.statistics().bytes_in_use == 0);
+  }
 
   {
     const auto truncated = encoded.view().first(encoded.size() - 1);
@@ -312,7 +321,7 @@ TEST_CASE("serialization - MessagePack releases deep map staging after success a
   }
   CHECK(result_tracking.statistics().bytes_in_use == 0);
 
-  temporary.reset();
+  temporary.release();
   CHECK(temporary_tracking.statistics().bytes_in_use == 0);
 }
 
@@ -330,7 +339,7 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
 
   caors::tracking_resource result_tracking{&caors::base::default_resource()};
   caors::tracking_resource temporary_tracking{&caors::base::default_resource()};
-  caors::stack_resource temporary{128, &temporary_tracking};
+  caors::core::arena_resource temporary{128, &temporary_tracking};
 
   {
     const caors::serialization::value_result decoded = caors::serialization::messagepack::parse(
@@ -342,7 +351,7 @@ TEST_CASE("serialization - MessagePack releases temporary storage for large arra
   }
   CHECK(result_tracking.statistics().bytes_in_use == 0);
 
-  temporary.reset();
+  temporary.release();
   CHECK(temporary_tracking.statistics().bytes_in_use == 0);
 }
 
@@ -428,7 +437,7 @@ TEST_CASE("MessagePack 回填实际字段数并在根完成后发布", "[seriali
 TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack resource",
           "[serialization][messagepack][memory]") {
   caors::tracking_resource tracking{&caors::base::default_resource()};
-  caors::stack_resource temporary{64, &tracking};
+  caors::core::arena_resource temporary{64, &tracking};
   caors::serialization::byte_buffer output;
 
   {
@@ -451,15 +460,15 @@ TEST_CASE("serialization - MessagePack writer uses and rewinds a temporary stack
   REQUIRE(decoded->as_sequence());
   CHECK(decoded->as_sequence()->elements.size() == 2);
 
-  temporary.reset();
+  temporary.release();
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
 TEST_CASE("MessagePack 结果与临时帧共用栈时由调用方管理结果寿命",
           "[serialization][messagepack][memory]") {
   namespace ser = caors::serialization;
-  caors::stack_resource storage{256};
-  caors::memory::stack_scope owner{storage};
+  caors::core::arena_resource storage{256};
+  caors::core::arena_scope owner{storage};
   ser::byte_buffer bytes{storage};
   {
     ser::messagepack::field_writer writer{bytes, &storage};
@@ -579,7 +588,7 @@ TEST_CASE("MessagePack 字符串由宿主持有，视图可在释放输入后建
   auto plan = frozen.find(registry.resolve<caors::string>()).value();
   caors::string owner;
   {
-    caors::stack_resource temporary{64};
+    caors::core::arena_resource temporary{64};
     ser::execution_options options{.scratch_resource = &temporary};
     auto bytes = ser::messagepack::encode(plan, caors::string{"Mina"}, options).value();
     REQUIRE(ser::messagepack::restore_into(plan, owner, bytes.view(), options));
@@ -596,7 +605,7 @@ TEST_CASE("外层 MessagePack 写入期间可用同一暂存栈执行另一个 P
   auto frozen = plans.build().value();
   auto plan = frozen.find(registry.resolve<int>()).value();
   caors::tracking_resource tracking{&caors::base::default_resource()};
-  caors::stack_resource scratch{64, &tracking};
+  caors::core::arena_resource scratch{64, &tracking};
   ser::byte_buffer bytes;
   {
     ser::messagepack::field_writer outer{bytes, &scratch};
@@ -616,7 +625,7 @@ TEST_CASE("外层 MessagePack 写入期间可用同一暂存栈执行另一个 P
   }
   CHECK(scratch.active_scope_count() == 0);
   CHECK(ser::messagepack::parse(bytes).value() == ser::json::parse("[11,33]").value());
-  scratch.reset();
+  scratch.release();
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
@@ -626,9 +635,9 @@ TEST_CASE("MessagePack 离线编辑已知字段时保留未知子树", "[seriali
   const auto original = ser::json::parse(R"({"id":7,"extra":{"name":"persistent"}})").value();
   const auto input = ser::messagepack::encode_plain(original).value();
   caors::tracking_resource tracking{&caors::base::default_resource()};
-  caors::stack_resource scratch{64, &tracking};
+  caors::core::arena_resource scratch{64, &tracking};
   auto document = ser::messagepack::parse(input, {}, &scratch).value();
-  scratch.reset();
+  scratch.release();
   CHECK(tracking.statistics().bytes_in_use == 0);
   const core::value_path id{core::property_step{"id"}};
   auto edited = core::replace_path(document, id, core::value{std::uint64_t{9}}).value();

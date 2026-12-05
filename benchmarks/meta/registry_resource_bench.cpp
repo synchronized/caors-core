@@ -4,7 +4,7 @@
 #include "caors/serialization/metadata.h"
 #include "support/benchmark_support.h"
 
-#include "caors/memory/monotonic.h"
+#include "caors/core/arena_resource.h"
 #include "caors/memory/size_class_pool.h"
 #include "caors/memory/tracking.h"
 #include "caors/registration.h"
@@ -93,31 +93,31 @@ void benchmark_system_resource(std::size_t iterations) {
   print_memory_sample("system", "released", tracking.statistics());
 }
 
-void benchmark_monotonic_resource(std::size_t iterations) {
+void benchmark_arena_resource(std::size_t iterations) {
   tracking_resource tracking{&caors::base::default_resource()};
-  monotonic_resource monotonic{4096, &tracking};
+  caors::core::arena_resource arena{4096, &tracking};
   std::optional<meta::registry> registry{std::in_place,
-                                         meta::registry_options{.internal_resource = &monotonic}};
+                                         meta::registry_options{.internal_resource = &arena}};
   {
-    CTRACK_NAME("meta.registry.resource.monotonic.register");
+    CTRACK_NAME("meta.registry.resource.arena.register");
     if (!register_and_freeze(*registry)) {
-      std::cerr << "monotonic registry resource benchmark 注册失败\n";
+      std::cerr << "arena registry resource benchmark 注册失败\n";
       return;
     }
   }
-  print_memory_sample("monotonic", "live", tracking.statistics());
+  print_memory_sample("arena", "live", tracking.statistics());
   {
-    CTRACK_NAME("meta.registry.resource.monotonic.query");
+    CTRACK_NAME("meta.registry.resource.arena.query");
     query_resource_types(*registry, iterations,
                          std::make_index_sequence<registry_resource_type_count>{});
   }
   {
-    CTRACK_NAME("meta.registry.resource.monotonic.destroy");
+    CTRACK_NAME("meta.registry.resource.arena.destroy");
     registry.reset();
   }
-  print_memory_sample("monotonic", "destroyed", tracking.statistics());
-  monotonic.reset();
-  print_memory_sample("monotonic", "released", tracking.statistics());
+  print_memory_sample("arena", "destroyed", tracking.statistics());
+  arena.release();
+  print_memory_sample("arena", "released", tracking.statistics());
 }
 
 void benchmark_pool_resource(std::size_t iterations) {
@@ -151,7 +151,7 @@ void benchmark_pool_resource(std::size_t iterations) {
 
 void benchmark_registry_resources(std::size_t iterations) {
   benchmark_system_resource(iterations);
-  benchmark_monotonic_resource(iterations);
+  benchmark_arena_resource(iterations);
   benchmark_pool_resource(iterations);
 }
 
