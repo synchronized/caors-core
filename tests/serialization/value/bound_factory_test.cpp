@@ -34,6 +34,12 @@ result<quantity> make_quantity(int input) {
   return quantity{input};
 }
 
+int factory_calls;
+result<quantity> make_counted_quantity(int input) {
+  ++factory_calls;
+  return make_quantity(input);
+}
+
 struct quantity_slot {
   quantity stored{10};
   mutable int reads = 0;
@@ -178,17 +184,12 @@ TEST_CASE("重复构造声明和同一签名上的重复注解拒绝整份候选
 
 TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[serialization]") {
   constexpr auto slot_id = guid::literal("9cc915a1-762f-4e96-bb78-af2621d904c5");
-  static int calls;
-  calls = 0;
-  constexpr auto factory = +[](int input) -> result<quantity> {
-    ++calls;
-    return make_quantity(input);
-  };
+  factory_calls = 0;
   meta::registry_builder types;
   REQUIRE_FALSE(types.type<quantity>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&quantity::value>("v")
-                    .factory<factory>()(factory_binding{"v"})
+                    .factory<&make_counted_quantity>()(factory_binding{"v"})
                     .commit());
   REQUIRE_FALSE(types.type<quantity_slot>(slot_id)
                     .property<&quantity_slot::get, &quantity_slot::install>("stored")
@@ -205,7 +206,7 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   auto target = field.bind(meta::make_any_ref(owner, slot));
   CHECK_FALSE(root.construct(data(2)));
   REQUIRE_FALSE(root.replace(target, data(-1)));
-  CHECK(calls == 1);
+  CHECK(factory_calls == 1);
   CHECK(slot.writes == 0);
   REQUIRE_FALSE(root.replace(target, data(13)));
   CHECK(slot.writes == 1);
@@ -227,12 +228,12 @@ TEST_CASE("整值替换先构造候选，再向当前位置写入一次", "[seri
   REQUIRE(root.replace(direct, data(12)));
   CHECK(slot.stored.value == 12);
   auto readonly = field.bind(meta::make_any_ref(owner, std::as_const(slot)));
-  const auto before = calls;
+  const auto before = factory_calls;
   auto wrong = meta::value_ref::direct(meta::make_any_ref(slot.stored));
   CHECK_FALSE(root.replace(wrong, data(3)));
   static_assert(std::same_as<decltype(readonly), meta::const_value_ref>);
   CHECK_FALSE(readonly.writable());
-  CHECK(calls == before);
+  CHECK(factory_calls == before);
   auto view = std::move(direct).as_const();
   CHECK_FALSE(direct.valid());
   CHECK(view.readable());

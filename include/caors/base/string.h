@@ -5,6 +5,7 @@
 
 #include "caors/base/allocator.h"
 
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -24,6 +25,13 @@ using string_view = std::string_view;
 }
 
 } // namespace caors::base
+
+/** @brief 按字符内容散列，忽略分配资源。 */
+template <> struct std::hash<caors::base::string> {
+  std::size_t operator()(const caors::base::string& text) const noexcept {
+    return std::hash<std::string_view>{}(text);
+  }
+};
 
 namespace caors {
 using base::make_string;

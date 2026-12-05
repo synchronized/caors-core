@@ -42,6 +42,13 @@ result<void> call_setter(Setter setter, Owner& host, Value&& value) {
   }
 }
 
+template <typename Accessors> auto property_setter(const void* state) noexcept {
+  if constexpr (std::is_empty_v<Accessors>)
+    return Accessors::set;
+  else
+    return static_cast<const Accessors*>(state)->set;
+}
+
 /** @brief 静态成员与运行时成员共享语义；仅成员指针的取得方式不同。 */
 template <typename Owner, typename Accessors> constexpr property_ops make_property_ops() {
   using G = std::remove_cv_t<decltype(Accessors::get)>;
@@ -98,12 +105,12 @@ template <typename Owner, typename Accessors> constexpr property_ops make_proper
       static_assert(modes::copy_setter || modes::move_setter);
       if constexpr (modes::copy_setter)
         ops.set_copy = [](const void* state, void* host, const void* source) {
-          return call_setter(accessors_at<Accessors>(state).set, *static_cast<Owner*>(host),
+          return call_setter(property_setter<Accessors>(state), *static_cast<Owner*>(host),
                              *static_cast<const V*>(source));
         };
       if constexpr (modes::move_setter)
         ops.set_move = [](const void* state, void* host, void* source) {
-          return call_setter(accessors_at<Accessors>(state).set, *static_cast<Owner*>(host),
+          return call_setter(property_setter<Accessors>(state), *static_cast<Owner*>(host),
                              std::move(*static_cast<V*>(source)));
         };
     }
