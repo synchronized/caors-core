@@ -87,7 +87,7 @@ jobs:
         if: matrix.preset == 'linux-clang-asan'
         run: python3 scripts/verify_asan_coverage.py build/${{ matrix.preset }}
       - name: 构建
-        run: cmake --build --preset "${{ matrix.preset }}"
+        run: cmake --build --preset "${{ matrix.preset }}" -- -k 0
       - name: 测试
         run: ctest --preset "${{ matrix.preset }}" --timeout 120
       - name: 通用基准可运行性（不作为性能验收）

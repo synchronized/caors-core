@@ -150,25 +150,23 @@ private:
     if (parent_)
       parent_stop_.emplace(parent_->stop_.get_token(), detail::propagate_stop{stop_});
   }
-  result<void, execution::submit_error> acquire_local() noexcept {
+  bool try_acquire_local(execution::submit_error& failure) noexcept {
     std::lock_guard lock{mutex_};
-    if (closed_)
-      return unexpected{execution::submit_error::closed};
-    if (active_ == options_.max_active_operations)
-      return unexpected{execution::submit_error::full};
+    if (closed_ || active_ == options_.max_active_operations) {
+      failure = closed_ ? execution::submit_error::closed : execution::submit_error::full;
+      return false;
+    }
     ++active_;
-    return {};
+    return true;
   }
-  result<void, execution::submit_error> acquire() noexcept {
-    if (!parent_)
-      return acquire_local();
-    auto admitted = parent_->acquire();
-    if (!admitted)
-      return admitted;
-    auto local = acquire_local();
-    if (!local)
+  bool try_acquire(execution::submit_error& failure) noexcept {
+    if (parent_ && !parent_->try_acquire(failure))
+      return false;
+    if (try_acquire_local(failure))
+      return true;
+    if (parent_)
       parent_->release();
-    return local;
+    return false;
   }
   void release() noexcept {
     auto* parent = parent_;
@@ -240,9 +238,9 @@ template <class T> struct operation_state : completion_state {
   using value_type = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
   static result<std::shared_ptr<operation_state>, execution::submit_error>
   create(scope& owner, bool cancellable) {
-    auto admitted = owner.acquire();
-    if (!admitted)
-      return unexpected{admitted.error()};
+    execution::submit_error failure{};
+    if (!owner.try_acquire(failure))
+      return unexpected{failure};
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif
