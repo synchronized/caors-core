@@ -5,6 +5,8 @@
 
 #include "caors/platform/detection.h"
 
+#include <array>
+
 #if CAORS_PLATFORM_WINDOWS
 #include <windows.h>
 #elif CAORS_PLATFORM_LINUX && (CAORS_ARCH_ARM32 || CAORS_ARCH_ARM64)
@@ -19,9 +21,7 @@ namespace {
   return enabled ? support_status::supported : support_status::unsupported;
 }
 
-} // namespace
-
-support_status query_support(cpu_feature feature) noexcept {
+support_status detect_support(cpu_feature feature) noexcept {
   switch (feature) {
   case cpu_feature::sse2:
   case cpu_feature::avx:
@@ -75,6 +75,17 @@ support_status query_support(cpu_feature feature) noexcept {
 #endif
   }
   return support_status::unknown;
+}
+
+} // namespace
+
+support_status query_support(cpu_feature feature) noexcept {
+  static const std::array features{
+      detect_support(cpu_feature::sse2), detect_support(cpu_feature::avx),
+      detect_support(cpu_feature::avx2), detect_support(cpu_feature::neon),
+      detect_support(cpu_feature::wasm_simd128)};
+  const auto index = static_cast<std::size_t>(feature);
+  return index < features.size() ? features[index] : support_status::unknown;
 }
 
 } // namespace caors::platform
