@@ -19,7 +19,7 @@ namespace detail {
 struct any_construction {
   template <typename T, typename Generate>
   static any generate(meta::type type, memory_resource* resource, Generate&& generate) {
-    auto result = construct_at(type, resource, [&](void* dest) {
+    auto result = construct_at<T>(type, resource, [&](void* dest) {
       ::new (dest) T(generate());
       return error{};
     });
@@ -27,13 +27,17 @@ struct any_construction {
   }
 
   /** @brief 为擦除后的原位构造器准备最终存储。回调失败或抛出时存储中不得有活对象。 */
-  template <typename Init>
+  template <typename T = void, typename Init>
   static result<any> construct_at(meta::type type, memory_resource* resource, Init&& init) {
     const auto* storage = type.storage_ops();
     if (!storage)
       return unexpected{error{registration_errc::unsupported}};
     any candidate(type, resource);
     error status;
+    if constexpr (!std::is_void_v<T>) {
+      if (storage->size != sizeof(T) || storage->alignment != alignof(T))
+        return unexpected{error{registration_errc::invalid_type}};
+    }
     candidate.storage_.emplace_erased(*storage, [&](void* dest) {
       status = init(dest);
       return !status;
@@ -58,7 +62,7 @@ private:
 
   template <typename T, typename... A>
   static any emplace(meta::type type, memory_resource* resource, A&&... args) {
-    auto result = construct_at(type, resource, [&](void* dest) {
+    auto result = construct_at<T>(type, resource, [&](void* dest) {
       base::allocator<T>{resource ? resource : &base::default_resource()}.construct(
           static_cast<T*>(dest), std::forward<A>(args)...);
       return error{};
