@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 数学库接入固定版本的 GLM。链接 `caors::caors` 会传递 GLM 头文件和零到一的投影深度配置。首次离线构建需预填 GLM 缓存或提供匹配的父工程目标。[数学配置](docs/reference/math.md#头文件)
+
 - 新增 `core::resource_budget`，并发任务可按字节申请额度，持有凭证期间计入预算，析构时自动归还。[字节预算](docs/reference/core.md#字节预算)
 
 - 裸内存句柄 `memory_block`、`allocate_block()` 和 `try_allocate_block()` 移至 `caors::core`。原来通过 `caors::` 或 `caors::memory::` 使用它们的调用方须包含 `caors/core/memory_block.h`、更新命名空间，并使用同版库重新编译。[裸内存句柄](docs/reference/memory.md#memory_block)

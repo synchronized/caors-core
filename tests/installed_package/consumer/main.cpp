@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include <glm/glm.hpp>
+#include "caors/math/config.h"
 #include "caors/core/memory_block.h"
 #include "caors/core/type_guid.h"
 #include "caors/core/type_name.h"

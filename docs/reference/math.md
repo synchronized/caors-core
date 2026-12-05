@@ -12,6 +12,8 @@
 
 ## 头文件
 
+链接 `caors::caors` 后可通过 `<caors/math/config.h>` 使用固定版本的 GLM。该头检查紧凑 CPU 布局、右手坐标和零到一的裁剪深度。库和调用方须共用这些约定。现有 `caors::math::mat4` 仍按行存储，对照 GLM 矩阵时使用 `glm_matrix[col][row] = current(row, col)`，两者都以列向量计算。[依赖与构建](../guides/third-party-dependencies.md)
+
 ```cpp
 #include <caors/math.h>
 ```
@@ -247,5 +249,4 @@ float 默认注册内容：
 - `quaternion_traits<T>`、`rect_traits<T>`、`aabb_traits<T>`、`ray_traits<T>`、
   `sphere_traits<T>`、`plane_traits<T>`、`frustum_traits<T>`：对应类型的命名成员访问。
 
-这层只描述数学类型的结构，不引入 GLM、Eigen 等第三方依赖。后续如果需要接入外部数学库，应优先在
-`caors/adapters` 中为外部类型提供类似 traits，而不是让 `caors::math` 直接依赖第三方库。
+当前 traits 描述自研数学值类型的结构。GLM 的编译配置及矩阵下标约定见[头文件](#头文件)。

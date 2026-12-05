@@ -4,7 +4,26 @@
 include(caors_dependency_catalog)
 include(caors_dependency_cache)
 
-# 测试和基准关闭时，或父项目已提供完整目标时，不触碰源码缓存。
+add_library(caors_glm INTERFACE)
+target_compile_definitions(caors_glm INTERFACE GLM_FORCE_DEPTH_ZERO_TO_ONE)
+if(TARGET glm::glm-header-only OR TARGET glm::glm)
+  if(NOT TARGET glm::glm-header-only OR NOT glm_VERSION VERSION_EQUAL CAORS_GLM_VERSION)
+    message(FATAL_ERROR "父工程须提供 glm::glm-header-only 和对应的 glm_VERSION=${CAORS_GLM_VERSION}")
+  endif()
+  target_link_libraries(caors_glm INTERFACE
+    "$<BUILD_INTERFACE:glm::glm-header-only>" "$<INSTALL_INTERFACE:glm::glm-header-only>")
+  set(CAORS_EXTERNAL_GLM_VERSION "${CAORS_GLM_VERSION}" PARENT_SCOPE)
+else()
+  caors_prepare_source_cache(glm "${CAORS_GLM_URL}" "${CAORS_GLM_SHA256}" "${CAORS_GLM_MARKER}" glm_source)
+  target_include_directories(caors_glm SYSTEM INTERFACE
+    "$<BUILD_INTERFACE:${glm_source}>" "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/caors-deps>")
+  install(DIRECTORY "${glm_source}/glm" DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/caors-deps"
+    FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h" PATTERN "*.inl")
+  install(FILES "${glm_source}/copying.txt" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/caors/glm")
+endif()
+install(TARGETS caors_glm EXPORT caorsTargets)
+
+# 仅在启用对应开发目标时准备测试和基准依赖。
 if(CAORS_BUILD_TESTING AND BUILD_TESTING)
   if(TARGET Catch2::Catch2)
     if(NOT TARGET Catch2::Catch2WithMain)
