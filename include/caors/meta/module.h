@@ -21,7 +21,6 @@ class registry;
 
 namespace detail {
 struct method_data;
-class module_access;
 class module_data;
 struct property_data;
 } // namespace detail
@@ -52,7 +51,7 @@ public:
   }
 
 private:
-  friend class detail::module_access;
+  friend class registry_ref;
   module(const registry* registry, const detail::module_data* data) noexcept;
 
   // 全局成员没有声明类型，但仍在本代解析参数和结果。
@@ -96,4 +95,4 @@ private:
 
 } // namespace caors::meta
 
-#include "caors/meta/detail/module_templates.h"
+#include "caors/meta/detail/module/builder.h"

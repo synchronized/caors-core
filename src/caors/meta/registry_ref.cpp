@@ -4,6 +4,7 @@
 #include "caors/meta/registry_ref.h"
 
 #include "caors/meta/detail/type_access.h"
+#include "caors/meta/module.h"
 #include "detail/registry_state.h"
 
 namespace caors::meta {
@@ -41,4 +42,18 @@ base::vector<type> registry_ref::types() const {
 bool registry_ref::owns(const meta::type& type) const noexcept {
   return registry_ && type && detail::type_access::registry_of(type) == registry_.get();
 }
+
+meta::module registry_ref::find_module(std::string_view name) const {
+  const auto key = string_name::find(name);
+  return key ? find_module(*key) : module{};
+}
+
+meta::module registry_ref::find_module(string_name name) const {
+  if (!registry_ || !name)
+    return {};
+  const auto& modules = detail::registry_access::state(*registry_)->modules;
+  const auto found = modules.find(name);
+  return found == modules.end() ? module{} : module{registry_.get(), &found->second};
+}
+
 } // namespace caors::meta

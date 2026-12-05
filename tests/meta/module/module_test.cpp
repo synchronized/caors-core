@@ -194,6 +194,37 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   CHECK_FALSE(caors::string_name::find("unknown.module"));
 }
 
+TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册的成员", "[meta][module]") {
+  namespace meta = caors::meta;
+  using errc = meta::registration_errc;
+  int counter = 0;
+  meta::registry_builder types;
+  auto draft = types.module("game");
+  REQUIRE(draft.property("counter", &counter).function("add", &module_test_add).succeeded());
+
+  CHECK(draft.property("counter", &counter).result() == errc::duplicate_field);
+  CHECK(draft.function("ignored", &module_test_add).result() == errc::duplicate_field);
+  CHECK(types.module("game").function("add", &module_test_add).result() == errc::duplicate_method);
+  CHECK(types.module("game").function("", &module_test_add).result() == errc::invalid_argument);
+  CHECK(types.module("game").property("invalid", static_cast<int*>(nullptr)).result() ==
+        errc::invalid_argument);
+  REQUIRE(types.module("game").function("add", [](int value) { return value; }).succeeded());
+  REQUIRE(types.module("empty").succeeded());
+
+  const auto registry = types.build().value();
+  const auto game = registry.find_module("game");
+  REQUIRE(game);
+  CHECK(game.properties().size() == 1);
+  CHECK(game.methods().size() == 1);
+  CHECK(game.find_method("add").overloads().size() == 2);
+  CHECK_FALSE(game.find_property("invalid"));
+  CHECK_FALSE(game.find_method("ignored"));
+  const auto empty = registry.find_module("empty");
+  REQUIRE(empty);
+  CHECK(empty.properties().size() == 0);
+  CHECK(empty.methods().size() == 0);
+}
+
 TEST_CASE("模块回调随最后一个注册代持有者释放", "[meta][module]") {
   namespace meta = caors::meta;
   meta::registry_builder builder;

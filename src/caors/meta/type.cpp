@@ -3,8 +3,8 @@
 
 #include "caors/meta/type.h"
 #include "caors/meta/construction.h"
-#include "caors/meta/detail/method_access.h"
-#include "caors/meta/detail/property/access.h"
+#include "detail/method/access.h"
+#include "detail/property/access.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/detail/type_data.h"
 #include "caors/meta/detail/type_view.h"

@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/meta/module.h"
+#include "caors/meta/registry_builder.h"
+#include "detail/registry_state.h"
+
+namespace caors::meta {
+
+module_builder::module_builder(const std::shared_ptr<registry>& target, string_name name)
+    : registry_(target) {
+  if (!name || !target) {
+    status_ = registration_errc::invalid_argument;
+    return;
+  }
+  auto& state = *detail::registry_access::state(*target);
+  module_ = &state.modules.try_emplace(name, name, state.resource).first->second;
+}
+
+std::shared_ptr<registry> module_builder::writable_registry() {
+  if (status_)
+    return {};
+  auto target = registry_.lock();
+  if (!target || target->frozen()) {
+    status_ = registration_errc::frozen;
+    return {};
+  }
+  return target;
+}
+
+error module_builder::add_property(detail::property_data property) {
+  return module_->add_property(std::move(property));
+}
+
+error module_builder::add_method(detail::method_data method) {
+  return module_->add_method(std::move(method));
+}
+
+module_builder registry_builder::module(std::string_view name) {
+  return module_builder{registry_, string_name::intern(name)};
+}
+
+} // namespace caors::meta
