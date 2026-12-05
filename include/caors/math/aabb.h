@@ -13,8 +13,8 @@ namespace caors::math {
 template <typename T> struct aabb_t {
   using value_type = T;
 
-  vec3_t<T> min{};
-  vec3_t<T> max{};
+  vec3_t<T> min{0};
+  vec3_t<T> max{0};
 
   [[nodiscard]] static constexpr aabb_t from_center_size(vec3_t<T> center,
                                                          vec3_t<T> size) noexcept {
@@ -39,7 +39,7 @@ using iaabb = aabb_t<std::int32_t>;
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool operator==(aabb_t<T> lhs, aabb_t<U> rhs) noexcept {
-  return lhs.min == rhs.min && lhs.max == rhs.max;
+  return detail::vector_equal(lhs.min, rhs.min) && detail::vector_equal(lhs.max, rhs.max);
 }
 
 template <typename T, typename U, typename E>

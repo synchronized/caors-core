@@ -10,7 +10,7 @@
 namespace {
 
 struct camera_config {
-  caors::math::vec3 position{};
+  caors::math::vec3 position{0};
   caors::math::quat rotation{};
   caors::math::rect viewport{};
   caors::math::mat4 projection{};

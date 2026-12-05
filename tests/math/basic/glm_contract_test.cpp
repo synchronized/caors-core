@@ -2,11 +2,35 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/math/config.h"
+#include "caors/math/functions.h"
 #include "caors/math/transform.h"
 
 #include <catch2/catch_all.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
+#include <type_traits>
+
+static_assert(std::is_same_v<caors::vec2, glm::vec2>);
+static_assert(std::is_same_v<caors::vec3, caors::math::vec3>);
+static_assert(std::is_same_v<caors::dvec4, glm::dvec4>);
+static_assert(std::is_same_v<caors::ivec3, glm::ivec3>);
+static_assert(std::is_same_v<caors::uvec2, glm::uvec2>);
+
+TEST_CASE("math - GLM vectors retain zero and integer normalization", "[math][glm]") {
+  using namespace caors::math;
+  const caors::vec3 zero{0};
+  CHECK(normalized(zero) == zero);
+  CHECK(dot(zero, zero) == 0.0F);
+  const caors::ivec2 axis{3, 4};
+  CHECK(caors::math::dot(axis, axis) == 25);
+  CHECK(caors::math::length(axis) == 5.0);
+  CHECK(nearly_equal(normalized(axis), caors::dvec2{0.6, 0.8}));
+  CHECK(dot(axis, caors::dvec2{2, 3}) == 18.0);
+  CHECK(min(axis, caors::ivec2{2, 6}) == caors::ivec2{2, 4});
+  CHECK(abs(-axis) == axis);
+  CHECK(clamp(axis, caors::ivec2{0}, caors::ivec2{3}) == caors::ivec2{3});
+  CHECK(lerp(caors::vec2{0}, caors::dvec2{2, 4}, 0.5) == caors::dvec2{1, 2});
+}
 
 TEST_CASE("math - GLM preserves the existing TRS transform", "[math][glm]") {
   namespace math = caors::math;

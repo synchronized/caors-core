@@ -3,359 +3,119 @@
 
 #pragma once
 
+#include "caors/math/config.h"
+
 #include <cmath>
-#include <cstdint>
 #include <type_traits>
+
+namespace caors {
+
+/** @brief GLM 紧凑向量的公共类型名。 */
+using glm::dvec2;
+using glm::dvec3;
+using glm::dvec4;
+using glm::ivec2;
+using glm::ivec3;
+using glm::ivec4;
+using glm::uvec2;
+using glm::uvec3;
+using glm::uvec4;
+using glm::vec2;
+using glm::vec3;
+using glm::vec4;
+
+} // namespace caors
 
 namespace caors::math {
 
 template <typename... Types> using common_scalar_t = std::common_type_t<Types...>;
 
-/** @brief 二维向量模板。 */
-template <typename T> struct vec2_t {
-  using value_type = T;
+/** @brief 指定标量类型的二维、三维和四维紧凑向量。 */
+template <typename T> using vec2_t = glm::vec<2, T, glm::defaultp>;
+template <typename T> using vec3_t = glm::vec<3, T, glm::defaultp>;
+template <typename T> using vec4_t = glm::vec<4, T, glm::defaultp>;
 
-  T x{};
-  T y{};
+using caors::dvec2;
+using caors::dvec3;
+using caors::dvec4;
+using caors::ivec2;
+using caors::ivec3;
+using caors::ivec4;
+using caors::uvec2;
+using caors::uvec3;
+using caors::uvec4;
+using caors::vec2;
+using caors::vec3;
+using caors::vec4;
 
-  [[nodiscard]] static constexpr vec2_t zero() noexcept { return {}; }
-  [[nodiscard]] static constexpr vec2_t one() noexcept { return {T{1}, T{1}}; }
-};
+using vec2f = vec2;
+using vec3f = vec3;
+using vec4f = vec4;
 
-/** @brief 三维向量模板。 */
-template <typename T> struct vec3_t {
-  using value_type = T;
+namespace detail {
+// 组合几何类型允许跨标量类型比较，沿用各分量的算术比较规则。
+template <glm::length_t L, typename T, typename U>
+[[nodiscard]] constexpr bool vector_equal(const glm::vec<L, T>& lhs,
+                                          const glm::vec<L, U>& rhs) noexcept {
+  using scalar = common_scalar_t<T, U>;
+  return glm::vec<L, scalar>{lhs} == glm::vec<L, scalar>{rhs};
+}
+} // namespace detail
 
-  T x{};
-  T y{};
-  T z{};
+using glm::cross;
+using glm::dot;
+using glm::length;
 
-  [[nodiscard]] static constexpr vec3_t zero() noexcept { return {}; }
-  [[nodiscard]] static constexpr vec3_t one() noexcept { return {T{1}, T{1}, T{1}}; }
-};
+/** @brief 整数向量的点积。 */
+template <glm::length_t L, typename T, glm::qualifier Q>
+  requires std::is_integral_v<T>
+[[nodiscard]] constexpr T dot(const glm::vec<L, T, Q>& lhs, const glm::vec<L, T, Q>& rhs) noexcept {
+  T result{};
+  for (glm::length_t i = 0; i < L; ++i)
+    result += lhs[i] * rhs[i];
+  return result;
+}
 
-/** @brief 四维向量模板。 */
-template <typename T> struct vec4_t {
-  using value_type = T;
+template <typename T, glm::qualifier Q>
+  requires std::is_integral_v<T>
+[[nodiscard]] constexpr auto cross(const glm::vec<3, T, Q>& lhs,
+                                   const glm::vec<3, T, Q>& rhs) noexcept {
+  return glm::vec<3, T, Q>{lhs.y * rhs.z - lhs.z * rhs.y, lhs.z * rhs.x - lhs.x * rhs.z,
+                           lhs.x * rhs.y - lhs.y * rhs.x};
+}
 
-  T x{};
-  T y{};
-  T z{};
-  T w{};
-
-  [[nodiscard]] static constexpr vec4_t zero() noexcept { return {}; }
-  [[nodiscard]] static constexpr vec4_t one() noexcept { return {T{1}, T{1}, T{1}, T{1}}; }
-};
-
-using vec2f = vec2_t<float>;
-using vec3f = vec3_t<float>;
-using vec4f = vec4_t<float>;
-using vec2 = vec2f;
-using vec3 = vec3f;
-using vec4 = vec4f;
-
-using dvec2 = vec2_t<double>;
-using dvec3 = vec3_t<double>;
-using dvec4 = vec4_t<double>;
-using ivec2 = vec2_t<std::int32_t>;
-using ivec3 = vec3_t<std::int32_t>;
-using ivec4 = vec4_t<std::int32_t>;
-using uvec2 = vec2_t<std::uint32_t>;
-using uvec3 = vec3_t<std::uint32_t>;
-using uvec4 = vec4_t<std::uint32_t>;
-
-template <typename T, typename U>
-[[nodiscard]] constexpr bool operator==(vec2_t<T> lhs, vec2_t<U> rhs) noexcept {
-  return lhs.x == rhs.x && lhs.y == rhs.y;
+/** @brief 按共同标量类型计算混合精度点积。 */
+template <glm::length_t L, typename T, typename U>
+  requires(!std::is_same_v<T, U>)
+[[nodiscard]] constexpr auto dot(const glm::vec<L, T>& lhs, const glm::vec<L, U>& rhs) noexcept {
+  using vector_type = glm::vec<L, common_scalar_t<T, U>>;
+  return math::dot(vector_type{lhs}, vector_type{rhs});
 }
 
 template <typename T, typename U>
-[[nodiscard]] constexpr bool operator==(vec3_t<T> lhs, vec3_t<U> rhs) noexcept {
-  return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z;
+  requires(!std::is_same_v<T, U>)
+[[nodiscard]] constexpr auto cross(vec3_t<T> lhs, vec3_t<U> rhs) noexcept {
+  using vector_type = vec3_t<common_scalar_t<T, U>>;
+  return math::cross(vector_type{lhs}, vector_type{rhs});
 }
 
-template <typename T, typename U>
-[[nodiscard]] constexpr bool operator==(vec4_t<T> lhs, vec4_t<U> rhs) noexcept {
-  return lhs.x == rhs.x && lhs.y == rhs.y && lhs.z == rhs.z && lhs.w == rhs.w;
+template <glm::length_t L, typename T>
+[[nodiscard]] constexpr auto length_squared(const glm::vec<L, T>& value) noexcept {
+  return math::dot(value, value);
 }
 
-template <typename T> [[nodiscard]] constexpr vec2_t<T> operator-(vec2_t<T> value) noexcept {
-  return {-value.x, -value.y};
+template <glm::length_t L, typename T, glm::qualifier Q>
+  requires std::is_integral_v<T>
+[[nodiscard]] inline double length(const glm::vec<L, T, Q>& value) noexcept {
+  return glm::length(glm::vec<L, double, Q>{value});
 }
 
-template <typename T> [[nodiscard]] constexpr vec3_t<T> operator-(vec3_t<T> value) noexcept {
-  return {-value.x, -value.y, -value.z};
-}
-
-template <typename T> [[nodiscard]] constexpr vec4_t<T> operator-(vec4_t<T> value) noexcept {
-  return {-value.x, -value.y, -value.z, -value.w};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, U>> operator+(vec2_t<T> lhs,
-                                                                vec2_t<U> rhs) noexcept {
-  return {lhs.x + rhs.x, lhs.y + rhs.y};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, U>> operator+(vec3_t<T> lhs,
-                                                                vec3_t<U> rhs) noexcept {
-  return {lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, U>> operator+(vec4_t<T> lhs,
-                                                                vec4_t<U> rhs) noexcept {
-  return {lhs.x + rhs.x, lhs.y + rhs.y, lhs.z + rhs.z, lhs.w + rhs.w};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, U>> operator-(vec2_t<T> lhs,
-                                                                vec2_t<U> rhs) noexcept {
-  return {lhs.x - rhs.x, lhs.y - rhs.y};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, U>> operator-(vec3_t<T> lhs,
-                                                                vec3_t<U> rhs) noexcept {
-  return {lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, U>> operator-(vec4_t<T> lhs,
-                                                                vec4_t<U> rhs) noexcept {
-  return {lhs.x - rhs.x, lhs.y - rhs.y, lhs.z - rhs.z, lhs.w - rhs.w};
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, Scalar>> operator*(vec2_t<T> value,
-                                                                     Scalar scalar) noexcept {
-  return {value.x * scalar, value.y * scalar};
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, Scalar>> operator*(vec3_t<T> value,
-                                                                     Scalar scalar) noexcept {
-  return {value.x * scalar, value.y * scalar, value.z * scalar};
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, Scalar>> operator*(vec4_t<T> value,
-                                                                     Scalar scalar) noexcept {
-  return {value.x * scalar, value.y * scalar, value.z * scalar, value.w * scalar};
-}
-
-template <typename Scalar, typename T>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, Scalar>> operator*(Scalar scalar,
-                                                                     vec2_t<T> value) noexcept {
-  return value * scalar;
-}
-
-template <typename Scalar, typename T>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, Scalar>> operator*(Scalar scalar,
-                                                                     vec3_t<T> value) noexcept {
-  return value * scalar;
-}
-
-template <typename Scalar, typename T>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, Scalar>> operator*(Scalar scalar,
-                                                                     vec4_t<T> value) noexcept {
-  return value * scalar;
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, Scalar>> operator/(vec2_t<T> value,
-                                                                     Scalar scalar) noexcept {
-  return {value.x / scalar, value.y / scalar};
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, Scalar>> operator/(vec3_t<T> value,
-                                                                     Scalar scalar) noexcept {
-  return {value.x / scalar, value.y / scalar, value.z / scalar};
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, Scalar>> operator/(vec4_t<T> value,
-                                                                     Scalar scalar) noexcept {
-  return {value.x / scalar, value.y / scalar, value.z / scalar, value.w / scalar};
-}
-
-template <typename T, typename U>
-constexpr vec2_t<T>& operator+=(vec2_t<T>& lhs, vec2_t<U> rhs) noexcept {
-  lhs.x = static_cast<T>(lhs.x + rhs.x);
-  lhs.y = static_cast<T>(lhs.y + rhs.y);
-  return lhs;
-}
-
-template <typename T, typename U>
-constexpr vec3_t<T>& operator+=(vec3_t<T>& lhs, vec3_t<U> rhs) noexcept {
-  lhs.x = static_cast<T>(lhs.x + rhs.x);
-  lhs.y = static_cast<T>(lhs.y + rhs.y);
-  lhs.z = static_cast<T>(lhs.z + rhs.z);
-  return lhs;
-}
-
-template <typename T, typename U>
-constexpr vec4_t<T>& operator+=(vec4_t<T>& lhs, vec4_t<U> rhs) noexcept {
-  lhs.x = static_cast<T>(lhs.x + rhs.x);
-  lhs.y = static_cast<T>(lhs.y + rhs.y);
-  lhs.z = static_cast<T>(lhs.z + rhs.z);
-  lhs.w = static_cast<T>(lhs.w + rhs.w);
-  return lhs;
-}
-
-template <typename T, typename U>
-constexpr vec2_t<T>& operator-=(vec2_t<T>& lhs, vec2_t<U> rhs) noexcept {
-  lhs.x = static_cast<T>(lhs.x - rhs.x);
-  lhs.y = static_cast<T>(lhs.y - rhs.y);
-  return lhs;
-}
-
-template <typename T, typename U>
-constexpr vec3_t<T>& operator-=(vec3_t<T>& lhs, vec3_t<U> rhs) noexcept {
-  lhs.x = static_cast<T>(lhs.x - rhs.x);
-  lhs.y = static_cast<T>(lhs.y - rhs.y);
-  lhs.z = static_cast<T>(lhs.z - rhs.z);
-  return lhs;
-}
-
-template <typename T, typename U>
-constexpr vec4_t<T>& operator-=(vec4_t<T>& lhs, vec4_t<U> rhs) noexcept {
-  lhs.x = static_cast<T>(lhs.x - rhs.x);
-  lhs.y = static_cast<T>(lhs.y - rhs.y);
-  lhs.z = static_cast<T>(lhs.z - rhs.z);
-  lhs.w = static_cast<T>(lhs.w - rhs.w);
-  return lhs;
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-constexpr vec2_t<T>& operator*=(vec2_t<T>& value, Scalar scalar) noexcept {
-  value.x = static_cast<T>(value.x * scalar);
-  value.y = static_cast<T>(value.y * scalar);
-  return value;
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-constexpr vec3_t<T>& operator*=(vec3_t<T>& value, Scalar scalar) noexcept {
-  value.x = static_cast<T>(value.x * scalar);
-  value.y = static_cast<T>(value.y * scalar);
-  value.z = static_cast<T>(value.z * scalar);
-  return value;
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-constexpr vec4_t<T>& operator*=(vec4_t<T>& value, Scalar scalar) noexcept {
-  value.x = static_cast<T>(value.x * scalar);
-  value.y = static_cast<T>(value.y * scalar);
-  value.z = static_cast<T>(value.z * scalar);
-  value.w = static_cast<T>(value.w * scalar);
-  return value;
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-constexpr vec2_t<T>& operator/=(vec2_t<T>& value, Scalar scalar) noexcept {
-  value.x = static_cast<T>(value.x / scalar);
-  value.y = static_cast<T>(value.y / scalar);
-  return value;
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-constexpr vec3_t<T>& operator/=(vec3_t<T>& value, Scalar scalar) noexcept {
-  value.x = static_cast<T>(value.x / scalar);
-  value.y = static_cast<T>(value.y / scalar);
-  value.z = static_cast<T>(value.z / scalar);
-  return value;
-}
-
-template <typename T, typename Scalar>
-  requires std::is_arithmetic_v<Scalar>
-constexpr vec4_t<T>& operator/=(vec4_t<T>& value, Scalar scalar) noexcept {
-  value.x = static_cast<T>(value.x / scalar);
-  value.y = static_cast<T>(value.y / scalar);
-  value.z = static_cast<T>(value.z / scalar);
-  value.w = static_cast<T>(value.w / scalar);
-  return value;
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr common_scalar_t<T, U> dot(vec2_t<T> lhs, vec2_t<U> rhs) noexcept {
-  return lhs.x * rhs.x + lhs.y * rhs.y;
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr common_scalar_t<T, U> dot(vec3_t<T> lhs, vec3_t<U> rhs) noexcept {
-  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z;
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr common_scalar_t<T, U> dot(vec4_t<T> lhs, vec4_t<U> rhs) noexcept {
-  return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z + lhs.w * rhs.w;
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, U>> cross(vec3_t<T> lhs, vec3_t<U> rhs) noexcept {
-  return {
-      lhs.y * rhs.z - lhs.z * rhs.y,
-      lhs.z * rhs.x - lhs.x * rhs.z,
-      lhs.x * rhs.y - lhs.y * rhs.x,
-  };
-}
-
-template <typename T> [[nodiscard]] constexpr auto length_squared(vec2_t<T> value) noexcept {
-  return dot(value, value);
-}
-
-template <typename T> [[nodiscard]] constexpr auto length_squared(vec3_t<T> value) noexcept {
-  return dot(value, value);
-}
-
-template <typename T> [[nodiscard]] constexpr auto length_squared(vec4_t<T> value) noexcept {
-  return dot(value, value);
-}
-
-template <typename T> [[nodiscard]] inline auto length(vec2_t<T> value) noexcept {
-  return std::sqrt(length_squared(value));
-}
-
-template <typename T> [[nodiscard]] inline auto length(vec3_t<T> value) noexcept {
-  return std::sqrt(length_squared(value));
-}
-
-template <typename T> [[nodiscard]] inline auto length(vec4_t<T> value) noexcept {
-  return std::sqrt(length_squared(value));
-}
-
-template <typename T> [[nodiscard]] inline auto normalized(vec2_t<T> value) noexcept {
-  const auto value_length = length(value);
-  using result_type = common_scalar_t<T, decltype(value_length)>;
-  return value_length > result_type{} ? value / value_length : vec2_t<result_type>{};
-}
-
-template <typename T> [[nodiscard]] inline auto normalized(vec3_t<T> value) noexcept {
-  const auto value_length = length(value);
-  using result_type = common_scalar_t<T, decltype(value_length)>;
-  return value_length > result_type{} ? value / value_length : vec3_t<result_type>{};
-}
-
-template <typename T> [[nodiscard]] inline auto normalized(vec4_t<T> value) noexcept {
-  const auto value_length = length(value);
-  using result_type = common_scalar_t<T, decltype(value_length)>;
-  return value_length > result_type{} ? value / value_length : vec4_t<result_type>{};
+/** @brief 返回单位向量，零长度输入返回零向量。整数向量以双精度计算结果。 */
+template <glm::length_t L, typename T>
+[[nodiscard]] inline auto normalized(const glm::vec<L, T>& value) noexcept {
+  const auto magnitude = math::length(value);
+  using vector_type = glm::vec<L, std::remove_const_t<decltype(magnitude)>>;
+  return magnitude > 0 ? vector_type{value} / magnitude : vector_type{0};
 }
 
 template <typename T>

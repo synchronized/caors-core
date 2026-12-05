@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include <glm/glm.hpp>
-#include "caors/math/config.h"
+#include "caors/math/vector.h"
 #include "caors/core/memory_block.h"
 #include "caors/core/type_guid.h"
 #include "caors/core/type_name.h"
@@ -232,6 +232,8 @@ static_assert(!reads_messagepack<caors::serialization::execution_options, consum
 }
 
 } // namespace
+
+static_assert(std::is_same_v<caors::vec3, glm::vec3>);
 
 int main() {
   std::array<std::byte, 512> storage;

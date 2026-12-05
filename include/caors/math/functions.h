@@ -15,19 +15,13 @@ template <typename T, typename U>
   return lhs < rhs ? lhs : rhs;
 }
 
-template <typename T, typename U>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, U>> min(vec2_t<T> lhs, vec2_t<U> rhs) noexcept {
-  return {min(lhs.x, rhs.x), min(lhs.y, rhs.y)};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, U>> min(vec3_t<T> lhs, vec3_t<U> rhs) noexcept {
-  return {min(lhs.x, rhs.x), min(lhs.y, rhs.y), min(lhs.z, rhs.z)};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, U>> min(vec4_t<T> lhs, vec4_t<U> rhs) noexcept {
-  return {min(lhs.x, rhs.x), min(lhs.y, rhs.y), min(lhs.z, rhs.z), min(lhs.w, rhs.w)};
+template <glm::length_t L, glm::qualifier Q, typename T, typename U>
+[[nodiscard]] constexpr auto min(const glm::vec<L, T, Q>& lhs,
+                                 const glm::vec<L, U, Q>& rhs) noexcept {
+  glm::vec<L, common_scalar_t<T, U>, Q> result{0};
+  for (glm::length_t i = 0; i < L; ++i)
+    result[i] = math::min(lhs[i], rhs[i]);
+  return result;
 }
 
 template <typename T, typename U>
@@ -36,55 +30,37 @@ template <typename T, typename U>
   return lhs > rhs ? lhs : rhs;
 }
 
-template <typename T, typename U>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, U>> max(vec2_t<T> lhs, vec2_t<U> rhs) noexcept {
-  return {max(lhs.x, rhs.x), max(lhs.y, rhs.y)};
+template <glm::length_t L, glm::qualifier Q, typename T, typename U>
+[[nodiscard]] constexpr auto max(const glm::vec<L, T, Q>& lhs,
+                                 const glm::vec<L, U, Q>& rhs) noexcept {
+  glm::vec<L, common_scalar_t<T, U>, Q> result{0};
+  for (glm::length_t i = 0; i < L; ++i)
+    result[i] = math::max(lhs[i], rhs[i]);
+  return result;
 }
 
-template <typename T, typename U>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, U>> max(vec3_t<T> lhs, vec3_t<U> rhs) noexcept {
-  return {max(lhs.x, rhs.x), max(lhs.y, rhs.y), max(lhs.z, rhs.z)};
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, U>> max(vec4_t<T> lhs, vec4_t<U> rhs) noexcept {
-  return {max(lhs.x, rhs.x), max(lhs.y, rhs.y), max(lhs.z, rhs.z), max(lhs.w, rhs.w)};
-}
-
-template <typename T> [[nodiscard]] constexpr vec2_t<T> abs(vec2_t<T> value) noexcept {
-  return {abs(value.x), abs(value.y)};
-}
-
-template <typename T> [[nodiscard]] constexpr vec3_t<T> abs(vec3_t<T> value) noexcept {
-  return {abs(value.x), abs(value.y), abs(value.z)};
-}
-
-template <typename T> [[nodiscard]] constexpr vec4_t<T> abs(vec4_t<T> value) noexcept {
-  return {abs(value.x), abs(value.y), abs(value.z), abs(value.w)};
+template <glm::length_t L, typename T, glm::qualifier Q>
+  requires std::is_arithmetic_v<T>
+[[nodiscard]] constexpr auto abs(const glm::vec<L, T, Q>& value) noexcept {
+  glm::vec<L, T, Q> result{0};
+  for (glm::length_t i = 0; i < L; ++i)
+    result[i] = math::abs(value[i]);
+  return result;
 }
 
 template <typename T, typename U, typename V>
   requires(std::is_arithmetic_v<T> && std::is_arithmetic_v<U> && std::is_arithmetic_v<V>)
 [[nodiscard]] constexpr common_scalar_t<T, U, V> clamp(T value, U minimum, V maximum) noexcept {
-  return min(max(value, minimum), maximum);
+  return math::min(math::max(value, minimum), maximum);
 }
 
-template <typename T, typename U, typename V>
-[[nodiscard]] constexpr vec2_t<common_scalar_t<T, U, V>> clamp(vec2_t<T> value, vec2_t<U> minimum,
-                                                               vec2_t<V> maximum) noexcept {
-  return min(max(value, minimum), maximum);
-}
-
-template <typename T, typename U, typename V>
-[[nodiscard]] constexpr vec3_t<common_scalar_t<T, U, V>> clamp(vec3_t<T> value, vec3_t<U> minimum,
-                                                               vec3_t<V> maximum) noexcept {
-  return min(max(value, minimum), maximum);
-}
-
-template <typename T, typename U, typename V>
-[[nodiscard]] constexpr vec4_t<common_scalar_t<T, U, V>> clamp(vec4_t<T> value, vec4_t<U> minimum,
-                                                               vec4_t<V> maximum) noexcept {
-  return min(max(value, minimum), maximum);
+template <glm::length_t L, glm::qualifier Q, typename T, typename U, typename V>
+[[nodiscard]] constexpr auto clamp(const glm::vec<L, T, Q>& value, const glm::vec<L, U, Q>& minimum,
+                                   const glm::vec<L, V, Q>& maximum) noexcept {
+  glm::vec<L, common_scalar_t<T, U, V>, Q> result{0};
+  for (glm::length_t i = 0; i < L; ++i)
+    result[i] = math::clamp(value[i], minimum[i], maximum[i]);
+  return result;
 }
 
 template <typename T, typename U, typename Amount>
@@ -93,22 +69,12 @@ template <typename T, typename U, typename Amount>
   return lhs + (rhs - lhs) * amount;
 }
 
-template <typename T, typename U, typename Amount>
+template <glm::length_t L, typename T, typename U, typename Amount>
   requires std::is_arithmetic_v<Amount>
-[[nodiscard]] constexpr auto lerp(vec2_t<T> lhs, vec2_t<U> rhs, Amount amount) noexcept {
-  return lhs + (rhs - lhs) * amount;
-}
-
-template <typename T, typename U, typename Amount>
-  requires std::is_arithmetic_v<Amount>
-[[nodiscard]] constexpr auto lerp(vec3_t<T> lhs, vec3_t<U> rhs, Amount amount) noexcept {
-  return lhs + (rhs - lhs) * amount;
-}
-
-template <typename T, typename U, typename Amount>
-  requires std::is_arithmetic_v<Amount>
-[[nodiscard]] constexpr auto lerp(vec4_t<T> lhs, vec4_t<U> rhs, Amount amount) noexcept {
-  return lhs + (rhs - lhs) * amount;
+[[nodiscard]] constexpr auto lerp(glm::vec<L, T> lhs, glm::vec<L, U> rhs, Amount amount) noexcept {
+  using scalar = common_scalar_t<T, U, Amount>;
+  using vector_type = glm::vec<L, scalar>;
+  return vector_type{lhs} + (vector_type{rhs} - vector_type{lhs}) * static_cast<scalar>(amount);
 }
 
 template <typename T, typename U, typename V>

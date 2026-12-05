@@ -11,7 +11,7 @@
 
 namespace {
 struct math_codec_actor {
-  caors::math::vec3 position{};
+  caors::math::vec3 position{0};
   caors::math::quat rotation{};
   caors::math::rect viewport{};
   caors::math::aabb bounds{};

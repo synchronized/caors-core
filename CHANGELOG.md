@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 二至四维向量已迁为 GLM 原生类型，新增根命名空间别名，如 `caors::vec3`。原 `caors::math::vec3` 等名称仍可使用。升级时重新编译库和下游，将向量的 `zero()/one()` 改为显式标量构造，混合精度运算先转换操作数。数学记录保留原 GUID 和分量字段名。[向量类型](docs/reference/math.md#当前类型和模板别名)
+
 - 数学库接入固定版本的 GLM。链接 `caors::caors` 会传递 GLM 头文件和零到一的投影深度配置。首次离线构建需预填 GLM 缓存或提供匹配的父工程目标。[数学配置](docs/reference/math.md#头文件)
 
 - 新增 `core::resource_budget`，并发任务可按字节申请额度，持有凭证期间计入预算，析构时自动归还。[字节预算](docs/reference/core.md#字节预算)

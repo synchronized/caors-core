@@ -60,7 +60,7 @@ int main() {
     const caors::math::vec3 screen =
         caors::math::project_point<clip_depth::zero_to_one>(view_projection, viewport, world);
 
-    caors::math::vec3 unprojected{};
+    caors::math::vec3 unprojected{0};
     if (caors::math::try_unproject_point<clip_depth::zero_to_one>(inverse_view_projection, viewport,
                                                                   screen, unprojected)) {
       print_vec3("  world", world);

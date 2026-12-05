@@ -44,37 +44,37 @@ template <handedness Handedness, typename T>
   mat4_t<T> result = mat4_t<T>::identity();
 
   if constexpr (Handedness == handedness::right) {
-    const vec3_t<T> side = normalized(cross(forward, up));
-    const vec3_t<T> camera_up = cross(side, forward);
+    const vec3_t<T> side = normalized(math::cross(forward, up));
+    const vec3_t<T> camera_up = math::cross(side, forward);
 
     result(0, 0) = side.x;
     result(0, 1) = side.y;
     result(0, 2) = side.z;
-    result(0, 3) = -dot(side, eye);
+    result(0, 3) = -math::dot(side, eye);
     result(1, 0) = camera_up.x;
     result(1, 1) = camera_up.y;
     result(1, 2) = camera_up.z;
-    result(1, 3) = -dot(camera_up, eye);
+    result(1, 3) = -math::dot(camera_up, eye);
     result(2, 0) = -forward.x;
     result(2, 1) = -forward.y;
     result(2, 2) = -forward.z;
-    result(2, 3) = dot(forward, eye);
+    result(2, 3) = math::dot(forward, eye);
   } else {
-    const vec3_t<T> side = normalized(cross(up, forward));
-    const vec3_t<T> camera_up = cross(forward, side);
+    const vec3_t<T> side = normalized(math::cross(up, forward));
+    const vec3_t<T> camera_up = math::cross(forward, side);
 
     result(0, 0) = side.x;
     result(0, 1) = side.y;
     result(0, 2) = side.z;
-    result(0, 3) = -dot(side, eye);
+    result(0, 3) = -math::dot(side, eye);
     result(1, 0) = camera_up.x;
     result(1, 1) = camera_up.y;
     result(1, 2) = camera_up.z;
-    result(1, 3) = -dot(camera_up, eye);
+    result(1, 3) = -math::dot(camera_up, eye);
     result(2, 0) = forward.x;
     result(2, 1) = forward.y;
     result(2, 2) = forward.z;
-    result(2, 3) = -dot(forward, eye);
+    result(2, 3) = -math::dot(forward, eye);
   }
 
   return result;
@@ -214,7 +214,7 @@ try_unproject_point(const mat4_t<T>& inverse_view_projection, rect_t<T> viewport
                     T epsilon = static_cast<T>(0.000001)) noexcept {
   if (abs(viewport.size.x) <= epsilon || abs(viewport.size.y) <= epsilon ||
       abs(max_depth - min_depth) <= epsilon) {
-    output = vec3_t<T>::zero();
+    output = vec3_t<T>{0};
     return false;
   }
 
@@ -224,7 +224,7 @@ try_unproject_point(const mat4_t<T>& inverse_view_projection, rect_t<T> viewport
   const T ndc_z = Depth == clip_depth::zero_to_one ? depth01 : depth01 * T{2} - T{1};
   const vec4_t<T> world = inverse_view_projection * vec4_t<T>{ndc_x, ndc_y, ndc_z, T{1}};
   if (abs(world.w) <= epsilon) {
-    output = vec3_t<T>::zero();
+    output = vec3_t<T>{0};
     return false;
   }
 
@@ -240,7 +240,7 @@ template <clip_depth Depth, typename T>
     T min_depth = T{}, T max_depth = T{1}, T epsilon = static_cast<T>(0.000001)) noexcept {
   mat4_t<T> inverse_view_projection = mat4_t<T>::zero();
   if (!try_inverse(view_projection_matrix, inverse_view_projection, epsilon)) {
-    output = vec3_t<T>::zero();
+    output = vec3_t<T>{0};
     return false;
   }
 

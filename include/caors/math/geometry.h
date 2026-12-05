@@ -12,7 +12,7 @@ namespace caors::math {
 template <typename T> struct ray_t {
   using value_type = T;
 
-  vec3_t<T> origin{};
+  vec3_t<T> origin{0};
   vec3_t<T> direction{T{}, T{}, T{1}};
 };
 
@@ -20,11 +20,11 @@ template <typename T> struct ray_t {
 template <typename T> struct sphere_t {
   using value_type = T;
 
-  vec3_t<T> center{};
+  vec3_t<T> center{0};
   T radius{};
 };
 
-/** @brief 三维平面模板，满足 `dot(normal, point) + distance = 0`。 */
+/** @brief 三维平面模板，满足 `math::dot(normal, point) + distance = 0`。 */
 template <typename T> struct plane_t {
   using value_type = T;
 
@@ -33,12 +33,12 @@ template <typename T> struct plane_t {
 
   [[nodiscard]] static plane_t from_point_normal(vec3_t<T> point, vec3_t<T> normal) noexcept {
     const vec3_t<T> unit_normal = normalized(normal);
-    return {unit_normal, -dot(unit_normal, point)};
+    return {unit_normal, -math::dot(unit_normal, point)};
   }
 
   template <typename U>
   [[nodiscard]] constexpr common_scalar_t<T, U> signed_distance(vec3_t<U> point) const noexcept {
-    return dot(normal, point) + distance;
+    return math::dot(normal, point) + distance;
   }
 };
 
@@ -73,17 +73,17 @@ using dfrustum = frustum_t<double>;
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool operator==(ray_t<T> lhs, ray_t<U> rhs) noexcept {
-  return lhs.origin == rhs.origin && lhs.direction == rhs.direction;
+  return detail::vector_equal(lhs.origin, rhs.origin) && detail::vector_equal(lhs.direction, rhs.direction);
 }
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool operator==(sphere_t<T> lhs, sphere_t<U> rhs) noexcept {
-  return lhs.center == rhs.center && lhs.radius == rhs.radius;
+  return detail::vector_equal(lhs.center, rhs.center) && lhs.radius == rhs.radius;
 }
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool operator==(plane_t<T> lhs, plane_t<U> rhs) noexcept {
-  return lhs.normal == rhs.normal && lhs.distance == rhs.distance;
+  return detail::vector_equal(lhs.normal, rhs.normal) && lhs.distance == rhs.distance;
 }
 
 template <typename T, typename U>
@@ -93,7 +93,7 @@ template <typename T, typename U>
 }
 
 template <typename T> [[nodiscard]] inline plane_t<T> normalized(plane_t<T> value) noexcept {
-  const auto normal_length = length(value.normal);
+  const auto normal_length = math::length(value.normal);
   return normal_length > T{} ? plane_t<T>{value.normal / normal_length,
                                           static_cast<T>(value.distance / normal_length)}
                              : value;
@@ -112,19 +112,20 @@ template <typename T, typename U>
 
 template <typename T, typename U>
 [[nodiscard]] constexpr aabb_t<common_scalar_t<T, U>> merge(aabb_t<T> lhs, aabb_t<U> rhs) noexcept {
-  return {min(lhs.min, rhs.min), max(lhs.max, rhs.max)};
+  return {math::min(lhs.min, rhs.min), math::max(lhs.max, rhs.max)};
 }
 
 template <typename T, typename U>
 [[nodiscard]] constexpr aabb_t<common_scalar_t<T, U>> expanded(aabb_t<T> bounds,
                                                                vec3_t<U> point) noexcept {
-  return {min(bounds.min, point), max(bounds.max, point)};
+  return {math::min(bounds.min, point), math::max(bounds.max, point)};
 }
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool intersects(sphere_t<T> lhs, sphere_t<U> rhs) noexcept {
   const common_scalar_t<T, U> radius = lhs.radius + rhs.radius;
-  return length_squared(lhs.center - rhs.center) <= radius * radius;
+  using vector_type = vec3_t<common_scalar_t<T, U>>;
+  return length_squared(vector_type{lhs.center} - vector_type{rhs.center}) <= radius * radius;
 }
 
 template <typename T, typename U>

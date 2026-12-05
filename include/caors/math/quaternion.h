@@ -62,6 +62,11 @@ template <typename T, typename U>
   return lhs.x * rhs.x + lhs.y * rhs.y + lhs.z * rhs.z + lhs.w * rhs.w;
 }
 
+template <typename T>
+[[nodiscard]] constexpr T dot(quat_t<T> lhs, quat_t<T> rhs) noexcept {
+  return dot<T, T>(lhs, rhs);
+}
+
 template <typename T> [[nodiscard]] constexpr auto length_squared(quat_t<T> value) noexcept {
   return dot(value, value);
 }

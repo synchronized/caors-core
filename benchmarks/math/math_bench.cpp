@@ -113,7 +113,7 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.vec3.dot_cross_normalize");
-    caors::math::vec3 accumulator = caors::math::vec3::zero();
+    caors::math::vec3 accumulator = caors::math::vec3{0};
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 17U) * 0.001F;
       accumulator += caors::math::cross(caors::math::normalized(left + right * step), right);
@@ -159,8 +159,8 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.scalar_aliases");
-    caors::math::dvec3 precise_accumulator{};
-    caors::math::ivec3 integer_accumulator{};
+    caors::math::dvec3 precise_accumulator{0};
+    caors::math::ivec3 integer_accumulator{0};
     for (std::size_t index = 0; index < iterations; ++index) {
       precise_accumulator +=
           caors::math::dvec3{1.0, 2.0, 3.0} * (static_cast<double>(index % 17U) * 0.001);
@@ -225,7 +225,7 @@ void benchmark_math(std::size_t iterations) {
     CTRACK_NAME("math.geometry");
     caors::math::sphere accumulator{{0.0F, 0.0F, 0.0F}, 1.0F};
     const caors::math::plane ground = caors::math::plane::from_point_normal(
-        caors::math::vec3::zero(), caors::math::vec3{0.0F, 1.0F, 0.0F});
+        caors::math::vec3{0}, caors::math::vec3{0.0F, 1.0F, 0.0F});
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 29U) * 0.01F;
       accumulator.center = {step, step * 0.5F, step * 0.25F};
@@ -239,7 +239,7 @@ void benchmark_math(std::size_t iterations) {
     const caors::math::mat4 view_projection =
         caors::math::perspective_view_projection<caors::math::handedness::right,
                                                  caors::math::clip_depth::zero_to_one>(
-            caors::math::vec3{0.0F, 0.0F, 5.0F}, caors::math::vec3::zero(),
+            caors::math::vec3{0.0F, 0.0F, 5.0F}, caors::math::vec3{0},
             caors::math::vec3{0.0F, 1.0F, 0.0F}, caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F,
             100.0F);
     const caors::math::frustum frustum =
@@ -257,7 +257,7 @@ void benchmark_math(std::size_t iterations) {
     const caors::math::mat4 view_projection =
         caors::math::perspective_view_projection<caors::math::handedness::right,
                                                  caors::math::clip_depth::zero_to_one>(
-            caors::math::vec3::zero(), caors::math::vec3{0.0F, 0.0F, -1.0F},
+            caors::math::vec3{0}, caors::math::vec3{0.0F, 0.0F, -1.0F},
             caors::math::vec3{0.0F, 1.0F, 0.0F}, caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F,
             100.0F);
     caors::math::mat4 inverse_view_projection{};
@@ -266,7 +266,7 @@ void benchmark_math(std::size_t iterations) {
     }
 
     const caors::math::rect viewport{{0.0F, 0.0F}, {1920.0F, 1080.0F}};
-    caors::math::vec3 accumulator{};
+    caors::math::vec3 accumulator{0};
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 41U) * 0.01F;
       const caors::math::vec3 world{step, step * 0.5F, -2.0F - step};
@@ -298,7 +298,7 @@ void benchmark_math(std::size_t iterations) {
         std::exit(EXIT_FAILURE);
       }
       const std::optional<caors::math::vec3> value = position.try_get<caors::math::vec3>(instance);
-      consume_vec3(value.value_or(caors::math::vec3{}));
+      consume_vec3(value.value_or(caors::math::vec3{0}));
     }
   }
 
@@ -367,7 +367,7 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.meta.any_ref_vec3");
-    caors::math::vec3 value{};
+    caors::math::vec3 value{0};
     for (std::size_t index = 0; index < iterations; ++index) {
       value.x = static_cast<float>(index % 31U);
       caors::any_ref ref = caors::meta::make_any_ref(value);

@@ -129,7 +129,7 @@ TEST_CASE("math - parent scale and child rotation produce a reflected sheared wo
   const mat4 local = trs(vec3{1, 2, 3}, quat::from_axis_angle(vec3{0, 0, 1}, radians(45.0F)),
                          vec3{1, 1, 1});
   const mat4 world = parent * local;
-  CHECK(nearly_equal(transform_point(world, vec3{}), vec3{8, 22, 31.5F}));
+  CHECK(nearly_equal(transform_point(world, vec3{0}), vec3{8, 22, 31.5F}));
 
   const vec3 world_x = transform_vector(world, vec3{1, 0, 0});
   const vec3 world_y = transform_vector(world, vec3{0, 1, 0});
@@ -189,10 +189,10 @@ TEST_CASE("math - orthographic helpers map depth by handedness and clip range", 
 
 TEST_CASE("math - look-at helpers encode right and left handed view spaces", "[math]") {
   const caors::math::mat4 right =
-      caors::math::look_at_rh(caors::math::vec3::zero(), caors::math::vec3{0.0F, 0.0F, -1.0F},
+      caors::math::look_at_rh(caors::math::vec3{0}, caors::math::vec3{0.0F, 0.0F, -1.0F},
                               caors::math::vec3{0.0F, 1.0F, 0.0F});
   const caors::math::mat4 left =
-      caors::math::look_at_lh(caors::math::vec3::zero(), caors::math::vec3{0.0F, 0.0F, 1.0F},
+      caors::math::look_at_lh(caors::math::vec3{0}, caors::math::vec3{0.0F, 0.0F, 1.0F},
                               caors::math::vec3{0.0F, 1.0F, 0.0F});
 
   CHECK(right == caors::math::mat4::identity());
@@ -205,12 +205,12 @@ TEST_CASE("math - look-at helpers encode right and left handed view spaces", "[m
       eye, caors::math::vec3{1.0F, 2.0F, 4.0F}, caors::math::vec3{0.0F, 1.0F, 0.0F});
 
   CHECK(caors::math::nearly_equal(caors::math::transform_point(moved_right, eye),
-                                  caors::math::vec3::zero()));
+                                  caors::math::vec3{0}));
   CHECK(caors::math::nearly_equal(
       caors::math::transform_point(moved_right, caors::math::vec3{1.0F, 2.0F, 2.0F}),
       caors::math::vec3{0.0F, 0.0F, -1.0F}));
   CHECK(caors::math::nearly_equal(caors::math::transform_point(moved_left, eye),
-                                  caors::math::vec3::zero()));
+                                  caors::math::vec3{0}));
   CHECK(caors::math::nearly_equal(
       caors::math::transform_point(moved_left, caors::math::vec3{1.0F, 2.0F, 4.0F}),
       caors::math::vec3{0.0F, 0.0F, 1.0F}));
@@ -220,7 +220,7 @@ TEST_CASE("math - view projection helpers project and unproject points", "[math]
   const caors::math::mat4 view_projection =
       caors::math::perspective_view_projection<caors::math::handedness::right,
                                                caors::math::clip_depth::zero_to_one>(
-          caors::math::vec3::zero(), caors::math::vec3{0.0F, 0.0F, -1.0F},
+          caors::math::vec3{0}, caors::math::vec3{0.0F, 0.0F, -1.0F},
           caors::math::vec3{0.0F, 1.0F, 0.0F}, caors::math::half_pi, 4.0F / 3.0F, 1.0F, 10.0F);
   const caors::math::rect viewport{{0.0F, 0.0F}, {800.0F, 600.0F}};
   const caors::math::vec3 world{0.0F, 0.0F, -5.0F};
@@ -230,7 +230,7 @@ TEST_CASE("math - view projection helpers project and unproject points", "[math]
   CHECK(screen.x == Catch::Approx(400.0F));
   CHECK(screen.y == Catch::Approx(300.0F));
 
-  caors::math::vec3 unprojected{};
+  caors::math::vec3 unprojected{0};
   REQUIRE(
       caors::math::try_unproject_point_from_view_projection<caors::math::clip_depth::zero_to_one>(
           view_projection, viewport, screen, unprojected));
@@ -241,7 +241,7 @@ TEST_CASE("math - frustum extraction exposes culling planes", "[math]") {
   const caors::math::frustum clip =
       caors::math::extract_frustum<caors::math::clip_depth::negative_one_to_one>(
           caors::math::mat4::identity());
-  CHECK(caors::math::contains(clip, caors::math::vec3::zero()));
+  CHECK(caors::math::contains(clip, caors::math::vec3{0}));
   CHECK_FALSE(caors::math::contains(clip, caors::math::vec3{2.0F, 0.0F, 0.0F}));
   CHECK(caors::math::intersects(clip, caors::math::sphere{{0.0F, 0.0F, 0.0F}, 0.5F}));
   CHECK_FALSE(caors::math::intersects(clip, caors::math::sphere{{3.0F, 0.0F, 0.0F}, 0.5F}));
@@ -270,12 +270,12 @@ TEST_CASE("math - geometry helpers cover common bounds operations", "[math]") {
         caors::math::aabb{{-1.0F, 0.0F, 0.0F}, {2.0F, 2.0F, 4.0F}});
 
   const caors::math::plane ground = caors::math::plane::from_point_normal(
-      caors::math::vec3::zero(), caors::math::vec3{0.0F, 1.0F, 0.0F});
+      caors::math::vec3{0}, caors::math::vec3{0.0F, 1.0F, 0.0F});
   CHECK(ground.signed_distance(caors::math::vec3{0.0F, 2.0F, 0.0F}) == Catch::Approx(2.0F));
   CHECK(caors::math::intersects(ground, caors::math::sphere{{0.0F, 0.5F, 0.0F}, 1.0F}));
 
   const caors::math::dplane precise_ground = caors::math::dplane::from_point_normal(
-      caors::math::dvec3::zero(), caors::math::dvec3{0.0, 1.0, 0.0});
+      caors::math::dvec3{0}, caors::math::dvec3{0.0, 1.0, 0.0});
   CHECK(precise_ground.signed_distance(caors::math::dvec3{0.0, 2.5, 0.0}) == Catch::Approx(2.5));
   CHECK(precise_ground.signed_distance(caors::math::vec3{0.0F, 1.5F, 0.0F}) == Catch::Approx(1.5));
   CHECK(caors::math::intersects(precise_ground, caors::math::dsphere{{0.0, 0.5, 0.0}, 1.0}));

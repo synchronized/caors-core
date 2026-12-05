@@ -17,7 +17,7 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   meta::registry_builder types;
   REQUIRE_FALSE(ser::register_math_records(types));
   auto registry = types.build().value();
-  auto vector = registry.resolve<math::vec3>();
+  auto vector = registry.resolve<glm::vec3>();
   auto matrix = registry.resolve<math::mat3>();
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
@@ -31,7 +31,7 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   REQUIRE(frozen);
   auto vec_plan = frozen->find(vector);
   REQUIRE(vec_plan);
-  math::vec3 position{1, 2, 3};
+  caors::vec3 position{1, 2, 3};
   auto source = meta::make_any_ref(vector, position);
   auto captured = vec_plan->capture(source);
   REQUIRE(captured);
