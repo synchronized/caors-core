@@ -7,7 +7,6 @@
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/serialization/cap/codec/std.h"
 #include "caors/serialization/json.h"
-#include "caors/serialization/json/field_reader.h"
 #include "caors/serialization/json/options.h"
 #include "caors/serialization/json/writer.h"
 #include "caors/serialization/math_records.h"

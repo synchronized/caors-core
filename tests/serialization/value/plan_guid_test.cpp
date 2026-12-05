@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-// 原测试文件：serialization_builtin_guid_codec_built_in_codecs_deserialize_guid_and_type_guid_from_strings_test.cpp
-
 #include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json.h"

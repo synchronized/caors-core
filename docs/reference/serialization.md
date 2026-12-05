@@ -307,7 +307,7 @@ auto status = types.type<ticket>(ticket_id)
 序列化模块的推荐类型名位于 `caors::serialization` 命名空间，例如
 `serialization::record`、`serialization::field_options`、`serialization::field_schema`、
 `serialization::writer`、`serialization::reader`、
-`serialization::json::writer`、`serialization::json::field_reader`、`serialization::value_reader` 和
+`serialization::json::writer`、`serialization::messagepack::writer`、`serialization::value_reader` 和
 `serialization::cap::codec`。
 普通 JSON 与 MessagePack 的操作分别位于 `serialization::json` 与 `serialization::messagepack`。
 
@@ -320,9 +320,9 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/serialization/plan_set.h` 提供 `plan_set_builder`、`plan_set_ref` 与根 `plan`。它继续包含上述注册注解。
 - `caors/serialization/types.h` 提供共用的执行选项、计划错误和逻辑值解析结果类型。
 - `caors/serialization/writer.h` 提供事件接口 `writer` 和收集单个不可变值的 `value_writer`。普通 JSON 写出后端见 `caors/serialization/json/writer.h`。
-- `caors/serialization/reader.h` 提供 `reader`、借用的 `reader_node`、从不可变值读取的 `value_reader`，以及多态封装读取函数。
+- `caors/serialization/reader.h` 提供逻辑读取接口 `reader`、借用的 `reader_node` 和从不可变值读取的 `value_reader`。
 - `caors/serialization/cap/codec.h`：注册代 Codec 的契约、绑定与视图。
-- `caors/serialization/json/field_reader.h`：从 JSON 文本范围直接读入的 reader 后端。
+- 使用字段级后端 `json::field_reader` 的代码须显式包含 `caors/serialization/json/field_reader.h`。普通配置通过 `json::open_reader(plan, text)` 取得逻辑 Reader。
 - `caors/serialization/json.h` 声明 `json::parse`，`caors/serialization/messagepack.h` 声明 `messagepack::parse`。两者均可将普通格式输入解析为不可变值。
 - 仅处理普通输入、离线契约或自描述 Value 的工具可直接包含 `caors/serialization/json/value.h`、`caors/serialization/messagepack/value.h`。两个格式总入口同时提供原生 Plan 重载。
 - `caors/serialization/data_schema.h` 定义离线数据契约，`caors/serialization/record_migration.h` 定义记录版本和持久化路径的迁移。
@@ -330,7 +330,7 @@ auto status = types.type<ticket>(ticket_id)
 - `caors/traits/*.h`：类型名和容器类扩展点主模板。
 - `caors/meta/cap/intrinsic_traits.h`：STL/CAORS 容器和反射 traits 的适配聚合入口。
 
-`src/caors/serialization/` 下，`plan/` 负责计划编译、采集与恢复，`io/` 放格式间共用的读写实现。`json/` 和 `messagepack/` 各自维护解析、写出及 Value 编解码，`schema/` 维护离线契约、契约文档和记录迁移。
+`src/caors/serialization/` 下，`plan/` 负责计划编译、采集、恢复及按计划建立读取索引，`io/` 放格式间共用的读写实现。`json/` 和 `messagepack/` 各自维护本格式的 Plan 入口、解析、写出及 Value 编解码，`schema/` 维护离线契约、契约文档和记录迁移。
 
 ### API 命名规则
 

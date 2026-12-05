@@ -32,6 +32,7 @@
 #include "caors/meta/registry_builder.h"
 #include "caors/platform/shared_library.h"
 #include "caors/serialization.h"
+#include "caors/serialization/json/field_reader.h"
 #include "caors/serialization/json/writer.h"
 #include "caors/serialization/messagepack/writer.h"
 #include "caors/version.h"
@@ -215,6 +216,8 @@ static_assert(!reads_fields<consumer_record, field_reader> &&
               !reads_fields<execution_options, consumer_record, field_reader>);
 } // namespace value_api
 using caors::serialization::execution_options;
+static_assert(std::derived_from<caors::serialization::json::field_reader,
+                                caors::serialization::field_reader>);
 static_assert(std::derived_from<caors::serialization::json::writer, caors::serialization::writer>);
 static_assert(
     std::derived_from<caors::serialization::messagepack::writer, caors::serialization::writer>);
