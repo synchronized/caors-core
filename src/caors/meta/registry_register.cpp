@@ -357,6 +357,26 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
   return {};
 }
 
+error insert_pending_type(detail::registry_state& state, detail::pending_type&& pending,
+                          const std::type_info& cpp_type, error dependency_error) {
+  error status = pending.validate();
+  if (status) {
+    return status;
+  }
+
+  if (dependency_error)
+    return dependency_error;
+
+  auto record =
+      memory::make_unique<detail::type_data>(state.resource, std::move(pending).release());
+  record->rebind_resource(state.resource);
+  std::lock_guard lock(state.mutex);
+  status = validate_pending_type_locked(state, *record, cpp_type, {});
+  if (status)
+    return status;
+  return insert_type(state, std::move(record), nullptr, &cpp_type);
+}
+
 } // namespace
 
 error registry::register_type(type_id id, string_name name, caors::guid guid, type_id parent_id) {
@@ -383,24 +403,12 @@ error registry::validate_type(const detail::pending_type& pending,
 }
 
 error registry::commit_type(detail::pending_type pending, const std::type_info& cpp_type) {
-  error status = pending.validate();
-  if (status) {
-    return status;
-  }
+  const auto dependency_error = check_dependencies(*this, pending.data());
+  return insert_pending_type(*state_, std::move(pending), cpp_type, dependency_error);
+}
 
-  const detail::type_data& candidate = pending.data();
-  const auto dependency_error = check_dependencies(*this, candidate);
-  if (dependency_error)
-    return dependency_error;
-
-  auto record =
-      memory::make_unique<detail::type_data>(state_->resource, std::move(pending).release());
-  record->rebind_resource(state_->resource);
-  std::lock_guard lock(state_->mutex);
-  status = validate_pending_type_locked(*state_, *record, cpp_type, {});
-  if (status)
-    return status;
-  return insert_type(*state_, std::move(record), nullptr, &cpp_type);
+error registry::stage_type(detail::pending_type pending, const std::type_info& cpp_type) {
+  return insert_pending_type(*state_, std::move(pending), cpp_type, {});
 }
 
 error registry::install_native_descriptor(const detail::native_type_descriptor& fallback) {

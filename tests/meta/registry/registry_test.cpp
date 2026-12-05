@@ -175,8 +175,10 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
   overlay_reflected_type object{42};
 
   meta::registry_builder invalid;
-  REQUIRE(invalid.type<overlay_child_type>(id).base<overlay_base_type>().commit() ==
-          meta::registration_errc::missing_parent);
+  REQUIRE_FALSE(invalid.type<overlay_child_type>(id).base<overlay_base_type>().commit());
+  const auto failed = invalid.build();
+  REQUIRE_FALSE(failed);
+  CHECK(failed.error().cause == meta::registration_errc::missing_parent);
   CHECK(active.owns(old_type));
 
   meta::registry_builder next;
@@ -265,14 +267,20 @@ TEST_CASE("构建器移交注册代后拒绝迟交，候选不延长主构建器
   CHECK_FALSE(published->resolve(caors::type_id_of<overlay_base_type>()));
 }
 
-TEST_CASE("缺失基类的候选可在基类提交后重试") {
+TEST_CASE("已提交的派生类型保留到下一次冻结，可在缺失基类补齐后发布") {
   using namespace caors;
   meta::registry_builder builder;
   auto child = builder.type<overlay_child_type>({});
   child.base<overlay_base_type>();
-  CHECK(child.commit() == meta::registration_errc::missing_parent);
-  REQUIRE_FALSE(builder.type<overlay_base_type>({}).commit());
   REQUIRE_FALSE(child.commit());
+  CHECK(builder.type<overlay_child_type>({}).base<overlay_base_type>().commit() ==
+        meta::registration_errc::duplicate_id);
+  const auto failed = builder.build();
+  REQUIRE_FALSE(failed);
+  CHECK(failed.error().cause == meta::registration_errc::missing_parent);
+  CHECK(failed.error().target == type_id_of<overlay_child_type>());
+  CHECK(failed.error().related == type_id_of<overlay_base_type>());
+  REQUIRE_FALSE(builder.type<overlay_base_type>({}).commit());
   auto registry = builder.build();
   REQUIRE(registry);
   CHECK(registry->resolve<overlay_child_type>().parent().same_context_type(

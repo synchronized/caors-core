@@ -178,16 +178,13 @@ public:
       return factory<Factory>()(std::forward<M>(annotation));
     }
 
-    /** @brief 一次性提交完整类型及其属性。 */
+    /** @brief 将本地声明提交到构建器。基类可稍后登记，build() 检查跨类型依赖。 */
     [[nodiscard]] error commit() {
       if (status_)
         return status_;
       auto target = writable_registry();
       if (!target)
         return registration_errc::invalid_argument;
-      for (const auto& base : pending_.data().bases())
-        if (!target->contains(base.parent))
-          return registration_errc::missing_parent;
       if constexpr (std::is_enum_v<T> && cap::enumeration_traits<T>::enabled) {
         if (!enumerators_.binding.data.entries.empty()) {
           capability<cap::enumeration>(std::move(enumerators_.binding));
@@ -204,7 +201,7 @@ public:
         if (status_)
           return status_;
       }
-      status_ = target->commit_type(std::move(pending_), typeid(T));
+      status_ = target->stage_type(std::move(pending_), typeid(T));
       return status_;
     }
 

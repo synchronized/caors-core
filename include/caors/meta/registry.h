@@ -106,6 +106,7 @@ private:
                                     const std::type_info& cpp_type) const;
   [[nodiscard]] error commit_type(detail::pending_type pending,
                                   const std::type_info& cpp_type);
+  [[nodiscard]] error stage_type(detail::pending_type pending, const std::type_info& cpp_type);
   template <typename T>
   [[nodiscard]] error register_type_for(string_name name, caors::guid guid = caors::guid::nil(),
                                         type_id parent_id = type_id::invalid());

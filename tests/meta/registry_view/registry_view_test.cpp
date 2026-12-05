@@ -374,12 +374,13 @@ TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须
   };
   struct both : left, right {};
   meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<both>({}).base<left>().base<right>().commit());
   REQUIRE_FALSE(builder.type<left>({}).property<&left::a>("a").method<&left::read>("read").commit());
-  auto draft = builder.type<both>({});
-  draft.base<left>().base<right>();
-  CHECK(draft.commit() == meta::registration_errc::missing_parent);
+  const auto incomplete = builder.build();
+  REQUIRE_FALSE(incomplete);
+  CHECK(incomplete.error().cause == meta::registration_errc::missing_parent);
+  CHECK(incomplete.error().related == caors::type_id_of<right>());
   REQUIRE_FALSE(builder.type<right>({}).property<&right::b>("b").method<&right::read>("read").commit());
-  REQUIRE_FALSE(draft.commit());
   const auto generation = builder.build().value();
   const auto type = generation.resolve<both>();
   const auto bases = type.bases();

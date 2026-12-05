@@ -72,7 +72,7 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
         detail::pending_type implicit{id, batch.name, state.resource};
         auto status = implicit.set_static_data(&batch.native);
         if (!status)
-          status = registry_->commit_type(std::move(implicit), batch.cpp_type);
+          status = registry_->stage_type(std::move(implicit), batch.cpp_type);
         if (status) {
           target.cause = status;
           return unexpected{target};
