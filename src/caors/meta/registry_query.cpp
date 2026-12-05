@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <string_view>
+#include <type_traits>
 
 namespace caors::meta {
 namespace {
@@ -16,6 +17,24 @@ namespace {
 const detail::type_data* find_record(const detail::registry_state& state, type_id id) {
   return detail::read_registry_state(
       state, [id](const auto& data) { return detail::find_type_data(data, id); });
+}
+
+template <typename T>
+T* upcast_address(const detail::registry_state& state, type_id id, type_id base_id, T* value) {
+  if (!id || !base_id)
+    return nullptr;
+  while (value && id != base_id) {
+    const auto* record = find_record(state, id);
+    const auto* cast = record ? record->parent_cast() : nullptr;
+    if (!cast || cast->parent != record->parent_id())
+      return nullptr;
+    if constexpr (std::is_const_v<T>)
+      value = cast->const_upcast(value);
+    else
+      value = cast->mutable_upcast(value);
+    id = cast->parent;
+  }
+  return value;
 }
 
 } // namespace
@@ -127,87 +146,11 @@ bool registry::is_a(type_id id, type_id base_id) const {
 }
 
 const void* registry::upcast(type_id id, type_id base_id, const void* value) const {
-  if (!id || !base_id || value == nullptr) {
-    return nullptr;
-  }
-
-  if (id == base_id) {
-    return value;
-  }
-
-  type_id current_id = id;
-  const void* current_value = value;
-  while (current_id) {
-    const detail::type_data* type = find_record(*state_, current_id);
-    if (type == nullptr) {
-      return nullptr;
-    }
-
-    const type_id parent_id = type->parent_id();
-    if (!parent_id) {
-      return nullptr;
-    }
-
-    const detail::parent_cast_ops* cast = type->parent_cast();
-    if (cast == nullptr || cast->parent != parent_id || cast->const_upcast == nullptr) {
-      return nullptr;
-    }
-
-    current_value = cast->const_upcast(current_value);
-    if (current_value == nullptr) {
-      return nullptr;
-    }
-
-    if (parent_id == base_id) {
-      return current_value;
-    }
-
-    current_id = parent_id;
-  }
-
-  return nullptr;
+  return upcast_address(*state_, id, base_id, value);
 }
 
 void* registry::upcast(type_id id, type_id base_id, void* value) const {
-  if (!id || !base_id || value == nullptr) {
-    return nullptr;
-  }
-
-  if (id == base_id) {
-    return value;
-  }
-
-  type_id current_id = id;
-  void* current_value = value;
-  while (current_id) {
-    const detail::type_data* type = find_record(*state_, current_id);
-    if (type == nullptr) {
-      return nullptr;
-    }
-
-    const type_id parent_id = type->parent_id();
-    if (!parent_id) {
-      return nullptr;
-    }
-
-    const detail::parent_cast_ops* cast = type->parent_cast();
-    if (cast == nullptr || cast->parent != parent_id || cast->mutable_upcast == nullptr) {
-      return nullptr;
-    }
-
-    current_value = cast->mutable_upcast(current_value);
-    if (current_value == nullptr) {
-      return nullptr;
-    }
-
-    if (parent_id == base_id) {
-      return current_value;
-    }
-
-    current_id = parent_id;
-  }
-
-  return nullptr;
+  return upcast_address(*state_, id, base_id, value);
 }
 
 std::size_t registry::size() const noexcept {
