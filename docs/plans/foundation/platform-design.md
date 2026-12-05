@@ -5,7 +5,7 @@
 
 > 文档职责：Platform 设计提案，API、目录和平台矩阵尚未全面审计或编译验证，不代表当前能力。
 > [v0.9.0](../../versions/v0.9.0.md#固定范围) 已采用本文的 [MVP 清单](#mvp-清单)，作为第九个逻辑模块交付。虚拟内存原语、NUMA、线程亲和性和跨 DLL ABI 诊断等扩展，待有具体消费者和验证环境时另行排期。
-> 实施前需对照现有平台代码与[活动开发计划](../foundation-redesign.md)评审；当前行为见[模块参考](../../reference/README.md)。
+> 本版公共接口与错误行为见 [Platform 参考](../../reference/platform.md)，实施与验收见[活动开发计划](../foundation-redesign.md#m08-platform-mvp)。
 > 来源：用户附件 `platform-design.md`（2026-12-05）。草案版本号表示设计修订，软件版本和验收平台以版本页为准。
 
 | 属性 | 内容 |
@@ -455,18 +455,18 @@ docs/plans/foundation/platform-design.md
 
 ### MVP 清单
 
-- [ ] 统一 OS 探测
-- [ ] 统一 CPU 架构探测
-- [ ] 统一编译器探测
-- [ ] 统一 ABI 与标准库探测
-- [ ] 整理已有配置宏
-- [ ] 系统页面大小查询
-- [ ] CPU 可用核心数量查询
-- [ ] CPU 基础指令集探测
-- [ ] 平台错误处理
-- [ ] 基础单元测试
-- [ ] 跨平台 CI
-- [ ] API 文档
+- [x] 统一 OS 探测
+- [x] 统一 CPU 架构探测
+- [x] 统一编译器探测
+- [x] 统一 ABI 与标准库探测
+- [x] 整理已有配置宏
+- [x] 系统页面大小查询
+- [x] CPU 可用核心数量查询
+- [x] CPU 基础指令集探测
+- [x] 平台错误处理
+- [x] 基础单元测试
+- [x] 接入既有 Windows、Linux 和 Emscripten 的 CI 测试入口。本机矩阵与远端运行分别记录
+- [x] [API 文档](../../reference/platform.md)
 
 ## 18. 风险与约束
 
@@ -503,6 +503,4 @@ Platform 回答程序为哪个平台构建、实际运行环境是什么、具�
 
 ## 21. 设计评审结论
 
-建议独立引入 platform，保持低依赖，不重复标准库，不承担窗口、渲染、音频、输入和资源等上层职责。建议保存为 `docs/plans/foundation/platform-design.md`，实现稳定后建立 `docs/reference/platform.md`。
-
-**设计说明：** 本文为设计提案，API、目录、错误模型、支持矩阵和路线图均非已实现功能。尚未全面审计最新仓库或编译验证示例；正式实施前应审查 core、memory、tasks、plugins 与 CMake 的现有平台代码。本文将前述聊天设计整理为 Markdown，合并部分重复说明，并补充少量跨平台语义约束。
+Platform 保持低依赖，通过已有 Runtime 交付。本文保留原提案的候选 API 和后续路线图；已交付接口以 [Platform 参考](../../reference/platform.md)为准。

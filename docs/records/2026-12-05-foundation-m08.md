@@ -35,10 +35,18 @@ Windows x64、Ninja、Debug。公共头独立编译随全量构建执行。共�
 
 在 Visual Studio x64 开发环境中，用对应构建目录执行 `cmake --build build/<配置>` 和 `ctest --test-dir build/<配置> --no-tests=error --output-on-failure`。P05 重复命令为 `ctest --test-dir build/windows-msvc-debug -R "^caors\.meta\.plugin_identity" --repeat until-fail:20 --timeout 30 --no-tests=error`。独立消费者按[安装验证步骤](../guides/build.md)配置，在新前缀与迁移前缀分别构建运行。
 
+## Platform MVP
+
+专项验收源码为 `c05dd265`。[系统查询测试](../../tests/platform/system/system_test.cpp) 在 Windows、Linux 和 Web 使用同一份源码，编译期断言检查工具链和 ABI，运行时按各自系统语义核对页大小、可用处理器与指令集。Windows x64 的 MSVC 19.41 和 clang-cl 23.1.6 均通过六个 Platform 公开头的独立编译，最终共享构建的配置、Platform、Execution 与序列化回归各通过 11/11。Emscripten 5.0.6 单线程静态构建在 Node 运行 `caors.web.protocol` 通过 1/1。
+
+Windows 夹具临时缩小进程亲和性并恢复原掩码。Linux 的[独立错误夹具](../../tests/platform/affinity/affinity_test.cpp)模拟超过固定掩码容量的 CPU 编号以及权限拒绝。Web 验证单线程计数、线性内存页和本次构建的 SIMD 配置。
+
+在本机临时 Debian 12 x86_64 虚拟机（内核 6.1.0-57）中，GCC 12.2 与 Clang 19.1.7 分别构建完整共享库，并运行 `ctest -R '^caors[.]platform[.](affinity|system|shared_library)$' --no-tests=error --output-on-failure`，各通过 3/3。GCC 首次构建发现 JSON 枚举与字段同名，`5d179728` 限定了枚举类型名。额外尝试的 Clang 14 通过独立 Platform 查询测试，整库因 Base 使用 `std::source_location` 未通过，Clang 整库结果取自 19.1.7。Windows、Linux、Web 测试均已接入现有 CI 入口，本次验收使用本地运行结果。
+
 ## 剩余门槛
 
 抽查库、示例、测试及基准对旧 Tasks、Object、Plugins 头和旧 `meta::variant`、`serialization::context` 的引用，命中项为安装消费者中用于验证旧头缺席的 `__has_include` 检查。其余迁移项仍需结合 [M00 声明清单](foundation-m00-api.md)核对。
 
 在同机优化构建复测了[驻留名称查询](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)和[冻结属性借用](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)。专项目标以外的性能覆盖及发布预算仍待复核。
 
-本机 WSL 未启用。本轮未运行 Linux x64 GCC/Clang、Linux 共享库及相应 sanitizer，需在 Linux 环境或版本平台 CI 中执行后才能关闭 M08。已有 Windows ASan 证据覆盖 Async 与 Jobs 两项，Web 证据覆盖 Emscripten 单线程路径，各自范围见 [M07 记录](2026-12-05-async-jobs.md)。本次复验未覆盖实际 Gneiss 场景、资源与世界销毁链路。后续排期已调整为 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。
+Linux 的本机虚拟机证据限于上述 Platform 专项。完整 Linux 矩阵及相应 sanitizer 仍需在 Linux 环境或版本平台 CI 中执行，才能关闭 M08。已有 Windows ASan 证据覆盖 Async 与 Jobs 两项，Web 证据覆盖 Emscripten 单线程路径，各自范围见 [M07 记录](2026-12-05-async-jobs.md)。实际 Gneiss 场景、资源与世界销毁链路在 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。

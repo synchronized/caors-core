@@ -109,7 +109,7 @@ M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操
 
 ### M08 Platform MVP
 
-本批次待实施。按[设计清单](foundation/platform-design.md#mvp-清单)交付，验证结果随 M08 记录。
+本批次已完成[设计清单](foundation/platform-design.md#mvp-清单)和五种必需配置的本地专项验收。公开行为见 [Platform 参考](../reference/platform.md)，各工具链的运行结果见 [M08 专项记录](../records/2026-12-05-foundation-m08.md#platform-mvp)。
 
 1. 先归并 `caors/config.h` 的平台判断，统一 OS、架构、编译器前端、ABI 与标准库的编译期探测。用现有 Execution 后台线程开关和 `platform::shared_library` 动态库开关核对原有行为，特别验证 clang-cl 的前端与 ABI，以及单线程 Web 的配置。
 2. 实现系统页大小、进程可用核心数和基础指令集查询。核心数反映进程可用范围，指令集判断考虑 OS 是否允许使用；平台信息不可取得时按设计表达未知或返回错误。测试覆盖可用与不可查询路径，避免写死开发机配置。
