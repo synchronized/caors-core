@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增射线与 AABB、双面三角形的求交，共用 `ray_hit::t` 表达原始射线上的命中位置。[射线求交](docs/reference/math.md#射线求交)
+
 - 新增 `math::classify(frustum, box)`，区分可剔除、可能相交和完全在视锥内的包围盒。现有 `intersects()` 复用该分类。[包围盒](docs/reference/math.md#包围盒)
 
 - 数学包围盒新增显式空盒与 `transform_aabb()`，支持从含负缩放或剪切的世界矩阵计算轴对齐包围盒。[包围盒](docs/reference/math.md#包围盒)

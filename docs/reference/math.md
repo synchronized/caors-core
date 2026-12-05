@@ -51,6 +51,7 @@
 - `rect_t<T>`
 - `aabb_t<T>`
 - `ray_t<T>` / `sphere_t<T>` / `plane_t<T>` / `frustum_t<T>`
+- `triangle_t<T>` / `ray_hit_t<T>`，单精度别名为 `triangle` / `ray_hit`，双精度为 `dtriangle` / `dray_hit`
 
 默认短名仍表示单精度版本：
 
@@ -118,6 +119,12 @@ caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F
 用 `math::transform_aabb(world_matrix, local_bounds)` 从局部盒计算世界轴对齐包围盒。传入有限仿射矩阵，可含旋转、镜像、剪切或零缩放。压成平面或点的结果仍是有效包围盒，空盒经过变换仍为空。
 
 `math::classify(frustum, box)` 返回 `math::containment`。空盒或完全处在任一裁剪面外侧的盒为 `outside`。六个半空间都包含整个盒时为 `inside`，包括从内侧贴面的盒。其余候选盒为 `intersecting`，包括从外侧刚好接触裁剪面的盒。六面测试用于保守剔除，棱角附近可能保留实际分离的候选盒。`math::intersects(frustum, box)` 对后两类返回真。
+
+## 射线求交
+
+包含 `<caors/math/geometry/intersection.h>` 或聚合头 `<caors/math.h>` 后，可调用 `math::intersect(ray, box)` 和 `math::intersect(ray, triangle)`。两者返回可选的 `ray_hit_t<T>`，其中 `T` 是输入标量的公共类型。命中记录仅保存最早的非负参数 `t`。命中点为 `ray.origin + t * ray.direction`，单位方向下的 `t` 才等于距离。将射线移到另一仿射坐标系时，把起点按点变换、方向按向量变换，即可沿用这个参数。
+
+包围盒包含边界，起点在盒内或表面时返回 `t = 0`。三角形接受两面、边和顶点，平行、共面、退化或投影面积落入舍入误差范围时返回空。两种查询都要求有限坐标和非零方向，未命中或命中参数超出结果类型的表示范围时返回空。
 
 ## 变换和投影
 

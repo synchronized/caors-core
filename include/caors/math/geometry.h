@@ -5,17 +5,10 @@
 
 #include "caors/math/aabb.h"
 #include "caors/math/functions.h"
+#include "caors/math/geometry/intersection.h"
 #include "caors/math/matrix.h"
 
 namespace caors::math {
-
-/** @brief 三维射线模板。 */
-template <typename T> struct ray_t {
-  using value_type = T;
-
-  vec3_t<T> origin{0};
-  vec3_t<T> direction{T{}, T{}, T{1}};
-};
 
 /** @brief 三维球体模板。 */
 template <typename T> struct sphere_t {
@@ -63,10 +56,6 @@ enum class containment {
   inside,       ///< 整个非空盒均在视锥内。
 };
 
-using rayf = ray_t<float>;
-using ray = rayf;
-using dray = ray_t<double>;
-
 using spheref = sphere_t<float>;
 using sphere = spheref;
 using dsphere = sphere_t<double>;
@@ -78,11 +67,6 @@ using dplane = plane_t<double>;
 using frustumf = frustum_t<float>;
 using frustum = frustumf;
 using dfrustum = frustum_t<double>;
-
-template <typename T, typename U>
-[[nodiscard]] constexpr bool operator==(ray_t<T> lhs, ray_t<U> rhs) noexcept {
-  return detail::vector_equal(lhs.origin, rhs.origin) && detail::vector_equal(lhs.direction, rhs.direction);
-}
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool operator==(sphere_t<T> lhs, sphere_t<U> rhs) noexcept {
@@ -230,18 +214,6 @@ template <typename T, typename U>
 template <typename T, typename U>
 [[nodiscard]] constexpr bool intersects(frustum_t<T> bounds, aabb_t<U> value) noexcept {
   return classify(bounds, value) != containment::outside;
-}
-
-template <typename T, typename U, typename E>
-[[nodiscard]] constexpr bool nearly_equal(ray_t<T> lhs, ray_t<U> rhs, E epsilon) noexcept {
-  return nearly_equal(lhs.origin, rhs.origin, epsilon) &&
-         nearly_equal(lhs.direction, rhs.direction, epsilon);
-}
-
-template <typename T, typename U>
-[[nodiscard]] constexpr bool nearly_equal(ray_t<T> lhs, ray_t<U> rhs) noexcept {
-  using epsilon_type = common_scalar_t<T, U>;
-  return nearly_equal(lhs, rhs, static_cast<epsilon_type>(0.00001));
 }
 
 template <typename T, typename U, typename E>
