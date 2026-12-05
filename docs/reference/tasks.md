@@ -7,6 +7,16 @@
 公共接口提供 move-only `task`、轻量 `executor`、同步 `inline_executor()` 工厂、单线程
 `execution_context`、固定线程数 `thread_pool` 和轻量 `request` 状态句柄。
 
+## Execution 手动执行器
+
+包含 `caors/execution/manual_executor.h`。`execution::manual_executor{4, 2}` 在构造时为四个普通任务和两个续体分别准备席位。可向多个生产者传递 `execution::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
+
+- **提交与重试**。使用 `work_item` 保存可移动的无异常回调。`ref.try_post(std::move(item))` 成功后移交任务。返回 `submit_error::full` 时可以保留同一个 `item`，等队列腾出席位后重试。`closed` 表示停止接纳，`invalid` 表示空任务。
+- **轮询**。宿主调用 `poll()`、`poll_n(count)` 或 `poll_for(duration)` 执行本轮开始时已入队的任务。各任务按发布顺序执行，回调中新投递的工作留到下轮。并发或重入轮询返回零。时间预算在每个任务开始前检查。
+- **预留与关闭**。在启动外部操作前调用目标执行器的 `reserve_continuation()`。获得的只移动许可可投递一次，也可析构归还。普通队列已满或已经 `close()` 时，已有许可仍能投递有效任务。关闭后宿主继续轮询，直至 `state() == executor_state::stopped`；未使用的许可、正在发布或执行的任务均会推迟排空。销毁前必须结束所有并发访问，排空任务并归还许可。
+
+[公开接口](../../include/caors/execution/manual_executor.h) · [重试与关闭用例](../../tests/execution/manual_executor/manual_executor_test.cpp)
+
 ## 定位与适用范围
 
 `executor` 是任务提交的公共抽象，与 `task`、request 和协程适配共同表达任务提交和完成。

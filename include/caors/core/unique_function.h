@@ -84,13 +84,18 @@ public:
 
   /** @brief 转发实参并调用目标。 */
   R operator()(Args... args) {
+    return invoke_target(std::forward<Args>(args)...);
+  }
+
+private:
+  friend class unique_function<R(Args...) noexcept>;
+  R invoke_target(Args&&... args) {
     if (!storage_.data()) {
       CAORS_FATAL("empty unique_function");
     }
     return invoke_(storage_.data(), std::forward<Args>(args)...);
   }
 
-private:
   template <typename F, typename... Init> void bind(Init&&... init) {
     storage_.emplace<F>(std::forward<Init>(init)...);
     invoke_ = [](void* data, Args&&... args) -> R {
@@ -104,6 +109,43 @@ private:
 
   erased_storage storage_;
   R (*invoke_)(void*, Args&&...) = nullptr;
+};
+
+/** @brief 独占无异常回调，只接受可无异常调用的目标，沿用普通回调的存储与资源策略。 */
+template <typename R, typename... Args> class unique_function<R(Args...) noexcept> final {
+  using function = unique_function<R(Args...)>;
+
+public:
+  unique_function() noexcept = default;
+  unique_function(unique_function&&) noexcept = default;
+  unique_function& operator=(unique_function&&) noexcept = default;
+
+  template <typename F>
+    requires(!std::same_as<std::remove_cvref_t<F>, unique_function>) &&
+            std::is_nothrow_invocable_r_v<R, std::decay_t<F>&, Args...> &&
+            std::constructible_from<function, F>
+  explicit unique_function(F&& callable) : target_(std::forward<F>(callable)) {}
+
+  template <typename F>
+    requires(!std::same_as<std::remove_cvref_t<F>, unique_function>) &&
+            std::is_nothrow_invocable_r_v<R, std::decay_t<F>&, Args...> &&
+            std::constructible_from<function, memory_resource&, F>
+  unique_function(memory_resource& resource, F&& callable)
+      : target_(resource, std::forward<F>(callable)) {}
+
+  template <typename F, typename... Init>
+    requires std::is_nothrow_invocable_r_v<R, F&, Args...> &&
+             std::constructible_from<function, memory_resource&, std::in_place_type_t<F>, Init...>
+  unique_function(memory_resource& resource, std::in_place_type_t<F> tag, Init&&... init)
+      : target_(resource, tag, std::forward<Init>(init)...) {}
+
+  [[nodiscard]] explicit operator bool() const noexcept { return static_cast<bool>(target_); }
+  [[nodiscard]] memory_resource& resource() const noexcept { return target_.resource(); }
+  void reset() noexcept { target_.reset(); }
+  R operator()(Args... args) noexcept { return target_.invoke_target(std::forward<Args>(args)...); }
+
+private:
+  function target_;
 };
 
 } // namespace caors::core

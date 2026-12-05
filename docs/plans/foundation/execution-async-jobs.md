@@ -1,7 +1,7 @@
 ---
 version: "0.12"
 design_status: accepted_direction
-implementation_status: not_started
+implementation_status: in_progress
 source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
 ---
 <!-- SPDX-License-Identifier: MIT -->
@@ -10,7 +10,7 @@ source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
 
 # Execution / Async / Jobs
 
-> 文档职责：附件 v0.12 的目标契约，尚未实施验证；不是当前 API Reference。
+> 文档职责：附件 v0.12 的目标契约。手动执行器的当前行为见[公开接口说明](../../reference/tasks.md#execution-手动执行器)。
 > 活动任务与实施状态以[开发计划](../foundation-redesign.md)为唯一入口，版本范围见[v0.9.0](../../versions/v0.9.0.md)。
 > 保留的历史阶段、候选签名和“已确认”描述仅表示来源设计状态；实际验收另写 Record。
 
@@ -49,7 +49,7 @@ JB21–25（D03–05=A）：宿主可选择共享或独立 Execution thread_pool
 
 停止领域 admission → close runtime/scheduler → 请求取消 → 交错驱动 manual executor、timer、jobs、外部 IO、continuation → 确认 producer 不再访问且 runtime/jobs drain → 释放领域对象及 scope/runtime/scheduler → close/drain executor/timer、join → 按依赖释放资源、registry、DLL。不能先停 executor 再等 scope；不保证不合作的外部操作有有限关闭时间。单 CAORS 物理 runtime 与多个 async_runtime 实例不同。
 
-## 验收（全部未运行）
+## 设计验收项目
 
 | ID | 验收目标 | 优先级 |
 |---|---|---|
