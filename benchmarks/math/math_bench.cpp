@@ -4,7 +4,7 @@
 #include "support/benchmark_support.h"
 
 #include "caors/math.h"
-#include "caors/math/registration.h"
+#include "caors/registration/math.h"
 #include "caors/registration.h"
 
 #include <ctrack.hpp>

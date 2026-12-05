@@ -11,6 +11,7 @@
 
 ## Foundation 实施
 
+- [Math 仓内验收](2026-12-05-foundation-math.md)记录公开头、几何、注册、格式和独立消费者的验证结果。
 - [原生记录与不可变值链路](2026-12-01-foundation-value-serialization.md)记录本机集中编译范围及待运行项。
 
 - [M01 实施记录](2026-12-01-foundation-m01.md)记录正式 Runtime 的迁移与验证。

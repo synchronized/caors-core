@@ -144,6 +144,7 @@ TEST_CASE("math - projection templates map depth by handedness and clip range", 
 
   const caors::math::mat4 rh_zo =
       caors::math::perspective_rh_zo(caors::math::half_pi, 1.0F, near_z, far_z);
+  CHECK(caors::math::perspective(caors::math::half_pi, 1.0F, near_z, far_z) == rh_zo);
   CHECK(ndc_z(rh_zo * caors::math::vec4{0.0F, 0.0F, -near_z, 1.0F}) == Catch::Approx(0.0F));
   CHECK(ndc_z(rh_zo * caors::math::vec4{0.0F, 0.0F, -far_z, 1.0F}) == Catch::Approx(1.0F));
 
@@ -399,6 +400,13 @@ TEST_CASE("仿射变换的包围盒与八个变换角点的极值一致", "[math
 }
 
 TEST_CASE("math - geometry helpers cover common bounds operations", "[math]") {
+  using namespace caors::math;
+  const sphere invalid{{0, 0, 0}, -1};
+  CHECK_FALSE(intersects(invalid, sphere{}));
+  CHECK_FALSE(intersects(plane{}, invalid));
+  CHECK_FALSE(intersects(extract_frustum(mat4{1}), invalid));
+  CHECK(contains(aabb{vec3{0}, vec3{1}}, dvec3{1}));
+  CHECK_FALSE(contains(aabb{vec3{0}, vec3{1}}, dvec3{1.00000000001}));
   const caors::math::aabb left{{0.0F, 0.0F, 0.0F}, {2.0F, 2.0F, 2.0F}};
   const caors::math::aabb right{{1.0F, 1.0F, 1.0F}, {3.0F, 3.0F, 3.0F}};
   const caors::math::aabb outside{{4.0F, 4.0F, 4.0F}, {5.0F, 5.0F, 5.0F}};

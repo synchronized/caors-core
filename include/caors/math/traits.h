@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/math/aabb.h"
+#include "caors/math/geometry/aabb.h"
 #include "caors/math/geometry.h"
 #include "caors/math/matrix.h"
 #include "caors/math/quaternion.h"

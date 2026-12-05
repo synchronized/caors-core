@@ -3,7 +3,19 @@
 
 #pragma once
 
+#include "caors/math/types.h"
+
 namespace caors::math {
+
+/** @brief CAORS 右手世界坐标系中的六个单位方向。 */
+namespace direction {
+inline constexpr vec3 right{1, 0, 0};    ///< 向右，+X。
+inline constexpr vec3 left{-1, 0, 0};    ///< 向左，-X。
+inline constexpr vec3 up{0, 1, 0};       ///< 向上，+Y。
+inline constexpr vec3 down{0, -1, 0};    ///< 向下，-Y。
+inline constexpr vec3 forward{0, 0, -1}; ///< 向前，-Z。
+inline constexpr vec3 backward{0, 0, 1}; ///< 向后，+Z。
+} // namespace direction
 
 template <typename T>
 inline constexpr T pi_v = static_cast<T>(3.141592653589793238462643383279502884);

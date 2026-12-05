@@ -20,6 +20,8 @@
 
 ## 后续规划
 
+Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内验收](records/2026-12-05-foundation-math.md)。
+
 [v0.9.0 Foundation 重构](versions/v0.9.0.md)已进入 M01，实施证据见[M01 记录](records/2026-12-01-foundation-m01.md)；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
 按旧 API 查找仓内消费者和迁移条件，见[M00 逐声明审计](records/foundation-m00-api.md)。
 

@@ -2,16 +2,16 @@
 document_id: caors.foundation.consolidated.caors-math-design
 version: "0.12"
 design_status: accepted_target
-implementation_status: not_started
+implementation_status: repository_verified
 source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
-updated: 2026-11-30
+updated: 2026-12-05
 source_documents: 1
 ---
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 # Caors Math Design — 统一设计 v0.12
 
-> 文档职责：附件 v0.12 的目标契约，尚未实施验证；不是当前 API Reference。
+> 文档职责：附件 v0.12 的目标契约。当前公共接口见 [Math 参考](../../reference/math.md)，仓内验证范围见 [Math 验收记录](../../records/2026-12-05-foundation-math.md)。
 > 活动任务与实施状态以[开发计划](../foundation-redesign.md)为唯一入口，版本范围见[v0.9.0](../../versions/v0.9.0.md)。
 > 保留的历史阶段、候选签名和“已确认”描述仅表示来源设计状态；实际验收另写 Record。
 

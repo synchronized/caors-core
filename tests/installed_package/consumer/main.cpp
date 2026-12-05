@@ -3,6 +3,8 @@
 
 #include <glm/glm.hpp>
 #include "caors/math/quaternion.h"
+#include "caors/math/constants.h"
+#include "caors/math/geometry/intersection.h"
 #include "caors/math/transform.h"
 #include "caors/math/vector.h"
 #include "caors/core/memory_block.h"
@@ -239,6 +241,11 @@ static_assert(std::is_same_v<caors::vec3, glm::vec3>);
 static_assert(std::is_same_v<caors::quat, glm::quat>);
 
 int main() {
+  const caors::math::triangle face{{0, 0, -2}, {1, 0, -2}, {0, 1, -2}};
+  const caors::math::ray ray{{0.25F, 0.25F, 0}, caors::math::direction::forward};
+  const auto hit = caors::math::intersect(ray, face);
+  if (!hit || hit->t != 2)
+    return 1;
   glm::mat4 local{1};
   local[3] = glm::vec4{3, 4, 5, 1};
   if (caors::math::transform_point(local, caors::vec3{1, 2, 3}) != caors::vec3{4, 6, 8})

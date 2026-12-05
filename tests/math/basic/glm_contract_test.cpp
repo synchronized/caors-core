@@ -2,7 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/math/config.h"
+#include "caors/math/constants.h"
 #include "caors/math/functions.h"
+#include "caors/math/projection.h"
 #include "caors/math/transform.h"
 
 #include <catch2/catch_all.hpp>
@@ -29,6 +31,44 @@ TEST_CASE("math - quaternion rotation preserves component order and normalizatio
   const caors::vec3 expected{2.0F / 15, 14.0F / 15, -1.0F / 3};
   CHECK(caors::math::nearly_equal(caors::math::rotate(q, axis), expected));
   CHECK(caors::math::rotate(caors::quat{0, 0, 0, 0}, axis) == axis);
+}
+
+TEST_CASE("世界坐标的六个单位方向遵循右手约定", "[math][glm]") {
+  namespace dir = caors::math::direction;
+  static_assert(dir::right.x == 1 && dir::up.y == 1 && dir::forward.z == -1);
+  CHECK(dir::left == -dir::right);
+  CHECK(dir::down == -dir::up);
+  CHECK(dir::backward == -dir::forward);
+  CHECK(glm::cross(dir::forward, dir::up) == dir::right);
+  for (const auto axis : {dir::right, dir::left, dir::up, dir::down, dir::forward, dir::backward})
+    CHECK(glm::dot(axis, axis) == 1.0F);
+}
+
+TEST_CASE("四元数插值按最短弧连接两个旋转", "[math][glm]") {
+  using namespace caors::math;
+  const quat start{1, 0, 0, 0};
+  const quat end = glm::angleAxis(radians(120.0F), direction::up);
+  const auto check_path = [&](auto interpolate) {
+    for (float t : {0.0F, 0.25F, 0.5F, 1.0F}) {
+      CAPTURE(t);
+      const quat q = interpolate(start, end, t);
+      CHECK(glm::length(q) == Catch::Approx(1));
+      CHECK(nearly_equal(q, interpolate(start, -end, t)));
+      CHECK(nearly_equal(interpolate(end, -end, t), end));
+    }
+    CHECK(nearly_equal(interpolate(start, -end, 0.0F), start));
+    CHECK(nearly_equal(interpolate(start, -end, 1.0F), end));
+  };
+  check_path([](quat a, quat b, float t) { return slerp(a, b, t); });
+  check_path([](quat a, quat b, float t) { return nlerp(a, b, t); });
+
+  const quat quarter = slerp(start, end, 0.25F);
+  CHECK(nearly_equal(quarter, glm::angleAxis(radians(30.0F), direction::up)));
+  CHECK(nlerp(start, end, 0.25F).y < quarter.y);
+  const dquat small = glm::angleAxis(1e-8, dvec3{direction::up});
+  const dquat identity{1, 0, 0, 0};
+  CHECK(slerp(identity, small, 0.5).y == Catch::Approx(2.5e-9).epsilon(1e-10));
+  CHECK(nlerp(identity, small, 0.5).y == Catch::Approx(2.5e-9).epsilon(1e-10));
 }
 
 TEST_CASE("math - GLM vectors retain zero and integer normalization", "[math][glm]") {
@@ -80,6 +120,18 @@ TEST_CASE("math - GLM projects right-handed near and far planes to zero and one"
   const auto far_point = projection * glm::vec4{0, 0, -100, 1};
   CHECK(near_point.z / near_point.w == Catch::Approx(0.0F).margin(1e-6));
   CHECK(far_point.z / far_point.w == Catch::Approx(1.0F));
+}
+
+TEST_CASE("非有限矩阵求逆和反投影均清零失败输出", "[math][projection]") {
+  using namespace caors::math;
+  mat4 invalid{1};
+  invalid[0][0] = std::numeric_limits<float>::infinity();
+  mat4 inverse{1};
+  CHECK_FALSE(try_inverse(invalid, inverse));
+  CHECK(inverse == mat4{0});
+  vec3 point{1};
+  CHECK_FALSE(try_unproject_point(invalid, rect{{0, 0}, {2, 2}}, vec3{2, 1, 1}, point));
+  CHECK(point == vec3{0});
 }
 
 TEST_CASE("仿射求逆和法线变换支持非均匀缩放、反射和剪切", "[math][transform]") {

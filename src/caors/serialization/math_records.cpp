@@ -89,6 +89,14 @@ void add_fields(meta::registry_builder::type_registration<math::aabb_t<S>>& type
 }
 
 template <typename S>
+void add_fields(meta::registry_builder::type_registration<math::triangle_t<S>>& type) {
+  using native = math::triangle_t<S>;
+  type.template property<&native::a>("a");
+  type.template property<&native::b>("b");
+  type.template property<&native::c>("c");
+}
+
+template <typename S>
 void add_fields(meta::registry_builder::type_registration<math::ray_t<S>>& type) {
   using native = math::ray_t<S>;
   type.template property<&native::origin>("origin");
@@ -144,10 +152,14 @@ error register_math_records(meta::registry_builder& builder) {
       {add_record<quat>, guid::literal("4c7a7131-724f-4e57-bc0c-eccd4f260474"), "caors.math.quat"},
       {add_record<transform>, guid::literal("86864fe6-e765-4888-8616-fde6b951368c"),
        "caors.math.transform"},
+      {add_record<mat2>, guid::literal("a36de460-58f2-400e-b202-936c639a6b87"),
+       "caors.math.mat2"},
       {add_record<mat3>, guid::literal("fe1834de-ed67-4ca6-adca-d4406fcccaba"), "caors.math.mat3"},
       {add_record<mat4>, guid::literal("222dfa86-5e51-437c-be00-cb8560ac6d2a"), "caors.math.mat4"},
       {add_record<rect>, guid::literal("ebefb1ca-d090-4f92-9d01-69e706a54d45"), "caors.math.rect"},
       {add_record<aabb>, guid::literal("fe37b805-3532-472d-a744-67b90de2b3ce"), "caors.math.aabb"},
+      {add_record<triangle>, guid::literal("f1a2fb68-642f-4389-93f8-996720881c5c"),
+       "caors.math.triangle"},
       {add_record<ray>, guid::literal("f72ffc3f-f8a3-4ec2-a850-e9e45c383128"), "caors.math.ray"},
       {add_record<sphere>, guid::literal("a577200b-10c5-4a71-8fe5-a3bebd21723b"),
        "caors.math.sphere"},
@@ -163,6 +175,8 @@ error register_math_records(meta::registry_builder& builder) {
        "caors.math.dvec4"},
       {add_record<dquat>, guid::literal("ef4466ba-1d64-4b68-8721-218e7fcc1051"),
        "caors.math.dquat"},
+      {add_record<dmat2>, guid::literal("b3d06f71-57af-48c0-8d8b-39d3e42f1ccd"),
+       "caors.math.dmat2"},
       {add_record<dmat3>, guid::literal("e3e73ac6-3ff4-447e-a8db-e3a466ae9de6"),
        "caors.math.dmat3"},
       {add_record<dmat4>, guid::literal("33062780-fe15-42ad-ba74-245ff6021666"),
@@ -171,6 +185,8 @@ error register_math_records(meta::registry_builder& builder) {
        "caors.math.drect"},
       {add_record<daabb>, guid::literal("177850c0-8133-4fc5-9aef-7964d320f3af"),
        "caors.math.daabb"},
+      {add_record<dtriangle>, guid::literal("1354610d-74db-4308-8811-f391d826d754"),
+       "caors.math.dtriangle"},
       {add_record<dray>, guid::literal("a1e1040c-73ee-47a2-a362-417a738b7b6f"), "caors.math.dray"},
       {add_record<dsphere>, guid::literal("3e372e59-7035-4973-8428-f620da684286"),
        "caors.math.dsphere"},

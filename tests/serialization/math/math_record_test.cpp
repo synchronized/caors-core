@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/value/patch.h"
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
@@ -113,6 +114,19 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
     CHECK(ser::reader_node{value}.find(name));
   }
   transform restored;
+  SECTION("覆盖嵌套字段并从补丁恢复原生变换") {
+    const core::value_path path{core::property_step{"translation"}, core::property_step{"x"}};
+    const auto edited = core::replace_path(value, path, core::value{8.0F}).value();
+    const auto changes = core::diff(value, edited);
+    REQUIRE(changes.size() == 1);
+    CHECK(changes.front().path.size() == 2);
+    const auto patched = core::apply_patch(value, changes).value();
+    REQUIRE(plan.restore_into(meta::make_any_ref(type, restored), patched));
+    CHECK(restored.translation == vec3{8, -5, 7});
+    CHECK(restored.scale == local.scale);
+    CHECK(restored.rotation == local.rotation);
+    return;
+  }
   SECTION("JSON") {
     auto json = ser::json::encode(plan, source).value();
     REQUIRE(ser::json::restore_into(plan, restored, json));
@@ -136,6 +150,8 @@ TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", 
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
   for (auto root : {registry.resolve<math::vec2>(),   registry.resolve<math::vec3>(),
+                    registry.resolve<math::mat2>(),   registry.resolve<math::dmat2>(),
+                    registry.resolve<math::triangle>(), registry.resolve<math::dtriangle>(),
                     registry.resolve<math::vec4>(),   registry.resolve<math::quat>(),
                     registry.resolve<math::mat3>(),   registry.resolve<math::mat4>(),
                     registry.resolve<math::rect>(),   registry.resolve<math::aabb>(),
@@ -174,6 +190,10 @@ TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", 
   transform[3][1] = 1.0 + std::numeric_limits<double>::epsilon();
   transform[1][3] = -16777217.0;
   round_trip(transform);
+  round_trip(math::mat2{{1, 3}, {2, 4}});
+  round_trip(math::dmat2{{1, 3}, {2, 4.00000000001}});
+  round_trip(math::triangle{{1, 0, 0}, {0, 2, 0}, {0, 0, 3}});
+  round_trip(math::dtriangle{{1.00000000001, 0, 0}, {0, 2, 0}, {0, 0, 3}});
   round_trip(math::aabb::empty());
   round_trip(math::iaabb::empty());
   round_trip(math::iaabb{{std::numeric_limits<std::int32_t>::min(), -1, 0},

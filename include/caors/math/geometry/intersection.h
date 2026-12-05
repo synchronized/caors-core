@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include "caors/math/aabb.h"
+#include "caors/math/geometry/frustum.h"
+#include "caors/math/geometry/sphere.h"
 #include "caors/math/geometry/ray.h"
 #include "caors/math/geometry/triangle.h"
 
@@ -131,6 +132,23 @@ template <typename T, typename U>
     return std::nullopt;
   const double depth = (wa / sum) * a[z] + (wb / sum) * b[z] + (wc / sum) * c[z];
   return detail::make_ray_hit<common_scalar_t<T, U>>(depth / direction[z]);
+}
+
+template <typename T, typename U>
+[[nodiscard]] constexpr bool intersects(plane_t<T> value, sphere_t<U> bounds) noexcept {
+  return abs(value.signed_distance(bounds.center)) <= bounds.radius;
+}
+
+template <typename T, typename U>
+[[nodiscard]] constexpr bool intersects(frustum_t<T> bounds, sphere_t<U> value) noexcept {
+  if (!(value.radius >= 0))
+    return false;
+  return bounds.left.signed_distance(value.center) >= -value.radius &&
+         bounds.right.signed_distance(value.center) >= -value.radius &&
+         bounds.bottom.signed_distance(value.center) >= -value.radius &&
+         bounds.top.signed_distance(value.center) >= -value.radius &&
+         bounds.near_plane.signed_distance(value.center) >= -value.radius &&
+         bounds.far_plane.signed_distance(value.center) >= -value.radius;
 }
 
 } // namespace caors::math

@@ -20,20 +20,22 @@
 
 ```cpp
 #include <caors/math/vector.h>
+#include <caors/math/types.h>
+#include <caors/math/constants.h>
 #include <caors/math/functions.h>
 #include <caors/math/quaternion.h>
 #include <caors/math/matrix.h>
 #include <caors/math/transform.h>
 #include <caors/math/projection.h>
 #include <caors/math/rect.h>
-#include <caors/math/aabb.h>
+#include <caors/math/geometry/aabb.h>
 #include <caors/math/geometry.h>
 ```
 
-反射注册和序列化记录 是独立适配头：
+`types.h` 汇集基础类型别名。几何类型可分别包含 `geometry/` 下的 `aabb.h`、`sphere.h`、`plane.h`、`frustum.h`、`ray.h`、`triangle.h`。反射注册和序列化记录使用独立适配头：
 
 ```cpp
-#include <caors/math/registration.h>
+#include <caors/registration/math.h>
 #include <caors/serialization/math_records.h>
 ```
 
@@ -83,6 +85,8 @@
 
 ## 使用示例
 
+世界空间使用右手系，长度用米，时间用秒，角度用弧度。`math::direction` 提供六个单精度单位向量：`right/left` 对应 ±X，`up/down` 对应 ±Y，`forward` 指向 −Z，`backward` 指向 +Z。
+
 ```cpp
 caors::math::vec3 position{1.0F, 2.0F, 3.0F};
 caors::math::vec3 velocity{0.0F, 1.0F, 0.0F};
@@ -104,6 +108,8 @@ caors::math::vec4 point = transform * caors::math::vec4{1.0F, 2.0F, 3.0F, 1.0F};
 四标量构造顺序为 `(w, x, y, z)`。显式使用 `caors::quat{1, 0, 0, 0}` 表示单位旋转。
 反射和序列化仍按 `x`、`y`、`z`、`w` 的字段名绑定。使用 `glm::angleAxis` 时传入弧度和单位轴，
 若原轴长度未知，先检查非零并归一化。
+
+对两个单位四元数插值时，`math::slerp(a, b, t)` 使用 GLM 的最短弧球面插值，均匀改变角度。`math::nlerp(a, b, t)` 将端点对齐到同一半球，线性混合后归一化。两者的插值参数均取 `[0, 1]`，端点 `q` 与 `-q` 表示同一姿态。
 
 ```cpp
 caors::quat rotation = glm::angleAxis(radians, caors::vec3{0.0F, 0.0F, 1.0F});
@@ -161,7 +167,7 @@ caors::math::vec3 world_direction = caors::math::transform_direction(transform, 
 
 透视投影的 `far_z` 可传 `std::numeric_limits<float>::infinity()`（双精度用 `double`），`near_z` 仍须为有限正数。`perspective()` 和 `perspective_view_projection()` 均支持这种用法。深度随距离趋近 1；提取出的远平面法线为零，点、球和包围盒继续按近面及四个侧面裁剪。
 
-投影矩阵用模板参数表达手系和裁剪空间深度范围：
+省略投影模板参数时使用右手系和 `[0, 1]` 深度。也可显式选择手系和裁剪深度：
 
 ```cpp
 using caors::math::clip_depth;
@@ -226,16 +232,16 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 ### 冻结计划的具名记录
 
 在创建游戏配置的注册代时，包含 `caors/serialization/math_records.h` 并调用
-`serialization::register_math_records(builder)`。它登记单精度局部变换、十二组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
+`serialization::register_math_records(builder)`。它登记单精度局部变换、十四组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
 相机示例把这些记录与业务类型一起冻结，用同一计划写出并恢复配置。[相机配置示例](../../examples/math/serialization.cpp)
 
 向量、四元数使用 `x/y/z/w` 中对应的具名分量。矩形、包围盒、射线、球体、平面和视锥使用各自的具名字段。
-`mat3` 和 `mat4` 的 `columns` 字段分别是三列和四列的定长序列，每列都是具名向量。
+`triangle` 以 `a`、`b`、`c` 三个具名顶点持久化。`mat2/3/4` 的 `columns` 字段按维度保存定长列序列，每列都是具名向量。
 例如 `projection.columns[3].x` 对应原生矩阵的 `projection[3][0]`。JSON 和 MessagePack 使用相同的字段和列序。
 
 ### 反射属性注册
 
-`caors/math/registration.h` 提供 `caors::math::register_meta_types(registry)`，将内建数学值类型登记到指定实例。重复调用保留该实例中已有的登记。
+`caors/registration/math.h` 提供 `caors::math::register_meta_types(registry)`，将内建数学值类型登记到指定实例。重复调用保留该实例中已有的登记。
 
 ```cpp
 caors::error status = caors::math::register_meta_types(registry);
@@ -260,12 +266,13 @@ float 默认注册内容：
 - `sphere`：注册 `center` 和 `radius` 属性。
 - `plane`：注册 `normal` 和 `distance` 属性。
 - `frustum`：注册 `left/right/bottom/top/near/far` 六个裁剪平面属性。
-- `mat3`、`mat4` 在旧反射注册入口只登记类型身份。持久化矩阵时使用上面的冻结记录，列名和列内分量共同定义元素位置。
+- `triangle` 注册 `a`、`b`、`c` 三个顶点属性。
+- `mat2/3/4` 在旧反射注册入口只登记类型身份。持久化矩阵时使用上面的冻结记录，列名和列内分量共同定义元素位置。
 
 ## 当前边界
 
 - 当前没有 SIMD 后端。
-- 当前只做标量模板化，没有做“维度作为模板参数”的统一 `vec<T, N>` / `mat<T, R, C>`。
+- 向量和矩阵的维度、标量与存储布局沿用 GLM，GPU 缓冲的对齐和步长由渲染模块定义。
 - 当前没有完整相机对象、骨骼或完整碰撞系统；frustum 只提供基础平面提取和粗略裁剪 helper。
 - 当前 benchmark 已覆盖 math 纯计算和 `meta::property` / `meta::method` /
   `any` / `any_ref` 动态路径；是否把 `vec2`、`vec3`、`vec4`、`quat` 加入 fast path 后续以这些数据为依据。

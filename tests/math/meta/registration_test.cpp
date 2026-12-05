@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/math/registration.h"
+#include "caors/registration/math.h"
 #include "caors/meta.h"
 
 #include <catch2/catch_all.hpp>
@@ -43,6 +43,13 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   const caors::meta::type quat_type = caors::meta::find<caors::math::quat>(registry);
   REQUIRE(quat_type);
   CHECK(quat_type.find_property("w"));
+
+  const auto triangle_type = caors::meta::find<caors::math::triangle>(registry);
+  REQUIRE(triangle_type);
+  CHECK(triangle_type.properties().size() == 3);
+  for (auto name : {"a", "b", "c"})
+    CHECK(triangle_type.find_property(name).get_type().id() == vec3_type.id());
+  CHECK(caors::meta::find<glm::mat2>(registry).name() == "caors.math.mat2");
 
   const auto transform_type = caors::meta::find<caors::transform>(registry);
   REQUIRE(transform_type);

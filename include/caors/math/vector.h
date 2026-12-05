@@ -3,54 +3,12 @@
 
 #pragma once
 
-#include "caors/math/config.h"
+#include "caors/math/types.h"
 
 #include <cmath>
 #include <type_traits>
 
-namespace caors {
-
-/** @brief GLM 紧凑向量的公共类型名。 */
-using glm::dvec2;
-using glm::dvec3;
-using glm::dvec4;
-using glm::ivec2;
-using glm::ivec3;
-using glm::ivec4;
-using glm::uvec2;
-using glm::uvec3;
-using glm::uvec4;
-using glm::vec2;
-using glm::vec3;
-using glm::vec4;
-
-} // namespace caors
-
 namespace caors::math {
-
-template <typename... Types> using common_scalar_t = std::common_type_t<Types...>;
-
-/** @brief 指定标量类型的二维、三维和四维紧凑向量。 */
-template <typename T> using vec2_t = glm::vec<2, T, glm::defaultp>;
-template <typename T> using vec3_t = glm::vec<3, T, glm::defaultp>;
-template <typename T> using vec4_t = glm::vec<4, T, glm::defaultp>;
-
-using caors::dvec2;
-using caors::dvec3;
-using caors::dvec4;
-using caors::ivec2;
-using caors::ivec3;
-using caors::ivec4;
-using caors::uvec2;
-using caors::uvec3;
-using caors::uvec4;
-using caors::vec2;
-using caors::vec3;
-using caors::vec4;
-
-using vec2f = vec2;
-using vec3f = vec3;
-using vec4f = vec4;
 
 namespace detail {
 // 组合几何类型允许跨标量类型比较，沿用各分量的算术比较规则。

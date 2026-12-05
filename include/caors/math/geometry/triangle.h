@@ -14,6 +14,8 @@ template <typename T> struct triangle_t {
   vec3_t<T> a{0};
   vec3_t<T> b{0};
   vec3_t<T> c{0};
+
+  [[nodiscard]] constexpr bool operator==(const triangle_t&) const noexcept = default;
 };
 
 using triangle = triangle_t<float>;

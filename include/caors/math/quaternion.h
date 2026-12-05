@@ -7,22 +7,13 @@
 
 #include <glm/gtc/quaternion.hpp>
 
-namespace caors {
-/** @brief GLM 紧凑四元数，四标量构造顺序为 w、x、y、z。 */
-using glm::dquat;
-using glm::quat;
-} // namespace caors
-
 namespace caors::math {
-
-template <typename T> using quat_t = glm::qua<T, glm::defaultp>;
-using caors::dquat;
-using caors::quat;
-using quatf = quat;
 
 using glm::conjugate;
 using glm::dot;
 using glm::length;
+/** @brief 对单位四元数做最短弧球面插值，参数从 0 到 1。 */
+using glm::slerp;
 
 template <typename T, typename U>
   requires(!std::is_same_v<T, U>)
@@ -38,6 +29,13 @@ template <typename T> [[nodiscard]] constexpr T length_squared(const quat_t<T>& 
 /** @brief 归一化旋转四元数，零长度输入返回单位旋转。 */
 template <typename T> [[nodiscard]] inline quat_t<T> normalized(const quat_t<T>& value) noexcept {
   return glm::normalize(value);
+}
+
+/** @brief 对两个单位四元数做最短弧归一化线性插值，参数须位于 [0, 1]。 */
+template <typename T>
+[[nodiscard]] inline quat_t<T> nlerp(const quat_t<T>& from, const quat_t<T>& to, T t) noexcept {
+  const auto end = glm::dot(from, to) < T{0} ? -to : to;
+  return glm::normalize(glm::lerp(from, end, t));
 }
 
 /** @brief 归一化四元数后旋转三维向量。 */
