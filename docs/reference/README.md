@@ -23,7 +23,7 @@
 - [Meta](meta.md)：类型身份、registry、metadata 和 capability。
 - [Meta 属性与方法](meta-properties-and-methods.md)：字段、属性、全局/成员调用和重载。
 - [Meta 值与运行期视图](meta-values.md)：any、any_ref、value_ref、argument 和能力视图。
-- [对象系统](objects.md)：对象身份、指针、handle、引用计数和宿主所有权。
+- [对象系统](objects.md)：旧 Object 模块迁移、宿主所有权与持久引用。
 - [序列化](serialization.md)：schema、codec、JSON/MessagePack、配置与 resolver。
 
 ## 执行与事件

@@ -415,7 +415,7 @@ MSVC 和 clang-cl 共享 Debug 的 `caors.memory.pmr_boundary` 通过。该定�
 ### Object 持久 GUID 引用迁移
 
 在 `e2b2ce07` 运行旧持久引用示例，得到 `{"leader":"6013549d-91f7-409b-b92e-103df42c0c6a"}`。
-[新示例](../../examples/object/persistent_reference.cpp)使用普通反射字段和宿主对象表，读入该文本，
+[新示例](https://github.com/synchronized/caors-core/blob/1d2c6743799c75db5b4da5fbe38adc7f0cd5c0a7/examples/object/persistent_reference.cpp)使用普通反射字段和宿主对象表，读入该文本，
 找到对应玩家并写回相同内容；移除玩家后查找得到 `not_found`，空引用读回成功。
 旧指针字段的回归使用宿主提供的 GUID 回调，验证对象图中重复引用、空元素及失效目标。
 本批删除 `make_persistent_object_ref_resolver(manager)`。运行期整数 ID 适配和多态对象工厂另行迁移。
@@ -444,7 +444,7 @@ Windows MSVC 共享 Debug 的 CTest 通过 85/85，clang-cl 共享 Debug 的
 
 删除前的实现与专测保存在 `43bf8446`。此时 CAORS 的序列化实现已无 manager 消费者，
 Gneiss 的上述快照也没有包含这两个公共头或调用这两个 CAORS 类型。剩余自有示例和跨模块测试
-改用宿主活动对象表。[所有权示例](../../examples/object/host_ownership.cpp)提取表节点后，ID 即时失效；
+改用宿主活动对象表。[所有权示例](https://github.com/synchronized/caors-core/blob/1d2c6743799c75db5b4da5fbe38adc7f0cd5c0a7/examples/object/host_ownership.cpp)提取表节点后，ID 即时失效；
 释放节点后实际析构一次，跟踪内存归零。句柄回归读回原有 `{id,type}`，检查宿主按 ID 和类型解析，
 类型不匹配或目标移除时返回空指针。
 
@@ -510,9 +510,9 @@ Windows MSVC 严格共享 Debug 编译通过，全量 CTest 83/83；全新安装
 ### Object 类型工厂退出
 
 `26bf26b2` 保留迁移前的专用注册、类型查询、工厂与配对销毁接口。字段序列化使用普通注册，
-引用计数对象继续由 `make_ref` 绑定控制块。按运行期类型创建实例的[示例](../../examples/object/basic_object.cpp)
+引用计数对象继续由 `make_ref` 绑定控制块。按运行期类型创建实例的[示例](https://github.com/synchronized/caors-core/blob/1d2c6743799c75db5b4da5fbe38adc7f0cd5c0a7/examples/object/basic_object.cpp)
 和[跨库宿主](../../tests/meta/module_lifetime/host.cpp)改用 Meta 工厂，由返回的拥有值负责销毁。
-[继承与工厂用例](../../tests/object/registry/registry_test.cpp)覆盖显式父链、基类地址、分配资源和重复 GUID。
+[继承与工厂用例](https://github.com/synchronized/caors-core/blob/1d2c6743799c75db5b4da5fbe38adc7f0cd5c0a7/tests/object/registry/registry_test.cpp)覆盖显式父链、基类地址、分配资源和重复 GUID。
 
 本机 Windows x64 的 `windows-msvc-debug` 共享构建启用严格警告，库、公共头独立编译目标、示例、
 测试宿主与 DLL 均编译链接完成。使用全新前缀安装后，独立工程 `caors_installed_consumer` 编译链接通过，

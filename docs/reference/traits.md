@@ -33,43 +33,13 @@ template <> struct caors::core::type_guid_traits<game::actor> {
 
 注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 
-## object_ptr_traits<T>
+## 对象引用适配
 
-`traits::object_ptr_traits<T>` 描述某个类型是否表达对象指针语义。对象指针不拥有对象，也不按内部
-对象值展开；反射和序列化会把它作为对象身份引用处理。
-
-```cpp
-namespace caors::traits {
-
-template <>
-struct object_ptr_traits<game::actor_ptr> {
-  static constexpr bool is_object_ptr = true;
-  using object_type = game::actor;
-};
-
-} // namespace caors::traits
-```
-
-## object_ptr_access<T>
-
-`traits::object_ptr_access<T>` 提供对象指针的读取和写回适配。`set()` 收到 `nullptr` 时应清空引用；
-收到非空对象时应检查实际类型是否兼容。
-
-```cpp
-namespace caors::traits {
-
-template <>
-struct object_ptr_access<game::actor_ptr> {
-  static caors::object* get(const game::actor_ptr& source) noexcept;
-  static bool set(game::actor_ptr& source, caors::object* instance) noexcept;
-};
-
-} // namespace caors::traits
-```
+持久引用使用 `meta::cap::identity_reference_traits<T>`。显式声明引用领域、目标类型及 GUID 的读取操作，需要写回时再提供写入操作。对象表由宿主维护。[引用适配声明](../../include/caors/meta/cap/identity_reference/traits.h) · [宿主对象所有权](objects.md#宿主对象所有权)
 
 ## 容器 traits
 
-容器 traits 用于让 meta、serialization 和 object 等上层模块以统一方式识别容器形态。
+容器 traits 用于让 反射和序列化以统一方式识别容器形态。
 
 - `meta::cap::sequence_traits<T>`：顺序容器，例如 vector、array、span。
 - `meta::cap::set_traits<T>`：集合容器，例如 unordered_set、set。
@@ -130,15 +100,4 @@ struct caors::meta::cap::associative_traits<my_map> {
 
 ## 模块依赖方向
 
-推荐依赖方向：
-
-```text
-core
-  ↑
-traits
-  ↑
-adapters / meta / serialization / object
-```
-
-`traits` 不应依赖 `meta` 或 `serialization`。当扩展点需要共享基础枚举或值类型时，
-优先放在 `traits` 或 `core`，再由上层模块引用。
+Core 提供类型名称和 GUID 的定制点。各反射能力的 traits 归对应的 Meta 能力目录；Serialization 通过冻结计划使用反射提供的数据和操作。

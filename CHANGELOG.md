@@ -103,7 +103,7 @@
 
 - 原生值操作拆为 `core::storage_ops` 和 `meta::native_type_ops`，移除 `meta::value_storage_ops` 和 `caors/meta/value_ops.h`。复制构造通过 `type.storage_ops()` 查询，原生值初始化和赋值通过 `type.native_ops()` 查询。Any 使用 Core 的小对象存储与 PMR 堆存储，宿主及共享库须同步重编译。[反射参考](docs/reference/meta.md)
 
-- 退役 `meta::cap::wrapper_access<T>`、`wrapper_set_context` 和内部 wrapper 操作表。自定义包装类型可继续通过 `wrapper_traits<T>` 提供反射描述，需要保存的字段通过显式策略接入序列化。宿主和共享库须同步重新编译。[迁移说明](docs/reference/traits.md#wrapper_traitst)
+- 退役 `meta::cap::wrapper_access<T>`、`wrapper_set_context` 和内部 wrapper 操作表。自定义包装类型可继续通过 `wrapper_traits<T>` 提供反射描述，需要保存的字段通过显式策略接入序列化。宿主和共享库须同步重新编译。[迁移说明](docs/reference/traits.md#对象引用适配)
 
 - 外部反射能力改用目标注册代显式登记的 `meta::cap::binding<C>`。旧静态能力列表、按裸函数表登记及查询的入口已退役。Proxy 包含 `caors/meta/cap/proxy.h`，用 `C::model<T>::make()` 生成绑定；原生值的布局与生命周期操作改用 `type.storage_ops()`。能力身份与稳定描述迁到 `meta::cap`，宿主及共享库须同步重编译。[反射能力](docs/reference/meta.md#自定义-capability)
 
@@ -173,7 +173,7 @@
 
 - 冻结 Plan 可用普通 JSON 和 MessagePack 保存多态对象、身份序列、关联容器及自定义 Codec。离线工具可用 `plan.export_schema()` 保存资产契约，读取旧配置，按版本链同步升级字段和持久化路径。新增自描述 MessagePack v1，保留整数符号、浮点宽度、序列身份和分支标记。[格式与迁移](docs/reference/serialization.md#离线契约与格式往返)
 
-- 移除 `meta::instance` 和 `meta::view`、`meta::view_const`。用 `meta::make_any_ref` 借用宿主，通过 `host.get_type()` 查询属性或方法，再将宿主传给描述符。只读属性借用返回 `meta::const_any_ref`。更换接口后需重新编译。[宿主借用示例](docs/reference/meta-values.md#基本用法)
+- 移除 `meta::instance` 和 `meta::view`、`meta::view_const`。用 `meta::make_any_ref` 借用宿主，通过 `host.get_type()` 查询属性或方法，再将宿主传给描述符。只读属性借用返回 `meta::const_any_ref`。更换接口后需重新编译。[宿主借用示例](docs/reference/meta-values.md#any_ref)
 
 - 冻结计划的自定义 Codec 由 metadata 改为能力登记，调用方改用 `.capability(serialization::cap::codec::of<T, C>())`。多能力类型可用 `use_capability<C>` 固定存档策略；使用原生表达转换的类型须显式选择 `representation`。[选择规则与迁移](docs/reference/serialization.md#plan-如何选择持久化策略)
 
@@ -232,13 +232,13 @@
 
 - 新增 Base 固定 PMR 资源、按原标签统计的等价资源及非传播分配器。字符串驻留表使用固定资源。[内存资源参考](docs/reference/memory.md#base-的固定-pmr-资源)
 
-- 修复 Meta 为禁止复制的自定义序列生成复制函数导致的编译错误。此类序列可通过反射视图借用访问。[值与视图](docs/reference/meta-values.md#当前-any-的复制限制)
+- 修复 Meta 为禁止复制的自定义序列生成复制函数导致的编译错误。此类序列可通过反射视图借用访问。[值与视图](https://github.com/synchronized/caors-core/blob/v0.8.0/docs/reference/meta-values.md#当前-any-的复制限制)
 
 - 移除 Object 专用注册、查询、工厂头文件和对应导出符号。动态创建实例改用显式 Meta 工厂，返回值拥有实例。使用旧入口的消费者须迁移后重编译。[对象迁移说明](docs/reference/objects.md#对象类型-api)
 
 - 删除公共 Plugin 模块及 `error_domain::plugins`。使用 `caors/platform/shared_library.h` 加载动态库；宿主自行提供插件 ABI、版本协商和服务协议。旧二进制插件迁移时须核对 Runtime 与 ABI 兼容性。[迁移指南](docs/guides/plugin-integration.md)
 
-- 删除 `plugins::plugin_manager`、其只读句柄 `plugins::plugin` 及卸载诊断。插件索引、启动和关闭顺序迁到宿主，注册层通过宿主传入的共享所有者保活动态库。[迁移步骤](docs/guides/plugin-integration.md#注册与卸载)
+- 删除 `plugins::plugin_manager`、其只读句柄 `plugins::plugin` 及卸载诊断。插件索引、启动和关闭顺序迁到宿主，注册层通过宿主传入的共享所有者保活动态库。[迁移步骤](docs/guides/plugin-integration.md#显式注册与宿主关闭)
 - 移除仅供旧管理器诊断使用的 `registry_layer::lease_count()` 和 `local_size()`。宿主可通过弱引用观察模块所有者是否已释放。
 
 - 移除 `plugins::plugin_library_lease` 和 `plugin_binary::library_lease()`。创建注册层时，宿主通过 `meta::registry_layer_options::lifetime_owner` 传入共享所有者，注册记录析构后释放。使用注册层选项的二进制须重新编译。[迁移说明](docs/guides/plugin-integration.md#宿主显式保活插件对象)
@@ -252,7 +252,7 @@
 - 移除 `objects::make_object_ref_resolver(manager)`、`objects::object_ref_resolver` 和旧 manager 多态工厂适配器。运行期整数 ID 的映射由宿主维护。
 - 删除序列化执行路径未使用的 `context.resolvers.factories`、`effective_polymorphic_factory()` 和 `polymorphic_factory_ops`。定制反序列化构造使用 `context.resolvers.construction`。上下文布局已变，宿主与插件须使用同一版本头文件重新编译。
 
-- 移除 `objects::make_persistent_object_ref_resolver(manager)`。持久对象引用可直接读为可空 GUID，由宿主解析。保留旧指针字段时，宿主可提供 GUID 映射回调。[迁移示例](examples/object/persistent_reference.cpp)
+- 移除 `objects::make_persistent_object_ref_resolver(manager)`。持久对象引用可直接读为可空 GUID，由宿主解析。保留旧指针字段时，宿主可提供 GUID 映射回调。[迁移示例](docs/reference/objects.md#宿主对象所有权)
 
 - 移除插件清单解析、插件语义版本及依赖排序接口。宿主负责解释清单并确定库路径与加载顺序，见[插件集成](docs/guides/plugin-integration.md)。
 
@@ -281,7 +281,7 @@
 ### 验证与已知限制
 
 - CI 基准入口迁移到保留的通用基准；压力检查显式拒绝零匹配用例。
-- any 复制语义未修改；不可复制值应移动或借用，限制见[值参考](docs/reference/meta-values.md#当前-any-的复制限制)。
+- any 复制语义未修改；不可复制值应移动或借用，限制见[值参考](https://github.com/synchronized/caors-core/blob/v0.8.0/docs/reference/meta-values.md#当前-any-的复制限制)。
 
 ### 其他
 

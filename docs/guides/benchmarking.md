@@ -139,7 +139,7 @@ math benchmark 分成两类：
 - 动态访问微基准：`math.meta.*` 用例判断数学类型经过 `any`、`any_ref`、
   反射属性和反射方法时的额外成本。这些数据记录原生调用与反射调用的差距。
 
-当前数学值的存储契约见[math 参考](../reference/math.md#与-metavalue-fast-path-的关系)，
+当前数学值的存储契约见[math 参考](../reference/math.md#meta-注册和序列化)，
 候选范围与启动条件统一见[路线图](../roadmap.md#foundation-重构主线)。
 
 
