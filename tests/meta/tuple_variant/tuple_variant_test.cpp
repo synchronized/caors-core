@@ -207,16 +207,20 @@ TEST_CASE("重复原生类型按分支下标定位，切回时重新借用", "[m
 #if CAORS_HAS_EXCEPTIONS
 namespace {
 struct failed_alternative {
-  failed_alternative() = default;
+  explicit failed_alternative(bool reject = false) : reject_move(reject) {}
   failed_alternative(const failed_alternative&) = delete;
-  failed_alternative(failed_alternative&&) { throw 1; }
+  failed_alternative(failed_alternative&& other) : reject_move(other.reject_move) {
+    if (reject_move)
+      throw 1;
+  }
   failed_alternative& operator=(failed_alternative&&) = default;
+  bool reject_move;
 };
 }
 TEST_CASE("失败的分支移动使 valueless 可见", "[meta][capability]") {
   namespace cap = caors::meta::cap;
   using native = std::variant<int, failed_alternative>;
-  native source(std::in_place_index<0>, 7), incoming(std::in_place_index<1>);
+  native source(std::in_place_index<0>, 7), incoming(std::in_place_index<1>, true);
   auto view = caors::meta::make_any_ref(source).capability<cap::variant>();
   REQUIRE(view);
   auto old = view->value();
