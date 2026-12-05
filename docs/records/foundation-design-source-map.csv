@@ -1,0 +1,36 @@
+source,destination,section,repository_document
+caors-requirements-v0.02.md,caors-architecture-design-v0.12.md,需求与非目标,docs/plans/foundation/architecture.md
+caors-architecture-v0.02.md,caors-architecture-design-v0.12.md,总体架构与设计决策,docs/plans/foundation/architecture.md
+caors-decisions-v0.02.md,caors-architecture-design-v0.12.md,已接受决策汇编,docs/plans/foundation/architecture.md
+caors-runtime-abi-v0.01.md,caors-architecture-design-v0.12.md,Runtime ABI 与 Registry Generation,docs/plans/foundation/architecture.md
+caors-base-v0.01.md,caors-base-design-v0.12.md,Base 基础类型及工具,docs/plans/foundation/base.md
+caors-native-identity-v0.01.md,caors-base-design-v0.12.md,Native Identity 与 StringName,docs/plans/foundation/base.md
+caors-memory-v0.01.md,caors-base-design-v0.12.md,Memory / PMR / Arena / Tracking,docs/plans/foundation/base.md
+caors-container-v0.01.md,caors-base-design-v0.12.md,Container 与 Allocator,docs/plans/foundation/base.md
+caors-core-v0.03.md,caors-core-design-v0.12.md,Core 所有权、Callable、Signal、Buffer,docs/plans/foundation/core.md
+caors-value-v0.01.md,caors-core-design-v0.12.md,Immutable Core Value / Patch / Diff,docs/plans/foundation/core.md
+caors-math-v0.01.md,caors-math-design-v0.12.md,Math / GLM / Geometry,docs/plans/foundation/math.md
+caors-meta-design-v0.01.md,caors-meta-design-v0.12.md,Meta 总体模型,docs/plans/foundation/meta.md
+caors-meta-registry-v0.02.md,caors-meta-design-v0.12.md,Native Descriptor / Registry,docs/plans/foundation/meta.md
+caors-meta-any-v0.01.md,caors-meta-design-v0.12.md,Any / Any Ref,docs/plans/foundation/meta.md
+caors-meta-value-ref-v0.02.md,caors-meta-design-v0.12.md,Property / Value Ref / Locator,docs/plans/foundation/meta.md
+caors-meta-method-v0.02.md,caors-meta-design-v0.12.md,Method / Argument / Constructor,docs/plans/foundation/meta.md
+caors-meta-capability-v0.02.md,caors-meta-design-v0.12.md,Capability Contract / Facade / View / Model,docs/plans/foundation/meta.md
+caors-meta-registration-v0.01.md,caors-meta-design-v0.12.md,Registration / Metadata / Adapter,docs/plans/foundation/meta.md
+caors-meta-review-v0.01.md,caors-meta-design-v0.12.md,整体设计审查与当前修订,docs/plans/foundation/meta.md
+caors-serialization-plan-v0.02.md,caors-serialization-design-v0.12.md,授权、策略与 Plan Set,docs/plans/foundation/serialization.md
+caors-serialization-execution-v0.01.md,caors-serialization-design-v0.12.md,Capture / Construct / Restore Into / Replace,docs/plans/foundation/serialization.md
+caors-serialization-codec-v0.01.md,caors-serialization-design-v0.12.md,Constructor / Factory / Custom Codec,docs/plans/foundation/serialization.md
+caors-roadmap-v0.08.md,caors-development-plan-v0.12.md,路线图与迁移,docs/plans/foundation/migration-and-validation.md
+caors-validation-v0.08.md,caors-development-plan-v0.12.md,验收矩阵与未决事项,docs/plans/foundation/migration-and-validation.md
+caors-integration-design-v0.02.md,gneiss-caors-integration-design-v0.12.md,Gneiss / CAORS 集成现行基准,docs/plans/foundation/gneiss-integration.md
+本会话 v0.10 已确认设计,caors-meta-design-v0.12.md,Record 存储,docs/plans/foundation/meta.md
+本会话 v0.10 已确认设计,caors-serialization-design-v0.12.md,SP01–20 / R07D–F,docs/plans/foundation/serialization.md
+本会话 v0.10 已确认设计,caors-development-plan-v0.12.md,路线图与验收补充,docs/plans/foundation/migration-and-validation.md
+本会话 v0.10 已确认设计,gneiss-caors-integration-design-v0.12.md,Serialization 集成,docs/plans/foundation/gneiss-integration.md
+本会话 v0.10 已确认设计,caors-docs-index-v0.12.md,版本入口,docs/plans/foundation/README.md
+R08-R10 conversation D01-D05,caors-execution-async-jobs-design-v0.12.md,执行体系及最终决策,docs/plans/foundation/execution-async-jobs.md
+本会话 R11–R13 / D06–D07,caors-development-plan-v0.12.md,最终实施归档,docs/plans/foundation/migration-and-validation.md
+本会话 R11–R13 / D06–D07,gneiss-caors-integration-design-v0.12.md,最终实施归档,docs/plans/foundation/gneiss-integration.md
+本会话 R11–R13 / D06–D07,caors-architecture-design-v0.12.md,最终实施归档,docs/plans/foundation/architecture.md
+本会话 R11–R13 / D06–D07,caors-docs-index-v0.12.md,最终实施归档,docs/plans/foundation/README.md

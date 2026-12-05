@@ -4,6 +4,9 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
+if(NOT "@CAORS_EXTERNAL_GLM_VERSION@" STREQUAL "")
+  find_dependency(glm @CAORS_EXTERNAL_GLM_VERSION@ EXACT CONFIG)
+endif()
 if(NOT "@EMSCRIPTEN@")
   find_dependency(Threads)
 endif()

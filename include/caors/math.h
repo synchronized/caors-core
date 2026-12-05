@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_H_
-#define CAORS_MATH_H_
+#pragma once
 
-#include "caors/math/aabb.h"
+#include "caors/math/geometry/aabb.h"
 #include "caors/math/constants.h"
 #include "caors/math/functions.h"
 #include "caors/math/geometry.h"
@@ -15,5 +14,3 @@
 #include "caors/math/traits.h"
 #include "caors/math/transform.h"
 #include "caors/math/vector.h"
-
-#endif

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_EVENTS_DISPATCHER_H_
-#define CAORS_EVENTS_DISPATCHER_H_
+#pragma once
 
-#include "caors/core/containers.h"
-#include "caors/events/sink.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/vector.h"
+#include "caors/core/signal.h"
+#include "caors/core/sink.h"
 #include "caors/memory/resource.h"
 
 #include <cstddef>
@@ -40,7 +41,7 @@ template <typename T> [[nodiscard]] event_key event_type_key_of() noexcept {
 class dispatcher final {
 public:
   explicit dispatcher(memory_resource* resource = nullptr)
-      : resource_(resource != nullptr ? resource : get_default_memory_resource()),
+      : resource_(resource != nullptr ? resource : &base::default_resource()),
         queues_(typename queue_map::allocator_type{resource_}),
         queue_order_(typename queue_order::allocator_type{resource_}) {}
 
@@ -74,7 +75,7 @@ public:
   template <typename Event> [[nodiscard]] bool empty() const noexcept { return size<Event>() == 0; }
 
   /** @brief 获取指定事件类型的订阅入口。 */
-  template <typename Event> [[nodiscard]] events::sink<void(const Event&)> sink() {
+  template <typename Event> [[nodiscard]] core::sink<void(const Event&)> sink() {
     return assure_queue<Event>().sink();
   }
 
@@ -144,11 +145,11 @@ private:
   template <typename Event> class event_queue final : public queue_base {
   public:
     explicit event_queue(memory_resource* resource)
-        : resource_(resource != nullptr ? resource : get_default_memory_resource()),
+        : resource_(resource != nullptr ? resource : &base::default_resource()),
           events_(typename event_list::allocator_type{resource_}), listeners_(resource_) {}
 
-    [[nodiscard]] events::sink<void(const Event&)> sink() noexcept {
-      return events::sink<void(const Event&)>{listeners_};
+    [[nodiscard]] core::sink<void(const Event&)> sink() noexcept {
+      return core::sink<void(const Event&)>{listeners_};
     }
 
     void enqueue(const Event& event) { events_.push_back(event); }
@@ -172,11 +173,11 @@ private:
     [[nodiscard]] std::size_t size() const noexcept override { return events_.size(); }
 
   private:
-    using event_list = core::vector<Event>;
+    using event_list = base::vector<Event>;
 
     memory_resource* resource_ = nullptr;
     event_list events_;
-    signal<void(const Event&)> listeners_;
+    core::signal<void(const Event&)> listeners_;
   };
 
   struct queue_deleter {
@@ -199,8 +200,8 @@ private:
   };
 
   using queue_ptr = std::unique_ptr<queue_base, queue_deleter>;
-  using queue_map = core::hash_map<detail::event_key, queue_ptr>;
-  using queue_order = core::vector<detail::event_key>;
+  using queue_map = base::unordered_map<detail::event_key, queue_ptr>;
+  using queue_order = base::vector<detail::event_key>;
 
   template <typename Event>
   [[nodiscard]] static queue_ptr make_queue_ptr(memory_resource* resource) {
@@ -247,5 +248,3 @@ private:
 };
 
 } // namespace caors::events
-
-#endif

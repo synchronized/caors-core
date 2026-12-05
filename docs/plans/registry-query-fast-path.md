@@ -3,6 +3,8 @@
 
 # Registry 查询快路径与 Layer Guard 收敛计划
 
+此页记录旧版实施过程。Foundation 已退役 Layer、调用保护和管理策略。当前注册与冻结行为见[注册指南](../guides/type-registration.md#构建和移交注册代)。
+
 ## 文档状态
 
 - 当前状态：阶段 1 至阶段 7 及 Windows、Linux 跨平台复验已完成；

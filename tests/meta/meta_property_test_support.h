@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_TESTS_META_PROPERTY_TEST_SUPPORT_H_
-#define CAORS_TESTS_META_PROPERTY_TEST_SUPPORT_H_
-#include "caors/adapters/stl.h"
+#pragma once
+#include "caors/base/list.h"
+#include "caors/base/string.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/unordered_set.h"
+#include "caors/base/vector.h"
 #include "caors/meta.h"
-#include "caors/object/base.h"
-#include "caors/object/ptr.h"
+#include "caors/meta/cap/intrinsic_traits.h"
+#include "caors/meta/error.h"
 #include "caors/registration.h"
-#include "caors/traits/type_name.h"
+#include "caors/core/type_name.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -28,10 +31,6 @@
 
 namespace test_meta {
 
-template <typename T> struct custom_inline_wrapper {
-  T value{};
-};
-
 struct named_field_value {
   int value = 0;
 };
@@ -46,25 +45,19 @@ template <typename T> struct custom_sequence {
 
 } // namespace test_meta
 
-namespace caors::traits {
+namespace caors::core {
 
-template <typename T> struct wrapper_traits<test_meta::custom_inline_wrapper<T>> {
-  static constexpr bool is_wrapper = true;
-  static constexpr bool nullable = false;
-  static constexpr wrapper_semantics semantics = wrapper_semantics::inline_value;
-  using wrapped_type = T;
-};
-
-template <> struct type_name<test_meta::named_field_value> {
+template <> struct type_name_traits<test_meta::named_field_value> {
   static constexpr std::string_view value = "caors.test.meta.named_field_value";
 };
 
-} // namespace caors::traits
+} // namespace caors::core
 
-namespace caors::traits {
+namespace caors::meta::cap {
 
 template <typename T> struct sequence_traits<test_meta::custom_sequence<T>> {
-  static constexpr bool is_sequence = true;
+  using value_type = test_meta::custom_sequence<T>;
+  static constexpr bool enabled = true;
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
@@ -85,29 +78,19 @@ template <typename T> struct sequence_traits<test_meta::custom_sequence<T>> {
     return index < values.values.size() ? &values.values[index] : nullptr;
   }
 
-  static void clear(test_meta::custom_sequence<T>& values) { values.values.clear(); }
-
-  [[nodiscard]] static bool resize(test_meta::custom_sequence<T>& values, std::size_t size) {
-    if constexpr (std::is_default_constructible_v<T>) {
-      values.values.resize(size);
-      return true;
-    } else {
-      return false;
-    }
+  static constexpr bool owns_elements = true;
+  static constexpr bool complete_coverage = true;
+  static bool insert(value_type& host, std::size_t i, T& candidate) {
+    host.values.emplace(host.values.begin() + i, std::move(candidate));
+    return true;
   }
-
-  [[nodiscard]] static bool append(test_meta::custom_sequence<T>& values,
-                                   const element_type& value) {
-    if constexpr (std::is_copy_constructible_v<T>) {
-      values.values.push_back(value);
-      return true;
-    } else {
-      return false;
-    }
+  static bool erase(value_type& host, std::size_t i) {
+    host.values.erase(host.values.begin() + i);
+    return true;
   }
 };
 
-} // namespace caors::traits
+} // namespace caors::meta::cap
 
 namespace test_meta {
 
@@ -168,7 +151,7 @@ struct inventory {
   int count = 0;
 };
 
-struct reflected_object_ptr_target : caors::object {};
+struct reflected_reference { caors::guid target{}; };
 
 struct inventory_holder {
   inventory items{};
@@ -211,16 +194,16 @@ struct custom_sequence_holder {
 };
 
 struct hash_map_holder {
-  caors::hash_map<int, int> values{};
+  caors::base::unordered_map<int, int> values{};
 };
 
 struct hash_map_ops_holder {
   int prefix = 0;
-  caors::hash_map<int, int> values{};
+  caors::base::unordered_map<int, int> values{};
 };
 
 struct hash_set_holder {
-  caors::hash_set<int> values{};
+  caors::base::unordered_set<int> values{};
 };
 
 struct readonly_actor {
@@ -246,8 +229,7 @@ struct field_traits_owner {
   std::weak_ptr<int> weak{};
   std::optional<int> optional{};
   std::reference_wrapper<int> wrapper{value};
-  custom_inline_wrapper<int> custom_inline{};
-  caors::object_ptr<reflected_object_ptr_target> object_ptr{};
+  reflected_reference reference{};
   caors::vector<int> sequence{};
   std::span<int> span{};
   std::pair<int, caors::string> pair{};
@@ -265,8 +247,9 @@ struct stored_fields_actor {
   float health = 0.0F;
 };
 
-[[nodiscard]] inline caors::meta::type require_reflected(std::string_view name) {
-  auto reflected = caors::meta::find(name);
+[[nodiscard]] inline caors::meta::type require_reflected(caors::meta::registry& registry,
+                                                         std::string_view name) {
+  auto reflected = caors::meta::find(registry, name);
   REQUIRE(reflected);
   return reflected;
 }
@@ -278,16 +261,17 @@ struct stored_fields_actor {
   return field;
 }
 
-constexpr caors::type_guid registry_actor_guid{caors::guid::from_bytes(
+constexpr auto registry_actor_guid = caors::guid::from_bytes(
     caors::guid::byte_array{0x49, 0xd0, 0x23, 0x6f, 0x74, 0xb5, 0x41, 0x3f, 0x99, 0x37, 0xfa, 0x9f,
-                            0xf8, 0xa6, 0x36, 0x01})};
+                            0xf8, 0xa6, 0x36, 0x01});
 
-constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
+constexpr auto view_actor_guid = caors::guid::from_bytes(
     caors::guid::byte_array{0x49, 0xd0, 0x23, 0x6f, 0x74, 0xb5, 0x41, 0x3f, 0x99, 0x37, 0xfa, 0x9f,
-                            0xf8, 0xa6, 0x36, 0x02})};
+                            0xf8, 0xa6, 0x36, 0x02});
 
-[[nodiscard]] inline caors::type_id registered_type_id(std::string_view name) {
-  const auto type = caors::meta::find(name);
+[[nodiscard]] inline caors::type_id registered_type_id(caors::meta::registry& registry,
+                                                       std::string_view name) {
+  const auto type = caors::meta::find(registry, name);
   if (type) {
     return type.id();
   }
@@ -328,31 +312,26 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
   if (name == "test.custom_sequence<int>") {
     return caors::meta::resolve<test_meta::custom_sequence<int>>().id();
   }
-  if (name == "caors.hash_map<int,int>") {
-    return caors::meta::resolve<caors::hash_map<int, int>>().id();
+  if (name == "caors.unordered_map<int,int>") {
+    return caors::meta::resolve<caors::base::unordered_map<int, int>>().id();
   }
-  if (name == "caors.hash_set<int>") {
-    return caors::meta::resolve<caors::hash_set<int>>().id();
+  if (name == "caors.unordered_set<int>") {
+    return caors::meta::resolve<caors::base::unordered_set<int>>().id();
   }
   if (name == "caors.test.meta.color") {
     return caors::meta::resolve<reflected_color>().id();
   }
-  if (name == "caors.object_ptr<caors.test.meta.reflected_object_ptr_target>") {
-    return caors::meta::resolve<caors::object_ptr<reflected_object_ptr_target>>().id();
+  if (name == "caors.test.meta.reference") {
+    return caors::meta::resolve<reflected_reference>().id();
   }
 
   FAIL("unknown test type name");
-  return caors::type_id::invalid();
 }
 
-[[nodiscard]] constexpr caors::error meta_error(caors::errc code) noexcept {
-  return {caors::error_domain::meta, code};
-}
-
-[[nodiscard]] inline caors::meta::type require_property_traits_owner_meta() {
+[[nodiscard]] inline caors::meta::type
+require_property_traits_owner_meta(caors::meta::registry& registry) {
   const caors::error status =
-      caors::registration::type_<field_traits_owner>("caors.test.meta.field_traits_owner")
-          .meta()
+      caors::registration::type_<field_traits_owner>(registry, "caors.test.meta.field_traits_owner")
           .property("value", &field_traits_owner::value)
           .property("color", &field_traits_owner::color)
           .property("raw", &field_traits_owner::raw)
@@ -361,8 +340,7 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
           .property("weak", &field_traits_owner::weak)
           .property("optional", &field_traits_owner::optional)
           .property("wrapper", &field_traits_owner::wrapper)
-          .property("custom_inline", &field_traits_owner::custom_inline)
-          .property("object_ptr", &field_traits_owner::object_ptr)
+          .property("reference", &field_traits_owner::reference)
           .property("sequence", &field_traits_owner::sequence)
           .property("span", &field_traits_owner::span)
           .property("pair", &field_traits_owner::pair)
@@ -370,28 +348,18 @@ constexpr caors::type_guid view_actor_guid{caors::guid::from_bytes(
           .property("variant", &field_traits_owner::variant)
           .commit();
 
-  REQUIRE((status == caors::error{} || status == meta_error(caors::errc::duplicate_id)));
-  return require_reflected("caors.test.meta.field_traits_owner");
+  REQUIRE((status == caors::error{} || status == caors::meta::registration_errc::duplicate_id));
+  return require_reflected(registry, "caors.test.meta.field_traits_owner");
 }
 
-template <typename T> void require_registered_type(std::string_view name) {
-  const caors::error status = caors::registration::type_<T>(name).commit();
-  REQUIRE((status == caors::error{} || status == meta_error(caors::errc::duplicate_id)));
+template <typename T>
+void require_registered_type(caors::meta::registry& registry, std::string_view name) {
+  const caors::error status = caors::registration::type_<T>(registry, name).commit();
+  REQUIRE((status == caors::error{} || status == caors::meta::registration_errc::duplicate_id));
 }
 
-template <typename T> void register_common_type(std::string_view name) {
-  const caors::error status = caors::registration::type_<T>(name).commit();
-  (void)status;
+inline caors::any copy_integer(caors::meta::type type, int value) {
+  return caors::meta::make_any_ref(type, value).to_any();
 }
-
-[[maybe_unused]] const bool common_meta_types_registered = [] {
-  register_common_type<reflected_color>("caors.test.meta.color");
-  register_common_type<reflected_object_ptr_target>("caors.test.meta.reflected_object_ptr_target");
-  register_common_type<caors::object_ptr<reflected_object_ptr_target>>(
-      "caors.object_ptr<caors.test.meta.reflected_object_ptr_target>");
-  return true;
-}();
 
 } // namespace test_meta
-
-#endif

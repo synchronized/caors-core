@@ -3,9 +3,11 @@
 
 #pragma once
 
+#include "caors/meta/cap/argument_conversion.h"
+#include "caors/meta/error.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/detail/method_record.h"
+#include "caors/meta/detail/method/overload_set_data.h"
 
 namespace caors::tests::meta_method {
 
@@ -20,19 +22,6 @@ struct method_actor {
 
   [[nodiscard]] int score() const { return value * 2; }
 };
-
-struct wide_method_member_payload {
-  std::array<std::byte, sizeof(void*) * 8U> bytes{};
-
-  friend bool operator==(const wide_method_member_payload& lhs,
-                         const wide_method_member_payload& rhs) noexcept = default;
-};
-
-[[nodiscard]] inline bool
-dummy_method_wrapper_invoke(void*, caors::meta::detail::method_request_kind,
-                            caors::meta::detail::request_payload) noexcept {
-  return false;
-}
 
 struct duplicate_method_actor {
   void first() {}
@@ -221,14 +210,14 @@ enum class string_parse_state {
 };
 
 struct string_parse_extended_actor {
-  caors::core::string_name label{};
+  caors::base::string_name label{};
   caors::guid guid{};
-  caors::type_guid type{};
+  caors::guid type{};
   string_parse_state state = string_parse_state::idle;
 
-  int take_label(caors::core::string_name input) {
+  int take_label(caors::base::string_name input) {
     label = input;
-    return label == caors::core::string_name{"runtime.label"} ? 1 : 0;
+    return label == caors::base::string_name{"runtime.label"} ? 1 : 0;
   }
 
   int take_guid(caors::guid input) {
@@ -236,7 +225,7 @@ struct string_parse_extended_actor {
     return guid ? 1 : 0;
   }
 
-  int take_type_guid(caors::type_guid input) {
+  int take_type_guid(caors::guid input) {
     type = input;
     return type ? 1 : 0;
   }
@@ -254,6 +243,7 @@ struct string_parse_ambiguous_actor {
 
 struct custom_argument_value {
   int value = 0;
+  int* conversions = nullptr;
 };
 
 struct custom_argument_conversion_actor {
@@ -269,42 +259,45 @@ struct custom_argument_conversion_actor {
   return target && target.id() == caors::meta::resolve<int>().id();
 }
 
-[[nodiscard]] inline caors::meta::argument
+[[nodiscard]] inline caors::meta::any
 custom_argument_value_convert(const caors::meta::argument& source, caors::meta::type target) {
   if (!custom_argument_value_can_convert(target)) {
     return {};
   }
 
   const custom_argument_value* value = source.try_get<custom_argument_value>();
-  return value != nullptr ? caors::move_arg(value->value) : caors::meta::argument{};
+  if (!value)
+    return {};
+  if (value->conversions)
+    ++*value->conversions;
+  return caors::any::copy_from_raw(target, &value->value);
 }
 
-inline const caors::meta::argument_conversion_ops custom_argument_value_conversion{
+inline const caors::meta::cap::argument_conversion_ops custom_argument_value_conversion{
     &custom_argument_value_can_convert,
     &custom_argument_value_convert,
 };
 
-[[nodiscard]] inline caors::meta::type require_method_type() {
+[[nodiscard]] inline caors::meta::type require_method_type(caors::meta::registry& registry) {
   const caors::error result =
-      caors::registration::type_<method_actor>("caors.test.meta.method_actor")
-          .meta()
+      caors::registration::type_<method_actor>(registry, "caors.test.meta.method_actor")
           .property("value", &method_actor::value)
           .method("add", &method_actor::add)
           .method("add_to", &method_actor::add_to)
           .method("score", &method_actor::score)
           .commit();
-  REQUIRE((result == caors::error{} || result == meta_error(caors::errc::duplicate_id)));
+  REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
-  auto reflected = caors::meta::find("caors.test.meta.method_actor");
+  auto reflected = caors::meta::find(registry, "caors.test.meta.method_actor");
   REQUIRE(reflected);
   return reflected;
 }
 
 [[nodiscard]] inline caors::meta::method require_method(const caors::meta::type& type,
                                                         std::string_view name) {
-  auto method_set = type.find_method(name);
-  REQUIRE(method_set);
-  auto method = method_set.single();
+  auto overload_set = type.find_method(name);
+  REQUIRE(overload_set);
+  auto method = overload_set.single();
   REQUIRE(method);
   return method;
 }

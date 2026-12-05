@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#pragma once
+
+#include "caors/base/vector.h"
+#include "caors/meta/call/detail/argument_match.h"
+#include "caors/meta/call/invoke_result.h"
+
+namespace caors::meta::detail {
+
+struct method_signature {
+  using resolve_type = meta::type (*)(const registry*) noexcept;
+
+  resolve_type owner = nullptr;
+  resolve_type result = nullptr;
+  invoke_result_kind return_kind = invoke_result_kind::failed;
+  bool const_method = false;
+  std::span<const parameter_descriptor> parameters{};
+  std::span<const resolve_type> parameter_types{};
+};
+
+struct method_ops {
+  method_signature signature;
+  argument_match_rank (*rank)(std::span<const argument>, argument_resolution_options) noexcept;
+  vector<argument> (*prepare)(std::span<const argument>, vector<any>&, argument_resolution_options);
+  invoke_result (*invoke)(const void*, const registry*, const void*, std::span<const argument>);
+};
+
+} // namespace caors::meta::detail

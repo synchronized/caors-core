@@ -9,11 +9,18 @@
 
 - CMake 3.23 或更新版本。
 - Ninja（使用 Ninja preset 时需要）。
-- 支持 C++20 的编译器，任选其一：
-  - MSVC `cl`
-  - `clang-cl`
-  - Clang
-  - GCC
+- 编译器和配套标准库都须支持项目使用的 C++20 功能。Base 的错误诊断依赖 `std::source_location::current()`。CMake 在配置阶段编译一个最小示例，交叉编译也能检查这项要求。
+
+| v0.9.0 工具链基线 | 标准库 | 链接方式 |
+| --- | --- | --- |
+| Linux x86_64，GCC 12.4.0（Debian 13） | libstdc++ 12 开发头文件 | 共享、静态 |
+| Linux x86_64，Clang 19.1.7（Debian 12） | libstdc++ 12 开发头文件 | 共享、静态 |
+| Windows x64，MSVC 19.41 或 clang-cl 19.1.7 | MSVC 工具集 14.41 配套 STL | 共享、静态 |
+| Web wasm32，Emscripten 5.0.6 | SDK 自带 libc++ | 单线程静态 |
+
+表中版本是本项目验证和维护的起点。其他组合可尝试构建。Debian 12 的 GCC 12.2 可通过配置检查，但 CAORS 的协程运行测试失败，使用 GCC 时请选择表中的基线或更新版本。详见 [M08 验收记录](../records/2026-12-05-foundation-m08.md)。
+
+配置提示缺少 `std::source_location` 时，先核对错误中的编译器路径和版本，以及它实际选用的标准库。仅提高 `CMAKE_CXX_STANDARD` 无法补齐工具链缺失的实现。更换工具链后请用独立构建目录重新配置。
 
 Windows 下推荐直接使用 Visual Studio 2022 generator preset，它会通过 Visual Studio 安装信息定位 MSVC，不要求当前终端的 `PATH` 中已有 `cl`：
 
@@ -90,6 +97,8 @@ CMake 缓存。
 .\scripts\msvc.ps1 -Preset windows-msvc-static-release
 .\scripts\msvc.ps1 -Preset windows-msvc-debug
 .\scripts\msvc.ps1 -Action build -Preset windows-msvc-debug -Jobs 1
+.\scripts\msvc.ps1 -Preset windows-msvc-debug -ToolsetVersion 14.41
+.\scripts\msvc.ps1 -Preset windows-clang-cl-debug -ToolsetVersion 14.41 -ClangClPath C:\LLVM19\bin\clang-cl.exe
 ```
 
 若 MSVC/Ninja 输出包含大量未被过滤的 showIncludes 行，可用
@@ -147,7 +156,6 @@ ctest --preset linux-gcc-static-debug
 | `CAORS_BUILD_EXAMPLE_TESTING` | `ON` | 测试启用时是否同时构建示例 |
 | `CAORS_BUILD_BENCHMARKS` | `OFF` | 是否构建 benchmark 目标 |
 | `CAORS_ENABLE_ASAN` | `OFF` | 是否为 CAORS 及其链接目标启用 AddressSanitizer；当前支持 Clang/GCC |
-| `CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE` | `OFF` | 是否让库内部分配跟随默认资源；仅用于诊断和分配 benchmark |
 | `CAORS_ENABLE_WARNINGS` | `ON` | 是否为 CAORS 自有目标开启编译警告 |
 | `CAORS_ENABLE_PEDANTIC_WARNINGS` | `OFF` | 是否启用严格标准扩展警告，例如 `-Wpedantic` |
 | `CAORS_WARNINGS_AS_ERRORS` | `ON` | 是否将 CAORS 自有目标的编译警告视为错误 |
@@ -246,8 +254,8 @@ cmake --build <consumer-build>
 ```
 
 `caors::caors` 会传递 C++20、头文件目录和 Static/Shared 所需编译定义。当前安装契约通过五类独立
-consumer 覆盖基础 API 与序列化、核心 tasks、tasks coroutine、共享宿主及静态宿主，并验证安装前缀移动后的
-重新配置。普通 consumer 不需要包含 `caors/tasks/coroutine.h`，内置调度后端仅依赖 C++ 标准库和平台线程支持，不再引入 Asio。
+consumer 覆盖基础 API 与序列化、Execution、Async 协程、共享宿主及静态宿主，并验证安装前缀移动后的
+重新配置。普通投递只需包含对应执行器头，内置调度后端仅依赖 C++ 标准库和平台线程支持，不再引入 Asio。
 具体已执行的配置与结果见[验收记录索引](../records/README.md)。
 
 ### Shared 运行时库
@@ -280,7 +288,7 @@ cmake \
 
 脚本会重新创建四个显式输出目录，执行 install、两轮独立 consumer configure/build/run，并检查
 迁移后的配置不引用旧前缀。为避免误删，所有输出目录必须是当前仓库 `build/` 下彼此不嵌套的具体
-子目录。consumer 当前覆盖基础库与序列化、tasks executor、tasks coroutine、共享宿主及静态宿主。
+子目录。consumer 当前覆盖基础库与序列化、Execution、Async 协程、共享宿主及静态宿主。
 
 常见问题：
 

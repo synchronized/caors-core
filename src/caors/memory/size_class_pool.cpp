@@ -77,7 +77,7 @@ size_class_pool_resource::size_class_pool_resource(size_class_pool_options optio
     detail::fail_invalid_argument("invalid size class pool options");
   }
 
-  memory_resource& storage = process_resource();
+  memory_resource& storage = base::default_resource();
   void* memory = storage.allocate(sizeof(state), alignof(state));
   state_ = ::new (memory) state(options, detail::resolve_resource(upstream));
   state_->storage = &storage;
@@ -141,11 +141,23 @@ void size_class_pool_resource::release() noexcept {
   ++state_->statistics.release_count;
 }
 
-void* size_class_pool_resource::do_try_allocate(std::size_t size, std::size_t alignment) noexcept {
+void* size_class_pool_resource::do_allocate(std::size_t size, std::size_t alignment) {
+  void* ptr = try_allocate(size, alignment);
+  if (ptr == nullptr) {
+    detail::fail_bad_alloc();
+  }
+  return ptr;
+}
+
+void* size_class_pool_resource::try_allocate(std::size_t size, std::size_t alignment) noexcept {
+  if (!detail::is_power_of_two(alignment)) {
+    return nullptr;
+  }
+  size = detail::normalize_size(size);
   const std::size_t required = std::max(size, alignment);
   if (required > state_->options.largest_block_size ||
       alignment > state_->options.pooled_alignment) {
-    void* ptr = state_->upstream->try_allocate(size, alignment);
+    void* ptr = detail::try_resource_allocate(*state_->upstream, size, alignment);
     if (ptr == nullptr) {
       ++state_->statistics.allocation_failure_count;
       return nullptr;
@@ -171,13 +183,14 @@ void* size_class_pool_resource::do_try_allocate(std::size_t size, std::size_t al
     }
 
     auto* chunk = static_cast<pool_chunk*>(
-        state_->upstream->try_allocate(sizeof(pool_chunk), alignof(pool_chunk)));
+        detail::try_resource_allocate(*state_->upstream, sizeof(pool_chunk), alignof(pool_chunk)));
     if (chunk == nullptr) {
       ++state_->statistics.allocation_failure_count;
       return nullptr;
     }
 
-    void* memory = state_->upstream->try_allocate(bytes, state_->options.pooled_alignment);
+    void* memory =
+        detail::try_resource_allocate(*state_->upstream, bytes, state_->options.pooled_alignment);
     if (memory == nullptr) {
       state_->upstream->deallocate(chunk, sizeof(pool_chunk), alignof(pool_chunk));
       ++state_->statistics.allocation_failure_count;
@@ -212,6 +225,7 @@ void* size_class_pool_resource::do_try_allocate(std::size_t size, std::size_t al
 
 void size_class_pool_resource::do_deallocate(void* ptr, std::size_t size,
                                              std::size_t alignment) noexcept {
+  size = detail::normalize_size(size);
   const std::size_t required = std::max(size, alignment);
   if (required > state_->options.largest_block_size ||
       alignment > state_->options.pooled_alignment) {
@@ -233,6 +247,8 @@ void size_class_pool_resource::do_deallocate(void* ptr, std::size_t size,
   state_->statistics.pooled_capacity_bytes_in_use -= target.block_size;
 }
 
-bool size_class_pool_resource::do_is_equal(const memory_resource&) const noexcept { return false; }
+bool size_class_pool_resource::do_is_equal(const memory_resource& other) const noexcept {
+  return this == &other;
+}
 
 } // namespace caors::memory

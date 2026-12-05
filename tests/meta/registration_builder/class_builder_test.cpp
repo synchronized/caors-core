@@ -3,9 +3,16 @@
 
 // 原测试文件：meta_builder_registration_accepts_fields_with_static_only_types_test.cpp
 
+#include "caors/meta/registry_builder.h"
 #include "meta_property_test_support.h"
 
 using namespace test_meta;
+
+TEST_CASE("类型注册可以使用已声明的名称", "[meta]") {
+  caors::meta::registry registry;
+  REQUIRE_FALSE(caors::registration::type_<named_field_value>(registry).commit());
+  CHECK(caors::meta::find<named_field_value>(registry).name() == "caors.test.meta.named_field_value");
+}
 
 TEST_CASE("meta - registration builder accepts fields with unregistered static types", "[meta]") {
   struct unregistered_field {};
@@ -13,23 +20,24 @@ TEST_CASE("meta - registration builder accepts fields with unregistered static t
     unregistered_field field{};
   };
 
-  REQUIRE(caors::registration::type_<owner>("caors.test.meta.owner")
-              .meta()
-              .property("field", &owner::field)
-              .commit() == caors::error{});
+  caors::meta::registry_builder builder;
+  REQUIRE(
+      builder.type<owner>({}, "caors.test.meta.owner").property<&owner::field>("field").commit() ==
+      caors::error{});
 
-  auto reflected = caors::meta::find("caors.test.meta.owner");
+  const auto registry = builder.build().value();
+  auto reflected = registry.resolve("caors.test.meta.owner");
   REQUIRE(reflected);
 
   auto field = reflected.find_property("field");
   REQUIRE(field);
   CHECK(field.get_type().name().empty());
-  CHECK_FALSE(caors::meta::find(field.get_type().id()).registered());
-  CHECK(field.get_value_type().id() == field.get_type().id());
-  CHECK_FALSE(field.indirect());
+  CHECK_FALSE(registry.resolve(field.get_type().id()).valid());
+  CHECK(field.get_type().id() == caors::type_id_of<unregistered_field>());
 
   owner instance{};
-  CHECK(field.try_get<unregistered_field>(caors::meta::view(instance)).has_value());
+  CHECK(field.try_get<unregistered_field>(caors::meta::make_any_ref(reflected, instance))
+            .has_value());
 }
 
 // 原测试文件：meta_builder_registration_infers_built_in_field_types_test.cpp
@@ -39,31 +47,31 @@ TEST_CASE("meta - registration builder accepts fields with unregistered static t
 using namespace test_meta;
 
 TEST_CASE("meta - registration builder infers built-in field types", "[meta]") {
+  caors::meta::registry test_registry;
   const caors::error result =
-      caors::registration::type_<builder_actor>("caors.test.meta.builder_actor")
-          .meta()
+      caors::registration::type_<builder_actor>(test_registry, "caors.test.meta.builder_actor")
           .property("id", &builder_actor::id)
           .property("health", &builder_actor::health)
           .commit();
 
   REQUIRE(result == caors::error{});
 
-  auto reflected = caors::meta::find("caors.test.meta.builder_actor");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.builder_actor");
   REQUIRE(reflected);
 
   auto id = reflected.find_property("id");
   REQUIRE(id);
   CHECK(id.get_type().name() == "int");
-  CHECK(id.get_type().id() == registered_type_id("int"));
+  CHECK(id.get_type().id() == registered_type_id(test_registry, "int"));
 
   auto health = reflected.find_property("health");
   REQUIRE(health);
   CHECK(health.get_type().name() == "float");
-  CHECK(health.get_type().id() == registered_type_id("float"));
+  CHECK(health.get_type().id() == registered_type_id(test_registry, "float"));
 
   builder_actor instance{3, 80.0F};
-  CHECK(id.try_set<int>(caors::meta::view(instance), 10));
-  CHECK(health.try_set<float>(caors::meta::view(instance), 20.0F));
+  CHECK(id.try_set<int>(caors::meta::make_any_ref(reflected, instance), 10));
+  CHECK(health.try_set<float>(caors::meta::make_any_ref(reflected, instance), 20.0F));
   CHECK(instance.id == 10);
   CHECK(instance.health == 20.0F);
 }
@@ -75,19 +83,20 @@ TEST_CASE("meta - registration builder infers built-in field types", "[meta]") {
 using namespace test_meta;
 
 TEST_CASE("meta - registration builder resolves explicitly registered C++ field type", "[meta]") {
-  require_registered_type<test_meta::named_field_value>("caors.test.meta.named_field_value");
+  caors::meta::registry test_registry;
+  require_registered_type<test_meta::named_field_value>(test_registry,
+                                                        "caors.test.meta.named_field_value");
 
-  REQUIRE(
-      caors::registration::type_<test_meta::named_field_owner>("caors.test.meta.named_field_owner")
-          .meta()
-          .property("value", &test_meta::named_field_owner::value)
-          .commit() == caors::error{});
+  REQUIRE(caors::registration::type_<test_meta::named_field_owner>(
+              test_registry, "caors.test.meta.named_field_owner")
+              .property("value", &test_meta::named_field_owner::value)
+              .commit() == caors::error{});
 
-  auto value_type = caors::meta::find("caors.test.meta.named_field_value");
+  auto value_type = caors::meta::find(test_registry, "caors.test.meta.named_field_value");
   REQUIRE(value_type);
-  CHECK(value_type.id() == caors::meta::id_of<test_meta::named_field_value>());
+  CHECK(value_type.id() == caors::type_id_of<test_meta::named_field_value>());
 
-  auto reflected = caors::meta::find("caors.test.meta.named_field_owner");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.named_field_owner");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
@@ -103,21 +112,21 @@ TEST_CASE("meta - registration builder resolves explicitly registered C++ field 
 using namespace test_meta;
 
 TEST_CASE("meta - registration builder resolves registered C++ field types", "[meta]") {
-  REQUIRE(caors::registration::type_<inventory>("caors.test.meta.inventory")
-              .meta()
+  caors::meta::registry test_registry;
+  REQUIRE(caors::registration::type_<inventory>(test_registry, "caors.test.meta.inventory")
               .property("count", &inventory::count)
               .commit() == caors::error{});
 
-  REQUIRE(caors::registration::type_<inventory_holder>("caors.test.meta.inventory_holder")
-              .meta()
+  REQUIRE(caors::registration::type_<inventory_holder>(test_registry,
+                                                       "caors.test.meta.inventory_holder")
               .property("items", &inventory_holder::items)
               .commit() == caors::error{});
 
-  auto reflected = caors::meta::find("caors.test.meta.inventory_holder");
+  auto reflected = caors::meta::find(test_registry, "caors.test.meta.inventory_holder");
   REQUIRE(reflected);
 
   auto items = reflected.find_property("items");
   REQUIRE(items);
   CHECK(items.get_type().name() == "caors.test.meta.inventory");
-  CHECK(items.get_type().id() == registered_type_id("caors.test.meta.inventory"));
+  CHECK(items.get_type().id() == registered_type_id(test_registry, "caors.test.meta.inventory"));
 }

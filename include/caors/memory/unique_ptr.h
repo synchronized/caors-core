@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_UNIQUE_PTR_H_
-#define CAORS_MEMORY_UNIQUE_PTR_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -69,15 +68,14 @@ private:
 /**
  * @brief 能接管 `memory_resource` 构造对象的 unique_ptr 别名。
  *
- * 普通 `std::unique_ptr<T>` 不能在运行期替换 deleter，因此当多态反序列化需要使用
- * `serialization::context::resolvers.memory.result_resource` 时，应使用这个别名作为字段类型。
+ * 通过 `memory::make_unique<T>(resource, ...)` 构造时，删除器随对象保存匹配的销毁方式。
  */
 template <typename T> using unique_ptr = std::unique_ptr<T, erased_deleter<T>>;
 
 /** @brief 使用指定资源构造对象，并返回携带匹配销毁回调的 unique_ptr。 */
 template <typename T, typename... Args>
 [[nodiscard]] unique_ptr<T> make_unique(memory_resource* resource, Args&&... args) {
-  memory_resource* resolved = resource != nullptr ? resource : get_default_memory_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
   T* value = make<T>(resolved, std::forward<Args>(args)...);
   unique_ptr<T> result{value};
   result.get_deleter().reset(resolved, [](void* user_data, void* stored) noexcept {
@@ -87,5 +85,3 @@ template <typename T, typename... Args>
 }
 
 } // namespace caors::memory
-
-#endif

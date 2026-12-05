@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MATH_RECT_H_
-#define CAORS_MATH_RECT_H_
+#pragma once
 
 #include "caors/math/vector.h"
 
@@ -14,8 +13,8 @@ namespace caors::math {
 template <typename T> struct rect_t {
   using value_type = T;
 
-  vec2_t<T> position{};
-  vec2_t<T> size{};
+  vec2_t<T> position{0};
+  vec2_t<T> size{0};
 
   [[nodiscard]] static constexpr rect_t from_min_max(vec2_t<T> minimum,
                                                      vec2_t<T> maximum) noexcept {
@@ -40,7 +39,7 @@ using irect = rect_t<std::int32_t>;
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool operator==(rect_t<T> lhs, rect_t<U> rhs) noexcept {
-  return lhs.position == rhs.position && lhs.size == rhs.size;
+  return detail::vector_equal(lhs.position, rhs.position) && detail::vector_equal(lhs.size, rhs.size);
 }
 
 template <typename T, typename U, typename E>
@@ -56,5 +55,3 @@ template <typename T, typename U>
 }
 
 } // namespace caors::math
-
-#endif

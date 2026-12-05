@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(caors_platform_affinity_test affinity_test.cpp)
+  target_link_libraries(caors_platform_affinity_test PRIVATE caors::caors)
+  caors_target_compile_warnings(caors_platform_affinity_test)
+  # 让共享库和静态库两种消费方式都使用本测试进程提供的亲和性查询。
+  set_target_properties(caors_platform_affinity_test PROPERTIES ENABLE_EXPORTS ON)
+  add_test(NAME caors.platform.affinity COMMAND caors_platform_affinity_test)
+endif()

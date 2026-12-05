@@ -1,146 +1,67 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory.h"
-#include "caors/meta.h"
-#include "caors/registration.h"
-#include "caors/serialization.h"
+#include "caors/core/owned_object.h"
+#include "caors/memory/tracking.h"
+#include "caors/meta/cap/owned_object.h"
+#include "caors/meta/registry_builder.h"
+#include "caors/serialization/json.h"
 
 #include <iostream>
-#include <memory>
-#include <utility>
 
 namespace {
-
-class actor {
-public:
+struct actor {
   virtual ~actor() = default;
 };
-
-class player : public actor {
-public:
-  explicit player(int initial_level) : level(initial_level) {}
-
-  int level = 0;
+struct player final : actor {
+  int level{};
 };
-
 struct scene {
-  std::shared_ptr<actor> owner{};
+  caors::core::owned_object<actor> owner;
 };
-
-constexpr caors::type_guid actor_guid{caors::guid::from_bytes(
-    caors::guid::byte_array{0x3a, 0x95, 0x13, 0x32, 0x79, 0x27, 0x49, 0x34, 0x8f, 0xd8, 0x4f, 0x8a,
-                            0x94, 0x37, 0x40, 0x01})};
-
-constexpr caors::type_guid player_guid{caors::guid::from_bytes(
-    caors::guid::byte_array{0x3a, 0x95, 0x13, 0x32, 0x79, 0x27, 0x49, 0x34, 0x8f, 0xd8, 0x4f, 0x8a,
-                            0x94, 0x37, 0x40, 0x02})};
-
-bool check(caors::error status, const char* step) {
-  if (!status) {
-    return true;
-  }
-
-  std::cerr << "failed at " << step << ": " << static_cast<int>(status.value()) << '\n';
-  return false;
-}
-
-void* construct_player(caors::memory_resource* resource) {
-  if (resource != nullptr) {
-    return caors::memory::make<player>(resource, 0);
-  }
-
-  return new player(0);
-}
-
-void destroy_player(caors::memory_resource* resource, void* value) noexcept {
-  auto* instance = static_cast<player*>(value);
-  if (resource != nullptr) {
-    caors::memory::destroy(instance, resource);
-    return;
-  }
-
-  delete instance;
-}
-
-bool register_types() {
-  if (!check(caors::registration::type_<actor>("example.serialization.actor")
-                 .guid(actor_guid)
-                 .serialization()
-                 .commit(),
-             "meta actor")) {
-    return false;
-  }
-
-  if (!check(caors::registration::type_<player>("example.serialization.player")
-                 .guid(player_guid)
-                 .parent<actor>()
-                 .meta()
-                 .factory(&construct_player, &destroy_player)
-                 .property("level", &player::level)
-                 .serialization()
-                 .commit(),
-             "meta player")) {
-    return false;
-  }
-
-  if (!check(caors::registration::type_<std::shared_ptr<actor>>(
-                 "std.shared_ptr<example.serialization.actor>")
-                 .commit(),
-             "meta shared_ptr")) {
-    return false;
-  }
-
-  return check(caors::registration::type_<scene>("example.serialization.scene")
-                   .meta()
-                   .property("owner", &scene::owner, "std.shared_ptr<example.serialization.actor>")
-                   .serialization()
-                   .commit(),
-               "meta fields scene");
-}
-
 } // namespace
 
 int main() {
-  if (!register_types()) {
+  using namespace caors;
+  namespace ser = serialization;
+  constexpr auto player_id = guid::literal("3a951332-7927-4934-8fd8-4f8a94374002");
+  constexpr auto scene_id = guid::literal("3a951332-7927-4934-8fd8-4f8a94374003");
+  meta::registry_builder types;
+  if (types.type<player>(player_id)
+          .polymorphic_as<actor>()
+          .metadata(ser::record{ser::record_policy::all, 1})
+          .property<&player::level>("level")
+          .commit() ||
+      types.type<scene>(scene_id)
+          .metadata(ser::record{ser::record_policy::all, 1})
+          .property<&scene::owner>("owner")
+          .commit())
     return 1;
-  }
-
-  scene source{};
-  auto owner = std::make_shared<player>(1);
-  owner->level = 12;
-  source.owner = std::move(owner);
-
-  const caors::serialization::serialization_text_result json = caors::to_json(source);
-  if (json.failed()) {
-    std::cerr << "failed to serialize: " << static_cast<int>(json.error().value()) << '\n';
+  auto registry = types.build();
+  if (!registry)
     return 1;
-  }
-
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::serialization::context context{};
-  context.resolvers.memory.result_resource = &tracking;
-
-  scene decoded{};
-  const caors::error status = caors::read_json_from(context, decoded, *json);
-  if (status) {
-    std::cerr << "failed to deserialize: " << static_cast<int>(status.value()) << '\n';
+  auto type = registry->resolve<scene>();
+  ser::plan_set_builder plans{*registry};
+  if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into))
     return 1;
-  }
-
-  std::cout << *json << '\n';
-
-  const auto* decoded_owner = dynamic_cast<const player*>(decoded.owner.get());
-  if (decoded_owner == nullptr) {
-    std::cerr << "decoded owner has unexpected type\n";
+  auto frozen = plans.build();
+  if (!frozen)
     return 1;
-  }
+  auto plan = frozen->find(type).value();
 
-  std::cout << "decoded level: " << decoded_owner->level << '\n';
-  std::cout << "resource allocations: " << tracking.statistics().allocation_count << '\n';
-
-  decoded.owner.reset();
-  std::cout << "resource bytes in use: " << tracking.statistics().bytes_in_use << '\n';
-
-  return 0;
+  scene source{core::make_owned_as<actor, player>()};
+  static_cast<player&>(*source.owner).level = 12;
+  auto json = ser::json::encode(plan, source);
+  if (!json)
+    return 1;
+  tracking_resource tracking(&caors::base::default_resource());
+  scene restored;
+  if (!ser::json::restore_into(plan, restored, *json, {.result_resource = &tracking}))
+    return 1;
+  const auto* actual = dynamic_cast<const player*>(restored.owner.get());
+  if (!actual || actual->level != 12)
+    return 1;
+  std::cout << *json << "\n恢复的玩家等级 " << actual->level << '\n';
+  restored.owner.reset();
+  return tracking.statistics().bytes_in_use == 0 ? 0 : 1;
 }

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_MEMORY_TRACKING_H_
-#define CAORS_MEMORY_TRACKING_H_
+#pragma once
 
 #include "caors/memory/resource.h"
 
@@ -29,7 +28,7 @@ public:
   void reset_statistics() noexcept;
 
 private:
-  void* do_try_allocate(std::size_t size, std::size_t alignment) noexcept override;
+  void* do_allocate(std::size_t size, std::size_t alignment) override;
   void do_deallocate(void* ptr, std::size_t size, std::size_t alignment) noexcept override;
   bool do_is_equal(const memory_resource& other) const noexcept override;
 
@@ -50,5 +49,3 @@ using memory::memory_statistics;
 using memory::tracking_resource;
 
 } // namespace caors
-
-#endif

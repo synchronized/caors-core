@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/meta/property.h"
+#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/type_access.h"
+
+#include "detail/member_address.h"
+
+namespace caors::meta {
+namespace {
+template <typename Ref> struct property_location {
+  const detail::property_data* record;
+  type native;
+  Ref object;
+  const void* host;
+  property_permissions permissions;
+
+  location_access access() const {
+    const bool mut = object.writable();
+    return {true,
+            permissions.readable,
+            permissions.const_borrow,
+            mut && permissions.mutable_borrow,
+            mut && permissions.copy_write,
+            mut && permissions.move_write};
+  }
+
+  bool aliases_owner(const any& owner) const {
+    const auto address = reinterpret_cast<std::uintptr_t>(host);
+    const auto start = reinterpret_cast<std::uintptr_t>(owner.data());
+    return address >= start && address - start < owner.size();
+  }
+
+  const_any_ref borrow_const() const {
+    return detail::any_ref_access::from_erased(native, record->data(object.data()));
+  }
+  any_ref borrow_mutable() const {
+    return detail::any_ref_access::from_erased(native, record->mutable_data(object.data()));
+  }
+  result<any> read(memory_resource* r) const { return record->read(object.data(), native, r); }
+  result<void> write_copy(const const_any_ref& source) const {
+    return record->set_copy(object.data(), source.data(), native);
+  }
+  result<void> write_move(any& source) const {
+    return record->set_move(object.data(), source.data(), native);
+  }
+};
+} // namespace
+
+result<property_permissions> property::permissions() const noexcept {
+  if (path_ && !path_->castable)
+    return unexpected{error{registration_errc::invalid_type}};
+  const auto native = get_type();
+  const auto* registry = detail::type_access::registry_of(owner_);
+  if (!registry || !native || detail::type_access::registry_of(native) != registry ||
+      property_->kind == detail::property_storage_kind::global)
+    return unexpected{error{registration_errc::invalid_field}};
+  return property_->permissions(native);
+}
+
+template <bool Mutable>
+basic_value_ref<Mutable> property::bind_host(typename basic_value_ref<Mutable>::host_ref host) const {
+  const auto* registry = detail::type_access::registry_of(owner_);
+  if (!host || !registry || detail::type_access::registry_of(host.get_type()) != registry)
+    return {};
+  const auto native = get_type();
+  if (!native || detail::type_access::registry_of(native) != registry ||
+      property_->kind == detail::property_storage_kind::global)
+    return {};
+
+  const auto host_type = host.get_type();
+  auto* address = host.data();
+  if (!owner_.same_context_type(host_type)) {
+    const auto* path = path_;
+    if ((!path || path->host != host_type.id()) && registry->frozen()) {
+      const auto* state = detail::registry_access::state(*registry);
+      const auto* field = state->find_property(host_type.id(), name());
+      if (!field || field->member != property_)
+        return {};
+      path = field;
+    }
+    address = detail::base_address(*registry, owner_.id(), host, path);
+  }
+  if (!address)
+    return {};
+  auto object = detail::any_ref_access::from_erased(owner_, address);
+  return basic_value_ref<Mutable>::locate(
+      native, property_location<decltype(object)>{property_, native, object, host.data(),
+                                                  property_->permissions(native)});
+}
+
+value_ref property::bind(any_ref host) const { return bind_host<true>(host); }
+
+const_value_ref property::bind(const_any_ref host) const { return bind_host<false>(host); }
+
+} // namespace caors::meta

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_PARENT_CAST_OPS_H_
-#define CAORS_META_DETAIL_PARENT_CAST_OPS_H_
+#pragma once
 
-#include "caors/meta/type_id.h"
+#include "caors/base/type_id.h"
 
 namespace caors::meta::detail {
 
@@ -22,6 +21,24 @@ struct parent_cast_ops {
   }
 };
 
-} // namespace caors::meta::detail
+template <typename Child, typename Parent>
+[[nodiscard]] constexpr parent_cast_ops parent_cast_ops_for() noexcept {
+  using child_type = std::remove_cv_t<std::remove_reference_t<Child>>;
+  using parent_type = std::remove_cv_t<std::remove_reference_t<Parent>>;
+  static_assert(std::is_base_of_v<parent_type, child_type>, "Parent must be a base class of Child");
 
-#endif
+  return parent_cast_ops{
+      type_id_of<parent_type>(),
+      [](const void* value) noexcept -> const void* {
+        return value != nullptr
+                   ? static_cast<const parent_type*>(static_cast<const child_type*>(value))
+                   : nullptr;
+      },
+      [](void* value) noexcept -> void* {
+        return value != nullptr ? static_cast<parent_type*>(static_cast<child_type*>(value))
+                                : nullptr;
+      },
+  };
+}
+
+} // namespace caors::meta::detail

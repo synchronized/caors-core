@@ -4,9 +4,15 @@
 if(NOT EMSCRIPTEN)
   return()
 endif()
+add_subdirectory(../async/frame async-frame)
 add_executable(caors_web_protocol_test
   ../core/shared_snapshot/shared_snapshot_test.cpp
   ../version/version_test.cpp
+  ../async/runtime/runtime_test.cpp
+  ../async/runtime/timer_test.cpp
+  ../async/runtime/when_test.cpp
+  ../jobs/scheduler/scheduler_test.cpp
+  ../platform/system/system_test.cpp
   platform_test.cpp)
 target_link_libraries(caors_web_protocol_test PRIVATE caors::caors Catch2::Catch2WithMain)
 caors_target_compile_warnings(caors_web_protocol_test)

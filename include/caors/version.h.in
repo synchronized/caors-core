@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_VERSION_H_
-#define CAORS_VERSION_H_
+#pragma once
 
-#include "caors/export.h"
+#include "caors/base/export.h"
 
 #include <string_view>
 
@@ -29,5 +28,3 @@ CAORS_API version get_version() noexcept;
 CAORS_API std::string_view get_version_string() noexcept;
 
 }
-
-#endif

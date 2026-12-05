@@ -3,7 +3,9 @@
 
 // 原测试文件：memory_allocator_allocator_adapts_resources_for_standard_containers_test.cpp
 
-#include "caors/core/containers.h"
+#include "caors/base/string.h"
+#include "caors/base/unordered_map.h"
+#include "caors/base/vector.h"
 #include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>
@@ -11,7 +13,7 @@
 #include <string_view>
 
 TEST_CASE("memory - allocator adapts resources for standard containers", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
   caors::vector<int> values{caors::allocator<int>(&tracking)};
 
   values.push_back(1);
@@ -27,39 +29,36 @@ TEST_CASE("memory - allocator adapts resources for standard containers", "[memor
 
 // 原测试文件：memory_allocator_caors_container_factories_follow_caors_default_resource_test.cpp
 
-#include "caors/core/containers.h"
 #include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>
 
 #include <string_view>
 
-TEST_CASE("memory - caors container factories follow caors default resource", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
-  caors::memory_resource* old_resource = caors::set_default_memory_resource(&tracking);
+TEST_CASE("memory - containers accept an explicit resource", "[memory]") {
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   {
-    caors::vector<int> values = caors::make_vector<int>();
+    caors::vector<int> values{caors::allocator<int>{tracking}};
     values.reserve(8);
     values.push_back(42);
 
-    caors::string text = caors::make_string();
+    auto text = caors::base::make_string(&tracking);
+    CHECK(text.get_allocator().resource() == &tracking);
     text.assign(std::string_view{"tracked"});
 
     CHECK(values[0] == 42);
     CHECK(text == "tracked");
   }
 
-  caors::memory_resource* replaced_resource = caors::set_default_memory_resource(old_resource);
-
-  CHECK(replaced_resource == &tracking);
+  CHECK(caors::make_string().get_allocator().resource() == &caors::base::default_resource());
+  CHECK(caors::vector<int>{}.get_allocator().resource() == &caors::base::default_resource());
   CHECK(tracking.statistics().allocation_count > 0);
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
 
 // 原测试文件：memory_allocator_caors_containers_route_through_selected_resource_test.cpp
 
-#include "caors/core/containers.h"
 #include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>
@@ -67,7 +66,7 @@ TEST_CASE("memory - caors container factories follow caors default resource", "[
 #include <string_view>
 
 TEST_CASE("memory - caors containers route through selected resource", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   caors::vector<int> values{caors::allocator<int>{&tracking}};
   values.push_back(1);
@@ -77,7 +76,8 @@ TEST_CASE("memory - caors containers route through selected resource", "[memory]
   caors::string text{caors::allocator<char>{&tracking}};
   text = "Ada";
 
-  auto map = caors::make_hash_map<int, caors::string>(&tracking);
+  using table = caors::base::unordered_map<int, caors::string>;
+  table map{table::allocator_type{tracking}};
   map.emplace(7, caors::string{"seven", caors::allocator<char>{&tracking}});
 
   CHECK(values.size() == 3);
@@ -88,7 +88,6 @@ TEST_CASE("memory - caors containers route through selected resource", "[memory]
 
 // 原测试文件：memory_allocator_make_and_destroy_use_the_selected_resource_test.cpp
 
-#include "caors/core/containers.h"
 #include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>
@@ -101,7 +100,7 @@ TEST_CASE("memory - make and destroy use the selected resource", "[memory]") {
     int value = 0;
   };
 
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   object* ptr = caors::make<object>(&tracking, 42);
 
@@ -117,7 +116,6 @@ TEST_CASE("memory - make and destroy use the selected resource", "[memory]") {
 
 // 原测试文件：memory_allocator_make_propagates_resource_to_allocator_aware_values_test.cpp
 
-#include "caors/core/containers.h"
 #include "caors/memory.h"
 
 #include <catch2/catch_all.hpp>
@@ -125,7 +123,7 @@ TEST_CASE("memory - make and destroy use the selected resource", "[memory]") {
 #include <string_view>
 
 TEST_CASE("memory - make propagates resource to allocator-aware values", "[memory]") {
-  caors::tracking_resource tracking(&caors::get_system_memory_resource());
+  caors::tracking_resource tracking(&caors::base::default_resource());
 
   auto* values = caors::make<caors::vector<caors::string>>(&tracking);
 

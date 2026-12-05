@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#pragma once
+
+#include "caors/config.h"
+#include "caors/execution/executor_ref.h"
+
+#include <coroutine>
+#include <exception>
+#include <optional>
+#include <stop_token>
+
+namespace caors::async {
+class scope;
+class async_runtime;
+template <class T> class task;
+template <class T> class join_handle;
+template <class T> class shared_operation;
+struct schedule_on;
+struct yield;
+namespace this_coro {
+struct cancellation_token;
+struct runtime;
+struct executor;
+}
+
+namespace detail {
+using execution::continuation_permit;
+using execution::executor_ref;
+using execution::work_item;
+struct promise_base;
+struct scope_join;
+struct timer_environment;
+struct timer_wait;
+struct group_wait;
+struct frame {
+  std::coroutine_handle<> handle{};
+  promise_base* promise{};
+};
+struct resume_batch {
+  frame next{};
+  frame finished{};
+  unsigned remaining{};
+  std::coroutine_handle<> transfer(frame target) noexcept;
+};
+struct promise_base {
+  // 只有这些等待点会通过执行器重建 resume_batch；外部回调用完成通知接入。
+  template <class T> task<T>&& await_transform(task<T>&& child) const noexcept {
+    return std::move(child);
+  }
+  template <class T> join_handle<T>&& await_transform(join_handle<T>&& result) const noexcept {
+    return std::move(result);
+  }
+  template <class T>
+  const shared_operation<T>& await_transform(const shared_operation<T>& op) const noexcept {
+    return op;
+  }
+  schedule_on&& await_transform(schedule_on&& op) const noexcept { return std::move(op); }
+  yield&& await_transform(yield&& op) const noexcept { return std::move(op); }
+  this_coro::runtime&& await_transform(this_coro::runtime&& op) const noexcept {
+    return std::move(op);
+  }
+  this_coro::executor&& await_transform(this_coro::executor&& op) const noexcept {
+    return std::move(op);
+  }
+  scope_join&& await_transform(scope_join&& op) const noexcept { return std::move(op); }
+  timer_environment&& await_transform(timer_environment&& op) const noexcept {
+    return std::move(op);
+  }
+  timer_wait&& await_transform(timer_wait&& op) const noexcept { return std::move(op); }
+  group_wait&& await_transform(group_wait&& op) const noexcept { return std::move(op); }
+  this_coro::cancellation_token&&
+  await_transform(this_coro::cancellation_token&& op) const noexcept {
+    return std::move(op);
+  }
+  std::optional<executor_ref> executor;
+  async_runtime* runtime{};
+  scope* owner{};
+  std::stop_token token;
+  frame parent{};
+  continuation_permit return_permit;
+  bool switched{};
+  resume_batch* batch{};
+  std::exception_ptr error;
+  std::shared_ptr<void> operation;
+  void (*finish_root)(frame, bool) noexcept {};
+  std::suspend_always initial_suspend() const noexcept { return {}; }
+  void unhandled_exception() noexcept { error = std::current_exception(); }
+  struct final_awaiter : std::suspend_always {
+    template <class P>
+    std::coroutine_handle<> await_suspend(std::coroutine_handle<P> h) const noexcept;
+  };
+  final_awaiter final_suspend() const noexcept { return {}; }
+};
+inline std::coroutine_handle<> resume_batch::transfer(frame target) noexcept {
+  target.promise->batch = this;
+  if (remaining) {
+    --remaining;
+    return target.handle;
+  }
+  next = target;
+  return std::noop_coroutine();
+}
+inline void resume(frame current) noexcept {
+  // 分段对称转移限制 Web Debug 调用栈，并让根帧在最后一次 resume 返回后释放。
+  resume_batch batch{current};
+  while (batch.next.handle) {
+    current = std::exchange(batch.next, {});
+    current.promise->batch = &batch;
+    batch.remaining = 32;
+    current.handle.resume();
+  }
+  if (batch.finished.handle)
+    batch.finished.promise->finish_root(batch.finished, false);
+}
+template <class P>
+std::coroutine_handle<>
+promise_base::final_awaiter::await_suspend(std::coroutine_handle<P> h) const noexcept {
+  auto& p = h.promise();
+  const auto caller = p.parent;
+  if (!caller.handle) {
+    p.batch->finished = {h, &p};
+    return std::noop_coroutine();
+  }
+  if (!p.switched)
+    return p.batch->transfer(caller);
+  auto permit = std::move(p.return_permit);
+  if (!permit.try_post(work_item{[caller]() noexcept { resume(caller); }}))
+    CAORS_FATAL("invalid return permit");
+  return std::noop_coroutine();
+}
+template <class T> struct task_result {
+  static_assert(std::is_move_constructible_v<T> && !std::is_reference_v<T>);
+  std::optional<T> value;
+  template <class U> void return_value(U&& v) { value.emplace(std::forward<U>(v)); }
+};
+template <> struct task_result<void> {
+  void return_void() const noexcept {}
+};
+} // namespace detail
+
+/** @brief 惰性、只移动的单消费者协程。未启动时拥有根帧，等待时将子帧交给父帧。 */
+template <class T = void> class task {
+public:
+  struct promise_type : detail::promise_base, detail::task_result<T> {
+    promise_type() noexcept = default;
+    task get_return_object() noexcept { return task{handle::from_promise(*this)}; }
+  };
+  task(task&& other) noexcept : frame_(std::exchange(other.frame_, {})) {}
+  ~task() {
+    if (frame_)
+      frame_.destroy();
+  }
+  struct awaiter;
+  /** @brief 消费任务并继承父环境，子任务异常在恢复父任务时重抛。 */
+  [[nodiscard]] awaiter operator co_await() && noexcept { return {{}, std::move(*this)}; }
+
+private:
+  friend class scope;
+  using handle = std::coroutine_handle<promise_type>;
+  explicit task(handle h) noexcept : frame_(h) {}
+  handle frame_;
+};
+template <class T> struct task<T>::awaiter : std::suspend_always {
+  task child;
+  template <class P>
+  std::coroutine_handle<> await_suspend(std::coroutine_handle<P> parent) const noexcept {
+    if (!child.frame_)
+      CAORS_FATAL("await of consumed task");
+    auto& p = child.frame_.promise();
+    auto& caller = parent.promise();
+    p.parent = {parent, &caller};
+    p.executor = caller.executor;
+    p.runtime = caller.runtime;
+    p.owner = caller.owner;
+    p.token = caller.token;
+    return caller.batch->transfer({child.frame_, &p});
+  }
+  T await_resume() {
+    auto& p = child.frame_.promise();
+    if (p.error)
+      std::rethrow_exception(p.error);
+    if constexpr (!std::is_void_v<T>)
+      return std::move(*p.value);
+  }
+};
+
+/** @brief 显式切换到目标执行器。无法预留时返回提交错误并在原执行器继续。 */
+struct schedule_on {
+  execution::executor_ref target;
+  result<void, execution::submit_error> status{};
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> self) noexcept {
+    auto& p = self.promise();
+    auto dest = target.reserve_continuation();
+    if (!dest) {
+      status = unexpected{dest.error()};
+      return false;
+    }
+    if (p.parent.handle && !p.switched) {
+      auto home = p.executor->reserve_continuation();
+      if (!home) {
+        status = unexpected{home.error()};
+        return false;
+      }
+      p.return_permit = std::move(*home);
+      p.switched = true;
+    }
+    p.executor = target;
+    detail::frame next{self, &p};
+    if (!dest->try_post(execution::work_item{[next]() noexcept { detail::resume(next); }}))
+      CAORS_FATAL("invalid schedule permit");
+    return true;
+  }
+  auto await_resume() const noexcept { return status; }
+};
+/** @brief 将当前协程重新排入当前执行器，预留失败时返回提交错误。 */
+struct yield {
+  result<void, execution::submit_error> status{};
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    auto& p = h.promise();
+    auto permit = p.executor->reserve_continuation();
+    if (!permit) {
+      status = unexpected{permit.error()};
+      return false;
+    }
+    detail::frame next{h, &p};
+    if (!permit->try_post(execution::work_item{[next]() noexcept { detail::resume(next); }}))
+      CAORS_FATAL("invalid yield permit");
+    return true;
+  }
+  auto await_resume() const noexcept { return status; }
+};
+namespace this_coro {
+/** @brief 取得启动当前任务的运行时。 */
+struct runtime : std::suspend_never {
+  async_runtime* owner{};
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    owner = h.promise().runtime;
+    return false;
+  }
+  async_runtime& await_resume() const noexcept { return *owner; }
+};
+/** @brief 取得当前协程执行器的借用句柄。 */
+struct executor : std::suspend_never {
+  std::optional<execution::executor_ref> target;
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    target = h.promise().executor;
+    return false;
+  }
+  execution::executor_ref await_resume() const noexcept { return *target; }
+};
+/** @brief 查询当前协程继承的 scope 取消令牌。 */
+struct cancellation_token : std::suspend_never {
+  std::stop_token token;
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    token = h.promise().token;
+    return false;
+  }
+  std::stop_token await_resume() const noexcept { return token; }
+};
+}
+} // namespace caors::async

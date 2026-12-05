@@ -23,9 +23,9 @@ add_executable(caors_installed_consumer main.cpp)
 target_compile_features(caors_installed_consumer PRIVATE cxx_std_20)
 target_link_libraries(caors_installed_consumer PRIVATE caors::caors)
 
-add_executable(caors_installed_tasks_consumer tasks.cpp)
-target_compile_features(caors_installed_tasks_consumer PRIVATE cxx_std_20)
-target_link_libraries(caors_installed_tasks_consumer PRIVATE caors::caors)
+add_executable(caors_installed_execution_consumer execution.cpp)
+target_compile_features(caors_installed_execution_consumer PRIVATE cxx_std_20)
+target_link_libraries(caors_installed_execution_consumer PRIVATE caors::caors)
 
 add_executable(caors_installed_coroutine_consumer coroutine.cpp)
 target_compile_features(caors_installed_coroutine_consumer PRIVATE cxx_std_20)
@@ -52,7 +52,7 @@ enable_testing()
 add_test(NAME caors.installed_static_host_consumer COMMAND caors_installed_static_host_consumer)
 add_test(NAME caors.installed_shared_host_consumer COMMAND caors_installed_shared_host_consumer)
 add_test(NAME caors.installed_consumer COMMAND caors_installed_consumer)
-add_test(NAME caors.installed_tasks_consumer COMMAND caors_installed_tasks_consumer)
+add_test(NAME caors.installed_execution_consumer COMMAND caors_installed_execution_consumer)
 add_test(NAME caors.installed_coroutine_consumer COMMAND caors_installed_coroutine_consumer)
 
 if(CAORS_INSTALLED_SHARED)
@@ -72,7 +72,7 @@ if(CAORS_INSTALLED_SHARED)
     CONSUMER_TEST
     IN ITEMS
       caors.installed_consumer
-      caors.installed_tasks_consumer
+      caors.installed_execution_consumer
       caors.installed_coroutine_consumer
       caors.installed_shared_host_consumer
       caors.installed_static_host_consumer

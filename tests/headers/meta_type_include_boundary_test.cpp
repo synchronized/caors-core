@@ -3,23 +3,24 @@
 
 #include <caors/meta/query.h>
 #include <caors/meta/type.h>
-#include <caors/meta/type_creation.h>
+#include <caors/meta/value/any.h>
 
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("headers - meta type query and creation headers expose type facade",
           "[headers]") {
+  caors::meta::registry registry;
   caors::meta::type empty{};
   CHECK_FALSE(empty.valid());
 
   const caors::meta::type integer = caors::meta::resolve<int>();
   REQUIRE(integer.valid());
-  CHECK_FALSE(caors::meta::find<int>().valid());
+  CHECK_FALSE(caors::meta::find<int>(registry).valid());
   CHECK(integer.size() == sizeof(int));
   CHECK(integer.alignment() == alignof(int));
 
-  caors::meta::any value = integer.create_value();
+  caors::meta::any value = caors::meta::any::default_construct(integer);
   REQUIRE(value.valid());
-  REQUIRE(value.try_get<int>() != nullptr);
-  CHECK(*value.try_get<int>() == 0);
+  REQUIRE(value.try_cast<const int>() != nullptr);
+  CHECK(*value.try_cast<const int>() == 0);
 }

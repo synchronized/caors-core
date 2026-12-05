@@ -17,11 +17,6 @@ option(CAORS_BUILD_EXAMPLES "构建 CAORS 示例" ${PROJECT_IS_TOP_LEVEL})
 option(CAORS_BUILD_EXAMPLE_TESTING "测试构建中同时构建 CAORS 示例" ON)
 option(CAORS_BUILD_BENCHMARKS "构建 CAORS benchmark 程序" OFF)
 option(CAORS_ENABLE_ASAN "启用 AddressSanitizer" OFF)
-option(
-  CAORS_INTERNAL_ALLOCATIONS_USE_DEFAULT_RESOURCE
-  "让 CAORS 内部分配跟随默认资源，仅用于诊断与 benchmark"
-  OFF
-)
 # 显式链接类型只影响 CAORS，AUTO 跟随父工程。
 set(CAORS_LIBRARY_TYPE "AUTO" CACHE STRING "CAORS 链接类型：AUTO、STATIC 或 SHARED")
 set_property(CACHE CAORS_LIBRARY_TYPE PROPERTY STRINGS AUTO STATIC SHARED)
@@ -84,9 +79,7 @@ set(
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(caors_warnings)
-include(caors_verify_memory_domains)
-
-caors_verify_memory_domains()
+include(caors_sanitizers)
 
 add_subdirectory(vendor)
 add_subdirectory(src)

@@ -1,29 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/error.h"
-#include "caors/meta.h"
-#include "caors/object.h"
-#include "caors/meta.h"
-#include "caors/result.h"
+#include "caors/base/error.h"
+#include "caors/serialization/error.h"
 
 #include <catch2/catch_all.hpp>
 
-#include <system_error>
-
-TEST_CASE("error - lightweight status keeps domain and code", "[error]") {
+TEST_CASE("Base 错误支持常量求值，序列化失败保留标准分类", "[error]") {
   constexpr caors::error ok = caors::error::ok();
-  CHECK(ok.succeeded());
-  CHECK_FALSE(ok.failed());
-  CHECK_FALSE(ok);
-  CHECK(ok.domain() == caors::error_domain::none);
-  CHECK(ok.value() == caors::errc::success);
-
-  constexpr caors::error failed{caors::error_domain::serialization, caors::errc::unsupported};
+  static_assert(ok.succeeded() && !ok.failed() && !ok);
+  static_assert(caors::error{caors::errc::unsupported} == caors::errc::unsupported);
+  const caors::error failed{caors::serialization::errc::unsupported};
   CHECK(failed.failed());
-  CHECK_FALSE(failed.succeeded());
-  CHECK(failed);
-  CHECK(failed.domain() == caors::error_domain::serialization);
-  CHECK(failed.value() == caors::errc::unsupported);
+  CHECK(failed.code() == caors::serialization::errc::unsupported);
   CHECK(failed.code().message() == "unsupported");
 }

@@ -5,7 +5,7 @@
 
 ## 文档状态
 
-- 当前状态：已完成；
+- 当前状态：已取代。Foundation 版本直接使用标准 PMR，本文保留历史适配设计。[现行迁移说明](../reference/memory.md#标准-pmr-迁移)
 - 目标：在不替换 CAORS 内存系统的前提下，提供 CAORS `memory_resource` 与
   `std::pmr::memory_resource` 的双向非拥有适配；
 - 首批范围：资源分配、释放、等价性、失败语义、标准 PMR 容器和 CAORS 容器验证；

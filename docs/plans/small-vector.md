@@ -43,7 +43,7 @@ class small_vector;
 
 ```cpp
 template <typename T, std::size_t InlineCapacity>
-using small_vector = core::small_vector<T, InlineCapacity>;
+using small_vector = base::small_vector<T, InlineCapacity>;
 ```
 
 `InlineCapacity` 是类型的一部分。只读公共接口优先接受 `std::span<const T>`，可写但不改变容量的接口
@@ -113,7 +113,7 @@ using small_vector = core::small_vector<T, InlineCapacity>;
 
 ## Meta 与序列化
 
-新增 `sequence_traits<core::small_vector<T, N>>`：
+新增 `sequence_traits<base::small_vector<T, N>>`：
 
 - `type_name_prefix()` 使用 `caors.small_vector`；
 - 类型身份必须包含元素类型和 `InlineCapacity`；
@@ -130,7 +130,7 @@ using small_vector = core::small_vector<T, InlineCapacity>;
 
 - `include/caors/core/small_vector.h`：header-only 模板实现；
 - `include/caors/core/containers.h`：聚合、别名和 `make_small_vector`；
-- `include/caors/adapters/small_vector_traits.h`：meta 顺序容器适配；
+- `include/caors/meta/cap/sequence/small_vector.h`：meta 顺序容器适配；
 - `tests/core/containers/small_vector_test.cpp`：容器语义与资源测试；
 - `tests/serialization/container/small_vector_test.cpp`：反射与序列化测试；
 - `benchmarks/core/small_vector_bench.cpp`：小规模构造、追加、溢出和低命中 workload。
@@ -175,7 +175,7 @@ using small_vector = core::small_vector<T, InlineCapacity>;
 
 至少对比：
 
-- `core::small_vector<T, N>`；
+- `base::small_vector<T, N>`；
 - `core::vector<T>`；
 - `std::array<T, N>` 加独立 size（仅固定上限场景）；
 - 可用时作为人工参考的 LLVM/Boost 实现，但不把第三方依赖加入正式构建。

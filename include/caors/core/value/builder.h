@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#pragma once
+
+#include "caors/base/vector.h"
+#include "caors/core/value/value.h"
+
+namespace caors::core {
+
+/** @brief 在借用的临时资源上编辑记录，发布的值独立于资源。字段名按字节比较并由构建器拥有。 */
+class CAORS_API record_builder {
+public:
+  explicit record_builder(base::guid type = {}, memory_resource* scratch = nullptr)
+      : type_(type), fields_(base::allocator<record_field>{scratch}) {}
+  /** @brief 插入新名称；重复名称返回错误且保留原字段。 */
+  [[nodiscard]] result<void> insert(std::string_view name, value content);
+  /** @brief 修改或移除已有字段；缺失名称返回错误。 */
+  [[nodiscard]] result<void> set(std::string_view name, value content);
+  [[nodiscard]] result<void> erase(std::string_view name);
+  void reserve(std::size_t count) { fields_.reserve(count); }
+  /** @brief 验证并发布记录，成功后清空字段。 */
+  [[nodiscard]] result<value> build() &&;
+
+private:
+  base::guid type_;
+  base::vector<record_field> fields_;
+};
+
+/** @brief 在临时资源上按顺序编辑序列，build 保留空序列的模式。 */
+class CAORS_API sequence_builder {
+public:
+  explicit sequence_builder(sequence_mode mode, memory_resource* scratch = nullptr)
+      : mode_(mode), elements_(base::allocator<sequence_element>{scratch}) {}
+  /** @brief 在给定下标插入，允许在末尾追加。身份必须符合模式且唯一。 */
+  [[nodiscard]] result<void> insert(std::size_t index, sequence_element element);
+  [[nodiscard]] result<void> append(sequence_element element) {
+    return insert(elements_.size(), std::move(element));
+  }
+  /** @brief 更新指定位置的值，保留身份。 */
+  [[nodiscard]] result<void> set(std::size_t index, value content);
+  [[nodiscard]] result<void> erase(std::size_t index);
+  [[nodiscard]] result<value> build() &&;
+
+private:
+  sequence_mode mode_;
+  base::vector<sequence_element> elements_;
+};
+
+/** @brief 在临时资源上编辑严格键映射，插入、修改、移除均检查键类型。 */
+class CAORS_API map_builder {
+public:
+  explicit map_builder(memory_resource* scratch = nullptr)
+      : entries_(base::allocator<map_entry>{scratch}) {}
+  [[nodiscard]] result<void> insert(value key, value content);
+  [[nodiscard]] result<void> set(const value& key, value content);
+  [[nodiscard]] result<void> erase(const value& key);
+  [[nodiscard]] result<value> build() &&;
+
+private:
+  base::vector<map_entry> entries_;
+};
+
+} // namespace caors::core

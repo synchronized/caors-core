@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_METHOD_H_
-#define CAORS_META_METHOD_H_
+#pragma once
 
-#include "caors/export.h"
-#include "caors/meta/argument.h"
-#include "caors/meta/metadata.h"
+#include "caors/meta/member_range.h"
+
+#include "caors/base/export.h"
+#include "caors/meta/call/argument.h"
+#include "caors/meta/call/detail/native_arguments.h"
+#include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
-#include "caors/meta/value/value.h"
 
+#include "caors/meta/call/invoke_result.h"
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -20,28 +22,13 @@
 namespace caors::meta {
 
 namespace detail {
-class method_record;
-class method_set_record;
+struct method_data;
+class overload_set_data;
 class method_access;
+struct member_path;
 } // namespace detail
 
-class method_set;
-class instance;
-
-/** @brief 反射函数调用结果类型。 */
-enum class invoke_result_kind {
-  failed,
-  void_value,
-  value,
-  reference,
-};
-
-/** @brief 高层运行期值调用结果类型。 */
-enum class invoke_value_result_kind {
-  failed,
-  void_value,
-  value,
-};
+class overload_set;
 
 /** @brief 方法匹配结果分类。 */
 enum class method_match_kind {
@@ -51,157 +38,11 @@ enum class method_match_kind {
   ambiguous,
 };
 
-/** @brief 方法调用失败原因。 */
-enum class invoke_failure_reason {
-  none,
-  invalid_method,
-  invalid_object,
-  const_violation,
-  argument_mismatch,
-  ambiguous_overload,
-  invocation_failed,
-  unsupported_return_value,
-};
-
-/**
- * @brief 反射函数调用结果。
- *
- * `invoke_result` 明确区分调用失败、`void` 成功、拥有值返回和引用返回。
- */
-class CAORS_API invoke_result final {
-public:
-  invoke_result() noexcept = default;
-  invoke_result(const invoke_result& other)
-      : kind_(other.kind_), failure_reason_(other.failure_reason_), value_(other.value_),
-        ref_(other.ref_) {
-    if (kind_ == invoke_result_kind::value && !value_) {
-      kind_ = invoke_result_kind::failed;
-      failure_reason_ = invoke_failure_reason::invocation_failed;
-    }
-  }
-  invoke_result(invoke_result&&) noexcept = default;
-
-  invoke_result& operator=(const invoke_result& other) {
-    if (this == &other) {
-      return *this;
-    }
-
-    kind_ = other.kind_;
-    failure_reason_ = other.failure_reason_;
-    value_ = other.value_;
-    ref_ = other.ref_;
-    if (kind_ == invoke_result_kind::value && !value_) {
-      kind_ = invoke_result_kind::failed;
-      failure_reason_ = invoke_failure_reason::invocation_failed;
-    }
-    return *this;
-  }
-
-  invoke_result& operator=(invoke_result&&) noexcept = default;
-
-  [[nodiscard]] static invoke_result failed() noexcept { return {}; }
-  [[nodiscard]] static invoke_result failed(invoke_failure_reason reason) noexcept {
-    invoke_result result{};
-    result.failure_reason_ = reason;
-    return result;
-  }
-  [[nodiscard]] static invoke_result void_value() noexcept {
-    invoke_result result{};
-    result.kind_ = invoke_result_kind::void_value;
-    return result;
-  }
-  [[nodiscard]] static invoke_result value(any value);
-  [[nodiscard]] static invoke_result reference(any_ref ref) noexcept;
-
-  [[nodiscard]] bool succeeded() const noexcept { return kind_ != invoke_result_kind::failed; }
-  [[nodiscard]] explicit operator bool() const noexcept { return succeeded(); }
-  [[nodiscard]] invoke_result_kind kind() const noexcept { return kind_; }
-  [[nodiscard]] invoke_failure_reason failure_reason() const noexcept { return failure_reason_; }
-  [[nodiscard]] bool has_value() const noexcept { return kind_ == invoke_result_kind::value; }
-  [[nodiscard]] bool has_reference() const noexcept {
-    return kind_ == invoke_result_kind::reference;
-  }
-
-  [[nodiscard]] const any& value() const noexcept { return value_; }
-  [[nodiscard]] any& mutable_value() noexcept { return value_; }
-  [[nodiscard]] any_ref ref() const noexcept { return ref_; }
-
-  template <typename T>
-  [[nodiscard]] const std::remove_cv_t<std::remove_reference_t<T>>* try_get() const noexcept {
-    if (has_value()) {
-      return value_.template try_get<T>();
-    }
-
-    return has_reference() ? ref_.template try_get<T>() : nullptr;
-  }
-
-  template <typename T>
-  [[nodiscard]] std::remove_cv_t<std::remove_reference_t<T>>* try_get_mutable() noexcept {
-    if (has_value()) {
-      return value_.template try_get_mutable<T>();
-    }
-
-    return has_reference() ? ref_.template try_get_mutable<T>() : nullptr;
-  }
-
-private:
-  invoke_result_kind kind_ = invoke_result_kind::failed;
-  invoke_failure_reason failure_reason_ = invoke_failure_reason::none;
-  any value_{};
-  any_ref ref_{};
-};
-
-/**
- * @brief 使用 `meta::value` 表达返回值的反射函数调用结果。
- *
- * `invoke_value_result` 面向运行期高层 API。它保留失败原因和 `void` 成功语义，返回值统一包装为
- * `meta::value`；引用返回会保存为 `value::from_ref()`。
- */
-class invoke_value_result final {
-public:
-  invoke_value_result() noexcept = default;
-
-  [[nodiscard]] static invoke_value_result failed() noexcept { return {}; }
-  [[nodiscard]] static invoke_value_result failed(invoke_failure_reason reason) noexcept {
-    invoke_value_result result{};
-    result.failure_reason_ = reason;
-    return result;
-  }
-  [[nodiscard]] static invoke_value_result void_value() noexcept {
-    invoke_value_result result{};
-    result.kind_ = invoke_value_result_kind::void_value;
-    return result;
-  }
-  [[nodiscard]] static invoke_value_result from_value(meta::value value) noexcept {
-    invoke_value_result result{};
-    result.kind_ = invoke_value_result_kind::value;
-    result.value_ = std::move(value);
-    return result;
-  }
-
-  [[nodiscard]] bool succeeded() const noexcept {
-    return kind_ != invoke_value_result_kind::failed;
-  }
-  [[nodiscard]] explicit operator bool() const noexcept { return succeeded(); }
-  [[nodiscard]] invoke_value_result_kind kind() const noexcept { return kind_; }
-  [[nodiscard]] invoke_failure_reason failure_reason() const noexcept { return failure_reason_; }
-  [[nodiscard]] bool has_value() const noexcept { return kind_ == invoke_value_result_kind::value; }
-
-  [[nodiscard]] const meta::value& value() const noexcept { return value_; }
-  [[nodiscard]] meta::value& mutable_value() noexcept { return value_; }
-
-private:
-  invoke_value_result_kind kind_ = invoke_value_result_kind::failed;
-  invoke_failure_reason failure_reason_ = invoke_failure_reason::none;
-  meta::value value_{};
-};
-
 /**
  * @brief 成员方法反射只读视图。
  *
- * `meta::method` 不拥有方法数据，只引用全局 `meta::registry`
- * 中的内部记录。调用时需要显式传入实例和参数；参数类型不匹配、对象为空或 const 对象调用非
- * const 方法时会返回失败结果。
+ * 每个句柄借用所属注册代的一条具体声明，可查询签名和元数据。成员方法调用需要实例；
+ * 参数类型不匹配、实例为空或通过只读实例调用非 const 方法时返回失败结果。
  */
 class CAORS_API method final {
 public:
@@ -213,12 +54,16 @@ public:
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] meta::type get_owner_type() const noexcept;
   [[nodiscard]] meta::type get_return_type() const noexcept;
+  /** @brief 查询声明的返回形式。无效方法返回 failed，返回 void 的方法返回 void_value。 */
+  [[nodiscard]] invoke_result_kind return_kind() const noexcept;
+  /** @brief 按声明顺序借用参数的原生类型 ID 和传递方式。无效或无参方法返回空范围。 */
+  [[nodiscard]] std::span<const parameter_descriptor> parameters() const noexcept;
   [[nodiscard]] std::size_t parameter_count() const noexcept;
   [[nodiscard]] std::optional<meta::type> get_parameter_type(std::size_t index) const noexcept;
   [[nodiscard]] string_name get_parameter_name(std::size_t index) const noexcept;
   [[nodiscard]] bool const_method() const noexcept;
-  [[nodiscard]] const meta::metadata_map& metadata() const noexcept;
-  [[nodiscard]] const meta::metadata_value* find_metadata(meta::metadata_key key) const noexcept;
+  /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
+  [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] bool matches_arguments(std::span<const argument> arguments,
                                        argument_match_options options = {}) const noexcept;
   [[nodiscard]] bool matches_arguments(std::span<const named_argument> arguments,
@@ -226,37 +71,31 @@ public:
   [[nodiscard]] std::size_t default_argument_count() const noexcept;
 
   /** @brief 在实例上调用成员方法，保留 void / 值 / 引用返回语义。 */
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const argument> arguments = {},
-                                               argument_match_options options = {}) const;
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(any_ref object, std::span<const argument> arguments = {},
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(const_any_ref object, std::span<const argument> arguments = {},
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(any_ref object, std::span<const named_argument> arguments,
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(const_any_ref object,
+                                     std::span<const named_argument> arguments,
+                                     argument_match_options options = {}) const;
 
   /** @brief 调用全局函数，保留 void / 值 / 引用返回语义。 */
-  [[nodiscard]] invoke_result invoke_result_of(std::span<const argument> arguments = {},
-                                               argument_match_options options = {}) const;
-  [[nodiscard]] invoke_result invoke_result_of(std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const;
-
-  /** @brief 在实例上使用高层运行期值参数调用成员方法。 */
-  [[nodiscard]] invoke_value_result invoke(const instance& object,
-                                           std::span<const meta::value> arguments = {},
-                                           argument_match_options options = {}) const;
-
-  /** @brief 使用高层运行期值参数调用全局函数。 */
-  [[nodiscard]] invoke_value_result invoke(std::span<const meta::value> arguments = {},
-                                           argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(std::span<const argument> arguments = {},
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(std::span<const named_argument> arguments,
+                                     argument_match_options options = {}) const;
 
   /** @brief 按指定类型调用方法并读取返回值。 */
-  template <typename Return>
+  template <typename Return, cap::access A>
   [[nodiscard]] std::optional<std::remove_cv_t<std::remove_reference_t<Return>>>
-  try_invoke(const instance& object, std::span<const argument> arguments = {}) const {
+  try_invoke(const basic_any_ref<A>& object, std::span<const argument> arguments = {}) const {
     using return_type = std::remove_cv_t<std::remove_reference_t<Return>>;
     static_assert(std::is_copy_constructible_v<return_type>,
                   "Reflected method return values must be copy constructible");
 
-    invoke_result result = invoke_result_of(object, arguments);
+    invoke_result result = invoke(object, arguments);
     const return_type* value = result.template try_get<return_type>();
     if (value == nullptr) {
       return std::nullopt;
@@ -273,7 +112,7 @@ public:
     static_assert(std::is_copy_constructible_v<return_type>,
                   "Reflected method return values must be copy constructible");
 
-    invoke_result result = invoke_result_of(arguments);
+    invoke_result result = invoke(arguments);
     const return_type* value = result.template try_get<return_type>();
     if (value == nullptr) {
       return std::nullopt;
@@ -285,12 +124,13 @@ public:
 private:
   friend class detail::method_access;
 
-  method(const detail::method_record* reflected_method,
-         std::shared_ptr<detail::registry_layer_state> layer) noexcept;
-  [[nodiscard]] const detail::method_record* info() const noexcept;
+  method(const detail::method_data* reflected_method, meta::type owner,
+         const detail::member_path* path) noexcept;
+  [[nodiscard]] const detail::method_data* info() const noexcept;
 
-  const detail::method_record* method_ = nullptr;
-  std::shared_ptr<detail::registry_layer_state> layer_{};
+  meta::type owner_{};
+  const detail::member_path* path_ = nullptr;
+  const detail::method_data* method_ = nullptr;
 };
 
 /** @brief 同名方法重载集合的结构化匹配结果。 */
@@ -324,22 +164,35 @@ private:
   method method_{};
 };
 
+namespace detail {
+// 继承得到的重载须保留查找时确定的基类路径。
+template <> struct member_projection<method, method_data> {
+  type owner{};
+  const method_data* first{};
+  const member_path* path{};
+  CAORS_API method operator()(std::size_t index) const noexcept;
+};
+} // namespace detail
+
+/** @brief 按登记顺序借用同名方法的具体重载。 */
+using overload_range = detail::member_range<method, detail::method_data>;
+
 /**
  * @brief 同名成员方法重载集合只读视图。
  *
- * `meta::method_set` 不拥有方法数据。它表示同一个方法名下的一组具体重载；调用时会根据
+ * `meta::overload_set` 不拥有方法数据。它表示同一个方法名下的一组具体重载；调用时会根据
  * `argument` 参数匹配唯一重载，匹配失败或存在多个匹配时返回失败结果。
  */
-class CAORS_API method_set final {
+class CAORS_API overload_set final {
 public:
-  method_set() noexcept = default;
+  overload_set() noexcept = default;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
 
   [[nodiscard]] string_name name() const noexcept;
-  [[nodiscard]] std::size_t overload_count() const noexcept;
-  [[nodiscard]] method overload_at(std::size_t index) const;
+  /** @brief 返回借用所属注册代的重载范围，无效方法组返回空范围。 */
+  [[nodiscard]] overload_range overloads() const noexcept;
   [[nodiscard]] method single() const;
   [[nodiscard]] method_match_result match(std::span<const argument> arguments = {},
                                           argument_match_options options = {}) const;
@@ -351,39 +204,51 @@ public:
                                argument_match_options options = {}) const;
 
   /** @brief 在实例上调用唯一匹配的成员方法重载，保留 void / 值 / 引用返回语义。 */
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const argument> arguments = {},
-                                               argument_match_options options = {}) const;
-  [[nodiscard]] invoke_result invoke_result_of(const instance& object,
-                                               std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(any_ref object, std::span<const argument> arguments = {},
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(const_any_ref object, std::span<const argument> arguments = {},
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(any_ref object, std::span<const named_argument> arguments,
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(const_any_ref object,
+                                     std::span<const named_argument> arguments,
+                                     argument_match_options options = {}) const;
 
   /** @brief 调用唯一匹配的全局函数重载，保留 void / 值 / 引用返回语义。 */
-  [[nodiscard]] invoke_result invoke_result_of(std::span<const argument> arguments = {},
-                                               argument_match_options options = {}) const;
-  [[nodiscard]] invoke_result invoke_result_of(std::span<const named_argument> arguments,
-                                               argument_match_options options = {}) const;
-
-  /** @brief 在实例上使用高层运行期值参数调用唯一匹配的成员方法重载。 */
-  [[nodiscard]] invoke_value_result invoke(const instance& object,
-                                           std::span<const meta::value> arguments = {},
-                                           argument_match_options options = {}) const;
-
-  /** @brief 使用高层运行期值参数调用唯一匹配的全局函数重载。 */
-  [[nodiscard]] invoke_value_result invoke(std::span<const meta::value> arguments = {},
-                                           argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(std::span<const argument> arguments = {},
+                                     argument_match_options options = {}) const;
+  [[nodiscard]] invoke_result invoke(std::span<const named_argument> arguments,
+                                     argument_match_options options = {}) const;
 
 private:
   friend class detail::method_access;
 
-  method_set(const detail::method_set_record* reflected_method_set,
-             std::shared_ptr<detail::registry_layer_state> layer) noexcept;
-  [[nodiscard]] const detail::method_set_record* info() const noexcept;
+  friend class type;
+  friend class module;
+  [[nodiscard]] const registry* context() const noexcept;
+  [[nodiscard]] invoke_result invoke_positional(any_ref host, std::span<const argument> args,
+                                                argument_match_options options,
+                                                bool allow_reference) const;
+  [[nodiscard]] invoke_result invoke_positional(const_any_ref host, std::span<const argument> args,
+                                                argument_match_options options,
+                                                bool allow_reference) const;
+  [[nodiscard]] invoke_result invoke_positional(std::span<const argument> args,
+                                                argument_match_options options,
+                                                bool allow_reference) const;
 
-  const detail::method_set_record* method_set_ = nullptr;
-  std::shared_ptr<detail::registry_layer_state> layer_{};
+  overload_set(const detail::overload_set_data* data, meta::type owner,
+               const detail::member_path* path) noexcept;
+
+  meta::type owner_{};
+  const detail::member_path* path_ = nullptr;
+  const detail::overload_set_data* data_ = nullptr;
 };
 
-} // namespace caors::meta
+template <cap::access A, typename... Args>
+invoke_result type::invoke(std::string_view name, basic_any_ref<A> host, Args&&... args) const {
+  const auto group = find_method(name);
+  const detail::native_arguments<Args...> call{registry_, std::forward<Args>(args)...};
+  return group.invoke_positional(host, call.values, {}, call.allow_reference);
+}
 
-#endif
+} // namespace caors::meta

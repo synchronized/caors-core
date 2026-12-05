@@ -11,19 +11,17 @@ CAORS 当前处于 alpha 阶段，允许为模块边界、命名、所有权和�
 
 | 模块 | 候选范围 | 当前行为参考 |
 | --- | --- | --- |
-| core | 字符串名、GUID、结果、基础容器 | [core](core.md)、[error](error.md) |
+| core | 字符串名、GUID、结果、基础容器、同步订阅与广播 | [core](core.md)、[error](error.md)、[同步订阅](events.md#signal) |
 | memory | resource、allocator、默认资源、基础策略和调试资源 | [memory](memory.md) |
 | meta | registration、type、property/method、instance、value/any/any_ref/variant、capability facade | [meta](meta.md)、[属性与方法](meta-properties-and-methods.md)、[值](meta-values.md) |
-| objects | 对象身份、指针、handle、引用计数和 manager/registry 生命周期 | [object](objects.md) |
-| serialization | context、序列化入口、reader/writer、JSON/MessagePack、配置校验和 resolver | [serialization](serialization.md) |
-| events | 同步 signal/dispatcher、连接与委托 | [events](events.md) |
-| tasks | task、轻量 executor、外部 executor 适配、execution_context、inline_executor()、thread_pool、request；协程适配显式包含 | [tasks](tasks.md) |
+| objects | 对象身份、指针、handle、引用计数和宿主所有权 | [object](objects.md) |
+| serialization | 冻结 Plan 的原生读写入口、reader/writer、JSON/MessagePack | [serialization](serialization.md) |
+| events | 按事件类型排队的同步 dispatcher | [events](events.md) |
+| execution | 有界执行器、续体许可和排空 | [执行器](tasks.md) |
 | math | 基础数学值类型、变换、几何与相机 helper | [math](math.md) |
 
 具体接口与限制以对应参考和公共头为准；候选表示评估范围，不保证某个版本冻结全部接口。
-Tasks 协程等待和 MessagePack 已有实现，不再归入“尚未实现”项目。
-任务公共抽象与内置基础后端的职责分开；适用场景、调度限制和验证边界统一见
-[Tasks 定位与适用范围](tasks.md#定位与适用范围)。内置后端的功能验收不等于性能或长期运行保证。
+显式异步运行时、协程与共享完成通知处于早期开发阶段。[Async 任务与结果](tasks.md#async-任务与结果)
 
 ## 实验性入口与后续方向
 

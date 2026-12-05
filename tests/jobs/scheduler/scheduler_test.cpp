@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/execution/manual_executor.h"
+#include "caors/integration/await_job.h"
+#include "caors/jobs/parallel.h"
+#include <array>
+#include <catch2/catch_all.hpp>
+#if CAORS_HAS_BACKGROUND_THREADS
+#include "caors/execution/thread_pool.h"
+#include <barrier>
+#include <latch>
+#endif
+
+namespace {
+using namespace caors::jobs;
+using namespace caors::execution;
+void nop(job_context&) noexcept {}
+
+TEST_CASE("构图拒绝非法边及有向环") {
+  job_graph_builder builder;
+  auto a = builder.add(nop), b = builder.add(nop);
+  CHECK(builder.precede(a, a).error() == job_error::invalid);
+  CHECK(builder.precede(a, 99).error() == job_error::invalid);
+  REQUIRE(builder.precede(a, b));
+  CHECK(builder.precede(a, b).error() == job_error::duplicate_edge);
+  REQUIRE(builder.precede(b, a));
+  CHECK(std::move(builder).build().error() == job_error::cycle);
+}
+TEST_CASE("静态图接纳失败可重试，关闭后仍兑现后继，协程在原执行器读取终态") {
+  manual_executor q{0, 2}, host{1, 1};
+  scheduler s{executor_ref{q}, 1};
+  caors::async::async_runtime rt;
+  job_graph_builder builder;
+  int value{};
+  auto first = builder.add([&](job_context&) noexcept { value = 7; });
+  auto second = builder.add([&](job_context&) noexcept { value *= 6; });
+  REQUIRE(builder.precede(first, second));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto held = q.reserve_continuation();
+  REQUIRE(held);
+  CHECK(s.submit(*graph).error() == job_error::full);
+  held->reset();
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  CHECK(s.submit(*graph).error() == job_error::busy);
+  auto joined = rt.root_scope().spawn(caors::integration::await_job(*run), executor_ref{host});
+  REQUIRE(joined);
+  host.poll();
+  host.close();
+  rt.close();
+  s.close();
+  q.close();
+  CHECK(q.poll() == 1);
+  CHECK(value == 7);
+  CHECK_FALSE(run->ready());
+  CHECK(q.poll() == 1);
+  CHECK(value == 42);
+  CHECK(s.drained());
+  CHECK_FALSE(joined->ready());
+  host.poll();
+  CHECK(std::move(*joined).get() == job_status::succeeded);
+  CHECK(rt.drained());
+  CHECK(s.submit(*graph).error() == job_error::closed);
+}
+TEST_CASE("取消或失败跳过后继，完成回调恰好一次且可重入查询") {
+  manual_executor q{0, 2};
+  scheduler s{executor_ref{q}, 1};
+  job_graph_builder builder;
+  bool ran{}, nested_rejected{};
+  std::optional<job_run> handle;
+  auto a = builder.add([&](job_context& ctx) noexcept {
+    nested_rejected = !handle->wait() && !s.help_until(*handle) && s.pump(1) == 0;
+    ctx.fail();
+  });
+  auto b = builder.add([&](job_context&) noexcept { ran = true; });
+  REQUIRE(builder.precede(a, b));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  handle = *run;
+  int calls{};
+  auto observe = [&] {
+    run->on_complete(
+        caors::core::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
+          if (run->status() == status)
+            ++calls;
+        }});
+  };
+  observe();
+  SECTION("执行中显式失败") {
+    q.poll();
+    CHECK(nested_rejected);
+    CHECK(run->status() == job_status::failed);
+  }
+  SECTION("未开始时取消") {
+    REQUIRE(run->request_cancel());
+    CHECK(run->status() == job_status::cancelled);
+    q.poll();
+  }
+  observe();
+  CHECK(calls == 2);
+  CHECK_FALSE(ran);
+  CHECK_FALSE(run->request_cancel());
+  CHECK(s.drained());
+}
+TEST_CASE("有限协助轮换多个图，固定分块归约与执行顺序无关") {
+  manual_executor q{0, 12};
+  scheduler s{executor_ref{q}, 2, 1};
+  std::array<int, 8> data{};
+  auto a = parallel_for(s, data.size(), 2, [&](std::size_t i) noexcept { data[i] = int(i + 1); });
+  int other{};
+  auto b = parallel_for(s, 1, 1, [&](std::size_t) noexcept { ++other; });
+  REQUIRE(a);
+  REQUIRE(b);
+  CHECK(s.pump(0) == 0);
+  CHECK(s.pump(2) == 2);
+  CHECK(other == 1);
+  while (!s.drained())
+    q.poll();
+  auto edit = parallel_for_each(s, std::span{data}, 2, [](int& v) noexcept { v *= 2; });
+  REQUIRE(edit);
+  while (!s.drained())
+    q.poll();
+  int out{};
+  auto fold = parallel_reduce(s, std::span<const int, 8>{data}, 2, 100, out,
+                              [](int a, int b) noexcept { return a - b; });
+  REQUIRE(fold);
+#if CAORS_HAS_BACKGROUND_THREADS
+  REQUIRE(s.help_until(*fold));
+#else
+  CHECK(s.help_until(*fold).error() == job_error::forbidden);
+  CHECK(fold->wait().error() == job_error::forbidden);
+#endif
+  while (!s.drained())
+    q.poll();
+  CHECK(out == 108);
+  CHECK(parallel_for(s, 1, 0, [](std::size_t) noexcept {}).error() == job_error::invalid);
+}
+TEST_CASE("撤回 await_job 后生产者保活到图真正结束") {
+  manual_executor backend{0, 1}, host{1, 1};
+  scheduler s{executor_ref{backend}};
+  caors::async::async_runtime rt;
+  auto run = parallel_for(s, 1, 1, [](std::size_t) noexcept {});
+  REQUIRE(run);
+  auto h = rt.root_scope().spawn(caors::integration::await_job(*run), executor_ref{host});
+  REQUIRE(h);
+  host.poll();
+  REQUIRE(h->request_cancel());
+  host.poll();
+  CHECK(h->cancelled());
+  CHECK_FALSE(rt.drained());
+  CHECK_FALSE(run->ready());
+  backend.poll();
+  CHECK(rt.drained());
+  CHECK(run->status() == job_status::succeeded);
+}
+TEST_CASE("长链受每轮预算约束，显式协助可与自动调度交错") {
+  manual_executor queue{0, 12};
+  scheduler s{executor_ref{queue}, 3};
+  int next{};
+  bool ordered = true;
+  job_graph_builder builder;
+  for (int i = 0; i < 12; ++i) {
+    auto id = builder.add([&, i](job_context&) noexcept { ordered &= next++ == i; });
+    if (id)
+      REQUIRE(builder.precede(id - 1, id));
+  }
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  queue.close();
+  CHECK(queue.poll() == 1);
+  CHECK(next == 3);
+  CHECK(s.pump(2) == 2);
+  CHECK(next == 5);
+  while (!s.drained())
+    queue.poll();
+  CHECK(next == 12);
+  CHECK(ordered);
+  CHECK(run->status() == job_status::succeeded);
+}
+#if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("取消在途节点后等待真实退出才发布终态") {
+  thread_pool pool{{.worker_count = 1, .queue_capacity = 0, .continuation_capacity = 2}};
+  scheduler s{executor_ref{pool}};
+  std::latch entered{1}, release{1};
+  bool cleaned{}, successor{};
+  job_graph_builder builder;
+  auto a = builder.add([&](job_context& ctx) noexcept {
+    entered.count_down();
+    release.wait();
+    cleaned = ctx.stop_requested();
+  });
+  auto b = builder.add([&](job_context&) noexcept { successor = true; });
+  REQUIRE(builder.precede(a, b));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  entered.wait();
+  CHECK(run->request_cancel());
+  CHECK_FALSE(run->ready());
+  release.count_down();
+  auto status = run->wait();
+  REQUIRE(status);
+  CHECK(*status == job_status::cancelled);
+  CHECK(cleaned);
+  CHECK_FALSE(successor);
+  REQUIRE(pool.join());
+}
+TEST_CASE("两个 worker 并行发布数据，依赖合并后可见") {
+  thread_pool pool{{.worker_count = 2, .queue_capacity = 0, .continuation_capacity = 4}};
+  scheduler s{executor_ref{pool}, 1};
+  std::barrier together{2};
+  std::array<int, 2> values{};
+  int sum{};
+  job_graph_builder builder;
+  auto a = builder.add([&](job_context&) noexcept {
+    together.arrive_and_wait();
+    values[0] = 20;
+  });
+  auto b = builder.add([&](job_context&) noexcept {
+    together.arrive_and_wait();
+    values[1] = 22;
+  });
+  auto c = builder.add([&](job_context&) noexcept { sum = values[0] + values[1]; });
+  REQUIRE(builder.precede(a, c));
+  REQUIRE(builder.precede(b, c));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  for (int i = 0; i < 25; ++i) {
+    auto run = s.submit(*graph);
+    REQUIRE(run);
+    REQUIRE(run->wait());
+    CHECK(sum == 42);
+  }
+  s.close();
+  REQUIRE(pool.join());
+  CHECK(s.drained());
+}
+#endif
+} // namespace

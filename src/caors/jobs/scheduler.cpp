@@ -1,0 +1,396 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/jobs/scheduler.h"
+#include "caors/execution/current.h"
+#include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <stdexcept>
+
+namespace caors::jobs {
+namespace {
+bool terminal(job_status s) noexcept {
+  return s == job_status::succeeded || s == job_status::cancelled || s == job_status::failed;
+}
+thread_local bool executing_job{};
+struct job_guard {
+  bool previous = std::exchange(executing_job, true);
+  ~job_guard() { executing_job = previous; }
+};
+bool may_block() noexcept {
+  return config::has_background_threads && !executing_job && !execution::current_executor();
+}
+}
+namespace detail {
+struct graph_data {
+  std::vector<job_function> jobs;
+  std::vector<std::vector<job_id>> edges;
+  std::vector<std::size_t> indegrees;
+  std::vector<std::vector<job_id>> levels;
+  std::atomic<bool> busy{};
+};
+struct scheduler_state {
+  scheduler_state(execution::executor_ref executor, std::size_t size, std::size_t width)
+      : target(executor), budget(size), max_pumps(width) {}
+  execution::executor_ref target;
+  const std::size_t budget;
+  const std::size_t max_pumps;
+  std::mutex mutex;
+  std::condition_variable changed;
+  std::vector<std::shared_ptr<run_state>> runs;
+  std::size_t cursor{}, deliveries{};
+  bool closed{};
+};
+struct run_state {
+  using callback = core::unique_function<void(job_status) noexcept>;
+  struct batch {
+    std::size_t waiting{};
+    std::size_t available{};
+    std::size_t begin{}, end{};
+  };
+  run_state(std::shared_ptr<scheduler_state> scheduler, std::shared_ptr<graph_data> data)
+      : owner(std::move(scheduler)), graph(std::move(data)), indegrees(graph->indegrees),
+        batch_of(indegrees.size()), taken(indegrees.size()), remaining(indegrees.size()) {
+    ready_nodes.reserve(remaining);
+    posted.reserve(remaining);
+    for (const auto& level : graph->levels) {
+      const auto size = (std::min)(owner->budget, 1 + (level.size() - 1) / owner->max_pumps);
+      for (std::size_t i = 0; i < level.size(); ++i) {
+        if (i % size == 0) {
+          batches.emplace_back();
+          batches.back().begin = members.size();
+        }
+        members.push_back(level[i]);
+        batches.back().end = members.size();
+        batch_of[level[i]] = batches.size() - 1;
+        ++batches.back().waiting;
+      }
+    }
+    for (job_id id = 0; id < indegrees.size(); ++id)
+      if (!indegrees[id])
+        make_ready(id);
+  }
+  std::shared_ptr<scheduler_state> owner;
+  std::shared_ptr<graph_data> graph;
+  std::vector<std::size_t> indegrees, batch_of;
+  std::vector<bool> taken;
+  std::vector<job_id> members;
+  std::vector<batch> batches;
+  std::vector<job_id> ready_nodes;
+  std::vector<std::size_t> posted;
+  std::vector<execution::continuation_permit> permits;
+  std::vector<callback> callbacks;
+  std::size_t next_node{}, next_batch{}, ready_count{}, remaining{}, running{}, active_pumps{};
+  job_status status{job_status::pending};
+  std::atomic<job_status> intent{job_status::running};
+
+  void make_ready(job_id id) noexcept {
+    ready_nodes.push_back(id);
+    ++ready_count;
+    auto index = batch_of[id];
+    auto& b = batches[index];
+    ++b.available;
+    if (--b.waiting == 0)
+      posted.push_back(index);
+  }
+  bool available() const noexcept { return intent == job_status::running && ready_count; }
+  job_id take(job_id id) noexcept {
+    taken[id] = true;
+    --ready_count;
+    --batches[batch_of[id]].available;
+    ++running;
+    status = job_status::running;
+    return id;
+  }
+  job_id take_next() noexcept {
+    while (taken[ready_nodes[next_node]])
+      ++next_node;
+    return take(ready_nodes[next_node++]);
+  }
+  void execute(job_id id) noexcept {
+    {
+      job_guard guard;
+      job_context ctx{*this};
+      graph->jobs[id](ctx);
+    }
+    std::lock_guard lock{owner->mutex};
+    --running;
+    --remaining;
+    if (intent == job_status::running)
+      for (auto successor : graph->edges[id])
+        if (!--indegrees[successor])
+          make_ready(successor);
+    owner->changed.notify_all();
+  }
+  // 每组完全就绪的节点提供一次有预算的驱动机会。普通队列满或关闭后仍可兑现。
+  static void dispatch(const std::shared_ptr<run_state>& run) noexcept {
+    auto& s = *run->owner;
+    for (;;) {
+      execution::continuation_permit permit;
+      std::size_t index;
+      {
+        std::lock_guard lock{s.mutex};
+        if (terminal(run->status) || run->intent != job_status::running ||
+            run->next_batch == run->posted.size() || run->active_pumps == s.max_pumps)
+          return;
+        index = run->posted[run->next_batch++];
+        if (!run->batches[index].available)
+          continue;
+        permit = std::move(run->permits[index]);
+        ++s.deliveries;
+        ++run->active_pumps;
+      }
+      execution::work_item pump{[run, index]() noexcept {
+        auto& s = *run->owner;
+        auto pos = run->batches[index].begin;
+        const auto end = run->batches[index].end;
+        for (std::size_t i = 0; i < s.budget; ++i) {
+          job_id id;
+          {
+            std::lock_guard lock{s.mutex};
+            if (!run->available())
+              break;
+            while (pos < end && run->taken[run->members[pos]])
+              ++pos;
+            id = pos < end ? run->take(run->members[pos++]) : run->take_next();
+          }
+          run->execute(id);
+        }
+        finish(run);
+        {
+          std::lock_guard lock{s.mutex};
+          --run->active_pumps;
+        }
+        dispatch(run);
+        std::lock_guard lock{s.mutex};
+        --s.deliveries;
+        s.changed.notify_all();
+      }};
+      if (!permit.try_post(std::move(pump)))
+        CAORS_FATAL("invalid jobs pump permit");
+    }
+  }
+  static void finish(std::shared_ptr<run_state> run) noexcept {
+    auto& s = *run->owner;
+    std::vector<callback> notify;
+    std::vector<execution::continuation_permit> unused;
+    job_status final;
+    {
+      std::lock_guard lock{s.mutex};
+      final = run->intent.load();
+      if (terminal(run->status) || run->running || (run->remaining && final == job_status::running))
+        return;
+      if (final == job_status::running)
+        final = job_status::succeeded;
+      run->status = final;
+      run->graph->busy.store(false);
+      notify.swap(run->callbacks);
+      unused.swap(run->permits);
+      s.changed.notify_all();
+    }
+    unused.clear();
+    {
+      job_guard guard;
+      for (auto& cb : notify)
+        cb(final);
+    }
+    notify.clear();
+    std::lock_guard lock{s.mutex};
+    std::erase(s.runs, run);
+    s.changed.notify_all();
+  }
+};
+} // namespace detail
+
+job_id job_graph_builder::add(job_function job) {
+  const auto id = jobs_.size();
+  edges_.resize(id + 1);
+  jobs_.push_back(std::move(job));
+  return id;
+}
+result<void, job_error> job_graph_builder::precede(job_id before, job_id after) {
+  if (before >= jobs_.size() || after >= jobs_.size() || before == after)
+    return unexpected{job_error::invalid};
+  auto& edges = edges_[before];
+  if (std::find(edges.begin(), edges.end(), after) != edges.end())
+    return unexpected{job_error::duplicate_edge};
+  edges.push_back(after);
+  return {};
+}
+result<job_graph, job_error> job_graph_builder::build() && {
+  auto data = std::make_shared<detail::graph_data>();
+  data->indegrees.resize(jobs_.size());
+  for (job_id i = 0; i < jobs_.size(); ++i) {
+    if (!jobs_[i])
+      return unexpected{job_error::invalid};
+    for (auto to : edges_[i])
+      ++data->indegrees[to];
+  }
+  auto counts = data->indegrees;
+  std::vector<job_id> level;
+  for (job_id i = 0; i < counts.size(); ++i)
+    if (!counts[i])
+      level.push_back(i);
+  std::size_t visited{};
+  while (!level.empty()) {
+    visited += level.size();
+    std::vector<job_id> next;
+    for (auto id : level)
+      for (auto to : edges_[id])
+        if (!--counts[to])
+          next.push_back(to);
+    data->levels.push_back(std::move(level));
+    level = std::move(next);
+  }
+  if (visited != jobs_.size())
+    return unexpected{job_error::cycle};
+  data->jobs = std::move(jobs_);
+  data->edges = std::move(edges_);
+  return job_graph{std::move(data)};
+}
+bool job_context::stop_requested() const noexcept { return run_.intent != job_status::running; }
+void job_context::fail() noexcept { run_.intent.store(job_status::failed); }
+job_status job_run::status() const noexcept {
+  std::lock_guard lock{state_->owner->mutex};
+  return state_->status;
+}
+bool job_run::ready() const noexcept { return terminal(status()); }
+bool job_run::request_cancel() const noexcept {
+  {
+    std::lock_guard lock{state_->owner->mutex};
+    auto expected = job_status::running;
+    if (terminal(state_->status) ||
+        !state_->intent.compare_exchange_strong(expected, job_status::cancelled))
+      return false;
+  }
+  detail::run_state::finish(state_);
+  return true;
+}
+result<job_status, job_error> job_run::wait() const {
+  if (!may_block())
+    return unexpected{job_error::forbidden};
+  auto& s = *state_->owner;
+  std::unique_lock lock{s.mutex};
+  s.changed.wait(lock, [&] { return terminal(state_->status); });
+  return state_->status;
+}
+void job_run::on_complete(detail::run_state::callback cb) const {
+  if (!cb)
+    return;
+  job_status final;
+  {
+    std::lock_guard lock{state_->owner->mutex};
+    final = state_->status;
+    if (!terminal(final)) {
+      state_->callbacks.push_back(std::move(cb));
+      return;
+    }
+  }
+  cb(final);
+}
+scheduler::scheduler(execution::executor_ref target, std::size_t budget, std::size_t width)
+    : state_(std::make_shared<detail::scheduler_state>(target, budget, width)) {
+  if (!budget || !width) {
+#if CAORS_HAS_EXCEPTIONS
+    throw std::invalid_argument{"jobs batch size and pump count must be positive"};
+#else
+    CAORS_FATAL("jobs batch size and pump count must be positive");
+#endif
+  }
+}
+scheduler::~scheduler() {
+  if (!drained())
+    CAORS_FATAL("jobs scheduler destroyed before drain");
+}
+result<job_run, job_error> scheduler::submit(const job_graph& graph) {
+  auto& s = *state_;
+  if (!graph.data_)
+    return unexpected{job_error::invalid};
+  {
+    std::lock_guard lock{s.mutex};
+    if (s.closed)
+      return unexpected{job_error::closed};
+    if (graph.data_->busy)
+      return unexpected{job_error::busy};
+  }
+  auto run = std::make_shared<detail::run_state>(state_, graph.data_);
+  run->permits.reserve(run->batches.size());
+  for (std::size_t i = 0; i < run->batches.size(); ++i) {
+    auto permit = s.target.reserve_continuation();
+    if (!permit)
+      return unexpected{permit.error() == execution::submit_error::closed ? job_error::closed
+                                                                          : job_error::full};
+    run->permits.push_back(std::move(*permit));
+  }
+  {
+    std::lock_guard lock{s.mutex};
+    if (s.closed)
+      return unexpected{job_error::closed};
+    s.runs.push_back(run);
+    if (graph.data_->busy.exchange(true)) {
+      s.runs.pop_back();
+      return unexpected{job_error::busy};
+    }
+    s.changed.notify_all();
+  }
+  detail::run_state::finish(run);
+  detail::run_state::dispatch(run);
+  return job_run{std::move(run)};
+}
+void scheduler::close() noexcept {
+  std::lock_guard lock{state_->mutex};
+  state_->closed = true;
+}
+bool scheduler::drained() const noexcept {
+  std::lock_guard lock{state_->mutex};
+  return state_->runs.empty() && !state_->deliveries;
+}
+std::size_t scheduler::pump(std::size_t budget) noexcept {
+  if (executing_job)
+    return 0;
+  auto& s = *state_;
+  std::size_t done{};
+  while (done < budget) {
+    std::shared_ptr<detail::run_state> run;
+    job_id id{};
+    {
+      std::lock_guard lock{s.mutex};
+      for (std::size_t i = 0; i < s.runs.size(); ++i) {
+        s.cursor %= s.runs.size();
+        auto candidate = s.runs[s.cursor++];
+        if (candidate->available()) {
+          run = std::move(candidate);
+          id = run->take_next();
+          break;
+        }
+      }
+    }
+    if (!run)
+      break;
+    run->execute(id);
+    detail::run_state::finish(run);
+    detail::run_state::dispatch(run);
+    ++done;
+  }
+  return done;
+}
+result<job_status, job_error> scheduler::help_until(const job_run& run) {
+  if (run.state_->owner != state_)
+    return unexpected{job_error::invalid};
+  if (!may_block())
+    return unexpected{job_error::forbidden};
+  while (!run.ready()) {
+    if (pump(1))
+      continue;
+    std::unique_lock lock{state_->mutex};
+    state_->changed.wait(lock, [&] {
+      return terminal(run.state_->status) ||
+             std::any_of(state_->runs.begin(), state_->runs.end(),
+                         [](const auto& r) { return r->available(); });
+    });
+  }
+  return run.status();
+}
+} // namespace caors::jobs

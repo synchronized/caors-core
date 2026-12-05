@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#pragma once
+
+#include "caors/base/string.h"
+#include "caors/base/vector.h"
+#include "caors/core/value/value.h"
+#include "caors/meta/registry_ref.h"
+#include "caors/meta/value/value_ref.h"
+#include "caors/serialization/cap/codec.h"
+#include "caors/serialization/data_schema.h"
+#include "caors/serialization/metadata.h"
+#include "caors/serialization/reader.h"
+#include "caors/serialization/writer.h"
+
+namespace caors::serialization {
+namespace detail {
+struct plan_set_data;
+struct format_plan;
+}
+
+/** @brief 根需要的操作，可在注册时组合。 */
+enum class plan_operation : unsigned { capture = 1, construct = 2, restore_into = 4, replace = 8 };
+constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept {
+  return static_cast<plan_operation>(static_cast<unsigned>(a) | static_cast<unsigned>(b));
+}
+
+/** @brief 一次非空领域引用。域和声明目标的类型 ID 仅在当前 runtime 内有效。 */
+struct reference_occurrence {
+  base::guid id;
+  base::type_id domain;
+  base::type_id target_type;
+  /** @brief 从存档根到引用的字段名和十进制下标；映射条目另带 key/value。 */
+  base::vector<base::string> path;
+};
+
+/** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
+class plan final {
+public:
+  /** @brief 返回编译根在本注册代中的原生类型，可用于借用宿主。 */
+  [[nodiscard]] CAORS_API meta::type root_type() const noexcept;
+  /** @brief 冻结当前根所选的全部逻辑策略。返回的契约与注册代、原生操作和计划寿命独立。 */
+  [[nodiscard]] CAORS_API result<data_schema, schema_error> export_schema() const;
+  /** @brief 按冻结契约遍历存档，返回每处引用的拥有副本，重复目标分别报告。
+   * 输入仅在调用期间借用。失败时返回诊断，结果使用 result_resource。 */
+  [[nodiscard]] CAORS_API result<base::vector<reference_occurrence>, plan_error>
+  scan_references(reader_node input, execution_options options = {}) const;
+  [[nodiscard]] result<base::vector<reference_occurrence>, plan_error>
+  scan_references(const core::value& input, execution_options options = {}) const {
+    return scan_references(reader_node{input}, options);
+  }
+  /** @brief 从同代同类型的原生根采集不可变值。 */
+  [[nodiscard]] CAORS_API result<core::value, plan_error>
+  capture(meta::const_any_ref root, execution_options options = {}) const;
+  /** @brief 将当前根按完整逻辑协议写入调用方提供的事件接收器。失败时接收器可能已收到部分事件。 */
+  [[nodiscard]] CAORS_API result<void, plan_error> write(writer& output, meta::const_any_ref root,
+                                                         execution_options options = {}) const;
+  /** @brief 值构造并恢复新对象，返回的 Any 拥有结果。 */
+  [[nodiscard]] CAORS_API result<meta::any, plan_error>
+  construct(reader_node input, execution_options options = {}) const;
+  /** @brief 构造完整候选并安装，候选失败时保留目标。 */
+  [[nodiscard]] CAORS_API result<void, plan_error>
+  replace(const meta::value_ref& target, reader_node input, execution_options options = {}) const;
+  /** @brief 先预检输入，再原地写入；原生 setter 失败可能留下先前写入。 */
+  [[nodiscard]] CAORS_API result<void, plan_error>
+  restore_into(const meta::any_ref& target, reader_node input,
+               execution_options options = {}) const;
+  /** @brief 借用已有不可变值并走相同的节点读取协议。 */
+  [[nodiscard]] result<meta::any, plan_error> construct(const core::value& input,
+                                                        execution_options options = {}) const {
+    return construct(reader_node{input}, options);
+  }
+  [[nodiscard]] result<void, plan_error> replace(const meta::value_ref& target,
+                                                 const core::value& input,
+                                                 execution_options options = {}) const {
+    return replace(target, reader_node{input}, options);
+  }
+  [[nodiscard]] result<void, plan_error> restore_into(const meta::any_ref& target,
+                                                      const core::value& input,
+                                                      execution_options options = {}) const {
+    return restore_into(target, reader_node{input}, options);
+  }
+
+private:
+  friend class plan_set_ref;
+  friend struct detail::format_plan;
+  error prepare_capture(const meta::const_any_ref& root, execution_options& limits) const;
+  plan(const detail::plan_set_data* data, std::size_t index, plan_operation operations)
+      : data_(data), index_(index), operations_(operations) {}
+  bool permits(plan_operation operation) const noexcept {
+    return (static_cast<unsigned>(operations_) & static_cast<unsigned>(operation)) != 0;
+  }
+  const detail::plan_set_data* data_;
+  std::size_t index_;
+  plan_operation operations_;
+};
+
+/** @brief 共享持有注册代和不可变计划。可并发查询及执行。 */
+class plan_set_ref final {
+public:
+  /** @brief 查询同代的显式根，子计划不能隐式提升为根。 */
+  [[nodiscard]] CAORS_API result<plan, plan_error> find(meta::type type) const;
+
+private:
+  friend class plan_set_builder;
+  explicit plan_set_ref(std::shared_ptr<const detail::plan_set_data> data)
+      : data_(std::move(data)) {}
+  std::shared_ptr<const detail::plan_set_data> data_;
+};
+
+/** @brief 为显式根和可达属性编译请求的操作。失败时不发布部分结果。 */
+class plan_set_builder final {
+public:
+  explicit plan_set_builder(meta::registry_ref registry) : registry_(std::move(registry)) {}
+  /** @brief 添加同代类型作为可独立采集的根。重复登记会合并操作要求。 */
+  [[nodiscard]] CAORS_API error add_root(meta::type type,
+                                         plan_operation operations = plan_operation::capture);
+  template <typename T>
+  [[nodiscard]] error add_root(plan_operation operations = plan_operation::capture) {
+    return add_root(registry_.resolve<T>(), operations);
+  }
+  [[nodiscard]] CAORS_API result<plan_set_ref, plan_error> build() const;
+
+private:
+  meta::registry_ref registry_;
+  base::vector<std::pair<meta::type, plan_operation>> roots_;
+};
+
+} // namespace caors::serialization

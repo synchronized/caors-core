@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include "caors/adapters/stl.h"
 #include "caors/memory.h"
 #include "caors/meta.h"
-#include "caors/meta/value/capabilities.h"
+#include "caors/meta/cap/intrinsic_traits.h"
+#include "caors/meta/error.h"
 #include "caors/registration.h"
 
 #include <catch2/catch_all.hpp>
@@ -86,20 +86,22 @@ struct indirect_value_holder {
 };
 
 [[nodiscard]] inline bool type_result_ok(caors::error result) noexcept {
-  return result.succeeded() || result.value() == caors::errc::duplicate_id;
+  return result.succeeded() || result == caors::meta::registration_errc::duplicate_id;
 }
 
-template <typename T> void require_registered_type(std::string_view name) {
-  REQUIRE(type_result_ok(caors::registration::type_<T>(name).commit()));
+template <typename T>
+void require_registered_type(caors::meta::registry& registry, std::string_view name) {
+  REQUIRE(type_result_ok(caors::registration::type_<T>(registry, name).commit()));
 }
 
-inline void require_value_test_meta() {
-  require_registered_type<any_resource_value>("caors.test.meta.any_resource_value");
+inline void require_value_test_meta(caors::meta::registry& registry) {
+  require_registered_type<any_resource_value>(registry, "caors.test.meta.any_resource_value");
 }
 
-[[nodiscard]] inline caors::meta::property require_reflected_field(std::string_view type_name,
+[[nodiscard]] inline caors::meta::property require_reflected_field(caors::meta::registry& registry,
+                                                                   std::string_view type_name,
                                                                    std::string_view field_name) {
-  auto reflected = caors::meta::find(type_name);
+  auto reflected = caors::meta::find(registry, type_name);
   REQUIRE(reflected);
   auto field = reflected.find_property(field_name);
   REQUIRE(field);

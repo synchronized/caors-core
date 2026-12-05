@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#pragma once
+
+#include "caors/async/runtime.h"
+#include "caors/execution/timer_service.h"
+
+namespace caors::async {
+
+/** @brief 操作超过截止时间，且被限时的协程已经结束清理。 */
+class operation_timed_out : public std::exception {
+public:
+  const char* what() const noexcept override { return "CAORS operation timed out"; }
+};
+
+namespace detail {
+using timer_clock = execution::timer_service::clock;
+
+inline timer_clock::time_point deadline_after(timer_clock::duration delay) noexcept {
+  const auto now = timer_clock::now();
+  if (delay <= timer_clock::duration::zero())
+    return now;
+  const auto last = (timer_clock::time_point::max)();
+  return now > last - delay ? last : now + delay;
+}
+
+struct timer_environment : std::suspend_never {
+  promise_base* promise{};
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
+    promise = &h.promise();
+    return false;
+  }
+  promise_base& await_resume() const noexcept { return *promise; }
+};
+
+enum class timer_outcome { pending, expired, cancelled, completed };
+
+class task_timer {
+public:
+  task_timer(promise_base& p, timer_clock::time_point deadline, std::stop_source* child = nullptr)
+      : service_(p.runtime->timers()), child_(child) {
+    if (!service_)
+      raise(std::logic_error{"async runtime has no timer service"});
+    auto handle = service_->schedule_at(
+        deadline, *p.executor, work_item{[this]() noexcept { deliver(timer_outcome::expired); }},
+        work_item{[this]() noexcept { deliver(timer_outcome::cancelled); }});
+    if (!handle)
+      raise(std::runtime_error{"cannot schedule async timer"});
+    handle_ = *handle;
+  }
+
+  void cancel() noexcept {
+    decide(timer_outcome::cancelled);
+    (void)service_->cancel(handle_);
+  }
+
+  void finish(timer_clock::time_point deadline) noexcept {
+    decide(timer_clock::now() >= deadline ? timer_outcome::expired : timer_outcome::completed);
+    (void)service_->cancel(handle_);
+  }
+
+  timer_outcome outcome() const noexcept { return outcome_.load(); }
+
+  bool wait(frame continuation) noexcept {
+    std::lock_guard lock{mutex_};
+    if (delivered_)
+      return false;
+    continuation_ = continuation;
+    return true;
+  }
+
+private:
+  void decide(timer_outcome result) noexcept {
+    auto expected = timer_outcome::pending;
+    if (outcome_.compare_exchange_strong(expected, result) && child_ &&
+        result != timer_outcome::completed)
+      child_->request_stop();
+  }
+
+  void deliver(timer_outcome result) noexcept {
+    decide(result);
+    frame next;
+    {
+      std::lock_guard lock{mutex_};
+      delivered_ = true;
+      next = continuation_;
+    }
+    // 定时服务已将此回调排入原执行器。恢复后本对象可能随协程帧释放。
+    if (next.handle)
+      resume(next);
+  }
+
+  execution::timer_service* service_;
+  std::stop_source* child_;
+  execution::timer_handle handle_;
+  std::atomic<timer_outcome> outcome_{timer_outcome::pending};
+  std::mutex mutex_;
+  bool delivered_{};
+  frame continuation_{};
+};
+
+struct timer_wait : std::suspend_always {
+  task_timer& timer;
+  template <class P> bool await_suspend(std::coroutine_handle<P> h) const noexcept {
+    return timer.wait({h, &h.promise()});
+  }
+};
+struct cancel_timer {
+  task_timer& timer;
+  void operator()() const noexcept { timer.cancel(); }
+};
+} // namespace detail
+
+/** @brief 等到单调时钟的截止时间。请求取消或定时服务关闭时报告 operation_cancelled。 */
+inline task<void> sleep_until(execution::timer_service::clock::time_point deadline) {
+  auto& p = co_await detail::timer_environment{};
+  if (p.token.stop_requested())
+    detail::raise(operation_cancelled{});
+  if (deadline <= detail::timer_clock::now())
+    co_return;
+  detail::task_timer timer{p, deadline};
+  std::stop_callback cancel{p.token, detail::cancel_timer{timer}};
+  co_await detail::timer_wait{{}, timer};
+  if (timer.outcome() == detail::timer_outcome::cancelled)
+    detail::raise(operation_cancelled{});
+}
+
+/** @brief 从协程开始执行时计算相对时长，非正时长可立即完成。 */
+inline task<void> sleep_for(execution::timer_service::clock::duration delay) {
+  co_await sleep_until(detail::deadline_after(delay));
+}
+
+/** @brief 限制子任务的执行时长，超时请求协作取消，等子任务及定时回调清理后报告超时。 */
+template <class T>
+task<T> with_timeout(task<T> input, execution::timer_service::clock::duration delay) {
+  auto& p = co_await detail::timer_environment{};
+  if (p.token.stop_requested())
+    detail::raise(operation_cancelled{});
+  if (delay <= detail::timer_clock::duration::zero())
+    detail::raise(operation_timed_out{});
+  const auto deadline = detail::deadline_after(delay);
+  std::stop_source child;
+  detail::task_timer timer{p, deadline, &child};
+  std::stop_callback cancel{p.token, detail::cancel_timer{timer}};
+  // 只替换本层包装协程的令牌，子任务自然继承；调用方和同级任务仍使用原令牌。
+  p.token = child.get_token();
+  std::optional<std::conditional_t<std::is_void_v<T>, std::monostate, T>> value;
+  std::exception_ptr error;
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    if (!p.token.stop_requested()) {
+      if constexpr (std::is_void_v<T>)
+        co_await std::move(input);
+      else
+        value.emplace(co_await std::move(input));
+    }
+#if CAORS_HAS_EXCEPTIONS
+  } catch (...) {
+    error = std::current_exception();
+  }
+#endif
+  timer.finish(deadline);
+  co_await detail::timer_wait{{}, timer};
+  if (timer.outcome() == detail::timer_outcome::expired)
+    detail::raise(operation_timed_out{});
+  if (timer.outcome() == detail::timer_outcome::cancelled)
+    detail::raise(operation_cancelled{});
+  if (error)
+    std::rethrow_exception(error);
+  if constexpr (!std::is_void_v<T>)
+    co_return std::move(*value);
+}
+} // namespace caors::async

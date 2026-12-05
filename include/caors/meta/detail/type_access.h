@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#ifndef CAORS_META_DETAIL_TYPE_ACCESS_H_
-#define CAORS_META_DETAIL_TYPE_ACCESS_H_
+#pragma once
 
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/type.h"
-
-#include <memory>
 
 namespace caors::meta::detail {
 
@@ -19,28 +16,24 @@ namespace caors::meta::detail {
  */
 class type_access final {
 public:
-  [[nodiscard]] static type make(const registry* registry, const type_record* data,
-                                 std::shared_ptr<registry_layer_state> layer = {}) noexcept {
-    return type{registry, data, std::move(layer)};
+  [[nodiscard]] static type make(const registry* registry, const type_data* data) noexcept {
+    return type{registry, data ? data->descriptor : nullptr, data};
   }
 
   [[nodiscard]] static const registry* registry_of(const type& value) noexcept {
     return value.registry_;
   }
 
-  [[nodiscard]] CAORS_API static const type_record* data_of(const type& value) noexcept;
-
-  [[nodiscard]] static const std::shared_ptr<registry_layer_state>&
-  layer_of(const type& value) noexcept {
-    return value.layer_;
+  [[nodiscard]] static type from_native(const registry* registry,
+                                        const type_descriptor* native) noexcept {
+    return type{registry, native, nullptr};
   }
-
-  [[nodiscard]] static const type_record* registered_data_of(const type& value) noexcept {
-    const type_record* data = data_of(value);
-    return data != nullptr && data->registered() ? data : nullptr;
+  [[nodiscard]] static const type_descriptor* native_of(const type& value) noexcept {
+    return value.native_;
+  }
+  [[nodiscard]] static const type_data* registered_data_of(const type& value) noexcept {
+    return value.data_;
   }
 };
 
 } // namespace caors::meta::detail
-
-#endif

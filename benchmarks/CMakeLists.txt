@@ -17,7 +17,7 @@ target_sources(
           meta/value_bench.cpp
           math/math_bench.cpp
           serialization/serialization_bench.cpp
-          tasks/coroutine_bench.cpp
+          async/coroutine_bench.cpp
           memory/pool_bench.cpp
           memory/allocation_samples.cpp)
 target_compile_features(caors_benchmarks PRIVATE cxx_std_20)
@@ -27,8 +27,16 @@ target_link_libraries(caors_benchmarks PRIVATE caors::caors ctrack::ctrack)
 
 set_target_properties(caors_benchmarks PROPERTIES FOLDER "Benchmarks")
 
-add_executable(caors_scheduler_benchmarks tasks/scheduler_bench.cpp)
+add_executable(caors_scheduler_benchmarks execution/scheduler_bench.cpp)
 target_compile_features(caors_scheduler_benchmarks PRIVATE cxx_std_20)
 caors_target_compile_warnings(caors_scheduler_benchmarks)
 target_link_libraries(caors_scheduler_benchmarks PRIVATE caors::caors)
 set_target_properties(caors_scheduler_benchmarks PROPERTIES FOLDER "Benchmarks")
+
+if(NOT EMSCRIPTEN)
+  add_executable(caors_foundation_benchmarks foundation_bench.cpp)
+  target_compile_features(caors_foundation_benchmarks PRIVATE cxx_std_20)
+  caors_target_compile_warnings(caors_foundation_benchmarks)
+  target_link_libraries(caors_foundation_benchmarks PRIVATE caors::caors)
+  set_target_properties(caors_foundation_benchmarks PROPERTIES FOLDER "Benchmarks")
+endif()

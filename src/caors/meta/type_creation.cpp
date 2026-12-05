@@ -1,117 +1,84 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/type_creation.h"
+#include "caors/meta/construction.h"
+#include "caors/meta/value/detail/any_construction.h"
+#include "caors/meta/registry_ref.h"
 
-#include "caors/meta/capability_facade.h"
-#include "caors/meta/constructor.h"
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/value_ops.h"
+#include "caors/meta/native_type_ops.h"
 
 #include "detail/registry_state.h"
 
 namespace caors::meta {
 
-owned_value factory_capability::construct_owned(memory::memory_resource* result_resource) const {
-  const detail::layer_call_guard guard{detail::type_access::layer_of(type_)};
-  if (!guard || !valid()) {
-    return {};
+result<any> construction::invoke(const registry_ref& registry, type target,
+                                 std::span<any> arguments, memory_resource* resource) const {
+  if (!registry.owns(target) || !belongs_to(target) || arguments.size() != parameters_.size())
+    return unexpected{error{registration_errc::invalid_argument}};
+  for (std::size_t i = 0; i < arguments.size(); ++i) {
+    const auto actual = arguments[i].get_type();
+    if (!registry.owns(actual) || actual.id() != parameters_[i].native)
+      return unexpected{error{registration_errc::invalid_type}};
   }
-  void* value = ops_->construct(result_resource);
-  return make_owned_value(get_type(), value, result_resource, ops_->destroy);
+  if (resource_factory_)
+    return call_resource_factory(target, resource);
+  return invoke_(std::move(target), arguments, resource);
 }
 
-any factory_capability::construct(memory::memory_resource* result_resource) const {
-  return std::move(construct_owned(result_resource)).into_any();
+result<any> construction::call_resource_factory(type target, memory_resource* resource) const {
+  auto owned =
+      detail::any_construction::adopt(target, resource_factory_(resource), resource, destroy_);
+  if (!owned)
+    return unexpected{error{registration_errc::invalid_argument}};
+  return owned;
 }
 
-owned_value
-constructor_capability::construct_owned(std::span<const argument> arguments,
-                                        memory::memory_resource* result_resource) const {
-  const detail::layer_call_guard guard{detail::type_access::layer_of(type_)};
-  if (!guard || !matches(arguments.size())) {
-    return {};
+namespace {
+bool arguments_belong_to(type target, std::span<const argument> args) noexcept {
+  const auto* registry = detail::type_access::registry_of(target);
+  if (registry && registry->frozen()) {
+    for (const auto& arg : args)
+      if (detail::type_access::registry_of(arg.get_type()) != registry)
+        return false;
   }
-  void* value = ops_->construct(result_resource, arguments);
-  return make_owned_value(get_type(), value, result_resource, ops_->destroy);
+  return true;
+}
+} // namespace
+
+const construction* type::find_construction(construction_source source,
+                                            std::span<const argument> args) const noexcept {
+  if (!arguments_belong_to(*this, args))
+    return nullptr;
+  const construction* selected = nullptr;
+  for (const auto& signature : constructions()) {
+    if (signature.source() == source && signature.matches(args)) {
+      if (selected)
+        return nullptr;
+      selected = &signature;
+    }
+  }
+  return selected;
 }
 
-any constructor_capability::construct(std::span<const argument> arguments,
-                                      memory::memory_resource* result_resource) const {
-  return std::move(construct_owned(arguments, result_resource)).into_any();
+result<any> construction::invoke(type target, std::span<const argument> args,
+                                 memory_resource* resource) const {
+  if (!belongs_to(target))
+    return unexpected{error{registration_errc::invalid_argument}};
+  if (!arguments_belong_to(target, args) || !matches(args))
+    return unexpected{error{registration_errc::invalid_type}};
+  if (resource_factory_)
+    return call_resource_factory(target, resource);
+  return invoke_borrowed_(target, args, resource);
 }
 
-std::size_t type::size() const noexcept {
-  const meta::value_storage_ops* storage = get_raw_ops<meta::value_storage_ops>();
-  return storage != nullptr ? storage->layout.size : 0;
-}
+std::size_t type::size() const noexcept { return native_ ? native_->size : 0; }
 
-std::size_t type::alignment() const noexcept {
-  const meta::value_storage_ops* storage = get_raw_ops<meta::value_storage_ops>();
-  return storage != nullptr ? storage->layout.alignment : 0;
-}
+std::size_t type::alignment() const noexcept { return native_ ? native_->alignment : 0; }
 
 bool type::value_constructible() const noexcept {
-  const meta::value_storage_ops* storage = get_raw_ops<meta::value_storage_ops>();
-  return storage != nullptr && storage->ops.default_construct != nullptr &&
-         storage->ops.destroy != nullptr;
-}
-
-bool type::constructible() const noexcept { return constructible(0); }
-
-bool type::constructible(std::size_t argument_count) const noexcept {
-  if (!valid()) {
-    return false;
-  }
-
-  if (argument_count == 0) {
-    const meta::factory_capability factory = get_capability<meta::factory_capability>();
-    if (factory) {
-      return true;
-    }
-  }
-
-  const meta::constructor_capability constructor = get_capability<meta::constructor_capability>();
-  if (constructor.matches(argument_count)) {
-    return true;
-  }
-
-  return argument_count == 0 && value_constructible();
-}
-
-any type::create(memory::memory_resource* result_resource) const {
-  return create(std::span<const meta::argument>{}, result_resource);
-}
-
-any type::create(std::span<const meta::argument> arguments,
-                 memory::memory_resource* result_resource) const {
-  if (!valid()) {
-    return {};
-  }
-
-  if (arguments.empty()) {
-    const meta::factory_capability factory = get_capability<meta::factory_capability>();
-    if (factory) {
-      any value = factory.construct(result_resource);
-      if (value.valid()) {
-        return value;
-      }
-    }
-  }
-
-  const meta::constructor_capability constructor = get_capability<meta::constructor_capability>();
-  if (constructor.matches(arguments.size())) {
-    any value = constructor.construct(arguments, result_resource);
-    if (value.valid()) {
-      return value;
-    }
-  }
-
-  return arguments.empty() ? create_value(result_resource) : any{};
-}
-
-any type::create_value(memory::memory_resource* result_resource) const {
-  return valid() ? any::default_construct(*this, result_resource) : any{};
+  const auto* native = native_ops();
+  return storage_ops() && native && native->value_construct;
 }
 
 } // namespace caors::meta

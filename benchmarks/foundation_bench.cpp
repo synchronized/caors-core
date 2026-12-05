@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/core/value/patch.h"
+#include "caors/execution/thread_pool.h"
+#include "caors/jobs/scheduler.h"
+
+#include <array>
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <string_view>
+#include <vector>
+
+namespace {
+using clock_type = std::chrono::steady_clock;
+
+void require(bool success) {
+  if (!success)
+    std::abort();
+}
+
+template <class F> void measure(std::string_view name, int iterations, F run) {
+  run();
+  const auto start = clock_type::now();
+  for (int i = 0; i < iterations; ++i)
+    run();
+  const auto us = std::chrono::duration<double, std::micro>(clock_type::now() - start).count();
+  std::cout << name << " us_per_iteration=" << us / iterations << '\n';
+}
+
+void measure_values() {
+  using namespace caors::core;
+  std::vector<sequence_element> items(1024, {{}, value{42}});
+  const auto shared = value::sequence(sequence_mode::positional, items).value();
+  const auto original =
+      value::record({}, std::array{record_field{"large", shared}, record_field{"n", value{1}}})
+          .value();
+  const value_patch patch{{{property_step{"n"}}, replace_value{value{2}}}};
+  const auto updated = apply_patch(original, patch).value();
+  require(updated.find_field("large")->content.as_sequence() == shared.as_sequence());
+  measure("value.copy_shared", 100000, [&] {
+    const value copy{original};
+    require(copy.as_record() == original.as_record());
+  });
+  measure("value.patch_leaf", 10000, [&] {
+    const auto applied = apply_patch(original, patch);
+    require(applied && *applied == updated);
+  });
+  measure("value.diff_leaf", 10000, [&] { require(diff(original, updated).size() == 1); });
+}
+
+void measure_graph(std::size_t workers) {
+  using namespace caors;
+  constexpr std::size_t width = 64;
+  constexpr int iterations = 1000;
+  std::array<std::uint32_t, width> results{};
+  auto compute = [](std::uint32_t seed) {
+    for (int i = 0; i < 4096; ++i)
+      seed = seed * 1664525u + 1013904223u;
+    return seed;
+  };
+  execution::thread_pool pool{{.worker_count = workers, .continuation_capacity = 128}};
+  jobs::scheduler scheduler{execution::executor_ref{pool}, 8, workers};
+  jobs::job_graph_builder builder;
+  std::uint64_t sum{};
+  const auto join = builder.add([&](jobs::job_context&) noexcept {
+    sum = 0;
+    for (auto x : results)
+      sum += x;
+  });
+  std::uint64_t expected{};
+  for (std::size_t i = 0; i < width; ++i) {
+    expected += compute(static_cast<std::uint32_t>(i));
+    auto node = builder.add([&, i](jobs::job_context&) noexcept {
+      results[i] = compute(static_cast<std::uint32_t>(i));
+    });
+    require(builder.precede(node, join).has_value());
+  }
+  auto graph = std::move(builder).build().value();
+  std::cout << "workers=" << workers << ' ';
+  measure("jobs.fan_in_64", iterations, [&] {
+    auto run = scheduler.submit(graph).value();
+    require(run.wait().value() == jobs::job_status::succeeded && sum == expected);
+  });
+  scheduler.close();
+  pool.close();
+  require(pool.join());
+}
+} // namespace
+
+int main() {
+  measure_values();
+  measure_graph(1);
+  measure_graph(2);
+  measure_graph(4);
+}

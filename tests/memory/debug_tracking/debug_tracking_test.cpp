@@ -9,7 +9,7 @@
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - detects deallocation mismatches", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+  caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
   void* ptr = debug.allocate(32, 16);
   debug.deallocate(ptr, 64, 16);
@@ -27,7 +27,7 @@ TEST_CASE("memory debug tracking - detects deallocation mismatches", "[memory]")
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - detects invalid deallocation", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+  caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
   void* ptr = debug.allocate(32, 16);
   debug.deallocate(ptr, 32, 16);
@@ -63,7 +63,7 @@ TEST_CASE("memory debug tracking - keeps failed allocations out of live records"
 
 using namespace caors::tests::debug_tracking;
 TEST_CASE("memory debug tracking - records live allocations", "[memory]") {
-  caors::memory::debug_tracking_resource debug(&caors::get_system_memory_resource());
+  caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
 
   void* ptr = debug.allocate_debug(64, 32, "debug-buffer");
 
@@ -235,7 +235,7 @@ TEST_CASE("memory debug tracking - rejects guard layout overflow before upstream
   options.guard_size = std::numeric_limits<std::size_t>::max();
   caors::memory::debug_tracking_resource debug(&upstream, options);
 
-  CHECK(debug.try_allocate(16, 16) == nullptr);
+  CHECK(debug.try_allocate_debug(16, 16, nullptr) == nullptr);
   CHECK(state.allocate_count == 0);
   CHECK(debug.live_allocation_count() == 0);
 }

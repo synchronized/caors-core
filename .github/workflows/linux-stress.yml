@@ -55,7 +55,7 @@ jobs:
           ctest --test-dir build/linux-clang-asan
           --output-on-failure --no-tests=error
           --repeat until-fail:20
-          -R '^(caors[.]plugins[.](scope|protocol)|caors[.]meta[.]plugin_identity)$'
+          -R '^(caors[.]meta[.](module_lifetime|plugin_identity))$'
       - name: 临时内存与 MessagePack 压力测试
         run: >-
           ctest --test-dir build/linux-clang-asan
@@ -67,7 +67,7 @@ jobs:
           ctest --test-dir build/linux-clang-asan
           --output-on-failure --no-tests=error
           --repeat until-fail:20
-          -R '^(caors[.]tasks[.].*|caors[.]plugins[.].*)$'
+          -R '^(caors[.](async|execution)[.].*|caors[.]platform[.]callback_lifetime)$'
       - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v6
@@ -75,3 +75,25 @@ jobs:
           name: linux-clang-asan-stress-test-log
           path: build/linux-clang-asan/Testing/Temporary/LastTest.log
           if-no-files-found: warn
+
+  linux-tsan:
+    name: Shared · Clang TSan 并发契约
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: 准备 ThreadSanitizer 与构建工具
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ninja-build clang-19 libclang-rt-19-dev
+      - name: 构建插桩运行时与并发测试
+        run: |
+          cmake -S . -B build/tsan -G Ninja -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
+            -DCMAKE_BUILD_TYPE=Debug -DCAORS_LIBRARY_TYPE=SHARED -DCAORS_BUILD_EXAMPLES=OFF \
+            -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer"
+          cmake --build build/tsan --target caors_async_runtime_test caors_execution_manual_executor_test \
+            caors_execution_serial_executor_test caors_execution_thread_pool_test caors_execution_timer_service_test caors_jobs_scheduler_test
+      - name: 验证接纳、关闭、取消及作业依赖
+        env:
+          TSAN_OPTIONS: halt_on_error=1
+        run: ctest --test-dir build/tsan --output-on-failure --no-tests=error --timeout 120 -R '^caors[.](async[.]runtime|execution[.](manual_executor|serial_executor|thread_pool|timer_service)|jobs[.]scheduler)$'

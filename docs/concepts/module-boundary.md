@@ -37,7 +37,7 @@ CAORS 的 C++ meta 注册与查询接口当前应视为 native C++ plugin API：
 下面区分数据的逻辑身份与其传输表示。独立 C ABI、持久化文件和远程协议应使用显式布局结构、
 GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据，就直接传递 C++ DOM 或 STL 对象：
 
-- `type_guid`：用于存档、资源和跨版本协议；
+- `guid`：用于存档、资源和跨版本协议；
 - 注册类型名：用于诊断、配置和人工可读查询；
 - `type_id`：只允许在同一进程、同一 runtime 的短期查询中使用；
 - schema、JSON、variant/serialization DOM 的序列化表示；DOM C++ 对象本身仍受 native ABI 和生命周期约束；
@@ -50,22 +50,21 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 以下类型是轻量运行期视图，不拥有完整数据，适合函数调用期间使用，不适合作为稳定 ABI 或长期缓存：
 
 - `meta::type`；
-- `meta::property`、`meta::method`、`meta::method_set`、`property_accessor`；
+- `meta::property`、`meta::method`、`meta::overload_set`、`property_accessor`；
 - `meta::any_ref`；
-- `sequence_view`、`set_view`、`associative_view`、`pair_view`、`tuple_view`、`variant_view`、
-  `indirect_view`、`enum_view`；
+- `sequence_view`、`cap::set_view`、`cap::associative_view`、`pair_view`、`tuple_view`、`cap::variant_view`、
+  `cap::optional_view`、`cap::enumeration_view`；
 - `objects::ptr_view`、`objects::handle_view`；
-- `serialization::schema_view`、`serialization::codec_capability` 等 facade/view。
+- `serialization::cap::codec_facade`、`serialization::cap::codec_view<A>` 等 facade/view。
 
-这些对象内部可能引用 registry layer、`type_record`、运行期对象地址或类型擦除 ops。插件 layer
-detach 后，旧视图应失效；调用方不能绕过有效性检查继续访问内部指针。
+这些对象可能借用注册记录、运行期对象地址和类型擦除 ops。调用方须在相应 Registry、对象和模块代码的寿命内使用它们。
 
 ## 不应跨 ABI 边界共享的对象
 
 以下对象不应作为插件 ABI 字段、跨 DLL 持久缓存或跨 runtime 数据传递：
 
-- `type_record*`、registry/detail 内部节点和 raw record 指针；
-- `meta::type::get_raw_ops<Ops>()` 返回的 ops 指针；
+- `type_data*`、registry/detail 内部节点和 raw record 指针；
+- `meta::type::storage_ops()` 和 `meta::type::native_ops()` 返回的借用指针；
 - 用户 capability 默认返回的 `const Capability*`，除非协议明确它只在当前调用期间有效；
 - 指向插件静态数据或插件对象的 capability raw pointer；
 - `memory_resource*`、allocator、容器内部 buffer 或由另一份 runtime 分配的内存；
@@ -77,55 +76,36 @@ host 复制字符串和 descriptor 数据。
 
 ## Meta 相关风险
 
-`meta::type` 内部是 registry 与 `type_record` 的只读视图。`type_record` 不是纯元数据，它包含：
+`meta::type` 内部是 registry 与 `type_data` 的只读视图。`type_data` 不是纯元数据，它包含：
 
-- `value_storage_ops`：构造、复制、析构、赋值等函数指针；
-- `builtin_ops`：标量、枚举、指针/wrapper、容器、pair、tuple、variant 等 ops；
-- 静态 capability 表指针；
+- 原生描述指针，描述中包含 Core 存储表、Meta 原生操作和固有能力表；
+- 随类型绑定借用的容器批量操作；
 - 属性、方法、枚举、nested type、metadata 和动态 capability；
 - 可能由插件注册的 factory、constructor、codec 或用户自定义 concept table。
 
-因此 `meta::type` 可以在同一 runtime、同一进程、插件 layer 活着时短期传递；不能当作跨 DLL 稳定
-ABI 数据包。需要跨边界持久表达类型时，传 `type_guid`、注册名或短期 `type_id`，使用时重新查询。
-插件注册必须写入 `plugin_manager` 为当前插件创建的 draft layer，不允许使用默认 context 向
-primary 或其他外部 registry 注册；`pinned_process` 也不例外。
-
-`meta::any` 和 `meta::any_ref` 的风险更高：`any_ref` 引用外部对象，`any` 可能拥有对象并在析构时调用
-类型擦除 destroy ops。如果对象类型来自插件，插件卸载必须等待这些值释放，或由 registry layer lease
-保活到析构完成。
+`meta::type` 可以在共享 Runtime 的模块间借用，使用期间所属 Registry 和模块都须存活。持久表达类型身份可使用 GUID。模块显式注册到宿主提供的候选 Registry。`meta::any` 可能调用模块中的析构函数，宿主须在释放库句柄前销毁这些值。
 
 ## Capability 和 Host Extension
 
 静态 capability 适合编译期可见、进程内静态生命周期的类型固有能力。它依赖模板特化可见性和当前
 runtime 的 capability key，不是插件协议身份。
 
-动态 capability 由注册 builder 写入已注册类型的 `type_record`。CAORS 可以拥有 ops 对象生命周期，
-但 ops 内部如果保存插件函数指针或插件对象指针，仍受插件 layer 生命周期约束。
+动态 capability 由注册 builder 写入已注册类型的 `type_data`。CAORS 可以拥有 ops 对象生命周期，
+ops 引用的模块代码和对象由宿主保活。
 
 `meta` 不再提供注册类型上的独立 extension 数据槽。需要挂在类型上的行为或动态数据应使用
 capability / capability data；只读标签和工具提示使用 metadata；需要批量扫描或替换策略时由模块维护自己的索引。
 
-插件 host extension 是 C ABI 中的宿主服务查询机制，仍通过字符串 ID 和版本查询。它不等同于
-`meta::type` 上的数据挂载。
+插件服务发现由宿主协议定义，宿主可以按服务 ID 和版本查询。
 
-## 插件卸载约束
+## 宿主关闭顺序
 
-插件 unload 前必须满足：
-
-- 插件线程已停止；
-- registry layer 已 detach，新的查询不会再看到该插件类型；
-- 没有新的 property/method/capability/view 调用能进入插件代码；
-- 已进入的调用完成，或由 layer lease 保活；
-- 插件创建且需要插件析构代码的 `meta::any` / owned value 已释放；
-- host 不再持有需要插件对象生命周期的 `any_ref`、container view、object view 或 raw ops 指针。
-
-如果不能证明这些条件，插件应保持加载到进程结束。只调用 `FreeLibrary` / `dlclose` 而不清理 registry
-和擦除值是不安全的。
+首版 Gameplay 模块保持加载至宿主退出。关闭时停止接纳新工作，等待在途调用并排空回调。先释放擦除值、工厂对象和注册数据，最后释放共享库句柄。
 
 ## 推荐使用规则
 
-- 普通业务查询使用 `meta::resolve<T>()`、`meta::find<T>()` 和 `meta::type::get_capability<C>()`。
+- 普通业务查询使用 `meta::resolve<T>()`、`meta::find<T>(registry)` 和 `meta::type::capability<C>()`。
 - 插件 ABI 使用 GUID、name、schema 和 C ABI descriptor，不直接暴露 `meta::type`、`any` 或 raw ops。
-- view/facade 只在当前调用链内使用，跨帧或跨线程缓存时优先缓存 `type_id` / `type_guid` 后重新查询。
+- view/facade 只在当前调用链内使用，跨帧或跨线程缓存时优先缓存 `type_id` / `guid` 后重新查询。
 - 需要跨模块共享 C++ 类型时，把类型、traits、adapter、GUID 和注册代码放在公共头或明确的注册模块中。
 - 同一进程中不要混用静态链接 CAORS 和动态链接 CAORS 的模块。

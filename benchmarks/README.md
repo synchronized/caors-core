@@ -6,8 +6,8 @@
 本目录保存基准源码；目标通过 `CAORS_BUILD_BENCHMARKS=ON` 启用。
 构建命令、目标、用例清单和统计范围统一由[Benchmark 指南](../docs/guides/benchmarking.md)维护。
 
-- `main.cpp`：聚合基准入口；`tasks/scheduler_bench.cpp`：独立调度器基准入口。
-- `core/`、`meta/`、`math/`、`serialization/`、`tasks/`、`memory/`：各主题源码。
+- `main.cpp`：聚合基准入口；`execution/scheduler_bench.cpp`：独立调度器基准入口。
+- `core/`、`meta/`、`math/`、`serialization/`、`execution/`、`async/`、`memory/`：各主题源码。
 - `support/`：跨主题 fixture、输入和辅助函数。
 - [results/README.md](results/README.md)：性能结果记录规则；具体测量摘要保存在同目录。
 
