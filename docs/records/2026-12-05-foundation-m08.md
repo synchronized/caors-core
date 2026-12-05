@@ -61,10 +61,14 @@ GCC 12.4 的环境为 Debian 13，`libstdc++-12-dev` 为 12.4.0-5，运行库 `l
 
 两个 Linux 共享库均通过导出符号与运行依赖检查，两个前端均通过无异常协程公共头的编译探针。Web 另用 Chromium 158 通过浏览器中的作业图、协程恢复与关闭排空测试。
 
-## 剩余门槛
+## 旧接口与性能复核
 
-抽查库、示例、测试及基准对旧 Tasks、Object、Plugins 头和旧 `meta::variant`、`serialization::context` 的引用，命中项为安装消费者中用于验证旧头缺席的 `__has_include` 检查。其余迁移项仍需结合 [M00 声明清单](foundation-m00-api.md)核对。
+核对库、示例、测试及基准的 include 和限定名。旧 Tasks、Object、Plugins 的公开根目录，以及旧 `meta::variant`、`serialization::context` 已退出仓内调用。安装消费者用 `__has_include` 检查旧头缺席。
 
-在同机优化构建复测了[驻留名称查询](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)和[冻结属性借用](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)。专项目标以外的性能覆盖及发布预算仍待复核。
+[M00 声明清单](foundation-m00-api.md)中的暂缓项按最终源码处置。固定块池与尺寸分级池仍具备独立的容量和错误测试。矩形、投影、视锥及现有精度别名由 Math 直接维护。延迟派发保留在 Events 的 dispatcher，队列由宿主主动推进。模块级属性与函数使用 `registry.find_module()` 和 `meta::module`，调用选项见 [Meta 参考](../reference/meta.md)。能力契约使用 `type_id`。真实宿主的对象域与插件编排归发布后的 M09。
 
-Linux 本机已补齐上述 Debug 基线。发布候选仍需验证常规 Release 矩阵和 Linux ASan、UBSan，才能关闭 M08。已有 Windows ASan 证据覆盖 Async 与 Jobs 两项，范围见 [M07 记录](2026-12-05-async-jobs.md)。实际 Gneiss 场景、资源与世界销毁链路在 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。
+[同机 Release 对照](../../benchmarks/results/2026-12-06-windows-msvc-foundation-release.md)记录了反射、容器、JSON、调度、分配、编译耗时与 Web 体积，并列出手工 JSON 写入的退化和处置。专项对照另见[驻留名称查询](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)和[冻结属性借用](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)。
+
+## 发布门槛
+
+最终 main 提交须完成 Linux 和 Windows 常规 Release、Linux ASan/UBSan 与重复压力、Web 单线程及安装迁移验收。Windows ASan 的 Async 与 Jobs 专项见 [M07 记录](2026-12-05-async-jobs.md)。Gneiss 场景、资源与世界销毁链路在 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。

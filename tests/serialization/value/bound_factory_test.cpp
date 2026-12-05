@@ -312,14 +312,18 @@ TEST_CASE("零参数工厂在没有逻辑字段时仍可生成对象", "[seriali
 }
 
 #if CAORS_HAS_EXCEPTIONS
-key fail_key(int) { throw std::domain_error{"factory"}; }
+key make_nonnegative_key(int input) {
+  if (input < 0)
+    throw std::domain_error{"factory"};
+  return key{input};
+}
 
 TEST_CASE("工厂抛异常后释放临时参数与最终对象分配", "[serialization]") {
   meta::registry_builder types;
   REQUIRE_FALSE(types.type<key>(key_id)
                     .metadata(record{record_policy::all})
                     .property<&key::value>("v")
-                    .factory<&fail_key>()(factory_binding{"v"})
+                    .factory<&make_nonnegative_key>()(factory_binding{"v"})
                     .commit());
   auto registry = types.build().value();
   plan_set_builder builder{registry};
@@ -329,10 +333,13 @@ TEST_CASE("工厂抛异常后释放临时参数与最终对象分配", "[seriali
   memory::tracking_resource scratch;
   memory::tracking_resource output;
   execution_options options{.scratch_resource = &scratch, .result_resource = &output};
-  CHECK_THROWS_AS((void)root.construct(data(1), options), std::domain_error);
+  CHECK_THROWS_AS((void)root.construct(data(-1), options), std::domain_error);
   CHECK(output.statistics().allocation_count > 0);
   CHECK(output.statistics().bytes_in_use == 0);
   CHECK(scratch.statistics().bytes_in_use == 0);
+  auto retry = root.construct(data(1), options);
+  REQUIRE(retry);
+  CHECK(retry->try_cast<const key>()->value == 1);
 }
 #endif
 } // namespace
