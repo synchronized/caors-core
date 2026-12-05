@@ -5,6 +5,7 @@
 
 #include "caors/math/aabb.h"
 #include "caors/math/functions.h"
+#include "caors/math/matrix.h"
 
 namespace caors::math {
 
@@ -101,24 +102,63 @@ template <typename T> [[nodiscard]] inline plane_t<T> normalized(plane_t<T> valu
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool intersects(aabb_t<T> lhs, aabb_t<U> rhs) noexcept {
+  if (lhs.is_empty() || rhs.is_empty())
+    return false;
   return lhs.min.x <= rhs.max.x && lhs.max.x >= rhs.min.x && lhs.min.y <= rhs.max.y &&
          lhs.max.y >= rhs.min.y && lhs.min.z <= rhs.max.z && lhs.max.z >= rhs.min.z;
 }
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool contains(aabb_t<T> bounds, aabb_t<U> other) noexcept {
-  return bounds.contains(other.min) && bounds.contains(other.max);
+  return other.is_empty() ||
+         (bounds.min.x <= other.min.x && bounds.max.x >= other.max.x &&
+          bounds.min.y <= other.min.y && bounds.max.y >= other.max.y &&
+          bounds.min.z <= other.min.z && bounds.max.z >= other.max.z);
 }
 
 template <typename T, typename U>
 [[nodiscard]] constexpr aabb_t<common_scalar_t<T, U>> merge(aabb_t<T> lhs, aabb_t<U> rhs) noexcept {
+  using box = aabb_t<common_scalar_t<T, U>>;
+  using vector = vec3_t<common_scalar_t<T, U>>;
+  if (lhs.is_empty())
+    return rhs.is_empty() ? box::empty() : box{vector{rhs.min}, vector{rhs.max}};
+  if (rhs.is_empty())
+    return {vector{lhs.min}, vector{lhs.max}};
   return {math::min(lhs.min, rhs.min), math::max(lhs.max, rhs.max)};
 }
 
 template <typename T, typename U>
 [[nodiscard]] constexpr aabb_t<common_scalar_t<T, U>> expanded(aabb_t<T> bounds,
                                                                vec3_t<U> point) noexcept {
+  if (bounds.is_empty()) {
+    const vec3_t<common_scalar_t<T, U>> first{point};
+    return {first, first};
+  }
   return {math::min(bounds.min, point), math::max(bounds.max, point)};
+}
+
+/** @brief 用有限仿射矩阵变换包围盒，返回轴对齐的世界包围盒，空盒仍为空。 */
+template <typename T, typename U>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] constexpr aabb_t<common_scalar_t<T, U>> transform_aabb(const mat4_t<T>& matrix,
+                                                                     aabb_t<U> bounds) noexcept {
+  using scalar = common_scalar_t<T, U>;
+  using vector = vec3_t<scalar>;
+  if (bounds.is_empty())
+    return aabb_t<scalar>::empty();
+
+  // 仿射变换的每个输出分量都是线性的，各输入轴可独立选择贡献最小或最大的端点。
+  vector lower[3], upper[3];
+  for (glm::length_t i = 0; i < 3; ++i) {
+    const vector axis{matrix[i]};
+    const vector a = axis * static_cast<scalar>(bounds.min[i]);
+    const vector b = axis * static_cast<scalar>(bounds.max[i]);
+    lower[i] = math::min(a, b);
+    upper[i] = math::max(a, b);
+  }
+  const vector offset{matrix[3]};
+  return {(lower[0] + lower[1]) + (lower[2] + offset),
+          (upper[0] + upper[1]) + (upper[2] + offset)};
 }
 
 template <typename T, typename U>
@@ -155,6 +195,8 @@ template <typename T, typename U>
 
 template <typename T, typename U>
 [[nodiscard]] constexpr bool intersects(frustum_t<T> bounds, aabb_t<U> value) noexcept {
+  if (value.is_empty())
+    return false;
   const auto outside = [](plane_t<T> plane, aabb_t<U> box) noexcept {
     const vec3_t<U> positive{
         plane.normal.x >= T{} ? box.max.x : box.min.x,

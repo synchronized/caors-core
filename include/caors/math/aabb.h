@@ -16,15 +16,31 @@ template <typename T> struct aabb_t {
   vec3_t<T> min{0};
   vec3_t<T> max{0};
 
+  /** @brief 创建显式空盒，适合作为累积包围盒的初值。 */
+  [[nodiscard]] static constexpr aabb_t empty() noexcept {
+    return {vec3_t<T>{1}, vec3_t<T>{0}};
+  }
+
+  /** @brief 任一轴的下界大于上界时为空盒。相等的边界包含该坐标。 */
+  [[nodiscard]] constexpr bool is_empty() const noexcept {
+    return min.x > max.x || min.y > max.y || min.z > max.z;
+  }
+
   [[nodiscard]] static constexpr aabb_t from_center_size(vec3_t<T> center,
                                                          vec3_t<T> size) noexcept {
     const vec3_t<T> half_size = size / T{2};
     return {center - half_size, center + half_size};
   }
 
-  [[nodiscard]] constexpr vec3_t<T> size() const noexcept { return max - min; }
+  /** @brief 返回各轴尺寸，空盒返回零向量。 */
+  [[nodiscard]] constexpr vec3_t<T> size() const noexcept {
+    return is_empty() ? vec3_t<T>{0} : max - min;
+  }
 
-  [[nodiscard]] constexpr vec3_t<T> center() const noexcept { return (min + max) / T{2}; }
+  /** @brief 返回中心点，空盒返回零向量。 */
+  [[nodiscard]] constexpr vec3_t<T> center() const noexcept {
+    return is_empty() ? vec3_t<T>{0} : (min + max) / T{2};
+  }
 
   [[nodiscard]] constexpr bool contains(vec3_t<T> point) const noexcept {
     return point.x >= min.x && point.y >= min.y && point.z >= min.z && point.x <= max.x &&

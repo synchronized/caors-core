@@ -256,6 +256,63 @@ TEST_CASE("math - frustum extraction exposes culling planes", "[math]") {
   CHECK_FALSE(caors::math::contains(depth01, caors::math::vec3{0.0F, 0.0F, -0.1F}));
 }
 
+TEST_CASE("空盒与原点、平面和其他零体积包围盒可以区分", "[math][aabb]") {
+  using namespace caors::math;
+  constexpr aabb origin{};
+  static_assert(!origin.is_empty() && aabb::empty().is_empty());
+  CHECK(origin.contains(vec3{0}));
+  CHECK(intersects(origin, origin));
+  const iaabb flat{{-2, 0, 0}, {2, 0, 3}};
+  CHECK_FALSE(flat.is_empty());
+  const aabb inverted{{-4, 2, -4}, {4, 1, 4}};
+  for (const auto empty : {aabb::empty(), inverted}) {
+    CHECK(empty.is_empty());
+    CHECK(empty.size() == vec3{0});
+    CHECK(empty.center() == vec3{0});
+    CHECK_FALSE(empty.contains(vec3{0}));
+    CHECK_FALSE(intersects(empty, aabb{vec3{-5}, vec3{5}}));
+    CHECK_FALSE(intersects(origin, empty));
+    CHECK_FALSE(intersects(frustum{}, empty));
+    CHECK(contains(flat, empty));
+    CHECK(contains(empty, empty));
+    CHECK_FALSE(contains(empty, flat));
+    CHECK(merge(empty, flat) == flat);
+    CHECK(merge(flat, empty) == flat);
+    CHECK(merge(empty, empty) == aabb::empty());
+    const dvec3 point{-3, 8, -1};
+    CHECK(expanded(empty, point) == daabb{point, point});
+  }
+}
+
+TEST_CASE("仿射变换的包围盒与八个变换角点的极值一致", "[math][aabb]") {
+  using namespace caors::math;
+  const iaabb local{{-4, 2, 1}, {2, 7, 5}};
+  mat4 matrix{1};
+  SECTION("平移") { matrix = translation(vec3{8, -3, 4}); }
+  SECTION("旋转和非均匀负缩放") {
+    matrix = rotation_y(0.7F) * scaling(vec3{-2, 0.5F, 3});
+  }
+  SECTION("父子组合产生剪切") {
+    matrix = translation(vec3{3, 1, -8}) * scaling(vec3{-2, 3, 0.5F}) * rotation_z(1.1F);
+  }
+  SECTION("零缩放压成平面") { matrix = scaling(vec3{0, 1, 2}); }
+  const auto world = transform_aabb(matrix, local);
+  const vec3 first = transform_point(matrix, vec3{local.min});
+  aabb expected{first, first};
+  for (int x : {local.min.x, local.max.x}) {
+    for (int y : {local.min.y, local.max.y}) {
+      for (int z : {local.min.z, local.max.z}) {
+        const auto corner = transform_point(matrix, vec3{x, y, z});
+        CHECK(world.contains(corner));
+        expected = expanded(expected, corner);
+      }
+    }
+  }
+  CHECK(nearly_equal(world, expected));
+  CHECK(transform_aabb(matrix, aabb::empty()).is_empty());
+  CHECK(transform_aabb(matrix, aabb{}) == aabb{vec3{matrix[3]}, vec3{matrix[3]}});
+}
+
 TEST_CASE("math - geometry helpers cover common bounds operations", "[math]") {
   const caors::math::aabb left{{0.0F, 0.0F, 0.0F}, {2.0F, 2.0F, 2.0F}};
   const caors::math::aabb right{{1.0F, 1.0F, 1.0F}, {3.0F, 3.0F, 3.0F}};

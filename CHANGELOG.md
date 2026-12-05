@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 数学包围盒新增显式空盒与 `transform_aabb()`，支持从含负缩放或剪切的世界矩阵计算轴对齐包围盒。[包围盒](docs/reference/math.md#包围盒)
+
 - 新增 `math::try_decompose_trs()`，可从矩阵恢复包含负缩放的局部变换，剪切超出容差时返回空。[变换和投影](docs/reference/math.md#变换和投影)
 
 - 新增 `math::try_inverse_affine()` 和 `math::try_transform_normal()`，支持包含非均匀缩放、反射和剪切的仿射变换。[变换和投影](docs/reference/math.md#变换和投影)

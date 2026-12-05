@@ -109,6 +109,14 @@ caors::quat rotation = glm::angleAxis(radians, caors::vec3{0.0F, 0.0F, 1.0F});
 caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F, 0.0F, 0.0F});
 ```
 
+## 包围盒
+
+`aabb{}` 表示原点上的一个点。累积一组对象的边界时用 `aabb::empty()` 作为初值。任一轴上 `min > max` 表示空盒，相等的边界仍包含该坐标。空盒沿用现有的 `min`、`max` 记录字段，工厂函数分别将三个分量设为 1 和 0。
+
+空盒与任何盒或视锥均无交集。按集合包含关系，任何盒都包含空盒。`merge(empty, box)` 返回该盒，`expanded(empty, point)` 得到仅含该点的盒。空盒的 `size()` 和 `center()` 返回零向量，判空使用 `is_empty()`。
+
+用 `math::transform_aabb(world_matrix, local_bounds)` 从局部盒计算世界轴对齐包围盒。传入有限仿射矩阵，可含旋转、镜像、剪切或零缩放。压成平面或点的结果仍是有效包围盒，空盒经过变换仍为空。
+
 ## 变换和投影
 
 用 `caors::transform` 保存局部平移、旋转和缩放。默认值是单位变换。矩阵通过 `matrix * vector` 作用于列向量，先缩放，再旋转，最后平移。

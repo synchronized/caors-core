@@ -174,6 +174,8 @@ TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", 
   transform[3][1] = 1.0 + std::numeric_limits<double>::epsilon();
   transform[1][3] = -16777217.0;
   round_trip(transform);
+  round_trip(math::aabb::empty());
+  round_trip(math::iaabb::empty());
   round_trip(math::iaabb{{std::numeric_limits<std::int32_t>::min(), -1, 0},
                          {std::numeric_limits<std::int32_t>::max(), 1, 0}});
   round_trip(math::uvec2{0, std::numeric_limits<std::uint32_t>::max()});
