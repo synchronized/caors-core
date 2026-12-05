@@ -315,8 +315,20 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK(field.permissions()->mutable_borrow);
   CHECK(field.bind(host).try_borrow().data() == &object.value);
   leaf second{};
-  CHECK(field.bind(meta::make_any_ref(type, std::as_const(second))).try_borrow_const().data() ==
-        &second.value);
+  const auto second_host = meta::make_any_ref(type, second);
+  CHECK(field.get_ref(second_host).data() == &second.value);
+  CHECK(field.get_ref(second_host.as_const()).data() == &second.value);
+  CHECK(field.bind(second_host.as_const()).try_borrow_const().data() == &second.value);
+  const auto replacement = caors::any::from(23);
+  REQUIRE(field.try_set_any(second_host, replacement));
+  const auto copy = field.get_any(second_host.as_const());
+  REQUIRE(copy.try_cast<const int>());
+  CHECK(*copy.try_cast<const int>() == 23);
+  CHECK(second.value == 23);
+  CHECK(second.guard == 93);
+  const auto middle_host = meta::make_any_ref(registry.resolve<middle>(), static_cast<middle&>(second));
+  CHECK(field.get_ref(middle_host).data() == &second.value);
+  CHECK(field.bind(middle_host).try_borrow().data() == &second.value);
   root base{};
   CHECK(field.bind(meta::make_any_ref(registry.resolve<root>(), base)).try_borrow().data() ==
         &base.value);
@@ -325,10 +337,14 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   auto foreign = meta::make_any_ref(other_registry.resolve<leaf>(), second);
   REQUIRE(foreign);
   CHECK_FALSE(field.bind(foreign).valid());
+  CHECK_FALSE(field.get_ref(foreign));
+  CHECK_FALSE(field.get_any(foreign.as_const()));
+  CHECK_FALSE(field.try_set_any(foreign, replacement));
   auto increment = type.find_method("increment", inherited);
   REQUIRE(increment);
   auto method = increment.resolve();
   REQUIRE(method);
+  CHECK(method.invoke(foreign).failure_reason() == meta::invoke_failure_reason::invalid_object);
   CHECK(method.get_owner_type().same_context_type(registry.resolve<root>()));
   CHECK(method.invoke(host.as_const()).failure_reason() ==
         meta::invoke_failure_reason::const_violation);

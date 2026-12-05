@@ -14,8 +14,6 @@
 #include "caors/meta/native_type_ops.h"
 #include "detail/member_address.h"
 
-#include "detail/registry_state.h"
-
 #include <optional>
 #include <utility>
 
@@ -210,7 +208,7 @@ const detail::property_data* property::info() const noexcept {
 
 any property::get_any(const const_any_ref& object) const {
   const detail::property_data* property = info();
-  const void* address = detail::member_address(owner_, object);
+  const void* address = detail::member_address(owner_, object, path_);
   if (!property || !address) {
     return {};
   }
@@ -228,14 +226,14 @@ any property::get_any() const {
 }
 
 any_ref property::get_ref(const any_ref& object) const {
-  auto* address = detail::mutable_member_address(owner_, object);
+  auto* address = detail::member_address(owner_, object, path_);
   if (!address || !valid())
     return {};
   return detail::any_ref_access::from_erased(get_type(), property_->mutable_data(address));
 }
 
 const_any_ref property::get_ref(const const_any_ref& object) const {
-  const auto* address = detail::member_address(owner_, object);
+  const auto* address = detail::member_address(owner_, object, path_);
   if (!address || !valid())
     return {};
   return detail::any_ref_access::from_erased(get_type(), property_->data(address));
@@ -253,7 +251,7 @@ const_any_ref property::get_ref() const {
 bool property::try_set_any(const any_ref& object, const any& source,
                            property_write_options options) const {
   const detail::property_data* property = info();
-  void* address = detail::mutable_member_address(owner_, object);
+  void* address = detail::member_address(owner_, object, path_);
   if (!property || !address) {
     return false;
   }

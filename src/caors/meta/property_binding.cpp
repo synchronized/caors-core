@@ -5,7 +5,7 @@
 #include "caors/meta/detail/property/data.h"
 #include "caors/meta/detail/type_access.h"
 
-#include "detail/registry_state.h"
+#include "detail/member_address.h"
 
 namespace caors::meta {
 namespace {
@@ -69,28 +69,18 @@ basic_value_ref<Mutable> property::bind_host(typename basic_value_ref<Mutable>::
       property_->kind == detail::property_storage_kind::global)
     return {};
 
+  const auto host_type = host.get_type();
   auto* address = host.data();
-  if (!owner_.same_context_type(host.get_type())) {
-    if (registry->frozen()) {
+  if (!owner_.same_context_type(host_type)) {
+    const auto* path = path_;
+    if ((!path || path->host != host_type.id()) && registry->frozen()) {
       const auto* state = detail::registry_access::state(*registry);
-      const auto* path = path_;
-      if (!path || path->host != host.get_type().id()) {
-        const auto* field = state->find_property(host.get_type().id(), name());
-        if (!field || field->member != property_)
-          return {};
-        path = field;
-      }
-      if (!path->castable)
+      const auto* field = state->find_property(host_type.id(), name());
+      if (!field || field->member != property_)
         return {};
-      for (const auto& cast : state->cast_path(*path)) {
-        if constexpr (Mutable)
-          address = cast.mutable_upcast(address);
-        else
-          address = cast.const_upcast(address);
-      }
-    } else {
-      address = registry->upcast(host.get_type().id(), owner_.id(), address);
+      path = field;
     }
+    address = detail::base_address(*registry, owner_.id(), host, path);
   }
   if (!address)
     return {};

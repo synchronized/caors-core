@@ -8,8 +8,6 @@
 #include "caors/meta/detail/type_access.h"
 #include "detail/member_address.h"
 
-#include "detail/registry_state.h"
-
 #include <optional>
 #include <utility>
 
@@ -37,19 +35,7 @@ invoke_result invoke_member(const Record* record, const meta::type& owner,
                             bool allow_reference = true) {
   if (!record)
     return invoke_result::failed(invoke_failure_reason::invalid_method);
-  const void* address;
-  if (path && host && host.get_type().id() == path->host &&
-      detail::type_access::registry_of(host.get_type()) ==
-          detail::type_access::registry_of(owner)) {
-    if (!path->castable)
-      return invoke_result::failed(invoke_failure_reason::invalid_object);
-    address = host.data();
-    const auto* state = detail::registry_access::state(*detail::type_access::registry_of(owner));
-    for (const auto& cast : state->cast_path(*path))
-      address = cast.const_upcast(address);
-  } else {
-    address = detail::member_address(owner, host);
-  }
+  const auto* address = detail::member_address(owner, host, path);
   if (!address)
     return invoke_result::failed(invoke_failure_reason::invalid_object);
   if (!arguments_in_context(owner, args))
