@@ -13,12 +13,18 @@
 
 namespace caors::execution::detail {
 
+// 串行适配器每个已发布任务对应底层的一次调度。仅续体需要提前持有底层许可。
+struct serial_dispatch {
+  executor_ref backend;
+  std::pmr::vector<continuation_permit> permits;
+};
+
 // 普通提交和预留续体共用 FIFO。仅线程池提供唤醒条件变量。
 class bounded_queue final {
 public:
   using clock = std::chrono::steady_clock;
   bounded_queue(std::size_t capacity, std::size_t continuations, memory_resource& resource,
-                std::condition_variable* wake = nullptr);
+                std::condition_variable* wake = nullptr, serial_dispatch* serial = nullptr);
   ~bounded_queue();
   result<void, submit_error> try_post(work_item&& item) noexcept;
   result<continuation_permit, submit_error> reserve_continuation() noexcept;
@@ -30,13 +36,22 @@ public:
 #endif
 
 private:
+  enum class serial_phase : unsigned char { unpublished, waiting, ready };
   struct slot {
     bounded_queue* owner{};
     slot* next{};
     work_item item;
     bool continuation{};
+    serial_phase phase{};
+    unsigned char serial_users{};
   };
-  void publish(slot& entry, work_item& item) noexcept;
+  result<slot*, submit_error> acquire(slot*& free) noexcept;
+  result<void, submit_error> publish(slot& entry, work_item& item) noexcept;
+  result<void, submit_error> publish_serial(slot& entry, work_item& item) noexcept;
+  continuation_permit& backing_permit(slot& entry) noexcept;
+  void run_serial_turn(slot& entry) noexcept;
+  void release_serial_slot(slot& entry) noexcept;
+  void append(slot& entry) noexcept;
   void recycle(slot& entry) noexcept;
   static void finish_permit(void* token, work_item* item) noexcept;
   void execute_front(std::unique_lock<std::mutex>& lock) noexcept;
@@ -52,6 +67,7 @@ private:
   std::size_t outstanding_{};
   mutable std::mutex mutex_;
   std::condition_variable* wake_;
+  serial_dispatch* serial_;
   bool closed_{};
   bool polling_{};
 };

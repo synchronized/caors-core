@@ -8,9 +8,10 @@
 namespace caors::execution::detail {
 
 bounded_queue::bounded_queue(std::size_t queue_capacity, std::size_t continuation_capacity,
-                             memory_resource& resource, std::condition_variable* wake)
+                             memory_resource& resource, std::condition_variable* wake,
+                             serial_dispatch* serial)
     : normal_slots_(queue_capacity, &resource),
-      continuation_slots_(continuation_capacity, &resource), wake_(wake) {
+      continuation_slots_(continuation_capacity, &resource), wake_(wake), serial_(serial) {
   for (auto& entry : normal_slots_)
     entry.next = std::exchange(normal_free_, &entry);
   for (auto& entry : continuation_slots_) {
@@ -25,49 +26,73 @@ bounded_queue::~bounded_queue() {
     CAORS_FATAL("bounded_queue destroyed with outstanding work");
 }
 
-result<void, submit_error> bounded_queue::try_post(work_item&& item) noexcept {
-  if (!item)
-    return unexpected{submit_error::invalid};
-  slot* entry;
-  {
-    std::lock_guard lock{mutex_};
-    if (closed_)
-      return unexpected{submit_error::closed};
-    if (!normal_free_)
-      return unexpected{submit_error::full};
-    entry = std::exchange(normal_free_, normal_free_->next);
-    ++outstanding_;
-  }
-  publish(*entry, item);
-  return {};
-}
-
-result<continuation_permit, submit_error> bounded_queue::reserve_continuation() noexcept {
+result<bounded_queue::slot*, submit_error> bounded_queue::acquire(slot*& free) noexcept {
   std::lock_guard lock{mutex_};
   if (closed_)
     return unexpected{submit_error::closed};
-  if (!continuation_free_)
+  if (!free)
     return unexpected{submit_error::full};
-  auto* entry = std::exchange(continuation_free_, continuation_free_->next);
   ++outstanding_;
-  return continuation_permit{entry, &finish_permit};
+  return std::exchange(free, free->next);
+}
+
+result<void, submit_error> bounded_queue::try_post(work_item&& item) noexcept {
+  if (!item)
+    return unexpected{submit_error::invalid};
+  auto entry = acquire(normal_free_);
+  if (!entry)
+    return unexpected{entry.error()};
+  return publish(**entry, item);
+}
+
+result<continuation_permit, submit_error> bounded_queue::reserve_continuation() noexcept {
+  auto entry = acquire(continuation_free_);
+  if (!entry)
+    return unexpected{entry.error()};
+  if (serial_) {
+    auto permit = serial_->backend.reserve_continuation();
+    if (!permit) {
+      std::lock_guard lock{mutex_};
+      recycle(**entry);
+      complete();
+      return unexpected{permit.error()};
+    }
+    backing_permit(**entry) = std::move(*permit);
+  }
+  return continuation_permit{*entry, &finish_permit};
+}
+
+continuation_permit& bounded_queue::backing_permit(slot& entry) noexcept {
+  return serial_->permits[static_cast<std::size_t>(&entry - continuation_slots_.data())];
 }
 
 void bounded_queue::finish_permit(void* token, work_item* item) noexcept {
   auto& entry = *static_cast<slot*>(token);
   if (item) {
-    entry.owner->publish(entry, *item);
+    if (!entry.owner->publish(entry, *item))
+      CAORS_FATAL("reserved continuation was rejected");
   } else {
+    if (entry.owner->serial_)
+      entry.owner->backing_permit(entry).reset();
     std::lock_guard lock{entry.owner->mutex_};
     entry.owner->recycle(entry);
     entry.owner->complete();
   }
 }
 
-void bounded_queue::publish(slot& entry, work_item& item) noexcept {
+result<void, submit_error> bounded_queue::publish(slot& entry, work_item& item) noexcept {
   // 席位从接纳时起独占；用户捕获对象的移动和析构均在锁外执行。
   entry.item = std::move(item);
+  if (serial_)
+    return publish_serial(entry, item);
   std::lock_guard lock{mutex_};
+  append(entry);
+  if (wake_)
+    wake_->notify_one();
+  return {};
+}
+
+void bounded_queue::append(slot& entry) noexcept {
   entry.next = nullptr;
   if (tail_)
     tail_->next = &entry;
@@ -75,8 +100,51 @@ void bounded_queue::publish(slot& entry, work_item& item) noexcept {
     head_ = &entry;
   tail_ = &entry;
   ++queued_;
-  if (wake_)
-    wake_->notify_one();
+}
+
+result<void, submit_error> bounded_queue::publish_serial(slot& entry, work_item& item) noexcept {
+  // 底层 worker 可能在 try_post 返回前就已运行。提交者和驱动者各持一份席位，
+  // 先观察到接纳的一方发布，双方都用完后才能让另一个任务重用席位。
+  entry.phase = serial_phase::unpublished;
+  entry.serial_users = 2;
+  work_item turn{[this, &entry]() noexcept { run_serial_turn(entry); }};
+  auto scheduled = entry.continuation ? backing_permit(entry).try_post(std::move(turn))
+                                      : serial_->backend.try_post(std::move(turn));
+  if (!scheduled) {
+    item = std::move(entry.item);
+    std::lock_guard lock{mutex_};
+    recycle(entry);
+    complete();
+    return scheduled;
+  }
+  std::lock_guard lock{mutex_};
+  if (entry.phase == serial_phase::unpublished) {
+    append(entry);
+    entry.phase = serial_phase::waiting;
+  }
+  release_serial_slot(entry);
+  return {};
+}
+
+void bounded_queue::release_serial_slot(slot& entry) noexcept {
+  if (--entry.serial_users == 0) {
+    recycle(entry);
+    complete();
+  }
+}
+
+void bounded_queue::run_serial_turn(slot& entry) noexcept {
+  std::unique_lock lock{mutex_};
+  if (entry.phase == serial_phase::unpublished)
+    append(entry);
+  entry.phase = serial_phase::ready;
+  if (polling_)
+    return;
+  polling_ = true;
+  // 后到任务可先获底层调度。只消费已就绪的队首，其他 worker 无需等候用户回调。
+  while (head_ && head_->phase == serial_phase::ready)
+    execute_front(lock);
+  polling_ = false;
 }
 
 void bounded_queue::recycle(slot& entry) noexcept {
@@ -112,13 +180,17 @@ void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
   {
     work_item item{std::move(entry->item)};
     lock.lock();
-    recycle(*entry);
+    if (serial_)
+      release_serial_slot(*entry);
+    else
+      recycle(*entry);
     lock.unlock();
     item();
   }
   lock.lock();
   // 队列席位在运行前可重用，任务及其捕获对象析构后才算完成。
-  complete();
+  if (!serial_)
+    complete();
 }
 
 #if CAORS_HAS_BACKGROUND_THREADS

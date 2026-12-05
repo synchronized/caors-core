@@ -4,6 +4,7 @@
 #include "caors/config.h"
 #include "caors/base/guid.h"
 #include "caors/execution/manual_executor.h"
+#include "caors/execution/serial_executor.h"
 #include "caors/execution/thread_pool.h"
 #include "caors/meta/call/detail/argument_conversion.h"
 #include "caors/platform/shared_library.h"
@@ -39,6 +40,25 @@ TEST_CASE("Web 使用手动执行器排空，创建后台线程池返回不支�
   CHECK(completed);
   CHECK(main.state() == executor_state::stopped);
 }
+TEST_CASE("Web 按轮询预算驱动串行任务及关闭后的续体", "[web]") {
+  using namespace caors::execution;
+  manual_executor main{1, 1};
+  serial_executor serial{executor_ref{main}, 1, 1};
+  auto permit = serial.reserve_continuation();
+  REQUIRE(permit);
+  int calls = 0;
+  REQUIRE(serial.try_post(work_item{[&]() noexcept { calls = 1; }}));
+  serial.close();
+  main.close();
+  REQUIRE(permit->try_post(work_item{[&]() noexcept { calls = calls * 10 + 2; }}));
+  CHECK(main.poll_n(1) == 1);
+  CHECK(calls == 1);
+  CHECK(serial.state() == executor_state::draining);
+  CHECK(main.poll() == 1);
+  CHECK(calls == 12);
+  CHECK(serial.state() == executor_state::stopped);
+}
+
 TEST_CASE("Web 保留浮点文本解析边界", "[web]") {
   long double value = 0;
   REQUIRE(caors::meta::detail::parse_floating_argument("1.25", value));

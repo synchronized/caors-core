@@ -36,6 +36,22 @@ executor_ref background{pool};
 
 [线程池接口](../../include/caors/execution/thread_pool.h) · [并发与关闭用例](../../tests/execution/thread_pool/thread_pool_test.cpp)
 
+## Execution 串行执行器
+
+当多个回调要依次修改同一份游戏状态时，可用 `execution::serial_executor` 借用已有线程池或手动执行器。每个实例按任务的发布顺序运行回调，前一个回调及其捕获对象析构结束后才运行下一个。不同回调可以在不同 worker 上执行；需要固定主线程时，以主线程轮询的 `manual_executor` 为底层。
+
+```cpp
+using namespace caors::execution;
+thread_pool pool{{.worker_count = 2, .queue_capacity = 16, .continuation_capacity = 2}};
+serial_executor edits{executor_ref{pool}, 4, 1};
+```
+
+- 普通投递同时受本地容量和底层容量限制。返回 `full` 或 `closed` 时，调用方保有原任务。每项任务对应一次底层调度，所以手动执行器的轮询预算同样适用。
+- `edits.reserve_continuation()` 成功时已在两层分别预留一个席位。即使随后关闭两层，持有者仍能兑现一次回调；放弃许可会归还两层席位。
+- `edits.close()` 只关闭该串行执行器。宿主应保持底层运行，等 `edits.state() == executor_state::stopped` 并结束并发访问后再销毁它。多个串行执行器可共享同一底层，各自独立排空。
+
+[串行执行器接口](../../include/caors/execution/serial_executor.h) · [顺序、重试与关闭用例](../../tests/execution/serial_executor/serial_executor_test.cpp)
+
 ## 定位与适用范围
 
 `executor` 是任务提交的公共抽象，与 `task`、request 和协程适配共同表达任务提交和完成。
