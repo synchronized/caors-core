@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 透视投影支持将远裁剪距离设为正无穷，涵盖左右手系与两种裁剪深度范围。[变换和投影](docs/reference/math.md#变换和投影)
+
 - 新增射线与 AABB、双面三角形的求交，共用 `ray_hit::t` 表达原始射线上的命中位置。[射线求交](docs/reference/math.md#射线求交)
 
 - 新增 `math::classify(frustum, box)`，区分可剔除、可能相交和完全在视锥内的包围盒。现有 `intersects()` 复用该分类。[包围盒](docs/reference/math.md#包围盒)

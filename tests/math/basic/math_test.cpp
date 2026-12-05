@@ -4,6 +4,7 @@
 #include "caors/math.h"
 
 #include <catch2/catch_all.hpp>
+#include <limits>
 
 namespace {
 
@@ -160,6 +161,51 @@ TEST_CASE("math - projection templates map depth by handedness and clip range", 
       caors::math::perspective_lh_no(caors::math::half_pi, 1.0F, near_z, far_z);
   CHECK(ndc_z(lh_no * caors::math::vec4{0.0F, 0.0F, near_z, 1.0F}) == Catch::Approx(-1.0F));
   CHECK(ndc_z(lh_no * caors::math::vec4{0.0F, 0.0F, far_z, 1.0F}) == Catch::Approx(1.0F));
+}
+
+TEST_CASE("无限远透视保留近面和侧面剔除", "[math][projection][frustum]") {
+  using namespace caors::math;
+  const auto check = []<handedness Hand, clip_depth Depth>() {
+    CAPTURE(static_cast<int>(Hand), static_cast<int>(Depth));
+    constexpr float infinity = std::numeric_limits<float>::infinity();
+    constexpr float sign = Hand == handedness::right ? -1.0F : 1.0F;
+    constexpr float near_depth = Depth == clip_depth::zero_to_one ? 0.0F : -1.0F;
+    const mat4 projection = perspective<Hand, Depth>(half_pi, 1.0F, 2.0F, infinity);
+    for (int col = 0; col < 4; ++col)
+      for (int row = 0; row < 4; ++row)
+        REQUIRE(std::isfinite(projection[col][row]));
+    CHECK(ndc_z(projection * vec4{0, 0, sign * 2, 1}) == near_depth);
+    CHECK(ndc_z(projection * vec4{0, 0, sign * 4, 1}) == (near_depth + 1) / 2);
+
+    const vec3 eye{4, 2, -3};
+    const auto frustum_at = [&](float far_z) {
+      const mat4 vp = perspective_view_projection<Hand, Depth>(
+          eye, eye + vec3{1, 0, 0}, vec3{0, 1, 0}, half_pi, 1.0F, 2.0F, far_z);
+      return extract_frustum<Depth>(vp);
+    };
+    const frustum finite = frustum_at(20);
+    const frustum unlimited = frustum_at(infinity);
+    CHECK(unlimited.far_plane.normal == vec3{0});
+    const auto check_visible = [](const frustum& clip, vec3 point, bool visible) {
+      CAPTURE(point.x, point.y, point.z);
+      CHECK(contains(clip, point) == visible);
+      CHECK(intersects(clip, sphere{point, 0.25F}) == visible);
+      CHECK(classify(clip, aabb{point - vec3{0.25F}, point + vec3{0.25F}}) ==
+            (visible ? containment::inside : containment::outside));
+    };
+    const vec3 distant = eye + vec3{100000, 0, 0};
+    check_visible(finite, distant, false);
+    check_visible(unlimited, distant, true);
+    check_visible(unlimited, eye + vec3{1, 0, 0}, false);
+    for (const float side : {-10.0F, 10.0F}) {
+      check_visible(unlimited, eye + vec3{4, side, 0}, false);
+      check_visible(unlimited, eye + vec3{4, 0, side}, false);
+    }
+  };
+  check.template operator()<handedness::right, clip_depth::zero_to_one>();
+  check.template operator()<handedness::right, clip_depth::negative_one_to_one>();
+  check.template operator()<handedness::left, clip_depth::zero_to_one>();
+  check.template operator()<handedness::left, clip_depth::negative_one_to_one>();
 }
 
 TEST_CASE("math - orthographic helpers map depth by handedness and clip range", "[math]") {

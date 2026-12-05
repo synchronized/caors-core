@@ -80,13 +80,22 @@ template <handedness Handedness, typename T>
   return result;
 }
 
-/** @brief 创建透视投影矩阵，`fov_y` 使用弧度。 */
+/** @brief 创建透视投影矩阵，`fov_y` 使用弧度。正无穷的 `far_z` 表示无限远面。 */
 template <handedness Handedness, clip_depth Depth, typename T>
 [[nodiscard]] inline mat4_t<T> perspective(T fov_y, T aspect, T near_z, T far_z) noexcept {
   const T focal_length = T{1} / static_cast<T>(std::tan(fov_y * T{0.5}));
   mat4_t<T> result{0};
   result[0][0] = focal_length / aspect;
   result[1][1] = focal_length;
+
+  constexpr T forward_sign = Handedness == handedness::right ? -T{1} : T{1};
+  result[2][3] = forward_sign;
+  if (std::isinf(far_z) && far_z > T{}) {
+    // 直接取 far_z 趋于正无穷时的系数，避免无穷除以无穷。
+    result[2][2] = forward_sign;
+    result[3][2] = Depth == clip_depth::zero_to_one ? -near_z : -T{2} * near_z;
+    return result;
+  }
 
   if constexpr (Handedness == handedness::right) {
     if constexpr (Depth == clip_depth::zero_to_one) {
@@ -96,7 +105,6 @@ template <handedness Handedness, clip_depth Depth, typename T>
       result[2][2] = (far_z + near_z) / (near_z - far_z);
       result[3][2] = (T{2} * far_z * near_z) / (near_z - far_z);
     }
-    result[2][3] = -T{1};
   } else {
     if constexpr (Depth == clip_depth::zero_to_one) {
       result[2][2] = far_z / (far_z - near_z);
@@ -105,7 +113,6 @@ template <handedness Handedness, clip_depth Depth, typename T>
       result[2][2] = (far_z + near_z) / (far_z - near_z);
       result[3][2] = -(T{2} * far_z * near_z) / (far_z - near_z);
     }
-    result[2][3] = T{1};
   }
 
   return result;
@@ -167,7 +174,7 @@ template <handedness Handedness, clip_depth Depth, typename T>
                          look_at<Handedness>(eye, target, up));
 }
 
-/** @brief 从 view-projection 矩阵提取视锥体平面。 */
+/** @brief 从 view-projection 矩阵提取视锥体平面。无限远投影的远面法线为零，其半空间包含所有点。 */
 template <clip_depth Depth, typename T>
 [[nodiscard]] inline frustum_t<T> extract_frustum(const mat4_t<T>& view_projection_matrix) {
   const vec4_t<T> row0 = detail::matrix_row(view_projection_matrix, 0);

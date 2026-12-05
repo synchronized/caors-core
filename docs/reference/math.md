@@ -159,6 +159,8 @@ caors::math::vec3 world_direction = caors::math::transform_direction(transform, 
 
 容差默认 `1e-5F`，须有限且非负。它同时约束单位基轴间的点积绝对值，以及重组后每列相对于原列长度的误差。零缩放、退化基轴、透视和超出容差的剪切均返回空。例如，父节点的非均匀缩放叠加子节点旋转后可能产生剪切，此时世界变换应保留为矩阵。
 
+透视投影的 `far_z` 可传 `std::numeric_limits<float>::infinity()`（双精度用 `double`），`near_z` 仍须为有限正数。`perspective()` 和 `perspective_view_projection()` 均支持这种用法。深度随距离趋近 1；提取出的远平面法线为零，点、球和包围盒继续按近面及四个侧面裁剪。
+
 投影矩阵用模板参数表达手系和裁剪空间深度范围：
 
 ```cpp
