@@ -141,7 +141,7 @@ public:
   [[nodiscard]] error validate() const noexcept;
 
   [[nodiscard]] const type_data& data() const noexcept { return data_; }
-  [[nodiscard]] type_data release() && noexcept { return std::move(data_); }
+  [[nodiscard]] type_data& data() noexcept { return data_; }
 
 private:
   type_data data_{};

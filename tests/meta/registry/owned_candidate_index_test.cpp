@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/registration.h"
@@ -57,6 +58,73 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
 }
 
 #if CAORS_HAS_EXCEPTIONS
+TEST_CASE("类型提交在任一分配点失败后可用原候选继续登记", "[meta][registry]") {
+  std::size_t allocations = 0;
+  for (std::size_t step = 0; step <= allocations; ++step) {
+    CAPTURE(step);
+    tests::failing_resource resource;
+    {
+      meta::registry_builder builder{meta::registry_options{&resource}};
+      auto candidate = builder.type<both>(both_id, "retry.both");
+      candidate.polymorphic_as<left>().metadata(17);
+      const auto before = resource.allocations;
+      if (step) {
+        resource.fail_at = before + step;
+        REQUIRE_THROWS_AS(candidate.commit(), std::bad_alloc);
+        candidate.polymorphic_as<right>();
+      }
+      REQUIRE_FALSE(candidate.commit());
+      if (!step) {
+        allocations = resource.allocations - before;
+        REQUIRE(allocations > 0);
+      }
+      CHECK(candidate.commit() == meta::registration_errc::invalid_argument);
+      auto generation = builder.build().value();
+      auto type = generation.resolve<both>();
+      CHECK(generation.resolve(both_id).same_context_type(type));
+      CHECK(generation.resolve(std::string_view{"retry.both"}).same_context_type(type));
+      REQUIRE(type.metadata().find<int>());
+      CHECK(*type.metadata().find<int>() == 17);
+      auto candidates = generation.resolve<left_owner>().capability<contract>().candidates();
+      REQUIRE(candidates.size() == 1);
+      CHECK(candidates.front().same_context_type(type));
+      if (step) {
+        auto added = generation.resolve<right_owner>().capability<contract>().candidates();
+        REQUIRE(added.size() == 1);
+        CHECK(added.front().same_context_type(type));
+      }
+    }
+    CHECK(resource.bytes_in_use == 0);
+  }
+}
+
+TEST_CASE("枚举候选提交失败后原有枚举项和代理仍可用", "[meta][registry]") {
+  enum class mode { idle, running };
+  tests::failing_resource resource;
+  meta::registry_builder builder{meta::registry_options{&resource}};
+  auto candidate = builder.type<mode>({});
+  auto idle = candidate.value("idle", mode::idle);
+  idle(11);
+  resource.fail_at = resource.allocations + 1;
+  REQUIRE_THROWS_AS(candidate.commit(), std::bad_alloc);
+  candidate.value("running", mode::running)(22);
+  idle(true);
+  REQUIRE_FALSE(candidate.commit());
+  auto generation = builder.build().value();
+  auto values = generation.resolve<mode>().capability<meta::cap::enumeration>();
+  REQUIRE(values.entries().size() == 2);
+  REQUIRE(values.find("idle"));
+  REQUIRE(values.find("running"));
+  const auto& first = values.find("idle")->metadata();
+  const auto& second = values.find("running")->metadata();
+  REQUIRE(first.find<int>());
+  REQUIRE(first.find<bool>());
+  REQUIRE(second.find<int>());
+  CHECK(*first.find<int>() == 11);
+  CHECK(*first.find<bool>());
+  CHECK(*second.find<int>() == 22);
+}
+
 TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][registry]") {
   std::size_t allocations = 0;
   for (std::size_t step = 0; step <= allocations; ++step) {

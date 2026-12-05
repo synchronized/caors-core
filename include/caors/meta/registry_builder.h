@@ -98,9 +98,15 @@ public:
     enum_value_proxy value(std::string_view name, T item)
       requires(std::is_enum_v<T> && cap::enumeration_traits<T>::enabled)
     {
-      const auto index = enumerators_.binding.data.entries.size();
-      if (can_edit())
-        status_ = enumerators_.add(string_name{name}, item);
+      if (!can_edit())
+        return {*this, 0};
+      using registration = detail::enumeration_registration<T>;
+      if (!enumerators_)
+        enumerators_ = install_data(cap::contract_id<cap::enumeration>(), registration::make());
+      if (!enumerators_)
+        return {*this, 0};
+      const auto index = enumerators_->data.entries.size();
+      status_ = registration::add(*enumerators_, string_name{name}, item);
       return {*this, index};
     }
 
@@ -121,10 +127,15 @@ public:
         return *this;
       using host = core::owned_object<Base>;
       const auto key = type_id_of<cap::detail::owned_candidate_key<host>>();
-      if (candidates_.find(key)) {
+      using declarations = cap::detail::owned_candidate_declarations;
+      if (!candidates_)
+        candidates_ = install_data(type_id_of<declarations>(), declarations{pending_.resource()});
+      if (!candidates_)
+        return *this;
+      if (candidates_->find(key)) {
         status_ = registration_errc::duplicate_component;
       } else {
-        candidates_.entries.push_back({key, [](void* owner) {
+        candidates_->entries.push_back({key, [](void* owner) {
                                          *static_cast<host*>(owner) =
                                              core::make_owned_as<Base, T>();
                                        }});
@@ -178,36 +189,31 @@ public:
       return factory<Factory>()(std::forward<M>(annotation));
     }
 
-    /** @brief 将本地声明提交到构建器。基类可稍后登记，build() 检查跨类型依赖。 */
+    /** @brief 将本地声明提交到构建器。成功后消耗候选，分配失败可继续编辑并重试。基类依赖在 build() 时检查。 */
     [[nodiscard]] error commit() {
       if (status_)
         return status_;
       auto target = writable_registry();
       if (!target)
         return registration_errc::invalid_argument;
-      if constexpr (std::is_enum_v<T> && cap::enumeration_traits<T>::enabled) {
-        if (!enumerators_.binding.data.entries.empty()) {
-          capability<cap::enumeration>(std::move(enumerators_.binding));
-          if (status_)
-            return status_;
-        }
-      }
-      registry_.reset();
-      if (!candidates_.entries.empty()) {
-        using declarations = cap::detail::owned_candidate_declarations;
-        status_ = pending_.add_owned_capability(type_id_of<declarations>(),
-                                                cap::detail::make_owned_capability<declarations>(
-                                                    std::move(candidates_), pending_.resource()));
-        if (status_)
-          return status_;
-      }
-      status_ = target->stage_type(std::move(pending_), typeid(T));
-      return status_;
+      if (enumerators_ && !cap::enumeration::validate(*enumerators_))
+        return registration_errc::invalid_argument;
+      const auto status = target->stage_type(pending_, typeid(T));
+      if (!status)
+        registry_.reset();
+      return status;
     }
 
   private:
     friend class registry_builder;
     template <typename, detail::proxy_target, typename> friend class detail::registration_proxy;
+
+    template <typename Data> Data* install_data(type_id key, Data data) {
+      auto owned = cap::detail::make_owned_capability(std::move(data), pending_.resource());
+      auto* value = &owned->value();
+      status_ = pending_.add_owned_capability(key, std::move(owned));
+      return status_ ? nullptr : value;
+    }
 
     construction_proxy add_construction(construction signature) {
       const auto index = pending_.add_construction(std::move(signature));
@@ -250,15 +256,14 @@ public:
       } else if constexpr (Target == detail::proxy_target::construction) {
         return pending_.construction_metadata(index).template emplace<M>(std::forward<M>(entry));
       } else {
-        return enumerators_.annotate(index, std::forward<M>(entry));
+        return detail::enumeration_registration<T>::annotate(*enumerators_, index, std::forward<M>(entry));
       }
     }
 
     type_registration(const std::shared_ptr<registry>& target, base::guid guid,
                       std::string_view name)
         : registry_(target), pending_(type_id_of<T>(), string_name{name},
-                                      target ? target->internal_resource() : nullptr),
-          candidates_(pending_.resource()) {
+                                      target ? target->internal_resource() : nullptr) {
       if (!target) {
         status_ = registration_errc::invalid_argument;
         return;
@@ -268,14 +273,9 @@ public:
     }
     std::weak_ptr<registry> registry_;
     detail::pending_type pending_;
-    cap::detail::owned_candidate_declarations candidates_;
-#if defined(_MSC_VER)
-    [[msvc::no_unique_address]]
-#else
-    [[no_unique_address]]
-#endif
-    std::conditional_t<std::is_enum_v<T> && cap::enumeration_traits<T>::enabled,
-                       detail::enumeration_registration<T>, cap::empty_data> enumerators_;
+    // 数据由 pending_ 拥有，候选可跨多次编辑和提交尝试使用同一份声明。
+    cap::detail::owned_candidate_declarations* candidates_ = nullptr;
+    cap::binding<cap::enumeration>* enumerators_ = nullptr;
     error status_;
   };
 

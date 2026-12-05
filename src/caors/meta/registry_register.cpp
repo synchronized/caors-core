@@ -158,9 +158,10 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 }
 
 [[nodiscard]] error insert_type(detail::registry_state& state,
-                                memory::unique_ptr<detail::type_data> record, type_id* stored_id,
+                                detail::type_data& candidate, type_id* stored_id,
                                 const std::type_info* cpp_type = nullptr) {
-  const type_id id = record->id;
+  const type_id id = candidate.id;
+  auto record = memory::make_unique<detail::type_data>(state.resource);
   auto [position, inserted] = state.types.try_emplace(id.value(), std::move(record));
   if (!inserted) {
     return {registration_errc::duplicate_id};
@@ -170,24 +171,26 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
-    if (stored->name)
-      state.names.emplace(stored->name, stored);
-    if (stored->guid)
-      state.guids.emplace(stored->guid, stored);
+    if (candidate.name)
+      state.names.emplace(candidate.name, stored);
+    if (candidate.guid)
+      state.guids.emplace(candidate.guid, stored);
     if (cpp_type)
       state.cpp_types.emplace(std::type_index{*cpp_type}, stored);
 #if CAORS_HAS_EXCEPTIONS
   } catch (...) {
     // 索引节点可能分别分配，完整发布前必须同时撤销已写入的索引与记录。
-    if (stored->guid)
-      state.guids.erase(stored->guid);
-    if (stored->name)
-      state.names.erase(stored->name);
+    if (candidate.guid)
+      state.guids.erase(candidate.guid);
+    if (candidate.name)
+      state.names.erase(candidate.name);
     state.types.erase(position);
     throw;
   }
 #endif
 
+  // 所有索引均已分配，持锁期间以无异常移动移交完整候选。
+  *stored = std::move(candidate);
   if (stored_id != nullptr) {
     *stored_id = id;
   }
@@ -230,9 +233,7 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 
   incoming.rebind_resource(state.resource);
 
-  return insert_type(state,
-                     memory::make_unique<detail::type_data>(state.resource, std::move(incoming)),
-                     stored_id);
+  return insert_type(state, incoming, stored_id);
 }
 
 [[nodiscard]] error store_native_descriptor(detail::registry_state& state,
@@ -357,7 +358,7 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
   return {};
 }
 
-error insert_pending_type(detail::registry_state& state, detail::pending_type&& pending,
+error insert_pending_type(detail::registry_state& state, detail::pending_type& pending,
                           const std::type_info& cpp_type, error dependency_error) {
   error status = pending.validate();
   if (status) {
@@ -367,14 +368,13 @@ error insert_pending_type(detail::registry_state& state, detail::pending_type&& 
   if (dependency_error)
     return dependency_error;
 
-  auto record =
-      memory::make_unique<detail::type_data>(state.resource, std::move(pending).release());
-  record->rebind_resource(state.resource);
+  auto& candidate = pending.data();
   std::lock_guard lock(state.mutex);
-  status = validate_pending_type_locked(state, *record, cpp_type, {});
+  status = validate_pending_type_locked(state, candidate, cpp_type, {});
   if (status)
     return status;
-  return insert_type(state, std::move(record), nullptr, &cpp_type);
+  candidate.rebind_resource(state.resource);
+  return insert_type(state, candidate, nullptr, &cpp_type);
 }
 
 } // namespace
@@ -404,11 +404,11 @@ error registry::validate_type(const detail::pending_type& pending,
 
 error registry::commit_type(detail::pending_type pending, const std::type_info& cpp_type) {
   const auto dependency_error = check_dependencies(*this, pending.data());
-  return insert_pending_type(*state_, std::move(pending), cpp_type, dependency_error);
+  return insert_pending_type(*state_, pending, cpp_type, dependency_error);
 }
 
-error registry::stage_type(detail::pending_type pending, const std::type_info& cpp_type) {
-  return insert_pending_type(*state_, std::move(pending), cpp_type, {});
+error registry::stage_type(detail::pending_type& pending, const std::type_info& cpp_type) {
+  return insert_pending_type(*state_, pending, cpp_type, {});
 }
 
 error registry::install_native_descriptor(const detail::native_type_descriptor& fallback) {

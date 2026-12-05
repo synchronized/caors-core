@@ -630,6 +630,10 @@ const auto* range = property.metadata().find<editor_range>();
 同一目标重复登记同一归一化类型会使整个类型提交返回 `registration_errc::duplicate_component`。
 类型构建器的 `.emplace_metadata<M>(args...)` 可直接构造不可移动的注解。
 
+`builder.type<T>(guid)` 返回的候选只在 `commit()` 成功时被消耗。提交期间若抛出
+`std::bad_alloc`，已有声明和属性、枚举项等代理仍然有效，可在原候选上继续添加声明并重新提交。
+若名称或 GUID 与已登记类型冲突，应更正名称或 GUID 并创建新的候选。
+
 多个模块可以向同一个 `registry_builder` 提交独立扩展。例如，序列化模块先提供 Codec，
 游戏模块随后提供稳定身份和属性，两次提交也可以交换顺序。
 

@@ -106,7 +106,7 @@ public:
       return status_;
     }
 
-    status_ = pending_.add_binding(std::move(values_.binding));
+    status_ = pending_.add_binding(std::move(values_));
     if (status_)
       return status_;
     status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
@@ -150,16 +150,16 @@ private:
   template <typename M> void apply_enum_value_metadata(std::size_t index, M&& entry) {
     if (status_)
       return;
-    if (index >= values_.binding.data.entries.size()) {
+    if (index >= values_.data.entries.size()) {
       status_ = meta::registration_errc::invalid_argument;
       return;
     }
-    status_ = values_.annotate(index, std::forward<M>(entry));
+    status_ = enum_registration::annotate(values_, index, std::forward<M>(entry));
   }
 
   enum_builder& add_enum_value(string_name name, T value) {
     if (!status_)
-      status_ = values_.add(name, value);
+      status_ = enum_registration::add(values_, name, value);
     return *this;
   }
 
@@ -168,7 +168,7 @@ private:
       return status_;
     }
 
-    if (!meta::cap::enumeration::validate(values_.binding))
+    if (!meta::cap::enumeration::validate(values_))
       return meta::registration_errc::invalid_argument;
 
     const meta::detail::native_type_descriptor* fallback =
@@ -182,7 +182,8 @@ private:
 
   meta::registry* registry_ = nullptr;
   meta::detail::pending_type pending_{};
-  meta::detail::enumeration_registration<value_type> values_;
+  using enum_registration = meta::detail::enumeration_registration<value_type>;
+  meta::cap::binding<meta::cap::enumeration> values_ = enum_registration::make();
   meta::type committed_type_{};
   error status_{};
 };
@@ -235,7 +236,7 @@ enum_value_bind<T> enum_builder<T>::value(std::string_view name, T enum_value) {
 }
 
 template <typename T> enum_value_bind<T> enum_builder<T>::value(string_name name, T enum_value) {
-  const auto index = values_.binding.data.entries.size();
+  const auto index = values_.data.entries.size();
   add_enum_value(name, enum_value);
   return enum_value_bind<T>{*this, index};
 }
