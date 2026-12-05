@@ -30,12 +30,12 @@ Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内�
 各模块原型的失败路径、跨 DLL 边界与本机复验范围见 [M08 验收记录](records/2026-12-05-foundation-m08.md)。
 共用执行器时的顺序与分层许可见[串行执行器验收](records/2026-12-05-serial-executor.md)。
 
-[v0.9.0 Foundation 重构](versions/v0.9.0.md)正在进行 M08，实施证据见[M08 记录](records/2026-12-05-foundation-m08.md)；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
+[v0.9.0 Foundation 重构](versions/v0.9.0.md)已完成 M00–M08，实施证据见[M08 记录](records/2026-12-05-foundation-m08.md)；先读[开发计划](plans/foundation-redesign.md)，目标契约见[设计索引](plans/foundation/README.md)。
 按旧 API 查找仓内消费者和迁移条件，见[M00 逐声明审计](records/foundation-m00-api.md)。
 
 ## 当前版本
 
-当前发布 v0.8.0 [底座职责收缩](versions/v0.8.0.md)，alpha 源码和公开下载复核已完成；最终提交与证据见[发布记录](records/2026-11-30-v0.8.0-acceptance.md)。
+当前发布 [v0.9.0 Foundation](versions/v0.9.0.md)，alpha 源码和公开下载复核已完成，详细证据见[发布记录](records/2026-12-06-v0.9.0-acceptance.md)。
 
 上一发布 [v0.7.0：Emscripten 单线程平台接入](versions/v0.7.0.md)的 CAORS 平台集成已完成，已发布独立平台 alpha 源码，Gneiss 联调延期；构建与调度见 [Web 指南](guides/emscripten.md)，验收进展见[集成记录](records/2026-10-20-emscripten-integration.md)。
 

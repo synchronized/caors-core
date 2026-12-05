@@ -13,9 +13,9 @@
 
 ## 状态索引
 
-### Foundation 重构（M08 发布验收）
+### Foundation 重构（已发布，M09 下游待接入）
 
-- [活动开发计划](foundation-redesign.md)：M00–M09 任务、依赖和 P0 原型。当前进行 M08，M09 在 v0.9.0 发布后启动。
+- [活动开发计划](foundation-redesign.md)：M00–M09 任务、依赖和 P0 原型。M00–M08 随 v0.9.0 完成，M09 等待 Gneiss 实际接入。
 - [目标设计索引](foundation/README.md)：附件 v0.12 按主题归档，目标软件范围见 [v0.9.0](../versions/v0.9.0.md)。
 
 ### 宿主驱动资源加载（已取代）

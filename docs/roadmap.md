@@ -9,7 +9,7 @@
 单项任务的范围与状态由[计划索引](plans/README.md)指向的 Plan 维护，当前能力见
 [文档中心](README.md)，稳定性边界见[API 政策](reference/api-stability.md)。
 
-最新版本为 [v0.8.0：底座职责收缩](versions/v0.8.0.md)，
+最新版本为 [v0.9.0：Foundation 模块重构](versions/v0.9.0.md)，
 已发布 alpha 源码并完成验收与公开下载复核；详细范围与发布证据由版本页关联。
 [v0.3.0：异步 loader 与宿主 I/O 接入](versions/v0.3.0.md)保留其范围及发布证据。
 [v0.4.0：统一 VFS 与异步范围读取](versions/v0.4.0.md)保留其范围及发布证据；固定 Linux 性能复验继续由[来源快照计划](plans/provider-snapshot-cost.md)跟踪。
@@ -21,9 +21,7 @@ CAORS 独立 Web 平台已交付；Gneiss 联调继续由关联计划跟踪，�
 
 ## Foundation 重构主线
 
-下一目标为 [v0.9.0](versions/v0.9.0.md)，以附件 v0.12 目标设计为依据。
-[开发计划](plans/foundation-redesign.md)维护 M00–M09 依赖与状态。审计、原型及各模块集成之后，M08 交付 [Platform MVP](plans/foundation-redesign.md#m08-platform-mvp) 并完成跨平台验收。Gneiss 在 v0.9.0 发布后接入。
-基线审计已交付，当前批次由开发计划维护。当前 API 继续以 [Reference](reference/README.md) 为准。
+M00–M08 已随 [v0.9.0](versions/v0.9.0.md) 发布，包含 Platform MVP。M09 由 Gneiss 在实际接入时验证场景读入、异步资源、Jobs 更新和世界销毁。任务边界与前置条件见[开发计划](plans/foundation-redesign.md)。
 
 原有 Math 快路径、对象图、分配器等候选方向需要在 M00 逐项对照，不能直接沿用为并行架构承诺。
 已有计划和测试保留历史证据，是否复用、替代或延期由活动计划审计决定。
