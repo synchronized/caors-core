@@ -43,10 +43,28 @@ Windows 夹具临时缩小进程亲和性并恢复原掩码。Linux 的[独立�
 
 在本机临时 Debian 12 x86_64 虚拟机（内核 6.1.0-57）中，GCC 12.2 与 Clang 19.1.7 分别构建完整共享库，并运行 `ctest -R '^caors[.]platform[.](affinity|system|shared_library)$' --no-tests=error --output-on-failure`，各通过 3/3。GCC 首次构建发现 JSON 枚举与字段同名，`5d179728` 限定了枚举类型名。额外尝试的 Clang 14 通过独立 Platform 查询测试，整库因 Base 使用 `std::source_location` 未通过，Clang 整库结果取自 19.1.7。Windows、Linux、Web 测试均已接入现有 CI 入口，本次验收使用本地运行结果。
 
+## 工具链基线
+
+本轮本机验证使用 `6eb093d2` 的库与测试源码。桌面以 Debug 构建共享库和静态库，各自安装后用独立 CMake 工程执行 `find_package(caors)`，再移动安装目录并重新配置、构建和运行消费者。Web 使用 wasm32 单线程静态 Debug。面向使用者的工具链要求见[构建指南](../guides/build.md#环境要求)。
+
+两个负例划定了本次基线的边界。Debian 12 的 Clang 14.0.6 配 libstdc++ 12 时，最小 `std::source_location::current()` 编译检查在配置阶段失败。相同系统下 GCC 12.2 能编完整库，但 Async 的跨执行器子帧用例失败，运行时测试超时。保留原始协程表达式做独立复测，GCC 12.2 首次投递未进入子帧，同一用例在 GCC 12.4 和 Clang 19.1.7 通过。
+
+GCC 12.4 的环境为 Debian 13，`libstdc++-12-dev` 为 12.4.0-5，运行库 `libstdc++6` 为 14.2.0-19。Clang 19.1.7 的环境为 Debian 12，开发头文件与运行库均为 12.2.0-14+deb12u1。Windows 两个前端共用 14.41 工具集的 STL。
+
+| 平台与前端 | 共享库 CTest | 静态库 CTest | 独立消费工程 |
+| --- | ---: | ---: | --- |
+| Linux x86_64 GCC 12.4.0 | 89/89 | 84/84 | 两种库的原路径、迁移路径分别通过 5/5 |
+| Linux x86_64 Clang 19.1.7 | 89/89 | 84/84 | 两种库的原路径、迁移路径分别通过 5/5 |
+| Windows x64 MSVC 19.41.34123 | 88/88 | 83/83 | 两种库的原路径、迁移路径分别通过 5/5 |
+| Windows x64 clang-cl 19.1.7 | 88/88 | 83/83 | 两种库的原路径、迁移路径分别通过 5/5 |
+| Web wasm32 Emscripten 5.0.6 | — | Node 3/3 | 原路径、迁移路径分别通过 1/1 |
+
+两个 Linux 共享库均通过导出符号与运行依赖检查，两个前端均通过无异常协程公共头的编译探针。Web 另用 Chromium 158 通过浏览器中的作业图、协程恢复与关闭排空测试。
+
 ## 剩余门槛
 
 抽查库、示例、测试及基准对旧 Tasks、Object、Plugins 头和旧 `meta::variant`、`serialization::context` 的引用，命中项为安装消费者中用于验证旧头缺席的 `__has_include` 检查。其余迁移项仍需结合 [M00 声明清单](foundation-m00-api.md)核对。
 
 在同机优化构建复测了[驻留名称查询](../../benchmarks/results/2026-11-30-windows-msvc-string-name.md)和[冻结属性借用](../../benchmarks/results/2026-12-05-windows-msvc-property-borrow.md)。专项目标以外的性能覆盖及发布预算仍待复核。
 
-Linux 的本机虚拟机证据限于上述 Platform 专项。完整 Linux 矩阵及相应 sanitizer 仍需在 Linux 环境或版本平台 CI 中执行，才能关闭 M08。已有 Windows ASan 证据覆盖 Async 与 Jobs 两项，Web 证据覆盖 Emscripten 单线程路径，各自范围见 [M07 记录](2026-12-05-async-jobs.md)。实际 Gneiss 场景、资源与世界销毁链路在 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。
+Linux 本机已补齐上述 Debug 基线。发布候选仍需验证常规 Release 矩阵和 Linux ASan、UBSan，才能关闭 M08。已有 Windows ASan 证据覆盖 Async 与 Jobs 两项，范围见 [M07 记录](2026-12-05-async-jobs.md)。实际 Gneiss 场景、资源与世界销毁链路在 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。

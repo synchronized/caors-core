@@ -23,7 +23,7 @@ jobs:
   linux:
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
-    container: debian:12
+    container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
     defaults:
       run:
         shell: bash

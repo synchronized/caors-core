@@ -24,7 +24,7 @@
 
 ## 常规矩阵
 
-Linux 在 Debian 12 容器内选用 GCC 12、Clang 19 和 libstdc++ 12。常规配置为
+Linux 的 GCC 组合用 Debian 13 的 GCC 12.4 与配套 libstdc++ 头文件，Clang 组合用 Debian 12 的 Clang 19 与 libstdc++ 12。常规配置为
 `linux-clang-release`、`linux-gcc-release`、`linux-clang-static-release`、`linux-gcc-static-release`、`linux-clang-asan`、`linux-clang-ubsan`。
 Windows 固定 MSVC 14.41 工具集和配套 STL，clang-cl 使用 LLVM 19.1.7。常规配置为
 `windows-msvc-release`、`windows-msvc-static-release`、`windows-clang-cl-release`、`windows-clang-cl-static-release`。
