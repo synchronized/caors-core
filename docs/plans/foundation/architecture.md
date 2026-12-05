@@ -78,7 +78,7 @@ Base 无 CAORS 上层依赖；Core→Base；Math→Base+GLM；Meta→Core/Base�
 
 ### 决策分组（历史编号保留，组内为语义归纳）
 - CA01–12：独立、游戏需求驱动、所有权优先、少量语义类型、真实需求驱动扩展、性能不破坏契约、无重复实现、Alpha 可破坏变更。
-- CA13–28：Memory 继承 Gneiss 目标；Objects 拆除，Core 保留 ownership/handle；Events 收敛 signal/delegate/sink；Math GLM；Schema 归 Serialization；不恢复 Resources/Assets/IO；八逻辑模块。
+- CA13–28：Memory 继承 Gneiss 目标；Objects 拆除，Core 保留 ownership/handle；同步订阅归 Core，Events 保留按类型排队的 dispatcher；Math GLM；Schema 归 Serialization；不恢复 Resources/Assets/IO；八逻辑模块。
 - CA29–42：逻辑/物理分离、单 Runtime、Static/Shared、统一身份池与 TLS、显式服务、受控 ABI、不承诺跨编译器协程 ABI、不任意卸载、不普遍引入 lease、内存与代码寿命分离、Web static、跨进程值协议。
 - CA43–54：允许 Gameplay DLL；启动加载及统一注册入口；冻结后不可修改；新 Registry Generation；不保留核心 Layer/Detach/Call Guard；模块保持加载至退出；未来宿主级管理；不承诺第三方 ABI；Lua 独立。
 - CA55–70：Tasks 拆分；Callable→Core；Execution/Async/Jobs→CAORS；互不反向依赖；宿主创建实例；帧/模拟/ECS 调度→Gneiss；IO/VFS 留 Gneiss；Async 不依赖 IO，提供外部 completion；共享字节→Core；不新建 IO 仓库；裁剪不改变公共语义；不恢复 Resources/Assets。

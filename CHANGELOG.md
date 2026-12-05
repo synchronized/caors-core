@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 同步订阅接口由 `caors::core` 提供。使用旧 Events 别名的调用方须将命名空间改为 `caors::core`，包含对应的 `caors/core/{delegate,signal,sink,connection}.h`。`scoped_connection` 与 `connection` 共用头文件。`caors::events::dispatcher` 仍可通过 `caors/events.h` 使用。[同步订阅与事件派发](docs/reference/events.md#命名空间和头文件)
+
 - 反射支持直接按名调用本地成员方法和模块函数，可写 `type.invoke(name, host, args...)` 或 `module.invoke(name, args...)`。宿主与注册模块须使用同版头文件和库重新编译。[方法调用](docs/reference/meta-properties-and-methods.md)
 
 - 反射的同名重载集合从 `meta::method_set` 更名为 `meta::overload_set`。显式声明使用新类型名；按名查找仍用 `find_method(name)`，选定的单个重载仍是 `meta::method`。宿主与注册模块须使用同一版头文件和库重新编译。[方法反射](docs/reference/meta-properties-and-methods.md)

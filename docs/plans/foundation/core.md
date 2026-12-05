@@ -47,7 +47,9 @@ memory_block 拥有裸内存，非对象；erased_storage move-only、无 TypeID
 unique_function<R(Args...)> move-only owning、复用 erased_storage、支持 mutable/move-only callable、空调用 Fatal、异常传播；noexcept signature 候选，非完整 C++23 cv/ref 复制。delegate 非拥有、轻量、拒绝临时 callable，调用者保证寿命；跨 DLL ops 代码必须存活。basic_handle<Tag,Rep=uint64> 0 null、强类型、非拥有、不验证对象存活、不持久化；领域定义 generation/owner/index，slot_map 延后。
 
 ### Signal
-同步有序、单执行域、不可复制移动，默认 owning unique_function，delegate 可显式借用；sink 仅订阅权限、借用 signal。connection 手动断开，析构不自动断开；scoped_connection RAII；弱控制状态，signal 销毁后安全失效。支持自身/其他断开、disconnect_all，未执行者跳过；新增下次派发；禁止销毁正在 emit 的 signal；异常传播并恢复内部状态。最新 CC14 允许嵌套 emit（覆盖 Gneiss F07 禁止同 signal 重入）；嵌套为新轮次，观察已提交变更，具体可见性与稳定 callable 存储需验证，避免 connect 导致当前 callable 被搬移销毁。无全局 bus，dispatcher 暂缓。
+同步有序、单执行域、不可复制移动，默认 owning unique_function，delegate 可显式借用；sink 仅订阅权限、借用 signal。connection 手动断开，析构不自动断开；scoped_connection RAII；弱控制状态，signal 销毁后安全失效。支持自身/其他断开、disconnect_all，未执行者跳过；新增下次派发；禁止销毁正在 emit 的 signal；异常传播并恢复内部状态。最新 CC14 允许嵌套 emit（覆盖 Gneiss F07 禁止同 signal 重入）；嵌套为新轮次，观察已提交变更，具体可见性与稳定 callable 存储需验证，避免 connect 导致当前 callable 被搬移销毁。
+
+Events 保留单线程的 `events::dispatcher`，用 Core Signal 按事件类型同步派发。宿主显式调用 `update()` 或 `update<E>()`，决定派发时机和帧阶段。
 
 ### Buffer / Budget
 byte_buffer move-only、reserve/resize/resize_uninitialized/append/view/size/capacity/clear；未初始化区域写完才能读/发布。shared_byte_buffer 不可变共享长期堆、slice 边界溢出检查；freeze 消费 mutable owner，禁止继续使用可写别名，全部字节初始化；仅兼容长期堆零拷贝，短寿命 resource 显式复制。resource_budget 并发非阻塞 try_reserve，move-only reservation RAII 归还，控制状态共享可超越 budget owner；不负责等待/淘汰/优先级。

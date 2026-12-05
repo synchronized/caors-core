@@ -5,7 +5,8 @@
 
 #include "caors/base/unordered_map.h"
 #include "caors/base/vector.h"
-#include "caors/events/sink.h"
+#include "caors/core/signal.h"
+#include "caors/core/sink.h"
 #include "caors/memory/resource.h"
 
 #include <cstddef>
@@ -74,7 +75,7 @@ public:
   template <typename Event> [[nodiscard]] bool empty() const noexcept { return size<Event>() == 0; }
 
   /** @brief 获取指定事件类型的订阅入口。 */
-  template <typename Event> [[nodiscard]] events::sink<void(const Event&)> sink() {
+  template <typename Event> [[nodiscard]] core::sink<void(const Event&)> sink() {
     return assure_queue<Event>().sink();
   }
 
@@ -147,8 +148,8 @@ private:
         : resource_(resource != nullptr ? resource : get_default_memory_resource()),
           events_(typename event_list::allocator_type{resource_}), listeners_(resource_) {}
 
-    [[nodiscard]] events::sink<void(const Event&)> sink() noexcept {
-      return events::sink<void(const Event&)>{listeners_};
+    [[nodiscard]] core::sink<void(const Event&)> sink() noexcept {
+      return core::sink<void(const Event&)>{listeners_};
     }
 
     void enqueue(const Event& event) { events_.push_back(event); }
@@ -176,7 +177,7 @@ private:
 
     memory_resource* resource_ = nullptr;
     event_list events_;
-    signal<void(const Event&)> listeners_;
+    core::signal<void(const Event&)> listeners_;
   };
 
   struct queue_deleter {

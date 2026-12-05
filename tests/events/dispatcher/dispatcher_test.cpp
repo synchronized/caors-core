@@ -3,6 +3,8 @@
 
 #include "caors/events.h"
 
+#include "caors/base/vector.h"
+#include "caors/core/connection.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
@@ -19,32 +21,12 @@ struct other_event {
 
 } // namespace
 
-TEST_CASE("events - sink connects without exposing emit", "[events]") {
-  caors::events::signal<void(int)> changed;
-  caors::events::sink<void(int)> listeners{changed};
-  int total = 0;
-
-  auto add = [&](int value) { total += value; };
-  caors::events::connection current = listeners.connect(add);
-
-  changed.emit(3);
-
-  CHECK(total == 3);
-  CHECK(listeners.size() == 1);
-
-  REQUIRE(listeners.disconnect(current));
-  changed.emit(3);
-
-  CHECK(total == 3);
-  CHECK(listeners.empty());
-}
-
 TEST_CASE("events - dispatcher enqueues events until update", "[events]") {
   caors::events::dispatcher dispatcher;
   int total = 0;
 
   auto add = [&](const value_event& event) { total += event.value; };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(add);
+  caors::core::connection current = dispatcher.sink<value_event>().connect(add);
 
   dispatcher.enqueue(value_event{3});
 
@@ -69,8 +51,8 @@ TEST_CASE("events - dispatcher update by type only dispatches that type", "[even
   auto add_first = [&](const value_event& event) { first_total += event.value; };
   auto add_second = [&](const other_event& event) { second_total += event.value; };
 
-  caors::events::connection first = dispatcher.sink<value_event>().connect(add_first);
-  caors::events::connection second = dispatcher.sink<other_event>().connect(add_second);
+  caors::core::connection first = dispatcher.sink<value_event>().connect(add_first);
+  caors::core::connection second = dispatcher.sink<other_event>().connect(add_second);
 
   dispatcher.enqueue(value_event{2});
   dispatcher.enqueue(other_event{5});
@@ -95,7 +77,7 @@ TEST_CASE("events - dispatcher keeps queued event order for one type", "[events]
   caors::vector<int> observed;
 
   auto record = [&](const value_event& event) { observed.push_back(event.value); };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(record);
+  caors::core::connection current = dispatcher.sink<value_event>().connect(record);
 
   dispatcher.enqueue(value_event{1});
   dispatcher.enqueue(value_event{2});
@@ -110,12 +92,37 @@ TEST_CASE("events - dispatcher keeps queued event order for one type", "[events]
   CHECK(current.disconnect());
 }
 
+TEST_CASE("全量派发按队列创建顺序处理，每类只取轮到它时的待发事件", "[events]") {
+  caors::events::dispatcher dispatcher;
+  caors::vector<int> observed;
+  auto first = dispatcher.sink<value_event>().connect([&](const value_event& event) {
+    observed.push_back(event.value);
+    if (event.value == 1) {
+      dispatcher.enqueue(value_event{4});
+      dispatcher.enqueue(other_event{5});
+    }
+  });
+  auto second = dispatcher.sink<other_event>().connect(
+      [&](const other_event& event) { observed.push_back(event.value); });
+
+  dispatcher.enqueue(value_event{1});
+  dispatcher.enqueue(other_event{2});
+  dispatcher.enqueue(value_event{3});
+  dispatcher.update();
+  REQUIRE(observed == caors::vector<int>{1, 3, 2, 5});
+  REQUIRE(dispatcher.size<value_event>() == 1);
+  dispatcher.update();
+  CHECK(observed == caors::vector<int>{1, 3, 2, 5, 4});
+  CHECK(first.disconnect());
+  CHECK(second.disconnect());
+}
+
 TEST_CASE("events - dispatcher clears queued events without dispatching", "[events]") {
   caors::events::dispatcher dispatcher;
   int total = 0;
 
   auto add = [&](const value_event& event) { total += event.value; };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(add);
+  caors::core::connection current = dispatcher.sink<value_event>().connect(add);
 
   dispatcher.enqueue(value_event{3});
   dispatcher.clear<value_event>();
@@ -139,7 +146,7 @@ TEST_CASE("events - dispatcher trigger emits immediately", "[events]") {
   int total = 0;
 
   auto add = [&](const value_event& event) { total += event.value; };
-  caors::events::connection current = dispatcher.sink<value_event>().connect(add);
+  caors::core::connection current = dispatcher.sink<value_event>().connect(add);
 
   dispatcher.trigger(value_event{7});
 
@@ -157,7 +164,7 @@ TEST_CASE("events - dispatcher uses configured memory resource", "[events]") {
     CHECK(dispatcher.resource() == &tracking);
 
     auto ignore = [](const value_event&) {};
-    caors::events::connection current = dispatcher.sink<value_event>().connect(ignore);
+    caors::core::connection current = dispatcher.sink<value_event>().connect(ignore);
     dispatcher.enqueue(value_event{1});
     dispatcher.update();
     CHECK(current.disconnect());
