@@ -58,7 +58,7 @@ node tests/web/browser_test.cjs build/emscripten-static-release/tests/web
 
 浏览器驱动 playwright-core 固定 1.62.1（Apache-2.0），仅为测试开发依赖；npm ci 会下载锁定驱动，
 不下载浏览器。默认使用 /usr/bin/google-chrome，其他安装通过 CHROME_PATH 指定可执行文件。
-测试用 HTTP 提供 .wasm/JS，验证任务延迟到下一轮事件循环才被执行；不再验证已删除的资源/文件协议。
+测试用 HTTP 提供 .wasm/JS，在浏览器的不同事件循环轮次运行相依的两个作业，再回到游戏执行器恢复协程。测试还检查关闭排空和队列资源释放。[本机验收](../records/2026-12-05-async-jobs.md#m08-复验p12-浏览器单线程)
 
 cmake --install 可安装静态包；独立消费端位于 tests/web/consumer，使用 Emscripten 工具链配置，
 通过 caors_DIR 指向安装的 lib/cmake/caors，并保持 -fexceptions 与 -sDISABLE_EXCEPTION_CATCHING=0。

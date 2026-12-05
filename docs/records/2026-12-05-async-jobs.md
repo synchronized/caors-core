@@ -30,3 +30,9 @@ ctest --test-dir build/p08-execution-web -R '^caors\.(async.frame|web.protocol)$
 Clang ASan 使用与编译器匹配的 LLVM 运行库。Debug CRT 在进入 `main` 前报告非法释放，仅包含 `<iostream>` 且未链接 CAORS 的最小程序也能复现。本次 ASan 结果来自使用发行版 CRT 的 RelWithDebInfo 配置。
 
 本机未启用 WSL，Linux 原生矩阵留到 M08。M09 负责真实 Gneiss 工作负载和关闭顺序。跨平台发布验收及性能阈值不计入本次本机结论。首版按计划使用静态拓扑与有限执行轮次；后续若真实负载显示调度开销成为瓶颈，再用相同图与分块比较调度策略。
+
+## M08 复验：P12 浏览器单线程
+
+在 Windows 上通过 Playwright 分别启动 Chrome 158.0.8127.37 和 Edge 158.0.4370.45，同一份 WebAssembly 产物各连续通过三次。复现时构建 `caors_web_browser_smoke`，将 `CHROME_PATH` 设为浏览器路径，再运行 `node tests/web/browser_test.cjs build/p08-execution-web/tests/web`。[浏览器用例](../../tests/web/browser_smoke.cpp)
+
+协程在游戏执行器上挂起后，宿主关闭运行时、调度器和两个执行器的接纳。浏览器随后分两轮分别运行前驱和后继，值依次变为 21 和 42，下一轮才回到游戏执行器取得成功终态。宿主销毁前检查运行时与调度器已排空、两个执行器已停止；销毁后的下一轮检查执行器队列跟踪资源的分配与释放次数相等，在用字节为零。这项分配检查只覆盖传入队列的资源。真实 Gneiss 世界销毁仍归 M09。
