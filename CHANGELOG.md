@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增 `math::try_decompose_trs()`，可从矩阵恢复包含负缩放的局部变换，剪切超出容差时返回空。[变换和投影](docs/reference/math.md#变换和投影)
+
 - 新增 `math::try_inverse_affine()` 和 `math::try_transform_normal()`，支持包含非均匀缩放、反射和剪切的仿射变换。[变换和投影](docs/reference/math.md#变换和投影)
 
 - 新增局部变换值类型 `caors::transform` 和矩阵转换函数 `math::to_matrix()`。三个分量支持反射编辑及 JSON、MessagePack 往返。[变换和投影](docs/reference/math.md#变换和投影)

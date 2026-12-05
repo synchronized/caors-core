@@ -98,14 +98,18 @@ template <typename T>
 
 namespace detail {
 
-[[nodiscard]] inline std::optional<dmat3> inverse_affine_linear(const mat4& matrix) noexcept {
+[[nodiscard]] inline bool is_finite_affine(const mat4& matrix) noexcept {
   for (glm::length_t column = 0; column < 4; ++column) {
     for (glm::length_t row = 0; row < 4; ++row) {
       if (!std::isfinite(matrix[column][row]))
-        return std::nullopt;
+        return false;
     }
   }
-  if (matrix[0].w != 0 || matrix[1].w != 0 || matrix[2].w != 0 || matrix[3].w != 1)
+  return matrix[0].w == 0 && matrix[1].w == 0 && matrix[2].w == 0 && matrix[3].w == 1;
+}
+
+[[nodiscard]] inline std::optional<dmat3> inverse_affine_linear(const mat4& matrix) noexcept {
+  if (!is_finite_affine(matrix))
     return std::nullopt;
 
   // 用三列长度的乘积衡量相对体积，避免把小尺度的正交基误判为奇异。
@@ -118,6 +122,46 @@ namespace detail {
 }
 
 } // namespace detail
+
+/** @brief 将有限仿射矩阵分解为局部 TRS，反射的负号固定归入 X 轴。
+ * @param tolerance 非负有限容差，用于单位轴间点积及各列相对重组误差。
+ * @return 零缩放、退化、剪切超限或结果无法用单精度 TRS 表示时返回空。
+ */
+[[nodiscard]] inline std::optional<transform> try_decompose_trs(const mat4& matrix,
+                                                               float tolerance = 1e-5F) noexcept {
+  if (!std::isfinite(tolerance) || tolerance < 0 || !detail::is_finite_affine(matrix))
+    return std::nullopt;
+
+  dmat3 axes{mat3{matrix}};
+  dvec3 lengths;
+  for (glm::length_t i = 0; i < 3; ++i) {
+    lengths[i] = glm::length(axes[i]);
+    if (lengths[i] == 0 || lengths[i] > std::numeric_limits<float>::max())
+      return std::nullopt;
+    axes[i] /= lengths[i];
+  }
+  const double orientation = glm::determinant(axes);
+  if (std::abs(orientation) <= std::numeric_limits<float>::epsilon() ||
+      std::abs(glm::dot(axes[0], axes[1])) > tolerance ||
+      std::abs(glm::dot(axes[1], axes[2])) > tolerance ||
+      std::abs(glm::dot(axes[2], axes[0])) > tolerance)
+    return std::nullopt;
+
+  vec3 scale{lengths};
+  if (orientation < 0) {
+    axes[0] = -axes[0];
+    scale.x = -scale.x;
+  }
+  const transform local{vec3{matrix[3]}, normalized(quat{glm::quat_cast(axes)}), scale};
+  // 按实际返回的单精度值重组，分别衡量各列，避免大轴或平移掩盖小轴误差。
+  const mat4 rebuilt = to_matrix(local);
+  for (glm::length_t i = 0; i < 3; ++i) {
+    const double error = glm::length(dvec3{rebuilt[i]} - dvec3{matrix[i]});
+    if (!(error <= tolerance * lengths[i]))
+      return std::nullopt;
+  }
+  return local;
+}
 
 /** @brief 求仿射矩阵的逆。含非有限值、非仿射、基轴线性相关或接近相关、结果溢出时返回空。 */
 [[nodiscard]] inline std::optional<mat4> try_inverse_affine(const mat4& matrix) noexcept {

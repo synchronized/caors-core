@@ -130,3 +130,67 @@ TEST_CASE("小尺度可逆且法线与逆平移的表示范围无关", "[math][t
   REQUIRE(normal);
   CHECK(*normal == vec3{1, 0, 0});
 }
+
+TEST_CASE("TRS 分解按固定符号规则重组非均匀缩放", "[math][transform]") {
+  using namespace caors::math;
+  const vec3 position{4, -7, 11};
+  const quat rotation = glm::angleAxis(2.9F, glm::normalize(vec3{1, -2, 3}));
+  for (const float x : {-2.0F, 2.0F}) {
+    for (const float y : {-3.0F, 3.0F}) {
+      for (const float z : {-5.0F, 5.0F}) {
+        CAPTURE(x, y, z);
+        const mat4 original = trs(position, rotation, vec3{x, y, z});
+        const auto local = try_decompose_trs(original);
+        REQUIRE(local);
+        CHECK(local->translation == position);
+        CHECK(nearly_equal(local->scale, vec3{x * y * z < 0 ? -2 : 2, 3, 5}));
+        CHECK(glm::length(local->rotation) == Catch::Approx(1));
+        CHECK(nearly_equal(to_matrix(*local), original));
+      }
+    }
+  }
+  const auto identity = try_decompose_trs(mat4{1}, 0);
+  REQUIRE(identity);
+  CHECK(to_matrix(*identity) == mat4{1});
+}
+
+TEST_CASE("TRS 分解按单轴尺度判断剪切和舍入误差", "[math][transform]") {
+  using namespace caors::math;
+  mat4 matrix = scaling(vec3{1e20F, 1e-20F, 1});
+  matrix[3].x = 1e30F;
+  const auto local = try_decompose_trs(matrix);
+  REQUIRE(local);
+  CHECK(to_matrix(*local) == matrix);
+  matrix[1].x = 1e-24F;
+  CHECK_FALSE(try_decompose_trs(matrix));
+  const auto approximate = try_decompose_trs(matrix, 1e-3F);
+  REQUIRE(approximate);
+  const mat4 rebuilt = to_matrix(*approximate);
+  for (glm::length_t i = 0; i < 3; ++i) {
+    const dvec3 column{matrix[i]};
+    CHECK(glm::length(dvec3{rebuilt[i]} - column) <= 1e-3 * glm::length(column));
+  }
+}
+
+TEST_CASE("TRS 分解拒绝无效矩阵和无效容差", "[math][transform]") {
+  using namespace caors::math;
+  mat4 matrix{1};
+  float tolerance = 1e-5F;
+  SECTION("父节点非均匀缩放与子节点旋转产生剪切") {
+    matrix = scaling(vec3{2, 1, 1}) * rotation_z(0.7F);
+  }
+  SECTION("零缩放") { matrix[0] = vec4{0}; }
+  SECTION("共线基轴即使容差很大也不能分解") {
+    matrix[1] = matrix[0];
+    tolerance = 2;
+  }
+  SECTION("透视分量") { matrix[2].w = 1e-8F; }
+  SECTION("非有限平移") { matrix[3].x = std::numeric_limits<float>::infinity(); }
+  SECTION("非有限线性分量") { matrix[0].z = std::numeric_limits<float>::quiet_NaN(); }
+  SECTION("缩放超过单精度范围") {
+    matrix[0].x = matrix[0].y = std::numeric_limits<float>::max();
+  }
+  SECTION("负容差") { tolerance = -1; }
+  SECTION("非有限容差") { tolerance = std::numeric_limits<float>::quiet_NaN(); }
+  CHECK_FALSE(try_decompose_trs(matrix, tolerance));
+}
