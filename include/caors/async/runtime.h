@@ -30,6 +30,26 @@ template <class E> [[noreturn]] inline void raise(E error) {
 }
 template <class T> struct operation_state;
 template <class T, bool Shared> struct result_awaiter;
+struct waiter {
+  execution::continuation_permit permit;
+  frame continuation;
+  void notify() noexcept {
+    if (!permit.try_post(work_item{[next = continuation]() noexcept { resume(next); }}))
+      CAORS_FATAL("invalid async continuation permit");
+  }
+};
+struct scope_join {
+  scope& target;
+  waiter pending{};
+  scope_join* next{};
+  bool await_ready() const noexcept { return false; }
+  template <class P> bool await_suspend(std::coroutine_handle<P> h);
+  void await_resume() const noexcept {}
+};
+struct propagate_stop {
+  std::stop_source child;
+  void operator()() noexcept { child.request_stop(); }
+};
 }
 template <class T> class join_handle;
 template <class T> class completion_source;
@@ -37,6 +57,8 @@ template <class T> class shared_operation;
 template <class T> using completion_pair = std::pair<completion_source<T>, shared_operation<T>>;
 template <class T = void>
 result<completion_pair<T>, execution::submit_error> make_completion(async_runtime&);
+template <class T = void>
+result<completion_pair<T>, execution::submit_error> make_completion(scope&);
 
 /** @brief 运行时配置。资源须活过所有操作和结果句柄；回调处理无人观察的失败。 */
 struct runtime_options {
@@ -47,11 +69,19 @@ struct runtime_options {
   };
 };
 
-/** @brief 根任务的结构化所有者，可关闭接纳并请求协作取消。宿主须驱动关联执行器至排空。 */
+/** @brief 任务和外部生产者的结构化所有者。父作用域与运行时须活过子作用域。 */
 class scope final {
 public:
   scope(const scope&) = delete;
   scope& operator=(const scope&) = delete;
+  ~scope() {
+    if (!empty())
+      CAORS_FATAL("async scope destroyed with active operations");
+  }
+  /** @brief 创建使用同一运行时的子作用域，继承父级的关闭约束和取消请求。 */
+  [[nodiscard]] scope make_child() { return scope{runtime_, options_, this}; }
+  /** @brief 等到本组及后代活动数归零，在原执行器恢复。关闭后再等待可确保排空。 */
+  [[nodiscard]] detail::scope_join join() noexcept { return {*this}; }
   /** @brief 启动一个根任务，接纳失败时保留传入的任务。 */
   template <class T>
   result<join_handle<T>, execution::submit_error> spawn(task<T>&& input,
@@ -73,10 +103,15 @@ public:
 
 private:
   friend class async_runtime;
+  friend struct detail::scope_join;
   template <class> friend struct detail::operation_state;
   template <class, bool> friend struct detail::result_awaiter;
-  scope(async_runtime& runtime, runtime_options options) : runtime_(runtime), options_(options) {}
-  result<void, execution::submit_error> acquire() noexcept {
+  scope(async_runtime& runtime, runtime_options options, scope* parent = nullptr)
+      : runtime_(runtime), options_(options), parent_(parent) {
+    if (parent_)
+      parent_stop_.emplace(parent_->stop_.get_token(), detail::propagate_stop{stop_});
+  }
+  result<void, execution::submit_error> acquire_local() noexcept {
     std::lock_guard lock{mutex_};
     if (closed_)
       return unexpected{execution::submit_error::closed};
@@ -85,14 +120,41 @@ private:
     ++active_;
     return {};
   }
+  result<void, execution::submit_error> acquire() noexcept {
+    if (!parent_)
+      return acquire_local();
+    auto admitted = parent_->acquire();
+    if (!admitted)
+      return admitted;
+    auto local = acquire_local();
+    if (!local)
+      parent_->release();
+    return local;
+  }
   void release() noexcept {
-    std::lock_guard lock{mutex_};
-    --active_;
+    auto* parent = parent_;
+    detail::scope_join* waiting{};
+    {
+      std::lock_guard lock{mutex_};
+      if (--active_ == 0)
+        waiting = std::exchange(joins_, nullptr);
+    }
+    // 投递后等待者就能释放自己的帧或已排空的作用域，须先取走下一项和许可。
+    while (waiting) {
+      auto pending = std::move(waiting->pending);
+      waiting = waiting->next;
+      pending.notify();
+    }
+    if (parent)
+      parent->release();
   }
   async_runtime& runtime_;
   runtime_options options_;
+  scope* parent_;
   mutable std::mutex mutex_;
   std::stop_source stop_;
+  std::optional<std::stop_callback<detail::propagate_stop>> parent_stop_;
+  detail::scope_join* joins_{};
   std::size_t active_{};
   bool closed_{};
 };
@@ -101,10 +163,6 @@ private:
 class async_runtime final {
 public:
   explicit async_runtime(runtime_options options = {}) : root_(*this, options) {}
-  ~async_runtime() {
-    if (!drained())
-      CAORS_FATAL("async runtime destroyed with active operations");
-  }
   /** @brief 取得本运行时的根作用域。 */
   scope& root_scope() noexcept { return root_; }
   void close() noexcept { root_.close(); }
@@ -117,14 +175,25 @@ private:
 };
 
 namespace detail {
-struct waiter {
-  execution::continuation_permit permit;
-  frame continuation;
-  void notify() noexcept {
-    if (!permit.try_post(work_item{[next = continuation]() noexcept { resume(next); }}))
-      CAORS_FATAL("invalid async continuation permit");
-  }
-};
+template <class P> bool scope_join::await_suspend(std::coroutine_handle<P> h) {
+  auto& p = h.promise();
+  if (&target.runtime_ != p.runtime)
+    raise(std::logic_error{"cannot join a foreign scope"});
+  for (auto* owner = p.owner; owner; owner = owner->parent_)
+    if (owner == &target)
+      raise(std::logic_error{"cannot join own scope or ancestor"});
+  if (target.empty())
+    return false;
+  auto permit = p.executor->reserve_continuation();
+  std::lock_guard lock{target.mutex_};
+  if (target.active_ == 0)
+    return false;
+  if (!permit)
+    raise(std::runtime_error{"cannot reserve scope join continuation"});
+  pending = {std::move(*permit), {h, &p}};
+  next = std::exchange(target.joins_, this);
+  return true;
+}
 
 template <class T> struct operation_state {
   using value_type = std::conditional_t<std::is_void_v<T>, std::monostate, T>;
@@ -151,7 +220,7 @@ template <class T> struct operation_state {
 #endif
   }
   explicit operation_state(scope& owner)
-      : home(owner), runtime_token(owner.stop_.get_token()),
+      : home(owner), runtime_token(owner.runtime_.root_scope().stop_.get_token()),
         on_error(owner.options_.on_unhandled_error), waiters(&owner.options_.resource) {}
   ~operation_state() {
     if (error && !observed && on_error)
@@ -166,10 +235,6 @@ template <class T> struct operation_state {
   std::optional<value_type> value;
   std::exception_ptr error;
   std::atomic<bool> claimed{}, ready{}, observed{};
-  struct propagate_stop {
-    std::stop_source child;
-    void operator()() noexcept { child.request_stop(); }
-  };
   std::stop_source stop{std::nostopstate};
   std::optional<std::stop_callback<propagate_stop>> parent_stop;
   bool cancelled{};
@@ -345,6 +410,7 @@ result<join_handle<T>, execution::submit_error> scope::spawn(task<T>&& input,
   auto state = std::move(*created);
   p.executor = target;
   p.runtime = &runtime_;
+  p.owner = this;
   p.token = state->stop.get_token();
   p.operation = state;
   p.finish_root = &state_type::finish;

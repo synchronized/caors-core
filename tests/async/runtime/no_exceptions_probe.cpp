@@ -6,8 +6,9 @@
 namespace {
 [[maybe_unused]] caors::async::task<void>
 no_exceptions_probe(caors::execution::executor_ref target,
-                    caors::async::shared_operation<void> completion) {
+                    caors::async::shared_operation<void> completion, caors::async::scope& group) {
   if (co_await caors::async::schedule_on{target})
     co_await completion;
+  co_await group.join();
 }
 } // namespace

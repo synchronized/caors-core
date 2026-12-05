@@ -78,6 +78,12 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 - **取消与关闭**。`handle.request_cancel()` 只向这项操作请求取消，`runtime.request_cancel()` 向整组根任务请求取消。尚未开始的协程在首次调度时跳过协程体并释放帧；运行中的协程可通过 `co_await async::this_coro::cancellation_token{}` 取得令牌并自行清理。确认取消后读取结果会抛出 `operation_cancelled`。关闭接纳后继续驱动执行器并兑现外部生产者，直到 `runtime.drained()`。
 - **所有权**。运行时和借用的执行器须活过相关工作；运行时配置的内存资源和实现模块还须活过最后一个结果句柄、回调及其释放过程。默认使用 C++ 协程帧分配，操作状态与等待者列表使用配置的内存资源。禁用异常时，读取失败结果会触发致命诊断。
 
+### 等待一组工作
+
+用 `auto group = runtime.root_scope().make_child()` 建立子作用域。用 `group.spawn(...)` 启动任务，用 `make_completion<T>(group)` 登记属于该组的外部工作。每项工作同时计入所有祖先。父级关闭后，后代也会拒绝新工作；父级请求取消会向后代传播。父作用域须活过子作用域，作用域析构前须排空。
+
+父任务可先调用 `group.close()`，再 `co_await group.join()`。组内任务、后代任务和外部生产者都完成清理后，每个等待方回到自己的执行器。空组可以立即返回；接纳仍开放时，返回后可能再有新工作加入。等待期间请求取消仍会等到清理结束。等待自身或祖先会形成自等待，因此和跨运行时等待一样，会报告 `std::logic_error`。任务异常仍由各自的 `join_handle` 读取。
+
 ## 外部完成通知
 
 包含 `caors/async/completion.h`。`make_completion<T>(runtime)` 返回唯一生产端和可复制的等待端。外部线程调用 `try_set_value`、`try_set_exception` 或 `try_set_cancelled`，只有第一个终态生效。每个已挂起的等待者通过自己的预留许可回到等待时的执行器。提前完成的结果可直接读取。多个等待者共享只读结果，非 void 类型返回 `std::shared_ptr<const T>`。宿主异步回调通过这个入口接入，以便运行时统一管理挂起帧。

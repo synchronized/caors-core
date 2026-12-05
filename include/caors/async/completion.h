@@ -10,7 +10,7 @@ namespace caors::async {
 /** @brief 可复制的多等待者句柄。每个等待者回到各自的执行器，非 void 结果由共享只读指针保活。 */
 template <class T> class shared_operation {
   template <class U>
-  friend result<completion_pair<U>, execution::submit_error> make_completion(async_runtime&);
+  friend result<completion_pair<U>, execution::submit_error> make_completion(scope&);
   explicit shared_operation(std::shared_ptr<detail::operation_state<T>> state)
       : state_(std::move(state)) {}
 
@@ -27,7 +27,7 @@ private:
 /** @brief 外部生产者的唯一完成权。可竞争报告终态，放弃生产者会以取消结束。 */
 template <class T> class completion_source {
   template <class U>
-  friend result<completion_pair<U>, execution::submit_error> make_completion(async_runtime&);
+  friend result<completion_pair<U>, execution::submit_error> make_completion(scope&);
   explicit completion_source(std::shared_ptr<detail::operation_state<T>> state)
       : state_(std::move(state)) {}
 
@@ -86,14 +86,19 @@ private:
   std::shared_ptr<detail::operation_state<T>> state_;
 };
 
-/** @brief 在指定运行时登记外部生产者，返回生产端与等待端，直至产生唯一终态才归还活动席位。 */
+/** @brief 将外部生产者计入指定作用域及其祖先，报告终态后归还活动席位。 */
 template <class T>
-result<completion_pair<T>, execution::submit_error> make_completion(async_runtime& runtime) {
-  auto state = detail::operation_state<T>::create(runtime.root_scope(), false);
+result<completion_pair<T>, execution::submit_error> make_completion(scope& owner) {
+  auto state = detail::operation_state<T>::create(owner, false);
   if (!state)
     return unexpected{state.error()};
   completion_source<T> producer{*state};
   shared_operation<T> consumer{std::move(*state)};
   return completion_pair<T>{std::move(producer), std::move(consumer)};
+}
+/** @brief 在运行时的根作用域登记外部生产者。 */
+template <class T>
+result<completion_pair<T>, execution::submit_error> make_completion(async_runtime& runtime) {
+  return make_completion<T>(runtime.root_scope());
 }
 } // namespace caors::async

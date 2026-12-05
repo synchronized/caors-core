@@ -39,6 +39,92 @@ task<void> increment(int& calls) {
   ++calls;
   co_return;
 }
+task<void> join_group(scope& target) { co_await target.join(); }
+task<void> join_from_child_task(scope& target) { co_await join_group(target); }
+
+TEST_CASE("父任务等待已关闭的子作用域，外部完成后回到各自的执行器") {
+  async_runtime rt;
+  auto group = rt.root_scope().make_child();
+  auto nested = group.make_child();
+  manual_executor a{1, 1}, b{1, 1}, work{1, 1};
+  auto completion = make_completion<int>(nested);
+  REQUIRE(completion);
+  auto task = group.spawn(wait(completion->second), executor_ref{work});
+  REQUIRE(task);
+  auto first = rt.root_scope().spawn(join_group(group), executor_ref{a});
+  auto second = rt.root_scope().spawn(join_group(group), executor_ref{b});
+  REQUIRE(first);
+  REQUIRE(second);
+  group.close();
+  CHECK_FALSE(make_completion(nested));
+  REQUIRE(a.poll() == 1);
+  REQUIRE(b.poll() == 1);
+  REQUIRE(work.poll() == 1);
+  a.close();
+  b.close();
+  CHECK(group.active_operations() == 2);
+  CHECK(rt.active_operations() == 4);
+  REQUIRE(completion->first.try_set_value(11));
+  CHECK(nested.empty());
+  CHECK(a.poll() == 0);
+  CHECK(b.poll() == 0);
+  REQUIRE(work.poll() == 1);
+  CHECK(std::move(*task).get() == 11);
+  CHECK(group.empty());
+  REQUIRE(a.poll() == 1);
+  CHECK(first->ready());
+  CHECK_FALSE(second->ready());
+  REQUIRE(b.poll() == 1);
+  std::move(*first).get();
+  std::move(*second).get();
+  CHECK(rt.drained());
+}
+
+TEST_CASE("空作用域可直接汇合，祖先取消传播至后代") {
+  async_runtime rt;
+  auto group = rt.root_scope().make_child();
+  auto nested = group.make_child();
+  manual_executor q{1, 0};
+  auto joined = rt.root_scope().spawn(join_group(group), executor_ref{q});
+  REQUIRE(joined);
+  REQUIRE(q.poll() == 1);
+  std::move(*joined).get();
+  int calls{};
+  auto h = nested.spawn(increment(calls), executor_ref{q});
+  REQUIRE(h);
+  group.request_cancel();
+  REQUIRE(q.poll() == 1);
+  CHECK(calls == 0);
+  CHECK(h->cancelled());
+  CHECK(rt.drained());
+}
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("汇合拒绝等待自身、祖先及其他运行时，许可不足时可重试") {
+  async_runtime rt, foreign;
+  auto group = rt.root_scope().make_child();
+  manual_executor q{1, 0};
+  for (scope* target : {&group, &rt.root_scope(), &foreign.root_scope()}) {
+    auto h = group.spawn(join_from_child_task(*target), executor_ref{q});
+    REQUIRE(h);
+    REQUIRE(q.poll() == 1);
+    CHECK_THROWS_AS(std::move(*h).get(), std::logic_error);
+  }
+  auto producer = make_completion(group);
+  REQUIRE(producer);
+  auto h = rt.root_scope().spawn(join_group(group), executor_ref{q});
+  REQUIRE(h);
+  REQUIRE(q.poll() == 1);
+  CHECK_THROWS_AS(std::move(*h).get(), std::runtime_error);
+  CHECK(group.active_operations() == 1);
+  CHECK(producer->first.try_set_cancelled());
+  auto retry = rt.root_scope().spawn(join_group(group), executor_ref{q});
+  REQUIRE(retry);
+  REQUIRE(q.poll() == 1);
+  std::move(*retry).get();
+  CHECK(rt.drained());
+}
+#endif
 TEST_CASE("已启动父子任务保活并在关闭后回到父执行器") {
   manual_executor home{1, 1}, other{0, 1};
   async_runtime runtime;
@@ -216,6 +302,30 @@ TEST_CASE("外部生产者放弃、提前完成和跨运行时等待报告相应
 }
 #endif
 #if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("登记汇合与最后一个外部生产者结束并发时总能排空") {
+  for (int i = 0; i < 32; ++i) {
+    async_runtime rt;
+    auto group = rt.root_scope().make_child();
+    manual_executor q{1, 1};
+    auto producer = make_completion(group);
+    REQUIRE(producer);
+    auto joined = rt.root_scope().spawn(join_group(group), executor_ref{q});
+    REQUIRE(joined);
+    group.close();
+    std::barrier start{2};
+    std::thread external{[&] {
+      start.arrive_and_wait();
+      producer->first.try_set_value();
+    }};
+    start.arrive_and_wait();
+    q.poll();
+    external.join();
+    q.poll();
+    REQUIRE(joined->ready());
+    std::move(*joined).get();
+    CHECK(rt.drained());
+  }
+}
 TEST_CASE("生产者完成与等待者注销竞争只投递一次") {
   for (int i = 0; i < 32; ++i) {
     async_runtime rt;

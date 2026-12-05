@@ -27,6 +27,7 @@ using execution::continuation_permit;
 using execution::executor_ref;
 using execution::work_item;
 struct promise_base;
+struct scope_join;
 struct frame {
   std::coroutine_handle<> handle{};
   promise_base* promise{};
@@ -50,12 +51,14 @@ struct promise_base {
     return op;
   }
   schedule_on&& await_transform(schedule_on&& op) const noexcept { return std::move(op); }
+  scope_join&& await_transform(scope_join&& op) const noexcept { return std::move(op); }
   this_coro::cancellation_token&&
   await_transform(this_coro::cancellation_token&& op) const noexcept {
     return std::move(op);
   }
   std::optional<executor_ref> executor;
   async_runtime* runtime{};
+  scope* owner{};
   std::stop_token token;
   frame parent{};
   continuation_permit return_permit;
@@ -152,6 +155,7 @@ template <class T> struct task<T>::awaiter : std::suspend_always {
     p.parent = {parent, &caller};
     p.executor = caller.executor;
     p.runtime = caller.runtime;
+    p.owner = caller.owner;
     p.token = caller.token;
     return caller.batch->transfer({child.frame_, &p});
   }
