@@ -238,7 +238,6 @@ private:
 
   overload_set(const detail::overload_set_data* data, meta::type owner,
                const detail::member_path* path) noexcept;
-  [[nodiscard]] const detail::overload_set_data* info() const noexcept;
 
   meta::type owner_{};
   const detail::member_path* path_ = nullptr;

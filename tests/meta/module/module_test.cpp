@@ -194,6 +194,28 @@ TEST_CASE("同名模块按注册代隔离，冻结后拒绝旧构建器写入", 
   CHECK_FALSE(caors::string_name::find("unknown.module"));
 }
 
+TEST_CASE("模块函数返回实参引用时只接受可安全借用的原生实参", "[meta][module]") {
+  namespace meta = caors::meta;
+  int calls = 0;
+  meta::registry_builder types;
+  const auto borrow = [&calls](const int& value) -> const int& {
+    ++calls;
+    return value;
+  };
+  REQUIRE(types.module("game").function("borrow", borrow).succeeded());
+  const auto registry = types.build().value();
+  const auto game = registry.find_module("game");
+
+  CHECK(game.invoke("borrow", 7).failure_reason() ==
+        meta::invoke_failure_reason::unsupported_return_value);
+  CHECK(calls == 0);
+  const int value = 7;
+  const auto result = game.invoke("borrow", value);
+  REQUIRE(result.has_reference());
+  CHECK(result.const_ref().data() == &value);
+  CHECK(calls == 1);
+}
+
 TEST_CASE("模块拒绝无效或重复成员，冻结后只暴露已成功注册的成员", "[meta][module]") {
   namespace meta = caors::meta;
   using errc = meta::registration_errc;
