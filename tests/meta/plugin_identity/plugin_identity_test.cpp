@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <iostream>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -26,17 +27,27 @@ namespace {
 } // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 3) {
+  const bool reverse_order = argc == 4 && std::string_view{argv[3]} == "--reverse";
+  if (argc != 3 && !reverse_order) {
     return fail("插件 identity 测试需要 plugin A 和 plugin B 路径");
   }
 
-  auto plugin_a_result = caors::platform::shared_library::open(argv[1]);
-  auto plugin_b_result = caors::platform::shared_library::open(argv[2]);
-  if (!plugin_a_result || !plugin_b_result) {
+  auto first_loaded = caors::platform::shared_library::open(argv[reverse_order ? 2 : 1]);
+  auto second_loaded = caors::platform::shared_library::open(argv[reverse_order ? 1 : 2]);
+  if (!first_loaded || !second_loaded) {
     return fail("无法加载 identity 测试插件");
   }
-  auto plugin_a = std::move(*plugin_a_result);
-  auto plugin_b = std::move(*plugin_b_result);
+  auto plugin_a = std::move(reverse_order ? *second_loaded : *first_loaded);
+  auto plugin_b = std::move(reverse_order ? *first_loaded : *second_loaded);
+
+  using namespace caors::tests::plugin_identity;
+  const auto host_contract_id = caors::type_id_of<marker_contract>().value();
+  const auto initial_a = plugin_a.find_function<type_id_fn>("caors_test_plugin_a_contract_id");
+  const auto initial_b = plugin_b.find_function<type_id_fn>("caors_test_plugin_b_contract_id");
+  if (!host_contract_id || !initial_a || !initial_b || initial_a() != host_contract_id ||
+      initial_b() != host_contract_id) {
+    return fail("模块初始化时取得的能力编号与宿主不一致");
+  }
 
   const auto plugin_a_id = plugin_a.find_function<caors::tests::plugin_identity::type_id_fn>(
       "caors_test_plugin_a_type_id");
@@ -86,14 +97,8 @@ int main(int argc, char** argv) {
   const auto plugin_a_contract_id =
       reloaded_plugin_a.find_function<caors::tests::plugin_identity::type_id_fn>(
           "caors_test_plugin_a_contract_id");
-  const auto plugin_b_contract_id =
-      plugin_b.find_function<caors::tests::plugin_identity::type_id_fn>(
-          "caors_test_plugin_b_contract_id");
-  using namespace caors::tests::plugin_identity;
-  const auto host_contract_id = caors::type_id_of<marker_contract>().value();
-  if (!plugin_a_contract_id || !plugin_b_contract_id ||
-      plugin_a_contract_id() != host_contract_id || plugin_b_contract_id() != host_contract_id) {
-    return fail("宿主与两个共享库的 Contract ID 不一致");
+  if (!plugin_a_contract_id || plugin_a_contract_id() != host_contract_id) {
+    return fail("模块重新加载后能力编号发生变化");
   }
   // 注册代及其函数表在提供它们的共享库卸载前销毁。
   caors::meta::registry_builder first_builder, second_builder;

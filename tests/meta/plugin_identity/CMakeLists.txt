@@ -59,3 +59,10 @@ add_test(
     caors_meta_plugin_identity_test $<TARGET_FILE:caors_meta_identity_plugin_a>
     $<TARGET_FILE:caors_meta_identity_plugin_b>
 )
+
+add_test(
+  NAME caors.meta.plugin_identity_reverse
+  COMMAND
+    caors_meta_plugin_identity_test $<TARGET_FILE:caors_meta_identity_plugin_a>
+    $<TARGET_FILE:caors_meta_identity_plugin_b> --reverse
+)

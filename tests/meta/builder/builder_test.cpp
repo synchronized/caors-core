@@ -372,13 +372,13 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
     REQUIRE(result.has_reference());
     CHECK_FALSE(result.ref());
     CHECK(result.const_ref().get_type().same_context_type(registry.resolve<payload>()));
-    const auto* borrowed = result.try_get<payload>();
+    const auto* borrowed = result.template try_get<payload>();
     REQUIRE(borrowed);
     CHECK(borrowed->number.get() == owned_number);
     if (frozen_default)
       CHECK(borrowed == frozen_default);
     frozen_default = borrowed;
-    CHECK(*result.try_get<payload>()->number == 73);
+    CHECK(*borrowed->number == 73);
   };
   check(std::span<const meta::argument>{});
   check(std::span<const meta::named_argument>{});
