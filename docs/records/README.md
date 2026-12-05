@@ -11,6 +11,7 @@
 
 ## Foundation 实施
 
+- [P09 协程帧验收](2026-12-05-async-frame.md)记录父子帧所有权、跨 DLL 恢复和 Web 深层转移的实测结果。
 - [定时器验收](2026-12-05-execution-timers.md)记录到期与取消竞争、关闭后的投递和 Web 分批轮询。
 - [执行上下文验收](2026-12-05-execution-context.md)记录宿主与 DLL 观察嵌套任务、worker 隔离及 Web 轮询恢复的结果。
 - [串行执行器验收](2026-12-05-serial-executor.md)记录多生产者顺序、共享 worker、分层续体许可和 Web 轮询结果。

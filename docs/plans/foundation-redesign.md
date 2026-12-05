@@ -92,7 +92,7 @@ M06 在 Base/Core 对应契约就绪后可与 Meta/Serialization 分开实施；
 M08 汇总所有分支的专项验证，M09 完成实际 Gneiss 接入后才能进入版本收口。
 M00 基线审计已完成。M01 的内存边界与 M02 的 Core 所有权、擦除存储、Arena 和字节预算已通过 Windows 共享库专项。任务队列和同步订阅已迁移，MessagePack 输出已接到 Core 字节缓冲。专用池按真实负载评估。Math 的 GLM 类型与坐标约定、变换、几何、具名记录和安装包消费见 [Math 仓内验收](../records/2026-12-05-foundation-math.md)。
 
-M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操作、逆补丁和确定性差异，并接入集合构建器与精确数值转换。仓内调用方已迁出旧可变 DOM，路径编辑、补丁失败保留原值与两种格式往返均已通过[本机专项验收](../records/2026-12-05-foundation-base-core-value.md)。M04/M05 的注册代与冻结计划已接通原生恢复、格式及历史迁移。M06 的[手动执行器](../reference/tasks.md#execution-手动执行器)与[固定线程池](../reference/tasks.md#execution-线程池)已共用容量、续体许可及排空规则。[串行执行器](../reference/tasks.md#execution-串行执行器)已接入底层投递和续体许可，发布顺序与关闭行为见[本机验收](../records/2026-12-05-serial-executor.md)。三个执行器已接入[执行上下文查询](../reference/tasks.md#execution-执行上下文)。[定时器](../reference/tasks.md#execution-定时器)已接入原生定时线程和 Web 轮询，到期、取消与关闭竞争见[专项验收](../records/2026-12-05-execution-timers.md)。下一批进入 M07 的 P09 协程帧寿命与嵌套恢复验证。M07–M09 待实施。
+M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操作、逆补丁和确定性差异，并接入集合构建器与精确数值转换。仓内调用方已迁出旧可变 DOM，路径编辑、补丁失败保留原值与两种格式往返均已通过[本机专项验收](../records/2026-12-05-foundation-base-core-value.md)。M04/M05 的注册代与冻结计划已接通原生恢复、格式及历史迁移。M06 的[手动执行器](../reference/tasks.md#execution-手动执行器)与[固定线程池](../reference/tasks.md#execution-线程池)已共用容量、续体许可及排空规则。[串行执行器](../reference/tasks.md#execution-串行执行器)已接入底层投递和续体许可，发布顺序与关闭行为见[本机验收](../records/2026-12-05-serial-executor.md)。三个执行器已接入[执行上下文查询](../reference/tasks.md#execution-执行上下文)。[定时器](../reference/tasks.md#execution-定时器)已接入原生定时线程和 Web 轮询，到期、取消与关闭竞争见[专项验收](../records/2026-12-05-execution-timers.md)。M07 已完成 [P09 帧寿命与恢复原型](../records/2026-12-05-async-frame.md)。下一批将该协议接入显式 runtime/scope，并推进 P10 外部完成与取消竞争。M08–M09 待实施。
 
 | 批次 | 任务与交付物 | 依赖及出口 |
 | --- | --- | --- |
@@ -145,6 +145,18 @@ M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操
 
 跨库、安装消费和 Web 测试保留独立目标。每批移动后检查公共头独立包含及安装导出，
 执行跨库夹具时由宿主与插件加载同一共享 Runtime。
+
+### 旧 Tasks 的退役顺序
+
+旧 `caors::tasks` 列为分批替换对象。仓内其他库模块没有直接引用旧 Tasks；实际消费者集中在宿主队列示例、调度和协程基准、安装包、Web 以及 DLL 回调寿命测试。范围仅限本仓，下游接入在 M09 核对。[设计边界](foundation/architecture.md) · [旧接口行为](../reference/tasks.md)
+
+| 旧入口 | 迁移去向与删除条件 |
+| --- | --- |
+| `task`、`executor`、`execution_context`、`thread_pool` | 普通无异常投递和下一轮轮询可先迁至 `execution::work_item`、`executor_ref`、`manual_executor` 和新线程池。旧句柄能在所有者销毁后报告错误，新句柄借用执行器。逐处处理任务返回错误、队列满重试、`clear/restart` 和关闭时丢弃任务的行为。 |
+| `inline_executor()`、`external_executor` | 需要同步完成的调用可直接执行；需要延期的调用指定执行器。宿主队列示例还要处理关闭与续体许可。当前自定义适配器可转发现有执行器的许可，独立队列没有创建许可的公共入口。 |
+| `request`、`submit_request`、`async_operation`、`spawn/schedule/wait` | 等 M07 的公开 scope、join、completion 和协作取消承接结果与等待者，再迁安装包协程与 DLL 回调用例。后者须验证取消后不调用目标、载荷只析构一次且早于模块卸载。[安装包协程](../../tests/installed_package/consumer/coroutine.cpp) · [DLL 夹具](../../tests/platform/callback_lifetime/host.cpp) |
+
+上述仓内调用方、示例和基准完成迁移后，在 M08 删除 `caors/tasks.h`、旧目录及专属构建入口，复核公开头和安装包。Jobs 的静态图调度独立实施，不作为普通投递的迁移目的地。
 
 ## P0 原型门槛
 
