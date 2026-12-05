@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 新增 `core::resource_budget`，并发任务可按字节申请额度，持有凭证期间计入预算，析构时自动归还。[字节预算](docs/reference/core.md#字节预算)
+
 - 裸内存句柄 `memory_block`、`allocate_block()` 和 `try_allocate_block()` 移至 `caors::core`。原来通过 `caors::` 或 `caors::memory::` 使用它们的调用方须包含 `caors/core/memory_block.h`、更新命名空间，并使用同版库重新编译。[裸内存句柄](docs/reference/memory.md#memory_block)
 
 - 临时内存统一使用 `caors/core/arena_resource.h` 中的 `core::arena_resource`、`core::arena_scope` 和 `core::thread_scratch()`。原 `stack_resource`、`monotonic_resource` 的 `reset()` 若用于归还内存，请改用 `release()`。新 `reset()` 与作用域回滚均保留容量，包括大块。旧 `trim()` 调用若需归还缓存，可用 `release()` 归还全部自有块。[Core Arena](docs/reference/memory.md#core-arena)

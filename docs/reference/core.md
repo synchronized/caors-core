@@ -84,6 +84,10 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
 
+## 字节预算
+
+并发加载资源时，可以创建一个 `core::resource_budget` 限制所有在途任务占用的总字节数。调用 `try_reserve(bytes)` 成功后，将返回的 `reservation` 移入任务，任务结束或取消时，凭证随析构归还额度。额度不足会立即返回空凭证，由调用方决定何时重试。凭证可以活过创建预算的对象。[字节预算公共头](../../include/caors/core/resource_budget.h)
+
 ## 字节缓冲和不可变值
 
 `core::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Base 长期堆时，`std::move(bytes).freeze()` 将完整分配交给 `shared_byte_buffer`，切片继续持有同一分配。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
