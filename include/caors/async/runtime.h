@@ -5,6 +5,7 @@
 
 #include "caors/async/task.h"
 
+#include <algorithm>
 #include <atomic>
 #include <limits>
 #include <mutex>
@@ -230,6 +231,28 @@ template <class T> struct operation_state {
 };
 template <class T, bool Shared> struct result_awaiter {
   std::shared_ptr<operation_state<T>> state;
+  struct unsubscribe {
+    result_awaiter* self;
+    std::coroutine_handle<> handle;
+    void operator()() const noexcept {
+      std::optional<waiter> pending;
+      {
+        std::lock_guard lock{self->state->mutex};
+        auto& entries = self->state->waiters;
+        auto it = std::find_if(entries.begin(), entries.end(),
+                               [this](const waiter& w) { return w.continuation.handle == handle; });
+        if (it == entries.end())
+          return;
+        self->withdrawn = true;
+        pending.emplace(std::move(*it));
+        entries.erase(it);
+      }
+      pending->notify();
+    }
+  };
+  bool withdrawn{};
+  std::conditional_t<Shared, std::optional<std::stop_callback<unsubscribe>>, std::monostate>
+      registration{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) {
     auto& p = h.promise();
@@ -238,15 +261,29 @@ template <class T, bool Shared> struct result_awaiter {
     if (state->ready.load(std::memory_order_acquire))
       return false;
     auto permit = p.executor->reserve_continuation();
+    if constexpr (Shared)
+      registration.emplace(p.token, unsubscribe{this, h});
     std::lock_guard lock{state->mutex};
     if (state->ready.load(std::memory_order_relaxed))
       return false;
+    if constexpr (Shared) {
+      // 注册回调时可能已收到取消。持锁复查，使挂起与移除等待项互斥。
+      if (p.token.stop_requested()) {
+        withdrawn = true;
+        return false;
+      }
+    }
     if (!permit)
       raise(std::runtime_error{"cannot reserve async continuation"});
     state->waiters.push_back({std::move(*permit), {h, &p}});
     return true;
   }
   auto await_resume() {
+    if constexpr (Shared) {
+      registration.reset();
+      if (withdrawn)
+        raise(operation_cancelled{});
+    }
     state->check();
     if constexpr (!std::is_void_v<T>) {
       if constexpr (Shared)

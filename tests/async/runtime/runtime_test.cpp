@@ -27,6 +27,13 @@ task<int> wait(shared_operation<int> op) {
   auto value = co_await op;
   co_return *value;
 }
+task<int> wait_after_switch(executor_ref target, shared_operation<int> op, bool& saw_stop) {
+  auto token = co_await this_coro::cancellation_token{};
+  if (!(co_await schedule_on{target}))
+    co_return -1;
+  saw_stop = token.stop_requested();
+  co_return *(co_await op);
+}
 task<int> consume(join_handle<int> op) { co_return co_await std::move(op); }
 task<void> increment(int& calls) {
   ++calls;
@@ -83,6 +90,35 @@ TEST_CASE("外部完成与多个等待方分别排空，join 可由父任务消�
   CHECK(std::move(*second).get() == 7);
   CHECK(rt.drained());
 }
+TEST_CASE("共享等待开始前已取消，或已发布结果后才取消") {
+  async_runtime rt;
+  manual_executor a{1, 1}, b{1, 1};
+  auto pair = make_completion<int>(rt);
+  REQUIRE(pair);
+  bool saw_stop{};
+  auto h = rt.root_scope().spawn(wait_after_switch(executor_ref{b}, pair->second, saw_stop),
+                                 executor_ref{a});
+  REQUIRE(h);
+  REQUIRE(a.poll() == 1);
+  SECTION("开始共享等待时已经取消") {
+    REQUIRE(h->request_cancel());
+    REQUIRE(b.poll() == 1);
+    CHECK(saw_stop);
+    CHECK(h->cancelled());
+    CHECK_FALSE(pair->second.ready());
+    REQUIRE(pair->first.try_set_value(19));
+  }
+  SECTION("结果已发布但续体尚未执行") {
+    REQUIRE(b.poll() == 1);
+    CHECK_FALSE(saw_stop);
+    REQUIRE(pair->first.try_set_value(19));
+    REQUIRE(h->request_cancel());
+    REQUIRE(b.poll() == 1);
+    CHECK(std::move(*h).get() == 19);
+  }
+  CHECK(b.poll() == 0);
+  CHECK(rt.drained());
+}
 TEST_CASE("取消已入队的任务会在释放帧后才报告完成") {
   int calls{};
   async_runtime rt;
@@ -98,31 +134,38 @@ TEST_CASE("取消已入队的任务会在释放帧后才报告完成") {
   CHECK_THROWS_AS(std::move(*joined).get(), operation_cancelled);
 #endif
 }
-task<void> cooperative(shared_operation<void> gate, bool& cancelled) {
-  auto token = co_await this_coro::cancellation_token{};
-  co_await gate;
-  cancelled = token.stop_requested();
-}
 TEST_CASE("取消单个句柄不影响同一 scope 下的其他操作，外部生产者保持活动") {
   async_runtime rt;
   manual_executor q{2, 2};
-  bool first{}, second{};
-  auto pair = make_completion(rt);
+  auto pair = make_completion<int>(rt);
   REQUIRE(pair);
-  auto a = rt.root_scope().spawn(cooperative(pair->second, first), executor_ref{q});
-  auto b = rt.root_scope().spawn(cooperative(pair->second, second), executor_ref{q});
+  auto a = rt.root_scope().spawn(wait(pair->second), executor_ref{q});
+  auto b = rt.root_scope().spawn(wait(pair->second), executor_ref{q});
   REQUIRE(a);
   REQUIRE(b);
   CHECK(q.poll() == 2);
+  q.close();
   REQUIRE(a->request_cancel());
-  CHECK_FALSE(b->ready());
   rt.close();
   CHECK(rt.active_operations() == 3);
-  CHECK_FALSE(make_completion(rt));
-  CHECK(pair->first.try_set_value());
-  CHECK(q.poll() == 2);
-  CHECK(first);
-  CHECK_FALSE(second);
+  CHECK(q.poll() == 1);
+  CHECK(a->cancelled());
+  CHECK_FALSE(b->ready());
+  CHECK(rt.active_operations() == 2);
+  SECTION("其他等待者仍可收到结果") {
+    REQUIRE(pair->first.try_set_value(7));
+    REQUIRE(q.poll() == 1);
+    CHECK(std::move(*b).get() == 7);
+  }
+  SECTION("最后一个等待者取消后生产者独立排空") {
+    rt.request_cancel();
+    REQUIRE(q.poll() == 1);
+    CHECK(b->cancelled());
+    CHECK(rt.active_operations() == 1);
+    CHECK_FALSE(pair->second.ready());
+    CHECK(pair->first.try_set_value(7));
+    CHECK(q.poll() == 0);
+  }
   CHECK(rt.drained());
 }
 #if CAORS_HAS_EXCEPTIONS
@@ -173,6 +216,31 @@ TEST_CASE("外部生产者放弃、提前完成和跨运行时等待报告相应
 }
 #endif
 #if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("生产者完成与等待者注销竞争只投递一次") {
+  for (int i = 0; i < 32; ++i) {
+    async_runtime rt;
+    manual_executor q{1, 1};
+    auto pair = make_completion<int>(rt);
+    REQUIRE(pair);
+    auto h = rt.root_scope().spawn(wait(pair->second), executor_ref{q});
+    REQUIRE(h);
+    REQUIRE(q.poll() == 1);
+    std::barrier start{2};
+    std::thread external{[&] {
+      start.arrive_and_wait();
+      pair->first.try_set_value(17);
+    }};
+    start.arrive_and_wait();
+    h->request_cancel();
+    external.join();
+    REQUIRE(q.poll() == 1);
+    REQUIRE(h->ready());
+    if (!h->cancelled())
+      CHECK(std::move(*h).get() == 17);
+    CHECK(q.poll() == 0);
+    CHECK(rt.drained());
+  }
+}
 TEST_CASE("外部生产者与等待者并发，只有一个值获胜") {
   thread_pool pool{{.worker_count = 2, .queue_capacity = 1, .continuation_capacity = 1}};
   for (int i = 0; i < 32; ++i) {

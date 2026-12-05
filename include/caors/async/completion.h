@@ -17,7 +17,7 @@ template <class T> class shared_operation {
 public:
   /** @brief 是否已经取得唯一终态。 */
   bool ready() const noexcept { return state_ && state_->ready.load(std::memory_order_acquire); }
-  /** @brief 订阅一次完成通知，可在本运行时内分别等待同一个结果。 */
+  /** @brief 等待共享结果。挂起时取消当前任务，只撤回本次等待并在原执行器上报告取消。 */
   auto operator co_await() const noexcept { return detail::result_awaiter<T, true>{state_}; }
 
 private:
