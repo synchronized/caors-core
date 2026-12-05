@@ -45,8 +45,7 @@ TEST_CASE("math - vector and matrix aliases cover common scalar types", "[math]"
 
 TEST_CASE("math - quaternion rotates vectors", "[math]") {
   constexpr float half_pi = 1.57079632679F;
-  const caors::math::quat rotation =
-      caors::math::quat::from_axis_angle(caors::math::vec3{0.0F, 0.0F, 1.0F}, half_pi);
+  const caors::math::quat rotation = glm::angleAxis(half_pi, caors::math::vec3{0.0F, 0.0F, 1.0F});
 
   const caors::math::vec3 rotated =
       caors::math::rotate(rotation, caors::math::vec3{1.0F, 0.0F, 0.0F});
@@ -105,10 +104,10 @@ TEST_CASE("math - helpers provide common scalar and vector utilities", "[math]")
 }
 
 TEST_CASE("math - transforms use row-major storage and column-vector semantics", "[math]") {
-  const caors::math::mat4 transform = caors::math::trs(
-      caors::math::vec3{10.0F, 20.0F, 30.0F},
-      caors::math::quat::from_axis_angle(caors::math::vec3{0.0F, 0.0F, 1.0F}, caors::math::half_pi),
-      caors::math::vec3{2.0F, 2.0F, 2.0F});
+  const caors::math::mat4 transform =
+      caors::math::trs(caors::math::vec3{10.0F, 20.0F, 30.0F},
+                       glm::angleAxis(caors::math::half_pi, caors::math::vec3{0.0F, 0.0F, 1.0F}),
+                       caors::math::vec3{2.0F, 2.0F, 2.0F});
 
   const caors::math::vec3 point =
       caors::math::transform_point(transform, caors::math::vec3{1.0F, 0.0F, 0.0F});
@@ -125,9 +124,9 @@ TEST_CASE("math - transforms use row-major storage and column-vector semantics",
 TEST_CASE("math - parent scale and child rotation produce a reflected sheared world matrix",
           "[math]") {
   using namespace caors::math;
-  const mat4 parent = trs(vec3{10, 20, 30}, quat::identity(), vec3{-2, 1, 0.5F});
-  const mat4 local = trs(vec3{1, 2, 3}, quat::from_axis_angle(vec3{0, 0, 1}, radians(45.0F)),
-                         vec3{1, 1, 1});
+  const mat4 parent = trs(vec3{10, 20, 30}, quat{1, 0, 0, 0}, vec3{-2, 1, 0.5F});
+  const mat4 local =
+      trs(vec3{1, 2, 3}, glm::angleAxis(radians(45.0F), vec3{0, 0, 1}), vec3{1, 1, 1});
   const mat4 world = parent * local;
   CHECK(nearly_equal(transform_point(world, vec3{0}), vec3{8, 22, 31.5F}));
 

@@ -99,11 +99,13 @@ caors::math::mat4 transform = caors::math::mat4::identity();
 caors::math::vec4 point = transform * caors::math::vec4{1.0F, 2.0F, 3.0F, 1.0F};
 ```
 
-四元数使用 `(x, y, z, w)` 存储，`w` 是标量部分。
+四元数 `caors::quat` 和 `caors::dquat` 分别是 GLM 的单精度和双精度类型。`w` 是标量部分，
+四标量构造顺序为 `(w, x, y, z)`。显式使用 `caors::quat{1, 0, 0, 0}` 表示单位旋转。
+反射和序列化仍按 `x`、`y`、`z`、`w` 的字段名绑定。使用 `glm::angleAxis` 时传入弧度和单位轴，
+若原轴长度未知，先检查非零并归一化。
 
 ```cpp
-caors::math::quat rotation =
-    caors::math::quat::from_axis_angle(caors::math::vec3{0.0F, 0.0F, 1.0F}, radians);
+caors::quat rotation = glm::angleAxis(radians, caors::vec3{0.0F, 0.0F, 1.0F});
 caors::math::vec3 rotated = caors::math::rotate(rotation, caors::math::vec3{1.0F, 0.0F, 0.0F});
 ```
 

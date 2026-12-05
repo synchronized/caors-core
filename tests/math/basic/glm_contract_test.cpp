@@ -15,6 +15,17 @@ static_assert(std::is_same_v<caors::vec3, caors::math::vec3>);
 static_assert(std::is_same_v<caors::dvec4, glm::dvec4>);
 static_assert(std::is_same_v<caors::ivec3, glm::ivec3>);
 static_assert(std::is_same_v<caors::uvec2, glm::uvec2>);
+static_assert(std::is_same_v<caors::quat, glm::quat>);
+static_assert(std::is_same_v<caors::math::dquat, glm::dquat>);
+
+TEST_CASE("math - quaternion rotation preserves component order and normalization", "[math][glm]") {
+  const caors::quat q{4, 1, 2, 3};
+  CHECK(caors::math::dot(q, caors::dquat{q}) == 30.0);
+  const caors::vec3 axis{1, 0, 0};
+  const caors::vec3 expected{2.0F / 15, 14.0F / 15, -1.0F / 3};
+  CHECK(caors::math::nearly_equal(caors::math::rotate(q, axis), expected));
+  CHECK(caors::math::rotate(caors::quat{0, 0, 0, 0}, axis) == axis);
+}
 
 TEST_CASE("math - GLM vectors retain zero and integer normalization", "[math][glm]") {
   using namespace caors::math;
@@ -36,7 +47,7 @@ TEST_CASE("math - GLM preserves the existing TRS transform", "[math][glm]") {
   namespace math = caors::math;
   constexpr float angle = 0.7F;
   const math::mat4 current =
-      math::trs({3, -5, 7}, math::quat::from_axis_angle({0, 0, 1}, angle), math::vec3{2, 3, 4});
+      math::trs({3, -5, 7}, glm::angleAxis(angle, caors::vec3{0, 0, 1}), math::vec3{2, 3, 4});
   const glm::mat4 identity{1.0F};
   const auto matrix = glm::translate(identity, glm::vec3{3, -5, 7}) *
                       glm::rotate(identity, angle, glm::vec3{0, 0, 1}) *

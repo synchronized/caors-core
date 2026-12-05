@@ -12,7 +12,7 @@
 namespace {
 struct math_codec_actor {
   caors::math::vec3 position{0};
-  caors::math::quat rotation{};
+  caors::math::quat rotation{1, 0, 0, 0};
   caors::math::rect viewport{};
   caors::math::aabb bounds{};
   caors::math::mat4 transform{};
@@ -49,7 +49,7 @@ TEST_CASE("摄像机与几何字段通过同一数学记录计划往返", "[seri
   auto compiled = frozen.find(registry.resolve<math_codec_actor>()).value();
   math_codec_actor actor{};
   actor.position = {1.0F, 2.0F, 3.0F};
-  actor.rotation = caors::math::quat::identity();
+  actor.rotation = caors::quat{4, 1, 2, 3};
   actor.viewport = {{10.0F, 20.0F}, {800.0F, 600.0F}};
   actor.bounds = {{-1.0F, -2.0F, -3.0F}, {1.0F, 2.0F, 3.0F}};
   actor.transform = caors::math::mat4::identity();

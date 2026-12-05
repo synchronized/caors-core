@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include <glm/glm.hpp>
+#include "caors/math/quaternion.h"
 #include "caors/math/vector.h"
 #include "caors/core/memory_block.h"
 #include "caors/core/type_guid.h"
@@ -234,6 +235,7 @@ static_assert(!reads_messagepack<caors::serialization::execution_options, consum
 } // namespace
 
 static_assert(std::is_same_v<caors::vec3, glm::vec3>);
+static_assert(std::is_same_v<caors::quat, glm::quat>);
 
 int main() {
   std::array<std::byte, 512> storage;

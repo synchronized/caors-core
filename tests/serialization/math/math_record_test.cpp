@@ -23,6 +23,7 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;
   REQUIRE_FALSE(plans.add_root(vector, operations));
   REQUIRE_FALSE(plans.add_root(matrix, operations));
+  REQUIRE_FALSE(plans.add_root<glm::quat>(operations));
   REQUIRE_FALSE(plans.add_root(registry.resolve<math::frustum>(), operations));
   REQUIRE_FALSE(plans.add_root(registry.resolve<math::aabb>(), operations));
   REQUIRE_FALSE(plans.add_root(registry.resolve<math::sphere>(), operations));
@@ -41,6 +42,15 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   CHECK(captured->as_record()->fields[2].name == "z");
   CHECK_FALSE(ser::json::restore_into(*vec_plan, source, "[9,8,7]"));
   CHECK(position == math::vec3{1, 2, 3});
+
+  auto quat_plan = frozen->find(registry.resolve<caors::quat>()).value();
+  caors::quat rotation{1, 0, 0, 0};
+  REQUIRE(ser::json::restore_into(quat_plan, rotation, R"({"z":3,"w":4,"x":1,"y":2})"));
+  CHECK(rotation == glm::quat{4, 1, 2, 3});
+  auto quat_value =
+      quat_plan.capture(meta::make_any_ref(registry.resolve<glm::quat>(), rotation)).value();
+  REQUIRE(quat_value.as_record());
+  CHECK(quat_value.as_record()->type == guid::literal("4c7a7131-724f-4e57-bc0c-eccd4f260474"));
 
   const math::mat3 original{{1, 2, 3, 4, 5, 6, 7, 8, 9}};
   math::mat3 restored = original;

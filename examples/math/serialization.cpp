@@ -11,7 +11,7 @@ namespace {
 
 struct camera_config {
   caors::math::vec3 position{0};
-  caors::math::quat rotation{};
+  caors::math::quat rotation{1, 0, 0, 0};
   caors::math::rect viewport{};
   caors::math::mat4 projection{};
 };
@@ -45,7 +45,7 @@ int main() {
 
   camera_config config{};
   config.position = {0.0F, 2.0F, 5.0F};
-  config.rotation = caors::math::quat::identity();
+  config.rotation = caors::math::quat{1, 0, 0, 0};
   config.viewport = {{0.0F, 0.0F}, {1280.0F, 720.0F}};
   config.projection =
       caors::math::perspective_rh_zo(caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F, 100.0F);

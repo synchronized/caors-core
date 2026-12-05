@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 四元数迁为 GLM 原生类型。下游需重新编译，并将旧的四分量构造 `{x, y, z, w}` 调整为 `{w, x, y, z}`。单位旋转使用 `caors::quat{1, 0, 0, 0}`，轴角使用 `glm::angleAxis(radians, unit_axis)`。已有具名记录沿用原 GUID 和字段名。[四元数用法](docs/reference/math.md#使用示例)
+
 - 二至四维向量已迁为 GLM 原生类型，新增根命名空间别名，如 `caors::vec3`。原 `caors::math::vec3` 等名称仍可使用。升级时重新编译库和下游，将向量的 `zero()/one()` 改为显式标量构造，混合精度运算先转换操作数。数学记录保留原 GUID 和分量字段名。[向量类型](docs/reference/math.md#当前类型和模板别名)
 
 - 数学库接入固定版本的 GLM。链接 `caors::caors` 会传递 GLM 头文件和零到一的投影深度配置。首次离线构建需预填 GLM 缓存或提供匹配的父工程目标。[数学配置](docs/reference/math.md#头文件)

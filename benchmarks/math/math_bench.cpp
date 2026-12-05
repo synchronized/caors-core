@@ -67,7 +67,7 @@ void consume_frustum(const caors::math::frustum& value) noexcept {
 
 struct math_benchmark_actor {
   caors::math::vec3 position{1.0F, 2.0F, 3.0F};
-  caors::math::quat rotation = caors::math::quat::identity();
+  caors::math::quat rotation = caors::math::quat{1, 0, 0, 0};
   caors::math::mat4 transform = caors::math::mat4::identity();
 
   [[nodiscard]] caors::math::vec3 offset(caors::math::vec3 delta) const noexcept {
@@ -123,11 +123,10 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.mat4.multiply");
-    caors::math::mat4 transform =
-        caors::math::trs(caors::math::vec3{10.0F, 20.0F, 30.0F},
-                         caors::math::quat::from_axis_angle(caors::math::vec3{0.0F, 1.0F, 0.0F},
-                                                            caors::math::radians(45.0F)),
-                         caors::math::vec3{2.0F, 2.0F, 2.0F});
+    caors::math::mat4 transform = caors::math::trs(
+        caors::math::vec3{10.0F, 20.0F, 30.0F},
+        glm::angleAxis(caors::math::radians(45.0F), caors::math::vec3{0.0F, 1.0F, 0.0F}),
+        caors::math::vec3{2.0F, 2.0F, 2.0F});
     const caors::math::mat4 projection =
         caors::math::perspective_rh_zo(caors::math::radians(60.0F), 16.0F / 9.0F, 0.1F, 100.0F);
     caors::math::mat4 accumulator = caors::math::mat4::identity();
@@ -140,11 +139,10 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.dmat4.multiply");
-    caors::math::dmat4 transform =
-        caors::math::trs(caors::math::dvec3{10.0, 20.0, 30.0},
-                         caors::math::dquat::from_axis_angle(caors::math::dvec3{0.0, 1.0, 0.0},
-                                                             caors::math::radians(45.0)),
-                         caors::math::dvec3{2.0, 2.0, 2.0});
+    caors::math::dmat4 transform = caors::math::trs(
+        caors::math::dvec3{10.0, 20.0, 30.0},
+        glm::angleAxis(caors::math::radians(45.0), caors::math::dvec3{0.0, 1.0, 0.0}),
+        caors::math::dvec3{2.0, 2.0, 2.0});
     const caors::math::dmat4 projection =
         caors::math::perspective<caors::math::handedness::right,
                                  caors::math::clip_depth::zero_to_one>(caors::math::radians(60.0),
@@ -172,11 +170,10 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.mat4.transform_vec4");
-    const caors::math::mat4 transform =
-        caors::math::trs(caors::math::vec3{1.0F, 2.0F, 3.0F},
-                         caors::math::quat::from_axis_angle(caors::math::vec3{0.0F, 0.0F, 1.0F},
-                                                            caors::math::radians(15.0F)),
-                         caors::math::vec3{1.0F, 2.0F, 3.0F});
+    const caors::math::mat4 transform = caors::math::trs(
+        caors::math::vec3{1.0F, 2.0F, 3.0F},
+        glm::angleAxis(caors::math::radians(15.0F), caors::math::vec3{0.0F, 0.0F, 1.0F}),
+        caors::math::vec3{1.0F, 2.0F, 3.0F});
     caors::math::vec4 accumulator{1.0F, 2.0F, 3.0F, 1.0F};
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 23U) * 0.01F;
@@ -187,8 +184,8 @@ void benchmark_math(std::size_t iterations) {
 
   {
     CTRACK_NAME("math.quat.rotate");
-    const caors::math::quat rotation = caors::math::quat::from_axis_angle(
-        caors::math::vec3{0.0F, 1.0F, 0.0F}, caors::math::radians(30.0F));
+    const caors::math::quat rotation =
+        glm::angleAxis(caors::math::radians(30.0F), caors::math::vec3{0.0F, 1.0F, 0.0F});
     caors::math::vec3 accumulator{1.0F, 0.0F, 0.0F};
     for (std::size_t index = 0; index < iterations; ++index) {
       accumulator = caors::math::rotate(rotation, accumulator);
@@ -201,11 +198,10 @@ void benchmark_math(std::size_t iterations) {
     caors::math::mat4 accumulator = caors::math::mat4::identity();
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 360U);
-      accumulator =
-          caors::math::trs(caors::math::vec3{step, step * 0.5F, step * 0.25F},
-                           caors::math::quat::from_axis_angle(caors::math::vec3{0.0F, 1.0F, 0.0F},
-                                                              caors::math::radians(step)),
-                           caors::math::vec3{1.0F, 2.0F, 3.0F});
+      accumulator = caors::math::trs(
+          caors::math::vec3{step, step * 0.5F, step * 0.25F},
+          glm::angleAxis(caors::math::radians(step), caors::math::vec3{0.0F, 1.0F, 0.0F}),
+          caors::math::vec3{1.0F, 2.0F, 3.0F});
       consume_mat4(accumulator);
     }
   }
@@ -388,8 +384,8 @@ void benchmark_math(std::size_t iterations) {
     CTRACK_NAME("math.meta.any_quat");
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 360U);
-      caors::any value = caors::any::from(caors::math::quat::from_axis_angle(
-          caors::math::vec3{0.0F, 1.0F, 0.0F}, caors::math::radians(step)));
+      caors::any value = caors::any::from(
+          glm::angleAxis(caors::math::radians(step), caors::math::vec3{0.0F, 1.0F, 0.0F}));
       consume_value(value);
     }
   }
