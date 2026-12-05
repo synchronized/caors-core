@@ -66,6 +66,7 @@ struct inherited_record : prefix_field, middle_field {
 TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization]") {
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;
+  REQUIRE_FALSE(types.type<prefix_field>({}).property<&prefix_field::sentinel>("sentinel").commit());
   REQUIRE_FALSE(types.type<base_field>(caors::guid::literal("3e5c8f95-455a-4de7-baf9-2fd3bdac48e5"))
                     .property<&base_field::number>("number")
                     .property<&base_field::get_level, &base_field::set_level>("level")
@@ -76,6 +77,7 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
           .commit());
   REQUIRE_FALSE(
       types.type<inherited_record>(caors::guid::literal("847e7afa-74a0-44f2-8559-70bc27365534"))
+          .base<prefix_field>()
           .base<middle_field>()
           .metadata(ser::record{ser::record_policy::all})
           .commit());
@@ -84,16 +86,20 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
   inherited_record object;
   auto value = plan.capture(caors::meta::make_any_ref(type, std::as_const(object)));
   REQUIRE(value);
+  const auto* sentinel = test_field_value(*value, "sentinel");
+  REQUIRE(sentinel);
+  CHECK(*sentinel == caors::core::value{31});
   const auto* number = test_field_value(*value, "number");
   REQUIRE(number);
   CHECK(*number == caors::core::value{7});
   const auto* level = test_field_value(*value, "level");
   REQUIRE(level);
   CHECK(*level == caors::core::value{2});
-  REQUIRE(caors::serialization::json::restore_into(plan, object, R"({"number":19,"level":5})"));
+  REQUIRE(caors::serialization::json::restore_into(
+      plan, object, R"({"number":19,"level":5,"sentinel":42})"));
   CHECK(object.level == 5);
   CHECK(object.number == 19);
-  CHECK(object.sentinel == 31);
+  CHECK(object.sentinel == 42);
 }
 
 TEST_CASE("继承字段与本地字段的持久化名称冲突会阻止计划冻结", "[serialization]") {

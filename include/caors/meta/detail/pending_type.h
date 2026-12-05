@@ -32,7 +32,7 @@ public:
   [[nodiscard]] constexpr memory::memory_resource* resource() const noexcept {
     return data_.resource();
   }
-  [[nodiscard]] type_id parent_id() const noexcept { return data_.parent_id(); }
+  [[nodiscard]] error add_base(parent_cast_ops base) { return data_.add_base(base); }
 
   constexpr void set_guid(caors::guid guid) noexcept { data_.guid = guid; }
   void set_parent_id(type_id parent_id) { data_.set_parent_id(parent_id); }

@@ -62,6 +62,8 @@ struct CAORS_API type_data {
   type_data& operator=(type_data&&) noexcept;
   ~type_data();
 
+  [[nodiscard]] std::span<const parent_cast_ops> bases() const noexcept;
+  [[nodiscard]] error add_base(parent_cast_ops base);
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
 

@@ -16,18 +16,7 @@ auto base_address(const registry& registry, type_id owner, const basic_any_ref<A
   const auto host_id = host.get_type().id();
   if (!path || path->host != host_id)
     return registry.upcast(host_id, owner, host.data());
-  if (!path->castable)
-    return nullptr;
-  auto* address = host.data();
-  for (const auto& cast : registry_access::state(registry)->cast_path(*path)) {
-    if constexpr (A == cap::access::read_write)
-      address = cast.mutable_upcast(address);
-    else
-      address = cast.const_upcast(address);
-    if (!address)
-      break;
-  }
-  return address;
+  return registry_access::state(registry)->upcast(*path, host.data());
 }
 
 template <cap::access A>

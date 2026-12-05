@@ -20,16 +20,19 @@ namespace caors::meta::detail {
 struct type_details {
   // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
   static constexpr std::move_iterator<construction*> empty_signatures{};
-  explicit type_details(memory::memory_resource* resource)
-      : annotations(*resource), properties(0, memory::allocator<property_data>{resource}),
+  explicit type_details(memory::memory_resource* resource, type_id parent = {})
+      : bases(0, memory::allocator<parent_cast_ops>{resource}), annotations(*resource),
+        properties(0, memory::allocator<property_data>{resource}),
         methods(0, memory::allocator<overload_set_data>{resource}),
         constructions(empty_signatures, empty_signatures,
                       memory::allocator<construction>{resource}),
         nested_types(0, memory::allocator<nested_type_data>{resource}),
-        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {}
+        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {
+    if (parent)
+      bases.push_back({parent});
+  }
 
-  type_id parent_id{};
-  parent_cast_ops parent_cast{};
+  vector<parent_cast_ops> bases;
   metadata_set annotations;
   vector<property_data> properties{};
   vector<overload_set_data> methods{};
@@ -42,9 +45,7 @@ type_data::type_data(type_id type_key, string_name type_name, caors::guid type_g
                          type_id parent_id, memory::memory_resource* resource)
     : id(type_key), name(type_name), guid(type_guid),
       resource_(resource != nullptr ? resource : &memory::process_resource()),
-      details_(memory::make<type_details>(resource_, resource_)) {
-  details_->parent_id = parent_id;
-}
+      details_(memory::make<type_details>(resource_, resource_, parent_id)) {}
 
 type_data::type_data(type_data&& other) noexcept
     : id(other.id), name(other.name), guid(other.guid), descriptor(other.descriptor),
@@ -83,8 +84,7 @@ void type_data::rebind_resource(memory::memory_resource* resource) {
   }
 
   auto replacement = memory::make_unique<type_details>(resolved, resolved);
-  replacement->parent_id = details_->parent_id;
-  replacement->parent_cast = details_->parent_cast;
+  replacement->bases = details_->bases;
 
   // 条目容器使用目标资源，擦除载荷保留原有资源和移动语义。
   auto& source = details_->annotations;
@@ -120,19 +120,41 @@ type_details& type_data::ensure_details() {
   return *details_;
 }
 
+std::span<const parent_cast_ops> type_data::bases() const noexcept {
+  return details_ ? std::span<const parent_cast_ops>{details_->bases}
+                  : std::span<const parent_cast_ops>{};
+}
+
+error type_data::add_base(parent_cast_ops base) {
+  if (!base.valid())
+    return registration_errc::invalid_type;
+  auto& entries = ensure_details().bases;
+  if (std::ranges::find(entries, base.parent, &parent_cast_ops::parent) != entries.end())
+    return registration_errc::duplicate_component;
+  entries.push_back(base);
+  return {};
+}
+
 type_id type_data::parent_id() const noexcept {
-  const type_details* value = details_;
-  return value != nullptr ? value->parent_id : type_id::invalid();
+  const auto entries = bases();
+  return entries.size() == 1 ? entries.front().parent : type_id{};
 }
 
 const parent_cast_ops* type_data::parent_cast() const noexcept {
-  const type_details* value = details_;
-  return value != nullptr && value->parent_cast.valid() ? &value->parent_cast : nullptr;
+  const auto entries = bases();
+  return entries.size() == 1 && entries.front().valid() ? &entries.front() : nullptr;
 }
 
-void type_data::set_parent_id(type_id parent_id) { ensure_details().parent_id = parent_id; }
+void type_data::set_parent_id(type_id parent_id) {
+  auto& entries = ensure_details().bases;
+  entries.clear();
+  if (parent_id)
+    entries.push_back({parent_id});
+}
 
-void type_data::set_parent_cast(parent_cast_ops cast) { ensure_details().parent_cast = cast; }
+void type_data::set_parent_cast(parent_cast_ops cast) {
+  ensure_details().bases.front() = cast;
+}
 
 bool type_data::members_valid() const noexcept {
   const type_details* value = details_;

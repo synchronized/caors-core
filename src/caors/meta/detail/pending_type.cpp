@@ -12,9 +12,9 @@ error pending_type::validate() const noexcept {
     return {registration_errc::invalid_type};
   }
 
-  const parent_cast_ops* cast = data_.parent_cast();
-  if (cast != nullptr && (!data_.parent_id() || cast->parent != data_.parent_id())) {
-    return {registration_errc::invalid_type};
+  for (const auto& base : data_.bases()) {
+    if (!base.parent || ((base.const_upcast == nullptr) != (base.mutable_upcast == nullptr)))
+      return registration_errc::invalid_type;
   }
 
   return {};

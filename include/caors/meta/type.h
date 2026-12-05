@@ -42,12 +42,16 @@ namespace detail {
 struct type_data;
 struct native_type_descriptor;
 class type_access;
+struct parent_cast_ops;
 struct property_data;
 class overload_set_data;
 struct nested_type_data;
 template <typename Member, typename Record> class member_range;
 
 } // namespace detail
+
+/** @brief 按登记顺序借用直接基类。 */
+using base_range = detail::member_range<type, detail::parent_cast_ops>;
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
 using property_range = detail::member_range<property, detail::property_data>;
@@ -83,6 +87,9 @@ public:
   }
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] caors::guid guid() const noexcept;
+  /** @brief 枚举所有直接基类。 */
+  [[nodiscard]] base_range bases() const noexcept;
+  /** @brief 恰有一个直接基类时返回其标识。 */
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] type parent() const noexcept;
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */

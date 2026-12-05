@@ -57,6 +57,30 @@ TEST_CASE("独占候选索引按基类和注册代隔离，重复授权不发布
 }
 
 #if CAORS_HAS_EXCEPTIONS
+TEST_CASE("多基类路径索引分配失败后可以重新冻结", "[meta][registry]") {
+  std::size_t allocations = 0;
+  for (std::size_t step = 0; step <= allocations; ++step) {
+    tests::failing_resource resource;
+    {
+      meta::registry_builder builder{meta::registry_options{&resource}};
+      REQUIRE_FALSE(builder.type<left>({}).commit());
+      REQUIRE_FALSE(builder.type<right>({}).commit());
+      REQUIRE_FALSE(builder.type<both>(both_id).base<left>().base<right>().commit());
+      const auto before = resource.allocations;
+      if (step) {
+        resource.fail_at = before + step;
+        REQUIRE_THROWS_AS(builder.build(), std::bad_alloc);
+      }
+      auto result = builder.build();
+      REQUIRE(result);
+      if (!step)
+        allocations = resource.allocations - before;
+      CHECK(result->resolve<both>().bases().size() == 2);
+    }
+    CHECK(resource.bytes_in_use == 0);
+  }
+}
+
 TEST_CASE("扩展应用期间分配失败可重试，类型和属性注解均只安装一次", "[meta][registry]") {
   struct host {
     int n;

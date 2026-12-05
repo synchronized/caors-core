@@ -23,6 +23,12 @@ template <typename T>
 T* upcast_address(const detail::registry_state& state, type_id id, type_id base_id, T* value) {
   if (!id || !base_id)
     return nullptr;
+  if (!value || id == base_id)
+    return value;
+  if (state.frozen.load(std::memory_order_acquire)) {
+    const auto* path = state.find_base(id, base_id);
+    return path ? state.upcast(*path, value) : nullptr;
+  }
   while (value && id != base_id) {
     const auto* record = find_record(state, id);
     const auto* cast = record ? record->parent_cast() : nullptr;
@@ -128,6 +134,8 @@ bool registry::is_a(type_id id, type_id base_id) const {
     return false;
   }
 
+  if (state_->frozen.load(std::memory_order_acquire))
+    return id == base_id || state_->find_base(id, base_id);
   type_id current_id = id;
   while (current_id) {
     if (current_id == base_id) {

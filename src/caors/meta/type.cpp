@@ -13,8 +13,6 @@
 #include "caors/meta/registry.h"
 #include "detail/registry_state.h"
 
-#include "detail/registry_state.h"
-
 namespace caors::meta {
 bool type::valid() const noexcept { return native_ != nullptr; }
 
@@ -36,6 +34,16 @@ base::string_name type::name() const noexcept {
 
 base::guid type::guid() const noexcept {
   return data_ ? data_->guid : native_ ? native_->guid : base::guid{};
+}
+
+type detail::project_member(type owner, const parent_cast_ops* first, std::size_t i) {
+  const auto* registry = type_access::registry_of(owner);
+  return registry ? registry->find_type(first[i].parent) : type{};
+}
+
+base_range type::bases() const noexcept {
+  const auto* record = detail::type_access::registered_data_of(*this);
+  return record ? base_range{*this, record->bases()} : base_range{};
 }
 
 type_id type::parent_id() const noexcept {
@@ -138,7 +146,7 @@ overload_set type::find_method(base::string_name method_name, member_search sear
     return {};
   }
 
-  if (search == member_search::include_bases && parent_id() && registry_ && registry_->frozen()) {
+  if (search == member_search::include_bases && registry_ && registry_->frozen() && !bases().empty()) {
     const auto* entry = detail::registry_access::state(*registry_)->find_method(id(), method_name);
     return entry ? detail::method_access::make_set(
                        entry->member, detail::type_access::make(registry_, entry->declaring), entry)

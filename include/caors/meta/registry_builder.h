@@ -108,15 +108,8 @@ public:
     template <typename Base>
       requires(std::derived_from<T, Base> && !std::same_as<T, Base>)
     type_registration& base() {
-      if (can_edit()) {
-        if (pending_.parent_id())
-          status_ = registration_errc::duplicate_component;
-        else {
-          const auto cast = detail::parent_cast_ops_for<T, Base>();
-          pending_.set_parent_id(cast.parent);
-          pending_.set_parent_cast(cast);
-        }
-      }
+      if (can_edit())
+        status_ = pending_.add_base(detail::parent_cast_ops_for<T, Base>());
       return *this;
     }
 
@@ -192,8 +185,9 @@ public:
       auto target = writable_registry();
       if (!target)
         return registration_errc::invalid_argument;
-      if (pending_.parent_id() && !target->contains(pending_.parent_id()))
-        return registration_errc::missing_parent;
+      for (const auto& base : pending_.data().bases())
+        if (!target->contains(base.parent))
+          return registration_errc::missing_parent;
       if constexpr (std::is_enum_v<T> && cap::enumeration_traits<T>::enabled) {
         if (!enumerators_.binding.data.entries.empty()) {
           capability<cap::enumeration>(std::move(enumerators_.binding));

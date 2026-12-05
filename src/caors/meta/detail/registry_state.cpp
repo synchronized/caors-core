@@ -25,7 +25,21 @@ const indexed_member<Record>* find_member(const base::vector<indexed_member<Reco
   return it != entries.end() && member_key(*it) == key ? &*it : nullptr;
 }
 
+auto base_key(const indexed_base& path) {
+  return std::pair{path.host.value(), path.base.value()};
+}
+
+const indexed_base* find_base_path(std::span<const indexed_base> paths, type_id host, type_id base) {
+  const auto key = std::pair{host.value(), base.value()};
+  const auto it = std::ranges::lower_bound(paths, key, {}, base_key);
+  return it != paths.end() && base_key(*it) == key ? &*it : nullptr;
+}
+
 } // namespace
+
+const indexed_base* registry_state::find_base(type_id host, type_id base) const {
+  return find_base_path(base_paths, host, base);
+}
 
 const indexed_property* registry_state::find_property(type_id host, string_name name) const {
   return find_member(inherited_properties, host, name);
@@ -55,27 +69,55 @@ build_diagnostic registry_state::freeze() {
   decltype(inherited_properties) fields(0, inherited_properties.get_allocator());
   decltype(inherited_methods) methods(0, inherited_methods.get_allocator());
   decltype(member_casts) casts(0, member_casts.get_allocator());
-  for (const auto& [id, host] : types) {
-    if (!host->parent_id())
+  decltype(base_paths) paths(0, base_paths.get_allocator());
+  // 每个类型只占一个标记，按宿主区分遍历轮次；检查重复路径时无需逐边分配。
+  struct visit_mark {
+    std::uint64_t id;
+    type_id host;
+  };
+  base::vector<visit_mark> marks(0, base::allocator<visit_mark>{resource});
+  marks.reserve(types.size());
+  for (const auto& entry : types)
+    marks.push_back({entry.first, {}});
+  std::ranges::sort(marks, {}, &visit_mark::id);
+  for (const auto& entry : types) {
+    const auto& host = *entry.second;
+    if (host.bases().empty())
       continue;
-    const auto start = casts.size();
-    bool castable = true;
-    for (const type_data* owner = host.get(); owner; owner = find_type_data(*this, owner->parent_id())) {
-      const auto depth = casts.size() - start;
-      if (depth >= types.size())
-        return {registration_errc::inconsistent_type, host->id, host->name};
-      const member_path path{host->id, start, depth, castable};
+    const auto first = paths.size();
+    paths.push_back({{host.id, casts.size(), 0, true}, host.id});
+    for (auto i = first; i < paths.size(); ++i) {
+      const auto path = paths[i];
+      const auto* owner = find_type_data(*this, path.base);
+      if (!owner)
+        return {registration_errc::missing_parent, host.id, host.name, {}, {}, {}, path.base};
       for (const auto& field : owner->properties())
         fields.push_back({path, field.name, owner, &field});
       for (const auto& group : owner->methods())
         methods.push_back({path, group.name(), owner, &group});
-      if (!owner->parent_id())
-        break;
-      const auto* cast = owner->parent_cast();
-      castable = castable && cast && cast->valid();
-      casts.push_back(cast ? *cast : parent_cast_ops{});
+      for (const auto& edge : owner->bases()) {
+        auto mark = std::ranges::lower_bound(marks, edge.parent.value(), {}, &visit_mark::id);
+        if (mark == marks.end() || mark->id != edge.parent.value())
+          return {registration_errc::missing_parent, host.id, host.name, {}, {}, {}, edge.parent};
+        if (edge.parent == host.id || mark->host == host.id)
+          return {registration_errc::inconsistent_type, host.id, host.name, {}, {}, {}, edge.parent};
+        mark->host = host.id;
+        // 单链直接延长转换序列；分叉时只复制共享前缀，新路径继续按派生到基类的顺序执行。
+        auto start = path.path_start;
+        if (start + path.depth != casts.size()) {
+          start = casts.size();
+          for (std::size_t j = 0; j < path.depth; ++j) {
+            const auto step = casts[path.path_start + j];
+            casts.push_back(step);
+          }
+        }
+        casts.push_back(edge);
+        paths.push_back(
+            {{host.id, start, path.depth + 1, path.castable && edge.valid()}, edge.parent});
+      }
     }
   }
+  std::ranges::sort(paths, {}, base_key);
   std::ranges::sort(fields, {}, member_key<property_data>);
   for (std::size_t i = 1; i < fields.size(); ++i) {
     if (member_key(fields[i - 1]) == member_key(fields[i])) {
@@ -87,8 +129,20 @@ build_diagnostic registry_state::freeze() {
   std::ranges::sort(methods, {}, [](const indexed_method& item) {
     return std::pair{member_key(item), item.depth};
   });
-  auto hidden = std::ranges::unique(methods, {}, member_key<overload_set_data>);
-  methods.erase(hidden.begin(), hidden.end());
+  // 仅当声明类型派生自其余声明类型时遮蔽它们；独立分支同名时须从具体基类查询。
+  auto out = methods.begin();
+  for (auto first = methods.begin(); first != methods.end();) {
+    const auto last = std::find_if(first + 1, methods.end(), [&](const auto& item) {
+      return member_key(item) != member_key(*first);
+    });
+    if (std::all_of(first + 1, last, [&](const auto& item) {
+          return find_base_path(paths, first->declaring->id, item.declaring->id) != nullptr;
+        }))
+      *out++ = *first;
+    first = last;
+  }
+  methods.erase(out, methods.end());
+  base_paths.swap(paths);
   inherited_methods.swap(methods);
   inherited_properties.swap(fields);
   member_casts.swap(casts);
@@ -159,14 +213,9 @@ build_diagnostic validate_registry(const registry_state& state) {
               stored ? stored->name : string_name{}};
     }
 
-    if (stored->parent_id() && !state.types.contains(stored->parent_id().value())) {
-      return {registration_errc::missing_parent,
-              stored->id,
-              stored->name,
-              {},
-              {},
-              {},
-              stored->parent_id()};
+    for (const auto& edge : stored->bases()) {
+      if (!state.types.contains(edge.parent.value()))
+        return {registration_errc::missing_parent, stored->id, stored->name, {}, {}, {}, edge.parent};
     }
 
     if (stored->name) {
@@ -181,13 +230,6 @@ build_diagnostic validate_registry(const registry_state& state) {
       if (guid_position == state.guids.end() || guid_position->second != stored.get()) {
         return {registration_errc::inconsistent_type, stored->id, stored->name};
       }
-    }
-
-    const parent_cast_ops* cast = stored->parent_cast();
-    if (cast != nullptr && (!cast->valid() || cast->parent != stored->parent_id() ||
-                            !state.types.contains(cast->parent.value()))) {
-      return {
-          registration_errc::invalid_type, stored->id, stored->name, {}, {}, {}, cast->parent};
     }
 
     if (!stored->members_valid()) {

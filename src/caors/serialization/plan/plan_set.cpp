@@ -3,6 +3,7 @@
 
 #include "caors/base/map.h"
 #include "caors/base/set.h"
+#include "caors/base/small_vector.h"
 #include "caors/serialization/plan_set.h"
 
 #include "caors/core/value/builder.h"
@@ -20,6 +21,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <ranges>
 
 namespace caors::serialization {
 namespace {
@@ -432,7 +434,12 @@ private:
     plans_.nodes[index].record_version = policy->version;
 
     base::set<std::string_view> names;
-    for (auto declaring = type; declaring; declaring = declaring.parent()) {
+    base::small_vector<meta::type, 4> declarations{type};
+    while (!declarations.empty()) {
+      const auto declaring = declarations.back();
+      declarations.pop_back();
+      for (auto base : declaring.bases() | std::views::reverse)
+        declarations.push_back(base);
       for (const auto property : declaring.properties()) {
         const auto source = property.name().view();
         const field* option = property.metadata().find<field>();

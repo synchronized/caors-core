@@ -9,6 +9,7 @@
 
 namespace caors::meta::detail {
 
+CAORS_API type project_member(type owner, const parent_cast_ops* first, std::size_t i);
 CAORS_API property project_member(type owner, const property_data* first, std::size_t i) noexcept;
 CAORS_API overload_set project_member(type owner, const overload_set_data* first,
                                     std::size_t i) noexcept;

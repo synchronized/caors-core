@@ -17,11 +17,14 @@
 namespace caors::meta {
 namespace {
 
-bool has_dependencies(const registry& registry, const detail::type_data& candidate) {
-  return (!candidate.parent_id() || registry.contains(candidate.parent_id())) &&
-         std::ranges::all_of(candidate.nested_types(), [&](const auto& nested) {
-           return nested.valid() && registry.contains(nested.nested_type);
-         });
+error check_dependencies(const registry& registry, const detail::type_data& candidate) {
+  for (const auto& base : candidate.bases())
+    if (!registry.contains(base.parent))
+      return registration_errc::missing_parent;
+  for (const auto& nested : candidate.nested_types())
+    if (!nested.valid() || !registry.contains(nested.nested_type))
+      return registration_errc::missing_type;
+  return {};
 }
 
 [[nodiscard]] std::optional<type_id> find_existing_type_id(const detail::registry_state& state,
@@ -318,7 +321,7 @@ bool has_dependencies(const registry& registry, const detail::type_data& candida
 [[nodiscard]] error validate_pending_type_locked(const detail::registry_state& state,
                                                  const detail::type_data& candidate,
                                                  const std::type_info& cpp_type,
-                                                 bool dependencies_valid) {
+                                                 error dependency_error) {
   if (!candidate.valid() || !candidate.id) {
     return {registration_errc::invalid_type};
   }
@@ -327,10 +330,8 @@ bool has_dependencies(const registry& registry, const detail::type_data& candida
     return {registration_errc::frozen};
   }
 
-  if (!dependencies_valid) {
-    return {candidate.parent_id() ? registration_errc::missing_parent
-                                  : registration_errc::missing_type};
-  }
+  if (dependency_error)
+    return dependency_error;
 
   if (state.types.contains(candidate.id.value())) {
     const detail::type_data* existing = detail::find_type_data(state, candidate.id);
@@ -375,10 +376,10 @@ error registry::validate_type(const detail::pending_type& pending,
   }
 
   const detail::type_data& candidate = pending.data();
-  const bool dependencies_valid = has_dependencies(*this, candidate);
+  const auto dependency_error = check_dependencies(*this, candidate);
 
   std::lock_guard lock(state_->mutex);
-  return validate_pending_type_locked(*state_, candidate, cpp_type, dependencies_valid);
+  return validate_pending_type_locked(*state_, candidate, cpp_type, dependency_error);
 }
 
 error registry::commit_type(detail::pending_type pending, const std::type_info& cpp_type) {
@@ -388,18 +389,15 @@ error registry::commit_type(detail::pending_type pending, const std::type_info& 
   }
 
   const detail::type_data& candidate = pending.data();
-  const bool dependencies_valid = has_dependencies(*this, candidate);
-  if (!dependencies_valid) {
-    return {candidate.parent_id() && !contains(candidate.parent_id())
-                ? registration_errc::missing_parent
-                : registration_errc::missing_type};
-  }
+  const auto dependency_error = check_dependencies(*this, candidate);
+  if (dependency_error)
+    return dependency_error;
 
   auto record =
       memory::make_unique<detail::type_data>(state_->resource, std::move(pending).release());
   record->rebind_resource(state_->resource);
   std::lock_guard lock(state_->mutex);
-  status = validate_pending_type_locked(*state_, *record, cpp_type, dependencies_valid);
+  status = validate_pending_type_locked(*state_, *record, cpp_type, {});
   if (status)
     return status;
   return insert_type(*state_, std::move(record), nullptr, &cpp_type);

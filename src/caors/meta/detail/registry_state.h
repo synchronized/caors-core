@@ -18,6 +18,7 @@
 #include <memory>
 #include <mutex>
 #include <span>
+#include <type_traits>
 #include <typeindex>
 #include <utility>
 
@@ -33,6 +34,10 @@ struct member_path {
   std::size_t path_start;
   std::size_t depth;
   bool castable;
+};
+
+struct indexed_base : member_path {
+  type_id base;
 };
 
 template <typename Record> struct indexed_member : member_path {
@@ -63,10 +68,21 @@ public:
   std::atomic<bool> frozen{false};
   /** @brief 在持有注册表写锁时构建候选索引；分配失败仍可重试。 */
   build_diagnostic freeze();
+  const indexed_base* find_base(type_id host, type_id base) const;
   const indexed_property* find_property(type_id host, string_name name) const;
   const indexed_method* find_method(type_id host, string_name name) const;
-  std::span<const parent_cast_ops> cast_path(const member_path& field) const noexcept {
-    return std::span{member_casts}.subspan(field.path_start, field.depth);
+  template <typename T> T* upcast(const member_path& path, T* address) const {
+    if (!path.castable)
+      return nullptr;
+    for (const auto& edge : std::span{member_casts}.subspan(path.path_start, path.depth)) {
+      if constexpr (std::is_const_v<T>)
+        address = edge.const_upcast(address);
+      else
+        address = edge.mutable_upcast(address);
+      if (!address)
+        break;
+    }
+    return address;
   }
   bool registrations_ran = false;
   base::vector<registration_fn> registrations;
@@ -78,6 +94,7 @@ public:
   base::vector<indexed_owned_candidate> owned_candidates;
   base::vector<indexed_property> inherited_properties{base::allocator<indexed_property>{resource}};
   base::vector<indexed_method> inherited_methods{base::allocator<indexed_method>{resource}};
+  base::vector<indexed_base> base_paths{base::allocator<indexed_base>{resource}};
   base::vector<parent_cast_ops> member_casts{base::allocator<parent_cast_ops>{resource}};
 };
 

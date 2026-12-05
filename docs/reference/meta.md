@@ -295,6 +295,10 @@ caors::registration::type_<player>(registry, "game.player")
 
 `.parent<actor>()` 同时记录父类型身份和 `player* -> actor*` 的安全向上转换回调。`.parent(type_id)` 仅登记类型关系。
 
+使用 `meta::registry_builder` 时，可以连续调用 `.base<Left>().base<Right>()` 登记多个公开、无歧义的直接基类。提交派生类型前须先提交这些基类。冻结后，`type.bases()` 按登记顺序借用直接基类；恰有一个直接基类时，`parent()` 和 `parent_id()` 返回该基类。冻结为每个可达基类保存地址转换路径，包括只有一条路径的虚基类。指向同一祖先的多条反射路径（含虚菱形）使冻结返回 `inconsistent_type`，诊断中的 `target` 和 `related` 分别标识派生类型和重复可达的祖先。
+
+继承属性的名称须在派生类型的有效属性集合中唯一。查询继承方法时，派生声明遮蔽其祖先的同名方法组；若独立基类各自声明同名方法，从派生类型查询得到空方法组，调用方可从具体基类显式取得方法并传入派生对象。
+
 如果类型需要表达 C++ 嵌套类型关系，先把 nested 类型作为独立 meta 类型注册，再在 owner 的 meta
 段记录关系：
 

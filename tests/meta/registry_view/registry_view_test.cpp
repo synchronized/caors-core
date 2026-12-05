@@ -361,3 +361,71 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK_FALSE(selected.match(
       std::array{meta::arg(meta::make_any_ref(registry.resolve<int>(), object.extra))}));
 }
+
+TEST_CASE("多个直接基类分别定位成员，独立基类的同名方法须显式选择", "[meta][registry]") {
+  namespace meta = caors::meta;
+  struct left {
+    int a = 2;
+    int read() const { return a; }
+  };
+  struct right {
+    int b = 5;
+    int read() const { return b; }
+  };
+  struct both : left, right {};
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<left>({}).property<&left::a>("a").method<&left::read>("read").commit());
+  auto draft = builder.type<both>({});
+  draft.base<left>().base<right>();
+  CHECK(draft.commit() == meta::registration_errc::missing_parent);
+  REQUIRE_FALSE(builder.type<right>({}).property<&right::b>("b").method<&right::read>("read").commit());
+  REQUIRE_FALSE(draft.commit());
+  const auto generation = builder.build().value();
+  const auto type = generation.resolve<both>();
+  const auto bases = type.bases();
+  REQUIRE(bases.size() == 2);
+  CHECK(bases[0].same_context_type(generation.resolve<left>()));
+  CHECK(bases[1].same_context_type(generation.resolve<right>()));
+  CHECK_FALSE(type.parent());
+  both object;
+  const auto host = meta::make_any_ref(type, object);
+  constexpr auto inherited = meta::member_search::include_bases;
+  CHECK(type.find_property("a", inherited).get_ref(host).data() == &object.a);
+  CHECK(type.find_property("b", inherited).get_ref(host.as_const()).data() == &object.b);
+  CHECK(bases[1].find_property("b").get_ref(host).data() == &object.b);
+  CHECK_FALSE(type.find_method("read", inherited));
+  auto from_right = bases[1].find_method("read").invoke(host.as_const());
+  REQUIRE(from_right.try_get<int>());
+  CHECK(*from_right.try_get<int>() == 5);
+}
+
+TEST_CASE("冻结拒绝同一祖先的多条反射路径，包括虚菱形", "[meta][registry]") {
+  namespace meta = caors::meta;
+  struct root {};
+  struct left : root {};
+  struct right : root {};
+  struct diamond : left, right {};
+  struct vleft : virtual root {};
+  struct vright : virtual root {};
+  struct vdiamond : vleft, vright {};
+  meta::registry_builder builder;
+  REQUIRE_FALSE(builder.type<root>({}).commit());
+  auto register_diamond = [&]<typename L, typename R, typename D>() {
+    REQUIRE_FALSE(builder.type<L>({}).template base<root>().commit());
+    REQUIRE_FALSE(builder.type<R>({}).template base<root>().commit());
+    REQUIRE_FALSE(builder.type<D>({}).template base<L>().template base<R>().commit());
+    for (int attempt = 0; attempt < 2; ++attempt) {
+      const auto result = builder.build();
+      REQUIRE_FALSE(result);
+      CHECK(result.error().cause == meta::registration_errc::inconsistent_type);
+      CHECK(result.error().target == caors::type_id_of<D>());
+      CHECK(result.error().related == caors::type_id_of<root>());
+    }
+  };
+  SECTION("普通菱形") { register_diamond.operator()<left, right, diamond>(); }
+  SECTION("虚菱形") { register_diamond.operator()<vleft, vright, vdiamond>(); }
+  SECTION("重复直接基类在登记时拒绝") {
+    CHECK(builder.type<left>({}).base<root>().base<root>().commit() ==
+          meta::registration_errc::duplicate_component);
+  }
+}
