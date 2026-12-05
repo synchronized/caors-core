@@ -4,9 +4,9 @@
 # CAORS Platform 模块设计文档
 
 > 文档职责：Platform 设计提案，API、目录和平台矩阵尚未全面审计或编译验证，不代表当前能力。
-> 本文作为 Foundation 补充草案归档，不自动修改既有八逻辑模块划分或 v0.9.0 发布范围。
+> [v0.9.0](../../versions/v0.9.0.md#固定范围) 已采用本文的 [MVP 清单](#mvp-清单)，作为第九个逻辑模块交付。虚拟内存原语、NUMA、线程亲和性和跨 DLL ABI 诊断等扩展，待有具体消费者和验证环境时另行排期。
 > 实施前需对照现有平台代码与[活动开发计划](../foundation-redesign.md)评审；当前行为见[模块参考](../../reference/README.md)。
-> 来源：用户附件 `platform-design.md`（2026-12-05）；仅调整存放路径、导航、许可证和换行。
+> 来源：用户附件 `platform-design.md`（2026-12-05）。草案版本号表示设计修订，软件版本和验收平台以版本页为准。
 
 | 属性 | 内容 |
 |---|---|
@@ -423,7 +423,7 @@ docs/plans/foundation/platform-design.md
 | meta | ABI 诊断 | 类型身份、反射 |
 | serialization | 必要平台信息 | 编解码 |
 
-先审计现有实现再迁移，避免新旧平台封装并存。
+表中的 tasks、plugins 沿用提案用语。v0.9.0 中线程池归 Execution，动态库加载沿用 `platform::shared_library`，插件生命周期由宿主负责。
 
 ## 15. 测试设计
 

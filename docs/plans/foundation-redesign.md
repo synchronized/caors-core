@@ -104,8 +104,16 @@ M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操
 | M05 Serialization | 显式授权和策略选择；提前编译 plan_set；Capture/Construct/RestoreInto/Replace；Reader/Writer；JSON/MessagePack；Data Schema、相邻版本迁移及 Path Mapping | M03/M04；P06/P07 通过，失败候选销毁、递归计划、格式与历史 Schema 测试闭环 |
 | M06 Execution | executor_ref/work_item、有限队列、串行与手动执行；接纳/continuation 许可；accepting/draining/stopped；timer 与 Web poll | M01/M02；P08 通过，投递失败不消费任务、不在提交栈内执行，已接纳工作能收口 |
 | M07 Async/Jobs | Async：惰性单消费者 task、scope/join、外部 completion、取消与超时；Jobs：同步 noexcept CPU job、静态 DAG、有限 pump 和取消终态 | M06；两条路径分别通过 P09/P10 与 P11，再完成组合测试，不建立模块互依赖 |
-| M08 清理与全量验收 | 迁移自有消费者、删除替代完成的旧入口；公共头/安装消费、共享与静态链接、DLL、sanitizer、平台、性能和文档 | M01–M07；P12 及所需平台通过，无已知严重生命周期或并发缺陷，迁移清单无悬空项 |
+| M08 清理与全量验收 | 实施并验收 Platform MVP；迁移自有消费者、删除替代完成的旧入口；公共头/安装消费、共享与静态链接、DLL、sanitizer、平台、性能和文档 | M01–M07；Platform MVP、P12 及所需平台通过，无已知严重生命周期或并发缺陷，迁移清单无悬空项 |
 | M09 Gneiss 验收 | 实际下游完成 Schema→场景对象→异步资源→Jobs Transform→Game executor 发布→destroyWorld 取消与 drain | v0.9.0 已发布、Gneiss 选用该版本后启动；以真实下游运行记录完成 M09 |
+
+### M08 Platform MVP
+
+本批次待实施。按[设计清单](foundation/platform-design.md#mvp-清单)交付，验证结果随 M08 记录。
+
+1. 先归并 `caors/config.h` 的平台判断，统一 OS、架构、编译器前端、ABI 与标准库的编译期探测。用现有 Execution 后台线程开关和 `platform::shared_library` 动态库开关核对原有行为，特别验证 clang-cl 的前端与 ABI，以及单线程 Web 的配置。
+2. 实现系统页大小、进程可用核心数和基础指令集查询。核心数反映进程可用范围，指令集判断考虑 OS 是否允许使用；平台信息不可取得时按设计表达未知或返回错误。测试覆盖可用与不可查询路径，避免写死开发机配置。
+3. 补齐公共头注释、API 参考和基础单测，在 Windows x64（MSVC、clang-cl）、Linux x64（GCC、Clang）与单线程 Emscripten 验收。按平台记录编译和实际运行结果，全部通过后关闭该批次。
 
 ### M00 首批工作包
 
@@ -134,6 +142,7 @@ M03 已实现 13 类值、严格相等与结构哈希、路径、八种补丁操
 
 | 逻辑模块 | 公共头及实现目录 | 主要验证位置与依赖 |
 | --- | --- | --- |
+| Platform | `platform/`，沿用现有动态库入口 | 平台探测、运行时查询与 Web 降级测试。编译期探测独立，运行时查询使用系统 API |
 | Base | `base/`，收拢身份、错误、内存和容器 | `tests/base/`；保留现有跨 DLL 身份、PMR 夹具。Base 不引入上层模块 |
 | Core | `core/`，其中 `core/value/` 维护不可变值、Path 和 Patch | `tests/core/`；覆盖所有权、事件、值树及与 Base 的资源契约 |
 | Math | `math/` | `tests/math/`；依赖 Base 与锁定的 GLM，格式适配在 Serialization 侧验证 |
