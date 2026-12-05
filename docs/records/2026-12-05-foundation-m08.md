@@ -71,4 +71,4 @@ GCC 12.4 的环境为 Debian 13，`libstdc++-12-dev` 为 12.4.0-5，运行库 `l
 
 ## 发布门槛
 
-最终 main 提交须完成 Linux 和 Windows 常规 Release、Linux ASan/UBSan 与重复压力、Web 单线程及安装迁移验收。Windows ASan 的 Async 与 Jobs 专项见 [M07 记录](2026-12-05-async-jobs.md)。Gneiss 场景、资源与世界销毁链路在 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。
+最终 main 已通过 Linux 和 Windows 常规 Release、Linux ASan/UBSan/TSan 与重复压力、Web 单线程及安装迁移验收，详见[发布记录](2026-12-06-v0.9.0-acceptance.md)。Windows ASan 的 Async 与 Jobs 专项见 [M07 记录](2026-12-05-async-jobs.md)。Gneiss 场景、资源与世界销毁链路在 v0.9.0 发布后进行 M09，见[版本范围](../versions/v0.9.0.md#固定范围)。
