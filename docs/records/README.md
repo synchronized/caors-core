@@ -12,6 +12,7 @@
 ## Foundation 实施
 
 - [旧 Tasks 退役验收](2026-12-05-tasks-retirement.md)记录公开 Async、取消后的 DLL 卸载顺序、安装包及 Web 消费结果。
+- [Async 与 Jobs 本机验收](2026-12-05-async-jobs.md)记录任务组合、静态图、并发与 Web 宿主驱动。
 - [P09 协程帧验收](2026-12-05-async-frame.md)记录父子帧所有权、跨 DLL 恢复和 Web 深层转移的实测结果。
 - [定时器验收](2026-12-05-execution-timers.md)记录到期与取消竞争、关闭后的投递和 Web 分批轮询。
 - [执行上下文验收](2026-12-05-execution-context.md)记录宿主与 DLL 观察嵌套任务、worker 隔离及 Web 轮询恢复的结果。

@@ -1,7 +1,7 @@
 ---
 version: "0.12"
 design_status: accepted_direction
-implementation_status: in_progress
+implementation_status: repository_verified
 source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
 ---
 <!-- SPDX-License-Identifier: MIT -->
@@ -10,7 +10,7 @@ source_commit: ee680d5e4bd2468e67cc7f8834d066513f3e0032
 
 # Execution / Async / Jobs
 
-> 文档职责：附件 v0.12 的目标契约。手动执行器的当前行为见[公开接口说明](../../reference/tasks.md#execution-手动执行器)。
+> 文档职责：附件 v0.12 的目标契约。当前行为见 [Execution 与 Async](../../reference/tasks.md) 和 [Jobs](../../reference/jobs.md)，本机覆盖见 [M07 验收](../../records/2026-12-05-async-jobs.md)。
 > 活动任务与实施状态以[开发计划](../foundation-redesign.md)为唯一入口，版本范围见[v0.9.0](../../versions/v0.9.0.md)。
 > 保留的历史阶段、候选签名和“已确认”描述仅表示来源设计状态；实际验收另写 Record。
 
@@ -78,4 +78,4 @@ JB21–25（D03–05=A）：宿主可选择共享或独立 Execution thread_pool
 | JV06 | help_until 重入 | P0 |
 | JV07 | manual/pump 公平性 | P1 |
 
-待原型：许可跨域获取及释放、timer cancel 同步、队列容量、frame/state 布局、错误处理器、线程封装、callback 注册/注销协议、关闭时清理预算。API 不冻结 ABI。
+原设计的原型范围包括许可跨域获取及释放、timer cancel 同步、队列容量、frame/state 布局、错误处理器、线程封装、callback 注册/注销协议、关闭时清理预算。后续 ABI 与发布矩阵按 M08 验收。

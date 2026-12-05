@@ -92,6 +92,14 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 - `co_await with_timeout(std::move(task), 100ms)` 在期限内转交子任务的值或异常。到期后向子任务请求取消，等它退出并完成定时回调清理，再报告 `operation_timed_out`。非正时长直接报告超时，子任务不会启动。父任务取消或服务关闭时，通过同一清理路径报告 `operation_cancelled`。
 - 计时回调由执行器调度。若子任务长时间占用执行器，包装任务在子任务返回时也会检查截止时间。若子任务在清理时等待外部 I/O，实际返回时间可以晚于截止时间。共享 I/O 的单个等待者撤回后，生产者仍由其所属作用域追踪。
 
+### 组合已启动的任务
+
+包含 `caors/async/when.h`。`co_await when_all(a, b)` 等到所有输入都已释放任务帧，包括取消和失败的任务。`co_await when_any(a, b)` 返回先观察到终态的输入下标，从零开始；登记前已有多项就绪时返回其中最靠前的一项。两者都接受同一运行时内已启动的左值 join 句柄，支持不同结果类型，只需一个等待方续体席位。空的 `when_all()` 立即完成。
+
+结果和异常仍由原句柄读取。首项就绪或组合等待被取消后，其余任务继续由原作用域保活。若调用方希望停止剩余工作，可显式向相应句柄请求取消，再等待整组清理。`as_result(task)`（头文件 `caors/async/as_result.h`）在启用异常的构建中将任务抛出的异常保存在 `result<T, std::exception_ptr>` 的错误分支，保留业务结果类型。
+
+用 `co_await this_coro::runtime{}` 和 `co_await this_coro::executor{}` 查询协程当前环境；`co_await yield{}` 在同一执行器上重新排队，调用方可检查返回的提交结果。
+
 ## 外部完成通知
 
 包含 `caors/async/completion.h`。`make_completion<T>(runtime)` 返回唯一生产端和可复制的等待端。外部线程调用 `try_set_value`、`try_set_exception` 或 `try_set_cancelled`，只有第一个终态生效。每个已挂起的等待者通过自己的预留许可回到等待时的执行器。提前完成的结果可直接读取。多个等待者共享只读结果，非 void 类型返回 `std::shared_ptr<const T>`。宿主异步回调通过这个入口接入，以便运行时统一管理挂起帧。
