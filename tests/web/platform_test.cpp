@@ -10,15 +10,11 @@
 #include "caors/execution/timer_service.h"
 #include "caors/meta/call/detail/argument_conversion.h"
 #include "caors/platform/shared_library.h"
-#include "caors/tasks/thread_pool.h"
 #include <catch2/catch_all.hpp>
 #include <system_error>
 
 TEST_CASE("Web 显式拒绝后台线程和动态加载", "[web]") {
   REQUIRE_FALSE(caors::config::has_background_threads);
-  REQUIRE_FALSE(caors::tasks::thread_pool::supported());
-  REQUIRE(caors::tasks::thread_pool::default_thread_count() == 0);
-  REQUIRE_THROWS_AS(caors::tasks::thread_pool{}, std::system_error);
   auto library = caors::platform::shared_library::open("module.wasm");
   REQUIRE_FALSE(library);
   REQUIRE(library.error() == caors::platform::library_errc::unsupported);

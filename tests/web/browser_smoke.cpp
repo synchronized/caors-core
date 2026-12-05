@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
-#include "caors/tasks.h"
+#include "caors/execution/manual_executor.h"
 #include <emscripten.h>
 namespace {
-caors::tasks::execution_context context;
+caors::execution::manual_executor context{1, 0};
 bool completed = false;
 void tick(void*) {
-  (void)context.drain();
+  (void)context.poll();
   if (completed) {
     EM_ASM({ document.body.dataset.caorsStatus = "passed"; });
   } else {
@@ -15,8 +15,8 @@ void tick(void*) {
 }
 }
 int main() {
-  auto status = context.get_executor().post(caors::tasks::task{[] { completed = true; }});
-  if (status || completed) {
+  auto status = context.try_post(caors::execution::work_item{[]() noexcept { completed = true; }});
+  if (!status || completed) {
     EM_ASM({ document.body.dataset.caorsStatus = "failed"; });
     return 1;
   }

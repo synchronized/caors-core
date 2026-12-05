@@ -26,7 +26,7 @@
 
 ## 执行与事件
 
-- [Tasks](tasks.md)：公共调度抽象、内置/外部后端的适用范围与限制，以及 request 和协程适配。
+- [Execution 与 Async](tasks.md)：有界执行器、定时任务、协程所有权、取消与共享完成通知。
 - [Events](events.md)：delegate、signal、sink、连接和同步 dispatcher。
 
 ## 兼容政策

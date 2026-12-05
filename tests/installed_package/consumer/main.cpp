@@ -41,8 +41,16 @@
     __has_include(<caors/result.h>) || \
     __has_include(<caors/meta/value/any_storage.h>) || \
     __has_include(<caors/meta/value/any_value.h>) || \
-    __has_include(<caors/meta/detail/type_identity.h>) || __has_include(<caors/tasks/inline_executor.h>)
+    __has_include(<caors/meta/detail/type_identity.h>)
 #error "安装包仍包含已退役的转发头"
+#endif
+
+#if __has_include(<caors/tasks.h>) || __has_include(<caors/tasks/task.h>) || \
+    __has_include(<caors/tasks/executor.h>) || __has_include(<caors/tasks/execution_context.h>) || \
+    __has_include(<caors/tasks/external_executor.h>) || __has_include(<caors/tasks/thread_pool.h>) || \
+    __has_include(<caors/tasks/request.h>) || __has_include(<caors/tasks/coroutine.h>) || \
+    __has_include(<caors/tasks/inline_executor.h>)
+#error "安装包仍包含已退役的 Tasks 接口"
 #endif
 
 #if __has_include(<caors/meta/cap/type_capability_base.h>) || \

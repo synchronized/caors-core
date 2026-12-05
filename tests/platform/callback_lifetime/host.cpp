@@ -3,9 +3,9 @@
 
 #include "fixture.h"
 
+#include "caors/async/runtime.h"
+#include "caors/execution/manual_executor.h"
 #include "caors/platform/shared_library.h"
-#include "caors/tasks/execution_context.h"
-#include "caors/tasks/request.h"
 
 #include <iostream>
 #include <memory>
@@ -22,10 +22,16 @@ struct queued_callback {
   void operator()() { run(payload.get()); }
 };
 
+caors::async::task<void> invoke(queued_callback callback) {
+  callback();
+  co_return;
+}
+
 bool exercise(const char* path, bool cancel) {
   static lifetime_observation observed;
   observed = {};
-  caors::tasks::execution_context queue;
+  caors::execution::manual_executor queue{1, 0};
+  caors::async::async_runtime runtime;
   auto library = caors::platform::shared_library::open(path);
   if (!library) {
     return false;
@@ -39,23 +45,25 @@ bool exercise(const char* path, bool cancel) {
   if (callback.data == nullptr) {
     return false;
   }
-  auto request = caors::tasks::submit_request(
-      queue.get_executor(), caors::tasks::task{queued_callback{
-          std::move(*library), {callback.data, callback.destroy}, callback.run}});
-  if (request.status() != caors::tasks::request_status::queued ||
-      (cancel && (!request.cancel() || !request.done()))) {
+  auto request = runtime.root_scope().spawn(
+      invoke(queued_callback{std::move(*library), {callback.data, callback.destroy}, callback.run}),
+      caors::execution::executor_ref{queue});
+  if (!request || request->ready())
     return false;
-  }
+  if (cancel && !request->request_cancel())
+    return false;
   if (observed.calls != 0 || observed.destructions != 0 || observed.unloads != 0) {
     return false;
   }
   if (queue.poll() != 1) {
     return false;
   }
-  const auto expected = cancel ? caors::tasks::request_status::cancelled
-                               : caors::tasks::request_status::completed;
-  return request.status() == expected && observed.calls == (cancel ? 0 : 1) &&
-         observed.destructions == 1 && observed.destructions_at_unload == 1 && observed.unloads == 1;
+  if (!request->ready() || !runtime.drained() || request->cancelled() != cancel)
+    return false;
+  if (!cancel)
+    std::move(*request).get();
+  return observed.calls == (cancel ? 0 : 1) && observed.destructions == 1 &&
+         observed.destructions_at_unload == 1 && observed.unloads == 1;
 }
 
 } // namespace

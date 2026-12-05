@@ -67,7 +67,7 @@ jobs:
           ctest --test-dir build/linux-clang-asan
           --output-on-failure --no-tests=error
           --repeat until-fail:20
-          -R '^(caors[.]tasks[.].*|caors[.]platform[.]callback_lifetime)$'
+          -R '^(caors[.](async|execution)[.].*|caors[.]platform[.]callback_lifetime)$'
       - name: 上传失败日志
         if: failure()
         uses: actions/upload-artifact@v6

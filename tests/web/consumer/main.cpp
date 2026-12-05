@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
-#include <caors/tasks.h>
+#include <caors/execution/thread_pool.h>
 #include <caors/version.h>
 int main() {
-  return caors::get_version() == caors::k_version && !caors::tasks::thread_pool::supported() ? 0
-                                                                                             : 1;
+  return caors::get_version() == caors::k_version && !caors::execution::thread_pool::supported()
+             ? 0
+             : 1;
 }
