@@ -134,11 +134,12 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
   REQUIRE(values != nullptr);
   CHECK(values->get_allocator().resource() == &tracking);
 
+  const auto before_reserve = tracking.statistics().allocation_count;
   values->reserve(4);
   values->push_back(7);
 
   CHECK(values->front() == 7);
-  CHECK(tracking.statistics().allocation_count >= 2);
+  CHECK(tracking.statistics().allocation_count > before_reserve);
 
   value.reset();
 
