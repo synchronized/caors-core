@@ -82,7 +82,7 @@ struct native_type_descriptor {
 class type {
     const registry* registry_ = nullptr;
     const native_type_descriptor* native_ = nullptr;
-    const type_record* record_ = nullptr;
+    const type_data* record_ = nullptr;
 };
 ```
 布局仅候选（64 位预计 24B）。resolve<T>() 无上下文；resolve<T>(r) 即使未登记也有 native fallback；resolve(r,id/guid/name) 仅查登记索引。无自动注册、Known/Registered 分类、type_kind 互斥分类。无记录仍可使用原生操作与 intrinsic capability。相等/hash 为 native ID + Registry 实例；same_native_type/is<T> 仅比较有效原生身份；两个无效 type 相等但非同一有效原生类型。descriptor 地址不作为身份。
@@ -110,7 +110,7 @@ public:
 Core storage_ops 含 size/alignment/destroy noexcept/可选 copy_construct/relocate_nothrow；Meta native_type_ops 含可选 value_construct/copy_assign/move_assign。原生异常传播；无异常析构不满足仍可描述借用但不可拥有。Capability 开放非互斥，细节 R06E。移除 context/default_context/get_registry/registry::instance、管理 Policy、Layer/Detach/Call Guard。原生精确 cast/assign 可跨 Registry，Property/Capability bind、Value Ref set、Plan 执行要求同上下文。resolve(r,type) 与 make_any_ref(r,ref) 显式重绑定；不直接重绑定 Any/Property/Value Ref/Capability View。DLL 保持加载到宿主退出，不承诺热卸载。
 
 ### 迁移与验收
-REFACTOR registry/type_record/type_builder/base cast；ADD native descriptor/registry_builder/extension_builder；MOVE Type ID 至 Base；REMOVE 默认 Context、Layer、Snapshot 发布、管理 Policy、registered/type_kind。先迁移依赖再删除。MRT01–18：无上下文查询、fallback、多 Registry 身份及相等、先扩展后声明、前向引用、GUID 冲突、commit/freeze 失败原子性、并发只读、多基类调整、属性冲突、歧义拒绝、Generation 独立、未知名称不驻留、跨 DLL、不可移动类型、metadata 销毁。Benchmark 查询/Handle 复制/Property/Capability/构建成本。尚未编译验证。
+REFACTOR registry/type_data/type_builder/base cast；ADD native descriptor/registry_builder/extension_builder；MOVE Type ID 至 Base；REMOVE 默认 Context、Layer、Snapshot 发布、管理 Policy、registered/type_kind。先迁移依赖再删除。MRT01–18：无上下文查询、fallback、多 Registry 身份及相等、先扩展后声明、前向引用、GUID 冲突、commit/freeze 失败原子性、并发只读、多基类调整、属性冲突、歧义拒绝、Generation 独立、未知名称不驻留、跨 DLL、不可移动类型、metadata 销毁。Benchmark 查询/Handle 复制/Property/Capability/构建成本。尚未编译验证。
 
 ### 未决
 R06B–F 尚未归档；Any SBO 与稳定地址契约存在历史差异，待专项确认。Gneiss Meta 现行文档暂保留迁移依据，完整覆盖审计后再退出索引。
@@ -183,13 +183,13 @@ MRV04/05：as_const() && 移动降级，const& 禁止；先选择正式写入策
 MI01–05：argument 非拥有调用视图，不内嵌 Any；mutable_lvalue/const_lvalue/mutable_rvalue，首版无 const_rvalue。arg/carg/move_arg 借用真实对象（Any 重载借用内容），拒绝临时；move_arg 仅授予移动权限，不立即移动。按值左值复制、右值移动，T& 仅可写左值，const T& 三类，T&& 仅可写右值；检查实际构造能力。匹配/准备不消费原始参数，进入原生调用后可能改变，不保证回滚或参数构造顺序。重复使用右值视图不恢复原值。
 MI06：内部 Call Frame 保活转换临时 Any，先完成存储再创建视图，避免 SBO 移动导致悬空。便利调用同步，引用结果不得逃逸临时参数。
 MI07–10：Method Descriptor 保存 declaring type、参数 native/mode/name、返回 native/mode、ops/metadata；普通/const/static/free/noexcept/virtual 支持，& 限定候选，&&/volatile/variadic 暂缓或拒绝。DSL method<&fn>(name)，重载显式 static_cast。invoke 接受 any_ref/const_any_ref host 或无 host，span<const argument>；同 Registry、正确基类调整及 const 权限。
-MI11–13：method_set 精确匹配参数数量、native ID、权限、类别及构造能力；唯一匹配才调用。可写左值优先 T& 对 const T&、可写宿主优先非 const；不任意评分，歧义拒绝，注册顺序无关。默认/命名参数自动处理、自定义转换暂缓；无隐式数值/字符串转换，调用者显式准备。
+MI11–13：overload_set 精确匹配参数数量、native ID、权限、类别及构造能力；唯一匹配才调用。可写左值优先 T& 对 const T&、可写宿主优先非 const；不任意评分，歧义拒绝，注册顺序无关。默认/命名参数自动处理、自定义转换暂缓；无隐式数值/字符串转换，调用者显式准备。
 ### 返回与构造
 MI14–16：invoke_result = result<variant<void_result,any,any_ref,const_any_ref>,invoke_error>，move-only。Void 与失败区分；不可移动值通过 generate_any 直接构造。引用返回借用宿主/外部长期参数/静态对象，注册者保证来源有效；禁止 T&& 返回和临时 Call Frame 引用逃逸；便利调用在执行前拒绝不安全引用返回，复制结果仅在引用仍有效时允许。
 MI17–18：Constructor 共享参数匹配，返回 Any 并在最终存储构造；Factory 显式选择，失败不回退；Owned Object 直接构造另行协议。
 MI19–21：移除 meta::value、invoke_value_result、instance；Lua 高频 typed thunk，通用路径使用 Method/Argument，转换由 Binding 负责。错误独立 invoke_error（invalid_method/host/context/const/count/type/category/constructible/ambiguous/unsupported_return/invalid_argument），原生异常传播，无事务。
 ### 迁移与验收
-现有 argument.h/method.h/constructor.h/value/value.h 为审查基准；argument 重构、method_set 保留、named_argument/转换选项暂缓、旧动态 Value 删除。MIT01–18：四参数模式、move-only、不可移动引用、const host、多继承、精确/歧义匹配、不消费、Void、不可移动返回、引用权限/寿命、Call Frame、Constructor、异常、跨 DLL、Registry、分配次数。未运行；需审查实际 thunk/匹配实现。
+现有 argument.h/method.h/constructor.h/value/value.h 为审查基准；argument 重构、overload_set 保留、named_argument/转换选项暂缓、旧动态 Value 删除。MIT01–18：四参数模式、move-only、不可移动引用、const host、多继承、精确/歧义匹配、不消费、Void、不可移动返回、引用权限/寿命、Call Frame、Constructor、异常、跨 DLL、Registry、分配次数。未运行；需审查实际 thunk/匹配实现。
 
 
 ### R06 Review 现行补充（优先于前文示意）
@@ -364,16 +364,18 @@ M0 Base/Memory/Storage/Owned Object；M1 Descriptor；M2 Any；M3 Registry/Metad
 
 ## v0.10 现行补充：Record 存储与冻结（已确认）
 
-- `type_record` 首版由 Native ID 索引的 `unique_ptr` 独立拥有；GUID/name 索引借用。地址稳定为契约，容器不是 ABI。PMR 分配必须匹配删除器。
-- `property_record`、`method_record`、`constructor_record`、`parameter_record`、`enum_value_record`、`base_record` 优先直接连续存储；capability/metadata record 同样优先连续，payload 独立管理。记录须可移动；不可移动 metadata payload 不要求整个 record 独立分配。
+公开的 `meta::method` 表示一条具体声明，`meta::overload_set` 表示同名重载集合。两者分别借用 `meta::detail` 中的 `method_data` 和 `overload_set_data`。属性、类型和模块的内部存储分别命名为 `property_data`、`type_data` 和 `module_data`。注册阶段由 `pending_type` 校验候选并移交 `type_data`。
+
+- `type_data` 首版由 Native ID 索引的 `unique_ptr` 独立拥有；GUID/name 索引借用。地址稳定为契约，容器不是 ABI。PMR 分配必须匹配删除器。
+- `property_data`、`method_data`、`constructor_record`、`parameter_record`、`enum_value_record`、`base_record` 优先直接连续存储；capability/metadata record 同样优先连续，payload 独立管理。记录须可移动；不可移动 metadata payload 不要求整个 record 独立分配。
 - Registration 阶段 proxy 使用候选局部索引，遵守既有 weak-state 与短生命周期约束，不使用长期 record 指针；禁止使有效索引失效的删除/重排。Freeze prepare 完成最终布局后才建立借用索引，commit 不抛异常；发布后禁止移动、增删。继承属性由声明类型拥有，派生 effective index 借用并保留必要 base cast path；property handle 是否需要 effective entry 或宿主类型仍待实现验证。
 - 不提前抽象 stable_storage，不引入私有候选 arena；Arena 仅在 benchmark 后考虑，必须处理析构与失败清理。
 
 ```cpp
 // 示意，非 ABI
-struct type_record {
-    vector<property_record> properties;
-    vector<method_record> methods;
+struct type_data {
+    vector<property_data> properties;
+    vector<overload_set_data> methods;
     vector<constructor_record> constructors;
     vector<base_record> bases;
     metadata_storage metadata;

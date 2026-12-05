@@ -152,9 +152,9 @@ auto status = registration.commit();
 - `invoke()` 返回 `meta::invoke_result`，可以区分调用失败、`void` 成功、拥有值返回和
   `any_ref` 引用返回。`T&` / `const T&` 返回值会保留为引用，调用方必须保证原对象生命周期覆盖引用使用期。
   按值返回的对象由结果独占，支持在最终地址构造不可移动类型。
-- 同名成员方法保存为 `meta::method_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
-  `method_set::invoke(...)`。
-- 需要区分匹配失败原因时使用 `method_set::match(args, options)`。返回的 `method_match_result`
+- 同名成员方法保存为 `meta::overload_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
+  `overload_set::invoke(...)`。
+- 需要区分匹配失败原因时使用 `overload_set::match(args, options)`。返回的 `method_match_result`
   可以区分未匹配、精确匹配、转换匹配和歧义匹配；旧 `resolve()` 仍保持只返回唯一匹配方法视图。
 - 方法可以显式注册参数名。默认调用和 `resolve(args)` 只按位置匹配；只有传入
   `meta::argument_match_options` 并开启 `allow_named_arguments` 时，才会用命名参数按已注册参数名重排。
@@ -438,7 +438,7 @@ ref.try_set(9);
 ### any
 
 `any` 是运行期 C++ 类型值拷贝，保存运行期类型 id、对象拷贝和内部 `meta::type` 视图。
-静态 `type_record` 节点通过 layout、value ops、type semantics 和固定运行期能力集合记录大小、对齐、默认构造、复制、析构、
+静态 `native_type_descriptor`通过 layout、value ops、type semantics 和固定运行期能力集合记录大小、对齐、默认构造、复制、析构、
 赋值和可创建的运行期视图；如果值来自只按 `type_id` 构造的已注册业务类型，则会回退到同一 `type_id`
 的 meta 类型信息。
 它不引用原对象，因此可以安全地脱离属性所属对象生命周期使用。
@@ -476,9 +476,9 @@ ref.try_set(9);
 - `capability<meta::cap::set>()` 返回只读视图的绑定结果。
 - `capability<meta::cap::associative>()` 返回只读视图的绑定结果。
 
-### meta::type、meta::property、meta::method_set 和 meta::method
+### meta::type、meta::property、meta::overload_set 和 meta::method
 
-`meta::type`、`meta::property`、`meta::method_set` 和 `meta::method`
+`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method`
 是外部查询属性和方法信息的推荐入口。`find_method()` 返回同名方法集合；如果该名称只有一个重载，可以通过
 `single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke()`：
 
@@ -506,7 +506,7 @@ std::array<caors::meta::argument, 1> args{
 take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 ```
 
-`meta::type`、`meta::property`、`meta::method_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及编译后的 accessor 的使用期。切换注册代后，已有视图继续读取原来的记录。
+`meta::type`、`meta::property`、`meta::overload_set` 和 `meta::method` 借用所属 Registry 的记录。调用方应使注册代所有者覆盖这些视图及编译后的 accessor 的使用期。切换注册代后，已有视图继续读取原来的记录。
 
 `meta::type` 当前提供：
 
@@ -518,8 +518,8 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
   `meta::member_search::include_bases` 时也查询继承属性。冻结注册表要求有效属性名唯一。
   这里的名称只使用 meta 注册属性名；序列化 schema 的 `serialized_name`、legacy name 或字段 id
   不会作为 `find_property()` 别名。
-- `methods()` 返回 `method_range`，每个元素为一个 `method_set`。同名重载在范围中占一个位置。
-- `find_method(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::method_set`。
+- `methods()` 返回 `method_range`，每个元素为一个 `overload_set`。同名重载在范围中占一个位置。
+- `find_method(name, search)`：按方法名查询同名方法集合；未命中时返回无效 `meta::overload_set`。
   `search` 默认只查当前类型；传入 `include_bases` 时查询最近的同名声明。冻结注册表按宿主与名称索引重载组，并保存到声明类型的地址转换路径。
 
 使用属性范围时包含 `caors/meta/property.h`，使用方法范围时包含 `caors/meta/method.h`。
@@ -574,7 +574,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 - `ref()` 读取可写引用返回，`const_ref()` 只读访问两种引用返回。
 - `try_get<T>()` / `try_get_mutable<T>()`：同时支持从拥有值或引用结果按类型读取。
 
-`meta::method_set` 当前提供：
+`meta::overload_set` 当前提供：
 
 - `valid()`：判断同名方法集合是否有效。
 - `name()`：查询方法名。

@@ -7,7 +7,7 @@
 #include "caors/meta/error.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/detail/method/overload_set.h"
+#include "caors/meta/detail/method/overload_set_data.h"
 
 namespace caors::tests::meta_method {
 
@@ -295,9 +295,9 @@ inline const caors::meta::cap::argument_conversion_ops custom_argument_value_con
 
 [[nodiscard]] inline caors::meta::method require_method(const caors::meta::type& type,
                                                         std::string_view name) {
-  auto method_set = type.find_method(name);
-  REQUIRE(method_set);
-  auto method = method_set.single();
+  auto overload_set = type.find_method(name);
+  REQUIRE(overload_set);
+  auto method = overload_set.single();
   REQUIRE(method);
   return method;
 }

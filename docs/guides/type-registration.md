@@ -75,8 +75,8 @@ caors::error register_game_types(caors::meta::registry& registry) {
 ## 内部实现边界
 
 当前聚合入口使用 registry pending model：builder 在注册阶段收集 meta 属性/方法、序列化 schema、
-显式工厂和其他类型能力，`commit()` 时一次性发布完整 `type_record`。发布后的
-`type_record` 不会再通过 `registration::type_<T>(registry, name)` 或 `registration::enum_<T>(registry, name)` 修改；重复提交
+显式工厂和其他类型能力，`commit()` 时一次性发布完整 `type_data`。发布后的
+`type_data` 不会再通过 `registration::type_<T>(registry, name)` 或 `registration::enum_<T>(registry, name)` 修改；重复提交
 同一个类型会返回 `meta::registration_errc::duplicate_id`，并保留已有注册数据。
 
 局部上下文的注册与查询见[上下文测试](../../tests/meta/registry/context_test.cpp)。持久化类型通过 `metadata(serialization::record{})` 授权显式字段，并把 `serialization::field` 附在对应的属性声明上。需要包含全部本地实例属性时，显式指定 `record_policy::all`。`registry.init()` 仍负责执行

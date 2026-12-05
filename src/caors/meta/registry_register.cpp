@@ -5,7 +5,7 @@
 #include "caors/meta/error.h"
 #include "detail/registry_state.h"
 
-#include "caors/meta/detail/pending_type_record.h"
+#include "caors/meta/detail/pending_type.h"
 #include "caors/meta/registry.h"
 
 #include <algorithm>
@@ -17,7 +17,7 @@
 namespace caors::meta {
 namespace {
 
-bool has_dependencies(const registry& registry, const detail::type_record& candidate) {
+bool has_dependencies(const registry& registry, const detail::type_data& candidate) {
   return (!candidate.parent_id() || registry.contains(candidate.parent_id())) &&
          std::ranges::all_of(candidate.nested_types(), [&](const auto& nested) {
            return nested.valid() && registry.contains(nested.nested_type);
@@ -25,11 +25,11 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 }
 
 [[nodiscard]] std::optional<type_id> find_existing_type_id(const detail::registry_state& state,
-                                                           const detail::type_record& type,
+                                                           const detail::type_data& type,
                                                            error& conflict) {
   std::optional<type_id> existing_id;
 
-  const auto merge_candidate = [&](const detail::type_record* candidate, error result) {
+  const auto merge_candidate = [&](const detail::type_data* candidate, error result) {
     if (candidate == nullptr || !candidate->id) {
       conflict = {registration_errc::invalid_type};
       return false;
@@ -73,7 +73,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 }
 
 [[nodiscard]] error duplicate_identity_error(const detail::registry_state& state,
-                                             const detail::type_record& type, type_id existing_id) {
+                                             const detail::type_data& type, type_id existing_id) {
   if (type.name) {
     const auto name_position = state.names.find(type.name);
     if (name_position != state.names.end() && name_position->second != nullptr &&
@@ -93,8 +93,8 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
   return {registration_errc::invalid_type};
 }
 
-[[nodiscard]] error merge_type_record(detail::registry_state& state, detail::type_record& stored,
-                                      const detail::type_record& incoming,
+[[nodiscard]] error merge_type_data(detail::registry_state& state, detail::type_data& stored,
+                                      const detail::type_data& incoming,
                                       bool dependencies_valid) {
   if (!incoming.valid() || !incoming.id || incoming.id != stored.id) {
     return {registration_errc::invalid_type};
@@ -155,7 +155,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 }
 
 [[nodiscard]] error insert_type(detail::registry_state& state,
-                                memory::unique_ptr<detail::type_record> record, type_id* stored_id,
+                                memory::unique_ptr<detail::type_data> record, type_id* stored_id,
                                 const std::type_info* cpp_type = nullptr) {
   const type_id id = record->id;
   auto [position, inserted] = state.types.try_emplace(id.value(), std::move(record));
@@ -163,7 +163,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     return {registration_errc::duplicate_id};
   }
 
-  detail::type_record* stored = position->second.get();
+  detail::type_data* stored = position->second.get();
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
@@ -192,7 +192,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
   return {};
 }
 
-[[nodiscard]] error store_new_type(detail::registry_state& state, detail::type_record&& incoming,
+[[nodiscard]] error store_new_type(detail::registry_state& state, detail::type_data&& incoming,
                                    type_id* stored_id = nullptr, bool dependencies_valid = false) {
   if (!incoming.valid() || !incoming.id) {
     return {registration_errc::invalid_type};
@@ -228,7 +228,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
   incoming.rebind_resource(state.resource);
 
   return insert_type(state,
-                     memory::make_unique<detail::type_record>(state.resource, std::move(incoming)),
+                     memory::make_unique<detail::type_data>(state.resource, std::move(incoming)),
                      stored_id);
 }
 
@@ -238,7 +238,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
     return {registration_errc::invalid_type};
   }
 
-  detail::type_record* stored = detail::find_type_record(state, fallback.id);
+  detail::type_data* stored = detail::find_type_data(state, fallback.id);
   if (stored == nullptr) {
     return {registration_errc::missing_type};
   }
@@ -277,7 +277,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
   return {};
 }
 
-[[nodiscard]] error register_type_impl(detail::registry_state& state, detail::type_record type,
+[[nodiscard]] error register_type_impl(detail::registry_state& state, detail::type_data type,
                                        type_id* stored_id = nullptr,
                                        bool dependencies_valid = false) {
   if (!type.valid() || !type.id) {
@@ -295,12 +295,12 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
   }
 
   if (existing_id.has_value()) {
-    detail::type_record* existing = detail::find_type_record(state, *existing_id);
+    detail::type_data* existing = detail::find_type_data(state, *existing_id);
     if (existing == nullptr) {
       return {registration_errc::invalid_type};
     }
 
-    const error status = merge_type_record(state, *existing, type, dependencies_valid);
+    const error status = merge_type_data(state, *existing, type, dependencies_valid);
     if (status == registration_errc::invalid_type) {
       return duplicate_identity_error(state, type, *existing_id);
     }
@@ -316,7 +316,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
 }
 
 [[nodiscard]] error validate_pending_type_locked(const detail::registry_state& state,
-                                                 const detail::type_record& candidate,
+                                                 const detail::type_data& candidate,
                                                  const std::type_info& cpp_type,
                                                  bool dependencies_valid) {
   if (!candidate.valid() || !candidate.id) {
@@ -333,7 +333,7 @@ bool has_dependencies(const registry& registry, const detail::type_record& candi
   }
 
   if (state.types.contains(candidate.id.value())) {
-    const detail::type_record* existing = detail::find_type_record(state, candidate.id);
+    const detail::type_data* existing = detail::find_type_data(state, candidate.id);
     return existing && (!existing->descriptor || !candidate.descriptor ||
                         !existing->descriptor->matches(*candidate.descriptor))
                ? error{registration_errc::inconsistent_type_model}
@@ -363,31 +363,31 @@ error registry::register_type(type_id id, string_name name, caors::guid guid, ty
   if (!dependencies_valid) {
     return {registration_errc::missing_parent};
   }
-  return register_type_impl(*state_, detail::type_record{id, name, guid, parent_id}, nullptr,
+  return register_type_impl(*state_, detail::type_data{id, name, guid, parent_id}, nullptr,
                             dependencies_valid);
 }
 
-error registry::validate_type(const detail::pending_type_record& pending,
+error registry::validate_type(const detail::pending_type& pending,
                               const std::type_info& cpp_type) const {
   error status = pending.validate();
   if (status) {
     return status;
   }
 
-  const detail::type_record& candidate = pending.data();
+  const detail::type_data& candidate = pending.data();
   const bool dependencies_valid = has_dependencies(*this, candidate);
 
   std::lock_guard lock(state_->mutex);
   return validate_pending_type_locked(*state_, candidate, cpp_type, dependencies_valid);
 }
 
-error registry::commit_type(detail::pending_type_record pending, const std::type_info& cpp_type) {
+error registry::commit_type(detail::pending_type pending, const std::type_info& cpp_type) {
   error status = pending.validate();
   if (status) {
     return status;
   }
 
-  const detail::type_record& candidate = pending.data();
+  const detail::type_data& candidate = pending.data();
   const bool dependencies_valid = has_dependencies(*this, candidate);
   if (!dependencies_valid) {
     return {candidate.parent_id() && !contains(candidate.parent_id())
@@ -396,7 +396,7 @@ error registry::commit_type(detail::pending_type_record pending, const std::type
   }
 
   auto record =
-      memory::make_unique<detail::type_record>(state_->resource, std::move(pending).release());
+      memory::make_unique<detail::type_data>(state_->resource, std::move(pending).release());
   record->rebind_resource(state_->resource);
   std::lock_guard lock(state_->mutex);
   status = validate_pending_type_locked(*state_, *record, cpp_type, dependencies_valid);
@@ -426,7 +426,7 @@ error registry::set_type_guid(type_id id, caors::guid guid) {
   if (state_->frozen) {
     return {registration_errc::frozen};
   }
-  detail::type_record* stored = detail::find_type_record(*state_, id);
+  detail::type_data* stored = detail::find_type_data(*state_, id);
   if (stored == nullptr) {
     return {registration_errc::invalid_type};
   }
@@ -470,7 +470,7 @@ error registry::register_cpp_type_info(const std::type_info& info, type_id id) {
                : error{registration_errc::invalid_type};
   }
 
-  detail::type_record* stored = detail::find_type_record(*state_, id);
+  detail::type_data* stored = detail::find_type_data(*state_, id);
   if (stored == nullptr) {
     return {registration_errc::missing_type};
   }
@@ -496,7 +496,7 @@ error registry::set_type_parent(type_id id, type_id parent_id, detail::parent_ca
   if (state_->frozen) {
     return {registration_errc::frozen};
   }
-  detail::type_record* stored = detail::find_type_record(*state_, id);
+  detail::type_data* stored = detail::find_type_data(*state_, id);
   if (stored == nullptr) {
     return {registration_errc::invalid_type};
   }

@@ -18,18 +18,18 @@
 namespace caors::meta {
 namespace detail {
 
-bool module_record::valid() const noexcept {
+bool module_data::valid() const noexcept {
   if (!name_) {
     return false;
   }
 
-  for (const property_record& property : properties_) {
+  for (const property_data& property : properties_) {
     if (!property.valid()) {
       return false;
     }
   }
 
-  for (const method_set_record& method : methods_) {
+  for (const overload_set_data& method : methods_) {
     if (!method.valid()) {
       return false;
     }
@@ -38,14 +38,14 @@ bool module_record::valid() const noexcept {
   return true;
 }
 
-std::span<const property_record> module_record::properties() const noexcept { return properties_; }
+std::span<const property_data> module_data::properties() const noexcept { return properties_; }
 
-const property_record* module_record::find_property_ptr(base::string_name name) const noexcept {
+const property_data* module_data::find_property_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
 
-  for (const property_record& property : properties_) {
+  for (const property_data& property : properties_) {
     if (property.name == name) {
       return &property;
     }
@@ -54,7 +54,7 @@ const property_record* module_record::find_property_ptr(base::string_name name) 
   return nullptr;
 }
 
-error module_record::add_property(property_record property) {
+error module_data::add_property(property_data property) {
   if (!property.valid()) {
     return {registration_errc::invalid_argument};
   }
@@ -67,14 +67,14 @@ error module_record::add_property(property_record property) {
   return {};
 }
 
-std::span<const method_set_record> module_record::methods() const noexcept { return methods_; }
+std::span<const overload_set_data> module_data::methods() const noexcept { return methods_; }
 
-method_set_record* module_record::mutable_find_method_ptr(base::string_name name) noexcept {
+overload_set_data* module_data::mutable_find_method_ptr(base::string_name name) noexcept {
   if (!name) {
     return nullptr;
   }
 
-  for (method_set_record& method : methods_) {
+  for (overload_set_data& method : methods_) {
     if (method.name() == name) {
       return &method;
     }
@@ -83,12 +83,12 @@ method_set_record* module_record::mutable_find_method_ptr(base::string_name name
   return nullptr;
 }
 
-const method_set_record* module_record::find_method_ptr(base::string_name name) const noexcept {
+const overload_set_data* module_data::find_method_ptr(base::string_name name) const noexcept {
   if (!name) {
     return nullptr;
   }
 
-  for (const method_set_record& method : methods_) {
+  for (const overload_set_data& method : methods_) {
     if (method.name() == name) {
       return &method;
     }
@@ -97,35 +97,35 @@ const method_set_record* module_record::find_method_ptr(base::string_name name) 
   return nullptr;
 }
 
-std::optional<std::size_t> module_record::add_method(method_record method) {
+std::optional<std::size_t> module_data::add_method(method_data method) {
   if (!method.valid() || !method.name) {
     return std::nullopt;
   }
 
-  method_set_record* existing = mutable_find_method_ptr(method.name);
+  overload_set_data* existing = mutable_find_method_ptr(method.name);
   if (existing != nullptr) {
     return existing->add_overload(std::move(method));
   }
 
-  method_set_record method_set{method.name, methods_.get_allocator().resource()};
-  std::optional<std::size_t> overload_index = method_set.add_overload(std::move(method));
+  overload_set_data overload_set{method.name, methods_.get_allocator().resource()};
+  std::optional<std::size_t> overload_index = overload_set.add_overload(std::move(method));
   if (!overload_index.has_value()) {
     return std::nullopt;
   }
 
-  methods_.push_back(std::move(method_set));
+  methods_.push_back(std::move(overload_set));
   return overload_index;
 }
 
 } // namespace detail
 
-module::module(const registry* registry, const detail::module_record* data) noexcept
+module::module(const registry* registry, const detail::module_data* data) noexcept
     : scope_(detail::type_access::make(registry, nullptr)), data_(data) {}
 
 bool module::valid() const noexcept { return data_ != nullptr && data_->valid(); }
 
 base::string_name module::name() const noexcept {
-  const detail::module_record* record = detail::module_access::data_of(*this);
+  const detail::module_data* record = detail::module_access::data_of(*this);
   return record != nullptr ? record->name() : base::string_name{};
 }
 
@@ -135,7 +135,7 @@ property_range module::properties() const noexcept {
 }
 
 property module::find_property(base::string_name name) const {
-  const detail::module_record* record = detail::module_access::data_of(*this);
+  const detail::module_data* record = detail::module_access::data_of(*this);
   return record != nullptr ? detail::property_access::make(record->find_property_ptr(name), scope_)
                            : property{};
 }
@@ -150,15 +150,15 @@ method_range module::methods() const noexcept {
   return record ? method_range{scope_, record->methods()} : method_range{};
 }
 
-method_set module::find_method(base::string_name name) const {
-  const detail::module_record* record = detail::module_access::data_of(*this);
+overload_set module::find_method(base::string_name name) const {
+  const detail::module_data* record = detail::module_access::data_of(*this);
   return record != nullptr ? detail::method_access::make_set(record->find_method_ptr(name), scope_)
-                           : method_set{};
+                           : overload_set{};
 }
 
-method_set module::find_method(std::string_view name) const {
+overload_set module::find_method(std::string_view name) const {
   const std::optional<base::string_name> interned_name = base::string_name::find(name);
-  return interned_name.has_value() ? find_method(*interned_name) : method_set{};
+  return interned_name.has_value() ? find_method(*interned_name) : overload_set{};
 }
 
 module_builder::module_builder(const std::shared_ptr<registry>& target, string_name name)
@@ -182,11 +182,11 @@ std::shared_ptr<registry> module_builder::writable_registry() {
   return target;
 }
 
-error module_builder::add_property(detail::property_record property) {
+error module_builder::add_property(detail::property_data property) {
   return module_->add_property(std::move(property));
 }
 
-error module_builder::add_method(detail::method_record method) {
+error module_builder::add_method(detail::method_data method) {
   return module_->add_method(std::move(method)) ? error{}
                                                 : error{registration_errc::duplicate_method};
 }

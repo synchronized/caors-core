@@ -8,7 +8,7 @@ namespace caors::meta {
 namespace {
 struct applied_batch {
   detail::extension_batch& batch;
-  detail::type_record* record{};
+  detail::type_data* record{};
   std::size_t applied{};
   bool created{};
 };
@@ -18,7 +18,7 @@ struct extension_transaction {
   detail::registry_state& state;
   base::vector<applied_batch> batches;
 
-  std::optional<std::size_t> previous_source(const detail::type_record& record,
+  std::optional<std::size_t> previous_source(const detail::type_data& record,
                                              const build_diagnostic& key) const {
     for (std::size_t i = 0; i + 1 < batches.size(); ++i) {
       if (batches[i].record != &record)
@@ -67,9 +67,9 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
       const auto id = batch.native.id;
       build_diagnostic target{{}, id, batch.name};
       target.extension = transaction.batches.size() - 1;
-      auto* record = detail::find_type_record(state, id);
+      auto* record = detail::find_type_data(state, id);
       if (!record) {
-        detail::pending_type_record implicit{id, batch.name, state.resource};
+        detail::pending_type implicit{id, batch.name, state.resource};
         auto status = implicit.set_static_data(&batch.native);
         if (!status)
           status = registry_->commit_type(std::move(implicit), batch.cpp_type);
@@ -77,7 +77,7 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
           target.cause = status;
           return unexpected{target};
         }
-        record = detail::find_type_record(state, id);
+        record = detail::find_type_data(state, id);
         applied.created = true;
       } else if (!record->descriptor || !record->descriptor->matches(batch.native)) {
         target.cause = registration_errc::inconsistent_type_model;

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/type.h"
 
 namespace caors::meta::detail {
@@ -16,7 +16,7 @@ namespace caors::meta::detail {
  */
 class type_access final {
 public:
-  [[nodiscard]] static type make(const registry* registry, const type_record* data) noexcept {
+  [[nodiscard]] static type make(const registry* registry, const type_data* data) noexcept {
     return type{registry, data ? data->descriptor : nullptr, data};
   }
 
@@ -31,7 +31,7 @@ public:
   [[nodiscard]] static const native_type_descriptor* native_of(const type& value) noexcept {
     return value.native_;
   }
-  [[nodiscard]] static const type_record* registered_data_of(const type& value) noexcept {
+  [[nodiscard]] static const type_data* registered_data_of(const type& value) noexcept {
     return value.data_;
   }
 };

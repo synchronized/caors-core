@@ -13,9 +13,9 @@
 namespace caors::meta {
 namespace {
 
-const detail::type_record* find_record(const detail::registry_state& state, type_id id) {
+const detail::type_data* find_record(const detail::registry_state& state, type_id id) {
   return detail::read_registry_state(
-      state, [id](const auto& data) { return detail::find_type_record(data, id); });
+      state, [id](const auto& data) { return detail::find_type_data(data, id); });
 }
 
 } // namespace
@@ -68,7 +68,7 @@ type registry::find_type(base::guid guid) const {
     return {};
   }
 
-  const detail::type_record* record =
+  const detail::type_data* record =
       detail::read_registry_state(*state_, [guid](const auto& state) {
         const auto position = state.guids.find(guid);
         return position != state.guids.end() ? position->second : nullptr;
@@ -78,7 +78,7 @@ type registry::find_type(base::guid guid) const {
 
 type registry::find_type(const std::type_info& info) const {
   const std::type_index index{info};
-  const detail::type_record* record =
+  const detail::type_data* record =
       detail::read_registry_state(*state_, [index](const auto& state) {
         const auto position = state.cpp_types.find(index);
         return position != state.cpp_types.end() ? position->second : nullptr;
@@ -96,7 +96,7 @@ type registry::find_type(std::string_view name) const {
 }
 
 type registry::find_type(base::string_name name) const {
-  const detail::type_record* record =
+  const detail::type_data* record =
       detail::read_registry_state(*state_, [name](const auto& state) {
         const auto position = state.names.find(name);
         return position != state.names.end() ? position->second : nullptr;
@@ -138,7 +138,7 @@ const void* registry::upcast(type_id id, type_id base_id, const void* value) con
   type_id current_id = id;
   const void* current_value = value;
   while (current_id) {
-    const detail::type_record* type = find_record(*state_, current_id);
+    const detail::type_data* type = find_record(*state_, current_id);
     if (type == nullptr) {
       return nullptr;
     }
@@ -180,7 +180,7 @@ void* registry::upcast(type_id id, type_id base_id, void* value) const {
   type_id current_id = id;
   void* current_value = value;
   while (current_id) {
-    const detail::type_record* type = find_record(*state_, current_id);
+    const detail::type_data* type = find_record(*state_, current_id);
     if (type == nullptr) {
       return nullptr;
     }

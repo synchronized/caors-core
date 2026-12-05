@@ -182,7 +182,7 @@ meta 类型记录由所属注册表内部保存，普通代码不直接构造或
 `objects` 模块提供。
 `registry.resolve(type_id_of<T>())` 查询该代已发布的记录，未登记时返回空视图。属性、父类、元数据和显式能力绑定均来自该记录。
 `registration::type_<T>(registry, "name")` 链式 builder 在 `commit()` 时一次性发布完整类型数据；发布后的
-`type_record` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
+`type_data` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
 属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
 
 已知 C++ 类型时，`caors::base::compiler_type_name<T>()` 返回对静态签名文本的借用，保留传入类型的 cv/ref 和数组维度。它可以在编译期使用。拼写可能随工具链和 ABI 改变。
@@ -376,7 +376,7 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
 
 ### 普通入口：facade 和 view
 
-普通业务代码优先使用公开 facade，而不是直接操作内部 `type_record` 或 raw ops：
+普通业务代码优先使用公开 facade，而不是直接操作内部 `type_data` 或 raw ops：
 
 - 类型查询使用 `meta::resolve<T>()` 或 `meta::find<T>(registry)`。
 - 类型级顺序容器查询使用 `type.capability<meta::cap::sequence>()`，通过 Facade 读取元素描述和定长信息。
@@ -388,7 +388,7 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
   `*_ops`、model 和 `meta::detail` helper。
 
 
-### 分层边界：type_record、registry、capability
+### 分层边界：type_data、registry、capability
 
 当前 meta 层按公共 API、注册表和能力三类边界分工：
 
@@ -414,7 +414,7 @@ property/method view、`any`、`any_ref`、容器 view、capability facade 和 r
 
 CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建的 Registry 中显式登记；同一原生类型在不同翻译单元使用相同的固有描述。
 
-### 内部结构：type_record 和 ops
+### 内部结构：type_data 和 ops
 
 每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。
 显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<int>`。
@@ -434,7 +434,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 覆盖标准绑定的元素映射、键视图或类型配置后，原模型的批量操作自动失效；适配器可以在绑定上提供自己的选择函数。
 手工装配绑定时，`data.select_bulk(binding)` 可返回本绑定的操作表，或返回空指针表示不提供。映射和集合的整批恢复需要同时提供 `first_duplicate` 与 `replace`，前者使用目标容器的键等价规则，返回首个冲突下标或键数。身份序列的 `data.select_replace(sequence, identity)` 还接收位置绑定，只有两者描述同一组元素时才应返回安装函数。自定义表及其回调应活过借用该绑定的注册代。调用方和共享库须用同一版能力头文件重新编译。
 
-`meta/detail/native_type_descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_record.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
+`meta/detail/native_type_descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_data.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
 
 #### 能力协议与绑定
 
@@ -547,8 +547,8 @@ caors::registration::type_<actor>(registry, "game.actor")
 类的 `static` 成员变量和 `static` 成员函数也按同一套 global 入口注册到 module 上；它们不属于某个
 `meta::type` 的成员属性或成员方法，调用时不需要传入 instance。
 
-module 的公开注册 API 只保留 `property()` 和 `function()`。底层 `module_record`、`property_record` 和
-`method_record` 是内部存储结构，不作为普通扩展入口使用。
+module 的公开注册 API 只保留 `property()` 和 `function()`。底层 `module_data`、`property_data` 和
+`method_data` 是内部存储结构，不作为普通扩展入口使用。
 
 ```cpp
 int version = 1;
@@ -568,7 +568,7 @@ builder.module("game")
 auto registry = builder.build().value();
 caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
-caors::meta::method_set add_function = game.find_method("add");
+caors::meta::overload_set add_function = game.find_method("add");
 
 version_property.try_set_any(caors::any::from(2));
 
@@ -590,7 +590,7 @@ module 和 class 的边界：
   或重载 `operator()` 的函数对象需要先包装成唯一签名。
 - module 上的 `property::get_any()`、`property::get_any()`、`property::get_ref()`、`property::try_set_any()`
   和 `property::try_set_any()` 不接收对象地址。
-- module 上的 `method::invoke(args)` 和 `method_set::invoke(args)` 不接收对象地址；成员方法使用
+- module 上的 `method::invoke(args)` 和 `overload_set::invoke(args)` 不接收对象地址；成员方法使用
   `invoke(object, args)`。
 - 调用结果统一使用 `meta::invoke_result` 表达，可以区分调用失败、`void` 成功、拥有值返回和引用返回。
 

@@ -9,7 +9,7 @@
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"
-#include "caors/meta/detail/pending_type_record.h"
+#include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/property/model.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/registration/enumeration.h"
@@ -85,7 +85,7 @@ public:
         status_ = registration_errc::invalid_field;
         return {*this, {}};
       }
-      auto record = detail::make_method_record<T>(name, Method, pending_.resource());
+      auto record = detail::make_method_data<T>(name, Method, pending_.resource());
       const auto position = pending_.add_method_overload(std::move(record));
       if (!position) {
         status_ = registration_errc::duplicate_method;
@@ -276,7 +276,7 @@ public:
       status_ = pending_.set_static_data(detail::native_descriptor_of<T>());
     }
     std::weak_ptr<registry> registry_;
-    detail::pending_type_record pending_;
+    detail::pending_type pending_;
     cap::detail::owned_candidate_declarations candidates_;
 #if defined(_MSC_VER)
     [[msvc::no_unique_address]]

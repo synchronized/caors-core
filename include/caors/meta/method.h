@@ -21,13 +21,13 @@
 namespace caors::meta {
 
 namespace detail {
-struct method_record;
-class method_set_record;
+struct method_data;
+class overload_set_data;
 class method_access;
 struct member_path;
 } // namespace detail
 
-class method_set;
+class overload_set;
 
 /** @brief 方法匹配结果分类。 */
 enum class method_match_kind {
@@ -40,9 +40,8 @@ enum class method_match_kind {
 /**
  * @brief 成员方法反射只读视图。
  *
- * `meta::method` 不拥有方法数据，只引用全局 `meta::registry`
- * 中的内部记录。调用时需要显式传入实例和参数；参数类型不匹配、对象为空或 const 对象调用非
- * const 方法时会返回失败结果。
+ * 每个句柄借用所属注册代的一条具体声明，可查询签名和元数据。成员方法调用需要实例；
+ * 参数类型不匹配、实例为空或通过只读实例调用非 const 方法时返回失败结果。
  */
 class CAORS_API method final {
 public:
@@ -124,13 +123,13 @@ public:
 private:
   friend class detail::method_access;
 
-  method(const detail::method_record* reflected_method, meta::type owner,
+  method(const detail::method_data* reflected_method, meta::type owner,
          const detail::member_path* path) noexcept;
-  [[nodiscard]] const detail::method_record* info() const noexcept;
+  [[nodiscard]] const detail::method_data* info() const noexcept;
 
   meta::type owner_{};
   const detail::member_path* path_ = nullptr;
-  const detail::method_record* method_ = nullptr;
+  const detail::method_data* method_ = nullptr;
 };
 
 /** @brief 同名方法重载集合的结构化匹配结果。 */
@@ -166,26 +165,26 @@ private:
 
 namespace detail {
 // 继承得到的重载须保留查找时确定的基类路径。
-template <> struct member_projection<method, method_record> {
+template <> struct member_projection<method, method_data> {
   type owner{};
-  const method_record* first{};
+  const method_data* first{};
   const member_path* path{};
   CAORS_API method operator()(std::size_t index) const noexcept;
 };
 } // namespace detail
 
 /** @brief 按登记顺序借用同名方法的具体重载。 */
-using overload_range = detail::member_range<method, detail::method_record>;
+using overload_range = detail::member_range<method, detail::method_data>;
 
 /**
  * @brief 同名成员方法重载集合只读视图。
  *
- * `meta::method_set` 不拥有方法数据。它表示同一个方法名下的一组具体重载；调用时会根据
+ * `meta::overload_set` 不拥有方法数据。它表示同一个方法名下的一组具体重载；调用时会根据
  * `argument` 参数匹配唯一重载，匹配失败或存在多个匹配时返回失败结果。
  */
-class CAORS_API method_set final {
+class CAORS_API overload_set final {
 public:
-  method_set() noexcept = default;
+  overload_set() noexcept = default;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
@@ -223,13 +222,13 @@ public:
 private:
   friend class detail::method_access;
 
-  method_set(const detail::method_set_record* reflected_method_set, meta::type owner,
+  overload_set(const detail::overload_set_data* data, meta::type owner,
              const detail::member_path* path) noexcept;
-  [[nodiscard]] const detail::method_set_record* info() const noexcept;
+  [[nodiscard]] const detail::overload_set_data* info() const noexcept;
 
   meta::type owner_{};
   const detail::member_path* path_ = nullptr;
-  const detail::method_set_record* method_set_ = nullptr;
+  const detail::overload_set_data* data_ = nullptr;
 };
 
 } // namespace caors::meta

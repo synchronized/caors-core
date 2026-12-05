@@ -9,8 +9,8 @@
 
 namespace caors::meta::detail {
 
-CAORS_API property project_member(type owner, const property_record* first, std::size_t i) noexcept;
-CAORS_API method_set project_member(type owner, const method_set_record* first,
+CAORS_API property project_member(type owner, const property_data* first, std::size_t i) noexcept;
+CAORS_API overload_set project_member(type owner, const overload_set_data* first,
                                     std::size_t i) noexcept;
 
 CAORS_API nested_type project_member(type owner, const nested_type_data* first, std::size_t i);
@@ -32,7 +32,7 @@ class member_range final
                                            member_projection<Member, Record>>;
   friend class meta::type;
   friend class meta::module;
-  friend class meta::method_set;
+  friend class meta::overload_set;
   member_range(std::size_t count, member_projection<Member, Record> projection) noexcept
       : base(std::views::iota(std::size_t{}, count), projection) {}
   member_range(type owner, std::span<const Record> records) noexcept

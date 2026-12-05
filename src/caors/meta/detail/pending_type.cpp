@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/pending_type_record.h"
+#include "caors/meta/detail/pending_type.h"
 #include "caors/meta/error.h"
 
 namespace caors::meta::detail {
 
-error pending_type_record::validate() const noexcept {
+error pending_type::validate() const noexcept {
   if (!data_.valid() || !data_.id || !data_.name || !data_.descriptor ||
       !data_.members_valid()) {
     return {registration_errc::invalid_type};

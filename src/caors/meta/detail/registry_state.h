@@ -8,8 +8,8 @@
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
-#include "caors/meta/detail/module_record.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/module_data.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 
@@ -25,7 +25,7 @@ namespace caors::meta::detail {
 
 struct indexed_owned_candidate {
   std::uint64_t owner_key;
-  const type_record* actual;
+  const type_data* actual;
 };
 
 struct member_path {
@@ -37,24 +37,24 @@ struct member_path {
 
 template <typename Record> struct indexed_member : member_path {
   string_name name;
-  const type_record* declaring;
+  const type_data* declaring;
   const Record* member;
 };
 
-using indexed_property = indexed_member<property_record>;
-using indexed_method = indexed_member<method_set_record>;
+using indexed_property = indexed_member<property_data>;
+using indexed_method = indexed_member<overload_set_data>;
 
 class registry_state {
 public:
   explicit registry_state(memory::memory_resource* internal_resource = nullptr)
       : resource(internal_resource != nullptr ? internal_resource : &memory::process_resource()),
         registrations(base::vector<registration_fn>::allocator_type{resource}),
-        types(base::unordered_map<std::uint64_t, memory::unique_ptr<type_record>>::allocator_type{
+        types(base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
             resource}),
         modules(decltype(modules)::allocator_type{resource}),
-        cpp_types(base::unordered_map<std::type_index, type_record*>::allocator_type{resource}),
-        names(base::unordered_map<base::string_name, type_record*>::allocator_type{resource}),
-        guids(base::unordered_map<base::guid, type_record*, base::guid_hash>::allocator_type{resource}),
+        cpp_types(base::unordered_map<std::type_index, type_data*>::allocator_type{resource}),
+        names(base::unordered_map<base::string_name, type_data*>::allocator_type{resource}),
+        guids(base::unordered_map<base::guid, type_data*, base::guid_hash>::allocator_type{resource}),
         owned_candidates(base::vector<indexed_owned_candidate>::allocator_type{resource}) {}
 
   mutable std::mutex mutex;
@@ -70,19 +70,19 @@ public:
   }
   bool registrations_ran = false;
   base::vector<registration_fn> registrations;
-  base::unordered_map<std::uint64_t, memory::unique_ptr<type_record>> types;
-  base::unordered_map<base::string_name, module_record> modules;
-  base::unordered_map<std::type_index, type_record*> cpp_types;
-  base::unordered_map<base::string_name, type_record*> names;
-  base::unordered_map<base::guid, type_record*, base::guid_hash> guids;
+  base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>> types;
+  base::unordered_map<base::string_name, module_data> modules;
+  base::unordered_map<std::type_index, type_data*> cpp_types;
+  base::unordered_map<base::string_name, type_data*> names;
+  base::unordered_map<base::guid, type_data*, base::guid_hash> guids;
   base::vector<indexed_owned_candidate> owned_candidates;
   base::vector<indexed_property> inherited_properties{base::allocator<indexed_property>{resource}};
   base::vector<indexed_method> inherited_methods{base::allocator<indexed_method>{resource}};
   base::vector<parent_cast_ops> member_casts{base::allocator<parent_cast_ops>{resource}};
 };
 
-[[nodiscard]] type_record* find_type_record(registry_state& state, type_id id);
-[[nodiscard]] const type_record* find_type_record(const registry_state& state, type_id id);
+[[nodiscard]] type_data* find_type_data(registry_state& state, type_id id);
+[[nodiscard]] const type_data* find_type_data(const registry_state& state, type_id id);
 [[nodiscard]] build_diagnostic validate_registry(const registry_state& state);
 
 template <typename Callback>

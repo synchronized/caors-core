@@ -28,8 +28,8 @@ template <typename Class, typename Property>
 }
 
 template <typename Class, typename Property>
-[[nodiscard]] meta::detail::property_record
-make_property_record(const meta::registry& context, std::string_view name,
+[[nodiscard]] meta::detail::property_data
+make_property_data(const meta::registry& context, std::string_view name,
                      std::string_view type_name, Property Class::* member,
                      memory::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
@@ -50,8 +50,8 @@ make_property_record(const meta::registry& context, std::string_view name,
 }
 
 template <typename Class, typename Getter>
-[[nodiscard]] meta::detail::property_record
-make_readonly_property_record(std::string_view name, Getter getter,
+[[nodiscard]] meta::detail::property_data
+make_readonly_property_data(std::string_view name, Getter getter,
                               memory::memory_resource* resource = nullptr) {
   using getter_traits = meta::detail::const_member_getter_traits<Getter>;
   static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
@@ -68,8 +68,8 @@ make_readonly_property_record(std::string_view name, Getter getter,
 }
 
 template <typename Class, typename Getter, typename Setter>
-[[nodiscard]] meta::detail::property_record
-make_accessor_property_record(std::string_view name, Getter getter, Setter setter,
+[[nodiscard]] meta::detail::property_data
+make_accessor_property_data(std::string_view name, Getter getter, Setter setter,
                               memory::memory_resource* resource = nullptr) {
   using getter_traits = meta::detail::const_member_getter_traits<Getter>;
   using setter_traits = meta::detail::member_setter_traits<Setter>;

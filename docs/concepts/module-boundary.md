@@ -50,7 +50,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 以下类型是轻量运行期视图，不拥有完整数据，适合函数调用期间使用，不适合作为稳定 ABI 或长期缓存：
 
 - `meta::type`；
-- `meta::property`、`meta::method`、`meta::method_set`、`property_accessor`；
+- `meta::property`、`meta::method`、`meta::overload_set`、`property_accessor`；
 - `meta::any_ref`；
 - `sequence_view`、`cap::set_view`、`cap::associative_view`、`pair_view`、`tuple_view`、`cap::variant_view`、
   `cap::optional_view`、`cap::enumeration_view`；
@@ -63,7 +63,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 
 以下对象不应作为插件 ABI 字段、跨 DLL 持久缓存或跨 runtime 数据传递：
 
-- `type_record*`、registry/detail 内部节点和 raw record 指针；
+- `type_data*`、registry/detail 内部节点和 raw record 指针；
 - `meta::type::storage_ops()` 和 `meta::type::native_ops()` 返回的借用指针；
 - 用户 capability 默认返回的 `const Capability*`，除非协议明确它只在当前调用期间有效；
 - 指向插件静态数据或插件对象的 capability raw pointer；
@@ -76,7 +76,7 @@ host 复制字符串和 descriptor 数据。
 
 ## Meta 相关风险
 
-`meta::type` 内部是 registry 与 `type_record` 的只读视图。`type_record` 不是纯元数据，它包含：
+`meta::type` 内部是 registry 与 `type_data` 的只读视图。`type_data` 不是纯元数据，它包含：
 
 - 原生描述指针，描述中包含 Core 存储表、Meta 原生操作和固有能力表；
 - 随类型绑定借用的容器批量操作；
@@ -90,7 +90,7 @@ host 复制字符串和 descriptor 数据。
 静态 capability 适合编译期可见、进程内静态生命周期的类型固有能力。它依赖模板特化可见性和当前
 runtime 的 capability key，不是插件协议身份。
 
-动态 capability 由注册 builder 写入已注册类型的 `type_record`。CAORS 可以拥有 ops 对象生命周期，
+动态 capability 由注册 builder 写入已注册类型的 `type_data`。CAORS 可以拥有 ops 对象生命周期，
 ops 引用的模块代码和对象由宿主保活。
 
 `meta` 不再提供注册类型上的独立 extension 数据槽。需要挂在类型上的行为或动态数据应使用

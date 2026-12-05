@@ -23,18 +23,18 @@
 
 namespace {
 
-struct property_record {
+struct property_data {
   using allocator_type = std::pmr::polymorphic_allocator<char>;
 
-  property_record(std::string_view text, int version) : name(text), revision(version) {}
-  property_record(const property_record& source, allocator_type allocator)
+  property_data(std::string_view text, int version) : name(text), revision(version) {}
+  property_data(const property_data& source, allocator_type allocator)
       : name(source.name, allocator), revision(source.revision) {}
 
   std::pmr::string name;
   int revision{};
 };
 
-using candidate = std::vector<property_record>;
+using candidate = std::vector<property_data>;
 
 // 索引在候选追加记录后仍有效；代理不延长构建状态的寿命。
 struct property_proxy {
@@ -69,7 +69,7 @@ template <class Derived, class Base> const void* cast_base(const void* ptr) noex
 }
 
 struct effective_property {
-  const property_record* declaration;
+  const property_data* declaration;
   std::array<cast_step, 2> path;
 
   const declaring_base* owner(const host& instance) const noexcept {
@@ -118,7 +118,7 @@ private:
     return item.declaration->name;
   }
 
-  const std::pmr::vector<property_record> declarations_;
+  const std::pmr::vector<property_data> declarations_;
   std::pmr::vector<effective_property> effective_;
 };
 

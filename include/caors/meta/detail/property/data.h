@@ -18,7 +18,7 @@ namespace caors::meta::detail {
 enum class property_storage_kind { member, accessor, global };
 
 /** @brief 属性声明拥有擦除状态和元数据。注册阶段写入，冻结后的句柄借用只读记录。 */
-struct property_record final {
+struct property_data final {
   string_name name{};
   const property_ops* ops{};
   core::erased_storage state{};
@@ -27,8 +27,8 @@ struct property_record final {
   property_storage_kind kind = property_storage_kind::accessor;
   bool mutable_borrow{};
 
-  property_record() = default;
-  property_record(string_name field_name, const property_ops& operations,
+  property_data() = default;
+  property_data(string_name field_name, const property_ops& operations,
                   property_storage_kind storage, bool borrow_mutable, memory_resource* resource,
                   std::size_t member_offset = 0)
       : name(field_name), ops(&operations),
@@ -36,10 +36,10 @@ struct property_record final {
         kind(storage), mutable_borrow(borrow_mutable) {}
 
   template <typename State>
-  property_record(string_name field_name, const property_ops& operations,
+  property_data(string_name field_name, const property_ops& operations,
                   property_storage_kind storage, bool borrow_mutable, memory_resource* resource,
                   State payload, std::size_t member_offset)
-      : property_record(field_name, operations, storage, borrow_mutable, resource, member_offset) {
+      : property_data(field_name, operations, storage, borrow_mutable, resource, member_offset) {
     state.emplace<State>(std::move(payload));
   }
 

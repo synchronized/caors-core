@@ -38,7 +38,7 @@ struct allow_mutable_borrow {};
 compile_property_accessor(const property& source) noexcept;
 
 namespace detail {
-struct property_record;
+struct property_data;
 class property_access;
 struct member_path;
 } // namespace detail
@@ -157,13 +157,13 @@ private:
   friend class detail::property_access;
   friend CAORS_API property_accessor compile_property_accessor(const property& source) noexcept;
 
-  property(const detail::property_record* reflected_property, meta::type owner,
+  property(const detail::property_data* reflected_property, meta::type owner,
            const detail::member_path* path) noexcept;
   template <bool Mutable>
   basic_value_ref<Mutable> bind_host(typename basic_value_ref<Mutable>::host_ref host) const;
-  [[nodiscard]] const detail::property_record* info() const noexcept;
+  [[nodiscard]] const detail::property_data* info() const noexcept;
 
-  const detail::property_record* property_ = nullptr;
+  const detail::property_data* property_ = nullptr;
   meta::type owner_{};
   meta::type frozen_value_type_{};
   const detail::member_path* path_{};

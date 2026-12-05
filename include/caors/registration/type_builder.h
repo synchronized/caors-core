@@ -8,7 +8,7 @@
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/detail/parent_cast_ops.h"
-#include "caors/meta/detail/pending_type_record.h"
+#include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/error.h"
 #include "caors/meta/method_registration.h"
@@ -288,8 +288,8 @@ private:
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Property member pointer owner must match builder type");
 
-    meta::detail::property_record property =
-        detail::make_property_record(*registry_, name, type_name, member, pending_.resource());
+    meta::detail::property_data property =
+        detail::make_property_data(*registry_, name, type_name, member, pending_.resource());
     const auto index = pending_.add_property(std::move(property));
     if (!index) {
       status_ = index.error();
@@ -318,8 +318,8 @@ private:
     static_assert(std::is_member_function_pointer_v<Setter>,
                   "registration::type_builder::property setter must be a member function pointer");
 
-    meta::detail::property_record property =
-        detail::make_accessor_property_record<value_type>(name, getter, setter, pending_.resource());
+    meta::detail::property_data property =
+        detail::make_accessor_property_data<value_type>(name, getter, setter, pending_.resource());
     const auto index = pending_.add_property(std::move(property));
     if (!index) {
       status_ = index.error();
@@ -338,8 +338,8 @@ private:
         std::is_member_function_pointer_v<Getter>,
         "registration::type_builder::property_readonly requires a member function pointer");
 
-    meta::detail::property_record property =
-        detail::make_readonly_property_record<value_type>(name, getter, pending_.resource());
+    meta::detail::property_data property =
+        detail::make_readonly_property_data<value_type>(name, getter, pending_.resource());
     const auto index = pending_.add_property(std::move(property));
     if (!index) {
       status_ = index.error();
@@ -362,8 +362,8 @@ private:
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Method member pointer owner must match builder type");
 
-    meta::detail::method_record method =
-        meta::detail::make_method_record<value_type>(name, member, pending_.resource());
+    meta::detail::method_data method =
+        meta::detail::make_method_data<value_type>(name, member, pending_.resource());
     if (!method.valid()) {
       status_ = {meta::registration_errc::invalid_field};
       return {};
@@ -408,7 +408,7 @@ private:
   }
 
   meta::registry* registry_ = nullptr;
-  meta::detail::pending_type_record pending_{};
+  meta::detail::pending_type pending_{};
   meta::type committed_type_{};
   error status_{};
 };

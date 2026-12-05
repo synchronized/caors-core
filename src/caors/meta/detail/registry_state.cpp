@@ -60,7 +60,7 @@ build_diagnostic registry_state::freeze() {
       continue;
     const auto start = casts.size();
     bool castable = true;
-    for (const type_record* owner = host.get(); owner; owner = find_type_record(*this, owner->parent_id())) {
+    for (const type_data* owner = host.get(); owner; owner = find_type_data(*this, owner->parent_id())) {
       const auto depth = casts.size() - start;
       if (depth >= types.size())
         return {registration_errc::inconsistent_type, host->id, host->name};
@@ -76,10 +76,10 @@ build_diagnostic registry_state::freeze() {
       casts.push_back(cast ? *cast : parent_cast_ops{});
     }
   }
-  std::ranges::sort(fields, {}, member_key<property_record>);
+  std::ranges::sort(fields, {}, member_key<property_data>);
   for (std::size_t i = 1; i < fields.size(); ++i) {
     if (member_key(fields[i - 1]) == member_key(fields[i])) {
-      const auto* host = find_type_record(*this, fields[i].host);
+      const auto* host = find_type_data(*this, fields[i].host);
       return {registration_errc::duplicate_field, host->id, host->name, fields[i].name};
     }
   }
@@ -87,7 +87,7 @@ build_diagnostic registry_state::freeze() {
   std::ranges::sort(methods, {}, [](const indexed_method& item) {
     return std::pair{member_key(item), item.depth};
   });
-  auto hidden = std::ranges::unique(methods, {}, member_key<method_set_record>);
+  auto hidden = std::ranges::unique(methods, {}, member_key<overload_set_data>);
   methods.erase(hidden.begin(), hidden.end());
   inherited_methods.swap(methods);
   inherited_properties.swap(fields);
@@ -97,7 +97,7 @@ build_diagnostic registry_state::freeze() {
   return {};
 }
 
-type_record* find_type_record(registry_state& state, type_id id) {
+type_data* find_type_data(registry_state& state, type_id id) {
   const auto position = state.types.find(id.value());
   if (position == state.types.end()) {
     return nullptr;
@@ -106,7 +106,7 @@ type_record* find_type_record(registry_state& state, type_id id) {
   return position->second.get();
 }
 
-const type_record* find_type_record(const registry_state& state, type_id id) {
+const type_data* find_type_data(const registry_state& state, type_id id) {
   const auto position = state.types.find(id.value());
   if (position == state.types.end()) {
     return nullptr;
@@ -119,10 +119,10 @@ namespace {
 
 build_diagnostic validate_representations(const registry_state& state) {
   const auto contract = cap::contract_id<cap::representation>();
-  std::unordered_map<const type_record*, bool> complete;
-  std::vector<const type_record*> path;
+  std::unordered_map<const type_data*, bool> complete;
+  std::vector<const type_data*> path;
   for (const auto& entry : state.types) {
-    const type_record* record = entry.second.get();
+    const type_data* record = entry.second.get();
     while (record) {
       auto* raw = record->find_capability(contract);
       if (!raw && record->descriptor)
@@ -141,7 +141,7 @@ build_diagnostic validate_representations(const registry_state& state) {
       if (!cap::representation::validate(binding))
         return {
             registration_errc::invalid_argument, record->id, record->name, {}, {}, contract};
-      record = find_type_record(state, binding.data.native_id);
+      record = find_type_data(state, binding.data.native_id);
     }
     for (auto* done : path)
       complete[done] = true;
@@ -212,7 +212,7 @@ build_diagnostic validate_registry(const registry_state& state) {
 
   for (const auto& [index, stored] : state.cpp_types) {
     (void)index;
-    if (stored == nullptr || find_type_record(state, stored->id) != stored) {
+    if (stored == nullptr || find_type_data(state, stored->id) != stored) {
       return {registration_errc::inconsistent_type};
     }
   }

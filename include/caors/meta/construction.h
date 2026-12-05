@@ -65,7 +65,7 @@ private:
                                             resource_factory_fn create,
                                             resource_destroy_fn destroy);
 
-  friend struct detail::type_record;
+  friend struct detail::type_data;
   using invoker = result<any> (*)(meta::type, std::span<any>, memory_resource*);
   construction(type_id owner, std::span<const parameter_descriptor> parameters, invoker call,
                construction_source source, memory_resource& resource)

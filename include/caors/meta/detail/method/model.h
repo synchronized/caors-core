@@ -6,7 +6,7 @@
 #include "caors/meta/call/detail/callable_signature.h"
 #include "caors/meta/call/detail/prepare_arguments.h"
 #include "caors/meta/value/detail/any_construction.h"
-#include "caors/meta/detail/method/record.h"
+#include "caors/meta/detail/method/data.h"
 
 #include <array>
 #include <functional>
@@ -101,7 +101,7 @@ struct method_model {
 };
 
 template <typename Class, typename Return, typename... Args>
-[[nodiscard]] method_record make_method_record(std::string_view name,
+[[nodiscard]] method_data make_method_data(std::string_view name,
                                                Return (Class::*member)(Args...),
                                                memory::memory_resource* resource = nullptr) {
   using model = method_model<Class, false, decltype(member), Return, Args...>;
@@ -109,7 +109,7 @@ template <typename Class, typename Return, typename... Args>
 }
 
 template <typename Class, typename Return, typename... Args>
-[[nodiscard]] method_record make_method_record(std::string_view name,
+[[nodiscard]] method_data make_method_data(std::string_view name,
                                                Return (Class::*member)(Args...) const,
                                                memory::memory_resource* resource = nullptr) {
   using model = method_model<Class, true, decltype(member), Return, Args...>;
@@ -117,7 +117,7 @@ template <typename Class, typename Return, typename... Args>
 }
 
 template <typename Return, typename... Args>
-[[nodiscard]] method_record make_global_method_record(std::string_view name,
+[[nodiscard]] method_data make_global_method_data(std::string_view name,
                                                       Return (*function)(Args...),
                                                       memory::memory_resource* resource) {
   using model = method_model<void, true, decltype(function), Return, Args...>;
@@ -125,7 +125,7 @@ template <typename Return, typename... Args>
 }
 
 template <typename Callable, typename Return, typename... Args>
-[[nodiscard]] method_record make_callable_record(std::string_view name, Callable&& callable,
+[[nodiscard]] method_data make_callable_record(std::string_view name, Callable&& callable,
                                                  memory::memory_resource* resource,
                                                  function_signature<Return, Args...>) {
   using model = method_model<void, true, std::decay_t<Callable>, Return, Args...>;
@@ -133,7 +133,7 @@ template <typename Callable, typename Return, typename... Args>
 }
 
 template <typename Callable>
-[[nodiscard]] method_record make_global_callable_method_record(std::string_view name,
+[[nodiscard]] method_data make_global_callable_method_data(std::string_view name,
                                                                Callable&& callable,
                                                                memory::memory_resource* resource) {
   using signature = callable_signature_t<std::decay_t<Callable>>;

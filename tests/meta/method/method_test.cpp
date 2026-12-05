@@ -19,7 +19,7 @@ TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标
   int calls = 0;
   std::array<int, 32> captured{};
   captured.back() = 42;
-  auto record = meta::detail::make_global_callable_method_record(
+  auto record = meta::detail::make_global_callable_method_data(
       "sample",
       [captured, &calls]() {
         ++calls;
@@ -124,13 +124,13 @@ TEST_CASE("meta - method set groups overloaded methods", "[meta]") {
   REQUIRE(reflected);
   CHECK(reflected.methods().size() == 1);
 
-  const caors::meta::method_set update = reflected.find_method("update");
+  const caors::meta::overload_set update = reflected.find_method("update");
   REQUIRE(update);
   CHECK(update.name() == "update");
   const auto overloads = update.overloads();
   REQUIRE(overloads.size() == 3);
   CHECK_FALSE(overloads.at(3));
-  CHECK(caors::meta::method_set{}.overloads().empty());
+  CHECK(caors::meta::overload_set{}.overloads().empty());
   std::size_t index = 0;
   for (const auto overload : overloads) {
     CAPTURE(index);
@@ -187,7 +187,7 @@ TEST_CASE("meta - method set uses const context during invoke overload resolutio
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.const_context_overload_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set read = reflected.find_method("read");
+  const caors::meta::overload_set read = reflected.find_method("read");
   REQUIRE(read);
 
   const_context_overload_actor instance{5};
@@ -336,7 +336,7 @@ TEST_CASE("meta - method default arguments require explicit match option", "[met
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.default_argument_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set add = reflected.find_method("add");
+  const caors::meta::overload_set add = reflected.find_method("add");
   REQUIRE(add);
 
   int left = 5;
@@ -394,7 +394,7 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.named_argument_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set add = reflected.find_method("add");
+  const caors::meta::overload_set add = reflected.find_method("add");
   REQUIRE(add);
 
   int left = 5;
@@ -436,7 +436,7 @@ TEST_CASE("meta - method named arguments can use registered defaults", "[meta]")
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.named_default_argument_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set add = reflected.find_method("add");
+  const caors::meta::overload_set add = reflected.find_method("add");
   REQUIRE(add);
 
   int left = 4;
@@ -475,7 +475,7 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.named_default_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set add = reflected.find_method("add");
+  const caors::meta::overload_set add = reflected.find_method("add");
   REQUIRE(add);
 
   int left = 4;
@@ -521,7 +521,7 @@ TEST_CASE("meta - method default arguments keep overload ambiguity explicit", "[
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.default_argument_overload_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set choose = reflected.find_method("choose");
+  const caors::meta::overload_set choose = reflected.find_method("choose");
   REQUIRE(choose);
 
   int value = 9;
@@ -596,7 +596,7 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.numeric_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set take_i64 = reflected.find_method("take_i64");
+  const caors::meta::overload_set take_i64 = reflected.find_method("take_i64");
   REQUIRE(take_i64);
 
   int input = 17;
@@ -616,7 +616,7 @@ TEST_CASE("meta - method numeric safe conversion requires explicit policy", "[me
   CHECK(*invoke_result.try_get<int>() == 17);
   CHECK(instance.value == 17);
 
-  const caors::meta::method_set take_double = reflected.find_method("take_double");
+  const caors::meta::overload_set take_double = reflected.find_method("take_double");
   REQUIRE(take_double);
   float precise = 4.0F;
   std::array<caors::argument, 1> floating_arguments{caors::arg(precise)};
@@ -639,7 +639,7 @@ TEST_CASE("meta - method numeric safe conversion rejects narrowing", "[meta]") {
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.numeric_narrowing_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set take_i64 = reflected.find_method("take_i64");
+  const caors::meta::overload_set take_i64 = reflected.find_method("take_i64");
   REQUIRE(take_i64);
 
   double input = 17.0;
@@ -664,7 +664,7 @@ TEST_CASE("meta - method numeric safe conversion keeps exact overload priority",
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.numeric_conversion_overload_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set select = reflected.find_method("select");
+  const caors::meta::overload_set select = reflected.find_method("select");
   REQUIRE(select);
 
   int input = 7;
@@ -696,7 +696,7 @@ TEST_CASE("meta - method numeric safe conversion reports overload ambiguity", "[
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.numeric_conversion_ambiguous_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set select = reflected.find_method("select");
+  const caors::meta::overload_set select = reflected.find_method("select");
   REQUIRE(select);
 
   int input = 7;
@@ -729,7 +729,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set take_int = reflected.find_method("take_int");
+  const caors::meta::overload_set take_int = reflected.find_method("take_int");
   REQUIRE(take_int);
 
   caors::base::string input{"42"};
@@ -749,7 +749,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   CHECK(*invoke_result.try_get<int>() == 42);
   CHECK(instance.value == 42);
 
-  const caors::meta::method_set take_bool = reflected.find_method("take_bool");
+  const caors::meta::overload_set take_bool = reflected.find_method("take_bool");
   REQUIRE(take_bool);
   caors::base::string_name bool_input{"true"};
   std::array<caors::argument, 1> bool_arguments{caors::arg(bool_input)};
@@ -759,7 +759,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 1);
 
-  const caors::meta::method_set take_double = reflected.find_method("take_double");
+  const caors::meta::overload_set take_double = reflected.find_method("take_double");
   REQUIRE(take_double);
   std::string_view double_input{"3.5"};
   std::array<caors::argument, 1> double_arguments{caors::arg(double_input)};
@@ -781,7 +781,7 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
-  const caors::meta::method_set take_int =
+  const caors::meta::overload_set take_int =
       caors::meta::find(test_registry, "caors.test.meta.string_parse_conversion_actor")
           .find_method("take_int");
   REQUIRE(take_int);
@@ -821,7 +821,7 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set take_int = reflected.find_method("take_int");
+  const caors::meta::overload_set take_int = reflected.find_method("take_int");
   REQUIRE(take_int);
 
   caors::base::string input{"not-number"};
@@ -852,7 +852,7 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.string_parse_ambiguous_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set select = reflected.find_method("select");
+  const caors::meta::overload_set select = reflected.find_method("select");
   REQUIRE(select);
 
   caors::base::string input{"1"};
@@ -885,7 +885,7 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.string_parse_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set take_int = reflected.find_method("take_int");
+  const caors::meta::overload_set take_int = reflected.find_method("take_int");
   REQUIRE(take_int);
 
   const auto input_1 = caors::base::string{"24"};
@@ -988,7 +988,7 @@ TEST_CASE("meta - method custom argument conversion is explicit", "[meta]") {
   const caors::meta::type reflected =
       caors::meta::find(test_registry, "caors.test.meta.custom_argument_conversion_actor");
   REQUIRE(reflected);
-  const caors::meta::method_set take = reflected.find_method("take");
+  const caors::meta::overload_set take = reflected.find_method("take");
   REQUIRE(take);
 
   int conversions = 0;
@@ -1246,7 +1246,7 @@ TEST_CASE("重载选择与登记顺序无关，真正的歧义不会执行原生
     const auto type = builder.get();
     sample object;
     const auto host = meta::make_any_ref(type, object);
-    auto invoke_as = [&](const meta::method_set& methods, const auto& args, int expected,
+    auto invoke_as = [&](const meta::overload_set& methods, const auto& args, int expected,
                          meta::argument_match_options options = {}) {
       REQUIRE(methods.match(args, options).kind() == meta::method_match_kind::exact);
       const auto selected = methods.resolve(args, options);

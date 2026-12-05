@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/property/record.h"
+#include "caors/meta/detail/property/data.h"
 #include "caors/meta/property.h"
 
 namespace caors::meta::detail {
 
-property_permissions property_record::permissions(type native) const noexcept {
+property_permissions property_data::permissions(type native) const noexcept {
   const auto* storage = native.storage_ops();
   const auto* native_ops = native.native_ops();
   const bool setter = ops->set_copy || ops->set_move;
@@ -19,7 +19,7 @@ property_permissions property_record::permissions(type native) const noexcept {
       setter};
 }
 
-result<any> property_record::read(const void* object, type native,
+result<any> property_data::read(const void* object, type native,
                                   memory_resource* resource) const {
   if (object || kind == property_storage_kind::global) {
     if (ops->read)
@@ -33,7 +33,7 @@ result<any> property_record::read(const void* object, type native,
   return unexpected{error{registration_errc::invalid_field}};
 }
 
-result<void> property_record::set_copy(void* object, const void* source, type native) const {
+result<void> property_data::set_copy(void* object, const void* source, type native) const {
   if (ops->set_copy)
     return ops->set_copy(state.data(), object, source);
   if (!ops->set_move) {
@@ -46,7 +46,7 @@ result<void> property_record::set_copy(void* object, const void* source, type na
   return unexpected{error{registration_errc::invalid_field}};
 }
 
-result<void> property_record::set_move(void* object, void* source, type native) const {
+result<void> property_data::set_move(void* object, void* source, type native) const {
   if (ops->set_move)
     return ops->set_move(state.data(), object, source);
   if (!ops->set_copy) {

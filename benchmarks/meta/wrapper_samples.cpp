@@ -3,9 +3,9 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/meta/detail/method/record.h"
+#include "caors/meta/detail/method/data.h"
 #include "caors/meta/detail/native_type_descriptor_model.h"
-#include "caors/meta/detail/property/record.h"
+#include "caors/meta/detail/property/data.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
 #include "caors/registration.h"
@@ -174,14 +174,14 @@ void print_meta_wrapper_layout_samples() {
   std::cout << "\nMeta wrapper layout samples\n";
   print_layout("meta.detail.property_ops", sizeof(meta::detail::property_ops),
                alignof(meta::detail::property_ops));
-  print_layout("meta.detail.property_record", sizeof(meta::detail::property_record),
-               alignof(meta::detail::property_record));
+  print_layout("meta.detail.property_data", sizeof(meta::detail::property_data),
+               alignof(meta::detail::property_data));
   print_layout("meta.detail.method_ops", sizeof(meta::detail::method_ops),
                alignof(meta::detail::method_ops));
   print_layout("meta.detail.method_signature", sizeof(meta::detail::method_signature),
                alignof(meta::detail::method_signature));
-  print_layout("meta.detail.method_record", sizeof(meta::detail::method_record),
-               alignof(meta::detail::method_record));
+  print_layout("meta.detail.method_data", sizeof(meta::detail::method_data),
+               alignof(meta::detail::method_data));
   print_layout("meta.property", sizeof(meta::property), alignof(meta::property));
   print_layout("meta.method", sizeof(meta::method), alignof(meta::method));
   print_layout("meta.property_accessor", sizeof(meta::property_accessor),

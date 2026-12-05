@@ -4,9 +4,9 @@
 #pragma once
 
 #include "caors/meta/cap/binding.h"
-#include "caors/meta/detail/method/overload_set.h"
-#include "caors/meta/detail/property/record.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/method/overload_set_data.h"
+#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/error.h"
 #include "caors/meta/method_registration.h"
 
@@ -15,18 +15,18 @@ namespace caors::meta::detail {
 /**
  * @brief 尚未发布的完整类型注册记录。
  *
- * builder 仅修改本类型；`validate()` 成功后由 registry 一次性取得内部 `type_record` 并发布。
+ * builder 仅修改本类型；`validate()` 成功后由 registry 一次性取得内部 `type_data` 并发布。
  */
-class pending_type_record final {
+class pending_type final {
 public:
-  pending_type_record() = default;
-  pending_type_record(type_id id, string_name name, memory::memory_resource* resource = nullptr)
+  pending_type() = default;
+  pending_type(type_id id, string_name name, memory::memory_resource* resource = nullptr)
       : data_(id, name, caors::guid::nil(), type_id::invalid(), resource) {}
 
-  pending_type_record(const pending_type_record&) = delete;
-  pending_type_record& operator=(const pending_type_record&) = delete;
-  pending_type_record(pending_type_record&&) noexcept = default;
-  pending_type_record& operator=(pending_type_record&&) noexcept = default;
+  pending_type(const pending_type&) = delete;
+  pending_type& operator=(const pending_type&) = delete;
+  pending_type(pending_type&&) noexcept = default;
+  pending_type& operator=(pending_type&&) noexcept = default;
 
   [[nodiscard]] constexpr type_id id() const noexcept { return data_.id; }
   [[nodiscard]] constexpr memory::memory_resource* resource() const noexcept {
@@ -61,14 +61,14 @@ public:
   void set_parent_cast(parent_cast_ops cast) { data_.set_parent_cast(cast); }
 
   [[nodiscard]] std::size_t property_count() const noexcept { return data_.properties().size(); }
-  [[nodiscard]] const property_record* property_at(std::size_t index) const noexcept {
+  [[nodiscard]] const property_data* property_at(std::size_t index) const noexcept {
     const auto fields = data_.properties();
     return index < fields.size() ? &fields[index] : nullptr;
   }
-  [[nodiscard]] property_record* mutable_property_at(std::size_t index) noexcept {
-    return const_cast<property_record*>(property_at(index));
+  [[nodiscard]] property_data* mutable_property_at(std::size_t index) noexcept {
+    return const_cast<property_data*>(property_at(index));
   }
-  [[nodiscard]] const property_record* find_property_ptr(string_name name) const noexcept {
+  [[nodiscard]] const property_data* find_property_ptr(string_name name) const noexcept {
     return data_.find_property_ptr(name);
   }
   /** @brief 返回待发布的本地属性元数据，继承属性由其声明类型持有。 */
@@ -76,7 +76,7 @@ public:
     auto* property = data_.mutable_find_property_ptr(name);
     return property ? &property->mutable_metadata() : nullptr;
   }
-  [[nodiscard]] result<std::size_t> add_property(property_record property) {
+  [[nodiscard]] result<std::size_t> add_property(property_data property) {
     if (!property.valid())
       return unexpected{error{registration_errc::invalid_field}};
     if (find_property_ptr(property.name))
@@ -86,12 +86,12 @@ public:
     return index;
   }
 
-  [[nodiscard]] std::optional<method_position> add_method_overload(method_record method) {
+  [[nodiscard]] std::optional<method_position> add_method_overload(method_data method) {
     return data_.add_method_overload(std::move(method));
   }
-  [[nodiscard]] method_record* mutable_method_at(method_position index) noexcept {
+  [[nodiscard]] method_data* mutable_method_at(method_position index) noexcept {
     auto* group = index.group < data_.methods().size()
-                      ? const_cast<method_set_record*>(&data_.methods()[index.group])
+                      ? const_cast<overload_set_data*>(&data_.methods()[index.group])
                       : nullptr;
     return group ? group->mutable_overload_at(index.overload) : nullptr;
   }
@@ -140,11 +140,11 @@ public:
   /** @brief 校验不依赖 registry 状态的记录结构。 */
   [[nodiscard]] error validate() const noexcept;
 
-  [[nodiscard]] const type_record& data() const noexcept { return data_; }
-  [[nodiscard]] type_record release() && noexcept { return std::move(data_); }
+  [[nodiscard]] const type_data& data() const noexcept { return data_; }
+  [[nodiscard]] type_data release() && noexcept { return std::move(data_); }
 
 private:
-  type_record data_{};
+  type_data data_{};
 };
 
 } // namespace caors::meta::detail

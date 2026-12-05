@@ -58,7 +58,7 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   CHECK_FALSE(limit.try_set_any(caors::meta::any::from(12)));
   CHECK(module_test_limit == 99);
 
-  const caors::meta::method_set add = module.find_method("add");
+  const caors::meta::overload_set add = module.find_method("add");
   REQUIRE(add);
   CHECK(add.overloads().size() == 1);
   const caors::meta::method add_method = add.single();

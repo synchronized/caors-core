@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/method/overload_set.h"
+#include "caors/meta/detail/method/overload_set_data.h"
 
 #include "caors/base/small_vector.h"
 #include "caors/meta/detail/temporary_memory.h"
@@ -24,12 +24,12 @@ method_match_kind_from_rank(argument_match_rank rank) noexcept {
 
 using signature = std::span<const parameter_descriptor>;
 
-parameter_descriptor supplied_parameter(const method_record&, signature parameters,
+parameter_descriptor supplied_parameter(const method_data&, signature parameters,
                                         std::size_t index, const argument&) {
   return parameters[index];
 }
 
-parameter_descriptor supplied_parameter(const method_record& method, signature parameters,
+parameter_descriptor supplied_parameter(const method_data& method, signature parameters,
                                         std::size_t, const named_argument& argument) {
   for (std::size_t i = 0; i < parameters.size(); ++i)
     if (method.get_parameter_name(i) == argument.name)
@@ -44,7 +44,7 @@ bool prefers_reference(parameter_descriptor left, parameter_descriptor right) {
 }
 
 template <typename Arg>
-bool preferred(const method_record& left, const method_record& right, std::span<const Arg> args,
+bool preferred(const method_data& left, const method_data& right, std::span<const Arg> args,
                bool mutable_host) {
   bool better = false;
   if (mutable_host && left.signature().owner && right.signature().owner) {
@@ -66,12 +66,12 @@ bool preferred(const method_record& left, const method_record& right, std::span<
 } // namespace
 
 template <typename Arg>
-method_resolution method_set_record::select(std::span<const Arg> args,
+method_resolution overload_set_data::select(std::span<const Arg> args,
                                             argument_resolution_options options,
                                             host_access host) const {
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
-  base::small_vector<const method_record*, 4> candidates{*scratch.resource()};
+  base::small_vector<const method_data*, 4> candidates{*scratch.resource()};
   auto best = argument_match_rank::none;
   auto failure = invoke_failure_reason::argument_mismatch;
   for (const auto& method : overloads_) {
@@ -111,19 +111,19 @@ method_resolution method_set_record::select(std::span<const Arg> args,
   return {winner, method_match_kind_from_rank(best), invoke_failure_reason::none};
 }
 
-method_resolution method_set_record::match(std::span<const argument> arguments,
+method_resolution overload_set_data::match(std::span<const argument> arguments,
                                            argument_resolution_options options,
                                            host_access host) const {
   return select(arguments, options, host);
 }
 
-method_resolution method_set_record::match(std::span<const named_argument> arguments,
+method_resolution overload_set_data::match(std::span<const named_argument> arguments,
                                            argument_resolution_options options,
                                            host_access host) const {
   return select(arguments, options, host);
 }
 
-invoke_result method_set_record::invoke(const void* object, bool mutable_object,
+invoke_result overload_set_data::invoke(const void* object, bool mutable_object,
                                         std::span<const argument> arguments,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent
@@ -135,7 +135,7 @@ invoke_result method_set_record::invoke(const void* object, bool mutable_object,
   return result.method->invoke(object, mutable_object, arguments, options);
 }
 
-invoke_result method_set_record::invoke(const void* object, bool mutable_object,
+invoke_result overload_set_data::invoke(const void* object, bool mutable_object,
                                         std::span<const named_argument> arguments,
                                         argument_resolution_options options) const {
   const auto host = !object ? host_access::absent

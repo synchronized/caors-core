@@ -6,7 +6,7 @@
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/property/access.h"
 #include "caors/meta/detail/type_access.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
@@ -39,7 +39,7 @@ base::guid type::guid() const noexcept {
 }
 
 type_id type::parent_id() const noexcept {
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   return data != nullptr ? data->parent_id() : type_id::invalid();
 }
 
@@ -68,7 +68,7 @@ const metadata_set& type::metadata() const noexcept {
   return record ? record->metadata() : detail::empty_metadata_set();
 }
 
-property detail::project_member(type owner, const property_record* first, std::size_t i) noexcept {
+property detail::project_member(type owner, const property_data* first, std::size_t i) noexcept {
   return property_access::make(first + i, owner);
 }
 
@@ -82,7 +82,7 @@ property type::find_property(base::string_name property_name, member_search sear
     return {};
   }
 
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
     property found = detail::property_access::make(data->find_property_ptr(property_name), *this);
     if (found || search == member_search::local_only) {
@@ -99,7 +99,7 @@ property type::find_property(base::string_name property_name, member_search sear
 
   type base = parent();
   while (base) {
-    const detail::type_record* base_data = detail::type_access::registered_data_of(base);
+    const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
       property found =
           detail::property_access::make(base_data->find_property_ptr(property_name), base);
@@ -123,7 +123,7 @@ property type::find_property(std::string_view property_name, member_search searc
   return find_property(*interned_name, search);
 }
 
-method_set detail::project_member(type owner, const method_set_record* first,
+overload_set detail::project_member(type owner, const overload_set_data* first,
                                   std::size_t i) noexcept {
   return method_access::make_set(first + i, owner);
 }
@@ -133,7 +133,7 @@ method_range type::methods() const noexcept {
   return record ? method_range{*this, record->methods()} : method_range{};
 }
 
-method_set type::find_method(base::string_name method_name, member_search search) const {
+overload_set type::find_method(base::string_name method_name, member_search search) const {
   if (!method_name) {
     return {};
   }
@@ -142,11 +142,11 @@ method_set type::find_method(base::string_name method_name, member_search search
     const auto* entry = detail::registry_access::state(*registry_)->find_method(id(), method_name);
     return entry ? detail::method_access::make_set(
                        entry->member, detail::type_access::make(registry_, entry->declaring), entry)
-                 : method_set{};
+                 : overload_set{};
   }
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   if (data != nullptr) {
-    method_set found = detail::method_access::make_set(data->find_method_ptr(method_name), *this);
+    overload_set found = detail::method_access::make_set(data->find_method_ptr(method_name), *this);
     if (found || search == member_search::local_only) {
       return found;
     }
@@ -154,9 +154,9 @@ method_set type::find_method(base::string_name method_name, member_search search
 
   type base = parent();
   while (base) {
-    const detail::type_record* base_data = detail::type_access::registered_data_of(base);
+    const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
-      method_set found =
+      overload_set found =
           detail::method_access::make_set(base_data->find_method_ptr(method_name), base);
       if (found) {
         return found;
@@ -169,7 +169,7 @@ method_set type::find_method(base::string_name method_name, member_search search
   return {};
 }
 
-method_set type::find_method(std::string_view method_name, member_search search) const {
+overload_set type::find_method(std::string_view method_name, member_search search) const {
   const std::optional<base::string_name> interned_name = base::string_name::find(method_name);
   if (!interned_name.has_value()) {
     return {};
@@ -194,7 +194,7 @@ type type::find_nested(base::string_name nested_name) const {
     return {};
   }
 
-  const detail::type_record* data = detail::type_access::registered_data_of(*this);
+  const detail::type_data* data = detail::type_access::registered_data_of(*this);
   const detail::nested_type_data* nested_type =
       data != nullptr ? data->find_nested_type_ptr(nested_name) : nullptr;
   return nested_type != nullptr ? registry_->find_type(nested_type->nested_type) : type{};

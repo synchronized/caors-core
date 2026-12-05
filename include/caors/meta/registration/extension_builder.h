@@ -6,7 +6,7 @@
 #include "caors/base/vector.h"
 #include "caors/meta/build_diagnostic.h"
 #include "caors/meta/cap/model.h"
-#include "caors/meta/detail/type_record.h"
+#include "caors/meta/detail/type_data.h"
 
 #include <memory>
 #include <typeinfo>
@@ -16,8 +16,8 @@ namespace caors::meta::detail {
 struct extension_entry {
   string_name property{};
   std::variant<metadata_entry, cap::detail::capability_data> payload;
-  [[nodiscard]] error apply(type_record& record, build_diagnostic& diagnostic);
-  void undo(type_record& record) noexcept;
+  [[nodiscard]] error apply(type_data& record, build_diagnostic& diagnostic);
+  void undo(type_data& record) noexcept;
 };
 
 struct extension_batch {

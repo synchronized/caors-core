@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
-#include "caors/meta/detail/property/record.h"
+#include "caors/meta/detail/property/data.h"
 #include "caors/meta/detail/type_access.h"
 
 #include "detail/registry_state.h"
@@ -10,7 +10,7 @@
 namespace caors::meta {
 namespace {
 template <typename Ref> struct property_location {
-  const detail::property_record* record;
+  const detail::property_data* record;
   type native;
   Ref object;
   const void* host;

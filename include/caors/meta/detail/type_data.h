@@ -22,9 +22,9 @@
 namespace caors::meta::detail {
 
 class registry_state;
-struct method_record;
-class method_set_record;
-struct property_record;
+struct method_data;
+class overload_set_data;
+struct property_data;
 struct type_details;
 
 /** @brief 类型候选中方法集及其具体重载的局部下标。 */
@@ -47,20 +47,20 @@ struct nested_type_data {
  * 类型注册 builder 会在调用模块中构造临时记录，因此共享库构建必须导出其非模板操作。记录最终
  * 仍由 CAORS runtime 接管，调用方不应直接依赖该 detail 类型。
  */
-struct CAORS_API type_record {
+struct CAORS_API type_data {
   type_id id{};
   string_name name{};
   caors::guid guid{};
   const native_type_descriptor* descriptor{};
 
-  type_record() = default;
-  type_record(type_id type_key, string_name type_name = {}, caors::guid type_guid = caors::guid::nil(),
+  type_data() = default;
+  type_data(type_id type_key, string_name type_name = {}, caors::guid type_guid = caors::guid::nil(),
               type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
-  type_record(const type_record& other) = delete;
-  type_record& operator=(const type_record& other) = delete;
-  type_record(type_record&&) noexcept;
-  type_record& operator=(type_record&&) noexcept;
-  ~type_record();
+  type_data(const type_data& other) = delete;
+  type_data& operator=(const type_data& other) = delete;
+  type_data(type_data&&) noexcept;
+  type_data& operator=(type_data&&) noexcept;
+  ~type_data();
 
   [[nodiscard]] type_id parent_id() const noexcept;
   [[nodiscard]] const parent_cast_ops* parent_cast() const noexcept;
@@ -80,13 +80,13 @@ struct CAORS_API type_record {
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] metadata_set& annotations();
-  [[nodiscard]] std::span<const property_record> properties() const noexcept;
-  [[nodiscard]] const property_record* find_property_ptr(string_name property_name) const noexcept;
-  [[nodiscard]] property_record* mutable_find_property_ptr(string_name property_name) noexcept;
-  void add_property(property_record property);
-  [[nodiscard]] std::span<const method_set_record> methods() const noexcept;
-  [[nodiscard]] const method_set_record* find_method_ptr(string_name method_name) const noexcept;
-  [[nodiscard]] std::optional<method_position> add_method_overload(method_record method);
+  [[nodiscard]] std::span<const property_data> properties() const noexcept;
+  [[nodiscard]] const property_data* find_property_ptr(string_name property_name) const noexcept;
+  [[nodiscard]] property_data* mutable_find_property_ptr(string_name property_name) noexcept;
+  void add_property(property_data property);
+  [[nodiscard]] std::span<const overload_set_data> methods() const noexcept;
+  [[nodiscard]] const overload_set_data* find_method_ptr(string_name method_name) const noexcept;
+  [[nodiscard]] std::optional<method_position> add_method_overload(method_data method);
   [[nodiscard]] std::span<const nested_type_data> nested_types() const noexcept;
   [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name nested_name) const noexcept;
   [[nodiscard]] bool contains_nested_type(type_id nested_id) const noexcept;
@@ -107,30 +107,30 @@ private:
 
 /** @brief 创建基础元类型注册描述。 */
 template <typename T>
-[[nodiscard]] type_record make_type_record(string_name name,
+[[nodiscard]] type_data make_type_data(string_name name,
                                            type_id parent_id = type_id::invalid()) noexcept {
-  return type_record{type_id_of<T>(), name, caors::guid::nil(), parent_id};
+  return type_data{type_id_of<T>(), name, caors::guid::nil(), parent_id};
 }
 
 /** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
 template <typename T>
-[[nodiscard]] type_record make_type_record(string_name name, caors::guid guid,
+[[nodiscard]] type_data make_type_data(string_name name, caors::guid guid,
                                            type_id parent_id = type_id::invalid()) noexcept {
-  return type_record{type_id_of<T>(), name, guid, parent_id};
+  return type_data{type_id_of<T>(), name, guid, parent_id};
 }
 
 /** @brief 创建基础元类型注册描述。 */
 template <typename T>
-[[nodiscard]] type_record make_type_record(std::string_view name,
+[[nodiscard]] type_data make_type_data(std::string_view name,
                                            type_id parent_id = type_id::invalid()) {
-  return make_type_record<T>(string_name{name}, parent_id);
+  return make_type_data<T>(string_name{name}, parent_id);
 }
 
 /** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
 template <typename T>
-[[nodiscard]] type_record make_type_record(std::string_view name, caors::guid guid,
+[[nodiscard]] type_data make_type_data(std::string_view name, caors::guid guid,
                                            type_id parent_id = type_id::invalid()) {
-  return make_type_record<T>(string_name{name}, guid, parent_id);
+  return make_type_data<T>(string_name{name}, guid, parent_id);
 }
 
 } // namespace caors::meta::detail

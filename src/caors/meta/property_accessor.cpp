@@ -3,7 +3,7 @@
 
 #include "caors/meta/property_accessor.h"
 
-#include "caors/meta/detail/property/record.h"
+#include "caors/meta/detail/property/data.h"
 
 namespace caors::meta {
 
@@ -14,7 +14,7 @@ const_any_ref property_accessor::get_ref(const void* object) const {
     const auto* bytes = static_cast<const unsigned char*>(object);
     return detail::any_ref_access::from_erased(value_type_, bytes + offset_);
   }
-  const auto* data = static_cast<const detail::property_record*>(state_);
+  const auto* data = static_cast<const detail::property_data*>(state_);
   return valid() ? detail::any_ref_access::from_erased(value_type_, data->data(object))
                  : const_any_ref{};
 }
@@ -25,7 +25,7 @@ any_ref property_accessor::get_ref(void* object) const {
     return writable_ ? detail::any_ref_access::from_erased(value_type_, bytes + offset_)
                      : any_ref{};
   }
-  const auto* data = static_cast<const detail::property_record*>(state_);
+  const auto* data = static_cast<const detail::property_data*>(state_);
   return valid() ? detail::any_ref_access::from_erased(value_type_, data->mutable_data(object))
                  : any_ref{};
 }

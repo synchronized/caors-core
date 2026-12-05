@@ -3,7 +3,7 @@
 
 #include "caors/meta/method.h"
 
-#include "caors/meta/detail/method/overload_set.h"
+#include "caors/meta/detail/method/overload_set_data.h"
 #include "caors/meta/detail/method_access.h"
 #include "caors/meta/detail/type_access.h"
 #include "detail/member_address.h"
@@ -91,25 +91,25 @@ invoke_result invoke_result::reference(const_any_ref ref) noexcept {
   return result;
 }
 
-method::method(const detail::method_record* method, meta::type owner,
+method::method(const detail::method_data* method, meta::type owner,
                const detail::member_path* path) noexcept
     : owner_(std::move(owner)), path_(path), method_(method) {}
 
 bool method::valid() const noexcept { return method_ != nullptr && method_->valid(); }
 
 base::string_name method::name() const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr ? method->name : base::string_name{};
 }
 
 meta::type method::get_owner_type() const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr ? method->get_owner_type(detail::type_access::registry_of(owner_))
                            : meta::type{};
 }
 
 meta::type method::get_return_type() const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr ? method->get_return_type(detail::type_access::registry_of(owner_))
                            : meta::type{};
 }
@@ -127,19 +127,19 @@ std::span<const parameter_descriptor> method::parameters() const noexcept {
 std::size_t method::parameter_count() const noexcept { return parameters().size(); }
 
 std::optional<meta::type> method::get_parameter_type(std::size_t index) const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr
              ? method->get_parameter_type(index, detail::type_access::registry_of(owner_))
              : std::nullopt;
 }
 
 base::string_name method::get_parameter_name(std::size_t index) const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr ? method->get_parameter_name(index) : base::string_name{};
 }
 
 bool method::const_method() const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr && method->signature().const_method;
 }
 
@@ -150,20 +150,20 @@ const metadata_set& method::metadata() const noexcept {
 
 bool method::matches_arguments(std::span<const argument> arguments,
                                argument_match_options options) const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
          method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});
 }
 
 bool method::matches_arguments(std::span<const named_argument> arguments,
                                argument_match_options options) const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
          method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});
 }
 
 std::size_t method::default_argument_count() const noexcept {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   return method != nullptr ? method->default_arguments.size() : 0;
 }
 
@@ -189,7 +189,7 @@ invoke_result method::invoke(const_any_ref object, std::span<const named_argumen
 
 invoke_result method::invoke(std::span<const argument> arguments,
                              argument_match_options options) const {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   if (method == nullptr) {
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
@@ -202,7 +202,7 @@ invoke_result method::invoke(std::span<const argument> arguments,
 
 invoke_result method::invoke(std::span<const named_argument> arguments,
                              argument_match_options options) const {
-  const detail::method_record* method = info();
+  const detail::method_data* method = info();
   if (method == nullptr) {
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
@@ -213,7 +213,7 @@ invoke_result method::invoke(std::span<const named_argument> arguments,
                         {options, detail::type_access::registry_of(owner_)});
 }
 
-const detail::method_record* method::info() const noexcept {
+const detail::method_data* method::info() const noexcept {
   if (!valid()) {
     return nullptr;
   }
@@ -221,23 +221,23 @@ const detail::method_record* method::info() const noexcept {
   return method_;
 }
 
-method_set::method_set(const detail::method_set_record* method_set, meta::type owner,
-                       const detail::member_path* path) noexcept
-    : owner_(std::move(owner)), path_(path), method_set_(method_set) {}
+overload_set::overload_set(const detail::overload_set_data* data, meta::type owner,
+                           const detail::member_path* path) noexcept
+    : owner_(std::move(owner)), path_(path), data_(data) {}
 
-bool method_set::valid() const noexcept { return method_set_ != nullptr && method_set_->valid(); }
+bool overload_set::valid() const noexcept { return data_ != nullptr && data_->valid(); }
 
-base::string_name method_set::name() const noexcept {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? method_set->name() : base::string_name{};
+base::string_name overload_set::name() const noexcept {
+  const detail::overload_set_data* data = info();
+  return data != nullptr ? data->name() : base::string_name{};
 }
 
 method
-detail::member_projection<method, detail::method_record>::operator()(std::size_t i) const noexcept {
+detail::member_projection<method, detail::method_data>::operator()(std::size_t i) const noexcept {
   return detail::method_access::make(first + i, owner, path);
 }
 
-overload_range method_set::overloads() const noexcept {
+overload_range overload_set::overloads() const noexcept {
   const auto* group = info();
   if (!group)
     return {};
@@ -245,21 +245,20 @@ overload_range method_set::overloads() const noexcept {
   return {records.size(), {owner_, records.data(), path_}};
 }
 
-method method_set::single() const {
-  const detail::method_set_record* method_set = info();
-  return method_set != nullptr ? detail::method_access::make(method_set->single(), owner_, path_)
-                               : method{};
+method overload_set::single() const {
+  const detail::overload_set_data* data = info();
+  return data != nullptr ? detail::method_access::make(data->single(), owner_, path_) : method{};
 }
 
-method_match_result method_set::match(std::span<const argument> arguments,
-                                      argument_match_options options) const {
-  const detail::method_set_record* method_set = info();
-  if (!method_set || !arguments_in_context(owner_, arguments)) {
+method_match_result overload_set::match(std::span<const argument> arguments,
+                                        argument_match_options options) const {
+  const detail::overload_set_data* data = info();
+  if (!data || !arguments_in_context(owner_, arguments)) {
     return method_match_result::none();
   }
 
   const detail::method_resolution result =
-      method_set->match(arguments, {options, detail::type_access::registry_of(owner_)});
+      data->match(arguments, {options, detail::type_access::registry_of(owner_)});
   if (result.kind == method_match_kind::ambiguous) {
     return method_match_result::ambiguous();
   }
@@ -270,15 +269,15 @@ method_match_result method_set::match(std::span<const argument> arguments,
              : method_match_result::none();
 }
 
-method_match_result method_set::match(std::span<const named_argument> arguments,
-                                      argument_match_options options) const {
-  const detail::method_set_record* method_set = info();
-  if (!method_set || !arguments_in_context(owner_, arguments)) {
+method_match_result overload_set::match(std::span<const named_argument> arguments,
+                                        argument_match_options options) const {
+  const detail::overload_set_data* data = info();
+  if (!data || !arguments_in_context(owner_, arguments)) {
     return method_match_result::none();
   }
 
   const detail::method_resolution result =
-      method_set->match(arguments, {options, detail::type_access::registry_of(owner_)});
+      data->match(arguments, {options, detail::type_access::registry_of(owner_)});
   if (result.kind == method_match_kind::ambiguous) {
     return method_match_result::ambiguous();
   }
@@ -289,68 +288,68 @@ method_match_result method_set::match(std::span<const named_argument> arguments,
              : method_match_result::none();
 }
 
-method method_set::resolve(std::span<const argument> arguments,
-                           argument_match_options options) const {
+method overload_set::resolve(std::span<const argument> arguments,
+                             argument_match_options options) const {
   return match(arguments, options).value();
 }
 
-method method_set::resolve(std::span<const named_argument> arguments,
-                           argument_match_options options) const {
+method overload_set::resolve(std::span<const named_argument> arguments,
+                             argument_match_options options) const {
   return match(arguments, options).value();
 }
 
-invoke_result method_set::invoke(any_ref object, std::span<const argument> arguments,
-                                 argument_match_options options) const {
+invoke_result overload_set::invoke(any_ref object, std::span<const argument> arguments,
+                                   argument_match_options options) const {
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_result method_set::invoke(const_any_ref object, std::span<const argument> arguments,
-                                 argument_match_options options) const {
+invoke_result overload_set::invoke(const_any_ref object, std::span<const argument> arguments,
+                                   argument_match_options options) const {
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_result method_set::invoke(any_ref object, std::span<const named_argument> arguments,
-                                 argument_match_options options) const {
+invoke_result overload_set::invoke(any_ref object, std::span<const named_argument> arguments,
+                                   argument_match_options options) const {
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_result method_set::invoke(const_any_ref object, std::span<const named_argument> arguments,
-                                 argument_match_options options) const {
+invoke_result overload_set::invoke(const_any_ref object, std::span<const named_argument> arguments,
+                                   argument_match_options options) const {
   return invoke_member(info(), owner_, path_, object, arguments, options);
 }
 
-invoke_result method_set::invoke(std::span<const argument> arguments,
-                                 argument_match_options options) const {
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr) {
+invoke_result overload_set::invoke(std::span<const argument> arguments,
+                                   argument_match_options options) const {
+  const detail::overload_set_data* data = info();
+  if (data == nullptr) {
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
 
   if (!arguments_in_context(owner_, arguments))
     return invoke_result::failed(invoke_failure_reason::argument_mismatch);
-  return method_set->invoke(nullptr, false, arguments,
-                            {options, detail::type_access::registry_of(owner_)});
+  return data->invoke(nullptr, false, arguments,
+                      {options, detail::type_access::registry_of(owner_)});
 }
 
-invoke_result method_set::invoke(std::span<const named_argument> arguments,
-                                 argument_match_options options) const {
-  const detail::method_set_record* method_set = info();
-  if (method_set == nullptr) {
+invoke_result overload_set::invoke(std::span<const named_argument> arguments,
+                                   argument_match_options options) const {
+  const detail::overload_set_data* data = info();
+  if (data == nullptr) {
     return invoke_result::failed(invoke_failure_reason::invalid_method);
   }
 
   if (!arguments_in_context(owner_, arguments))
     return invoke_result::failed(invoke_failure_reason::argument_mismatch);
-  return method_set->invoke(nullptr, false, arguments,
-                            {options, detail::type_access::registry_of(owner_)});
+  return data->invoke(nullptr, false, arguments,
+                      {options, detail::type_access::registry_of(owner_)});
 }
 
-const detail::method_set_record* method_set::info() const noexcept {
+const detail::overload_set_data* overload_set::info() const noexcept {
   if (!valid()) {
     return nullptr;
   }
 
-  return method_set_;
+  return data_;
 }
 
 } // namespace caors::meta

@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include "caors/meta/detail/property/record.h"
+#include "caors/meta/detail/property/data.h"
 #include "caors/meta/query.h"
 
 namespace caors::meta::detail {
 
 template <typename Property>
-property_record make_global_property_record(std::string_view name, Property* pointer,
+property_data make_global_property_data(std::string_view name, Property* pointer,
                                             memory_resource* resource) {
   using V = std::remove_cv_t<Property>;
   if (!pointer || !resolve_native_type<V>(nullptr))

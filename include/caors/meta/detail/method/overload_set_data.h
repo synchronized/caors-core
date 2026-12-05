@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include "caors/meta/detail/method/record.h"
+#include "caors/meta/detail/method/data.h"
 #include "caors/meta/method.h"
 
 namespace caors::meta::detail {
 
 struct method_resolution {
-  const method_record* method = nullptr;
+  const method_data* method = nullptr;
   method_match_kind kind = method_match_kind::none;
   invoke_failure_reason failure_reason = invoke_failure_reason::argument_mismatch;
 
@@ -19,14 +19,14 @@ struct method_resolution {
 };
 
 /** @brief 同名成员方法的一组重载。 */
-class method_set_record final {
+class overload_set_data final {
 public:
   enum class host_access { unspecified, absent, read_only, read_write };
 
-  method_set_record() noexcept = default;
-  explicit method_set_record(string_name method_name,
+  overload_set_data() noexcept = default;
+  explicit overload_set_data(string_name method_name,
                              memory::memory_resource* resource = nullptr) noexcept
-      : name_(method_name), overloads_(memory::allocator<method_record>{
+      : name_(method_name), overloads_(memory::allocator<method_data>{
                                 resource != nullptr ? resource : &memory::process_resource()}) {}
 
   [[nodiscard]] bool valid() const noexcept {
@@ -34,7 +34,7 @@ public:
       return false;
     }
 
-    for (const method_record& method : overloads_) {
+    for (const method_data& method : overloads_) {
       if (!method.valid() || method.name != name_) {
         return false;
       }
@@ -44,17 +44,17 @@ public:
   }
 
   [[nodiscard]] string_name name() const noexcept { return name_; }
-  [[nodiscard]] std::span<const method_record> overloads() const noexcept { return overloads_; }
+  [[nodiscard]] std::span<const method_data> overloads() const noexcept { return overloads_; }
 
-  [[nodiscard]] method_record* mutable_overload_at(std::size_t index) noexcept {
+  [[nodiscard]] method_data* mutable_overload_at(std::size_t index) noexcept {
     return index < overloads_.size() ? &overloads_[index] : nullptr;
   }
 
-  [[nodiscard]] const method_record* single() const noexcept {
+  [[nodiscard]] const method_data* single() const noexcept {
     return overloads_.size() == 1U ? &overloads_.front() : nullptr;
   }
 
-  [[nodiscard]] const method_record* resolve(std::span<const argument> arguments,
+  [[nodiscard]] const method_data* resolve(std::span<const argument> arguments,
                                              argument_resolution_options options = {}) const {
     return match(arguments, options).method;
   }
@@ -71,7 +71,7 @@ public:
                                      std::span<const named_argument> arguments,
                                      argument_resolution_options options = {}) const;
 
-  [[nodiscard]] const method_record* resolve(std::span<const named_argument> arguments,
+  [[nodiscard]] const method_data* resolve(std::span<const named_argument> arguments,
                                              argument_resolution_options options = {}) const {
     return match(arguments, options).method;
   }
@@ -80,8 +80,8 @@ public:
                                         argument_resolution_options options = {},
                                         host_access host = host_access::unspecified) const;
 
-  [[nodiscard]] bool contains_signature(const method_record& method) const noexcept {
-    for (const method_record& overload : overloads_) {
+  [[nodiscard]] bool contains_signature(const method_data& method) const noexcept {
+    for (const method_data& overload : overloads_) {
       if (overload.same_signature(method)) {
         return true;
       }
@@ -90,7 +90,7 @@ public:
     return false;
   }
 
-  [[nodiscard]] std::optional<std::size_t> add_overload(method_record method) {
+  [[nodiscard]] std::optional<std::size_t> add_overload(method_data method) {
     if (!method.valid() || method.name != name_ || contains_signature(method)) {
       return std::nullopt;
     }
@@ -105,7 +105,7 @@ private:
   select(std::span<const Arg> args, argument_resolution_options options, host_access host) const;
 
   string_name name_{};
-  vector<method_record> overloads_{};
+  vector<method_data> overloads_{};
 };
 
 } // namespace caors::meta::detail

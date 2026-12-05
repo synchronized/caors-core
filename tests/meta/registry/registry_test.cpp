@@ -34,8 +34,8 @@ static_assert(std::is_nothrow_copy_constructible_v<caors::meta::property>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::property>);
 static_assert(std::is_nothrow_copy_constructible_v<caors::meta::method>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::method>);
-static_assert(std::is_nothrow_copy_constructible_v<caors::meta::method_set>);
-static_assert(std::is_nothrow_move_constructible_v<caors::meta::method_set>);
+static_assert(std::is_nothrow_copy_constructible_v<caors::meta::overload_set>);
+static_assert(std::is_nothrow_move_constructible_v<caors::meta::overload_set>);
 static_assert(std::is_nothrow_copy_constructible_v<caors::meta::property_accessor>);
 static_assert(std::is_nothrow_move_constructible_v<caors::meta::property_accessor>);
 

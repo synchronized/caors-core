@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/pending_type_record.h"
+#include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/native_type_descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/query.h"
@@ -181,7 +181,7 @@ private:
   }
 
   meta::registry* registry_ = nullptr;
-  meta::detail::pending_type_record pending_{};
+  meta::detail::pending_type pending_{};
   meta::detail::enumeration_registration<value_type> values_;
   meta::type committed_type_{};
   error status_{};

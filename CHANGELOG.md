@@ -10,6 +10,8 @@
 
 ## Unreleased
 
+- 反射的同名重载集合从 `meta::method_set` 更名为 `meta::overload_set`。显式声明使用新类型名；按名查找仍用 `find_method(name)`，选定的单个重载仍是 `meta::method`。宿主与注册模块须使用同一版头文件和库重新编译。[方法反射](docs/reference/meta-properties-and-methods.md)
+
 - Meta 方法记录移除了重复的内存资源指针。升级共享库时，请用同一版头文件重新编译登记反射方法的宿主和模块。
 
 - 方法组通过 `overloads()` 遍历；构造、调用实参和调用结果的头文件分别为 `caors/meta/construction.h`、`caors/meta/call/argument.h` 和 `caors/meta/call/invoke_result.h`。构造和方法共用 `parameter_descriptor` 和 `parameter_mode`。序列元素位置通过能力视图的 `at(index)` 取得。[反射接口](docs/reference/meta-properties-and-methods.md)

@@ -27,7 +27,7 @@ class registry;
 class type;
 class property;
 class method;
-class method_set;
+class overload_set;
 class module;
 class construction;
 struct nested_type;
@@ -37,20 +37,20 @@ template <typename T> [[nodiscard]] type resolve();
 
 namespace detail {
 
-struct type_record;
+struct type_data;
 struct native_type_descriptor;
 class type_access;
-struct property_record;
-class method_set_record;
+struct property_data;
+class overload_set_data;
 struct nested_type_data;
 template <typename Member, typename Record> class member_range;
 
 } // namespace detail
 
 /** @brief 按声明顺序遍历属性的借用视图。 */
-using property_range = detail::member_range<property, detail::property_record>;
+using property_range = detail::member_range<property, detail::property_data>;
 /** @brief 按声明顺序遍历同名方法重载组的借用视图。 */
-using method_range = detail::member_range<method_set, detail::method_set_record>;
+using method_range = detail::member_range<overload_set, detail::overload_set_data>;
 
 /** @brief 按声明顺序遍历本地嵌套类型关系的借用视图。 */
 using nested_type_range = detail::member_range<nested_type, detail::nested_type_data>;
@@ -107,9 +107,9 @@ public:
                                        member_search search = member_search::local_only) const;
   /** @brief 按登记顺序借用本类型声明的方法重载组，须保持注册代有效。 */
   [[nodiscard]] method_range methods() const noexcept;
-  [[nodiscard]] method_set find_method(string_name name,
+  [[nodiscard]] overload_set find_method(string_name name,
                                        member_search search = member_search::local_only) const;
-  [[nodiscard]] method_set find_method(std::string_view name,
+  [[nodiscard]] overload_set find_method(std::string_view name,
                                        member_search search = member_search::local_only) const;
   /** @brief 借用本类型声明的嵌套类型范围。遍历需包含 member_range.h，并保持所属注册代有效。 */
   [[nodiscard]] nested_type_range nested_types() const noexcept;
@@ -132,12 +132,12 @@ private:
   friend class detail::type_access;
 
   type(const registry* registry, const detail::native_type_descriptor* native,
-       const detail::type_record* data) noexcept
+       const detail::type_data* data) noexcept
       : registry_(registry), native_(native), data_(data) {}
 
   const registry* registry_ = nullptr;
   const detail::native_type_descriptor* native_ = nullptr;
-  const detail::type_record* data_ = nullptr;
+  const detail::type_data* data_ = nullptr;
 };
 
 /** @brief 一条本地嵌套声明，包含声明内的短名和同一注册代中的目标类型。 */

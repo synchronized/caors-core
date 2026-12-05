@@ -157,7 +157,7 @@
 - [meta-type-data-redesign.md](meta-type-data-redesign.md)：静态类型数据与 registry 注册数据
   重构需求、外部方案调研和分阶段实施计划。
 - [meta-record-naming-migration.md](meta-record-naming-migration.md)：meta 运行时记录的
-  `*_record` 命名迁移计划。
+  早期命名迁移记录；现行命名见 [Meta 基础设计](foundation/meta.md)。
 - [meta-wrapper-model-redesign.md](meta-wrapper-model-redesign.md)：meta 内部 wrapper、ops
   和模板 model 的行为内聚计划。
 - [meta-erased-wrapper-redesign.md](meta-erased-wrapper-redesign.md)：将 property、method 的

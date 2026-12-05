@@ -5,7 +5,7 @@
 
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/module/global_property.h"
-#include "caors/meta/detail/module_record.h"
+#include "caors/meta/detail/module_data.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
 
@@ -18,8 +18,8 @@ module_builder& module_builder::property(std::string_view name, Property* value)
     return *this;
   }
 
-  detail::property_record property =
-      detail::make_global_property_record(name, value, target->internal_resource());
+  detail::property_data property =
+      detail::make_global_property_data(name, value, target->internal_resource());
   if (!property.valid()) {
     status_ = {registration_errc::invalid_argument};
     return *this;
@@ -36,8 +36,8 @@ module_builder& module_builder::function(std::string_view name, Return (*functio
     return *this;
   }
 
-  detail::method_record method =
-      detail::make_global_method_record(name, function, target->internal_resource());
+  detail::method_data method =
+      detail::make_global_method_data(name, function, target->internal_resource());
   if (!method.valid()) {
     status_ = {registration_errc::invalid_argument};
     return *this;
@@ -56,7 +56,7 @@ module_builder& module_builder::function(std::string_view name, Callable&& calla
     return *this;
   }
 
-  detail::method_record method = detail::make_global_callable_method_record(
+  detail::method_data method = detail::make_global_callable_method_data(
       name, std::forward<Callable>(callable), target->internal_resource());
   if (!method.valid()) {
     status_ = {registration_errc::invalid_argument};

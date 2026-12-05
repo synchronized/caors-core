@@ -33,8 +33,8 @@ namespace caors::meta::detail {
 
 class registry_state;
 class registry_access;
-class pending_type_record;
-struct type_record;
+class pending_type;
+struct type_data;
 
 } // namespace caors::meta::detail
 
@@ -102,9 +102,9 @@ private:
 
   [[nodiscard]] error register_type(type_id id, string_name name, caors::guid guid,
                                     type_id parent_id);
-  [[nodiscard]] error validate_type(const detail::pending_type_record& pending,
+  [[nodiscard]] error validate_type(const detail::pending_type& pending,
                                     const std::type_info& cpp_type) const;
-  [[nodiscard]] error commit_type(detail::pending_type_record pending,
+  [[nodiscard]] error commit_type(detail::pending_type pending,
                                   const std::type_info& cpp_type);
   template <typename T>
   [[nodiscard]] error register_type_for(string_name name, caors::guid guid = caors::guid::nil(),
