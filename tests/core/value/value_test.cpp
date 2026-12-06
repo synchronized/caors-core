@@ -49,6 +49,13 @@ TEST_CASE("身份序列、映射键和未知分支在发布前验证", "[core]")
   CHECK(value::map(entries));
   entries[1].key = value{1};
   CHECK_FALSE(value::map(entries));
+  entries[1].content = value{true};
+  entries[1].key = value{1U};
+  REQUIRE(value::map(entries));
+  for (bool flag : {false, true}) {
+    entries[1].key = value{flag};
+    CHECK_FALSE(value::map(entries));
+  }
   entries[1].key = value{1.0};
   CHECK_FALSE(value::map(entries));
   auto tag = value::tagged(scoped_tag{id, 0}, value{});

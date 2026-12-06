@@ -160,3 +160,12 @@ TEST_CASE("语义转换接管记录边界并重新验证输出", "[serialization
         ser::path_mapping_status::unresolved);
 }
 } // namespace
+
+TEST_CASE("离线 Schema 按位置区分布尔键与布尔值", "[serialization]") {
+  using namespace caors::serialization;
+  using kind = caors::core::value_kind;
+  std::array<schema_node, 3> nodes{schema_map{1, 2}, kind::boolean, kind::string};
+  CHECK_FALSE(data_schema::build(nodes));
+  nodes[0] = schema_map{2, 1};
+  REQUIRE(data_schema::build(nodes));
+}

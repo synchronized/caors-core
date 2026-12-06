@@ -92,7 +92,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `core::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Base 长期堆时，`std::move(bytes).freeze()` 在当前块从未借出可写地址时直接转交分配；若通过非常量的 `data()`、`view()`、下标或迭代器访问过当前块，则复制已写入的字节。只读访问可用 `std::as_const(bytes).view()`。切片继续共享冻结结果。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
 
-`core::value` 保存 null、布尔、有符号和无符号整数、两种浮点宽度、GUID、字符串、二进制、记录、序列、映射和带标记的值。记录按拥有的名称排序；映射采用严格类型键；身份序列要求每项具有唯一非 nil GUID。构造函数复制借用文本和输入集合，子值可以独立持有。结构相等与进程内哈希区分数值种类，同种浮点的 NaN 相等。[值类型公共头](../../include/caors/core/value/value.h)
+`core::value` 保存 null、布尔、有符号和无符号整数、两种浮点宽度、GUID、字符串、二进制、记录、序列、映射和带标记的值。记录按拥有的名称排序；映射键支持字符串、GUID、有符号及无符号整数，布尔值可作为条目内容；身份序列要求每项具有唯一非 nil GUID。构造函数复制借用文本和输入集合，子值可以独立持有。结构相等与进程内哈希区分数值种类，同种浮点的 NaN 相等。[值类型公共头](../../include/caors/core/value/value.h)
 
 需要逐项编辑时使用 `record_builder`、`sequence_builder` 或 `map_builder`。记录构建器拥有字段名称，
 插入重复项或修改缺失项时返回错误。序列构建器按位置编辑并校验元素身份。映射严格区分有符号和无符号键。
