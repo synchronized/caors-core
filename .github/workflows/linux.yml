@@ -2,6 +2,11 @@ name: Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      greenfield_p00:
+        description: 运行 P00 专项实验
+        type: boolean
+        default: false
   schedule:
     # 每周一北京时间 02:00，执行精简常规矩阵。
     - cron: "0 18 * * 0"
@@ -21,6 +26,7 @@ env:
 
 jobs:
   linux:
+    if: ${{ !inputs.greenfield_p00 }}
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
@@ -132,3 +138,52 @@ jobs:
           name: ${{ matrix.preset }}-test-log
           path: build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
           if-no-files-found: warn
+
+  greenfield-p00:
+    if: inputs.greenfield_p00
+    runs-on: ubuntu-24.04
+    container: debian:13
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+        library: [SHARED, STATIC]
+    steps:
+      - name: 安装编译工具
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates git cmake ninja-build python3 binutils g++-14 clang-19
+      - uses: actions/checkout@v5
+      - name: 验证组件及跨库链接
+        shell: bash
+        env:
+          P00_COMPILER: ${{ matrix.compiler }}
+          P00_LIBRARY: ${{ matrix.library }}
+        run: |
+          set -euo pipefail
+          if [[ "$P00_COMPILER" == gcc ]]; then
+            export CC=gcc-14 CXX=g++-14
+          else
+            export CC=clang-19 CXX=clang++-19
+          fi
+          "$CXX" --version
+          cmake --version
+          probe=tests/prototypes/greenfield-p00
+          cmake -P "$probe/prepare-glm.cmake"
+          cmake -G Ninja -S "$probe/producer" -B build/p00 -DCMAKE_BUILD_TYPE=Release -DCAORS_LIBRARY_TYPE="$P00_LIBRARY" -DCMAKE_PREFIX_PATH="$PWD/build/p00-glm" -DCMAKE_INSTALL_PREFIX="$PWD/build/p00-install" -DBUILD_TESTING=OFF -DCAORS_BUILD_EXAMPLES=OFF
+          cmake --build build/p00
+          ctest --test-dir build/p00 --output-on-failure
+          cmake --install build/p00
+          python3 "$probe/base_boundary.py" --negative-controls
+          python3 "$probe/verify.py" build/p00-install build/p00-glm build/p00-consumers
+      - name: 核对 ELF 动态依赖
+        if: always()
+        shell: bash
+        run: |
+          set -eu
+          cd build/p00-consumers/topology
+          for file in probe libplugin_a.so libplugin_b.so; do
+            echo "$file"
+            readelf -d "$file" | grep NEEDED
+          done
