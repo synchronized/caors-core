@@ -28,6 +28,8 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 
 [P13 句柄原型](../records/2026-12-06-greenfield-p13.md)已复现两个容器手填相同编号导致的错误命中，并验证共享 Runtime 自动取号、槽位退休及插入失败恢复。首版采用 Runtime 自动取号。[实现 PR #70](https://github.com/synchronized/caors-core/pull/70) 接入正式容器，并为固定块池和分级池增加显式归还全空 chunk 的 `trim()`。
 
+[P19 身份原型](../records/2026-12-07-greenfield-p19.md)验证 GUID 取熵失败，以及并发登记新名称时的预算和地址稳定性。正式接入前确认名称预算的作用范围。
+
 ## 开发顺序
 
 | 阶段 | 工作与依赖 | 完成的判断依据 |
