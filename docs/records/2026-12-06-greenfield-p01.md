@@ -42,3 +42,11 @@ ctest --test-dir build/p01 -C Release -V
 MSVC 19.41 的 /MD、/MT Release 各通过 10 项测试；[Linux GCC 14.2、Clang 18.1 的最终运行](https://github.com/synchronized/caors-core/actions/runs/47612442732)各通过 10 项测试。数字包括旧后端对照。Windows 的 /MD 对照使用静态安装包，/MT 对照直接编译基线内存实现；候选后端分别在对应 CRT 配置重建。共享库实验使用由宿主、插件共同链接的候选后端。
 
 在原型提交按上节命令配置并运行 CTest 即可复现。Windows 也可对隔离源码配置使用 `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL -DP01_EXPECT_INTERCEPT=OFF` 复现 /MD 对照。探针覆盖的是可执行文件启动至退出、插件在同一共享 Runtime 存活期间的分配；动态卸载由 P04 验证。跟踪表扩容与观察器重入、标签编号耗尽以及成本对照仍待专项验证，P01 继续实施。
+
+## 插件私有资源与原位构造
+
+[实验提交 f8510d2b](https://github.com/synchronized/caors-core/commit/f8510d2b) 为普通插件与已委托全局分配的插件各增加一组私有资源测试。插件为池分配器提供自有的固定后备区，耗尽时禁止向外申请。创建入口通过 C++20 `polymorphic_allocator::new_object` 申请存储并原位构造，内部 `pmr::vector` 显式使用同一资源。宿主仅持有句柄，调用插件销毁入口；插件用原分配器的 `delete_object` 析构并归还存储。
+
+- 两组均验证了 64 字节对齐的对象地址和向量的元素地址都位于插件后备区。正常创建和销毁期间，宿主的全局替换计数、CAORS 默认堆的分配与释放计数均保持原值。
+- 在向量已分配后令对象构造失败，创建入口返回空句柄。已构造成员和对象原始存储均归还插件资源，完整对象的析构计数未增加。
+- Windows MSVC /MD、/MT Release 与 [Linux GCC、Clang](https://github.com/synchronized/caors-core/actions/runs/47617291481) 各通过 12 项测试。本例的插件池由单线程访问；用例覆盖对象寿命内模块保持加载的情形。
