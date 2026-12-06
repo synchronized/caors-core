@@ -133,6 +133,7 @@ function(caors_add_test_tree TEST_DIRECTORY)
 endfunction()
 
 if(EMSCRIPTEN)
+  caors_add_test_directory("error")
   caors_add_test_directory("headers")
   add_subdirectory(web)
   return()
