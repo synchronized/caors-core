@@ -39,8 +39,8 @@ enum class library_load_mode : std::uint8_t {
 /**
  * @brief 跨平台动态库所有权封装。
  *
- * `shared_library` 独占一个原生动态库引用。由该动态库取得的函数指针和对象不得超过本对象的
- * 生命周期。该类型可移动、不可复制。
+ * `shared_library` 独占一个可移动的原生动态库引用。宿主须让该库保持加载，直至调用返回、
+ * 依赖其代码的对象销毁。移动赋值会尝试释放目标原有的库引用。
  */
 class CAORS_API shared_library final {
 public:
@@ -87,7 +87,8 @@ public:
   /**
    * @brief 释放当前动态库引用。
    *
-   * 未加载时幂等成功。成功后须停止使用此前取得的符号；卸载失败时保留句柄和路径。
+   * @pre 宿主已停止向该模块提交工作，在途调用均已返回，依赖其代码的计划、回调及对象均已释放。
+   * @return 平台释放当前引用的结果。空句柄幂等成功，失败时保留句柄和路径以供重试。
    */
   [[nodiscard]] result<void, library_errc> close() noexcept;
 

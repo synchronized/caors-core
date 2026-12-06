@@ -9,7 +9,9 @@
 
 namespace caors::meta {
 
-/** @brief 共享持有一次已冻结的注册结果。查询返回的类型和属性视图借用这一代。 */
+/** @brief 共享持有一次已冻结的注册结果。查询返回的类型和属性视图借用这一代。
+ * 注册项引用模块代码时，宿主须保持该模块加载，直至最后一份依赖它的注册代释放完毕。
+ */
 class registry_ref final {
 public:
   registry_ref() = default;

@@ -96,7 +96,9 @@ private:
   plan_operation operations_;
 };
 
-/** @brief 共享持有注册代和不可变计划。可并发查询及执行。 */
+/** @brief 共享持有注册代和不可变计划。可并发查询及执行。
+ * 计划或注册代引用模块代码时，宿主须等待执行结束并释放所有相关副本，再卸载模块。
+ */
 class plan_set_ref final {
 public:
   /** @brief 查询同代的显式根，子计划不能隐式提升为根。 */

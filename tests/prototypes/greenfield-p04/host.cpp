@@ -250,6 +250,50 @@ void measure_lease(unload_gate& gate) {
   std::printf("ticket_bytes=%zu copy_release_median_ns=%.2f\n", sizeof(ticket), times[2]);
 }
 
+void host_scope(const char* path, bool explicit_close) {
+  host_observation seen;
+  {
+    auto image = shared_library::open(path);
+    check(static_cast<bool>(image), "插件加载失败");
+    {
+      products session;
+      auto populate = image->find_function<populate_fn>("populate");
+      check(populate && populate(session, seen), "插件会话初始化失败");
+      std::pmr::vector<std::byte> bytes{session.resource};
+      bytes.resize(64);
+      auto panel_plans = session.plans.value();
+      const auto root = session.generation.resolve("i32");
+      session.plans.reset();
+      session.generation = {};
+      auto plan = panel_plans.find(root);
+      check(static_cast<bool>(plan), "面板未能保留旧计划");
+      int input = 87;
+      auto result = plan->capture(caors::meta::make_any_ref(root, input));
+      check(result && *result == caors::core::value{std::int64_t{87}}, "面板计划采集失败");
+
+      caors::core::signal<void()> signal;
+      auto connection = signal.connect(std::move(session.event));
+      caors::execution::manual_executor queue{1, 0};
+      check(static_cast<bool>(queue.try_post(std::move(session.task))), "任务入队失败");
+      signal.emit();
+      queue.close();
+      check(connection.disconnect(), "断开回调失败");
+      signal.emit();
+      std::jthread worker([&] { queue.poll(); });
+      const bool entered = seen.entered.try_acquire_for(std::chrono::seconds{5});
+      seen.resume.release();
+      worker.join();
+      check(entered && seen.callbacks == 1 && seen.tasks == 1, "宿主未排空回调与任务");
+    }
+    check(seen.storage_destroyed == 1 && seen.object_destroyed == 1 && seen.deallocated == 1 &&
+              seen.unloaded == 0,
+          "会话资源须在库仍加载时销毁");
+    if (explicit_close)
+      check(static_cast<bool>(image->close()), "显式关闭失败");
+  }
+  check(seen.unloaded == 1, "宿主作用域退出后未卸载插件");
+}
+
 void generation(const char* path, bool leased, bool release_plan_first) {
   host_observation seen;
   auto image = shared_library::open(path);
@@ -272,7 +316,15 @@ int main(int argc, char** argv) {
   if (argc != 3)
     return 2;
   try {
-    const bool leased = std::string_view(argv[2]) == "lease";
+    const std::string_view mode = argv[2];
+    if (mode == "host_scope") {
+      host_scope(argv[1], true);
+      host_scope(argv[1], false);
+      return 0;
+    }
+    if (mode != "lease" && mode != "barrier")
+      return 2;
+    const bool leased = mode == "lease";
     for (int round = 0; round < 2; ++round)
       generation(argv[1], leased, round == 1);
     if (leased)
