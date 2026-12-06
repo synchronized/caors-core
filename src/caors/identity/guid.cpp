@@ -2,17 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/guid.h"
+#include "caors/platform/secure_random.h"
 
 #include <algorithm>
 #include <bit>
-
-#if defined(_WIN32)
-#include <windows.h>
-
-#include <bcrypt.h>
-#else
-#include <unistd.h>
-#endif
 
 namespace caors::base {
 namespace {
@@ -108,16 +101,8 @@ static_assert(name_uuid(guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8"), "
 
 std::optional<guid> guid::v4() noexcept {
   byte_array bytes{};
-#if defined(_WIN32)
-  if (BCryptGenRandom(nullptr, bytes.data(), static_cast<ULONG>(bytes.size()),
-                      BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0) {
+  if (!platform::secure_random(std::as_writable_bytes(std::span{bytes})))
     return std::nullopt;
-  }
-#else
-  if (getentropy(bytes.data(), bytes.size()) != 0) {
-    return std::nullopt;
-  }
-#endif
   return with_version(bytes, 4);
 }
 

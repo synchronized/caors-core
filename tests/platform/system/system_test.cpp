@@ -5,6 +5,7 @@
 #include "caors/platform.h"
 
 #include <bit>
+#include <vector>
 #include <catch2/catch_all.hpp>
 
 #if CAORS_PLATFORM_LINUX
@@ -124,3 +125,13 @@ TEST_CASE("限制进程亲和性后可用处理器数量随之更新", "[platfor
   CHECK(*narrowed == 1);
 }
 #endif
+
+TEST_CASE("系统熵接受空区间并尊重跨批次请求的边界", "[platform]") {
+  REQUIRE(secure_random({}));
+#if CAORS_PLATFORM_WINDOWS || CAORS_PLATFORM_WEB || CAORS_PLATFORM_POSIX
+  std::vector<std::byte> storage(65539, std::byte{0xa5});
+  REQUIRE(secure_random(std::span{storage}.subspan(1, 65537)));
+  CHECK(storage.front() == std::byte{0xa5});
+  CHECK(storage.back() == std::byte{0xa5});
+#endif
+}
