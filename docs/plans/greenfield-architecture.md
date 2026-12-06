@@ -3,7 +3,7 @@
 
 # 完整架构调整开发计划
 
-[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 实施中，Windows 的单组件消费与跨库行为见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。
+[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 的 Windows 与 Linux 消费和链接结果见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。阶段 2 已启动 [P01 默认堆与宿主分配函数对照](../records/2026-12-06-greenfield-p01.md)，宿主委托给 CAORS 的支持范围待评审。
 
 ## 开发顺序
 

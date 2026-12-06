@@ -11,7 +11,8 @@
 
 ## v0.10.0 架构原型
 
-- [P00 Windows 组件消费与共享 Runtime 实验](2026-12-06-greenfield-p00.md)记录链接拓扑、依赖反例与旧 Map 键对照。
+- [P00 组件消费与共享 Runtime 实验](2026-12-06-greenfield-p00.md)记录链接拓扑、依赖反例与旧 Map 键对照。
+- [P01 宿主全局分配函数重入对照](2026-12-06-greenfield-p01.md)记录动态及静态 CRT、Linux 宿主委托的差异。
 
 ## Foundation 实施
 

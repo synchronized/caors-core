@@ -69,6 +69,8 @@ template<class T> class allocator;
 
 ## 4. 默认堆、标签、Bootstrap（M-HEAP）
 
+是否替换全局 `operator new/delete` 由宿主可执行文件决定。链接 CAORS 不会自动安装替换。宿主将替换函数委托给 CAORS 是单独的候选能力，调用链证据见 [P01 重入对照](../../records/2026-12-06-greenfield-p01.md)。
+
 默认堆采用标准 new/delete 或平台兼容的对齐后端；候选不引入第三方 allocator。后端成对使用，不能混用 aligned new/free。堆 API 与 PMR API 分离：堆可在内部记录释放元数据，PMR 仍要求匹配原始参数。禁止通过读取任意指针前方内存验证外部指针。调试错误检测不是对非法指针的安全保证。
 
 初始化顺序：独立 bootstrap → 后端及统计 → 默认资源 → 按需标签表 → 上层资源。默认资源初始化不得调用标签注册、日志或 Identity；默认标签为保留整数常量。bootstrap 使用 `std::pmr::new_delete_resource()`，不经过 CAORS 默认堆或观测器；不得允许用户替换该路径导致递归。若全局 operator new 被宿主替换，宿主必须保证其不回调 CAORS；否则需独立系统后端。此限制须在原型中验证。
