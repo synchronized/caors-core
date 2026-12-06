@@ -128,7 +128,7 @@ query_report 包含 required、written、complete；空 span 可用于容量查�
 | decommit | 使范围不可访问，旧内容不再有效 |
 | release | 释放完整 reservation，地址失效 |
 
-候选 move-only `virtual_region` 拥有 reservation，保存基址和实际保留大小；子范围用 offset/length 描述。校验页对齐、边界及溢出；区分页大小与 reserve 粒度。初版禁止并发修改同一区域，访问方须与 decommit/release 同步。显式 release 可报告失败，析构不得抛异常；不可恢复释放失败的处理策略需原型评审。禁止隐式回退 malloc。Linux 等平台的 overcommit 不等同于 Windows commit 保证，公开契约仅承诺成功后的访问权限语义；不承诺系统不会在后续内存压力下终止进程。Web 不支持的操作返回 not_supported。
+候选 move-only `virtual_region` 拥有 reservation，保存基址和实际保留大小；子范围用 offset/length 描述。校验页对齐、边界及溢出；区分页大小与 reserve 粒度。初版禁止并发修改同一区域，访问方须与 decommit/release 同步。显式 release 失败时返回系统错误并保留基址和实际大小，持有者可重试整段释放。所有借用结束后，若析构仍持有区域则尝试释放一次，失败时向标准错误报告基址、大小和系统错误码，进程继续运行。该映射可能保留到进程退出。禁止隐式回退 malloc。Linux 等平台的 overcommit 不等同于 Windows commit 保证，公开契约仅承诺成功后的访问权限语义；不承诺系统不会在后续内存压力下终止进程。Web 不支持的操作返回 not_supported。
 
 ### 3.6 系统随机源与时钟（P-RNG / P-TIME）
 
@@ -163,7 +163,7 @@ Base 可由 INTERFACE 与少量编译实现组成（断言/摘要）；Platform 
 1. 是否需要为链式调用场景提供 monadic API。跨态赋值的约束见 B-ERR-04。
 2. 断言回调的安装模型、终止路径与构建配置。
 3. Platform 错误码域与跨平台映射；是否采用 std::error_code 适配。
-4. 虚拟内存显式释放失败策略、平台粒度与权限模型。
+4. 新增 VM 后端时核对其保留粒度、页权限与丢弃语义；释放契约见 P-VM。
 5. CPU 拓扑一致采样能力、Windows 处理器组及 Web 降级。
 6. 线程亲和性与动态库路径的最小可移植接口。
 

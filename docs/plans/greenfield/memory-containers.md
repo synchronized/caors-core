@@ -184,7 +184,7 @@ slot_map handle 由容器定义，不依赖 Identity/Core。候选包含 slot in
 
 1. 独立原始后端的成本、宿主与插件的可选接入形式。
 2. allocator 在已测 STL 的同体系嵌套传播见 C-ALLOC；新增跨体系支持需提出具体调用场景。
-3. Arena checkpoint 失效实现，以及 VM 区域析构时整段释放失败的处置。
+3. Arena checkpoint 失效实现。VM 区域所有者遵循 [Platform 释放契约](base-platform.md#35-虚拟内存p-vm)。
 4. Pool size class、slab 策略与并发版本是否必要。
 5. 预算控制状态与 observer 静止安装限制是否满足宿主需求。
 6. slot_map 域编号方案、异常约束；stable_vector 是否有真实需求。

@@ -40,4 +40,12 @@ ctest --test-dir build/p11 --output-on-failure
 
 在该提交上复验 Windows x64 MSVC Debug、Release 和 Web 单线程 Release 均通过。[Linux GCC 与 Clang 定向运行](https://github.com/synchronized/caors-core/actions/runs/47659925476)的两项 Release 用例均通过。
 
-游戏侧采用的行为维护在 [Arena 设计](../plans/greenfield/memory-containers.md#6-arenam-arena)。原型只覆盖上述分配和尾页场景。生产接口、析构时系统拒绝整段释放的处置，以及 macOS 原生后端和验证仍待完成。本次未测量性能。
+游戏侧采用的行为维护在 [Arena 设计](../plans/greenfield/memory-containers.md#6-arenam-arena)。原型只覆盖上述分配和尾页场景。后续生产实现及释放错误的专项验证见[开发计划](../plans/greenfield-architecture.md#第一批基础模块改动)。macOS 尚无原生后端，恢复条件为增加并验证对应的页权限与丢弃操作，不阻塞 Windows、Linux 和 Web 降级验收。本次未测量性能。
+
+## 生产接口验证
+
+[实现 PR #69](https://github.com/synchronized/caors-core/pull/69) 的 `3d08ff3c` 在 Windows x64 MSVC 19.41 共享 Release 通过 `caors.platform.system`、`caors.platform.virtual_memory_failure` 和 `caors.memory.virtual_arena`。独立消费者通过安装包创建区域、为 PMR 容器分配、回收空闲页并显式释放。Emscripten 5.0.6 静态 Release 采用项目 preset 的异常配置，Node 上的 `caors.web.protocol` 通过，覆盖两个公开预留入口的降级行为。
+
+释放失败探针将生产所有权实现链接到可控的测试后端，检查显式释放返回系统错误、保留地址与大小、重试成功，以及析构失败时标准错误只出现一次带基址、大小和错误码的诊断，进程正常结束。Windows Debug 也通过该探针。Linux 的 arena 用例在独占的预留区中构造只读尾页，从公开接口触发真实的跨页提交失败，并检查存量容器仍可访问及析构。释放失败使用注入验证，本次未测量性能。
+
+同一代码提交的 [Linux 六项矩阵](https://github.com/synchronized/caors-core/actions/runs/47663396369)和 [Windows 四项矩阵](https://github.com/synchronized/caors-core/actions/runs/47663397467)全部通过。Linux 覆盖 GCC、Clang 的静态与共享 Release，以及 Clang ASan 和 UBSan。Windows 覆盖 MSVC、clang-cl 的静态与共享 Release。PR 在此之后的 `1aab2003` 仅更新变更记录和用法文档，文档中的任务示例已使用本机安装包编译运行。
