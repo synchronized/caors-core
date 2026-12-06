@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include <caors/base/memory_resource.h>
 #include <caors/core/value/patch.h>
 #include <caors/meta/registry_builder.h>
 #include <caors/serialization/data_schema.h>
@@ -102,6 +103,31 @@ void check_tagged_patch() {
             read_path(before, path).value() == value{1.f},
         "第二步失败后发布了部分修改");
 }
+void check_depth_and_release() {
+  const auto initial = base::statistics({});
+  {
+    auto before = value{1.f};
+    auto after = value{2.f};
+    ser::value_format_limits limit;
+    const auto depth = limit.max_depth;
+    for (std::size_t i = 1; i < depth; ++i) {
+      before = value::record({}, std::array{record_field{"child", before}}).value();
+      after = value::record({}, std::array{record_field{"child", after}}).value();
+    }
+    const auto patch = diff(before, after);
+    check(patch.size() == 1 && patch.front().path.size() == depth - 1, "深层叶值差异定位错误");
+    check(apply_patch(before, patch).value() == after, "深层差异重放失败");
+    check(ser::json::encode(after, limit).has_value() &&
+              ser::messagepack::encode(after, limit).has_value(), "深度边界内编码失败");
+    --limit.max_depth;
+    check(!ser::json::encode(after, limit) && !ser::messagepack::encode(after, limit),
+          "超出指定编码深度时未拒绝");
+  }
+  const auto final = base::statistics({});
+  check(final.live_bytes == initial.live_bytes && final.allocation_count > initial.allocation_count &&
+            final.allocation_count - initial.allocation_count ==
+                final.deallocation_count - initial.deallocation_count, "深层树存储未配对释放");
+}
 } // namespace
 
 int main() {
@@ -110,4 +136,5 @@ int main() {
   check_scalar(registry, std::bit_cast<double>(std::uint64_t{0x7ff8000000000042ULL}));
   check(value{1.25f} != value{1.25}, "不同位宽的值相等");
   check_tagged_patch();
+  check_depth_and_release();
 }
