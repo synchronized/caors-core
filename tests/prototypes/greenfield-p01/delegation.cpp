@@ -71,6 +71,33 @@ bool check_heap_failure() {
          original.live_bytes == failed.live_bytes && check_pairing();
 }
 
+unsigned handler_calls{};
+void recover() {
+  ++handler_calls;
+  ::operator delete(::operator new(8));
+}
+
+bool check_host_oom_policy() {
+  const auto previous = std::set_new_handler(nullptr);
+  measure = true;
+  fail_at = 1;
+  auto* missing = ::operator new[](32, std::align_val_t{128}, std::nothrow);
+  measure = false;
+  if (missing || raw_calls != 1)
+    return false;
+
+  std::set_new_handler(recover);
+  raw_calls = 0;
+  measure = true;
+  auto* block = ::operator new(32, std::align_val_t{128}, std::nothrow);
+  measure = false;
+  std::set_new_handler(previous);
+  const bool ok = block && reinterpret_cast<std::uintptr_t>(block) % 128 == 0 &&
+                  handler_calls == 1 && raw_calls == 3;
+  ::operator delete(block, std::align_val_t{128}, std::nothrow);
+  return ok;
+}
+
 bool check_tags(unsigned n) {
   bool failed{};
   measure = true;
@@ -136,6 +163,8 @@ int main(int argc, char** argv) {
   const std::string_view mode{argv[1]};
   if (mode == "pairing")
     return check_pairing() ? 0 : 1;
+  if (mode == "host-oom")
+    return check_host_oom_policy() ? 0 : 1;
   if (mode == "oom")
     return check_heap_failure() ? 0 : 1;
   if (mode == "concurrent")
