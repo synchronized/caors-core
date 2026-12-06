@@ -25,11 +25,7 @@ void mix(std::size_t& hash, std::size_t part) noexcept {
 }
 } // namespace
 
-bool value::is_map_key() const noexcept {
-  const auto kind = this->kind();
-  return kind == value_kind::boolean || kind == value_kind::int64 || kind == value_kind::uint64 ||
-         kind == value_kind::guid || kind == value_kind::string;
-}
+bool value::is_map_key() const noexcept { return is_map_key_kind(kind()); }
 
 value::value(std::string_view text) : data_(publish<base::string>(text)) {}
 

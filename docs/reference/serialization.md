@@ -265,7 +265,7 @@ auto restored = root.restore_into(ref, saved);
 错误路径的序列下标从零开始。借用的 span 和使用代理的 `vector<bool>` 尚无这一默认策略。
 
 有序和无序的唯一键映射（`map`、`unordered_map`）编码为 Core Map；对应的 `set` 和
-`unordered_set` 编码为值全为 Null 的 Core Map。键的逻辑表示限于布尔、有符号整数、
+`unordered_set` 编码为值全为 Null 的 Core Map。键的逻辑表示限于有符号整数、
 无符号整数、拥有的文本及 GUID。逻辑键严格区分种类，结果按 Core 键序排列。
 
 `restore_into` 完整替换内容，保留现有容器的分配器、比较器或哈希与相等策略。

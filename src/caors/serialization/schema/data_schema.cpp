@@ -41,8 +41,7 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
       return errc::missing_type;
     if (!std::holds_alternative<schema_enum>(nodes[map->key])) {
       const auto* k = std::get_if<kind>(&nodes[map->key]);
-      if (!k || (*k != kind::boolean && *k != kind::int64 && *k != kind::uint64 &&
-                 *k != kind::string && *k != kind::guid))
+      if (!k || !core::is_map_key_kind(*k))
         return errc::invalid_type;
     }
   } else if (auto* opt = std::get_if<schema_optional>(&node)) {
