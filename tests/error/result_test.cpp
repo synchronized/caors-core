@@ -108,6 +108,52 @@ struct fragile_value {
   int value;
 };
 
+struct copy_only {
+  int value;
+  explicit constexpr copy_only(int v) : value(v) {}
+  copy_only(const copy_only&) = default;
+  copy_only& operator=(const copy_only&) = default;
+  copy_only(copy_only&&) = delete;
+  copy_only& operator=(copy_only&&) = delete;
+};
+
+constexpr bool assign_copy_only() {
+  using value_result = caors::result<copy_only, int>;
+  value_result source{std::in_place, 42};
+  value_result target{caors::unexpected{1}};
+  target = std::move(source);
+  if (!target || target->value != 42)
+    return false;
+  target->value = 0;
+  target = std::move(source);
+  if (target->value != 42)
+    return false;
+
+  const caors::unexpected<copy_only> error{copy_only{7}};
+  caors::result<void, copy_only> failed{error}, done{};
+  done = std::move(failed);
+  return done.failed() && done.error().value == 7;
+}
+static_assert(assign_copy_only());
+static_assert(!std::is_copy_assignable_v<caors::result<fragile_value, fragile_value>>);
+static_assert(!std::is_move_assignable_v<caors::result<fragile_value, fragile_value>>);
+static_assert(!std::is_move_assignable_v<caors::result<copy_only, std::unique_ptr<int>>>);
+
+TEST_CASE("result - 构造错误分支抛异常时恢复成功值，随后仍可赋值", "[error]") {
+  using parsed = caors::result<std::unique_ptr<int>, fragile_value>;
+  parsed target{std::make_unique<int>(42)};
+  const auto* address = target->get();
+  const caors::unexpected<fragile_value> reason{fragile_value{7}};
+  parsed source{reason};
+  CHECK_THROWS_AS(target = std::move(source), std::runtime_error);
+  REQUIRE(target.has_value());
+  REQUIRE(target->get() == address);
+  CHECK(**target == 42);
+  CHECK(source.failed());
+  target = parsed{std::make_unique<int>(9)};
+  CHECK(**target == 9);
+}
+
 TEST_CASE("result - 失败分支无需构造值并支持独立错误类型", "[error]") {
   using parsed = caors::result<counted_value, parse_error>;
   static_assert(!std::is_default_constructible_v<parsed>);
