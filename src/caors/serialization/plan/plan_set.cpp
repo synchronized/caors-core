@@ -130,15 +130,7 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
 }
 
 bool key_strategy(const detail::plan_node& key) {
-  if (key.enumeration)
-    return true;
-  if (!key.scalar_binding)
-    return key.is_scalar() && key.scalar_kind == core::value_kind::guid;
-  const auto* scalar = key.scalar_binding;
-  using enum meta::cap::scalar_kind;
-  return scalar->ops.kind == boolean || scalar->ops.kind == signed_integer ||
-         scalar->ops.kind == unsigned_integer || scalar->ops.kind == string ||
-         scalar->ops.kind == character;
+  return key.enumeration || (key.is_scalar() && core::is_map_key_kind(key.scalar_kind));
 }
 
 struct strategy_candidate {

@@ -185,3 +185,16 @@ TEST_CASE("集合计划使用整份注册绑定，写入操作缺失时拒绝构
 }
 
 } // namespace
+
+TEST_CASE("原生集合与映射的布尔键在编译存档计划时被拒绝", "[serialization]") {
+  using namespace caors;
+  meta::registry_builder builder;
+  const auto registry = builder.build().value();
+  for (auto type : {registry.resolve<std::set<bool>>(), registry.resolve<std::map<bool, int>>()}) {
+    serialization::plan_set_builder plans{registry};
+    REQUIRE_FALSE(plans.add_root(type));
+    auto compiled = plans.build();
+    REQUIRE_FALSE(compiled);
+    CHECK(compiled.error().cause == serialization::errc::unsupported);
+  }
+}

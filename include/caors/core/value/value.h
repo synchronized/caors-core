@@ -30,6 +30,12 @@ enum class value_kind {
   map,
   tagged
 };
+/** @brief 判断逻辑种类能否作为映射键，Schema 与原生存档计划共用此规则。 */
+[[nodiscard]] constexpr bool is_map_key_kind(value_kind kind) noexcept {
+  return kind == value_kind::int64 || kind == value_kind::uint64 || kind == value_kind::string ||
+         kind == value_kind::guid;
+}
+
 /** @brief 序列的位置或 GUID 身份模式，空序列保留其模式。 */
 enum class sequence_mode { positional, identified };
 /** @brief 全局分支标记，id 必须非 nil。 */
@@ -83,7 +89,7 @@ public:
   /** @brief 复制有序元素。身份模式要求每项有唯一非 nil GUID，位置模式要求所有 GUID 为 nil。 */
   [[nodiscard]] static CAORS_API result<value> sequence(sequence_mode mode,
                                                         std::span<const sequence_element> elements);
-  /** @brief 复制映射并规范排序。键限于布尔、有符号或无符号整数、字符串和
+  /** @brief 复制映射并规范排序。键限于有符号或无符号整数、字符串和
    * GUID，大小写和整数种类参与判等。 */
   [[nodiscard]] static CAORS_API result<value> map(std::span<const map_entry> entries);
   /** @brief 包装分支和不可变内容。全局或域 GUID 为 nil 时返回错误。 */

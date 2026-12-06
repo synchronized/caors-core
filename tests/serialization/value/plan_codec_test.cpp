@@ -374,7 +374,7 @@ struct tagged_map {
       return e;
     if (auto e = out.begin_map(1))
       return e;
-    if (auto e = out.key(core::value{true}))
+    if (auto e = out.key(core::value{7U}))
       return e;
     if (auto e = out.begin_sequence(core::sequence_mode::identified, 1))
       return e;
@@ -411,8 +411,8 @@ TEST_CASE("Codec 的嵌套容器保留标签、键和元素身份并计入共享
   REQUIRE(map);
   auto key = map->key_at(0);
   REQUIRE(key);
-  REQUIRE(key->get_if<bool>());
-  CHECK(*key->get_if<bool>());
+  REQUIRE(key->get_if<std::uint64_t>());
+  CHECK(*key->get_if<std::uint64_t>() == 7);
   auto seq = map->at(0);
   REQUIRE(seq);
   CHECK(seq->identity_at(0) == sample_id);
@@ -880,7 +880,7 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
     static data_schema schema() {
       return data_schema::build(
                  std::array<schema_node, 5>{schema_tagged{{{core::global_tag{sample_id}, 1}}},
-                                            schema_map{2, 3}, core::value_kind::boolean,
+                                            schema_map{2, 3}, core::value_kind::uint64,
                                             schema_sequence{4, core::sequence_mode::identified},
                                             core::value_kind::string})
           .value();
