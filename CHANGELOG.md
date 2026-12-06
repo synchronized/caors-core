@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- **Platform 与 Memory** 新增 Windows、Linux 虚拟地址区域及任务内线性 PMR 资源。支持按页提交与回收、显式释放重试；尾页部分失败后仍可使用和析构已有对象。Web 预留返回 `not_supported`。[任务内 arena](docs/reference/memory.md#任务内虚拟-arena) · [虚拟地址区域](docs/reference/platform.md#虚拟地址区域)
+
 ## v0.9.0 — 2026-12-06（alpha 源码）
 
 这是一次破坏性升级。请用同一套新头文件、公共宏、GLM 配置和运行库重新编译宿主与扩展模块。交付范围与已知限制见[版本说明](docs/versions/v0.9.0.md)。

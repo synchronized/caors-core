@@ -10,3 +10,4 @@
 #include "caors/memory/size_class_pool.h"
 #include "caors/memory/tracking.h"
 #include "caors/memory/unique_ptr.h"
+#include "caors/memory/virtual_arena.h"
