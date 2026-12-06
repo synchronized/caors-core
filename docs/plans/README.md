@@ -13,6 +13,10 @@
 
 ## 状态索引
 
+### v0.10.0 完整架构调整（规划中）
+
+[开发计划](greenfield-architecture.md)维护从独立消费原型到全库迁移和整版验收的阶段与决策。
+
 ### Foundation 重构（已发布，M09 下游待接入）
 
 - [活动开发计划](foundation-redesign.md)：M00–M09 任务、依赖和 P0 原型。M00–M08 随 v0.9.0 完成，M09 等待 Gneiss 实际接入。
