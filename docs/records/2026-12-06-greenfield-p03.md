@@ -17,8 +17,8 @@ v0.9.0 的 [type_id_of](../../include/caors/base/type_id.h) 对 T 移除顶层 c
 
 这组构建中，现有机制可以识别共同定义的类型，也会给语言层不同的同名局部类型分配相同编号。数字仅对该次进程有效。重复查询、顶层限定符归一化、void 无效、指针目标的 const 区分也已检查。可从实验工作树配置 `tests/prototypes/greenfield-p03` 为独立 CMake 工程，构建 Release 并运行 CTest。[Linux 运行记录](https://github.com/synchronized/caors-core/actions/runs/47623851733)
 
-## 登记时机待定
+## 登记时机的评审结论
 
 现有 [owned_object](../../include/caors/core/owned_object.h) 在构造时按值保存类型编号，[类型描述符](../../include/caors/meta/detail/type_descriptor_model.h)也在首次构造时记录编号。若允许同一类型先取模块私有编号、稍后改为共享编号，已保存的对象和描述符都会保留旧值。
 
-建议新加载的插件在发布对象或能力之前，为需要跨模块的类型完成共享登记。若该模块已经为某个类型发出私有编号，对该类型的补登记应返回冲突，并保留既有编号。该限制按类型生效，其他类型仍可登记。此处是候选公开契约，基线程序只测试现有实现。待登记时机确定后，继续验证模块域、共享能力、冲突与卸载重载。P03 仍在实施。
+评审已采纳[首次查询前完成共享登记的规则](../plans/greenfield/identity-core.md#identity)。上表记录的是 v0.9.0 基线；模块域、共享能力、迟登记冲突和卸载重载仍待候选原型验证。
