@@ -4,7 +4,7 @@
 set(TARGET_NAME caors)
 
 add_library(${TARGET_NAME} ${CAORS_EFFECTIVE_LIBRARY_TYPE})
-add_library(${TARGET_NAME}::${TARGET_NAME} ALIAS ${TARGET_NAME})
+set_target_properties(${TARGET_NAME} PROPERTIES EXPORT_NAME runtime)
 
 include(GNUInstallDirs)
 
@@ -41,7 +41,22 @@ target_sources(
 )
 
 target_compile_features(${TARGET_NAME} PUBLIC cxx_std_20)
-target_link_libraries(${TARGET_NAME} PUBLIC caors_glm)
+# 原型沿用现有二进制，仅把 GLM 的编译要求留给 Math 消费者。
+target_link_libraries(${TARGET_NAME} PRIVATE "$<BUILD_INTERFACE:caors_glm>")
+foreach(component IN ITEMS base platform memory identity data math)
+  add_library(p00_${component} INTERFACE)
+  add_library(caors::${component} ALIAS p00_${component})
+  set_target_properties(p00_${component} PROPERTIES EXPORT_NAME ${component})
+  target_link_libraries(p00_${component} INTERFACE ${TARGET_NAME})
+endforeach()
+target_link_libraries(p00_math INTERFACE caors_glm)
+add_library(p00_all INTERFACE)
+add_library(caors::caors ALIAS p00_all)
+set_target_properties(p00_all PROPERTIES EXPORT_NAME caors)
+target_link_libraries(p00_all INTERFACE p00_base p00_platform p00_memory p00_identity p00_data p00_math)
+install(TARGETS p00_base p00_platform p00_memory p00_identity p00_data EXPORT caorsTargets)
+install(TARGETS p00_math p00_all EXPORT caorsMathTargets)
+install(EXPORT caorsMathTargets NAMESPACE caors:: DESTINATION "${CAORS_INSTALL_CMAKEDIR}")
 caors_target_compile_warnings(${TARGET_NAME})
 if(WIN32)
   target_link_libraries(${TARGET_NAME} PRIVATE bcrypt)

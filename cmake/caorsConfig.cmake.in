@@ -4,13 +4,21 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
-if(NOT "@CAORS_EXTERNAL_GLM_VERSION@" STREQUAL "")
-  find_dependency(glm @CAORS_EXTERNAL_GLM_VERSION@ EXACT CONFIG)
-endif()
 if(NOT "@EMSCRIPTEN@")
   find_dependency(Threads)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/caorsTargets.cmake")
 
+if(NOT caors_FIND_COMPONENTS OR "math" IN_LIST caors_FIND_COMPONENTS OR "caors" IN_LIST caors_FIND_COMPONENTS)
+  if(NOT "@CAORS_EXTERNAL_GLM_VERSION@" STREQUAL "")
+    find_dependency(glm @CAORS_EXTERNAL_GLM_VERSION@ EXACT CONFIG)
+  endif()
+  include("${CMAKE_CURRENT_LIST_DIR}/caorsMathTargets.cmake")
+endif()
+foreach(component IN LISTS caors_FIND_COMPONENTS)
+  if(TARGET caors::${component})
+    set(caors_${component}_FOUND TRUE)
+  endif()
+endforeach()
 check_required_components(caors)
