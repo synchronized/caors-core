@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/meta/cap/scalar.h"
+#include "caors/meta/cap/sequence.h"
 #include "caors/meta/property.h"
 #include "caors/meta/value/any.h"
 #include "caors/platform/shared_library.h"
@@ -9,6 +11,7 @@
 
 #include <array>
 #include <cstdio>
+#include <vector>
 
 namespace {
 using namespace p03::meta_test;
@@ -29,9 +32,23 @@ bool exercise(meta::registry& registry, meta::type type, bool shared) {
   auto object = ctor->invoke(type, args);
   if (!object)
     return false;
-  const auto* value = property.get_ref(object->borrow()).try_get<int>();
+  const auto scalar = property.get_ref(object->borrow()).capability<meta::cap::scalar>();
+  auto values = type.find_property("values").get_ref(object->borrow());
+  if (values.try_get<std::vector<int>>())
+    return false;
+  const auto sequence = values.capability<meta::cap::sequence, meta::cap::access::read_write>();
+  std::int64_t value{};
+  if (!scalar || !scalar->read(value) || value != input || !sequence || sequence->size() != 2)
+    return false;
+  auto element =
+      sequence->at(1).try_borrow().capability<meta::cap::scalar, meta::cap::access::read_write>();
+  if (!element || !element->read(value) || value != input + 1 || !element->write(std::int64_t{90}))
+    return false;
+  const int* updated = sequence->at(1).try_borrow_const().try_get<int>();
+  if (!updated || *updated != 90)
+    return false;
   auto view = object->borrow().capability<reader>();
-  return value && *value == input && (shared ? view && view->read() == input : !view);
+  return shared ? view && view->read() == input : !view;
 }
 
 bool generation(shared_library& left, shared_library& right, p03::shared_key<reader> key,

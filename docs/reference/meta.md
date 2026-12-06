@@ -143,7 +143,17 @@ caors::type_id id = registry.resolve("game.player").id();
 CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里的稳定身份仍使用 `guid`，
 必要时再结合类型名和版本迁移策略。完整约束见 [DLL 与插件使用规范](../guides/plugin-integration.md)。
 
-已知 C++ 类型时可用 `registry.find_type<T>()` 查询；持有 CAORS 运行期编号时可用 `registry.find_type(id)` 查询。
+已知 C++ 类型时用 `registry.find_type<T>()` 查询，持有 CAORS 运行期编号时用 `registry.find_type(id)` 查询。
+需要访问派生属性的编辑器可以接收保留具体类型的借用视图。以下示例假定 `boss` 已在该注册表登记，且派生自 `enemy`。
+
+```cpp
+boss object;
+auto view = caors::meta::make_any_ref(registry.find_type<boss>(), object);
+inspect(view);  // inspect 在 object 存活期间通过 view.get_type() 查询派生属性。
+```
+
+从 `enemy&` 创建的借用视图描述 `enemy`。把 `boss` 的类型描述与 `enemy&` 强行配对会得到空视图。
+通过 Meta 构造具体对象时，拥有对象的 `borrow()` 可直接提供相应的借用视图。
 
 ### 稳定类型 GUID
 
