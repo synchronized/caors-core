@@ -30,8 +30,14 @@ cmake --build build/p11
 ctest --test-dir build/p11 --output-on-failure
 ```
 
-## 待评审的游戏侧取舍
+## 任务内 PMR 容器验证
 
-建议首版只在完整空闲尾页上扩容或回收。提交全部成功后才推进分配游标。若系统可能已改变部分尾页，返回错误，停止该 arena 的后续分配及页操作。调用方仍可使用和析构原有对象，等借用结束再整段释放。参数校验失败发生在系统调用前，不需要停用 arena。游戏侧只需处理本次申请失败，后续新分配可由宿主转交另一个 arena。
+[实验提交 a8ca80c8](https://github.com/synchronized/caors-core/commit/a8ca80c8) 在同一 reservation 中构造一个任务资源，存量对象容器和临时字节容器均使用它。分别在追加和回收多个尾页时完成第一页操作，再注入失败。独立查询实际页权限，并验证以下行为：
 
-另一种需求是在同一 reservation 内绕过损坏范围继续分配。这要求记录或重新确认页状态，并维护恢复、重试与复用规则。当前原型只验证权限、内容和释放行为。两种策略的开销、生产接口的边界校验及析构时系统拒绝释放的处置尚待实现和验收。macOS 需要原生后端与运行环境才能验收。本次没有性能结论。
+- 超出预留容量的请求被拒绝，游标保持原位；随后临时容器仍能跨页增长，销毁后可以回收完整的空闲尾页。
+- 扩容失败时，`vector::reserve` 报告 `std::bad_alloc`。扩容和 trim 两条部分失败路径均拒绝后续单字节分配与 trim。
+- 存量容器的大小、容量、元素地址和值保持有效。元素仍可写，作用域结束时析构一次，随后整段释放。Web 仅验证显式不支持 VM。
+
+在该提交上复验 Windows x64 MSVC Debug、Release 和 Web 单线程 Release 均通过。[Linux GCC 与 Clang 定向运行](https://github.com/synchronized/caors-core/actions/runs/47659925476)的两项 Release 用例均通过。
+
+游戏侧采用的行为维护在 [Arena 设计](../plans/greenfield/memory-containers.md#6-arenam-arena)。原型只覆盖上述分配和尾页场景。生产接口、析构时系统拒绝整段释放的处置，以及 macOS 原生后端和验证仍待完成。本次未测量性能。

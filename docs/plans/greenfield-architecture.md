@@ -24,7 +24,7 @@
 
 [提交 1e5d986b](https://github.com/synchronized/caors-core/commit/1e5d986b) 在 Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 上均通过 `caors.error`。Windows 实际运行 10 个用例、70 个断言。同一提交的 [Linux 常规 CI](https://github.com/synchronized/caors-core/actions/runs/47654482161) 六项均通过，覆盖 GCC 与 Clang 的共享和静态 Release，以及 Clang ASan、UBSan。此证据覆盖 B-ERR-04 的跨态保证；其他 Base 原语按各自验收项推进。
 
-Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上复现了单次跨页提交失败后，部分页面已经可写。首版线性 arena 遇到尾部部分失败后是否停止接纳新分配，待评审。
+Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上复现了单次跨页提交失败后，部分页面已经可写。首版采用[任务内 arena 失败契约](greenfield/memory-containers.md#6-arenam-arena)，原型已用 PMR 容器验证。公开 VM 接口仍需确定析构时整段释放失败的处置。
 
 ## 开发顺序
 
