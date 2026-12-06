@@ -6,6 +6,10 @@
 #include "caors/base/compiler_type_name.h"
 #include "caors/base/export.h"
 
+#if defined(CAORS_P03_META_DOMAIN)
+#include "p03_module_domain.h"
+#endif
+
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
@@ -41,6 +45,11 @@ namespace detail {
  * 共享同一 Runtime 的模块须使用兼容工具链、ABI 和一致的命名类型定义。
  * 局部和匿名类型仅供本模块使用。编号仅在本进程有效。
  */
+#if defined(CAORS_P03_META_DOMAIN)
+template <class T> [[nodiscard]] CAORS_LOCAL type_id type_id_of() noexcept {
+  return type_id{p03::module_domain().query<T>()};
+}
+#else
 template <class T> [[nodiscard]] type_id type_id_of() noexcept {
   using type = std::remove_cvref_t<T>;
   if constexpr (std::is_void_v<type>)
@@ -51,6 +60,8 @@ template <class T> [[nodiscard]] type_id type_id_of() noexcept {
     return id;
   }
 }
+
+#endif
 
 } // namespace caors::base
 

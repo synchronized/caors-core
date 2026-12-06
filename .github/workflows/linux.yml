@@ -160,3 +160,9 @@ jobs:
           cmake -S tests/prototypes/greenfield-p03 -B build/p03 -G Ninja -DCMAKE_BUILD_TYPE=Release -DP03_HIDE_PLUGIN_SYMBOLS=${{ matrix.hidden }} -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=${{ matrix.ipo }}
           cmake --build build/p03
           ctest --test-dir build/p03 -V
+      - name: 运行完整 Meta 的模块域集成用例
+        if: matrix.ipo == 'OFF'
+        run: |
+          cmake -S tests/prototypes/greenfield-p03/meta -B build/p03-meta -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/p03-meta --target p03_meta_host
+          ctest --test-dir build/p03-meta --output-on-failure
