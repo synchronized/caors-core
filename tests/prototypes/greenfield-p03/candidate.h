@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "domain.h"
+#include "scalar_probe.h"
 
 namespace p03 {
 struct draw_mesh {};
@@ -16,7 +16,7 @@ struct plugin_api {
   id (*local)(domain&);
   id (*local_capability)(domain&);
   binding (*bind_integer)(domain&, shared_key<int>);
-  id (*integer)(domain&);
+  samples::result (*scalars)(domain&);
   id (*draw_other_tu)(domain&);
   void (*on_unload)(unsigned*);
 };

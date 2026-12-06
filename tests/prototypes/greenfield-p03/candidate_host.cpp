@@ -4,6 +4,7 @@
 #include "candidate.h"
 #include "caors/platform/shared_library.h"
 
+#include <algorithm>
 #include <array>
 #include <barrier>
 #include <cstdio>
@@ -60,8 +61,35 @@ bool concurrent(domain& host, const plugin_api& api) {
   return true;
 }
 
+bool check_scalars(domain& host, domain& left, domain& right, const plugin_api& a,
+                   const plugin_api& b) {
+  const auto expected = samples::query(host);
+  const auto first = a.scalars(left);
+  const auto second = b.scalars(right);
+  const auto types = samples::types();
+  const auto end_of_list = types.begin() + 13;
+  for (std::size_t i = 0; i < types.size(); ++i) {
+    const bool shared = std::find(types.begin(), end_of_list, types[i]) != end_of_list;
+    if (!expected[i] || !first[i] || !second[i] || (expected[i] == first[i]) != shared ||
+        (expected[i] == second[i]) != shared || (first[i] == second[i]) != shared)
+      return false;
+    for (std::size_t j = 0; j < i; ++j) {
+      const bool alias = types[i] == types[j];
+      if ((expected[i] == expected[j]) != alias || (first[i] == first[j]) != alias ||
+          (second[i] == second[j]) != alias)
+        return false;
+    }
+  }
+  const auto integer = host.declare_shared<int>();
+  return a.bind_integer(left, integer) == binding::duplicate &&
+         b.bind_integer(right, integer) == binding::duplicate &&
+         a.bind_integer(left, {}) == binding::missing;
+}
+
 bool generation(domain& host, const plugin_api& a, const plugin_api& b, id& previous) {
   domain left, right;
+  if (!check_scalars(host, left, right, a, b))
+    return false;
   const auto shared = host.declare_shared<draw_mesh>();
   const auto late = host.declare_shared<late_type>();
   const auto draw = host.query<draw_mesh>();
@@ -76,14 +104,6 @@ bool generation(domain& host, const plugin_api& a, const plugin_api& b, id& prev
       b.late(right) != host.query<late_type>())
     return false;
 
-  // 对照宿主向插件的反射构造器传入 int；左侧先查询，右侧先绑定。
-  const auto integer = host.declare_shared<int>();
-  const auto host_int = host.query<int>();
-  const auto left_int = a.integer(left);
-  if (left_int == host_int || a.bind_integer(left, integer) != binding::conflict ||
-      a.integer(left) != left_int || b.bind_integer(right, integer) != binding::added ||
-      b.integer(right) != host_int)
-    return false;
   domain another_authority;
   if (a.bind_draw(left, {}) != binding::missing || a.bind_draw(left, shared) != binding::added ||
       a.bind_draw(left, host.declare_shared<draw_mesh>()) != binding::duplicate ||

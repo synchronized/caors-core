@@ -21,6 +21,17 @@ id issue() {
   }
 }
 
+const detail::scalar_table& runtime_scalars() {
+  static const auto table = [] {
+    detail::scalar_table ids{};
+    for (auto slot : detail::scalars::slots)
+      if (!ids[slot])
+        ids[slot] = issue();
+    return ids;
+  }();
+  return table;
+}
+
 struct entry {
   id value;
   bool shared;
@@ -32,7 +43,7 @@ struct domain::state {
   std::unordered_map<const void*, entry> entries;
 };
 
-domain::domain() : state_(std::make_unique<state>()) {}
+domain::domain() : scalars_(runtime_scalars()), state_(std::make_unique<state>()) {}
 domain::~domain() = default;
 
 id domain::resolve(const void* token) {
@@ -56,8 +67,6 @@ id domain::declare(const void* token) {
 }
 
 binding domain::attach(const void* token, id key) {
-  if (!key)
-    return binding::missing;
   std::lock_guard guard(state_->mutex);
   const auto [pos, inserted] = state_->entries.try_emplace(token, entry{key, true});
   if (inserted)
