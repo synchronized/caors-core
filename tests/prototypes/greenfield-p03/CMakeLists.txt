@@ -18,7 +18,6 @@ endif()
 
 foreach(plugin IN ITEMS first second)
   add_library(${plugin} SHARED module.cpp)
-  set_target_properties(${plugin} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS YES)
   target_compile_definitions(${plugin} PRIVATE P03_QUERY=query_${plugin})
   target_link_libraries(${plugin} PRIVATE identity_runtime)
 endforeach()

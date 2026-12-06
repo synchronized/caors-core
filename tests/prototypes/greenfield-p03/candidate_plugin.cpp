@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "candidate.h"
+#include "plugin_export.h"
 
 namespace p03 {
 CAORS_LOCAL id draw_from_other_tu(domain&);
@@ -18,11 +19,6 @@ struct lifetime {
   }
 } module;
 }
-#if defined(_WIN32)
-#define P03_EXPORT __declspec(dllexport)
-#else
-#define P03_EXPORT __attribute__((visibility("default")))
-#endif
 extern "C" P03_EXPORT void load_candidate(p03::plugin_api* api) {
   *api = {[](domain& d, shared_key<draw_mesh> key) { return d.bind(key); },
           [](domain& d, shared_key<late_type> key) { return d.bind(key); },
