@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/guid.h"
 #include "caors/base/string.h"
+#include "caors/core/detail/scalar_identity.h"
 
 #include <chrono>
 #include <filesystem>
@@ -16,11 +16,7 @@ namespace caors::core {
 
 /** @brief 原生类型的声明名称。可特化 value，名称文本须在程序运行期间有效。 */
 template <typename T> struct type_name_traits {
-  static constexpr std::string_view value{};
-};
-
-template <> struct type_name_traits<bool> {
-  static constexpr std::string_view value = "bool";
+  static constexpr std::string_view value = detail::scalar_identity_v<T>.name;
 };
 
 template <> struct type_name_traits<char> {
@@ -28,51 +24,43 @@ template <> struct type_name_traits<char> {
 };
 
 template <> struct type_name_traits<signed char> {
-  static constexpr std::string_view value = "signed_char";
+  static constexpr auto value = detail::scalar_name_or<signed char>("signed_char");
 };
 
 template <> struct type_name_traits<unsigned char> {
-  static constexpr std::string_view value = "unsigned_char";
+  static constexpr auto value = detail::scalar_name_or<unsigned char>("unsigned_char");
 };
 
 template <> struct type_name_traits<short> {
-  static constexpr std::string_view value = "short";
+  static constexpr auto value = detail::scalar_name_or<short>("short");
 };
 
 template <> struct type_name_traits<unsigned short> {
-  static constexpr std::string_view value = "unsigned_short";
+  static constexpr auto value = detail::scalar_name_or<unsigned short>("unsigned_short");
 };
 
 template <> struct type_name_traits<int> {
-  static constexpr std::string_view value = "int";
+  static constexpr auto value = detail::scalar_name_or<int>("int");
 };
 
 template <> struct type_name_traits<unsigned int> {
-  static constexpr std::string_view value = "unsigned_int";
+  static constexpr auto value = detail::scalar_name_or<unsigned int>("unsigned_int");
 };
 
 template <> struct type_name_traits<long> {
-  static constexpr std::string_view value = "long";
+  static constexpr auto value = detail::scalar_name_or<long>("long");
 };
 
 template <> struct type_name_traits<unsigned long> {
-  static constexpr std::string_view value = "unsigned_long";
+  static constexpr auto value = detail::scalar_name_or<unsigned long>("unsigned_long");
 };
 
 template <> struct type_name_traits<long long> {
-  static constexpr std::string_view value = "long_long";
+  static constexpr auto value = detail::scalar_name_or<long long>("long_long");
 };
 
 template <> struct type_name_traits<unsigned long long> {
-  static constexpr std::string_view value = "unsigned_long_long";
-};
-
-template <> struct type_name_traits<float> {
-  static constexpr std::string_view value = "float";
-};
-
-template <> struct type_name_traits<double> {
-  static constexpr std::string_view value = "double";
+  static constexpr auto value = detail::scalar_name_or<unsigned long long>("unsigned_long_long");
 };
 
 template <> struct type_name_traits<long double> {

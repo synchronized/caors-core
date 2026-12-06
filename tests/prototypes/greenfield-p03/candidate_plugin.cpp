@@ -28,6 +28,7 @@ extern "C" P03_EXPORT void load_candidate(p03::plugin_api* api) {
           [](domain& d) { return d.query<local_cap>(); },
           [](domain& d, shared_key<int> key) { return d.bind(key); },
           samples::query,
+          samples::declarations,
           draw_from_other_tu,
           [](unsigned* closes) { module.closes = closes; }};
 }

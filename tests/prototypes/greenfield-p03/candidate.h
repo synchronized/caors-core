@@ -17,6 +17,7 @@ struct plugin_api {
   id (*local_capability)(domain&);
   binding (*bind_integer)(domain&, shared_key<int>);
   samples::result (*scalars)(domain&);
+  samples::metadata (*declarations)();
   id (*draw_other_tu)(domain&);
   void (*on_unload)(unsigned*);
 };

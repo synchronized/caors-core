@@ -8,7 +8,9 @@
 #include <array>
 #include <barrier>
 #include <cstdio>
+#include <fstream>
 #include <map>
+#include <set>
 #include <thread>
 
 namespace {
@@ -86,6 +88,46 @@ bool check_scalars(domain& host, domain& left, domain& right, const plugin_api& 
          a.bind_integer(left, {}) == binding::missing;
 }
 
+bool verify_declarations(const plugin_api& a, const plugin_api& b, const char* golden_file) {
+  const auto local = samples::declarations();
+  if (a.declarations() != local || b.declarations() != local)
+    return false;
+
+  // 用独立的历史样本固定名字和 UUID；同宽的其他原生类型不能借用此身份。
+  const std::map<std::type_index, std::string_view> canonical{
+      {typeid(bool), "bool"},         {typeid(std::int8_t), "i8"},
+      {typeid(std::uint8_t), "u8"},   {typeid(std::int16_t), "i16"},
+      {typeid(std::uint16_t), "u16"}, {typeid(std::int32_t), "i32"},
+      {typeid(std::uint32_t), "u32"}, {typeid(std::int64_t), "i64"},
+      {typeid(std::uint64_t), "u64"}, {typeid(float), "f32"},
+      {typeid(double), "f64"}};
+  std::ifstream input(golden_file);
+  std::map<std::string, caors::guid, std::less<>> frozen;
+  std::set<caors::guid> ids;
+  for (std::string name, text; input >> name;) {
+    if (!(input >> text))
+      return false;
+    const auto guid = caors::guid::parse(text);
+    if (!guid || guid->is_nil() || !ids.insert(*guid).second || !frozen.emplace(name, *guid).second)
+      return false;
+  }
+  if (!input.eof() || frozen.size() != canonical.size())
+    return false;
+  const auto types = samples::types();
+  for (std::size_t i = 0; i < types.size(); ++i) {
+    const auto entry = canonical.find(types[i]);
+    if (entry == canonical.end()) {
+      if (!local[i].guid.is_nil())
+        return false;
+      continue;
+    }
+    const auto golden = frozen.find(entry->second);
+    if (golden == frozen.end() || local[i].name != entry->second || local[i].guid != golden->second)
+      return false;
+  }
+  return true;
+}
+
 bool generation(domain& host, const plugin_api& a, const plugin_api& b, id& previous) {
   domain left, right;
   if (!check_scalars(host, left, right, a, b))
@@ -130,7 +172,7 @@ bool generation(domain& host, const plugin_api& a, const plugin_api& b, id& prev
 }
 
 int main(int argc, char** argv) {
-  if (argc != 4)
+  if (argc != 5)
     return 2;
   const auto mode =
       std::string_view(argv[3]) == "global" ? library_load_mode::global : library_load_mode::local;
@@ -147,7 +189,7 @@ int main(int argc, char** argv) {
       return 1;
     a.on_unload(&closed);
     b.on_unload(&closed);
-    if (!generation(host, a, b, previous))
+    if (!verify_declarations(a, b, argv[4]) || !generation(host, a, b, previous))
       return 1;
     if (!right.value().close() || !left.value().close() || closed != (round + 1) * 2)
       return 1;

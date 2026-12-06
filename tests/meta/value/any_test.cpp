@@ -226,7 +226,7 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
 
   caors::any_ref reference = caors::meta::make_any_ref(values);
   REQUIRE(reference.valid());
-  CHECK(reference.get_type().name() == "std.vector<std.vector<int>>");
+  CHECK(reference.get_type().name() == "std.vector<std.vector<i32>>");
 
   auto outer =
       reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
@@ -237,7 +237,7 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
   REQUIRE(row_type);
   CHECK(row_type.id());
   CHECK_FALSE(caors::meta::detail::type_access::registered_data_of(row_type));
-  CHECK(row_type.name() == "std.vector<int>");
+  CHECK(row_type.name() == "std.vector<i32>");
 
   caors::any_ref first_row = outer.at(0).try_borrow();
   REQUIRE(first_row.valid());
@@ -280,7 +280,7 @@ TEST_CASE("meta any - static type fields do not require container type registrat
   REQUIRE(reflected);
   auto values_field = reflected.find_property("values");
   REQUIRE(values_field);
-  CHECK(values_field.get_type().name() == "std.vector<std.vector<int>>");
+  CHECK(values_field.get_type().name() == "std.vector<std.vector<i32>>");
   CHECK(values_field.size() == sizeof(std::vector<std::vector<int>>));
   CHECK(values_field.alignment() == alignof(std::vector<std::vector<int>>));
   CHECK(values_field.get_type().capability<caors::meta::cap::sequence>());
@@ -372,7 +372,7 @@ TEST_CASE("meta any - stores copied values", "[meta]") {
 
   CHECK(stored.valid());
   CHECK(stored.get_type().id() == caors::any::from(0).get_type().id());
-  CHECK(stored.get_type().name() == "int");
+  CHECK(stored.get_type().name() == "i32");
   CHECK(stored.matches_type<int>());
   CHECK(stored.size() == sizeof(int));
   CHECK(stored.alignment() == alignof(int));

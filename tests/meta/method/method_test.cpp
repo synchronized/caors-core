@@ -66,14 +66,14 @@ TEST_CASE("meta - method view describes member function signatures", "[meta]") {
   CHECK_FALSE(add.get_return_type());
   REQUIRE(add.parameter_count() == 1);
   REQUIRE(add.get_parameter_type(0).has_value());
-  CHECK(add.get_parameter_type(0)->id() == registered_type_id(test_registry, "int"));
-  CHECK(add.get_parameter_type(0)->name() == "int");
+  CHECK(add.get_parameter_type(0)->id() == registered_type_id(test_registry, "i32"));
+  CHECK(add.get_parameter_type(0)->name() == "i32");
 
   const caors::meta::method score = require_method(reflected, "score");
   CHECK(score.name() == "score");
   CHECK(score.const_method());
-  CHECK(score.get_return_type().id() == registered_type_id(test_registry, "int"));
-  CHECK(score.get_return_type().name() == "int");
+  CHECK(score.get_return_type().id() == registered_type_id(test_registry, "i32"));
+  CHECK(score.get_return_type().name() == "i32");
   CHECK(score.parameter_count() == 0);
   CHECK(score.parameters().empty());
 

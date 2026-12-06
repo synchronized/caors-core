@@ -27,14 +27,14 @@ TEST_CASE("meta - associative property view exposes key and value metadata", "[m
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::associative>());
-  CHECK(values.get_type().name() == "caors.unordered_map<int,int>");
+  CHECK(values.get_type().name() == "caors.unordered_map<i32,i32>");
   CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().id() ==
-        registered_type_id(test_registry, "int"));
-  CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().name() == "int");
+        registered_type_id(test_registry, "i32"));
+  CHECK(values.get_type().capability<caors::meta::cap::associative>().key_type().name() == "i32");
   CHECK(values.get_type().capability<caors::meta::cap::associative>().mapped_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
   CHECK(values.get_type().capability<caors::meta::cap::associative>().mapped_type().name() ==
-        "int");
+        "i32");
 }
 
 // 原测试文件：meta_associative_associative_view_supports_dynamic_operations_test.cpp
@@ -62,8 +62,8 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
   auto host = values.get_ref(caors::meta::make_any_ref(reflected, instance));
   auto facade = host.get_type().capability<cap::associative>();
   REQUIRE(facade);
-  CHECK(facade.key_type().id() == registered_type_id(test_registry, "int"));
-  CHECK(facade.mapped_type().name() == "int");
+  CHECK(facade.key_type().id() == registered_type_id(test_registry, "i32"));
+  CHECK(facade.mapped_type().name() == "i32");
   auto map = facade.bind<cap::access::read_write>(host);
   REQUIRE(map);
   int k = 7;
@@ -116,17 +116,17 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::set>());
-  CHECK(values.get_type().name() == "caors.unordered_set<int>");
+  CHECK(values.get_type().name() == "caors.unordered_set<i32>");
   CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().id() ==
-        registered_type_id(test_registry, "int"));
-  CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().name() == "int");
+        registered_type_id(test_registry, "i32"));
+  CHECK(values.get_type().capability<caors::meta::cap::set>().key_type().name() == "i32");
 
   hash_set_holder instance{};
   namespace cap = caors::meta::cap;
   auto host = values.get_ref(caors::meta::make_any_ref(reflected, instance));
   auto facade = host.get_type().capability<cap::set>();
   REQUIRE(facade);
-  CHECK(facade.key_type().name() == "int");
+  CHECK(facade.key_type().name() == "i32");
   auto set = facade.bind<cap::access::read_write>(host);
   REQUIRE(set);
   int k = 11;

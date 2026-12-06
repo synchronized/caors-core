@@ -74,7 +74,7 @@ TEST_CASE("meta - property view describes composite traits", "[meta]") {
   const caors::meta::property pair = require_property(reflected, "pair");
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>());
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
         registered_type_id(test_registry, "caors.string"));
 
@@ -108,8 +108,8 @@ TEST_CASE("meta - property view describes field layout", "[meta]") {
 
   CHECK(field.valid());
   CHECK(field.name() == "health");
-  CHECK(field.get_type().id() == registered_type_id(test_registry, "float"));
-  CHECK(field.get_type().name() == "float");
+  CHECK(field.get_type().id() == registered_type_id(test_registry, "f32"));
+  CHECK(field.get_type().name() == "f32");
   CHECK(field.offset() == offsetof(field_layout_actor, health));
   CHECK(field.writable());
   CHECK(field.size() == sizeof(float));
@@ -169,12 +169,12 @@ TEST_CASE("meta - property view describes sequence traits", "[meta]") {
   const caors::meta::property sequence = require_property(reflected, "sequence");
   CHECK(sequence.get_type().capability<caors::meta::cap::sequence>());
   CHECK(sequence.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
 
   const caors::meta::property span = require_property(reflected, "span");
   CHECK(span.get_type().capability<caors::meta::cap::sequence>());
   CHECK(span.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        registered_type_id(test_registry, "int"));
+        registered_type_id(test_registry, "i32"));
 }
 
 // 原测试文件：meta_property_property_view_describes_value_and_enum_traits_test.cpp
@@ -189,7 +189,7 @@ TEST_CASE("meta - property view describes value and enum traits", "[meta]") {
 
   const caors::meta::property value = require_property(reflected, "value");
   CHECK(value.get_type().valid());
-  CHECK(value.get_type().id() == registered_type_id(test_registry, "int"));
+  CHECK(value.get_type().id() == registered_type_id(test_registry, "i32"));
 
   const caors::meta::property enumeration = require_property(reflected, "color");
   CHECK(enumeration.get_type().capability<caors::meta::cap::enumeration>());
@@ -517,6 +517,6 @@ TEST_CASE("meta - type view stores and finds fields", "[meta]") {
 
   auto health = type.find_property("health");
   REQUIRE(health);
-  CHECK(health.get_type().name() == "float");
+  CHECK(health.get_type().name() == "f32");
   CHECK_FALSE(type.find_property("missing"));
 }

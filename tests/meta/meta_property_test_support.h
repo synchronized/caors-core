@@ -276,46 +276,46 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
     return type.id();
   }
 
-  if (name == "int") {
+  if (name == "i32") {
     return caors::meta::resolve<int>().id();
   }
-  if (name == "float") {
+  if (name == "f32") {
     return caors::meta::resolve<float>().id();
   }
   if (name == "caors.string") {
     return caors::meta::resolve<caors::string>().id();
   }
-  if (name == "caors.vector<int>") {
+  if (name == "caors.vector<i32>") {
     return caors::meta::resolve<caors::vector<int>>().id();
   }
-  if (name == "caors.list<int>") {
+  if (name == "caors.list<i32>") {
     return caors::meta::resolve<caors::list<int>>().id();
   }
-  if (name == "std.array<int,3>") {
+  if (name == "std.array<i32,3>") {
     return caors::meta::resolve<std::array<int, 3>>().id();
   }
-  if (name == "std.span<int>") {
+  if (name == "std.span<i32>") {
     return caors::meta::resolve<std::span<int>>().id();
   }
-  if (name == "std.span<int,3>") {
+  if (name == "std.span<i32,3>") {
     return caors::meta::resolve<std::span<int, 3>>().id();
   }
-  if (name == "std.pair<int,caors.string>") {
+  if (name == "std.pair<i32,caors.string>") {
     return caors::meta::resolve<std::pair<int, caors::string>>().id();
   }
-  if (name == "std.tuple<int,caors.string,float>") {
+  if (name == "std.tuple<i32,caors.string,f32>") {
     return caors::meta::resolve<std::tuple<int, caors::string, float>>().id();
   }
-  if (name == "std.variant<int,caors.string,float>") {
+  if (name == "std.variant<i32,caors.string,f32>") {
     return caors::meta::resolve<std::variant<int, caors::string, float>>().id();
   }
   if (name == "test.custom_sequence<int>") {
     return caors::meta::resolve<test_meta::custom_sequence<int>>().id();
   }
-  if (name == "caors.unordered_map<int,int>") {
+  if (name == "caors.unordered_map<i32,i32>") {
     return caors::meta::resolve<caors::base::unordered_map<int, int>>().id();
   }
-  if (name == "caors.unordered_set<int>") {
+  if (name == "caors.unordered_set<i32>") {
     return caors::meta::resolve<caors::base::unordered_set<int>>().id();
   }
   if (name == "caors.test.meta.color") {

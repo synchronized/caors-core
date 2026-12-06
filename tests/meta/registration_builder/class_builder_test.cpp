@@ -61,13 +61,13 @@ TEST_CASE("meta - registration builder infers built-in field types", "[meta]") {
 
   auto id = reflected.find_property("id");
   REQUIRE(id);
-  CHECK(id.get_type().name() == "int");
-  CHECK(id.get_type().id() == registered_type_id(test_registry, "int"));
+  CHECK(id.get_type().name() == "i32");
+  CHECK(id.get_type().id() == registered_type_id(test_registry, "i32"));
 
   auto health = reflected.find_property("health");
   REQUIRE(health);
-  CHECK(health.get_type().name() == "float");
-  CHECK(health.get_type().id() == registered_type_id(test_registry, "float"));
+  CHECK(health.get_type().name() == "f32");
+  CHECK(health.get_type().id() == registered_type_id(test_registry, "f32"));
 
   builder_actor instance{3, 80.0F};
   CHECK(id.try_set<int>(caors::meta::make_any_ref(reflected, instance), 10));

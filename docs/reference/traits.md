@@ -29,7 +29,9 @@ template <> struct caors::core::type_guid_traits<game::actor> {
 };
 ```
 
-通过 `core::declared_type_name<T>()` 和 `core::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref，未声明时分别返回空视图和 nil GUID。Meta 可以组合出 `std.vector<int>` 等容器名称，Core 查询仅返回 trait 的声明值。
+通过 `core::declared_type_name<T>()` 和 `core::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref，未声明时分别返回空视图和 nil GUID。Meta 可以组合出 `std.vector<i32>` 等容器名称，Core 查询仅返回 trait 的声明值。
+
+规范标量使用固定名称和 GUID。名称为 `bool`、`i8/u8`、`i16/u16`、`i32/u32`、`i64/u64`、`f32/f64`，其中斜杠分隔不同类型。同一 ABI 的原生类型别名复用相同声明，宽度相同的独立类型保留各自身份。具体 GUID 见[标量身份表](../../include/caors/core/detail/scalar_identity.h)。
 
 注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 

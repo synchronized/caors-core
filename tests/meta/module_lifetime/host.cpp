@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/type_guid.h"
 #include "caors/meta/error.h"
 #include "caors/platform/shared_library.h"
 #include "caors/serialization/metadata.h"
@@ -177,9 +178,14 @@ int main(int argc, char** argv) {
       return fail("未找到插件登记的对象工厂或无参构造");
     auto created_owner = object_factory->invoke(reflected_object, {}, &object_resource);
     auto default_owned = default_constructor->invoke(reflected);
+    const auto integer_type = caors::meta::resolve<int>(registry);
+    if (reflected_property.get_type().name() != "i32" ||
+        reflected_property.get_type().guid() != caors::core::declared_type_guid<std::int32_t>() ||
+        integer_type.guid() != reflected_property.get_type().guid())
+      return fail("插件属性与宿主构造实参的标量身份不一致");
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
-        caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
+        caors::meta::make_any_ref(integer_type, constructor_input))};
     const auto* constructor = reflected.find_construction(
         caors::meta::construction_source::constructor, constructor_arguments);
     if (!constructor)

@@ -51,7 +51,7 @@ TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta
   static_assert(core::declared_type_guid<volatile identified_type&&>() == declared_guid);
   static_assert(core::declared_type_guid<identified_type*>().is_nil());
   static_assert(core::declared_type_name<std::vector<int>>().empty());
-  CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<int>");
+  CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<i32>");
 
   constexpr auto assigned = guid::literal("eae8e622-d495-469a-80b2-30ad0542c43e");
   meta::registry_builder builder;
@@ -84,11 +84,11 @@ TEST_CASE("两个注册代可以为同一容器指定各自的名称", "[meta]")
   CHECK(editor_registry.resolve("editor.scores").same_context_type(editor_type));
   CHECK_FALSE(game_registry.resolve("editor.scores"));
   CHECK_FALSE(editor_registry.resolve("game.scores"));
-  CHECK_FALSE(game_registry.resolve("std.vector<int>"));
+  CHECK_FALSE(game_registry.resolve("std.vector<i32>"));
   REQUIRE(game_type.metadata().find<int>());
   CHECK(*game_type.metadata().find<int>() == 7);
   CHECK_FALSE(editor_type.metadata().find<int>());
-  CHECK(meta::resolve<scores>().name() == "std.vector<int>");
+  CHECK(meta::resolve<scores>().name() == "std.vector<i32>");
 }
 
 TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
@@ -98,20 +98,38 @@ TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
   SECTION("正式登记") { REQUIRE_FALSE(builder.type<scores>({}).commit()); }
   SECTION("仅登记扩展") { REQUIRE_FALSE(builder.extend<scores>().metadata(7).commit()); }
   const auto registry = builder.build().value();
-  CHECK(registry.resolve("std.vector<int>").same_context_type(registry.resolve<scores>()));
+  CHECK(registry.resolve("std.vector<i32>").same_context_type(registry.resolve<scores>()));
 }
 
 TEST_CASE("组合名称保留空参数列表、零容量和未知元素的语义", "[meta]") {
   using namespace caors;
   CHECK(meta::resolve<std::tuple<>>().name() == "std.tuple<>");
-  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() == "std.array<std.vector<int>,0>");
+  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() == "std.array<std.vector<i32>,0>");
   CHECK(meta::resolve<std::tuple<int, identified_type>>().name().empty());
 }
 
 TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
-  CHECK(caors::core::type_name_traits<int>::value == "int");
-  CHECK(caors::core::type_name_traits<float>::value == "float");
+  CHECK(caors::core::type_name_traits<int>::value == "i32");
+  CHECK(caors::core::type_name_traits<float>::value == "f32");
   CHECK(caors::core::type_name_traits<bool>::value == "bool");
+}
+
+TEST_CASE("标量的规范身份用于反射查找并拒绝覆盖", "[meta]") {
+  using namespace caors;
+  constexpr auto fixed = core::declared_type_guid<std::int32_t>();
+  static_assert(!fixed.is_nil());
+  meta::registry_builder builder;
+  CHECK(builder.type<std::int32_t>({}, "int").commit() ==
+        meta::registration_errc::inconsistent_type);
+  CHECK(builder.type<std::int32_t>(core::declared_type_guid<std::uint32_t>()).commit() ==
+        meta::registration_errc::inconsistent_type);
+  REQUIRE_FALSE(builder.type<std::int32_t>({}).commit());
+  const auto registry = builder.build().value();
+  const auto registered = registry.resolve(fixed);
+  REQUIRE(registered);
+  CHECK(registered.same_context_type(registry.resolve("i32")));
+  CHECK(registered.same_context_type(registry.resolve<const std::int32_t&>()));
+  CHECK_FALSE(registry.resolve("int"));
 }
 
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {

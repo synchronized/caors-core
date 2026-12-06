@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/core/type_guid.h"
 #include "caors/meta/cap/identity_reference.h"
 #include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/cap/scalar.h"
@@ -202,7 +203,7 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   using contract = meta::cap::scalar;
   meta::registry_builder builder;
   auto binding = meta::cap::model<contract, shifted_float>::make();
-  REQUIRE_FALSE(builder.type<float>(guid::literal("e05128d1-51b9-41f2-85d7-048a18ba278e"))
+  REQUIRE_FALSE(builder.type<float>(core::declared_type_guid<float>())
                     .capability<contract>(binding)
                     .commit());
   auto registry = builder.build().value();

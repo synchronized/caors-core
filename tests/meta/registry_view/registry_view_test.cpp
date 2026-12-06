@@ -187,8 +187,8 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
   REQUIRE(id);
   CHECK(id.valid());
   CHECK(id.name() == "id");
-  CHECK(id.get_type().name() == "int");
-  CHECK(id.get_type().id() == registered_type_id(test_registry, "int"));
+  CHECK(id.get_type().name() == "i32");
+  CHECK(id.get_type().id() == registered_type_id(test_registry, "i32"));
   CHECK_FALSE(reflected.properties().at(99));
 
   auto health = reflected.find_property("health");
