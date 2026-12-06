@@ -129,7 +129,9 @@ observer 采用轻量 context + noexcept 函数指针；分配成功/释放事�
 
 标准容器 alias 无法拦截不等价 allocator 的成员 swap；其行为按标准前置条件，不允许声称会自动拒绝。可提供 `checked_swap` helper 在调用前验证，深交换另行设计，不伪装常量复杂度。自定义容器可显式检查。
 
-嵌套分配必须通过 allocator-aware construct 路径：候选 C++20 使用 `std::uses_allocator_construction_args` 与 `std::apply`/`construct_at`（含 pair 递归规则），或采用经验证的 scoped allocator 方案，二者不叠加传播。仅提供 allocator traits 不足以保证 nested string 使用父资源。必须验证 vector<string>、map<string,vector<T>>、pair<const K,V>、用户 uses_allocator 类型与不感知 allocator 类型。显式嵌套资源选择规则以标准构造协议为准，不隐式重写任意用户对象内部资源。
+首版保证同一套分配器内的嵌套传播。插件需要将容器及其字符串放入私有堆时，给 `caors::vector<caors::string>` 或 `std::pmr::vector<std::pmr::string>` 的外层构造函数显式传入该资源。CAORS 复用 C++20 `std::uninitialized_construct_using_allocator`，包括 pair 成员以及声明兼容 allocator 的用户类型。普通复制会选择各体系的默认资源；需要复制到插件私有堆时，复制构造必须显式传入目标 allocator。
+
+混用 `caors::vector<std::pmr::string>` 时，调用方负责元素所借用资源的寿命。跨资源移动外层容器后，元素仍可能引用源堆。首版不承诺跨体系自动传播，也不增加禁止混用的模板限制。以后若游戏或工具链出现同体系组合无法满足的实际需求，再评估跨体系支持。验证见 [P02 插件私有堆实验](../../records/2026-12-06-greenfield-p02.md)。
 
 ## 11. 标准容器（C-STL）
 
@@ -175,7 +177,7 @@ slot_map handle 由容器定义，不依赖 Identity/Core。候选包含 slot in
 ## 14. 待评审决策
 
 1. 独立原始后端的成本、宿主与插件的可选接入形式。
-2. allocator-aware construct 方案在目标 STL 的一致性、嵌套资源规则。
+2. allocator 在已测 STL 的同体系嵌套传播见 C-ALLOC；新增跨体系支持需提出具体调用场景。
 3. Arena checkpoint 失效实现、VM 部分提交恢复与释放失败策略。
 4. Pool size class、slab 策略与并发版本是否必要。
 5. 预算控制状态与 observer 静止安装限制是否满足宿主需求。

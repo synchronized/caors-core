@@ -22,7 +22,7 @@
 
 ## 后续规划
 
-下一版的交付范围见 [v0.10.0 完整架构调整](versions/v0.10.0.md)，模块设计与架构决策见[设计索引](plans/greenfield/README.md)，实施顺序与验收见[开发计划](plans/greenfield-architecture.md)，首批运行结果见 [P00 组件消费](records/2026-12-06-greenfield-p00.md)、[P01 内存自举](records/2026-12-06-greenfield-p01.md)和 [P02 嵌套容器传播](records/2026-12-06-greenfield-p02.md)。
+下一版的交付范围见 [v0.10.0 完整架构调整](versions/v0.10.0.md)，模块设计与架构决策见[设计索引](plans/greenfield/README.md)，实施顺序与验收见[开发计划](plans/greenfield-architecture.md)，首批运行结果见 [P00 组件消费](records/2026-12-06-greenfield-p00.md)、[P01 内存自举](records/2026-12-06-greenfield-p01.md)、[P02 嵌套容器传播](records/2026-12-06-greenfield-p02.md)和 [P03 类型身份基线](records/2026-12-06-greenfield-p03.md)。
 
 Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内验收](records/2026-12-05-foundation-math.md)。
 跨 DLL 内存、Arena、并发预算和不可变值往返的运行结果见 [Base 与 Core 专项验收](records/2026-12-05-foundation-base-core-value.md)。

@@ -78,7 +78,7 @@ CAORS 容器优先使用 STL + 明确 allocator；专用容器只在有性能或
 | 不等价资源移动 | 在目标资源重新构造，可能分配或抛异常 |
 | swap | 仅资源等价时允许常规交换；标准容器 alias 的不等价 swap 为前置条件违反，自定义容器可检查；深交换另设接口 |
 
-`select_on_container_copy_construction`、传播 traits 和 `is_always_equal` 必须与上述语义一致；不等价资源不能直接接管缓冲区。嵌套 allocator-aware 元素通过 uses_allocator 协议传播，pair 等组合类型需验证；资源传播不代表任意用户类型自动采用 PMR。容器迭代器失效、引用稳定性、复杂度和异常保证必须按操作声明。slot_map 句柄由容器定义，包含 generation 及必要域约束；代数耗尽必须拒绝复用或采用其他可证明策略，不能静默回绕产生 ABA。
+`select_on_container_copy_construction`、传播 traits 和 `is_always_equal` 必须与上述语义一致；不等价资源不能直接接管缓冲区。同体系嵌套元素按 uses_allocator 协议传播，适用的容器组合及混用时的寿命要求见 [C-ALLOC](memory-containers.md#10-allocator-与容器传播c-alloc)。容器迭代器失效、引用稳定性、复杂度和异常保证必须按操作声明。slot_map 句柄由容器定义，包含 generation 及必要域约束；代数耗尽必须拒绝复用或采用其他可证明策略，不能静默回绕产生 ABA。
 
 ## 5. 所有权与借用（OWN）
 
