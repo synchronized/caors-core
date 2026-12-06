@@ -15,7 +15,7 @@ updated: 2026-12-06
 
 依赖 Base、Memory、Containers、Identity、Core。native ops → Identity/Core；descriptor → native ops；registry → descriptor；registration → registry builder；invocation → descriptor/any；cap → descriptor。Meta 不依赖 Data 或 Serialization。
 
-native_type 描述大小、对齐、原生 ID、构造/析构/移动操作；不可用操作显式缺失。descriptor 记录声明 GUID、名称、属性、方法、基类及 capability。registry_builder 显式收集，freeze 校验重复 GUID/名称、基类环、引用存在性、签名及能力冲突；失败不发布新代。冻结代不可变，registry_ref 持有共享控制状态，描述符视图不得超越该凭证。发布由宿主同步交换；旧代继续有效直到最后凭证释放。代码提供者由宿主 lease 或卸载屏障保证寿命；registry_ref 本身不能自动证明 DLL 安全。
+native_type 描述大小、对齐、原生 ID、构造/析构/移动操作；不可用操作显式缺失。descriptor 记录声明 GUID、名称、属性、方法、基类及 capability。registry_builder 显式收集，freeze 校验重复 GUID/名称、基类环、引用存在性、签名及能力冲突；失败不发布新代。冻结代不可变，registry_ref 持有共享控制状态，描述符视图不得超越该凭证。发布由宿主同步交换；旧代继续有效直到最后凭证释放。模块代码由宿主按[卸载契约](contracts.md#宿主卸载插件)保活。
 
 v0.10 的注册表按 CAORS 原生类型编号区分模块私有类型，移除 `find_type(const std::type_info&)` 和相应的 RTTI 辅助索引。已知具体类型时可按类型查询，持有 `type_id` 时可按编号查询。编辑器等需要派生属性的入口接收保留具体类型的借用视图，由掌握具体类型的一方创建，并保证对象在借用期间存活。通过 Meta 构造的对象可直接借用；从普通多态基类引用创建的视图保留基类类型。游戏类型可以沿用自己的继承结构。
 

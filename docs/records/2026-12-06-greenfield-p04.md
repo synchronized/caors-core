@@ -25,8 +25,10 @@
 
 Windows x64 MSVC 19.41 Release 的两项用例各连续通过 25 次。[对照提交的 Linux 运行](https://github.com/synchronized/caors-core/actions/runs/47634471427)中，Clang 的两项卸载用例均超时，当时由宿主和插件分别操作同一个标准库闩锁。最终用例由宿主回调统一执行等待与唤醒，宿主等待任务进入的期限为 5 秒。修订后的 [Linux GCC 14 与 Clang 18 Release](https://github.com/synchronized/caors-core/actions/runs/47634897107) 均通过两项 P04 用例和两项 P03 Meta 回归。
 
+[宿主作用域用例 74e9ff67](https://github.com/synchronized/caors-core/commit/74e9ff67)直接用公共接口持有 DLL 和会话。面板在宿主放下自己的注册代与计划集后，通过所持副本成功采集旧数据。宿主关闭任务队列、断开事件、等待在途调用返回，再离开会话作用域。用例先核对插件对象及资源已销毁、卸载计数仍为零，一轮显式调用 `close()`，另一轮让句柄析构，两轮卸载计数均为一。Windows MSVC Release 的三项 P04 用例各连续通过 10 次；[Linux GCC 14 与 Clang 18](https://github.com/synchronized/caors-core/actions/runs/47637492403) 均通过三项 P04 及两项 P03 Meta 用例。
+
 ## 取舍与复现
 
-建议 v0.10 的普通插件以宿主显式静止期为默认约束。确需跨越该作用域的编辑器计划、事件所有者或异步任务，由宿主在拥有者边界附带凭证。借用视图的有效期仍由其拥有者保证。该建议待评审；原型尚未定义公共插件管理器或卸载 API。宿主若只保留裸函数指针，原型无法据此追踪占用。
+v0.10 已采纳[宿主卸载契约](../plans/greenfield/contracts.md#宿主卸载插件)。分类凭证保留为对照实验。
 
 配置实验分支的 `tests/prototypes/greenfield-p03/meta`，构建 Release 目标 `p04_host`，运行 `ctest --test-dir <build> -C Release -R "^p04\." -V`。凭证成本采用单线程、每组十万次复制并释放、五组取中位数。Windows x64 MSVC 19.41 Release 的两轮结果分别为 33.54 与 33.52 ns，Linux GCC 14 的两轮为 13.17 与 13.77 ns，Clang 18 为 14.36 与 13.79 ns。三种构建中凭证均为 16 字节。显式静止期无需为每个借用复制凭证。这项测量仅覆盖本原型的无竞争计数开销，不能代表游戏帧耗时或争用延迟。

@@ -5,6 +5,8 @@
 
 [v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 的 Windows 与 Linux 消费和链接结果见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。阶段 2 已完成 [P01 内存自举与跟踪原型](../records/2026-12-06-greenfield-p01.md)和 [P02 同体系嵌套传播原型](../records/2026-12-06-greenfield-p02.md)。[P03 原生类型身份](../records/2026-12-06-greenfield-p03.md)已验证模块域、迟登记冲突、卸载重载与基础标量接入。候选模块域编号已在完整 Meta 的跨插件构造、能力查询和卸载重载用例中复验。本版已采纳[具体类型借用视图与注册表查询约定](greenfield/meta-serialization.md#meta)。跨模块统一分配的保证限于显式接入的路径，插件私有堆的约定见 [Memory 设计](greenfield/memory-containers.md)。
 
+P04 已采纳[宿主卸载契约](greenfield/contracts.md#宿主卸载插件)，实验与复验结果见 [P04 记录](../records/2026-12-06-greenfield-p04.md)。
+
 ## 开发顺序
 
 | 阶段 | 工作与依赖 | 完成的判断依据 |
@@ -28,7 +30,6 @@
 
 ## 其余待决事项
 
-- [P04 插件卸载原型](../records/2026-12-06-greenfield-p04.md)已对照宿主显式排空与模块代码凭证。待评审的是默认采用显式静止期，以及哪些可独立存活的拥有者需要附带凭证。
 - 按 P10–P19 在相关模块实施前核对 Result 跨态赋值、虚拟内存部分失败、容器句柄、冻结后的可写别名、观测开销及数学约定。P20 的扩展按真实负载决定。每项记录采纳、沿用现状或延期的依据，延期注明影响、原因与恢复条件。
 
 每阶段把实际命令、环境、提交和结果写入实施记录。目录迁移用依赖检查验证，行为变化用失败与边界用例验证，性能结论用同机对照验证。v0.9.0 的[发布验收](../records/2026-12-06-v0.9.0-acceptance.md)作为比较起点。

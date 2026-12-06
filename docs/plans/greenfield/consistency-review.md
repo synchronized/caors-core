@@ -26,7 +26,7 @@ updated: 2026-12-06
 | R05 | CON 续体投递失败与关闭竞争 | 预约及终止通道；不允许静默丢失续体 | 阻塞原型 |
 | R06 | Data 数值与格式表达能力 | 类型敏感相等、f32/f64、特殊浮点与 Tagged；JSON profile 明确拒绝不可无损值 | wire grammar 待定 |
 | R07 | Math traits 在多个适配器重复定义风险 | math_identity 单一声明源，允许精确适配器边 | 文档收口 |
-| R08 | Registry ref 不等于 DLL lease | 宿主卸载屏障覆盖对象、Plan、回调、资源虚表 | 阻塞原型 |
+| R08 | 注册数据与模块代码的寿命 | [宿主在安全点收回使用者](contracts.md#宿主卸载插件) | [P04 已验证](../../records/2026-12-06-greenfield-p04.md) |
 | R09 | CNT 嵌套传播与标准 alias swap | 保留 v0.04 前置条件及构造传播验证 | 阻塞原型 |
 | R10 | Base Result 跨态异常安全尚未收口 | 先限制跨态赋值到可证明安全类型；具体约束原型确定 | 待验证 |
 | R11 | Platform VM 部分提交/释放失败 | 不虚报强保证；记录真实状态，显式失败 | 待验证 |
