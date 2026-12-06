@@ -2,6 +2,11 @@ name: Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      greenfield_p19:
+        description: 运行 P19 身份实验
+        type: boolean
+        default: false
   schedule:
     # 每周一北京时间 02:00，执行精简常规矩阵。
     - cron: "0 18 * * 0"
@@ -21,6 +26,7 @@ env:
 
 jobs:
   linux:
+    if: ${{ !inputs.greenfield_p19 }}
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
@@ -132,3 +138,19 @@ jobs:
           name: ${{ matrix.preset }}-test-log
           path: build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
           if-no-files-found: warn
+
+  greenfield-p19:
+    if: ${{ inputs.greenfield_p19 }}
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        cxx: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v5
+      - name: 验证取熵故障及名称表并发和预算
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: |
+          cmake -S tests/prototypes/greenfield-p19 -B build/p19 -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/p19
+          ctest --test-dir build/p19 --output-on-failure --repeat until-fail:8
