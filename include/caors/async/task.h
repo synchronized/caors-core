@@ -3,13 +3,17 @@
 
 #pragma once
 
+#include "caors/base/memory_resource.h"
 #include "caors/config.h"
 #include "caors/execution/executor_ref.h"
 
+#include <algorithm>
+#include <concepts>
 #include <coroutine>
 #include <exception>
 #include <optional>
 #include <stop_token>
+#include <tuple>
 
 namespace caors::async {
 class scope;
@@ -25,7 +29,15 @@ struct runtime;
 struct executor;
 }
 
+/** @brief 协程形参标记。资源可隐式传入，须活过该帧并支持实际分配与释放线程。 */
+struct frame_resource {
+  memory_resource& resource; ///< 仅用于这次调用产生的协程帧。
+  constexpr frame_resource(memory_resource& value) noexcept : resource(value) {}
+};
+
 namespace detail {
+CAORS_API void* allocate_frame(std::size_t bytes, std::size_t alignment, memory_resource& resource);
+CAORS_API void deallocate_frame(void* ptr, std::size_t alignment) noexcept;
 using execution::continuation_permit;
 using execution::executor_ref;
 using execution::work_item;
@@ -145,7 +157,25 @@ template <class T = void> class task {
 public:
   struct promise_type : detail::promise_base, detail::task_result<T> {
     promise_type() noexcept = default;
+    static void* operator new(std::size_t size) {
+      return detail::allocate_frame(size, frame_alignment(), base::default_resource());
+    }
+    // 只识别明确声明的帧资源形参，成员函数的隐式对象和普通 PMR 参数均可共存。
+    template <class... Args>
+      requires(std::same_as<Args, frame_resource> || ...)
+    static void* operator new(std::size_t size, const Args&... args) {
+      auto& selected = std::get<const frame_resource&>(std::tie(args...));
+      return detail::allocate_frame(size, frame_alignment(), selected.resource);
+    }
+    static void operator delete(void* ptr) noexcept {
+      detail::deallocate_frame(ptr, frame_alignment());
+    }
     task get_return_object() noexcept { return task{handle::from_promise(*this)}; }
+
+  private:
+    static constexpr std::size_t frame_alignment() noexcept {
+      return (std::max)(config::default_new_alignment, alignof(promise_type));
+    }
   };
   task(task&& other) noexcept : frame_(std::exchange(other.frame_, {})) {}
   ~task() {
