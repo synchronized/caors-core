@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+cmake_minimum_required(VERSION 3.23)
+project(p02_nested LANGUAGES CXX)
+enable_testing()
+find_package(Threads REQUIRED)
+get_filename_component(root "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+foreach(probe IN ITEMS original pmr_conversion)
+  add_executable(${probe} nested.cpp "${root}/src/caors/base/memory_resource.cpp")
+  target_compile_features(${probe} PRIVATE cxx_std_20)
+  target_compile_definitions(${probe} PRIVATE CAORS_STATIC_DEFINE)
+  target_include_directories(${probe} PRIVATE "${root}/include")
+  target_link_libraries(${probe} PRIVATE Threads::Threads)
+  if(MSVC)
+    target_compile_options(${probe} PRIVATE /utf-8 /EHsc)
+  endif()
+  add_test(NAME ${probe} COMMAND ${probe})
+endforeach()
+target_compile_definitions(pmr_conversion PRIVATE CAORS_P02_PMR_CONVERSION)

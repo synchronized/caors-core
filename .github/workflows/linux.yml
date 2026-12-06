@@ -2,6 +2,12 @@ name: Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      greenfield_p02:
+        description: 仅验证 P02 容器分配传播实验
+        required: false
+        type: boolean
+        default: false
   schedule:
     # 每周一北京时间 02:00，执行精简常规矩阵。
     - cron: "0 18 * * 0"
@@ -21,6 +27,7 @@ env:
 
 jobs:
   linux:
+    if: ${{ !inputs.greenfield_p02 }}
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
@@ -132,3 +139,19 @@ jobs:
           name: ${{ matrix.preset }}-test-log
           path: build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
           if-no-files-found: warn
+
+  greenfield-p02:
+    if: inputs.greenfield_p02
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        cxx: [g++-14, clang++-18]
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 对照 CAORS 与标准 PMR 嵌套传播
+        run: |
+          cmake -S tests/prototypes/greenfield-p02 -B build/p02 -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/p02
+          ctest --test-dir build/p02 -V
