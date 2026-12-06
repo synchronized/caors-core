@@ -23,7 +23,7 @@ updated: 2026-12-06
 | R02 | 架构 §23.2 unique_ptr 与 owned_object 重叠 | 不新增 Core unique_ptr 公共类型；STL 或 owned_object | 候选收口 |
 | R03 | 契约 ID 允许 Runtime 身份但名称不能证明类型相等 | 模块域 token + 显式共享登记，不承诺自动跨 DLL 相等 | 阻塞原型 |
 | R04 | OWN 冻结与 byte_buffer 可写别名 | 冻结复制或证明无别名 | 候选收口 |
-| R05 | CON 续体投递失败与关闭竞争 | 预约及终止通道；不允许静默丢失续体 | 阻塞原型 |
+| R05 | CON 续体投递失败与关闭竞争 | 预约及协作取消，已接纳续体排空 | [P05 已验收](../../records/2026-12-06-greenfield-p05.md) |
 | R06 | Data 数值与格式表达能力 | 类型敏感相等、f32/f64、特殊浮点与 Tagged；JSON profile 明确拒绝不可无损值 | wire grammar 待定 |
 | R07 | Math traits 在多个适配器重复定义风险 | math_identity 单一声明源，允许精确适配器边 | 文档收口 |
 | R08 | 注册数据与模块代码的寿命 | [宿主在安全点收回使用者](contracts.md#宿主卸载插件) | [P04 已验证](../../records/2026-12-06-greenfield-p04.md) |
@@ -73,5 +73,5 @@ P0：显式共享类型登记、bootstrap、allocator 嵌套传播、续体预�
 |---|---|---|
 | R15 | Data Tagged 与浮点遗漏 | ADR-001，文档修订；P12 待验证 |
 | R16 | Capability 过度身份协议 | ADR-002，撤回 GUID/版本；P03 待验证 |
-| R17 | 续体预约误列新增 | ADR-003，以现有实现为基线；P05 待验证 |
+| R17 | 续体预约误列新增 | ADR-003，以现有实现为基线；证据见 [P05 记录](../../records/2026-12-06-greenfield-p05.md) |
 本轮仅定向复审，未重新进行全量源码审计或工程验证。

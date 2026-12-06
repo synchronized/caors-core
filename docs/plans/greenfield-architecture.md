@@ -5,7 +5,7 @@
 
 [v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 的 Windows 与 Linux 消费和链接结果见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。阶段 2 已完成 [P01 内存自举与跟踪原型](../records/2026-12-06-greenfield-p01.md)和 [P02 同体系嵌套传播原型](../records/2026-12-06-greenfield-p02.md)。[P03 原生类型身份](../records/2026-12-06-greenfield-p03.md)已验证模块域、迟登记冲突、卸载重载与基础标量接入。候选模块域编号已在完整 Meta 的跨插件构造、能力查询和卸载重载用例中复验。本版已采纳[具体类型借用视图与注册表查询约定](greenfield/meta-serialization.md#meta)。跨模块统一分配的保证限于显式接入的路径，插件私有堆的约定见 [Memory 设计](greenfield/memory-containers.md)。
 
-P04 已采纳[宿主卸载契约](greenfield/contracts.md#宿主卸载插件)，实验与复验结果见 [P04 记录](../records/2026-12-06-greenfield-p04.md)。
+P04 已采纳[宿主卸载契约](greenfield/contracts.md#宿主卸载插件)，实验与复验结果见 [P04 记录](../records/2026-12-06-greenfield-p04.md)。[P05 原型](../records/2026-12-06-greenfield-p05.md)已完成续体交付成本对照与交错压力验证，可以连同 P00–P04 的已验证范围进入阶段评审。
 
 ## 开发顺序
 
@@ -25,7 +25,7 @@ P04 已采纳[宿主卸载契约](greenfield/contracts.md#宿主卸载插件)，
 | 阶段与原型 | 要验证的行为 | 尚待确定 |
 | --- | --- | --- |
 | 2 · P03（ADR-002） | 宿主与 DLL 用 `capability<T>()` 和 `type_id` 查到同一共享能力；各自的局部同名能力保持独立。检查缺失及重复登记的诊断。 | 跨 DLL 身份的实现方式。外部协议确有互操作需求时再定义持久标识或协议版本。 |
-| 2 · P05-A（ADR-003） | 先让各等待者取得续体预约，再填满普通队列并进入 Drain。操作完成后，续体须在约定执行器上恰好恢复一次，排空后无未兑现预约或存活协程帧。卸载场景在脚本清理后销毁。 | [P05-A 记录](../records/2026-12-06-greenfield-p05.md)覆盖 Drain、容量策略及共享加载期间的场景卸载。帧资源与创建失败路径已验证。预约成本与交错压力仍待验证。 |
+| 2 · P05-A（ADR-003） | 先让各等待者取得续体预约，再填满普通队列并进入 Drain。操作完成后，续体须在约定执行器上恰好恢复一次，排空后无未兑现预约或存活协程帧。卸载场景在脚本清理后销毁。 | [P05 原型已通过验收](../records/2026-12-06-greenfield-p05.md)，涵盖 Drain、场景取消、帧资源与失败、交错压力和成本对照。 |
 | 4–5 · P12（ADR-001） | Data 区分 f32/f64，支持 NaN/Inf 和带显式 payload 路径的 Tagged 值。验证逻辑相等与哈希、局部 Patch 失败原子性，并用固定格式样本验证无损往返或明确拒绝。 | 标签类型、浮点位级保真范围、各格式的编码规则。 |
 
 ## 其余待决事项

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# P05-A 满队列关闭时的协程恢复
+# P05 续体预约、排空与协程寿命
 
 ## 基线与预约时机
 
@@ -51,8 +51,16 @@ Windows x64 MSVC Release 上，Async 运行时 CTest 连续 25 次通过。单�
 - 成员协程返回 64 字节对齐的值，在调用线程创建，在工作线程释放。用例检查返回值、释放线程及资源实收的大小与对齐。该对齐证据覆盖 promise 中的返回值。C++20 的帧分配接口未传入由任意局部变量决定的扩展对齐，本次未验证各编译器对这类局部变量的处理。[WG21 P2014R2](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/p2014r2.html)
 - Windows x64 MSVC Release 的七组相关 CTest 各重复十次通过，覆盖跨 DLL 的 Async 帧测试。单独运行 `caors_async_runtime_test "[frame]"`，五个定向用例共 51 个断言通过。参数移动故障只在探针观察到实际分配后注入，相关测试见[提交 4c246425](https://github.com/synchronized/caors-core/commit/4c246425)。[Linux GCC 14 Release 与 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47649189531) 均通过七组专项 CTest 与 Async 的 `[p05]` 用例。
 
-## 取舍与未覆盖范围
+## 交错压力与成本对照
+
+[提交 de4f7a9b](https://github.com/synchronized/caors-core/commit/de4f7a9b) 使用种子 41、103、20261206，各运行 32 轮。每轮在一个普通席位的执行器上先挂起 32 个等待者，再填满普通队列。16 个等待者属于要取消的场景，另 16 个属于根作用域。三个线程分别发布共享结果、请求场景取消、关闭接纳。宿主线程同时按预算轮询。种子决定四个同步阶段中的动作位置与轮询预算，同阶段动作的具体先后由系统调度决定。失败定位使用种子、轮次、各动作阶段及等待者下标。
+
+完成先于取消时全部取得结果，取消先于完成时场景等待者收到取消，同阶段允许两类结果。每个等待者都须在宿主执行器退出一次、释放帧，根作用域的等待者全部取得 42，普通工作也须运行一次。重复发布被拒绝，最终运行时、场景与执行器全部排空。每次运行覆盖 96 轮、3,072 个等待者。用 `caors_async_runtime_test "[interleaving]"` 可复现本组调度输入。
+
+Windows x64 MSVC Release 的七组相关 CTest 各连续通过十次。[Linux GCC 14 Release 和 Clang 18 Release（AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47650899374) 均通过七组测试与 Async 的 P05 专项。GCC 另编译运行了基准自检。预约、宿主排空重试和独立完成通道的同机三轮对照及存储成本见[性能记录](../../benchmarks/results/2026-12-06-greenfield-p05-continuations.md)。
+
+## 验收结论与适用范围
 
 预约时机和容量策略已纳入 [Execution / Async 设计](../plans/greenfield/execution-async-jobs.md#async)。按需增长会保留峰值占用的块直到执行器销毁。对运行期间需要严格限制内存的子系统，可显式配置固定容量。
 
-本版的场景卸载范围与重新评估强制终止的条件见[场景卸载契约](../plans/greenfield/execution-async-jobs.md#场景卸载)。强制 Abort 已移出本版验收范围。跨实现的成本与尾延迟对照、带固定种子的交错压力仍影响完整 P05 验收，须在对照负载与调度步骤确定后分别复验。
+本版的场景卸载范围与重新评估强制终止的条件见[场景卸载契约](../plans/greenfield/execution-async-jobs.md#场景卸载)。强制 Abort 已移出本版验收范围。P05 原型按本版范围验收通过。保留原执行器的续体预约，默认按需增长，严格内存预算可显式选固定容量。满队列时让宿主边提交边轮询会在提交过程中运行其他工作，独立通道还需要额外的执行上下文。这两个代价均会改变游戏上层的调用约定。微基准仅覆盖同机单线程的队列机制，真实 I/O、跨线程唤醒及业务帧预算应由对应负载另行测量。
