@@ -213,7 +213,7 @@ memory/
 
 内部依赖：resource 协议不依赖具体策略；heap 使用独立 bootstrap 路径；默认资源建立于 heap；allocator 使用资源协议和默认资源；arena/pool/virtual arena 使用上游资源，virtual arena 可使用 Platform；tracking 装饰上游资源；memory_block 保存资源、地址、大小、对齐；memory_budget 仅管理字节额度和 RAII 凭证。禁止 heap 依赖 tracking/pool，禁止默认资源依赖观测实现。
 
-Memory 不依赖 Containers、Identity、Core 或 Diagnostics。内部索引使用 STL/PMR 容器和明确的 bootstrap resource（例如 new_delete_resource），不得重新进入正在初始化或被跟踪的资源。内存标签使用独立整数 ID 和 string_view 注册，不使用 Identity 的 string_name。
+Memory 不依赖 Containers、Identity、Core 或 Diagnostics。内部索引使用 STL/PMR 容器和独立于全局 new/delete 的私有 bootstrap resource，不得重新进入正在初始化或被跟踪的资源。内存标签使用独立整数 ID 和 string_view 注册，不使用 Identity 的 string_name。
 
 引擎场景：每帧/每 Job 临时内存使用 arena，固定对象使用 pool，大量小对象使用 size class，大型连续存储使用 virtual arena，流式加载使用 budget。Frame reset、worker 生命周期及资源淘汰由宿主决定。
 

@@ -69,11 +69,11 @@ template<class T> class allocator;
 
 ## 4. 默认堆、标签、Bootstrap（M-HEAP）
 
-是否替换全局 `operator new/delete` 由宿主可执行文件决定。链接 CAORS 不会自动安装替换。宿主将替换函数委托给 CAORS 是单独的候选能力，调用链证据见 [P01 重入对照](../../records/2026-12-06-greenfield-p01.md)。
+v0.10.0 支持宿主显式将全局 `operator new/delete` 委托给 CAORS。替换函数由宿主定义，链接 CAORS 时不自动安装。需要统一分配的插件可显式调用同一 Runtime 的堆接口；普通 `new` 的符号解析取决于各模块的链接方式。平台对照见 [P01 实验记录](../../records/2026-12-06-greenfield-p01.md)。
 
-默认堆采用标准 new/delete 或平台兼容的对齐后端；候选不引入第三方 allocator。后端成对使用，不能混用 aligned new/free。堆 API 与 PMR API 分离：堆可在内部记录释放元数据，PMR 仍要求匹配原始参数。禁止通过读取任意指针前方内存验证外部指针。调试错误检测不是对非法指针的安全保证。
+默认堆的原始块采用独立于全局替换函数的平台对齐分配后端。后端成对使用，不能混用 aligned new/free。堆 API 与 PMR API 分离：堆可在内部记录释放元数据，PMR 仍要求匹配原始参数。禁止通过读取任意指针前方内存验证外部指针。调试错误检测不是对非法指针的安全保证。
 
-初始化顺序：独立 bootstrap → 后端及统计 → 默认资源 → 按需标签表 → 上层资源。默认资源初始化不得调用标签注册、日志或 Identity；默认标签为保留整数常量。bootstrap 使用 `std::pmr::new_delete_resource()`，不经过 CAORS 默认堆或观测器；不得允许用户替换该路径导致递归。若全局 operator new 被宿主替换，宿主必须保证其不回调 CAORS；否则需独立系统后端。此限制须在原型中验证。
+初始化顺序：独立 bootstrap → 后端及统计 → 默认资源 → 按需标签表 → 上层资源。默认资源初始化不得调用标签注册、日志或 Identity；默认标签为保留整数常量。标签表等内部元数据直接使用私有原始后端。该路径绕开全局 `new/delete`、默认堆统计及观察器，原始分配失败必须回滚到可重试状态。
 
 标签使用 Runtime 内整数编号，0 为默认标签；文本由 Memory 自己保存，注册按文本去重并同步，失败不发布新编号。编号耗尽拒绝注册，不回绕。限制标签数量与文本长度，禁止每帧动态生成标签。查询使用调用方缓冲区或固定寿命视图；不返回 Containers 类型。标签不持久化、不跨 Runtime 比较。
 
@@ -155,7 +155,7 @@ slot_map handle 由容器定义，不依赖 Identity/Core。候选包含 slot in
 |---|---|
 | V-M01 | 默认资源固定地址、标准 PMR 默认切换不影响 CAORS、跨 DLL 同域 |
 | V-M02 | 对齐、零字节、溢出、OOM 注入、释放参数匹配 |
-| V-M03 | bootstrap 首次并发初始化、标签耗尽、替换 global new 的限制 |
+| V-M03 | bootstrap 首次并发初始化、标签耗尽、宿主显式委托与失败恢复 |
 | V-M04 | block 移动/reset/release、零字节所有权、构造失败清理 |
 | V-M05 | Arena checkpoint 域/LIFO、增长失败、VM 提交失败与 trim |
 | V-M06 | Pool 边界、超对齐、slab 回收、非法释放调试检测 |
@@ -172,7 +172,7 @@ slot_map handle 由容器定义，不依赖 Identity/Core。候选包含 slot in
 
 ## 14. 待评审决策
 
-1. 默认堆后端与全局 new 替换场景；是否需要独立 OS bootstrap。
+1. 独立原始后端的成本、宿主与插件的可选接入形式。
 2. allocator-aware construct 方案在目标 STL 的一致性、嵌套资源规则。
 3. Arena checkpoint 失效实现、VM 部分提交恢复与释放失败策略。
 4. Pool size class、slab 策略与并发版本是否必要。

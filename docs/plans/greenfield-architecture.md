@@ -3,7 +3,7 @@
 
 # 完整架构调整开发计划
 
-[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 的 Windows 与 Linux 消费和链接结果见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。阶段 2 已启动 [P01 默认堆与宿主分配函数对照](../records/2026-12-06-greenfield-p01.md)，宿主委托给 CAORS 的支持范围待评审。
+[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 的 Windows 与 Linux 消费和链接结果见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。阶段 2 已启动 [P01 默认堆与宿主分配函数对照](../records/2026-12-06-greenfield-p01.md)，宿主显式委托已纳入本版，独立后端已通过 Windows 与 Linux 原型验证。
 
 ## 开发顺序
 
@@ -27,6 +27,8 @@
 | 4–5 · P12（ADR-001） | Data 区分 f32/f64，支持 NaN/Inf 和带显式 payload 路径的 Tagged 值。验证逻辑相等与哈希、局部 Patch 失败原子性，并用固定格式样本验证无损往返或明确拒绝。 | 标签类型、浮点位级保真范围、各格式的编码规则。 |
 
 ## 其余待决事项
+
+- P01 需确认未显式接入的第三方插件是否要求分配隔离。Windows 与 Linux 对同一宿主替换的符号解析行为不同；若宿主要求这类插件始终留在自己的堆上，需要另行约定插件的链接与分配接口。
 
 - P04 比较宿主显式排空与模块代码寿命凭证，验证动态库卸载时仍存活的反射调用和对象如何处理。
 - 按 P10–P19 在相关模块实施前核对 Result 跨态赋值、虚拟内存部分失败、容器句柄、冻结后的可写别名、观测开销及数学约定。P20 的扩展按真实负载决定。每项记录采纳、沿用现状或延期的依据，延期注明影响、原因与恢复条件。
