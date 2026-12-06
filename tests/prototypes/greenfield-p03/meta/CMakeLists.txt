@@ -34,3 +34,5 @@ foreach(mode IN ITEMS local global)
       ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
   endif()
 endforeach()
+
+add_subdirectory(../../greenfield-p04 p04)

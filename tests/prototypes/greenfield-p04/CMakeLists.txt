@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+# 该实验复用 P03 的完整共享 Runtime 与模块域。
+if(NOT TARGET p03_meta_host)
+  return()
+endif()
+find_package(Threads REQUIRED)
+add_library(p04_plugin MODULE plugin.cpp)
+add_executable(p04_host host.cpp)
+add_dependencies(p04_host p04_plugin)
+foreach(target IN ITEMS p04_plugin p04_host)
+  target_sources(${target} PRIVATE ../greenfield-p03/meta/meta_contracts.cpp)
+  target_link_libraries(${target} PRIVATE caors::caors Threads::Threads)
+  set_target_properties(${target} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_options(${target} PRIVATE $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fno-gnu-unique>)
+  endif()
+endforeach()
+foreach(mode IN ITEMS barrier lease)
+  add_test(NAME p04.${mode} COMMAND p04_host $<TARGET_FILE:p04_plugin> ${mode})
+  set_tests_properties(p04.${mode} PROPERTIES TIMEOUT 30)
+  if(WIN32)
+    set_tests_properties(p04.${mode} PROPERTIES ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
+  endif()
+endforeach()
