@@ -4,6 +4,7 @@
 #include "caors/base/heap.h"
 
 #include "../detail/process_lifetime.h"
+#include "detail/heap_upstream.h"
 
 #include "caors/config.h"
 
@@ -90,7 +91,7 @@ private:
     if (prefix > max_block || payload > max_block - prefix) {
       allocation_failure();
     }
-    void* block = std::pmr::new_delete_resource()->allocate(prefix + payload, alignment);
+    void* block = detail::heap_upstream().allocate(prefix + payload, alignment);
     auto* ptr = static_cast<std::byte*>(block) + prefix;
     ::new (static_cast<void*>(ptr - sizeof(Header))) Header(header);
     allocations_.fetch_add(1, std::memory_order_relaxed);
@@ -109,8 +110,7 @@ private:
     void* block = static_cast<std::byte*>(ptr) - prefix;
     origin->live_.fetch_sub(bytes, std::memory_order_relaxed);
     origin->frees_.fetch_add(1, std::memory_order_relaxed);
-    std::pmr::new_delete_resource()->deallocate(block, prefix + std::max(bytes, std::size_t{1}),
-                                                alignment);
+    detail::heap_upstream().deallocate(block, prefix + std::max(bytes, std::size_t{1}), alignment);
   }
 
   void* do_allocate(std::size_t bytes, std::size_t alignment) override {
@@ -179,9 +179,8 @@ public:
 private:
   std::mutex mutex_;
   // 登记本身走未统计的原生资源，避免递归。map 节点在进程内保留稳定地址。
-  std::pmr::map<std::pmr::string, named_resource, std::less<>> names_{
-      std::pmr::new_delete_resource()};
-  std::pmr::vector<tagged_resource*> by_id_{std::pmr::new_delete_resource()};
+  std::pmr::map<std::pmr::string, named_resource, std::less<>> names_{&detail::heap_upstream()};
+  std::pmr::vector<tagged_resource*> by_id_{&detail::heap_upstream()};
 };
 
 tagged_resource& tag_resource(memory_tag tag) {
