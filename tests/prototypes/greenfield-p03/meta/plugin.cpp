@@ -36,5 +36,5 @@ extern "C" P03_EXPORT bool register_types(caors::meta::registry& registry, const
                           .commit();
   if (status)
     std::fprintf(stderr, "%s: %s\n", name, status.code().message().c_str());
-  return !status;
+  return !status && registry.find_type<local_object>().capability<reader>();
 }

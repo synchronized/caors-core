@@ -143,8 +143,7 @@ caors::type_id id = registry.resolve("game.player").id();
 CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里的稳定身份仍使用 `guid`，
 必要时再结合类型名和版本迁移策略。完整约束见 [DLL 与插件使用规范](../guides/plugin-integration.md)。
 
-注册 C++ 类型时，注册表还会记录 `typeid(T) -> type_id` 的进程内映射。该映射供运行期 RTTI
-辅助查询，仅在当前进程和兼容的 ABI 内有效。类型身份由共享的 `type_id` 表达。
+已知 C++ 类型时可用 `registry.find_type<T>()` 查询；持有 CAORS 运行期编号时可用 `registry.find_type(id)` 查询。
 
 ### 稳定类型 GUID
 
@@ -521,7 +520,6 @@ int main() {
 
 - `type_id -> 内部 meta 类型记录`：运行期主索引，保存注册记录、父类转换、
   属性、方法、enum 值、metadata 和 capability。
-- `typeid(T) -> type_id`：当前进程内 RTTI 查询索引，用于普通 C++ 多态辅助。
 - `type_name -> type_id`：名称查询索引，可选。
 - `guid -> type_id`：稳定身份查询索引，可选。
 

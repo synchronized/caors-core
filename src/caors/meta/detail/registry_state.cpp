@@ -252,13 +252,6 @@ build_diagnostic validate_registry(const registry_state& state) {
     }
   }
 
-  for (const auto& [index, stored] : state.cpp_types) {
-    (void)index;
-    if (stored == nullptr || find_type_data(state, stored->id) != stored) {
-      return {registration_errc::inconsistent_type};
-    }
-  }
-
   for (const auto& [name, stored] : state.names) {
     if (stored == nullptr || stored->name != name) {
       return {registration_errc::inconsistent_type};

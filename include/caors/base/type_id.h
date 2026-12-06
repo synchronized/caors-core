@@ -60,7 +60,6 @@ template <class T> [[nodiscard]] type_id type_id_of() noexcept {
     return id;
   }
 }
-
 #endif
 
 } // namespace caors::base

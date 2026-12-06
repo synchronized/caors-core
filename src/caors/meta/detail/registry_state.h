@@ -19,7 +19,6 @@
 #include <mutex>
 #include <span>
 #include <type_traits>
-#include <typeindex>
 #include <utility>
 
 namespace caors::meta::detail {
@@ -57,7 +56,6 @@ public:
         types(base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
             resource}),
         modules(decltype(modules)::allocator_type{resource}),
-        cpp_types(base::unordered_map<std::type_index, type_data*>::allocator_type{resource}),
         names(base::unordered_map<base::string_name, type_data*>::allocator_type{resource}),
         guids(base::unordered_map<base::guid, type_data*, base::guid_hash>::allocator_type{resource}),
         owned_candidates(base::vector<indexed_owned_candidate>::allocator_type{resource}) {}
@@ -88,7 +86,6 @@ public:
   base::vector<registration_fn> registrations;
   base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>> types;
   base::unordered_map<base::string_name, module_data> modules;
-  base::unordered_map<std::type_index, type_data*> cpp_types;
   base::unordered_map<base::string_name, type_data*> names;
   base::unordered_map<base::guid, type_data*, base::guid_hash> guids;
   base::vector<indexed_owned_candidate> owned_candidates;
