@@ -4,6 +4,7 @@
 #include "caors/memory/fixed_block_pool.h"
 
 #include "detail/internal.h"
+#include "detail/trim_pool.h"
 
 #include <algorithm>
 
@@ -53,6 +54,18 @@ void fixed_block_pool::reset_statistics() noexcept {
   statistics_.total_block_count = total_block_count;
   statistics_.free_block_count = free_block_count;
   statistics_.chunk_count = chunk_count;
+}
+
+std::size_t fixed_block_pool::trim() noexcept {
+  if (statistics_.free_block_count < blocks_per_chunk_)
+    return 0;
+  const auto removed =
+      detail::trim_pool_chunks(chunks_, free_blocks_, block_size_, block_alignment_, *upstream_);
+  const auto blocks = removed.chunks * blocks_per_chunk_;
+  statistics_.total_block_count -= blocks;
+  statistics_.free_block_count -= blocks;
+  statistics_.chunk_count -= removed.chunks;
+  return removed.chunks;
 }
 
 void fixed_block_pool::release() noexcept {
