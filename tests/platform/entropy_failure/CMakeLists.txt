@@ -13,4 +13,5 @@ target_compile_definitions(caors_entropy_failure_test PRIVATE CAORS_STATIC_DEFIN
 target_include_directories(caors_entropy_failure_test PRIVATE "${CAORS_ROOT_DIR}/include")
 target_link_options(caors_entropy_failure_test PRIVATE -Wl,--wrap=getentropy)
 caors_target_compile_warnings(caors_entropy_failure_test)
+caors_target_asan(caors_entropy_failure_test PRIVATE)
 add_test(NAME caors.platform.entropy_failure COMMAND caors_entropy_failure_test)
