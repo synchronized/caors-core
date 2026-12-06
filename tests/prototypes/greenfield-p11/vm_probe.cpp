@@ -12,6 +12,7 @@
 #include <windows.h>
 #elif defined(__linux__) && !defined(__EMSCRIPTEN__)
 #include <cerrno>
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -144,6 +145,24 @@ page_state inspect(std::byte* page) {
 #endif
 }
 
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+void test_native_partial_commit() {
+  const auto page = page_size();
+  reservation region;
+  check(!reserve(region, 2 * page), "保留连续两页");
+  auto* tail = region.base + page;
+  // 仅替换本原型拥有的尾页，使它拒绝增加写权限；两页始终有映射。
+  const int fd = open("/dev/zero", O_RDONLY | O_CLOEXEC);
+  check(fd >= 0, "打开只读后备文件");
+  check(mmap(tail, page, PROT_NONE, MAP_SHARED | MAP_FIXED, fd, 0) == tail, "设置只读尾页");
+  check(close(fd) == 0, "关闭映射已持有的后备文件");
+  check(!commit(region.base, region.size) && errno == EACCES, "跨两页提交遇到只读尾页");
+  check(inspect(region.base) == page_state::writable && inspect(tail) == page_state::inaccessible,
+        "单次提交失败后第一页已可写，第二页仍不可访问");
+  check(region.release(), "部分提交后整段释放");
+}
+#endif
+
 void test_native() {
   const auto page = page_size();
   reservation region;
@@ -201,6 +220,9 @@ void test_native() {
 int main() {
 #if defined(_WIN32) || (defined(__linux__) && !defined(__EMSCRIPTEN__))
   test_native();
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+  test_native_partial_commit();
+#endif
 #else
   reservation region;
   check(reserve(region, 65536) == std::errc::operation_not_supported && !region.base &&
