@@ -13,34 +13,15 @@
 #include <string_view>
 #include <thread>
 
+namespace p01 {
+unsigned host_calls() noexcept;
+}
+
 namespace {
-thread_local bool in_new{};
-thread_local unsigned new_calls{};
 thread_local unsigned raw_calls{};
 thread_local unsigned fail_at{};
 thread_local bool measure{};
 constexpr auto long_name = "p01.first.long.tag.registration.for.metadata.growth";
-
-void* host_new(std::size_t size, std::size_t alignment) {
-  // 任何递归都使本进程失败；普通委托从程序启动一直生效到退出。
-  if (in_new)
-    std::_Exit(90);
-  struct active_call {
-    active_call() { in_new = true; }
-    ~active_call() { in_new = false; }
-  } active;
-  ++new_calls;
-  for (;;) {
-    try {
-      return caors::base::allocate(size, alignment);
-    } catch (const std::bad_alloc&) {
-      const auto handler = std::get_new_handler();
-      if (!handler)
-        throw;
-      handler();
-    }
-  }
-}
 
 struct lifetime_probe {
   void* before_main = ::operator new(13);
@@ -55,7 +36,7 @@ struct lifetime_probe {
 bool check_pairing() {
   using namespace caors::base;
   const auto before = statistics({});
-  const auto calls = new_calls;
+  const auto calls = p01::host_calls();
   for (const std::size_t size : {0, 1, 97}) {
     for (const std::size_t alignment : {16, 64, 4096}) {
       auto* p = ::operator new[](size, std::align_val_t{alignment});
@@ -66,7 +47,7 @@ bool check_pairing() {
     }
   }
   const auto after = statistics({});
-  return new_calls == calls + 9 && before.live_bytes == after.live_bytes &&
+  return p01::host_calls() == calls + 9 && before.live_bytes == after.live_bytes &&
          after.allocation_count == before.allocation_count + 9 &&
          after.deallocation_count == before.deallocation_count + 9;
 }
@@ -148,21 +129,6 @@ bool check_concurrent() {
 namespace p01 {
 bool fail_raw_allocation() noexcept { return measure && ++raw_calls == fail_at; }
 } // namespace p01
-
-void* operator new(std::size_t n) { return host_new(n, __STDCPP_DEFAULT_NEW_ALIGNMENT__); }
-void* operator new[](std::size_t n) { return ::operator new(n); }
-void* operator new(std::size_t n, std::align_val_t a) {
-  return host_new(n, static_cast<std::size_t>(a));
-}
-void* operator new[](std::size_t n, std::align_val_t a) { return ::operator new(n, a); }
-void operator delete(void* p) noexcept { caors::base::deallocate(p); }
-void operator delete[](void* p) noexcept { ::operator delete(p); }
-void operator delete(void* p, std::size_t) noexcept { ::operator delete(p); }
-void operator delete[](void* p, std::size_t) noexcept { ::operator delete(p); }
-void operator delete(void* p, std::align_val_t) noexcept { ::operator delete(p); }
-void operator delete[](void* p, std::align_val_t) noexcept { ::operator delete(p); }
-void operator delete(void* p, std::size_t, std::align_val_t) noexcept { ::operator delete(p); }
-void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { ::operator delete(p); }
 
 int main(int argc, char** argv) {
   if (argc < 2)

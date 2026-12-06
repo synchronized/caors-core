@@ -29,7 +29,7 @@ endforeach()
 
 find_package(Threads REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-add_executable(delegation delegation.cpp
+add_executable(delegation delegation.cpp host_new.cpp
   "${root}/src/caors/base/memory_resource.cpp" "${root}/src/caors/base/detail/heap_upstream.cpp")
 target_compile_features(delegation PRIVATE cxx_std_20)
 target_compile_definitions(delegation PRIVATE CAORS_STATIC_DEFINE CAORS_P01_FAULT_INJECTION)
@@ -44,3 +44,30 @@ foreach(mode IN ITEMS pairing oom concurrent)
 endforeach()
 add_test(NAME tag_failure_points
   COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tag_failures.py" $<TARGET_FILE:delegation>)
+
+# 插件保持工具链的默认 new/delete，宿主私有替换，两者显式链接同一份 Runtime。
+add_library(module_runtime SHARED "${root}/src/caors/base/memory_resource.cpp"
+                                  "${root}/src/caors/base/detail/heap_upstream.cpp")
+target_include_directories(module_runtime PUBLIC "${root}/include")
+target_compile_features(module_runtime PUBLIC cxx_std_20)
+target_compile_definitions(module_runtime PRIVATE CAORS_BUILDING_LIBRARY)
+target_link_libraries(module_runtime PRIVATE Threads::Threads)
+if(MSVC)
+  target_compile_options(module_runtime PUBLIC /utf-8 /EHsc)
+endif()
+add_library(module_plugin SHARED module_plugin.cpp)
+set_target_properties(module_plugin PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS YES)
+target_link_libraries(module_plugin PRIVATE module_runtime)
+add_executable(module_host module_host.cpp host_new.cpp)
+target_link_libraries(module_host PRIVATE module_plugin module_runtime)
+add_test(NAME separately_linked_plugin COMMAND module_host)
+set_tests_properties(separately_linked_plugin PROPERTIES TIMEOUT 15)
+
+add_library(opt_in_plugin SHARED module_plugin.cpp host_new.cpp)
+set_target_properties(opt_in_plugin PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS YES)
+target_link_libraries(opt_in_plugin PRIVATE module_runtime)
+add_executable(opt_in_host module_host.cpp host_new.cpp)
+target_compile_definitions(opt_in_host PRIVATE P01_PLUGIN_OPT_IN)
+target_link_libraries(opt_in_host PRIVATE opt_in_plugin module_runtime)
+add_test(NAME opt_in_plugin COMMAND opt_in_host)
+set_tests_properties(opt_in_plugin PROPERTIES TIMEOUT 15)
