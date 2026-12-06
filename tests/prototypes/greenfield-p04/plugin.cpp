@@ -41,8 +41,7 @@ extern "C" P03_EXPORT bool populate(p04::products& out, p04::observation& seen) 
   out.resource = &resource;
   out.event = caors::core::unique_function<void()>{[&seen] { ++seen.callbacks; }};
   out.task = caors::execution::work_item{[&seen]() noexcept {
-    seen.entered.count_down();
-    seen.resume.wait();
+    seen.pause_task(seen);
     ++seen.tasks;
   }};
   caors::meta::registry_builder builder;

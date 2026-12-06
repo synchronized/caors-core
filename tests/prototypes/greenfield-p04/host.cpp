@@ -12,7 +12,9 @@
 #include <barrier>
 #include <chrono>
 #include <cstdio>
+#include <latch>
 #include <mutex>
+#include <semaphore>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -21,6 +23,17 @@
 namespace {
 using namespace p04;
 using caors::platform::shared_library;
+struct host_observation : observation {
+  std::binary_semaphore entered{0}, resume{0};
+  host_observation() {
+    // 等待与唤醒由同一映像执行；插件任务在回调返回后才退出。
+    pause_task = [](observation& base) noexcept {
+      auto& self = static_cast<host_observation&>(base);
+      self.entered.release();
+      self.resume.acquire();
+    };
+  }
+};
 enum class source { storage, object, resource, registry, plan, event, task, count };
 class unload_gate;
 class ticket {
@@ -115,7 +128,7 @@ template <class T> auto keep(unload_gate& gate, source s, T value) {
   return std::optional<pinned<T>>{std::in_place, std::move(*code), std::move(value)};
 }
 
-void run_users(unload_gate& gate, populate_fn populate, observation& seen,
+void run_users(unload_gate& gate, populate_fn populate, host_observation& seen,
                bool release_plan_first) {
   products items;
   check(populate && populate(items, seen), "插件初始化失败");
@@ -174,14 +187,15 @@ void run_users(unload_gate& gate, populate_fn populate, observation& seen,
     retained_plan.reset();
     expect(pending &= ~bit(source::plan));
   }
+  std::fputs("检查在途任务\n", stderr);
   queue.close();
   std::jthread worker([&] { queue.poll(); });
-  seen.entered.wait();
+  const bool entered = seen.entered.try_acquire_for(std::chrono::seconds{5});
   // 先保存观察结果，保证任何断言失败也不会遗留被闩锁阻塞的工作线程。
   const auto during_call = gate.try_close();
-  seen.resume.count_down();
+  seen.resume.release();
   worker.join();
-  check(during_call == gate.expected(pending) && seen.tasks == 1, "在途任务未被保护");
+  check(entered && during_call == gate.expected(pending) && seen.tasks == 1, "在途任务未被保护");
   if (!release_plan_first) {
     expect(bit(source::plan));
     plans.reset();
@@ -237,14 +251,16 @@ void measure_lease(unload_gate& gate) {
 }
 
 void generation(const char* path, bool leased, bool release_plan_first) {
-  observation seen;
+  host_observation seen;
   auto image = shared_library::open(path);
   check(static_cast<bool>(image), "插件加载失败");
   unload_gate gate{*image, leased};
   if (leased)
     measure_lease(gate);
   auto entry = image->find_function<populate_fn>("populate");
+  std::fprintf(stderr, "加载完成，最后释放%s\n", release_plan_first ? "任务" : "计划");
   run_users(gate, entry, seen, release_plan_first);
+  std::fputs("使用者已排空，关闭模块\n", stderr);
   gate.scope_finished();
   check(gate.try_close() == 0 && seen.unloaded == 1, "最后一个使用者退出后未卸载");
   check(gate.try_close() == 0 && seen.unloaded == 1 && !gate.acquire(source::plan),

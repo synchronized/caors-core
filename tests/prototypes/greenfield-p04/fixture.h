@@ -11,12 +11,11 @@
 #include "caors/serialization/plan_set.h"
 
 #include <atomic>
-#include <latch>
 #include <optional>
 
 namespace p04 {
 struct observation {
-  std::latch entered{1}, resume{1};
+  void (*pause_task)(observation&) noexcept {};
   std::atomic<unsigned> storage_destroyed{}, object_destroyed{}, deallocated{}, callbacks{},
       tasks{}, unloaded{};
 };

@@ -143,6 +143,7 @@ jobs:
     if: inputs.greenfield_p03
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         include:
           - {cxx: g++-14, hidden: "OFF", ipo: "OFF"}
