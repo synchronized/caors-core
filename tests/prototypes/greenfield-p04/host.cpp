@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <barrier>
 #include <chrono>
 #include <cstdio>
 #include <mutex>
@@ -37,6 +38,7 @@ public:
 constexpr unsigned bit(source s) { return 1U << static_cast<unsigned>(s); }
 constexpr unsigned scope_busy = bit(source::count);
 constexpr unsigned all_sources = scope_busy - 1;
+constexpr unsigned close_failed = scope_busy << 1;
 
 void check(bool ok, const char* message) {
   if (!ok)
@@ -69,8 +71,7 @@ public:
         return busy;
     }
     // 不在准入锁内执行 DLL 的静态析构。
-    check(static_cast<bool>(image_.close()), "平台卸载失败");
-    return 0;
+    return image_.close() ? 0 : close_failed;
   }
   void scope_finished() { quiescent_ = true; }
   unsigned expected(unsigned mask) const { return leased_ ? mask : scope_busy; }
@@ -190,6 +191,33 @@ void run_users(unload_gate& gate, populate_fn populate, observation& seen,
   // 显式屏障路径的宿主将在本作用域退出后才声明静止。
 }
 
+// 竞争只发生在宿主准入层，落败的线程不会取得或调用任何插件符号。
+void race_admission(const char* path) {
+  for (unsigned i = 0; i < 32; ++i) {
+    auto image = shared_library::open(path);
+    check(static_cast<bool>(image), "竞争测试加载失败");
+    unload_gate gate{*image, true};
+    std::barrier start{2};
+    std::latch attempted{1}, release{1};
+    bool admitted{};
+    std::jthread worker([&] {
+      start.arrive_and_wait();
+      auto hold = gate.acquire(source::event);
+      admitted = hold.has_value();
+      attempted.count_down();
+      release.wait();
+    });
+    start.arrive_and_wait();
+    const unsigned busy = gate.try_close();
+    attempted.wait();
+    const bool consistent =
+        admitted ? busy == bit(source::event) && image->loaded() : busy == 0 && !image->loaded();
+    release.count_down();
+    worker.join();
+    check(consistent && gate.try_close() == 0 && !image->loaded(), "准入与关闭竞争结果不一致");
+  }
+}
+
 void measure_lease(unload_gate& gate) {
   constexpr unsigned iterations = 100000;
   auto original = gate.acquire(source::plan);
@@ -231,6 +259,8 @@ int main(int argc, char** argv) {
     const bool leased = std::string_view(argv[2]) == "lease";
     for (int round = 0; round < 2; ++round)
       generation(argv[1], leased, round == 1);
+    if (leased)
+      race_admission(argv[1]);
   } catch (const std::exception& error) {
     std::fprintf(stderr, "%s\n", error.what());
     return 1;
