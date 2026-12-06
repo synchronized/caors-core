@@ -19,7 +19,7 @@ manual_executor 由宿主 pump，固定批次；serial_executor 保证不并发�
 
 ## Async
 
-依赖 Base、Memory、Core、Execution。task<T> 冷启动、move-only、单消费者；启动前析构销毁帧，启动后由 scope/完成状态持有，不允许直接销毁运行中帧。协程帧分配使用显式资源协议，分配失败路径单独验证；资源长于帧。完成状态 pending→success/error/cancelled，CAS 或锁保护唯一终态；先发布结果再通知续体，回调不持锁。取消 token 为协作信号，取消请求不等于终态；注销等待或静止期规则明确。外部 completion_source 持有共享状态，最后 producer 消失而未完成则发布 broken completion 错误。
+依赖 Base、Memory、Core、Execution。task<T> 冷启动、move-only、单消费者；启动前析构销毁帧，启动后由 scope/完成状态持有，不允许直接销毁运行中帧。需要动态分配的协程帧默认使用 CAORS 固定默认资源。协程可用一个按值传递的 `frame_resource` 形参选择专用资源，选择仅作用于本次调用。帧在创建任务时分配，启用异常时分配失败在调用点报告 `std::bad_alloc`。资源须活过帧并支持其分配与释放所在线程。完成状态 pending→success/error/cancelled，CAS 或锁保护唯一终态；先发布结果再通知续体，回调不持锁。取消 token 为协作信号，取消请求不等于终态；注销等待或静止期规则明确。外部 completion_source 持有共享状态，最后 producer 消失而未完成则发布 broken completion 错误。
 
 续体绑定 executor；不得假设提交必成功。采用已核对的 [v0.9.0 续体预约基线](../../records/2026-12-06-greenfield-p05.md)，由 CAORS 接纳并承诺投递回调的操作，在启动前取得预约。独立外部生产者可先启动，各等待者仅在需要挂起时向自己的执行器预约。普通队列容量固定，续体席位默认按需增长，也允许预热或显式固定容量。兑现已有预约无需再分配队列节点。Drain 必须兑现已接受预约并在约定执行环境恢复一次。预约失败时，尚未接纳的操作返回错误，等待独立生产者的协程在等待点收到失败，其他已登记的等待者继续有效。预约成本仍需专项验证。when_all 等待全部收口，when_any 返回首个终态但其余任务仍归 scope 管理；timeout 请求取消，不提前销毁任务。异常以 exception_ptr 或专业错误传递。
 

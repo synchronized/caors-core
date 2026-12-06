@@ -42,8 +42,17 @@
 
 Windows x64 MSVC Release 上，Async 运行时 CTest 连续 25 次通过。单独运行 `caors_async_runtime_test "[scene]"`，两个用例共 67 个断言通过。[Linux GCC 14 Release 与 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47645270533) 均通过六组专项 CTest 和 Async 的 `[p05]` 用例。
 
+## 协程帧的资源与失败时机
+
+[帧分配原型](https://github.com/synchronized/caors-core/commit/2f7fe463)在 `task<T>::promise_type` 接入分配和释放。普通任务选择 CAORS 默认资源，专用资源由协程的 `frame_resource` 形参选择。测试通过默认资源计数及显式探针观察动态分配。原资源、原块大小与对齐在帧被释放时必须匹配。
+
+- 创建后直接销毁的普通任务归还默认资源的全部新增字节。业务用 PMR 形参保留自身用途。
+- 挂起后正常恢复与取消都只释放一次。创建帧时注入 OOM，调用点收到 `std::bad_alloc`，作用域活动数及队列中的工作没有增加。分配成功后移动形参抛异常，也归还原块。
+- 成员协程返回 64 字节对齐的值，在调用线程创建，在工作线程释放。用例检查返回值、释放线程及资源实收的大小与对齐。该对齐证据覆盖 promise 中的返回值。C++20 的帧分配接口未传入由任意局部变量决定的扩展对齐，本次未验证各编译器对这类局部变量的处理。[WG21 P2014R2](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/p2014r2.html)
+- Windows x64 MSVC Release 的七组相关 CTest 各重复十次通过，覆盖跨 DLL 的 Async 帧测试。单独运行 `caors_async_runtime_test "[frame]"`，五个定向用例共 51 个断言通过。参数移动故障只在探针观察到实际分配后注入，相关测试见[提交 4c246425](https://github.com/synchronized/caors-core/commit/4c246425)。[Linux GCC 14 Release 与 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47649189531) 均通过七组专项 CTest 与 Async 的 `[p05]` 用例。
+
 ## 取舍与未覆盖范围
 
 预约时机和容量策略已纳入 [Execution / Async 设计](../plans/greenfield/execution-async-jobs.md#async)。按需增长会保留峰值占用的块直到执行器销毁。对运行期间需要严格限制内存的子系统，可显式配置固定容量。
 
-本版的场景卸载范围与重新评估强制终止的条件见[场景卸载契约](../plans/greenfield/execution-async-jobs.md#场景卸载)。强制 Abort 已移出本版验收范围。协程帧分配失败注入、跨实现的成本与尾延迟对照、带固定种子的交错压力仍影响完整 P05 验收，须在相应的分配协议、对照负载和调度步骤确定后分别复验。
+本版的场景卸载范围与重新评估强制终止的条件见[场景卸载契约](../plans/greenfield/execution-async-jobs.md#场景卸载)。强制 Abort 已移出本版验收范围。跨实现的成本与尾延迟对照、带固定种子的交错压力仍影响完整 P05 验收，须在对照负载与调度步骤确定后分别复验。
