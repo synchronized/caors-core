@@ -26,7 +26,7 @@
 
 Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上复现了单次跨页提交失败后，部分页面已经可写。首版采用[任务内 arena 失败契约](greenfield/memory-containers.md#6-arenam-arena)，原型已用 PMR 容器验证。[实现 PR #69](https://github.com/synchronized/caors-core/pull/69) 将页操作、释放诊断和任务内 PMR 资源接入生产模块。初版原生后端覆盖 Windows 和 Linux，其他目标预留时返回不支持。
 
-[P13 句柄原型](../records/2026-12-06-greenfield-p13.md)已复现两个容器手填相同编号导致的错误命中，并验证共享 Runtime 自动取号、槽位退休及插入失败恢复。域编号来源待评审，内存池逐 slab 回收仍待实现验证。
+[P13 句柄原型](../records/2026-12-06-greenfield-p13.md)已复现两个容器手填相同编号导致的错误命中，并验证共享 Runtime 自动取号、槽位退休及插入失败恢复。首版采用 Runtime 自动取号。[实现 PR #70](https://github.com/synchronized/caors-core/pull/70) 接入正式容器，并为固定块池和分级池增加显式归还全空 chunk 的 `trim()`。
 
 ## 开发顺序
 

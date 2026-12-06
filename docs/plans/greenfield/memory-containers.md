@@ -155,7 +155,7 @@ observer 采用轻量 context + noexcept 函数指针；分配成功/释放事�
 
 small_vector 使用对齐的原始内联存储，只构造活跃元素；N=0 合法。增长先检查容量溢出；可复制或 noexcept move 时优先强保证，否则明确 basic 保证或约束重载。移动时若源为内联必须逐元素；不等价资源不得偷取堆块。clear 保留容量，shrink_to_fit 非强制；回到内联存储会失效引用。static_vector 不提供假装成功的溢出 push；try 接口仅转换容量失败，不吞用户异常。
 
-slot_map handle 由容器定义，不依赖 Identity/Core。候选包含 slot index、generation、domain；domain 必须在有效 handle 范围内唯一，初版可采用调用者显式提供的域或独立编号服务，尚待原型选择。erase 增加 generation，耗尽则退休槽，禁止回绕；clear 使旧 handle 失效。复制默认禁用，移动转移域并使源获得新域或进入明确空态。swap-remove 需要 noexcept move 或其他可证明的事务策略；初版可限制 T，不能在异常后破坏索引。ring_buffer 不隐式覆盖，覆盖策略如需提供另设接口；SPSC/MPSC 属 Execution，不能把普通 ring_buffer 宣称为无锁并发队列。
+slot_map handle 由容器定义，不依赖 Identity/Core。句柄包含 32 位 slot index、32 位 generation 和 64 位 domain。容器从同一个 Runtime 自动取得唯一编号，句柄仅在本次 Runtime 的寿命内有效。宿主和共享模块共用该 Runtime。erase 增加 generation，耗尽则退休槽，禁止回绕；clear 使旧 handle 失效。复制默认禁用，移动构造转移域，源表保持空态并在下次插入时取新号。首版禁用移动赋值，元素须可无异常移动构造、移动赋值及析构；删除时用末元素补位，更新它的反向索引。ring_buffer 不隐式覆盖，覆盖策略如需提供另设接口；SPSC/MPSC 属 Execution，不能把普通 ring_buffer 宣称为无锁并发队列。
 
 ## 13. 性能、生命周期与验收证据
 
@@ -187,6 +187,6 @@ slot_map handle 由容器定义，不依赖 Identity/Core。候选包含 slot in
 3. Arena checkpoint 失效实现。VM 区域所有者遵循 [Platform 释放契约](base-platform.md#35-虚拟内存p-vm)。
 4. Pool size class、slab 策略与并发版本是否必要。
 5. 预算控制状态与 observer 静止安装限制是否满足宿主需求。
-6. slot_map 域编号方案、异常约束；stable_vector 是否有真实需求。
+6. stable_vector 是否有真实需求；slot_map 的域与元素约束见上文。
 
 本版仅细化候选设计，未修改仓库、未执行 C++ 编译、测试或基准。后续 Identity/Core 设计必须遵守资源借用、裸存储与对象生命周期分离；若原型推翻契约，先修订上位文档。
