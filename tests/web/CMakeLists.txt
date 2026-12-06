@@ -8,6 +8,7 @@ add_subdirectory(../async/frame async-frame)
 add_executable(caors_web_protocol_test
   ../containers/slot_map/slot_map_test.cpp
   ../memory/pool_trim/pool_trim_test.cpp
+  ../core/value/byte_buffer_test.cpp
   ../core/shared_snapshot/shared_snapshot_test.cpp
   ../version/version_test.cpp
   ../async/runtime/runtime_test.cpp
