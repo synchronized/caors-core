@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <catch2/catch_all.hpp>
 
 namespace {
@@ -119,3 +120,43 @@ TEST_CASE("记录类型、序列模式与标记参与差异，同标记递归进
   check_roundtrip(value::record(a, {}).value(), value::record(b, {}).value());
 }
 } // namespace
+
+TEST_CASE("补丁校验观察当前候选值，失配撤回整批修改", "[core]") {
+  using namespace caors::core;
+  const auto root = value::record({}, std::array{record_field{"hp", value{10}}}).value();
+  const value_path hp{property_step{"hp"}};
+  value_patch patch{{hp, test_value{value{10}}}, {hp, replace_value{value{8}}},
+                    {hp, test_value{value{8}}}};
+  const auto applied = apply_patch_with_inverse(root, patch);
+  REQUIRE(applied);
+  REQUIRE(applied->inverse.size() == 1);
+  CHECK(read_path(applied->output, hp).value() == value{8});
+  CHECK(apply_patch(applied->output, applied->inverse).value() == root);
+
+  patch.back().action = test_value{value{8U}};
+  const auto mismatch = apply_patch(root, patch);
+  REQUIRE_FALSE(mismatch);
+  CHECK(mismatch.error().operation == 2);
+  CHECK(mismatch.error().location.step == hp.size());
+  CHECK(mismatch.error().location.reason == path_errc::value_mismatch);
+  CHECK(read_path(root, hp).value() == value{10});
+  patch.back().path = {property_step{"missing"}};
+  const auto missing = apply_patch_with_inverse(root, patch);
+  REQUIRE_FALSE(missing);
+  CHECK(missing.error().location.step == 0);
+  CHECK(missing.error().location.reason == path_errc::missing);
+}
+
+TEST_CASE("只读补丁保留节点共享并按浮点逻辑值校验", "[core]") {
+  using namespace caors::core;
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const auto root = value::record({}, std::array{record_field{"n", value{nan}},
+                                                  record_field{"z", value{-0.f}}}).value();
+  const value_patch patch{{{property_step{"n"}}, test_value{value{-nan}}},
+                          {{property_step{"z"}}, test_value{value{0.f}}},
+                          {{}, test_value{root}}};
+  const auto applied = apply_patch_with_inverse(root, patch);
+  REQUIRE(applied);
+  CHECK(applied->inverse.empty());
+  CHECK(applied->output.as_record() == root.as_record());
+}

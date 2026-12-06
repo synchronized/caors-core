@@ -6,6 +6,7 @@ if(NOT EMSCRIPTEN)
 endif()
 add_subdirectory(../async/frame async-frame)
 add_executable(caors_web_protocol_test
+  ../core/value/patch_test.cpp
   ../core/shared_snapshot/shared_snapshot_test.cpp
   ../version/version_test.cpp
   ../async/runtime/runtime_test.cpp

@@ -35,6 +35,12 @@ sequence_selector selector(std::size_t index, const sequence_element& item) {
 
 using edited = result<value, path_errc>;
 
+edited edit(const value& current, const test_value& op, patch_action*) {
+  if (current != op.expected)
+    return unexpected{path_errc::value_mismatch};
+  return current;
+}
+
 edited edit(const value& current, const replace_value& op, patch_action* undo) {
   if (undo)
     *undo = replace_value{current};
@@ -166,6 +172,8 @@ result<value, patch_error> apply(const value& root, std::span<const patch_operat
         op.action);
     if (!next)
       return unexpected{patch_error{i, {op.path.size(), next.error()}}};
+    if (std::holds_alternative<test_value>(op.action))
+      continue;
     auto rebuilt = replace_path(candidate, op.path, std::move(*next));
     if (!rebuilt)
       return unexpected{patch_error{i, rebuilt.error()}};
