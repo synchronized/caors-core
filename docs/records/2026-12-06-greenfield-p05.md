@@ -32,8 +32,18 @@
 - 在线程池上从四个线程同时预约 160 个席位，关闭后全部兑现。另一个手动执行器在增长分配过程中收到关闭请求，拒绝本次新预约并排空先前预约。
 - Windows x64 MSVC Release 的 Async、手动执行器、串行执行器、线程池、定时器和 Jobs 六组 CTest 均通过，每组重复 25 次通过。[Linux GCC 14 Release 与 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47641398037)均通过相同六组测试及 Async 定向用例。
 
+## 场景卸载与共享加载
+
+[场景用例 b0734158](https://github.com/synchronized/caors-core/commit/b0734158)使用现有作用域、一次性续体预约和共享完成源。两个场景的脚本等待同一份资源，生产者登记在独立的资源管理作用域。测试分别控制结果发布与场景 A 撤回等待的先后顺序。
+
+- 撤回先发生时，驱动游戏执行器后 A 的等待报告取消，管理任务汇合，脚本释放对场景对象的引用。此时资源与 B 仍在等待。销毁 A 后发布结果，B 取得 42。
+- 结果先发布时，在游戏执行器轮询前请求取消 A，两个脚本均取得 42。两种顺序下都只投递应运行的续体，最后运行时活动数归零。
+- 另一用例在固定线程池上用闩锁控制脚本检查取消令牌的时点。发出请求后作用域仍有活动任务，脚本抵达检查点、观察到请求并正常返回后才排空。
+
+Windows x64 MSVC Release 上，Async 运行时 CTest 连续 25 次通过。单独运行 `caors_async_runtime_test "[scene]"`，两个用例共 67 个断言通过。[Linux GCC 14 Release 与 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47645270533) 均通过六组专项 CTest 和 Async 的 `[p05]` 用例。
+
 ## 取舍与未覆盖范围
 
 预约时机和容量策略已纳入 [Execution / Async 设计](../plans/greenfield/execution-async-jobs.md#async)。按需增长会保留峰值占用的块直到执行器销毁。对运行期间需要严格限制内存的子系统，可显式配置固定容量。
 
-本次验证 Drain。`close()` 结束新接纳，`request_cancel()` 单独请求协作取消。强制 Abort 的终态及恢复位置需要先确定语义；帧分配失败注入、跨实现的成本与尾延迟对照、带固定种子的交错压力仍需专项验证。这些事项影响完整 P05 验收。
+本版的场景卸载范围与重新评估强制终止的条件见[场景卸载契约](../plans/greenfield/execution-async-jobs.md#场景卸载)。强制 Abort 已移出本版验收范围。协程帧分配失败注入、跨实现的成本与尾延迟对照、带固定种子的交错压力仍影响完整 P05 验收，须在相应的分配协议、对照负载和调度步骤确定后分别复验。

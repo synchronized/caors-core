@@ -78,10 +78,10 @@ P03 补充：宿主与 DLL 对共享 capability<T>() 查询一致，局部同名
 ### P05 Async 续体预约（现有实现基线）
 
 - 基线：先固定 0.9.0 commit，核实 reserve_continuation() 及实现；若反馈与源码不符记录差异。
-- P05-A：使用 barrier 确保先预约并启动、普通队列满、进入 Closing/Drain、操作完成、兑现预约、恢复一次、排空并 Closed；记录线程/执行器身份、恢复次数、未完成预约及帧计数。Drain 不得以终止替代恢复；Abort 单独测试。
+- P05-A：使用 barrier 确保先预约并启动、普通队列满、进入 Closing/Drain、操作完成、兑现预约、恢复一次、排空并 Closed；记录线程/执行器身份、恢复次数、未完成预约及帧计数。另外覆盖场景关闭接纳、共享等待撤回与结果先交付两种顺序，以及运行中脚本收到取消后到达检查点的过程。
 - 假设：预约可保证已启动操作的续体不会被关闭静默丢弃，且不会引入不可接受的复杂度。
-- 实验：最小 manual executor 与固定 worker executor；受控 barrier 枚举 reserve/submit/complete/cancel/close/drain/abort 交错；队列满、帧 OOM、producer 消失、scope join、timer 到期；单线程 pump；随机种子压力测试。
-- 通过：每个接受操作唯一终态；P05-A 续体恰好恢复一次且满足线程约束；拒绝不消费工作；预约兑现或明确终止；无悬挂帧、死锁、提前释放；关闭后不接纳新工作；单线程不阻塞自身。
+- 实验：最小 manual executor 与固定 worker executor；受控 barrier 枚举 reserve/submit/complete/cancel/close/drain 交错；队列满、帧 OOM、producer 消失、scope join、timer 到期；单线程 pump；随机种子压力测试。
+- 通过：每个接受操作唯一终态；P05-A 续体恰好恢复一次且满足线程约束；拒绝不消费工作；已使用的预约恰好兑现一次，放弃的许可归还；无悬挂帧、死锁、提前释放；关闭后不接纳新工作；单线程不阻塞自身。
 - 对照：预约、宿主强制 drain、独立完成通道；比较队列容量占用、额外分配、原子操作、尾延迟。若预约不可行，必须修订 Execution/Async/Integration 契约而非偷偷切线程。
 
 ## 4. P1/P2 验证矩阵
