@@ -1,0 +1,27 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# v0.10 基础模块与逻辑值的集成验证
+
+`feature/v0.10-foundation` 将七个实现 PR 集成到同一个可构建提交。合入顺序为 Result、虚拟地址区域与 arena、槽位句柄与池回收、缓冲冻结、系统熵、补丁校验、映射键约束。合并时保留各分支的变更记录和 Web 测试源项。[候选提交 9eb31961](https://github.com/synchronized/caors-core/commit/9eb31961)
+
+| 使用链路 | 单项证据 |
+| --- | --- |
+| Result、虚拟内存与槽位句柄 | [Result 修正](https://github.com/synchronized/caors-core/pull/68)、[P11 内存区域](2026-12-06-greenfield-p11.md)、[P13 句柄与池](2026-12-06-greenfield-p13.md) |
+| Core 所有权与 Identity | [P14 冻结与所有权](2026-12-07-greenfield-p14.md)、[P19 系统熵与驻留](2026-12-07-greenfield-p19.md) |
+| 编辑与存档 | [P12 原生浮点、补丁与映射键](2026-12-07-greenfield-p12.md) |
+
+## 安装包与游戏侧消费
+
+Windows x64 的 MSVC 19.41 共享 Release 构建运行 12 组定向 CTest，全部通过。MSVC 共享 Debug 另跑值与补丁、对象存储、平台查询与 MessagePack 四组，全部通过。范围含 Result、slot_map、内存池回收、虚拟 arena、GUID 和系统查询、擦除存储与空调用、串行执行器、逻辑值、原生存档与 MessagePack。
+
+在独立目录使用 `find_package(caors CONFIG REQUIRED)` 链接安装后的 `caors::caors`，两个消费程序通过。
+
+- 场景程序用 UUIDv4 创建角色标识，以虚拟 arena 支持场景的 `slot_map`。一次补丁先校验生命值 10，再生成生命值 8 的新记录。MessagePack 编码后借出可写视图再冻结，验证快照地址隔离。销毁场景、重置并整理 arena 后，从快照恢复同一角色的 GUID 和生命值，新容器拒绝旧句柄。另检查系统熵可填满 513 字节，布尔键创建映射失败。
+- P12 消费程序在同一个安装包上复验两种浮点宽度的双格式往返，以及标签匹配、失配、Diff 重放与旧根保留。实验源码与复现命令见上述 P12 记录。
+
+## 同一提交的跨平台检查
+
+Linux 在 GCC 和 Clang 的共享、静态配置及 Clang ASan、UBSan 共六组常规检查通过。Windows 的 MSVC、clang-cl 在共享和静态 Release 四种组合中均通过构建、测试和安装迁移验证。Web 单线程静态构建、Node 测试、安装消费与浏览器 smoke 通过。[Linux](https://github.com/synchronized/caors-core/actions/runs/47675893113) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47675893079) · [Web](https://github.com/synchronized/caors-core/actions/runs/47675893654)
+
+本记录覆盖当前集成批次。基础模块的接口评审见[集中讨论项](../plans/greenfield-architecture.md#基础模块待集中评审)，整版发布仍依照 [v0.10.0 交付条件](../versions/v0.10.0.md)。

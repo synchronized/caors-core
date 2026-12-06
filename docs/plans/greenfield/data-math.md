@@ -27,6 +27,8 @@ Map 键的验收覆盖两个方向：布尔值可作为条目值；将布尔值�
 
 ### Tagged 与浮点验收（ADR-001）
 
+V-D04、V-D05 的安装包验证与跨格式差异见 [P12 记录](../../records/2026-12-07-greenfield-p12.md)。
+
 Tagged 是逻辑值，包含标签与必需 payload；标签类型及变更规则待核对 0.9.0。相等与 hash 同时考虑标签及 payload。显式路径段 `tagged_payload(预期标签)` 在标签匹配时可进入或替换 payload；标签不匹配时返回路径失配，禁止删除必需的 payload。同标签 Diff 可递归，不同标签默认整体替换。Patch 失败不改变原根。Test 与 Diff 使用逻辑相等。
 
 - V-D04：原生 float scale=1.25f → capture f32 → 无损 profile encode/decode → f32 → restore float；另测 f64、NaN、±Inf、±0，hash 与相等一致。

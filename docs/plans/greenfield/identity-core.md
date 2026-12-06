@@ -49,7 +49,7 @@ ownership → Memory/Base；functional → ownership（按需）/Memory/Base；b
 所有 ops/deleter 必须不抛析构异常，提供代码活过最后调用。release 返回完整所有权描述；基类视图不替代完整对象地址。资源借用长于存储，跨资源转移不得错误释放。SBO 移动改变地址；不提供稳定地址承诺。共享 buffer 资源须活过最后引用。普通非共享对象外部同步。
 
 ## 验收证据
-V-I01 同名局部类型、cv/ref、指针、跨 DLL 显式登记、卸载重载；V-I02 GUID golden vectors、随机失败；V-I03 驻留并发、碰撞、预算耗尽。V-K01 多重继承视图析构、构造失败、过对齐；V-K02 SBO/堆移动、move-only callable、空调用；V-K03 buffer 冻结别名与跨资源释放。V-I01 的原型结果见 [P03 记录](../../records/2026-12-06-greenfield-p03.md)；V-I02 和 V-I03 的原型范围见 [P19 记录](../../records/2026-12-07-greenfield-p19.md)，生产驻留预算待接入。
+V-I01 同名局部类型、cv/ref、指针、跨 DLL 显式登记、卸载重载；V-I02 GUID golden vectors、随机失败；V-I03 驻留并发、碰撞、预算耗尽。V-K01 多重继承视图析构、构造失败、过对齐；V-K02 SBO/堆移动、move-only callable、空调用；V-K03 buffer 冻结别名与跨资源释放。V-I01 的原型结果见 [P03 记录](../../records/2026-12-06-greenfield-p03.md)；V-I02 和 V-I03 的原型范围见 [P19 记录](../../records/2026-12-07-greenfield-p19.md)，生产驻留预算待接入。V-K01 至 V-K03 的当前覆盖与所有权依赖边界见 [P14 记录](../../records/2026-12-07-greenfield-p14.md)。
 
 
 ### Capability 身份（ADR-002）
