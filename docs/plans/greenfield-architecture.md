@@ -3,7 +3,7 @@
 
 # 完整架构调整开发计划
 
-[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 的 Windows 与 Linux 消费和链接结果见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。阶段 2 已完成 [P01 内存自举与跟踪原型](../records/2026-12-06-greenfield-p01.md)和 [P02 同体系嵌套传播原型](../records/2026-12-06-greenfield-p02.md)。[P03 原生类型身份](../records/2026-12-06-greenfield-p03.md)已验证模块域、迟登记冲突、卸载重载与基础标量接入。候选模块域编号已在完整 Meta 的跨插件构造、能力查询和卸载重载用例中复验。全局 RTTI 索引会阻止同名私有类型共存，本版是否移除按 `std::type_info` 查询的重载待评审。跨模块统一分配的保证限于显式接入的路径，插件私有堆的约定见 [Memory 设计](greenfield/memory-containers.md)。
+[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 的 Windows 与 Linux 消费和链接结果见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。阶段 2 已完成 [P01 内存自举与跟踪原型](../records/2026-12-06-greenfield-p01.md)和 [P02 同体系嵌套传播原型](../records/2026-12-06-greenfield-p02.md)。[P03 原生类型身份](../records/2026-12-06-greenfield-p03.md)已验证模块域、迟登记冲突、卸载重载与基础标量接入。候选模块域编号已在完整 Meta 的跨插件构造、能力查询和卸载重载用例中复验。本版已采纳[具体类型借用视图与注册表查询约定](greenfield/meta-serialization.md#meta)。跨模块统一分配的保证限于显式接入的路径，插件私有堆的约定见 [Memory 设计](greenfield/memory-containers.md)。
 
 ## 开发顺序
 

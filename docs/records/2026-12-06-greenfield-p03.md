@@ -63,6 +63,14 @@ Windows x64 MSVC 19.41 Release 的普通构建、链接时优化构建，以及 
 
 [保留 RTTI 索引的对照](https://github.com/synchronized/caors-core/actions/runs/47631469969)在 Windows MSVC 19.41 和 Linux Clang 18 上均在右侧插件登记时返回 `invalid type`。注册表先检查域内分配的编号，再检查全局 `std::type_index` 索引。两个私有类型通过了编号检查，却在 RTTI 检查处发生冲突。Linux GCC 的完整集成任务在同组失败后被取消。
 
-[候选修订 020ea9a9](https://github.com/synchronized/caors-core/commit/020ea9a9)移除了注册、回滚和校验中的 RTTI 辅助索引，以及 `registry.find_type(const std::type_info&)` 重载。已知静态类型仍可用 `registry.find_type<T>()`，已持有反射身份可用 `registry.find_type(id)`。仅持有多态基类引用且依赖 `typeid(obj)` 反查动态类型的调用方，需要由对象或反射视图提供真实类型编号。此项公共 API 取舍待评审。原型验证限定于标量和显式共享的能力；内建 Meta 协议的共享登记仍待逐项接入。
+[候选修订 020ea9a9](https://github.com/synchronized/caors-core/commit/020ea9a9)移除了注册、回滚和校验中的 RTTI 辅助索引，以及 `registry.find_type(const std::type_info&)` 重载。已知静态类型仍可用 `registry.find_type<T>()`，已持有反射身份可用 `registry.find_type(id)`。仅持有多态基类引用且依赖 `typeid(obj)` 反查动态类型的调用方，需要由对象或反射视图提供真实类型编号。该取舍已纳入 [Meta 设计](../plans/greenfield/meta-serialization.md#meta)。该批次以标量和显式共享的自定义能力验证模块域。
 
-Windows x64 MSVC 19.41 Release 及 [Linux GCC 14、Clang 18 Release](https://github.com/synchronized/caors-core/actions/runs/47631897422) 均通过完整 Meta 的两项加载测试（Linux 分别使用 local、global，Windows 使用系统默认加载行为）。两轮均在同一注册表内保留两个私有类型，卸载后析构计数和新一轮编号均符合预期。宿主用标量 88 调用两侧的构造器并读回对应属性；两插件均能在本地看到自己的能力，宿主只在显式共享的一侧成功调用。 Windows 的常规共享库构建另通过 5 组回归测试，覆盖类型注册、注册构建器、注册表视图和插件寿命。
+Windows x64 MSVC 19.41 Release 及 [Linux GCC 14、Clang 18 Release](https://github.com/synchronized/caors-core/actions/runs/47631897422) 均通过完整 Meta 的两项加载测试（Linux 分别使用 local、global，Windows 使用系统默认加载行为）。两轮均在同一注册表内保留两个私有类型，卸载后析构计数和新一轮编号均符合预期。宿主用标量 88 调用两侧的构造器并读回对应属性；两插件均能在本地看到自己的能力，宿主只在显式共享的一侧成功调用。Windows 的常规共享库构建另通过 5 组回归测试，覆盖类型注册、注册构建器、注册表视图和插件寿命。
+
+## 具体类型视图与内建能力
+
+[实验提交 7027fc37](https://github.com/synchronized/caors-core/commit/7027fc37)在集成原型中由共享 Runtime 一次签发 12 个内建 Meta 协议的类型键。每个模块在自己的域首次开放查询前绑定这组键；具体容器类型和应用自定义协议仍按原有共享登记规则取得编号。
+
+两个插件各自定义一个多态基类和一个带序列属性的派生类型。用具体对象创建的视图能找到派生属性；用基类引用创建的视图只能看到基类，用派生类型描述与基类引用强行配对会返回空视图。宿主通过反射构造对象，读取整数属性 88，再通过 sequence 和 scalar 将序列第二项从 89 改为 90 并读回。宿主按自己的 `std::vector<int>` 直接提取插件容器会返回空指针。该用例覆盖两项内建协议的实际读写，其他协议在本批次验证启动绑定。
+
+Windows x64 MSVC 19.41 Release 和 [Linux GCC 14、Clang 18 Release](https://github.com/synchronized/caors-core/actions/runs/47633138866) 均通过两项完整 Meta 集成用例，每项覆盖两轮插件加载与卸载。Linux 四组独立 P03 配置也通过原有测试。
