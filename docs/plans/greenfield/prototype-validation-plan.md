@@ -102,4 +102,4 @@ P03 补充：宿主与 DLL 对共享 capability<T>() 查询一致，局部同名
 
 ## 6. 交付模板
 
-每个 Pxx 输出：假设、关联契约、源码与复现命令、环境、测试矩阵、实际结果、反例、基准、限制、替代方案、建议 ADR、状态（not_run/pass/fail/blocked）。pass 仅指列出的实验条件通过；用户确认前不改变 design_status。原型代码置于独立工作树或用户授权的实验目录；不进入生产模块。所有 P0 当前 not_run。
+每个 Pxx 输出：假设、关联契约、源码与复现命令、环境、测试矩阵、实际结果、反例、基准、限制、替代方案、建议 ADR、状态（not_run/pass/fail/blocked）。pass 仅指列出的实验条件通过；用户确认前不改变 design_status。原型代码置于独立工作树或用户授权的实验目录；不进入生产模块。当前执行状态与证据见[开发计划](../greenfield-architecture.md)。

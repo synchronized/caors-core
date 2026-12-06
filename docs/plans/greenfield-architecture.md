@@ -3,7 +3,7 @@
 
 # 完整架构调整开发计划
 
-[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。当前各阶段均待执行。
+[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。阶段 1 实施中，Windows 的单组件消费与跨库行为见 [P00 实验记录](../records/2026-12-06-greenfield-p00.md)。
 
 ## 开发顺序
 

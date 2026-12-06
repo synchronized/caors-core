@@ -9,6 +9,10 @@
 
 - [资源、资产与 IO 移除记录](2026-11-27-application-modules-removal.md)。
 
+## v0.10.0 架构原型
+
+- [P00 Windows 组件消费与共享 Runtime 实验](2026-12-06-greenfield-p00.md)记录链接拓扑、依赖反例与旧 Map 键对照。
+
 ## Foundation 实施
 
 - [M08 仓内契约与平台复验](2026-12-05-foundation-m08.md)按 P01–P12 对照测试和实测平台。

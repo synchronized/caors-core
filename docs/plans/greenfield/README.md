@@ -11,7 +11,7 @@ updated: 2026-12-06
 
 # CAORS 从零设计统一文档索引 v0.07
 
-以 v0.06 为基线，保留全部 16 模块候选详细设计及原型计划，定向修订 Data、Capability、Async（ADR-001–003）。设计有条件通过，尚未批准全面实施。所有实施未开始，工程验证未执行。
+以 v0.06 为基线，保留全部 16 模块候选详细设计及原型计划，定向修订 Data、Capability、Async（ADR-001–003）。设计有条件通过，尚未批准全面实施。原型执行进度见[开发计划](../greenfield-architecture.md)。
 
 来源包为 `caors-greenfield-design-v0.07.zip`，SHA-256 为 `a62662a0ab15c662f129468a0ab672cb24dc3f7cc47392b5b4402f4ba44eda36`。下表使用固定主题路径，今后的设计修订由 Git 保留历史。交付范围见 [v0.10.0 版本页](../../versions/v0.10.0.md)，实施顺序与验收见[开发计划](../greenfield-architecture.md)。
 
