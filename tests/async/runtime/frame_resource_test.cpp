@@ -94,19 +94,32 @@ TEST_CASE("共享等待的帧由显式资源持有，正常或取消均在句柄
 }
 
 #if CAORS_HAS_EXCEPTIONS
-struct failing_parameter {
-  failing_parameter() = default;
-  failing_parameter(const failing_parameter&) = default;
-  failing_parameter(failing_parameter&&) { throw std::runtime_error("parameter move"); }
+struct frame_parameter {
+  const frame_probe& frames;
+  const bool& fail;
+  frame_parameter(const frame_probe& frames, const bool& fail) : frames(frames), fail(fail) {}
+  frame_parameter(const frame_parameter&) = default;
+  frame_parameter(frame_parameter&& other) : frame_parameter(other) {
+    if (fail && frames.block)
+      throw std::runtime_error("parameter move");
+  }
 };
-task<void> with_parameter(frame_resource, failing_parameter) { co_return; }
+task<void> with_parameter(frame_resource, frame_parameter) { co_return; }
 
 TEST_CASE("创建帧后移动参数失败仍向原资源归还整块存储", "[p05][frame]") {
   frame_probe frames;
-  failing_parameter arg;
+  bool fail = false;
+  frame_parameter arg{frames, fail};
   auto* volatile create = &with_parameter;
+  {
+    auto pending = create(frames, arg);
+    REQUIRE(frames.block);
+  }
+  REQUIRE(frames.releases == 1);
+  fail = true;
   CHECK_THROWS_AS(create(frames, arg), std::runtime_error);
-  CHECK(frames.releases == 1);
+  CHECK(frames.block == nullptr);
+  CHECK(frames.releases == 2);
   CHECK(frames.matched);
 }
 TEST_CASE("创建帧失败时调用点收到 bad_alloc，作用域与执行器都未接纳", "[p05][frame]") {
