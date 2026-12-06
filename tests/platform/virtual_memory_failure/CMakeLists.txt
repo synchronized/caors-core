@@ -8,6 +8,7 @@ target_compile_features(caors_vm_failure_test PRIVATE cxx_std_20)
 target_include_directories(caors_vm_failure_test PRIVATE
   ${CAORS_ROOT_DIR}/include ${CAORS_ROOT_DIR}/src/caors/platform)
 target_compile_definitions(caors_vm_failure_test PRIVATE CAORS_STATIC_DEFINE)
+target_compile_options(caors_vm_failure_test PRIVATE "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
 caors_target_compile_warnings(caors_vm_failure_test)
 caors_target_asan(caors_vm_failure_test PRIVATE)
 add_test(NAME caors.platform.virtual_memory_failure
