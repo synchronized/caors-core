@@ -21,7 +21,7 @@ manual_executor 由宿主 pump，固定批次；serial_executor 保证不并发�
 
 依赖 Base、Memory、Core、Execution。task<T> 冷启动、move-only、单消费者；启动前析构销毁帧，启动后由 scope/完成状态持有，不允许直接销毁运行中帧。协程帧分配使用显式资源协议，分配失败路径单独验证；资源长于帧。完成状态 pending→success/error/cancelled，CAS 或锁保护唯一终态；先发布结果再通知续体，回调不持锁。取消 token 为协作信号，取消请求不等于终态；注销等待或静止期规则明确。外部 completion_source 持有共享状态，最后 producer 消失而未完成则发布 broken completion 错误。
 
-续体绑定 executor；不得假设提交必成功。以反馈指出的 0.9.0 reserve_continuation() 为基线（源码待复核），启动前取得可兑现预约；Drain 必须兑现已接受预约并在约定执行环境恢复一次，Abort 明确终止渠道另行验证。若预约不可用则拒绝启动，不静默切换线程。预约的实现及取消竞争是阻塞性原型问题。scope 关闭请求取消并等待全部子任务终态及回调退出；单线程使用异步 join/pump，不阻塞自身。when_all 等待全部收口，when_any 返回首个终态但其余任务仍归 scope 管理；timeout 请求取消，不提前销毁任务。异常以 exception_ptr 或专业错误传递。
+续体绑定 executor；不得假设提交必成功。采用已核对的 [v0.9.0 续体预约基线](../../records/2026-12-06-greenfield-p05.md)，启动前取得可兑现预约；Drain 必须兑现已接受预约并在约定执行环境恢复一次，Abort 明确终止渠道另行验证。若预约不可用则拒绝启动，不静默切换线程。预约的实现及取消竞争是阻塞性原型问题。scope 关闭请求取消并等待全部子任务终态及回调退出；单线程使用异步 join/pump，不阻塞自身。when_all 等待全部收口，when_any 返回首个终态但其余任务仍归 scope 管理；timeout 请求取消，不提前销毁任务。异常以 exception_ptr 或专业错误传递。
 
 ## Jobs
 
