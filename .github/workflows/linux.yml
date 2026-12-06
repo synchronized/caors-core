@@ -2,6 +2,11 @@ name: Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      greenfield_p01:
+        description: 运行 P01 内存自举专项实验
+        type: boolean
+        default: false
   schedule:
     # 每周一北京时间 02:00，执行精简常规矩阵。
     - cron: "0 18 * * 0"
@@ -21,6 +26,7 @@ env:
 
 jobs:
   linux:
+    if: ${{ !inputs.greenfield_p01 }}
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
@@ -132,3 +138,21 @@ jobs:
           name: ${{ matrix.preset }}-test-log
           path: build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
           if-no-files-found: warn
+
+  greenfield-p01:
+    if: inputs.greenfield_p01
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++-14, clang++-18]
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 运行静态后端与宿主替换分配器对照
+        run: |
+          "$CXX" --version
+          cmake -S tests/prototypes/greenfield-p01 -B build/p01 -G Ninja -DCMAKE_BUILD_TYPE=Release -DP01_ISOLATED_BACKEND=ON -DP01_EXPECT_INTERCEPT=ON
+          cmake --build build/p01
+          ctest --test-dir build/p01 -V
