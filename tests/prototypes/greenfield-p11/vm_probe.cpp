@@ -5,7 +5,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
+#include <memory_resource>
+#include <new>
 #include <system_error>
+#include <vector>
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -163,6 +167,152 @@ void test_native_partial_commit() {
 }
 #endif
 
+// 仅用于验证任务内 PMR 容器。区域的所有者比资源和容器活得更久。
+using page_operation = bool (*)(std::byte*, std::size_t);
+bool discard_pages(std::byte* start, std::size_t size) {
+  return decommit(start, size) == decommit_result::complete;
+}
+
+class task_arena final : public std::pmr::memory_resource {
+public:
+  task_arena(reservation& region, std::size_t page, page_operation grow = commit,
+             page_operation shrink = discard_pages)
+      : region_(region), page_(page), grow_(grow), shrink_(shrink) {}
+
+  std::size_t used() const noexcept { return used_; }
+  bool stopped() const noexcept { return stopped_; }
+
+  // 调用方已销毁标记之后的对象并结束借用，trim 只触及整页空闲尾部。
+  bool rewind_and_trim(std::size_t mark) {
+    if (stopped_ || mark > used_)
+      return false;
+    used_ = mark;
+    const auto keep = page_end(mark);
+    if (keep == committed_)
+      return true;
+    if (!shrink_(region_.base + keep, committed_ - keep)) {
+      stopped_ = true;
+      return false;
+    }
+    committed_ = keep;
+    return true;
+  }
+
+private:
+  std::size_t page_end(std::size_t end) const noexcept {
+    const auto remainder = end % page_;
+    return remainder == 0 ? end : end + (page_ - remainder);
+  }
+
+  void* do_allocate(std::size_t size, std::size_t alignment) override {
+    if (stopped_)
+      throw std::bad_alloc{};
+    auto available = region_.size - used_;
+    void* ptr = region_.base + used_;
+    if (!size)
+      size = 1;
+    if (!std::align(alignment, size, ptr, available))
+      throw std::bad_alloc{};
+    const auto end = region_.size - available + size;
+    if (end > committed_) {
+      // 保留区大小是整页倍数；此次提交从未包含已交给容器的页面。
+      const auto next = page_end(end);
+      if (!grow_(region_.base + committed_, next - committed_)) {
+        stopped_ = true;
+        throw std::bad_alloc{};
+      }
+      committed_ = next;
+    }
+    used_ = end;
+    return ptr;
+  }
+  void do_deallocate(void*, std::size_t, std::size_t) noexcept override {}
+  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
+    return this == &other;
+  }
+
+  reservation& region_;
+  std::size_t page_;
+  page_operation grow_;
+  page_operation shrink_;
+  std::size_t used_{};
+  std::size_t committed_{};
+  bool stopped_{};
+};
+
+template <page_operation apply> bool fail_after_first_page(std::byte* start, std::size_t size) {
+  const auto page = page_size();
+  if (size <= page)
+    return apply(start, size);
+  check(apply(start, page), "注入前完成一页原生操作");
+  return false;
+}
+
+template <typename F> void expect_bad_alloc(F action) {
+  try {
+    action();
+  } catch (const std::bad_alloc&) {
+    return;
+  }
+  check(false, "预期的分配失败未发生");
+}
+
+void test_task_arena(bool fail_trim) {
+  const auto page = page_size();
+  reservation region;
+  check(!reserve(region, 6 * page), "保留任务工作区");
+  task_arena arena(region, page, fail_trim ? commit : fail_after_first_page<commit>,
+                   fail_trim ? fail_after_first_page<discard_pages> : discard_pages);
+  int destroyed = 0;
+  struct item {
+    int* destroyed;
+    int value;
+    ~item() { ++*destroyed; }
+  };
+  {
+    std::pmr::vector<item> items(&arena);
+    items.reserve(1);
+    items.emplace_back(&destroyed, 42);
+    const auto* old = items.data();
+    const auto capacity = items.capacity();
+    const auto mark = arena.used();
+    expect_bad_alloc([&] { (void)arena.allocate(7 * page); });
+    check(!arena.stopped() && arena.used() == mark, "超出预留容量后可继续分配");
+    // 同一任务的另一个容器可以正常增长，共用 reservation。
+    {
+      std::pmr::vector<std::byte> scratch(&arena);
+      scratch.resize(page);
+      check(!arena.stopped() && items[0].value == 42, "正常跨页增长");
+    }
+    check(arena.rewind_and_trim(mark), "归还未被存量对象占用的整页");
+    if (fail_trim) {
+      {
+        std::pmr::vector<std::byte> scratch(&arena);
+        scratch.resize(3 * page);
+      }
+      check(!arena.rewind_and_trim(mark), "回收中途失败");
+      check(inspect(region.base + page) == page_state::inaccessible &&
+                inspect(region.base + 2 * page) == page_state::writable,
+            "回收后真实尾页权限");
+    } else {
+      expect_bad_alloc([&] { items.reserve(3 * page / sizeof(item)); });
+      check(inspect(region.base + page) == page_state::writable &&
+                inspect(region.base + 2 * page) == page_state::inaccessible,
+            "扩容后真实尾页权限");
+    }
+    check(arena.stopped() && arena.used() == mark, "封停后不发布新的存储");
+    expect_bad_alloc([&] { (void)arena.allocate(1); });
+    check(!arena.rewind_and_trim(0), "封停后拒绝后续页操作");
+    check(items.size() == 1 && items.capacity() == capacity && items.data() == old &&
+              items.front().value == 42 && destroyed == 0,
+          "原容器的元素、地址和容量均有效");
+    items.front().value = 43;
+  }
+  check(destroyed == 1, "已有对象恰好析构一次");
+  auto* base = region.base;
+  check(region.release() && inspect(base) == page_state::absent, "容器结束后整段释放");
+}
+
 void test_native() {
   const auto page = page_size();
   reservation region;
@@ -220,6 +370,8 @@ void test_native() {
 int main() {
 #if defined(_WIN32) || (defined(__linux__) && !defined(__EMSCRIPTEN__))
   test_native();
+  test_task_arena(false);
+  test_task_arena(true);
 #if defined(__linux__) && !defined(__EMSCRIPTEN__)
   test_native_partial_commit();
 #endif
