@@ -13,6 +13,7 @@ add_executable(caors_web_protocol_test
   ../async/runtime/when_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
   ../platform/system/system_test.cpp
+  ../memory/virtual_arena/virtual_arena_test.cpp
   ../platform/system/virtual_memory_test.cpp
   platform_test.cpp)
 target_link_libraries(caors_web_protocol_test PRIVATE caors::caors Catch2::Catch2WithMain)

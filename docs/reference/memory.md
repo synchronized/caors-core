@@ -490,3 +490,11 @@ CAORS 按数据的实际生命周期区分四类内存域：
 
 - 可运行示例位于 `examples/memory/`，示例组织规则见 [examples/README.md](../../examples/README.md)。
 - 行为测试位于 `tests/memory/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
+
+## 任务内虚拟 arena
+
+`caors::memory::virtual_arena` 可供一个任务的多个 PMR 容器共用，资源对象须比容器活得更久。创建空 arena 后调用 `reserve(bytes)` 取得连续地址，检查成功后即可把 `&arena` 交给 `std::pmr::vector`。分配时自动提交所需页面，单个容器重新分配仍遵循其自身的指针失效规则。区域和容器的跨线程使用由宿主同步。
+
+`try_allocate(bytes, alignment)` 返回地址或具体错误码，零字节按一字节处理。容量不足或对齐参数无效时仍可尝试较小的合法请求。PMR 容器遵循项目已有的分配失败策略：支持异常时抛出 `std::bad_alloc`，禁用异常时终止；需要显式处理分配错误时用 `try_allocate`。
+
+先销毁容器并结束借用，再用 `reset()` 清零游标以复用已提交页面。可随后调用 `trim()` 归还完整空闲尾页。系统页操作失败后，`can_allocate()` 返回 false，已有对象仍可使用和析构。最终由持有者调用 `release()` 或通过析构释放整段地址。Web 等无后端的目标在预留时返回 `not_supported`。[公共头](../../include/caors/memory/virtual_arena.h) · [平台释放语义](platform.md#虚拟地址区域)
