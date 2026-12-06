@@ -21,6 +21,8 @@
 
 ## 测量记录
 
+- [P01 单线程分配与地址索引成本](2026-12-06-greenfield-p01-tracking.md)
+
 - [v0.8.0 与 Foundation 候选的同机基线](2026-12-06-windows-msvc-foundation-release.md)
 
 - [Windows MSVC 冻结属性借用成本](2026-12-05-windows-msvc-property-borrow.md)

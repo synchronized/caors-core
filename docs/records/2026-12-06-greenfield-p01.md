@@ -41,7 +41,7 @@ ctest --test-dir build/p01 -C Release -V
 
 MSVC 19.41 的 /MD、/MT Release 各通过 10 项测试；[Linux GCC 14.2、Clang 18.1 的最终运行](https://github.com/synchronized/caors-core/actions/runs/47612442732)各通过 10 项测试。数字包括旧后端对照。Windows 的 /MD 对照使用静态安装包，/MT 对照直接编译基线内存实现；候选后端分别在对应 CRT 配置重建。共享库实验使用由宿主、插件共同链接的候选后端。
 
-在原型提交按上节命令配置并运行 CTest 即可复现。Windows 也可对隔离源码配置使用 `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL -DP01_EXPECT_INTERCEPT=OFF` 复现 /MD 对照。探针覆盖的是可执行文件启动至退出、插件在同一共享 Runtime 存活期间的分配；动态卸载由 P04 验证。跟踪表扩容与观察器重入、标签编号耗尽以及成本对照仍待专项验证，P01 继续实施。
+在原型提交按上节命令配置并运行 CTest 即可复现。Windows 也可对隔离源码配置使用 `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL -DP01_EXPECT_INTERCEPT=OFF` 复现 /MD 对照。探针覆盖的是可执行文件启动至退出、插件在同一共享 Runtime 存活期间的分配；动态卸载由 P04 验证。跟踪表与观察器的后续验证见下文。
 
 ## 插件私有资源与原位构造
 
@@ -50,3 +50,13 @@ MSVC 19.41 的 /MD、/MT Release 各通过 10 项测试；[Linux GCC 14.2、Clan
 - 两组均验证了 64 字节对齐的对象地址和向量的元素地址都位于插件后备区。正常创建和销毁期间，宿主的全局替换计数、CAORS 默认堆的分配与释放计数均保持原值。
 - 在向量已分配后令对象构造失败，创建入口返回空句柄。已构造成员和对象原始存储均归还插件资源，完整对象的析构计数未增加。
 - Windows MSVC /MD、/MT Release 与 [Linux GCC、Clang](https://github.com/synchronized/caors-core/actions/runs/47617291481) 各通过 12 项测试。本例的插件池由单线程访问；用例覆盖对象寿命内模块保持加载的情形。
+
+## 跟踪表、标签耗尽与观察器
+
+[原型提交 c210e3fb](https://github.com/synchronized/caors-core/commit/c210e3fb) 在已有调试跟踪资源上复用地址表，改用私有原始后端存放状态、节点和桶，另加静止期注册的事件观察器。Windows MSVC /MD、/MT Release 与 [Linux GCC 14、Clang 18](https://github.com/synchronized/caors-core/actions/runs/47620288771) 每组通过 18 项测试。
+
+- Windows 第 9 次、Linux 第 14 次插入触发已有表扩容。对当次两处元数据申请分别注入失败，验证载荷当即归还、元数据占用恢复、旧记录可释放、同规模重试成功。空表构造期间的申请也逐点覆盖。宿主启用全局委托时，256 个业务块在默认堆中均有配对计数，索引元数据额外触发宿主钩子的次数为零。
+- 用测试构建把标签上限缩至 3，走与正式上限相同的满表分支。最后一个编号仍可重复查询、用于分配和释放。新名称登记报告分配失败，未发出新的元数据申请。
+- 上游在申请、释放及插入失败回滚时均可重新访问地址表。观察器可在成功事件中遍历已更新的地址表，并向本资源或另一资源申请及释放。失败操作及静止期注销后的操作均未触发观察器。
+- 候选按线程抑制嵌套事件。A 的两个回调各向 A、B 申请并释放一次，A、B 各累计丢弃 4 个通知，两张表的实际分配计数完整。这会影响插件独立观察器能看到的事件。待确认是否需要在 A 的回调中继续通知 B，再确定正式契约。
+- [成本对照](../../benchmarks/results/2026-12-06-greenfield-p01-tracking.md)记录单线程常态耗时与元数据字节。回调锁外执行已通过重入探针验证。多线程索引锁等待分布尚未测量，待观察器范围确定后以固定并发负载补测，P01 整体验收保持开放。
