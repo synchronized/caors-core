@@ -9,7 +9,10 @@
 #include "caors/execution/thread_pool.h"
 #include "caors/execution/timer_service.h"
 #include "caors/meta/call/detail/argument_conversion.h"
+#include "caors/platform/secure_random.h"
 #include "caors/platform/shared_library.h"
+#include <array>
+#include <emscripten.h>
 #include <catch2/catch_all.hpp>
 #include <system_error>
 
@@ -112,4 +115,29 @@ TEST_CASE("Web GUID 哈希显式折叠位宽", "[web]") {
       caors::guid::byte_array{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16});
   static_assert(sizeof(std::size_t) == 4);
   REQUIRE(caors::guid_hash{}(value) == 0xb221da7cU);
+}
+
+TEST_CASE("Web 宿主取熵报错时丢弃部分写入的标识", "[web]") {
+  struct restore_crypto {
+    ~restore_crypto() {
+      EM_ASM({ delete globalThis.crypto.getRandomValues; });
+    }
+  };
+  // 在实例上临时遮蔽原型方法，作用域结束后恢复宿主实现。
+  REQUIRE(EM_ASM_INT({ return !Object.hasOwn(globalThis.crypto, "getRandomValues"); }));
+  const restore_crypto restore;
+  EM_ASM({
+    Object.defineProperty(globalThis.crypto, "getRandomValues", {
+      configurable: true, value: function(view) {
+        view[0] = 17;
+        throw new Error("P19");
+      }
+    });
+  });
+  std::array<std::byte, 16> bytes{};
+  auto status = caors::platform::secure_random(bytes);
+  REQUIRE_FALSE(status);
+  CHECK(status.error() == std::errc::io_error);
+  CHECK(bytes.front() == std::byte{17});
+  CHECK_FALSE(caors::base::guid::v4());
 }

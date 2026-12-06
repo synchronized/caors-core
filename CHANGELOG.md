@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Platform 新增 `secure_random`，可填充任意长度的字节区间，失败返回错误。UUIDv4 与此入口共用系统熵源。[平台参考](docs/reference/platform.md)
+
 ## v0.9.0 — 2026-12-06（alpha 源码）
 
 这是一次破坏性升级。请用同一套新头文件、公共宏、GLM 配置和运行库重新编译宿主与扩展模块。交付范围与已知限制见[版本说明](docs/versions/v0.9.0.md)。
