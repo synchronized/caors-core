@@ -55,7 +55,7 @@ flowchart TD
 - B-ERR-01：`result<T,E>` 仅构造活动分支，支持 move-only payload；`result<void,E>` 成功态不保存 T。
 - B-ERR-02：通过 `unexpected<E>` 显式构造失败，避免 T 与 E 同类型时歧义。禁止引用类型 payload；借用使用显式视图或 reference_wrapper。
 - B-ERR-03：`has_value()`、显式 bool、`value()`、`error()`；访问非活动分支是契约违反，必须明确 fail-fast，不返回伪造默认值。提供 const/ref 限定访问；右值访问不延长 payload 寿命。
-- B-ERR-04：构造与移动的异常说明由 payload 决定；不无条件 noexcept。初版不提供无法保证有效分支的跨态赋值：可通过约束删除相关重载，待原型确定完整赋值策略。
+- B-ERR-04：构造与移动的异常说明由 payload 决定；不无条件 noexcept。赋值要求至少一个分支可无异常移动构造。跨态构造失败时保留目标的原分支和值，同态赋值沿用载荷自身的异常保证。两个分支都能从右值构造和赋值时启用移动重载，否则可用的复制重载接收右值。
 - B-ERR-05：通用 errc 只覆盖 invalid_argument、overflow、out_of_memory、not_supported、cancelled 等共享概念；专业错误由各模块定义。不得把原生系统错误压缩成无信息的通用码。
 - B-ERR-06：默认 C++20 异常开启；可预期失败返回 result；用户异常按接口契约传播。关闭异常构建暂不承诺，需单独评审。
 
@@ -160,11 +160,11 @@ Base 可由 INTERFACE 与少量编译实现组成（断言/摘要）；Platform 
 
 ## 6. 待评审决策
 
-1. Result 跨态赋值的约束与异常安全；是否提供 monadic API。
+1. 是否需要为链式调用场景提供 monadic API。跨态赋值的约束见 B-ERR-04。
 2. 断言回调的安装模型、终止路径与构建配置。
 3. Platform 错误码域与跨平台映射；是否采用 std::error_code 适配。
 4. 虚拟内存显式释放失败策略、平台粒度与权限模型。
 5. CPU 拓扑一致采样能力、Windows 处理器组及 Web 降级。
 6. 线程亲和性与动态库路径的最小可移植接口。
 
-本稿提出的是候选接口和契约，不是已实现 API。未编译、未测试、未测量；未修改仓库。文档组织遵循统一 Doc Index 与快照版本。
+本稿提出的是候选接口和契约，不是已实现 API。已验证部分及对应提交由[开发计划](../greenfield-architecture.md)记录。文档组织遵循统一 Doc Index 与快照版本。
