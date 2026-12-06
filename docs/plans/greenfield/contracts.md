@@ -201,7 +201,7 @@ Math 公共配置统一坐标系、矩阵布局、乘法顺序、四元数顺序
 
 ## 16. v0.05 契约细化
 
-跨 DLL 类型身份采用显式共享登记候选方案；模块局部 token 不跨域合并。Data 类型敏感相等，独立 f32/f64、允许 NaN 与无穷、同种类 NaN 逻辑相等及正负零逻辑相等；格式 profile 不支持无损表达时拒绝。续体预约以[已复核的 reserve_continuation() 实现](../../records/2026-12-06-greenfield-p05.md)为基线；启动前取得预约，Drain 必须兑现已接纳续体并排空，Abort 的明确终止另行验证。冻结共享字节须复制或证明无可写别名。具体细节见各模块文档；仍待原型验证。
+跨 DLL 类型身份采用显式共享登记候选方案；模块局部 token 不跨域合并。Data 类型敏感相等，独立 f32/f64、允许 NaN 与无穷、同种类 NaN 逻辑相等及正负零逻辑相等；格式 profile 不支持无损表达时拒绝。续体预约的接纳时机见 [Execution / Async 设计](execution-async-jobs.md#async)。Drain 必须兑现已接纳续体并排空，Abort 的明确终止另行验证。冻结共享字节须复制或证明无可写别名。具体细节见各模块文档；仍待原型验证。
 
 ### v0.07 补充
 Tagged payload 是显式路径段，Patch 保持标签与旧根不变；无损 profile 保留 f32/f64 种类及特殊浮点逻辑值。Hash、Diff、Patch Test 与逻辑相等一致；位级保真另行约定。

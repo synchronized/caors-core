@@ -21,10 +21,19 @@
 
 ## 复现与验证
 
-构建 Release 目标 `caors_async_runtime_test`、`caors_execution_manual_executor_test` 和 `caors_execution_thread_pool_test`，运行同名模块的 CTest。直接给 Async 测试可执行文件传入 `"[p05]"` 可单独运行本批次的三个用例。Windows x64 MSVC 19.41 Release 的三组 CTest 全部通过，三个定向用例按 1–25 的种子打乱测试顺序，各运行 25 次，每轮 67 个断言全部通过。种子控制用例顺序，并发交错由屏障控制。[Linux GCC 14 Release 和 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47638212586) 均通过三组 CTest 及全部 67 个定向断言。
+构建 Release 目标 `caors_async_runtime_test`、`caors_execution_manual_executor_test` 和 `caors_execution_thread_pool_test`，运行同名模块的 CTest。在基线提交上给 Async 测试可执行文件传入 `"[p05]"` 可单独运行上述三个用例。Windows x64 MSVC 19.41 Release 的三组 CTest 全部通过，三个定向用例按 1–25 的种子打乱测试顺序，各运行 25 次，每轮 67 个断言全部通过。种子控制用例顺序，并发交错由屏障控制。[Linux GCC 14 Release 和 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47638212586) 均通过三组 CTest 及全部 67 个定向断言。
+
+## 默认增长与显式固定容量
+
+[执行器实现及测试 0d7cb0f4](https://github.com/synchronized/caors-core/commit/0d7cb0f4)为手动执行器、串行执行器和线程池加入按需增长的续体席位。普通队列保持固定容量。构造方式及预约错误见该提交的 [Execution 接口参考](https://github.com/synchronized/caors-core/blob/0d7cb0f4/docs/reference/tasks.md#execution-手动执行器)。
+
+- 仅设一个普通席位，依次启动 100 个协程并让它们挂起等待同一结果。关闭后发布结果，100 个协程均在宿主线程各恢复一次并释放帧。
+- 串行执行器的本地与底层分别注入分配失败，已有许可保持有效；容量扩展后归还、再预约和关闭后的兑现均复用先前分配的存储。Jobs 在图提交途中遇到扩容失败会释放已持有的许可，原图可重试。
+- 在线程池上从四个线程同时预约 160 个席位，关闭后全部兑现。另一个手动执行器在增长分配过程中收到关闭请求，拒绝本次新预约并排空先前预约。
+- Windows x64 MSVC Release 的 Async、手动执行器、串行执行器、线程池、定时器和 Jobs 六组 CTest 均通过，每组重复 25 次通过。[Linux GCC 14 Release 与 Clang 18 Release（启用 AddressSanitizer）](https://github.com/synchronized/caors-core/actions/runs/47641398037)均通过相同六组测试及 Async 定向用例。
 
 ## 取舍与未覆盖范围
 
-建议保留现有一次性预约。对 CAORS 自己接纳且承诺异步回调的操作，在启动前预约；对已经独立运行的外部生产者，在各等待者挂起时判断是否可接纳。后一条与“启动前预约”覆盖哪些操作有关，待评审后更新契约。
+预约时机和容量策略已纳入 [Execution / Async 设计](../plans/greenfield/execution-async-jobs.md#async)。按需增长会保留峰值占用的块直到执行器销毁。对运行期间需要严格限制内存的子系统，可显式配置固定容量。
 
 本次验证 Drain。`close()` 结束新接纳，`request_cancel()` 单独请求协作取消。强制 Abort 的终态及恢复位置需要先确定语义；帧分配失败注入、跨实现的成本与尾延迟对照、带固定种子的交错压力仍需专项验证。这些事项影响完整 P05 验收。
