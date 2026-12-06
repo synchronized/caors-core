@@ -27,6 +27,8 @@ ID-DETAIL-01：type_id 为域内非零编号，0 无效；remove_cvref 保留指
 
 模块域在开放查询前接入同一 Runtime 的基础标量表。清单包含 `bool`、`int`、`unsigned int`、`float`、`double`，以及 `<cstdint>` 的 8、16、32、64 位有符号与无符号精确宽度整数（如 `std::int8_t`、`std::uint64_t`）。宿主和插件使用相容 ABI，清单按该 ABI 的实际 C++ 类型去重。同一类型的不同别名共用编号；有符号与无符号类型、独立的字符类型和枚举即使大小相同，也分别保留其身份。清单外的类型仍遵循模块私有或显式共享规则。编号的有效范围仍为当前 Runtime 寿命。
 
+规范标量各自声明一个面向反射的名称和一个固定的非 nil GUID。布尔值用 `bool`，固定宽度整数用 `i8/u8`、`i16/u16`、`i32/u32`、`i64/u64`，浮点用 `f32/f64`。同一实际类型的所有别名读取同一声明。例如，在 `int` 与 `std::int32_t` 同型的 ABI 上，二者均显示为 `i32`。独立类型即便具有相同大小，也不会继承另一类型的名称或 GUID。GUID 在首次分配后冻结，后续修改显示名仍保留原值。跨版本识别使用 GUID，运行时比较保留域内编号。具体值见[标量身份表](https://github.com/synchronized/caors-core/blob/2d31bf79/include/caors/core/detail/scalar_identity.h)。
+
 ID-DETAIL-02：string_name 以 UTF-8 字节序列精确比较，不自动大小写折叠或 Unicode 归一化；空名称保留明确编号。表按哈希分桶后比较完整字节，碰撞不合并。字符串地址稳定至 Runtime 结束；读写同步，失败不发布半条记录；限制数量和字节预算，外部输入走 try 接口。持久化使用文本。禁止以驻留表作为任意用户数据缓存。
 
 ## Core

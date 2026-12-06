@@ -48,3 +48,11 @@ Windows x64 MSVC 19.41 Release，普通构建和链接时优化各通过 4 项�
 宿主和两个插件在两轮加载中分别查询 25 种类型写法。用例比较三方首次取得的编号，并在每个模块中逐对核对编号相等与 C++ 类型相同是否一致。覆盖显式清单、常见原生整数名、顶层 cv/ref、普通 `char`、`std::byte`、字节枚举和指针。插件未手工登记标量；补绑宿主的同一 `int` 身份得到重复绑定结果。插件卸载后，下一轮仍使用宿主原编号。
 
 Windows x64 MSVC 19.41 Release 的普通构建、链接时优化构建，以及 [Linux GCC 14、Clang 18 的四种配置](https://github.com/synchronized/caors-core/actions/runs/47627325649) 各通过 4 项测试。这里完成的是 P03 原型的身份验证，完整 Meta 反射调用仍待集成复验。
+
+## 标量声明名称与固定 GUID
+
+[实验提交 2d31bf79](https://github.com/synchronized/caors-core/commit/2d31bf79) 为 11 种规范标量各分配一个 UUIDv4，并将值写入常量表。编译期通过 `core::declared_type_name<T>()` 和 `core::declared_type_guid<T>()` 读取。P03 的进程内编号仍由 Runtime 管理。跨模块测试读取独立的[固定样本](https://github.com/synchronized/caors-core/blob/2d31bf79/tests/prototypes/greenfield-p03/scalar-identities.txt)，在两轮加载中逐项比对宿主和两个插件查询的名称与 GUID，验证 GUID 非空且互不重复。顶层 cv/ref 和类型别名选择同一条目；普通 char、字节枚举、指针及其他独立原生类型均未取得规范标量的 GUID。
+
+在当前 Windows/Linux x64 上，原来的声明名 `int` 和 `float` 分别变为 `i32` 和 `f32`。按名称查找的代码以及依赖自动组合名称的字符串需同步更新，例如 `std.vector<int>` 变为 `std.vector<i32>`。显式为规范标量登记其他 GUID 会触发注册冲突。
+
+最终实验提交 [a72093e3](https://github.com/synchronized/caors-core/commit/a72093e3) 在 Windows 普通构建、链接时优化构建和 [Linux 四种配置](https://github.com/synchronized/caors-core/actions/runs/47628722333) 中各通过 4 项 P03 测试。Windows MSVC 19.41 x64 Release 共享库构建另通过完整工程中 11 组受影响的 Meta 和 Serialization 测试。类型注册按名称与 GUID 找到同一条目，冲突名称和其他标量的 GUID 均被拒绝。模块寿命用例核对宿主实参与插件属性的 `i32`、固定 GUID，再调用插件构造器并读回整数 88；序列化计划仍能为 `f32` 绑定自定义读写行为。这些用例验证现有 Meta 链路对新声明的消费。P03 的模块域编号实现仍位于独立原型。
