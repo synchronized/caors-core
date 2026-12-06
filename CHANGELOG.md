@@ -10,6 +10,7 @@
 ## Unreleased
 
 - **Platform 与 Memory** 新增 Windows、Linux 虚拟地址区域及任务内线性 PMR 资源。支持按页提交与回收、显式释放重试；尾页部分失败后仍可使用和析构已有对象。Web 预留返回 `not_supported`。[任务内 arena](docs/reference/memory.md#任务内虚拟-arena) · [虚拟地址区域](docs/reference/platform.md#虚拟地址区域)
+- 新增由 Runtime 自动区分容器的 `slot_map<T>`，支持旧句柄校验。固定块池和分级池可用 `trim()` 归还全空 chunk，同时保留活跃对象。[槽位句柄与内存池](docs/reference/memory.md#运行期槽位句柄)
 
 ## v0.9.0 — 2026-12-06（alpha 源码）
 
