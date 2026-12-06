@@ -480,17 +480,6 @@ CAORS 按数据的实际生命周期区分四类内存域：
 - 基础对齐分配
 - 基础配置常量：`caors::config::default_new_alignment` / `caors::config::has_exceptions`
 
-## 后续路线图
-
-后续方向见[统一路线图](../roadmap.md#foundation-重构主线)，分级池的验收与延期范围由
-[对应计划](../plans/size-class-pool.md)维护。原规划清单保留在
-[整理前基线](../records/history/2026-10-19-roadmap-baseline.md)。
-
-## 相关入口
-
-- 可运行示例位于 `examples/memory/`，示例组织规则见 [examples/README.md](../../examples/README.md)。
-- 行为测试位于 `tests/memory/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
-
 ## 运行期槽位句柄
 
 `caors::containers::slot_map<T>` 使用指定的 PMR 资源，默认使用 CAORS 固定资源。每次构造通过同一个 Runtime 取得独立编号。用 `emplace` 原位创建对象并保存返回的句柄，稍后用 `get` 借用对象，或用 `erase` 删除。删除、清空、同址重建以及误传另一张表的句柄均可检测，查询失效句柄返回空指针。移动构造把已有句柄转交目标表；源表再次插入会取得新编号。共享模块应链接同一 Runtime。句柄仅在本次 Runtime 寿命内有效。
@@ -502,3 +491,14 @@ CAORS 按数据的实际生命周期区分四类内存域：
 `fixed_block_pool::trim()` 与 `size_class_pool_resource::trim()` 返回实际归还的完整 chunk 数。仍有活跃块的 chunk 留在原处，上游直配的块仍按原参数归还。调用期间独占内存池。适合在卸载场景或结束批次时主动调用，日常分配与释放保持原有路径。
 
 回收按地址整理 chunk 链和空闲链，对每条池链的成本为 O(C log C + F log F)，其中 C 为 chunk 数、F 为空闲块数。使用 O(log C + log F) 调用栈空间，整个过程无需申请堆内存。回收后空闲块复用的地址顺序可能改变。
+
+## 后续路线图
+
+后续方向见[统一路线图](../roadmap.md#foundation-重构主线)，分级池的验收与延期范围由
+[对应计划](../plans/size-class-pool.md)维护。原规划清单保留在
+[整理前基线](../records/history/2026-10-19-roadmap-baseline.md)。
+
+## 相关入口
+
+- 可运行示例位于 `examples/memory/`，示例组织规则见 [examples/README.md](../../examples/README.md)。
+- 行为测试位于 `tests/memory/`，测试组织规则见 [tests/README.md](../../tests/README.md)。

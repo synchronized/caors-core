@@ -124,8 +124,8 @@ std::size_t size_class_pool_resource::trim() noexcept {
   std::size_t trimmed = 0;
   for (std::size_t i = 0; i < state_->class_count; ++i) {
     auto& c = state_->classes[i];
-    const auto removed = detail::trim_pool_chunks(c.chunks, c.free_blocks, c.block_size,
-                                                 state_->options.pooled_alignment, *state_->upstream);
+    const auto removed = detail::trim_pool_chunks(
+        c.chunks, c.free_blocks, c.block_size, state_->options.pooled_alignment, *state_->upstream);
     state_->statistics.reserved_bytes -= removed.bytes;
     trimmed += removed.chunks;
   }

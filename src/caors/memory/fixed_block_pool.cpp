@@ -59,7 +59,8 @@ void fixed_block_pool::reset_statistics() noexcept {
 std::size_t fixed_block_pool::trim() noexcept {
   if (statistics_.free_block_count < blocks_per_chunk_)
     return 0;
-  const auto removed = detail::trim_pool_chunks(chunks_, free_blocks_, block_size_, block_alignment_, *upstream_);
+  const auto removed =
+      detail::trim_pool_chunks(chunks_, free_blocks_, block_size_, block_alignment_, *upstream_);
   const auto blocks = removed.chunks * blocks_per_chunk_;
   statistics_.total_block_count -= blocks;
   statistics_.free_block_count -= blocks;
