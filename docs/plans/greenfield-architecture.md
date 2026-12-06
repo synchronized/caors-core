@@ -22,7 +22,9 @@
 
 从 Base 的 P10 开始。基线 `7868390b` 上，允许复制但显式删除移动的载荷使 `result` 的右值赋值通过类型检查，实际调用却编译失败。[实现 PR #68](https://github.com/synchronized/caors-core/pull/68) 按两个分支的实际构造和赋值能力选择重载。编译期用例覆盖仅可复制的成功值和错误值，以及应被拒绝的组合。运行用例检查跨态构造抛出后仍可访问原分支并继续赋值。
 
-[提交 1e5d986b](https://github.com/synchronized/caors-core/commit/1e5d986b) 在 Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 上均通过 `caors.error`。Windows 实际运行 10 个用例、70 个断言。此证据覆盖 B-ERR-04 的跨态保证；其他 Base 原语按各自验收项推进。
+[提交 1e5d986b](https://github.com/synchronized/caors-core/commit/1e5d986b) 在 Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 上均通过 `caors.error`。Windows 实际运行 10 个用例、70 个断言。同一提交的 [Linux 常规 CI](https://github.com/synchronized/caors-core/actions/runs/47654482161) 六项均通过，覆盖 GCC 与 Clang 的共享和静态 Release，以及 Clang ASan、UBSan。此证据覆盖 B-ERR-04 的跨态保证；其他 Base 原语按各自验收项推进。
+
+Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上复现了单次跨页提交失败后，部分页面已经可写。首版线性 arena 遇到尾部部分失败后是否停止接纳新分配，待评审。
 
 ## 开发顺序
 
