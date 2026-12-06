@@ -55,4 +55,14 @@ Windows x64 MSVC 19.41 Release 的普通构建、链接时优化构建，以及 
 
 在当前 Windows/Linux x64 上，原来的声明名 `int` 和 `float` 分别变为 `i32` 和 `f32`。按名称查找的代码以及依赖自动组合名称的字符串需同步更新，例如 `std.vector<int>` 变为 `std.vector<i32>`。显式为规范标量登记其他 GUID 会触发注册冲突。
 
-最终实验提交 [a72093e3](https://github.com/synchronized/caors-core/commit/a72093e3) 在 Windows 普通构建、链接时优化构建和 [Linux 四种配置](https://github.com/synchronized/caors-core/actions/runs/47628722333) 中各通过 4 项 P03 测试。Windows MSVC 19.41 x64 Release 共享库构建另通过完整工程中 11 组受影响的 Meta 和 Serialization 测试。类型注册按名称与 GUID 找到同一条目，冲突名称和其他标量的 GUID 均被拒绝。模块寿命用例核对宿主实参与插件属性的 `i32`、固定 GUID，再调用插件构造器并读回整数 88；序列化计划仍能为 `f32` 绑定自定义读写行为。这些用例验证现有 Meta 链路对新声明的消费。P03 的模块域编号实现仍位于独立原型。
+该批次的实验提交 [a72093e3](https://github.com/synchronized/caors-core/commit/a72093e3) 在 Windows 普通构建、链接时优化构建和 [Linux 四种配置](https://github.com/synchronized/caors-core/actions/runs/47628722333) 中各通过 4 项 P03 测试。Windows MSVC 19.41 x64 Release 共享库构建另通过完整工程中 11 组受影响的 Meta 和 Serialization 测试。类型注册按名称与 GUID 找到同一条目，冲突名称和其他标量的 GUID 均被拒绝。模块寿命用例核对宿主实参与插件属性的 `i32`、固定 GUID，再调用插件构造器并读回整数 88；序列化计划仍能为 `f32` 绑定自定义读写行为。这些用例验证现有 Meta 链路对新声明的消费。当时的测试仍使用现有 Meta 的编号机制。
+
+## 模块域接入 Meta 注册与能力查询
+
+[集成用例](https://github.com/synchronized/caors-core/tree/020ea9a9/tests/prototypes/greenfield-p03/meta)独立配置完整的 CAORS 共享库，令库、宿主和两个插件的 `type_id_of<T>()` 均查询所属映像的模块域。两个插件从同一源文件编译各自的匿名类型，分别以 `left`、`right` 登记进同一个宿主注册表。宿主只向左侧插件提供共享能力的登记键。
+
+[保留 RTTI 索引的对照](https://github.com/synchronized/caors-core/actions/runs/47631469969)在 Windows MSVC 19.41 和 Linux Clang 18 上均在右侧插件登记时返回 `invalid type`。注册表先检查域内分配的编号，再检查全局 `std::type_index` 索引。两个私有类型通过了编号检查，却在 RTTI 检查处发生冲突。Linux GCC 的完整集成任务在同组失败后被取消。
+
+[候选修订 020ea9a9](https://github.com/synchronized/caors-core/commit/020ea9a9)移除了注册、回滚和校验中的 RTTI 辅助索引，以及 `registry.find_type(const std::type_info&)` 重载。已知静态类型仍可用 `registry.find_type<T>()`，已持有反射身份可用 `registry.find_type(id)`。仅持有多态基类引用且依赖 `typeid(obj)` 反查动态类型的调用方，需要由对象或反射视图提供真实类型编号。此项公共 API 取舍待评审。原型验证限定于标量和显式共享的能力；内建 Meta 协议的共享登记仍待逐项接入。
+
+Windows x64 MSVC 19.41 Release 及 [Linux GCC 14、Clang 18 Release](https://github.com/synchronized/caors-core/actions/runs/47631897422) 均通过完整 Meta 的两项加载测试（Linux 分别使用 local、global，Windows 使用系统默认加载行为）。两轮均在同一注册表内保留两个私有类型，卸载后析构计数和新一轮编号均符合预期。宿主用标量 88 调用两侧的构造器并读回对应属性；两插件均能在本地看到自己的能力，宿主只在显式共享的一侧成功调用。 Windows 的常规共享库构建另通过 5 组回归测试，覆盖类型注册、注册构建器、注册表视图和插件寿命。
