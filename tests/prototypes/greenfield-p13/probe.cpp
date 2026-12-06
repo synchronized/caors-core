@@ -14,7 +14,7 @@ namespace {
 void check(bool value, const char* what) {
   if (!value) {
     std::fprintf(stderr, "P13: %s\n", what);
-    std::abort();
+    std::exit(EXIT_FAILURE);
   }
 }
 
@@ -105,7 +105,8 @@ void test_failures() {
     failing_resource resource;
     {
       p13::slot_map<payload> map(&resource);
-      resource.fail_at = point;
+      // 调试 STL 可在构造容器时分配迭代器代理，故障点从本次插入算起。
+      resource.fail_at = resource.calls + point;
       try {
         (void)map.emplace(1);
         check(false, "首次插入应报告 OOM");
