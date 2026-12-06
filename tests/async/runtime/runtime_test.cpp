@@ -4,9 +4,11 @@
 #include "caors/async/completion.h"
 #include "caors/execution/manual_executor.h"
 #include <catch2/catch_all.hpp>
+#include <memory>
 #if CAORS_HAS_BACKGROUND_THREADS
 #include "caors/execution/thread_pool.h"
 #include <barrier>
+#include <latch>
 #include <thread>
 #endif
 namespace {
@@ -79,6 +81,75 @@ TEST_CASE("父任务等待已关闭的子作用域，外部完成后回到各自
   std::move(*second).get();
   CHECK(rt.drained());
 }
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("卸载场景只撤回本场景的等待，排空后可先于共享资源销毁", "[p05][scene]") {
+  const bool texture_first = GENERATE(false, true);
+  async_runtime rt;
+  auto resources = rt.root_scope().make_child();
+  auto scene_b = rt.root_scope().make_child();
+  manual_executor game{2}, manager{1};
+  auto texture = make_completion<int>(resources);
+  REQUIRE(texture);
+  auto b = scene_b.spawn(wait(texture->second), executor_ref{game});
+  REQUIRE(b);
+  {
+    auto scene_a = rt.root_scope().make_child();
+    auto scene_data = std::make_shared<int>(0);
+    const auto script = [](shared_operation<int> op, std::shared_ptr<int> data) -> task<int> {
+      *data = *(co_await op);
+      co_return *data;
+    };
+    auto a = scene_a.spawn(script(texture->second, scene_data), executor_ref{game});
+    REQUIRE(a);
+    REQUIRE(game.poll() == 2);
+    REQUIRE_FALSE(a->ready());
+    REQUIRE_FALSE(b->ready());
+
+    scene_a.close();
+    auto late = scene_a.spawn(wait(texture->second), executor_ref{game});
+    REQUIRE_FALSE(late);
+    CHECK(late.error() == submit_error::closed);
+    auto joined = rt.root_scope().spawn(join_group(scene_a), executor_ref{manager});
+    REQUIRE(joined);
+    REQUIRE(manager.poll() == 1);
+    CHECK_FALSE(joined->ready());
+    if (texture_first)
+      REQUIRE(texture->first.try_set_value(42));
+    scene_a.request_cancel();
+    CHECK_FALSE(scene_a.empty());
+    CHECK_FALSE(a->ready());
+    CHECK(manager.poll() == 0);
+
+    REQUIRE(game.poll() == (texture_first ? 2 : 1));
+    REQUIRE(a->ready());
+    if (texture_first) {
+      CHECK(std::move(*a).get() == 42);
+      CHECK(*scene_data == 42);
+    } else {
+      CHECK(a->cancelled());
+      CHECK_THROWS_AS(std::move(*a).get(), operation_cancelled);
+      CHECK(*scene_data == 0);
+      CHECK_FALSE(b->ready());
+      CHECK_FALSE(texture->second.ready());
+      CHECK(resources.active_operations() == 1);
+    }
+    CHECK(scene_a.empty());
+    REQUIRE(manager.poll() == 1);
+    REQUIRE(joined->ready());
+    std::move(*joined).get();
+    CHECK(scene_data.use_count() == 1);
+  }
+  if (!texture_first) {
+    REQUIRE(texture->first.try_set_value(42));
+    REQUIRE(game.poll() == 1);
+  }
+  REQUIRE(b->ready());
+  CHECK(std::move(*b).get() == 42);
+  CHECK(game.poll() == 0);
+  CHECK(rt.drained());
+}
+#endif
 
 TEST_CASE("空作用域可直接汇合，祖先取消传播至后代") {
   async_runtime rt;
@@ -302,6 +373,31 @@ TEST_CASE("外部生产者放弃、提前完成和跨运行时等待报告相应
 }
 #endif
 #if CAORS_HAS_BACKGROUND_THREADS
+TEST_CASE("请求取消后运行中的脚本可完成当前计算，作用域等它退出", "[p05][scene]") {
+  async_runtime rt;
+  auto scene = rt.root_scope().make_child();
+  thread_pool worker{{.worker_count = 1, .queue_capacity = 1}};
+  std::latch running{1}, finish_step{1};
+  const auto script = [](std::latch& started, std::latch& proceed) -> task<bool> {
+    auto token = co_await this_coro::cancellation_token{};
+    started.count_down();
+    proceed.wait();
+    co_return token.stop_requested();
+  };
+  auto h = scene.spawn(script(running, finish_step), executor_ref{worker});
+  REQUIRE(h);
+  running.wait();
+  scene.close();
+  scene.request_cancel();
+  CHECK_FALSE(scene.empty());
+  CHECK_FALSE(h->ready());
+  finish_step.count_down();
+  REQUIRE(worker.join());
+  REQUIRE(h->ready());
+  CHECK_FALSE(h->cancelled());
+  CHECK(std::move(*h).get());
+  CHECK(scene.empty());
+}
 TEST_CASE("登记汇合与最后一个外部生产者结束并发时总能排空") {
   for (int i = 0; i < 32; ++i) {
     async_runtime rt;
