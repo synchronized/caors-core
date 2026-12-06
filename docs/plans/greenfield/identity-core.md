@@ -1,0 +1,52 @@
+---
+document_id: caors.greenfield.identity-core-design
+version: "0.07"
+design_status: candidate
+implementation_status: not_started
+validation_status: not_validated
+updated: 2026-12-06
+---
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# Identity / Core 详细设计
+
+上位：[架构](architecture.md)、[契约](contracts.md)。以下为新增候选决策，不是已实现接口。
+
+## Identity
+
+| 组件 | 公共入口 | 直接依赖 |
+|---|---|---|
+| guid | guid、parse、format | Base；随机生成实现 Platform |
+| declared | type_guid_traits、type_name_traits | guid、Base |
+| runtime | type_id、string_name | declared、Memory、Containers、Base |
+
+GUID 固定 16 字节，规范文本为小写 8-4-4-4-12，按文本顺序存字节，不使用 Windows GUID 内存布局。解析接受大小写但拒绝非法长度；nil 是合法值但不可注册为持久类型。v4 使用系统熵并设置版本及 variant 位；失败返回专业错误。v5 如提供按 RFC 字节序和 SHA-1 规则，非安全用途。声明 traits 无默认持久 GUID，不从编译器名称生成。
+
+ID-DETAIL-01：type_id 为域内非零编号，0 无效；remove_cvref 保留指针和 pointee const，void 无效。普通原生类型采用模块注册域内 token，禁止仅凭名称合并。跨 DLL 共享类型采用显式共享类型登记：宿主声明共同身份、ABI 前提和提供方，运行时分配同一编号；GUID 不证明原生类型相等。未登记的类型只保证模块域内一致。局部 token 的地址复用通过模块世代隔离，卸载前注销且编号不复用。模板入口与显式登记如何绑定须原型验证；不能承诺任意 T 自动跨 DLL 相等。编号耗尽显式失败，便利入口若无错误返回则 fail-fast，不能返回伪造 ID。
+
+ID-DETAIL-02：string_name 以 UTF-8 字节序列精确比较，不自动大小写折叠或 Unicode 归一化；空名称保留明确编号。表按哈希分桶后比较完整字节，碰撞不合并。字符串地址稳定至 Runtime 结束；读写同步，失败不发布半条记录；限制数量和字节预算，外部输入走 try 接口。持久化使用文本。禁止以驻留表作为任意用户数据缓存。
+
+## Core
+
+ownership → Memory/Base；functional → ownership（按需）/Memory/Base；buffer → Containers/Memory/Base。禁止 Identity、Events、Meta 反向引入。
+
+| 类型 | 所有权与失败契约 |
+|---|---|
+| owned_object | 独占完整对象；保存原始地址、视图地址、析构函数、资源、size/alignment；构造失败释放裸块；移动仅转移描述，不移动对象 |
+| erased_storage | move-only 值存储；ops 表含销毁及可选移动构造；不持有反射身份；SBO 仅用于满足对齐、大小、noexcept move 的类型，其余堆存储 |
+| unique_ptr | 不新增重复公共类型；普通所有权使用 STL，运行期擦除 deleter 由 owned_object 解决；若需要 typed view 则提供显式借用 |
+| function_ref | 非拥有调用视图，不接收可能悬空的临时对象；空调用为前置条件违反 |
+| delegate | 非拥有对象+函数绑定，显式寿命；不承诺任意闭包拥有 |
+| unique_function | move-only 拥有闭包，支持 move-only 捕获；SBO 复用擦除存储；空调用明确错误/契约违反 |
+| byte_buffer | 独占可变字节，长度与容量分离；增长检查溢出，失败保留原内容 |
+| shared_byte_buffer | 不可变共享字节，原子引用计数；冻结须复制或证明无外部可写别名，不能仅移动原 buffer 就宣称安全 |
+
+所有 ops/deleter 必须不抛析构异常，提供代码活过最后调用。release 返回完整所有权描述；基类视图不替代完整对象地址。资源借用长于存储，跨资源转移不得错误释放。SBO 移动改变地址；不提供稳定地址承诺。共享 buffer 资源须活过最后引用。普通非共享对象外部同步。
+
+## 验收证据
+V-I01 同名局部类型、cv/ref、指针、跨 DLL 显式登记、卸载重载；V-I02 GUID golden vectors、随机失败；V-I03 驻留并发、碰撞、预算耗尽。V-K01 多重继承视图析构、构造失败、过对齐；V-K02 SBO/堆移动、move-only callable、空调用；V-K03 buffer 冻结别名与跨资源释放。均未执行。
+
+
+### Capability 身份（ADR-002）
+跨 DLL capability<T>() 依赖共享 Runtime 的 type_id 一致性；P03 验证共同能力类型查询、未登记局部类型隔离及卸载重载。不得另建 GUID 身份系统绕过 Identity。

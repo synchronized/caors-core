@@ -15,7 +15,7 @@
 
 ### v0.10.0 完整架构调整（规划中）
 
-[开发计划](greenfield-architecture.md)维护从独立消费原型到全库迁移和整版验收的阶段与决策。
+[开发计划](greenfield-architecture.md)维护从独立消费原型到全库迁移和整版验收的阶段与决策。[设计索引](greenfield/README.md)收录总体架构、模块契约、决策与原型方案。
 
 ### Foundation 重构（已发布，M09 下游待接入）
 

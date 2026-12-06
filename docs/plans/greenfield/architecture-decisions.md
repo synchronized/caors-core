@@ -1,0 +1,22 @@
+---
+document_id: caors.greenfield.adr
+version: "0.07"
+design_status: candidate
+implementation_status: not_started
+validation_status: not_validated
+updated: 2026-12-06
+---
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# 架构决策记录
+
+本轮依据用户提供的 0.9.0 源码审查反馈及 v0.06 文档；修订方向已获用户同意，具体 API 与实现未冻结，源码入口尚未独立复核。
+
+| ID | 决策 | 拒绝方案及原因 | 验证 | 待定 |
+|---|---|---|---|---|
+| ADR-001 | f32/f64、NaN/Inf、Tagged 一等值；显式 payload Path | 有限 f64 丢失原生类型与特殊值；遗漏 Tagged 破坏一致性 | P12 / V-D04/05 / V-S06 | 标签类型、位级保真、wire grammar |
+| ADR-002 | capability<T>() + type_id | 普通能力强制 GUID/版本增加登记成本 | P03 / V-R04 | 跨 DLL 身份实现；外部协议按需定义 |
+| ADR-003 | 现有 reserve_continuation() 优先 | 未证实缺陷前不重写；独立完成通道仅对照 | P05-A | Drain/Abort 细节、实际成本 |
+
+若原型反证，记录 commit、复现步骤、失败证据及替代方案，提交用户确认后同步修订所有相关文档。
