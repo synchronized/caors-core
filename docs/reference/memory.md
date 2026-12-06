@@ -498,3 +498,21 @@ CAORS 按数据的实际生命周期区分四类内存域：
 `try_allocate(bytes, alignment)` 返回地址或具体错误码，零字节按一字节处理。容量不足或对齐参数无效时仍可尝试较小的合法请求。PMR 容器遵循项目已有的分配失败策略：支持异常时抛出 `std::bad_alloc`，禁用异常时终止；需要显式处理分配错误时用 `try_allocate`。
 
 先销毁容器并结束借用，再用 `reset()` 清零游标以复用已提交页面。可随后调用 `trim()` 归还完整空闲尾页。系统页操作失败后，`can_allocate()` 返回 false，已有对象仍可使用和析构。最终由持有者调用 `release()` 或通过析构释放整段地址。Web 等无后端的目标在预留时返回 `not_supported`。[公共头](../../include/caors/memory/virtual_arena.h) · [平台释放语义](platform.md#虚拟地址区域)
+
+下面的批处理将任务内存限制在预留范围内，先结束容器寿命，再检查整段释放结果。示例使用启用异常的构建。
+
+```cpp
+caors::result<void, std::error_code> run_batch() {
+  caors::memory::virtual_arena scratch;
+  if (auto r = scratch.reserve(64 * 1024); !r)
+    return r;
+  try {
+    std::pmr::vector<int> ids(&scratch);
+    ids.resize(128);
+    // 在此处理任务数据。
+  } catch (const std::bad_alloc&) {
+    return caors::unexpected{std::make_error_code(std::errc::not_enough_memory)};
+  }
+  return scratch.release();
+}
+```
