@@ -2,6 +2,11 @@ name: Linux
 
 on:
   workflow_dispatch:
+    inputs:
+      greenfield_p05:
+        description: 验证 P05 续体预约与排空
+        type: boolean
+        default: false
   schedule:
     # 每周一北京时间 02:00，执行精简常规矩阵。
     - cron: "0 18 * * 0"
@@ -21,6 +26,7 @@ env:
 
 jobs:
   linux:
+    if: ${{ !inputs.greenfield_p05 }}
     name: ${{ matrix.preset }}
     runs-on: ubuntu-24.04
     container: ${{ startsWith(matrix.preset, 'linux-gcc-') && 'debian:13' || 'debian:12' }}
@@ -132,3 +138,27 @@ jobs:
           name: ${{ matrix.preset }}-test-log
           path: build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
           if-no-files-found: warn
+
+
+  greenfield-p05:
+    if: inputs.greenfield_p05
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {cxx: g++-14, asan: "OFF"}
+          - {cxx: clang++-18, asan: "ON"}
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 构建运行时和执行器测试
+        run: |
+          cmake -S . -B build/p05 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCAORS_LIBRARY_TYPE=SHARED -DCAORS_ENABLE_ASAN=${{ matrix.asan }} -DCAORS_BUILD_EXAMPLES=OFF -DCAORS_BUILD_EXAMPLE_TESTING=OFF
+          cmake --build build/p05 --target caors_async_runtime_test caors_execution_manual_executor_test caors_execution_thread_pool_test
+      - name: 复验预约、关闭与协程寿命
+        run: |
+          ctest --test-dir build/p05 --no-tests=error --output-on-failure --timeout 90 -R '^caors\.(async\.runtime|execution\.(thread_pool|manual_executor))$'
+          build/p05/tests/caors_async_runtime_test '[p05]' --order rand --rng-seed 41
