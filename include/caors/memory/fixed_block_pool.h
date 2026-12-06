@@ -42,6 +42,10 @@ public:
   /** @brief 重置累计统计；当前水位和资源内容保持不变。 */
   void reset_statistics() noexcept;
   void release() noexcept;
+  /** @brief 显式归还没有活跃分配的完整 chunk，返回归还数量。其余分配保持有效。
+   *  调用期间须独占池；会整理空闲链，不申请堆内存，适合在批次结束时调用。
+   */
+  [[nodiscard]] std::size_t trim() noexcept;
 
   /** @brief 尝试从池分配，容量不足或对齐无效时返回空。 */
   [[nodiscard]] void* try_allocate(std::size_t size, std::size_t alignment) noexcept;

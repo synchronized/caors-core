@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 新增由 Runtime 自动区分容器的 `slot_map<T>`，支持旧句柄校验。固定块池和分级池可用 `trim()` 归还全空 chunk，同时保留活跃对象。[槽位句柄与内存池](docs/reference/memory.md#运行期槽位句柄)
+
 ## v0.9.0 — 2026-12-06（alpha 源码）
 
 这是一次破坏性升级。请用同一套新头文件、公共宏、GLM 配置和运行库重新编译宿主与扩展模块。交付范围与已知限制见[版本说明](docs/versions/v0.9.0.md)。
