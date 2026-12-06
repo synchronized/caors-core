@@ -144,13 +144,19 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        cxx: [g++-14, clang++-18]
+        include:
+          - {cxx: g++-14, hidden: "OFF", ipo: "OFF"}
+          - {cxx: clang++-18, hidden: "OFF", ipo: "OFF"}
+          - {cxx: g++-14, hidden: "ON", ipo: "ON"}
+          - {cxx: clang++-18, hidden: "ON", ipo: "ON", ldflags: "-fuse-ld=lld"}
     env:
       CXX: ${{ matrix.cxx }}
+      LDFLAGS: ${{ matrix.ldflags }}
     steps:
       - uses: actions/checkout@v5
       - name: 运行共享 Runtime 的跨模块身份对照
         run: |
-          cmake -S tests/prototypes/greenfield-p03 -B build/p03 -G Ninja -DCMAKE_BUILD_TYPE=Release
+          lscpu
+          cmake -S tests/prototypes/greenfield-p03 -B build/p03 -G Ninja -DCMAKE_BUILD_TYPE=Release -DP03_HIDE_PLUGIN_SYMBOLS=${{ matrix.hidden }} -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=${{ matrix.ipo }}
           cmake --build build/p03
           ctest --test-dir build/p03 -V

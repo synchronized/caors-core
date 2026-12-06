@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "candidate.h"
+#include "caors/platform/shared_library.h"
+
+#include <array>
+#include <barrier>
+#include <cstdio>
+#include <map>
+#include <thread>
+
+namespace {
+using namespace p03;
+using namespace caors::platform;
+bool load_api(shared_library& image, plugin_api& api) {
+  auto fn = image.find_function<open_plugin>("load_candidate");
+  if (fn)
+    fn(&api);
+  return fn != nullptr;
+}
+
+bool concurrent(domain& host, const plugin_api& api) {
+  domain first_use;
+  std::array<id, 8> result{};
+  std::array<std::thread, 8> threads;
+  std::barrier start(8);
+  for (std::size_t i = 0; i < threads.size(); ++i)
+    threads[i] = std::thread([&, i] {
+      start.arrive_and_wait();
+      result[i] = api.local(first_use);
+    });
+  for (auto& worker : threads)
+    worker.join();
+  for (auto value : result)
+    if (!value || value != result.front())
+      return false;
+
+  auto key = host.declare_shared<draw_mesh>();
+  const auto shared = host.query<draw_mesh>();
+  for (unsigned i = 0; i < 32; ++i) {
+    domain fresh;
+    std::barrier gate(2);
+    id observed{};
+    std::thread worker([&] {
+      gate.arrive_and_wait();
+      observed = api.draw(fresh);
+    });
+    gate.arrive_and_wait();
+    const auto status = api.bind_draw(fresh, key);
+    worker.join();
+    if (!observed || observed != api.draw(fresh))
+      return false;
+    if (status == binding::added && observed == shared)
+      continue;
+    if (status == binding::conflict && observed != shared)
+      continue;
+    return false;
+  }
+  return true;
+}
+
+bool generation(domain& host, const plugin_api& a, const plugin_api& b, id& previous) {
+  domain left, right;
+  const auto shared = host.declare_shared<draw_mesh>();
+  const auto late = host.declare_shared<late_type>();
+  const auto draw = host.query<draw_mesh>();
+  if (!shared || !late || !draw || host.query<const draw_mesh&>() != draw ||
+      host.query<draw_mesh*>() == host.query<const draw_mesh*>() || host.query<const void>())
+    return false;
+
+  // 已经向左侧模块发出的私有编号不能升级；同一个模块内其他类型仍可正常绑定。
+  const auto old = a.late(left);
+  if (!old || a.bind_late(left, late) != binding::conflict || a.late(left) != old ||
+      old == host.query<late_type>() || b.bind_late(right, late) != binding::added ||
+      b.late(right) != host.query<late_type>())
+    return false;
+
+  // 对照宿主向插件的反射构造器传入 int；左侧先查询，右侧先绑定。
+  const auto integer = host.declare_shared<int>();
+  const auto host_int = host.query<int>();
+  const auto left_int = a.integer(left);
+  if (left_int == host_int || a.bind_integer(left, integer) != binding::conflict ||
+      a.integer(left) != left_int || b.bind_integer(right, integer) != binding::added ||
+      b.integer(right) != host_int)
+    return false;
+  domain another_authority;
+  if (a.bind_draw(left, {}) != binding::missing || a.bind_draw(left, shared) != binding::added ||
+      a.bind_draw(left, host.declare_shared<draw_mesh>()) != binding::duplicate ||
+      a.bind_draw(left, another_authority.declare_shared<draw_mesh>()) != binding::conflict ||
+      b.bind_draw(right, shared) != binding::added || a.draw(left) != draw ||
+      a.draw_other_tu(left) != draw || b.draw(right) != draw || b.draw_other_tu(right) != draw)
+    return false;
+
+  const auto local = a.local(left);
+  if (!local || local == previous || local == b.local(right) || local == draw)
+    return false;
+  previous = local;
+
+  // 能力表只保存身份和值，两个模块分别按本地查询结果读写。
+  std::map<id, int> capabilities;
+  if (!capabilities.emplace(draw, 42).second || capabilities.emplace(a.draw(left), 99).second ||
+      capabilities.at(b.draw(right)) != 42 ||
+      !capabilities.emplace(a.local_capability(left), 7).second ||
+      capabilities.contains(b.local_capability(right)))
+    return false;
+  domain fresh;
+  return a.local(fresh) != local && concurrent(host, a);
+}
+}
+
+int main(int argc, char** argv) {
+  if (argc != 4)
+    return 2;
+  const auto mode =
+      std::string_view(argv[3]) == "global" ? library_load_mode::global : library_load_mode::local;
+  domain host;
+  unsigned closed = 0;
+  id previous{};
+  for (unsigned round = 0; round < 2; ++round) {
+    auto left = shared_library::open(argv[1], mode);
+    auto right = shared_library::open(argv[2], mode);
+    if (!left || !right)
+      return 1;
+    plugin_api a{}, b{};
+    if (!load_api(left.value(), a) || !load_api(right.value(), b))
+      return 1;
+    a.on_unload(&closed);
+    b.on_unload(&closed);
+    if (!generation(host, a, b, previous))
+      return 1;
+    if (!right.value().close() || !left.value().close() || closed != (round + 1) * 2)
+      return 1;
+    std::printf("generation=%u private=%llu shared=%llu unloaded=%u\n", round + 1,
+                static_cast<unsigned long long>(previous),
+                static_cast<unsigned long long>(host.query<draw_mesh>()), closed);
+  }
+}
