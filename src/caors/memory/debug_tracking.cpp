@@ -12,8 +12,34 @@
 #include <cstring>
 #include <mutex>
 
+#ifdef CAORS_P01_LOCK_METER
+#include <chrono>
+
+namespace p01 {
+void record_lock_wait(std::chrono::nanoseconds elapsed) noexcept;
+}
+#endif
+
 namespace caors::memory {
 namespace {
+
+#ifdef CAORS_P01_LOCK_METER
+class index_mutex {
+public:
+  void lock() {
+    const auto start = std::chrono::steady_clock::now();
+    mutex_.lock();
+    const auto end = std::chrono::steady_clock::now();
+    p01::record_lock_wait(std::chrono::duration_cast<std::chrono::nanoseconds>(end - start));
+  }
+  void unlock() noexcept { mutex_.unlock(); }
+
+private:
+  std::mutex mutex_;
+};
+#else
+using index_mutex = std::mutex;
+#endif
 
 struct debug_allocation_record {
   memory_debug_record public_record;
@@ -94,7 +120,7 @@ struct debug_tracking_state {
   memory_resource* upstream = nullptr;
   memory_resource* storage = nullptr;
   memory_debug_options options;
-  mutable std::mutex mutex;
+  mutable index_mutex mutex;
   base::unordered_map<void*, debug_allocation_record> allocations;
   debug_tracking_resource::event_fn observer = nullptr;
   void* observer_context = nullptr;

@@ -80,7 +80,7 @@ foreach(plugin IN ITEMS module_plugin opt_in_plugin)
   set_tests_properties(private_heap_${plugin} PROPERTIES TIMEOUT 15)
 endforeach()
 
-foreach(probe IN ITEMS tracking_checks tracking_cost tracking_host)
+foreach(probe IN ITEMS tracking_checks tracking_cost tracking_host tracking_contention)
   add_executable(${probe} ${probe}.cpp
     "${root}/src/caors/base/memory_resource.cpp" "${root}/src/caors/base/detail/heap_upstream.cpp"
     "${root}/src/caors/memory/resource.cpp" "${root}/src/caors/memory/detail/internal.cpp"
@@ -102,3 +102,6 @@ add_test(NAME tracking_cost COMMAND tracking_cost)
 target_sources(tracking_host PRIVATE host_new.cpp)
 add_test(NAME tracking_host_delegation COMMAND tracking_host)
 set_tests_properties(tracking_host_delegation PROPERTIES TIMEOUT 15)
+target_compile_definitions(tracking_contention PRIVATE CAORS_P01_LOCK_METER)
+add_test(NAME tracking_contention COMMAND tracking_contention)
+set_tests_properties(tracking_contention PROPERTIES TIMEOUT 45)

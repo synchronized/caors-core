@@ -78,9 +78,13 @@ public:
   enum class event_kind { allocated, deallocated };
   /** @brief 传入原申请的字节数、对齐及借用的观察上下文。 */
   using event_fn = void (*)(event_kind, std::size_t, std::size_t, void*) noexcept;
-  /** @brief 仅在资源静止时更换观察器，上下文须有效至注销。传入空函数即注销。 */
+  /**
+   * @brief 静止期安装或注销观察器，上下文须有效至注销。传入空函数即注销。
+   * 同一 Runtime 内，回调期间本线程向任何被观察资源申请或释放时仍正常记账，
+   * 对应资源累计丢弃的通知数。其他线程可同时执行回调，调用方负责上下文同步。
+   */
   void set_event_observer(event_fn observer, void* context = nullptr) noexcept;
-  /** @brief 当前资源因本线程正在执行分配事件回调而丢弃的事件数。 */
+  /** @brief 本资源在各线程因嵌套回调而丢弃的通知总数。 */
   [[nodiscard]] std::size_t dropped_events() const noexcept;
 
   using record_fn = void (*)(const memory_debug_record& record, void* user_data);
