@@ -145,13 +145,17 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        cxx: [g++-14, clang++-18]
+        include:
+          - {cxx: g++-14, config: Release}
+          - {cxx: clang++-18, config: Release}
+          - {cxx: clang++-18, config: Debug, flags: "-fsanitize=address,undefined -fno-omit-frame-pointer"}
     env:
       CXX: ${{ matrix.cxx }}
+      CXXFLAGS: ${{ matrix.flags }}
     steps:
       - uses: actions/checkout@v5
-      - name: 对照 CAORS 与标准 PMR 嵌套传播
+      - name: 验证插件私有堆内的容器传播
         run: |
-          cmake -S tests/prototypes/greenfield-p02 -B build/p02 -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S tests/prototypes/greenfield-p02 -B build/p02 -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.config }}
           cmake --build build/p02
           ctest --test-dir build/p02 -V

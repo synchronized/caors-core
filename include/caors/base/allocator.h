@@ -35,13 +35,6 @@ public:
   template <typename U>
   allocator(const allocator<U>& other) noexcept : resource_(other.resource()) {}
 
-#ifdef CAORS_P02_PMR_CONVERSION
-  /** @brief 实验候选：为使用标准 PMR 分配器的嵌套元素提供同一资源。 */
-  template <typename U> operator std::pmr::polymorphic_allocator<U>() const noexcept {
-    return std::pmr::polymorphic_allocator<U>{resource_};
-  }
-#endif
-
   /** @brief 分配 count 个元素的原始存储，溢出或资源不足时按标准 PMR 语义失败。 */
   [[nodiscard]] T* allocate(std::size_t count) {
     return std::pmr::polymorphic_allocator<T>{resource_}.allocate(count);
