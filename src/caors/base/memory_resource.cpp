@@ -152,7 +152,12 @@ public:
     if (pos != names_.end() && pos->first == name) {
       return pos->second.id;
     }
-    if (by_id_.size() >= std::numeric_limits<std::uint32_t>::max()) {
+#ifdef CAORS_P01_TAG_LIMIT
+    constexpr std::uint32_t max_tag = CAORS_P01_TAG_LIMIT;
+#else
+    constexpr auto max_tag = std::numeric_limits<std::uint32_t>::max();
+#endif
+    if (by_id_.size() >= max_tag) {
       allocation_failure();
     }
     const auto id = static_cast<std::uint32_t>(by_id_.size() + 1);

@@ -5,6 +5,7 @@
 #include "caors/memory/resource.h"
 #include "caors/memory/debug_tracking.h"
 
+#include "../base/detail/heap_upstream.h"
 #include "detail/internal.h"
 
 #include <array>
@@ -86,7 +87,7 @@ void fill_bytes(void* ptr, std::size_t size, std::byte pattern) noexcept {
 
 struct debug_tracking_state {
   debug_tracking_state(memory_resource* upstream_resource, memory_resource* storage_resource,
-                       memory_debug_options debug_options) noexcept
+                       memory_debug_options debug_options)
       : upstream(upstream_resource), storage(storage_resource), options(debug_options),
         allocations(base::unordered_map<void*, debug_allocation_record>::allocator_type{storage_resource}) {}
 
@@ -95,6 +96,9 @@ struct debug_tracking_state {
   memory_debug_options options;
   mutable std::mutex mutex;
   base::unordered_map<void*, debug_allocation_record> allocations;
+  debug_tracking_resource::event_fn observer = nullptr;
+  void* observer_context = nullptr;
+  std::atomic<std::size_t> dropped{0};
   debug_tracking_resource::violation_fn violation_callback = nullptr;
   void* violation_user_data = nullptr;
   std::atomic<std::size_t> allocation_count{0};
@@ -110,6 +114,32 @@ struct debug_tracking_state {
   std::atomic<std::size_t> back_guard_corruption_count{0};
 };
 
+namespace {
+void notify(debug_tracking_state& state, debug_tracking_resource::event_kind kind,
+            const memory_debug_record& record) noexcept {
+  if (!state.observer)
+    return;
+  // 同线程上的观察器共享重入保护，跨资源转发也不能无限递归。
+  thread_local bool in_callback = false;
+  if (in_callback) {
+    state.dropped.fetch_add(1, std::memory_order_relaxed);
+    return;
+  }
+  in_callback = true;
+  state.observer(kind, record.size, record.alignment, state.observer_context);
+  in_callback = false;
+}
+} // namespace
+
+void debug_tracking_resource::set_event_observer(event_fn observer, void* context) noexcept {
+  state_->observer = observer;
+  state_->observer_context = context;
+}
+
+std::size_t debug_tracking_resource::dropped_events() const noexcept {
+  return state_->dropped.load(std::memory_order_relaxed);
+}
+
 debug_tracking_resource::debug_tracking_resource(memory_resource* upstream)
     : debug_tracking_resource(upstream, memory_debug_options{}) {}
 
@@ -117,7 +147,7 @@ debug_tracking_resource::debug_tracking_resource(memory_resource* upstream,
                                                  memory_debug_options options)
     : state_(nullptr) {
   memory_resource& resolved = detail::resolve_resource(upstream);
-  memory_resource& storage = base::default_resource();
+  memory_resource& storage = base::detail::heap_upstream();
   state_ = make<debug_tracking_state>(&storage, &resolved, &storage, options);
 }
 
@@ -291,6 +321,7 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
   state_->live_allocation_count.fetch_sub(1, std::memory_order_relaxed);
   detail::subtract_saturating(state_->bytes_in_use, record.public_record.size);
 
+  notify(*state_, event_kind::deallocated, record.public_record);
   if (violation_callback != nullptr) {
     for (std::size_t index = 0; index < violation_count; ++index) {
       violation_callback(violations[index], violation_user_data);
@@ -380,6 +411,7 @@ void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size
       state_->bytes_in_use.fetch_add(normalized_size, std::memory_order_relaxed) + normalized_size;
   detail::update_peak(state_->peak_bytes_in_use, in_use);
 
+  notify(*state_, event_kind::allocated, record.public_record);
   return record.public_record.ptr;
 }
 

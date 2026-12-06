@@ -19,6 +19,13 @@ bool fail_raw_allocation() noexcept;
 }
 #endif
 
+#ifdef CAORS_P01_METADATA_METER
+namespace p01 {
+void raw_acquired(std::size_t bytes) noexcept;
+void raw_released(std::size_t bytes) noexcept;
+}
+#endif
+
 namespace caors::base::detail {
 namespace {
 class native_resource final : public std::pmr::memory_resource {
@@ -30,13 +37,18 @@ class native_resource final : public std::pmr::memory_resource {
     bytes = std::max(bytes, std::size_t{1});
     alignment = std::max(alignment, alignof(void*));
 #ifdef _WIN32
-    if (void* ptr = _aligned_malloc(bytes, alignment))
-      return ptr;
+    void* ptr = _aligned_malloc(bytes, alignment);
 #else
     void* ptr = nullptr;
-    if (posix_memalign(&ptr, alignment, bytes) == 0)
-      return ptr;
+    if (posix_memalign(&ptr, alignment, bytes) != 0)
+      ptr = nullptr;
 #endif
+    if (ptr) {
+#ifdef CAORS_P01_METADATA_METER
+      p01::raw_acquired(bytes);
+#endif
+      return ptr;
+    }
 #if CAORS_HAS_EXCEPTIONS
     throw std::bad_alloc{};
 #else
@@ -44,7 +56,10 @@ class native_resource final : public std::pmr::memory_resource {
 #endif
   }
 
-  void do_deallocate(void* ptr, std::size_t, std::size_t) override {
+  void do_deallocate(void* ptr, [[maybe_unused]] std::size_t bytes, std::size_t) override {
+#ifdef CAORS_P01_METADATA_METER
+    p01::raw_released(std::max(bytes, std::size_t{1}));
+#endif
 #ifdef _WIN32
     _aligned_free(ptr);
 #else

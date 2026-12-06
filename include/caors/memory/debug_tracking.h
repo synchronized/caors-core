@@ -74,6 +74,15 @@ struct debug_tracking_state;
  */
 class CAORS_API debug_tracking_resource final : public memory_resource {
 public:
+  /** @brief 成功申请和释放的事件种类。 */
+  enum class event_kind { allocated, deallocated };
+  /** @brief 传入原申请的字节数、对齐及借用的观察上下文。 */
+  using event_fn = void (*)(event_kind, std::size_t, std::size_t, void*) noexcept;
+  /** @brief 仅在资源静止时更换观察器，上下文须有效至注销。传入空函数即注销。 */
+  void set_event_observer(event_fn observer, void* context = nullptr) noexcept;
+  /** @brief 当前资源因本线程正在执行分配事件回调而丢弃的事件数。 */
+  [[nodiscard]] std::size_t dropped_events() const noexcept;
+
   using record_fn = void (*)(const memory_debug_record& record, void* user_data);
   using violation_fn = void (*)(const memory_debug_violation& violation, void* user_data) noexcept;
 

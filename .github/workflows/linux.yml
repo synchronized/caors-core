@@ -153,6 +153,7 @@ jobs:
       - name: 运行静态后端与宿主替换分配器对照
         run: |
           "$CXX" --version
+          lscpu
           cmake -S tests/prototypes/greenfield-p01 -B build/p01 -G Ninja -DCMAKE_BUILD_TYPE=Release -DP01_ISOLATED_BACKEND=ON -DP01_EXPECT_INTERCEPT=ON
           cmake --build build/p01
           ctest --test-dir build/p01 -V

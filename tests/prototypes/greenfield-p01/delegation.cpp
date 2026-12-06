@@ -126,6 +126,27 @@ bool check_tags(unsigned n) {
   return stats.live_bytes == 0 && stats.allocation_count == 1 && stats.deallocation_count == 1;
 }
 
+bool check_tag_limit() {
+  using namespace caors::base;
+  // 退出探针也会登记这个名字，预留一个真实编号。
+  if (register_memory_tag("p01.exit").value() != 1 || register_memory_tag("second").value() != 2)
+    return false;
+  const auto last = register_memory_tag("last");
+  measure = true;
+  bool exhausted = false;
+  try {
+    (void)register_memory_tag("overflow");
+  } catch (const std::bad_alloc&) {
+    exhausted = true;
+  }
+  const auto existing = register_memory_tag("last");
+  measure = false;
+  void* block = allocate(9, 16, existing);
+  deallocate(block);
+  return exhausted && last.value() == CAORS_P01_TAG_LIMIT && existing == last && raw_calls == 0 &&
+         statistics(existing).deallocation_count == 1;
+}
+
 bool check_concurrent() {
   using namespace caors::base;
   constexpr std::size_t count = 8;
@@ -167,6 +188,8 @@ int main(int argc, char** argv) {
     return check_host_oom_policy() ? 0 : 1;
   if (mode == "oom")
     return check_heap_failure() ? 0 : 1;
+  if (mode == "tag-limit")
+    return check_tag_limit() ? 0 : 1;
   if (mode == "concurrent")
     return check_concurrent() ? 0 : 1;
   if (mode == "tag" && argc == 3)
