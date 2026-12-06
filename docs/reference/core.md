@@ -107,6 +107,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 `core::diff(before, after)` 生成确定性的补丁，`apply_patch(before, patch)` 返回修改后的新根。
 需要撤销时使用 `apply_patch_with_inverse`，将返回的 `inverse` 应用于同次返回的 `output`。
 批中任一步失败，错误包含从零开始的操作序号和路径步序，原树保持有效。
+可用 `test_value{expected}` 在修改前检查当前值。例如先校验生命值仍为 10，再替换为 8。校验观察同批之前的修改，按值种类和逻辑内容比较。值不符返回 `path_errc::value_mismatch`，定位路径失败则保留原路径错误。校验成功无需撤销。
 
 八种操作覆盖整值替换、记录字段和映射键的插入与移除，以及序列元素的插入、移除和移动。
 容器操作的路径指向容器；替换的路径指向被替换值。源元素在位置序列中按下标、在身份序列中按 GUID 定位。

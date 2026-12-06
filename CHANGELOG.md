@@ -13,6 +13,7 @@
 - 新增由 Runtime 自动区分容器的 `slot_map<T>`，支持旧句柄校验。固定块池和分级池可用 `trim()` 归还全空 chunk，同时保留活跃对象。[槽位句柄与内存池](docs/reference/memory.md#运行期槽位句柄)
 - Core 的字节缓冲冻结时隔离此前借出的可写地址，纯追加写入仍可直接转交长期堆上的分配。缓冲对象布局已更新，宿主与插件须一同重新编译。[字节缓冲](docs/reference/core.md)
 - Platform 新增 `secure_random`，可填充任意长度的字节区间，失败返回错误。UUIDv4 与此入口共用系统熵源。[平台参考](docs/reference/platform.md)
+- 逻辑值补丁新增 `test_value`，支持修改前按路径校验预期值；失配时拒绝整批操作。[逻辑值补丁](docs/reference/core.md)
 
 ## v0.9.0 — 2026-12-06（alpha 源码）
 

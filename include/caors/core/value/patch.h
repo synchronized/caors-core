@@ -43,9 +43,14 @@ struct map_remove {
   value key;
 };
 
+/** @brief 校验当前步骤所见的逻辑值；失配拒绝整批补丁，成功时不产生逆操作。 */
+struct test_value {
+  value expected;
+};
+
 using patch_action = std::variant<replace_value, record_insert, record_remove, sequence_insert,
-                                  sequence_remove, sequence_move, map_insert, map_remove>;
-/** @brief 除整值替换以外，路径指向本步要修改的容器。 */
+                                  sequence_remove, sequence_move, map_insert, map_remove, test_value>;
+/** @brief 替换与校验的路径指向目标值，其余操作的路径指向容器。 */
 struct patch_operation {
   value_path path;
   patch_action action;
