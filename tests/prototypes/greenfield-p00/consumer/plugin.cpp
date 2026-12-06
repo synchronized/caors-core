@@ -3,4 +3,8 @@
 
 #include "snapshot.h"
 
-extern "C" void P00_ENTRY(snapshot* out) { *out = sample(); }
+extern "C"
+#if defined(__ELF__)
+__attribute__((visibility("default")))
+#endif
+void P00_ENTRY(snapshot* out) { *out = sample(); }

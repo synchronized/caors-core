@@ -22,6 +22,11 @@ elseif(P00_COMPONENT STREQUAL "topology")
   get_target_property(runtime_type caors::runtime TYPE)
   if(runtime_type STREQUAL "STATIC_LIBRARY")
     target_compile_definitions(probe PRIVATE P00_PRIVATE_COPIES)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+      # 每个 ELF 模块私有静态链接时，仅导出探针入口，隔离模块内的模板缓存。
+      set_target_properties(probe plugin_a plugin_b PROPERTIES
+        CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+    endif()
   endif()
 else()
   find_package(caors CONFIG REQUIRED COMPONENTS ${P00_COMPONENT})
