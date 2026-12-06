@@ -309,7 +309,7 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
   if (name == "std.variant<i32,caors.string,f32>") {
     return caors::meta::resolve<std::variant<int, caors::string, float>>().id();
   }
-  if (name == "test.custom_sequence<int>") {
+  if (name == "test.custom_sequence<i32>") {
     return caors::meta::resolve<test_meta::custom_sequence<int>>().id();
   }
   if (name == "caors.unordered_map<i32,i32>") {

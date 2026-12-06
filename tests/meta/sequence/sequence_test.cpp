@@ -87,7 +87,7 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
   auto values = reflected.find_property("values");
   REQUIRE(values);
   CHECK(values.get_type().capability<caors::meta::cap::sequence>());
-  CHECK(values.get_type().name() == "test.custom_sequence<int>");
+  CHECK(values.get_type().name() == "test.custom_sequence<i32>");
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
         registered_type_id(test_registry, "i32"));
   CHECK(values.get_type().capability<caors::meta::cap::sequence>().element_type().name() == "i32");

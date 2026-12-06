@@ -145,5 +145,5 @@ base::small_vector<int, 8> recent_values(scratch);
 宿主与动态库须使用匹配的 C++ ABI，资源须活过借用它的容器和元素。复制、移动与交换规则见[Base 容器](memory.md#base-容器)。
 
 Meta 将它识别为顺序容器，类型身份包含元素类型和内联容量，例如
-`caors.small_vector<int,8>`。JSON 和 MessagePack 只保存元素序列，不保存容量或当前存储模式。
+`caors.small_vector<i32,8>`。JSON 和 MessagePack 只保存元素序列，不保存容量或当前存储模式。
 是否在具体组件中替换普通 vector，仍需依据真实元素数量分布和基准结果决定。
