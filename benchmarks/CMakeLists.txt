@@ -33,6 +33,12 @@ caors_target_compile_warnings(caors_scheduler_benchmarks)
 target_link_libraries(caors_scheduler_benchmarks PRIVATE caors::caors)
 set_target_properties(caors_scheduler_benchmarks PROPERTIES FOLDER "Benchmarks")
 
+add_executable(caors_continuation_benchmarks execution/continuation_bench.cpp)
+target_compile_features(caors_continuation_benchmarks PRIVATE cxx_std_20)
+caors_target_compile_warnings(caors_continuation_benchmarks)
+target_link_libraries(caors_continuation_benchmarks PRIVATE caors::caors)
+set_target_properties(caors_continuation_benchmarks PROPERTIES FOLDER "Benchmarks")
+
 if(NOT EMSCRIPTEN)
   add_executable(caors_foundation_benchmarks foundation_bench.cpp)
   target_compile_features(caors_foundation_benchmarks PRIVATE cxx_std_20)

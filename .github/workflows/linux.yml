@@ -156,9 +156,14 @@ jobs:
       - uses: actions/checkout@v5
       - name: 构建运行时和执行器测试
         run: |
-          cmake -S . -B build/p05 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCAORS_LIBRARY_TYPE=SHARED -DCAORS_ENABLE_ASAN=${{ matrix.asan }} -DCAORS_BUILD_EXAMPLES=OFF -DCAORS_BUILD_EXAMPLE_TESTING=OFF
+          cmake -S . -B build/p05 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCAORS_LIBRARY_TYPE=SHARED -DCAORS_ENABLE_ASAN=${{ matrix.asan }} -DCAORS_BUILD_BENCHMARKS=${{ matrix.asan == 'OFF' && 'ON' || 'OFF' }} -DCAORS_BUILD_EXAMPLES=OFF -DCAORS_BUILD_EXAMPLE_TESTING=OFF
           cmake --build build/p05 --target caors_async_frame_test caors_async_runtime_test caors_execution_manual_executor_test caors_execution_serial_executor_test caors_execution_thread_pool_test caors_execution_timer_service_test caors_jobs_scheduler_test
       - name: 复验预约、关闭与协程寿命
         run: |
           ctest --test-dir build/p05 --no-tests=error --output-on-failure --timeout 90 -R '^caors\.(async\.(frame|runtime)|jobs\.scheduler|execution\.(thread_pool|manual_executor|serial_executor|timer_service))$'
           build/p05/tests/caors_async_runtime_test '[p05]' --order rand --rng-seed 41
+      - name: 运行续体预约基准自检
+        if: matrix.asan == 'OFF'
+        run: |
+          cmake --build build/p05 --target caors_continuation_benchmarks
+          build/p05/benchmarks/caors_continuation_benchmarks

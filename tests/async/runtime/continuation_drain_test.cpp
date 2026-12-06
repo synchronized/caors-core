@@ -12,6 +12,7 @@
 #include <barrier>
 #include <latch>
 #include <memory>
+#include <random>
 #include <thread>
 #include <vector>
 
@@ -193,5 +194,124 @@ TEST_CASE("一个普通席位可让一百个等待者回到宿主执行器", "[p
   CHECK(rt.drained());
   CHECK(home.state() == executor_state::stopped);
 }
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("固定种子交错完成、场景取消、关闭和宿主轮询", "[p05][interleaving]") {
+  constexpr unsigned waves = 4;
+  constexpr std::size_t count = 32;
+  for (unsigned seed : {41U, 103U, 20261206U}) {
+    std::mt19937 schedule{seed};
+    for (unsigned round = 0; round < 32; ++round) {
+      const auto publish_at = schedule() % waves;
+      const auto cancel_at = schedule() % waves;
+      const auto close_at = schedule() % waves;
+      std::array<unsigned, waves> budgets{};
+      for (auto& budget : budgets)
+        budget = 1 + schedule() % count;
+      CAPTURE(seed, round, publish_at, cancel_at, close_at);
+
+      manual_executor home{1};
+      async_runtime rt;
+      auto scene = rt.root_scope().make_child();
+      auto op = make_completion<int>(rt);
+      REQUIRE(op);
+      std::array<observation, count> seen;
+      std::array<unsigned, count> exits{};
+      std::vector<join_handle<int>> handles;
+      const auto script = [](shared_operation<int> source, observation& obs, unsigned& exits,
+                             std::shared_ptr<int> frame) -> task<int> {
+        // 退出探针在成功和取消路径都执行，且必须由宿主轮询线程驱动。
+        struct exit_probe {
+          observation& obs;
+          unsigned& exits;
+          ~exit_probe() {
+            ++exits;
+            obs.thread = std::this_thread::get_id();
+            obs.on_executor = current_executor().has_value();
+          }
+        } guard{obs, exits};
+        auto value = co_await source;
+        ++obs.resumes;
+        co_return *value + *frame;
+      };
+      for (std::size_t i = 0; i < count; ++i) {
+        auto frame = std::make_shared<int>(1);
+        seen[i].frame = frame;
+        auto& owner = i % 2 == 0 ? scene : rt.root_scope();
+        auto h = owner.spawn(script(op->second, seen[i], exits[i], std::move(frame)),
+                             executor_ref{home});
+        REQUIRE(h);
+        handles.push_back(std::move(*h));
+        REQUIRE(home.poll() == 1);
+        REQUIRE_FALSE(handles.back().ready());
+      }
+      unsigned ordinary{};
+      REQUIRE(home.try_post(work_item{[&]() noexcept { ++ordinary; }}));
+      std::barrier boundary{4};
+      const auto drive = [&](auto action) {
+        for (unsigned wave = 0; wave < waves; ++wave) {
+          boundary.arrive_and_wait();
+          action(wave);
+          boundary.arrive_and_wait();
+        }
+      };
+      bool published{}, duplicate{};
+      std::jthread producer{[&] {
+        drive([&](unsigned wave) {
+          if (wave == publish_at) {
+            published = op->first.try_set_value(41);
+            duplicate = op->first.try_set_cancelled();
+          }
+        });
+      }};
+      std::jthread cancel{[&] {
+        drive([&](unsigned wave) {
+          if (wave == cancel_at)
+            scene.request_cancel();
+        });
+      }};
+      std::jthread close{[&] {
+        drive([&](unsigned wave) {
+          if (wave == close_at) {
+            rt.close();
+            home.close();
+          }
+        });
+      }};
+      drive([&](unsigned wave) { home.poll_n(budgets[wave]); });
+      producer.join();
+      cancel.join();
+      close.join();
+      home.poll();
+      CHECK(published);
+      CHECK_FALSE(duplicate);
+      CHECK(ordinary == 1);
+      for (std::size_t i = 0; i < count; ++i) {
+        CAPTURE(i);
+        auto& h = handles[i];
+        REQUIRE(h.ready());
+        if (i % 2 != 0 || publish_at < cancel_at)
+          CHECK_FALSE(h.cancelled());
+        if (i % 2 == 0 && cancel_at < publish_at)
+          CHECK(h.cancelled());
+        if (h.cancelled()) {
+          CHECK_THROWS_AS(std::move(h).get(), operation_cancelled);
+          CHECK(seen[i].resumes == 0);
+        } else {
+          CHECK(std::move(h).get() == 42);
+          CHECK(seen[i].resumes == 1);
+        }
+        CHECK(exits[i] == 1);
+        CHECK(seen[i].thread == std::this_thread::get_id());
+        CHECK(seen[i].on_executor);
+        CHECK(seen[i].frame.expired());
+      }
+      CHECK(scene.empty());
+      CHECK(rt.drained());
+      CHECK(home.state() == executor_state::stopped);
+      CHECK(home.poll() == 0);
+    }
+  }
+}
+#endif
 } // namespace
 #endif

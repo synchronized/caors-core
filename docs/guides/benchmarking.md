@@ -66,6 +66,8 @@ cmake --build --preset windows-clang-benchmark --target caors_scheduler_benchmar
 build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 ```
 
+独立目标 `caors_continuation_benchmarks` 在一个普通席位已满时交付 64 个回调。它对比按需增长与固定容量预约、宿主轮询后重试、独立完成队列。直接运行该可执行文件可得到每批预约、交付并排空、全程的 P50/P99，以及执行器显式资源的分配和保留字节数。每种策略采集 5,000 批，时间单位为纳秒。
+
 独立目标 `caors_scheduler_benchmarks` 用于调度器对比：构建该目标后直接运行
 `build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks`。每个场景采集 10,000
 个样本，输出 p50/p95、吞吐、显式 resource 分配和句柄大小。`context.lifecycle` 包含构造和销毁；
