@@ -4,6 +4,9 @@
 #include "caors/execution/manual_executor.h"
 #include "caors/integration/await_job.h"
 #include "caors/jobs/parallel.h"
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
 #include <array>
 #include <catch2/catch_all.hpp>
 #if CAORS_HAS_BACKGROUND_THREADS
@@ -240,6 +243,31 @@ TEST_CASE("两个 worker 并行发布数据，依赖合并后可见") {
   }
   s.close();
   REQUIRE(pool.join());
+  CHECK(s.drained());
+}
+#endif
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("图提交遇到续体扩容失败时归还已预约的席位，允许重试", "[p05]") {
+  caors::tests::failing_resource storage;
+  manual_executor host{0, continuation_slots::growing(1), storage};
+  scheduler s{executor_ref{host}, 1};
+  job_graph_builder builder;
+  auto a = builder.add(nop), b = builder.add(nop);
+  REQUIRE(builder.precede(a, b));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  storage.fail_at = storage.allocations + 1;
+  auto failed = s.submit(*graph);
+  REQUIRE_FALSE(failed);
+  CHECK(failed.error() == job_error::out_of_memory);
+  CHECK(s.drained());
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  s.close();
+  host.close();
+  while (host.poll()) {
+  }
+  CHECK(run->ready());
   CHECK(s.drained());
 }
 #endif

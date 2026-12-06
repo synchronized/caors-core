@@ -8,10 +8,12 @@
 
 #if CAORS_HAS_BACKGROUND_THREADS
 #include "caors/execution/thread_pool.h"
+#include <array>
 #include <barrier>
 #include <latch>
 #include <memory>
 #include <thread>
+#include <vector>
 
 namespace {
 using namespace caors::async;
@@ -162,5 +164,34 @@ TEST_CASE("创建外部生产者与为每个挂起等待者预约席位是两个
   CHECK(rt.drained());
 }
 #endif
+TEST_CASE("一个普通席位可让一百个等待者回到宿主执行器", "[p05][drain]") {
+  manual_executor home{1};
+  async_runtime rt;
+  auto op = make_completion<int>(rt);
+  REQUIRE(op);
+  std::array<observation, 100> observations;
+  std::vector<join_handle<int>> waiters;
+  for (auto& seen : observations) {
+    auto joined = spawn_waiter(rt, executor_ref{home}, op->second, seen);
+    REQUIRE(joined);
+    waiters.push_back(std::move(*joined));
+    REQUIRE(home.poll() == 1);
+    REQUIRE_FALSE(waiters.back().ready());
+  }
+  home.close();
+  rt.close();
+  REQUIRE(op->first.try_set_value(41));
+  REQUIRE(home.poll() == observations.size());
+  for (std::size_t i = 0; i < waiters.size(); ++i) {
+    REQUIRE(waiters[i].ready());
+    CHECK(std::move(waiters[i]).get() == 42);
+    CHECK(observations[i].resumes == 1);
+    CHECK(observations[i].on_executor);
+    CHECK(observations[i].thread == std::this_thread::get_id());
+    CHECK(observations[i].frame.expired());
+  }
+  CHECK(rt.drained());
+  CHECK(home.state() == executor_state::stopped);
+}
 } // namespace
 #endif

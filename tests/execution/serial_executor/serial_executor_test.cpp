@@ -8,6 +8,10 @@
 
 #include <catch2/catch_all.hpp>
 
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
+
 #include <array>
 #include <atomic>
 #include <latch>
@@ -224,4 +228,47 @@ TEST_CASE("多个生产者共享线程池时，单个串行执行器按生产者
   }
   CHECK(storage.statistics().bytes_in_use == 0);
 }
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("串行续体扩容失败可重试，两层在关闭后兑现均无需再分配", "[p05]") {
+  caors::tests::failing_resource storage;
+  {
+    manual_executor host{0, continuation_slots::growing(1), storage};
+    serial_executor serial{executor_ref{host}, 0, continuation_slots::growing(1), storage};
+    std::array<continuation_permit, 100> permits;
+    auto first = serial.reserve_continuation();
+    REQUIRE(first);
+    permits[0] = std::move(*first);
+    // 本地扩容失败，然后本地扩容成功但底层扩容失败。
+    for (auto distance : {1, 2}) {
+      storage.fail_at = storage.allocations + distance;
+      auto failed = serial.reserve_continuation();
+      REQUIRE_FALSE(failed);
+      CHECK(failed.error() == submit_error::out_of_memory);
+    }
+    for (std::size_t i = 1; i < permits.size(); ++i) {
+      auto permit = serial.reserve_continuation();
+      REQUIRE(permit);
+      permits[i] = std::move(*permit);
+    }
+    const auto allocations = storage.allocations;
+    for (auto& permit : permits) {
+      permit.reset();
+      auto reused = serial.reserve_continuation();
+      REQUIRE(reused);
+      permit = std::move(*reused);
+    }
+    serial.close();
+    host.close();
+    unsigned ran{};
+    for (auto& permit : permits)
+      REQUIRE(permit.try_post(work_item{[&ran]() noexcept { ++ran; }}));
+    CHECK(host.poll() == permits.size());
+    CHECK(ran == permits.size());
+    CHECK(storage.allocations == allocations);
+    CHECK(serial.state() == executor_state::stopped);
+    CHECK(host.state() == executor_state::stopped);
+  }
+  CHECK(storage.bytes_in_use == 0);
+}
+#endif
 } // namespace

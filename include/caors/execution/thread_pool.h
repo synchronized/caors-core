@@ -11,11 +11,11 @@
 
 namespace caors::execution {
 
-/** @brief 固定线程池配置。两种队列席位均在启动 worker 前分配。 */
+/** @brief 固定线程池配置。普通队列席位在启动 worker 前分配。 */
 struct thread_pool_options {
   std::size_t worker_count = 1;          ///< 后台线程数，必须大于零。
   std::size_t queue_capacity = 1;        ///< 等待投递或运行的普通任务席位数。
-  std::size_t continuation_capacity = 0; ///< 可独立预留的续体席位数。
+  continuation_slots continuation_capacity{}; ///< 续体默认按需增长，整数指定固定容量。
   std::string_view thread_name{};        ///< 调试器中的 worker 名称，构造时复制 UTF-8 前缀。
   memory_resource& resource = base::default_resource(); ///< 须活过线程池。
 };

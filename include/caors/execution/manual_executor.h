@@ -12,8 +12,8 @@ namespace caors::execution {
 /** @brief 多生产者、单轮询者的有界执行器。宿主在销毁前应驱动完队列并释放全部许可。 */
 class CAORS_API manual_executor final {
 public:
-  /** @brief 构造时分别预分配普通任务和续体席位。资源须活过执行器；容量可为零。 */
-  manual_executor(std::size_t queue_capacity, std::size_t continuation_capacity,
+  /** @brief 普通队列容量固定，续体默认按需增长。资源须活过执行器。 */
+  manual_executor(std::size_t queue_capacity, continuation_slots continuation_capacity = {},
                   memory_resource& resource = base::default_resource());
   ~manual_executor();
 

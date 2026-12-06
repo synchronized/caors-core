@@ -10,9 +10,9 @@ namespace caors::execution {
 /** @brief 在借用的执行器上按发布顺序逐个执行任务。多个生产者可并发投递，线程归属由底层决定。 */
 class CAORS_API serial_executor final {
 public:
-  /** @brief 预分配本地普通与续体席位。底层、资源须活过本对象，宿主须在销毁前排空。 */
+  /** @brief 本地普通队列容量固定，续体默认按需增长。底层、资源须活过本对象，宿主须在销毁前排空。 */
   serial_executor(executor_ref backend, std::size_t queue_capacity,
-                  std::size_t continuation_capacity,
+                  continuation_slots continuation_capacity = {},
                   memory_resource& resource = base::default_resource());
   ~serial_executor();
 
@@ -26,7 +26,7 @@ public:
   [[nodiscard]] executor_state state() const noexcept;
 
 private:
-  detail::serial_dispatch dispatch_;
+  executor_ref backend_;
   detail::bounded_queue queue_;
 };
 

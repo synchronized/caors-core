@@ -6,10 +6,10 @@
 namespace caors::execution {
 
 serial_executor::serial_executor(executor_ref backend, std::size_t queue_capacity,
-                                 std::size_t continuation_capacity, memory_resource& resource)
-    : dispatch_{backend, std::pmr::vector<continuation_permit>(continuation_capacity, &resource)},
-      queue_(executor_ref{*this}, queue_capacity, continuation_capacity, resource, nullptr,
-             &dispatch_) {}
+                                 continuation_slots continuation_capacity,
+                                 memory_resource& resource)
+    : backend_(backend), queue_(executor_ref{*this}, queue_capacity, continuation_capacity,
+                                resource, nullptr, &backend_) {}
 
 serial_executor::~serial_executor() = default;
 

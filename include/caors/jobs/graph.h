@@ -14,7 +14,16 @@ struct graph_data;
 struct run_state;
 }
 /** @brief 图构建、调度接纳或等待失败的原因。 */
-enum class job_error { invalid, cycle, duplicate_edge, busy, full, closed, forbidden };
+enum class job_error {
+  invalid,
+  cycle,
+  duplicate_edge,
+  busy,
+  full,
+  closed,
+  forbidden,
+  out_of_memory
+};
 /** @brief 单个节点在本次执行中的协作取消和失败入口，仅在调用期间有效。 */
 class CAORS_API job_context {
 public:
