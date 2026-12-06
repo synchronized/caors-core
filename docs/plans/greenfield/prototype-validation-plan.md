@@ -13,7 +13,7 @@ updated: 2026-12-06
 
 ## 1. 范围与决策门
 
-依据[一致性审查](consistency-review.md) R01–R14、[全局契约](contracts.md)及各模块设计。原型是隔离的最小可执行实验，不是生产实现；所有实验初始状态 not_run。P0 全部获得证据并经用户确认后才允许冻结设计；P1 在相关模块实施前解决或明确延期；P2 按需求立项。不得以编译成功代替行为验证。
+依据[一致性审查](consistency-review.md) R01–R17、[全局契约](contracts.md)及各模块设计。原型是隔离的最小可执行实验，不是生产实现；所有实验初始状态 not_run。P0 全部获得证据并经用户确认后才允许冻结设计；P1 在相关模块实施前解决或明确延期；P2 按需求立项。不得以编译成功代替行为验证。
 
 ## 2. P0 原型目录与依赖
 
@@ -22,9 +22,9 @@ updated: 2026-12-06
 | P00 | R12 | 无 | CMake 组件、单一 Runtime、GLM 隔离 |
 | P01 | R13/R01 | P00 | Bootstrap 与重入 |
 | P02 | R09 | P01 | allocator 传播 |
-| P03 | R03 | P00/P01 | 原生类型身份 |
+| P03 | R03/R16 | P00/P01 | 原生类型身份 |
 | P04 | R08 | P00/P03 | DLL 代码寿命 |
-| P05 | R05 | P00 | 续体预约及关闭 |
+| P05 | R05/R17 | P00 | 续体预约及关闭 |
 
 P05 可并行；P00 先建立最小构建脚手架，再随其他实验补充消费测试。前置表示证据依赖，不代表必须先实现整个模块。
 
@@ -84,7 +84,7 @@ P03 补充：宿主与 DLL 对共享 capability<T>() 查询一致，局部同名
 |---|---|---|
 | P10 | R10 Result | 注入跨态构造异常；活动分支始终有效，或编译期拒绝不满足约束的类型 |
 | P11 | R11 VM | reserve/commit/decommit 部分失败；记录真实页状态，释放配对；不支持平台显式降级 |
-| P12 | R06/R14 Data | 类型敏感比较、f32/f64、负零、NaN/Inf 逻辑相等与 hash、Tagged payload Patch、V-D04/V-D05/V-S06、深树释放、Patch 失败原子性；golden wire 往返或明确拒绝 |
+| P12 | R06/R14/R15 Data | 类型敏感比较、f32/f64、负零、NaN/Inf 逻辑相等与 hash、Tagged payload Patch 的标签匹配与失配（见 [V-D05](data-math.md#tagged-与浮点验收adr-001)）、V-D04/V-S06、深树释放、Patch 失败原子性；golden wire 往返或明确拒绝 |
 | P13 | Slot Map / Pool | 域错配、generation 耗尽、过对齐、slab 回收、OOM；无旧句柄复活或错误释放 |
 | P14 | Core | 多重继承地址调整、SBO/堆、move-only、冻结别名；完整对象仅析构一次 |
 | P15 | Events/Diagnostics | 回调重入、注销、批次、队列满、observer 丢弃；符合订阅快照与无锁内回调契约 |

@@ -25,10 +25,10 @@ Path 使用类型化 segment（record key、map key、index、element GUID、tag
 
 ### Tagged 与浮点验收（ADR-001）
 
-Tagged 是逻辑值，包含标签与必需 payload；标签类型及变更规则待核对 0.9.0。相等与 hash 同时考虑标签及 payload。显式 tagged_payload segment 可进入或替换 payload，不允许删除必需 payload。同标签 Diff 可递归，不同标签默认整体替换。Patch 失败不改变原根。Test 与 Diff 使用逻辑相等。
+Tagged 是逻辑值，包含标签与必需 payload；标签类型及变更规则待核对 0.9.0。相等与 hash 同时考虑标签及 payload。显式路径段 `tagged_payload(预期标签)` 在标签匹配时可进入或替换 payload；标签不匹配时返回路径失配，禁止删除必需的 payload。同标签 Diff 可递归，不同标签默认整体替换。Patch 失败不改变原根。Test 与 Diff 使用逻辑相等。
 
 - V-D04：原生 float scale=1.25f → capture f32 → 无损 profile encode/decode → f32 → restore float；另测 f64、NaN、±Inf、±0，hash 与相等一致。
-- V-D05：tagged(engine.transform, record{position:record{x:f32(1)}}) 经路径 [tagged_payload, field(position), field(x)] replace f32(10)，标签保持，旧根不变；验证 Diff 重放、错误路径、删除 payload 拒绝及 Schema 校验。标签文本仅为示意。
+- V-D05：对 `tagged(engine.transform, record{position:record{x:f32(1)}})`，沿 `[tagged_payload(engine.transform), field(position), field(x)]` 将 x 替换为 `f32(10)`，验证标签保持、旧根不变、Diff 重放及 Schema 校验。将同一 Patch 应用于标签为 `engine.pose`、payload 完全相同的值，应在第一个路径段报告标签失配，整个 Patch 失败，目标值保持原样。另测错误字段路径及删除必需 payload 的拒绝行为。标签文本仅为示意。
 
 ## Math
 
