@@ -21,7 +21,7 @@
 
 ## 测量记录
 
-- [P01 单线程分配与地址索引成本](2026-12-06-greenfield-p01-tracking.md)
+- [P01 分配、地址索引与锁等待成本](2026-12-06-greenfield-p01-tracking.md)
 
 - [v0.8.0 与 Foundation 候选的同机基线](2026-12-06-windows-msvc-foundation-release.md)
 

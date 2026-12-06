@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# P01 单线程分配与地址索引成本
+# P01 分配、地址索引与锁等待成本
 
 [原型提交 c210e3fb](https://github.com/synchronized/caors-core/commit/c210e3fb) 的 `tracking_cost` 单独构建为 Release，计时路径关闭故障注入和元数据计量。四条路径分别使用标准 PMR、独立原始后端、该后端上的轻量计数器、该后端上的地址索引。索引保留记录和同步，关闭保护区及载荷填充。
 
@@ -16,4 +16,19 @@
 
 每组峰值业务载荷 16,384 字节。另以 `tracking_checks growth` 计量索引实际向后端请求的元数据字节，含状态、节点及桶。Windows 初始 552 字节，256 块时 35,240 字节。Linux 两组分别为 264 和 26,896 字节。上述满载值也是该次采样的峰值，资源销毁后归零。分配器内部保留空间和进程 RSS 不在采样范围内。
 
-Windows 使用 Core i5-8600K、VS 2022 x64 generator。Ubuntu 运行器报告 Xeon 6975P-C，使用 Ninja。实验独立配置，复现命令见 [P01 记录](../../docs/records/2026-12-06-greenfield-p01.md)。工作负载及预热固定，操作系统调度和 CPU 频率可影响尾部。多线程争用需单独测量。[Linux 两组原始输出](https://github.com/synchronized/caors-core/actions/runs/47620288771)
+Windows 使用 Core i5-8600K、VS 2022 x64 generator。Ubuntu 运行器报告 Xeon 6975P-C，使用 Ninja。实验独立配置，复现命令见 [P01 记录](../../docs/records/2026-12-06-greenfield-p01.md)。工作负载及预热固定，操作系统调度和 CPU 频率可影响尾部。[Linux 两组原始输出](https://github.com/synchronized/caors-core/actions/runs/47620288771)
+
+## 多线程索引锁等待
+
+[实验提交 58b5c3d1](https://github.com/synchronized/caors-core/commit/58b5c3d1) 新增独立的 `tracking_contention` 目标。每次仅包围真实索引 mutex 的 `lock()` 读时钟，在线程预分配的独占数组中记录样本。结果包含时钟与无争用加锁成本。Windows 计时粒度可使较短的间隔显示为 0。其他构建目标均使用原来的 mutex。
+
+1 或 4 个线程共享同一地址索引。每线程每批申请 16 个 64 字节、16 字节对齐的块并依次释放，预热 16 批，屏障同步后测量 512 批。1 线程每轮 16,384 次加锁，4 线程 65,536 次，峰值业务载荷上限分别为 1,024 和 4,096 字节。三轮逐轮计算 p50 / p95 / p99，表中每个分位取三轮中位数，单位 ns；吞吐量为开启计时的原型每秒完成的百万对申请与释放。
+
+| Release x64 | 单线程 p50 / p95 / p99 | 四线程 p50 / p95 / p99 | 四线程各轮 p99 | 单 / 四线程吞吐量中位数 |
+| --- | --- | --- | --- | --- |
+| MSVC /MD，i5-8600K | 0 / 100 / 100 | 100 / 1800 / 9200 | 5300、10300、9200 | 3.333 / 1.961 |
+| MSVC /MT，i5-8600K | 0 / 100 / 100 | 100 / 2000 / 10100 | 10500、9900、10100 | 3.441 / 1.950 |
+| GCC 14，EPYC 9V74 | 30 / 30 / 31 | 30 / 2374 / 12328 | 13280、12328、11016 | 5.553 / 1.554 |
+| Clang 18，Xeon 6975P-C | 28 / 29 / 30 | 168 / 6028 / 10681 | 10681、10661、10854 | 4.433 / 0.973 |
+
+这组固定负载中，同一把锁在四线程下的尾部等待明显上升。Linux 两个作业使用不同 CPU，吞吐量包含时钟和采样开销。生产负载的性能预算需另外确定。[Linux 运行日志](https://github.com/synchronized/caors-core/actions/runs/47620788002)
