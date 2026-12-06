@@ -7,3 +7,4 @@
 #include "caors/platform/cpu_features.h"
 #include "caors/platform/shared_library.h"
 #include "caors/platform/system_info.h"
+#include "caors/platform/virtual_memory.h"
