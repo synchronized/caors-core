@@ -267,6 +267,20 @@ TEST_CASE("驻留名称恢复显式授权，未知输入失败后不产生驻留
   REQUIRE_FALSE(base::string_name::find(text));
   CHECK_FALSE(root.restore_into(target, input));
   CHECK_FALSE(base::string_name::find(text));
+  const auto used = base::string_name::statistics();
+  struct restore_limits {
+    base::name_limits limits;
+    ~restore_limits() { (void)base::string_name::set_limits(limits); }
+  } reset{used.limits};
+  REQUIRE_FALSE(base::string_name::set_limits({used.entries, used.text_bytes}));
+  auto denied = root.restore_into(target, input, {.allow_intern = true});
+  REQUIRE_FALSE(denied);
+  CHECK(denied.error().cause.code() == std::errc::no_buffer_space);
+  CHECK(name.empty());
+  CHECK_FALSE(base::string_name::find(text));
+  meta::registry_builder plugin;
+  CHECK(plugin.module(text).result().code() == std::errc::no_buffer_space);
+  REQUIRE_FALSE(base::string_name::set_limits(used.limits));
   REQUIRE(root.restore_into(target, input, {.allow_intern = true}));
   CHECK(name.view() == text);
 }

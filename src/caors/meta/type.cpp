@@ -29,7 +29,9 @@ type_id type::id() const noexcept {
 }
 
 base::string_name type::name() const noexcept {
-  return data_ ? data_->name : native_ ? native_->name : base::string_name{};
+  return data_     ? data_->name
+         : native_ ? native_->resolve_name().value_or(base::string_name{})
+                   : base::string_name{};
 }
 
 base::guid type::guid() const noexcept {

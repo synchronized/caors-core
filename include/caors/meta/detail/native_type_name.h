@@ -12,6 +12,9 @@
 #include "caors/meta/cap/tuple/traits.h"
 #include "caors/meta/cap/variant/traits.h"
 
+#include "caors/config.h"
+
+#include <atomic>
 #include <cstddef>
 #include <initializer_list>
 #include <optional>
@@ -95,8 +98,23 @@ template <typename T> [[nodiscard]] std::string native_type_name_text() {
 }
 
 /** @brief 取得原生描述的默认名称。优先使用显式声明，缺少组成名称时返回空名称。 */
-template <typename T> [[nodiscard]] string_name native_type_name() {
-  return string_name{native_type_name_text<T>()};
+template <typename T>
+[[nodiscard]] result<string_name, std::error_code> native_type_name() noexcept {
+  static constinit std::atomic<string_name> cached{};
+  if (auto name = cached.load(std::memory_order_relaxed))
+    return name;
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    auto name = string_name::try_intern(native_type_name_text<T>());
+    if (name && *name)
+      cached.store(*name, std::memory_order_relaxed);
+    return name;
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    return unexpected{std::make_error_code(std::errc::not_enough_memory)};
+  }
+#endif
 }
 
 } // namespace caors::meta::detail

@@ -11,6 +11,7 @@
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/property/model.h"
+#include "caors/meta/detail/registration_name.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
@@ -55,8 +56,11 @@ public:
     template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
       if (!can_edit())
         return {*this, 0};
+      const auto stored = detail::registration_name(name, status_);
+      if (status_)
+        return {*this, 0};
       auto index = pending_.add_property(
-          detail::property_model<T, Member, Setter>::make(string_name{name}, pending_.resource()));
+          detail::property_model<T, Member, Setter>::make(stored, pending_.resource()));
       if (!index) {
         status_ = index.error();
         return {*this, 0};
@@ -85,7 +89,10 @@ public:
         status_ = registration_errc::invalid_field;
         return {*this, {}};
       }
-      auto record = detail::make_method_data<T>(name, Method, pending_.resource());
+      const auto stored = detail::registration_name(name, status_);
+      if (status_)
+        return {*this, {}};
+      auto record = detail::make_method_data<T>(stored, Method, pending_.resource());
       const auto position = pending_.add_method_overload(std::move(record));
       if (!position) {
         status_ = registration_errc::duplicate_method;
@@ -106,7 +113,10 @@ public:
       if (!enumerators_)
         return {*this, 0};
       const auto index = enumerators_->data.entries.size();
-      status_ = registration::add(*enumerators_, string_name{name}, item);
+      const auto stored = detail::registration_name(name, status_);
+      if (status_)
+        return {*this, 0};
+      status_ = registration::add(*enumerators_, stored, item);
       return {*this, index};
     }
 
@@ -262,8 +272,10 @@ public:
 
     type_registration(const std::shared_ptr<registry>& target, base::guid guid,
                       std::string_view name)
-        : registry_(target), pending_(type_id_of<T>(), string_name{name},
+        : registry_(target), pending_(type_id_of<T>(), detail::registration_name(name, status_),
                                       target ? target->internal_resource() : nullptr) {
+      if (status_)
+        return;
       if (!target) {
         status_ = registration_errc::invalid_argument;
         return;
@@ -271,12 +283,12 @@ public:
       pending_.set_guid(guid);
       status_ = pending_.set_static_data(detail::type_descriptor_of<T>());
     }
+    error status_;
     std::weak_ptr<registry> registry_;
     detail::pending_type pending_;
     // 数据由 pending_ 拥有，候选可跨多次编辑和提交尝试使用同一份声明。
     cap::detail::owned_candidate_declarations* candidates_ = nullptr;
     cap::binding<cap::enumeration>* enumerators_ = nullptr;
-    error status_;
   };
 
   /** @brief 获取或创建本代模块。同名登记合并，冻结后禁止继续写入。 */
@@ -285,8 +297,8 @@ public:
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
   template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
     using U = std::remove_cvref_t<T>;
-    const auto name = detail::type_descriptor_of<U>()->name;
-    return type<T>(guid, name ? name.view() : base::compiler_type_name<U>());
+    const auto name = detail::native_type_name_text<U>();
+    return type<T>(guid, name.empty() ? base::compiler_type_name<U>() : std::string_view{name});
   }
 
   /** @brief 使用显式名称登记原生类型。 */
@@ -300,7 +312,9 @@ public:
     if (registry_ && !extensions_)
       extensions_ = std::make_shared<detail::extension_queue>();
     const auto& native = *detail::type_descriptor_of<U>();
-    const auto name = native.name ? native.name : string_name{base::compiler_type_name<U>()};
+    auto name = native.resolve_name();
+    if (name && !*name)
+      name = string_name::try_intern(base::compiler_type_name<U>());
     return extension_builder<U>{extensions_, native, name,
                                 registry_ ? *registry_->internal_resource()
                                           : base::default_resource()};

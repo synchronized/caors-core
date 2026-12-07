@@ -19,21 +19,47 @@ struct comparison {
 
 class diff_builder {
 public:
-  value_patch run(const value& before, const value& after) {
+  explicit diff_builder(std::optional<diff_limits> limits) : limits_(limits) {}
+
+  result<value_patch, diff_errc> run(const value& before, const value& after) {
+    if (!spend())
+      return unexpected{diff_errc::work_limit};
     pending_.push_back({&before, &after, {}});
     while (!pending_.empty()) {
       auto node = std::move(pending_.back());
       pending_.pop_back();
       compare(node);
+      if (exhausted_)
+        return unexpected{diff_errc::work_limit};
     }
     return std::move(patch_);
   }
 
 private:
+  bool spend(std::size_t count = 1) {
+    if (exhausted_)
+      return false;
+    if (!limits_)
+      return true;
+    if (count > limits_->max_work) {
+      exhausted_ = true;
+      return false;
+    }
+    limits_->max_work -= count;
+    return true;
+  }
+
   void child(const value_path& parent, value_step step, const value& before, const value& after) {
+    if (!spend() || !spend(parent.size()))
+      return;
     auto path = parent;
     path.push_back(std::move(step));
     pending_.push_back({&before, &after, std::move(path)});
+  }
+
+  void emit(const value_path& path, patch_action action) {
+    if (spend(path.size()))
+      patch_.push_back({path, std::move(action)});
   }
 
   // 字段和映射都已经规范排序。单次合并扫描区分新增、移除和待比较的共有项。
@@ -43,6 +69,8 @@ private:
     auto a = before.begin();
     auto b = after.begin();
     while (a != before.end() || b != after.end()) {
+      if (!spend())
+        return;
       if (b == after.end() || (a != before.end() && less(*a, *b)))
         remove(*a++);
       else if (a == before.end() || less(*b, *a))
@@ -55,8 +83,8 @@ private:
   void records(const value_path& path, const value_record& before, const value_record& after) {
     merge(
         before.fields, after.fields, [](const auto& a, const auto& b) { return a.name < b.name; },
-        [&](const auto& b) { patch_.push_back({path, record_insert{b}}); },
-        [&](const auto& a) { patch_.push_back({path, record_remove{a.name}}); },
+        [&](const auto& b) { emit(path, record_insert{b}); },
+        [&](const auto& a) { emit(path, record_remove{a.name}); },
         [&](const auto& a, const auto& b) {
           child(path, property_step{a.name}, a.content, b.content);
         });
@@ -66,47 +94,68 @@ private:
     merge(
         before.entries, after.entries,
         [](const auto& a, const auto& b) { return detail::map_key_less(a.key, b.key); },
-        [&](const auto& b) { patch_.push_back({path, map_insert{b}}); },
-        [&](const auto& a) { patch_.push_back({path, map_remove{a.key}}); },
+        [&](const auto& b) { emit(path, map_insert{b}); },
+        [&](const auto& a) { emit(path, map_remove{a.key}); },
         [&](const auto& a, const auto& b) { child(path, key_step{a.key}, a.content, b.content); });
   }
 
   void positional(const value_path& path, const value_sequence& before,
                   const value_sequence& after) {
     const auto common = std::min(before.elements.size(), after.elements.size());
-    for (std::size_t i = 0; i < common; ++i)
+    if (!spend(std::max(before.elements.size(), after.elements.size())))
+      return;
+    for (std::size_t i = 0; i < common && !exhausted_; ++i)
       child(path, index_step{i}, before.elements[i].content, after.elements[i].content);
-    for (auto i = before.elements.size(); i > common; --i)
-      patch_.push_back({path, sequence_remove{index_step{i - 1}}});
-    for (auto i = common; i < after.elements.size(); ++i)
-      patch_.push_back({path, sequence_insert{i, after.elements[i]}});
+    if (exhausted_)
+      return;
+    for (auto i = before.elements.size(); i > common && !exhausted_; --i)
+      emit(path, sequence_remove{index_step{i - 1}});
+    for (auto i = common; i < after.elements.size() && !exhausted_; ++i)
+      emit(path, sequence_insert{i, after.elements[i]});
   }
 
   void identified(const value_path& path, const value_sequence& before,
                   const value_sequence& after) {
+    // 先计入三个顺序扫描，再申请与输入宽度成比例的临时空间。
+    if (!spend(after.elements.size()) || !spend(before.elements.size()) ||
+        !spend(after.elements.size()))
+      return;
     base::set<base::guid> wanted;
     for (const auto& item : after.elements)
       wanted.insert(item.identity);
     base::vector<const sequence_element*> order;
     order.reserve(after.elements.size());
     for (const auto& item : before.elements) {
+      if (exhausted_)
+        return;
       if (wanted.contains(item.identity))
         order.push_back(&item);
       else
-        patch_.push_back({path, sequence_remove{identity_step{item.identity}}});
+        emit(path, sequence_remove{identity_step{item.identity}});
     }
-    for (std::size_t i = 0; i < after.elements.size(); ++i) {
+    for (std::size_t i = 0; i < after.elements.size() && !exhausted_; ++i) {
       const auto& item = after.elements[i];
       auto pos = order.begin() + i;
-      auto found = std::find_if(pos, order.end(),
-                                [&](const auto* old) { return old->identity == item.identity; });
+      auto found = pos;
+      for (; found != order.end(); ++found) {
+        if (!spend())
+          return;
+        if ((*found)->identity == item.identity)
+          break;
+      }
       if (found == order.end()) {
-        patch_.push_back({path, sequence_insert{i, item}});
+        if (!spend(static_cast<std::size_t>(order.end() - pos)))
+          return;
+        emit(path, sequence_insert{i, item});
         order.insert(pos, &item);
       } else {
         child(path, identity_step{item.identity}, (*found)->content, item.content);
+        if (exhausted_)
+          return;
         if (pos != found) {
-          patch_.push_back({path, sequence_move{identity_step{item.identity}, i}});
+          if (!spend(static_cast<std::size_t>(found - pos) + 1))
+            return;
+          emit(path, sequence_move{identity_step{item.identity}, i});
           std::rotate(pos, found, found + 1);
         }
       }
@@ -148,15 +197,21 @@ private:
         return;
       }
     }
-    patch_.push_back({node.path, replace_value{b}});
+    emit(node.path, replace_value{b});
   }
 
+  std::optional<diff_limits> limits_;
+  bool exhausted_ = false;
   base::vector<comparison> pending_;
   value_patch patch_;
 };
 } // namespace
 
 value_patch diff(const value& before, const value& after) {
-  return diff_builder{}.run(before, after);
+  return *diff_builder{std::nullopt}.run(before, after);
+}
+
+result<value_patch, diff_errc> diff(const value& before, const value& after, diff_limits limits) {
+  return diff_builder{limits}.run(before, after);
 }
 } // namespace caors::core

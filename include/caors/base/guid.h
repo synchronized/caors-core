@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/base/export.h"
+#include "caors/base/result.h"
 
 #include <array>
 #include <compare>
@@ -37,8 +38,8 @@ public:
   [[nodiscard]] static constexpr std::optional<guid> parse(std::string_view text) noexcept;
   /** @brief 在编译期解析标识，格式错误会导致编译失败。 */
   [[nodiscard]] static consteval guid literal(std::string_view text);
-  /** @brief 使用系统随机源生成 UUIDv4，系统取熵失败时返回空。 */
-  [[nodiscard]] static std::optional<guid> v4() noexcept;
+  /** @brief 使用系统随机源生成 UUIDv4，失败时保留平台取熵错误。 */
+  [[nodiscard]] static result<guid, std::error_code> v4() noexcept;
   /** @brief 按命名空间和名称的原始字节生成 UUIDv5，名称可含零字节。 */
   [[nodiscard]] static guid v5(guid namespace_id, std::string_view name) noexcept;
 

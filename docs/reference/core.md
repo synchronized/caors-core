@@ -55,6 +55,8 @@ if (existing && *existing == actor) {
 
 空文本对应空名称，`find("")` 返回含空名称的 optional。未登记的非空文本返回 `std::nullopt`。文本可以包含零字节。相同字节在同一共享 Runtime 内对应同一条目；名称和 `view()` 借用的字符在 Runtime 存活期间有效。宿主与动态库需要链接同一份 Runtime。持久化时保存文本。
 
+宿主与插件共享同一份名称额度，默认 1,048,576 个非空名称、64 MiB 文本。条目按文本原始长度计费，重复名称和空名免费。`statistics()` 可读取用量，`set_limits()` 可设置两项上限，低于现有用量会返回 `invalid_argument`。处理可能增长的输入时使用 `try_intern()`，额度用尽返回 `no_buffer_space`。提高上限后可重试；已经取得的名称和视图继续有效。
+
 `string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
 `name.string()` 返回拥有文本的 `caors::base::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。`caors::string` 与返回类型相同，Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
@@ -72,7 +74,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `literal()` 在编译期检查文本。`parse()` 接受同样的 8-4-4-4-12 格式，允许大小写十六进制，失败时返回 `std::nullopt`。`from_bytes()` 按调用方给定的字节顺序构造。`format_to()` 输出 36 个小写标准格式字符，末尾不写零。需要拥有文本时使用 `string()`。
 
-`v4()` 从平台随机源取熵，失败时返回 `std::nullopt`。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
+`v4()` 返回 `result<guid, std::error_code>`，失败时可通过 `error()` 取得平台取熵错误。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
 
 类型注册、资源引用和存档使用同一个 `caors::guid` 值类型。声明稳定类型身份时应显式指定 GUID，例如 `caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")`。nil 表示未指定身份。改名时可以保留原 GUID，进程内查询继续使用 `type_id`。
 
@@ -80,7 +82,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 ## 对象所有权与擦除存储
 
-`core::make_owned<T>(args...)` 在 Base 固定堆上直接构造对象，`core::make_owned_as<Base, Derived>(args...)` 返回基类视图。移动 `owned_object` 保留完整对象的地址，销毁句柄时调用具体类型的析构函数。借用在销毁或重置时失效。[对象所有权公共头](../../include/caors/core/owned_object.h)
+`core::make_owned<T>(args...)` 在 Base 固定堆上直接构造对象，`core::make_owned_as<Base, Derived>(args...)` 返回基类视图。句柄同时保存实际类型的 `type_id` 与完整对象地址，Meta 可据此通过基类视图存取派生对象。移动 `owned_object` 保留完整对象的地址，销毁句柄时调用具体类型的析构函数。借用在销毁或重置时失效。[对象所有权公共头](../../include/caors/core/owned_object.h)
 
 `core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
 
@@ -105,6 +107,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 `core::read_path` 返回拥有的子值，`core::replace_path` 返回新根。字段、序列位置、元素身份、映射键与分支标记均严格匹配；失败结果记录具体步序和原因。空路径指向整棵树。[路径公共头](../../include/caors/core/value/path.h)
 
 `core::diff(before, after)` 生成确定性的补丁，`apply_patch(before, patch)` 返回修改后的新根。
+带预算的 `diff(before, after, {.max_work = n})` 对值比较、容器扫描、路径复制和身份序列槽位移动计费。超限返回 `diff_errc::work_limit`，调用方可以提高额度重试或自行选择存快照。额度衡量结构工作量，字节比较和分配耗时需另行评估。
 需要撤销时使用 `apply_patch_with_inverse`，将返回的 `inverse` 应用于同次返回的 `output`。
 批中任一步失败，错误包含从零开始的操作序号和路径步序，原树保持有效。
 可用 `test_value{expected}` 在修改前检查当前值。例如先校验生命值仍为 10，再替换为 8。校验观察同批之前的修改，按值种类和逻辑内容比较。值不符返回 `path_errc::value_mismatch`，定位路径失败则保留原路径错误。校验成功无需撤销。

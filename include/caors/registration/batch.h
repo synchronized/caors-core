@@ -82,9 +82,9 @@ public:
   template <typename T> type_builder<T>& type_(std::string_view name) {
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
     auto builder = registration::type_<value_type>(*registry_, name);
-    auto item = make_item<type_builder<value_type>>(batch_item_kind::type,
-                                                    type_id_of<value_type>(),
-                                                    base::string_name{name}, std::move(builder));
+    auto item = make_item<type_builder<value_type>>(
+        batch_item_kind::type, type_id_of<value_type>(),
+        base::string_name::find(name).value_or(base::string_name{}), std::move(builder));
     auto* model = static_cast<item_model<type_builder<value_type>>*>(item.get());
     type_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));
@@ -101,9 +101,9 @@ public:
   template <typename T> enum_builder<T>& enum_(std::string_view name) {
     using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
     auto builder = registration::enum_<value_type>(*registry_, name);
-    auto item = make_item<enum_builder<value_type>>(batch_item_kind::enumeration,
-                                                    type_id_of<value_type>(),
-                                                    base::string_name{name}, std::move(builder));
+    auto item = make_item<enum_builder<value_type>>(
+        batch_item_kind::enumeration, type_id_of<value_type>(),
+        base::string_name::find(name).value_or(base::string_name{}), std::move(builder));
     auto* model = static_cast<item_model<enum_builder<value_type>>*>(item.get());
     enum_builder<value_type>& result = model->builder;
     items_.push_back(std::move(item));

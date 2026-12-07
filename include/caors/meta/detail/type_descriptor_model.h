@@ -29,9 +29,9 @@ template <typename T> [[nodiscard]] const type_descriptor* type_descriptor_of() 
                                              value_assign_fn_of<type>(),
                                              value_move_assign_fn_of<type>()},
                                             cap::detail::intrinsic_bindings<type>(),
-                                            native_type_name<type>(),
+                                            &native_type_name<type>,
                                             core::declared_type_guid<type>(),
-                                            !core::declared_type_name<type>().empty()};
+                                            core::declared_type_name<type>()};
     return &descriptor;
   }
 }

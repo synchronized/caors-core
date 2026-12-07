@@ -85,7 +85,7 @@ private:
   [[nodiscard]] error add_property(detail::property_data property);
   [[nodiscard]] error add_method(detail::method_data method);
   friend class registry_builder;
-  module_builder(const std::shared_ptr<registry>& target, string_name name);
+  module_builder(const std::shared_ptr<registry>& target, std::string_view text);
   [[nodiscard]] std::shared_ptr<registry> writable_registry();
 
   std::weak_ptr<registry> registry_;

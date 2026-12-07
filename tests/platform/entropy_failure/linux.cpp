@@ -52,6 +52,7 @@ int main() {
     check(out[i] == static_cast<std::byte>(2 + i / 256), "写入区间有缺口或重叠");
 
   fail_at = calls + 1;
-  check(!caors::guid::v4(), "熵源报错后发布了标识");
+  auto id = caors::guid::v4();
+  check(!id && id.error() == failed.error(), "UUIDv4 丢失了平台取熵错误");
   check(caors::guid::v4().has_value(), "熵源恢复后仍不能生成标识");
 }

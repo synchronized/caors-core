@@ -247,7 +247,7 @@ auto restored = root.restore_into(ref, saved);
 
 计划集拥有冻结注册代，`find()` 返回的根计划借用计划集。构建时逐项检查申请的操作；仅登记采集时允许只读 getter。数据成员在采集时只读借用，按值返回的 getter 只求值一次。`construct()` 值初始化同类型对象，成功时交付拥有对象的 `meta::any`。对象反射查询期间须保持注册代有效。`restore_into()` 需要同代、同类型的可写目标并保持根对象地址。
 
-记录字段使用 `field{.required = true}` 声明必须出现。可选字段缺失时保留目标现值或新对象的初值。写入前会预检整棵记录的 GUID、字段与标量，包括同符号整数的原生范围和浮点宽度。未知字段默认报错，`execution_options::ignore_unknown_fields` 可显式忽略。`string_name` 默认只恢复已经驻留的名称，显式设置 `allow_intern` 方可新增名称。
+记录字段使用 `field{.required = true}` 声明必须出现。可选字段缺失时保留目标现值或新对象的初值。写入前会预检整棵记录的 GUID、字段与标量，包括同符号整数的原生范围和浮点宽度。未知字段默认报错，`execution_options::ignore_unknown_fields` 可显式忽略。`string_name` 默认只恢复已经驻留的名称，显式设置 `allow_intern` 方可新增名称。实际写入时消耗 Runtime 共享额度，耗尽时通过 `plan_error::cause` 返回 `no_buffer_space`。
 
 `.property<&T::get, &T::set>("name")(field{})` 可登记 getter 和 setter。部分嵌套记录通过 setter 写回时，先读取已有子对象的副本，更新输入里出现的字段，再调用一次 setter。结构预检失败发生在原生写入之前。业务 setter 拒绝或抛异常时，构造候选由 RAII 销毁；就地恢复可能已写入先前字段。没有默认构造函数的现有对象仍可登记就地恢复。
 

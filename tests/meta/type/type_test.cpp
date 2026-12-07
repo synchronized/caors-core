@@ -18,8 +18,43 @@ using namespace caors::tests::meta_type_basic;
 namespace {
 struct named_type {};
 struct identified_type {};
+struct budget_type {
+  int field = 0;
+};
 constexpr auto declared_guid = caors::guid::literal("fc367773-91e1-489a-8121-35d3c077a45c");
 } // namespace
+
+template <> struct caors::core::type_name_traits<budget_type> {
+  static constexpr std::string_view value = "test.budget.type";
+};
+
+TEST_CASE("原生类型首次解析和插件注册遇到额度后可恢复", "[meta]") {
+  using namespace caors;
+  meta::registry_builder plugin;
+  const auto used = string_name::statistics();
+  struct restore_limits {
+    base::name_limits limits;
+    ~restore_limits() { (void)string_name::set_limits(limits); }
+  } reset{used.limits};
+  REQUIRE_FALSE(string_name::set_limits({used.entries, used.text_bytes}));
+  auto native = meta::resolve<budget_type>();
+  REQUIRE(native.valid());
+  CHECK(native.name().empty());
+  CHECK(plugin.type<budget_type>({}).commit().code() == std::errc::no_buffer_space);
+  CHECK(plugin.extend<budget_type>().commit().code() == std::errc::no_buffer_space);
+  REQUIRE_FALSE(string_name::set_limits(used.limits));
+  CHECK(native.name() == "test.budget.type");
+
+  auto type = plugin.type<budget_type>({});
+  const auto after = string_name::statistics();
+  REQUIRE_FALSE(string_name::set_limits({after.entries, after.text_bytes}));
+  CHECK(type.property<&budget_type::field>("test.budget.field").commit().code() ==
+        std::errc::no_buffer_space);
+  REQUIRE_FALSE(string_name::set_limits(used.limits));
+  REQUIRE_FALSE(
+      plugin.type<budget_type>({}).property<&budget_type::field>("test.budget.field").commit());
+  REQUIRE(plugin.build());
+}
 
 template <> struct caors::core::type_name_traits<named_type> {
   static constexpr std::string_view value = "test.named";

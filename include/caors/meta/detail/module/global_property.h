@@ -9,8 +9,8 @@
 namespace caors::meta::detail {
 
 template <typename Property>
-property_data make_global_property_data(std::string_view name, Property* pointer,
-                                            memory_resource* resource) {
+property_data make_global_property_data(string_name name, Property* pointer,
+                                        memory_resource* resource) {
   using V = std::remove_cv_t<Property>;
   if (!pointer || !resolve_native_type<V>(nullptr))
     return {};
@@ -26,13 +26,8 @@ property_data make_global_property_data(std::string_view name, Property* pointer
       };
     return table;
   }();
-  return {string_name{name},
-          ops,
-          property_storage_kind::global,
-          ops.borrow_mutable != nullptr,
-          resource,
-          pointer,
-          0};
+  return {name,    ops, property_storage_kind::global, ops.borrow_mutable != nullptr, resource,
+          pointer, 0};
 }
 
 } // namespace caors::meta::detail

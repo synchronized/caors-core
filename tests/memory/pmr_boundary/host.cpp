@@ -315,7 +315,7 @@ TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
 
 TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
   constexpr std::string_view text = "caors.test.pmr.concurrent.shared.name";
-  caors::base::string_name remote;
+  caors::result<caors::base::string_name, std::error_code> remote;
   std::barrier start{2};
   std::jthread worker{[&] {
     start.arrive_and_wait();
@@ -324,9 +324,21 @@ TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
   start.arrive_and_wait();
   const auto local = caors::base::string_name::intern(text);
   worker.join();
-  REQUIRE(remote == local);
-  CHECK(remote.view().data() == local.view().data());
-  CHECK(caors::base::string_name::find(text) == remote);
+  REQUIRE(remote);
+  REQUIRE(*remote == local);
+  CHECK(remote->view().data() == local.view().data());
+  CHECK(caors::base::string_name::find(text) == *remote);
+  const auto used = caors::string_name::statistics();
+  struct restore_limits {
+    caors::base::name_limits limits;
+    ~restore_limits() { (void)caors::string_name::set_limits(limits); }
+  } reset{used.limits};
+  REQUIRE_FALSE(caors::string_name::set_limits({used.entries, used.text_bytes}));
+  REQUIRE(pmr_probe::intern_name(text).value() == local);
+  auto denied = pmr_probe::intern_name("caors.test.dll.over.limit");
+  REQUIRE_FALSE(denied);
+  CHECK(denied.error() == std::errc::no_buffer_space);
+  CHECK_FALSE(caors::string_name::find("caors.test.dll.over.limit"));
 }
 
 TEST_CASE("Base small_vector 的 DLL 溢出缓冲区可在等价宿主资源释放") {

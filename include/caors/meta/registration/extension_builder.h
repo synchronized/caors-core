@@ -49,7 +49,14 @@ public:
   extension_builder& emplace_property_metadata(std::string_view property, A&&... args) {
     if (property.empty() && !status_)
       status_ = registration_errc::invalid_field;
-    return annotate<M>(string_name{property}, std::forward<A>(args)...);
+    if (!editable())
+      return *this;
+    auto stored = string_name::try_intern(property);
+    if (!stored) {
+      status_ = stored.error();
+      return *this;
+    }
+    return annotate<M>(*stored, std::forward<A>(args)...);
   }
   /** @brief 为指定属性追加一条类型化注解。 */
   template <typename M> extension_builder& property(std::string_view name, M&& value) {
@@ -98,13 +105,14 @@ public:
 private:
   friend class registry_builder;
   extension_builder(const std::shared_ptr<detail::extension_queue>& queue,
-                    const detail::type_descriptor& native, string_name name,
-                    memory_resource& resource)
+                    const detail::type_descriptor& native,
+                    result<string_name, std::error_code> name, memory_resource& resource)
       : queue_(queue), resource_(&resource),
         batch_(memory::make_unique<detail::extension_batch>(
-            &resource, native, typeid(T), name,
+            &resource, native, typeid(T), name.value_or(string_name{}),
             base::vector<detail::extension_entry>(
-                0, base::allocator<detail::extension_entry>{resource}))) {}
+                0, base::allocator<detail::extension_entry>{resource}))),
+        status_(name ? error{} : error{name.error()}) {}
 
   bool editable() {
     if (!status_ && (!batch_ || queue_.expired()))

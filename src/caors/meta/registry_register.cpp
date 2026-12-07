@@ -254,12 +254,15 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
     return {registration_errc::inconsistent_type};
   }
 
-  if (!stored->name && fallback.name) {
-    if (state.names.contains(fallback.name)) {
-      return {registration_errc::duplicate_name};
+  if (!stored->name) {
+    auto name = fallback.resolve_name();
+    if (!name)
+      return name.error();
+    if (*name) {
+      if (!state.names.emplace(*name, stored).second)
+        return {registration_errc::duplicate_name};
+      stored->name = *name;
     }
-    stored->name = fallback.name;
-    state.names.emplace(stored->name, stored);
   }
   if (!stored->guid && fallback.guid) {
     if (state.guids.contains(fallback.guid)) {

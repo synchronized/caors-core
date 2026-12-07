@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/string_name.h"
+#include "caors/meta/detail/registration_name.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/meta/value/any.h"
 
@@ -22,6 +22,7 @@ struct method_default_argument_entry {
 /** @brief 一条待写入的反射方法参数名。参数名按从左到右的顺序追加。 */
 struct method_parameter_name_entry {
   string_name name{};
+  error status{};
 };
 
 /** @brief 创建一条方法默认参数写入项。默认参数按从最右侧参数向左的顺序追加。 */
@@ -40,7 +41,9 @@ template <typename Value>
 
 /** @brief 创建一条方法参数名写入项。参数名按从左到右的顺序追加。 */
 [[nodiscard]] inline method_parameter_name_entry parameter_name(std::string_view name) {
-  return method_parameter_name_entry{string_name{name}};
+  method_parameter_name_entry entry;
+  entry.name = detail::registration_name(name, entry.status);
+  return entry;
 }
 
 } // namespace caors::meta::registration

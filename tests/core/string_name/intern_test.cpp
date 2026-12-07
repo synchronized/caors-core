@@ -7,8 +7,11 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <array>
+#include <atomic>
 #include <set>
 #include <string>
+#include <thread>
 #include <unordered_set>
 
 TEST_CASE("core - string names are interned", "[core]") {
@@ -92,4 +95,41 @@ TEST_CASE("驻留名称的空值与二进制文本遵循字节字典序", "[core
   const std::string_view miss = "caors.test.string_name.ordered.miss";
   CHECK_FALSE(ordered.contains(miss));
   CHECK_FALSE(string_name::find(miss));
+}
+
+TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节独立计费", "[core]") {
+  using caors::base::string_name;
+  const auto baseline = string_name::statistics();
+  struct reset_limits {
+    caors::base::name_limits limits;
+    ~reset_limits() { (void)string_name::set_limits(limits); }
+  } reset{baseline.limits};
+  constexpr std::array names{std::string_view{"race.a"}, std::string_view{"race.b"}};
+  REQUIRE_FALSE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 5}));
+  auto denied = string_name::try_intern(names[0]);
+  REQUIRE_FALSE(denied);
+  CHECK(denied.error() == std::errc::no_buffer_space);
+  REQUIRE_FALSE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 6}));
+  std::atomic<bool> start{false};
+  std::array<bool, 2> success{};
+  auto insert = [&](std::size_t i) {
+    while (!start.load(std::memory_order_acquire))
+      std::this_thread::yield();
+    success[i] = string_name::try_intern(names[i]).has_value();
+  };
+  std::thread first(insert, 0), second(insert, 1);
+  start.store(true, std::memory_order_release);
+  first.join();
+  second.join();
+  REQUIRE(success[0] != success[1]);
+  CHECK(string_name::try_intern(names[success[0] ? 0 : 1]));
+  CHECK(string_name::try_intern({})->empty());
+  CHECK(string_name::set_limits({baseline.entries, baseline.text_bytes}) ==
+        std::errc::invalid_argument);
+  auto full = string_name::statistics();
+  CHECK(full.entries == baseline.entries + 1);
+  CHECK(full.text_bytes == baseline.text_bytes + 6);
+  REQUIRE_FALSE(string_name::set_limits({full.entries, full.text_bytes + 16}));
+  CHECK_FALSE(string_name::try_intern(names[success[0] ? 1 : 0]));
+  CHECK_FALSE(string_name::find(names[success[0] ? 1 : 0]));
 }

@@ -75,6 +75,19 @@ apply_patch(const value& root, std::span<const patch_operation> patch);
 [[nodiscard]] CAORS_API result<patch_result, patch_error>
 apply_patch_with_inverse(const value& root, std::span<const patch_operation> patch);
 
+/** @brief 差异计算的结构工作额度。每次比较值、扫描容器项、移动身份槽位或复制路径步消耗一个单位。
+ * 不计文本、二进制的字节比较以及分配器耗时。 */
+struct diff_limits {
+  std::size_t max_work;
+};
+
+/** @brief 结构工作额度耗尽，未交付部分补丁。 */
+enum class diff_errc { work_limit };
+
+/** @brief 在指定工作额度内生成补丁。超限时由调用方决定是否改用快照。 */
+[[nodiscard]] CAORS_API result<value_patch, diff_errc> diff(const value& before, const value& after,
+                                                            diff_limits limits);
+
 /** @brief 生成从 before 到 after 的确定性补丁。相同输入返回空补丁。 */
 [[nodiscard]] CAORS_API value_patch diff(const value& before, const value& after);
 
