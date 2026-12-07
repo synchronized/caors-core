@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/math/constants.h"
 #include "caors/math/geometry.h"
 #include "caors/math/matrix.h"
 #include "caors/math/rect.h"
@@ -82,7 +83,9 @@ template <handedness Handedness = handedness::right, typename T>
   return result;
 }
 
-/** @brief 创建透视投影矩阵，`fov_y` 使用弧度。正无穷的 `far_z` 表示无限远面。 */
+/** @brief 创建透视投影矩阵。常规相机要求视场角在 (0, π) 弧度内、宽高比和近面为正、
+ * 远面大于近面。正无穷的远面表示无限远；外部输入可用 try_perspective 校验。
+ */
 template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
           typename T>
 [[nodiscard]] inline mat4_t<T> perspective(T fov_y, T aspect, T near_z, T far_z) noexcept {
@@ -100,24 +103,39 @@ template <handedness Handedness = handedness::right, clip_depth Depth = clip_dep
     return result;
   }
 
-  if constexpr (Handedness == handedness::right) {
-    if constexpr (Depth == clip_depth::zero_to_one) {
-      result[2][2] = far_z / (near_z - far_z);
-      result[3][2] = (far_z * near_z) / (near_z - far_z);
-    } else {
-      result[2][2] = (far_z + near_z) / (near_z - far_z);
-      result[3][2] = (T{2} * far_z * near_z) / (near_z - far_z);
-    }
+  // 先除以跨度再乘距离，避免近远距离的乘积先溢出或下溢。
+  const T span = far_z - near_z;
+  const T far_ratio = far_z / span;
+  const T near_ratio = near_z / span;
+  constexpr T depth_scale = Depth == clip_depth::zero_to_one ? T{1} : T{2};
+  result[3][2] = std::abs(near_z) <= std::abs(far_z) ? -near_z * (depth_scale * far_ratio)
+                                                     : -far_z * (depth_scale * near_ratio);
+  if constexpr (Depth == clip_depth::zero_to_one) {
+    result[2][2] = forward_sign * far_ratio;
   } else {
-    if constexpr (Depth == clip_depth::zero_to_one) {
-      result[2][2] = far_z / (far_z - near_z);
-      result[3][2] = -(far_z * near_z) / (far_z - near_z);
-    } else {
-      result[2][2] = (far_z + near_z) / (far_z - near_z);
-      result[3][2] = -(T{2} * far_z * near_z) / (far_z - near_z);
-    }
+    result[2][2] = forward_sign * (far_ratio + near_ratio);
   }
+  return result;
+}
 
+/** @brief 校验相机参数并创建透视投影。垂直视场角以弧度计，须在 (0, π) 内。
+ * 宽高比与近面距离须为有限正数。远面须大于近面，可取正无穷表示无限远。
+ * 输入无效或投影系数超出浮点范围、下溢为零时返回空。
+ */
+template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
+          typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<mat4_t<T>> try_perspective(T fov_y, T aspect, T near_z,
+                                                              T far_z) noexcept {
+  if (!(fov_y > T{} && fov_y < pi_v<T>) || fov_y * T{0.5} == T{} || !std::isfinite(aspect) ||
+      !(aspect > T{}) || !std::isfinite(near_z) || !(near_z > T{}) || !(far_z > near_z))
+    return std::nullopt;
+
+  const auto result = perspective<Handedness, Depth>(fov_y, aspect, near_z, far_z);
+  if (!std::isfinite(result[0][0]) || result[0][0] == T{} || !std::isfinite(result[1][1]) ||
+      result[1][1] == T{} || !std::isfinite(result[2][2]) || !std::isfinite(result[3][2]) ||
+      result[3][2] == T{})
+    return std::nullopt;
   return result;
 }
 

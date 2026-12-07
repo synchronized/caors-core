@@ -11,6 +11,7 @@
 
 - 自描述 JSON 和 MessagePack 改为逐层读取复合值，修复 Web 默认栈下读回深层记录树失败的问题。[格式预算](docs/reference/serialization.md#离线契约与格式往返)
 
+- Math 新增 `try_perspective`，支持有限远面和正无穷远面。有限透视投影的深度系数可处理近远距离乘积极大或极小的相机。[数学接口](docs/reference/math.md)
 - Math 新增受检正交投影 `try_orthographic`，反投影也会拒绝非有限视口尺寸或深度跨度。[数学接口](docs/reference/math.md)
 - Math 新增浮点向量与四元数的 `try_normalize`。零输入和非有限分量返回空，有限非零输入按最大绝对分量缩放后求单位方向。[数学接口](docs/reference/math.md)
 - CMake 支持按需请求 Base、Platform、Memory、Containers、Identity、Core、Data 和 Math。Math 和聚合入口提供 GLM 编译配置，其余七个组件支持在消费端禁用 GLM 查找。[安装与组件接入](docs/guides/build.md#安装)

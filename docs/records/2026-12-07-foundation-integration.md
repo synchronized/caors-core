@@ -71,3 +71,8 @@ Windows x64 MSVC 共享 Release 运行 10 组相关 CTest，Debug 运行名称�
 - Windows MSVC x64 与单线程 Emscripten 的专项用例均以根为第 1 层。64 层记录树用默认预算可往返；65 层用默认值返回 `recursion_limit`，提高到 65 后可读写。256 层在预算 255 时被拒绝，将参数设为 257 返回 `invalid_argument`。JSON 和 MessagePack 的读、写入口分别检查。
 - 在 Web 默认 64 KiB 栈启用栈检查，原有两个自描述读取器读取 256 层记录树时均耗尽栈。改为堆上保存待完成的复合节点后，记录树及混合记录、身份序列、映射和标签的 256 层样本均可往返。混合树重编码核对整份文档，覆盖路径以外的字段和映射项。
 - 对 256 层记录树用 Path 读取叶子，应用 Patch 后从旧根和新根读到各自的值，再用逆补丁恢复。全部所有者离开作用域后，Base 记录的存活字节回到基线。这些数据覆盖本节的树形和操作，更深的内存树未做验收。[回归用例](../../tests/serialization/value_depth/record_depth_test.cpp)
+
+## 受检透视相机
+
+- Windows x64 MSVC 19.41 静态 Release 的 `caors.math.basic` 和 `caors.component.math` 通过。左右手系分别组合两种裁剪深度，核对有限远面的近远边界，以及无限远相机在近面和远处有限点的投影。失败路径覆盖无效视场角、宽高比、近远面及无法表示的矩阵系数。[投影测试](../../tests/math/basic/checked_projection_test.cpp)
+- 从该安装前缀单独请求 Math，消费端编译、链接并运行通过。单线程 Emscripten Release 的 `caors.web.protocol` 也运行了同一组投影测试。[安装消费用例](../../tests/installed_package/math_component/math.cpp)

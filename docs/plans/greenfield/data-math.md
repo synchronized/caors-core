@@ -38,6 +38,6 @@ Tagged 是逻辑值，包含标签与必需 payload；标签类型及变更规�
 
 纯计算依赖 Base/GLM，SIMD 可选实现依赖 Platform。公共 vec/mat/quat/transform/aabb/ray/sphere/frustum；GLM 配置由 Math target 统一，禁止消费者混用不一致宏。右手系，列向量，矩阵 m[col][row]，组合 A*B 表示先 B 后 A，角度弧度，深度 [0,1]，四元数构造 wxyz；不承诺 GLM 内存排列。坐标轴方向由宿主约定，不强制游戏世界 up 轴。
 
-normalize 零长度、inverse 奇异矩阵、退化投影等提供 checked 入口；unchecked 入口明确前置条件。几何边界默认闭区间，射线参数 t>=0，方向不要求单位化但距离需区分 t；epsilon 由操作或调用者明确，不能全局隐式替代精确相等。浮点 NaN/Inf 输入在 checked 路径拒绝；不保证跨平台位级确定性。SIMD dispatch 检查 CPU 与 OS 状态，标量回退；不把高指令集编译选项传播全库。
+normalize 零长度、inverse 奇异矩阵、退化投影等提供 checked 入口；unchecked 入口明确前置条件。几何边界默认闭区间，射线参数 t>=0，方向不要求单位化但距离需区分 t；epsilon 由操作或调用者明确，不能全局隐式替代精确相等。受检路径拒绝 NaN 和无穷输入，透视投影的正无穷远面是明确支持的例外；不保证跨平台位级确定性。SIMD dispatch 检查 CPU 与 OS 状态，标量回退；不把高指令集编译选项传播全库。
 
 验收 V-MATH01 变换组合、投影近远平面、四元数顺序；V-MATH02 退化输入、边界相交；V-MATH03 标量/SIMD 容差、无 GLM 消费。数学反射与编码只在 Integration。

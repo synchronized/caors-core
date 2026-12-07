@@ -169,6 +169,8 @@ caors::math::vec3 world_direction = caors::math::transform_direction(transform, 
 
 正交相机参数来自编辑器时，可用 `math::try_orthographic(left, right, bottom, top, near_z, far_z)`。交换一对边界可翻转对应轴，适用于 Y 向下的视口或反向深度。任一对边界重合、输入非有限或矩阵系数超出浮点范围时返回空。
 
+编辑器可用 `math::try_perspective(fov_y, aspect, near_z, far_z)` 校验透视相机。垂直视场角须在 0 到 π 弧度之间（开区间），宽高比和近面距离须为有限正数，远面距离须大于近面。输入无效或矩阵系数无法表示时返回空，成功时可直接使用返回的矩阵渲染。
+
 透视投影的 `far_z` 可传 `std::numeric_limits<float>::infinity()`（双精度用 `double`），`near_z` 仍须为有限正数。`perspective()` 和 `perspective_view_projection()` 均支持这种用法。深度随距离趋近 1；提取出的远平面法线为零，点、球和包围盒继续按近面及四个侧面裁剪。
 
 省略投影模板参数时使用右手系和 `[0, 1]` 深度。也可显式选择手系和裁剪深度：
