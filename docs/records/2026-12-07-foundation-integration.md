@@ -328,3 +328,7 @@ Windows 宿主与 DLL 竞争最后一个名额后，从两侧读取同一标签�
 ### HUD 世界坐标投影
 
 Windows x64 MSVC 共享 Release 的 `caors.math.basic` 和单线程 Emscripten 静态 Release 的 `caors.web.protocol` 通过。两端另从新安装包仅请求 Math，验证目标在视口中心时得到预期坐标，在相机平面上时受检投影返回失败并清零输出。数学用例还覆盖两种裁剪深度约定、视口外坐标、负齐次 w、翻转视口和深度范围。[受检投影测试](../../tests/math/basic/checked_projection_test.cpp) · [安装消费](../../tests/installed_package/math_component/math.cpp)
+
+### Data 文本的编码检查时点
+
+Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 的独立消费工程只请求 `serialization_format`。分别把两个字节 `C3 A9` 和单字节 `E9` 传给 `data::value(std::string_view)` 和记录字段名，两组都能从内存值中读回原字节。自描述 JSON 和 MessagePack 均能写出前者，均拒绝写出后者；检查字段名时字段内容固定为布尔值，以区分字段名与内容的错误。[值构造](../../include/caors/data/value.h) · [JSON 格式测试](../../tests/serialization/value/value_json_test.cpp)
