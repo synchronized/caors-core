@@ -7,6 +7,7 @@ project(caors_installed_consumer LANGUAGES CXX)
 enable_testing()
 
 add_subdirectory(../components components)
+add_subdirectory(../math_component math_component)
 find_package(
   caors
   CONFIG

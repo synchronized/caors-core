@@ -81,15 +81,25 @@ target_link_libraries(caors_base INTERFACE
   "$<BUILD_INTERFACE:caors_compile_settings;$<LINK_ONLY:caors>>"
   "$<INSTALL_INTERFACE:caors_runtime::caors>"
 )
-foreach(component IN ITEMS platform memory)
+add_library(caors::base ALIAS caors_base)
+set_target_properties(caors_base PROPERTIES EXPORT_NAME base)
+install(TARGETS caors_base EXPORT caorsFoundationTargets)
+
+function(caors_add_component component export_set)
   add_library(caors_${component} INTERFACE)
-  target_link_libraries(caors_${component} INTERFACE caors_base)
-endforeach()
-foreach(component IN ITEMS base platform memory)
   add_library(caors::${component} ALIAS caors_${component})
   set_target_properties(caors_${component} PROPERTIES EXPORT_NAME ${component})
-endforeach()
-install(TARGETS caors_base caors_platform caors_memory EXPORT caorsFoundationTargets)
+  target_link_libraries(caors_${component} INTERFACE ${ARGN})
+  install(TARGETS caors_${component} EXPORT ${export_set})
+endfunction()
+
+caors_add_component(platform caorsFoundationTargets caors_base)
+caors_add_component(memory caorsFoundationTargets caors_base)
+caors_add_component(containers caorsFoundationTargets caors_memory)
+caors_add_component(identity caorsFoundationTargets caors_containers)
+caors_add_component(core caorsFoundationTargets caors_identity caors_containers)
+caors_add_component(data caorsFoundationTargets caors_core caors_containers)
+caors_add_component(math caorsGlmTargets caors_base caors_glm)
 install(EXPORT caorsFoundationTargets NAMESPACE caors:: DESTINATION ${CAORS_INSTALL_CMAKEDIR})
 
 caors_target_compile_warnings(${TARGET_NAME})
