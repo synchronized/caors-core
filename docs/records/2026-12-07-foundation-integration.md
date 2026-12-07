@@ -202,3 +202,7 @@ Windows x64 MSVC 19.41 共享 Release 的专项用例通过 133 个断言，`cao
 从独立安装目录配置两个 Windows x64 MSVC 19.41 共享 Release 工程。只请求 `math` 的工程完成投影计算；只请求 `math_meta` 的工程冻结注册表后，通过反射把 `vec3.x` 从 1 改为 4，并找到 `transform` 的平移、旋转和缩放字段。两个工程均未导入聚合目标。单线程 Emscripten 静态 Release 安装包也通过相同的编辑器用例。[Math 消费](../../tests/installed_package/math_component/math.cpp) [编辑器消费](../../tests/installed_package/math_meta_component/editor.cpp)
 
 Windows 的数学反射用例通过 89 个断言，覆盖注册代隔离、分量和几何字段、矩阵列以及可选的双精度和整数类型。数学序列化用例通过 155 个断言。恢复变换时只登记一次存档记录，分别从 JSON 和 MessagePack 恢复原生 `transform` 后，用同一注册代读取并改写其平移字段。既有的标量精度和固定 GUID 往返用例一并复验。数学基准已改用冻结代构造反射调用的实参，`caors_benchmarks 2` 完整运行通过，仅用于验证调用路径。Linux 安装消费与整版矩阵留到集成验收。[数学反射](../../tests/math/meta/registration_test.cpp) [存档用例](../../tests/serialization/math/math_record_test.cpp)
+
+### 游戏独立消费数学存档适配
+
+Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 分别安装到新目录。独立游戏工程仅请求并链接 `math_serialization`，一次注册后分别写出 JSON 和 MessagePack，读到两个新的 `transform`，核对平移、旋转和缩放，再用该注册代修改平移。两套安装包均通过 `caors.component.math_serialization`。Windows 仓内的数学序列化测试也通过。[游戏消费程序](../../tests/installed_package/math_serialization_component/save_game.cpp)
