@@ -190,3 +190,9 @@ Windows x64 MSVC 19.41 共享 Release 运行 `caors_async_runtime_test "[scene],
 在 `0d3f5d48` 的调度器上新增分支图用例后，失败节点使独立分支的两个回调均未执行，宿主协助执行时也过早收到了完成通知。修正后分别交换两个根节点的次序，由自动调度单独驱动或先经宿主 `pump(1)` 协助。调度器和执行器均已关闭时，独立分支仍执行两个回调，失败分支的直接、间接与多前驱后继均跳过，完成回调只收到一次 `failed`，最终排空。双 worker 用例在两个节点同时进入回调后关闭接纳，分别检查继续运行和整图取消；在途节点退出后才发布终态，已报告的失败优先。[调度器用例](../../tests/jobs/scheduler/scheduler_test.cpp)
 
 Windows x64 MSVC 19.41 共享 Release 运行 `caors_jobs_scheduler_test "[jobs.failure]"`，两项用例的 100 个断言通过；`caors.jobs.scheduler` 整组 CTest 连续通过 25 次。单线程 Emscripten 静态 Release 的分支图用例通过 78 个断言，`caors.web.protocol` 通过。Linux 并发及 sanitizer 留到运行模块合并前的集成批次复验。
+
+### Jobs 节点临时内存与归约
+
+在 `6f0520e1` 上验证节点在正常返回、报告失败和请求取消三种情况下均归还临时空间。同一线程嵌套轮询另一张图时，外层节点的对象仍然有效；后续节点可以复用回滚后的地址。两个并行 worker 同时借用时取得不同资源。固定分块归约验证了空输入发布初值、尾块不足时按块序合并，以及部分块算完后取消时保留原输出。[调度器用例](../../tests/jobs/scheduler/scheduler_test.cpp)
+
+Windows x64 MSVC 19.41 共享 Release 的专项用例通过 133 个断言，`caors.jobs.scheduler` 整组连续通过 25 次。单线程 Emscripten 静态 Release 的专项用例通过 125 个断言，`caors.web.protocol` 通过。外部程序从全新 Windows 安装包链接 `caors::caors`，在节点中使用 PMR 容器，核对计算结果并排空调度器。1、2、4 个 worker 的吞吐及尾延迟见[同机测量](../../benchmarks/results/2026-12-07-jobs-scratch.md)。Linux 并发与 sanitizer 随运行模块合并前的集成批次复验。
