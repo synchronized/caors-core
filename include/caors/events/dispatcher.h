@@ -19,11 +19,15 @@
 #include <span>
 #include <type_traits>
 #include <utility>
+#include <variant>
 
 namespace caors::events {
 
 /** @brief 事件未被接纳的原因，调用方仍持有传入的载荷。 */
 enum class enqueue_error { full, closed };
+
+/** @brief 共享事件绑定失败的原因。 */
+enum class event_bind_error { wrong_dispatcher, type_already_used };
 
 namespace detail {
 
@@ -52,6 +56,46 @@ class dispatcher final {
   template <typename Event> using event_queue = typed_event_queue<std::remove_cvref_t<Event>>;
 
 public:
+  /** @brief 宿主声明的某一事件队列。可复制，只在原派发器存活期间有效。 */
+  template <typename Event> class shared_event final {
+    friend class dispatcher;
+    explicit shared_event(dispatcher& owner, event_queue<Event>& queue) noexcept
+        : owner_(&owner), queue_(&queue) {}
+    dispatcher* owner_;
+    event_queue<Event>* queue_;
+  };
+
+  /** @brief 保持本模块的类型绑定。单线程使用，须先于派发器销毁并在插件卸载前释放。 */
+  class event_binding final {
+    friend class dispatcher;
+    event_binding(dispatcher* owner, detail::event_key key) noexcept : owner_(owner), key_(key) {}
+
+  public:
+    event_binding(const event_binding&) = delete;
+    event_binding& operator=(const event_binding&) = delete;
+    event_binding(event_binding&& other) noexcept
+        : owner_(std::exchange(other.owner_, nullptr)), key_(other.key_) {}
+    event_binding& operator=(event_binding&& other) noexcept {
+      if (this != &other) {
+        reset();
+        owner_ = std::exchange(other.owner_, nullptr);
+        key_ = other.key_;
+      }
+      return *this;
+    }
+    ~event_binding() { reset(); }
+
+    /** @brief 释放本次绑定。最后一份绑定释放后移除模块地址，宿主保留队列。 */
+    void reset() noexcept {
+      if (auto* owner = std::exchange(owner_, nullptr))
+        owner->release_binding(key_);
+    }
+
+  private:
+    dispatcher* owner_;
+    detail::event_key key_;
+  };
+
   /** @brief capacity 限制所有类型待派发事件的总数，默认为按需增长。资源须活过派发器。 */
   explicit dispatcher(memory_resource* resource = nullptr,
                       std::size_t capacity = std::numeric_limits<std::size_t>::max())
@@ -63,6 +107,33 @@ public:
   dispatcher& operator=(const dispatcher&) = delete;
   dispatcher(dispatcher&&) = delete;
   dispatcher& operator=(dispatcher&&) = delete;
+
+  /** @brief 由宿主在首次跨模块使用前创建或复用队列。公共 Event 须在各模块有相同定义和 ABI。 */
+  template <typename Event> [[nodiscard]] shared_event<Event> declare_event() {
+    return shared_event<Event>{*this, assure_queue<Event>()};
+  }
+
+  /** @brief 插件在首次使用 Event 前绑定宿主队列。重复绑定各自持有；已创建的不同队列保持原样。 */
+  template <typename Event>
+  [[nodiscard]] result<event_binding, event_bind_error> bind_event(shared_event<Event> shared) {
+    if (shared.owner_ != this)
+      return unexpected{event_bind_error::wrong_dispatcher};
+    const auto key = detail::event_type_key_of<Event>();
+    auto [it, inserted] = queues_.try_emplace(key, binding_entry{shared.queue_, 1});
+    if (!inserted) {
+      if (auto* binding = std::get_if<binding_entry>(&it->second)) {
+        if (binding->queue != shared.queue_)
+          return unexpected{event_bind_error::type_already_used};
+        ++binding->references;
+      } else {
+        if (std::get<queue_ptr>(it->second).get() != shared.queue_)
+          return unexpected{event_bind_error::type_already_used};
+        // 链接器可能已合并同类型的模块符号。宿主键始终和队列一起存活。
+        return event_binding{nullptr, key};
+      }
+    }
+    return event_binding{this, key};
+  }
 
   /** @brief 查询 dispatcher 内部容器和队列使用的内存资源。 */
   [[nodiscard]] memory_resource* resource() const noexcept { return resource_; }
@@ -163,7 +234,7 @@ public:
 
   /** @brief 丢弃全部待派发事件，不触发监听者。 */
   void clear() noexcept {
-    for (auto& [_, queue] : queues_) {
+    for (auto* queue : queue_order_) {
       pending_count_ -= queue->clear();
     }
   }
@@ -300,8 +371,19 @@ private:
   };
 
   using queue_ptr = std::unique_ptr<queue_base, queue_deleter>;
-  using queue_map = base::unordered_map<detail::event_key, queue_ptr>;
   using queue_order = base::vector<queue_base*>;
+
+  struct binding_entry {
+    queue_base* queue;
+    std::size_t references;
+  };
+  using queue_map = base::unordered_map<detail::event_key, std::variant<queue_ptr, binding_entry>>;
+
+  void release_binding(detail::event_key key) noexcept {
+    auto it = queues_.find(key);
+    if (--std::get<binding_entry>(it->second).references == 0)
+      queues_.erase(it);
+  }
 
   template <typename Event>
   [[nodiscard]] static queue_ptr make_queue_ptr(memory_resource* resource) {
@@ -316,24 +398,21 @@ private:
   }
 
   template <typename Event> [[nodiscard]] event_queue<Event>* find_queue() noexcept {
-    const auto position = queues_.find(detail::event_type_key_of<Event>());
-    return position != queues_.end() ? static_cast<event_queue<Event>*>(position->second.get())
-                                     : nullptr;
+    return const_cast<event_queue<Event>*>(std::as_const(*this).find_queue<Event>());
   }
 
   template <typename Event> [[nodiscard]] const event_queue<Event>* find_queue() const noexcept {
-    const auto position = queues_.find(detail::event_type_key_of<Event>());
-    return position != queues_.end()
-               ? static_cast<const event_queue<Event>*>(position->second.get())
-               : nullptr;
+    const auto it = queues_.find(detail::event_type_key_of<Event>());
+    if (it == queues_.end())
+      return nullptr;
+    const auto* owned = std::get_if<queue_ptr>(&it->second);
+    return static_cast<const event_queue<Event>*>(
+        owned ? owned->get() : std::get<binding_entry>(it->second).queue);
   }
 
   template <typename Event> [[nodiscard]] event_queue<Event>& assure_queue() {
-    const detail::event_key key = detail::event_type_key_of<Event>();
-    const auto found = queues_.find(key);
-    if (found != queues_.end()) {
-      return *static_cast<event_queue<Event>*>(found->second.get());
-    }
+    if (auto* existing = find_queue<Event>())
+      return *existing;
 
     queue_ptr queue = make_queue_ptr<Event>(resource_);
     auto* raw = static_cast<event_queue<Event>*>(queue.get());
@@ -346,7 +425,7 @@ private:
           order.pop_back();
       }
     } rollback{queue_order_};
-    queues_.emplace(key, std::move(queue));
+    queues_.emplace(detail::event_type_key_of<Event>(), std::move(queue));
     rollback.committed = true;
     return *raw;
   }

@@ -198,6 +198,26 @@ scene_events.update(); // 在宿主线程派发已接纳事件。
 - dispatcher 的订阅入口沿用 signal 的目标所有权规则。
 - 事件类型 key 只用于当前进程内队列索引，不是稳定类型 ID，不能用于序列化或跨模块协议。
 
+## 跨插件共享事件
+
+宿主和插件使用同一份 Runtime、兼容的 C++ ABI 及公共头中的事件定义。宿主可在加载需要该事件的插件时按需声明队列，把返回值和派发器传给插件。重复声明复用同一队列。
+
+```cpp
+// 宿主在进入插件之前执行。
+auto damage = events.declare_event<damage_event>();
+
+// 插件初始化时执行。binding_ 和 listener_ 是本次插件实例的成员。
+auto binding = events.bind_event(damage);
+if (!binding)
+  return false;
+binding_.emplace(std::move(*binding)); // std::optional<dispatcher::event_binding>
+listener_.reset(events.sink<damage_event>().connect(on_damage)); // core::scoped_connection
+```
+
+绑定成功后，插件照常用 `events.try_enqueue(damage_event{...})` 投递，宿主用 `events.update()` 派发。所有参与者共用宿主的队列容量、关闭状态和批次。将声明用于另一派发器会得到 `wrong_dispatcher`；插件若已在宿主派发器中创建自己的同类型队列，绑定返回 `type_already_used`，两个队列及其中载荷都保留。这时仅清空载荷仍会留下由插件创建的队列；须在卸载该插件前销毁误用的派发器。插件应先完成绑定，再开放投递和订阅。私有事件使用插件自己的派发器。
+
+卸载由宿主在所有相关回调都已退出时协调：停止插件产生事件，排空或清掉依赖插件代码或数据的载荷，断开插件监听，销毁插件私有派发器并释放绑定，然后卸载动态库。宿主派发器必须活过所有绑定。重载的插件重新绑定并订阅；宿主队列和其余插件继续工作。[双插件卸载重载用例](../../tests/events/shared_dispatcher/host.cpp)
+
 ## 应用事件
 
 宿主可用 signal 或 dispatcher 表达自身业务事件；底座不提供资源重载或资产依赖策略。
