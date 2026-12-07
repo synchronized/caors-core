@@ -100,3 +100,9 @@ Windows 静态 Debug 的 `caors.events.dispatcher` 和单线程 Emscripten 的 `
 提交 `416b407d` 将六个 Data 公共头迁到 `include/caors/data/`，五个实现文件及内部键排序头迁到 `src/caors/data/`。Clang 用 `-MM` 检查六个公共头和五个实现的传递包含，结果均无 Meta 和 Serialization 头。该检查覆盖源码包含关系，组件仍链接同一份 Runtime。
 
 Windows x64 MSVC 静态 Debug 的 `caors.data.value`、`caors.core.byte_buffer` 和 `caors.component.data` 通过。全新安装前缀中有六个新头，旧的 `core/value/` 和 `core/identified_sequence.h` 均未安装。禁用 GLM 查找的外部 [Data 消费程序](../../tests/installed_package/components/data.cpp) 通过新命名空间构造稳定身份序列、计算 Diff 并重放补丁。单线程 Web 的 `caors.web.protocol` 通过，对应值树、路径与补丁用例已切换到新入口。
+
+## Memory 作用域 Arena 与字节预算
+
+提交 `acd7366f` 的 Windows MSVC x64 静态 Debug、共享 Release 均通过 `caors.memory.arena`、`caors.memory.budget`、`caors.component.memory`。覆盖嵌套回滚、线程局部资源、预算溢出边界与跨线程归还。静态 Debug 另通过 `caors.meta.method`、`caors.serialization.api`、`caors.serialization.core`、`caors.serialization.messagepack`。Clang 对两个新公共头及其实现生成传递包含清单，均未引入 Core。
+
+两个 Windows 构建和单线程 Emscripten Release 均安装至全新前缀。外部工程禁用 GLM 查找后链接 `caors::memory`，通过新公共头验证 Arena 回滚和预算归还；三个前缀均只安装新的 Arena 和预算入口。Emscripten 另通过 `caors.web.protocol`。Linux 与跨平台矩阵留待本轮迁移整合后运行。[安装消费用例](../../tests/installed_package/components/memory.cpp)
