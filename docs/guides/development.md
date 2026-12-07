@@ -106,6 +106,18 @@ clang-tidy src/caors/version.cpp -p build
 
 `include/caors/version.h.in` 包含 CMake 占位符，不直接使用 `clang-format` 格式化；需要检查时以生成后的 `version.h` 为准。
 
+## 工作树
+
+从主检出根目录创建附加工作树，统一放在 `.worktrees/<主题>`。同一任务复用已有工作树。从附加工作树内开始新任务时，先回到主检出根目录，避免嵌套。以下命令以一个新功能为例：
+
+```sh
+git fetch origin
+git worktree add -b feature/example .worktrees/example origin/main
+git worktree list
+```
+
+验收后确认改动已提交、需要保留的本地产物已归档，再从主检出执行 `git worktree remove .worktrees/example`。若检出的是固定提交，先确认分支、标签或归档引用能找回它。移除工作树会释放检出目录，分支和提交可继续使用。
+
 ## 开发到发布
 
 main 是唯一集成分支，不在 main 日常开发，也不建立长期 develop。
