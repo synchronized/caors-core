@@ -6,6 +6,7 @@
 #include "caors/base/deque.h"
 #include "caors/base/list.h"
 #include "caors/base/result.h"
+#include "caors/base/small_vector.h"
 #include "caors/base/unordered_map.h"
 #include "caors/base/vector.h"
 #include "caors/core/signal.h"
@@ -182,10 +183,11 @@ private:
     if (!pending_count_)
       return;
     // 回调可以创建新类型或再次 update，因此先保存独立的队列指针和各自的批次。
-    base::vector<queue_base*> frozen{base::allocator<queue_base*>{resource_}};
+    using batch_queues = base::small_vector<queue_base*, 8>;
+    batch_queues frozen{base::allocator<queue_base*>{resource_}};
     frozen.reserve(queues.size());
     struct batch_scope {
-      base::vector<queue_base*>& queues;
+      batch_queues& queues;
       ~batch_scope() {
         for (auto* queue : queues)
           queue->finish();
