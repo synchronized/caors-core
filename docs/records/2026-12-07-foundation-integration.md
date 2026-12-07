@@ -52,3 +52,16 @@ Windows x64 MSVC 共享 Release 运行 10 组相关 CTest，Debug 运行名称�
 - 本批验证组件消费和共享 Runtime。完整库的生产构建仍需 GLM；其他模块的独立导出和模块内部的源码依赖检查随对应迁移批次复验。
 
 同一提交通过 Linux 六组配置（含 ASan、UBSan）、Windows 四组配置和单线程 Web。合入 `feature/v0.10-foundation` 的提交为 `e654c045`，文件树与通过检查的提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47728345987) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47728345936) · [Web](https://github.com/synchronized/caors-core/actions/runs/47728346087)
+
+## 八个组件与 Base 源码边界
+
+[组件 PR #77](https://github.com/synchronized/caors-core/pull/77) 增加 Containers、Identity、Core、Data、Math 的构建树和安装树入口。八个组件仍共用同一份 Runtime，Data 消费程序使用当前的 `caors::core::value` 接口。
+
+- Windows MSVC 共享 Release 通过八个组件程序。Containers 复用槽位后旧句柄失效，Identity 计算 UUIDv5，Core 从基类视图销毁完整对象，Data 重放带预算的 Diff，Math 检查默认透视矩阵近、远面的裁剪深度。含宿主的独立安装工程通过 13 项测试。
+- CMake 3.23.3 使用外部 GLM 1.0.3 生产的静态包。禁用 GLM 查找时七个基础组件各自通过；请求可选 Math 和聚合入口仍可取得 Data，请求必需 Math 时配置失败。恢复 GLM 后可再次查找两个组件，独立 Math 程序通过。
+- 隔离编译测试只提供断言、时钟、错误、导出宏、结果和 SHA-256 六个 Base 头。使用生产的断言、错误与摘要三个实现文件，无需链接 Runtime 即可编译、链接和运行。在临时副本的摘要实现中加入现有 Memory 头后，隔离编译按预期在该包含处失败。其余模块的物理边界尚待对应源码迁移。
+- 从共享安装包构造一棵 65 层记录树，根深度为 1。构造成功；默认 JSON 和 MessagePack 编码均拒绝，将各自 `max_depth` 设为 65 后均可编码。此处记录当前建树与编码的差异，深树上限见[待决事项](../plans/greenfield-architecture.md#其余待决事项)。
+
+[数学 PR #78](https://github.com/synchronized/caors-core/pull/78) 补充向量和四元数的 `try_normalize`。专项用例覆盖零输入、NaN、无穷、有限极值和四元数分量顺序。本机 Windows MSVC 共享 Release 的 102 项 CTest 全部通过，包含基础数学和八个组件消费程序。
+
+首轮 Linux ASan 覆盖检查发现独立编译的 Base 原语没有启用消毒器。修正测试目标后，组件和数学的同一提交 `299841e6` 通过 Linux 六组（含 ASan、UBSan）、Windows 四组以及单线程 Web 验证。两批改动合入 `feature/v0.10-foundation` 后的提交为 `05d22537`，文件树与验证提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47732349509) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47732349510) · [Web](https://github.com/synchronized/caors-core/actions/runs/47732349714)
