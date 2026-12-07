@@ -181,7 +181,7 @@ auto status = registration.commit();
   `meta::cap::argument_conversion` capability；匹配只用 `can_convert(target)` 判断候选。选定方法后，调用对每个需要自定义转换的实参执行一次 `convert`。如果具体值转换失败或结果属于其他注册代，调用返回 `argument_mismatch`，原生方法不会执行。
 - 转换产生的临时值由本次调用持有，生命周期覆盖本次 `invoke()` 调用。
   `argument_match_options::scratch_resource` 可显式指定参数补全、重排和内建转换使用的临时资源；
-  为空时使用当前线程临时资源。传入 `core::arena_resource` 时，调用入口会建立嵌套作用域，并在临时对象
+  为空时使用当前线程临时资源。传入 `memory::arena_resource` 时，调用入口会建立嵌套作用域，并在临时对象
   完成析构后统一回滚；返回的 `invoke_result` 不引用该临时资源。
 - 暂不支持泛型/重载 lambda 自动签名选择。
 

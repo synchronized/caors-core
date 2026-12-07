@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 
 #include <optional>
 
@@ -13,8 +13,8 @@ namespace caors::meta::detail {
 class temporary_memory_scope final {
 public:
   explicit temporary_memory_scope(memory::memory_resource* resource)
-      : resource_(resource != nullptr ? resource : &core::thread_scratch()) {
-    if (auto* arena = dynamic_cast<core::arena_resource*>(resource_); arena != nullptr) {
+      : resource_(resource != nullptr ? resource : &memory::thread_scratch()) {
+    if (auto* arena = dynamic_cast<memory::arena_resource*>(resource_); arena != nullptr) {
       arena_scope_.emplace(*arena);
     }
   }
@@ -26,7 +26,7 @@ public:
 
 private:
   memory::memory_resource* resource_ = nullptr;
-  std::optional<core::arena_scope> arena_scope_{};
+  std::optional<memory::arena_scope> arena_scope_{};
 };
 
 } // namespace caors::meta::detail

@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <span>
 
-namespace caors::core {
+namespace caors::memory {
 
 /** @brief arena_resource 的运行状态快照。 */
 struct arena_resource_statistics {
@@ -147,4 +147,4 @@ private:
  */
 [[nodiscard]] CAORS_API arena_resource& thread_scratch() noexcept;
 
-} // namespace caors::core
+} // namespace caors::memory

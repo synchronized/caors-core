@@ -8,7 +8,7 @@
 | 范围 | 本机观察 |
 | --- | --- |
 | Base 内存边界 | DLL 分配的块与嵌套 PMR 容器可由宿主释放。容器在不等价资源间移动赋值后仍使用目标资源，等价资源间移交的缓冲区可正确释放。覆盖键和值的分配器传播、过对齐分配和分配失败后重试。[跨 DLL 用例](../../tests/memory/pmr_boundary/host.cpp) |
-| Core 生命周期 | 移动拥有句柄后，基类视图仍指向正确子对象，销毁时析构完整对象。内联擦除对象移动后换址，堆对象移交后地址稳定。Arena 内层回退后可复用其地址，外层值仍有效；测试只在有效期内解引用。8 个线程争用 3 字节预算，释放预留后用量归零，可再次预留全部额度。[存储用例](../../tests/core/foundation_storage/storage_test.cpp) · [Arena](../../tests/core/arena/arena_resource_test.cpp) · [预算](../../tests/core/resource_budget/resource_budget_test.cpp) |
+| Core 生命周期 | 移动拥有句柄后，基类视图仍指向正确子对象，销毁时析构完整对象。内联擦除对象移动后换址，堆对象移交后地址稳定。Arena 内层回退后可复用其地址，外层值仍有效；测试只在有效期内解引用。8 个线程争用 3 字节预算，释放预留后用量归零，可再次预留全部额度。[存储用例](../../tests/core/foundation_storage/storage_test.cpp) · [Arena](https://github.com/synchronized/caors-core/blob/20a9f0b8/tests/core/arena/arena_resource_test.cpp) · [预算](https://github.com/synchronized/caors-core/blob/20a9f0b8/tests/core/resource_budget/resource_budget_test.cpp) |
 | 不可变值 | 一批补丁的第六步遇到重复键时返回操作及路径位置，输入记录保留原值；成功批次的逆补丁恢复原根。自描述 JSON 与 MessagePack 保留值种类和身份，具名变换记录覆盖嵌套字段编辑、差异重放和原生恢复。[补丁](https://github.com/synchronized/caors-core/blob/7004b4da/tests/core/value/patch_test.cpp) · [JSON](../../tests/serialization/value/value_json_test.cpp) · [MessagePack](../../tests/serialization/messagepack/value_messagepack_test.cpp) · [变换记录](../../tests/serialization/math/math_record_test.cpp) |
 
 ## 旧 DOM 的仓内调用方

@@ -4,7 +4,7 @@
 // 原测试文件：meta_method_registration_rejects_duplicate_method_names_test.cpp
 
 #include "caors/base/string.h"
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
@@ -788,7 +788,7 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
   REQUIRE(take_int);
 
   caors::tracking_resource upstream;
-  caors::core::arena_resource scratch{64, &upstream};
+  caors::memory::arena_resource scratch{64, &upstream};
   caors::base::string input{"42"};
   std::array<caors::argument, 1> arguments{caors::arg(input)};
   caors::meta::argument_match_options options{};

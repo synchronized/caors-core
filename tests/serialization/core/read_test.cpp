@@ -3,7 +3,7 @@
 
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 #include "actor_plan_test_support.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/record_migration.h"
@@ -75,7 +75,7 @@ TEST_CASE("serialization - json reader deserializes unordered fields directly", 
 TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
   caors::data::value stored;
   {
-    caors::core::arena_resource scratch{256};
+    caors::memory::arena_resource scratch{256};
     auto parsed = caors::serialization::json::parse(R"({"items":["Alice"]})", {}, &scratch);
     REQUIRE(parsed);
     stored = std::move(*parsed);

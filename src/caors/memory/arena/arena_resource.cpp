@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 
-#include "../memory/detail/internal.h"
+#include "../detail/internal.h"
 
 #include <algorithm>
 #include <cassert>
@@ -11,11 +11,11 @@
 #include <limits>
 #include <memory>
 
-namespace caors::core {
+namespace caors::memory {
 
 arena_resource::arena_resource(std::size_t initial_capacity, memory_resource* upstream)
-    : upstream_(&memory::detail::resolve_resource(upstream)),
-      initial_capacity_(memory::detail::normalize_size(initial_capacity)),
+    : upstream_(&detail::resolve_resource(upstream)),
+      initial_capacity_(detail::normalize_size(initial_capacity)),
       next_capacity_(initial_capacity_) {}
 
 arena_resource::arena_resource(std::span<std::byte> buffer, memory_resource* upstream)
@@ -111,16 +111,16 @@ void arena_resource::reset_statistics() noexcept {
 void* arena_resource::do_allocate(std::size_t size, std::size_t alignment) {
   void* ptr = try_allocate(size, alignment);
   if (ptr == nullptr) {
-    memory::detail::fail_bad_alloc();
+    detail::fail_bad_alloc();
   }
   return ptr;
 }
 
 void* arena_resource::try_allocate(std::size_t size, std::size_t alignment) noexcept {
-  if (!memory::detail::is_power_of_two(alignment)) {
+  if (!detail::is_power_of_two(alignment)) {
     return nullptr;
   }
-  size = memory::detail::normalize_size(size);
+  size = detail::normalize_size(size);
   chunk* candidate = current_;
   for (; candidate != nullptr; candidate = candidate->next) {
     if (void* result = try_allocate_from(*candidate, size, alignment); result != nullptr) {
@@ -130,7 +130,7 @@ void* arena_resource::try_allocate(std::size_t size, std::size_t alignment) noex
   }
 
   std::size_t required = 0;
-  if (!memory::detail::try_checked_add(size, alignment - 1, required)) {
+  if (!detail::try_checked_add(size, alignment - 1, required)) {
     return nullptr;
   }
 
@@ -155,13 +155,13 @@ bool arena_resource::do_is_equal(const memory_resource& other) const noexcept {
 
 bool arena_resource::try_add_chunk(std::size_t capacity, bool large) noexcept {
   auto* added = static_cast<chunk*>(
-      memory::detail::try_resource_allocate(*upstream_, sizeof(chunk), alignof(chunk)));
+      detail::try_resource_allocate(*upstream_, sizeof(chunk), alignof(chunk)));
   if (added == nullptr) {
     return false;
   }
 
   void* memory =
-      memory::detail::try_resource_allocate(*upstream_, capacity, memory::default_memory_alignment);
+      detail::try_resource_allocate(*upstream_, capacity, memory::default_memory_alignment);
   if (memory == nullptr) {
     upstream_->deallocate(added, sizeof(chunk), alignof(chunk));
     return false;
@@ -192,18 +192,18 @@ void* arena_resource::try_allocate_from(chunk& target, std::size_t size,
                                         std::size_t alignment) noexcept {
   const auto base = reinterpret_cast<std::uintptr_t>(target.memory);
   std::uintptr_t address = 0;
-  if (!memory::detail::try_checked_add_address(base, target.offset, address)) {
+  if (!detail::try_checked_add_address(base, target.offset, address)) {
     return nullptr;
   }
 
   std::uintptr_t aligned = 0;
-  if (!memory::detail::try_align_up_address(address, alignment, aligned)) {
+  if (!detail::try_align_up_address(address, alignment, aligned)) {
     return nullptr;
   }
 
   const std::size_t aligned_offset = static_cast<std::size_t>(aligned - base);
   std::size_t next_offset = 0;
-  if (!memory::detail::try_checked_add(aligned_offset, size, next_offset) ||
+  if (!detail::try_checked_add(aligned_offset, size, next_offset) ||
       next_offset > target.capacity) {
     return nullptr;
   }
@@ -244,4 +244,4 @@ arena_resource& thread_scratch() noexcept {
   return resource;
 }
 
-} // namespace caors::core
+} // namespace caors::memory

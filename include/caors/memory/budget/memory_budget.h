@@ -9,10 +9,10 @@
 #include <memory>
 #include <utility>
 
-namespace caors::core {
+namespace caors::memory {
 
 /** @brief 固定字节上限的预算。多个线程可同时申请额度和查询用量。 */
-class resource_budget final {
+class memory_budget final {
   struct state;
 
 public:
@@ -30,7 +30,7 @@ public:
     [[nodiscard]] std::size_t size() const noexcept { return bytes_; }
 
   private:
-    friend class resource_budget;
+    friend class memory_budget;
     reservation(std::shared_ptr<state> owner, std::size_t bytes) noexcept
         : state_(std::move(owner)), bytes_(bytes) {}
 
@@ -39,9 +39,9 @@ public:
   };
 
   /** @brief 以字节为单位设置总上限，并在长期堆上创建共享计数状态。 */
-  explicit CAORS_API resource_budget(std::size_t limit);
-  resource_budget(const resource_budget&) = delete;
-  resource_budget& operator=(const resource_budget&) = delete;
+  explicit CAORS_API memory_budget(std::size_t limit);
+  memory_budget(const memory_budget&) = delete;
+  memory_budget& operator=(const memory_budget&) = delete;
 
   /** @brief 尝试取得指定字节数。额度不足时立即返回空凭证，申请过程不分配内存。 */
   [[nodiscard]] CAORS_API reservation try_reserve(std::size_t bytes) const noexcept;
@@ -54,4 +54,4 @@ private:
   std::shared_ptr<state> state_;
 };
 
-} // namespace caors::core
+} // namespace caors::memory

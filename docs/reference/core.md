@@ -86,10 +86,6 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
 
-## 字节预算
-
-并发加载资源时，可以创建一个 `core::resource_budget` 限制所有在途任务占用的总字节数。调用 `try_reserve(bytes)` 成功后，将返回的 `reservation` 移入任务，任务结束或取消时，凭证随析构归还额度。额度不足会立即返回空凭证，由调用方决定何时重试。凭证可以活过创建预算的对象。[字节预算公共头](../../include/caors/core/resource_budget.h)
-
 ## 字节缓冲和不可变值
 
 `core::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Base 长期堆时，`std::move(bytes).freeze()` 在当前块从未借出可写地址时直接转交分配；若通过非常量的 `data()`、`view()`、下标或迭代器访问过当前块，则复制已写入的字节。只读访问可用 `std::as_const(bytes).view()`。切片继续共享冻结结果。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
@@ -102,7 +98,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 独占一块原始 PMR 存储可使用 `memory::memory_block`。分配、释放和移交所有权的示例见[裸内存句柄](memory.md#memory_block)。
 
-同步临时存储可使用 `core::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [Core Arena](memory.md#core-arena)。
+同步临时存储可使用 `memory::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [作用域 Arena](memory.md#作用域-arena)。
 
 同步订阅支持拥有回调和显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
 

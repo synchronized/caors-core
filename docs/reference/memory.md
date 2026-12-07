@@ -67,7 +67,7 @@ meta / serialization / object
 - `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
 - `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
-- `caors/core/arena_resource.h`：Core Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
+- `caors/memory/arena/arena_resource.h`：作用域 Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
 - `caors/memory/fixed_block_pool.h`：固定块池策略资源。
 - `caors/memory/size_class_pool.h`：面向中小型混合分配的分级块池策略资源。
 - `caors/memory/memory_block.h`：Memory 拥有的裸内存句柄与分配函数，按需直接包含。
@@ -328,7 +328,7 @@ caors::vector<caors::memory::memory_debug_record> records =
 
 当前已实现：
 
-- `core::arena_resource`：按块增长，支持批量复用和同步嵌套操作的回滚。
+- `memory::arena_resource`：按块增长，支持批量复用和同步嵌套操作的回滚。
 - `fixed_block_pool`：固定块池，适合同尺寸对象频繁创建和销毁。
 - `size_class_pool_resource`：分级块池，适合多种中小尺寸的频繁分配和释放。
 
@@ -355,15 +355,19 @@ caors::vector<int> values{caors::allocator<int>{&pool}};
 可用于观察当前内部碎片；若要观察池向上游产生的所有真实分配，继续在上游组合
 `tracking_resource`。
 
-### Core Arena
+### 字节预算
 
-`caors/core/arena_resource.h` 提供 `core::arena_resource` 和 `core::arena_scope`。Arena 借用上游 PMR，默认使用 Base 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
+并发加载资源时，可以创建一个 `memory::memory_budget` 限制所有在途任务占用的总字节数。调用 `try_reserve(bytes)` 成功后，将返回的 `reservation` 移入任务，任务结束或取消时，凭证随析构归还额度。额度不足会立即返回空凭证，由调用方决定何时重试。凭证可以活过创建预算的对象。[字节预算公共头](../../include/caors/memory/budget/memory_budget.h)
+
+### 作用域 Arena
+
+`caors/memory/arena/arena_resource.h` 提供 `memory::arena_resource` 和 `memory::arena_scope`。Arena 借用上游 PMR，默认使用 Base 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
 
 ```cpp
 std::array<std::byte, 1024> buffer;
-caors::core::arena_resource scratch{buffer};
+caors::memory::arena_resource scratch{buffer};
 {
-  caors::core::arena_scope scope{scratch};
+  caors::memory::arena_scope scope{scratch};
   caors::vector<int> ids{caors::allocator<int>{scratch}};
   ids.resize(512);
 } // 先析构容器，再回滚到进入作用域时的位置。
@@ -376,13 +380,13 @@ scratch.release(); // 归还上游块，buffer 仍属于调用方。
 | `reset()` | 清零全部已用空间，保留容量。适合在同一实例中重复相同负载。 |
 | `release()` | 清空已用空间并归还全部自有块。借用的初始缓冲区可以再次使用。 |
 
-回滚只回收存储，对象须在回滚前析构。调用 `reset()` 或 `release()` 前须结束所有标记。大块也会保留到 `release()` 或析构，长期空闲时可显式归还。`core::thread_scratch()` 返回每线程复用的 Arena，在线程退出时释放。临时存储限同步使用，返回对象和跨线程或跨挂起点的任务需要自己的资源。
+回滚只回收存储，对象须在回滚前析构。调用 `reset()` 或 `release()` 前须结束所有标记。大块也会保留到 `release()` 或析构，长期空闲时可显式归还。`memory::thread_scratch()` 返回每线程复用的 Arena，在线程退出时释放。临时存储限同步使用，返回对象和跨线程或跨挂起点的任务需要自己的资源。
 
 ### strategy resource 统计
 
 Arena 和两种池均提供独立的 `statistics()` 快照和 `reset_statistics()`。
 
-- `core::arena_resource_statistics`：已用字节（含对齐填充）、自有块数量、峰值和回滚、重置、释放次数。上游实际保留字节可用 `tracking_resource` 观察。
+- `memory::arena_resource_statistics`：已用字节（含对齐填充）、自有块数量、峰值和回滚、重置、释放次数。上游实际保留字节可用 `tracking_resource` 观察。
 - `fixed_block_pool_statistics`：使用/空闲/总块数、chunk、分配/归还、拒绝请求、上游失败和 release。
 - `size_class_pool_statistics`：池化/回退请求、chunk、请求/class 使用字节、峰值和保留容量。
 
@@ -445,7 +449,7 @@ debug.deallocate(ptr, 128, 64);
 
 ## 线程安全
 
-不同线程可以同时使用固定系统资源。显式注入的资源由其自身决定并发约束。例如，同一 `core::arena_resource` 的分配和回滚需要在所属线程上依次进行；资源必须活过所有借用方。
+不同线程可以同时使用固定系统资源。显式注入的资源由其自身决定并发约束。例如，同一 `memory::arena_resource` 的分配和回滚需要在所属线程上依次进行；资源必须活过所有借用方。
 
 ## 生命周期资源入口
 
@@ -455,7 +459,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 |---|---|---|---|
 | process | 身份表、字符串驻留表 | 随进程结束 | `base::resource(tag)`，分别计入 `caors.type_identity` 和 `caors.string_name` |
 | Registry | 本代的类型记录、属性、方法和 capability | 属于本代 Registry | `registry_options::internal_resource` |
-| scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `core::thread_scratch()` |
+| scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `memory::thread_scratch()` |
 | result/user | 返回容器、DOM、拥有型值和调用方对象 | 由返回值或所属子系统决定 | 显式 `result_resource`，为空时由具体 API 解析默认资源 |
 
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
@@ -473,7 +477,7 @@ CAORS 按数据的实际生命周期区分四类内存域：
 - 回调后端：`callback_memory_resource`
 - 统计包装：`tracking_resource`
 - 调试包装：`debug_tracking_resource`，支持存活记录、guard、分配/释放填充和违规回调
-- 作用域临时策略：`core::arena_resource` / `core::arena_scope` / `core::thread_scratch()`
+- 作用域临时策略：`memory::arena_resource` / `memory::arena_scope` / `memory::thread_scratch()`
 - 固定块策略：`fixed_block_pool`
 - 分级块策略：`size_class_pool_resource`
 - 固定默认资源入口：`caors::base::default_resource()`

@@ -4,7 +4,7 @@
 #include "caors/serialization/metadata.h"
 #include "support/benchmark_support.h"
 
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 #include "caors/memory/size_class_pool.h"
 #include "caors/memory/tracking.h"
 #include "caors/registration.h"
@@ -95,7 +95,7 @@ void benchmark_system_resource(std::size_t iterations) {
 
 void benchmark_arena_resource(std::size_t iterations) {
   tracking_resource tracking{&caors::base::default_resource()};
-  caors::core::arena_resource arena{4096, &tracking};
+  caors::memory::arena_resource arena{4096, &tracking};
   std::optional<meta::registry> registry{std::in_place,
                                          meta::registry_options{.internal_resource = &arena}};
   {
