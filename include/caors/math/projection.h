@@ -8,6 +8,8 @@
 #include "caors/math/rect.h"
 
 #include <cmath>
+#include <limits>
+#include <optional>
 #include <type_traits>
 
 namespace caors::math {
@@ -119,7 +121,7 @@ template <handedness Handedness = handedness::right, clip_depth Depth = clip_dep
   return result;
 }
 
-/** @brief 创建正交投影矩阵。 */
+/** @brief 创建正交投影矩阵。三对边界须有限且各自不重合，系数及中间和差应可表示。 */
 template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
           typename T>
 [[nodiscard]] constexpr mat4_t<T> orthographic(T left, T right, T bottom, T top, T near_z,
@@ -148,6 +150,38 @@ template <handedness Handedness = handedness::right, clip_depth Depth = clip_dep
     }
   }
 
+  return result;
+}
+
+/** @brief 从三对有向边界创建正交投影，允许翻转任一轴。
+ * 边界重合、非有限或矩阵系数无法表示时返回空。
+ */
+template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
+          typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<mat4_t<T>> try_orthographic(T left, T right, T bottom, T top,
+                                                               T near_z, T far_z) noexcept {
+  if (!std::isfinite(left) || !std::isfinite(right) || !std::isfinite(bottom) ||
+      !std::isfinite(top) || !std::isfinite(near_z) || !std::isfinite(far_z) ||
+      left == right || bottom == top || near_z == far_z)
+    return std::nullopt;
+
+  // 对极大边界先减半，避免求和或跨度溢出。平移项是比值，只需还原各轴的缩放系数。
+  const auto axis_factor = [](T a, T b) {
+    constexpr T half_max = std::numeric_limits<T>::max() / T{2};
+    return std::abs(a) > half_max || std::abs(b) > half_max ? T{0.5} : T{1};
+  };
+  const vec3_t<T> factor{axis_factor(left, right), axis_factor(bottom, top),
+                         axis_factor(near_z, far_z)};
+  auto result = orthographic<Handedness, Depth>(left * factor.x, right * factor.x,
+                                               bottom * factor.y, top * factor.y,
+                                               near_z * factor.z, far_z * factor.z);
+  for (glm::length_t axis = 0; axis < 3; ++axis) {
+    result[axis][axis] *= factor[axis];
+    if (!std::isfinite(result[axis][axis]) || result[axis][axis] == T{} ||
+        !std::isfinite(result[3][axis]))
+      return std::nullopt;
+  }
   return result;
 }
 
@@ -223,16 +257,18 @@ template <clip_depth Depth = clip_depth::zero_to_one, typename T>
 try_unproject_point(const mat4_t<T>& inverse_view_projection, rect_t<T> viewport, vec3_t<T> point,
                     vec3_t<T>& output, T min_depth = T{}, T max_depth = T{1},
                     T epsilon = static_cast<T>(0.000001)) noexcept {
-  if (!detail::finite_scalar(epsilon) || epsilon < 0 ||
+  const T depth_span = max_depth - min_depth;
+  if (!detail::finite_scalar(epsilon) || epsilon < 0 || !detail::finite_scalar(depth_span) ||
+      !detail::finite_scalar(viewport.size.x) || !detail::finite_scalar(viewport.size.y) ||
       abs(viewport.size.x) <= epsilon || abs(viewport.size.y) <= epsilon ||
-      abs(max_depth - min_depth) <= epsilon) {
+      abs(depth_span) <= epsilon) {
     output = vec3_t<T>{0};
     return false;
   }
 
   const T ndc_x = ((point.x - viewport.position.x) / viewport.size.x) * T{2} - T{1};
   const T ndc_y = ((point.y - viewport.position.y) / viewport.size.y) * T{2} - T{1};
-  const T depth01 = (point.z - min_depth) / (max_depth - min_depth);
+  const T depth01 = (point.z - min_depth) / depth_span;
   const T ndc_z = Depth == clip_depth::zero_to_one ? depth01 : depth01 * T{2} - T{1};
   const vec4_t<T> world = inverse_view_projection * vec4_t<T>{ndc_x, ndc_y, ndc_z, T{1}};
   if (!detail::finite_scalar(world.w) || abs(world.w) <= epsilon) {

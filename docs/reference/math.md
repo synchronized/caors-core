@@ -167,6 +167,8 @@ caors::math::vec3 world_direction = caors::math::transform_direction(transform, 
 
 容差默认 `1e-5F`，须有限且非负。它同时约束单位基轴间的点积绝对值，以及重组后每列相对于原列长度的误差。零缩放、退化基轴、透视和超出容差的剪切均返回空。例如，父节点的非均匀缩放叠加子节点旋转后可能产生剪切，此时世界变换应保留为矩阵。
 
+正交相机参数来自编辑器时，可用 `math::try_orthographic(left, right, bottom, top, near_z, far_z)`。交换一对边界可翻转对应轴，适用于 Y 向下的视口或反向深度。任一对边界重合、输入非有限或矩阵系数超出浮点范围时返回空。
+
 透视投影的 `far_z` 可传 `std::numeric_limits<float>::infinity()`（双精度用 `double`），`near_z` 仍须为有限正数。`perspective()` 和 `perspective_view_projection()` 均支持这种用法。深度随距离趋近 1；提取出的远平面法线为零，点、球和包围盒继续按近面及四个侧面裁剪。
 
 省略投影模板参数时使用右手系和 `[0, 1]` 深度。也可显式选择手系和裁剪深度：
