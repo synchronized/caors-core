@@ -274,3 +274,9 @@ Windows x64 MSVC 共享 Release 的事件等待专项连续通过 25 次。启�
 用可在输出分配时向源表新增记录的 PMR 资源复验计数与复制之间的容量变化。一次增长后重试得到完整结果；连续增长耗尽三次填充尝试时返回失败，原视图及标签仍有效。注入输出分配异常后也能读取原快照，并可在资源恢复后再次刷新。另验证源码位置文本是独立副本、空标签和空字符串可区分、固定缓冲不足时保持原样，以及旧数组接口在源锁外扩容。[专项用例](../../tests/integration/memory_containers/memory_containers_test.cpp)
 
 Windows x64 MSVC 共享 Release 的专项连续通过 25 次，包含另一线程持续分配和归还带临时标签的内存。单线程 Emscripten 静态 Release 的 Web 协议测试通过。两端均通过基础模块依赖检查，并从新安装的包仅请求 `memory_containers`，运行内存示例和独立消费程序。销毁源资源并覆盖原标签后，消费程序仍读到原记录；销毁快照后输出资源的占用归零。[安装消费](../../tests/installed_package/components/memory_containers.cpp)
+
+### 独立请求作业调度与协程等待
+
+从 Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 各自的新安装目录分别配置两个独立工程。每次只请求并链接 `jobs` 或 `async_jobs`，同时关闭 GLM 查找。纯 Jobs 消费程序提交四项分块计算，关闭队列后排空，每项执行一次。协程消费程序启动两个作业观察者，撤回其中一个，作业仍在工作队列执行一次，另一位观察者在游戏队列取得成功终态，最后运行时和调度器均排空。[作业调度](../../tests/installed_package/components/jobs.cpp) · [协程等待](../../tests/installed_package/components/async_jobs.cpp)
+
+Windows 的调度器回归及 Web 协议测试通过。Web 独立工程首次遗漏异常配置，取消用例在抛异常时中止；按 Web 指南设置编译选项 `-fexceptions` 和链接选项 `-sDISABLE_EXCEPTION_CATCHING=0` 后，两个独立工程均通过。[Web 安装消费](../guides/emscripten.md)

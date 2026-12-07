@@ -31,4 +31,4 @@ Jobs 在宿主提供的 Execution 执行器上运行同步、无异常的 CPU �
 
 `caors/jobs/parallel.h` 提供 `parallel_for`、`parallel_for_each` 和 `parallel_reduce`，均返回图执行句柄，grain 必须大于零。归约先按连续固定分块求局部结果，再按块编号从小到大与初值合并。输入区间、输出引用及借用对象须活到 run 终态，归约输出在末节点写入。相同输入和 grain 的合并次序固定。
 
-同时使用两个模块的代码可包含 `caors/integration/await_job.h`，在协程中用 `co_await caors::integration::await_job(run)` 取得图的终态。取消观察者会撤回本次等待。需要停止 CPU 工作时显式调用 `run.request_cancel()`；运行时登记的外部生产者保留到图的实际完成回调。
+安装包可通过 `find_package(caors CONFIG REQUIRED COMPONENTS jobs)` 请求作业调度，链接 `caors::jobs`。协程等待作业时，请求 `async_jobs` 并链接 `caors::async_jobs`。包含 `caors/integration/await_job.h`，在协程中用 `co_await caors::integration::await_job(run)` 取得图的终态。取消观察者会撤回本次等待。需要停止 CPU 工作时显式调用 `run.request_cancel()`；运行时登记的外部生产者保留到图的实际完成回调。

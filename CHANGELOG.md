@@ -10,6 +10,7 @@
 ## Unreleased
 
 - 编辑器可通过 `caors::memory_containers` 保存存活分配及其标签和源码位置，场景释放后仍可查看。已有记录数组接口也改为在索引锁外扩容。[用法](docs/reference/memory.md#保存存活分配快照)
+- 安装包可独立请求 `jobs` 与 `async_jobs`，分别用于 CPU 作业调度和协程等待作业图。[组件用法](docs/reference/jobs.md#并行算法与协程)
 - 游戏协程可通过 `caors::events_async` 等待下一次事件，等待完成或取消时自动断开订阅。[等待事件](docs/reference/events.md#在协程中等待下一次事件)
 - 新增 `caors::events_execution`，游戏可将指定事件订阅投递到目标执行器。投递被拒绝时可保留原工作项，稍后单独重试。[订阅用法](docs/reference/events.md#在指定执行器处理事件)
 - Diagnostics 提供游戏侧累计计数器，支持工作线程并发累加，读取时可区分精确上限与溢出。[计数器用法](docs/reference/diagnostics.md#累计事件次数)
