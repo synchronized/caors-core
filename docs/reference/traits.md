@@ -15,6 +15,8 @@
 
 ## 类型名称与稳定 GUID
 
+早期 `object_base<Derived>` 通过 `static_type_name()` 读取派生类的 `object_type_name`，并由对象适配器读取 `Derived::static_type_guid`。v0.9.0 已采用独立的名称和 GUID traits；迁移旧对象时，将原名称文本和原 GUID 填入下列特化，普通结构体和第三方类型也使用同一入口。
+
 两个 trait 可以独立特化。把特化放在使用该类型的翻译单元都能看见的公共头中，位于首次查询或实例化原生描述之前。名称文本须具有静态存储期。
 
 ```cpp

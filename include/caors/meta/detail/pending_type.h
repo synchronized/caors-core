@@ -41,15 +41,10 @@ public:
       return {registration_errc::invalid_type};
     }
 
-    if (fallback->conflicts_with_name(data_.name)) {
-      return {registration_errc::inconsistent_type};
-    }
-    if (!data_.name) {
-      auto name = fallback->resolve_name();
-      if (!name)
-        return name.error();
-      data_.name = *name;
-    }
+    auto name = fallback->resolve_name(data_.name);
+    if (!name)
+      return name.error();
+    data_.name = *name;
 
     if (data_.guid && fallback->guid && data_.guid != fallback->guid) {
       return {registration_errc::inconsistent_type};

@@ -38,9 +38,8 @@ template <typename T> [[nodiscard]] const type_descriptor* type_descriptor_of() 
                                              value_assign_fn_of<type>(),
                                              value_move_assign_fn_of<type>()},
                                             cap::detail::intrinsic_bindings<type>(),
-                                            &native_type_name<type>,
+                                            &resolve_native_name<type>,
                                             identity::declared_type_guid<type>(),
-                                            identity::declared_type_name<type>(),
                                             borrowed_text_reader<type>()};
     return &descriptor;
   }

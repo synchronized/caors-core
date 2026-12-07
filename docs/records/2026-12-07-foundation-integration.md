@@ -352,3 +352,7 @@ Windows x64 clang-cl 静态 Release 的 Identity、Meta、Registration、Data �
 Windows x64 clang-cl 共享 Release 通过 Meta 的 builder、registry、type_creation、factory，以及 Registration 的 type_builder 和 Serialization 的 value 六组测试。构造句柄在编译期验证为一个指针大小且可平凡复制。副本引用同一份注解，两个调用入口均接受同代目标并拒绝另一代的同类型；工厂副本保留原始错误。候选提交逐个分配点失败后，在原候选追加另一构造签名并重试，两条签名均可枚举，原签名的注解和调用仍然有效。[签名及跨代测试](../../tests/serialization/value/bound_factory_test.cpp) · [提交重试](../../tests/meta/registry/owned_candidate_index_test.cpp)
 
 Windows 共享库和单线程 Emscripten 静态库分别从新安装包构建原生存档消费程序，均能登记玩家类型、按值取得构造签名并创建玩家。Web 协议测试通过。[安装消费](../../tests/installed_package/components/serialization_native.cpp)
+
+### 类型声明名、组合名与注册名
+
+Windows x64 clang-cl 共享 Release 通过 Meta 的 type、registry、builder、module_lifetime 及 Registration 的 type_builder 五组测试。构造新用例时只预先驻留别名并锁定当前用量：用该别名注册容器成功，无上下文查询无法驻留原生组合名；恢复额度后，无上下文查询取得组合名，注册代仍返回原别名。现有用例同时覆盖声明冲突、两个注册代命名同一容器、编译器拼写兜底及额度恢复。单线程 Emscripten 静态 Release 的协议测试通过。[命名边界用例](../../tests/meta/type/type_test.cpp)

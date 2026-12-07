@@ -126,6 +126,30 @@ TEST_CASE("两个注册代可以为同一容器指定各自的名称", "[meta]")
   CHECK(meta::resolve<scores>().name() == "std.vector<int>");
 }
 
+TEST_CASE("登记已驻留的别名不占用原生组合名额度", "[meta]") {
+  using namespace caors;
+  using samples = std::array<int, 271>;
+  constexpr auto native_name = "std.array<int,271>";
+  constexpr auto alias = "test.samples.271";
+  meta::registry_builder builder;
+  REQUIRE(string_name::try_intern(alias));
+  REQUIRE_FALSE(string_name::find(native_name));
+  const auto used = string_name::statistics();
+  {
+    struct reset_limits {
+      identity::name_limits limits;
+      ~reset_limits() { (void)string_name::set_limits(limits); }
+    } reset{used.limits};
+    REQUIRE_FALSE(string_name::set_limits({used.entries, used.text_bytes}));
+    REQUIRE_FALSE(builder.type<samples>({}, alias).commit());
+    CHECK(meta::resolve<samples>().name().empty());
+    CHECK_FALSE(string_name::find(native_name));
+  }
+  const auto registry = builder.build().value();
+  CHECK(registry.resolve<samples>().name() == alias);
+  CHECK(meta::resolve<samples>().name() == native_name);
+}
+
 TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
   using namespace caors;
   using scores = std::vector<int>;

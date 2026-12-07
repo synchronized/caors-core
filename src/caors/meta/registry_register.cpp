@@ -244,22 +244,17 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
     return {registration_errc::missing_type};
   }
 
-  if (fallback.conflicts_with_name(stored->name)) {
-    return {registration_errc::inconsistent_type};
-  }
   if (stored->guid && fallback.guid && stored->guid != fallback.guid) {
     return {registration_errc::inconsistent_type};
   }
 
-  if (!stored->name) {
-    auto name = fallback.resolve_name();
-    if (!name)
-      return name.error();
-    if (*name) {
-      if (!state.names.emplace(*name, stored).second)
-        return {registration_errc::duplicate_name};
-      stored->name = *name;
-    }
+  auto name = fallback.resolve_name(stored->name);
+  if (!name)
+    return name.error();
+  if (!stored->name && *name) {
+    if (!state.names.emplace(*name, stored).second)
+      return {registration_errc::duplicate_name};
+    stored->name = *name;
   }
   if (!stored->guid && fallback.guid) {
     if (state.guids.contains(fallback.guid)) {

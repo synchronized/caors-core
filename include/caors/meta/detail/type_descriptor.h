@@ -20,15 +20,11 @@ struct type_descriptor {
   const core::storage_ops* storage;
   native_type_ops native;
   std::span<const cap::detail::capability_entry> intrinsic;
-  result<string_name, std::error_code> (*resolve_name)() noexcept;
+  // 显式名只受声明名约束；传空名时解析声明名或组合名。
+  result<string_name, std::error_code> (*resolve_name)(string_name proposed) noexcept;
   caors::guid guid;
-  std::string_view declared_name;
   // 标准 string_view 的路径键须持有文本副本，跨模块通过创建方读取原视图。
   std::string_view (*borrowed_text)(const void*) noexcept {};
-
-  [[nodiscard]] bool conflicts_with_name(string_name proposed) const noexcept {
-    return !declared_name.empty() && proposed && declared_name != proposed;
-  }
 
   [[nodiscard]] CAORS_API bool matches(const type_descriptor& other) const noexcept;
   [[nodiscard]] CAORS_API const void* find_capability(type_id key) const noexcept;

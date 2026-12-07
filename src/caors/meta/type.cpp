@@ -30,7 +30,7 @@ type_id type::id() const noexcept {
 
 identity::string_name type::name() const noexcept {
   return data_     ? data_->name
-         : native_ ? native_->resolve_name().value_or(identity::string_name{})
+         : native_ ? native_->resolve_name({}).value_or(identity::string_name{})
                    : identity::string_name{};
 }
 

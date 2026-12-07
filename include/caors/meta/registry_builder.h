@@ -272,9 +272,10 @@ public:
     }
 
     type_registration(const std::shared_ptr<registry>& target, identity::guid guid,
-                      std::string_view name)
-        : registry_(target), pending_(type_id_of<T>(), string_name::try_intern(name, status_),
-                                      target ? target->internal_resource() : nullptr) {
+                      result<string_name, std::error_code> name)
+        : status_(name ? error{} : error{name.error()}), registry_(target),
+          pending_(type_id_of<T>(), name.value_or(string_name{}),
+                   target ? target->internal_resource() : nullptr) {
       if (status_)
         return;
       if (!target) {
@@ -298,14 +299,13 @@ public:
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
   template <typename T> [[nodiscard]] type_registration<T> type(identity::guid guid) {
     using U = std::remove_cvref_t<T>;
-    const auto name = detail::native_type_name_text<U>();
-    return type<T>(guid, name.empty() ? identity::compiler_type_name<U>() : std::string_view{name});
+    return type_registration<T>{registry_, guid, default_registration_name<U>()};
   }
 
   /** @brief 使用显式名称登记原生类型。 */
   template <typename T>
   [[nodiscard]] type_registration<T> type(identity::guid guid, std::string_view name) {
-    return type_registration<T>{registry_, guid, name};
+    return type_registration<T>{registry_, guid, string_name::try_intern(name)};
   }
   /** @brief 追加一个独立扩展；可先于正式声明提交，也可只登记原生类型的能力或注解。 */
   template <typename T> [[nodiscard]] auto extend() {
@@ -313,10 +313,7 @@ public:
     if (registry_ && !extensions_)
       extensions_ = std::make_shared<detail::extension_queue>();
     const auto& native = *detail::type_descriptor_of<U>();
-    auto name = native.resolve_name();
-    if (name && !*name)
-      name = string_name::try_intern(identity::compiler_type_name<U>());
-    return extension_builder<U>{extensions_, native, name,
+    return extension_builder<U>{extensions_, native, default_registration_name<U>(),
                                 registry_ ? *registry_->internal_resource()
                                           : memory::default_resource()};
   }
@@ -324,6 +321,14 @@ public:
   [[nodiscard]] CAORS_API result<registry_ref, build_diagnostic> build();
 
 private:
+  // 仅登记与扩展采用编译器拼写兜底，驻留失败直接传回调用方。
+  template <typename T> static result<string_name, std::error_code> default_registration_name() {
+    auto name = detail::resolve_native_name<T>({});
+    if (name && !*name)
+      return string_name::try_intern(identity::compiler_type_name<T>());
+    return name;
+  }
+
   std::shared_ptr<registry> registry_ = std::make_shared<registry>();
   std::shared_ptr<detail::extension_queue> extensions_;
 };

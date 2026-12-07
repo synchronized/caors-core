@@ -45,6 +45,8 @@
 
 - Jobs 的 `ctx.fail()` 只跳过依赖失败节点的后继。独立分支继续，图在收尾后报告 `failed`。需要停止整张图时，由持有 `job_run` 的调用方请求取消。宿主与插件需一起重编译。[Jobs 关闭与失败传播](docs/reference/jobs.md#驱动与关闭)
 
+- Meta 统一了类型登记和扩展的默认名称解析，继续允许注册代为组合类型指定本代名称。原生描述符布局已调整，宿主与插件需一起重编译。[类型名称规则](docs/reference/meta.md#内部结构type_data-和-ops)
+
 - Meta 的 `construction` 可按值复制，并通过副本调用原注册代的构造函数或工厂。句柄布局已调整，宿主与插件需一起重编译。[Meta 参考](docs/reference/meta.md)
 
 - Identity 新增 `string_name::try_intern(text, status)`，连续注册时可保留首个错误。Meta 注册入口已采用该重载。[名称驻留](docs/reference/core.md)
