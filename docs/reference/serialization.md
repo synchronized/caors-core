@@ -43,6 +43,8 @@ auto saved = caors::serialization::json::encode(plan, config);
 | 已知契约的 MessagePack 存档 | `messagepack::encode(schema, value)`、`messagepack::decode(schema, bytes)` |
 | 无 Schema 的逻辑值或契约快照 | 同名函数省略 schema 参数，读写带版本的自描述文档 |
 
+例如，工具需要保存 80 层的记录树时，可调用 `json::encode(root, {.max_depth = 80})`，读回时也要传入相同或更大的预算。MessagePack 使用同一选项。内存中的 `core::value` 可独立组装，深度预算在每次格式读写时生效。预算范围见[格式参数](../../include/caors/serialization/value_format.h)。
+
 普通 JSON 的字符串键映射写作对象，其他键写作键值对数组。身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../tests/serialization/value/data_schema_test.cpp)
 
 自描述 MessagePack v1 的根为三项数组 `["caors.value", 1, node]`。GUID 使用类型号 1 的 fixext16，后随 16 个 GUID 字节。非负有符号整数写入 int64；无符号整数用无符号表示，浮点保留 f32/f64，二进制使用 bin。映射使用原生 map。复合节点的数组形式如下，空序列也带模式。[字节样本与往返用例](../../tests/serialization/messagepack/value_messagepack_test.cpp)
