@@ -276,6 +276,37 @@ TEST_CASE("内存标签在宿主和 DLL 共享编号，交换不改变原始分�
   CHECK(statistics(second).live_bytes == other_before.live_bytes);
 }
 
+TEST_CASE("宿主与 DLL 竞争最后一个内存标签名额") {
+  using namespace caors::memory;
+  const auto before = memory_tag_table_statistics();
+  struct restore_limits {
+    memory_tag_limits saved;
+    ~restore_limits() { (void)set_memory_tag_limits(saved); }
+  } restore{before.limits};
+  REQUIRE_FALSE(set_memory_tag_limits(
+      {static_cast<std::uint32_t>(before.entries + 1), before.limits.max_name_bytes}));
+  std::barrier start{2};
+  constexpr std::string_view host_name = "quota.race.host";
+  constexpr std::string_view dll_name = "quota.race.dll";
+  caors::result<memory_tag, std::error_code> remote{memory_tag{}};
+  std::jthread worker([&] {
+    start.arrive_and_wait();
+    remote = pmr_probe::try_tag(dll_name);
+  });
+  start.arrive_and_wait();
+  const auto local = try_register_memory_tag(host_name);
+  worker.join();
+
+  REQUIRE(static_cast<bool>(local) != static_cast<bool>(remote));
+  const auto winner = local ? host_name : dll_name;
+  const auto id = local ? *local : *remote;
+  CHECK((local ? remote.error() : local.error()) == std::errc::no_buffer_space);
+  CHECK(pmr_probe::try_tag(winner).value() == id);
+  CHECK(register_memory_tag(winner) == id);
+  CHECK(pmr_probe::try_tag({}).value() == memory_tag{});
+  CHECK(memory_tag_table_statistics().entries == before.entries + 1);
+}
+
 TEST_CASE("内存标签支持跨线程过对齐释放，拒绝溢出后余额不变", "[base]") {
   using namespace caors::memory;
   const auto source = register_memory_tag("caors.test.pmr.thread.source");

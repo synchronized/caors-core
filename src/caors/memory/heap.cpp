@@ -18,6 +18,7 @@
 #include <mutex>
 #include <new>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace caors::memory {
@@ -147,17 +148,35 @@ struct named_resource {
 
 class tag_registry {
 public:
-  std::uint32_t intern(std::string_view name) {
+  memory_tag_table_stats statistics() {
     std::lock_guard lock(mutex_);
+    return {limits_, by_id_.size(), longest_name_bytes_};
+  }
+
+  std::error_code set_limits(memory_tag_limits limits) {
+    std::lock_guard lock(mutex_);
+    if (limits.max_entries < by_id_.size() || limits.max_name_bytes < longest_name_bytes_)
+      return std::make_error_code(std::errc::invalid_argument);
+    limits_ = limits;
+    return {};
+  }
+
+  result<std::uint32_t, std::error_code> intern(std::string_view name) {
+    std::lock_guard lock(mutex_);
+    if (name.size() > limits_.max_name_bytes)
+      return unexpected{std::make_error_code(std::errc::value_too_large)};
     auto pos = names_.lower_bound(name);
     if (pos != names_.end() && pos->first == name) {
       return pos->second.id;
     }
-    if (by_id_.size() >= std::numeric_limits<std::uint32_t>::max()) {
-      allocation_failure();
-    }
+    if (by_id_.size() >= limits_.max_entries || by_id_.size() >= by_id_.max_size())
+      return unexpected{std::make_error_code(std::errc::no_buffer_space)};
     const auto id = static_cast<std::uint32_t>(by_id_.size() + 1);
-    pos = names_.try_emplace(pos, std::pmr::string{name, names_.get_allocator().resource()}, id);
+    std::pmr::string key{names_.get_allocator().resource()};
+    if (name.size() > key.max_size())
+      return unexpected{std::make_error_code(std::errc::value_too_large)};
+    key.assign(name);
+    pos = names_.try_emplace(pos, std::move(key), id);
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif
@@ -168,6 +187,7 @@ public:
       throw;
     }
 #endif
+    longest_name_bytes_ = std::max(longest_name_bytes_, name.size());
     pos->second.resource.publish();
     return id;
   }
@@ -179,6 +199,8 @@ public:
 
 private:
   std::mutex mutex_;
+  memory_tag_limits limits_;
+  std::size_t longest_name_bytes_ = 0;
   // 登记本身走未统计的原生资源，避免递归。map 节点在进程内保留稳定地址。
   std::pmr::map<std::pmr::string, named_resource, std::less<>> names_{
       std::pmr::new_delete_resource()};
@@ -200,11 +222,40 @@ void* heap_allocate(std::size_t bytes, std::size_t alignment, memory_tag tag) {
 
 void heap_deallocate(void* ptr) noexcept { tagged_resource::free_heap(ptr); }
 
-memory_tag register_memory_tag(std::string_view name) {
-  if (name.empty()) {
-    return {};
+memory_tag_table_stats memory_tag_table_statistics() {
+  return caors::detail::process_lifetime_instance<tag_registry>().statistics();
+}
+
+std::error_code set_memory_tag_limits(memory_tag_limits limits) {
+  return caors::detail::process_lifetime_instance<tag_registry>().set_limits(limits);
+}
+
+result<memory_tag, std::error_code> try_register_memory_tag(std::string_view name) {
+  if (name.empty())
+    return memory_tag{};
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    auto id = caors::detail::process_lifetime_instance<tag_registry>().intern(name);
+    if (!id)
+      return unexpected{id.error()};
+    return memory_tag{*id};
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    return unexpected{std::make_error_code(std::errc::not_enough_memory)};
   }
-  return memory_tag{caors::detail::process_lifetime_instance<tag_registry>().intern(name)};
+#endif
+}
+
+memory_tag register_memory_tag(std::string_view name) {
+  auto tag = try_register_memory_tag(name);
+  if (tag)
+    return *tag;
+#if CAORS_HAS_EXCEPTIONS
+  if (tag.error() != std::errc::not_enough_memory)
+    throw std::system_error(tag.error());
+#endif
+  allocation_failure();
 }
 
 memory_resource& default_resource() noexcept {

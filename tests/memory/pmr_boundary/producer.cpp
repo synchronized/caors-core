@@ -17,6 +17,10 @@ caors::result<caors::identity::string_name, std::error_code> intern_name(std::st
   return caors::identity::string_name::try_intern(text);
 }
 
+caors::result<caors::memory::memory_tag, std::error_code> try_tag(std::string_view name) {
+  return caors::memory::try_register_memory_tag(name);
+}
+
 void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag) {
   return caors::memory::heap_allocate(bytes, 128, tag);
 }

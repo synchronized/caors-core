@@ -286,3 +286,11 @@ Windows 的调度器回归及 Web 协议测试通过。Web 独立工程首次遗
 从上一版注册表逐项核对 37 组原生类型、名称及 GUID，三者均与新声明一致。Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 的新安装包分别在独立工程中只请求 math_identity、math_meta 或 math_serialization，编译运行身份查询、反射编辑及数学存档读写。身份查询在另一翻译单元使用 GLM 原生别名；Windows 使用独立 DLL，Web 使用静态库。[身份消费](../../tests/installed_package/math_identity_component/game.cpp)
 
 [场景宿主](../../examples/serialization/scene/host.cpp)载入模块登记的私有玩家类型，将示例版本 1 的可选字段 points 迁移为版本 2 的可选字段 score，恢复 41 后用反射改为 42，再经 MessagePack 保存并重读。宿主让协程先挂起等待作业，在关闭两个队列后排空，核对作业成功与运行时排空。Windows 在离开场景函数后关闭 DLL，通过卸载回调确认实际卸载。Web 将同一模块静态编入宿主。场景两端各连续通过 10 次；Windows 另复跑了并发读档中排空线程池的插件寿命测试 10 次。此处验证的是本版示例的 Schema 迁移，整版平台矩阵和发布验收仍待执行。
+
+### 内存标签登记额度与失败重试
+
+Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 分别从新安装的包链接 `caors::memory`。消费程序验证了最后一个名额、名称字节上限、默认及重复标签、拒绝低于用量的配置、调高额度后的连续编号，以及必需入口的错误码。Windows 的宿主和 DLL 各用不同名称竞争最后一个名额，两侧都能取到胜出的编号，跨 DLL 专项连续通过 15 次。[消费程序](../../tests/installed_package/components/memory.cpp) · [宿主与 DLL](../../tests/memory/pmr_boundary/host.cpp)
+
+Web 静态构建另用独立进程在首次登记长名称的第 1、2、3 次分配分别注入 `bad_alloc`。三次均返回 `not_enough_memory`，已用条数、最长名称字节数不变；撤掉故障后均取得首个编号。
+
+两端各用全新进程将非空标签名额设为 0，再分别调用 `string_name::try_intern("cold.tag.test")` 和 `type_id_of<T>()`。前者在初始化内部统计标签时抛出 `system_error(no_buffer_space)`，后者触发 `terminate`。两项分别涉及 `caors.string_name` 和 `caors.type_identity`。内建统计标签的额度归属待定，这一结果阻塞整版验收。

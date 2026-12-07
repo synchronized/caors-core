@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 游戏可在运行时设置内存标签数与单名长度上限。插件可通过 `try_register_memory_tag()` 处理超额，名额已满时仍能取得已有标签。[标签与分配归属](docs/reference/memory.md#标签与分配归属)
+
 - 编辑器可通过 `caors::memory_containers` 保存存活分配及其标签和源码位置，场景释放后仍可查看。已有记录数组接口也改为在索引锁外扩容。[用法](docs/reference/memory.md#保存存活分配快照)
 - 游戏可独立请求 `math_identity`，在编译期读取 37 个内建数学类型的既有名称和 GUID。[类型声明用法](docs/reference/math.md#只读取数学类型的名称与-guid)
 - 安装包可独立请求 `jobs` 与 `async_jobs`，分别用于 CPU 作业调度和协程等待作业图。[组件用法](docs/reference/jobs.md#并行算法与协程)

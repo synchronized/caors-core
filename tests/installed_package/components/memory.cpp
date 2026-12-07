@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/base/config.h"
 #include "caors/memory/allocator.h"
 #include "caors/memory/arena_resource.h"
 #include "caors/memory/default_resource.h"
@@ -11,12 +12,49 @@
 #include "caors/memory/memory_tag.h"
 #include "caors/memory/resource.h"
 
+#include <algorithm>
+#include <string>
+
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
 #error "Memory 向调用方传播了 GLM 设置"
 #endif
 
 int main() {
   const auto tag = caors::memory::register_memory_tag("consumer");
+  using namespace caors::memory;
+  const auto initial = memory_tag_table_statistics();
+  constexpr std::string_view boundary_name = "consumer.quota.limit";
+  const auto max_bytes = std::max(initial.longest_name_bytes, boundary_name.size());
+  if (set_memory_tag_limits({static_cast<std::uint32_t>(initial.entries + 1), max_bytes}))
+    return 2;
+  const auto at_limit = try_register_memory_tag(boundary_name);
+  if (!at_limit || try_register_memory_tag({}).value() != memory_tag{} ||
+      try_register_memory_tag("consumer").value() != tag)
+    return 3;
+  const auto too_many = try_register_memory_tag("next");
+  const auto too_long = try_register_memory_tag(std::string(max_bytes + 1, 'x'));
+  if (too_many || too_many.error() != std::errc::no_buffer_space || too_long ||
+      too_long.error() != std::errc::value_too_large)
+    return 4;
+  if (set_memory_tag_limits({0, max_bytes}) != std::errc::invalid_argument ||
+      set_memory_tag_limits({initial.limits.max_entries, 0}) != std::errc::invalid_argument)
+    return 5;
+  const auto full = memory_tag_table_statistics();
+  if (full.entries != initial.entries + 1 || full.longest_name_bytes != max_bytes ||
+      full.limits.max_entries != full.entries || full.limits.max_name_bytes != max_bytes)
+    return 6;
+#if CAORS_HAS_EXCEPTIONS
+  try {
+    (void)register_memory_tag("next");
+    return 7;
+  } catch (const std::system_error& failure) {
+    if (failure.code() != std::errc::no_buffer_space)
+      return 8;
+  }
+#endif
+  if (set_memory_tag_limits(initial.limits) ||
+      register_memory_tag("next").value() != at_limit->value() + 1)
+    return 9;
   caors::memory::allocator<int> alloc{caors::memory::resource(tag)};
   auto* ints = alloc.allocate(2);
   auto* raw = caors::memory::heap_allocate(32, 32, tag);

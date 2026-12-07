@@ -3,10 +3,12 @@
 
 #pragma once
 
+#include "caors/base/result.h"
 #include "caors/memory/memory_resource.h"
 
 #include <cstdint>
 #include <string_view>
+#include <system_error>
 
 namespace caors::memory {
 
@@ -20,7 +22,8 @@ public:
 
 private:
   explicit constexpr memory_tag(std::uint32_t value) noexcept : value_(value) {}
-  friend CAORS_API memory_tag register_memory_tag(std::string_view name);
+  friend CAORS_API result<memory_tag, std::error_code>
+  try_register_memory_tag(std::string_view name);
   std::uint32_t value_{};
 };
 
@@ -32,7 +35,31 @@ struct memory_tag_statistics {
   std::size_t deallocation_count;
 };
 
-/** @brief 按文本登记进程寿命的标签。重复名称返回同一编号，空文本返回标签 0。登记可能分配内存。 */
+/** @brief 同一 Runtime 共享的非空标签数和单名原始字节数上限。 */
+struct memory_tag_limits {
+  std::uint32_t max_entries = 1024;
+  std::size_t max_name_bytes = 255;
+};
+
+/** @brief 在同一把锁下读取的登记额度、非空标签数及最长名称字节数。 */
+struct memory_tag_table_stats {
+  memory_tag_limits limits;
+  std::size_t entries;
+  std::size_t longest_name_bytes;
+};
+
+/** @brief 运行时调整登记额度。低于任一现有用量时返回 invalid_argument 并保留原额度。 */
+[[nodiscard]] CAORS_API std::error_code set_memory_tag_limits(memory_tag_limits limits);
+
+/** @brief 并发安全地读取宿主和插件共享的登记用量。 */
+[[nodiscard]] CAORS_API memory_tag_table_stats memory_tag_table_statistics();
+
+/** @brief 尝试登记。名称过长返回 value_too_large，条数已满返回 no_buffer_space。
+ * 可捕获的分配失败返回 not_enough_memory。失败不消耗编号，空名和已有名称始终可取。 */
+[[nodiscard]] CAORS_API result<memory_tag, std::error_code>
+try_register_memory_tag(std::string_view name);
+
+/** @brief 登记必需标签。超额抛出 system_error，分配失败抛出 bad_alloc；禁用异常时失败终止。 */
 [[nodiscard]] CAORS_API memory_tag register_memory_tag(std::string_view name);
 
 /** @brief 获取给定标签的进程寿命 PMR。相同 Runtime 的标签资源可按原大小和对齐相互释放。 */
