@@ -82,7 +82,7 @@ CAORS 不包含 ECS、Scene、Assets、Resource Manager、VFS、Renderer、RHI�
 | memory | base, platform |
 | containers | base, memory |
 | identity | base, platform, memory, containers |
-| core | base, memory, containers |
+| core | base, memory, containers, identity（仅 owned_object） |
 | math | base, platform |
 | data | base, memory, containers, identity, core |
 | diagnostics | base, memory, containers, core |
@@ -110,6 +110,7 @@ flowchart TD
     core --> base
     core --> memory
     core --> containers
+    core -->|owned_object| identity
     math --> base
     math --> platform
     data --> base
@@ -165,7 +166,7 @@ flowchart TD
 | memory | base | platform（虚拟内存策略） |
 | containers | memory、base | 无 |
 | identity | base | memory、containers、platform；若公共签名使用其类型则升级为公共 |
-| core | base、memory | containers；公开容器时升级为公共 |
+| core | base、memory、identity（仅 owned_object） | containers；公开容器时升级为公共 |
 | math | GLM、按需 base | platform SIMD |
 | data | base、identity、core | memory、containers；公开 allocator/容器时升级为公共 |
 | diagnostics | base | memory、containers、core；按实际 sink 签名调整 |
@@ -237,7 +238,7 @@ Memory 不依赖 Containers、Identity、Core 或 Diagnostics。内部索引使�
 
 ## 10. Core：对象与通用语义
 
-`caors::core` 保留 owned_object、unique_ptr（擦除 deleter）、erased_storage、storage_ops、delegate、function_ref、unique_function、byte_buffer、shared_byte_buffer。依赖 Base、Memory，按需 Containers。擦除存储本身不需要 Identity 或 Meta；调用方可保存类型身份。
+`caors::core` 保留 owned_object、unique_ptr（擦除 deleter）、erased_storage、storage_ops、delegate、function_ref、unique_function、byte_buffer、shared_byte_buffer。依赖 Base、Memory，按需 Containers。owned_object 使用 Identity 的 type_id 保存实际类型。擦除存储由调用方另行保存身份。
 
 原始内存块归 Memory，对象构造析构归 Core；字节缓冲归 Core，因为它表达拥有式字节数据、增长、冻结和切片语义。冻结后旧可写视图失效；共享切片持有原分配。外部 PMR 借用寿命必须明确，发布长期数据时可复制到长期资源。擦除操作表、回调与析构代码必须在使用期间保持模块加载。通用 callable 与事件订阅分开。
 
@@ -477,7 +478,7 @@ Runtime 寿命：默认资源、内存标签、类型 ID、驻留表、基于 ty
 | identity/guid | base；随机生成实现可用 platform |
 | identity/declared | identity/guid、base；不依赖驻留服务 |
 | identity/runtime | identity/declared、base、memory、containers |
-| core/ownership | base、memory |
+| core/ownership | base、memory；仅 owned_object 使用 identity/runtime 的 type_id |
 | core/functional | base、memory；可使用 core/ownership |
 | core/buffer | base、memory、containers |
 | serialization/format | base、data、memory、containers、core、identity；禁止 meta |

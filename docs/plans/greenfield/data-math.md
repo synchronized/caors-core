@@ -19,7 +19,7 @@ updated: 2026-12-06
 
 节点不可变，采用引用计数共享，发布后不得有可写别名；builder 拥有临时可变结构，freeze 验证后发布；失败保持 builder 可用或明确失效，不发布部分结果。节点借用资源活过所有共享值；跨资源 clone 显式深复制。限制深度和节点数，避免恶意输入与递归析构栈溢出；实现须证明有界或迭代销毁。禁止循环节点。
 
-Path 使用类型化 segment（record key、map key、index、element GUID、tagged_payload），不把字符串解析规则当核心模型。Patch 操作 add/remove/replace/move/test，顺序执行于私有候选根，任一失败返回操作索引与路径，旧根不变；move 禁止移入自身后代。数组索引按当前中间状态解释。Diff 固定键遍历顺序，身份序列按 GUID 匹配，普通序列初版允许整体替换，限制计算预算；不保证最短 patch。逆操作必须记录旧值，不能自动推断任意逆 patch。
+Path 使用类型化 segment（record key、map key、index、element GUID、tagged_payload），不把字符串解析规则当核心模型。Patch 操作 add/remove/replace/move/test，顺序执行于私有候选根，任一失败返回操作索引与路径，旧根不变；move 禁止移入自身后代。数组索引按当前中间状态解释。Diff 固定键遍历顺序，身份序列按 GUID 匹配，普通序列初版允许整体替换，限制计算预算。超限时返回错误，由宿主决定是否另存快照。补丁长度无需最短。逆操作必须记录旧值，不能自动推断任意逆 patch。
 
 Map 键的验收覆盖两个方向：布尔值可作为条目值；将布尔值用作键时，构造失败且不发布结果。新格式读入布尔键时按非法键处理，不隐式转换。版本兼容范围见 [v0.10.0 交付条件](../../versions/v0.10.0.md)。
 

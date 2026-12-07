@@ -24,4 +24,4 @@ Windows x64 的 MSVC 19.41 共享 Release 构建运行 12 组定向 CTest，全�
 
 Linux 在 GCC 和 Clang 的共享、静态配置及 Clang ASan、UBSan 共六组常规检查通过。Windows 的 MSVC、clang-cl 在共享和静态 Release 四种组合中均通过构建、测试和安装迁移验证。Web 单线程静态构建、Node 测试、安装消费与浏览器 smoke 通过。[Linux](https://github.com/synchronized/caors-core/actions/runs/47675893113) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47675893079) · [Web](https://github.com/synchronized/caors-core/actions/runs/47675893654)
 
-本记录覆盖当前集成批次。基础模块的接口评审见[集中讨论项](../plans/greenfield-architecture.md#基础模块待集中评审)，整版发布仍依照 [v0.10.0 交付条件](../versions/v0.10.0.md)。
+本记录覆盖当前集成批次。基础模块的接口评审见[已确认契约](../plans/greenfield-architecture.md#基础模块已确认契约)，整版发布仍依照 [v0.10.0 交付条件](../versions/v0.10.0.md)。

@@ -31,4 +31,4 @@ JSON 的 NaN 标记在读回时产生规范 NaN。三个目标的样本支持以
 
 按格式的默认 64 层上限构建两棵嵌套记录，只修改最深处的 f32 叶值。Diff 得到一条经过 63 层字段的替换操作，重放得到目标树。两种格式在深度额度为 64 时写入成功，降到 63 时均拒绝。释放两棵树、补丁与临时结果后，默认标签的存活字节回到基线，分配与释放次数配对。[深度实验 9b4ad3ac](https://github.com/synchronized/caors-core/tree/9b4ad3ac/tests/prototypes/greenfield-p12)
 
-本次覆盖 V-D04、V-D05 和 V-S06 的上述链路，以及默认格式深度内的释放。现行 `diff(before, after)` 未提供计算预算。超出预算后的返回契约见[集中讨论项](../plans/greenfield-architecture.md#基础模块待集中评审)。确定契约后，需在正式入口复验预算恰好用完、超限与重试。此项仍阻塞 P12 的预算验收。
+本次覆盖 V-D04、V-D05 和 V-S06 的上述链路，以及默认格式深度内的释放。现行 `diff(before, after)` 未提供计算预算。超出预算后的返回契约见[已确认契约](../plans/greenfield-architecture.md#基础模块已确认契约)。本次原型之后，需在正式入口复验预算恰好用完、超限与重试。此项仍阻塞 P12 的预算验收。

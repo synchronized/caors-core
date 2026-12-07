@@ -33,6 +33,6 @@ Windows x64（MSVC 19.41 Debug、Release）与 Linux x64（GCC、Clang Release�
 
 ## 生产接入
 
-[PR #72](https://github.com/synchronized/caors-core/pull/72) 将操作系统取熵归入 Platform，UUIDv4 的位设置保留在 Identity 实现。零长度请求直接成功，非空区间在每段均成功后才交付。Linux 的独立测试按顺序注入中断、首段成功与第二段 I/O 错误，再验证恢复后填满 513 字节。Web 另验证宿主写入一个字节后抛错的路径。名称预算与 GUID 错误入口的评审建议见[开发计划](../plans/greenfield-architecture.md#基础模块待集中评审)。
+[PR #72](https://github.com/synchronized/caors-core/pull/72) 将操作系统取熵归入 Platform，UUIDv4 的位设置保留在 Identity 实现。零长度请求直接成功，非空区间在每段均成功后才交付。Linux 的独立测试按顺序注入中断、首段成功与第二段 I/O 错误，再验证恢复后填满 513 字节。Web 另验证宿主写入一个字节后抛错的路径。名称预算与 GUID 错误入口的评审建议见[开发计划](../plans/greenfield-architecture.md#基础模块已确认契约)。
 
 Windows 与 Web 在生产提交 `2f06451d` 上通过常规检查。Linux 的首次检查发现独立故障用例缺少 ASan 编译和链接配置，`7d842644` 补齐后六组全部通过。[Linux](https://github.com/synchronized/caors-core/actions/runs/47674001841) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47673335659) · [Web](https://github.com/synchronized/caors-core/actions/runs/47673334540)
