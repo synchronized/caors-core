@@ -140,3 +140,9 @@ Clang 以 C++20 分别编译 `caors/memory/arena_resource.h` 和 `caors/memory/m
 ### Memory 全部公共头与实现平铺复验
 
 Clang 以 C++20 分别编译 Memory 顶层的 16 个公共头。Windows x64 MSVC 共享 Release 通过 15 项 Memory 和组件测试，覆盖分配失败、跨 DLL 释放以及 Containers 消费。全新安装前缀中 Memory 头清单与源码一致，均直接位于 `include/caors/memory/`。外部工程分别链接 `caors::memory` 和 `caors::containers`，两项测试均通过。[Memory 消费用例](../../tests/installed_package/components/memory.cpp)
+
+### P03 接入正式 Meta 注册表
+
+正式注册、校验、批量提交与失败回滚已移除 RTTI 辅助索引。Windows x64 MSVC 共享 Release 的 Meta 类型、注册表、构建器、能力、批量注册、类型注册及两种 DLL 加载顺序共八项测试通过。类型注册测试在编译期检查查询接受 CAORS 编号并拒绝 `std::type_info`，在分配失败后复查编号、名称和 GUID 索引。[注册测试](../../tests/registration/type_builder/type_builder_test.cpp)
+
+两个 DLL 的回归覆盖现有共享类型的重复登记与跨注册代能力绑定。正式 Identity 仍按编译器名称分配原生编号，同名私有类型的隔离和重载后分配新编号留到模块加载域接入时复验。[P03 原型证据](2026-12-06-greenfield-p03.md)

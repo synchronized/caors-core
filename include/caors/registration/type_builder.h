@@ -234,7 +234,7 @@ public:
       return status_;
     }
 
-    status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
+    status_ = registry_->commit_type(std::move(pending_));
     if (!status_)
       committed_type_ = registry_->template find_type<value_type>();
     return status_;
@@ -247,7 +247,7 @@ public:
       return status_;
     }
 
-    status_ = registry_->validate_type(pending_, typeid(value_type));
+    status_ = registry_->validate_type(pending_);
     return status_;
   }
 

@@ -25,11 +25,6 @@ template <typename T>
     return status;
   }
 
-  const error type_info_status = register_cpp_type_info(typeid(value_type), expected_id);
-  if (type_info_status) {
-    return type_info_status;
-  }
-
   const detail::type_descriptor* fallback = detail::type_descriptor_of<value_type>();
   if (!fallback) {
     return {registration_errc::invalid_type};

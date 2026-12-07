@@ -20,7 +20,6 @@
 #include <optional>
 #include <string_view>
 #include <type_traits>
-#include <typeinfo>
 #include <utility>
 
 namespace caors::meta {
@@ -84,7 +83,6 @@ public:
 
   [[nodiscard]] type find_type(type_id id) const;
   [[nodiscard]] type find_type(caors::guid guid) const;
-  [[nodiscard]] type find_type(const std::type_info& info) const;
   [[nodiscard]] type find_type(std::string_view name) const;
   [[nodiscard]] type find_type(string_name name) const;
   [[nodiscard]] bool is_a(type_id id, type_id base_id) const;
@@ -102,11 +100,9 @@ private:
 
   [[nodiscard]] error register_type(type_id id, string_name name, caors::guid guid,
                                     type_id parent_id);
-  [[nodiscard]] error validate_type(const detail::pending_type& pending,
-                                    const std::type_info& cpp_type) const;
-  [[nodiscard]] error commit_type(detail::pending_type pending,
-                                  const std::type_info& cpp_type);
-  [[nodiscard]] error stage_type(detail::pending_type& pending, const std::type_info& cpp_type);
+  [[nodiscard]] error validate_type(const detail::pending_type& pending) const;
+  [[nodiscard]] error commit_type(detail::pending_type pending);
+  [[nodiscard]] error stage_type(detail::pending_type& pending);
   template <typename T>
   [[nodiscard]] error register_type_for(string_name name, caors::guid guid = caors::guid::nil(),
                                         type_id parent_id = type_id::invalid());
@@ -115,8 +111,6 @@ private:
   [[nodiscard]] error set_type_parent(type_id id, type_id parent_id);
   [[nodiscard]] error set_type_parent(type_id id, type_id parent_id, detail::parent_cast_ops cast);
   template <typename Child, typename Parent> [[nodiscard]] error set_type_parent_for();
-
-  [[nodiscard]] error register_cpp_type_info(const std::type_info& info, type_id id);
 
   memory::memory_resource* state_resource_ = nullptr;
   detail::registry_state* state_ = nullptr;

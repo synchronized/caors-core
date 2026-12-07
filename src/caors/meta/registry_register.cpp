@@ -11,7 +11,6 @@
 #include <algorithm>
 #include <mutex>
 #include <optional>
-#include <typeindex>
 #include <utility>
 
 namespace caors::meta {
@@ -158,8 +157,7 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 }
 
 [[nodiscard]] error insert_type(detail::registry_state& state,
-                                detail::type_data& candidate, type_id* stored_id,
-                                const std::type_info* cpp_type = nullptr) {
+                                detail::type_data& candidate, type_id* stored_id) {
   const type_id id = candidate.id;
   auto record = memory::make_unique<detail::type_data>(state.resource);
   auto [position, inserted] = state.types.try_emplace(id.value(), std::move(record));
@@ -175,8 +173,6 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
       state.names.emplace(candidate.name, stored);
     if (candidate.guid)
       state.guids.emplace(candidate.guid, stored);
-    if (cpp_type)
-      state.cpp_types.emplace(std::type_index{*cpp_type}, stored);
 #if CAORS_HAS_EXCEPTIONS
   } catch (...) {
     // 索引节点可能分别分配，完整发布前必须同时撤销已写入的索引与记录。
@@ -324,7 +320,6 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 
 [[nodiscard]] error validate_pending_type_locked(const detail::registry_state& state,
                                                  const detail::type_data& candidate,
-                                                 const std::type_info& cpp_type,
                                                  error dependency_error) {
   if (!candidate.valid() || !candidate.id) {
     return {registration_errc::invalid_type};
@@ -345,11 +340,6 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
                : error{registration_errc::duplicate_id};
   }
 
-  const std::type_index cpp_index{cpp_type};
-  if (state.cpp_types.contains(cpp_index)) {
-    return {registration_errc::invalid_type};
-  }
-
   if (candidate.name && state.names.contains(candidate.name)) {
     return {registration_errc::duplicate_name};
   }
@@ -362,7 +352,7 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 }
 
 error insert_pending_type(detail::registry_state& state, detail::pending_type& pending,
-                          const std::type_info& cpp_type, error dependency_error) {
+                          error dependency_error) {
   error status = pending.validate();
   if (status) {
     return status;
@@ -373,11 +363,11 @@ error insert_pending_type(detail::registry_state& state, detail::pending_type& p
 
   auto& candidate = pending.data();
   std::lock_guard lock(state.mutex);
-  status = validate_pending_type_locked(state, candidate, cpp_type, {});
+  status = validate_pending_type_locked(state, candidate, {});
   if (status)
     return status;
   candidate.rebind_resource(state.resource);
-  return insert_type(state, candidate, nullptr, &cpp_type);
+  return insert_type(state, candidate, nullptr);
 }
 
 } // namespace
@@ -391,8 +381,7 @@ error registry::register_type(type_id id, string_name name, caors::guid guid, ty
                             dependencies_valid);
 }
 
-error registry::validate_type(const detail::pending_type& pending,
-                              const std::type_info& cpp_type) const {
+error registry::validate_type(const detail::pending_type& pending) const {
   error status = pending.validate();
   if (status) {
     return status;
@@ -402,16 +391,16 @@ error registry::validate_type(const detail::pending_type& pending,
   const auto dependency_error = check_dependencies(*this, candidate);
 
   std::lock_guard lock(state_->mutex);
-  return validate_pending_type_locked(*state_, candidate, cpp_type, dependency_error);
+  return validate_pending_type_locked(*state_, candidate, dependency_error);
 }
 
-error registry::commit_type(detail::pending_type pending, const std::type_info& cpp_type) {
+error registry::commit_type(detail::pending_type pending) {
   const auto dependency_error = check_dependencies(*this, pending.data());
-  return insert_pending_type(*state_, pending, cpp_type, dependency_error);
+  return insert_pending_type(*state_, pending, dependency_error);
 }
 
-error registry::stage_type(detail::pending_type& pending, const std::type_info& cpp_type) {
-  return insert_pending_type(*state_, pending, cpp_type, {});
+error registry::stage_type(detail::pending_type& pending) {
+  return insert_pending_type(*state_, pending, {});
 }
 
 error registry::install_type_descriptor(const detail::type_descriptor& fallback) {
@@ -455,36 +444,6 @@ error registry::set_type_guid(type_id id, caors::guid guid) {
 
   stored->guid = guid;
   state_->guids.emplace(guid, stored);
-  return {};
-}
-
-error registry::register_cpp_type_info(const std::type_info& info, type_id id) {
-  if (!id) {
-    return {registration_errc::invalid_type};
-  }
-
-  std::lock_guard lock(state_->mutex);
-  if (state_->frozen) {
-    return {registration_errc::frozen};
-  }
-  if (!state_->types.contains(id.value())) {
-    return {registration_errc::missing_type};
-  }
-
-  const std::type_index index{info};
-  const auto position = state_->cpp_types.find(index);
-  if (position != state_->cpp_types.end()) {
-    return position->second != nullptr && position->second->id == id
-               ? error{}
-               : error{registration_errc::invalid_type};
-  }
-
-  detail::type_data* stored = detail::find_type_data(*state_, id);
-  if (stored == nullptr) {
-    return {registration_errc::missing_type};
-  }
-
-  state_->cpp_types.emplace(index, stored);
   return {};
 }
 

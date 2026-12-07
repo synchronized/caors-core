@@ -101,16 +101,6 @@ type registry::find_type(identity::guid guid) const {
   return record ? detail::type_access::make(this, record) : type{};
 }
 
-type registry::find_type(const std::type_info& info) const {
-  const std::type_index index{info};
-  const detail::type_data* record =
-      detail::read_registry_state(*state_, [index](const auto& state) {
-        const auto position = state.cpp_types.find(index);
-        return position != state.cpp_types.end() ? position->second : nullptr;
-      });
-  return record ? detail::type_access::make(this, record) : type{};
-}
-
 type registry::find_type(std::string_view name) const {
   std::optional<identity::string_name> interned_name = identity::string_name::find(name);
   if (!interned_name.has_value()) {

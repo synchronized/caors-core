@@ -9,7 +9,6 @@
 #include "caors/meta/detail/type_data.h"
 
 #include <memory>
-#include <typeinfo>
 #include <variant>
 
 namespace caors::meta::detail {
@@ -22,7 +21,6 @@ struct extension_entry {
 
 struct extension_batch {
   const type_descriptor& native;
-  const std::type_info& cpp_type;
   string_name name;
   containers::vector<extension_entry> entries;
 };
@@ -110,7 +108,7 @@ private:
                     caors::memory::memory_resource& resource)
       : queue_(queue), resource_(&resource),
         batch_(memory::make_unique<detail::extension_batch>(
-            &resource, native, typeid(T), name.value_or(string_name{}),
+            &resource, native, name.value_or(string_name{}),
             containers::vector<detail::extension_entry>(
                 0, memory::allocator<detail::extension_entry>{resource}))),
         status_(name ? error{} : error{name.error()}) {}

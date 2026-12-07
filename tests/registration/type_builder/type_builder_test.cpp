@@ -15,7 +15,17 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <typeinfo>
+
 namespace {
+
+template <typename Key>
+concept registry_lookup_key = requires(const caors::meta::registry& registry, const Key& key) {
+  registry.find_type(key);
+};
+
+static_assert(registry_lookup_key<caors::type_id>);
+static_assert(!registry_lookup_key<std::type_info>);
 
 struct registration_actor final {
   int value = 0;
@@ -187,7 +197,6 @@ TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成�
     } catch (const std::bad_alloc&) {
       CHECK_FALSE(registry.find_type(name));
       CHECK_FALSE(registry.find_type(id));
-      CHECK_FALSE(registry.find_type(typeid(registration_validate_type)));
       CHECK_FALSE(registry.find_type(type_id_of<registration_validate_type>()));
       REQUIRE_FALSE(make().commit());
       REQUIRE(registry.find_type(name).metadata().find<serialization::record>());

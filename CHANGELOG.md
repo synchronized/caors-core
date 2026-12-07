@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Meta 注册表移除 `find_type(const std::type_info&)`。原先调用 `find_type(typeid(T))` 的代码改用 `find_type<T>()`，持有 CAORS 运行期编号时直接调用 `find_type(id)`。依赖动态类型的调用方需传递具体对象的 Meta 视图。宿主和插件需一起重编译。[运行时类型查询](docs/reference/meta.md#type_id)
+
 - GUID、驻留名称和声明身份 traits 归入 `caors::identity`。旧的 `caors/base/guid.h`、`caors/base/string_name.h` 分别改为 `caors/identity/guid.h` 和 `caors/identity/string_name.h`；`caors::guid`、`caors::guid_hash` 和 `caors::string_name` 可继续使用。业务类型的声明特化改在 `caors::identity` 下定义，包含 `caors/identity/type_name.h` 或 `type_guid.h`。宿主和插件需一起重编译。[声明身份示例](docs/reference/traits.md)
 
 - 原生类型编号与编译器类型名从 `caors/base/` 迁至 `caors/identity/`。原 `caors::base::type_id`、`type_id_of`、`compiler_type_name` 改用 `caors::identity` 命名空间，常用的 `caors::type_id` 和 `caors::type_id_of<T>()` 仍可使用。宿主和动态库须一起重编译。[运行时类型编号](docs/reference/meta.md#type_id)

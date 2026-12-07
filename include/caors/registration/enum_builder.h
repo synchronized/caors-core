@@ -113,7 +113,7 @@ public:
     status_ = pending_.add_binding(std::move(values_));
     if (status_)
       return status_;
-    status_ = registry_->commit_type(std::move(pending_), typeid(value_type));
+    status_ = registry_->commit_type(std::move(pending_));
     if (!status_) {
       committed_type_ = registry_->template find_type<value_type>();
     }
@@ -127,7 +127,7 @@ public:
       return status_;
     }
 
-    status_ = registry_->validate_type(pending_, typeid(value_type));
+    status_ = registry_->validate_type(pending_);
     return status_;
   }
 

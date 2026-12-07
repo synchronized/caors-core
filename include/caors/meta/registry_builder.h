@@ -209,7 +209,7 @@ public:
         return registration_errc::invalid_argument;
       if (enumerators_ && !cap::enumeration::validate(*enumerators_))
         return registration_errc::invalid_argument;
-      const auto status = target->stage_type(pending_, typeid(T));
+      const auto status = target->stage_type(pending_);
       if (!status)
         registry_.reset();
       return status;

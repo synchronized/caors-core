@@ -45,7 +45,6 @@ struct extension_transaction {
         state.names.erase(it->record->name);
         if (it->record->guid)
           state.guids.erase(it->record->guid);
-        state.cpp_types.erase(std::type_index{it->batch.cpp_type});
         state.types.erase(it->batch.native.id.value());
       }
     }
@@ -72,7 +71,7 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
         detail::pending_type implicit{id, batch.name, state.resource};
         auto status = implicit.set_static_data(&batch.native);
         if (!status)
-          status = registry_->stage_type(implicit, batch.cpp_type);
+          status = registry_->stage_type(implicit);
         if (status) {
           target.cause = status;
           return unexpected{target};
