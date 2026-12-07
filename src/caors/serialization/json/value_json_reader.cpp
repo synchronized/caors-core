@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "../detail/guided_decode.h"
+#include "../detail/value_container.h"
+#include "caors/base/deque.h"
 #include "caors/base/map.h"
 #include "caors/base/set.h"
-#include "../detail/guided_decode.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -14,6 +16,7 @@
 #include <charconv>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 namespace caors::serialization {
 namespace {
@@ -330,110 +333,18 @@ private:
     return true;
   }
 
-  bool record(std::size_t i, const envelope& env, std::size_t depth, core::value& out) {
-    const auto typed = env.contains("$type");
-    if (!(typed ? shape(i, env, {"$kind", "$type", "$value"}) : shape(i, env, {"$kind", "$value"})))
-      return false;
-    base::guid type;
-    if (typed && (!uuid(env.at("$type"), type) || !type))
-      return fail(env.at("$type"));
-    const auto payload = env.at("$value");
-    if (raw(payload) != "{")
-      return fail(payload);
-    base::vector<core::record_field> fields;
-    for (auto k = payload + 1; k < tokens_[payload].next; k = tokens_[k + 1].next) {
-      if (fields.size() >= limits_.max_container_items)
-        return fail(k, too_large());
-      auto& f = fields.emplace_back();
-      if (!string_at(k, f.name))
-        return false;
-      if (f.name.size() > limits_.max_string_bytes)
-        return fail(k, too_large());
-      if (!node(k + 1, depth + 1, f.content))
-        return false;
-    }
-    return publish(payload, core::value::record(type, fields), out);
-  }
+  // 每个复合节点在堆上保留一个构造帧，子节点完成后才发布父节点。
+  struct value_frame {
+    detail::value_container data;
+    core::value* output;
+    std::size_t origin;
+    std::size_t next;
+    std::size_t end;
+    std::optional<std::size_t> mapped;
+  };
+  using frames = base::deque<value_frame>;
 
-  bool sequence(std::size_t i, const envelope& env, std::size_t depth, core::value& out) {
-    if (!shape(i, env, {"$kind", "$mode", "$value"}))
-      return false;
-    base::string mode;
-    if (!string_at(env.at("$mode"), mode))
-      return false;
-    const bool identified = mode == "identified";
-    if (!identified && mode != "positional")
-      return fail(env.at("$mode"));
-    const auto payload = env.at("$value");
-    if (raw(payload) != "[")
-      return fail(payload);
-    base::vector<core::sequence_element> elements;
-    for (auto k = payload + 1; k < tokens_[payload].next; k = tokens_[k].next) {
-      if (elements.size() >= limits_.max_container_items)
-        return fail(k, too_large());
-      auto& element = elements.emplace_back();
-      auto child = k;
-      if (identified) {
-        envelope entry;
-        if (!members(k, entry) || !shape(k, entry, {"$id", "$value"}) ||
-            !uuid(entry.at("$id"), element.identity))
-          return false;
-        child = entry.at("$value");
-      }
-      if (!node(child, depth + 1, element.content))
-        return false;
-    }
-    return publish(payload,
-                   core::value::sequence(identified ? core::sequence_mode::identified
-                                                    : core::sequence_mode::positional,
-                                         elements),
-                   out);
-  }
-
-  bool map(std::size_t i, std::size_t depth, core::value& out) {
-    if (raw(i) != "[")
-      return fail(i);
-    base::vector<core::map_entry> entries;
-    for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k].next) {
-      if (entries.size() >= limits_.max_container_items)
-        return fail(k, too_large());
-      auto key = k + 1;
-      if (raw(k) != "[" || key >= tokens_[k].next)
-        return fail(k);
-      auto value = tokens_[key].next;
-      if (value >= tokens_[k].next || tokens_[value].next != tokens_[k].next)
-        return fail(k);
-      auto& entry = entries.emplace_back();
-      if (!node(key, depth + 1, entry.key) || !node(value, depth + 1, entry.content))
-        return false;
-    }
-    return publish(i, core::value::map(entries), out);
-  }
-
-  bool tagged(std::size_t i, const envelope& env, std::size_t depth, core::value& out) {
-    core::value_tag tag;
-    base::guid id;
-    if (env.contains("$type")) {
-      if (!shape(i, env, {"$kind", "$type", "$value"}) || !uuid(env.at("$type"), id))
-        return false;
-      tag = core::global_tag{id};
-    } else {
-      if (!shape(i, env, {"$kind", "$domain", "$case", "$value"}) || !uuid(env.at("$domain"), id))
-        return false;
-      std::uint32_t n{};
-      if (!numeric(env.at("$case"), raw(env.at("$case")), n))
-        return false;
-      tag = core::scoped_tag{id, n};
-    }
-    core::value value;
-    if (!node(env.at("$value"), depth + 1, value))
-      return false;
-    return publish(i, core::value::tagged(tag, std::move(value)), out);
-  }
-
-  bool node(std::size_t i, std::size_t depth, core::value& out) {
-    if (depth > limits_.max_depth)
-      return fail(i, errc::recursion_limit);
+  bool open_node(std::size_t i, core::value& out, frames& stack) {
     if (nodes_++ == limits_.max_nodes)
       return fail(i, too_large());
     envelope env;
@@ -446,12 +357,64 @@ private:
       return false;
     if (kind == "null")
       return shape(i, env, {"$kind"});
-    if (kind == "record")
-      return record(i, env, depth, out);
-    if (kind == "sequence")
-      return sequence(i, env, depth, out);
-    if (kind == "tagged")
-      return tagged(i, env, depth, out);
+    if (kind == "tagged") {
+      core::value_tag tag;
+      base::guid id;
+      if (env.contains("$type")) {
+        if (!shape(i, env, {"$kind", "$type", "$value"}) || !uuid(env.at("$type"), id))
+          return false;
+        tag = core::global_tag{id};
+      } else {
+        if (!shape(i, env, {"$kind", "$domain", "$case", "$value"}) || !uuid(env.at("$domain"), id))
+          return false;
+        std::uint32_t number{};
+        if (!numeric(env.at("$case"), raw(env.at("$case")), number))
+          return false;
+        tag = core::scoped_tag{id, number};
+      }
+      const auto child = env.at("$value");
+      stack.push_back({core::tagged_value{tag, {}}, &out, i, child, tokens_[child].next, {}});
+      return true;
+    }
+    if (kind == "record") {
+      const bool typed = env.contains("$type");
+      if (!(typed ? shape(i, env, {"$kind", "$type", "$value"})
+                  : shape(i, env, {"$kind", "$value"})))
+        return false;
+      base::guid type;
+      if (typed && (!uuid(env.at("$type"), type) || !type))
+        return fail(env.at("$type"));
+      const auto v = env.at("$value");
+      if (raw(v) != "{")
+        return fail(v);
+      stack.push_back({core::value_record{type, {}}, &out, v, v + 1, tokens_[v].next, {}});
+      return true;
+    }
+    if (kind == "sequence") {
+      if (!shape(i, env, {"$kind", "$mode", "$value"}))
+        return false;
+      base::string mode;
+      if (!string_at(env.at("$mode"), mode))
+        return false;
+      if (mode != "identified" && mode != "positional")
+        return fail(env.at("$mode"));
+      const auto v = env.at("$value");
+      if (raw(v) != "[")
+        return fail(v);
+      const auto order =
+          mode == "identified" ? core::sequence_mode::identified : core::sequence_mode::positional;
+      stack.push_back({core::value_sequence{order, {}}, &out, v, v + 1, tokens_[v].next, {}});
+      return true;
+    }
+    if (kind == "map") {
+      if (!shape(i, env, {"$kind", "$value"}))
+        return false;
+      const auto v = env.at("$value");
+      if (raw(v) != "[")
+        return fail(v);
+      stack.push_back({core::value_map{}, &out, v, v + 1, tokens_[v].next, {}});
+      return true;
+    }
     if (!shape(i, env, {"$kind", "$value"}))
       return false;
     const auto v = env.at("$value");
@@ -481,10 +444,87 @@ private:
       out = core::value{std::string_view{text}};
     } else if (kind == "binary")
       return binary(v, out);
-    else if (kind == "map")
-      return map(v, depth, out);
     else
       return fail(env.at("$kind"), errc::unsupported);
+    return true;
+  }
+
+  bool next_child(value_frame& parent, std::size_t& child, core::value*& output) {
+    const auto k = parent.next;
+    if (auto* record = std::get_if<core::value_record>(&parent.data)) {
+      if (record->fields.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      auto& field = record->fields.emplace_back();
+      if (!string_at(k, field.name))
+        return false;
+      if (field.name.size() > limits_.max_string_bytes)
+        return fail(k, too_large());
+      child = k + 1;
+      parent.next = tokens_[child].next;
+      output = &field.content;
+    } else if (auto* seq = std::get_if<core::value_sequence>(&parent.data)) {
+      if (seq->elements.size() >= limits_.max_container_items)
+        return fail(k, too_large());
+      auto& element = seq->elements.emplace_back();
+      child = k;
+      if (seq->mode == core::sequence_mode::identified) {
+        envelope entry;
+        if (!members(k, entry) || !shape(k, entry, {"$id", "$value"}) ||
+            !uuid(entry.at("$id"), element.identity))
+          return false;
+        child = entry.at("$value");
+      }
+      parent.next = tokens_[k].next;
+      output = &element.content;
+    } else if (auto* map = std::get_if<core::value_map>(&parent.data)) {
+      if (parent.mapped) {
+        child = *parent.mapped;
+        parent.mapped.reset();
+        output = &map->entries.back().content;
+      } else {
+        if (map->entries.size() >= limits_.max_container_items)
+          return fail(k, too_large());
+        child = k + 1;
+        if (raw(k) != "[" || child >= tokens_[k].next)
+          return fail(k);
+        const auto mapped = tokens_[child].next;
+        if (mapped >= tokens_[k].next || tokens_[mapped].next != tokens_[k].next)
+          return fail(k);
+        parent.mapped = mapped;
+        parent.next = tokens_[k].next;
+        output = &map->entries.emplace_back().key;
+      }
+    } else {
+      child = k;
+      parent.next = parent.end;
+      output = &std::get<core::tagged_value>(parent.data).content;
+    }
+    return true;
+  }
+
+  bool node(std::size_t i, std::size_t depth, core::value& out) {
+    if (depth > limits_.max_depth)
+      return fail(i, errc::recursion_limit);
+    frames stack;
+    if (!open_node(i, out, stack))
+      return false;
+    while (!stack.empty()) {
+      auto& parent = stack.back();
+      if (parent.next == parent.end && !parent.mapped) {
+        if (!publish(parent.origin, detail::finish_container(parent.data), *parent.output))
+          return false;
+        stack.pop_back();
+        continue;
+      }
+      std::size_t child;
+      core::value* output;
+      if (!next_child(parent, child, output))
+        return false;
+      if (stack.size() > limits_.max_depth - depth)
+        return fail(child, errc::recursion_limit);
+      if (!open_node(child, *output, stack))
+        return false;
+    }
     return true;
   }
 

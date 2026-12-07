@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/set.h"
 #include "../detail/guided_decode.h"
+#include "../detail/value_container.h"
+#include "caors/base/deque.h"
+#include "caors/base/set.h"
 #include "caors/core/value/numeric.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/messagepack/value.h"
@@ -307,7 +309,15 @@ private:
     out = std::move(*result);
     return true;
   }
-  bool composite(std::size_t size, std::size_t depth, value& out) {
+  struct value_frame {
+    detail::value_container data;
+    value* output;
+    std::size_t remaining;
+    bool mapped = false;
+  };
+  using frames = base::deque<value_frame>;
+
+  bool composite(std::size_t size, value& out, frames& stack) {
     std::uint64_t id{};
     if (!take(id) || id > static_cast<unsigned>(wrapper::scoped))
       return false;
@@ -317,19 +327,8 @@ private:
       mp::map_header h;
       if (size != 3 || !take(type) || !take(h) || !count(h.count))
         return false;
-      base::vector<core::record_field> fields;
-      for (std::size_t i = 0; i < h.count; ++i) {
-        std::string_view name;
-        if (!take(name))
-          return false;
-        if (name.size() > limits_.max_string_bytes)
-          return fail(large());
-        auto& field = fields.emplace_back();
-        field.name = name;
-        if (!node(depth + 1, field.content))
-          return false;
-      }
-      return publish(value::record(type, fields), out);
+      stack.push_back({core::value_record{type, {}}, &out, h.count});
+      return true;
     }
     case wrapper::positional:
     case wrapper::identified: {
@@ -337,21 +336,9 @@ private:
       mp::array_header h;
       if (size != 2 || !take(h) || !count(h.count))
         return false;
-      base::vector<core::sequence_element> items;
-      for (std::size_t i = 0; i < h.count; ++i) {
-        auto& e = items.emplace_back();
-        if (ids) {
-          mp::array_header pair;
-          if (!take(pair) || pair.count != 2 || !take(e.identity))
-            return false;
-        }
-        if (!node(depth + 1, e.content))
-          return false;
-      }
-      return publish(
-          value::sequence(ids ? core::sequence_mode::identified : core::sequence_mode::positional,
-                          items),
-          out);
+      const auto mode = ids ? core::sequence_mode::identified : core::sequence_mode::positional;
+      stack.push_back({core::value_sequence{mode, {}}, &out, h.count});
+      return true;
     }
     case wrapper::global:
     case wrapper::scoped: {
@@ -366,8 +353,8 @@ private:
           return false;
         tag = core::scoped_tag{domain, static_cast<std::uint32_t>(number)};
       }
-      value content;
-      return node(depth + 1, content) && publish(value::tagged(tag, std::move(content)), out);
+      stack.push_back({core::tagged_value{tag, {}}, &out, 1});
+      return true;
     }
     }
     return false;
@@ -610,35 +597,89 @@ private:
       return path_.branch(tag);
     return publish(value::tagged(tag, std::move(content)), out);
   }
-  bool node(std::size_t depth, value& out) {
+  bool next_node(std::size_t depth, mp::logical_token& item) {
     failure_.offset = length_ - input_.remaining();
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit);
     if (!limits_.max_nodes)
       return fail(large());
     --limits_.max_nodes;
-    mp::logical_token item;
-    if (!next(item))
-      return false;
-    return logical_content(item, depth, out);
+    return next(item);
   }
+
+  bool node(std::size_t depth, value& out) {
+    mp::logical_token item;
+    return next_node(depth, item) && logical_content(item, depth, out);
+  }
+
+  bool next_child(value_frame& parent, value*& out) {
+    if (auto* record = std::get_if<core::value_record>(&parent.data)) {
+      std::string_view name;
+      if (!take(name))
+        return false;
+      if (name.size() > limits_.max_string_bytes)
+        return fail(large());
+      auto& field = record->fields.emplace_back();
+      field.name = name;
+      out = &field.content;
+    } else if (auto* seq = std::get_if<core::value_sequence>(&parent.data)) {
+      auto& element = seq->elements.emplace_back();
+      if (seq->mode == core::sequence_mode::identified) {
+        mp::array_header pair;
+        if (!take(pair) || pair.count != 2 || !take(element.identity))
+          return false;
+      }
+      out = &element.content;
+    } else if (auto* map = std::get_if<core::value_map>(&parent.data)) {
+      if (!parent.mapped) {
+        out = &map->entries.emplace_back().key;
+        parent.mapped = true;
+        return true;
+      }
+      if (!map->entries.back().key.is_map_key())
+        return false;
+      parent.mapped = false;
+      out = &map->entries.back().content;
+    } else {
+      out = &std::get<core::tagged_value>(parent.data).content;
+    }
+    --parent.remaining;
+    return true;
+  }
+
   bool logical_content(const mp::logical_token& item, std::size_t depth, value& out) {
+    // 父帧在子节点完成前保持地址稳定，避免递归消耗 Web 宿主的调用栈。
+    frames stack;
+    if (!open_node(item, out, stack))
+      return false;
+    while (!stack.empty()) {
+      auto& parent = stack.back();
+      if (!parent.remaining) {
+        if (!publish(detail::finish_container(parent.data), *parent.output))
+          return false;
+        stack.pop_back();
+        continue;
+      }
+      value* child;
+      mp::logical_token token;
+      if (!next_child(parent, child) || !next_node(depth + stack.size(), token) ||
+          !open_node(token, *child, stack))
+        return false;
+    }
+    return true;
+  }
+
+  bool open_node(const mp::logical_token& item, value& out, frames& stack) {
     return std::visit(
         [&](auto v) -> bool {
           using T = decltype(v);
           if constexpr (std::same_as<T, mp::array_header>)
-            return composite(v.count, depth, out);
+            return composite(v.count, out, stack);
           else if constexpr (std::same_as<T, mp::map_header>) {
             if (!count(v.count) || v.count > limits_.max_nodes / 2)
               return fail(large());
-            base::vector<core::map_entry> entries;
-            for (std::size_t i = 0; i < v.count; ++i) {
-              auto& entry = entries.emplace_back();
-              if (!node(depth + 1, entry.key) || !entry.key.is_map_key() ||
-                  !node(depth + 1, entry.content))
-                return false;
-            }
-            return publish(value::map(entries), out);
+            stack.push_back({core::value_map{}, &out, v.count});
+            return true;
           } else {
             if constexpr (std::same_as<T, std::span<const std::byte>>) {
               if (v.size() > limits_.max_binary_bytes)
