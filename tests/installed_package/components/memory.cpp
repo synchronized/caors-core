@@ -13,6 +13,7 @@
 #include "caors/memory/resource.h"
 
 #include <algorithm>
+#include <limits>
 #include <string>
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -20,8 +21,31 @@
 #endif
 
 int main() {
-  const auto tag = caors::memory::register_memory_tag("consumer");
   using namespace caors::memory;
+  const auto original = memory_tag_table_statistics().limits;
+  if (set_memory_tag_limits({0, 20}))
+    return 10;
+  const auto no_slot = try_register_memory_tag("caors.string_name.x");
+  const auto fixed = try_register_memory_tag("caors.string_name");
+  if (no_slot || no_slot.error() != std::errc::no_buffer_space || !fixed ||
+      set_memory_tag_limits({0, 0}) ||
+      try_register_memory_tag("caors.string_name").value() != *fixed)
+    return 11;
+  if (set_memory_tag_limits({std::numeric_limits<std::uint32_t>::max(), 0}) !=
+          std::errc::invalid_argument ||
+      set_memory_tag_limits(original))
+    return 12;
+  const auto tag = register_memory_tag("consumer");
+  auto& internal = resource(*fixed);
+  auto& custom = resource(tag);
+  if (internal != custom || custom != internal || default_resource() != internal ||
+      internal != default_resource())
+    return 13;
+  const auto before = statistics(*fixed);
+  custom.deallocate(internal.allocate(16, 8), 16, 8);
+  if (statistics(*fixed).live_bytes != before.live_bytes ||
+      statistics(*fixed).deallocation_count != before.deallocation_count + 1)
+    return 14;
   const auto initial = memory_tag_table_statistics();
   constexpr std::string_view boundary_name = "consumer.quota.limit";
   const auto max_bytes = std::max(initial.longest_name_bytes, boundary_name.size());

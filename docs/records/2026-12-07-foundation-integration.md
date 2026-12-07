@@ -293,4 +293,6 @@ Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 分别从
 
 Web 静态构建另用独立进程在首次登记长名称的第 1、2、3 次分配分别注入 `bad_alloc`。三次均返回 `not_enough_memory`，已用条数、最长名称字节数不变；撤掉故障后均取得首个编号。
 
-两端各用全新进程将非空标签名额设为 0，再分别调用 `string_name::try_intern("cold.tag.test")` 和 `type_id_of<T>()`。前者在初始化内部统计标签时抛出 `system_error(no_buffer_space)`，后者触发 `terminate`。两项分别涉及 `caors.string_name` 和 `caors.type_identity`。内建统计标签的额度归属待定，这一结果阻塞整版验收。
+两端各用全新进程将非空标签名额设为 0，再分别调用 `string_name::try_intern("cold.tag.test")` 和 `type_id_of<T>()`。前者在初始化内部统计标签时抛出 `system_error(no_buffer_space)`，后者触发 `terminate`。两项分别涉及 `caors.string_name` 和 `caors.type_identity`。这一结果复现于 `4cb77875`，随后确定这两个固定标签独立于游戏额度。
+
+修复后，Windows MSVC 共享 Release 和单线程 Emscripten 静态 Release 均用新安装的包启动独立进程，在首次使用 Identity 前把条数和名称字节额度都设为 0。两端的字符串驻留与类型 ID 分别记入各自的内建标签，自定义用量始终为零。同前缀的自定义名称仍受限，内建与自定义 PMR 可配对释放。两项消费测试各连续通过 5 次，Windows 宿主与 DLL 的 PMR 专项连续通过 10 次。[Identity 消费程序](../../tests/installed_package/components/identity.cpp) · [Memory 消费程序](../../tests/installed_package/components/memory.cpp)

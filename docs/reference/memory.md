@@ -29,7 +29,7 @@
 
 `register_memory_tag(name)` 登记并复制名称，相同文本在同一 Runtime 内取得相同的 32 位编号。空名称对应默认标签 0。`resource(tag)` 返回该标签的稳定 PMR，宿主与 DLL 可共用。使用相同 Runtime 的两个标签资源等价，容器可以在满足其余标准前置条件时交换缓冲区。
 
-宿主和插件共用一张标签表。默认最多登记 1024 个非空标签，每个名称最长 255 字节。游戏可以在启动时用 `set_memory_tag_limits({max_entries, max_name_bytes})` 调整。低于当前标签数或已登记的最长名称时返回 `invalid_argument`，并保留原设置。`memory_tag_table_statistics()` 在同一时刻读取这两项用量及上限。空名称不占额度。
+宿主和插件共用一张标签表。默认可登记 1024 个自定义标签，每个名称最长 255 字节。游戏可以在启动时用 `set_memory_tag_limits({max_entries, max_name_bytes})` 调整。低于当前标签数或已登记的最长名称时返回 `invalid_argument`，并保留原设置。`memory_tag_table_statistics()` 在同一时刻读取这两项用量及上限。默认标签 0 和两个按完整名称预留的内建标签 `caors.string_name`、`caors.type_identity` 都有独立统计。三者均可在自定义额度为 `{0, 0}` 时取得，查询用量只计自定义标签。32 位编号扣除这三项后，最多可配置 4,294,967,293 个自定义标签。
 
 固定的必需标签可在启动时用 `register_memory_tag()` 登记并缓存编号。首次登记需要复制文本和建立索引，分配失败抛出 `std::bad_alloc`，超过额度抛出 `std::system_error`，禁用异常的构建在必需登记失败时终止。已有名称在额度用尽后仍可取。
 

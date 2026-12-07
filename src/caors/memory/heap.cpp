@@ -9,6 +9,7 @@
 #include "caors/base/config.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <bit>
 #include <cstddef>
@@ -31,6 +32,13 @@ namespace {
   std::abort();
 #endif
 }
+
+// 下标是本 Runtime 的保留编号。对应资源在静态存储中，无需初始化动态登记表。
+constexpr std::array<std::string_view, 3> fixed_names{"", "caors.string_name",
+                                                      "caors.type_identity"};
+constexpr auto first_dynamic_id = static_cast<std::uint32_t>(fixed_names.size());
+constexpr auto max_dynamic_entries =
+    std::numeric_limits<std::uint32_t>::max() - (first_dynamic_id - 1);
 
 class tagged_resource;
 constinit std::atomic<tagged_resource*> named_resources{nullptr};
@@ -123,22 +131,29 @@ private:
     release_block<pmr_header>(ptr, bytes, alignment, block_header<pmr_header>(ptr).origin);
   }
 
-  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
-    if (&other == &default_resource()) {
-      return true;
-    }
-    // 按本 Runtime 已发布的实际地址判断，可安全查询外部 PMR，无需 RTTI。
-    for (auto* peer = named_resources.load(std::memory_order_acquire); peer; peer = peer->next_) {
-      if (peer == &other) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override;
 
   tagged_resource* next_ = nullptr;
   std::atomic<std::size_t> live_{}, peak_{}, allocations_{}, frees_{};
 };
+
+auto& fixed_resources() noexcept {
+  return caors::detail::process_lifetime_instance<
+      std::array<tagged_resource, fixed_names.size()>>();
+}
+
+bool tagged_resource::do_is_equal(const std::pmr::memory_resource& other) const noexcept {
+  for (const auto& fixed : fixed_resources()) {
+    if (&fixed == &other)
+      return true;
+  }
+  // 按本 Runtime 已发布的实际地址判断，可安全查询外部 PMR，无需 RTTI。
+  for (auto* peer = named_resources.load(std::memory_order_acquire); peer; peer = peer->next_) {
+    if (peer == &other)
+      return true;
+  }
+  return false;
+}
 
 struct named_resource {
   explicit named_resource(std::uint32_t number) noexcept : id(number) {}
@@ -155,7 +170,8 @@ public:
 
   std::error_code set_limits(memory_tag_limits limits) {
     std::lock_guard lock(mutex_);
-    if (limits.max_entries < by_id_.size() || limits.max_name_bytes < longest_name_bytes_)
+    if (limits.max_entries > max_dynamic_entries || limits.max_entries < by_id_.size() ||
+        limits.max_name_bytes < longest_name_bytes_)
       return std::make_error_code(std::errc::invalid_argument);
     limits_ = limits;
     return {};
@@ -171,7 +187,7 @@ public:
     }
     if (by_id_.size() >= limits_.max_entries || by_id_.size() >= by_id_.max_size())
       return unexpected{std::make_error_code(std::errc::no_buffer_space)};
-    const auto id = static_cast<std::uint32_t>(by_id_.size() + 1);
+    const auto id = static_cast<std::uint32_t>(by_id_.size() + first_dynamic_id);
     std::pmr::string key{names_.get_allocator().resource()};
     if (name.size() > key.max_size())
       return unexpected{std::make_error_code(std::errc::value_too_large)};
@@ -194,7 +210,7 @@ public:
 
   tagged_resource& lookup(std::uint32_t id) {
     std::lock_guard lock(mutex_);
-    return *by_id_.at(id - 1);
+    return *by_id_.at(id - first_dynamic_id);
   }
 
 private:
@@ -208,9 +224,8 @@ private:
 };
 
 tagged_resource& tag_resource(memory_tag tag) {
-  if (tag == memory_tag{}) {
-    return caors::detail::process_lifetime_instance<tagged_resource>();
-  }
+  if (tag.value() < first_dynamic_id)
+    return fixed_resources()[tag.value()];
   return caors::detail::process_lifetime_instance<tag_registry>().lookup(tag.value());
 }
 
@@ -231,8 +246,10 @@ std::error_code set_memory_tag_limits(memory_tag_limits limits) {
 }
 
 result<memory_tag, std::error_code> try_register_memory_tag(std::string_view name) {
-  if (name.empty())
-    return memory_tag{};
+  for (std::uint32_t id = 0; id < first_dynamic_id; ++id) {
+    if (name == fixed_names[id])
+      return memory_tag{id};
+  }
 #if CAORS_HAS_EXCEPTIONS
   try {
 #endif
@@ -258,9 +275,7 @@ memory_tag register_memory_tag(std::string_view name) {
   allocation_failure();
 }
 
-memory_resource& default_resource() noexcept {
-  return caors::detail::process_lifetime_instance<tagged_resource>();
-}
+memory_resource& default_resource() noexcept { return fixed_resources().front(); }
 
 memory_resource& resource(memory_tag tag) { return tag_resource(tag); }
 

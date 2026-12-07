@@ -35,20 +35,21 @@ struct memory_tag_statistics {
   std::size_t deallocation_count;
 };
 
-/** @brief 同一 Runtime 共享的非空标签数和单名原始字节数上限。 */
+/** @brief 宿主与插件共享的自定义标签数和单名原始字节数上限。默认及两个内建标签另行保留。 */
 struct memory_tag_limits {
   std::uint32_t max_entries = 1024;
   std::size_t max_name_bytes = 255;
 };
 
-/** @brief 在同一把锁下读取的登记额度、非空标签数及最长名称字节数。 */
+/** @brief 在同一把锁下读取的自定义标签额度、已用数及最长名称字节数。 */
 struct memory_tag_table_stats {
   memory_tag_limits limits;
   std::size_t entries;
   std::size_t longest_name_bytes;
 };
 
-/** @brief 运行时调整登记额度。低于任一现有用量时返回 invalid_argument 并保留原额度。 */
+/** @brief 运行时调整登记额度。低于现有用量或条数超过可用编号数时返回 invalid_argument
+ * 并保留原额度。 */
 [[nodiscard]] CAORS_API std::error_code set_memory_tag_limits(memory_tag_limits limits);
 
 /** @brief 并发安全地读取宿主和插件共享的登记用量。 */
