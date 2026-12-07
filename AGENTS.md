@@ -103,6 +103,7 @@ ctest --preset linux-clang-debug
    - 新功能使用 `feature/<topic>`；
    - 缺陷修复使用 `fix/<topic>`；
    - 文档或工程维护使用 `docs/<topic>`、`chore/<topic>`。
+   - 新增 worktree 统一放在主检出根目录的 `.worktrees/<主题>`，创建与回收见[开发流程](docs/guides/development.md#工作树)。
 2. 先阅读相关源码、构建文件和现有文档，明确改动边界和验证方式。
 3. 在同一分支内完成相关小提交；不要为每个机械修改创建独立长期分支。
 4. 实施最小必要修改，运行格式化、构建或测试等可用验证。

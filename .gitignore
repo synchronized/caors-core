@@ -4,6 +4,9 @@
 build/
 out/
 
+/.worktrees/
+.codex*
+
 CMakeUserPresets.json
 compile_commands.json
 
