@@ -24,6 +24,7 @@ add_executable(caors_web_protocol_test
   ../diagnostics/logger/logger_test.cpp
   ../diagnostics/trace/trace_test.cpp
   ../events/dispatcher/dispatcher_test.cpp
+  ../integration/events_execution/events_execution_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
   ../serialization/messagepack/map_key_test.cpp
   ../serialization/value_depth/record_depth_test.cpp

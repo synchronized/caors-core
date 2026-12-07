@@ -200,6 +200,24 @@ scene_events.update(); // 在宿主线程派发已接纳事件。
 - dispatcher 的订阅入口沿用 signal 的目标所有权规则。
 - 事件类型 key 只用于当前进程内队列索引，不是稳定类型 ID，不能用于序列化或跨模块协议。
 
+## 在指定执行器处理事件
+
+链接 `caors::events_execution` 并包含 `caors/integration/events_execution.h`。例如，加载线程可发布一条拥有资源 ID 的通知，游戏线程在下一次轮询时更新场景。只对需要切换线程的订阅调用 `connect_on`。
+
+```cpp
+auto connection = caors::integration::connect_on(
+    events.sink<resource_reloaded>(), caors::execution::executor_ref{game_thread},
+    [&](const resource_reloaded& event) noexcept { scene.mark_dirty(event.guid); },
+    [&](caors::execution::submit_error reason, caors::execution::work_item&& work) {
+      if (reason == caors::execution::submit_error::full)
+        pending.push_back(std::move(work)); // 发布方保存，腾出席位后再投递。
+    });
+```
+
+发布时，每份此类订阅复制一份事件。副本必须拥有稍后使用的数据；较大的只读载荷可使用 `std::shared_ptr<const T>`。执行器接纳后持有工作项，运行时以 `const Event&` 调用接收函数。多个工作项共享同一个接收函数实例，线程池可能并发调用它；需要串行处理时选择主线程队列或串行执行器。接收函数须为 `noexcept`。复制或分配失败抛出的异常沿同步发布调用栈传播。
+
+拒绝回调在发布线程运行。回调可丢弃工作，也可移动保存，稍后用 `game_thread.try_post(std::move(work))` 重试。这样只补送给这一位监听者。示例中的 `pending` 由发布方管理，队列关闭时示例选择丢弃。宿主在事件源所属线程断开连接，已接纳及保留待重试的工作仍可运行。释放场景、卸载插件前，先停止新投递，再排空已接纳的任务，处理或销毁宿主保留的工作项，确保回调、外部借用和载荷析构所需代码都还有效。[可运行的重试示例](../../tests/installed_package/components/events_execution.cpp)
+
 ## 跨插件共享事件
 
 宿主和插件使用同一份 Runtime、兼容的 C++ ABI 及公共头中的事件定义。宿主可在加载需要该事件的插件时按需声明队列，把返回值和派发器传给插件。重复声明复用同一队列。
