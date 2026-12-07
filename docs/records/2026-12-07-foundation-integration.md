@@ -238,3 +238,9 @@ Windows 本地 `caors.serialization.api` 和 `caors.serialization.codec` 通过�
 Windows x64 MSVC 19.41 共享 Release 中，宿主加载真实 DLL，由插件登记私有玩家类型、分数字段和带析构探针的注册元数据。临时注册构建器和宿主的计划集持有者退出后，只剩线程池任务持有旧计划集。用信号量把读档停在插件 setter 内，宿主关闭线程池并确认新投递得到 `submit_error::closed`。放行后依次观察到 setter 完成、接收存档的玩家析构、旧注册代元数据析构，宿主 join 返回后才关闭动态库。DLL 静态对象的析构回调确认映像实际卸载。
 
 `caors.serialization.plugin_lifetime` 连续通过 25 次，每次分别加载插件测试分数 42 和 -1。正数成功写入，负数返回 `invalid_field` 和路径 `score`，两次卸载顺序相同。线程池、Meta 模块寿命、Platform 回调寿命、序列化 API、Codec 与本用例共 6 项 CTest 通过。Linux ELF 的真实卸载仍待平台集成时复验，本机未启用 WSL；单线程 Web 不支持动态库，此项不适用。[宿主](../../tests/serialization/plugin_lifetime/host.cpp) · [插件](../../tests/serialization/plugin_lifetime/plugin.cpp)
+
+### 内存分配观测与日志接入
+
+正式的 `debug_tracking_resource` 接入 P01 的静止期观察器。回调中遍历源资源的存活表，并在源资源和另一资源各申请、归还内存。收到两个外层事件，两个资源各省略四个嵌套通知，实际块全部归还。无效对齐和注销后的操作均未发出通知。Windows x64 MSVC 共享 Release 的并发用例让两个线程同时进入同一观察器，均完成嵌套分配；整组 `caors.memory.debug_tracking` 连续通过 25 次。单线程 Emscripten 静态 Release 的 Web 协议用例覆盖同线程跨资源重入。[观察器测试](../../tests/memory/debug_tracking/observer_test.cpp)
+
+两端分别从新安装目录构建独立消费程序，仅链接 `caors::memory_diagnostics`。验证 debug 级别过滤、一对分配与释放记录的大小和对齐、缓冲已满后丢弃两条、注销后停止通知，以及写入时预分配缓冲的资源分配次数保持不变。Windows 的既有日志测试以及两端的基础模块依赖检查均通过。[消费程序](../../tests/installed_package/components/memory_diagnostics.cpp)

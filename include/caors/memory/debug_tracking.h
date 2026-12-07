@@ -74,6 +74,15 @@ struct debug_tracking_state;
  */
 class CAORS_API debug_tracking_resource final : public memory_resource {
 public:
+  /** @brief 成功登记或归还的逻辑分配，对应统计更新后通知。 */
+  enum class event_kind { allocated, deallocated };
+  /** @brief 传入登记的大小（零字节按一字节）和对齐。回调可并发，在索引锁外执行。 */
+  using event_fn = void (*)(event_kind, std::size_t size, std::size_t alignment, void*) noexcept;
+  /** @brief 静止期安装观察器，传空函数注销。上下文和回调代码须活到所有在途调用结束。 */
+  void set_event_observer(event_fn observer, void* context = nullptr) noexcept;
+  /** @brief 因本线程已在执行内存观察器而省略的本资源通知数，达到最大值后饱和。 */
+  [[nodiscard]] std::size_t dropped_events() const noexcept;
+
   using record_fn = void (*)(const memory_debug_record& record, void* user_data);
   using violation_fn = void (*)(const memory_debug_violation& violation, void* user_data) noexcept;
 

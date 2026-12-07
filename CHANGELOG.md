@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- `debug_tracking_resource` 支持在静止期安装分配与释放观察器。游戏可通过 `caors::memory_diagnostics` 把选定资源的事件写入现有日志缓冲。[接入示例](docs/reference/diagnostics.md#把分配事件写入日志)
+
 - 游戏可用 `caors/identity/type_declaration.h` 声明业务类型名和 GUID，无需包含容器或链接 Runtime。[类型声明](docs/reference/traits.md#类型名称与稳定-guid)
 
 - Meta 方法匹配在启用异常时向调用方传播临时分配异常，`method::matches_arguments` 的两个重载已移除 `noexcept`。宿主与插件应一起重编译。[方法参数转换](docs/reference/meta-properties-and-methods.md)

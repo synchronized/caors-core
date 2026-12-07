@@ -446,6 +446,8 @@ caors::containers::vector<caors::memory::memory_debug_record> records = caors::m
 debug.deallocate(ptr, 128, 64);
 ```
 
+调试资源在成功登记分配或归还已登记的块后，通过 `set_event_observer` 通知操作种类、登记大小与对齐。回调在索引锁外同步执行，可查询存活记录。仅在没有在途分配、释放和回调时安装或注销；多个线程可并发调用同一观察器。同一线程在回调内再次分配或释放时，各个已安装观察器的资源仍独立记账，嵌套通知累计到对应资源的 `dropped_events()`。[接入 Diagnostics](diagnostics.md#把分配事件写入日志)
+
 如果通过普通 `allocate()` 入口使用 `debug_tracking_resource`，资源仍会记录存活分配、大小和对齐，但不会有调用点标签。
 
 释放时如果找不到对应记录，资源会把它计入 `invalid_deallocation_count`，并且不会继续转发到底层后端，避免重复释放或野指针释放继续破坏堆。释放传入的 size 或 alignment 与原始记录不一致时，会计入 `mismatched_deallocation_count`，并使用原始记录释放上游内存。

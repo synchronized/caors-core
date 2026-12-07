@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstring>
+#include <limits>
 #include <mutex>
 
 namespace caors::memory {
@@ -95,6 +96,9 @@ struct debug_tracking_state {
   memory_debug_options options;
   mutable std::mutex mutex;
   std::pmr::unordered_map<void*, debug_allocation_record> allocations;
+  debug_tracking_resource::event_fn observer = nullptr;
+  void* observer_context = nullptr;
+  std::atomic<std::size_t> dropped{0};
   debug_tracking_resource::violation_fn violation_callback = nullptr;
   void* violation_user_data = nullptr;
   std::atomic<std::size_t> allocation_count{0};
@@ -109,6 +113,35 @@ struct debug_tracking_state {
   std::atomic<std::size_t> front_guard_corruption_count{0};
   std::atomic<std::size_t> back_guard_corruption_count{0};
 };
+
+namespace {
+void notify(debug_tracking_state& state, debug_tracking_resource::event_kind kind,
+            const memory_debug_record& record) noexcept {
+  if (!state.observer)
+    return;
+  // 同一 Runtime 内的所有调试资源共享线程重入保护，其他线程仍可并发通知。
+  thread_local bool in_observer = false;
+  if (in_observer) {
+    auto count = state.dropped.load(std::memory_order_relaxed);
+    while (count != std::numeric_limits<std::size_t>::max() &&
+           !state.dropped.compare_exchange_weak(count, count + 1, std::memory_order_relaxed)) {
+    }
+    return;
+  }
+  in_observer = true;
+  state.observer(kind, record.size, record.alignment, state.observer_context);
+  in_observer = false;
+}
+} // namespace
+
+void debug_tracking_resource::set_event_observer(event_fn observer, void* context) noexcept {
+  state_->observer = observer;
+  state_->observer_context = context;
+}
+
+std::size_t debug_tracking_resource::dropped_events() const noexcept {
+  return state_->dropped.load(std::memory_order_relaxed);
+}
 
 debug_tracking_resource::debug_tracking_resource(memory_resource* upstream)
     : debug_tracking_resource(upstream, memory_debug_options{}) {}
@@ -290,6 +323,7 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
   state_->bytes_deallocated.fetch_add(record.public_record.size, std::memory_order_relaxed);
   state_->live_allocation_count.fetch_sub(1, std::memory_order_relaxed);
   detail::subtract_saturating(state_->bytes_in_use, record.public_record.size);
+  notify(*state_, event_kind::deallocated, record.public_record);
 
   if (violation_callback != nullptr) {
     for (std::size_t index = 0; index < violation_count; ++index) {
@@ -379,6 +413,7 @@ void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size
   const std::size_t in_use =
       state_->bytes_in_use.fetch_add(normalized_size, std::memory_order_relaxed) + normalized_size;
   detail::update_peak(state_->peak_bytes_in_use, in_use);
+  notify(*state_, event_kind::allocated, record.public_record);
 
   return record.public_record.ptr;
 }

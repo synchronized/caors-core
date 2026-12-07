@@ -6,6 +6,7 @@ if(NOT EMSCRIPTEN)
 endif()
 add_subdirectory(../async/frame async-frame)
 add_executable(caors_web_protocol_test
+  ../memory/debug_tracking/observer_test.cpp
   ../containers/slot_map/slot_map_test.cpp
   ../math/basic/checked_normalize_test.cpp
   ../math/basic/checked_projection_test.cpp
