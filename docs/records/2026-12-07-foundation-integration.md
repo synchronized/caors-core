@@ -304,3 +304,11 @@ Web 静态构建另用独立进程在首次登记长名称的第 1、2、3 次�
 Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 从新安装包运行独立宿主、Memory 和 Identity 三项消费测试，每项连续通过 5 次。另将正式 `heap.cpp` 和同一宿主直接编入 MSVC 的静态 CRT 可执行文件，/MT Release 与 /MTd Debug 各通过一次。Windows 的 PMR 跨 DLL 专项连续通过 10 次，基础包含检查及其自测、Memory 后端、分配器和字符串驻留回归均通过。
 
 Web 静态宿主在链接时拦截 `posix_memalign`，分别验证普通分配失败后的计数与重试、标签注册各分配点失败后的回滚与重试。该 Web 构建的全部 11 项 CTest 通过，包含公共头、场景宿主及协议测试。[原始分配故障测试](../../tests/web/heap_allocation_test.cpp) 整版 Linux 与跨平台发布矩阵仍待执行。
+
+### 标签累计次数跨越 32 位与 64 位边界
+
+Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 均通过[计数边界用例](../../tests/memory/backend/tag_counter_test.cpp)。两端另将正式堆实现复制到独立测试工程，仅将分配、释放计数的初值设为 `UINT64_MAX - 1`。普通堆分配 24 字节、PMR 分配 96 字节后，活动载荷为 120 字节；普通释放和跨标签释放后再完成一次分配、释放，两个次数均停在最大值，峰值为 120，活动载荷为 0，对方标签的释放次数仍为原值。
+
+Windows 的四个线程同时对一个标签执行普通堆分配及跨资源 PMR 释放，最终各累计 4096 次。两端从新安装包构建 Memory、Identity 和替换全局分配函数的宿主，检查公开字段类型与运行结果。Windows 的后端、跨 DLL 和包含边界测试，以及 Web 的协议、场景宿主、原始分配故障测试均通过。[并发归属测试](../../tests/memory/pmr_boundary/host.cpp) · [安装消费](../../tests/installed_package/components/memory.cpp)
+
+同机对照基线 `216f1a02`。Release 消费程序缓存同一标签的 PMR，对 64 字节、16 字节对齐的块连续申请并释放。每轮 30 万对，取 11 轮的中位数，新旧各启动三个进程交错测量。每对耗时的三个进程中位数再取中位数，Windows 单线程从 77.26 到 74.95 ns，单线程 Web 从 59.28 到 59.86 ns。Windows 四线程竞争同一标签时从 104.09 到 128.95 ns，基线三次为 96.15–266.03 ns，本次三次为 121.25–139.32 ns。该竞争样本波动较大，不能据此确定生产负载的开销。

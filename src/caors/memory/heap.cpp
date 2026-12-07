@@ -5,6 +5,7 @@
 #include "caors/memory/default_resource.h"
 
 #include "../detail/process_lifetime.h"
+#include "tag_counter.h"
 
 #include "caors/base/config.h"
 
@@ -140,7 +141,7 @@ private:
     void* block = heap_upstream().allocate(prefix + payload, alignment);
     auto* ptr = static_cast<std::byte*>(block) + prefix;
     ::new (static_cast<void*>(ptr - sizeof(Header))) Header(header);
-    allocations_.fetch_add(1, std::memory_order_relaxed);
+    detail::increment_tag_count(allocations_);
     const auto live = live_.fetch_add(bytes, std::memory_order_relaxed) + bytes;
     auto peak = peak_.load(std::memory_order_relaxed);
     while (peak < live && !peak_.compare_exchange_weak(peak, live, std::memory_order_relaxed)) {
@@ -155,7 +156,7 @@ private:
     const auto prefix = prefix_size<Header>(alignment);
     void* block = static_cast<std::byte*>(ptr) - prefix;
     origin->live_.fetch_sub(bytes, std::memory_order_relaxed);
-    origin->frees_.fetch_add(1, std::memory_order_relaxed);
+    detail::increment_tag_count(origin->frees_);
     heap_upstream().deallocate(block, prefix + std::max(bytes, std::size_t{1}), alignment);
   }
 
@@ -170,7 +171,8 @@ private:
   bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override;
 
   tagged_resource* next_ = nullptr;
-  std::atomic<std::size_t> live_{}, peak_{}, allocations_{}, frees_{};
+  std::atomic<std::size_t> live_{}, peak_{};
+  std::atomic<std::uint64_t> allocations_{}, frees_{};
 };
 
 auto& fixed_resources() noexcept {

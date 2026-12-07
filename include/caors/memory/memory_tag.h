@@ -27,12 +27,12 @@ private:
   std::uint32_t value_{};
 };
 
-/** @brief 并发统计的逐项采样；字节数只包含调用方请求的载荷。 */
+/** @brief 并发统计的逐项采样。字节数只计请求载荷；累计次数达到 UINT64_MAX 后保持该值，表示至少这么多次。 */
 struct memory_tag_statistics {
   std::size_t live_bytes;
   std::size_t peak_bytes;
-  std::size_t allocation_count;
-  std::size_t deallocation_count;
+  std::uint64_t allocation_count;
+  std::uint64_t deallocation_count;
 };
 
 /** @brief 宿主与插件共享的自定义标签数和单名原始字节数上限。默认及两个内建标签另行保留。 */

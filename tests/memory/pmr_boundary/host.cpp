@@ -331,6 +331,37 @@ TEST_CASE("内存标签支持跨线程过对齐释放，拒绝溢出后余额不
   CHECK(statistics(releasing).deallocation_count == other.deallocation_count);
 }
 
+TEST_CASE("并发普通堆和跨标签 PMR 释放累计到原标签") {
+  using namespace caors::memory;
+  const auto origin = register_memory_tag("counter.concurrent.origin");
+  const auto peer = register_memory_tag("counter.concurrent.peer");
+  const auto before = statistics(origin);
+  const auto peer_before = statistics(peer);
+  auto& from = resource(origin);
+  auto& to = resource(peer);
+  constexpr unsigned thread_count = 4;
+  constexpr unsigned iterations = 512;
+  std::barrier start{thread_count};
+  {
+    std::array<std::jthread, thread_count> workers;
+    for (auto& worker : workers) {
+      worker = std::jthread([&] {
+        start.arrive_and_wait();
+        for (unsigned i = 0; i < iterations; ++i) {
+          heap_deallocate(heap_allocate(0, 8, origin));
+          to.deallocate(from.allocate(16, 8), 16, 8);
+        }
+      });
+    }
+  }
+  const auto after = statistics(origin);
+  constexpr auto operations = 2 * iterations * thread_count;
+  CHECK(after.allocation_count == before.allocation_count + operations);
+  CHECK(after.deallocation_count == before.deallocation_count + operations);
+  CHECK(after.live_bytes == before.live_bytes);
+  CHECK(statistics(peer).deallocation_count == peer_before.deallocation_count);
+}
+
 TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
   const auto tag = caors::memory::register_memory_tag("caors.test.heap.dll");
   const auto before = caors::memory::statistics(tag);

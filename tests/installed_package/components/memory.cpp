@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <limits>
 #include <string>
+#include <type_traits>
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
 #error "Memory 向调用方传播了 GLM 设置"
@@ -22,6 +23,8 @@
 
 int main() {
   using namespace caors::memory;
+  static_assert(std::is_same_v<decltype(memory_tag_statistics::allocation_count), std::uint64_t>);
+  static_assert(std::is_same_v<decltype(memory_tag_statistics::deallocation_count), std::uint64_t>);
   const auto original = memory_tag_table_statistics().limits;
   if (set_memory_tag_limits({0, 20}))
     return 10;
