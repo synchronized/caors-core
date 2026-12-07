@@ -3,9 +3,10 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
+#include "caors/memory/resource/default_resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/detail/method/ops.h"
 
@@ -30,8 +31,8 @@ namespace caors::meta::detail {
 struct method_data final {
   string_name name{};
   const method_ops* ops = nullptr;
-  vector<any> default_arguments{};
-  vector<string_name> parameter_names{};
+  caors::containers::vector<any> default_arguments{};
+  caors::containers::vector<string_name> parameter_names{};
   memory::unique_ptr<metadata_set> metadata{};
   core::erased_storage state{};
 
@@ -39,13 +40,13 @@ struct method_data final {
 
   template <typename Callable>
   method_data(string_name method_name, const method_ops& operations, Callable&& callable,
-                memory::memory_resource* resource = nullptr)
+              memory::memory_resource* resource = nullptr)
       : name(method_name), ops(&operations),
         default_arguments(
-            memory::allocator<any>{resource ? resource : &base::default_resource()}),
-        parameter_names(memory::allocator<string_name>{
-            resource ? resource : &base::default_resource()}),
-        state(resource ? *resource : base::default_resource()) {
+            memory::allocator<any>{resource ? resource : &memory::default_resource()}),
+        parameter_names(
+            memory::allocator<string_name>{resource ? resource : &memory::default_resource()}),
+        state(resource ? *resource : memory::default_resource()) {
     state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
   }
 
@@ -144,11 +145,11 @@ private:
   [[nodiscard]] argument default_argument_for_parameter(std::size_t parameter_index,
                                                         const registry* context) const;
 
-  [[nodiscard]] vector<argument>
+  [[nodiscard]] caors::containers::vector<argument>
   complete_positional_arguments(std::span<const argument> arguments,
                                 argument_resolution_options options) const;
 
-  [[nodiscard]] vector<argument>
+  [[nodiscard]] caors::containers::vector<argument>
   normalize_named_arguments(std::span<const named_argument> arguments,
                             argument_resolution_options options) const;
 };

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/memory_resource.h"
+#include "caors/memory/resource/memory_resource.h"
 #include "caors/platform/virtual_memory.h"
 
 namespace caors::memory {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/map.h"
-#include "caors/base/set.h"
+#include "caors/containers/map.h"
+#include "caors/containers/set.h"
 #include "plan_set_data.h"
 
 #include "caors/serialization/error.h"
@@ -37,9 +37,10 @@ template <typename F> void remap_children(schema_node& shape, F map) {
 }
 
 // 只将 Codec 根可达的节点接入计划。根本身使用已为原生类型预留的下标。
-void import_codec(const data_schema& schema, std::size_t root, base::vector<schema_node>& output) {
-  base::map<std::size_t, std::size_t> indices{{schema.root(), root}};
-  base::vector<std::size_t> pending{schema.root()};
+void import_codec(const data_schema& schema, std::size_t root,
+                  containers::vector<schema_node>& output) {
+  containers::map<std::size_t, std::size_t> indices{{schema.root(), root}};
+  containers::vector<std::size_t> pending{schema.root()};
   for (std::size_t i = 0; i < pending.size(); ++i) {
     auto source = pending[i];
     auto shape = schema.nodes()[source];
@@ -55,17 +56,17 @@ void import_codec(const data_schema& schema, std::size_t root, base::vector<sche
   }
 }
 
-bool equivalent(const base::vector<schema_node>& nodes, std::size_t left, std::size_t right) {
+bool equivalent(const containers::vector<schema_node>& nodes, std::size_t left, std::size_t right) {
   using pair = std::pair<std::size_t, std::size_t>;
-  base::set<pair> seen;
-  base::vector<pair> pending{{left, right}};
+  containers::set<pair> seen;
+  containers::vector<pair> pending{{left, right}};
   while (!pending.empty()) {
     const auto [a, b] = pending.back();
     pending.pop_back();
     if (a == b || !seen.emplace(a, b).second)
       continue;
     auto lhs = nodes[a], rhs = nodes[b];
-    base::vector<std::size_t> children;
+    containers::vector<std::size_t> children;
     remap_children(lhs, [&](std::size_t i) {
       children.push_back(i);
       return children.size() - 1;
@@ -82,10 +83,10 @@ bool equivalent(const base::vector<schema_node>& nodes, std::size_t left, std::s
   return true;
 }
 
-result<data_schema, schema_error> freeze_format(base::vector<schema_node>& nodes,
+result<data_schema, schema_error> freeze_format(containers::vector<schema_node>& nodes,
                                                 std::size_t root) {
-  base::map<base::guid, std::size_t> named;
-  base::map<std::size_t, std::size_t> aliases;
+  containers::map<base::guid, std::size_t> named;
+  containers::map<std::size_t, std::size_t> aliases;
   for (std::size_t i = 0; i < nodes.size(); ++i) {
     if (auto* r = std::get_if<schema_record>(&nodes[i]); r && r->type) {
       auto [it, added] = named.emplace(r->type, i);
@@ -98,8 +99,8 @@ result<data_schema, schema_error> freeze_format(base::vector<schema_node>& nodes
   }
   if (aliases.empty())
     return data_schema::build(nodes, root);
-  base::vector<std::size_t> indices(nodes.size());
-  base::vector<schema_node> unique;
+  containers::vector<std::size_t> indices(nodes.size());
+  containers::vector<schema_node> unique;
   for (std::size_t i = 0; i < nodes.size(); ++i) {
     if (auto it = aliases.find(i); it != aliases.end()) {
       indices[i] = indices[it->second];
@@ -118,9 +119,9 @@ result<data_schema, schema_error> freeze_format(base::vector<schema_node>& nodes
 result<detail::format_plan, schema_error> detail::compile_format(const plan_set_data& data,
                                                                  std::size_t index) {
   bool direct_io = true;
-  base::map<std::size_t, std::size_t> indices;
-  base::vector<std::pair<std::size_t, std::size_t>> pending;
-  base::vector<schema_node> nodes;
+  containers::map<std::size_t, std::size_t> indices;
+  containers::vector<std::pair<std::size_t, std::size_t>> pending;
+  containers::vector<schema_node> nodes;
   auto link = [&](std::size_t raw) {
     const auto native = represented_node(data, raw);
     auto [it, added] = indices.emplace(native, nodes.size());

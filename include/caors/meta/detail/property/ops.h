@@ -14,7 +14,8 @@ struct property_ops {
   type (*value)(const registry*);
   const void* (*borrow_const)(const void* state, const void* object){};
   void* (*borrow_mutable)(const void* state, void* object){};
-  result<any> (*read)(const void* state, const void* object, type native, memory_resource*){};
+  result<any> (*read)(const void* state, const void* object, type native,
+                      caors::memory::memory_resource*){};
   result<void> (*set_copy)(const void* state, void* object, const void* source){};
   result<void> (*set_move)(const void* state, void* object, void* source){};
 };

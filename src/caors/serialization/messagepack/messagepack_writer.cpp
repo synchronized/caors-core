@@ -7,7 +7,7 @@
 #include "caors/serialization/messagepack/writer.h"
 
 #include "caors/base/string_name.h"
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 #include "messagepack_output.h"
 #include "../plan/plan_set_data.h"
 
@@ -149,18 +149,19 @@ public:
 
   implementation() : implementation(nullptr) {}
 
-  explicit implementation(memory_resource* scratch_resource)
+  explicit implementation(caors::memory::memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                      : &core::thread_scratch()),
-        output_(&owned_output_), frames_(vector<frame>::allocator_type{scratch_resource_}) {
+                                                      : &memory::thread_scratch()),
+        output_(&owned_output_),
+        frames_(caors::containers::vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
   }
 
-  implementation(byte_buffer& output, memory_resource* scratch_resource)
+  implementation(byte_buffer& output, caors::memory::memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                      : &core::thread_scratch()),
+                                                      : &memory::thread_scratch()),
         output_(&output), pending_(output.resource()),
-        frames_(vector<frame>::allocator_type{scratch_resource_}) {
+        frames_(caors::containers::vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
     output_->clear();
   }
@@ -273,27 +274,28 @@ public:
   }
 
   void begin_scratch_scope() {
-    if (auto* arena = dynamic_cast<core::arena_resource*>(scratch_resource_);
+    if (auto* arena = dynamic_cast<memory::arena_resource*>(scratch_resource_);
         arena && !arena->is_equal(output_->resource())) {
       scratch_scope_.emplace(*arena);
     }
   }
 
-  memory_resource* scratch_resource_ = nullptr;
-  std::optional<core::arena_scope> scratch_scope_{};
+  caors::memory::memory_resource* scratch_resource_ = nullptr;
+  std::optional<memory::arena_scope> scratch_scope_{};
   byte_buffer owned_output_{};
   byte_buffer* output_ = nullptr;
   byte_buffer pending_{};
-  vector<frame> frames_;
+  caors::containers::vector<frame> frames_;
   bool root_written_ = false;
 };
 
 messagepack::field_writer::field_writer() : implementation_(std::make_unique<implementation>()) {}
 
-messagepack::field_writer::field_writer(memory_resource* scratch_resource)
+messagepack::field_writer::field_writer(caors::memory::memory_resource* scratch_resource)
     : implementation_(std::make_unique<implementation>(scratch_resource)) {}
 
-messagepack::field_writer::field_writer(byte_buffer& output, memory_resource* scratch_resource)
+messagepack::field_writer::field_writer(byte_buffer& output,
+                                        caors::memory::memory_resource* scratch_resource)
     : implementation_(std::make_unique<implementation>(output, scratch_resource)) {}
 
 messagepack::field_writer::~field_writer() = default;
@@ -552,7 +554,7 @@ result<byte_buffer, plan_error> messagepack::encode(const plan& compiled, meta::
 }
 
 byte_buffer_result messagepack::encode_plain(const data::value& value,
-                                             memory_resource* result_resource) {
+                                             caors::memory::memory_resource* result_resource) {
   byte_buffer bytes = make_byte_buffer(result_resource);
   if (const error status = append_value(bytes, value); status)
     return caors::unexpected{status};

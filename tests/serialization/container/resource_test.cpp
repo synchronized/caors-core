@@ -3,10 +3,10 @@
 
 // 原测试文件：serialization_container_resource_test.cpp
 
-#include "caors/base/string.h"
-#include "caors/base/unordered_map.h"
-#include "caors/base/vector.h"
 #include "actor_plan_test_support.h"
+#include "caors/containers/string.h"
+#include "caors/containers/unordered_map.h"
+#include "caors/containers/vector.h"
 #include "caors/memory.h"
 #include "caors/serialization/json.h"
 #include "serialization_test_support.h"
@@ -16,21 +16,22 @@ using namespace caors::tests::serialization;
 namespace {
 
 struct resource_propagation_holder {
-  using allocator_type = caors::allocator<resource_propagation_holder>;
+  using allocator_type = caors::memory::allocator<resource_propagation_holder>;
 
   resource_propagation_holder() = default;
 
   explicit resource_propagation_holder(const allocator_type& allocator)
-      : names(caors::allocator<caors::string>{allocator.resource()}),
-        groups(caors::allocator<caors::vector<int>>{allocator.resource()}),
-        labels(typename caors::base::unordered_map<caors::string, caors::string>::allocator_type{
+      : names(caors::memory::allocator<caors::containers::string>{allocator.resource()}),
+        groups(caors::memory::allocator<caors::containers::vector<int>>{allocator.resource()}),
+        labels(typename caors::containers::unordered_map<caors::containers::string,
+                                                         caors::containers::string>::allocator_type{
             allocator.resource()}) {}
 
-  caors::vector<caors::string> names{};
-  caors::vector<caors::vector<int>> groups{};
-  caors::base::unordered_map<caors::string, caors::string> labels{};
-  std::optional<caors::string> maybe{};
-  std::variant<int, caors::string, caors::vector<int>> choice{0};
+  caors::containers::vector<caors::containers::string> names{};
+  caors::containers::vector<caors::containers::vector<int>> groups{};
+  caors::containers::unordered_map<caors::containers::string, caors::containers::string> labels{};
+  std::optional<caors::containers::string> maybe{};
+  std::variant<int, caors::containers::string, caors::containers::vector<int>> choice{0};
 };
 
 auto resource_plans() {
@@ -64,13 +65,13 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
   source.groups = {{1, 2}, {3}};
   source.labels.emplace("role", "engineer");
   source.maybe.emplace("present");
-  source.choice.emplace<caors::string>("variant");
+  source.choice.emplace<caors::containers::string>("variant");
   auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
-  caors::tracking_resource tracking(&caors::base::default_resource());
+  caors::tracking_resource tracking(&caors::memory::default_resource());
 
   struct holder_deleter {
-    caors::memory_resource* resource = nullptr;
+    caors::memory::memory_resource* resource = nullptr;
 
     void operator()(resource_propagation_holder* value) const noexcept {
       caors::destroy(value, resource);
@@ -104,7 +105,7 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
 
   CHECK(decoded->labels.get_allocator().resource() == &tracking);
   {
-    caors::string role_key{caors::allocator<char>{&tracking}};
+    caors::containers::string role_key{caors::memory::allocator<char>{&tracking}};
     role_key = "role";
     const auto label = decoded->labels.find(role_key);
     REQUIRE(label != decoded->labels.end());
@@ -117,9 +118,10 @@ TEST_CASE("冻结计划将结果资源传入容器、可选值和分支载荷", 
   CHECK(*decoded->maybe == "present");
   CHECK(decoded->maybe->get_allocator().resource() == &tracking);
 
-  REQUIRE(std::holds_alternative<caors::string>(decoded->choice));
-  CHECK(std::get<caors::string>(decoded->choice) == "variant");
-  CHECK(std::get<caors::string>(decoded->choice).get_allocator().resource() == &tracking);
+  REQUIRE(std::holds_alternative<caors::containers::string>(decoded->choice));
+  CHECK(std::get<caors::containers::string>(decoded->choice) == "variant");
+  CHECK(std::get<caors::containers::string>(decoded->choice).get_allocator().resource() ==
+        &tracking);
 
   decoded.reset();
   const caors::memory_statistics statistics = tracking.statistics();

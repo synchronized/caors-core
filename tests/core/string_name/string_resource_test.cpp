@@ -11,7 +11,7 @@ TEST_CASE("core - string name can create caors string with resource", "[core]") 
   std::pmr::monotonic_buffer_resource storage;
   const caors::string_name name{"caors.test.resource.string"};
 
-  caors::base::string text = name.string(storage);
+  caors::containers::string text = name.string(storage);
 
   CHECK(text == "caors.test.resource.string");
   CHECK(text.get_allocator().resource() == &storage);

@@ -25,7 +25,7 @@ struct timer_service::impl {
     entry* next{};
   };
 
-  memory_resource& resource;
+  caors::memory::memory_resource& resource;
   std::pmr::vector<entry> slots;
   std::pmr::vector<entry*> heap;
   entry* free{};
@@ -37,7 +37,7 @@ struct timer_service::impl {
   std::thread worker;
 #endif
 
-  impl(std::size_t capacity, memory_resource& memory)
+  impl(std::size_t capacity, caors::memory::memory_resource& memory)
       : resource(memory), slots(capacity, &memory), heap(&memory) {
     heap.reserve(capacity);
     for (auto& slot : slots)
@@ -122,7 +122,7 @@ struct timer_service::impl {
 #endif
 };
 
-timer_service::timer_service(std::size_t capacity, memory_resource& resource)
+timer_service::timer_service(std::size_t capacity, caors::memory::memory_resource& resource)
     : impl_(caors::make<impl>(&resource, capacity, resource)) {}
 
 timer_service::~timer_service() {

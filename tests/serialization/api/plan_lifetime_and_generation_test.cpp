@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 #include "actor_plan_test_support.h"
 #include "caors/memory/tracking.h"
 #include "caors/serialization/error.h"
@@ -27,26 +27,26 @@ TEST_CASE("冻结 Plan 的 JSON 和逻辑读入在暂存作用域结束后保留
   const auto plan = plans.find(type).value();
   const plan_actor source{507};
   plan_actor target{};
-  caors::tracking_resource upstream{&caors::base::default_resource()};
-  caors::string json;
+  caors::tracking_resource upstream{&caors::memory::default_resource()};
+  caors::containers::string json;
   {
-    caors::core::arena_resource scratch{64, &upstream};
+    caors::memory::arena_resource scratch{64, &upstream};
     ser::execution_options options{.scratch_resource = &scratch};
     {
-      caors::core::arena_scope scope{scratch};
+      caors::memory::arena_scope scope{scratch};
       auto written = caors::serialization::json::encode(plan, source, options);
       REQUIRE(written);
       json = std::move(*written);
     }
     {
-      caors::core::arena_scope scope{scratch};
+      caors::memory::arena_scope scope{scratch};
       auto reader = ser::json::open_reader(plan, json, options);
       REQUIRE(reader);
       REQUIRE(
           plan.restore_into(caors::meta::make_any_ref(type, target), (*reader)->root(), options));
     }
     {
-      caors::core::arena_scope scope{scratch};
+      caors::memory::arena_scope scope{scratch};
       CHECK_FALSE(caors::serialization::json::restore_into(plan, target, R"({"value":)", options));
     }
     CHECK(scratch.statistics().peak_bytes_in_use > 0);

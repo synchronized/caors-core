@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/allocator.h"
+#include "caors/memory/resource/allocator.h"
 #include "caors/meta/cap/detail/keyed_bulk_model.h"
 #include "caors/meta/cap/set/traits.h"
 
@@ -40,7 +40,7 @@ template <typename C> struct standard_set_access {
   static bool insert_unique(C& c, const key& k) { return c.emplace(k).second; }
 };
 } // namespace detail
-/** @brief `std::unordered_set` / `caors::base::unordered_set` 的集合容器反射适配。 */
+/** @brief `std::unordered_set` / `caors::containers::unordered_set` 的集合容器反射适配。 */
 template <typename T, typename Hash, typename Equal, typename Allocator>
 struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>>
     : detail::standard_set_access<std::unordered_set<T, Hash, Equal, Allocator>> {
@@ -51,7 +51,7 @@ struct set_traits<std::unordered_set<T, Hash, Equal, Allocator>>
   using set_type = std::unordered_set<T, Hash, Equal, Allocator>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
-    if constexpr (std::is_same_v<Allocator, allocator<T>>) {
+    if constexpr (std::is_same_v<Allocator, caors::memory::allocator<T>>) {
       return "caors.unordered_set";
     } else {
       return "std.unordered_set";

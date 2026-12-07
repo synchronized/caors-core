@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/list.h"
+#include "caors/containers/list.h"
 #include "caors/core/connection.h"
 #include "caors/core/delegate.h"
 #include "caors/core/unique_function.h"
@@ -31,7 +31,7 @@ public:
   using connection_type = connection;
   using id_type = connection::id_type;
 
-  explicit signal(memory_resource* resource = nullptr)
+  explicit signal(caors::memory::memory_resource* resource = nullptr)
       : slots_(typename slot_list::allocator_type{resource}), retired_(slots_.get_allocator()),
         owner_(std::make_shared<connection::state>(
             connection::state{this, &disconnect_from_connection})) {}
@@ -96,7 +96,8 @@ public:
 
   /** @brief 拥有目标的副本或移动值。传入显式 delegate 可借用现有对象。 */
   template <typename Callable>
-    requires std::constructible_from<unique_function<signature_type>, memory_resource&, Callable>
+    requires std::constructible_from<unique_function<signature_type>,
+                                     caors::memory::memory_resource&, Callable>
   [[nodiscard]] connection connect(Callable&& callable) {
     return add(unique_function<signature_type>{*slots_.get_allocator().resource(),
                                                std::forward<Callable>(callable)});
@@ -151,7 +152,7 @@ private:
     bool connected = true;
   };
 
-  using slot_list = base::list<slot>;
+  using slot_list = containers::list<slot>;
 
   [[nodiscard]] connection add(unique_function<signature_type>&& callback) {
     if (!callback)

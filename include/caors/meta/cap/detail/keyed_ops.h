@@ -15,7 +15,8 @@ namespace caors::meta::cap::detail {
 // 按目标原生键策略准备完整候选，仅与同一原生能力绑定配套使用。
 struct keyed_bulk_ops {
   /** @brief 按目标比较器检查候选键，返回首个冲突下标，成功返回键数。 */
-  std::size_t (*first_duplicate)(const void*, std::span<void* const>, memory_resource*) = nullptr;
+  std::size_t (*first_duplicate)(const void*, std::span<void* const>,
+                                 caors::memory::memory_resource*) = nullptr;
   /** @brief 使用目标分配器和比较器准备完整集合并安装，候选地址仅在调用期间有效。 */
   bool (*replace)(void*, std::span<void* const>, std::span<void* const>) = nullptr;
   [[nodiscard]] bool can_replace() const noexcept { return first_duplicate && replace; }

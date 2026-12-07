@@ -3,6 +3,7 @@
 
 #include "caors/config.h"
 #include "caors/diagnostics/log_buffer.h"
+#include "caors/memory/heap/memory_tag.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
@@ -27,14 +28,14 @@ TEST_CASE("diagnostics - disabled and filtered logs skip formatting and allocati
     ++formatted;
     return "tick";
   };
-  const auto before = caors::base::statistics({}).allocation_count;
+  const auto before = caors::memory::statistics({}).allocation_count;
   log.write(log_level::error, "frame", format);
   receiver sink{[](const log_record&) {}};
   log.set_sink(&sink, log_level::warning);
   log.write(log_level::info, "frame", format);
   log.set_sink(nullptr);
   log.write(log_level::error, "frame", format);
-  const auto after = caors::base::statistics({}).allocation_count;
+  const auto after = caors::memory::statistics({}).allocation_count;
   CHECK(formatted == 0);
   CHECK(after == before);
 }

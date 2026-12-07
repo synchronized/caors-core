@@ -22,7 +22,7 @@ namespace {
 
 struct scalar_text_actor {
   std::string standard_name{};
-  caors::string owned_name{};
+  caors::containers::string owned_name{};
   caors::string_name token{};
 };
 
@@ -134,7 +134,7 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
   const auto registry = caors::meta::registry_builder{}.build().value();
   ser::plan_set_builder builder{registry};
   REQUIRE_FALSE(builder.add_root<int>(ser::plan_operation::capture));
-  REQUIRE_FALSE(builder.add_root<caors::string>(ser::plan_operation::capture));
+  REQUIRE_FALSE(builder.add_root<caors::containers::string>(ser::plan_operation::capture));
   REQUIRE_FALSE(builder.add_root<caors::string_name>(ser::plan_operation::capture));
   REQUIRE_FALSE(builder.add_root<caors::guid>(ser::plan_operation::capture));
   const auto plans = builder.build().value();
@@ -147,8 +147,8 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
   REQUIRE(captured);
   CHECK(*captured == caors::data::value{number});
 
-  const caors::string name = "Ada";
-  const auto string_type = registry.resolve<caors::string>();
+  const caors::containers::string name = "Ada";
+  const auto string_type = registry.resolve<caors::containers::string>();
   const auto name_result =
       plans.find(string_type).value().capture(caors::meta::make_any_ref(string_type, name));
   REQUIRE(name_result);
@@ -188,7 +188,7 @@ TEST_CASE("serialization - scalar strings keep concrete target types", "[seriali
 
   const scalar_text_actor actor{
       std::string{"std"},
-      caors::string{"caors"},
+      caors::containers::string{"caors"},
       caors::string_name{"token.name"},
   };
 
@@ -237,12 +237,12 @@ TEST_CASE("冻结计划将格式化 JSON 写入可复用缓冲区", "[serializat
   auto [plans, type] = actor_plans();
   const auto plan = plans.find(type).value();
   const reader_actor actor{3, 10.5F, false, "Lin"};
-  caors::string output = "previous";
+  caors::containers::string output = "previous";
   caors::serialization::json::writer writer{output, {.pretty = true, .indent = 2}};
   const auto root = caors::meta::make_any_ref(type, actor);
   REQUIRE(plan.write(writer, root));
   const auto first = output;
-  CHECK(first.find("\n  \"id\": 3") != caors::string::npos);
+  CHECK(first.find("\n  \"id\": 3") != caors::containers::string::npos);
   writer.reset();
   REQUIRE(plan.write(writer, root));
   CHECK(output == first);
@@ -258,7 +258,7 @@ TEST_CASE("冻结计划将记录和换行写为普通 JSON", "[serialization]") 
   const reader_actor actor{7, 95.5F, true, "Ada\nLovelace"};
   const auto result = caors::serialization::json::encode(plan, actor);
   REQUIRE(result);
-  CHECK(result->find(R"(Ada\nLovelace)") != caors::string::npos);
+  CHECK(result->find(R"(Ada\nLovelace)") != caors::containers::string::npos);
   const auto parsed = caors::serialization::json::parse(*result);
   REQUIRE(parsed);
   REQUIRE(parsed->as_record());
@@ -284,7 +284,7 @@ TEST_CASE("冻结计划生成的 JSON 与调用方缓冲区中的内容一致", 
   const auto result = caors::serialization::json::encode(plan, actor);
   REQUIRE(result);
   CHECK(*result == R"({"active":true,"health":95.5,"id":7,"name":"Ada"})");
-  caors::string output = "previous";
+  caors::containers::string output = "previous";
   caors::serialization::json::writer writer{output};
   REQUIRE(plan.write(writer, caors::meta::make_any_ref(type, actor)));
   CHECK(output == *result);
@@ -310,11 +310,11 @@ TEST_CASE("显式字段描述将数字编号传给自定义后端", "[serializat
 
 TEST_CASE("普通 JSON 保留匿名记录及其数组的输出形状", "[serialization]") {
   namespace ser = caors::serialization;
-  caors::vector<caors::data::sequence_element> items;
+  caors::containers::vector<caors::data::sequence_element> items;
   items.push_back({{}, caors::data::value(std::int64_t{1})});
   items.push_back({{}, caors::data::value(std::int64_t{2})});
 
-  caors::vector<caors::data::record_field> members;
+  caors::containers::vector<caors::data::record_field> members;
   members.push_back(caors::data::record_field{
       "items",
       caors::data::value::sequence(caors::data::sequence_mode::positional, items).value(),
@@ -331,16 +331,16 @@ TEST_CASE("普通 JSON 保留匿名记录及其数组的输出形状", "[seriali
 }
 
 TEST_CASE("serialization - JSON escapes every ASCII control byte", "[serialization]") {
-  caors::string control;
+  caors::containers::string control;
   for (unsigned int byte = 0; byte < 0x20U; ++byte) {
     control.push_back(static_cast<char>(byte));
   }
 
-  caors::string encoded;
+  caors::containers::string encoded;
   caors::serialization::json::field_writer writer{encoded};
   REQUIRE(writer.write_string(control).succeeded());
-  CHECK(encoded.find("\\u0000") != caors::string::npos);
-  CHECK(encoded.find("\\u001f") != caors::string::npos);
+  CHECK(encoded.find("\\u0000") != caors::containers::string::npos);
+  CHECK(encoded.find("\\u001f") != caors::containers::string::npos);
   for (const unsigned char byte : encoded) {
     CHECK(byte >= 0x20U);
   }

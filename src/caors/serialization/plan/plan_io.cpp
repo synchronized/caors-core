@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/deque.h"
+#include "caors/containers/deque.h"
 #include "caors/data/numeric.h"
 #include "caors/serialization/detail/field_reader.h"
 #include "plan_set_data.h"
@@ -37,7 +37,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   using enum meta::cap::scalar_kind;
   const auto kind = node.scalar_binding ? node.scalar_binding->ops.kind : none;
   if (node.reference || node.enumeration || kind == string || kind == character || kind == none) {
-    base::string text{base::allocator<char>{options.scratch_resource}};
+    containers::string text{memory::allocator<char>{options.scratch_resource}};
     if (auto status = input.read_string(text))
       return failed(status);
     if (text.size() > options.max_string_bytes)
@@ -101,12 +101,12 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
 
 class indexed_document final : public reader {
 public:
-  explicit indexed_document(memory_resource* resource)
-      : atoms(base::allocator<value>{resource}),
-        containers(base::allocator<detail::indexed_container>{resource}) {}
+  explicit indexed_document(caors::memory::memory_resource* resource)
+      : atoms(memory::allocator<value>{resource}),
+        containers(memory::allocator<detail::indexed_container>{resource}) {}
   reader_node root() const noexcept override { return *root_node; }
-  base::deque<value> atoms;
-  base::deque<detail::indexed_container> containers;
+  containers::deque<value> atoms;
+  containers::deque<detail::indexed_container> containers;
   std::optional<reader_node> root_node;
 };
 
@@ -174,7 +174,8 @@ private:
       if (auto status = input_.end_field())
         return in_field(plan_error{status}, field->name);
       fields.push_back(
-          {base::string{field->name, base::allocator<char>{options_.result_resource}}, *child});
+          {containers::string{field->name, memory::allocator<char>{options_.result_resource}},
+           *child});
     }
     if (auto status = input_.end_object())
       return failed(status);
@@ -211,8 +212,8 @@ private:
   detail::indexed_container& add_container(data::value_kind kind, base::guid guid) {
     document_.containers.push_back(
         {kind, guid,
-         base::vector<detail::indexed_child>{
-             base::allocator<detail::indexed_child>{options_.result_resource}}});
+         containers::vector<detail::indexed_child>{
+             memory::allocator<detail::indexed_child>{options_.result_resource}}});
     return document_.containers.back();
   }
   field_reader& input_;

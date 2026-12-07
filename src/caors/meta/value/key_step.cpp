@@ -12,7 +12,7 @@ result<key_step> key_step::copy(const const_any_ref& key) {
     return unexpected{error{registration_errc::invalid_argument}};
   if (auto text = key.try_get<std::string_view>()) {
     struct text_key {
-      base::string bytes;
+      containers::string bytes;
       any value;
       explicit text_key(type native, std::string_view input) : bytes(input) {
         const std::string_view view{bytes};

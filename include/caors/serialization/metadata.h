@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
 #include "caors/base/guid.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 
 #include "caors/base/type_id.h"
 #include <cstdint>
@@ -79,7 +79,7 @@ enum class field_policy { inherit, include, exclude };
 
 /** @brief 挂载到属性的稳定数据名与授权策略。空数据名沿用属性名。 */
 struct field {
-  base::string name{};
+  containers::string name{};
   field_policy policy = field_policy::include;
   bool required = false;
 };
@@ -116,19 +116,19 @@ struct record {
 /** @brief Variant 的持久化授权。非 nil 域内的稳定 ID 按原生分支下标排列，允许零值。 */
 struct variant_schema {
   base::guid domain;
-  base::vector<std::uint32_t> alternative_ids;
+  containers::vector<std::uint32_t> alternative_ids;
 };
 
 /** @brief 显式构造参数对应的直接字段逻辑名，按原生参数顺序排列。 */
 struct constructor_binding {
-  base::vector<base::string> fields;
-  constructor_binding(std::initializer_list<base::string> names) : fields(names) {}
+  containers::vector<containers::string> fields;
+  constructor_binding(std::initializer_list<containers::string> names) : fields(names) {}
 };
 
 /** @brief 显式工厂的参数字段，以其签名顺序列出。 */
 struct factory_binding {
-  base::vector<base::string> fields;
-  factory_binding(std::initializer_list<base::string> names) : fields(names) {}
+  containers::vector<containers::string> fields;
+  factory_binding(std::initializer_list<containers::string> names) : fields(names) {}
 };
 
 } // namespace caors::serialization

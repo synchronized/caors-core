@@ -196,7 +196,7 @@ TEST_CASE("冻结注册表切换时旧视图仍借用原来的注册结果", "[m
 }
 
 TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态") {
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
   {
     caors::meta::registry registry{caors::meta::registry_options{
         .internal_resource = &tracking,
@@ -222,8 +222,8 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
 
 TEST_CASE("显式注册表各自拥有登记数据和资源") {
   caors::meta::registry test_registry;
-  caors::tracking_resource first_tracking{&caors::base::default_resource()};
-  caors::tracking_resource second_tracking{&caors::base::default_resource()};
+  caors::tracking_resource first_tracking{&caors::memory::default_resource()};
+  caors::tracking_resource second_tracking{&caors::memory::default_resource()};
   {
     caors::meta::registry first{{.internal_resource = &first_tracking}};
     caors::meta::registry second{{.internal_resource = &second_tracking}};

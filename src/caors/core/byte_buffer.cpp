@@ -3,7 +3,7 @@
 
 #include "caors/core/byte_buffer.h"
 #include "caors/base/assert.h"
-#include "caors/base/allocator.h"
+#include "caors/memory/resource/allocator.h"
 
 #include <cstring>
 #include <limits>
@@ -82,11 +82,11 @@ result<shared_byte_buffer> byte_buffer::freeze() && {
     writable_alias_ = false;
     return shared_byte_buffer{};
   }
-  if (!(base::default_resource() == *resource_))
+  if (!(memory::default_resource() == *resource_))
     return unexpected{error{errc::invalid_argument}};
 
   // 可互相释放的资源实例仍可能具有不同寿命。只有固定默认资源自身可随共享块转交。
-  auto frozen = writable_alias_ || resource_ != &base::default_resource()
+  auto frozen = writable_alias_ || resource_ != &memory::default_resource()
                     ? shared_byte_buffer::copy(std::as_const(*this).view())
                     : shared_byte_buffer::take_block(block_, size_);
   block_.reset();
@@ -99,7 +99,8 @@ shared_byte_buffer shared_byte_buffer::take_block(memory::memory_block& block, s
   if (!size)
     return {};
   const auto* address = static_cast<const std::byte*>(block.data());
-  auto owner = std::allocate_shared<memory::memory_block>(base::allocator<memory::memory_block>{}, std::move(block));
+  auto owner = std::allocate_shared<memory::memory_block>(memory::allocator<memory::memory_block>{},
+                                                          std::move(block));
   return {std::shared_ptr<const std::byte>{std::move(owner), address}, size};
 }
 

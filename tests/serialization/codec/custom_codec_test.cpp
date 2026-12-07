@@ -86,7 +86,7 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
       caors::serialization::json::restore_into(b, actor, R"({"value":-9223372036854775808})");
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::invalid_argument);
-  CHECK(rejected.error().path == vector<string>{"value"});
+  CHECK(rejected.error().path == caors::containers::vector<caors::containers::string>{"value"});
   CHECK(actor.value.value == 7);
 
   // 新注册代需要自行登记字段类型的持久化策略。
@@ -98,6 +98,6 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
   const auto missing = builder.build();
   REQUIRE_FALSE(missing);
   CHECK(missing.error().cause == ser::errc::unsupported);
-  CHECK(missing.error().path == vector<string>{"value"});
+  CHECK(missing.error().path == caors::containers::vector<caors::containers::string>{"value"});
 }
 } // namespace

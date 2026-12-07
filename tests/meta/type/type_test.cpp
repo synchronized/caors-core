@@ -133,13 +133,15 @@ TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
   SECTION("正式登记") { REQUIRE_FALSE(builder.type<scores>({}).commit()); }
   SECTION("仅登记扩展") { REQUIRE_FALSE(builder.extend<scores>().metadata(7).commit()); }
   const auto registry = builder.build().value();
-  CHECK(registry.resolve("std.vector<int>").same_context_type(registry.resolve<scores>()));
+  CHECK(registry.resolve("std.vector<int>")
+            .same_context_type(registry.resolve<scores>()));
 }
 
 TEST_CASE("组合名称保留空参数列表、零容量和未知元素的语义", "[meta]") {
   using namespace caors;
   CHECK(meta::resolve<std::tuple<>>().name() == "std.tuple<>");
-  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() == "std.array<std.vector<int>,0>");
+  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() ==
+        "std.array<std.vector<int>,0>");
   CHECK(meta::resolve<std::tuple<int, identified_type>>().name().empty());
 }
 

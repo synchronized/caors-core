@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/memory_resource.h"
+#include "caors/memory/resource/default_resource.h"
 #include "caors/version.h"
 
 #if defined(_WIN32)
@@ -11,5 +11,5 @@
 #endif
 extern "C" CAORS_CONSUMER_EXPORT int caors_host_version() { return caors::get_version().minor; }
 extern "C" CAORS_CONSUMER_EXPORT void* caors_host_resource() {
-  return &caors::base::default_resource();
+  return &caors::memory::default_resource();
 }

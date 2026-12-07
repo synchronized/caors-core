@@ -145,12 +145,14 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
     auto bad_field =
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 0xa1, '?'});
     REQUIRE_FALSE(bad_field);
-    CHECK(bad_field.error().path == base::vector<base::string>{"spawn", "seed"});
+    CHECK(bad_field.error().path ==
+          caors::containers::vector<caors::containers::string>{"spawn", "seed"});
     auto truncated =
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 0xcf});
     REQUIRE_FALSE(truncated);
     CHECK(truncated.error().offset == 13);
-    CHECK(truncated.error().path == base::vector<base::string>{"spawn", "seed"});
+    CHECK(truncated.error().path ==
+          caors::containers::vector<caors::containers::string>{"spawn", "seed"});
     CHECK_FALSE(read({0x81, 1, 2}));
     CHECK_FALSE(
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 7, 0xc0}));
@@ -242,12 +244,14 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
           R"({"spawn":{"seed":"12"}})"}) {
       auto bad = ser::json::restore_into(plan, host, text);
       REQUIRE_FALSE(bad);
-      CHECK(bad.error().path == base::vector<base::string>{"spawn", "seed"});
+      CHECK(bad.error().path ==
+            caors::containers::vector<caors::containers::string>{"spawn", "seed"});
       CHECK(plan.capture(host).value() == saved);
     }
     auto unknown = ser::json::restore_into(plan, host, R"({"spawn":{"seed":5,"new":9}})");
     REQUIRE_FALSE(unknown);
-    CHECK(unknown.error().path == base::vector<base::string>{"spawn", "new"});
+    CHECK(unknown.error().path ==
+          caors::containers::vector<caors::containers::string>{"spawn", "new"});
     CHECK_FALSE(ser::json::restore_into(plan, host, R"({"spawn":{"seed":1,"seed":2}})"));
     CHECK_FALSE(ser::json::restore_into(plan, host, R"({"spawn":{"seed":2}} trailing)"));
     CHECK(plan.capture(host).value() == saved);

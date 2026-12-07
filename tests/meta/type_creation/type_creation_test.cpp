@@ -52,7 +52,7 @@ struct meta_missing_create_type {
   int value = 0;
 };
 
-void* construct_meta_factory_create_type(caors::memory_resource* resource) {
+void* construct_meta_factory_create_type(caors::memory::memory_resource* resource) {
   if (resource != nullptr) {
     return caors::memory::make<meta_factory_create_type>(resource, 42);
   }
@@ -60,7 +60,8 @@ void* construct_meta_factory_create_type(caors::memory_resource* resource) {
   return new meta_factory_create_type(42);
 }
 
-void destroy_meta_factory_create_type(caors::memory_resource* resource, void* value) noexcept {
+void destroy_meta_factory_create_type(caors::memory::memory_resource* resource,
+                                      void* value) noexcept {
   auto* typed = static_cast<meta_factory_create_type*>(value);
   if (resource != nullptr) {
     caors::memory::destroy(typed, resource);
@@ -70,7 +71,7 @@ void destroy_meta_factory_create_type(caors::memory_resource* resource, void* va
   delete typed;
 }
 
-void* construct_meta_resource_factory_create_type(caors::memory_resource* resource) {
+void* construct_meta_resource_factory_create_type(caors::memory::memory_resource* resource) {
   if (resource != nullptr) {
     return caors::memory::make<meta_resource_factory_create_type>(resource, 43);
   }
@@ -78,7 +79,7 @@ void* construct_meta_resource_factory_create_type(caors::memory_resource* resour
   return new meta_resource_factory_create_type(43);
 }
 
-void destroy_meta_resource_factory_create_type(caors::memory_resource* resource,
+void destroy_meta_resource_factory_create_type(caors::memory::memory_resource* resource,
                                                void* value) noexcept {
   auto* typed = static_cast<meta_resource_factory_create_type*>(value);
   if (resource != nullptr) {
@@ -89,7 +90,7 @@ void destroy_meta_resource_factory_create_type(caors::memory_resource* resource,
   delete typed;
 }
 
-void* construct_meta_factory_constructor_priority_type(caors::memory_resource* resource) {
+void* construct_meta_factory_constructor_priority_type(caors::memory::memory_resource* resource) {
   auto* value = caors::memory::make<meta_factory_constructor_priority_type>(resource);
   if (value != nullptr) {
     value->value = 44;
@@ -97,7 +98,7 @@ void* construct_meta_factory_constructor_priority_type(caors::memory_resource* r
   return value;
 }
 
-void destroy_meta_factory_constructor_priority_type(caors::memory_resource* resource,
+void destroy_meta_factory_constructor_priority_type(caors::memory::memory_resource* resource,
                                                     void* value) noexcept {
   caors::memory::destroy(static_cast<meta_factory_constructor_priority_type*>(value), resource);
 }
@@ -181,7 +182,7 @@ TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
   CHECK_FALSE(type.value_constructible());
 
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
 
   const auto* signature = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(signature);

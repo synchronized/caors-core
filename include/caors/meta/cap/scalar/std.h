@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
 #include "caors/base/string_name.h"
 #include "caors/config.h"
+#include "caors/containers/string.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/cap/scalar/traits.h"
 
@@ -18,8 +18,8 @@ namespace detail {
 template <typename T> using scalar_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
 template <typename T>
-inline constexpr bool owning_scalar_string_v =
-    std::is_same_v<scalar_type<T>, base::string> || std::is_same_v<scalar_type<T>, std::string>;
+inline constexpr bool owning_scalar_string_v = std::is_same_v<scalar_type<T>, containers::string> ||
+                                               std::is_same_v<scalar_type<T>, std::string>;
 
 template <typename T>
 inline constexpr bool scalar_string_v =

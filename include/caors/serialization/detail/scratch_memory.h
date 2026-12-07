@@ -3,22 +3,22 @@
 
 #pragma once
 
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 
 #include <optional>
 
 namespace caors::serialization::detail {
 
 /**
- * @brief 为一次内部操作解析 scratch 资源，并在 core::arena_resource 上建立自动回滚作用域。
+ * @brief 为一次内部操作解析 scratch 资源，并在 memory::arena_resource 上建立自动回滚作用域。
  *
  * 普通 memory_resource 仍依赖容器逐项释放；使用 Arena 时由作用域析构回滚。
  */
 class scratch_memory_scope final {
 public:
   explicit scratch_memory_scope(memory::memory_resource* resource)
-      : resource_(resource != nullptr ? resource : &core::thread_scratch()) {
-    if (auto* arena = dynamic_cast<core::arena_resource*>(resource_); arena != nullptr) {
+      : resource_(resource != nullptr ? resource : &memory::thread_scratch()) {
+    if (auto* arena = dynamic_cast<memory::arena_resource*>(resource_); arena != nullptr) {
       arena_scope_.emplace(*arena);
     }
   }
@@ -31,7 +31,7 @@ public:
 
 private:
   memory::memory_resource* resource_ = nullptr;
-  std::optional<core::arena_scope> arena_scope_{};
+  std::optional<memory::arena_scope> arena_scope_{};
 };
 
 } // namespace caors::serialization::detail

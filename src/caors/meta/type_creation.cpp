@@ -13,7 +13,8 @@
 namespace caors::meta {
 
 result<any> construction::invoke(const registry_ref& registry, type target,
-                                 std::span<any> arguments, memory_resource* resource) const {
+                                 std::span<any> arguments,
+                                 caors::memory::memory_resource* resource) const {
   if (!registry.owns(target) || !belongs_to(target) || arguments.size() != parameters_.size())
     return unexpected{error{registration_errc::invalid_argument}};
   for (std::size_t i = 0; i < arguments.size(); ++i) {
@@ -26,7 +27,8 @@ result<any> construction::invoke(const registry_ref& registry, type target,
   return invoke_(std::move(target), arguments, resource);
 }
 
-result<any> construction::call_resource_factory(type target, memory_resource* resource) const {
+result<any> construction::call_resource_factory(type target,
+                                                caors::memory::memory_resource* resource) const {
   auto owned =
       detail::any_construction::adopt(target, resource_factory_(resource), resource, destroy_);
   if (!owned)
@@ -62,7 +64,7 @@ const construction* type::find_construction(construction_source source,
 }
 
 result<any> construction::invoke(type target, std::span<const argument> args,
-                                 memory_resource* resource) const {
+                                 caors::memory::memory_resource* resource) const {
   if (!belongs_to(target))
     return unexpected{error{registration_errc::invalid_argument}};
   if (!arguments_belong_to(target, args) || !matches(args))

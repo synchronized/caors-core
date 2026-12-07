@@ -3,7 +3,7 @@
 
 // 原测试文件：serialization_read_parses_json_and_deserializes_reflected_struct_fields_test.cpp
 
-#include "caors/core/arena_resource.h"
+#include "caors/memory/arena/arena_resource.h"
 #include "actor_plan_test_support.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/record_migration.h"
@@ -26,7 +26,7 @@ using namespace caors::tests::serialization;
 namespace {
 
 struct schema_partial_actor {
-  caors::string format{};
+  caors::containers::string format{};
   int priority = 5;
   bool enabled = true;
 };
@@ -75,7 +75,7 @@ TEST_CASE("serialization - json reader deserializes unordered fields directly", 
 TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
   caors::data::value stored;
   {
-    caors::core::arena_resource scratch{256};
+    caors::memory::arena_resource scratch{256};
     auto parsed = caors::serialization::json::parse(R"({"items":["Alice"]})", {}, &scratch);
     REQUIRE(parsed);
     stored = std::move(*parsed);
@@ -263,7 +263,7 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   auto [plans, type] = actor_plans();
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::data::record_field> members;
+  caors::containers::vector<caors::data::record_field> members;
   members.push_back(caors::data::record_field{
       "id",
       caors::data::value(std::int64_t{7}),
@@ -331,7 +331,7 @@ TEST_CASE("冻结版本决定字段集合，新必填字段由相邻版本迁移
   auto host = caors::meta::make_any_ref(new_type, target);
   const auto missing = new_plan.restore_into(host, old);
   REQUIRE_FALSE(missing);
-  CHECK(missing.error().path == caors::vector<caors::string>{"future"});
+  CHECK(missing.error().path == caors::containers::vector<caors::containers::string>{"future"});
   CHECK(target.future == 33);
 
   const std::array snapshots{old_plan.export_schema().value(), new_plan.export_schema().value()};
@@ -382,7 +382,7 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
   auto [plans, type] = field_policy_plans();
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::data::record_field> members;
+  caors::containers::vector<caors::data::record_field> members;
   members.push_back(caors::data::record_field{
       "id",
       caors::data::value(std::int64_t{1}),
@@ -420,7 +420,7 @@ TEST_CASE("冻结计划可显式跳过未知记录字段", "[serialization]") {
           caors::guid::literal("b4b27508-e70b-47db-b12a-0abf43681b19"), "id");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::data::record_field> members;
+  caors::containers::vector<caors::data::record_field> members;
   members.push_back(caors::data::record_field{
       "id",
       caors::data::value(std::int64_t{7}),
@@ -465,7 +465,7 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   CHECK(actor.priority == 42);
   CHECK_FALSE(actor.enabled);
 
-  caors::tracking_resource result_resource{&caors::base::default_resource()};
+  caors::tracking_resource result_resource{&caors::memory::default_resource()};
   ser::execution_options options{.ignore_unknown_fields = true,
                                  .result_resource = &result_resource};
   for (auto text : {R"({"priority":3,"extra":[{"a":1,"a":2}]})",
@@ -475,7 +475,7 @@ TEST_CASE("配置通过冻结 Plan 局部覆盖字段并校验未知数据", "[s
   }
   auto unknown = ser::json::restore_into(plan, actor, R"({"priority":3,"extra":1})");
   REQUIRE_FALSE(unknown);
-  CHECK(unknown.error().path == caors::base::vector<caors::base::string>{"extra"});
+  CHECK(unknown.error().path == caors::containers::vector<caors::containers::string>{"extra"});
   CHECK(actor.priority == 42);
   REQUIRE(ser::json::restore_into(plan, actor, R"({"priority":3,"extra":[1e-999]})", options));
   CHECK(actor.priority == 3);

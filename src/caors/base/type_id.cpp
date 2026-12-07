@@ -6,13 +6,14 @@
 
 #include "../detail/process_lifetime.h"
 #include "caors/base/assert.h"
-#include "caors/base/memory_resource.h"
+#include "caors/memory/heap/memory_tag.h"
 
 namespace caors::base::detail {
 namespace {
 
 struct type_identities {
-  native_identity_table table{&resource(register_memory_tag("caors.type_identity"))};
+  native_identity_table table{
+      &memory::resource(memory::register_memory_tag("caors.type_identity"))};
 };
 
 native_identity_table& type_identity_table() {

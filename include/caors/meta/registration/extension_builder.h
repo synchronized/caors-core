@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/build_diagnostic.h"
 #include "caors/meta/cap/model.h"
 #include "caors/meta/detail/type_data.h"
@@ -24,11 +24,11 @@ struct extension_batch {
   const type_descriptor& native;
   const std::type_info& cpp_type;
   string_name name;
-  base::vector<extension_entry> entries;
+  containers::vector<extension_entry> entries;
 };
 
 struct extension_queue {
-  base::vector<memory::unique_ptr<extension_batch>> batches;
+  containers::vector<memory::unique_ptr<extension_batch>> batches;
 };
 } // namespace caors::meta::detail
 
@@ -106,12 +106,13 @@ private:
   friend class registry_builder;
   extension_builder(const std::shared_ptr<detail::extension_queue>& queue,
                     const detail::type_descriptor& native,
-                    result<string_name, std::error_code> name, memory_resource& resource)
+                    result<string_name, std::error_code> name,
+                    caors::memory::memory_resource& resource)
       : queue_(queue), resource_(&resource),
         batch_(memory::make_unique<detail::extension_batch>(
             &resource, native, typeid(T), name.value_or(string_name{}),
-            base::vector<detail::extension_entry>(
-                0, base::allocator<detail::extension_entry>{resource}))),
+            containers::vector<detail::extension_entry>(
+                0, memory::allocator<detail::extension_entry>{resource}))),
         status_(name ? error{} : error{name.error()}) {}
 
   bool editable() {
@@ -142,7 +143,7 @@ private:
     return *this;
   }
   std::weak_ptr<detail::extension_queue> queue_;
-  memory_resource* resource_;
+  caors::memory::memory_resource* resource_;
   memory::unique_ptr<detail::extension_batch> batch_;
   error status_;
 };

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/patch.h"
+#include "caors/memory/heap/memory_tag.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
 #include "caors/serialization/messagepack/value.h"
@@ -111,7 +112,7 @@ TEST_CASE("两种格式在深层混合容器中恢复同级元素和标签", "[s
 }
 
 TEST_CASE("256 层记录树可修改叶子并在最后一个所有者离开后释放", "[core][value-depth]") {
-  const auto baseline = base::statistics({}).live_bytes;
+  const auto baseline = caors::memory::statistics({}).live_bytes;
   {
     const auto root = nested_record(256);
     const data::value_path path(255, data::property_step{"child"});
@@ -123,8 +124,8 @@ TEST_CASE("256 层记录树可修改叶子并在最后一个所有者离开后�
     const auto restored = data::apply_patch(updated->output, updated->inverse);
     REQUIRE(restored);
     CHECK(data::read_path(*restored, path).value() == data::value{7});
-    CHECK(base::statistics({}).live_bytes > baseline);
+    CHECK(caors::memory::statistics({}).live_bytes > baseline);
   }
-  CHECK(base::statistics({}).live_bytes == baseline);
+  CHECK(caors::memory::statistics({}).live_bytes == baseline);
 }
 } // namespace

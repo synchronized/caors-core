@@ -12,7 +12,7 @@ namespace caors::serialization {
 namespace {
 using data::value;
 using kind = data::value_kind;
-using items = base::vector<data::sequence_element>;
+using items = containers::vector<data::sequence_element>;
 constexpr std::array<std::string_view, 9> scalar_names{"null", "bool", "i64",    "u64",   "f32",
                                                        "f64",  "guid", "string", "binary"};
 
@@ -186,7 +186,7 @@ result<data_schema, schema_error> decode_schema(const value& document) {
   std::size_t root{};
   if (!rows || !number((*header)[2].content, root))
     return unexpected{schema_error{errc::invalid_argument}};
-  base::vector<schema_node> nodes;
+  containers::vector<schema_node> nodes;
   for (const auto& row : *rows) {
     auto node = decode_node(row.content);
     if (!node)

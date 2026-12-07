@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
 #include "caors/base/type_id.h"
+#include "caors/containers/vector.h"
 #include "caors/core/erased_storage.h"
 #include "caors/meta/error.h"
 
@@ -26,9 +26,9 @@ class metadata_set {
 public:
   metadata_set() = default;
   /** @brief 借用指定资源来存储条目和堆载荷，资源须活过这些分配。 */
-  explicit metadata_set(base::memory_resource& resource)
+  explicit metadata_set(memory::memory_resource& resource)
       // MSVC 调试迭代器会在空向量构造时分配代理。使用可报告分配失败的计数构造。
-      : entries_(0, base::allocator<detail::metadata_entry>{resource}) {}
+      : entries_(0, memory::allocator<detail::metadata_entry>{resource}) {}
   metadata_set(const metadata_set&) = delete;
   metadata_set& operator=(const metadata_set&) = delete;
   metadata_set(metadata_set&&) noexcept = default;
@@ -61,7 +61,7 @@ public:
 private:
   friend struct detail::type_data;
   friend struct detail::extension_entry;
-  base::vector<detail::metadata_entry> entries_;
+  containers::vector<detail::metadata_entry> entries_;
 };
 namespace detail {
 // 类型注解可通过 ADL 在类型擦除前记录目标相关信息，其他注解无需实现此操作。

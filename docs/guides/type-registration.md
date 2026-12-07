@@ -108,7 +108,7 @@ batch.enum_<actor_state>("game.actor_state")
 
 caors::error status = batch.commit();
 if (status) {
-  caors::string message = batch.diagnostic_message();
+  caors::containers::string message = batch.diagnostic_message();
   const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   // diagnostic->kind / index / id / name / status 可用于日志、断言或工具链展示。
 }

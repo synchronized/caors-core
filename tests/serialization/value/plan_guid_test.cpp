@@ -63,7 +63,7 @@ TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serializat
       plan, target, R"({"id":"00000000-0000-0000-0000-000000000000","type":"invalid-guid"})");
   REQUIRE_FALSE(bad);
   CHECK(bad.error().cause == caors::serialization::errc::invalid_argument);
-  CHECK(bad.error().path == caors::vector<caors::string>{"type"});
+  CHECK(bad.error().path == caors::containers::vector<caors::containers::string>{"type"});
   CHECK(target.id == source.id);
   CHECK(target.type == source.type);
 

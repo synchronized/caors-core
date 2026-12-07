@@ -131,6 +131,6 @@ TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报
   const auto rejected = reader.build();
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::unsupported);
-  CHECK(rejected.error().path == vector<string>{"name"});
+  CHECK(rejected.error().path == caors::containers::vector<caors::containers::string>{"name"});
 }
 } // namespace

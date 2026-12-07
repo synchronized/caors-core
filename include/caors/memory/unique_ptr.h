@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/memory/resource.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <memory>
 #include <type_traits>
@@ -75,7 +76,7 @@ template <typename T> using unique_ptr = std::unique_ptr<T, erased_deleter<T>>;
 /** @brief 使用指定资源构造对象，并返回携带匹配销毁回调的 unique_ptr。 */
 template <typename T, typename... Args>
 [[nodiscard]] unique_ptr<T> make_unique(memory_resource* resource, Args&&... args) {
-  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
   T* value = make<T>(resolved, std::forward<Args>(args)...);
   unique_ptr<T> result{value};
   result.get_deleter().reset(resolved, [](void* user_data, void* stored) noexcept {

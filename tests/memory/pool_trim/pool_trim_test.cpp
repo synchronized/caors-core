@@ -7,7 +7,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("固定块池交错归还后只释放全空 chunk", "[memory][trim]") {
-  caors::tracking_resource upstream(&caors::base::default_resource());
+  caors::tracking_resource upstream(&caors::memory::default_resource());
   caors::fixed_block_pool pool(128, 128, 2, &upstream);
   std::array<std::byte*, 8> blocks{};
   for (auto& p : blocks) {
@@ -41,7 +41,7 @@ TEST_CASE("固定块池交错归还后只释放全空 chunk", "[memory][trim]") 
 }
 
 TEST_CASE("分级池回收空闲 chunk 时保留活跃等级和上游直配", "[memory][trim]") {
-  caors::tracking_resource upstream(&caors::base::default_resource());
+  caors::tracking_resource upstream(&caors::memory::default_resource());
   caors::size_class_pool_options opts{};
   opts.blocks_per_chunk = 2;
   caors::size_class_pool_resource pool(opts, &upstream);

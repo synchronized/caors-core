@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/serialization/detail/field_reader.h"
 #include "caors/serialization/json/options.h"
 #include <string_view>
@@ -38,7 +38,7 @@ public:
   [[nodiscard]] error read_i64(std::int64_t& value) override;
   [[nodiscard]] error read_u64(std::uint64_t& value) override;
   [[nodiscard]] error read_f64(double& value) override;
-  [[nodiscard]] error read_string(string& value) override;
+  [[nodiscard]] error read_string(containers::string& value) override;
   [[nodiscard]] bool is_null() const noexcept override;
   [[nodiscard]] error end_element() override;
   [[nodiscard]] error end_array() override;
@@ -53,24 +53,24 @@ private:
   };
 
   struct object_member {
-    base::string name;
+    containers::string name;
     json_span value{};
   };
 
   struct object_context {
     explicit object_context(memory::memory_resource* resource)
-        : members(base::allocator<object_member>{resource}) {}
+        : members(memory::allocator<object_member>{resource}) {}
 
-    vector<object_member> members;
+    caors::containers::vector<object_member> members;
     const object_member* current = nullptr;
     std::size_t next_member = 0;
   };
 
   struct array_context {
     explicit array_context(memory::memory_resource* resource)
-        : elements(base::allocator<json_span>{resource}) {}
+        : elements(memory::allocator<json_span>{resource}) {}
 
-    vector<json_span> elements;
+    caors::containers::vector<json_span> elements;
     const json_span* current = nullptr;
   };
 
@@ -81,21 +81,22 @@ private:
 
   struct dictionary_context {
     explicit dictionary_context(memory::memory_resource* resource)
-        : entries(base::allocator<dictionary_entry>{resource}) {}
+        : entries(memory::allocator<dictionary_entry>{resource}) {}
 
-    vector<dictionary_entry> entries;
+    caors::containers::vector<dictionary_entry> entries;
     const dictionary_entry* entry = nullptr;
     json_span current{};
   };
 
   [[nodiscard]] const json_span* current_span() const noexcept;
-  [[nodiscard]] error scan_object(json_span span, vector<object_member>& members,
+  [[nodiscard]] error scan_object(json_span span, caors::containers::vector<object_member>& members,
                                   std::size_t depth) const;
-  [[nodiscard]] error scan_array(json_span span, vector<json_span>& elements,
+  [[nodiscard]] error scan_array(json_span span, caors::containers::vector<json_span>& elements,
                                  std::size_t depth) const;
-  [[nodiscard]] error scan_dictionary(json_span span, vector<dictionary_entry>& entries,
+  [[nodiscard]] error scan_dictionary(json_span span,
+                                      caors::containers::vector<dictionary_entry>& entries,
                                       std::size_t depth) const;
-  [[nodiscard]] error read_string_span(json_span span, string& value) const;
+  [[nodiscard]] error read_string_span(json_span span, containers::string& value) const;
   [[nodiscard]] error read_number_span(json_span span, bool& floating,
                                        std::string_view& value) const;
   [[nodiscard]] std::size_t current_container_depth() const noexcept;
@@ -104,9 +105,9 @@ private:
   options options_{};
   memory::memory_resource* scratch_resource_ = nullptr;
   json_span root_{};
-  vector<object_context> object_stack_;
-  vector<array_context> array_stack_;
-  vector<dictionary_context> dictionary_stack_;
+  caors::containers::vector<object_context> object_stack_;
+  caors::containers::vector<array_context> array_stack_;
+  caors::containers::vector<dictionary_context> dictionary_stack_;
 };
 
 } // namespace caors::serialization::json

@@ -86,7 +86,7 @@ template <typename Owner, typename Accessors> constexpr property_ops make_proper
           };
       } else {
         ops.read = [](const void* state, const void* host, type native,
-                      memory_resource* resource) -> result<any> {
+                      caors::memory::memory_resource* resource) -> result<any> {
           auto value = any_construction::generate<V>(native, resource, [&]() -> V {
             return std::invoke(accessors_at<Accessors>(state).get,
                                *static_cast<const Owner*>(host));
@@ -119,7 +119,7 @@ template <typename Owner, typename Accessors> constexpr property_ops make_proper
 }
 
 template <typename Owner, auto Member, auto Setter = nullptr> struct property_model {
-  static property_data make(string_name name, memory_resource* resource) {
+  static property_data make(string_name name, caors::memory::memory_resource* resource) {
     static_assert(Member != nullptr || Setter != nullptr);
     static constexpr auto ops = make_property_ops<Owner, static_accessors<Member, Setter>>();
     constexpr bool mutable_member =

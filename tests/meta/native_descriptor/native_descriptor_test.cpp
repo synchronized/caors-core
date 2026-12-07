@@ -68,14 +68,14 @@ TEST_CASE("meta static type data - scalar capability describes primitive aliases
   }
 
   const caors::meta::type std_string_type = caors::meta::resolve<std::string>();
-  const caors::meta::type caors_string_type = caors::meta::resolve<caors::string>();
+  const caors::meta::type caors_string_type = caors::meta::resolve<caors::containers::string>();
   REQUIRE(std_string_type.valid());
   REQUIRE(caors_string_type.valid());
   CHECK(std_string_type.id() != caors_string_type.id());
   CHECK(std_string_type.scalar() == caors::meta::cap::scalar_kind::string);
   CHECK(caors_string_type.scalar() == caors::meta::cap::scalar_kind::string);
 
-  caors::string text = "Ada";
+  caors::containers::string text = "Ada";
   const auto scalar_text = caors::meta::make_any_ref(text).capability<caors::meta::cap::scalar>();
   REQUIRE(scalar_text);
   std::string_view view;

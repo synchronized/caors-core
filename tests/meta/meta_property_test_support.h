@@ -2,16 +2,16 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
-#include "caors/base/list.h"
-#include "caors/base/string.h"
-#include "caors/base/unordered_map.h"
-#include "caors/base/unordered_set.h"
-#include "caors/base/vector.h"
+#include "caors/containers/list.h"
+#include "caors/containers/string.h"
+#include "caors/containers/unordered_map.h"
+#include "caors/containers/unordered_set.h"
+#include "caors/containers/vector.h"
+#include "caors/core/type_name.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
 #include "caors/registration.h"
-#include "caors/core/type_name.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -40,7 +40,7 @@ struct named_field_owner {
 };
 
 template <typename T> struct custom_sequence {
-  caors::vector<T> values{};
+  caors::containers::vector<T> values{};
 };
 
 } // namespace test_meta
@@ -158,11 +158,11 @@ struct inventory_holder {
 };
 
 struct vector_holder {
-  caors::vector<int> values{};
+  caors::containers::vector<int> values{};
 };
 
 struct list_holder {
-  caors::list<int> values{};
+  caors::containers::list<int> values{};
 };
 
 struct array_holder {
@@ -178,15 +178,15 @@ struct fixed_span_holder {
 };
 
 struct pair_holder {
-  std::pair<int, caors::string> value{};
+  std::pair<int, caors::containers::string> value{};
 };
 
 struct tuple_holder {
-  std::tuple<int, caors::string, float> value{};
+  std::tuple<int, caors::containers::string, float> value{};
 };
 
 struct variant_holder {
-  std::variant<int, caors::string, float> value{};
+  std::variant<int, caors::containers::string, float> value{};
 };
 
 struct custom_sequence_holder {
@@ -194,16 +194,16 @@ struct custom_sequence_holder {
 };
 
 struct hash_map_holder {
-  caors::base::unordered_map<int, int> values{};
+  caors::containers::unordered_map<int, int> values{};
 };
 
 struct hash_map_ops_holder {
   int prefix = 0;
-  caors::base::unordered_map<int, int> values{};
+  caors::containers::unordered_map<int, int> values{};
 };
 
 struct hash_set_holder {
-  caors::base::unordered_set<int> values{};
+  caors::containers::unordered_set<int> values{};
 };
 
 struct readonly_actor {
@@ -230,11 +230,11 @@ struct field_traits_owner {
   std::optional<int> optional{};
   std::reference_wrapper<int> wrapper{value};
   reflected_reference reference{};
-  caors::vector<int> sequence{};
+  caors::containers::vector<int> sequence{};
   std::span<int> span{};
-  std::pair<int, caors::string> pair{};
-  std::tuple<int, caors::string, float> tuple{};
-  std::variant<int, caors::string, float> variant{};
+  std::pair<int, caors::containers::string> pair{};
+  std::tuple<int, caors::containers::string, float> tuple{};
+  std::variant<int, caors::containers::string, float> variant{};
 };
 
 struct read_write_actor {
@@ -283,13 +283,13 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
     return caors::meta::resolve<float>().id();
   }
   if (name == "caors.string") {
-    return caors::meta::resolve<caors::string>().id();
+    return caors::meta::resolve<caors::containers::string>().id();
   }
   if (name == "caors.vector<int>") {
-    return caors::meta::resolve<caors::vector<int>>().id();
+    return caors::meta::resolve<caors::containers::vector<int>>().id();
   }
   if (name == "caors.list<int>") {
-    return caors::meta::resolve<caors::list<int>>().id();
+    return caors::meta::resolve<caors::containers::list<int>>().id();
   }
   if (name == "std.array<int,3>") {
     return caors::meta::resolve<std::array<int, 3>>().id();
@@ -301,22 +301,22 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
     return caors::meta::resolve<std::span<int, 3>>().id();
   }
   if (name == "std.pair<int,caors.string>") {
-    return caors::meta::resolve<std::pair<int, caors::string>>().id();
+    return caors::meta::resolve<std::pair<int, caors::containers::string>>().id();
   }
   if (name == "std.tuple<int,caors.string,float>") {
-    return caors::meta::resolve<std::tuple<int, caors::string, float>>().id();
+    return caors::meta::resolve<std::tuple<int, caors::containers::string, float>>().id();
   }
   if (name == "std.variant<int,caors.string,float>") {
-    return caors::meta::resolve<std::variant<int, caors::string, float>>().id();
+    return caors::meta::resolve<std::variant<int, caors::containers::string, float>>().id();
   }
   if (name == "test.custom_sequence<int>") {
     return caors::meta::resolve<test_meta::custom_sequence<int>>().id();
   }
   if (name == "caors.unordered_map<int,int>") {
-    return caors::meta::resolve<caors::base::unordered_map<int, int>>().id();
+    return caors::meta::resolve<caors::containers::unordered_map<int, int>>().id();
   }
   if (name == "caors.unordered_set<int>") {
-    return caors::meta::resolve<caors::base::unordered_set<int>>().id();
+    return caors::meta::resolve<caors::containers::unordered_set<int>>().id();
   }
   if (name == "caors.test.meta.color") {
     return caors::meta::resolve<reflected_color>().id();

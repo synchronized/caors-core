@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/string.h"
 #include "caors/meta/property.h"
-#include "caors/meta/cap/enumeration.h"
+#include "caors/containers/string.h"
 #include "caors/meta/call/detail/argument_conversion.h"
+#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/property/data.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/type.h"
@@ -122,7 +122,7 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
   return try_make_converted_property_any_from_known<
       bool, char, signed char, unsigned char, short, unsigned short, int, unsigned int, long,
       unsigned long, long long, unsigned long long, float, double, long double, base::string_name,
-      base::string, std::string, std::string_view, base::guid>(expected, source, options);
+      containers::string, std::string, std::string_view, base::guid>(expected, source, options);
 }
 
 [[nodiscard]] bool write_property(const detail::property_data& record, meta::type expected,

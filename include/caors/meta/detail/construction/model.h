@@ -36,7 +36,7 @@ template <typename A> decltype(auto) constructor_argument(const argument& arg) {
 } // namespace detail
 
 template <typename T>
-construction construction::make_resource_factory(memory_resource& record_resource,
+construction construction::make_resource_factory(caors::memory::memory_resource& record_resource,
                                                  resource_factory_fn create,
                                                  resource_destroy_fn destroy) {
   construction signature{
@@ -47,7 +47,7 @@ construction construction::make_resource_factory(memory_resource& record_resourc
 }
 
 template <typename T, typename... A, typename Call>
-construction construction::describe(memory_resource& resource, Call call,
+construction construction::describe(caors::memory::memory_resource& resource, Call call,
                                     construction_source source) {
   static_assert(std::is_nothrow_destructible_v<T>);
   static const std::array<parameter_descriptor, sizeof...(A)> parameters{
@@ -62,15 +62,16 @@ construction construction::describe(memory_resource& resource, Call call,
 }
 
 template <typename T, typename... A>
-construction construction::make(memory_resource& record_resource) {
+construction construction::make(caors::memory::memory_resource& record_resource) {
   static_assert((detail::native_parameter<A> && ...));
   return make_constructor<T, A...>(record_resource);
 }
 
 template <typename T, typename... A>
-construction construction::make_constructor(memory_resource& record_resource) {
+construction construction::make_constructor(caors::memory::memory_resource& record_resource) {
   return describe<T, A...>(
-      record_resource, [](meta::type type, auto args, memory_resource* resource) -> result<any> {
+      record_resource,
+      [](meta::type type, auto args, caors::memory::memory_resource* resource) -> result<any> {
         return [&]<std::size_t... I>(std::index_sequence<I...>) {
           return detail::any_construction::emplace<T>(
               std::move(type), resource, detail::constructor_argument<A>(args[I])...);
@@ -79,13 +80,14 @@ construction construction::make_constructor(memory_resource& record_resource) {
 }
 
 template <typename T, auto Factory, typename R, typename... A>
-construction construction::make_factory(memory_resource& record_resource, R (*)(A...)) {
+construction construction::make_factory(caors::memory::memory_resource& record_resource,
+                                        R (*)(A...)) {
   static_assert(Factory != nullptr);
   static_assert((detail::native_parameter<A> && ...));
 
   return describe<T, A...>(
       record_resource,
-      [](meta::type type, auto args, memory_resource* resource) -> result<any> {
+      [](meta::type type, auto args, caors::memory::memory_resource* resource) -> result<any> {
         return [&]<std::size_t... I>(std::index_sequence<I...>) {
           return detail::any_construction::from_factory<T>(std::move(type), resource, [&]() -> R {
             return Factory(detail::constructor_argument<A>(args[I])...);

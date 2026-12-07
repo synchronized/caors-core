@@ -19,7 +19,8 @@ std::optional<executor_ref> current_executor() noexcept {
 namespace detail {
 
 bounded_queue::bounded_queue(executor_ref executor, std::size_t queue_capacity,
-                             std::size_t continuation_capacity, memory_resource& resource,
+                             std::size_t continuation_capacity,
+                             caors::memory::memory_resource& resource,
                              std::condition_variable* wake, serial_dispatch* serial)
     : executor_(executor), normal_slots_(queue_capacity, &resource),
       continuation_slots_(continuation_capacity, &resource), wake_(wake), serial_(serial) {

@@ -6,6 +6,7 @@
 #include "caors/base/compiler_type_name.h"
 #include "caors/base/result.h"
 #include "caors/core/owned_object.h"
+#include "caors/memory/resource/default_resource.h"
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"
@@ -317,7 +318,7 @@ public:
       name = string_name::try_intern(base::compiler_type_name<U>());
     return extension_builder<U>{extensions_, native, name,
                                 registry_ ? *registry_->internal_resource()
-                                          : base::default_resource()};
+                                          : memory::default_resource()};
   }
   /** @brief 解析所有扩展并冻结本代。失败返回冲突位置，保留已提交的声明和扩展以供重试。 */
   [[nodiscard]] CAORS_API result<registry_ref, build_diagnostic> build();

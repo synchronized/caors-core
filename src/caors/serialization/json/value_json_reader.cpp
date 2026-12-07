@@ -3,9 +3,9 @@
 
 #include "../detail/guided_decode.h"
 #include "../detail/value_container.h"
-#include "caors/base/deque.h"
-#include "caors/base/map.h"
-#include "caors/base/set.h"
+#include "caors/containers/deque.h"
+#include "caors/containers/map.h"
+#include "caors/containers/set.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -36,7 +36,7 @@ public:
       return unexpected{value_format_error{errc::invalid_argument, 0}};
     if (input_.size() > limits_.max_bytes || !limits_.max_nodes)
       return unexpected{value_format_error{too_large(), 0}};
-    base::vector<frame> stack;
+    containers::vector<frame> stack;
     if (!index_document(stack)) {
       if (schema && path_.segments)
         syntax_path(*schema, stack);
@@ -55,7 +55,7 @@ public:
     envelope doc;
     if (!members(0, doc) || !shape(0, doc, {"$format", "$version", "$value"}))
       return unexpected{error_};
-    base::string format;
+    containers::string format;
     if (!string_at(doc.at("$format"), format))
       return unexpected{error_};
     if (format != "caors.value" || raw(doc.at("$version")) != "1")
@@ -75,7 +75,7 @@ private:
     std::size_t child = 0; // 数组元素下标或已读字段名的 token 下标
     bool reading_value = false;
   };
-  using envelope = base::map<base::string, std::size_t, std::less<>>;
+  using envelope = containers::map<containers::string, std::size_t, std::less<>>;
   static error too_large() { return std::make_error_code(std::errc::value_too_large); }
   bool fail_at(std::size_t position, error cause = errc::invalid_argument) {
     error_ = {cause, position};
@@ -117,7 +117,7 @@ private:
   }
 
   // 一次扫描建立子树终点索引。即使 $kind 在载荷后，也不必反复扫描整个子树。
-  bool index_document(base::vector<frame>& stack) {
+  bool index_document(containers::vector<frame>& stack) {
     cursor_.skip_space();
     for (;;) {
       const auto start = cursor_.position();
@@ -177,7 +177,7 @@ private:
   }
 
   // 语法扫描先于契约解码。只报告已经识别出的逻辑位置，避免将格式包装字段当作业务字段。
-  void syntax_path(const data_schema& schema, const base::vector<frame>& stack) {
+  void syntax_path(const data_schema& schema, const containers::vector<frame>& stack) {
     const auto nodes = schema.nodes();
     auto index = schema.root();
     for (const auto& parent : stack) {
@@ -189,7 +189,7 @@ private:
           record && parent.close == '}') {
         const auto text = raw(parent.child);
         detail::json_cursor cursor{text, 0, text.size()};
-        base::string name;
+        containers::string name;
         if (cursor.parse_string(name) || name.size() > limits_.max_string_bytes)
           break;
         path_.field(name);
@@ -209,7 +209,7 @@ private:
     }
   }
 
-  bool string_at(std::size_t i, base::string& out) {
+  bool string_at(std::size_t i, containers::string& out) {
     detail::json_cursor cursor{raw(i), 0, raw(i).size()};
     if (auto e = cursor.parse_string(out))
       return fail(i, e);
@@ -220,7 +220,7 @@ private:
     if (raw(i) != "{")
       return fail(i);
     for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k + 1].next) {
-      base::string name;
+      containers::string name;
       if (!string_at(k, name))
         return false;
       if (out.size() >= 4 || !out.emplace(std::move(name), k + 1).second)
@@ -239,7 +239,7 @@ private:
   }
 
   bool uuid(std::size_t i, base::guid& id) {
-    base::string text;
+    containers::string text;
     if (!string_at(i, text))
       return false;
     auto parsed = base::guid::parse(text);
@@ -255,7 +255,7 @@ private:
   }
 
   template <typename T> bool integer(std::size_t i, data::value& result) {
-    base::string text;
+    containers::string text;
     if (!string_at(i, text))
       return false;
     std::string_view digits{text};
@@ -273,7 +273,7 @@ private:
   template <typename T> bool floating(std::size_t i, data::value& result) {
     T n{};
     if (raw(i).starts_with('"')) {
-      base::string text;
+      containers::string text;
       if (!string_at(i, text))
         return false;
       if (text == "nan")
@@ -292,7 +292,7 @@ private:
   }
 
   bool binary(std::size_t i, data::value& result) {
-    base::string text;
+    containers::string text;
     if (!string_at(i, text))
       return false;
     if (text.size() % 4 != 0)
@@ -342,7 +342,7 @@ private:
     std::size_t end;
     std::optional<std::size_t> mapped;
   };
-  using frames = base::deque<value_frame>;
+  using frames = containers::deque<value_frame>;
 
   bool open_node(std::size_t i, data::value& out, frames& stack) {
     if (nodes_++ == limits_.max_nodes)
@@ -352,7 +352,7 @@ private:
       return false;
     if (!env.contains("$kind"))
       return fail(i);
-    base::string kind;
+    containers::string kind;
     if (!string_at(env.at("$kind"), kind))
       return false;
     if (kind == "null")
@@ -393,7 +393,7 @@ private:
     if (kind == "sequence") {
       if (!shape(i, env, {"$kind", "$mode", "$value"}))
         return false;
-      base::string mode;
+      containers::string mode;
       if (!string_at(env.at("$mode"), mode))
         return false;
       if (mode != "identified" && mode != "positional")
@@ -436,7 +436,7 @@ private:
         return false;
       out = data::value{id};
     } else if (kind == "string") {
-      base::string text;
+      containers::string text;
       if (!string_at(v, text))
         return false;
       if (text.size() > limits_.max_string_bytes)
@@ -564,7 +564,7 @@ private:
       return true;
     }
     case string: {
-      base::string text;
+      containers::string text;
       if (!string_at(i, text))
         return false;
       if (text.size() > limits_.max_string_bytes)
@@ -594,13 +594,13 @@ private:
       }
       return true;
     }
-    base::set<base::string> keys;
+    containers::set<containers::string> keys;
     std::size_t count = 0;
     for (auto k = i + 1; k < tokens_[i].next;) {
       if (count++ >= limits_.max_container_items)
         return fail(k, too_large());
       if (object) {
-        base::string name;
+        containers::string name;
         if (!string_at(k, name))
           return false;
         if (name.size() > limits_.max_string_bytes)
@@ -620,12 +620,12 @@ private:
                      data::value& out) {
     if (raw(i) != "{")
       return fail(i);
-    base::vector<data::record_field> fields;
-    base::set<base::string> unknown;
+    containers::vector<data::record_field> fields;
+    containers::set<containers::string> unknown;
     for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k + 1].next) {
       if (fields.size() + unknown.size() >= limits_.max_container_items)
         return fail(k, too_large());
-      base::string name;
+      containers::string name;
       if (!string_at(k, name))
         return false;
       if (name.size() > limits_.max_string_bytes)
@@ -666,7 +666,7 @@ private:
                        data::value& out) {
     if (raw(i) != "[")
       return fail(i);
-    base::vector<data::sequence_element> elements;
+    containers::vector<data::sequence_element> elements;
     for (auto k = i + 1; k < tokens_[i].next; k = tokens_[k].next) {
       if (elements.size() >= limits_.max_container_items)
         return fail(k, too_large());
@@ -694,7 +694,7 @@ private:
                         std::holds_alternative<schema_enum>(key_schema);
     if (raw(i) != (object ? "{" : "["))
       return fail(i);
-    base::vector<data::map_entry> entries;
+    containers::vector<data::map_entry> entries;
     for (auto k = i + 1; k < tokens_[i].next;) {
       if (entries.size() >= limits_.max_container_items)
         return fail(k, too_large());
@@ -773,8 +773,8 @@ private:
   detail::json_cursor cursor_;
   value_format_limits limits_;
   detail::decode_path path_;
-  base::vector<token> tokens_;
-  base::string scratch_;
+  containers::vector<token> tokens_;
+  containers::string scratch_;
   std::size_t nodes_ = 0;
   value_format_error error_{};
 };

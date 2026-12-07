@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- 分配器和默认 PMR 迁至 `caors/memory/resource/`，普通堆和标签迁至 `caors/memory/heap/`。普通堆使用 `caors::memory::heap_allocate/heap_deallocate` 配对分配、释放。原 Base 和根命名空间的基础容器统一使用 `caors/containers/` 下的头和 `caors::containers` 命名空间。宿主和插件须一起更新并重编译。[Memory 参考](docs/reference/memory.md)
+
+- 作用域 Arena 与线程暂存迁至 `caors/memory/arena/arena_resource.h`；字节预算从 `core::resource_budget` 迁至 `memory::memory_budget`，公共头为 `caors/memory/budget/memory_budget.h`。原 Core 入口的调用方须更新包含和命名空间，宿主与插件一起重编译。[Memory 参考](docs/reference/memory.md#字节预算)
+
 - Data 的值树、稳定身份序列、构建器、数值转换、路径和补丁统一迁至 `caors/data/` 与 `caors::data`。原 `caors/core/value/*.h` 改为 `caors/data/*.h`，原 `caors/core/identified_sequence.h` 改为 `caors/data/identified_sequence.h`。公共接口含旧类型的宿主、库及插件须一起重编译。[Data 参考](docs/reference/data.md)
 
 - 裸存储句柄从 `caors/core/memory_block.h` 迁至 `caors/memory/memory_block.h`，类型与分配函数迁至 `caors::memory`。`release()` 改为返回含指针、大小、对齐、资源的描述。调用方需更新并与宿主、插件一起重新编译。[裸内存句柄](docs/reference/memory.md#memory_block)

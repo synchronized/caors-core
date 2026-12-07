@@ -3,14 +3,14 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/data/value.h"
 
 namespace caors::data {
 /** @brief 按拥有的字段名称定位记录成员。 */
 struct property_step {
-  base::string name;
+  containers::string name;
 };
 /** @brief 按下标定位位置序列。 */
 struct index_step {
@@ -29,7 +29,7 @@ struct tagged_step {
   value_tag tag;
 };
 using value_step = std::variant<property_step, index_step, identity_step, key_step, tagged_step>;
-using value_path = base::vector<value_step>;
+using value_path = containers::vector<value_step>;
 
 /** @brief 路径错误的步序从零开始。 */
 enum class path_errc { wrong_kind, missing, invalid_key, tag_mismatch, duplicate, value_mismatch };

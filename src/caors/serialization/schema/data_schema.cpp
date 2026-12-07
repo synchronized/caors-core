@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/set.h"
 #include "caors/serialization/data_schema.h"
+#include "caors/containers/set.h"
 
 #include "../detail/utf8.h"
 #include "../detail/validate_codec_schema.h"
@@ -15,7 +15,7 @@ namespace {
 using kind = data::value_kind;
 
 error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
-                          base::set<base::guid>& identities) {
+                          containers::set<base::guid>& identities) {
   const auto valid = [&](std::size_t index) { return index < nodes.size(); };
   if (auto* scalar = std::get_if<kind>(&node))
     return *scalar >= kind::null && *scalar <= kind::binary ? error{} : errc::invalid_type;
@@ -69,8 +69,8 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
   } else if (auto* tagged = std::get_if<schema_tagged>(&node)) {
     if (tagged->cases.empty())
       return errc::invalid_argument;
-    base::set<base::guid> global_ids;
-    base::set<std::uint32_t> local_ids;
+    containers::set<base::guid> global_ids;
+    containers::set<std::uint32_t> local_ids;
     base::guid domain{};
     for (const auto& branch : tagged->cases) {
       if (!valid(branch.child))
@@ -114,7 +114,7 @@ private:
       issue_.node = index < nodes_.size() ? index : opaque_owner_;
     return false;
   }
-  bool at_field(const base::string& name) {
+  bool at_field(const containers::string& name) {
     if constexpr (std::same_as<Error, schema_error>)
       issue_.path.emplace_back(data::property_step{name});
     else
@@ -281,8 +281,8 @@ result<data_schema, schema_error> data_schema::build(std::span<const schema_node
                                                      std::size_t root) {
   if (root >= input.size())
     return unexpected{schema_error{errc::missing_type, root}};
-  auto nodes = std::make_shared<base::vector<schema_node>>(input.begin(), input.end());
-  base::set<base::guid> identities;
+  auto nodes = std::make_shared<containers::vector<schema_node>>(input.begin(), input.end());
+  containers::set<base::guid> identities;
   for (std::size_t i = 0; i < nodes->size(); ++i)
     if (auto e = invalid_schema_node((*nodes)[i], *nodes, identities))
       return unexpected{schema_error{e, i}};

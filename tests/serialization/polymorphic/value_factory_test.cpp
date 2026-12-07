@@ -56,7 +56,7 @@ template <class Owner> struct player_codec {
     return caors::unexpected{error{ser::errc::unsupported}};
   }
 
-  static result<Owner> construct(ser::reader_node input, memory_resource* resource) {
+  static result<Owner> construct(ser::reader_node input, caors::memory::memory_resource* resource) {
     if (input.kind() == data::value_kind::null)
       return Owner{};
     if (input.tag() != data::value_tag{data::global_tag{factory_player_guid}})
@@ -75,13 +75,14 @@ template <class Owner> struct player_codec {
       return caors::unexpected{error{ser::errc::invalid_argument}};
     return candidate;
   }
-  static Owner create(int level, memory_resource* resource) {
-    auto* r = resource ? resource : &caors::base::default_resource();
+  static Owner create(int level, caors::memory::memory_resource* resource) {
+    auto* r = resource ? resource : &caors::memory::default_resource();
     if constexpr (std::same_as<Owner, shared_actor>) {
-      return std::allocate_shared<player>(caors::allocator<player>{r}, level, r);
+      return std::allocate_shared<player>(caors::memory::allocator<player>{r}, level, r);
     } else {
       const auto destroy = [](void* state, void* object) noexcept {
-        memory::destroy(static_cast<player*>(object), static_cast<memory_resource*>(state));
+        memory::destroy(static_cast<player*>(object),
+                        static_cast<caors::memory::memory_resource*>(state));
       };
       return unique_actor{memory::make<player>(r, level, r),
                           memory::erased_deleter<actor>{r, destroy}};
@@ -101,7 +102,7 @@ template <class Holder, auto Member> void check_player_factory(guid holder_id, g
                     .commit());
   auto [plans, type] = record_plans<Holder>(types);
   const auto plan = plans.find(type).value();
-  tracking_resource tracking{&caors::base::default_resource()};
+  tracking_resource tracking{&caors::memory::default_resource()};
   ser::execution_options options{.result_resource = &tracking};
   Holder source, target;
   auto& original = source.*Member;
@@ -126,7 +127,7 @@ template <class Holder, auto Member> void check_player_factory(guid holder_id, g
   const auto status = plan.restore_into(meta::make_any_ref(type, target), *rejected, options);
   REQUIRE_FALSE(status);
   CHECK(status.error().cause == ser::errc::invalid_argument);
-  CHECK(status.error().path == vector<string>{"actor"});
+  CHECK(status.error().path == caors::containers::vector<caors::containers::string>{"actor"});
   CHECK(installed.get() == accepted);
   CHECK(accepted->name == player_name);
   CHECK(tracking.statistics().allocation_count > before.allocation_count);

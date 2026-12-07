@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/map.h"
-#include "caors/base/vector.h"
 #include "caors/base/guid.h"
+#include "caors/containers/map.h"
+#include "caors/containers/vector.h"
 
 #include <algorithm>
 #include <optional>
@@ -19,7 +19,7 @@ namespace caors::data {
 template <typename T> class identified_sequence {
 public:
   using value_type = T;
-  using allocator_type = base::allocator<T>;
+  using allocator_type = memory::allocator<T>;
 
   explicit identified_sequence(allocator_type alloc = {}) : order_(alloc), values_(alloc) {}
   identified_sequence(const identified_sequence& other)
@@ -143,7 +143,7 @@ private:
     }
     other.clear();
   }
-  base::vector<base::guid> order_;
-  base::map<base::guid, T> values_;
+  containers::vector<base::guid> order_;
+  containers::map<base::guid, T> values_;
 };
 } // namespace caors::data

@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/data/path.h"
 
 namespace caors::data {
@@ -18,7 +18,7 @@ struct record_insert {
   record_field field;
 };
 struct record_remove {
-  base::string name;
+  containers::string name;
 };
 /** @brief 序列插入位置属于当前序列，允许等于长度。元素身份必须符合序列模式。 */
 struct sequence_insert {
@@ -55,7 +55,7 @@ struct patch_operation {
   value_path path;
   patch_action action;
 };
-using value_patch = base::vector<patch_operation>;
+using value_patch = containers::vector<patch_operation>;
 
 /** @brief operation 为失败操作下标；若为操作数错误，step 等于路径长度。 */
 struct patch_error {

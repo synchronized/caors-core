@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/execution/detail/bounded_queue.h"
+#include "caors/memory/resource/default_resource.h"
 
 namespace caors::execution {
 
@@ -13,7 +14,7 @@ public:
   /** @brief 预分配本地普通与续体席位。底层、资源须活过本对象，宿主须在销毁前排空。 */
   serial_executor(executor_ref backend, std::size_t queue_capacity,
                   std::size_t continuation_capacity,
-                  memory_resource& resource = base::default_resource());
+                  caors::memory::memory_resource& resource = memory::default_resource());
   ~serial_executor();
 
   /** @brief 本地或底层已满或关闭时返回相应错误，原任务仍可重试。 */

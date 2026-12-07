@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/set.h"
+#include "caors/containers/set.h"
 #include "caors/data/patch.h"
 #include "map_key_order.h"
 
@@ -120,10 +120,10 @@ private:
     if (!spend(after.elements.size()) || !spend(before.elements.size()) ||
         !spend(after.elements.size()))
       return;
-    base::set<base::guid> wanted;
+    containers::set<base::guid> wanted;
     for (const auto& item : after.elements)
       wanted.insert(item.identity);
-    base::vector<const sequence_element*> order;
+    containers::vector<const sequence_element*> order;
     order.reserve(after.elements.size());
     for (const auto& item : before.elements) {
       if (exhausted_)
@@ -202,7 +202,7 @@ private:
 
   std::optional<diff_limits> limits_;
   bool exhausted_ = false;
-  base::vector<comparison> pending_;
+  containers::vector<comparison> pending_;
   value_patch patch_;
 };
 } // namespace

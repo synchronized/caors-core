@@ -3,8 +3,8 @@
 
 #include "../detail/guided_decode.h"
 #include "../detail/value_container.h"
-#include "caors/base/deque.h"
-#include "caors/base/set.h"
+#include "caors/containers/deque.h"
+#include "caors/containers/set.h"
 #include "caors/data/numeric.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/messagepack/value.h"
@@ -315,7 +315,7 @@ private:
     std::size_t remaining;
     bool mapped = false;
   };
-  using frames = base::deque<value_frame>;
+  using frames = containers::deque<value_frame>;
 
   bool composite(std::size_t size, value& out, frames& stack) {
     std::uint64_t id{};
@@ -504,8 +504,8 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count))
         return false;
-      base::vector<data::record_field> fields;
-      base::set<std::string_view> unknown;
+      containers::vector<data::record_field> fields;
+      containers::set<std::string_view> unknown;
       for (std::size_t i = 0; i < h->count; ++i) {
         std::string_view name;
         if (!take(name))
@@ -546,7 +546,7 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      base::vector<data::sequence_element> values;
+      containers::vector<data::sequence_element> values;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = values.emplace_back();
         if (seq->mode == data::sequence_mode::identified) {
@@ -563,7 +563,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count) || h->count > limits_.max_nodes / 2)
         return false;
-      base::vector<data::map_entry> entries;
+      containers::vector<data::map_entry> entries;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = entries.emplace_back();
         if (!guided(map->key, depth + 1, e.key))

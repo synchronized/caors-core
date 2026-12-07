@@ -45,7 +45,7 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
   caors::meta::registry test_registry;
   require_value_test_meta(test_registry);
 
-  caors::tracking_resource tracking(&caors::base::default_resource());
+  caors::tracking_resource tracking(&caors::memory::default_resource());
   caors::any stored =
       caors::any::default_construct(caors::meta::resolve<any_resource_value>(), &tracking);
 
@@ -226,7 +226,8 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
 
   caors::any_ref reference = caors::meta::make_any_ref(values);
   REQUIRE(reference.valid());
-  CHECK(reference.get_type().name() == "std.vector<std.vector<int>>");
+  CHECK(reference.get_type().name() ==
+        "std.vector<std.vector<int>>");
 
   auto outer =
       reference.capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
@@ -280,7 +281,8 @@ TEST_CASE("meta any - static type fields do not require container type registrat
   REQUIRE(reflected);
   auto values_field = reflected.find_property("values");
   REQUIRE(values_field);
-  CHECK(values_field.get_type().name() == "std.vector<std.vector<int>>");
+  CHECK(values_field.get_type().name() ==
+        "std.vector<std.vector<int>>");
   CHECK(values_field.size() == sizeof(std::vector<std::vector<int>>));
   CHECK(values_field.alignment() == alignof(std::vector<std::vector<int>>));
   CHECK(values_field.get_type().capability<caors::meta::cap::sequence>());

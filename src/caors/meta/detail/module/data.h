@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/detail/method/overload_set_data.h"
 #include "caors/meta/detail/property/data.h"
 
@@ -26,8 +26,8 @@ public:
 
 private:
   string_name name_{};
-  vector<property_data> properties_{};
-  vector<overload_set_data> methods_{};
+  caors::containers::vector<property_data> properties_{};
+  caors::containers::vector<overload_set_data> methods_{};
 };
 
 } // namespace caors::meta::detail

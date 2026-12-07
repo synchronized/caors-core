@@ -258,7 +258,7 @@ auto inherited_id = caors::meta::find<player>(registry).find_property(
 
 `meta::type::scalar()` 暴露基础标量语义，覆盖 bool、字符、整数、浮点和常见字符串类型。
 `std::int32_t` 与平台上的 32 位 `int` 如果是同一个 C++ 类型，会自然解析为同一个 type id；
-`std::string` 和 `caors::string` 是不同 C++ 类型，但都报告为字符串标量。标量语义不等价于
+`std::string` 和 `caors::containers::string` 是不同 C++ 类型，但都报告为字符串标量。标量语义不等价于
 显式 meta 注册，它只用于 value、序列化和工具层的默认类型擦除转换。
 
 ### 显式注册表
@@ -332,8 +332,8 @@ nested 类型。
 宿主可以为运行期对象登记接收结果资源的工厂。
 
 ```cpp
-void* construct_player(caors::memory_resource* resource);
-void destroy_player(caors::memory_resource* resource, void* value) noexcept;
+void* construct_player(caors::memory::memory_resource* resource);
+void destroy_player(caors::memory::memory_resource* resource, void* value) noexcept;
 
 caors::registration::type_<player>(registry, "game.player")
     .guid(player_guid)
@@ -367,7 +367,7 @@ caors::registration::type_<actor>(registry, "game.actor")
 caors::result<caors::meta::any> instantiate(caors::meta::type type,
                                            caors::meta::construction_source source,
                                            std::span<const caors::meta::argument> args,
-                                           caors::memory_resource* resource) {
+                                           caors::memory::memory_resource* resource) {
   const auto* signature = type.find_construction(source, args);
   if (!signature)
     return caors::unexpected{caors::error{caors::meta::registration_errc::invalid_argument}};
@@ -659,8 +659,8 @@ return builder.type<player>(player_guid).property<&player::health>("health").com
 对同一个目标重复登记 `category` 会得到 `duplicate_component`。有动态键需求的模块可以把自己的字典作为一条注解登记。
 
 ```cpp
-struct category { caors::base::string text; };
-struct display_name { caors::base::string text; };
+struct category { caors::containers::string text; };
+struct display_name { caors::containers::string text; };
 struct scriptable {};
 
 auto declaration = builder.type<actor>(actor_guid);

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/memory_block.h"
 #include "boundary.h"
+#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_block.h"
 
-#include "caors/base/heap.h"
+#include "caors/memory/heap/heap.h"
 
 namespace pmr_probe {
 
@@ -16,8 +17,8 @@ caors::result<caors::base::string_name, std::error_code> intern_name(std::string
   return caors::base::string_name::try_intern(text);
 }
 
-void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag) {
-  return caors::base::allocate(bytes, 128, tag);
+void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag) {
+  return caors::memory::heap_allocate(bytes, 128, tag);
 }
 
 caors::core::unique_function<int()> make_callback(std::pmr::memory_resource& resource,
@@ -40,7 +41,7 @@ inline_rows make_inline_rows(std::pmr::memory_resource& resource) {
   return result;
 }
 
-allocated_rows make_allocated_rows(allocator<entry> storage) {
+allocated_rows make_allocated_rows(caors::memory::allocator<entry> storage) {
   allocated_rows result{storage};
   auto& [first, second] = result.emplace_back();
   first.assign(256, 'k');
@@ -51,8 +52,8 @@ allocated_rows make_allocated_rows(allocator<entry> storage) {
 allocated_rows make_default_rows() { return make_allocated_rows({}); }
 
 allocated_rows make_tagged_rows(std::string_view name) {
-  return make_allocated_rows(
-      allocator<entry>{caors::base::resource(caors::base::register_memory_tag(name))});
+  return make_allocated_rows(caors::memory::allocator<entry>{
+      caors::memory::resource(caors::memory::register_memory_tag(name))});
 }
 
 rows make_rows(std::pmr::memory_resource& resource) {

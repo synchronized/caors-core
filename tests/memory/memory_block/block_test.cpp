@@ -8,7 +8,7 @@
 
 using namespace caors::tests::memory_block;
 TEST_CASE("memory - memory block moves ownership", "[memory]") {
-  caors::tracking_resource tracking(&caors::base::default_resource());
+  caors::tracking_resource tracking(&caors::memory::default_resource());
   caors::memory::memory_block block = caors::memory::allocate_block(64, 16, &tracking);
   void* ptr = block.data();
 
@@ -33,7 +33,7 @@ TEST_CASE("memory - memory block moves ownership", "[memory]") {
 
 using namespace caors::tests::memory_block;
 TEST_CASE("memory - memory block release transfers manual ownership", "[memory]") {
-  caors::tracking_resource tracking(&caors::base::default_resource());
+  caors::tracking_resource tracking(&caors::memory::default_resource());
   caors::memory::memory_block block = caors::memory::allocate_block(80, 16, &tracking);
   const auto released = block.release();
   REQUIRE(released.data != nullptr);
@@ -57,7 +57,7 @@ TEST_CASE("memory - memory block release transfers manual ownership", "[memory]"
 
 using namespace caors::tests::memory_block;
 TEST_CASE("memory - memory block releases with selected resource", "[memory]") {
-  caors::tracking_resource tracking(&caors::base::default_resource());
+  caors::tracking_resource tracking(&caors::memory::default_resource());
 
   {
     caors::memory::memory_block block = caors::memory::allocate_block(96, 32, &tracking);
@@ -82,8 +82,8 @@ TEST_CASE("memory - memory block releases with selected resource", "[memory]") {
 
 using namespace caors::tests::memory_block;
 TEST_CASE("memory - move assignment releases each block through its owner", "[memory]") {
-  caors::tracking_resource first(&caors::base::default_resource());
-  caors::tracking_resource second(&caors::base::default_resource());
+  caors::tracking_resource first(&caors::memory::default_resource());
+  caors::tracking_resource second(&caors::memory::default_resource());
   caors::memory::memory_block block = caors::memory::allocate_block(40, 16, &second);
   block = caors::memory::allocate_block(80, 32, &first);
   CHECK(block.resource() == &first);

@@ -6,7 +6,7 @@
 
 using namespace caors::tests::memory_backend;
 TEST_CASE("memory - invalid alignment is rejected", "[memory]") {
-  auto& resource = caors::base::default_resource();
+  auto& resource = caors::memory::default_resource();
 
   CHECK_FALSE(caors::memory::try_allocate_block(32, 3, &resource));
 #if CAORS_HAS_EXCEPTIONS

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/serialization/error.h"
 #include "../detail/utf8.h"
+#include "caors/containers/string.h"
+#include "caors/serialization/error.h"
 
 namespace caors::serialization::detail {
 
@@ -54,7 +54,7 @@ public:
     return true;
   }
 
-  [[nodiscard]] error parse_string(base::string& output) {
+  [[nodiscard]] error parse_string(containers::string& output) {
     if (!consume('"')) {
       return invalid_json();
     }
@@ -169,7 +169,7 @@ private:
     return value >= 0xDC00U && value <= 0xDFFFU;
   }
 
-  [[nodiscard]] static bool append_utf8(base::string& output, std::uint32_t code_point) {
+  [[nodiscard]] static bool append_utf8(containers::string& output, std::uint32_t code_point) {
     if (code_point <= 0x7FU) {
       output.push_back(static_cast<char>(code_point));
       return true;
@@ -222,7 +222,7 @@ private:
     return true;
   }
 
-  [[nodiscard]] error parse_unicode_escape(base::string& output) {
+  [[nodiscard]] error parse_unicode_escape(containers::string& output) {
     std::uint32_t value = 0;
     if (!parse_hex4(value)) {
       return invalid_json();

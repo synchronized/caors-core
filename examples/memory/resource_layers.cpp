@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/memory.h"
 
 #include <iostream>
@@ -13,14 +13,14 @@ struct entity {
 };
 
 int main() {
-  caors::tracking_resource tracking(&caors::base::default_resource());
+  caors::tracking_resource tracking(&caors::memory::default_resource());
   caors::fixed_block_pool pool(sizeof(entity), alignof(entity), 32, &tracking);
 
   entity* single = caors::make<entity>(&pool, 7);
   std::cout << "entity id: " << single->id << '\n';
   caors::destroy(single, &pool);
 
-  caors::vector<int> values{caors::allocator<int>(&tracking)};
+  caors::containers::vector<int> values{caors::memory::allocator<int>(&tracking)};
   values.push_back(1);
   values.push_back(2);
   values.push_back(3);

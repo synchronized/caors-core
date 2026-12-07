@@ -3,15 +3,15 @@
 
 #pragma once
 
-#include "caors/base/unordered_map.h"
-#include "caors/base/vector.h"
+#include "caors/containers/unordered_map.h"
+#include "caors/containers/vector.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
-#include "module/data.h"
 #include "caors/meta/detail/type_data.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
+#include "module/data.h"
 
 #include <atomic>
 #include <functional>
@@ -52,15 +52,17 @@ using indexed_method = indexed_member<overload_set_data>;
 class registry_state {
 public:
   explicit registry_state(memory::memory_resource* internal_resource = nullptr)
-      : resource(internal_resource != nullptr ? internal_resource : &base::default_resource()),
-        registrations(base::vector<registration_fn>::allocator_type{resource}),
-        types(base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
-            resource}),
+      : resource(internal_resource != nullptr ? internal_resource : &memory::default_resource()),
+        registrations(containers::vector<registration_fn>::allocator_type{resource}),
+        types(
+            containers::unordered_map<std::uint64_t, memory::unique_ptr<type_data>>::allocator_type{
+                resource}),
         modules(decltype(modules)::allocator_type{resource}),
-        cpp_types(base::unordered_map<std::type_index, type_data*>::allocator_type{resource}),
-        names(base::unordered_map<base::string_name, type_data*>::allocator_type{resource}),
-        guids(base::unordered_map<base::guid, type_data*, base::guid_hash>::allocator_type{resource}),
-        owned_candidates(base::vector<indexed_owned_candidate>::allocator_type{resource}) {}
+        cpp_types(containers::unordered_map<std::type_index, type_data*>::allocator_type{resource}),
+        names(containers::unordered_map<base::string_name, type_data*>::allocator_type{resource}),
+        guids(containers::unordered_map<base::guid, type_data*, base::guid_hash>::allocator_type{
+            resource}),
+        owned_candidates(containers::vector<indexed_owned_candidate>::allocator_type{resource}) {}
 
   mutable std::mutex mutex;
   memory::memory_resource* resource = nullptr;
@@ -85,17 +87,18 @@ public:
     return address;
   }
   bool registrations_ran = false;
-  base::vector<registration_fn> registrations;
-  base::unordered_map<std::uint64_t, memory::unique_ptr<type_data>> types;
-  base::unordered_map<base::string_name, module_data> modules;
-  base::unordered_map<std::type_index, type_data*> cpp_types;
-  base::unordered_map<base::string_name, type_data*> names;
-  base::unordered_map<base::guid, type_data*, base::guid_hash> guids;
-  base::vector<indexed_owned_candidate> owned_candidates;
-  base::vector<indexed_property> inherited_properties{base::allocator<indexed_property>{resource}};
-  base::vector<indexed_method> inherited_methods{base::allocator<indexed_method>{resource}};
-  base::vector<indexed_base> base_paths{base::allocator<indexed_base>{resource}};
-  base::vector<parent_cast_ops> member_casts{base::allocator<parent_cast_ops>{resource}};
+  containers::vector<registration_fn> registrations;
+  containers::unordered_map<std::uint64_t, memory::unique_ptr<type_data>> types;
+  containers::unordered_map<base::string_name, module_data> modules;
+  containers::unordered_map<std::type_index, type_data*> cpp_types;
+  containers::unordered_map<base::string_name, type_data*> names;
+  containers::unordered_map<base::guid, type_data*, base::guid_hash> guids;
+  containers::vector<indexed_owned_candidate> owned_candidates;
+  containers::vector<indexed_property> inherited_properties{
+      memory::allocator<indexed_property>{resource}};
+  containers::vector<indexed_method> inherited_methods{memory::allocator<indexed_method>{resource}};
+  containers::vector<indexed_base> base_paths{memory::allocator<indexed_base>{resource}};
+  containers::vector<parent_cast_ops> member_casts{memory::allocator<parent_cast_ops>{resource}};
 };
 
 [[nodiscard]] type_data* find_type_data(registry_state& state, type_id id);

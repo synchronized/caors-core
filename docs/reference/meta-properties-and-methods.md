@@ -82,13 +82,13 @@ caors::registration::type_<actor>(registry, "game.actor")
 - 容器、optional、pair、tuple 和 variant 等结构类型可以由 `meta::type` 能力描述，不要求每一种
   模板组合都显式注册到 meta。
 - 如果属性类型满足 `meta::cap::sequence_traits<T>::enabled`，属性类型能力会同步记录元素类型语义。
-  内置特化支持 `caors::vector<T>`、
-  `std::vector<T, Allocator>`、`caors::list<T>`、`std::list<T, Allocator>`、`std::deque<T, Allocator>`、
+  内置特化支持 `caors::containers::vector<T>`、
+  `std::vector<T, Allocator>`、`caors::containers::list<T>`、`std::list<T, Allocator>`、`std::deque<T, Allocator>`、
   `std::array<T, N>` 和 `std::span<T, Extent>`。
-- 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::base::unordered_set<T>`、
+- 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::containers::unordered_set<T>`、
   `std::unordered_set<T, ...>` 和 `std::set<T, ...>`。
 - 如果属性类型满足 `meta::cap::associative_traits<T>::is_associative`，属性类型能力会同步记录 key/value 类型语义。内置特化支持
-  `caors::base::unordered_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
+  `caors::containers::unordered_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
 - 如果属性类型满足 `meta::cap::pair_traits<T>::is_pair`，属性类型能力会同步记录 first/value 类型语义。
   内置特化支持 `std::pair<T, U>`。
 - 如果属性类型满足 `meta::cap::tuple_traits<T>::is_tuple`，属性类型能力会同步记录每个元素类型语义。
@@ -170,8 +170,8 @@ auto status = registration.commit();
   方法匹配允许安全数值 widening，例如 `int -> long long`、`unsigned int -> unsigned long long`、
   `float -> double`，以及能完整表示来源整数精度的整数到浮点转换；窄化、浮点到整数、
   有符号到无符号、可能丢失取值范围的转换和字符串解析都不会隐式发生。
-- 显式设置为 `string_parse` 时，方法匹配允许把 `base::string`、`core::string_name` 或
-  `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`base::string`、`std::string`、
+- 显式设置为 `string_parse` 时，方法匹配允许把 `containers::string`、`core::string_name` 或
+  `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`containers::string`、`std::string`、
   `guid` 和枚举值。枚举优先按已注册枚举项名称匹配，未命中时再按底层整数文本解析。
   解析要求完整消费输入；解析失败、溢出或非有限浮点值都视为参数不匹配。该策略不包含
   `numeric_safe` 的数值 widening。
@@ -181,7 +181,7 @@ auto status = registration.commit();
   `meta::cap::argument_conversion` capability；匹配只用 `can_convert(target)` 判断候选。选定方法后，调用对每个需要自定义转换的实参执行一次 `convert`。如果具体值转换失败或结果属于其他注册代，调用返回 `argument_mismatch`，原生方法不会执行。
 - 转换产生的临时值由本次调用持有，生命周期覆盖本次 `invoke()` 调用。
   `argument_match_options::scratch_resource` 可显式指定参数补全、重排和内建转换使用的临时资源；
-  为空时使用当前线程临时资源。传入 `core::arena_resource` 时，调用入口会建立嵌套作用域，并在临时对象
+  为空时使用当前线程临时资源。传入 `memory::arena_resource` 时，调用入口会建立嵌套作用域，并在临时对象
   完成析构后统一回滚；返回的 `invoke_result` 不引用该临时资源。
 - 暂不支持泛型/重载 lambda 自动签名选择。
 
@@ -240,7 +240,7 @@ struct sequence_traits<my_sequence<T>> {
 ```
 
 结构操作按需提供，`move` 的目标下标表示移动完成后的位置。拥有元素且覆盖完整状态的适配器可以声明上述两个标记，供持久化计划判断资格。
-内置适配已覆盖 `std::vector<T>`、`caors::vector<T>`、`std::list<T>`、`caors::list<T>`、
+内置适配已覆盖 `std::vector<T>`、`caors::containers::vector<T>`、`std::list<T>`、`caors::containers::list<T>`、
 `std::forward_list<T>`、`std::deque<T>` 和 `std::array<T, N>`。`std::array<T, N>` 的类型名包含固定长度，例如
 `std.array<int,3>`；读入时只有 `size == N` 才会成功。`std::span<T>` 是借用视图，
 类型名为 `std.span<T>`；固定长度 `std::span<T, N>` 的类型名为 `std.span<T,N>`。两者默认只用于
@@ -394,7 +394,7 @@ auto id = reflected.find_property("id");
 auto host = caors::meta::make_any_ref(reflected, instance);
 caors::meta::property_write_options options{};
 options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
-id.try_set_any(host, caors::any::from(caors::string{"42"}), options);
+id.try_set_any(host, caors::any::from(caors::containers::string{"42"}), options);
 ```
 
 带 options 的重载仍会先尝试默认写入；只有默认路径失败且 options 开启转换时，才进入字符串解析、
@@ -621,7 +621,7 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 #include <caors/meta/cap/associative.h>
 
 namespace cap = caors::meta::cap;
-caors::base::unordered_map<int, int> values;
+caors::containers::unordered_map<int, int> values;
 auto host = caors::meta::make_any_ref(values);
 if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
   int key = 1;

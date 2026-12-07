@@ -45,8 +45,8 @@ T* upcast_address(const detail::registry_state& state, type_id id, type_id base_
 
 } // namespace
 
-base::vector<type> cap::detail::owned_candidates(const type& owner, type_id key) {
-  base::vector<type> result;
+containers::vector<type> cap::detail::owned_candidates(const type& owner, type_id key) {
+  containers::vector<type> result;
   const auto* registry = meta::detail::type_access::registry_of(owner);
   if (!registry || !key)
     return result;

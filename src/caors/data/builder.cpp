@@ -8,12 +8,12 @@
 
 namespace caors::data {
 namespace {
-auto field_at(base::vector<record_field>& fields, std::string_view name) {
+auto field_at(containers::vector<record_field>& fields, std::string_view name) {
   return std::ranges::lower_bound(
       fields, name, {}, [](const record_field& field) { return std::string_view(field.name); });
 }
 
-auto key_at(base::vector<map_entry>& entries, const value& key) {
+auto key_at(containers::vector<map_entry>& entries, const value& key) {
   return std::ranges::lower_bound(entries, key, detail::map_key_less, &map_entry::key);
 }
 auto invalid() { return unexpected{error{errc::invalid_argument}}; }
@@ -24,7 +24,7 @@ result<void> record_builder::insert(std::string_view name, value content) {
       fields_.empty() || fields_.back().name < name ? fields_.end() : field_at(fields_, name);
   if (pos != fields_.end() && pos->name == name)
     return invalid();
-  base::string owned{name, base::allocator<char>{fields_.get_allocator()}};
+  containers::string owned{name, memory::allocator<char>{fields_.get_allocator()}};
   fields_.insert(pos, record_field{std::move(owned), std::move(content)});
   return {};
 }

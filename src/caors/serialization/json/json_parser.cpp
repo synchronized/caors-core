@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -67,7 +67,7 @@ private:
       }
       return parse_array(depth + 1U);
     case '"': {
-      base::string value;
+      containers::string value;
       const error status = parse_string(value);
       if (status) {
         return caors::unexpected{status};
@@ -104,14 +104,15 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    vector<data::record_field> members{allocator<data::record_field>{scratch_resource_}};
+    caors::containers::vector<data::record_field> members{
+        caors::memory::allocator<data::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
       return data::value::record({}, members);
     }
 
     while (true) {
-      base::string name_text;
+      containers::string name_text;
       error status = parse_string(name_text);
       if (status) {
         return caors::unexpected{status};
@@ -158,7 +159,8 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    vector<data::sequence_element> values{allocator<data::sequence_element>{scratch_resource_}};
+    caors::containers::vector<data::sequence_element> values{
+        caors::memory::allocator<data::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
       return data::value::sequence(data::sequence_mode::positional, values);
@@ -192,8 +194,8 @@ private:
     return data::value::sequence(data::sequence_mode::positional, values);
   }
 
-  [[nodiscard]] error add_object_member(vector<data::record_field>& members, base::string name,
-                                        data::value value) const {
+  [[nodiscard]] error add_object_member(caors::containers::vector<data::record_field>& members,
+                                        containers::string name, data::value value) const {
     for (data::record_field& member : members) {
       if (member.name != name) {
         continue;
@@ -230,7 +232,7 @@ value_result json::parse(std::string_view text, json::options options) {
 }
 
 value_result json::parse(std::string_view text, json::options options,
-                         memory_resource* scratch_resource) {
+                         caors::memory::memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   detail::json_parser parser{text, options, scope.resource()};
   return parser.parse();

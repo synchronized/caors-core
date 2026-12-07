@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/map.h"
-#include "caors/base/set.h"
-#include "caors/base/small_vector.h"
 #include "caors/serialization/plan_set.h"
+#include "caors/containers/map.h"
+#include "caors/containers/set.h"
+#include "caors/containers/small_vector.h"
 
 #include "caors/data/builder.h"
 #include "caors/meta/cap/associative/contract.h"
@@ -201,7 +201,7 @@ private:
     plans_.nodes[index].native_ops = type.native_ops();
     const auto* policy = type.metadata().find<record>();
     const meta::construction* construction = nullptr;
-    std::span<const base::string> bound_fields;
+    std::span<const containers::string> bound_fields;
     for (const auto& signature : type.constructions()) {
       const auto* ctor = signature.metadata().find<constructor_binding>();
       const auto* factory = signature.metadata().find<factory_binding>();
@@ -337,7 +337,7 @@ private:
     if (*choice == contract_id<meta::cap::variant>()) {
       if (!schema->domain || schema->alternative_ids.size() != variant->data.count)
         return failure(errc::invalid_argument);
-      base::set<std::uint32_t> ids;
+      containers::set<std::uint32_t> ids;
       plans_.nodes[index].nullability = detail::plan_nullability::never_null;
       plans_.nodes[index].variant = &variant->ops;
       plans_.nodes[index].guid = schema->domain;
@@ -425,8 +425,8 @@ private:
     plans_.nodes[index].guid = type.guid();
     plans_.nodes[index].record_version = policy->version;
 
-    base::set<std::string_view> names;
-    base::small_vector<meta::type, 4> declarations{type};
+    containers::set<std::string_view> names;
+    containers::small_vector<meta::type, 4> declarations{type};
     while (!declarations.empty()) {
       const auto declaring = declarations.back();
       declarations.pop_back();
@@ -454,7 +454,7 @@ private:
         if (!child)
           return at_field(std::move(child).error(), name);
         plans_.nodes[index].fields.push_back(
-            {base::string{name}, member, *access, *child, option && option->required});
+            {containers::string{name}, member, *access, *child, option && option->required});
       }
     }
     auto& node = plans_.nodes[index];
@@ -485,13 +485,13 @@ private:
 
 private:
   detail::plan_set_data& plans_;
-  base::map<std::uint64_t, std::size_t> indices_{};
+  containers::map<std::uint64_t, std::size_t> indices_{};
 };
 
 // 图的递归边可先指向占位节点，待节点全部填充再判定透明链的最终形态。
 result<void, plan_error> resolve_nullability(detail::plan_set_data& plans) {
   using state = detail::plan_nullability;
-  base::vector<std::size_t> path;
+  containers::vector<std::size_t> path;
   for (std::size_t i = 0; i < plans.nodes.size(); ++i) {
     auto at = i;
     while (plans.nodes[at].nullability == state::unknown) {
@@ -553,9 +553,9 @@ visit_elements(const detail::plan_set_data& plans, const detail::plan_node& node
 }
 
 template <typename Visit>
-result<void, plan_error> visit_fields(const detail::plan_node& node,
-                                      const meta::const_any_ref& source,
-                                      memory_resource* scratch_resource, Visit&& visit) {
+result<void, plan_error>
+visit_fields(const detail::plan_node& node, const meta::const_any_ref& source,
+             caors::memory::memory_resource* scratch_resource, Visit&& visit) {
   for (const auto& field : node.fields) {
     meta::any owned;
     meta::const_any_ref child;
@@ -669,8 +669,8 @@ result<data::value, plan_error> capture_logical_shape(const detail::plan_set_dat
     if (count > budget.max_container_items || count > budget.max_nodes / 2)
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= 2 * count;
-    base::vector<data::map_entry> entries{
-        base::allocator<data::map_entry>{budget.scratch_resource}};
+    containers::vector<data::map_entry> entries{
+        memory::allocator<data::map_entry>{budget.scratch_resource}};
     entries.reserve(count);
     std::optional<plan_error> issue;
     auto entry = [&](const void* k, const void* v) {
@@ -720,8 +720,8 @@ result<data::value, plan_error> capture_logical_shape(const detail::plan_set_dat
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= count;
     const auto* identity = node.sequence_identity;
-    base::vector<data::sequence_element> result{
-        base::allocator<data::sequence_element>{budget.scratch_resource}};
+    containers::vector<data::sequence_element> result{
+        memory::allocator<data::sequence_element>{budget.scratch_resource}};
     result.reserve(count);
     auto status = visit_elements(
         plans, node, source, count,
@@ -825,7 +825,7 @@ result<data::value, plan_error> detail::capture_codec_child(const plan_set_data&
 unexpected<plan_error> detail::at_index(plan_error reason, std::size_t index) {
   char digits[std::numeric_limits<std::size_t>::digits10 + 2];
   const auto end = std::to_chars(std::begin(digits), std::end(digits), index).ptr;
-  reason.path.insert(reason.path.begin(), base::string{digits, end});
+  reason.path.insert(reason.path.begin(), containers::string{digits, end});
   return unexpected{std::move(reason)};
 }
 

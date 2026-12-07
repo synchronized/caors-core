@@ -4,11 +4,12 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/base/string.h"
 #include "caors/base/type_id.h"
-#include "caors/base/vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/core/type_name.h"
 #include "caors/memory/resource.h"
+#include "caors/memory/resource/default_resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
@@ -141,10 +142,9 @@ public:
 
     failure_ = {};
     status_ = {};
-    base::vector<type_id> seen_ids{
-        base::vector<type_id>::allocator_type{resource_}};
-    base::vector<base::string_name> seen_names{
-        base::vector<base::string_name>::allocator_type{resource_}};
+    containers::vector<type_id> seen_ids{containers::vector<type_id>::allocator_type{resource_}};
+    containers::vector<base::string_name> seen_names{
+        containers::vector<base::string_name>::allocator_type{resource_}};
 
     for (std::size_t index = 0; index < items_.size(); ++index) {
       item_base& item = *items_[index];
@@ -184,12 +184,12 @@ public:
   [[nodiscard]] base::string_name failed_name() const noexcept { return failure_.name; }
 
   /** @brief 返回首个失败项的可读诊断文本；没有失败时返回空字符串。 */
-  [[nodiscard]] base::string diagnostic_message() const {
+  [[nodiscard]] containers::string diagnostic_message() const {
     if (!has_diagnostic()) {
-      return base::make_string(resource_);
+      return containers::make_string(resource_);
     }
 
-    base::string message = base::make_string(resource_);
+    containers::string message = containers::make_string(resource_);
     message += "registration batch failed at item ";
     message += std::to_string(failure_.index).c_str();
     message += ": ";
@@ -241,16 +241,16 @@ private:
     using item_type = item_model<Builder>;
     auto* raw = memory::make<item_type>(resource_, kind, id, name, std::move(builder));
     memory::unique_ptr<item_base> result{raw};
-    result.get_deleter().reset(
-        resource_, [](void* user_data, void* value) noexcept {
-          memory::destroy(static_cast<item_type*>(value), static_cast<memory_resource*>(user_data));
-        });
+    result.get_deleter().reset(resource_, [](void* user_data, void* value) noexcept {
+      memory::destroy(static_cast<item_type*>(value),
+                      static_cast<caors::memory::memory_resource*>(user_data));
+    });
     return result;
   }
 
   [[nodiscard]] static error
-  validate_unique_batch_identity(const item_base& item, const base::vector<type_id>& seen_ids,
-                                 const base::vector<base::string_name>& seen_names) {
+  validate_unique_batch_identity(const item_base& item, const containers::vector<type_id>& seen_ids,
+                                 const containers::vector<base::string_name>& seen_names) {
     for (type_id seen_id : seen_ids) {
       if (seen_id == item.id()) {
         return {meta::registration_errc::duplicate_id};
@@ -269,10 +269,10 @@ private:
   }
 
   using erased_item_ptr = memory::unique_ptr<item_base>;
-  using item_list = base::vector<erased_item_ptr>;
+  using item_list = containers::vector<erased_item_ptr>;
 
   meta::registry* registry_ = nullptr;
-  memory::memory_resource* resource_ = &base::default_resource();
+  memory::memory_resource* resource_ = &memory::default_resource();
   item_list items_{};
   error status_{};
   batch_diagnostic failure_{};

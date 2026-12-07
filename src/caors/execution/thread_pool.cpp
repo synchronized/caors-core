@@ -63,7 +63,7 @@ std::optional<worker_info> current_worker() noexcept {
 }
 
 struct thread_pool::impl {
-  memory_resource& resource;
+  caors::memory::memory_resource& resource;
   std::condition_variable wake;
   detail::bounded_queue queue;
 #if CAORS_HAS_BACKGROUND_THREADS
