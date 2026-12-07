@@ -40,3 +40,15 @@ Linux 在 GCC 和 Clang 的共享、静态配置及 Clang ASan、UBSan 共六组
 Windows x64 MSVC 共享 Release 运行 10 组相关 CTest，Debug 运行名称、逻辑值、DLL 边界 3 组，全部通过。另在空目录安装 Release 包，用独立的 `find_package(caors CONFIG REQUIRED)` 工程编译并运行 `game.contracts`，检查 GUID 返回类型、名称额度错误及 Diff 超限重试。
 
 同一提交的 Linux 六组（含 ASan、UBSan）、Windows 四组及单线程 Web 全部通过。PR #75 已合入 `feature/v0.10-foundation`，合并提交 `3962342a` 的文件树与已验证提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47721297537) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47721297565) · [Web](https://github.com/synchronized/caors-core/actions/runs/47721297622)
+
+## 基础组件的独立安装消费
+
+[PR #76](https://github.com/synchronized/caors-core/pull/76) 的验证提交为 `58a9cf1ca9306c1ed3383d555f84ae1fcc614dcf`。构建树和安装树都提供 Base、Platform、Memory 三个 CMake 组件，继续交付一个 CAORS 库文件。
+
+- Windows x64 MSVC 共享 Release 在源码构建上运行三项组件测试，在独立安装工程上运行八项测试。Base 使用 `result` 并调用库导出的错误接口，Platform 查询页大小，Memory 在默认资源上构造和销毁对象。宿主先请求 Base、子工程再请求聚合入口时，两者均可编译、链接和运行。
+- 另用外部 GLM 1.0.3 构建静态包。在调用端禁用 GLM 查找，三个基础组件各自通过运行测试；单独的 Base 编译探针同时检查 GLM 头和投影宏均不可见。聚合工程取得 GLM 配置；禁用 GLM 后请求聚合入口、请求未知必需组件，均在配置阶段失败。
+- 使用 CMake 3.23.3 从源码构建静态生产者并安装，同版本 CMake 配置、编译和运行父工程的 Base、子工程的聚合消费者，两项测试均通过。
+- 对共享安装包复用 [P00](2026-12-06-greenfield-p00.md) 的宿主与两个 DLL 取样程序。宿主和一个 DLL 链接 Memory 入口，另一个 DLL 链接聚合入口，三者的默认资源地址、驻留文本地址和共同类型编号一致。
+- 本批验证组件消费和共享 Runtime。完整库的生产构建仍需 GLM；其他模块的独立导出和模块内部的源码依赖检查随对应迁移批次复验。
+
+同一提交通过 Linux 六组配置（含 ASan、UBSan）、Windows 四组配置和单线程 Web。合入 `feature/v0.10-foundation` 的提交为 `e654c045`，文件树与通过检查的提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47728345987) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47728345936) · [Web](https://github.com/synchronized/caors-core/actions/runs/47728346087)
