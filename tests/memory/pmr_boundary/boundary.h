@@ -32,7 +32,8 @@ using rows = std::pmr::vector<std::pair<std::pmr::string, std::pmr::string>>;
 #else
 #define CAORS_PMR_PROBE_API __attribute__((visibility("default")))
 #endif
-CAORS_PMR_PROBE_API caors::base::string_name intern_name(std::string_view text);
+CAORS_PMR_PROBE_API caors::result<caors::base::string_name, std::error_code>
+intern_name(std::string_view text);
 CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API caors::core::memory_block make_resource_block(std::pmr::memory_resource& resource);

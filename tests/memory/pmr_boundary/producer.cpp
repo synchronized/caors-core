@@ -12,8 +12,8 @@ caors::core::memory_block make_resource_block(std::pmr::memory_resource& resourc
   return caors::core::allocate_block(320, 128, &resource);
 }
 
-caors::base::string_name intern_name(std::string_view text) {
-  return caors::base::string_name::intern(text);
+caors::result<caors::base::string_name, std::error_code> intern_name(std::string_view text) {
+  return caors::base::string_name::try_intern(text);
 }
 
 void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag) {

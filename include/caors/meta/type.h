@@ -85,6 +85,7 @@ public:
   [[nodiscard]] bool same_context_type(const type& other) const noexcept {
     return valid() && other.valid() && registry_ == other.registry_ && id() == other.id();
   }
+  /** @brief 取得登记名或原生名称。首次驻留原生名称遇到额度限制时返回空，可稍后重试。 */
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] caors::guid guid() const noexcept;
   /** @brief 枚举所有直接基类。 */

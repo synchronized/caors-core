@@ -20,12 +20,12 @@ struct type_descriptor {
   const core::storage_ops* storage;
   native_type_ops native;
   std::span<const cap::detail::capability_entry> intrinsic;
-  string_name name;
+  result<string_name, std::error_code> (*resolve_name)() noexcept;
   caors::guid guid;
-  bool name_is_declared;
+  std::string_view declared_name;
 
   [[nodiscard]] bool conflicts_with_name(string_name proposed) const noexcept {
-    return name_is_declared && proposed && name != proposed;
+    return !declared_name.empty() && proposed && declared_name != proposed;
   }
 
   [[nodiscard]] CAORS_API bool matches(const type_descriptor& other) const noexcept;

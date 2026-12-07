@@ -276,7 +276,10 @@ template <typename T> struct scalar_model<T, std::enable_if_t<scalar_string_v<T>
       } else if constexpr (std::is_same_v<type, std::string_view>) {
         *static_cast<type*>(object) = source;
       } else {
-        *static_cast<type*>(object) = base::string_name{source};
+        auto name = base::string_name::try_intern(source);
+        if (!name)
+          return false;
+        *static_cast<type*>(object) = *name;
       }
 
       return true;

@@ -7,8 +7,11 @@
 
 namespace caors::meta {
 
-module_builder::module_builder(const std::shared_ptr<registry>& target, string_name name)
+module_builder::module_builder(const std::shared_ptr<registry>& target, std::string_view text)
     : registry_(target) {
+  auto name = detail::registration_name(text, status_);
+  if (status_)
+    return;
   if (!name || !target) {
     status_ = registration_errc::invalid_argument;
     return;
@@ -37,7 +40,7 @@ error module_builder::add_method(detail::method_data method) {
 }
 
 module_builder registry_builder::module(std::string_view name) {
-  return module_builder{registry_, string_name::intern(name)};
+  return module_builder{registry_, name};
 }
 
 } // namespace caors::meta

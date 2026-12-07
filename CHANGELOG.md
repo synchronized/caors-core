@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- `guid::v4()` 改为返回 `result<guid, std::error_code>`。显式声明 optional 的调用方需更新返回类型，宿主和插件应一起重新编译。[GUID](docs/reference/core.md#guid)
+- 宿主、插件注册和显式允许驻留的存档恢复共用可调整的名称额度。[名称表](docs/reference/core.md#string_name)
+- 新增带结构工作预算的 `core::diff`，超限返回可重试错误。[补丁参考](docs/reference/core.md#字节缓冲和不可变值)
+
 - **Platform 与 Memory** 新增 Windows、Linux 虚拟地址区域及任务内线性 PMR 资源。支持按页提交与回收、显式释放重试；尾页部分失败后仍可使用和析构已有对象。Web 预留返回 `not_supported`。[任务内 arena](docs/reference/memory.md#任务内虚拟-arena) · [虚拟地址区域](docs/reference/platform.md#虚拟地址区域)
 - 新增由 Runtime 自动区分容器的 `slot_map<T>`，支持旧句柄校验。固定块池和分级池可用 `trim()` 归还全空 chunk，同时保留活跃对象。[槽位句柄与内存池](docs/reference/memory.md#运行期槽位句柄)
 - Core 的字节缓冲冻结时隔离此前借出的可写地址，纯追加写入仍可直接转交长期堆上的分配。缓冲对象布局已更新，宿主与插件须一同重新编译。[字节缓冲](docs/reference/core.md)

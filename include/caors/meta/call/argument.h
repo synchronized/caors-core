@@ -111,7 +111,7 @@ private:
   bool rvalue_ = false;
 };
 
-/** @brief 带名称的反射方法调用参数。 */
+/** @brief 带名称的反射方法调用参数。名称为空或无法驻留时，命名参数无效。 */
 struct named_argument {
   string_name name{};
   argument value{};
@@ -148,21 +148,25 @@ template <typename T>
 
 /** @brief 从已有运行期引用创建命名左值参数。 */
 [[nodiscard]] inline named_argument narg(std::string_view name, any_ref value) noexcept {
-  return named_argument{string_name{name}, argument::from(value)};
+  return named_argument{string_name::try_intern(name).value_or(string_name{}),
+                        argument::from(value)};
 }
 
 [[nodiscard]] inline named_argument narg(std::string_view name, const_any_ref value) noexcept {
-  return named_argument{string_name{name}, argument::from(value)};
+  return named_argument{string_name::try_intern(name).value_or(string_name{}),
+                        argument::from(value)};
 }
 
 /** @brief 从可写 C++ 对象创建命名左值参数。 */
 template <typename T> [[nodiscard]] named_argument narg(std::string_view name, T& value) {
-  return named_argument{string_name{name}, argument::ref(value)};
+  return named_argument{string_name::try_intern(name).value_or(string_name{}),
+                        argument::ref(value)};
 }
 
 /** @brief 从只读 C++ 对象创建命名 const 左值参数。 */
 template <typename T> [[nodiscard]] named_argument cnarg(std::string_view name, const T& value) {
-  return named_argument{string_name{name}, argument::cref(value)};
+  return named_argument{string_name::try_intern(name).value_or(string_name{}),
+                        argument::cref(value)};
 }
 template <typename T> named_argument cnarg(std::string_view, const T&&) = delete;
 
@@ -170,7 +174,7 @@ template <typename T> named_argument cnarg(std::string_view, const T&&) = delete
 template <typename T>
   requires(!std::is_const_v<T>)
 [[nodiscard]] named_argument move_narg(std::string_view name, T& value) {
-  return {string_name{name}, move_arg(value)};
+  return {string_name::try_intern(name).value_or(string_name{}), move_arg(value)};
 }
 
 } // namespace caors::meta

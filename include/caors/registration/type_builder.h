@@ -79,8 +79,9 @@ public:
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
   type_builder(meta::registry& registry, std::string_view name)
-      : registry_(&registry), pending_(type_id_of<value_type>(), base::string_name::intern(name),
-                                       registry_->state_resource_) {
+      : registry_(&registry),
+        pending_(type_id_of<value_type>(), meta::detail::registration_name(name, status_),
+                 registry_->state_resource_) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
     }
@@ -288,8 +289,11 @@ private:
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Property member pointer owner must match builder type");
 
+    auto stored = meta::detail::registration_name(name, status_);
+    if (status_)
+      return {};
     meta::detail::property_data property =
-        detail::make_property_data(*registry_, name, type_name, member, pending_.resource());
+        detail::make_property_data(*registry_, stored, type_name, member, pending_.resource());
     const auto index = pending_.add_property(std::move(property));
     if (!index) {
       status_ = index.error();
@@ -318,8 +322,11 @@ private:
     static_assert(std::is_member_function_pointer_v<Setter>,
                   "registration::type_builder::property setter must be a member function pointer");
 
-    meta::detail::property_data property =
-        detail::make_accessor_property_data<value_type>(name, getter, setter, pending_.resource());
+    auto stored = meta::detail::registration_name(name, status_);
+    if (status_)
+      return {};
+    meta::detail::property_data property = detail::make_accessor_property_data<value_type>(
+        stored, getter, setter, pending_.resource());
     const auto index = pending_.add_property(std::move(property));
     if (!index) {
       status_ = index.error();
@@ -338,8 +345,11 @@ private:
         std::is_member_function_pointer_v<Getter>,
         "registration::type_builder::property_readonly requires a member function pointer");
 
+    auto stored = meta::detail::registration_name(name, status_);
+    if (status_)
+      return {};
     meta::detail::property_data property =
-        detail::make_readonly_property_data<value_type>(name, getter, pending_.resource());
+        detail::make_readonly_property_data<value_type>(stored, getter, pending_.resource());
     const auto index = pending_.add_property(std::move(property));
     if (!index) {
       status_ = index.error();
@@ -362,8 +372,11 @@ private:
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Method member pointer owner must match builder type");
 
+    auto stored = meta::detail::registration_name(name, status_);
+    if (status_)
+      return {};
     meta::detail::method_data method =
-        meta::detail::make_method_data<value_type>(name, member, pending_.resource());
+        meta::detail::make_method_data<value_type>(stored, member, pending_.resource());
     if (!method.valid()) {
       status_ = {meta::registration_errc::invalid_field};
       return {};
@@ -390,8 +403,9 @@ private:
       return *this;
     }
 
-    status_ = pending_.add_nested_type(
-        meta::detail::nested_type_data{base::string_name::intern(name), nested_type.id()});
+    auto stored = meta::detail::registration_name(name, status_);
+    if (!status_)
+      status_ = pending_.add_nested_type(meta::detail::nested_type_data{stored, nested_type.id()});
     return *this;
   }
 
@@ -407,10 +421,10 @@ private:
     return add_nested(name, nested);
   }
 
+  error status_{};
   meta::registry* registry_ = nullptr;
   meta::detail::pending_type pending_{};
   meta::type committed_type_{};
-  error status_{};
 };
 
 /** @brief 创建跨模块类型注册构建器。 */

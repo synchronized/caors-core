@@ -29,9 +29,8 @@ template <typename Class, typename Property>
 
 template <typename Class, typename Property>
 [[nodiscard]] meta::detail::property_data
-make_property_data(const meta::registry& context, std::string_view name,
-                     std::string_view type_name, Property Class::* member,
-                     memory::memory_resource* resource = nullptr) {
+make_property_data(const meta::registry& context, string_name name, std::string_view type_name,
+                   Property Class::* member, memory::memory_resource* resource = nullptr) {
   using property_type = std::remove_cv_t<Property>;
   if (!meta::detail::resolve_native_type<property_type>(nullptr) ||
       (!type_name.empty() && !property_type_matches_name<property_type>(context, type_name))) {
@@ -40,7 +39,7 @@ make_property_data(const meta::registry& context, std::string_view name,
 
   using state = meta::detail::stored_accessors<Property Class::*, std::nullptr_t>;
   static constexpr auto ops = meta::detail::make_property_ops<Class, state>();
-  return {string_name{name},
+  return {name,
           ops,
           meta::detail::property_storage_kind::member,
           ops.borrow_mutable != nullptr,
@@ -51,8 +50,8 @@ make_property_data(const meta::registry& context, std::string_view name,
 
 template <typename Class, typename Getter>
 [[nodiscard]] meta::detail::property_data
-make_readonly_property_data(std::string_view name, Getter getter,
-                              memory::memory_resource* resource = nullptr) {
+make_readonly_property_data(string_name name, Getter getter,
+                            memory::memory_resource* resource = nullptr) {
   using getter_traits = meta::detail::const_member_getter_traits<Getter>;
   static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
   using value_type = typename getter_traits::value_type;
@@ -62,15 +61,15 @@ make_readonly_property_data(std::string_view name, Getter getter,
 
   using state = meta::detail::stored_accessors<Getter, std::nullptr_t>;
   static constexpr auto ops = meta::detail::make_property_ops<Class, state>();
-  return {
-      string_name{name},      ops, meta::detail::property_storage_kind::accessor, false, resource,
-      state{getter, nullptr}, 0};
+  return {name,  ops,      meta::detail::property_storage_kind::accessor,
+          false, resource, state{getter, nullptr},
+          0};
 }
 
 template <typename Class, typename Getter, typename Setter>
 [[nodiscard]] meta::detail::property_data
-make_accessor_property_data(std::string_view name, Getter getter, Setter setter,
-                              memory::memory_resource* resource = nullptr) {
+make_accessor_property_data(string_name name, Getter getter, Setter setter,
+                            memory::memory_resource* resource = nullptr) {
   using getter_traits = meta::detail::const_member_getter_traits<Getter>;
   using setter_traits = meta::detail::member_setter_traits<Setter>;
   static_assert(std::is_same_v<typename getter_traits::class_type, Class>);
@@ -84,9 +83,9 @@ make_accessor_property_data(std::string_view name, Getter getter, Setter setter,
 
   using state = meta::detail::stored_accessors<Getter, Setter>;
   static constexpr auto ops = meta::detail::make_property_ops<Class, state>();
-  return {
-      string_name{name},     ops, meta::detail::property_storage_kind::accessor, false, resource,
-      state{getter, setter}, 0};
+  return {name,  ops,      meta::detail::property_storage_kind::accessor,
+          false, resource, state{getter, setter},
+          0};
 }
 
 } // namespace caors::registration::detail

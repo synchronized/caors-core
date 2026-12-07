@@ -20,6 +20,30 @@ value ordered(sequence_mode mode, std::initializer_list<sequence_element> items)
   return value::sequence(mode, {items.begin(), items.size()}).value();
 }
 
+TEST_CASE("差异预算按实际扫描与移动计费，失败后可重试", "[core]") {
+  const value old{1}, next{2};
+  auto denied = diff(old, next, {0});
+  REQUIRE_FALSE(denied);
+  CHECK(denied.error() == diff_errc::work_limit);
+  REQUIRE(diff(old, next, {1})->size() == 1);
+  REQUIRE(diff(old, old, {1})->empty());
+
+  auto before = ordered(sequence_mode::identified, {{a, old}, {b, old}, {c, old}});
+  auto after = ordered(sequence_mode::identified, {{c, next}, {b, old}, {a, old}});
+  auto limited = diff(before, after, {12});
+  REQUIRE_FALSE(limited);
+  CHECK(limited.error() == diff_errc::work_limit);
+  auto retry = diff(before, after, {64});
+  REQUIRE(retry);
+  REQUIRE(retry->size() == diff(before, after).size());
+  REQUIRE(apply_patch(before, *retry).value() == after);
+
+  auto positional = ordered(sequence_mode::positional, {{{}, old}, {{}, old}});
+  auto changed = ordered(sequence_mode::positional, {{{}, next}, {{}, next}});
+  CHECK_FALSE(diff(positional, changed, {6}));
+  REQUIRE(diff(positional, changed, {7})->size() == 2);
+}
+
 void check_roundtrip(const value& before, const value& after) {
   auto patch = diff(before, after);
   auto applied = apply_patch_with_inverse(before, patch);

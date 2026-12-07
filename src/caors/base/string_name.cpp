@@ -6,10 +6,12 @@
 #include "caors/base/string_name.h"
 
 #include "../detail/process_lifetime.h"
-
+#include "caors/config.h"
 
 #include <atomic>
+#include <cstdlib>
 #include <mutex>
+#include <new>
 #include <string_view>
 
 namespace caors::base {
@@ -57,7 +59,24 @@ public:
       return &*existing;
     }
 
-    return &*entries_.emplace(text).first;
+    if (entries_.size() >= limits_.max_entries || text.size() > limits_.max_text_bytes - bytes_)
+      return nullptr;
+    const auto* stored = &*entries_.emplace(text).first;
+    bytes_ += text.size();
+    return stored;
+  }
+
+  name_table_stats statistics() const {
+    std::lock_guard lock(mutex_);
+    return {limits_, entries_.size(), bytes_};
+  }
+
+  std::error_code set_limits(name_limits limits) {
+    std::lock_guard lock(mutex_);
+    if (limits.max_entries < entries_.size() || limits.max_text_bytes < bytes_)
+      return std::make_error_code(std::errc::invalid_argument);
+    limits_ = limits;
+    return {};
   }
 
   [[nodiscard]] const entry* find_entry(std::string_view text) const {
@@ -73,6 +92,8 @@ public:
 private:
   inline static constinit std::atomic<table*> published_{nullptr};
   mutable std::mutex mutex_;
+  name_limits limits_;
+  std::size_t bytes_ = 0;
   // 节点拥有文本，rehash 保留其地址。查找已有名称时直接使用借用的文本。
   using entry_allocator = base::allocator<entry>;
   base::unordered_set<entry, entry_hash, entry_equal> entries_{
@@ -87,7 +108,38 @@ string_name::string_name(std::string_view name) : string_name(intern(name)) {}
 string_name::string_name(const std::string& name) : string_name(std::string_view{name}) {}
 
 string_name string_name::intern(std::string_view name) {
-  return name.empty() ? string_name{} : string_name{table::instance().intern(name)};
+  auto stored = try_intern(name);
+  if (stored)
+    return *stored;
+#if CAORS_HAS_EXCEPTIONS
+  if (stored.error() == std::errc::not_enough_memory)
+    throw std::bad_alloc{};
+  throw std::system_error(stored.error());
+#else
+  std::abort();
+#endif
+}
+
+result<string_name, std::error_code> string_name::try_intern(std::string_view name) {
+  if (name.empty())
+    return string_name{};
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    if (auto* stored = table::instance().intern(name))
+      return string_name{stored};
+    return unexpected{std::make_error_code(std::errc::no_buffer_space)};
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    return unexpected{std::make_error_code(std::errc::not_enough_memory)};
+  }
+#endif
+}
+
+name_table_stats string_name::statistics() { return table::instance().statistics(); }
+
+std::error_code string_name::set_limits(name_limits limits) {
+  return table::instance().set_limits(limits);
 }
 
 std::optional<string_name> string_name::find(std::string_view name) {

@@ -28,6 +28,7 @@ template <typename T> struct enum_value_entry {
 
   string_name name{};
   enum_type value{};
+  error status{};
 };
 
 /** @brief 创建枚举项注册输入，用于 `registration::enum_<T>()(...)`。 */
@@ -41,7 +42,9 @@ template <typename Enum>
 /** @brief 创建枚举项注册输入，用于 `registration::enum_<T>()(...)`。 */
 template <typename Enum>
 [[nodiscard]] enum_value_entry<Enum> value(std::string_view name, Enum enum_value) {
-  return value(string_name{name}, enum_value);
+  enum_value_entry<Enum> entry{{}, enum_value};
+  entry.name = meta::detail::registration_name(name, entry.status);
+  return entry;
 }
 
 /** @brief 枚举类型注册构建器，提交前在 pending record 中收集枚举项和 metadata。 */
@@ -53,7 +56,8 @@ public:
   using value_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
   enum_builder(meta::registry& registry, std::string_view name)
-      : registry_(&registry), pending_(type_id_of<value_type>(), base::string_name{name}) {
+      : registry_(&registry),
+        pending_(type_id_of<value_type>(), meta::detail::registration_name(name, status_)) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
     }
@@ -140,10 +144,8 @@ private:
   friend class enum_value_bind<T>;
 
   enum_builder& apply_enum_value_entry(const enum_value_entry<value_type>& entry) {
-    return add_enum_value(entry.name, entry.value);
-  }
-
-  enum_builder& apply_enum_value_entry(enum_value_entry<value_type>&& entry) {
+    if (!status_)
+      status_ = entry.status;
     return add_enum_value(entry.name, entry.value);
   }
 
@@ -180,12 +182,12 @@ private:
     return pending_.set_static_data(fallback);
   }
 
+  error status_{};
   meta::registry* registry_ = nullptr;
   meta::detail::pending_type pending_{};
   using enum_registration = meta::detail::enumeration_registration<value_type>;
   meta::cap::binding<meta::cap::enumeration> values_ = enum_registration::make();
   meta::type committed_type_{};
-  error status_{};
 };
 
 /** @brief 刚注册枚举项的绑定对象，用于追加枚举项 metadata。 */
@@ -232,7 +234,7 @@ private:
 
 template <typename T>
 enum_value_bind<T> enum_builder<T>::value(std::string_view name, T enum_value) {
-  return value(string_name{name}, enum_value);
+  return value(meta::detail::registration_name(name, status_), enum_value);
 }
 
 template <typename T> enum_value_bind<T> enum_builder<T>::value(string_name name, T enum_value) {

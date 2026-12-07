@@ -3,8 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
 #include "caors/base/export.h"
+#include "caors/base/result.h"
+#include "caors/base/string.h"
 
 #include <compare>
 #include <cstddef>
@@ -14,6 +15,19 @@
 #include <string_view>
 
 namespace caors::base {
+
+/** @brief 同一 Runtime 内所有宿主和插件共用的非空名称额度，文本按原始字节计费。 */
+struct name_limits {
+  std::size_t max_entries = 1U << 20;
+  std::size_t max_text_bytes = 64U << 20;
+};
+
+/** @brief 在同一把锁下取得的额度和当前用量。 */
+struct name_table_stats {
+  name_limits limits;
+  std::size_t entries = 0;
+  std::size_t text_bytes = 0;
+};
 
 /**
  * @brief 运行期字符串名。
@@ -32,8 +46,15 @@ public:
   explicit string_name(const std::string& name);
 
   [[nodiscard]] static constexpr string_name invalid() noexcept { return string_name{}; }
-  /** @brief 驻留文本并返回进程寿命的名称。并发安全，空文本无需分配，首次登记可能抛出 bad_alloc。 */
+  /** @brief 驻留文本并返回进程寿命的名称。并发安全，空文本无需分配，额度不足抛出
+   * system_error，分配失败抛出 bad_alloc，禁用异常时终止。 */
   [[nodiscard]] static string_name intern(std::string_view name);
+  /** @brief 驻留新名称；额度用尽返回 no_buffer_space，已存在的名称和空文本始终可取。 */
+  [[nodiscard]] static result<string_name, std::error_code> try_intern(std::string_view name);
+  /** @brief 并发安全地查询共享名称表的当前用量和上限。 */
+  [[nodiscard]] static name_table_stats statistics();
+  /** @brief 调整共享上限；低于现有用量时返回 invalid_argument 并保留原上限。 */
+  [[nodiscard]] static std::error_code set_limits(name_limits limits);
   /** @brief 只读查询，无需分配；未命中返回 nullopt，空文本返回已存在的空名称。 */
   [[nodiscard]] static std::optional<string_name> find(std::string_view name);
 

@@ -280,10 +280,16 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
       return std::make_error_code(std::errc::value_too_large);
     if (ops.kind == character && text->size() != 1)
       return errc::invalid_argument;
-    if (id == type_id_of<base::string_name>() && !options.allow_intern) {
-      auto name = base::string_name::find(*text);
-      if (!name)
-        return errc::not_found;
+    if (id == type_id_of<base::string_name>()) {
+      if (!options.allow_intern) {
+        if (!base::string_name::find(*text))
+          return errc::not_found;
+      } else if (dest) {
+        // 预检不驻留。实际写入前保留额度错误，并继续使用注册代选择的标量绑定。
+        auto name = base::string_name::try_intern(*text);
+        if (!name)
+          return name.error();
+      }
     }
     if (dest && !ops.from_string(dest, *text)) {
       return errc::invalid_argument;
