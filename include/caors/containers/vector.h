@@ -14,3 +14,10 @@ template <typename T, typename Alloc = caors::memory::allocator<T>>
 using vector = std::vector<T, Alloc>;
 
 } // namespace caors::containers
+
+namespace caors {
+
+/** @brief 动态数组的简写。 */
+using containers::vector;
+
+} // namespace caors

@@ -106,6 +106,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 每个基础容器可以独立包含。例如 `caors/containers/vector.h`、`caors/containers/string.h` 和
 `caors/containers/unordered_map.h` 分别提供对应类型；`caors/containers/containers.h` 是可选聚合头。
+包含字符串和动态数组各自的头文件后，可以直接写 `caors::vector<caors::string>`。这两个短名和 Containers 中的类型完全相同。
 各容器默认使用 Runtime 的固定资源，可以显式传入分配器。字符串也可以用 `containers::make_string` 指定资源。
 
 ```cpp

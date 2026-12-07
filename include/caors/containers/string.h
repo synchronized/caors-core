@@ -27,6 +27,13 @@ using string_view = std::string_view;
 
 } // namespace caors::containers
 
+namespace caors {
+
+/** @brief UTF-8 字节串的简写。 */
+using containers::string;
+
+} // namespace caors
+
 /** @brief 按字符内容散列，忽略分配资源。 */
 template <> struct std::hash<caors::containers::string> {
   std::size_t operator()(const caors::containers::string& text) const noexcept {

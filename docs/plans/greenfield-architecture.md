@@ -42,7 +42,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 
 | 范围 | 本批复核的物理边界 |
 | --- | --- |
-| Base、Containers | Base 原语已有隔离编译测试。槽位表、字符串、标准容器别名和 small_vector 已归 Containers。 |
+| Base、Containers | Base 原语已有隔离编译测试。槽位表、字符串、标准容器别名和 small_vector 已归 Containers。字符串和动态数组额外提供根命名空间短名，安装消费测试检查其与模块类型相同。 |
 | Memory、Core | 裸块、作用域 Arena 和字节预算已归 Memory，字节缓冲与擦除存储归 Core。分配器、默认 PMR、普通堆及标签统计已归 Memory。 |
 | Identity | 已有安装组件及 `src/caors/identity/`。GUID、运行时类型编号与驻留名称的公共头仍在 Base，声明身份 traits 仍在 Core。 |
 | Data | 值树、稳定身份序列、构建器、数值转换、Path、Patch、Diff 的公共头、命名空间及相关实现已归 Data。序列化和 Meta 消费新入口。[Data 参考](../reference/data.md) |
