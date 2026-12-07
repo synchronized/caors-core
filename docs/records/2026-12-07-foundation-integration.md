@@ -128,3 +128,7 @@ Windows x64 MSVC 共享 Release 通过 GUID、驻留名称、Identity 组件、M
 新前缀安装后，外部工程仅链接 `caors::identity`，通过业务类型特化读取声明名称与 GUID，并以同一名称驻留和查询。原 Base 与 Core 下的四个旧头均未安装。[安装消费用例](../../tests/installed_package/components/identity.cpp)
 
 Linux 取熵失败测试已更新 GUID 实现路径。本机未启用 WSL，Linux 专项留至平台集成验收。插件私有类型的模块隔离仍依据 P03 原型单独接入；上述测试验证本批公共入口和既有行为。
+
+### Identity 公共头平铺复验
+
+Clang 以 C++20 分别编译 `include/caors/identity/` 顶层的六个头。Windows x64 MSVC 共享 Release 的 `caors.component.identity` 在源码构建和全新安装前缀的外部工程中均通过。已核对安装目录只含这六个头；编号表和驻留池继续从私有实现目录编译。

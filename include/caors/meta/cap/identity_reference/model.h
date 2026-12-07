@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/identity_reference/contract.h"
 #include "caors/meta/cap/identity_reference/traits.h"

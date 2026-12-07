@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/type_id.h"
 
 namespace caors::meta::cap {
 /** @brief 协议声明仅关联类型，Facade 可在公共能力头中稍后定义。 */

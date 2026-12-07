@@ -7,7 +7,7 @@
 
 ## 头文件边界
 
-- `caors/identity/declared/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/identity/declared/type_guid.h` 提供 `type_guid_traits<T>` 和 GUID 查询。
+- `caors/identity/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/identity/type_guid.h` 提供 `type_guid_traits<T>` 和 GUID 查询。
 - `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
 - 各能力子目录的 `traits.h` 定义适配主模板，`std.h` 提供相应的标准库特化。例如顺序容器使用 `caors/meta/cap/sequence/traits.h` 和 `caors/meta/cap/sequence/std.h`。
 - `caors/meta/cap/intrinsic_traits.h` 汇集描述符装配使用的内置适配。
@@ -17,8 +17,8 @@
 两个 trait 可以独立特化。把特化放在使用该类型的翻译单元都能看见的公共头中，位于首次查询或实例化原生描述之前。名称文本须具有静态存储期。
 
 ```cpp
-#include "caors/identity/declared/type_name.h"
-#include "caors/identity/declared/type_guid.h"
+#include "caors/identity/type_name.h"
+#include "caors/identity/type_guid.h"
 
 template <> struct caors::identity::type_name_traits<game::actor> {
   static constexpr std::string_view value = "game.actor";

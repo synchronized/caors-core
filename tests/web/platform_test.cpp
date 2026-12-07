@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
-#include "caors/identity/guid/guid.h"
+#include "caors/identity/guid.h"
 #include "caors/execution/current.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/serial_executor.h"

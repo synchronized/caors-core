@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/guid/guid.h"
+#include "caors/identity/guid.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 #include "caors/core/byte_buffer.h"

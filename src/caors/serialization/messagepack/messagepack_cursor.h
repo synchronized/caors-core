@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
-#include "caors/identity/guid/guid.h"
+#include "caors/identity/guid.h"
 #include "caors/base/result.h"
 #include "caors/serialization/error.h"
 #include "../detail/utf8.h"

@@ -7,7 +7,7 @@
 #include "caors/containers/unordered_map.h"
 #include "caors/containers/unordered_set.h"
 #include "caors/containers/vector.h"
-#include "caors/identity/declared/type_name.h"
+#include "caors/identity/type_name.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"

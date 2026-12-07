@@ -6,7 +6,7 @@
 #include "caors/serialization/messagepack/field_writer.h"
 #include "caors/serialization/messagepack/writer.h"
 
-#include "caors/identity/runtime/string_name.h"
+#include "caors/identity/string_name.h"
 #include "caors/memory/arena/arena_resource.h"
 #include "messagepack_output.h"
 #include "../plan/plan_set_data.h"

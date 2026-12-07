@@ -3,7 +3,7 @@
 
 // 原测试文件：string_name_string_name_can_create_caors_string_with_resource_test.cpp
 
-#include "caors/identity/runtime/string_name.h"
+#include "caors/identity/string_name.h"
 
 #include <catch2/catch_all.hpp>
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/identity/declared/type_name.h"
-#include "caors/identity/declared/type_guid.h"
+#include "caors/identity/type_name.h"
+#include "caors/identity/type_guid.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/scalar/model.h"
 #include "caors/registration.h"

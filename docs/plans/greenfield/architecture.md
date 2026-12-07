@@ -185,7 +185,7 @@ flowchart TD
 
 `caors::base` 提供 config、export、assert、error、result、scope_guard、alignment、checked_arithmetic、bit、traits、concepts、source_location。不得依赖其他 CAORS 模块，不拥有默认堆、容器、驻留表或日志管理器。Result 只构造活动分支，不额外分配；调用方提供的 T/E 自身仍可能分配。断言默认可独立终止，可选回调不得要求 Diagnostics 已初始化。
 
-基础无分配哈希及 SHA-1/SHA-256 等固定状态摘要暂归 `base/hash/`，公共 API 位于 `base`；若未来形成独立密码学子系统再论证拆分。哈希不是持久化类型身份，普通进程内哈希不承诺跨版本稳定。标准 chrono 类型直接使用，不重复封装；系统特定时钟由 Platform 提供。
+基础无分配哈希与固定状态 SHA-256 归 Base，摘要入口为 `caors/base/sha256.h`。GUID v5 使用的 SHA-1 留在 Identity 内部。哈希不是持久化类型身份，普通进程内哈希不承诺跨版本稳定。标准 chrono 类型直接使用，不重复封装；系统特定时钟由 Platform 提供。
 
 ## 6. Platform：系统能力层
 
@@ -407,6 +407,10 @@ caors
 
 ## 20. 目录与构建组织
 
+公共头默认直接放在 `include/caors/<module>/`。Base、Core、Identity 按文件名查找接口，例如 `base/sha256.h`、`core/owned_object.h` 和 `identity/guid.h`。当调用方通常按一个功能族查找多个头时再分目录，例如 Math 的几何类型、Meta 的反射能力、Serialization 的 JSON 和 MessagePack。Integration 的单头适配器也可直接放在模块目录。
+
+组件依赖仍按职责审计。Core 的 ownership、functional、buffer 和 Identity 的 guid、declared、runtime 用于描述依赖方向。私有实现可按这些职责组织在 `src/`；公共模板共用的内部头可放在模块的 `detail/`。
+
 ```text
 caors/
   include/caors/
@@ -415,7 +419,7 @@ caors/
     meta/registration/ meta/cap/
     serialization/json/ serialization/messagepack/ serialization/binary/
     serialization/schema/ serialization/native/
-    integration/<adapter>/
+    integration/
   src/caors/<module>/detail/
   tests/<module>/
   benchmarks/<module>/
@@ -485,7 +489,7 @@ Runtime 寿命：默认资源、内存标签、类型 ID、驻留表、基于 ty
 | serialization/schema | base、data、memory、containers、identity；禁止 meta |
 | serialization/native | base、meta、data、memory、containers、core、identity、serialization/schema；直接编码可用 format |
 
-上述组件是依赖审计单元，不要求每个都成为独立 CMake target。组件内部也禁止反向依赖。若默认堆需要 OS 熵或页操作，使用 Platform 的无 CAORS 分配接口；不得通过 Identity 获取标签。
+表中的组件名用于依赖审计，公共头布局见[目录与构建组织](#20-目录与构建组织)。多个组件可以共用一个 CMake target。组件内部也禁止反向依赖。若默认堆需要 OS 熵或页操作，使用 Platform 的无 CAORS 分配接口；不得通过 Identity 获取标签。
 
 ### 23.2 尚未充分定义的归属
 

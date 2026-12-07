@@ -4,8 +4,8 @@
 #include "plugin_identity_test_support.h"
 #include "shared_capability_adapter.h"
 
-#include "caors/identity/runtime/string_name.h"
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/registry_builder.h"
 
 namespace {

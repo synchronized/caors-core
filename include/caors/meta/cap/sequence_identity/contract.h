@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/guid/guid.h"
+#include "caors/identity/guid.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/sequence/contract.h"

@@ -4,10 +4,10 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/type_id.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
-#include "caors/identity/declared/type_name.h"
+#include "caors/identity/type_name.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/resource/default_resource.h"
 #include "caors/memory/unique_ptr.h"

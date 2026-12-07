@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/identity/runtime/string_name.h"
-#include "caors/identity/declared/type_name.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_name.h"
 #include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"

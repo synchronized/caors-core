@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "caors/identity/guid/guid.h"
+#include "caors/identity/guid.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/type_id.h"
 #include <cstdint>
 
 #include <functional>

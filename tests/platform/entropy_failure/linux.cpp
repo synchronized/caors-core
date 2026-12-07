@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/identity/guid/guid.h"
+#include "caors/identity/guid.h"
 #include "caors/platform/secure_random.h"
 
 #include <array>

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/identity/declared/type_guid.h"
-#include "caors/identity/declared/type_name.h"
-#include "caors/identity/guid/guid.h"
-#include "caors/identity/runtime/string_name.h"
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/compiler_type_name.h"
+#include "caors/identity/guid.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_guid.h"
+#include "caors/identity/type_id.h"
+#include "caors/identity/type_name.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
 #error "基础组件向调用方传播了 GLM 设置"

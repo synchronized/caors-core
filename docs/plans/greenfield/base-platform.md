@@ -46,7 +46,7 @@ flowchart TD
 | checked_arithmetic.h | 整数溢出检查 | 饱和行为的隐式选择 |
 | scope_guard.h | 作用域清理 | 对象管理器 |
 | bit.h / traits.h / concepts.h | 标准库缺失的必要工具 | 重复包装 STL |
-| hash/ | 无分配字节哈希与固定状态摘要 | 身份注册、密码认证服务 |
+| sha256.h、按需增加的字节哈希头 | 无分配字节哈希与固定状态摘要 | 身份注册、密码认证服务 |
 
 公共命名空间统一为 `caors::base`；宏使用 `CAORS_`；内部模板使用 `base::detail`。直接使用 `std::source_location` 和 `std::chrono`，不建立无价值的同义包装。
 

@@ -3,7 +3,7 @@
 
 // 原测试文件：meta_type_basic_meta_type_built_in_c_types_have_default_names_test.cpp
 
-#include "caors/identity/runtime/compiler_type_name.h"
+#include "caors/identity/compiler_type_name.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"

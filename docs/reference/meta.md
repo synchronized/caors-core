@@ -86,10 +86,10 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 
 新代码可以直接包含 `caors/meta.h` 使用完整类型元数据 API；如果只需要局部能力，也可以包含对应子头文件：
 
-- `caors/identity/runtime/type_id.h` 提供进程内的 `type_id`。
-- `caors/identity/runtime/compiler_type_name.h` 提供编译期类型名称查询。
-- `caors/identity/guid/guid.h`：`guid` 稳定类型标识。
-- `caors/identity/declared/type_name.h` 和 `caors/identity/declared/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
+- `caors/identity/type_id.h` 提供进程内的 `type_id`。
+- `caors/identity/compiler_type_name.h` 提供编译期类型名称查询。
+- `caors/identity/guid.h`：`guid` 稳定类型标识。
+- `caors/identity/type_name.h` 和 `caors/identity/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/construction.h`：`meta::construction` 表示已登记的构造或工厂签名，可通过其 `invoke()` 调用。
@@ -114,7 +114,7 @@ Meta 注册使用 `string_name::intern(text)` 保存名称，按文本查找已�
 
 ### type_id
 
-`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Identity 和 Meta 共享同一类型编号表。通过 `<caors/identity/runtime/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
+`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Identity 和 Meta 共享同一类型编号表。通过 `<caors/identity/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
 查询忽略顶层 cv/ref，保留指针目标和模板实参的限定符。`void` 返回无效编号。
 
 宿主和 DLL 须使用兼容工具链与 ABI、同一份 Runtime，并共享一致的命名类型定义。
@@ -148,7 +148,7 @@ CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里�
 
 ### 稳定类型 GUID
 
-稳定类型身份直接使用定义在 `caors/identity/guid/guid.h` 的 `caors::guid`。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
+稳定类型身份直接使用定义在 `caors/identity/guid.h` 的 `caors::guid`。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
 
 ```cpp
 auto guid = caors::guid::parse("5ed39a97-7b20-4d87-86ac-e62a4a615b10");

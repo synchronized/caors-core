@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/runtime/compiler_type_name.h"
+#include "caors/identity/compiler_type_name.h"
 #include "caors/base/result.h"
 #include "caors/core/owned_object.h"
 #include "caors/memory/resource/default_resource.h"

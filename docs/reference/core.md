@@ -9,8 +9,8 @@
 
 当前已实现：
 
-- `caors/identity/runtime/string_name.h`：运行期驻留名称。
-- `caors/identity/guid/guid.h` 提供 128 位稳定标识值类型。
+- `caors/identity/string_name.h`：运行期驻留名称。
+- `caors/identity/guid.h` 提供 128 位稳定标识值类型。
 - `caors/base/sha256.h` 提供一次性和分块的内容摘要。
 - `caors/base/clock.h` 提供标准单调时钟和系统时钟的别名。
 - `caors/containers/containers.h` 汇集 Containers 的基础容器。Core 的字节缓冲区和带身份的序列分别见 `caors/core/byte_buffer.h` 和 `caors/data/identified_sequence.h`。
@@ -42,7 +42,7 @@ return hash.digest();
 
 ## string_name
 
-通过 `<caors/identity/runtime/string_name.h>` 使用 `caors::identity::string_name`。Meta 注册类型或字段时可显式驻留名称；按外部文本查询时使用 `find`，首次查询也无需分配。
+通过 `<caors/identity/string_name.h>` 使用 `caors::identity::string_name`。Meta 注册类型或字段时可显式驻留名称；按外部文本查询时使用 `find`，首次查询也无需分配。
 
 ```cpp
 using caors::identity::string_name;
@@ -63,7 +63,7 @@ if (existing && *existing == actor) {
 
 ## guid
 
-`caors/identity/guid/guid.h` 提供 `caors::identity::guid`。它按标准文本顺序保存 16 字节，默认值为全零，比较按字节字典序进行。
+`caors/identity/guid.h` 提供 `caors::identity::guid`。它按标准文本顺序保存 16 字节，默认值为全零，比较按字节字典序进行。
 
 ```cpp
 constexpr auto dns = caors::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");

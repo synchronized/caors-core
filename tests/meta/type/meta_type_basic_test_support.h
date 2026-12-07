@@ -3,12 +3,12 @@
 
 #pragma once
 
-#include "caors/identity/declared/type_guid.h"
+#include "caors/identity/type_guid.h"
 #include "caors/meta.h"
 #include "caors/meta/value.h"
 #include "caors/registration.h"
-#include "caors/identity/declared/type_name.h"
-#include "caors/identity/declared/type_name.h"
+#include "caors/identity/type_name.h"
+#include "caors/identity/type_name.h"
 
 #include <catch2/catch_all.hpp>
 

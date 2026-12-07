@@ -4,8 +4,8 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/identity/runtime/string_name.h"
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_id.h"
 #include "caors/memory/resource/default_resource.h"
 #include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/detail/parent_cast_ops.h"

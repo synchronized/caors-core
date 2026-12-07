@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/identity/runtime/compiler_type_name.h"
-#include "caors/identity/runtime/type_id.h"
+#include "caors/identity/compiler_type_name.h"
+#include "caors/identity/type_id.h"
 
 #include <catch2/catch_all.hpp>
 

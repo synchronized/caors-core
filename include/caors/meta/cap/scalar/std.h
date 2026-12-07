@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/runtime/string_name.h"
+#include "caors/identity/string_name.h"
 #include "caors/config.h"
 #include "caors/containers/string.h"
 #include "caors/meta/cap/scalar/contract.h"

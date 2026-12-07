@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/runtime/string_name.h"
+#include "caors/identity/string_name.h"
 #include "caors/containers/small_vector.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"

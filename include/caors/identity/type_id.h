@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/runtime/compiler_type_name.h"
+#include "caors/identity/compiler_type_name.h"
 #include "caors/base/export.h"
 
 #include <cstddef>

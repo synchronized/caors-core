@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/declared/type_name.h"
+#include "caors/identity/type_name.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/type_descriptor_model.h"

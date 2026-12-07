@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/identity/declared/type_guid.h"
+#include "caors/identity/type_guid.h"
 #include "caors/meta/cap/detail/intrinsic_bindings.h"
 #include "caors/meta/detail/native_type_ops_model.h"
 #include "caors/meta/detail/native_type_name.h"
