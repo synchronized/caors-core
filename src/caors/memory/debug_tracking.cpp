@@ -212,6 +212,18 @@ void debug_tracking_resource::for_each_live_allocation(record_fn callback,
   }
 }
 
+std::size_t
+debug_tracking_resource::copy_live_allocations(std::span<memory_debug_record> output) const noexcept {
+  std::lock_guard lock(state_->mutex);
+  const auto count = state_->allocations.size();
+  if (count <= output.size()) {
+    auto it = output.begin();
+    for (const auto& allocation : state_->allocations)
+      *it++ = allocation.second.public_record;
+  }
+  return count;
+}
+
 void* debug_tracking_resource::try_allocate_debug(std::size_t size, std::size_t alignment,
                                                   const char* label,
                                                   std::source_location location) noexcept {

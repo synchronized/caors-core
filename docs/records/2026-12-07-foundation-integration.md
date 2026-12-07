@@ -268,3 +268,9 @@ Windows x64 MSVC 共享 Release 上，由工作线程发布，主线程在 join 
 Windows x64 MSVC 共享 Release 的事件等待专项连续通过 25 次。启动前发布、重复发布和复制载荷期间的嵌套发布均不会额外交付。工作线程请求取消、事件先完成或等待先撤回、取消与复制异常相遇、清除订阅、销毁事件源、运行时额度或续体席位不足，都只产生一个终态，手动执行器排空后无残留订阅和活动操作。启用异常的单线程 Emscripten 静态 Release 在 Web 协议测试中覆盖对应的单线程路径。[专项用例](../../tests/integration/events_async/events_async_test.cpp)
 
 从两端新安装的包分别仅请求 `events_async` 并关闭 GLM 查找。等待挂起后关闭执行器，连续发布 42 和 7，在已预约的续体上取回 42，两端的消费程序均通过。Emscripten 另以 `-fno-exceptions -fsyntax-only` 编译此消费程序；此项只覆盖禁用异常的编译兼容性。[消费程序](../../tests/installed_package/components/events_async.cpp)
+
+### 存活分配快照与重试
+
+用可在输出分配时向源表新增记录的 PMR 资源复验计数与复制之间的容量变化。一次增长后重试得到完整结果；连续增长耗尽三次填充尝试时返回失败，原视图及标签仍有效。注入输出分配异常后也能读取原快照，并可在资源恢复后再次刷新。另验证源码位置文本是独立副本、空标签和空字符串可区分、固定缓冲不足时保持原样，以及旧数组接口在源锁外扩容。[专项用例](../../tests/integration/memory_containers/memory_containers_test.cpp)
+
+Windows x64 MSVC 共享 Release 的专项连续通过 25 次，包含另一线程持续分配和归还带临时标签的内存。单线程 Emscripten 静态 Release 的 Web 协议测试通过。两端均通过基础模块依赖检查，并从新安装的包仅请求 `memory_containers`，运行内存示例和独立消费程序。销毁源资源并覆盖原标签后，消费程序仍读到原记录；销毁快照后输出资源的占用归零。[安装消费](../../tests/installed_package/components/memory_containers.cpp)

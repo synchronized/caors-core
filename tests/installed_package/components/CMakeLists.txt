@@ -29,6 +29,7 @@ foreach(component IN ITEMS base platform memory containers identity core data ev
   caors_check_component(${component} caors_component_${component}_test)
 endforeach()
 caors_check_component(serialization_native native_save_test)
+caors_check_component(memory_containers memory_containers_test)
 caors_check_component(memory_diagnostics memory_diagnostics_test)
 caors_check_component(events_async events_async_test)
 caors_check_component(events_execution events_execution_test)

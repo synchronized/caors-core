@@ -8,13 +8,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <source_location>
+#include <span>
 
 namespace caors::memory {
 
 /**
  * @brief 单个存活分配的调试记录。
  *
- * `label` 由调用方管理生命周期；通过 `allocate_debug()` 捕获时，文件名、函数名、
+ * `label` 由调用方保活且保持内容可读，直至分配归还和在途读取结束；通过 `allocate_debug()` 捕获时，文件名、函数名、
  * 行号和列号来自 `std::source_location`。
  */
 struct memory_debug_record {
@@ -114,6 +115,11 @@ public:
    * 回调内不应再次调用同一个资源的会获取调试记录锁的接口。
    */
   void for_each_live_allocation(record_fn callback, void* user_data = nullptr) const noexcept;
+
+  /** @brief 返回同一次加锁读取的存活数。缓冲足够时写入全部记录，否则保持缓冲原样。
+   * 记录中的文本仍由原提供方持有，地址只标识采集时的分配。 */
+  [[nodiscard]] std::size_t
+  copy_live_allocations(std::span<memory_debug_record> output) const noexcept;
 
   /** @brief 分配内存并记录标签和调用位置，失败返回 `nullptr`。 */
   [[nodiscard]] void*

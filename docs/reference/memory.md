@@ -54,8 +54,7 @@ meta / serialization / object
   -> 默认使用 caors::containers
 ```
 
-因此底层 resource API 不返回 `caors::containers::vector`、`caors::containers::string` 这类上层容器；需要容器化调试结果时，由
-`caors/memory/debug_tools.h` 提供可选便利函数完成收集。
+因此底层 resource API 不返回 `caors::containers::vector`、`caors::containers::string` 这类上层容器；编辑器可通过 [Integration 的存活分配快照](#保存存活分配快照)持有记录和文本。
 
 ## 核心概念
 
@@ -68,7 +67,7 @@ Memory 公共头文件平铺在 `include/caors/memory/`，可按需包含。
 - `caors/memory/resource.h` 提供回调后端和 `make<T>()` / `destroy<T>()`。
 - `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
-- `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
+- `caors/memory/debug_tools.h` 提供借用文本的记录数组，`caors/integration/memory_containers.h` 提供拥有文本的存活分配快照。
 - `caors/memory/arena_resource.h`：作用域 Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
 - `caors/memory/memory_budget.h`：字节预算与预算凭证，支持跨线程归还。
 - `caors/memory/fixed_block_pool.h`：固定块池策略资源。
@@ -296,15 +295,23 @@ debug.for_each_live_allocation(
     nullptr);
 ```
 
-如果调用方需要快照容器，可以使用 `caors/memory/debug_tools.h` 提供的便利 helper：
+### 保存存活分配快照
+
+内存面板要在场景释放或插件卸载后继续显示采集时的标签、文件名和函数名，可以链接 `caors::memory_containers` 并包含 `caors/integration/memory_containers.h`。保留一份快照，每次成功刷新后再更新面板。
 
 ```cpp
-caors::containers::vector<caors::memory::memory_debug_record> records =
-    caors::memory::collect_live_allocations(debug);
+caors::integration::live_allocation_snapshot snapshot{editor_resource};
+if (snapshot.refresh(scene_resource)) {
+  for (const auto& allocation : snapshot.records())
+    show_allocation(allocation);
+}
 ```
 
-这样可以避免 `memory -> caors::containers -> memory` 的循环依赖，也让底层 allocator/resource
-保持更小的头文件依赖面。
+`editor_resource` 须活过快照。选用独立输出资源，面板自身的缓冲就不会进入场景的分配统计。快照拥有每条记录及其文本，`ptr` 仅用于显示采集时的地址。记录视图有效至下次成功刷新或快照销毁。源分配的标签须在采集期间可读，插件须等采集结束才能卸载。
+
+`refresh` 先量取容量，在源索引锁外分配，随后最多尝试三次填充。成功结果来自同一次加锁遍历。容量持续增长或超过容器上限时返回 `false`；输出资源抛出的分配异常向上传播。两种失败均保留上次成功结果。
+
+固定缓冲可直接调用 `debug.copy_live_allocations(records)`，返回本次读取的存活数。缓冲不足时保持原样。这个入口和已有的 `memory::collect_live_allocations(debug)` 都借用原标签及源码位置文本。[可运行示例](../../examples/memory/debug_tracking.cpp)
 
 ## 分层模型
 
