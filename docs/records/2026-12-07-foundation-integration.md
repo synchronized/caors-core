@@ -88,3 +88,9 @@ Windows x64 MSVC 共享 Release 运行 `caors.events.shared_dispatcher`。宿主
 测试卸载第一个 DLL，用模块静态对象的析构计数确认卸载已执行，宿主仍处理第二个插件的事件。重新加载第一个 DLL 并绑定后，只有新监听者和仍存活的监听者收到下一次投递。两个插件全部卸载后，宿主继续使用并最终销毁自己的队列。[宿主测试](../../tests/events/shared_dispatcher/host.cpp)
 
 Windows 静态 Debug 的 `caors.events.dispatcher` 和单线程 Emscripten 的 `caors.web.protocol` 验证重复声明、绑定到错误派发器和容量拒绝。Web 只覆盖单模块路径。
+
+## Diagnostics 日志和 Memory 裸存储
+
+提交 `6bcad61a` 的 Windows x64 MSVC 静态 Debug 和共享 Release 均通过 `caors.diagnostics.logger` 和 `caors.memory.memory_block`。禁用和过滤路径未调用格式化函数，Base 默认分配标签的计数保持不变。向预分配缓冲写入和派发后，指定跟踪资源的分配次数保持不变。三个并发生产者共尝试 300 次写入，交付数加丢弃数为 300。在消费回调中等候另一线程完成投递，随后第二轮收到新记录。异常接收端、同线程间接重入及超长记录分别覆盖。同一共享 Release 构建将日志测试重复运行 100 次，全部通过。[日志测试](../../tests/diagnostics/logger/logger_test.cpp)
+
+裸块移交后，使用返回描述中的原资源、字节数和对齐手动释放，包含一次成功的零字节分配。静态 Debug 复验 `caors.core.value`，共享 Release 复验 `caors.memory.pmr_boundary`。在两个全新安装前缀中均只安装新的 Memory 头；关闭 GLM 查找的外部消费工程分别链接 Memory 和 Diagnostics，通过 `caors.component.memory` 与 `caors.component.diagnostics`。单线程 Web 的 `caors.web.protocol` 通过日志过滤、容量、重入与可用的异常用例。[裸块测试](../../tests/memory/memory_block/block_test.cpp)
