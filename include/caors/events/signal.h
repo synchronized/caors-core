@@ -3,18 +3,20 @@
 
 #pragma once
 
+#include "caors/base/assert.h"
 #include "caors/containers/list.h"
-#include "caors/core/connection.h"
 #include "caors/core/delegate.h"
 #include "caors/core/unique_function.h"
+#include "caors/events/connection.h"
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <type_traits>
 #include <utility>
 
-namespace caors::core {
+namespace caors::events {
 
 template <typename Signature> class signal;
 
@@ -27,7 +29,7 @@ template <typename Signature> class signal;
 template <typename... Args> class signal<void(Args...)> final {
 public:
   using signature_type = void(Args...);
-  using delegate_type = delegate<signature_type>;
+  using delegate_type = core::delegate<signature_type>;
   using connection_type = connection;
   using id_type = connection::id_type;
 
@@ -83,7 +85,7 @@ public:
   }
 
   /** @brief 移入已有目标并保留其后备资源。空目标返回空连接。 */
-  [[nodiscard]] connection connect(unique_function<signature_type> callback) {
+  [[nodiscard]] connection connect(core::unique_function<signature_type> callback) {
     return add(std::move(callback));
   }
 
@@ -91,16 +93,16 @@ public:
   [[nodiscard]] connection connect(delegate_type callback) {
     if (!callback)
       return {};
-    return add(unique_function<signature_type>{*slots_.get_allocator().resource(), callback});
+    return add(core::unique_function<signature_type>{*slots_.get_allocator().resource(), callback});
   }
 
   /** @brief 拥有目标的副本或移动值。传入显式 delegate 可借用现有对象。 */
   template <typename Callable>
-    requires std::constructible_from<unique_function<signature_type>,
+    requires std::constructible_from<core::unique_function<signature_type>,
                                      caors::memory::memory_resource&, Callable>
   [[nodiscard]] connection connect(Callable&& callable) {
-    return add(unique_function<signature_type>{*slots_.get_allocator().resource(),
-                                               std::forward<Callable>(callable)});
+    return add(core::unique_function<signature_type>{*slots_.get_allocator().resource(),
+                                                     std::forward<Callable>(callable)});
   }
 
   /** @brief 断开指定连接。 */
@@ -146,15 +148,15 @@ public:
 
 private:
   struct slot {
-    explicit slot(unique_function<signature_type>&& fn) : callback(std::move(fn)) {}
+    explicit slot(core::unique_function<signature_type>&& fn) : callback(std::move(fn)) {}
     id_type id = 0;
-    unique_function<signature_type> callback;
+    core::unique_function<signature_type> callback;
     bool connected = true;
   };
 
   using slot_list = containers::list<slot>;
 
-  [[nodiscard]] connection add(unique_function<signature_type>&& callback) {
+  [[nodiscard]] connection add(core::unique_function<signature_type>&& callback) {
     if (!callback)
       return {};
     // 在独立节点上移动目标，用户移动构造函数可以重入订阅。
@@ -214,7 +216,7 @@ private:
 };
 
 template <typename Result, typename... Args> class signal<Result(Args...)> {
-  static_assert(std::is_void_v<Result>, "core::signal only supports void return signatures");
+  static_assert(std::is_void_v<Result>, "events::signal only supports void return signatures");
 };
 
-} // namespace caors::core
+} // namespace caors::events

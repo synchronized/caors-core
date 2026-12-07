@@ -156,3 +156,9 @@ Windows x64 MSVC 共享 Release 通过 18 项 Identity、Meta、注册、数学�
 属性按登记方的原生类型执行转换，路径复制借用文本时由具体描述符读取视图，数学记录使用调用模块的原生编号。回归覆盖属性文本解析、临时键寿命、数学记录往返及跨库构造、能力与析构。[路径键测试](../../tests/meta/value/value_path_test.cpp) [数学记录测试](../../tests/serialization/math/math_record_test.cpp)
 
 Clang 按项目配置独立编译 14 个受影响的公共头。外部工程从全新安装前缀仅链接 `caors::identity`，验证签发、重复绑定与查询。本机 Emscripten 静态 Release 的 `caors.web.protocol` 通过。当前机器未启用 WSL，正式实现的 Linux ELF 卸载与符号可见性留到本批平台集成时在 Linux 上复验，完成前仍计入版本验收待办。[外部消费](../../tests/installed_package/components/identity.cpp)
+
+### Events 同步订阅与安装消费
+
+Windows x64 MSVC 19.41 共享 Release 下，`caors.events.signal`、`caors.events.dispatcher`、`caors.events.shared_dispatcher`、`caors.core.delegate` 和 `caors.component.events` 五项 CTest 通过。用例覆盖按连接顺序广播、回调内断开与嵌套广播、作用域析构断开，以及宿主和两个插件共用事件队列。[同步订阅用例](../../tests/events/signal/signal_test.cpp) [跨插件用例](../../tests/events/shared_dispatcher/host.cpp)
+
+Clang 以 C++20 从全新安装前缀分别编译 Events 的四个公共头，并核对 Core 下三个旧订阅头均已移除。外部工程禁用 GLM 查找，只请求并链接 `caors::events`，验证事件入队、派发及监听离开作用域后停止接收。[消费用例](../../tests/installed_package/components/events.cpp)

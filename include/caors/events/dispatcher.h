@@ -9,10 +9,10 @@
 #include "caors/containers/small_vector.h"
 #include "caors/containers/unordered_map.h"
 #include "caors/containers/vector.h"
-#include "caors/core/signal.h"
-#include "caors/core/sink.h"
-#include "caors/memory/resource.h"
+#include "caors/events/signal.h"
+#include "caors/events/sink.h"
 #include "caors/memory/default_resource.h"
+#include "caors/memory/resource.h"
 
 #include <cstddef>
 #include <limits>
@@ -161,7 +161,7 @@ public:
   template <typename Event> [[nodiscard]] bool empty() const noexcept { return size<Event>() == 0; }
 
   /** @brief 获取指定事件类型的订阅入口。 */
-  template <typename Event> [[nodiscard]] core::sink<void(const Event&)> sink() {
+  template <typename Event> [[nodiscard]] events::sink<void(const Event&)> sink() {
     return assure_queue<Event>().sink();
   }
 
@@ -287,8 +287,8 @@ private:
         : pending_(memory::allocator<chunk>{resource}),
           active_(memory::allocator<chunks>{resource}), listeners_(resource) {}
 
-    [[nodiscard]] core::sink<void(const Event&)> sink() noexcept {
-      return core::sink<void(const Event&)>{listeners_};
+    [[nodiscard]] events::sink<void(const Event&)> sink() noexcept {
+      return events::sink<void(const Event&)>{listeners_};
     }
 
     template <typename... Args> Event& emplace(Args&&... args) {
@@ -349,7 +349,7 @@ private:
   private:
     chunks pending_;
     containers::list<chunks> active_;
-    core::signal<void(const Event&)> listeners_;
+    signal<void(const Event&)> listeners_;
     std::size_t count_ = 0;
   };
 

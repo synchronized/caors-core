@@ -46,7 +46,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 | Memory、Core | 裸块、作用域 Arena 和字节预算已归 Memory，字节缓冲与擦除存储归 Core。分配器、默认 PMR、普通堆及标签统计已归 Memory。Memory 的公共头和实现文件分别平铺在 `include/caors/memory/` 和 `src/caors/memory/`。 |
 | Identity | 六个公共头已平铺在 `include/caors/identity/`，内部编号表位于 `src/caors/identity/runtime/`。GUID、驻留名称、声明名称与 GUID 的 traits 均已迁至 Identity，保留根命名空间的 `guid` 和 `string_name` 用法。模块私有编号与显式共享登记已接入正式 Runtime。 |
 | Data | 值树、稳定身份序列、构建器、数值转换、Path、Patch、Diff 的公共头、命名空间及相关实现已归 Data。序列化和 Meta 消费新入口。[Data 参考](../reference/data.md) |
-| Platform、Math、Events、Diagnostics | 平台与数学已有各自顶层目录；数学反射适配仍待归 Integration。Events 派发器和 Diagnostics 日志已有独立目录，同步 signal、sink、connection 仍待由 Core 迁至 Events。 |
+| Platform、Math、Events、Diagnostics | 平台与数学已有各自顶层目录；数学反射适配仍待归 Integration。同步信号、订阅视图、连接和派发器已归 Events，可独立请求该组件。Diagnostics 日志已有独立目录。 |
 
 ## 开发顺序
 

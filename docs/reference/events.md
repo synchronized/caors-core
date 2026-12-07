@@ -3,7 +3,7 @@
 
 # Events
 
-Core 提供同步订阅与广播。Events 在此基础上提供按类型排队的派发器，宿主通过
+Events 提供同步订阅、广播和按类型排队的派发器。宿主通过
 `update()` 选择派发时机，例如在一帧的状态更新结束后交付通知。
 
 ## 设计目标
@@ -11,10 +11,10 @@ Core 提供同步订阅与广播。Events 在此基础上提供按类型排队�
 当前已覆盖：
 
 - `core::delegate<R(Args...)>`：非拥有函数委托，支持自由函数、成员函数和函数对象左值。
-- `core::signal<void(Args...)>`：按连接顺序同步广播多个监听者。
-- `core::sink<void(Args...)>`：signal 的连接视图，只允许连接、断开和查询，不暴露 `emit()`。
-- `core::connection`：手动断开一次 signal 订阅。
-- `core::scoped_connection`：析构时自动断开订阅。
+- `events::signal<void(Args...)>`：按连接顺序同步广播多个监听者。
+- `events::sink<void(Args...)>`：signal 的连接视图，只允许连接、断开和查询，不暴露 `emit()`。
+- `events::connection`：手动断开一次 signal 订阅。
+- `events::scoped_connection`：析构时自动断开订阅。
 - `events::dispatcher`：按事件类型入队，在显式 `update()` 时同步批量派发。
 - signal 内部监听者列表使用 CAORS allocator，构造 signal 时可传入 `memory_resource`。
 - dispatcher 的事件队列、监听者列表和类型索引使用 CAORS allocator，构造 dispatcher 时可传入
@@ -28,12 +28,14 @@ Core 提供同步订阅与广播。Events 在此基础上提供按类型排队�
 
 ## 命名空间和头文件
 
+通过 CMake 请求组件 `events` 并链接 `caors::events`，即可使用以下接口。
+
 | 类型 | 公共头文件 |
 | --- | --- |
 | `caors::core::delegate` | `caors/core/delegate.h` |
-| `caors::core::signal` | `caors/core/signal.h` |
-| `caors::core::sink` | `caors/core/sink.h` |
-| `caors::core::connection`、`caors::core::scoped_connection` | `caors/core/connection.h` |
+| `caors::events::signal` | `caors/events/signal.h` |
+| `caors::events::sink` | `caors/events/sink.h` |
+| `caors::events::connection`、`caors::events::scoped_connection` | `caors/events/connection.h` |
 | `caors::events::dispatcher` | `caors/events/dispatcher.h` 或 `caors/events.h` |
 
 ## delegate
@@ -88,13 +90,13 @@ callback(3);
 `signal<void(Args...)>` 是同步广播信号。第一版只支持 `void` 返回值，因为多个监听者的返回值没有统一语义。
 
 ```cpp
-caors::core::signal<void(int)> changed;
+caors::events::signal<void(int)> changed;
 
 auto listener = [](int value) {
   // 同步处理事件。
 };
 
-caors::core::connection current = changed.connect(listener);
+caors::events::connection current = changed.connect(listener);
 changed.emit(10);
 current.disconnect();
 ```
@@ -103,7 +105,7 @@ current.disconnect();
 
 ```cpp
 listener target;
-caors::core::connection current =
+caors::events::connection current =
     changed.connect<&listener::on_value>(&target);
 ```
 
@@ -111,7 +113,7 @@ caors::core::connection current =
 
 ```cpp
 {
-  caors::core::scoped_connection scoped{changed.connect(listener)};
+  caors::events::scoped_connection scoped{changed.connect(listener)};
   changed.emit(10);
 }
 
@@ -135,8 +137,8 @@ changed.emit(20); // listener 已断开。
 触发事件：
 
 ```cpp
-caors::core::signal<void(int)> changed;
-caors::core::sink<void(int)> listeners{changed};
+caors::events::signal<void(int)> changed;
+caors::events::sink<void(int)> listeners{changed};
 
 auto current = listeners.connect(listener);
 changed.emit(10);
@@ -211,7 +213,7 @@ auto binding = events.bind_event(damage);
 if (!binding)
   return false;
 binding_.emplace(std::move(*binding)); // std::optional<dispatcher::event_binding>
-listener_.reset(events.sink<damage_event>().connect(on_damage)); // core::scoped_connection
+listener_.reset(events.sink<damage_event>().connect(on_damage)); // events::scoped_connection
 ```
 
 绑定成功后，插件照常用 `events.try_enqueue(damage_event{...})` 投递，宿主用 `events.update()` 派发。所有参与者共用宿主的队列容量、关闭状态和批次。将声明用于另一派发器会得到 `wrong_dispatcher`；插件若已在宿主派发器中创建自己的同类型队列，绑定返回 `type_already_used`，两个队列及其中载荷都保留。这时仅清空载荷仍会留下由插件创建的队列；须在卸载该插件前销毁误用的派发器。插件应先完成绑定，再开放投递和订阅。私有事件使用插件自己的派发器。
@@ -223,4 +225,4 @@ listener_.reset(events.sink<damage_event>().connect(on_damage)); // core::scoped
 宿主可用 signal 或 dispatcher 表达自身业务事件；底座不提供资源重载或资产依赖策略。
 事件监听与对象生命周期由宿主约束。
 
-同步订阅测试位于 `tests/core/signal/`，派发器测试位于 `tests/events/dispatcher/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
+同步订阅测试位于 `tests/events/signal/`，派发器测试位于 `tests/events/dispatcher/`，测试组织规则见 [tests/README.md](../../tests/README.md)。

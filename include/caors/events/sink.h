@@ -3,13 +3,14 @@
 
 #pragma once
 
-#include "caors/core/connection.h"
-#include "caors/core/signal.h"
+#include "caors/events/connection.h"
+#include "caors/events/signal.h"
 
 #include <cassert>
 #include <cstddef>
+#include <utility>
 
-namespace caors::core {
+namespace caors::events {
 
 template <typename Signature> class sink;
 
@@ -86,4 +87,4 @@ private:
   signal_type* target_ = nullptr;
 };
 
-} // namespace caors::core
+} // namespace caors::events

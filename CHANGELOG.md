@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 同步订阅的 `signal`、`sink`、`connection` 和 `scoped_connection` 从 `caors::core` 迁至 `caors::events`。原 `caors/core/{signal,sink,connection}.h` 改为 `caors/events/` 下的同名头，宿主和插件需一起重编译。可单独链接 `caors::events`。[Events 参考](docs/reference/events.md)
+
 - 普通 C++ 类型的 `type_id` 默认属于本模块的本次加载。插件共享业务类型和自定义能力时，宿主先调用 `identity::declare_shared_type<T>()`，插件在首次查询前调用 `identity::bind_shared_type(key)`。宿主和插件需要一起重编译。[插件接入](docs/guides/plugin-integration.md#共享原生类型)
 
 - Meta 注册表移除 `find_type(const std::type_info&)`。原先调用 `find_type(typeid(T))` 的代码改用 `find_type<T>()`，持有 CAORS 运行期编号时直接调用 `find_type(id)`。依赖动态类型的调用方需传递具体对象的 Meta 视图。宿主和插件需一起重编译。[运行时类型查询](docs/reference/meta.md#type_id)

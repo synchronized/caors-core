@@ -11,12 +11,12 @@ CAORS 当前处于 alpha 阶段，允许为模块边界、命名、所有权和�
 
 | 模块 | 候选范围 | 当前行为参考 |
 | --- | --- | --- |
-| core | 字符串名、GUID、结果、基础容器、同步订阅与广播 | [core](core.md)、[error](error.md)、[同步订阅](events.md#signal) |
+| core | 字符串名、GUID、结果、基础容器 | [core](core.md)、[error](error.md) |
 | memory | resource、allocator、默认资源、基础策略和调试资源 | [memory](memory.md) |
 | meta | registration、type、property/method、instance、value/any/any_ref/variant、capability facade | [meta](meta.md)、[属性与方法](meta-properties-and-methods.md)、[值](meta-values.md) |
 | objects | 对象身份、指针、handle、引用计数和宿主所有权 | [object](objects.md) |
 | serialization | 冻结 Plan 的原生读写入口、reader/writer、JSON/MessagePack | [serialization](serialization.md) |
-| events | 按事件类型排队的同步 dispatcher | [events](events.md) |
+| events | 同步订阅与广播、按事件类型排队的 dispatcher | [events](events.md) |
 | execution | 有界执行器、续体许可和排空 | [执行器](tasks.md) |
 | math | 基础数学值类型、变换、几何与相机 helper | [math](math.md) |
 

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/core/delegate.h"
-#include "caors/core/signal.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -22,7 +21,6 @@ template <typename Target>
 concept accepts_temporary_callable = requires(Target& target) { target.connect([] {}); };
 
 static_assert(!accepts_temporary_callable<caors::core::delegate<void()>>);
-static_assert(accepts_temporary_callable<caors::core::signal<void()>>);
 
 } // namespace
 

@@ -100,7 +100,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 同步临时存储可使用 `memory::arena_resource`，其作用域回滚、容量复用和上游释放规则见 [作用域 Arena](memory.md#作用域-arena)。
 
-同步订阅支持拥有回调和显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
+Events 的同步订阅可以拥有回调，也可以通过 `core::delegate` 显式借用。嵌套广播、连接失效和迁移示例见[信号参考](events.md#signal)。
 
 ## 基础容器
 

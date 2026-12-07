@@ -33,8 +33,8 @@ private:
   dispatcher& host_;
   dispatcher::event_binding binding_;
   dispatcher local_;
-  caors::core::scoped_connection public_listener_;
-  caors::core::scoped_connection private_listener_;
+  caors::events::scoped_connection public_listener_;
+  caors::events::scoped_connection private_listener_;
 };
 } // namespace
 
