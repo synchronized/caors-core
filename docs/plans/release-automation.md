@@ -5,13 +5,11 @@
 
 ## 状态与范围
 
-状态：待实施，尚未排期。当前只完成[人工流程](../guides/release.md)、
-[CI 策略](../guides/ci.md)、清单与模板，本计划不代表脚本或 Release workflow 已经可用。
-不在本次文档整理中创建标签、推送版本或发布制品。
+状态：部分实施。发布后的附件复核已有[只读脚本](../../scripts/verify_release_download.py)。版本准备、最终 SHA 的发布前门禁、制品生成及公开发布仍按[人工流程](../guides/release.md)执行，自动化尚未排期。
 
 ## 已有基础
 
-唯一版本模块、生成头与运行时版本查询、安装导出、五类独立 consumer、Linux/Stress workflow、
+唯一版本模块、生成头与运行时版本查询、安装导出、五类独立 consumer、Linux、Windows、Web 和压力验证 workflow、
 本地 MSVC 包装脚本。版本准备只修改 [caors_version.cmake](../../cmake/caors_version.cmake)；根 CMake 读取该模块，不维护第二份版本值。
 
 ## 实施顺序
@@ -19,10 +17,10 @@
 1. 实现只修改版本元数据的准备工具：默认展示 diff，限定文件集合；不自动推送、建 tag 或发布。
 2. 实现独立只读门禁：版本格式与唯一性、固定 main SHA、版本文档、Plan 状态、非空 CHANGELOG、
    候选 Record 和阻塞项；失败信息应指出具体文件与原因。
-3. 补 Windows 验证与发布构建环境，按声明的编译器/CRT/链接模式执行干净构建、安装与 consumer。
+3. 复用已有 Windows 验证，补齐发布构建环境，按声明的编译器/CRT/链接模式执行干净构建、安装与 consumer。
 4. 定义版本化源码/SDK 包、单一顶层目录、manifest、SHA-256 和私有依赖/安装审计。
 5. 为固定 SHA 手动触发发布：先完成构建与包验证，再创建 tag/Release，不以变化中的分支名发布。
-6. 重新下载公开制品复核，记录失败状态；并发防重、网络中断、已有 tag/Release 的恢复策略先设计后实现。
+6. 公开附件可按发布前 manifest 重新下载复核。后续在正式发布工作流接入该检查并记录状态，处理并发、网络中断和既有 tag/Release 的恢复。
 
 ## 测试与验收
 

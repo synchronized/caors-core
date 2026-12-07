@@ -3,9 +3,15 @@
 
 # 版本准备与发布流程
 
-本页借鉴 Granit 的阶段边界，规定 CAORS 的版本准备、人工发布与制品复核流程。
-当前已有构建、安装、consumer 和 Linux CI，尚无 `release`/`publish` 脚本或 Release workflow。
-本页不是自动发布已实现的声明，也不选择下一版本号或执行一次发布。
+CAORS 采用人工发布。版本准备 PR、最终提交验收和对外发布可以分次进行。维护者可以分别委托 Agent：
+
+| 请求 | 本次交付 |
+| --- | --- |
+| “准备 X.Y.Z，交付 alpha 源码” | 核对范围与阻塞项，从最新 `origin/main` 建立 `release/X.Y.Z`，提交版本准备 PR 和候选验收记录。 |
+| “验收 X.Y.Z” | 在准备 PR 已合入后固定完整提交 SHA，按清单验证该提交并校验本批制品，给出证据、失败项或待验证项。 |
+| “公开发布已验收的 X.Y.Z” | 核对版本、固定 SHA、预发布标记和交付物，创建标签和 GitHub Release，从公开入口下载复核并回写结果。 |
+
+Linux、Windows、Emscripten 和压力验证使用仓库已有工作流。打包、创建标签和公开发布由维护者执行。发布后的附件可用只读脚本复核。
 
 ## 职责和事实来源
 
@@ -65,9 +71,15 @@ CAORS 仍处于早期阶段，破坏性调整必须记录影响和升级操作�
 
 ## 3. 验收最终 main 提交
 
-版本准备 PR 合并后，获取并固定最终 main SHA。核对本地 main 与 origin/main 一致且工作区干净；
+版本准备 PR 合并后，获取并固定最终 main SHA。确认最终提交已进入 origin/main；
 干净工作树中的源版本、生成版本与目标标签 `vX.Y.Z` 一致，标签尚未使用。
-main 在验证期间继续前进时，仍使用已冻结的已验收 SHA，不在最后一步重新解析分支名改变发布对象。
+可用 `git fetch origin main` 后的 `git rev-parse origin/main` 取得完整 SHA，核对它与版本准备 PR 的合并提交一致，再从主检出创建独立的干净工作树：
+
+```sh
+git worktree add --detach .worktrees/release-verify <最终完整SHA>
+```
+
+若 main 已前进，从版本准备 PR 取得合并提交，用 `git merge-base --is-ancestor <最终完整SHA> origin/main` 核实它仍在主线历史中。在验证工作树运行 `git status --porcelain` 和 `git rev-parse HEAD`，确认没有待提交内容且 HEAD 与发布对象一致。按[CI 策略](ci.md)查验每个工作流实际运行的 `headSha`，归档、manifest 和标签始终使用这一 SHA。
 
 执行[发布清单](../checklists/release-readiness.md)，最终 SHA 的证据先保存在按 SHA 标识的 CI 运行、
 制品 manifest 或发布附件；发布后把这些链接写回 Record，不为写入自身 SHA 而改变已冻结的发布提交。
@@ -88,7 +100,7 @@ CAORS 配置与私有依赖边界；这类 C++ 库不能仅凭“同为 Windows 
 
 确认清单通过后，维护者为固定 SHA 创建 `vX.Y.Z` 标签和 GitHub Release，预发布阶段明确标记。
 Release 说明引用对应 CHANGELOG、版本范围和验收记录，包含交付形式、已知限制与迁移方式。
-当前没有“自动构建后才建 tag”的工具保证，不能直接调用 Granit 的脚本名代替人工步骤。
+先为该 SHA 创建并推送带注释的标签，再为已推送的标签创建 Release。使用 GitHub CLI 时，`gh release create` 的 `--verify-tag` 要求远端标签已存在；创建前仍须核对该标签解引用后的提交。alpha 源码发布显式使用 `--prerelease`，并上传本次验收的归档、manifest 与校验清单。
 
 ## 5. 发布后复核与失败处理
 
@@ -101,5 +113,12 @@ Release 说明引用对应 CHANGELOG、版本范围和验收记录，包含交�
 若已经公开的标签或制品存在问题，记录失败证据并发布修订版本，不移动公开标签或静默替换制品。
 发布操作中断或网络超时时先查询真实 tag/Release 状态，不盲目重试造成提交或制品不一致。
 
-脚本门禁、Windows/Release workflow、可复现 SDK 打包和公开下载校验的实现范围见
-[发布自动化计划](../plans/release-automation.md)。
+### 复核公开下载
+
+在 CAORS 检出中，用已登录的 GitHub CLI 和 Python 3 运行[下载复核脚本](../../scripts/verify_release_download.py)。输入是**发布前验收并留存的原始 manifest 文件**。例如，v0.9.0 的本地制品目录为 `build/release/v0.9.0/` 时，可执行：
+
+```sh
+python scripts/verify_release_download.py --manifest build/release/v0.9.0/release-manifest.json
+```
+
+脚本读取 manifest 的版本、提交和预发布标记，核对远端带注释标签、Release 状态和附件名称，在新临时目录下载附件，比对归档字节数、SHA-256、公开 manifest 与校验清单。成功返回 0；失败返回非零并指出原因，供维护者调查。复核通过后把结果写回 Record。后续自动化范围见[发布自动化计划](../plans/release-automation.md)。

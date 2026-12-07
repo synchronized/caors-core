@@ -1,6 +1,6 @@
 ---
 name: caors-dev-flow
-description: 处理 CAORS 单人开发中的需求变更、工作树切换、实验分支、PR 去向与版本收口。适用于选择开发起点、合并目标或核对实际集成进度。
+description: 处理 CAORS 单人开发中的需求变更、工作树切换、实验分支、PR 去向与版本收口。适用于选择开发起点、核对集成进度、准备候选版本、执行发布验收或复核公开下载。
 ---
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
@@ -15,4 +15,12 @@ description: 处理 CAORS 单人开发中的需求变更、工作树切换、实
 - **核对 PR 去向**：从仓库内运行 `python scripts/pr_flow.py --base main --integration <集成分支>`。报告按精确提交的祖先关系判断。遇到 squash、rebase 或后续回退，结合已合并 PR 与差异核实实际内容。用户询问批准情况时另查 GitHub 的 review decision 和评审记录。
 - **收口重复 PR**：核对旧 PR 最新提交已进入汇总分支，并检查未处理的讨论。建议关闭时给出承接的汇总 PR；执行前按用户授权区分创建、关闭、合并和删除。查询请求只返回结论。
 - **回收工作区**：用 `git worktree list` 区分检出目录与分支引用，核对未提交和未推送的工作。移除 detached 工作树前确认其提交可找回。按用户指定的本地或远端范围清理。
-- **版本准备**：独立功能验收后即可进入主线。到版本收口时按[发布指南](../../../docs/guides/release.md)及[发布清单](../../../docs/checklists/release-readiness.md)处理候选提交、验证与制品。根据[CI 策略](../../../docs/guides/ci.md)选择检查，发布授权以当前任务为准。
+
+## 发布版本
+
+按[发布指南](../../../docs/guides/release.md)区分本次委托的阶段：
+
+1. **准备候选**：明确版本号、源码或 SDK 交付范围、预发布标记及阻塞项。功能合入主线后，从最新 `origin/main` 创建 `release/X.Y.Z`，用同一 PR 收口版本元数据、CHANGELOG、范围和候选 Record。
+2. **验收**：冻结准备 PR 合入主线的完整 SHA。按[发布清单](../../../docs/checklists/release-readiness.md)核对该 SHA 的 CI、安装消费和实际交付字节，留存原始 manifest 与 SHA-256。缺陷修复走开发流程，换提交后重新验收。
+3. **公开发布**：用户明确委托公开该版本时，核对标签可用、验收 SHA 和预发布标记，再创建标签并发布同一批附件。网络中断先查询远端状态；已公开内容有误时记录问题并发布修订版。
+4. **下载复核**：在仓库目录运行 `python scripts/verify_release_download.py --manifest <发布前留存的manifest路径>`。成功后将实际 Release 链接与复核结果写回 Record。缺少原始验收材料时如实标明证据缺口。
