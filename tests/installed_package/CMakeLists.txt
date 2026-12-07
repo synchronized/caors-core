@@ -9,6 +9,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   find_package(caors CONFIG REQUIRED COMPONENTS base)
   add_subdirectory(consumer)
 else()
-  add_subdirectory(components)
+  # 缩短仓内消费工程的中间路径，供 Windows MSBuild 在嵌套工作树中构建。
+  add_subdirectory(components "${PROJECT_BINARY_DIR}/tests/components")
   add_subdirectory(math_component)
 endif()

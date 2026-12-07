@@ -99,6 +99,7 @@ caors_add_component(containers caorsFoundationTargets caors_memory)
 caors_add_component(identity caorsFoundationTargets caors_containers)
 caors_add_component(core caorsFoundationTargets caors_identity caors_containers)
 caors_add_component(data caorsFoundationTargets caors_core caors_containers)
+caors_add_component(diagnostics caorsFoundationTargets caors_memory)
 caors_add_component(math caorsGlmTargets caors_base caors_glm)
 install(EXPORT caorsFoundationTargets NAMESPACE caors:: DESTINATION ${CAORS_INSTALL_CMAKEDIR})
 

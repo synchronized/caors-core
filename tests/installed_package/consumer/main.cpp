@@ -7,7 +7,7 @@
 #include "caors/math/geometry/intersection.h"
 #include "caors/math/transform.h"
 #include "caors/math/vector.h"
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
 #include "caors/core/type_guid.h"
 #include "caors/core/type_name.h"
 #include "caors/base/assert.h"
@@ -267,7 +267,7 @@ int main() {
   {
     std::pmr::vector<int> values{&allocations};
     values.push_back(42);
-    auto block = caors::core::allocate_block(32, 32, &arena);
+    auto block = caors::memory::allocate_block(32, 32, &arena);
     if (block.resource() != &arena || values.back() != 42) {
       return 1;
     }

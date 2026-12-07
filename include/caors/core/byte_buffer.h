@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
 
 #include <algorithm>
 #include <memory>
@@ -31,7 +31,7 @@ public:
 
 private:
   friend class byte_buffer;
-  static shared_byte_buffer take_block(memory_block& block, std::size_t size);
+  static shared_byte_buffer take_block(memory::memory_block& block, std::size_t size);
   shared_byte_buffer(std::shared_ptr<const std::byte> bytes, std::size_t size) noexcept
       : bytes_(std::move(bytes)), size_(size) {}
   std::shared_ptr<const std::byte> bytes_;
@@ -98,7 +98,7 @@ public:
 
 private:
   [[nodiscard]] std::byte* storage() noexcept { return static_cast<std::byte*>(block_.data()); }
-  memory_block block_;
+  memory::memory_block block_;
   std::size_t size_ = 0;
   memory_resource* resource_;
   bool writable_alias_ = false;

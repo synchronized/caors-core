@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
 #include "boundary.h"
 
 #include "caors/base/heap.h"
 
 namespace pmr_probe {
 
-caors::core::memory_block make_resource_block(std::pmr::memory_resource& resource) {
-  return caors::core::allocate_block(320, 128, &resource);
+caors::memory::memory_block make_resource_block(std::pmr::memory_resource& resource) {
+  return caors::memory::allocate_block(320, 128, &resource);
 }
 
 caors::result<caors::base::string_name, std::error_code> intern_name(std::string_view text) {

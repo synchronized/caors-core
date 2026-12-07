@@ -17,6 +17,7 @@ add_executable(caors_web_protocol_test
   ../async/runtime/runtime_test.cpp
   ../async/runtime/timer_test.cpp
   ../async/runtime/when_test.cpp
+  ../diagnostics/logger/logger_test.cpp
   ../events/dispatcher/dispatcher_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
   ../serialization/messagepack/map_key_test.cpp

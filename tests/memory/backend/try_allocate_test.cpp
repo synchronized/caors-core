@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
 #include "memory_backend_test_support.h"
 
 #include <cstdlib>
@@ -15,7 +15,7 @@ TEST_CASE("memory - null callback allocation follows the configured failure poli
   caors::memory::callback_memory_resource resource(&test_failed_allocate, &test_deallocate, &state);
 
 #if CAORS_HAS_EXCEPTIONS
-  CHECK_FALSE(caors::core::try_allocate_block(48, 32, &resource));
+  CHECK_FALSE(caors::memory::try_allocate_block(48, 32, &resource));
   CHECK(state.allocate_count == 1);
   CHECK(state.deallocate_count == 0);
   CHECK(state.last_size == 48);
@@ -24,7 +24,7 @@ TEST_CASE("memory - null callback allocation follows the configured failure poli
   CHECK_THROWS_AS(resource.allocate(48, 32), std::bad_alloc);
 #else
   std::set_terminate([] { std::_Exit(EXIT_SUCCESS); });
-  (void)caors::core::try_allocate_block(48, 32, &resource);
+  (void)caors::memory::try_allocate_block(48, 32, &resource);
   FAIL("上游 PMR 分配失败后仍然返回");
 #endif
 }

@@ -34,7 +34,7 @@ void byte_buffer::reserve(std::size_t capacity) {
     return;
   if (capacity > max_bytes)
     length_failure();
-  auto replacement = allocate_block(capacity, alignof(std::byte), resource_);
+  auto replacement = memory::allocate_block(capacity, alignof(std::byte), resource_);
   if (size_)
     std::memcpy(replacement.data(), storage(), size_);
   block_ = std::move(replacement);
@@ -65,7 +65,7 @@ void byte_buffer::append(std::span<const std::byte> bytes) {
   } else {
     // 输入可指向原块，完成两次复制后再释放原块。
     auto replacement =
-        allocate_block(growth(capacity(), next), alignof(std::byte), resource_);
+        memory::allocate_block(growth(capacity(), next), alignof(std::byte), resource_);
     auto* target = static_cast<std::byte*>(replacement.data());
     if (size_)
       std::memcpy(target, storage(), size_);
@@ -95,18 +95,18 @@ result<shared_byte_buffer> byte_buffer::freeze() && {
   return frozen;
 }
 
-shared_byte_buffer shared_byte_buffer::take_block(memory_block& block, std::size_t size) {
+shared_byte_buffer shared_byte_buffer::take_block(memory::memory_block& block, std::size_t size) {
   if (!size)
     return {};
   const auto* address = static_cast<const std::byte*>(block.data());
-  auto owner = std::allocate_shared<memory_block>(base::allocator<memory_block>{}, std::move(block));
+  auto owner = std::allocate_shared<memory::memory_block>(base::allocator<memory::memory_block>{}, std::move(block));
   return {std::shared_ptr<const std::byte>{std::move(owner), address}, size};
 }
 
 shared_byte_buffer shared_byte_buffer::copy(std::span<const std::byte> bytes) {
   if (bytes.empty())
     return {};
-  auto block = allocate_block(bytes.size(), alignof(std::byte));
+  auto block = memory::allocate_block(bytes.size(), alignof(std::byte));
   std::memcpy(block.data(), bytes.data(), bytes.size());
   return take_block(block, bytes.size());
 }

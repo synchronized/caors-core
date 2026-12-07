@@ -70,7 +70,7 @@ meta / serialization / object
 - `caors/core/arena_resource.h`：Core Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
 - `caors/memory/fixed_block_pool.h`：固定块池策略资源。
 - `caors/memory/size_class_pool.h`：面向中小型混合分配的分级块池策略资源。
-- `caors/core/memory_block.h`：Core 拥有的裸内存句柄与分配函数，按需直接包含。
+- `caors/memory/memory_block.h`：Memory 拥有的裸内存句柄与分配函数，按需直接包含。
 - `caors/memory/unique_ptr.h`：可保存运行期销毁回调的 `erased_deleter<T>` 和
   `memory::unique_ptr<T>`。
 - `caors/memory.h`：内存模块聚合入口，汇集 memory 目录下的公共接口。
@@ -96,9 +96,9 @@ void* ptr = caors::allocate(128, 64, &resource);
 caors::deallocate(ptr, 128, 64, &resource);
 ```
 
-标准 PMR 的 `allocate(bytes, alignment)` 要求非零的二次幂对齐，分配失败可抛出异常。释放时传回原大小、原对齐和与分配方等价的资源。向外部 PMR 发出的零字节请求在释放时也传零。CAORS 的 `memory::allocate()` 和 `core::allocate_block()`在进入 PMR 前检查对齐。
+标准 PMR 的 `allocate(bytes, alignment)` 要求非零的二次幂对齐，分配失败可抛出异常。释放时传回原大小、原对齐和与分配方等价的资源。向外部 PMR 发出的零字节请求在释放时也传零。CAORS 的 `memory::allocate()` 和 `memory::allocate_block()`在进入 PMR 前检查对齐。
 
-固定块池、分级块池和调试资源提供专用尝试分配入口。`core::try_allocate_block()` 在对齐无效或标准资源抛出分配异常时返回空句柄。关闭异常的构建中，上游 PMR 的致命分配失败会终止进程。
+固定块池、分级块池和调试资源提供专用尝试分配入口。`memory::try_allocate_block()` 在对齐无效或标准资源抛出分配异常时返回空句柄。关闭异常的构建中，上游 PMR 的致命分配失败会终止进程。
 
 ### 系统资源
 
@@ -132,37 +132,38 @@ caors::memory::callback_memory_resource resource(&allocate_fn, &deallocate_fn, u
 
 ```cpp
 caors::tracking_resource tracking{&caors::base::default_resource()};
-auto storage = caors::core::allocate_block(128, 64, &tracking);
+auto storage = caors::memory::allocate_block(128, 64, &tracking);
 ```
 
 跟踪资源须活过使用它的分配。手动释放时须提供匹配的资源、大小和对齐。
 
 ### memory_block
 
-包含 `caors/core/memory_block.h` 后，使用 `caors::core::memory_block` 独占一块裸内存。它保存 `ptr`、`size`、`alignment` 和分配时解析到的
+包含 `caors/memory/memory_block.h` 后，使用 `caors::memory::memory_block` 独占一块裸内存。它保存 `ptr`、`size`、`alignment` 和分配时解析到的
 `memory_resource*`，析构或 `reset()` 时会用同一个资源释放内存，不再读取当前默认资源：
 
 ```cpp
 caors::tracking_resource tracking(&caors::base::default_resource());
 
-caors::core::memory_block block = caors::core::allocate_block(128, 64, &tracking);
+caors::memory::memory_block block = caors::memory::allocate_block(128, 64, &tracking);
 // block 析构时自动调用 tracking.deallocate(ptr, 128, 64)
 ```
 
-如果需要不抛异常的路径，可以使用 `core::try_allocate_block()`。分配失败或非法对齐时返回空句柄：
+如果需要不抛异常的路径，可以使用 `memory::try_allocate_block()`。分配失败或非法对齐时返回空句柄：
 
 ```cpp
-caors::core::memory_block block = caors::core::try_allocate_block(128, 64, &tracking);
+caors::memory::memory_block block = caors::memory::try_allocate_block(128, 64, &tracking);
 if (!block) {
   // 分配失败
 }
 ```
 
-需要把裸指针交给外部系统时，可以调用 `release()` 释放所有权并返回裸指针。调用方必须保存并使用原来的资源、大小和对齐释放：
+调用 `release()` 会清空句柄并交出完整分配描述。资源须活到接收方完成释放。
 
 ```cpp
-void* ptr = block.release();
-tracking.deallocate(ptr, 128, 64);
+auto released = block.release();
+if (released.data)
+  released.resource->deallocate(released.data, released.size, released.alignment);
 ```
 
 推荐规则：
@@ -211,7 +212,7 @@ CAORS 不会调用 `std::pmr::set_default_resource()`，避免库代码修改进
 std::pmr::unsynchronized_pool_resource pool;
 caors::tracking_resource tracked{&pool};
 std::pmr::vector<int> values{&tracked};
-auto block = caors::core::allocate_block(128, 64, &pool);
+auto block = caors::memory::allocate_block(128, 64, &pool);
 ```
 
 自定义资源直接派生自 `std::pmr::memory_resource`，覆盖 `do_allocate`、`do_deallocate` 和 `do_is_equal`。原来在 `do_try_allocate` 返回空指针的分支应改为报告分配失败，例如抛出 `std::bad_alloc`。按实例区分的资源在 `do_is_equal` 中比较地址。线程安全与跨线程释放能力取决于底层资源。

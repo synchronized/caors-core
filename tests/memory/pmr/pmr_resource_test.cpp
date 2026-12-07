@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
 #include "caors/base/vector.h"
 #include "caors/memory.h"
 
@@ -151,7 +151,7 @@ TEST_CASE("memory - PMR allocation and release forward the same zero size", "[me
 TEST_CASE("memory - CAORS caller converts pmr allocation failure", "[memory][pmr]") {
   recording_pmr_resource resource{true};
 
-  CHECK_FALSE(caors::core::try_allocate_block(64, 16, &resource));
+  CHECK_FALSE(caors::memory::try_allocate_block(64, 16, &resource));
   CHECK_THROWS_AS(caors::allocate(64, 16, &resource), std::bad_alloc);
 }
 #endif

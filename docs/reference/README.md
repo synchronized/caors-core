@@ -30,6 +30,7 @@
 
 - [Execution 与 Async](tasks.md)：有界执行器、定时任务、协程所有权、取消与共享完成通知。
 - [Jobs 静态任务图](jobs.md)：依赖、有限调度、固定分块归约及协程观察。
+- [Diagnostics 日志](diagnostics.md)：同步接收、惰性格式化、有界缓冲与主动消费。
 - [Events](events.md)：delegate、signal、sink、连接和同步 dispatcher。
 
 ## 兼容政策

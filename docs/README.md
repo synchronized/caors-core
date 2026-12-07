@@ -15,6 +15,8 @@
 
 ## 模块范围调整
 
+游戏日志的接入、容量配置与宿主消费方式见 [Diagnostics 参考](reference/diagnostics.md)。
+
 编译目标、页大小、处理器亲和性和指令集查询见 [Platform 参考](reference/platform.md)。
 
 资源、资产和 IO 已退出底座；接入与破坏性变化见[退出指南](guides/application-modules-removal.md)。
