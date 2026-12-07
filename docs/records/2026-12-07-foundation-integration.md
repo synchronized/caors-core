@@ -146,3 +146,13 @@ Clang 以 C++20 分别编译 Memory 顶层的 16 个公共头。Windows x64 MSVC
 正式注册、校验、批量提交与失败回滚已移除 RTTI 辅助索引。Windows x64 MSVC 共享 Release 的 Meta 类型、注册表、构建器、能力、批量注册、类型注册及两种 DLL 加载顺序共八项测试通过。类型注册测试在编译期检查查询接受 CAORS 编号并拒绝 `std::type_info`，在分配失败后复查编号、名称和 GUID 索引。[注册测试](../../tests/registration/type_builder/type_builder_test.cpp)
 
 两个 DLL 的回归覆盖现有共享类型的重复登记与跨注册代能力绑定。正式 Identity 仍按编译器名称分配原生编号，同名私有类型的隔离和重载后分配新编号留到模块加载域接入时复验。[P03 原型证据](2026-12-06-greenfield-p03.md)
+
+### 插件私有类型身份
+
+正式 Identity 将普通原生类型的槽位保存在实例化它的二进制映像中，Runtime 统一分配不重复的编号。Runtime 的名称表只用于底座明确提供的类型。槽位只保存编号和绑定状态，Runtime 不保存插件地址。共同业务类型按[插件接入指南](../guides/plugin-integration.md#共享原生类型)在首次查询前绑定。
+
+Windows x64 MSVC 共享 Release 通过 18 项 Identity、Meta、注册、数学和序列化专项测试。两个 DLL 从同一文件编译各自的私有类型，以不同注册名同时进入同一注册表。两种加载顺序均通过。仅卸载再加载 A 时，A 的私有编号更新，B 的私有编号保持原值，A 重新绑定后仍能访问宿主的共享类型。两侧还核对了规范标量、普通字符、字节、重复绑定及补绑冲突。并发首次查询与绑定竞争、两种动态库加载顺序三项各连续通过八次。[双插件用例](../../tests/meta/plugin_identity/plugin_identity_test.cpp) [并发与分配失败用例](../../tests/core/native_identity_boundary/host.cpp)
+
+属性按登记方的原生类型执行转换，路径复制借用文本时由具体描述符读取视图，数学记录使用调用模块的原生编号。回归覆盖属性文本解析、临时键寿命、数学记录往返及跨库构造、能力与析构。[路径键测试](../../tests/meta/value/value_path_test.cpp) [数学记录测试](../../tests/serialization/math/math_record_test.cpp)
+
+Clang 按项目配置独立编译 14 个受影响的公共头。外部工程从全新安装前缀仅链接 `caors::identity`，验证签发、重复绑定与查询。本机 Emscripten 静态 Release 的 `caors.web.protocol` 通过。当前机器未启用 WSL，正式实现的 Linux ELF 卸载与符号可见性留到本批平台集成时在 Linux 上复验，完成前仍计入版本验收待办。[外部消费](../../tests/installed_package/components/identity.cpp)

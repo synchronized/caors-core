@@ -137,7 +137,7 @@ public:
       if (!can_edit())
         return *this;
       using host = core::owned_object<Base>;
-      const auto key = type_id_of<cap::detail::owned_candidate_key<host>>();
+      const auto key = type_id_of<host>();
       using declarations = cap::detail::owned_candidate_declarations;
       if (!candidates_)
         candidates_ = install_data(type_id_of<declarations>(), declarations{pending_.resource()});

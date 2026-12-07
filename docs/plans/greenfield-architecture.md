@@ -14,7 +14,7 @@
 | [P00 组件消费](../records/2026-12-06-greenfield-p00.md) | 普通组件的消费者可独立配置，Math 与聚合入口按需引入 GLM。宿主和共享插件共用一个 CAORS Runtime，静态构建支持单宿主。 | 八个正式入口和 Base 独立编译范围见[组件复验](../records/2026-12-07-foundation-integration.md#八个组件与-base-源码边界)。其余组件随迁移验证，并扩大公共头和实现的依赖检查。 |
 | [P01 内存自举](../records/2026-12-06-greenfield-p01.md) | 元数据使用独立后端，宿主选择是否委托全局分配；插件可使用私有资源和原位构造。 | Memory 迁移时按实际后端复验自举、分配失败、跨线程释放和跟踪回调。 |
 | [P02 容器传播](../records/2026-12-06-greenfield-p02.md) | 按[同体系传播契约](greenfield/memory-containers.md#10-allocator-与容器传播c-alloc)构造嵌套元素。混用 CAORS 与标准 PMR 容器时由调用方显式传入所需资源。 | 复验指定目的资源的复制、移动、扩容失败及源堆销毁后的使用。 |
-| [P03 类型身份](../records/2026-12-06-greenfield-p03.md) | 模块局部类型按加载域隔离，共享类型在首次查询前登记。具体类型借用与跨模块能力按[Meta 约定](greenfield/meta-serialization.md#meta)访问。 | 正式 Meta 注册表已移除 RTTI 辅助索引。Identity 仍须接入模块加载域，并复验卸载重载、标量登记及完整 Meta 调用。运行时编号只在本次运行中有效。 |
+| [P03 类型身份](../records/2026-12-06-greenfield-p03.md) | 模块局部类型按加载域隔离，共享类型在首次查询前登记。具体类型借用与跨模块能力按[Meta 约定](greenfield/meta-serialization.md#meta)访问。 | Identity 已按二进制映像的加载寿命分配私有编号，Meta 注册表使用 CAORS 编号。平台专项结果见[正式模块接入记录](../records/2026-12-07-foundation-integration.md#插件私有类型身份)。运行时编号只在本次运行中有效。 |
 | [P04 插件卸载](../records/2026-12-06-greenfield-p04.md) | 宿主建立静止期，排空在途工作、解除借用并销毁依赖插件代码的对象后卸载。 | 按[宿主卸载契约](greenfield/contracts.md#宿主卸载插件)复验真实消费者的析构与回调次序。 |
 | [P05 续体预约](../records/2026-12-06-greenfield-p05.md) | 续体默认按需增长，可显式固定容量。预约可在关闭后兑现；场景任务协作取消并在原执行器排空。 | Execution 与 Async 归位后复验帧资源、分配失败及取消竞争。单线程队列基准的结论限于其测量负载。 |
 
@@ -44,7 +44,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 | --- | --- |
 | Base、Containers | Base 原语已有隔离编译测试。槽位表、字符串、标准容器别名和 small_vector 已归 Containers。字符串和动态数组额外提供根命名空间短名，安装消费测试检查其与模块类型相同。 |
 | Memory、Core | 裸块、作用域 Arena 和字节预算已归 Memory，字节缓冲与擦除存储归 Core。分配器、默认 PMR、普通堆及标签统计已归 Memory。Memory 的公共头和实现文件分别平铺在 `include/caors/memory/` 和 `src/caors/memory/`。 |
-| Identity | 六个公共头已平铺在 `include/caors/identity/`，内部编号表位于 `src/caors/identity/runtime/`。GUID、驻留名称、声明名称与 GUID 的 traits 均已迁至 Identity，保留根命名空间的 `guid` 和 `string_name` 用法。P03 的模块私有编号与显式共享登记待接入。 |
+| Identity | 六个公共头已平铺在 `include/caors/identity/`，内部编号表位于 `src/caors/identity/runtime/`。GUID、驻留名称、声明名称与 GUID 的 traits 均已迁至 Identity，保留根命名空间的 `guid` 和 `string_name` 用法。模块私有编号与显式共享登记已接入正式 Runtime。 |
 | Data | 值树、稳定身份序列、构建器、数值转换、Path、Patch、Diff 的公共头、命名空间及相关实现已归 Data。序列化和 Meta 消费新入口。[Data 参考](../reference/data.md) |
 | Platform、Math、Events、Diagnostics | 平台与数学已有各自顶层目录；数学反射适配仍待归 Integration。Events 派发器和 Diagnostics 日志已有独立目录，同步 signal、sink、connection 仍待由 Core 迁至 Events。 |
 

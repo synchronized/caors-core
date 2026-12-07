@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/meta/detail/property/conversion.h"
 #include "caors/meta/detail/property/data.h"
 #include "caors/meta/query.h"
 
@@ -17,6 +18,7 @@ property_data make_global_property_data(string_name name, Property* pointer,
   static constexpr auto ops = [] {
     property_ops table{};
     table.value = &resolve_native_type<V>;
+    table.convert = &convert_property<V>;
     table.borrow_const = [](const void* state, const void*) -> const void* {
       return *static_cast<Property* const*>(state);
     };

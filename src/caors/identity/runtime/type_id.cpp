@@ -22,6 +22,14 @@ native_identity_table& type_identity_table() {
 
 } // namespace
 
+type_id acquire_type(native_type_slot& slot, bool shared) noexcept {
+  return type_identity_table().acquire(slot, shared);
+}
+
+type_binding bind_type(native_type_slot& slot, type_id id) noexcept {
+  return type_identity_table().bind(slot, id);
+}
+
 type_id intern_runtime_type(const char* name, std::size_t length) noexcept {
   if (name == nullptr) {
     CAORS_FATAL("原生类型名称为空");

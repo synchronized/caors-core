@@ -35,6 +35,10 @@ int main() {
   const caors::identity::type_id id = caors::identity::type_id_of<int>();
   if (!id || caors::type_id_of<const int&>() != id || caors::type_id_of<void>())
     return 1;
+  const auto key = caors::identity::declare_shared_type<actor>();
+  if (!key || caors::identity::bind_shared_type(key) != caors::identity::type_binding::duplicate ||
+      !caors::type_id_of<actor>() || caors::type_id_of<actor>() == id)
+    return 1;
   constexpr auto dns = guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
   constexpr auto expected = guid::literal("2ed6657d-e927-568b-95e1-2665a8aea6a2");
   return guid::v5(dns, "www.example.com") == expected ? 0 : 1;

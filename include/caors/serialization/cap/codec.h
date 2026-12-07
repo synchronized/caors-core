@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/identity/type_id.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/facade_base.h"
@@ -14,6 +14,7 @@
 #include "caors/meta/value/detail/any_construction.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
+#include "caors/serialization/metadata.h"
 #include "caors/serialization/reader.h"
 #include "caors/serialization/writer.h"
 

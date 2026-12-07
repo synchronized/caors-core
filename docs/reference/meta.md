@@ -117,9 +117,7 @@ Meta 注册使用 `string_name::intern(text)` 保存名称，按文本查找已�
 `type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Identity 和 Meta 共享同一类型编号表。通过 `<caors/identity/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
 查询忽略顶层 cv/ref，保留指针目标和模板实参的限定符。`void` 返回无效编号。
 
-宿主和 DLL 须使用兼容工具链与 ABI、同一份 Runtime，并共享一致的命名类型定义。
-Runtime 复制归一化类型的编译器名称，并在共享运行时按名称集中取号。
-调用方负责保证类型定义一致。存档等跨运行场景使用显式稳定 GUID。
+普通类型的编号属于当前二进制映像的本次加载。同一类型跨翻译单元共用一个槽位，实际卸载后重新加载会获得新的私有编号。两个插件可以在同一注册表登记各自的同名 C++ 类型，注册名称仍须各自唯一。
 
 ```cpp
 caors::registration::type_<player>(registry, "game.player");
@@ -138,10 +136,7 @@ caors::type_id id = registry.resolve("game.player").id();
 `type_id` 适合当前进程内的运行期查找，不适合作为序列化长期稳定 ID。需要长期稳定身份时使用
 `guid`。
 
-在 DLL 或插件边界，只要 host 和插件动态链接同一份 CAORS runtime，并使用相同编译器主版本、
-标准库 ABI、公共类型定义和 CAORS 配置，同一 C++ 类型会获得相同 `type_id`。分别静态链接多份
-CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里的稳定身份仍使用 `guid`，
-必要时再结合类型名和版本迁移策略。完整约束见 [DLL 与插件使用规范](../guides/plugin-integration.md)。
+共同业务类型和自定义能力在首次查询前绑定宿主签发的键。Runtime 提供基础标量、GUID、驻留名称和底座内建协议的身份；具体容器类型按普通类型处理。插件与宿主须使用一致的类型定义、工具链、ABI 并共享同一 Runtime。[插件绑定示例](../guides/plugin-integration.md#共享原生类型)
 
 已知 C++ 类型时可用 `registry.find_type<T>()` 查询；持有 CAORS 运行期编号时可用 `registry.find_type(id)` 查询。
 
@@ -451,7 +446,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 二元组和 tuple-like 类型通过 `meta::cap::tuple` 的绑定视图访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
-内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。协议标识 `meta::cap::contract_id<C>()` 直接返回 `type_id_of<C>()`。共享同一运行时的模块通过相同的 Contract 类型查询，多个协议可复用同一函数表类型。诊断名称、稳定 GUID 和版本可通过 `meta::cap::contract_traits<C>` 定义，使用 `meta::cap::contract_info_of<C>()` 读取。
+内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。协议标识 `meta::cap::contract_id<C>()` 直接返回 `type_id_of<C>()`。模块通过内建协议或已显式绑定的共同 Contract 类型查询，多个协议可复用同一函数表类型。诊断名称、稳定 GUID 和版本可通过 `meta::cap::contract_traits<C>` 定义，使用 `meta::cap::contract_info_of<C>()` 读取。
 
 序列元素、映射键值、元组元素和变体分支各自由对应能力描述。关联类型在宿主的注册代中解析。属性保存声明类型的视图，因此容器和包装类型无需
 自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 Schema 元数据；如果

@@ -32,8 +32,7 @@ struct model<owned_object, owned_object_traits<core::owned_object<T>>> {
     ops.install = [](void* p, void* v) noexcept {
       traits::install(*static_cast<host*>(p), *static_cast<host*>(v));
     };
-    return {ops,
-            {type_id_of<detail::owned_candidate_key<host>>(), &detail::related_type<T>}};
+    return {ops, {type_id_of<host>(), &detail::related_type<T>}};
   }
 };
 } // namespace caors::meta::cap

@@ -17,6 +17,21 @@ Foundation 提供 `platform::shared_library` 打开动态库、查找符号和�
 
 宿主若要跨编译器或版本支持插件，需要自行定义稳定的数据表示。传递 CAORS C++ Registry 或对象时，所有模块必须共享同一份 Runtime、兼容的工具链和编译配置。Windows 共享 Debug 使用相同的 `/MDd`，共享 Release 使用相同的 `/MD`，并匹配迭代器调试级别、指针宽度和架构。[跨模块边界](../concepts/module-boundary.md)
 
+## 共享原生类型
+
+宿主和插件在共同协议头里声明业务类型，例如 `player`。宿主在首次使用它之前签发键，并把键传给每次加载的插件。插件入口先绑定，再创建该类型的对象、描述符或能力。
+
+```cpp
+// 宿主启动
+auto player_key = caors::identity::declare_shared_type<player>();
+// 在插件的初始化入口，player_key 由宿主传入
+auto result = caors::identity::bind_shared_type(player_key);
+```
+
+签发返回空键表示本模块已经给该类型分配了私有编号。绑定结果 `added` 或 `duplicate` 表示可以使用共同身份，`missing` 表示空键，`conflict` 表示先前已经取得另一身份。绑定失败时保留原编号。各类型分别决定登记时机，避免在插件静态初始化中提前查询需要绑定的业务类型。插件真正卸载时，其私有槽位随映像释放；重载时重新传入宿主保留的键。
+
+`bool`、`int`、`unsigned int`、`float`、`double` 和八种固定宽度整数可直接跨模块交换；同一 ABI 上的类型别名共用编号。CAORS 提供的内建能力也可直接跨模块调用。宿主可通过 sequence 等能力操作插件持有的容器；要按具体 C++ 容器类型提取值，须先为该具体类型建立共同身份。
+
 ## 显式注册与宿主关闭
 
 1. 宿主在启动时打开动态库，保存库句柄，用约定的签名查找注册函数。

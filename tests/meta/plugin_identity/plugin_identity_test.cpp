@@ -41,12 +41,44 @@ int main(int argc, char** argv) {
   auto plugin_b = std::move(reverse_order ? *first_loaded : *second_loaded);
 
   using namespace caors::tests::plugin_identity;
+  using namespace caors::identity;
+  const plugin_keys keys{declare_shared_type<shared_plugin_type>(),
+                         declare_shared_type<marker_contract>(),
+                         declare_shared_type<late_shared_type>()};
+  auto bind = [&](const caors::platform::shared_library& plugin) {
+    const auto fn = plugin.find_function<bind_fn>("caors_test_bind");
+    return fn && fn(keys);
+  };
+  if (!keys.value || !keys.contract || !keys.late || !bind(plugin_a) || !bind(plugin_b))
+    return fail("插件未能在首次查询前绑定宿主键");
+  auto private_id = [](const caors::platform::shared_library& plugin) {
+    const auto fn = plugin.find_function<type_id_fn>("caors_test_private_id");
+    return fn ? fn() : std::uint64_t{};
+  };
+  const auto expected = builtin_ids();
+  const auto check_scalars = [&](const caors::platform::shared_library& plugin) {
+    const auto fn = plugin.find_function<read_scalars_fn>("caors_test_read_scalars");
+    scalar_ids actual{};
+    caors::type_id character, byte;
+    if (!fn)
+      return false;
+    fn(actual, character, byte);
+    return actual == expected && character && byte && character != byte &&
+           character != caors::type_id_of<char>() && byte != caors::type_id_of<std::byte>();
+  };
+  if (!check_scalars(plugin_a) || !check_scalars(plugin_b))
+    return fail("模块间规范标量或清单外字符类型的编号不符合约定");
+  const auto previous = private_id(plugin_a);
+  const auto other = private_id(plugin_b);
+  if (!previous || !other || previous == other)
+    return fail("两个插件的同名私有类型未取得独立编号");
+
   const auto host_contract_id = caors::type_id_of<marker_contract>().value();
   const auto initial_a = plugin_a.find_function<type_id_fn>("caors_test_plugin_a_contract_id");
   const auto initial_b = plugin_b.find_function<type_id_fn>("caors_test_plugin_b_contract_id");
   if (!host_contract_id || !initial_a || !initial_b || initial_a() != host_contract_id ||
       initial_b() != host_contract_id) {
-    return fail("模块初始化时取得的能力编号与宿主不一致");
+    return fail("绑定后取得的能力编号与宿主不一致");
   }
 
   const auto plugin_a_id = plugin_a.find_function<caors::tests::plugin_identity::type_id_fn>(
@@ -77,6 +109,10 @@ int main(int argc, char** argv) {
     return fail("无法重新加载 identity 测试插件");
   }
   auto reloaded_plugin_a = std::move(*reloaded_plugin_a_result);
+  const auto current = private_id(reloaded_plugin_a);
+  if (!bind(reloaded_plugin_a) || !check_scalars(reloaded_plugin_a) || !current || current == previous || current == other ||
+      private_id(plugin_b) != other)
+    return fail("插件重新加载时私有编号未换代或影响了仍加载的插件");
   const auto reloaded_plugin_a_id =
       reloaded_plugin_a.find_function<caors::tests::plugin_identity::type_id_fn>(
           "caors_test_plugin_a_type_id");
@@ -112,10 +148,19 @@ int main(int argc, char** argv) {
   plugin_b_register(&second_builder, &status);
   if (status)
     return fail("共享库 B 登记失败");
+  auto left_register =
+      reloaded_plugin_a.find_function<private_register_fn>("caors_test_register_private");
+  auto right_register = plugin_b.find_function<private_register_fn>("caors_test_register_private");
+  if (!left_register || !right_register || !left_register(first_builder, "left.local") ||
+      !right_register(first_builder, "right.local"))
+    return fail("同一注册表无法同时登记两侧私有类型");
   auto a = first_builder.build();
   auto b = second_builder.build();
   if (!a || !b)
     return fail("共享库注册代冻结失败");
+  if (a->resolve("left.local").id() != caors::type_id{current} ||
+      a->resolve("right.local").id() != caors::type_id{other})
+    return fail("按名称查询未返回各插件的私有编号");
   auto left = a->resolve<shared_plugin_type>().capability<marker_contract>();
   auto right = b->resolve<shared_plugin_type>().capability<marker_contract>();
   if (!left || !right || left.read() != 7 || right.read() != 42 ||

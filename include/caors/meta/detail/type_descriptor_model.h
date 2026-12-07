@@ -14,6 +14,15 @@
 
 namespace caors::meta::detail {
 
+template <class T>
+constexpr auto borrowed_text_reader() noexcept -> std::string_view (*)(const void*) noexcept {
+  if constexpr (std::is_same_v<T, std::string_view>)
+    return
+        [](const void* object) noexcept { return *static_cast<const std::string_view*>(object); };
+  else
+    return nullptr;
+}
+
 template <typename T> [[nodiscard]] const type_descriptor* type_descriptor_of() noexcept {
   using type = std::remove_cvref_t<T>;
   if constexpr (!std::is_same_v<T, type>) {
@@ -31,7 +40,8 @@ template <typename T> [[nodiscard]] const type_descriptor* type_descriptor_of() 
                                             cap::detail::intrinsic_bindings<type>(),
                                             &native_type_name<type>,
                                             identity::declared_type_guid<type>(),
-                                            identity::declared_type_name<type>()};
+                                            identity::declared_type_name<type>(),
+                                            borrowed_text_reader<type>()};
     return &descriptor;
   }
 }

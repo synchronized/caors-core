@@ -3,9 +3,10 @@
 
 #pragma once
 
-#include "caors/meta/value/detail/any_construction.h"
-#include "caors/meta/detail/property/traits.h"
+#include "caors/meta/detail/property/conversion.h"
 #include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/property/traits.h"
+#include "caors/meta/value/detail/any_construction.h"
 
 #include <functional>
 
@@ -59,6 +60,7 @@ template <typename Owner, typename Accessors> constexpr property_ops make_proper
     static_assert(std::same_as<S, std::nullptr_t>);
     using P = std::remove_reference_t<decltype(std::declval<Owner&>().*std::declval<G>())>;
     ops.value = &resolve_native_type<std::remove_cv_t<P>>;
+    ops.convert = &convert_property<std::remove_cv_t<P>>;
     ops.borrow_const = [](const void* state, const void* host) -> const void* {
       return std::addressof(static_cast<const Owner*>(host)->*accessors_at<Accessors>(state).get);
     };
@@ -70,6 +72,7 @@ template <typename Owner, typename Accessors> constexpr property_ops make_proper
     using traits = accessor_types<G, S>;
     using V = typename traits::value_type;
     ops.value = &resolve_native_type<V>;
+    ops.convert = &convert_property<V>;
     if constexpr (!std::same_as<G, std::nullptr_t>) {
       static_assert(std::same_as<typename traits::class_type, Owner>);
       using R = typename traits::return_type;

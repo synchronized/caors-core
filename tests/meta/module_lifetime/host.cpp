@@ -54,7 +54,9 @@ int main(int argc, char** argv) {
     return fail("跨库反射测试需要三个动态库路径");
   }
 
-  module_observation observation;
+  module_observation observation{caors::identity::declare_shared_type<module_category>(),
+                                 caors::identity::declare_shared_type<module_capability>(),
+                                 caors::identity::declare_shared_type<module_proxy_capability>()};
   // 宿主持有模块，确保所有注册记录、借用视图与对象先于 DLL 销毁。
   auto first = caors::platform::shared_library::open(argv[1]);
   auto second = caors::platform::shared_library::open(argv[2]);

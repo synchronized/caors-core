@@ -7,7 +7,7 @@
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 
-#include "caors/identity/type_id.h"
+#include "caors/meta/cap/contract.h"
 #include <cstdint>
 
 #include <functional>
@@ -16,19 +16,6 @@
 #include <span>
 #include <string_view>
 #include <type_traits>
-
-namespace caors::meta::cap {
-struct associative;
-struct sequence;
-struct set;
-struct optional;
-struct variant;
-struct enumeration;
-struct scalar;
-struct owned_object;
-struct identity_reference;
-struct representation;
-}
 
 namespace caors::serialization::cap {
 struct codec;
@@ -132,3 +119,15 @@ struct factory_binding {
 };
 
 } // namespace caors::serialization
+
+namespace caors::identity::detail {
+template <> inline constexpr bool runtime_provided_type<serialization::cap::codec> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::field> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::record> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::variant_schema> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::constructor_binding> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::factory_binding> = true;
+template <class C>
+inline constexpr bool runtime_provided_type<serialization::use_capability<C>> =
+    runtime_provided_type<C>;
+}

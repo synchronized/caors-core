@@ -23,7 +23,6 @@ struct owned_object_data {
   meta::type (*base_type)(const meta::type&) noexcept = nullptr;
 };
 namespace detail {
-template <typename Base> struct owned_candidate_key;
 struct owned_candidate {
   type_id owner_key{};
   void (*create)(void*) = nullptr;

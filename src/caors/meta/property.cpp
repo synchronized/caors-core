@@ -2,9 +2,6 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
-#include "caors/containers/string.h"
-#include "caors/meta/call/detail/argument_conversion.h"
-#include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/property/data.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/type.h"
@@ -25,115 +22,15 @@ namespace {
          options.allow_custom_conversions;
 }
 
-template <typename Target>
-[[nodiscard]] std::optional<any>
-try_make_converted_property_any_for_type(meta::type expected, const any& source,
-                                         property_write_options options) {
-  using target_type = std::remove_cv_t<std::remove_reference_t<Target>>;
-  if (!expected || expected.id() != type_id_of<target_type>()) {
-    return std::nullopt;
-  }
-
-  argument argument_value = arg(source.borrow());
-  if (!argument_value) {
-    return std::nullopt;
-  }
-
-  return detail::try_convert_argument<target_type>(argument_value, options.conversion_policy,
-                                                   options.allow_custom_conversions,
-                                                   detail::type_access::registry_of(expected));
-}
-
-template <typename... Targets>
-[[nodiscard]] std::optional<any>
-try_make_converted_property_any_from_known(meta::type expected, const any& source,
-                                           property_write_options options) {
-  std::optional<any> result{};
-  (([&] {
-     if (!result.has_value()) {
-       result = try_make_converted_property_any_for_type<Targets>(expected, source, options);
-     }
-   }()),
-   ...);
-  return result;
-}
-
-[[nodiscard]] bool
-try_set_enum_from_argument(const cap::enumeration_facade& capability,
-                           const cap::enumeration_view<cap::access::read_write>& target,
-                           const argument& argument_value) {
-  const std::optional<std::string_view> text = detail::try_get_argument_string_view(argument_value);
-  if (text.has_value()) {
-    if (const auto* entry = capability.find(*text))
-      return target.write(entry->value);
-
-    if (capability.is_signed()) {
-      std::int64_t parsed = 0;
-      return detail::parse_integral_argument(*text, parsed) && target.write(parsed);
-    }
-
-    std::uint64_t parsed = 0;
-    return detail::parse_integral_argument(*text, parsed) && target.write(parsed);
-  }
-
-  if (capability.is_signed()) {
-    if (auto converted = detail::try_convert_numeric_argument<std::int64_t>(argument_value)) {
-      const std::int64_t* value = converted->try_cast<const std::int64_t>();
-      return value != nullptr && target.write(*value);
-    }
-  } else if (auto converted = detail::try_convert_numeric_argument<std::uint64_t>(argument_value)) {
-    const std::uint64_t* value = converted->try_cast<const std::uint64_t>();
-    return value != nullptr && target.write(*value);
-  }
-
-  return false;
-}
-
-[[nodiscard]] std::optional<any>
-try_make_converted_enum_property_any(meta::type expected, const any& source,
-                                     property_write_options options) {
-  const auto capability = expected.capability<cap::enumeration>();
-  if (!capability || !should_try_property_conversion(options)) {
-    return std::nullopt;
-  }
-
-  argument argument_value = arg(source.borrow());
-  if (!argument_value) {
-    return std::nullopt;
-  }
-
-  any target = any::default_construct(expected);
-  auto view = capability.bind<cap::access::read_write>(target.borrow());
-  if (!view || !try_set_enum_from_argument(capability, *view, argument_value)) {
-    return std::nullopt;
-  }
-
-  return target;
-}
-
-[[nodiscard]] std::optional<any> try_make_converted_property_any(meta::type expected,
-                                                                 const any& source,
-                                                                 property_write_options options) {
-  if (std::optional<any> enum_value =
-          try_make_converted_enum_property_any(expected, source, options)) {
-    return enum_value;
-  }
-
-  return try_make_converted_property_any_from_known<
-      bool, char, signed char, unsigned char, short, unsigned short, int, unsigned int, long,
-      unsigned long, long long, unsigned long long, float, double, long double, identity::string_name,
-      containers::string, std::string, std::string_view, identity::guid>(expected, source, options);
-}
-
 [[nodiscard]] bool write_property(const detail::property_data& record, meta::type expected,
                                   void* object, const any& source, property_write_options options) {
   if (!source || (!object && record.kind != detail::property_storage_kind::global))
     return false;
   if (source.get_type().id() == expected.id())
     return static_cast<bool>(record.set_copy(object, source.data(), source.get_type()));
-  if (!should_try_property_conversion(options))
+  if (!should_try_property_conversion(options) || !record.ops->convert)
     return false;
-  if (auto converted = try_make_converted_property_any(expected, source, options);
+  if (auto converted = record.ops->convert(expected, source, options);
       converted && *converted && converted->get_type().id() == expected.id())
     return static_cast<bool>(record.set_copy(object, converted->data(), converted->get_type()));
   return false;
