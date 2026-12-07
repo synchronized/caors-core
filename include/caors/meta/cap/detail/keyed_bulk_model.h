@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/detail/native_type_ops_model.h"
 

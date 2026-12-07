@@ -9,7 +9,7 @@
 #include "caors/containers/vector.h"
 #include "caors/identity/type_name.h"
 #include "caors/memory/resource.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"

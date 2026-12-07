@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include "caors/meta/error.h"
 #include "caors/meta/value/any.h"
 

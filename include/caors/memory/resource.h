@@ -5,8 +5,8 @@
 
 #include "caors/base/export.h"
 #include "caors/config.h"
-#include "caors/memory/resource/allocator.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/allocator.h"
+#include "caors/memory/default_resource.h"
 
 #include <cstddef>
 #include <memory>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 #include "caors/memory/memory_block.h"
 #include "memory_backend_test_support.h"
 

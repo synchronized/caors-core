@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/core/erased_storage.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/detail/property/ops.h"
 #include "caors/meta/metadata_set.h"

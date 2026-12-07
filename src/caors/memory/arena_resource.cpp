@@ -3,7 +3,7 @@
 
 #include "caors/memory/arena_resource.h"
 
-#include "../detail/internal.h"
+#include "internal.h"
 
 #include <algorithm>
 #include <cassert>

@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/memory/debug_tracking.h"
-#include "caors/memory/resource/allocator.h"
+#include "caors/memory/allocator.h"
 
 #include <vector>
 

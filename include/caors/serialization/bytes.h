@@ -3,7 +3,7 @@
 #pragma once
 #include "caors/base/result.h"
 #include "caors/core/byte_buffer.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include <cstddef>
 namespace caors::serialization {
 /** @brief 序列化编码的拥有式字节结果；不包含文件或流语义。 */

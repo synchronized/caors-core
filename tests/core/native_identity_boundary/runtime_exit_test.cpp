@@ -3,7 +3,7 @@
 
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 #include "caors/meta/cap/contract.h"
 
 #include <cstdlib>

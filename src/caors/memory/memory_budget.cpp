@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/memory/memory_budget.h"
-#include "caors/memory/resource/allocator.h"
+#include "caors/memory/allocator.h"
 
 #include <atomic>
 

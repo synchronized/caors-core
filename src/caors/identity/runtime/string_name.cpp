@@ -4,7 +4,7 @@
 #include "caors/identity/string_name.h"
 #include "caors/containers/string.h"
 #include "caors/containers/unordered_set.h"
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 
 #include "../../detail/process_lifetime.h"
 #include "caors/config.h"

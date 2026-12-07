@@ -5,7 +5,7 @@
 
 #include "caors/base/assert.h"
 #include "caors/core/erased_storage.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 
 #include <concepts>
 #include <functional>

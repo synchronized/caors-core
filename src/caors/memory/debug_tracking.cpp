@@ -5,7 +5,7 @@
 #include "caors/memory/resource.h"
 #include <unordered_map>
 
-#include "detail/internal.h"
+#include "internal.h"
 
 #include <array>
 #include <cstring>

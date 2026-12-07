@@ -3,7 +3,7 @@
 
 #include "caors/config.h"
 #include "caors/core/owned_object.h"
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 
 #include <catch2/catch_all.hpp>
 

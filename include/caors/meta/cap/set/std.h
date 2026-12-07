@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/memory/resource/allocator.h"
+#include "caors/memory/allocator.h"
 #include "caors/meta/cap/detail/keyed_bulk_model.h"
 #include "caors/meta/cap/set/traits.h"
 

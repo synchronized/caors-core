@@ -2,9 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/identity/string_name.h"
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 
-#include "caors/memory/resource/memory_resource.h"
+#include "caors/memory/memory_resource.h"
 
 #include <catch2/catch_all.hpp>
 

@@ -136,3 +136,7 @@ Clang 以 C++20 分别编译 `include/caors/identity/` 顶层的六个头。Wind
 ### Memory 的 Arena 与预算公共头平铺复验
 
 Clang 以 C++20 分别编译 `caors/memory/arena_resource.h` 和 `caors/memory/memory_budget.h`。Windows x64 MSVC 共享 Release 通过 `caors.memory.arena`、`caors.memory.budget` 和 `caors.component.memory`。在全新安装前缀中，两个头均位于 Memory 顶层，原单头子目录均未安装；外部工程链接 `caors::memory` 后通过 Arena 作用域回滚与预算归还检查。[安装消费用例](../../tests/installed_package/components/memory.cpp)
+
+### Memory 全部公共头与实现平铺复验
+
+Clang 以 C++20 分别编译 Memory 顶层的 16 个公共头。Windows x64 MSVC 共享 Release 通过 15 项 Memory 和组件测试，覆盖分配失败、跨 DLL 释放以及 Containers 消费。全新安装前缀中 Memory 头清单与源码一致，均直接位于 `include/caors/memory/`。外部工程分别链接 `caors::memory` 和 `caors::containers`，两项测试均通过。[Memory 消费用例](../../tests/installed_package/components/memory.cpp)

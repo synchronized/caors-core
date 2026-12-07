@@ -26,7 +26,7 @@ flowchart TD
   P --> B
 ```
 
-Memory 内部仅使用 STL 与独立资源；禁止引用 Containers、Core、Identity、Diagnostics。公共 API 使用 `caors::memory`、`caors::containers`，分类目录不增加命名空间。Memory 的 Platform 依赖原则上私有；若公开 Platform 类型必须升级为公共依赖。Containers 公开依赖 Memory、Base。
+Memory 内部仅使用 STL 与独立资源；禁止引用 Containers、Core、Identity、Diagnostics。公共 API 使用 `caors::memory`、`caors::containers`，Memory 公共头和实现分别平铺在各自的模块目录下。Memory 的 Platform 依赖原则上私有；若公开 Platform 类型必须升级为公共依赖。Containers 公开依赖 Memory、Base。
 
 ## 2. 内部结构与依赖白名单
 
@@ -48,7 +48,7 @@ Memory 内部仅使用 STL 与独立资源；禁止引用 Containers、Core、Id
 | tracking | protocol、bootstrap | 装饰上游、跟踪 |
 | budget | bootstrap | 独立额度状态 |
 
-表中短名称指本表唯一对应组件；Platform 为外部依赖。预算与 tracking 不互相依赖，组合由调用者完成。默认堆不通过 observer 实现基本计数。私有 bootstrap 不是可替换的公共默认堆。
+表中名称表示逻辑职责；Platform 为外部依赖。预算与 tracking 不互相依赖，组合由调用者完成。默认堆不通过 observer 实现基本计数。私有 bootstrap 不是可替换的公共默认堆。
 
 ## 3. 资源与分配协议（M-RES）
 

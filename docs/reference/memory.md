@@ -7,7 +7,7 @@
 
 ## 普通堆
 
-包含 `caors/memory/heap/heap.h` 后，使用 `caors::memory::heap_allocate(bytes, alignment, tag)` 分配原始存储。省略对齐时使用 `alignof(std::max_align_t)`，省略标签时使用 Tag0。对齐须为非零的二次幂，大小溢出或分配失败抛出 `std::bad_alloc`。零长度请求也返回可释放的指针，统计载荷为零。
+包含 `caors/memory/heap.h` 后，使用 `caors::memory::heap_allocate(bytes, alignment, tag)` 分配原始存储。省略对齐时使用 `alignof(std::max_align_t)`，省略标签时使用 Tag0。对齐须为非零的二次幂，大小溢出或分配失败抛出 `std::bad_alloc`。零长度请求也返回可释放的指针，统计载荷为零。
 
 普通堆的配对释放接口为 `caors::memory::heap_deallocate(ptr)`，允许传入空指针。宿主和 DLL 链接同一 Runtime 时，任一方都可在其他线程释放；调用方须保证最后一次访问先于释放。普通堆和标准 PMR 各自使用配对的释放接口，统计均按原标签归属。
 
@@ -15,9 +15,9 @@
 
 ## 固定 PMR 资源
 
-包含 `caors/memory/resource/default_resource.h` 后，调用 `caors::memory::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 时，CAORS 仍使用同一资源。
+包含 `caors/memory/default_resource.h` 后，调用 `caors::memory::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 时，CAORS 仍使用同一资源。
 
-`caors::memory::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/memory/resource/allocator.h)。
+`caors::memory::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/memory/allocator.h)。
 
 ### 容器分配规则
 
@@ -61,9 +61,11 @@ meta / serialization / object
 
 ### 文件组织
 
-内存模块按职责拆分公共头文件：
+Memory 公共头文件平铺在 `include/caors/memory/`，可按需包含。
 
-- `caors/memory/resource.h`：`memory_resource`、回调后端、`allocator<T>`、`make<T>()` / `destroy<T>()`。
+- `caors/memory/memory_resource.h` 定义标准 PMR 别名，`default_resource.h` 声明固定默认资源，`allocator.h` 提供 STL 分配器。
+- `caors/memory/memory_tag.h` 提供内存标签和统计，`heap.h` 提供普通堆的分配与释放接口。
+- `caors/memory/resource.h` 提供回调后端和 `make<T>()` / `destroy<T>()`。
 - `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
 - `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
@@ -76,11 +78,11 @@ meta / serialization / object
   `memory::unique_ptr<T>`。
 - `caors/memory.h`：内存模块聚合入口，汇集 memory 目录下的公共接口。
 
-实现文件也按相同职责拆分在 `src/caors/memory/`；共享的内部对齐、溢出检查、默认资源解析等工具保留在私有头 `src/caors/memory/detail/internal.h`。
+实现文件也按相同职责拆分在 `src/caors/memory/`；共享的内部对齐、溢出检查、默认资源解析等工具保留在私有头 `src/caors/memory/internal.h`。
 
 ### memory_resource
 
-包含 `caors/memory/resource/memory_resource.h` 即可使用 `caors::memory::memory_resource`。该类型是 `std::pmr::memory_resource` 的别名。CAORS 内存、Meta、对象、序列化和任务 API 可直接接收外部标准 PMR。
+包含 `caors/memory/memory_resource.h` 即可使用 `caors::memory::memory_resource`。该类型是 `std::pmr::memory_resource` 的别名。CAORS 内存、Meta、对象、序列化和任务 API 可直接接收外部标准 PMR。
 
 调用者可以直接使用某个资源：
 
@@ -283,7 +285,7 @@ debug.set_violation_callback(
 
 ### 容器依赖边界
 
-基础容器使用 `caors/memory/resource/allocator.h` 和 Memory 的 PMR 接口。调用旧 Memory 资源函数的文件应直接包含 `caors/memory/resource.h`。需要遍历
+基础容器使用 `caors/memory/allocator.h` 和 Memory 的 PMR 接口。调用旧 Memory 资源函数的文件应直接包含 `caors/memory/resource.h`。需要遍历
 memory 内部调试记录时，底层 `debug_tracking_resource` API 使用 callback：
 
 ```cpp

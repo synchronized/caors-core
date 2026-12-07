@@ -6,7 +6,7 @@
 #include "caors/identity/compiler_type_name.h"
 #include "caors/base/result.h"
 #include "caors/core/owned_object.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"

@@ -6,7 +6,7 @@
 #include "caors/base/export.h"
 #include "caors/base/result.h"
 #include "caors/containers/string.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 
 #include <compare>
 #include <cstddef>

@@ -3,7 +3,7 @@
 
 #include "caors/memory/tracking.h"
 
-#include "detail/internal.h"
+#include "internal.h"
 
 namespace caors::memory {
 

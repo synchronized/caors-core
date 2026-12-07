@@ -5,7 +5,7 @@
 
 #include "caors/base/result.h"
 #include "caors/memory/memory_block.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 
 #include <algorithm>
 #include <memory>

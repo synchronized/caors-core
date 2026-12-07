@@ -3,7 +3,7 @@
 
 #include "caors/core/byte_buffer.h"
 #include "caors/base/assert.h"
-#include "caors/memory/resource/allocator.h"
+#include "caors/memory/allocator.h"
 
 #include <cstring>
 #include <limits>

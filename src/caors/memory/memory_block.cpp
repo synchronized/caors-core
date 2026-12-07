@@ -3,7 +3,7 @@
 
 #include "caors/memory/memory_block.h"
 
-#include "detail/internal.h"
+#include "internal.h"
 
 #include <utility>
 

@@ -7,7 +7,7 @@
 #include "caors/identity/guid.h"
 #include "caors/identity/string_name.h"
 #include "caors/identity/type_id.h"
-#include "caors/memory/resource/memory_resource.h"
+#include "caors/memory/memory_resource.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/metadata_set.h"

@@ -4,7 +4,7 @@
 #include "caors/memory/virtual_arena.h"
 
 #include "caors/platform/system_info.h"
-#include "detail/internal.h"
+#include "internal.h"
 
 #include <memory>
 #include <utility>

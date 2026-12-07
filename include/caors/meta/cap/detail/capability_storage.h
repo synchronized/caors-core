@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/identity/type_id.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include "caors/memory/unique_ptr.h"
 
 #include <type_traits>

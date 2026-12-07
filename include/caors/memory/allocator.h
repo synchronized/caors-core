@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 
 #include <limits>
 #include <memory>

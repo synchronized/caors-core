@@ -6,7 +6,7 @@
 
 #include "../../detail/process_lifetime.h"
 #include "caors/base/assert.h"
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 
 namespace caors::identity::detail {
 namespace {

@@ -4,7 +4,7 @@
 #include "caors/containers/small_vector.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>

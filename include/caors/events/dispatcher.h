@@ -12,7 +12,7 @@
 #include "caors/core/signal.h"
 #include "caors/core/sink.h"
 #include "caors/memory/resource.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 
 #include <cstddef>
 #include <limits>

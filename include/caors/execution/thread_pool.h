@@ -5,7 +5,7 @@
 
 #include "caors/config.h"
 #include "caors/execution/executor_ref.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 
 #include <cstddef>
 #include <string_view>

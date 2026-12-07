@@ -5,7 +5,7 @@
 
 #include "caors/core/storage_ops.h"
 #include "caors/memory/memory_block.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 
 #include <cstddef>
 #include <memory>

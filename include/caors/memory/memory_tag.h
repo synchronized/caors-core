@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/memory/resource/memory_resource.h"
+#include "caors/memory/memory_resource.h"
 
 #include <cstdint>
 #include <string_view>

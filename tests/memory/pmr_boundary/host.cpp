@@ -2,9 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "boundary.h"
-#include "caors/memory/heap/memory_tag.h"
+#include "caors/memory/memory_tag.h"
 
-#include "caors/memory/heap/heap.h"
+#include "caors/memory/heap.h"
 
 #include <catch2/catch_all.hpp>
 

@@ -6,7 +6,7 @@
 #include "caors/containers/vector.h"
 #include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/detail/method/ops.h"
 

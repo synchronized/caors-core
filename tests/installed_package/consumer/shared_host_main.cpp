@@ -4,7 +4,7 @@
 #include "caors/version.h"
 
 #ifdef CAORS_TEST_SHARED_RUNTIME
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/default_resource.h"
 extern "C" void* caors_host_resource();
 #endif
 

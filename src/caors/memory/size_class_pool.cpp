@@ -3,8 +3,8 @@
 
 #include "caors/memory/size_class_pool.h"
 
-#include "detail/internal.h"
-#include "detail/trim_pool.h"
+#include "internal.h"
+#include "trim_pool.h"
 
 #include <algorithm>
 #include <array>

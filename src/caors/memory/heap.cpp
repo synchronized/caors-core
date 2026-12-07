@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/heap/heap.h"
-#include "caors/memory/resource/default_resource.h"
+#include "caors/memory/heap.h"
+#include "caors/memory/default_resource.h"
 
-#include "../../detail/process_lifetime.h"
+#include "../detail/process_lifetime.h"
 
 #include "caors/config.h"
 
