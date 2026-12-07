@@ -15,6 +15,8 @@
 
 ## 模块范围调整
 
+不可变值树、Path 和 Patch 的公共入口见 [Data 参考](reference/data.md)。
+
 游戏日志的接入、容量配置与宿主消费方式见 [Diagnostics 参考](reference/diagnostics.md)。
 
 编译目标、页大小、处理器亲和性和指令集查询见 [Platform 参考](reference/platform.md)。

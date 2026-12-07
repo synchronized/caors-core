@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/patch.h"
+#include "caors/data/patch.h"
 
 #include <algorithm>
 
-namespace caors::core {
+namespace caors::data {
 namespace {
 
 result<std::size_t, path_errc> resolve(const value_sequence& seq, const sequence_selector& source) {
@@ -200,4 +200,4 @@ result<patch_result, patch_error> apply_patch_with_inverse(const value& root,
   std::ranges::reverse(result.inverse);
   return result;
 }
-} // namespace caors::core
+} // namespace caors::data

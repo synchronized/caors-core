@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/path.h"
+#include "caors/data/path.h"
 #include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
@@ -49,7 +49,7 @@ struct item_codec {
     using namespace caors::serialization;
     return data_schema::build(std::array<schema_node, 2>{
                                   schema_record{{}, 0, {{"id", 1, true}, {"target", 1, false}}},
-                                  caors::core::value_kind::guid})
+                                  caors::data::value_kind::guid})
         .value();
   }
   static caors::error write(caors::serialization::writer& out, const item& value,
@@ -130,10 +130,10 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   auto input = root.capture(meta::make_any_ref(type, item)).value();
   CHECK_FALSE(root.scan_references(input, {.max_nodes = 2}));
   auto absent =
-      core::value::record({}, std::array{core::record_field{"id", core::value{id}}}).value();
+      data::value::record({}, std::array{data::record_field{"id", data::value{id}}}).value();
   REQUIRE(root.scan_references(absent).value().empty());
   auto malformed =
-      core::replace_path(input, core::value_path{core::property_step{"target"}}, core::value{false})
+      data::replace_path(input, data::value_path{data::property_step{"target"}}, data::value{false})
           .value();
   auto bad = root.scan_references(malformed);
   REQUIRE_FALSE(bad);
@@ -206,9 +206,9 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   REQUIRE_FALSE(exhausted);
   CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
 
-  const core::value_path last_link{core::index_step{1}, core::property_step{"links"},
-                                   core::index_step{1}};
-  auto corrupt = core::replace_path(*decoded, last_link, core::value{false});
+  const data::value_path last_link{data::index_step{1}, data::property_step{"links"},
+                                   data::index_step{1}};
+  auto corrupt = data::replace_path(*decoded, last_link, data::value{false});
   REQUIRE(corrupt);
   auto invalid = root.scan_references(*corrupt);
   REQUIRE_FALSE(invalid);

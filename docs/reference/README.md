@@ -20,6 +20,8 @@
 
 ## 类型、对象与数据
 
+- [Data](data.md) 介绍不可变值、稳定身份序列、路径和补丁。
+
 - [Meta](meta.md)：类型身份、registry、metadata 和 capability。
 - [Meta 属性与方法](meta-properties-and-methods.md)：字段、属性、全局/成员调用和重载。
 - [Meta 值与运行期视图](meta-values.md)：any、any_ref、value_ref、argument 和能力视图。

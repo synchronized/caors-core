@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 #include <array>
 #include <catch2/catch_all.hpp>
 #include <limits>
 
 namespace {
-using namespace caors::core;
+using namespace caors::data;
 using caors::base::guid;
 
 TEST_CASE("Core 值保留数值种类并规范化浮点相等与哈希", "[core]") {

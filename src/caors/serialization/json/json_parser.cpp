@@ -46,7 +46,7 @@ private:
     auto parsed = decode_json_number(number);
     if (!parsed)
       return unexpected{parsed.error()};
-    return std::visit([](auto n) { return core::value{n}; }, *parsed);
+    return std::visit([](auto n) { return data::value{n}; }, *parsed);
   }
 
   [[nodiscard]] bool at_container_depth_limit(std::uint32_t depth) const noexcept {
@@ -72,21 +72,21 @@ private:
       if (status) {
         return caors::unexpected{status};
       }
-      return core::value{value};
+      return data::value{value};
     }
     case 't':
       if (consume_text("true")) {
-        return core::value{true};
+        return data::value{true};
       }
       break;
     case 'f':
       if (consume_text("false")) {
-        return core::value{false};
+        return data::value{false};
       }
       break;
     case 'n':
       if (consume_text("null")) {
-        return core::value{};
+        return data::value{};
       }
       break;
     default:
@@ -104,10 +104,10 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    vector<core::record_field> members{allocator<core::record_field>{scratch_resource_}};
+    vector<data::record_field> members{allocator<data::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
-      return core::value::record({}, members);
+      return data::value::record({}, members);
     }
 
     while (true) {
@@ -150,7 +150,7 @@ private:
       }
     }
 
-    return core::value::record({}, members);
+    return data::value::record({}, members);
   }
 
   [[nodiscard]] value_result parse_array(std::uint32_t depth) {
@@ -158,10 +158,10 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    vector<core::sequence_element> values{allocator<core::sequence_element>{scratch_resource_}};
+    vector<data::sequence_element> values{allocator<data::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
-      return core::value::sequence(core::sequence_mode::positional, values);
+      return data::value::sequence(data::sequence_mode::positional, values);
     }
 
     while (true) {
@@ -189,12 +189,12 @@ private:
       }
     }
 
-    return core::value::sequence(core::sequence_mode::positional, values);
+    return data::value::sequence(data::sequence_mode::positional, values);
   }
 
-  [[nodiscard]] error add_object_member(vector<core::record_field>& members, base::string name,
-                                        core::value value) const {
-    for (core::record_field& member : members) {
+  [[nodiscard]] error add_object_member(vector<data::record_field>& members, base::string name,
+                                        data::value value) const {
+    for (data::record_field& member : members) {
       if (member.name != name) {
         continue;
       }
@@ -211,7 +211,7 @@ private:
       break;
     }
 
-    members.push_back(core::record_field{std::move(name), std::move(value)});
+    members.push_back(data::record_field{std::move(name), std::move(value)});
     return {};
   }
 

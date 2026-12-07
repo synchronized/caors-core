@@ -217,7 +217,7 @@ int main(int argc, char** argv) {
         record_metadata()->policy != caors::serialization::record_policy::explicit_only ||
         !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 || !codec ||
         constructed_value == nullptr || *constructed_value != 88 || !codec.can_write() ||
-        !codec_value || *codec_value != caors::core::value{std::int64_t{42}}) {
+        !codec_value || *codec_value != caors::data::value{std::int64_t{42}}) {
       return fail("插件反射类型、方法或能力没有发布");
     }
     observation.destructions.store(0);

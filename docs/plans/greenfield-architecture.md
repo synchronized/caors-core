@@ -36,6 +36,18 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 
 原始存储 `memory_block` 的公共头、类型、实现和测试已迁至 Memory。Core 字节缓冲、擦除存储及 Diagnostics 通过 Memory 公共入口使用它，手动接管时一次交出完整释放描述。[裸内存句柄](../reference/memory.md#memory_block)
 
+## 组件入口与目录迁移
+
+安装组件验证链接和运行；下表单独追踪公共头、实现与类型归属。每批迁移一起更新仓内调用方、测试、安装消费和升级映射，再复查旧路径及依赖方向。
+
+| 范围 | 本批复核的物理边界 |
+| --- | --- |
+| Base、Containers | Base 原语已有隔离编译测试。槽位表在 Containers；字符串、动态数组和关联容器仍使用 Base 旧入口，随分配器依赖迁移。 |
+| Memory、Core | 裸块已归 Memory，字节缓冲与擦除存储归 Core。分配器仍在 Base，旧 arena 与资源预算仍在 Core，待归 Memory。 |
+| Identity | 已有安装组件及 `src/caors/identity/`。GUID、运行时类型编号与驻留名称的公共头仍在 Base，声明身份 traits 仍在 Core。 |
+| Data | 值树、稳定身份序列、构建器、数值转换、Path、Patch、Diff 的公共头、命名空间及相关实现已归 Data。序列化和 Meta 消费新入口。[Data 参考](../reference/data.md) |
+| Platform、Math、Events、Diagnostics | 平台与数学已有各自顶层目录；数学反射适配仍待归 Integration。Events 派发器和 Diagnostics 日志已有独立目录，同步 signal、sink、connection 仍待由 Core 迁至 Events。 |
+
 ## 开发顺序
 
 | 阶段 | 工作与依赖 | 完成的判断依据 |

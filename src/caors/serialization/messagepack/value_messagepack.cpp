@@ -5,7 +5,7 @@
 #include "../detail/value_container.h"
 #include "caors/base/deque.h"
 #include "caors/base/set.h"
-#include "caors/core/value/numeric.h"
+#include "caors/data/numeric.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/messagepack/value.h"
 #include "messagepack_cursor.h"
@@ -15,7 +15,7 @@
 namespace caors::serialization {
 namespace {
 namespace mp = detail::mp;
-using core::value;
+using data::value;
 // 数组信封区分命名记录、两种序列和两种分支。普通 map 始终对应严格键映射。
 enum class wrapper : std::uint8_t {
   record = 0,
@@ -80,7 +80,7 @@ private:
     if (!room(1))
       return large();
     const auto& shape = schema_[index];
-    if (auto* opt = std::get_if<schema_optional>(&shape); opt && v.kind() != core::value_kind::null)
+    if (auto* opt = std::get_if<schema_optional>(&shape); opt && v.kind() != data::value_kind::null)
       return guided(opt->element, v, depth);
     if (std::holds_alternative<schema_opaque>(shape))
       return node(v, depth);
@@ -125,10 +125,10 @@ private:
     }
     if (auto* t = v.as_tagged()) {
       byte(0x92);
-      if (auto* g = std::get_if<core::global_tag>(&t->tag))
+      if (auto* g = std::get_if<data::global_tag>(&t->tag))
         guid(g->id);
       else
-        mp::append_unsigned(out_, std::get<core::scoped_tag>(t->tag).id);
+        mp::append_unsigned(out_, std::get<data::scoped_tag>(t->tag).id);
       const auto& cases = std::get<schema_tagged>(shape).cases;
       return guided(std::ranges::find(cases, t->tag, &schema_case::tag)->child, t->content,
                     depth + 1);
@@ -198,7 +198,7 @@ private:
           return e;
       }
     } else if (auto* s = v.as_sequence()) {
-      const bool ids = s->mode == core::sequence_mode::identified;
+      const bool ids = s->mode == data::sequence_mode::identified;
       wrapped(ids ? wrapper::identified : wrapper::positional, 2);
       if (auto e = container(false, s->elements.size()))
         return e;
@@ -220,11 +220,11 @@ private:
           return e;
       }
     } else if (auto* t = v.as_tagged()) {
-      if (auto* g = std::get_if<core::global_tag>(&t->tag)) {
+      if (auto* g = std::get_if<data::global_tag>(&t->tag)) {
         wrapped(wrapper::global, 3);
         guid(g->id);
       } else {
-        const auto& tag = std::get<core::scoped_tag>(t->tag);
+        const auto& tag = std::get<data::scoped_tag>(t->tag);
         wrapped(wrapper::scoped, 4);
         guid(tag.domain);
         mp::append_unsigned(out_, tag.id);
@@ -327,7 +327,7 @@ private:
       mp::map_header h;
       if (size != 3 || !take(type) || !take(h) || !count(h.count))
         return false;
-      stack.push_back({core::value_record{type, {}}, &out, h.count});
+      stack.push_back({data::value_record{type, {}}, &out, h.count});
       return true;
     }
     case wrapper::positional:
@@ -336,8 +336,8 @@ private:
       mp::array_header h;
       if (size != 2 || !take(h) || !count(h.count))
         return false;
-      const auto mode = ids ? core::sequence_mode::identified : core::sequence_mode::positional;
-      stack.push_back({core::value_sequence{mode, {}}, &out, h.count});
+      const auto mode = ids ? data::sequence_mode::identified : data::sequence_mode::positional;
+      stack.push_back({data::value_sequence{mode, {}}, &out, h.count});
       return true;
     }
     case wrapper::global:
@@ -346,21 +346,21 @@ private:
       base::guid domain;
       if (size != (local ? 4u : 3u) || !take(domain))
         return false;
-      core::value_tag tag = core::global_tag{domain};
+      data::value_tag tag = data::global_tag{domain};
       if (local) {
         std::uint64_t number{};
         if (!take(number) || number > UINT32_MAX)
           return false;
-        tag = core::scoped_tag{domain, static_cast<std::uint32_t>(number)};
+        tag = data::scoped_tag{domain, static_cast<std::uint32_t>(number)};
       }
-      stack.push_back({core::tagged_value{tag, {}}, &out, 1});
+      stack.push_back({data::tagged_value{tag, {}}, &out, 1});
       return true;
     }
     }
     return false;
   }
-  bool guided_scalar(core::value_kind k, const mp::logical_token& item, value& out) {
-    using enum core::value_kind;
+  bool guided_scalar(data::value_kind k, const mp::logical_token& item, value& out) {
+    using enum data::value_kind;
     if (k == null)
       return std::holds_alternative<std::monostate>(item);
     if (k == boolean) {
@@ -425,7 +425,7 @@ private:
     } else
       return false;
     const auto convert = [&]<typename T>() {
-      auto num = core::numeric_cast<T>(n);
+      auto num = data::numeric_cast<T>(n);
       if (!num)
         return fail(std::make_error_code(std::errc::result_out_of_range));
       out = value{*num};
@@ -493,10 +493,10 @@ private:
     if (auto* opaque = std::get_if<schema_opaque>(shape))
       return (opaque->nullable || !std::holds_alternative<std::monostate>(item)) &&
              logical_content(item, depth, out);
-    if (auto* scalar = std::get_if<core::value_kind>(shape))
+    if (auto* scalar = std::get_if<data::value_kind>(shape))
       return guided_scalar(*scalar, item, out);
     if (auto* e = std::get_if<schema_enum>(shape)) {
-      return guided_scalar(core::value_kind::string, item, out) &&
+      return guided_scalar(data::value_kind::string, item, out) &&
              (std::ranges::binary_search(e->names, *out.as_string()) ||
               e->aliases.contains(*out.as_string()));
     }
@@ -504,7 +504,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count))
         return false;
-      base::vector<core::record_field> fields;
+      base::vector<data::record_field> fields;
       base::set<std::string_view> unknown;
       for (std::size_t i = 0; i < h->count; ++i) {
         std::string_view name;
@@ -535,7 +535,7 @@ private:
         return false;
       for (const auto& f : record->fields)
         if (f.required && !std::ranges::binary_search(out.as_record()->fields, f.name, {},
-                                                      &core::record_field::name)) {
+                                                      &data::record_field::name)) {
           failure_.offset = start;
           fail(errc::not_found);
           return path_.field(f.name);
@@ -546,10 +546,10 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      base::vector<core::sequence_element> values;
+      base::vector<data::sequence_element> values;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = values.emplace_back();
-        if (seq->mode == core::sequence_mode::identified) {
+        if (seq->mode == data::sequence_mode::identified) {
           mp::array_header pair;
           if (!take(pair) || pair.count != 2 || !take(e.identity))
             return path_.index(i);
@@ -563,7 +563,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count) || h->count > limits_.max_nodes / 2)
         return false;
-      base::vector<core::map_entry> entries;
+      base::vector<data::map_entry> entries;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = entries.emplace_back();
         if (!guided(map->key, depth + 1, e.key))
@@ -577,17 +577,17 @@ private:
     if (!pair || pair->count != 2)
       return false;
     const auto& cases = std::get<schema_tagged>(*shape).cases;
-    core::value_tag tag;
-    if (auto* s = std::get_if<core::scoped_tag>(&cases.front().tag)) {
+    data::value_tag tag;
+    if (auto* s = std::get_if<data::scoped_tag>(&cases.front().tag)) {
       std::uint64_t id{};
       if (!take(id) || id > UINT32_MAX)
         return false;
-      tag = core::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
+      tag = data::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
     } else {
       base::guid id;
       if (!take(id))
         return false;
-      tag = core::global_tag{id};
+      tag = data::global_tag{id};
     }
     auto branch = std::ranges::find(cases, tag, &schema_case::tag);
     if (branch == cases.end())
@@ -613,7 +613,7 @@ private:
   }
 
   bool next_child(value_frame& parent, value*& out) {
-    if (auto* record = std::get_if<core::value_record>(&parent.data)) {
+    if (auto* record = std::get_if<data::value_record>(&parent.data)) {
       std::string_view name;
       if (!take(name))
         return false;
@@ -622,15 +622,15 @@ private:
       auto& field = record->fields.emplace_back();
       field.name = name;
       out = &field.content;
-    } else if (auto* seq = std::get_if<core::value_sequence>(&parent.data)) {
+    } else if (auto* seq = std::get_if<data::value_sequence>(&parent.data)) {
       auto& element = seq->elements.emplace_back();
-      if (seq->mode == core::sequence_mode::identified) {
+      if (seq->mode == data::sequence_mode::identified) {
         mp::array_header pair;
         if (!take(pair) || pair.count != 2 || !take(element.identity))
           return false;
       }
       out = &element.content;
-    } else if (auto* map = std::get_if<core::value_map>(&parent.data)) {
+    } else if (auto* map = std::get_if<data::value_map>(&parent.data)) {
       if (!parent.mapped) {
         out = &map->entries.emplace_back().key;
         parent.mapped = true;
@@ -641,7 +641,7 @@ private:
       parent.mapped = false;
       out = &map->entries.back().content;
     } else {
-      out = &std::get<core::tagged_value>(parent.data).content;
+      out = &std::get<data::tagged_value>(parent.data).content;
     }
     --parent.remaining;
     return true;
@@ -678,7 +678,7 @@ private:
           else if constexpr (std::same_as<T, mp::map_header>) {
             if (!count(v.count) || v.count > limits_.max_nodes / 2)
               return fail(large());
-            stack.push_back({core::value_map{}, &out, v.count});
+            stack.push_back({data::value_map{}, &out, v.count});
             return true;
           } else {
             if constexpr (std::same_as<T, std::span<const std::byte>>) {
@@ -720,7 +720,7 @@ result<value, value_format_error> messagepack::decode(const data_schema& schema,
                                                       value_format_limits limits) {
   return decoder{bytes, limits}.run(&schema);
 }
-result<core::value, value_format_error> detail::decode_document(const data_schema& schema,
+result<data::value, value_format_error> detail::decode_document(const data_schema& schema,
                                                                 std::span<const std::byte> bytes,
                                                                 value_format_limits limits,
                                                                 decode_path path) {

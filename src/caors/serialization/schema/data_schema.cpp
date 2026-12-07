@@ -12,7 +12,7 @@
 
 namespace caors::serialization {
 namespace {
-using kind = core::value_kind;
+using kind = data::value_kind;
 
 error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
                           base::set<base::guid>& identities) {
@@ -33,15 +33,15 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
       previous = field.name;
     }
   } else if (auto* seq = std::get_if<schema_sequence>(&node)) {
-    if (!valid(seq->element) || (seq->mode != core::sequence_mode::positional &&
-                                 seq->mode != core::sequence_mode::identified))
+    if (!valid(seq->element) || (seq->mode != data::sequence_mode::positional &&
+                                 seq->mode != data::sequence_mode::identified))
       return errc::invalid_type;
   } else if (auto* map = std::get_if<schema_map>(&node)) {
     if (!valid(map->key) || !valid(map->mapped))
       return errc::missing_type;
     if (!std::holds_alternative<schema_enum>(nodes[map->key])) {
       const auto* k = std::get_if<kind>(&nodes[map->key]);
-      if (!k || !core::is_map_key_kind(*k))
+      if (!k || !data::is_map_key_kind(*k))
         return errc::invalid_type;
     }
   } else if (auto* opt = std::get_if<schema_optional>(&node)) {
@@ -75,11 +75,11 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
     for (const auto& branch : tagged->cases) {
       if (!valid(branch.child))
         return errc::missing_type;
-      if (auto* g = std::get_if<core::global_tag>(&branch.tag)) {
+      if (auto* g = std::get_if<data::global_tag>(&branch.tag)) {
         if (!g->id || domain || !global_ids.insert(g->id).second)
           return errc::invalid_argument;
       } else {
-        const auto& tag = std::get<core::scoped_tag>(branch.tag);
+        const auto& tag = std::get<data::scoped_tag>(branch.tag);
         if (!global_ids.empty() || !tag.domain || (domain && tag.domain != domain) ||
             !local_ids.insert(tag.id).second)
           return errc::invalid_argument;
@@ -94,7 +94,7 @@ template <typename Error> class validator {
 public:
   validator(std::span<const schema_node> schema, value_format_limits limits)
       : nodes_(schema), limits_(limits) {}
-  result<validation_status, Error> run(std::size_t root, const core::value& v) {
+  result<validation_status, Error> run(std::size_t root, const data::value& v) {
     if (limits_.max_depth > 256) {
       fail(errc::invalid_argument, root);
       return unexpected{std::move(issue_)};
@@ -116,12 +116,12 @@ private:
   }
   bool at_field(const base::string& name) {
     if constexpr (std::same_as<Error, schema_error>)
-      issue_.path.emplace_back(core::property_step{name});
+      issue_.path.emplace_back(data::property_step{name});
     else
       issue_.path.push_back(name);
     return false;
   }
-  bool visit(std::size_t index, const core::value& v, std::size_t depth) {
+  bool visit(std::size_t index, const data::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit, index);
     const auto large = std::make_error_code(std::errc::value_too_large);
@@ -216,10 +216,10 @@ private:
         const auto& e = seq->elements[i];
         if (!visit(contract ? contract->element : any, e.content, depth + 1)) {
           if constexpr (std::same_as<Error, schema_error>) {
-            if (seq->mode == core::sequence_mode::identified)
-              issue_.path.emplace_back(core::identity_step{e.identity});
+            if (seq->mode == data::sequence_mode::identified)
+              issue_.path.emplace_back(data::identity_step{e.identity});
             else
-              issue_.path.emplace_back(core::index_step{i});
+              issue_.path.emplace_back(data::index_step{i});
           } else {
             issue_.path.emplace_back(std::to_string(i));
           }
@@ -235,7 +235,7 @@ private:
         const bool valid_key = visit(contract ? contract->key : any, e.key, depth + 1);
         if (!valid_key || !visit(contract ? contract->mapped : any, e.content, depth + 1)) {
           if constexpr (std::same_as<Error, schema_error>) {
-            issue_.path.emplace_back(core::key_step{e.key});
+            issue_.path.emplace_back(data::key_step{e.key});
           } else {
             issue_.path.emplace_back(valid_key ? "value" : "key");
             issue_.path.emplace_back(std::to_string(i));
@@ -254,8 +254,8 @@ private:
       }
       if (!visit(next, tag->content, depth + 1)) {
         if constexpr (std::same_as<Error, schema_error>)
-          issue_.path.emplace_back(core::tagged_step{tag->tag});
-        else if (const auto* scoped = std::get_if<core::scoped_tag>(&tag->tag))
+          issue_.path.emplace_back(data::tagged_step{tag->tag});
+        else if (const auto* scoped = std::get_if<data::scoped_tag>(&tag->tag))
           issue_.path.emplace_back(std::to_string(scoped->id));
         else
           issue_.path.emplace_back("$value");
@@ -289,13 +289,13 @@ result<data_schema, schema_error> data_schema::build(std::span<const schema_node
   return data_schema{std::move(nodes), root};
 }
 
-result<validation_status, schema_error> data_schema::validate(const core::value& v,
+result<validation_status, schema_error> data_schema::validate(const data::value& v,
                                                               value_format_limits limits) const {
   return validator<schema_error>{nodes(), limits}.run(root_, v);
 }
 
 result<void, plan_error> detail::validate_codec_schema(const data_schema& schema,
-                                                       const core::value& value,
+                                                       const data::value& value,
                                                        value_format_limits limits) {
   auto checked = validator<plan_error>{schema.nodes(), limits}.run(schema.root(), value);
   if (!checked)

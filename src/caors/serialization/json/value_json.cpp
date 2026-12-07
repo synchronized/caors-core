@@ -19,7 +19,7 @@ class value_json_encoder {
 public:
   explicit value_json_encoder(value_format_limits limits) : limits_(limits) {}
 
-  result<base::string> encode(const core::value& root) {
+  result<base::string> encode(const data::value& root) {
     if (limits_.max_depth > 256)
       return unexpected{error{errc::invalid_argument}};
     if (!append(R"({"$format":"caors.value","$version":1,"$value":)") || !node(root, 1) ||
@@ -28,7 +28,7 @@ public:
     return std::move(output_);
   }
 
-  result<base::string> encode_guided(const data_schema& schema, const core::value& root) {
+  result<base::string> encode_guided(const data_schema& schema, const data::value& root) {
     schema_ = schema.nodes();
     if (!guided(schema.root(), root, 1))
       return unexpected{failure_};
@@ -101,7 +101,7 @@ private:
     return append("\"");
   }
 
-  bool record(const core::value_record& v, std::size_t depth) {
+  bool record(const data::value_record& v, std::size_t depth) {
     if (v.fields.size() > limits_.max_container_items)
       return fail(std::make_error_code(std::errc::value_too_large));
     if (v.type && !(append(R"(,"$type":)") && uuid(v.type)))
@@ -116,10 +116,10 @@ private:
     return append("}");
   }
 
-  bool sequence(const core::value_sequence& v, std::size_t depth) {
+  bool sequence(const data::value_sequence& v, std::size_t depth) {
     if (v.elements.size() > limits_.max_container_items)
       return fail(std::make_error_code(std::errc::value_too_large));
-    const bool identified = v.mode == core::sequence_mode::identified;
+    const bool identified = v.mode == data::sequence_mode::identified;
     if (!append(identified ? R"(,"$mode":"identified","$value":[)"
                            : R"(,"$mode":"positional","$value":[)"))
       return false;
@@ -135,7 +135,7 @@ private:
     return append("]");
   }
 
-  bool map(const core::value_map& v, std::size_t depth) {
+  bool map(const data::value_map& v, std::size_t depth) {
     if (v.entries.size() > limits_.max_container_items)
       return fail(std::make_error_code(std::errc::value_too_large));
     if (!append(R"(,"$value":[)"))
@@ -149,12 +149,12 @@ private:
     return append("]");
   }
 
-  bool tagged(const core::tagged_value& v, std::size_t depth) {
-    if (const auto* global = std::get_if<core::global_tag>(&v.tag)) {
+  bool tagged(const data::tagged_value& v, std::size_t depth) {
+    if (const auto* global = std::get_if<data::global_tag>(&v.tag)) {
       if (!append(R"(,"$type":)") || !uuid(global->id))
         return false;
     } else {
-      const auto& scoped = std::get<core::scoped_tag>(v.tag);
+      const auto& scoped = std::get<data::scoped_tag>(v.tag);
       if (!append(R"(,"$domain":)") || !uuid(scoped.domain) || !append(R"(,"$case":)") ||
           !number(scoped.id))
         return false;
@@ -163,10 +163,10 @@ private:
   }
 
   // 调用前已校验整个值，按同一快照解释字段与标记，不再查询原生类型。
-  bool guided(std::size_t index, const core::value& v, std::size_t depth) {
+  bool guided(std::size_t index, const data::value& v, std::size_t depth) {
     const auto& schema = schema_[index];
     if (auto* opt = std::get_if<schema_optional>(&schema))
-      return v.kind() == core::value_kind::null ? append("null") : guided(opt->element, v, depth);
+      return v.kind() == data::value_kind::null ? append("null") : guided(opt->element, v, depth);
     if (std::holds_alternative<schema_opaque>(schema))
       return node(v, depth);
     if (auto* r = v.as_record()) {
@@ -198,9 +198,9 @@ private:
     if (auto* map = v.as_map()) {
       const auto& def = std::get<schema_map>(schema);
       const auto& key_schema = schema_[def.key];
-      const auto* k = std::get_if<core::value_kind>(&key_schema);
+      const auto* k = std::get_if<data::value_kind>(&key_schema);
       const bool object =
-          (k && *k == core::value_kind::string) || std::holds_alternative<schema_enum>(key_schema);
+          (k && *k == data::value_kind::string) || std::holds_alternative<schema_enum>(key_schema);
       if (!append(object ? "{" : "["))
         return false;
       for (const auto& e : map->entries) {
@@ -214,10 +214,10 @@ private:
     if (auto* tagged = v.as_tagged()) {
       const auto& cases = std::get<schema_tagged>(schema).cases;
       auto it = std::ranges::find(cases, tagged->tag, &schema_case::tag);
-      if (auto* g = std::get_if<core::global_tag>(&tagged->tag)) {
+      if (auto* g = std::get_if<data::global_tag>(&tagged->tag)) {
         if (!append(R"({"$type":)") || !uuid(g->id))
           return false;
-      } else if (!append(R"({"$case":)") || !number(std::get<core::scoped_tag>(tagged->tag).id))
+      } else if (!append(R"({"$case":)") || !number(std::get<data::scoped_tag>(tagged->tag).id))
         return false;
       return append(R"(,"$value":)") && guided(it->child, tagged->content, depth + 1) &&
              append("}");
@@ -242,7 +242,7 @@ private:
   }
 
   std::span<const schema_node> schema_;
-  bool node(const core::value& v, std::size_t depth) {
+  bool node(const data::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit);
     if (nodes_ == limits_.max_nodes)
@@ -251,8 +251,8 @@ private:
     return append(R"({"$kind":)") && payload(v, depth) && append("}");
   }
 
-  bool payload(const core::value& v, std::size_t depth) {
-    using enum core::value_kind;
+  bool payload(const data::value& v, std::size_t depth) {
+    using enum data::value_kind;
     switch (v.kind()) {
     case null:
       return append(R"("null")");
@@ -293,11 +293,11 @@ private:
 
 } // namespace
 
-result<base::string> json::encode(const core::value& root, value_format_limits limits) {
+result<base::string> json::encode(const data::value& root, value_format_limits limits) {
   return value_json_encoder{limits}.encode(root);
 }
 
-result<base::string, schema_error> json::encode(const data_schema& schema, const core::value& v,
+result<base::string, schema_error> json::encode(const data_schema& schema, const data::value& v,
                                                 value_format_limits limits) {
   auto valid = schema.validate(v, limits);
   if (!valid)

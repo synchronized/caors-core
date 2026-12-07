@@ -410,7 +410,7 @@ TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][c
 
 TEST_CASE("身份定位随 GUID 移动并在同一身份重插后恢复", "[meta][capability]") {
   namespace cap = caors::meta::cap;
-  using native = caors::core::identified_sequence<int>;
+  using native = caors::data::identified_sequence<int>;
   constexpr auto a = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
   constexpr auto b = caors::guid::literal("5c73dfeb-22d3-43d0-9a5f-b20c7714595b");
   native values;
@@ -507,7 +507,7 @@ TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta
 }
 
 TEST_CASE("身份批量替换同时校验位置和 GUID 绑定", "[meta][capability]") {
-  using native = caors::core::identified_sequence<int>;
+  using native = caors::data::identified_sequence<int>;
   const auto type = caors::meta::resolve<native>();
   auto sequence = *caors::meta::cap::detail::selected_binding<cap::sequence>(type);
   auto identity = *caors::meta::cap::detail::selected_binding<cap::sequence_identity>(type);
@@ -550,7 +550,7 @@ TEST_CASE("带身份的序列只允许提供唯一 GUID 的插入并保持移动
   using namespace caors::meta;
   constexpr auto a = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
   constexpr auto b = caors::guid::literal("5c73dfeb-22d3-43d0-9a5f-b20c7714595b");
-  caors::core::identified_sequence<int> values;
+  caors::data::identified_sequence<int> values;
   REQUIRE(values.emplace(0, a, 10));
   auto host = caors::meta::make_any_ref(values);
   CHECK(host.get_type().capability<cap::sequence>().resizable());

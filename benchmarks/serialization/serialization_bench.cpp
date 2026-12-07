@@ -94,10 +94,10 @@ void benchmark_serialization(std::size_t iterations) {
   {
     CTRACK_NAME("serialization.field_refs_to_core_value");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const core::value id{*actor_properties[0].get_ref(instance).try_get<int>()};
-      const core::value health{*actor_properties[1].get_ref(instance).try_get<float>()};
-      const core::value active{*actor_properties[2].get_ref(instance).try_get<bool>()};
-      const core::value name{
+      const data::value id{*actor_properties[0].get_ref(instance).try_get<int>()};
+      const data::value health{*actor_properties[1].get_ref(instance).try_get<float>()};
+      const data::value active{*actor_properties[2].get_ref(instance).try_get<bool>()};
+      const data::value name{
           std::string_view{*actor_properties[3].get_ref(instance).try_get<caors::string>()}};
       consume_value(id);
       consume_value(health);

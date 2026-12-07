@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/patch.h"
+#include "caors/data/patch.h"
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
@@ -115,12 +115,12 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   }
   transform restored;
   SECTION("覆盖嵌套字段并从补丁恢复原生变换") {
-    const core::value_path path{core::property_step{"translation"}, core::property_step{"x"}};
-    const auto edited = core::replace_path(value, path, core::value{8.0F}).value();
-    const auto changes = core::diff(value, edited);
+    const data::value_path path{data::property_step{"translation"}, data::property_step{"x"}};
+    const auto edited = data::replace_path(value, path, data::value{8.0F}).value();
+    const auto changes = data::diff(value, edited);
     REQUIRE(changes.size() == 1);
     CHECK(changes.front().path.size() == 2);
-    const auto patched = core::apply_patch(value, changes).value();
+    const auto patched = data::apply_patch(value, changes).value();
     REQUIRE(plan.restore_into(meta::make_any_ref(type, restored), patched));
     CHECK(restored.translation == vec3{8, -5, 7});
     CHECK(restored.scale == local.scale);

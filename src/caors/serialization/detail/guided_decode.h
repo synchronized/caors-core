@@ -25,15 +25,15 @@ struct decode_path {
     field(key ? "key" : "value");
     return index(i);
   }
-  bool branch(const core::value_tag& tag) const {
-    if (const auto* scoped = std::get_if<core::scoped_tag>(&tag))
+  bool branch(const data::value_tag& tag) const {
+    if (const auto* scoped = std::get_if<data::scoped_tag>(&tag))
       return index(scoped->id);
     return field("$value");
   }
 };
 
-result<core::value, value_format_error> decode_document(const data_schema&, std::string_view,
+result<data::value, value_format_error> decode_document(const data_schema&, std::string_view,
                                                         value_format_limits, decode_path);
-result<core::value, value_format_error>
+result<data::value, value_format_error>
 decode_document(const data_schema&, std::span<const std::byte>, value_format_limits, decode_path);
 } // namespace caors::serialization::detail

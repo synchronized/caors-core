@@ -32,8 +32,8 @@ struct document {
 constexpr guid token_id = guid::literal("b40208a1-e3a1-457e-8f19-fdded2a3c56a");
 constexpr guid doc_id = guid::literal("b40208a1-e3a1-457e-8f19-fdded2a3c56b");
 
-core::value record_value(guid id, std::initializer_list<core::record_field> fields) {
-  return core::value::record(id, {fields.begin(), fields.size()}).value();
+data::value record_value(guid id, std::initializer_list<data::record_field> fields) {
+  return data::value::record(id, {fields.begin(), fields.size()}).value();
 }
 
 meta::registry_ref types_for_documents() {
@@ -64,10 +64,10 @@ TEST_CASE("按精确参数顺序构造不可移动的根并恢复剩余字段", 
   const auto root = plans.find(type).value();
   const auto text = "a long name that requires independent storage after construction";
   const auto saved =
-      record_value(doc_id, {{"enabled", core::value{false}},
-                            {"id", record_value(token_id, {{"number", core::value{37}}})},
-                            {"title", core::value{text}},
-                            {"version", core::value{9}}});
+      record_value(doc_id, {{"enabled", data::value{false}},
+                            {"id", record_value(token_id, {{"number", data::value{37}}})},
+                            {"title", data::value{text}},
+                            {"version", data::value{9}}});
   std::pmr::unsynchronized_pool_resource output;
   meta::any native;
   const int before = token::live;
@@ -100,8 +100,8 @@ TEST_CASE("构造绑定字段必须存在，执行前定位嵌套缺失字段", 
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<document>()).value();
   auto missing = record_value(doc_id, {{"id", record_value(token_id, {})},
-                                       {"title", core::value{"name"}},
-                                       {"version", core::value{4}}});
+                                       {"title", data::value{"name"}},
+                                       {"version", data::value{4}}});
   const auto before = token::live;
   auto result = root.construct(missing);
   REQUIRE_FALSE(result);

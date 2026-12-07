@@ -2,12 +2,12 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/set.h"
-#include "caors/core/value/patch.h"
+#include "caors/data/patch.h"
 #include "map_key_order.h"
 
 #include <algorithm>
 
-namespace caors::core {
+namespace caors::data {
 namespace {
 
 // 所有指针都指向调用方的两棵不可变树。显式栈避免把值树深度映射到原生调用栈。
@@ -214,4 +214,4 @@ value_patch diff(const value& before, const value& after) {
 result<value_patch, diff_errc> diff(const value& before, const value& after, diff_limits limits) {
   return diff_builder{limits}.run(before, after);
 }
-} // namespace caors::core
+} // namespace caors::data

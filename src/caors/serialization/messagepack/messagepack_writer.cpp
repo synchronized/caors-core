@@ -37,33 +37,33 @@ using detail::mp::append_size;
 using detail::mp::append_string;
 using detail::mp::append_unsigned;
 
-error append_value(byte_buffer& output, const core::value& value) {
+error append_value(byte_buffer& output, const data::value& value) {
   switch (value.kind()) {
-  case core::value_kind::null:
+  case data::value_kind::null:
     append_byte(output, 0xC0U);
     return {};
-  case core::value_kind::boolean:
+  case data::value_kind::boolean:
     append_byte(output, *value.get_if<bool>() ? 0xC3U : 0xC2U);
     return {};
-  case core::value_kind::int64:
+  case data::value_kind::int64:
     append_signed(output, *value.get_if<std::int64_t>());
     return {};
-  case core::value_kind::uint64:
+  case data::value_kind::uint64:
     append_unsigned(output, *value.get_if<std::uint64_t>());
     return {};
-  case core::value_kind::float32:
+  case data::value_kind::float32:
     append_byte(output, 0xCBU);
     append_big_endian(output,
                       std::bit_cast<std::uint64_t>(static_cast<double>(*value.get_if<float>())));
     return {};
-  case core::value_kind::float64:
+  case data::value_kind::float64:
     append_byte(output, 0xCBU);
     append_big_endian(output, std::bit_cast<std::uint64_t>(*value.get_if<double>()));
     return {};
-  case core::value_kind::string:
+  case data::value_kind::string:
     return append_string(output, *value.as_string());
-  case core::value_kind::sequence: {
-    if (value.as_sequence()->mode != core::sequence_mode::positional)
+  case data::value_kind::sequence: {
+    if (value.as_sequence()->mode != data::sequence_mode::positional)
       return errc::unsupported;
     error status = append_size(output, value.as_sequence()->elements.size(), 0x90U, 0xDCU, 0xDDU);
     if (status) {
@@ -77,12 +77,12 @@ error append_value(byte_buffer& output, const core::value& value) {
     }
     return {};
   }
-  case core::value_kind::map: {
+  case data::value_kind::map: {
     error status = append_size(output, value.as_map()->entries.size(), 0x80U, 0xDEU, 0xDFU);
     if (status) {
       return status;
     }
-    for (const core::map_entry& entry : value.as_map()->entries) {
+    for (const data::map_entry& entry : value.as_map()->entries) {
       status = append_value(output, entry.key);
       if (!status) {
         status = append_value(output, entry.content);
@@ -93,14 +93,14 @@ error append_value(byte_buffer& output, const core::value& value) {
     }
     return {};
   }
-  case core::value_kind::record: {
+  case data::value_kind::record: {
     if (value.as_record()->type)
       return errc::unsupported;
     error status = append_size(output, value.as_record()->fields.size(), 0x80U, 0xDEU, 0xDFU);
     if (status) {
       return status;
     }
-    for (const core::record_field& member : value.as_record()->fields) {
+    for (const data::record_field& member : value.as_record()->fields) {
       status = append_string(output, member.name);
       if (!status) {
         status = append_value(output, member.content);
@@ -551,7 +551,7 @@ result<byte_buffer, plan_error> messagepack::encode(const plan& compiled, meta::
   return bytes;
 }
 
-byte_buffer_result messagepack::encode_plain(const core::value& value,
+byte_buffer_result messagepack::encode_plain(const data::value& value,
                                              memory_resource* result_resource) {
   byte_buffer bytes = make_byte_buffer(result_resource);
   if (const error status = append_value(bytes, value); status)

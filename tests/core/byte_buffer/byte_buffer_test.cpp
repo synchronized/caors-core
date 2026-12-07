@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 
 #include <array>
 #include <cstdint>
@@ -25,7 +25,7 @@ TEST_CASE("冻结与切片共享长期字节块，自身追加允许扩容", "[c
   REQUIRE(slice);
   CHECK(slice->view().data() == address + 1);
   CHECK_FALSE(frozen->slice(2, (std::numeric_limits<std::size_t>::max)()));
-  caors::core::value binary{*slice};
+  caors::data::value binary{*slice};
   CHECK(binary.get_if<caors::core::shared_byte_buffer>()->view()[1] == input[2]);
 }
 

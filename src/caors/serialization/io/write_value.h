@@ -7,6 +7,6 @@
 
 namespace caors::serialization::detail {
 
-error write_logical_value(writer& output, const core::value& value);
+error write_logical_value(writer& output, const data::value& value);
 
 } // namespace caors::serialization::detail

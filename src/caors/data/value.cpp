@@ -2,14 +2,14 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/set.h"
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 #include "map_key_order.h"
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
 
-namespace caors::core {
+namespace caors::data {
 namespace {
 template <typename T, typename... Args> std::shared_ptr<const T> publish(Args&&... args) {
   return std::allocate_shared<T>(base::allocator<T>{}, std::forward<Args>(args)...);
@@ -96,8 +96,8 @@ bool value::operator==(const value& other) const noexcept {
   case value_kind::string:
     return as_string() == other.as_string() || *as_string() == *other.as_string();
   case value_kind::binary:
-    return std::ranges::equal(get_if<shared_byte_buffer>()->view(),
-                              other.get_if<shared_byte_buffer>()->view());
+    return std::ranges::equal(get_if<core::shared_byte_buffer>()->view(),
+                              other.get_if<core::shared_byte_buffer>()->view());
   case value_kind::record:
     return as_record() == other.as_record() || *as_record() == *other.as_record();
   case value_kind::sequence:
@@ -137,7 +137,7 @@ std::size_t value::hash() const noexcept {
     mix(seed, std::hash<std::string_view>{}(*as_string()));
     break;
   case value_kind::binary:
-    for (auto b : get_if<shared_byte_buffer>()->view())
+    for (auto b : get_if<core::shared_byte_buffer>()->view())
       mix(seed, std::to_integer<unsigned>(b));
     break;
   case value_kind::record:
@@ -176,4 +176,4 @@ std::size_t value::hash() const noexcept {
   }
   return seed;
 }
-} // namespace caors::core
+} // namespace caors::data

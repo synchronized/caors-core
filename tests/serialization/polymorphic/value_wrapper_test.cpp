@@ -45,7 +45,7 @@ TEST_CASE("冻结记录按获准派生类型的 GUID 采集并恢复独占字段
   REQUIRE(owner);
   const auto* tagged = owner->content.as_tagged();
   REQUIRE(tagged);
-  const auto* tag = std::get_if<caors::core::global_tag>(&tagged->tag);
+  const auto* tag = std::get_if<caors::data::global_tag>(&tagged->tag);
   REQUIRE(tag);
   CHECK(tag->id == player_guid);
   owned_player_record decoded{};

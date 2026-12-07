@@ -87,7 +87,7 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   auto encoded = plan.capture(host);
   REQUIRE(encoded);
   REQUIRE(encoded->as_tagged());
-  const auto* tag = std::get_if<core::global_tag>(&encoded->as_tagged()->tag);
+  const auto* tag = std::get_if<data::global_tag>(&encoded->as_tagged()->tag);
   REQUIRE(tag);
   CHECK(tag->id == player_id);
   REQUIRE(plan.restore_into(dest, *encoded));
@@ -100,7 +100,7 @@ TEST_CASE("独占句柄以完整对象地址借用不可移动派生类并原子
   REQUIRE(messagepack::restore_into(plan, dest, bytes->view()));
   CHECK(static_cast<player*>(target.get())->stored == 12);
   CHECK(player::live == previous_live);
-  REQUIRE(plan.restore_into(dest, core::value{}));
+  REQUIRE(plan.restore_into(dest, data::value{}));
   CHECK_FALSE(target);
   auto unauthorized = core::make_owned_as<base_part, other>();
   CHECK_FALSE(plan.capture(meta::make_any_ref(type, unauthorized)));

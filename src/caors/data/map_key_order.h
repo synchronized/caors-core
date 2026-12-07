@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 
-namespace caors::core::detail {
+namespace caors::data::detail {
 inline bool map_key_less(const value& a, const value& b) noexcept {
   if (a.kind() != b.kind())
     return a.kind() < b.kind();
@@ -22,4 +22,4 @@ inline bool map_key_less(const value& a, const value& b) noexcept {
     return false;
   }
 }
-} // namespace caors::core::detail
+} // namespace caors::data::detail

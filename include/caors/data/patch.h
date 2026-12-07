@@ -5,9 +5,9 @@
 
 #include "caors/base/string.h"
 #include "caors/base/vector.h"
-#include "caors/core/value/path.h"
+#include "caors/data/path.h"
 
-namespace caors::core {
+namespace caors::data {
 
 /** @brief 替换路径处的完整值，空路径表示根。 */
 struct replace_value {
@@ -91,4 +91,4 @@ enum class diff_errc { work_limit };
 /** @brief 生成从 before 到 after 的确定性补丁。相同输入返回空补丁。 */
 [[nodiscard]] CAORS_API value_patch diff(const value& before, const value& after);
 
-} // namespace caors::core
+} // namespace caors::data

@@ -40,10 +40,10 @@ TEST_CASE("冻结计划按字段的持久化名称采集记录", "[serialization
   const auto result = plans.find(type).value().capture(caors::meta::make_any_ref(type, actor));
 
   REQUIRE(result.succeeded());
-  CHECK(result->kind() == caors::core::value_kind::record);
+  CHECK(result->kind() == caors::data::value_kind::record);
   REQUIRE(result->as_record()->fields.size() == 1);
   CHECK(result->as_record()->fields[0].name == "actor_id");
-  CHECK(result->as_record()->fields[0].content.kind() == caors::core::value_kind::int64);
+  CHECK(result->as_record()->fields[0].content.kind() == caors::data::value_kind::int64);
   CHECK(*result->as_record()->fields[0].content.get_if<std::int64_t>() == 42);
 }
 
@@ -88,13 +88,13 @@ TEST_CASE("序列化继承字段时使用非首基类的地址", "[serialization
   REQUIRE(value);
   const auto* sentinel = test_field_value(*value, "sentinel");
   REQUIRE(sentinel);
-  CHECK(*sentinel == caors::core::value{31});
+  CHECK(*sentinel == caors::data::value{31});
   const auto* number = test_field_value(*value, "number");
   REQUIRE(number);
-  CHECK(*number == caors::core::value{7});
+  CHECK(*number == caors::data::value{7});
   const auto* level = test_field_value(*value, "level");
   REQUIRE(level);
-  CHECK(*level == caors::core::value{2});
+  CHECK(*level == caors::data::value{2});
   REQUIRE(caors::serialization::json::restore_into(
       plan, object, R"({"number":19,"level":5,"sentinel":42})"));
   CHECK(object.level == 5);
@@ -145,28 +145,28 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
   const auto integer_plan = plans.find(integer).value();
   const auto captured = integer_plan.capture(owned.borrow());
   REQUIRE(captured);
-  CHECK(*captured == caors::core::value{number});
+  CHECK(*captured == caors::data::value{number});
 
   const caors::string name = "Ada";
   const auto string_type = registry.resolve<caors::string>();
   const auto name_result =
       plans.find(string_type).value().capture(caors::meta::make_any_ref(string_type, name));
   REQUIRE(name_result);
-  CHECK(*name_result == caors::core::value{std::string_view{"Ada"}});
+  CHECK(*name_result == caors::data::value{std::string_view{"Ada"}});
 
   const caors::string_name token{"player.actor"};
   const auto token_type = registry.resolve<caors::string_name>();
   const auto token_result =
       plans.find(token_type).value().capture(caors::meta::make_any_ref(token_type, token));
   REQUIRE(token_result);
-  CHECK(*token_result == caors::core::value{std::string_view{"player.actor"}});
+  CHECK(*token_result == caors::data::value{std::string_view{"player.actor"}});
 
   constexpr auto id = caors::guid::literal("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
   const auto guid_type = registry.resolve<caors::guid>();
   const auto guid_result =
       plans.find(guid_type).value().capture(caors::meta::make_any_ref(guid_type, id));
   REQUIRE(guid_result);
-  CHECK(*guid_result == caors::core::value{id});
+  CHECK(*guid_result == caors::data::value{id});
 
   const auto invalid = integer_plan.capture({});
   REQUIRE_FALSE(invalid);
@@ -310,22 +310,22 @@ TEST_CASE("显式字段描述将数字编号传给自定义后端", "[serializat
 
 TEST_CASE("普通 JSON 保留匿名记录及其数组的输出形状", "[serialization]") {
   namespace ser = caors::serialization;
-  caors::vector<caors::core::sequence_element> items;
-  items.push_back({{}, caors::core::value(std::int64_t{1})});
-  items.push_back({{}, caors::core::value(std::int64_t{2})});
+  caors::vector<caors::data::sequence_element> items;
+  items.push_back({{}, caors::data::value(std::int64_t{1})});
+  items.push_back({{}, caors::data::value(std::int64_t{2})});
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "items",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, items).value(),
+      caors::data::value::sequence(caors::data::sequence_mode::positional, items).value(),
   });
 
   const std::array<ser::schema_node, 3> nodes{
       ser::schema_record{{}, 0, {{"items", 1, true}}},
-      ser::schema_sequence{2, caors::core::sequence_mode::positional},
-      caors::core::value_kind::int64};
+      ser::schema_sequence{2, caors::data::sequence_mode::positional},
+      caors::data::value_kind::int64};
   auto schema = ser::data_schema::build(nodes).value();
-  const auto text = ser::json::encode(schema, caors::core::value::record({}, members).value());
+  const auto text = ser::json::encode(schema, caors::data::value::record({}, members).value());
   REQUIRE(text);
   CHECK(*text == R"({"items":[1,2]})");
 }

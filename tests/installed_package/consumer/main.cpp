@@ -204,8 +204,8 @@ template <class... Args>
 concept restores = requires(Args&... args) { read_value_from(args...); };
 static_assert(!captures<execution_options, consumer_record>);
 static_assert(!captures<consumer_record> && !captures<caors::any> && !captures<caors::any_ref>);
-static_assert(!restores<consumer_record, caors::core::value> &&
-              !restores<execution_options, consumer_record, caors::core::value>);
+static_assert(!restores<consumer_record, caors::data::value> &&
+              !restores<execution_options, consumer_record, caors::data::value>);
 template <class... Args>
 concept writes_fields = requires(Args&... args) { serialize(args...); };
 template <class... Args>

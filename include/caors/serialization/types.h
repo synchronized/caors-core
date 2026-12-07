@@ -6,7 +6,7 @@
 #include "caors/base/string.h"
 #include "caors/base/vector.h"
 #include "caors/base/type_id.h"
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 #include "caors/memory/resource.h"
 #include "caors/base/result.h"
 
@@ -58,6 +58,6 @@ struct execution_options {
 };
 
 /** @brief 序列化中间值构造结果。 */
-using value_result = result<core::value>;
+using value_result = result<data::value>;
 
 } // namespace caors::serialization

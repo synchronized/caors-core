@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/builder.h"
+#include "caors/data/builder.h"
 #include "map_key_order.h"
 
 #include <algorithm>
 
-namespace caors::core {
+namespace caors::data {
 namespace {
 auto field_at(base::vector<record_field>& fields, std::string_view name) {
   return std::ranges::lower_bound(
@@ -121,4 +121,4 @@ result<value> map_builder::build() && {
     entries_.clear();
   return published;
 }
-} // namespace caors::core
+} // namespace caors::data

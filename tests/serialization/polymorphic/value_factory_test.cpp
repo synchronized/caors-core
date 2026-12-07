@@ -23,9 +23,9 @@ using shared_actor = std::shared_ptr<actor>;
 template <class Owner> struct player_codec {
   static ser::data_schema schema() {
     const std::array<ser::schema_node, 5> nodes{
-        ser::schema_optional{1}, ser::schema_tagged{{{core::global_tag{factory_player_guid}, 2}}},
+        ser::schema_optional{1}, ser::schema_tagged{{{data::global_tag{factory_player_guid}, 2}}},
         ser::schema_record{factory_player_guid, 1, {{"level", 3, true}, {"name", 4, true}}},
-        core::value_kind::int64, core::value_kind::string};
+        data::value_kind::int64, data::value_kind::string};
     return ser::data_schema::build(nodes).value();
   }
 
@@ -35,7 +35,7 @@ template <class Owner> struct player_codec {
     const auto* actual = dynamic_cast<const player*>(owner.get());
     if (!actual)
       return ser::errc::invalid_type;
-    if (auto e = out.begin_tagged(core::global_tag{factory_player_guid}))
+    if (auto e = out.begin_tagged(data::global_tag{factory_player_guid}))
       return e;
     if (auto e = out.begin_record(factory_player_guid, 2))
       return e;
@@ -57,9 +57,9 @@ template <class Owner> struct player_codec {
   }
 
   static result<Owner> construct(ser::reader_node input, memory_resource* resource) {
-    if (input.kind() == core::value_kind::null)
+    if (input.kind() == data::value_kind::null)
       return Owner{};
-    if (input.tag() != core::value_tag{core::global_tag{factory_player_guid}})
+    if (input.tag() != data::value_tag{data::global_tag{factory_player_guid}})
       return caors::unexpected{error{ser::errc::invalid_type}};
     auto payload = input.content();
     if (!payload)

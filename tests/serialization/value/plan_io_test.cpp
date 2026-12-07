@@ -86,7 +86,7 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
       CHECK(*delays->at(1)->get_if<std::int64_t>() == 3);
       CHECK_FALSE(root.find("missing"));
       REQUIRE(spawn->find("limit"));
-      CHECK(spawn->find("limit")->kind() == core::value_kind::null);
+      CHECK(spawn->find("limit")->kind() == data::value_kind::null);
       CHECK(root.find("spawn")->record_type() == spawn->record_type());
       encounter restored;
       REQUIRE(plan.restore_into(meta::make_any_ref(plan.root_type(), restored), root));
@@ -286,7 +286,7 @@ TEST_CASE("普通格式写出器保留浮点宽度并在 reset 后开始新根",
 TEST_CASE("格式入口区分自描述 Value 与普通布尔值", "[serialization][plan-io]") {
   namespace json = caors::serialization::json;
   namespace mp = caors::serialization::messagepack;
-  const caors::core::value value{true};
+  const caors::data::value value{true};
 
   const auto text = json::encode(value);
   REQUIRE(text);

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 
 namespace caors::serialization {
 /** @brief 逻辑格式的输入输出预算，根节点深度为 1，映射的键和值分别计数。 */

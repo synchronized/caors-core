@@ -5,14 +5,14 @@
 
 #include "caors/base/vector.h"
 #include "caors/core/delegate.h"
-#include "caors/core/value/path.h"
+#include "caors/data/path.h"
 #include "caors/meta/value/key_step.h"
 #include "caors/meta/value/value_ref.h"
 
 namespace caors::meta {
-using core::identity_step;
-using core::index_step;
-using core::property_step;
+using data::identity_step;
+using data::index_step;
+using data::property_step;
 /** @brief 进入当前存在的可空值。 */
 struct optional_step {};
 /** @brief 进入指定下标的当前分支。 */
