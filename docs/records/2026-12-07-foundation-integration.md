@@ -324,3 +324,7 @@ Windows 的四个线程同时对一个标签执行普通堆分配及跨资源 PM
 Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 均从新安装包仅链接 Memory，读取标签 0、两个内建标签和带内嵌零字节的自定义名称。销毁输入字符串并新增 32 个名称后，旧视图仍能读取全部原始字节，重复登记所得视图地址一致。[安装消费](../../tests/installed_package/components/memory.cpp)
 
 Windows 宿主与 DLL 竞争最后一个名额后，从两侧读取同一标签，核对内容及数据地址，跨 DLL 专项连续通过 5 次。Web 在登记成功后拦截原生对齐分配，名称查询未触发分配；原始分配故障专项连续通过 5 次。[跨 DLL 测试](../../tests/memory/pmr_boundary/host.cpp) · [Web 故障测试](../../tests/web/heap_allocation_test.cpp)
+
+### HUD 世界坐标投影
+
+Windows x64 MSVC 共享 Release 的 `caors.math.basic` 和单线程 Emscripten 静态 Release 的 `caors.web.protocol` 通过。两端另从新安装包仅请求 Math，验证目标在视口中心时得到预期坐标，在相机平面上时受检投影返回失败并清零输出。数学用例还覆盖两种裁剪深度约定、视口外坐标、负齐次 w、翻转视口和深度范围。[受检投影测试](../../tests/math/basic/checked_projection_test.cpp) · [安装消费](../../tests/installed_package/math_component/math.cpp)

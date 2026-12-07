@@ -226,6 +226,8 @@ caors::math::vec3 screen =
     caors::math::project_point<clip_depth::zero_to_one>(vp, viewport, world);
 ```
 
+HUD 或编辑器可以用 `try_project_point(vp, viewport, world, screen)` 处理可能落在相机平面上的点。当齐次 `w` 太接近零、视口或深度跨度退化、坐标或结果非有限时，函数返回 `false` 并把 `screen` 清零。成功表示可以进行透视除法，屏幕外和相机背后的点也可能成功；是否绘制由调用方按可见性决定。负视口高度与反向深度区间均可使用。
+
 如果反投影在热点循环中使用，推荐先对 view-projection 求逆并复用结果：
 
 ```cpp

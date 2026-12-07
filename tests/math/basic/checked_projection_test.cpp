@@ -98,6 +98,49 @@ TEST_CASE("受检正交投影拒绝退化和非有限输入，允许可表示的
   CHECK(nearly_equal(*wide * dvec4{max, max, -max, 1}, dvec4{1, 1, 1, 1}));
 }
 
+TEST_CASE("受检投影保持屏幕外坐标、翻转视口和深度约定", "[math]") {
+  const drect viewport{{10., 100.}, {80., -40.}};
+  const dvec3 world{2., 0.5, -0.5};
+  dvec3 screen{}, recovered{};
+  REQUIRE(try_project_point<clip_depth::negative_one_to_one>(dmat4{1}, viewport, world, screen, 1.,
+                                                             0.));
+  CHECK(nearly_equal(screen, dvec3{130., 70., 0.75}));
+  REQUIRE(try_unproject_point<clip_depth::negative_one_to_one>(dmat4{1}, viewport, screen,
+                                                               recovered, 1., 0.));
+  CHECK(nearly_equal(recovered, world));
+  mat4 negative_w{1};
+  negative_w[3][3] = -1.f;
+  vec3 projected{};
+  REQUIRE(try_project_point(negative_w, rect{{0, 0}, {2, 2}}, vec3{1, 0, 0.5f}, projected));
+  CHECK(nearly_equal(projected, vec3{0, 1, -0.5f}));
+}
+
+TEST_CASE("受检投影拒绝相机平面、退化视口与非有限坐标", "[math]") {
+  const rect viewport{{0, 0}, {2, 2}};
+  const float inf = std::numeric_limits<float>::infinity();
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const auto rejected = [&](mat4 matrix, rect area, vec3 point, float near_z, float far_z,
+                            float epsilon) {
+    vec3 out{7};
+    CHECK_FALSE(try_project_point(matrix, area, point, out, near_z, far_z, epsilon));
+    CHECK(out == vec3{0});
+  };
+  mat4 camera{1};
+  camera[3][3] = 0.f;
+  rejected(camera, viewport, {}, 0.f, 1.f, 0.f);
+  camera[3][3] = 0.125f;
+  rejected(camera, viewport, {}, 0.f, 1.f, 0.125f);
+  rejected(mat4{1}, {{0, 0}, {0, 2}}, {}, 0.f, 1.f, 0.f);
+  rejected(mat4{1}, {{0, 0}, {2, 2}}, {}, 1.f, 1.f, 0.f);
+  rejected(mat4{1}, viewport, {}, 0.f, 1.f, -1.f);
+  rejected(mat4{1}, viewport, {}, 0.f, 1.f, nan);
+  rejected(mat4{1}, viewport, {inf, 0, 0}, 0.f, 1.f, 0.f);
+  mat4 invalid{1};
+  invalid[1][0] = nan;
+  rejected(invalid, viewport, {1, 1, 1}, 0.f, 1.f, 0.f);
+  rejected(mat4{1}, viewport, {std::numeric_limits<float>::max(), 0, 0}, 0.f, 1.f, 0.f);
+}
+
 TEST_CASE("受检反投影拒绝无限宽视口与溢出的深度跨度", "[math]") {
   const float inf = std::numeric_limits<float>::infinity();
   const float max = std::numeric_limits<float>::max();

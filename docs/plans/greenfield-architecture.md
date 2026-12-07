@@ -67,7 +67,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 | --- | --- | --- |
 | 4–5 · P12（ADR-001） | Data 区分 f32/f64，支持 NaN/Inf 和带显式 payload 路径的 Tagged 值。验证逻辑相等与哈希、局部 Patch 失败原子性，并用固定格式样本验证无损往返或明确拒绝。 | [P12 记录](../records/2026-12-07-greenfield-p12.md)验证原生浮点经两种自描述格式往返及标签失配回滚。按 V-S06 验收逻辑值。已复验[256 层读写、Patch 与释放](../records/2026-12-07-foundation-integration.md#值树深度与小栈读取)。Diff 的预算入口、超限与重试已完成[专项复验](../records/2026-12-07-foundation-integration.md#四项契约的专项复验)。 |
 
-Math 的受检计算已覆盖向量与四元数归一化、正交和透视相机参数、反投影视口检查。透视相机允许用正无穷表示无限远面，编辑器与渲染器共用同一约定。[数学参考](../reference/math.md)
+Math 的受检计算已覆盖向量与四元数归一化、正交和透视相机参数、视口正反投影及齐次除法检查。透视相机允许用正无穷表示无限远面，编辑器与渲染器共用同一约定。[数学参考](../reference/math.md)
 
 P15 的 Events 队列已落实整批边界、满载拒绝、关闭后排空或丢弃，以及监听异常后的余项恢复。公共事件支持宿主声明队列和插件加载时显式绑定，同名私有事件使用各自的派发器。Diagnostics 已接入同步日志和预分配缓冲，覆盖禁用、重入丢弃、满载、异常与宿主主动消费；Memory 的调试资源已可通过 Integration 接入日志，见[分配观测复验](../records/2026-12-07-foundation-integration.md#内存分配观测与日志接入)。三种执行器可通过 Integration 交付完整工作项区间，游戏可嵌套同线程作用域，见[任务区间复验](../records/2026-12-07-foundation-integration.md#执行器任务与作用域计时)。Diagnostics 的累计计数器和手动队列开关追踪的同机对照见[计数与追踪开销复验](../records/2026-12-07-foundation-integration.md#诊断计数与手动队列追踪开销)。[日志参考](../reference/diagnostics.md) · [事件参考](../reference/events.md#dispatcher)
 

@@ -252,12 +252,19 @@ template <clip_depth Depth = clip_depth::zero_to_one, typename T>
   return result;
 }
 
-/** @brief 把世界坐标投影到 viewport 坐标；viewport 的 Y 轴方向由调用方约定。 */
-template <clip_depth Depth = clip_depth::zero_to_one, typename T>
-[[nodiscard]] constexpr vec3_t<T> project_point(const mat4_t<T>& view_projection_matrix,
-                                                rect_t<T> viewport, vec3_t<T> point,
-                                                T min_depth = T{}, T max_depth = T{1}) noexcept {
-  const vec4_t<T> clip = view_projection_matrix * vec4_t<T>{point.x, point.y, point.z, T{1}};
+namespace detail {
+template <typename T>
+[[nodiscard]] constexpr bool valid_viewport(rect_t<T> viewport, T depth_span, T epsilon) noexcept {
+  return finite_scalar(epsilon) && epsilon >= 0 && finite_scalar(depth_span) &&
+         finite_scalar(viewport.position.x) && finite_scalar(viewport.position.y) &&
+         finite_scalar(viewport.size.x) && finite_scalar(viewport.size.y) &&
+         abs(viewport.size.x) > epsilon && abs(viewport.size.y) > epsilon &&
+         abs(depth_span) > epsilon;
+}
+
+template <clip_depth Depth, typename T>
+[[nodiscard]] constexpr vec3_t<T> clip_to_viewport(vec4_t<T> clip, rect_t<T> viewport, T min_depth,
+                                                   T max_depth) noexcept {
   const vec3_t<T> ndc{clip.x / clip.w, clip.y / clip.w, clip.z / clip.w};
   const T normalized_depth = Depth == clip_depth::zero_to_one ? ndc.z : (ndc.z + T{1}) * T{0.5};
 
@@ -266,6 +273,42 @@ template <clip_depth Depth = clip_depth::zero_to_one, typename T>
       viewport.position.y + (ndc.y + T{1}) * viewport.size.y * T{0.5},
       min_depth + (max_depth - min_depth) * normalized_depth,
   };
+}
+} // namespace detail
+
+/** @brief 把世界坐标投影到 viewport。调用方须保证齐次 w 非零，Y 轴方向由视口约定。 */
+template <clip_depth Depth = clip_depth::zero_to_one, typename T>
+[[nodiscard]] constexpr vec3_t<T> project_point(const mat4_t<T>& view_projection_matrix,
+                                                rect_t<T> viewport, vec3_t<T> point,
+                                                T min_depth = T{}, T max_depth = T{1}) noexcept {
+  const vec4_t<T> clip = view_projection_matrix * vec4_t<T>{point.x, point.y, point.z, T{1}};
+  return detail::clip_to_viewport<Depth>(clip, viewport, min_depth, max_depth);
+}
+
+/** @brief 受检世界坐标投影。视口轴、深度跨度或齐次 w 的绝对值须大于 epsilon。
+ * 无效容差、非有限输入或结果均返回 false 并清零输出。成功包括屏幕外及负 w 的点。 */
+template <clip_depth Depth = clip_depth::zero_to_one, typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] constexpr bool
+try_project_point(const mat4_t<T>& view_projection_matrix, rect_t<T> viewport, vec3_t<T> point,
+                  vec3_t<T>& output, T min_depth = T{}, T max_depth = T{1},
+                  T epsilon = static_cast<T>(0.000001)) noexcept {
+  if (!detail::valid_viewport(viewport, max_depth - min_depth, epsilon)) {
+    output = vec3_t<T>{0};
+    return false;
+  }
+  const vec4_t<T> clip = view_projection_matrix * vec4_t<T>{point.x, point.y, point.z, T{1}};
+  if (!detail::finite_scalar(clip.w) || abs(clip.w) <= epsilon) {
+    output = vec3_t<T>{0};
+    return false;
+  }
+  output = detail::clip_to_viewport<Depth>(clip, viewport, min_depth, max_depth);
+  if (!detail::finite_scalar(output.x) || !detail::finite_scalar(output.y) ||
+      !detail::finite_scalar(output.z)) {
+    output = vec3_t<T>{0};
+    return false;
+  }
+  return true;
 }
 
 /** @brief 使用已经求好的 inverse view-projection 把 viewport 坐标反投影为世界坐标。 */
@@ -276,10 +319,7 @@ try_unproject_point(const mat4_t<T>& inverse_view_projection, rect_t<T> viewport
                     vec3_t<T>& output, T min_depth = T{}, T max_depth = T{1},
                     T epsilon = static_cast<T>(0.000001)) noexcept {
   const T depth_span = max_depth - min_depth;
-  if (!detail::finite_scalar(epsilon) || epsilon < 0 || !detail::finite_scalar(depth_span) ||
-      !detail::finite_scalar(viewport.size.x) || !detail::finite_scalar(viewport.size.y) ||
-      abs(viewport.size.x) <= epsilon || abs(viewport.size.y) <= epsilon ||
-      abs(depth_span) <= epsilon) {
+  if (!detail::valid_viewport(viewport, depth_span, epsilon)) {
     output = vec3_t<T>{0};
     return false;
   }
