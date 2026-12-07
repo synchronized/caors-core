@@ -226,3 +226,9 @@ Windows x64 MSVC 共享 Release 的 7 项相关 CTest 通过，覆盖依赖检�
 Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 均从隔离的五个 Identity/Base 头编译、链接并运行了游戏类型声明用例，程序只需标准库即可读取名称和 GUID。两套全新安装包的独立 Identity 消费程序也验证了 `caors.string` 内建名称与未声明名称的空值。[隔离用例](../../tests/identity/declaration/player.cpp) · [安装消费](../../tests/installed_package/components/identity.cpp)
 
 Windows 的 Meta Builder、Method 与 Web 协议测试通过。耗尽匹配用的临时资源时，位置和具名参数路径都传播 `std::bad_alloc`，换回可用资源后仍可匹配。Web 的独立分配失败用例在解析合法长浮点文本时拒绝分配，调用方捕获原异常且输出保持原值。[方法匹配](../../tests/meta/builder/builder_test.cpp) · [Web 浮点后备路径](../../tests/web/float_allocation_test.cpp)
+
+### 完整玩家存档替换与 Codec 版本选择
+
+以 `51677014` 的 Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 安装包编译独立工程。玩家初始等级 2、分数 60。两种格式均解出符合 Schema 的等级 9、分数 -1，原生 setter 拒绝负分。`plan.replace` 返回替换阶段的字段路径 `score`，两个原值均保留；同一输入走 `restore_into` 时返回原地恢复阶段的相同路径，等级已变为 9、分数仍为 60。随后在同一目标上重试有效存档，完整安装等级 4、分数 730。两端的 `caors.component.serialization_native` 均通过。最终安装使用不会抛出的原生赋值；其他业务 setter 的失败保证由宿主定义。[安装消费](../../tests/installed_package/components/serialization_native.cpp)
+
+Windows 本地 `caors.serialization.api` 和 `caors.serialization.codec` 通过。同一记录 GUID 导出版本 1 和 2；两代 Codec 的数值偏移分别为 100 和 200。第 2 代写出的同一段 MessagePack，在第 2 代读作 42，在第 1 代读作 142。直接传入另一代的原生借用则返回 `invalid_type` 并保留目标。[版本选择](../../tests/serialization/codec/custom_codec_test.cpp)

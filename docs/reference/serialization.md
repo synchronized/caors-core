@@ -11,7 +11,7 @@ JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生
 
 游戏只保存自定义 C++ 类型时，请求 `COMPONENTS serialization_native` 并链接 `caors::serialization_native`，包含 `caors/serialization/native.h`。应用登记自己的类型和存档属性，然后用同一个冻结计划读写 JSON 或 MessagePack。存档中包含 CAORS 数学类型时，改用 [math_serialization 组件](math.md#冻结计划的具名记录)。[自定义玩家存档](../../tests/installed_package/components/serialization_native.cpp)
 
-业务 Codec 在注册代中显式登记。调用方选择对应版本的冻结 Plan，采集和恢复使用该代绑定的实现。
+业务 Codec 在注册代中显式登记。存档格式若需要区分 Codec 版本，宿主要根据存档的版本标识选择冻结 Plan。即使两个版本导出相同的字段类型，同一段 JSON 或 MessagePack 也可能被不同的 Codec 解出不同的业务值。[双版本 Codec 用例](../../tests/serialization/codec/custom_codec_test.cpp)
 
 ## 用冻结 Plan 读写普通配置
 
@@ -263,6 +263,11 @@ auto restored = root.restore_into(ref, saved);
 再构造独立候选。缺失的可选字段沿用候选的构造初值。构造失败会返回原始错误，目标保持原值。
 安装调用一次原生赋值或登记的 setter，目标属性的 getter 不参与此步骤。原生写入失败时，
 目标状态遵循该赋值或 setter 的保证。
+
+例如加载整个玩家存档时，可以先用冻结的 Schema 解码 JSON 或 MessagePack，再把逻辑值交给
+`plan.replace`。即使等级有效、分数在业务校验时被拒绝，当前玩家仍保留读档前的等级和分数。
+该用例通过不会抛出的原生赋值安装完整玩家。若改用 `restore_into` 做局部更新，后续字段被拒绝时，
+先前写入的等级可能已经生效。[玩家读档用例](../../tests/installed_package/components/serialization_native.cpp)
 
 `std::vector<T, Alloc>`（可直接借用元素）和 `std::array<T, N>` 现在可作为位置序列根或记录字段。
 元素类型须具有所申请的采集或构造资格。恢复时先检查序列模式、定长约束、全部元素与预算，
