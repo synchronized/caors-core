@@ -98,8 +98,8 @@ ctest --preset linux-clang-debug
 
 ## 推荐工作流
 
-1. 开始修改前确认当前不在 `main`。除非用户明确要求直接修改 `main`，否则从最新
-   `origin/main` 创建聚焦的短期分支：
+1. 开始修改前确认当前不在 `main`。除非用户明确要求直接修改 `main`，否则在对应任务分支工作。独立任务从最新
+   `origin/main` 创建聚焦的短期分支，依赖未合入功能的实验或子任务按[单人功能开发](docs/guides/development.md#单人功能开发)选择起点：
    - 新功能使用 `feature/<topic>`；
    - 缺陷修复使用 `fix/<topic>`；
    - 文档或工程维护使用 `docs/<topic>`、`chore/<topic>`。
