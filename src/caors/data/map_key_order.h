@@ -15,7 +15,7 @@ inline bool map_key_less(const value& a, const value& b) noexcept {
   case value_kind::uint64:
     return *a.get_if<std::uint64_t>() < *b.get_if<std::uint64_t>();
   case value_kind::guid:
-    return *a.get_if<base::guid>() < *b.get_if<base::guid>();
+    return *a.get_if<identity::guid>() < *b.get_if<identity::guid>();
   case value_kind::string:
     return *a.as_string() < *b.as_string();
   default:

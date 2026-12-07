@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/string_name.h"
-#include "caors/core/type_name.h"
+#include "caors/identity/runtime/string_name.h"
+#include "caors/identity/declared/type_name.h"
 #include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/pair/traits.h"
 #include "caors/meta/cap/sequence/traits.h"
@@ -57,7 +57,7 @@ std::string indexed_type_name(std::string_view prefix, std::index_sequence<I...>
 
 template <typename T> [[nodiscard]] std::string native_type_name_text() {
   using type = std::remove_cvref_t<T>;
-  if (const auto declared = core::declared_type_name<type>(); !declared.empty())
+  if (const auto declared = identity::declared_type_name<type>(); !declared.empty())
     return std::string{declared};
 
   if constexpr (std::is_pointer_v<type>) {

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
-#include "caors/base/guid.h"
+#include "caors/identity/guid/guid.h"
 #include "caors/execution/current.h"
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/serial_executor.h"
@@ -139,7 +139,7 @@ TEST_CASE("Web 宿主取熵报错时丢弃部分写入的标识", "[web]") {
   REQUIRE_FALSE(status);
   CHECK(status.error() == std::errc::io_error);
   CHECK(bytes.front() == std::byte{17});
-  auto id = caors::base::guid::v4();
+  auto id = caors::identity::guid::v4();
   REQUIRE_FALSE(id);
   CHECK(id.error() == status.error());
   }

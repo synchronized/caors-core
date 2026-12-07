@@ -21,14 +21,14 @@ public:
   [[nodiscard]] virtual error write_u64(std::uint64_t) = 0;
   [[nodiscard]] virtual error write_f32(float) = 0;
   [[nodiscard]] virtual error write_f64(double) = 0;
-  [[nodiscard]] virtual error write_guid(base::guid) = 0;
+  [[nodiscard]] virtual error write_guid(identity::guid) = 0;
   [[nodiscard]] virtual error write_string(std::string_view) = 0;
   [[nodiscard]] virtual error write_binary(std::span<const std::byte>) = 0;
-  [[nodiscard]] virtual error begin_record(base::guid type, std::size_t count) = 0;
+  [[nodiscard]] virtual error begin_record(identity::guid type, std::size_t count) = 0;
   [[nodiscard]] virtual error field(std::string_view name) = 0;
   [[nodiscard]] virtual error end_record() = 0;
   [[nodiscard]] virtual error begin_sequence(data::sequence_mode mode, std::size_t count) = 0;
-  [[nodiscard]] virtual error element_identity(base::guid id) = 0;
+  [[nodiscard]] virtual error element_identity(identity::guid id) = 0;
   [[nodiscard]] virtual error end_sequence() = 0;
   [[nodiscard]] virtual error begin_map(std::size_t count) = 0;
   [[nodiscard]] virtual error key(const data::value& key) = 0;

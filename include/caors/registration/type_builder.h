@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/core/type_name.h"
+#include "caors/identity/declared/type_name.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/type_descriptor_model.h"
@@ -117,7 +117,7 @@ public:
     requires(std::is_member_object_pointer_v<Member> && sizeof...(Entries) > 0 &&
              (!std::is_convertible_v<Entries, std::string_view> && ...))
   type_builder& property(std::string_view name, Member member, Entries&&... entries) {
-    const base::string_name property_name = add_property(name, member);
+    const identity::string_name property_name = add_property(name, member);
     if (property_name) {
       (apply_property_entry(property_name, std::forward<Entries>(entries)), ...);
     }
@@ -276,7 +276,7 @@ private:
   }
 
   template <typename Member>
-  [[nodiscard]] base::string_name add_property(std::string_view name, Member member,
+  [[nodiscard]] identity::string_name add_property(std::string_view name, Member member,
                                                std::string_view type_name = {}) {
     if (status_) {
       return {};
@@ -303,7 +303,7 @@ private:
   }
 
   template <typename M>
-  type_builder& apply_property_entry(base::string_name property_name, M&& entry) {
+  type_builder& apply_property_entry(identity::string_name property_name, M&& entry) {
     if (!status_)
       status_ = pending_.property_annotations(property_name)
                     ->template emplace<std::remove_cvref_t<M>>(std::forward<M>(entry));
@@ -311,7 +311,7 @@ private:
   }
 
   template <typename Getter, typename Setter>
-  [[nodiscard]] base::string_name add_property(std::string_view name, Getter getter,
+  [[nodiscard]] identity::string_name add_property(std::string_view name, Getter getter,
                                                Setter setter) {
     if (status_) {
       return {};
@@ -336,7 +336,7 @@ private:
   }
 
   template <typename Getter>
-  [[nodiscard]] base::string_name add_readonly_property(std::string_view name, Getter getter) {
+  [[nodiscard]] identity::string_name add_readonly_property(std::string_view name, Getter getter) {
     if (status_) {
       return {};
     }
@@ -435,7 +435,7 @@ template <typename T>
 
 /** @brief 使用类型身份声明的名称创建构建器，空名称在校验时返回错误。 */
 template <typename T> [[nodiscard]] type_builder<T> type_(meta::registry& registry) {
-  return type_<T>(registry, core::declared_type_name<T>());
+  return type_<T>(registry, identity::declared_type_name<T>());
 }
 
 } // namespace caors::registration

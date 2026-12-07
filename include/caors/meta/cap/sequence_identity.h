@@ -44,14 +44,14 @@ class sequence_identity_view final : public view_base<sequence_identity, A> {
 
 public:
   sequence_identity_view() = default;
-  [[nodiscard]] caors::base::guid identity_at(std::size_t i) const noexcept {
-    return this->valid() ? this->binding_->ops.identity_at(this->data(), i) : caors::base::guid{};
+  [[nodiscard]] caors::identity::guid identity_at(std::size_t i) const noexcept {
+    return this->valid() ? this->binding_->ops.identity_at(this->data(), i) : caors::identity::guid{};
   }
-  [[nodiscard]] std::optional<std::size_t> find_index(caors::base::guid id) const noexcept {
+  [[nodiscard]] std::optional<std::size_t> find_index(caors::identity::guid id) const noexcept {
     return this->valid() && id ? this->binding_->ops.find_index(this->data(), id) : std::nullopt;
   }
-  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(caors::base::guid id) const;
-  [[nodiscard]] bool insert(std::size_t index, caors::base::guid id, any&& value) const
+  [[nodiscard]] basic_value_ref<A == cap::access::read_write> find(caors::identity::guid id) const;
+  [[nodiscard]] bool insert(std::size_t index, caors::identity::guid id, any&& value) const
     requires(A == cap::access::read_write)
   {
     if (!this->valid() || !this->binding_->ops.insert || !id ||

@@ -58,8 +58,8 @@ private:
     return detail::append_json_string(text, [this](std::string_view part) { return append(part); });
   }
 
-  bool uuid(base::guid id) {
-    std::array<char, base::guid::text_size> buffer;
+  bool uuid(identity::guid id) {
+    std::array<char, identity::guid::text_size> buffer;
     return append("\"") && append(id.format_to(buffer)) && append("\"");
   }
 
@@ -224,7 +224,7 @@ private:
     }
     if (auto* s = v.as_string())
       return quoted(*s);
-    if (auto* id = v.get_if<base::guid>())
+    if (auto* id = v.get_if<identity::guid>())
       return uuid(*id);
     if (auto* b = v.get_if<core::shared_byte_buffer>())
       return binary(b->view());
@@ -267,7 +267,7 @@ private:
     case float64:
       return append(R"("f64","$value":)") && floating(*v.get_if<double>());
     case guid:
-      return append(R"("guid","$value":)") && uuid(*v.get_if<base::guid>());
+      return append(R"("guid","$value":)") && uuid(*v.get_if<identity::guid>());
     case string:
       return append(R"("string","$value":)") && quoted(*v.as_string());
     case binary:

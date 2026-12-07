@@ -227,7 +227,7 @@ std::span<const property_data> type_data::properties() const noexcept {
                   : std::span<const property_data>{};
 }
 
-const property_data* type_data::find_property_ptr(base::string_name property_name) const noexcept {
+const property_data* type_data::find_property_ptr(identity::string_name property_name) const noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -245,7 +245,7 @@ const property_data* type_data::find_property_ptr(base::string_name property_nam
   return nullptr;
 }
 
-property_data* type_data::mutable_find_property_ptr(base::string_name property_name) noexcept {
+property_data* type_data::mutable_find_property_ptr(identity::string_name property_name) noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -268,7 +268,7 @@ std::span<const overload_set_data> type_data::methods() const noexcept {
                   : std::span<const overload_set_data>{};
 }
 
-const overload_set_data* type_data::find_method_ptr(base::string_name method_name) const noexcept {
+const overload_set_data* type_data::find_method_ptr(identity::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }
@@ -298,7 +298,7 @@ std::span<const nested_type_data> type_data::nested_types() const noexcept {
                   : std::span<const nested_type_data>{};
 }
 
-const nested_type_data* type_data::find_nested_type_ptr(base::string_name nested_name) const noexcept {
+const nested_type_data* type_data::find_nested_type_ptr(identity::string_name nested_name) const noexcept {
   if (!nested_name) {
     return nullptr;
   }

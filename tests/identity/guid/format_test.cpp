@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/guid.h"
+#include "caors/identity/guid/guid.h"
 
 #include <catch2/catch_all.hpp>
 
 namespace {
 constexpr auto dns = caors::guid::literal("6BA7B810-9DAD-11D1-80B4-00C04FD430C8");
-static_assert(sizeof(caors::base::guid) == 16);
+static_assert(sizeof(caors::identity::guid) == 16);
 static_assert(caors::guid::nil() < dns);
 static_assert(caors::guid::literal("00ffffff-ffff-ffff-ffff-ffffffffffff") <
               caors::guid::literal("01000000-0000-0000-0000-000000000000"));

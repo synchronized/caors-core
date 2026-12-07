@@ -15,7 +15,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `registration::type_<T>(registry, name)` | 使用指定名称注册普通 C++ 类型，并收集反射信息、类型化元数据和显式能力。 |
-| `registration::type_<T>(registry)` | 使用 `core::declared_type_name<T>()` 提供的名称进行普通注册。 |
+| `registration::type_<T>(registry)` | 使用 `identity::declared_type_name<T>()` 提供的名称进行普通注册。 |
 | `registration::enum_<T>(registry, name)` | 注册枚举类型和枚举项。 |
 | `registration::value(name, value)` | 枚举项批量注册输入，用在 `registration::enum_<T>(registry, name)(...)`。 |
 | `registration::batch(registry)` | 顺序收集多个 type/enum builder，并在 `commit()` 时批量提交。 |

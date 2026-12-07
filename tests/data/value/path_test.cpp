@@ -8,7 +8,7 @@
 
 TEST_CASE("路径按字段、身份、键和完整分支替换节点并保留原树", "[core]") {
   using namespace caors::data;
-  constexpr auto id = caors::base::guid::literal("d151cbf0-d0cb-4980-b483-e17315afd37b");
+  constexpr auto id = caors::identity::guid::literal("d151cbf0-d0cb-4980-b483-e17315afd37b");
   const value_tag tag = scoped_tag{id, 0};
   auto branch = value::tagged(tag, value{"before"});
   REQUIRE(branch);

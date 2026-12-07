@@ -3,14 +3,14 @@
 
 # Core
 
-本文档说明 CAORS core 主题。本页也列出 Core 使用的 Base 基础类型和 Containers 入口。
+本文档说明 CAORS core 主题。本页也列出 Core 使用的 Base、Identity 和 Containers 入口。
 
 ## 当前范围
 
 当前已实现：
 
-- `caors/base/string_name.h`：运行期字符串名。旧包含路径 `caors/core/string_name.h` 转发到同一类型。
-- `caors/base/guid.h` 提供 128 位稳定标识值类型。
+- `caors/identity/runtime/string_name.h`：运行期驻留名称。
+- `caors/identity/guid/guid.h` 提供 128 位稳定标识值类型。
 - `caors/base/sha256.h` 提供一次性和分块的内容摘要。
 - `caors/base/clock.h` 提供标准单调时钟和系统时钟的别名。
 - `caors/containers/containers.h` 汇集 Containers 的基础容器。Core 的字节缓冲区和带身份的序列分别见 `caors/core/byte_buffer.h` 和 `caors/data/identified_sequence.h`。
@@ -42,10 +42,10 @@ return hash.digest();
 
 ## string_name
 
-通过 `<caors/base/string_name.h>` 使用 `caors::base::string_name`。Meta 注册类型或字段时可显式驻留名称；按外部文本查询时使用 `find`，首次查询也无需分配。
+通过 `<caors/identity/runtime/string_name.h>` 使用 `caors::identity::string_name`。Meta 注册类型或字段时可显式驻留名称；按外部文本查询时使用 `find`，首次查询也无需分配。
 
 ```cpp
-using caors::base::string_name;
+using caors::identity::string_name;
 const auto actor = string_name::intern("game.actor");
 const auto existing = string_name::find("game.actor");
 if (existing && *existing == actor) {
@@ -59,11 +59,11 @@ if (existing && *existing == actor) {
 
 `string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
-`name.string()` 返回拥有文本的 `caors::containers::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。其 Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
+`name.string()` 返回拥有文本的 `caors::containers::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。其 Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 与应用共享同一 Runtime 的 Identity 驻留池。
 
 ## guid
 
-`caors/base/guid.h` 提供 `caors::base::guid`。它按标准文本顺序保存 16 字节，默认值为全零，比较按字节字典序进行。
+`caors/identity/guid/guid.h` 提供 `caors::identity::guid`。它按标准文本顺序保存 16 字节，默认值为全零，比较按字节字典序进行。
 
 ```cpp
 constexpr auto dns = caors::guid::literal("6ba7b810-9dad-11d1-80b4-00c04fd430c8");

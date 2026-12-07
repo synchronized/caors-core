@@ -120,3 +120,11 @@ Windows MSVC x64 静态 Debug 通过普通堆、分配器、容器、Memory 和 
 Windows x64 MSVC 共享 Release 通过 `caors.identity.type_id`、`caors.core.native_identity_boundary` 和 `caors.component.identity`。跨库测试覆盖宿主与两个 DLL 并发查询共同类型、模板实参限定符和编号表分配失败回滚。MSBuild 的跨库测试目标因路径长度限制改用较短的中间目录构建。
 
 Clang 分别独立编译两个 Identity 公共头，传递包含清单中均无 Core、Meta、Memory 或 Containers。全新安装前缀只提供新的编号与编译器名称头；外部工程仅链接 `caors::identity`，验证根命名空间和模块入口返回相同编号，以及 void 的无效值。[安装消费用例](../../tests/installed_package/components/identity.cpp)
+
+## Identity 的 GUID、声明身份和驻留名称
+
+Windows x64 MSVC 共享 Release 通过 GUID、驻留名称、Identity 组件、Meta 类型、跨 DLL 的 PMR 边界以及两种加载顺序的 Meta 插件身份回归，共七项。Clang 单独编译四个新公共头，传递依赖均未引入 Core、Meta 或 Serialization；两个声明 traits 头也未引入运行时驻留或发号接口。
+
+新前缀安装后，外部工程仅链接 `caors::identity`，通过业务类型特化读取声明名称与 GUID，并以同一名称驻留和查询。原 Base 与 Core 下的四个旧头均未安装。[安装消费用例](../../tests/installed_package/components/identity.cpp)
+
+Linux 取熵失败测试已更新 GUID 实现路径。本机未启用 WSL，Linux 专项留至平台集成验收。插件私有类型的模块隔离仍依据 P03 原型单独接入；上述测试验证本批公共入口和既有行为。

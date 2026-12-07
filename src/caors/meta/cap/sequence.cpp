@@ -16,7 +16,7 @@ template <typename Ref> struct indexed_address {
   const cap::sequence_ops* sequence;
   const cap::sequence_identity_ops* identity;
   std::size_t index;
-  base::guid id;
+  identity::guid id;
 
   std::optional<std::size_t> position() const {
     if (!host.valid())
@@ -78,7 +78,7 @@ template <typename Ref> struct proxy_location {
 template <cap::access A>
 basic_value_ref<A == cap::access::read_write>
 locate_element(basic_any_ref<A> host, const binding<sequence>* sequence,
-               const binding<sequence_identity>* identity, std::size_t index, base::guid id) {
+               const binding<sequence_identity>* identity, std::size_t index, identity::guid id) {
   using host_ref = basic_any_ref<A>;
   using ref = basic_value_ref<A == cap::access::read_write>;
   if (!host.valid() || !sequence || (id && !identity))
@@ -108,15 +108,15 @@ template CAORS_API value_ref sequence_view<cap::access::read_write>::at(std::siz
 
 template <cap::access A>
 basic_value_ref<A == cap::access::read_write>
-sequence_identity_view<A>::find(caors::base::guid id) const {
+sequence_identity_view<A>::find(caors::identity::guid id) const {
   if (!id || !this->valid())
     return {};
   return locate_element(this->host_, sequence_, this->binding_, 0, id);
 }
 
 template CAORS_API const_value_ref
-sequence_identity_view<cap::access::read_only>::find(caors::base::guid id) const;
+sequence_identity_view<cap::access::read_only>::find(caors::identity::guid id) const;
 template CAORS_API value_ref
-sequence_identity_view<cap::access::read_write>::find(caors::base::guid id) const;
+sequence_identity_view<cap::access::read_write>::find(caors::identity::guid id) const;
 
 } // namespace caors::meta::cap

@@ -57,7 +57,7 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
 
   const caors::meta::type meta_type = caors::meta::find<registration_actor>(test_registry);
   REQUIRE(meta_type.valid());
-  CHECK(meta_type.name() == caors::base::string_name{"caors.test.registration.actor"});
+  CHECK(meta_type.name() == caors::identity::string_name{"caors.test.registration.actor"});
   CHECK(meta_type.id() == fallback.id());
   const auto* registered_value_ops = meta_type.storage_ops();
   REQUIRE(registered_value_ops != nullptr);

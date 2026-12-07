@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- GUID、驻留名称和声明身份 traits 归入 `caors::identity`。旧的 `caors/base/guid.h`、`caors/base/string_name.h` 分别改为 `caors/identity/guid/guid.h` 和 `caors/identity/runtime/string_name.h`；`caors::guid`、`caors::guid_hash` 和 `caors::string_name` 可继续使用。业务类型的声明特化改在 `caors::identity` 下定义，包含 `caors/identity/declared/type_name.h` 或 `type_guid.h`。宿主和插件需一起重编译。[声明身份示例](docs/reference/traits.md)
+
 - 原生类型编号与编译器类型名从 `caors/base/` 迁至 `caors/identity/runtime/`。原 `caors::base::type_id`、`type_id_of`、`compiler_type_name` 改用 `caors::identity` 命名空间，常用的 `caors::type_id` 和 `caors::type_id_of<T>()` 仍可使用。宿主和动态库须一起重编译。[运行时类型编号](docs/reference/meta.md#type_id)
 
 - 分配器和默认 PMR 迁至 `caors/memory/resource/`，普通堆和标签迁至 `caors/memory/heap/`。普通堆使用 `caors::memory::heap_allocate/heap_deallocate` 配对分配、释放。基础容器统一包含 `caors/containers/` 下的头文件，类型位于 `caors::containers`。`caors::string` 和 `caors::vector<T, Alloc>` 可继续使用。宿主和插件须一起更新并重编译。[Memory 参考](docs/reference/memory.md)

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/guid.h"
+#include "caors/identity/guid/guid.h"
 #include "caors/containers/string.h"
 
 #include <chrono>
@@ -12,7 +12,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace caors::core {
+namespace caors::identity {
 
 /** @brief 原生类型的声明名称。可特化 value，名称文本须在程序运行期间有效。 */
 template <typename T> struct type_name_traits {
@@ -123,7 +123,7 @@ template <> struct type_name_traits<std::chrono::system_clock::time_point> {
   static constexpr std::string_view value = "std.chrono.system_clock.time_point";
 };
 
-template <> struct type_name_traits<base::guid> {
+template <> struct type_name_traits<identity::guid> {
   static constexpr std::string_view value = "caors.guid";
 };
 
@@ -132,4 +132,4 @@ template <typename T> [[nodiscard]] constexpr std::string_view declared_type_nam
   return type_name_traits<std::remove_cvref_t<T>>::value;
 }
 
-} // namespace caors::core
+} // namespace caors::identity

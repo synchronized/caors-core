@@ -24,7 +24,7 @@ struct budget_type {
 constexpr auto declared_guid = caors::guid::literal("fc367773-91e1-489a-8121-35d3c077a45c");
 } // namespace
 
-template <> struct caors::core::type_name_traits<budget_type> {
+template <> struct caors::identity::type_name_traits<budget_type> {
   static constexpr std::string_view value = "test.budget.type";
 };
 
@@ -33,7 +33,7 @@ TEST_CASE("原生类型首次解析和插件注册遇到额度后可恢复", "[m
   meta::registry_builder plugin;
   const auto used = string_name::statistics();
   struct restore_limits {
-    base::name_limits limits;
+    identity::name_limits limits;
     ~restore_limits() { (void)string_name::set_limits(limits); }
   } reset{used.limits};
   REQUIRE_FALSE(string_name::set_limits({used.entries, used.text_bytes}));
@@ -56,11 +56,11 @@ TEST_CASE("原生类型首次解析和插件注册遇到额度后可恢复", "[m
   REQUIRE(plugin.build());
 }
 
-template <> struct caors::core::type_name_traits<named_type> {
+template <> struct caors::identity::type_name_traits<named_type> {
   static constexpr std::string_view value = "test.named";
 };
 
-template <> struct caors::core::type_guid_traits<identified_type> {
+template <> struct caors::identity::type_guid_traits<identified_type> {
   static constexpr auto value = declared_guid;
 };
 
@@ -80,12 +80,12 @@ TEST_CASE("无声明名称时，登记与扩展使用归一化类型的编译器
 
 TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta]") {
   using namespace caors;
-  static_assert(core::declared_type_name<const named_type&>() == "test.named");
-  static_assert(core::declared_type_guid<named_type>().is_nil());
-  static_assert(core::declared_type_name<identified_type>().empty());
-  static_assert(core::declared_type_guid<volatile identified_type&&>() == declared_guid);
-  static_assert(core::declared_type_guid<identified_type*>().is_nil());
-  static_assert(core::declared_type_name<std::vector<int>>().empty());
+  static_assert(identity::declared_type_name<const named_type&>() == "test.named");
+  static_assert(identity::declared_type_guid<named_type>().is_nil());
+  static_assert(identity::declared_type_name<identified_type>().empty());
+  static_assert(identity::declared_type_guid<volatile identified_type&&>() == declared_guid);
+  static_assert(identity::declared_type_guid<identified_type*>().is_nil());
+  static_assert(identity::declared_type_name<std::vector<int>>().empty());
   CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<int>");
 
   constexpr auto assigned = guid::literal("eae8e622-d495-469a-80b2-30ad0542c43e");
@@ -146,9 +146,9 @@ TEST_CASE("组合名称保留空参数列表、零容量和未知元素的语义
 }
 
 TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
-  CHECK(caors::core::type_name_traits<int>::value == "int");
-  CHECK(caors::core::type_name_traits<float>::value == "float");
-  CHECK(caors::core::type_name_traits<bool>::value == "bool");
+  CHECK(caors::identity::type_name_traits<int>::value == "int");
+  CHECK(caors::identity::type_name_traits<float>::value == "float");
+  CHECK(caors::identity::type_name_traits<bool>::value == "bool");
 }
 
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {

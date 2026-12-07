@@ -4,8 +4,8 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/base/guid.h"
-#include "caors/base/string_name.h"
+#include "caors/identity/guid/guid.h"
+#include "caors/identity/runtime/string_name.h"
 #include "caors/identity/runtime/type_id.h"
 #include "caors/memory/resource/memory_resource.h"
 #include "caors/meta/cap/binding.h"

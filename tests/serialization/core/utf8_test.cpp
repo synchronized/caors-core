@@ -131,7 +131,7 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
 }
 
 TEST_CASE("JSON 类型化读取不会驻留输入字段名", "[serialization]") {
-  using caors::base::string_name;
+  using caors::identity::string_name;
   constexpr std::string_view unknown = "caors.test.transient.input.member";
   REQUIRE_FALSE(string_name::find(unknown));
   caors::serialization::field_schema field{};

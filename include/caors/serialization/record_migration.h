@@ -31,7 +31,7 @@ struct path_migration_result {
 
 /** @brief 一个具名记录从 from_version 到下一版的显式编辑。所有名称针对源快照同时解释。 */
 struct record_revision {
-  base::guid type;
+  identity::guid type;
   std::uint32_t from_version;
   std::uint32_t to_version;
   containers::vector<rename_field> renames{};
@@ -48,7 +48,7 @@ struct record_revision {
  */
 struct migration_error {
   error cause;
-  base::guid type;
+  identity::guid type;
   data::value_path path{};
 };
 

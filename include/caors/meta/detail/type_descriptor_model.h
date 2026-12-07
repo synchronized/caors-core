@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/core/type_guid.h"
+#include "caors/identity/declared/type_guid.h"
 #include "caors/meta/cap/detail/intrinsic_bindings.h"
 #include "caors/meta/detail/native_type_ops_model.h"
 #include "caors/meta/detail/native_type_name.h"
@@ -30,8 +30,8 @@ template <typename T> [[nodiscard]] const type_descriptor* type_descriptor_of() 
                                              value_move_assign_fn_of<type>()},
                                             cap::detail::intrinsic_bindings<type>(),
                                             &native_type_name<type>,
-                                            core::declared_type_guid<type>(),
-                                            core::declared_type_name<type>()};
+                                            identity::declared_type_guid<type>(),
+                                            identity::declared_type_name<type>()};
     return &descriptor;
   }
 }

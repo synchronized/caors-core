@@ -82,7 +82,7 @@ result<data::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
 result<data::value, plan_error> read_guid(const meta::cap::scalar_ops*,
                                           const meta::const_any_ref& input,
                                           const execution_options&) {
-  return data::value{*static_cast<const base::guid*>(input.data())};
+  return data::value{*static_cast<const identity::guid*>(input.data())};
 }
 
 struct scalar_encoding {
@@ -100,7 +100,7 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
                                                const meta::cap::scalar_ops* ops) {
   using kind = data::value_kind;
   using scalar = meta::cap::scalar_ops;
-  if (!ops && type.id() == type_id_of<base::guid>())
+  if (!ops && type.id() == type_id_of<identity::guid>())
     return scalar_encoding{kind::guid, &read_guid};
   if (!ops || !ops->valid() || ops->string_borrows_input)
     return std::nullopt;
@@ -729,7 +729,7 @@ result<data::value, plan_error> capture_logical_shape(const detail::plan_set_dat
           auto value = capture_subtree(plans, node.element_node, child, depth + 1, budget);
           if (!value)
             return unexpected{std::move(value).error()};
-          const auto id = identity ? identity->identity_at(source.data(), i) : base::guid{};
+          const auto id = identity ? identity->identity_at(source.data(), i) : identity::guid{};
           result.push_back({id, std::move(*value)});
           return {};
         });

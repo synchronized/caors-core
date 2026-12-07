@@ -18,7 +18,7 @@ struct index_step {
 };
 /** @brief 按稳定 GUID 定位身份序列。 */
 struct identity_step {
-  base::guid identity;
+  identity::guid identity;
 };
 /** @brief 按严格键定位映射。 */
 struct key_step {

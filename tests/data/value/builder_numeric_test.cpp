@@ -49,7 +49,7 @@ TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称
 }
 
 TEST_CASE("序列构建器检查身份且发布后保留空模式", "[core]") {
-  constexpr auto id = caors::base::guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40309");
+  constexpr auto id = caors::identity::guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40309");
   sequence_builder seq{sequence_mode::identified};
   CHECK_FALSE(seq.append({{}, value{7}}));
   REQUIRE(seq.append({id, value{7}}));

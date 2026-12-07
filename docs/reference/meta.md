@@ -88,8 +88,8 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 
 - `caors/identity/runtime/type_id.h` 提供进程内的 `type_id`。
 - `caors/identity/runtime/compiler_type_name.h` 提供编译期类型名称查询。
-- `caors/base/guid.h`：`guid` 稳定类型标识。
-- `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
+- `caors/identity/guid/guid.h`：`guid` 稳定类型标识。
+- `caors/identity/declared/type_name.h` 和 `caors/identity/declared/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/construction.h`：`meta::construction` 表示已登记的构造或工厂签名，可通过其 `invoke()` 调用。
@@ -148,7 +148,7 @@ CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里�
 
 ### 稳定类型 GUID
 
-稳定类型身份直接使用定义在 `caors/base/guid.h` 的 `caors::guid`。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
+稳定类型身份直接使用定义在 `caors/identity/guid/guid.h` 的 `caors::guid`。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
 
 ```cpp
 auto guid = caors::guid::parse("5ed39a97-7b20-4d87-86ac-e62a4a615b10");
@@ -275,7 +275,7 @@ auto type = caors::meta::find<actor>(registry);
 
 ### 类型名称与注册
 
-`core::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
+`identity::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
 
 也可以使用 RTTR 风格入口：
 
@@ -460,7 +460,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
 `meta::type` 使用布局、值操作和运行期视图能力。
 
-meta 不会因为存在 `core::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
+meta 不会因为存在 `identity::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
 反射属性列表或多态序列化身份的 C++ 类型仍应通过 `registration::type_<T>(registry, "name")` 显式注册。
 
 ### meta::registry
@@ -828,7 +828,7 @@ if (view) view->set(1, 1, 42);
 - `registry.resolve(type.id())` 查询该代是否登记了这个运行期 ID。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
-- `core::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
+- `identity::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部 `type_descriptor` 保存布局、值操作、包装关系和固有能力。
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。

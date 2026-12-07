@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/guid.h"
+#include "caors/identity/guid/guid.h"
 #include "caors/containers/map.h"
 #include "caors/containers/vector.h"
 
@@ -59,25 +59,25 @@ public:
   [[nodiscard]] std::size_t size() const noexcept { return order_.size(); }
   [[nodiscard]] bool empty() const noexcept { return order_.empty(); }
   /** @brief 返回当前位置的身份，越界时返回 nil。 */
-  [[nodiscard]] base::guid identity_at(std::size_t index) const noexcept {
-    return index < size() ? order_[index] : base::guid{};
+  [[nodiscard]] identity::guid identity_at(std::size_t index) const noexcept {
+    return index < size() ? order_[index] : identity::guid{};
   }
   /** @brief 查询身份在当前顺序中的下标，缺失时返回空。 */
-  [[nodiscard]] std::optional<std::size_t> find_index(base::guid id) const noexcept {
+  [[nodiscard]] std::optional<std::size_t> find_index(identity::guid id) const noexcept {
     auto at = std::ranges::find(order_, id);
     if (at == order_.end())
       return {};
     return static_cast<std::size_t>(at - order_.begin());
   }
-  [[nodiscard]] const T* find(base::guid id) const noexcept {
+  [[nodiscard]] const T* find(identity::guid id) const noexcept {
     auto at = values_.find(id);
     return at == values_.end() ? nullptr : std::addressof(at->second);
   }
-  [[nodiscard]] T* find(base::guid id) noexcept {
+  [[nodiscard]] T* find(identity::guid id) noexcept {
     return const_cast<T*>(std::as_const(*this).find(id));
   }
   /** @brief 在目标位置构造新元素；越界、nil 或重复身份返回 false 且不消费参数。 */
-  template <typename... Args> bool emplace(std::size_t index, base::guid id, Args&&... args) {
+  template <typename... Args> bool emplace(std::size_t index, identity::guid id, Args&&... args) {
     if (index > size() || !id)
       return false;
     auto [at, inserted] = values_.try_emplace(id, std::forward<Args>(args)...);
@@ -98,7 +98,7 @@ public:
     return true;
   }
   /** @brief 将已有身份移动到最终下标。失效下标或缺失身份返回 false。 */
-  bool move(base::guid id, std::size_t destination) {
+  bool move(identity::guid id, std::size_t destination) {
     const auto from = find_index(id);
     if (!from || destination >= size())
       return false;
@@ -111,7 +111,7 @@ public:
     return true;
   }
   /** @brief 按身份删除，缺失身份返回 false。 */
-  bool erase(base::guid id) {
+  bool erase(identity::guid id) {
     auto index = find_index(id);
     if (!index)
       return false;
@@ -143,7 +143,7 @@ private:
     }
     other.clear();
   }
-  containers::vector<base::guid> order_;
-  containers::map<base::guid, T> values_;
+  containers::vector<identity::guid> order_;
+  containers::map<identity::guid, T> values_;
 };
 } // namespace caors::data

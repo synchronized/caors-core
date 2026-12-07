@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/string_name.h"
+#include "caors/identity/runtime/string_name.h"
 #include "caors/containers/string.h"
 #include "caors/containers/unordered_set.h"
 #include "caors/memory/heap/memory_tag.h"
 
-#include "../detail/process_lifetime.h"
+#include "../../detail/process_lifetime.h"
 #include "caors/config.h"
 
 #include <atomic>
@@ -15,7 +15,7 @@
 #include <new>
 #include <string_view>
 
-namespace caors::base {
+namespace caors::identity {
 
 struct string_name::entry {
   using allocator_type = memory::allocator<char>;
@@ -178,4 +178,4 @@ bool operator!=(string_name lhs, std::string_view rhs) noexcept { return !(lhs =
 
 bool operator!=(std::string_view lhs, string_name rhs) noexcept { return !(lhs == rhs); }
 
-} // namespace caors::base
+} // namespace caors::identity

@@ -15,15 +15,15 @@ namespace identity_reference_test {
 struct domain {};
 struct target {};
 struct reference {
-  caors::base::guid id{};
+  caors::identity::guid id{};
 };
 struct adapter {
   static constexpr bool enabled = true;
   using value_type = reference;
   using target_type = target;
   using domain_type = domain;
-  static caors::base::guid read(const reference& r) { return r.id; }
-  static bool write(reference& r, caors::base::guid id) {
+  static caors::identity::guid read(const reference& r) { return r.id; }
+  static bool write(reference& r, caors::identity::guid id) {
     r.id = id;
     return true;
   }

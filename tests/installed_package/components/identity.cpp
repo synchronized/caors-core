@@ -1,14 +1,34 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/guid.h"
+#include "caors/identity/declared/type_guid.h"
+#include "caors/identity/declared/type_name.h"
+#include "caors/identity/guid/guid.h"
+#include "caors/identity/runtime/string_name.h"
 #include "caors/identity/runtime/type_id.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
 #error "基础组件向调用方传播了 GLM 设置"
 #endif
 
+struct actor {};
+
+template <> struct caors::identity::type_name_traits<actor> {
+  static constexpr std::string_view value = "game.actor";
+};
+
+template <> struct caors::identity::type_guid_traits<actor> {
+  static constexpr auto value = caors::guid::literal("2148d12b-9da2-4582-967a-5703297b465c");
+};
+
 int main() {
+  constexpr auto name = caors::identity::declared_type_name<const actor&>();
+  static_assert(name == "game.actor");
+  static_assert(caors::identity::declared_type_guid<const actor&>() ==
+                caors::identity::type_guid_traits<actor>::value);
+  const auto interned = caors::string_name::intern(name);
+  if (caors::identity::string_name::find(name) != interned || interned.view() != name)
+    return 1;
   using caors::guid;
   static_assert(!caors::identity::compiler_type_name<int>().empty());
   const caors::identity::type_id id = caors::identity::type_id_of<int>();

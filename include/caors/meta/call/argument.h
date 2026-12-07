@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/string_name.h"
+#include "caors/identity/runtime/string_name.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/call/parameter.h"
 #include "caors/meta/value/any_ref.h"

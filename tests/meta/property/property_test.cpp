@@ -271,7 +271,7 @@ enum class property_conversion_state {
 };
 
 struct property_conversion_extended_actor {
-  caors::base::string_name label{};
+  caors::identity::string_name label{};
   caors::guid guid{};
   caors::guid type{};
   property_conversion_state state = property_conversion_state::idle;
@@ -354,7 +354,7 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   CHECK(instance.value == 42);
 
   auto object = caors::meta::make_any_ref(reflected, instance);
-  CHECK(enabled.try_set_any(object, caors::meta::any::from(caors::base::string_name{"true"}),
+  CHECK(enabled.try_set_any(object, caors::meta::any::from(caors::identity::string_name{"true"}),
                             options));
   CHECK(instance.enabled);
 

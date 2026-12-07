@@ -271,7 +271,7 @@ public:
       }
     }
 
-    type_registration(const std::shared_ptr<registry>& target, base::guid guid,
+    type_registration(const std::shared_ptr<registry>& target, identity::guid guid,
                       std::string_view name)
         : registry_(target), pending_(type_id_of<T>(), detail::registration_name(name, status_),
                                       target ? target->internal_resource() : nullptr) {
@@ -296,7 +296,7 @@ public:
   [[nodiscard]] CAORS_API module_builder module(std::string_view name);
 
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
-  template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
+  template <typename T> [[nodiscard]] type_registration<T> type(identity::guid guid) {
     using U = std::remove_cvref_t<T>;
     const auto name = detail::native_type_name_text<U>();
     return type<T>(guid, name.empty() ? identity::compiler_type_name<U>() : std::string_view{name});
@@ -304,7 +304,7 @@ public:
 
   /** @brief 使用显式名称登记原生类型。 */
   template <typename T>
-  [[nodiscard]] type_registration<T> type(base::guid guid, std::string_view name) {
+  [[nodiscard]] type_registration<T> type(identity::guid guid, std::string_view name) {
     return type_registration<T>{registry_, guid, name};
   }
   /** @brief 追加一个独立扩展；可先于正式声明提交，也可只登记原生类型的能力或注解。 */

@@ -37,7 +37,7 @@ const record_field* value::find_field(std::string_view name) const noexcept {
   return field != record->fields.end() && field->name == name ? &*field : nullptr;
 }
 
-result<value> value::record(base::guid type, std::span<const record_field> fields) {
+result<value> value::record(identity::guid type, std::span<const record_field> fields) {
   value_record node{type, {fields.begin(), fields.end()}};
   std::ranges::sort(node.fields, {}, &record_field::name);
   if (std::ranges::adjacent_find(node.fields, {}, &record_field::name) != node.fields.end())
@@ -48,7 +48,7 @@ result<value> value::record(base::guid type, std::span<const record_field> field
 result<value> value::sequence(sequence_mode mode, std::span<const sequence_element> elements) {
   if (mode != sequence_mode::positional && mode != sequence_mode::identified)
     return unexpected{error{errc::invalid_argument}};
-  containers::set<base::guid> ids;
+  containers::set<identity::guid> ids;
   for (const auto& item : elements) {
     if ((mode == sequence_mode::identified) != static_cast<bool>(item.identity) ||
         (item.identity && !ids.insert(item.identity).second))
@@ -92,7 +92,7 @@ bool value::operator==(const value& other) const noexcept {
   case value_kind::float64:
     return same_float(*get_if<double>(), *other.get_if<double>());
   case value_kind::guid:
-    return *get_if<base::guid>() == *other.get_if<base::guid>();
+    return *get_if<identity::guid>() == *other.get_if<identity::guid>();
   case value_kind::string:
     return as_string() == other.as_string() || *as_string() == *other.as_string();
   case value_kind::binary:
@@ -131,7 +131,7 @@ std::size_t value::hash() const noexcept {
     mix(seed, float_hash(*get_if<double>()));
     break;
   case value_kind::guid:
-    mix(seed, base::guid_hash{}(*get_if<base::guid>()));
+    mix(seed, identity::guid_hash{}(*get_if<identity::guid>()));
     break;
   case value_kind::string:
     mix(seed, std::hash<std::string_view>{}(*as_string()));
@@ -141,7 +141,7 @@ std::size_t value::hash() const noexcept {
       mix(seed, std::to_integer<unsigned>(b));
     break;
   case value_kind::record:
-    mix(seed, base::guid_hash{}(as_record()->type));
+    mix(seed, identity::guid_hash{}(as_record()->type));
     for (const auto& item : as_record()->fields) {
       mix(seed, std::hash<std::string_view>{}(item.name));
       mix(seed, item.content.hash());
@@ -150,7 +150,7 @@ std::size_t value::hash() const noexcept {
   case value_kind::sequence:
     mix(seed, static_cast<std::size_t>(as_sequence()->mode));
     for (const auto& item : as_sequence()->elements) {
-      mix(seed, base::guid_hash{}(item.identity));
+      mix(seed, identity::guid_hash{}(item.identity));
       mix(seed, item.content.hash());
     }
     break;
@@ -164,10 +164,10 @@ std::size_t value::hash() const noexcept {
     const auto& node = *as_tagged();
     mix(seed, node.tag.index());
     if (const auto* tag = std::get_if<global_tag>(&node.tag)) {
-      mix(seed, base::guid_hash{}(tag->id));
+      mix(seed, identity::guid_hash{}(tag->id));
     } else {
       const auto scoped = std::get<scoped_tag>(node.tag);
-      mix(seed, base::guid_hash{}(scoped.domain));
+      mix(seed, identity::guid_hash{}(scoped.domain));
       mix(seed, scoped.id);
     }
     mix(seed, node.content.hash());

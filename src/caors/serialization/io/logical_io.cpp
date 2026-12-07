@@ -58,7 +58,7 @@ error write_logical_value(writer& out, const data::value& v) {
     return out.write_f32(*n);
   if (auto* n = v.get_if<double>())
     return out.write_f64(*n);
-  if (auto* id = v.get_if<base::guid>())
+  if (auto* id = v.get_if<identity::guid>())
     return out.write_guid(*id);
   if (auto* s = v.as_string())
     return out.write_string(*s);

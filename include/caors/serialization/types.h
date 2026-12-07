@@ -37,7 +37,7 @@ struct plan_error {
   std::optional<std::size_t> offset{};
   /** @brief 已知的原生类型及持久身份；未注册 GUID 的类型仍有原生 ID。 */
   identity::type_id native_type{};
-  base::guid type_guid{};
+  identity::guid type_guid{};
   std::optional<plan_phase> phase{};
 };
 

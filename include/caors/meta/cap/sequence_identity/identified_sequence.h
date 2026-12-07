@@ -15,13 +15,13 @@ template <typename T> struct sequence_identity_traits<data::identified_sequence<
   using container = value_type;
   using element_type = T;
   static constexpr bool enabled = true;
-  static base::guid identity_at(const container& c, std::size_t i) noexcept {
+  static identity::guid identity_at(const container& c, std::size_t i) noexcept {
     return c.identity_at(i);
   }
-  static std::optional<std::size_t> find_index(const container& c, base::guid id) noexcept {
+  static std::optional<std::size_t> find_index(const container& c, identity::guid id) noexcept {
     return c.find_index(id);
   }
-  static bool replace_identified(container& dest, std::span<const base::guid> ids,
+  static bool replace_identified(container& dest, std::span<const identity::guid> ids,
                                  std::span<void* const> elements)
     requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)
   {
@@ -34,7 +34,7 @@ template <typename T> struct sequence_identity_traits<data::identified_sequence<
     dest = std::move(staged);
     return true;
   }
-  static bool insert_identified(container& c, std::size_t i, base::guid id, T& value)
+  static bool insert_identified(container& c, std::size_t i, identity::guid id, T& value)
     requires(std::is_move_constructible_v<T> || std::is_copy_constructible_v<T>)
   {
     if constexpr (std::is_move_constructible_v<T>)

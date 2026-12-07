@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/guid.h"
+#include "caors/identity/guid/guid.h"
 #include "caors/platform/secure_random.h"
 
 #include <algorithm>
 #include <bit>
 
-namespace caors::base {
+namespace caors::identity {
 namespace {
 
 constexpr guid with_version(guid::byte_array bytes, std::uint8_t version) noexcept {
@@ -143,4 +143,4 @@ std::size_t guid_hash::operator()(const guid& value) const noexcept {
   return static_cast<std::size_t>(hash);
 }
 
-} // namespace caors::base
+} // namespace caors::identity

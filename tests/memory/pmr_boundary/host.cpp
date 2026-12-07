@@ -316,22 +316,22 @@ TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
 
 TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
   constexpr std::string_view text = "caors.test.pmr.concurrent.shared.name";
-  caors::result<caors::base::string_name, std::error_code> remote;
+  caors::result<caors::identity::string_name, std::error_code> remote;
   std::barrier start{2};
   std::jthread worker{[&] {
     start.arrive_and_wait();
     remote = pmr_probe::intern_name(text);
   }};
   start.arrive_and_wait();
-  const auto local = caors::base::string_name::intern(text);
+  const auto local = caors::identity::string_name::intern(text);
   worker.join();
   REQUIRE(remote);
   REQUIRE(*remote == local);
   CHECK(remote->view().data() == local.view().data());
-  CHECK(caors::base::string_name::find(text) == *remote);
+  CHECK(caors::identity::string_name::find(text) == *remote);
   const auto used = caors::string_name::statistics();
   struct restore_limits {
-    caors::base::name_limits limits;
+    caors::identity::name_limits limits;
     ~restore_limits() { (void)caors::string_name::set_limits(limits); }
   } reset{used.limits};
   REQUIRE_FALSE(caors::string_name::set_limits({used.entries, used.text_bytes}));

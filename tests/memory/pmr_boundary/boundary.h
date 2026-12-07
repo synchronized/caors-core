@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/string_name.h"
+#include "caors/identity/runtime/string_name.h"
 #include "caors/containers/small_vector.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
@@ -33,7 +33,7 @@ using rows = std::pmr::vector<std::pair<std::pmr::string, std::pmr::string>>;
 #else
 #define CAORS_PMR_PROBE_API __attribute__((visibility("default")))
 #endif
-CAORS_PMR_PROBE_API caors::result<caors::base::string_name, std::error_code>
+CAORS_PMR_PROBE_API caors::result<caors::identity::string_name, std::error_code>
 intern_name(std::string_view text);
 CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);

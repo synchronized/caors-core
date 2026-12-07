@@ -121,8 +121,8 @@ try_make_converted_enum_property_any(meta::type expected, const any& source,
 
   return try_make_converted_property_any_from_known<
       bool, char, signed char, unsigned char, short, unsigned short, int, unsigned int, long,
-      unsigned long, long long, unsigned long long, float, double, long double, base::string_name,
-      containers::string, std::string, std::string_view, base::guid>(expected, source, options);
+      unsigned long, long long, unsigned long long, float, double, long double, identity::string_name,
+      containers::string, std::string, std::string_view, identity::guid>(expected, source, options);
 }
 
 [[nodiscard]] bool write_property(const detail::property_data& record, meta::type expected,
@@ -151,9 +151,9 @@ property::property(const detail::property_data* property, meta::type owner,
 
 bool property::valid() const noexcept { return property_ != nullptr && property_->valid(); }
 
-base::string_name property::name() const noexcept {
+identity::string_name property::name() const noexcept {
   const detail::property_data* property = info();
-  return property != nullptr ? property->name : base::string_name{};
+  return property != nullptr ? property->name : identity::string_name{};
 }
 
 meta::type property::get_owner_type() const noexcept {

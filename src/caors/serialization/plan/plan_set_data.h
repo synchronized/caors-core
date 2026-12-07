@@ -69,14 +69,14 @@ struct plan_alternative {
 };
 
 struct plan_owned_candidate {
-  base::guid tag;
+  identity::guid tag;
   std::size_t child;
   const meta::cap::detail::owned_candidate* factory;
 };
 
 struct codec_dependency {
   std::size_t child;
-  base::guid registered_guid;
+  identity::guid registered_guid;
 };
 
 struct plan_node {
@@ -98,7 +98,7 @@ struct plan_node {
   meta::type native;
   const core::storage_ops* storage = nullptr;
   const meta::native_type_ops* native_ops = nullptr;
-  base::guid guid{};
+  identity::guid guid{};
   std::uint32_t record_version = 0;
   data::value_kind scalar_kind{};
   scalar_reader scalar = nullptr;

@@ -8,7 +8,7 @@
 #include "caors/containers/unordered_map.h"
 #include "caors/containers/unordered_set.h"
 #include "caors/containers/vector.h"
-#include "caors/core/type_name.h"
+#include "caors/identity/declared/type_name.h"
 #include "caors/meta.h"
 #include "caors/meta/error.h"
 #include "caors/registration.h"
@@ -335,7 +335,7 @@ public:
 
 } // namespace caors::tests::serialization
 
-namespace caors::core {
+namespace caors::identity {
 
 template <> struct type_name_traits<caors::tests::serialization::unsupported_field_value> {
   static constexpr std::string_view value = "caors.test.serialization.unsupported_value";
@@ -345,7 +345,7 @@ template <> struct type_name_traits<caors::tests::serialization::nested_stats> {
   static constexpr std::string_view value = "caors.test.serialization.nested_stats";
 };
 
-} // namespace caors::core
+} // namespace caors::identity
 
 namespace caors::meta::cap {
 

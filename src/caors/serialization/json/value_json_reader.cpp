@@ -238,11 +238,11 @@ private:
     return true;
   }
 
-  bool uuid(std::size_t i, base::guid& id) {
+  bool uuid(std::size_t i, identity::guid& id) {
     containers::string text;
     if (!string_at(i, text))
       return false;
-    auto parsed = base::guid::parse(text);
+    auto parsed = identity::guid::parse(text);
     if (!parsed)
       return fail(i);
     id = *parsed;
@@ -359,7 +359,7 @@ private:
       return shape(i, env, {"$kind"});
     if (kind == "tagged") {
       data::value_tag tag;
-      base::guid id;
+      identity::guid id;
       if (env.contains("$type")) {
         if (!shape(i, env, {"$kind", "$type", "$value"}) || !uuid(env.at("$type"), id))
           return false;
@@ -381,7 +381,7 @@ private:
       if (!(typed ? shape(i, env, {"$kind", "$type", "$value"})
                   : shape(i, env, {"$kind", "$value"})))
         return false;
-      base::guid type;
+      identity::guid type;
       if (typed && (!uuid(env.at("$type"), type) || !type))
         return fail(env.at("$type"));
       const auto v = env.at("$value");
@@ -431,7 +431,7 @@ private:
     else if (kind == "f64")
       return floating<double>(v, out);
     else if (kind == "guid") {
-      base::guid id;
+      identity::guid id;
       if (!uuid(v, id))
         return false;
       out = data::value{id};
@@ -557,7 +557,7 @@ private:
     case float64:
       return !raw(i).starts_with('"') ? floating<double>(i, out) : fail(i);
     case guid: {
-      base::guid id;
+      identity::guid id;
       if (!uuid(i, id))
         return false;
       out = data::value{id};
@@ -749,7 +749,7 @@ private:
       return false;
     data::value_tag tag;
     if (std::holds_alternative<data::global_tag>(cases.front().tag)) {
-      base::guid id;
+      identity::guid id;
       if (!shape(i, env, {"$type", "$value"}) || !uuid(env.at("$type"), id))
         return false;
       tag = data::global_tag{id};

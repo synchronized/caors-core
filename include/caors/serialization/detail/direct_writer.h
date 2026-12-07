@@ -40,11 +40,11 @@ public:
   error write_string(std::string_view s) override {
     return atom([&] { return backend_.write_string(s); });
   }
-  error write_guid(base::guid id) override {
-    char text[base::guid::text_size];
+  error write_guid(identity::guid id) override {
+    char text[identity::guid::text_size];
     return write_string(id.format_to(text));
   }
-  error begin_record(base::guid, std::size_t count) override { return begin(true, count); }
+  error begin_record(identity::guid, std::size_t count) override { return begin(true, count); }
   error field(std::string_view name) override {
     if (failure_)
       return failure_;
@@ -77,7 +77,7 @@ public:
   error end_sequence() override { return end(false); }
 
   // 这些种类的普通格式表示依赖冻结契约，由格式入口选择相应编码器。
-  error element_identity(base::guid) override { return fail(errc::unsupported); }
+  error element_identity(identity::guid) override { return fail(errc::unsupported); }
   error write_binary(std::span<const std::byte>) override { return fail(errc::unsupported); }
   error begin_map(std::size_t) override { return fail(errc::unsupported); }
   error key(const data::value&) override { return fail(errc::unsupported); }

@@ -14,7 +14,7 @@ struct migration_step {
   data_schema target;
   record_revision revision;
   containers::map<containers::string, containers::string, std::less<>> edits;
-  std::string_view mapped(base::guid type, std::string_view name) const {
+  std::string_view mapped(identity::guid type, std::string_view name) const {
     if (type == revision.type) {
       const auto it = edits.find(name);
       if (it != edits.end())
@@ -32,7 +32,7 @@ using data::value;
 using data::value_step;
 using detail::migration_step;
 using kind = data::value_kind;
-unexpected<migration_error> issue(error cause, base::guid owner = {}, std::string_view field = {}) {
+unexpected<migration_error> issue(error cause, identity::guid owner = {}, std::string_view field = {}) {
   migration_error e{cause, owner};
   if (!field.empty())
     e.path.push_back(data::property_step{containers::string{field}});
@@ -42,7 +42,7 @@ const schema_field* field_of(const schema_record& r, std::string_view name) {
   auto it = std::ranges::lower_bound(r.fields, name, {}, &schema_field::name);
   return it != r.fields.end() && it->name == name ? &*it : nullptr;
 }
-const schema_record* record_of(const data_schema& schema, base::guid id) {
+const schema_record* record_of(const data_schema& schema, identity::guid id) {
   for (const auto& n : schema.nodes())
     if (auto* r = std::get_if<schema_record>(&n); r && r->type == id)
       return r;
@@ -103,7 +103,7 @@ result<void, migration_error> compile(migration_step& s) {
       edges.emplace_back(a, b);
   };
   link(s.source.root(), s.target.root());
-  containers::map<base::guid, std::size_t> target_records;
+  containers::map<identity::guid, std::size_t> target_records;
   for (std::size_t i = 0; i < s.target.nodes().size(); ++i)
     if (auto* r = std::get_if<schema_record>(&s.target.nodes()[i]); r && r->type)
       target_records.emplace(r->type, i);
@@ -220,7 +220,7 @@ bool valid_path(const data_schema& s, std::size_t index, std::span<const value_s
 }
 migration_error diagnostic(const data_schema& s, schema_error e) {
   auto i = s.root();
-  base::guid owner{};
+  identity::guid owner{};
   for (const auto& step : e.path) {
     if (auto* r = std::get_if<schema_record>(&nonnull(s, i)))
       owner = r->type;
@@ -276,7 +276,7 @@ changed_result prefix(migration_error e, value_step step) {
   e.path.insert(e.path.begin(), std::move(step));
   return unexpected{std::move(e)};
 }
-changed_result published(result<value> result, base::guid owner = {}) {
+changed_result published(result<value> result, identity::guid owner = {}) {
   if (!result)
     return issue(result.error(), owner);
   return change{std::move(*result)};

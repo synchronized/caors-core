@@ -7,7 +7,7 @@
 #include "caors/containers/unordered_map.h"
 #include "caors/containers/unordered_set.h"
 #include "caors/containers/vector.h"
-#include "caors/core/type_name.h"
+#include "caors/identity/declared/type_name.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
@@ -45,13 +45,13 @@ template <typename T> struct custom_sequence {
 
 } // namespace test_meta
 
-namespace caors::core {
+namespace caors::identity {
 
 template <> struct type_name_traits<test_meta::named_field_value> {
   static constexpr std::string_view value = "caors.test.meta.named_field_value";
 };
 
-} // namespace caors::core
+} // namespace caors::identity
 
 namespace caors::meta::cap {
 

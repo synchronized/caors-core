@@ -54,7 +54,7 @@ public:
 
 private:
   void byte(std::uint8_t b) { mp::append_byte(out_, b); }
-  void guid(base::guid id) {
+  void guid(identity::guid id) {
     byte(0xd8);
     byte(1);
     out_.append(std::as_bytes(std::span{id.bytes()}));
@@ -133,8 +133,8 @@ private:
       return guided(std::ranges::find(cases, t->tag, &schema_case::tag)->child, t->content,
                     depth + 1);
     }
-    if (auto* id = v.get_if<base::guid>()) {
-      std::array<char, base::guid::text_size> buf;
+    if (auto* id = v.get_if<identity::guid>()) {
+      std::array<char, identity::guid::text_size> buf;
       return text(id->format_to(buf));
     }
     if (auto* n = v.get_if<std::int64_t>()) {
@@ -166,7 +166,7 @@ private:
     } else if (auto* wide = v.get_if<double>()) {
       byte(0xcb);
       mp::append_big_endian(out_, std::bit_cast<std::uint64_t>(*wide));
-    } else if (auto* id = v.get_if<base::guid>())
+    } else if (auto* id = v.get_if<identity::guid>())
       guid(*id);
     else if (auto* str = v.as_string())
       return text(*str);
@@ -323,7 +323,7 @@ private:
       return false;
     switch (static_cast<wrapper>(id)) {
     case wrapper::record: {
-      base::guid type;
+      identity::guid type;
       mp::map_header h;
       if (size != 3 || !take(type) || !take(h) || !count(h.count))
         return false;
@@ -343,7 +343,7 @@ private:
     case wrapper::global:
     case wrapper::scoped: {
       const bool local = id == static_cast<unsigned>(wrapper::scoped);
-      base::guid domain;
+      identity::guid domain;
       if (size != (local ? 4u : 3u) || !take(domain))
         return false;
       data::value_tag tag = data::global_tag{domain};
@@ -381,7 +381,7 @@ private:
     }
     if (k == guid || k == string) {
       if (k == guid)
-        if (auto* id = std::get_if<base::guid>(&item)) {
+        if (auto* id = std::get_if<identity::guid>(&item)) {
           out = value{*id};
           return true;
         }
@@ -393,7 +393,7 @@ private:
       if (k == string)
         out = value{*s};
       else {
-        auto id = base::guid::parse(*s);
+        auto id = identity::guid::parse(*s);
         if (!id)
           return false;
         out = value{*id};
@@ -584,7 +584,7 @@ private:
         return false;
       tag = data::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
     } else {
-      base::guid id;
+      identity::guid id;
       if (!take(id))
         return false;
       tag = data::global_tag{id};

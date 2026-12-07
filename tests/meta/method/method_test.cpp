@@ -752,7 +752,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
 
   const caors::meta::overload_set take_bool = reflected.find_method("take_bool");
   REQUIRE(take_bool);
-  caors::base::string_name bool_input{"true"};
+  caors::identity::string_name bool_input{"true"};
   std::array<caors::argument, 1> bool_arguments{caors::arg(bool_input)};
   invoke_result =
       take_bool.invoke(caors::meta::make_any_ref(reflected, instance), bool_arguments, options);

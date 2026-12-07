@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/guid.h"
+#include "caors/identity/guid/guid.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 
@@ -115,7 +115,7 @@ struct record {
 
 /** @brief Variant 的持久化授权。非 nil 域内的稳定 ID 按原生分支下标排列，允许零值。 */
 struct variant_schema {
-  base::guid domain;
+  identity::guid domain;
   containers::vector<std::uint32_t> alternative_ids;
 };
 

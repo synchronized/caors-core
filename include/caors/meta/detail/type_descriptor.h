@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/guid.h"
-#include "caors/base/string_name.h"
+#include "caors/identity/guid/guid.h"
+#include "caors/identity/runtime/string_name.h"
 #include "caors/identity/runtime/type_id.h"
 #include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/native_type_ops.h"

@@ -103,7 +103,7 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
 
   const caors::meta::type actor_type = caors::meta::find<batch_actor>(test_registry);
   REQUIRE(actor_type.valid());
-  CHECK(actor_type.name() == caors::base::string_name{"caors.test.registration.batch.actor"});
+  CHECK(actor_type.name() == caors::identity::string_name{"caors.test.registration.batch.actor"});
   CHECK(static_cast<bool>(actor_type.find_property("id")));
   CHECK(actor_type.metadata().find<caors::serialization::record>());
 
@@ -136,13 +136,13 @@ TEST_CASE("registration batch - stops at first failed item and records diagnosti
   CHECK(diagnostic->kind == caors::registration::batch_item_kind::type);
   CHECK(diagnostic->index == 0);
   CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_type>());
-  CHECK(diagnostic->name == caors::base::string_name{"caors.test.registration.batch.duplicate"});
+  CHECK(diagnostic->name == caors::identity::string_name{"caors.test.registration.batch.duplicate"});
   CHECK(diagnostic->status == status);
   CHECK(batch.has_diagnostic());
   CHECK(batch.failed_kind() == caors::registration::batch_item_kind::type);
   CHECK(batch.failed_index() == 0);
   CHECK(batch.failed_type_id() == caors::type_id_of<batch_duplicate_type>());
-  CHECK(batch.failed_name() == caors::base::string_name{"caors.test.registration.batch.duplicate"});
+  CHECK(batch.failed_name() == caors::identity::string_name{"caors.test.registration.batch.duplicate"});
   CHECK(batch.diagnostic_message() ==
         "registration batch failed at item 0: type caors.test.registration.batch.duplicate "
         "duplicate id");
@@ -169,7 +169,7 @@ TEST_CASE("registration batch - records enum item failure and stops following it
   CHECK(diagnostic->index == 0);
   CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_enum>());
   CHECK(diagnostic->name ==
-        caors::base::string_name{"caors.test.registration.batch.duplicate_enum"});
+        caors::identity::string_name{"caors.test.registration.batch.duplicate_enum"});
   CHECK(batch.diagnostic_message() ==
         "registration batch failed at item 0: enum caors.test.registration.batch.duplicate_enum "
         "duplicate name");

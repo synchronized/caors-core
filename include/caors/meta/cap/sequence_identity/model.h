@@ -19,19 +19,19 @@ struct model<sequence_identity, Traits> {
     ops.identity_at = [](const void* p, std::size_t i) noexcept {
       return Traits::identity_at(*static_cast<const native*>(p), i);
     };
-    ops.find_index = [](const void* p, base::guid id) noexcept {
+    ops.find_index = [](const void* p, identity::guid id) noexcept {
       return Traits::find_index(*static_cast<const native*>(p), id);
     };
-    if constexpr (requires(native& c, element& e, base::guid id) {
+    if constexpr (requires(native& c, element& e, identity::guid id) {
                     Traits::insert_identified(c, 0, id, e);
                   })
-      ops.insert = [](void* p, std::size_t i, base::guid id, void* e) {
+      ops.insert = [](void* p, std::size_t i, identity::guid id, void* e) {
         return Traits::insert_identified(*static_cast<native*>(p), i, id,
                                          *static_cast<element*>(e));
       };
     sequence_identity_data data{};
     if constexpr (sequence_traits<native>::enabled &&
-                  requires(native& c, std::span<const base::guid> ids,
+                  requires(native& c, std::span<const identity::guid> ids,
                            std::span<void* const> elements) {
                     Traits::replace_identified(c, ids, elements);
                   })
@@ -41,7 +41,7 @@ struct model<sequence_identity, Traits> {
         if (!detail::matches_model<sequence, sequence_traits<native>>(seq) ||
             !detail::matches_model<sequence_identity, Traits>(identity))
           return nullptr;
-        return [](void* host, std::span<const base::guid> ids, std::span<void* const> elements) {
+        return [](void* host, std::span<const identity::guid> ids, std::span<void* const> elements) {
           return Traits::replace_identified(*static_cast<native*>(host), ids, elements);
         };
       };

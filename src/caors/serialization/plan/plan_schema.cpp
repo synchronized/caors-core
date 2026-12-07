@@ -85,7 +85,7 @@ bool equivalent(const containers::vector<schema_node>& nodes, std::size_t left, 
 
 result<data_schema, schema_error> freeze_format(containers::vector<schema_node>& nodes,
                                                 std::size_t root) {
-  containers::map<base::guid, std::size_t> named;
+  containers::map<identity::guid, std::size_t> named;
   containers::map<std::size_t, std::size_t> aliases;
   for (std::size_t i = 0; i < nodes.size(); ++i) {
     if (auto* r = std::get_if<schema_record>(&nodes[i]); r && r->type) {

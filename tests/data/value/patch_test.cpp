@@ -10,7 +10,7 @@
 
 namespace {
 using namespace caors::data;
-using caors::base::guid;
+using caors::identity::guid;
 
 constexpr auto a = guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40301");
 constexpr auto b = guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40302");

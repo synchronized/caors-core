@@ -21,7 +21,7 @@ struct schema_field {
 };
 /** @brief 记录的持久化身份与局部版本。匿名记录的版本为零。 */
 struct schema_record {
-  base::guid type{};
+  identity::guid type{};
   std::uint32_t version{};
   containers::vector<schema_field> fields{};
   bool operator==(const schema_record&) const = default;
