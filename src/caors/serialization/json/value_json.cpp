@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../detail/utf8.h"
+#include "../../detail/utf8.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -53,7 +53,7 @@ private:
       return fail(std::make_error_code(std::errc::value_too_large));
     if (text.size() > limits_.max_bytes - output_.size())
       return fail(std::make_error_code(std::errc::value_too_large));
-    if (!detail::is_valid_utf8(text))
+    if (!caors::detail::is_valid_utf8(text))
       return fail(std::make_error_code(std::errc::illegal_byte_sequence));
     return detail::append_json_string(text, [this](std::string_view part) { return append(part); });
   }

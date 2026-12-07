@@ -3,8 +3,8 @@
 
 #include "caors/serialization/cap/codec/std.h"
 
+#include "../detail/utf8.h"
 #include "caors/config.h"
-#include "detail/utf8.h"
 
 namespace caors::serialization::cap::detail {
 namespace {
@@ -23,14 +23,14 @@ error path_codec::write(writer& out, const std::filesystem::path& value) {
   }
 #endif
   std::string_view bytes{reinterpret_cast<const char*>(text.data()), text.size()};
-  if (!serialization::detail::is_valid_utf8(bytes))
+  if (!caors::detail::is_valid_utf8(bytes))
     return errc::invalid_argument;
   return out.write_string(bytes);
 }
 
 result<std::filesystem::path> path_codec::construct(reader_node in) {
   auto text = in.string();
-  if (!text || !serialization::detail::is_valid_utf8(*text))
+  if (!text || !caors::detail::is_valid_utf8(*text))
     return unexpected{error{errc::invalid_argument}};
   return std::filesystem::path{std::u8string{text->begin(), text->end()}};
 }

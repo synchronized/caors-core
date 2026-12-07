@@ -4,7 +4,7 @@
 #include "caors/serialization/data_schema.h"
 #include "caors/containers/set.h"
 
-#include "../detail/utf8.h"
+#include "../../detail/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 
@@ -26,7 +26,7 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
     std::ranges::sort(record->fields, {}, &schema_field::name);
     std::string_view previous;
     for (const auto& field : record->fields) {
-      if (field.name.empty() || !detail::is_valid_utf8(field.name) || !valid(field.child))
+      if (field.name.empty() || !caors::detail::is_valid_utf8(field.name) || !valid(field.child))
         return errc::invalid_field;
       if (field.name == previous)
         return errc::duplicate_field;
@@ -59,10 +59,10 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
         std::ranges::adjacent_find(enumeration->names) != enumeration->names.end())
       return errc::invalid_argument;
     for (const auto& name : enumeration->names)
-      if (name.empty() || !detail::is_valid_utf8(name))
+      if (name.empty() || !caors::detail::is_valid_utf8(name))
         return errc::invalid_argument;
     for (const auto& [alias, name] : enumeration->aliases)
-      if (alias.empty() || !detail::is_valid_utf8(alias) ||
+      if (alias.empty() || !caors::detail::is_valid_utf8(alias) ||
           std::ranges::binary_search(enumeration->names, alias) ||
           !std::ranges::binary_search(enumeration->names, name))
         return errc::invalid_argument;
@@ -163,7 +163,7 @@ private:
     if (auto* text = v.as_string()) {
       if (text->size() > limits_.max_string_bytes)
         return fail(large, index);
-      if (!detail::is_valid_utf8(*text))
+      if (!caors::detail::is_valid_utf8(*text))
         return fail(errc::invalid_argument, index);
     } else if (auto* b = v.get_if<core::shared_byte_buffer>()) {
       if (b->view().size() > limits_.max_binary_bytes)
@@ -182,7 +182,7 @@ private:
       for (const auto& f : r->fields) {
         if (f.name.size() > limits_.max_string_bytes)
           return fail(large, index);
-        if (!detail::is_valid_utf8(f.name))
+        if (!caors::detail::is_valid_utf8(f.name))
           return fail(errc::invalid_field, index);
         auto next = any;
         if (contract) {

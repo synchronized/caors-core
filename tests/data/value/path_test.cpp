@@ -10,7 +10,7 @@ TEST_CASE("路径按字段、身份、键和完整分支替换节点并保留原
   using namespace caors::data;
   constexpr auto id = caors::identity::guid::literal("d151cbf0-d0cb-4980-b483-e17315afd37b");
   const value_tag tag = scoped_tag{id, 0};
-  auto branch = value::tagged(tag, value{"before"});
+  auto branch = value::tagged(tag, value::text("before").value());
   REQUIRE(branch);
   std::array entries{map_entry{value{1U}, *branch}};
   auto map = value::map(entries);
@@ -18,14 +18,15 @@ TEST_CASE("路径按字段、身份、键和完整分支替换节点并保留原
   std::array items{sequence_element{id, *map}};
   auto seq = value::sequence(sequence_mode::identified, items);
   REQUIRE(seq);
-  std::array fields{record_field{"items", *seq}, record_field{"other", value{"untouched"}}};
+  std::array fields{record_field{"items", *seq},
+                    record_field{"other", value::text("untouched").value()}};
   auto root = value::record(id, fields);
   REQUIRE(root);
   value_path path{property_step{"items"}, identity_step{id}, key_step{value{1U}}, tagged_step{tag}};
-  auto edited = replace_path(*root, path, value{"after"});
+  auto edited = replace_path(*root, path, value::text("after").value());
   REQUIRE(edited);
-  CHECK(*read_path(*edited, path) == value{"after"});
-  CHECK(*read_path(*root, path) == value{"before"});
+  CHECK(*read_path(*edited, path) == value::text("after").value());
+  CHECK(*read_path(*root, path) == value::text("before").value());
   CHECK(edited->as_record()->fields.back().content.as_string() ==
         root->as_record()->fields.back().content.as_string());
   path.back() = tagged_step{global_tag{id}};

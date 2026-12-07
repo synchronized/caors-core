@@ -441,7 +441,7 @@ private:
         return false;
       if (text.size() > limits_.max_string_bytes)
         return fail(v, too_large());
-      out = data::value{std::string_view{text}};
+      out = data::value::text(text).value();
     } else if (kind == "binary")
       return binary(v, out);
     else
@@ -569,7 +569,7 @@ private:
         return false;
       if (text.size() > limits_.max_string_bytes)
         return fail(i, too_large());
-      out = data::value{std::string_view{text}};
+      out = data::value::text(text).value();
       return true;
     }
     case binary:

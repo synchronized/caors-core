@@ -16,6 +16,10 @@ target_link_libraries(game PRIVATE caors::memory caors::containers)
 
 重新编译宿主和所有使用 CAORS 类型的模块，插件与宿主共同使用同一份共享 Runtime。32 位 Web 的 `memory_tag_statistics` 中两项累计次数均已扩为 64 位，Web 应重新编译静态模块并链接最终程序。[构建与安装](build.md) · [Web 接入](emscripten.md)
 
+## 构造存档文本
+
+将直接从字符串构造 Data 值的调用改为 `auto name = caors::data::value::text(input);`。先检查 `name`，再把成功值传给记录或映射；非法编码可在创建时反馈给输入方。[Data 文本与字段名](../reference/data.md)
+
 ## 替换已迁移的公共头
 
 表内路径均从 `caors/` 起算。只在对应的头文件和类型上修改旧模块限定名。Core 仍提供 `core/delegate.h`、`core/owned_object.h` 等入口。

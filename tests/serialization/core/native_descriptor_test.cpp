@@ -64,7 +64,7 @@ TEST_CASE("冻结计划从只读和拥有型枚举采集登记名称", "[seriali
   for (auto ref : {caors::meta::make_any_ref(type, color), owned.borrow()}) {
     const auto value = plan.capture(ref);
     REQUIRE(value);
-    CHECK(*value == caors::data::value{std::string_view{"blue"}});
+    CHECK(*value == caors::data::value::text("blue").value());
   }
 }
 

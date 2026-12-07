@@ -121,7 +121,7 @@ TEST_CASE("serialization - MessagePack DOM round trips nested values",
   caors::data::sequence_builder values_builder{caors::data::sequence_mode::positional};
   REQUIRE(values_builder.append({{}, caors::data::value(std::int64_t{-7})}));
   REQUIRE(values_builder.append({{}, caors::data::value(std::uint64_t{500})}));
-  REQUIRE(values_builder.append({{}, caors::data::value(std::string_view{"text"})}));
+  REQUIRE(values_builder.append({{}, caors::data::value::text("text").value()}));
   auto values = std::move(values_builder).build().value();
   REQUIRE(root_builder.insert("values", std::move(values)));
   auto root = std::move(root_builder).build().value();
@@ -367,7 +367,7 @@ TEST_CASE("普通 MessagePack 保留记录、序列和整数映射键", "[serial
 
   caors::data::map_builder labels_builder;
   REQUIRE(labels_builder.insert(caors::data::value(std::uint64_t{3}),
-                                caors::data::value(std::string_view{"three"})));
+                                caors::data::value::text("three").value()));
   auto labels = std::move(labels_builder).build().value();
   REQUIRE(root_builder.insert("labels", std::move(labels)));
   auto root = std::move(root_builder).build().value();
@@ -493,7 +493,7 @@ TEST_CASE("serialization - MessagePack selects string length markers",
     const std::string text(size, 'x');
     const caors::serialization::byte_buffer_result encoded =
         caors::serialization::messagepack::encode_plain(
-            caors::data::value(std::string_view{text.data(), text.size()}));
+            caors::data::value::text(std::string_view{text.data(), text.size()}).value());
     REQUIRE(encoded.succeeded());
     REQUIRE_FALSE(encoded->empty());
     CHECK(byte_at(encoded.value(), 0) == marker);
@@ -685,9 +685,9 @@ TEST_CASE("冻结计划在修改 MessagePack 目标前报告字段类型错误",
 
   caors::data::record_builder root_builder;
   REQUIRE(root_builder.insert("id", caors::data::value(std::int64_t{99})));
-  REQUIRE(root_builder.insert("health", caors::data::value(std::string_view{"invalid"})));
+  REQUIRE(root_builder.insert("health", caors::data::value::text("invalid").value()));
   REQUIRE(root_builder.insert("active", caors::data::value(false)));
-  REQUIRE(root_builder.insert("name", caors::data::value(std::string_view{"changed"})));
+  REQUIRE(root_builder.insert("name", caors::data::value::text("changed").value()));
   auto root = std::move(root_builder).build().value();
   const caors::serialization::byte_buffer_result encoded =
       caors::serialization::messagepack::encode_plain(root);

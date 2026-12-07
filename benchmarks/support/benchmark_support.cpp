@@ -77,7 +77,7 @@ data::value make_benchmark_actor_record(const benchmark_actor& actor) {
       {"id", value{actor.id}},
       {"health", value{actor.health}},
       {"active", value{actor.active}},
-      {"name", value{std::string_view{actor.name}}},
+      {"name", value::text(actor.name).value()},
   }};
   return value::record(actor_guid, fields).value();
 }

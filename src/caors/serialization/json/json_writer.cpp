@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../detail/utf8.h"
+#include "../../detail/utf8.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/field_writer.h"
 #include "json_string.h"
@@ -64,7 +64,7 @@ error field_writer::named_field(std::string_view name) {
     return {errc::invalid_argument};
   }
 
-  if (name.empty() || !detail::is_valid_utf8(name)) {
+  if (name.empty() || !caors::detail::is_valid_utf8(name)) {
     return {errc::invalid_field};
   }
 
@@ -251,7 +251,7 @@ error field_writer::write_f64(double value) {
 }
 
 error field_writer::write_string(std::string_view value) {
-  if (!detail::is_valid_utf8(value))
+  if (!caors::detail::is_valid_utf8(value))
     return {errc::invalid_argument};
   error status = prepare_value();
   if (status) {

@@ -62,8 +62,9 @@ TEST_CASE("独立契约保存固定长度、身份、别名、严格键和分支
       kind::binary};
   auto schema = ser::data_schema::build(graph).value();
   auto opaque = schema.sub_schema(7).value();
-  auto nested =
-      data::value::record({}, std::array{data::record_field{"text", data::value{"long"}}}).value();
+  auto nested = data::value::record(
+                    {}, std::array{data::record_field{"text", data::value::text("long").value()}})
+                    .value();
   auto limit = opaque.validate(nested, {.max_depth = 1});
   REQUIRE_FALSE(limit);
   CHECK(limit.error().node == 7);
@@ -118,9 +119,9 @@ TEST_CASE("显式中间快照串联身份路径、严格键、分支与记录的
           .value();
   auto current = chain.migrate(source);
   REQUIRE(current);
-  data::value_path old_path{data::identity_step{game}, data::key_step{data::value{"hero"}},
-                            data::tagged_step{data::global_tag{player}},
-                            data::property_step{"old"}};
+  data::value_path old_path{
+      data::identity_step{game}, data::key_step{data::value::text("hero").value()},
+      data::tagged_step{data::global_tag{player}}, data::property_step{"old"}};
   auto mapped = chain.migrate_path(old_path);
   REQUIRE(mapped.status == ser::path_mapping_status::remapped);
   CHECK(data::read_path(source, old_path).value() ==

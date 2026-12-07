@@ -33,7 +33,7 @@ TEST_CASE("冻结计划将异质 pair 字段按具名记录往返", "[serializat
   REQUIRE(field);
   const std::array fields{
       caors::data::record_field{"number", caors::data::value{7}},
-      caors::data::record_field{"name", caors::data::value{std::string_view{"seven"}}}};
+      caors::data::record_field{"name", caors::data::value::text("seven").value()}};
   CHECK(field->content == caors::data::value::record(entry_id, fields).value());
   pair_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *captured));
@@ -137,7 +137,7 @@ TEST_CASE("记录中的 variant 按稳定标签采集和恢复异质分支", "[s
   const auto* entry = value->find_field("entry");
   REQUIRE(entry);
   CHECK(entry->content == caors::data::value::tagged(caors::data::scoped_tag{domain, 20},
-                                                     caors::data::value{std::string_view{"seven"}})
+                                                     caors::data::value::text("seven").value())
                               .value());
   variant_actor decoded{2.5F};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));

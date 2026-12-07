@@ -66,7 +66,7 @@ TEST_CASE("按精确参数顺序构造不可移动的根并恢复剩余字段", 
   const auto saved =
       record_value(doc_id, {{"enabled", data::value{false}},
                             {"id", record_value(token_id, {{"number", data::value{37}}})},
-                            {"title", data::value{text}},
+                            {"title", data::value::text(text).value()},
                             {"version", data::value{9}}});
   std::pmr::unsynchronized_pool_resource output;
   meta::any native;
@@ -100,7 +100,7 @@ TEST_CASE("构造绑定字段必须存在，执行前定位嵌套缺失字段", 
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<document>()).value();
   auto missing = record_value(doc_id, {{"id", record_value(token_id, {})},
-                                       {"title", data::value{"name"}},
+                                       {"title", data::value::text("name").value()},
                                        {"version", data::value{4}}});
   const auto before = token::live;
   auto result = root.construct(missing);

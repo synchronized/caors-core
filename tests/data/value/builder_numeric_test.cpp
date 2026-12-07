@@ -10,6 +10,34 @@
 namespace {
 using namespace caors::data;
 
+TEST_CASE("文本值与记录字段在进入 Data 时校验 UTF-8", "[data]") {
+  static_assert(!std::is_constructible_v<value, std::string_view>);
+  const auto invalid = caors::error{caors::errc::invalid_argument};
+  using namespace std::string_view_literals;
+  const auto name = "游\0戏"sv;
+  auto text = value::text(name);
+  REQUIRE(text);
+  CHECK(*text->as_string() == name);
+  CHECK(value::text(""));
+  CHECK(value::map(std::array{map_entry{*text, value{}}}));
+
+  record_builder builder;
+  REQUIRE(builder.insert(name, value{7}));
+  for (auto bad :
+       {"\x80"sv, "\xc2"sv, "ok\0\xff"sv, "\xc0\xaf"sv, "\xed\xa0\x80"sv, "\xf4\x90\x80\x80"sv}) {
+    CHECK(value::text(bad).error() == invalid);
+    CHECK(value::record({}, std::array{record_field{caors::containers::string{bad}, value{}}})
+              .error() == invalid);
+    CHECK(builder.insert(bad, value{1}).error() == invalid);
+    CHECK(builder.set(bad, value{2}).error() == invalid);
+  }
+  auto result = std::move(builder).build();
+  REQUIRE(result);
+  REQUIRE(result->as_record()->fields.size() == 1);
+  REQUIRE(result->find_field(name));
+  CHECK(result->find_field(name)->content == value{7});
+}
+
 TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称可先释放", "[core]") {
   value output;
   constexpr std::string_view expected = "field-with-name-longer-than-inline-string-capacity";
@@ -77,7 +105,7 @@ TEST_CASE("精确数值转换校验整数端点、浮点有效位和非有限值
   CHECK(numeric_cast<u64>(value{std::numeric_limits<float>::quiet_NaN()}).error() ==
         numeric_errc::nonfinite);
   CHECK(numeric_cast<int>(value{true}).error() == numeric_errc::wrong_kind);
-  CHECK(numeric_cast<int>(value{"42"}).error() == numeric_errc::wrong_kind);
+  CHECK(numeric_cast<int>(value::text("42").value()).error() == numeric_errc::wrong_kind);
   CHECK(numeric_cast<float>(value{(1U << 24) + 1}).error() == numeric_errc::precision_loss);
   CHECK(numeric_cast<float>(value{(1U << 24) + 2}).value() == 16777218.0F);
   CHECK(numeric_cast<double>(value{(std::numeric_limits<u64>::max)()}).error() ==

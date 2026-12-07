@@ -17,11 +17,11 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
   caors::containers::vector<caors::data::map_entry> entries;
   entries.push_back(caors::data::map_entry{
       caors::data::value(std::int64_t{1}),
-      caors::data::value(std::string_view{"one"}),
+      caors::data::value::text("one").value(),
   });
   entries.push_back(caors::data::map_entry{
       caors::data::value(std::int64_t{2}),
-      caors::data::value(std::string_view{"two"}),
+      caors::data::value::text("two").value(),
   });
 
   caors::containers::vector<caors::data::record_field> members;
@@ -113,7 +113,7 @@ TEST_CASE("serialization - generic associative traits work without type registra
   caors::containers::vector<caors::data::map_entry> entries;
   entries.push_back(caors::data::map_entry{
       caors::data::value(std::int64_t{10}),
-      caors::data::value(std::string_view{"ten"}),
+      caors::data::value::text("ten").value(),
   });
 
   caors::containers::vector<caors::data::record_field> members;

@@ -2,10 +2,10 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
-#include "caors/identity/guid.h"
+#include "../../detail/utf8.h"
 #include "caors/base/result.h"
+#include "caors/identity/guid.h"
 #include "caors/serialization/error.h"
-#include "../detail/utf8.h"
 #include <bit>
 #include <variant>
 
@@ -155,7 +155,7 @@ private:
     if (n > strings_ || n > bytes_.size())
       return unexpected{error{errc::invalid_argument}};
     std::string_view text{reinterpret_cast<const char*>(bytes_.data()), n};
-    if (!detail::is_valid_utf8(text))
+    if (!caors::detail::is_valid_utf8(text))
       return unexpected{error{errc::invalid_argument}};
     bytes_ = bytes_.subspan(n);
     return token{text};

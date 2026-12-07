@@ -263,7 +263,7 @@ TEST_CASE("驻留名称恢复显式授权，未知输入失败后不产生驻留
   identity::string_name name{};
   auto target = meta::make_any_ref(type, name);
   const auto text = guid::v4().value().string();
-  data::value input{std::string_view{text}};
+  const auto input = data::value::text(text).value();
   REQUIRE_FALSE(identity::string_name::find(text));
   CHECK_FALSE(root.restore_into(target, input));
   CHECK_FALSE(identity::string_name::find(text));

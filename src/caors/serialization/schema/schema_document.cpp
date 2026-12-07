@@ -28,38 +28,37 @@ value tuple(std::initializer_list<value> values) {
 }
 value encode_node(const schema_node& node) {
   if (auto* scalar = std::get_if<kind>(&node))
-    return tuple({value{scalar_names[static_cast<std::size_t>(*scalar)]}});
+    return tuple({value::text(scalar_names[static_cast<std::size_t>(*scalar)]).value()});
   if (auto* r = std::get_if<schema_record>(&node)) {
     items fields;
     for (const auto& f : r->fields)
       fields.push_back(
-          {{}, tuple({value{std::string_view{f.name}}, value{f.child}, value{f.required}})});
-    return tuple({value{"record"}, value{r->type}, value{r->version}, list(fields)});
+          {{}, tuple({value::text(f.name).value(), value{f.child}, value{f.required}})});
+    return tuple({value::text("record").value(), value{r->type}, value{r->version}, list(fields)});
   }
   if (auto* s = std::get_if<schema_sequence>(&node))
-    return tuple({value{"sequence"}, value{s->element},
+    return tuple({value::text("sequence").value(), value{s->element},
                   value{s->mode == data::sequence_mode::identified},
                   s->extent ? value{*s->extent} : value{}});
   if (auto* m = std::get_if<schema_map>(&node))
-    return tuple({value{"map"}, value{m->key}, value{m->mapped}});
+    return tuple({value::text("map").value(), value{m->key}, value{m->mapped}});
   if (auto* o = std::get_if<schema_optional>(&node))
-    return tuple({value{"optional"}, value{o->element}});
+    return tuple({value::text("optional").value(), value{o->element}});
   if (auto* e = std::get_if<schema_enum>(&node)) {
     items names, aliases;
     for (const auto& n : e->names)
-      names.push_back({{}, value{std::string_view{n}}});
+      names.push_back({{}, value::text(n).value()});
     for (const auto& [alias, name] : e->aliases)
-      aliases.push_back(
-          {{}, tuple({value{std::string_view{alias}}, value{std::string_view{name}}})});
-    return tuple({value{"enum"}, list(names), list(aliases)});
+      aliases.push_back({{}, tuple({value::text(alias).value(), value::text(name).value()})});
+    return tuple({value::text("enum").value(), list(names), list(aliases)});
   }
   if (auto* t = std::get_if<schema_tagged>(&node)) {
     items cases;
     for (const auto& c : t->cases)
       cases.push_back({{}, data::value::tagged(c.tag, value{c.child}).value()});
-    return tuple({value{"tagged"}, list(cases)});
+    return tuple({value::text("tagged").value(), list(cases)});
   }
-  return tuple({value{"opaque"}, value{std::get<schema_opaque>(node).nullable}});
+  return tuple({value::text("opaque").value(), value{std::get<schema_opaque>(node).nullable}});
 }
 
 const items* array(const value& v) {
@@ -171,7 +170,7 @@ result<data::value> encode_schema(const data_schema& schema) {
   items nodes;
   for (const auto& node : schema.nodes())
     nodes.push_back({{}, encode_node(node)});
-  return tuple({value{"caors.schema"}, value{1U}, value{schema.root()}, list(nodes)});
+  return tuple({value::text("caors.schema").value(), value{1U}, value{schema.root()}, list(nodes)});
 }
 
 result<data_schema, schema_error> decode_schema(const value& document) {

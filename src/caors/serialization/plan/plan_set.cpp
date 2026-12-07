@@ -15,7 +15,7 @@
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
 #include "../io/write_value.h"
-#include "../detail/utf8.h"
+#include "../../detail/utf8.h"
 
 #include <algorithm>
 #include <array>
@@ -52,7 +52,7 @@ result<void, plan_error> freeze_codec_references(const cap::codec_data& codec,
       return failure(errc::invalid_type);
   }
   for (const auto& field : *codec.references) {
-    if (field.name.empty() || !detail::is_valid_utf8(field.name) ||
+    if (field.name.empty() || !caors::detail::is_valid_utf8(field.name) ||
         (record && std::ranges::find(record->fields, field.name, &schema_field::name) ==
                        record->fields.end()))
       return at_field(plan_error{errc::invalid_field}, field.name);
@@ -75,8 +75,13 @@ result<data::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
   if constexpr (std::same_as<T, std::string_view>) {
     if (value.size() > options.max_string_bytes)
       return failure(std::make_error_code(std::errc::value_too_large));
+    auto text = data::value::text(value);
+    if (!text)
+      return failure(errc::invalid_argument);
+    return std::move(*text);
+  } else {
+    return data::value{value};
   }
-  return data::value{value};
 }
 
 result<data::value, plan_error> read_guid(const meta::cap::scalar_ops*,
@@ -440,7 +445,7 @@ private:
             (selection == field_policy::inherit && policy->policy == record_policy::explicit_only))
           continue;
         const auto name = option && !option->name.empty() ? std::string_view{option->name} : source;
-        if (!detail::is_valid_utf8(name))
+        if (!caors::detail::is_valid_utf8(name))
           return at_field(plan_error{errc::invalid_field}, name);
         if (!names.insert(name).second)
           return at_field(plan_error{errc::duplicate_name}, name);
@@ -658,7 +663,10 @@ result<data::value, plan_error> capture_logical_shape(const detail::plan_set_dat
     if (!e) return failure(errc::not_found);
     if (e->name.view().size() > budget.max_string_bytes)
       return failure(std::make_error_code(std::errc::value_too_large));
-    return data::value{e->name.view()};
+    auto text = data::value::text(e->name.view());
+    if (!text)
+      return failure(errc::invalid_argument);
+    return std::move(*text);
   }
   if (node.scalar)
     return node.scalar(node.scalar_binding ? &node.scalar_binding->ops : nullptr, source, budget);

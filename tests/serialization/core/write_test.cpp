@@ -152,14 +152,20 @@ TEST_CASE("冻结计划采集只读借用和拥有型 Any", "[serialization]") {
   const auto name_result =
       plans.find(string_type).value().capture(caors::meta::make_any_ref(string_type, name));
   REQUIRE(name_result);
-  CHECK(*name_result == caors::data::value{std::string_view{"Ada"}});
+  CHECK(*name_result == caors::data::value::text("Ada").value());
+
+  const caors::containers::string malformed{"\xc2"};
+  const auto rejected =
+      plans.find(string_type).value().capture(caors::meta::make_any_ref(string_type, malformed));
+  REQUIRE_FALSE(rejected);
+  CHECK(rejected.error().cause == ser::errc::invalid_argument);
 
   const caors::string_name token{"player.actor"};
   const auto token_type = registry.resolve<caors::string_name>();
   const auto token_result =
       plans.find(token_type).value().capture(caors::meta::make_any_ref(token_type, token));
   REQUIRE(token_result);
-  CHECK(*token_result == caors::data::value{std::string_view{"player.actor"}});
+  CHECK(*token_result == caors::data::value::text("player.actor").value());
 
   constexpr auto id = caors::guid::literal("2f6d1f64-7a3a-4db2-9a2d-123456789abc");
   const auto guid_type = registry.resolve<caors::guid>();

@@ -118,11 +118,13 @@ public:
       return node.named ? data::value::record({}, fields) : data::value::map(entries);
     }
     return std::visit(
-        [](const auto& scalar) -> data::value {
-          if constexpr (requires { data::value{scalar}; })
+        [](const auto& scalar) -> value_result {
+          if constexpr (std::same_as<std::remove_cvref_t<decltype(scalar)>, std::string_view>)
+            return data::value::text(scalar);
+          else if constexpr (requires { data::value{scalar}; })
             return data::value{scalar};
           else
-            return {};
+            return data::value{};
         },
         node.item);
   }

@@ -72,7 +72,7 @@ private:
       if (status) {
         return caors::unexpected{status};
       }
-      return data::value{value};
+      return data::value::text(value);
     }
     case 't':
       if (consume_text("true")) {

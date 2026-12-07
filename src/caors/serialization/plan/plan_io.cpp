@@ -48,7 +48,10 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
         return failed(errc::invalid_argument);
       return value{*id};
     }
-    return value{std::string_view{text}};
+    auto result = value::text(text);
+    if (!result)
+      return failed(errc::invalid_argument);
+    return std::move(*result);
   }
   if (kind == boolean) {
     bool b{};

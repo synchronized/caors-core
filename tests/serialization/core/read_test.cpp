@@ -231,9 +231,9 @@ TEST_CASE("冻结记录按字符和登记的枚举名称往返", "[serialization
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value);
   const std::array fields{
-      caors::data::record_field{"code", caors::data::value{std::string_view{"A"}}},
-      caors::data::record_field{"color", caors::data::value{std::string_view{"blue"}}},
-      caors::data::record_field{"state", caors::data::value{std::string_view{"enabled"}}}};
+      caors::data::record_field{"code", caors::data::value::text("A").value()},
+      caors::data::record_field{"color", caors::data::value::text("blue").value()},
+      caors::data::record_field{"state", caors::data::value::text("enabled").value()}};
   CHECK(*value == caors::data::value::record(type.guid(), fields).value());
   scalar_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
@@ -278,7 +278,7 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   });
   members.push_back(caors::data::record_field{
       "name",
-      caors::data::value(std::string_view{"Ada"}),
+      caors::data::value::text("Ada").value(),
   });
 
   reader_actor actor{};

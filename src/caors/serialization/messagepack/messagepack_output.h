@@ -2,9 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #pragma once
+#include "../../detail/utf8.h"
 #include "caors/core/byte_buffer.h"
 #include "caors/serialization/error.h"
-#include "../detail/utf8.h"
 #include <limits>
 namespace caors::serialization::detail::mp {
 inline void append_byte(core::byte_buffer& output, std::uint8_t value) {
@@ -73,7 +73,7 @@ inline error append_size(core::byte_buffer& output, std::size_t size, std::uint8
 }
 
 inline error append_string(core::byte_buffer& output, std::string_view value) {
-  if (!detail::is_valid_utf8(value))
+  if (!caors::detail::is_valid_utf8(value))
     return errc::invalid_argument;
   if (value.size() <= 31U) {
     append_byte(output, static_cast<std::uint8_t>(0xA0U | value.size()));

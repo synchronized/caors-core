@@ -117,11 +117,14 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   REQUIRE(messagepack::restore_into(path_plan, host, wire.view()));
   CHECK(name == path{u8"地图/角色"});
   const char invalid_byte = static_cast<char>(0xff);
-  const data::value invalid_text{std::string_view{&invalid_byte, 1}};
-  CHECK_FALSE(path_plan.restore_into(host, invalid_text));
+  CHECK_FALSE(data::value::text(std::string_view{&invalid_byte, 1}));
+  const std::string malformed = std::string{"\""} + invalid_byte + '"';
+  CHECK_FALSE(json::restore_into(path_plan, host, malformed));
+  const data::value wrong_kind{42};
+  CHECK_FALSE(path_plan.restore_into(host, wrong_kind));
   auto path_view = path_type.capability<codec>().bind<meta::cap::access::read_write>(host);
   REQUIRE(path_view);
-  CHECK(path_view->restore_into(reader_node{invalid_text}) ==
+  CHECK(path_view->restore_into(reader_node{wrong_kind}) ==
         error{serialization::errc::invalid_argument});
   CHECK(name == path{u8"地图/角色"});
   auto duration_plan = plans.find(duration_type).value();

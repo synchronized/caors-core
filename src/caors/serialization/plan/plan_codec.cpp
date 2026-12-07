@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../detail/utf8.h"
+#include "../../detail/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
@@ -15,7 +15,7 @@ error too_large() { return std::make_error_code(std::errc::value_too_large); }
 error check_text(std::string_view text, const execution_options& options) {
   if (text.size() > options.max_string_bytes)
     return too_large();
-  if (!is_valid_utf8(text))
+  if (!caors::detail::is_valid_utf8(text))
     return errc::invalid_argument;
   return {};
 }
@@ -131,9 +131,12 @@ public:
   error write_string(std::string_view s) override {
     if (!start())
       return error_;
-    if (auto e = check_text(s, budget_))
-      return fail(e);
-    append(data::value{s});
+    if (s.size() > budget_.max_string_bytes)
+      return fail(too_large());
+    auto text = data::value::text(s);
+    if (!text)
+      return fail(errc::invalid_argument);
+    append(std::move(*text));
     return {};
   }
   error write_binary(std::span<const std::byte> b) override {

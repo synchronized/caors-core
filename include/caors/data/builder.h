@@ -13,9 +13,9 @@ class CAORS_API record_builder {
 public:
   explicit record_builder(identity::guid type = {}, caors::memory::memory_resource* scratch = nullptr)
       : type_(type), fields_(memory::allocator<record_field>{scratch}) {}
-  /** @brief 插入新名称；重复名称返回错误且保留原字段。 */
+  /** @brief 插入 UTF-8 字段名；编码非法或名称重复时保留原记录并返回错误。 */
   [[nodiscard]] result<void> insert(std::string_view name, value content);
-  /** @brief 修改或移除已有字段；缺失名称返回错误。 */
+  /** @brief 更新已有字段；非法 UTF-8 或缺失名称返回错误，原值保持不变。 */
   [[nodiscard]] result<void> set(std::string_view name, value content);
   [[nodiscard]] result<void> erase(std::string_view name);
   void reserve(std::size_t count) { fields_.reserve(count); }

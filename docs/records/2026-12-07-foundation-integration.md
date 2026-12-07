@@ -331,7 +331,9 @@ Windows x64 MSVC 共享 Release 的 `caors.math.basic` 和单线程 Emscripten �
 
 ### Data 文本的编码检查时点
 
-Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 的独立消费工程只请求 `serialization_format`。分别把两个字节 `C3 A9` 和单字节 `E9` 传给 `data::value(std::string_view)` 和记录字段名，两组都能从内存值中读回原字节。自描述 JSON 和 MessagePack 均能写出前者，均拒绝写出后者；检查字段名时字段内容固定为布尔值，以区分字段名与内容的错误。[值构造](../../include/caors/data/value.h) · [JSON 格式测试](../../tests/serialization/value/value_json_test.cpp)
+调整前，Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 的独立消费工程只请求 `serialization_format`。分别把两个字节 `C3 A9` 和单字节 `E9` 传给 `data::value(std::string_view)` 和记录字段名，两组都能从内存值中读回原字节。自描述 JSON 和 MessagePack 均能写出前者，均拒绝写出后者；检查字段名时字段内容固定为布尔值，以区分字段名与内容的错误。[值构造](../../include/caors/data/value.h) · [JSON 格式测试](../../tests/serialization/value/value_json_test.cpp)
+
+调整后，Windows x64 clang-cl 静态 Release 的 Data 和 Serialization 共 11 组 CTest 通过。Windows 和单线程 Emscripten 从新安装包单独链接 `caors::data`，均能在构造文本值和发布记录时拒绝非法 UTF-8，并用合法文本完成 Diff/Patch。Data 用例覆盖多字节字符、内嵌零字节、截断编码、代理项、超出 Unicode 范围及 builder 失败后仍可发布原记录。[Data 用例](../../tests/data/value/builder_numeric_test.cpp) · [安装消费](../../tests/installed_package/components/data.cpp)
 
 ### Windows 下返回扩展对齐值的协程
 

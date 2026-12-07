@@ -391,7 +391,7 @@ private:
       if (s->size() > limits_.max_string_bytes)
         return fail(large());
       if (k == string)
-        out = value{*s};
+        out = value::text(*s).value();
       else {
         auto id = identity::guid::parse(*s);
         if (!id)
@@ -688,7 +688,7 @@ private:
             } else if constexpr (std::same_as<T, std::string_view>) {
               if (v.size() > limits_.max_string_bytes)
                 return fail(large());
-              out = value{v};
+              out = value::text(v).value();
             } else if constexpr (!std::same_as<T, std::monostate>)
               out = value{v};
             return true;

@@ -45,6 +45,8 @@
 
 - Jobs 的 `ctx.fail()` 只跳过依赖失败节点的后继。独立分支继续，图在收尾后报告 `failed`。需要停止整张图时，由持有 `job_run` 的调用方请求取消。宿主与插件需一起重编译。[Jobs 关闭与失败传播](docs/reference/jobs.md#驱动与关闭)
 
+- Data 的文本值改用 `data::value::text()` 构造。无效 UTF-8 在创建值或写入记录字段时返回错误，JSON 与 MessagePack 继续校验读写输入。[迁移说明](docs/guides/upgrade-v0-10.md#构造存档文本)
+
 - Async 的动态协程帧默认使用 CAORS Memory。游戏可在协程签名中声明 `async::frame_resource` 来指定本次任务的帧资源；宿主和插件须一起重编译。[协程帧的内存资源](docs/reference/tasks.md#协程帧的内存资源)
 
 - 手动执行器、串行执行器和线程池默认在预约时按需增加续体席位。普通队列仍有容量上限，显式传入的续体容量（包括零）也是固定上限。执行器布局和构造接口有变化，宿主与插件须一起重编译。[Execution 容量与关闭](docs/reference/tasks.md#execution-手动执行器)

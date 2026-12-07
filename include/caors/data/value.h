@@ -73,8 +73,8 @@ public:
   explicit value(float v) noexcept : data_(v) {}
   explicit value(double v) noexcept : data_(v) {}
   explicit value(identity::guid v) noexcept : data_(v) {}
-  /** @brief 复制字节串，保留未知字段文本且不驻留。 */
-  CAORS_API explicit value(std::string_view text);
+  /** @brief 复制 UTF-8 文本，保留内嵌零字节。无效编码返回 invalid_argument。 */
+  [[nodiscard]] static CAORS_API result<value> text(std::string_view input);
   explicit value(core::shared_byte_buffer bytes) noexcept : data_(std::move(bytes)) {}
   value(const value&) = default;
   value(value&& other) noexcept : data_(std::move(other.data_)) { other.data_.emplace<0>(); }
@@ -83,7 +83,7 @@ public:
     return *this;
   }
 
-  /** @brief 复制字段并按字节名称排序；重复名称返回错误。nil type 表示无类型记录。 */
+  /** @brief 复制字段并按字节名称排序；非法 UTF-8 或重复名称返回错误。nil type 表示无类型记录。 */
   [[nodiscard]] static CAORS_API result<value> record(identity::guid type,
                                                       std::span<const record_field> fields);
   /** @brief 复制有序元素。身份模式要求每项有唯一非 nil GUID，位置模式要求所有 GUID 为 nil。 */

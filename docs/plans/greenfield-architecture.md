@@ -67,7 +67,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 | --- | --- | --- |
 | 4–5 · P12（ADR-001） | Data 区分 f32/f64，支持 NaN/Inf 和带显式 payload 路径的 Tagged 值。验证逻辑相等与哈希、局部 Patch 失败原子性，并用固定格式样本验证无损往返或明确拒绝。 | [P12 记录](../records/2026-12-07-greenfield-p12.md)验证原生浮点经两种自描述格式往返及标签失配回滚。按 V-S06 验收逻辑值。已复验[256 层读写、Patch 与释放](../records/2026-12-07-foundation-integration.md#值树深度与小栈读取)。Diff 的预算入口、超限与重试已完成[专项复验](../records/2026-12-07-foundation-integration.md#四项契约的专项复验)。 |
 
-V-D01 的 UTF-8 校验位置待定。当前 Data 会复制传入的文本和字段名，自描述 JSON 与 MessagePack 在写出时检查编码。[安装包实测](../records/2026-12-07-foundation-integration.md#data-文本的编码检查时点)
+V-D01 已确定由 Data 在文本值和记录字段进入时检查 UTF-8；JSON 和 MessagePack 在读写边界独立检查。游戏处理失败，原始字节使用二进制值。[Data 参考](../reference/data.md)
 
 Math 的受检计算已覆盖向量与四元数归一化、正交和透视相机参数、视口正反投影及齐次除法检查。透视相机允许用正无穷表示无限远面，编辑器与渲染器共用同一约定。[数学参考](../reference/math.md)
 

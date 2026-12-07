@@ -15,7 +15,8 @@ constexpr auto id = guid::literal("41763c2f-8a8e-4c4a-ba9e-34edbc7a3ea5");
 TEST_CASE("自描述 MessagePack 保留全部逻辑种类和空容器身份", "[serialization][messagepack]") {
   const std::array bytes{std::byte{0}, std::byte{0xff}};
   const auto record =
-      value::record(id, std::array{data::record_field{"name", value{"玩家"}}}).value();
+      value::record(id, std::array{data::record_field{"name", value::text("玩家").value()}})
+          .value();
   const auto identified = value::sequence(data::sequence_mode::identified,
                                           std::array{data::sequence_element{id, record}})
                               .value();
@@ -33,7 +34,7 @@ TEST_CASE("自描述 MessagePack 保留全部逻辑种类和空容器身份", "[
                         value{std::numeric_limits<double>::infinity()},
                         value{std::numeric_limits<float>::quiet_NaN()},
                         value{id},
-                        value{"关卡"},
+                        value::text("关卡").value(),
                         value{core::shared_byte_buffer::copy(bytes)},
                         record,
                         identified,

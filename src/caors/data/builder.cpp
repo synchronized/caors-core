@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/builder.h"
+#include "../detail/utf8.h"
 #include "map_key_order.h"
 
 #include <algorithm>
@@ -20,6 +21,8 @@ auto invalid() { return unexpected{error{errc::invalid_argument}}; }
 } // namespace
 
 result<void> record_builder::insert(std::string_view name, value content) {
+  if (!caors::detail::is_valid_utf8(name))
+    return invalid();
   auto pos =
       fields_.empty() || fields_.back().name < name ? fields_.end() : field_at(fields_, name);
   if (pos != fields_.end() && pos->name == name)
@@ -30,6 +33,8 @@ result<void> record_builder::insert(std::string_view name, value content) {
 }
 
 result<void> record_builder::set(std::string_view name, value content) {
+  if (!caors::detail::is_valid_utf8(name))
+    return invalid();
   auto pos = field_at(fields_, name);
   if (pos == fields_.end() || pos->name != name)
     return invalid();

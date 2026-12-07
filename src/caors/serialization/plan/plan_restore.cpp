@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../detail/utf8.h"
+#include "../../detail/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
@@ -391,7 +391,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
         const auto name = *input.field_name(i);
         if (name.size() > options.max_string_bytes)
           return failure(std::make_error_code(std::errc::value_too_large));
-        if (!detail::is_valid_utf8(name))
+        if (!caors::detail::is_valid_utf8(name))
           return failure(errc::invalid_argument);
         const auto field = fields->find(name);
         const auto value = *input.at(i);

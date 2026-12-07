@@ -20,7 +20,7 @@ TEST_CASE("Core 值保留数值种类并规范化浮点相等与哈希", "[core]
 }
 
 TEST_CASE("记录复制未知字段并按名称排序，子句柄可独立持有", "[core]") {
-  std::array fields{record_field{"z", value{"last"}}, record_field{"a", value{3}}};
+  std::array fields{record_field{"z", value::text("last").value()}, record_field{"a", value{3}}};
   auto root = value::record({}, fields);
   REQUIRE(root);
   CHECK(root->as_record()->fields.front().name == "a");

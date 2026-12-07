@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/data/value.h"
+#include "../detail/utf8.h"
 #include "caors/containers/set.h"
 #include "map_key_order.h"
 
@@ -27,7 +28,11 @@ void mix(std::size_t& hash, std::size_t part) noexcept {
 
 bool value::is_map_key() const noexcept { return is_map_key_kind(kind()); }
 
-value::value(std::string_view text) : data_(publish<containers::string>(text)) {}
+result<value> value::text(std::string_view input) {
+  if (!caors::detail::is_valid_utf8(input))
+    return unexpected{error{errc::invalid_argument}};
+  return value{publish<containers::string>(input)};
+}
 
 const record_field* value::find_field(std::string_view name) const noexcept {
   const auto* record = as_record();
@@ -38,6 +43,9 @@ const record_field* value::find_field(std::string_view name) const noexcept {
 }
 
 result<value> value::record(identity::guid type, std::span<const record_field> fields) {
+  for (const auto& field : fields)
+    if (!caors::detail::is_valid_utf8(field.name))
+      return unexpected{error{errc::invalid_argument}};
   value_record node{type, {fields.begin(), fields.end()}};
   std::ranges::sort(node.fields, {}, &record_field::name);
   if (std::ranges::adjacent_find(node.fields, {}, &record_field::name) != node.fields.end())
