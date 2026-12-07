@@ -8,8 +8,7 @@
 namespace caors::integration {
 
 /** @brief 向正在构建的一代登记一个内建数学类型的固定 GUID 和可编辑属性。 */
-template <typename T>
-  requires requires { detail::math_description<T>::identity; }
+template <detail::described_math_type T>
 [[nodiscard]] CAORS_LOCAL error register_math_type(meta::registry_builder& builder) {
   return detail::add_math_type<T>(builder, [](auto&) {});
 }

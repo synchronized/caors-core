@@ -8,6 +8,7 @@ enable_testing()
 
 add_subdirectory(../components components)
 add_subdirectory(../math_component math_component)
+add_subdirectory(../math_identity_component math_identity_component)
 add_subdirectory(../math_meta_component math_meta_component)
 add_subdirectory(../math_serialization_component math_serialization_component)
 add_subdirectory(../save_inspector save_inspector)

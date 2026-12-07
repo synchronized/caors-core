@@ -8,6 +8,12 @@
 
 数学值类型使用 C++ 标准库与 GLM。反射注册、序列化等运行期能力由上层按需包含对应适配头。
 
+## 只读取数学类型的名称与 GUID
+
+游戏可单独请求并链接 `caors::math_identity`，包含 `caors/integration/math_identity.h`。例如，`identity::declared_type_name<math::vec3>()` 返回 `caors.math.vec3`，`identity::declared_type_guid<math::vec3>()` 可在编译期读取已有的持久化 GUID。相同原生类型的别名（包括 `glm::vec3`）共享身份，单精度和双精度类型各有自己的 GUID。
+
+使用这些类型做身份查询或原生反射的翻译单元、宿主和插件，要在首次实例化前包含同一声明头。数学反射及数学存档适配已包含它；宿主和插件交换原生对象仍应遵守类型键绑定约定。[独立消费用例](../../tests/installed_package/math_identity_component/game.cpp)
+
 ## 头文件
 
 链接 `caors::caors` 后可通过 `<caors/math/config.h>` 使用固定版本的 GLM。该头检查紧凑 CPU 布局、右手坐标和零到一的裁剪深度。库和调用方须共用这些约定。根命名空间的矩阵别名直接使用 GLM 的紧凑方阵。[依赖与构建](../guides/third-party-dependencies.md)

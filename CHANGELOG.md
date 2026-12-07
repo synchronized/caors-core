@@ -10,6 +10,7 @@
 ## Unreleased
 
 - 编辑器可通过 `caors::memory_containers` 保存存活分配及其标签和源码位置，场景释放后仍可查看。已有记录数组接口也改为在索引锁外扩容。[用法](docs/reference/memory.md#保存存活分配快照)
+- 游戏可独立请求 `math_identity`，在编译期读取 37 个内建数学类型的既有名称和 GUID。[类型声明用法](docs/reference/math.md#只读取数学类型的名称与-guid)
 - 安装包可独立请求 `jobs` 与 `async_jobs`，分别用于 CPU 作业调度和协程等待作业图。[组件用法](docs/reference/jobs.md#并行算法与协程)
 - 游戏协程可通过 `caors::events_async` 等待下一次事件，等待完成或取消时自动断开订阅。[等待事件](docs/reference/events.md#在协程中等待下一次事件)
 - 新增 `caors::events_execution`，游戏可将指定事件订阅投递到目标执行器。投递被拒绝时可保留原工作项，稍后单独重试。[订阅用法](docs/reference/events.md#在指定执行器处理事件)

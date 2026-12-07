@@ -12,6 +12,7 @@ else()
   # 缩短仓内消费工程的中间路径，供 Windows MSBuild 在嵌套工作树中构建。
   add_subdirectory(components "${PROJECT_BINARY_DIR}/tests/components")
   add_subdirectory(math_component "${PROJECT_BINARY_DIR}/tests/math_cons")
+  add_subdirectory(math_identity_component "${PROJECT_BINARY_DIR}/tests/math_identity_cons")
   add_subdirectory(math_meta_component "${PROJECT_BINARY_DIR}/tests/math_meta_cons")
   add_subdirectory(math_serialization_component "${PROJECT_BINARY_DIR}/tests/math_save_cons")
   add_subdirectory(save_inspector "${PROJECT_BINARY_DIR}/tests/save_tool")

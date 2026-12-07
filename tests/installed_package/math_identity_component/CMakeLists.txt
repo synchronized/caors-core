@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+cmake_minimum_required(VERSION 3.23)
+project(caors_math_identity_consumer LANGUAGES CXX)
+enable_testing()
+if(TARGET caors)
+  set(runtime caors)
+else()
+  find_package(caors CONFIG REQUIRED COMPONENTS math_identity)
+  if(TARGET caors::caors)
+    message(FATAL_ERROR "独立请求 math_identity 时意外导入了聚合目标")
+  endif()
+  set(runtime caors_runtime::caors)
+endif()
+
+get_target_property(runtime_type ${runtime} TYPE)
+if(runtime_type STREQUAL "SHARED_LIBRARY")
+  add_library(math_identity_peer SHARED peer.cpp)
+  set_target_properties(math_identity_peer PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON CXX_VISIBILITY_PRESET default)
+else()
+  add_library(math_identity_peer STATIC peer.cpp)
+endif()
+target_link_libraries(math_identity_peer PRIVATE caors::math_identity)
+add_executable(math_identity_consumer game.cpp)
+target_link_libraries(math_identity_consumer PRIVATE caors::math_identity math_identity_peer)
+add_test(NAME caors.component.math_identity COMMAND math_identity_consumer)
+if(WIN32)
+  set_tests_properties(caors.component.math_identity PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
+endif()

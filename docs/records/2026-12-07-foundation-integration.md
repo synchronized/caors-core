@@ -280,3 +280,9 @@ Windows x64 MSVC 共享 Release 的专项连续通过 25 次，包含另一线�
 从 Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 各自的新安装目录分别配置两个独立工程。每次只请求并链接 `jobs` 或 `async_jobs`，同时关闭 GLM 查找。纯 Jobs 消费程序提交四项分块计算，关闭队列后排空，每项执行一次。协程消费程序启动两个作业观察者，撤回其中一个，作业仍在工作队列执行一次，另一位观察者在游戏队列取得成功终态，最后运行时和调度器均排空。[作业调度](../../tests/installed_package/components/jobs.cpp) · [协程等待](../../tests/installed_package/components/async_jobs.cpp)
 
 Windows 的调度器回归及 Web 协议测试通过。Web 独立工程首次遗漏异常配置，取消用例在抛异常时中止；按 Web 指南设置编译选项 `-fexceptions` 和链接选项 `-sDISABLE_EXCEPTION_CATCHING=0` 后，两个独立工程均通过。[Web 安装消费](../guides/emscripten.md)
+
+### 数学身份与场景宿主验证
+
+从上一版注册表逐项核对 37 组原生类型、名称及 GUID，三者均与新声明一致。Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 的新安装包分别在独立工程中只请求 math_identity、math_meta 或 math_serialization，编译运行身份查询、反射编辑及数学存档读写。身份查询在另一翻译单元使用 GLM 原生别名；Windows 使用独立 DLL，Web 使用静态库。[身份消费](../../tests/installed_package/math_identity_component/game.cpp)
+
+[场景宿主](../../examples/serialization/scene/host.cpp)载入模块登记的私有玩家类型，将示例版本 1 的可选字段 points 迁移为版本 2 的可选字段 score，恢复 41 后用反射改为 42，再经 MessagePack 保存并重读。宿主让协程先挂起等待作业，在关闭两个队列后排空，核对作业成功与运行时排空。Windows 在离开场景函数后关闭 DLL，通过卸载回调确认实际卸载。Web 将同一模块静态编入宿主。场景两端各连续通过 10 次；Windows 另复跑了并发读档中排空线程池的插件寿命测试 10 次。此处验证的是本版示例的 Schema 迁移，整版平台矩阵和发布验收仍待执行。
