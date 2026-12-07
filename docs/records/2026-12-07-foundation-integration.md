@@ -184,3 +184,9 @@ Windows x64 MSVC 19.41 共享 Release 运行 `caors_async_runtime_test "[scene],
 未提交任务释放后，默认资源的存活字节回到基线；显式资源分配的帧在正常恢复或取消后均已归还，释放时使用原来的指针、大小和对齐。创建帧时注入 OOM，调用点收到 `std::bad_alloc`，关闭执行器后直接进入停止状态。取得帧内存后注入实参移动异常，分配的块也归还原资源。成员协程持有 64 字节对齐的结果，工作线程释放了在调用线程申请的帧。对齐用例覆盖 promise 内的结果；跨挂起点的过对齐局部对象按[使用约定](../reference/tasks.md#协程帧的内存资源)处理。[用例](../../tests/async/runtime/frame_resource_test.cpp)
 
 单线程 Emscripten 静态 Release 的帧资源用例通过四项、47 个断言，`caors.web.protocol` 和 `caors.async.frame` 通过。全新 Windows 安装包的外部协程程序向任务传入自己的 PMR，`caors.installed_coroutine_consumer` 通过。Clang 以 `-fno-exceptions` 对帧实现和已有 Async 无异常探针通过语法检查。Linux 共享库及 sanitizer 运行结果仍待运行模块合并前的集成批次核实。[安装消费](../../tests/installed_package/consumer/coroutine.cpp)
+
+### Jobs 节点失败与关闭排空
+
+在 `0d3f5d48` 的调度器上新增分支图用例后，失败节点使独立分支的两个回调均未执行，宿主协助执行时也过早收到了完成通知。修正后分别交换两个根节点的次序，由自动调度单独驱动或先经宿主 `pump(1)` 协助。调度器和执行器均已关闭时，独立分支仍执行两个回调，失败分支的直接、间接与多前驱后继均跳过，完成回调只收到一次 `failed`，最终排空。双 worker 用例在两个节点同时进入回调后关闭接纳，分别检查继续运行和整图取消；在途节点退出后才发布终态，已报告的失败优先。[调度器用例](../../tests/jobs/scheduler/scheduler_test.cpp)
+
+Windows x64 MSVC 19.41 共享 Release 运行 `caors_jobs_scheduler_test "[jobs.failure]"`，两项用例的 100 个断言通过；`caors.jobs.scheduler` 整组 CTest 连续通过 25 次。单线程 Emscripten 静态 Release 的分支图用例通过 78 个断言，`caors.web.protocol` 通过。Linux 并发及 sanitizer 留到运行模块合并前的集成批次复验。

@@ -15,7 +15,8 @@ Jobs 在宿主提供的 Execution 执行器上运行同步、无异常的 CPU �
 
 - `scheduler(target, batch_size, max_pumps)` 借用目标执行器，每个图同时最多安排 `max_pumps` 个自动执行轮次，每轮最多执行 `batch_size` 个节点。单个节点不可抢占。
 - `pump(n)` 让调用线程跨活动图轮换，最多运行 n 个就绪节点。原生外部线程可调用 `run.wait()` 纯等待，或调用 `scheduler.help_until(run)` 协助执行。作业内拒绝嵌套驱动或阻塞等待。单线程 Web 由宿主按帧预算轮询手动执行器或协助运行节点，`wait/help_until` 返回 `forbidden`。
-- `request_cancel()` 请求协作停止，`ctx.stop_requested()` 可在长循环中检查。`ctx.fail()` 标记业务失败。尚未开始的节点跳过，已开始的节点退出后才发布最终状态。已产生的副作用由业务管理。
+- 节点调用 `ctx.fail()` 标记自身失败。调度器跳过直接或间接依赖它的节点，包括同时依赖成功与失败前驱的汇合节点。独立分支继续运行，全部收尾后图报告 `job_status::failed`。
+- `run.request_cancel()` 作用于整张图。尚未开始的节点都跳过，在途节点可用 `ctx.stop_requested()` 检查取消并自行收尾。自己的 `ctx.fail()` 也使本节点的查询返回真。已有节点报告失败时，最终状态为 `failed`；其余被取消的图报告 `cancelled`。已产生的副作用由业务管理。
 - `run.on_complete(...)` 的回调在锁外执行一次，已完成时在登记线程立即调用。`scheduler.close()` 关闭新接纳。继续驱动到 `scheduler.drained()`，确保完成回调和此前排队的执行轮次也都结束，然后销毁调度器和执行器。
 
 ## 并行算法与协程

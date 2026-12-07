@@ -53,7 +53,7 @@ struct run_state {
   run_state(std::shared_ptr<scheduler_state> scheduler, std::shared_ptr<graph_data> data)
       : owner(std::move(scheduler)), graph(std::move(data)), indegrees(graph->indegrees),
         batch_of(indegrees.size()), taken(indegrees.size()), remaining(indegrees.size()) {
-    ready_nodes.reserve(remaining);
+    resolved_nodes.reserve(remaining);
     posted.reserve(remaining);
     for (const auto& level : graph->levels) {
       const auto size = (std::min)(owner->budget, 1 + (level.size() - 1) / owner->max_pumps);
@@ -78,24 +78,28 @@ struct run_state {
   std::vector<bool> taken;
   std::vector<job_id> members;
   std::vector<batch> batches;
-  std::vector<job_id> ready_nodes;
+  std::vector<job_id> resolved_nodes;
   std::vector<std::size_t> posted;
   std::vector<execution::continuation_permit> permits;
   std::vector<callback> callbacks;
   std::size_t next_node{}, next_batch{}, ready_count{}, remaining{}, running{}, active_pumps{};
   job_status status{job_status::pending};
-  std::atomic<job_status> intent{job_status::running};
+  std::atomic<bool> cancel_requested{};
+  bool any_failed{};
 
   void make_ready(job_id id) noexcept {
-    ready_nodes.push_back(id);
+    resolved_nodes.push_back(id);
     ++ready_count;
     auto index = batch_of[id];
+    ++batches[index].available;
+    resolve_batch_member(index);
+  }
+  void resolve_batch_member(std::size_t index) noexcept {
     auto& b = batches[index];
-    ++b.available;
-    if (--b.waiting == 0)
+    if (--b.waiting == 0 && b.available)
       posted.push_back(index);
   }
-  bool available() const noexcept { return intent == job_status::running && ready_count; }
+  bool available() const noexcept { return !cancel_requested && ready_count; }
   job_id take(job_id id) noexcept {
     taken[id] = true;
     --ready_count;
@@ -105,23 +109,48 @@ struct run_state {
     return id;
   }
   job_id take_next() noexcept {
-    while (taken[ready_nodes[next_node]])
+    while (taken[resolved_nodes[next_node]])
       ++next_node;
-    return take(ready_nodes[next_node++]);
+    return take(resolved_nodes[next_node++]);
+  }
+  void skip_dependents(job_id failed) noexcept {
+    // 每个节点仅在可运行或确定跳过时入列一次。用新增的尾部逐层传播失败，无需递归或额外分配。
+    const auto first_skipped = resolved_nodes.size();
+    auto skip_children = [&](job_id parent) {
+      for (auto child : graph->edges[parent]) {
+        if (taken[child])
+          continue;
+        taken[child] = true;
+        --remaining;
+        resolve_batch_member(batch_of[child]);
+        resolved_nodes.push_back(child);
+      }
+    };
+    skip_children(failed);
+    for (auto i = first_skipped; i < resolved_nodes.size(); ++i)
+      skip_children(resolved_nodes[i]);
   }
   void execute(job_id id) noexcept {
+    std::atomic<bool> failed{};
     {
       job_guard guard;
-      job_context ctx{*this};
+      job_context ctx{cancel_requested, failed};
       graph->jobs[id](ctx);
     }
     std::lock_guard lock{owner->mutex};
     --running;
     --remaining;
-    if (intent == job_status::running)
-      for (auto successor : graph->edges[id])
-        if (!--indegrees[successor])
-          make_ready(successor);
+    if (failed)
+      any_failed = true;
+    if (!cancel_requested) {
+      if (failed) {
+        skip_dependents(id);
+      } else {
+        for (auto successor : graph->edges[id])
+          if (!taken[successor] && !--indegrees[successor])
+            make_ready(successor);
+      }
+    }
     owner->changed.notify_all();
   }
   // 每组完全就绪的节点提供一次有预算的驱动机会。普通队列满或关闭后仍可兑现。
@@ -132,7 +161,7 @@ struct run_state {
       std::size_t index;
       {
         std::lock_guard lock{s.mutex};
-        if (terminal(run->status) || run->intent != job_status::running ||
+        if (terminal(run->status) || run->cancel_requested ||
             run->next_batch == run->posted.size() || run->active_pumps == s.max_pumps)
           return;
         index = run->posted[run->next_batch++];
@@ -179,11 +208,13 @@ struct run_state {
     job_status final;
     {
       std::lock_guard lock{s.mutex};
-      final = run->intent.load();
-      if (terminal(run->status) || run->running || (run->remaining && final == job_status::running))
+      if (terminal(run->status) || run->running || (run->remaining && !run->cancel_requested))
         return;
-      if (final == job_status::running)
-        final = job_status::succeeded;
+      final = job_status::succeeded;
+      if (run->any_failed)
+        final = job_status::failed;
+      else if (run->cancel_requested)
+        final = job_status::cancelled;
       run->status = final;
       run->graph->busy.store(false);
       notify.swap(run->callbacks);
@@ -250,8 +281,8 @@ result<job_graph, job_error> job_graph_builder::build() && {
   data->edges = std::move(edges_);
   return job_graph{std::move(data)};
 }
-bool job_context::stop_requested() const noexcept { return run_.intent != job_status::running; }
-void job_context::fail() noexcept { run_.intent.store(job_status::failed); }
+bool job_context::stop_requested() const noexcept { return failed_ || cancelled_; }
+void job_context::fail() noexcept { failed_ = true; }
 job_status job_run::status() const noexcept {
   std::lock_guard lock{state_->owner->mutex};
   return state_->status;
@@ -260,9 +291,7 @@ bool job_run::ready() const noexcept { return terminal(status()); }
 bool job_run::request_cancel() const noexcept {
   {
     std::lock_guard lock{state_->owner->mutex};
-    auto expected = job_status::running;
-    if (terminal(state_->status) ||
-        !state_->intent.compare_exchange_strong(expected, job_status::cancelled))
+    if (terminal(state_->status) || state_->cancel_requested.exchange(true))
       return false;
   }
   detail::run_state::finish(state_);

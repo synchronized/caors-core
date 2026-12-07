@@ -5,6 +5,7 @@
 
 #include "caors/base/result.h"
 #include "caors/core/unique_function.h"
+#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -27,15 +28,17 @@ enum class job_error {
 /** @brief 单个节点在本次执行中的协作取消和失败入口，仅在调用期间有效。 */
 class CAORS_API job_context {
 public:
-  /** @brief 查询本次图是否已被请求取消或标记失败。 */
+  /** @brief 查询本节点是否已标记失败，或整张图是否已请求取消。 */
   bool stop_requested() const noexcept;
-  /** @brief 标记本次图失败并停止启动剩余节点。 */
+  /** @brief 标记本节点失败。其依赖后继会跳过，独立分支可继续。 */
   void fail() noexcept;
 
 private:
   friend struct detail::run_state;
-  explicit job_context(detail::run_state& run) : run_(run) {}
-  detail::run_state& run_;
+  job_context(const std::atomic<bool>& cancelled, std::atomic<bool>& failed) noexcept
+      : cancelled_(cancelled), failed_(failed) {}
+  const std::atomic<bool>& cancelled_;
+  std::atomic<bool>& failed_;
 };
 /** @brief 同步、无异常的 CPU 作业。 */
 using job_function = core::unique_function<void(job_context&) noexcept>;

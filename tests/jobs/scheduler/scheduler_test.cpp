@@ -109,6 +109,68 @@ TEST_CASE("取消或失败跳过后继，完成回调恰好一次且可重入查
   CHECK_FALSE(run->request_cancel());
   CHECK(s.drained());
 }
+TEST_CASE("节点失败沿依赖边传播，关闭后独立分支仍能排空", "[jobs.failure]") {
+  // 宽批次同时包含应跳过与可执行的节点；一轮只协助一个节点可观察中间状态。
+  const bool assist = GENERATE(false, true);
+  const bool fail_first = GENERATE(false, true);
+  manual_executor queue{0};
+  scheduler s{executor_ref{queue}, 2, 1};
+  job_graph_builder builder;
+  int blocked{}, independent{}, notifications{};
+  bool local_stop{}, unrelated_stop{};
+  auto fail = [&](job_context& ctx) noexcept {
+    auto copy = ctx;
+    copy.fail();
+    local_stop = ctx.stop_requested();
+  };
+  auto succeed = [&](job_context& ctx) noexcept {
+    unrelated_stop = ctx.stop_requested();
+    ++independent;
+  };
+  auto first = fail_first ? builder.add(fail) : builder.add(succeed);
+  auto second = fail_first ? builder.add(succeed) : builder.add(fail);
+  auto bad = fail_first ? first : second;
+  auto root = fail_first ? second : first;
+  auto skip = [&](job_context&) noexcept { ++blocked; };
+  auto left = builder.add(skip), right = builder.add(skip), merge = builder.add(skip);
+  auto leaf = builder.add([&](job_context&) noexcept { ++independent; });
+  REQUIRE(builder.precede(bad, left));
+  REQUIRE(builder.precede(left, right));
+  REQUIRE(builder.precede(left, merge));
+  REQUIRE(builder.precede(right, merge));
+  REQUIRE(builder.precede(root, merge));
+  REQUIRE(builder.precede(root, leaf));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  job_status observed{};
+  run->on_complete(
+      caors::core::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
+        observed = status;
+        ++notifications;
+      }});
+  s.close();
+  queue.close();
+  CHECK(s.submit(*graph).error() == job_error::closed);
+  if (assist) {
+    CHECK(s.pump(1) == 1);
+    CHECK_FALSE(run->ready());
+    CHECK(notifications == 0);
+  }
+  while (queue.poll()) {
+  }
+  CHECK(local_stop);
+  CHECK_FALSE(unrelated_stop);
+  CHECK(independent == 2);
+  CHECK(blocked == 0);
+  CHECK(run->status() == job_status::failed);
+  CHECK(notifications == 1);
+  CHECK(observed == job_status::failed);
+  CHECK(s.drained());
+  CHECK(queue.state() == executor_state::stopped);
+}
+
 TEST_CASE("有限协助轮换多个图，固定分块归约与执行顺序无关") {
   manual_executor q{0, 12};
   scheduler s{executor_ref{q}, 2, 1};
@@ -214,6 +276,45 @@ TEST_CASE("取消在途节点后等待真实退出才发布终态") {
   CHECK(cleaned);
   CHECK_FALSE(successor);
   REQUIRE(pool.join());
+}
+TEST_CASE("在途失败和整图取消都等待节点退出，失败优先", "[jobs.failure]") {
+  const bool cancel = GENERATE(false, true);
+  thread_pool pool{{.worker_count = 2, .queue_capacity = 0}};
+  scheduler s{executor_ref{pool}, 1, 2};
+  std::latch entered{2}, release{1};
+  bool sibling_stopped{}, child_ran{};
+  job_graph_builder builder;
+  builder.add([&](job_context& ctx) noexcept {
+    entered.count_down();
+    release.wait();
+    ctx.fail();
+  });
+  auto sibling = builder.add([&](job_context& ctx) noexcept {
+    entered.count_down();
+    release.wait();
+    sibling_stopped = ctx.stop_requested();
+  });
+  auto child = builder.add([&](job_context&) noexcept { child_ran = true; });
+  REQUIRE(builder.precede(sibling, child));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  entered.wait();
+  s.close();
+  pool.close();
+  if (cancel) {
+    CHECK(run->request_cancel());
+    CHECK_FALSE(run->request_cancel());
+  }
+  CHECK_FALSE(run->ready());
+  CHECK_FALSE(s.drained());
+  release.count_down();
+  REQUIRE(pool.join());
+  CHECK(run->status() == job_status::failed);
+  CHECK(sibling_stopped == cancel);
+  CHECK(child_ran == !cancel);
+  CHECK(s.drained());
 }
 TEST_CASE("两个 worker 并行发布数据，依赖合并后可见") {
   thread_pool pool{{.worker_count = 2, .queue_capacity = 0, .continuation_capacity = 4}};
