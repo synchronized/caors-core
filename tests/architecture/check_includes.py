@@ -14,6 +14,13 @@ ALLOWED = {
     "platform": {"base"},
     "memory": {"base", "platform"},
     "containers": {"base", "memory"},
+    "identity": {"base", "memory", "containers"},
+    "core": {"base", "memory", "containers"},
+}
+# 平台取熵与实际对象类型是两个局部例外，按发起引用的文件审核。
+EXTRA_INCLUDES = {
+    "src/caors/identity/guid/guid.cpp": {"include/caors/platform/secure_random.h"},
+    "include/caors/core/owned_object.h": {"include/caors/identity/type_id.h"},
 }
 SOURCE_SUFFIXES = {".h", ".hpp", ".hh", ".inl", ".ipp", ".tpp", ".c", ".cc", ".cpp", ".cxx"}
 
@@ -54,7 +61,7 @@ def check(root):
     private = root / "src" / "caors"
     errors = []
 
-    def scan(path, owner, via=(), ancestors=()):
+    def scan(path, owner, extra_includes, via=(), ancestors=()):
         for line, name, quoted in includes(path):
             site = f"{path.relative_to(root).as_posix()}:{line}"
             if name.startswith("glm/"):
@@ -69,12 +76,14 @@ def check(root):
                 else:
                     continue
                 if len(parts) > 1 and parts[0] != "detail":
+                    if target.relative_to(root).as_posix() in extra_includes:
+                        continue
                     dependency = parts[0]
                 elif len(parts) == 1 and (public / target.stem).is_dir():
                     dependency = target.stem
                 elif target.is_file() and target != path and target not in ancestors:
                     # config.h 等公共入口按调用模块展开，避免以转发头绕过规则。
-                    scan(target, owner, (*via, site), (*ancestors, path))
+                    scan(target, owner, extra_includes, (*via, site), (*ancestors, path))
                     continue
                 else:
                     continue
@@ -86,10 +95,10 @@ def check(root):
         for tree in (public, private):
             for path in sorted((tree / module).rglob("*")):
                 if path.is_file() and path.suffix in SOURCE_SUFFIXES:
-                    scan(path, module)
+                    scan(path, module, EXTRA_INCLUDES.get(path.relative_to(root).as_posix(), ()))
         umbrella = public / f"{module}.h"
         if umbrella.is_file():
-            scan(umbrella, module)
+            scan(umbrella, module, ())
     return errors
 
 

@@ -7,7 +7,7 @@
 #include "caors/memory/memory_tag.h"
 
 #include "../../detail/process_lifetime.h"
-#include "caors/config.h"
+#include "caors/base/config.h"
 
 #include <atomic>
 #include <cstdlib>

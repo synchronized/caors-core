@@ -85,7 +85,7 @@ CMake 约定的 `CMakeLists.txt`、`caorsConfig.cmake.in` 和生成的包文件�
 
 ### 基础模块的 include 依赖
 
-修改基础层时，在已配置的测试构建目录运行 `ctest -C Release -R "caors[.]architecture" --output-on-failure`。检查使用宿主 Python 3，扫描 Base、Platform、Memory 和 Containers 的公共头、私有头和实现文件，直接依赖遵循[模块依赖表](../plans/greenfield/architecture.md#4-依赖规则与完整白名单)。也可在仓库根目录单独运行 `python tests/architecture/check_includes.py`。
+修改基础层时，在已配置的测试构建目录运行 `ctest -C Release -R "caors[.]architecture" --output-on-failure`。检查使用宿主 Python 3，扫描 Base、Platform、Memory、Containers、Identity 和 Core 的公共头、私有头和实现文件，直接依赖遵循[模块依赖表](../plans/greenfield/architecture.md#4-依赖规则与完整白名单)。其中 GUID v4 的实现可引用平台取熵接口，Core 的 `owned_object.h` 可引用 Identity 的 `type_id.h`。也可在仓库根目录单独运行 `python tests/architecture/check_includes.py`。
 
 检查读取各平台条件分支里的字面量 include，按文件位置解析相对路径，并展开共用转发头。诊断列出文件、行号与违规方向。宏生成的 include、前置声明和链接符号仍靠编译测试与评审核对。组件是否值得新增，以实际调用方所需的编译条件和安装消费用例为据。
 

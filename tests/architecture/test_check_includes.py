@@ -67,6 +67,22 @@ class FoundationIncludesTest(unittest.TestCase):
             "memory -> serialization (#include caors/serialization/native.h)",
         ])
 
+    def test_identity_and_core_exceptions_are_local(self):
+        self.write("src/caors/identity/guid/guid.cpp", '#include <caors/platform/secure_random.h>\n')
+        self.write("include/caors/core/owned_object.h", '#include <caors/identity/type_id.h>\n')
+        self.assertEqual(check(self.root), [])
+        self.write("include/caors/forward.h", '#include <caors/identity/type_id.h>\n')
+        self.write("src/caors/core/byte_buffer.cpp", '#include <caors/forward.h>\n')
+        self.write("include/caors/core/owned_object.h", '#include <caors/identity/string_name.h>\n')
+        self.write("src/caors/identity/runtime/string_name.cpp", '#include <caors/platform/secure_random.h>\n')
+        self.assertEqual(check(self.root), [
+            "src/caors/identity/runtime/string_name.cpp:1: identity -> platform "
+            "(#include caors/platform/secure_random.h)",
+            "include/caors/core/owned_object.h:1: core -> identity (#include caors/identity/string_name.h)",
+            "src/caors/core/byte_buffer.cpp:1 -> include/caors/forward.h:1: core -> identity "
+            "(#include caors/identity/type_id.h)",
+        ])
+
     def test_allowed_edges_and_conditional_branches(self):
         self.write("include/caors/containers/items.h", '#include <caors/memory.h>\n')
         self.write("include/caors/memory.h", '#include "caors/memory/pool.h"\n')
