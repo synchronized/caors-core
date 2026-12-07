@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- `caors::serialization_native` 和 `caors/serialization/native.h` 提供游戏自定义 C++ 类型的注册与存档读写。使用该入口的目标可以关闭 GLM 查找。[原生存档](docs/reference/serialization.md)
+
 - 离线存档工具可通过 `caors::serialization_format` 读写逻辑值，通过 `caors::serialization_schema` 校验契约和迁移字段。[离线消费](docs/reference/serialization.md)
 
 - 游戏可以单独请求并链接 `caors::math_serialization`，用一次数学记录注册完成原生数学对象的读档和反射编辑。[数学存档](docs/reference/math.md#冻结计划的具名记录)

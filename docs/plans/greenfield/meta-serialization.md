@@ -33,7 +33,7 @@ Schema 分别描述 f32/f64、特殊浮点允许策略、Tagged 标签与 payloa
 
 Native plan_set 绑定 registry_ref、schema 版本、codec 配置；冻结前验证字段映射、构造与写入能力、递归类型限制。codec 由 native 定义，借助 Meta 通用 capability 注册；不反向引入。恢复优先构造临时对象并验证，再以 noexcept commit 发布；无法事务提交的类型只提供明确 basic 保证的原地入口，不宣称强保证。直接编码路径必须与 DOM profile 一致。热重载宿主负责迁移与发布，旧 Plan 不跨代复用。
 
-验收 V-S01 无 Meta 格式/Schema 消费；V-S02 golden、边界、恶意输入预算；V-S03 迁移失败与歧义；V-S04 Plan 世代、Codec 版本、原生恢复事务；V-S05 直接/DOM 等价。V-S01 已在 Windows 共享与单线程 Web 静态安装包复验，见[离线存档格式与 Schema](../../records/2026-12-07-foundation-integration.md#离线存档格式与-schema)。其余条目的整体验收仍在计划内。
+验收 V-S01 无 Meta 格式/Schema 消费；V-S02 golden、边界、恶意输入预算；V-S03 迁移失败与歧义；V-S04 Plan 世代、Codec 版本、原生恢复事务；V-S05 直接/DOM 等价。V-S01 已在 Windows 共享与单线程 Web 静态安装包复验，见[离线存档格式与 Schema](../../records/2026-12-07-foundation-integration.md#离线存档格式与-schema)。原生存档可以独立消费，V-S05 的嵌套关卡配置已完成[两种格式的交叉读写复验](../../records/2026-12-07-foundation-integration.md#自定义玩家存档与关卡配置交叉读写)。其余条目的整体验收仍在计划内。
 
 
 ### ADR-001 格式往返

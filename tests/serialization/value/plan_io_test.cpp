@@ -67,6 +67,21 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
   CHECK(*json == R"({"delays":[1,3],"spawn":{"limit":null,"seed":18446744073709551615}})");
   auto saved = plan.capture(host).value();
 
+  SECTION("原生对象和逻辑值按同一契约交叉读写关卡配置") {
+    const auto schema = plan.export_schema().value();
+    const auto native_bytes = ser::messagepack::encode(plan, game).value();
+    CHECK(ser::json::decode(schema, *json).value() == saved);
+    CHECK(ser::messagepack::decode(schema, native_bytes.view()).value() == saved);
+
+    const auto text = ser::json::encode(schema, saved).value();
+    const auto bytes = ser::messagepack::encode(schema, saved).value();
+    encounter from_text, from_bytes;
+    REQUIRE(ser::json::restore_into(plan, from_text, text));
+    REQUIRE(ser::messagepack::restore_into(plan, from_bytes, bytes.view()));
+    CHECK(plan.capture(meta::make_any_ref(plan.root_type(), from_text)).value() == saved);
+    CHECK(plan.capture(meta::make_any_ref(plan.root_type(), from_bytes)).value() == saved);
+  }
+
   SECTION("两种格式的节点支持独立遍历并拥有解析结果") {
     auto json_document = [&] {
       const auto text = ser::json::encode(plan, game).value();
