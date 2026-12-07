@@ -7,17 +7,18 @@
 
 ## Execution 手动执行器
 
-包含 `caors/execution/manual_executor.h`。`execution::manual_executor{4, 2}` 在构造时为四个普通任务和两个续体分别准备席位。可向多个生产者传递 `execution::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
+包含 `caors/execution/manual_executor.h`。`execution::manual_executor{4}` 提供四个普通任务席位。续体席位默认在预约时按需分块增长，执行器保留这些块供后续预约复用，销毁时释放。可向多个生产者传递 `execution::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
 
 - **提交与重试**。使用 `work_item` 保存可移动的无异常回调。`ref.try_post(std::move(item))` 成功后移交任务。返回 `submit_error::full` 时可以保留同一个 `item`，等队列腾出席位后重试。`closed` 表示停止接纳，`invalid` 表示空任务。
+- **续体容量**。`manual_executor{4, continuation_slots::growing(32)}` 在构造时预留 32 个续体席位，用尽后继续增长。`manual_executor{4, 32}` 将续体上限固定为 32，用尽时预约返回 `submit_error::full`。启用异常的构建中，增长时资源抛出 `std::bad_alloc` 会返回 `submit_error::out_of_memory`。禁用异常时，PMR 分配失败遵循资源的终止策略。兑现许可与归还席位均无需分配队列节点。
 - **轮询**。宿主调用 `poll()`、`poll_n(count)` 或 `poll_for(duration)` 执行本轮开始时已入队的任务。各任务按发布顺序执行，回调中新投递的工作留到下轮。并发或重入轮询返回零。时间预算在每个任务开始前检查。
-- **预留与关闭**。在启动外部操作前调用目标执行器的 `reserve_continuation()`。获得的只移动许可可投递一次，也可析构归还。普通队列已满或已经 `close()` 时，已有许可仍能投递有效任务。关闭后宿主继续轮询，直至 `state() == executor_state::stopped`；未使用的许可、正在发布或执行的任务均会推迟排空。销毁前必须结束所有并发访问，排空任务并归还许可。
+- **预留与关闭**。承诺投递完成回调的操作在启动前调用目标执行器的 `reserve_continuation()`。获得的只移动许可可投递一次，也可析构归还。普通队列已满或已经 `close()` 时，已有许可仍能投递有效任务。关闭后宿主继续轮询，直至 `state() == executor_state::stopped`；未使用的许可、正在发布或执行的任务均会推迟排空。销毁前必须结束所有并发访问，排空任务并归还许可。
 
 [公开接口](../../include/caors/execution/manual_executor.h) · [重试与关闭用例](../../tests/execution/manual_executor/manual_executor_test.cpp)
 
 ## Execution 线程池
 
-`execution::thread_pool` 接受 `thread_pool_options`。指定后台线程数、普通队列容量、续体容量和长期内存资源；可选的 `thread_name` 给 worker 设置调试名称，最多使用 15 字节的完整 UTF-8 前缀。任务按发布顺序出队，多个 worker 的执行和完成顺序取决于调度。
+`execution::thread_pool` 接受 `thread_pool_options`。可指定后台线程数、普通队列容量、续体策略和长期内存资源；可选的 `thread_name` 给 worker 设置调试名称，最多使用 15 字节的完整 UTF-8 前缀。任务按发布顺序出队，多个 worker 的执行和完成顺序取决于调度。
 
 ```cpp
 using namespace caors::execution;
@@ -60,7 +61,7 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 ## Execution 定时器
 
-`execution::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，因此目标须配置续体容量。返回 `submit_error::full` 或 `closed` 时，调用方仍持有任务。
+`execution::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，预约遵循目标的续体策略。接纳失败时，调用方仍持有任务。
 
 - **到期**。服务把工作项投递给指定的执行器。目标关闭后仍能接收先前预留的投递。手动执行器需要另行调用 `target.poll()` 运行回调。
 - **取消**。`timers.cancel(handle)` 返回 `true` 表示取回了待调度任务。三参数 `schedule_at` 直接归还许可；若通过第四个参数提供了取消回调，主动取消或关闭服务会使用这张许可，将取消回调排到原执行器。若到期方已经取走任务，取消返回 `false`。句柄只在原服务存活期间使用。当前实现使用最小堆调度到期任务，按句柄取消需要线性时间。

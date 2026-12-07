@@ -319,9 +319,12 @@ result<job_run, job_error> scheduler::submit(const job_graph& graph) {
   run->permits.reserve(run->batches.size());
   for (std::size_t i = 0; i < run->batches.size(); ++i) {
     auto permit = s.target.reserve_continuation();
-    if (!permit)
+    if (!permit) {
+      if (permit.error() == execution::submit_error::out_of_memory)
+        return unexpected{job_error::out_of_memory};
       return unexpected{permit.error() == execution::submit_error::closed ? job_error::closed
                                                                           : job_error::full};
+    }
     run->permits.push_back(std::move(*permit));
   }
   {

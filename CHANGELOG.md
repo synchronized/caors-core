@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 手动执行器、串行执行器和线程池默认在预约时按需增加续体席位。普通队列仍有容量上限，显式传入的续体容量（包括零）也是固定上限。执行器布局和构造接口有变化，宿主与插件须一起重编译。[Execution 容量与关闭](docs/reference/tasks.md#execution-手动执行器)
+
 - 同步订阅的 `signal`、`sink`、`connection` 和 `scoped_connection` 从 `caors::core` 迁至 `caors::events`。原 `caors/core/{signal,sink,connection}.h` 改为 `caors/events/` 下的同名头，宿主和插件需一起重编译。可单独链接 `caors::events`。[Events 参考](docs/reference/events.md)
 
 - 普通 C++ 类型的 `type_id` 默认属于本模块的本次加载。插件共享业务类型和自定义能力时，宿主先调用 `identity::declare_shared_type<T>()`，插件在首次查询前调用 `identity::bind_shared_type(key)`。宿主和插件需要一起重编译。[插件接入](docs/guides/plugin-integration.md#共享原生类型)

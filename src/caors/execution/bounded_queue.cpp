@@ -6,6 +6,7 @@
 #include "scoped_binding.h"
 
 #include <algorithm>
+#include <new>
 
 namespace caors::execution {
 namespace {
@@ -19,14 +20,19 @@ std::optional<executor_ref> current_executor() noexcept {
 namespace detail {
 
 bounded_queue::bounded_queue(executor_ref executor, std::size_t queue_capacity,
-                             std::size_t continuation_capacity,
+                             continuation_slots continuation_capacity,
                              caors::memory::memory_resource& resource,
-                             std::condition_variable* wake, serial_dispatch* serial)
+                             std::condition_variable* wake, executor_ref* serial)
     : executor_(executor), normal_slots_(queue_capacity, &resource),
-      continuation_slots_(continuation_capacity, &resource), wake_(wake), serial_(serial) {
+      initial_slots_(continuation_capacity.initial_capacity, &resource), extra_blocks_(&resource),
+      allow_growth_(continuation_capacity.allow_growth), wake_(wake), serial_(serial) {
   for (auto& entry : normal_slots_)
     entry.next = std::exchange(normal_free_, &entry);
-  for (auto& entry : continuation_slots_) {
+  link_continuations(initial_slots_);
+}
+
+void bounded_queue::link_continuations(std::span<continuation_slot> slots) noexcept {
+  for (auto& entry : slots) {
     entry.owner = this;
     entry.continuation = true;
     entry.next = std::exchange(continuation_free_, &entry);
@@ -40,6 +46,10 @@ bounded_queue::~bounded_queue() {
 
 result<bounded_queue::slot*, submit_error> bounded_queue::acquire(slot*& free) noexcept {
   std::lock_guard lock{mutex_};
+  return take_locked(free);
+}
+
+result<bounded_queue::slot*, submit_error> bounded_queue::take_locked(slot*& free) noexcept {
   if (closed_)
     return unexpected{submit_error::closed};
   if (!free)
@@ -59,23 +69,45 @@ result<void, submit_error> bounded_queue::try_post(work_item&& item) noexcept {
 
 result<continuation_permit, submit_error> bounded_queue::reserve_continuation() noexcept {
   auto entry = acquire(continuation_free_);
+  if (!entry && entry.error() == submit_error::full && allow_growth_)
+    entry = grow_continuations();
   if (!entry)
     return unexpected{entry.error()};
   if (serial_) {
-    auto permit = serial_->backend.reserve_continuation();
+    auto permit = serial_->reserve_continuation();
     if (!permit) {
       std::lock_guard lock{mutex_};
       recycle(**entry);
       complete();
       return unexpected{permit.error()};
     }
-    backing_permit(**entry) = std::move(*permit);
+    static_cast<continuation_slot&>(**entry).backing = std::move(*permit);
   }
   return continuation_permit{*entry, &finish_permit};
 }
 
-continuation_permit& bounded_queue::backing_permit(slot& entry) noexcept {
-  return serial_->permits[static_cast<std::size_t>(&entry - continuation_slots_.data())];
+result<bounded_queue::slot*, submit_error> bounded_queue::grow_continuations() noexcept {
+  // 扩容者串行申请稳定地址的块。分配期间仍允许投递、兑现、归还和关闭队列。
+  std::lock_guard growth{growth_mutex_};
+  auto entry = acquire(continuation_free_);
+  if (entry || entry.error() != submit_error::full)
+    return entry;
+#if CAORS_HAS_EXCEPTIONS
+  try {
+#endif
+    extra_blocks_.emplace_front();
+#if CAORS_HAS_EXCEPTIONS
+  } catch (const std::bad_alloc&) {
+    // 申请期间可能已有席位归还，或队列已关闭。
+    entry = acquire(continuation_free_);
+    if (!entry && entry.error() == submit_error::full)
+      return unexpected{submit_error::out_of_memory};
+    return entry;
+  }
+#endif
+  std::lock_guard lock{mutex_};
+  link_continuations(extra_blocks_.front());
+  return take_locked(continuation_free_);
 }
 
 void bounded_queue::finish_permit(void* token, work_item* item) noexcept {
@@ -85,7 +117,7 @@ void bounded_queue::finish_permit(void* token, work_item* item) noexcept {
       CAORS_FATAL("reserved continuation was rejected");
   } else {
     if (entry.owner->serial_)
-      entry.owner->backing_permit(entry).reset();
+      static_cast<continuation_slot&>(entry).backing.reset();
     std::lock_guard lock{entry.owner->mutex_};
     entry.owner->recycle(entry);
     entry.owner->complete();
@@ -120,8 +152,9 @@ result<void, submit_error> bounded_queue::publish_serial(slot& entry, work_item&
   entry.phase = serial_phase::unpublished;
   entry.serial_users = 2;
   work_item turn{[this, &entry]() noexcept { run_serial_turn(entry); }};
-  auto scheduled = entry.continuation ? backing_permit(entry).try_post(std::move(turn))
-                                      : serial_->backend.try_post(std::move(turn));
+  auto scheduled = entry.continuation
+                       ? static_cast<continuation_slot&>(entry).backing.try_post(std::move(turn))
+                       : serial_->try_post(std::move(turn));
   if (!scheduled) {
     item = std::move(entry.item);
     std::lock_guard lock{mutex_};

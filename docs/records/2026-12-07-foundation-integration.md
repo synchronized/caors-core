@@ -162,3 +162,11 @@ Clang 按项目配置独立编译 14 个受影响的公共头。外部工程从�
 Windows x64 MSVC 19.41 共享 Release 下，`caors.events.signal`、`caors.events.dispatcher`、`caors.events.shared_dispatcher`、`caors.core.delegate` 和 `caors.component.events` 五项 CTest 通过。用例覆盖按连接顺序广播、回调内断开与嵌套广播、作用域析构断开，以及宿主和两个插件共用事件队列。[同步订阅用例](../../tests/events/signal/signal_test.cpp) [跨插件用例](../../tests/events/shared_dispatcher/host.cpp)
 
 Clang 以 C++20 从全新安装前缀分别编译 Events 的四个公共头，并核对 Core 下三个旧订阅头均已移除。外部工程禁用 GLM 查找，只请求并链接 `caors::events`，验证事件入队、派发及监听离开作用域后停止接收。[消费用例](../../tests/installed_package/components/events.cpp)
+
+### Execution 关闭与续体排空
+
+从 [P05 续体原型](2026-12-06-greenfield-p05.md)接入按需增长与固定容量两种策略，适配正式 Memory 公共头。Windows x64 MSVC 19.41 共享 Release 构建手动执行器、串行执行器、线程池、定时服务、Async 运行时和 Jobs 调度器。对这六组 CTest 使用 `--repeat until-fail:10`，每组连续通过十次。
+
+手动执行器和单 worker 池在普通队列已满时关闭，拒绝新预约并将新任务留在调用方。关闭前已接纳的普通任务执行完毕，外部生产者在关闭后发布结果，原等待者回到指定执行器一次并释放协程帧。四个生产线程并发取得的 160 张线程池许可在关闭后全部兑现。串行执行器在本地或底层扩容失败后都能重试，已取得的许可在两层关闭后兑现，期间没有新增队列分配。Jobs 在图提交途中预约失败会归还此前取得的席位，整图可重试。[协程用例](../../tests/async/runtime/continuation_drain_test.cpp) [串行执行器用例](../../tests/execution/serial_executor/serial_executor_test.cpp)
+
+单线程 Emscripten 静态 Release 的 `caors.web.protocol` 通过，覆盖只有一个普通席位时先挂起 100 个等待者，再关闭、发布结果和轮询，最终每个等待者恢复一次且执行器停止。全新 Windows 共享安装包的 `caors.installed_execution_consumer` 也通过，覆盖同时排空普通任务和关闭后兑现的续体。Linux 并发与 sanitizer 留到运行模块合并前在集成批次复验，仍属版本验收待办。[安装消费](../../tests/installed_package/consumer/execution.cpp)
