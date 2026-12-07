@@ -19,6 +19,14 @@ Jobs 在宿主提供的 Execution 执行器上运行同步、无异常的 CPU �
 - `run.request_cancel()` 作用于整张图。尚未开始的节点都跳过，在途节点可用 `ctx.stop_requested()` 检查取消并自行收尾。自己的 `ctx.fail()` 也使本节点的查询返回真。已有节点报告失败时，最终状态为 `failed`；其余被取消的图报告 `cancelled`。已产生的副作用由业务管理。
 - `run.on_complete(...)` 的回调在锁外执行一次，已完成时在登记线程立即调用。`scheduler.close()` 关闭新接纳。继续驱动到 `scheduler.drained()`，确保完成回调和此前排队的执行轮次也都结束，然后销毁调度器和执行器。
 
+## 节点临时内存
+
+同步节点可以通过 `ctx.scratch_resource()` 取得当前线程的 PMR。例如在回调内用 `std::pmr::vector<int> candidates{&ctx.scratch_resource()}` 保存候选索引。回调退出时先析构局部容器，再由调度器回滚节点的分配。嵌套轮询的内层节点有自己的回滚位置，宿主协助执行时也遵循同一规则。
+
+借用仅在本节点的执行线程及回调期间有效。要交给后继、完成回调或其他线程的结果，应写入调用方持有的存储。原位构造的对象须由节点在返回前析构。需要处理内存不足的 `noexcept` 节点可用 `memory::try_allocate_block` 从该资源申请存储，失败时调用 `ctx.fail()` 并返回。[裸存储接口](memory.md#memory_block)
+
+作业专用 Arena 在节点第一次请求时接入，已申请的块留给同一线程后续节点复用，线程退出时归还。宿主自己的 `memory::thread_scratch()` 可独立使用。
+
 ## 并行算法与协程
 
 `caors/jobs/parallel.h` 提供 `parallel_for`、`parallel_for_each` 和 `parallel_reduce`，均返回图执行句柄，grain 必须大于零。归约先按连续固定分块求局部结果，再按块编号从小到大与初值合并。输入区间、输出引用及借用对象须活到 run 终态，归约输出在末节点写入。相同输入和 grain 的合并次序固定。

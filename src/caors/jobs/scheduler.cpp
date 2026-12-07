@@ -3,10 +3,12 @@
 
 #include "caors/jobs/scheduler.h"
 #include "caors/execution/current.h"
+#include "caors/memory/arena_resource.h"
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 
 namespace caors::jobs {
@@ -24,6 +26,10 @@ bool may_block() noexcept {
 }
 }
 namespace detail {
+struct node_execution {
+  std::atomic<bool> failed{};
+  std::optional<memory::arena_scope> scratch;
+};
 struct graph_data {
   std::vector<job_function> jobs;
   std::vector<std::vector<job_id>> edges;
@@ -131,11 +137,13 @@ struct run_state {
       skip_children(resolved_nodes[i]);
   }
   void execute(job_id id) noexcept {
-    std::atomic<bool> failed{};
+    bool failed;
     {
       job_guard guard;
-      job_context ctx{cancel_requested, failed};
+      node_execution node;
+      job_context ctx{cancel_requested, node};
       graph->jobs[id](ctx);
+      failed = node.failed;
     }
     std::lock_guard lock{owner->mutex};
     --running;
@@ -281,8 +289,16 @@ result<job_graph, job_error> job_graph_builder::build() && {
   data->edges = std::move(edges_);
   return job_graph{std::move(data)};
 }
-bool job_context::stop_requested() const noexcept { return failed_ || cancelled_; }
-void job_context::fail() noexcept { failed_ = true; }
+bool job_context::stop_requested() const noexcept { return node_.failed || cancelled_; }
+void job_context::fail() noexcept { node_.failed = true; }
+memory::memory_resource& job_context::scratch_resource() const noexcept {
+  if (!node_.scratch) {
+    // 与宿主的 thread_scratch 分开，协助执行或嵌套轮询时只回滚本节点的临时分配。
+    thread_local memory::arena_resource arena;
+    node_.scratch.emplace(arena);
+  }
+  return *node_.scratch->resource();
+}
 job_status job_run::status() const noexcept {
   std::lock_guard lock{state_->owner->mutex};
   return state_->status;

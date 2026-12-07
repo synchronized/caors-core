@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Jobs 新增 `job_context::scratch_resource()`。同步节点可借用本线程的 PMR 临时存储，返回时自动回滚。宿主和插件需一起重编译。[节点临时内存](docs/reference/jobs.md#节点临时内存)
+
 - Jobs 的 `ctx.fail()` 只跳过依赖失败节点的后继。独立分支继续，图在收尾后报告 `failed`。需要停止整张图时，由持有 `job_run` 的调用方请求取消。宿主与插件需一起重编译。[Jobs 关闭与失败传播](docs/reference/jobs.md#驱动与关闭)
 
 - Async 的动态协程帧默认使用 CAORS Memory。游戏可在协程签名中声明 `async::frame_resource` 来指定本次任务的帧资源；宿主和插件须一起重编译。[协程帧的内存资源](docs/reference/tasks.md#协程帧的内存资源)

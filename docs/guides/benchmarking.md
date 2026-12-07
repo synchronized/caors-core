@@ -12,7 +12,7 @@ CAORS 使用 `ctrack` 作为轻量 benchmark / profiling 工具，按需从锁�
 
 ## 构建和运行
 
-原生平台可构建 `caors_foundation_benchmarks`，直接启动可执行文件，测量不可变 Value 的共享复制、叶节点补丁与差异，以及同一静态作业图在 1、2、4 个 worker 上的提交到完成耗时。五轮样本和输入规模见[版本性能对照](../../benchmarks/results/2026-12-06-windows-msvc-foundation-release.md)。
+原生平台可构建 `caors_foundation_benchmarks`，直接启动可执行文件，测量不可变 Value 的共享复制、叶节点补丁与差异，以及同一静态作业图在 1、2、4 个 worker 上的吞吐与提交到完成的 P95、P99 延迟。初版五轮样本和输入规模见[版本性能对照](../../benchmarks/results/2026-12-06-windows-msvc-foundation-release.md)。
 
 原生平台同时启用 `CAORS_BUILD_TESTING` 和 `CAORS_BUILD_BENCHMARKS` 时可构建
 `caors_identity_probe_benchmark`。从构建目录的 `tests/core/native_identity_boundary/`

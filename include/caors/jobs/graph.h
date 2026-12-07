@@ -5,6 +5,7 @@
 
 #include "caors/base/result.h"
 #include "caors/core/unique_function.h"
+#include "caors/memory/memory_resource.h"
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -13,6 +14,7 @@ namespace caors::jobs {
 namespace detail {
 struct graph_data;
 struct run_state;
+struct node_execution;
 }
 /** @brief 图构建、调度接纳或等待失败的原因。 */
 enum class job_error {
@@ -32,13 +34,15 @@ public:
   bool stop_requested() const noexcept;
   /** @brief 标记本节点失败。其依赖后继会跳过，独立分支可继续。 */
   void fail() noexcept;
+  /** @brief 借用节点执行线程的临时资源。回调返回前须销毁临时对象，借用不得传给其他线程或后继。 */
+  [[nodiscard]] memory::memory_resource& scratch_resource() const noexcept;
 
 private:
   friend struct detail::run_state;
-  job_context(const std::atomic<bool>& cancelled, std::atomic<bool>& failed) noexcept
-      : cancelled_(cancelled), failed_(failed) {}
+  job_context(const std::atomic<bool>& cancelled, detail::node_execution& node) noexcept
+      : cancelled_(cancelled), node_(node) {}
   const std::atomic<bool>& cancelled_;
-  std::atomic<bool>& failed_;
+  detail::node_execution& node_;
 };
 /** @brief 同步、无异常的 CPU 作业。 */
 using job_function = core::unique_function<void(job_context&) noexcept>;
