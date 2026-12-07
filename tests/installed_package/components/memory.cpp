@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/arena/arena_resource.h"
-#include "caors/memory/budget/memory_budget.h"
+#include "caors/memory/arena_resource.h"
 #include "caors/memory/heap/heap.h"
 #include "caors/memory/memory_block.h"
+#include "caors/memory/memory_budget.h"
 #include "caors/memory/resource.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE

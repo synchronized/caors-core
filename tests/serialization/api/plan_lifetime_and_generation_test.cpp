@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/arena/arena_resource.h"
+#include "caors/memory/arena_resource.h"
 #include "actor_plan_test_support.h"
 #include "caors/memory/tracking.h"
 #include "caors/serialization/error.h"

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/memory/arena/arena_resource.h"
+#include "caors/memory/arena_resource.h"
 
 #include <optional>
 

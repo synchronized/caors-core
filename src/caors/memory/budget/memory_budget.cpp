@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/budget/memory_budget.h"
+#include "caors/memory/memory_budget.h"
 #include "caors/memory/resource/allocator.h"
 
 #include <atomic>

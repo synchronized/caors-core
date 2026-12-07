@@ -67,7 +67,8 @@ meta / serialization / object
 - `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
 - `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
-- `caors/memory/arena/arena_resource.h`：作用域 Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
+- `caors/memory/arena_resource.h`：作用域 Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
+- `caors/memory/memory_budget.h`：字节预算与预算凭证，支持跨线程归还。
 - `caors/memory/fixed_block_pool.h`：固定块池策略资源。
 - `caors/memory/size_class_pool.h`：面向中小型混合分配的分级块池策略资源。
 - `caors/memory/memory_block.h`：Memory 拥有的裸内存句柄与分配函数，按需直接包含。
@@ -357,11 +358,11 @@ caors::containers::vector<int> values{caors::memory::allocator<int>{&pool}};
 
 ### 字节预算
 
-并发加载资源时，可以创建一个 `memory::memory_budget` 限制所有在途任务占用的总字节数。调用 `try_reserve(bytes)` 成功后，将返回的 `reservation` 移入任务，任务结束或取消时，凭证随析构归还额度。额度不足会立即返回空凭证，由调用方决定何时重试。凭证可以活过创建预算的对象。[字节预算公共头](../../include/caors/memory/budget/memory_budget.h)
+并发加载资源时，可以创建一个 `memory::memory_budget` 限制所有在途任务占用的总字节数。调用 `try_reserve(bytes)` 成功后，将返回的 `reservation` 移入任务，任务结束或取消时，凭证随析构归还额度。额度不足会立即返回空凭证，由调用方决定何时重试。凭证可以活过创建预算的对象。[字节预算公共头](../../include/caors/memory/memory_budget.h)
 
 ### 作用域 Arena
 
-`caors/memory/arena/arena_resource.h` 提供 `memory::arena_resource` 和 `memory::arena_scope`。Arena 借用上游 PMR，默认使用 Memory 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
+`caors/memory/arena_resource.h` 提供 `memory::arena_resource` 和 `memory::arena_scope`。Arena 借用上游 PMR，默认使用 Memory 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
 
 ```cpp
 std::array<std::byte, 1024> buffer;

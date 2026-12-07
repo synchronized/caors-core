@@ -4,7 +4,7 @@
 // 原测试文件：meta_method_registration_rejects_duplicate_method_names_test.cpp
 
 #include "caors/containers/string.h"
-#include "caors/memory/arena/arena_resource.h"
+#include "caors/memory/arena_resource.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"

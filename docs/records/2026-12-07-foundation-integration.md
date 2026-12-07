@@ -132,3 +132,7 @@ Linux 取熵失败测试已更新 GUID 实现路径。本机未启用 WSL，Linu
 ### Identity 公共头平铺复验
 
 Clang 以 C++20 分别编译 `include/caors/identity/` 顶层的六个头。Windows x64 MSVC 共享 Release 的 `caors.component.identity` 在源码构建和全新安装前缀的外部工程中均通过。已核对安装目录只含这六个头；编号表和驻留池继续从私有实现目录编译。
+
+### Memory 的 Arena 与预算公共头平铺复验
+
+Clang 以 C++20 分别编译 `caors/memory/arena_resource.h` 和 `caors/memory/memory_budget.h`。Windows x64 MSVC 共享 Release 通过 `caors.memory.arena`、`caors.memory.budget` 和 `caors.component.memory`。在全新安装前缀中，两个头均位于 Memory 顶层，原单头子目录均未安装；外部工程链接 `caors::memory` 后通过 Arena 作用域回滚与预算归还检查。[安装消费用例](../../tests/installed_package/components/memory.cpp)

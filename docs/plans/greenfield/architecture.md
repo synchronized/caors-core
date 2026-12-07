@@ -368,16 +368,16 @@ caors
 
 | 物理路径 | 规范 API |
 |---|---|
-| memory/arena/arena_resource.h | caors::memory::arena_resource |
-| memory/pool/fixed_block_pool.h | caors::memory::fixed_block_pool |
-| core/functional/unique_function.h | caors::core::unique_function |
+| memory/arena_resource.h | caors::memory::arena_resource |
+| memory/fixed_block_pool.h | caors::memory::fixed_block_pool |
+| core/unique_function.h | caors::core::unique_function |
 | math/geometry/aabb.h | caors::math::aabb |
 | data/value.h | caors::data::value |
 | meta/registration/type_builder.h | caors::meta::registration::type_builder |
 | meta/cap/sequence.h | caors::meta::cap::sequence |
 | serialization/json/encode.h | caors::serialization::json::encode |
 | serialization/native/plan.h | caors::serialization::native::plan_set |
-| integration/async_jobs/await_job.h | caors::integration::async_jobs::await_job |
+| integration/await_job.h | caors::integration::async_jobs::await_job |
 
 公共 API 通常两级命名空间（caors::memory），独立语义子系统允许三级（caors::serialization::json），避免按目录机械增加层级。各模块拥有自己的 detail；公共模板所需 detail 可安装但不属于稳定 API；完全私有头放 src，不安装。禁止跨模块 detail 访问；需要共享时设计正式协议。禁止公共头 using namespace，ADL 扩展与 traits 特化必须有明确归属。命名采用 snake_case，私有成员尾部下划线，traits 后缀 `_traits`，宏大写 CAORS_，CMake 内部目标 caors_，公开目标 caors::。不引入全局 inline version namespace；工程版本、Native ABI、Schema、插件协议与持久 GUID 分别管理。
 

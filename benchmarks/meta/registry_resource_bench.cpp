@@ -4,7 +4,7 @@
 #include "caors/serialization/metadata.h"
 #include "support/benchmark_support.h"
 
-#include "caors/memory/arena/arena_resource.h"
+#include "caors/memory/arena_resource.h"
 #include "caors/memory/size_class_pool.h"
 #include "caors/memory/tracking.h"
 #include "caors/registration.h"

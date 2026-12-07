@@ -15,7 +15,7 @@
 
 - 分配器和默认 PMR 迁至 `caors/memory/resource/`，普通堆和标签迁至 `caors/memory/heap/`。普通堆使用 `caors::memory::heap_allocate/heap_deallocate` 配对分配、释放。基础容器统一包含 `caors/containers/` 下的头文件，类型位于 `caors::containers`。`caors::string` 和 `caors::vector<T, Alloc>` 可继续使用。宿主和插件须一起更新并重编译。[Memory 参考](docs/reference/memory.md)
 
-- 作用域 Arena 与线程暂存迁至 `caors/memory/arena/arena_resource.h`；字节预算从 `core::resource_budget` 迁至 `memory::memory_budget`，公共头为 `caors/memory/budget/memory_budget.h`。原 Core 入口的调用方须更新包含和命名空间，宿主与插件一起重编译。[Memory 参考](docs/reference/memory.md#字节预算)
+- 作用域 Arena 与线程暂存迁至 `caors/memory/arena_resource.h`；字节预算从 `core::resource_budget` 迁至 `memory::memory_budget`，公共头为 `caors/memory/memory_budget.h`。原 Core 入口的调用方须更新包含和命名空间，宿主与插件一起重编译。[Memory 参考](docs/reference/memory.md#字节预算)
 
 - Data 的值树、稳定身份序列、构建器、数值转换、路径和补丁统一迁至 `caors/data/` 与 `caors::data`。原 `caors/core/value/*.h` 改为 `caors/data/*.h`，原 `caors/core/identified_sequence.h` 改为 `caors/data/identified_sequence.h`。公共接口含旧类型的宿主、库及插件须一起重编译。[Data 参考](docs/reference/data.md)
 

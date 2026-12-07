@@ -43,7 +43,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 | 范围 | 本批复核的物理边界 |
 | --- | --- |
 | Base、Containers | Base 原语已有隔离编译测试。槽位表、字符串、标准容器别名和 small_vector 已归 Containers。字符串和动态数组额外提供根命名空间短名，安装消费测试检查其与模块类型相同。 |
-| Memory、Core | 裸块、作用域 Arena 和字节预算已归 Memory，字节缓冲与擦除存储归 Core。分配器、默认 PMR、普通堆及标签统计已归 Memory。下次整理 Memory 公共入口时复核各只有一个头的 `arena/`、`budget/`。 |
+| Memory、Core | 裸块、作用域 Arena 和字节预算已归 Memory，字节缓冲与擦除存储归 Core。分配器、默认 PMR、普通堆及标签统计已归 Memory。Arena 和字节预算的公共头直接位于 `include/caors/memory/`。 |
 | Identity | 六个公共头已平铺在 `include/caors/identity/`，内部编号表位于 `src/caors/identity/runtime/`。GUID、驻留名称、声明名称与 GUID 的 traits 均已迁至 Identity，保留根命名空间的 `guid` 和 `string_name` 用法。P03 的模块私有编号与显式共享登记待接入。 |
 | Data | 值树、稳定身份序列、构建器、数值转换、Path、Patch、Diff 的公共头、命名空间及相关实现已归 Data。序列化和 Meta 消费新入口。[Data 参考](../reference/data.md) |
 | Platform、Math、Events、Diagnostics | 平台与数学已有各自顶层目录；数学反射适配仍待归 Integration。Events 派发器和 Diagnostics 日志已有独立目录，同步 signal、sink、connection 仍待由 Core 迁至 Events。 |

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/config.h"
-#include "caors/memory/arena/arena_resource.h"
+#include "caors/memory/arena_resource.h"
 #include "caors/memory/tracking.h"
 #if CAORS_HAS_EXCEPTIONS
 #include "../../failing_resource.h"

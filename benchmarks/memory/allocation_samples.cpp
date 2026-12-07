@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/arena/arena_resource.h"
+#include "caors/memory/arena_resource.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/json/writer.h"
 #include "caors/serialization/messagepack.h"
