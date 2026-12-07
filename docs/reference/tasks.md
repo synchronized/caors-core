@@ -85,6 +85,8 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 父任务可先调用 `group.close()`，再 `co_await group.join()`。组内任务、后代任务和外部生产者都完成清理后，每个等待方回到自己的执行器。空组可以立即返回；接纳仍开放时，返回后可能再有新工作加入。等待期间请求取消仍会等到清理结束。等待自身或祖先会形成自等待，因此和跨运行时等待一样，会报告 `std::logic_error`。任务异常仍由各自的 `join_handle` 读取。
 
+场景脚本登记在各自场景的子作用域，共享资源加载登记在资源管理器的作用域。卸载场景时，宿主先调用 `scene.close()` 和 `scene.request_cancel()`，继续驱动游戏执行器，由场景外的任务等待 `co_await scene.join()`。汇合后即可销毁场景对象，其他场景仍可使用同一份加载结果。正在运行的脚本到达取消检查点或自然返回后才能排空，卸载可能跨帧。[场景卸载用例](../../tests/async/runtime/runtime_test.cpp)
+
 ### 睡眠与超时
 
 包含 `caors/async/timer.h`，并用 `async_runtime rt{{.timers = &timers}}` 借用宿主的 `execution::timer_service`。定时服务及目标执行器须活过定时回调。单线程 Web 宿主每轮驱动 `timers.poll()` 和目标执行器。每个在途定时操作占用一个定时器席位和一个目标执行器续体席位，预留失败会报告错误。

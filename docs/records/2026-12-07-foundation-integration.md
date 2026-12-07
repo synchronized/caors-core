@@ -170,3 +170,9 @@ Clang 以 C++20 从全新安装前缀分别编译 Events 的四个公共头，�
 手动执行器和单 worker 池在普通队列已满时关闭，拒绝新预约并将新任务留在调用方。关闭前已接纳的普通任务执行完毕，外部生产者在关闭后发布结果，原等待者回到指定执行器一次并释放协程帧。四个生产线程并发取得的 160 张线程池许可在关闭后全部兑现。串行执行器在本地或底层扩容失败后都能重试，已取得的许可在两层关闭后兑现，期间没有新增队列分配。Jobs 在图提交途中预约失败会归还此前取得的席位，整图可重试。[协程用例](../../tests/async/runtime/continuation_drain_test.cpp) [串行执行器用例](../../tests/execution/serial_executor/serial_executor_test.cpp)
 
 单线程 Emscripten 静态 Release 的 `caors.web.protocol` 通过，覆盖只有一个普通席位时先挂起 100 个等待者，再关闭、发布结果和轮询，最终每个等待者恢复一次且执行器停止。全新 Windows 共享安装包的 `caors.installed_execution_consumer` 也通过，覆盖同时排空普通任务和关闭后兑现的续体。Linux 并发与 sanitizer 留到运行模块合并前在集成批次复验，仍属版本验收待办。[安装消费](../../tests/installed_package/consumer/execution.cpp)
+
+### Async 场景卸载与共享等待
+
+在正式运行时复用 [P05 场景原型](2026-12-06-greenfield-p05.md#场景卸载与共享加载)的两种交付顺序。场景 A 先撤回等待时，游戏执行器驱动 A 退出并释放脚本持有的场景引用，资源管理器和场景 B 继续等待；销毁 A 后发布结果，B 取得 42。若生产者先发布，两个场景都取得 42。另在单 worker 池中控制脚本的取消检查点，确认请求取消后作用域一直等到脚本实际退出。[场景用例](../../tests/async/runtime/runtime_test.cpp)
+
+Windows x64 MSVC 19.41 共享 Release 运行 `caors_async_runtime_test "[scene],[interleaving]"` 三项通过。交错用例按三个固定种子共运行 96 轮，覆盖 3,072 个等待者，在发布结果、场景取消、关闭接纳与宿主轮询之间检查每个等待者退出一次、释放帧内引用以及最终排空。`caors.async.runtime` 整组 CTest 连续十次通过。单线程 Emscripten 静态 Release 的 `[scene]` 用例覆盖两种交付顺序，59 个断言通过，`caors.web.protocol` 也通过。Linux 并发与 sanitizer 随运行模块合并前的集成批次复验。[并发用例](../../tests/async/runtime/continuation_drain_test.cpp)
