@@ -142,7 +142,16 @@ main 是唯一集成分支，不在 main 日常开发，也不建立长期 devel
 6. 检查提交范围、`git diff --check`、用户可见变更与迁移说明；在授权及仓库规则范围内完成合并，
    不绕过失败检查，合并后结束短期分支。
 
-大型功能可使用有明确出口的临时 feature 集成分支，整体完整后再向 main 提交一个 PR。
+可独立交付的改动通过验证后即可合入 main。若多个模块必须同时切换，子 PR 指向临时集成分支，汇总 PR 指向 main 并记录整体验收条件。
+
+在仓库目录下，使用 Python 3 和已登录的 GitHub CLI 可以核对开放 PR 的去向。例如：
+
+```sh
+python scripts/pr_flow.py --base main --integration feature/v0.10-foundation
+```
+
+报告列出各分支的提交快照，以及每个开放 PR 的 HEAD 是否在这些提交的历史中。省略 `--integration` 可只检查目标分支。压缩合并或变基后，需结合原 PR 的合并记录核对内容；批准情况单独查看评审记录。
+
 已知将进入发布的用户可见变更写入[CHANGELOG](../../CHANGELOG.md)的 Unreleased；版本范围由
 [版本文档](../versions/README.md)组合关联 Plan，开发阶段不提前创建发布标签。
 
