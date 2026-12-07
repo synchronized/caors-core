@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- CMake 支持按需请求 Base、Platform、Memory。基础组件可在消费端禁用 GLM 查找，聚合入口继续提供数学编译配置。[安装与组件接入](docs/guides/build.md#安装)
+
 - `guid::v4()` 改为返回 `result<guid, std::error_code>`。显式声明 optional 的调用方需更新返回类型，宿主和插件应一起重新编译。[GUID](docs/reference/core.md#guid)
 - 宿主、插件注册和显式允许驻留的存档恢复共用可调整的名称额度。[名称表](docs/reference/core.md#string_name)
 - 新增带结构工作预算的 `core::diff`，超限返回可重试错误。[补丁参考](docs/reference/core.md#字节缓冲和不可变值)

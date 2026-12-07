@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+cmake_minimum_required(VERSION 3.23)
+project(caors_component_consumer LANGUAGES CXX)
+enable_testing()
+
+# 同一份消费程序分别在源码构建、安装和迁移后的包上运行。
+set(CMAKE_DISABLE_FIND_PACKAGE_glm TRUE)
+if(TARGET caors)
+  set(runtime caors)
+else()
+  set(runtime caors_runtime::caors)
+endif()
+foreach(component IN ITEMS base platform memory)
+  if(NOT TARGET caors)
+    find_package(caors CONFIG REQUIRED COMPONENTS ${component})
+  endif()
+  set(probe caors_component_${component}_test)
+  add_executable(${probe} ${component}.cpp)
+  target_link_libraries(${probe} PRIVATE caors::${component})
+  add_test(NAME caors.component.${component} COMMAND ${probe})
+  if(WIN32)
+    set_tests_properties(caors.component.${component} PROPERTIES
+      ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
+  endif()
+endforeach()
