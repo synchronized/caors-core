@@ -3,6 +3,7 @@
 
 #include "caors/execution/manual_executor.h"
 #include "caors/execution/thread_pool.h"
+#include "caors/integration/execution_diagnostics.h"
 #include "caors/memory/tracking.h"
 
 #include <algorithm>
@@ -22,8 +23,9 @@ void require(bool success) {
   }
 }
 
+constexpr std::size_t iterations = 10'000;
+
 template <typename Operation> void measure(std::string_view name, Operation operation) {
-  constexpr std::size_t iterations = 10'000;
   caors::tracking_resource tracking{&caors::memory::default_resource()};
   operation(&tracking);
   const auto statistics = tracking.statistics();
@@ -48,6 +50,11 @@ template <typename Operation> void measure(std::string_view name, Operation oper
             << '\n';
 }
 
+struct counting_trace_sink final : caors::diagnostics::trace_sink {
+  std::size_t records = 0;
+  void write(const caors::diagnostics::trace_event&) override { ++records; }
+};
+
 } // namespace
 
 int main() {
@@ -58,12 +65,23 @@ int main() {
     require(queue.try_post(work_item{*resource, [&]() noexcept { ran = true; }}).has_value());
     require(queue.poll() == 1 && ran);
   });
-  manual_executor queue{1, 0};
-  measure("manual.post_poll", [&](caors::memory::memory_resource* resource) {
+  caors::tracking_resource queue_resource;
+  counting_trace_sink sink;
+  caors::integration::execution_trace observer{sink, "manual"};
+  manual_executor queue{1, 0, queue_resource};
+  const auto setup_allocations = queue_resource.statistics().allocation_count;
+  auto post_poll = [&](caors::memory::memory_resource* resource) {
     bool ran{};
     require(queue.try_post(work_item{*resource, [&]() noexcept { ran = true; }}).has_value());
     require(queue.poll() == 1 && ran);
-  });
+  };
+  measure("manual.post_poll", post_poll);
+  require(sink.records == 0);
+  queue.set_work_observer(&observer);
+  measure("manual.post_poll.trace", post_poll);
+  require(sink.records == iterations + 1);
+  require(queue_resource.statistics().allocation_count == setup_allocations);
+  queue.set_work_observer(nullptr);
   thread_pool pool{{.worker_count = 1, .queue_capacity = 2}};
   measure("pool.roundtrip", [&](caors::memory::memory_resource* resource) {
     std::binary_semaphore done{0};

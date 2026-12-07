@@ -250,3 +250,9 @@ Windows x64 MSVC 19.41 共享 Release 中，宿主加载真实 DLL，由插件�
 在手动执行器上驱动串行执行器，关闭两者后兑现已预约的续体。游戏作用域、串行任务和底层工作项依次交付三个完整区间，时间逐层包含，线程一致。关闭后拒绝的新工作和未安装观察器时的工作均没有记录。接收端回调可查询执行器状态，同线程递归写入会被计数并丢弃。启用异常时，游戏栈展开仍结束区间，接收端抛出后可继续接收。[追踪用例](../../tests/diagnostics/trace/trace_test.cpp)
 
 Windows x64 MSVC 共享 Release 下，单 worker 用例核对实际执行线程，双 worker 用例验证同时进入同一接收端；追踪测试连续通过 25 次。既有日志测试和三种执行器的回归测试通过。单线程 Emscripten 静态 Release 的 Web 协议测试覆盖手动和串行路径。两端均通过 include 依赖检查，并从各自新安装的包仅链接 `caors::execution_diagnostics`，收到游戏作用域和外层工作项各一条记录。本批未测 Linux 原生线程池，留到原生平台集成验证。[安装消费](../../tests/installed_package/components/execution_diagnostics.cpp)
+
+### 诊断计数与手动队列追踪开销
+
+Windows x64 MSVC 19.41 共享 Release 与单线程 Emscripten 静态 Release 均验证了计数器精确达到 64 位上限、加零、跨过上限及饱和后继续累加。Windows 还运行了两个线程对同一计数器累加的用例。两端均从本批新安装目录构建并运行了只链接 `caors::diagnostics` 的消费程序。[边界用例](../../tests/diagnostics/counter/counter_test.cpp) · [安装消费](../../tests/installed_package/components/diagnostics.cpp)
+
+同机运行 Windows 共享 Release 的 `caors_scheduler_benchmarks` 五次。每轮在同一条已构造的手动队列上先关闭再开启追踪，每组测 10,000 次提交与轮询。观察器收到每个已执行工作项的区间，接收端仅自增记录数。两组的工作项 PMR 探针均为零分配，队列资源也没有新增分配。关闭时吞吐为每秒 672 万至 702 万次，开启时为 525 万至 550 万次。工作项只写一个布尔值；实际游戏中的接收端处理、跨线程争用与每帧耗时需按游戏负载另测。[基准源码](../../benchmarks/execution/scheduler_bench.cpp)

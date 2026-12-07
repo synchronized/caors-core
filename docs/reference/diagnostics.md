@@ -60,3 +60,16 @@ main.set_work_observer(nullptr);
 手动执行器、串行执行器和线程池均支持 `set_work_observer`，默认关闭；关闭时跳过任务计时。宿主在静止期安装或注销，销毁观察器前须排空在途工作。名称和接收端须活过观察器或作用域。线程池可从多个 worker 同时调用同一个接收端；回调在队列锁外同步执行，耗时会推迟该线程处理后续工作。同线程重入同一接收端会丢弃记录，启用异常时会隔离接收端异常，分别用 `reentrant()`、`failures()` 查看饱和计数。
 
 单独使用 `scoped_zone` 可链接 `caors::diagnostics` 并包含 `caors/diagnostics/trace.h`。区间必须在同一线程创建和结束，支持提前返回和异常展开；不要让它跨越可能换线程的协程挂起点。
+
+## 累计事件次数
+
+包含 `caors/diagnostics/counter.h` 即可在任务生产端累计丢弃次数，编辑器按需读取。每个计数器初值为零，可由多个工作线程并发累加；宿主决定计数覆盖的生命周期。
+
+```cpp
+caors::diagnostics::counter dropped_jobs;
+// 每次提交被拒绝时调用；批量丢弃可用 add(count)。
+dropped_jobs.add();
+const auto drops = dropped_jobs.snapshot();
+```
+
+`drops.value` 是 64 位无符号数。恰好达到最大值时仍是精确计数；再加一个正数后，读数保持最大值，`drops.overflowed` 持续为真。一次快照只对应这一个计数器。

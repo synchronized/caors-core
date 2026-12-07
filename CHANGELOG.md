@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- Diagnostics 提供游戏侧累计计数器，支持工作线程并发累加，读取时可区分精确上限与溢出。[计数器用法](docs/reference/diagnostics.md#累计事件次数)
 - 三种执行器支持按实例观测工作项，游戏可通过 `caors::execution_diagnostics` 同时接收任务与游戏作用域的计时。执行器布局有变化，宿主和插件须一起重编译。[追踪用法](docs/reference/diagnostics.md#追踪任务和游戏作用域)
 - `debug_tracking_resource` 支持在静止期安装分配与释放观察器。游戏可通过 `caors::memory_diagnostics` 把选定资源的事件写入现有日志缓冲。[接入示例](docs/reference/diagnostics.md#把分配事件写入日志)
 
