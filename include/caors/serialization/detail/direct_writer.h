@@ -69,8 +69,8 @@ public:
     return {};
   }
   error end_record() override { return end(true); }
-  error begin_sequence(core::sequence_mode mode, std::size_t count) override {
-    if (mode != core::sequence_mode::positional)
+  error begin_sequence(data::sequence_mode mode, std::size_t count) override {
+    if (mode != data::sequence_mode::positional)
       return fail(errc::unsupported);
     return begin(false, count);
   }
@@ -80,9 +80,9 @@ public:
   error element_identity(base::guid) override { return fail(errc::unsupported); }
   error write_binary(std::span<const std::byte>) override { return fail(errc::unsupported); }
   error begin_map(std::size_t) override { return fail(errc::unsupported); }
-  error key(const core::value&) override { return fail(errc::unsupported); }
+  error key(const data::value&) override { return fail(errc::unsupported); }
   error end_map() override { return fail(errc::unsupported); }
-  error begin_tagged(core::value_tag) override { return fail(errc::unsupported); }
+  error begin_tagged(data::value_tag) override { return fail(errc::unsupported); }
   error end_tagged() override { return fail(errc::unsupported); }
 
   void reset() {

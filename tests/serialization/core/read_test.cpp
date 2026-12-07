@@ -42,7 +42,7 @@ TEST_CASE("serialization - parses json and deserializes reflected struct fields"
       R"({"id":7,"health":95.5,"active":true,"name":"Ada\nLovelace"})");
   REQUIRE(parsed.succeeded());
   REQUIRE(parsed->as_record());
-  const caors::core::record_field* name = parsed->find_field("name");
+  const caors::data::record_field* name = parsed->find_field("name");
   REQUIRE(name != nullptr);
   REQUIRE(name->content.as_string());
   CHECK(*name->content.as_string() == "Ada\nLovelace");
@@ -73,7 +73,7 @@ TEST_CASE("serialization - json reader deserializes unordered fields directly", 
 }
 
 TEST_CASE("JSON 解析后的记录独立于暂存资源", "[serialization]") {
-  caors::core::value stored;
+  caors::data::value stored;
   {
     caors::core::arena_resource scratch{256};
     auto parsed = caors::serialization::json::parse(R"({"items":["Alice"]})", {}, &scratch);
@@ -97,7 +97,7 @@ TEST_CASE("serialization - json text reader applies duplicate key policy", "[ser
   auto last = ser::json::parse(text, options);
   REQUIRE(last);
   REQUIRE(last->find_field("id"));
-  CHECK(last->find_field("id")->content == caors::core::value{std::uint64_t{2}});
+  CHECK(last->find_field("id")->content == caors::data::value{std::uint64_t{2}});
 
   auto [plans, type] = actor_plans();
   reader_actor actor{};
@@ -151,7 +151,7 @@ TEST_CASE("serialization - json parser applies parser side options", "[serializa
   options.duplicate_key_policy = caors::serialization::json::duplicate_key_policy::use_last;
   duplicate = caors::serialization::json::parse(R"({"id":1,"id":2})", options);
   REQUIRE(duplicate.succeeded());
-  const caors::core::value* id = test_field_value(*duplicate, "id");
+  const caors::data::value* id = test_field_value(*duplicate, "id");
   REQUIRE(id != nullptr);
   REQUIRE(id->get_if<std::uint64_t>() != nullptr);
   CHECK(*id->get_if<std::uint64_t>() == 2U);
@@ -181,7 +181,7 @@ TEST_CASE("serialization - json parser decodes unicode escapes as utf8", "[seria
   const caors::serialization::value_result parsed =
       caors::serialization::json::parse(R"({"text":"caf\u00e9 \ud83d\ude00"})");
   REQUIRE(parsed.succeeded());
-  const caors::core::value* text = test_field_value(*parsed, "text");
+  const caors::data::value* text = test_field_value(*parsed, "text");
   REQUIRE(text != nullptr);
   REQUIRE(text->as_string() != nullptr);
   CHECK(*text->as_string() == "caf"
@@ -231,10 +231,10 @@ TEST_CASE("冻结记录按字符和登记的枚举名称往返", "[serialization
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value);
   const std::array fields{
-      caors::core::record_field{"code", caors::core::value{std::string_view{"A"}}},
-      caors::core::record_field{"color", caors::core::value{std::string_view{"blue"}}},
-      caors::core::record_field{"state", caors::core::value{std::string_view{"enabled"}}}};
-  CHECK(*value == caors::core::value::record(type.guid(), fields).value());
+      caors::data::record_field{"code", caors::data::value{std::string_view{"A"}}},
+      caors::data::record_field{"color", caors::data::value{std::string_view{"blue"}}},
+      caors::data::record_field{"state", caors::data::value{std::string_view{"enabled"}}}};
+  CHECK(*value == caors::data::value::record(type.guid(), fields).value());
   scalar_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
   CHECK(decoded.code == actor.code);
@@ -263,26 +263,26 @@ TEST_CASE("serialization - variant reader deserializes reflected struct fields",
   auto [plans, type] = actor_plans();
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "id",
-      caors::core::value(std::int64_t{7}),
+      caors::data::value(std::int64_t{7}),
   });
-  members.push_back(caors::core::record_field{
+  members.push_back(caors::data::record_field{
       "health",
-      caors::core::value(95.5F),
+      caors::data::value(95.5F),
   });
-  members.push_back(caors::core::record_field{
+  members.push_back(caors::data::record_field{
       "active",
-      caors::core::value(true),
+      caors::data::value(true),
   });
-  members.push_back(caors::core::record_field{
+  members.push_back(caors::data::record_field{
       "name",
-      caors::core::value(std::string_view{"Ada"}),
+      caors::data::value(std::string_view{"Ada"}),
   });
 
   reader_actor actor{};
-  const auto input = caors::core::value::record(type.guid(), members).value();
+  const auto input = caors::data::value::record(type.guid(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
   REQUIRE(result.succeeded());
@@ -336,7 +336,7 @@ TEST_CASE("冻结版本决定字段集合，新必填字段由相邻版本迁移
 
   const std::array snapshots{old_plan.export_schema().value(), new_plan.export_schema().value()};
   const ser::record_revision revision{.type = versioned_id, .from_version = 2, .to_version = 3,
-                                      .insertions = {{"future", caors::core::value{30}}}};
+                                      .insertions = {{"future", caors::data::value{30}}}};
   const auto migration = ser::record_migration::build(snapshots, std::span{&revision, 1U}).value();
   const auto upgraded = migration.migrate(old);
   REQUIRE(upgraded);
@@ -382,22 +382,22 @@ TEST_CASE("serialization - variant reader applies required optional and skipped 
   auto [plans, type] = field_policy_plans();
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "id",
-      caors::core::value(std::int64_t{1}),
+      caors::data::value(std::int64_t{1}),
   });
-  members.push_back(caors::core::record_field{
+  members.push_back(caors::data::record_field{
       "required",
-      caors::core::value(std::int64_t{3}),
+      caors::data::value(std::int64_t{3}),
   });
-  members.push_back(caors::core::record_field{
+  members.push_back(caors::data::record_field{
       "skipped",
-      caors::core::value(std::int64_t{4}),
+      caors::data::value(std::int64_t{4}),
   });
 
   reader_field_policy_actor actor{};
-  const auto input = caors::core::value::record(type.guid(), members).value();
+  const auto input = caors::data::value::record(type.guid(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input,
                                         {.ignore_unknown_fields = true});
 
@@ -420,18 +420,18 @@ TEST_CASE("冻结计划可显式跳过未知记录字段", "[serialization]") {
           caors::guid::literal("b4b27508-e70b-47db-b12a-0abf43681b19"), "id");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "id",
-      caors::core::value(std::int64_t{7}),
+      caors::data::value(std::int64_t{7}),
   });
-  members.push_back(caors::core::record_field{
+  members.push_back(caors::data::record_field{
       "extra",
-      caors::core::value(std::int64_t{99}),
+      caors::data::value(std::int64_t{99}),
   });
 
   reader_unknown_field_actor actor{};
-  const auto input = caors::core::value::record(type.guid(), members).value();
+  const auto input = caors::data::value::record(type.guid(), members).value();
   const auto host = caors::meta::make_any_ref(type, actor);
   const auto rejected = plan.restore_into(host, input);
   REQUIRE_FALSE(rejected);
@@ -493,7 +493,7 @@ TEST_CASE("serialization - variant reader reports missing required fields", "[se
   const auto plan = plans.find(type).value();
 
   reader_field_policy_actor actor{};
-  const auto input = caors::core::value::record(type.guid(), {}).value();
+  const auto input = caors::data::value::record(type.guid(), {}).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor), input);
 
   REQUIRE_FALSE(result);

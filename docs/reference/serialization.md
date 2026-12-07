@@ -3,7 +3,7 @@
 
 # Serialization
 
-游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/json.h)
+游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `data::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/json.h)
 
 JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`json::parse` 和 `messagepack::parse` 可独立解析格式。[JSON 格式入口](../../include/caors/serialization/json.h)
 
@@ -29,7 +29,7 @@ auto saved = caors::serialization::json::encode(plan, config);
 
 冻结 Plan 的 `writer` 以逻辑事件描述标量、字段、序列身份和标签等内容。普通配置可以直接写进调用方的缓冲区。需要保留完整逻辑值时使用 `value_writer`。
 
-`json::open_reader(plan, text)` 和 `messagepack::open_reader(plan, bytes)` 返回拥有解析结果的 Reader。输入缓冲可以释放，`root()`、`find(name)` 和 `at(index)` 取得的节点则须在 Reader 存活时使用。普通记录和位置序列使用成员索引，带标签或身份等形状由冻结契约解码成不可变值。`value_reader` 可借用已有的 `core::value`，各后端都支持重复、乱序读取。
+`json::open_reader(plan, text)` 和 `messagepack::open_reader(plan, bytes)` 返回拥有解析结果的 Reader。输入缓冲可以释放，`root()`、`find(name)` 和 `at(index)` 取得的节点则须在 Reader 存活时使用。普通记录和位置序列使用成员索引，带标签或身份等形状由冻结契约解码成不可变值。`value_reader` 可借用已有的 `data::value`，各后端都支持重复、乱序读取。
 
 ## 离线契约与格式往返
 
@@ -43,7 +43,7 @@ auto saved = caors::serialization::json::encode(plan, config);
 | 已知契约的 MessagePack 存档 | `messagepack::encode(schema, value)`、`messagepack::decode(schema, bytes)` |
 | 无 Schema 的逻辑值或契约快照 | 同名函数省略 schema 参数，读写带版本的自描述文档 |
 
-例如，工具需要保存 80 层的记录树时，可调用 `json::encode(root, {.max_depth = 80})`，读回时也要传入相同或更大的预算。MessagePack 使用同一选项。内存中的 `core::value` 可独立组装，深度预算在每次格式读写时生效。预算范围见[格式参数](../../include/caors/serialization/value_format.h)。
+例如，工具需要保存 80 层的记录树时，可调用 `json::encode(root, {.max_depth = 80})`，读回时也要传入相同或更大的预算。MessagePack 使用同一选项。内存中的 `data::value` 可独立组装，深度预算在每次格式读写时生效。预算范围见[格式参数](../../include/caors/serialization/value_format.h)。
 
 普通 JSON 的字符串键映射写作对象，其他键写作键值对数组。身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../tests/serialization/value/data_schema_test.cpp)
 
@@ -61,7 +61,7 @@ auto saved = caors::serialization::json::encode(plan, config);
 
 以完整历史快照和相邻修订调用 `record_migration::build(snapshots, revisions)`。每一步显式指定中间快照，由局部记录 GUID 和版本定位修改；外层记录可以沿用原版本。迁移校验源值和每一步的结果，编译后的链与注册表寿命独立。使用自定义回调时须保持其实现可用。[迁移接口](../../include/caors/serialization/record_migration.h)
 
-例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `core::value`，`override_path` 是宿主持久化的字段路径。
+例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `data::value`，`override_path` 是宿主持久化的字段路径。
 
 ```cpp
 namespace ser = caors::serialization;
@@ -506,7 +506,7 @@ struct sequence_traits<my_sequence<T>> {
 
 ### 读取不可变值
 
-`serialization::json::parse` 和 `serialization::messagepack::parse` 返回 `result<core::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
+`serialization::json::parse` 和 `serialization::messagepack::parse` 返回 `result<data::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
 
 ```cpp
 auto root = caors::serialization::json::parse(R"({"score":80})");

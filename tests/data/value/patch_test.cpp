@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/patch.h"
+#include "caors/data/patch.h"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +9,7 @@
 #include <catch2/catch_all.hpp>
 
 namespace {
-using namespace caors::core;
+using namespace caors::data;
 using caors::base::guid;
 
 constexpr auto a = guid::literal("ea4c0db9-e89a-4a77-b538-3a24ebd40301");
@@ -146,7 +146,7 @@ TEST_CASE("记录类型、序列模式与标记参与差异，同标记递归进
 } // namespace
 
 TEST_CASE("补丁校验观察当前候选值，失配撤回整批修改", "[core]") {
-  using namespace caors::core;
+  using namespace caors::data;
   const auto root = value::record({}, std::array{record_field{"hp", value{10}}}).value();
   const value_path hp{property_step{"hp"}};
   value_patch patch{{hp, test_value{value{10}}}, {hp, replace_value{value{8}}},
@@ -172,7 +172,7 @@ TEST_CASE("补丁校验观察当前候选值，失配撤回整批修改", "[core
 }
 
 TEST_CASE("只读补丁保留节点共享并按浮点逻辑值校验", "[core]") {
-  using namespace caors::core;
+  using namespace caors::data;
   const float nan = std::numeric_limits<float>::quiet_NaN();
   const auto root = value::record({}, std::array{record_field{"n", value{nan}},
                                                   record_field{"z", value{-0.f}}}).value();

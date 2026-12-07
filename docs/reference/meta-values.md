@@ -3,7 +3,7 @@
 
 # Meta 值与运行期视图
 
-反射通过 `any` 持有原生 C++ 对象，通过 `any_ref` 和 `const_any_ref` 借用对象。属性与容器中的位置由 `value_ref` 表达。序列化数据树使用 Core 的 `core::value`。
+反射通过 `any` 持有原生 C++ 对象，通过 `any_ref` 和 `const_any_ref` 借用对象。属性与容器中的位置由 `value_ref` 表达。序列化数据树使用 Core 的 `data::value`。
 
 ## 定位与修改冻结注册代中的值
 

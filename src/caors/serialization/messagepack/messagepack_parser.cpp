@@ -74,11 +74,11 @@ public:
     return {};
   }
 
-  result<core::value> materialize(std::size_t index) const {
+  result<data::value> materialize(std::size_t index) const {
     const auto& node = nodes_[index];
     auto* scratch = nodes_.get_allocator().resource();
     if (auto* array = std::get_if<detail::mp::array_header>(&node.item)) {
-      vector<core::sequence_element> elements{allocator<core::sequence_element>{scratch}};
+      vector<data::sequence_element> elements{allocator<data::sequence_element>{scratch}};
       elements.reserve(array->count);
       for (std::size_t i = 0; i < array->count; ++i) {
         auto element = materialize(node.children + i);
@@ -86,11 +86,11 @@ public:
           return unexpected{element.error()};
         elements.push_back({{}, std::move(*element)});
       }
-      return core::value::sequence(core::sequence_mode::positional, elements);
+      return data::value::sequence(data::sequence_mode::positional, elements);
     }
     if (auto* map = std::get_if<detail::mp::map_header>(&node.item)) {
-      vector<core::record_field> fields{allocator<core::record_field>{scratch}};
-      vector<core::map_entry> entries{allocator<core::map_entry>{scratch}};
+      vector<data::record_field> fields{allocator<data::record_field>{scratch}};
+      vector<data::map_entry> entries{allocator<data::map_entry>{scratch}};
       if (node.named)
         fields.reserve(map->count);
       else
@@ -110,12 +110,12 @@ public:
           entries.push_back({std::move(*decoded), std::move(*value)});
         }
       }
-      return node.named ? core::value::record({}, fields) : core::value::map(entries);
+      return node.named ? data::value::record({}, fields) : data::value::map(entries);
     }
     return std::visit(
-        [](const auto& scalar) -> core::value {
-          if constexpr (requires { core::value{scalar}; })
-            return core::value{scalar};
+        [](const auto& scalar) -> data::value {
+          if constexpr (requires { data::value{scalar}; })
+            return data::value{scalar};
           else
             return {};
         },

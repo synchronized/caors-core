@@ -26,7 +26,7 @@ struct policy_custom_codec_actor {
 template <int Offset> struct offset_codec {
   static constexpr bool nullable = false;
   static ser::data_schema schema() {
-    return ser::data_schema::build(std::array<ser::schema_node, 1>{core::value_kind::int64})
+    return ser::data_schema::build(std::array<ser::schema_node, 1>{data::value_kind::int64})
         .value();
   }
   static error write(ser::writer& out, const policy_custom_codec_value& source) {
@@ -72,7 +72,7 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
   const auto snapshot = b.capture(meta::make_any_ref(second_type, std::as_const(actor)));
   REQUIRE(snapshot);
   REQUIRE(snapshot->find_field("value"));
-  CHECK(snapshot->find_field("value")->content == core::value{std::int64_t{242}});
+  CHECK(snapshot->find_field("value")->content == data::value{std::int64_t{242}});
   policy_custom_codec_actor restored{};
   REQUIRE(a.restore_into(meta::make_any_ref(first_type, restored), *snapshot));
   CHECK(restored.value.value == 142);

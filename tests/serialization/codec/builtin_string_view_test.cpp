@@ -15,7 +15,7 @@ struct text_snapshot {
 
 struct scores_snapshot {
   static error write(ser::writer& out, const std::span<int>& scores) {
-    if (auto status = out.begin_sequence(core::sequence_mode::positional, scores.size()))
+    if (auto status = out.begin_sequence(data::sequence_mode::positional, scores.size()))
       return status;
     for (auto score : scores)
       if (auto status = out.write_i64(score))

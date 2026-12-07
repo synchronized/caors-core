@@ -57,9 +57,9 @@ struct quantity_slot {
   }
 };
 
-core::value data(int x) {
-  const core::record_field field{"v", core::value{x}};
-  return core::value::record(key_id, {&field, 1}).value();
+data::value data(int x) {
+  const data::record_field field{"v", data::value{x}};
+  return data::value::record(key_id, {&field, 1}).value();
 }
 
 TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serialization]") {
@@ -306,7 +306,7 @@ TEST_CASE("零参数工厂在没有逻辑字段时仍可生成对象", "[seriali
   REQUIRE_FALSE(builder.add_root<key>(plan_operation::construct));
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<key>()).value();
-  auto value = root.construct(core::value::record(key_id, {}).value());
+  auto value = root.construct(data::value::record(key_id, {}).value());
   REQUIRE(value);
   CHECK(value->try_cast<const key>()->value == 91);
 }

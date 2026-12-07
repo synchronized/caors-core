@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/identified_sequence.h"
+#include "caors/data/identified_sequence.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/meta/value/value_path.h"
 
@@ -262,7 +262,7 @@ TEST_CASE("容器路径显式选择分支，键文本独立于原始输入", "[m
 
 TEST_CASE("原生路径按 GUID 跟随身份元素，独占对象步骤检查动态类型", "[meta][path]") {
   auto r = types();
-  core::identified_sequence<int> items;
+  data::identified_sequence<int> items;
   REQUIRE(items.emplace(0, leaf_id, 1));
   REQUIRE(items.emplace(1, branch_id, 2));
   meta::value_path by_id{meta::identity_step{leaf_id}};

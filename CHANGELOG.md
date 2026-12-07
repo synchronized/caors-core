@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Data 的值树、稳定身份序列、构建器、数值转换、路径和补丁统一迁至 `caors/data/` 与 `caors::data`。原 `caors/core/value/*.h` 改为 `caors/data/*.h`，原 `caors/core/identified_sequence.h` 改为 `caors/data/identified_sequence.h`。公共接口含旧类型的宿主、库及插件须一起重编译。[Data 参考](docs/reference/data.md)
+
 - 裸存储句柄从 `caors/core/memory_block.h` 迁至 `caors/memory/memory_block.h`，类型与分配函数迁至 `caors::memory`。`release()` 改为返回含指针、大小、对齐、资源的描述。调用方需更新并与宿主、插件一起重新编译。[裸内存句柄](docs/reference/memory.md#memory_block)
 
 - 新增可独立请求的 `caors::diagnostics` 日志组件，支持按级别惰性格式化、同步接收和宿主主动消费的预分配缓冲。[Diagnostics 日志](docs/reference/diagnostics.md)
@@ -26,7 +28,7 @@
 
 - `guid::v4()` 改为返回 `result<guid, std::error_code>`。显式声明 optional 的调用方需更新返回类型，宿主和插件应一起重新编译。[GUID](docs/reference/core.md#guid)
 - 宿主、插件注册和显式允许驻留的存档恢复共用可调整的名称额度。[名称表](docs/reference/core.md#string_name)
-- 新增带结构工作预算的 `core::diff`，超限返回可重试错误。[补丁参考](docs/reference/core.md#字节缓冲和不可变值)
+- 新增带结构工作预算的 `data::diff`，超限返回可重试错误。[补丁参考](docs/reference/data.md)
 
 - **Platform 与 Memory** 新增 Windows、Linux 虚拟地址区域及任务内线性 PMR 资源。支持按页提交与回收、显式释放重试；尾页部分失败后仍可使用和析构已有对象。Web 预留返回 `not_supported`。[任务内 arena](docs/reference/memory.md#任务内虚拟-arena) · [虚拟地址区域](docs/reference/platform.md#虚拟地址区域)
 - 新增由 Runtime 自动区分容器的 `slot_map<T>`，支持旧句柄校验。固定块池和分级池可用 `trim()` 归还全空 chunk，同时保留活跃对象。[槽位句柄与内存池](docs/reference/memory.md#运行期槽位句柄)

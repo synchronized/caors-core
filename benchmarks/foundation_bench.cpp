@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/patch.h"
+#include "caors/data/patch.h"
 #include "caors/execution/thread_pool.h"
 #include "caors/jobs/scheduler.h"
 
@@ -30,7 +30,7 @@ template <class F> void measure(std::string_view name, int iterations, F run) {
 }
 
 void measure_values() {
-  using namespace caors::core;
+  using namespace caors::data;
   std::vector<sequence_element> items(1024, {{}, value{42}});
   const auto shared = value::sequence(sequence_mode::positional, items).value();
   const auto original =

@@ -32,9 +32,9 @@ TEST_CASE("冻结计划将异质 pair 字段按具名记录往返", "[serializat
   const auto* field = captured->find_field("entry");
   REQUIRE(field);
   const std::array fields{
-      caors::core::record_field{"number", caors::core::value{7}},
-      caors::core::record_field{"name", caors::core::value{std::string_view{"seven"}}}};
-  CHECK(field->content == caors::core::value::record(entry_id, fields).value());
+      caors::data::record_field{"number", caors::data::value{7}},
+      caors::data::record_field{"name", caors::data::value{std::string_view{"seven"}}}};
+  CHECK(field->content == caors::data::value::record(entry_id, fields).value());
   pair_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *captured));
   CHECK(decoded.entry == actor.entry);
@@ -136,8 +136,8 @@ TEST_CASE("记录中的 variant 按稳定标签采集和恢复异质分支", "[s
   REQUIRE(value);
   const auto* entry = value->find_field("entry");
   REQUIRE(entry);
-  CHECK(entry->content == caors::core::value::tagged(caors::core::scoped_tag{domain, 20},
-                                                     caors::core::value{std::string_view{"seven"}})
+  CHECK(entry->content == caors::data::value::tagged(caors::data::scoped_tag{domain, 20},
+                                                     caors::data::value{std::string_view{"seven"}})
                               .value());
   variant_actor decoded{2.5F};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));

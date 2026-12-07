@@ -132,7 +132,7 @@ struct owner_factory {
   static constexpr bool nullable = false;
   static ser::data_schema schema() {
     const std::array<ser::schema_node, 2> nodes{ser::schema_record{{}, 0, {{"value", 1, true}}},
-                                                caors::core::value_kind::int64};
+                                                caors::data::value_kind::int64};
     return ser::data_schema::build(nodes).value();
   }
   static caors::result<owner> construct(ser::reader_node input) {

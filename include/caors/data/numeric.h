@@ -3,13 +3,13 @@
 
 #pragma once
 
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 
 #include <bit>
 #include <cmath>
 #include <limits>
 
-namespace caors::core {
+namespace caors::data {
 
 /** @brief 显式数值转换的失败原因。 */
 enum class numeric_errc { wrong_kind, out_of_range, precision_loss, fractional, nonfinite };
@@ -80,4 +80,4 @@ template <typename To>
     return unexpected{numeric_errc::wrong_kind};
   }
 }
-} // namespace caors::core
+} // namespace caors::data

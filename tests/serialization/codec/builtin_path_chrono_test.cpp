@@ -62,7 +62,7 @@ TEST_CASE("serialization - epoch milliseconds must fit the system clock", "[seri
   const auto native = frozen.registry.resolve<clock::time_point>();
   const auto plan = frozen.plans.find(native).value();
   const auto read = [&](std::int64_t count) {
-    return plan.restore_into(meta::make_any_ref(native, value), core::value{count});
+    return plan.restore_into(meta::make_any_ref(native, value), data::value{count});
   };
   constexpr auto first = std::chrono::duration_cast<unit>(clock::duration::min()).count();
   constexpr auto last = std::chrono::duration_cast<unit>(clock::duration::max()).count();
@@ -98,8 +98,8 @@ TEST_CASE("serialization - built in codecs roundtrip chrono values as integers",
 
   const auto value = plan.capture(meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
-  const caors::core::record_field* timeout = value->find_field("timeout");
-  const caors::core::record_field* timestamp = value->find_field("timestamp");
+  const caors::data::record_field* timeout = value->find_field("timeout");
+  const caors::data::record_field* timestamp = value->find_field("timestamp");
   REQUIRE(timeout != nullptr);
   REQUIRE(timestamp != nullptr);
   REQUIRE(timeout->content.get_if<std::int64_t>() != nullptr);
@@ -130,7 +130,7 @@ TEST_CASE("serialization - built in codecs roundtrip filesystem paths as strings
 
   const auto value = plan.capture(meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
-  const caors::core::record_field* path = value->find_field("path");
+  const caors::data::record_field* path = value->find_field("path");
   REQUIRE(path != nullptr);
   REQUIRE(path->content.as_string() != nullptr);
   CHECK(*path->content.as_string() == "assets/textures/albedo.png");

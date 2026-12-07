@@ -6,7 +6,7 @@
 #include "caors/base/small_vector.h"
 #include "caors/serialization/plan_set.h"
 
-#include "caors/core/value/builder.h"
+#include "caors/data/builder.h"
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/sequence/visit.h"
 #include "caors/meta/cap/set/contract.h"
@@ -66,7 +66,7 @@ result<void, plan_error> freeze_codec_references(const cap::codec_data& codec,
 }
 
 template <typename T, auto Convert>
-result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
+result<data::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
                                             const meta::const_any_ref& input,
                                             const execution_options& options) {
   T value{};
@@ -76,29 +76,29 @@ result<core::value, plan_error> read_scalar(const meta::cap::scalar_ops* ops,
     if (value.size() > options.max_string_bytes)
       return failure(std::make_error_code(std::errc::value_too_large));
   }
-  return core::value{value};
+  return data::value{value};
 }
 
-result<core::value, plan_error> read_guid(const meta::cap::scalar_ops*,
+result<data::value, plan_error> read_guid(const meta::cap::scalar_ops*,
                                           const meta::const_any_ref& input,
                                           const execution_options&) {
-  return core::value{*static_cast<const base::guid*>(input.data())};
+  return data::value{*static_cast<const base::guid*>(input.data())};
 }
 
 struct scalar_encoding {
-  core::value_kind kind;
+  data::value_kind kind;
   detail::scalar_reader read;
 };
 
 template <typename T, auto Convert>
-scalar_encoding encoding_for(core::value_kind kind, const meta::cap::scalar_ops& ops) {
+scalar_encoding encoding_for(data::value_kind kind, const meta::cap::scalar_ops& ops) {
   return {kind, ops.*Convert ? &read_scalar<T, Convert> : nullptr};
 }
 
 // 空 optional 表示没有标量策略；已选策略的空读函数表示仅可恢复。
 std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
                                                const meta::cap::scalar_ops* ops) {
-  using kind = core::value_kind;
+  using kind = data::value_kind;
   using scalar = meta::cap::scalar_ops;
   if (!ops && type.id() == type_id_of<base::guid>())
     return scalar_encoding{kind::guid, &read_guid};
@@ -130,7 +130,7 @@ std::optional<scalar_encoding> scalar_strategy(const meta::type& type,
 }
 
 bool key_strategy(const detail::plan_node& key) {
-  return key.enumeration || (key.is_scalar() && core::is_map_key_kind(key.scalar_kind));
+  return key.enumeration || (key.is_scalar() && data::is_map_key_kind(key.scalar_kind));
 }
 
 struct strategy_candidate {
@@ -253,7 +253,7 @@ private:
       if (codec->data.owner != type.id() || !cap::codec::validate(*codec))
         return failure(errc::invalid_argument);
       if (codec->data.schema &&
-          bool(codec->data.schema->validate(core::value{})) != codec->data.nullable)
+          bool(codec->data.schema->validate(data::value{})) != codec->data.nullable)
         return failure(errc::invalid_type);
       auto& field_ops = plans_.nodes[index].codec_field_operations;
       if (codec->ops.write_fields)
@@ -580,7 +580,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
                                       std::size_t index, const meta::const_any_ref& source,
                                       std::size_t depth, execution_options& budget);
 
-result<core::value, plan_error> capture_subtree(const detail::plan_set_data& plans,
+result<data::value, plan_error> capture_subtree(const detail::plan_set_data& plans,
                                                 std::size_t index,
                                                 const meta::const_any_ref& source,
                                                 std::size_t depth, execution_options& budget) {
@@ -595,7 +595,7 @@ result<core::value, plan_error> capture_subtree(const detail::plan_set_data& pla
   return collector.finish();
 }
 
-result<core::value, plan_error> capture_logical_shape(const detail::plan_set_data& plans,
+result<data::value, plan_error> capture_logical_shape(const detail::plan_set_data& plans,
                                                       std::size_t index,
                                                       const meta::const_any_ref& source,
                                                       std::size_t depth,
@@ -608,7 +608,7 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
   if (node.owner) {
     const auto* address = node.owner->address(source.data());
     if (!address)
-      return core::value{};
+      return data::value{};
     const auto id = node.owner->dynamic_id(source.data());
     const auto candidate = std::ranges::find_if(
         node.candidates, [&](const auto& c) { return plans.nodes[c.child].native.id() == id; });
@@ -624,13 +624,13 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
     auto content = capture_subtree(plans, candidate->child, ref, depth + 1, budget);
     if (!content)
       return content;
-    auto tagged = core::value::tagged(core::global_tag{candidate->tag}, std::move(*content));
+    auto tagged = data::value::tagged(data::global_tag{candidate->tag}, std::move(*content));
     if (!tagged)
       return failure(tagged.error());
     return std::move(*tagged);
   }
   if (node.reference)
-    return core::value{node.reference->ops.read(source.data())};
+    return data::value{node.reference->ops.read(source.data())};
   if (node.variant) {
     const auto selected = node.variant->index(source.data());
     if (!selected || *selected >= node.alternatives.size())
@@ -647,7 +647,7 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
     if (!child)
       return detail::at_index(std::move(child).error(), alternative.id);
     auto tagged =
-        core::value::tagged(core::scoped_tag{node.guid, alternative.id}, std::move(*child));
+        data::value::tagged(data::scoped_tag{node.guid, alternative.id}, std::move(*child));
     if (!tagged)
       return failure(tagged.error());
     return std::move(*tagged);
@@ -658,7 +658,7 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
     if (!e) return failure(errc::not_found);
     if (e->name.view().size() > budget.max_string_bytes)
       return failure(std::make_error_code(std::errc::value_too_large));
-    return core::value{e->name.view()};
+    return data::value{e->name.view()};
   }
   if (node.scalar)
     return node.scalar(node.scalar_binding ? &node.scalar_binding->ops : nullptr, source, budget);
@@ -669,8 +669,8 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
     if (count > budget.max_container_items || count > budget.max_nodes / 2)
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= 2 * count;
-    base::vector<core::map_entry> entries{
-        base::allocator<core::map_entry>{budget.scratch_resource}};
+    base::vector<data::map_entry> entries{
+        base::allocator<data::map_entry>{budget.scratch_resource}};
     entries.reserve(count);
     std::optional<plan_error> issue;
     auto entry = [&](const void* k, const void* v) {
@@ -687,7 +687,7 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
         issue = detail::at_entry(std::move(key).error(), entries.size(), true).reason;
         return false;
       }
-      core::value mapped;
+      data::value mapped;
       if (node.mapped_node) {
         auto value = capture(*node.mapped_node, v);
         if (!value) {
@@ -707,7 +707,7 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
       return unexpected{std::move(*issue)};
     if (!visited || entries.size() != count)
       return failure(errc::invalid_argument);
-    auto map = core::value::map(entries);
+    auto map = data::value::map(entries);
     if (!map)
       return failure(map.error());
     return std::move(*map);
@@ -720,8 +720,8 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
       return failure(std::make_error_code(std::errc::value_too_large));
     budget.max_nodes -= count;
     const auto* identity = node.sequence_identity;
-    base::vector<core::sequence_element> result{
-        base::allocator<core::sequence_element>{budget.scratch_resource}};
+    base::vector<data::sequence_element> result{
+        base::allocator<data::sequence_element>{budget.scratch_resource}};
     result.reserve(count);
     auto status = visit_elements(
         plans, node, source, count,
@@ -735,8 +735,8 @@ result<core::value, plan_error> capture_logical_shape(const detail::plan_set_dat
         });
     if (!status)
       return unexpected{std::move(status).error()};
-    const auto mode = identity ? core::sequence_mode::identified : core::sequence_mode::positional;
-    auto published = core::value::sequence(mode, result);
+    const auto mode = identity ? data::sequence_mode::identified : data::sequence_mode::positional;
+    auto published = data::value::sequence(mode, result);
     if (!published)
       return failure(published.error());
     return std::move(*published);
@@ -783,7 +783,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
     return failure(std::make_error_code(std::errc::value_too_large));
   budget.max_nodes -= count;
   if (node.sequence) {
-    if (auto cause = out.begin_sequence(core::sequence_mode::positional, count))
+    if (auto cause = out.begin_sequence(data::sequence_mode::positional, count))
       return failure(cause);
     auto status = visit_elements(
         plans, node, source, count, [&](std::size_t, const meta::const_any_ref& child) {
@@ -814,7 +814,7 @@ result<void, plan_error> write_native(writer& out, const detail::plan_set_data& 
 
 } // namespace
 
-result<core::value, plan_error> detail::capture_codec_child(const plan_set_data& plans,
+result<data::value, plan_error> detail::capture_codec_child(const plan_set_data& plans,
                                                             std::size_t index, const void* source,
                                                             std::size_t depth,
                                                             execution_options& budget) {
@@ -912,7 +912,7 @@ result<void, plan_error> plan::write(writer& output, meta::const_any_ref root,
   return context.finish(write_native(output, *data_, index_, root, 1, options));
 }
 
-result<core::value, plan_error> plan::capture(meta::const_any_ref root,
+result<data::value, plan_error> plan::capture(meta::const_any_ref root,
                                               execution_options limits) const {
   const detail::diagnostic_context context{root_type(), plan_phase::capture};
   value_writer output{limits};

@@ -71,9 +71,9 @@ const benchmark_actor_plan& frozen_actor_plan() {
   return fixture;
 }
 
-core::value make_benchmark_actor_record(const benchmark_actor& actor) {
-  using core::value;
-  const std::array<core::record_field, 4> fields{{
+data::value make_benchmark_actor_record(const benchmark_actor& actor) {
+  using data::value;
+  const std::array<data::record_field, 4> fields{{
       {"id", value{actor.id}},
       {"health", value{actor.health}},
       {"active", value{actor.active}},

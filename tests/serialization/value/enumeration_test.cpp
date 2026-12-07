@@ -63,10 +63,10 @@ TEST_CASE("枚举按首名输出、接受别名并保留完整无符号数值", 
   auto plan = compiled_plans.find(type).value();
   state current = state::idle;
   auto host = meta::make_any_ref(type, current);
-  REQUIRE(plan.restore_into(host, core::value{std::string_view{"on"}}));
+  REQUIRE(plan.restore_into(host, data::value{std::string_view{"on"}}));
   CHECK(current == state::active);
-  CHECK(plan.capture(host).value() == core::value{std::string_view{"active"}});
-  CHECK_FALSE(plan.restore_into(host, core::value{std::string_view{"missing"}}));
+  CHECK(plan.capture(host).value() == data::value{std::string_view{"active"}});
+  CHECK_FALSE(plan.restore_into(host, data::value{std::string_view{"missing"}}));
   CHECK(current == state::active);
   auto view = host.capability<contract, meta::cap::access::read_write>();
   REQUIRE(view);

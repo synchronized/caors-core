@@ -28,14 +28,14 @@ struct record_migration_data {
 };
 }
 namespace {
-using core::value;
-using core::value_step;
+using data::value;
+using data::value_step;
 using detail::migration_step;
-using kind = core::value_kind;
+using kind = data::value_kind;
 unexpected<migration_error> issue(error cause, base::guid owner = {}, std::string_view field = {}) {
   migration_error e{cause, owner};
   if (!field.empty())
-    e.path.push_back(core::property_step{base::string{field}});
+    e.path.push_back(data::property_step{base::string{field}});
   return unexpected{std::move(e)};
 }
 const schema_field* field_of(const schema_record& r, std::string_view name) {
@@ -48,7 +48,7 @@ const schema_record* record_of(const data_schema& schema, base::guid id) {
       return r;
   return nullptr;
 }
-const schema_case* branch_of(const schema_tagged& t, const core::value_tag& tag) {
+const schema_case* branch_of(const schema_tagged& t, const data::value_tag& tag) {
   auto it = std::ranges::find(t.cases, tag, &schema_case::tag);
   return it == t.cases.end() ? nullptr : &*it;
 }
@@ -188,22 +188,22 @@ const schema_node& nonnull(const data_schema& s, std::size_t i) {
 std::optional<std::size_t> descend(const data_schema& s, std::size_t i, const value_step& step) {
   const auto& n = nonnull(s, i);
   if (auto* r = std::get_if<schema_record>(&n)) {
-    if (auto* p = std::get_if<core::property_step>(&step))
+    if (auto* p = std::get_if<data::property_step>(&step))
       if (auto* f = field_of(*r, p->name))
         return f->child;
   } else if (auto* seq = std::get_if<schema_sequence>(&n)) {
-    if (seq->mode == core::sequence_mode::identified) {
-      if (auto* p = std::get_if<core::identity_step>(&step); p && p->identity)
+    if (seq->mode == data::sequence_mode::identified) {
+      if (auto* p = std::get_if<data::identity_step>(&step); p && p->identity)
         return seq->element;
-    } else if (auto* p = std::get_if<core::index_step>(&step);
+    } else if (auto* p = std::get_if<data::index_step>(&step);
                p && (!seq->extent || p->index < *seq->extent))
       return seq->element;
   } else if (auto* m = std::get_if<schema_map>(&n)) {
-    if (auto* p = std::get_if<core::key_step>(&step);
+    if (auto* p = std::get_if<data::key_step>(&step);
         p && s.sub_schema(m->key).value().validate(p->key))
       return m->mapped;
   } else if (auto* t = std::get_if<schema_tagged>(&n)) {
-    if (auto* p = std::get_if<core::tagged_step>(&step))
+    if (auto* p = std::get_if<data::tagged_step>(&step))
       if (auto* branch = branch_of(*t, p->tag))
         return branch->child;
   }
@@ -256,13 +256,13 @@ path_migration_result remap(const migration_step& s, std::span<const value_step>
           result.status = remapped;
         return result;
       }
-      const auto& name = std::get<core::property_step>(step).name;
+      const auto& name = std::get<data::property_step>(step).name;
       auto mapped = s.mapped(r->type, name);
       if (mapped.empty())
         return {removed, {}};
       if (mapped != name)
         result.status = remapped;
-      result.path.emplace_back(core::property_step{base::string{mapped}});
+      result.path.emplace_back(data::property_step{base::string{mapped}});
     } else
       result.path.push_back(step);
     index = *descend(s.source, index, step);
@@ -312,7 +312,7 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
     if (revised && s.revision.transform)
       return published(s.revision.transform(v), r->type);
     const auto& fields = v.as_record()->fields;
-    std::optional<base::vector<core::record_field>> output;
+    std::optional<base::vector<data::record_field>> output;
     for (auto it = fields.begin(); it != fields.end(); ++it) {
       auto name = s.mapped(r->type, it->name);
       if (name.empty()) {
@@ -322,7 +322,7 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
       }
       auto edit = rewrite(s, field_of(*r, it->name)->child, it->content);
       if (!edit)
-        return prefix(std::move(edit).error(), core::property_step{it->name});
+        return prefix(std::move(edit).error(), data::property_step{it->name});
       if (!output && (name != it->name || *edit))
         output.emplace(fields.begin(), it);
       if (output)
@@ -338,22 +338,22 @@ changed_result rewrite(const migration_step& s, std::size_t i, const value& v) {
   } else if (auto* seq = std::get_if<schema_sequence>(&n)) {
     return rewrite_entries(
         s, seq->element, v.as_sequence()->elements,
-        [](const core::sequence_element& e, std::size_t index) -> value_step {
+        [](const data::sequence_element& e, std::size_t index) -> value_step {
           if (e.identity)
-            return core::identity_step{e.identity};
-          return core::index_step{index};
+            return data::identity_step{e.identity};
+          return data::index_step{index};
         },
         [&](const auto& entries) { return value::sequence(seq->mode, entries); });
   } else if (auto* m = std::get_if<schema_map>(&n)) {
     return rewrite_entries(
         s, m->mapped, v.as_map()->entries,
-        [](const core::map_entry& e, std::size_t) { return core::key_step{e.key}; },
+        [](const data::map_entry& e, std::size_t) { return data::key_step{e.key}; },
         [](const auto& entries) { return value::map(entries); });
   } else if (auto* t = std::get_if<schema_tagged>(&n)) {
     const auto& tag = *v.as_tagged();
     auto edit = rewrite(s, branch_of(*t, tag.tag)->child, tag.content);
     if (!edit)
-      return prefix(std::move(edit).error(), core::tagged_step{tag.tag});
+      return prefix(std::move(edit).error(), data::tagged_step{tag.tag});
     if (*edit)
       return published(value::tagged(tag.tag, std::move(**edit)));
   }

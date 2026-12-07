@@ -3,15 +3,15 @@
 
 #pragma once
 
-#include "caors/core/identified_sequence.h"
+#include "caors/data/identified_sequence.h"
 #include "caors/meta/cap/sequence_identity/traits.h"
 #include <span>
 
 namespace caors::meta::cap {
 
 /** @brief Core 身份序列的稳定 GUID 适配。 */
-template <typename T> struct sequence_identity_traits<core::identified_sequence<T>> {
-  using value_type = core::identified_sequence<T>;
+template <typename T> struct sequence_identity_traits<data::identified_sequence<T>> {
+  using value_type = data::identified_sequence<T>;
   using container = value_type;
   using element_type = T;
   static constexpr bool enabled = true;

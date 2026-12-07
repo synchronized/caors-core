@@ -4,9 +4,9 @@
 #pragma once
 
 #include "caors/base/vector.h"
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 
-namespace caors::core {
+namespace caors::data {
 
 /** @brief 在借用的临时资源上编辑记录，发布的值独立于资源。字段名按字节比较并由构建器拥有。 */
 class CAORS_API record_builder {
@@ -61,4 +61,4 @@ private:
   base::vector<map_entry> entries_;
 };
 
-} // namespace caors::core
+} // namespace caors::data

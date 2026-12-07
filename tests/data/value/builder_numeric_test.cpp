@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/builder.h"
-#include "caors/core/value/numeric.h"
+#include "caors/data/builder.h"
+#include "caors/data/numeric.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
 
 namespace {
-using namespace caors::core;
+using namespace caors::data;
 
 TEST_CASE("记录和映射构建器发布长期值，临时资源与输入名称可先释放", "[core]") {
   value output;

@@ -5,9 +5,9 @@
 
 #include "caors/base/string.h"
 #include "caors/base/vector.h"
-#include "caors/core/value/value.h"
+#include "caors/data/value.h"
 
-namespace caors::core {
+namespace caors::data {
 /** @brief 按拥有的字段名称定位记录成员。 */
 struct property_step {
   base::string name;
@@ -44,4 +44,4 @@ struct path_error {
 /** @brief 用新值替换已存在的节点并返回新根。只重建祖先，失败时原树可继续使用。 */
 [[nodiscard]] CAORS_API result<value, path_error>
 replace_path(const value& root, std::span<const value_step> path, value replacement);
-} // namespace caors::core
+} // namespace caors::data

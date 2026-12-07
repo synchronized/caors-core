@@ -39,7 +39,7 @@ TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[
     CHECK(direct.read_string(decoded).failed());
     CHECK(decoded == "unchanged");
     CHECK(messagepack::parse(fixstr(bytes)).failed());
-    CHECK(messagepack::encode_plain(caors::core::value(bytes)).failed());
+    CHECK(messagepack::encode_plain(caors::data::value(bytes)).failed());
 
     json::field_writer json;
     CHECK(json.write_string(bytes).failed());
@@ -68,7 +68,7 @@ TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary sc
   REQUIRE(direct.read_string(decoded).succeeded());
   CHECK(decoded == bytes);
 
-  const auto packed = messagepack::encode_plain(caors::core::value(bytes));
+  const auto packed = messagepack::encode_plain(caors::data::value(bytes));
   REQUIRE(packed.succeeded());
   CHECK(*packed == fixstr(bytes));
   const auto unpacked = messagepack::parse(*packed);
@@ -118,10 +118,10 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
           "[serialization]") {
   using namespace caors::serialization;
   const std::array elements{
-      caors::core::sequence_element{{}, caors::core::value{"prefix"}},
-      caors::core::sequence_element{{}, caors::core::value{std::string_view{"\x80"}}}};
+      caors::data::sequence_element{{}, caors::data::value{"prefix"}},
+      caors::data::sequence_element{{}, caors::data::value{std::string_view{"\x80"}}}};
   auto value =
-      caors::core::value::sequence(caors::core::sequence_mode::positional, elements).value();
+      caors::data::value::sequence(caors::data::sequence_mode::positional, elements).value();
   caors::tracking_resource resource;
   const auto encoded = messagepack::encode_plain(value, &resource);
   REQUIRE(encoded.failed());

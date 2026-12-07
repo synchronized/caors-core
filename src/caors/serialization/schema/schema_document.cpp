@@ -10,15 +10,15 @@
 
 namespace caors::serialization {
 namespace {
-using core::value;
-using kind = core::value_kind;
-using items = base::vector<core::sequence_element>;
+using data::value;
+using kind = data::value_kind;
+using items = base::vector<data::sequence_element>;
 constexpr std::array<std::string_view, 9> scalar_names{"null", "bool", "i64",    "u64",   "f32",
                                                        "f64",  "guid", "string", "binary"};
 
 value list(const items& values) {
   // 全部元素均由本文件构造，位置序列的身份恒为 nil。
-  return core::value::sequence(core::sequence_mode::positional, values).value();
+  return data::value::sequence(data::sequence_mode::positional, values).value();
 }
 value tuple(std::initializer_list<value> values) {
   items result;
@@ -38,7 +38,7 @@ value encode_node(const schema_node& node) {
   }
   if (auto* s = std::get_if<schema_sequence>(&node))
     return tuple({value{"sequence"}, value{s->element},
-                  value{s->mode == core::sequence_mode::identified},
+                  value{s->mode == data::sequence_mode::identified},
                   s->extent ? value{*s->extent} : value{}});
   if (auto* m = std::get_if<schema_map>(&node))
     return tuple({value{"map"}, value{m->key}, value{m->mapped}});
@@ -56,7 +56,7 @@ value encode_node(const schema_node& node) {
   if (auto* t = std::get_if<schema_tagged>(&node)) {
     items cases;
     for (const auto& c : t->cases)
-      cases.push_back({{}, core::value::tagged(c.tag, value{c.child}).value()});
+      cases.push_back({{}, data::value::tagged(c.tag, value{c.child}).value()});
     return tuple({value{"tagged"}, list(cases)});
   }
   return tuple({value{"opaque"}, value{std::get<schema_opaque>(node).nullable}});
@@ -64,7 +64,7 @@ value encode_node(const schema_node& node) {
 
 const items* array(const value& v) {
   auto* s = v.as_sequence();
-  return s && s->mode == core::sequence_mode::positional ? &s->elements : nullptr;
+  return s && s->mode == data::sequence_mode::positional ? &s->elements : nullptr;
 }
 template <typename T> bool number(const value& v, T& out) {
   const auto* n = v.get_if<std::uint64_t>();
@@ -110,7 +110,7 @@ std::optional<schema_node> decode_node(const value& v) {
     auto* identified = at(2).get_if<bool>();
     if (!number(at(1), s.element) || !identified)
       return {};
-    s.mode = *identified ? core::sequence_mode::identified : core::sequence_mode::positional;
+    s.mode = *identified ? data::sequence_mode::identified : data::sequence_mode::positional;
     if (at(3).kind() != kind::null && !number(at(3), s.extent.emplace()))
       return {};
     return s;
@@ -167,7 +167,7 @@ std::optional<schema_node> decode_node(const value& v) {
 }
 } // namespace
 
-result<core::value> encode_schema(const data_schema& schema) {
+result<data::value> encode_schema(const data_schema& schema) {
   items nodes;
   for (const auto& node : schema.nodes())
     nodes.push_back({{}, encode_node(node)});

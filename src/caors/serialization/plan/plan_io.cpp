@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/deque.h"
-#include "caors/core/value/numeric.h"
+#include "caors/data/numeric.h"
 #include "caors/serialization/detail/field_reader.h"
 #include "plan_set_data.h"
 
@@ -13,7 +13,7 @@
 namespace caors::serialization {
 namespace {
 
-using core::value;
+using data::value;
 using detail::plan_node;
 using detail::plan_set_data;
 
@@ -75,7 +75,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   // MessagePack 可把小正数存为无符号整数。先保留输入位宽，再转换到计划声明的逻辑类型。
   auto canonical = [&]<typename T>(T n) -> result<value, plan_error> {
     auto convert = [&]<typename To>() -> result<value, plan_error> {
-      auto result = core::numeric_cast<To>(value{n});
+      auto result = data::numeric_cast<To>(value{n});
       if (!result)
         return failed(std::make_error_code(std::errc::result_out_of_range));
       return value{*result};
@@ -144,7 +144,7 @@ private:
   result<reader_node, plan_error> read_record(const plan_node& node, std::size_t depth) {
     if (auto status = input_.begin_object(node.fields.size()))
       return failed(status);
-    auto& container = add_container(core::value_kind::record, node.guid);
+    auto& container = add_container(data::value_kind::record, node.guid);
     auto& fields = container.children;
     for (std::size_t i = 0;; ++i) {
       auto name = input_.field_name_at(i);
@@ -191,7 +191,7 @@ private:
       return failed(status);
     if (count > options_.max_container_items || count > remaining_)
       return failed(std::make_error_code(std::errc::value_too_large));
-    auto& container = add_container(core::value_kind::sequence, {});
+    auto& container = add_container(data::value_kind::sequence, {});
     container.children.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
       if (auto status = input_.begin_element(i))
@@ -208,7 +208,7 @@ private:
     return reader_node{container};
   }
 
-  detail::indexed_container& add_container(core::value_kind kind, base::guid guid) {
+  detail::indexed_container& add_container(data::value_kind kind, base::guid guid) {
     document_.containers.push_back(
         {kind, guid,
          base::vector<detail::indexed_child>{
@@ -236,14 +236,14 @@ detail::format_plan::index(const plan& compiled, field_reader& input,
   return std::unique_ptr<reader>{std::move(result)};
 }
 
-std::unique_ptr<reader> detail::format_plan::document(core::value value) {
+std::unique_ptr<reader> detail::format_plan::document(data::value value) {
   class owned_reader final : public reader {
   public:
-    explicit owned_reader(core::value v) : value_(std::move(v)) {}
+    explicit owned_reader(data::value v) : value_(std::move(v)) {}
     reader_node root() const noexcept override { return reader_node{value_}; }
 
   private:
-    core::value value_;
+    data::value value_;
   };
   return std::make_unique<owned_reader>(std::move(value));
 }

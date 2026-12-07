@@ -841,7 +841,7 @@ if (view) view->set(1, 1, 42);
 - `registration::type_<T>(registry, name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用选中签名的 `invoke(type, arguments)` 调用。
 
 - `meta::registry`：在指定注册表内登记类型、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
-- `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `core::value`。
+- `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `data::value`。
 - `registry.run_registrations()`：执行已收集的延迟元数据注册函数。
 - `registry.init()`：执行延迟元数据注册函数并校验注册表；默认策略下不会阻止后续注册。
 - `registry.freeze()`：执行延迟元数据注册函数、校验并冻结当前注册表。

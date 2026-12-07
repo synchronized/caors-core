@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/patch.h"
+#include "caors/data/identified_sequence.h"
+#include "caors/data/patch.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
 #error "基础组件向调用方传播了 GLM 设置"
 #endif
 
 int main() {
-  using namespace caors::core;
+  using namespace caors::data;
+  identified_sequence<int> items;
+  constexpr auto id = caors::base::guid::literal("b07ce239-9bf1-462b-ae67-ef220b495935");
+  if (!items.emplace(0, id, 7) || !items.find(id) || *items.find(id) != 7)
+    return 1;
   const value before{"start"};
   const value after{"finish"};
   const auto patch = diff(before, after, diff_limits{32});

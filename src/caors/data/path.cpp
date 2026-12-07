@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/path.h"
+#include "caors/data/path.h"
 
 #include <algorithm>
 
-namespace caors::core {
+namespace caors::data {
 namespace {
 struct edge {
   const value* child;
@@ -113,4 +113,4 @@ result<value, path_error> replace_path(const value& root, std::span<const value_
   }
   return replacement;
 }
-} // namespace caors::core
+} // namespace caors::data

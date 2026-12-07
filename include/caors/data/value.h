@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <variant>
 
-namespace caors::core {
+namespace caors::data {
 
 /** @brief 不可变数据值的逻辑种类。枚举序号仅用于进程内分派。 */
 enum class value_kind {
@@ -75,7 +75,7 @@ public:
   explicit value(base::guid v) noexcept : data_(v) {}
   /** @brief 复制字节串，保留未知字段文本且不驻留。 */
   CAORS_API explicit value(std::string_view text);
-  explicit value(shared_byte_buffer bytes) noexcept : data_(std::move(bytes)) {}
+  explicit value(core::shared_byte_buffer bytes) noexcept : data_(std::move(bytes)) {}
   value(const value&) = default;
   value(value&& other) noexcept : data_(std::move(other.data_)) { other.data_.emplace<0>(); }
   value& operator=(value next) noexcept {
@@ -102,7 +102,7 @@ public:
   template <typename T>
     requires(std::same_as<T, bool> || std::same_as<T, std::int64_t> ||
              std::same_as<T, std::uint64_t> || std::same_as<T, float> || std::same_as<T, double> ||
-             std::same_as<T, base::guid> || std::same_as<T, shared_byte_buffer>)
+             std::same_as<T, base::guid> || std::same_as<T, core::shared_byte_buffer>)
   [[nodiscard]] const T* get_if() const noexcept {
     return std::get_if<T>(&data_);
   }
@@ -128,7 +128,7 @@ private:
     return ptr ? ptr->get() : nullptr;
   }
   std::variant<std::monostate, bool, std::int64_t, std::uint64_t, float, double, base::guid,
-               std::shared_ptr<const base::string>, shared_byte_buffer,
+               std::shared_ptr<const base::string>, core::shared_byte_buffer,
                std::shared_ptr<const value_record>, std::shared_ptr<const value_sequence>,
                std::shared_ptr<const value_map>, std::shared_ptr<const tagged_value>>
       data_;
@@ -176,4 +176,4 @@ struct tagged_value {
   bool operator==(const tagged_value&) const = default;
 };
 
-} // namespace caors::core
+} // namespace caors::data
