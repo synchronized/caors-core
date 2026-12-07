@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- 裸存储句柄从 `caors/core/memory_block.h` 迁至 `caors/memory/memory_block.h`，类型与分配函数迁至 `caors::memory`。`release()` 改为返回含指针、大小、对齐、资源的描述。调用方需更新并与宿主、插件一起重新编译。[裸内存句柄](docs/reference/memory.md#memory_block)
+
+- 新增可独立请求的 `caors::diagnostics` 日志组件，支持按级别惰性格式化、同步接收和宿主主动消费的预分配缓冲。[Diagnostics 日志](docs/reference/diagnostics.md)
+
 - Events 支持宿主按需声明公共事件队列，插件在加载时绑定后沿用原订阅和投递入口。派发器的队列索引已更新，宿主及插件须一起重新编译。[跨插件共享事件](docs/reference/events.md#跨插件共享事件)
 
 - Events 的全量 `update()` 在进入回调前固定本轮全部类型的事件，回调中新入队的事件留到下次更新。可配置总待发条数，用 `try_enqueue` 处理满载或关闭，关闭后可排空或丢弃余项。[事件派发](docs/reference/events.md#dispatcher)

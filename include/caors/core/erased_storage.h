@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/core/storage_ops.h"
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
 
 #include <cstddef>
 #include <memory>
@@ -86,10 +86,10 @@ private:
         return false;
       data_ = bytes_;
     } else {
-      auto block = allocate_block(ops.size, ops.alignment, resource_);
+      auto block = memory::allocate_block(ops.size, ops.alignment, resource_);
       if (!init(block.data()))
         return false;
-      data_ = block.release();
+      data_ = block.release().data;
     }
     ops_ = &ops;
     return true;

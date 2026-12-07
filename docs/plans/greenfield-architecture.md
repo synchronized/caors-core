@@ -34,6 +34,8 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 
 七个实现 PR 的同一候选构建、安装包与场景存取验证见[基础模块集成记录](../records/2026-12-07-foundation-integration.md)。
 
+原始存储 `memory_block` 的公共头、类型、实现和测试已迁至 Memory。Core 字节缓冲、擦除存储及 Diagnostics 通过 Memory 公共入口使用它，手动接管时一次交出完整释放描述。[裸内存句柄](../reference/memory.md#memory_block)
+
 ## 开发顺序
 
 | 阶段 | 工作与依赖 | 完成的判断依据 |
@@ -55,7 +57,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 
 Math 的受检计算已覆盖向量与四元数归一化、正交和透视相机参数、反投影视口检查。透视相机允许用正无穷表示无限远面，编辑器与渲染器共用同一约定。[数学参考](../reference/math.md)
 
-P15 的 Events 队列已落实整批边界、满载拒绝、关闭后排空或丢弃，以及监听异常后的余项恢复。公共事件支持宿主声明队列和插件加载时显式绑定，同名私有事件使用各自的派发器。Diagnostics 的 observer 验收仍待实施。[事件参考](../reference/events.md#dispatcher)
+P15 的 Events 队列已落实整批边界、满载拒绝、关闭后排空或丢弃，以及监听异常后的余项恢复。公共事件支持宿主声明队列和插件加载时显式绑定，同名私有事件使用各自的派发器。Diagnostics 已接入同步日志和预分配缓冲，覆盖禁用、重入丢弃、满载、异常与宿主主动消费；底层 Memory/Execution 的观测适配、trace zone 配对仍待实施。[日志参考](../reference/diagnostics.md)[事件参考](../reference/events.md#dispatcher)
 
 ## 基础模块已确认契约
 
