@@ -303,6 +303,8 @@ TEST_CASE("宿主与 DLL 竞争最后一个内存标签名额") {
   CHECK((local ? remote.error() : local.error()) == std::errc::no_buffer_space);
   CHECK(pmr_probe::try_tag(winner).value() == id);
   CHECK(register_memory_tag(winner) == id);
+  CHECK(pmr_probe::tag_name(id) == winner);
+  CHECK(pmr_probe::tag_name(id).data() == memory_tag_name(id).data());
   CHECK(pmr_probe::try_tag({}).value() == memory_tag{});
   CHECK(memory_tag_table_statistics().entries == before.entries + 1);
 }

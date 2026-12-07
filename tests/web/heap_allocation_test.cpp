@@ -43,10 +43,17 @@ int main() {
     const auto tag = try_register_memory_tag(name);
     fail_at = 0;
     const auto usage = memory_tag_table_statistics();
-    if (tag)
+    if (tag) {
+      attempts = 0;
+      fail_at = 1;
+      const auto label = memory_tag_name(*tag);
+      fail_at = 0;
+      if (attempts != 0 || label != name)
+        return 5;
       return step > 1 && usage.entries == initial.entries + 1 && register_memory_tag(name) == *tag
                  ? 0
                  : 3;
+    }
     if (attempts < step || tag.error() != std::errc::not_enough_memory ||
         usage.entries != initial.entries || usage.longest_name_bytes != initial.longest_name_bytes)
       return 4;

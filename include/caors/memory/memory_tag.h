@@ -63,6 +63,10 @@ try_register_memory_tag(std::string_view name);
 /** @brief 登记必需标签。超额抛出 system_error，分配失败抛出 bad_alloc；禁用异常时失败终止。 */
 [[nodiscard]] CAORS_API memory_tag register_memory_tag(std::string_view name);
 
+/** @brief 借用同一 Runtime 内标签的原始名称字节。标签 0 返回空视图。
+ * 查询并发安全，无需分配；视图在该 Runtime 存活期间有效。 */
+[[nodiscard]] CAORS_API std::string_view memory_tag_name(memory_tag tag);
+
 /** @brief 获取给定标签的进程寿命 PMR。相同 Runtime 的标签资源可按原大小和对齐相互释放。 */
 [[nodiscard]] CAORS_API memory_resource& resource(memory_tag tag);
 

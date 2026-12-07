@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 内存面板可通过 `memory::memory_tag_name(tag)` 查询标签的原始名称，视图在共享 Runtime 的寿命内有效。[标签与分配归属](docs/reference/memory.md#标签与分配归属)
+
 - 内存标签的分配、释放次数统一按 64 位累计，到上限后保持最大值。32 位 Web 消费方须随 Runtime 重新编译。[标签统计](docs/reference/memory.md#标签与分配归属)
 
 - 宿主可将全局 `new/delete` 委托给普通堆。堆载荷和标签索引均从平台对齐分配器取得内存，避免递归进入宿主。[普通堆](docs/reference/memory.md#普通堆)

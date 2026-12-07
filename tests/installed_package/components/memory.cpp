@@ -38,6 +38,9 @@ int main() {
           std::errc::invalid_argument ||
       set_memory_tag_limits(original))
     return 12;
+  if (!memory_tag_name({}).empty() || memory_tag_name(*fixed) != "caors.string_name" ||
+      memory_tag_name(register_memory_tag("caors.type_identity")) != "caors.type_identity")
+    return 15;
   const auto tag = register_memory_tag("consumer");
   auto& internal = resource(*fixed);
   auto& custom = resource(tag);
@@ -82,6 +85,15 @@ int main() {
   if (set_memory_tag_limits(initial.limits) ||
       register_memory_tag("next").value() != at_limit->value() + 1)
     return 9;
+  using namespace std::string_view_literals;
+  constexpr auto label = "game.streaming.scene\0mesh"sv;
+  const auto from_copy = register_memory_tag(std::string{label});
+  const auto borrowed_name = memory_tag_name(from_copy);
+  for (unsigned i = 0; i < 32; ++i)
+    (void)register_memory_tag("game.lookup." + std::to_string(i));
+  if (borrowed_name != label ||
+      memory_tag_name(register_memory_tag(label)).data() != borrowed_name.data())
+    return 16;
   caors::memory::allocator<int> alloc{caors::memory::resource(tag)};
   auto* ints = alloc.allocate(2);
   auto* raw = caors::memory::heap_allocate(32, 32, tag);

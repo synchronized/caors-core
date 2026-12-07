@@ -200,6 +200,8 @@ struct named_resource {
 };
 
 class tag_registry {
+  using name_table = std::pmr::map<std::pmr::string, named_resource, std::less<>>;
+
 public:
   memory_tag_table_stats statistics() {
     std::lock_guard lock(mutex_);
@@ -234,7 +236,7 @@ public:
 #if CAORS_HAS_EXCEPTIONS
     try {
 #endif
-      by_id_.push_back(&pos->second.resource);
+      by_id_.push_back(&*pos);
 #if CAORS_HAS_EXCEPTIONS
     } catch (...) {
       names_.erase(pos);
@@ -246,7 +248,7 @@ public:
     return id;
   }
 
-  tagged_resource& lookup(std::uint32_t id) {
+  name_table::value_type& lookup(std::uint32_t id) {
     std::lock_guard lock(mutex_);
     return *by_id_.at(id - first_dynamic_id);
   }
@@ -256,14 +258,15 @@ private:
   memory_tag_limits limits_;
   std::size_t longest_name_bytes_ = 0;
   // 登记本身走未统计的原生资源，避免递归。map 节点在进程内保留稳定地址。
-  std::pmr::map<std::pmr::string, named_resource, std::less<>> names_{&heap_upstream()};
-  std::pmr::vector<tagged_resource*> by_id_{&heap_upstream()};
+  name_table names_{&heap_upstream()};
+  std::pmr::vector<name_table::value_type*> by_id_{&heap_upstream()};
 };
 
 tagged_resource& tag_resource(memory_tag tag) {
   if (tag.value() < first_dynamic_id)
     return fixed_resources()[tag.value()];
-  return caors::detail::process_lifetime_instance<tag_registry>().lookup(tag.value());
+  auto& entry = caors::detail::process_lifetime_instance<tag_registry>().lookup(tag.value());
+  return entry.second.resource;
 }
 
 } // namespace
@@ -313,6 +316,12 @@ memory_tag register_memory_tag(std::string_view name) {
 }
 
 memory_resource& default_resource() noexcept { return fixed_resources().front(); }
+
+std::string_view memory_tag_name(memory_tag tag) {
+  if (tag.value() < first_dynamic_id)
+    return fixed_names[tag.value()];
+  return caors::detail::process_lifetime_instance<tag_registry>().lookup(tag.value()).first;
+}
 
 memory_resource& resource(memory_tag tag) { return tag_resource(tag); }
 

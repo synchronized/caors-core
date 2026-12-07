@@ -29,7 +29,7 @@
 
 ### 标签与分配归属
 
-`register_memory_tag(name)` 登记并复制名称，相同文本在同一 Runtime 内取得相同的 32 位编号。空名称对应默认标签 0。`resource(tag)` 返回该标签的稳定 PMR，宿主与 DLL 可共用。使用相同 Runtime 的两个标签资源等价，容器可以在满足其余标准前置条件时交换缓冲区。
+`register_memory_tag(name)` 登记并复制名称，相同文本在同一 Runtime 内取得相同的 32 位编号。空名称对应默认标签 0。内存面板可调用 `memory_tag_name(tag)` 取得原始名称字节，标签 0 返回空视图。查询无需分配；视图借用当前 Runtime 的存储，新增标签或销毁登记时的输入字符串都不会使它失效。`resource(tag)` 返回该标签的稳定 PMR，宿主与 DLL 可共用。使用相同 Runtime 的两个标签资源等价，容器可以在满足其余标准前置条件时交换缓冲区。
 
 宿主和插件共用一张标签表。默认可登记 1024 个自定义标签，每个名称最长 255 字节。游戏可以在启动时用 `set_memory_tag_limits({max_entries, max_name_bytes})` 调整。低于当前标签数或已登记的最长名称时返回 `invalid_argument`，并保留原设置。`memory_tag_table_statistics()` 在同一时刻读取这两项用量及上限。默认标签 0 和两个按完整名称预留的内建标签 `caors.string_name`、`caors.type_identity` 都有独立统计。三者均可在自定义额度为 `{0, 0}` 时取得，查询用量只计自定义标签。32 位编号扣除这三项后，最多可配置 4,294,967,293 个自定义标签。
 

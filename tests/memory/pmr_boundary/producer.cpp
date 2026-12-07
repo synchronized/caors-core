@@ -21,6 +21,10 @@ caors::result<caors::memory::memory_tag, std::error_code> try_tag(std::string_vi
   return caors::memory::try_register_memory_tag(name);
 }
 
+std::string_view tag_name(caors::memory::memory_tag tag) {
+  return caors::memory::memory_tag_name(tag);
+}
+
 void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag) {
   return caors::memory::heap_allocate(bytes, 128, tag);
 }

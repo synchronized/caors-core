@@ -318,3 +318,9 @@ Windows 的四个线程同时对一个标签执行普通堆分配及跨资源 PM
 将 `git ls-tree -r v0.9.0 include/caors` 中的公共 `.h` 与 `6b8baaa3` 比对，33 个旧路径已移除。[升级指南](../guides/upgrade-v0-10.md)按用途列出这些入口和符号的替代方式。Windows MSVC 共享 Release 与单线程 Emscripten 静态 Release 分别在独立游戏工程内请求 Memory、Containers、Identity、Events、Data、Math Meta 和 Math Serialization 组件，将映射到的新头编入同一翻译单元，再用新入口创建和销毁带标签对象。两端均编译、链接并通过运行检查。
 
 在 `9da1d09a` 上本机重建单线程 Web，全部 11 项 CTest 及 Chrome 158 的浏览器作业图、协程恢复、关闭排空检查通过。Windows 共享 Release 的场景宿主、两个退出期身份用例和双 DLL 身份测试全部通过。深层工作树触及 MSBuild 的 260 字符中间路径限制，三个身份测试工程各自使用较短的独立 `IntDir` 完成构建。以上为开发分支本机验证，整版 Linux 和发布矩阵仍待执行。
+
+### 按内存标签读取名称
+
+Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 均从新安装包仅链接 Memory，读取标签 0、两个内建标签和带内嵌零字节的自定义名称。销毁输入字符串并新增 32 个名称后，旧视图仍能读取全部原始字节，重复登记所得视图地址一致。[安装消费](../../tests/installed_package/components/memory.cpp)
+
+Windows 宿主与 DLL 竞争最后一个名额后，从两侧读取同一标签，核对内容及数据地址，跨 DLL 专项连续通过 5 次。Web 在登记成功后拦截原生对齐分配，名称查询未触发分配；原始分配故障专项连续通过 5 次。[跨 DLL 测试](../../tests/memory/pmr_boundary/host.cpp) · [Web 故障测试](../../tests/web/heap_allocation_test.cpp)

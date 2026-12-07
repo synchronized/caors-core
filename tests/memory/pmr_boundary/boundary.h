@@ -37,6 +37,7 @@ CAORS_PMR_PROBE_API caors::result<caors::identity::string_name, std::error_code>
 intern_name(std::string_view text);
 CAORS_PMR_PROBE_API caors::result<caors::memory::memory_tag, std::error_code>
 try_tag(std::string_view name);
+CAORS_PMR_PROBE_API std::string_view tag_name(caors::memory::memory_tag tag);
 CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API caors::memory::memory_block make_resource_block(std::pmr::memory_resource& resource);
