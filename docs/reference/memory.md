@@ -11,6 +11,8 @@
 
 普通堆的配对释放接口为 `caors::memory::heap_deallocate(ptr)`，允许传入空指针。宿主和 DLL 链接同一 Runtime 时，任一方都可在其他线程释放；调用方须保证最后一次访问先于释放。普通堆和标准 PMR 各自使用配对的释放接口，统计均按原标签归属。
 
+游戏可在宿主内定义全局 `operator new/delete`，将分配和释放分别委托给 `heap_allocate` 和 `heap_deallocate`。普通堆的载荷与标签索引直接使用平台对齐分配，即使首次登记长名称也能绕开宿主替换函数。各插件要共用此堆，可显式调用同一 Runtime 的堆接口；普通 `new` 的符号解析取决于平台与链接方式。[独立宿主测试](../../tests/installed_package/components/host_heap.cpp)
+
 单个对象可使用 `caors::memory::heap_create<T>(tag, args...)` 和 `caors::memory::heap_destroy(ptr)`。构造抛出时自动释放存储。传给 `destroy` 的指针须指向原始完整对象并保留原始对象类型，相关模块代码须存活至析构结束。
 
 ## 固定 PMR 资源

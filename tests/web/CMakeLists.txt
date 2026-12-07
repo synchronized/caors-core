@@ -44,6 +44,12 @@ add_executable(caors_web_float_allocation_test float_allocation_test.cpp)
 target_link_libraries(caors_web_float_allocation_test PRIVATE caors::caors)
 add_test(NAME caors.web.float_allocation COMMAND caors_web_float_allocation_test)
 
+# 仅在该静态宿主链接时拦截原生分配，生产 Runtime 不提供故障注入接口。
+add_executable(caors_web_heap_allocation_test heap_allocation_test.cpp)
+target_link_libraries(caors_web_heap_allocation_test PRIVATE caors::memory)
+target_link_options(caors_web_heap_allocation_test PRIVATE "-Wl,--wrap=posix_memalign")
+add_test(NAME caors.web.heap_allocation COMMAND caors_web_heap_allocation_test)
+
 add_executable(caors_web_browser_smoke browser_smoke.cpp)
 target_link_libraries(caors_web_browser_smoke PRIVATE caors::caors)
 caors_target_compile_warnings(caors_web_browser_smoke)

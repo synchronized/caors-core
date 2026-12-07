@@ -36,3 +36,12 @@ caors_check_component(async_jobs async_jobs_test)
 caors_check_component(events_async events_async_test)
 caors_check_component(events_execution events_execution_test)
 caors_check_component(execution_diagnostics execution_diagnostics_test)
+
+# 替换函数仅编入这个宿主，避免影响同一次构建中的其他消费程序。
+add_executable(host_heap_test host_heap.cpp)
+target_link_libraries(host_heap_test PRIVATE caors::memory)
+add_test(NAME caors.component.host_heap COMMAND host_heap_test)
+if(WIN32)
+  set_tests_properties(caors.component.host_heap PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:${runtime}>")
+endif()

@@ -296,3 +296,11 @@ Web 静态构建另用独立进程在首次登记长名称的第 1、2、3 次�
 两端各用全新进程将非空标签名额设为 0，再分别调用 `string_name::try_intern("cold.tag.test")` 和 `type_id_of<T>()`。前者在初始化内部统计标签时抛出 `system_error(no_buffer_space)`，后者触发 `terminate`。两项分别涉及 `caors.string_name` 和 `caors.type_identity`。这一结果复现于 `4cb77875`，随后确定这两个固定标签独立于游戏额度。
 
 修复后，Windows MSVC 共享 Release 和单线程 Emscripten 静态 Release 均用新安装的包启动独立进程，在首次使用 Identity 前把条数和名称字节额度都设为 0。两端的字符串驻留与类型 ID 分别记入各自的内建标签，自定义用量始终为零。同前缀的自定义名称仍受限，内建与自定义 PMR 可配对释放。两项消费测试各连续通过 5 次，Windows 宿主与 DLL 的 PMR 专项连续通过 10 次。[Identity 消费程序](../../tests/installed_package/components/identity.cpp) · [Memory 消费程序](../../tests/installed_package/components/memory.cpp)
+
+### 正式堆接入宿主的全局分配函数
+
+单线程 Web 静态包上的[独立宿主](../../tests/installed_package/components/host_heap.cpp)将全局分配委托给 `heap_allocate`，同线程再次进入宿主分配函数时以退出码 90 结束。以 `add5017a` 构建的包返回 90。接入 P01 的独立原始后端后，同一程序成功完成 4096 字节对齐分配、首次登记长名称及零字节带标签分配。原始块和登记索引均走平台对齐分配，宿主钩子只计入外部发起的那次申请，释放后活动字节回到基线。
+
+Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 从新安装包运行独立宿主、Memory 和 Identity 三项消费测试，每项连续通过 5 次。另将正式 `heap.cpp` 和同一宿主直接编入 MSVC 的静态 CRT 可执行文件，/MT Release 与 /MTd Debug 各通过一次。Windows 的 PMR 跨 DLL 专项连续通过 10 次，基础包含检查及其自测、Memory 后端、分配器和字符串驻留回归均通过。
+
+Web 静态宿主在链接时拦截 `posix_memalign`，分别验证普通分配失败后的计数与重试、标签注册各分配点失败后的回滚与重试。该 Web 构建的全部 11 项 CTest 通过，包含公共头、场景宿主及协议测试。[原始分配故障测试](../../tests/web/heap_allocation_test.cpp) 整版 Linux 与跨平台发布矩阵仍待执行。

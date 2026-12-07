@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- 宿主可将全局 `new/delete` 委托给普通堆。堆载荷和标签索引均从平台对齐分配器取得内存，避免递归进入宿主。[普通堆](docs/reference/memory.md#普通堆)
 - 游戏可在运行时设置内存标签数与单名长度上限。插件可通过 `try_register_memory_tag()` 处理超额，名额已满时仍能取得已有标签。Identity 的两个内建标签单独保留，游戏额度设为零仍可使用类型 ID 和字符串驻留。[标签与分配归属](docs/reference/memory.md#标签与分配归属)
 
 - 编辑器可通过 `caors::memory_containers` 保存存活分配及其标签和源码位置，场景释放后仍可查看。已有记录数组接口也改为在索引锁外扩容。[用法](docs/reference/memory.md#保存存活分配快照)

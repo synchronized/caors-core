@@ -22,6 +22,10 @@
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
+#include <malloc.h>
+#endif
+
 namespace caors::memory {
 namespace {
 
@@ -31,6 +35,39 @@ namespace {
 #else
   std::abort();
 #endif
+}
+
+// 宿主可将全局 new/delete 委托给普通堆。载荷和标签表必须绕开这些替换函数。
+class native_resource final : public std::pmr::memory_resource {
+  void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+    bytes = std::max(bytes, std::size_t{1});
+    alignment = std::max(alignment, alignof(void*));
+#if defined(_WIN32)
+    if (void* ptr = _aligned_malloc(bytes, alignment))
+      return ptr;
+#else
+    void* ptr = nullptr;
+    if (posix_memalign(&ptr, alignment, bytes) == 0)
+      return ptr;
+#endif
+    allocation_failure();
+  }
+
+  void do_deallocate(void* ptr, std::size_t, std::size_t) override {
+#if defined(_WIN32)
+    _aligned_free(ptr);
+#else
+    std::free(ptr);
+#endif
+  }
+
+  bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
+    return this == &other;
+  }
+};
+
+memory_resource& heap_upstream() noexcept {
+  return caors::detail::process_lifetime_instance<native_resource>();
 }
 
 // 下标是本 Runtime 的保留编号。对应资源在静态存储中，无需初始化动态登记表。
@@ -100,7 +137,7 @@ private:
     if (prefix > max_block || payload > max_block - prefix) {
       allocation_failure();
     }
-    void* block = std::pmr::new_delete_resource()->allocate(prefix + payload, alignment);
+    void* block = heap_upstream().allocate(prefix + payload, alignment);
     auto* ptr = static_cast<std::byte*>(block) + prefix;
     ::new (static_cast<void*>(ptr - sizeof(Header))) Header(header);
     allocations_.fetch_add(1, std::memory_order_relaxed);
@@ -119,8 +156,7 @@ private:
     void* block = static_cast<std::byte*>(ptr) - prefix;
     origin->live_.fetch_sub(bytes, std::memory_order_relaxed);
     origin->frees_.fetch_add(1, std::memory_order_relaxed);
-    std::pmr::new_delete_resource()->deallocate(block, prefix + std::max(bytes, std::size_t{1}),
-                                                alignment);
+    heap_upstream().deallocate(block, prefix + std::max(bytes, std::size_t{1}), alignment);
   }
 
   void* do_allocate(std::size_t bytes, std::size_t alignment) override {
@@ -218,9 +254,8 @@ private:
   memory_tag_limits limits_;
   std::size_t longest_name_bytes_ = 0;
   // 登记本身走未统计的原生资源，避免递归。map 节点在进程内保留稳定地址。
-  std::pmr::map<std::pmr::string, named_resource, std::less<>> names_{
-      std::pmr::new_delete_resource()};
-  std::pmr::vector<tagged_resource*> by_id_{std::pmr::new_delete_resource()};
+  std::pmr::map<std::pmr::string, named_resource, std::less<>> names_{&heap_upstream()};
+  std::pmr::vector<tagged_resource*> by_id_{&heap_upstream()};
 };
 
 tagged_resource& tag_resource(memory_tag tag) {
