@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/detail/type_data.h"
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/construction.h"
 #include "caors/meta/error.h"
 
@@ -32,19 +32,19 @@ struct type_details {
       bases.push_back({parent});
   }
 
-  vector<parent_cast_ops> bases;
+  caors::containers::vector<parent_cast_ops> bases;
   metadata_set annotations;
-  vector<property_data> properties{};
-  vector<overload_set_data> methods{};
-  vector<construction> constructions;
-  vector<nested_type_data> nested_types{};
-  vector<cap::detail::capability_data> capabilities{};
+  caors::containers::vector<property_data> properties{};
+  caors::containers::vector<overload_set_data> methods{};
+  caors::containers::vector<construction> constructions;
+  caors::containers::vector<nested_type_data> nested_types{};
+  caors::containers::vector<cap::detail::capability_data> capabilities{};
 };
 
 type_data::type_data(type_id type_key, string_name type_name, caors::guid type_guid,
-                         type_id parent_id, memory::memory_resource* resource)
+                     type_id parent_id, memory::memory_resource* resource)
     : id(type_key), name(type_name), guid(type_guid),
-      resource_(resource != nullptr ? resource : &base::default_resource()),
+      resource_(resource != nullptr ? resource : &memory::default_resource()),
       details_(memory::make<type_details>(resource_, resource_, parent_id)) {}
 
 type_data::type_data(type_data&& other) noexcept
@@ -73,7 +73,7 @@ type_data::~type_data() {
 }
 
 void type_data::rebind_resource(memory::memory_resource* resource) {
-  memory::memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
+  memory::memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
   if (resolved == resource_) {
     return;
   }

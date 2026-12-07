@@ -3,7 +3,7 @@
 
 // 原测试文件：meta_method_registration_rejects_duplicate_method_names_test.cpp
 
-#include "caors/base/string.h"
+#include "caors/containers/string.h"
 #include "caors/memory/arena/arena_resource.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/error.h"
@@ -480,7 +480,7 @@ TEST_CASE("meta - method named defaults and string conversion compose explicitly
   REQUIRE(add);
 
   int left = 4;
-  caors::base::string right{"6"};
+  caors::containers::string right{"6"};
   std::array<caors::meta::named_argument, 2> arguments{
       caors::meta::move_narg("right", right),
       caors::meta::narg("left", left),
@@ -733,7 +733,7 @@ TEST_CASE("meta - method string parse conversion requires explicit policy", "[me
   const caors::meta::overload_set take_int = reflected.find_method("take_int");
   REQUIRE(take_int);
 
-  caors::base::string input{"42"};
+  caors::containers::string input{"42"};
   std::array<caors::argument, 1> arguments{caors::arg(input)};
   CHECK_FALSE(take_int.resolve(arguments));
 
@@ -789,7 +789,7 @@ TEST_CASE("meta - method temporary arguments use and rewind explicit scratch res
 
   caors::tracking_resource upstream;
   caors::memory::arena_resource scratch{64, &upstream};
-  caors::base::string input{"42"};
+  caors::containers::string input{"42"};
   std::array<caors::argument, 1> arguments{caors::arg(input)};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
@@ -826,7 +826,7 @@ TEST_CASE("meta - method string parse conversion rejects invalid text", "[meta]"
   const caors::meta::overload_set take_int = reflected.find_method("take_int");
   REQUIRE(take_int);
 
-  caors::base::string input{"not-number"};
+  caors::containers::string input{"not-number"};
   std::array<caors::argument, 1> arguments{caors::arg(input)};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
@@ -857,7 +857,7 @@ TEST_CASE("meta - method string parse conversion reports overload ambiguity", "[
   const caors::meta::overload_set select = reflected.find_method("select");
   REQUIRE(select);
 
-  caors::base::string input{"1"};
+  caors::containers::string input{"1"};
   std::array<caors::argument, 1> arguments{caors::arg(input)};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
@@ -890,7 +890,7 @@ TEST_CASE("meta - method string parse conversion works through value arguments",
   const caors::meta::overload_set take_int = reflected.find_method("take_int");
   REQUIRE(take_int);
 
-  const auto input_1 = caors::base::string{"24"};
+  const auto input_1 = caors::containers::string{"24"};
   std::array<caors::argument, 1> arguments{caors::arg(input_1)};
   caors::meta::argument_match_options options{};
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
@@ -934,7 +934,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 
   string_parse_extended_actor instance{};
-  caors::base::string label{"runtime.label"};
+  caors::containers::string label{"runtime.label"};
   const caors::meta::invoke_result label_result =
       reflected.find_method("take_label")
           .invoke(caors::meta::make_any_ref(reflected, instance), std::array{caors::arg(label)},
@@ -944,7 +944,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   CHECK(*label_result.try_get<int>() == 1);
   CHECK(instance.label == "runtime.label");
 
-  const caors::base::string guid_text{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"};
+  const caors::containers::string guid_text{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"};
   const caors::meta::invoke_result guid_result =
       reflected.find_method("take_guid")
           .invoke(caors::meta::make_any_ref(reflected, instance), std::array{caors::arg(guid_text)},
@@ -952,7 +952,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   REQUIRE(guid_result.has_value());
   CHECK(instance.guid.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
 
-  const caors::base::string type_guid_text{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"};
+  const caors::containers::string type_guid_text{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"};
   const caors::meta::invoke_result type_guid_result =
       reflected.find_method("take_type_guid")
           .invoke(caors::meta::make_any_ref(reflected, instance),
@@ -960,7 +960,7 @@ TEST_CASE("meta - method string parse conversion supports named scalars and enum
   REQUIRE(type_guid_result.has_value());
   CHECK(instance.type.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
-  const caors::base::string state_text{"on"};
+  const caors::containers::string state_text{"on"};
   const caors::meta::invoke_result state_result =
       reflected.find_method("take_state")
           .invoke(caors::meta::make_any_ref(reflected, instance),

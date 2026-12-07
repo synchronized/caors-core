@@ -52,7 +52,7 @@ bool scalar_writable(const plan_node& node) {
   return false;
 }
 
-status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsigned>& seen,
+status qualify(const plan_set_data& plans, std::size_t index, containers::vector<unsigned>& seen,
                std::size_t depth, plan_operation operation) {
   const auto bit = static_cast<unsigned>(operation);
   if (seen[index] & bit)
@@ -329,15 +329,15 @@ const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
 // 路径只借用当前遍历中的名称，命中引用时才复制到结果资源。
 struct reference_scan {
   using step = std::variant<std::string_view, std::size_t>;
-  base::vector<step> path;
-  base::vector<reference_occurrence> hits;
+  containers::vector<step> path;
+  containers::vector<reference_occurrence> hits;
 
   explicit reference_scan(const execution_options& options)
-      : path(base::allocator<step>{options.scratch_resource}),
-        hits(base::allocator<reference_occurrence>{options.result_resource}) {}
+      : path(memory::allocator<step>{options.scratch_resource}),
+        hits(memory::allocator<reference_occurrence>{options.result_resource}) {}
 
   void record(base::guid id, const plan_node& node) {
-    base::vector<base::string> location{hits.get_allocator()};
+    containers::vector<containers::string> location{hits.get_allocator()};
     location.reserve(path.size());
     for (const auto& part : path) {
       if (const auto* name = std::get_if<std::string_view>(&part)) {
@@ -605,8 +605,9 @@ private:
 
 // 占位完成后才保存 Any 内部地址，确保小对象也能跨所有候选的构造稳定存活。
 struct native_candidates {
-  native_candidates(std::size_t count, memory_resource* resource)
-      : values(base::allocator<meta::any>{resource}), addresses(base::allocator<void*>{resource}) {
+  native_candidates(std::size_t count, caors::memory::memory_resource* resource)
+      : values(memory::allocator<meta::any>{resource}),
+        addresses(memory::allocator<void*>{resource}) {
     values.reserve(count);
     addresses.reserve(count);
   }
@@ -614,8 +615,8 @@ struct native_candidates {
     values.push_back(std::move(value));
     addresses.push_back(values.back().data());
   }
-  base::vector<meta::any> values;
-  base::vector<void*> addresses;
+  containers::vector<meta::any> values;
+  containers::vector<void*> addresses;
 };
 
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
@@ -755,7 +756,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       candidates.append(std::move(*built));
     }
     if (node.replace_identified) {
-      base::vector<base::guid> ids{base::allocator<base::guid>{options.scratch_resource}};
+      containers::vector<base::guid> ids{memory::allocator<base::guid>{options.scratch_resource}};
       ids.reserve(count);
       for (std::size_t i = 0; i < count; ++i)
         ids.push_back(*input.identity_at(i));
@@ -869,7 +870,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   }
   meta::any candidate;
   if (node.construction) {
-    base::vector<meta::any> arguments{base::allocator<meta::any>{options.scratch_resource}};
+    containers::vector<meta::any> arguments{memory::allocator<meta::any>{options.scratch_resource}};
     arguments.reserve(node.argument_fields.size());
     for (const auto i : node.argument_fields) {
       const auto& field = node.fields[i];
@@ -917,7 +918,7 @@ result<meta::any, plan_error> construct_checked(const plan_set_data& data, std::
 
 result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, std::size_t index,
                                                     plan_operation requested) {
-  base::vector<unsigned> seen(plans.nodes.size());
+  containers::vector<unsigned> seen(plans.nodes.size());
   for (auto op : {plan_operation::capture, plan_operation::construct, plan_operation::restore_into,
                   plan_operation::replace}) {
     if ((static_cast<unsigned>(requested) & static_cast<unsigned>(op)) == 0)
@@ -930,7 +931,7 @@ result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, 
   return {};
 }
 
-result<base::vector<reference_occurrence>, plan_error>
+result<containers::vector<reference_occurrence>, plan_error>
 plan::scan_references(reader_node input, execution_options options) const {
   const detail::diagnostic_context context{root_type(), plan_phase::scan_references};
   if (options.max_depth > 256)

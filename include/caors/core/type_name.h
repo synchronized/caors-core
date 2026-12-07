@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/guid.h"
-#include "caors/base/string.h"
+#include "caors/containers/string.h"
 
 #include <chrono>
 #include <filesystem>
@@ -83,7 +83,7 @@ template <> struct type_name_traits<std::string> {
   static constexpr std::string_view value = "std.string";
 };
 
-template <> struct type_name_traits<base::string> {
+template <> struct type_name_traits<containers::string> {
   static constexpr std::string_view value = "caors.string";
 };
 

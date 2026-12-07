@@ -73,17 +73,17 @@ result<data::value> reader_node::materialize() const {
   if (value_)
     return *value_;
   if (index_->kind == data::value_kind::record) {
-    base::vector<data::record_field> fields;
+    containers::vector<data::record_field> fields;
     fields.reserve(index_->children.size());
     for (const auto& child : index_->children) {
       auto content = child.node.materialize();
       if (!content)
         return unexpected{content.error()};
-      fields.push_back({base::string{child.name}, std::move(*content)});
+      fields.push_back({containers::string{child.name}, std::move(*content)});
     }
     return data::value::record(index_->type, fields);
   }
-  base::vector<data::sequence_element> elements;
+  containers::vector<data::sequence_element> elements;
   elements.reserve(index_->children.size());
   for (const auto& child : index_->children) {
     auto content = child.node.materialize();

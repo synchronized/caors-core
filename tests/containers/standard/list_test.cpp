@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/list.h"
+#include "caors/containers/list.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("core containers - list uses caors allocator", "[core]") {
-  caors::tracking_resource tracking(&caors::base::default_resource());
-  caors::base::list<int> values{caors::allocator<int>{tracking}};
+  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::containers::list<int> values{caors::memory::allocator<int>{tracking}};
 
   values.push_back(1);
   values.push_back(2);

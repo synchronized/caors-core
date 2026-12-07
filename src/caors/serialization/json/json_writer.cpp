@@ -15,22 +15,22 @@
 
 namespace caors::serialization::json {
 field_writer::field_writer() noexcept
-    : text_(&owned_text_), contexts_(base::allocator<context>{nullptr}) {}
+    : text_(&owned_text_), contexts_(memory::allocator<context>{nullptr}) {}
 
 field_writer::field_writer(options options) noexcept : field_writer(options, nullptr) {}
 
 field_writer::field_writer(options options, memory::memory_resource* scratch_resource) noexcept
     : options_(options), text_(&owned_text_),
-      contexts_(base::allocator<context>{scratch_resource}) {}
+      contexts_(memory::allocator<context>{scratch_resource}) {}
 
-field_writer::field_writer(string& output) : field_writer(output, options{}) {}
+field_writer::field_writer(containers::string& output) : field_writer(output, options{}) {}
 
-field_writer::field_writer(string& output, options options)
+field_writer::field_writer(containers::string& output, options options)
     : field_writer(output, options, nullptr) {}
 
-field_writer::field_writer(string& output, options options,
+field_writer::field_writer(containers::string& output, options options,
                            memory::memory_resource* scratch_resource)
-    : options_(options), text_(&output), contexts_(base::allocator<context>{scratch_resource}) {
+    : options_(options), text_(&output), contexts_(memory::allocator<context>{scratch_resource}) {
   reset();
 }
 

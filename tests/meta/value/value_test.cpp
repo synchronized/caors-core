@@ -10,7 +10,7 @@ namespace {
 struct runtime_value_actor {
   int hp = 10;
   double speed = 2.5;
-  caors::string label = "actor";
+  caors::containers::string label = "actor";
   caors::string_name tag{"caors.test.meta.value.tag"};
 
   int add(int value) {
@@ -20,7 +20,7 @@ struct runtime_value_actor {
 
   double multiply(double value) const { return value * speed; }
 
-  caors::string append_label(caors::string prefix) const {
+  caors::containers::string append_label(caors::containers::string prefix) const {
     prefix += label;
     return prefix;
   }
@@ -70,8 +70,8 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   const caors::meta::property label = reflected.find_property("label");
   REQUIRE(label);
   caors::meta::any label_value = label.get_any(instance);
-  REQUIRE(label_value.try_cast<const caors::string>());
-  CHECK(*label_value.try_cast<const caors::string>() == "actor");
+  REQUIRE(label_value.try_cast<const caors::containers::string>());
+  CHECK(*label_value.try_cast<const caors::containers::string>() == "actor");
 
   const caors::meta::property tag = reflected.find_property("tag");
   REQUIRE(tag);
@@ -102,14 +102,14 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   REQUIRE(multiply_result.try_get<double>() != nullptr);
   CHECK(*multiply_result.try_get<double>() == 10.0);
 
-  const caors::string prefix = "runtime-";
+  const caors::containers::string prefix = "runtime-";
   caors::meta::invoke_result label_result = instance.get_type()
                                                 .find_method("append_label")
                                                 .invoke(instance, std::array{caors::arg(prefix)});
   REQUIRE(label_result);
   REQUIRE(label_result.has_value());
-  REQUIRE(label_result.try_get<caors::string>() != nullptr);
-  CHECK(*label_result.try_get<caors::string>() == "runtime-actor");
+  REQUIRE(label_result.try_get<caors::containers::string>() != nullptr);
+  CHECK(*label_result.try_get<caors::containers::string>() == "runtime-actor");
 
   caors::meta::invoke_result tag_result =
       instance.get_type().find_method("tag_name").invoke(instance);

@@ -21,7 +21,7 @@ TEST_CASE("只读位置可拥有仅提供读取操作的自定义模型", "[meta
     meta::any_ref item;
     meta::location_access access() const { return {true, true, true}; }
     meta::any_ref borrow_const() const { return item; }
-    result<meta::any> read(memory_resource* r) const {
+    result<meta::any> read(caors::memory::memory_resource* r) const {
       return meta::any::copy_from_raw(item.get_type(), item.data(), r);
     }
   };

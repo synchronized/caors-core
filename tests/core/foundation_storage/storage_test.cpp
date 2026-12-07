@@ -3,6 +3,7 @@
 
 #include "caors/config.h"
 #include "caors/core/owned_object.h"
+#include "caors/memory/heap/memory_tag.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -33,7 +34,7 @@ static_assert(std::is_nothrow_move_assignable_v<owner>);
 static_assert(!std::has_virtual_destructor_v<second_base>);
 
 TEST_CASE("P04 - moving ownership retains adjusted base view and destroys the complete object") {
-  const auto before = caors::base::statistics({});
+  const auto before = caors::memory::statistics({});
   int destructions = 0;
   {
     auto first = caors::core::make_owned_as<second_base, immovable>(destructions);
@@ -54,7 +55,7 @@ TEST_CASE("P04 - moving ownership retains adjusted base view and destroys the co
     CHECK(destructions == 1);
   }
   CHECK(destructions == 2);
-  CHECK(caors::base::statistics({}).live_bytes == before.live_bytes);
+  CHECK(caors::memory::statistics({}).live_bytes == before.live_bytes);
 }
 
 #if CAORS_HAS_EXCEPTIONS
@@ -63,10 +64,10 @@ struct throwing_object : second_base {
 };
 
 TEST_CASE("P04 - failed in-place construction releases the original allocation") {
-  const auto before = caors::base::statistics({});
+  const auto before = caors::memory::statistics({});
   REQUIRE_THROWS_AS(caors::core::make_owned<throwing_object>(), std::runtime_error);
-  CHECK(caors::base::statistics({}).deallocation_count == before.deallocation_count + 1);
-  CHECK(caors::base::statistics({}).live_bytes == before.live_bytes);
+  CHECK(caors::memory::statistics({}).deallocation_count == before.deallocation_count + 1);
+  CHECK(caors::memory::statistics({}).live_bytes == before.live_bytes);
 }
 #endif
 

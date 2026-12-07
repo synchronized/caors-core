@@ -21,22 +21,22 @@ error check_text(std::string_view text, const execution_options& options) {
 }
 
 struct frame {
-  frame(kind category, std::size_t declared, memory_resource* r)
-      : type(category), count(declared), fields(base::allocator<data::record_field>{r}),
-        elements(base::allocator<data::sequence_element>{r}),
-        entries(base::allocator<data::map_entry>{r}) {}
+  frame(kind category, std::size_t declared, caors::memory::memory_resource* r)
+      : type(category), count(declared), fields(memory::allocator<data::record_field>{r}),
+        elements(memory::allocator<data::sequence_element>{r}),
+        entries(memory::allocator<data::map_entry>{r}) {}
   kind type;
   std::size_t count;
   std::size_t written = 0;
   base::guid id{};
   data::sequence_mode mode{};
   data::value_tag tag{};
-  std::optional<base::string> name;
+  std::optional<containers::string> name;
   std::optional<data::value> key;
   data::value content;
-  base::vector<data::record_field> fields;
-  base::vector<data::sequence_element> elements;
-  base::vector<data::map_entry> entries;
+  containers::vector<data::record_field> fields;
+  containers::vector<data::sequence_element> elements;
+  containers::vector<data::map_entry> entries;
 
   bool expects_value() const noexcept {
     if (written >= count)
@@ -89,7 +89,7 @@ struct frame {
 class value_output final : public writer {
 public:
   value_output(execution_options& budget, std::size_t depth)
-      : budget_(budget), depth_(depth), stack_(base::allocator<frame>{budget.scratch_resource}) {}
+      : budget_(budget), depth_(depth), stack_(memory::allocator<frame>{budget.scratch_resource}) {}
   void start_root_session() {
     if (!budget_.max_depth || budget_.max_depth > 256)
       fail(budget_.max_depth ? errc::invalid_argument : errc::recursion_limit);
@@ -267,7 +267,7 @@ private:
   }
   execution_options& budget_;
   std::size_t depth_;
-  base::vector<frame> stack_;
+  containers::vector<frame> stack_;
   std::optional<data::value> root_;
   error error_{};
   bool finished_ = false;

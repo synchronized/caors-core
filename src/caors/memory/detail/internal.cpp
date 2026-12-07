@@ -116,7 +116,7 @@ void subtract_saturating(std::atomic<std::size_t>& value, std::size_t amount) no
 }
 
 memory_resource& resolve_resource(memory_resource* resource) noexcept {
-  return resource ? *resource : base::default_resource();
+  return resource ? *resource : memory::default_resource();
 }
 
 } // namespace caors::memory::detail

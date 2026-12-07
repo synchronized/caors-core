@@ -20,7 +20,7 @@ property_permissions property_data::permissions(type native) const noexcept {
 }
 
 result<any> property_data::read(const void* object, type native,
-                                  memory_resource* resource) const {
+                                caors::memory::memory_resource* resource) const {
   if (object || kind == property_storage_kind::global) {
     if (ops->read)
       return ops->read(state.data(), object, native, resource);

@@ -83,7 +83,7 @@ template <>
 struct caors::meta::cap::associative_traits<my_map> {
   static constexpr bool is_associative = true;
   using key_type = int;
-  using mapped_type = caors::string;
+  using mapped_type = caors::containers::string;
   using const_iterator = my_map::const_iterator;
 
   static std::size_t size(const my_map& values) noexcept;

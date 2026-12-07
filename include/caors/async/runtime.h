@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/async/task.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <algorithm>
 #include <atomic>
@@ -99,7 +100,7 @@ result<completion_pair<T>, execution::submit_error> make_completion(scope&);
 
 /** @brief 运行时配置。资源须活过所有操作和结果句柄；回调处理无人观察的失败。 */
 struct runtime_options {
-  memory_resource& resource = base::default_resource();
+  caors::memory::memory_resource& resource = memory::default_resource();
   std::size_t max_active_operations = (std::numeric_limits<std::size_t>::max)();
   void (*on_unhandled_error)(std::exception_ptr) noexcept = [](std::exception_ptr) noexcept {
     std::terminate();

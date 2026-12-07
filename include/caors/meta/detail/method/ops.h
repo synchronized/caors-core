@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/call/detail/argument_match.h"
 #include "caors/meta/call/invoke_result.h"
 
@@ -23,7 +23,9 @@ struct method_signature {
 struct method_ops {
   method_signature signature;
   argument_match_rank (*rank)(std::span<const argument>, argument_resolution_options) noexcept;
-  vector<argument> (*prepare)(std::span<const argument>, vector<any>&, argument_resolution_options);
+  caors::containers::vector<argument> (*prepare)(std::span<const argument>,
+                                                 caors::containers::vector<any>&,
+                                                 argument_resolution_options);
   invoke_result (*invoke)(const void*, const registry*, const void*, std::span<const argument>);
 };
 

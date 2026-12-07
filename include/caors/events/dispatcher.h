@@ -3,15 +3,16 @@
 
 #pragma once
 
-#include "caors/base/deque.h"
-#include "caors/base/list.h"
 #include "caors/base/result.h"
-#include "caors/base/small_vector.h"
-#include "caors/base/unordered_map.h"
-#include "caors/base/vector.h"
+#include "caors/containers/deque.h"
+#include "caors/containers/list.h"
+#include "caors/containers/small_vector.h"
+#include "caors/containers/unordered_map.h"
+#include "caors/containers/vector.h"
 #include "caors/core/signal.h"
 #include "caors/core/sink.h"
 #include "caors/memory/resource.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <cstddef>
 #include <limits>
@@ -97,10 +98,10 @@ public:
   };
 
   /** @brief capacity 限制所有类型待派发事件的总数，默认为按需增长。资源须活过派发器。 */
-  explicit dispatcher(memory_resource* resource = nullptr,
+  explicit dispatcher(caors::memory::memory_resource* resource = nullptr,
                       std::size_t capacity = std::numeric_limits<std::size_t>::max())
-      : resource_(resource != nullptr ? resource : &base::default_resource()), capacity_(capacity),
-        queues_(typename queue_map::allocator_type{resource_}),
+      : resource_(resource != nullptr ? resource : &memory::default_resource()),
+        capacity_(capacity), queues_(typename queue_map::allocator_type{resource_}),
         queue_order_(typename queue_order::allocator_type{resource_}) {}
 
   dispatcher(const dispatcher&) = delete;
@@ -136,7 +137,7 @@ public:
   }
 
   /** @brief 查询 dispatcher 内部容器和队列使用的内存资源。 */
-  [[nodiscard]] memory_resource* resource() const noexcept { return resource_; }
+  [[nodiscard]] caors::memory::memory_resource* resource() const noexcept { return resource_; }
 
   /** @brief 返回所有事件类型队列中的待派发事件总数。 */
   [[nodiscard]] std::size_t size() const noexcept { return pending_count_; }
@@ -254,8 +255,8 @@ private:
     if (!pending_count_)
       return;
     // 回调可以创建新类型或再次 update，因此先保存独立的队列指针和各自的批次。
-    using batch_queues = base::small_vector<queue_base*, 8>;
-    batch_queues frozen{base::allocator<queue_base*>{resource_}};
+    using batch_queues = containers::small_vector<queue_base*, 8>;
+    batch_queues frozen{memory::allocator<queue_base*>{resource_}};
     frozen.reserve(queues.size());
     struct batch_scope {
       batch_queues& queues;
@@ -274,16 +275,17 @@ private:
 
   template <typename Event> class typed_event_queue final : public queue_base {
     struct chunk {
-      explicit chunk(memory_resource* resource) : events(base::allocator<Event>{resource}) {}
-      base::deque<Event> events;
+      explicit chunk(caors::memory::memory_resource* resource)
+          : events(memory::allocator<Event>{resource}) {}
+      containers::deque<Event> events;
       std::size_t next = 0;
     };
-    using chunks = base::list<chunk>;
+    using chunks = containers::list<chunk>;
 
   public:
-    explicit typed_event_queue(memory_resource* resource)
-        : pending_(base::allocator<chunk>{resource}), active_(base::allocator<chunks>{resource}),
-          listeners_(resource) {}
+    explicit typed_event_queue(caors::memory::memory_resource* resource)
+        : pending_(memory::allocator<chunk>{resource}),
+          active_(memory::allocator<chunks>{resource}), listeners_(resource) {}
 
     [[nodiscard]] core::sink<void(const Event&)> sink() noexcept {
       return core::sink<void(const Event&)>{listeners_};
@@ -346,14 +348,15 @@ private:
 
   private:
     chunks pending_;
-    base::list<chunks> active_;
+    containers::list<chunks> active_;
     core::signal<void(const Event&)> listeners_;
     std::size_t count_ = 0;
   };
 
   struct queue_deleter {
     struct lifetime_ops {
-      using destroy_fn = void (*)(memory_resource* resource, queue_base* queue) noexcept;
+      using destroy_fn = void (*)(caors::memory::memory_resource* resource,
+                                  queue_base* queue) noexcept;
 
       destroy_fn destroy = nullptr;
 
@@ -366,18 +369,19 @@ private:
       }
     }
 
-    memory_resource* resource = nullptr;
+    caors::memory::memory_resource* resource = nullptr;
     lifetime_ops ops{};
   };
 
   using queue_ptr = std::unique_ptr<queue_base, queue_deleter>;
-  using queue_order = base::vector<queue_base*>;
+  using queue_order = containers::vector<queue_base*>;
 
   struct binding_entry {
     queue_base* queue;
     std::size_t references;
   };
-  using queue_map = base::unordered_map<detail::event_key, std::variant<queue_ptr, binding_entry>>;
+  using queue_map =
+      containers::unordered_map<detail::event_key, std::variant<queue_ptr, binding_entry>>;
 
   void release_binding(detail::event_key key) noexcept {
     auto it = queues_.find(key);
@@ -386,14 +390,14 @@ private:
   }
 
   template <typename Event>
-  [[nodiscard]] static queue_ptr make_queue_ptr(memory_resource* resource) {
+  [[nodiscard]] static queue_ptr make_queue_ptr(caors::memory::memory_resource* resource) {
     auto* queue = make<event_queue<Event>>(resource, resource);
     return queue_ptr{queue,
                      queue_deleter{resource, queue_deleter::lifetime_ops{&destroy_queue<Event>}}};
   }
 
   template <typename Event>
-  static void destroy_queue(memory_resource* resource, queue_base* queue) noexcept {
+  static void destroy_queue(caors::memory::memory_resource* resource, queue_base* queue) noexcept {
     destroy(static_cast<event_queue<Event>*>(queue), resource);
   }
 
@@ -430,7 +434,7 @@ private:
     return *raw;
   }
 
-  memory_resource* resource_ = nullptr;
+  caors::memory::memory_resource* resource_ = nullptr;
   std::size_t capacity_;
   std::size_t pending_count_ = 0;
   bool closed_ = false;

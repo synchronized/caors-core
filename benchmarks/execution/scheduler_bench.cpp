@@ -24,7 +24,7 @@ void require(bool success) {
 
 template <typename Operation> void measure(std::string_view name, Operation operation) {
   constexpr std::size_t iterations = 10'000;
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
   operation(&tracking);
   const auto statistics = tracking.statistics();
   require(statistics.bytes_in_use == 0);
@@ -33,7 +33,7 @@ template <typename Operation> void measure(std::string_view name, Operation oper
   const auto total_begin = std::chrono::steady_clock::now();
   for (std::size_t index = 0; index < iterations; ++index) {
     const auto begin = std::chrono::steady_clock::now();
-    operation(&caors::base::default_resource());
+    operation(&caors::memory::default_resource());
     samples.push_back(std::chrono::duration_cast<std::chrono::nanoseconds>(
                           std::chrono::steady_clock::now() - begin)
                           .count());
@@ -52,20 +52,20 @@ template <typename Operation> void measure(std::string_view name, Operation oper
 
 int main() {
   using namespace caors::execution;
-  measure("manual.lifecycle", [](caors::memory_resource* resource) {
+  measure("manual.lifecycle", [](caors::memory::memory_resource* resource) {
     manual_executor queue{1, 0, *resource};
     bool ran{};
     require(queue.try_post(work_item{*resource, [&]() noexcept { ran = true; }}).has_value());
     require(queue.poll() == 1 && ran);
   });
   manual_executor queue{1, 0};
-  measure("manual.post_poll", [&](caors::memory_resource* resource) {
+  measure("manual.post_poll", [&](caors::memory::memory_resource* resource) {
     bool ran{};
     require(queue.try_post(work_item{*resource, [&]() noexcept { ran = true; }}).has_value());
     require(queue.poll() == 1 && ran);
   });
   thread_pool pool{{.worker_count = 1, .queue_capacity = 2}};
-  measure("pool.roundtrip", [&](caors::memory_resource* resource) {
+  measure("pool.roundtrip", [&](caors::memory::memory_resource* resource) {
     std::binary_semaphore done{0};
     require(pool.try_post(work_item{*resource, []() noexcept {}}).has_value());
     require(pool.try_post(work_item{[&]() noexcept { done.release(); }}).has_value());

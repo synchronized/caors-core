@@ -5,6 +5,7 @@
 
 #include "caors/core/storage_ops.h"
 #include "caors/memory/memory_block.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <cstddef>
 #include <memory>
@@ -20,7 +21,8 @@ namespace caors::core {
  */
 class erased_storage final {
 public:
-  explicit erased_storage(memory_resource& resource = base::default_resource()) noexcept
+  explicit erased_storage(
+      caors::memory::memory_resource& resource = memory::default_resource()) noexcept
       : resource_(&resource) {}
   erased_storage(const erased_storage&) = delete;
   erased_storage& operator=(const erased_storage&) = delete;
@@ -71,7 +73,7 @@ public:
     }
   }
   /** @brief 返回由当前句柄借用的堆存储资源。 */
-  [[nodiscard]] memory_resource& resource() const noexcept { return *resource_; }
+  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept { return *resource_; }
   /** @brief 返回当前对象的借用指针，空存储返回空指针。 */
   [[nodiscard]] void* data() noexcept { return data_; }
   /** @brief 返回当前对象的只读借用指针，空存储返回空指针。 */
@@ -105,7 +107,7 @@ private:
   }
 
   alignas(std::max_align_t) std::byte bytes_[inline_size];
-  memory_resource* resource_;
+  caors::memory::memory_resource* resource_;
   const storage_ops* ops_ = nullptr;
   void* data_ = nullptr;
 };

@@ -3,14 +3,14 @@
 
 #pragma once
 
-#include "caors/base/memory_resource.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <limits>
 #include <memory>
 #include <type_traits>
 #include <utility>
 
-namespace caors::base {
+namespace caors::memory {
 
 /**
  * @brief 借用标准 PMR 资源的容器分配器。资源须活过容器及其分配的存储。
@@ -78,8 +78,4 @@ template <typename T, typename U>
   return !(lhs == rhs);
 }
 
-} // namespace caors::base
-
-namespace caors {
-using base::allocator;
-} // namespace caors
+} // namespace caors::memory

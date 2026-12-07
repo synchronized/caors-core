@@ -8,6 +8,7 @@
 #include "caors/memory/debug_tools.h"
 #include "caors/memory/debug_tracking.h"
 #include "caors/memory/fixed_block_pool.h"
+#include "caors/memory/heap/heap.h"
 #include "caors/memory/memory_block.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/size_class_pool.h"

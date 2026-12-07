@@ -14,7 +14,7 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
       caors::guid::literal("2d9a6dca-30f4-52ab-959a-44d9c8fc03b0"), "labels");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::data::map_entry> entries;
+  caors::containers::vector<caors::data::map_entry> entries;
   entries.push_back(caors::data::map_entry{
       caors::data::value(std::int64_t{1}),
       caors::data::value(std::string_view{"one"}),
@@ -24,7 +24,7 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
       caors::data::value(std::string_view{"two"}),
   });
 
-  caors::vector<caors::data::record_field> members;
+  caors::containers::vector<caors::data::record_field> members;
   members.push_back(caors::data::record_field{
       "labels",
       caors::data::value::map(entries).value(),
@@ -71,11 +71,11 @@ TEST_CASE("serialization - deserializes hash set fields from arrays", "[serializ
       caors::guid::literal("ea810e9b-07eb-5281-9e2b-e4d471f779ed"), "ids");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::data::map_entry> ids;
+  caors::containers::vector<caors::data::map_entry> ids;
   ids.push_back({caors::data::value(std::int64_t{1}), {}});
   ids.push_back({caors::data::value(std::int64_t{2}), {}});
 
-  caors::vector<caors::data::record_field> members;
+  caors::containers::vector<caors::data::record_field> members;
   members.push_back(caors::data::record_field{
       "ids",
       caors::data::value::map(ids).value(),
@@ -104,19 +104,19 @@ TEST_CASE("serialization - generic associative traits work without type registra
   const auto plan = plans.find(type).value();
 
   custom_map_actor actor{};
-  actor.labels.values.emplace(6, caors::string{"six"});
+  actor.labels.values.emplace(6, caors::containers::string{"six"});
 
   const auto json = caors::serialization::json::encode(plan, actor);
   REQUIRE(json);
   CHECK(*json == R"({"labels":[[6,"six"]]})");
 
-  caors::vector<caors::data::map_entry> entries;
+  caors::containers::vector<caors::data::map_entry> entries;
   entries.push_back(caors::data::map_entry{
       caors::data::value(std::int64_t{10}),
       caors::data::value(std::string_view{"ten"}),
   });
 
-  caors::vector<caors::data::record_field> members;
+  caors::containers::vector<caors::data::record_field> members;
   members.push_back(caors::data::record_field{
       "labels",
       caors::data::value::map(entries).value(),
@@ -164,8 +164,8 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
   const auto plan = plans.find(type).value();
 
   ordered_map_actor actor{};
-  actor.labels.emplace(2, caors::string{"two"});
-  actor.labels.emplace(1, caors::string{"one"});
+  actor.labels.emplace(2, caors::containers::string{"two"});
+  actor.labels.emplace(1, caors::containers::string{"one"});
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
@@ -222,7 +222,7 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
   const auto plan = plans.find(type).value();
 
   map_actor actor{};
-  actor.labels.emplace(7, caors::string{"seven"});
+  actor.labels.emplace(7, caors::containers::string{"seven"});
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);

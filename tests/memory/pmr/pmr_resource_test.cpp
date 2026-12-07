@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/memory/memory_block.h"
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/memory.h"
+#include "caors/memory/memory_block.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-static_assert(std::is_same_v<caors::memory_resource, std::pmr::memory_resource>);
+static_assert(std::is_same_v<caors::memory::memory_resource, std::pmr::memory_resource>);
 
 namespace {
 
@@ -65,7 +65,7 @@ struct alignas(64) over_aligned_value {
 } // namespace
 
 TEST_CASE("memory - PMR resource routes standard containers through caors", "[memory][pmr]") {
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
 
   {
     std::pmr::vector<int> values{&tracking};
@@ -84,7 +84,7 @@ TEST_CASE("memory - PMR resource routes standard containers through caors", "[me
 }
 
 TEST_CASE("memory - PMR resource preserves extended alignment", "[memory][pmr]") {
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
 
   std::pmr::polymorphic_allocator<over_aligned_value> allocator{&tracking};
   over_aligned_value* value = allocator.allocate(1);
@@ -97,8 +97,8 @@ TEST_CASE("memory - PMR resource preserves extended alignment", "[memory][pmr]")
 }
 
 TEST_CASE("memory - PMR resource equality follows the caors resource", "[memory][pmr]") {
-  caors::tracking_resource first{&caors::base::default_resource()};
-  caors::tracking_resource second{&caors::base::default_resource()};
+  caors::tracking_resource first{&caors::memory::default_resource()};
+  caors::tracking_resource second{&caors::memory::default_resource()};
 
   CHECK(first.is_equal(first));
   CHECK_FALSE(first.is_equal(second));
@@ -109,7 +109,7 @@ TEST_CASE("memory - CAORS caller routes caors containers through pmr", "[memory]
   recording_pmr_resource resource;
 
   {
-    caors::vector<int> values{caors::allocator<int>{&resource}};
+    caors::containers::vector<int> values{caors::memory::allocator<int>{&resource}};
     values.push_back(7);
     values.push_back(9);
 
@@ -160,8 +160,8 @@ TEST_CASE("memory - CAORS allocator equality follows the standard resource", "[m
   recording_pmr_resource first;
   recording_pmr_resource second;
 
-  caors::allocator<int> values{&first};
-  CHECK(values == caors::allocator<char>{&first});
-  CHECK(values != caors::allocator<int>{&second});
-  CHECK(values != caors::allocator<int>{});
+  caors::memory::allocator<int> values{&first};
+  CHECK(values == caors::memory::allocator<char>{&first});
+  CHECK(values != caors::memory::allocator<int>{&second});
+  CHECK(values != caors::memory::allocator<int>{});
 }

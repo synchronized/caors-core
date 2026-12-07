@@ -45,7 +45,9 @@ private:
     --live;
     std::pmr::new_delete_resource()->deallocate(p, bytes, alignment);
   }
-  bool do_is_equal(const memory_resource& other) const noexcept override { return this == &other; }
+  bool do_is_equal(const caors::memory::memory_resource& other) const noexcept override {
+    return this == &other;
+  }
 };
 } // namespace
 
@@ -104,10 +106,10 @@ TEST_CASE("插入失败保持已有元素并允许复用空闲槽", "[slot_map]"
 
 TEST_CASE("槽位元素构造使用调用方资源", "[slot_map]") {
   struct tracked_value {
-    using allocator_type = caors::allocator<int>;
+    using allocator_type = caors::memory::allocator<int>;
     tracked_value(std::allocator_arg_t, allocator_type alloc, int id)
         : source(alloc.resource()), value(id) {}
-    caors::memory_resource* source;
+    caors::memory::memory_resource* source;
     int value;
   };
   failing_resource resource;

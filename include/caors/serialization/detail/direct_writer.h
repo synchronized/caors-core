@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/small_vector.h"
-#include "caors/base/string.h"
+#include "caors/containers/small_vector.h"
+#include "caors/containers/string.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/writer.h"
 
@@ -96,9 +96,10 @@ public:
 
 protected:
   template <class... Args>
-  explicit direct_writer(memory_resource* scratch, Args&&... args)
-      : backend_(std::forward<Args>(args)...), frames_(allocator<frame>{scratch}),
-        names_(allocator<name_slice>{scratch}), name_bytes_(allocator<char>{scratch}) {}
+  explicit direct_writer(caors::memory::memory_resource* scratch, Args&&... args)
+      : backend_(std::forward<Args>(args)...), frames_(caors::memory::allocator<frame>{scratch}),
+        names_(caors::memory::allocator<name_slice>{scratch}),
+        name_bytes_(caors::memory::allocator<char>{scratch}) {}
   Backend backend_;
 
 private:
@@ -173,9 +174,9 @@ private:
     frames_.pop_back();
     return finish_value();
   }
-  base::small_vector<frame, 8> frames_;
-  base::small_vector<name_slice, 8> names_;
-  base::string name_bytes_;
+  containers::small_vector<frame, 8> frames_;
+  containers::small_vector<name_slice, 8> names_;
+  containers::string name_bytes_;
   error failure_{};
   bool finished_ = false;
 };

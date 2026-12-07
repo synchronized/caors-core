@@ -145,7 +145,8 @@ template <typename T> struct meta_copy_assignable {
   }();
 };
 
-template <typename T> void copy_construct_at(void* dest, const void* source, memory_resource* r) {
+template <typename T>
+void copy_construct_at(void* dest, const void* source, caors::memory::memory_resource* r) {
   const auto& value = *static_cast<const T*>(source);
   if constexpr (requires { T(value, typename T::allocator_type{r}); }) {
     if (r) {
@@ -186,10 +187,10 @@ template <typename T> void construct_array_element(T* value, memory::memory_reso
   } else {
     using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
     if constexpr (std::uses_allocator_v<T, pmr_allocator> &&
-                  !std::uses_allocator_v<T, base::allocator<std::byte>>)
+                  !std::uses_allocator_v<T, memory::allocator<std::byte>>)
       std::uninitialized_construct_using_allocator(value, pmr_allocator{resource});
     else
-      base::allocator<std::byte>{resource}.construct(value);
+      memory::allocator<std::byte>{resource}.construct(value);
   }
 }
 
@@ -206,7 +207,7 @@ template <typename T> bool assign_value(void* target, const void* source) {
 
 template <typename T> native_type_ops::construct_fn value_construct_fn_of() noexcept {
   if constexpr (meta_default_constructible<T>() && std::is_destructible_v<T>) {
-    return [](void* dest, memory_resource* r) {
+    return [](void* dest, caors::memory::memory_resource* r) {
       construct_array_element(static_cast<T*>(dest), r);
     };
   } else {

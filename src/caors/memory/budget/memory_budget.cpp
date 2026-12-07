@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/memory/budget/memory_budget.h"
-#include "caors/base/allocator.h"
+#include "caors/memory/resource/allocator.h"
 
 #include <atomic>
 
@@ -16,7 +16,7 @@ struct memory_budget::state {
 };
 
 memory_budget::memory_budget(std::size_t limit)
-    : state_(std::allocate_shared<state>(base::allocator<state>{}, limit)) {}
+    : state_(std::allocate_shared<state>(memory::allocator<state>{}, limit)) {}
 
 std::size_t memory_budget::limit() const noexcept { return state_->limit; }
 

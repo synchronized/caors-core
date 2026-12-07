@@ -34,7 +34,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
   CHECK(value.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() ==
         registered_type_id(registry, "caors.string"));
 
-  pair_holder instance{{7, caors::string{"seven"}}};
+  pair_holder instance{{7, caors::containers::string{"seven"}}};
   auto pair = value.get_ref(caors::meta::make_any_ref(reflected, instance))
                   .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                   .value();
@@ -51,7 +51,7 @@ TEST_CASE("meta - std pair property view exposes first and second values", "[met
 
   caors::any_ref second = pair.at(1);
   REQUIRE(second.valid());
-  CHECK(second.try_set(caors::string{"nine"}));
+  CHECK(second.try_set(caors::containers::string{"nine"}));
 
   CHECK(instance.value.first == 9);
   CHECK(instance.value.second == "nine");
@@ -80,7 +80,8 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
   CHECK(value.get_type().capability<caors::meta::cap::tuple>());
   CHECK(value.get_type().name() == "std.tuple<int,caors.string,float>");
 
-  tuple_holder instance{std::tuple<int, caors::string, float>{7, caors::string{"seven"}, 1.5F}};
+  tuple_holder instance{std::tuple<int, caors::containers::string, float>{
+      7, caors::containers::string{"seven"}, 1.5F}};
   auto tuple = value.get_ref(caors::meta::make_any_ref(reflected, instance))
                    .capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>()
                    .value();
@@ -108,7 +109,7 @@ TEST_CASE("meta - std tuple property view exposes indexed elements", "[meta]") {
   REQUIRE(third.valid());
 
   CHECK(first.try_set(9));
-  CHECK(second.try_set(caors::string{"nine"}));
+  CHECK(second.try_set(caors::containers::string{"nine"}));
   CHECK(third.try_set(2.5F));
 
   CHECK(std::get<0>(instance.value) == 9);
@@ -139,7 +140,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   CHECK(value.get_type().capability<caors::meta::cap::variant>());
   CHECK(value.get_type().name() == "std.variant<int,caors.string,float>");
 
-  variant_holder instance{std::variant<int, caors::string, float>{7}};
+  variant_holder instance{std::variant<int, caors::containers::string, float>{7}};
   namespace cap = caors::meta::cap;
   auto host = value.get_ref(caors::meta::make_any_ref(reflected, instance));
   auto facade = host.get_type().capability<cap::variant>();
@@ -173,8 +174,8 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
 
   active = variant.value().try_borrow();
   REQUIRE(active.valid());
-  CHECK(active.try_set(caors::string{"nine"}));
-  CHECK(std::get<caors::string>(instance.value) == "nine");
+  CHECK(active.try_set(caors::containers::string{"nine"}));
+  CHECK(std::get<caors::containers::string>(instance.value) == "nine");
 }
 
 TEST_CASE("重复原生类型按分支下标定位，切回时重新借用", "[meta][capability]") {

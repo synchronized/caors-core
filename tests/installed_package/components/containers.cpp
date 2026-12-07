@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/containers/containers.h"
 #include "caors/containers/slot_map.h"
 
 #ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
@@ -8,6 +9,12 @@
 #endif
 
 int main() {
+  std::pmr::monotonic_buffer_resource scratch;
+  using labels = caors::containers::map<int, caors::containers::string>;
+  labels names{labels::allocator_type{scratch}};
+  names.try_emplace(7, "player");
+  if (names.at(7).get_allocator().resource() != &scratch)
+    return 1;
   caors::containers::slot_map<int> slots;
   const auto first = slots.emplace(7);
   if (!slots.erase(first))

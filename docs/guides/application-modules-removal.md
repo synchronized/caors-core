@@ -10,7 +10,7 @@ CAORS 不再接管应用的资源与文件策略。resources、assets 和 io 的
 
 - 加载、资源标识、缓存、依赖协调、重载及取消由宿主选择并实现；CAORS 不提供替代资产管理器。
 - 文件、网络、URI 和存储后端由宿主管理，不存在 CAORS 内建文件服务。
-- JSON 接收完整内存文本；输出可使用 json::encode 或写入调用者的 caors::string。
+- JSON 接收完整内存文本；输出可使用 json::encode 或写入调用者的 caors::containers::string。
 - MessagePack 接收 std::span<const std::byte>；编码输出为 serialization::byte_buffer / byte_buffer_result。
   宿主取得内存结果后自行发送或保存；原 io::byte_buffer 类型及流入口移除。
 - 宿主负责读取和解释插件清单，按所选顺序加载动态库。加载入口及寿命约束见[插件集成](plugin-integration.md)。

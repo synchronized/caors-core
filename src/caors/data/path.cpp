@@ -98,7 +98,7 @@ result<value, path_error> replace_path(const value& root, std::span<const value_
     const value* parent;
     std::size_t index;
   };
-  base::vector<ancestor> parents;
+  containers::vector<ancestor> parents;
   parents.reserve(path.size());
   const value* current = &root;
   for (std::size_t i = 0; i < path.size(); ++i) {

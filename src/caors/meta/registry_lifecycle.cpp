@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/memory/resource.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
@@ -13,7 +13,7 @@ registry::registry() : registry(registry_options{}) {}
 
 registry::registry(registry_options options)
     : state_resource_(options.internal_resource != nullptr ? options.internal_resource
-                                                           : &base::default_resource()),
+                                                           : &memory::default_resource()),
       state_(memory::make<detail::registry_state>(state_resource_, state_resource_)) {}
 
 registry::~registry() { memory::destroy(state_, state_resource_); }
@@ -47,7 +47,7 @@ error registry::add_registration(registration_fn fn) {
 }
 
 error registry::run_registrations() {
-  base::vector<registration_fn> registrations;
+  containers::vector<registration_fn> registrations;
   {
     std::lock_guard lock(state_->mutex);
     if (state_->frozen) {

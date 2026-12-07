@@ -4,8 +4,8 @@
 #pragma once
 
 #include "caors/base/assert.h"
-#include "caors/base/map.h"
-#include "caors/base/string.h"
+#include "caors/containers/map.h"
+#include "caors/containers/string.h"
 
 #include <cstdint>
 #include <memory_resource>
@@ -38,7 +38,7 @@ public:
 
 private:
   std::mutex mutex_;
-  base::map<base::string, std::uint64_t, std::less<>> entries_;
+  containers::map<containers::string, std::uint64_t, std::less<>> entries_;
 };
 
 } // namespace caors::base::detail

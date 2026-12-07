@@ -8,7 +8,7 @@
 namespace caors::execution {
 
 manual_executor::manual_executor(std::size_t queue_capacity, std::size_t continuation_capacity,
-                                 memory_resource& resource)
+                                 caors::memory::memory_resource& resource)
     : queue_(executor_ref{*this}, queue_capacity, continuation_capacity, resource) {}
 
 manual_executor::~manual_executor() = default;

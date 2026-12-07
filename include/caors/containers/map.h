@@ -3,17 +3,17 @@
 
 #pragma once
 
-#include "caors/base/allocator.h"
+#include "caors/memory/resource/allocator.h"
 
 #include <functional>
 #include <map>
 #include <utility>
 
-namespace caors::base {
+namespace caors::containers {
 
 /** @brief 按键排序的映射。 */
 template <typename Key, typename Value, typename Compare = std::less<Key>,
-          typename Alloc = allocator<std::pair<const Key, Value>>>
+          typename Alloc = caors::memory::allocator<std::pair<const Key, Value>>>
 using map = std::map<Key, Value, Compare, Alloc>;
 
-} // namespace caors::base
+} // namespace caors::containers

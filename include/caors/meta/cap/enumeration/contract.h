@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
 #include "caors/base/string_name.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/metadata_set.h"
@@ -32,7 +32,7 @@ private:
 };
 /** @brief 冻结后按声明顺序保存名称和别名。 */
 struct enumeration_data {
-  base::vector<enumeration_entry> entries;
+  containers::vector<enumeration_entry> entries;
   /** @brief 在宿主注册代中查询整数底层类型。 */
   meta::type (*underlying_type)(const meta::type&) noexcept = nullptr;
   bool is_signed = false;

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/core/erased_storage.h"
+#include "caors/memory/resource/default_resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/detail/property/ops.h"
 #include "caors/meta/metadata_set.h"
@@ -29,16 +30,16 @@ struct property_data final {
 
   property_data() = default;
   property_data(string_name field_name, const property_ops& operations,
-                  property_storage_kind storage, bool borrow_mutable, memory_resource* resource,
-                  std::size_t member_offset = 0)
+                property_storage_kind storage, bool borrow_mutable,
+                caors::memory::memory_resource* resource, std::size_t member_offset = 0)
       : name(field_name), ops(&operations),
-        state(resource ? *resource : base::default_resource()), offset(member_offset),
+        state(resource ? *resource : memory::default_resource()), offset(member_offset),
         kind(storage), mutable_borrow(borrow_mutable) {}
 
   template <typename State>
   property_data(string_name field_name, const property_ops& operations,
-                  property_storage_kind storage, bool borrow_mutable, memory_resource* resource,
-                  State payload, std::size_t member_offset)
+                property_storage_kind storage, bool borrow_mutable,
+                caors::memory::memory_resource* resource, State payload, std::size_t member_offset)
       : property_data(field_name, operations, storage, borrow_mutable, resource, member_offset) {
     state.emplace<State>(std::move(payload));
   }
@@ -71,7 +72,8 @@ struct property_data final {
                ? ops->borrow_mutable(state.data(), object)
                : nullptr;
   }
-  result<any> read(const void* object, type native, memory_resource* resource = nullptr) const;
+  result<any> read(const void* object, type native,
+                   caors::memory::memory_resource* resource = nullptr) const;
   result<void> set_copy(void* object, const void* source, type native) const;
   result<void> set_move(void* object, void* source, type native) const;
 };

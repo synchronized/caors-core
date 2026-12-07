@@ -3,8 +3,8 @@
 
 // 原测试文件：meta_sequence_custom_sequence_traits_expose_sequence_view_test.cpp
 
-#include "caors/base/small_vector.h"
 #include "../../failing_resource.h"
+#include "caors/containers/small_vector.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence_identity.h"
@@ -56,12 +56,12 @@ TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
 }
 
 TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta]") {
-  using small_type = caors::small_vector<int, 4>;
+  using small_type = caors::containers::small_vector<int, 4>;
   const caors::meta::type type = caors::meta::resolve<small_type>();
 
   CHECK(type.capability<caors::meta::cap::sequence>());
   CHECK(type.name() == "caors.small_vector<int,4>");
-  CHECK(type.id() != caors::meta::resolve<caors::small_vector<int, 8>>().id());
+  CHECK(type.id() != caors::meta::resolve<caors::containers::small_vector<int, 8>>().id());
 
   small_type values{1, 2};
   auto view = caors::meta::make_any_ref(values)
@@ -478,7 +478,7 @@ TEST_CASE("动态序列按最终下标移动并在插入成功时消费候选", 
   check(std::deque<int>{1, 2, 3, 4});
   check(std::list<int>{1, 2, 3, 4});
   check(std::forward_list<int>{1, 2, 3, 4});
-  check(caors::small_vector<int, 2>{1, 2, 3, 4});
+  check(caors::containers::small_vector<int, 2>{1, 2, 3, 4});
 }
 
 TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta][capability]") {

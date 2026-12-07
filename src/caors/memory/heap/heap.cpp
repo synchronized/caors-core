@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/heap.h"
+#include "caors/memory/heap/heap.h"
+#include "caors/memory/resource/default_resource.h"
 
-#include "../detail/process_lifetime.h"
+#include "../../detail/process_lifetime.h"
 
 #include "caors/config.h"
 
@@ -19,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace caors::base {
+namespace caors::memory {
 namespace {
 
 [[noreturn]] void allocation_failure() {
@@ -193,11 +194,11 @@ tagged_resource& tag_resource(memory_tag tag) {
 
 } // namespace
 
-void* allocate(std::size_t bytes, std::size_t alignment, memory_tag tag) {
+void* heap_allocate(std::size_t bytes, std::size_t alignment, memory_tag tag) {
   return tag_resource(tag).allocate_heap(bytes, alignment);
 }
 
-void deallocate(void* ptr) noexcept { tagged_resource::free_heap(ptr); }
+void heap_deallocate(void* ptr) noexcept { tagged_resource::free_heap(ptr); }
 
 memory_tag register_memory_tag(std::string_view name) {
   if (name.empty()) {
@@ -214,4 +215,4 @@ memory_resource& resource(memory_tag tag) { return tag_resource(tag); }
 
 memory_tag_statistics statistics(memory_tag tag) { return tag_resource(tag).statistics(); }
 
-} // namespace caors::base
+} // namespace caors::memory

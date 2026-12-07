@@ -11,8 +11,9 @@ namespace caors::serialization::messagepack {
 /** @brief 将冻结计划的普通记录、位置序列和标量直接写入 MessagePack。 */
 class writer final : public detail::direct_writer<field_writer> {
 public:
-  explicit writer(memory_resource* scratch = nullptr) : direct_writer(scratch, scratch) {}
-  explicit writer(byte_buffer& output, memory_resource* scratch = nullptr)
+  explicit writer(caors::memory::memory_resource* scratch = nullptr)
+      : direct_writer(scratch, scratch) {}
+  explicit writer(byte_buffer& output, caors::memory::memory_resource* scratch = nullptr)
       : direct_writer(scratch, output, scratch) {}
   [[nodiscard]] const byte_buffer& bytes() const noexcept { return backend_.bytes(); }
 };

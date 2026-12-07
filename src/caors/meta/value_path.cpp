@@ -74,8 +74,8 @@ template <cap::access A> struct path_frame {
 
 // 祖先的内联 Any 地址必须稳定；子对象的析构也可能访问仍活着的祖先。
 template <cap::access A> struct frames {
-  std::forward_list<path_frame<A>, base::allocator<path_frame<A>>> nodes;
-  explicit frames(memory_resource* resource) : nodes(base::allocator<path_frame<A>>{resource}) {}
+  std::forward_list<path_frame<A>, memory::allocator<path_frame<A>>> nodes;
+  explicit frames(caors::memory::memory_resource* resource) : nodes(memory::allocator<path_frame<A>>{resource}) {}
   ~frames() {
     while (!nodes.empty())
       nodes.pop_front();
@@ -86,7 +86,7 @@ template <cap::access A>
 result<location<A>> descend(const registry_ref& registry,
                             std::type_identity_t<basic_any_ref<A>> root,
                             std::span<const value_step> path, frames<A>* keep_alive,
-                            memory_resource* resource, const any* source = nullptr) {
+                            caors::memory::memory_resource* resource, const any* source = nullptr) {
   if (!root || !registry.owns(root.get_type()))
     return unexpected{error{registration_errc::invalid_type}};
   auto current = location<A>::direct(root);
@@ -143,7 +143,7 @@ resolve_path<cap::access::read_only>(const registry_ref&, const_any_ref,
                                      std::span<const value_step>);
 
 result<any> read_path(const registry_ref& registry, const_any_ref root,
-                      std::span<const value_step> path, memory_resource* resource) {
+                      std::span<const value_step> path, caors::memory::memory_resource* resource) {
   constexpr auto access = cap::access::read_only;
   frames<access> stack{resource};
   auto leaf = descend<access>(registry, root, path, &stack, resource);
@@ -154,7 +154,7 @@ result<any> read_path(const registry_ref& registry, const_any_ref root,
 
 result<void> detail::edit_path(const registry_ref& registry, any_ref root,
                                std::span<const value_step> path, path_leaf_edit edit,
-                               const any* source_owner, memory_resource* resource) {
+                               const any* source_owner, caors::memory::memory_resource* resource) {
   constexpr auto access = cap::access::read_write;
   frames<access> stack{resource};
   auto leaf = descend<access>(registry, root, path, &stack, resource, source_owner);
@@ -175,7 +175,7 @@ result<void> detail::edit_path(const registry_ref& registry, any_ref root,
 }
 
 result<void> set_path(const registry_ref& registry, any_ref root, std::span<const value_step> path,
-                      const_any_ref source, memory_resource* resource) {
+                      const_any_ref source, caors::memory::memory_resource* resource) {
   if (!registry.owns(source.get_type()))
     return unexpected{error{registration_errc::invalid_type}};
   auto install = [&](const value_ref& leaf) { return leaf.set(source); };
@@ -185,7 +185,7 @@ result<void> set_path(const registry_ref& registry, any_ref root, std::span<cons
 }
 
 result<void> set_path(const registry_ref& registry, any_ref root, std::span<const value_step> path,
-                      any&& source, memory_resource* resource) {
+                      any&& source, caors::memory::memory_resource* resource) {
   if (!registry.owns(source.get_type()))
     return unexpected{error{registration_errc::invalid_type}};
   auto install = [&](const value_ref& leaf) {

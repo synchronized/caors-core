@@ -3,7 +3,7 @@
 
 #include "caors/events.h"
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/core/connection.h"
 #include "caors/memory/tracking.h"
 
@@ -79,7 +79,7 @@ TEST_CASE("events - dispatcher update by type only dispatches that type", "[even
 
 TEST_CASE("events - dispatcher keeps queued event order for one type", "[events]") {
   caors::events::dispatcher dispatcher;
-  caors::vector<int> observed;
+  caors::containers::vector<int> observed;
 
   auto record = [&](const value_event& event) { observed.push_back(event.value); };
   caors::core::connection current = dispatcher.sink<value_event>().connect(record);
@@ -100,7 +100,7 @@ TEST_CASE("events - dispatcher keeps queued event order for one type", "[events]
 TEST_CASE("全量派发在第一个回调前固定全部类型的批次", "[events]") {
   for (bool reverse : {false, true}) {
     caors::events::dispatcher dispatcher;
-    caors::vector<int> seen;
+    caors::containers::vector<int> seen;
     if (reverse)
       (void)dispatcher.sink<other_event>();
     auto a = dispatcher.sink<value_event>().connect([&](const value_event& event) {
@@ -118,11 +118,13 @@ TEST_CASE("全量派发在第一个回调前固定全部类型的批次", "[even
     dispatcher.enqueue(other_event{2});
     dispatcher.enqueue(value_event{3});
     dispatcher.update();
-    CHECK(seen == (reverse ? caors::vector<int>{2, 1, 3} : caors::vector<int>{1, 3, 2}));
+    CHECK(seen == (reverse ? caors::containers::vector<int>{2, 1, 3}
+                           : caors::containers::vector<int>{1, 3, 2}));
     REQUIRE(dispatcher.size() == 3);
     seen.clear();
     dispatcher.update();
-    CHECK(seen == (reverse ? caors::vector<int>{5, 4, 6} : caors::vector<int>{4, 5, 6}));
+    CHECK(seen == (reverse ? caors::containers::vector<int>{5, 4, 6}
+                           : caors::containers::vector<int>{4, 5, 6}));
     CHECK(a.disconnect());
     CHECK(b.disconnect());
   }
@@ -130,7 +132,7 @@ TEST_CASE("全量派发在第一个回调前固定全部类型的批次", "[even
 
 TEST_CASE("嵌套派发单独取得新事件，外层继续原批次", "[events]") {
   caors::events::dispatcher dispatcher;
-  caors::vector<int> seen;
+  caors::containers::vector<int> seen;
   auto current = dispatcher.sink<int>().connect([&](const int& n) {
     seen.push_back(n);
     if (n == 1) {
@@ -142,7 +144,7 @@ TEST_CASE("嵌套派发单独取得新事件，外层继续原批次", "[events]
   dispatcher.enqueue(1);
   dispatcher.enqueue(2);
   dispatcher.update();
-  CHECK(seen == caors::vector<int>{1, 3, 2});
+  CHECK(seen == caors::containers::vector<int>{1, 3, 2});
   CHECK(dispatcher.empty());
   CHECK(current.disconnect());
 }
@@ -243,7 +245,7 @@ TEST_CASE("冻结批次时分配失败不开始派发，恢复后可完整重试
     caors::tests::failing_resource resource;
     {
       caors::events::dispatcher events{&resource};
-      caors::vector<int> seen;
+      caors::containers::vector<int> seen;
       auto a = events.sink<int>().connect([&](const int& n) { seen.push_back(n); });
       auto b = events.sink<other_event>().connect([&](const auto& e) { seen.push_back(e.value); });
       events.enqueue(1);
@@ -259,7 +261,7 @@ TEST_CASE("冻结批次时分配失败不开始派发，恢复后可完整重试
         REQUIRE(events.size() == 2);
         events.update();
       }
-      CHECK(seen == caors::vector<int>{1, 2});
+      CHECK(seen == caors::containers::vector<int>{1, 2});
       CHECK(a.disconnect());
       CHECK(b.disconnect());
     }
@@ -269,7 +271,7 @@ TEST_CASE("冻结批次时分配失败不开始派发，恢复后可完整重试
 
 TEST_CASE("回调抛出后保留原批次余项并排在新事件之前", "[events]") {
   caors::events::dispatcher events;
-  caors::vector<int> seen;
+  caors::containers::vector<int> seen;
   auto first = events.sink<int>().connect([&](const int& n) {
     seen.push_back(n);
     if (n == 1) {
@@ -285,7 +287,7 @@ TEST_CASE("回调抛出后保留原批次余项并排在新事件之前", "[even
   REQUIRE_THROWS_AS(events.update(), std::runtime_error);
   REQUIRE(events.size() == 4);
   events.update();
-  CHECK(seen == caors::vector<int>{1, 2, 3, 4, 5});
+  CHECK(seen == caors::containers::vector<int>{1, 2, 3, 4, 5});
   CHECK(events.empty());
   CHECK(first.disconnect());
   CHECK(second.disconnect());
@@ -332,7 +334,7 @@ TEST_CASE("events - dispatcher trigger emits immediately", "[events]") {
 }
 
 TEST_CASE("events - dispatcher uses configured memory resource", "[events]") {
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
 
   {
     caors::events::dispatcher dispatcher{&tracking};

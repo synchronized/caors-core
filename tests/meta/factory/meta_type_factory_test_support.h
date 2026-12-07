@@ -25,7 +25,7 @@ struct custom_factory_type {
   int value = 0;
 };
 
-inline void* construct_custom_factory_type(caors::memory_resource* resource) {
+inline void* construct_custom_factory_type(caors::memory::memory_resource* resource) {
   if (resource != nullptr) {
     return caors::memory::make<custom_factory_type>(resource, 23);
   }
@@ -33,7 +33,8 @@ inline void* construct_custom_factory_type(caors::memory_resource* resource) {
   return new custom_factory_type(23);
 }
 
-inline void destroy_custom_factory_type(caors::memory_resource* resource, void* value) noexcept {
+inline void destroy_custom_factory_type(caors::memory::memory_resource* resource,
+                                        void* value) noexcept {
   ++custom_factory_type::destroy_calls;
   auto* typed = static_cast<custom_factory_type*>(value);
   if (resource != nullptr) {

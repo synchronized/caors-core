@@ -16,7 +16,7 @@
 #include <thread>
 
 TEST_CASE("memory - arena resource rewinds nested scopes independently", "[memory][arena]") {
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
   caors::memory::arena_resource arena{64, &tracking};
 
   void* inner_address = nullptr;
@@ -148,7 +148,7 @@ TEST_CASE("线程临时 Arena 按线程隔离", "[memory][arena]") {
 
 TEST_CASE("memory - thread local arena resource releases chunks at thread exit",
           "[memory][arena]") {
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
   bool observed_live_allocation = false;
 
   std::thread worker{[&] {

@@ -55,7 +55,7 @@ template <typename Ref> struct proxy_location {
   bool aliases_owner(const any& owner) const {
     return meta::detail::contains_host(owner, address.host.data());
   }
-  result<any> read(memory_resource* resource) const {
+  result<any> read(caors::memory::memory_resource* resource) const {
     any copy;
     auto at = address.position();
     if (!at ||

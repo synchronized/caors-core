@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/small_vector.h"
+#include "caors/containers/small_vector.h"
 #include "caors/data/identified_sequence.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/cap/sequence/model.h"
@@ -51,7 +51,7 @@ data::value row(int n) {
       .value();
 }
 data::value items(std::initializer_list<data::value> values) {
-  base::vector<data::sequence_element> seq;
+  containers::vector<data::sequence_element> seq;
   for (const auto& v : values)
     seq.push_back({{}, v});
   return data::value::sequence(data::sequence_mode::positional, seq).value();
@@ -165,7 +165,7 @@ TEST_CASE("拥有元素的序列按原顺序恢复，候选工厂失败时保留
   std::pmr::deque<item> deque(&target);
   std::pmr::list<item> list(&target);
   std::pmr::forward_list<item> forward(&target);
-  base::small_vector<item, 2> small(target);
+  containers::small_vector<item, 2> small(target);
   check(deque);
   check(list);
   check(forward);
@@ -189,7 +189,7 @@ struct copy_only_item {
 };
 
 TEST_CASE("small_vector 从候选恢复显式删除移动构造的内联元素", "[serialization]") {
-  using container = base::small_vector<copy_only_item, 2>;
+  using container = containers::small_vector<copy_only_item, 2>;
   meta::registry_builder types;
   REQUIRE_FALSE(types.type<copy_only_item>(fixture_guid)
                     .metadata(record{record_policy::all})

@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/data/value.h"
 
 #include <algorithm>
@@ -66,13 +66,13 @@ private:
 
 namespace detail {
 struct indexed_child {
-  base::string name;
+  containers::string name;
   reader_node node;
 };
 struct indexed_container {
   data::value_kind kind;
   base::guid type;
-  base::vector<indexed_child> children;
+  containers::vector<indexed_child> children;
 };
 } // namespace detail
 

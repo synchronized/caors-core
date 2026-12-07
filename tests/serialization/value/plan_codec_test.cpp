@@ -185,7 +185,7 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   auto missing = plan.restore_into(ref, data::value::record({}, {}).value());
   REQUIRE_FALSE(missing);
   CHECK(missing.error().cause == serialization::errc::not_found);
-  CHECK(missing.error().path == base::vector<base::string>{"count"});
+  CHECK(missing.error().path == containers::vector<containers::string>{"count"});
   CHECK(target.n == 9);
 }
 TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[serialization][codec]") {
@@ -208,7 +208,7 @@ TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[ser
   auto host = meta::make_any_ref(type, target);
   std::string_view json_text;
   std::size_t json_offset{}, packed_offset{};
-  const base::vector<base::string> path{"samples", "1", "count"};
+  const containers::vector<containers::string> path{"samples", "1", "count"};
   // 第一项完整；第二项在不同的读取阶段失败。
   constexpr std::string_view prefix = "\x81\xa7"
                                       "samples"
@@ -489,7 +489,9 @@ struct single_mapping {
   static const meta::cap::detail::keyed_bulk_ops*
   bulk_operations(std::type_identity<single_mapping>) {
     static const meta::cap::detail::keyed_bulk_ops bulk{
-        [](const void*, std::span<void* const> keys, memory_resource*) { return keys.size(); },
+        [](const void*, std::span<void* const> keys, caors::memory::memory_resource*) {
+          return keys.size();
+        },
         [](void* target, std::span<void* const> keys, std::span<void* const> mapped) {
           if (keys.size() != 1 || mapped.size() != 1)
             return false;
@@ -554,7 +556,7 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   native.capability(mc::model<mc::representation, array_expression>::make());
   data::value_kind expected = data::value_kind::null;
   std::int64_t expected_number = 10;
-  base::vector<base::string> conflicts;
+  containers::vector<containers::string> conflicts;
   auto op = plan_operation::capture;
   SECTION("两种默认能力必须点名") { conflicts = {"associative", "sequence"}; }
   SECTION("专门登记的 Codec 优先于两个默认能力") {
@@ -760,7 +762,7 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
             .value();
     auto rejected = plan.restore_into(meta::make_any_ref(type, restored), value);
     REQUIRE_FALSE(rejected);
-    CHECK(rejected.error().path == base::vector<base::string>{"value"});
+    CHECK(rejected.error().path == containers::vector<containers::string>{"value"});
     CHECK(rejected.error().cause ==
           (id ? serialization::errc::unsupported : serialization::errc::invalid_type));
     REQUIRE(restored.value.try_cast<const milliseconds>());
@@ -773,7 +775,7 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
     parameter source{std::move(*candidate)};
     auto rejected = plan.capture(meta::make_any_ref(type, source));
     REQUIRE_FALSE(rejected);
-    CHECK(rejected.error().path == base::vector<base::string>{"value"});
+    CHECK(rejected.error().path == containers::vector<containers::string>{"value"});
     CHECK(rejected.error().cause == (candidate == &foreign ? serialization::errc::invalid_type
                                                            : serialization::errc::unsupported));
   }
@@ -795,7 +797,8 @@ struct envelope_codec {
       return e;
     return out.end_record();
   }
-  static result<envelope_sample> construct(reader_node, memory_resource*, codec_read_context& ctx) {
+  static result<envelope_sample> construct(reader_node, caors::memory::memory_resource*,
+                                           codec_read_context& ctx) {
     auto child = ctx.construct_field<sample>("payload");
     if (!child)
       return caors::unexpected{child.error()};
@@ -837,13 +840,13 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   if (!declared) {
     REQUIRE_FALSE(captured);
     CHECK(captured.error().cause == serialization::errc::unsupported);
-    CHECK(captured.error().path == base::vector<base::string>{"payload"});
+    CHECK(captured.error().path == containers::vector<containers::string>{"payload"});
     auto valid =
         json::decode(compiled.export_schema().value(), R"({"payload":{"count":4}})").value();
     auto denied = compiled.restore_into(host, valid);
     REQUIRE_FALSE(denied);
     CHECK(denied.error().cause == serialization::errc::unsupported);
-    CHECK(denied.error().path == base::vector<base::string>{"payload"});
+    CHECK(denied.error().path == containers::vector<containers::string>{"payload"});
     CHECK(source.payload.n == 17);
     return;
   }
@@ -871,7 +874,7 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   auto bad = compiled.restore_into(host, invalid);
   REQUIRE_FALSE(bad);
   CHECK(bad.error().cause == serialization::errc::invalid_argument);
-  CHECK(bad.error().path == base::vector<base::string>{"payload"});
+  CHECK(bad.error().path == containers::vector<containers::string>{"payload"});
   CHECK(source.payload.n == 17);
 }
 
@@ -908,7 +911,7 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   auto plan = plans->find(type).value();
   envelope_sample source{sample{17}};
   auto host = meta::make_any_ref(type, source);
-  const base::vector<base::string> path{"payload", "$value", "0", "value", "0"};
+  const containers::vector<containers::string> path{"payload", "$value", "0", "value", "0"};
   auto written = plan.capture(host.as_const());
   REQUIRE_FALSE(written);
   CHECK(written.error().cause == serialization::errc::invalid_type);
@@ -944,7 +947,7 @@ TEST_CASE("父 Codec 在冻结时按执行方向检查子计划", "[serializatio
 }
 
 struct repeated_decode : envelope_codec {
-  static result<envelope_sample> construct(reader_node in, memory_resource* resource,
+  static result<envelope_sample> construct(reader_node in, caors::memory::memory_resource* resource,
                                            codec_read_context& ctx) {
     auto first = ctx.construct_field<sample>("payload");
     if (!first)
@@ -973,6 +976,6 @@ TEST_CASE("多个 Codec 读取同一存档时共用委托节点额度", "[serial
   auto exhausted = plan.construct(input, {.max_nodes = 7});
   REQUIRE_FALSE(exhausted);
   CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
-  CHECK(exhausted.error().path == base::vector<base::string>{"1", "payload"});
+  CHECK(exhausted.error().path == containers::vector<containers::string>{"1", "payload"});
 }
 } // namespace

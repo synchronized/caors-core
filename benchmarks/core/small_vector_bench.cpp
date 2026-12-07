@@ -3,8 +3,8 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/base/small_vector.h"
-#include "caors/base/vector.h"
+#include "caors/containers/small_vector.h"
+#include "caors/containers/vector.h"
 #include "caors/memory/tracking.h"
 
 #include <ctrack.hpp>
@@ -37,10 +37,10 @@ template <typename Container> void append_large_values(Container& values) {
 
 void print_small_vector_allocation_samples(std::size_t iterations) {
   const std::size_t sample_iterations = (std::min)(iterations, std::size_t{10'000});
-  caors::tracking_resource tracking{&caors::base::default_resource()};
+  caors::tracking_resource tracking{&caors::memory::default_resource()};
 
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
-    caors::small_vector<int, 8> values(tracking);
+    caors::containers::small_vector<int, 8> values(tracking);
     append_ints(values, 4);
   }
   print_memory_statistics("core.small_vector.inline4.allocations", tracking.statistics(),
@@ -48,7 +48,7 @@ void print_small_vector_allocation_samples(std::size_t iterations) {
 
   tracking.reset_statistics();
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
-    caors::small_vector<int, 8> values(tracking);
+    caors::containers::small_vector<int, 8> values(tracking);
     append_ints(values, 12);
   }
   print_memory_statistics("core.small_vector.overflow12.allocations", tracking.statistics(),
@@ -56,7 +56,7 @@ void print_small_vector_allocation_samples(std::size_t iterations) {
 
   tracking.reset_statistics();
   for (std::size_t iteration = 0; iteration < sample_iterations; ++iteration) {
-    caors::vector<int> values{caors::allocator<int>{&tracking}};
+    caors::containers::vector<int> values{caors::memory::allocator<int>{&tracking}};
     append_ints(values, 4);
   }
   print_memory_statistics("core.vector.inline4_control.allocations", tracking.statistics(),
@@ -66,14 +66,16 @@ void print_small_vector_allocation_samples(std::size_t iterations) {
 } // namespace
 
 void benchmark_small_vector(std::size_t iterations) {
-  std::cout << "\nSmall vector layout: small<int,8>=" << sizeof(caors::small_vector<int, 8>)
-            << " vector<int>=" << sizeof(caors::vector<int>)
-            << " small<large,4>=" << sizeof(caors::small_vector<large_value, 4>) << '\n';
+  std::cout << "\nSmall vector layout: small<int,8>="
+            << sizeof(caors::containers::small_vector<int, 8>)
+            << " caors::containers::vector<int>=" << sizeof(caors::containers::vector<int>)
+            << " small<large,4>=" << sizeof(caors::containers::small_vector<large_value, 4>)
+            << '\n';
 
   {
     CTRACK_NAME("core.small_vector.inline4");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::small_vector<int, 8> values;
+      caors::containers::small_vector<int, 8> values;
       append_ints(values, 4);
     }
   }
@@ -81,7 +83,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.inline4_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<int> values;
+      caors::containers::vector<int> values;
       append_ints(values, 4);
     }
   }
@@ -89,7 +91,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.inline4_reserved_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<int> values;
+      caors::containers::vector<int> values;
       values.reserve(4);
       append_ints(values, 4);
     }
@@ -109,7 +111,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.small_vector.overflow12");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::small_vector<int, 8> values;
+      caors::containers::small_vector<int, 8> values;
       append_ints(values, 12);
     }
   }
@@ -117,7 +119,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.overflow12_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<int> values;
+      caors::containers::vector<int> values;
       append_ints(values, 12);
     }
   }
@@ -125,7 +127,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.overflow12_reserved_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<int> values;
+      caors::containers::vector<int> values;
       values.reserve(12);
       append_ints(values, 12);
     }
@@ -134,7 +136,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.small_vector.occasional_overflow");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::small_vector<int, 8> values;
+      caors::containers::small_vector<int, 8> values;
       append_ints(values, iteration % 10 == 0 ? 12 : 4);
     }
   }
@@ -142,7 +144,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.occasional_overflow_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<int> values;
+      caors::containers::vector<int> values;
       append_ints(values, iteration % 10 == 0 ? 12 : 4);
     }
   }
@@ -150,7 +152,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.small_vector.overflow64");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::small_vector<int, 8> values;
+      caors::containers::small_vector<int, 8> values;
       append_ints(values, 64);
     }
   }
@@ -158,7 +160,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.overflow64_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<int> values;
+      caors::containers::vector<int> values;
       append_ints(values, 64);
     }
   }
@@ -166,7 +168,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.overflow64_reserved_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<int> values;
+      caors::containers::vector<int> values;
       values.reserve(64);
       append_ints(values, 64);
     }
@@ -175,7 +177,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.small_vector.large_inline4");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::small_vector<large_value, 4> values;
+      caors::containers::small_vector<large_value, 4> values;
       append_large_values(values);
     }
   }
@@ -183,7 +185,7 @@ void benchmark_small_vector(std::size_t iterations) {
   {
     CTRACK_NAME("core.vector.large4_control");
     for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
-      caors::vector<large_value> values;
+      caors::containers::vector<large_value> values;
       append_large_values(values);
     }
   }

@@ -6,6 +6,7 @@
 #include "caors/base/type_id.h"
 #include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
+#include "caors/memory/resource/default_resource.h"
 #include "caors/meta/query.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref_fwd.h"
@@ -77,7 +78,7 @@ public:
                                          memory::memory_resource* result_resource);
 
   /** @brief 复制到指定资源。类型不可复制时返回空值，源对象保持有效。 */
-  [[nodiscard]] any clone(memory_resource* resource = nullptr) const;
+  [[nodiscard]] any clone(caors::memory::memory_resource* resource = nullptr) const;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
@@ -141,8 +142,8 @@ private:
   friend struct detail::any_construction;
   friend struct detail::method_data;
 
-  explicit any(meta::type type, memory_resource* resource) noexcept
-      : type_(type), storage_(resource ? *resource : base::default_resource()) {}
+  explicit any(meta::type type, caors::memory::memory_resource* resource) noexcept
+      : type_(type), storage_(resource ? *resource : memory::default_resource()) {}
   bool try_set_raw(const void* source);
   meta::type type_{};
   core::erased_storage storage_;

@@ -190,7 +190,7 @@ TEST_CASE("先预检完整输入，原生 setter 拒绝时析构新构造的候�
                                   {"position", data(point_id, {{"x", data::value{true}}})}});
   auto failed = root.restore_into(ref, invalid);
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().path == base::vector<base::string>{"position", "x"});
+  CHECK(failed.error().path == containers::vector<containers::string>{"position", "x"});
   CHECK(player.level == 3);
   CHECK(player.writes == 0);
   CHECK_FALSE(root.restore_into(ref, data(player_id, {{"level", data::value{128}}})));
@@ -225,7 +225,7 @@ TEST_CASE("构建时独立校验只读字段的操作资格", "[serialization]")
   REQUIRE_FALSE(builder.add_root<saved_player>(plan_operation::restore_into));
   auto failed = builder.build();
   REQUIRE_FALSE(failed);
-  CHECK(failed.error().path == base::vector<base::string>{"position"});
+  CHECK(failed.error().path == containers::vector<containers::string>{"position"});
 }
 struct external_counter {
   explicit external_counter(int initial) : value(initial) {}

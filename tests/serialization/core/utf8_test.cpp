@@ -35,7 +35,7 @@ TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[
     const std::string text = "\"" + std::string(bytes) + "\"";
     CHECK(json::parse(text).failed());
     json::field_reader direct{text};
-    caors::string decoded{"unchanged"};
+    caors::containers::string decoded{"unchanged"};
     CHECK(direct.read_string(decoded).failed());
     CHECK(decoded == "unchanged");
     CHECK(messagepack::parse(fixstr(bytes)).failed());
@@ -63,7 +63,7 @@ TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary sc
   const auto dom = json::parse(json.text());
   REQUIRE(dom.succeeded());
   CHECK(*dom->as_string() == bytes);
-  caors::string decoded;
+  caors::containers::string decoded;
   json::field_reader direct{json.text()};
   REQUIRE(direct.read_string(decoded).succeeded());
   CHECK(decoded == bytes);

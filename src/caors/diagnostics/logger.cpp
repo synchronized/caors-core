@@ -54,8 +54,9 @@ void logger::deliver(void* context, void (*send)(void*, log_sink&)) noexcept {
 #endif
 }
 
-log_buffer::log_buffer(std::size_t capacity, std::size_t text_bytes, memory_resource* resource)
-    : slots_(capacity, base::allocator<log_record>{resource}),
+log_buffer::log_buffer(std::size_t capacity, std::size_t text_bytes,
+                       caors::memory::memory_resource* resource)
+    : slots_(capacity, memory::allocator<log_record>{resource}),
       text_(capacity && text_bytes >= capacity
                 ? memory::allocate_block(text_bytes, alignof(char), resource)
                 : memory::memory_block{}),

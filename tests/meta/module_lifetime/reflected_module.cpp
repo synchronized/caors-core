@@ -27,11 +27,11 @@ public:
   ~plugin_object();
 };
 
-void* create_plugin_object(caors::memory_resource* resource) {
+void* create_plugin_object(caors::memory::memory_resource* resource) {
   return caors::memory::make<plugin_object>(resource);
 }
 
-void destroy_plugin_object(caors::memory_resource* resource, void* object) noexcept {
+void destroy_plugin_object(caors::memory::memory_resource* resource, void* object) noexcept {
   caors::memory::destroy(static_cast<plugin_object*>(object), resource);
 }
 

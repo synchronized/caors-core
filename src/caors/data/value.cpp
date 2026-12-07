@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/set.h"
 #include "caors/data/value.h"
+#include "caors/containers/set.h"
 #include "map_key_order.h"
 
 #include <algorithm>
@@ -12,7 +12,7 @@
 namespace caors::data {
 namespace {
 template <typename T, typename... Args> std::shared_ptr<const T> publish(Args&&... args) {
-  return std::allocate_shared<T>(base::allocator<T>{}, std::forward<Args>(args)...);
+  return std::allocate_shared<T>(memory::allocator<T>{}, std::forward<Args>(args)...);
 }
 template <typename Float> bool same_float(Float a, Float b) noexcept {
   return a == b || (std::isnan(a) && std::isnan(b));
@@ -27,7 +27,7 @@ void mix(std::size_t& hash, std::size_t part) noexcept {
 
 bool value::is_map_key() const noexcept { return is_map_key_kind(kind()); }
 
-value::value(std::string_view text) : data_(publish<base::string>(text)) {}
+value::value(std::string_view text) : data_(publish<containers::string>(text)) {}
 
 const record_field* value::find_field(std::string_view name) const noexcept {
   const auto* record = as_record();
@@ -48,7 +48,7 @@ result<value> value::record(base::guid type, std::span<const record_field> field
 result<value> value::sequence(sequence_mode mode, std::span<const sequence_element> elements) {
   if (mode != sequence_mode::positional && mode != sequence_mode::identified)
     return unexpected{error{errc::invalid_argument}};
-  base::set<base::guid> ids;
+  containers::set<base::guid> ids;
   for (const auto& item : elements) {
     if ((mode == sequence_mode::identified) != static_cast<bool>(item.identity) ||
         (item.identity && !ids.insert(item.identity).second))

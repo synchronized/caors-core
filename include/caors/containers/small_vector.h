@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/allocator.h"
 #include "caors/base/assert.h"
 #include "caors/config.h"
+#include "caors/memory/resource/allocator.h"
 
 #include <algorithm>
 #include <compare>
@@ -20,7 +20,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::base {
+namespace caors::containers {
 
 namespace detail {
 
@@ -54,7 +54,7 @@ inline constexpr bool small_vector_copy_insertable_v<std::pair<A, B>, Alloc> =
 template <typename T, std::size_t InlineCapacity> class small_vector {
 public:
   using value_type = T;
-  using allocator_type = base::allocator<T>;
+  using allocator_type = memory::allocator<T>;
   using size_type = std::size_t;
   using difference_type = std::ptrdiff_t;
   using reference = value_type&;
@@ -72,11 +72,11 @@ public:
                     static_cast<size_type>((std::numeric_limits<difference_type>::max)()),
                 "small_vector 内联容量超过迭代器差值上限");
 
-  /** @brief 使用 Base 固定默认资源构造空容器。 */
+  /** @brief 使用 Runtime 固定默认资源构造空容器。 */
   small_vector() noexcept : small_vector(allocator_type{}) {}
 
   /** @brief 借用指定 PMR；资源须活过容器及其资源感知元素。 */
-  explicit small_vector(memory_resource& resource) noexcept
+  explicit small_vector(caors::memory::memory_resource& resource) noexcept
       : small_vector(allocator_type{resource}) {}
 
   /** @brief 绑定指定分配器，同时用于动态存储和内联元素的构造。 */
@@ -96,7 +96,7 @@ public:
     }
   }
 
-  /** @brief 独立复制到 Base 固定默认资源。 */
+  /** @brief 独立复制到 Runtime 固定默认资源。 */
   small_vector(const small_vector& other)
     requires detail::small_vector_copy_insertable_v<T, allocator_type>
       : small_vector(other, other.allocator_.select_on_container_copy_construction()) {}
@@ -154,7 +154,9 @@ public:
   }
 
   /** @brief 返回容器捕获的内存资源。 */
-  [[nodiscard]] memory_resource* resource() const noexcept { return allocator_.resource(); }
+  [[nodiscard]] caors::memory::memory_resource* resource() const noexcept {
+    return allocator_.resource();
+  }
 
   /** @brief 返回绑定到容器资源的 allocator。 */
   [[nodiscard]] allocator_type get_allocator() const noexcept { return allocator_; }
@@ -427,7 +429,7 @@ public:
     const size_type last_index = position_index(last);
     if (last_index < first_index) {
 #if CAORS_HAS_EXCEPTIONS
-      throw std::out_of_range{"caors::small_vector 擦除区间无效"};
+      throw std::out_of_range{"caors::containers::small_vector 擦除区间无效"};
 #else
       std::abort();
 #endif
@@ -485,7 +487,7 @@ private:
       return;
     }
 #if CAORS_HAS_EXCEPTIONS
-    throw std::out_of_range{"caors::small_vector 索引越界"};
+    throw std::out_of_range{"caors::containers::small_vector 索引越界"};
 #else
     std::abort();
 #endif
@@ -496,7 +498,7 @@ private:
       return;
     }
 #if CAORS_HAS_EXCEPTIONS
-    throw std::length_error{"caors::small_vector 容量超过上限"};
+    throw std::length_error{"caors::containers::small_vector 容量超过上限"};
 #else
     std::abort();
 #endif
@@ -744,8 +746,4 @@ private:
   alignas(value_type) std::byte inline_storage_[inline_storage_size]{};
 };
 
-} // namespace caors::base
-
-namespace caors {
-using base::small_vector;
-} // namespace caors
+} // namespace caors::containers

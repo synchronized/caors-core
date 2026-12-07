@@ -16,7 +16,7 @@ struct applied_batch {
 // 扩展后的记录也参与 Representation 等跨类型校验。失败或分配抛出时将载荷交还原候选。
 struct extension_transaction {
   detail::registry_state& state;
-  base::vector<applied_batch> batches;
+  containers::vector<applied_batch> batches;
 
   std::optional<std::size_t> previous_source(const detail::type_data& record,
                                              const build_diagnostic& key) const {

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
 #include "caors/base/guid.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/core/byte_buffer.h"
 
 #include <concepts>
@@ -107,7 +107,9 @@ public:
     return std::get_if<T>(&data_);
   }
   /** @brief 获取只读共享载荷，种类不符时返回空指针；引用在持有载荷期间有效。 */
-  [[nodiscard]] const base::string* as_string() const noexcept { return payload<base::string>(); }
+  [[nodiscard]] const containers::string* as_string() const noexcept {
+    return payload<containers::string>();
+  }
   [[nodiscard]] const value_record* as_record() const noexcept { return payload<value_record>(); }
   [[nodiscard]] const value_sequence* as_sequence() const noexcept {
     return payload<value_sequence>();
@@ -128,7 +130,7 @@ private:
     return ptr ? ptr->get() : nullptr;
   }
   std::variant<std::monostate, bool, std::int64_t, std::uint64_t, float, double, base::guid,
-               std::shared_ptr<const base::string>, core::shared_byte_buffer,
+               std::shared_ptr<const containers::string>, core::shared_byte_buffer,
                std::shared_ptr<const value_record>, std::shared_ptr<const value_sequence>,
                std::shared_ptr<const value_map>, std::shared_ptr<const tagged_value>>
       data_;
@@ -136,7 +138,7 @@ private:
 
 /** @brief 拥有字段名称与值。 */
 struct record_field {
-  base::string name;
+  containers::string name;
   value content;
   bool operator==(const record_field&) const = default;
 };
@@ -155,18 +157,18 @@ struct map_entry {
 /** @brief 记录只读视图，字段按名称排序。 */
 struct value_record {
   base::guid type;
-  base::vector<record_field> fields;
+  containers::vector<record_field> fields;
   bool operator==(const value_record&) const = default;
 };
 /** @brief 序列只读视图，保留原始顺序与模式。 */
 struct value_sequence {
   sequence_mode mode;
-  base::vector<sequence_element> elements;
+  containers::vector<sequence_element> elements;
   bool operator==(const value_sequence&) const = default;
 };
 /** @brief 映射只读视图，键按种类与内容排序。 */
 struct value_map {
-  base::vector<map_entry> entries;
+  containers::vector<map_entry> entries;
   bool operator==(const value_map&) const = default;
 };
 /** @brief 标记分支及其不可变内容。 */

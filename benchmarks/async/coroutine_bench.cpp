@@ -29,7 +29,8 @@ struct latency_summary {
 
 async::task<void> wait_once(async::shared_operation<void> operation) { co_await operation; }
 
-void run_waits(std::size_t iterations, memory_resource* resource, std::size_t count, bool early) {
+void run_waits(std::size_t iterations, caors::memory::memory_resource* resource, std::size_t count,
+               bool early) {
   async::async_runtime runtime{{.resource = *resource}};
   execution::manual_executor queue{count, count, *resource};
   for (std::size_t i = 0; i < iterations; ++i) {
@@ -74,12 +75,12 @@ template <typename Operation>
 
 template <typename Operation>
 void benchmark_wait_case(std::string_view name, std::size_t iterations, Operation&& operation) {
-  tracking_resource tracking{&caors::base::default_resource()};
+  tracking_resource tracking{&caors::memory::default_resource()};
   operation(iterations, &tracking);
   print_memory_statistics(name, tracking.statistics(), iterations);
 
   const latency_summary latency = sample_latency(
-      iterations, [&](std::size_t count) { operation(count, &caors::base::default_resource()); });
+      iterations, [&](std::size_t count) { operation(count, &caors::memory::default_resource()); });
   std::cout << name << ": samples=" << (iterations + latency_batch_width - 1) / latency_batch_width
             << " batch_width=" << latency_batch_width << " p50_ns=" << latency.p50_nanoseconds
             << " p95_ns=" << latency.p95_nanoseconds << " max_ns=" << latency.maximum_nanoseconds

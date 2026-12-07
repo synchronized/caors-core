@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/string.h"
+#include "caors/containers/string.h"
 #include "caors/memory/tracking.h"
 
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("core containers - string uses caors allocator", "[core]") {
-  caors::tracking_resource tracking(&caors::base::default_resource());
-  caors::string text{caors::allocator<char>{&tracking}};
+  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::containers::string text{caors::memory::allocator<char>{&tracking}};
 
   text.assign(64, 'x');
 

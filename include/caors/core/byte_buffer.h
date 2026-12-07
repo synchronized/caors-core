@@ -5,6 +5,7 @@
 
 #include "caors/base/result.h"
 #include "caors/memory/memory_block.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <algorithm>
 #include <memory>
@@ -41,7 +42,8 @@ private:
 /** @brief 使用借用资源的只移动字节缓冲。增长导致原视图失效。 */
 class byte_buffer final {
 public:
-  explicit byte_buffer(memory_resource& resource = base::default_resource()) noexcept
+  explicit byte_buffer(
+      caors::memory::memory_resource& resource = memory::default_resource()) noexcept
       : resource_(&resource) {}
   byte_buffer(byte_buffer&& other) noexcept
       : block_(std::move(other.block_)), size_(std::exchange(other.size_, 0)),
@@ -59,7 +61,7 @@ public:
   [[nodiscard]] std::size_t size() const noexcept { return size_; }
   [[nodiscard]] std::size_t capacity() const noexcept { return block_.size(); }
   [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
-  [[nodiscard]] memory_resource& resource() const noexcept { return *resource_; }
+  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept { return *resource_; }
   /** @brief 借出可写地址。若冻结时仍使用此块，冻结会复制已写入的字节。 */
   [[nodiscard]] std::byte* data() noexcept {
     writable_alias_ = static_cast<bool>(block_);
@@ -100,7 +102,7 @@ private:
   [[nodiscard]] std::byte* storage() noexcept { return static_cast<std::byte*>(block_.data()); }
   memory::memory_block block_;
   std::size_t size_ = 0;
-  memory_resource* resource_;
+  caors::memory::memory_resource* resource_;
   bool writable_alias_ = false;
 };
 

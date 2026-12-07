@@ -126,7 +126,7 @@ TEST_CASE("冻结计划拒绝缺少持久化策略的字段", "[serialization]")
       auto rejected = builder.build();
       REQUIRE_FALSE(rejected);
       CHECK(rejected.error().cause == ser::errc::unsupported);
-      CHECK(rejected.error().path == caors::vector<caors::string>{"value"});
+      CHECK(rejected.error().path == caors::containers::vector<caors::containers::string>{"value"});
     }
   };
   check.template operator()<unsupported_field_actor>(

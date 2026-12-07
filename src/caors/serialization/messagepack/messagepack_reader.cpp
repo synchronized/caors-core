@@ -27,7 +27,7 @@ public:
   config_input(std::span<const std::byte> bytes, const execution_options& options)
       : input_(bytes, options.max_string_bytes, options.max_container_items), length_(bytes.size()),
         depth_limit_(options.max_depth), remaining_(options.max_nodes),
-        stack_(allocator<frame>{options.scratch_resource}) {}
+        stack_(caors::memory::allocator<frame>{options.scratch_resource}) {}
 
   std::optional<std::size_t> error_offset() const noexcept { return error_offset_; }
 
@@ -49,7 +49,7 @@ public:
   error read_i64(std::int64_t& v) override { return scalar(v); }
   error read_u64(std::uint64_t& v) override { return scalar(v); }
   error read_f64(double& v) override { return scalar(v); }
-  error read_string(string& v) override {
+  error read_string(containers::string& v) override {
     if (auto* text = std::get_if<std::string_view>(&current_)) {
       v.assign(*text);
       return {};
@@ -184,7 +184,7 @@ private:
   mutable std::optional<std::size_t> error_offset_;
   std::size_t depth_limit_;
   mutable std::size_t remaining_;
-  mutable vector<frame> stack_;
+  mutable caors::containers::vector<frame> stack_;
   token current_;
 };
 

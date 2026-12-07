@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/execution/detail/bounded_queue.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <chrono>
 
@@ -14,7 +15,7 @@ class CAORS_API manual_executor final {
 public:
   /** @brief 构造时分别预分配普通任务和续体席位。资源须活过执行器；容量可为零。 */
   manual_executor(std::size_t queue_capacity, std::size_t continuation_capacity,
-                  memory_resource& resource = base::default_resource());
+                  caors::memory::memory_resource& resource = memory::default_resource());
   ~manual_executor();
 
   /** @brief 接纳普通任务，队列满或已关闭时保留 item。 */

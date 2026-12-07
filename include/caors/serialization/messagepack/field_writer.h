@@ -14,8 +14,9 @@ class CAORS_API field_writer final : public serialization::field_writer {
 public:
   field_writer();
   /** @brief 使用指定 scratch 资源构造 writer；为空时使用线程局部 scratch 资源。 */
-  explicit field_writer(memory_resource* scratch_resource);
-  explicit field_writer(byte_buffer& output, memory_resource* scratch_resource = nullptr);
+  explicit field_writer(caors::memory::memory_resource* scratch_resource);
+  explicit field_writer(byte_buffer& output,
+                        caors::memory::memory_resource* scratch_resource = nullptr);
   ~field_writer() override;
 
   [[nodiscard]] format_features features() const noexcept override;

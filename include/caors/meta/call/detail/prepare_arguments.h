@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/call/detail/argument_conversion.h"
 #include "caors/meta/call/detail/exact_argument.h"
 
@@ -41,7 +41,8 @@ template <typename Parameter>
 
 template <typename Parameter>
 [[nodiscard]] argument prepare_argument(const argument& value, argument_resolution_options options,
-                                        vector<any>& owners, std::size_t capacity) {
+                                        caors::containers::vector<any>& owners,
+                                        std::size_t capacity) {
   if (argument_matches<Parameter>(value)) {
     return value;
   }
@@ -83,14 +84,14 @@ arguments_rank(std::span<const argument> arguments,
 }
 
 template <typename... Arguments>
-[[nodiscard]] vector<argument> prepare_arguments(std::span<const argument> arguments,
-                                                 vector<any>& owners,
-                                                 argument_resolution_options options = {}) {
+[[nodiscard]] caors::containers::vector<argument>
+prepare_arguments(std::span<const argument> arguments, caors::containers::vector<any>& owners,
+                  argument_resolution_options options = {}) {
   if (arguments.size() != sizeof...(Arguments)) {
     return {};
   }
 
-  vector<argument> result{memory::allocator<argument>{options.scratch_resource}};
+  caors::containers::vector<argument> result{memory::allocator<argument>{options.scratch_resource}};
   result.reserve(sizeof...(Arguments));
   [[maybe_unused]] std::size_t index = 0;
   bool succeeded = true;
@@ -107,7 +108,8 @@ template <typename... Arguments>
    ...);
 
   return succeeded ? std::move(result)
-                   : vector<argument>{memory::allocator<argument>{options.scratch_resource}};
+                   : caors::containers::vector<argument>{
+                         memory::allocator<argument>{options.scratch_resource}};
 }
 
 } // namespace caors::meta::detail

@@ -30,7 +30,7 @@ struct save {
 
 // 两份快照各自持有节点；记录字段的 child 是本快照内的下标。
 auto historical_nodes() {
-  return base::vector<ser::schema_node>{
+  return caors::containers::vector<ser::schema_node>{
       ser::schema_record{save_guid, 4, {{"player", 1, true}, {"legacy_score", 2, true}}},
       ser::schema_record{stats_guid, 1, {{"legacy_score", 2, true}, {"removed", 3}, {"bonus", 2}}},
       kind::int64, kind::boolean};
@@ -55,7 +55,7 @@ auto compile_step(std::span<const ser::schema_node> source,
 data::value_path path(std::initializer_list<std::string_view> names) {
   data::value_path result;
   for (auto name : names)
-    result.emplace_back(data::property_step{base::string{name}});
+    result.emplace_back(data::property_step{caors::containers::string{name}});
   return result;
 }
 
@@ -337,7 +337,7 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
   CHECK(std::get<data::property_step>(mapped.path[2]).name == "score");
 
   SECTION("一次迁移保留三个不同分数及其顺序") {
-    base::vector<data::sequence_element> items;
+    caors::containers::vector<data::sequence_element> items;
     for (int score : {12, 48, 77}) {
       auto player =
           data::value::record(stats_guid,

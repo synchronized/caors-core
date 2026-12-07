@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/guid.h"
-#include "caors/base/string.h"
+#include "caors/containers/string.h"
 #include "caors/meta/call/detail/argument_match.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
@@ -134,7 +134,7 @@ try_get_argument_string_view(const argument& value) noexcept {
   if (const auto* text = value.try_get<std::string_view>(); text != nullptr) {
     return *text;
   }
-  if (const auto* text = value.try_get<base::string>(); text != nullptr) {
+  if (const auto* text = value.try_get<containers::string>(); text != nullptr) {
     return std::string_view{text->data(), text->size()};
   }
   if (const auto* text = value.try_get<base::string_name>(); text != nullptr) {
@@ -258,8 +258,8 @@ template <typename Target>
   } else if constexpr (std::is_same_v<target_type, base::string_name>) {
     const base::string_name parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
-  } else if constexpr (std::is_same_v<target_type, base::string>) {
-    const base::string parsed{*text};
+  } else if constexpr (std::is_same_v<target_type, containers::string>) {
+    const containers::string parsed{*text};
     return any::copy_from_raw(target, &parsed, resource);
   } else if constexpr (std::is_same_v<target_type, std::string>) {
     const std::string parsed{*text};

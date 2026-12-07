@@ -3,6 +3,7 @@
 
 #include "caors/memory/arena/arena_resource.h"
 #include "caors/memory/budget/memory_budget.h"
+#include "caors/memory/heap/heap.h"
 #include "caors/memory/memory_block.h"
 #include "caors/memory/resource.h"
 
@@ -11,6 +12,15 @@
 #endif
 
 int main() {
+  const auto tag = caors::memory::register_memory_tag("consumer");
+  caors::memory::allocator<int> alloc{caors::memory::resource(tag)};
+  auto* ints = alloc.allocate(2);
+  auto* raw = caors::memory::heap_allocate(32, 32, tag);
+  const auto live = caors::memory::statistics(tag).live_bytes;
+  caors::memory::heap_deallocate(raw);
+  alloc.deallocate(ints, 2);
+  if (live != 32 + 2 * sizeof(int) || caors::memory::statistics(tag).live_bytes != 0)
+    return 1;
   caors::memory::arena_resource arena{64};
   {
     caors::memory::arena_scope scope{arena};

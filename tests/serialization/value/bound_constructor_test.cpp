@@ -19,12 +19,12 @@ struct token {
 };
 
 struct document {
-  document(token item, base::string&& name, const int& format_version)
+  document(token item, containers::string&& name, const int& format_version)
       : id(std::move(item)), title(std::move(name)), version(format_version) {}
   document(const document&) = delete;
   document(document&&) = delete;
   const token id;
-  const base::string title;
+  const containers::string title;
   const int version;
   bool enabled = true;
 };
@@ -49,7 +49,7 @@ meta::registry_ref types_for_documents() {
                     .property<&document::title>("title")
                     .property<&document::version>("version")
                     .property<&document::enabled>("enabled")
-                    .constructor<token, base::string&&, const int&>()(
+                    .constructor<token, containers::string&&, const int&>()(
                         constructor_binding{"id", "title", "version"})
                     .commit());
   return types.build().value();
@@ -105,7 +105,7 @@ TEST_CASE("构造绑定字段必须存在，执行前定位嵌套缺失字段", 
   const auto before = token::live;
   auto result = root.construct(missing);
   REQUIRE_FALSE(result);
-  CHECK(result.error().path == base::vector<base::string>{"id", "number"});
+  CHECK(result.error().path == containers::vector<containers::string>{"id", "number"});
   CHECK(token::live == before);
 }
 } // namespace

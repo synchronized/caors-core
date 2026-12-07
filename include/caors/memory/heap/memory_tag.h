@@ -3,17 +3,12 @@
 
 #pragma once
 
-#include "caors/base/export.h"
+#include "caors/memory/resource/memory_resource.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <memory_resource>
 #include <string_view>
 
-namespace caors::base {
-
-/** @brief CAORS 资源接口，与标准 PMR 是同一类型。资源由调用方管理寿命。 */
-using memory_resource = std::pmr::memory_resource;
+namespace caors::memory {
 
 /** @brief 单一 Runtime 内的分配用途标识。默认构造表示通用堆标签 0。 */
 class memory_tag {
@@ -46,15 +41,4 @@ struct memory_tag_statistics {
 /** @brief 读取原始分配标签的载荷及计数；经其他标签释放仍计入原标签。 */
 [[nodiscard]] CAORS_API memory_tag_statistics statistics(memory_tag tag);
 
-/** @brief 返回共享 Runtime 的固定默认 PMR 资源。支持并发分配，地址在 Runtime 存活期间稳定。 */
-[[nodiscard]] CAORS_API memory_resource& default_resource() noexcept;
-
-} // namespace caors::base
-
-namespace caors {
-using base::memory_resource;
-} // namespace caors
-
-namespace caors::memory {
-using base::memory_resource;
 } // namespace caors::memory

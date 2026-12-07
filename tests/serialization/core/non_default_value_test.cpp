@@ -21,7 +21,7 @@ struct non_default_field_actor {
 
 struct non_default_slots {
   std::optional<non_default_value> maybe;
-  caors::vector<non_default_value> items;
+  caors::containers::vector<non_default_value> items;
   std::variant<int, non_default_value> choice{0};
 };
 
@@ -175,7 +175,7 @@ TEST_CASE("非默认构造的独占字段缺少持久化策略时在冻结阶段
   const auto rejected = builder.build();
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::unsupported);
-  CHECK(rejected.error().path == caors::vector<caors::string>{"item"});
+  CHECK(rejected.error().path == caors::containers::vector<caors::containers::string>{"item"});
 }
 
 TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只释放候选", "[serialization]") {
@@ -209,7 +209,7 @@ TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只
         caors::serialization::json::restore_into(plan, target, R"({"item":{"value":-1}})");
     REQUIRE_FALSE(status);
     CHECK(status.error().cause == ser::errc::invalid_argument);
-    CHECK(status.error().path == caors::vector<caors::string>{"item"});
+    CHECK(status.error().path == caors::containers::vector<caors::containers::string>{"item"});
     CHECK_FALSE(target.installed);
     CHECK(target.attempts == 0);
     CHECK(tracked_value::created == created);
@@ -223,7 +223,7 @@ TEST_CASE("非默认构造的独占字段通过显式工厂恢复，失败时只
         caors::serialization::json::restore_into(plan, target, R"({"item":{"value":7}})");
     REQUIRE_FALSE(status);
     CHECK(status.error().cause == ser::errc::invalid_field);
-    CHECK(status.error().path == caors::vector<caors::string>{"item"});
+    CHECK(status.error().path == caors::containers::vector<caors::containers::string>{"item"});
     REQUIRE(target.installed.get() == original);
     CHECK(target.installed->value == 1);
     CHECK(target.attempts == 1);

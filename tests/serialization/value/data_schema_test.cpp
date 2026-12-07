@@ -14,7 +14,7 @@ using kind = data::value_kind;
 constexpr auto game = guid::literal("33178eb6-1db2-4937-9ba9-d24021e9cbda");
 constexpr auto player = guid::literal("ce6fac4e-64aa-4d49-b8f8-eba0a6344f56");
 TEST_CASE("历史快照从普通 JSON 迁移玩家字段与路径，无需注册原生类型", "[serialization][schema]") {
-  auto snapshot = [](std::uint32_t version, base::string name) {
+  auto snapshot = [](std::uint32_t version, containers::string name) {
     const std::array<ser::schema_node, 4> nodes{
         ser::schema_record{game, 4, {{"players", 1, true}}},
         ser::schema_sequence{2, data::sequence_mode::positional},
@@ -47,7 +47,7 @@ TEST_CASE("历史快照从普通 JSON 迁移玩家字段与路径，无需注册
 
 TEST_CASE("独立契约保存固定长度、身份、别名、严格键和分支，完整往返普通 JSON",
           "[serialization][schema]") {
-  const base::vector<ser::schema_node> graph{
+  const containers::vector<ser::schema_node> graph{
       ser::schema_record{
           game,
           2,
@@ -93,10 +93,10 @@ TEST_CASE("独立契约保存固定长度、身份、别名、严格键和分支
 
 TEST_CASE("显式中间快照串联身份路径、严格键、分支与记录的局部版本", "[serialization][schema]") {
   auto snapshot = [](unsigned version, std::string_view field) {
-    ser::schema_record leaf{player, version, {{base::string{field}, 4, true}}};
+    ser::schema_record leaf{player, version, {{containers::string{field}, 4, true}}};
     if (version >= 2)
       leaf.fields.push_back({"enabled", 5, true});
-    base::vector<ser::schema_node> graph{
+    containers::vector<ser::schema_node> graph{
         ser::schema_sequence{1, data::sequence_mode::identified, 1},
         ser::schema_map{6, 2},
         ser::schema_tagged{{{data::global_tag{player}, 3}}},

@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
 #include "caors/base/type_id.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 
@@ -30,9 +30,9 @@ struct owned_candidate {
 };
 /** @brief 一个派生类型显式授权的所有 Owner 及其创建函数，随注册记录一起冻结。 */
 struct owned_candidate_declarations {
-  explicit owned_candidate_declarations(base::memory_resource* resource)
-      : entries(base::allocator<owned_candidate>{resource}) {}
-  base::vector<owned_candidate> entries;
+  explicit owned_candidate_declarations(memory::memory_resource* resource)
+      : entries(memory::allocator<owned_candidate>{resource}) {}
+  containers::vector<owned_candidate> entries;
   [[nodiscard]] const owned_candidate* find(type_id key) const noexcept {
     for (const auto& entry : entries)
       if (entry.owner_key == key)

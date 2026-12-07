@@ -3,7 +3,7 @@
 
 # Core
 
-本文档说明 CAORS core 主题。本页也列出 Core 使用的 Base 基础类型和容器入口。
+本文档说明 CAORS core 主题。本页也列出 Core 使用的 Base 基础类型和 Containers 入口。
 
 ## 当前范围
 
@@ -13,7 +13,7 @@
 - `caors/base/guid.h` 提供 128 位稳定标识值类型。
 - `caors/base/sha256.h` 提供一次性和分块的内容摘要。
 - `caors/base/clock.h` 提供标准单调时钟和系统时钟的别名。
-- `caors/base/containers.h` 汇集 Base 的基础容器。Core 的字节缓冲区和带身份的序列分别见 `caors/core/byte_buffer.h` 和 `caors/data/identified_sequence.h`。
+- `caors/containers/containers.h` 汇集 Containers 的基础容器。Core 的字节缓冲区和带身份的序列分别见 `caors/core/byte_buffer.h` 和 `caors/data/identified_sequence.h`。
 
 后续可以按需要扩展：
 
@@ -59,7 +59,7 @@ if (existing && *existing == actor) {
 
 `string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
-`name.string()` 返回拥有文本的 `caors::base::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。`caors::string` 与返回类型相同，Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
+`name.string()` 返回拥有文本的 `caors::containers::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。其 Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 和旧 Core 入口使用同一 Base 类型与同一驻留池。
 
 ## guid
 
@@ -82,13 +82,13 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 ## 对象所有权与擦除存储
 
-`core::make_owned<T>(args...)` 在 Base 固定堆上直接构造对象，`core::make_owned_as<Base, Derived>(args...)` 返回基类视图。句柄同时保存实际类型的 `type_id` 与完整对象地址，Meta 可据此通过基类视图存取派生对象。移动 `owned_object` 保留完整对象的地址，销毁句柄时调用具体类型的析构函数。借用在销毁或重置时失效。[对象所有权公共头](../../include/caors/core/owned_object.h)
+`core::make_owned<T>(args...)` 在 Memory 固定堆上直接构造对象，`core::make_owned_as<Base, Derived>(args...)` 返回基类视图。句柄同时保存实际类型的 `type_id` 与完整对象地址，Meta 可据此通过基类视图存取派生对象。移动 `owned_object` 保留完整对象的地址，销毁句柄时调用具体类型的析构函数。借用在销毁或重置时失效。[对象所有权公共头](../../include/caors/core/owned_object.h)
 
 `core::erased_storage` 持有单个对象，调用方保存类型信息。`emplace<T>(args...)` 成功后替换原值，失败时保留原值。可无异常移动的小对象使用内联存储，其地址在句柄移动时改变；其余对象在借用的资源上构造，移动句柄可保留对象地址。资源与提供析构代码的模块须活过对象。[擦除存储公共头](../../include/caors/core/erased_storage.h)
 
 ## 字节缓冲和不可变值
 
-`core::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Base 长期堆时，`std::move(bytes).freeze()` 在当前块从未借出可写地址时直接转交分配；若通过非常量的 `data()`、`view()`、下标或迭代器访问过当前块，则复制已写入的字节。只读访问可用 `std::as_const(bytes).view()`。切片继续共享冻结结果。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
+`core::byte_buffer` 独占可增长的写入缓冲，`resize_uninitialized` 扩展出的字节须先写完。使用 Memory 长期堆时，`std::move(bytes).freeze()` 在当前块从未借出可写地址时直接转交分配；若通过非常量的 `data()`、`view()`、下标或迭代器访问过当前块，则复制已写入的字节。只读访问可用 `std::as_const(bytes).view()`。切片继续共享冻结结果。冻结后所有旧可写视图失效。来自外部资源的内容可通过 `shared_byte_buffer::copy(bytes.view())` 复制发布。[字节缓冲公共头](../../include/caors/core/byte_buffer.h)
 
 不可变值、构建器、路径和补丁见 [Data 参考](data.md)。
 
@@ -104,24 +104,24 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 ## 基础容器
 
-每个基础容器可以独立包含。例如 `caors/base/vector.h`、`caors/base/string.h` 和
-`caors/base/unordered_map.h` 分别提供对应类型；`caors/base/containers.h` 是可选聚合头。
-各容器默认使用 Runtime 的固定资源，可以显式传入分配器。字符串也可以用 `base::make_string` 指定资源。
+每个基础容器可以独立包含。例如 `caors/containers/vector.h`、`caors/containers/string.h` 和
+`caors/containers/unordered_map.h` 分别提供对应类型；`caors/containers/containers.h` 是可选聚合头。
+各容器默认使用 Runtime 的固定资源，可以显式传入分配器。字符串也可以用 `containers::make_string` 指定资源。
 
 ```cpp
-namespace base = caors::base;
+namespace containers = caors::containers;
+namespace memory = caors::memory;
 std::pmr::monotonic_buffer_resource scratch;
-base::vector<int> values{base::allocator<int>{scratch}};
-auto text = base::make_string(&scratch);
-using names = base::unordered_map<int, base::string>;
+containers::vector<int> values{memory::allocator<int>{scratch}};
+auto text = containers::make_string(&scratch);
+using names = containers::unordered_map<int, containers::string>;
 names labels{names::allocator_type{scratch}};
-base::small_vector<int, 8> recent_values(scratch);
+containers::small_vector<int, 8> recent_values(scratch);
 ```
 
-根命名空间的 `caors::vector`、`caors::list`、`caors::string` 和 `caors::small_vector` 指向对应的 Base 类型。
-直接包含 `caors/base/small_vector.h` 即可使用 Base 入口。默认构造时可在对象内追加前 `N` 个元素，
+包含 `caors/containers/small_vector.h` 即可使用 `caors::containers::small_vector<T, N>`。默认构造时可在对象内追加前 `N` 个元素，
 溢出时通过绑定的标准 PMR 分配连续缓冲区。扩容、插入、收缩和交换都可能使引用和迭代器失效。
-宿主与动态库须使用匹配的 C++ ABI，资源须活过借用它的容器和元素。复制、移动与交换规则见[Base 容器](memory.md#base-容器)。
+宿主与动态库须使用匹配的 C++ ABI，资源须活过借用它的容器和元素。复制、移动与交换规则见[容器分配规则](memory.md#容器分配规则)。
 
 Meta 将它识别为顺序容器，类型身份包含元素类型和内联容量，例如
 `caors.small_vector<int,8>`。JSON 和 MessagePack 只保存元素序列，不保存容量或当前存储模式。

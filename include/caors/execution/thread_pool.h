@@ -5,6 +5,7 @@
 
 #include "caors/config.h"
 #include "caors/execution/executor_ref.h"
+#include "caors/memory/resource/default_resource.h"
 
 #include <cstddef>
 #include <string_view>
@@ -17,7 +18,7 @@ struct thread_pool_options {
   std::size_t queue_capacity = 1;        ///< 等待投递或运行的普通任务席位数。
   std::size_t continuation_capacity = 0; ///< 可独立预留的续体席位数。
   std::string_view thread_name{};        ///< 调试器中的 worker 名称，构造时复制 UTF-8 前缀。
-  memory_resource& resource = base::default_resource(); ///< 须活过线程池。
+  caors::memory::memory_resource& resource = memory::default_resource(); ///< 须活过线程池。
 };
 
 /** @brief 多生产者、多 worker 的有界执行器。执行器及适配代码须活过其借用句柄。 */

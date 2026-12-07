@@ -12,8 +12,8 @@ struct call_frame {
   explicit call_frame(memory::memory_resource* resource)
       : owners(memory::allocator<any>{resource}), arguments(memory::allocator<argument>{resource}) {
   }
-  vector<any> owners;
-  vector<argument> arguments;
+  caors::containers::vector<any> owners;
+  caors::containers::vector<argument> arguments;
 };
 
 } // namespace
@@ -118,7 +118,7 @@ argument_match_rank method_data::match_rank(std::span<const named_argument> argu
                                               argument_resolution_options options) const noexcept {
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
-  vector<argument> completed = normalize_named_arguments(arguments, options);
+  caors::containers::vector<argument> completed = normalize_named_arguments(arguments, options);
   return !completed.empty() ? ops->rank(completed, options) : argument_match_rank::none;
 }
 
@@ -134,7 +134,7 @@ argument_match_rank method_data::match_rank(std::span<const argument> arguments,
   options.scratch_resource = scratch.resource();
   if (arguments.size() == parameter_count())
     return ops->rank(arguments, options);
-  vector<argument> completed = complete_positional_arguments(arguments, options);
+  caors::containers::vector<argument> completed = complete_positional_arguments(arguments, options);
   return !completed.empty() ? ops->rank(completed, options) : argument_match_rank::none;
 }
 
@@ -153,9 +153,9 @@ argument method_data::default_argument_for_parameter(std::size_t parameter_index
       any_ref_access::from_erased(*type, default_arguments[default_index].data()));
 }
 
-vector<argument>
+caors::containers::vector<argument>
 method_data::complete_positional_arguments(std::span<const argument> arguments,
-                                             argument_resolution_options options) const {
+                                           argument_resolution_options options) const {
   if (!options.allow_default_arguments || arguments.size() >= parameter_count()) {
     return {};
   }
@@ -165,7 +165,8 @@ method_data::complete_positional_arguments(std::span<const argument> arguments,
     return {};
   }
 
-  vector<argument> completed{memory::allocator<argument>{options.scratch_resource}};
+  caors::containers::vector<argument> completed{
+      memory::allocator<argument>{options.scratch_resource}};
   completed.reserve(parameter_count());
   for (const argument& value : arguments) {
     completed.push_back(value);
@@ -178,18 +179,19 @@ method_data::complete_positional_arguments(std::span<const argument> arguments,
   return completed;
 }
 
-vector<argument>
+caors::containers::vector<argument>
 method_data::normalize_named_arguments(std::span<const named_argument> arguments,
-                                         argument_resolution_options options) const {
+                                       argument_resolution_options options) const {
   if (!options.allow_named_arguments || parameter_count() == 0 ||
       arguments.size() > parameter_count()) {
     return {};
   }
 
-  vector<argument> completed{memory::allocator<argument>{options.scratch_resource}};
+  caors::containers::vector<argument> completed{
+      memory::allocator<argument>{options.scratch_resource}};
   completed.reserve(parameter_count());
-  vector<bool> assigned(parameter_count(), false,
-                        memory::allocator<bool>{options.scratch_resource});
+  caors::containers::vector<bool> assigned(parameter_count(), false,
+                                           memory::allocator<bool>{options.scratch_resource});
   for (std::size_t index = 0; index < parameter_count(); ++index) {
     completed.push_back({});
   }

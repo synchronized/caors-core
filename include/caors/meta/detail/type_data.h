@@ -6,9 +6,10 @@
 #include "caors/base/error.h"
 #include "caors/base/string_name.h"
 #include "caors/base/type_id.h"
+#include "caors/memory/resource/default_resource.h"
 #include "caors/meta/cap/detail/capability_storage.h"
-#include "caors/meta/detail/type_descriptor.h"
 #include "caors/meta/detail/parent_cast_ops.h"
+#include "caors/meta/detail/type_descriptor.h"
 #include "caors/meta/detail/type_descriptor_fwd.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
@@ -103,7 +104,7 @@ private:
   friend struct extension_entry;
   [[nodiscard]] type_details& ensure_details();
 
-  memory::memory_resource* resource_ = &base::default_resource();
+  memory::memory_resource* resource_ = &memory::default_resource();
   type_details* details_ = nullptr;
 };
 

@@ -13,7 +13,7 @@ namespace caors::meta::detail {
 
 // 调用方先按自己的注册接口报告无效方法。成功后返回下标，供注册代理跨扩容定位重载。
 [[nodiscard]] inline std::optional<method_position>
-register_overload(vector<overload_set_data>& groups, method_data&& method) {
+register_overload(caors::containers::vector<overload_set_data>& groups, method_data&& method) {
   const auto group = std::ranges::find(groups, method.name, &overload_set_data::name);
   if (group != groups.end()) {
     const auto index = group->add_overload(std::move(method));

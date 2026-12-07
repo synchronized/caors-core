@@ -33,13 +33,15 @@ any& any::operator=(any&& other) noexcept {
   return *this;
 }
 
-any detail::any_construction::adopt(type target, void* data, memory_resource* resource,
-                                    void (*destroy)(memory_resource*, void*) noexcept) {
+any detail::any_construction::adopt(type target, void* data,
+                                    caors::memory::memory_resource* resource,
+                                    void (*destroy)(caors::memory::memory_resource*,
+                                                    void*) noexcept) {
   if (!data)
     return {};
   struct factory_deleter {
-    memory_resource* resource;
-    void (*destroy)(memory_resource*, void*) noexcept;
+    caors::memory::memory_resource* resource;
+    void (*destroy)(caors::memory::memory_resource*, void*) noexcept;
     void operator()(void* object) const noexcept { destroy(resource, object); }
   };
   using owner = std::unique_ptr<void, factory_deleter>;
@@ -111,7 +113,8 @@ any any::copy_from_raw(meta::type type, const void* source) {
   return copy_from_raw(type, source, nullptr);
 }
 
-any any::copy_from_raw(meta::type type, const void* source, memory_resource* resource) {
+any any::copy_from_raw(meta::type type, const void* source,
+                       caors::memory::memory_resource* resource) {
   const auto* ops = type.storage_ops();
   if (!source || !ops || !ops->copy_construct)
     return {};
@@ -123,7 +126,7 @@ any any::copy_from_raw(meta::type type, const void* source, memory_resource* res
   return result;
 }
 
-any any::clone(memory_resource* resource) const {
+any any::clone(caors::memory::memory_resource* resource) const {
   return copy_from_raw(get_type(), data(), resource);
 }
 

@@ -33,7 +33,7 @@ struct benchmark_actor {
   int id = 0;
   float health = 0.0F;
   bool active = false;
-  caors::string name{};
+  caors::containers::string name{};
   mutable int referenced_value = 0;
 
   [[nodiscard]] int health_int() const noexcept { return static_cast<int>(health); }
