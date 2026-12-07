@@ -46,6 +46,8 @@ auto result = caors::identity::bind_shared_type(player_key);
 宿主须让运行期服务、分配器、借用对象和代码各自覆盖其使用者的寿命。注册数据使用的长期资源应活到最后一个旧视图释放。
 在宿主拥有的排队回调中，先声明库句柄，再声明由模块析构的载荷。成员逆序析构，保证析构函数从模块返回后，宿主才释放库句柄。请求进入取消终态后，执行器仍可能持有回调，宿主需要排空队列。[取消与正常执行的动态库回归](../../tests/platform/callback_lifetime/host.cpp)
 
+后台读档任务需要持有 `serialization::plan_set_ref`。任务从中取得的 `plan` 借用计划集，计划集持有冻结的注册代；宿主另行持有动态库。准备卸载时，先关闭插件任务的接纳，等在途的读档回调返回并销毁原生对象，再释放最后一份计划集。注册代的元数据也可能在插件中析构。所有这些步骤完成后，宿主才能关闭动态库。游戏拒绝存档字段时也走同一排空顺序。[线程池中读档与卸载](../../tests/serialization/plugin_lifetime/host.cpp)
+
 ## Linux 插件符号与卸载
 
 插件目标应设置 `CXX_VISIBILITY_PRESET hidden`、`C_VISIBILITY_PRESET hidden` 和

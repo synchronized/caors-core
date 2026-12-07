@@ -15,7 +15,7 @@
 | [P01 内存自举](../records/2026-12-06-greenfield-p01.md) | 元数据使用独立后端，宿主选择是否委托全局分配；插件可使用私有资源和原位构造。 | Memory 迁移时按实际后端复验自举、分配失败、跨线程释放和跟踪回调。 |
 | [P02 容器传播](../records/2026-12-06-greenfield-p02.md) | 按[同体系传播契约](greenfield/memory-containers.md#10-allocator-与容器传播c-alloc)构造嵌套元素。混用 CAORS 与标准 PMR 容器时由调用方显式传入所需资源。 | 复验指定目的资源的复制、移动、扩容失败及源堆销毁后的使用。 |
 | [P03 类型身份](../records/2026-12-06-greenfield-p03.md) | 模块局部类型按加载域隔离，共享类型在首次查询前登记。具体类型借用与跨模块能力按[Meta 约定](greenfield/meta-serialization.md#meta)访问。 | Identity 已按二进制映像的加载寿命分配私有编号，Meta 注册表使用 CAORS 编号。平台专项结果见[正式模块接入记录](../records/2026-12-07-foundation-integration.md#插件私有类型身份)。运行时编号只在本次运行中有效。 |
-| [P04 插件卸载](../records/2026-12-06-greenfield-p04.md) | 宿主建立静止期，排空在途工作、解除借用并销毁依赖插件代码的对象后卸载。 | 按[宿主卸载契约](greenfield/contracts.md#宿主卸载插件)复验真实消费者的析构与回调次序。 |
+| [P04 插件卸载](../records/2026-12-06-greenfield-p04.md) | 宿主建立静止期，排空在途工作、解除借用并销毁依赖插件代码的对象后卸载。 | Windows 共享 Runtime 已复验[在途读档、对象与注册代析构、动态库卸载](../records/2026-12-07-foundation-integration.md#插件卸载时排空在途读档)。Linux 动态库随平台集成复验。 |
 | [P05 续体预约](../records/2026-12-06-greenfield-p05.md) | 续体默认按需增长，可显式固定容量。预约可在关闭后兑现；场景任务协作取消并在原执行器排空。 | 三种正式执行器已接入续体容量策略，[关闭与排空复验](../records/2026-12-07-foundation-integration.md#execution-关闭与续体排空)覆盖分配失败及已预约回调。Async 已复验[场景卸载与共享等待](../records/2026-12-07-foundation-integration.md#async-场景卸载与共享等待)。默认与显式资源、构造失败和取消后的释放已完成[帧分配复验](../records/2026-12-07-foundation-integration.md#async-协程帧的内存资源)。单线程队列基准的结论限于其测量负载。 |
 
 ### 第一批基础模块改动
