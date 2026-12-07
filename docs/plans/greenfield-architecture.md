@@ -1,0 +1,71 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# 完整架构调整开发计划
+
+[v0.10.0 版本目标](../versions/v0.10.0.md)覆盖完整架构。以下阶段属于同一次版本交付。设计依据见 [greenfield v0.07 设计索引](greenfield/README.md)，P 编号对应本版的[技术原型验证计划](greenfield/prototype-validation-plan.md)。
+
+## 基础模块迁移前的阶段评审
+
+六项原型的证据支持进入阶段 3。以下行为作为本版迁移的约束。实现分支逐批接入真实模块、仓内调用方和安装测试，再验收对应生产接口。
+
+| 原型与证据 | 迁移采用的行为 | 后续验收边界 |
+| --- | --- | --- |
+| [P00 组件消费](../records/2026-12-06-greenfield-p00.md) | 普通组件的消费者可独立配置，Math 与聚合入口按需引入 GLM。宿主和共享插件共用一个 CAORS Runtime，静态构建支持单宿主。 | 八个正式入口和 Base 独立编译范围见[组件复验](../records/2026-12-07-foundation-integration.md#八个组件与-base-源码边界)。其余组件随迁移验证，并扩大公共头和实现的依赖检查。 |
+| [P01 内存自举](../records/2026-12-06-greenfield-p01.md) | 元数据使用独立后端，宿主选择是否委托全局分配；插件可使用私有资源和原位构造。 | Memory 迁移时按实际后端复验自举、分配失败、跨线程释放和跟踪回调。 |
+| [P02 容器传播](../records/2026-12-06-greenfield-p02.md) | 按[同体系传播契约](greenfield/memory-containers.md#10-allocator-与容器传播c-alloc)构造嵌套元素。混用 CAORS 与标准 PMR 容器时由调用方显式传入所需资源。 | 复验指定目的资源的复制、移动、扩容失败及源堆销毁后的使用。 |
+| [P03 类型身份](../records/2026-12-06-greenfield-p03.md) | 模块局部类型按加载域隔离，共享类型在首次查询前登记。具体类型借用与跨模块能力按[Meta 约定](greenfield/meta-serialization.md#meta)访问。 | Identity 迁移时复验卸载重载、标量登记及完整 Meta 调用。运行时编号只在本次运行中有效。 |
+| [P04 插件卸载](../records/2026-12-06-greenfield-p04.md) | 宿主建立静止期，排空在途工作、解除借用并销毁依赖插件代码的对象后卸载。 | 按[宿主卸载契约](greenfield/contracts.md#宿主卸载插件)复验真实消费者的析构与回调次序。 |
+| [P05 续体预约](../records/2026-12-06-greenfield-p05.md) | 续体默认按需增长，可显式固定容量。预约可在关闭后兑现；场景任务协作取消并在原执行器排空。 | Execution 与 Async 归位后复验帧资源、分配失败及取消竞争。单线程队列基准的结论限于其测量负载。 |
+
+### 第一批基础模块改动
+
+从 Base 的 P10 开始。基线 `7868390b` 上，允许复制但显式删除移动的载荷使 `result` 的右值赋值通过类型检查，实际调用却编译失败。[实现 PR #68](https://github.com/synchronized/caors-core/pull/68) 按两个分支的实际构造和赋值能力选择重载。编译期用例覆盖仅可复制的成功值和错误值，以及应被拒绝的组合。运行用例检查跨态构造抛出后仍可访问原分支并继续赋值。
+
+[提交 1e5d986b](https://github.com/synchronized/caors-core/commit/1e5d986b) 在 Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 上均通过 `caors.error`。Windows 实际运行 10 个用例、70 个断言。同一提交的 [Linux 常规 CI](https://github.com/synchronized/caors-core/actions/runs/47654482161) 六项均通过，覆盖 GCC 与 Clang 的共享和静态 Release，以及 Clang ASan、UBSan。此证据覆盖 B-ERR-04 的跨态保证；其他 Base 原语按各自验收项推进。
+
+Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上复现了单次跨页提交失败后，部分页面已经可写。首版采用[任务内 arena 失败契约](greenfield/memory-containers.md#6-arenam-arena)，原型已用 PMR 容器验证。[实现 PR #69](https://github.com/synchronized/caors-core/pull/69) 将页操作、释放诊断和任务内 PMR 资源接入生产模块。初版原生后端覆盖 Windows 和 Linux，其他目标预留时返回不支持。
+
+[P13 句柄原型](../records/2026-12-06-greenfield-p13.md)已复现两个容器手填相同编号导致的错误命中，并验证共享 Runtime 自动取号、槽位退休及插入失败恢复。首版采用 Runtime 自动取号。[实现 PR #70](https://github.com/synchronized/caors-core/pull/70) 接入正式容器，并为固定块池和分级池增加显式归还全空 chunk 的 `trim()`。
+
+[P19 身份原型](../records/2026-12-07-greenfield-p19.md)验证 GUID 取熵失败，以及并发登记新名称时的预算和地址稳定性。[PR #72](https://github.com/synchronized/caors-core/pull/72) 接入 Platform 系统熵和 UUIDv4。
+
+[P14 所有权与冻结](../records/2026-12-07-greenfield-p14.md)确认多重继承的完整对象析构与内联、堆存储移动。[PR #71](https://github.com/synchronized/caors-core/pull/71) 已隔离公开的可写借用，私有追加缓冲继续直接冻结。
+
+七个实现 PR 的同一候选构建、安装包与场景存取验证见[基础模块集成记录](../records/2026-12-07-foundation-integration.md)。
+
+## 开发顺序
+
+| 阶段 | 工作与依赖 | 完成的判断依据 |
+| --- | --- | --- |
+| 1. 模块依赖与独立消费 | 从 v0.9.0 采集公共头、私有头、跨模块 detail 与 CMake 传递依赖。做 P00，验证组件独立消费与唯一 Runtime 能否共存。 | 安装后的 Base、Memory 消费工程无需 GLM；Math 消费工程取得正确配置；静态构建验证单宿主消费；共享构建验证宿主和两个动态库在使用同一份 Runtime 时观察到相同的默认内存资源与身份域。故意加入的禁止依赖能被检查发现。 |
+| 2. 高风险契约原型 | 在 P00 基础上做 P01 分配器自举、P02 嵌套分配传播、P03 跨库类型身份、P04 动态库代码寿命、P05 续体预约与关闭。P02 依赖 P01，P03 依赖 P00 和 P01，P04 依赖 P00 和 P03。P00 完成后即可单独推进 P05。 | 记录正常路径、反例、失败注入、替代方案及成本。用现有实现作对照；P00–P05 的结果与取舍经评审后，再冻结相应契约。 |
+| 3. 基础模块归位 | 按已验证的边界调整 Base、Platform、Memory、Containers、Identity、Core。分别落实原始内存、对象所有权与轻量身份接口的归属。 | 检查公开头与链接依赖；用嵌套分配、过对齐、OOM、跨库释放、对象析构和身份冲突用例复验，迁移仓内消费者。 |
+| 4. 数据、数学与运行模块 | 在基础接口上迁移 Data、Math、Events、Diagnostics、Execution；随后对齐 Async 和 Jobs。数据值模型先于格式定稿，投递与关闭契约先于异步组合定稿。 | 验证 Patch 原子性、数学约定、回调重入与注销、队列拒绝时的所有权、关闭与取消竞争、作业依赖可见性和 Web 单线程推进。 |
+| 5. 反射、序列化与适配 | Meta 内聚注册 DSL；按 Data/Meta 边界整理 Serialization 的 Format、Schema、Native。将数学注册、事件投递、异步等待作业等组合放入对应 Integration 适配器。 | 独立工程可在无需 Meta 的条件下读写逻辑值和迁移 Schema；原生 Plan 验证注册代、代码寿命与恢复失败行为。每个适配器可按需消费。 |
+| 6. 整版验收与发布准备 | 贯通仓内示例、迁移旧入口、更新参考和安装消费工程，按版本范围复验平台、生命周期、性能与交付物。 | 从宿主注册类型、编辑和保存数据，到作业完成、排空并卸载模块，完整链路可复现。把最终 SHA、测试、基准及限制写入验收记录。 |
+
+## 已定方向与验证安排
+
+[架构决策记录](greenfield/architecture-decisions.md)给出三项修订的理由和替代方案。实施时按以下阶段取证。
+
+| 阶段与原型 | 要验证的行为 | 尚待确定 |
+| --- | --- | --- |
+| 4–5 · P12（ADR-001） | Data 区分 f32/f64，支持 NaN/Inf 和带显式 payload 路径的 Tagged 值。验证逻辑相等与哈希、局部 Patch 失败原子性，并用固定格式样本验证无损往返或明确拒绝。 | [P12 记录](../records/2026-12-07-greenfield-p12.md)验证原生浮点经两种自描述格式往返及标签失配回滚。按 V-S06 验收逻辑值。已验证默认 64 层以内的树释放，Diff 的预算入口、超限与重试已完成[专项复验](../records/2026-12-07-foundation-integration.md#四项契约的专项复验)。 |
+
+## 基础模块已确认契约
+
+| 场景 | 游戏侧可依赖的行为 |
+| --- | --- |
+| 宿主、插件与存档竞争名称额度 | 同一 Runtime 共用非空名称条数和文本字节额度。已有名称与空名始终可取。存档默认只查，显式允许新增时与插件注册遵循同一额度。 |
+| UUIDv4 取熵失败 | 唯一生成入口 `guid::v4()` 返回 `result<guid, std::error_code>`，调用方可取得平台错误。 |
+| 通过基类句柄保存派生对象 | 仅 `owned_object` 为实际类型编号依赖 Identity，保留完整对象地址、基类视图与同一个构造入口。[组件边界](greenfield/identity-core.md#core) |
+| Diff 耗尽计算额度 | 带预算的入口返回明确错误，不交付部分补丁。编辑器可选择保存快照，联机同步可稍后重试。 |
+
+## 其余待决事项
+
+- Data 在内存中组装值树时，是否与格式默认值统一限制在 64 层？建议本版统一硬上限，根算一层。若工具必须保存更深的树，需要在开放上限前对构建、Patch、遍历和释放做统一的栈空间验证。现有 65 层样本见[组件复验](../records/2026-12-07-foundation-integration.md#八个组件与-base-源码边界)。
+- Math 的受检透视投影是否沿用现有无限远面写法？建议仅允许 `far_z` 取正无穷，视作无限远面，其余非有限参数仍然报错。这样编辑器校验和渲染可使用相同的相机参数；若要求受检入口只收有限数，则需要为无限远相机单独表达。
+- 按 P11–P19 在相关模块实施前核对虚拟内存部分失败、容器句柄、冻结后的可写别名、观测开销及数学约定。P20 的扩展按真实负载决定。每项记录采纳、沿用现状或延期的依据，延期注明影响、原因与恢复条件。
+
+每阶段把实际命令、环境、提交和结果写入实施记录。目录迁移用依赖检查验证，行为变化用失败与边界用例验证，性能结论用同机对照验证。v0.9.0 的[发布验收](../records/2026-12-06-v0.9.0-acceptance.md)作为比较起点。

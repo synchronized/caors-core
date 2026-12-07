@@ -1,0 +1,67 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# v0.10 基础模块与逻辑值的集成验证
+
+`feature/v0.10-foundation` 将七个实现 PR 集成到同一个可构建提交。合入顺序为 Result、虚拟地址区域与 arena、槽位句柄与池回收、缓冲冻结、系统熵、补丁校验、映射键约束。合并时保留各分支的变更记录和 Web 测试源项。[候选提交 9eb31961](https://github.com/synchronized/caors-core/commit/9eb31961)
+
+| 使用链路 | 单项证据 |
+| --- | --- |
+| Result、虚拟内存与槽位句柄 | [Result 修正](https://github.com/synchronized/caors-core/pull/68)、[P11 内存区域](2026-12-06-greenfield-p11.md)、[P13 句柄与池](2026-12-06-greenfield-p13.md) |
+| Core 所有权与 Identity | [P14 冻结与所有权](2026-12-07-greenfield-p14.md)、[P19 系统熵与驻留](2026-12-07-greenfield-p19.md) |
+| 编辑与存档 | [P12 原生浮点、补丁与映射键](2026-12-07-greenfield-p12.md) |
+
+## 安装包与游戏侧消费
+
+Windows x64 的 MSVC 19.41 共享 Release 构建运行 12 组定向 CTest，全部通过。MSVC 共享 Debug 另跑值与补丁、对象存储、平台查询与 MessagePack 四组，全部通过。范围含 Result、slot_map、内存池回收、虚拟 arena、GUID 和系统查询、擦除存储与空调用、串行执行器、逻辑值、原生存档与 MessagePack。
+
+在独立目录使用 `find_package(caors CONFIG REQUIRED)` 链接安装后的 `caors::caors`，两个消费程序通过。
+
+- 场景程序用 UUIDv4 创建角色标识，以虚拟 arena 支持场景的 `slot_map`。一次补丁先校验生命值 10，再生成生命值 8 的新记录。MessagePack 编码后借出可写视图再冻结，验证快照地址隔离。销毁场景、重置并整理 arena 后，从快照恢复同一角色的 GUID 和生命值，新容器拒绝旧句柄。另检查系统熵可填满 513 字节，布尔键创建映射失败。
+- P12 消费程序在同一个安装包上复验两种浮点宽度的双格式往返，以及标签匹配、失配、Diff 重放与旧根保留。实验源码与复现命令见上述 P12 记录。
+
+## 同一提交的跨平台检查
+
+Linux 在 GCC 和 Clang 的共享、静态配置及 Clang ASan、UBSan 共六组常规检查通过。Windows 的 MSVC、clang-cl 在共享和静态 Release 四种组合中均通过构建、测试和安装迁移验证。Web 单线程静态构建、Node 测试、安装消费与浏览器 smoke 通过。[Linux](https://github.com/synchronized/caors-core/actions/runs/47675893113) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47675893079) · [Web](https://github.com/synchronized/caors-core/actions/runs/47675893654)
+
+本记录覆盖当前集成批次。基础模块的接口评审见[已确认契约](../plans/greenfield-architecture.md#基础模块已确认契约)，整版发布仍依照 [v0.10.0 交付条件](../versions/v0.10.0.md)。
+
+## 四项契约的专项复验
+
+[实现 PR #75](https://github.com/synchronized/caors-core/pull/75) 基于上述集成版本，验证提交为 `b66b99f5ebd951a418d8ad109e5fe710055d439c`。
+
+| 场景 | 实际观察 |
+| --- | --- |
+| 多态存档 | 多重继承的基类视图与完整对象地址不同。经逻辑值、JSON、MessagePack 恢复后仍为原派生类型，并保留其字段值。 |
+| 名称额度 | 两线程争抢最后一项只成功一次。宿主调低上限后，DLL 可取回已有名称，新增返回 `no_buffer_space`。新名称的存档恢复和插件注册保留该错误，提高额度后重新执行成功。 |
+| 系统取熵 | Linux 注入 I/O 故障、Web 在写入一个字节后抛错，UUIDv4 均传回与平台入口相同的错误。 |
+| 带预算的 Diff | 验证标量、位置序列和 GUID 身份重排。耗尽时返回 `work_limit`，增大预算后可生成补丁并重放得到目标值。此验证覆盖结构计费，未测量帧耗时。 |
+
+Windows x64 MSVC 共享 Release 运行 10 组相关 CTest，Debug 运行名称、逻辑值、DLL 边界 3 组，全部通过。另在空目录安装 Release 包，用独立的 `find_package(caors CONFIG REQUIRED)` 工程编译并运行 `game.contracts`，检查 GUID 返回类型、名称额度错误及 Diff 超限重试。
+
+同一提交的 Linux 六组（含 ASan、UBSan）、Windows 四组及单线程 Web 全部通过。PR #75 已合入 `feature/v0.10-foundation`，合并提交 `3962342a` 的文件树与已验证提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47721297537) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47721297565) · [Web](https://github.com/synchronized/caors-core/actions/runs/47721297622)
+
+## 基础组件的独立安装消费
+
+[PR #76](https://github.com/synchronized/caors-core/pull/76) 的验证提交为 `58a9cf1ca9306c1ed3383d555f84ae1fcc614dcf`。构建树和安装树都提供 Base、Platform、Memory 三个 CMake 组件，继续交付一个 CAORS 库文件。
+
+- Windows x64 MSVC 共享 Release 在源码构建上运行三项组件测试，在独立安装工程上运行八项测试。Base 使用 `result` 并调用库导出的错误接口，Platform 查询页大小，Memory 在默认资源上构造和销毁对象。宿主先请求 Base、子工程再请求聚合入口时，两者均可编译、链接和运行。
+- 另用外部 GLM 1.0.3 构建静态包。在调用端禁用 GLM 查找，三个基础组件各自通过运行测试；单独的 Base 编译探针同时检查 GLM 头和投影宏均不可见。聚合工程取得 GLM 配置；禁用 GLM 后请求聚合入口、请求未知必需组件，均在配置阶段失败。
+- 使用 CMake 3.23.3 从源码构建静态生产者并安装，同版本 CMake 配置、编译和运行父工程的 Base、子工程的聚合消费者，两项测试均通过。
+- 对共享安装包复用 [P00](2026-12-06-greenfield-p00.md) 的宿主与两个 DLL 取样程序。宿主和一个 DLL 链接 Memory 入口，另一个 DLL 链接聚合入口，三者的默认资源地址、驻留文本地址和共同类型编号一致。
+- 本批验证组件消费和共享 Runtime。完整库的生产构建仍需 GLM；其他模块的独立导出和模块内部的源码依赖检查随对应迁移批次复验。
+
+同一提交通过 Linux 六组配置（含 ASan、UBSan）、Windows 四组配置和单线程 Web。合入 `feature/v0.10-foundation` 的提交为 `e654c045`，文件树与通过检查的提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47728345987) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47728345936) · [Web](https://github.com/synchronized/caors-core/actions/runs/47728346087)
+
+## 八个组件与 Base 源码边界
+
+[组件 PR #77](https://github.com/synchronized/caors-core/pull/77) 增加 Containers、Identity、Core、Data、Math 的构建树和安装树入口。八个组件仍共用同一份 Runtime，Data 消费程序使用当前的 `caors::core::value` 接口。
+
+- Windows MSVC 共享 Release 通过八个组件程序。Containers 复用槽位后旧句柄失效，Identity 计算 UUIDv5，Core 从基类视图销毁完整对象，Data 重放带预算的 Diff，Math 检查默认透视矩阵近、远面的裁剪深度。含宿主的独立安装工程通过 13 项测试。
+- CMake 3.23.3 使用外部 GLM 1.0.3 生产的静态包。禁用 GLM 查找时七个基础组件各自通过；请求可选 Math 和聚合入口仍可取得 Data，请求必需 Math 时配置失败。恢复 GLM 后可再次查找两个组件，独立 Math 程序通过。
+- 隔离编译测试只提供断言、时钟、错误、导出宏、结果和 SHA-256 六个 Base 头。使用生产的断言、错误与摘要三个实现文件，无需链接 Runtime 即可编译、链接和运行。在临时副本的摘要实现中加入现有 Memory 头后，隔离编译按预期在该包含处失败。其余模块的物理边界尚待对应源码迁移。
+- 从共享安装包构造一棵 65 层记录树，根深度为 1。构造成功；默认 JSON 和 MessagePack 编码均拒绝，将各自 `max_depth` 设为 65 后均可编码。此处记录当前建树与编码的差异，深树上限见[待决事项](../plans/greenfield-architecture.md#其余待决事项)。
+
+[数学 PR #78](https://github.com/synchronized/caors-core/pull/78) 补充向量和四元数的 `try_normalize`。专项用例覆盖零输入、NaN、无穷、有限极值和四元数分量顺序。本机 Windows MSVC 共享 Release 的 102 项 CTest 全部通过，包含基础数学和八个组件消费程序。
+
+首轮 Linux ASan 覆盖检查发现独立编译的 Base 原语没有启用消毒器。修正测试目标后，组件和数学的同一提交 `299841e6` 通过 Linux 六组（含 ASan、UBSan）、Windows 四组以及单线程 Web 验证。两批改动合入 `feature/v0.10-foundation` 后的提交为 `05d22537`，文件树与验证提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47732349509) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47732349510) · [Web](https://github.com/synchronized/caors-core/actions/runs/47732349714)
