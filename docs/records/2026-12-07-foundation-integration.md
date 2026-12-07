@@ -206,3 +206,7 @@ Windows 的数学反射用例通过 89 个断言，覆盖注册代隔离、分�
 ### 游戏独立消费数学存档适配
 
 Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 分别安装到新目录。独立游戏工程仅请求并链接 `math_serialization`，一次注册后分别写出 JSON 和 MessagePack，读到两个新的 `transform`，核对平移、旋转和缩放，再用该注册代修改平移。两套安装包均通过 `caors.component.math_serialization`。Windows 仓内的数学序列化测试也通过。[游戏消费程序](../../tests/installed_package/math_serialization_component/save_game.cpp)
+
+### 离线存档格式与 Schema
+
+独立检查器请求 `serialization_format` 和 `serialization_schema`，关闭消费端的 GLM 查找。它使用源契约把普通 JSON 读成逻辑记录，把必需字段 `points` 迁移为 `score`，校验新契约和整数值 73，再按新契约写出 MessagePack 并读回同一个逻辑值。Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 安装包的 `caors.component.save_inspector` 均通过。另从 Web 安装包复制一份省去 Meta、Registration、Math、Integration 和 GLM 头的测试前缀，从头编译并运行同一检查器通过。两种组件仍链接同一份 CAORS Runtime，验证范围是消费侧的编译与使用边界。Windows 仓内的 `caors.serialization.value` 也通过。[检查器源码](../../tests/installed_package/save_inspector/inspect.cpp)

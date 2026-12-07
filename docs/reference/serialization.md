@@ -7,6 +7,8 @@
 
 JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`json::parse` 和 `messagepack::parse` 可独立解析格式。[JSON 格式入口](../../include/caors/serialization/json.h)
 
+离线存档工具请求 CMake 组件 `serialization_format`，链接 `caors::serialization_format`，使用 `serialization/json/value.h` 与 `serialization/messagepack/value.h` 读写逻辑值。仅做契约校验或字段迁移时，可独立链接 `caors::serialization_schema`。这条路径无需原生类型注册表或 GLM。[离线检查器示例](../../tests/installed_package/save_inspector/inspect.cpp)
+
 业务 Codec 在注册代中显式登记。调用方选择对应版本的冻结 Plan，采集和恢复使用该代绑定的实现。
 
 ## 用冻结 Plan 读写普通配置
