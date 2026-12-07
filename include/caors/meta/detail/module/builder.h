@@ -5,7 +5,7 @@
 
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/module/global_property.h"
-#include "caors/meta/detail/registration_name.h"
+#include "caors/identity/string_name.h"
 #include "caors/meta/registry.h"
 
 namespace caors::meta {
@@ -17,7 +17,7 @@ module_builder& module_builder::property(std::string_view name, Property* value)
     return *this;
   }
 
-  const auto stored = detail::registration_name(name, status_);
+  const auto stored = string_name::try_intern(name, status_);
   if (status_)
     return *this;
   status_ =
@@ -32,7 +32,7 @@ module_builder& module_builder::function(std::string_view name, Return (*functio
     return *this;
   }
 
-  const auto stored = detail::registration_name(name, status_);
+  const auto stored = string_name::try_intern(name, status_);
   if (status_)
     return *this;
   status_ =
@@ -49,7 +49,7 @@ module_builder& module_builder::function(std::string_view name, Callable&& calla
     return *this;
   }
 
-  const auto stored = detail::registration_name(name, status_);
+  const auto stored = string_name::try_intern(name, status_);
   if (status_)
     return *this;
   status_ = add_method(detail::make_global_callable_method_data(

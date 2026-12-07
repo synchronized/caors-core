@@ -12,7 +12,7 @@
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/pending_type.h"
 #include "caors/meta/detail/property/model.h"
-#include "caors/meta/detail/registration_name.h"
+#include "caors/identity/string_name.h"
 #include "caors/meta/method_registration.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
@@ -57,7 +57,7 @@ public:
     template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
       if (!can_edit())
         return {*this, 0};
-      const auto stored = detail::registration_name(name, status_);
+      const auto stored = string_name::try_intern(name, status_);
       if (status_)
         return {*this, 0};
       auto index = pending_.add_property(
@@ -90,7 +90,7 @@ public:
         status_ = registration_errc::invalid_field;
         return {*this, {}};
       }
-      const auto stored = detail::registration_name(name, status_);
+      const auto stored = string_name::try_intern(name, status_);
       if (status_)
         return {*this, {}};
       auto record = detail::make_method_data<T>(stored, Method, pending_.resource());
@@ -114,7 +114,7 @@ public:
       if (!enumerators_)
         return {*this, 0};
       const auto index = enumerators_->data.entries.size();
-      const auto stored = detail::registration_name(name, status_);
+      const auto stored = string_name::try_intern(name, status_);
       if (status_)
         return {*this, 0};
       status_ = registration::add(*enumerators_, stored, item);
@@ -273,7 +273,7 @@ public:
 
     type_registration(const std::shared_ptr<registry>& target, identity::guid guid,
                       std::string_view name)
-        : registry_(target), pending_(type_id_of<T>(), detail::registration_name(name, status_),
+        : registry_(target), pending_(type_id_of<T>(), string_name::try_intern(name, status_),
                                       target ? target->internal_resource() : nullptr) {
       if (status_)
         return;

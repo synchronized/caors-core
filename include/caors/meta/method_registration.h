@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/registration_name.h"
+#include "caors/identity/string_name.h"
 #include "caors/meta/detail/type_view.h"
 #include "caors/meta/value/any.h"
 
@@ -42,7 +42,7 @@ template <typename Value>
 /** @brief 创建一条方法参数名写入项。参数名按从左到右的顺序追加。 */
 [[nodiscard]] inline method_parameter_name_entry parameter_name(std::string_view name) {
   method_parameter_name_entry entry;
-  entry.name = detail::registration_name(name, entry.status);
+  entry.name = string_name::try_intern(name, entry.status);
   return entry;
 }
 

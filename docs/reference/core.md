@@ -57,6 +57,8 @@ if (existing && *existing == actor) {
 
 宿主与插件共享同一份名称额度，默认 1,048,576 个非空名称、64 MiB 文本。条目按文本原始长度计费，重复名称和空名免费。`statistics()` 可读取用量，`set_limits()` 可设置两项上限，低于现有用量会返回 `invalid_argument`。处理可能增长的输入时使用 `try_intern()`，额度用尽返回 `no_buffer_space`。提高上限后可重试；已经取得的名称和视图继续有效。
 
+连续注册多个名称时可使用 `string_name::try_intern(text, status)`，传入初始成功的 `caors::error`。首次失败会写入原始错误，随后使用同一状态的调用直接返回空名。空文本也返回空名，以 `status` 判断成功；需要单独重试时使用新的成功状态。
+
 `string_name::hash` 对名称读取缓存的内容哈希，对 `std::string_view` 直接计算相同哈希。配合 `std::equal_to<>` 可在哈希容器中按文本查找；`std::hash<string_name>` 继续支持以名称为键。排序按字节字典序，配合 `std::less<>` 的有序容器也能用文本查询。
 
 `name.string()` 返回拥有文本的 `caors::containers::string`。传入 `std::pmr::memory_resource&` 可指定返回字符串的资源，该资源须活过字符串。其 Meta 类型名为 `caors.string`。`to_string()` 返回 `std::string`。Meta 与应用共享同一 Runtime 的 Identity 驻留池。

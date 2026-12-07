@@ -9,7 +9,7 @@ namespace caors::meta {
 
 module_builder::module_builder(const std::shared_ptr<registry>& target, std::string_view text)
     : registry_(target) {
-  auto name = detail::registration_name(text, status_);
+  auto name = string_name::try_intern(text, status_);
   if (status_)
     return;
   if (!name || !target) {

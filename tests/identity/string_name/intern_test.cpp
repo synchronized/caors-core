@@ -110,7 +110,15 @@ TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节
   auto denied = string_name::try_intern(names[0]);
   REQUIRE_FALSE(denied);
   CHECK(denied.error() == std::errc::no_buffer_space);
+  caors::error status;
+  CHECK_FALSE(string_name::try_intern("", status));
+  REQUIRE_FALSE(status);
+  CHECK_FALSE(string_name::try_intern(names[0], status));
+  REQUIRE(status.code() == std::errc::no_buffer_space);
   REQUIRE_FALSE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 6}));
+  CHECK_FALSE(string_name::try_intern(names[0], status));
+  CHECK(status.code() == std::errc::no_buffer_space);
+  CHECK_FALSE(string_name::find(names[0]));
   std::atomic<bool> start{false};
   std::array<bool, 2> success{};
   auto insert = [&](std::size_t i) {
@@ -123,7 +131,10 @@ TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节
   first.join();
   second.join();
   REQUIRE(success[0] != success[1]);
-  CHECK(string_name::try_intern(names[success[0] ? 0 : 1]));
+  status = {};
+  const auto winner = names[success[0] ? 0 : 1];
+  CHECK(string_name::try_intern(winner, status) == winner);
+  CHECK_FALSE(status);
   CHECK(string_name::try_intern({})->empty());
   CHECK(string_name::set_limits({baseline.entries, baseline.text_bytes}) ==
         std::errc::invalid_argument);

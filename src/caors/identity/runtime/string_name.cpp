@@ -137,6 +137,17 @@ result<string_name, std::error_code> string_name::try_intern(std::string_view na
 #endif
 }
 
+string_name string_name::try_intern(std::string_view name, error& status) {
+  if (status)
+    return {};
+  auto stored = try_intern(name);
+  if (!stored) {
+    status = stored.error();
+    return {};
+  }
+  return *stored;
+}
+
 name_table_stats string_name::statistics() { return table::instance().statistics(); }
 
 std::error_code string_name::set_limits(name_limits limits) {

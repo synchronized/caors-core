@@ -342,3 +342,7 @@ Windows x64 MSVC 共享 Release 的 `caors.math.basic` 和单线程 Emscripten �
 补充的用例让返回 64 字节对齐值的子协程挂起一轮，父协程恢复后也返回同类值。本机 clang-cl 19.1.7 的共享和静态 Release 分别连续 10 次通过含该用例的整组 Async 测试。Windows MSVC 共享 Release 的同一组测试和单线程 Emscripten 静态 Release 的协议测试也通过。[帧测试](../../tests/async/runtime/frame_resource_test.cpp)
 
 同一提交的 [Linux 常规矩阵](https://github.com/synchronized/caors-core/actions/runs/47857239118)和 [Linux Stress](https://github.com/synchronized/caors-core/actions/runs/47857611539)在 ASan 插桩覆盖检查处发现独立类型声明测试遗漏。已为该目标接上现有 ASan 配置，并用本机 Clang 工程验证覆盖检查；这些远端运行均早于修正。
+
+### 连续驻留名称时保留首个错误
+
+Windows x64 clang-cl 静态 Release 的 Identity、Meta、Registration、Data 与 Serialization 共 18 组 CTest 通过。用例先耗尽名称表的文本额度，再调高额度并沿用失败状态，确认未插入名称；恢复成功状态后可获取已登记的名称。共享 Release 的独立安装消费从 DLL 调用新重载，并复验 Data 文本入口。单线程 Emscripten 的协议测试也通过。[驻留用例](../../tests/identity/string_name/intern_test.cpp) · [Identity 安装消费](../../tests/installed_package/components/identity.cpp)

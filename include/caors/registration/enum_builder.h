@@ -43,7 +43,7 @@ template <typename Enum>
 template <typename Enum>
 [[nodiscard]] enum_value_entry<Enum> value(std::string_view name, Enum enum_value) {
   enum_value_entry<Enum> entry{{}, enum_value};
-  entry.name = meta::detail::registration_name(name, entry.status);
+  entry.name = string_name::try_intern(name, entry.status);
   return entry;
 }
 
@@ -57,7 +57,7 @@ public:
 
   enum_builder(meta::registry& registry, std::string_view name)
       : registry_(&registry),
-        pending_(type_id_of<value_type>(), meta::detail::registration_name(name, status_)) {
+        pending_(type_id_of<value_type>(), string_name::try_intern(name, status_)) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
     }
@@ -234,7 +234,7 @@ private:
 
 template <typename T>
 enum_value_bind<T> enum_builder<T>::value(std::string_view name, T enum_value) {
-  return value(meta::detail::registration_name(name, status_), enum_value);
+  return value(string_name::try_intern(name, status_), enum_value);
 }
 
 template <typename T> enum_value_bind<T> enum_builder<T>::value(string_name name, T enum_value) {

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "caors/base/error.h"
 #include "caors/base/export.h"
 #include "caors/base/result.h"
 #include "caors/containers/string.h"
@@ -52,6 +53,9 @@ public:
   [[nodiscard]] static string_name intern(std::string_view name);
   /** @brief 驻留新名称；额度用尽返回 no_buffer_space，已存在的名称和空文本始终可取。 */
   [[nodiscard]] static result<string_name, std::error_code> try_intern(std::string_view name);
+  /** @brief 仅在 status 成功时驻留；失败写入首个错误并返回空名称。
+   * 已有错误时直接返回空名称。空文本成功时也返回空名称，以 status 区分。 */
+  [[nodiscard]] static string_name try_intern(std::string_view name, error& status);
   /** @brief 并发安全地查询共享名称表的当前用量和上限。 */
   [[nodiscard]] static name_table_stats statistics();
   /** @brief 调整共享上限；低于现有用量时返回 invalid_argument 并保留原上限。 */

@@ -80,7 +80,7 @@ public:
 
   type_builder(meta::registry& registry, std::string_view name)
       : registry_(&registry),
-        pending_(type_id_of<value_type>(), meta::detail::registration_name(name, status_),
+        pending_(type_id_of<value_type>(), string_name::try_intern(name, status_),
                  registry_->state_resource_) {
     if (name.empty()) {
       status_ = {meta::registration_errc::invalid_argument};
@@ -289,7 +289,7 @@ private:
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Property member pointer owner must match builder type");
 
-    auto stored = meta::detail::registration_name(name, status_);
+    auto stored = string_name::try_intern(name, status_);
     if (status_)
       return {};
     meta::detail::property_data property =
@@ -322,7 +322,7 @@ private:
     static_assert(std::is_member_function_pointer_v<Setter>,
                   "registration::type_builder::property setter must be a member function pointer");
 
-    auto stored = meta::detail::registration_name(name, status_);
+    auto stored = string_name::try_intern(name, status_);
     if (status_)
       return {};
     meta::detail::property_data property = detail::make_accessor_property_data<value_type>(
@@ -345,7 +345,7 @@ private:
         std::is_member_function_pointer_v<Getter>,
         "registration::type_builder::property_readonly requires a member function pointer");
 
-    auto stored = meta::detail::registration_name(name, status_);
+    auto stored = string_name::try_intern(name, status_);
     if (status_)
       return {};
     meta::detail::property_data property =
@@ -372,7 +372,7 @@ private:
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Method member pointer owner must match builder type");
 
-    auto stored = meta::detail::registration_name(name, status_);
+    auto stored = string_name::try_intern(name, status_);
     if (status_)
       return {};
     meta::detail::method_data method =
@@ -403,7 +403,7 @@ private:
       return *this;
     }
 
-    auto stored = meta::detail::registration_name(name, status_);
+    auto stored = string_name::try_intern(name, status_);
     if (!status_)
       status_ = pending_.add_nested_type(meta::detail::nested_type_data{stored, nested_type.id()});
     return *this;
