@@ -5,7 +5,7 @@
 
 #include "caors/base/guid.h"
 #include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/meta/cap/detail/capability_storage.h"
 #include "caors/meta/native_type_ops.h"
 #include <span>

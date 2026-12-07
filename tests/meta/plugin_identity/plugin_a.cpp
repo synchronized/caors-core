@@ -5,7 +5,7 @@
 #include "shared_capability_adapter.h"
 
 #include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/meta/registry_builder.h"
 
 namespace {

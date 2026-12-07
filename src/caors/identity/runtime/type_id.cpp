@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/type_id.h"
-#include "detail/native_identity_table.h"
+#include "caors/identity/runtime/type_id.h"
+#include "native_identity_table.h"
 
-#include "../detail/process_lifetime.h"
+#include "../../detail/process_lifetime.h"
 #include "caors/base/assert.h"
 #include "caors/memory/heap/memory_tag.h"
 
-namespace caors::base::detail {
+namespace caors::identity::detail {
 namespace {
 
 struct type_identities {
@@ -28,4 +28,4 @@ type_id intern_runtime_type(const char* name, std::size_t length) noexcept {
   }
   return type_id{type_identity_table().intern({name, length})};
 }
-} // namespace caors::base::detail
+} // namespace caors::identity::detail

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/memory/heap/heap.h"
 
 #include <concepts>
@@ -56,19 +56,19 @@ private:
   friend owned_object<View> make_owned_as(Args&&... args);
 
   using destroy_fn = void (*)(void*) noexcept;
-  owned_object(void* address, T* view, base::type_id actual, destroy_fn destroy) noexcept
+  owned_object(void* address, T* view, identity::type_id actual, destroy_fn destroy) noexcept
       : object_(address, destroy), view_(view), actual_(actual) {}
 
   std::unique_ptr<void, destroy_fn> object_{nullptr, nullptr};
   T* view_ = nullptr;
-  base::type_id actual_{};
+  identity::type_id actual_{};
 };
 
 namespace detail {
 // 反射必须把完整对象地址与实际类型一同使用，不得从调整后的基类指针推测地址。
 struct owned_object_access {
-  template <typename T> static base::type_id dynamic_id(const owned_object<T>& owner) noexcept {
-    return owner ? owner.actual_ : base::type_id{};
+  template <typename T> static identity::type_id dynamic_id(const owned_object<T>& owner) noexcept {
+    return owner ? owner.actual_ : identity::type_id{};
   }
   template <typename T> static const void* address(const owned_object<T>& owner) noexcept {
     return owner.object_.get();

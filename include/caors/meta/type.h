@@ -6,7 +6,7 @@
 #include "caors/base/export.h"
 #include "caors/base/guid.h"
 #include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/memory/resource/memory_resource.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"

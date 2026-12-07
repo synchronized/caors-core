@@ -3,14 +3,14 @@
 
 #pragma once
 
-#include "caors/base/compiler_type_name.h"
+#include "caors/identity/runtime/compiler_type_name.h"
 #include "caors/base/export.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
-namespace caors::base {
+namespace caors::identity {
 
 /** @brief 当前 Runtime 内递增的类型编号。零无效，编号仅在本进程可用。 */
 class type_id {
@@ -33,7 +33,7 @@ private:
 };
 
 namespace detail {
-/** 首次注册复制名称；共享 Base 集中分配，不以名称 hash 作为身份。
+/** 首次注册复制名称；共享 Runtime 集中分配，不以名称 hash 作为身份。
  * 空名、分配失败及计数耗尽属于不可恢复的类型初始化错误。 */
 [[nodiscard]] CAORS_API type_id intern_runtime_type(const char* name, std::size_t length) noexcept;
 }
@@ -52,9 +52,9 @@ template <class T> [[nodiscard]] type_id type_id_of() noexcept {
   }
 }
 
-} // namespace caors::base
+} // namespace caors::identity
 
 namespace caors {
-using base::type_id;
-using base::type_id_of;
+using identity::type_id;
+using identity::type_id_of;
 } // namespace caors

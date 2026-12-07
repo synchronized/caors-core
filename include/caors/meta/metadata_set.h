@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/containers/vector.h"
 #include "caors/core/erased_storage.h"
 #include "caors/meta/error.h"
@@ -16,7 +16,7 @@ namespace detail {
 struct type_data;
 struct extension_entry;
 struct metadata_entry {
-  base::type_id id;
+  identity::type_id id;
   core::erased_storage payload;
 };
 } // namespace detail

@@ -114,3 +114,9 @@ Windows x64 MSVC 静态 Debug 的 `caors.data.value`、`caors.core.byte_buffer` 
 Windows MSVC x64 静态 Debug 通过普通堆、分配器、容器、Memory 和 Containers 组件、Meta 顺序容器、类型、值与序列化值测试。共享 Release 通过宿主和 DLL 的 PMR 边界测试。Windows 静态、共享与 Emscripten Release 分别安装到全新前缀；禁用 GLM 查找后，两个外部消费程序分别验证标签用量归零与关联容器向字符串传递指定资源。Windows 静态聚合包消费和 Web 协议测试也通过。[Memory 消费用例](../../tests/installed_package/components/memory.cpp) [Containers 消费用例](../../tests/installed_package/components/containers.cpp)
 
 首轮 Linux 构建发现四个序列化测试文件仍使用旧的字符串类型简写，已改用 Containers 的字符串类型。[首轮 Linux 构建](https://github.com/synchronized/caors-core/actions/runs/47777162942)
+
+## Identity 运行时类型编号
+
+Windows x64 MSVC 共享 Release 通过 `caors.identity.type_id`、`caors.core.native_identity_boundary` 和 `caors.component.identity`。跨库测试覆盖宿主与两个 DLL 并发查询共同类型、模板实参限定符和编号表分配失败回滚。MSBuild 的跨库测试目标因路径长度限制改用较短的中间目录构建。
+
+Clang 分别独立编译两个 Identity 公共头，传递包含清单中均无 Core、Meta、Memory 或 Containers。全新安装前缀只提供新的编号与编译器名称头；外部工程仅链接 `caors::identity`，验证根命名空间和模块入口返回相同编号，以及 void 的无效值。[安装消费用例](../../tests/installed_package/components/identity.cpp)

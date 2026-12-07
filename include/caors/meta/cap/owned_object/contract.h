@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/containers/vector.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
@@ -11,7 +11,7 @@
 namespace caors::meta::cap {
 /** @brief 借用完整对象、查询实际类型和移交独占句柄的操作表。 */
 struct owned_object_ops {
-  base::type_id (*dynamic_id)(const void*) noexcept = nullptr;
+  identity::type_id (*dynamic_id)(const void*) noexcept = nullptr;
   const void* (*address)(const void*) noexcept = nullptr;
   void* (*mutable_address)(void*) noexcept = nullptr;
   void (*reset)(void*) noexcept = nullptr;

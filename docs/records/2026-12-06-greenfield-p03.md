@@ -3,7 +3,7 @@
 
 # P03 两个插件的原生类型编号对照
 
-v0.9.0 的 [type_id_of](../../include/caors/base/type_id.h) 对 T 移除顶层 cv/ref，将编译器提供的名称传给[共享 Runtime](../../src/caors/base/type_id.cpp)，然后在模板入口缓存返回的编号。名称表按完整文本驻留。原有契约将匿名和局部类型的使用限制在本模块。
+v0.9.0 的 [type_id_of](https://github.com/synchronized/caors-core/blob/v0.9.0/include/caors/base/type_id.h) 对 T 移除顶层 cv/ref，将编译器提供的名称传给[共享 Runtime](https://github.com/synchronized/caors-core/blob/v0.9.0/src/caors/base/type_id.cpp)，然后在模板入口缓存返回的编号。名称表按完整文本驻留。原有契约将匿名和局部类型的使用限制在本模块。
 
 ## 基线
 

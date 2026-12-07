@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include <type_traits>
 
 namespace caors::meta {

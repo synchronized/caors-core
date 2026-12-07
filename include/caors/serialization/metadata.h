@@ -7,7 +7,7 @@
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include <cstdint>
 
 #include <functional>
@@ -104,12 +104,12 @@ struct record {
   /** @brief 此 GUID 的局部存档版本。0 表示未版本化，导出迁移契约时须指定正版本。 */
   std::uint32_t version = 0;
   /** @brief 注册时按实际目标填写；冻结时据此检查普通 Record 的准入资格。 */
-  base::type_id target{};
+  identity::type_id target{};
 
   template <typename T>
   friend void bind_metadata_target(std::type_identity<T>, record& value) noexcept {
     using native = std::remove_cvref_t<T>;
-    value.target = detail::record_target<native> ? base::type_id_of<native>() : base::type_id{};
+    value.target = detail::record_target<native> ? identity::type_id_of<native>() : identity::type_id{};
   }
 };
 

@@ -24,8 +24,8 @@ class identity_reference_facade final : public facade_base<identity_reference> {
 
 public:
   identity_reference_facade() = default;
-  [[nodiscard]] base::type_id domain() const noexcept {
-    return valid() ? binding_->data.domain : base::type_id{};
+  [[nodiscard]] identity::type_id domain() const noexcept {
+    return valid() ? binding_->data.domain : identity::type_id{};
   }
   [[nodiscard]] meta::type target_type() const noexcept {
     return valid() ? binding_->data.target_type(owner_) : meta::type{};

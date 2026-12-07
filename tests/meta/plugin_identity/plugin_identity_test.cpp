@@ -8,7 +8,7 @@
 
 #include "caors/base/string_name.h"
 #include "caors/base/error.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/platform/shared_library.h"
 
 #include <cstdint>

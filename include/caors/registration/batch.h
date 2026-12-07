@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 #include "caors/core/type_name.h"

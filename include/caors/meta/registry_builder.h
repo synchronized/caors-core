@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/compiler_type_name.h"
+#include "caors/identity/runtime/compiler_type_name.h"
 #include "caors/base/result.h"
 #include "caors/core/owned_object.h"
 #include "caors/memory/resource/default_resource.h"
@@ -299,7 +299,7 @@ public:
   template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
     using U = std::remove_cvref_t<T>;
     const auto name = detail::native_type_name_text<U>();
-    return type<T>(guid, name.empty() ? base::compiler_type_name<U>() : std::string_view{name});
+    return type<T>(guid, name.empty() ? identity::compiler_type_name<U>() : std::string_view{name});
   }
 
   /** @brief 使用显式名称登记原生类型。 */
@@ -315,7 +315,7 @@ public:
     const auto& native = *detail::type_descriptor_of<U>();
     auto name = native.resolve_name();
     if (name && !*name)
-      name = string_name::try_intern(base::compiler_type_name<U>());
+      name = string_name::try_intern(identity::compiler_type_name<U>());
     return extension_builder<U>{extensions_, native, name,
                                 registry_ ? *registry_->internal_resource()
                                           : memory::default_resource()};

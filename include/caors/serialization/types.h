@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 #include "caors/data/value.h"
@@ -36,7 +36,7 @@ struct plan_error {
   /** @brief 后端提供的输入字节偏移，从零起算。 */
   std::optional<std::size_t> offset{};
   /** @brief 已知的原生类型及持久身份；未注册 GUID 的类型仍有原生 ID。 */
-  base::type_id native_type{};
+  identity::type_id native_type{};
   base::guid type_guid{};
   std::optional<plan_phase> phase{};
 };

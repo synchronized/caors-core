@@ -15,7 +15,7 @@ struct representation_ops {
   convert from = nullptr;
 };
 struct representation_data {
-  base::type_id native_id{};
+  identity::type_id native_id{};
   /** @brief 在相同注册代内取得表达类型。 */
   meta::type (*representation_type)(const meta::type&) noexcept = nullptr;
 };

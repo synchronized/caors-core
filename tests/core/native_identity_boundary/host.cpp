@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../../../src/caors/base/detail/native_identity_table.h"
+#include "../../../src/caors/identity/runtime/native_identity_table.h"
 #include "../../failing_resource.h"
 #include "identity.h"
 
@@ -27,7 +27,7 @@ using caors::tests::failing_resource;
 TEST_CASE("身份表分配失败时同时撤回名称和编号") {
   const std::string key(192, 'k');
   failing_resource observed;
-  caors::base::detail::native_identity_table reference(&observed);
+  caors::identity::detail::native_identity_table reference(&observed);
   REQUIRE(reference.intern("first") == 1);
   const auto baseline = observed.allocations;
   REQUIRE(reference.intern(key) == 2);
@@ -39,7 +39,7 @@ TEST_CASE("身份表分配失败时同时撤回名称和编号") {
   for (std::size_t step = 1; step <= steps; ++step) {
     CAPTURE(step);
     failing_resource resource;
-    caors::base::detail::native_identity_table table(&resource);
+    caors::identity::detail::native_identity_table table(&resource);
     REQUIRE(table.intern("first") == 1);
     resource.fail_at = resource.allocations + step;
     REQUIRE_THROWS_AS(table.intern(key), std::bad_alloc);

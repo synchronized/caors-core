@@ -5,7 +5,7 @@
 
 #include <string_view>
 
-namespace caors::base {
+namespace caors::identity {
 
 namespace detail {
 
@@ -71,4 +71,4 @@ template <typename T> [[nodiscard]] constexpr std::string_view compiler_type_nam
   return name;
 }
 
-} // namespace caors::base
+} // namespace caors::identity

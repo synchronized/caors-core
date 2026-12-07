@@ -13,7 +13,7 @@
 #include <string_view>
 #include <tuple>
 
-namespace caors::base::detail {
+namespace caors::identity::detail {
 
 class native_identity_table {
 public:
@@ -41,4 +41,4 @@ private:
   containers::map<containers::string, std::uint64_t, std::less<>> entries_;
 };
 
-} // namespace caors::base::detail
+} // namespace caors::identity::detail

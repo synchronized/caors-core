@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/meta/cap/detail/related_type.h"
 #include "caors/meta/cap/identity_reference/contract.h"
 #include "caors/meta/cap/identity_reference/traits.h"
@@ -16,7 +16,7 @@ template <typename Traits>
 struct model<identity_reference, Traits> {
   using native = typename Traits::value_type;
   static binding<identity_reference> make() {
-    const auto domain = base::type_id_of<typename Traits::domain_type>();
+    const auto domain = identity::type_id_of<typename Traits::domain_type>();
     identity_reference_ops ops{};
     ops.read = [](const void* p) -> base::guid {
       return Traits::read(*static_cast<const native*>(p));

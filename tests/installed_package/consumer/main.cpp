@@ -3,11 +3,11 @@
 
 #include "caors/base/assert.h"
 #include "caors/base/clock.h"
-#include "caors/base/compiler_type_name.h"
+#include "caors/identity/runtime/compiler_type_name.h"
 #include "caors/base/guid.h"
 #include "caors/base/sha256.h"
 #include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/containers/containers.h"
 #include "caors/containers/small_vector.h"
 #include "caors/core/storage_ops.h"
@@ -302,8 +302,8 @@ int main() {
     return 1;
   }
   const auto native = caors::type_id_of<const int&>();
-  static_assert(caors::base::compiler_type_name<int>() !=
-                caors::base::compiler_type_name<const int&>());
+  static_assert(caors::identity::compiler_type_name<int>() !=
+                caors::identity::compiler_type_name<const int&>());
   if (!native || native != caors::meta::resolve<int>().id()) {
     return 1;
   }

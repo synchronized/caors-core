@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/guid.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 
@@ -16,7 +16,7 @@ struct identity_reference_ops {
 };
 /** @brief 共享引用域的进程内类型 ID 以及声明目标的原生类型。 */
 struct identity_reference_data {
-  base::type_id domain{};
+  identity::type_id domain{};
   meta::type (*target_type)(const meta::type&) noexcept = nullptr;
 };
 template <typename T> struct identity_reference_traits;

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/type_id.h"
+#include "caors/identity/runtime/type_id.h"
 #include "caors/containers/string.h"
 #include "caors/containers/vector.h"
 #include "caors/meta/cap/binding.h"

@@ -86,8 +86,8 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 
 新代码可以直接包含 `caors/meta.h` 使用完整类型元数据 API；如果只需要局部能力，也可以包含对应子头文件：
 
-- `caors/base/type_id.h` 提供进程内的 `type_id`。
-- `caors/base/compiler_type_name.h` 提供编译期类型名称查询。
+- `caors/identity/runtime/type_id.h` 提供进程内的 `type_id`。
+- `caors/identity/runtime/compiler_type_name.h` 提供编译期类型名称查询。
 - `caors/base/guid.h`：`guid` 稳定类型标识。
 - `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
@@ -114,7 +114,7 @@ Meta 注册使用 `string_name::intern(text)` 保存名称，按文本查找已�
 
 ### type_id
 
-`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Base 和 Meta 共享同一类型编号表。通过 `<caors/base/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
+`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Identity 和 Meta 共享同一类型编号表。通过 `<caors/identity/runtime/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
 查询忽略顶层 cv/ref，保留指针目标和模板实参的限定符。`void` 返回无效编号。
 
 宿主和 DLL 须使用兼容工具链与 ABI、同一份 Runtime，并共享一致的命名类型定义。
@@ -185,7 +185,7 @@ meta 类型记录由所属注册表内部保存，普通代码不直接构造或
 `type_data` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
 属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
 
-已知 C++ 类型时，`caors::base::compiler_type_name<T>()` 返回对静态签名文本的借用，保留传入类型的 cv/ref 和数组维度。它可以在编译期使用。拼写可能随工具链和 ABI 改变。
+已知 C++ 类型时，`caors::identity::compiler_type_name<T>()` 返回对静态签名文本的借用，保留传入类型的 cv/ref 和数组维度。它可以在编译期使用。拼写可能随工具链和 ABI 改变。
 
 `meta::type` 是对外查询返回的只读视图：
 
@@ -425,7 +425,7 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。
 显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<int>`。
 
-省略注册名且类型缺少声明名、组合名时，`builder.type<T>(guid)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。其拼写来自 `base::compiler_type_name<std::remove_cvref_t<T>>()`。
+省略注册名且类型缺少声明名、组合名时，`builder.type<T>(guid)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。其拼写来自 `identity::compiler_type_name<std::remove_cvref_t<T>>()`。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
 `meta::registration_errc::duplicate_id` 语义。
