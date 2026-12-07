@@ -262,3 +262,9 @@ Windows x64 MSVC 19.41 共享 Release 与单线程 Emscripten 静态 Release 均
 用容量为一的手动执行器接收跨执行器订阅。首次发布被接纳，第二次满载时把工作项交还发布线程。修改原始字符串、断开订阅并销毁事件源后，先轮询，再重投第二项，按序收到原始的两份载荷。只移动接收函数持有的对象在最后一项执行后释放。另覆盖已关闭执行器归还工作项，以及事件复制抛出后仍可继续发布。[边界用例](../../tests/integration/events_execution/events_execution_test.cpp)
 
 Windows x64 MSVC 共享 Release 上，由工作线程发布，主线程在 join 后断开连接，再轮询并核对实际接收线程。Windows 和单线程 Emscripten 静态 Release 均通过基础依赖检查。另从两份新安装包只请求 `events_execution`、关闭 GLM 查找并运行独立消费程序，验证队列拒绝后只向目标订阅补送。[安装消费](../../tests/installed_package/components/events_execution.cpp)
+
+### 协程单次等待事件
+
+Windows x64 MSVC 共享 Release 的事件等待专项连续通过 25 次。启动前发布、重复发布和复制载荷期间的嵌套发布均不会额外交付。工作线程请求取消、事件先完成或等待先撤回、取消与复制异常相遇、清除订阅、销毁事件源、运行时额度或续体席位不足，都只产生一个终态，手动执行器排空后无残留订阅和活动操作。启用异常的单线程 Emscripten 静态 Release 在 Web 协议测试中覆盖对应的单线程路径。[专项用例](../../tests/integration/events_async/events_async_test.cpp)
+
+从两端新安装的包分别仅请求 `events_async` 并关闭 GLM 查找。等待挂起后关闭执行器，连续发布 42 和 7，在已预约的续体上取回 42，两端的消费程序均通过。Emscripten 另以 `-fno-exceptions -fsyntax-only` 编译此消费程序；此项只覆盖禁用异常的编译兼容性。[消费程序](../../tests/installed_package/components/events_async.cpp)

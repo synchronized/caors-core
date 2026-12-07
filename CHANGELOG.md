@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- 游戏协程可通过 `caors::events_async` 等待下一次事件，等待完成或取消时自动断开订阅。[等待事件](docs/reference/events.md#在协程中等待下一次事件)
 - 新增 `caors::events_execution`，游戏可将指定事件订阅投递到目标执行器。投递被拒绝时可保留原工作项，稍后单独重试。[订阅用法](docs/reference/events.md#在指定执行器处理事件)
 - Diagnostics 提供游戏侧累计计数器，支持工作线程并发累加，读取时可区分精确上限与溢出。[计数器用法](docs/reference/diagnostics.md#累计事件次数)
 - 三种执行器支持按实例观测工作项，游戏可通过 `caors::execution_diagnostics` 同时接收任务与游戏作用域的计时。执行器布局有变化，宿主和插件须一起重编译。[追踪用法](docs/reference/diagnostics.md#追踪任务和游戏作用域)

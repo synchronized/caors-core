@@ -218,6 +218,23 @@ auto connection = caors::integration::connect_on(
 
 拒绝回调在发布线程运行。回调可丢弃工作，也可移动保存，稍后用 `game_thread.try_post(std::move(work))` 重试。这样只补送给这一位监听者。示例中的 `pending` 由发布方管理，队列关闭时示例选择丢弃。宿主在事件源所属线程断开连接，已接纳及保留待重试的工作仍可运行。释放场景、卸载插件前，先停止新投递，再排空已接纳的任务，处理或销毁宿主保留的工作项，确保回调、外部借用和载荷析构所需代码都还有效。[可运行的重试示例](../../tests/installed_package/components/events_execution.cpp)
 
+## 在协程中等待下一次事件
+
+游戏脚本可链接 `caors::events_async`，包含 `caors/integration/events_async.h`，在事件源所属的主线程或串行执行器上等待。例如，场景要在下一次资源重载时刷新一次：
+
+```cpp
+caors::async::task<void> refresh_once(caors::events::dispatcher& events, scene& current) {
+  auto event = co_await caors::integration::await_event(events.sink<resource_reloaded>());
+  current.refresh(event->guid);
+}
+```
+
+等待任务开始执行时才安装订阅。第一次通知先断开订阅，再复制载荷；重复发布和复制期间的嵌套发布都只产生一次结果。`std::shared_ptr<const Event>` 持有副本，允许原事件先销毁。载荷内引用的数据需自行保活，运行时的内存资源须活过共享结果。
+
+订阅、发布和协程恢复在同一串行执行域内进行。事件源须活到订阅安装完毕，此后销毁事件源或清除该订阅会唤醒等待者。其他线程可以请求取消；宿主继续驱动原执行器，直到任务结束并释放订阅。已交付的结果在恢复前仍有效。等待已撤回时，稍后发布的事件不会再恢复任务。
+
+等待占用根作用域一个外部操作名额，挂起时需要一个续体席位。启用异常的构建中，等待被取消时报告 `async::operation_cancelled`，额度不足时报告 `std::runtime_error`，复制事件失败时由等待者观察原异常。禁用异常时，取消和额度失败沿用 Async 的终止契约。[安装消费示例](../../tests/installed_package/components/events_async.cpp)
+
 ## 跨插件共享事件
 
 宿主和插件使用同一份 Runtime、兼容的 C++ ABI 及公共头中的事件定义。宿主可在加载需要该事件的插件时按需声明队列，把返回值和派发器传给插件。重复声明复用同一队列。
