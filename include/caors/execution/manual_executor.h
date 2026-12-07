@@ -19,6 +19,8 @@ public:
   manual_executor(std::size_t queue_capacity, continuation_slots continuation_capacity,
                   caors::memory::memory_resource& resource = memory::default_resource());
   ~manual_executor();
+  /** @brief 静止期借用观察器，传 nullptr 注销。观察器及其代码须活过所有在途工作。 */
+  void set_work_observer(work_observer* observer) noexcept;
 
   /** @brief 接纳普通任务，队列满或已关闭时保留 item。 */
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;

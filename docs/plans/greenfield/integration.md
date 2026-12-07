@@ -21,6 +21,7 @@ updated: 2026-12-07
 | async_jobs | Async, Jobs | job 完成桥接唯一终态；取消请求不等于图终止；持有图凭证至完成 |
 | events_execution | Events, Execution | 拥有式 payload 投递；拒绝归还或显式失败；断开后在途工作寿命明确 |
 | events_async | Events, Async | 单次等待订阅；完成/取消竞争唯一终态，注销在途回调 |
+| execution_diagnostics | Execution, Diagnostics | 在执行线程交付完整工作项区间，静止期配置观察器 |
 | memory_diagnostics | Memory, Diagnostics | 独立缓冲，静止安装/卸载，重入丢弃 |
 | memory_containers | Memory, Containers | 调用方资源拥有式快照，容量变化有界重试 |
 

@@ -301,6 +301,7 @@ Diagnostics 提供 logger、log_sink、log_level、trace_event、trace_sink、co
 | async_jobs | async、jobs |
 | events_execution | events、execution |
 | events_async | events、async |
+| execution_diagnostics | execution、diagnostics |
 | memory_diagnostics | memory、diagnostics |
 | memory_containers | memory、containers |
 
@@ -362,6 +363,7 @@ caors
     async_jobs
     events_execution
     events_async
+    execution_diagnostics
     memory_diagnostics
     memory_containers
 ```

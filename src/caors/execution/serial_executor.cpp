@@ -19,6 +19,10 @@ result<void, submit_error> serial_executor::try_post(work_item&& item) noexcept 
 result<continuation_permit, submit_error> serial_executor::reserve_continuation() noexcept {
   return queue_.reserve_continuation();
 }
+void serial_executor::set_work_observer(work_observer* observer) noexcept {
+  queue_.set_work_observer(observer);
+}
+
 void serial_executor::close() noexcept { queue_.close(); }
 executor_state serial_executor::state() const noexcept { return queue_.state(); }
 

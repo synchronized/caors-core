@@ -3,37 +3,16 @@
 
 #include "caors/diagnostics/log_buffer.h"
 
-#include "caors/config.h"
+#include "caors/base/config.h"
+#include "sink_scope.h"
 
 #include <algorithm>
-#include <limits>
 
 namespace caors::diagnostics {
 namespace {
 
-// 共享 Runtime 内只维护一条线程局部调用链；A → B → A 也能定位到最初的接收端。
-struct sink_scope {
-  inline static thread_local sink_scope* current = nullptr;
-  const log_sink* sink;
-  sink_scope* previous;
-  explicit sink_scope(const log_sink& target) noexcept : sink(&target), previous(current) {
-    current = this;
-  }
-  ~sink_scope() { current = previous; }
-  static bool contains(const log_sink& target) noexcept {
-    for (auto* frame = current; frame; frame = frame->previous)
-      if (frame->sink == &target)
-        return true;
-    return false;
-  }
-};
-
-void count_drop(std::atomic<std::size_t>& count) noexcept {
-  auto n = count.load(std::memory_order_relaxed);
-  while (n != std::numeric_limits<std::size_t>::max() &&
-         !count.compare_exchange_weak(n, n + 1, std::memory_order_relaxed)) {
-  }
-}
+using sink_scope = detail::sink_scope<log_sink>;
+using detail::count_drop;
 
 } // namespace
 

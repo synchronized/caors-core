@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
 
-# Diagnostics 日志
+# Diagnostics 日志与追踪
 
 宿主链接 `caors::diagnostics`，从 `caors/diagnostics/logger.h` 接入同步日志。接收端实现 `log_sink::write(const log_record&)`。记录包含级别、单调时钟时间戳、生产线程 ID，以及仅在回调中有效的类别和正文视图。多个线程可以向同一个 logger 写入，因此同步接收端也须支持并发。配置、注销及销毁由宿主在所有写入退出后执行。
 
@@ -36,3 +36,27 @@ caors::integration::set_memory_logger(assets, nullptr);
 ```
 
 一次成功的 32 字节、16 字节对齐分配会写入 `memory` 类别的 `allocate bytes=32 alignment=16`，归还时写入 `deallocate bytes=32 alignment=16`。低于日志阈值时跳过格式化。给日志缓冲选择独立于被观察资源的存储；宿主可分别查询资源的 `dropped_events()` 和缓冲的 `dropped()`，区分观察器递归抑制与日志写入丢弃。[安装消费用例](../../tests/installed_package/components/memory_diagnostics.cpp)
+
+## 追踪任务和游戏作用域
+
+宿主链接 `caors::execution_diagnostics`，包含 `caors/integration/execution_diagnostics.h`。下面的 `sink` 是宿主实现的 `diagnostics::trace_sink`。只给手动执行器安装观察器，就能看到这条队列实际运行的每个工作项。游戏还可在任务内部标记更细的区间。
+
+```cpp
+using namespace caors;
+integration::execution_trace observer{sink, "game-thread"};
+execution::manual_executor main{4};
+main.set_work_observer(&observer);
+auto accepted = main.try_post(execution::work_item{[&]() noexcept {
+  diagnostics::scoped_zone zone{&sink, "update"};
+  update_game();
+}});
+main.close();
+main.poll();
+main.set_work_observer(nullptr);
+```
+
+这次投递成功时，接收端的 `write(const trace_event&)` 先收到 `update`，再收到包含它的 `game-thread`。每条记录都带名称、单调时钟的起止时间和执行线程 ID。计时从开始调用工作项到调用返回，排队等待和随后销毁捕获对象的时间均排除。被拒绝的工作没有记录，关闭后兑现的预留续体照常记录。
+
+手动执行器、串行执行器和线程池均支持 `set_work_observer`，默认关闭；关闭时跳过任务计时。宿主在静止期安装或注销，销毁观察器前须排空在途工作。名称和接收端须活过观察器或作用域。线程池可从多个 worker 同时调用同一个接收端；回调在队列锁外同步执行，耗时会推迟该线程处理后续工作。同线程重入同一接收端会丢弃记录，启用异常时会隔离接收端异常，分别用 `reentrant()`、`failures()` 查看饱和计数。
+
+单独使用 `scoped_zone` 可链接 `caors::diagnostics` 并包含 `caors/diagnostics/trace.h`。区间必须在同一线程创建和结束，支持提前返回和异常展开；不要让它跨越可能换线程的协程挂起点。

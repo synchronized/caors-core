@@ -30,3 +30,4 @@ foreach(component IN ITEMS base platform memory containers identity core data ev
 endforeach()
 caors_check_component(serialization_native native_save_test)
 caors_check_component(memory_diagnostics memory_diagnostics_test)
+caors_check_component(execution_diagnostics execution_diagnostics_test)

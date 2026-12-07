@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- 三种执行器支持按实例观测工作项，游戏可通过 `caors::execution_diagnostics` 同时接收任务与游戏作用域的计时。执行器布局有变化，宿主和插件须一起重编译。[追踪用法](docs/reference/diagnostics.md#追踪任务和游戏作用域)
 - `debug_tracking_resource` 支持在静止期安装分配与释放观察器。游戏可通过 `caors::memory_diagnostics` 把选定资源的事件写入现有日志缓冲。[接入示例](docs/reference/diagnostics.md#把分配事件写入日志)
 
 - 游戏可用 `caors/identity/type_declaration.h` 声明业务类型名和 GUID，无需包含容器或链接 Runtime。[类型声明](docs/reference/traits.md#类型名称与稳定-guid)

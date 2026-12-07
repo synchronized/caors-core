@@ -5,6 +5,7 @@
 
 #include "caors/config.h"
 #include "caors/execution/executor_ref.h"
+#include "caors/execution/work_observer.h"
 #include "caors/memory/default_resource.h"
 
 #include <cstddef>
@@ -35,6 +36,8 @@ public:
   thread_pool& operator=(const thread_pool&) = delete;
   /** @brief 关闭并等待排空，须由池外线程销毁。外部生产者应先兑现或归还许可。 */
   ~thread_pool();
+  /** @brief 静止期借用观察器，传 nullptr 注销。观察器及其代码须活过所有在途工作。 */
+  void set_work_observer(work_observer* observer) noexcept;
   /** @brief 成功时排队，失败时保留调用方的任务。 */
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;
   /** @brief 预留一个关闭后仍可使用的续体席位。 */

@@ -216,11 +216,17 @@ executor_state bounded_queue::state() const noexcept {
   return outstanding_ || polling_ ? executor_state::draining : executor_state::stopped;
 }
 
+void bounded_queue::set_work_observer(work_observer* observer) noexcept {
+  std::lock_guard lock{mutex_};
+  observer_ = observer;
+}
+
 void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
   auto* entry = std::exchange(head_, head_->next);
   if (!head_)
     tail_ = nullptr;
   --queued_;
+  auto* observer = observer_;
   lock.unlock();
   {
     scoped_binding context{active_executor, executor_};
@@ -231,7 +237,13 @@ void bounded_queue::execute_front(std::unique_lock<std::mutex>& lock) noexcept {
     else
       recycle(*entry);
     lock.unlock();
-    item();
+    if (observer) {
+      const auto begin = clock::now();
+      item();
+      observer->completed(begin, clock::now());
+    } else {
+      item();
+    }
   }
   lock.lock();
   // 队列席位在运行前可重用，任务及其捕获对象析构后才算完成。

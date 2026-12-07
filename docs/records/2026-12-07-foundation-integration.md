@@ -244,3 +244,9 @@ Windows x64 MSVC 19.41 共享 Release 中，宿主加载真实 DLL，由插件�
 正式的 `debug_tracking_resource` 接入 P01 的静止期观察器。回调中遍历源资源的存活表，并在源资源和另一资源各申请、归还内存。收到两个外层事件，两个资源各省略四个嵌套通知，实际块全部归还。无效对齐和注销后的操作均未发出通知。Windows x64 MSVC 共享 Release 的并发用例让两个线程同时进入同一观察器，均完成嵌套分配；整组 `caors.memory.debug_tracking` 连续通过 25 次。单线程 Emscripten 静态 Release 的 Web 协议用例覆盖同线程跨资源重入。[观察器测试](../../tests/memory/debug_tracking/observer_test.cpp)
 
 两端分别从新安装目录构建独立消费程序，仅链接 `caors::memory_diagnostics`。验证 debug 级别过滤、一对分配与释放记录的大小和对齐、缓冲已满后丢弃两条、注销后停止通知，以及写入时预分配缓冲的资源分配次数保持不变。Windows 的既有日志测试以及两端的基础模块依赖检查均通过。[消费程序](../../tests/installed_package/components/memory_diagnostics.cpp)
+
+### 执行器任务与作用域计时
+
+在手动执行器上驱动串行执行器，关闭两者后兑现已预约的续体。游戏作用域、串行任务和底层工作项依次交付三个完整区间，时间逐层包含，线程一致。关闭后拒绝的新工作和未安装观察器时的工作均没有记录。接收端回调可查询执行器状态，同线程递归写入会被计数并丢弃。启用异常时，游戏栈展开仍结束区间，接收端抛出后可继续接收。[追踪用例](../../tests/diagnostics/trace/trace_test.cpp)
+
+Windows x64 MSVC 共享 Release 下，单 worker 用例核对实际执行线程，双 worker 用例验证同时进入同一接收端；追踪测试连续通过 25 次。既有日志测试和三种执行器的回归测试通过。单线程 Emscripten 静态 Release 的 Web 协议测试覆盖手动和串行路径。两端均通过 include 依赖检查，并从各自新安装的包仅链接 `caors::execution_diagnostics`，收到游戏作用域和外层工作项各一条记录。本批未测 Linux 原生线程池，留到原生平台集成验证。[安装消费](../../tests/installed_package/components/execution_diagnostics.cpp)

@@ -2,9 +2,9 @@
 document_id: caors.greenfield.diagnostics-events-design
 version: "0.07"
 design_status: candidate
-implementation_status: not_started
-validation_status: not_validated
-updated: 2026-12-06
+implementation_status: in_progress
+validation_status: partially_validated
+updated: 2026-12-07
 ---
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->

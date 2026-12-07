@@ -16,6 +16,8 @@ public:
                   continuation_slots continuation_capacity = {},
                   caors::memory::memory_resource& resource = memory::default_resource());
   ~serial_executor();
+  /** @brief 静止期借用观察器，传 nullptr 注销。观察器及其代码须活过所有在途工作。 */
+  void set_work_observer(work_observer* observer) noexcept;
 
   /** @brief 本地或底层已满或关闭时返回相应错误，原任务仍可重试。 */
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;

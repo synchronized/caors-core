@@ -5,6 +5,8 @@
 
 普通的有界投递、轮询、线程池和定时器属于 Execution。需要返回值、等待完成或取消的任务由 Async 运行时持有。
 
+手动执行器、串行执行器和线程池均可按实例启用任务计时，见[追踪任务和游戏作用域](diagnostics.md#追踪任务和游戏作用域)。
+
 ## Execution 手动执行器
 
 包含 `caors/execution/manual_executor.h`。`execution::manual_executor{4}` 提供四个普通任务席位。续体席位默认在预约时按需分块增长，执行器保留这些块供后续预约复用，销毁时释放。可向多个生产者传递 `execution::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。

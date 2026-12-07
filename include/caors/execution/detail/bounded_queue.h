@@ -5,6 +5,7 @@
 
 #include "caors/config.h"
 #include "caors/execution/executor_ref.h"
+#include "caors/execution/work_observer.h"
 
 #include <array>
 #include <chrono>
@@ -24,6 +25,7 @@ public:
                 caors::memory::memory_resource& resource, std::condition_variable* wake = nullptr,
                 executor_ref* serial = nullptr);
   ~bounded_queue();
+  void set_work_observer(work_observer* observer) noexcept;
   result<void, submit_error> try_post(work_item&& item) noexcept;
   result<continuation_permit, submit_error> reserve_continuation() noexcept;
   void close() noexcept;
@@ -61,6 +63,7 @@ private:
   void complete() noexcept;
 
   executor_ref executor_;
+  work_observer* observer_ = nullptr;
   std::pmr::vector<slot> normal_slots_;
   std::pmr::vector<continuation_slot> initial_slots_;
   std::pmr::forward_list<std::array<continuation_slot, 16>> extra_blocks_;
