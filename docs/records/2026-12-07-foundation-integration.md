@@ -176,3 +176,11 @@ Clang 以 C++20 从全新安装前缀分别编译 Events 的四个公共头，�
 在正式运行时复用 [P05 场景原型](2026-12-06-greenfield-p05.md#场景卸载与共享加载)的两种交付顺序。场景 A 先撤回等待时，游戏执行器驱动 A 退出并释放脚本持有的场景引用，资源管理器和场景 B 继续等待；销毁 A 后发布结果，B 取得 42。若生产者先发布，两个场景都取得 42。另在单 worker 池中控制脚本的取消检查点，确认请求取消后作用域一直等到脚本实际退出。[场景用例](../../tests/async/runtime/runtime_test.cpp)
 
 Windows x64 MSVC 19.41 共享 Release 运行 `caors_async_runtime_test "[scene],[interleaving]"` 三项通过。交错用例按三个固定种子共运行 96 轮，覆盖 3,072 个等待者，在发布结果、场景取消、关闭接纳与宿主轮询之间检查每个等待者退出一次、释放帧内引用以及最终排空。`caors.async.runtime` 整组 CTest 连续十次通过。单线程 Emscripten 静态 Release 的 `[scene]` 用例覆盖两种交付顺序，59 个断言通过，`caors.web.protocol` 也通过。Linux 并发与 sanitizer 随运行模块合并前的集成批次复验。[并发用例](../../tests/async/runtime/continuation_drain_test.cpp)
+
+### Async 协程帧的内存资源
+
+在正式 Async 中接入 [P05 帧分配原型](2026-12-06-greenfield-p05.md#协程帧的资源与失败时机)，通过 Memory 的公共接口访问默认或显式 PMR。Windows x64 MSVC 19.41 共享 Release 的 `caors_async_runtime_test "[frame]"` 五项用例、56 个断言通过。`caors.async.runtime`、含跨 DLL 子协程的 `caors.async.frame` 和 `caors.jobs.scheduler` 三组 CTest 各连续通过十次。
+
+未提交任务释放后，默认资源的存活字节回到基线；显式资源分配的帧在正常恢复或取消后均已归还，释放时使用原来的指针、大小和对齐。创建帧时注入 OOM，调用点收到 `std::bad_alloc`，关闭执行器后直接进入停止状态。取得帧内存后注入实参移动异常，分配的块也归还原资源。成员协程持有 64 字节对齐的结果，工作线程释放了在调用线程申请的帧。对齐用例覆盖 promise 内的结果；跨挂起点的过对齐局部对象按[使用约定](../reference/tasks.md#协程帧的内存资源)处理。[用例](../../tests/async/runtime/frame_resource_test.cpp)
+
+单线程 Emscripten 静态 Release 的帧资源用例通过四项、47 个断言，`caors.web.protocol` 和 `caors.async.frame` 通过。全新 Windows 安装包的外部协程程序向任务传入自己的 PMR，`caors.installed_coroutine_consumer` 通过。Clang 以 `-fno-exceptions` 对帧实现和已有 Async 无异常探针通过语法检查。Linux 共享库及 sanitizer 运行结果仍待运行模块合并前的集成批次核实。[安装消费](../../tests/installed_package/consumer/coroutine.cpp)

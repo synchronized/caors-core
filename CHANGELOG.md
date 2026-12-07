@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Async 的动态协程帧默认使用 CAORS Memory。游戏可在协程签名中声明 `async::frame_resource` 来指定本次任务的帧资源；宿主和插件须一起重编译。[协程帧的内存资源](docs/reference/tasks.md#协程帧的内存资源)
+
 - 手动执行器、串行执行器和线程池默认在预约时按需增加续体席位。普通队列仍有容量上限，显式传入的续体容量（包括零）也是固定上限。执行器布局和构造接口有变化，宿主与插件须一起重编译。[Execution 容量与关闭](docs/reference/tasks.md#execution-手动执行器)
 
 - 同步订阅的 `signal`、`sink`、`connection` 和 `scoped_connection` 从 `caors::core` 迁至 `caors::events`。原 `caors/core/{signal,sink,connection}.h` 改为 `caors/events/` 下的同名头，宿主和插件需一起重编译。可单独链接 `caors::events`。[Events 参考](docs/reference/events.md)
