@@ -94,3 +94,9 @@ Windows 静态 Debug 的 `caors.events.dispatcher` 和单线程 Emscripten 的 `
 提交 `6bcad61a` 的 Windows x64 MSVC 静态 Debug 和共享 Release 均通过 `caors.diagnostics.logger` 和 `caors.memory.memory_block`。禁用和过滤路径未调用格式化函数，Base 默认分配标签的计数保持不变。向预分配缓冲写入和派发后，指定跟踪资源的分配次数保持不变。三个并发生产者共尝试 300 次写入，交付数加丢弃数为 300。在消费回调中等候另一线程完成投递，随后第二轮收到新记录。异常接收端、同线程间接重入及超长记录分别覆盖。同一共享 Release 构建将日志测试重复运行 100 次，全部通过。[日志测试](../../tests/diagnostics/logger/logger_test.cpp)
 
 裸块移交后，使用返回描述中的原资源、字节数和对齐手动释放，包含一次成功的零字节分配。静态 Debug 复验 `caors.core.value`，共享 Release 复验 `caors.memory.pmr_boundary`。在两个全新安装前缀中均只安装新的 Memory 头；关闭 GLM 查找的外部消费工程分别链接 Memory 和 Diagnostics，通过 `caors.component.memory` 与 `caors.component.diagnostics`。单线程 Web 的 `caors.web.protocol` 通过日志过滤、容量、重入与可用的异常用例。[裸块测试](../../tests/memory/memory_block/block_test.cpp)
+
+## Data 公共入口与实现目录
+
+提交 `416b407d` 将六个 Data 公共头迁到 `include/caors/data/`，五个实现文件及内部键排序头迁到 `src/caors/data/`。Clang 用 `-MM` 检查六个公共头和五个实现的传递包含，结果均无 Meta 和 Serialization 头。该检查覆盖源码包含关系，组件仍链接同一份 Runtime。
+
+Windows x64 MSVC 静态 Debug 的 `caors.data.value`、`caors.core.byte_buffer` 和 `caors.component.data` 通过。全新安装前缀中有六个新头，旧的 `core/value/` 和 `core/identified_sequence.h` 均未安装。禁用 GLM 查找的外部 [Data 消费程序](../../tests/installed_package/components/data.cpp) 通过新命名空间构造稳定身份序列、计算 Diff 并重放补丁。单线程 Web 的 `caors.web.protocol` 通过，对应值树、路径与补丁用例已切换到新入口。
