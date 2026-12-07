@@ -9,6 +9,10 @@
 
 ## Unreleased
 
+- 游戏可用 `caors/identity/type_declaration.h` 声明业务类型名和 GUID，无需包含容器或链接 Runtime。[类型声明](docs/reference/traits.md#类型名称与稳定-guid)
+
+- Meta 方法匹配在启用异常时向调用方传播临时分配异常，`method::matches_arguments` 的两个重载已移除 `noexcept`。宿主与插件应一起重编译。[方法参数转换](docs/reference/meta-properties-and-methods.md)
+
 - 异常支持和默认分配对齐可单独包含 `caors/base/config.h`，后台线程和动态库能力可包含 `caors/platform/config.h`。原有的 `caors/config.h` 继续提供全部配置。[平台配置](docs/reference/platform.md)
 
 - `caors::serialization_native` 和 `caors/serialization/native.h` 提供游戏自定义 C++ 类型的注册与存档读写。使用该入口的目标可以关闭 GLM 查找。[原生存档](docs/reference/serialization.md)

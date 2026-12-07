@@ -16,7 +16,7 @@ namespace caors::meta::detail {
 
 template <typename Parameter>
 [[nodiscard]] argument_match_rank argument_rank(const argument& value,
-                                                argument_resolution_options options) noexcept {
+                                                argument_resolution_options options) {
   if (argument_matches<Parameter>(value)) {
     return argument_match_rank::exact;
   }
@@ -63,7 +63,7 @@ template <typename Parameter>
 template <typename... Arguments>
 [[nodiscard]] argument_match_rank
 arguments_rank(std::span<const argument> arguments,
-               [[maybe_unused]] argument_resolution_options options = {}) noexcept {
+               [[maybe_unused]] argument_resolution_options options = {}) {
   if (arguments.size() != sizeof...(Arguments)) {
     return argument_match_rank::none;
   }

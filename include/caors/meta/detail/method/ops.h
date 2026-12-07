@@ -22,7 +22,7 @@ struct method_signature {
 
 struct method_ops {
   method_signature signature;
-  argument_match_rank (*rank)(std::span<const argument>, argument_resolution_options) noexcept;
+  argument_match_rank (*rank)(std::span<const argument>, argument_resolution_options);
   caors::containers::vector<argument> (*prepare)(std::span<const argument>,
                                                  caors::containers::vector<any>&,
                                                  argument_resolution_options);

@@ -33,6 +33,11 @@ caors_target_compile_warnings(caors_web_protocol_test)
 add_test(NAME caors.web.protocol COMMAND caors_web_protocol_test)
 set_tests_properties(caors.web.protocol PROPERTIES TIMEOUT 90)
 
+# 独立进程注入标准库分配失败，避免影响协议用例和 Catch2。
+add_executable(caors_web_float_allocation_test float_allocation_test.cpp)
+target_link_libraries(caors_web_float_allocation_test PRIVATE caors::caors)
+add_test(NAME caors.web.float_allocation COMMAND caors_web_float_allocation_test)
+
 add_executable(caors_web_browser_smoke browser_smoke.cpp)
 target_link_libraries(caors_web_browser_smoke PRIVATE caors::caors)
 caors_target_compile_warnings(caors_web_browser_smoke)

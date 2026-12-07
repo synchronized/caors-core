@@ -11,6 +11,7 @@
 
 #include <array>
 #include <memory>
+#include <memory_resource>
 #include <span>
 #include <string_view>
 
@@ -386,6 +387,16 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
   };
   check(std::span<const meta::argument>{});
   check(std::span<const meta::named_argument>{});
+#if CAORS_HAS_EXCEPTIONS
+  auto exhausted = options;
+  exhausted.scratch_resource = std::pmr::null_memory_resource();
+  const auto read = methods.single();
+  REQUIRE_THROWS_AS(read.matches_arguments(std::span<const meta::argument>{}, exhausted),
+                    std::bad_alloc);
+  REQUIRE_THROWS_AS(read.matches_arguments(std::span<const meta::named_argument>{}, exhausted),
+                    std::bad_alloc);
+  REQUIRE(read.matches_arguments(std::span<const meta::argument>{}, options));
+#endif
 }
 
 TEST_CASE("方法代理按声明定位重载，追加声明后仍可写入各自的注解", "[meta][registry]") {

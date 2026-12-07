@@ -25,6 +25,9 @@ template <> struct caors::identity::type_guid_traits<actor> {
 int main() {
   constexpr auto name = caors::identity::declared_type_name<const actor&>();
   static_assert(name == "game.actor");
+  static_assert(caors::identity::declared_type_name<caors::string>() == "caors.string");
+  struct unnamed {};
+  static_assert(caors::identity::declared_type_name<unnamed>().empty());
   static_assert(caors::identity::declared_type_guid<const actor&>() ==
                 caors::identity::type_guid_traits<actor>::value);
   const auto interned = caors::string_name::intern(name);

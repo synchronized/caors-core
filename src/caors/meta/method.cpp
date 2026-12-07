@@ -162,14 +162,14 @@ const metadata_set& method::metadata() const noexcept {
 }
 
 bool method::matches_arguments(std::span<const argument> arguments,
-                               argument_match_options options) const noexcept {
+                               argument_match_options options) const {
   const detail::method_data* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
          method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});
 }
 
 bool method::matches_arguments(std::span<const named_argument> arguments,
-                               argument_match_options options) const noexcept {
+                               argument_match_options options) const {
   const detail::method_data* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
          method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});

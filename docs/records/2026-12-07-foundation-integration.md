@@ -220,3 +220,9 @@ Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 分
 ### 基础模块 include 与配置归属
 
 Windows x64 MSVC 共享 Release 的 7 项相关 CTest 通过，覆盖依赖检查、检查器反例、Base 独立编译、聚合配置、Containers 与 Platform。单线程 Emscripten 静态 Release 的 4 项相关 CTest 通过，覆盖两项依赖检查、Base 独立编译与 Web 协议。Emscripten 另在关闭异常和显式设置 `CAORS_FORCE_DISABLE_EXCEPTIONS` 两种配置下验证了 Base 的异常标志。[依赖规则与本地命令](../guides/development.md#基础模块的-include-依赖)
+
+### 类型声明与 Meta 参数转换失败
+
+Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 均从隔离的五个 Identity/Base 头编译、链接并运行了游戏类型声明用例，程序只需标准库即可读取名称和 GUID。两套全新安装包的独立 Identity 消费程序也验证了 `caors.string` 内建名称与未声明名称的空值。[隔离用例](../../tests/identity/declaration/player.cpp) · [安装消费](../../tests/installed_package/components/identity.cpp)
+
+Windows 的 Meta Builder、Method 与 Web 协议测试通过。耗尽匹配用的临时资源时，位置和具名参数路径都传播 `std::bad_alloc`，换回可用资源后仍可匹配。Web 的独立分配失败用例在解析合法长浮点文本时拒绝分配，调用方捕获原异常且输出保持原值。[方法匹配](../../tests/meta/builder/builder_test.cpp) · [Web 浮点后备路径](../../tests/web/float_allocation_test.cpp)

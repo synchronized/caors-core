@@ -97,21 +97,21 @@ struct method_data final {
   }
 
   [[nodiscard]] bool matches_arguments(std::span<const argument> arguments,
-                                       argument_resolution_options options = {}) const noexcept {
+                                       argument_resolution_options options = {}) const {
     return match_rank(arguments, options) != argument_match_rank::none;
   }
 
   [[nodiscard]] bool matches_arguments(std::span<const named_argument> arguments,
-                                       argument_resolution_options options = {}) const noexcept {
+                                       argument_resolution_options options = {}) const {
     return match_rank(arguments, options) != argument_match_rank::none;
   }
 
   [[nodiscard]] CAORS_API argument_match_rank match_rank(
-      std::span<const argument> arguments, argument_resolution_options options = {}) const noexcept;
+      std::span<const argument> arguments, argument_resolution_options options = {}) const;
 
   [[nodiscard]] CAORS_API argument_match_rank
   match_rank(std::span<const named_argument> arguments,
-             argument_resolution_options options = {}) const noexcept;
+             argument_resolution_options options = {}) const;
 
   [[nodiscard]] bool same_signature(const method_data& other) const noexcept {
     return valid() && other.valid() && name == other.name &&

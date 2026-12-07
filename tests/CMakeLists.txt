@@ -141,6 +141,7 @@ endforeach()
 
 if(EMSCRIPTEN)
   add_subdirectory(base/primitives)
+  add_subdirectory(identity/declaration)
   caors_add_test_directory("error")
   caors_add_test_directory("headers")
   add_subdirectory(web)

@@ -3,14 +3,13 @@
 
 #pragma once
 
-#include "caors/identity/guid.h"
 #include "caors/containers/string.h"
+#include "caors/identity/type_declaration.h"
 
 #include <chrono>
 #include <filesystem>
 #include <string>
 #include <string_view>
-#include <type_traits>
 
 namespace caors::identity {
 
@@ -126,10 +125,5 @@ template <> struct type_name_traits<std::chrono::system_clock::time_point> {
 template <> struct type_name_traits<identity::guid> {
   static constexpr std::string_view value = "caors.guid";
 };
-
-/** @brief 读取忽略顶层 cv/ref 的声明名称。未声明时返回空视图。 */
-template <typename T> [[nodiscard]] constexpr std::string_view declared_type_name() noexcept {
-  return type_name_traits<std::remove_cvref_t<T>>::value;
-}
 
 } // namespace caors::identity

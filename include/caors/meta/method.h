@@ -64,10 +64,12 @@ public:
   [[nodiscard]] bool const_method() const noexcept;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
+  /** @brief 匹配位置实参。类型或文本不匹配返回 false，临时分配失败可抛出异常。 */
   [[nodiscard]] bool matches_arguments(std::span<const argument> arguments,
-                                       argument_match_options options = {}) const noexcept;
+                                       argument_match_options options = {}) const;
+  /** @brief 匹配具名实参，临时分配失败与位置实参遵循相同约定。 */
   [[nodiscard]] bool matches_arguments(std::span<const named_argument> arguments,
-                                       argument_match_options options = {}) const noexcept;
+                                       argument_match_options options = {}) const;
   [[nodiscard]] std::size_t default_argument_count() const noexcept;
 
   /** @brief 在实例上调用成员方法，保留 void / 值 / 引用返回语义。 */

@@ -115,7 +115,7 @@ invoke_result method_data::invoke(const void* object, bool mutable_object,
 }
 
 argument_match_rank method_data::match_rank(std::span<const named_argument> arguments,
-                                              argument_resolution_options options) const noexcept {
+                                              argument_resolution_options options) const {
   temporary_memory_scope scratch{options.scratch_resource};
   options.scratch_resource = scratch.resource();
   caors::containers::vector<argument> completed = normalize_named_arguments(arguments, options);
@@ -123,7 +123,7 @@ argument_match_rank method_data::match_rank(std::span<const named_argument> argu
 }
 
 argument_match_rank method_data::match_rank(std::span<const argument> arguments,
-                                              argument_resolution_options options) const noexcept {
+                                              argument_resolution_options options) const {
   if (!valid())
     return argument_match_rank::none;
   if (arguments.size() == parameter_count() &&

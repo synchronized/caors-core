@@ -7,7 +7,8 @@
 
 ## 头文件边界
 
-- `caors/identity/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/identity/type_guid.h` 提供 `type_guid_traits<T>` 和 GUID 查询。
+- 游戏公共头可只包含 `caors/identity/type_declaration.h`，为自己的类型声明并读取名称与 GUID。该入口只依赖 Identity 的 GUID 和 Base。
+- 查询内建名称（含 `caors::string`）或对任意未声明类型作空名称查询时，包含完整的名称头。`caors/identity/type_name.h` 提供 `type_name_traits<T>` 和名称查询，`caors/identity/type_guid.h` 提供 `type_guid_traits<T>` 和 GUID 查询。
 - `caors/meta/cap/sequence.h` 提供顺序容器的 Facade 和 View。
 - 各能力子目录的 `traits.h` 定义适配主模板，`std.h` 提供相应的标准库特化。例如顺序容器使用 `caors/meta/cap/sequence/traits.h` 和 `caors/meta/cap/sequence/std.h`。
 - `caors/meta/cap/intrinsic_traits.h` 汇集描述符装配使用的内置适配。
@@ -17,8 +18,7 @@
 两个 trait 可以独立特化。把特化放在使用该类型的翻译单元都能看见的公共头中，位于首次查询或实例化原生描述之前。名称文本须具有静态存储期。
 
 ```cpp
-#include "caors/identity/type_name.h"
-#include "caors/identity/type_guid.h"
+#include "caors/identity/type_declaration.h"
 
 template <> struct caors::identity::type_name_traits<game::actor> {
   static constexpr std::string_view value = "game.actor";
@@ -29,7 +29,7 @@ template <> struct caors::identity::type_guid_traits<game::actor> {
 };
 ```
 
-通过 `identity::declared_type_name<T>()` 和 `identity::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref，未声明时分别返回空视图和 nil GUID。Meta 可以组合出 `std.vector<int>` 等容器名称，Identity 查询仅返回 trait 的声明值。
+通过 `identity::declared_type_name<T>()` 和 `identity::declared_type_guid<T>()` 读取声明。查询忽略顶层 cv/ref。未声明 GUID 时返回 nil；用完整名称头查询未声明名称时返回空视图。Meta 可以组合出 `std.vector<int>` 等容器名称，Identity 查询仅返回 trait 的声明值。
 
 注册时可以补充缺少的名称或 GUID。注册代对组合名称的处理见[反射类型模型](meta.md)。序列化使用所属注册代的最终 GUID；需要跨版本保存身份时应保持该 GUID 稳定。
 

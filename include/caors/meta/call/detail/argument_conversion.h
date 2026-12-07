@@ -196,7 +196,7 @@ inline constexpr bool floating_from_chars_supported = requires(
     const char* first, const char* last, Float& value) { std::from_chars(first, last, value); };
 
 template <typename Target>
-[[nodiscard]] bool parse_floating_argument(std::string_view text, Target& output) noexcept {
+[[nodiscard]] bool parse_floating_argument(std::string_view text, Target& output) {
   // 使用依赖类型探测，避免某些 libc++ 的 long double 重载被显式删除。
   using parse_type =
       std::conditional_t<floating_from_chars_supported<long double>, long double, Target>;
@@ -208,19 +208,13 @@ template <typename Target>
   } else {
     if (text.empty() || text.front() == '+')
       return false;
-#if CAORS_HAS_EXCEPTIONS
-    try {
-#endif
-      std::istringstream stream{std::string{text}};
-      stream.imbue(std::locale::classic());
-      stream >> std::noskipws >> parsed;
-      if (stream.fail() || !stream.eof())
-        return false;
-#if CAORS_HAS_EXCEPTIONS
-    } catch (...) {
+    std::istringstream stream{std::string{text}};
+    // 格式错误设置 failbit；提取器内部异常设置 badbit，并应保留原异常。
+    stream.exceptions(std::ios_base::badbit);
+    stream.imbue(std::locale::classic());
+    stream >> std::noskipws >> parsed;
+    if (stream.fail() || !stream.eof())
       return false;
-    }
-#endif
   }
   if (!std::isfinite(parsed) ||
       parsed < -static_cast<long double>(std::numeric_limits<Target>::max()) ||
