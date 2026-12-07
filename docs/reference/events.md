@@ -168,19 +168,33 @@ events.update<resource_reloaded>(); // 派发这一类事件。
 常用入口：
 
 - `sink<Event>()`：获取指定事件类型的订阅视图。
-- `enqueue<Event>(event)`：复制或移动事件到对应队列。
-- `emplace<Event>(args...)`：在队列中原地构造事件。
+- `try_enqueue(event)` 返回 `result<void, enqueue_error>`。`try_emplace<Event>(args...)` 在队列里直接构造，成功返回借用指针。队列满或关闭时先返回错误，传入的右值仍归调用方；构造和分配异常原样传播。
+- `enqueue(event)` 和 `emplace<Event>(args...)` 适合调用方已保证开放且有余量的场合，后者返回事件引用。两者在拒绝时访问失败结果，启用异常时抛出 `std::bad_variant_access`。
 - `trigger<Event>(event)`：立即同步触发事件，不经过队列。
 - `update<Event>()`：派发指定事件类型当前已经入队的事件。
 - `update()`：按事件类型首次使用顺序派发所有当前已经入队的事件。
 - `clear<Event>()` / `clear()`：丢弃未派发事件。
+
+游戏可以在场景创建时设置容量。下面的容量是所有事件类型共享的 128 条；拒绝时，宿主仍可保存 `event` 稍后处理。
+
+```cpp
+caors::events::dispatcher scene_events{nullptr, 128};
+resource_reloaded event{texture_id};
+auto accepted = scene_events.try_enqueue(std::move(event));
+// accepted.error() 可在失败分支区分 full 和 closed。
+scene_events.close();
+scene_events.update(); // 在宿主线程派发已接纳事件。
+```
 
 需要注意：
 
 - dispatcher 不是异步调度器；`update()` 在调用线程同步执行监听者。
 - 第一版不做跨线程同步；跨线程入队、连接或派发时调用方需要自行加锁。
 - `update<Event>()` 派发期间新增的同类事件会留到下一次 `update<Event>()`。
-- 同一类型按入队顺序派发。`update()` 按队列创建顺序遍历本轮开始时已有的类型。回调向尚未轮到的已有队列追加事件时，该事件也会在本轮派发。
+- 全量 `update()` 在第一个监听回调前固定所有类型的批次。类型按首次使用顺序派发，同类按入队顺序派发。回调新投递的事件进入下一次更新；显式嵌套调用 `update()` 或 `update<Event>()` 可以处理这些新事件。需要同步通知时可直接 `trigger()`。
+- 队列默认按需增长。构造时传 `dispatcher{resource, capacity}` 可限制整个派发器的待发条数，零容量拒绝所有入队。尚未开始派发的批内事件计入额度，开始派发一个事件即释放一个名额。满载返回 `enqueue_error::full`。
+- `close()` 可重复调用，之后入队返回 `enqueue_error::closed`。宿主在调用线程用 `update()` 排空或用 `clear()` 丢弃待发事件；回调内清空也会跳过批内余项，在途载荷活到回调结束。同步 `trigger()` 独立于队列关闭。
+- 监听器抛异常时，异常从 `update` 传出。已开始的事件不会重试，同类型的未处理事件仍排在回调新入队的事件前面。
 - dispatcher 的订阅入口沿用 signal 的目标所有权规则。
 - 事件类型 key 只用于当前进程内队列索引，不是稳定类型 ID，不能用于序列化或跨模块协议。
 

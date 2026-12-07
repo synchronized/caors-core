@@ -76,3 +76,7 @@ Windows x64 MSVC 共享 Release 运行 10 组相关 CTest，Debug 运行名称�
 
 - Windows x64 MSVC 19.41 静态 Release 的 `caors.math.basic` 和 `caors.component.math` 通过。左右手系分别组合两种裁剪深度，核对有限远面的近远边界，以及无限远相机在近面和远处有限点的投影。失败路径覆盖无效视场角、宽高比、近远面及无法表示的矩阵系数。[投影测试](../../tests/math/basic/checked_projection_test.cpp)
 - 从该安装前缀单独请求 Math，消费端编译、链接并运行通过。单线程 Emscripten Release 的 `caors.web.protocol` 也运行了同一组投影测试。[安装消费用例](../../tests/installed_package/math_component/math.cpp)
+
+## Events 全量派发与关闭
+
+Windows MSVC 静态 Debug 和 Release 的 `caors.events.dispatcher` 验证了两种队列创建顺序。回调新投递的同类、异类和首次出现的类型都在下次更新派发，显式嵌套更新独立取批。满载与关闭均保留传入的独占载荷；清空批次时，正在执行的回调仍能访问其载荷。监听异常后可重试剩余事件。逐个分配点注入失败，首次入队与固定批次均能恢复并重新派发。[派发器测试](../../tests/events/dispatcher/dispatcher_test.cpp)

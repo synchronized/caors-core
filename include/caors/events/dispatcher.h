@@ -3,6 +3,10 @@
 
 #pragma once
 
+#include "caors/base/deque.h"
+#include "caors/base/list.h"
+#include "caors/base/result.h"
+#include "caors/base/small_vector.h"
 #include "caors/base/unordered_map.h"
 #include "caors/base/vector.h"
 #include "caors/core/signal.h"
@@ -10,11 +14,16 @@
 #include "caors/memory/resource.h"
 
 #include <cstddef>
+#include <limits>
 #include <memory>
+#include <span>
 #include <type_traits>
 #include <utility>
 
 namespace caors::events {
+
+/** @brief 事件未被接纳的原因，调用方仍持有传入的载荷。 */
+enum class enqueue_error { full, closed };
 
 namespace detail {
 
@@ -39,9 +48,14 @@ template <typename T> [[nodiscard]] event_key event_type_key_of() noexcept {
  * 优先级、异步调度或监听对象生命周期管理。
  */
 class dispatcher final {
+  template <typename Event> class typed_event_queue;
+  template <typename Event> using event_queue = typed_event_queue<std::remove_cvref_t<Event>>;
+
 public:
-  explicit dispatcher(memory_resource* resource = nullptr)
-      : resource_(resource != nullptr ? resource : &base::default_resource()),
+  /** @brief capacity 限制所有类型待派发事件的总数，默认为按需增长。资源须活过派发器。 */
+  explicit dispatcher(memory_resource* resource = nullptr,
+                      std::size_t capacity = std::numeric_limits<std::size_t>::max())
+      : resource_(resource != nullptr ? resource : &base::default_resource()), capacity_(capacity),
         queues_(typename queue_map::allocator_type{resource_}),
         queue_order_(typename queue_order::allocator_type{resource_}) {}
 
@@ -54,13 +68,13 @@ public:
   [[nodiscard]] memory_resource* resource() const noexcept { return resource_; }
 
   /** @brief 返回所有事件类型队列中的待派发事件总数。 */
-  [[nodiscard]] std::size_t size() const noexcept {
-    std::size_t count = 0;
-    for (const auto& [_, queue] : queues_) {
-      count += queue->size();
-    }
-    return count;
-  }
+  [[nodiscard]] std::size_t size() const noexcept { return pending_count_; }
+
+  /** @brief 停止接纳新入队事件。可重复调用，宿主随后用 update 排空或用 clear 丢弃。 */
+  void close() noexcept { closed_ = true; }
+
+  /** @brief 是否已停止接纳新入队事件。 */
+  [[nodiscard]] bool closed() const noexcept { return closed_; }
 
   /** @brief 返回指定事件类型队列中的待派发事件数量。 */
   template <typename Event> [[nodiscard]] std::size_t size() const noexcept {
@@ -79,19 +93,50 @@ public:
     return assure_queue<Event>().sink();
   }
 
-  /** @brief 将事件复制入队，等待后续 `update()` 派发。 */
-  template <typename Event> void enqueue(const Event& event) {
-    assure_queue<Event>().enqueue(event);
+  /** @brief 尝试原地构造。满载或关闭时不构造，成功指针的借用期与 emplace 相同。 */
+  template <typename Event, typename... Args>
+  [[nodiscard]] result<Event*, enqueue_error> try_emplace(Args&&... args) {
+    if (closed_)
+      return unexpected{enqueue_error::closed};
+    if (pending_count_ >= capacity_)
+      return unexpected{enqueue_error::full};
+    auto& event = assure_queue<Event>().emplace(std::forward<Args>(args)...);
+    ++pending_count_;
+    return std::addressof(event);
   }
 
-  /** @brief 将事件移动入队，等待后续 `update()` 派发。 */
-  template <typename Event> void enqueue(Event&& event) {
-    assure_queue<Event>().enqueue(std::move(event));
+  /** @brief 尝试复制或移动入队。满载或关闭时保留载荷，构造或分配异常原样传播。 */
+  template <typename Event>
+  [[nodiscard]] result<void, enqueue_error> try_enqueue(const Event& event) {
+    auto accepted = try_emplace<Event>(event);
+    if (!accepted)
+      return unexpected{accepted.error()};
+    return {};
   }
 
-  /** @brief 在对应事件队列中原地构造事件。 */
+  /** @overload */
+  template <typename Event>
+    requires(!std::is_lvalue_reference_v<Event>)
+  [[nodiscard]] result<void, enqueue_error> try_enqueue(Event&& event) {
+    auto accepted = try_emplace<std::remove_cv_t<Event>>(std::forward<Event>(event));
+    if (!accepted)
+      return unexpected{accepted.error()};
+    return {};
+  }
+
+  /** @brief 复制入队，要求队列开放且有余量。可预期的拒绝用 try_enqueue 处理。 */
+  template <typename Event> void enqueue(const Event& event) { try_enqueue(event).value(); }
+
+  /** @brief 移动入队，接纳条件同复制入口。 */
+  template <typename Event>
+    requires(!std::is_lvalue_reference_v<Event>)
+  void enqueue(Event&& event) {
+    try_enqueue(std::forward<Event>(event)).value();
+  }
+
+  /** @brief 原地构造，要求队列开放且有余量。返回的引用可能因后续入队、派发或清空失效。 */
   template <typename Event, typename... Args> Event& emplace(Args&&... args) {
-    return assure_queue<Event>().emplace(std::forward<Args>(args)...);
+    return *try_emplace<Event>(std::forward<Args>(args)...).value();
   }
 
   /** @brief 立即同步触发一个事件，不经过队列。 */
@@ -101,35 +146,25 @@ public:
 
   /** @brief 派发指定事件类型当前已经入队的事件。派发期间新增事件会留到下一次 update。 */
   template <typename Event> void update() {
-    event_queue<Event>* queue = find_queue<Event>();
-    if (queue != nullptr) {
-      queue->update();
-    }
+    if (queue_base* queue = find_queue<Event>())
+      dispatch_batch({&queue, 1});
   }
 
-  /** @brief 按事件类型首次使用顺序派发全部当前已经入队的事件。 */
-  void update() {
-    const std::size_t initial_size = queue_order_.size();
-    for (std::size_t index = 0; index < initial_size; ++index) {
-      const auto position = queues_.find(queue_order_[index]);
-      if (position != queues_.end()) {
-        position->second->update();
-      }
-    }
-  }
+  /** @brief 在第一个回调前固定所有类型的批次，再按类型首次使用顺序派发。 */
+  void update() { dispatch_batch(queue_order_); }
 
   /** @brief 丢弃指定事件类型的待派发事件，不触发监听者。 */
   template <typename Event> void clear() noexcept {
     event_queue<Event>* queue = find_queue<Event>();
     if (queue != nullptr) {
-      queue->clear();
+      pending_count_ -= queue->clear();
     }
   }
 
   /** @brief 丢弃全部待派发事件，不触发监听者。 */
   void clear() noexcept {
     for (auto& [_, queue] : queues_) {
-      queue->clear();
+      pending_count_ -= queue->clear();
     }
   }
 
@@ -137,47 +172,112 @@ private:
   class queue_base {
   public:
     virtual ~queue_base() = default;
-    virtual void update() = 0;
-    virtual void clear() noexcept = 0;
+    virtual bool freeze() = 0;
+    virtual void dispatch(std::size_t& pending_count) = 0;
+    virtual void finish() noexcept = 0;
+    virtual std::size_t clear() noexcept = 0;
     [[nodiscard]] virtual std::size_t size() const noexcept = 0;
   };
 
-  template <typename Event> class event_queue final : public queue_base {
+  void dispatch_batch(std::span<queue_base* const> queues) {
+    if (!pending_count_)
+      return;
+    // 回调可以创建新类型或再次 update，因此先保存独立的队列指针和各自的批次。
+    using batch_queues = base::small_vector<queue_base*, 8>;
+    batch_queues frozen{base::allocator<queue_base*>{resource_}};
+    frozen.reserve(queues.size());
+    struct batch_scope {
+      batch_queues& queues;
+      ~batch_scope() {
+        for (auto* queue : queues)
+          queue->finish();
+      }
+    } scope{frozen};
+    for (auto* queue : queues) {
+      if (queue->freeze())
+        frozen.push_back(queue);
+    }
+    for (auto* queue : frozen)
+      queue->dispatch(pending_count_);
+  }
+
+  template <typename Event> class typed_event_queue final : public queue_base {
+    struct chunk {
+      explicit chunk(memory_resource* resource) : events(base::allocator<Event>{resource}) {}
+      base::deque<Event> events;
+      std::size_t next = 0;
+    };
+    using chunks = base::list<chunk>;
+
   public:
-    explicit event_queue(memory_resource* resource)
-        : resource_(resource != nullptr ? resource : &base::default_resource()),
-          events_(typename event_list::allocator_type{resource_}), listeners_(resource_) {}
+    explicit typed_event_queue(memory_resource* resource)
+        : pending_(base::allocator<chunk>{resource}), active_(base::allocator<chunks>{resource}),
+          listeners_(resource) {}
 
     [[nodiscard]] core::sink<void(const Event&)> sink() noexcept {
       return core::sink<void(const Event&)>{listeners_};
     }
 
-    void enqueue(const Event& event) { events_.push_back(event); }
-    void enqueue(Event&& event) { events_.push_back(std::move(event)); }
-
     template <typename... Args> Event& emplace(Args&&... args) {
-      return events_.emplace_back(std::forward<Args>(args)...);
+      if (pending_.empty())
+        pending_.emplace_back(pending_.get_allocator().resource());
+      auto& event = pending_.back().events.emplace_back(std::forward<Args>(args)...);
+      ++count_;
+      return event;
     }
 
     void trigger(const Event& event) { listeners_.emit(event); }
 
-    void update() override {
-      event_list pending{typename event_list::allocator_type{resource_}};
-      pending.swap(events_);
-      for (const Event& event : pending) {
-        listeners_.emit(event);
+    bool freeze() override {
+      if (pending_.empty())
+        return false;
+      auto& batch = active_.emplace_back();
+      batch.splice(batch.end(), pending_);
+      return true;
+    }
+
+    void dispatch(std::size_t& pending_count) override {
+      auto& batch = active_.back();
+      for (auto& block : batch) {
+        while (block.next < block.events.size()) {
+          --count_;
+          --pending_count;
+          listeners_.emit(block.events[block.next++]);
+        }
       }
     }
 
-    void clear() noexcept override { events_.clear(); }
-    [[nodiscard]] std::size_t size() const noexcept override { return events_.size(); }
+    void finish() noexcept override {
+      auto& batch = active_.back();
+      // 保留失败事件之后的原批次，再处理回调中新入队的事件。拼接不移动载荷或分配内存。
+      batch.remove_if([](const chunk& block) { return block.next == block.events.size(); });
+      // 回调失败时只可能首块已交付一部分，及时释放已消费载荷。
+      if (!batch.empty()) {
+        auto& first = batch.front();
+        while (first.next != 0) {
+          --first.next;
+          first.events.pop_front();
+        }
+      }
+      pending_.splice(pending_.begin(), batch);
+      active_.pop_back();
+    }
+
+    std::size_t clear() noexcept override {
+      pending_.clear();
+      // 在途引用须活到回调返回，标记尚未派发的事件，由对应批次清理。
+      for (auto& batch : active_)
+        for (auto& block : batch)
+          block.next = block.events.size();
+      return std::exchange(count_, 0);
+    }
+    [[nodiscard]] std::size_t size() const noexcept override { return count_; }
 
   private:
-    using event_list = base::vector<Event>;
-
-    memory_resource* resource_ = nullptr;
-    event_list events_;
+    chunks pending_;
+    base::list<chunks> active_;
     core::signal<void(const Event&)> listeners_;
+    std::size_t count_ = 0;
   };
 
   struct queue_deleter {
@@ -201,7 +301,7 @@ private:
 
   using queue_ptr = std::unique_ptr<queue_base, queue_deleter>;
   using queue_map = base::unordered_map<detail::event_key, queue_ptr>;
-  using queue_order = base::vector<detail::event_key>;
+  using queue_order = base::vector<queue_base*>;
 
   template <typename Event>
   [[nodiscard]] static queue_ptr make_queue_ptr(memory_resource* resource) {
@@ -237,12 +337,24 @@ private:
 
     queue_ptr queue = make_queue_ptr<Event>(resource_);
     auto* raw = static_cast<event_queue<Event>*>(queue.get());
+    queue_order_.push_back(raw);
+    struct rollback_order {
+      queue_order& order;
+      bool committed = false;
+      ~rollback_order() {
+        if (!committed)
+          order.pop_back();
+      }
+    } rollback{queue_order_};
     queues_.emplace(key, std::move(queue));
-    queue_order_.push_back(key);
+    rollback.committed = true;
     return *raw;
   }
 
   memory_resource* resource_ = nullptr;
+  std::size_t capacity_;
+  std::size_t pending_count_ = 0;
+  bool closed_ = false;
   queue_map queues_;
   queue_order queue_order_;
 };
