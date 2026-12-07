@@ -51,7 +51,7 @@ Platform 的 [P11 原型](../records/2026-12-06-greenfield-p11.md)在 Linux 上�
 
 | 阶段与原型 | 要验证的行为 | 尚待确定 |
 | --- | --- | --- |
-| 4–5 · P12（ADR-001） | Data 区分 f32/f64，支持 NaN/Inf 和带显式 payload 路径的 Tagged 值。验证逻辑相等与哈希、局部 Patch 失败原子性，并用固定格式样本验证无损往返或明确拒绝。 | [P12 记录](../records/2026-12-07-greenfield-p12.md)验证原生浮点经两种自描述格式往返及标签失配回滚。按 V-S06 验收逻辑值。已验证默认 64 层以内的树释放，Diff 的预算入口、超限与重试已提交[实现评审](https://github.com/synchronized/caors-core/pull/75)。 |
+| 4–5 · P12（ADR-001） | Data 区分 f32/f64，支持 NaN/Inf 和带显式 payload 路径的 Tagged 值。验证逻辑相等与哈希、局部 Patch 失败原子性，并用固定格式样本验证无损往返或明确拒绝。 | [P12 记录](../records/2026-12-07-greenfield-p12.md)验证原生浮点经两种自描述格式往返及标签失配回滚。按 V-S06 验收逻辑值。已验证默认 64 层以内的树释放，Diff 的预算入口、超限与重试已完成[专项复验](../records/2026-12-07-foundation-integration.md#四项契约的专项复验)。 |
 
 ## 基础模块已确认契约
 

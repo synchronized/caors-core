@@ -25,3 +25,18 @@ Windows x64 的 MSVC 19.41 共享 Release 构建运行 12 组定向 CTest，全�
 Linux 在 GCC 和 Clang 的共享、静态配置及 Clang ASan、UBSan 共六组常规检查通过。Windows 的 MSVC、clang-cl 在共享和静态 Release 四种组合中均通过构建、测试和安装迁移验证。Web 单线程静态构建、Node 测试、安装消费与浏览器 smoke 通过。[Linux](https://github.com/synchronized/caors-core/actions/runs/47675893113) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47675893079) · [Web](https://github.com/synchronized/caors-core/actions/runs/47675893654)
 
 本记录覆盖当前集成批次。基础模块的接口评审见[已确认契约](../plans/greenfield-architecture.md#基础模块已确认契约)，整版发布仍依照 [v0.10.0 交付条件](../versions/v0.10.0.md)。
+
+## 四项契约的专项复验
+
+[实现 PR #75](https://github.com/synchronized/caors-core/pull/75) 基于上述集成版本，验证提交为 `b66b99f5ebd951a418d8ad109e5fe710055d439c`。
+
+| 场景 | 实际观察 |
+| --- | --- |
+| 多态存档 | 多重继承的基类视图与完整对象地址不同。经逻辑值、JSON、MessagePack 恢复后仍为原派生类型，并保留其字段值。 |
+| 名称额度 | 两线程争抢最后一项只成功一次。宿主调低上限后，DLL 可取回已有名称，新增返回 `no_buffer_space`。新名称的存档恢复和插件注册保留该错误，提高额度后重新执行成功。 |
+| 系统取熵 | Linux 注入 I/O 故障、Web 在写入一个字节后抛错，UUIDv4 均传回与平台入口相同的错误。 |
+| 带预算的 Diff | 验证标量、位置序列和 GUID 身份重排。耗尽时返回 `work_limit`，增大预算后可生成补丁并重放得到目标值。此验证覆盖结构计费，未测量帧耗时。 |
+
+Windows x64 MSVC 共享 Release 运行 10 组相关 CTest，Debug 运行名称、逻辑值、DLL 边界 3 组，全部通过。另在空目录安装 Release 包，用独立的 `find_package(caors CONFIG REQUIRED)` 工程编译并运行 `game.contracts`，检查 GUID 返回类型、名称额度错误及 Diff 超限重试。
+
+同一提交的 Linux 六组（含 ASan、UBSan）、Windows 四组及单线程 Web 全部通过。PR #75 已合入 `feature/v0.10-foundation`，合并提交 `3962342a` 的文件树与已验证提交相同。[Linux](https://github.com/synchronized/caors-core/actions/runs/47721297537) · [Windows](https://github.com/synchronized/caors-core/actions/runs/47721297565) · [Web](https://github.com/synchronized/caors-core/actions/runs/47721297622)
