@@ -97,6 +97,8 @@ float distance = caors::math::length(position);
 caors::math::vec3 direction = caors::math::normalized(position);
 ```
 
+对于来自输入设备、资产或工具的浮点向量和四元数，可用 `math::try_normalize(value)`。成功返回单位方向或单位旋转；零输入、NaN 或无穷返回空。若游戏需要把微小输入视为零，调用方按自己的单位设置阈值。
+
 矩阵使用列主序，`m[col][row]` 访问指定元素。旧行主序数组逐元素按 `m[col][row] = old[row * N + col]` 迁移。用 `mat4{0}` 构造零矩阵，`mat4{1}` 构造单位矩阵。
 
 ```cpp
