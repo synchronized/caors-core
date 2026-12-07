@@ -185,8 +185,9 @@ public:
       return *this;
     if (!construct || !destroy || !std::is_nothrow_destructible_v<value_type>) {
       status_ = {meta::registration_errc::invalid_type};
-    } else if (!pending_.add_construction(meta::construction::make_resource_factory<value_type>(
-                   *pending_.resource(), construct, destroy))) {
+    } else if (!pending_.add_construction(
+                   meta::detail::construction_data::make_resource_factory<value_type>(
+                       *pending_.resource(), construct, destroy))) {
       status_ = {meta::registration_errc::duplicate_component};
     }
     return *this;
@@ -203,7 +204,8 @@ public:
                       std::is_const_v<std::remove_reference_t<Arguments>>)) &&
                    ...)) {
       if (!pending_.add_construction(
-              meta::construction::make_constructor<value_type, Arguments...>(*pending_.resource())))
+              meta::detail::construction_data::make_constructor<value_type, Arguments...>(
+                  *pending_.resource())))
         status_ = {meta::registration_errc::duplicate_component};
     } else {
       status_ = {meta::registration_errc::invalid_type};

@@ -133,7 +133,7 @@ public:
     return data_.add_owned_capability(key, std::move(capability));
   }
 
-  [[nodiscard]] std::optional<std::size_t> add_construction(construction&& signature) {
+  [[nodiscard]] std::optional<std::size_t> add_construction(construction_data&& signature) {
     return data_.add_construction(std::move(signature));
   }
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index) {

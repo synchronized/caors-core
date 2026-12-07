@@ -45,6 +45,8 @@
 
 - Jobs 的 `ctx.fail()` 只跳过依赖失败节点的后继。独立分支继续，图在收尾后报告 `failed`。需要停止整张图时，由持有 `job_run` 的调用方请求取消。宿主与插件需一起重编译。[Jobs 关闭与失败传播](docs/reference/jobs.md#驱动与关闭)
 
+- Meta 的 `construction` 可按值复制，并通过副本调用原注册代的构造函数或工厂。句柄布局已调整，宿主与插件需一起重编译。[Meta 参考](docs/reference/meta.md)
+
 - Identity 新增 `string_name::try_intern(text, status)`，连续注册时可保留首个错误。Meta 注册入口已采用该重载。[名称驻留](docs/reference/core.md)
 
 - Data 的文本值改用 `data::value::text()` 构造。无效 UTF-8 在创建值或写入记录字段时返回错误，JSON 与 MessagePack 继续校验读写输入。[迁移说明](docs/guides/upgrade-v0-10.md#构造存档文本)

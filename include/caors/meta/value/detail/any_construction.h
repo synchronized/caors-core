@@ -16,6 +16,7 @@
 namespace caors::meta {
 class construction;
 namespace detail {
+struct construction_data;
 /** @brief 在 Any 的最终存储上构造对象。对象一经构造即由返回值持有。 */
 struct any_construction {
   template <typename T, typename Generate>
@@ -63,6 +64,7 @@ struct any_construction {
 
 private:
   friend class meta::construction;
+  friend struct construction_data;
 
   template <typename T, typename... A>
   static any emplace(meta::type type, caors::memory::memory_resource* resource, A&&... args) {

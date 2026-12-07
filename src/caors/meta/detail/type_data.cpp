@@ -3,7 +3,7 @@
 
 #include "caors/meta/detail/type_data.h"
 #include "caors/containers/vector.h"
-#include "caors/meta/construction.h"
+#include "caors/meta/detail/construction/data.h"
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
@@ -19,13 +19,14 @@ namespace caors::meta::detail {
 
 struct type_details {
   // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
-  static constexpr std::move_iterator<construction*> empty_signatures{};
+  static constexpr std::move_iterator<construction_data*> empty_signatures{};
   explicit type_details(memory::memory_resource* resource, type_id parent = {})
       : bases(0, memory::allocator<parent_cast_ops>{resource}), annotations(*resource),
         properties(0, memory::allocator<property_data>{resource}),
         methods(0, memory::allocator<overload_set_data>{resource}),
-        constructions(empty_signatures, empty_signatures,
-                      memory::allocator<construction>{resource}),
+        construction_records(empty_signatures, empty_signatures,
+                             memory::allocator<construction_data>{resource}),
+        constructions({}, memory::allocator<construction>{resource}),
         nested_types(0, memory::allocator<nested_type_data>{resource}),
         capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {
     if (parent)
@@ -36,6 +37,7 @@ struct type_details {
   metadata_set annotations;
   caors::containers::vector<property_data> properties{};
   caors::containers::vector<overload_set_data> methods{};
+  caors::containers::vector<construction_data> construction_records;
   caors::containers::vector<construction> constructions;
   caors::containers::vector<nested_type_data> nested_types{};
   caors::containers::vector<cap::detail::capability_data> capabilities{};
@@ -90,15 +92,18 @@ void type_data::rebind_resource(memory::memory_resource* resource) {
   auto& source = details_->annotations;
   auto& target = replacement->annotations;
   target.entries_.reserve(source.entries_.size());
+  replacement->properties.reserve(details_->properties.size());
+  replacement->methods.reserve(details_->methods.size());
+  replacement->nested_types.reserve(details_->nested_types.size());
+  replacement->capabilities.reserve(details_->capabilities.size());
+  replacement->construction_records.reserve(details_->construction_records.size());
   replacement->properties.insert(replacement->properties.end(),
                                  std::make_move_iterator(details_->properties.begin()),
                                  std::make_move_iterator(details_->properties.end()));
   replacement->methods.insert(replacement->methods.end(),
                               std::make_move_iterator(details_->methods.begin()),
                               std::make_move_iterator(details_->methods.end()));
-  replacement->constructions.insert(replacement->constructions.end(),
-                                    std::make_move_iterator(details_->constructions.begin()),
-                                    std::make_move_iterator(details_->constructions.end()));
+
   replacement->nested_types.insert(replacement->nested_types.end(),
                                    std::make_move_iterator(details_->nested_types.begin()),
                                    std::make_move_iterator(details_->nested_types.end()));
@@ -106,6 +111,10 @@ void type_data::rebind_resource(memory::memory_resource* resource) {
                                    std::make_move_iterator(details_->capabilities.begin()),
                                    std::make_move_iterator(details_->capabilities.end()));
 
+  replacement->construction_records.insert(
+      replacement->construction_records.end(),
+      std::make_move_iterator(details_->construction_records.begin()),
+      std::make_move_iterator(details_->construction_records.end()));
   for (auto& entry : source.entries_)
     target.entries_.push_back(std::move(entry));
   memory::destroy(details_, resource_);
@@ -189,24 +198,35 @@ bool type_data::members_valid() const noexcept {
   return true;
 }
 
+void type_data::prepare_construction_handles() {
+  if (!details_)
+    return;
+  // 候选可在提交失败后继续编辑，重试时按最终记录地址重建视图。
+  auto& handles = details_->constructions;
+  handles.reserve(details_->construction_records.size());
+  handles.clear();
+  for (const auto& record : details_->construction_records)
+    handles.push_back(construction{record});
+}
+
 std::span<const construction> type_data::constructions() const noexcept {
   return details_ ? std::span<const construction>{details_->constructions}
                   : std::span<const construction>{};
 }
 
 metadata_set& type_data::construction_metadata(std::size_t index) {
-  return details_->constructions.at(index).metadata_;
+  return details_->construction_records.at(index).metadata_;
 }
 
-std::optional<std::size_t> type_data::add_construction(construction&& signature) {
-  auto& entries = ensure_details().constructions;
+std::optional<std::size_t> type_data::add_construction(construction_data&& signature) {
+  auto& entries = ensure_details().construction_records;
   for (const auto& entry : entries) {
-    if (entry.source() != signature.source())
+    if (entry.source_ != signature.source_)
       continue;
     // 工厂以具体函数的调用入口区分，构造函数以参数类型及传递方式区分。
-    const bool duplicate = entry.source() == construction_source::factory
+    const bool duplicate = entry.source_ == construction_source::factory
                                ? entry.invoke_ == signature.invoke_
-                               : std::ranges::equal(entry.parameters(), signature.parameters());
+                               : std::ranges::equal(entry.parameters_, signature.parameters_);
     if (duplicate)
       return std::nullopt;
   }

@@ -183,7 +183,7 @@ public:
     template <typename... A> construction_proxy constructor() {
       if (!can_edit())
         return {*this, 0};
-      return add_construction(construction::make<T, A...>(*pending_.resource()));
+      return add_construction(detail::construction_data::make<T, A...>(*pending_.resource()));
     }
     template <typename... A, typename M> type_registration& constructor(M&& annotation) {
       return constructor<A...>()(std::forward<M>(annotation));
@@ -194,7 +194,7 @@ public:
       if (!can_edit())
         return {*this, 0};
       return add_construction(
-          construction::make_factory<T, Factory>(*pending_.resource(), Factory));
+          detail::construction_data::make_factory<T, Factory>(*pending_.resource(), Factory));
     }
     template <auto Factory, typename M> type_registration& factory(M&& annotation) {
       return factory<Factory>()(std::forward<M>(annotation));
@@ -226,7 +226,7 @@ public:
       return status_ ? nullptr : value;
     }
 
-    construction_proxy add_construction(construction signature) {
+    construction_proxy add_construction(detail::construction_data signature) {
       const auto index = pending_.add_construction(std::move(signature));
       if (!index) {
         status_ = registration_errc::duplicate_component;

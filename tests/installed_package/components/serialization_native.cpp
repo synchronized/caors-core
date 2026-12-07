@@ -54,6 +54,7 @@ int main() {
   constexpr auto id = guid::literal("0df39339-e981-4093-980d-a9afefdb0f48");
   if (types.type<player_save>(id)
           .metadata(ser::record{ser::record_policy::all, 1})
+          .constructor<>()
           .property<&player_save::level>("level")
           .property<&player_save::get_score, &player_save::set_score>("score")
           .commit())
@@ -62,6 +63,12 @@ int main() {
   if (!registry)
     return 1;
   const auto type = registry->resolve<player_save>();
+  if (type.constructions().size() != 1)
+    return 1;
+  const auto ctor = type.constructions().front();
+  const auto player = ctor.invoke(type);
+  if (!player || !player->try_cast<const player_save>())
+    return 1;
   ser::plan_set_builder plans{*registry};
   if (plans.add_root(type, ser::plan_operation::capture | ser::plan_operation::restore_into |
                                ser::plan_operation::replace))

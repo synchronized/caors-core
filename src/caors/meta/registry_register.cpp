@@ -158,6 +158,7 @@ error check_dependencies(const registry& registry, const detail::type_data& cand
 
 [[nodiscard]] error insert_type(detail::registry_state& state,
                                 detail::type_data& candidate, type_id* stored_id) {
+  candidate.prepare_construction_handles();
   const type_id id = candidate.id;
   auto record = memory::make_unique<detail::type_data>(state.resource);
   auto [position, inserted] = state.types.try_emplace(id.value(), std::move(record));

@@ -644,7 +644,7 @@ return builder.type<player>(player_guid).property<&player::health>("health").com
 键来自正式声明时后者为空。缺少属性声明时可补交类型后重试，重复键需要在新的构建器中更正。
 
 `.constructor<Args...>()(M{...})` 和 `.factory<&fn>()(M{...})` 将注解登记到具体构造签名或工厂。
-`type.constructions()` 按声明顺序返回只读签名，每项可用 `source()`、`parameters()` 和
+`type.constructions()` 按声明顺序返回只读签名。可用 `auto ctor = type.constructions().front();` 按值保存已登记的构造入口；句柄只占一个指针，注解由注册表持有。调用方须保证原注册代和原生模块有效；传入另一代的同类型会返回 `invalid_argument`。每项可用 `source()`、`parameters()` 和
 `metadata().find<M>()` 查询。不同签名可各自登记同类型注解。相同参数类型和传递方式的构造函数、
 同一个工厂或同一签名上的重复注解会使整份类型提交失败。调用签名时须持有并传入其所属注册代。
 

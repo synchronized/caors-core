@@ -281,7 +281,8 @@ TEST_CASE("meta type creation - selects constructor and factory independently",
   CHECK(created->value == 3);
   const auto* factory = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(factory);
-  auto factory_value = factory->invoke(type).value();
+  const auto factory_copy = *factory;
+  auto factory_value = factory_copy.invoke(type).value();
   REQUIRE(factory_value.try_cast<const meta_factory_constructor_priority_type>());
   CHECK(factory_value.try_cast<const meta_factory_constructor_priority_type>()->value == 44);
 }

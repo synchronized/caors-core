@@ -5,6 +5,7 @@
 #include "caors/meta/value/detail/any_construction.h"
 #include "caors/meta/registry_ref.h"
 
+#include "caors/meta/detail/construction/data.h"
 #include "caors/meta/detail/type_access.h"
 #include "caors/meta/native_type_ops.h"
 
@@ -12,25 +13,46 @@
 
 namespace caors::meta {
 
+type_id construction::owner() const noexcept { return data_->owner_; }
+
+std::span<const parameter_descriptor> construction::parameters() const noexcept {
+  return data_->parameters_;
+}
+
+construction_source construction::source() const noexcept { return data_->source_; }
+
+const metadata_set& construction::metadata() const noexcept { return data_->metadata_; }
+
+bool construction::belongs_to(type target) const noexcept {
+  const auto signatures = target.constructions();
+  return target.id() == owner() && data_->index_ < signatures.size() &&
+         signatures[data_->index_].data_ == data_;
+}
+
+bool construction::matches(std::span<const argument> args) const noexcept {
+  return data_->matches_ ? data_->matches_(args) : args.empty();
+}
+
 result<any> construction::invoke(const registry_ref& registry, type target,
                                  std::span<any> arguments,
                                  caors::memory::memory_resource* resource) const {
-  if (!registry.owns(target) || !belongs_to(target) || arguments.size() != parameters_.size())
+  if (!registry.owns(target) || !belongs_to(target) ||
+      arguments.size() != data_->parameters_.size())
     return unexpected{error{registration_errc::invalid_argument}};
   for (std::size_t i = 0; i < arguments.size(); ++i) {
     const auto actual = arguments[i].get_type();
-    if (!registry.owns(actual) || actual.id() != parameters_[i].native)
+    if (!registry.owns(actual) || actual.id() != data_->parameters_[i].native)
       return unexpected{error{registration_errc::invalid_type}};
   }
-  if (resource_factory_)
+  if (data_->resource_factory_)
     return call_resource_factory(target, resource);
-  return invoke_(std::move(target), arguments, resource);
+  return data_->invoke_(std::move(target), arguments, resource);
 }
 
 result<any> construction::call_resource_factory(type target,
                                                 caors::memory::memory_resource* resource) const {
-  auto owned =
-      detail::any_construction::adopt(target, resource_factory_(resource), resource, destroy_);
+  auto owned = detail::any_construction::adopt(target, data_->resource_factory_(resource), resource,
+                                               data_->destroy_);
   if (!owned)
     return unexpected{error{registration_errc::invalid_argument}};
   return owned;
@@ -69,9 +91,9 @@ result<any> construction::invoke(type target, std::span<const argument> args,
     return unexpected{error{registration_errc::invalid_argument}};
   if (!arguments_belong_to(target, args) || !matches(args))
     return unexpected{error{registration_errc::invalid_type}};
-  if (resource_factory_)
+  if (data_->resource_factory_)
     return call_resource_factory(target, resource);
-  return invoke_borrowed_(target, args, resource);
+  return data_->invoke_borrowed_(target, args, resource);
 }
 
 std::size_t type::size() const noexcept { return native_ ? native_->size : 0; }

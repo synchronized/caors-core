@@ -132,6 +132,11 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   const auto type = registry.resolve<quantity>();
   const auto signatures = type.constructions();
   REQUIRE(signatures.size() == 3);
+  static_assert(std::is_trivially_copyable_v<meta::construction>);
+  static_assert(sizeof(meta::construction) == sizeof(void*));
+  const auto copied = signatures.front();
+  CHECK(&copied.metadata() == &signatures.front().metadata());
+  CHECK(copied.owner() == type.id());
   REQUIRE(signatures[0].metadata().find<label>());
   REQUIRE(signatures[1].metadata().find<label>());
   REQUIRE(signatures[2].metadata().find<label>());
@@ -152,17 +157,19 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   meta::registry_builder next;
   REQUIRE_FALSE(next.type<quantity>(key_id).constructor<>().commit());
   const auto other = next.build().value();
-  CHECK_FALSE(signatures[0].invoke(other, other.resolve<quantity>(), {}, nullptr));
-  CHECK_FALSE(signatures[0].invoke(other.resolve<quantity>()));
+  CHECK_FALSE(copied.invoke(other, other.resolve<quantity>(), {}, nullptr));
+  CHECK_FALSE(copied.invoke(other.resolve<quantity>()));
 
   int negative = -2;
   std::array args{meta::arg(meta::make_any_ref(registry.resolve<int>(), negative))};
   const auto* checked_factory = type.find_construction(meta::construction_source::factory, args);
   REQUIRE(checked_factory == &signatures[1]);
-  auto rejected = checked_factory->invoke(type, args);
+  const auto factory_copy = *checked_factory;
+  auto rejected = factory_copy.invoke(type, args);
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error() == error{std::make_error_code(std::errc::result_out_of_range)});
-  auto made = signatures[0].invoke(registry, type, {}, nullptr);
+  REQUIRE(copied.invoke(type));
+  auto made = copied.invoke(registry, type, {}, nullptr);
   REQUIRE(made);
   REQUIRE(made->try_cast<const quantity>());
   CHECK(made->try_cast<const quantity>()->value == 42);
