@@ -245,14 +245,14 @@ find_package(caors CONFIG REQUIRED)
 target_link_libraries(your_target PRIVATE caors::caors)
 ```
 
-仅使用基础模块的工具可以按组件接入。安装包提供 `base`、`platform` 和 `memory`，可单独请求或组合请求：
+仅使用基础模块的工具可以按组件接入。安装包提供 `base`、`platform`、`memory`、`containers`、`identity`、`core`、`data` 和 `math`，可单独请求或组合请求：
 
 ```cmake
 find_package(caors CONFIG REQUIRED COMPONENTS base)
 target_link_libraries(your_tool PRIVATE caors::base)
 ```
 
-这三个入口使用同一份 CAORS 库，只向调用方传递基础编译设置。安装后的基础组件可在禁用 GLM 查找时使用；完整 Runtime 的生产构建仍需要 GLM。共享构建中，插件与宿主通过不同的组件入口也能共用默认内存资源。静态构建按单宿主使用。组件选择控制消费依赖，当前仍交付完整库文件。
+八个组件共用同一份 CAORS 库。使用数学 API 的目标链接 `caors::math` 即可获得 GLM 头文件和深度约定。其余七个组件支持在消费端禁用 GLM 查找。完整 Runtime 的生产构建仍需要 GLM。共享构建中，插件与宿主通过不同的组件入口也能共用默认内存资源。静态构建按单宿主使用。组件选择控制消费依赖，当前仍交付完整库文件。
 
 外部工程应将安装前缀加入 `CMAKE_PREFIX_PATH`，不应直接引用 CAORS 源码目录或 producer 构建目录：
 

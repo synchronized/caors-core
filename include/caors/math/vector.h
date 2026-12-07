@@ -6,6 +6,7 @@
 #include "caors/math/types.h"
 
 #include <cmath>
+#include <optional>
 #include <type_traits>
 
 namespace caors::math {
@@ -74,6 +75,29 @@ template <glm::length_t L, typename T>
   const auto magnitude = math::length(value);
   using vector_type = glm::vec<L, std::remove_const_t<decltype(magnitude)>>;
   return magnitude > 0 ? vector_type{value} / magnitude : vector_type{0};
+}
+
+/** @brief 返回浮点向量的单位方向。零向量或任一非有限分量返回空。 */
+template <glm::length_t L, typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<glm::vec<L, T>>
+try_normalize(const glm::vec<L, T>& value) noexcept {
+  T scale{};
+  for (glm::length_t i = 0; i < L; ++i) {
+    if (!std::isfinite(value[i]))
+      return std::nullopt;
+    const T magnitude = std::abs(value[i]);
+    if (magnitude > scale)
+      scale = magnitude;
+  }
+  if (scale == T{})
+    return std::nullopt;
+
+  // 将最大绝对分量缩放到 1，避免平方和溢出或全部下溢成零。
+  glm::vec<L, T> scaled{};
+  for (glm::length_t i = 0; i < L; ++i)
+    scaled[i] = value[i] / scale;
+  return scaled / glm::length(scaled);
 }
 
 template <typename T>

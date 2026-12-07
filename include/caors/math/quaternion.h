@@ -31,6 +31,16 @@ template <typename T> [[nodiscard]] inline quat_t<T> normalized(const quat_t<T>&
   return glm::normalize(value);
 }
 
+/** @brief 返回单位旋转四元数。四个分量全零或任一分量非有限时返回空。 */
+template <typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<quat_t<T>> try_normalize(const quat_t<T>& value) noexcept {
+  const auto unit = try_normalize(vec4_t<T>{value.x, value.y, value.z, value.w});
+  if (!unit)
+    return std::nullopt;
+  return quat_t<T>{unit->w, unit->x, unit->y, unit->z};
+}
+
 /** @brief 对两个单位四元数做最短弧归一化线性插值，参数须位于 [0, 1]。 */
 template <typename T>
 [[nodiscard]] inline quat_t<T> nlerp(const quat_t<T>& from, const quat_t<T>& to, T t) noexcept {
