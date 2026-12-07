@@ -19,6 +19,62 @@ template <handedness Hand, clip_depth Depth> void check_corners() {
   CHECK(nearly_equal(*matrix * dvec4{6, 0, sign, 1}, dvec4{1, 1, 1, 1}));
 }
 
+template <handedness Hand, clip_depth Depth> void check_perspective_planes() {
+  constexpr double sign = Hand == handedness::right ? -1. : 1.;
+  constexpr double near_depth = Depth == clip_depth::zero_to_one ? 0. : -1.;
+  constexpr double inf = std::numeric_limits<double>::infinity();
+  for (double far_z : {8., inf}) {
+    const auto projection = try_perspective<Hand, Depth>(pi_v<double> / 2., 2., 1., far_z);
+    REQUIRE(projection);
+    const auto near_clip = *projection * dvec4{2., 1., sign, 1.};
+    CHECK(nearly_equal(near_clip, dvec4{1., 1., near_depth, 1.}));
+    const double distance = std::isinf(far_z) ? 1024. : far_z;
+    const auto clip = *projection * dvec4{0., 0., sign * distance, 1.};
+    CHECK(clip.w == distance);
+    const double expected = std::isinf(far_z) ? 1. - (1. - near_depth) / distance : 1.;
+    CHECK(nearly_equal(clip.z / clip.w, expected));
+  }
+}
+
+TEST_CASE("受检透视投影保留四种坐标约定下的有限与无限远面", "[math]") {
+  check_perspective_planes<handedness::right, clip_depth::zero_to_one>();
+  check_perspective_planes<handedness::left, clip_depth::zero_to_one>();
+  check_perspective_planes<handedness::right, clip_depth::negative_one_to_one>();
+  check_perspective_planes<handedness::left, clip_depth::negative_one_to_one>();
+}
+
+TEST_CASE("受检透视投影仅允许远面取正无穷，并拒绝退化相机", "[math]") {
+  const float inf = std::numeric_limits<float>::infinity();
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  for (float v : {nan, inf, -inf, 0.f, -1.f}) {
+    CHECK_FALSE(try_perspective(v, 1.f, 1.f, 2.f));
+    CHECK_FALSE(try_perspective(1.f, v, 1.f, 2.f));
+    CHECK_FALSE(try_perspective(1.f, 1.f, v, 2.f));
+  }
+  for (float far_z : {nan, -inf, -1.f, 0.5f, 1.f})
+    CHECK_FALSE(try_perspective(1.f, 1.f, 1.f, far_z));
+  CHECK_FALSE(try_perspective(pi, 1.f, 1.f, 2.f));
+  CHECK_FALSE(try_perspective(4.f, 1.f, 1.f, 2.f));
+  CHECK(try_perspective(1.f, 1.f, 1.f, inf));
+}
+
+TEST_CASE("受检透视投影容纳可表示的极值并拒绝系数溢出", "[math]") {
+  const double max = std::numeric_limits<double>::max();
+  const double tiny = std::numeric_limits<double>::min();
+  for (double near_z : {tiny, max / 4.}) {
+    const auto projection = try_perspective(1., 1., near_z, near_z * 2.);
+    REQUIRE(projection);
+    CHECK((*projection)[2][2] == -2.);
+    CHECK((*projection)[3][2] == -2. * near_z);
+  }
+  CHECK_FALSE(try_perspective(std::numeric_limits<double>::denorm_min(), 1., 1., 2.));
+  CHECK_FALSE(try_perspective(1., std::numeric_limits<double>::denorm_min(), 1., 2.));
+  CHECK_FALSE(try_perspective(std::nextafter(pi_v<double>, 0.), max, 1., 2.));
+  CHECK_FALSE(try_perspective<handedness::left, clip_depth::negative_one_to_one>(
+      1., 1., max, std::numeric_limits<double>::infinity()));
+  CHECK_FALSE(try_perspective(1., 1., max * 0.75, max));
+}
+
 TEST_CASE("受检正交投影保留有向边界、手系与裁剪深度", "[math]") {
   check_corners<handedness::right, clip_depth::zero_to_one>();
   check_corners<handedness::left, clip_depth::zero_to_one>();
