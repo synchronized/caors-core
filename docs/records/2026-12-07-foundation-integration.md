@@ -332,3 +332,11 @@ Windows x64 MSVC 共享 Release 的 `caors.math.basic` 和单线程 Emscripten �
 ### Data 文本的编码检查时点
 
 Windows x64 MSVC 共享 Release 与单线程 Emscripten 静态 Release 的独立消费工程只请求 `serialization_format`。分别把两个字节 `C3 A9` 和单字节 `E9` 传给 `data::value(std::string_view)` 和记录字段名，两组都能从内存值中读回原字节。自描述 JSON 和 MessagePack 均能写出前者，均拒绝写出后者；检查字段名时字段内容固定为布尔值，以区分字段名与内容的错误。[值构造](../../include/caors/data/value.h) · [JSON 格式测试](../../tests/serialization/value/value_json_test.cpp)
+
+### Windows 下返回扩展对齐值的协程
+
+在 `a0c786c3` 的 [Windows 定向矩阵](https://github.com/synchronized/caors-core/actions/runs/47857250590)中，Clang 共享和静态两种构建均在 `caors.async.runtime` 出现访问异常。本机使用同版 clang-cl 19.1.7 和 MSVC 14.41 标准库，将静态构建的问题定位到工作线程恢复返回 `alignas(64)` 值的成员协程。帧资源已提供所需对齐，但该标准库调用 Clang 内建函数转换 promise 和帧地址时传入了零对齐。Async 在此工具链上双向使用实际 promise 对齐。[帧实现](../../include/caors/async/task.h)
+
+补充的用例让返回 64 字节对齐值的子协程挂起一轮，父协程恢复后也返回同类值。本机 clang-cl 19.1.7 的共享和静态 Release 分别连续 10 次通过含该用例的整组 Async 测试。Windows MSVC 共享 Release 的同一组测试和单线程 Emscripten 静态 Release 的协议测试也通过。[帧测试](../../tests/async/runtime/frame_resource_test.cpp)
+
+同一提交的 [Linux 常规矩阵](https://github.com/synchronized/caors-core/actions/runs/47857239118)和 [Linux Stress](https://github.com/synchronized/caors-core/actions/runs/47857611539)在 ASan 插桩覆盖检查处发现独立类型声明测试遗漏。已为该目标接上现有 ASan 配置，并用本机 Clang 工程验证覆盖检查；这些远端运行均早于修正。

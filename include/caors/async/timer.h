@@ -29,7 +29,7 @@ struct timer_environment : std::suspend_never {
   promise_base* promise{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
-    promise = &h.promise();
+    promise = &detail::frame_promise(h);
     return false;
   }
   promise_base& await_resume() const noexcept { return *promise; }
@@ -104,7 +104,7 @@ private:
 struct timer_wait : std::suspend_always {
   task_timer& timer;
   template <class P> bool await_suspend(std::coroutine_handle<P> h) const noexcept {
-    return timer.wait({h, &h.promise()});
+    return timer.wait({h, &detail::frame_promise(h)});
   }
 };
 struct cancel_timer {

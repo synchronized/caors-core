@@ -146,10 +146,33 @@ TEST_CASE("创建帧失败时调用点收到 bad_alloc，作用域与执行器�
 }
 #endif
 
-#if CAORS_HAS_BACKGROUND_THREADS
 struct alignas(64) aligned_result {
   int value;
 };
+task<aligned_result> aligned_child() {
+  if (!(co_await yield{}))
+    co_return aligned_result{-1};
+  co_return aligned_result{41};
+}
+task<aligned_result> aligned_parent() {
+  auto child = co_await aligned_child();
+  co_return aligned_result{child.value + 1};
+}
+
+TEST_CASE("过对齐的父子协程挂起后可以取得彼此的 promise 和返回值", "[p05][frame]") {
+  async_runtime rt;
+  manual_executor home{1, 1};
+  auto h = rt.root_scope().spawn(aligned_parent(), executor_ref{home});
+  REQUIRE(h);
+  REQUIRE(home.poll() == 1);
+  REQUIRE_FALSE(h->ready());
+  REQUIRE(home.poll() == 1);
+  REQUIRE(h->ready());
+  CHECK(std::move(*h).get().value == 42);
+  CHECK(rt.drained());
+}
+
+#if CAORS_HAS_BACKGROUND_THREADS
 struct script {
   task<aligned_result> run(frame_resource, int value) const { co_return aligned_result{value}; }
 };

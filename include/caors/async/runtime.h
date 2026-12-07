@@ -216,7 +216,7 @@ private:
 
 namespace detail {
 template <class P> bool scope_join::await_suspend(std::coroutine_handle<P> h) {
-  auto& p = h.promise();
+  auto& p = detail::frame_promise(h);
   if (&target.runtime_ != p.runtime)
     raise(std::logic_error{"cannot join a foreign scope"});
   for (auto* owner = p.owner; owner; owner = owner->parent_)
@@ -365,7 +365,7 @@ template <class T, bool Shared> struct result_awaiter {
       registration{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) {
-    auto& p = h.promise();
+    auto& p = detail::frame_promise(h);
     if (!state || state->runtime_token != p.runtime->root_scope().stop_.get_token())
       raise(std::logic_error{"invalid or foreign operation"});
     if (state->ready.load(std::memory_order_acquire))
@@ -442,7 +442,7 @@ result<join_handle<T>, execution::submit_error> scope::spawn(task<T>&& input,
     return unexpected{execution::submit_error::invalid};
   using state_type = detail::operation_state<T>;
   auto h = input.frame_;
-  auto& p = h.promise();
+  auto& p = detail::frame_promise(h);
   detail::frame root{h, &p};
   execution::work_item start{[root]() noexcept {
     if (root.promise->token.stop_requested())
