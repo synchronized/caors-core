@@ -377,6 +377,8 @@ caors::containers::vector<int> values{caors::memory::allocator<int>{&pool}};
 
 并发加载资源时，可以创建一个 `memory::memory_budget` 限制所有在途任务占用的总字节数。调用 `try_reserve(bytes)` 成功后，将返回的 `reservation` 移入任务，任务结束或取消时，凭证随析构归还额度。额度不足会立即返回空凭证，由调用方决定何时重试。凭证可以活过创建预算的对象。[字节预算公共头](../../include/caors/memory/memory_budget.h)
 
+场景在接收加载任务时先调用 `try_reserve(bytes)`，再将凭证移入任务。卸载时由场景关闭任务入口，并与并发提交同步。此前接纳的任务可以完成或取消，凭证随任务销毁而归还；提交被拒绝时也要释放凭证。预算对象只负责核算字节，在途任务如需分阶段追加额度，由场景的同一入口决定是否接纳。
+
 ### 作用域 Arena
 
 `caors/memory/arena_resource.h` 提供 `memory::arena_resource` 和 `memory::arena_scope`。Arena 借用上游 PMR，默认使用 Memory 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
