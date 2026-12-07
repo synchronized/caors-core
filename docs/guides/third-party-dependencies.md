@@ -14,8 +14,8 @@
 
 GLM 是 Math 的公共头文件依赖。链接 `caors::caors` 会取得 GLM 头文件和统一的投影配置。
 默认从锁定归档准备头文件，随 CAORS 安装头文件和上游许可证。离线首次构建需要预填 GLM 缓存。
-父工程也可提供同版本的 `glm::glm-header-only` 目标和 `glm_VERSION`，此时安装包通过
-`find_dependency(glm ... EXACT CONFIG)` 复用外部包。两种方式均使用纯头文件实现。
+父工程也可提供同版本的 `glm::glm-header-only` 目标和 `glm_VERSION`，此时安装包在请求聚合入口时通过
+`find_dependency(glm ... EXACT CONFIG)` 复用外部包。仅请求[基础组件](build.md#安装)时无需查找 GLM。两种方式均使用纯头文件实现。
 
 Catch2 只用于测试，ctrack 只用于基准；不是核心库运行时或安装包的传递依赖。
 父项目已提供对应目标时优先复用；Catch2 必须同时有 Catch2::Catch2 与 Catch2::Catch2WithMain，

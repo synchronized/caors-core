@@ -21,7 +21,8 @@ else()
     FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h" PATTERN "*.inl")
   install(FILES "${glm_source}/copying.txt" DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/caors/glm")
 endif()
-install(TARGETS caors_glm EXPORT caorsTargets)
+install(TARGETS caors_glm EXPORT caorsGlmTargets)
+install(EXPORT caorsGlmTargets NAMESPACE caors:: DESTINATION "${CAORS_INSTALL_CMAKEDIR}")
 
 # 仅在启用对应开发目标时准备测试和基准依赖。
 if(CAORS_BUILD_TESTING AND BUILD_TESTING)

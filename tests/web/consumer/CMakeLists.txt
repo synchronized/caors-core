@@ -4,6 +4,7 @@
 cmake_minimum_required(VERSION 3.23)
 project(caors_web_consumer LANGUAGES CXX)
 enable_testing()
+add_subdirectory(../../installed_package/components components)
 find_package(caors CONFIG REQUIRED)
 add_executable(caors_web_consumer main.cpp)
 target_link_libraries(caors_web_consumer PRIVATE caors::caors)
