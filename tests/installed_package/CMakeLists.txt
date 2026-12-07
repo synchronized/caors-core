@@ -11,5 +11,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
 else()
   # 缩短仓内消费工程的中间路径，供 Windows MSBuild 在嵌套工作树中构建。
   add_subdirectory(components "${PROJECT_BINARY_DIR}/tests/components")
-  add_subdirectory(math_component)
+  add_subdirectory(math_component "${PROJECT_BINARY_DIR}/tests/math_cons")
+  add_subdirectory(math_meta_component "${PROJECT_BINARY_DIR}/tests/math_meta_cons")
 endif()

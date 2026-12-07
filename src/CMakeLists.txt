@@ -102,6 +102,7 @@ caors_add_component(data caorsFoundationTargets caors_core caors_containers)
 caors_add_component(events caorsFoundationTargets caors_core caors_containers)
 caors_add_component(diagnostics caorsFoundationTargets caors_containers)
 caors_add_component(math caorsGlmTargets caors_base caors_glm)
+caors_add_component(math_meta caorsGlmTargets caors_math caors_core)
 install(EXPORT caorsFoundationTargets NAMESPACE caors:: DESTINATION ${CAORS_INSTALL_CMAKEDIR})
 
 caors_target_compile_warnings(${TARGET_NAME})

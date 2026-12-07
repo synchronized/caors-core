@@ -139,6 +139,13 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   CHECK(restored.rotation == local.rotation);
   CHECK(restored.scale == local.scale);
   CHECK(math::to_matrix(restored) == math::to_matrix(local));
+
+  // 游戏与编辑器共用存档注册代，读档后可直接用同一组属性修改对象。
+  const auto translation = type.find_property("translation");
+  const auto instance = meta::make_any_ref(type, restored);
+  REQUIRE(translation.try_get<vec3>(instance) == local.translation);
+  REQUIRE(translation.try_set(instance, vec3{7, 8, 9}));
+  CHECK(restored.translation == vec3{7, 8, 9});
 }
 
 TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", "[serialization][math]") {

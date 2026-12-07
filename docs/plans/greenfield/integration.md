@@ -2,9 +2,9 @@
 document_id: caors.greenfield.integration-design
 version: "0.07"
 design_status: candidate
-implementation_status: not_started
-validation_status: not_validated
-updated: 2026-12-06
+implementation_status: in_progress
+validation_status: partially_validated
+updated: 2026-12-07
 ---
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 CAORS contributors -->
@@ -24,4 +24,4 @@ updated: 2026-12-06
 | memory_diagnostics | Memory, Diagnostics | 独立缓冲，静止安装/卸载，重入丢弃 |
 | memory_containers | Memory, Containers | 调用方资源拥有式快照，容量变化有界重试 |
 
-适配器之间默认不互依赖。math_meta 若需 math_identity 的特化头，应显式允许该单向适配器边；本版选择允许 math_meta→math_identity、math_serialization→math_identity（后者仅当需要身份），不得重复定义 traits。宿主负责安装与关闭顺序，适配器不建立全局服务。验收 V-G01 单适配器独立消费；V-G02 拒绝、取消、注销、代码寿命；V-G03 数学分量与 traits ODR；V-G04 观测递归与快照一致性。未执行。
+适配器之间默认不互依赖。math_meta 若需 math_identity 的特化头，应显式允许该单向适配器边；本版选择允许 math_meta→math_identity、math_serialization→math_identity（后者仅当需要身份），不得重复定义 traits。宿主负责安装与关闭顺序，适配器不建立全局服务。验收 V-G01 单适配器独立消费；V-G02 拒绝、取消、注销、代码寿命；V-G03 数学分量与 traits ODR；V-G04 观测递归与快照一致性。数学反射的独立安装消费、数学字段和存档恢复已在本地复验，见[数学反射与存档恢复](../../records/2026-12-07-foundation-integration.md#数学反射与存档恢复)。其余适配器及跨模块的完整验收仍在计划内。

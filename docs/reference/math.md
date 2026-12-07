@@ -35,7 +35,7 @@
 `types.h` 汇集基础类型别名。几何类型可分别包含 `geometry/` 下的 `aabb.h`、`sphere.h`、`plane.h`、`frustum.h`、`ray.h`、`triangle.h`。反射注册和序列化记录使用独立适配头：
 
 ```cpp
-#include <caors/registration/math.h>
+#include <caors/integration/math_meta.h>
 #include <caors/serialization/math_records.h>
 ```
 
@@ -247,33 +247,23 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 ### 反射属性注册
 
-`caors/registration/math.h` 提供 `caors::math::register_meta_types(registry)`，将内建数学值类型登记到指定实例。重复调用保留该实例中已有的登记。
+编辑器在 CMake 中请求组件 `math_meta`，链接 `caors::math_meta`。在宿主构建注册表时调用一次：
 
 ```cpp
-caors::error status = caors::math::register_meta_types(registry);
+caors::meta::registry_builder builder;
+if (auto status = caors::integration::register_math_types(builder))
+  return status;
+// 业务类型也在此阶段登记，最后统一 build()。
+auto registry = builder.build();
 ```
 
-默认批量注册只注册 float 短名类型，避免把所有标量组合自动塞进目标 registry。需要 double/int
-别名时，显式调用对应模板注册函数：
+批量入口登记单精度数学类型和 `transform`。需要额外类型时，在冻结前调用
+`integration::register_math_type<math::dvec3>(builder)` 等单类型入口。两种入口都采用内建名称与稳定 GUID。
+重复登记或遇到冲突时检查返回值，创建新构建器后重试。调用方持有冻结代期间，可读取和写入原生对象的反射属性。
 
-```cpp
-caors::math::register_vec3<double>(registry);        // caors.math.dvec3
-caors::math::register_vec2<std::int32_t>(registry);  // caors.math.ivec2
-```
-
-float 默认注册内容：
-
-- `vec2`、`vec3`、`vec4`：注册 `x/y/z/w` 分量属性。
-- `quat`：注册 `(x, y, z, w)` 分量属性，其中 `w` 是标量部分。
-- `transform` 的反射和持久化共用三个字段名。`translation` 和 `scale` 使用三维向量，`rotation` 使用四元数。
-- `rect`：注册 `position` 和 `size` 属性。
-- `aabb`：注册 `min` 和 `max` 属性。
-- `ray`：注册 `origin` 和 `direction` 属性。
-- `sphere`：注册 `center` 和 `radius` 属性。
-- `plane`：注册 `normal` 和 `distance` 属性。
-- `frustum`：注册 `left/right/bottom/top/near/far` 六个裁剪平面属性。
-- `triangle` 注册 `a`、`b`、`c` 三个顶点属性。
-- `mat2/3/4` 在旧反射注册入口只登记类型身份。持久化矩阵时使用上面的冻结记录，列名和列内分量共同定义元素位置。
+游戏通过反射恢复存档中的原生对象时，每代只调用一次上面的 `serialization::register_math_records(builder)`。
+它一次提供相同的字段描述和版本 1 存档元数据，编辑器也可在这一代修改对象。
+仅将 JSON 或 MessagePack 解析为逻辑值时无需登记数学类型。只做数学计算时链接 `caors::math` 即可。
 
 ## 当前边界
 

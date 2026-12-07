@@ -196,3 +196,9 @@ Windows x64 MSVC 19.41 共享 Release 运行 `caors_jobs_scheduler_test "[jobs.f
 在 `6f0520e1` 上验证节点在正常返回、报告失败和请求取消三种情况下均归还临时空间。同一线程嵌套轮询另一张图时，外层节点的对象仍然有效；后续节点可以复用回滚后的地址。两个并行 worker 同时借用时取得不同资源。固定分块归约验证了空输入发布初值、尾块不足时按块序合并，以及部分块算完后取消时保留原输出。[调度器用例](../../tests/jobs/scheduler/scheduler_test.cpp)
 
 Windows x64 MSVC 19.41 共享 Release 的专项用例通过 133 个断言，`caors.jobs.scheduler` 整组连续通过 25 次。单线程 Emscripten 静态 Release 的专项用例通过 125 个断言，`caors.web.protocol` 通过。外部程序从全新 Windows 安装包链接 `caors::caors`，在节点中使用 PMR 容器，核对计算结果并排空调度器。1、2、4 个 worker 的吞吐及尾延迟见[同机测量](../../benchmarks/results/2026-12-07-jobs-scratch.md)。Linux 并发与 sanitizer 随运行模块合并前的集成批次复验。
+
+### 数学反射与存档恢复
+
+从独立安装目录配置两个 Windows x64 MSVC 19.41 共享 Release 工程。只请求 `math` 的工程完成投影计算；只请求 `math_meta` 的工程冻结注册表后，通过反射把 `vec3.x` 从 1 改为 4，并找到 `transform` 的平移、旋转和缩放字段。两个工程均未导入聚合目标。单线程 Emscripten 静态 Release 安装包也通过相同的编辑器用例。[Math 消费](../../tests/installed_package/math_component/math.cpp) [编辑器消费](../../tests/installed_package/math_meta_component/editor.cpp)
+
+Windows 的数学反射用例通过 89 个断言，覆盖注册代隔离、分量和几何字段、矩阵列以及可选的双精度和整数类型。数学序列化用例通过 155 个断言。恢复变换时只登记一次存档记录，分别从 JSON 和 MessagePack 恢复原生 `transform` 后，用同一注册代读取并改写其平移字段。既有的标量精度和固定 GUID 往返用例一并复验。数学基准已改用冻结代构造反射调用的实参，`caors_benchmarks 2` 完整运行通过，仅用于验证调用路径。Linux 安装消费与整版矩阵留到集成验收。[数学反射](../../tests/math/meta/registration_test.cpp) [存档用例](../../tests/serialization/math/math_record_test.cpp)

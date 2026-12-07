@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 数学反射由 `caors/registration/math.h`（含 `caors/math/registration.h` 转发入口）迁至 `caors/integration/math_meta.h`。编辑器链接 `caors::math_meta`，改在 `registry_builder` 上调用 `integration::register_math_types` 并冻结；游戏存档沿用 `serialization::register_math_records`，同一代只需登记一次。[数学适配](docs/reference/math.md#反射属性注册)
+
 - Jobs 新增 `job_context::scratch_resource()`。同步节点可借用本线程的 PMR 临时存储，返回时自动回滚。宿主和插件需一起重编译。[节点临时内存](docs/reference/jobs.md#节点临时内存)
 
 - Jobs 的 `ctx.fail()` 只跳过依赖失败节点的后继。独立分支继续，图在收尾后报告 `failed`。需要停止整张图时，由持有 `job_run` 的调用方请求取消。宿主与插件需一起重编译。[Jobs 关闭与失败传播](docs/reference/jobs.md#驱动与关闭)

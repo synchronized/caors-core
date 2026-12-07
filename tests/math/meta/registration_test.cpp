@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/registration/math.h"
+#include "caors/integration/math_meta.h"
 #include "caors/meta.h"
 
 #include <catch2/catch_all.hpp>
 #include <cstdint>
 
 TEST_CASE("math - meta registration helper registers built in math types", "[math][meta]") {
-  caors::meta::registry registry;
-  REQUIRE(caors::math::register_meta_types(registry).succeeded());
-  REQUIRE(caors::math::register_meta_types(registry).succeeded());
+  caors::meta::registry_builder first, second;
+  REQUIRE_FALSE(caors::integration::register_math_types(first));
+  auto registry = first.build().value();
+  auto empty = second.build().value();
+  CHECK_FALSE(empty.resolve("caors.math.vec3"));
+  CHECK_FALSE(registry.resolve("caors.math.dvec3"));
+  caors::meta::registry_builder another;
+  REQUIRE_FALSE(caors::integration::register_math_types(another));
+  auto other = another.build().value();
+  CHECK_FALSE(registry.resolve<glm::vec3>().same_context_type(other.resolve<glm::vec3>()));
+  CHECK(registry.resolve<glm::vec3>().same_context_type(
+      registry.resolve(caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"))));
 
-  caors::meta::registry other;
-  CHECK_FALSE(caors::meta::find<caors::math::vec3>(other));
-  REQUIRE(caors::math::register_meta_types(other).succeeded());
-  CHECK(other.size() == registry.size());
-  CHECK_FALSE(caors::meta::find<caors::math::vec3>(registry).same_context_type(
-      caors::meta::find<caors::math::vec3>(other)));
-
-  const caors::meta::type vec3_type = caors::meta::find<caors::math::vec3>(registry);
+  const caors::meta::type vec3_type = registry.resolve<caors::math::vec3>();
   REQUIRE(vec3_type);
   CHECK(vec3_type.name() == "caors.math.vec3");
   CHECK(vec3_type.properties().size() == 3);
@@ -40,18 +42,18 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   CHECK(x.try_set<float>(caors::meta::make_any_ref(vec3_type, value), 4.0F));
   CHECK(value.x == 4.0F);
 
-  const caors::meta::type quat_type = caors::meta::find<caors::math::quat>(registry);
+  const caors::meta::type quat_type = registry.resolve<caors::math::quat>();
   REQUIRE(quat_type);
   CHECK(quat_type.find_property("w"));
 
-  const auto triangle_type = caors::meta::find<caors::math::triangle>(registry);
+  const auto triangle_type = registry.resolve<caors::math::triangle>();
   REQUIRE(triangle_type);
   CHECK(triangle_type.properties().size() == 3);
   for (auto name : {"a", "b", "c"})
     CHECK(triangle_type.find_property(name).get_type().id() == vec3_type.id());
-  CHECK(caors::meta::find<glm::mat2>(registry).name() == "caors.math.mat2");
+  CHECK(registry.resolve<glm::mat2>().name() == "caors.math.mat2");
 
-  const auto transform_type = caors::meta::find<caors::transform>(registry);
+  const auto transform_type = registry.resolve<caors::transform>();
   REQUIRE(transform_type);
   CHECK(transform_type.name() == "caors.math.transform");
   CHECK(transform_type.properties().size() == 3);
@@ -59,24 +61,24 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   CHECK(transform_type.find_property("rotation").get_type().id() == quat_type.id());
   CHECK(transform_type.find_property("scale").get_type().id() == vec3_type.id());
 
-  const caors::meta::type rect_type = caors::meta::find<caors::math::rect>(registry);
+  const caors::meta::type rect_type = registry.resolve<caors::math::rect>();
   REQUIRE(rect_type);
   const caors::meta::property position = rect_type.find_property("position");
   REQUIRE(position);
   CHECK(position.get_type().id() == caors::type_id_of<caors::math::vec2>());
 
-  const caors::meta::type aabb_type = caors::meta::find<caors::math::aabb>(registry);
+  const caors::meta::type aabb_type = registry.resolve<caors::math::aabb>();
   REQUIRE(aabb_type);
   const caors::meta::property minimum = aabb_type.find_property("min");
   REQUIRE(minimum);
   CHECK(minimum.get_type().id() == caors::type_id_of<caors::math::vec3>());
 
-  const caors::meta::type mat4_type = caors::meta::find<caors::math::mat4>(registry);
+  const caors::meta::type mat4_type = registry.resolve<caors::math::mat4>();
   REQUIRE(mat4_type);
   CHECK(mat4_type.name() == "caors.math.mat4");
-  CHECK(mat4_type.properties().size() == 0);
+  CHECK(mat4_type.find_property("columns"));
 
-  const caors::meta::type ray_type = caors::meta::find<caors::math::ray>(registry);
+  const caors::meta::type ray_type = registry.resolve<caors::math::ray>();
   REQUIRE(ray_type);
   CHECK(ray_type.name() == "caors.math.ray");
   CHECK(ray_type.properties().size() == 2);
@@ -85,19 +87,19 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
   CHECK(ray_type.find_property("direction").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
 
-  const caors::meta::type sphere_type = caors::meta::find<caors::math::sphere>(registry);
+  const caors::meta::type sphere_type = registry.resolve<caors::math::sphere>();
   REQUIRE(sphere_type);
   CHECK(sphere_type.find_property("center").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
   CHECK(sphere_type.find_property("radius").get_type().name() == "float");
 
-  const caors::meta::type plane_type = caors::meta::find<caors::math::plane>(registry);
+  const caors::meta::type plane_type = registry.resolve<caors::math::plane>();
   REQUIRE(plane_type);
   CHECK(plane_type.find_property("normal").get_type().id() ==
         caors::type_id_of<caors::math::vec3>());
   CHECK(plane_type.find_property("distance").get_type().name() == "float");
 
-  const caors::meta::type frustum_type = caors::meta::find<caors::math::frustum>(registry);
+  const caors::meta::type frustum_type = registry.resolve<caors::math::frustum>();
   REQUIRE(frustum_type);
   CHECK(frustum_type.name() == "caors.math.frustum");
   CHECK(frustum_type.properties().size() == 6);
@@ -105,47 +107,61 @@ TEST_CASE("math - meta registration helper registers built in math types", "[mat
         caors::type_id_of<caors::math::plane>());
 }
 
-TEST_CASE("math - meta registration helper supports scalar template aliases", "[math][meta]") {
-  caors::meta::registry registry;
-  REQUIRE(caors::math::register_vec2<double>(registry).succeeded());
-  REQUIRE(caors::math::register_vec3<std::int32_t>(registry).succeeded());
-  REQUIRE(caors::math::register_rect<std::int32_t>(registry).succeeded());
-  REQUIRE(caors::math::register_ray<double>(registry).succeeded());
-  REQUIRE(caors::math::register_sphere<double>(registry).succeeded());
-  REQUIRE(caors::math::register_plane<double>(registry).succeeded());
-  REQUIRE(caors::math::register_frustum<double>(registry).succeeded());
+TEST_CASE("数学类型重复或与已有 GUID 冲突时返回错误", "[math][meta]") {
+  caors::meta::registry_builder duplicate;
+  REQUIRE_FALSE(caors::integration::register_math_type<glm::vec3>(duplicate));
+  CHECK(caors::integration::register_math_type<caors::vec3>(duplicate));
 
-  const caors::meta::type dvec2_type = caors::meta::find<caors::math::dvec2>(registry);
+  struct other_type {};
+  caors::meta::registry_builder conflict;
+  auto other = conflict.type<other_type>(
+      caors::guid::literal("aeade0ca-3df1-4b81-b8d6-85a1f0d92a56"), "other");
+  REQUIRE_FALSE(other.commit());
+  CHECK(caors::integration::register_math_types(conflict));
+}
+
+TEST_CASE("math - meta registration helper supports scalar template aliases", "[math][meta]") {
+  caors::meta::registry_builder builder;
+  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dvec2>(builder));
+  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::ivec3>(builder));
+  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::irect>(builder));
+  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dray>(builder));
+  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dsphere>(builder));
+  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dplane>(builder));
+  REQUIRE_FALSE(caors::integration::register_math_type<caors::math::dfrustum>(builder));
+  auto registry = builder.build().value();
+
+  const caors::meta::type dvec2_type = registry.resolve<caors::math::dvec2>();
   REQUIRE(dvec2_type);
   CHECK(dvec2_type.name() == "caors.math.dvec2");
   CHECK(dvec2_type.properties().size() == 2);
 
-  const caors::meta::type ivec3_type = caors::meta::find<caors::math::ivec3>(registry);
+  const caors::meta::type ivec3_type = registry.resolve<caors::math::ivec3>();
   REQUIRE(ivec3_type);
   CHECK(ivec3_type.name() == "caors.math.ivec3");
   CHECK(ivec3_type.properties().size() == 3);
 
-  const caors::meta::type irect_type = caors::meta::find<caors::math::irect>(registry);
+  const caors::meta::type irect_type = registry.resolve<caors::math::irect>();
   REQUIRE(irect_type);
   CHECK(irect_type.name() == "caors.math.irect");
   CHECK(irect_type.properties().size() == 2);
 
-  const caors::meta::type dray_type = caors::meta::find<caors::math::dray>(registry);
+  const caors::meta::type dray_type = registry.resolve<caors::math::dray>();
   REQUIRE(dray_type);
   CHECK(dray_type.name() == "caors.math.dray");
   CHECK(dray_type.properties().size() == 2);
 
-  const caors::meta::type dsphere_type = caors::meta::find<caors::math::dsphere>(registry);
+  const caors::meta::type dsphere_type = registry.resolve<caors::math::dsphere>();
   REQUIRE(dsphere_type);
   CHECK(dsphere_type.name() == "caors.math.dsphere");
   CHECK(dsphere_type.properties().size() == 2);
 
-  const caors::meta::type dplane_type = caors::meta::find<caors::math::dplane>(registry);
+  const caors::meta::type dplane_type = registry.resolve<caors::math::dplane>();
   REQUIRE(dplane_type);
   CHECK(dplane_type.name() == "caors.math.dplane");
   CHECK(dplane_type.properties().size() == 2);
 
-  const caors::meta::type dfrustum_type = caors::meta::find<caors::math::dfrustum>(registry);
+  const caors::meta::type dfrustum_type = registry.resolve<caors::math::dfrustum>();
   REQUIRE(dfrustum_type);
   CHECK(dfrustum_type.name() == "caors.math.dfrustum");
   CHECK(dfrustum_type.properties().size() == 6);
