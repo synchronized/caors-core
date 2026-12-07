@@ -312,3 +312,7 @@ Windows x64 MSVC 共享 Release 和单线程 Emscripten 静态 Release 均通过
 Windows 的四个线程同时对一个标签执行普通堆分配及跨资源 PMR 释放，最终各累计 4096 次。两端从新安装包构建 Memory、Identity 和替换全局分配函数的宿主，检查公开字段类型与运行结果。Windows 的后端、跨 DLL 和包含边界测试，以及 Web 的协议、场景宿主、原始分配故障测试均通过。[并发归属测试](../../tests/memory/pmr_boundary/host.cpp) · [安装消费](../../tests/installed_package/components/memory.cpp)
 
 同机对照基线 `216f1a02`。Release 消费程序缓存同一标签的 PMR，对 64 字节、16 字节对齐的块连续申请并释放。每轮 30 万对，取 11 轮的中位数，新旧各启动三个进程交错测量。每对耗时的三个进程中位数再取中位数，Windows 单线程从 77.26 到 74.95 ns，单线程 Web 从 59.28 到 59.86 ns。Windows 四线程竞争同一标签时从 104.09 到 128.95 ns，基线三次为 96.15–266.03 ns，本次三次为 121.25–139.32 ns。该竞争样本波动较大，不能据此确定生产负载的开销。
+
+### v0.9.0 公共头迁移对照
+
+将 `git ls-tree -r v0.9.0 include/caors` 中的公共 `.h` 与 `6b8baaa3` 比对，33 个旧路径已移除。[升级指南](../guides/upgrade-v0-10.md)按用途列出这些入口和符号的替代方式。Windows MSVC 共享 Release 与单线程 Emscripten 静态 Release 分别在独立游戏工程内请求 Memory、Containers、Identity、Events、Data、Math Meta 和 Math Serialization 组件，将映射到的新头编入同一翻译单元，再用新入口创建和销毁带标签对象。两端均编译、链接并通过运行检查。

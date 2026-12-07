@@ -1,0 +1,41 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 CAORS contributors -->
+
+# 从 v0.9.0 升级到 v0.10 开发版
+
+本指南面向已有 v0.9.0 游戏或插件的维护者。下面的迁移表以 v0.9.0 标签和当前开发分支的公共头为准。[版本范围](../versions/v0.10.0.md)
+
+## 重新配置宿主和插件
+
+将本次构建安装到新的前缀，用该前缀的 `caors_DIR` 配置游戏、工具及插件的构建目录。原先链接聚合目标 `caors::caors` 的工程可继续使用该目标。只需要部分功能的目标可按组件声明依赖，例如游戏只用堆和容器时，在创建 `game` 目标的 CMake 工程中写入以下两行。
+
+```cmake
+find_package(caors CONFIG REQUIRED COMPONENTS memory containers)
+target_link_libraries(game PRIVATE caors::memory caors::containers)
+```
+
+重新编译宿主和所有使用 CAORS 类型的模块，插件与宿主共同使用同一份共享 Runtime。32 位 Web 的 `memory_tag_statistics` 中两项累计次数均已扩为 64 位，Web 应重新编译静态模块并链接最终程序。[构建与安装](build.md) · [Web 接入](emscripten.md)
+
+## 替换已迁移的公共头
+
+表内路径均从 `caors/` 起算。只在对应的头文件和类型上修改旧模块限定名。Core 仍提供 `core/delegate.h`、`core/owned_object.h` 等入口。
+
+| v0.9.0 的入口 | v0.10 开发版的入口 | 调用方要改的地方 |
+| --- | --- | --- |
+| `base/heap.h` | `memory/heap.h` | `base::allocate/deallocate` 改为 `memory::heap_allocate/heap_deallocate`。单对象的 `base::create/destroy` 改为 `memory::heap_create/heap_destroy`。分配与释放成对迁移。 |
+| `base/memory_resource.h` | `memory/memory_resource.h`、`memory/default_resource.h`、`memory/memory_tag.h` | 按需包含 PMR 类型、默认资源或标签接口，使用 `caors::memory` 下的名字。 |
+| `base/allocator.h` | `memory/allocator.h` | 使用 `caors::memory::allocator<T>`。 |
+| `base/containers.h` 及该目录下的 `string.h`、`vector.h`、`small_vector.h`、`deque.h`、`list.h`、`map.h`、`set.h`、`unordered_map.h`、`unordered_set.h` | `containers/` 下的同名头 | 容器位于 `caors::containers`。`caors::string`、`caors::vector<T>` 可继续使用。 |
+| `base/compiler_type_name.h`、`base/guid.h`、`base/string_name.h`、`base/type_id.h` | `identity/` 下的同名头 | 使用 `caors::identity`。根命名空间仍提供 `caors::guid`、`caors::string_name`、`caors::type_id_of<T>()`。 |
+| `core/type_name.h`、`core/type_guid.h` | `identity/type_name.h`、`identity/type_guid.h` | 自定义类型的 `type_name_traits` 和 `type_guid_traits` 特化移到 `caors::identity`。 |
+| `core/arena_resource.h`、`core/memory_block.h`、`core/resource_budget.h` | `memory/arena_resource.h`、`memory/memory_block.h`、`memory/memory_budget.h` | 使用 `caors::memory`；字节预算类型改名为 `memory_budget`。 |
+| `core/value/` 下的 `value.h`、`builder.h`、`numeric.h`、`path.h`、`patch.h`；`core/identified_sequence.h` | `data/` 下的同名头 | 值、路径、补丁和稳定身份序列使用 `caors::data`。 |
+| `core/connection.h`、`core/signal.h`、`core/sink.h` | `events/` 下的同名头 | 连接、信号和订阅视图使用 `caors::events`。 |
+| `math/registration.h`、`registration/math.h` | 编辑反射用 `integration/math_meta.h`，数学存档用 `serialization/math_records.h` | 编辑器请求 `math_meta`，在构建注册代时调用 `caors::integration::register_math_types(builder)`。需要恢复原生数学对象的游戏请求 `math_serialization`，每代调用一次 `caors::serialization::register_math_records(builder)`。[数学登记与存档](../reference/math.md) |
+
+## 核对游戏侧行为
+
+- **生成 GUID** 时，`guid::v4()` 从 `std::optional<guid>` 改为 `result<guid, std::error_code>`。先检查成功分支；取熵失败时可用 `error()` 将平台错误返回给上层。
+- **跨插件使用同一个自定义 C++ 类型**时，由宿主调用 `declare_shared_type<T>()` 签发类型键，插件在首次取得该类型编号前调用 `bind_shared_type<T>(key)`。仅登记供插件自己使用的类型可保持私有。[插件接入](plugin-integration.md)
+- **查看内存面板**时，单个标签的分配次数和释放次数读到 `UINT64_MAX` 均表示至少这么多次。计数到顶后，游戏仍可继续分配和释放。[标签统计与额度](../reference/memory.md#标签与分配归属)
+- **验证存档**时，用本版支持的格式和 Schema 生成样本，再由新构建读取。v0.9.0 历史存档兼容不在本版交付范围。需要验证原生类型恢复、任务排空及模块卸载时，可运行仓内场景宿主。[可运行示例](../../examples/serialization/scene/host.cpp)
