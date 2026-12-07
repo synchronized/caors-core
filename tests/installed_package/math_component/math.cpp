@@ -11,6 +11,9 @@
 
 int main() {
   using namespace caors::math;
+  const auto ortho = try_orthographic(-2.0F, 2.0F, 0.0F, 4.0F, 0.0F, 8.0F);
+  if (!ortho || *ortho * vec4{2, 4, -8, 1} != vec4{1, 1, 1, 1})
+    return 1;
   const auto projection = perspective(1.0F, 1.0F, 0.5F, 8.0F);
   const auto near_clip = projection * vec4{0.0F, 0.0F, -0.5F, 1.0F};
   const auto far_clip = projection * vec4{0.0F, 0.0F, -8.0F, 1.0F};
