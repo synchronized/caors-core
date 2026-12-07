@@ -347,3 +347,31 @@ TEST_CASE("events - dispatcher uses configured memory resource", "[events]") {
 
   CHECK(tracking.statistics().bytes_in_use == 0);
 }
+
+TEST_CASE("events - shared declarations belong to their dispatcher", "[events]") {
+  using caors::events::dispatcher;
+  dispatcher host{nullptr, 1};
+  dispatcher other;
+  auto shared = host.declare_event<value_event>();
+  auto repeated = host.declare_event<value_event>();
+  auto foreign = other.bind_event(shared);
+  REQUIRE_FALSE(foreign);
+  CHECK(foreign.error() == caors::events::event_bind_error::wrong_dispatcher);
+  auto first = host.bind_event(shared);
+  auto second = host.bind_event(repeated);
+  REQUIRE(first);
+  REQUIRE(second);
+  *first = std::move(*second);
+  first->reset();
+  int sum = 0;
+  auto listener =
+      host.sink<value_event>().connect([&](const value_event& event) { sum += event.value; });
+  REQUIRE(host.try_enqueue(value_event{7}));
+  auto full = host.try_enqueue(value_event{9});
+  REQUIRE_FALSE(full);
+  CHECK(full.error() == caors::events::enqueue_error::full);
+  CHECK(other.empty());
+  host.update();
+  CHECK(sum == 7);
+  CHECK(listener.disconnect());
+}

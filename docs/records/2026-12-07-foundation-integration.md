@@ -80,3 +80,11 @@ Windows x64 MSVC 共享 Release 运行 10 组相关 CTest，Debug 运行名称�
 ## Events 全量派发与关闭
 
 Windows MSVC 静态 Debug 和 Release 的 `caors.events.dispatcher` 验证了两种队列创建顺序。回调新投递的同类、异类和首次出现的类型都在下次更新派发，显式嵌套更新独立取批。满载与关闭均保留传入的独占载荷；清空批次时，正在执行的回调仍能访问其载荷。监听异常后可重试剩余事件。逐个分配点注入失败，首次入队与固定批次均能恢复并重新派发。[派发器测试](../../tests/events/dispatcher/dispatcher_test.cpp)
+
+## Events 跨模块队列
+
+Windows x64 MSVC 共享 Release 运行 `caors.events.shared_dispatcher`。宿主与两个分别编译的 DLL 绑定同一公共事件；插件投递一次，宿主和两个插件的监听者各收到一次。分别派发插件私有队列时，同名私有事件互不影响。插件在绑定前已自行创建队列时得到冲突错误，已入队载荷仍留在原队列。
+
+测试卸载第一个 DLL，用模块静态对象的析构计数确认卸载已执行，宿主仍处理第二个插件的事件。重新加载第一个 DLL 并绑定后，只有新监听者和仍存活的监听者收到下一次投递。两个插件全部卸载后，宿主继续使用并最终销毁自己的队列。[宿主测试](../../tests/events/shared_dispatcher/host.cpp)
+
+Windows 静态 Debug 的 `caors.events.dispatcher` 和单线程 Emscripten 的 `caors.web.protocol` 验证重复声明、绑定到错误派发器和容量拒绝。Web 只覆盖单模块路径。

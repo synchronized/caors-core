@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Events 支持宿主按需声明公共事件队列，插件在加载时绑定后沿用原订阅和投递入口。派发器的队列索引已更新，宿主及插件须一起重新编译。[跨插件共享事件](docs/reference/events.md#跨插件共享事件)
+
 - Events 的全量 `update()` 在进入回调前固定本轮全部类型的事件，回调中新入队的事件留到下次更新。可配置总待发条数，用 `try_enqueue` 处理满载或关闭，关闭后可排空或丢弃余项。[事件派发](docs/reference/events.md#dispatcher)
 
 - 自描述 JSON 和 MessagePack 改为逐层读取复合值，修复 Web 默认栈下读回深层记录树失败的问题。[格式预算](docs/reference/serialization.md#离线契约与格式往返)
