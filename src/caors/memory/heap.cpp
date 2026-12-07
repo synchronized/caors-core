@@ -6,7 +6,7 @@
 
 #include "../detail/process_lifetime.h"
 
-#include "caors/config.h"
+#include "caors/base/config.h"
 
 #include <algorithm>
 #include <atomic>

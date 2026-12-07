@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+"""用临时源码树验证依赖诊断，不修改工作树中的生产文件。"""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from check_includes import check
+
+
+class FoundationIncludesTest(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_public_and_private(self):
+        self.write("include/caors/base/bad.h",
+                   '// #include "caors/meta.h"\n#include <caors/serialization/native.h>\n')
+        self.write("include/caors/containers/vector.h", "#include <vector>\n")
+        self.write("src/caors/memory/pool.cpp", '#include "detail/pool.hpp"\n')
+        self.write("src/caors/memory/detail/pool.hpp",
+                   '#include "../../../../include/caors/containers/vector.h"\n')
+        self.assertEqual(check(self.root), [
+            "include/caors/base/bad.h:2: base -> serialization (#include caors/serialization/native.h)",
+            "src/caors/memory/detail/pool.hpp:1: memory -> containers "
+            "(#include ../../../../include/caors/containers/vector.h)",
+        ])
+
+    def test_umbrella_and_forwarders(self):
+        self.write("include/caors/containers/items.h", '#include "caors/config.h"\n')
+        self.write("include/caors/config.h", '#include "forward.h"\n')
+        self.write("include/caors/forward.h", '#include "config.h"\n#include "platform/os.h"\n')
+        self.write("include/caors/platform/os.h", "")
+        self.write("src/caors/base/bad.cpp", '#include <caors/memory.h>\n')
+        self.write("include/caors/memory.h", '#include "caors/memory/pool.h"\n')
+        self.write("include/caors/memory/pool.h", "")
+        self.assertEqual(check(self.root), [
+            "src/caors/base/bad.cpp:1: base -> memory (#include caors/memory.h)",
+            "include/caors/containers/items.h:1 -> include/caors/config.h:1 -> "
+            "include/caors/forward.h:2: containers -> platform (#include platform/os.h)",
+        ])
+
+    def test_only_literal_directives_report_the_original_line(self):
+        self.write("src/caors/base/check.cpp", "\n".join([
+            "/*", '#include "caors/meta/type.h"', "*/",
+            'auto sample = R"doc(', "#include <caors/math.h>", ')doc";',
+            "// comment \\", '#include "caors/core/storage.h"',
+            "#if SOME_PLATFORM", '#include /* check */ \\', '    <caors/events/signal.h>', "#endif",
+        ]))
+        self.assertEqual(check(self.root), [
+            "src/caors/base/check.cpp:10: base -> events (#include caors/events/signal.h)",
+        ])
+
+    def test_shared_private_header(self):
+        self.write("src/caors/memory/pool.cpp", '#include "../detail/shared.h"\n')
+        self.write("src/caors/detail/shared.h", '#include <caors/serialization/native.h>\n')
+        self.assertEqual(check(self.root), [
+            "src/caors/memory/pool.cpp:1 -> src/caors/detail/shared.h:1: "
+            "memory -> serialization (#include caors/serialization/native.h)",
+        ])
+
+    def test_allowed_edges_and_conditional_branches(self):
+        self.write("include/caors/containers/items.h", '#include <caors/memory.h>\n')
+        self.write("include/caors/memory.h", '#include "caors/memory/pool.h"\n')
+        self.write("include/caors/memory/pool.h", '#include "caors/platform/os.h"\n')
+        self.write("include/caors/platform/os.h", '#include "caors/base/result.h"\n')
+        self.write("include/caors/base/result.h", '#include <vector>\n')
+        self.assertEqual(check(self.root), [])
+        self.write("include/caors/memory.h", '#if defined(SOME_PLATFORM)\n# include <glm/vec2.hpp>\n#endif\n')
+        self.assertEqual(check(self.root), [
+            "include/caors/memory.h:2: memory -> glm (#include glm/vec2.hpp)",
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()

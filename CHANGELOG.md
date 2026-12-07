@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 异常支持和默认分配对齐可单独包含 `caors/base/config.h`，后台线程和动态库能力可包含 `caors/platform/config.h`。原有的 `caors/config.h` 继续提供全部配置。[平台配置](docs/reference/platform.md)
+
 - `caors::serialization_native` 和 `caors/serialization/native.h` 提供游戏自定义 C++ 类型的注册与存档读写。使用该入口的目标可以关闭 GLM 查找。[原生存档](docs/reference/serialization.md)
 
 - 离线存档工具可通过 `caors::serialization_format` 读写逻辑值，通过 `caors::serialization_schema` 校验契约和迁移字段。[离线消费](docs/reference/serialization.md)

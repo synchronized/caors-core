@@ -4,7 +4,7 @@
 #include "internal.h"
 
 #include "caors/base/assert.h"
-#include "caors/config.h"
+#include "caors/base/config.h"
 
 #include <cstdlib>
 #include <limits>

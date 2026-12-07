@@ -4,7 +4,7 @@
 #include "caors/containers/slot_map.h"
 
 #include "caors/base/assert.h"
-#include "caors/config.h"
+#include "caors/base/config.h"
 
 #include <atomic>
 #include <stdexcept>

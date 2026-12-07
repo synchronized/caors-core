@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/platform/build_info.h"
+#include "caors/platform/config.h"
 #include "caors/platform/cpu_features.h"
 #include "caors/platform/secure_random.h"
 #include "caors/platform/shared_library.h"

@@ -14,6 +14,8 @@
 | `secure_random(output)` | 填满调用方的字节区间，空区间直接成功。失败应丢弃整段输出。Windows 使用系统 CNG，POSIX 使用系统熵，Web 使用宿主 Web Crypto。 |
 | `query_support(cpu_feature)` | 查询 SSE2、AVX、AVX2、NEON 或 WebAssembly SIMD128。仅在返回 `support_status::supported` 时选择相应的已编译实现。未知与不支持均走基线实现 |
 
+编译期配置中，`<caors/platform/config.h>` 提供后台线程和动态库能力，`<caors/base/config.h>` 提供异常开关和普通 `new` 的默认对齐。已有代码可继续包含 `<caors/config.h>` 并使用原有宏和 `caors::config` 常量。
+
 两个系统信息函数返回 `result<T, std::error_code>`。失败保留 Windows 系统错误或 POSIX 的 errno；目标没有对应后端或 Windows 跨处理器组无法用单个掩码表示时，可用处理器数量返回 `std::errc::not_supported`。可用数量与页大小均可由不同线程查询。
 
 Web 的 SIMD128 由模块编译配置决定。Windows 的 AVX 系列通过操作系统查询可用性，探测接口无法确认时返回 `unknown`。[Windows 处理器特性查询](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-isprocessorfeaturepresent)

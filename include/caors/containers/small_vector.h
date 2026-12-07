@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/assert.h"
-#include "caors/config.h"
+#include "caors/base/config.h"
 #include "caors/memory/allocator.h"
 
 #include <algorithm>

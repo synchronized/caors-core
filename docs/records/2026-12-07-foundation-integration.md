@@ -216,3 +216,7 @@ Windows x64 MSVC 19.41 共享 Release 和单线程 Emscripten 静态 Release 分
 独立工程只请求并链接 `serialization_native`，为玩家的等级和分数登记字段，一次冻结后通过 JSON 和 MessagePack 分别保存、恢复。输入先给出新等级、再给出类型错误的分数时，预检失败，玩家的两个字段均保留原值。Windows x64 MSVC 19.41 共享 Release、新前缀的单线程 Emscripten 静态 Release 均通过。Web 还使用省去 Math、Integration、数学记录和 GLM 头的安装包副本重新编译并运行通过；两种平台仍使用各自的完整 Runtime。[安装消费用例](../../tests/installed_package/components/serialization_native.cpp)
 
 关卡用例包含嵌套记录、列表、空的可选字段、持久字段别名和最大的 64 位无符号整数。原生计划写出的 JSON 与 MessagePack 经导出的 Schema 解码后，与直接采集的逻辑值相等；从该逻辑值编码的数据也能恢复到新的原生对象，重新采集结果相等。Windows 的 `[plan-io]` 六个用例、338 个断言通过，`caors.serialization.api`、`caors.serialization.value` 及原生和数学存档两个组件测试通过。本批覆盖上述数据形状的 V-S05 比对；自定义 Codec 的策略与原生恢复失败边界仍由 V-S04 跟踪，Linux 安装消费留到集成验收。[交叉读写用例](../../tests/serialization/value/plan_io_test.cpp)
+
+### 基础模块 include 与配置归属
+
+Windows x64 MSVC 共享 Release 的 7 项相关 CTest 通过，覆盖依赖检查、检查器反例、Base 独立编译、聚合配置、Containers 与 Platform。单线程 Emscripten 静态 Release 的 4 项相关 CTest 通过，覆盖两项依赖检查、Base 独立编译与 Web 协议。Emscripten 另在关闭异常和显式设置 `CAORS_FORCE_DISABLE_EXCEPTIONS` 两种配置下验证了 Base 的异常标志。[依赖规则与本地命令](../guides/development.md#基础模块的-include-依赖)

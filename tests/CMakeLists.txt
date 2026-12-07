@@ -132,6 +132,13 @@ function(caors_add_test_tree TEST_DIRECTORY)
   caors_add_test_directory("${TEST_DIRECTORY}")
 endfunction()
 
+# 源码检查在宿主运行，Web 构建同样检查所有平台分支。
+find_program(CAORS_TEST_PYTHON NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
+foreach(check IN ITEMS check_includes test_check_includes)
+  add_test(NAME caors.architecture.${check}
+    COMMAND "${CAORS_TEST_PYTHON}" -B "${CMAKE_CURRENT_SOURCE_DIR}/architecture/${check}.py")
+endforeach()
+
 if(EMSCRIPTEN)
   add_subdirectory(base/primitives)
   caors_add_test_directory("error")

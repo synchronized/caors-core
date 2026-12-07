@@ -3,7 +3,7 @@
 
 #include "caors/platform/shared_library.h"
 
-#include "caors/config.h"
+#include "caors/platform/config.h"
 
 #include <string>
 #include <utility>

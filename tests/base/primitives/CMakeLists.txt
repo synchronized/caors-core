@@ -3,7 +3,7 @@
 
 # 仅复制已归入 Base 的生产文件。编译器看不到其余 CAORS 头，链接器也不加载 Runtime。
 set(isolated "${CMAKE_CURRENT_BINARY_DIR}/isolated")
-foreach(header IN ITEMS assert clock error export result sha256)
+foreach(header IN ITEMS assert clock config error export result sha256)
   configure_file("${CAORS_ROOT_DIR}/include/caors/base/${header}.h"
                  "${isolated}/include/caors/base/${header}.h" COPYONLY)
 endforeach()

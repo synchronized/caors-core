@@ -3,7 +3,7 @@
 
 #include "caors/memory/resource.h"
 
-#include "caors/config.h"
+#include "caors/base/config.h"
 #include "caors/memory/memory_resource.h"
 #include "internal.h"
 
