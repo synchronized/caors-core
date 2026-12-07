@@ -106,3 +106,11 @@ Windows x64 MSVC 静态 Debug 的 `caors.data.value`、`caors.core.byte_buffer` 
 提交 `acd7366f` 的 Windows MSVC x64 静态 Debug、共享 Release 均通过 `caors.memory.arena`、`caors.memory.budget`、`caors.component.memory`。覆盖嵌套回滚、线程局部资源、预算溢出边界与跨线程归还。静态 Debug 另通过 `caors.meta.method`、`caors.serialization.api`、`caors.serialization.core`、`caors.serialization.messagepack`。Clang 对两个新公共头及其实现生成传递包含清单，均未引入 Core。
 
 两个 Windows 构建和单线程 Emscripten Release 均安装至全新前缀。外部工程禁用 GLM 查找后链接 `caors::memory`，通过新公共头验证 Arena 回滚和预算归还；三个前缀均只安装新的 Arena 和预算入口。Emscripten 另通过 `caors.web.protocol`。Linux 与跨平台矩阵留待本轮迁移整合后运行。[安装消费用例](../../tests/installed_package/components/memory.cpp)
+
+## 默认堆、PMR 与基础容器
+
+提交 `8a7b29e0` 将默认资源、分配器、普通堆和标签迁至 Memory，将标准容器别名和 small_vector 迁至 Containers。Clang 的 `-MM` 传递包含检查覆盖 16 个 Memory 公共头，未引入 Containers、Core、Meta、Identity 或 Diagnostics。
+
+Windows MSVC x64 静态 Debug 通过普通堆、分配器、容器、Memory 和 Containers 组件、Meta 顺序容器、类型、值与序列化值测试。共享 Release 通过宿主和 DLL 的 PMR 边界测试。Windows 静态、共享与 Emscripten Release 分别安装到全新前缀；禁用 GLM 查找后，两个外部消费程序分别验证标签用量归零与关联容器向字符串传递指定资源。Windows 静态聚合包消费和 Web 协议测试也通过。[Memory 消费用例](../../tests/installed_package/components/memory.cpp) [Containers 消费用例](../../tests/installed_package/components/containers.cpp)
+
+首轮 Linux 构建发现四个序列化测试文件仍使用旧的字符串类型简写，已改用 Containers 的字符串类型。[首轮 Linux 构建](https://github.com/synchronized/caors-core/actions/runs/47777162942)

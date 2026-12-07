@@ -119,7 +119,7 @@ TEST_CASE("枚举序列按名称往返，拒绝未知名称并定位未登记的
   const auto capture = plan.capture(meta::make_any_ref(type, actor));
   REQUIRE_FALSE(capture);
   CHECK(capture.error().cause == ser::errc::not_found);
-  CHECK(capture.error().path == caors::containers::vector<string>{"colors", "1"});
+  CHECK(capture.error().path == caors::containers::vector<caors::containers::string>{"colors", "1"});
 }
 
 TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表示", "[serialization]") {

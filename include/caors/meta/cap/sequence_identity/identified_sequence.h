@@ -9,7 +9,7 @@
 
 namespace caors::meta::cap {
 
-/** @brief Core 身份序列的稳定 GUID 适配。 */
+/** @brief Data 身份序列的稳定 GUID 适配。 */
 template <typename T> struct sequence_identity_traits<data::identified_sequence<T>> {
   using value_type = data::identified_sequence<T>;
   using container = value_type;

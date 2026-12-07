@@ -29,4 +29,4 @@
 例如，长度为 3 的序列从 0 移到 2，会把首项放在末尾。[补丁公共头](../../include/caors/data/patch.h)
 
 
-`data::identified_sequence<T>` 按 GUID 标识和查找元素。重排只移动身份顺序，已有元素的地址保持稳定。[身份序列公共头](../../include/caors/data/identified_sequence.h)
+`data::identified_sequence<T>` 由调用方给每个元素指定唯一、非空的 GUID。重排只移动 GUID 的顺序，已有元素的地址保持稳定。例如技能列表调序后，仍可按技能 GUID 修改原来的条目。只需要按位置访问时可直接使用 `containers::vector<T>`。[身份序列公共头](../../include/caors/data/identified_sequence.h)

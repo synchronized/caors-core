@@ -127,7 +127,7 @@ template <class Holder, auto Member> void check_player_factory(guid holder_id, g
   const auto status = plan.restore_into(meta::make_any_ref(type, target), *rejected, options);
   REQUIRE_FALSE(status);
   CHECK(status.error().cause == ser::errc::invalid_argument);
-  CHECK(status.error().path == caors::containers::vector<string>{"actor"});
+  CHECK(status.error().path == caors::containers::vector<caors::containers::string>{"actor"});
   CHECK(installed.get() == accepted);
   CHECK(accepted->name == player_name);
   CHECK(tracking.statistics().allocation_count > before.allocation_count);
