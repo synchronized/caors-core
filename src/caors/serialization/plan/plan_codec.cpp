@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../../detail/utf8.h"
+#include "../../core/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
@@ -15,7 +15,7 @@ error too_large() { return std::make_error_code(std::errc::value_too_large); }
 error check_text(std::string_view text, const execution_options& options) {
   if (text.size() > options.max_string_bytes)
     return too_large();
-  if (!caors::detail::is_valid_utf8(text))
+  if (!caors::core::detail::is_valid_utf8(text))
     return errc::invalid_argument;
   return {};
 }

@@ -15,7 +15,7 @@
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"
 #include "../io/write_value.h"
-#include "../../detail/utf8.h"
+#include "../../core/utf8.h"
 
 #include <algorithm>
 #include <array>
@@ -52,7 +52,7 @@ result<void, plan_error> freeze_codec_references(const cap::codec_data& codec,
       return failure(errc::invalid_type);
   }
   for (const auto& field : *codec.references) {
-    if (field.name.empty() || !caors::detail::is_valid_utf8(field.name) ||
+    if (field.name.empty() || !caors::core::detail::is_valid_utf8(field.name) ||
         (record && std::ranges::find(record->fields, field.name, &schema_field::name) ==
                        record->fields.end()))
       return at_field(plan_error{errc::invalid_field}, field.name);
@@ -445,7 +445,7 @@ private:
             (selection == field_policy::inherit && policy->policy == record_policy::explicit_only))
           continue;
         const auto name = option && !option->name.empty() ? std::string_view{option->name} : source;
-        if (!caors::detail::is_valid_utf8(name))
+        if (!caors::core::detail::is_valid_utf8(name))
           return at_field(plan_error{errc::invalid_field}, name);
         if (!names.insert(name).second)
           return at_field(plan_error{errc::duplicate_name}, name);

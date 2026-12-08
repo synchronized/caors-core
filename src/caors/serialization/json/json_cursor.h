@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "../../detail/utf8.h"
+#include "../../core/utf8.h"
 #include "caors/containers/string.h"
 #include "caors/serialization/error.h"
 
@@ -63,7 +63,7 @@ public:
     while (!eof()) {
       const char character = text_[position_++];
       if (character == '"') {
-        return caors::detail::is_valid_utf8(output) ? error{} : invalid_json();
+        return caors::core::detail::is_valid_utf8(output) ? error{} : invalid_json();
       }
 
       if (character != '\\') {

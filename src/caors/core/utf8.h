@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace caors::detail {
+namespace caors::core::detail {
 
 [[nodiscard]] inline bool is_valid_utf8(std::string_view text) noexcept {
   std::size_t index = 0;
@@ -33,4 +33,4 @@ namespace caors::detail {
   return true;
 }
 
-} // namespace caors::detail
+} // namespace caors::core::detail
