@@ -8,6 +8,7 @@
 #include "caors/meta/detail/type_data.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
 #include "caors/meta/method.h"
+#include "caors/meta/native_type_ops.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registry.h"
 #include "detail/registry_state.h"
@@ -29,6 +30,15 @@ const core::storage_ops* type::storage_ops() const noexcept {
 
 const native_type_ops* type::native_ops() const noexcept {
   return native_ ? &native_->native : nullptr;
+}
+
+std::size_t type::size() const noexcept { return native_ ? native_->size : 0; }
+
+std::size_t type::alignment() const noexcept { return native_ ? native_->alignment : 0; }
+
+bool type::value_constructible() const noexcept {
+  const auto* native = native_ops();
+  return storage_ops() && native && native->value_construct;
 }
 
 type_id type::id() const noexcept {
