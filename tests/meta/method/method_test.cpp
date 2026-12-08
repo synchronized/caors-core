@@ -420,6 +420,17 @@ TEST_CASE("meta - method named arguments require explicit match option", "[meta]
   REQUIRE(invoke_result.try_get<int>() != nullptr);
   CHECK(*invoke_result.try_get<int>() == 13);
   CHECK(instance.value == 13);
+
+  const auto host = caors::meta::make_any_ref(reflected, instance);
+  instance.value = -1;
+  for (const char* bad_name : {"right", "missing"}) {
+    const std::array invalid{caors::meta::narg("right", right), caors::meta::narg(bad_name, left)};
+    CHECK_FALSE(add.resolve(invalid, options));
+    CHECK_FALSE(resolved.matches_arguments(invalid, options));
+    CHECK(resolved.invoke(host, invalid, options).failure_reason() ==
+          caors::meta::invoke_failure_reason::argument_mismatch);
+    CHECK(instance.value == -1);
+  }
 }
 
 TEST_CASE("meta - method named arguments can use registered defaults", "[meta]") {

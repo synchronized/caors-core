@@ -31,10 +31,8 @@ parameter_descriptor supplied_parameter(const method_data&, signature parameters
 
 parameter_descriptor supplied_parameter(const method_data& method, signature parameters,
                                         std::size_t, const named_argument& argument) {
-  for (std::size_t i = 0; i < parameters.size(); ++i)
-    if (method.get_parameter_name(i) == argument.name)
-      return parameters[i];
-  return {};
+  const auto index = method.parameters.find_name(argument.name);
+  return index ? parameters[*index] : parameter_descriptor{};
 }
 
 bool prefers_reference(parameter_descriptor left, parameter_descriptor right) {

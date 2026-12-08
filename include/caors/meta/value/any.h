@@ -23,7 +23,7 @@ namespace caors::meta {
 namespace detail {
 struct any_construction;
 struct construction_data;
-struct method_data;
+class method_parameters;
 }
 
 /** @brief 独占运行期 C++ 对象。移动转移所有权，显式 clone 复制可复制的对象。 */
@@ -116,7 +116,7 @@ private:
   friend struct detail::construction_data;
   friend any_ref;
   friend struct detail::any_construction;
-  friend struct detail::method_data;
+  friend class detail::method_parameters;
 
   explicit any(meta::type type, caors::memory::memory_resource* resource) noexcept
       : type_(type), storage_(resource ? *resource : memory::default_resource()) {}

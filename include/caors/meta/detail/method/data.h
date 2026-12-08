@@ -8,7 +8,7 @@
 #include "caors/memory/resource.h"
 #include "caors/memory/default_resource.h"
 #include "caors/memory/unique_ptr.h"
-#include "caors/meta/detail/method/ops.h"
+#include "caors/meta/detail/method/parameters.h"
 
 #include "caors/meta/metadata_set.h"
 
@@ -31,8 +31,7 @@ namespace caors::meta::detail {
 struct method_data final {
   string_name name{};
   const method_ops* ops = nullptr;
-  caors::containers::vector<any> default_arguments{};
-  caors::containers::vector<string_name> parameter_names{};
+  method_parameters parameters{};
   memory::unique_ptr<metadata_set> metadata{};
   core::erased_storage state{};
 
@@ -42,10 +41,7 @@ struct method_data final {
   method_data(string_name method_name, const method_ops& operations, Callable&& callable,
               memory::memory_resource* resource = nullptr)
       : name(method_name), ops(&operations),
-        default_arguments(
-            memory::allocator<any>{resource ? resource : &memory::default_resource()}),
-        parameter_names(
-            memory::allocator<string_name>{resource ? resource : &memory::default_resource()}),
+        parameters(resource ? *resource : memory::default_resource()),
         state(resource ? *resource : memory::default_resource()) {
     state.emplace<std::decay_t<Callable>>(std::forward<Callable>(callable));
   }
@@ -82,19 +78,6 @@ struct method_data final {
     return signature().result ? signature().result(context) : meta::type{};
   }
   [[nodiscard]] std::size_t parameter_count() const noexcept { return signature().parameters.size(); }
-
-  [[nodiscard]] std::optional<meta::type>
-  get_parameter_type(std::size_t index, const registry* context = nullptr) const noexcept {
-    if (index < parameter_count()) {
-      if (auto type = signature().parameter_types[index](context))
-        return type;
-    }
-    return std::nullopt;
-  }
-
-  [[nodiscard]] string_name get_parameter_name(std::size_t index) const noexcept {
-    return index < parameter_names.size() ? parameter_names[index] : string_name{};
-  }
 
   [[nodiscard]] bool matches_arguments(std::span<const argument> arguments,
                                        argument_resolution_options options = {}) const {
@@ -134,7 +117,7 @@ struct method_data final {
                                                argument_resolution_options options = {}) const;
 
   [[nodiscard]] CAORS_API bool add_default_argument(any value);
-  [[nodiscard]] CAORS_API bool add_parameter_name(string_name parameter_name);
+  [[nodiscard]] CAORS_API bool add_parameter_name(string_name name);
 
 private:
   template <typename Arg>
@@ -142,16 +125,6 @@ private:
                                           std::span<const Arg> arguments,
                                           argument_resolution_options options) const;
 
-  [[nodiscard]] argument default_argument_for_parameter(std::size_t parameter_index,
-                                                        const registry* context) const;
-
-  [[nodiscard]] caors::containers::vector<argument>
-  complete_positional_arguments(std::span<const argument> arguments,
-                                argument_resolution_options options) const;
-
-  [[nodiscard]] caors::containers::vector<argument>
-  normalize_named_arguments(std::span<const named_argument> arguments,
-                            argument_resolution_options options) const;
 };
 
 } // namespace caors::meta::detail

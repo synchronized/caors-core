@@ -7,6 +7,8 @@
 #include "caors/meta/call/detail/argument_match.h"
 #include "caors/meta/call/invoke_result.h"
 
+#include <optional>
+
 namespace caors::meta::detail {
 
 struct method_signature {
@@ -18,6 +20,15 @@ struct method_signature {
   bool const_method = false;
   std::span<const parameter_descriptor> parameters{};
   std::span<const resolve_type> parameter_types{};
+
+  [[nodiscard]] std::optional<meta::type>
+  parameter_type(std::size_t index, const registry* context = nullptr) const noexcept {
+    if (index < parameters.size()) {
+      if (auto type = parameter_types[index](context))
+        return type;
+    }
+    return std::nullopt;
+  }
 };
 
 struct method_ops {

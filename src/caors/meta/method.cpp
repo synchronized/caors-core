@@ -142,13 +142,13 @@ std::size_t method::parameter_count() const noexcept { return parameters().size(
 std::optional<meta::type> method::get_parameter_type(std::size_t index) const noexcept {
   const detail::method_data* method = info();
   return method != nullptr
-             ? method->get_parameter_type(index, detail::type_access::registry_of(owner_))
+             ? method->signature().parameter_type(index, detail::type_access::registry_of(owner_))
              : std::nullopt;
 }
 
 identity::string_name method::get_parameter_name(std::size_t index) const noexcept {
   const detail::method_data* method = info();
-  return method != nullptr ? method->get_parameter_name(index) : identity::string_name{};
+  return method != nullptr ? method->parameters.name_at(index) : identity::string_name{};
 }
 
 bool method::const_method() const noexcept {
@@ -177,7 +177,7 @@ bool method::matches_arguments(std::span<const named_argument> arguments,
 
 std::size_t method::default_argument_count() const noexcept {
   const detail::method_data* method = info();
-  return method != nullptr ? method->default_arguments.size() : 0;
+  return method != nullptr ? method->parameters.default_count() : 0;
 }
 
 invoke_result method::invoke(any_ref object, std::span<const argument> arguments,
