@@ -370,3 +370,17 @@ Windows x64 的 clang-cl 共享 Release 构建通过 39 项公共头、Meta、�
 2026-12-08，单线程 wasm32 回归中，普通和调试跟踪资源各重复申请、释放 1 MiB 共 4097 次。两种资源的累计申请与释放量均为 4 GiB 加 1 MiB，峰值为 1 MiB，最终活动用量为零。Web 协议与两项架构检查共 3 项通过。
 
 Windows x64 clang-cl 共享 Release 通过全部 132 项 CTest。新安装的 Windows SDK 通过独立消费验证，覆盖两种资源的公开统计及旧共享快照头的移除。Meta 方法测试覆盖参数不匹配和原生方法抛出异常两条路径，依赖检查器覆盖 16 个顶层模块和 9 个适配器。
+
+### 同一候选提交的场景宿主与安装消费
+
+本次功能集成验证固定在 [818cb896b3daa7c0935b95a8fa6048a34f917bf1](https://github.com/synchronized/caors-core/commit/818cb896b3daa7c0935b95a8fa6048a34f917bf1)。[场景宿主](../../examples/serialization/scene/host.cpp)读取 JSON 旧字段 `points = 41`，迁移到 `score`，通过反射改为 42，再写入 MessagePack，读回后核对分数。宿主在作业尚未完成时关闭两个执行器，等待已接纳的作业完成，并检查 Jobs 和 Async 均已排空。动态构建还通过模块析构标记检查 DLL 在关闭时实际卸载。
+
+| 本机配置 | 仓内验证 |
+| --- | --- |
+| Windows x64 clang-cl 19.1.7 共享 Release | 用 CTest 的 `--repeat until-fail:5` 运行场景宿主、Async runtime、跨 DLL 协程帧、Jobs scheduler、Meta 模块寿命、Platform 回调寿命、序列化插件寿命。7 项各连续通过 5 次。 |
+| Windows x64 clang-cl 19.1.7 静态 Release | 场景宿主、Async runtime 和 Jobs scheduler 共 3 项各连续通过 5 次。场景模块静态链接。 |
+| 单线程 wasm32 静态 Release | 在 Node 中运行场景宿主和 Web 协议，两项均通过。 |
+
+Windows 两种配置分别运行[安装包验证脚本](../../cmake/caors_verify_installed_package.cmake)，各自在新安装前缀和迁移前缀重新配置、构建并通过全部 29 项消费测试。单线程 Web 按相同步骤构建[独立消费工程](../../tests/web/consumer/CMakeLists.txt)，在原安装位置通过 24 项测试，再将 SDK 移至新目录，从空构建目录重新配置后，24 项再次通过。
+
+另将同一示例的 `host.cpp`、`module.cpp` 和 `module.h` 复制到独立 CMake 工程，仅通过已安装的 `async_jobs`、`serialization_native` 和 `platform` 组件构建。Windows 共享安装包完成含 DLL 卸载标记的全链路。单线程 Web 使用迁移后的静态安装包在 Node 中完成同一读写和排空流程。

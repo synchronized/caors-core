@@ -107,7 +107,9 @@ Jobs 已接入沿依赖边跳过失败后继的行为。自动调度、宿主协
 
 ## 版本收口前的剩余工作
 
-1. 在同一候选提交上贯通宿主读档、恢复、任务排空和插件卸载，并复核静态、共享与安装消费。集中验证最近修正的 Linux ASan 插桩和 Windows clang-cl 协程帧；对照 v0.9.0 汇总同机性能数据并标明高波动样本的限制。[集成记录](../records/2026-12-07-foundation-integration.md)
+[候选 818cb896 的本机验证](../records/2026-12-07-foundation-integration.md#同一候选提交的场景宿主与安装消费)已覆盖宿主读档、恢复、任务排空和 Windows DLL 卸载，以及 Windows clang-cl 协程帧、静态与共享安装消费。
+
+1. 在同一候选提交复核 Linux ASan 插桩及运行结果。对照 v0.9.0 汇总同机性能数据，并标明高波动样本的限制。
 2. 功能合入后确定发布 SHA，完成版本元数据、源码归档、校验和、公开下载复核。[版本范围](../versions/v0.10.0.md) · [发布清单](../checklists/release-readiness.md)
 
 ## 其余待决事项
