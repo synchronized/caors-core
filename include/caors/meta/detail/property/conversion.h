@@ -51,7 +51,7 @@ try_set_enum_from_argument(const cap::enumeration_facade& capability,
     return std::nullopt;
   }
 
-  any target = any::default_construct(expected);
+  any target = make_any(expected);
   auto view = capability.bind<cap::access::read_write>(target.borrow());
   if (!view || !try_set_enum_from_argument(capability, *view, argument_value)) {
     return std::nullopt;

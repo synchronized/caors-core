@@ -29,14 +29,14 @@
 
 ## 拥有原生对象
 
-`caors/meta/value/any.h` 提供只移动的 `any`。从左值创建独立副本可用 `any::from(source)`。已有拥有者通过 `clone(resource)` 显式复制；源类型不可复制或所属注册代失效时返回空值。持有的对象由创建它的资源及匹配的销毁函数释放。
+包含 `caors/meta/value/any.h` 后，用 `meta::make_any<T>(args...)` 在拥有值的最终存储中构造 `T`。可以直接传不可移动类型的构造参数，也可以传已有对象的左值来复制它。已有的 `any` 只可移动，显式复制用 `clone(resource)`；源类型不可复制或所属注册代失效时返回空值。
 
-手中只有运行期类型 ID 或登记名称时，先用所属注册代的 `registry.resolve(id_or_name)` 取得类型视图，再传给 `any::default_construct(type, resource)`。复制已有的具名对象可用 `make_any_ref(type, object).to_any()`；类型与对象不匹配时返回空值。
+只有运行期类型时，用 `meta::make_any(type)` 对该类型做原生值初始化，结果保留传入的注册代。类型无效或不支持原生值初始化时返回空值。调用登记的构造器或工厂需要选择对应签名，见[构造与工厂](meta.md#构造与工厂)。要保存类型描述符本身，可用 `meta::make_any<meta::type>(type)`。
 
-工厂、构造器和值返回的方法都直接返回拥有结果。不可移动的方法返回值在最终地址构造。原生值初始化用 `meta::any::default_construct(type, resource)`。已登记签名的选择与调用见[构造与工厂](meta.md#构造与工厂)。通过 `borrow()` 读写结果，移动拥有者前结束借用。
+指定存储资源时写作 `meta::make_any<T>(std::allocator_arg, resource, args...)` 或 `meta::make_any(std::allocator_arg, resource, type)`，资源须活过拥有值。直接传给 `make_any<T>` 的普通指针是 `T` 的构造实参。通过 `borrow()` 读写对象，移动拥有者前结束借用。复制已有具名对象并保留注册代可用 `make_any_ref(type, object).to_any()`。
 
 ```cpp
-auto owned = caors::meta::any::from(7);
+auto owned = caors::meta::make_any<int>(7);
 auto copy = owned.clone();
 auto position = owned.borrow();
 position.try_set(9);

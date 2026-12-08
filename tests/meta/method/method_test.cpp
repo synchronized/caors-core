@@ -1026,7 +1026,7 @@ TEST_CASE("实参转换绑定验证来源和转换结果的注册代", "[meta][m
                     .commit());
   const meta::cap::argument_conversion_ops wrong_result{
       &custom_argument_value_can_convert,
-      [](const meta::argument&, meta::type) { return meta::any::from(23); }};
+      [](const meta::argument&, meta::type) { return meta::make_any<int>(23); }};
   REQUIRE_FALSE(
       second.type<custom_argument_value>({}).capability<contract>({wrong_result}).commit());
   REQUIRE_FALSE(second.type<custom_argument_conversion_actor>({})

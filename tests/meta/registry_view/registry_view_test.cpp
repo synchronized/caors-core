@@ -225,7 +225,8 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
   CHECK(*copied_health == 90.0F);
 
   const int next_id = 7;
-  CHECK(id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::any::from(next_id)));
+  CHECK(id.try_set_any(caors::meta::make_any_ref(reflected, instance),
+                       caors::meta::make_any<int>(next_id)));
   CHECK(instance.id == 7);
 }
 
@@ -333,7 +334,7 @@ TEST_CASE("冻结成员索引保留最近声明和多层基类地址，范围只
   CHECK(field.get_ref(second_host).data() == &second.value);
   CHECK(field.get_ref(second_host.as_const()).data() == &second.value);
   CHECK(field.bind(second_host.as_const()).try_borrow_const().data() == &second.value);
-  const auto replacement = caors::any::from(23);
+  const auto replacement = caors::meta::make_any<int>(23);
   REQUIRE(field.try_set_any(second_host, replacement));
   const auto copy = field.get_any(second_host.as_const());
   REQUIRE(copy.try_cast<const int>());

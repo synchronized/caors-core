@@ -166,6 +166,17 @@ template <typename T> const core::storage_ops* storage_for() noexcept {
     return &core::storage_ops_for<T>();
 }
 
+template <typename T, typename... Args>
+void construct_with_resource(T* dest, memory::memory_resource& resource, Args&&... args) {
+  using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
+  if constexpr (std::uses_allocator_v<T, pmr_allocator> &&
+                !std::uses_allocator_v<T, memory::allocator<std::byte>>)
+    std::uninitialized_construct_using_allocator(dest, pmr_allocator{&resource},
+                                                 std::forward<Args>(args)...);
+  else
+    memory::allocator<std::byte>{resource}.construct(dest, std::forward<Args>(args)...);
+}
+
 // 逐元素传递目标资源。嵌套数组与构造失败时均按构造的逆序清理。
 template <typename T> void construct_array_element(T* value, memory::memory_resource* resource) {
   if constexpr (std::is_bounded_array_v<T>) {
@@ -185,12 +196,7 @@ template <typename T> void construct_array_element(T* value, memory::memory_reso
   } else if (!resource) {
     std::construct_at(value);
   } else {
-    using pmr_allocator = std::pmr::polymorphic_allocator<std::byte>;
-    if constexpr (std::uses_allocator_v<T, pmr_allocator> &&
-                  !std::uses_allocator_v<T, memory::allocator<std::byte>>)
-      std::uninitialized_construct_using_allocator(value, pmr_allocator{resource});
-    else
-      memory::allocator<std::byte>{resource}.construct(value);
+    construct_with_resource(value, *resource);
   }
 }
 

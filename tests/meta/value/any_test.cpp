@@ -3,6 +3,7 @@
 
 // 原测试文件：value_any_copies_deeply_and_rejects_mismatched_writes_test.cpp
 
+#include "caors/base/config.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/registry_builder.h"
 #include "meta_value_test_common.h"
@@ -12,11 +13,72 @@ using namespace caors::tests::meta_value;
 static_assert(!std::is_copy_constructible_v<caors::any>);
 static_assert(!std::is_copy_assignable_v<caors::any>);
 
+namespace {
+struct fixed_value {
+  fixed_value(caors::memory::memory_resource* payload, int& destroyed)
+      : payload(payload), destroyed(destroyed) {}
+  fixed_value(const fixed_value&) = delete;
+  fixed_value(fixed_value&&) = delete;
+  ~fixed_value() { ++destroyed; }
+
+  caors::memory::memory_resource* payload;
+  int& destroyed;
+};
+} // namespace
+
+TEST_CASE("make_any 在最终地址构造对象并区分存储资源和业务指针", "[meta]") {
+  caors::tracking_resource storage(&caors::memory::default_resource());
+  caors::tracking_resource payload(&caors::memory::default_resource());
+  int destroyed = 0;
+  {
+    auto first = caors::meta::make_any<fixed_value>(&payload, destroyed);
+    auto second =
+        caors::meta::make_any<fixed_value>(std::allocator_arg, &storage, &payload, destroyed);
+    REQUIRE(first.try_cast<fixed_value>());
+    CHECK(first.try_cast<fixed_value>()->payload == &payload);
+    auto* address = second.try_cast<fixed_value>();
+    REQUIRE(address);
+    CHECK(address->payload == &payload);
+    auto moved = std::move(second);
+    CHECK(moved.try_cast<fixed_value>() == address);
+    CHECK(storage.statistics().bytes_in_use > 0);
+    CHECK(payload.statistics().allocation_count == 0);
+  }
+  CHECK(destroyed == 2);
+  CHECK(storage.statistics().bytes_in_use == 0);
+}
+
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("make_any 构造失败时回收已分配的存储", "[meta]") {
+  struct failed_value {
+    explicit failed_value(int code) { throw code; }
+    failed_value(failed_value&&) = delete;
+    ~failed_value() {}
+  };
+  caors::tracking_resource storage;
+  CHECK_THROWS_AS(caors::meta::make_any<failed_value>(std::allocator_arg, &storage, 7), int);
+  CHECK(storage.statistics().allocation_count == 1);
+  CHECK(storage.statistics().bytes_in_use == 0);
+}
+#endif
+
+TEST_CASE("make_any 向 PMR 容器传递指定资源", "[meta]") {
+  caors::tracking_resource storage(&caors::memory::default_resource());
+  auto owned = caors::meta::make_any<std::pmr::vector<int>>(std::allocator_arg, &storage, 32, 7);
+  auto* values = owned.try_cast<std::pmr::vector<int>>();
+  REQUIRE(values);
+  CHECK(values->get_allocator().resource() == &storage);
+  CHECK(values->size() == 32);
+  CHECK(values->back() == 7);
+  owned.reset();
+  CHECK(storage.statistics().bytes_in_use == 0);
+}
+
 TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
   caors::meta::registry test_registry;
   require_value_test_meta(test_registry);
 
-  caors::any stored = caors::any::from(7);
+  caors::any stored = caors::meta::make_any<int>(7);
   caors::any copied = stored.clone();
 
   REQUIRE(stored.try_set(8));
@@ -26,7 +88,7 @@ TEST_CASE("meta any - copies deeply and rejects mismatched writes", "[meta]") {
 
   float other = 1.0F;
   CHECK_FALSE(stored.matches_type<float>());
-  CHECK_FALSE(stored.try_set(caors::any::from(other)));
+  CHECK_FALSE(stored.try_set(caors::meta::make_any<float>(other)));
   CHECK(*stored.try_cast<const int>() == 8);
 
   caors::any moved = std::move(stored);
@@ -46,8 +108,8 @@ TEST_CASE("meta any - default construction can use memory resource", "[meta]") {
   require_value_test_meta(test_registry);
 
   caors::tracking_resource tracking(&caors::memory::default_resource());
-  caors::any stored =
-      caors::any::default_construct(caors::meta::resolve<any_resource_value>(), &tracking);
+  caors::any stored = caors::meta::make_any(std::allocator_arg, &tracking,
+                                            caors::meta::resolve<any_resource_value>());
 
   REQUIRE(stored.valid());
   REQUIRE(stored.try_cast<const any_resource_value>() != nullptr);
@@ -67,7 +129,7 @@ TEST_CASE("meta any - default constructs small trivial values inline", "[meta]")
   tracked_small_trivial::allocation_count = 0;
   tracked_small_trivial::deallocation_count = 0;
 
-  caors::any stored = caors::any::default_construct(caors::meta::resolve<tracked_small_trivial>());
+  caors::any stored = caors::meta::make_any(caors::meta::resolve<tracked_small_trivial>());
 
   REQUIRE(stored.valid());
   REQUIRE(stored.try_cast<const tracked_small_trivial>() != nullptr);
@@ -114,7 +176,7 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
   CHECK(value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder), copied));
   CHECK(holder.value == 10);
 
-  caors::any mismatch = caors::any::from(2.0F);
+  caors::any mismatch = caors::meta::make_any<float>(2.0F);
   CHECK_FALSE(
       value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), holder), mismatch));
   CHECK(holder.value == 10);
@@ -141,7 +203,7 @@ TEST_CASE("meta any - keeps large trivial values on heap", "[meta]") {
   caors::tracking_resource tracking;
   tracked_large_trivial source{};
   source.value = 64;
-  auto stored = caors::any::from(source, &tracking);
+  auto stored = caors::meta::make_any<tracked_large_trivial>(std::allocator_arg, &tracking, source);
   REQUIRE(stored);
   REQUIRE(stored.try_cast<const tracked_large_trivial>());
   CHECK(stored.try_cast<const tracked_large_trivial>()->value == 64);
@@ -247,14 +309,15 @@ TEST_CASE("meta any_ref - creates static type views for unregistered nested vect
           .value();
   REQUIRE(inner.valid());
   CHECK(inner.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        caors::any::from(0).get_type().id());
+        caors::meta::make_any<int>(0).get_type().id());
 
   caors::any_ref second = inner.at(1).try_borrow();
   REQUIRE(second.valid());
   CHECK(second.try_set(8));
   CHECK(values[0][1] == 8);
 
-  CHECK(outer.insert(outer.size(), caors::any::from(std::vector<int>{13, 21})));
+  CHECK(outer.insert(outer.size(),
+                     caors::meta::make_any<std::vector<int>>(std::initializer_list<int>{13, 21})));
   REQUIRE(values.size() == 3);
   CHECK(values[2][0] == 13);
 }
@@ -310,7 +373,7 @@ TEST_CASE("meta any - static type fields do not require container type registrat
                    .value();
   REQUIRE(inner.valid());
   CHECK(inner.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        caors::any::from(0).get_type().id());
+        caors::meta::make_any<int>(0).get_type().id());
   CHECK(inner.at(0).try_borrow().try_set(5));
   CHECK(holder.values[0][0] == 5);
 }
@@ -341,7 +404,7 @@ TEST_CASE("meta any_ref - references external typed values", "[meta]") {
   CHECK(reference.try_set(13));
   CHECK(source == 13);
 
-  caors::any copied = caors::any::from(17);
+  caors::any copied = caors::meta::make_any<int>(17);
   CHECK(reference.try_set(copied));
   CHECK(source == 17);
 
@@ -370,10 +433,10 @@ TEST_CASE("meta any - stores copied values", "[meta]") {
   require_value_test_meta(test_registry);
 
   int source = 7;
-  caors::any stored = caors::any::from(source);
+  caors::any stored = caors::meta::make_any<int>(source);
 
   CHECK(stored.valid());
-  CHECK(stored.get_type().id() == caors::any::from(0).get_type().id());
+  CHECK(stored.get_type().id() == caors::meta::make_any<int>(0).get_type().id());
   CHECK(stored.get_type().name() == "int");
   CHECK(stored.matches_type<int>());
   CHECK(stored.size() == sizeof(int));
@@ -405,7 +468,7 @@ TEST_CASE("meta any - stores small trivial values inline", "[meta]") {
   tracked_small_trivial::deallocation_count = 0;
 
   tracked_small_trivial source{42};
-  caors::any stored = caors::any::from(source);
+  caors::any stored = caors::meta::make_any<tracked_small_trivial>(source);
 
   REQUIRE(stored.valid());
   REQUIRE(stored.try_cast<const tracked_small_trivial>() != nullptr);
@@ -463,14 +526,14 @@ TEST_CASE("抛析构类型可反射借用但无法创建拥有值", "[meta]") {
   CHECK(ref.try_set(replacement));
   CHECK(source.value == 29);
   CHECK_FALSE(ref.to_any());
-  CHECK_FALSE(any::default_construct(ref.get_type()));
+  CHECK_FALSE(make_any(ref.get_type()));
 }
 
 TEST_CASE("Any 内联搬迁非平凡小值并结束源对象寿命", "[meta]") {
   caors::tracking_resource tracking;
   int destroyed = 0;
   movable_small_value source{destroyed};
-  auto original = caors::any::from(source, &tracking);
+  auto original = caors::meta::make_any<movable_small_value>(std::allocator_arg, &tracking, source);
   REQUIRE(original);
   const void* previous = original.data();
   auto moved = std::move(original);

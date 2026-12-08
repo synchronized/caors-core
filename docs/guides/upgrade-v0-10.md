@@ -16,6 +16,10 @@ target_link_libraries(game PRIVATE caors::memory caors::containers)
 
 重新编译宿主和所有使用 CAORS 类型的模块，插件与宿主共同使用同一份共享 Runtime。32 位 Web 的 `memory_tag_statistics` 中两项累计次数均已扩为 64 位，Web 应重新编译静态模块并链接最终程序。[构建与安装](build.md) · [Web 接入](emscripten.md)
 
+## 创建反射拥有值
+
+将 `meta::any::from(value)` 改为 `meta::make_any<T>(value)`，其中 `T` 是要保存的原生类型。将 `meta::any::default_construct(type)` 改为 `meta::make_any(type)`。原先在末尾传入的存储资源移到实参开头，并加上 `std::allocator_arg`。[拥有原生对象](../reference/meta-values.md#拥有原生对象)
+
 ## 构造存档文本
 
 将直接从字符串构造 Data 值的调用改为 `auto name = caors::data::value::text(input);`。先检查 `name`，再把成功值传给记录或映射；非法编码可在创建时反馈给输入方。[Data 文本与字段名](../reference/data.md)

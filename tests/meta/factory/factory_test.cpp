@@ -127,7 +127,7 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
   REQUIRE(type.valid());
 
   caors::tracking_resource tracking(&caors::memory::default_resource());
-  caors::any value = caors::any::default_construct(type, &tracking);
+  caors::any value = caors::meta::make_any(std::allocator_arg, &tracking, type);
 
   REQUIRE(value.valid());
   auto* values = value.try_cast<value_type>();
@@ -158,7 +158,7 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
       +[](caors::memory::memory_resource*, void*) noexcept {});
   REQUIRE_FALSE(builder.commit());
   auto type = builder.get();
-  REQUIRE(caors::any::default_construct(type));
+  REQUIRE(caors::meta::make_any(type));
   const auto signature = type.find_construction(caors::meta::construction_source::factory);
   REQUIRE(signature);
   CHECK_FALSE(signature->invoke(type));

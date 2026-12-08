@@ -79,9 +79,10 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
   REQUIRE(tag_value.try_cast<const caors::string_name>());
   CHECK(tag_value.try_cast<const caors::string_name>()->view() == "caors.test.meta.value.tag");
 
-  CHECK(hp.try_set_any(instance, caors::meta::any::from(12)));
+  CHECK(hp.try_set_any(instance, caors::meta::make_any<int>(12)));
   CHECK(actor.hp == 12);
-  CHECK(instance.get_type().find_property("hp").try_set_any(instance, caors::meta::any::from(14)));
+  CHECK(instance.get_type().find_property("hp").try_set_any(instance,
+                                                            caors::meta::make_any<int>(14)));
   CHECK(actor.hp == 14);
 
   const auto input_1 = 6;

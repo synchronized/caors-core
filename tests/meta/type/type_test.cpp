@@ -227,7 +227,7 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   REQUIRE(static_type);
   CHECK_FALSE(test_registry.find_type<anonymous_cpp_type>());
   CHECK(caors::type_id_of<anonymous_cpp_type>() == static_type.id());
-  const caors::any static_value = caors::any::default_construct(static_type);
+  const caors::any static_value = caors::meta::make_any(static_type);
   REQUIRE(static_value.valid());
   CHECK(static_value.size() == sizeof(anonymous_cpp_type));
   CHECK(static_value.alignment() == alignof(anonymous_cpp_type));
@@ -248,7 +248,7 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   CHECK(named.valid());
   CHECK(named.id() == first);
   CHECK(registry.resolve<anonymous_cpp_type>().id() == first);
-  CHECK(caors::any::default_construct(registry.resolve(first)).valid());
+  CHECK(caors::meta::make_any(registry.resolve(first)).valid());
   anonymous_cpp_type object;
   CHECK(registry.owns(caors::meta::make_any_ref(named, object).to_any().get_type()));
 }
@@ -268,14 +268,14 @@ TEST_CASE("meta type view - describes layout", "[meta]") {
   CHECK(type.id());
   CHECK(type.name() == name);
   CHECK_FALSE(type.guid());
-  const caors::any type_value = caors::any::default_construct(type);
+  const caors::any type_value = caors::meta::make_any(type);
   REQUIRE(type_value.valid());
   CHECK(type_value.size() == sizeof(sample_type));
   CHECK(type_value.alignment() == alignof(sample_type));
   CHECK(type.bases().empty());
   CHECK(type.valid());
 
-  caors::any value = caors::any::default_construct(type);
+  caors::any value = caors::meta::make_any(type);
   REQUIRE(value.valid());
   REQUIRE(value.try_cast<sample_type>() != nullptr);
   CHECK(value.try_set(sample_type{7}));

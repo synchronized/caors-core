@@ -20,7 +20,7 @@ TEST_CASE("headers - meta type query and creation headers expose type facade",
   CHECK(integer.size() == sizeof(int));
   CHECK(integer.alignment() == alignof(int));
 
-  caors::meta::any value = caors::meta::any::default_construct(integer);
+  caors::meta::any value = caors::meta::make_any(integer);
   REQUIRE(value.valid());
   REQUIRE(value.try_cast<const int>() != nullptr);
   CHECK(*value.try_cast<const int>() == 0);

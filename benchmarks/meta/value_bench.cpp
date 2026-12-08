@@ -22,7 +22,7 @@ void benchmark_any(std::size_t iterations) {
   {
     CTRACK_NAME("meta.any.from_scalar");
     for (std::size_t index = 0; index < iterations; ++index) {
-      caors::any value = caors::any::from(static_cast<int>(index));
+      caors::any value = caors::meta::make_any<int>(static_cast<int>(index));
       consume_value(value);
     }
   }

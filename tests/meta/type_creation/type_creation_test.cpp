@@ -127,7 +127,7 @@ TEST_CASE("meta type creation - explicit factory and default construction are in
   REQUIRE(created != nullptr);
   CHECK(created->value == 42);
 
-  caors::any default_value = caors::any::default_construct(type);
+  caors::any default_value = caors::meta::make_any(type);
   REQUIRE(default_value.valid());
   auto* default_created = default_value.try_cast<meta_factory_create_type>();
   REQUIRE(default_created != nullptr);
@@ -147,7 +147,7 @@ TEST_CASE("meta type creation - value initializes a type without a registered co
   CHECK(type.value_constructible());
 
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
-  auto value = caors::any::default_construct(type);
+  auto value = caors::meta::make_any(type);
   REQUIRE(value.valid());
   auto* created = value.try_cast<meta_default_create_type>();
   REQUIRE(created != nullptr);
@@ -165,7 +165,7 @@ TEST_CASE("meta type creation - reports non constructible types", "[meta][type_c
   REQUIRE(type.valid());
   CHECK_FALSE(type.value_constructible());
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
-  CHECK_FALSE(caors::any::default_construct(type));
+  CHECK_FALSE(caors::meta::make_any(type));
 }
 
 TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_creation]") {

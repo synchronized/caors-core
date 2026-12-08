@@ -45,8 +45,8 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
           .value();
   CHECK(sequence.valid());
   CHECK(sequence.is_mutable());
-  CHECK(sequence.insert(sequence.size(), caors::any::from(10)));
-  CHECK(sequence.insert(sequence.size(), caors::any::from(20)));
+  CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(10)));
+  CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(20)));
   CHECK(scores.size() == 2);
   caors::any_ref second_score = sequence.at(1).try_borrow();
   REQUIRE(second_score.valid());
@@ -69,18 +69,18 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   auto ref = caors::meta::make_any_ref(values);
   auto map = ref.capability<cap::associative, cap::access::read_write>();
   REQUIRE(map);
-  REQUIRE(map->insert(key, caors::any::from(30)));
+  REQUIRE(map->insert(key, caors::meta::make_any<int>(30)));
   CHECK(values.at(k) == 30);
 
   auto readonly = caors::meta::make_any_ref(std::as_const(values));
   CHECK(readonly.capability<cap::associative>());
   static_assert(std::same_as<decltype(readonly), caors::const_any_ref>);
 
-  auto copied = caors::any::from(values);
+  auto copied = caors::meta::make_any<decltype(values)>(values);
   auto copied_map = copied.borrow().capability<cap::associative, cap::access::read_write>();
   REQUIRE(copied_map);
   k = 5;
-  REQUIRE(copied_map->insert(key, caors::any::from(50)));
+  REQUIRE(copied_map->insert(key, caors::meta::make_any<int>(50)));
   CHECK(copied_map->size() == 2);
   CHECK(map->size() == 1);
 }

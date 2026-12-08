@@ -30,7 +30,7 @@ TEST_CASE("meta type - registration builder commits complete type data once", "[
   REQUIRE(type);
   CHECK(type.guid() == *guid);
 
-  const caors::any value = caors::any::default_construct(type);
+  const caors::any value = caors::meta::make_any(type);
   REQUIRE(value.valid());
   CHECK(value.size() == sizeof(stable_builder_type));
   CHECK(value.alignment() == alignof(stable_builder_type));
@@ -355,7 +355,7 @@ TEST_CASE("默认参数独立于来源注册代并支持重复只读借用", "[m
     meta::registry_builder source;
     REQUIRE_FALSE(source.type<payload>({}).commit());
     const auto registry = source.build().value();
-    auto owned = meta::any::default_construct(registry.resolve<payload>());
+    auto owned = meta::make_any(registry.resolve<payload>());
     REQUIRE(owned.try_cast<const payload>());
     owned_number = owned.try_cast<const payload>()->number.get();
     entry.method<&receiver::read>("read")(meta::registration::parameter_name("fallback"),

@@ -66,7 +66,7 @@ bool schedule_load(execution::thread_pool& pool, decltype(&register_save) setup,
       execution::work_item{[owner = std::move(*plans), player, reject, &result_matches]() noexcept {
         auto plan = owner.find(player);
         if (plan) {
-          auto target = meta::any::default_construct(player);
+          auto target = meta::make_any(player);
           const auto input = reject ? R"({"score":-1})" : R"({"score":42})";
           auto result = ser::json::restore_into(*plan, target.borrow(), input);
           result_matches = reject ? !result && result.error().cause == ser::errc::invalid_field &&

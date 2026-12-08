@@ -148,7 +148,7 @@ public:
 
   /** @brief 按指定类型写入全局属性值。 */
   template <typename Property> bool try_set(const Property& value) const {
-    return try_set_any(any::from(value));
+    return try_set_any(meta::make_any<std::remove_cvref_t<Property>>(value));
   }
 
 private:

@@ -114,7 +114,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
     CTRACK_NAME("meta.property.member_get_set_any");
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index);
-      if (!id_property.try_set_any(instance, caors::meta::any::from(value))) {
+      if (!id_property.try_set_any(instance, caors::meta::make_any<int>(value))) {
         std::cerr << "写入 member 属性 value 失败\n";
         std::exit(EXIT_FAILURE);
       }
@@ -128,7 +128,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index);
       if (!instance.get_type().find_property("id").try_set_any(instance,
-                                                               caors::meta::any::from(value))) {
+                                                               caors::meta::make_any<int>(value))) {
         std::cerr << "写入 instance 属性 value 失败\n";
         std::exit(EXIT_FAILURE);
       }
@@ -141,7 +141,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
     CTRACK_NAME("meta.property.accessor_get_set_any");
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index % 100);
-      const caors::any boxed = caors::any::from(value);
+      const caors::any boxed = caors::meta::make_any<int>(value);
       if (!health_property.try_set_any(instance, boxed)) {
         std::cerr << "写入 getter/setter 属性失败\n";
         std::exit(EXIT_FAILURE);

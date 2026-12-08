@@ -68,7 +68,7 @@ TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta
                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
                   .value();
   REQUIRE(view);
-  CHECK(view.insert(view.size(), caors::any::from(3)));
+  CHECK(view.insert(view.size(), caors::meta::make_any<int>(3)));
   CHECK(view.size() == 3);
   CHECK(values.back() == 3);
 }
@@ -542,7 +542,7 @@ TEST_CASE("定长数组和借用区间按元素可写性声明重排能力", "[m
   auto bit_view =
       caors::meta::make_any_ref(bits).capability<cap::sequence, cap::access::read_write>().value();
   REQUIRE(bit_view.move(0, 2));
-  REQUIRE(bit_view.insert(1, any::from(true)));
+  REQUIRE(bit_view.insert(1, make_any<bool>(true)));
   CHECK((bits == std::vector<bool>{false, true, false, true}));
 }
 
@@ -556,7 +556,7 @@ TEST_CASE("带身份的序列只允许提供唯一 GUID 的插入并保持移动
   CHECK(host.get_type().capability<cap::sequence>().resizable());
   auto sequence = host.capability<cap::sequence, cap::access::read_write>().value();
   auto identity = host.capability<cap::sequence_identity, cap::access::read_write>().value();
-  auto value = any::from(20);
+  auto value = make_any<int>(20);
   CHECK_FALSE(sequence.insert(1, std::move(value)));
   CHECK_FALSE(identity.insert(1, {}, std::move(value)));
   CHECK_FALSE(identity.insert(1, a, std::move(value)));
@@ -620,7 +620,7 @@ TEST_CASE("原生数组保留逐维长度，元素访问遵守宿主权限", "[m
   REQUIRE(inner.reorderable());
   REQUIRE(row.move(2, 0));
   CHECK(std::ranges::equal(matrix[1], std::array{6, 4, 5}));
-  auto candidate = any::from(8);
+  auto candidate = make_any<int>(8);
   REQUIRE(row.at(1).set(std::move(candidate)));
   CHECK(matrix[1][1] == 8);
   static_assert(!std::convertible_to<decltype(caors::meta::make_any_ref(std::as_const(matrix[1]))),
@@ -639,12 +639,12 @@ TEST_CASE("拥有的原生数组按目标资源构造各维元素并在中途失
   using namespace caors::meta;
   using matrix = array_probe[2][2];
   auto type = resolve<matrix>();
-  auto heap = any::default_construct(type);
+  auto heap = make_any(type);
   REQUIRE(heap.try_cast<const matrix>());
   CHECK((*heap.try_cast<const matrix>())[1][1].payload.size() == 16);
 
   caors::tests::failing_resource resource;
-  auto owned = any::default_construct(type, &resource);
+  auto owned = make_any(std::allocator_arg, &resource, type);
   REQUIRE(owned.try_cast<const matrix>());
   for (const auto& row : *owned.try_cast<const matrix>())
     for (const auto& element : row)
@@ -656,7 +656,7 @@ TEST_CASE("拥有的原生数组按目标资源构造各维元素并在中途失
   CHECK(resource.bytes_in_use == 0);
 #if CAORS_HAS_EXCEPTIONS
   resource.fail_at = resource.allocations + allocations_per_matrix;
-  REQUIRE_THROWS_AS(any::default_construct(type, &resource), std::bad_alloc);
+  REQUIRE_THROWS_AS(make_any(std::allocator_arg, &resource, type), std::bad_alloc);
   CHECK(resource.bytes_in_use == 0);
 #endif
 }

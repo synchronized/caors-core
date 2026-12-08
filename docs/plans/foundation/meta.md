@@ -131,7 +131,7 @@ MRV01/02：关联类型延迟 resolver；候选长期 heap 独立于 Build State
 
 ### 公共契约
 MA01–03：Any 纯拥有、move-only、空或拥有对象；显式 clone/copy_any，失败不清空原对象，原生异常传播。合并 owned_value，删除 released_owned_value/guard、任意 adopt/release。普通安装通过原生赋值/构造；稳定多态对象由 Owned Object 在最终存储直接构造。
-MA04：make_any<T>(args...)、make_any<T>(registry,args...)、make_any(type) 仅 value initialization、copy_any(const_any_ref)。不自动回退 Factory/Constructor。
+MA04：`make_any<T>(args...)` 原位构造，`make_any(type)` 按传入的类型视图做原生值初始化。具名对象通过 `make_any_ref(type, object).to_any()` 复制到指定注册代。调用已登记的工厂或构造器须显式选择签名。[拥有原生对象](../../reference/meta-values.md#拥有原生对象)
 MA05–08：basic_any_ref<access_mode> 分 read_only/read_write；as_const 单向降级；View 浅 const，Owner 深 const。make_any_ref(T&) 拒绝临时对象，Any borrow/borrow_const/try_cast 禁止右值及 const 右值。try_cast<T> 精确 native ID，拒绝引用/volatile，返回权限由 Access 和 T 的 const 共同决定。无自动基类/数值转换。显式 rebind 不借用 Wrapper 自身。
 MA09：可写 Any Ref set(const_any_ref) 复制赋值，set(any&&) 移动安装成功清空，move_from(any_ref) 源仍活；原生赋值可跨 Registry。预检查失败不修改；原生异常不承诺回滚，候选仍活但可能已改变。别名检查待验证。
 MA10–12：删除 instance；Property/Method 使用 Any Ref，逻辑位置用 Value Ref。用户明确选择 SBO+Heap（A），覆盖此前 heap-only 方向。

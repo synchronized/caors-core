@@ -49,13 +49,13 @@ TEST_CASE("meta - module registers global properties and functions", "[meta]") {
   REQUIRE(counter_value.try_cast<const int>() != nullptr);
   CHECK(*counter_value.try_cast<const int>() == 7);
 
-  CHECK(counter.try_set_any(caors::meta::any::from(11)));
+  CHECK(counter.try_set_any(caors::meta::make_any<int>(11)));
   CHECK(module_test_counter == 11);
 
   const caors::meta::property limit = module.find_property("limit");
   REQUIRE(limit);
   CHECK_FALSE(limit.writable());
-  CHECK_FALSE(limit.try_set_any(caors::meta::any::from(12)));
+  CHECK_FALSE(limit.try_set_any(caors::meta::make_any<int>(12)));
   CHECK(module_test_limit == 99);
 
   const caors::meta::overload_set add = module.find_method("add");
@@ -92,7 +92,7 @@ TEST_CASE("meta - module registers static properties and functions", "[meta]") {
 
   const caors::meta::property value = module.find_property("value");
   REQUIRE(value);
-  CHECK(value.try_set_any(caors::meta::any::from(6)));
+  CHECK(value.try_set_any(caors::meta::make_any<int>(6)));
   CHECK(module_static_fixture::value == 6);
 
   const auto input_1 = 7;

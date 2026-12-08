@@ -10,7 +10,7 @@
 #include <catch2/catch_all.hpp>
 
 TEST_CASE("headers - meta value umbrella exposes complete value module", "[headers]") {
-  caors::meta::any value = caors::meta::any::from(7);
+  caors::meta::any value = caors::meta::make_any<int>(7);
   REQUIRE(value.valid());
 
   caors::meta::any_ref ref = value.borrow();

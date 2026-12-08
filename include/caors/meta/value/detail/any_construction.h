@@ -66,16 +66,6 @@ private:
   friend class meta::construction;
   friend struct construction_data;
 
-  template <typename T, typename... A>
-  static any emplace(meta::type type, caors::memory::memory_resource* resource, A&&... args) {
-    auto result = construct_at<T>(type, resource, [&](void* dest) {
-      memory::allocator<T>{resource ? resource : &memory::default_resource()}.construct(
-          static_cast<T*>(dest), std::forward<A>(args)...);
-      return error{};
-    });
-    return result ? std::move(*result) : any{};
-  }
-
   static any adopt(type target, void* data, caors::memory::memory_resource* resource,
                    void (*destroy)(caors::memory::memory_resource*, void*) noexcept);
 
@@ -91,9 +81,9 @@ private:
       if (!value)
         return unexpected{error{std::move(value).error()}};
       if constexpr (std::is_move_constructible_v<T>)
-        return emplace<T>(std::move(type), resource, std::move(*value));
+        return any::emplace<T>(std::move(type), resource, std::move(*value));
       else
-        return emplace<T>(std::move(type), resource, std::as_const(*value));
+        return any::emplace<T>(std::move(type), resource, std::as_const(*value));
     }
   }
 };

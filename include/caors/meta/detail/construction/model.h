@@ -71,8 +71,8 @@ construction_data::make_constructor(caors::memory::memory_resource& record_resou
       record_resource,
       [](meta::type type, auto args, caors::memory::memory_resource* resource) -> result<any> {
         return [&]<std::size_t... I>(std::index_sequence<I...>) {
-          return detail::any_construction::emplace<T>(
-              std::move(type), resource, detail::constructor_argument<A>(args[I])...);
+          return any::emplace<T>(std::move(type), resource,
+                                 detail::constructor_argument<A>(args[I])...);
         }(std::index_sequence_for<A...>{});
       });
 }

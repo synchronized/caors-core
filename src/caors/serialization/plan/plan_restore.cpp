@@ -660,7 +660,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto* candidate = owned_candidate(node, tagged);
     if (!candidate)
       return failure(errc::invalid_type);
-    auto owner = meta::any::default_construct(node.native, options.scratch_resource);
+    auto owner = meta::make_any(std::allocator_arg, options.scratch_resource, node.native);
     if (!owner)
       return failure(errc::invalid_type);
     candidate->factory->create(owner.data());
@@ -825,7 +825,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       child = location.try_borrow();
     } else {
       if (plans.nodes[field.child].complete_value()) {
-        candidate = meta::any::default_construct(location.get_type(), options.result_resource);
+        candidate =
+            meta::make_any(std::allocator_arg, options.result_resource, location.get_type());
       } else {
         auto read = location.read(options.result_resource);
         if (!read)
@@ -885,7 +886,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
       return failure(built.error());
     candidate = std::move(*built);
   } else {
-    candidate = meta::any::default_construct(node.native, options.result_resource);
+    candidate = meta::make_any(std::allocator_arg, options.result_resource, node.native);
   }
   if (!candidate)
     return failure(errc::invalid_type);

@@ -12,7 +12,7 @@ TEST_CASE("meta - global registry stores base type information", "[meta]") {
   auto type = registry.find_type("caors.test.meta.base_actor");
   REQUIRE(type);
   CHECK(type.name() == "caors.test.meta.base_actor");
-  const caors::any value = caors::any::default_construct(type);
+  const caors::any value = caors::meta::make_any(type);
   REQUIRE(value.valid());
   CHECK(value.size() == sizeof(base_actor_type));
   CHECK(value.alignment() == alignof(base_actor_type));

@@ -304,7 +304,7 @@ serialization::codec_of<T>();
 
 保留 static capability 的前提是同一个 `T` 的静态节点在所有实例化点保持一致：
 
-1. traits、codec 和 static capability 特化必须在首次 `resolve<T>()`、`id_of<T>()`、`any::from<T>()`
+1. traits、codec 和 static capability 特化必须在首次 `resolve<T>()`、`id_of<T>()`、`make_any<T>()`
    或其他触发静态节点实例化的入口之前可见；
 2. 同一特化不得只定义在某个 `.cpp` 的后半段，也不得在已经使用 `T` 后才声明；
 3. 用户类型及其 traits/static capability 特化应放在同一个公共头或配套 adapter 头中；

@@ -772,8 +772,8 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
     CHECK(*restored.value.try_cast<const milliseconds>() == milliseconds{7});
   }
   auto other = make_registry();
-  auto foreign = meta::any::default_construct(other.resolve<seconds>());
-  auto undeclared = meta::any::default_construct(registry.resolve<minutes>());
+  auto foreign = meta::make_any(other.resolve<seconds>());
+  auto undeclared = meta::make_any(registry.resolve<minutes>());
   for (auto* candidate : {&foreign, &undeclared}) {
     parameter source{std::move(*candidate)};
     auto rejected = plan.capture(meta::make_any_ref(type, source));

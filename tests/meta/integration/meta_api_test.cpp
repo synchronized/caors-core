@@ -87,7 +87,8 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
   const caors::meta::any health = property.get_any(caors::meta::make_any_ref(type, actor));
   REQUIRE(health.try_cast<const int>() != nullptr);
   CHECK(*health.try_cast<const int>() == 7);
-  CHECK(property.try_set_any(caors::meta::make_any_ref(type, actor), caors::meta::any::from(11)));
+  CHECK(
+      property.try_set_any(caors::meta::make_any_ref(type, actor), caors::meta::make_any<int>(11)));
   CHECK(actor.health == 11);
 
   caors::meta::method method = type.find_method("add_health").single();
@@ -124,7 +125,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
   const auto instance = caors::meta::make_any_ref(type, owner);
 
   for (int index = 0; index < 3; ++index) {
-    REQUIRE(health.try_set_any(instance, caors::meta::any::from(index)));
+    REQUIRE(health.try_set_any(instance, caors::meta::make_any<int>(index)));
     const caors::meta::any current = health.get_any(instance);
     REQUIRE(current.try_cast<const int>() != nullptr);
     CHECK(*current.try_cast<const int>() == index);
@@ -174,7 +175,8 @@ TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta
   REQUIRE(health.try_cast<const int>() != nullptr);
   CHECK(*health.try_cast<const int>() == 7);
 
-  CHECK(instance.get_type().find_property("health").try_set_any(instance, caors::any::from(11)));
+  CHECK(instance.get_type().find_property("health").try_set_any(instance,
+                                                                caors::meta::make_any<int>(11)));
   CHECK(owner.health == 11);
 
   const auto delta = 5;
@@ -197,8 +199,8 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
   CHECK_FALSE(invalid.get_type().find_method("missing"));
   CHECK_FALSE(invalid.get_type().find_property("missing").get_any(invalid));
   CHECK_FALSE(invalid.get_type().find_property("missing").get_ref(invalid));
-  CHECK_FALSE(
-      invalid.get_type().find_property("missing").try_set_any(invalid, caors::any::from(1)));
+  CHECK_FALSE(invalid.get_type().find_property("missing").try_set_any(
+      invalid, caors::meta::make_any<int>(1)));
   CHECK_FALSE(invalid.get_type().find_method("missing").invoke(invalid));
 
   meta_api_instance_owner owner{};
@@ -208,8 +210,8 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
   CHECK_FALSE(instance.get_type().find_method("missing"));
   CHECK_FALSE(instance.get_type().find_property("missing").get_any(instance));
   CHECK_FALSE(instance.get_type().find_property("missing").get_ref(instance));
-  CHECK_FALSE(
-      instance.get_type().find_property("missing").try_set_any(instance, caors::any::from(1)));
+  CHECK_FALSE(instance.get_type().find_property("missing").try_set_any(
+      instance, caors::meta::make_any<int>(1)));
   CHECK_FALSE(instance.get_type().find_method("missing").invoke(instance));
 }
 

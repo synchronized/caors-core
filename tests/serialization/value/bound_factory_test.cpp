@@ -256,7 +256,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   memory::tracking_resource resource;
   items original{&resource};
   auto location = meta::value_ref::direct(meta::make_any_ref(native, original));
-  auto candidate = meta::any::default_construct(native);
+  auto candidate = meta::make_any(native);
   candidate.try_cast<items>()->push_back(8);
   REQUIRE(location.set(std::move(candidate)));
   CHECK_FALSE(candidate);
@@ -265,7 +265,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   CHECK(original.get_allocator().resource() == &resource);
 
   auto pointer = registry.resolve<std::unique_ptr<int>>();
-  auto owned = meta::any::default_construct(pointer);
+  auto owned = meta::make_any(pointer);
   *owned.try_cast<std::unique_ptr<int>>() = std::make_unique<int>(17);
   CHECK_FALSE(location.set(std::move(owned)));
   REQUIRE(owned);

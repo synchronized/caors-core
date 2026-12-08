@@ -9,7 +9,7 @@ TEST_CASE("headers - meta value any header exposes owning any", "[headers]") {
   caors::meta::any value{};
   CHECK_FALSE(value.valid());
 
-  caors::meta::any stored = caors::meta::any::from(42);
+  caors::meta::any stored = caors::meta::make_any<int>(42);
   REQUIRE(stored.valid());
   REQUIRE(stored.try_cast<const int>() != nullptr);
   CHECK(*stored.try_cast<const int>() == 42);

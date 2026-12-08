@@ -394,7 +394,7 @@ auto id = reflected.find_property("id");
 auto host = caors::meta::make_any_ref(reflected, instance);
 caors::meta::property_write_options options{};
 options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
-id.try_set_any(host, caors::any::from(caors::containers::string{"42"}), options);
+id.try_set_any(host, caors::meta::make_any<caors::containers::string>("42"), options);
 ```
 
 带 options 的重载仍会先尝试默认写入；只有默认路径失败且 options 开启转换时，才进入字符串解析、
@@ -418,7 +418,7 @@ value.try_set(7);
 
 ```cpp
 int source = 42;
-id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::any::from(source));
+id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::meta::make_any<int>(source));
 ```
 
 如果只需要访问属性本体，或者属性不可拷贝，可以使用 `get_ref()` 获取运行期引用。传入
@@ -625,7 +625,7 @@ caors::containers::unordered_map<int, int> values;
 auto host = caors::meta::make_any_ref(values);
 if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
   int key = 1;
-  if (map->insert(caors::meta::make_any_ref(key), caors::any::from(2))) {
+  if (map->insert(caors::meta::make_any_ref(key), caors::meta::make_any<int>(2))) {
     for (auto [k, v] : *map) {
       // k 和 v 都只读。通过 map->find(k) 可以取得映射值的可写位置。
     }

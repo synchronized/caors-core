@@ -41,7 +41,7 @@ bool load_edit_save(const ser::plan& plan) {
   if (!migration || !input)
     return failure("创建迁移规则或解码旧存档失败");
   auto migrated = migration->migrate(*input);
-  auto player = meta::any::default_construct(plan.root_type());
+  auto player = meta::make_any(plan.root_type());
   if (!migrated || !plan.restore_into(player.borrow(), *migrated))
     return failure("迁移或安装玩家对象失败");
   const auto score = plan.root_type().find_property("score");
@@ -53,7 +53,7 @@ bool load_edit_save(const ser::plan& plan) {
   auto saved = ser::messagepack::encode(*current, *value);
   if (!saved)
     return failure("写入 MessagePack 失败");
-  auto restored = meta::any::default_construct(plan.root_type());
+  auto restored = meta::make_any(plan.root_type());
   auto decoded = ser::messagepack::decode(*current, saved->view());
   if (!decoded || !plan.restore_into(restored.borrow(), *decoded) ||
       score.try_get<int>(restored.borrow()) != 42)

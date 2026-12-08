@@ -308,7 +308,8 @@ void benchmark_math(std::size_t iterations) {
     const caors::meta::property position = type.find_property("position");
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
-      const caors::any source = caors::any::from(caors::math::vec3{step, step * 2.0F, step * 3.0F});
+      const caors::any source =
+          caors::meta::make_any<caors::math::vec3>(step, step * 2.0F, step * 3.0F);
       if (!position.try_set_any(instance, source)) {
         std::cerr << "写入 math vec3 any 属性失败\n";
         std::exit(EXIT_FAILURE);
@@ -383,7 +384,7 @@ void benchmark_math(std::size_t iterations) {
     CTRACK_NAME("math.meta.any_vec3");
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 31U) * 0.01F;
-      caors::any value = caors::any::from(caors::math::vec3{step, step, step});
+      caors::any value = caors::meta::make_any<caors::math::vec3>(step, step, step);
       consume_vec3(*value.try_cast<const caors::math::vec3>());
     }
   }
@@ -392,7 +393,7 @@ void benchmark_math(std::size_t iterations) {
     CTRACK_NAME("math.meta.any_quat");
     for (std::size_t index = 0; index < iterations; ++index) {
       const float step = static_cast<float>(index % 360U);
-      caors::any value = caors::any::from(
+      caors::any value = caors::meta::make_any<caors::math::quat>(
           glm::angleAxis(caors::math::radians(step), caors::math::vec3{0.0F, 1.0F, 0.0F}));
       consume_value(value);
     }

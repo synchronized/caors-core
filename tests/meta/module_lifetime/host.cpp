@@ -81,7 +81,7 @@ int main(int argc, char** argv) {
       return fail("失败候选的注册内容未隔离");
   }
   auto second_type = registry.find_type("caors.test.plugin.second");
-  auto second_owned = caors::any::default_construct(second_type);
+  auto second_owned = caors::meta::make_any(second_type);
   auto logical_view = second_owned.borrow().capability<caors::serialization::cap::codec>();
   caors::serialization::value_writer output{};
   if (!logical_view || logical_view->write(output.events()))
@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
     auto reflected_overload = reflected_method.single();
     auto reflected_nested = reflected.find_nested("nested");
     const auto* reflected_capability = reflected.metadata().find<module_capability>();
-    auto owned = caors::any::default_construct(reflected);
+    auto owned = caors::meta::make_any(reflected);
     auto object = owned.borrow();
     auto bound_sequence = object.get_type()
                               .find_property("values")

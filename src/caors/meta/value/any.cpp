@@ -52,8 +52,6 @@ any detail::any_construction::adopt(type target, void* data,
   return result;
 }
 
-any any::default_construct(meta::type type) { return default_construct(type, nullptr); }
-
 bool any::valid() const noexcept { return storage_.data() != nullptr; }
 
 meta::type any::get_type() const noexcept { return valid() ? type_ : meta::type{}; }
@@ -130,7 +128,7 @@ any any::clone(caors::memory::memory_resource* resource) const {
   return copy_from_raw(get_type(), data(), resource);
 }
 
-any any::default_construct(meta::type type, memory::memory_resource* result_resource) {
+any make_any(std::allocator_arg_t, memory::memory_resource* result_resource, meta::type type) {
   const auto* storage = type.storage_ops();
   const auto* native = type.native_ops();
   if (!storage || !native || !native->value_construct)

@@ -118,7 +118,7 @@ TEST_CASE("meta type - global registry registers and finds types", "[meta]") {
   REQUIRE(type);
   CHECK(type.id());
   CHECK(type.name() == "caors.test.type.registry_parent");
-  const caors::any value = caors::any::default_construct(type);
+  const caors::any value = caors::meta::make_any(type);
   REQUIRE(value.valid());
   CHECK(value.size() == sizeof(registry_parent_type));
   CHECK(value.alignment() == alignof(registry_parent_type));

@@ -45,7 +45,7 @@ TEST_CASE("序列位置跨扩容和元素重排按下标重新定位", "[meta]")
   auto slot = sequence->at(1);
   REQUIRE(slot.valid());
   REQUIRE(slot.get_type().same_context_type(registry.resolve<int>()));
-  auto candidate = meta::any::default_construct(registry.resolve<int>());
+  auto candidate = meta::make_any(registry.resolve<int>());
   *candidate.try_cast<int>() = 42;
   items.reserve(items.capacity() + 20);
   items.insert(items.begin(), 55);
@@ -161,7 +161,7 @@ TEST_CASE("可空值位置在元素重建后重新定位，写入不创建元素
   auto location = view->value();
   REQUIRE(location.valid());
   CHECK_FALSE(location.available());
-  auto candidate = caors::meta::any::from(24);
+  auto candidate = caors::meta::make_any<int>(24);
   CHECK_FALSE(location.set(std::move(candidate)));
   REQUIRE(candidate);
   CHECK_FALSE(host);
@@ -173,7 +173,7 @@ TEST_CASE("可空值位置在元素重建后重新定位，写入不创建元素
   CHECK_FALSE(readonly.try_borrow_const().writable());
   REQUIRE(view->reset());
   CHECK_FALSE(readonly.available());
-  auto wrong = caors::meta::any::from(true);
+  auto wrong = caors::meta::make_any<bool>(true);
   CHECK_FALSE(view->emplace(std::move(wrong)));
   CHECK(wrong);
   host.emplace(49);

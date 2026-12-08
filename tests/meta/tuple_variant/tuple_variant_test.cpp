@@ -165,7 +165,7 @@ TEST_CASE("meta - std variant property view exposes active alternative", "[meta]
   CHECK(active.try_set(9));
   CHECK(std::get<int>(instance.value) == 9);
 
-  auto candidate = caors::any::default_construct(facade.alternative_type(1));
+  auto candidate = caors::meta::make_any(facade.alternative_type(1));
   REQUIRE(candidate);
   REQUIRE(variant.emplace(1, std::move(candidate)));
   REQUIRE(variant.index().has_value());
@@ -191,7 +191,7 @@ TEST_CASE("重复原生类型按分支下标定位，切回时重新借用", "[m
   auto second = view->alternative(1);
   CHECK(first.available());
   CHECK_FALSE(second.available());
-  auto candidate = caors::meta::any::from(8);
+  auto candidate = caors::meta::make_any<int>(8);
   CHECK_FALSE(view->emplace(2, std::move(candidate)));
   REQUIRE(candidate);
   REQUIRE(view->emplace(1, std::move(candidate)));
@@ -245,7 +245,7 @@ TEST_CASE("不可安装的候选使通用分支适配仅提供只读元素", "[m
   REQUIRE(view);
   CHECK(view->value().readable());
   CHECK_FALSE(view->value().borrowable());
-  auto candidate = caors::meta::any::from(17);
+  auto candidate = caors::meta::make_any<int>(17);
   CHECK_FALSE(view->emplace(0, std::move(candidate)));
   CHECK(candidate);
 }

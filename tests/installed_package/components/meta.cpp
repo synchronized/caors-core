@@ -23,10 +23,16 @@ int main() {
   if (builder.type<inventory>(inventory_id).property<&inventory::counts>("counts").commit())
     return 1;
   const auto registry = builder.build();
-  inventory items;
-  if (!registry || !items.counts.emplace(0, item_id, 3))
+  if (!registry)
     return 1;
-  const auto root = meta::make_any_ref(registry->resolve<inventory>(), items);
+  const auto type = registry->resolve<inventory>();
+  auto owned = meta::make_any(type);
+  auto descriptor = meta::make_any<meta::type>(type);
+  auto* items = owned.try_cast<inventory>();
+  if (!owned.get_type().same_context_type(type) || !descriptor.try_cast<meta::type>() || !items ||
+      !items->counts.emplace(0, item_id, 3))
+    return 1;
+  const auto root = owned.borrow();
   const meta::value_path path{meta::property_step{"counts"}, meta::identity_step{item_id}};
   const auto slot = meta::resolve_path<meta::cap::access::read_write>(*registry, root, path);
   if (!slot)

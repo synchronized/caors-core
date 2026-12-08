@@ -50,7 +50,7 @@ result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding
   auto write = ops.writer<T>();
   if (!write)
     return unexpected{error{registration_errc::unsupported}};
-  auto candidate = any::default_construct(native, resource);
+  auto candidate = make_any(std::allocator_arg, resource, native);
   if (!candidate)
     return unexpected{error{registration_errc::unsupported}};
   if (!write(candidate.data(), *number))

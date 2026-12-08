@@ -337,7 +337,7 @@ caors::meta::registration::type_<player>(registry, "game.player")
 ```
 
 `.constructor<>()` 登记可反射调用的无参构造。使用 `.factory(construct, destroy)` 时，`destroy` 必须按 `construct` 的分配方式释放对象。
-需要原生值初始化时，调用 `meta::any::default_construct(type, resource)`。反射构造与工厂有各自的登记来源，两者都通过选中的签名调用。
+需要原生值初始化时，调用 `meta::make_any(std::allocator_arg, resource, type)`。反射构造与工厂有各自的登记来源，两者都通过选中的签名调用。
 
 需要按参数创建实例时，可以登记构造签名：
 
@@ -569,7 +569,7 @@ caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
 caors::meta::overload_set add_function = game.find_method("add");
 
-version_property.try_set_any(caors::any::from(2));
+version_property.try_set_any(caors::meta::make_any<int>(2));
 
 int left = 1;
 int right = 2;

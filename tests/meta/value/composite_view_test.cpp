@@ -23,7 +23,7 @@ TEST_CASE("meta any_ref - creates pair views from static type data", "[meta]") {
       reference.capability<caors::meta::cap::tuple, caors::meta::cap::access::read_write>().value();
   REQUIRE(pair.valid());
   CHECK(pair.is_mutable());
-  const caors::type_id int_type = caors::any::from(0).get_type().id();
+  const caors::type_id int_type = caors::meta::make_any<int>(0).get_type().id();
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() == int_type);
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(1).id() == int_type);
   CHECK(pair.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() == int_type);
@@ -62,7 +62,7 @@ TEST_CASE("meta any_ref - creates sequence views from static span type data", "[
   REQUIRE(sequence.valid());
   CHECK(sequence.is_mutable());
   CHECK(sequence.get_type().capability<caors::meta::cap::sequence>().element_type().id() ==
-        caors::any::from(0).get_type().id());
+        caors::meta::make_any<int>(0).get_type().id());
 
   CHECK(sequence.size() == 3);
 
@@ -96,7 +96,7 @@ TEST_CASE("meta any_ref - creates tuple views from static type data", "[meta]") 
   CHECK(tuple.size() == 3);
   REQUIRE(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0));
   CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(0).id() ==
-        caors::any::from(0).get_type().id());
+        caors::meta::make_any<int>(0).get_type().id());
   CHECK(tuple.get_type().capability<caors::meta::cap::tuple>().element_type(2).name() ==
         "caors.string");
 
@@ -140,18 +140,18 @@ TEST_CASE("meta any_ref - creates variant views from static type data", "[meta]"
   CHECK(*variant.index() == 0);
   REQUIRE(facade.alternative_type(1));
   CHECK(facade.alternative_type(1).id() ==
-        caors::any::from(caors::containers::string{}).get_type().id());
+        caors::meta::make_any<caors::containers::string>().get_type().id());
 
   caors::any_ref active = variant.value().try_borrow();
   REQUIRE(active.valid());
   CHECK(active.try_set(7));
   CHECK(std::get<int>(value) == 7);
 
-  auto candidate = caors::any::default_construct(facade.alternative_type(1));
+  auto candidate = caors::meta::make_any(facade.alternative_type(1));
   REQUIRE(candidate);
   REQUIRE(variant.emplace(1, std::move(candidate)));
   CHECK(variant.value().get_type().id() ==
-        caors::any::from(caors::containers::string{}).get_type().id());
+        caors::meta::make_any<caors::containers::string>().get_type().id());
   CHECK(variant.value().get_type().name() == "caors.string");
   active = variant.value().try_borrow();
   REQUIRE(active.valid());

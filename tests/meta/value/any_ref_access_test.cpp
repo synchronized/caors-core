@@ -122,7 +122,7 @@ TEST_CASE("原生借用保留 const，拥有值只在左值上出借", "[meta][a
   REQUIRE(mut.try_cast<int>() == &n);
   CHECK(mut.as_const().try_cast<int>() == ro.data());
   CHECK_FALSE(ro.try_cast<double>());
-  auto owner = meta::any::from(n);
+  auto owner = meta::make_any<int>(n);
   static_assert(std::same_as<decltype(owner.borrow_const()), meta::const_any_ref>);
   static_assert(std::same_as<decltype(owner.try_cast<int>()), int*>);
   REQUIRE(owner.borrow().try_set(12));
@@ -157,7 +157,7 @@ TEST_CASE("类型和对象显式换代后只使用目标代的登记", "[meta][a
   REQUIRE(target.owns(rebound.get_type()));
   CHECK(rebound.try_cast<host>() == &object);
   CHECK_FALSE(rebound.get_type().find_property("old"));
-  REQUIRE(rebound.get_type().find_property("new").try_set_any(rebound, meta::any::from(12)));
+  REQUIRE(rebound.get_type().find_property("new").try_set_any(rebound, meta::make_any<int>(12)));
   CHECK(object.number == 12);
   REQUIRE(empty.owns(fallback.get_type()));
   CHECK_FALSE(empty.resolve(fallback.get_type().id()));
@@ -212,7 +212,7 @@ TEST_CASE("属性位置与成员调用接受同代宿主并遵守读写权限", 
   auto foreign = meta::make_any_ref(other, mut);
   CHECK(field.get_ref(ro).get_type().same_context_type(registry.resolve<int>()));
   CHECK_FALSE(field.get_ref(foreign));
-  CHECK_FALSE(field.try_set_any(foreign, meta::any::from(0)));
+  CHECK_FALSE(field.try_set_any(foreign, meta::make_any<int>(0)));
   auto add = type.find_method("add");
   const int delta = 2;
   std::array foreign_args{meta::arg(meta::make_any_ref(other.resolve<int>(), delta))};
@@ -253,7 +253,7 @@ TEST_CASE("成员调用按同代继承关系调整非首基类地址", "[meta][a
   auto field = native.find_property("number", meta::member_search::include_bases);
   REQUIRE(field);
   CHECK(field.get_ref(ref.as_const()).try_cast<int>() == &object.number);
-  REQUIRE(field.try_set_any(ref, meta::any::from(20)));
+  REQUIRE(field.try_set_any(ref, meta::make_any<int>(20)));
   REQUIRE(methods.invoke(ref));
   CHECK(object.number == 21);
   CHECK(object.sentinel == 77);
