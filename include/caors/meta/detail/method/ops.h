@@ -4,8 +4,8 @@
 #pragma once
 
 #include "caors/containers/vector.h"
-#include "caors/meta/call/argument.h"
-#include "caors/meta/call/invoke_result.h"
+#include "caors/meta/argument.h"
+#include "caors/meta/invoke_result.h"
 
 #include <optional>
 

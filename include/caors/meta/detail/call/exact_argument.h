@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/call/argument.h"
+#include "caors/meta/argument.h"
 
 namespace caors::meta::detail {
 

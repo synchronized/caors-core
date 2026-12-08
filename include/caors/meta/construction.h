@@ -4,8 +4,8 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/meta/call/argument.h"
-#include "caors/meta/call/match_kind.h"
+#include "caors/meta/argument.h"
+#include "caors/meta/match_kind.h"
 
 #include <optional>
 

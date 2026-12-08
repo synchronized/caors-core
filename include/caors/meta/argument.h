@@ -5,7 +5,7 @@
 
 #include "caors/identity/string_name.h"
 #include "caors/memory/resource.h"
-#include "caors/meta/call/parameter.h"
+#include "caors/meta/parameter.h"
 #include "caors/meta/value/any_ref.h"
 
 #include <string_view>

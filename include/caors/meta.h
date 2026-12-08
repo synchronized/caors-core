@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/call/argument.h"
+#include "caors/meta/argument.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/info.h"

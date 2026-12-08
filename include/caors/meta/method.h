@@ -4,13 +4,13 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/meta/call/argument.h"
-#include "caors/meta/call/match_kind.h"
+#include "caors/meta/argument.h"
+#include "caors/meta/match_kind.h"
 #include "caors/meta/detail/call/pack_arguments.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
-#include "caors/meta/call/invoke_result.h"
+#include "caors/meta/invoke_result.h"
 #include <cstddef>
 #include <optional>
 #include <span>

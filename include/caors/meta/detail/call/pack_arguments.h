@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/call/argument.h"
+#include "caors/meta/argument.h"
 #include "caors/meta/detail/type/resolve_native_type.h"
 
 #include <array>
