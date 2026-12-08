@@ -4,12 +4,29 @@
 #pragma once
 
 #include "caors/containers/vector.h"
-#include "caors/meta/call/detail/argument_match.h"
+#include "caors/meta/call/argument.h"
 #include "caors/meta/call/invoke_result.h"
 
 #include <optional>
 
 namespace caors::meta::detail {
+
+// 匹配和实调共享同一目的注册代；公开调用选项只描述转换策略。
+struct argument_resolution_options : argument_match_options {
+  argument_resolution_options(argument_match_options options = {}, const registry* target = nullptr,
+                              bool allow_reference_result = true)
+      : argument_match_options(options), context(target), allow_reference(allow_reference_result) {}
+  const registry* context;
+  bool allow_reference;
+};
+
+// 各实参中最低的等级决定整个候选方法的匹配等级。
+enum class argument_match_rank : unsigned char {
+  none,
+  conversion,
+  exact,
+};
+
 
 struct method_signature {
   using resolve_type = meta::type (*)(const registry*) noexcept;

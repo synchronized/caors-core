@@ -5,7 +5,7 @@
 
 #include "caors/identity/guid.h"
 #include "caors/containers/string.h"
-#include "caors/meta/call/detail/argument_match.h"
+#include "caors/meta/call/argument.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/type/access.h"
@@ -301,34 +301,33 @@ template <typename Target>
 }
 
 template <typename Target>
-[[nodiscard]] std::optional<any> try_convert_argument(const argument& value,
-                                                      argument_resolution_options options) {
+[[nodiscard]] std::optional<any>
+try_convert_argument(const argument& value, argument_conversion_policy policy,
+                     bool allow_custom_conversions, const registry* context,
+                     memory::memory_resource* resource = nullptr) {
   using value_type = std::remove_cvref_t<Target>;
   if constexpr (std::is_reference_v<Target>) {
     return std::nullopt;
   } else {
-    if (options.conversion_policy == argument_conversion_policy::exact_only &&
-        !options.allow_custom_conversions)
+    if (policy == argument_conversion_policy::exact_only && !allow_custom_conversions)
       return std::nullopt;
     const auto target = resolve_native_type<value_type>(
-        options.context ? options.context : type_access::registry_of(value.get_type()));
+        context ? context : type_access::registry_of(value.get_type()));
     if constexpr (std::is_arithmetic_v<value_type>) {
-      if (options.conversion_policy == argument_conversion_policy::numeric_safe) {
-        if (auto converted =
-                try_convert_numeric_argument<value_type>(value, target, options.scratch_resource)) {
+      if (policy == argument_conversion_policy::numeric_safe) {
+        if (auto converted = try_convert_numeric_argument<value_type>(value, target, resource)) {
           return converted;
         }
       }
     }
 
-    if (options.conversion_policy == argument_conversion_policy::string_parse) {
-      if (auto converted =
-              try_parse_string_argument<value_type>(value, target, options.scratch_resource)) {
+    if (policy == argument_conversion_policy::string_parse) {
+      if (auto converted = try_parse_string_argument<value_type>(value, target, resource)) {
         return converted;
       }
     }
 
-    if (options.allow_custom_conversions) {
+    if (allow_custom_conversions) {
       if (auto converted = try_convert_custom_argument(value, target)) {
         return converted;
       }
@@ -336,16 +335,6 @@ template <typename Target>
 
     return std::nullopt;
   }
-}
-
-template <typename Target>
-[[nodiscard]] std::optional<any>
-try_convert_argument(const argument& value, argument_conversion_policy policy,
-                     bool allow_custom_conversions, const registry* context) {
-  argument_resolution_options options{{}, context};
-  options.conversion_policy = policy;
-  options.allow_custom_conversions = allow_custom_conversions;
-  return try_convert_argument<Target>(value, options);
 }
 
 } // namespace caors::meta::detail

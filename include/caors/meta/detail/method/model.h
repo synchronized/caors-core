@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/meta/call/detail/callable_signature.h"
-#include "caors/meta/call/detail/prepare_arguments.h"
+#include "caors/meta/detail/method/callable_signature.h"
+#include "caors/meta/detail/method/arguments.h"
 #include "caors/meta/value/detail/any_construction.h"
 #include "caors/meta/detail/method/data.h"
 
@@ -93,8 +93,8 @@ struct method_model {
         &resolve_native_type<Parameters>...};
     static const method_ops ops{
         {resolver<Owner>(), resolver<Return>(), return_kind(), IsConst, parameters, types},
-        &arguments_rank<Parameters...>,
-        &prepare_arguments<Parameters...>,
+        &method_arguments<Parameters...>::rank,
+        &method_arguments<Parameters...>::prepare,
         &invoke};
     return ops;
   }

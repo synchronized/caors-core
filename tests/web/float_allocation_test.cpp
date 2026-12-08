@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/config.h"
-#include "caors/meta/call/detail/argument_conversion.h"
+#include "caors/meta/detail/call/argument_conversion.h"
 
 #include <array>
 #include <cstdlib>

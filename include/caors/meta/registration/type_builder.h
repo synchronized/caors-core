@@ -36,36 +36,6 @@ struct member_object_pointer_traits<Property Class::*> {
   using property_type = Property;
 };
 
-template <typename Member> struct member_function_pointer_traits;
-
-template <typename Class, typename Return, typename... Parameters>
-struct member_function_pointer_traits<Return (Class::*)(Parameters...)> {
-  using class_type = Class;
-  using return_type = Return;
-  static constexpr bool is_const = false;
-};
-
-template <typename Class, typename Return, typename... Parameters>
-struct member_function_pointer_traits<Return (Class::*)(Parameters...) const> {
-  using class_type = Class;
-  using return_type = Return;
-  static constexpr bool is_const = true;
-};
-
-template <typename Class, typename Return, typename... Parameters>
-struct member_function_pointer_traits<Return (Class::*)(Parameters...) noexcept> {
-  using class_type = Class;
-  using return_type = Return;
-  static constexpr bool is_const = false;
-};
-
-template <typename Class, typename Return, typename... Parameters>
-struct member_function_pointer_traits<Return (Class::*)(Parameters...) const noexcept> {
-  using class_type = Class;
-  using return_type = Return;
-  static constexpr bool is_const = true;
-};
-
 } // namespace detail
 
 /**
@@ -368,7 +338,7 @@ private:
 
     static_assert(std::is_member_function_pointer_v<Member>,
                   "registration::type_builder::method requires a member function pointer");
-    using traits_type = detail::member_function_pointer_traits<Member>;
+    using traits_type = meta::detail::callable_signature<Member>;
     using owner_type = typename traits_type::class_type;
     static_assert(std::is_same_v<owner_type, value_type>,
                   "Method member pointer owner must match builder type");
