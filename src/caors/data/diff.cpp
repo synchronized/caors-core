@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/containers/set.h"
+#include "caors/containers/small_vector.h"
 #include "caors/data/patch.h"
 #include "map_key_order.h"
 
@@ -17,6 +18,22 @@ struct comparison {
   value_path path;
 };
 
+// 不可变复合节点复用同一载荷时，整棵子树相同，无需生成子路径。
+const void* shared_node(const value& item) noexcept {
+  switch (item.kind()) {
+  case value_kind::sequence:
+    return item.as_sequence();
+  case value_kind::record:
+    return item.as_record();
+  case value_kind::map:
+    return item.as_map();
+  case value_kind::tagged:
+    return item.as_tagged();
+  default:
+    return nullptr;
+  }
+}
+
 class diff_builder {
 public:
   explicit diff_builder(std::optional<diff_limits> limits) : limits_(limits) {}
@@ -24,14 +41,14 @@ public:
   result<value_patch, diff_errc> run(const value& before, const value& after) {
     if (!spend())
       return unexpected{diff_errc::work_limit};
-    pending_.push_back({&before, &after, {}});
-    while (!pending_.empty()) {
+    compare({&before, &after, {}});
+    while (!pending_.empty() && !exhausted_) {
       auto node = std::move(pending_.back());
       pending_.pop_back();
-      compare(node);
-      if (exhausted_)
-        return unexpected{diff_errc::work_limit};
+      compare(std::move(node));
     }
+    if (exhausted_)
+      return unexpected{diff_errc::work_limit};
     return std::move(patch_);
   }
 
@@ -51,6 +68,8 @@ private:
 
   void child(const value_path& parent, value_step step, const value& before, const value& after) {
     if (!spend() || !spend(parent.size()))
+      return;
+    if (const auto* node = shared_node(before); node && node == shared_node(after))
       return;
     auto path = parent;
     path.push_back(std::move(step));
@@ -162,7 +181,7 @@ private:
     }
   }
 
-  void compare(const comparison& node) {
+  void compare(comparison&& node) {
     const auto& a = *node.before;
     const auto& b = *node.after;
     if (&a == &b)
@@ -197,12 +216,14 @@ private:
         return;
       }
     }
-    emit(node.path, replace_value{b});
+    if (spend(node.path.size()))
+      patch_.push_back({std::move(node.path), replace_value{b}});
   }
 
   std::optional<diff_limits> limits_;
   bool exhausted_ = false;
-  containers::vector<comparison> pending_;
+  // 小记录及单叶变更通常只有很少的待比较子项；宽节点仍可增长。
+  containers::small_vector<comparison, 4> pending_;
   value_patch patch_;
 };
 } // namespace

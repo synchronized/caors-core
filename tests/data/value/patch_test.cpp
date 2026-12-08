@@ -44,6 +44,17 @@ TEST_CASE("差异预算按实际扫描与移动计费，失败后可重试", "[c
   REQUIRE(diff(positional, changed, {7})->size() == 2);
 }
 
+TEST_CASE("共享子树和相邻叶生成单项补丁，工作额度仍覆盖比较和路径") {
+  const auto shared = ordered(sequence_mode::positional, {{{}, value{17}}});
+  const auto before = ordered(sequence_mode::positional, {{{}, shared}, {{}, value{1}}});
+  const auto after = ordered(sequence_mode::positional, {{{}, shared}, {{}, value{2}}});
+  CHECK_FALSE(diff(before, after, {5}));
+  auto patch = diff(before, after, {6});
+  REQUIRE(patch);
+  REQUIRE(patch->size() == 1);
+  CHECK(apply_patch(before, *patch).value() == after);
+}
+
 void check_roundtrip(const value& before, const value& after) {
   auto patch = diff(before, after);
   auto applied = apply_patch_with_inverse(before, patch);
