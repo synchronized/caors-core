@@ -13,7 +13,7 @@ updated: 2026-12-06
 
 ## Execution
 
-依赖 Base、Platform、Memory、Containers、Core。executor_ref 为非拥有协议，必须活过投递与工作完成；工作为 move-only callable。submit 采用显式结果：接受后 executor 拥有工作，拒绝返回未消费工作；不得以 bool 隐藏所有权。执行器对已接纳的工作负责，宿主持续驱动直至排空。异常捕获为可观察失败。队列满拒绝，不隐式阻塞。提交与关闭共享线性化状态 open→closing→closed；关闭后拒绝新工作，Drain 继续执行已接纳工作并兑现已有预约。回调不持锁，worker 禁止 join 自身。
+依赖 Base、Platform、Memory、Containers、Core。executor_ref 为非拥有协议，必须活过投递与工作完成；工作为 move-only callable。submit 采用显式结果：接受后 executor 拥有工作，拒绝返回未消费工作；不得以 bool 隐藏所有权。执行器对已接纳的工作负责，宿主持续驱动直至排空。工作项为 `unique_function<void() noexcept>`，提交者负责在回调内处理可能抛出的异常。需要向等待方交付异常的任务可使用 Async。队列满拒绝，不隐式阻塞。提交与关闭共享线性化状态 open→closing→closed；关闭后拒绝新工作，Drain 继续执行已接纳工作并兑现已有预约。回调不持锁，worker 禁止 join 自身。
 
 manual_executor 由宿主 pump，固定批次；serial_executor 保证不并发执行，不承诺固定线程；thread_pool 固定 worker，初版共享队列，work stealing 需实测。timer_service 使用 steady_clock，定时到期仅代表可投递，取消与到期竞争只交付一次；定时目标关闭必须有失败通道。Web 单线程使用 manual_executor，不提供阻塞等待。队列若实现 SPSC/MPSC，明确生产者/消费者数量、内存序与回收；不默认无锁。
 

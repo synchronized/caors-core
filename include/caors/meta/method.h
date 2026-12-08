@@ -37,6 +37,7 @@ using method_match_kind = match_kind;
  *
  * 每个句柄借用所属注册代的一条具体声明，可查询签名和元数据。成员方法调用需要实例；
  * 参数类型不匹配、实例为空或通过只读实例调用非 const 方法时返回失败结果。
+ * 启用异常时，通过方法句柄或重载组调用的原生方法所抛异常原样传播。
  */
 class CAORS_API method final {
 public:

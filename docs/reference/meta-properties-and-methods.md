@@ -156,6 +156,7 @@ auto status = registration.commit();
 - 可写右值在选定方法后才允许被消费。只读右值返回参数不匹配。只要传入原生右值或临时拥有值，选中的引用返回方法会在执行前以 `unsupported_return_value` 失败。传入左值或显式借用时，调用方须保证引用结果的来源持续有效。
 - 同名成员方法保存为 `meta::overload_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
   `overload_set::invoke(...)`。
+- 调用校验失败时可查询 `invoke_result::failure_reason()`。启用异常时，原生方法抛出的异常经 `method::invoke` 和重载组的 `invoke` 原样传播。
 - 需要区分匹配失败原因时使用 `overload_set::match(args, options)`。返回的 `method_match_result`
   可以区分未匹配、精确匹配、转换匹配和歧义匹配；旧 `resolve()` 仍保持只返回唯一匹配方法视图。
 - 反射签名用 `parameter` 表示形参，一次调用提供的值用 `argument` 表示实参。例如，登记 `spawn(int count)` 时用 `parameter_name("count")` 命名形参；调用时用 `narg("count", amount)` 把变量 `amount` 作为命名实参传入。

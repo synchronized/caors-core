@@ -15,6 +15,31 @@ using namespace caors::tests::meta_method;
 
 static_assert(!std::is_copy_constructible_v<caors::meta::invoke_result>);
 
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("方法匹配失败可查询，已调用的游戏方法原样传播异常", "[meta][method]") {
+  namespace meta = caors::meta;
+  struct game_error {};
+  struct actor {
+    void run() { throw game_error{}; }
+  };
+  meta::registry registry;
+  REQUIRE_FALSE(meta::registration::type_<actor>(registry, "game.actor")
+                    .method("run", &actor::run)
+                    .commit());
+  const auto type = registry.find_type<actor>();
+  actor object;
+  const auto host = meta::make_any_ref(type, object);
+  const auto group = type.find_method("run");
+  const auto method = group.single();
+  REQUIRE(method);
+  int extra{};
+  std::array args{meta::arg(extra)};
+  CHECK(method.invoke(host, args).failure_reason() == meta::invoke_failure_reason::argument_mismatch);
+  CHECK_THROWS_AS(method.invoke(host), game_error);
+  CHECK_THROWS_AS(group.invoke(host), game_error);
+}
+#endif
+
 TEST_CASE("方法记录移动后仍拥有大捕获，签名查询不调用目标", "[meta][method]") {
   namespace meta = caors::meta;
   int calls = 0;

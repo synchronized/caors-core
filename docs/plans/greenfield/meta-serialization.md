@@ -21,7 +21,7 @@ native_type 描述大小、对齐、原生 ID、构造/析构/移动操作；不
 
 v0.10 的注册表按 CAORS 原生类型编号区分模块私有类型，移除 `find_type(const std::type_info&)` 和相应的 RTTI 辅助索引。已知具体类型时可按类型查询，持有 `type_id` 时可按编号查询。编辑器等需要派生属性的入口接收保留具体类型的借用视图，由掌握具体类型的一方创建，并保证对象在借用期间存活。通过 Meta 构造的对象可直接借用；从普通多态基类引用创建的视图保留基类类型。游戏类型可以沿用自己的继承结构。
 
-any 拥有对象，复用 Core 擦除存储；any_ref/const_any_ref 非拥有，保存类型与地址，const 不可降级；基类转换使用注册调整函数，歧义拒绝。property 通过 getter/setter 或合法成员访问，不对任意 C++ 对象假定偏移；方法调用校验参数数量、类型、cv/ref 与返回寿命，默认不隐式数值转换；用户异常按调用边界捕获。返回借用必须标注来源寿命。注册 DSL 在 meta::registration；traits 特化须一致可见。capability<T>() 以 type_id_of<T>() 查询当前 Runtime 内的能力，不要求 GUID 或版本；外部协议确需协商时由协议所有者定义，payload 类型及代码寿命明确；Meta 不认识 Codec。
+any 拥有对象，复用 Core 擦除存储；any_ref/const_any_ref 非拥有，保存类型与地址，const 不可降级；基类转换使用注册调整函数，歧义拒绝。property 通过 getter/setter 或合法成员访问，不对任意 C++ 对象假定偏移；方法调用校验参数数量、类型、cv/ref 与返回寿命，默认不隐式数值转换；匹配或实例校验失败通过调用结果报告。启用异常时，已进入的原生方法抛出的异常原样传播给调用方。返回借用必须标注来源寿命。注册 DSL 在 meta::registration；traits 特化须一致可见。capability<T>() 以 type_id_of<T>() 查询当前 Runtime 内的能力，不要求 GUID 或版本；外部协议确需协商时由协议所有者定义，payload 类型及代码寿命明确；Meta 不认识 Codec。
 
 验收 V-R01 重复、继承环、freeze 失败；V-R02 多继承地址调整、const、调用异常；V-R03 旧代并发读、Plan 持有、卸载屏障；V-R04 capability 类型查询、缺失、重复登记冲突及跨 DLL 一致性。
 
