@@ -9,7 +9,7 @@ TEST_CASE("meta - global registry stores base type information", "[meta]") {
   CHECK(caors::registration::type_<base_actor_type>(registry, "caors.test.meta.base_actor")
             .commit() == caors::error{});
 
-  auto type = caors::meta::find(registry, "caors.test.meta.base_actor");
+  auto type = registry.find_type("caors.test.meta.base_actor");
   REQUIRE(type);
   CHECK(type.name() == "caors.test.meta.base_actor");
   const caors::any value = caors::any::default_construct(type);

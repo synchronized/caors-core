@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- Meta 查询头改为 `caors/meta/resolve.h`。游戏通过冻结代的 `resolve` 取得类型，注册代码通过 `registry` 成员检查登记结果和继承关系。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
+
 - HUD 和编辑器可通过 `math::try_project_point()` 将世界坐标投影到视口，并识别相机平面或无效视口导致的失败。[数学参考](docs/reference/math.md)
 
 - 内存面板可通过 `memory::memory_tag_name(tag)` 查询标签的原始名称，视图在共享 Runtime 的寿命内有效。[标签与分配归属](docs/reference/memory.md#标签与分配归属)

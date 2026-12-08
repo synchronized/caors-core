@@ -101,7 +101,7 @@ inline void require_value_test_meta(caors::meta::registry& registry) {
 [[nodiscard]] inline caors::meta::property require_reflected_field(caors::meta::registry& registry,
                                                                    std::string_view type_name,
                                                                    std::string_view field_name) {
-  auto reflected = caors::meta::find(registry, type_name);
+  auto reflected = registry.find_type(type_name);
   REQUIRE(reflected);
   auto field = reflected.find_property(field_name);
   REQUIRE(field);

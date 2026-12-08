@@ -80,7 +80,7 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 当前 `caors_benchmarks` 覆盖以下稳定热路径：
 
 - `core::string_name`：热路径 intern 查找和轻量比较。
-- `meta::resolve<T>()` / `meta::find<T>(registry)`：运行期类型查询。
+- `meta::resolve<T>()` / `registry.find_type<T>()`：运行期类型查询。
 - Registry 查询对比可写注册表的加锁查询与冻结后的类型、属性、方法和记录元数据查询。
 - Registry 资源基准使用相同的注册类型，测量 system、monotonic 和 pool 的注册、查询和销毁。`meta.registry.resource.<system|monotonic|pool>.<register|query|destroy>` 输出对应阶段耗时。`destroyed` 记录 Registry 析构后池或单调资源保留的内存，`released` 记录资源释放后的余额。
 - `meta::property` / `meta::any_ref`：成员属性、readonly 属性和 getter/setter 属性的 typed、

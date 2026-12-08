@@ -5,10 +5,10 @@
 
 #include "caors/identity/type_guid.h"
 #include "caors/meta/cap/detail/intrinsic_bindings.h"
-#include "caors/meta/detail/native_type_ops_model.h"
-#include "caors/meta/detail/native_type_name.h"
-#include "caors/meta/detail/type_descriptor.h"
-#include "caors/meta/detail/type_descriptor_fwd.h"
+#include "caors/meta/detail/type/native_ops_model.h"
+#include "caors/meta/detail/type/native_name.h"
+#include "caors/meta/detail/type/descriptor.h"
+#include "caors/meta/detail/type/descriptor_fwd.h"
 
 #include <type_traits>
 

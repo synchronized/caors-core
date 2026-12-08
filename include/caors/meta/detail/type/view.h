@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/type_descriptor_fwd.h"
+#include "caors/meta/detail/type/descriptor_fwd.h"
 #include "caors/meta/type.h"
 
 namespace caors::meta::detail {

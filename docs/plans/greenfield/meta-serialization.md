@@ -17,6 +17,8 @@ updated: 2026-12-07
 
 native_type 描述大小、对齐、原生 ID、构造/析构/移动操作；不可用操作显式缺失。descriptor 记录声明 GUID、名称、属性、方法、基类及 capability。registry_builder 显式收集，freeze 校验重复 GUID/名称、基类环、引用存在性、签名及能力冲突；失败不发布新代。冻结代不可变，registry_ref 持有共享控制状态，描述符视图不得超越该凭证。发布由宿主同步交换；旧代继续有效直到最后凭证释放。模块代码由宿主按[卸载契约](contracts.md#宿主卸载插件)保活。
 
+游戏侧的类型查询统一使用 `resolve`。验收时用同一个未登记类型核对原生视图回退和按 ID 或 GUID 查询未命中的结果；注册期保留严格检查登记结果的成员接口。[Meta 查询约定](../../reference/meta.md)
+
 v0.10 的注册表按 CAORS 原生类型编号区分模块私有类型，移除 `find_type(const std::type_info&)` 和相应的 RTTI 辅助索引。已知具体类型时可按类型查询，持有 `type_id` 时可按编号查询。编辑器等需要派生属性的入口接收保留具体类型的借用视图，由掌握具体类型的一方创建，并保证对象在借用期间存活。通过 Meta 构造的对象可直接借用；从普通多态基类引用创建的视图保留基类类型。游戏类型可以沿用自己的继承结构。
 
 any 拥有对象，复用 Core 擦除存储；any_ref/const_any_ref 非拥有，保存类型与地址，const 不可降级；基类转换使用注册调整函数，歧义拒绝。property 通过 getter/setter 或合法成员访问，不对任意 C++ 对象假定偏移；方法调用校验参数数量、类型、cv/ref 与返回寿命，默认不隐式数值转换；用户异常按调用边界捕获。返回借用必须标注来源寿命。注册 DSL 在 meta::registration；traits 特化须一致可见。capability<T>() 以 type_id_of<T>() 查询当前 Runtime 内的能力，不要求 GUID 或版本；外部协议确需协商时由协议所有者定义，payload 类型及代码寿命明确；Meta 不认识 Codec。

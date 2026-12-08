@@ -5,7 +5,7 @@
 
 #include "caors/containers/small_vector.h"
 #include "caors/meta/cap/sequence/contract.h"
-#include "caors/meta/detail/native_type_ops_model.h"
+#include "caors/meta/detail/type/native_ops_model.h"
 #include <iterator>
 #include <ranges>
 

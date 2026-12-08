@@ -23,7 +23,7 @@ caors::error register_deferred_actor(caors::meta::registry& registry) {
   if (status) {
     return status;
   }
-  const caors::meta::type type = caors::meta::find<deferred_actor>(registry);
+  const caors::meta::type type = registry.find_type<deferred_actor>();
   return type.valid() ? caors::error{} : caors::meta::registration_errc::invalid_type;
 }
 
@@ -33,30 +33,30 @@ TEST_CASE("registration - meta registry init runs registrations without becoming
           "[registration]") {
   caors::meta::registry registry;
   REQUIRE(registry.add_registration(register_deferred_actor).succeeded());
-  CHECK_FALSE(caors::meta::find<deferred_actor>(registry));
+  CHECK_FALSE(registry.find_type<deferred_actor>());
 
   REQUIRE(caors::registration::type_<init_actor>(registry, "caors.test.init.actor").commit() ==
           caors::error{});
-  const caors::meta::type type = caors::meta::find<init_actor>(registry);
+  const caors::meta::type type = registry.find_type<init_actor>();
   REQUIRE(type.valid());
 
   CHECK(registry.init() == caors::error{});
-  CHECK(caors::meta::find<deferred_actor>(registry).valid());
+  CHECK(registry.find_type<deferred_actor>().valid());
 
   caors::meta::registry other;
-  CHECK_FALSE(caors::meta::find<deferred_actor>(other));
+  CHECK_FALSE(other.find_type<deferred_actor>());
   REQUIRE(other.add_registration(register_deferred_actor).succeeded());
   REQUIRE(other.freeze().succeeded());
-  CHECK(caors::meta::find<deferred_actor>(other));
+  CHECK(other.find_type<deferred_actor>());
   CHECK_FALSE(registry.frozen());
 
   REQUIRE(caors::registration::type_<late_actor>(registry, "caors.test.init.late")
               .metadata(enabled{})
               .commit() == caors::error{});
-  const caors::meta::type late_type = caors::meta::find<late_actor>(registry);
+  const caors::meta::type late_type = registry.find_type<late_actor>();
   REQUIRE(late_type.valid());
   CHECK(late_type.metadata().find<enabled>());
 
-  CHECK(caors::meta::find<late_actor>(registry).id() == late_type.id());
-  CHECK(caors::meta::find<init_actor>(registry).id() == type.id());
+  CHECK(registry.find_type<late_actor>().id() == late_type.id());
+  CHECK(registry.find_type<init_actor>().id() == type.id());
 }

@@ -10,7 +10,7 @@
 #include "caors/meta/cap/associative/contract.h"
 #include "caors/meta/cap/sequence/visit.h"
 #include "caors/meta/cap/set/contract.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/serialization/detail/field_writer.h"
 #include "caors/serialization/error.h"
 #include "plan_set_data.h"

@@ -27,6 +27,18 @@ TEST_CASE("meta - registration builder commits explicit meta type", "[meta]") {
   CHECK(reflected.find_property("id"));
 }
 
+TEST_CASE("meta - native fallback and registered lookup on a frozen generation", "[meta]") {
+  const auto generation = caors::meta::registry_builder{}.build().value();
+  const auto native = caors::meta::resolve<registry_actor>();
+  const auto local = generation.resolve<registry_actor>();
+  REQUIRE(native);
+  REQUIRE(local);
+  CHECK(local.id() == native.id());
+  CHECK(generation.owns(local));
+  CHECK_FALSE(generation.resolve(local.id()));
+  CHECK_FALSE(generation.resolve(registry_actor_guid));
+}
+
 TEST_CASE("meta - registration builder requires a name", "[meta]") {
   caors::meta::registry test_registry;
   const caors::error status = caors::registration::type_<invalid_field_owner>(test_registry, "")
@@ -50,12 +62,12 @@ TEST_CASE("meta - registry registers and finds types", "[meta]") {
 
   CHECK(test_registry.size() >= 1);
 
-  auto by_name = caors::meta::find(test_registry, "caors.test.meta.registry_actor");
+  auto by_name = test_registry.find_type("caors.test.meta.registry_actor");
   REQUIRE(by_name);
   CHECK(test_registry.contains(by_name.id()));
   CHECK(by_name.properties().size() == 2);
 
-  auto by_guid = caors::meta::find(test_registry, registry_actor_guid);
+  auto by_guid = test_registry.find_type(registry_actor_guid);
   REQUIRE(by_guid);
   CHECK(by_guid.id() == by_name.id());
 }
@@ -77,7 +89,7 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
           .property("id", &parent_actor::id)
           .method("base_score", &parent_actor::base_score)
           .commit()));
-  const auto reflected_actor = caors::meta::find(test_registry, "caors.test.meta.parent_actor");
+  const auto reflected_actor = test_registry.find_type("caors.test.meta.parent_actor");
   REQUIRE(reflected_actor);
 
   REQUIRE(registration_ok(
@@ -87,7 +99,7 @@ TEST_CASE("meta - registry registers child type with parent", "[meta]") {
           .method("child_score", &child_player::child_score)
           .commit()));
 
-  auto reflected_player = caors::meta::find(test_registry, "caors.test.meta.child_player");
+  auto reflected_player = test_registry.find_type("caors.test.meta.child_player");
   REQUIRE(reflected_player);
   CHECK(reflected_player.parent_id() == reflected_actor.id());
 }
@@ -110,8 +122,8 @@ TEST_CASE("meta - type member lookup can include parent hierarchy", "[meta]") {
           .method("child_score", &child_player::child_score)
           .commit()));
 
-  const auto reflected_actor = caors::meta::find(test_registry, "caors.test.meta.parent_actor");
-  const auto reflected_player = caors::meta::find(test_registry, "caors.test.meta.child_player");
+  const auto reflected_actor = test_registry.find_type("caors.test.meta.parent_actor");
+  const auto reflected_player = test_registry.find_type("caors.test.meta.child_player");
   REQUIRE(reflected_actor);
   REQUIRE(reflected_player);
 
@@ -175,7 +187,7 @@ TEST_CASE("meta - registry returns type and property views", "[meta]") {
   REQUIRE((register_status == caors::error{} ||
            register_status == caors::meta::registration_errc::duplicate_id));
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.view_actor");
+  auto reflected = test_registry.find_type("caors.test.meta.view_actor");
   REQUIRE(reflected);
   CHECK(reflected.valid());
   CHECK(reflected.id() == registered_type_id(test_registry, "caors.test.meta.view_actor"));
@@ -242,7 +254,7 @@ TEST_CASE("meta - views remain valid for append-only registry", "[meta]") {
   REQUIRE((register_status == caors::error{} ||
            register_status == caors::meta::registration_errc::duplicate_id));
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.view_actor");
+  auto reflected = test_registry.find_type("caors.test.meta.view_actor");
   REQUIRE(reflected);
 
   auto field = reflected.find_property("id");

@@ -5,7 +5,7 @@
 #include "../../failing_resource.h"
 #include "identity.h"
 
-#include "caors/meta/query.h"
+#include "caors/meta/resolve.h"
 
 #include <catch2/catch_all.hpp>
 

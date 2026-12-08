@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/meta/detail/parent_cast_ops.h"
+#include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/type.h"
@@ -79,11 +79,16 @@ public:
   [[nodiscard]] bool frozen() const noexcept;
 
   [[nodiscard]] bool contains(type_id id) const;
+  /** @brief 按 C++ 类型查询登记记录。未登记时返回空视图。 */
   template <typename T> [[nodiscard]] type find_type() const;
 
+  /** @brief 按运行期 ID 查询登记记录。未命中时返回空视图。 */
   [[nodiscard]] type find_type(type_id id) const;
+  /** @brief 按稳定 GUID 查询登记记录。未命中时返回空视图。 */
   [[nodiscard]] type find_type(caors::guid guid) const;
+  /** @brief 按名称查询登记记录。未知名称返回空视图，也不会被驻留。 */
   [[nodiscard]] type find_type(std::string_view name) const;
+  /** @brief 按驻留名称查询登记记录。未命中时返回空视图。 */
   [[nodiscard]] type find_type(string_name name) const;
   [[nodiscard]] bool is_a(type_id id, type_id base_id) const;
   [[nodiscard]] const void* upcast(type_id id, type_id base_id, const void* value) const;

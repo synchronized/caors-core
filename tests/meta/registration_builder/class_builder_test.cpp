@@ -11,7 +11,7 @@ using namespace test_meta;
 TEST_CASE("类型注册可以使用已声明的名称", "[meta]") {
   caors::meta::registry registry;
   REQUIRE_FALSE(caors::registration::type_<named_field_value>(registry).commit());
-  CHECK(caors::meta::find<named_field_value>(registry).name() == "caors.test.meta.named_field_value");
+  CHECK(registry.find_type<named_field_value>().name() == "caors.test.meta.named_field_value");
 }
 
 TEST_CASE("meta - registration builder accepts fields with unregistered static types", "[meta]") {
@@ -56,7 +56,7 @@ TEST_CASE("meta - registration builder infers built-in field types", "[meta]") {
 
   REQUIRE(result == caors::error{});
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.builder_actor");
+  auto reflected = test_registry.find_type("caors.test.meta.builder_actor");
   REQUIRE(reflected);
 
   auto id = reflected.find_property("id");
@@ -92,11 +92,11 @@ TEST_CASE("meta - registration builder resolves explicitly registered C++ field 
               .property("value", &test_meta::named_field_owner::value)
               .commit() == caors::error{});
 
-  auto value_type = caors::meta::find(test_registry, "caors.test.meta.named_field_value");
+  auto value_type = test_registry.find_type("caors.test.meta.named_field_value");
   REQUIRE(value_type);
   CHECK(value_type.id() == caors::type_id_of<test_meta::named_field_value>());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.named_field_owner");
+  auto reflected = test_registry.find_type("caors.test.meta.named_field_owner");
   REQUIRE(reflected);
 
   auto value = reflected.find_property("value");
@@ -122,7 +122,7 @@ TEST_CASE("meta - registration builder resolves registered C++ field types", "[m
               .property("items", &inventory_holder::items)
               .commit() == caors::error{});
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.inventory_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.inventory_holder");
   REQUIRE(reflected);
 
   auto items = reflected.find_property("items");

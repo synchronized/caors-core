@@ -8,9 +8,9 @@
 #include "caors/identity/type_id.h"
 #include "caors/memory/default_resource.h"
 #include "caors/meta/cap/detail/capability_storage.h"
-#include "caors/meta/detail/parent_cast_ops.h"
-#include "caors/meta/detail/type_descriptor.h"
-#include "caors/meta/detail/type_descriptor_fwd.h"
+#include "caors/meta/detail/type/parent_cast_ops.h"
+#include "caors/meta/detail/type/descriptor.h"
+#include "caors/meta/detail/type/descriptor_fwd.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 

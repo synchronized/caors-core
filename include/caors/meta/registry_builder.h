@@ -16,7 +16,7 @@
 #include "caors/meta/method_registration.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
-#include "caors/meta/registration/proxy.h"
+#include "caors/meta/detail/registration/proxy.h"
 #include "caors/meta/registry_ref.h"
 
 #include <type_traits>

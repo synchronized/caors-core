@@ -10,7 +10,7 @@
 #include "caors/meta/cap/set.h"
 #include "caors/meta/cap/tuple.h"
 #include "caors/meta/cap/variant.h"
-#include "caors/meta/query.h"
+#include "caors/meta/resolve.h"
 
 #include <catch2/catch_all.hpp>
 

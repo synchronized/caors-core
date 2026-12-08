@@ -245,7 +245,7 @@ TEST_CASE("描述数据由注册表持有并按类型查询", "[meta]") {
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::find<runtime_capability_type>(test_registry);
+  const caors::meta::type type = test_registry.find_type<runtime_capability_type>();
   const runtime_capability* found = type.metadata().find<runtime_capability>();
   REQUIRE(found != nullptr);
   capability.value = 0;
@@ -261,7 +261,7 @@ TEST_CASE("枚举以完整绑定登记显式协议", "[meta]") {
               .capability<creator_capability>({capability})
               .commit()
               .succeeded());
-  CHECK(caors::meta::find<runtime_capability_enum>(test_registry)
+  CHECK(test_registry.find_type<runtime_capability_enum>()
             .capability<creator_capability>()
             .value() == 31);
 }
@@ -280,7 +280,7 @@ TEST_CASE("自定义矩阵协议拥有函数表并按宿主权限绑定视图", 
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::find<owned_matrix>(test_registry);
+  const caors::meta::type type = test_registry.find_type<owned_matrix>();
   local_capability = {};
   auto capability = type.capability<matrix_capability>();
   REQUIRE(capability);
@@ -315,7 +315,7 @@ TEST_CASE("纯类型级创建器协议通过 facade 调用", "[meta]") {
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::find<creator_capability_type>(test_registry);
+  const caors::meta::type type = test_registry.find_type<creator_capability_type>();
   const auto capability = type.capability<creator_capability>();
 
   REQUIRE(capability);
@@ -339,7 +339,7 @@ TEST_CASE("meta - type capability combines ops and dynamic data", "[meta]") {
           .commit()
           .succeeded());
 
-  const caors::meta::type type = caors::meta::find<configured_matrix>(test_registry);
+  const caors::meta::type type = test_registry.find_type<configured_matrix>();
   settings.bias = 0;
   const auto view = type.capability<configured_matrix_capability>();
   REQUIRE(view);
@@ -358,7 +358,7 @@ TEST_CASE("meta - proxy capability builder generates convention facade", "[meta]
               .commit()
               .succeeded());
 
-  const caors::meta::type type = caors::meta::find<builder_proxy_matrix>(test_registry);
+  const caors::meta::type type = test_registry.find_type<builder_proxy_matrix>();
   builder_proxy_matrix matrix{};
   using C = builder_matrix_capability;
   namespace cap = caors::meta::cap;

@@ -5,7 +5,7 @@
 
 #include "caors/meta/detail/property/conversion.h"
 #include "caors/meta/detail/property/data.h"
-#include "caors/meta/query.h"
+#include "caors/meta/resolve.h"
 
 namespace caors::meta::detail {
 

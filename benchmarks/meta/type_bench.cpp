@@ -36,7 +36,7 @@ void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iteratio
   {
     CTRACK_NAME("meta.find_registered");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const caors::meta::type type = caors::meta::find<benchmark_actor>(registry);
+      const caors::meta::type type = registry.find_type<benchmark_actor>();
       consume(type.valid() ? 1U : 0U);
     }
   }
@@ -52,7 +52,7 @@ void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iteratio
     return;
   }
   const caors::meta::type primary_type =
-      caors::meta::find<registry_lookup_primary_type>(primary_registry);
+      primary_registry.find_type<registry_lookup_primary_type>();
   const caors::type_id primary_id = primary_type.id();
 
   caors::meta::registry frozen_registry;
@@ -67,7 +67,7 @@ void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iteratio
     return;
   }
   const caors::meta::type frozen_type =
-      caors::meta::find<registry_lookup_frozen_type>(frozen_registry);
+      frozen_registry.find_type<registry_lookup_frozen_type>();
   const caors::type_id frozen_id = frozen_type.id();
   const caors::string_name frozen_property_name{"value"};
   const caors::string_name frozen_method_name{"get_value"};

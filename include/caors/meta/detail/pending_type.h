@@ -6,7 +6,7 @@
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/detail/method/overload_set_data.h"
 #include "caors/meta/detail/property/data.h"
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type/data.h"
 #include "caors/meta/error.h"
 #include "caors/meta/method_registration.h"
 

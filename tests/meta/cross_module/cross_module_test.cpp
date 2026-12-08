@@ -4,7 +4,7 @@
 #include "caors/serialization/json.h"
 #include "cross_module_test_support.h"
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 #include <vector>
 
@@ -60,7 +60,7 @@ TEST_CASE("meta - field handles remain valid after later registrations", "[meta]
                                       .property("health", &cross_module_actor::health)
                                       .commit()));
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.cross_module_actor");
+  auto reflected = test_registry.find_type("caors.test.meta.cross_module_actor");
   REQUIRE(reflected);
 
   auto id = reflected.find_property("id");

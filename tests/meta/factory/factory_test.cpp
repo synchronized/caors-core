@@ -15,7 +15,7 @@ TEST_CASE("meta type - zero argument constructor rejects non-default-constructib
   builder.constructor<>();
 
   CHECK(builder.commit() == caors::meta::registration_errc::invalid_type);
-  CHECK_FALSE(caors::meta::find<missing_default_factory_type>(test_registry));
+  CHECK_FALSE(test_registry.find_type<missing_default_factory_type>());
 }
 
 // 原测试文件：meta_type_factory_meta_type_factory_registers_custom_construction_strategy_test.cpp
@@ -123,7 +123,7 @@ TEST_CASE("meta type - resource default construction propagates allocator", "[me
   REQUIRE(
       caors::registration::type_<value_type>(test_registry, static_type.name().view()).commit() ==
       caors::error{});
-  const caors::meta::type type = caors::meta::find<value_type>(test_registry);
+  const caors::meta::type type = test_registry.find_type<value_type>();
   REQUIRE(type.valid());
 
   caors::tracking_resource tracking(&caors::memory::default_resource());

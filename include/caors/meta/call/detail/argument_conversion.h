@@ -8,8 +8,8 @@
 #include "caors/meta/call/detail/argument_match.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
-#include "caors/meta/detail/type_access.h"
-#include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/type/access.h"
+#include "caors/meta/detail/type/view.h"
 
 #include <charconv>
 #include <cmath>

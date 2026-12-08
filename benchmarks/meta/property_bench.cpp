@@ -15,7 +15,7 @@ namespace caors::benchmarks {
 
 void benchmark_properties(caors::meta::registry& registry, std::size_t iterations) {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
-  const caors::meta::type type = caors::meta::find<benchmark_actor>(registry);
+  const caors::meta::type type = registry.find_type<benchmark_actor>();
   const auto instance = caors::meta::make_any_ref(type, actor);
   const caors::meta::property id_property = type.find_property("id");
   const caors::meta::property health_property = type.find_property("health_int");

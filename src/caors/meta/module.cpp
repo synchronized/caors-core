@@ -3,7 +3,7 @@
 
 #include "caors/meta/module.h"
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "detail/method/access.h"
 #include "detail/module/data.h"
 #include "detail/property/access.h"

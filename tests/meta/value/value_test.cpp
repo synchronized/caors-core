@@ -48,7 +48,7 @@ TEST_CASE("meta value - integrates with property and method runtime APIs", "[met
                              .commit()));
 
   const caors::meta::type reflected =
-      caors::meta::find(registry, "caors.test.meta.runtime_value_actor");
+      registry.find_type("caors.test.meta.runtime_value_actor");
   REQUIRE(reflected);
 
   runtime_value_actor actor{};

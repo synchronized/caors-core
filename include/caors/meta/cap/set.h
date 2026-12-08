@@ -6,7 +6,7 @@
 #include "caors/meta/cap/detail/keyed_view_base.h"
 #include "caors/meta/cap/set/contract.h"
 #include "caors/meta/cap/facade_base.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 namespace caors::meta::cap {
 /** @brief 集合的类型描述，借用此注册代选中的绑定。 */

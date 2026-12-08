@@ -7,7 +7,7 @@
 #include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
 #include "caors/memory/default_resource.h"
-#include "caors/meta/query.h"
+#include "caors/meta/resolve.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref_fwd.h"
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/type_data.h"
+#include "caors/meta/detail/type/data.h"
 #include "caors/containers/vector.h"
 #include "caors/meta/detail/construction/data.h"
 #include "caors/meta/error.h"

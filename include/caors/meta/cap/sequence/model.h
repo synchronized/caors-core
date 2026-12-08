@@ -7,7 +7,7 @@
 #include "caors/meta/cap/model.h"
 #include "caors/meta/cap/sequence/bulk_model.h"
 #include "caors/meta/cap/sequence/traits.h"
-#include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/type/view.h"
 
 #include <cstddef>
 #include <memory>

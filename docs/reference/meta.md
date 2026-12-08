@@ -93,7 +93,7 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/construction.h`：`meta::construction` 表示已登记的构造或工厂签名，可通过其 `invoke()` 调用。
-- `caors/meta/query.h`：`meta::resolve<T>()`、`meta::find<T>(registry)` 等查询入口。
+- `caors/meta/resolve.h`：`meta::resolve<T>()`，以及在指定注册表中解析原生类型的重载。
 - `caors/registration.h`：`registration::type_<T>(registry, name)` 和 `registration::enum_<T>(registry, name)` 跨模块注册入口。
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
 - `caors/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
@@ -205,7 +205,7 @@ caors::registration::type_<actor>(registry, "game.actor")
     .method("add_health", &actor::add_health)
     .commit();
 
-caors::meta::type type = caors::meta::find<actor>(registry);
+caors::meta::type type = registry.find_type<actor>();
 caors::meta::property health = type.find_property("health");
 caors::meta::method add_health = type.find_method("add_health").single();
 ```
@@ -230,7 +230,7 @@ if (const int* health = result.try_get<int>()) {
 `meta::member_search::include_bases`；同名成员由子类优先返回，遍历 API 仍只遍历本类型成员：
 
 ```cpp
-auto inherited_id = caors::meta::find<player>(registry).find_property(
+auto inherited_id = registry.find_type<player>().find_property(
     "id", caors::meta::member_search::include_bases);
 ```
 
@@ -238,7 +238,7 @@ auto inherited_id = caors::meta::find<player>(registry).find_property(
 未注册类型仍可以作为 C++ 类型视图参与 value、反射字段和序列化内部调度。需要查询类型信息时使用
 `meta::type`。
 
-类型查询按用途分为两条路径：
+游戏侧通过 `resolve` 取得类型视图。
 
 - `meta::resolve<T>()` 返回无注册代的原生类型视图，提供布局、原生操作和固有能力。
 - 持有冻结代 `registry_ref r` 时，`r.resolve<T>()` 返回本代的类型视图，未登记的类型仍可使用固有能力。
@@ -247,8 +247,8 @@ auto inherited_id = caors::meta::find<player>(registry).find_property(
 - 已有运行期类型视图时，用 `r.resolve(source_type)` 换到目标代。已有对象借用时，用
   `meta::make_any_ref(r, source_ref)` 取得同一地址、同一读写权限的新借用。两个入口都只使用目标代的登记信息；
   目标代未登记时回退到原生描述。使用新借用期间须保持对象、目标注册代及其依赖的原生代码有效。
-- `meta::find<T>(registry)` / `meta::find(registry, name/guid)`：查询已注册类型。需要稳定名称、GUID、父类型、
-  factory、反射属性、方法、metadata 或动态 capability 时使用这个入口；未注册 C++ 类型返回空视图。
+
+注册代码可用 `registry.find_type<T>()` 或 `registry.find_type(id/guid/name)` 检查登记结果。未登记时返回空视图。
 
 `meta::type::scalar()` 暴露基础标量语义，覆盖 bool、字符、整数、浮点和常见字符串类型。
 `std::int32_t` 与平台上的 32 位 `int` 如果是同一个 C++ 类型，会自然解析为同一个 type id；
@@ -262,7 +262,7 @@ auto inherited_id = caors::meta::find<player>(registry).find_property(
 ```cpp
 caors::meta::registry registry;
 caors::registration::type_<actor>(registry, "game.actor").commit();
-auto type = caors::meta::find<actor>(registry);
+auto type = registry.find_type<actor>();
 ```
 
 `meta::resolve<T>(registry)` 为尚未登记的类型生成属于该注册表的原生视图；无参 `resolve<T>()` 返回无注册代的原生视图。
@@ -309,14 +309,14 @@ caors::registration::enum_<outer::kind>(registry, "game.outer.kind").commit();
 
 caors::registration::type_<outer>(registry, "game.outer")
     .nested<outer::inner>("inner")
-    .nested("kind", caors::meta::find<outer::kind>(registry))
+    .nested("kind", registry.find_type<outer::kind>())
     .commit();
 
-caors::meta::type outer_type = caors::meta::find<outer>(registry);
+caors::meta::type outer_type = registry.find_type<outer>();
 caors::meta::type inner_type = outer_type.find_nested("inner");
 ```
 
-`nested_types()` 返回借用的 `nested_type_range`（包含 `caors/meta/member_range.h`）。按登记顺序遍历时，每项给出本地短名 `name` 和同一注册代的目标 `type`。范围只枚举本类型的声明，`at(i)` 越界时两者均为空。
+`nested_types()` 返回借用的 `nested_type_range`。按登记顺序遍历时，每项给出本地短名 `name` 和同一注册代的目标 `type`。范围只枚举本类型的声明，`at(i)` 越界时两者均为空。
 `find_nested(name)` 按 owner 内部使用的短名查询。nested 目标必须已经注册，否则提交返回
 `meta::registration_errc::missing_type`。nested 关系不会把 owner 和 nested 类型合并成同一个生命周期单元，也不会隐式注册
 nested 类型。
@@ -378,7 +378,7 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
 
 普通业务代码优先使用公开 facade，而不是直接操作内部 `type_data` 或 raw ops：
 
-- 类型查询使用 `meta::resolve<T>()` 或 `meta::find<T>(registry)`。
+- 类型查询使用 `meta::resolve<T>()` 或冻结代上的 `registry_ref::resolve`。
 - 类型级顺序容器查询使用 `type.capability<meta::cap::sequence>()`，通过 Facade 读取元素描述和定长信息。
 - 实例级查询使用 `ref.capability<meta::cap::sequence>()`，成功时通过 `view->at(i)` 访问元素位置。
 - 跨 meta / object 的高层访问优先使用 `meta::type`、`meta::any_ref` 和对象模块自己的
@@ -392,7 +392,7 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
 
 当前 meta 层按公共 API、注册表和能力三类边界分工：
 
-- `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、`meta::find<T>(registry)`、`registry.resolve(id)` 和
+- `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、冻结代上的 `registry_ref::resolve` 和
   `meta::type::capability<C>()` 查询类型身份、注册数据和能力。
 - `meta::registry` 是注册后元数据和模块数据索引。只有显式 `registration::type_<T>(registry, "name")` 注册后的类型，
   才拥有稳定名称、GUID、父类型关系、属性、方法、对象数据和序列化 Schema 元数据 等全局可查询数据。
@@ -434,7 +434,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 覆盖标准绑定的元素映射、键视图或类型配置后，原模型的批量操作自动失效；适配器可以在绑定上提供自己的选择函数。
 手工装配绑定时，`data.select_bulk(binding)` 可返回本绑定的操作表，或返回空指针表示不提供。映射和集合的整批恢复需要同时提供 `first_duplicate` 与 `replace`，前者使用目标容器的键等价规则，返回首个冲突下标或键数。身份序列的 `data.select_replace(sequence, identity)` 还接收位置绑定，只有两者描述同一组元素时才应返回安装函数。自定义表及其回调应活过借用该绑定的注册代。调用方和共享库须用同一版能力头文件重新编译。
 
-`meta/detail/type_descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_data.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
+`meta/detail/type/descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type/data.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
 
 #### 能力协议与绑定
 
@@ -478,8 +478,8 @@ registry 使用边界：
 - 模块注册入口应接收已经存在的 `meta::type`，或者由调用方先显式 `registration::type_<T>(registry, "name")` 注册业务
   类型。序列化等模块不应为了挂载 capability data 隐式创建业务类型注册记录。
 - `meta::resolve<T>()` 始终返回原生视图。在 `registry_ref` 上调用 `resolve(type_id_of<T>())` 可判断本代是否登记了该类型。
-- `meta::find<T>(registry)` 只查询已注册 C++ 类型；未注册类型返回空视图。
-- `meta::find(registry, name)` 和 `meta::find(registry, guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
+- `registry.find_type<T>()` 只查询已注册 C++ 类型；未注册类型返回空视图。
+- `registry.find_type(name)` 和 `registry.find_type(guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
   索引。
 - registry 写入推荐集中在启动期、模块加载期或测试初始化阶段，之后调用 `registry.init()` 做延迟注册和一致性校验；
   进入业务主循环和工作线程后只做只读查询。
@@ -817,7 +817,7 @@ if (view) view->set(1, 1, 42);
 - `guid`：稳定类型标识。
 - `string_name`：运行期 interned 名称，定义在 `caors/core/string_name.h`。
 - `meta::resolve<T>()`：查询 C++ 类型视图；未注册类型也可返回有效视图。
-- `meta::find<T>(registry)`：查询已注册 C++ 类型；未注册类型返回空视图。
+- `registry.find_type<T>()`：查询已注册 C++ 类型；未注册类型返回空视图。
 - `registry.resolve(type.id())` 查询该代是否登记了这个运行期 ID。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。

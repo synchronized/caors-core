@@ -125,7 +125,7 @@ public:
   template <cap::access A, typename... Args>
   [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,
                                      Args&&... args) const;
-  /** @brief 借用本类型声明的嵌套类型范围。遍历需包含 member_range.h，并保持所属注册代有效。 */
+  /** @brief 借用本类型声明的嵌套类型范围。遍历期间须保持所属注册代有效。 */
   [[nodiscard]] nested_type_range nested_types() const noexcept;
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
   [[nodiscard]] type find_nested(string_name name) const;
@@ -161,3 +161,5 @@ struct nested_type {
 };
 
 } // namespace caors::meta
+
+#include "caors/meta/detail/member_range.h"

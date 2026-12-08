@@ -21,7 +21,7 @@ TEST_CASE("meta - associative property view exposes key and value metadata", "[m
           .commit()
           .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.hash_map_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.hash_map_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -51,7 +51,7 @@ TEST_CASE("meta - associative property view supports dynamic operations", "[meta
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.hash_map_ops_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.hash_map_ops_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -110,7 +110,7 @@ TEST_CASE("meta - set property view exposes element metadata", "[meta]") {
           .commit()
           .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.hash_set_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.hash_set_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");

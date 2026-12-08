@@ -81,7 +81,7 @@ TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.custom_sequence_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.custom_sequence_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -133,7 +133,7 @@ TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.fixed_span_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.fixed_span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -157,7 +157,7 @@ TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.list_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.list_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -205,7 +205,7 @@ TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.vector_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.vector_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -292,7 +292,7 @@ TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]")
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.array_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.array_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -336,7 +336,7 @@ TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.span_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");

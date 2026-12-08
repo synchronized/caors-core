@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/cap/binding.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 namespace caors::meta::cap::detail {
 const void* find_contract_binding(const meta::type& owner, type_id id) noexcept {

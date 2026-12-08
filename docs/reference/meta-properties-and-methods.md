@@ -14,7 +14,7 @@
 - 直接使用 `meta::type`、`type_id` 和 `guid` 表达类型身份。
 - 在 `meta::registry` 的类型记录上保存属性和成员方法数据。
 - 通过 RTTR 风格 builder 描述属性和成员方法。
-- 提供按类型 id、类型名和稳定 GUID 查询 meta 类型；新代码直接使用 `meta::find(registry, id)`。
+- 游戏通过冻结代的 `registry_ref::resolve` 按类型 ID、名称或稳定 GUID 查询已登记的类型。
 - 类型、属性和方法视图借用其所属注册代。
 - 从已注册的类型查询属性或方法时，字段值、编译后的访问器、方法签名和返回值都使用声明所属的注册代。实参匹配与调用使用同一代解析转换目标，包括按名称解析枚举和查询自定义转换目标。
 - 提供属性基础读写入口和运行期值拷贝。
@@ -208,7 +208,7 @@ options.allow_default_arguments = true;
 options.allow_named_arguments = true;
 options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
-auto reflected = caors::meta::find<actor>(registry);
+auto reflected = registry.find_type<actor>();
 auto result = reflected.find_method("add")
                   .invoke(caors::meta::make_any_ref(reflected, instance), args, options);
 ```
@@ -485,7 +485,7 @@ ref.try_set(9);
 `single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke()`：
 
 ```cpp
-auto reflected = caors::meta::find(registry, "game.actor");
+auto reflected = registry.find_type("game.actor");
 auto field = reflected.find_property("health");
 
 actor instance{};
@@ -642,7 +642,7 @@ caors::meta::registry registry;
 caors::registration::type_<actor>(registry, "game.actor")
     .property("id", &actor::id)
     .commit();
-auto reflected = caors::meta::find<actor>(registry);
+auto reflected = registry.find_type<actor>();
 ```
 
 宿主可以用 `registry.init()` 执行延迟注册并校验，或用 `registry.freeze()` 进入只读阶段。
@@ -672,7 +672,7 @@ auto reflected = caors::meta::find<actor>(registry);
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
 - `registration::type_<T>(registry, "name")`：推荐的跨模块链式注册入口，属性和方法通过构建器直接登记。
 - `meta::registry`：宿主持有的类型注册表。
-- `meta::find(registry, id)` / `registry.contains(id)`：类型查询入口。
+- `registry.find_type(id)` / `registry.contains(id)`：类型查询入口。
 
 ## 相关入口
 

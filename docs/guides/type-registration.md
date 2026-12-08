@@ -83,7 +83,7 @@ caors::error register_game_types(caors::meta::registry& registry) {
 延迟注册函数并校验注册表。
 
 枚举注册统一使用 `registration::enum_<T>(registry, name)`。枚举项、枚举项 metadata、类型 GUID、类型 metadata
-和 capability 都在 builder pending 阶段收集；只有 `.commit()` 成功后，`meta::find<T>(registry)` 才能查到该枚举类型。
+和 capability 都在 builder pending 阶段收集；只有 `.commit()` 成功后，`registry.find_type<T>()` 才能查到该枚举类型。
 如果枚举项名称重复或类型名为空，builder 会保存错误状态，`commit()` 不会发布半成品类型。
 
 Registry 在冻结前追加类型，重复类型、名称或 GUID 会报告错误。宿主将候选 Registry 显式传给模块。各模块成功注册并通过冻结校验后，宿主才切换环境。借用视图的使用者须持有对应代的所有者。
@@ -140,7 +140,7 @@ nested 类型关系只记录 owner 内部使用的短名和目标 `type_id`。�
 
 公共 API、registry 和 capability 的边界如下：
 
-- `meta::type` 是统一类型视图。`meta::resolve<T>()` 可返回未注册 C++ 类型视图，`meta::find<T>(registry)`
+- `meta::type` 是统一类型视图。`meta::resolve<T>()` 可返回未注册 C++ 类型视图，`registry.find_type<T>()`
   只返回已注册类型。
 - registry 只保存显式注册后的稳定元数据和模块数据，例如名称、GUID、父类型、nested 关系、factory、
   字段、方法和序列化 Schema 元数据。

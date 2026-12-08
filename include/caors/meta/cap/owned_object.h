@@ -7,8 +7,8 @@
 #include "caors/meta/cap/facade_base.h"
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/cap/view_base.h"
-#include "caors/meta/detail/type_access.h"
-#include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/type/access.h"
+#include "caors/meta/detail/type/view.h"
 #include "caors/meta/value/value_ref.h"
 
 namespace caors::meta::cap {

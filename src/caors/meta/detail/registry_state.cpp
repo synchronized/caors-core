@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <unordered_map>
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 #include <utility>
 

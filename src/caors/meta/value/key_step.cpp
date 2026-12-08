@@ -4,7 +4,7 @@
 #include "caors/meta/value/key_step.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/cap/scalar/contract.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 namespace caors::meta {
 

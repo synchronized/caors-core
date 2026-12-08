@@ -4,9 +4,9 @@
 #pragma once
 
 #include "caors/meta/detail/pending_type.h"
-#include "caors/meta/detail/type_descriptor_model.h"
+#include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/error.h"
-#include "caors/meta/query.h"
+#include "caors/meta/resolve.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registry.h"

@@ -288,7 +288,7 @@ inline const caors::meta::cap::argument_conversion_ops custom_argument_value_con
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
-  auto reflected = caors::meta::find(registry, "caors.test.meta.method_actor");
+  auto reflected = registry.find_type("caors.test.meta.method_actor");
   REQUIRE(reflected);
   return reflected;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/type_descriptor.h"
+#include "caors/meta/detail/type/descriptor.h"
 
 namespace caors::meta::detail {
 

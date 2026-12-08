@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/identity/string_name.h"
-#include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/type/view.h"
 #include "caors/meta/value/any.h"
 
 #include <memory>

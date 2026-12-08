@@ -3,7 +3,7 @@
 
 #include "caors/meta/registry_ref.h"
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/module.h"
 #include "detail/registry_state.h"
 

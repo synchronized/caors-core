@@ -6,7 +6,7 @@
 #include "caors/meta/cap/identity_reference/contract.h"
 #include "caors/meta/cap/facade_base.h"
 #include "caors/meta/cap/view_base.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 namespace caors::meta::cap {
 /** @brief 引用类型的域和声明目标；二者可在引用为空时查询。 */

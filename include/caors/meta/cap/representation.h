@@ -5,7 +5,7 @@
 
 #include "caors/meta/cap/representation/contract.h"
 #include "caors/meta/cap/facade_base.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 namespace caors::meta::cap {
 /** @brief 在本代的原生类型与表达类型之间进行一次转换。 */
 class representation_facade final : public facade_base<representation> {

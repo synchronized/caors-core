@@ -249,7 +249,7 @@ struct stored_fields_actor {
 
 [[nodiscard]] inline caors::meta::type require_reflected(caors::meta::registry& registry,
                                                          std::string_view name) {
-  auto reflected = caors::meta::find(registry, name);
+  auto reflected = registry.find_type(name);
   REQUIRE(reflected);
   return reflected;
 }
@@ -271,7 +271,7 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
 
 [[nodiscard]] inline caors::type_id registered_type_id(caors::meta::registry& registry,
                                                        std::string_view name) {
-  const auto type = caors::meta::find(registry, name);
+  const auto type = registry.find_type(name);
   if (type) {
     return type.id();
   }

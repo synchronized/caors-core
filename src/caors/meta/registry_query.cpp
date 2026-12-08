@@ -4,7 +4,7 @@
 #include "detail/registry_state.h"
 
 #include "caors/meta/cap/owned_object.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/registry.h"
 
 #include <algorithm>

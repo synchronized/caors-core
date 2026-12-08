@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/meta/detail/type_descriptor_fwd.h"
-#include "caors/meta/detail/type_access.h"
-#include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/type/descriptor_fwd.h"
+#include "caors/meta/detail/type/access.h"
+#include "caors/meta/detail/type/view.h"
 namespace caors::meta::cap::detail {
 /** @brief 在宿主所属注册代延迟解析关联的原生类型。 */
 template <typename T> meta::type related_type(const meta::type& owner) noexcept {

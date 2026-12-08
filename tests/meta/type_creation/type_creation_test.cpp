@@ -115,7 +115,7 @@ TEST_CASE("meta type creation - explicit factory and default construction are in
           .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_factory_create_type>(test_registry);
+  caors::meta::type type = test_registry.find_type<meta_factory_create_type>();
   REQUIRE(type.valid());
   CHECK(type.value_constructible());
 
@@ -142,7 +142,7 @@ TEST_CASE("meta type creation - value initializes a type without a registered co
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_default_create_type>(test_registry);
+  caors::meta::type type = test_registry.find_type<meta_default_create_type>();
   REQUIRE(type.valid());
   CHECK(type.value_constructible());
 
@@ -161,7 +161,7 @@ TEST_CASE("meta type creation - reports non constructible types", "[meta][type_c
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_missing_create_type>(test_registry);
+  caors::meta::type type = test_registry.find_type<meta_missing_create_type>();
   REQUIRE(type.valid());
   CHECK_FALSE(type.value_constructible());
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
@@ -177,7 +177,7 @@ TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_resource_factory_create_type>(test_registry);
+  caors::meta::type type = test_registry.find_type<meta_resource_factory_create_type>();
   REQUIRE(type.valid());
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
   CHECK_FALSE(type.value_constructible());
@@ -207,7 +207,7 @@ TEST_CASE("meta type creation - uses registered constructor arguments", "[meta][
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_constructor_create_type>(test_registry);
+  caors::meta::type type = test_registry.find_type<meta_constructor_create_type>();
   REQUIRE(type.valid());
   CHECK_FALSE(type.value_constructible());
   CHECK_FALSE(type.find_construction(caors::meta::construction_source::constructor));
@@ -237,7 +237,7 @@ TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_rvalue_constructor_create_type>(test_registry);
+  caors::meta::type type = test_registry.find_type<meta_rvalue_constructor_create_type>();
   REQUIRE(type.valid());
 
   int input = 17;
@@ -269,7 +269,7 @@ TEST_CASE("meta type creation - selects constructor and factory independently",
                                   .commit();
   CHECK_FALSE(status);
 
-  caors::meta::type type = caors::meta::find<meta_factory_constructor_priority_type>(test_registry);
+  caors::meta::type type = test_registry.find_type<meta_factory_constructor_priority_type>();
   REQUIRE(type.valid());
 
   const auto* signature = type.find_construction(caors::meta::construction_source::constructor);
@@ -298,7 +298,7 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
                     .constructor<int&>()
                     .constructor<float&&>()
                     .commit());
-  auto type = caors::meta::find<picked>(registry);
+  auto type = registry.find_type<picked>();
   REQUIRE(type.constructions().size() == 2);
   CHECK(type.constructions()[0].parameters()[0].mode ==
         caors::meta::parameter_mode::mutable_reference);
@@ -341,7 +341,7 @@ TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {
                     .commit());
   auto movable = 7;
   std::array args{caors::move_arg(movable)};
-  CHECK_FALSE(caors::meta::find<picked>(registry).find_construction(
+  CHECK_FALSE(registry.find_type<picked>().find_construction(
       caors::meta::construction_source::constructor, args));
   CHECK(movable == 7);
 }

@@ -544,7 +544,7 @@ if (status) {
   // 处理重复注册、缺失类型等错误。
 }
 
-caors::meta::type type = caors::meta::find<actor>(registry);
+caors::meta::type type = registry.find_type<actor>();
 const auto* policy = type.metadata().find<caors::serialization::record>();
 ```
 
