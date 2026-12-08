@@ -3,7 +3,7 @@
 
 #include "caors/meta/cap/owned_object.h"
 #include "../value/location_model.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 namespace caors::meta::cap {
 

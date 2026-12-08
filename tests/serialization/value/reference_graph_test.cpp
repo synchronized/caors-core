@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/path.h"
+#include "caors/data/path.h"
 #include "caors/meta/cap/identity_reference/model.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
@@ -49,7 +49,7 @@ struct item_codec {
     using namespace caors::serialization;
     return data_schema::build(std::array<schema_node, 2>{
                                   schema_record{{}, 0, {{"id", 1, true}, {"target", 1, false}}},
-                                  caors::core::value_kind::guid})
+                                  caors::data::value_kind::guid})
         .value();
   }
   static caors::error write(caors::serialization::writer& out, const item& value,
@@ -80,7 +80,7 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
                     .commit());
   auto binding = codec::of<graph_test::item, graph_test::item_codec, link_type>();
   caors::error expected;
-  base::string field = "target";
+  containers::string field = "target";
   SECTION("扫描指向未加载对象的字段") {}
   SECTION("冻结时拒绝未声明的子类型") {
     binding.data.dependencies.clear();
@@ -106,7 +106,7 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   if (expected) {
     REQUIRE_FALSE(frozen);
     CHECK(frozen.error().cause == expected);
-    CHECK(frozen.error().path == base::vector<base::string>{field});
+    CHECK(frozen.error().path == containers::vector<containers::string>{field});
     return;
   }
   REQUIRE(frozen);
@@ -119,7 +119,7 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
     REQUIRE(hits);
     REQUIRE(hits->size() == 1);
     CHECK(hits->front().id == id);
-    CHECK(hits->front().path == base::vector<base::string>{"target"});
+    CHECK(hits->front().path == containers::vector<containers::string>{"target"});
     CHECK(hits->front().domain == caors::type_id_of<graph_test::domain>());
     CHECK(hits->front().target_type == registry.resolve<graph_test::node>().id());
   };
@@ -130,14 +130,14 @@ TEST_CASE("Codec 显式委托的字段使用同代子计划扫描", "[serializat
   auto input = root.capture(meta::make_any_ref(type, item)).value();
   CHECK_FALSE(root.scan_references(input, {.max_nodes = 2}));
   auto absent =
-      core::value::record({}, std::array{core::record_field{"id", core::value{id}}}).value();
+      data::value::record({}, std::array{data::record_field{"id", data::value{id}}}).value();
   REQUIRE(root.scan_references(absent).value().empty());
   auto malformed =
-      core::replace_path(input, core::value_path{core::property_step{"target"}}, core::value{false})
+      data::replace_path(input, data::value_path{data::property_step{"target"}}, data::value{false})
           .value();
   auto bad = root.scan_references(malformed);
   REQUIRE_FALSE(bad);
-  CHECK(bad.error().path == base::vector<base::string>{"target"});
+  CHECK(bad.error().path == containers::vector<containers::string>{"target"});
 }
 
 TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标", "[serialization][capability]") {
@@ -182,10 +182,10 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
     CHECK((*hits)[1].id == b);
     CHECK((*hits)[2].id == a);
     CHECK((*hits)[3].id == unknown);
-    CHECK((*hits)[0].path == base::vector<base::string>{"0", "links", "0"});
-    CHECK((*hits)[1].path == base::vector<base::string>{"0", "links", "1"});
-    CHECK((*hits)[2].path == base::vector<base::string>{"1", "links", "0"});
-    CHECK((*hits)[3].path == base::vector<base::string>{"1", "links", "1"});
+    CHECK((*hits)[0].path == containers::vector<containers::string>{"0", "links", "0"});
+    CHECK((*hits)[1].path == containers::vector<containers::string>{"0", "links", "1"});
+    CHECK((*hits)[2].path == containers::vector<containers::string>{"1", "links", "0"});
+    CHECK((*hits)[3].path == containers::vector<containers::string>{"1", "links", "1"});
     for (const auto& hit : *hits) {
       CHECK(hit.domain == caors::type_id_of<graph_test::domain>());
       CHECK(hit.target_type == registry.resolve<graph_test::node>().id());
@@ -201,19 +201,19 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   auto limited = root.scan_references(*decoded, {.max_depth = 3});
   REQUIRE_FALSE(limited);
   CHECK(limited.error().cause == serialization::errc::recursion_limit);
-  CHECK(limited.error().path == base::vector<base::string>{"0", "links", "0"});
+  CHECK(limited.error().path == containers::vector<containers::string>{"0", "links", "0"});
   auto exhausted = root.scan_references(*decoded, {.max_nodes = 7});
   REQUIRE_FALSE(exhausted);
   CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
 
-  const core::value_path last_link{core::index_step{1}, core::property_step{"links"},
-                                   core::index_step{1}};
-  auto corrupt = core::replace_path(*decoded, last_link, core::value{false});
+  const data::value_path last_link{data::index_step{1}, data::property_step{"links"},
+                                   data::index_step{1}};
+  auto corrupt = data::replace_path(*decoded, last_link, data::value{false});
   REQUIRE(corrupt);
   auto invalid = root.scan_references(*corrupt);
   REQUIRE_FALSE(invalid);
   CHECK(invalid.error().cause == serialization::errc::invalid_type);
-  CHECK(invalid.error().path == base::vector<base::string>{"1", "links", "1"});
+  CHECK(invalid.error().path == containers::vector<containers::string>{"1", "links", "1"});
 
   auto map_type = registry.resolve<link_map>();
   auto map_plan = frozen->find(map_type).value();
@@ -224,7 +224,7 @@ TEST_CASE("引用图往返保留环、重复引用、空引用与未加载目标
   REQUIRE(mapped_hits);
   REQUIRE(mapped_hits->size() == 1);
   CHECK(mapped_hits->front().id == b);
-  CHECK(mapped_hits->front().path == base::vector<base::string>{"1", "value"});
+  CHECK(mapped_hits->front().path == containers::vector<containers::string>{"1", "value"});
 
   auto restored = root.construct(*decoded);
   REQUIRE(restored);

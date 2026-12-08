@@ -6,8 +6,8 @@
 #include "caors/serialization/messagepack/field_writer.h"
 #include "caors/serialization/messagepack/writer.h"
 
-#include "caors/base/string_name.h"
-#include "caors/core/arena_resource.h"
+#include "caors/identity/string_name.h"
+#include "caors/memory/arena_resource.h"
 #include "messagepack_output.h"
 #include "../plan/plan_set_data.h"
 
@@ -37,33 +37,33 @@ using detail::mp::append_size;
 using detail::mp::append_string;
 using detail::mp::append_unsigned;
 
-error append_value(byte_buffer& output, const core::value& value) {
+error append_value(byte_buffer& output, const data::value& value) {
   switch (value.kind()) {
-  case core::value_kind::null:
+  case data::value_kind::null:
     append_byte(output, 0xC0U);
     return {};
-  case core::value_kind::boolean:
+  case data::value_kind::boolean:
     append_byte(output, *value.get_if<bool>() ? 0xC3U : 0xC2U);
     return {};
-  case core::value_kind::int64:
+  case data::value_kind::int64:
     append_signed(output, *value.get_if<std::int64_t>());
     return {};
-  case core::value_kind::uint64:
+  case data::value_kind::uint64:
     append_unsigned(output, *value.get_if<std::uint64_t>());
     return {};
-  case core::value_kind::float32:
+  case data::value_kind::float32:
     append_byte(output, 0xCBU);
     append_big_endian(output,
                       std::bit_cast<std::uint64_t>(static_cast<double>(*value.get_if<float>())));
     return {};
-  case core::value_kind::float64:
+  case data::value_kind::float64:
     append_byte(output, 0xCBU);
     append_big_endian(output, std::bit_cast<std::uint64_t>(*value.get_if<double>()));
     return {};
-  case core::value_kind::string:
+  case data::value_kind::string:
     return append_string(output, *value.as_string());
-  case core::value_kind::sequence: {
-    if (value.as_sequence()->mode != core::sequence_mode::positional)
+  case data::value_kind::sequence: {
+    if (value.as_sequence()->mode != data::sequence_mode::positional)
       return errc::unsupported;
     error status = append_size(output, value.as_sequence()->elements.size(), 0x90U, 0xDCU, 0xDDU);
     if (status) {
@@ -77,12 +77,12 @@ error append_value(byte_buffer& output, const core::value& value) {
     }
     return {};
   }
-  case core::value_kind::map: {
+  case data::value_kind::map: {
     error status = append_size(output, value.as_map()->entries.size(), 0x80U, 0xDEU, 0xDFU);
     if (status) {
       return status;
     }
-    for (const core::map_entry& entry : value.as_map()->entries) {
+    for (const data::map_entry& entry : value.as_map()->entries) {
       status = append_value(output, entry.key);
       if (!status) {
         status = append_value(output, entry.content);
@@ -93,14 +93,14 @@ error append_value(byte_buffer& output, const core::value& value) {
     }
     return {};
   }
-  case core::value_kind::record: {
+  case data::value_kind::record: {
     if (value.as_record()->type)
       return errc::unsupported;
     error status = append_size(output, value.as_record()->fields.size(), 0x80U, 0xDEU, 0xDFU);
     if (status) {
       return status;
     }
-    for (const core::record_field& member : value.as_record()->fields) {
+    for (const data::record_field& member : value.as_record()->fields) {
       status = append_string(output, member.name);
       if (!status) {
         status = append_value(output, member.content);
@@ -123,18 +123,6 @@ public:
   enum class frame_kind {
     object,
     array,
-    dictionary,
-  };
-
-  enum class dictionary_phase {
-    idle,
-    entry,
-    key,
-    key_done,
-    key_closed,
-    value,
-    value_done,
-    value_closed,
   };
 
   struct frame {
@@ -144,23 +132,23 @@ public:
     std::size_t count = 0;
     bool slot_open = false;
     bool slot_written = false;
-    dictionary_phase dictionary_state = dictionary_phase::idle;
   };
 
   implementation() : implementation(nullptr) {}
 
-  explicit implementation(memory_resource* scratch_resource)
+  explicit implementation(caors::memory::memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                      : &core::thread_scratch()),
-        output_(&owned_output_), frames_(vector<frame>::allocator_type{scratch_resource_}) {
+                                                      : &memory::thread_scratch()),
+        output_(&owned_output_),
+        frames_(caors::containers::vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
   }
 
-  implementation(byte_buffer& output, memory_resource* scratch_resource)
+  implementation(byte_buffer& output, caors::memory::memory_resource* scratch_resource)
       : scratch_resource_(scratch_resource != nullptr ? scratch_resource
-                                                      : &core::thread_scratch()),
+                                                      : &memory::thread_scratch()),
         output_(&output), pending_(output.resource()),
-        frames_(vector<frame>::allocator_type{scratch_resource_}) {
+        frames_(caors::containers::vector<frame>::allocator_type{scratch_resource_}) {
     begin_scratch_scope();
     output_->clear();
   }
@@ -216,15 +204,7 @@ public:
     }
 
     const frame& current = frames_.back();
-    switch (current.kind) {
-    case frame_kind::object:
-    case frame_kind::array:
-      return current.slot_open && !current.slot_written;
-    case frame_kind::dictionary:
-      return current.dictionary_state == dictionary_phase::key ||
-             current.dictionary_state == dictionary_phase::value;
-    }
-    return false;
+    return current.slot_open && !current.slot_written;
   }
 
   template <typename Emit> error scalar(Emit emit) {
@@ -243,26 +223,13 @@ public:
       return;
     }
     auto& current = frames_.back();
-    if (current.kind == frame_kind::dictionary) {
-      current.dictionary_state = current.dictionary_state == dictionary_phase::key
-                                     ? dictionary_phase::key_done
-                                     : dictionary_phase::value_done;
-    } else {
-      current.slot_written = true;
-      ++current.count;
-    }
+    current.slot_written = true;
+    ++current.count;
   }
 
   [[nodiscard]] static bool frame_complete(const frame& value) noexcept {
-    switch (value.kind) {
-    case frame_kind::object:
-      return !value.slot_open;
-    case frame_kind::array:
-      return !value.slot_open && value.count == value.expected_size;
-    case frame_kind::dictionary:
-      return value.dictionary_state == dictionary_phase::idle && value.count == value.expected_size;
-    }
-    return false;
+    return !value.slot_open &&
+           (value.kind == frame_kind::object || value.count == value.expected_size);
   }
 
   void reset() {
@@ -273,27 +240,28 @@ public:
   }
 
   void begin_scratch_scope() {
-    if (auto* arena = dynamic_cast<core::arena_resource*>(scratch_resource_);
+    if (auto* arena = dynamic_cast<memory::arena_resource*>(scratch_resource_);
         arena && !arena->is_equal(output_->resource())) {
       scratch_scope_.emplace(*arena);
     }
   }
 
-  memory_resource* scratch_resource_ = nullptr;
-  std::optional<core::arena_scope> scratch_scope_{};
+  caors::memory::memory_resource* scratch_resource_ = nullptr;
+  std::optional<memory::arena_scope> scratch_scope_{};
   byte_buffer owned_output_{};
   byte_buffer* output_ = nullptr;
   byte_buffer pending_{};
-  vector<frame> frames_;
+  caors::containers::vector<frame> frames_;
   bool root_written_ = false;
 };
 
 messagepack::field_writer::field_writer() : implementation_(std::make_unique<implementation>()) {}
 
-messagepack::field_writer::field_writer(memory_resource* scratch_resource)
+messagepack::field_writer::field_writer(caors::memory::memory_resource* scratch_resource)
     : implementation_(std::make_unique<implementation>(scratch_resource)) {}
 
-messagepack::field_writer::field_writer(byte_buffer& output, memory_resource* scratch_resource)
+messagepack::field_writer::field_writer(byte_buffer& output,
+                                        caors::memory::memory_resource* scratch_resource)
     : implementation_(std::make_unique<implementation>(output, scratch_resource)) {}
 
 messagepack::field_writer::~field_writer() = default;
@@ -346,94 +314,6 @@ error messagepack::field_writer::begin_element(std::size_t index) {
   current.slot_open = true;
   current.slot_written = false;
   return {};
-}
-
-error messagepack::field_writer::begin_dictionary(std::size_t size) {
-  return implementation_->begin_container(implementation::frame_kind::dictionary, size);
-}
-
-error messagepack::field_writer::begin_entry(std::size_t index) {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::idle ||
-      index != current.count || index >= current.expected_size) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::entry;
-  return {};
-}
-
-error messagepack::field_writer::begin_key() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::entry) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::key;
-  return {};
-}
-
-error messagepack::field_writer::end_key() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::key_done) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::key_closed;
-  return {};
-}
-
-error messagepack::field_writer::begin_value() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::key_closed) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::value;
-  return {};
-}
-
-error messagepack::field_writer::end_value() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::value_done) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::value_closed;
-  return {};
-}
-
-error messagepack::field_writer::end_entry() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::value_closed) {
-    return invalid_messagepack();
-  }
-  ++current.count;
-  current.dictionary_state = implementation::dictionary_phase::idle;
-  return {};
-}
-
-error messagepack::field_writer::end_dictionary() {
-  return implementation_->end_container(implementation::frame_kind::dictionary);
 }
 
 error messagepack::field_writer::write_bool(bool value) {
@@ -551,8 +431,8 @@ result<byte_buffer, plan_error> messagepack::encode(const plan& compiled, meta::
   return bytes;
 }
 
-byte_buffer_result messagepack::encode_plain(const core::value& value,
-                                             memory_resource* result_resource) {
+byte_buffer_result messagepack::encode_plain(const data::value& value,
+                                             caors::memory::memory_resource* result_resource) {
   byte_buffer bytes = make_byte_buffer(result_resource);
   if (const error status = append_value(bytes, value); status)
     return caors::unexpected{status};

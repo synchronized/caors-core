@@ -4,7 +4,8 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
+#include "caors/memory/default_resource.h"
 
 #include <algorithm>
 #include <memory>
@@ -31,6 +32,7 @@ public:
 
 private:
   friend class byte_buffer;
+  static shared_byte_buffer take_block(memory::memory_block& block, std::size_t size);
   shared_byte_buffer(std::shared_ptr<const std::byte> bytes, std::size_t size) noexcept
       : bytes_(std::move(bytes)), size_(size) {}
   std::shared_ptr<const std::byte> bytes_;
@@ -40,16 +42,18 @@ private:
 /** @brief 使用借用资源的只移动字节缓冲。增长导致原视图失效。 */
 class byte_buffer final {
 public:
-  explicit byte_buffer(memory_resource& resource = base::default_resource()) noexcept
+  explicit byte_buffer(
+      caors::memory::memory_resource& resource = memory::default_resource()) noexcept
       : resource_(&resource) {}
   byte_buffer(byte_buffer&& other) noexcept
       : block_(std::move(other.block_)), size_(std::exchange(other.size_, 0)),
-        resource_(other.resource_) {}
+        resource_(other.resource_), writable_alias_(std::exchange(other.writable_alias_, false)) {}
   byte_buffer& operator=(byte_buffer&& other) noexcept {
     if (this != &other) {
       block_ = std::move(other.block_);
       size_ = std::exchange(other.size_, 0);
       resource_ = other.resource_;
+      writable_alias_ = std::exchange(other.writable_alias_, false);
     }
     return *this;
   }
@@ -57,8 +61,12 @@ public:
   [[nodiscard]] std::size_t size() const noexcept { return size_; }
   [[nodiscard]] std::size_t capacity() const noexcept { return block_.size(); }
   [[nodiscard]] bool empty() const noexcept { return size_ == 0; }
-  [[nodiscard]] memory_resource& resource() const noexcept { return *resource_; }
-  [[nodiscard]] std::byte* data() noexcept { return static_cast<std::byte*>(block_.data()); }
+  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept { return *resource_; }
+  /** @brief 借出可写地址。若冻结时仍使用此块，冻结会复制已写入的字节。 */
+  [[nodiscard]] std::byte* data() noexcept {
+    writable_alias_ = static_cast<bool>(block_);
+    return storage();
+  }
   [[nodiscard]] const std::byte* data() const noexcept {
     return static_cast<const std::byte*>(block_.data());
   }
@@ -82,17 +90,20 @@ public:
   void push_back(std::byte byte) { append({&byte, 1}); }
   /** @brief 清空内容，保留容量及资源。 */
   void clear() noexcept { size_ = 0; }
-  /** @brief
-   * 消费长期堆缓冲；调用方保证字节已初始化且此后不再使用旧可写视图。其他资源返回错误并保留原值。 */
+  /** @brief 消费已初始化的长期堆缓冲，冻结后旧视图失效。
+   * 当前块曾借出可写地址时复制其内容。临时资源返回错误，分配失败保留原缓冲。
+   */
   [[nodiscard]] CAORS_API result<shared_byte_buffer> freeze() &&;
   friend bool operator==(const byte_buffer& a, const byte_buffer& b) noexcept {
     return std::ranges::equal(a.view(), b.view());
   }
 
 private:
-  memory_block block_;
+  [[nodiscard]] std::byte* storage() noexcept { return static_cast<std::byte*>(block_.data()); }
+  memory::memory_block block_;
   std::size_t size_ = 0;
-  memory_resource* resource_;
+  caors::memory::memory_resource* resource_;
+  bool writable_alias_ = false;
 };
 
 } // namespace caors::core

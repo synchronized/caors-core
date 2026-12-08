@@ -19,14 +19,14 @@ struct static_enum_actor {
 
 TEST_CASE("标准容器内的拥有型字符串使用 Plan 的结果资源", "[serialization][memory]") {
   struct names_record {
-    std::vector<caors::string> names;
+    std::vector<caors::containers::string> names;
   };
   auto [plans, type] = single_field_plans<names_record, &names_record::names>(
       caors::guid::literal("88f49535-562b-4bff-99dd-4f073036bf19"), "names");
   auto plan = plans.find(type).value();
-  caors::tracking_resource result{&caors::base::default_resource()};
+  caors::tracking_resource result{&caors::memory::default_resource()};
   {
-    caors::tracking_resource scratch{&caors::base::default_resource()};
+    caors::tracking_resource scratch{&caors::memory::default_resource()};
     names_record restored;
     caors::serialization::execution_options options;
     options.result_resource = &result;
@@ -64,7 +64,7 @@ TEST_CASE("冻结计划从只读和拥有型枚举采集登记名称", "[seriali
   for (auto ref : {caors::meta::make_any_ref(type, color), owned.borrow()}) {
     const auto value = plan.capture(ref);
     REQUIRE(value);
-    CHECK(*value == caors::core::value{std::string_view{"blue"}});
+    CHECK(*value == caors::data::value::text("blue").value());
   }
 }
 
@@ -119,7 +119,7 @@ TEST_CASE("枚举序列按名称往返，拒绝未知名称并定位未登记的
   const auto capture = plan.capture(meta::make_any_ref(type, actor));
   REQUIRE_FALSE(capture);
   CHECK(capture.error().cause == ser::errc::not_found);
-  CHECK(capture.error().path == vector<string>{"colors", "1"});
+  CHECK(capture.error().path == caors::containers::vector<caors::containers::string>{"colors", "1"});
 }
 
 TEST_CASE("同一记录可分别保存枚举名称和显式的无符号整数表示", "[serialization]") {

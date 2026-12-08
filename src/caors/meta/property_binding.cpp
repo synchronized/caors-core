@@ -2,8 +2,8 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/property.h"
-#include "caors/meta/detail/property/data.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/property_data.h"
+#include "caors/meta/detail/type/access.h"
 
 #include "detail/member_address.h"
 
@@ -38,7 +38,9 @@ template <typename Ref> struct property_location {
   any_ref borrow_mutable() const {
     return detail::any_ref_access::from_erased(native, record->mutable_data(object.data()));
   }
-  result<any> read(memory_resource* r) const { return record->read(object.data(), native, r); }
+  result<any> read(caors::memory::memory_resource* r) const {
+    return record->read(object.data(), native, r);
+  }
   result<void> write_copy(const const_any_ref& source) const {
     return record->set_copy(object.data(), source.data(), native);
   }

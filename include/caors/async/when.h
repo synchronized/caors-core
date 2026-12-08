@@ -49,7 +49,7 @@ struct group_wait {
   group_subscription& group;
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) {
-    auto& p = h.promise();
+    auto& p = detail::frame_promise(h);
     const auto identity = p.runtime->root_scope().stop_.get_token();
     for (const auto& entry : group.entries)
       if (!entry.state || entry.state->runtime_token != identity)

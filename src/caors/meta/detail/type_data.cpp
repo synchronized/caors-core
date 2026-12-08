@@ -2,12 +2,12 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/detail/type_data.h"
-#include "caors/base/vector.h"
-#include "caors/meta/construction.h"
+#include "caors/containers/vector.h"
+#include "caors/meta/detail/construction_data.h"
 #include "caors/meta/error.h"
 
 #include "caors/memory/resource.h"
-#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/property_data.h"
 #include "caors/meta/registration/extension_builder.h"
 #include "method/registration.h"
 
@@ -19,33 +19,29 @@ namespace caors::meta::detail {
 
 struct type_details {
   // 空区间构造允许调试迭代器分配失败抛出，并兼容没有默认构造函数的签名类型。
-  static constexpr std::move_iterator<construction*> empty_signatures{};
-  explicit type_details(memory::memory_resource* resource, type_id parent = {})
+  static constexpr std::move_iterator<construction_data*> empty_signatures{};
+  explicit type_details(memory::memory_resource* resource)
       : bases(0, memory::allocator<parent_cast_ops>{resource}), annotations(*resource),
         properties(0, memory::allocator<property_data>{resource}),
         methods(0, memory::allocator<overload_set_data>{resource}),
-        constructions(empty_signatures, empty_signatures,
-                      memory::allocator<construction>{resource}),
+        construction_records(empty_signatures, empty_signatures,
+                             memory::allocator<construction_data>{resource}),
         nested_types(0, memory::allocator<nested_type_data>{resource}),
-        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {
-    if (parent)
-      bases.push_back({parent});
-  }
+        capabilities(0, memory::allocator<cap::detail::capability_data>{resource}) {}
 
-  vector<parent_cast_ops> bases;
+  caors::containers::vector<parent_cast_ops> bases;
   metadata_set annotations;
-  vector<property_data> properties{};
-  vector<overload_set_data> methods{};
-  vector<construction> constructions;
-  vector<nested_type_data> nested_types{};
-  vector<cap::detail::capability_data> capabilities{};
+  caors::containers::vector<property_data> properties{};
+  caors::containers::vector<overload_set_data> methods{};
+  caors::containers::vector<construction_data> construction_records;
+  caors::containers::vector<nested_type_data> nested_types{};
+  caors::containers::vector<cap::detail::capability_data> capabilities{};
 };
 
-type_data::type_data(type_id type_key, string_name type_name, caors::guid type_guid,
-                         type_id parent_id, memory::memory_resource* resource)
-    : id(type_key), name(type_name), guid(type_guid),
-      resource_(resource != nullptr ? resource : &base::default_resource()),
-      details_(memory::make<type_details>(resource_, resource_, parent_id)) {}
+type_data::type_data(type_id type_key, string_name type_name, memory::memory_resource* resource)
+    : id(type_key), name(type_name),
+      resource_(resource != nullptr ? resource : &memory::default_resource()),
+      details_(memory::make<type_details>(resource_, resource_)) {}
 
 type_data::type_data(type_data&& other) noexcept
     : id(other.id), name(other.name), guid(other.guid), descriptor(other.descriptor),
@@ -73,7 +69,7 @@ type_data::~type_data() {
 }
 
 void type_data::rebind_resource(memory::memory_resource* resource) {
-  memory::memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
+  memory::memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
   if (resolved == resource_) {
     return;
   }
@@ -90,15 +86,18 @@ void type_data::rebind_resource(memory::memory_resource* resource) {
   auto& source = details_->annotations;
   auto& target = replacement->annotations;
   target.entries_.reserve(source.entries_.size());
+  replacement->properties.reserve(details_->properties.size());
+  replacement->methods.reserve(details_->methods.size());
+  replacement->nested_types.reserve(details_->nested_types.size());
+  replacement->capabilities.reserve(details_->capabilities.size());
+  replacement->construction_records.reserve(details_->construction_records.size());
   replacement->properties.insert(replacement->properties.end(),
                                  std::make_move_iterator(details_->properties.begin()),
                                  std::make_move_iterator(details_->properties.end()));
   replacement->methods.insert(replacement->methods.end(),
                               std::make_move_iterator(details_->methods.begin()),
                               std::make_move_iterator(details_->methods.end()));
-  replacement->constructions.insert(replacement->constructions.end(),
-                                    std::make_move_iterator(details_->constructions.begin()),
-                                    std::make_move_iterator(details_->constructions.end()));
+
   replacement->nested_types.insert(replacement->nested_types.end(),
                                    std::make_move_iterator(details_->nested_types.begin()),
                                    std::make_move_iterator(details_->nested_types.end()));
@@ -106,6 +105,10 @@ void type_data::rebind_resource(memory::memory_resource* resource) {
                                    std::make_move_iterator(details_->capabilities.begin()),
                                    std::make_move_iterator(details_->capabilities.end()));
 
+  replacement->construction_records.insert(
+      replacement->construction_records.end(),
+      std::make_move_iterator(details_->construction_records.begin()),
+      std::make_move_iterator(details_->construction_records.end()));
   for (auto& entry : source.entries_)
     target.entries_.push_back(std::move(entry));
   memory::destroy(details_, resource_);
@@ -156,6 +159,37 @@ void type_data::set_parent_cast(parent_cast_ops cast) {
   ensure_details().bases.front() = cast;
 }
 
+error type_data::set_static_data(const type_descriptor* fallback) noexcept {
+  if (!fallback || fallback->id != id) {
+    return {registration_errc::invalid_type};
+  }
+
+  auto resolved = fallback->resolve_name(name);
+  if (!resolved)
+    return resolved.error();
+  name = *resolved;
+
+  if (guid && fallback->guid && guid != fallback->guid) {
+    return {registration_errc::inconsistent_type};
+  }
+  if (!guid) {
+    guid = fallback->guid;
+  }
+
+  descriptor = fallback;
+  return {};
+}
+
+error type_data::validate() const noexcept {
+  if (!id || !name || !descriptor)
+    return registration_errc::invalid_type;
+  for (const auto& base : bases()) {
+    if (!base.parent || ((base.const_upcast == nullptr) != (base.mutable_upcast == nullptr)))
+      return registration_errc::invalid_type;
+  }
+  return members_valid() ? error{} : error{registration_errc::invalid_type};
+}
+
 bool type_data::members_valid() const noexcept {
   const type_details* value = details_;
   if (value == nullptr) {
@@ -189,24 +223,24 @@ bool type_data::members_valid() const noexcept {
   return true;
 }
 
-std::span<const construction> type_data::constructions() const noexcept {
-  return details_ ? std::span<const construction>{details_->constructions}
-                  : std::span<const construction>{};
+std::span<const construction_data> type_data::construction_records() const noexcept {
+  return details_ ? std::span<const construction_data>{details_->construction_records}
+                  : std::span<const construction_data>{};
 }
 
 metadata_set& type_data::construction_metadata(std::size_t index) {
-  return details_->constructions.at(index).metadata_;
+  return details_->construction_records.at(index).metadata_;
 }
 
-std::optional<std::size_t> type_data::add_construction(construction&& signature) {
-  auto& entries = ensure_details().constructions;
+std::optional<std::size_t> type_data::add_construction(construction_data&& signature) {
+  auto& entries = ensure_details().construction_records;
   for (const auto& entry : entries) {
-    if (entry.source() != signature.source())
+    if (entry.source_ != signature.source_)
       continue;
     // 工厂以具体函数的调用入口区分，构造函数以参数类型及传递方式区分。
-    const bool duplicate = entry.source() == construction_source::factory
+    const bool duplicate = entry.source_ == construction_source::factory
                                ? entry.invoke_ == signature.invoke_
-                               : std::ranges::equal(entry.parameters(), signature.parameters());
+                               : std::ranges::equal(entry.parameters_, signature.parameters_);
     if (duplicate)
       return std::nullopt;
   }
@@ -227,7 +261,7 @@ std::span<const property_data> type_data::properties() const noexcept {
                   : std::span<const property_data>{};
 }
 
-const property_data* type_data::find_property_ptr(base::string_name property_name) const noexcept {
+const property_data* type_data::find_property_ptr(identity::string_name property_name) const noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -245,7 +279,7 @@ const property_data* type_data::find_property_ptr(base::string_name property_nam
   return nullptr;
 }
 
-property_data* type_data::mutable_find_property_ptr(base::string_name property_name) noexcept {
+property_data* type_data::mutable_find_property_ptr(identity::string_name property_name) noexcept {
   if (!property_name) {
     return nullptr;
   }
@@ -259,8 +293,16 @@ property_data* type_data::mutable_find_property_ptr(base::string_name property_n
   return nullptr;
 }
 
-void type_data::add_property(property_data property) {
-  ensure_details().properties.push_back(std::move(property));
+property_data& type_data::property_at(std::size_t index) { return details_->properties.at(index); }
+
+result<std::size_t> type_data::add_property(property_data property) {
+  if (!property.valid())
+    return unexpected{error{registration_errc::invalid_field}};
+  if (find_property_ptr(property.name))
+    return unexpected{error{registration_errc::duplicate_field}};
+  auto& entries = ensure_details().properties;
+  entries.push_back(std::move(property));
+  return entries.size() - 1;
 }
 
 std::span<const overload_set_data> type_data::methods() const noexcept {
@@ -268,7 +310,7 @@ std::span<const overload_set_data> type_data::methods() const noexcept {
                   : std::span<const overload_set_data>{};
 }
 
-const overload_set_data* type_data::find_method_ptr(base::string_name method_name) const noexcept {
+const overload_set_data* type_data::find_method_ptr(identity::string_name method_name) const noexcept {
   if (!method_name) {
     return nullptr;
   }
@@ -286,6 +328,10 @@ const overload_set_data* type_data::find_method_ptr(base::string_name method_nam
   return nullptr;
 }
 
+method_data& type_data::method_at(method_position position) {
+  return *details_->methods.at(position.group).mutable_overload_at(position.overload);
+}
+
 std::optional<method_position> type_data::add_method_overload(method_data method) {
   if (!method.valid())
     return std::nullopt;
@@ -298,7 +344,7 @@ std::span<const nested_type_data> type_data::nested_types() const noexcept {
                   : std::span<const nested_type_data>{};
 }
 
-const nested_type_data* type_data::find_nested_type_ptr(base::string_name nested_name) const noexcept {
+const nested_type_data* type_data::find_nested_type_ptr(identity::string_name nested_name) const noexcept {
   if (!nested_name) {
     return nullptr;
   }

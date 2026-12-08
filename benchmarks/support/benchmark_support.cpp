@@ -4,7 +4,7 @@
 #include "support/benchmark_support.h"
 
 #include "caors/meta/registry_builder.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <array>
 
@@ -71,13 +71,13 @@ const benchmark_actor_plan& frozen_actor_plan() {
   return fixture;
 }
 
-core::value make_benchmark_actor_record(const benchmark_actor& actor) {
-  using core::value;
-  const std::array<core::record_field, 4> fields{{
+data::value make_benchmark_actor_record(const benchmark_actor& actor) {
+  using data::value;
+  const std::array<data::record_field, 4> fields{{
       {"id", value{actor.id}},
       {"health", value{actor.health}},
       {"active", value{actor.active}},
-      {"name", value{std::string_view{actor.name}}},
+      {"name", value::text(actor.name).value()},
   }};
   return value::record(actor_guid, fields).value();
 }
@@ -120,7 +120,7 @@ void print_memory_statistics(std::string_view name, const caors::memory_statisti
 
 void ensure_benchmark_types_registered(caors::meta::registry& test_registry) {
   const caors::error registration_status =
-      caors::registration::type_<benchmark_actor>(test_registry, "caors.benchmark.actor")
+      caors::meta::registration::type_<benchmark_actor>(test_registry, "caors.benchmark.actor")
           .property("id", &benchmark_actor::id)
           .property("health", &benchmark_actor::health)
           .property("active", &benchmark_actor::active)

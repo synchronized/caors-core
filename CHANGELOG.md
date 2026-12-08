@@ -9,6 +9,117 @@
 
 ## Unreleased
 
+- Meta 移除 `registration_errc::already_exists`。检查注册冲突的代码应按实际返回的 `duplicate_id`、`duplicate_name` 等具体错误处理。数字 6 为旧诊断保留，序列化仍使用自己的 `serialization::errc::already_exists`。
+
+- 普通与调试跟踪资源的累计次数和字节改为 64 位饱和计数，调试违规次数同样饱和。32 位宿主及插件须随 Runtime 重编统计结构和资源类型。
+
+- Meta 的四个公共头 `argument.h`、`parameter.h`、`match_kind.h` 和 `invoke_result.h` 移到 `caors/meta/`。直接包含这些头的代码请将 `#include` 路径中的 `caors/meta/call/` 改为 `caors/meta/`。
+
+- 序列化字段读写器移除字典、条目、键和值的八个 `begin/end` 回调。自定义字段后端应删除相应的 `override`，使用这些类的宿主和插件须随 Runtime 重编。存档 Map 使用冻结 Plan 或逻辑值编解码。[序列化参考](docs/reference/serialization.md#容器和分支的存档表示)
+
+- Meta 移除延迟注册队列和 `registry.init()`。宿主直接调用模块注册函数，用 `validate()` 校验或用 `freeze()` 结束写入。[升级指南](docs/guides/upgrade-v0-10.md#直接调用模块注册函数)
+
+- Meta 统一用 `make_any<T>(args...)` 原位构造拥有值，用 `make_any(type)` 按运行期类型值初始化。旧的 `any::from` 和 `any::default_construct` 调用需要迁移。[升级指南](docs/guides/upgrade-v0-10.md#创建反射拥有值)
+
+- 类型、枚举与批量注册入口从 `caors::registration` 迁至 `caors::meta::registration`，聚合头改为 `caors/meta/registration.h`。直接使用方法注册选项时，包含 `caors/meta/registration/method_options.h`。[升级映射](docs/guides/upgrade-v0-10.md#替换已迁移的公共头)
+
+- 构造和工厂签名可按登记顺序遍历。`type.constructions().match(source, args)` 返回与方法重载相同的匹配分类，区分无匹配、唯一命中和歧义，存档 Plan 按值保存选中的句柄。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
+
+- `meta::type` 统一通过 `bases()` 枚举直接基类，移除 `parent()` 和 `parent_id()`。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
+
+- Meta 查询头改为 `caors/meta/resolve.h`。游戏通过冻结代的 `resolve` 取得类型，注册代码通过 `registry` 成员检查登记结果和继承关系。[升级指南](docs/guides/upgrade-v0-10.md#核对游戏侧行为)
+
+- HUD 和编辑器可通过 `math::try_project_point()` 将世界坐标投影到视口，并识别相机平面或无效视口导致的失败。[数学参考](docs/reference/math.md)
+
+- 内存面板可通过 `memory::memory_tag_name(tag)` 查询标签的原始名称，视图在共享 Runtime 的寿命内有效。[标签与分配归属](docs/reference/memory.md#标签与分配归属)
+
+- 内存标签的分配、释放次数统一按 64 位累计，到上限后保持最大值。32 位 Web 消费方须随 Runtime 重新编译。[标签统计](docs/reference/memory.md#标签与分配归属)
+
+- 宿主可将全局 `new/delete` 委托给普通堆。堆载荷和标签索引均从平台对齐分配器取得内存，避免递归进入宿主。[普通堆](docs/reference/memory.md#普通堆)
+- 游戏可在运行时设置内存标签数与单名长度上限。插件可通过 `try_register_memory_tag()` 处理超额，名额已满时仍能取得已有标签。Identity 的两个内建标签单独保留，游戏额度设为零仍可使用类型 ID 和字符串驻留。[标签与分配归属](docs/reference/memory.md#标签与分配归属)
+
+- 编辑器可通过 `caors::memory_containers` 保存存活分配及其标签和源码位置，场景释放后仍可查看。已有记录数组接口也改为在索引锁外扩容。[用法](docs/reference/memory.md#保存存活分配快照)
+- 游戏可独立请求 `math_identity`，在编译期读取 37 个内建数学类型的既有名称和 GUID。[类型声明用法](docs/reference/math.md#只读取数学类型的名称与-guid)
+- 安装包可独立请求 `jobs` 与 `async_jobs`，分别用于 CPU 作业调度和协程等待作业图。[组件用法](docs/reference/jobs.md#并行算法与协程)
+- 游戏协程可通过 `caors::events_async` 等待下一次事件，等待完成或取消时自动断开订阅。[等待事件](docs/reference/events.md#在协程中等待下一次事件)
+- 新增 `caors::events_execution`，游戏可将指定事件订阅投递到目标执行器。投递被拒绝时可保留原工作项，稍后单独重试。[订阅用法](docs/reference/events.md#在指定执行器处理事件)
+- Diagnostics 提供游戏侧累计计数器，支持工作线程并发累加，读取时可区分精确上限与溢出。[计数器用法](docs/reference/diagnostics.md#累计事件次数)
+- 三种执行器支持按实例观测工作项，游戏可通过 `caors::execution_diagnostics` 同时接收任务与游戏作用域的计时。执行器布局有变化，宿主和插件须一起重编译。[追踪用法](docs/reference/diagnostics.md#追踪任务和游戏作用域)
+- `debug_tracking_resource` 支持在静止期安装分配与释放观察器。游戏可通过 `caors::memory_diagnostics` 把选定资源的事件写入现有日志缓冲。[接入示例](docs/reference/diagnostics.md#把分配事件写入日志)
+
+- 游戏可用 `caors/identity/type_declaration.h` 声明业务类型名和 GUID，无需包含容器或链接 Runtime。[类型声明](docs/reference/traits.md#类型名称与稳定-guid)
+
+- Meta 方法匹配在启用异常时向调用方传播临时分配异常，`method::matches_arguments` 的两个重载已移除 `noexcept`。宿主与插件应一起重编译。[方法参数转换](docs/reference/meta-properties-and-methods.md)
+
+- 异常支持和默认分配对齐可单独包含 `caors/base/config.h`，后台线程和动态库能力可包含 `caors/platform/config.h`。原有的 `caors/config.h` 继续提供全部配置。[平台配置](docs/reference/platform.md)
+
+- `caors::serialization_native` 和 `caors/serialization/native.h` 提供游戏自定义 C++ 类型的注册与存档读写。使用该入口的目标可以关闭 GLM 查找。[原生存档](docs/reference/serialization.md)
+
+- 离线存档工具可通过 `caors::serialization_format` 读写逻辑值，通过 `caors::serialization_schema` 校验契约和迁移字段。[离线消费](docs/reference/serialization.md)
+
+- 游戏可单独请求 `meta` 并链接 `caors::meta` 使用反射，无需查找 GLM。[类型注册](docs/guides/type-registration.md)
+- `caors/serialization.h` 移除了数学头的间接包含。使用数学类型的代码应显式包含对应数学头。游戏可以单独请求并链接 `caors::math_serialization`，用一次数学记录注册完成原生数学对象的读档和反射编辑。[数学存档](docs/reference/math.md#冻结计划的具名记录)
+
+- 数学反射由 `caors/registration/math.h`（含 `caors/math/registration.h` 转发入口）迁至 `caors/integration/math_meta.h`。编辑器链接 `caors::math_meta`，改在 `registry_builder` 上调用 `integration::register_math_types` 并冻结；游戏存档从 `serialization/math_records.h` 和 `serialization::register_math_records` 迁至 `caors/integration/math_serialization.h` 和 `integration::register_math_records`，同一代只需登记一次。[数学适配](docs/reference/math.md#反射属性注册)
+
+- Jobs 新增 `job_context::scratch_resource()`。同步节点可借用本线程的 PMR 临时存储，返回时自动回滚。宿主和插件需一起重编译。[节点临时内存](docs/reference/jobs.md#节点临时内存)
+
+- Jobs 的 `ctx.fail()` 只跳过依赖失败节点的后继。独立分支继续，图在收尾后报告 `failed`。需要停止整张图时，由持有 `job_run` 的调用方请求取消。宿主与插件需一起重编译。[Jobs 关闭与失败传播](docs/reference/jobs.md#驱动与关闭)
+
+- Meta 统一了类型登记和扩展的默认名称解析，继续允许注册代为组合类型指定本代名称。原生描述符布局已调整，宿主与插件需一起重编译。[类型名称规则](docs/reference/meta.md#内部结构type_data-和-ops)
+
+- Meta 的 `construction` 可按值复制，并通过副本调用原注册代的构造函数或工厂。句柄布局已调整，宿主与插件需一起重编译。[Meta 参考](docs/reference/meta.md)
+
+- Identity 新增 `string_name::try_intern(text, status)`，连续注册时可保留首个错误。Meta 注册入口已采用该重载。[名称驻留](docs/reference/core.md)
+
+- Data 的文本值改用 `data::value::text()` 构造。无效 UTF-8 在创建值或写入记录字段时返回错误，JSON 与 MessagePack 继续校验读写输入。[迁移说明](docs/guides/upgrade-v0-10.md#构造存档文本)
+
+- Async 的动态协程帧默认使用 CAORS Memory。游戏可在协程签名中声明 `async::frame_resource` 来指定本次任务的帧资源；宿主和插件须一起重编译。[协程帧的内存资源](docs/reference/tasks.md#协程帧的内存资源)
+
+- 手动执行器、串行执行器和线程池默认在预约时按需增加续体席位。普通队列仍有容量上限，显式传入的续体容量（包括零）也是固定上限。执行器布局和构造接口有变化，宿主与插件须一起重编译。[Execution 容量与关闭](docs/reference/tasks.md#execution-手动执行器)
+
+- 同步订阅的 `signal`、`sink`、`connection` 和 `scoped_connection` 从 `caors::core` 迁至 `caors::events`。原 `caors/core/{signal,sink,connection}.h` 改为 `caors/events/` 下的同名头，宿主和插件需一起重编译。可单独链接 `caors::events`。[Events 参考](docs/reference/events.md)
+
+- 普通 C++ 类型的 `type_id` 默认属于本模块的本次加载。插件共享业务类型和自定义能力时，宿主先调用 `identity::declare_shared_type<T>()`，插件在首次查询前调用 `identity::bind_shared_type(key)`。宿主和插件需要一起重编译。[插件接入](docs/guides/plugin-integration.md#共享原生类型)
+
+- Meta 注册表移除 `find_type(const std::type_info&)`。原先调用 `find_type(typeid(T))` 的代码改用 `find_type<T>()`，持有 CAORS 运行期编号时直接调用 `find_type(id)`。依赖动态类型的调用方需传递具体对象的 Meta 视图。宿主和插件需一起重编译。[运行时类型查询](docs/reference/meta.md#type_id)
+
+- GUID、驻留名称和声明身份 traits 归入 `caors::identity`。旧的 `caors/base/guid.h`、`caors/base/string_name.h` 分别改为 `caors/identity/guid.h` 和 `caors/identity/string_name.h`；`caors::guid`、`caors::guid_hash` 和 `caors::string_name` 可继续使用。业务类型的声明特化改在 `caors::identity` 下定义，包含 `caors/identity/type_name.h` 或 `type_guid.h`。宿主和插件需一起重编译。[声明身份示例](docs/reference/traits.md)
+
+- 原生类型编号与编译器类型名从 `caors/base/` 迁至 `caors/identity/`。原 `caors::base::type_id`、`type_id_of`、`compiler_type_name` 改用 `caors::identity` 命名空间，常用的 `caors::type_id` 和 `caors::type_id_of<T>()` 仍可使用。宿主和动态库须一起重编译。[运行时类型编号](docs/reference/meta.md#type_id)
+
+- 分配器、默认 PMR、普通堆和标签的头文件统一平铺在 `caors/memory/` 下。普通堆使用 `caors::memory::heap_allocate/heap_deallocate` 配对分配、释放。基础容器统一包含 `caors/containers/` 下的头文件，类型位于 `caors::containers`。`caors::string` 和 `caors::vector<T, Alloc>` 可继续使用。宿主和插件须一起更新并重编译。[Memory 参考](docs/reference/memory.md)
+
+- 作用域 Arena 与线程暂存迁至 `caors/memory/arena_resource.h`；字节预算从 `core::resource_budget` 迁至 `memory::memory_budget`，公共头为 `caors/memory/memory_budget.h`。原 Core 入口的调用方须更新包含和命名空间，宿主与插件一起重编译。[Memory 参考](docs/reference/memory.md#字节预算)
+
+- Data 的值树、稳定身份序列、构建器、数值转换、路径和补丁统一迁至 `caors/data/` 与 `caors::data`。原 `caors/core/value/*.h` 改为 `caors/data/*.h`，原 `caors/core/identified_sequence.h` 改为 `caors/data/identified_sequence.h`。公共接口含旧类型的宿主、库及插件须一起重编译。[Data 参考](docs/reference/data.md)
+
+- 裸存储句柄从 `caors/core/memory_block.h` 迁至 `caors/memory/memory_block.h`，类型与分配函数迁至 `caors::memory`。`release()` 改为返回含指针、大小、对齐、资源的描述。调用方需更新并与宿主、插件一起重新编译。[裸内存句柄](docs/reference/memory.md#memory_block)
+
+- 新增可独立请求的 `caors::diagnostics` 日志组件，支持按级别惰性格式化、同步接收和宿主主动消费的预分配缓冲。[Diagnostics 日志](docs/reference/diagnostics.md)
+
+- Events 支持宿主按需声明公共事件队列，插件在加载时绑定后沿用原订阅和投递入口。派发器的队列索引已更新，宿主及插件须一起重新编译。[跨插件共享事件](docs/reference/events.md#跨插件共享事件)
+
+- Events 的全量 `update()` 在进入回调前固定本轮全部类型的事件，回调中新入队的事件留到下次更新。可配置总待发条数，用 `try_enqueue` 处理满载或关闭，关闭后可排空或丢弃余项。[事件派发](docs/reference/events.md#dispatcher)
+
+- 自描述 JSON 和 MessagePack 改为逐层读取复合值，修复 Web 默认栈下读回深层记录树失败的问题。[格式预算](docs/reference/serialization.md#离线契约与格式往返)
+
+- Math 新增 `try_perspective`，支持有限远面和正无穷远面。有限透视投影的深度系数可处理近远距离乘积极大或极小的相机。[数学接口](docs/reference/math.md)
+- Math 新增受检正交投影 `try_orthographic`，反投影也会拒绝非有限视口尺寸或深度跨度。[数学接口](docs/reference/math.md)
+- Math 新增浮点向量与四元数的 `try_normalize`。零输入和非有限分量返回空，有限非零输入按最大绝对分量缩放后求单位方向。[数学接口](docs/reference/math.md)
+- CMake 支持按需请求 Base、Platform、Memory、Containers、Identity、Core、Data 和 Math。Math 和聚合入口提供 GLM 编译配置，其余七个组件支持在消费端禁用 GLM 查找。[安装与组件接入](docs/guides/build.md#安装)
+
+- Identity 用 `caors::error` 传递错误。`guid::v4()` 返回 `result<guid>`，`string_name::try_intern(text)` 返回 `result<string_name>`，`string_name::set_limits()` 返回 `error`。显式声明返回类型的调用方需更新签名，宿主和插件应一起重新编译。[GUID](docs/reference/core.md#guid)
+- 宿主、插件注册和显式允许驻留的存档恢复共用可调整的名称额度。[名称表](docs/reference/core.md#string_name)
+- 新增带结构工作预算的 `data::diff`，超限返回可重试错误。[补丁参考](docs/reference/data.md)
+
+- **Platform 与 Memory** 新增 Windows、Linux 虚拟地址区域及任务内线性 PMR 资源。支持按页提交与回收、显式释放重试；尾页部分失败后仍可使用和析构已有对象。Web 预留返回 `not_supported`。[任务内 arena](docs/reference/memory.md#任务内虚拟-arena) · [虚拟地址区域](docs/reference/platform.md#虚拟地址区域)
+- 新增由 Runtime 自动区分容器的 `slot_map<T>`，支持旧句柄校验。固定块池和分级池可用 `trim()` 归还全空 chunk，同时保留活跃对象。[槽位句柄与内存池](docs/reference/memory.md#运行期槽位句柄)
+- Core 的字节缓冲冻结时隔离此前借出的可写地址，纯追加写入仍可直接转交长期堆上的分配。缓冲对象布局已更新，宿主与插件须一同重新编译。[字节缓冲](docs/reference/core.md)
+- Platform 新增 `secure_random`，可填充任意长度的字节区间，失败返回错误。UUIDv4 与此入口共用系统熵源。[平台参考](docs/reference/platform.md)
+- 逻辑值补丁新增 `test_value`，支持修改前按路径校验预期值；失配时拒绝整批操作。[逻辑值补丁](docs/reference/core.md)
+- 逻辑映射与存档计划只接受字符串、GUID、有符号或无符号整数作为键。读取含布尔键的存档会失败，布尔条目值仍可正常读写。[序列化参考](docs/reference/serialization.md)
+
 ## v0.9.0 — 2026-12-06（alpha 源码）
 
 这是一次破坏性升级。请用同一套新头文件、公共宏、GLM 配置和运行库重新编译宿主与扩展模块。交付范围与已知限制见[版本说明](docs/versions/v0.9.0.md)。

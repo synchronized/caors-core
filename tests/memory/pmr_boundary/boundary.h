@@ -3,12 +3,13 @@
 
 #pragma once
 
-#include "caors/core/memory_block.h"
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
-#include "caors/base/small_vector.h"
-#include "caors/base/string_name.h"
+#include "caors/identity/string_name.h"
+#include "caors/containers/small_vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/core/unique_function.h"
+#include "caors/memory/memory_tag.h"
+#include "caors/memory/memory_block.h"
 #include "caors/memory/resource.h"
 
 #include <memory>
@@ -32,18 +33,22 @@ using rows = std::pmr::vector<std::pair<std::pmr::string, std::pmr::string>>;
 #else
 #define CAORS_PMR_PROBE_API __attribute__((visibility("default")))
 #endif
-CAORS_PMR_PROBE_API caors::base::string_name intern_name(std::string_view text);
-CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::base::memory_tag tag);
+CAORS_PMR_PROBE_API caors::result<caors::identity::string_name>
+intern_name(std::string_view text);
+CAORS_PMR_PROBE_API caors::result<caors::memory::memory_tag, std::error_code>
+try_tag(std::string_view name);
+CAORS_PMR_PROBE_API std::string_view tag_name(caors::memory::memory_tag tag);
+CAORS_PMR_PROBE_API void* make_heap_block(std::size_t bytes, caors::memory::memory_tag tag);
 CAORS_PMR_PROBE_API rows make_rows(std::pmr::memory_resource& resource);
-CAORS_PMR_PROBE_API caors::core::memory_block make_resource_block(std::pmr::memory_resource& resource);
+CAORS_PMR_PROBE_API caors::memory::memory_block make_resource_block(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API caors::core::unique_function<int()>
 make_callback(std::pmr::memory_resource& resource, int& destructions);
-using caors::base::allocator;
+using caors::memory::allocator;
 
-using text = caors::base::string;
+using text = caors::containers::string;
 using entry = std::pair<text, text>;
-using allocated_rows = caors::base::vector<entry>;
-using inline_rows = caors::base::small_vector<entry, 1>;
+using allocated_rows = caors::containers::vector<entry>;
+using inline_rows = caors::containers::small_vector<entry, 1>;
 CAORS_PMR_PROBE_API inline_rows make_inline_rows(std::pmr::memory_resource& resource);
 CAORS_PMR_PROBE_API allocated_rows make_allocated_rows(allocator<entry> storage);
 CAORS_PMR_PROBE_API allocated_rows make_default_rows();

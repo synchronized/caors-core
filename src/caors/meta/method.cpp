@@ -3,9 +3,9 @@
 
 #include "caors/meta/method.h"
 
-#include "caors/meta/detail/method/overload_set_data.h"
+#include "caors/meta/detail/overload_set_data.h"
 #include "detail/method/access.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "detail/member_address.h"
 
 #include <optional>
@@ -110,9 +110,9 @@ method::method(const detail::method_data* method, meta::type owner,
 
 bool method::valid() const noexcept { return method_ != nullptr && method_->valid(); }
 
-base::string_name method::name() const noexcept {
+identity::string_name method::name() const noexcept {
   const detail::method_data* method = info();
-  return method != nullptr ? method->name : base::string_name{};
+  return method != nullptr ? method->name : identity::string_name{};
 }
 
 meta::type method::get_owner_type() const noexcept {
@@ -142,13 +142,13 @@ std::size_t method::parameter_count() const noexcept { return parameters().size(
 std::optional<meta::type> method::get_parameter_type(std::size_t index) const noexcept {
   const detail::method_data* method = info();
   return method != nullptr
-             ? method->get_parameter_type(index, detail::type_access::registry_of(owner_))
+             ? method->signature().parameter_type(index, detail::type_access::registry_of(owner_))
              : std::nullopt;
 }
 
-base::string_name method::get_parameter_name(std::size_t index) const noexcept {
+identity::string_name method::get_parameter_name(std::size_t index) const noexcept {
   const detail::method_data* method = info();
-  return method != nullptr ? method->get_parameter_name(index) : base::string_name{};
+  return method != nullptr ? method->parameters.name_at(index) : identity::string_name{};
 }
 
 bool method::const_method() const noexcept {
@@ -162,14 +162,14 @@ const metadata_set& method::metadata() const noexcept {
 }
 
 bool method::matches_arguments(std::span<const argument> arguments,
-                               argument_match_options options) const noexcept {
+                               argument_match_options options) const {
   const detail::method_data* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
          method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});
 }
 
 bool method::matches_arguments(std::span<const named_argument> arguments,
-                               argument_match_options options) const noexcept {
+                               argument_match_options options) const {
   const detail::method_data* method = info();
   return method != nullptr && arguments_in_context(owner_, arguments) &&
          method->matches_arguments(arguments, {options, detail::type_access::registry_of(owner_)});
@@ -177,7 +177,7 @@ bool method::matches_arguments(std::span<const named_argument> arguments,
 
 std::size_t method::default_argument_count() const noexcept {
   const detail::method_data* method = info();
-  return method != nullptr ? method->default_arguments.size() : 0;
+  return method != nullptr ? method->parameters.default_count() : 0;
 }
 
 invoke_result method::invoke(any_ref object, std::span<const argument> arguments,
@@ -224,8 +224,8 @@ overload_set::overload_set(const detail::overload_set_data* data, meta::type own
 
 bool overload_set::valid() const noexcept { return data_ != nullptr; }
 
-base::string_name overload_set::name() const noexcept {
-  return data_ ? data_->name() : base::string_name{};
+identity::string_name overload_set::name() const noexcept {
+  return data_ ? data_->name() : identity::string_name{};
 }
 
 method

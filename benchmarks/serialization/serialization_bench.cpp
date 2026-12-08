@@ -87,18 +87,21 @@ void benchmark_serialization(std::size_t iterations) {
       consume_address(id.try_get<int>());
       consume_address(health.try_get<float>());
       consume_address(active.try_get<bool>());
-      consume_address(name.try_get<caors::string>());
+      consume_address(name.try_get<caors::containers::string>());
     }
   }
 
   {
     CTRACK_NAME("serialization.field_refs_to_core_value");
     for (std::size_t index = 0; index < iterations; ++index) {
-      const core::value id{*actor_properties[0].get_ref(instance).try_get<int>()};
-      const core::value health{*actor_properties[1].get_ref(instance).try_get<float>()};
-      const core::value active{*actor_properties[2].get_ref(instance).try_get<bool>()};
-      const core::value name{
-          std::string_view{*actor_properties[3].get_ref(instance).try_get<caors::string>()}};
+      const data::value id{*actor_properties[0].get_ref(instance).try_get<int>()};
+      const data::value health{*actor_properties[1].get_ref(instance).try_get<float>()};
+      const data::value active{*actor_properties[2].get_ref(instance).try_get<bool>()};
+      const auto name =
+          data::value::text(
+              std::string_view{
+                  *actor_properties[3].get_ref(instance).try_get<caors::containers::string>()})
+              .value();
       consume_value(id);
       consume_value(health);
       consume_value(active);
@@ -124,7 +127,7 @@ void benchmark_serialization(std::size_t iterations) {
 
   {
     CTRACK_NAME("serialization.direct_json_writer_object");
-    caors::string output;
+    caors::containers::string output;
     output.reserve(benchmark_actor_json.size());
     caors::serialization::json::writer writer{output};
     for (std::size_t index = 0; index < iterations; ++index) {
@@ -141,7 +144,7 @@ void benchmark_serialization(std::size_t iterations) {
 
   {
     CTRACK_NAME("serialization.plan_write_json_reused_buffer");
-    caors::string output;
+    caors::containers::string output;
     output.reserve(benchmark_actor_json.size());
     serialization::json::writer writer{output};
     for (std::size_t index = 0; index < iterations; ++index) {

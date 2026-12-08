@@ -15,7 +15,7 @@ namespace caors::benchmarks {
 
 void benchmark_properties(caors::meta::registry& registry, std::size_t iterations) {
   benchmark_actor actor{7, 95.5F, true, "Ada"};
-  const caors::meta::type type = caors::meta::find<benchmark_actor>(registry);
+  const caors::meta::type type = registry.find_type<benchmark_actor>();
   const auto instance = caors::meta::make_any_ref(type, actor);
   const caors::meta::property id_property = type.find_property("id");
   const caors::meta::property health_property = type.find_property("health_int");
@@ -114,7 +114,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
     CTRACK_NAME("meta.property.member_get_set_any");
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index);
-      if (!id_property.try_set_any(instance, caors::meta::any::from(value))) {
+      if (!id_property.try_set_any(instance, caors::meta::make_any<int>(value))) {
         std::cerr << "写入 member 属性 value 失败\n";
         std::exit(EXIT_FAILURE);
       }
@@ -128,7 +128,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index);
       if (!instance.get_type().find_property("id").try_set_any(instance,
-                                                               caors::meta::any::from(value))) {
+                                                               caors::meta::make_any<int>(value))) {
         std::cerr << "写入 instance 属性 value 失败\n";
         std::exit(EXIT_FAILURE);
       }
@@ -141,7 +141,7 @@ void benchmark_properties(caors::meta::registry& registry, std::size_t iteration
     CTRACK_NAME("meta.property.accessor_get_set_any");
     for (std::size_t index = 0; index < iterations; ++index) {
       const int value = static_cast<int>(index % 100);
-      const caors::any boxed = caors::any::from(value);
+      const caors::any boxed = caors::meta::make_any<int>(value);
       if (!health_property.try_set_any(instance, boxed)) {
         std::cerr << "写入 getter/setter 属性失败\n";
         std::exit(EXIT_FAILURE);

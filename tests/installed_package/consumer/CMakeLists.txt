@@ -4,7 +4,14 @@
 cmake_minimum_required(VERSION 3.23)
 
 project(caors_installed_consumer LANGUAGES CXX)
+enable_testing()
 
+add_subdirectory(../components components)
+add_subdirectory(../math_component math_component)
+add_subdirectory(../math_identity_component math_identity_component)
+add_subdirectory(../math_meta_component math_meta_component)
+add_subdirectory(../math_serialization_component math_serialization_component)
+add_subdirectory(../save_inspector save_inspector)
 find_package(
   caors
   CONFIG
@@ -48,7 +55,6 @@ target_compile_features(caors_installed_static_host_consumer PRIVATE cxx_std_20)
 target_include_directories(caors_installed_static_host_consumer PRIVATE ${CAORS_CONSUMER_INCLUDE_DIRS})
 target_link_libraries(caors_installed_static_host_consumer PRIVATE caors_installed_static_host)
 
-enable_testing()
 add_test(NAME caors.installed_static_host_consumer COMMAND caors_installed_static_host_consumer)
 add_test(NAME caors.installed_shared_host_consumer COMMAND caors_installed_shared_host_consumer)
 add_test(NAME caors.installed_consumer COMMAND caors_installed_consumer)
@@ -56,6 +62,9 @@ add_test(NAME caors.installed_execution_consumer COMMAND caors_installed_executi
 add_test(NAME caors.installed_coroutine_consumer COMMAND caors_installed_coroutine_consumer)
 
 if(CAORS_INSTALLED_SHARED)
+  # 聚合目标构建的 DLL 与仅链接 Memory 的宿主必须见到同一个默认资源。
+  target_link_libraries(caors_installed_shared_host_consumer PRIVATE caors::memory)
+  target_compile_definitions(caors_installed_shared_host_consumer PRIVATE CAORS_TEST_SHARED_RUNTIME)
   if(NOT CAORS_INSTALLED_RUNTIME_DIR)
     message(FATAL_ERROR "Shared consumer 缺少 CAORS_INSTALLED_RUNTIME_DIR")
   endif()

@@ -3,7 +3,8 @@
 
 #include "caors/memory/size_class_pool.h"
 
-#include "detail/internal.h"
+#include "internal.h"
+#include "trim_pool.h"
 
 #include <algorithm>
 #include <array>
@@ -77,7 +78,7 @@ size_class_pool_resource::size_class_pool_resource(size_class_pool_options optio
     detail::fail_invalid_argument("invalid size class pool options");
   }
 
-  memory_resource& storage = base::default_resource();
+  memory_resource& storage = memory::default_resource();
   void* memory = storage.allocate(sizeof(state), alignof(state));
   state_ = ::new (memory) state(options, detail::resolve_resource(upstream));
   state_->storage = &storage;
@@ -117,6 +118,19 @@ void size_class_pool_resource::reset_statistics() noexcept {
   state_->statistics.pooled_capacity_bytes_in_use = capacity;
   state_->statistics.peak_pooled_capacity_bytes_in_use = capacity;
   state_->statistics.reserved_bytes = reserved;
+}
+
+std::size_t size_class_pool_resource::trim() noexcept {
+  std::size_t trimmed = 0;
+  for (std::size_t i = 0; i < state_->class_count; ++i) {
+    auto& c = state_->classes[i];
+    const auto removed = detail::trim_pool_chunks(
+        c.chunks, c.free_blocks, c.block_size, state_->options.pooled_alignment, *state_->upstream);
+    state_->statistics.reserved_bytes -= removed.bytes;
+    trimmed += removed.chunks;
+  }
+  state_->statistics.chunk_count -= trimmed;
+  return trimmed;
 }
 
 void size_class_pool_resource::release() noexcept {

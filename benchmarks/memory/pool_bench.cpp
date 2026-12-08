@@ -40,7 +40,7 @@ struct latency_summary {
   return latency_summary{samples[last * 50 / 100], samples[last * 95 / 100], samples[last]};
 }
 
-void run_caors_batch(caors::memory_resource& resource, std::size_t iterations) {
+void run_caors_batch(caors::memory::memory_resource& resource, std::size_t iterations) {
   std::array<void*, mixed_sizes.size()> pointers{};
   for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
     for (std::size_t index = 0; index < mixed_sizes.size(); ++index) {
@@ -66,7 +66,7 @@ void run_pmr_batch(std::pmr::memory_resource& resource, std::size_t iterations) 
   }
 }
 
-void run_caors_fixed(caors::memory_resource& resource, std::size_t iterations) {
+void run_caors_fixed(caors::memory::memory_resource& resource, std::size_t iterations) {
   for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
     void* ptr = resource.allocate(fixed_size);
     consume_address(ptr);
@@ -82,7 +82,7 @@ void run_pmr_fixed(std::pmr::memory_resource& resource, std::size_t iterations) 
   }
 }
 
-void run_caors_burst(caors::memory_resource& resource, std::size_t burst_count) {
+void run_caors_burst(caors::memory::memory_resource& resource, std::size_t burst_count) {
   std::array<void*, burst_width> pointers{};
   for (std::size_t burst = 0; burst < burst_count; ++burst) {
     for (std::size_t index = 0; index < pointers.size(); ++index) {
@@ -112,7 +112,7 @@ void run_pmr_burst(std::pmr::memory_resource& resource, std::size_t burst_count)
   }
 }
 
-void run_caors_variable_burst(caors::memory_resource& resource, std::size_t width,
+void run_caors_variable_burst(caors::memory::memory_resource& resource, std::size_t width,
                               std::size_t burst_count) {
   std::array<void*, maximum_growth_width> pointers{};
   for (std::size_t burst = 0; burst < burst_count; ++burst) {
@@ -128,8 +128,9 @@ void run_caors_variable_burst(caors::memory_resource& resource, std::size_t widt
   }
 }
 
-[[nodiscard]] latency_summary sample_caors_allocation_latency(caors::memory_resource& resource,
-                                                              std::size_t allocation_count) {
+[[nodiscard]] latency_summary
+sample_caors_allocation_latency(caors::memory::memory_resource& resource,
+                                std::size_t allocation_count) {
   std::vector<void*> pointers(allocation_count);
   std::vector<std::size_t> sizes(allocation_count);
   std::vector<std::uint64_t> samples(allocation_count / latency_batch_width);
@@ -195,7 +196,7 @@ void print_latency(std::string_view name, const latency_summary& summary,
 
 class manual_fixed_pools {
 public:
-  explicit manual_fixed_pools(caors::memory_resource* upstream)
+  explicit manual_fixed_pools(caors::memory::memory_resource* upstream)
       : pool16_(16, caors::default_memory_alignment, 64, upstream),
         pool32_(32, caors::default_memory_alignment, 64, upstream),
         pool64_(64, caors::default_memory_alignment, 64, upstream),
@@ -217,7 +218,7 @@ public:
   }
 
 private:
-  [[nodiscard]] caors::memory_resource& select(std::size_t size) noexcept {
+  [[nodiscard]] caors::memory::memory_resource& select(std::size_t size) noexcept {
     if (size <= 16) {
       return pool16_;
     }
@@ -249,13 +250,13 @@ private:
   caors::fixed_block_pool pool128_;
   caors::fixed_block_pool pool256_;
   caors::fixed_block_pool pool1024_;
-  caors::memory_resource* upstream_ = nullptr;
+  caors::memory::memory_resource* upstream_ = nullptr;
 };
 
 } // namespace
 
 void benchmark_memory_pools(std::size_t iterations) {
-  caors::memory_resource& system = caors::base::default_resource();
+  caors::memory::memory_resource& system = caors::memory::default_resource();
 
   {
     CTRACK_NAME("memory.pool.system_fixed");

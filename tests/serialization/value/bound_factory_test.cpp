@@ -57,9 +57,9 @@ struct quantity_slot {
   }
 };
 
-core::value data(int x) {
-  const core::record_field field{"v", core::value{x}};
-  return core::value::record(key_id, {&field, 1}).value();
+data::value data(int x) {
+  const data::record_field field{"v", data::value{x}};
+  return data::value::record(key_id, {&field, 1}).value();
 }
 
 TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serialization]") {
@@ -81,12 +81,13 @@ TEST_CASE("工厂可直接在最终地址生成不可移动对象", "[serializat
   int input = 7;
   const auto type = registry.resolve<key>();
   std::array foreign{meta::arg(input)};
-  CHECK_FALSE(type.find_construction(meta::construction_source::factory, foreign));
+  CHECK(type.constructions().match(meta::construction_source::factory, foreign).kind() ==
+        meta::match_kind::none);
   std::array local{meta::arg(meta::make_any_ref(registry.resolve<int>(), input))};
-  const auto* factory = type.find_construction(meta::construction_source::factory, local);
+  const auto factory = type.constructions().match(meta::construction_source::factory, local);
   REQUIRE(factory);
-  CHECK_FALSE(factory->invoke(type, foreign));
-  auto owned = factory->invoke(type, local).value();
+  CHECK_FALSE(factory.value().invoke(type, foreign));
+  auto owned = factory.value().invoke(type, local).value();
   REQUIRE(owned.try_cast<const key>());
   CHECK(owned.try_cast<const key>()->value == 8);
 }
@@ -132,6 +133,12 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   const auto type = registry.resolve<quantity>();
   const auto signatures = type.constructions();
   REQUIRE(signatures.size() == 3);
+  static_assert(std::is_trivially_copyable_v<meta::construction>);
+  static_assert(sizeof(meta::construction) == sizeof(void*));
+  static_assert(std::is_same_v<decltype(signatures[0]), meta::construction>);
+  const auto copied = signatures.front();
+  CHECK(&copied.metadata() == &signatures.front().metadata());
+  CHECK(copied.owner() == type.id());
   REQUIRE(signatures[0].metadata().find<label>());
   REQUIRE(signatures[1].metadata().find<label>());
   REQUIRE(signatures[2].metadata().find<label>());
@@ -152,17 +159,20 @@ TEST_CASE("构造和工厂的注解按签名隔离，只有带绑定的签名进
   meta::registry_builder next;
   REQUIRE_FALSE(next.type<quantity>(key_id).constructor<>().commit());
   const auto other = next.build().value();
-  CHECK_FALSE(signatures[0].invoke(other, other.resolve<quantity>(), {}, nullptr));
-  CHECK_FALSE(signatures[0].invoke(other.resolve<quantity>()));
+  CHECK_FALSE(copied.invoke(other, other.resolve<quantity>(), {}, nullptr));
+  CHECK_FALSE(copied.invoke(other.resolve<quantity>()));
 
   int negative = -2;
   std::array args{meta::arg(meta::make_any_ref(registry.resolve<int>(), negative))};
-  const auto* checked_factory = type.find_construction(meta::construction_source::factory, args);
-  REQUIRE(checked_factory == &signatures[1]);
-  auto rejected = checked_factory->invoke(type, args);
+  const auto checked_factory = type.constructions().match(meta::construction_source::factory, args);
+  REQUIRE(checked_factory);
+  CHECK(&checked_factory.value().metadata() == &signatures[1].metadata());
+  const auto factory_copy = checked_factory.value();
+  auto rejected = factory_copy.invoke(type, args);
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error() == error{std::make_error_code(std::errc::result_out_of_range)});
-  auto made = signatures[0].invoke(registry, type, {}, nullptr);
+  REQUIRE(copied.invoke(type));
+  auto made = copied.invoke(registry, type, {}, nullptr);
   REQUIRE(made);
   REQUIRE(made->try_cast<const quantity>());
   CHECK(made->try_cast<const quantity>()->value == 42);
@@ -247,7 +257,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   memory::tracking_resource resource;
   items original{&resource};
   auto location = meta::value_ref::direct(meta::make_any_ref(native, original));
-  auto candidate = meta::any::default_construct(native);
+  auto candidate = meta::make_any(native);
   candidate.try_cast<items>()->push_back(8);
   REQUIRE(location.set(std::move(candidate)));
   CHECK_FALSE(candidate);
@@ -256,7 +266,7 @@ TEST_CASE("直接位置成功后消费候选，保留目标资源并拒绝消费
   CHECK(original.get_allocator().resource() == &resource);
 
   auto pointer = registry.resolve<std::unique_ptr<int>>();
-  auto owned = meta::any::default_construct(pointer);
+  auto owned = meta::make_any(pointer);
   *owned.try_cast<std::unique_ptr<int>>() = std::make_unique<int>(17);
   CHECK_FALSE(location.set(std::move(owned)));
   REQUIRE(owned);
@@ -306,7 +316,7 @@ TEST_CASE("零参数工厂在没有逻辑字段时仍可生成对象", "[seriali
   REQUIRE_FALSE(builder.add_root<key>(plan_operation::construct));
   const auto plans = builder.build().value();
   const auto root = plans.find(registry.resolve<key>()).value();
-  auto value = root.construct(core::value::record(key_id, {}).value());
+  auto value = root.construct(data::value::record(key_id, {}).value());
   REQUIRE(value);
   CHECK(value->try_cast<const key>()->value == 91);
 }

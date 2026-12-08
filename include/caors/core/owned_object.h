@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/heap.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/type_id.h"
+#include "caors/memory/heap.h"
 
 #include <concepts>
 #include <memory>
@@ -56,19 +56,19 @@ private:
   friend owned_object<View> make_owned_as(Args&&... args);
 
   using destroy_fn = void (*)(void*) noexcept;
-  owned_object(void* address, T* view, base::type_id actual, destroy_fn destroy) noexcept
+  owned_object(void* address, T* view, identity::type_id actual, destroy_fn destroy) noexcept
       : object_(address, destroy), view_(view), actual_(actual) {}
 
   std::unique_ptr<void, destroy_fn> object_{nullptr, nullptr};
   T* view_ = nullptr;
-  base::type_id actual_{};
+  identity::type_id actual_{};
 };
 
 namespace detail {
 // 反射必须把完整对象地址与实际类型一同使用，不得从调整后的基类指针推测地址。
 struct owned_object_access {
-  template <typename T> static base::type_id dynamic_id(const owned_object<T>& owner) noexcept {
-    return owner ? owner.actual_ : base::type_id{};
+  template <typename T> static identity::type_id dynamic_id(const owned_object<T>& owner) noexcept {
+    return owner ? owner.actual_ : identity::type_id{};
   }
   template <typename T> static const void* address(const owned_object<T>& owner) noexcept {
     return owner.object_.get();
@@ -85,9 +85,9 @@ struct owned_object_access {
 template <typename View, typename Actual, typename... Args>
   requires detail::owned_object_constructible<View, Actual, Args...>
 [[nodiscard]] owned_object<View> make_owned_as(Args&&... args) {
-  auto* object = base::create<Actual>({}, std::forward<Args>(args)...);
+  auto* object = memory::heap_create<Actual>({}, std::forward<Args>(args)...);
   return {object, static_cast<View*>(object), type_id_of<Actual>(),
-          [](void* address) noexcept { base::destroy(static_cast<Actual*>(address)); }};
+          [](void* address) noexcept { memory::heap_destroy(static_cast<Actual*>(address)); }};
 }
 
 /** @brief 在固定堆原位构造 T，返回独占句柄。T 可以不可移动。 */

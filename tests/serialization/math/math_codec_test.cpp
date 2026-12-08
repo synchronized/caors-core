@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/integration/math_serialization.h"
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
-#include "caors/serialization/math_records.h"
 #include "caors/serialization/messagepack.h"
 
 #include <catch2/catch_all.hpp>
@@ -28,7 +28,7 @@ TEST_CASE("摄像机与几何字段通过同一数学记录计划往返", "[seri
   using namespace caors;
   namespace ser = caors::serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(integration::register_math_records(types));
   REQUIRE_FALSE(types.type<math_codec_actor>(guid::literal("3fba0310-2f19-4284-b14c-1bcd3f1dfa19"))
                     .metadata(ser::record{ser::record_policy::all})
                     .property<&math_codec_actor::position>("position")

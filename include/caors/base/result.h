@@ -76,7 +76,9 @@ public:
   constexpr result&
   operator=(result&& other) noexcept(std::is_nothrow_move_constructible_v<storage> &&
                                      std::is_nothrow_move_assignable_v<storage>)
-    requires(can_switch && std::is_move_assignable_v<storage>)
+    requires(can_switch && std::is_move_constructible_v<stored_value> &&
+             std::is_move_assignable_v<stored_value> && std::is_move_constructible_v<E> &&
+             std::is_move_assignable_v<E>)
   {
     if (this != &other) {
       if (other.has_value())

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
-#include "caors/core/value/value.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
+#include "caors/data/value.h"
 #include "caors/meta/registry_ref.h"
 #include "caors/meta/value/value_ref.h"
 #include "caors/serialization/cap/codec.h"
@@ -28,11 +28,11 @@ constexpr plan_operation operator|(plan_operation a, plan_operation b) noexcept 
 
 /** @brief 一次非空领域引用。域和声明目标的类型 ID 仅在当前 runtime 内有效。 */
 struct reference_occurrence {
-  base::guid id;
-  base::type_id domain;
-  base::type_id target_type;
+  identity::guid id;
+  identity::type_id domain;
+  identity::type_id target_type;
   /** @brief 从存档根到引用的字段名和十进制下标；映射条目另带 key/value。 */
-  base::vector<base::string> path;
+  containers::vector<containers::string> path;
 };
 
 /** @brief 借用计划集中的显式根；执行期间须持有创建它的计划集。 */
@@ -44,14 +44,14 @@ public:
   [[nodiscard]] CAORS_API result<data_schema, schema_error> export_schema() const;
   /** @brief 按冻结契约遍历存档，返回每处引用的拥有副本，重复目标分别报告。
    * 输入仅在调用期间借用。失败时返回诊断，结果使用 result_resource。 */
-  [[nodiscard]] CAORS_API result<base::vector<reference_occurrence>, plan_error>
+  [[nodiscard]] CAORS_API result<containers::vector<reference_occurrence>, plan_error>
   scan_references(reader_node input, execution_options options = {}) const;
-  [[nodiscard]] result<base::vector<reference_occurrence>, plan_error>
-  scan_references(const core::value& input, execution_options options = {}) const {
+  [[nodiscard]] result<containers::vector<reference_occurrence>, plan_error>
+  scan_references(const data::value& input, execution_options options = {}) const {
     return scan_references(reader_node{input}, options);
   }
   /** @brief 从同代同类型的原生根采集不可变值。 */
-  [[nodiscard]] CAORS_API result<core::value, plan_error>
+  [[nodiscard]] CAORS_API result<data::value, plan_error>
   capture(meta::const_any_ref root, execution_options options = {}) const;
   /** @brief 将当前根按完整逻辑协议写入调用方提供的事件接收器。失败时接收器可能已收到部分事件。 */
   [[nodiscard]] CAORS_API result<void, plan_error> write(writer& output, meta::const_any_ref root,
@@ -67,17 +67,17 @@ public:
   restore_into(const meta::any_ref& target, reader_node input,
                execution_options options = {}) const;
   /** @brief 借用已有不可变值并走相同的节点读取协议。 */
-  [[nodiscard]] result<meta::any, plan_error> construct(const core::value& input,
+  [[nodiscard]] result<meta::any, plan_error> construct(const data::value& input,
                                                         execution_options options = {}) const {
     return construct(reader_node{input}, options);
   }
   [[nodiscard]] result<void, plan_error> replace(const meta::value_ref& target,
-                                                 const core::value& input,
+                                                 const data::value& input,
                                                  execution_options options = {}) const {
     return replace(target, reader_node{input}, options);
   }
   [[nodiscard]] result<void, plan_error> restore_into(const meta::any_ref& target,
-                                                      const core::value& input,
+                                                      const data::value& input,
                                                       execution_options options = {}) const {
     return restore_into(target, reader_node{input}, options);
   }
@@ -124,7 +124,7 @@ public:
 
 private:
   meta::registry_ref registry_;
-  base::vector<std::pair<meta::type, plan_operation>> roots_;
+  containers::vector<std::pair<meta::type, plan_operation>> roots_;
 };
 
 } // namespace caors::serialization

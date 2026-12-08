@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 CAORS contributors
+
+add_executable(caors_scene_host host.cpp)
+target_link_libraries(caors_scene_host PRIVATE caors::async_jobs caors::serialization_native)
+caors_target_compile_warnings(caors_scene_host)
+if(CAORS_BUILD_SHARED AND NOT EMSCRIPTEN)
+  add_library(caors_scene_module MODULE module.cpp)
+  target_link_libraries(caors_scene_module PRIVATE caors::serialization_native)
+  target_compile_definitions(caors_scene_module PRIVATE CAORS_SCENE_MODULE)
+  set_target_properties(caors_scene_module PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_options(caors_scene_module PRIVATE $<$<COMPILE_LANG_AND_ID:CXX,GNU>:-fno-gnu-unique>)
+  endif()
+  target_compile_definitions(caors_scene_host PRIVATE CAORS_SCENE_DYNAMIC)
+  target_link_libraries(caors_scene_host PRIVATE caors::platform)
+  add_dependencies(caors_scene_host caors_scene_module)
+else()
+  target_sources(caors_scene_host PRIVATE module.cpp)
+endif()

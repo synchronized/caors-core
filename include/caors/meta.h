@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/call/argument.h"
+#include "caors/meta/argument.h"
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/info.h"
@@ -12,11 +12,10 @@
 #include "caors/meta/construction.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/method.h"
-#include "caors/meta/method_registration.h"
 #include "caors/meta/module.h"
 #include "caors/meta/native_type_ops.h"
 #include "caors/meta/property.h"
-#include "caors/meta/query.h"
+#include "caors/meta/resolve.h"
 #include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/registry_builder.h"

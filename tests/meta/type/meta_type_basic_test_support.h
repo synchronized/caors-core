@@ -3,12 +3,12 @@
 
 #pragma once
 
-#include "caors/core/type_guid.h"
+#include "caors/identity/type_guid.h"
 #include "caors/meta.h"
 #include "caors/meta/value.h"
-#include "caors/registration.h"
-#include "caors/core/type_name.h"
-#include "caors/core/type_name.h"
+#include "caors/meta/registration.h"
+#include "caors/identity/type_name.h"
+#include "caors/identity/type_name.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -52,14 +52,14 @@ struct nested_missing_type {};
 
 } // namespace caors::tests::meta_type_basic
 
-namespace caors::core {
+namespace caors::identity {
 
 template <> struct type_name_traits<tests::meta_type_basic::declared_identity_type> {
   static constexpr std::string_view value = "caors.test.type.declared_identity";
 };
 
 template <> struct type_guid_traits<tests::meta_type_basic::declared_identity_type> {
-  static constexpr base::guid value = tests::meta_type_basic::declared_identity_guid;
+  static constexpr identity::guid value = tests::meta_type_basic::declared_identity_guid;
 };
 
-} // namespace caors::core
+} // namespace caors::identity

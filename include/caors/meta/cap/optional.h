@@ -6,7 +6,7 @@
 #include "caors/meta/cap/optional/contract.h"
 #include "caors/meta/cap/facade_base.h"
 #include "caors/meta/cap/view_base.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/value/value_ref.h"
 namespace caors::meta::cap {
 /** @brief 可空宿主的类型级能力，可在实例为空时查询元素类型。 */

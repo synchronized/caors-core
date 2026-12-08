@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 #include "caors/serialization/detail/scratch_memory.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/value.h"
@@ -46,7 +46,7 @@ private:
     auto parsed = decode_json_number(number);
     if (!parsed)
       return unexpected{parsed.error()};
-    return std::visit([](auto n) { return core::value{n}; }, *parsed);
+    return std::visit([](auto n) { return data::value{n}; }, *parsed);
   }
 
   [[nodiscard]] bool at_container_depth_limit(std::uint32_t depth) const noexcept {
@@ -67,26 +67,26 @@ private:
       }
       return parse_array(depth + 1U);
     case '"': {
-      base::string value;
+      containers::string value;
       const error status = parse_string(value);
       if (status) {
         return caors::unexpected{status};
       }
-      return core::value{value};
+      return data::value::text(value);
     }
     case 't':
       if (consume_text("true")) {
-        return core::value{true};
+        return data::value{true};
       }
       break;
     case 'f':
       if (consume_text("false")) {
-        return core::value{false};
+        return data::value{false};
       }
       break;
     case 'n':
       if (consume_text("null")) {
-        return core::value{};
+        return data::value{};
       }
       break;
     default:
@@ -104,14 +104,15 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    vector<core::record_field> members{allocator<core::record_field>{scratch_resource_}};
+    caors::containers::vector<data::record_field> members{
+        caors::memory::allocator<data::record_field>{scratch_resource_}};
     skip_space();
     if (consume('}')) {
-      return core::value::record({}, members);
+      return data::value::record({}, members);
     }
 
     while (true) {
-      base::string name_text;
+      containers::string name_text;
       error status = parse_string(name_text);
       if (status) {
         return caors::unexpected{status};
@@ -150,7 +151,7 @@ private:
       }
     }
 
-    return core::value::record({}, members);
+    return data::value::record({}, members);
   }
 
   [[nodiscard]] value_result parse_array(std::uint32_t depth) {
@@ -158,10 +159,11 @@ private:
       return caors::unexpected{caors::error{errc::invalid_argument}};
     }
 
-    vector<core::sequence_element> values{allocator<core::sequence_element>{scratch_resource_}};
+    caors::containers::vector<data::sequence_element> values{
+        caors::memory::allocator<data::sequence_element>{scratch_resource_}};
     skip_space();
     if (consume(']')) {
-      return core::value::sequence(core::sequence_mode::positional, values);
+      return data::value::sequence(data::sequence_mode::positional, values);
     }
 
     while (true) {
@@ -189,12 +191,12 @@ private:
       }
     }
 
-    return core::value::sequence(core::sequence_mode::positional, values);
+    return data::value::sequence(data::sequence_mode::positional, values);
   }
 
-  [[nodiscard]] error add_object_member(vector<core::record_field>& members, base::string name,
-                                        core::value value) const {
-    for (core::record_field& member : members) {
+  [[nodiscard]] error add_object_member(caors::containers::vector<data::record_field>& members,
+                                        containers::string name, data::value value) const {
+    for (data::record_field& member : members) {
       if (member.name != name) {
         continue;
       }
@@ -211,7 +213,7 @@ private:
       break;
     }
 
-    members.push_back(core::record_field{std::move(name), std::move(value)});
+    members.push_back(data::record_field{std::move(name), std::move(value)});
     return {};
   }
 
@@ -230,7 +232,7 @@ value_result json::parse(std::string_view text, json::options options) {
 }
 
 value_result json::parse(std::string_view text, json::options options,
-                         memory_resource* scratch_resource) {
+                         caors::memory::memory_resource* scratch_resource) {
   detail::scratch_memory_scope scope{scratch_resource};
   detail::json_parser parser{text, options, scope.resource()};
   return parser.parse();

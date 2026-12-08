@@ -3,15 +3,15 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/type_id.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 
 namespace caors::meta::cap {
 /** @brief 借用完整对象、查询实际类型和移交独占句柄的操作表。 */
 struct owned_object_ops {
-  base::type_id (*dynamic_id)(const void*) noexcept = nullptr;
+  identity::type_id (*dynamic_id)(const void*) noexcept = nullptr;
   const void* (*address)(const void*) noexcept = nullptr;
   void* (*mutable_address)(void*) noexcept = nullptr;
   void (*reset)(void*) noexcept = nullptr;
@@ -23,16 +23,15 @@ struct owned_object_data {
   meta::type (*base_type)(const meta::type&) noexcept = nullptr;
 };
 namespace detail {
-template <typename Base> struct owned_candidate_key;
 struct owned_candidate {
   type_id owner_key{};
   void (*create)(void*) = nullptr;
 };
 /** @brief 一个派生类型显式授权的所有 Owner 及其创建函数，随注册记录一起冻结。 */
 struct owned_candidate_declarations {
-  explicit owned_candidate_declarations(base::memory_resource* resource)
-      : entries(base::allocator<owned_candidate>{resource}) {}
-  base::vector<owned_candidate> entries;
+  explicit owned_candidate_declarations(memory::memory_resource* resource)
+      : entries(memory::allocator<owned_candidate>{resource}) {}
+  containers::vector<owned_candidate> entries;
   [[nodiscard]] const owned_candidate* find(type_id key) const noexcept {
     for (const auto& entry : entries)
       if (entry.owner_key == key)

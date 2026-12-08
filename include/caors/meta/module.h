@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/meta/call/detail/callable_signature.h"
+#include "caors/meta/detail/method/callable_signature.h"
 #include "caors/meta/method.h"
 #include "caors/meta/property.h"
 
@@ -70,8 +70,8 @@ class CAORS_API module_builder final {
 public:
   template <typename Property> module_builder& property(std::string_view name, Property* value);
 
-  template <typename Return, typename... Arguments>
-  module_builder& function(std::string_view name, Return (*function)(Arguments...));
+  template <typename Return, typename... Parameters>
+  module_builder& function(std::string_view name, Return (*function)(Parameters...));
 
   template <typename Callable>
     requires(!std::is_pointer_v<std::decay_t<Callable>> &&
@@ -85,7 +85,7 @@ private:
   [[nodiscard]] error add_property(detail::property_data property);
   [[nodiscard]] error add_method(detail::method_data method);
   friend class registry_builder;
-  module_builder(const std::shared_ptr<registry>& target, string_name name);
+  module_builder(const std::shared_ptr<registry>& target, std::string_view text);
   [[nodiscard]] std::shared_ptr<registry> writable_registry();
 
   std::weak_ptr<registry> registry_;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../detail/utf8.h"
+#include "../../core/utf8.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json/field_writer.h"
 #include "json_string.h"
@@ -15,22 +15,22 @@
 
 namespace caors::serialization::json {
 field_writer::field_writer() noexcept
-    : text_(&owned_text_), contexts_(base::allocator<context>{nullptr}) {}
+    : text_(&owned_text_), contexts_(memory::allocator<context>{nullptr}) {}
 
 field_writer::field_writer(options options) noexcept : field_writer(options, nullptr) {}
 
 field_writer::field_writer(options options, memory::memory_resource* scratch_resource) noexcept
     : options_(options), text_(&owned_text_),
-      contexts_(base::allocator<context>{scratch_resource}) {}
+      contexts_(memory::allocator<context>{scratch_resource}) {}
 
-field_writer::field_writer(string& output) : field_writer(output, options{}) {}
+field_writer::field_writer(containers::string& output) : field_writer(output, options{}) {}
 
-field_writer::field_writer(string& output, options options)
+field_writer::field_writer(containers::string& output, options options)
     : field_writer(output, options, nullptr) {}
 
-field_writer::field_writer(string& output, options options,
+field_writer::field_writer(containers::string& output, options options,
                            memory::memory_resource* scratch_resource)
-    : options_(options), text_(&output), contexts_(base::allocator<context>{scratch_resource}) {
+    : options_(options), text_(&output), contexts_(memory::allocator<context>{scratch_resource}) {
   reset();
 }
 
@@ -64,7 +64,7 @@ error field_writer::named_field(std::string_view name) {
     return {errc::invalid_argument};
   }
 
-  if (name.empty() || !detail::is_valid_utf8(name)) {
+  if (name.empty() || !caors::core::detail::is_valid_utf8(name)) {
     return {errc::invalid_field};
   }
 
@@ -136,36 +136,6 @@ error field_writer::begin_element(std::size_t) {
   expecting_value_ = true;
   return {};
 }
-
-error field_writer::begin_dictionary(std::size_t size) { return begin_array(size); }
-
-error field_writer::begin_entry(std::size_t index) {
-  error status = begin_element(index);
-  if (status) {
-    return status;
-  }
-
-  return begin_array(2);
-}
-
-error field_writer::begin_key() { return begin_element(0); }
-
-error field_writer::end_key() { return end_element(); }
-
-error field_writer::begin_value() { return begin_element(1); }
-
-error field_writer::end_value() { return end_element(); }
-
-error field_writer::end_entry() {
-  error status = end_array();
-  if (status) {
-    return status;
-  }
-
-  return end_element();
-}
-
-error field_writer::end_dictionary() { return end_array(); }
 
 error field_writer::write_bool(bool value) {
   error status = prepare_value();
@@ -251,7 +221,7 @@ error field_writer::write_f64(double value) {
 }
 
 error field_writer::write_string(std::string_view value) {
-  if (!detail::is_valid_utf8(value))
+  if (!caors::core::detail::is_valid_utf8(value))
     return {errc::invalid_argument};
   error status = prepare_value();
   if (status) {

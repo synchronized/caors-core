@@ -20,6 +20,8 @@
 
 ## 类型、对象与数据
 
+- [Data](data.md) 介绍不可变值、稳定身份序列、路径和补丁。
+
 - [Meta](meta.md)：类型身份、registry、metadata 和 capability。
 - [Meta 属性与方法](meta-properties-and-methods.md)：字段、属性、全局/成员调用和重载。
 - [Meta 值与运行期视图](meta-values.md)：any、any_ref、value_ref、argument 和能力视图。
@@ -30,6 +32,7 @@
 
 - [Execution 与 Async](tasks.md)：有界执行器、定时任务、协程所有权、取消与共享完成通知。
 - [Jobs 静态任务图](jobs.md)：依赖、有限调度、固定分块归约及协程观察。
+- [Diagnostics 日志与追踪](diagnostics.md)：日志缓冲、宿主消费、任务计时、嵌套作用域与累计计数。
 - [Events](events.md)：delegate、signal、sink、连接和同步 dispatcher。
 
 ## 兼容政策

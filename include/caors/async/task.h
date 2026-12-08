@@ -3,13 +3,18 @@
 
 #pragma once
 
-#include "caors/config.h"
+#include "caors/base/config.h"
 #include "caors/execution/executor_ref.h"
+#include "caors/memory/default_resource.h"
 
+#include <algorithm>
+#include <concepts>
 #include <coroutine>
 #include <exception>
+#include <memory>
 #include <optional>
 #include <stop_token>
+#include <tuple>
 
 namespace caors::async {
 class scope;
@@ -25,7 +30,16 @@ struct runtime;
 struct executor;
 }
 
+/** @brief 协程形参标记。资源可隐式传入，须活过该帧并支持实际分配与释放线程。 */
+struct frame_resource {
+  memory::memory_resource& resource; ///< 仅用于这次调用产生的协程帧。
+  constexpr frame_resource(memory::memory_resource& value) noexcept : resource(value) {}
+};
+
 namespace detail {
+CAORS_API void* allocate_frame(std::size_t bytes, std::size_t alignment,
+                               memory::memory_resource& resource);
+CAORS_API void deallocate_frame(void* ptr, std::size_t alignment) noexcept;
 using execution::continuation_permit;
 using execution::executor_ref;
 using execution::work_item;
@@ -38,6 +52,23 @@ struct frame {
   std::coroutine_handle<> handle{};
   promise_base* promise{};
 };
+// Clang 配合 MSVC 14.41 标准库时，标准库传给内建函数的对齐为 0。
+// 对扩展对齐的 promise，双向转换都须按真实对齐定位，保持帧布局及分配次数不变。
+template <class P> std::coroutine_handle<P> handle_from_promise(P& promise) noexcept {
+#if defined(__clang__) && defined(_MSVC_STL_VERSION)
+  return std::coroutine_handle<P>::from_address(
+      __builtin_coro_promise(std::addressof(promise), alignof(P), true));
+#else
+  return std::coroutine_handle<P>::from_promise(promise);
+#endif
+}
+template <class P> P& frame_promise(std::coroutine_handle<P> handle) noexcept {
+#if defined(__clang__) && defined(_MSVC_STL_VERSION)
+  return *static_cast<P*>(__builtin_coro_promise(handle.address(), alignof(P), false));
+#else
+  return handle.promise();
+#endif
+}
 struct resume_batch {
   frame next{};
   frame finished{};
@@ -117,7 +148,7 @@ inline void resume(frame current) noexcept {
 template <class P>
 std::coroutine_handle<>
 promise_base::final_awaiter::await_suspend(std::coroutine_handle<P> h) const noexcept {
-  auto& p = h.promise();
+  auto& p = detail::frame_promise(h);
   const auto caller = p.parent;
   if (!caller.handle) {
     p.batch->finished = {h, &p};
@@ -145,7 +176,25 @@ template <class T = void> class task {
 public:
   struct promise_type : detail::promise_base, detail::task_result<T> {
     promise_type() noexcept = default;
-    task get_return_object() noexcept { return task{handle::from_promise(*this)}; }
+    static void* operator new(std::size_t size) {
+      return detail::allocate_frame(size, frame_alignment(), memory::default_resource());
+    }
+    // 只识别明确声明的帧资源形参，成员函数的隐式对象和普通 PMR 参数均可共存。
+    template <class... Args>
+      requires(std::same_as<Args, frame_resource> || ...)
+    static void* operator new(std::size_t size, const Args&... args) {
+      auto& selected = std::get<const frame_resource&>(std::tie(args...));
+      return detail::allocate_frame(size, frame_alignment(), selected.resource);
+    }
+    static void operator delete(void* ptr) noexcept {
+      detail::deallocate_frame(ptr, frame_alignment());
+    }
+    task get_return_object() noexcept { return task{detail::handle_from_promise(*this)}; }
+
+  private:
+    static constexpr std::size_t frame_alignment() noexcept {
+      return (std::max)(config::default_new_alignment, alignof(promise_type));
+    }
   };
   task(task&& other) noexcept : frame_(std::exchange(other.frame_, {})) {}
   ~task() {
@@ -168,8 +217,8 @@ template <class T> struct task<T>::awaiter : std::suspend_always {
   std::coroutine_handle<> await_suspend(std::coroutine_handle<P> parent) const noexcept {
     if (!child.frame_)
       CAORS_FATAL("await of consumed task");
-    auto& p = child.frame_.promise();
-    auto& caller = parent.promise();
+    auto& p = detail::frame_promise(child.frame_);
+    auto& caller = detail::frame_promise(parent);
     p.parent = {parent, &caller};
     p.executor = caller.executor;
     p.runtime = caller.runtime;
@@ -178,7 +227,7 @@ template <class T> struct task<T>::awaiter : std::suspend_always {
     return caller.batch->transfer({child.frame_, &p});
   }
   T await_resume() {
-    auto& p = child.frame_.promise();
+    auto& p = detail::frame_promise(child.frame_);
     if (p.error)
       std::rethrow_exception(p.error);
     if constexpr (!std::is_void_v<T>)
@@ -192,7 +241,7 @@ struct schedule_on {
   result<void, execution::submit_error> status{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> self) noexcept {
-    auto& p = self.promise();
+    auto& p = detail::frame_promise(self);
     auto dest = target.reserve_continuation();
     if (!dest) {
       status = unexpected{dest.error()};
@@ -220,7 +269,7 @@ struct yield {
   result<void, execution::submit_error> status{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
-    auto& p = h.promise();
+    auto& p = detail::frame_promise(h);
     auto permit = p.executor->reserve_continuation();
     if (!permit) {
       status = unexpected{permit.error()};
@@ -239,7 +288,7 @@ struct runtime : std::suspend_never {
   async_runtime* owner{};
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
-    owner = h.promise().runtime;
+    owner = detail::frame_promise(h).runtime;
     return false;
   }
   async_runtime& await_resume() const noexcept { return *owner; }
@@ -249,7 +298,7 @@ struct executor : std::suspend_never {
   std::optional<execution::executor_ref> target;
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
-    target = h.promise().executor;
+    target = detail::frame_promise(h).executor;
     return false;
   }
   execution::executor_ref await_resume() const noexcept { return *target; }
@@ -259,7 +308,7 @@ struct cancellation_token : std::suspend_never {
   std::stop_token token;
   bool await_ready() const noexcept { return false; }
   template <class P> bool await_suspend(std::coroutine_handle<P> h) noexcept {
-    token = h.promise().token;
+    token = detail::frame_promise(h).token;
     return false;
   }
   std::stop_token await_resume() const noexcept { return token; }

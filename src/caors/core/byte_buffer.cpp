@@ -3,7 +3,7 @@
 
 #include "caors/core/byte_buffer.h"
 #include "caors/base/assert.h"
-#include "caors/base/allocator.h"
+#include "caors/memory/allocator.h"
 
 #include <cstring>
 #include <limits>
@@ -34,10 +34,11 @@ void byte_buffer::reserve(std::size_t capacity) {
     return;
   if (capacity > max_bytes)
     length_failure();
-  auto replacement = allocate_block(capacity, alignof(std::byte), resource_);
+  auto replacement = memory::allocate_block(capacity, alignof(std::byte), resource_);
   if (size_)
-    std::memcpy(replacement.data(), data(), size_);
+    std::memcpy(replacement.data(), storage(), size_);
   block_ = std::move(replacement);
+  writable_alias_ = false;
 }
 
 void byte_buffer::resize_uninitialized(std::size_t size) {
@@ -50,7 +51,7 @@ void byte_buffer::resize(std::size_t size) {
   const auto previous = size_;
   resize_uninitialized(size);
   if (size > previous)
-    std::memset(data() + previous, 0, size - previous);
+    std::memset(storage() + previous, 0, size - previous);
 }
 
 void byte_buffer::append(std::span<const std::byte> bytes) {
@@ -60,16 +61,17 @@ void byte_buffer::append(std::span<const std::byte> bytes) {
     length_failure();
   const auto next = size_ + bytes.size();
   if (next <= capacity()) {
-    std::memmove(data() + size_, bytes.data(), bytes.size());
+    std::memmove(storage() + size_, bytes.data(), bytes.size());
   } else {
     // 输入可指向原块，完成两次复制后再释放原块。
     auto replacement =
-        allocate_block(growth(capacity(), next), alignof(std::byte), resource_);
+        memory::allocate_block(growth(capacity(), next), alignof(std::byte), resource_);
     auto* target = static_cast<std::byte*>(replacement.data());
     if (size_)
-      std::memcpy(target, data(), size_);
+      std::memcpy(target, storage(), size_);
     std::memcpy(target + size_, bytes.data(), bytes.size());
     block_ = std::move(replacement);
+    writable_alias_ = false;
   }
   size_ = next;
 }
@@ -77,21 +79,37 @@ void byte_buffer::append(std::span<const std::byte> bytes) {
 result<shared_byte_buffer> byte_buffer::freeze() && {
   if (!size_) {
     block_.reset();
+    writable_alias_ = false;
     return shared_byte_buffer{};
   }
-  if (!(base::default_resource() == *resource_))
+  if (!(memory::default_resource() == *resource_))
     return unexpected{error{errc::invalid_argument}};
-  const auto* address = data();
-  auto owner = std::allocate_shared<memory_block>(base::allocator<memory_block>{},
-                                                          std::move(block_));
-  return shared_byte_buffer{std::shared_ptr<const std::byte>{std::move(owner), address},
-                            std::exchange(size_, 0)};
+
+  // 可互相释放的资源实例仍可能具有不同寿命。只有固定默认资源自身可随共享块转交。
+  auto frozen = writable_alias_ || resource_ != &memory::default_resource()
+                    ? shared_byte_buffer::copy(std::as_const(*this).view())
+                    : shared_byte_buffer::take_block(block_, size_);
+  block_.reset();
+  size_ = 0;
+  writable_alias_ = false;
+  return frozen;
+}
+
+shared_byte_buffer shared_byte_buffer::take_block(memory::memory_block& block, std::size_t size) {
+  if (!size)
+    return {};
+  const auto* address = static_cast<const std::byte*>(block.data());
+  auto owner = std::allocate_shared<memory::memory_block>(memory::allocator<memory::memory_block>{},
+                                                          std::move(block));
+  return {std::shared_ptr<const std::byte>{std::move(owner), address}, size};
 }
 
 shared_byte_buffer shared_byte_buffer::copy(std::span<const std::byte> bytes) {
-  byte_buffer owned;
-  owned.append(bytes);
-  return *std::move(owned).freeze();
+  if (bytes.empty())
+    return {};
+  auto block = memory::allocate_block(bytes.size(), alignof(std::byte));
+  std::memcpy(block.data(), bytes.data(), bytes.size());
+  return take_block(block, bytes.size());
 }
 
 result<shared_byte_buffer> shared_byte_buffer::slice(std::size_t offset,

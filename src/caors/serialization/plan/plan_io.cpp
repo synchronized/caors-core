@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/deque.h"
-#include "caors/core/value/numeric.h"
+#include "caors/containers/deque.h"
+#include "caors/data/numeric.h"
 #include "caors/serialization/detail/field_reader.h"
 #include "plan_set_data.h"
 
@@ -13,7 +13,7 @@
 namespace caors::serialization {
 namespace {
 
-using core::value;
+using data::value;
 using detail::plan_node;
 using detail::plan_set_data;
 
@@ -37,18 +37,21 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   using enum meta::cap::scalar_kind;
   const auto kind = node.scalar_binding ? node.scalar_binding->ops.kind : none;
   if (node.reference || node.enumeration || kind == string || kind == character || kind == none) {
-    base::string text{base::allocator<char>{options.scratch_resource}};
+    containers::string text{memory::allocator<char>{options.scratch_resource}};
     if (auto status = input.read_string(text))
       return failed(status);
     if (text.size() > options.max_string_bytes)
       return failed(std::make_error_code(std::errc::value_too_large));
     if (node.reference || (!node.enumeration && kind == none)) {
-      auto id = base::guid::parse(text);
+      auto id = identity::guid::parse(text);
       if (!id)
         return failed(errc::invalid_argument);
       return value{*id};
     }
-    return value{std::string_view{text}};
+    auto result = value::text(text);
+    if (!result)
+      return failed(errc::invalid_argument);
+    return std::move(*result);
   }
   if (kind == boolean) {
     bool b{};
@@ -75,7 +78,7 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
   // MessagePack 可把小正数存为无符号整数。先保留输入位宽，再转换到计划声明的逻辑类型。
   auto canonical = [&]<typename T>(T n) -> result<value, plan_error> {
     auto convert = [&]<typename To>() -> result<value, plan_error> {
-      auto result = core::numeric_cast<To>(value{n});
+      auto result = data::numeric_cast<To>(value{n});
       if (!result)
         return failed(std::make_error_code(std::errc::result_out_of_range));
       return value{*result};
@@ -101,12 +104,12 @@ result<value, plan_error> read_scalar(field_reader& input, const plan_node& node
 
 class indexed_document final : public reader {
 public:
-  explicit indexed_document(memory_resource* resource)
-      : atoms(base::allocator<value>{resource}),
-        containers(base::allocator<detail::indexed_container>{resource}) {}
+  explicit indexed_document(caors::memory::memory_resource* resource)
+      : atoms(memory::allocator<value>{resource}),
+        containers(memory::allocator<detail::indexed_container>{resource}) {}
   reader_node root() const noexcept override { return *root_node; }
-  base::deque<value> atoms;
-  base::deque<detail::indexed_container> containers;
+  containers::deque<value> atoms;
+  containers::deque<detail::indexed_container> containers;
   std::optional<reader_node> root_node;
 };
 
@@ -144,7 +147,7 @@ private:
   result<reader_node, plan_error> read_record(const plan_node& node, std::size_t depth) {
     if (auto status = input_.begin_object(node.fields.size()))
       return failed(status);
-    auto& container = add_container(core::value_kind::record, node.guid);
+    auto& container = add_container(data::value_kind::record, node.guid);
     auto& fields = container.children;
     for (std::size_t i = 0;; ++i) {
       auto name = input_.field_name_at(i);
@@ -162,7 +165,10 @@ private:
           continue;
         return in_field(plan_error{errc::invalid_field}, *name);
       }
-      const field_schema schema{string_name{field->name}};
+      auto stored = string_name::try_intern(field->name);
+      if (!stored)
+        return in_field(plan_error{stored.error()}, field->name);
+      const field_schema schema{*stored};
       if (auto status = input_.begin_field(schema))
         return in_field(plan_error{status}, field->name);
       auto child = read(field->child, depth + 1);
@@ -171,7 +177,8 @@ private:
       if (auto status = input_.end_field())
         return in_field(plan_error{status}, field->name);
       fields.push_back(
-          {base::string{field->name, base::allocator<char>{options_.result_resource}}, *child});
+          {containers::string{field->name, memory::allocator<char>{options_.result_resource}},
+           *child});
     }
     if (auto status = input_.end_object())
       return failed(status);
@@ -188,7 +195,7 @@ private:
       return failed(status);
     if (count > options_.max_container_items || count > remaining_)
       return failed(std::make_error_code(std::errc::value_too_large));
-    auto& container = add_container(core::value_kind::sequence, {});
+    auto& container = add_container(data::value_kind::sequence, {});
     container.children.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
       if (auto status = input_.begin_element(i))
@@ -205,11 +212,11 @@ private:
     return reader_node{container};
   }
 
-  detail::indexed_container& add_container(core::value_kind kind, base::guid guid) {
+  detail::indexed_container& add_container(data::value_kind kind, identity::guid guid) {
     document_.containers.push_back(
         {kind, guid,
-         base::vector<detail::indexed_child>{
-             base::allocator<detail::indexed_child>{options_.result_resource}}});
+         containers::vector<detail::indexed_child>{
+             memory::allocator<detail::indexed_child>{options_.result_resource}}});
     return document_.containers.back();
   }
   field_reader& input_;
@@ -233,14 +240,14 @@ detail::format_plan::index(const plan& compiled, field_reader& input,
   return std::unique_ptr<reader>{std::move(result)};
 }
 
-std::unique_ptr<reader> detail::format_plan::document(core::value value) {
+std::unique_ptr<reader> detail::format_plan::document(data::value value) {
   class owned_reader final : public reader {
   public:
-    explicit owned_reader(core::value v) : value_(std::move(v)) {}
+    explicit owned_reader(data::value v) : value_(std::move(v)) {}
     reader_node root() const noexcept override { return reader_node{value_}; }
 
   private:
-    core::value value_;
+    data::value value_;
   };
   return std::make_unique<owned_reader>(std::move(value));
 }

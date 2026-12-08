@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/set.h"
 #include "caors/serialization/data_schema.h"
+#include "caors/containers/set.h"
 
-#include "../detail/utf8.h"
+#include "../../core/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/serialization/error.h"
 
@@ -12,10 +12,10 @@
 
 namespace caors::serialization {
 namespace {
-using kind = core::value_kind;
+using kind = data::value_kind;
 
 error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
-                          base::set<base::guid>& identities) {
+                          containers::set<identity::guid>& identities) {
   const auto valid = [&](std::size_t index) { return index < nodes.size(); };
   if (auto* scalar = std::get_if<kind>(&node))
     return *scalar >= kind::null && *scalar <= kind::binary ? error{} : errc::invalid_type;
@@ -26,23 +26,22 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
     std::ranges::sort(record->fields, {}, &schema_field::name);
     std::string_view previous;
     for (const auto& field : record->fields) {
-      if (field.name.empty() || !detail::is_valid_utf8(field.name) || !valid(field.child))
+      if (field.name.empty() || !caors::core::detail::is_valid_utf8(field.name) || !valid(field.child))
         return errc::invalid_field;
       if (field.name == previous)
         return errc::duplicate_field;
       previous = field.name;
     }
   } else if (auto* seq = std::get_if<schema_sequence>(&node)) {
-    if (!valid(seq->element) || (seq->mode != core::sequence_mode::positional &&
-                                 seq->mode != core::sequence_mode::identified))
+    if (!valid(seq->element) || (seq->mode != data::sequence_mode::positional &&
+                                 seq->mode != data::sequence_mode::identified))
       return errc::invalid_type;
   } else if (auto* map = std::get_if<schema_map>(&node)) {
     if (!valid(map->key) || !valid(map->mapped))
       return errc::missing_type;
     if (!std::holds_alternative<schema_enum>(nodes[map->key])) {
       const auto* k = std::get_if<kind>(&nodes[map->key]);
-      if (!k || (*k != kind::boolean && *k != kind::int64 && *k != kind::uint64 &&
-                 *k != kind::string && *k != kind::guid))
+      if (!k || !data::is_map_key_kind(*k))
         return errc::invalid_type;
     }
   } else if (auto* opt = std::get_if<schema_optional>(&node)) {
@@ -60,27 +59,27 @@ error invalid_schema_node(schema_node& node, std::span<const schema_node> nodes,
         std::ranges::adjacent_find(enumeration->names) != enumeration->names.end())
       return errc::invalid_argument;
     for (const auto& name : enumeration->names)
-      if (name.empty() || !detail::is_valid_utf8(name))
+      if (name.empty() || !caors::core::detail::is_valid_utf8(name))
         return errc::invalid_argument;
     for (const auto& [alias, name] : enumeration->aliases)
-      if (alias.empty() || !detail::is_valid_utf8(alias) ||
+      if (alias.empty() || !caors::core::detail::is_valid_utf8(alias) ||
           std::ranges::binary_search(enumeration->names, alias) ||
           !std::ranges::binary_search(enumeration->names, name))
         return errc::invalid_argument;
   } else if (auto* tagged = std::get_if<schema_tagged>(&node)) {
     if (tagged->cases.empty())
       return errc::invalid_argument;
-    base::set<base::guid> global_ids;
-    base::set<std::uint32_t> local_ids;
-    base::guid domain{};
+    containers::set<identity::guid> global_ids;
+    containers::set<std::uint32_t> local_ids;
+    identity::guid domain{};
     for (const auto& branch : tagged->cases) {
       if (!valid(branch.child))
         return errc::missing_type;
-      if (auto* g = std::get_if<core::global_tag>(&branch.tag)) {
+      if (auto* g = std::get_if<data::global_tag>(&branch.tag)) {
         if (!g->id || domain || !global_ids.insert(g->id).second)
           return errc::invalid_argument;
       } else {
-        const auto& tag = std::get<core::scoped_tag>(branch.tag);
+        const auto& tag = std::get<data::scoped_tag>(branch.tag);
         if (!global_ids.empty() || !tag.domain || (domain && tag.domain != domain) ||
             !local_ids.insert(tag.id).second)
           return errc::invalid_argument;
@@ -95,7 +94,7 @@ template <typename Error> class validator {
 public:
   validator(std::span<const schema_node> schema, value_format_limits limits)
       : nodes_(schema), limits_(limits) {}
-  result<validation_status, Error> run(std::size_t root, const core::value& v) {
+  result<validation_status, Error> run(std::size_t root, const data::value& v) {
     if (limits_.max_depth > 256) {
       fail(errc::invalid_argument, root);
       return unexpected{std::move(issue_)};
@@ -115,14 +114,14 @@ private:
       issue_.node = index < nodes_.size() ? index : opaque_owner_;
     return false;
   }
-  bool at_field(const base::string& name) {
+  bool at_field(const containers::string& name) {
     if constexpr (std::same_as<Error, schema_error>)
-      issue_.path.emplace_back(core::property_step{name});
+      issue_.path.emplace_back(data::property_step{name});
     else
       issue_.path.push_back(name);
     return false;
   }
-  bool visit(std::size_t index, const core::value& v, std::size_t depth) {
+  bool visit(std::size_t index, const data::value& v, std::size_t depth) {
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit, index);
     const auto large = std::make_error_code(std::errc::value_too_large);
@@ -164,7 +163,7 @@ private:
     if (auto* text = v.as_string()) {
       if (text->size() > limits_.max_string_bytes)
         return fail(large, index);
-      if (!detail::is_valid_utf8(*text))
+      if (!caors::core::detail::is_valid_utf8(*text))
         return fail(errc::invalid_argument, index);
     } else if (auto* b = v.get_if<core::shared_byte_buffer>()) {
       if (b->view().size() > limits_.max_binary_bytes)
@@ -183,7 +182,7 @@ private:
       for (const auto& f : r->fields) {
         if (f.name.size() > limits_.max_string_bytes)
           return fail(large, index);
-        if (!detail::is_valid_utf8(f.name))
+        if (!caors::core::detail::is_valid_utf8(f.name))
           return fail(errc::invalid_field, index);
         auto next = any;
         if (contract) {
@@ -217,10 +216,10 @@ private:
         const auto& e = seq->elements[i];
         if (!visit(contract ? contract->element : any, e.content, depth + 1)) {
           if constexpr (std::same_as<Error, schema_error>) {
-            if (seq->mode == core::sequence_mode::identified)
-              issue_.path.emplace_back(core::identity_step{e.identity});
+            if (seq->mode == data::sequence_mode::identified)
+              issue_.path.emplace_back(data::identity_step{e.identity});
             else
-              issue_.path.emplace_back(core::index_step{i});
+              issue_.path.emplace_back(data::index_step{i});
           } else {
             issue_.path.emplace_back(std::to_string(i));
           }
@@ -236,7 +235,7 @@ private:
         const bool valid_key = visit(contract ? contract->key : any, e.key, depth + 1);
         if (!valid_key || !visit(contract ? contract->mapped : any, e.content, depth + 1)) {
           if constexpr (std::same_as<Error, schema_error>) {
-            issue_.path.emplace_back(core::key_step{e.key});
+            issue_.path.emplace_back(data::key_step{e.key});
           } else {
             issue_.path.emplace_back(valid_key ? "value" : "key");
             issue_.path.emplace_back(std::to_string(i));
@@ -255,8 +254,8 @@ private:
       }
       if (!visit(next, tag->content, depth + 1)) {
         if constexpr (std::same_as<Error, schema_error>)
-          issue_.path.emplace_back(core::tagged_step{tag->tag});
-        else if (const auto* scoped = std::get_if<core::scoped_tag>(&tag->tag))
+          issue_.path.emplace_back(data::tagged_step{tag->tag});
+        else if (const auto* scoped = std::get_if<data::scoped_tag>(&tag->tag))
           issue_.path.emplace_back(std::to_string(scoped->id));
         else
           issue_.path.emplace_back("$value");
@@ -282,21 +281,21 @@ result<data_schema, schema_error> data_schema::build(std::span<const schema_node
                                                      std::size_t root) {
   if (root >= input.size())
     return unexpected{schema_error{errc::missing_type, root}};
-  auto nodes = std::make_shared<base::vector<schema_node>>(input.begin(), input.end());
-  base::set<base::guid> identities;
+  auto nodes = std::make_shared<containers::vector<schema_node>>(input.begin(), input.end());
+  containers::set<identity::guid> identities;
   for (std::size_t i = 0; i < nodes->size(); ++i)
     if (auto e = invalid_schema_node((*nodes)[i], *nodes, identities))
       return unexpected{schema_error{e, i}};
   return data_schema{std::move(nodes), root};
 }
 
-result<validation_status, schema_error> data_schema::validate(const core::value& v,
+result<validation_status, schema_error> data_schema::validate(const data::value& v,
                                                               value_format_limits limits) const {
   return validator<schema_error>{nodes(), limits}.run(root_, v);
 }
 
 result<void, plan_error> detail::validate_codec_schema(const data_schema& schema,
-                                                       const core::value& value,
+                                                       const data::value& value,
                                                        value_format_limits limits) {
   auto checked = validator<plan_error>{schema.nodes(), limits}.run(schema.root(), value);
   if (!checked)

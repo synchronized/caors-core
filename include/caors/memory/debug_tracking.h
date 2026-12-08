@@ -8,13 +8,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <source_location>
+#include <span>
 
 namespace caors::memory {
 
 /**
  * @brief 单个存活分配的调试记录。
  *
- * `label` 由调用方管理生命周期；通过 `allocate_debug()` 捕获时，文件名、函数名、
+ * `label` 由调用方保活且保持内容可读，直至分配归还和在途读取结束；通过 `allocate_debug()` 捕获时，文件名、函数名、
  * 行号和列号来自 `std::source_location`。
  */
 struct memory_debug_record {
@@ -32,10 +33,10 @@ struct memory_debug_record {
 struct memory_debug_statistics {
   memory_statistics memory;
   std::size_t live_allocation_count = 0;
-  std::size_t invalid_deallocation_count = 0;
-  std::size_t mismatched_deallocation_count = 0;
-  std::size_t front_guard_corruption_count = 0;
-  std::size_t back_guard_corruption_count = 0;
+  std::uint64_t invalid_deallocation_count = 0;
+  std::uint64_t mismatched_deallocation_count = 0;
+  std::uint64_t front_guard_corruption_count = 0;
+  std::uint64_t back_guard_corruption_count = 0;
 };
 
 /** @brief 调试资源的 guard 与内存填充选项。 */
@@ -74,6 +75,15 @@ struct debug_tracking_state;
  */
 class CAORS_API debug_tracking_resource final : public memory_resource {
 public:
+  /** @brief 成功登记或归还的逻辑分配，对应统计更新后通知。 */
+  enum class event_kind { allocated, deallocated };
+  /** @brief 传入登记的大小（零字节按一字节）和对齐。回调可并发，在索引锁外执行。 */
+  using event_fn = void (*)(event_kind, std::size_t size, std::size_t alignment, void*) noexcept;
+  /** @brief 静止期安装观察器，传空函数注销。上下文和回调代码须活到所有在途调用结束。 */
+  void set_event_observer(event_fn observer, void* context = nullptr) noexcept;
+  /** @brief 因本线程已在执行内存观察器而省略的本资源通知数，达到最大值后饱和。 */
+  [[nodiscard]] std::size_t dropped_events() const noexcept;
+
   using record_fn = void (*)(const memory_debug_record& record, void* user_data);
   using violation_fn = void (*)(const memory_debug_violation& violation, void* user_data) noexcept;
 
@@ -105,6 +115,11 @@ public:
    * 回调内不应再次调用同一个资源的会获取调试记录锁的接口。
    */
   void for_each_live_allocation(record_fn callback, void* user_data = nullptr) const noexcept;
+
+  /** @brief 返回同一次加锁读取的存活数。缓冲足够时写入全部记录，否则保持缓冲原样。
+   * 记录中的文本仍由原提供方持有，地址只标识采集时的分配。 */
+  [[nodiscard]] std::size_t
+  copy_live_allocations(std::span<memory_debug_record> output) const noexcept;
 
   /** @brief 分配内存并记录标签和调用位置，失败返回 `nullptr`。 */
   [[nodiscard]] void*

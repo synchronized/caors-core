@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
-#include "caors/base/string_name.h"
+#include "caors/identity/string_name.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/metadata_set.h"
@@ -19,8 +19,8 @@ using enumeration_number = std::variant<std::int64_t, std::uint64_t>;
 /** @brief 枚举名称及其数值；同值的第一个名称是规范名称。 */
 struct enumeration_entry {
   enumeration_entry() = default;
-  enumeration_entry(base::string_name name, enumeration_number value) : name(name), value(value) {}
-  base::string_name name;
+  enumeration_entry(identity::string_name name, enumeration_number value) : name(name), value(value) {}
+  identity::string_name name;
   enumeration_number value;
   /** @brief 仅此登记项的注解，同值别名分别保存。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept { return metadata_; }
@@ -32,7 +32,7 @@ private:
 };
 /** @brief 冻结后按声明顺序保存名称和别名。 */
 struct enumeration_data {
-  base::vector<enumeration_entry> entries;
+  containers::vector<enumeration_entry> entries;
   /** @brief 在宿主注册代中查询整数底层类型。 */
   meta::type (*underlying_type)(const meta::type&) noexcept = nullptr;
   bool is_signed = false;

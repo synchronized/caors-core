@@ -4,7 +4,8 @@
 #pragma once
 
 #include "caors/core/storage_ops.h"
-#include "caors/core/memory_block.h"
+#include "caors/memory/memory_block.h"
+#include "caors/memory/default_resource.h"
 
 #include <cstddef>
 #include <memory>
@@ -20,7 +21,8 @@ namespace caors::core {
  */
 class erased_storage final {
 public:
-  explicit erased_storage(memory_resource& resource = base::default_resource()) noexcept
+  explicit erased_storage(
+      caors::memory::memory_resource& resource = memory::default_resource()) noexcept
       : resource_(&resource) {}
   erased_storage(const erased_storage&) = delete;
   erased_storage& operator=(const erased_storage&) = delete;
@@ -44,21 +46,31 @@ public:
     emplace_erased(storage_ops_for<T>(), [&](void* p) {
       std::construct_at(static_cast<T*>(p), std::forward<Args>(args)...);
       return true;
-    });
+    }, std::type_identity<T>{});
     return *static_cast<T*>(data_);
   }
 
   /** @brief 按借用的静态操作表构造。init 成功时在目标地址留下活对象，失败或异常时保持原值。 */
   template <typename Init> bool emplace_erased(const storage_ops& ops, Init&& init) {
+    return emplace_erased(ops, init, std::type_identity<void>{});
+  }
+
+  /** @brief 已知原生类型时先校验布局。布局不符返回 false，保留原值并跳过 init。 */
+  template <typename Init, typename T>
+  bool emplace_erased(const storage_ops& ops, Init&& init, std::type_identity<T>) {
+    if constexpr (!std::is_void_v<T>) {
+      if (ops.size != sizeof(T) || ops.alignment != alignof(T))
+        return false;
+    }
     if (ops_) {
       erased_storage candidate(*resource_);
-      if (!candidate.construct_empty(ops, init))
+      if (!candidate.construct_empty<T>(ops, init))
         return false;
       reset();
       take(candidate);
       return true;
     }
-    return construct_empty(ops, init);
+    return construct_empty<T>(ops, init);
   }
 
   /** @brief 销毁当前对象，释放其堆存储，保留资源供下次构造使用。 */
@@ -71,7 +83,7 @@ public:
     }
   }
   /** @brief 返回由当前句柄借用的堆存储资源。 */
-  [[nodiscard]] memory_resource& resource() const noexcept { return *resource_; }
+  [[nodiscard]] caors::memory::memory_resource& resource() const noexcept { return *resource_; }
   /** @brief 返回当前对象的借用指针，空存储返回空指针。 */
   [[nodiscard]] void* data() noexcept { return data_; }
   /** @brief 返回当前对象的只读借用指针，空存储返回空指针。 */
@@ -79,18 +91,23 @@ public:
 
 private:
   static constexpr std::size_t inline_size = 32;
-  template <typename Init> bool construct_empty(const storage_ops& ops, Init& init) {
-    if (ops.size <= inline_size && ops.alignment <= alignof(std::max_align_t) &&
-        ops.relocate_nothrow) {
-      if (!init(bytes_))
-        return false;
-      data_ = bytes_;
-    } else {
-      auto block = allocate_block(ops.size, ops.alignment, resource_);
-      if (!init(block.data()))
-        return false;
-      data_ = block.release();
+  template <typename T, typename Init> bool construct_empty(const storage_ops& ops, Init& init) {
+    // 已知的大对象不实例化内联构造；完全擦除的调用通过操作表判定实际布局。
+    using layout = std::conditional_t<std::is_void_v<T>, std::byte, T>;
+    if constexpr (sizeof(layout) <= inline_size && alignof(layout) <= alignof(std::max_align_t)) {
+      if (ops.size <= inline_size && ops.alignment <= alignof(std::max_align_t) &&
+          ops.relocate_nothrow) {
+        if (!init(bytes_))
+          return false;
+        data_ = bytes_;
+        ops_ = &ops;
+        return true;
+      }
     }
+    auto block = memory::allocate_block(ops.size, ops.alignment, resource_);
+    if (!init(block.data()))
+      return false;
+    data_ = block.release().data;
     ops_ = &ops;
     return true;
   }
@@ -105,7 +122,7 @@ private:
   }
 
   alignas(std::max_align_t) std::byte bytes_[inline_size];
-  memory_resource* resource_;
+  caors::memory::memory_resource* resource_;
   const storage_ops* ops_ = nullptr;
   void* data_ = nullptr;
 };

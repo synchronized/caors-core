@@ -43,7 +43,7 @@ GUID 字节、UTF-8 文本或序列化字节；不能因为逻辑上属于数据
 - schema、JSON、variant/serialization DOM 的序列化表示；DOM C++ 对象本身仍受 native ABI 和生命周期约束；
 - POD/显式 ABI 结构和版本化 C ABI descriptor。
 
-这些数据可以在接收方重新通过 `meta::find()`、schema 查询或序列化上下文解析为当前 runtime 的视图。
+这些数据可以在接收方重新通过 `registry_ref::resolve()`、schema 查询或序列化上下文解析为当前 runtime 的视图。
 
 ## 只能进程内临时传递的视图
 
@@ -104,7 +104,7 @@ capability / capability data；只读标签和工具提示使用 metadata；需�
 
 ## 推荐使用规则
 
-- 普通业务查询使用 `meta::resolve<T>()`、`meta::find<T>(registry)` 和 `meta::type::capability<C>()`。
+- 普通业务查询使用 `meta::resolve<T>()`、冻结代上的 `registry_ref::resolve` 和 `meta::type::capability<C>()`。
 - 插件 ABI 使用 GUID、name、schema 和 C ABI descriptor，不直接暴露 `meta::type`、`any` 或 raw ops。
 - view/facade 只在当前调用链内使用，跨帧或跨线程缓存时优先缓存 `type_id` / `guid` 后重新查询。
 - 需要跨模块共享 C++ 类型时，把类型、traits、adapter、GUID 和注册代码放在公共头或明确的注册模块中。

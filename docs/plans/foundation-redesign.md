@@ -77,7 +77,7 @@ M05 已接通原生配置、离线存档及历史契约三条路径。普通配�
 | --- | --- |
 | 示例、序列化基准、安装包使用方 | 相机、多态场景和基准已使用 Plan。安装包使用方通过同代属性绑定和显式根读写 JSON。嵌套记录数组也可保持旧样本的字段名、数值和数组顺序。[安装包用例](../../tests/installed_package/consumer/main.cpp) · [嵌套配置用例](../../tests/serialization/core/nested_struct_test.cpp) |
 | 数据版本与动态上下文 | 迁移范围从首份由冻结 Plan 生成并归档契约的数据开始。字段改名、新增字段的初始值、结构变化与路径映射由相邻版本规则承担。旧调度生成的数据不列入兼容验收，已移除旧字段别名、反序列化时隐式写入属性默认值和未知字段收集列表，重复字段默认报错。借用视图通过业务登记的只写 Codec 保存快照；通用恢复使用拥有型存储，多态构造仍须保留宿主的所有权约束。[跨版本存档](../../tests/serialization/value/record_migration_test.cpp) · [视图快照](../../tests/serialization/codec/builtin_string_view_test.cpp) |
-| 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学具名记录 和基准直接写出均已解除对整份旧 Schema 的依赖。旧注册在提交时校验字段并保存类型登记标记。跨翻译单元的字段查询使用类型或属性的元数据，写出使用冻结 Plan。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学记录](../../include/caors/serialization/math_records.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
+| 旧注册与格式后端 | 物理 Reader/Writer 已按对象边界和单字段描述工作，冻结 Plan、数学具名记录 和基准直接写出均已解除对整份旧 Schema 的依赖。旧注册在提交时校验字段并保存类型登记标记。跨翻译单元的字段查询使用类型或属性的元数据，写出使用冻结 Plan。[跨模块用例](../../tests/meta/cross_module/cross_module_test.cpp) · [数学记录](../../include/caors/integration/math_serialization.h) · [Reader](../../include/caors/serialization/reader.h) · [Writer](../../include/caors/serialization/writer.h) |
 
 冻结 Plan 通过同一套 `writer` 事件采集和写出，JSON、MessagePack 与不可变值提供 `reader_node`。普通配置直接写到可复用缓冲，格式输入先建立索引再预检，节点支持重复和乱序访问。原生对象构造由冻结的构造绑定或业务 Codec 执行。[统一执行协议](foundation/serialization.md) · [实现与用例](../../tests/serialization/value/plan_io_test.cpp)
 

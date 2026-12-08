@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/unordered_map.h"
-#include "caors/memory/resource.h"
 #include "caors/memory/debug_tracking.h"
+#include "caors/memory/resource.h"
+#include <unordered_map>
 
-#include "detail/internal.h"
+#include "cumulative_counter.h"
+#include "internal.h"
 
 #include <array>
 #include <cstring>
+#include <limits>
 #include <mutex>
 
 namespace caors::memory {
@@ -88,27 +90,59 @@ struct debug_tracking_state {
   debug_tracking_state(memory_resource* upstream_resource, memory_resource* storage_resource,
                        memory_debug_options debug_options) noexcept
       : upstream(upstream_resource), storage(storage_resource), options(debug_options),
-        allocations(base::unordered_map<void*, debug_allocation_record>::allocator_type{storage_resource}) {}
+        allocations(storage_resource) {}
 
   memory_resource* upstream = nullptr;
   memory_resource* storage = nullptr;
   memory_debug_options options;
   mutable std::mutex mutex;
-  base::unordered_map<void*, debug_allocation_record> allocations;
+  std::pmr::unordered_map<void*, debug_allocation_record> allocations;
+  debug_tracking_resource::event_fn observer = nullptr;
+  void* observer_context = nullptr;
+  std::atomic<std::size_t> dropped{0};
   debug_tracking_resource::violation_fn violation_callback = nullptr;
   void* violation_user_data = nullptr;
-  std::atomic<std::size_t> allocation_count{0};
-  std::atomic<std::size_t> deallocation_count{0};
-  std::atomic<std::size_t> bytes_allocated{0};
-  std::atomic<std::size_t> bytes_deallocated{0};
+  std::atomic<std::uint64_t> allocation_count{0};
+  std::atomic<std::uint64_t> deallocation_count{0};
+  std::atomic<std::uint64_t> bytes_allocated{0};
+  std::atomic<std::uint64_t> bytes_deallocated{0};
   std::atomic<std::size_t> bytes_in_use{0};
   std::atomic<std::size_t> peak_bytes_in_use{0};
   std::atomic<std::size_t> live_allocation_count{0};
-  std::atomic<std::size_t> invalid_deallocation_count{0};
-  std::atomic<std::size_t> mismatched_deallocation_count{0};
-  std::atomic<std::size_t> front_guard_corruption_count{0};
-  std::atomic<std::size_t> back_guard_corruption_count{0};
+  std::atomic<std::uint64_t> invalid_deallocation_count{0};
+  std::atomic<std::uint64_t> mismatched_deallocation_count{0};
+  std::atomic<std::uint64_t> front_guard_corruption_count{0};
+  std::atomic<std::uint64_t> back_guard_corruption_count{0};
 };
+
+namespace {
+void notify(debug_tracking_state& state, debug_tracking_resource::event_kind kind,
+            const memory_debug_record& record) noexcept {
+  if (!state.observer)
+    return;
+  // 同一 Runtime 内的所有调试资源共享线程重入保护，其他线程仍可并发通知。
+  thread_local bool in_observer = false;
+  if (in_observer) {
+    auto count = state.dropped.load(std::memory_order_relaxed);
+    while (count != std::numeric_limits<std::size_t>::max() &&
+           !state.dropped.compare_exchange_weak(count, count + 1, std::memory_order_relaxed)) {
+    }
+    return;
+  }
+  in_observer = true;
+  state.observer(kind, record.size, record.alignment, state.observer_context);
+  in_observer = false;
+}
+} // namespace
+
+void debug_tracking_resource::set_event_observer(event_fn observer, void* context) noexcept {
+  state_->observer = observer;
+  state_->observer_context = context;
+}
+
+std::size_t debug_tracking_resource::dropped_events() const noexcept {
+  return state_->dropped.load(std::memory_order_relaxed);
+}
 
 debug_tracking_resource::debug_tracking_resource(memory_resource* upstream)
     : debug_tracking_resource(upstream, memory_debug_options{}) {}
@@ -117,7 +151,7 @@ debug_tracking_resource::debug_tracking_resource(memory_resource* upstream,
                                                  memory_debug_options options)
     : state_(nullptr) {
   memory_resource& resolved = detail::resolve_resource(upstream);
-  memory_resource& storage = base::default_resource();
+  memory_resource& storage = memory::default_resource();
   state_ = make<debug_tracking_state>(&storage, &resolved, &storage, options);
 }
 
@@ -179,6 +213,18 @@ void debug_tracking_resource::for_each_live_allocation(record_fn callback,
   }
 }
 
+std::size_t
+debug_tracking_resource::copy_live_allocations(std::span<memory_debug_record> output) const noexcept {
+  std::lock_guard lock(state_->mutex);
+  const auto count = state_->allocations.size();
+  if (count <= output.size()) {
+    auto it = output.begin();
+    for (const auto& allocation : state_->allocations)
+      *it++ = allocation.second.public_record;
+  }
+  return count;
+}
+
 void* debug_tracking_resource::try_allocate_debug(std::size_t size, std::size_t alignment,
                                                   const char* label,
                                                   std::source_location location) noexcept {
@@ -231,7 +277,7 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
   }
 
   if (!found) {
-    state_->invalid_deallocation_count.fetch_add(1, std::memory_order_relaxed);
+    detail::add_saturating(state_->invalid_deallocation_count, 1);
     if (violation_callback != nullptr) {
       memory_debug_violation violation;
       violation.kind = memory_debug_violation_kind::invalid_deallocation;
@@ -247,7 +293,7 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
   std::size_t violation_count = 0;
   const std::size_t normalized_size = detail::normalize_size(size);
   if (record.public_record.size != normalized_size || record.public_record.alignment != alignment) {
-    state_->mismatched_deallocation_count.fetch_add(1, std::memory_order_relaxed);
+    detail::add_saturating(state_->mismatched_deallocation_count, 1);
     violations[violation_count++] = memory_debug_violation{
         memory_debug_violation_kind::mismatched_deallocation,
         record.public_record,
@@ -259,7 +305,7 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
   const std::size_t guard_size = state_->options.guard_size;
   if (guard_size != 0 && !bytes_match(front_guard(record, guard_size), guard_size,
                                       state_->options.front_guard_pattern)) {
-    state_->front_guard_corruption_count.fetch_add(1, std::memory_order_relaxed);
+    detail::add_saturating(state_->front_guard_corruption_count, 1);
     violations[violation_count++] = memory_debug_violation{
         memory_debug_violation_kind::front_guard_corruption,
         record.public_record,
@@ -270,7 +316,7 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
 
   if (guard_size != 0 &&
       !bytes_match(back_guard(record), guard_size, state_->options.back_guard_pattern)) {
-    state_->back_guard_corruption_count.fetch_add(1, std::memory_order_relaxed);
+    detail::add_saturating(state_->back_guard_corruption_count, 1);
     violations[violation_count++] = memory_debug_violation{
         memory_debug_violation_kind::back_guard_corruption,
         record.public_record,
@@ -286,10 +332,11 @@ void debug_tracking_resource::do_deallocate(void* ptr, std::size_t size,
 
   state_->upstream->deallocate(record.raw_ptr, record.raw_size, record.raw_alignment);
 
-  state_->deallocation_count.fetch_add(1, std::memory_order_relaxed);
-  state_->bytes_deallocated.fetch_add(record.public_record.size, std::memory_order_relaxed);
+  detail::add_saturating(state_->deallocation_count, 1);
+  detail::add_saturating(state_->bytes_deallocated, record.public_record.size);
   state_->live_allocation_count.fetch_sub(1, std::memory_order_relaxed);
   detail::subtract_saturating(state_->bytes_in_use, record.public_record.size);
+  notify(*state_, event_kind::deallocated, record.public_record);
 
   if (violation_callback != nullptr) {
     for (std::size_t index = 0; index < violation_count; ++index) {
@@ -373,12 +420,13 @@ void* debug_tracking_resource::try_allocate_recorded(std::size_t size, std::size
     return nullptr;
   }
 
-  state_->allocation_count.fetch_add(1, std::memory_order_relaxed);
-  state_->bytes_allocated.fetch_add(normalized_size, std::memory_order_relaxed);
+  detail::add_saturating(state_->allocation_count, 1);
+  detail::add_saturating(state_->bytes_allocated, normalized_size);
   state_->live_allocation_count.fetch_add(1, std::memory_order_relaxed);
   const std::size_t in_use =
       state_->bytes_in_use.fetch_add(normalized_size, std::memory_order_relaxed) + normalized_size;
   detail::update_peak(state_->peak_bytes_in_use, in_use);
+  notify(*state_, event_kind::allocated, record.public_record);
 
   return record.public_record.ptr;
 }

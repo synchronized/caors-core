@@ -3,7 +3,7 @@
 
 #include "caors/meta/value/value_ref.h"
 
-#include "caors/core/value/numeric.h"
+#include "caors/data/numeric.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/value/detail/any_construction.h"
 
@@ -27,8 +27,8 @@ result<Result> visit_number(const cap::scalar_ops& ops, F&& visit) {
 
 template <typename T>
 result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding,
-                           const core::value& input, memory_resource* resource) {
-  auto number = core::numeric_cast<T>(input);
+                           const data::value& input, caors::memory::memory_resource* resource) {
+  auto number = data::numeric_cast<T>(input);
   if (!number)
     return unexpected{error{std::make_error_code(std::errc::result_out_of_range)}};
   const auto& ops = binding.ops;
@@ -50,7 +50,7 @@ result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding
   auto write = ops.writer<T>();
   if (!write)
     return unexpected{error{registration_errc::unsupported}};
-  auto candidate = any::default_construct(native, resource);
+  auto candidate = make_any(std::allocator_arg, resource, native);
   if (!candidate)
     return unexpected{error{registration_errc::unsupported}};
   if (!write(candidate.data(), *number))
@@ -61,7 +61,7 @@ result<any> make_candidate(type native, const cap::binding<cap::scalar>& binding
 } // namespace
 
 result<void> scalar_convert(const value_ref& target, const const_any_ref& source,
-                            memory_resource* resource) {
+                            caors::memory::memory_resource* resource) {
   if (!source || !target.writable())
     return unexpected{error{registration_errc::invalid_field}};
   const auto native = target.get_type();
@@ -69,12 +69,12 @@ result<void> scalar_convert(const value_ref& target, const const_any_ref& source
   const auto* to = cap::detail::selected_binding<cap::scalar>(native);
   if (!from || !to)
     return unexpected{error{registration_errc::unsupported}};
-  auto input = visit_number<core::value>(from->ops, [&]<typename T>() -> result<core::value> {
+  auto input = visit_number<data::value>(from->ops, [&]<typename T>() -> result<data::value> {
     auto read = from->ops.reader<T>();
     T number{};
     if (!read || !read(source.data(), number))
       return unexpected{error{registration_errc::invalid_argument}};
-    return core::value{number};
+    return data::value{number};
   });
   if (!input)
     return unexpected{input.error()};

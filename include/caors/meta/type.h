@@ -4,10 +4,10 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/base/guid.h"
-#include "caors/base/memory_resource.h"
-#include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/guid.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_id.h"
+#include "caors/memory/memory_resource.h"
 #include "caors/meta/cap/binding.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/metadata_set.h"
@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -32,8 +33,8 @@ class method;
 class overload_set;
 class module;
 class construction;
+class construction_range;
 struct nested_type;
-enum class construction_source;
 
 template <typename T> [[nodiscard]] type resolve();
 
@@ -42,6 +43,7 @@ namespace detail {
 struct type_data;
 struct type_descriptor;
 class type_access;
+struct construction_data;
 struct parent_cast_ops;
 struct property_data;
 class overload_set_data;
@@ -85,13 +87,11 @@ public:
   [[nodiscard]] bool same_context_type(const type& other) const noexcept {
     return valid() && other.valid() && registry_ == other.registry_ && id() == other.id();
   }
+  /** @brief 取得登记名或原生名称。首次驻留原生名称遇到额度限制时返回空，可稍后重试。 */
   [[nodiscard]] string_name name() const noexcept;
   [[nodiscard]] caors::guid guid() const noexcept;
-  /** @brief 枚举所有直接基类。 */
+  /** @brief 按登记顺序借用所有直接基类；没有登记基类时范围为空。 */
   [[nodiscard]] base_range bases() const noexcept;
-  /** @brief 恰有一个直接基类时返回其标识。 */
-  [[nodiscard]] type_id parent_id() const noexcept;
-  [[nodiscard]] type parent() const noexcept;
   /** @brief 查询本代绑定的标量分类；缺少绑定时返回 none。 */
   [[nodiscard]] cap::scalar_kind scalar() const noexcept;
   [[nodiscard]] bool is_scalar() const noexcept;
@@ -102,11 +102,7 @@ public:
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   /** @brief 按登记顺序借用本类型的构造和工厂签名，须保持所属注册代有效。 */
-  [[nodiscard]] std::span<const construction> constructions() const noexcept;
-  /** @brief 借用指定来源中唯一精确匹配的签名。无匹配或歧义返回空指针，查询不消费实参。 */
-  [[nodiscard]] const construction*
-  find_construction(construction_source source,
-                    std::span<const argument> arguments = {}) const noexcept;
+  [[nodiscard]] construction_range constructions() const noexcept;
 
   /** @brief 按登记顺序借用本类型声明的属性，须保持注册代有效。 */
   [[nodiscard]] property_range properties() const noexcept;
@@ -124,7 +120,7 @@ public:
   template <cap::access A, typename... Args>
   [[nodiscard]] invoke_result invoke(std::string_view name, basic_any_ref<A> host,
                                      Args&&... args) const;
-  /** @brief 借用本类型声明的嵌套类型范围。遍历需包含 member_range.h，并保持所属注册代有效。 */
+  /** @brief 借用本类型声明的嵌套类型范围。遍历期间须保持所属注册代有效。 */
   [[nodiscard]] nested_type_range nested_types() const noexcept;
   /** @brief 按 owner 内部短名查询 nested 类型；未命中时返回空视图。 */
   [[nodiscard]] type find_nested(string_name name) const;
@@ -160,3 +156,5 @@ struct nested_type {
 };
 
 } // namespace caors::meta
+
+#include "caors/meta/detail/member_range.h"

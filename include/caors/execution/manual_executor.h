@@ -4,6 +4,7 @@
 #pragma once
 
 #include "caors/execution/detail/bounded_queue.h"
+#include "caors/memory/default_resource.h"
 
 #include <chrono>
 
@@ -12,10 +13,14 @@ namespace caors::execution {
 /** @brief 多生产者、单轮询者的有界执行器。宿主在销毁前应驱动完队列并释放全部许可。 */
 class CAORS_API manual_executor final {
 public:
-  /** @brief 构造时分别预分配普通任务和续体席位。资源须活过执行器；容量可为零。 */
-  manual_executor(std::size_t queue_capacity, std::size_t continuation_capacity,
-                  memory_resource& resource = base::default_resource());
+  /** @brief 普通队列容量固定，续体默认按需增长。资源须活过执行器。 */
+  explicit manual_executor(std::size_t queue_capacity) : manual_executor(queue_capacity, {}) {}
+  /** @brief 指定续体容量策略。显式传入整数时限制为固定容量。 */
+  manual_executor(std::size_t queue_capacity, continuation_slots continuation_capacity,
+                  caors::memory::memory_resource& resource = memory::default_resource());
   ~manual_executor();
+  /** @brief 静止期借用观察器，传 nullptr 注销。观察器及其代码须活过所有在途工作。 */
+  void set_work_observer(work_observer* observer) noexcept;
 
   /** @brief 接纳普通任务，队列满或已关闭时保留 item。 */
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;

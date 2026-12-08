@@ -3,15 +3,14 @@
 
 #pragma once
 
-#include "caors/meta/member_range.h"
-
 #include "caors/base/export.h"
-#include "caors/meta/call/argument.h"
-#include "caors/meta/call/detail/native_arguments.h"
+#include "caors/meta/argument.h"
+#include "caors/meta/match_kind.h"
+#include "caors/meta/detail/call/pack_arguments.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
-#include "caors/meta/call/invoke_result.h"
+#include "caors/meta/invoke_result.h"
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -30,19 +29,15 @@ struct member_path;
 
 class overload_set;
 
-/** @brief 方法匹配结果分类。 */
-enum class method_match_kind {
-  none,
-  exact,
-  conversion,
-  ambiguous,
-};
+/** @brief 方法重载使用的匹配结果分类。 */
+using method_match_kind = match_kind;
 
 /**
  * @brief 成员方法反射只读视图。
  *
  * 每个句柄借用所属注册代的一条具体声明，可查询签名和元数据。成员方法调用需要实例；
  * 参数类型不匹配、实例为空或通过只读实例调用非 const 方法时返回失败结果。
+ * 启用异常时，通过方法句柄或重载组调用的原生方法所抛异常原样传播。
  */
 class CAORS_API method final {
 public:
@@ -64,10 +59,12 @@ public:
   [[nodiscard]] bool const_method() const noexcept;
   /** @brief 查询当前注册目标拥有的元数据。无效视图返回空集合，结果借用所属注册代。 */
   [[nodiscard]] const metadata_set& metadata() const noexcept;
+  /** @brief 匹配位置实参。类型或文本不匹配返回 false，临时分配失败可抛出异常。 */
   [[nodiscard]] bool matches_arguments(std::span<const argument> arguments,
-                                       argument_match_options options = {}) const noexcept;
+                                       argument_match_options options = {}) const;
+  /** @brief 匹配具名实参，临时分配失败与位置实参遵循相同约定。 */
   [[nodiscard]] bool matches_arguments(std::span<const named_argument> arguments,
-                                       argument_match_options options = {}) const noexcept;
+                                       argument_match_options options = {}) const;
   [[nodiscard]] std::size_t default_argument_count() const noexcept;
 
   /** @brief 在实例上调用成员方法，保留 void / 值 / 引用返回语义。 */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../../../src/caors/base/detail/native_identity_table.h"
+#include "../../../src/caors/identity/runtime/native_identity_table.h"
 
 #include <chrono>
 #include <cstdint>
@@ -19,7 +19,7 @@ bool measure(unsigned count) {
   std::vector<std::string> keys;
   for (unsigned i = 0; i < count; ++i)
     keys.emplace_back("caors.identity.fixture." + std::to_string(i));
-  caors::base::detail::native_identity_table table{std::pmr::new_delete_resource()};
+  caors::identity::detail::native_identity_table table{std::pmr::new_delete_resource()};
   const auto start = clock::now();
   for (unsigned i = 0; i < count; ++i) {
     if (table.intern(keys[i]) != i + 1)

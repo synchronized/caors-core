@@ -132,7 +132,30 @@ function(caors_add_test_tree TEST_DIRECTORY)
   caors_add_test_directory("${TEST_DIRECTORY}")
 endfunction()
 
+# 源码检查在宿主运行，Web 构建同样检查所有平台分支。
+find_program(CAORS_TEST_PYTHON NAMES python3 python NO_CMAKE_FIND_ROOT_PATH)
+foreach(check IN ITEMS check_includes test_check_includes)
+  add_test(NAME caors.architecture.${check}
+    COMMAND "${CAORS_TEST_PYTHON}" -B "${CMAKE_CURRENT_SOURCE_DIR}/architecture/${check}.py")
+endforeach()
+
+if(NOT TARGET caors_scene_host)
+  add_subdirectory("${CAORS_ROOT_DIR}/examples/serialization/scene" "${PROJECT_BINARY_DIR}/tests/scene_host")
+endif()
+if(TARGET caors_scene_module)
+  add_test(NAME caors.integration.scene_host COMMAND caors_scene_host $<TARGET_FILE:caors_scene_module>)
+else()
+  add_test(NAME caors.integration.scene_host COMMAND caors_scene_host)
+endif()
+if(WIN32)
+  set_tests_properties(caors.integration.scene_host PROPERTIES
+    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:caors>")
+endif()
+
 if(EMSCRIPTEN)
+  add_subdirectory(base/primitives)
+  add_subdirectory(identity/declaration)
+  caors_add_test_directory("error")
   caors_add_test_directory("headers")
   add_subdirectory(web)
   return()

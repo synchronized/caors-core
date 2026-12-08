@@ -7,6 +7,6 @@
 #include "caors/serialization/types.h"
 
 namespace caors::serialization::detail {
-result<void, plan_error> validate_codec_schema(const data_schema&, const core::value&,
+result<void, plan_error> validate_codec_schema(const data_schema&, const data::value&,
                                                value_format_limits);
 } // namespace caors::serialization::detail

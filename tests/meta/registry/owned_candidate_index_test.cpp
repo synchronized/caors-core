@@ -5,7 +5,7 @@
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 #if CAORS_HAS_EXCEPTIONS
@@ -66,12 +66,12 @@ TEST_CASE("类型提交在任一分配点失败后可用原候选继续登记", 
     {
       meta::registry_builder builder{meta::registry_options{&resource}};
       auto candidate = builder.type<both>(both_id, "retry.both");
-      candidate.polymorphic_as<left>().metadata(17);
+      candidate.polymorphic_as<left>().metadata(17).constructor<>()(23);
       const auto before = resource.allocations;
       if (step) {
         resource.fail_at = before + step;
         REQUIRE_THROWS_AS(candidate.commit(), std::bad_alloc);
-        candidate.polymorphic_as<right>();
+        candidate.polymorphic_as<right>().constructor<const both&>();
       }
       REQUIRE_FALSE(candidate.commit());
       if (!step) {
@@ -85,6 +85,11 @@ TEST_CASE("类型提交在任一分配点失败后可用原候选继续登记", 
       CHECK(generation.resolve(std::string_view{"retry.both"}).same_context_type(type));
       REQUIRE(type.metadata().find<int>());
       CHECK(*type.metadata().find<int>() == 17);
+      REQUIRE(type.constructions().size() == (step ? 2 : 1));
+      const auto ctor = type.constructions().front();
+      REQUIRE(ctor.metadata().find<int>());
+      CHECK(*ctor.metadata().find<int>() == 23);
+      REQUIRE(ctor.invoke(type));
       auto candidates = generation.resolve<left_owner>().capability<contract>().candidates();
       REQUIRE(candidates.size() == 1);
       CHECK(candidates.front().same_context_type(type));

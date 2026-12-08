@@ -12,7 +12,7 @@ using namespace caors::tests::serialization;
 namespace {
 
 struct sequence_view_vector_actor {
-  caors::vector<int> scores{};
+  caors::containers::vector<int> scores{};
 };
 
 } // namespace
@@ -22,19 +22,19 @@ TEST_CASE("serialization - deserializes vector fields from arrays", "[serializat
       caors::guid::literal("019e21ae-9c10-4cdf-b161-2838ea715cd3"), "scores");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::sequence_element> scores;
-  scores.push_back({{}, caors::core::value(std::int64_t{5})});
-  scores.push_back({{}, caors::core::value(std::int64_t{6})});
+  caors::containers::vector<caors::data::sequence_element> scores;
+  scores.push_back({{}, caors::data::value(std::int64_t{5})});
+  scores.push_back({{}, caors::data::value(std::int64_t{6})});
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "scores",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, scores).value(),
+      caors::data::value::sequence(caors::data::sequence_mode::positional, scores).value(),
   });
 
   vector_actor actor{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::core::value::record(type.guid(), members).value());
+                                        caors::data::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.scores.size() == 2);
@@ -125,8 +125,8 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
   const auto plan = plans.find(type).value();
 
   nested_vector_values_actor actor{};
-  actor.groups.push_back(caors::vector<int>{1, 2});
-  actor.groups.push_back(caors::vector<int>{3});
+  actor.groups.push_back(caors::containers::vector<int>{1, 2});
+  actor.groups.push_back(caors::containers::vector<int>{3});
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text.succeeded());
@@ -134,7 +134,7 @@ TEST_CASE("serialization - recursively serializes nested vector values", "[seria
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
-  const caors::core::record_field* groups = value->find_field("groups");
+  const caors::data::record_field* groups = value->find_field("groups");
   REQUIRE(groups != nullptr);
   REQUIRE(groups->content.as_sequence());
   REQUIRE(groups->content.as_sequence()->elements.size() == 2);
@@ -192,28 +192,28 @@ TEST_CASE("serialization - recursively serializes vector struct elements", "[ser
   REQUIRE(text);
   CHECK(*text == R"({"stats":[{"level":1,"score":2.5},{"level":3,"score":4.5}]})");
 
-  caors::vector<caors::core::record_field> first_stats;
-  first_stats.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> first_stats;
+  first_stats.push_back(caors::data::record_field{
       "level",
-      caors::core::value(std::int64_t{7}),
+      caors::data::value(std::int64_t{7}),
   });
-  first_stats.push_back(caors::core::record_field{
+  first_stats.push_back(caors::data::record_field{
       "score",
-      caors::core::value(8.5F),
+      caors::data::value(8.5F),
   });
 
-  caors::vector<caors::core::sequence_element> stats_array;
-  stats_array.push_back({{}, caors::core::value::record(stats_id, first_stats).value()});
+  caors::containers::vector<caors::data::sequence_element> stats_array;
+  stats_array.push_back({{}, caors::data::value::record(stats_id, first_stats).value()});
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "stats",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, stats_array).value(),
+      caors::data::value::sequence(caors::data::sequence_mode::positional, stats_array).value(),
   });
 
   nested_vector_actor decoded{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded),
-                                        caors::core::value::record(actor_id, members).value());
+                                        caors::data::value::record(actor_id, members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.stats.size() == 1);
@@ -304,7 +304,7 @@ TEST_CASE("serialization - serializes vector fields as arrays", "[serialization]
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
-  const caors::core::record_field* scores = value->find_field("scores");
+  const caors::data::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);
   REQUIRE(scores->content.as_sequence());
   REQUIRE(scores->content.as_sequence()->elements.size() == 3);

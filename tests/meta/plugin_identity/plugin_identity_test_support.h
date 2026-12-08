@@ -4,7 +4,10 @@
 #pragma once
 
 #include "caors/base/error.h"
+#include "caors/identity/type_id.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 
 namespace caors::meta {
@@ -17,6 +20,27 @@ struct shared_plugin_type final {
   int value = 0;
 };
 
+struct marker_contract;
+struct late_shared_type {};
+struct plugin_keys {
+  identity::shared_type_key<shared_plugin_type> value;
+  identity::shared_type_key<marker_contract> contract;
+  identity::shared_type_key<late_shared_type> late;
+};
+
+using scalar_ids = std::array<std::uint64_t, 13>;
+CAORS_LOCAL inline scalar_ids builtin_ids() noexcept {
+  using caors::type_id_of;
+  return {type_id_of<bool>().value(), type_id_of<int>().value(), type_id_of<unsigned>().value(),
+          type_id_of<float>().value(), type_id_of<double>().value(), type_id_of<std::int8_t>().value(),
+          type_id_of<std::uint8_t>().value(), type_id_of<std::int16_t>().value(),
+          type_id_of<std::uint16_t>().value(), type_id_of<std::int32_t>().value(),
+          type_id_of<std::uint32_t>().value(), type_id_of<std::int64_t>().value(),
+          type_id_of<std::uint64_t>().value()};
+}
+using read_scalars_fn = void (*)(scalar_ids&, caors::type_id&, caors::type_id&) noexcept;
+using bind_fn = bool (*)(const plugin_keys&);
+using private_register_fn = bool (*)(meta::registry_builder&, const char*);
 using type_id_fn = std::uint64_t (*)() noexcept;
 using register_type_fn = void (*)(meta::registry_builder*, caors::error*) noexcept;
 

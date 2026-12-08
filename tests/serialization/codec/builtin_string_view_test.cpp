@@ -15,7 +15,7 @@ struct text_snapshot {
 
 struct scores_snapshot {
   static error write(ser::writer& out, const std::span<int>& scores) {
-    if (auto status = out.begin_sequence(core::sequence_mode::positional, scores.size()))
+    if (auto status = out.begin_sequence(data::sequence_mode::positional, scores.size()))
       return status;
     for (auto score : scores)
       if (auto status = out.write_i64(score))
@@ -131,6 +131,6 @@ TEST_CASE("借用文本作为记录字段可采集，恢复时在冻结阶段报
   const auto rejected = reader.build();
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::unsupported);
-  CHECK(rejected.error().path == vector<string>{"name"});
+  CHECK(rejected.error().path == caors::containers::vector<caors::containers::string>{"name"});
 }
 } // namespace

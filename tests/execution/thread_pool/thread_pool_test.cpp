@@ -12,6 +12,7 @@
 
 #include <array>
 #include <atomic>
+#include <barrier>
 #include <latch>
 #include <thread>
 
@@ -214,4 +215,33 @@ TEST_CASE("拒绝零 worker，构造分配失败后归还已申请的存储", "[
   }
 }
 #endif
+TEST_CASE("多个生产者并发扩充线程池的续体，每个许可可在关闭后兑现一次", "[p05]") {
+  thread_pool pool{{.worker_count = 2, .queue_capacity = 0}};
+  std::array<std::array<continuation_permit, 40>, 4> reserved;
+  std::atomic<unsigned> failures{};
+  std::barrier start{4};
+  {
+    std::array<std::jthread, 4> producers;
+    for (std::size_t i = 0; i < producers.size(); ++i) {
+      producers[i] = std::jthread([&, i] {
+        start.arrive_and_wait();
+        for (auto& permit : reserved[i]) {
+          auto result = pool.reserve_continuation();
+          if (result)
+            permit = std::move(*result);
+          else
+            ++failures;
+        }
+      });
+    }
+  }
+  CHECK(failures.load() == 0);
+  pool.close();
+  std::atomic<unsigned> ran{};
+  for (auto& group : reserved)
+    for (auto& permit : group)
+      CHECK(permit.try_post(work_item{[&ran]() noexcept { ++ran; }}));
+  REQUIRE(pool.join());
+  CHECK(ran.load() == 160);
+}
 } // namespace

@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/serialization/json/options.h"
+#include "caors/containers/string.h"
 #include "caors/serialization/data_schema.h"
+#include "caors/serialization/json/options.h"
 #include "caors/serialization/types.h"
 
 namespace caors::serialization::json {
@@ -18,23 +18,23 @@ namespace caors::serialization::json {
 
 /** @brief 在指定暂存资源上解析；记录、序列和字符串的结果独立于该资源。 */
 [[nodiscard]] CAORS_API value_result parse(std::string_view text, options settings,
-                                           memory_resource* scratch_resource);
+                                           caors::memory::memory_resource* scratch_resource);
 
 /** @brief 将不可变值写为 UTF-8 的 caors.value v1 自描述文档。
  * 深度预算最高为 256。非法 UTF-8、超出预算或参数错误均返回失败，成功时结果独立拥有全文。
  */
-[[nodiscard]] CAORS_API result<base::string> encode(const core::value& root,
-                                                    value_format_limits limits = {});
+[[nodiscard]] CAORS_API result<containers::string> encode(const data::value& root,
+                                                          value_format_limits limits = {});
 
 /** @brief 严格读取 caors.value v1 文档。字段次序自由，拒绝重复字段、未知种类与越界数据。 */
-[[nodiscard]] CAORS_API result<core::value, value_format_error>
+[[nodiscard]] CAORS_API result<data::value, value_format_error>
 decode(std::string_view text, value_format_limits limits = {});
 
 /** @brief 按源契约读取普通 JSON。文档无需内嵌类型信息；错误位置为输入字节偏移。 */
-[[nodiscard]] CAORS_API result<core::value, value_format_error>
+[[nodiscard]] CAORS_API result<data::value, value_format_error>
 decode(const data_schema& schema, std::string_view text, value_format_limits limits = {});
 /** @brief 校验后按契约写普通 JSON，opaque 载荷使用局部自描述信封。 */
-[[nodiscard]] CAORS_API result<base::string, schema_error>
-encode(const data_schema& schema, const core::value& value, value_format_limits limits = {});
+[[nodiscard]] CAORS_API result<containers::string, schema_error>
+encode(const data_schema& schema, const data::value& value, value_format_limits limits = {});
 
 } // namespace caors::serialization::json

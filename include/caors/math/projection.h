@@ -3,11 +3,14 @@
 
 #pragma once
 
+#include "caors/math/constants.h"
 #include "caors/math/geometry.h"
 #include "caors/math/matrix.h"
 #include "caors/math/rect.h"
 
 #include <cmath>
+#include <limits>
+#include <optional>
 #include <type_traits>
 
 namespace caors::math {
@@ -80,7 +83,9 @@ template <handedness Handedness = handedness::right, typename T>
   return result;
 }
 
-/** @brief 创建透视投影矩阵，`fov_y` 使用弧度。正无穷的 `far_z` 表示无限远面。 */
+/** @brief 创建透视投影矩阵。常规相机要求视场角在 (0, π) 弧度内、宽高比和近面为正、
+ * 远面大于近面。正无穷的远面表示无限远；外部输入可用 try_perspective 校验。
+ */
 template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
           typename T>
 [[nodiscard]] inline mat4_t<T> perspective(T fov_y, T aspect, T near_z, T far_z) noexcept {
@@ -98,28 +103,43 @@ template <handedness Handedness = handedness::right, clip_depth Depth = clip_dep
     return result;
   }
 
-  if constexpr (Handedness == handedness::right) {
-    if constexpr (Depth == clip_depth::zero_to_one) {
-      result[2][2] = far_z / (near_z - far_z);
-      result[3][2] = (far_z * near_z) / (near_z - far_z);
-    } else {
-      result[2][2] = (far_z + near_z) / (near_z - far_z);
-      result[3][2] = (T{2} * far_z * near_z) / (near_z - far_z);
-    }
+  // 先除以跨度再乘距离，避免近远距离的乘积先溢出或下溢。
+  const T span = far_z - near_z;
+  const T far_ratio = far_z / span;
+  const T near_ratio = near_z / span;
+  constexpr T depth_scale = Depth == clip_depth::zero_to_one ? T{1} : T{2};
+  result[3][2] = std::abs(near_z) <= std::abs(far_z) ? -near_z * (depth_scale * far_ratio)
+                                                     : -far_z * (depth_scale * near_ratio);
+  if constexpr (Depth == clip_depth::zero_to_one) {
+    result[2][2] = forward_sign * far_ratio;
   } else {
-    if constexpr (Depth == clip_depth::zero_to_one) {
-      result[2][2] = far_z / (far_z - near_z);
-      result[3][2] = -(far_z * near_z) / (far_z - near_z);
-    } else {
-      result[2][2] = (far_z + near_z) / (far_z - near_z);
-      result[3][2] = -(T{2} * far_z * near_z) / (far_z - near_z);
-    }
+    result[2][2] = forward_sign * (far_ratio + near_ratio);
   }
-
   return result;
 }
 
-/** @brief 创建正交投影矩阵。 */
+/** @brief 校验相机参数并创建透视投影。垂直视场角以弧度计，须在 (0, π) 内。
+ * 宽高比与近面距离须为有限正数。远面须大于近面，可取正无穷表示无限远。
+ * 输入无效或投影系数超出浮点范围、下溢为零时返回空。
+ */
+template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
+          typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<mat4_t<T>> try_perspective(T fov_y, T aspect, T near_z,
+                                                              T far_z) noexcept {
+  if (!(fov_y > T{} && fov_y < pi_v<T>) || fov_y * T{0.5} == T{} || !std::isfinite(aspect) ||
+      !(aspect > T{}) || !std::isfinite(near_z) || !(near_z > T{}) || !(far_z > near_z))
+    return std::nullopt;
+
+  const auto result = perspective<Handedness, Depth>(fov_y, aspect, near_z, far_z);
+  if (!std::isfinite(result[0][0]) || result[0][0] == T{} || !std::isfinite(result[1][1]) ||
+      result[1][1] == T{} || !std::isfinite(result[2][2]) || !std::isfinite(result[3][2]) ||
+      result[3][2] == T{})
+    return std::nullopt;
+  return result;
+}
+
+/** @brief 创建正交投影矩阵。三对边界须有限且各自不重合，系数及中间和差应可表示。 */
 template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
           typename T>
 [[nodiscard]] constexpr mat4_t<T> orthographic(T left, T right, T bottom, T top, T near_z,
@@ -148,6 +168,38 @@ template <handedness Handedness = handedness::right, clip_depth Depth = clip_dep
     }
   }
 
+  return result;
+}
+
+/** @brief 从三对有向边界创建正交投影，允许翻转任一轴。
+ * 边界重合、非有限或矩阵系数无法表示时返回空。
+ */
+template <handedness Handedness = handedness::right, clip_depth Depth = clip_depth::zero_to_one,
+          typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] inline std::optional<mat4_t<T>> try_orthographic(T left, T right, T bottom, T top,
+                                                               T near_z, T far_z) noexcept {
+  if (!std::isfinite(left) || !std::isfinite(right) || !std::isfinite(bottom) ||
+      !std::isfinite(top) || !std::isfinite(near_z) || !std::isfinite(far_z) ||
+      left == right || bottom == top || near_z == far_z)
+    return std::nullopt;
+
+  // 对极大边界先减半，避免求和或跨度溢出。平移项是比值，只需还原各轴的缩放系数。
+  const auto axis_factor = [](T a, T b) {
+    constexpr T half_max = std::numeric_limits<T>::max() / T{2};
+    return std::abs(a) > half_max || std::abs(b) > half_max ? T{0.5} : T{1};
+  };
+  const vec3_t<T> factor{axis_factor(left, right), axis_factor(bottom, top),
+                         axis_factor(near_z, far_z)};
+  auto result = orthographic<Handedness, Depth>(left * factor.x, right * factor.x,
+                                               bottom * factor.y, top * factor.y,
+                                               near_z * factor.z, far_z * factor.z);
+  for (glm::length_t axis = 0; axis < 3; ++axis) {
+    result[axis][axis] *= factor[axis];
+    if (!std::isfinite(result[axis][axis]) || result[axis][axis] == T{} ||
+        !std::isfinite(result[3][axis]))
+      return std::nullopt;
+  }
   return result;
 }
 
@@ -200,12 +252,19 @@ template <clip_depth Depth = clip_depth::zero_to_one, typename T>
   return result;
 }
 
-/** @brief 把世界坐标投影到 viewport 坐标；viewport 的 Y 轴方向由调用方约定。 */
-template <clip_depth Depth = clip_depth::zero_to_one, typename T>
-[[nodiscard]] constexpr vec3_t<T> project_point(const mat4_t<T>& view_projection_matrix,
-                                                rect_t<T> viewport, vec3_t<T> point,
-                                                T min_depth = T{}, T max_depth = T{1}) noexcept {
-  const vec4_t<T> clip = view_projection_matrix * vec4_t<T>{point.x, point.y, point.z, T{1}};
+namespace detail {
+template <typename T>
+[[nodiscard]] constexpr bool valid_viewport(rect_t<T> viewport, T depth_span, T epsilon) noexcept {
+  return finite_scalar(epsilon) && epsilon >= 0 && finite_scalar(depth_span) &&
+         finite_scalar(viewport.position.x) && finite_scalar(viewport.position.y) &&
+         finite_scalar(viewport.size.x) && finite_scalar(viewport.size.y) &&
+         abs(viewport.size.x) > epsilon && abs(viewport.size.y) > epsilon &&
+         abs(depth_span) > epsilon;
+}
+
+template <clip_depth Depth, typename T>
+[[nodiscard]] constexpr vec3_t<T> clip_to_viewport(vec4_t<T> clip, rect_t<T> viewport, T min_depth,
+                                                   T max_depth) noexcept {
   const vec3_t<T> ndc{clip.x / clip.w, clip.y / clip.w, clip.z / clip.w};
   const T normalized_depth = Depth == clip_depth::zero_to_one ? ndc.z : (ndc.z + T{1}) * T{0.5};
 
@@ -215,6 +274,42 @@ template <clip_depth Depth = clip_depth::zero_to_one, typename T>
       min_depth + (max_depth - min_depth) * normalized_depth,
   };
 }
+} // namespace detail
+
+/** @brief 把世界坐标投影到 viewport。调用方须保证齐次 w 非零，Y 轴方向由视口约定。 */
+template <clip_depth Depth = clip_depth::zero_to_one, typename T>
+[[nodiscard]] constexpr vec3_t<T> project_point(const mat4_t<T>& view_projection_matrix,
+                                                rect_t<T> viewport, vec3_t<T> point,
+                                                T min_depth = T{}, T max_depth = T{1}) noexcept {
+  const vec4_t<T> clip = view_projection_matrix * vec4_t<T>{point.x, point.y, point.z, T{1}};
+  return detail::clip_to_viewport<Depth>(clip, viewport, min_depth, max_depth);
+}
+
+/** @brief 受检世界坐标投影。视口轴、深度跨度或齐次 w 的绝对值须大于 epsilon。
+ * 无效容差、非有限输入或结果均返回 false 并清零输出。成功包括屏幕外及负 w 的点。 */
+template <clip_depth Depth = clip_depth::zero_to_one, typename T>
+  requires std::is_floating_point_v<T>
+[[nodiscard]] constexpr bool
+try_project_point(const mat4_t<T>& view_projection_matrix, rect_t<T> viewport, vec3_t<T> point,
+                  vec3_t<T>& output, T min_depth = T{}, T max_depth = T{1},
+                  T epsilon = static_cast<T>(0.000001)) noexcept {
+  if (!detail::valid_viewport(viewport, max_depth - min_depth, epsilon)) {
+    output = vec3_t<T>{0};
+    return false;
+  }
+  const vec4_t<T> clip = view_projection_matrix * vec4_t<T>{point.x, point.y, point.z, T{1}};
+  if (!detail::finite_scalar(clip.w) || abs(clip.w) <= epsilon) {
+    output = vec3_t<T>{0};
+    return false;
+  }
+  output = detail::clip_to_viewport<Depth>(clip, viewport, min_depth, max_depth);
+  if (!detail::finite_scalar(output.x) || !detail::finite_scalar(output.y) ||
+      !detail::finite_scalar(output.z)) {
+    output = vec3_t<T>{0};
+    return false;
+  }
+  return true;
+}
 
 /** @brief 使用已经求好的 inverse view-projection 把 viewport 坐标反投影为世界坐标。 */
 template <clip_depth Depth = clip_depth::zero_to_one, typename T>
@@ -223,16 +318,15 @@ template <clip_depth Depth = clip_depth::zero_to_one, typename T>
 try_unproject_point(const mat4_t<T>& inverse_view_projection, rect_t<T> viewport, vec3_t<T> point,
                     vec3_t<T>& output, T min_depth = T{}, T max_depth = T{1},
                     T epsilon = static_cast<T>(0.000001)) noexcept {
-  if (!detail::finite_scalar(epsilon) || epsilon < 0 ||
-      abs(viewport.size.x) <= epsilon || abs(viewport.size.y) <= epsilon ||
-      abs(max_depth - min_depth) <= epsilon) {
+  const T depth_span = max_depth - min_depth;
+  if (!detail::valid_viewport(viewport, depth_span, epsilon)) {
     output = vec3_t<T>{0};
     return false;
   }
 
   const T ndc_x = ((point.x - viewport.position.x) / viewport.size.x) * T{2} - T{1};
   const T ndc_y = ((point.y - viewport.position.y) / viewport.size.y) * T{2} - T{1};
-  const T depth01 = (point.z - min_depth) / (max_depth - min_depth);
+  const T depth01 = (point.z - min_depth) / depth_span;
   const T ndc_z = Depth == clip_depth::zero_to_one ? depth01 : depth01 * T{2} - T{1};
   const vec4_t<T> world = inverse_view_projection * vec4_t<T>{ndc_x, ndc_y, ndc_z, T{1}};
   if (!detail::finite_scalar(world.w) || abs(world.w) <= epsilon) {

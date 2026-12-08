@@ -6,18 +6,49 @@ if(NOT EMSCRIPTEN)
 endif()
 add_subdirectory(../async/frame async-frame)
 add_executable(caors_web_protocol_test
-  ../core/shared_snapshot/shared_snapshot_test.cpp
+  ../memory/debug_tracking/observer_test.cpp
+  ../containers/slot_map/slot_map_test.cpp
+  ../math/basic/checked_normalize_test.cpp
+  ../math/basic/checked_projection_test.cpp
+  ../memory/pool_trim/pool_trim_test.cpp
+  ../memory/backend/tag_counter_test.cpp
+  ../core/byte_buffer/byte_buffer_test.cpp
+  ../data/value/patch_test.cpp
   ../version/version_test.cpp
+  ../async/runtime/continuation_drain_test.cpp
+  ../async/runtime/frame_resource_test.cpp
   ../async/runtime/runtime_test.cpp
   ../async/runtime/timer_test.cpp
   ../async/runtime/when_test.cpp
+  ../diagnostics/counter/counter_test.cpp
+  ../diagnostics/logger/logger_test.cpp
+  ../diagnostics/trace/trace_test.cpp
+  ../events/dispatcher/dispatcher_test.cpp
+  ../integration/memory_containers/memory_containers_test.cpp
+  ../integration/events_async/events_async_test.cpp
+  ../integration/events_execution/events_execution_test.cpp
   ../jobs/scheduler/scheduler_test.cpp
+  ../serialization/messagepack/map_key_test.cpp
+  ../serialization/value_depth/record_depth_test.cpp
   ../platform/system/system_test.cpp
+  ../memory/virtual_arena/virtual_arena_test.cpp
+  ../platform/system/virtual_memory_test.cpp
   platform_test.cpp)
 target_link_libraries(caors_web_protocol_test PRIVATE caors::caors Catch2::Catch2WithMain)
 caors_target_compile_warnings(caors_web_protocol_test)
 add_test(NAME caors.web.protocol COMMAND caors_web_protocol_test)
 set_tests_properties(caors.web.protocol PROPERTIES TIMEOUT 90)
+
+# 独立进程注入标准库分配失败，避免影响协议用例和 Catch2。
+add_executable(caors_web_float_allocation_test float_allocation_test.cpp)
+target_link_libraries(caors_web_float_allocation_test PRIVATE caors::caors)
+add_test(NAME caors.web.float_allocation COMMAND caors_web_float_allocation_test)
+
+# 仅在该静态宿主链接时拦截原生分配，生产 Runtime 不提供故障注入接口。
+add_executable(caors_web_heap_allocation_test heap_allocation_test.cpp)
+target_link_libraries(caors_web_heap_allocation_test PRIVATE caors::memory caors::identity)
+target_link_options(caors_web_heap_allocation_test PRIVATE "-Wl,--wrap=posix_memalign")
+add_test(NAME caors.web.heap_allocation COMMAND caors_web_heap_allocation_test)
 
 add_executable(caors_web_browser_smoke browser_smoke.cpp)
 target_link_libraries(caors_web_browser_smoke PRIVATE caors::caors)

@@ -5,7 +5,7 @@
 
 using namespace caors::tests::memory_backend;
 TEST_CASE("memory - system backend allocates storage", "[memory]") {
-  auto& resource = caors::base::default_resource();
+  auto& resource = caors::memory::default_resource();
 
   void* ptr = resource.allocate(32);
 

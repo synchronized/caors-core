@@ -110,7 +110,7 @@ size_class_pool_resource
 ```
 
 内部算法可以复用 `fixed_block_pool` 的溢出检查、chunk 构造和空闲链表思路，但不直接把一组公共
-`fixed_block_pool` 对象作为 ABI 布局。共享逻辑达到足够规模时再提取到 `src/caors/memory/detail/`，避免
+`fixed_block_pool` 对象作为 ABI 布局。共享逻辑达到足够规模时再提取到 `src/caors/memory/` 下的私有头，避免
 为了复用提前扩大 detail API。
 
 ## 生命周期与线程安全

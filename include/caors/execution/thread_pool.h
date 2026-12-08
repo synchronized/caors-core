@@ -5,19 +5,21 @@
 
 #include "caors/config.h"
 #include "caors/execution/executor_ref.h"
+#include "caors/execution/work_observer.h"
+#include "caors/memory/default_resource.h"
 
 #include <cstddef>
 #include <string_view>
 
 namespace caors::execution {
 
-/** @brief 固定线程池配置。两种队列席位均在启动 worker 前分配。 */
+/** @brief 固定线程池配置。普通队列席位在启动 worker 前分配。 */
 struct thread_pool_options {
-  std::size_t worker_count = 1;          ///< 后台线程数，必须大于零。
-  std::size_t queue_capacity = 1;        ///< 等待投递或运行的普通任务席位数。
-  std::size_t continuation_capacity = 0; ///< 可独立预留的续体席位数。
-  std::string_view thread_name{};        ///< 调试器中的 worker 名称，构造时复制 UTF-8 前缀。
-  memory_resource& resource = base::default_resource(); ///< 须活过线程池。
+  std::size_t worker_count = 1;               ///< 后台线程数，必须大于零。
+  std::size_t queue_capacity = 1;             ///< 等待投递或运行的普通任务席位数。
+  continuation_slots continuation_capacity{}; ///< 续体默认按需增长，整数指定固定容量。
+  std::string_view thread_name{};             ///< 调试器中的 worker 名称，构造时复制 UTF-8 前缀。
+  caors::memory::memory_resource& resource = memory::default_resource(); ///< 须活过线程池。
 };
 
 /** @brief 多生产者、多 worker 的有界执行器。执行器及适配代码须活过其借用句柄。 */
@@ -34,6 +36,8 @@ public:
   thread_pool& operator=(const thread_pool&) = delete;
   /** @brief 关闭并等待排空，须由池外线程销毁。外部生产者应先兑现或归还许可。 */
   ~thread_pool();
+  /** @brief 静止期借用观察器，传 nullptr 注销。观察器及其代码须活过所有在途工作。 */
+  void set_work_observer(work_observer* observer) noexcept;
   /** @brief 成功时排队，失败时保留调用方的任务。 */
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;
   /** @brief 预留一个关闭后仍可使用的续体席位。 */

@@ -12,7 +12,7 @@ CAORS 使用 `ctrack` 作为轻量 benchmark / profiling 工具，按需从锁�
 
 ## 构建和运行
 
-原生平台可构建 `caors_foundation_benchmarks`，直接启动可执行文件，测量不可变 Value 的共享复制、叶节点补丁与差异，以及同一静态作业图在 1、2、4 个 worker 上的提交到完成耗时。五轮样本和输入规模见[版本性能对照](../../benchmarks/results/2026-12-06-windows-msvc-foundation-release.md)。
+原生平台可构建 `caors_foundation_benchmarks`，直接启动可执行文件，测量不可变 Value 的共享复制、叶节点补丁与差异，以及同一静态作业图在 1、2、4 个 worker 上的吞吐与提交到完成的 P95、P99 延迟。初版五轮样本和输入规模见[版本性能对照](../../benchmarks/results/2026-12-06-windows-msvc-foundation-release.md)。
 
 原生平台同时启用 `CAORS_BUILD_TESTING` 和 `CAORS_BUILD_BENCHMARKS` 时可构建
 `caors_identity_probe_benchmark`。从构建目录的 `tests/core/native_identity_boundary/`
@@ -80,7 +80,7 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
 当前 `caors_benchmarks` 覆盖以下稳定热路径：
 
 - `core::string_name`：热路径 intern 查找和轻量比较。
-- `meta::resolve<T>()` / `meta::find<T>(registry)`：运行期类型查询。
+- `meta::resolve<T>()` / `registry.find_type<T>()`：运行期类型查询。
 - Registry 查询对比可写注册表的加锁查询与冻结后的类型、属性、方法和记录元数据查询。
 - Registry 资源基准使用相同的注册类型，测量 system、monotonic 和 pool 的注册、查询和销毁。`meta.registry.resource.<system|monotonic|pool>.<register|query|destroy>` 输出对应阶段耗时。`destroyed` 记录 Registry 析构后池或单调资源保留的内存，`released` 记录资源释放后的余额。
 - `meta::property` / `meta::any_ref`：成员属性、readonly 属性和 getter/setter 属性的 typed、
@@ -111,7 +111,7 @@ build/windows-clang-benchmark/benchmarks/caors_scheduler_benchmarks
   `any` 和 `any_ref` 时的额外成本，并与直接 C++ 调用对比。
 - 序列化基准在计时前冻结角色类型的计划并导出契约。准备阶段校验同一角色的原生采集、普通 JSON 解析和 MessagePack 解析均得到相同的具名记录。
 - `plan_capture` 和 `manual_core_record` 分别测计划采集和直接构造记录。`plan_find`、`plan_schema_property_lookup`、`properties_get_ref` 和 `field_refs_to_core_value` 拆分计划查询、按契约字段查属性、借用字段以及从已知标量构造值的成本。
-- `schema_decode_json`、`schema_decode_messagepack` 测按离线契约解析为 `core::value`。`plan_restore_json_value` 和 `plan_restore_messagepack_value` 从预解析值恢复对象。`plan_read_json` 和 `plan_read_messagepack` 包括格式读取与对象恢复。
+- `schema_decode_json`、`schema_decode_messagepack` 测按离线契约解析为 `data::value`。`plan_restore_json_value` 和 `plan_restore_messagepack_value` 从预解析值恢复对象。`plan_read_json` 和 `plan_read_messagepack` 包括格式读取与对象恢复。
 - JSON 写出包含直接驱动 writer、计划写入复用缓冲区、计划返回新字符串和从预构造记录按契约编码。带 `plan_`、`schema_` 的新样本与历史旧 DOM 样本使用不同的计时名称。
 
 ## 分配统计

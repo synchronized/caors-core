@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include <caors/meta/query.h>
+#include <caors/meta/registry.h>
+#include <caors/meta/resolve.h>
 #include <caors/meta/type.h>
 #include <caors/meta/value/any.h>
 
@@ -15,11 +16,11 @@ TEST_CASE("headers - meta type query and creation headers expose type facade",
 
   const caors::meta::type integer = caors::meta::resolve<int>();
   REQUIRE(integer.valid());
-  CHECK_FALSE(caors::meta::find<int>(registry).valid());
+  CHECK_FALSE(registry.find_type<int>().valid());
   CHECK(integer.size() == sizeof(int));
   CHECK(integer.alignment() == alignof(int));
 
-  caors::meta::any value = caors::meta::any::default_construct(integer);
+  caors::meta::any value = caors::meta::make_any(integer);
   REQUIRE(value.valid());
   REQUIRE(value.try_cast<const int>() != nullptr);
   CHECK(*value.try_cast<const int>() == 0);

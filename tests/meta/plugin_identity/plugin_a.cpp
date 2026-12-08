@@ -4,15 +4,9 @@
 #include "plugin_identity_test_support.h"
 #include "shared_capability_adapter.h"
 
-#include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/registry_builder.h"
-
-namespace {
-// 在模块初始化期间取得契约编号，宿主随后检查此快照并调用实际绑定。
-const auto initial_contract_id =
-    caors::meta::cap::contract_id<caors::tests::plugin_identity::marker_contract>();
-} // namespace
 
 CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_a_type_id() noexcept {
   return caors::type_id_of<
@@ -33,7 +27,7 @@ caors_test_plugin_a_register_type(caors::meta::registry_builder* builder,
 }
 
 CAORS_TEST_PLUGIN_EXPORT std::uint64_t caors_test_plugin_a_contract_id() noexcept {
-  return initial_contract_id.value();
+  return caors::meta::cap::contract_id<caors::tests::plugin_identity::marker_contract>().value();
 }
 
 CAORS_TEST_PLUGIN_EXPORT void caors_test_plugin_a_name(caors::string_name* result) {

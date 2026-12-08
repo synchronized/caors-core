@@ -4,95 +4,99 @@
 #pragma once
 
 #include "caors/base/result.h"
-#include "caors/meta/call/argument.h"
+#include "caors/meta/argument.h"
+#include "caors/meta/match_kind.h"
 
-namespace caors::registration {
-template <typename T> class type_builder;
-}
+#include <optional>
 
 namespace caors::meta {
+namespace detail {
+struct construction_data;
+}
 
 /** @brief 类型选择的原生构造入口。 */
 enum class construction_source { constructor, factory };
 
-/** @brief 可执行的精确构造签名，借用所属注册代及原生模块。 */
+/** @brief 可按值复制的构造签名句柄。注册代及原生模块须活过句柄的使用。 */
 class construction final {
 public:
-  using resource_factory_fn = void* (*)(memory_resource*);
-  using resource_destroy_fn = void (*)(memory_resource*, void*) noexcept;
+  using resource_factory_fn = void* (*)(caors::memory::memory_resource*);
+  using resource_destroy_fn = void (*)(caors::memory::memory_resource*, void*) noexcept;
 
-  [[nodiscard]] type_id owner() const noexcept { return owner_; }
-  [[nodiscard]] std::span<const parameter_descriptor> parameters() const noexcept {
-    return parameters_;
-  }
+  [[nodiscard]] CAORS_API type_id owner() const noexcept;
+  [[nodiscard]] CAORS_API std::span<const parameter_descriptor> parameters() const noexcept;
 
   /** @brief 区分构造函数和显式登记的工厂。 */
-  [[nodiscard]] construction_source source() const noexcept { return source_; }
-  /** @brief 返回此签名独立拥有的只读注解。 */
-  [[nodiscard]] const metadata_set& metadata() const noexcept { return metadata_; }
+  [[nodiscard]] CAORS_API construction_source source() const noexcept;
+  /** @brief 借用此签名在注册表中保存的只读注解。 */
+  [[nodiscard]] CAORS_API const metadata_set& metadata() const noexcept;
 
   /** @brief 按本签名调用构造或工厂。冻结注册表要求目标与实参属于同一代；
    * 校验成功后才允许消费右值。工厂错误原样返回，结果资源须活过返回对象。
    */
-  [[nodiscard]] CAORS_API result<any> invoke(type target, std::span<const argument> arguments = {},
-                                             memory_resource* resource = nullptr) const;
+  [[nodiscard]] CAORS_API result<any>
+  invoke(type target, std::span<const argument> arguments = {},
+         caors::memory::memory_resource* resource = nullptr) const;
 
   /** @brief 调用构造或工厂。参数须为同代的独立候选，按值和右值参数可被消费。
    * 构造函数不得保存对临时参数的引用，原生异常原样传播。结果资源须活过返回对象。
    */
   [[nodiscard]] CAORS_API result<any> invoke(const registry_ref& registry, type target,
                                              std::span<any> arguments,
-                                             memory_resource* resource) const;
+                                             caors::memory::memory_resource* resource) const;
 
 private:
-  friend class registry_builder;
+  friend class construction_range;
+  friend struct detail::member_projection<construction, detail::construction_data>;
+  explicit construction(const detail::construction_data& data) noexcept : data_(&data) {}
+
+  [[nodiscard]] bool belongs_to(type target) const noexcept;
+  [[nodiscard]] bool matches(std::span<const argument> args) const noexcept;
+  [[nodiscard]] result<any> call_resource_factory(type target,
+                                                  caors::memory::memory_resource* resource) const;
+
+  const detail::construction_data* data_;
+};
+
+/** @brief 借用唯一匹配的构造签名，或报告无匹配、歧义。 */
+class construction_match_result final {
+public:
+  [[nodiscard]] match_kind kind() const noexcept { return kind_; }
+  [[nodiscard]] bool matched() const noexcept { return signature_.has_value(); }
+  [[nodiscard]] bool is_ambiguous() const noexcept { return kind_ == match_kind::ambiguous; }
+  [[nodiscard]] explicit operator bool() const noexcept { return matched(); }
+  /** @brief 按值取得签名。调用前须确认匹配成功。 */
+  [[nodiscard]] construction value() const { return signature_.value(); }
+
+private:
+  friend class construction_range;
+  construction_match_result(match_kind kind, std::optional<construction> signature) noexcept
+      : kind_(kind), signature_(signature) {}
+
+  match_kind kind_;
+  std::optional<construction> signature_;
+};
+
+namespace detail {
+template <> struct member_projection<construction, construction_data> {
+  const construction_data* first{};
+  CAORS_API construction operator()(std::size_t index) const noexcept;
+};
+} // namespace detail
+
+/** @brief 按登记顺序遍历和匹配构造及工厂签名。所属注册代须活过视图和签名。 */
+class construction_range final : public detail::member_range<construction, detail::construction_data> {
+  using base = detail::member_range<construction, detail::construction_data>;
+
+public:
+  construction_range() noexcept = default;
+  /** @brief 按来源和位置实参精确匹配。冻结后要求实参属于同代，查询不会消费实参。 */
+  [[nodiscard]] CAORS_API construction_match_result
+  match(construction_source source, std::span<const argument> arguments = {}) const noexcept;
+
+private:
   friend class type;
-  template <typename T> friend class caors::registration::type_builder;
-
-  [[nodiscard]] bool belongs_to(type target) const noexcept {
-    const auto signatures = target.constructions();
-    return target.id() == owner_ && index_ < signatures.size() && &signatures[index_] == this;
-  }
-
-  [[nodiscard]] result<any> call_resource_factory(type target, memory_resource* resource) const;
-
-  [[nodiscard]] bool matches(std::span<const argument> args) const noexcept {
-    return matches_ ? matches_(args) : args.empty();
-  }
-
-  template <typename T>
-  static construction make_resource_factory(memory_resource& record_resource,
-                                            resource_factory_fn create,
-                                            resource_destroy_fn destroy);
-
-  friend struct detail::type_data;
-  using invoker = result<any> (*)(meta::type, std::span<any>, memory_resource*);
-  construction(type_id owner, std::span<const parameter_descriptor> parameters, invoker call,
-               construction_source source, memory_resource& resource)
-      : owner_(owner), parameters_(parameters), invoke_(call), source_(source),
-        metadata_(resource) {}
-
-  template <typename T, typename... A, typename Call>
-  static construction describe(memory_resource& resource, Call call,
-                               construction_source source = construction_source::constructor);
-
-  template <typename T, typename... A> static construction make(memory_resource& record_resource);
-
-  template <typename T, typename... A>
-  static construction make_constructor(memory_resource& record_resource);
-
-  template <typename T, auto Factory, typename R, typename... A>
-  static construction make_factory(memory_resource& record_resource, R (*)(A...));
-
-  type_id owner_;
-  std::span<const parameter_descriptor> parameters_;
-  invoker invoke_;
-  result<any> (*invoke_borrowed_)(type, std::span<const argument>, memory_resource*){};
-  bool (*matches_)(std::span<const argument>){};
-  resource_factory_fn resource_factory_{};
-  resource_destroy_fn destroy_{};
-  construction_source source_;
-  std::size_t index_{};
-  metadata_set metadata_;
+  construction_range(const registry* context, std::span<const detail::construction_data> records) noexcept;
+  const registry* registry_{};
 };
 } // namespace caors::meta

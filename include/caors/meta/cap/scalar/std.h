@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/string_name.h"
-#include "caors/config.h"
+#include "caors/identity/string_name.h"
+#include "caors/base/config.h"
+#include "caors/containers/string.h"
 #include "caors/meta/cap/scalar/contract.h"
 #include "caors/meta/cap/scalar/traits.h"
 
@@ -18,13 +18,13 @@ namespace detail {
 template <typename T> using scalar_type = std::remove_cv_t<std::remove_reference_t<T>>;
 
 template <typename T>
-inline constexpr bool owning_scalar_string_v =
-    std::is_same_v<scalar_type<T>, base::string> || std::is_same_v<scalar_type<T>, std::string>;
+inline constexpr bool owning_scalar_string_v = std::is_same_v<scalar_type<T>, containers::string> ||
+                                               std::is_same_v<scalar_type<T>, std::string>;
 
 template <typename T>
 inline constexpr bool scalar_string_v =
     owning_scalar_string_v<T> || std::is_same_v<scalar_type<T>, std::string_view> ||
-    std::is_same_v<scalar_type<T>, base::string_name>;
+    std::is_same_v<scalar_type<T>, identity::string_name>;
 
 template <typename T>
 concept scalar_integer = std::integral<T> && sizeof(T) <= sizeof(std::uint64_t);
@@ -262,7 +262,7 @@ template <typename T> struct scalar_model<T, std::enable_if_t<scalar_string_v<T>
     } else if constexpr (std::is_same_v<type, std::string_view>) {
       result = *static_cast<const type*>(object);
     } else {
-      result = static_cast<const base::string_name*>(object)->view();
+      result = static_cast<const identity::string_name*>(object)->view();
     }
     return true;
   }
@@ -276,7 +276,10 @@ template <typename T> struct scalar_model<T, std::enable_if_t<scalar_string_v<T>
       } else if constexpr (std::is_same_v<type, std::string_view>) {
         *static_cast<type*>(object) = source;
       } else {
-        *static_cast<type*>(object) = base::string_name{source};
+        auto name = identity::string_name::try_intern(source);
+        if (!name)
+          return false;
+        *static_cast<type*>(object) = *name;
       }
 
       return true;

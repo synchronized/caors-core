@@ -14,19 +14,19 @@ TEST_CASE("serialization - deserializes list fields from arrays", "[serializatio
       caors::guid::literal("36a1fa47-be5d-591c-b11c-46609195aab7"), "scores");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::sequence_element> scores;
-  scores.push_back({{}, caors::core::value(std::int64_t{5})});
-  scores.push_back({{}, caors::core::value(std::int64_t{6})});
+  caors::containers::vector<caors::data::sequence_element> scores;
+  scores.push_back({{}, caors::data::value(std::int64_t{5})});
+  scores.push_back({{}, caors::data::value(std::int64_t{6})});
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "scores",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, scores).value(),
+      caors::data::value::sequence(caors::data::sequence_mode::positional, scores).value(),
   });
 
   list_actor actor{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::core::value::record(type.guid(), members).value());
+                                        caors::data::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.scores.size() == 2);
@@ -56,19 +56,19 @@ TEST_CASE("serialization - generic sequence traits work without type registratio
   REQUIRE(text.succeeded());
   CHECK(text.value() == R"({"scores":[4,5]})");
 
-  caors::vector<caors::core::sequence_element> values;
-  values.push_back({{}, caors::core::value(std::int64_t{8})});
-  values.push_back({{}, caors::core::value(std::int64_t{9})});
+  caors::containers::vector<caors::data::sequence_element> values;
+  values.push_back({{}, caors::data::value(std::int64_t{8})});
+  values.push_back({{}, caors::data::value(std::int64_t{9})});
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "scores",
-      caors::core::value::sequence(caors::core::sequence_mode::positional, values).value(),
+      caors::data::value::sequence(caors::data::sequence_mode::positional, values).value(),
   });
 
   custom_sequence_actor decoded{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded),
-                                        caors::core::value::record(type.guid(), members).value());
+                                        caors::data::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(decoded.scores.values.size() == 2);
@@ -232,7 +232,7 @@ TEST_CASE("serialization - serializes list fields as arrays", "[serialization]")
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
-  const caors::core::record_field* scores = value->find_field("scores");
+  const caors::data::record_field* scores = value->find_field("scores");
   REQUIRE(scores != nullptr);
   REQUIRE(scores->content.as_sequence());
   REQUIRE(scores->content.as_sequence()->elements.size() == 3);

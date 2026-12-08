@@ -5,19 +5,22 @@
 
 普通的有界投递、轮询、线程池和定时器属于 Execution。需要返回值、等待完成或取消的任务由 Async 运行时持有。
 
+手动执行器、串行执行器和线程池均可按实例启用任务计时，见[追踪任务和游戏作用域](diagnostics.md#追踪任务和游戏作用域)。
+
 ## Execution 手动执行器
 
-包含 `caors/execution/manual_executor.h`。`execution::manual_executor{4, 2}` 在构造时为四个普通任务和两个续体分别准备席位。可向多个生产者传递 `execution::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
+包含 `caors/execution/manual_executor.h`。`execution::manual_executor{4}` 提供四个普通任务席位。续体席位默认在预约时按需分块增长，执行器保留这些块供后续预约复用，销毁时释放。可向多个生产者传递 `execution::executor_ref{executor}`；宿主负责执行器、借用资源及目标代码的寿命。
 
 - **提交与重试**。使用 `work_item` 保存可移动的无异常回调。`ref.try_post(std::move(item))` 成功后移交任务。返回 `submit_error::full` 时可以保留同一个 `item`，等队列腾出席位后重试。`closed` 表示停止接纳，`invalid` 表示空任务。
+- **续体容量**。`manual_executor{4, continuation_slots::growing(32)}` 在构造时预留 32 个续体席位，用尽后继续增长。`manual_executor{4, 32}` 将续体上限固定为 32，用尽时预约返回 `submit_error::full`。启用异常的构建中，增长时资源抛出 `std::bad_alloc` 会返回 `submit_error::out_of_memory`。禁用异常时，PMR 分配失败遵循资源的终止策略。兑现许可与归还席位均无需分配队列节点。
 - **轮询**。宿主调用 `poll()`、`poll_n(count)` 或 `poll_for(duration)` 执行本轮开始时已入队的任务。各任务按发布顺序执行，回调中新投递的工作留到下轮。并发或重入轮询返回零。时间预算在每个任务开始前检查。
-- **预留与关闭**。在启动外部操作前调用目标执行器的 `reserve_continuation()`。获得的只移动许可可投递一次，也可析构归还。普通队列已满或已经 `close()` 时，已有许可仍能投递有效任务。关闭后宿主继续轮询，直至 `state() == executor_state::stopped`；未使用的许可、正在发布或执行的任务均会推迟排空。销毁前必须结束所有并发访问，排空任务并归还许可。
+- **预留与关闭**。承诺投递完成回调的操作在启动前调用目标执行器的 `reserve_continuation()`。获得的只移动许可可投递一次，也可析构归还。普通队列已满或已经 `close()` 时，已有许可仍能投递有效任务。关闭后宿主继续轮询，直至 `state() == executor_state::stopped`；未使用的许可、正在发布或执行的任务均会推迟排空。销毁前必须结束所有并发访问，排空任务并归还许可。
 
 [公开接口](../../include/caors/execution/manual_executor.h) · [重试与关闭用例](../../tests/execution/manual_executor/manual_executor_test.cpp)
 
 ## Execution 线程池
 
-`execution::thread_pool` 接受 `thread_pool_options`。指定后台线程数、普通队列容量、续体容量和长期内存资源；可选的 `thread_name` 给 worker 设置调试名称，最多使用 15 字节的完整 UTF-8 前缀。任务按发布顺序出队，多个 worker 的执行和完成顺序取决于调度。
+`execution::thread_pool` 接受 `thread_pool_options`。可指定后台线程数、普通队列容量、续体策略和长期内存资源；可选的 `thread_name` 给 worker 设置调试名称，最多使用 15 字节的完整 UTF-8 前缀。任务按发布顺序出队，多个 worker 的执行和完成顺序取决于调度。
 
 ```cpp
 using namespace caors::execution;
@@ -60,7 +63,7 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 
 ## Execution 定时器
 
-`execution::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，因此目标须配置续体容量。返回 `submit_error::full` 或 `closed` 时，调用方仍持有任务。
+`execution::timer_service timers{64}` 为最多 64 项在途定时任务预留存储。用 `timers.schedule_at(deadline, executor_ref{target}, std::move(item))` 安排一次回调，截止时间使用 `std::chrono::steady_clock`。接纳时同时取得目标的一个续体席位，预约遵循目标的续体策略。接纳失败时，调用方仍持有任务。
 
 - **到期**。服务把工作项投递给指定的执行器。目标关闭后仍能接收先前预留的投递。手动执行器需要另行调用 `target.poll()` 运行回调。
 - **取消**。`timers.cancel(handle)` 返回 `true` 表示取回了待调度任务。三参数 `schedule_at` 直接归还许可；若通过第四个参数提供了取消回调，主动取消或关闭服务会使用这张许可，将取消回调排到原执行器。若到期方已经取走任务，取消返回 `false`。句柄只在原服务存活期间使用。当前实现使用最小堆调度到期任务，按句柄取消需要线性时间。
@@ -76,13 +79,35 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 - **取结果**。在同一运行时中用 `co_await std::move(handle)` 取得一次结果。宿主可先检查 `ready()`，再用 `std::move(handle).get()` 读取；未完成时读取报错。业务错误可作为 `task<result<T, E>>` 的值返回。未捕获异常在读结果时重抛；无人观察的异常在最后一个结果所有者释放时交给运行时配置的处理函数，默认终止。
 - **切换执行器**。子任务继承父环境，`co_await async::schedule_on{target}` 显式切换。切换前取得目标席位，并在需要时预留返回父执行器的席位。预留失败时返回提交错误，协程仍在原执行器上。等待未完成的操作也需要一个续体席位，预留失败通过等待表达式报告错误。
 - **取消与关闭**。`handle.request_cancel()` 只向这项操作请求取消，`runtime.request_cancel()` 向整组根任务请求取消。尚未开始的协程在首次调度时跳过协程体并释放帧；运行中的协程可通过 `co_await async::this_coro::cancellation_token{}` 取得令牌并自行清理。确认取消后读取结果会抛出 `operation_cancelled`。关闭接纳后继续驱动执行器并兑现外部生产者，直到 `runtime.drained()`。
-- **所有权**。运行时和借用的执行器须活过相关工作；运行时配置的内存资源和实现模块还须活过最后一个结果句柄、回调及其释放过程。默认使用 C++ 协程帧分配，操作状态与等待者列表使用配置的内存资源。禁用异常时，读取失败结果会触发致命诊断。
+- **所有权**。运行时和借用的执行器须活过相关工作；运行时配置的内存资源和实现模块还须活过最后一个结果句柄、回调及其释放过程。协程帧的资源在创建任务时选定，操作状态与等待者列表使用运行时配置的资源。禁用异常时，读取失败结果会触发致命诊断。
+
+### 协程帧的内存资源
+
+普通 `task<T>` 在需要动态分配帧时使用 `caors::memory::default_resource()`。要把某个脚本的帧计入专用内存预算，可在协程签名中声明一个按值传递的 `caors::async::frame_resource` 形参，调用方直接传入 PMR 资源。普通业务参数可以继续使用 `memory_resource&`。
+
+```cpp
+caors::async::task<int> read_texture(caors::async::frame_resource,
+                                     caors::async::shared_operation<int> texture) {
+  co_return *(co_await texture);
+}
+
+auto task = read_texture(scene_memory, texture);
+auto handle = scene.spawn(std::move(task), game_executor);
+```
+
+资源只负责这次调用产生的帧。子协程在各自创建时选择资源。启用异常时，创建帧所需的分配失败会在调用点抛出 `std::bad_alloc`，此时任务尚未提交。编译器省略动态分配时，资源不会收到该次分配请求。
+
+动态帧分配按默认 new 对齐和 promise 对齐两者中的较大值申请。C++20 的协程分配接口没有传入局部变量所需的额外对齐；若跨挂起点保存此类对象，请单独按所需对齐分配对象并在帧中持有它。
+
+显式资源须活到帧销毁，并支持实际分配、释放的线程。未提交任务由持有者释放；已启动的根任务在结果句柄就绪前释放帧。若资源只供场景使用，销毁前须先排空场景并销毁另外持有的未提交任务。
 
 ### 等待一组工作
 
 用 `auto group = runtime.root_scope().make_child()` 建立子作用域。用 `group.spawn(...)` 启动任务，用 `make_completion<T>(group)` 登记属于该组的外部工作。每项工作同时计入所有祖先。父级关闭后，后代也会拒绝新工作；父级请求取消会向后代传播。父作用域须活过子作用域，作用域析构前须排空。
 
 父任务可先调用 `group.close()`，再 `co_await group.join()`。组内任务、后代任务和外部生产者都完成清理后，每个等待方回到自己的执行器。空组可以立即返回；接纳仍开放时，返回后可能再有新工作加入。等待期间请求取消仍会等到清理结束。等待自身或祖先会形成自等待，因此和跨运行时等待一样，会报告 `std::logic_error`。任务异常仍由各自的 `join_handle` 读取。
+
+场景脚本登记在各自场景的子作用域，共享资源加载登记在资源管理器的作用域。卸载场景时，宿主先调用 `scene.close()` 和 `scene.request_cancel()`，继续驱动游戏执行器，由场景外的任务等待 `co_await scene.join()`。汇合后即可销毁场景对象，其他场景仍可使用同一份加载结果。正在运行的脚本到达取消检查点或自然返回后才能排空，卸载可能跨帧。[场景卸载用例](../../tests/async/runtime/runtime_test.cpp)
 
 ### 睡眠与超时
 
@@ -105,6 +130,8 @@ serial_executor edits{executor_ref{pool}, 4, 1};
 包含 `caors/async/completion.h`。`make_completion<T>(runtime)` 返回唯一生产端和可复制的等待端。外部线程调用 `try_set_value`、`try_set_exception` 或 `try_set_cancelled`，只有第一个终态生效。每个已挂起的等待者通过自己的预留许可回到等待时的执行器。提前完成的结果可直接读取。多个等待者共享只读结果，非 void 类型返回 `std::shared_ptr<const T>`。宿主异步回调通过这个入口接入，以便运行时统一管理挂起帧。
 
 两个任务等待同一次外部读取时，取消其中一个任务会唤醒该任务，在其执行器上通过 `operation_cancelled` 结束本次等待。另一个任务仍可收到读取结果。若结果已经发布，即使等待者尚未恢复，仍读取该结果。即使最后一个等待者撤回，运行时也继续将外部生产者计入活动操作，直到生产端报告终态或放弃完成权。生产端应由实际掌管外部工作的对象持有至完成或确认取消。
+
+在游戏协程中等待一次信号或派发器通知见[在协程中等待下一次事件](events.md#在协程中等待下一次事件)。
 
 ## 从旧 Tasks 迁移
 

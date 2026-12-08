@@ -10,6 +10,9 @@ class registration_category final : public std::error_category {
 public:
   const char* name() const noexcept override { return "caors.meta.registration"; }
   std::string message(int value) const override {
+    if (value == 6) {
+      return "already exists"; // 旧诊断仍可按原数值解码。
+    }
     switch (static_cast<registration_errc>(value)) {
     case registration_errc::success:
       return "success";
@@ -23,8 +26,6 @@ public:
       return "missing type";
     case registration_errc::not_found:
       return "not found";
-    case registration_errc::already_exists:
-      return "already exists";
     case registration_errc::duplicate_id:
       return "duplicate id";
     case registration_errc::duplicate_name:

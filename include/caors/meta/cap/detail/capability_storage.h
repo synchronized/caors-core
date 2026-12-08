@@ -3,8 +3,9 @@
 
 #pragma once
 
+#include "caors/identity/type_id.h"
+#include "caors/memory/default_resource.h"
 #include "caors/memory/unique_ptr.h"
-#include "caors/base/type_id.h"
 
 #include <type_traits>
 #include <utility>
@@ -48,8 +49,7 @@ template <typename Capability>
   using capability_type = std::remove_cv_t<std::remove_reference_t<Capability>>;
   using storage_type = owned_capability<capability_type>;
 
-  memory::memory_resource* resolved =
-      resource != nullptr ? resource : &base::default_resource();
+  memory::memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
   auto* storage = memory::make<storage_type>(resolved, capability_type{std::move(capability)});
   std::unique_ptr<storage_type, memory::erased_deleter<owned_capability_base>> result{storage};
   result.get_deleter().reset(resolved, [](void* user_data, void* value) noexcept {

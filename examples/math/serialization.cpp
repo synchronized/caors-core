@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
+#include "caors/integration/math_serialization.h"
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
-#include "caors/serialization/math_records.h"
 #include <iostream>
 
 namespace {
@@ -22,7 +22,7 @@ int main() {
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  if (ser::register_math_records(types) ||
+  if (integration::register_math_records(types) ||
       types.type<camera_config>(guid::literal("e7ea1257-d020-423a-a88a-20670a5f11b2"))
           .metadata(ser::record{ser::record_policy::all, 1})
           .property<&camera_config::position>("position")

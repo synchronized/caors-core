@@ -43,7 +43,7 @@ struct model<enumeration, Traits> {
         return true;
       };
     for (const auto& [name, value] : entries)
-      b.data.entries.push_back({base::string_name{name}, Traits::read(value)});
+      b.data.entries.push_back({identity::string_name{name}, Traits::read(value)});
     return b;
   }
 };

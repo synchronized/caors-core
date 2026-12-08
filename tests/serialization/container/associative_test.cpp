@@ -14,25 +14,25 @@ TEST_CASE("serialization - deserializes hash map fields from dictionaries", "[se
       caors::guid::literal("2d9a6dca-30f4-52ab-959a-44d9c8fc03b0"), "labels");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::map_entry> entries;
-  entries.push_back(caors::core::map_entry{
-      caors::core::value(std::int64_t{1}),
-      caors::core::value(std::string_view{"one"}),
+  caors::containers::vector<caors::data::map_entry> entries;
+  entries.push_back(caors::data::map_entry{
+      caors::data::value(std::int64_t{1}),
+      caors::data::value::text("one").value(),
   });
-  entries.push_back(caors::core::map_entry{
-      caors::core::value(std::int64_t{2}),
-      caors::core::value(std::string_view{"two"}),
+  entries.push_back(caors::data::map_entry{
+      caors::data::value(std::int64_t{2}),
+      caors::data::value::text("two").value(),
   });
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "labels",
-      caors::core::value::map(entries).value(),
+      caors::data::value::map(entries).value(),
   });
 
   map_actor actor{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::core::value::record(type.guid(), members).value());
+                                        caors::data::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.labels.size() == 2);
@@ -71,19 +71,19 @@ TEST_CASE("serialization - deserializes hash set fields from arrays", "[serializ
       caors::guid::literal("ea810e9b-07eb-5281-9e2b-e4d471f779ed"), "ids");
   const auto plan = plans.find(type).value();
 
-  caors::vector<caors::core::map_entry> ids;
-  ids.push_back({caors::core::value(std::int64_t{1}), {}});
-  ids.push_back({caors::core::value(std::int64_t{2}), {}});
+  caors::containers::vector<caors::data::map_entry> ids;
+  ids.push_back({caors::data::value(std::int64_t{1}), {}});
+  ids.push_back({caors::data::value(std::int64_t{2}), {}});
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "ids",
-      caors::core::value::map(ids).value(),
+      caors::data::value::map(ids).value(),
   });
 
   set_actor actor{};
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, actor),
-                                        caors::core::value::record(type.guid(), members).value());
+                                        caors::data::value::record(type.guid(), members).value());
 
   REQUIRE(result.succeeded());
   REQUIRE(actor.ids.size() == 2);
@@ -104,26 +104,26 @@ TEST_CASE("serialization - generic associative traits work without type registra
   const auto plan = plans.find(type).value();
 
   custom_map_actor actor{};
-  actor.labels.values.emplace(6, caors::string{"six"});
+  actor.labels.values.emplace(6, caors::containers::string{"six"});
 
   const auto json = caors::serialization::json::encode(plan, actor);
   REQUIRE(json);
   CHECK(*json == R"({"labels":[[6,"six"]]})");
 
-  caors::vector<caors::core::map_entry> entries;
-  entries.push_back(caors::core::map_entry{
-      caors::core::value(std::int64_t{10}),
-      caors::core::value(std::string_view{"ten"}),
+  caors::containers::vector<caors::data::map_entry> entries;
+  entries.push_back(caors::data::map_entry{
+      caors::data::value(std::int64_t{10}),
+      caors::data::value::text("ten").value(),
   });
 
-  caors::vector<caors::core::record_field> members;
-  members.push_back(caors::core::record_field{
+  caors::containers::vector<caors::data::record_field> members;
+  members.push_back(caors::data::record_field{
       "labels",
-      caors::core::value::map(entries).value(),
+      caors::data::value::map(entries).value(),
   });
 
   custom_map_actor decoded{};
-  const auto dom_value = caors::core::value::record(type.guid(), members).value();
+  const auto dom_value = caors::data::value::record(type.guid(), members).value();
   const auto result = plan.restore_into(caors::meta::make_any_ref(type, decoded), dom_value);
 
   REQUIRE(result.succeeded());
@@ -164,8 +164,8 @@ TEST_CASE("serialization - roundtrips std map fields", "[serialization]") {
   const auto plan = plans.find(type).value();
 
   ordered_map_actor actor{};
-  actor.labels.emplace(2, caors::string{"two"});
-  actor.labels.emplace(1, caors::string{"one"});
+  actor.labels.emplace(2, caors::containers::string{"two"});
+  actor.labels.emplace(1, caors::containers::string{"one"});
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
@@ -222,7 +222,7 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
   const auto plan = plans.find(type).value();
 
   map_actor actor{};
-  actor.labels.emplace(7, caors::string{"seven"});
+  actor.labels.emplace(7, caors::containers::string{"seven"});
 
   const auto text = caors::serialization::json::encode(plan, actor);
   REQUIRE(text);
@@ -230,7 +230,7 @@ TEST_CASE("serialization - serializes hash map fields as dictionaries", "[serial
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
-  const caors::core::record_field* labels = value->find_field("labels");
+  const caors::data::record_field* labels = value->find_field("labels");
   REQUIRE(labels != nullptr);
   REQUIRE(labels->content.as_map());
   REQUIRE(labels->content.as_map()->entries.size() == 1);
@@ -258,7 +258,7 @@ TEST_CASE("serialization - serializes hash set fields as arrays", "[serializatio
 
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value.succeeded());
-  const caors::core::record_field* ids = value->find_field("ids");
+  const caors::data::record_field* ids = value->find_field("ids");
   REQUIRE(ids != nullptr);
   REQUIRE(ids->content.as_map());
   REQUIRE(ids->content.as_map()->entries.size() == 1);

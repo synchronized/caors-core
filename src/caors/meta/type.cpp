@@ -2,18 +2,26 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/type.h"
-#include "caors/meta/construction.h"
 #include "detail/method/access.h"
 #include "detail/property/access.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/detail/type_data.h"
-#include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/type/resolve_native_type.h"
 #include "caors/meta/method.h"
+#include "caors/meta/native_type_ops.h"
 #include "caors/meta/property.h"
 #include "caors/meta/registry.h"
 #include "detail/registry_state.h"
 
 namespace caors::meta {
+namespace {
+// 冻结前尚未建立继承索引，成员查找只沿唯一的直接基类逐级向上。
+type single_base(type owner) {
+  const auto bases = owner.bases();
+  return bases.size() == 1 ? bases.front() : type{};
+}
+} // namespace
+
 bool type::valid() const noexcept { return native_ != nullptr; }
 
 const core::storage_ops* type::storage_ops() const noexcept {
@@ -24,16 +32,27 @@ const native_type_ops* type::native_ops() const noexcept {
   return native_ ? &native_->native : nullptr;
 }
 
+std::size_t type::size() const noexcept { return native_ ? native_->size : 0; }
+
+std::size_t type::alignment() const noexcept { return native_ ? native_->alignment : 0; }
+
+bool type::value_constructible() const noexcept {
+  const auto* native = native_ops();
+  return storage_ops() && native && native->value_construct;
+}
+
 type_id type::id() const noexcept {
   return native_ ? native_->id : data_ ? data_->id : type_id{};
 }
 
-base::string_name type::name() const noexcept {
-  return data_ ? data_->name : native_ ? native_->name : base::string_name{};
+identity::string_name type::name() const noexcept {
+  return data_     ? data_->name
+         : native_ ? native_->resolve_name({}).value_or(identity::string_name{})
+                   : identity::string_name{};
 }
 
-base::guid type::guid() const noexcept {
-  return data_ ? data_->guid : native_ ? native_->guid : base::guid{};
+identity::guid type::guid() const noexcept {
+  return data_ ? data_->guid : native_ ? native_->guid : identity::guid{};
 }
 
 type detail::project_member(type owner, const parent_cast_ops* first, std::size_t i) {
@@ -46,30 +65,12 @@ base_range type::bases() const noexcept {
   return record ? base_range{*this, record->bases()} : base_range{};
 }
 
-type_id type::parent_id() const noexcept {
-  const detail::type_data* data = detail::type_access::registered_data_of(*this);
-  return data != nullptr ? data->parent_id() : type_id::invalid();
-}
-
-type type::parent() const noexcept {
-  if (registry_ == nullptr || !parent_id()) {
-    return {};
-  }
-
-  return registry_->find_type(parent_id());
-}
-
 cap::scalar_kind type::scalar() const noexcept {
   const auto* binding = cap::detail::selected_binding<cap::scalar>(*this);
   return binding ? binding->ops.kind : cap::scalar_kind::none;
 }
 
 bool type::is_scalar() const noexcept { return scalar() != cap::scalar_kind::none; }
-
-std::span<const construction> type::constructions() const noexcept {
-  const auto* record = detail::type_access::registered_data_of(*this);
-  return record ? record->constructions() : std::span<const construction>{};
-}
 
 const metadata_set& type::metadata() const noexcept {
   const auto* record = detail::type_access::registered_data_of(*this);
@@ -85,7 +86,7 @@ property_range type::properties() const noexcept {
   return record ? property_range{*this, record->properties()} : property_range{};
 }
 
-property type::find_property(base::string_name property_name, member_search search) const {
+property type::find_property(identity::string_name property_name, member_search search) const {
   if (!property_name) {
     return {};
   }
@@ -105,8 +106,7 @@ property type::find_property(base::string_name property_name, member_search sear
                  : property{};
   }
 
-  type base = parent();
-  while (base) {
+  for (type base = single_base(*this); base; base = single_base(base)) {
     const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
       property found =
@@ -115,15 +115,13 @@ property type::find_property(base::string_name property_name, member_search sear
         return found;
       }
     }
-
-    base = base.parent();
   }
 
   return {};
 }
 
 property type::find_property(std::string_view property_name, member_search search) const {
-  const std::optional<base::string_name> interned_name = base::string_name::find(property_name);
+  const std::optional<identity::string_name> interned_name = identity::string_name::find(property_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -141,7 +139,7 @@ method_range type::methods() const noexcept {
   return record ? method_range{*this, record->methods()} : method_range{};
 }
 
-overload_set type::find_method(base::string_name method_name, member_search search) const {
+overload_set type::find_method(identity::string_name method_name, member_search search) const {
   if (!method_name) {
     return {};
   }
@@ -160,8 +158,7 @@ overload_set type::find_method(base::string_name method_name, member_search sear
     }
   }
 
-  type base = parent();
-  while (base) {
+  for (type base = single_base(*this); base; base = single_base(base)) {
     const detail::type_data* base_data = detail::type_access::registered_data_of(base);
     if (base_data != nullptr) {
       overload_set found =
@@ -170,15 +167,13 @@ overload_set type::find_method(base::string_name method_name, member_search sear
         return found;
       }
     }
-
-    base = base.parent();
   }
 
   return {};
 }
 
 overload_set type::find_method(std::string_view method_name, member_search search) const {
-  const std::optional<base::string_name> interned_name = base::string_name::find(method_name);
+  const std::optional<identity::string_name> interned_name = identity::string_name::find(method_name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -197,7 +192,7 @@ nested_type_range type::nested_types() const noexcept {
   return record ? nested_type_range{*this, record->nested_types()} : nested_type_range{};
 }
 
-type type::find_nested(base::string_name nested_name) const {
+type type::find_nested(identity::string_name nested_name) const {
   if (registry_ == nullptr || !nested_name) {
     return {};
   }
@@ -209,7 +204,7 @@ type type::find_nested(base::string_name nested_name) const {
 }
 
 type type::find_nested(std::string_view nested_name) const {
-  const std::optional<base::string_name> interned_name = base::string_name::find(nested_name);
+  const std::optional<identity::string_name> interned_name = identity::string_name::find(nested_name);
   if (!interned_name.has_value()) {
     return {};
   }

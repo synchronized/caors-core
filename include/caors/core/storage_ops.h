@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/memory_resource.h"
+#include "caors/memory/memory_resource.h"
 
 #include <cstddef>
 #include <memory>
@@ -13,7 +13,7 @@
 namespace caors::core {
 /** @brief 在调用方提供的存储上管理对象寿命。回调所在模块须活过所有借用者。 */
 struct storage_ops {
-  using copy_fn = void (*)(void*, const void*, memory_resource*);
+  using copy_fn = void (*)(void*, const void*, caors::memory::memory_resource*);
   std::size_t size;
   std::size_t alignment;
   void (*destroy)(void*) noexcept;

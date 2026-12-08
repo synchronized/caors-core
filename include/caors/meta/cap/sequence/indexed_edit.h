@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/native_type_ops_model.h"
+#include "caors/meta/detail/type/native_ops_model.h"
 
 #include <algorithm>
 #include <cstddef>

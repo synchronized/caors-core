@@ -86,17 +86,17 @@ Facade，分别通过 `can_encode()` 和 `can_decode()` 查询方向。调用 `t
 
 新代码可以直接包含 `caors/meta.h` 使用完整类型元数据 API；如果只需要局部能力，也可以包含对应子头文件：
 
-- `caors/base/type_id.h` 提供进程内的 `type_id`。
-- `caors/base/compiler_type_name.h` 提供编译期类型名称查询。
-- `caors/base/guid.h`：`guid` 稳定类型标识。
-- `caors/core/type_name.h` 和 `caors/core/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
+- `caors/identity/type_id.h` 提供进程内的 `type_id`。
+- `caors/identity/compiler_type_name.h` 提供编译期类型名称查询。
+- `caors/identity/guid.h`：`guid` 稳定类型标识。
+- `caors/identity/type_name.h` 和 `caors/identity/type_guid.h` 提供类型名称与稳定 GUID 的独立声明。
 - 各能力目录（如 `caors/meta/cap/sequence/traits.h`）提供对应容器的 traits 主模板。
 - `caors/meta/type.h`：`meta::type` 只读类型视图和类型语义枚举。
 - `caors/meta/construction.h`：`meta::construction` 表示已登记的构造或工厂签名，可通过其 `invoke()` 调用。
-- `caors/meta/query.h`：`meta::resolve<T>()`、`meta::find<T>(registry)` 等查询入口。
-- `caors/registration.h`：`registration::type_<T>(registry, name)` 和 `registration::enum_<T>(registry, name)` 跨模块注册入口。
+- `caors/meta/resolve.h`：`meta::resolve<T>()`，以及在指定注册表中解析原生类型的重载。
+- `caors/meta/registration.h`：`meta::registration::type_<T>(registry, name)` 和 `meta::registration::enum_<T>(registry, name)` 跨模块注册入口。
 - `caors/meta/property.h`、`caors/meta/method.h`：属性和成员方法只读视图。
-- `caors/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
+- `caors/meta/registration/type_builder.h`：普通类型的属性、方法、能力和元数据注册。
 - `caors/meta/cap/contract.h` 和 `caors/meta/cap/info.h` 提供能力身份与可选稳定描述。Proxy 协议生成器位于 `caors/meta/cap/proxy.h`。
 - `caors/meta/cap/facade_base.h`：提供类型级协议句柄和宿主绑定。
 - `caors/meta/cap/scalar.h` 提供标量类型查询和实例读写视图。
@@ -114,15 +114,13 @@ Meta 注册使用 `string_name::intern(text)` 保存名称，按文本查找已�
 
 ### type_id
 
-`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Base 和 Meta 共享同一类型编号表。通过 `<caors/base/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
+`type_id` 是单一 CAORS Runtime 内递增的运行期类型编号，零表示无效。Identity 和 Meta 共享同一类型编号表。通过 `<caors/identity/type_id.h>` 的 `caors::type_id_of<T>()` 可直接取得编号，无须先登记反射信息。
 查询忽略顶层 cv/ref，保留指针目标和模板实参的限定符。`void` 返回无效编号。
 
-宿主和 DLL 须使用兼容工具链与 ABI、同一份 Runtime，并共享一致的命名类型定义。
-Runtime 复制归一化类型的编译器名称，并在共享运行时按名称集中取号。
-调用方负责保证类型定义一致。存档等跨运行场景使用显式稳定 GUID。
+普通类型的编号属于当前二进制映像的本次加载。同一类型跨翻译单元共用一个槽位，实际卸载后重新加载会获得新的私有编号。两个插件可以在同一注册表登记各自的同名 C++ 类型，注册名称仍须各自唯一。
 
 ```cpp
-caors::registration::type_<player>(registry, "game.player");
+caors::meta::registration::type_<player>(registry, "game.player");
 caors::type_id id = caors::type_id_of<player>();
 ```
 
@@ -138,21 +136,17 @@ caors::type_id id = registry.resolve("game.player").id();
 `type_id` 适合当前进程内的运行期查找，不适合作为序列化长期稳定 ID。需要长期稳定身份时使用
 `guid`。
 
-在 DLL 或插件边界，只要 host 和插件动态链接同一份 CAORS runtime，并使用相同编译器主版本、
-标准库 ABI、公共类型定义和 CAORS 配置，同一 C++ 类型会获得相同 `type_id`。分别静态链接多份
-CAORS runtime 的 DLL 不属于这一保证范围。跨进程或存档数据里的稳定身份仍使用 `guid`，
-必要时再结合类型名和版本迁移策略。完整约束见 [DLL 与插件使用规范](../guides/plugin-integration.md)。
+共同业务类型和自定义能力在首次查询前绑定宿主签发的键。Runtime 提供基础标量、GUID、驻留名称和底座内建协议的身份；具体容器类型按普通类型处理。插件与宿主须使用一致的类型定义、工具链、ABI 并共享同一 Runtime。[插件绑定示例](../guides/plugin-integration.md#共享原生类型)
 
-注册 C++ 类型时，注册表还会记录 `typeid(T) -> type_id` 的进程内映射。该映射供运行期 RTTI
-辅助查询，仅在当前进程和兼容的 ABI 内有效。类型身份由共享的 `type_id` 表达。
+已知 C++ 类型时可用 `registry.find_type<T>()` 查询；持有 CAORS 运行期编号时可用 `registry.find_type(id)` 查询。
 
 ### 稳定类型 GUID
 
-稳定类型身份直接使用定义在 `caors/base/guid.h` 的 `caors::guid`。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
+稳定类型身份直接使用定义在 `caors/identity/guid.h` 的 `caors::guid`。它用于序列化、存档、资源引用和插件边界等需要长期稳定识别类型的场景。
 
 ```cpp
 auto guid = caors::guid::parse("5ed39a97-7b20-4d87-86ac-e62a4a615b10");
-caors::registration::type_<player>(registry, "game.player")
+caors::meta::registration::type_<player>(registry, "game.player")
     .guid(*guid);
 ```
 
@@ -172,7 +166,7 @@ meta 类型记录由所属注册表内部保存，普通代码不直接构造或
 - `guid`
 - `size`
 - `alignment`
-- `parent_id`
+- `bases()`（已登记的直接基类）
 - `is_object`
 
 `meta::type` 是当前类型系统的公共视图。`meta::resolve<T>()` 和 `caors::type_id_of<T>()`
@@ -181,11 +175,11 @@ meta 类型记录由所属注册表内部保存，普通代码不直接构造或
 `is_object()` 表示该类型是否是已注册 `meta::object` 或其派生类型；对象生命周期和工厂入口仍由
 `objects` 模块提供。
 `registry.resolve(type_id_of<T>())` 查询该代已发布的记录，未登记时返回空视图。属性、父类、元数据和显式能力绑定均来自该记录。
-`registration::type_<T>(registry, "name")` 链式 builder 在 `commit()` 时一次性发布完整类型数据；发布后的
+`meta::registration::type_<T>(registry, "name")` 链式 builder 在 `commit()` 时一次性发布完整类型数据；发布后的
 `type_data` 不再通过 builder 修改。已有 `meta::type` 视图引用稳定注册数据，重复提交同一类型会返回重复错误。
 属性和成员方法也挂在同一份类型数据上，应在同一次注册提交前通过构建器直接登记。
 
-已知 C++ 类型时，`caors::base::compiler_type_name<T>()` 返回对静态签名文本的借用，保留传入类型的 cv/ref 和数组维度。它可以在编译期使用。拼写可能随工具链和 ABI 改变。
+已知 C++ 类型时，`caors::identity::compiler_type_name<T>()` 返回对静态签名文本的借用，保留传入类型的 cv/ref 和数组维度。它可以在编译期使用。拼写可能随工具链和 ABI 改变。
 
 `meta::type` 是对外查询返回的只读视图：
 
@@ -206,12 +200,12 @@ struct actor {
   int add_health(int value);
 };
 
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .property("health", &actor::health)
     .method("add_health", &actor::add_health)
     .commit();
 
-caors::meta::type type = caors::meta::find<actor>(registry);
+caors::meta::type type = registry.find_type<actor>();
 caors::meta::property health = type.find_property("health");
 caors::meta::method add_health = type.find_method("add_health").single();
 ```
@@ -236,7 +230,7 @@ if (const int* health = result.try_get<int>()) {
 `meta::member_search::include_bases`；同名成员由子类优先返回，遍历 API 仍只遍历本类型成员：
 
 ```cpp
-auto inherited_id = caors::meta::find<player>(registry).find_property(
+auto inherited_id = registry.find_type<player>().find_property(
     "id", caors::meta::member_search::include_bases);
 ```
 
@@ -244,7 +238,7 @@ auto inherited_id = caors::meta::find<player>(registry).find_property(
 未注册类型仍可以作为 C++ 类型视图参与 value、反射字段和序列化内部调度。需要查询类型信息时使用
 `meta::type`。
 
-类型查询按用途分为两条路径：
+游戏侧通过 `resolve` 取得类型视图。
 
 - `meta::resolve<T>()` 返回无注册代的原生类型视图，提供布局、原生操作和固有能力。
 - 持有冻结代 `registry_ref r` 时，`r.resolve<T>()` 返回本代的类型视图，未登记的类型仍可使用固有能力。
@@ -253,12 +247,12 @@ auto inherited_id = caors::meta::find<player>(registry).find_property(
 - 已有运行期类型视图时，用 `r.resolve(source_type)` 换到目标代。已有对象借用时，用
   `meta::make_any_ref(r, source_ref)` 取得同一地址、同一读写权限的新借用。两个入口都只使用目标代的登记信息；
   目标代未登记时回退到原生描述。使用新借用期间须保持对象、目标注册代及其依赖的原生代码有效。
-- `meta::find<T>(registry)` / `meta::find(registry, name/guid)`：查询已注册类型。需要稳定名称、GUID、父类型、
-  factory、反射属性、方法、metadata 或动态 capability 时使用这个入口；未注册 C++ 类型返回空视图。
+
+注册代码可用 `registry.find_type<T>()` 或 `registry.find_type(id/guid/name)` 检查登记结果。未登记时返回空视图。
 
 `meta::type::scalar()` 暴露基础标量语义，覆盖 bool、字符、整数、浮点和常见字符串类型。
 `std::int32_t` 与平台上的 32 位 `int` 如果是同一个 C++ 类型，会自然解析为同一个 type id；
-`std::string` 和 `caors::string` 是不同 C++ 类型，但都报告为字符串标量。标量语义不等价于
+`std::string` 和 `caors::containers::string` 是不同 C++ 类型，但都报告为字符串标量。标量语义不等价于
 显式 meta 注册，它只用于 value、序列化和工具层的默认类型擦除转换。
 
 ### 显式注册表
@@ -267,20 +261,20 @@ auto inherited_id = caors::meta::find<player>(registry).find_property(
 
 ```cpp
 caors::meta::registry registry;
-caors::registration::type_<actor>(registry, "game.actor").commit();
-auto type = caors::meta::find<actor>(registry);
+caors::meta::registration::type_<actor>(registry, "game.actor").commit();
+auto type = registry.find_type<actor>();
 ```
 
 `meta::resolve<T>(registry)` 为尚未登记的类型生成属于该注册表的原生视图；无参 `resolve<T>()` 返回无注册代的原生视图。
 
 ### 类型名称与注册
 
-`core::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
+`identity::declared_type_name<int>()` 返回 `"int"`。业务类型可以声明默认名称，或在注册时提供名称。静态声明和注册代分别维护；按名称查找已登记类型时使用 `registry.resolve(name)`。[类型名称与稳定 GUID](traits.md#类型名称与稳定-guid)
 
 也可以使用 RTTR 风格入口：
 
 ```cpp
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .guid(*guid)
     .commit();
 ```
@@ -288,7 +282,7 @@ caors::registration::type_<actor>(registry, "game.actor")
 如果类型需要表达 C++ 继承关系，推荐使用 typed parent 注册：
 
 ```cpp
-caors::registration::type_<player>(registry, "game.player")
+caors::meta::registration::type_<player>(registry, "game.player")
     .parent<actor>()
     .commit();
 ```
@@ -297,7 +291,7 @@ caors::registration::type_<player>(registry, "game.player")
 
 使用 `meta::registry_builder` 时，可以连续调用 `.base<Left>().base<Right>()` 登记多个公开、无歧义的直接基类。派生类型和基类可以按任意顺序提交。若 `build()` 时基类仍缺失，诊断为 `missing_parent`，`target` 是派生类型，`related` 是缺失的直接基类。补交该基类即可重新构建。
 
-冻结后，`type.bases()` 按登记顺序借用直接基类；恰有一个直接基类时，`parent()` 和 `parent_id()` 返回该基类。冻结为每个可达基类保存地址转换路径，包括只有一条路径的虚基类。指向同一祖先的多条反射路径（含虚菱形）使冻结返回 `inconsistent_type`，诊断中的 `target` 和 `related` 分别标识派生类型和重复可达的祖先。
+`type.bases()` 按登记顺序返回直接基类视图。从每个视图的 `id()` 可取得其运行期类型标识。冻结为每个可达基类保存地址转换路径，包括只有一条路径的虚基类。指向同一祖先的多条反射路径（含虚菱形）使冻结返回 `inconsistent_type`，诊断中的 `target` 和 `related` 分别标识派生类型和重复可达的祖先。
 
 继承属性的名称须在派生类型的有效属性集合中唯一。查询继承方法时，派生声明遮蔽其祖先的同名方法组；若独立基类各自声明同名方法，从派生类型查询得到空方法组，调用方可从具体基类显式取得方法并传入派生对象。
 
@@ -310,19 +304,19 @@ struct outer {
   enum class kind { local };
 };
 
-caors::registration::type_<outer::inner>(registry, "game.outer.inner").commit();
-caors::registration::enum_<outer::kind>(registry, "game.outer.kind").commit();
+caors::meta::registration::type_<outer::inner>(registry, "game.outer.inner").commit();
+caors::meta::registration::enum_<outer::kind>(registry, "game.outer.kind").commit();
 
-caors::registration::type_<outer>(registry, "game.outer")
+caors::meta::registration::type_<outer>(registry, "game.outer")
     .nested<outer::inner>("inner")
-    .nested("kind", caors::meta::find<outer::kind>(registry))
+    .nested("kind", registry.find_type<outer::kind>())
     .commit();
 
-caors::meta::type outer_type = caors::meta::find<outer>(registry);
+caors::meta::type outer_type = registry.find_type<outer>();
 caors::meta::type inner_type = outer_type.find_nested("inner");
 ```
 
-`nested_types()` 返回借用的 `nested_type_range`（包含 `caors/meta/member_range.h`）。按登记顺序遍历时，每项给出本地短名 `name` 和同一注册代的目标 `type`。范围只枚举本类型的声明，`at(i)` 越界时两者均为空。
+`nested_types()` 返回借用的 `nested_type_range`。按登记顺序遍历时，每项给出本地短名 `name` 和同一注册代的目标 `type`。范围只枚举本类型的声明，`at(i)` 越界时两者均为空。
 `find_nested(name)` 按 owner 内部使用的短名查询。nested 目标必须已经注册，否则提交返回
 `meta::registration_errc::missing_type`。nested 关系不会把 owner 和 nested 类型合并成同一个生命周期单元，也不会隐式注册
 nested 类型。
@@ -332,10 +326,10 @@ nested 类型。
 宿主可以为运行期对象登记接收结果资源的工厂。
 
 ```cpp
-void* construct_player(caors::memory_resource* resource);
-void destroy_player(caors::memory_resource* resource, void* value) noexcept;
+void* construct_player(caors::memory::memory_resource* resource);
+void destroy_player(caors::memory::memory_resource* resource, void* value) noexcept;
 
-caors::registration::type_<player>(registry, "game.player")
+caors::meta::registration::type_<player>(registry, "game.player")
     .guid(player_guid)
     .parent<actor>()
     .factory(&construct_player, &destroy_player)
@@ -343,7 +337,7 @@ caors::registration::type_<player>(registry, "game.player")
 ```
 
 `.constructor<>()` 登记可反射调用的无参构造。使用 `.factory(construct, destroy)` 时，`destroy` 必须按 `construct` 的分配方式释放对象。
-需要原生值初始化时，调用 `meta::any::default_construct(type, resource)`。反射构造与工厂有各自的登记来源，两者都通过选中的签名调用。
+需要原生值初始化时，调用 `meta::make_any(std::allocator_arg, resource, type)`。反射构造与工厂有各自的登记来源，两者都通过选中的签名调用。
 
 需要按参数创建实例时，可以登记构造签名：
 
@@ -353,7 +347,7 @@ struct actor {
   int health = 0;
 };
 
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .constructor<int>()
     .commit();
 ```
@@ -367,24 +361,24 @@ caors::registration::type_<actor>(registry, "game.actor")
 caors::result<caors::meta::any> instantiate(caors::meta::type type,
                                            caors::meta::construction_source source,
                                            std::span<const caors::meta::argument> args,
-                                           caors::memory_resource* resource) {
-  const auto* signature = type.find_construction(source, args);
+                                           caors::memory::memory_resource* resource) {
+  const auto signature = type.constructions().match(source, args);
   if (!signature)
     return caors::unexpected{caors::error{caors::meta::registration_errc::invalid_argument}};
-  return signature->invoke(type, args, resource);
+  return signature.value().invoke(type, args, resource);
 }
 ```
 
-查询精确匹配类型与引用权限，无匹配或歧义时返回空指针。调用前会重新校验目标和实参；冻结注册代要求参数类型来自同一代。只有实际调用才可能消费通过 `move_arg` 指定的右值。工厂返回的错误透传给调用方。
+查询返回 `meta::construction_match_result`。与方法重载一样，用 `kind()` 读取匹配结果。构造按指定来源精确匹配类型与引用权限，唯一命中返回 `match_kind::exact`，无匹配返回 `none`，多个匹配返回 `ambiguous`。仅在成功后调用 `value()` 取得借用句柄。调用前会重新校验目标和实参；冻结注册代要求参数类型来自同一代。只有实际调用才可能消费通过 `move_arg` 指定的右值。工厂返回的错误透传给调用方。
 
 `meta::resolve<T>()` 取得无注册代的原生视图。`registry.resolve<T>()` 优先使用本代记录，未登记时返回绑定到本代的原生视图。按 ID、名称或 GUID 查询只匹配本代已登记的记录。
-普通业务类型仍应通过 `caors::registration::type_<T>(registry, "name")` 显式注册，通过同一构建器登记属性、类型化元数据和能力，再调用 `commit()` 发布。
+普通业务类型仍应通过 `caors::meta::registration::type_<T>(registry, "name")` 显式注册，通过同一构建器登记属性、类型化元数据和能力，再调用 `commit()` 发布。
 
 ### 普通入口：facade 和 view
 
 普通业务代码优先使用公开 facade，而不是直接操作内部 `type_data` 或 raw ops：
 
-- 类型查询使用 `meta::resolve<T>()` 或 `meta::find<T>(registry)`。
+- 类型查询使用 `meta::resolve<T>()` 或冻结代上的 `registry_ref::resolve`。
 - 类型级顺序容器查询使用 `type.capability<meta::cap::sequence>()`，通过 Facade 读取元素描述和定长信息。
 - 实例级查询使用 `ref.capability<meta::cap::sequence>()`，成功时通过 `view->at(i)` 访问元素位置。
 - 跨 meta / object 的高层访问优先使用 `meta::type`、`meta::any_ref` 和对象模块自己的
@@ -398,9 +392,9 @@ caors::result<caors::meta::any> instantiate(caors::meta::type type,
 
 当前 meta 层按公共 API、注册表和能力三类边界分工：
 
-- `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、`meta::find<T>(registry)`、`registry.resolve(id)` 和
+- `meta::type` 是统一类型视图。调用方通过 `meta::resolve<T>()`、冻结代上的 `registry_ref::resolve` 和
   `meta::type::capability<C>()` 查询类型身份、注册数据和能力。
-- `meta::registry` 是注册后元数据和模块数据索引。只有显式 `registration::type_<T>(registry, "name")` 注册后的类型，
+- `meta::registry` 是注册后元数据和模块数据索引。只有显式 `meta::registration::type_<T>(registry, "name")` 注册后的类型，
   才拥有稳定名称、GUID、父类型关系、属性、方法、对象数据和序列化 Schema 元数据 等全局可查询数据。
 - CAORS 从固定的规范适配生成类型的固有能力。外部协议和覆盖绑定由 Builder 显式安装，随注册代持有。
 
@@ -422,10 +416,10 @@ CAORS 在固有类型描述中装配规范适配。领域模型在宿主创建�
 
 ### 内部结构：type_data 和 ops
 
-每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。
+每种原生对象类型共享一份静态描述，保存 ID、布局、存储和赋值操作、固有能力及包装关系。原生名称优先使用静态声明，容器或指针还可以根据组成类型生成默认名称。原生 GUID 读取独立的静态声明。注册记录借用这个描述，持有本代的属性、方法和显式能力绑定。描述符内部统一通过 `resolve_name(proposed)` 处理注册名与原生默认名，缓存只保存原生默认名。
 显式注册名称或 GUID 与对应的静态声明冲突时，提交返回 `meta::registration_errc::inconsistent_type`。组合名称只作为默认值，例如可以在一个注册代把 `std::vector<int>` 登记为 `game.scores`，该代按 `game.scores` 查找，无上下文的 `meta::resolve<std::vector<int>>().name()` 仍返回 `std.vector<int>`。
 
-省略注册名且类型缺少声明名、组合名时，`builder.type<T>(guid)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。其拼写来自 `base::compiler_type_name<std::remove_cvref_t<T>>()`。
+省略注册名且类型缺少声明名、组合名时，`builder.type<T>(guid)` 和 `builder.extend<T>()` 使用去除顶层 cv/ref 后的编译器名称。其拼写来自 `identity::compiler_type_name<std::remove_cvref_t<T>>()`。
 registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可用性、类型语义和
 固有能力的协议 ID 及绑定可用性；模型不同返回 `meta::registration_errc::inconsistent_type_model`，一致模型保持
 `meta::registration_errc::duplicate_id` 语义。
@@ -440,7 +434,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 覆盖标准绑定的元素映射、键视图或类型配置后，原模型的批量操作自动失效；适配器可以在绑定上提供自己的选择函数。
 手工装配绑定时，`data.select_bulk(binding)` 可返回本绑定的操作表，或返回空指针表示不提供。映射和集合的整批恢复需要同时提供 `first_duplicate` 与 `replace`，前者使用目标容器的键等价规则，返回首个冲突下标或键数。身份序列的 `data.select_replace(sequence, identity)` 还接收位置绑定，只有两者描述同一组元素时才应返回安装函数。自定义表及其回调应活过借用该绑定的注册代。调用方和共享库须用同一版能力头文件重新编译。
 
-`meta/detail/type_descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_data.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
+`meta/detail/type/descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_data.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
 
 #### 能力协议与绑定
 
@@ -452,7 +446,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 
 二元组和 tuple-like 类型通过 `meta::cap::tuple` 的绑定视图访问。元素类型在宿主所属注册表中解析，函数表由 Meta 内部管理。
 
-内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。协议标识 `meta::cap::contract_id<C>()` 直接返回 `type_id_of<C>()`。共享同一运行时的模块通过相同的 Contract 类型查询，多个协议可复用同一函数表类型。诊断名称、稳定 GUID 和版本可通过 `meta::cap::contract_traits<C>` 定义，使用 `meta::cap::contract_info_of<C>()` 读取。
+内置类型描述按固定的协议集合生成固有绑定。外部模块通过 `builder.type<T>(guid).capability<C>(binding).commit()` 向目标注册代安装扩展。该代绑定整体优先；其他注册代仍使用各自的绑定。协议标识 `meta::cap::contract_id<C>()` 直接返回 `type_id_of<C>()`。模块通过内建协议或已显式绑定的共同 Contract 类型查询，多个协议可复用同一函数表类型。诊断名称、稳定 GUID 和版本可通过 `meta::cap::contract_traits<C>` 定义，使用 `meta::cap::contract_info_of<C>()` 读取。
 
 序列元素、映射键值、元组元素和变体分支各自由对应能力描述。关联类型在宿主的注册代中解析。属性保存声明类型的视图，因此容器和包装类型无需
 自身注册为 meta 类型。未注册类型不会拥有反射属性、对象工厂或序列化 Schema 元数据；如果
@@ -460,8 +454,8 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 无静态名称的未注册业务类型名称为空，但仍可通过属性、`any` / `any_ref` 或嵌套容器元素携带的
 `meta::type` 使用布局、值操作和运行期视图能力。
 
-meta 不会因为存在 `core::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
-反射属性列表或多态序列化身份的 C++ 类型仍应通过 `registration::type_<T>(registry, "name")` 显式注册。
+meta 不会因为存在 `identity::type_name_traits<T>` 就在运行期隐式创建业务类型。需要稳定名称、GUID、对象工厂、
+反射属性列表或多态序列化身份的 C++ 类型仍应通过 `meta::registration::type_<T>(registry, "name")` 显式注册。
 
 ### meta::registry
 
@@ -469,7 +463,7 @@ meta 不会因为存在 `core::type_name_traits<T>` 就在运行期隐式创建�
 
 ```cpp
 caors::meta::registry registry;
-caors::error result = caors::registration::type_<actor>(registry, "game.actor").commit();
+caors::error result = caors::meta::registration::type_<actor>(registry, "game.actor").commit();
 ```
 
 注册表只面向 C++ 类型。脚本或动态类型不应直接写入当前注册表，后续应放到独立系统，再由上层 resolver
@@ -481,35 +475,18 @@ registry 使用边界：
   反射属性列表、序列化属性配置或多态构造。
 - 不用 registry：只需要当前 C++ 类型的布局、构造/析构、容器视图、枚举转换、
   静态 capability 或 `any` / `any_ref` 的局部值访问。
-- 模块注册入口应接收已经存在的 `meta::type`，或者由调用方先显式 `registration::type_<T>(registry, "name")` 注册业务
+- 模块注册入口应接收已经存在的 `meta::type`，或者由调用方先显式 `meta::registration::type_<T>(registry, "name")` 注册业务
   类型。序列化等模块不应为了挂载 capability data 隐式创建业务类型注册记录。
 - `meta::resolve<T>()` 始终返回原生视图。在 `registry_ref` 上调用 `resolve(type_id_of<T>())` 可判断本代是否登记了该类型。
-- `meta::find<T>(registry)` 只查询已注册 C++ 类型；未注册类型返回空视图。
-- `meta::find(registry, name)` 和 `meta::find(registry, guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
+- `registry.find_type<T>()` 只查询已注册 C++ 类型；未注册类型返回空视图。
+- `registry.find_type(name)` 和 `registry.find_type(guid)` 只查询已注册类型；未注册类型视图没有稳定 name/guid
   索引。
-- registry 写入推荐集中在启动期、模块加载期或测试初始化阶段，之后调用 `registry.init()` 做延迟注册和一致性校验；
+- registry 写入推荐集中在启动期、模块加载期或测试初始化阶段，完成后调用 `registry.freeze()` 校验并冻结；
   进入业务主循环和工作线程后只做只读查询。
 - `meta::detail::*` 的 registry 写入入口只服务内部实现和专项 detail 测试。业务代码应通过
-  `registration::type_<T>(registry)` / `registration::enum_<T>(registry, name)` / `registry_builder::module()` 这类公开注册入口写入数据。
+  `meta::registration::type_<T>(registry)` / `meta::registration::enum_<T>(registry, name)` / `registry_builder::module()` 这类公开注册入口写入数据。
 
-推荐生命周期：
-
-```cpp
-void register_game_types(caors::meta::registry& registry) {
-  caors::registration::type_<actor>(registry, "game.actor")
-      .property("id", &actor::id)
-      .commit();
-}
-
-int main() {
-  caors::meta::registry registry;
-  register_game_types(registry);
-  registry.init();
-  run_app();
-}
-```
-
-宿主可通过 `registry.add_registration(fn)` 登记接收该实例的注册函数。`registry.freeze()` 执行待运行的回调、校验并冻结注册表。冻结后写入返回 `meta::registration_errc::frozen`。
+宿主显式调用各模块的注册函数，处理每次登记的错误，最后调用 `registry.freeze()` 进入只读阶段。示例见[类型注册指南](../guides/type-registration.md#显式初始化)。
 
 `registry_options::internal_resource` 提供 Registry 的长期存储，资源须覆盖整个 Registry 的寿命。
 
@@ -521,7 +498,6 @@ int main() {
 
 - `type_id -> 内部 meta 类型记录`：运行期主索引，保存注册记录、父类转换、
   属性、方法、enum 值、metadata 和 capability。
-- `typeid(T) -> type_id`：当前进程内 RTTI 查询索引，用于普通 C++ 多态辅助。
 - `type_name -> type_id`：名称查询索引，可选。
 - `guid -> type_id`：稳定身份查询索引，可选。
 
@@ -541,7 +517,7 @@ struct object_factory_meta {
   bool constructible = false;
 };
 
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .property("id", &actor::id, caors::serialization::field{})
     .metadata(caors::serialization::record{})
     .commit();
@@ -576,7 +552,7 @@ caors::meta::module game = registry.find_module("game");
 caors::meta::property version_property = game.find_property("version");
 caors::meta::overload_set add_function = game.find_method("add");
 
-version_property.try_set_any(caors::any::from(2));
+version_property.try_set_any(caors::meta::make_any<int>(2));
 
 int left = 1;
 int right = 2;
@@ -589,7 +565,7 @@ caors::meta::invoke_result sum = add_function.invoke(args);
 
 module 和 class 的边界：
 
-- `registration::type_<T>(registry, name)`：注册 C++ 类型、成员属性、成员方法、父类型、factory 和类型级 capability。
+- `meta::registration::type_<T>(registry, name)`：注册 C++ 类型、成员属性、成员方法、父类型、factory 和类型级 capability。
 - `builder.module(name)`：注册全局/静态属性和全局/静态函数，查询时通过 module 名称进入。
 - `builder.module(name).function(name, callable)` 支持函数指针、静态成员函数指针、唯一
   `operator()` 签名的 lambda 和函数对象。带捕获 lambda 会由 module method 持有；泛型 lambda
@@ -651,7 +627,7 @@ return builder.type<player>(player_guid).property<&player::health>("health").com
 键来自正式声明时后者为空。缺少属性声明时可补交类型后重试，重复键需要在新的构建器中更正。
 
 `.constructor<Args...>()(M{...})` 和 `.factory<&fn>()(M{...})` 将注解登记到具体构造签名或工厂。
-`type.constructions()` 按声明顺序返回只读签名，每项可用 `source()`、`parameters()` 和
+`type.constructions()` 返回借用范围，按登记顺序从记录生成签名句柄。可用 `auto ctor = type.constructions().front();` 按值保存已登记的构造入口；句柄只占一个指针，注解由注册表持有。调用方须保证原注册代和原生模块有效；传入另一代的同类型会返回 `invalid_argument`。每项可用 `source()`、`parameters()` 和
 `metadata().find<M>()` 查询。不同签名可各自登记同类型注解。相同参数类型和传递方式的构造函数、
 同一个工厂或同一签名上的重复注解会使整份类型提交失败。调用签名时须持有并传入其所属注册代。
 
@@ -659,8 +635,8 @@ return builder.type<player>(player_guid).property<&player::health>("health").com
 对同一个目标重复登记 `category` 会得到 `duplicate_component`。有动态键需求的模块可以把自己的字典作为一条注解登记。
 
 ```cpp
-struct category { caors::base::string text; };
-struct display_name { caors::base::string text; };
+struct category { caors::containers::string text; };
+struct display_name { caors::containers::string text; };
 struct scriptable {};
 
 auto declaration = builder.type<actor>(actor_guid);
@@ -674,7 +650,7 @@ const auto* group = registry.resolve<actor>().metadata().find<category>();
 
 ### 枚举项的类型化 metadata
 
-`registry_builder` 和 `registration::enum_<T>(registry, name)` 都支持在 `.value(name, value)` 后用括号登记注解。
+`registry_builder` 和 `meta::registration::enum_<T>(registry, name)` 都支持在 `.value(name, value)` 后用括号登记注解。
 同值别名可以分别携带注解。以下示例仅隐藏旧名称 `on`。
 
 ```cpp
@@ -784,7 +760,7 @@ if (view) view->set(1, 1, 42);
 `CAORS_META_DEF_FREE_TYPE_DISPATCH(dispatch_type, facade_method, function_pointer)`，第三个参数通常写
 `&function_name`，生成的 facade 方法名由第二个参数决定。底层也提供
 `caors::meta::cap::proxy::free_function_dispatch<&function_name>` 作为函数来源扩展点，但它本身不生成具名 facade
-方法，普通用户优先使用宏。
+方法，普通用户优先使用宏。扩展模板可以通过约定的 `dispatch_type` 取得分派类型，通过 `convention_ops::slot_type<I>` 取得第 I 个槽位的类型。
 当前版本不处理重载自动选择，遇到重载成员时仍需要后续更完整的 Proxy DSL 或显式 model。
 手写协议同样使用完整 Binding 登记，可以携带针对每个注册类型的只读配置。
 
@@ -802,7 +778,7 @@ if (view) view->set(1, 1, 42);
 
 ## 线程安全边界
 
-宿主在启动期集中注册。`registry::init()` 执行延迟注册并校验，`registry::freeze()` 显式结束写入。使用 `registry_builder` 时，`build()` 完成冻结并将注册代所有权移交给返回的 `registry_ref`。
+宿主在启动期集中注册。`registry::freeze()` 校验并结束写入。使用 `registry_builder` 时，`build()` 完成冻结并将注册代所有权移交给返回的 `registry_ref`。
 
 冻结前查询与写入通过 Registry 互斥锁同步。冻结时先校验并完成索引，再发布只读状态。冻结后的查询直接读取本代索引。宿主负责独立构建并切换新一代，保留旧视图所借用的注册代。
 
@@ -824,27 +800,25 @@ if (view) view->set(1, 1, 42);
 - `guid`：稳定类型标识。
 - `string_name`：运行期 interned 名称，定义在 `caors/core/string_name.h`。
 - `meta::resolve<T>()`：查询 C++ 类型视图；未注册类型也可返回有效视图。
-- `meta::find<T>(registry)`：查询已注册 C++ 类型；未注册类型返回空视图。
+- `registry.find_type<T>()`：查询已注册 C++ 类型；未注册类型返回空视图。
 - `registry.resolve(type.id())` 查询该代是否登记了这个运行期 ID。
 - `caors::type_id_of<T>()`：查询 C++ 类型的运行期类型 id；类型不要求已经显式注册。
 - `registry.resolve(name).id()`：根据本代登记的名称查询运行期类型标识。
-- `core::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
+- `identity::type_name_traits<T>`：基础 C++ 类型到 CAORS 类型名的默认映射。
 - 内部 `type_descriptor` 保存布局、值操作、包装关系和固有能力。
 - `meta::cap::sequence_traits<T>` / `meta::cap::set_traits<T>` / `meta::cap::associative_traits<T>` / `meta::cap::pair_traits<T>` / `meta::cap::tuple_traits<T>` / `meta::cap::variant_traits<T>`：容器、二元组、tuple-like 和 variant-like 类型语义扩展点。
 - `meta::type`：类型只读视图，注册数据可选。
-- `registration::type_<T>(registry, "name")`：跨模块链式元类型注册入口；调用 `.commit()` 后发布类型数据。
-- `registration::type_<T>(registry, "name")`：推荐的显式命名注册入口。
-- `registration::enum_<T>(registry, "name")`：枚举类型注册入口；调用 `.commit()` 后发布枚举类型数据，可通过 `type.capability<meta::cap::enumeration>()` 查询枚举能力。
+- `meta::registration::type_<T>(registry, "name")`：跨模块链式元类型注册入口；调用 `.commit()` 后发布类型数据。
+- `meta::registration::type_<T>(registry, "name")`：推荐的显式命名注册入口。
+- `meta::registration::enum_<T>(registry, "name")`：枚举类型注册入口；调用 `.commit()` 后发布枚举类型数据，可通过 `type.capability<meta::cap::enumeration>()` 查询枚举能力。
 - 枚举声明、别名、注解及按整数读写的接口见[枚举项的类型化 metadata](#枚举项的类型化-metadata)。
-- `registration::type_<T>(registry, name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
-- `registration::type_<T>(registry, name).factory(construct, destroy)` 登记由指定资源分配对象的工厂及配对的销毁回调。
-- `registration::type_<T>(registry, name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用选中签名的 `invoke(type, arguments)` 调用。
+- `meta::registration::type_<T>(registry, name).parent<Base>()`：保存 C++ 父类型关系和安全 upcast 回调。
+- `meta::registration::type_<T>(registry, name).factory(construct, destroy)` 登记由指定资源分配对象的工厂及配对的销毁回调。
+- `meta::registration::type_<T>(registry, name).constructor<Args...>()` 登记原生构造签名，可通过 `type.constructions()` 枚举，用选中签名的 `invoke(type, arguments)` 调用。
 
 - `meta::registry`：在指定注册表内登记类型、按 id/name/guid 或 C++ 类型查询、继承关系判断和 capability / metadata 挂载。
-- `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `core::value`。
-- `registry.run_registrations()`：执行已收集的延迟元数据注册函数。
-- `registry.init()`：执行延迟元数据注册函数并校验注册表；默认策略下不会阻止后续注册。
-- `registry.freeze()`：执行延迟元数据注册函数、校验并冻结当前注册表。
-- `registry.validate()`：只校验注册表，不执行延迟注册函数。
+- `meta::any` 独占原生对象，`any_ref` 借用对象，可持久化数据树使用 `data::value`。
+- `registry.validate()` 校验当前数据，可以继续向未冻结的注册表追加登记。
+- `registry.freeze()` 校验并冻结当前注册表。
 
 相关测试位于 `tests/meta/` 和 `tests/core/`，测试组织规则见 [tests/README.md](../../tests/README.md)。

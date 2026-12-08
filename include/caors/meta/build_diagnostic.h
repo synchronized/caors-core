@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/error.h"
 
 #include <optional>

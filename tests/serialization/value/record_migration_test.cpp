@@ -14,7 +14,7 @@
 namespace {
 using namespace caors;
 namespace ser = caors::serialization;
-using kind = core::value_kind;
+using kind = data::value_kind;
 constexpr auto save_guid = guid::literal("4c1833d5-67bc-400c-82ae-416ffd58c65a");
 constexpr auto stats_guid = guid::literal("62a2c3c9-f487-49a7-908d-32a29d4d4057");
 
@@ -30,7 +30,7 @@ struct save {
 
 // 两份快照各自持有节点；记录字段的 child 是本快照内的下标。
 auto historical_nodes() {
-  return base::vector<ser::schema_node>{
+  return caors::containers::vector<ser::schema_node>{
       ser::schema_record{save_guid, 4, {{"player", 1, true}, {"legacy_score", 2, true}}},
       ser::schema_record{stats_guid, 1, {{"legacy_score", 2, true}, {"removed", 3}, {"bonus", 2}}},
       kind::int64, kind::boolean};
@@ -52,14 +52,14 @@ auto compile_step(std::span<const ser::schema_node> source,
   return ser::record_migration::build(snapshots, std::span{&revision, 1});
 }
 
-core::value_path path(std::initializer_list<std::string_view> names) {
-  core::value_path result;
+data::value_path path(std::initializer_list<std::string_view> names) {
+  data::value_path result;
   for (auto name : names)
-    result.emplace_back(core::property_step{base::string{name}});
+    result.emplace_back(data::property_step{caors::containers::string{name}});
   return result;
 }
 
-core::value archived() {
+data::value archived() {
   constexpr auto text = R"({"$format":"caors.value","$version":1,"$value":{
     "$kind":"record","$type":"4c1833d5-67bc-400c-82ae-416ffd58c65a","$value":{
       "legacy_score":{"$kind":"i64","$value":"9"},
@@ -111,7 +111,7 @@ TEST_CASE("两版冻结 Plan 通过已保存的源契约升级存档和字段路
   const std::array schemas{ser::decode_schema(ser::json::decode(snapshot).value()).value(),
                            target.export_schema().value()};
   const std::array rules{ser::record_revision{
-      save_guid, 1, 2, {{"points", "score"}}, {}, {{"lives", core::value{3}}}}};
+      save_guid, 1, 2, {{"points", "score"}}, {}, {{"lives", data::value{3}}}}};
   auto migration = ser::record_migration::build(schemas, rules).value();
   auto mapped = migration.migrate_path(path({"points"}));
   REQUIRE(mapped.status == ser::path_mapping_status::remapped);
@@ -119,7 +119,7 @@ TEST_CASE("两版冻结 Plan 通过已保存的源契约升级存档和字段路
   auto from_bytes = ser::messagepack::decode(schemas.front(), bytes.view()).value();
   REQUIRE(from_bytes == original);
   auto upgraded = migration.migrate(original).value();
-  CHECK(core::read_path(upgraded, mapped.path).value() == core::value{73});
+  CHECK(data::read_path(upgraded, mapped.path).value() == data::value{73});
   next_save restored;
   REQUIRE(target.restore_into(meta::make_any_ref(target.root_type(), restored), upgraded));
   CHECK(restored.score == 73);
@@ -159,26 +159,26 @@ TEST_CASE("旧存档和持久化字段路径使用同一相邻版本规则", "[s
   REQUIRE(current);
   auto mapped = compiled->migrate_path(old_path);
   REQUIRE(mapped.status == ser::path_mapping_status::remapped);
-  CHECK(core::read_path(*current, mapped.path).value() == core::value{77});
-  CHECK(core::read_path(old, old_path).value() == core::value{77});
-  CHECK_FALSE(core::read_path(*current, old_path));
-  CHECK_FALSE(core::read_path(*current, path({"player", "removed"})));
-  CHECK_FALSE(core::read_path(*current, path({"player", "bonus"})));
-  CHECK_FALSE(core::read_path(*current, path({"player", "future"})));
+  CHECK(data::read_path(*current, mapped.path).value() == data::value{77});
+  CHECK(data::read_path(old, old_path).value() == data::value{77});
+  CHECK_FALSE(data::read_path(*current, old_path));
+  CHECK_FALSE(data::read_path(*current, path({"player", "removed"})));
+  CHECK_FALSE(data::read_path(*current, path({"player", "bonus"})));
+  CHECK_FALSE(data::read_path(*current, path({"player", "future"})));
   for (auto original : {path({}), path({"legacy_score"}), path({"player", "bonus"})}) {
     auto same = compiled->migrate_path(original);
     REQUIRE(same.status == ser::path_mapping_status::unchanged);
     REQUIRE(same.path.size() == original.size());
     for (std::size_t i = 0; i < original.size(); ++i)
-      CHECK(std::get<core::property_step>(same.path[i]).name ==
-            std::get<core::property_step>(original[i]).name);
+      CHECK(std::get<data::property_step>(same.path[i]).name ==
+            std::get<data::property_step>(original[i]).name);
   }
   CHECK(compiled->migrate_path(path({"player", "removed"})).status ==
         ser::path_mapping_status::removed);
   for (auto invalid :
        {path({"player", "score"}), path({"player", "removed", "x"}), path({"other"})})
     CHECK(compiled->migrate_path(invalid).status == ser::path_mapping_status::unresolved);
-  CHECK(compiled->migrate_path(std::array<core::value_step, 1>{core::index_step{0}}).status ==
+  CHECK(compiled->migrate_path(std::array<data::value_step, 1>{data::index_step{0}}).status ==
         ser::path_mapping_status::unresolved);
 
   save game{};
@@ -263,27 +263,27 @@ TEST_CASE("源存档校验失败保留原值并返回字段路径", "[serializat
   auto [source, target] = schema_pair();
   const auto step = compile_step(source, target, upgrade).value();
   const auto removed_path = path({"player", "removed"});
-  auto broken = core::replace_path(old, removed_path, core::value{123}).value();
+  auto broken = data::replace_path(old, removed_path, data::value{123}).value();
   auto error = step.migrate(broken);
   REQUIRE_FALSE(error);
   CHECK(error.error().cause == ser::errc::invalid_type);
   CHECK(error.error().type == stats_guid);
-  CHECK(core::read_path(broken, error.error().path).value() == core::value{123});
-  CHECK(core::read_path(old, removed_path).value() == core::value{true});
-  const auto field = core::record_field{"score", core::value{7}};
+  CHECK(data::read_path(broken, error.error().path).value() == data::value{123});
+  CHECK(data::read_path(old, removed_path).value() == data::value{true});
+  const auto field = data::record_field{"score", data::value{7}};
   auto unknown =
-      core::value::record(stats_guid,
-                          std::array{core::record_field{"legacy_score", core::value{8}}, field})
+      data::value::record(stats_guid,
+                          std::array{data::record_field{"legacy_score", data::value{8}}, field})
           .value();
-  auto wrong = core::replace_path(old, path({"player"}), unknown).value();
+  auto wrong = data::replace_path(old, path({"player"}), unknown).value();
   auto unexpected_field = step.migrate(wrong);
   REQUIRE_FALSE(unexpected_field);
   CHECK(unexpected_field.error().cause == ser::errc::invalid_field);
-  auto missing = core::value::record(stats_guid, {}).value();
-  auto incomplete = step.migrate(core::replace_path(old, path({"player"}), missing).value());
+  auto missing = data::value::record(stats_guid, {}).value();
+  auto incomplete = step.migrate(data::replace_path(old, path({"player"}), missing).value());
   REQUIRE_FALSE(incomplete);
   REQUIRE(incomplete.error().path.size() == 2);
-  CHECK(std::get<core::property_step>(incomplete.error().path.back()).name == "legacy_score");
+  CHECK(std::get<data::property_step>(incomplete.error().path.back()).name == "legacy_score");
   CHECK_FALSE(step.migrate(unknown));
   CHECK_FALSE(step.migrate(old, {.max_nodes = 4}));
   CHECK_FALSE(step.migrate(old, {.max_depth = 2}));
@@ -296,16 +296,16 @@ TEST_CASE("缺失的可选字段可独立映射路径，递归记录沿实际值
   const std::array<ser::schema_node, 2> target{
       ser::schema_record{stats_guid, 2, {{"child", 0}, {"new", 1}}}, kind::uint64};
   const auto step = compile_step(source, target, {stats_guid, 1, 2, {{"old", "new"}}}).value();
-  const auto empty = core::value::record(stats_guid, {}).value();
+  const auto empty = data::value::record(stats_guid, {}).value();
   const auto parent =
-      core::value::record(stats_guid, std::array{core::record_field{"child", empty}}).value();
+      data::value::record(stats_guid, std::array{data::record_field{"child", empty}}).value();
   auto output = step.migrate(parent);
   REQUIRE(output);
   CHECK(output->as_record() == parent.as_record());
   auto result = step.migrate_path(path({"child", "old"}));
   REQUIRE(result.status == ser::path_mapping_status::remapped);
-  CHECK(std::get<core::property_step>(result.path.back()).name == "new");
-  CHECK_FALSE(core::read_path(*output, result.path));
+  CHECK(std::get<data::property_step>(result.path.back()).name == "new");
+  CHECK_FALSE(data::read_path(*output, result.path));
 }
 struct team_save {
   std::vector<stats> players;
@@ -315,42 +315,42 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
   auto [source, target] = schema_pair();
   for (auto* nodes : {&source, &target}) {
     std::get<ser::schema_record>(nodes->front()).fields = {{"players", nodes->size(), true}};
-    nodes->emplace_back(ser::schema_sequence{1, core::sequence_mode::positional});
+    nodes->emplace_back(ser::schema_sequence{1, data::sequence_mode::positional});
   }
   auto build = [&] { return compile_step(source, target, upgrade); };
   const auto step = build().value();
-  auto save_with = [](core::sequence_mode mode, std::span<const core::sequence_element> items) {
-    return core::value::record(save_guid,
-                               std::array{core::record_field{
-                                   "players", core::value::sequence(mode, items).value()}})
+  auto save_with = [](data::sequence_mode mode, std::span<const data::sequence_element> items) {
+    return data::value::record(save_guid,
+                               std::array{data::record_field{
+                                   "players", data::value::sequence(mode, items).value()}})
         .value();
   };
-  const auto positional = core::sequence_mode::positional;
+  const auto positional = data::sequence_mode::positional;
   auto score_path = path({"players"});
-  score_path.emplace_back(core::index_step{2});
+  score_path.emplace_back(data::index_step{2});
   auto element_path = score_path;
-  score_path.emplace_back(core::property_step{"legacy_score"});
+  score_path.emplace_back(data::property_step{"legacy_score"});
   const auto mapped = step.migrate_path(score_path);
   REQUIRE(mapped.status == ser::path_mapping_status::remapped);
   REQUIRE(mapped.path.size() == 3);
-  CHECK(std::get<core::index_step>(mapped.path[1]).index == 2);
-  CHECK(std::get<core::property_step>(mapped.path[2]).name == "score");
+  CHECK(std::get<data::index_step>(mapped.path[1]).index == 2);
+  CHECK(std::get<data::property_step>(mapped.path[2]).name == "score");
 
   SECTION("一次迁移保留三个不同分数及其顺序") {
-    base::vector<core::sequence_element> items;
+    caors::containers::vector<data::sequence_element> items;
     for (int score : {12, 48, 77}) {
       auto player =
-          core::value::record(stats_guid,
-                              std::array{core::record_field{"legacy_score", core::value{score}}})
+          data::value::record(stats_guid,
+                              std::array{data::record_field{"legacy_score", data::value{score}}})
               .value();
       items.push_back({{}, player});
     }
     auto old = save_with(positional, items);
     auto current = step.migrate(old, {.max_nodes = 8, .max_depth = 4});
     REQUIRE(current);
-    CHECK(core::read_path(*current, mapped.path).value() == core::value{77});
-    CHECK(core::read_path(old, score_path).value() == core::value{77});
-    CHECK_FALSE(core::read_path(*current, score_path));
+    CHECK(data::read_path(*current, mapped.path).value() == data::value{77});
+    CHECK(data::read_path(old, score_path).value() == data::value{77});
+    CHECK_FALSE(data::read_path(*current, score_path));
 
     meta::registry_builder types;
     REQUIRE_FALSE(types.type<stats>(stats_guid)
@@ -376,27 +376,27 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
     for (auto limits : {ser::migration_limits{7, 4}, ser::migration_limits{8, 3}}) {
       auto failure = step.migrate(old, limits);
       REQUIRE_FALSE(failure);
-      CHECK(core::read_path(old, failure.error().path));
+      CHECK(data::read_path(old, failure.error().path));
     }
-    auto broken = core::replace_path(old, element_path, core::value{false}).value();
+    auto broken = data::replace_path(old, element_path, data::value{false}).value();
     auto failure = step.migrate(broken);
     REQUIRE_FALSE(failure);
     CHECK(failure.error().cause == ser::errc::invalid_type);
-    CHECK(core::read_path(broken, failure.error().path).value() == core::value{false});
+    CHECK(data::read_path(broken, failure.error().path).value() == data::value{false});
   }
   SECTION("空序列保留原节点，下标只在具体存档上检查") {
     auto empty = save_with(positional, {});
     CHECK(step.migrate(empty).value().as_record() == empty.as_record());
-    CHECK_FALSE(core::read_path(empty, mapped.path));
+    CHECK_FALSE(data::read_path(empty, mapped.path));
     CHECK(step.migrate_path(element_path).status == ser::path_mapping_status::unchanged);
     CHECK(step.migrate_path(path({"players", "legacy_score"})).status ==
           ser::path_mapping_status::unresolved);
     auto removed = element_path;
-    removed.emplace_back(core::property_step{"removed"});
+    removed.emplace_back(data::property_step{"removed"});
     CHECK(step.migrate_path(removed).status == ser::path_mapping_status::removed);
-    element_path[1] = core::identity_step{stats_guid};
+    element_path[1] = data::identity_step{stats_guid};
     CHECK(step.migrate_path(element_path).status == ser::path_mapping_status::unresolved);
-    CHECK_FALSE(step.migrate(save_with(core::sequence_mode::identified, {})));
+    CHECK_FALSE(step.migrate(save_with(data::sequence_mode::identified, {})));
   }
   SECTION("元素契约参与快照校验") {
     std::get<ser::schema_sequence>(target.back()).element = 2;
@@ -408,11 +408,11 @@ TEST_CASE("玩家序列按原下标迁移元素字段并恢复当前存档", "[s
     std::get<ser::schema_sequence>(source.back()).element =
         std::get<ser::schema_sequence>(target.back()).element = 2;
     const auto scalar = build().value();
-    auto old = save_with(positional, std::array{core::sequence_element{{}, core::value{5}}});
+    auto old = save_with(positional, std::array{data::sequence_element{{}, data::value{5}}});
     CHECK(scalar.migrate(old).value().as_record() == old.as_record());
     CHECK(scalar.migrate_path(score_path).status == ser::path_mapping_status::unresolved);
     CHECK_FALSE(scalar.migrate(
-        save_with(positional, std::array{core::sequence_element{{}, core::value{false}}})));
+        save_with(positional, std::array{data::sequence_element{{}, data::value{false}}})));
   }
 }
 struct squad {

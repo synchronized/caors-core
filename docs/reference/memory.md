@@ -5,31 +5,39 @@
 
 本文档说明 CAORS 内存层的当前设计边界、已实现能力和后续扩展方向。当前实现仍处于基础阶段，聚合入口为 `caors/memory.h`。
 
-## Base 普通堆
+## 普通堆
 
-包含 `caors/base/heap.h` 后，使用 `caors::base::allocate(bytes, alignment, tag)` 分配原始存储。省略对齐时使用 `alignof(std::max_align_t)`，省略标签时使用 Tag0。对齐须为非零的二次幂，大小溢出或分配失败抛出 `std::bad_alloc`。零长度请求也返回可释放的指针，统计载荷为零。
+包含 `caors/memory/heap.h` 后，使用 `caors::memory::heap_allocate(bytes, alignment, tag)` 分配原始存储。省略对齐时使用 `alignof(std::max_align_t)`，省略标签时使用 Tag0。对齐须为非零的二次幂，大小溢出或分配失败抛出 `std::bad_alloc`。零长度请求也返回可释放的指针，统计载荷为零。
 
-普通堆的配对释放接口为 `caors::base::deallocate(ptr)`，允许传入空指针。宿主和 DLL 链接同一 Runtime 时，任一方都可在其他线程释放；调用方须保证最后一次访问先于释放。普通堆和标准 PMR 各自使用配对的释放接口，统计均按原标签归属。
+普通堆的配对释放接口为 `caors::memory::heap_deallocate(ptr)`，允许传入空指针。宿主和 DLL 链接同一 Runtime 时，任一方都可在其他线程释放；调用方须保证最后一次访问先于释放。普通堆和标准 PMR 各自使用配对的释放接口，统计均按原标签归属。
 
-单个对象可使用 `caors::base::create<T>(tag, args...)` 和 `caors::base::destroy(ptr)`。构造抛出时自动释放存储。传给 `destroy` 的指针须指向原始完整对象并保留原始对象类型，相关模块代码须存活至析构结束。
+游戏可在宿主内定义全局 `operator new/delete`，将分配和释放分别委托给 `heap_allocate` 和 `heap_deallocate`。普通堆的载荷与标签索引直接使用平台对齐分配，即使首次登记长名称也能绕开宿主替换函数。各插件要共用此堆，可显式调用同一 Runtime 的堆接口；普通 `new` 的符号解析取决于平台与链接方式。[独立宿主测试](../../tests/installed_package/components/host_heap.cpp)
 
-## Base 的固定 PMR 资源
+单个对象可使用 `caors::memory::heap_create<T>(tag, args...)` 和 `caors::memory::heap_destroy(ptr)`。构造抛出时自动释放存储。传给 `destroy` 的指针须指向原始完整对象并保留原始对象类型，相关模块代码须存活至析构结束。
 
-调用 `caors::base::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 时，Base 仍使用同一资源。
+## 固定 PMR 资源
 
-`caors::base::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/base/allocator.h)。
+包含 `caors/memory/default_resource.h` 后，调用 `caors::memory::default_resource()` 获取进程内共享 Runtime 的默认标准 PMR 资源。它允许并发分配，地址在 Runtime 存活期间稳定。改变标准库默认 PMR 时，CAORS 仍使用同一资源。
 
-### Base 容器
+`caors::memory::allocator<T>` 默认使用该资源，也可以显式借用一个 `std::pmr::memory_resource&`。普通复制构造容器选择库默认资源，指定分配器的复制使用指定资源，普通移动构造继承源资源。复制和移动赋值保留目标资源。交换容器要求资源等价。构造嵌套元素时使用标准 uses_allocator 协议，pair 的两个成员分别接收资源。声明见[分配器公共头](../../include/caors/memory/allocator.h)。
 
-`caors/base/string.h` 提供 `base::string` 和可指定分配器的 `base::basic_string`。`caors/base/containers.h` 提供 `vector`、`deque`、`list`、`map`、`set`、`unordered_map` 和 `unordered_set`，均在 `caors::base` 下。容器沿用标准模板参数顺序，默认使用 Base 分配器；可显式指定其他满足标准协议的分配器。普通复制选择固定资源、赋值保留目标资源等规则适用于默认的 Base 分配器。
+### 容器分配规则
 
-`base::small_vector<T, N>` 使用同一 Base 分配器。可传入标准 PMR 引用构造空容器，或在复制、移动、区间、初始化列表构造时显式传入 `allocator_type`。普通复制选择固定默认资源，普通移动继承源资源。复制和移动赋值都保留目标资源。不等价资源间的移动会在目标资源上逐元素构造，可能抛出异常。交换要求两端资源等价；若接管整个动态缓冲区，其中的嵌套元素可能继续借用原资源，原资源须活过这些元素。
+`caors/containers/string.h` 提供 `containers::string` 和可指定分配器的 `containers::basic_string`。`caors/containers/containers.h` 提供 `vector`、`deque`、`list`、`map`、`set`、`unordered_map` 和 `unordered_set`，均在 `caors::containers` 下。容器沿用标准模板参数顺序，默认使用 Memory 分配器；可显式指定其他满足标准协议的分配器。普通复制选择固定资源、赋值保留目标资源等规则适用于默认的 Memory 分配器。
+
+`containers::small_vector<T, N>` 使用同一 Memory 分配器。可传入标准 PMR 引用构造空容器，或在复制、移动、区间、初始化列表构造时显式传入 `allocator_type`。普通复制选择固定默认资源，普通移动继承源资源。复制和移动赋值都保留目标资源。不等价资源间的移动会在目标资源上逐元素构造，可能抛出异常。交换要求两端资源等价；若接管整个动态缓冲区，其中的嵌套元素可能继续借用原资源，原资源须活过这些元素。
 
 ### 标签与分配归属
 
-`register_memory_tag(name)` 登记并复制名称，相同文本在同一 Runtime 内取得相同的 32 位编号。空名称对应默认标签 0。`resource(tag)` 返回该标签的稳定 PMR，宿主与 DLL 可共用。使用相同 Runtime 的两个标签资源等价，容器可以在满足其余标准前置条件时交换缓冲区。
+`register_memory_tag(name)` 登记并复制名称，相同文本在同一 Runtime 内取得相同的 32 位编号。空名称对应默认标签 0。内存面板可调用 `memory_tag_name(tag)` 取得原始名称字节，标签 0 返回空视图。查询无需分配；视图借用当前 Runtime 的存储，新增标签或销毁登记时的输入字符串都不会使它失效。`resource(tag)` 返回该标签的稳定 PMR，宿主与 DLL 可共用。使用相同 Runtime 的两个标签资源等价，容器可以在满足其余标准前置条件时交换缓冲区。
 
-`statistics(tag)` 给出该标签的活动载荷字节、峰值以及分配和释放次数。用另一个标签资源释放，仍从原标签扣减；释放须使用原始字节数及对齐。跨线程读取为逐项采样，统计不包含内部头、对齐填充或标签登记表。字符串驻留的节点、桶及长文本使用 `caors.string_name` 标签。
+宿主和插件共用一张标签表。默认可登记 1024 个自定义标签，每个名称最长 255 字节。游戏可以在启动时用 `set_memory_tag_limits({max_entries, max_name_bytes})` 调整。低于当前标签数或已登记的最长名称时返回 `invalid_argument`，并保留原设置。`memory_tag_table_statistics()` 在同一时刻读取这两项用量及上限。默认标签 0 和两个按完整名称预留的内建标签 `caors.string_name`、`caors.type_identity` 都有独立统计。三者均可在自定义额度为 `{0, 0}` 时取得，查询用量只计自定义标签。32 位编号扣除这三项后，最多可配置 4,294,967,293 个自定义标签。
+
+固定的必需标签可在启动时用 `register_memory_tag()` 登记并缓存编号。首次登记需要复制文本和建立索引，分配失败抛出 `std::bad_alloc`，超过额度抛出 `std::system_error`，禁用异常的构建在必需登记失败时终止。已有名称在额度用尽后仍可取。
+
+插件可用 `try_register_memory_tag()` 区分名额用尽（`std::errc::no_buffer_space`）、名称过长（`std::errc::value_too_large`）和可捕获的分配失败（`std::errc::not_enough_memory`）。失败不占用编号。插件可把错误返回给宿主，也可显式选用默认标签，此时分配会计入标签 0。
+
+`statistics(tag)` 给出该标签的活动载荷字节、峰值以及分配和释放次数。两个次数均为 `std::uint64_t`，读到 `UINT64_MAX` 表示至少发生了这么多次。计数达到上限后仍可分配和释放，活动载荷字节继续更新。32 位 Web 的 `memory_tag_statistics` 布局已变化，升级时须一起重编译 Runtime、宿主及使用该结构的模块。用另一个标签资源释放，仍从原标签扣减；释放须使用原始字节数及对齐。跨线程读取为逐项采样，统计不包含内部头、对齐填充或标签登记表。字符串驻留的节点、桶及长文本使用 `caors.string_name` 标签。
 
 ## 设计目标
 
@@ -39,52 +47,54 @@ CAORS 内存层希望同时支持两类用法：
 - 性能敏感或生命周期明确的模块可以显式传入 `memory_resource`，让不同系统使用不同分配策略。
 
 这套设计接近标准库 allocator/resource 分层：资源负责分配策略，`allocator<T>` 和 CAORS 基础容器负责把资源接入对象与容器。
-未指定资源的通用分配入口使用 Base 的固定默认资源。
+未指定资源的通用分配入口使用 Memory 的固定默认资源。
 
 依赖方向固定为：
 
 ```text
 memory/resource, memory/tracking, memory/debug_tracking
-  -> 不依赖 core 容器
+  -> 仅使用标准库容器
 
-core containers
+caors::containers
   -> 依赖 memory_resource / allocator<T>
 
 meta / serialization / object
-  -> 默认使用 core containers
+  -> 默认使用 caors::containers
 ```
 
-因此底层 resource API 不返回 `caors::vector`、`caors::string` 这类上层容器；需要容器化调试结果时，由
-`caors/memory/debug_tools.h` 提供可选便利函数完成收集。
+因此底层 resource API 不返回 `caors::containers::vector`、`caors::containers::string` 这类上层容器；编辑器可通过 [Integration 的存活分配快照](#保存存活分配快照)持有记录和文本。
 
 ## 核心概念
 
 ### 文件组织
 
-内存模块按职责拆分公共头文件：
+Memory 公共头文件平铺在 `include/caors/memory/`，可按需包含。
 
-- `caors/memory/resource.h`：`memory_resource`、回调后端、`allocator<T>`、`make<T>()` / `destroy<T>()`。
-- `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。
+- `caors/memory/memory_resource.h` 定义标准 PMR 别名，`default_resource.h` 声明固定默认资源，`allocator.h` 提供 STL 分配器。
+- `caors/memory/memory_tag.h` 提供内存标签和统计，`heap.h` 提供普通堆的分配与释放接口。
+- `caors/memory/resource.h` 提供回调后端和 `make<T>()` / `destroy<T>()`。
+- `caors/memory/tracking.h`：`tracking_resource` 和基础统计快照。普通与调试资源的分配、释放次数和累计字节均按 64 位分别计数，达到上限后保持最大值。当前和峰值字节仍用 `size_t`。
 - `caors/memory/debug_tracking.h`：`debug_tracking_resource`、存活分配记录和调试统计。
-- `caors/memory/debug_tools.h`：调试记录收集 helper，例如 `collect_live_allocations()`。
-- `caors/core/arena_resource.h`：Core Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
+- `caors/memory/debug_tools.h` 提供借用文本的记录数组，`caors/integration/memory_containers.h` 提供拥有文本的存活分配快照。
+- `caors/memory/arena_resource.h`：作用域 Arena、嵌套回滚作用域与线程临时资源，按需直接包含。
+- `caors/memory/memory_budget.h`：字节预算与预算凭证，支持跨线程归还。
 - `caors/memory/fixed_block_pool.h`：固定块池策略资源。
 - `caors/memory/size_class_pool.h`：面向中小型混合分配的分级块池策略资源。
-- `caors/core/memory_block.h`：Core 拥有的裸内存句柄与分配函数，按需直接包含。
+- `caors/memory/memory_block.h`：Memory 拥有的裸内存句柄与分配函数，按需直接包含。
 - `caors/memory/unique_ptr.h`：可保存运行期销毁回调的 `erased_deleter<T>` 和
   `memory::unique_ptr<T>`。
 - `caors/memory.h`：内存模块聚合入口，汇集 memory 目录下的公共接口。
 
-实现文件也按相同职责拆分在 `src/caors/memory/`；共享的内部对齐、溢出检查、默认资源解析等工具保留在私有头 `src/caors/memory/detail/internal.h`。
+实现文件也按相同职责拆分在 `src/caors/memory/`；共享的内部对齐、溢出检查、默认资源解析等工具保留在私有头 `src/caors/memory/internal.h`。
 
 ### memory_resource
 
-包含 `caors/base/memory_resource.h` 即可使用 `caors::memory_resource`。Base 在此将 `base::memory_resource` 定义为 `std::pmr::memory_resource` 的别名；根命名空间和旧的 `caors::memory::memory_resource` 共用该定义。CAORS 内存、Meta、对象、序列化和任务 API 可直接接收外部标准 PMR。
+包含 `caors/memory/memory_resource.h` 即可使用 `caors::memory::memory_resource`。该类型是 `std::pmr::memory_resource` 的别名。CAORS 内存、Meta、对象、序列化和任务 API 可直接接收外部标准 PMR。
 
 调用者可以直接使用某个资源：
 
 ```cpp
-caors::memory_resource& resource = caors::base::default_resource();
+caors::memory::memory_resource& resource = caors::memory::default_resource();
 void* ptr = resource.allocate(128, 64);
 resource.deallocate(ptr, 128, 64);
 ```
@@ -96,13 +106,13 @@ void* ptr = caors::allocate(128, 64, &resource);
 caors::deallocate(ptr, 128, 64, &resource);
 ```
 
-标准 PMR 的 `allocate(bytes, alignment)` 要求非零的二次幂对齐，分配失败可抛出异常。释放时传回原大小、原对齐和与分配方等价的资源。向外部 PMR 发出的零字节请求在释放时也传零。CAORS 的 `memory::allocate()` 和 `core::allocate_block()`在进入 PMR 前检查对齐。
+标准 PMR 的 `allocate(bytes, alignment)` 要求非零的二次幂对齐，分配失败可抛出异常。释放时传回原大小、原对齐和与分配方等价的资源。向外部 PMR 发出的零字节请求在释放时也传零。CAORS 的 `memory::allocate()` 和 `memory::allocate_block()`在进入 PMR 前检查对齐。
 
-固定块池、分级块池和调试资源提供专用尝试分配入口。`core::try_allocate_block()` 在对齐无效或标准资源抛出分配异常时返回空句柄。关闭异常的构建中，上游 PMR 的致命分配失败会终止进程。
+固定块池、分级块池和调试资源提供专用尝试分配入口。`memory::try_allocate_block()` 在对齐无效或标准资源抛出分配异常时返回空句柄。关闭异常的构建中，上游 PMR 的致命分配失败会终止进程。
 
 ### 系统资源
 
-`caors::base::default_resource()` 返回 CAORS 的 Tag 0 PMR，分配会计入该标签。需要显式选择标准库的原始系统资源时，可传入 `std::pmr::new_delete_resource()`。
+`caors::memory::default_resource()` 返回 CAORS 的 Tag 0 PMR，分配会计入该标签。需要显式选择标准库的原始系统资源时，可传入 `std::pmr::new_delete_resource()`。
 
 ### callback_memory_resource
 
@@ -126,43 +136,44 @@ caors::memory::callback_memory_resource resource(&allocate_fn, &deallocate_fn, u
 
 ### 固定默认资源与迁移
 
-需要默认资源的引用时使用 `caors::base::default_resource()`，需要指针时使用 `&caors::base::default_resource()`。
+需要默认资源的引用时使用 `caors::memory::default_resource()`，需要指针时使用 `&caors::memory::default_resource()`。
 
 原来调用 `set_default_memory_resource()` 的代码应在分配点注入资源。注册表使用 `meta::registry_options::internal_resource`，JSON DOM 使用 `json::parse(text, options, resource)`，旧容器工厂接受资源指针。需要跨作用域释放裸内存时，可使用记录原资源的 `memory_block`。
 
 ```cpp
-caors::tracking_resource tracking{&caors::base::default_resource()};
-auto storage = caors::core::allocate_block(128, 64, &tracking);
+caors::tracking_resource tracking{&caors::memory::default_resource()};
+auto storage = caors::memory::allocate_block(128, 64, &tracking);
 ```
 
 跟踪资源须活过使用它的分配。手动释放时须提供匹配的资源、大小和对齐。
 
 ### memory_block
 
-包含 `caors/core/memory_block.h` 后，使用 `caors::core::memory_block` 独占一块裸内存。它保存 `ptr`、`size`、`alignment` 和分配时解析到的
+包含 `caors/memory/memory_block.h` 后，使用 `caors::memory::memory_block` 独占一块裸内存。它保存 `ptr`、`size`、`alignment` 和分配时解析到的
 `memory_resource*`，析构或 `reset()` 时会用同一个资源释放内存，不再读取当前默认资源：
 
 ```cpp
-caors::tracking_resource tracking(&caors::base::default_resource());
+caors::tracking_resource tracking(&caors::memory::default_resource());
 
-caors::core::memory_block block = caors::core::allocate_block(128, 64, &tracking);
+caors::memory::memory_block block = caors::memory::allocate_block(128, 64, &tracking);
 // block 析构时自动调用 tracking.deallocate(ptr, 128, 64)
 ```
 
-如果需要不抛异常的路径，可以使用 `core::try_allocate_block()`。分配失败或非法对齐时返回空句柄：
+如果需要不抛异常的路径，可以使用 `memory::try_allocate_block()`。分配失败或非法对齐时返回空句柄：
 
 ```cpp
-caors::core::memory_block block = caors::core::try_allocate_block(128, 64, &tracking);
+caors::memory::memory_block block = caors::memory::try_allocate_block(128, 64, &tracking);
 if (!block) {
   // 分配失败
 }
 ```
 
-需要把裸指针交给外部系统时，可以调用 `release()` 释放所有权并返回裸指针。调用方必须保存并使用原来的资源、大小和对齐释放：
+调用 `release()` 会清空句柄并交出完整分配描述。资源须活到接收方完成释放。
 
 ```cpp
-void* ptr = block.release();
-tracking.deallocate(ptr, 128, 64);
+auto released = block.release();
+if (released.data)
+  released.resource->deallocate(released.data, released.size, released.alignment);
 ```
 
 推荐规则：
@@ -179,26 +190,26 @@ tracking.deallocate(ptr, 128, 64);
 
 ### 基础容器适配
 
-`caors::allocator<T>` 可以把 CAORS `memory_resource` 接入标准容器。`caors/base/containers.h`
+`caors::memory::allocator<T>` 可以把 CAORS `memory_resource` 接入标准容器。`caors/containers/containers.h`
 进一步提供常用容器别名：
 
 ```cpp
-caors::tracking_resource tracking(&caors::base::default_resource());
+caors::tracking_resource tracking(&caors::memory::default_resource());
 
-caors::vector<int> values{caors::allocator<int>{&tracking}};
+caors::containers::vector<int> values{caors::memory::allocator<int>{&tracking}};
 values.push_back(42);
 
-using table = caors::base::unordered_map<int, caors::string>;
+using table = caors::containers::unordered_map<int, caors::containers::string>;
 table names{table::allocator_type{tracking}};
-names.emplace(1, caors::string{"player", caors::allocator<char>{&tracking}});
+names.emplace(1, caors::containers::string{"player", caors::memory::allocator<char>{&tracking}});
 ```
 
-`caors::allocator<T>`、`caors::memory::allocator<T>` 和 `caors::base::allocator<T>` 是同一类型。引用和非空指针借用指定资源，空指针选择固定默认资源。容器使用 [Base 容器](#base-容器)的复制、移动和交换规则。需要保留源资源的独立副本时，显式传入分配器，例如 `caors::vector<int> copy(source, source.get_allocator());`。
+`caors::memory::allocator<T>` 通过引用或非空指针借用指定资源，空指针选择固定默认资源。容器使用 [容器分配规则](#容器分配规则)的复制、移动和交换规则。需要保留源资源的独立副本时，显式传入分配器，例如 `caors::containers::vector<int> copy(source, source.get_allocator());`。
 
 `caors::make<T>(resource, ...)` 会使用标准 uses-allocator construction 构造对象。对
-`caors::vector<T>`、`caors::string`、`caors::base::unordered_map<K, V>` 等 allocator-aware 类型，传入的
-`memory_resource` 会转换成对应 `caors::allocator` 并传给对象构造函数；`caors::allocator<T>`
-在构造容器元素时也会继续使用同样规则，因此 `caors::vector<caors::string>` 这类嵌套
+`caors::containers::vector<T>`、`caors::containers::string`、`caors::containers::unordered_map<K, V>` 等 allocator-aware 类型，传入的
+`memory_resource` 会转换成对应 `caors::memory::allocator` 并传给对象构造函数；`caors::memory::allocator<T>`
+在构造容器元素时也会继续使用同样规则，因此 `caors::containers::vector<caors::containers::string>` 这类嵌套
 allocator-aware 类型可以继续向内传播资源。
 
 CAORS 不会调用 `std::pmr::set_default_resource()`，避免库代码修改进程级全局状态。
@@ -211,7 +222,7 @@ CAORS 不会调用 `std::pmr::set_default_resource()`，避免库代码修改进
 std::pmr::unsynchronized_pool_resource pool;
 caors::tracking_resource tracked{&pool};
 std::pmr::vector<int> values{&tracked};
-auto block = caors::core::allocate_block(128, 64, &pool);
+auto block = caors::memory::allocate_block(128, 64, &pool);
 ```
 
 自定义资源直接派生自 `std::pmr::memory_resource`，覆盖 `do_allocate`、`do_deallocate` 和 `do_is_equal`。原来在 `do_try_allocate` 返回空指针的分支应改为报告分配失败，例如抛出 `std::bad_alloc`。按实例区分的资源在 `do_is_equal` 中比较地址。线程安全与跨线程释放能力取决于底层资源。
@@ -248,7 +259,7 @@ options.allocation_fill_pattern = std::byte{0xCD};
 options.deallocation_fill_pattern = std::byte{0xDD};
 
 caors::memory::debug_tracking_resource debug(
-    &caors::base::default_resource(), options);
+    &caors::memory::default_resource(), options);
 ```
 
 可以通过统计分别观察前越界和后越界：
@@ -281,7 +292,7 @@ debug.set_violation_callback(
 
 ### 容器依赖边界
 
-基础容器使用 `caors/base/allocator.h` 和 Base 的 PMR 接口。调用旧 Memory 资源函数的文件应直接包含 `caors/memory/resource.h`。需要遍历
+基础容器使用 `caors/memory/allocator.h` 和 Memory 的 PMR 接口。调用旧 Memory 资源函数的文件应直接包含 `caors/memory/resource.h`。需要遍历
 memory 内部调试记录时，底层 `debug_tracking_resource` API 使用 callback：
 
 ```cpp
@@ -292,15 +303,23 @@ debug.for_each_live_allocation(
     nullptr);
 ```
 
-如果调用方需要快照容器，可以使用 `caors/memory/debug_tools.h` 提供的便利 helper：
+### 保存存活分配快照
+
+内存面板要在场景释放或插件卸载后继续显示采集时的标签、文件名和函数名，可以链接 `caors::memory_containers` 并包含 `caors/integration/memory_containers.h`。保留一份快照，每次成功刷新后再更新面板。
 
 ```cpp
-caors::vector<caors::memory::memory_debug_record> records =
-    caors::memory::collect_live_allocations(debug);
+caors::integration::live_allocation_snapshot snapshot{editor_resource};
+if (snapshot.refresh(scene_resource)) {
+  for (const auto& allocation : snapshot.records())
+    show_allocation(allocation);
+}
 ```
 
-这样可以避免 `memory -> core containers -> memory` 的循环依赖，也让底层 allocator/resource
-保持更小的头文件依赖面。
+`editor_resource` 须活过快照。选用独立输出资源，面板自身的缓冲就不会进入场景的分配统计。快照拥有每条记录及其文本，`ptr` 仅用于显示采集时的地址。记录视图有效至下次成功刷新或快照销毁。源分配的标签须在采集期间可读，插件须等采集结束才能卸载。
+
+`refresh` 先量取容量，在源索引锁外分配，随后最多尝试三次填充。成功结果来自同一次加锁遍历。容量持续增长或超过容器上限时返回 `false`；输出资源抛出的分配异常向上传播。两种失败均保留上次成功结果。
+
+固定缓冲可直接调用 `debug.copy_live_allocations(records)`，返回本次读取的存活数。缓冲不足时保持原样。这个入口和已有的 `memory::collect_live_allocations(debug)` 都借用原标签及源码位置文本。[可运行示例](../../examples/memory/debug_tracking.cpp)
 
 ## 分层模型
 
@@ -312,7 +331,7 @@ caors::vector<caors::memory::memory_debug_record> records =
 
 当前已实现：
 
-- `base::default_resource()`
+- `memory::default_resource()`
 - `callback_memory_resource`
 
 未来可能增加：
@@ -327,7 +346,7 @@ caors::vector<caors::memory::memory_debug_record> records =
 
 当前已实现：
 
-- `core::arena_resource`：按块增长，支持批量复用和同步嵌套操作的回滚。
+- `memory::arena_resource`：按块增长，支持批量复用和同步嵌套操作的回滚。
 - `fixed_block_pool`：固定块池，适合同尺寸对象频繁创建和销毁。
 - `size_class_pool_resource`：分级块池，适合多种中小尺寸的频繁分配和释放。
 
@@ -342,8 +361,8 @@ caors::size_class_pool_options options{};
 options.largest_block_size = 4096;
 options.blocks_per_chunk = 64;
 
-caors::size_class_pool_resource pool{options, &caors::base::default_resource()};
-caors::vector<int> values{caors::allocator<int>{&pool}};
+caors::size_class_pool_resource pool{options, &caors::memory::default_resource()};
+caors::containers::vector<int> values{caors::memory::allocator<int>{&pool}};
 ```
 
 该资源不保存逐分配 header，释放时根据调用方传回的大小和对齐重新计算尺寸等级。因此释放参数必须与
@@ -354,16 +373,22 @@ caors::vector<int> values{caors::allocator<int>{&pool}};
 可用于观察当前内部碎片；若要观察池向上游产生的所有真实分配，继续在上游组合
 `tracking_resource`。
 
-### Core Arena
+### 字节预算
 
-`caors/core/arena_resource.h` 提供 `core::arena_resource` 和 `core::arena_scope`。Arena 借用上游 PMR，默认使用 Base 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
+并发加载资源时，可以创建一个 `memory::memory_budget` 限制所有在途任务占用的总字节数。调用 `try_reserve(bytes)` 成功后，将返回的 `reservation` 移入任务，任务结束或取消时，凭证随析构归还额度。额度不足会立即返回空凭证，由调用方决定何时重试。凭证可以活过创建预算的对象。[字节预算公共头](../../include/caors/memory/memory_budget.h)
+
+场景在接收加载任务时先调用 `try_reserve(bytes)`，再将凭证移入任务。卸载时由场景关闭任务入口，并与并发提交同步。此前接纳的任务可以完成或取消，凭证随任务销毁而归还；提交被拒绝时也要释放凭证。预算对象只负责核算字节，在途任务如需分阶段追加额度，由场景的同一入口决定是否接纳。
+
+### 作用域 Arena
+
+`caors/memory/arena_resource.h` 提供 `memory::arena_resource` 和 `memory::arena_scope`。Arena 借用上游 PMR，默认使用 Memory 的 Tag 0。可传入初始容量，也可传入一段由调用方保活的可写字节缓冲区。借用缓冲区优先用于分配，容量或对齐不足时才向上游申请新块。增长保持已有分配的地址稳定。
 
 ```cpp
 std::array<std::byte, 1024> buffer;
-caors::core::arena_resource scratch{buffer};
+caors::memory::arena_resource scratch{buffer};
 {
-  caors::core::arena_scope scope{scratch};
-  caors::vector<int> ids{caors::allocator<int>{scratch}};
+  caors::memory::arena_scope scope{scratch};
+  caors::containers::vector<int> ids{caors::memory::allocator<int>{scratch}};
   ids.resize(512);
 } // 先析构容器，再回滚到进入作用域时的位置。
 scratch.release(); // 归还上游块，buffer 仍属于调用方。
@@ -375,13 +400,13 @@ scratch.release(); // 归还上游块，buffer 仍属于调用方。
 | `reset()` | 清零全部已用空间，保留容量。适合在同一实例中重复相同负载。 |
 | `release()` | 清空已用空间并归还全部自有块。借用的初始缓冲区可以再次使用。 |
 
-回滚只回收存储，对象须在回滚前析构。调用 `reset()` 或 `release()` 前须结束所有标记。大块也会保留到 `release()` 或析构，长期空闲时可显式归还。`core::thread_scratch()` 返回每线程复用的 Arena，在线程退出时释放。临时存储限同步使用，返回对象和跨线程或跨挂起点的任务需要自己的资源。
+回滚只回收存储，对象须在回滚前析构。调用 `reset()` 或 `release()` 前须结束所有标记。大块也会保留到 `release()` 或析构，长期空闲时可显式归还。`memory::thread_scratch()` 返回每线程复用的 Arena，在线程退出时释放。临时存储限同步使用，返回对象和跨线程或跨挂起点的任务需要自己的资源。
 
 ### strategy resource 统计
 
 Arena 和两种池均提供独立的 `statistics()` 快照和 `reset_statistics()`。
 
-- `core::arena_resource_statistics`：已用字节（含对齐填充）、自有块数量、峰值和回滚、重置、释放次数。上游实际保留字节可用 `tracking_resource` 观察。
+- `memory::arena_resource_statistics`：已用字节（含对齐填充）、自有块数量、峰值和回滚、重置、释放次数。上游实际保留字节可用 `tracking_resource` 观察。
 - `fixed_block_pool_statistics`：使用/空闲/总块数、chunk、分配/归还、拒绝请求、上游失败和 release。
 - `size_class_pool_statistics`：池化/回退请求、chunk、请求/class 使用字节、峰值和保留容量。
 
@@ -413,7 +438,7 @@ caors::allocate()
   -> default_resource
   -> tracking_resource
   -> size_class_pool_resource
-  -> base::default_resource()
+  -> memory::default_resource()
 ```
 
 ### debug_tracking_resource
@@ -423,7 +448,7 @@ caors::allocate()
 推荐通过 `allocate_debug()` 捕获调用点和标签：
 
 ```cpp
-caors::memory::debug_tracking_resource debug(&caors::base::default_resource());
+caors::memory::debug_tracking_resource debug(&caors::memory::default_resource());
 
 void* ptr = debug.allocate_debug(128, 64, "temporary-buffer");
 
@@ -433,10 +458,12 @@ debug.for_each_live_allocation(
     },
     nullptr);
 
-caors::vector<caors::memory::memory_debug_record> records = caors::memory::collect_live_allocations(debug);
+caors::containers::vector<caors::memory::memory_debug_record> records = caors::memory::collect_live_allocations(debug);
 
 debug.deallocate(ptr, 128, 64);
 ```
+
+调试资源在成功登记分配或归还已登记的块后，通过 `set_event_observer` 通知操作种类、登记大小与对齐。回调在索引锁外同步执行，可查询存活记录。仅在没有在途分配、释放和回调时安装或注销；多个线程可并发调用同一观察器。同一线程在回调内再次分配或释放时，各个已安装观察器的资源仍独立记账，嵌套通知累计到对应资源的 `dropped_events()`。[接入 Diagnostics](diagnostics.md#把分配事件写入日志)
 
 如果通过普通 `allocate()` 入口使用 `debug_tracking_resource`，资源仍会记录存活分配、大小和对齐，但不会有调用点标签。
 
@@ -444,7 +471,7 @@ debug.deallocate(ptr, 128, 64);
 
 ## 线程安全
 
-不同线程可以同时使用固定系统资源。显式注入的资源由其自身决定并发约束。例如，同一 `core::arena_resource` 的分配和回滚需要在所属线程上依次进行；资源必须活过所有借用方。
+不同线程可以同时使用固定系统资源。显式注入的资源由其自身决定并发约束。例如，同一 `memory::arena_resource` 的分配和回滚需要在所属线程上依次进行；资源必须活过所有借用方。
 
 ## 生命周期资源入口
 
@@ -452,9 +479,9 @@ CAORS 按数据的实际生命周期区分四类内存域：
 
 | 内存域 | 典型数据 | 生命周期与释放 | 默认来源 |
 |---|---|---|---|
-| process | 身份表、字符串驻留表 | 随进程结束 | `base::resource(tag)`，分别计入 `caors.type_identity` 和 `caors.string_name` |
+| process | 身份表、字符串驻留表 | 随进程结束 | `memory::resource(tag)`，分别计入 `caors.type_identity` 和 `caors.string_name` |
 | Registry | 本代的类型记录、属性、方法和 capability | 属于本代 Registry | `registry_options::internal_resource` |
-| scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `core::thread_scratch()` |
+| scratch | 参数转换、reader/writer 帧、解析暂存和单次查询工作区 | 同步调用结束时通过 scope 回滚；不得逃逸 | 显式资源或 `memory::thread_scratch()` |
 | result/user | 返回容器、DOM、拥有型值和调用方对象 | 由返回值或所属子系统决定 | 显式 `result_resource`，为空时由具体 API 解析默认资源 |
 
 资源指针均为非拥有引用。保存 allocator、容器、registry、返回值或异步状态的对象，不得比对应资源存活
@@ -472,13 +499,25 @@ CAORS 按数据的实际生命周期区分四类内存域：
 - 回调后端：`callback_memory_resource`
 - 统计包装：`tracking_resource`
 - 调试包装：`debug_tracking_resource`，支持存活记录、guard、分配/释放填充和违规回调
-- 作用域临时策略：`core::arena_resource` / `core::arena_scope` / `core::thread_scratch()`
+- 作用域临时策略：`memory::arena_resource` / `memory::arena_scope` / `memory::thread_scratch()`
 - 固定块策略：`fixed_block_pool`
 - 分级块策略：`size_class_pool_resource`
-- 固定默认资源入口：`caors::base::default_resource()`
+- 固定默认资源入口：`caors::memory::default_resource()`
 - 全局分配入口：`allocate()` / `deallocate()`
 - 基础对齐分配
 - 基础配置常量：`caors::config::default_new_alignment` / `caors::config::has_exceptions`
+
+## 运行期槽位句柄
+
+`caors::containers::slot_map<T>` 使用指定的 PMR 资源，默认使用 CAORS 固定资源。每次构造通过同一个 Runtime 取得独立编号。用 `emplace` 原位创建对象并保存返回的句柄，稍后用 `get` 借用对象，或用 `erase` 删除。删除、清空、同址重建以及误传另一张表的句柄均可检测，查询失效句柄返回空指针。移动构造把已有句柄转交目标表；源表再次插入会取得新编号。共享模块应链接同一 Runtime。句柄仅在本次 Runtime 寿命内有效。
+
+容器扩容和删除可能移动元素，需要长期引用时保存句柄，使用时重新查询。元素须支持无异常移动构造、移动赋值及析构，写操作和借用由调用方同步。[公共接口](../../include/caors/containers/slot_map.h)
+
+## 在场景边界回收池内存
+
+`fixed_block_pool::trim()` 与 `size_class_pool_resource::trim()` 返回实际归还的完整 chunk 数。仍有活跃块的 chunk 留在原处，上游直配的块仍按原参数归还。调用期间独占内存池。适合在卸载场景或结束批次时主动调用，日常分配与释放保持原有路径。
+
+回收按地址整理 chunk 链和空闲链，对每条池链的成本为 O(C log C + F log F)，其中 C 为 chunk 数、F 为空闲块数。使用 O(log C + log F) 调用栈空间，整个过程无需申请堆内存。回收后空闲块复用的地址顺序可能改变。
 
 ## 后续路线图
 
@@ -490,3 +529,29 @@ CAORS 按数据的实际生命周期区分四类内存域：
 
 - 可运行示例位于 `examples/memory/`，示例组织规则见 [examples/README.md](../../examples/README.md)。
 - 行为测试位于 `tests/memory/`，测试组织规则见 [tests/README.md](../../tests/README.md)。
+
+## 任务内虚拟 arena
+
+`caors::memory::virtual_arena` 可供一个任务的多个 PMR 容器共用，资源对象须比容器活得更久。创建空 arena 后调用 `reserve(bytes)` 取得连续地址，检查成功后即可把 `&arena` 交给 `std::pmr::vector`。分配时自动提交所需页面，单个容器重新分配仍遵循其自身的指针失效规则。区域和容器的跨线程使用由宿主同步。
+
+`try_allocate(bytes, alignment)` 返回地址或具体错误码，零字节按一字节处理。容量不足或对齐参数无效时仍可尝试较小的合法请求。PMR 容器遵循项目已有的分配失败策略：支持异常时抛出 `std::bad_alloc`，禁用异常时终止；需要显式处理分配错误时用 `try_allocate`。
+
+先销毁容器并结束借用，再用 `reset()` 清零游标以复用已提交页面。可随后调用 `trim()` 归还完整空闲尾页。系统页操作失败后，`can_allocate()` 返回 false，已有对象仍可使用和析构。最终由持有者调用 `release()` 或通过析构释放整段地址。Web 等无后端的目标在预留时返回 `not_supported`。[公共头](../../include/caors/memory/virtual_arena.h) · [平台释放语义](platform.md#虚拟地址区域)
+
+下面的批处理将任务内存限制在预留范围内，先结束容器寿命，再检查整段释放结果。示例使用启用异常的构建。
+
+```cpp
+caors::result<void, std::error_code> run_batch() {
+  caors::memory::virtual_arena scratch;
+  if (auto r = scratch.reserve(64 * 1024); !r)
+    return r;
+  try {
+    std::pmr::vector<int> ids(&scratch);
+    ids.resize(128);
+    // 在此处理任务数据。
+  } catch (const std::bad_alloc&) {
+    return caors::unexpected{std::make_error_code(std::errc::not_enough_memory)};
+  }
+  return scratch.release();
+}
+```

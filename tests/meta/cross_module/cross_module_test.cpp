@@ -4,7 +4,7 @@
 #include "caors/serialization/json.h"
 #include "cross_module_test_support.h"
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 #include <vector>
 
@@ -54,20 +54,20 @@ TEST_CASE("另一翻译单元登记的属性可冻结为序列化计划", "[meta
 using namespace caors::tests::cross_module;
 TEST_CASE("meta - field handles remain valid after later registrations", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(meta_property_result_ok(caors::registration::type_<cross_module_actor>(
+  REQUIRE(meta_property_result_ok(caors::meta::registration::type_<cross_module_actor>(
                                       test_registry, "caors.test.meta.cross_module_actor")
                                       .property("id", &cross_module_actor::id)
                                       .property("health", &cross_module_actor::health)
                                       .commit()));
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.cross_module_actor");
+  auto reflected = test_registry.find_type("caors.test.meta.cross_module_actor");
   REQUIRE(reflected);
 
   auto id = reflected.find_property("id");
   REQUIRE(id);
   REQUIRE(id.valid());
 
-  REQUIRE(meta_property_result_ok(caors::registration::type_<cross_module_late_registered>(
+  REQUIRE(meta_property_result_ok(caors::meta::registration::type_<cross_module_late_registered>(
                                       test_registry, "caors.test.meta.cross_module_late_registered")
                                       .property("value", &cross_module_late_registered::value)
                                       .commit()));

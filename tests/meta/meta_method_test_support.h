@@ -7,7 +7,7 @@
 #include "caors/meta/error.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/detail/method/overload_set_data.h"
+#include "caors/meta/detail/overload_set_data.h"
 
 namespace caors::tests::meta_method {
 
@@ -210,14 +210,14 @@ enum class string_parse_state {
 };
 
 struct string_parse_extended_actor {
-  caors::base::string_name label{};
+  caors::identity::string_name label{};
   caors::guid guid{};
   caors::guid type{};
   string_parse_state state = string_parse_state::idle;
 
-  int take_label(caors::base::string_name input) {
+  int take_label(caors::identity::string_name input) {
     label = input;
-    return label == caors::base::string_name{"runtime.label"} ? 1 : 0;
+    return label == caors::identity::string_name{"runtime.label"} ? 1 : 0;
   }
 
   int take_guid(caors::guid input) {
@@ -280,7 +280,7 @@ inline const caors::meta::cap::argument_conversion_ops custom_argument_value_con
 
 [[nodiscard]] inline caors::meta::type require_method_type(caors::meta::registry& registry) {
   const caors::error result =
-      caors::registration::type_<method_actor>(registry, "caors.test.meta.method_actor")
+      caors::meta::registration::type_<method_actor>(registry, "caors.test.meta.method_actor")
           .property("value", &method_actor::value)
           .method("add", &method_actor::add)
           .method("add_to", &method_actor::add_to)
@@ -288,7 +288,7 @@ inline const caors::meta::cap::argument_conversion_ops custom_argument_value_con
           .commit();
   REQUIRE((result == caors::error{} || result == caors::meta::registration_errc::duplicate_id));
 
-  auto reflected = caors::meta::find(registry, "caors.test.meta.method_actor");
+  auto reflected = registry.find_type("caors.test.meta.method_actor");
   REQUIRE(reflected);
   return reflected;
 }

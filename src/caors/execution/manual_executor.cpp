@@ -7,8 +7,9 @@
 
 namespace caors::execution {
 
-manual_executor::manual_executor(std::size_t queue_capacity, std::size_t continuation_capacity,
-                                 memory_resource& resource)
+manual_executor::manual_executor(std::size_t queue_capacity,
+                                 continuation_slots continuation_capacity,
+                                 caors::memory::memory_resource& resource)
     : queue_(executor_ref{*this}, queue_capacity, continuation_capacity, resource) {}
 
 manual_executor::~manual_executor() = default;
@@ -19,6 +20,10 @@ result<void, submit_error> manual_executor::try_post(work_item&& item) noexcept 
 result<continuation_permit, submit_error> manual_executor::reserve_continuation() noexcept {
   return queue_.reserve_continuation();
 }
+void manual_executor::set_work_observer(work_observer* observer) noexcept {
+  queue_.set_work_observer(observer);
+}
+
 void manual_executor::close() noexcept { queue_.close(); }
 executor_state manual_executor::state() const noexcept { return queue_.state(); }
 

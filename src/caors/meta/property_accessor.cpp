@@ -3,7 +3,7 @@
 
 #include "caors/meta/property_accessor.h"
 
-#include "caors/meta/detail/property/data.h"
+#include "caors/meta/detail/property_data.h"
 
 namespace caors::meta {
 

@@ -3,13 +3,7 @@
 
 #pragma once
 
-#include "caors/base/error.h"
-
-namespace caors::meta {
-
-class registry;
-
-/** @brief 向执行回调的注册表登记类型。 */
-using registration_fn = error (*)(registry&);
-
-} // namespace caors::meta
+#include "caors/meta/registration/batch.h"
+#include "caors/meta/registration/enum_builder.h"
+#include "caors/meta/registration/method_options.h"
+#include "caors/meta/registration/type_builder.h"

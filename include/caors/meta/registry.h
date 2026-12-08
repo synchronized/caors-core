@@ -4,46 +4,27 @@
 #pragma once
 
 #include "caors/base/export.h"
-#include "caors/meta/detail/parent_cast_ops.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/error.h"
-#include "caors/meta/registration.h"
 #include "caors/meta/type.h"
 
-#include <atomic>
 #include <cstddef>
-#include <cstdint>
-#include <iterator>
-#include <limits>
-#include <memory>
-#include <mutex>
-#include <new>
-#include <optional>
 #include <string_view>
-#include <type_traits>
-#include <typeinfo>
-#include <utility>
-
-namespace caors::meta {
-
-class registry;
-
-} // namespace caors::meta
 
 namespace caors::meta::detail {
 
 class registry_state;
 class registry_access;
-class pending_type;
 struct type_data;
 
 } // namespace caors::meta::detail
 
-namespace caors::registration {
+namespace caors::meta::registration {
 
 template <typename T> class enum_builder;
 template <typename T> class type_builder;
 
-} // namespace caors::registration
+} // namespace caors::meta::registration
 
 namespace caors::meta {
 
@@ -69,23 +50,27 @@ public:
   registry(const registry&) = delete;
   registry& operator=(const registry&) = delete;
 
-  [[nodiscard]] error add_registration(registration_fn fn);
-  [[nodiscard]] error run_registrations();
-  [[nodiscard]] error init();
-  /** @brief 执行延迟注册、校验并冻结 registry，冻结后 写入返回
-   * `registration_errc::frozen`。 */
+  /** @brief 校验并冻结注册表。成功后重复调用仍成功，后续登记返回 registration_errc::frozen。 */
   [[nodiscard]] error freeze();
+  /** @brief 校验当前已登记的数据；校验后仍可向尚未冻结的注册表追加登记。 */
   [[nodiscard]] error validate() const;
   /** @brief 查询 registry 是否已经冻结。 */
   [[nodiscard]] bool frozen() const noexcept;
 
   [[nodiscard]] bool contains(type_id id) const;
-  template <typename T> [[nodiscard]] type find_type() const;
+  /** @brief 按 C++ 类型查询登记记录。未登记时返回空视图。 */
+  template <typename T> [[nodiscard]] type find_type() const {
+    const type_id id = type_id_of<T>();
+    return id ? find_type(id) : type{};
+  }
 
+  /** @brief 按运行期 ID 查询登记记录。未命中时返回空视图。 */
   [[nodiscard]] type find_type(type_id id) const;
+  /** @brief 按稳定 GUID 查询登记记录。未命中时返回空视图。 */
   [[nodiscard]] type find_type(caors::guid guid) const;
-  [[nodiscard]] type find_type(const std::type_info& info) const;
+  /** @brief 按名称查询登记记录。未知名称返回空视图，也不会被驻留。 */
   [[nodiscard]] type find_type(std::string_view name) const;
+  /** @brief 按驻留名称查询登记记录。未命中时返回空视图。 */
   [[nodiscard]] type find_type(string_name name) const;
   [[nodiscard]] bool is_a(type_id id, type_id base_id) const;
   [[nodiscard]] const void* upcast(type_id id, type_id base_id, const void* value) const;
@@ -95,29 +80,15 @@ public:
   [[nodiscard]] memory::memory_resource* internal_resource() const noexcept;
 
 private:
-  template <typename T> friend class ::caors::registration::enum_builder;
-  template <typename T> friend class ::caors::registration::type_builder;
+  template <typename T> friend class ::caors::meta::registration::enum_builder;
+  template <typename T> friend class ::caors::meta::registration::type_builder;
   friend class detail::registry_access;
   friend class registry_builder;
 
-  [[nodiscard]] error register_type(type_id id, string_name name, caors::guid guid,
-                                    type_id parent_id);
-  [[nodiscard]] error validate_type(const detail::pending_type& pending,
-                                    const std::type_info& cpp_type) const;
-  [[nodiscard]] error commit_type(detail::pending_type pending,
-                                  const std::type_info& cpp_type);
-  [[nodiscard]] error stage_type(detail::pending_type& pending, const std::type_info& cpp_type);
-  template <typename T>
-  [[nodiscard]] error register_type_for(string_name name, caors::guid guid = caors::guid::nil(),
-                                        type_id parent_id = type_id::invalid());
-  [[nodiscard]] error install_type_descriptor(const detail::type_descriptor& fallback);
-  [[nodiscard]] error set_type_guid(type_id id, caors::guid guid);
-  [[nodiscard]] error set_type_parent(type_id id, type_id parent_id);
-  [[nodiscard]] error set_type_parent(type_id id, type_id parent_id, detail::parent_cast_ops cast);
-  template <typename Child, typename Parent> [[nodiscard]] error set_type_parent_for();
-
-  [[nodiscard]] error register_cpp_type_info(const std::type_info& info, type_id id);
-
+  [[nodiscard]] error validate_type(const detail::type_data& pending) const;
+  // 直接提交时检查依赖，构建器分阶段登记的依赖在 build() 时统一检查。
+  [[nodiscard]] error commit_type(detail::type_data pending);
+  [[nodiscard]] error stage_type(detail::type_data& pending);
   memory::memory_resource* state_resource_ = nullptr;
   detail::registry_state* state_ = nullptr;
 };
@@ -134,14 +105,8 @@ public:
   [[nodiscard]] static const registry_state* state(const registry& registry) noexcept {
     return registry.state_;
   }
-
-  [[nodiscard]] static memory::memory_resource* state_resource(registry& registry) noexcept {
-    return registry.state_resource_;
-  }
 };
 
 } // namespace detail
 
 } // namespace caors::meta
-
-#include "caors/meta/detail/registry_templates.h"

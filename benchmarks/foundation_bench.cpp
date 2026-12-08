@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/patch.h"
+#include "caors/data/patch.h"
 #include "caors/execution/thread_pool.h"
 #include "caors/jobs/scheduler.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdlib>
@@ -30,7 +31,7 @@ template <class F> void measure(std::string_view name, int iterations, F run) {
 }
 
 void measure_values() {
-  using namespace caors::core;
+  using namespace caors::data;
   std::vector<sequence_element> items(1024, {{}, value{42}});
   const auto shared = value::sequence(sequence_mode::positional, items).value();
   const auto original =
@@ -78,11 +79,24 @@ void measure_graph(std::size_t workers) {
     require(builder.precede(node, join).has_value());
   }
   auto graph = std::move(builder).build().value();
-  std::cout << "workers=" << workers << ' ';
-  measure("jobs.fan_in_64", iterations, [&] {
+  auto run_once = [&] {
     auto run = scheduler.submit(graph).value();
     require(run.wait().value() == jobs::job_status::succeeded && sum == expected);
-  });
+  };
+  run_once();
+  std::array<double, iterations> samples{};
+  const auto start = clock_type::now();
+  for (auto& us : samples) {
+    const auto submitted = clock_type::now();
+    run_once();
+    us = std::chrono::duration<double, std::micro>(clock_type::now() - submitted).count();
+  }
+  const double seconds = std::chrono::duration<double>(clock_type::now() - start).count();
+  std::sort(samples.begin(), samples.end());
+  std::cout << "workers=" << workers << " jobs.fan_in_64 graphs_per_second=" << iterations / seconds
+            << " us_per_iteration=" << seconds * 1e6 / iterations
+            << " p95_us=" << samples[iterations * 95 / 100 - 1]
+            << " p99_us=" << samples[iterations * 99 / 100 - 1] << '\n';
   scheduler.close();
   pool.close();
   require(pool.join());

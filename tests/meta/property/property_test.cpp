@@ -4,7 +4,7 @@
 #include "caors/meta/cap/optional.h"
 // 原测试文件：meta_property_property_view_describes_composite_traits_test.cpp
 
-#include "caors/base/string.h"
+#include "caors/containers/string.h"
 #include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/sequence.h"
@@ -28,7 +28,7 @@ struct compiled_property_actor {
 
 TEST_CASE("meta - compiled property accessor hides node storage", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<compiled_property_actor>(
+  REQUIRE(caors::meta::registration::type_<compiled_property_actor>(
               test_registry, "caors.test.meta.compiled_property_actor")
               .property("value", &compiled_property_actor::value)
               .property("readonly_value", &compiled_property_actor::readonly_value)
@@ -97,7 +97,7 @@ using namespace test_meta;
 
 TEST_CASE("meta - property view describes field layout", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<field_layout_actor>(test_registry,
+  REQUIRE(caors::meta::registration::type_<field_layout_actor>(test_registry,
                                                          "caors.test.meta.field_layout_actor")
               .property("health", &field_layout_actor::health)
               .commit() == caors::error{});
@@ -125,7 +125,7 @@ TEST_CASE("旧注册入口拒绝同一属性上的重复领域注解", "[meta]")
     int priority;
   };
   caors::meta::registry registry;
-  auto builder = caors::registration::type_<actor>(registry, "game.actor");
+  auto builder = caors::meta::registration::type_<actor>(registry, "game.actor");
   builder.property("priority", &actor::priority, editor_range{0, 100}, editor_range{1, 100});
   CHECK(builder.commit() == caors::meta::registration_errc::duplicate_component);
   CHECK_FALSE(registry.find_type<actor>());
@@ -204,7 +204,7 @@ using namespace test_meta;
 
 TEST_CASE("meta - property view reads and writes field values", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<read_write_actor>(test_registry,
+  REQUIRE(caors::meta::registration::type_<read_write_actor>(test_registry,
                                                        "caors.test.meta.read_write_actor")
               .property("id", &read_write_actor::id)
               .property("health", &read_write_actor::health)
@@ -271,7 +271,7 @@ enum class property_conversion_state {
 };
 
 struct property_conversion_extended_actor {
-  caors::base::string_name label{};
+  caors::identity::string_name label{};
   caors::guid guid{};
   caors::guid type{};
   property_conversion_state state = property_conversion_state::idle;
@@ -285,7 +285,7 @@ struct serialized_alias_property_actor {
 
 TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<accessor_property_actor>(
+  REQUIRE(caors::meta::registration::type_<accessor_property_actor>(
               test_registry, "caors.test.meta.accessor_property_actor")
               .property("health", &accessor_property_actor::get_health,
                         &accessor_property_actor::set_health)
@@ -306,15 +306,17 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   CHECK_FALSE(health.get_ref(caors::meta::make_any_ref(reflected, instance)));
 
   CHECK(health.try_set_any(caors::meta::make_any_ref(reflected, instance),
-                           caors::meta::any::from(42)));
+                           caors::meta::make_any<int>(42)));
   CHECK(instance.health == 42);
   CHECK_FALSE(health.try_set_any(caors::meta::make_any_ref(reflected, instance),
-                                 caors::meta::any::from(3.0F)));
+                                 caors::meta::make_any<float>(3.0F)));
 
   auto object = caors::meta::make_any_ref(reflected, instance);
-  CHECK(object.get_type().find_property("health").try_set_any(object, caors::any::from(64)));
+  CHECK(object.get_type().find_property("health").try_set_any(object,
+                                                              caors::meta::make_any<int>(64)));
   CHECK(instance.health == 64);
-  CHECK(object.get_type().find_property("health").try_set_any(object, caors::meta::any::from(75)));
+  CHECK(object.get_type().find_property("health").try_set_any(object,
+                                                              caors::meta::make_any<int>(75)));
   CHECK(instance.health == 75);
 
   CHECK_FALSE(level.writable());
@@ -324,13 +326,14 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   REQUIRE(level_ref.try_get<int>() != nullptr);
   CHECK(*level_ref.try_get<int>() == 7);
   CHECK_FALSE(level.try_set_any(caors::meta::make_any_ref(reflected, instance),
-                                caors::meta::any::from(11)));
-  CHECK_FALSE(object.get_type().find_property("level").try_set_any(object, caors::any::from(11)));
+                                caors::meta::make_any<int>(11)));
+  CHECK_FALSE(
+      object.get_type().find_property("level").try_set_any(object, caors::meta::make_any<int>(11)));
 }
 
 TEST_CASE("meta - property value write string parse conversion is explicit", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<property_conversion_actor>(
+  REQUIRE(caors::meta::registration::type_<property_conversion_actor>(
               test_registry, "caors.test.meta.property_conversion_actor")
               .property("value", &property_conversion_actor::value)
               .property("enabled", &property_conversion_actor::enabled)
@@ -344,7 +347,7 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   const caors::meta::property scale = require_property(reflected, "scale");
 
   property_conversion_actor instance{};
-  caors::meta::any text = caors::meta::any::from(caors::base::string{"42"});
+  caors::meta::any text = caors::meta::make_any<caors::containers::string>("42");
   CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(reflected, instance), text));
   CHECK(instance.value == 0);
 
@@ -354,21 +357,22 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
   CHECK(instance.value == 42);
 
   auto object = caors::meta::make_any_ref(reflected, instance);
-  CHECK(enabled.try_set_any(object, caors::meta::any::from(caors::base::string_name{"true"}),
+  CHECK(enabled.try_set_any(object, caors::meta::make_any<caors::identity::string_name>("true"),
                             options));
   CHECK(instance.enabled);
 
-  CHECK(scale.try_set_any(object, caors::meta::any::from(caors::base::string{"3.5"}), options));
+  CHECK(
+      scale.try_set_any(object, caors::meta::make_any<caors::containers::string>("3.5"), options));
   CHECK(instance.scale == 3.5);
 
   CHECK_FALSE(object.get_type().find_property("value").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"not-number"}), options));
+      object, caors::meta::make_any<caors::containers::string>("not-number"), options));
   CHECK(instance.value == 42);
 }
 
 TEST_CASE("meta - property value write keeps accessor write access explicit", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<failing_setter_property_actor>(
+  REQUIRE(caors::meta::registration::type_<failing_setter_property_actor>(
               test_registry, "caors.test.meta.failing_setter_property_actor")
               .property("value", &failing_setter_property_actor::get_value,
                         &failing_setter_property_actor::set_value)
@@ -380,7 +384,7 @@ TEST_CASE("meta - property value write keeps accessor write access explicit", "[
   failing_setter_property_actor instance{};
   CHECK(value.writable());
   CHECK_FALSE(value.try_set_any(caors::meta::make_any_ref(value.get_owner_type(), instance),
-                                caors::meta::any::from(9)));
+                                caors::meta::make_any<int>(9)));
   CHECK(instance.value == 3);
 
   const failing_setter_property_actor& readonly = instance;
@@ -394,7 +398,7 @@ TEST_CASE("meta - property value write keeps accessor write access explicit", "[
 
 TEST_CASE("meta - property value write string parse supports named scalars and enum", "[meta]") {
   caors::meta::registry test_registry;
-  auto enum_builder = caors::registration::enum_<property_conversion_state>(
+  auto enum_builder = caors::meta::registration::enum_<property_conversion_state>(
       test_registry, "caors.test.meta.property_conversion_state");
   enum_builder.value("idle", property_conversion_state::idle)
       .value("running", property_conversion_state::running)
@@ -403,7 +407,7 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   REQUIRE((enum_result == caors::error{} ||
            enum_result == caors::meta::registration_errc::duplicate_id));
 
-  REQUIRE(caors::registration::type_<property_conversion_extended_actor>(
+  REQUIRE(caors::meta::registration::type_<property_conversion_extended_actor>(
               test_registry, "caors.test.meta.property_conversion_extended_actor")
               .property("label", &property_conversion_extended_actor::label)
               .property("guid", &property_conversion_extended_actor::guid)
@@ -420,35 +424,37 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
 
   CHECK(object.get_type().find_property("label").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"runtime.label"}), options));
+      object, caors::meta::make_any<caors::containers::string>("runtime.label"), options));
   CHECK(instance.label == "runtime.label");
 
   CHECK(object.get_type().find_property("guid").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"2f6d1f64-7a3a-4db2-9a2d-123456789abc"}),
+      object,
+      caors::meta::make_any<caors::containers::string>("2f6d1f64-7a3a-4db2-9a2d-123456789abc"),
       options));
   CHECK(instance.guid.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
 
   CHECK(object.get_type().find_property("type").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"5ed39a97-7b20-4d87-86ac-e62a4a615b10"}),
+      object,
+      caors::meta::make_any<caors::containers::string>("5ed39a97-7b20-4d87-86ac-e62a4a615b10"),
       options));
   CHECK(instance.type.string() == "5ed39a97-7b20-4d87-86ac-e62a4a615b10");
 
   CHECK(object.get_type().find_property("state").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"on"}), options));
+      object, caors::meta::make_any<caors::containers::string>("on"), options));
   CHECK(instance.state == property_conversion_state::running);
 
   CHECK(object.get_type().find_property("state").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"1"}), options));
+      object, caors::meta::make_any<caors::containers::string>("1"), options));
   CHECK(instance.state == property_conversion_state::idle);
 
   CHECK_FALSE(object.get_type().find_property("guid").try_set_any(
-      object, caors::meta::any::from(caors::base::string{"not-guid"}), options));
+      object, caors::meta::make_any<caors::containers::string>("not-guid"), options));
   CHECK(instance.guid.string() == "2f6d1f64-7a3a-4db2-9a2d-123456789abc");
 }
 
 TEST_CASE("meta - serialization field alias does not become property name", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<serialized_alias_property_actor>(
+  REQUIRE(caors::meta::registration::type_<serialized_alias_property_actor>(
               test_registry, "caors.test.meta.serialized_alias_property_actor")
               .property("value", &serialized_alias_property_actor::value,
                         caors::serialization::field{.name = "v"})
@@ -479,7 +485,7 @@ using namespace test_meta;
 TEST_CASE("meta - property view rejects writes to readonly fields", "[meta]") {
   caors::meta::registry test_registry;
   REQUIRE(
-      caors::registration::type_<readonly_actor>(test_registry, "caors.test.meta.readonly_actor")
+      caors::meta::registration::type_<readonly_actor>(test_registry, "caors.test.meta.readonly_actor")
           .property("id", &readonly_actor::id)
           .commit() == caors::error{});
 
@@ -503,7 +509,7 @@ using namespace test_meta;
 
 TEST_CASE("meta - type view stores and finds fields", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<stored_fields_actor>(test_registry,
+  REQUIRE(caors::meta::registration::type_<stored_fields_actor>(test_registry,
                                                           "caors.test.meta.stored_fields_actor")
               .property("id", &stored_fields_actor::id)
               .property("health", &stored_fields_actor::health)

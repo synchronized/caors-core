@@ -3,9 +3,9 @@
 
 #include "caors/memory/resource.h"
 
-#include "caors/base/memory_resource.h"
-#include "caors/config.h"
-#include "detail/internal.h"
+#include "caors/base/config.h"
+#include "caors/memory/memory_resource.h"
+#include "internal.h"
 
 #include <new>
 

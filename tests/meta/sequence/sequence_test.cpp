@@ -3,8 +3,8 @@
 
 // 原测试文件：meta_sequence_custom_sequence_traits_expose_sequence_view_test.cpp
 
-#include "caors/base/small_vector.h"
 #include "../../failing_resource.h"
+#include "caors/containers/small_vector.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence_identity.h"
@@ -56,32 +56,32 @@ TEST_CASE("不可复制的序列仍可通过反射访问元素", "[meta]") {
 }
 
 TEST_CASE("meta - small vector exposes capacity-aware sequence identity", "[meta]") {
-  using small_type = caors::small_vector<int, 4>;
+  using small_type = caors::containers::small_vector<int, 4>;
   const caors::meta::type type = caors::meta::resolve<small_type>();
 
   CHECK(type.capability<caors::meta::cap::sequence>());
   CHECK(type.name() == "caors.small_vector<int,4>");
-  CHECK(type.id() != caors::meta::resolve<caors::small_vector<int, 8>>().id());
+  CHECK(type.id() != caors::meta::resolve<caors::containers::small_vector<int, 8>>().id());
 
   small_type values{1, 2};
   auto view = caors::meta::make_any_ref(values)
                   .capability<caors::meta::cap::sequence, caors::meta::cap::access::read_write>()
                   .value();
   REQUIRE(view);
-  CHECK(view.insert(view.size(), caors::any::from(3)));
+  CHECK(view.insert(view.size(), caors::meta::make_any<int>(3)));
   CHECK(view.size() == 3);
   CHECK(values.back() == 3);
 }
 
 TEST_CASE("meta - custom sequence traits expose property view", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<custom_sequence_holder>(
+  REQUIRE(caors::meta::registration::type_<custom_sequence_holder>(
               test_registry, "caors.test.meta.custom_sequence_holder")
               .property("values", &custom_sequence_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.custom_sequence_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.custom_sequence_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -127,13 +127,13 @@ using namespace test_meta;
 
 TEST_CASE("meta - fixed std span field name includes extent", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<fixed_span_holder>(test_registry,
+  REQUIRE(caors::meta::registration::type_<fixed_span_holder>(test_registry,
                                                         "caors.test.meta.fixed_span_holder")
               .property("values", &fixed_span_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.fixed_span_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.fixed_span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -152,12 +152,12 @@ using namespace test_meta;
 
 TEST_CASE("meta - list property view uses sequence traits", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<list_holder>(test_registry, "caors.test.meta.list_holder")
+  REQUIRE(caors::meta::registration::type_<list_holder>(test_registry, "caors.test.meta.list_holder")
               .property("values", &list_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.list_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.list_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -200,12 +200,12 @@ using namespace test_meta;
 
 TEST_CASE("meta - sequence property view exposes element metadata", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<vector_holder>(test_registry, "caors.test.meta.vector_holder")
+  REQUIRE(caors::meta::registration::type_<vector_holder>(test_registry, "caors.test.meta.vector_holder")
               .property("values", &vector_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.vector_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.vector_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -287,12 +287,12 @@ using namespace test_meta;
 
 TEST_CASE("meta - std array property view uses fixed sequence traits", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<array_holder>(test_registry, "caors.test.meta.array_holder")
+  REQUIRE(caors::meta::registration::type_<array_holder>(test_registry, "caors.test.meta.array_holder")
               .property("values", &array_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.array_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.array_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -331,12 +331,12 @@ using namespace test_meta;
 
 TEST_CASE("meta - std span property view is borrowed sequence", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<span_holder>(test_registry, "caors.test.meta.span_holder")
+  REQUIRE(caors::meta::registration::type_<span_holder>(test_registry, "caors.test.meta.span_holder")
               .property("values", &span_holder::values)
               .commit()
               .succeeded());
 
-  auto reflected = caors::meta::find(test_registry, "caors.test.meta.span_holder");
+  auto reflected = test_registry.find_type("caors.test.meta.span_holder");
   REQUIRE(reflected);
 
   auto values = reflected.find_property("values");
@@ -410,7 +410,7 @@ TEST_CASE("序列的注册绑定贯穿 Facade、View 和元素位置", "[meta][c
 
 TEST_CASE("身份定位随 GUID 移动并在同一身份重插后恢复", "[meta][capability]") {
   namespace cap = caors::meta::cap;
-  using native = caors::core::identified_sequence<int>;
+  using native = caors::data::identified_sequence<int>;
   constexpr auto a = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
   constexpr auto b = caors::guid::literal("5c73dfeb-22d3-43d0-9a5f-b20c7714595b");
   native values;
@@ -478,7 +478,7 @@ TEST_CASE("动态序列按最终下标移动并在插入成功时消费候选", 
   check(std::deque<int>{1, 2, 3, 4});
   check(std::list<int>{1, 2, 3, 4});
   check(std::forward_list<int>{1, 2, 3, 4});
-  check(caors::small_vector<int, 2>{1, 2, 3, 4});
+  check(caors::containers::small_vector<int, 2>{1, 2, 3, 4});
 }
 
 TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta][capability]") {
@@ -507,7 +507,7 @@ TEST_CASE("链表依次借用原生节点并在访问器拒绝时停止", "[meta
 }
 
 TEST_CASE("身份批量替换同时校验位置和 GUID 绑定", "[meta][capability]") {
-  using native = caors::core::identified_sequence<int>;
+  using native = caors::data::identified_sequence<int>;
   const auto type = caors::meta::resolve<native>();
   auto sequence = *caors::meta::cap::detail::selected_binding<cap::sequence>(type);
   auto identity = *caors::meta::cap::detail::selected_binding<cap::sequence_identity>(type);
@@ -542,7 +542,7 @@ TEST_CASE("定长数组和借用区间按元素可写性声明重排能力", "[m
   auto bit_view =
       caors::meta::make_any_ref(bits).capability<cap::sequence, cap::access::read_write>().value();
   REQUIRE(bit_view.move(0, 2));
-  REQUIRE(bit_view.insert(1, any::from(true)));
+  REQUIRE(bit_view.insert(1, make_any<bool>(true)));
   CHECK((bits == std::vector<bool>{false, true, false, true}));
 }
 
@@ -550,13 +550,13 @@ TEST_CASE("带身份的序列只允许提供唯一 GUID 的插入并保持移动
   using namespace caors::meta;
   constexpr auto a = caors::guid::literal("d2322a40-16fe-4010-9037-f5f9b759e403");
   constexpr auto b = caors::guid::literal("5c73dfeb-22d3-43d0-9a5f-b20c7714595b");
-  caors::core::identified_sequence<int> values;
+  caors::data::identified_sequence<int> values;
   REQUIRE(values.emplace(0, a, 10));
   auto host = caors::meta::make_any_ref(values);
   CHECK(host.get_type().capability<cap::sequence>().resizable());
   auto sequence = host.capability<cap::sequence, cap::access::read_write>().value();
   auto identity = host.capability<cap::sequence_identity, cap::access::read_write>().value();
-  auto value = any::from(20);
+  auto value = make_any<int>(20);
   CHECK_FALSE(sequence.insert(1, std::move(value)));
   CHECK_FALSE(identity.insert(1, {}, std::move(value)));
   CHECK_FALSE(identity.insert(1, a, std::move(value)));
@@ -620,7 +620,7 @@ TEST_CASE("原生数组保留逐维长度，元素访问遵守宿主权限", "[m
   REQUIRE(inner.reorderable());
   REQUIRE(row.move(2, 0));
   CHECK(std::ranges::equal(matrix[1], std::array{6, 4, 5}));
-  auto candidate = any::from(8);
+  auto candidate = make_any<int>(8);
   REQUIRE(row.at(1).set(std::move(candidate)));
   CHECK(matrix[1][1] == 8);
   static_assert(!std::convertible_to<decltype(caors::meta::make_any_ref(std::as_const(matrix[1]))),
@@ -639,12 +639,12 @@ TEST_CASE("拥有的原生数组按目标资源构造各维元素并在中途失
   using namespace caors::meta;
   using matrix = array_probe[2][2];
   auto type = resolve<matrix>();
-  auto heap = any::default_construct(type);
+  auto heap = make_any(type);
   REQUIRE(heap.try_cast<const matrix>());
   CHECK((*heap.try_cast<const matrix>())[1][1].payload.size() == 16);
 
   caors::tests::failing_resource resource;
-  auto owned = any::default_construct(type, &resource);
+  auto owned = make_any(std::allocator_arg, &resource, type);
   REQUIRE(owned.try_cast<const matrix>());
   for (const auto& row : *owned.try_cast<const matrix>())
     for (const auto& element : row)
@@ -656,7 +656,7 @@ TEST_CASE("拥有的原生数组按目标资源构造各维元素并在中途失
   CHECK(resource.bytes_in_use == 0);
 #if CAORS_HAS_EXCEPTIONS
   resource.fail_at = resource.allocations + allocations_per_matrix;
-  REQUIRE_THROWS_AS(any::default_construct(type, &resource), std::bad_alloc);
+  REQUIRE_THROWS_AS(make_any(std::allocator_arg, &resource, type), std::bad_alloc);
   CHECK(resource.bytes_in_use == 0);
 #endif
 }

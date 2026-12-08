@@ -3,11 +3,11 @@
 
 #pragma once
 
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
-#include "caors/base/guid.h"
+#include "caors/identity/guid.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
 
-#include "caors/base/type_id.h"
+#include "caors/meta/cap/contract.h"
 #include <cstdint>
 
 #include <functional>
@@ -16,19 +16,6 @@
 #include <span>
 #include <string_view>
 #include <type_traits>
-
-namespace caors::meta::cap {
-struct associative;
-struct sequence;
-struct set;
-struct optional;
-struct variant;
-struct enumeration;
-struct scalar;
-struct owned_object;
-struct identity_reference;
-struct representation;
-}
 
 namespace caors::serialization::cap {
 struct codec;
@@ -79,7 +66,7 @@ enum class field_policy { inherit, include, exclude };
 
 /** @brief 挂载到属性的稳定数据名与授权策略。空数据名沿用属性名。 */
 struct field {
-  base::string name{};
+  containers::string name{};
   field_policy policy = field_policy::include;
   bool required = false;
 };
@@ -104,31 +91,43 @@ struct record {
   /** @brief 此 GUID 的局部存档版本。0 表示未版本化，导出迁移契约时须指定正版本。 */
   std::uint32_t version = 0;
   /** @brief 注册时按实际目标填写；冻结时据此检查普通 Record 的准入资格。 */
-  base::type_id target{};
+  identity::type_id target{};
 
   template <typename T>
   friend void bind_metadata_target(std::type_identity<T>, record& value) noexcept {
     using native = std::remove_cvref_t<T>;
-    value.target = detail::record_target<native> ? base::type_id_of<native>() : base::type_id{};
+    value.target = detail::record_target<native> ? identity::type_id_of<native>() : identity::type_id{};
   }
 };
 
 /** @brief Variant 的持久化授权。非 nil 域内的稳定 ID 按原生分支下标排列，允许零值。 */
 struct variant_schema {
-  base::guid domain;
-  base::vector<std::uint32_t> alternative_ids;
+  identity::guid domain;
+  containers::vector<std::uint32_t> alternative_ids;
 };
 
 /** @brief 显式构造参数对应的直接字段逻辑名，按原生参数顺序排列。 */
 struct constructor_binding {
-  base::vector<base::string> fields;
-  constructor_binding(std::initializer_list<base::string> names) : fields(names) {}
+  containers::vector<containers::string> fields;
+  constructor_binding(std::initializer_list<containers::string> names) : fields(names) {}
 };
 
 /** @brief 显式工厂的参数字段，以其签名顺序列出。 */
 struct factory_binding {
-  base::vector<base::string> fields;
-  factory_binding(std::initializer_list<base::string> names) : fields(names) {}
+  containers::vector<containers::string> fields;
+  factory_binding(std::initializer_list<containers::string> names) : fields(names) {}
 };
 
 } // namespace caors::serialization
+
+namespace caors::identity::detail {
+template <> inline constexpr bool runtime_provided_type<serialization::cap::codec> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::field> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::record> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::variant_schema> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::constructor_binding> = true;
+template <> inline constexpr bool runtime_provided_type<serialization::factory_binding> = true;
+template <class C>
+inline constexpr bool runtime_provided_type<serialization::use_capability<C>> =
+    runtime_provided_type<C>;
+}

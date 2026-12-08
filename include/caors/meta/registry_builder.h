@@ -3,18 +3,20 @@
 
 #pragma once
 
-#include "caors/base/compiler_type_name.h"
+#include "caors/identity/compiler_type_name.h"
 #include "caors/base/result.h"
 #include "caors/core/owned_object.h"
+#include "caors/memory/default_resource.h"
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"
-#include "caors/meta/detail/pending_type.h"
-#include "caors/meta/detail/property/model.h"
-#include "caors/meta/method_registration.h"
+#include "caors/meta/registration/detail/binding.h"
+#include "caors/meta/detail/property/make_property_ops.h"
+#include "caors/identity/string_name.h"
+#include "caors/meta/registration/detail/method_entry.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
-#include "caors/meta/registration/proxy.h"
+#include "caors/meta/registration/detail/proxy.h"
 #include "caors/meta/registry_ref.h"
 
 #include <type_traits>
@@ -55,8 +57,11 @@ public:
     template <auto Member, auto Setter = nullptr> property_proxy property(std::string_view name) {
       if (!can_edit())
         return {*this, 0};
+      const auto stored = string_name::try_intern(name, status_);
+      if (status_)
+        return {*this, 0};
       auto index = pending_.add_property(
-          detail::property_model<T, Member, Setter>::make(string_name{name}, pending_.resource()));
+          detail::property_model<T, Member, Setter>::make(stored, pending_.resource()));
       if (!index) {
         status_ = index.error();
         return {*this, 0};
@@ -85,7 +90,10 @@ public:
         status_ = registration_errc::invalid_field;
         return {*this, {}};
       }
-      auto record = detail::make_method_data<T>(name, Method, pending_.resource());
+      const auto stored = string_name::try_intern(name, status_);
+      if (status_)
+        return {*this, {}};
+      auto record = detail::make_method_data<T>(stored, Method, pending_.resource());
       const auto position = pending_.add_method_overload(std::move(record));
       if (!position) {
         status_ = registration_errc::duplicate_method;
@@ -106,7 +114,10 @@ public:
       if (!enumerators_)
         return {*this, 0};
       const auto index = enumerators_->data.entries.size();
-      status_ = registration::add(*enumerators_, string_name{name}, item);
+      const auto stored = string_name::try_intern(name, status_);
+      if (status_)
+        return {*this, 0};
+      status_ = registration::add(*enumerators_, stored, item);
       return {*this, index};
     }
 
@@ -126,7 +137,7 @@ public:
       if (!can_edit())
         return *this;
       using host = core::owned_object<Base>;
-      const auto key = type_id_of<cap::detail::owned_candidate_key<host>>();
+      const auto key = type_id_of<host>();
       using declarations = cap::detail::owned_candidate_declarations;
       if (!candidates_)
         candidates_ = install_data(type_id_of<declarations>(), declarations{pending_.resource()});
@@ -145,7 +156,7 @@ public:
     /** @brief 为本代安装完整协议绑定，覆盖固有绑定。重复登记同一协议返回错误。 */
     template <typename C> type_registration& capability(cap::binding<C> binding) {
       if (can_edit())
-        status_ = pending_.add_binding(std::move(binding));
+        status_ = registration::detail::add_binding(pending_, std::move(binding));
       return *this;
     }
     /** @brief 使用协议对 T 的默认适配或指定 Traits 构造完整绑定。 */
@@ -169,13 +180,14 @@ public:
     }
 
     /** @brief 登记精确构造签名，返回借用该声明的注解代理。 */
-    template <typename... A> construction_proxy constructor() {
+    template <typename... Parameters> construction_proxy constructor() {
       if (!can_edit())
         return {*this, 0};
-      return add_construction(construction::make<T, A...>(*pending_.resource()));
+      return add_construction(
+          detail::construction_data::make<T, Parameters...>(*pending_.resource()));
     }
-    template <typename... A, typename M> type_registration& constructor(M&& annotation) {
-      return constructor<A...>()(std::forward<M>(annotation));
+    template <typename... Parameters, typename M> type_registration& constructor(M&& annotation) {
+      return constructor<Parameters...>()(std::forward<M>(annotation));
     }
 
     /** @brief 登记返回 T 或 result<T,E> 的工厂，注解仅作用于选中的函数。 */
@@ -183,7 +195,7 @@ public:
       if (!can_edit())
         return {*this, 0};
       return add_construction(
-          construction::make_factory<T, Factory>(*pending_.resource(), Factory));
+          detail::construction_data::make_factory<T, Factory>(*pending_.resource(), Factory));
     }
     template <auto Factory, typename M> type_registration& factory(M&& annotation) {
       return factory<Factory>()(std::forward<M>(annotation));
@@ -198,7 +210,7 @@ public:
         return registration_errc::invalid_argument;
       if (enumerators_ && !cap::enumeration::validate(*enumerators_))
         return registration_errc::invalid_argument;
-      const auto status = target->stage_type(pending_, typeid(T));
+      const auto status = target->stage_type(pending_);
       if (!status)
         registry_.reset();
       return status;
@@ -215,7 +227,7 @@ public:
       return status_ ? nullptr : value;
     }
 
-    construction_proxy add_construction(construction signature) {
+    construction_proxy add_construction(detail::construction_data signature) {
       const auto index = pending_.add_construction(std::move(signature));
       if (!index) {
         status_ = registration_errc::duplicate_component;
@@ -246,12 +258,14 @@ public:
                     "Method options require a method declaration");
       if constexpr (std::same_as<entry_type, allow_mutable_borrow>) {
         static_assert(Target == detail::proxy_target::property);
-        return pending_.mutable_property_at(index)->enable_mutable_borrow()
-                   ? error{} : error{registration_errc::invalid_field};
+        return pending_.property_at(index).enable_mutable_borrow()
+                   ? error{}
+                   : error{registration_errc::invalid_field};
       } else if constexpr (Target == detail::proxy_target::method) {
-        return pending_.apply_method_entry(index, std::forward<M>(entry));
+        return registration::detail::apply_method_entry(pending_.method_at(index),
+                                                        std::forward<M>(entry));
       } else if constexpr (Target == detail::proxy_target::property) {
-        auto& metadata = pending_.mutable_property_at(index)->mutable_metadata();
+        auto& metadata = pending_.property_at(index).mutable_metadata();
         return metadata.template emplace<M>(std::forward<M>(entry));
       } else if constexpr (Target == detail::proxy_target::construction) {
         return pending_.construction_metadata(index).template emplace<M>(std::forward<M>(entry));
@@ -260,39 +274,41 @@ public:
       }
     }
 
-    type_registration(const std::shared_ptr<registry>& target, base::guid guid,
-                      std::string_view name)
-        : registry_(target), pending_(type_id_of<T>(), string_name{name},
-                                      target ? target->internal_resource() : nullptr) {
+    type_registration(const std::shared_ptr<registry>& target, identity::guid guid,
+                      result<string_name> name)
+        : status_(name ? error{} : name.error()), registry_(target),
+          pending_(type_id_of<T>(), name.value_or(string_name{}),
+                   target ? target->internal_resource() : nullptr) {
+      if (status_)
+        return;
       if (!target) {
         status_ = registration_errc::invalid_argument;
         return;
       }
-      pending_.set_guid(guid);
+      pending_.guid = guid;
       status_ = pending_.set_static_data(detail::type_descriptor_of<T>());
     }
+    error status_;
     std::weak_ptr<registry> registry_;
-    detail::pending_type pending_;
+    detail::type_data pending_;
     // 数据由 pending_ 拥有，候选可跨多次编辑和提交尝试使用同一份声明。
     cap::detail::owned_candidate_declarations* candidates_ = nullptr;
     cap::binding<cap::enumeration>* enumerators_ = nullptr;
-    error status_;
   };
 
   /** @brief 获取或创建本代模块。同名登记合并，冻结后禁止继续写入。 */
   [[nodiscard]] CAORS_API module_builder module(std::string_view name);
 
   /** @brief 在本代登记原生类型。注册器借用构建器，提交后方可发布。 */
-  template <typename T> [[nodiscard]] type_registration<T> type(base::guid guid) {
+  template <typename T> [[nodiscard]] type_registration<T> type(identity::guid guid) {
     using U = std::remove_cvref_t<T>;
-    const auto name = detail::type_descriptor_of<U>()->name;
-    return type<T>(guid, name ? name.view() : base::compiler_type_name<U>());
+    return type_registration<T>{registry_, guid, default_registration_name<U>()};
   }
 
   /** @brief 使用显式名称登记原生类型。 */
   template <typename T>
-  [[nodiscard]] type_registration<T> type(base::guid guid, std::string_view name) {
-    return type_registration<T>{registry_, guid, name};
+  [[nodiscard]] type_registration<T> type(identity::guid guid, std::string_view name) {
+    return type_registration<T>{registry_, guid, string_name::try_intern(name)};
   }
   /** @brief 追加一个独立扩展；可先于正式声明提交，也可只登记原生类型的能力或注解。 */
   template <typename T> [[nodiscard]] auto extend() {
@@ -300,15 +316,22 @@ public:
     if (registry_ && !extensions_)
       extensions_ = std::make_shared<detail::extension_queue>();
     const auto& native = *detail::type_descriptor_of<U>();
-    const auto name = native.name ? native.name : string_name{base::compiler_type_name<U>()};
-    return extension_builder<U>{extensions_, native, name,
+    return extension_builder<U>{extensions_, native, default_registration_name<U>(),
                                 registry_ ? *registry_->internal_resource()
-                                          : base::default_resource()};
+                                          : memory::default_resource()};
   }
   /** @brief 解析所有扩展并冻结本代。失败返回冲突位置，保留已提交的声明和扩展以供重试。 */
   [[nodiscard]] CAORS_API result<registry_ref, build_diagnostic> build();
 
 private:
+  // 仅登记与扩展采用编译器拼写兜底，驻留失败直接传回调用方。
+  template <typename T> static result<string_name> default_registration_name() {
+    auto name = detail::resolve_native_name<T>({});
+    if (name && !*name)
+      return string_name::try_intern(identity::compiler_type_name<T>());
+    return name;
+  }
+
   std::shared_ptr<registry> registry_ = std::make_shared<registry>();
   std::shared_ptr<detail::extension_queue> extensions_;
 };

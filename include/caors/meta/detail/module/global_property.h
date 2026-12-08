@@ -3,20 +3,22 @@
 
 #pragma once
 
-#include "caors/meta/detail/property/data.h"
-#include "caors/meta/query.h"
+#include "caors/meta/detail/property/conversion.h"
+#include "caors/meta/detail/property_data.h"
+#include "caors/meta/resolve.h"
 
 namespace caors::meta::detail {
 
 template <typename Property>
-property_data make_global_property_data(std::string_view name, Property* pointer,
-                                            memory_resource* resource) {
+property_data make_global_property_data(string_name name, Property* pointer,
+                                        caors::memory::memory_resource* resource) {
   using V = std::remove_cv_t<Property>;
   if (!pointer || !resolve_native_type<V>(nullptr))
     return {};
   static constexpr auto ops = [] {
     property_ops table{};
     table.value = &resolve_native_type<V>;
+    table.convert = &convert_property<V>;
     table.borrow_const = [](const void* state, const void*) -> const void* {
       return *static_cast<Property* const*>(state);
     };
@@ -26,13 +28,8 @@ property_data make_global_property_data(std::string_view name, Property* pointer
       };
     return table;
   }();
-  return {string_name{name},
-          ops,
-          property_storage_kind::global,
-          ops.borrow_mutable != nullptr,
-          resource,
-          pointer,
-          0};
+  return {name,    ops, property_storage_kind::global, ops.borrow_mutable != nullptr, resource,
+          pointer, 0};
 }
 
 } // namespace caors::meta::detail

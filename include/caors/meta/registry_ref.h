@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
-#include "caors/meta/query.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/module.h"
+#include "caors/meta/resolve.h"
 
 namespace caors::meta {
 
@@ -16,7 +16,7 @@ public:
   [[nodiscard]] explicit operator bool() const noexcept { return static_cast<bool>(registry_); }
   /** @brief 按原生类型取得本代视图，未注册类型保留其固有描述。 */
   template <typename T> [[nodiscard]] meta::type resolve() const {
-    return registry_ ? detail::resolve_native_type<T>(registry_.get()) : meta::type{};
+    return registry_ ? meta::resolve<T>(*registry_) : meta::type{};
   }
   /** @brief 将已有类型视图解析到本代。未登记时仅保留原生描述，空输入返回空视图。 */
   [[nodiscard]] CAORS_API meta::type resolve(meta::type source) const;
@@ -32,7 +32,7 @@ public:
   [[nodiscard]] CAORS_API module find_module(std::string_view name) const;
   [[nodiscard]] CAORS_API module find_module(string_name name) const;
   /** @brief 枚举本代已登记类型，顺序未指定。返回的视图借用本代。 */
-  [[nodiscard]] CAORS_API base::vector<meta::type> types() const;
+  [[nodiscard]] CAORS_API containers::vector<meta::type> types() const;
   /** @brief 判断视图是否属于本代。 */
   [[nodiscard]] CAORS_API bool owns(const meta::type& type) const noexcept;
 

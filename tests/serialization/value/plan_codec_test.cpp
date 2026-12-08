@@ -110,22 +110,25 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   auto path_scan = path_plan.scan_references(path_plan.capture(host.as_const()).value());
   REQUIRE(path_scan);
   CHECK(path_scan->empty());
-  CHECK_FALSE(path_plan.scan_references(core::value{false}));
+  CHECK_FALSE(path_plan.scan_references(data::value{false}));
   CHECK(json::encode(path_plan, host.as_const()).value() == R"("地图/角色")");
   auto wire = messagepack::encode(path_plan, host.as_const()).value();
   name.clear();
   REQUIRE(messagepack::restore_into(path_plan, host, wire.view()));
   CHECK(name == path{u8"地图/角色"});
   const char invalid_byte = static_cast<char>(0xff);
-  const core::value invalid_text{std::string_view{&invalid_byte, 1}};
-  CHECK_FALSE(path_plan.restore_into(host, invalid_text));
+  CHECK_FALSE(data::value::text(std::string_view{&invalid_byte, 1}));
+  const std::string malformed = std::string{"\""} + invalid_byte + '"';
+  CHECK_FALSE(json::restore_into(path_plan, host, malformed));
+  const data::value wrong_kind{42};
+  CHECK_FALSE(path_plan.restore_into(host, wrong_kind));
   auto path_view = path_type.capability<codec>().bind<meta::cap::access::read_write>(host);
   REQUIRE(path_view);
-  CHECK(path_view->restore_into(reader_node{invalid_text}) ==
+  CHECK(path_view->restore_into(reader_node{wrong_kind}) ==
         error{serialization::errc::invalid_argument});
   CHECK(name == path{u8"地图/角色"});
   auto duration_plan = plans.find(duration_type).value();
-  auto built = duration_plan.construct(core::value{std::int64_t{-7}});
+  auto built = duration_plan.construct(data::value{std::int64_t{-7}});
   REQUIRE(built);
   REQUIRE(built->try_cast<const duration>());
   CHECK(*built->try_cast<const duration>() == duration{-7});
@@ -137,7 +140,7 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
   CHECK(time == instant{std::chrono::milliseconds{14}});
   if constexpr (std::ratio_less_v<instant::duration::period, std::milli>) {
     CHECK_FALSE(
-        time_plan.restore_into(current, core::value{std::numeric_limits<std::int64_t>::max()}));
+        time_plan.restore_into(current, data::value{std::numeric_limits<std::int64_t>::max()}));
     CHECK(time == instant{std::chrono::milliseconds{14}});
   }
 }
@@ -145,7 +148,7 @@ TEST_CASE("标准 Codec 保留路径和时间的普通存档形状", "[serializa
 struct described_codec : full_codec {
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 2>{schema_record{{}, 0, {{"count", 1, true}}},
-                                                         core::value_kind::int64})
+                                                         data::value_kind::int64})
         .value();
   }
 };
@@ -182,10 +185,10 @@ TEST_CASE("声明数据契约的 Codec 在普通格式使用逻辑字段", "[ser
   CHECK_FALSE(json::restore_into(plan, ref, R"({"count":12,"extra":[[[5]]]})",
                                  {.max_depth = 3, .ignore_unknown_fields = true}));
   CHECK(target.n == 9);
-  auto missing = plan.restore_into(ref, core::value::record({}, {}).value());
+  auto missing = plan.restore_into(ref, data::value::record({}, {}).value());
   REQUIRE_FALSE(missing);
   CHECK(missing.error().cause == serialization::errc::not_found);
-  CHECK(missing.error().path == base::vector<base::string>{"count"});
+  CHECK(missing.error().path == containers::vector<containers::string>{"count"});
   CHECK(target.n == 9);
 }
 TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[serialization][codec]") {
@@ -194,7 +197,7 @@ TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[ser
       return data_schema::build(std::array<schema_node, 4>{
                                     schema_record{{}, 0, {{"samples", 1, true}}},
                                     schema_sequence{2}, schema_record{{}, 0, {{"count", 3, true}}},
-                                    core::value_kind::int64})
+                                    data::value_kind::int64})
           .value();
     }
   };
@@ -208,7 +211,7 @@ TEST_CASE("普通格式读取 Codec 契约失败时保留路径与偏移", "[ser
   auto host = meta::make_any_ref(type, target);
   std::string_view json_text;
   std::size_t json_offset{}, packed_offset{};
-  const base::vector<base::string> path{"samples", "1", "count"};
+  const containers::vector<containers::string> path{"samples", "1", "count"};
   // 第一项完整；第二项在不同的读取阶段失败。
   constexpr std::string_view prefix = "\x81\xa7"
                                       "samples"
@@ -301,11 +304,11 @@ TEST_CASE("显式 Codec 经冻结计划采集、独立构造、原位恢复并�
     CHECK(item.n == 11);
   }
   SECTION("拒绝不匹配的逻辑数据并保留原生错误") {
-    auto status = root.restore_into(ref, core::value{false});
+    auto status = root.restore_into(ref, data::value{false});
     REQUIRE_FALSE(status);
     CHECK(status.error().cause == serialization::errc::invalid_argument);
     CHECK(item.n == 11);
-    CHECK_FALSE(root.construct(core::value{}));
+    CHECK_FALSE(root.construct(data::value{}));
   }
 }
 
@@ -354,13 +357,13 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
   auto root = compiled.find(type).value();
   envelope object;
   auto target = meta::make_any_ref(type, object);
-  core::record_field count{"count", core::value{11}};
-  core::record_field inner{"inner", core::value::record({}, std::span{&count, 1U}).value()};
-  REQUIRE(root.restore_into(target, core::value::record(outer_id, std::span{&inner, 1U}).value()));
+  data::record_field count{"count", data::value{11}};
+  data::record_field inner{"inner", data::value::record({}, std::span{&count, 1U}).value()};
+  REQUIRE(root.restore_into(target, data::value::record(outer_id, std::span{&inner, 1U}).value()));
   CHECK(object.inner.n == 11);
-  inner.content = core::value{};
+  inner.content = data::value{};
   auto status =
-      root.restore_into(target, core::value::record(outer_id, std::span{&inner, 1U}).value());
+      root.restore_into(target, data::value::record(outer_id, std::span{&inner, 1U}).value());
   REQUIRE_FALSE(status);
   REQUIRE(status.error().path.size() == 1);
   CHECK(status.error().path.front() == "inner");
@@ -370,13 +373,13 @@ TEST_CASE("只提供构造的 Codec 可向记录 setter 安装候选，失败时
 struct tagged_map {
   static constexpr bool nullable = false;
   static error write(writer& out, const sample& item) {
-    if (auto e = out.begin_tagged(core::global_tag{sample_id}))
+    if (auto e = out.begin_tagged(data::global_tag{sample_id}))
       return e;
     if (auto e = out.begin_map(1))
       return e;
-    if (auto e = out.key(core::value{true}))
+    if (auto e = out.key(data::value{7U}))
       return e;
-    if (auto e = out.begin_sequence(core::sequence_mode::identified, 1))
+    if (auto e = out.begin_sequence(data::sequence_mode::identified, 1))
       return e;
     if (auto e = out.element_identity(sample_id))
       return e;
@@ -406,13 +409,13 @@ TEST_CASE("Codec 的嵌套容器保留标签、键和元素身份并计入共享
   REQUIRE(value);
   reader_node tagged{*value};
   REQUIRE(tagged.tag());
-  CHECK(*tagged.tag() == core::value_tag{core::global_tag{sample_id}});
+  CHECK(*tagged.tag() == data::value_tag{data::global_tag{sample_id}});
   auto map = tagged.content();
   REQUIRE(map);
   auto key = map->key_at(0);
   REQUIRE(key);
-  REQUIRE(key->get_if<bool>());
-  CHECK(*key->get_if<bool>());
+  REQUIRE(key->get_if<std::uint64_t>());
+  CHECK(*key->get_if<std::uint64_t>() == 7);
   auto seq = map->at(0);
   REQUIRE(seq);
   CHECK(seq->identity_at(0) == sample_id);
@@ -431,7 +434,7 @@ struct malformed {
       (void)out.write_null();
       return {};
     }
-    if (auto e = out.begin_sequence(core::sequence_mode::positional, 1))
+    if (auto e = out.begin_sequence(data::sequence_mode::positional, 1))
       return e;
     return {};
   }
@@ -489,7 +492,9 @@ struct single_mapping {
   static const meta::cap::detail::keyed_bulk_ops*
   bulk_operations(std::type_identity<single_mapping>) {
     static const meta::cap::detail::keyed_bulk_ops bulk{
-        [](const void*, std::span<void* const> keys, memory_resource*) { return keys.size(); },
+        [](const void*, std::span<void* const> keys, caors::memory::memory_resource*) {
+          return keys.size();
+        },
         [](void* target, std::span<void* const> keys, std::span<void* const> mapped) {
           if (keys.size() != 1 || mapped.size() != 1)
             return false;
@@ -506,16 +511,16 @@ TEST_CASE("同一数组的序列和自定义映射绑定分别安装自己的候
   auto native = types.type<pair_array>(sample_id);
   auto mapping = mc::model<mc::associative, single_mapping>::make();
   native.capability(mapping);
-  core::value input;
+  data::value input;
   SECTION("按映射写入唯一键值对") {
     native.metadata(use_capability<mc::associative>{});
-    input = core::value::map(std::array{core::map_entry{core::value{5}, core::value{9}}}).value();
+    input = data::value::map(std::array{data::map_entry{data::value{5}, data::value{9}}}).value();
   }
   SECTION("按位置顺序写入两个元素") {
     native.metadata(use_capability<mc::sequence>{});
-    input = core::value::sequence(core::sequence_mode::positional,
-                                  std::array{core::sequence_element{{}, core::value{5}},
-                                             core::sequence_element{{}, core::value{9}}})
+    input = data::value::sequence(data::sequence_mode::positional,
+                                  std::array{data::sequence_element{{}, data::value{5}},
+                                             data::sequence_element{{}, data::value{9}}})
                 .value();
   }
   REQUIRE_FALSE(native.commit());
@@ -552,32 +557,32 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   auto native = types.type<pair_array>(sample_id);
   native.capability(mc::model<mc::associative, single_mapping>::make());
   native.capability(mc::model<mc::representation, array_expression>::make());
-  core::value_kind expected = core::value_kind::null;
+  data::value_kind expected = data::value_kind::null;
   std::int64_t expected_number = 10;
-  base::vector<base::string> conflicts;
+  containers::vector<containers::string> conflicts;
   auto op = plan_operation::capture;
   SECTION("两种默认能力必须点名") { conflicts = {"associative", "sequence"}; }
   SECTION("专门登记的 Codec 优先于两个默认能力") {
     native.capability(codec::of<pair_array, sum_codec>());
-    expected = core::value_kind::int64;
+    expected = data::value_kind::int64;
   }
   SECTION("显式选择序列优先于 Codec") {
     native.capability(codec::of<pair_array, sum_codec>()).metadata(use_capability<mc::sequence>{});
-    expected = core::value_kind::sequence;
+    expected = data::value_kind::sequence;
   }
   SECTION("显式选择原生表达优先于 Codec 和容器绑定") {
     native.capability(codec::of<pair_array, sum_codec>())
         .metadata(use_capability<mc::representation>{});
-    expected = core::value_kind::int64;
+    expected = data::value_kind::int64;
     expected_number = 3;
   }
   SECTION("显式选择关联容器") {
     native.metadata(use_capability<mc::associative>{});
-    expected = core::value_kind::map;
+    expected = data::value_kind::map;
   }
   SECTION("显式 Record 授权支持具有固有序列能力的类型") {
     native.metadata(record{record_policy::all});
-    expected = core::value_kind::record;
+    expected = data::value_kind::record;
   }
   SECTION("两个显式选择冲突") {
     native.metadata(use_capability<mc::sequence>{}).metadata(use_capability<mc::associative>{});
@@ -612,7 +617,7 @@ TEST_CASE("同一类型按显式策略、注册代 Codec 或唯一默认能力�
   auto value = compiled->find(type).value().capture(meta::make_any_ref(type, input));
   REQUIRE(value);
   REQUIRE(value->kind() == expected);
-  if (expected == core::value_kind::int64)
+  if (expected == data::value_kind::int64)
     CHECK(*value->get_if<std::int64_t>() == expected_number);
 }
 
@@ -649,7 +654,7 @@ TEST_CASE("子类型策略歧义保留字段路径并限定在登记它的注册
   auto type = other.resolve<pair_array>();
   auto captured = compiled.find(type).value().capture(meta::make_any_ref(type, values));
   REQUIRE(captured);
-  CHECK(captured->kind() == core::value_kind::sequence);
+  CHECK(captured->kind() == data::value_kind::sequence);
 }
 
 TEST_CASE("显式记录优先于为同一类型登记的 Codec", "[serialization][codec]") {
@@ -681,7 +686,7 @@ struct parameter_codec {
   static data_schema schema() {
     return data_schema::build(std::array<schema_node, 3>{
                                   schema_record{{}, 0, {{"type", 1, true}, {"value", 2, true}}},
-                                  core::value_kind::guid, core::value_kind::int64})
+                                  data::value_kind::guid, data::value_kind::int64})
         .value();
   }
   static error write(writer& out, const parameter& p, codec_write_context& ctx) {
@@ -756,24 +761,24 @@ TEST_CASE("Codec 按存档中的稳定 GUID 在冻结候选中恢复实际类型
   CHECK_FALSE(plan.restore_into(meta::make_any_ref(type, restored), valid, {.max_nodes = 2}));
   for (auto id : {minutes_id, guid{}}) {
     auto value =
-        core::replace_path(valid, core::value_path{core::property_step{"type"}}, core::value{id})
+        data::replace_path(valid, data::value_path{data::property_step{"type"}}, data::value{id})
             .value();
     auto rejected = plan.restore_into(meta::make_any_ref(type, restored), value);
     REQUIRE_FALSE(rejected);
-    CHECK(rejected.error().path == base::vector<base::string>{"value"});
+    CHECK(rejected.error().path == containers::vector<containers::string>{"value"});
     CHECK(rejected.error().cause ==
           (id ? serialization::errc::unsupported : serialization::errc::invalid_type));
     REQUIRE(restored.value.try_cast<const milliseconds>());
     CHECK(*restored.value.try_cast<const milliseconds>() == milliseconds{7});
   }
   auto other = make_registry();
-  auto foreign = meta::any::default_construct(other.resolve<seconds>());
-  auto undeclared = meta::any::default_construct(registry.resolve<minutes>());
+  auto foreign = meta::make_any(other.resolve<seconds>());
+  auto undeclared = meta::make_any(registry.resolve<minutes>());
   for (auto* candidate : {&foreign, &undeclared}) {
     parameter source{std::move(*candidate)};
     auto rejected = plan.capture(meta::make_any_ref(type, source));
     REQUIRE_FALSE(rejected);
-    CHECK(rejected.error().path == base::vector<base::string>{"value"});
+    CHECK(rejected.error().path == containers::vector<containers::string>{"value"});
     CHECK(rejected.error().cause == (candidate == &foreign ? serialization::errc::invalid_type
                                                            : serialization::errc::unsupported));
   }
@@ -785,7 +790,7 @@ struct envelope_codec {
     return data_schema::build(
                std::array<schema_node, 3>{schema_record{{}, 0, {{"payload", 1, true}}},
                                           schema_record{{}, 0, {{"count", 2, true}}},
-                                          core::value_kind::int64})
+                                          data::value_kind::int64})
         .value();
   }
   static error write(writer& out, const envelope_sample& v, codec_write_context& ctx) {
@@ -795,7 +800,8 @@ struct envelope_codec {
       return e;
     return out.end_record();
   }
-  static result<envelope_sample> construct(reader_node, memory_resource*, codec_read_context& ctx) {
+  static result<envelope_sample> construct(reader_node, caors::memory::memory_resource*,
+                                           codec_read_context& ctx) {
     auto child = ctx.construct_field<sample>("payload");
     if (!child)
       return caors::unexpected{child.error()};
@@ -837,13 +843,13 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   if (!declared) {
     REQUIRE_FALSE(captured);
     CHECK(captured.error().cause == serialization::errc::unsupported);
-    CHECK(captured.error().path == base::vector<base::string>{"payload"});
+    CHECK(captured.error().path == containers::vector<containers::string>{"payload"});
     auto valid =
         json::decode(compiled.export_schema().value(), R"({"payload":{"count":4}})").value();
     auto denied = compiled.restore_into(host, valid);
     REQUIRE_FALSE(denied);
     CHECK(denied.error().cause == serialization::errc::unsupported);
-    CHECK(denied.error().path == base::vector<base::string>{"payload"});
+    CHECK(denied.error().path == containers::vector<containers::string>{"payload"});
     CHECK(source.payload.n == 17);
     return;
   }
@@ -871,7 +877,7 @@ TEST_CASE("Codec 的具名字段由同代子计划读写并保留诊断", "[seri
   auto bad = compiled.restore_into(host, invalid);
   REQUIRE_FALSE(bad);
   CHECK(bad.error().cause == serialization::errc::invalid_argument);
-  CHECK(bad.error().path == base::vector<base::string>{"payload"});
+  CHECK(bad.error().path == containers::vector<containers::string>{"payload"});
   CHECK(source.payload.n == 17);
 }
 
@@ -879,10 +885,10 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   struct child_codec : tagged_map, decode {
     static data_schema schema() {
       return data_schema::build(
-                 std::array<schema_node, 5>{schema_tagged{{{core::global_tag{sample_id}, 1}}},
-                                            schema_map{2, 3}, core::value_kind::boolean,
-                                            schema_sequence{4, core::sequence_mode::identified},
-                                            core::value_kind::string})
+                 std::array<schema_node, 5>{schema_tagged{{{data::global_tag{sample_id}, 1}}},
+                                            schema_map{2, 3}, data::value_kind::uint64,
+                                            schema_sequence{4, data::sequence_mode::identified},
+                                            data::value_kind::string})
           .value();
     }
   };
@@ -908,7 +914,7 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
   auto plan = plans->find(type).value();
   envelope_sample source{sample{17}};
   auto host = meta::make_any_ref(type, source);
-  const base::vector<base::string> path{"payload", "$value", "0", "value", "0"};
+  const containers::vector<containers::string> path{"payload", "$value", "0", "value", "0"};
   auto written = plan.capture(host.as_const());
   REQUIRE_FALSE(written);
   CHECK(written.error().cause == serialization::errc::invalid_type);
@@ -917,8 +923,8 @@ TEST_CASE("嵌套 Codec 读写均保留契约内的分支、映射和序列位�
 
   value_writer out;
   REQUIRE_FALSE(tagged_map::write(out.events(), source.payload));
-  core::record_field field{"payload", out.finish().value()};
-  auto restored = plan.restore_into(host, core::value::record({}, std::span{&field, 1U}).value());
+  data::record_field field{"payload", out.finish().value()};
+  auto restored = plan.restore_into(host, data::value::record({}, std::span{&field, 1U}).value());
   REQUIRE_FALSE(restored);
   CHECK(restored.error().cause == serialization::errc::invalid_type);
   CHECK(restored.error().path == path);
@@ -944,7 +950,7 @@ TEST_CASE("父 Codec 在冻结时按执行方向检查子计划", "[serializatio
 }
 
 struct repeated_decode : envelope_codec {
-  static result<envelope_sample> construct(reader_node in, memory_resource* resource,
+  static result<envelope_sample> construct(reader_node in, caors::memory::memory_resource* resource,
                                            codec_read_context& ctx) {
     auto first = ctx.construct_field<sample>("payload");
     if (!first)
@@ -973,6 +979,6 @@ TEST_CASE("多个 Codec 读取同一存档时共用委托节点额度", "[serial
   auto exhausted = plan.construct(input, {.max_nodes = 7});
   REQUIRE_FALSE(exhausted);
   CHECK(exhausted.error().cause == std::make_error_code(std::errc::value_too_large));
-  CHECK(exhausted.error().path == base::vector<base::string>{"1", "payload"});
+  CHECK(exhausted.error().path == containers::vector<containers::string>{"1", "payload"});
 }
 } // namespace

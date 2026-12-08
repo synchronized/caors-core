@@ -3,7 +3,7 @@
 
 #include "caors/memory/resource.h"
 #include "caors/meta/cap/intrinsic_traits.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/serialization/cap/codec.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/metadata.h"
@@ -27,11 +27,11 @@ public:
   ~plugin_object();
 };
 
-void* create_plugin_object(caors::memory_resource* resource) {
+void* create_plugin_object(caors::memory::memory_resource* resource) {
   return caors::memory::make<plugin_object>(resource);
 }
 
-void destroy_plugin_object(caors::memory_resource* resource, void* object) noexcept {
+void destroy_plugin_object(caors::memory::memory_resource* resource, void* object) noexcept {
   caors::memory::destroy(static_cast<plugin_object*>(object), resource);
 }
 
@@ -90,18 +90,23 @@ struct reflected_codec {
 
 extern "C" bool register_fixture_types(caors::meta::registry& draft,
                                        module_observation& observation) {
+  using namespace caors::identity;
+  if (bind_shared_type(observation.category) != type_binding::added ||
+      bind_shared_type(observation.capability) != type_binding::added ||
+      bind_shared_type(observation.proxy) != type_binding::added)
+    return false;
   observed = &observation;
-  if (caors::registration::type_<plugin_object>(draft, plugin_object::object_type_name)
+  if (caors::meta::registration::type_<plugin_object>(draft, plugin_object::object_type_name)
           .factory(&create_plugin_object, &destroy_plugin_object)
           .commit() ||
-      caors::registration::enum_<plugin_enum>(draft, "caors.test.plugin.enum")
+      caors::meta::registration::enum_<plugin_enum>(draft, "caors.test.plugin.enum")
           .value("value", plugin_enum::value)
           .commit() ||
-      caors::registration::type_<plugin_nested_type>(draft, "caors.test.plugin.nested").commit()) {
+      caors::meta::registration::type_<plugin_nested_type>(draft, "caors.test.plugin.nested").commit()) {
     return false;
   }
   auto reflected =
-      caors::registration::type_<plugin_reflected_type>(draft, "caors.test.plugin.reflected");
+      caors::meta::registration::type_<plugin_reflected_type>(draft, "caors.test.plugin.reflected");
   return !reflected.metadata(module_category{"fixture"})
               .property("value", &plugin_reflected_type::value, caors::serialization::field{})
               .property("values", &plugin_reflected_type::values)

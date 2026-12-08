@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/type_descriptor.h"
+#include "caors/meta/detail/type/descriptor.h"
 
 namespace caors::meta::detail {
 
@@ -13,6 +13,7 @@ bool type_descriptor::matches(const type_descriptor& other) const noexcept {
       bool(native.value_construct) != bool(other.native.value_construct) ||
       bool(native.copy_assign) != bool(other.native.copy_assign) ||
       bool(native.move_assign) != bool(other.native.move_assign) ||
+      bool(borrowed_text) != bool(other.borrowed_text) ||
       intrinsic.size() != other.intrinsic.size())
     return false;
   for (std::size_t index = 0; index < intrinsic.size(); ++index) {

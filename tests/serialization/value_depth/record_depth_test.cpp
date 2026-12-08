@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/data/patch.h"
+#include "caors/memory/memory_tag.h"
+#include "caors/serialization/error.h"
+#include "caors/serialization/json/value.h"
+#include "caors/serialization/messagepack/value.h"
+
+#include <algorithm>
+#include <array>
+#include <catch2/catch_all.hpp>
+
+namespace {
+using namespace caors;
+namespace ser = serialization;
+
+data::value nested_record(std::size_t depth) {
+  data::value root{7};
+  for (std::size_t level = 1; level < depth; ++level) {
+    root = data::value::record({}, std::array{data::record_field{"child", root}}).value();
+  }
+  return root;
+}
+
+TEST_CASE("记录树按每次调用的深度预算读写两种自描述格式", "[serialization][value-depth]") {
+  for (const std::size_t depth : {64U, 65U, 256U}) {
+    CAPTURE(depth);
+    const auto root = nested_record(depth);
+    const ser::value_format_limits exact{.max_depth = depth};
+    const auto text = ser::json::encode(root, exact);
+    const auto bytes = ser::messagepack::encode(root, exact);
+    REQUIRE(text);
+    REQUIRE(bytes);
+    const data::value_path path(depth - 1, data::property_step{"child"});
+    for (const auto limits :
+         {ser::value_format_limits{}, exact, ser::value_format_limits{.max_depth = depth - 1},
+          ser::value_format_limits{.max_depth = 257}}) {
+      CAPTURE(limits.max_depth);
+      const auto json_out = ser::json::encode(root, limits);
+      const auto mp_out = ser::messagepack::encode(root, limits);
+      const auto json_in = ser::json::decode(*text, limits);
+      const auto mp_in = ser::messagepack::decode(bytes->view(), limits);
+      if (limits.max_depth >= depth && limits.max_depth <= 256) {
+        REQUIRE(json_out);
+        REQUIRE(mp_out);
+        REQUIRE(json_in);
+        REQUIRE(mp_in);
+        REQUIRE(data::read_path(*json_in, path).value() == data::value{7});
+        REQUIRE(data::read_path(*mp_in, path).value() == data::value{7});
+      } else {
+        const auto cause =
+            limits.max_depth > 256 ? ser::errc::invalid_argument : ser::errc::recursion_limit;
+        REQUIRE_FALSE(json_out);
+        REQUIRE_FALSE(mp_out);
+        REQUIRE_FALSE(json_in);
+        REQUIRE_FALSE(mp_in);
+        CHECK(json_out.error() == cause);
+        CHECK(mp_out.error() == cause);
+        CHECK(json_in.error().cause == cause);
+        CHECK(mp_in.error().cause == cause);
+      }
+    }
+  }
+}
+
+TEST_CASE("两种格式在深层混合容器中恢复同级元素和标签", "[serialization][value-depth]") {
+  constexpr auto id = guid::literal("5b971f36-ec9c-496f-a26c-7d2e439d0dc7");
+  data::value root{7};
+  data::value_path path;
+  for (std::size_t level = 1; level < 256; ++level) {
+    switch (level % 4) {
+    case 0:
+      root = data::value::record(id, std::array{data::record_field{"a", root},
+                                                data::record_field{"b", data::value{11}}})
+                 .value();
+      path.emplace_back(data::property_step{"a"});
+      break;
+    case 1:
+      root = data::value::tagged(data::global_tag{id}, root).value();
+      path.emplace_back(data::tagged_step{data::global_tag{id}});
+      break;
+    case 2:
+      root = data::value::sequence(data::sequence_mode::identified,
+                                   std::array{data::sequence_element{id, root}})
+                 .value();
+      path.emplace_back(data::identity_step{id});
+      break;
+    default:
+      root = data::value::map(std::array{data::map_entry{data::value{1U}, root},
+                                         data::map_entry{data::value{2U}, data::value{12}}})
+                 .value();
+      path.emplace_back(data::key_step{data::value{1U}});
+      break;
+    }
+  }
+  std::ranges::reverse(path);
+  const ser::value_format_limits limits{.max_depth = 256};
+  const auto text = ser::json::encode(root, limits);
+  const auto bytes = ser::messagepack::encode(root, limits);
+  REQUIRE(text);
+  REQUIRE(bytes);
+  const auto json = ser::json::decode(*text, limits);
+  const auto mp = ser::messagepack::decode(bytes->view(), limits);
+  REQUIRE(json);
+  REQUIRE(mp);
+  CHECK(data::read_path(*json, path).value() == data::value{7});
+  CHECK(data::read_path(*mp, path).value() == data::value{7});
+  // 重写整个文档，同时核对路径外的字段、映射项和身份。
+  CHECK(ser::json::encode(*mp, limits).value() == *text);
+  CHECK(std::ranges::equal(ser::messagepack::encode(*json, limits).value().view(), bytes->view()));
+}
+
+TEST_CASE("256 层记录树可修改叶子并在最后一个所有者离开后释放", "[core][value-depth]") {
+  const auto baseline = caors::memory::statistics({}).live_bytes;
+  {
+    const auto root = nested_record(256);
+    const data::value_path path(255, data::property_step{"child"});
+    const data::value_patch patch{{path, data::replace_value{data::value{8}}}};
+    const auto updated = data::apply_patch_with_inverse(root, patch);
+    REQUIRE(updated);
+    CHECK(data::read_path(root, path).value() == data::value{7});
+    CHECK(data::read_path(updated->output, path).value() == data::value{8});
+    const auto restored = data::apply_patch(updated->output, updated->inverse);
+    REQUIRE(restored);
+    CHECK(data::read_path(*restored, path).value() == data::value{7});
+    CHECK(caors::memory::statistics({}).live_bytes > baseline);
+  }
+  CHECK(caors::memory::statistics({}).live_bytes == baseline);
+}
+} // namespace

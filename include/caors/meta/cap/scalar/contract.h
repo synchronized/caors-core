@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/base/error.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 
@@ -140,7 +140,7 @@ using scalar_value =
     std::variant<bool, std::int64_t, std::uint64_t, float, double, std::string_view>;
 /** @brief 可选的原位构造操作。成功后存储中有一个原生对象，失败或抛出时没有活对象。 */
 struct scalar_data {
-  base::type_id native_id{};
+  identity::type_id native_id{};
   error (*construct)(void*, scalar_value) = nullptr;
 };
 

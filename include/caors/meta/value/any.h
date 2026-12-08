@@ -3,14 +3,16 @@
 
 #pragma once
 
-#include "caors/base/type_id.h"
+#include "caors/identity/type_id.h"
 #include "caors/core/erased_storage.h"
 #include "caors/memory/resource.h"
-#include "caors/meta/query.h"
+#include "caors/memory/default_resource.h"
+#include "caors/meta/resolve.h"
 #include "caors/meta/type.h"
 #include "caors/meta/value/any_ref_fwd.h"
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -20,7 +22,8 @@
 namespace caors::meta {
 namespace detail {
 struct any_construction;
-struct method_data;
+struct construction_data;
+class method_parameters;
 }
 
 /** @brief 独占运行期 C++ 对象。移动转移所有权，显式 clone 复制可复制的对象。 */
@@ -35,36 +38,6 @@ public:
   any& operator=(any&& other) noexcept;
 
   /**
-   * @brief 从 C++ 值创建运行期值。
-   *
-   * 使用 `meta::resolve<T>()` 取得原生类型视图并复制源值。
-   */
-  template <typename T> [[nodiscard]] static any from(const T& source) {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    static_assert(std::is_copy_constructible_v<type>, "any requires copy constructible types");
-    return copy_from_raw(meta::resolve<type>(), &source);
-  }
-
-  /** @brief 使用指定资源复制 C++ 值；结果会用同一资源销毁。 */
-  template <typename T>
-  [[nodiscard]] static any from(const T& source, memory::memory_resource* result_resource) {
-    using type = std::remove_cv_t<std::remove_reference_t<T>>;
-    static_assert(std::is_copy_constructible_v<type>, "any requires copy constructible types");
-    return copy_from_raw(meta::resolve<type>(), &source, result_resource);
-  }
-
-  /** @brief 按运行期类型视图默认构造一个值。不可默认构造类型会返回无效 `any`。 */
-  [[nodiscard]] static any default_construct(meta::type type);
-
-  /**
-   * @brief 按运行期类型视图用指定内存资源默认构造一个值。
-   *
-   * `type` 可以是已注册类型，也可以是 `meta::resolve<T>()` 返回的未注册 C++ 类型视图。
-   */
-  [[nodiscard]] static any default_construct(meta::type type,
-                                             memory::memory_resource* result_resource);
-
-  /**
    * @brief 从原始地址复制构造运行期值。
    *
    * 调用方必须保证 `source` 指向与 `type` 匹配的有效对象；类型不可复制或地址为空时返回无效
@@ -77,7 +50,7 @@ public:
                                          memory::memory_resource* result_resource);
 
   /** @brief 复制到指定资源。类型不可复制时返回空值，源对象保持有效。 */
-  [[nodiscard]] any clone(memory_resource* resource = nullptr) const;
+  [[nodiscard]] any clone(caors::memory::memory_resource* resource = nullptr) const;
 
   [[nodiscard]] bool valid() const noexcept;
   [[nodiscard]] explicit operator bool() const noexcept { return valid(); }
@@ -137,18 +110,71 @@ public:
   bool try_set(const any& source);
 
 private:
+  template <typename T, typename... Args>
+  friend any make_any(std::allocator_arg_t, memory::memory_resource*, Args&&...);
+  friend CAORS_API any make_any(std::allocator_arg_t, memory::memory_resource*, meta::type);
+  friend struct detail::construction_data;
   friend any_ref;
   friend struct detail::any_construction;
-  friend struct detail::method_data;
+  friend class detail::method_parameters;
 
-  explicit any(meta::type type, memory_resource* resource) noexcept
-      : type_(type), storage_(resource ? *resource : base::default_resource()) {}
+  explicit any(meta::type type, caors::memory::memory_resource* resource) noexcept
+      : type_(type), storage_(resource ? *resource : memory::default_resource()) {}
+  template <typename T, typename... Args>
+  static any emplace(meta::type native, memory::memory_resource* resource, Args&&... args) {
+    const auto* ops = native.storage_ops();
+    if (!ops)
+      return {};
+    any candidate(native, resource);
+    candidate.storage_.emplace_erased(*ops, [&](void* dest) {
+      detail::construct_with_resource(static_cast<T*>(dest), candidate.storage_.resource(),
+                                      std::forward<Args>(args)...);
+      return true;
+    }, std::type_identity<T>{});
+    return candidate;
+  }
+
   bool try_set_raw(const void* source);
   meta::type type_{};
   core::erased_storage storage_;
   // 自定义资源工厂可以返回使用专用释放回调的对象，storage_ 持有其所有者。
   void* factory_object_ = nullptr;
 };
+
+/** @brief 按运行期类型做值初始化，保留其注册代。类型无效或无法值初始化时返回空 any。 */
+[[nodiscard]] CAORS_API any make_any(std::allocator_arg_t, memory::memory_resource* resource,
+                                     meta::type native);
+
+/** @brief 使用默认资源按运行期类型做值初始化。 */
+[[nodiscard]] inline any make_any(meta::type native) {
+  return meta::make_any(std::allocator_arg, nullptr, native);
+}
+
+/** @brief 用指定资源原位构造原生 T。资源须活过结果，空指针选择默认资源。构造异常原样传播。 */
+template <typename T, typename... Args>
+[[nodiscard]] any make_any(std::allocator_arg_t, memory::memory_resource* resource,
+                           Args&&... args) {
+  static_assert(std::is_object_v<T> && std::is_same_v<T, std::remove_cv_t<T>>);
+  if constexpr (std::is_array_v<T>) {
+    static_assert(std::is_bounded_array_v<T> && sizeof...(Args) == 0);
+    return meta::make_any(std::allocator_arg, resource, meta::resolve<T>());
+  } else {
+    return any::emplace<T>(meta::resolve<T>(), resource, std::forward<Args>(args)...);
+  }
+}
+
+/** @brief 使用默认资源原位构造 T，无实参时做值初始化。 */
+template <typename T> [[nodiscard]] any make_any() {
+  return meta::make_any<T>(std::allocator_arg, nullptr);
+}
+
+/** @brief 把实参转发给 T，指针实参也作为构造参数传递。 */
+template <typename T, typename First, typename... Rest>
+  requires(!std::is_same_v<std::remove_cvref_t<First>, std::allocator_arg_t>)
+[[nodiscard]] any make_any(First&& first, Rest&&... rest) {
+  return meta::make_any<T>(std::allocator_arg, nullptr, std::forward<First>(first),
+                           std::forward<Rest>(rest)...);
+}
 
 void swap(any& lhs, any& rhs) noexcept;
 

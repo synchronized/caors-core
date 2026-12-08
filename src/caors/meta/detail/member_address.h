@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/value/any_ref.h"
 #include "registry_state.h"
 

@@ -63,7 +63,7 @@ std::optional<worker_info> current_worker() noexcept {
 }
 
 struct thread_pool::impl {
-  memory_resource& resource;
+  caors::memory::memory_resource& resource;
   std::condition_variable wake;
   detail::bounded_queue queue;
 #if CAORS_HAS_BACKGROUND_THREADS
@@ -135,6 +135,10 @@ result<void, submit_error> thread_pool::try_post(work_item&& item) noexcept {
 result<continuation_permit, submit_error> thread_pool::reserve_continuation() noexcept {
   return impl_->queue.reserve_continuation();
 }
+void thread_pool::set_work_observer(work_observer* observer) noexcept {
+  impl_->queue.set_work_observer(observer);
+}
+
 void thread_pool::close() noexcept { impl_->queue.close(); }
 executor_state thread_pool::state() const noexcept { return impl_->queue.state(); }
 

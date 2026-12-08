@@ -26,15 +26,15 @@ TEST_CASE("冻结计划将异质 pair 字段按具名记录往返", "[serializat
                     .commit());
   auto [plans, type] = record_plans<pair_actor>(types);
   const auto plan = plans.find(type).value();
-  const pair_actor actor{{7, caors::string{"seven"}}};
+  const pair_actor actor{{7, caors::containers::string{"seven"}}};
   const auto captured = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(captured);
   const auto* field = captured->find_field("entry");
   REQUIRE(field);
   const std::array fields{
-      caors::core::record_field{"number", caors::core::value{7}},
-      caors::core::record_field{"name", caors::core::value{std::string_view{"seven"}}}};
-  CHECK(field->content == caors::core::value::record(entry_id, fields).value());
+      caors::data::record_field{"number", caors::data::value{7}},
+      caors::data::record_field{"name", caors::data::value::text("seven").value()}};
+  CHECK(field->content == caors::data::value::record(entry_id, fields).value());
   pair_actor decoded{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *captured));
   CHECK(decoded.entry == actor.entry);
@@ -50,7 +50,7 @@ using tuple_entry = decltype(tuple_actor::entry);
 
 struct entry_fields {
   int number;
-  caors::string name;
+  caors::containers::string name;
   float weight;
 };
 
@@ -131,13 +131,13 @@ TEST_CASE("记录中的 variant 按稳定标签采集和恢复异质分支", "[s
           .commit());
   auto [plans, type] = record_plans<variant_actor>(types);
   const auto plan = plans.find(type).value();
-  const variant_actor actor{caors::string{"seven"}};
+  const variant_actor actor{caors::containers::string{"seven"}};
   const auto value = plan.capture(caors::meta::make_any_ref(type, actor));
   REQUIRE(value);
   const auto* entry = value->find_field("entry");
   REQUIRE(entry);
-  CHECK(entry->content == caors::core::value::tagged(caors::core::scoped_tag{domain, 20},
-                                                     caors::core::value{std::string_view{"seven"}})
+  CHECK(entry->content == caors::data::value::tagged(caors::data::scoped_tag{domain, 20},
+                                                     caors::data::value::text("seven").value())
                               .value());
   variant_actor decoded{2.5F};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, decoded), *value));
@@ -249,7 +249,7 @@ TEST_CASE("空 tuple 可显式登记为空记录，只读 pair 字段只允许�
   REQUIRE_FALSE(reader.add_root<mixed>(ser::plan_operation::restore_into));
   const auto rejected = reader.build();
   REQUIRE_FALSE(rejected);
-  CHECK(rejected.error().path == caors::vector<caors::string>{"right"});
+  CHECK(rejected.error().path == caors::containers::vector<caors::containers::string>{"right"});
 
   caors::meta::registry_builder intrinsic;
   ser::plan_set_builder implicit{intrinsic.build().value()};

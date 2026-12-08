@@ -3,7 +3,7 @@
 
 // 原测试文件：meta_type_basic_meta_type_built_in_c_types_have_default_names_test.cpp
 
-#include "caors/base/compiler_type_name.h"
+#include "caors/identity/compiler_type_name.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry_builder.h"
@@ -18,14 +18,49 @@ using namespace caors::tests::meta_type_basic;
 namespace {
 struct named_type {};
 struct identified_type {};
+struct budget_type {
+  int field = 0;
+};
 constexpr auto declared_guid = caors::guid::literal("fc367773-91e1-489a-8121-35d3c077a45c");
 } // namespace
 
-template <> struct caors::core::type_name_traits<named_type> {
+template <> struct caors::identity::type_name_traits<budget_type> {
+  static constexpr std::string_view value = "test.budget.type";
+};
+
+TEST_CASE("原生类型首次解析和插件注册遇到额度后可恢复", "[meta]") {
+  using namespace caors;
+  meta::registry_builder plugin;
+  const auto used = string_name::statistics();
+  struct restore_limits {
+    identity::name_limits limits;
+    ~restore_limits() { (void)string_name::set_limits(limits); }
+  } reset{used.limits};
+  REQUIRE_FALSE(string_name::set_limits({used.entries, used.text_bytes}));
+  auto native = meta::resolve<budget_type>();
+  REQUIRE(native.valid());
+  CHECK(native.name().empty());
+  CHECK(plugin.type<budget_type>({}).commit().code() == std::errc::no_buffer_space);
+  CHECK(plugin.extend<budget_type>().commit().code() == std::errc::no_buffer_space);
+  REQUIRE_FALSE(string_name::set_limits(used.limits));
+  CHECK(native.name() == "test.budget.type");
+
+  auto type = plugin.type<budget_type>({});
+  const auto after = string_name::statistics();
+  REQUIRE_FALSE(string_name::set_limits({after.entries, after.text_bytes}));
+  CHECK(type.property<&budget_type::field>("test.budget.field").commit().code() ==
+        std::errc::no_buffer_space);
+  REQUIRE_FALSE(string_name::set_limits(used.limits));
+  REQUIRE_FALSE(
+      plugin.type<budget_type>({}).property<&budget_type::field>("test.budget.field").commit());
+  REQUIRE(plugin.build());
+}
+
+template <> struct caors::identity::type_name_traits<named_type> {
   static constexpr std::string_view value = "test.named";
 };
 
-template <> struct caors::core::type_guid_traits<identified_type> {
+template <> struct caors::identity::type_guid_traits<identified_type> {
   static constexpr auto value = declared_guid;
 };
 
@@ -40,17 +75,17 @@ TEST_CASE("无声明名称时，登记与扩展使用归一化类型的编译器
   REQUIRE(registry);
   const auto registered = registry.value().resolve(type_id_of<identified_type>());
   REQUIRE(registered.valid());
-  CHECK(registered.name().view() == base::compiler_type_name<identified_type>());
+  CHECK(registered.name().view() == identity::compiler_type_name<identified_type>());
 }
 
 TEST_CASE("名称和 GUID 可独立声明，注册代可补充另一项", "[meta]") {
   using namespace caors;
-  static_assert(core::declared_type_name<const named_type&>() == "test.named");
-  static_assert(core::declared_type_guid<named_type>().is_nil());
-  static_assert(core::declared_type_name<identified_type>().empty());
-  static_assert(core::declared_type_guid<volatile identified_type&&>() == declared_guid);
-  static_assert(core::declared_type_guid<identified_type*>().is_nil());
-  static_assert(core::declared_type_name<std::vector<int>>().empty());
+  static_assert(identity::declared_type_name<const named_type&>() == "test.named");
+  static_assert(identity::declared_type_guid<named_type>().is_nil());
+  static_assert(identity::declared_type_name<identified_type>().empty());
+  static_assert(identity::declared_type_guid<volatile identified_type&&>() == declared_guid);
+  static_assert(identity::declared_type_guid<identified_type*>().is_nil());
+  static_assert(identity::declared_type_name<std::vector<int>>().empty());
   CHECK(meta::resolve<std::vector<int>>().name() == "std.vector<int>");
 
   constexpr auto assigned = guid::literal("eae8e622-d495-469a-80b2-30ad0542c43e");
@@ -91,6 +126,30 @@ TEST_CASE("两个注册代可以为同一容器指定各自的名称", "[meta]")
   CHECK(meta::resolve<scores>().name() == "std.vector<int>");
 }
 
+TEST_CASE("登记已驻留的别名不占用原生组合名额度", "[meta]") {
+  using namespace caors;
+  using samples = std::array<int, 271>;
+  constexpr auto native_name = "std.array<int,271>";
+  constexpr auto alias = "test.samples.271";
+  meta::registry_builder builder;
+  REQUIRE(string_name::try_intern(alias));
+  REQUIRE_FALSE(string_name::find(native_name));
+  const auto used = string_name::statistics();
+  {
+    struct reset_limits {
+      identity::name_limits limits;
+      ~reset_limits() { (void)string_name::set_limits(limits); }
+    } reset{used.limits};
+    REQUIRE_FALSE(string_name::set_limits({used.entries, used.text_bytes}));
+    REQUIRE_FALSE(builder.type<samples>({}, alias).commit());
+    CHECK(meta::resolve<samples>().name().empty());
+    CHECK_FALSE(string_name::find(native_name));
+  }
+  const auto registry = builder.build().value();
+  CHECK(registry.resolve<samples>().name() == alias);
+  CHECK(meta::resolve<samples>().name() == native_name);
+}
+
 TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
   using namespace caors;
   using scores = std::vector<int>;
@@ -98,20 +157,22 @@ TEST_CASE("省略注册名时沿用组合名称", "[meta]") {
   SECTION("正式登记") { REQUIRE_FALSE(builder.type<scores>({}).commit()); }
   SECTION("仅登记扩展") { REQUIRE_FALSE(builder.extend<scores>().metadata(7).commit()); }
   const auto registry = builder.build().value();
-  CHECK(registry.resolve("std.vector<int>").same_context_type(registry.resolve<scores>()));
+  CHECK(registry.resolve("std.vector<int>")
+            .same_context_type(registry.resolve<scores>()));
 }
 
 TEST_CASE("组合名称保留空参数列表、零容量和未知元素的语义", "[meta]") {
   using namespace caors;
   CHECK(meta::resolve<std::tuple<>>().name() == "std.tuple<>");
-  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() == "std.array<std.vector<int>,0>");
+  CHECK(meta::resolve<std::array<std::vector<int>, 0>>().name() ==
+        "std.array<std.vector<int>,0>");
   CHECK(meta::resolve<std::tuple<int, identified_type>>().name().empty());
 }
 
 TEST_CASE("meta type - built-in C++ types have default names", "[meta]") {
-  CHECK(caors::core::type_name_traits<int>::value == "int");
-  CHECK(caors::core::type_name_traits<float>::value == "float");
-  CHECK(caors::core::type_name_traits<bool>::value == "bool");
+  CHECK(caors::identity::type_name_traits<int>::value == "int");
+  CHECK(caors::identity::type_name_traits<float>::value == "float");
+  CHECK(caors::identity::type_name_traits<bool>::value == "bool");
 }
 
 TEST_CASE("meta type - declared identity is preserved by registration", "[meta]") {
@@ -122,29 +183,29 @@ TEST_CASE("meta type - declared identity is preserved by registration", "[meta]"
   CHECK(fallback.name() == caors::string_name{"caors.test.type.declared_identity"});
   CHECK(fallback.guid() == declared_identity_guid);
 
-  const caors::error conflict = caors::registration::type_<declared_identity_type>(
+  const caors::error conflict = caors::meta::registration::type_<declared_identity_type>(
                                     test_registry, "caors.test.type.wrong_identity")
                                     .commit();
   REQUIRE(conflict);
   CHECK(conflict == caors::meta::registration_errc::inconsistent_type);
-  CHECK_FALSE(caors::meta::find<declared_identity_type>(test_registry));
+  CHECK_FALSE(test_registry.find_type<declared_identity_type>());
 
   constexpr auto conflicting_guid =
       caors::guid::from_bytes({0xFF, 0xEE, 0xDD, 0xCC, 0xBB, 0xAA, 0x99, 0x88, 0x77, 0x66, 0x55,
                                0x44, 0x33, 0x22, 0x11, 0x00});
-  const caors::error guid_conflict = caors::registration::type_<declared_identity_type>(
+  const caors::error guid_conflict = caors::meta::registration::type_<declared_identity_type>(
                                          test_registry, "caors.test.type.declared_identity")
                                          .guid(conflicting_guid)
                                          .commit();
   REQUIRE(guid_conflict);
   CHECK(guid_conflict == caors::meta::registration_errc::inconsistent_type);
-  CHECK_FALSE(caors::meta::find<declared_identity_type>(test_registry));
+  CHECK_FALSE(test_registry.find_type<declared_identity_type>());
 
-  REQUIRE(caors::registration::type_<declared_identity_type>(test_registry,
+  REQUIRE(caors::meta::registration::type_<declared_identity_type>(test_registry,
                                                              "caors.test.type.declared_identity")
               .commit() == caors::error{});
 
-  const caors::meta::type registered = caors::meta::find<declared_identity_type>(test_registry);
+  const caors::meta::type registered = test_registry.find_type<declared_identity_type>();
   REQUIRE(registered);
   CHECK(registered.name() == fallback.name());
   CHECK(registered.guid() == fallback.guid());
@@ -164,9 +225,9 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   caors::meta::registry_builder builder;
   const caors::meta::type static_type = caors::meta::resolve<anonymous_cpp_type>();
   REQUIRE(static_type);
-  CHECK_FALSE(caors::meta::find<anonymous_cpp_type>(test_registry));
+  CHECK_FALSE(test_registry.find_type<anonymous_cpp_type>());
   CHECK(caors::type_id_of<anonymous_cpp_type>() == static_type.id());
-  const caors::any static_value = caors::any::default_construct(static_type);
+  const caors::any static_value = caors::meta::make_any(static_type);
   REQUIRE(static_value.valid());
   CHECK(static_value.size() == sizeof(anonymous_cpp_type));
   CHECK(static_value.alignment() == alignof(anonymous_cpp_type));
@@ -187,7 +248,7 @@ TEST_CASE("meta type - static type id is available before explicit registration"
   CHECK(named.valid());
   CHECK(named.id() == first);
   CHECK(registry.resolve<anonymous_cpp_type>().id() == first);
-  CHECK(caors::any::default_construct(registry.resolve(first)).valid());
+  CHECK(caors::meta::make_any(registry.resolve(first)).valid());
   anonymous_cpp_type object;
   CHECK(registry.owns(caors::meta::make_any_ref(named, object).to_any().get_type()));
 }
@@ -200,21 +261,21 @@ using namespace caors::tests::meta_type_basic;
 TEST_CASE("meta type view - describes layout", "[meta]") {
   caors::meta::registry test_registry;
   constexpr std::string_view name = "caors.test.sample";
-  REQUIRE(caors::registration::type_<sample_type>(test_registry, name).commit() == caors::error{});
-  const caors::meta::type type = caors::meta::find<sample_type>(test_registry);
+  REQUIRE(caors::meta::registration::type_<sample_type>(test_registry, name).commit() == caors::error{});
+  const caors::meta::type type = test_registry.find_type<sample_type>();
 
   CHECK(type.valid());
   CHECK(type.id());
   CHECK(type.name() == name);
   CHECK_FALSE(type.guid());
-  const caors::any type_value = caors::any::default_construct(type);
+  const caors::any type_value = caors::meta::make_any(type);
   REQUIRE(type_value.valid());
   CHECK(type_value.size() == sizeof(sample_type));
   CHECK(type_value.alignment() == alignof(sample_type));
-  CHECK_FALSE(type.parent_id());
+  CHECK(type.bases().empty());
   CHECK(type.valid());
 
-  caors::any value = caors::any::default_construct(type);
+  caors::any value = caors::meta::make_any(type);
   REQUIRE(value.valid());
   REQUIRE(value.try_cast<sample_type>() != nullptr);
   CHECK(value.try_set(sample_type{7}));
@@ -232,10 +293,10 @@ TEST_CASE("meta type view - describes stable type guid", "[meta]") {
   const auto guid = caors::guid::parse("5ed39a97-7b20-4d87-86ac-e62a4a615b10");
   REQUIRE(guid.has_value());
 
-  REQUIRE(caors::registration::type_<guid_sample_type>(test_registry, "caors.test.guid.sample")
+  REQUIRE(caors::meta::registration::type_<guid_sample_type>(test_registry, "caors.test.guid.sample")
               .guid(*guid)
               .commit() == caors::error{});
-  const caors::meta::type type = caors::meta::find<guid_sample_type>(test_registry);
+  const caors::meta::type type = test_registry.find_type<guid_sample_type>();
   static_assert(std::same_as<decltype(type.guid()), caors::guid>);
 
   CHECK(type.valid());
@@ -252,9 +313,9 @@ enum class registered_enum_type {
 TEST_CASE("meta enum - enum builder registers enum type", "[meta]") {
   caors::meta::registry test_registry;
   REQUIRE(
-      caors::registration::enum_<registered_enum_type>(test_registry, "caors.test.enum.registered")
+      caors::meta::registration::enum_<registered_enum_type>(test_registry, "caors.test.enum.registered")
           .commit() == caors::error{});
-  const caors::meta::type type = caors::meta::find<registered_enum_type>(test_registry);
+  const caors::meta::type type = test_registry.find_type<registered_enum_type>();
 
   REQUIRE(type.valid());
   CHECK(type.valid());
@@ -265,20 +326,20 @@ TEST_CASE("meta enum - enum builder registers enum type", "[meta]") {
 TEST_CASE("meta type - registration records nested type relationships", "[meta]") {
   caors::meta::registry test_registry;
   REQUIRE(
-      caors::registration::type_<nested_inner_type>(test_registry, "caors.test.type.nested_inner")
+      caors::meta::registration::type_<nested_inner_type>(test_registry, "caors.test.type.nested_inner")
           .commit() == caors::error{});
-  REQUIRE(caors::registration::enum_<nested_kind_type>(test_registry, "caors.test.type.nested_kind")
+  REQUIRE(caors::meta::registration::enum_<nested_kind_type>(test_registry, "caors.test.type.nested_kind")
               .commit() == caors::error{});
-  const caors::meta::type kind = caors::meta::find<nested_kind_type>(test_registry);
+  const caors::meta::type kind = test_registry.find_type<nested_kind_type>();
   REQUIRE(kind);
 
   REQUIRE(
-      caors::registration::type_<nested_owner_type>(test_registry, "caors.test.type.nested_owner")
+      caors::meta::registration::type_<nested_owner_type>(test_registry, "caors.test.type.nested_owner")
           .nested<nested_inner_type>("inner")
           .nested("kind", kind)
           .commit() == caors::error{});
 
-  const caors::meta::type owner = caors::meta::find<nested_owner_type>(test_registry);
+  const caors::meta::type owner = test_registry.find_type<nested_owner_type>();
   REQUIRE(owner);
   const auto nested = owner.nested_types();
   static_assert(std::ranges::random_access_range<decltype(nested)>);
@@ -289,7 +350,7 @@ TEST_CASE("meta type - registration records nested type relationships", "[meta]"
     CHECK(name == expected_names[index++]);
     CHECK(target.same_context_type(owner.find_nested(name)));
   }
-  CHECK(nested[0].type.id() == caors::meta::find<nested_inner_type>(test_registry).id());
+  CHECK(nested[0].type.id() == test_registry.find_type<nested_inner_type>().id());
   CHECK(owner.find_nested("inner").name() == "caors.test.type.nested_inner");
   CHECK(owner.find_nested("kind").id() == kind.id());
   CHECK_FALSE(owner.find_nested("missing"));
@@ -301,28 +362,28 @@ TEST_CASE("meta type - registration records nested type relationships", "[meta]"
 
 TEST_CASE("meta type - registration rejects invalid nested type relationships", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<nested_duplicate_name_type>(
+  REQUIRE(caors::meta::registration::type_<nested_duplicate_name_type>(
               test_registry, "caors.test.type.nested_duplicate_name")
               .commit() == caors::error{});
-  REQUIRE(caors::registration::type_<nested_duplicate_id_type>(
+  REQUIRE(caors::meta::registration::type_<nested_duplicate_id_type>(
               test_registry, "caors.test.type.nested_duplicate_id")
               .commit() == caors::error{});
 
-  CHECK(caors::registration::type_<nested_duplicate_name_owner_type>(
+  CHECK(caors::meta::registration::type_<nested_duplicate_name_owner_type>(
             test_registry, "caors.test.type.nested_owner_duplicate")
             .nested<nested_duplicate_name_type>("same")
             .nested<nested_duplicate_id_type>("same")
             .commit() == caors::error{caors::meta::registration_errc::duplicate_name});
 
-  CHECK(caors::registration::type_<nested_duplicate_id_owner_type>(
+  CHECK(caors::meta::registration::type_<nested_duplicate_id_owner_type>(
             test_registry, "caors.test.type.nested_owner_duplicate_id")
             .nested<nested_duplicate_name_type>("first")
             .nested<nested_duplicate_name_type>("second")
             .commit() == caors::error{caors::meta::registration_errc::duplicate_id});
 
-  CHECK(caors::registration::type_<nested_missing_owner_type>(
+  CHECK(caors::meta::registration::type_<nested_missing_owner_type>(
             test_registry, "caors.test.type.nested_owner_missing")
             .nested<nested_missing_type>("missing")
             .commit() == caors::error{caors::meta::registration_errc::missing_type});
-  CHECK_FALSE(caors::meta::find<nested_missing_owner_type>(test_registry));
+  CHECK_FALSE(test_registry.find_type<nested_missing_owner_type>());
 }

@@ -67,6 +67,21 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
   CHECK(*json == R"({"delays":[1,3],"spawn":{"limit":null,"seed":18446744073709551615}})");
   auto saved = plan.capture(host).value();
 
+  SECTION("原生对象和逻辑值按同一契约交叉读写关卡配置") {
+    const auto schema = plan.export_schema().value();
+    const auto native_bytes = ser::messagepack::encode(plan, game).value();
+    CHECK(ser::json::decode(schema, *json).value() == saved);
+    CHECK(ser::messagepack::decode(schema, native_bytes.view()).value() == saved);
+
+    const auto text = ser::json::encode(schema, saved).value();
+    const auto bytes = ser::messagepack::encode(schema, saved).value();
+    encounter from_text, from_bytes;
+    REQUIRE(ser::json::restore_into(plan, from_text, text));
+    REQUIRE(ser::messagepack::restore_into(plan, from_bytes, bytes.view()));
+    CHECK(plan.capture(meta::make_any_ref(plan.root_type(), from_text)).value() == saved);
+    CHECK(plan.capture(meta::make_any_ref(plan.root_type(), from_bytes)).value() == saved);
+  }
+
   SECTION("两种格式的节点支持独立遍历并拥有解析结果") {
     auto json_document = [&] {
       const auto text = ser::json::encode(plan, game).value();
@@ -86,7 +101,7 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
       CHECK(*delays->at(1)->get_if<std::int64_t>() == 3);
       CHECK_FALSE(root.find("missing"));
       REQUIRE(spawn->find("limit"));
-      CHECK(spawn->find("limit")->kind() == core::value_kind::null);
+      CHECK(spawn->find("limit")->kind() == data::value_kind::null);
       CHECK(root.find("spawn")->record_type() == spawn->record_type());
       encounter restored;
       REQUIRE(plan.restore_into(meta::make_any_ref(plan.root_type(), restored), root));
@@ -145,12 +160,14 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
     auto bad_field =
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 0xa1, '?'});
     REQUIRE_FALSE(bad_field);
-    CHECK(bad_field.error().path == base::vector<base::string>{"spawn", "seed"});
+    CHECK(bad_field.error().path ==
+          caors::containers::vector<caors::containers::string>{"spawn", "seed"});
     auto truncated =
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 0xcf});
     REQUIRE_FALSE(truncated);
     CHECK(truncated.error().offset == 13);
-    CHECK(truncated.error().path == base::vector<base::string>{"spawn", "seed"});
+    CHECK(truncated.error().path ==
+          caors::containers::vector<caors::containers::string>{"spawn", "seed"});
     CHECK_FALSE(read({0x81, 1, 2}));
     CHECK_FALSE(
         read({0x81, 0xa5, 's', 'p', 'a', 'w', 'n', 0x81, 0xa4, 's', 'e', 'e', 'd', 7, 0xc0}));
@@ -242,12 +259,14 @@ TEST_CASE("同一冻结计划读写关卡配置 JSON 与 MessagePack", "[seriali
           R"({"spawn":{"seed":"12"}})"}) {
       auto bad = ser::json::restore_into(plan, host, text);
       REQUIRE_FALSE(bad);
-      CHECK(bad.error().path == base::vector<base::string>{"spawn", "seed"});
+      CHECK(bad.error().path ==
+            caors::containers::vector<caors::containers::string>{"spawn", "seed"});
       CHECK(plan.capture(host).value() == saved);
     }
     auto unknown = ser::json::restore_into(plan, host, R"({"spawn":{"seed":5,"new":9}})");
     REQUIRE_FALSE(unknown);
-    CHECK(unknown.error().path == base::vector<base::string>{"spawn", "new"});
+    CHECK(unknown.error().path ==
+          caors::containers::vector<caors::containers::string>{"spawn", "new"});
     CHECK_FALSE(ser::json::restore_into(plan, host, R"({"spawn":{"seed":1,"seed":2}})"));
     CHECK_FALSE(ser::json::restore_into(plan, host, R"({"spawn":{"seed":2}} trailing)"));
     CHECK(plan.capture(host).value() == saved);
@@ -286,7 +305,7 @@ TEST_CASE("普通格式写出器保留浮点宽度并在 reset 后开始新根",
 TEST_CASE("格式入口区分自描述 Value 与普通布尔值", "[serialization][plan-io]") {
   namespace json = caors::serialization::json;
   namespace mp = caors::serialization::messagepack;
-  const caors::core::value value{true};
+  const caors::data::value value{true};
 
   const auto text = json::encode(value);
   REQUIRE(text);

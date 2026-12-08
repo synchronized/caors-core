@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/base/small_vector.h"
-#include "caors/base/string.h"
+#include "caors/containers/small_vector.h"
+#include "caors/containers/string.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/writer.h"
 
@@ -40,11 +40,11 @@ public:
   error write_string(std::string_view s) override {
     return atom([&] { return backend_.write_string(s); });
   }
-  error write_guid(base::guid id) override {
-    char text[base::guid::text_size];
+  error write_guid(identity::guid id) override {
+    char text[identity::guid::text_size];
     return write_string(id.format_to(text));
   }
-  error begin_record(base::guid, std::size_t count) override { return begin(true, count); }
+  error begin_record(identity::guid, std::size_t count) override { return begin(true, count); }
   error field(std::string_view name) override {
     if (failure_)
       return failure_;
@@ -69,20 +69,20 @@ public:
     return {};
   }
   error end_record() override { return end(true); }
-  error begin_sequence(core::sequence_mode mode, std::size_t count) override {
-    if (mode != core::sequence_mode::positional)
+  error begin_sequence(data::sequence_mode mode, std::size_t count) override {
+    if (mode != data::sequence_mode::positional)
       return fail(errc::unsupported);
     return begin(false, count);
   }
   error end_sequence() override { return end(false); }
 
   // 这些种类的普通格式表示依赖冻结契约，由格式入口选择相应编码器。
-  error element_identity(base::guid) override { return fail(errc::unsupported); }
+  error element_identity(identity::guid) override { return fail(errc::unsupported); }
   error write_binary(std::span<const std::byte>) override { return fail(errc::unsupported); }
   error begin_map(std::size_t) override { return fail(errc::unsupported); }
-  error key(const core::value&) override { return fail(errc::unsupported); }
+  error key(const data::value&) override { return fail(errc::unsupported); }
   error end_map() override { return fail(errc::unsupported); }
-  error begin_tagged(core::value_tag) override { return fail(errc::unsupported); }
+  error begin_tagged(data::value_tag) override { return fail(errc::unsupported); }
   error end_tagged() override { return fail(errc::unsupported); }
 
   void reset() {
@@ -96,9 +96,10 @@ public:
 
 protected:
   template <class... Args>
-  explicit direct_writer(memory_resource* scratch, Args&&... args)
-      : backend_(std::forward<Args>(args)...), frames_(allocator<frame>{scratch}),
-        names_(allocator<name_slice>{scratch}), name_bytes_(allocator<char>{scratch}) {}
+  explicit direct_writer(caors::memory::memory_resource* scratch, Args&&... args)
+      : backend_(std::forward<Args>(args)...), frames_(caors::memory::allocator<frame>{scratch}),
+        names_(caors::memory::allocator<name_slice>{scratch}),
+        name_bytes_(caors::memory::allocator<char>{scratch}) {}
   Backend backend_;
 
 private:
@@ -173,9 +174,9 @@ private:
     frames_.pop_back();
     return finish_value();
   }
-  base::small_vector<frame, 8> frames_;
-  base::small_vector<name_slice, 8> names_;
-  base::string name_bytes_;
+  containers::small_vector<frame, 8> frames_;
+  containers::small_vector<name_slice, 8> names_;
+  containers::string name_bytes_;
   error failure_{};
   bool finished_ = false;
 };

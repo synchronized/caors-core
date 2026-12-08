@@ -33,7 +33,7 @@ struct benchmark_actor {
   int id = 0;
   float health = 0.0F;
   bool active = false;
-  caors::string name{};
+  caors::containers::string name{};
   mutable int referenced_value = 0;
 
   [[nodiscard]] int health_int() const noexcept { return static_cast<int>(health); }
@@ -62,7 +62,7 @@ struct benchmark_actor_plan {
 };
 
 [[nodiscard]] const benchmark_actor_plan& frozen_actor_plan();
-[[nodiscard]] core::value make_benchmark_actor_record(const benchmark_actor& actor);
+[[nodiscard]] data::value make_benchmark_actor_record(const benchmark_actor& actor);
 [[nodiscard]] caors::error write_benchmark_actor_json_direct(caors::serialization::writer& writer,
                                                              const benchmark_actor& actor);
 void print_memory_statistics(std::string_view name, const caors::memory_statistics& statistics,

@@ -6,7 +6,7 @@
 #include "write_value.h"
 
 namespace caors::serialization::detail {
-error write_logical_value(writer& out, const core::value& v) {
+error write_logical_value(writer& out, const data::value& v) {
   if (auto* r = v.as_record()) {
     if (auto e = out.begin_record(r->type, r->fields.size()))
       return e;
@@ -58,7 +58,7 @@ error write_logical_value(writer& out, const core::value& v) {
     return out.write_f32(*n);
   if (auto* n = v.get_if<double>())
     return out.write_f64(*n);
-  if (auto* id = v.get_if<base::guid>())
+  if (auto* id = v.get_if<identity::guid>())
     return out.write_guid(*id);
   if (auto* s = v.as_string())
     return out.write_string(*s);
@@ -69,21 +69,21 @@ error write_logical_value(writer& out, const core::value& v) {
 } // namespace caors::serialization::detail
 
 namespace caors::serialization {
-result<core::value> reader_node::materialize() const {
+result<data::value> reader_node::materialize() const {
   if (value_)
     return *value_;
-  if (index_->kind == core::value_kind::record) {
-    base::vector<core::record_field> fields;
+  if (index_->kind == data::value_kind::record) {
+    containers::vector<data::record_field> fields;
     fields.reserve(index_->children.size());
     for (const auto& child : index_->children) {
       auto content = child.node.materialize();
       if (!content)
         return unexpected{content.error()};
-      fields.push_back({base::string{child.name}, std::move(*content)});
+      fields.push_back({containers::string{child.name}, std::move(*content)});
     }
-    return core::value::record(index_->type, fields);
+    return data::value::record(index_->type, fields);
   }
-  base::vector<core::sequence_element> elements;
+  containers::vector<data::sequence_element> elements;
   elements.reserve(index_->children.size());
   for (const auto& child : index_->children) {
     auto content = child.node.materialize();
@@ -91,6 +91,6 @@ result<core::value> reader_node::materialize() const {
       return unexpected{content.error()};
     elements.push_back({{}, std::move(*content)});
   }
-  return core::value::sequence(core::sequence_mode::positional, elements);
+  return data::value::sequence(data::sequence_mode::positional, elements);
 }
 } // namespace caors::serialization

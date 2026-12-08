@@ -8,12 +8,12 @@
 
 namespace {
 using namespace caors;
-using core::value;
+using data::value;
 
 void check_node(const value& v, std::string_view expected) {
   auto text = caors::serialization::json::encode(v);
   REQUIRE(text);
-  base::string document{R"({"$format":"caors.value","$version":1,"$value":)"};
+  caors::containers::string document{R"({"$format":"caors.value","$version":1,"$value":)"};
   document.append(expected);
   document.push_back('}');
   CHECK(*text == document);
@@ -31,7 +31,8 @@ TEST_CASE("自描述 JSON 保留标量宽度、整数边界、非有限数和转
              R"({"$kind":"i64","$value":"-9223372036854775808"})");
   check_node(value{std::numeric_limits<float>::quiet_NaN()}, R"({"$kind":"f32","$value":"nan"})");
   check_node(value{-std::numeric_limits<double>::infinity()}, R"({"$kind":"f64","$value":"-inf"})");
-  check_node(value{std::string_view{"\n\"\0", 3}}, R"({"$kind":"string","$value":"\n\"\u0000"})");
+  check_node(value::text(std::string_view{"\n\"\0", 3}).value(),
+             R"({"$kind":"string","$value":"\n\"\u0000"})");
   check_node(value{guid{}}, R"({"$kind":"guid","$value":"00000000-0000-0000-0000-000000000000"})");
   std::array bytes{std::byte{0xff}, std::byte{0}};
   check_node(value{core::shared_byte_buffer::copy(bytes)}, R"({"$kind":"binary","$value":"/wA="})");
@@ -39,35 +40,32 @@ TEST_CASE("自描述 JSON 保留标量宽度、整数边界、非有限数和转
 
 TEST_CASE("自描述 JSON 保留集合模式、键的类型与标签", "[serialization]") {
   constexpr auto id = guid::literal("78618fa3-3339-46df-a002-93245574c021");
-  check_node(*value::sequence(core::sequence_mode::positional, {}),
+  check_node(*value::sequence(data::sequence_mode::positional, {}),
              R"({"$kind":"sequence","$mode":"positional","$value":[]})");
-  std::array elements{core::sequence_element{id, value{}}};
+  std::array elements{data::sequence_element{id, value{}}};
   check_node(
-      *value::sequence(core::sequence_mode::identified, elements),
+      *value::sequence(data::sequence_mode::identified, elements),
       R"({"$kind":"sequence","$mode":"identified","$value":[{"$id":"78618fa3-3339-46df-a002-93245574c021","$value":{"$kind":"null"}}]})");
-  std::array entries{core::map_entry{value{7U}, value{false}}};
+  std::array entries{data::map_entry{value{7U}, value{false}}};
   check_node(
       *value::map(entries),
       R"({"$kind":"map","$value":[[{"$kind":"u64","$value":"7"},{"$kind":"bool","$value":false}]]})");
   check_node(
-      *value::tagged(core::scoped_tag{id, 0}, value{}),
+      *value::tagged(data::scoped_tag{id, 0}, value{}),
       R"({"$kind":"tagged","$domain":"78618fa3-3339-46df-a002-93245574c021","$case":0,"$value":{"$kind":"null"}})");
   check_node(
-      *value::tagged(core::global_tag{id}, value{}),
+      *value::tagged(data::global_tag{id}, value{}),
       R"({"$kind":"tagged","$type":"78618fa3-3339-46df-a002-93245574c021","$value":{"$kind":"null"}})");
 }
 
-TEST_CASE("自描述 JSON 拒绝非法 UTF-8 及超预算输出", "[serialization]") {
-  CHECK_FALSE(caors::serialization::json::encode(value{"\xff"}));
-  std::array fields{core::record_field{"\xff", value{}}};
-  CHECK_FALSE(caors::serialization::json::encode(*value::record({}, fields)));
+TEST_CASE("自描述 JSON 拒绝超预算输出", "[serialization]") {
   CHECK_FALSE(caors::serialization::json::encode(value{}, {.max_nodes = 0}));
   auto sample = caors::serialization::json::encode(value{});
   REQUIRE(sample);
   CHECK(caors::serialization::json::encode(value{}, {.max_bytes = sample->size()}));
   CHECK_FALSE(caors::serialization::json::encode(value{}, {.max_bytes = sample->size() - 1}));
-  std::array elements{core::sequence_element{{}, value{}}};
-  auto seq = value::sequence(core::sequence_mode::positional, elements);
+  std::array elements{data::sequence_element{{}, value{}}};
+  auto seq = value::sequence(data::sequence_mode::positional, elements);
   REQUIRE(seq);
   CHECK_FALSE(caors::serialization::json::encode(*seq, {.max_depth = 1}));
   CHECK_FALSE(caors::serialization::json::encode(*seq, {.max_nodes = 1}));
@@ -89,14 +87,14 @@ TEST_CASE("自描述 JSON 接受成员换序并严格校验信封、数值和编
         R"({"$kind":"sequence","$mode":"positional","$value":[null,]})",
         R"({"$kind":"sequence","$mode":"unknown","$value":[]})",
         R"({"$kind":"unknown","$value":[]})"}) {
-    base::string doc{R"({"$format":"caors.value","$version":1,"$value":)"};
+    caors::containers::string doc{R"({"$format":"caors.value","$version":1,"$value":)"};
     doc.append(payload);
     doc.push_back('}');
     auto decoded = caors::serialization::json::decode(doc);
     REQUIRE_FALSE(decoded);
     CHECK(decoded.error().offset <= doc.size());
   }
-  auto text = caors::serialization::json::encode(value{"abcdef"});
+  auto text = caors::serialization::json::encode(value::text("abcdef").value());
   REQUIRE(text);
   CHECK_FALSE(caors::serialization::json::decode(*text, {.max_string_bytes = 5}));
   CHECK_FALSE(caors::serialization::json::decode(*text, {.max_bytes = text->size() - 1}));

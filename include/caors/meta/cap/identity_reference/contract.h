@@ -3,20 +3,20 @@
 
 #pragma once
 
-#include "caors/base/guid.h"
-#include "caors/base/type_id.h"
+#include "caors/identity/guid.h"
+#include "caors/identity/type_id.h"
 #include "caors/meta/cap/access.h"
 #include "caors/meta/cap/binding.h"
 
 namespace caors::meta::cap {
 /** @brief 读写宿主保存的 GUID。nil 表示空引用，读取无须解析目标。 */
 struct identity_reference_ops {
-  base::guid (*read)(const void*) = nullptr;
-  bool (*write)(void*, base::guid) = nullptr;
+  identity::guid (*read)(const void*) = nullptr;
+  bool (*write)(void*, identity::guid) = nullptr;
 };
 /** @brief 共享引用域的进程内类型 ID 以及声明目标的原生类型。 */
 struct identity_reference_data {
-  base::type_id domain{};
+  identity::type_id domain{};
   meta::type (*target_type)(const meta::type&) noexcept = nullptr;
 };
 template <typename T> struct identity_reference_traits;

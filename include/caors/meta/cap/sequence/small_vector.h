@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/small_vector.h"
+#include "caors/containers/small_vector.h"
 #include "caors/meta/cap/sequence/bulk_model.h"
 #include "caors/meta/cap/sequence/indexed_edit.h"
 #include "caors/meta/cap/sequence/traits.h"
@@ -14,11 +14,11 @@
 
 namespace caors::meta::cap {
 
-/** @brief `caors::base::small_vector` 的顺序容器反射适配。 */
+/** @brief `caors::containers::small_vector` 的顺序容器反射适配。 */
 template <typename T, std::size_t InlineCapacity>
-struct sequence_traits<base::small_vector<T, InlineCapacity>>
-    : detail::indexed_edit<base::small_vector<T, InlineCapacity>> {
-  using value_type = base::small_vector<T, InlineCapacity>;
+struct sequence_traits<containers::small_vector<T, InlineCapacity>>
+    : detail::indexed_edit<containers::small_vector<T, InlineCapacity>> {
+  using value_type = containers::small_vector<T, InlineCapacity>;
   using bulk_adapter = detail::small_vector_replace<T, InlineCapacity>;
   static constexpr bool enabled = true;
   static constexpr bool owns_elements = true;
@@ -31,17 +31,17 @@ struct sequence_traits<base::small_vector<T, InlineCapacity>>
   }
 
   [[nodiscard]] static std::size_t
-  size(const base::small_vector<T, InlineCapacity>& values) noexcept {
+  size(const containers::small_vector<T, InlineCapacity>& values) noexcept {
     return values.size();
   }
 
   [[nodiscard]] static const element_type*
-  element(const base::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
+  element(const containers::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
     return index < values.size() ? &values[index] : nullptr;
   }
 
-  [[nodiscard]] static element_type* mutable_element(base::small_vector<T, InlineCapacity>& values,
-                                                     std::size_t index) noexcept {
+  [[nodiscard]] static element_type*
+  mutable_element(containers::small_vector<T, InlineCapacity>& values, std::size_t index) noexcept {
     return index < values.size() ? &values[index] : nullptr;
   }
 };

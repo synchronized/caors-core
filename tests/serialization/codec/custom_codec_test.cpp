@@ -4,11 +4,13 @@
 #include "actor_plan_test_support.h"
 #include "caors/serialization/error.h"
 #include "caors/serialization/json.h"
+#include "caors/serialization/messagepack.h"
 
 #include <array>
 #include <cstdint>
 #include <limits>
 #include <utility>
+#include <variant>
 
 namespace {
 using namespace caors::tests::serialization;
@@ -26,7 +28,7 @@ struct policy_custom_codec_actor {
 template <int Offset> struct offset_codec {
   static constexpr bool nullable = false;
   static ser::data_schema schema() {
-    return ser::data_schema::build(std::array<ser::schema_node, 1>{core::value_kind::int64})
+    return ser::data_schema::build(std::array<ser::schema_node, 1>{data::value_kind::int64})
         .value();
   }
   static error write(ser::writer& out, const policy_custom_codec_value& source) {
@@ -68,13 +70,30 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
   auto [second, second_type] = codec_record_plans<200>(2);
   auto a = first.find(first_type).value();
   auto b = second.find(second_type).value();
+  const auto version_of = [](const ser::plan& plan) {
+    const auto schema = plan.export_schema().value();
+    const auto& record = std::get<ser::schema_record>(schema.nodes()[schema.root()]);
+    CHECK(record.type == record_id);
+    return record.version;
+  };
+  CHECK(version_of(a) == 1);
+  CHECK(version_of(b) == 2);
   policy_custom_codec_actor actor{{42}};
   const auto snapshot = b.capture(meta::make_any_ref(second_type, std::as_const(actor)));
   REQUIRE(snapshot);
   REQUIRE(snapshot->find_field("value"));
-  CHECK(snapshot->find_field("value")->content == core::value{std::int64_t{242}});
+  CHECK(snapshot->find_field("value")->content == data::value{std::int64_t{242}});
   policy_custom_codec_actor restored{};
   REQUIRE(a.restore_into(meta::make_any_ref(first_type, restored), *snapshot));
+  CHECK(restored.value.value == 142);
+  const auto foreign = a.restore_into(meta::make_any_ref(second_type, restored), *snapshot);
+  REQUIRE_FALSE(foreign);
+  CHECK(foreign.error().cause == ser::errc::invalid_type);
+  CHECK(restored.value.value == 142);
+  const auto packed = ser::messagepack::encode(b, actor).value();
+  REQUIRE(ser::messagepack::restore_into(b, restored, packed.view()));
+  CHECK(restored.value.value == 42);
+  REQUIRE(ser::messagepack::restore_into(a, restored, packed.view()));
   CHECK(restored.value.value == 142);
   CHECK(caors::serialization::json::encode(a, actor).value() == R"({"value":142})");
   CHECK(caors::serialization::json::encode(b, actor).value() == R"({"value":242})");
@@ -86,7 +105,7 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
       caors::serialization::json::restore_into(b, actor, R"({"value":-9223372036854775808})");
   REQUIRE_FALSE(rejected);
   CHECK(rejected.error().cause == ser::errc::invalid_argument);
-  CHECK(rejected.error().path == vector<string>{"value"});
+  CHECK(rejected.error().path == caors::containers::vector<caors::containers::string>{"value"});
   CHECK(actor.value.value == 7);
 
   // 新注册代需要自行登记字段类型的持久化策略。
@@ -98,6 +117,6 @@ TEST_CASE("冻结记录中的自定义 Codec 由所属注册代决定", "[serial
   const auto missing = builder.build();
   REQUIRE_FALSE(missing);
   CHECK(missing.error().cause == ser::errc::unsupported);
-  CHECK(missing.error().path == vector<string>{"value"});
+  CHECK(missing.error().path == caors::containers::vector<caors::containers::string>{"value"});
 }
 } // namespace

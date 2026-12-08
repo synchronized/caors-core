@@ -3,11 +3,15 @@
 
 # Serialization
 
-游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `core::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/json.h)
+游戏配置和存档通过冻结的 `serialization::plan` 采集、构造、原地恢复或整值替换。已知类型的配置使用 Plan 读写普通 JSON 或 MessagePack。离线工具可单独使用历史 `data_schema`；需要在没有契约时交换任意 `data::value` 的工具可选择自描述格式。[Plan 接口](../../include/caors/serialization/plan_set.h) · [配置入口](../../include/caors/serialization/json.h)
 
 JSON 和 MessagePack 的原生对象便捷入口均须传入冻结 Plan。原生对象与不可变值之间使用 `plan.capture(ref)` 和 `plan.restore_into(ref, value)`。采集接受同代的只读借用，拥有型 Any 可以传 `borrow()`。`json::parse` 和 `messagepack::parse` 可独立解析格式。[JSON 格式入口](../../include/caors/serialization/json.h)
 
-业务 Codec 在注册代中显式登记。调用方选择对应版本的冻结 Plan，采集和恢复使用该代绑定的实现。
+离线存档工具请求 CMake 组件 `serialization_format`，链接 `caors::serialization_format`，使用 `serialization/json/value.h` 与 `serialization/messagepack/value.h` 读写逻辑值。仅做契约校验或字段迁移时，可独立链接 `caors::serialization_schema`。这条路径无需原生类型注册表或 GLM。[离线检查器示例](../../tests/installed_package/save_inspector/inspect.cpp)
+
+游戏只保存自定义 C++ 类型时，请求 `COMPONENTS serialization_native` 并链接 `caors::serialization_native`，包含 `caors/serialization/native.h`。应用登记自己的类型和存档属性，然后用同一个冻结计划读写 JSON 或 MessagePack。存档中包含 CAORS 数学类型时，改用 [math_serialization 组件](math.md#冻结计划的具名记录)。[自定义玩家存档](../../tests/installed_package/components/serialization_native.cpp)
+
+业务 Codec 在注册代中显式登记。存档格式若需要区分 Codec 版本，宿主要根据存档的版本标识选择冻结 Plan。即使两个版本导出相同的字段类型，同一段 JSON 或 MessagePack 也可能被不同的 Codec 解出不同的业务值。[双版本 Codec 用例](../../tests/serialization/codec/custom_codec_test.cpp)
 
 ## 用冻结 Plan 读写普通配置
 
@@ -29,7 +33,7 @@ auto saved = caors::serialization::json::encode(plan, config);
 
 冻结 Plan 的 `writer` 以逻辑事件描述标量、字段、序列身份和标签等内容。普通配置可以直接写进调用方的缓冲区。需要保留完整逻辑值时使用 `value_writer`。
 
-`json::open_reader(plan, text)` 和 `messagepack::open_reader(plan, bytes)` 返回拥有解析结果的 Reader。输入缓冲可以释放，`root()`、`find(name)` 和 `at(index)` 取得的节点则须在 Reader 存活时使用。普通记录和位置序列使用成员索引，带标签或身份等形状由冻结契约解码成不可变值。`value_reader` 可借用已有的 `core::value`，各后端都支持重复、乱序读取。
+`json::open_reader(plan, text)` 和 `messagepack::open_reader(plan, bytes)` 返回拥有解析结果的 Reader。输入缓冲可以释放，`root()`、`find(name)` 和 `at(index)` 取得的节点则须在 Reader 存活时使用。普通记录和位置序列使用成员索引，带标签或身份等形状由冻结契约解码成不可变值。`value_reader` 可借用已有的 `data::value`，各后端都支持重复、乱序读取。
 
 ## 离线契约与格式往返
 
@@ -42,6 +46,8 @@ auto saved = caors::serialization::json::encode(plan, config);
 | 按源版本契约写出的普通 JSON 配置 | `json::encode(schema, value)`、`json::decode(schema, text)` |
 | 已知契约的 MessagePack 存档 | `messagepack::encode(schema, value)`、`messagepack::decode(schema, bytes)` |
 | 无 Schema 的逻辑值或契约快照 | 同名函数省略 schema 参数，读写带版本的自描述文档 |
+
+例如，工具需要保存 80 层的记录树时，可调用 `json::encode(root, {.max_depth = 80})`，读回时也要传入相同或更大的预算。MessagePack 使用同一选项。内存中的 `data::value` 可独立组装，深度预算在每次格式读写时生效。预算范围见[格式参数](../../include/caors/serialization/value_format.h)。
 
 普通 JSON 的字符串键映射写作对象，其他键写作键值对数组。身份元素写作 `{"$id":uuid,"$value":payload}`，全局分支用 `$type`，域内分支用 `$case`。二进制使用 Base64。普通配置只接受有限浮点；64 位整数由 CAORS 精确读写，跨仅支持双精度数值的工具时可选自描述格式。自描述 JSON 的整数载荷为十进制字符串。[历史配置用例](../../tests/serialization/value/data_schema_test.cpp)
 
@@ -59,7 +65,7 @@ auto saved = caors::serialization::json::encode(plan, config);
 
 以完整历史快照和相邻修订调用 `record_migration::build(snapshots, revisions)`。每一步显式指定中间快照，由局部记录 GUID 和版本定位修改；外层记录可以沿用原版本。迁移校验源值和每一步的结果，编译后的链与注册表寿命独立。使用自定义回调时须保持其实现可用。[迁移接口](../../include/caors/serialization/record_migration.h)
 
-例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `core::value`，`override_path` 是宿主持久化的字段路径。
+例如，玩家统计从 v1 升至 v2，`legacy_score` 改名为 `score`，并删除 `removed`。下面的 `historical_value` 是从存档读出的不可变 `data::value`，`override_path` 是宿主持久化的字段路径。
 
 ```cpp
 namespace ser = caors::serialization;
@@ -247,7 +253,7 @@ auto restored = root.restore_into(ref, saved);
 
 计划集拥有冻结注册代，`find()` 返回的根计划借用计划集。构建时逐项检查申请的操作；仅登记采集时允许只读 getter。数据成员在采集时只读借用，按值返回的 getter 只求值一次。`construct()` 值初始化同类型对象，成功时交付拥有对象的 `meta::any`。对象反射查询期间须保持注册代有效。`restore_into()` 需要同代、同类型的可写目标并保持根对象地址。
 
-记录字段使用 `field{.required = true}` 声明必须出现。可选字段缺失时保留目标现值或新对象的初值。写入前会预检整棵记录的 GUID、字段与标量，包括同符号整数的原生范围和浮点宽度。未知字段默认报错，`execution_options::ignore_unknown_fields` 可显式忽略。`string_name` 默认只恢复已经驻留的名称，显式设置 `allow_intern` 方可新增名称。
+记录字段使用 `field{.required = true}` 声明必须出现。可选字段缺失时保留目标现值或新对象的初值。写入前会预检整棵记录的 GUID、字段与标量，包括同符号整数的原生范围和浮点宽度。未知字段默认报错，`execution_options::ignore_unknown_fields` 可显式忽略。`string_name` 默认只恢复已经驻留的名称，显式设置 `allow_intern` 方可新增名称。实际写入时消耗 Runtime 共享额度，耗尽时通过 `plan_error::cause` 返回 `no_buffer_space`。
 
 `.property<&T::get, &T::set>("name")(field{})` 可登记 getter 和 setter。部分嵌套记录通过 setter 写回时，先读取已有子对象的副本，更新输入里出现的字段，再调用一次 setter。结构预检失败发生在原生写入之前。业务 setter 拒绝或抛异常时，构造候选由 RAII 销毁；就地恢复可能已写入先前字段。没有默认构造函数的现有对象仍可登记就地恢复。
 
@@ -258,6 +264,11 @@ auto restored = root.restore_into(ref, saved);
 安装调用一次原生赋值或登记的 setter，目标属性的 getter 不参与此步骤。原生写入失败时，
 目标状态遵循该赋值或 setter 的保证。
 
+例如加载整个玩家存档时，可以先用冻结的 Schema 解码 JSON 或 MessagePack，再把逻辑值交给
+`plan.replace`。即使等级有效、分数在业务校验时被拒绝，当前玩家仍保留读档前的等级和分数。
+该用例通过不会抛出的原生赋值安装完整玩家。若改用 `restore_into` 做局部更新，后续字段被拒绝时，
+先前写入的等级可能已经生效。[玩家读档用例](../../tests/installed_package/components/serialization_native.cpp)
+
 `std::vector<T, Alloc>`（可直接借用元素）和 `std::array<T, N>` 现在可作为位置序列根或记录字段。
 元素类型须具有所申请的采集或构造资格。恢复时先检查序列模式、定长约束、全部元素与预算，
 再独立构造每个元素。向量在目标分配器上准备完整结果并安装，数组逐元素赋值。
@@ -265,7 +276,7 @@ auto restored = root.restore_into(ref, saved);
 错误路径的序列下标从零开始。借用的 span 和使用代理的 `vector<bool>` 尚无这一默认策略。
 
 有序和无序的唯一键映射（`map`、`unordered_map`）编码为 Core Map；对应的 `set` 和
-`unordered_set` 编码为值全为 Null 的 Core Map。键的逻辑表示限于布尔、有符号整数、
+`unordered_set` 编码为值全为 Null 的 Core Map。键的逻辑表示限于有符号整数、
 无符号整数、拥有的文本及 GUID。逻辑键严格区分种类，结果按 Core 键序排列。
 
 `restore_into` 完整替换内容，保留现有容器的分配器、比较器或哈希与相等策略。
@@ -472,7 +483,7 @@ MessagePack 规定的大端字节序处理。
 
 ### 配置的业务约束
 
-`data_schema::validate` 检查逻辑值是否符合字段、类型和容器结构。配置加载后，业务代码可用 `property.metadata().find<T>()` 读取允许值或数值范围并决定是否接受。局部恢复时，输入中缺少的可选字段保留目标对象的原值。新建配置对象的初值由成员初始化或构造函数提供；旧版本数据升级时需要补写的字段由对应版本的迁移规则处理。[属性约束](meta.md#属性约束)
+`data_schema::validate` 检查逻辑值是否符合字段、类型和容器结构。例如，生命值字段可以要求是整数且必须出现；允许的生命值区间由游戏决定。配置加载后，业务代码可用 `property.metadata().find<T>()` 读取允许值或数值范围并决定是否接受。局部恢复时，输入中缺少的可选字段保留目标对象的原值。新建配置对象的初值由成员初始化或构造函数提供；旧版本数据升级时需要补写的字段由对应版本的迁移规则处理。[属性约束](meta.md#属性约束)
 
 ### 容器和分支的存档表示
 
@@ -497,14 +508,14 @@ struct sequence_traits<my_sequence<T>> {
 }
 ```
 
-当前 JSON 字段后端 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
+游戏保存或加载原生映射时，通过冻结 Plan 处理；已有 `data::value` Map 可直接交给 JSON 或 MessagePack 的值编解码接口。
 独立 pair 和 tuple 的存档形状见[元组的持久化](#元组的持久化)。
 
 冻结 Plan 的分支存档使用稳定标签。[Variant](#plan-中的-variant) 说明类型登记和分支切换。
 
 ### 读取不可变值
 
-`serialization::json::parse` 和 `serialization::messagepack::parse` 返回 `result<core::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
+`serialization::json::parse` 和 `serialization::messagepack::parse` 返回 `result<data::value>`。保留根值即可借用字段，复制子值可独立持有其载荷。记录字段按名称规范排序，序列保留输入顺序。下面的代码读取配置里的分数。
 
 ```cpp
 auto root = caors::serialization::json::parse(R"({"score":80})");
@@ -523,7 +534,7 @@ if (root) {
 
 ```cpp
 caors::error status =
-    caors::registration::type_<actor>(registry, "game.actor")
+    caors::meta::registration::type_<actor>(registry, "game.actor")
         .property("id", &actor::id, caors::serialization::field{})
         .property("health", &actor::health, caors::serialization::field{})
         .metadata(caors::serialization::record{})
@@ -533,14 +544,13 @@ if (status) {
   // 处理重复注册、缺失类型等错误。
 }
 
-caors::meta::type type = caors::meta::find<actor>(registry);
+caors::meta::type type = registry.find_type<actor>();
 const auto* policy = type.metadata().find<caors::serialization::record>();
 ```
 
 记录策略和字段元数据指针借用所属注册代。重复注册同一个
 类型会返回 `meta::registration_errc::duplicate_id`，已有注册数据保持不变。显式字段注解随属性一同登记，查询使用 `property.metadata().find<serialization::field>()`。序列化字段元数据推荐在启动期或
-模块加载期完成；`registry.init()` 只执行延迟注册并校验注册表，不会阻止后续继续注册。
-进入只读运行期后可以调用 `registry.freeze()` 冻结注册表，之后新的 schema 注册会返回
+模块加载期完成。进入只读运行期前调用 `registry.freeze()` 校验并冻结注册表，之后新的 schema 注册会返回
 `meta::registration_errc::frozen`；模块应在冻结前向候选 Registry 注册。
 
 ## 验证入口

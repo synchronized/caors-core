@@ -7,6 +7,7 @@
 #include "caors/core/unique_function.h"
 
 #include <concepts>
+#include <cstddef>
 #include <memory>
 #include <type_traits>
 #include <utility>
@@ -17,7 +18,24 @@ namespace caors::execution {
 using work_item = core::unique_function<void() noexcept>;
 
 /** @brief 提交或预留失败的原因。 */
-enum class submit_error { invalid, full, closed };
+enum class submit_error { invalid, full, closed, out_of_memory };
+
+/** @brief 续体席位策略。默认按需增长；传入整数可设定固定容量（包括零）。 */
+struct continuation_slots {
+  std::size_t initial_capacity{}; ///< 构造时准备的席位数。
+  bool allow_growth = true;       ///< 预留时可按块补充席位，归还的席位可复用。
+
+  constexpr continuation_slots() noexcept = default;
+  constexpr continuation_slots(std::size_t fixed_capacity) noexcept
+      : initial_capacity(fixed_capacity), allow_growth(false) {}
+
+  /** @brief 预分配 initial 个席位，用尽时继续增长。 */
+  static constexpr continuation_slots growing(std::size_t initial) noexcept {
+    continuation_slots slots;
+    slots.initial_capacity = initial;
+    return slots;
+  }
+};
 
 /** @brief 接受新工作、仅排空已接纳工作、全部结束。 */
 enum class executor_state { accepting, draining, stopped };

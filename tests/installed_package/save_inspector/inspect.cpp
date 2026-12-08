@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 CAORS contributors
+
+#include "caors/serialization/json/value.h"
+#include "caors/serialization/messagepack/value.h"
+#include "caors/serialization/record_migration.h"
+
+#include <array>
+#include <cstdint>
+
+#ifdef GLM_FORCE_DEPTH_ZERO_TO_ONE
+#error "离线存档组件向调用方传播了 GLM 设置"
+#endif
+
+int main() {
+  using namespace caors;
+  namespace ser = serialization;
+  constexpr auto id = guid::literal("59146620-7757-4a24-b138-ebe821fdaa73");
+  const std::array<ser::schema_node, 2> v1{
+      ser::schema_record{id, 1, {{"points", 1, true}}}, data::value_kind::int64};
+  const std::array<ser::schema_node, 2> v2{
+      ser::schema_record{id, 2, {{"score", 1, true}}}, data::value_kind::int64};
+
+  const auto old_schema = ser::data_schema::build(v1);
+  const auto new_schema = ser::data_schema::build(v2);
+  if (!old_schema || !new_schema)
+    return 1;
+  const std::array snapshots{*old_schema, *new_schema};
+  const std::array revisions{ser::record_revision{id, 1, 2, {{"points", "score"}}}};
+  const auto migration = ser::record_migration::build(snapshots, revisions);
+  const auto source = ser::json::decode(*old_schema, R"({"points":73})");
+  if (!migration || !source)
+    return 1;
+
+  const auto upgraded = migration->migrate(*source);
+  if (!upgraded || !new_schema->validate(*upgraded))
+    return 1;
+  const auto* score = upgraded->find_field("score");
+  if (!score || score->content != data::value{std::int64_t{73}} || upgraded->find_field("points"))
+    return 1;
+  const auto packed = ser::messagepack::encode(*new_schema, *upgraded);
+  if (!packed)
+    return 1;
+  const auto restored = ser::messagepack::decode(*new_schema, packed->view());
+  return restored && *restored == *upgraded ? 0 : 1;
+}

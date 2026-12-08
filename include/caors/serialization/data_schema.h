@@ -3,33 +3,33 @@
 
 #pragma once
 
-#include "caors/base/map.h"
-#include "caors/base/string.h"
-#include "caors/base/vector.h"
-#include "caors/core/value/path.h"
-#include "caors/core/value/value.h"
+#include "caors/containers/map.h"
+#include "caors/containers/string.h"
+#include "caors/containers/vector.h"
+#include "caors/data/path.h"
+#include "caors/data/value.h"
 #include "caors/serialization/value_format.h"
 
 namespace caors::serialization {
 
 /** @brief 字段引用同一快照中的节点。required 只控制字段是否可以缺失。 */
 struct schema_field {
-  base::string name;
+  containers::string name;
   std::size_t child;
   bool required = false;
   bool operator==(const schema_field&) const = default;
 };
 /** @brief 记录的持久化身份与局部版本。匿名记录的版本为零。 */
 struct schema_record {
-  base::guid type{};
+  identity::guid type{};
   std::uint32_t version{};
-  base::vector<schema_field> fields{};
+  containers::vector<schema_field> fields{};
   bool operator==(const schema_record&) const = default;
 };
 /** @brief 序列保留元素身份模式和定长约束，空 extent 表示动态长度。 */
 struct schema_sequence {
   std::size_t element;
-  core::sequence_mode mode{};
+  data::sequence_mode mode{};
   std::optional<std::size_t> extent{};
   bool operator==(const schema_sequence&) const = default;
 };
@@ -45,19 +45,19 @@ struct schema_optional {
 };
 /** @brief 枚举保存名称，aliases 中每个别名指向其规范名称。 */
 struct schema_enum {
-  base::vector<base::string> names;
-  base::map<base::string, base::string, std::less<>> aliases{};
+  containers::vector<containers::string> names;
+  containers::map<containers::string, containers::string, std::less<>> aliases{};
   bool operator==(const schema_enum&) const = default;
 };
 /** @brief tag 与对应载荷的契约节点。 */
 struct schema_case {
-  core::value_tag tag;
+  data::value_tag tag;
   std::size_t child;
   bool operator==(const schema_case&) const = default;
 };
 /** @brief 同一分支集合使用全局 GUID 或同一域的局部标记。 */
 struct schema_tagged {
-  base::vector<schema_case> cases;
+  containers::vector<schema_case> cases;
   bool operator==(const schema_tagged&) const = default;
 };
 /** @brief 自定义 Codec 未提供结构契约。nullable 保留其声明的空值语义。 */
@@ -66,14 +66,14 @@ struct schema_opaque {
   bool operator==(const schema_opaque&) const = default;
 };
 /** @brief 逻辑契约节点。value_kind 仅用于标量和二进制。 */
-using schema_node = std::variant<core::value_kind, schema_record, schema_sequence, schema_map,
+using schema_node = std::variant<data::value_kind, schema_record, schema_sequence, schema_map,
                                  schema_optional, schema_enum, schema_tagged, schema_opaque>;
 
 /** @brief 契约或数据诊断。node 为出错的快照节点，path 为从输入根开始的逻辑路径。 */
 struct schema_error {
   error cause;
   std::size_t node{};
-  core::value_path path{};
+  data::value_path path{};
 };
 /** @brief 含 opaque 载荷时只能报告已完成通用结构检查。 */
 enum class validation_status { complete, contains_opaque };
@@ -92,19 +92,19 @@ public:
   [[nodiscard]] CAORS_API result<data_schema, schema_error> sub_schema(std::size_t index) const;
   /** @brief 离线检查必需字段、精确种类、身份与遍历预算。失败时保留出错路径。 */
   [[nodiscard]] CAORS_API result<validation_status, schema_error>
-  validate(const core::value& value, value_format_limits limits = {}) const;
+  validate(const data::value& value, value_format_limits limits = {}) const;
 
 private:
-  data_schema(std::shared_ptr<const base::vector<schema_node>> nodes, std::size_t root)
+  data_schema(std::shared_ptr<const containers::vector<schema_node>> nodes, std::size_t root)
       : nodes_(std::move(nodes)), root_(root) {}
-  std::shared_ptr<const base::vector<schema_node>> nodes_;
+  std::shared_ptr<const containers::vector<schema_node>> nodes_;
   std::size_t root_;
 };
 
 /** @brief 用稳定名称和快照内的节点下标编码历史契约。结果可用任一自描述格式保存。 */
-[[nodiscard]] CAORS_API result<core::value> encode_schema(const data_schema& schema);
+[[nodiscard]] CAORS_API result<data::value> encode_schema(const data_schema& schema);
 /** @brief 校验版本、节点及引用后恢复历史快照，无需原生注册代。 */
 [[nodiscard]] CAORS_API result<data_schema, schema_error>
-decode_schema(const core::value& document);
+decode_schema(const data::value& document);
 
 } // namespace caors::serialization

@@ -10,12 +10,12 @@ using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - zero argument constructor rejects non-default-constructible types",
           "[meta]") {
   caors::meta::registry test_registry;
-  auto builder = caors::registration::type_<missing_default_factory_type>(
+  auto builder = caors::meta::registration::type_<missing_default_factory_type>(
       test_registry, "caors.test.type.factory_missing_default");
   builder.constructor<>();
 
   CHECK(builder.commit() == caors::meta::registration_errc::invalid_type);
-  CHECK_FALSE(caors::meta::find<missing_default_factory_type>(test_registry));
+  CHECK_FALSE(test_registry.find_type<missing_default_factory_type>());
 }
 
 // 原测试文件：meta_type_factory_meta_type_factory_registers_custom_construction_strategy_test.cpp
@@ -25,7 +25,7 @@ TEST_CASE("meta type - zero argument constructor rejects non-default-constructib
 using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - factory registers custom construction strategy", "[meta]") {
   caors::meta::registry test_registry;
-  auto builder = caors::registration::type_<custom_factory_type>(test_registry,
+  auto builder = caors::meta::registration::type_<custom_factory_type>(test_registry,
                                                                  "caors.test.type.factory_custom");
   builder.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   REQUIRE(builder.commit() == caors::error{});
@@ -35,9 +35,9 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
         caors::meta::construction_source::factory);
 
   const auto type = builder.get();
-  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  const auto signature = type.constructions().match(caors::meta::construction_source::factory);
   REQUIRE(signature);
-  auto constructed = signature->invoke(type).value();
+  auto constructed = signature.value().invoke(type).value();
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.try_cast<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
@@ -50,7 +50,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   REQUIRE(moved_value != nullptr);
   CHECK(moved_value->value == 23);
 
-  auto owned = signature->invoke(type).value();
+  auto owned = signature.value().invoke(type).value();
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_cast<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
@@ -61,7 +61,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
   owned.reset();
   CHECK(custom_factory_type::destroy_calls == before + 2);
 
-  auto duplicate = caors::registration::type_<custom_factory_type>(
+  auto duplicate = caors::meta::registration::type_<custom_factory_type>(
       test_registry, "caors.test.type.factory_custom");
   duplicate.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   CHECK(duplicate.commit() == caors::meta::registration_errc::duplicate_id);
@@ -69,7 +69,7 @@ TEST_CASE("meta type - factory registers custom construction strategy", "[meta]"
 
 TEST_CASE("meta type - factory registers resource-aware custom construction", "[meta]") {
   caors::meta::registry test_registry;
-  auto builder = caors::registration::type_<custom_factory_type>(
+  auto builder = caors::meta::registration::type_<custom_factory_type>(
       test_registry, "caors.test.type.factory_resource");
   builder.factory(&construct_custom_factory_type, &destroy_custom_factory_type);
   REQUIRE(builder.commit() == caors::error{});
@@ -80,10 +80,10 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
   REQUIRE(type.constructions().size() == 1);
   CHECK(type.constructions().front().source() == caors::meta::construction_source::factory);
 
-  caors::tracking_resource tracking(&caors::base::default_resource());
-  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  caors::tracking_resource tracking(&caors::memory::default_resource());
+  const auto signature = type.constructions().match(caors::meta::construction_source::factory);
   REQUIRE(signature);
-  auto constructed = signature->invoke(type, {}, &tracking).value();
+  auto constructed = signature.value().invoke(type, {}, &tracking).value();
   REQUIRE(constructed.valid());
   auto* constructed_value = constructed.try_cast<custom_factory_type>();
   REQUIRE(constructed_value != nullptr);
@@ -95,7 +95,7 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
   CHECK(tracking.statistics().deallocation_count == 1);
   CHECK(tracking.statistics().bytes_in_use == 0);
 
-  auto owned = signature->invoke(type, {}, &tracking).value();
+  auto owned = signature.value().invoke(type, {}, &tracking).value();
   REQUIRE(owned.valid());
   auto* owned_value = owned.try_cast<custom_factory_type>();
   REQUIRE(owned_value != nullptr);
@@ -115,19 +115,19 @@ TEST_CASE("meta type - factory registers resource-aware custom construction", "[
 using namespace caors::tests::meta_type_factory;
 TEST_CASE("meta type - resource default construction propagates allocator", "[meta]") {
   caors::meta::registry test_registry;
-  using value_type = caors::vector<int>;
+  using value_type = caors::containers::vector<int>;
 
   const caors::meta::type static_type = caors::meta::resolve<value_type>();
   REQUIRE(static_type);
   REQUIRE_FALSE(static_type.name().empty());
   REQUIRE(
-      caors::registration::type_<value_type>(test_registry, static_type.name().view()).commit() ==
+      caors::meta::registration::type_<value_type>(test_registry, static_type.name().view()).commit() ==
       caors::error{});
-  const caors::meta::type type = caors::meta::find<value_type>(test_registry);
+  const caors::meta::type type = test_registry.find_type<value_type>();
   REQUIRE(type.valid());
 
-  caors::tracking_resource tracking(&caors::base::default_resource());
-  caors::any value = caors::any::default_construct(type, &tracking);
+  caors::tracking_resource tracking(&caors::memory::default_resource());
+  caors::any value = caors::meta::make_any(std::allocator_arg, &tracking, type);
 
   REQUIRE(value.valid());
   auto* values = value.try_cast<value_type>();
@@ -152,14 +152,14 @@ TEST_CASE("选中的工厂失败后保留失败结果", "[meta][factory]") {
     int value = 7;
   };
   caors::meta::registry registry;
-  auto builder = caors::registration::type_<sample>(registry, "local.null_factory");
+  auto builder = caors::meta::registration::type_<sample>(registry, "local.null_factory");
   builder.factory(
-      +[](caors::memory_resource*) -> void* { return nullptr; },
-      +[](caors::memory_resource*, void*) noexcept {});
+      +[](caors::memory::memory_resource*) -> void* { return nullptr; },
+      +[](caors::memory::memory_resource*, void*) noexcept {});
   REQUIRE_FALSE(builder.commit());
   auto type = builder.get();
-  REQUIRE(caors::any::default_construct(type));
-  const auto* signature = type.find_construction(caors::meta::construction_source::factory);
+  REQUIRE(caors::meta::make_any(type));
+  const auto signature = type.constructions().match(caors::meta::construction_source::factory);
   REQUIRE(signature);
-  CHECK_FALSE(signature->invoke(type));
+  CHECK_FALSE(signature.value().invoke(type));
 }

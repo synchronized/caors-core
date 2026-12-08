@@ -3,7 +3,7 @@
 
 #include "cross_module_test_support.h"
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 #include <vector>
 

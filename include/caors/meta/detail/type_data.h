@@ -3,25 +3,26 @@
 
 #pragma once
 
-#include "caors/base/error.h"
-#include "caors/base/string_name.h"
-#include "caors/base/type_id.h"
+#include "caors/base/result.h"
+#include "caors/identity/string_name.h"
+#include "caors/identity/type_id.h"
+#include "caors/memory/default_resource.h"
 #include "caors/meta/cap/detail/capability_storage.h"
-#include "caors/meta/detail/type_descriptor.h"
-#include "caors/meta/detail/parent_cast_ops.h"
-#include "caors/meta/detail/type_descriptor_fwd.h"
+#include "caors/meta/detail/type/parent_cast_ops.h"
+#include "caors/meta/detail/type/descriptor.h"
+#include "caors/meta/detail/type/descriptor_fwd.h"
 #include "caors/meta/metadata_set.h"
 #include "caors/meta/type.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string_view>
 #include <utility>
 
 namespace caors::meta::detail {
 
 class registry_state;
+struct construction_data;
 struct method_data;
 class overload_set_data;
 struct property_data;
@@ -54,8 +55,7 @@ struct CAORS_API type_data {
   const type_descriptor* descriptor{};
 
   type_data() = default;
-  type_data(type_id type_key, string_name type_name = {}, caors::guid type_guid = caors::guid::nil(),
-              type_id parent_id = type_id::invalid(), memory::memory_resource* resource = nullptr);
+  type_data(type_id type_key, string_name type_name, memory::memory_resource* resource = nullptr);
   type_data(const type_data& other) = delete;
   type_data& operator=(const type_data& other) = delete;
   type_data(type_data&&) noexcept;
@@ -77,17 +77,22 @@ struct CAORS_API type_data {
   void set_parent_cast(parent_cast_ops cast);
 
   [[nodiscard]] bool members_valid() const noexcept;
-  [[nodiscard]] std::span<const construction> constructions() const noexcept;
-  [[nodiscard]] std::optional<std::size_t> add_construction(construction&& signature);
+  [[nodiscard]] error set_static_data(const type_descriptor* fallback) noexcept;
+  /** @brief 在访问注册表前检查完整记录及基类转换。 */
+  [[nodiscard]] error validate() const noexcept;
+  [[nodiscard]] std::span<const construction_data> construction_records() const noexcept;
+  [[nodiscard]] std::optional<std::size_t> add_construction(construction_data&& signature);
   [[nodiscard]] metadata_set& construction_metadata(std::size_t index);
   [[nodiscard]] const metadata_set& metadata() const noexcept;
   [[nodiscard]] metadata_set& annotations();
   [[nodiscard]] std::span<const property_data> properties() const noexcept;
   [[nodiscard]] const property_data* find_property_ptr(string_name property_name) const noexcept;
   [[nodiscard]] property_data* mutable_find_property_ptr(string_name property_name) noexcept;
-  void add_property(property_data property);
+  [[nodiscard]] property_data& property_at(std::size_t index);
+  [[nodiscard]] result<std::size_t> add_property(property_data property);
   [[nodiscard]] std::span<const overload_set_data> methods() const noexcept;
   [[nodiscard]] const overload_set_data* find_method_ptr(string_name method_name) const noexcept;
+  [[nodiscard]] method_data& method_at(method_position position);
   [[nodiscard]] std::optional<method_position> add_method_overload(method_data method);
   [[nodiscard]] std::span<const nested_type_data> nested_types() const noexcept;
   [[nodiscard]] const nested_type_data* find_nested_type_ptr(string_name nested_name) const noexcept;
@@ -103,36 +108,8 @@ private:
   friend struct extension_entry;
   [[nodiscard]] type_details& ensure_details();
 
-  memory::memory_resource* resource_ = &base::default_resource();
+  memory::memory_resource* resource_ = &memory::default_resource();
   type_details* details_ = nullptr;
 };
-
-/** @brief 创建基础元类型注册描述。 */
-template <typename T>
-[[nodiscard]] type_data make_type_data(string_name name,
-                                           type_id parent_id = type_id::invalid()) noexcept {
-  return type_data{type_id_of<T>(), name, caors::guid::nil(), parent_id};
-}
-
-/** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
-template <typename T>
-[[nodiscard]] type_data make_type_data(string_name name, caors::guid guid,
-                                           type_id parent_id = type_id::invalid()) noexcept {
-  return type_data{type_id_of<T>(), name, guid, parent_id};
-}
-
-/** @brief 创建基础元类型注册描述。 */
-template <typename T>
-[[nodiscard]] type_data make_type_data(std::string_view name,
-                                           type_id parent_id = type_id::invalid()) {
-  return make_type_data<T>(string_name{name}, parent_id);
-}
-
-/** @brief 创建带稳定 GUID 的基础元类型注册描述。 */
-template <typename T>
-[[nodiscard]] type_data make_type_data(std::string_view name, caors::guid guid,
-                                           type_id parent_id = type_id::invalid()) {
-  return make_type_data<T>(string_name{name}, guid, parent_id);
-}
 
 } // namespace caors::meta::detail

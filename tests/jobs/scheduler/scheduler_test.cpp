@@ -4,7 +4,12 @@
 #include "caors/execution/manual_executor.h"
 #include "caors/integration/await_job.h"
 #include "caors/jobs/parallel.h"
+#if CAORS_HAS_EXCEPTIONS
+#include "../../failing_resource.h"
+#endif
 #include <array>
+#include <cstdint>
+#include <memory_resource>
 #include <catch2/catch_all.hpp>
 #if CAORS_HAS_BACKGROUND_THREADS
 #include "caors/execution/thread_pool.h"
@@ -106,6 +111,173 @@ TEST_CASE("取消或失败跳过后继，完成回调恰好一次且可重入查
   CHECK_FALSE(run->request_cancel());
   CHECK(s.drained());
 }
+TEST_CASE("节点失败沿依赖边传播，关闭后独立分支仍能排空", "[jobs.failure]") {
+  // 宽批次同时包含应跳过与可执行的节点；一轮只协助一个节点可观察中间状态。
+  const bool assist = GENERATE(false, true);
+  const bool fail_first = GENERATE(false, true);
+  manual_executor queue{0};
+  scheduler s{executor_ref{queue}, 2, 1};
+  job_graph_builder builder;
+  int blocked{}, independent{}, notifications{};
+  bool local_stop{}, unrelated_stop{};
+  auto fail = [&](job_context& ctx) noexcept {
+    auto copy = ctx;
+    copy.fail();
+    local_stop = ctx.stop_requested();
+  };
+  auto succeed = [&](job_context& ctx) noexcept {
+    unrelated_stop = ctx.stop_requested();
+    ++independent;
+  };
+  auto first = fail_first ? builder.add(fail) : builder.add(succeed);
+  auto second = fail_first ? builder.add(succeed) : builder.add(fail);
+  auto bad = fail_first ? first : second;
+  auto root = fail_first ? second : first;
+  auto skip = [&](job_context&) noexcept { ++blocked; };
+  auto left = builder.add(skip), right = builder.add(skip), merge = builder.add(skip);
+  auto leaf = builder.add([&](job_context&) noexcept { ++independent; });
+  REQUIRE(builder.precede(bad, left));
+  REQUIRE(builder.precede(left, right));
+  REQUIRE(builder.precede(left, merge));
+  REQUIRE(builder.precede(right, merge));
+  REQUIRE(builder.precede(root, merge));
+  REQUIRE(builder.precede(root, leaf));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  job_status observed{};
+  run->on_complete(
+      caors::core::unique_function<void(job_status) noexcept>{[&](job_status status) noexcept {
+        observed = status;
+        ++notifications;
+      }});
+  s.close();
+  queue.close();
+  CHECK(s.submit(*graph).error() == job_error::closed);
+  if (assist) {
+    CHECK(s.pump(1) == 1);
+    CHECK_FALSE(run->ready());
+    CHECK(notifications == 0);
+  }
+  while (queue.poll()) {
+  }
+  CHECK(local_stop);
+  CHECK_FALSE(unrelated_stop);
+  CHECK(independent == 2);
+  CHECK(blocked == 0);
+  CHECK(run->status() == job_status::failed);
+  CHECK(notifications == 1);
+  CHECK(observed == job_status::failed);
+  CHECK(s.drained());
+  CHECK(queue.state() == executor_state::stopped);
+}
+
+TEST_CASE("节点临时资源在回调退出时回滚，嵌套轮询保留外层数据", "[jobs.scratch]") {
+  const auto outcome = GENERATE(job_status::succeeded, job_status::failed, job_status::cancelled);
+  const bool assist = GENERATE(false, true);
+  manual_executor host{0}, nested{0};
+  scheduler outer{executor_ref{host}, 1, 1}, inner{executor_ref{nested}};
+  int destroyed{}, value{};
+  std::uintptr_t first{}, nested_address{}, reused{};
+  struct alignas(64) temporary {
+    int& destroyed;
+    int payload = 42;
+    explicit temporary(int& count) noexcept : destroyed(count) {}
+    ~temporary() { ++destroyed; }
+  };
+  job_graph_builder child;
+  child.add([&](job_context& ctx) noexcept {
+    std::pmr::vector<temporary> local{&ctx.scratch_resource()};
+    local.emplace_back(destroyed);
+    nested_address = reinterpret_cast<std::uintptr_t>(local.data());
+  });
+  auto child_graph = std::move(child).build();
+  REQUIRE(child_graph);
+  auto child_run = inner.submit(*child_graph);
+  REQUIRE(child_run);
+
+  std::optional<job_run> current;
+  job_graph_builder builder;
+  builder.add([&](job_context& ctx) noexcept {
+    std::pmr::vector<temporary> local{&ctx.scratch_resource()};
+    local.emplace_back(destroyed);
+    first = reinterpret_cast<std::uintptr_t>(local.data());
+    nested.poll();
+    value = local.front().payload;
+    if (outcome == job_status::failed)
+      ctx.fail();
+    if (outcome == job_status::cancelled)
+      (void)current->request_cancel();
+  });
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = outer.submit(*graph);
+  REQUIRE(run);
+  current = *run;
+  if (assist)
+    CHECK(outer.pump(1) == 1);
+  while (host.poll()) {
+  }
+  CHECK(run->status() == outcome);
+  CHECK(destroyed == 2);
+  job_graph_builder followup;
+  followup.add([&](job_context& ctx) noexcept {
+    std::pmr::vector<temporary> local{&ctx.scratch_resource()};
+    local.emplace_back(destroyed);
+    reused = reinterpret_cast<std::uintptr_t>(local.data());
+  });
+  auto next_graph = std::move(followup).build();
+  REQUIRE(next_graph);
+  auto next = outer.submit(*next_graph);
+  REQUIRE(next);
+  host.poll();
+  CHECK(next->status() == job_status::succeeded);
+  CHECK(first != 0);
+  CHECK(first % alignof(temporary) == 0);
+  CHECK(nested_address != first);
+  CHECK(reused == first);
+  CHECK(value == 42);
+  CHECK(destroyed == 3);
+  CHECK(child_run->status() == job_status::succeeded);
+  CHECK(inner.drained());
+  CHECK(outer.drained());
+}
+
+TEST_CASE("归约按连续块合并，空输入发布初值，取消前未开始的合并不写结果", "[jobs.reduce]") {
+  manual_executor queue{0};
+  scheduler s{executor_ref{queue}, 1};
+  const std::array data{10, 3, 2, 1, 4};
+  const auto subtract = [](int a, int b) noexcept { return a - b; };
+  int out = -1;
+  SECTION("尾部不足一块，先得到 7、1、4，再从 100 依次扣减") {
+    auto run = parallel_reduce(s, std::span{data}, 2, 100, out, subtract);
+    REQUIRE(run);
+    while (queue.poll()) {
+    }
+    CHECK(run->status() == job_status::succeeded);
+    CHECK(out == 88);
+  }
+  SECTION("空输入") {
+    auto run = parallel_reduce(s, std::span<const int>{}, 2, 100, out, subtract);
+    REQUIRE(run);
+    queue.poll();
+    CHECK(run->status() == job_status::succeeded);
+    CHECK(out == 100);
+  }
+  SECTION("部分块算完后取消") {
+    auto run = parallel_reduce(s, std::span{data}, 2, 100, out, subtract);
+    REQUIRE(run);
+    REQUIRE(s.pump(1) == 1);
+    CHECK(run->request_cancel());
+    while (queue.poll()) {
+    }
+    CHECK(run->status() == job_status::cancelled);
+    CHECK(out == -1);
+  }
+  CHECK(s.drained());
+}
+
 TEST_CASE("有限协助轮换多个图，固定分块归约与执行顺序无关") {
   manual_executor q{0, 12};
   scheduler s{executor_ref{q}, 2, 1};
@@ -212,6 +384,73 @@ TEST_CASE("取消在途节点后等待真实退出才发布终态") {
   CHECK_FALSE(successor);
   REQUIRE(pool.join());
 }
+TEST_CASE("在途失败和整图取消都等待节点退出，失败优先", "[jobs.failure]") {
+  const bool cancel = GENERATE(false, true);
+  thread_pool pool{{.worker_count = 2, .queue_capacity = 0}};
+  scheduler s{executor_ref{pool}, 1, 2};
+  std::latch entered{2}, release{1};
+  bool sibling_stopped{}, child_ran{};
+  job_graph_builder builder;
+  builder.add([&](job_context& ctx) noexcept {
+    entered.count_down();
+    release.wait();
+    ctx.fail();
+  });
+  auto sibling = builder.add([&](job_context& ctx) noexcept {
+    entered.count_down();
+    release.wait();
+    sibling_stopped = ctx.stop_requested();
+  });
+  auto child = builder.add([&](job_context&) noexcept { child_ran = true; });
+  REQUIRE(builder.precede(sibling, child));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  entered.wait();
+  s.close();
+  pool.close();
+  if (cancel) {
+    CHECK(run->request_cancel());
+    CHECK_FALSE(run->request_cancel());
+  }
+  CHECK_FALSE(run->ready());
+  CHECK_FALSE(s.drained());
+  release.count_down();
+  REQUIRE(pool.join());
+  CHECK(run->status() == job_status::failed);
+  CHECK(sibling_stopped == cancel);
+  CHECK(child_ran == !cancel);
+  CHECK(s.drained());
+}
+TEST_CASE("两个 worker 的节点同时持有独立临时内存", "[jobs.scratch]") {
+  thread_pool pool{{.worker_count = 2}};
+  scheduler s{executor_ref{pool}, 1, 2};
+  std::array<std::uintptr_t, 2> resources{};
+  std::array<int, 2> results{};
+  std::barrier together{2};
+  job_graph_builder builder;
+  for (int i = 0; i < 2; ++i) {
+    builder.add([&, i](job_context& ctx) noexcept {
+      auto& scratch = ctx.scratch_resource();
+      resources[i] = reinterpret_cast<std::uintptr_t>(&scratch);
+      std::pmr::vector<int> local{&scratch};
+      local.push_back(41 + i);
+      together.arrive_and_wait();
+      results[i] = local.front();
+    });
+  }
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  REQUIRE(pool.join());
+  CHECK(resources[0] != resources[1]);
+  CHECK(results[0] == 41);
+  CHECK(results[1] == 42);
+  CHECK(run->status() == job_status::succeeded);
+  CHECK(s.drained());
+}
 TEST_CASE("两个 worker 并行发布数据，依赖合并后可见") {
   thread_pool pool{{.worker_count = 2, .queue_capacity = 0, .continuation_capacity = 4}};
   scheduler s{executor_ref{pool}, 1};
@@ -240,6 +479,31 @@ TEST_CASE("两个 worker 并行发布数据，依赖合并后可见") {
   }
   s.close();
   REQUIRE(pool.join());
+  CHECK(s.drained());
+}
+#endif
+#if CAORS_HAS_EXCEPTIONS
+TEST_CASE("图提交遇到续体扩容失败时归还已预约的席位，允许重试", "[p05]") {
+  caors::tests::failing_resource storage;
+  manual_executor host{0, continuation_slots::growing(1), storage};
+  scheduler s{executor_ref{host}, 1};
+  job_graph_builder builder;
+  auto a = builder.add(nop), b = builder.add(nop);
+  REQUIRE(builder.precede(a, b));
+  auto graph = std::move(builder).build();
+  REQUIRE(graph);
+  storage.fail_at = storage.allocations + 1;
+  auto failed = s.submit(*graph);
+  REQUIRE_FALSE(failed);
+  CHECK(failed.error() == job_error::out_of_memory);
+  CHECK(s.drained());
+  auto run = s.submit(*graph);
+  REQUIRE(run);
+  s.close();
+  host.close();
+  while (host.poll()) {
+  }
+  CHECK(run->ready());
   CHECK(s.drained());
 }
 #endif

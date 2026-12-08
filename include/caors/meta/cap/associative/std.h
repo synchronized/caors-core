@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/allocator.h"
+#include "caors/memory/allocator.h"
 #include "caors/meta/cap/associative/traits.h"
 #include "caors/meta/cap/detail/keyed_bulk_model.h"
 
@@ -59,7 +59,7 @@ template <typename C> struct standard_map_access {
   }
 };
 } // namespace detail
-/** @brief `std::unordered_map` / `caors::base::unordered_map` 的关联容器反射适配。 */
+/** @brief `std::unordered_map` / `caors::containers::unordered_map` 的关联容器反射适配。 */
 template <typename K, typename V, typename Hash, typename Equal, typename Allocator>
 struct associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>
     : detail::standard_map_access<std::unordered_map<K, V, Hash, Equal, Allocator>> {
@@ -70,7 +70,7 @@ struct associative_traits<std::unordered_map<K, V, Hash, Equal, Allocator>>
   using map_type = std::unordered_map<K, V, Hash, Equal, Allocator>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
-    if constexpr (std::is_same_v<Allocator, allocator<std::pair<const K, V>>>) {
+    if constexpr (std::is_same_v<Allocator, caors::memory::allocator<std::pair<const K, V>>>) {
       return "caors.unordered_map";
     } else {
       return "std.unordered_map";

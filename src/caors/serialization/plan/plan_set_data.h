@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/map.h"
+#include "caors/containers/map.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
 #include "caors/meta/cap/enumeration/contract.h"
 #include "caors/meta/cap/identity_reference/contract.h"
@@ -49,7 +49,7 @@ struct diagnostic_context {
 };
 
 struct plan_field {
-  base::string name;
+  containers::string name;
   meta::property property;
   meta::property_permissions access;
   std::size_t child;
@@ -57,7 +57,7 @@ struct plan_field {
   bool constructor_argument = false;
 };
 
-using scalar_reader = result<core::value, plan_error> (*)(const meta::cap::scalar_ops*,
+using scalar_reader = result<data::value, plan_error> (*)(const meta::cap::scalar_ops*,
                                                           const meta::const_any_ref&,
                                                           const execution_options&);
 
@@ -69,37 +69,38 @@ struct plan_alternative {
 };
 
 struct plan_owned_candidate {
-  base::guid tag;
+  identity::guid tag;
   std::size_t child;
   const meta::cap::detail::owned_candidate* factory;
 };
 
 struct codec_dependency {
   std::size_t child;
-  base::guid registered_guid;
+  identity::guid registered_guid;
 };
 
 struct plan_node {
   cap::codec_facade codec{};
-  base::vector<codec_dependency> codec_children;
-  std::optional<base::map<base::string, std::size_t, std::less<>>> codec_reference_fields;
+  containers::vector<codec_dependency> codec_children;
+  std::optional<containers::map<containers::string, std::size_t, std::less<>>>
+      codec_reference_fields;
   plan_operation codec_field_operations{};
   const meta::cap::owned_object_ops* owner = nullptr;
-  base::vector<plan_owned_candidate> candidates;
+  containers::vector<plan_owned_candidate> candidates;
   meta::cap::representation_facade representation;
   const meta::cap::binding<meta::cap::enumeration>* enumeration = nullptr;
   const meta::cap::binding<meta::cap::identity_reference>* reference = nullptr;
-  base::type_id reference_target{};
+  identity::type_id reference_target{};
   const meta::cap::variant_ops* variant = nullptr;
-  base::vector<plan_alternative> alternatives;
+  containers::vector<plan_alternative> alternatives;
   plan_nullability nullability = plan_nullability::unknown;
   const meta::cap::optional_ops* optional = nullptr;
   meta::type native;
   const core::storage_ops* storage = nullptr;
   const meta::native_type_ops* native_ops = nullptr;
-  base::guid guid{};
+  identity::guid guid{};
   std::uint32_t record_version = 0;
-  core::value_kind scalar_kind{};
+  data::value_kind scalar_kind{};
   scalar_reader scalar = nullptr;
   const meta::cap::binding<meta::cap::scalar>* scalar_binding = nullptr;
   const meta::cap::binding<meta::cap::sequence>* sequence = nullptr;
@@ -119,10 +120,10 @@ struct plan_node {
     return (codec && codec.can_construct()) || owner || is_scalar() || enumeration || sequence ||
            keyed || optional || variant || reference || representation;
   }
-  base::vector<plan_field> fields{};
-  const meta::construction* construction{};
-  base::vector<std::size_t> argument_fields{};
-  base::vector<std::size_t> remaining_fields{};
+  containers::vector<plan_field> fields{};
+  std::optional<meta::construction> construction;
+  containers::vector<std::size_t> argument_fields{};
+  containers::vector<std::size_t> remaining_fields{};
 };
 
 // 优先就地恢复可写成员。只有构造入口的 Codec 需要可安装完整候选的字段位置。
@@ -136,10 +137,10 @@ inline bool constructs_for_field(const plan_node& child, const meta::property_pe
 }
 
 struct plan_set_data;
-result<core::value, plan_error> capture_codec_child(const plan_set_data&, std::size_t index,
+result<data::value, plan_error> capture_codec_child(const plan_set_data&, std::size_t index,
                                                     const void* source, std::size_t depth,
                                                     execution_options&);
-result<core::value, plan_error> capture_codec(const plan_set_data&, std::size_t index,
+result<data::value, plan_error> capture_codec(const plan_set_data&, std::size_t index,
                                               const meta::const_any_ref&, std::size_t depth,
                                               execution_options&);
 result<void, plan_error> check_codec_input(reader_node, const execution_options&, std::size_t depth,
@@ -150,15 +151,15 @@ struct format_plan {
   bool direct_io;
   static result<std::unique_ptr<reader>, plan_error> index(const plan&, field_reader&,
                                                            const execution_options&);
-  static std::unique_ptr<reader> document(core::value value);
+  static std::unique_ptr<reader> document(data::value value);
   static const format_plan& for_root(const plan& root);
 };
 
 struct plan_set_data {
   meta::registry_ref registry;
-  base::map<std::size_t, format_plan> formats;
-  base::vector<plan_node> nodes{};
-  base::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
+  containers::map<std::size_t, format_plan> formats;
+  containers::vector<plan_node> nodes{};
+  containers::map<std::uint64_t, std::pair<std::size_t, plan_operation>> roots{};
 };
 
 inline std::optional<std::size_t> codec_child(const plan_set_data& data, const plan_node& node,

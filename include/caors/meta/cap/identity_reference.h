@@ -6,7 +6,7 @@
 #include "caors/meta/cap/identity_reference/contract.h"
 #include "caors/meta/cap/facade_base.h"
 #include "caors/meta/cap/view_base.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 namespace caors::meta::cap {
 /** @brief 引用类型的域和声明目标；二者可在引用为空时查询。 */
@@ -24,8 +24,8 @@ class identity_reference_facade final : public facade_base<identity_reference> {
 
 public:
   identity_reference_facade() = default;
-  [[nodiscard]] base::type_id domain() const noexcept {
-    return valid() ? binding_->data.domain : base::type_id{};
+  [[nodiscard]] identity::type_id domain() const noexcept {
+    return valid() ? binding_->data.domain : identity::type_id{};
   }
   [[nodiscard]] meta::type target_type() const noexcept {
     return valid() ? binding_->data.target_type(owner_) : meta::type{};
@@ -43,13 +43,13 @@ class identity_reference_view final : public view_base<identity_reference, A> {
 public:
   identity_reference_view() = default;
   /** @brief 读取身份。成功读取的 nil 是有效的空引用。 */
-  [[nodiscard]] result<base::guid> read() const {
+  [[nodiscard]] result<identity::guid> read() const {
     if (!this->valid())
       return unexpected{error{registration_errc::invalid_type}};
     return this->binding_->ops.read(this->data());
   }
   /** @brief 写入身份，传入 nil 清空引用。 */
-  bool write(base::guid id) const
+  bool write(identity::guid id) const
     requires(A == cap::access::read_write)
   {
     return this->valid() && this->binding_->ops.write &&

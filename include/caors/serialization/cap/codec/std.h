@@ -56,7 +56,7 @@ struct standard_codec<T> {
   static constexpr bool nullable = false;
   static codec::reference_fields references() { return {}; }
   static data_schema schema() {
-    return data_schema::build(std::array<schema_node, 1>{core::value_kind::int64}).value();
+    return data_schema::build(std::array<schema_node, 1>{data::value_kind::int64}).value();
   }
   static error write(writer& out, T value) { return out.write_i64(chrono_count<T>::encode(value)); }
   static result<T> construct(reader_node in) {
@@ -78,7 +78,7 @@ template <> struct CAORS_API standard_codec<std::filesystem::path> {
   static constexpr bool nullable = false;
   static codec::reference_fields references() { return {}; }
   static data_schema schema() {
-    return data_schema::build(std::array<schema_node, 1>{core::value_kind::string}).value();
+    return data_schema::build(std::array<schema_node, 1>{data::value_kind::string}).value();
   }
   static error write(writer& out, const std::filesystem::path& value);
   static result<std::filesystem::path> construct(reader_node in);

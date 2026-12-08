@@ -14,7 +14,7 @@
 - 直接使用 `meta::type`、`type_id` 和 `guid` 表达类型身份。
 - 在 `meta::registry` 的类型记录上保存属性和成员方法数据。
 - 通过 RTTR 风格 builder 描述属性和成员方法。
-- 提供按类型 id、类型名和稳定 GUID 查询 meta 类型；新代码直接使用 `meta::find(registry, id)`。
+- 游戏通过冻结代的 `registry_ref::resolve` 按类型 ID、名称或稳定 GUID 查询已登记的类型。
 - 类型、属性和方法视图借用其所属注册代。
 - 从已注册的类型查询属性或方法时，字段值、编译后的访问器、方法签名和返回值都使用声明所属的注册代。实参匹配与调用使用同一代解析转换目标，包括按名称解析枚举和查询自定义转换目标。
 - 提供属性基础读写入口和运行期值拷贝。
@@ -41,7 +41,7 @@
 
 ### 属性注册
 
-推荐使用 `registration::type_<T>(registry, name)` builder 注册类型、属性和成员方法。builder 通过成员指针推导偏移、
+推荐使用 `meta::registration::type_<T>(registry, name)` builder 注册类型、属性和成员方法。builder 通过成员指针推导偏移、
 属性类型和可写性，底层属性数据只保存在注册表内部，对外通过 `meta::property` 视图查询。
 
 ```cpp
@@ -50,7 +50,7 @@ struct actor {
   float health = 100.0F;
 };
 
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .property("id", &actor::id)
     .property("health", &actor::health)
     .commit();
@@ -67,7 +67,7 @@ private:
   int health_ = 100;
 };
 
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .property("health", &actor::health, &actor::set_health)
     .commit();
 ```
@@ -75,20 +75,20 @@ caors::registration::type_<actor>(registry, "game.actor")
 属性类型推导规则：
 
 - 普通业务属性如果需要稳定名称、GUID、对象工厂、反射身份或多态序列化身份，应先通过
-  `registration::type_<Field>(registry, "name")` 显式注册。未注册属性不会拥有这些元信息，但只要能生成有效
+  `meta::registration::type_<Field>(registry, "name")` 显式注册。未注册属性不会拥有这些元信息，但只要能生成有效
   `meta::type`，仍可作为属性注册，并通过 `any_ref` 使用布局、值操作和运行期视图能力。
 - 对内置基础类型和能由 traits 推导名称的结构类型，`property::get_type().name()` 会在没有 meta 注册时
   回退到默认显示名；这只是调试/展示名称，不等价于该类型已经注册到 meta。
 - 容器、optional、pair、tuple 和 variant 等结构类型可以由 `meta::type` 能力描述，不要求每一种
   模板组合都显式注册到 meta。
 - 如果属性类型满足 `meta::cap::sequence_traits<T>::enabled`，属性类型能力会同步记录元素类型语义。
-  内置特化支持 `caors::vector<T>`、
-  `std::vector<T, Allocator>`、`caors::list<T>`、`std::list<T, Allocator>`、`std::deque<T, Allocator>`、
+  内置特化支持 `caors::containers::vector<T>`、
+  `std::vector<T, Allocator>`、`caors::containers::list<T>`、`std::list<T, Allocator>`、`std::deque<T, Allocator>`、
   `std::array<T, N>` 和 `std::span<T, Extent>`。
-- 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::base::unordered_set<T>`、
+- 如果属性类型满足 `meta::cap::set_traits<T>::is_set`，属性类型能力会同步记录元素类型语义。内置特化支持 `caors::containers::unordered_set<T>`、
   `std::unordered_set<T, ...>` 和 `std::set<T, ...>`。
 - 如果属性类型满足 `meta::cap::associative_traits<T>::is_associative`，属性类型能力会同步记录 key/value 类型语义。内置特化支持
-  `caors::base::unordered_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
+  `caors::containers::unordered_map<K, V>`、`std::unordered_map<K, V, ...>` 和 `std::map<K, V, ...>`。
 - 如果属性类型满足 `meta::cap::pair_traits<T>::is_pair`，属性类型能力会同步记录 first/value 类型语义。
   内置特化支持 `std::pair<T, U>`。
 - 如果属性类型满足 `meta::cap::tuple_traits<T>::is_tuple`，属性类型能力会同步记录每个元素类型语义。
@@ -108,7 +108,7 @@ caors::registration::type_<actor>(registry, "game.actor")
 
 ### 方法注册
 
-`registration::type_<T>(registry, name)` 也可以注册成员函数指针：
+`meta::registration::type_<T>(registry, name)` 也可以注册成员函数指针：
 
 ```cpp
 struct actor {
@@ -118,7 +118,7 @@ struct actor {
   int score() const { return health * 2; }
 };
 
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .property("health", &actor::health)
     .method("damage", &actor::damage)
     .method("score", &actor::score)
@@ -126,7 +126,7 @@ caors::registration::type_<actor>(registry, "game.actor")
 ```
 
 使用 `meta::registry_builder` 时，`.method<&actor::damage>("damage")` 返回该声明的代理。
-可以将方法选项和类型化注解写在同一对括号中，例如：
+方法选项由 `caors/meta/registration/method_options.h` 提供。可以将选项和类型化注解写在同一对括号中，例如：
 
 ```cpp
 struct editor_action {};
@@ -156,13 +156,13 @@ auto status = registration.commit();
 - 可写右值在选定方法后才允许被消费。只读右值返回参数不匹配。只要传入原生右值或临时拥有值，选中的引用返回方法会在执行前以 `unsupported_return_value` 失败。传入左值或显式借用时，调用方须保证引用结果的来源持续有效。
 - 同名成员方法保存为 `meta::overload_set`，可以通过 `resolve(args)` 按参数列表匹配唯一重载，也可以直接调用
   `overload_set::invoke(...)`。
+- 调用校验失败时可查询 `invoke_result::failure_reason()`。启用异常时，原生方法抛出的异常经 `method::invoke` 和重载组的 `invoke` 原样传播。
 - 需要区分匹配失败原因时使用 `overload_set::match(args, options)`。返回的 `method_match_result`
   可以区分未匹配、精确匹配、转换匹配和歧义匹配；旧 `resolve()` 仍保持只返回唯一匹配方法视图。
-- 方法可以显式注册参数名。默认调用和 `resolve(args)` 只按位置匹配；只有传入
-  `meta::argument_match_options` 并开启 `allow_named_arguments` 时，才会用命名参数按已注册参数名重排。
-- 方法可以显式注册尾部默认参数。默认调用和 `resolve(args)` 仍保持精确参数数量匹配；只有传入
-  `meta::argument_match_options` 并开启 `allow_default_arguments` 时，才会用已注册的尾部默认参数补齐缺失参数。
-  默认参数从右向左追加，由方法声明持有。位置调用和命名调用均按方法所属注册代只读借用默认值。
+- 反射签名用 `parameter` 表示形参，一次调用提供的值用 `argument` 表示实参。例如，登记 `spawn(int count)` 时用 `parameter_name("count")` 命名形参；调用时用 `narg("count", amount)` 把变量 `amount` 作为命名实参传入。
+  默认按位置匹配。启用 `argument_match_options::allow_named_arguments` 后，按已登记的形参名重排实参。
+- `default_argument(value)` 从最右侧形参开始向左登记默认实参，由方法声明持有。默认要求实参数量与形参数量相同。
+  启用 `argument_match_options::allow_default_arguments` 后，位置调用和命名调用均可按方法所属注册代只读借用默认值，补齐省略的实参。
   传入另一代创建的 `any` 后，来源注册表可在登记完成后释放。若该值使用了显式内存资源，资源须活过默认值。
 - 自由函数、静态函数、唯一 `operator()` 签名的 lambda 和函数对象不挂到 `meta::type` 上；它们通过
   `builder.module(name).function(...)` 注册为 module 级函数，调用时不需要传入 instance。
@@ -170,10 +170,10 @@ auto status = registration.commit();
   方法匹配允许安全数值 widening，例如 `int -> long long`、`unsigned int -> unsigned long long`、
   `float -> double`，以及能完整表示来源整数精度的整数到浮点转换；窄化、浮点到整数、
   有符号到无符号、可能丢失取值范围的转换和字符串解析都不会隐式发生。
-- 显式设置为 `string_parse` 时，方法匹配允许把 `base::string`、`core::string_name` 或
-  `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`base::string`、`std::string`、
+- 显式设置为 `string_parse` 时，方法匹配允许把 `containers::string`、`core::string_name` 或
+  `std::string_view` 解析为布尔、整数、浮点、`core::string_name`、`containers::string`、`std::string`、
   `guid` 和枚举值。枚举优先按已注册枚举项名称匹配，未命中时再按底层整数文本解析。
-  解析要求完整消费输入；解析失败、溢出或非有限浮点值都视为参数不匹配。该策略不包含
+  解析要求完整消费输入。文本格式错误、溢出或非有限浮点值都视为参数不匹配。启用异常时，解析文本和准备匹配所需临时内存产生的分配异常传播给调用方。该策略不包含
   `numeric_safe` 的数值 widening。
 - 重载解析先比较所有可用候选的精确匹配与转换匹配，精确匹配优先。对于同级候选，可写左值优先绑定到同类型的可写引用，显式右值优先绑定到右值引用。命名参数按调用方提供的名称比较。
 - 调用成员方法时，只读宿主只能调用 const 方法，可写宿主优先非 const 方法。仅提供参数的 `match` 和 `resolve` 没有宿主权限信息。如果两个候选各有优势，或完全同级，则报告歧义。登记顺序不会改变结果。
@@ -181,7 +181,7 @@ auto status = registration.commit();
   `meta::cap::argument_conversion` capability；匹配只用 `can_convert(target)` 判断候选。选定方法后，调用对每个需要自定义转换的实参执行一次 `convert`。如果具体值转换失败或结果属于其他注册代，调用返回 `argument_mismatch`，原生方法不会执行。
 - 转换产生的临时值由本次调用持有，生命周期覆盖本次 `invoke()` 调用。
   `argument_match_options::scratch_resource` 可显式指定参数补全、重排和内建转换使用的临时资源；
-  为空时使用当前线程临时资源。传入 `core::arena_resource` 时，调用入口会建立嵌套作用域，并在临时对象
+  为空时使用当前线程临时资源。传入 `memory::arena_resource` 时，调用入口会建立嵌套作用域，并在临时对象
   完成析构后统一回滚；返回的 `invoke_result` 不引用该临时资源。
 - 暂不支持泛型/重载 lambda 自动签名选择。
 
@@ -190,7 +190,7 @@ struct actor {
   int add(int left, int right) { return left + right; }
 };
 
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .method("add", &actor::add,
             caors::meta::registration::parameter_name("left"),
             caors::meta::registration::parameter_name("right"),
@@ -208,7 +208,7 @@ options.allow_default_arguments = true;
 options.allow_named_arguments = true;
 options.conversion_policy = caors::meta::argument_conversion_policy::numeric_safe;
 
-auto reflected = caors::meta::find<actor>(registry);
+auto reflected = registry.find_type<actor>();
 auto result = reflected.find_method("add")
                   .invoke(caors::meta::make_any_ref(reflected, instance), args, options);
 ```
@@ -240,7 +240,7 @@ struct sequence_traits<my_sequence<T>> {
 ```
 
 结构操作按需提供，`move` 的目标下标表示移动完成后的位置。拥有元素且覆盖完整状态的适配器可以声明上述两个标记，供持久化计划判断资格。
-内置适配已覆盖 `std::vector<T>`、`caors::vector<T>`、`std::list<T>`、`caors::list<T>`、
+内置适配已覆盖 `std::vector<T>`、`caors::containers::vector<T>`、`std::list<T>`、`caors::containers::list<T>`、
 `std::forward_list<T>`、`std::deque<T>` 和 `std::array<T, N>`。`std::array<T, N>` 的类型名包含固定长度，例如
 `std.array<int,3>`；读入时只有 `size == N` 才会成功。`std::span<T>` 是借用视图，
 类型名为 `std.span<T>`；固定长度 `std::span<T, N>` 的类型名为 `std.span<T,N>`。两者默认只用于
@@ -394,7 +394,7 @@ auto id = reflected.find_property("id");
 auto host = caors::meta::make_any_ref(reflected, instance);
 caors::meta::property_write_options options{};
 options.conversion_policy = caors::meta::argument_conversion_policy::string_parse;
-id.try_set_any(host, caors::any::from(caors::string{"42"}), options);
+id.try_set_any(host, caors::meta::make_any<caors::containers::string>("42"), options);
 ```
 
 带 options 的重载仍会先尝试默认写入；只有默认路径失败且 options 开启转换时，才进入字符串解析、
@@ -418,7 +418,7 @@ value.try_set(7);
 
 ```cpp
 int source = 42;
-id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::any::from(source));
+id.try_set_any(caors::meta::make_any_ref(reflected, instance), caors::meta::make_any<int>(source));
 ```
 
 如果只需要访问属性本体，或者属性不可拷贝，可以使用 `get_ref()` 获取运行期引用。传入
@@ -485,7 +485,7 @@ ref.try_set(9);
 `single()` 取得具体 `meta::method`，否则使用 `resolve(args)` 或直接在集合上 `invoke()`：
 
 ```cpp
-auto reflected = caors::meta::find(registry, "game.actor");
+auto reflected = registry.find_type("game.actor");
 auto field = reflected.find_property("health");
 
 actor instance{};
@@ -621,11 +621,11 @@ take.invoke(caors::meta::make_any_ref(reflected, instance), args);
 #include <caors/meta/cap/associative.h>
 
 namespace cap = caors::meta::cap;
-caors::base::unordered_map<int, int> values;
+caors::containers::unordered_map<int, int> values;
 auto host = caors::meta::make_any_ref(values);
 if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
   int key = 1;
-  if (map->insert(caors::meta::make_any_ref(key), caors::any::from(2))) {
+  if (map->insert(caors::meta::make_any_ref(key), caors::meta::make_any<int>(2))) {
     for (auto [k, v] : *map) {
       // k 和 v 都只读。通过 map->find(k) 可以取得映射值的可写位置。
     }
@@ -639,13 +639,13 @@ if (auto map = host.capability<cap::associative, cap::access::read_write>()) {
 
 ```cpp
 caors::meta::registry registry;
-caors::registration::type_<actor>(registry, "game.actor")
+caors::meta::registration::type_<actor>(registry, "game.actor")
     .property("id", &actor::id)
     .commit();
-auto reflected = caors::meta::find<actor>(registry);
+auto reflected = registry.find_type<actor>();
 ```
 
-宿主可以用 `registry.init()` 执行延迟注册并校验，或用 `registry.freeze()` 进入只读阶段。
+宿主可以用 `registry.validate()` 校验已登记的数据，用 `registry.freeze()` 进入只读阶段。
 
 注册失败返回 `caors::error`，可直接与 Meta 注册错误枚举比较。
 
@@ -670,22 +670,22 @@ auto reflected = caors::meta::find<actor>(registry);
 - `cap::sequence_view` / `cap::set_view` / `cap::associative_view` / `cap::tuple_view` / `cap::variant_view`：容器、二元组、tuple-like 和 variant-like 类型的运行期视图。
 - 属性声明类型的布局、值操作、类型语义和固定运行期能力集合通过 `meta::type` 提供。
 - `meta::type` / `meta::property` / `meta::method`：全局属性和方法数据的推荐查询入口。
-- `registration::type_<T>(registry, "name")`：推荐的跨模块链式注册入口，属性和方法通过构建器直接登记。
+- `meta::registration::type_<T>(registry, "name")`：推荐的跨模块链式注册入口，属性和方法通过构建器直接登记。
 - `meta::registry`：宿主持有的类型注册表。
-- `meta::find(registry, id)` / `registry.contains(id)`：类型查询入口。
+- `registry.find_type(id)` / `registry.contains(id)`：类型查询入口。
 
 ## 相关入口
 
 - 推荐公共头文件位于 `include/caors/meta/`：
   - `property.h`：属性元信息和属性访问。
   - `method.h`：成员方法元信息和运行期调用。
-  - `registration/type_builder.h`：`registration::type_<T>(registry, "name")` 的属性和方法注册接口。
+  - `meta/registration/type_builder.h`：`meta::registration::type_<T>(registry, "name")` 的属性和方法注册接口。
 - `include/caors/meta.h` 是推荐 umbrella 头，包含属性和方法注册、查询入口。
 - 类型名称和稳定 GUID 的静态声明见[类型定制点](traits.md#类型名称与稳定-guid)。
 - `include/caors/meta/cap/intrinsic_traits.h` 提供 `std::vector`、`std::deque`、`std::list`、`std::forward_list`、`std::array`、`std::span`、
   `std::pair`、`std::tuple`、`std::variant`、`std::set`、`std::unordered_set`、`std::map`、`std::unordered_map` 以及 CAORS 容器别名的默认 traits 特化。
 - `include/caors/meta/cap/intrinsic_traits.h` 是 STL/CAORS 容器和反射 traits 适配的聚合入口，不包含序列化 codec。
-- `include/caors/meta/value.h` 是 meta value umbrella 头，提供运行期值和借用入口；持久化数据使用 `caors::core::value`。
+- `include/caors/meta/value.h` 是 meta value umbrella 头，提供运行期值和借用入口；持久化数据使用 `caors::data::value`。
 - 相关可运行示例位于 `examples/meta/` 和 `examples/serialization/`，示例组织规则见
   [examples/README.md](../../examples/README.md)。
 - 行为测试按 meta 能力主题位于 `tests/meta/property/`、`tests/meta/method/`、`tests/meta/value/`

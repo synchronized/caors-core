@@ -33,7 +33,7 @@ TEST_CASE("GUID 可以直接作为冻结计划的根", "[serialization][plan-io]
   const auto plan = plans.find(type).value();
   const auto captured = plan.capture(caors::meta::make_any_ref(type, id));
   REQUIRE(captured);
-  CHECK(*captured == caors::core::value{id});
+  CHECK(*captured == caors::data::value{id});
   caors::guid target{};
   REQUIRE(plan.restore_into(caors::meta::make_any_ref(type, target), *captured));
   CHECK(target == id);
@@ -47,7 +47,7 @@ TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serializat
   auto value = plan.capture(caors::meta::make_any_ref(type, source));
   REQUIRE(value);
   REQUIRE(value->find_field("type"));
-  CHECK(value->find_field("type")->content == caors::core::value{source.type});
+  CHECK(value->find_field("type")->content == caors::data::value{source.type});
 
   auto json = caors::serialization::json::encode(plan, source);
   REQUIRE(json);
@@ -63,7 +63,7 @@ TEST_CASE("冻结计划按 GUID 读写普通标识和类型标识", "[serializat
       plan, target, R"({"id":"00000000-0000-0000-0000-000000000000","type":"invalid-guid"})");
   REQUIRE_FALSE(bad);
   CHECK(bad.error().cause == caors::serialization::errc::invalid_argument);
-  CHECK(bad.error().path == caors::vector<caors::string>{"type"});
+  CHECK(bad.error().path == caors::containers::vector<caors::containers::string>{"type"});
   CHECK(target.id == source.id);
   CHECK(target.type == source.type);
 

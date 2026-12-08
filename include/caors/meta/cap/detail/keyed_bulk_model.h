@@ -3,8 +3,9 @@
 
 #pragma once
 
+#include "caors/memory/default_resource.h"
 #include "caors/meta/cap/detail/keyed_ops.h"
-#include "caors/meta/detail/native_type_ops_model.h"
+#include "caors/meta/detail/type/native_ops_model.h"
 
 #include <map>
 #include <set>
@@ -20,7 +21,7 @@ template <typename C> const keyed_bulk_ops& standard_keyed_bulk_ops() {
   static const auto ops = [] {
     keyed_bulk_ops result{};
     result.first_duplicate = [](const void* host, std::span<void* const> keys,
-                                memory_resource* resource) {
+                                caors::memory::memory_resource* resource) {
       const auto& source = *static_cast<const C*>(host);
       auto check = [&](auto& seen) {
         for (std::size_t i = 0; i < keys.size(); ++i)
@@ -29,7 +30,7 @@ template <typename C> const keyed_bulk_ops& standard_keyed_bulk_ops() {
         return keys.size();
       };
       // 比较借用的原生键，避免在暂存索引中再复制字符串等拥有型键。
-      auto* scratch = resource ? resource : &base::default_resource();
+      auto* scratch = resource ? resource : &memory::default_resource();
       if constexpr (hashed) {
         auto hash = [h = source.hash_function()](const key* p) { return h(*p); };
         auto equal = [eq = source.key_eq()](const key* a, const key* b) { return eq(*a, *b); };

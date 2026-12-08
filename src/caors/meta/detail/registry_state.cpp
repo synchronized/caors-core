@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <unordered_map>
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 
 #include <utility>
 
@@ -18,7 +18,7 @@ template <typename Record> auto member_key(const indexed_member<Record>& field) 
   return std::pair{field.host.value(), field.name.view()};
 }
 template <typename Record>
-const indexed_member<Record>* find_member(const base::vector<indexed_member<Record>>& entries,
+const indexed_member<Record>* find_member(const containers::vector<indexed_member<Record>>& entries,
                                           type_id host, string_name name) {
   const auto key = std::pair{host.value(), name.view()};
   const auto it = std::ranges::lower_bound(entries, key, {}, member_key<Record>);
@@ -75,7 +75,7 @@ build_diagnostic registry_state::freeze() {
     std::uint64_t id;
     type_id host;
   };
-  base::vector<visit_mark> marks(0, base::allocator<visit_mark>{resource});
+  containers::vector<visit_mark> marks(0, memory::allocator<visit_mark>{resource});
   marks.reserve(types.size());
   for (const auto& entry : types)
     marks.push_back({entry.first, {}});
@@ -249,13 +249,6 @@ build_diagnostic validate_registry(const registry_state& state) {
                 {},
                 nested.nested_type};
       }
-    }
-  }
-
-  for (const auto& [index, stored] : state.cpp_types) {
-    (void)index;
-    if (stored == nullptr || find_type_data(state, stored->id) != stored) {
-      return {registration_errc::inconsistent_type};
     }
   }
 

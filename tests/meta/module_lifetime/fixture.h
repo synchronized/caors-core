@@ -12,13 +12,6 @@ namespace caors::meta {
 class registry;
 }
 
-struct module_observation {
-  std::atomic<bool> entered{false};
-  std::atomic<bool> release{false};
-  std::atomic<int> destructions{0};
-  std::atomic<int> object_destructions{0};
-};
-
 struct module_category {
   std::string_view text;
 };
@@ -30,6 +23,16 @@ struct module_capability {
 CAORS_META_DEF_MEM_DISPATCH(module_proxy_value, proxy_value);
 using module_proxy_capability =
     caors::meta::cap::proxy::builder::add_convention<module_proxy_value, int() noexcept>::build;
+
+struct module_observation {
+  caors::identity::shared_type_key<module_category> category;
+  caors::identity::shared_type_key<module_capability> capability;
+  caors::identity::shared_type_key<module_proxy_capability> proxy;
+  std::atomic<bool> entered{false};
+  std::atomic<bool> release{false};
+  std::atomic<int> destructions{0};
+  std::atomic<int> object_destructions{0};
+};
 
 #if defined(CAORS_TEST_MODULE_EXPORTS) && defined(_WIN32)
 #define CAORS_TEST_MODULE_API __declspec(dllexport)

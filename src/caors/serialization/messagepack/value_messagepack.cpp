@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/set.h"
 #include "../detail/guided_decode.h"
-#include "caors/core/value/numeric.h"
+#include "../detail/value_container.h"
+#include "caors/containers/deque.h"
+#include "caors/containers/set.h"
+#include "caors/data/numeric.h"
 #include "caors/serialization/data_schema.h"
 #include "caors/serialization/messagepack/value.h"
 #include "messagepack_cursor.h"
@@ -13,7 +15,7 @@
 namespace caors::serialization {
 namespace {
 namespace mp = detail::mp;
-using core::value;
+using data::value;
 // 数组信封区分命名记录、两种序列和两种分支。普通 map 始终对应严格键映射。
 enum class wrapper : std::uint8_t {
   record = 0,
@@ -52,7 +54,7 @@ public:
 
 private:
   void byte(std::uint8_t b) { mp::append_byte(out_, b); }
-  void guid(base::guid id) {
+  void guid(identity::guid id) {
     byte(0xd8);
     byte(1);
     out_.append(std::as_bytes(std::span{id.bytes()}));
@@ -78,7 +80,7 @@ private:
     if (!room(1))
       return large();
     const auto& shape = schema_[index];
-    if (auto* opt = std::get_if<schema_optional>(&shape); opt && v.kind() != core::value_kind::null)
+    if (auto* opt = std::get_if<schema_optional>(&shape); opt && v.kind() != data::value_kind::null)
       return guided(opt->element, v, depth);
     if (std::holds_alternative<schema_opaque>(shape))
       return node(v, depth);
@@ -123,16 +125,16 @@ private:
     }
     if (auto* t = v.as_tagged()) {
       byte(0x92);
-      if (auto* g = std::get_if<core::global_tag>(&t->tag))
+      if (auto* g = std::get_if<data::global_tag>(&t->tag))
         guid(g->id);
       else
-        mp::append_unsigned(out_, std::get<core::scoped_tag>(t->tag).id);
+        mp::append_unsigned(out_, std::get<data::scoped_tag>(t->tag).id);
       const auto& cases = std::get<schema_tagged>(shape).cases;
       return guided(std::ranges::find(cases, t->tag, &schema_case::tag)->child, t->content,
                     depth + 1);
     }
-    if (auto* id = v.get_if<base::guid>()) {
-      std::array<char, base::guid::text_size> buf;
+    if (auto* id = v.get_if<identity::guid>()) {
+      std::array<char, identity::guid::text_size> buf;
       return text(id->format_to(buf));
     }
     if (auto* n = v.get_if<std::int64_t>()) {
@@ -164,7 +166,7 @@ private:
     } else if (auto* wide = v.get_if<double>()) {
       byte(0xcb);
       mp::append_big_endian(out_, std::bit_cast<std::uint64_t>(*wide));
-    } else if (auto* id = v.get_if<base::guid>())
+    } else if (auto* id = v.get_if<identity::guid>())
       guid(*id);
     else if (auto* str = v.as_string())
       return text(*str);
@@ -196,7 +198,7 @@ private:
           return e;
       }
     } else if (auto* s = v.as_sequence()) {
-      const bool ids = s->mode == core::sequence_mode::identified;
+      const bool ids = s->mode == data::sequence_mode::identified;
       wrapped(ids ? wrapper::identified : wrapper::positional, 2);
       if (auto e = container(false, s->elements.size()))
         return e;
@@ -218,11 +220,11 @@ private:
           return e;
       }
     } else if (auto* t = v.as_tagged()) {
-      if (auto* g = std::get_if<core::global_tag>(&t->tag)) {
+      if (auto* g = std::get_if<data::global_tag>(&t->tag)) {
         wrapped(wrapper::global, 3);
         guid(g->id);
       } else {
-        const auto& tag = std::get<core::scoped_tag>(t->tag);
+        const auto& tag = std::get<data::scoped_tag>(t->tag);
         wrapped(wrapper::scoped, 4);
         guid(tag.domain);
         mp::append_unsigned(out_, tag.id);
@@ -307,29 +309,26 @@ private:
     out = std::move(*result);
     return true;
   }
-  bool composite(std::size_t size, std::size_t depth, value& out) {
+  struct value_frame {
+    detail::value_container data;
+    value* output;
+    std::size_t remaining;
+    bool mapped = false;
+  };
+  using frames = containers::deque<value_frame>;
+
+  bool composite(std::size_t size, value& out, frames& stack) {
     std::uint64_t id{};
     if (!take(id) || id > static_cast<unsigned>(wrapper::scoped))
       return false;
     switch (static_cast<wrapper>(id)) {
     case wrapper::record: {
-      base::guid type;
+      identity::guid type;
       mp::map_header h;
       if (size != 3 || !take(type) || !take(h) || !count(h.count))
         return false;
-      base::vector<core::record_field> fields;
-      for (std::size_t i = 0; i < h.count; ++i) {
-        std::string_view name;
-        if (!take(name))
-          return false;
-        if (name.size() > limits_.max_string_bytes)
-          return fail(large());
-        auto& field = fields.emplace_back();
-        field.name = name;
-        if (!node(depth + 1, field.content))
-          return false;
-      }
-      return publish(value::record(type, fields), out);
+      stack.push_back({data::value_record{type, {}}, &out, h.count});
+      return true;
     }
     case wrapper::positional:
     case wrapper::identified: {
@@ -337,43 +336,31 @@ private:
       mp::array_header h;
       if (size != 2 || !take(h) || !count(h.count))
         return false;
-      base::vector<core::sequence_element> items;
-      for (std::size_t i = 0; i < h.count; ++i) {
-        auto& e = items.emplace_back();
-        if (ids) {
-          mp::array_header pair;
-          if (!take(pair) || pair.count != 2 || !take(e.identity))
-            return false;
-        }
-        if (!node(depth + 1, e.content))
-          return false;
-      }
-      return publish(
-          value::sequence(ids ? core::sequence_mode::identified : core::sequence_mode::positional,
-                          items),
-          out);
+      const auto mode = ids ? data::sequence_mode::identified : data::sequence_mode::positional;
+      stack.push_back({data::value_sequence{mode, {}}, &out, h.count});
+      return true;
     }
     case wrapper::global:
     case wrapper::scoped: {
       const bool local = id == static_cast<unsigned>(wrapper::scoped);
-      base::guid domain;
+      identity::guid domain;
       if (size != (local ? 4u : 3u) || !take(domain))
         return false;
-      core::value_tag tag = core::global_tag{domain};
+      data::value_tag tag = data::global_tag{domain};
       if (local) {
         std::uint64_t number{};
         if (!take(number) || number > UINT32_MAX)
           return false;
-        tag = core::scoped_tag{domain, static_cast<std::uint32_t>(number)};
+        tag = data::scoped_tag{domain, static_cast<std::uint32_t>(number)};
       }
-      value content;
-      return node(depth + 1, content) && publish(value::tagged(tag, std::move(content)), out);
+      stack.push_back({data::tagged_value{tag, {}}, &out, 1});
+      return true;
     }
     }
     return false;
   }
-  bool guided_scalar(core::value_kind k, const mp::logical_token& item, value& out) {
-    using enum core::value_kind;
+  bool guided_scalar(data::value_kind k, const mp::logical_token& item, value& out) {
+    using enum data::value_kind;
     if (k == null)
       return std::holds_alternative<std::monostate>(item);
     if (k == boolean) {
@@ -394,7 +381,7 @@ private:
     }
     if (k == guid || k == string) {
       if (k == guid)
-        if (auto* id = std::get_if<base::guid>(&item)) {
+        if (auto* id = std::get_if<identity::guid>(&item)) {
           out = value{*id};
           return true;
         }
@@ -404,9 +391,9 @@ private:
       if (s->size() > limits_.max_string_bytes)
         return fail(large());
       if (k == string)
-        out = value{*s};
+        out = value::text(*s).value();
       else {
-        auto id = base::guid::parse(*s);
+        auto id = identity::guid::parse(*s);
         if (!id)
           return false;
         out = value{*id};
@@ -438,7 +425,7 @@ private:
     } else
       return false;
     const auto convert = [&]<typename T>() {
-      auto num = core::numeric_cast<T>(n);
+      auto num = data::numeric_cast<T>(n);
       if (!num)
         return fail(std::make_error_code(std::errc::result_out_of_range));
       out = value{*num};
@@ -506,10 +493,10 @@ private:
     if (auto* opaque = std::get_if<schema_opaque>(shape))
       return (opaque->nullable || !std::holds_alternative<std::monostate>(item)) &&
              logical_content(item, depth, out);
-    if (auto* scalar = std::get_if<core::value_kind>(shape))
+    if (auto* scalar = std::get_if<data::value_kind>(shape))
       return guided_scalar(*scalar, item, out);
     if (auto* e = std::get_if<schema_enum>(shape)) {
-      return guided_scalar(core::value_kind::string, item, out) &&
+      return guided_scalar(data::value_kind::string, item, out) &&
              (std::ranges::binary_search(e->names, *out.as_string()) ||
               e->aliases.contains(*out.as_string()));
     }
@@ -517,8 +504,8 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count))
         return false;
-      base::vector<core::record_field> fields;
-      base::set<std::string_view> unknown;
+      containers::vector<data::record_field> fields;
+      containers::set<std::string_view> unknown;
       for (std::size_t i = 0; i < h->count; ++i) {
         std::string_view name;
         if (!take(name))
@@ -548,7 +535,7 @@ private:
         return false;
       for (const auto& f : record->fields)
         if (f.required && !std::ranges::binary_search(out.as_record()->fields, f.name, {},
-                                                      &core::record_field::name)) {
+                                                      &data::record_field::name)) {
           failure_.offset = start;
           fail(errc::not_found);
           return path_.field(f.name);
@@ -559,10 +546,10 @@ private:
       auto* h = std::get_if<mp::array_header>(&item);
       if (!h || !count(h->count) || (seq->extent && *seq->extent != h->count))
         return false;
-      base::vector<core::sequence_element> values;
+      containers::vector<data::sequence_element> values;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = values.emplace_back();
-        if (seq->mode == core::sequence_mode::identified) {
+        if (seq->mode == data::sequence_mode::identified) {
           mp::array_header pair;
           if (!take(pair) || pair.count != 2 || !take(e.identity))
             return path_.index(i);
@@ -576,7 +563,7 @@ private:
       auto* h = std::get_if<mp::map_header>(&item);
       if (!h || !count(h->count) || h->count > limits_.max_nodes / 2)
         return false;
-      base::vector<core::map_entry> entries;
+      containers::vector<data::map_entry> entries;
       for (std::size_t i = 0; i < h->count; ++i) {
         auto& e = entries.emplace_back();
         if (!guided(map->key, depth + 1, e.key))
@@ -590,17 +577,17 @@ private:
     if (!pair || pair->count != 2)
       return false;
     const auto& cases = std::get<schema_tagged>(*shape).cases;
-    core::value_tag tag;
-    if (auto* s = std::get_if<core::scoped_tag>(&cases.front().tag)) {
+    data::value_tag tag;
+    if (auto* s = std::get_if<data::scoped_tag>(&cases.front().tag)) {
       std::uint64_t id{};
       if (!take(id) || id > UINT32_MAX)
         return false;
-      tag = core::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
+      tag = data::scoped_tag{s->domain, static_cast<std::uint32_t>(id)};
     } else {
-      base::guid id;
+      identity::guid id;
       if (!take(id))
         return false;
-      tag = core::global_tag{id};
+      tag = data::global_tag{id};
     }
     auto branch = std::ranges::find(cases, tag, &schema_case::tag);
     if (branch == cases.end())
@@ -610,35 +597,89 @@ private:
       return path_.branch(tag);
     return publish(value::tagged(tag, std::move(content)), out);
   }
-  bool node(std::size_t depth, value& out) {
+  bool next_node(std::size_t depth, mp::logical_token& item) {
     failure_.offset = length_ - input_.remaining();
     if (depth > limits_.max_depth)
       return fail(errc::recursion_limit);
     if (!limits_.max_nodes)
       return fail(large());
     --limits_.max_nodes;
-    mp::logical_token item;
-    if (!next(item))
-      return false;
-    return logical_content(item, depth, out);
+    return next(item);
   }
+
+  bool node(std::size_t depth, value& out) {
+    mp::logical_token item;
+    return next_node(depth, item) && logical_content(item, depth, out);
+  }
+
+  bool next_child(value_frame& parent, value*& out) {
+    if (auto* record = std::get_if<data::value_record>(&parent.data)) {
+      std::string_view name;
+      if (!take(name))
+        return false;
+      if (name.size() > limits_.max_string_bytes)
+        return fail(large());
+      auto& field = record->fields.emplace_back();
+      field.name = name;
+      out = &field.content;
+    } else if (auto* seq = std::get_if<data::value_sequence>(&parent.data)) {
+      auto& element = seq->elements.emplace_back();
+      if (seq->mode == data::sequence_mode::identified) {
+        mp::array_header pair;
+        if (!take(pair) || pair.count != 2 || !take(element.identity))
+          return false;
+      }
+      out = &element.content;
+    } else if (auto* map = std::get_if<data::value_map>(&parent.data)) {
+      if (!parent.mapped) {
+        out = &map->entries.emplace_back().key;
+        parent.mapped = true;
+        return true;
+      }
+      if (!map->entries.back().key.is_map_key())
+        return false;
+      parent.mapped = false;
+      out = &map->entries.back().content;
+    } else {
+      out = &std::get<data::tagged_value>(parent.data).content;
+    }
+    --parent.remaining;
+    return true;
+  }
+
   bool logical_content(const mp::logical_token& item, std::size_t depth, value& out) {
+    // 父帧在子节点完成前保持地址稳定，避免递归消耗 Web 宿主的调用栈。
+    frames stack;
+    if (!open_node(item, out, stack))
+      return false;
+    while (!stack.empty()) {
+      auto& parent = stack.back();
+      if (!parent.remaining) {
+        if (!publish(detail::finish_container(parent.data), *parent.output))
+          return false;
+        stack.pop_back();
+        continue;
+      }
+      value* child;
+      mp::logical_token token;
+      if (!next_child(parent, child) || !next_node(depth + stack.size(), token) ||
+          !open_node(token, *child, stack))
+        return false;
+    }
+    return true;
+  }
+
+  bool open_node(const mp::logical_token& item, value& out, frames& stack) {
     return std::visit(
         [&](auto v) -> bool {
           using T = decltype(v);
           if constexpr (std::same_as<T, mp::array_header>)
-            return composite(v.count, depth, out);
+            return composite(v.count, out, stack);
           else if constexpr (std::same_as<T, mp::map_header>) {
             if (!count(v.count) || v.count > limits_.max_nodes / 2)
               return fail(large());
-            base::vector<core::map_entry> entries;
-            for (std::size_t i = 0; i < v.count; ++i) {
-              auto& entry = entries.emplace_back();
-              if (!node(depth + 1, entry.key) || !entry.key.is_map_key() ||
-                  !node(depth + 1, entry.content))
-                return false;
-            }
-            return publish(value::map(entries), out);
+            stack.push_back({data::value_map{}, &out, v.count});
+            return true;
           } else {
             if constexpr (std::same_as<T, std::span<const std::byte>>) {
               if (v.size() > limits_.max_binary_bytes)
@@ -647,7 +688,7 @@ private:
             } else if constexpr (std::same_as<T, std::string_view>) {
               if (v.size() > limits_.max_string_bytes)
                 return fail(large());
-              out = value{v};
+              out = value::text(v).value();
             } else if constexpr (!std::same_as<T, std::monostate>)
               out = value{v};
             return true;
@@ -679,7 +720,7 @@ result<value, value_format_error> messagepack::decode(const data_schema& schema,
                                                       value_format_limits limits) {
   return decoder{bytes, limits}.run(&schema);
 }
-result<core::value, value_format_error> detail::decode_document(const data_schema& schema,
+result<data::value, value_format_error> detail::decode_document(const data_schema& schema,
                                                                 std::span<const std::byte> bytes,
                                                                 value_format_limits limits,
                                                                 decode_path path) {

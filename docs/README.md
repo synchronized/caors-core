@@ -10,10 +10,15 @@
 
 - 初次接入：[构建安装](guides/build.md) → [运行示例](../examples/README.md) →
   [模块参考](reference/README.md) → [稳定性政策](reference/api-stability.md)。
+- 升级现有游戏或插件可查阅[v0.9.0 至 v0.10 的迁移对照](guides/upgrade-v0-10.md)。
 - 参与开发：[开发规范](guides/development.md) → [文档规范](../DOCUMENTATION_GUIDE.md) →
   [路线图](roadmap.md) → [相关计划](plans/README.md) → [测试组织](../tests/README.md)。
 
 ## 模块范围调整
+
+不可变值树、Path 和 Patch 的公共入口见 [Data 参考](reference/data.md)。
+
+游戏日志的接入、容量配置、宿主消费和任务追踪见 [Diagnostics 参考](reference/diagnostics.md)。
 
 编译目标、页大小、处理器亲和性和指令集查询见 [Platform 参考](reference/platform.md)。
 
@@ -21,6 +26,10 @@
 原宿主资源加载计划已停止，历史版本的资源和文件能力不代表当前工作树仍提供这些接口。
 
 ## 后续规划
+
+[v0.10 模块核对记录](records/2026-12-08-v010-module-audit.md)汇总公开入口、安装组件及边界调整的验证结果。
+
+下一版的交付范围见 [v0.10.0 完整架构调整](versions/v0.10.0.md)，模块设计与架构决策见[设计索引](plans/greenfield/README.md)，实施顺序与验收见[开发计划](plans/greenfield-architecture.md)，首批运行结果见 [P00 组件消费](records/2026-12-06-greenfield-p00.md)、[P01 内存自举](records/2026-12-06-greenfield-p01.md)、[P02 嵌套容器传播](records/2026-12-06-greenfield-p02.md)、[P03 跨模块类型身份](records/2026-12-06-greenfield-p03.md)、[P04 插件卸载](records/2026-12-06-greenfield-p04.md)和 [P05-A 续体预约](records/2026-12-06-greenfield-p05.md)。基础模块迁移的验证见 [P11 虚拟内存部分失败](records/2026-12-06-greenfield-p11.md)、[P13 槽位句柄与内存池](records/2026-12-06-greenfield-p13.md)、[P14 对象所有权与缓冲冻结](records/2026-12-07-greenfield-p14.md)和 [P19 名称驻留与 GUID](records/2026-12-07-greenfield-p19.md)。数据与存档链路见 [P12 浮点存档与标签补丁](records/2026-12-07-greenfield-p12.md)，共同构建与游戏侧消费见[基础模块集成验证](records/2026-12-07-foundation-integration.md)。
 
 Math 的仓内实现与本机验证已完成，范围和结果见 [Math 仓内验收](records/2026-12-05-foundation-math.md)。
 跨 DLL 内存、Arena、并发预算和不可变值往返的运行结果见 [Base 与 Core 专项验收](records/2026-12-05-foundation-base-core-value.md)。

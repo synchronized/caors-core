@@ -18,7 +18,7 @@
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/serialization/cap/codec.h"
 #include "fixture.h"
 
@@ -54,7 +54,9 @@ int main(int argc, char** argv) {
     return fail("跨库反射测试需要三个动态库路径");
   }
 
-  module_observation observation;
+  module_observation observation{caors::identity::declare_shared_type<module_category>(),
+                                 caors::identity::declare_shared_type<module_capability>(),
+                                 caors::identity::declare_shared_type<module_proxy_capability>()};
   // 宿主持有模块，确保所有注册记录、借用视图与对象先于 DLL 销毁。
   auto first = caors::platform::shared_library::open(argv[1]);
   auto second = caors::platform::shared_library::open(argv[2]);
@@ -62,7 +64,7 @@ int main(int argc, char** argv) {
   if (!first || !second || !failure)
     return fail("无法加载跨库反射测试模块");
   caors::meta::registry registry{};
-  if (caors::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
+  if (caors::meta::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
           .commit()) {
     return fail("host primary 类型注册失败");
   }
@@ -79,7 +81,7 @@ int main(int argc, char** argv) {
       return fail("失败候选的注册内容未隔离");
   }
   auto second_type = registry.find_type("caors.test.plugin.second");
-  auto second_owned = caors::any::default_construct(second_type);
+  auto second_owned = caors::meta::make_any(second_type);
   auto logical_view = second_owned.borrow().capability<caors::serialization::cap::codec>();
   caors::serialization::value_writer output{};
   if (!logical_view || logical_view->write(output.events()))
@@ -91,7 +93,7 @@ int main(int argc, char** argv) {
     return fail("宿主未读到第二个插件的记录注解");
   if (*second_value->as_string() != "second-plugin-result-requires-owned-storage")
     return fail("第二个模块返回的字符串内容错误");
-  caors::tracking_resource object_resource{&caors::base::default_resource()};
+  caors::tracking_resource object_resource{&caors::memory::default_resource()};
   {
     auto reflected = registry.find_type("caors.test.plugin.reflected");
     auto reflected_property = reflected.find_property("value");
@@ -100,7 +102,7 @@ int main(int argc, char** argv) {
     auto reflected_overload = reflected_method.single();
     auto reflected_nested = reflected.find_nested("nested");
     const auto* reflected_capability = reflected.metadata().find<module_capability>();
-    auto owned = caors::any::default_construct(reflected);
+    auto owned = caors::meta::make_any(reflected);
     auto object = owned.borrow();
     auto bound_sequence = object.get_type()
                               .find_property("values")
@@ -169,22 +171,22 @@ int main(int argc, char** argv) {
       return fail("插件 Proxy 绑定失败");
     auto typed_proxy = std::move(*proxy_result);
     auto reflected_object = registry.find_type("caors.test.plugin.object");
-    const auto* object_factory =
-        reflected_object.find_construction(caors::meta::construction_source::factory);
-    const auto* default_constructor =
-        reflected.find_construction(caors::meta::construction_source::constructor);
+    const auto object_factory =
+        reflected_object.constructions().match(caors::meta::construction_source::factory);
+    const auto default_constructor =
+        reflected.constructions().match(caors::meta::construction_source::constructor);
     if (!object_factory || !default_constructor)
       return fail("未找到插件登记的对象工厂或无参构造");
-    auto created_owner = object_factory->invoke(reflected_object, {}, &object_resource);
-    auto default_owned = default_constructor->invoke(reflected);
+    auto created_owner = object_factory.value().invoke(reflected_object, {}, &object_resource);
+    auto default_owned = default_constructor.value().invoke(reflected);
     int constructor_input = 88;
     std::array<caors::argument, 1> constructor_arguments{caors::meta::arg(
         caors::meta::make_any_ref(caors::meta::resolve<int>(registry), constructor_input))};
-    const auto* constructor = reflected.find_construction(
+    const auto constructor = reflected.constructions().match(
         caors::meta::construction_source::constructor, constructor_arguments);
     if (!constructor)
       return fail("未找到匹配实参的插件构造签名");
-    auto constructor_owned = constructor->invoke(reflected, constructor_arguments);
+    auto constructor_owned = constructor.value().invoke(reflected, constructor_arguments);
     if (!constructor_owned)
       return fail("本代构造参数未能创建模块对象");
     const int* constructed_value =
@@ -217,7 +219,7 @@ int main(int argc, char** argv) {
         record_metadata()->policy != caors::serialization::record_policy::explicit_only ||
         !proxy_facade || !typed_proxy || typed_proxy.proxy_value() != 42 || !codec ||
         constructed_value == nullptr || *constructed_value != 88 || !codec.can_write() ||
-        !codec_value || *codec_value != caors::core::value{std::int64_t{42}}) {
+        !codec_value || *codec_value != caors::data::value{std::int64_t{42}}) {
       return fail("插件反射类型、方法或能力没有发布");
     }
     observation.destructions.store(0);

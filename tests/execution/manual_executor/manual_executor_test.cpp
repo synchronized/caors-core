@@ -169,4 +169,33 @@ TEST_CASE("接纳后移动内联回调时关闭，执行器仍等待该任务发
   CHECK(owner.state() == executor_state::stopped);
 }
 
+TEST_CASE("扩容期间可以关闭，关闭后仅先前预留的续体可兑现", "[p05]") {
+  struct closing_resource final : std::pmr::memory_resource {
+    manual_executor* close_on_allocate{};
+    void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+      if (auto* executor = std::exchange(close_on_allocate, nullptr))
+        executor->close();
+      return std::pmr::new_delete_resource()->allocate(bytes, alignment);
+    }
+    void do_deallocate(void* p, std::size_t bytes, std::size_t alignment) override {
+      std::pmr::new_delete_resource()->deallocate(p, bytes, alignment);
+    }
+    bool do_is_equal(const memory_resource& other) const noexcept override {
+      return this == &other;
+    }
+  } resource;
+  manual_executor home{0, continuation_slots::growing(1), resource};
+  auto first = home.reserve_continuation();
+  REQUIRE(first);
+  resource.close_on_allocate = &home;
+  auto late = home.reserve_continuation();
+  REQUIRE_FALSE(late);
+  CHECK(late.error() == submit_error::closed);
+  CHECK(home.state() == executor_state::draining);
+  int ran{};
+  REQUIRE(first->try_post(work_item{[&ran]() noexcept { ++ran; }}));
+  CHECK(home.poll() == 1);
+  CHECK(ran == 1);
+  CHECK(home.state() == executor_state::stopped);
+}
 } // namespace

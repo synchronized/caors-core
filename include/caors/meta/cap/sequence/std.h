@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/allocator.h"
+#include "caors/memory/allocator.h"
 #include "caors/meta/cap/sequence/bulk_model.h"
 #include "caors/meta/cap/sequence/indexed_edit.h"
 #include "caors/meta/cap/sequence/traits.h"
@@ -37,7 +37,7 @@ template <typename Container, typename T, std::size_t N> struct fixed_sequence_e
 };
 } // namespace detail
 
-/** @brief `std::vector` / `caors::vector` 的顺序容器反射适配。 */
+/** @brief `std::vector` / `caors::containers::vector` 的顺序容器反射适配。 */
 template <typename T, typename Allocator>
 struct sequence_traits<std::vector<T, Allocator>>
     : detail::indexed_edit<std::vector<T, Allocator>> {
@@ -49,7 +49,7 @@ struct sequence_traits<std::vector<T, Allocator>>
   using element_type = std::remove_cv_t<T>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
-    if constexpr (std::is_same_v<Allocator, allocator<T>>) {
+    if constexpr (std::is_same_v<Allocator, caors::memory::allocator<T>>) {
       return "caors.vector";
     } else {
       return "std.vector";
@@ -229,7 +229,7 @@ struct sequence_traits<std::deque<T, Allocator>> : detail::indexed_edit<std::deq
   }
 };
 
-/** @brief `std::list` / `caors::list` 的顺序容器反射适配。 */
+/** @brief `std::list` / `caors::containers::list` 的顺序容器反射适配。 */
 template <typename T, typename Allocator> struct sequence_traits<std::list<T, Allocator>> {
   using value_type = std::list<T, Allocator>;
   using bulk_adapter = detail::linked_sequence<value_type>;
@@ -240,7 +240,7 @@ template <typename T, typename Allocator> struct sequence_traits<std::list<T, Al
   using list_type = std::list<T, Allocator>;
 
   [[nodiscard]] static constexpr std::string_view type_name_prefix() noexcept {
-    if constexpr (std::is_same_v<Allocator, allocator<T>>) {
+    if constexpr (std::is_same_v<Allocator, caors::memory::allocator<T>>) {
       return "caors.list";
     } else {
       return "std.list";

@@ -15,15 +15,15 @@ namespace identity_reference_test {
 struct domain {};
 struct target {};
 struct reference {
-  caors::base::guid id{};
+  caors::identity::guid id{};
 };
 struct adapter {
   static constexpr bool enabled = true;
   using value_type = reference;
   using target_type = target;
   using domain_type = domain;
-  static caors::base::guid read(const reference& r) { return r.id; }
-  static bool write(reference& r, caors::base::guid id) {
+  static caors::identity::guid read(const reference& r) { return r.id; }
+  static bool write(reference& r, caors::identity::guid id) {
     r.id = id;
     return true;
   }
@@ -110,7 +110,7 @@ TEST_CASE("可达字段没有持久化策略时构建失败并返回字段位置
   REQUIRE_FALSE(builder.add_root<actor>());
   auto plans = builder.build();
   REQUIRE_FALSE(plans);
-  CHECK(plans.error().path == base::vector<base::string>{"location"});
+  CHECK(plans.error().path == containers::vector<containers::string>{"location"});
 }
 } // namespace
 
@@ -147,15 +147,15 @@ TEST_CASE("领域引用只读写 GUID 并保留同代目标描述", "[meta][seri
                                          plan_operation::restore_into));
   const auto compiled_plans = plans.build().value();
   auto root = compiled_plans.find(type).value();
-  CHECK(root.capture(host).value() == core::value{absent});
-  auto built = root.construct(core::value{absent});
+  CHECK(root.capture(host).value() == data::value{absent});
+  auto built = root.construct(data::value{absent});
   REQUIRE(built);
   CHECK(built->try_cast<const native>()->id == absent);
-  CHECK_FALSE(root.restore_into(host, core::value{}));
+  CHECK_FALSE(root.restore_into(host, data::value{}));
   CHECK(ref.id == absent);
-  REQUIRE(root.restore_into(host, core::value{guid{}}));
+  REQUIRE(root.restore_into(host, data::value{guid{}}));
   CHECK(view->read().value() == guid{});
-  CHECK(root.capture(host).value() == core::value{guid{}});
+  CHECK(root.capture(host).value() == data::value{guid{}});
   const auto other = meta::registry_builder{}.build().value();
   CHECK_FALSE(facade.bind(meta::make_any_ref(other.resolve<native>(), ref)));
 }
@@ -222,9 +222,9 @@ TEST_CASE("标量视图与序列化计划共用覆盖绑定并区分浮点精度
   REQUIRE_FALSE(plans.add_root(type, plan_operation::capture | plan_operation::restore_into));
   const auto compiled_plans = plans.build().value();
   auto plan = compiled_plans.find(type).value();
-  CHECK(plan.capture(host).value() == core::value{42.0f});
-  CHECK_FALSE(plan.restore_into(host, core::value{8.0}));
-  REQUIRE(plan.restore_into(host, core::value{8.0f}));
+  CHECK(plan.capture(host).value() == data::value{42.0f});
+  CHECK_FALSE(plan.restore_into(host, data::value{8.0}));
+  REQUIRE(plan.restore_into(host, data::value{8.0f}));
   CHECK(number == 7.0f);
   CHECK_FALSE(registry.resolve<long double>().capability<contract>());
 }

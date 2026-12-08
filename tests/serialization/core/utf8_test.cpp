@@ -35,11 +35,11 @@ TEST_CASE("serialization - JSON and MessagePack reject malformed UTF-8 text", "[
     const std::string text = "\"" + std::string(bytes) + "\"";
     CHECK(json::parse(text).failed());
     json::field_reader direct{text};
-    caors::string decoded{"unchanged"};
+    caors::containers::string decoded{"unchanged"};
     CHECK(direct.read_string(decoded).failed());
     CHECK(decoded == "unchanged");
     CHECK(messagepack::parse(fixstr(bytes)).failed());
-    CHECK(messagepack::encode_plain(caors::core::value(bytes)).failed());
+    CHECK_FALSE(caors::data::value::text(bytes));
 
     json::field_writer json;
     CHECK(json.write_string(bytes).failed());
@@ -63,12 +63,12 @@ TEST_CASE("serialization - format writers and readers preserve UTF-8 boundary sc
   const auto dom = json::parse(json.text());
   REQUIRE(dom.succeeded());
   CHECK(*dom->as_string() == bytes);
-  caors::string decoded;
+  caors::containers::string decoded;
   json::field_reader direct{json.text()};
   REQUIRE(direct.read_string(decoded).succeeded());
   CHECK(decoded == bytes);
 
-  const auto packed = messagepack::encode_plain(caors::core::value(bytes));
+  const auto packed = messagepack::encode_plain(caors::data::value::text(bytes).value());
   REQUIRE(packed.succeeded());
   CHECK(*packed == fixstr(bytes));
   const auto unpacked = messagepack::parse(*packed);
@@ -118,20 +118,21 @@ TEST_CASE("serialization - failed MessagePack encoding releases the partial buff
           "[serialization]") {
   using namespace caors::serialization;
   const std::array elements{
-      caors::core::sequence_element{{}, caors::core::value{"prefix"}},
-      caors::core::sequence_element{{}, caors::core::value{std::string_view{"\x80"}}}};
+      caors::data::sequence_element{{}, caors::data::value::text("prefix").value()},
+      caors::data::sequence_element{
+          {}, caors::data::value::sequence(caors::data::sequence_mode::identified, {}).value()}};
   auto value =
-      caors::core::value::sequence(caors::core::sequence_mode::positional, elements).value();
+      caors::data::value::sequence(caors::data::sequence_mode::positional, elements).value();
   caors::tracking_resource resource;
   const auto encoded = messagepack::encode_plain(value, &resource);
   REQUIRE(encoded.failed());
-  CHECK(encoded.error() == caors::serialization::errc::invalid_argument);
+  CHECK(encoded.error() == caors::serialization::errc::unsupported);
   CHECK(resource.statistics().peak_bytes_in_use > 0);
   CHECK(resource.statistics().bytes_in_use == 0);
 }
 
 TEST_CASE("JSON 类型化读取不会驻留输入字段名", "[serialization]") {
-  using caors::base::string_name;
+  using caors::identity::string_name;
   constexpr std::string_view unknown = "caors.test.transient.input.member";
   REQUIRE_FALSE(string_name::find(unknown));
   caors::serialization::field_schema field{};

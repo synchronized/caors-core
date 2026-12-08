@@ -3,18 +3,18 @@
 
 #pragma once
 
-#include "caors/base/vector.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/cap/facade_base.h"
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/cap/view_base.h"
-#include "caors/meta/detail/type_access.h"
-#include "caors/meta/detail/type_view.h"
+#include "caors/meta/detail/type/access.h"
+#include "caors/meta/detail/type/resolve_native_type.h"
 #include "caors/meta/value/value_ref.h"
 
 namespace caors::meta::cap {
 namespace detail {
-[[nodiscard]] CAORS_API base::vector<meta::type> owned_candidates(const meta::type& owner,
-                                                                  type_id key);
+[[nodiscard]] CAORS_API containers::vector<meta::type> owned_candidates(const meta::type& owner,
+                                                                        type_id key);
 inline const owned_candidate* candidate_for(const meta::type& owner, const meta::type& actual,
                                             type_id key) {
   if (!actual || meta::detail::type_access::registry_of(owner) !=
@@ -38,9 +38,9 @@ public:
   [[nodiscard]] meta::type base_type() const noexcept {
     return valid() ? binding_->data.base_type(owner_) : meta::type{};
   }
-  [[nodiscard]] base::vector<meta::type> candidates() const {
+  [[nodiscard]] containers::vector<meta::type> candidates() const {
     return valid() ? detail::owned_candidates(owner_, binding_->data.candidate_key)
-                   : base::vector<meta::type>{};
+                   : containers::vector<meta::type>{};
   }
 };
 /** @brief 只借用宿主；替换或清空所有者会使先前的对象借用失效。 */

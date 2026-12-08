@@ -2,8 +2,9 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "boundary.h"
+#include "caors/memory/memory_tag.h"
 
-#include "caors/base/heap.h"
+#include "caors/memory/heap.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -109,8 +110,8 @@ TEST_CASE("P02 - equivalent resources exchange DLL buffers without exchanging al
   REQUIRE(first == second);
   CHECK(first != foreign);
   {
-    auto a = make_allocated_rows(allocator<entry>{first});
-    allocated_rows b{allocator<entry>{second}};
+    auto a = make_allocated_rows(caors::memory::allocator<entry>{first});
+    allocated_rows b{caors::memory::allocator<entry>{second}};
     const auto* original = a.data();
     const auto before = backend.bytes_by_tag;
     CHECK(before[static_cast<std::size_t>(probe_tag::first)] >= 768);
@@ -148,7 +149,7 @@ TEST_CASE("P02 - Base allocator respects object alignment and propagates payload
 
 TEST_CASE("P02 - Base allocator propagates into pairs and preserves assignment resources") {
   using namespace pmr_probe;
-  using traits = std::allocator_traits<allocator<entry>>;
+  using traits = std::allocator_traits<caors::memory::allocator<entry>>;
   static_assert(!traits::propagate_on_container_copy_assignment::value);
   static_assert(!traits::propagate_on_container_move_assignment::value);
   static_assert(!traits::propagate_on_container_swap::value);
@@ -164,7 +165,7 @@ TEST_CASE("P02 - Base allocator propagates into pairs and preserves assignment r
       CHECK(list.front().first.size() == 256);
       CHECK(list.front().second.size() == 512);
     };
-    auto original = make_allocated_rows(allocator<entry>{a});
+    auto original = make_allocated_rows(caors::memory::allocator<entry>{a});
     verify(original, &a);
     // 改变标准默认资源，验证隐式复制仍选择库固定资源。先恢复，再运行断言。
     struct restore_default {
@@ -175,9 +176,9 @@ TEST_CASE("P02 - Base allocator propagates into pairs and preserves assignment r
       restore_default restore{std::pmr::set_default_resource(&b)};
       return std::pair{allocated_rows(original), make_default_rows()};
     }();
-    verify(copy, &caors::base::default_resource());
-    verify(from_dll, &caors::base::default_resource());
-    allocated_rows specified(original, allocator<entry>{b});
+    verify(copy, &caors::memory::default_resource());
+    verify(from_dll, &caors::memory::default_resource());
+    allocated_rows specified(original, caors::memory::allocator<entry>{b});
     verify(specified, &b);
     auto moved = std::move(original);
     verify(moved, &a);
@@ -242,8 +243,8 @@ TEST_CASE("P02 - move assignment retains the destination resource across the bou
   CHECK(destination_resource.live == 0);
 }
 
-TEST_CASE("Base 标签在宿主和 DLL 共享编号，交换不改变原始分配归属", "[base]") {
-  using namespace caors::base;
+TEST_CASE("内存标签在宿主和 DLL 共享编号，交换不改变原始分配归属", "[base]") {
+  using namespace caors::memory;
   const auto first = register_memory_tag("caors.test.pmr.named.producer");
   const auto second = register_memory_tag("caors.test.pmr.named.host");
   const auto before = statistics(first);
@@ -275,8 +276,41 @@ TEST_CASE("Base 标签在宿主和 DLL 共享编号，交换不改变原始分�
   CHECK(statistics(second).live_bytes == other_before.live_bytes);
 }
 
-TEST_CASE("Base 标签支持跨线程过对齐释放，拒绝溢出后余额不变", "[base]") {
-  using namespace caors::base;
+TEST_CASE("宿主与 DLL 竞争最后一个内存标签名额") {
+  using namespace caors::memory;
+  const auto before = memory_tag_table_statistics();
+  struct restore_limits {
+    memory_tag_limits saved;
+    ~restore_limits() { (void)set_memory_tag_limits(saved); }
+  } restore{before.limits};
+  REQUIRE_FALSE(set_memory_tag_limits(
+      {static_cast<std::uint32_t>(before.entries + 1), before.limits.max_name_bytes}));
+  std::barrier start{2};
+  constexpr std::string_view host_name = "quota.race.host";
+  constexpr std::string_view dll_name = "quota.race.dll";
+  caors::result<memory_tag, std::error_code> remote{memory_tag{}};
+  std::jthread worker([&] {
+    start.arrive_and_wait();
+    remote = pmr_probe::try_tag(dll_name);
+  });
+  start.arrive_and_wait();
+  const auto local = try_register_memory_tag(host_name);
+  worker.join();
+
+  REQUIRE(static_cast<bool>(local) != static_cast<bool>(remote));
+  const auto winner = local ? host_name : dll_name;
+  const auto id = local ? *local : *remote;
+  CHECK((local ? remote.error() : local.error()) == std::errc::no_buffer_space);
+  CHECK(pmr_probe::try_tag(winner).value() == id);
+  CHECK(register_memory_tag(winner) == id);
+  CHECK(pmr_probe::tag_name(id) == winner);
+  CHECK(pmr_probe::tag_name(id).data() == memory_tag_name(id).data());
+  CHECK(pmr_probe::try_tag({}).value() == memory_tag{});
+  CHECK(memory_tag_table_statistics().entries == before.entries + 1);
+}
+
+TEST_CASE("内存标签支持跨线程过对齐释放，拒绝溢出后余额不变", "[base]") {
+  using namespace caors::memory;
   const auto source = register_memory_tag("caors.test.pmr.thread.source");
   const auto releasing = register_memory_tag("caors.test.pmr.thread.release");
   auto& from = resource(source);
@@ -299,37 +333,80 @@ TEST_CASE("Base 标签支持跨线程过对齐释放，拒绝溢出后余额不�
   CHECK(statistics(releasing).deallocation_count == other.deallocation_count);
 }
 
+TEST_CASE("并发普通堆和跨标签 PMR 释放累计到原标签") {
+  using namespace caors::memory;
+  const auto origin = register_memory_tag("counter.concurrent.origin");
+  const auto peer = register_memory_tag("counter.concurrent.peer");
+  const auto before = statistics(origin);
+  const auto peer_before = statistics(peer);
+  auto& from = resource(origin);
+  auto& to = resource(peer);
+  constexpr unsigned thread_count = 4;
+  constexpr unsigned iterations = 512;
+  std::barrier start{thread_count};
+  {
+    std::array<std::jthread, thread_count> workers;
+    for (auto& worker : workers) {
+      worker = std::jthread([&] {
+        start.arrive_and_wait();
+        for (unsigned i = 0; i < iterations; ++i) {
+          heap_deallocate(heap_allocate(0, 8, origin));
+          to.deallocate(from.allocate(16, 8), 16, 8);
+        }
+      });
+    }
+  }
+  const auto after = statistics(origin);
+  constexpr auto operations = 2 * iterations * thread_count;
+  CHECK(after.allocation_count == before.allocation_count + operations);
+  CHECK(after.deallocation_count == before.deallocation_count + operations);
+  CHECK(after.live_bytes == before.live_bytes);
+  CHECK(statistics(peer).deallocation_count == peer_before.deallocation_count);
+}
+
 TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
-  const auto tag = caors::base::register_memory_tag("caors.test.heap.dll");
-  const auto before = caors::base::statistics(tag);
+  const auto tag = caors::memory::register_memory_tag("caors.test.heap.dll");
+  const auto before = caors::memory::statistics(tag);
   auto* ptr = pmr_probe::make_heap_block(513, tag);
   REQUIRE(ptr != nullptr);
   CHECK(reinterpret_cast<std::uintptr_t>(ptr) % 128 == 0);
-  CHECK(caors::base::statistics(tag).live_bytes == before.live_bytes + 513);
-  std::thread worker{[ptr] { caors::base::deallocate(ptr); }};
+  CHECK(caors::memory::statistics(tag).live_bytes == before.live_bytes + 513);
+  std::thread worker{[ptr] { caors::memory::heap_deallocate(ptr); }};
   worker.join();
-  const auto after = caors::base::statistics(tag);
+  const auto after = caors::memory::statistics(tag);
   CHECK(after.live_bytes == before.live_bytes);
   CHECK(after.deallocation_count == before.deallocation_count + 1);
 }
 
 TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
   constexpr std::string_view text = "caors.test.pmr.concurrent.shared.name";
-  caors::base::string_name remote;
+  caors::result<caors::identity::string_name> remote;
   std::barrier start{2};
   std::jthread worker{[&] {
     start.arrive_and_wait();
     remote = pmr_probe::intern_name(text);
   }};
   start.arrive_and_wait();
-  const auto local = caors::base::string_name::intern(text);
+  const auto local = caors::identity::string_name::intern(text);
   worker.join();
-  REQUIRE(remote == local);
-  CHECK(remote.view().data() == local.view().data());
-  CHECK(caors::base::string_name::find(text) == remote);
+  REQUIRE(remote);
+  REQUIRE(*remote == local);
+  CHECK(remote->view().data() == local.view().data());
+  CHECK(caors::identity::string_name::find(text) == *remote);
+  const auto used = caors::string_name::statistics();
+  struct restore_limits {
+    caors::identity::name_limits limits;
+    ~restore_limits() { (void)caors::string_name::set_limits(limits); }
+  } reset{used.limits};
+  REQUIRE_FALSE(caors::string_name::set_limits({used.entries, used.text_bytes}));
+  REQUIRE(pmr_probe::intern_name(text).value() == local);
+  auto denied = pmr_probe::intern_name("caors.test.dll.over.limit");
+  REQUIRE_FALSE(denied);
+  CHECK(denied.error().code() == std::errc::no_buffer_space);
+  CHECK_FALSE(caors::string_name::find("caors.test.dll.over.limit"));
 }
 
-TEST_CASE("Base small_vector 的 DLL 溢出缓冲区可在等价宿主资源释放") {
+TEST_CASE("small_vector 的 DLL 溢出缓冲区可在等价宿主资源释放") {
   using namespace pmr_probe;
   observed_resource backend;
   equivalent_view first(backend, probe_tag::first);
@@ -350,7 +427,7 @@ TEST_CASE("Base small_vector 的 DLL 溢出缓冲区可在等价宿主资源释�
 }
 
 #if CAORS_HAS_EXCEPTIONS
-TEST_CASE("Base small_vector 跨资源移动遇到分配失败后可再次使用") {
+TEST_CASE("small_vector 跨资源移动遇到分配失败后可再次使用") {
   using namespace pmr_probe;
   observed_resource source_resource;
   observed_resource target_resource;

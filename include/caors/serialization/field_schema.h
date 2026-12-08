@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/base/string_name.h"
+#include "caors/identity/string_name.h"
 
 #include <cstdint>
 

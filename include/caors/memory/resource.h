@@ -3,9 +3,10 @@
 
 #pragma once
 
-#include "caors/base/allocator.h"
-#include "caors/config.h"
 #include "caors/base/export.h"
+#include "caors/base/config.h"
+#include "caors/memory/allocator.h"
+#include "caors/memory/default_resource.h"
 
 #include <cstddef>
 #include <memory>
@@ -51,13 +52,10 @@ namespace detail {
 CAORS_API void deallocate(void* ptr, std::size_t size,
                           std::size_t alignment = default_memory_alignment,
                           memory_resource* resource = nullptr) noexcept;
-using base::allocator;
-using base::operator!=;
-using base::operator==;
 
 template <typename T, typename... Args>
 [[nodiscard]] T* make(memory_resource* resource, Args&&... args) {
-  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
   void* storage = resolved->allocate(sizeof(T), alignof(T));
 
 #if CAORS_HAS_EXCEPTIONS
@@ -92,7 +90,7 @@ template <typename T> void destroy(T* ptr, memory_resource* resource = nullptr) 
     return;
   }
 
-  memory_resource* resolved = resource != nullptr ? resource : &base::default_resource();
+  memory_resource* resolved = resource != nullptr ? resource : &memory::default_resource();
   ptr->~T();
   resolved->deallocate(ptr, sizeof(T), alignof(T));
 }
@@ -105,8 +103,6 @@ using memory::deallocate;
 using memory::default_memory_alignment;
 using memory::destroy;
 using memory::make;
-using memory::operator!=;
-using memory::operator==;
 using memory::allocate;
 
 } // namespace caors

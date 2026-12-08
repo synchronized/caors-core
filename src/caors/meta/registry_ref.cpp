@@ -3,7 +3,7 @@
 
 #include "caors/meta/registry_ref.h"
 
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/module.h"
 #include "detail/registry_state.h"
 
@@ -28,8 +28,8 @@ type registry_ref::resolve(string_name name) const {
   return registry_ ? registry_->find_type(name) : type{};
 }
 
-base::vector<type> registry_ref::types() const {
-  base::vector<type> result;
+containers::vector<type> registry_ref::types() const {
+  containers::vector<type> result;
   if (registry_) {
     const auto& records = detail::registry_access::state(*registry_)->types;
     result.reserve(records.size());

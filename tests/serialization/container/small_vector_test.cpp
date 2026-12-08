@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/base/small_vector.h"
-#include "caors/base/string.h"
+#include "caors/containers/small_vector.h"
+#include "caors/containers/string.h"
 #include "caors/serialization/json.h"
 #include "caors/serialization/messagepack.h"
 #include "serialization_test_support.h"
@@ -13,7 +13,7 @@ struct small_vector_actor {
   small_vector_actor() = default;
   explicit small_vector_actor(std::pmr::memory_resource& resource) : values(resource) {}
 
-  caors::base::small_vector<caors::base::string, 1> values{};
+  caors::containers::small_vector<caors::containers::string, 1> values{};
 };
 
 } // namespace

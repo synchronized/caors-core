@@ -3,9 +3,9 @@
 
 #pragma once
 
-#include "caors/base/small_vector.h"
+#include "caors/containers/small_vector.h"
 #include "caors/meta/cap/sequence/contract.h"
-#include "caors/meta/detail/native_type_ops_model.h"
+#include "caors/meta/detail/type/native_ops_model.h"
 #include <iterator>
 #include <ranges>
 
@@ -69,7 +69,7 @@ public:
   }
 };
 template <typename T, std::size_t N> struct small_vector_replace {
-  using value_type = base::small_vector<T, N>;
+  using value_type = containers::small_vector<T, N>;
   template <typename Elements>
   static bool replace_elements(value_type& dest, Elements sources)
     requires(std::is_move_constructible_v<T> || meta::detail::meta_copy_constructible<T>::value)

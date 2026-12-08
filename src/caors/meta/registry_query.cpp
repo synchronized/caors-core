@@ -4,7 +4,7 @@
 #include "detail/registry_state.h"
 
 #include "caors/meta/cap/owned_object.h"
-#include "caors/meta/detail/type_access.h"
+#include "caors/meta/detail/type/access.h"
 #include "caors/meta/registry.h"
 
 #include <algorithm>
@@ -45,8 +45,8 @@ T* upcast_address(const detail::registry_state& state, type_id id, type_id base_
 
 } // namespace
 
-base::vector<type> cap::detail::owned_candidates(const type& owner, type_id key) {
-  base::vector<type> result;
+containers::vector<type> cap::detail::owned_candidates(const type& owner, type_id key) {
+  containers::vector<type> result;
   const auto* registry = meta::detail::type_access::registry_of(owner);
   if (!registry || !key)
     return result;
@@ -88,7 +88,7 @@ type registry::find_type(type_id id) const {
   return detail::type_access::make(this, found);
 }
 
-type registry::find_type(base::guid guid) const {
+type registry::find_type(identity::guid guid) const {
   if (!guid) {
     return {};
   }
@@ -101,18 +101,8 @@ type registry::find_type(base::guid guid) const {
   return record ? detail::type_access::make(this, record) : type{};
 }
 
-type registry::find_type(const std::type_info& info) const {
-  const std::type_index index{info};
-  const detail::type_data* record =
-      detail::read_registry_state(*state_, [index](const auto& state) {
-        const auto position = state.cpp_types.find(index);
-        return position != state.cpp_types.end() ? position->second : nullptr;
-      });
-  return record ? detail::type_access::make(this, record) : type{};
-}
-
 type registry::find_type(std::string_view name) const {
-  std::optional<base::string_name> interned_name = base::string_name::find(name);
+  std::optional<identity::string_name> interned_name = identity::string_name::find(name);
   if (!interned_name.has_value()) {
     return {};
   }
@@ -120,7 +110,7 @@ type registry::find_type(std::string_view name) const {
   return find_type(*interned_name);
 }
 
-type registry::find_type(base::string_name name) const {
+type registry::find_type(identity::string_name name) const {
   const detail::type_data* record =
       detail::read_registry_state(*state_, [name](const auto& state) {
         const auto position = state.names.find(name);

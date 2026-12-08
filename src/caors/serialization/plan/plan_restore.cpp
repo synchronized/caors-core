@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "../detail/utf8.h"
+#include "../../core/utf8.h"
 #include "../detail/validate_codec_schema.h"
 #include "caors/meta/cap/sequence_identity.h"
 #include "caors/serialization/error.h"
@@ -32,7 +32,7 @@ bool can_construct(const plan_node& node) {
 bool scalar_writable(const plan_node& node) {
   const auto* ops = node.scalar_binding ? &node.scalar_binding->ops : nullptr;
   if (!ops)
-    return node.scalar_kind == core::value_kind::guid;
+    return node.scalar_kind == data::value_kind::guid;
   using enum meta::cap::scalar_kind;
   switch (ops->kind) {
   case boolean:
@@ -52,7 +52,7 @@ bool scalar_writable(const plan_node& node) {
   return false;
 }
 
-status qualify(const plan_set_data& plans, std::size_t index, base::vector<unsigned>& seen,
+status qualify(const plan_set_data& plans, std::size_t index, containers::vector<unsigned>& seen,
                std::size_t depth, plan_operation operation) {
   const auto bit = static_cast<unsigned>(operation);
   if (seen[index] & bit)
@@ -221,11 +221,11 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
                    const execution_options& options) {
   const auto id = node.native.id();
   if (!node.scalar_binding) {
-    const auto* guid = input.get_if<base::guid>();
+    const auto* guid = input.get_if<identity::guid>();
     if (!guid)
       return errc::invalid_type;
     if (dest)
-      *static_cast<base::guid*>(dest) = *guid;
+      *static_cast<identity::guid*>(dest) = *guid;
     return {};
   }
   const auto& ops = node.scalar_binding->ops;
@@ -280,10 +280,16 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
       return std::make_error_code(std::errc::value_too_large);
     if (ops.kind == character && text->size() != 1)
       return errc::invalid_argument;
-    if (id == type_id_of<base::string_name>() && !options.allow_intern) {
-      auto name = base::string_name::find(*text);
-      if (!name)
-        return errc::not_found;
+    if (id == type_id_of<identity::string_name>()) {
+      if (!options.allow_intern) {
+        if (!identity::string_name::find(*text))
+          return errc::not_found;
+      } else if (dest) {
+        // 预检不驻留。实际写入前保留额度错误，并继续使用注册代选择的标量绑定。
+        auto name = identity::string_name::try_intern(*text);
+        if (!name)
+          return name.error();
+      }
     }
     if (dest && !ops.from_string(dest, *text)) {
       return errc::invalid_argument;
@@ -296,10 +302,10 @@ error scalar_value(const plan_node& node, reader_node input, void* dest,
 }
 
 result<std::size_t, plan_error> tagged_index(const plan_node& node,
-                                             std::optional<core::value_tag> tagged) {
+                                             std::optional<data::value_tag> tagged) {
   if (!tagged)
     return failure(errc::invalid_type);
-  const auto* tag = std::get_if<core::scoped_tag>(&*tagged);
+  const auto* tag = std::get_if<data::scoped_tag>(&*tagged);
   if (!tag || tag->domain != node.guid)
     return failure(errc::invalid_type);
   const auto at = std::ranges::find(node.alternatives, tag->id, &detail::plan_alternative::id);
@@ -309,10 +315,10 @@ result<std::size_t, plan_error> tagged_index(const plan_node& node,
 }
 
 const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
-                                                    std::optional<core::value_tag> tagged) {
+                                                    std::optional<data::value_tag> tagged) {
   if (!tagged)
     return nullptr;
-  const auto* tag = std::get_if<core::global_tag>(&*tagged);
+  const auto* tag = std::get_if<data::global_tag>(&*tagged);
   if (!tag)
     return nullptr;
   const auto found =
@@ -323,15 +329,15 @@ const detail::plan_owned_candidate* owned_candidate(const plan_node& node,
 // 路径只借用当前遍历中的名称，命中引用时才复制到结果资源。
 struct reference_scan {
   using step = std::variant<std::string_view, std::size_t>;
-  base::vector<step> path;
-  base::vector<reference_occurrence> hits;
+  containers::vector<step> path;
+  containers::vector<reference_occurrence> hits;
 
   explicit reference_scan(const execution_options& options)
-      : path(base::allocator<step>{options.scratch_resource}),
-        hits(base::allocator<reference_occurrence>{options.result_resource}) {}
+      : path(memory::allocator<step>{options.scratch_resource}),
+        hits(memory::allocator<reference_occurrence>{options.result_resource}) {}
 
-  void record(base::guid id, const plan_node& node) {
-    base::vector<base::string> location{hits.get_allocator()};
+  void record(identity::guid id, const plan_node& node) {
+    containers::vector<containers::string> location{hits.get_allocator()};
     location.reserve(path.size());
     for (const auto& part : path) {
       if (const auto* name = std::get_if<std::string_view>(&part)) {
@@ -371,10 +377,10 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     const auto& fields = node.codec_reference_fields;
     if (scan && !fields)
       return failure(errc::unsupported);
-    if (!node.codec.nullable() && input.kind() == core::value_kind::null)
+    if (!node.codec.nullable() && input.kind() == data::value_kind::null)
       return failure(errc::invalid_type);
-    if (scan && !fields->empty() && input.kind() != core::value_kind::null) {
-      if (input.kind() != core::value_kind::record)
+    if (scan && !fields->empty() && input.kind() != data::value_kind::null) {
+      if (input.kind() != data::value_kind::record)
         return failure(errc::invalid_type);
       --remaining;
       const auto count = *input.size();
@@ -385,7 +391,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
         const auto name = *input.field_name(i);
         if (name.size() > options.max_string_bytes)
           return failure(std::make_error_code(std::errc::value_too_large));
-        if (!detail::is_valid_utf8(name))
+        if (!caors::core::detail::is_valid_utf8(name))
           return failure(errc::invalid_argument);
         const auto field = fields->find(name);
         const auto value = *input.at(i);
@@ -410,11 +416,11 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
   }
   if (node.representation)
     return preflight(plans, node.element_node, input, options, depth, remaining, true, scan);
-  if (node.optional && input.kind() != core::value_kind::null)
+  if (node.optional && input.kind() != data::value_kind::null)
     return preflight(plans, node.element_node, input, options, depth, remaining, true, scan);
   --remaining;
   if (node.owner) {
-    if (input.kind() == core::value_kind::null)
+    if (input.kind() == data::value_kind::null)
       return {};
     auto tagged = input.tag();
     auto* candidate = owned_candidate(node, tagged);
@@ -423,7 +429,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return child(candidate->child, *input.content(), false, "$value");
   }
   if (node.reference) {
-    const auto* id = input.get_if<base::guid>();
+    const auto* id = input.get_if<identity::guid>();
     if (!id)
       return failure(errc::invalid_type);
     if (scan && *id)
@@ -461,7 +467,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
     return {};
   }
   if (node.keyed) {
-    if (input.kind() != core::value_kind::map)
+    if (input.kind() != data::value_kind::map)
       return failure(errc::invalid_type);
     if (*input.size() > options.max_container_items || *input.size() > remaining / 2)
       return failure(std::make_error_code(std::errc::value_too_large));
@@ -475,7 +481,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
         if (!checked)
           return detail::at_entry(std::move(checked).error(), i, false);
       } else {
-        if (content.kind() != core::value_kind::null)
+        if (content.kind() != data::value_kind::null)
           return detail::at_entry(plan_error{errc::invalid_type}, i, false);
         --remaining;
       }
@@ -484,7 +490,7 @@ status preflight(const plan_set_data& plans, std::size_t index, reader_node inpu
   }
   if (node.sequence) {
     const auto mode =
-        node.sequence_identity ? core::sequence_mode::identified : core::sequence_mode::positional;
+        node.sequence_identity ? data::sequence_mode::identified : data::sequence_mode::positional;
     if (input.sequence_mode() != mode)
       return failure(errc::invalid_type);
     const auto count = *input.size();
@@ -545,7 +551,7 @@ public:
   std::optional<plan_error> issue;
 
 private:
-  result<meta::any> construct_dynamic_field(std::string_view name, base::guid type) override {
+  result<meta::any> construct_dynamic_field(std::string_view name, identity::guid type) override {
     if (issue)
       return unexpected{issue->cause};
     if (type) {
@@ -599,8 +605,9 @@ private:
 
 // 占位完成后才保存 Any 内部地址，确保小对象也能跨所有候选的构造稳定存活。
 struct native_candidates {
-  native_candidates(std::size_t count, memory_resource* resource)
-      : values(base::allocator<meta::any>{resource}), addresses(base::allocator<void*>{resource}) {
+  native_candidates(std::size_t count, caors::memory::memory_resource* resource)
+      : values(memory::allocator<meta::any>{resource}),
+        addresses(memory::allocator<void*>{resource}) {
     values.reserve(count);
     addresses.reserve(count);
   }
@@ -608,8 +615,8 @@ struct native_candidates {
     values.push_back(std::move(value));
     addresses.push_back(values.back().data());
   }
-  base::vector<meta::any> values;
-  base::vector<void*> addresses;
+  containers::vector<meta::any> values;
+  containers::vector<void*> addresses;
 };
 
 status restore(const plan_set_data& plans, std::size_t index, const meta::any_ref& target,
@@ -645,7 +652,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.owner) {
-    if (input.kind() == core::value_kind::null) {
+    if (input.kind() == data::value_kind::null) {
       node.owner->reset(target.data());
       return {};
     }
@@ -653,7 +660,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     auto* candidate = owned_candidate(node, tagged);
     if (!candidate)
       return failure(errc::invalid_type);
-    auto owner = meta::any::default_construct(node.native, options.scratch_resource);
+    auto owner = meta::make_any(std::allocator_arg, options.scratch_resource, node.native);
     if (!owner)
       return failure(errc::invalid_type);
     candidate->factory->create(owner.data());
@@ -669,7 +676,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.reference) {
-    const auto* id = input.get_if<base::guid>();
+    const auto* id = input.get_if<identity::guid>();
     if (!id)
       return failure(errc::invalid_type);
     if (!node.reference->ops.write(target.data(), *id))
@@ -690,7 +697,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
     return {};
   }
   if (node.optional) {
-    if (input.kind() == core::value_kind::null) {
+    if (input.kind() == data::value_kind::null) {
       if (!node.optional->reset(target.data()))
         return failure(errc::invalid_field);
       return {};
@@ -749,7 +756,7 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       candidates.append(std::move(*built));
     }
     if (node.replace_identified) {
-      base::vector<base::guid> ids{base::allocator<base::guid>{options.scratch_resource}};
+      containers::vector<identity::guid> ids{memory::allocator<identity::guid>{options.scratch_resource}};
       ids.reserve(count);
       for (std::size_t i = 0; i < count; ++i)
         ids.push_back(*input.identity_at(i));
@@ -818,7 +825,8 @@ status restore(const plan_set_data& plans, std::size_t index, const meta::any_re
       child = location.try_borrow();
     } else {
       if (plans.nodes[field.child].complete_value()) {
-        candidate = meta::any::default_construct(location.get_type(), options.result_resource);
+        candidate =
+            meta::make_any(std::allocator_arg, options.result_resource, location.get_type());
       } else {
         auto read = location.read(options.result_resource);
         if (!read)
@@ -863,7 +871,7 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
   }
   meta::any candidate;
   if (node.construction) {
-    base::vector<meta::any> arguments{base::allocator<meta::any>{options.scratch_resource}};
+    containers::vector<meta::any> arguments{memory::allocator<meta::any>{options.scratch_resource}};
     arguments.reserve(node.argument_fields.size());
     for (const auto i : node.argument_fields) {
       const auto& field = node.fields[i];
@@ -878,12 +886,12 @@ result<meta::any, plan_error> construct_node(const plan_set_data& data, std::siz
       return failure(built.error());
     candidate = std::move(*built);
   } else {
-    candidate = meta::any::default_construct(node.native, options.result_resource);
+    candidate = meta::make_any(std::allocator_arg, options.result_resource, node.native);
   }
   if (!candidate)
     return failure(errc::invalid_type);
   auto restored =
-      restore(data, index, candidate.borrow(), input, options, node.construction != nullptr);
+      restore(data, index, candidate.borrow(), input, options, node.construction.has_value());
   if (!restored)
     return unexpected{std::move(restored).error()};
   return candidate;
@@ -911,7 +919,7 @@ result<meta::any, plan_error> construct_checked(const plan_set_data& data, std::
 
 result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, std::size_t index,
                                                     plan_operation requested) {
-  base::vector<unsigned> seen(plans.nodes.size());
+  containers::vector<unsigned> seen(plans.nodes.size());
   for (auto op : {plan_operation::capture, plan_operation::construct, plan_operation::restore_into,
                   plan_operation::replace}) {
     if ((static_cast<unsigned>(requested) & static_cast<unsigned>(op)) == 0)
@@ -924,7 +932,7 @@ result<void, plan_error> detail::qualify_operations(const plan_set_data& plans, 
   return {};
 }
 
-result<base::vector<reference_occurrence>, plan_error>
+result<containers::vector<reference_occurrence>, plan_error>
 plan::scan_references(reader_node input, execution_options options) const {
   const detail::diagnostic_context context{root_type(), plan_phase::scan_references};
   if (options.max_depth > 256)

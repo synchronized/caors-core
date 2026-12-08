@@ -21,6 +21,21 @@ struct heap_only {
   int& destroyed;
 };
 
+TEST_CASE("擦除构造的原生布局不匹配时保留原对象") {
+  erased_storage storage;
+  int* original = &storage.emplace<int>(17);
+  bool called = false;
+  const auto init = [&](void*) {
+    called = true;
+    return false;
+  };
+  CHECK_FALSE(storage.emplace_erased(caors::core::storage_ops_for<char>(), init,
+                                     std::type_identity<int>{}));
+  CHECK_FALSE(called);
+  CHECK(storage.data() == original);
+  CHECK(*original == 17);
+}
+
 TEST_CASE("P04 - inline relocation changes address and heap transfer retains it") {
   caors::tracking_resource tracking;
   int destroyed = 0;

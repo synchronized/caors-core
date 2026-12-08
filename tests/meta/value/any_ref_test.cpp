@@ -3,9 +3,9 @@
 
 // 原测试文件：meta_any_ref_view_test.cpp
 
-#include "caors/base/unordered_map.h"
-#include "caors/base/unordered_set.h"
-#include "caors/base/vector.h"
+#include "caors/containers/unordered_map.h"
+#include "caors/containers/unordered_set.h"
+#include "caors/containers/vector.h"
 #include "caors/meta/cap/associative.h"
 #include "caors/meta/cap/sequence.h"
 #include "caors/meta/cap/set.h"
@@ -36,7 +36,7 @@ TEST_CASE("meta any_ref - validates explicit runtime types and pointer constness
 }
 
 TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
-  caors::vector<int> scores{};
+  caors::containers::vector<int> scores{};
   caors::any_ref scores_ref = caors::meta::make_any_ref(scores);
   REQUIRE(scores_ref.valid());
 
@@ -45,15 +45,15 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
           .value();
   CHECK(sequence.valid());
   CHECK(sequence.is_mutable());
-  CHECK(sequence.insert(sequence.size(), caors::any::from(10)));
-  CHECK(sequence.insert(sequence.size(), caors::any::from(20)));
+  CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(10)));
+  CHECK(sequence.insert(sequence.size(), caors::meta::make_any<int>(20)));
   CHECK(scores.size() == 2);
   caors::any_ref second_score = sequence.at(1).try_borrow();
   REQUIRE(second_score.valid());
   CHECK(second_score.try_set(25));
   CHECK(scores[1] == 25);
 
-  caors::base::unordered_set<int> ids{};
+  caors::containers::unordered_set<int> ids{};
   caors::any_ref ids_ref = caors::meta::make_any_ref(ids);
   REQUIRE(ids_ref.valid());
 
@@ -65,22 +65,22 @@ TEST_CASE("meta - container views can be created from any_ref", "[meta]") {
   CHECK(set->insert(key));
   CHECK(ids.contains(3));
 
-  caors::base::unordered_map<int, int> values{};
+  caors::containers::unordered_map<int, int> values{};
   auto ref = caors::meta::make_any_ref(values);
   auto map = ref.capability<cap::associative, cap::access::read_write>();
   REQUIRE(map);
-  REQUIRE(map->insert(key, caors::any::from(30)));
+  REQUIRE(map->insert(key, caors::meta::make_any<int>(30)));
   CHECK(values.at(k) == 30);
 
   auto readonly = caors::meta::make_any_ref(std::as_const(values));
   CHECK(readonly.capability<cap::associative>());
   static_assert(std::same_as<decltype(readonly), caors::const_any_ref>);
 
-  auto copied = caors::any::from(values);
+  auto copied = caors::meta::make_any<decltype(values)>(values);
   auto copied_map = copied.borrow().capability<cap::associative, cap::access::read_write>();
   REQUIRE(copied_map);
   k = 5;
-  REQUIRE(copied_map->insert(key, caors::any::from(50)));
+  REQUIRE(copied_map->insert(key, caors::meta::make_any<int>(50)));
   CHECK(copied_map->size() == 2);
   CHECK(map->size() == 1);
 }

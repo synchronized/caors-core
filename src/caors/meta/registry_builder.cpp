@@ -16,7 +16,7 @@ struct applied_batch {
 // 扩展后的记录也参与 Representation 等跨类型校验。失败或分配抛出时将载荷交还原候选。
 struct extension_transaction {
   detail::registry_state& state;
-  base::vector<applied_batch> batches;
+  containers::vector<applied_batch> batches;
 
   std::optional<std::size_t> previous_source(const detail::type_data& record,
                                              const build_diagnostic& key) const {
@@ -45,7 +45,6 @@ struct extension_transaction {
         state.names.erase(it->record->name);
         if (it->record->guid)
           state.guids.erase(it->record->guid);
-        state.cpp_types.erase(std::type_index{it->batch.cpp_type});
         state.types.erase(it->batch.native.id.value());
       }
     }
@@ -69,10 +68,10 @@ result<registry_ref, build_diagnostic> registry_builder::build() {
       target.extension = transaction.batches.size() - 1;
       auto* record = detail::find_type_data(state, id);
       if (!record) {
-        detail::pending_type implicit{id, batch.name, state.resource};
+        detail::type_data implicit{id, batch.name, state.resource};
         auto status = implicit.set_static_data(&batch.native);
         if (!status)
-          status = registry_->stage_type(implicit, batch.cpp_type);
+          status = registry_->stage_type(implicit);
         if (status) {
           target.cause = status;
           return unexpected{target};

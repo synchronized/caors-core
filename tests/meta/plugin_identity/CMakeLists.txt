@@ -12,8 +12,8 @@ set(
   "${CMAKE_CURRENT_SOURCE_DIR}/shared_capability_adapter.h"
 )
 
-add_library(caors_meta_identity_plugin_a SHARED plugin_a.cpp ${PLUGIN_SUPPORT_HEADERS})
-add_library(caors_meta_identity_plugin_b SHARED plugin_b.cpp ${PLUGIN_SUPPORT_HEADERS})
+add_library(caors_meta_identity_plugin_a SHARED plugin_a.cpp private_types.cpp ${PLUGIN_SUPPORT_HEADERS})
+add_library(caors_meta_identity_plugin_b SHARED plugin_b.cpp private_types.cpp ${PLUGIN_SUPPORT_HEADERS})
 
 foreach(PLUGIN_TARGET IN ITEMS caors_meta_identity_plugin_a caors_meta_identity_plugin_b)
   target_compile_features(${PLUGIN_TARGET} PRIVATE cxx_std_20)

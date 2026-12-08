@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/type_name.h"
-#include "caors/core/type_guid.h"
+#include "caors/identity/type_name.h"
+#include "caors/identity/type_guid.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/scalar/model.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -35,17 +35,17 @@ struct context_capability {
 
 } // namespace caors::tests::meta_context
 
-namespace caors::core {
+namespace caors::identity {
 
 template <> struct type_name_traits<tests::meta_context::context_identity_type> {
   static constexpr std::string_view value = "caors.test.meta.context.identity";
 };
 
 template <> struct type_guid_traits<tests::meta_context::context_identity_type> {
-  static constexpr base::guid value = tests::meta_context::context_identity_guid;
+  static constexpr identity::guid value = tests::meta_context::context_identity_guid;
 };
 
-} // namespace caors::core
+} // namespace caors::identity
 
 using namespace caors::tests::meta_context;
 
@@ -158,24 +158,24 @@ TEST_CASE("meta registry - local registry isolates registered type data", "[meta
   REQUIRE(static_type);
   CHECK_FALSE(registry.find_type(static_type.id()));
 
-  REQUIRE(caors::registration::type_<context_local_type>(registry, "caors.test.meta.context.local")
+  REQUIRE(caors::meta::registration::type_<context_local_type>(registry, "caors.test.meta.context.local")
               .commit() == caors::error{});
 
-  const caors::meta::type local = caors::meta::find<context_local_type>(registry);
+  const caors::meta::type local = registry.find_type<context_local_type>();
   REQUIRE(local);
   CHECK(local.valid());
   CHECK(local.name() == "caors.test.meta.context.local");
-  CHECK(caors::meta::find(registry, "caors.test.meta.context.local").id() == local.id());
+  CHECK(registry.find_type("caors.test.meta.context.local").id() == local.id());
 
-  CHECK_FALSE(caors::meta::find<context_local_type>(test_registry));
-  CHECK_FALSE(caors::meta::find(test_registry, "caors.test.meta.context.local"));
+  CHECK_FALSE(test_registry.find_type<context_local_type>());
+  CHECK_FALSE(test_registry.find_type("caors.test.meta.context.local"));
 }
 
 TEST_CASE("meta registry - typed find does not mutate local registry", "[meta]") {
   caors::meta::registry registry;
 
   CHECK(registry.size() == 0);
-  CHECK_FALSE(caors::meta::find<context_find_only_type>(registry));
+  CHECK_FALSE(registry.find_type<context_find_only_type>());
   CHECK(registry.size() == 0);
 
   const caors::meta::type static_type = caors::meta::resolve<context_find_only_type>(registry);
@@ -189,18 +189,18 @@ TEST_CASE("meta registry - 类型化元数据只在所属注册表可见", "[met
   caors::meta::registry registry;
 
   const context_capability capability{42};
-  REQUIRE(caors::registration::type_<context_capability_type>(registry,
+  REQUIRE(caors::meta::registration::type_<context_capability_type>(registry,
                                                               "caors.test.meta.context.capability")
               .metadata(capability)
               .commit() == caors::error{});
 
-  const caors::meta::type local = caors::meta::find<context_capability_type>(registry);
+  const caors::meta::type local = registry.find_type<context_capability_type>();
   REQUIRE(local);
   const context_capability* found = local.metadata().find<context_capability>();
   REQUIRE(found != nullptr);
   CHECK(found->value == 42);
 
-  CHECK_FALSE(caors::meta::find<context_capability_type>(test_registry));
+  CHECK_FALSE(test_registry.find_type<context_capability_type>());
   CHECK(caors::meta::resolve<context_capability_type>().metadata().find<context_capability>() ==
         nullptr);
 }
@@ -209,15 +209,15 @@ TEST_CASE("meta registry - static identity is shared by independent registries",
   caors::meta::registry first_registry;
   caors::meta::registry second_registry;
 
-  REQUIRE(caors::registration::type_<context_identity_type>(first_registry,
+  REQUIRE(caors::meta::registration::type_<context_identity_type>(first_registry,
                                                             "caors.test.meta.context.identity")
               .commit() == caors::error{});
-  REQUIRE(caors::registration::type_<context_identity_type>(second_registry,
+  REQUIRE(caors::meta::registration::type_<context_identity_type>(second_registry,
                                                             "caors.test.meta.context.identity")
               .commit() == caors::error{});
 
-  const caors::meta::type first_type = caors::meta::find<context_identity_type>(first_registry);
-  const caors::meta::type second_type = caors::meta::find<context_identity_type>(second_registry);
+  const caors::meta::type first_type = first_registry.find_type<context_identity_type>();
+  const caors::meta::type second_type = second_registry.find_type<context_identity_type>();
   REQUIRE(first_type);
   REQUIRE(second_type);
   CHECK(first_type.id() == second_type.id());

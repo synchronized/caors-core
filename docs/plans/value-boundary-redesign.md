@@ -112,7 +112,7 @@ capability，链接器可能静默保留其中任意一份同名 COMDAT。
 
 ```cpp
 resolve<T>();
-any::from<T>();
+make_any<T>();
 any_ref::from<T>();
 registration::type_<T>();
 ```

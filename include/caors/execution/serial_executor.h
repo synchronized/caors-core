@@ -4,17 +4,20 @@
 #pragma once
 
 #include "caors/execution/detail/bounded_queue.h"
+#include "caors/memory/default_resource.h"
 
 namespace caors::execution {
 
 /** @brief 在借用的执行器上按发布顺序逐个执行任务。多个生产者可并发投递，线程归属由底层决定。 */
 class CAORS_API serial_executor final {
 public:
-  /** @brief 预分配本地普通与续体席位。底层、资源须活过本对象，宿主须在销毁前排空。 */
+  /** @brief 本地普通队列容量固定，续体默认按需增长。底层、资源须活过本对象，宿主须在销毁前排空。 */
   serial_executor(executor_ref backend, std::size_t queue_capacity,
-                  std::size_t continuation_capacity,
-                  memory_resource& resource = base::default_resource());
+                  continuation_slots continuation_capacity = {},
+                  caors::memory::memory_resource& resource = memory::default_resource());
   ~serial_executor();
+  /** @brief 静止期借用观察器，传 nullptr 注销。观察器及其代码须活过所有在途工作。 */
+  void set_work_observer(work_observer* observer) noexcept;
 
   /** @brief 本地或底层已满或关闭时返回相应错误，原任务仍可重试。 */
   [[nodiscard]] result<void, submit_error> try_post(work_item&& item) noexcept;
@@ -26,7 +29,7 @@ public:
   [[nodiscard]] executor_state state() const noexcept;
 
 private:
-  detail::serial_dispatch dispatch_;
+  executor_ref backend_;
   detail::bounded_queue queue_;
 };
 

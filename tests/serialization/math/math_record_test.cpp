@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/core/value/patch.h"
+#include "caors/integration/math_serialization.h"
+#include "caors/data/patch.h"
 #include "caors/math.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/serialization/json.h"
-#include "caors/serialization/math_records.h"
 #include "caors/serialization/messagepack.h"
 
 #include <catch2/catch_all.hpp>
@@ -16,7 +16,7 @@ TEST_CASE("数学记录提供稳定字段、类型身份和矩阵列序", "[seri
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(integration::register_math_records(types));
   auto registry = types.build().value();
   auto vector = registry.resolve<glm::vec3>();
   auto matrix = registry.resolve<glm::mat3>();
@@ -95,7 +95,7 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(integration::register_math_records(types));
   auto registry = types.build().value();
   auto type = registry.resolve<transform>();
   ser::plan_set_builder plans{registry};
@@ -115,12 +115,12 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   }
   transform restored;
   SECTION("覆盖嵌套字段并从补丁恢复原生变换") {
-    const core::value_path path{core::property_step{"translation"}, core::property_step{"x"}};
-    const auto edited = core::replace_path(value, path, core::value{8.0F}).value();
-    const auto changes = core::diff(value, edited);
+    const data::value_path path{data::property_step{"translation"}, data::property_step{"x"}};
+    const auto edited = data::replace_path(value, path, data::value{8.0F}).value();
+    const auto changes = data::diff(value, edited);
     REQUIRE(changes.size() == 1);
     CHECK(changes.front().path.size() == 2);
-    const auto patched = core::apply_patch(value, changes).value();
+    const auto patched = data::apply_patch(value, changes).value();
     REQUIRE(plan.restore_into(meta::make_any_ref(type, restored), patched));
     CHECK(restored.translation == vec3{8, -5, 7});
     CHECK(restored.scale == local.scale);
@@ -139,13 +139,20 @@ TEST_CASE("局部变换通过三个具名字段在 JSON 和 MessagePack 中往�
   CHECK(restored.rotation == local.rotation);
   CHECK(restored.scale == local.scale);
   CHECK(math::to_matrix(restored) == math::to_matrix(local));
+
+  // 游戏与编辑器共用存档注册代，读档后可直接用同一组属性修改对象。
+  const auto translation = type.find_property("translation");
+  const auto instance = meta::make_any_ref(type, restored);
+  REQUIRE(translation.try_get<vec3>(instance) == local.translation);
+  REQUIRE(translation.try_set(instance, vec3{7, 8, 9}));
+  CHECK(restored.translation == vec3{7, 8, 9});
 }
 
 TEST_CASE("双精度和整数数学记录在两种格式中保留标量精度", "[serialization][math]") {
   using namespace caors;
   namespace ser = serialization;
   meta::registry_builder types;
-  REQUIRE_FALSE(ser::register_math_records(types));
+  REQUIRE_FALSE(integration::register_math_records(types));
   auto registry = types.build().value();
   ser::plan_set_builder plans{registry};
   const auto operations = ser::plan_operation::capture | ser::plan_operation::restore_into;

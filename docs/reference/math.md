@@ -8,6 +8,12 @@
 
 数学值类型使用 C++ 标准库与 GLM。反射注册、序列化等运行期能力由上层按需包含对应适配头。
 
+## 只读取数学类型的名称与 GUID
+
+游戏可单独请求并链接 `caors::math_identity`，包含 `caors/integration/math_identity.h`。例如，`identity::declared_type_name<math::vec3>()` 返回 `caors.math.vec3`，`identity::declared_type_guid<math::vec3>()` 可在编译期读取已有的持久化 GUID。相同原生类型的别名（包括 `glm::vec3`）共享身份，单精度和双精度类型各有自己的 GUID。
+
+使用这些类型做身份查询或原生反射的翻译单元、宿主和插件，要在首次实例化前包含同一声明头。数学反射及数学存档适配已包含它；宿主和插件交换原生对象仍应遵守类型键绑定约定。[独立消费用例](../../tests/installed_package/math_identity_component/game.cpp)
+
 ## 头文件
 
 链接 `caors::caors` 后可通过 `<caors/math/config.h>` 使用固定版本的 GLM。该头检查紧凑 CPU 布局、右手坐标和零到一的裁剪深度。库和调用方须共用这些约定。根命名空间的矩阵别名直接使用 GLM 的紧凑方阵。[依赖与构建](../guides/third-party-dependencies.md)
@@ -35,8 +41,8 @@
 `types.h` 汇集基础类型别名。几何类型可分别包含 `geometry/` 下的 `aabb.h`、`sphere.h`、`plane.h`、`frustum.h`、`ray.h`、`triangle.h`。反射注册和序列化记录使用独立适配头：
 
 ```cpp
-#include <caors/registration/math.h>
-#include <caors/serialization/math_records.h>
+#include <caors/integration/math_meta.h>
+#include <caors/integration/math_serialization.h>
 ```
 
 ## 当前类型和模板别名
@@ -96,6 +102,8 @@ position += velocity * 0.016F;
 float distance = caors::math::length(position);
 caors::math::vec3 direction = caors::math::normalized(position);
 ```
+
+对于来自输入设备、资产或工具的浮点向量和四元数，可用 `math::try_normalize(value)`。成功返回单位方向或单位旋转；零输入、NaN 或无穷返回空。若游戏需要把微小输入视为零，调用方按自己的单位设置阈值。
 
 矩阵使用列主序，`m[col][row]` 访问指定元素。旧行主序数组逐元素按 `m[col][row] = old[row * N + col]` 迁移。用 `mat4{0}` 构造零矩阵，`mat4{1}` 构造单位矩阵。
 
@@ -165,6 +173,10 @@ caors::math::vec3 world_direction = caors::math::transform_direction(transform, 
 
 容差默认 `1e-5F`，须有限且非负。它同时约束单位基轴间的点积绝对值，以及重组后每列相对于原列长度的误差。零缩放、退化基轴、透视和超出容差的剪切均返回空。例如，父节点的非均匀缩放叠加子节点旋转后可能产生剪切，此时世界变换应保留为矩阵。
 
+正交相机参数来自编辑器时，可用 `math::try_orthographic(left, right, bottom, top, near_z, far_z)`。交换一对边界可翻转对应轴，适用于 Y 向下的视口或反向深度。任一对边界重合、输入非有限或矩阵系数超出浮点范围时返回空。
+
+编辑器可用 `math::try_perspective(fov_y, aspect, near_z, far_z)` 校验透视相机。垂直视场角须在 0 到 π 弧度之间（开区间），宽高比和近面距离须为有限正数，远面距离须大于近面。输入无效或矩阵系数无法表示时返回空，成功时可直接使用返回的矩阵渲染。
+
 透视投影的 `far_z` 可传 `std::numeric_limits<float>::infinity()`（双精度用 `double`），`near_z` 仍须为有限正数。`perspective()` 和 `perspective_view_projection()` 均支持这种用法。深度随距离趋近 1；提取出的远平面法线为零，点、球和包围盒继续按近面及四个侧面裁剪。
 
 省略投影模板参数时使用右手系和 `[0, 1]` 深度。也可显式选择手系和裁剪深度：
@@ -214,6 +226,8 @@ caors::math::vec3 screen =
     caors::math::project_point<clip_depth::zero_to_one>(vp, viewport, world);
 ```
 
+HUD 或编辑器可以用 `try_project_point(vp, viewport, world, screen)` 处理可能落在相机平面上的点。当齐次 `w` 太接近零、视口或深度跨度退化、坐标或结果非有限时，函数返回 `false` 并把 `screen` 清零。成功表示可以进行透视除法，屏幕外和相机背后的点也可能成功；是否绘制由调用方按可见性决定。负视口高度与反向深度区间均可使用。
+
 如果反投影在热点循环中使用，推荐先对 view-projection 求逆并复用结果：
 
 ```cpp
@@ -231,8 +245,8 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 ### 冻结计划的具名记录
 
-在创建游戏配置的注册代时，包含 `caors/serialization/math_records.h` 并调用
-`serialization::register_math_records(builder)`。它登记单精度局部变换、十四组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
+游戏在 CMake 中请求 `COMPONENTS math_serialization`，链接 `caors::math_serialization`。在创建游戏配置的注册代时，包含 `caors/integration/math_serialization.h` 并调用
+`integration::register_math_records(builder)`。登记使用调用模块的原生类型编号。宿主和插件需要按具体数学类型交换对象时，在各自首次使用前绑定同一类型键。它登记单精度局部变换、十四组单双精度数学类型，以及八种 32 位整数类型（`ivec2/3/4`、`uvec2/3/4`、`irect`、`iaabb`）。每个不同的原生类型都有固定 GUID 和局部版本 1。同一形状的不同精度使用相同字段名，按各自的标量类型读写。
 相机示例把这些记录与业务类型一起冻结，用同一计划写出并恢复配置。[相机配置示例](../../examples/math/serialization.cpp)
 
 向量、四元数使用 `x/y/z/w` 中对应的具名分量。矩形、包围盒、射线、球体、平面和视锥使用各自的具名字段。
@@ -241,33 +255,23 @@ frustum，裁剪一组 AABB，再把可见对象中心点投影到屏幕并反�
 
 ### 反射属性注册
 
-`caors/registration/math.h` 提供 `caors::math::register_meta_types(registry)`，将内建数学值类型登记到指定实例。重复调用保留该实例中已有的登记。
+编辑器在 CMake 中请求组件 `math_meta`，链接 `caors::math_meta`。在宿主构建注册表时调用一次：
 
 ```cpp
-caors::error status = caors::math::register_meta_types(registry);
+caors::meta::registry_builder builder;
+if (auto status = caors::integration::register_math_types(builder))
+  return status;
+// 业务类型也在此阶段登记，最后统一 build()。
+auto registry = builder.build();
 ```
 
-默认批量注册只注册 float 短名类型，避免把所有标量组合自动塞进目标 registry。需要 double/int
-别名时，显式调用对应模板注册函数：
+批量入口登记单精度数学类型和 `transform`。需要额外类型时，在冻结前调用
+`integration::register_math_type<math::dvec3>(builder)` 等单类型入口。两种入口都采用内建名称与稳定 GUID。
+重复登记或遇到冲突时检查返回值，创建新构建器后重试。调用方持有冻结代期间，可读取和写入原生对象的反射属性。
 
-```cpp
-caors::math::register_vec3<double>(registry);        // caors.math.dvec3
-caors::math::register_vec2<std::int32_t>(registry);  // caors.math.ivec2
-```
-
-float 默认注册内容：
-
-- `vec2`、`vec3`、`vec4`：注册 `x/y/z/w` 分量属性。
-- `quat`：注册 `(x, y, z, w)` 分量属性，其中 `w` 是标量部分。
-- `transform` 的反射和持久化共用三个字段名。`translation` 和 `scale` 使用三维向量，`rotation` 使用四元数。
-- `rect`：注册 `position` 和 `size` 属性。
-- `aabb`：注册 `min` 和 `max` 属性。
-- `ray`：注册 `origin` 和 `direction` 属性。
-- `sphere`：注册 `center` 和 `radius` 属性。
-- `plane`：注册 `normal` 和 `distance` 属性。
-- `frustum`：注册 `left/right/bottom/top/near/far` 六个裁剪平面属性。
-- `triangle` 注册 `a`、`b`、`c` 三个顶点属性。
-- `mat2/3/4` 在旧反射注册入口只登记类型身份。持久化矩阵时使用上面的冻结记录，列名和列内分量共同定义元素位置。
+游戏通过反射恢复存档中的原生对象时，每代只调用一次上面的 `integration::register_math_records(builder)`。
+它一次提供相同的字段描述和版本 1 存档元数据，编辑器也可在这一代修改对象。
+仅将 JSON 或 MessagePack 解析为逻辑值时无需登记数学类型。只做数学计算时链接 `caors::math` 即可。
 
 ## 当前边界
 
