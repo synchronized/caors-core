@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/method/overload_set_data.h"
+#include "caors/meta/detail/overload_set_data.h"
 
 #include "caors/containers/small_vector.h"
 #include "caors/meta/detail/temporary_memory.h"

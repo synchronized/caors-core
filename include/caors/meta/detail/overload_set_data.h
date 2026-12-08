@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/memory/default_resource.h"
-#include "caors/meta/detail/method/data.h"
+#include "caors/meta/detail/method_data.h"
 #include "caors/meta/method.h"
 
 namespace caors::meta::detail {

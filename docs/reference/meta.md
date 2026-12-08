@@ -434,7 +434,7 @@ registry 重复遇到同一 `type_id` 时还会逐项比较布局、值操作可
 覆盖标准绑定的元素映射、键视图或类型配置后，原模型的批量操作自动失效；适配器可以在绑定上提供自己的选择函数。
 手工装配绑定时，`data.select_bulk(binding)` 可返回本绑定的操作表，或返回空指针表示不提供。映射和集合的整批恢复需要同时提供 `first_duplicate` 与 `replace`，前者使用目标容器的键等价规则，返回首个冲突下标或键数。身份序列的 `data.select_replace(sequence, identity)` 还接收位置绑定，只有两者描述同一组元素时才应返回安装函数。自定义表及其回调应活过借用该绑定的注册代。调用方和共享库须用同一版能力头文件重新编译。
 
-`meta/detail/type/descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type/data.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
+`meta/detail/type/descriptor_model.h` 从 C++ 类型生成原生描述。`meta/detail/type_data.h` 定义注册代拥有的记录。`meta::type` 同时借用原生描述、可选注册记录及所属注册表。保留跨调用使用的注册代视图时，调用方须持有对应的 `registry_ref`。
 
 #### 能力协议与绑定
 

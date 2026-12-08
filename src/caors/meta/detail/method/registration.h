@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "caors/meta/detail/method/overload_set_data.h"
-#include "caors/meta/detail/type/data.h"
+#include "caors/meta/detail/overload_set_data.h"
+#include "caors/meta/detail/type_data.h"
 
 #include <algorithm>
 #include <utility>

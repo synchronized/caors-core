@@ -7,7 +7,7 @@
 #include "caors/meta/error.h"
 #include "meta_property_test_support.h"
 
-#include "caors/meta/detail/method/overload_set_data.h"
+#include "caors/meta/detail/overload_set_data.h"
 
 namespace caors::tests::meta_method {
 

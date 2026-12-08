@@ -5,7 +5,7 @@
 #include "caors/meta/value/detail/any_construction.h"
 #include "caors/meta/registry_ref.h"
 
-#include "caors/meta/detail/construction/data.h"
+#include "caors/meta/detail/construction_data.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/native_type_ops.h"
 

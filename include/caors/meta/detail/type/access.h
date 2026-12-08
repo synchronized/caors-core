@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/type/data.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/type.h"
 
 namespace caors::meta::detail {

@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/meta/detail/type/descriptor_model.h"
-#include "caors/meta/detail/type/view.h"
+#include "caors/meta/detail/type/resolve_native_type.h"
 
 namespace caors::meta {
 

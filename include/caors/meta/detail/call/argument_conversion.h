@@ -9,7 +9,7 @@
 #include "caors/meta/cap/argument_conversion.h"
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/detail/type/access.h"
-#include "caors/meta/detail/type/view.h"
+#include "caors/meta/detail/type/resolve_native_type.h"
 
 #include <charconv>
 #include <cmath>

@@ -5,7 +5,7 @@
 
 #include "caors/meta/detail/type/access.h"
 #include "detail/method/access.h"
-#include "detail/module/data.h"
+#include "detail/module_data.h"
 #include "detail/property/access.h"
 
 namespace caors::meta {

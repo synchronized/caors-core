@@ -4,7 +4,7 @@
 #pragma once
 
 #include "caors/meta/cap/binding.h"
-#include "caors/meta/detail/type/data.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/error.h"
 
 namespace caors::meta::detail {

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/method/data.h"
+#include "caors/meta/detail/method_data.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registration/method_options.h"
 

@@ -8,9 +8,9 @@
 #include "caors/memory/resource.h"
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
-#include "caors/meta/detail/type/data.h"
+#include "caors/meta/detail/type_data.h"
 #include "caors/meta/registry.h"
-#include "module/data.h"
+#include "module_data.h"
 
 #include <atomic>
 #include <functional>

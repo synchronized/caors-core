@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 CAORS contributors
 
-#include "caors/meta/detail/method/data.h"
+#include "caors/meta/detail/method_data.h"
 #include "caors/meta/detail/temporary_memory.h"
 
 namespace caors::meta::detail {

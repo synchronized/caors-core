@@ -3,7 +3,7 @@
 
 #include "support/benchmark_support.h"
 
-#include "caors/meta/detail/method/data.h"
+#include "caors/meta/detail/method_data.h"
 #include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/detail/property_data.h"
 #include "caors/meta/property_accessor.h"
