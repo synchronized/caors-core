@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+## v0.10.0 — 2026-12-08（alpha 源码）
+
 - Meta 移除 `registration_errc::already_exists`。检查注册冲突的代码应按实际返回的 `duplicate_id`、`duplicate_name` 等具体错误处理。数字 6 为旧诊断保留，序列化仍使用自己的 `serialization::errc::already_exists`。
 
 - 普通与调试跟踪资源的累计次数和字节改为 64 位饱和计数，调试违规次数同样饱和。32 位宿主及插件须随 Runtime 重编统计结构和资源类型。

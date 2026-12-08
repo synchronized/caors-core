@@ -19,7 +19,7 @@
 
 ## 已退役的公开接口
 
-`field_reader` 和 `field_writer` 各移除了字典、条目、键和值的八个 `begin/end` 回调。随之删除 JSON 读端的字典扫描与上下文栈，以及 MessagePack 写端的字典阶段状态。自定义后端迁移见[变更记录](../../CHANGELOG.md#unreleased)。
+`field_reader` 和 `field_writer` 各移除了字典、条目、键和值的八个 `begin/end` 回调。随之删除 JSON 读端的字典扫描与上下文栈，以及 MessagePack 写端的字典阶段状态。自定义后端迁移见[变更记录](../../CHANGELOG.md)。
 
 ## 已确认的公开接口取舍
 
