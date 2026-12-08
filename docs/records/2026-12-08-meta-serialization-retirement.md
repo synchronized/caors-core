@@ -17,11 +17,14 @@
 | `meta::detail::make_type_data<T>` 的四个重载 | 两个字符串视图重载只转调另外两个重载。构建器和注册表均无调用，去掉后候选构造只需要类型 ID、名称和内存资源。 |
 | `meta::detail::registry_access::state_resource` | 仓内只找到定义。注册表仍持有管理自身状态的资源，构建器通过现有资源接口构造候选。 |
 
+## 已退役的公开接口
+
+`field_reader` 和 `field_writer` 各移除了字典、条目、键和值的八个 `begin/end` 回调。随之删除 JSON 读端的字典扫描与上下文栈，以及 MessagePack 写端的字典阶段状态。自定义后端迁移见[变更记录](../../CHANGELOG.md#unreleased)。
+
 ## 需要决定的公开接口
 
 | 候选 | 代码证据与建议 |
 | --- | --- |
-| 字段后端的 `begin/end_dictionary`、`begin/end_entry`、`begin/end_key`、`begin/end_value` | 八个操作名分别出现在 `field_reader` 和 `field_writer`。仓内只有虚函数声明、基类默认实现和具体后端实现。冻结 Plan 通过逻辑 Map 采集与恢复，JSON 和 MessagePack 值编码器各自处理 Map。建议 v0.10 移除这组字段级回调，保留 Map 存档能力。自定义后端的直接调用和 `override` 需迁移；删除虚函数会改变虚表布局，旧插件需重新编译。若游戏仍要手动流式收发字典，应先给出调用方，再决定接口。 |
 | `meta::registration_errc::already_exists` | 值为 6，Meta 仅在错误分类中把它转成文本。实际冲突返回具体的重复项错误。建议移除枚举名并保留数值空位；若需让仅存数字的诊断继续显示旧文本，可保留该数字到文本的映射。序列化的同名错误在 Plan 编译与 Map 恢复中均有返回点。 |
 | `cap::proxy` 中的 `dispatch_type`、`slot_type`、`free_function_dispatch` | 仓内没有按这些名字读取别名或实例化适配器。前两者供模板作者做类型查询，后者是反射参考中明确列出的自由函数扩展入口。建议本轮保留，待确定是否只支持通过具名 facade 宏扩展时一起取舍。 |
 
@@ -36,3 +39,5 @@
 ## 本机验证
 
 Windows clang-cl Release 构建成功。覆盖 Meta、注册、序列化、组件消费、插件寿命、公共头和场景宿主的 44 项 CTest 全部通过，另有 2 项头文件依赖检查通过。Emscripten 静态 Release 通过 `caors.web.protocol`。本次验证使用当前头文件重新构建调用模块；旧二进制插件兼容性未验证。
+
+移除字段字典回调后，在 Windows clang-cl Release 重新构建，序列化、组件消费、插件寿命、场景宿主、公共头和依赖边界共 17 项 CTest 全部通过。其中包含[原生映射的采集与恢复](../../tests/serialization/container/associative_test.cpp)和[JSON、MessagePack 的 Map 键及往返](../../tests/serialization/messagepack/map_key_test.cpp)。

@@ -317,8 +317,7 @@ field_reader::field_reader(std::string_view text, options options,
                                                     : &memory::default_resource()),
       root_{0, text.size(), true},
       object_stack_(memory::allocator<object_context>{scratch_resource_}),
-      array_stack_(memory::allocator<array_context>{scratch_resource_}),
-      dictionary_stack_(memory::allocator<dictionary_context>{scratch_resource_}) {
+      array_stack_(memory::allocator<array_context>{scratch_resource_}) {
   // 子节点的区间已去除空白，根标量也遵循相同约定。
   constexpr std::string_view whitespace = " \t\n\r";
   const auto first = text.find_first_not_of(whitespace);
@@ -413,91 +412,6 @@ error field_reader::begin_element(std::size_t index) {
   }
 
   array_stack_.back().current = &array_stack_.back().elements[index];
-  return {};
-}
-
-error field_reader::begin_dictionary(std::size_t& size) {
-  const json_span* value = current_span();
-  if (value == nullptr || !value->valid) {
-    return invalid_json();
-  }
-
-  dictionary_context context{scratch_resource_};
-  const error status = scan_dictionary(*value, context.entries, current_container_depth() + 1U);
-  if (status) {
-    return status;
-  }
-
-  size = context.entries.size();
-  dictionary_stack_.push_back(std::move(context));
-  return {};
-}
-
-error field_reader::begin_entry(std::size_t index) {
-  if (dictionary_stack_.empty() || dictionary_stack_.back().entry != nullptr ||
-      dictionary_stack_.back().current.valid || index >= dictionary_stack_.back().entries.size()) {
-    return invalid_json();
-  }
-
-  dictionary_stack_.back().entry = &dictionary_stack_.back().entries[index];
-  return {};
-}
-
-error field_reader::begin_key() {
-  if (dictionary_stack_.empty() || dictionary_stack_.back().entry == nullptr ||
-      dictionary_stack_.back().current.valid) {
-    return invalid_json();
-  }
-
-  dictionary_stack_.back().current = dictionary_stack_.back().entry->key;
-  return {};
-}
-
-error field_reader::end_key() {
-  if (dictionary_stack_.empty() || !dictionary_stack_.back().current.valid) {
-    return invalid_json();
-  }
-
-  dictionary_stack_.back().current = {};
-  return {};
-}
-
-error field_reader::begin_value() {
-  if (dictionary_stack_.empty() || dictionary_stack_.back().entry == nullptr ||
-      dictionary_stack_.back().current.valid) {
-    return invalid_json();
-  }
-
-  dictionary_stack_.back().current = dictionary_stack_.back().entry->value;
-  return {};
-}
-
-error field_reader::end_value() {
-  if (dictionary_stack_.empty() || !dictionary_stack_.back().current.valid) {
-    return invalid_json();
-  }
-
-  dictionary_stack_.back().current = {};
-  return {};
-}
-
-error field_reader::end_entry() {
-  if (dictionary_stack_.empty() || dictionary_stack_.back().entry == nullptr ||
-      dictionary_stack_.back().current.valid) {
-    return invalid_json();
-  }
-
-  dictionary_stack_.back().entry = nullptr;
-  return {};
-}
-
-error field_reader::end_dictionary() {
-  if (dictionary_stack_.empty() || dictionary_stack_.back().entry != nullptr ||
-      dictionary_stack_.back().current.valid) {
-    return invalid_json();
-  }
-
-  dictionary_stack_.pop_back();
   return {};
 }
 
@@ -655,10 +569,6 @@ const field_reader::json_span* field_reader::current_span() const noexcept {
     }
   };
 
-  if (!dictionary_stack_.empty() && dictionary_stack_.back().current.valid) {
-    select_span(&dictionary_stack_.back().current);
-  }
-
   if (!object_stack_.empty() && object_stack_.back().current != nullptr &&
       object_stack_.size() > array_stack_.size()) {
     select_span(&object_stack_.back().current->value);
@@ -722,32 +632,6 @@ error field_reader::scan_array(json_span span, caors::containers::vector<json_sp
   return {};
 }
 
-error field_reader::scan_dictionary(json_span span,
-                                    caors::containers::vector<dictionary_entry>& entries,
-                                    std::size_t depth) const {
-  caors::containers::vector<json_span> elements{memory::allocator<json_span>{scratch_resource_}};
-  error status = scan_array(span, elements, depth);
-  if (status) {
-    return status;
-  }
-
-  entries.reserve(elements.size());
-  for (json_span entry_span : elements) {
-    caors::containers::vector<json_span> pair{memory::allocator<json_span>{scratch_resource_}};
-    status = scan_array(entry_span, pair, depth + 1U);
-    if (status) {
-      return status;
-    }
-    if (pair.size() != 2U) {
-      return invalid_json();
-    }
-
-    entries.push_back(dictionary_entry{pair[0], pair[1]});
-  }
-
-  return {};
-}
-
 error field_reader::read_string_span(json_span span, containers::string& value) const {
   containers::string decoded;
   json_span_cursor cursor{text_, options_, span.begin, span.end, scratch_resource_};
@@ -771,7 +655,7 @@ error field_reader::read_number_span(json_span span, bool& floating,
 }
 
 std::size_t field_reader::current_container_depth() const noexcept {
-  return object_stack_.size() + array_stack_.size() + dictionary_stack_.size();
+  return object_stack_.size() + array_stack_.size();
 }
 
 } // namespace caors::serialization::json

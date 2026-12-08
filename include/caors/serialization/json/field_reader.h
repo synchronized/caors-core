@@ -26,14 +26,6 @@ public:
   [[nodiscard]] error begin_field(const field_schema& field) override;
   [[nodiscard]] error begin_array(std::size_t& size) override;
   [[nodiscard]] error begin_element(std::size_t index) override;
-  [[nodiscard]] error begin_dictionary(std::size_t& size) override;
-  [[nodiscard]] error begin_entry(std::size_t index) override;
-  [[nodiscard]] error begin_key() override;
-  [[nodiscard]] error end_key() override;
-  [[nodiscard]] error begin_value() override;
-  [[nodiscard]] error end_value() override;
-  [[nodiscard]] error end_entry() override;
-  [[nodiscard]] error end_dictionary() override;
   [[nodiscard]] error read_bool(bool& value) override;
   [[nodiscard]] error read_i64(std::int64_t& value) override;
   [[nodiscard]] error read_u64(std::uint64_t& value) override;
@@ -74,28 +66,11 @@ private:
     const json_span* current = nullptr;
   };
 
-  struct dictionary_entry {
-    json_span key{};
-    json_span value{};
-  };
-
-  struct dictionary_context {
-    explicit dictionary_context(memory::memory_resource* resource)
-        : entries(memory::allocator<dictionary_entry>{resource}) {}
-
-    caors::containers::vector<dictionary_entry> entries;
-    const dictionary_entry* entry = nullptr;
-    json_span current{};
-  };
-
   [[nodiscard]] const json_span* current_span() const noexcept;
   [[nodiscard]] error scan_object(json_span span, caors::containers::vector<object_member>& members,
                                   std::size_t depth) const;
   [[nodiscard]] error scan_array(json_span span, caors::containers::vector<json_span>& elements,
                                  std::size_t depth) const;
-  [[nodiscard]] error scan_dictionary(json_span span,
-                                      caors::containers::vector<dictionary_entry>& entries,
-                                      std::size_t depth) const;
   [[nodiscard]] error read_string_span(json_span span, containers::string& value) const;
   [[nodiscard]] error read_number_span(json_span span, bool& floating,
                                        std::string_view& value) const;
@@ -107,7 +82,6 @@ private:
   json_span root_{};
   caors::containers::vector<object_context> object_stack_;
   caors::containers::vector<array_context> array_stack_;
-  caors::containers::vector<dictionary_context> dictionary_stack_;
 };
 
 } // namespace caors::serialization::json

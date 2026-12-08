@@ -508,7 +508,7 @@ struct sequence_traits<my_sequence<T>> {
 }
 ```
 
-当前 JSON 字段后端 使用 `[[key, value], ...]` 的 pair 数组表示字典，因此可以支持非字符串 key。
+游戏保存或加载原生映射时，通过冻结 Plan 处理；已有 `data::value` Map 可直接交给 JSON 或 MessagePack 的值编解码接口。
 独立 pair 和 tuple 的存档形状见[元组的持久化](#元组的持久化)。
 
 冻结 Plan 的分支存档使用稳定标签。[Variant](#plan-中的-variant) 说明类型登记和分支切换。

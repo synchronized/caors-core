@@ -9,6 +9,8 @@
 
 ## Unreleased
 
+- 序列化字段读写器移除字典、条目、键和值的八个 `begin/end` 回调。自定义字段后端应删除相应的 `override`，使用这些类的宿主和插件须随 Runtime 重编。存档 Map 使用冻结 Plan 或逻辑值编解码。[序列化参考](docs/reference/serialization.md#容器和分支的存档表示)
+
 - Meta 移除延迟注册队列和 `registry.init()`。宿主直接调用模块注册函数，用 `validate()` 校验或用 `freeze()` 结束写入。[升级指南](docs/guides/upgrade-v0-10.md#直接调用模块注册函数)
 
 - Meta 统一用 `make_any<T>(args...)` 原位构造拥有值，用 `make_any(type)` 按运行期类型值初始化。旧的 `any::from` 和 `any::default_construct` 调用需要迁移。[升级指南](docs/guides/upgrade-v0-10.md#创建反射拥有值)

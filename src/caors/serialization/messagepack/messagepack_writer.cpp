@@ -123,18 +123,6 @@ public:
   enum class frame_kind {
     object,
     array,
-    dictionary,
-  };
-
-  enum class dictionary_phase {
-    idle,
-    entry,
-    key,
-    key_done,
-    key_closed,
-    value,
-    value_done,
-    value_closed,
   };
 
   struct frame {
@@ -144,7 +132,6 @@ public:
     std::size_t count = 0;
     bool slot_open = false;
     bool slot_written = false;
-    dictionary_phase dictionary_state = dictionary_phase::idle;
   };
 
   implementation() : implementation(nullptr) {}
@@ -217,15 +204,7 @@ public:
     }
 
     const frame& current = frames_.back();
-    switch (current.kind) {
-    case frame_kind::object:
-    case frame_kind::array:
-      return current.slot_open && !current.slot_written;
-    case frame_kind::dictionary:
-      return current.dictionary_state == dictionary_phase::key ||
-             current.dictionary_state == dictionary_phase::value;
-    }
-    return false;
+    return current.slot_open && !current.slot_written;
   }
 
   template <typename Emit> error scalar(Emit emit) {
@@ -244,26 +223,13 @@ public:
       return;
     }
     auto& current = frames_.back();
-    if (current.kind == frame_kind::dictionary) {
-      current.dictionary_state = current.dictionary_state == dictionary_phase::key
-                                     ? dictionary_phase::key_done
-                                     : dictionary_phase::value_done;
-    } else {
-      current.slot_written = true;
-      ++current.count;
-    }
+    current.slot_written = true;
+    ++current.count;
   }
 
   [[nodiscard]] static bool frame_complete(const frame& value) noexcept {
-    switch (value.kind) {
-    case frame_kind::object:
-      return !value.slot_open;
-    case frame_kind::array:
-      return !value.slot_open && value.count == value.expected_size;
-    case frame_kind::dictionary:
-      return value.dictionary_state == dictionary_phase::idle && value.count == value.expected_size;
-    }
-    return false;
+    return !value.slot_open &&
+           (value.kind == frame_kind::object || value.count == value.expected_size);
   }
 
   void reset() {
@@ -348,94 +314,6 @@ error messagepack::field_writer::begin_element(std::size_t index) {
   current.slot_open = true;
   current.slot_written = false;
   return {};
-}
-
-error messagepack::field_writer::begin_dictionary(std::size_t size) {
-  return implementation_->begin_container(implementation::frame_kind::dictionary, size);
-}
-
-error messagepack::field_writer::begin_entry(std::size_t index) {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::idle ||
-      index != current.count || index >= current.expected_size) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::entry;
-  return {};
-}
-
-error messagepack::field_writer::begin_key() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::entry) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::key;
-  return {};
-}
-
-error messagepack::field_writer::end_key() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::key_done) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::key_closed;
-  return {};
-}
-
-error messagepack::field_writer::begin_value() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::key_closed) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::value;
-  return {};
-}
-
-error messagepack::field_writer::end_value() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::value_done) {
-    return invalid_messagepack();
-  }
-  current.dictionary_state = implementation::dictionary_phase::value_closed;
-  return {};
-}
-
-error messagepack::field_writer::end_entry() {
-  if (implementation_->frames_.empty()) {
-    return invalid_messagepack();
-  }
-  implementation::frame& current = implementation_->frames_.back();
-  if (current.kind != implementation::frame_kind::dictionary ||
-      current.dictionary_state != implementation::dictionary_phase::value_closed) {
-    return invalid_messagepack();
-  }
-  ++current.count;
-  current.dictionary_state = implementation::dictionary_phase::idle;
-  return {};
-}
-
-error messagepack::field_writer::end_dictionary() {
-  return implementation_->end_container(implementation::frame_kind::dictionary);
 }
 
 error messagepack::field_writer::write_bool(bool value) {
