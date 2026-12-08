@@ -46,4 +46,17 @@ template <typename Parameter> decltype(auto) argument_value(const argument& valu
   }
 }
 
+// 拥有的候选值可直接移动，借用实参则遵循调用方授予的移动权限。
+template <typename Parameter> decltype(auto) argument_value(any& candidate) {
+  using value_type = std::remove_cvref_t<Parameter>;
+  if constexpr (std::is_lvalue_reference_v<Parameter> &&
+                !std::is_const_v<std::remove_reference_t<Parameter>>)
+    return *candidate.try_cast<value_type>();
+  else if constexpr (std::is_lvalue_reference_v<Parameter> ||
+                     (!std::is_reference_v<Parameter> && !std::is_move_constructible_v<value_type>))
+    return *candidate.try_cast<const value_type>();
+  else
+    return std::move(*candidate.try_cast<value_type>());
+}
+
 } // namespace caors::meta::detail
