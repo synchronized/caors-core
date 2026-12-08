@@ -25,8 +25,8 @@ module_builder& module_builder::property(std::string_view name, Property* value)
   return *this;
 }
 
-template <typename Return, typename... Arguments>
-module_builder& module_builder::function(std::string_view name, Return (*function)(Arguments...)) {
+template <typename Return, typename... Parameters>
+module_builder& module_builder::function(std::string_view name, Return (*function)(Parameters...)) {
   const auto target = writable_registry();
   if (!target) {
     return *this;

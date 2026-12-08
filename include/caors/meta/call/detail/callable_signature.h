@@ -7,34 +7,34 @@
 
 namespace caors::meta::detail {
 
-template <typename Return, typename... Arguments> struct function_signature {
+template <typename Return, typename... Parameters> struct function_signature {
   using return_type = Return;
 };
 
 template <typename Signature> struct callable_signature;
 
-template <typename Class, typename Return, typename... Arguments>
-struct callable_signature<Return (Class::*)(Arguments...) const> {
+template <typename Class, typename Return, typename... Parameters>
+struct callable_signature<Return (Class::*)(Parameters...) const> {
   using class_type = Class;
-  using type = function_signature<Return, Arguments...>;
+  using type = function_signature<Return, Parameters...>;
 };
 
-template <typename Class, typename Return, typename... Arguments>
-struct callable_signature<Return (Class::*)(Arguments...) const noexcept> {
+template <typename Class, typename Return, typename... Parameters>
+struct callable_signature<Return (Class::*)(Parameters...) const noexcept> {
   using class_type = Class;
-  using type = function_signature<Return, Arguments...>;
+  using type = function_signature<Return, Parameters...>;
 };
 
-template <typename Class, typename Return, typename... Arguments>
-struct callable_signature<Return (Class::*)(Arguments...)> {
+template <typename Class, typename Return, typename... Parameters>
+struct callable_signature<Return (Class::*)(Parameters...)> {
   using class_type = Class;
-  using type = function_signature<Return, Arguments...>;
+  using type = function_signature<Return, Parameters...>;
 };
 
-template <typename Class, typename Return, typename... Arguments>
-struct callable_signature<Return (Class::*)(Arguments...) noexcept> {
+template <typename Class, typename Return, typename... Parameters>
+struct callable_signature<Return (Class::*)(Parameters...) noexcept> {
   using class_type = Class;
-  using type = function_signature<Return, Arguments...>;
+  using type = function_signature<Return, Parameters...>;
 };
 
 template <typename Callable>

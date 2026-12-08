@@ -180,13 +180,14 @@ public:
     }
 
     /** @brief 登记精确构造签名，返回借用该声明的注解代理。 */
-    template <typename... A> construction_proxy constructor() {
+    template <typename... Parameters> construction_proxy constructor() {
       if (!can_edit())
         return {*this, 0};
-      return add_construction(detail::construction_data::make<T, A...>(*pending_.resource()));
+      return add_construction(
+          detail::construction_data::make<T, Parameters...>(*pending_.resource()));
     }
-    template <typename... A, typename M> type_registration& constructor(M&& annotation) {
-      return constructor<A...>()(std::forward<M>(annotation));
+    template <typename... Parameters, typename M> type_registration& constructor(M&& annotation) {
+      return constructor<Parameters...>()(std::forward<M>(annotation));
     }
 
     /** @brief 登记返回 T 或 result<T,E> 的工厂，注解仅作用于选中的函数。 */

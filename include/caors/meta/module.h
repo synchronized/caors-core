@@ -70,8 +70,8 @@ class CAORS_API module_builder final {
 public:
   template <typename Property> module_builder& property(std::string_view name, Property* value);
 
-  template <typename Return, typename... Arguments>
-  module_builder& function(std::string_view name, Return (*function)(Arguments...));
+  template <typename Return, typename... Parameters>
+  module_builder& function(std::string_view name, Return (*function)(Parameters...));
 
   template <typename Callable>
     requires(!std::is_pointer_v<std::decay_t<Callable>> &&

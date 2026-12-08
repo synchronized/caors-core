@@ -158,11 +158,10 @@ auto status = registration.commit();
   `overload_set::invoke(...)`。
 - 需要区分匹配失败原因时使用 `overload_set::match(args, options)`。返回的 `method_match_result`
   可以区分未匹配、精确匹配、转换匹配和歧义匹配；旧 `resolve()` 仍保持只返回唯一匹配方法视图。
-- 方法可以显式注册参数名。默认调用和 `resolve(args)` 只按位置匹配；只有传入
-  `meta::argument_match_options` 并开启 `allow_named_arguments` 时，才会用命名参数按已注册参数名重排。
-- 方法可以显式注册尾部默认参数。默认调用和 `resolve(args)` 仍保持精确参数数量匹配；只有传入
-  `meta::argument_match_options` 并开启 `allow_default_arguments` 时，才会用已注册的尾部默认参数补齐缺失参数。
-  默认参数从右向左追加，由方法声明持有。位置调用和命名调用均按方法所属注册代只读借用默认值。
+- 反射签名用 `parameter` 表示形参，一次调用提供的值用 `argument` 表示实参。例如，登记 `spawn(int count)` 时用 `parameter_name("count")` 命名形参；调用时用 `narg("count", amount)` 把变量 `amount` 作为命名实参传入。
+  默认按位置匹配。启用 `argument_match_options::allow_named_arguments` 后，按已登记的形参名重排实参。
+- `default_argument(value)` 从最右侧形参开始向左登记默认实参，由方法声明持有。默认要求实参数量与形参数量相同。
+  启用 `argument_match_options::allow_default_arguments` 后，位置调用和命名调用均可按方法所属注册代只读借用默认值，补齐省略的实参。
   传入另一代创建的 `any` 后，来源注册表可在登记完成后释放。若该值使用了显式内存资源，资源须活过默认值。
 - 自由函数、静态函数、唯一 `operator()` 签名的 lambda 和函数对象不挂到 `meta::type` 上；它们通过
   `builder.module(name).function(...)` 注册为 module 级函数，调用时不需要传入 instance。

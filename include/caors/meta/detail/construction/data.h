@@ -20,19 +20,19 @@ struct construction_data {
       : owner_(owner), parameters_(parameters), invoke_(call), source_(source),
         metadata_(resource) {}
 
-  template <typename T, typename... A, typename Call>
+  template <typename T, typename... Parameters, typename Call>
   static construction_data describe(caors::memory::memory_resource& resource, Call call,
                                     construction_source source = construction_source::constructor);
 
-  template <typename T, typename... A>
+  template <typename T, typename... Parameters>
   static construction_data make(caors::memory::memory_resource& record_resource);
 
-  template <typename T, typename... A>
+  template <typename T, typename... Parameters>
   static construction_data make_constructor(caors::memory::memory_resource& record_resource);
 
-  template <typename T, auto Factory, typename R, typename... A>
+  template <typename T, auto Factory, typename R, typename... Parameters>
   static construction_data make_factory(caors::memory::memory_resource& record_resource,
-                                        R (*)(A...));
+                                        R (*)(Parameters...));
 
   type_id owner_;
   std::span<const parameter_descriptor> parameters_;

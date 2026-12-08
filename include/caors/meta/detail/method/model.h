@@ -35,7 +35,7 @@ template <typename Return, typename Call>
   }
 }
 
-template <typename Owner, bool IsConst, typename Callable, typename Return, typename... Args>
+template <typename Owner, bool IsConst, typename Callable, typename Return, typename... Parameters>
 struct method_model {
   template <std::size_t... I>
   static invoke_result invoke_impl(const Callable& callable, const registry* context,
@@ -43,13 +43,13 @@ struct method_model {
                                    std::index_sequence<I...>) {
     return invoke_native<Return>(context, [&]() -> decltype(auto) {
       if constexpr (std::is_void_v<Owner>) {
-        return std::invoke(callable, argument_value<Args>(arguments[I])...);
+        return std::invoke(callable, argument_value<Parameters>(arguments[I])...);
       } else if constexpr (IsConst) {
         return std::invoke(callable, *static_cast<const Owner*>(object),
-                           argument_value<Args>(arguments[I])...);
+                           argument_value<Parameters>(arguments[I])...);
       } else {
         auto* instance = const_cast<Owner*>(static_cast<const Owner*>(object));
-        return std::invoke(callable, *instance, argument_value<Args>(arguments[I])...);
+        return std::invoke(callable, *instance, argument_value<Parameters>(arguments[I])...);
       }
     });
   }
@@ -62,7 +62,7 @@ struct method_model {
         return invoke_result::failed(invoke_failure_reason::invocation_failed);
     }
     auto result =
-        invoke_impl(callable, context, object, arguments, std::index_sequence_for<Args...>{});
+        invoke_impl(callable, context, object, arguments, std::index_sequence_for<Parameters...>{});
     if (!result && result.failure_reason() == invoke_failure_reason::none)
       return invoke_result::failed(invoke_failure_reason::invocation_failed);
     return result;
@@ -87,45 +87,47 @@ struct method_model {
   }
 
   static const method_ops& operations() noexcept {
-    static const std::array<parameter_descriptor, sizeof...(Args)> parameters{
-        {{type_id_of<Args>(), parameter_mode_of<Args>()}...}};
-    static constexpr std::array<method_signature::resolve_type, sizeof...(Args)> types{
-        &resolve_native_type<Args>...};
+    static const std::array<parameter_descriptor, sizeof...(Parameters)> parameters{
+        {{type_id_of<Parameters>(), parameter_mode_of<Parameters>()}...}};
+    static constexpr std::array<method_signature::resolve_type, sizeof...(Parameters)> types{
+        &resolve_native_type<Parameters>...};
     static const method_ops ops{
         {resolver<Owner>(), resolver<Return>(), return_kind(), IsConst, parameters, types},
-        &arguments_rank<Args...>,
-        &prepare_arguments<Args...>,
+        &arguments_rank<Parameters...>,
+        &prepare_arguments<Parameters...>,
         &invoke};
     return ops;
   }
 };
 
-template <typename Class, typename Return, typename... Args>
-[[nodiscard]] method_data make_method_data(string_name name, Return (Class::*member)(Args...),
+template <typename Class, typename Return, typename... Parameters>
+[[nodiscard]] method_data make_method_data(string_name name, Return (Class::*member)(Parameters...),
                                            memory::memory_resource* resource = nullptr) {
-  using model = method_model<Class, false, decltype(member), Return, Args...>;
+  using model = method_model<Class, false, decltype(member), Return, Parameters...>;
   return {name, model::operations(), member, resource};
 }
 
-template <typename Class, typename Return, typename... Args>
-[[nodiscard]] method_data make_method_data(string_name name, Return (Class::*member)(Args...) const,
+template <typename Class, typename Return, typename... Parameters>
+[[nodiscard]] method_data make_method_data(string_name name,
+                                           Return (Class::*member)(Parameters...) const,
                                            memory::memory_resource* resource = nullptr) {
-  using model = method_model<Class, true, decltype(member), Return, Args...>;
+  using model = method_model<Class, true, decltype(member), Return, Parameters...>;
   return {name, model::operations(), member, resource};
 }
 
-template <typename Return, typename... Args>
-[[nodiscard]] method_data make_global_method_data(string_name name, Return (*function)(Args...),
+template <typename Return, typename... Parameters>
+[[nodiscard]] method_data make_global_method_data(string_name name,
+                                                  Return (*function)(Parameters...),
                                                   memory::memory_resource* resource) {
-  using model = method_model<void, true, decltype(function), Return, Args...>;
+  using model = method_model<void, true, decltype(function), Return, Parameters...>;
   return {name, model::operations(), function, resource};
 }
 
-template <typename Callable, typename Return, typename... Args>
+template <typename Callable, typename Return, typename... Parameters>
 [[nodiscard]] method_data make_callable_record(string_name name, Callable&& callable,
                                                memory::memory_resource* resource,
-                                               function_signature<Return, Args...>) {
-  using model = method_model<void, true, std::decay_t<Callable>, Return, Args...>;
+                                               function_signature<Return, Parameters...>) {
+  using model = method_model<void, true, std::decay_t<Callable>, Return, Parameters...>;
   return {name, model::operations(), std::forward<Callable>(callable), resource};
 }
 

@@ -60,18 +60,18 @@ template <typename Parameter>
 }
 
 // 空参数包展开后不会访问匹配选项或游标。
-template <typename... Arguments>
+template <typename... Parameters>
 [[nodiscard]] argument_match_rank
 arguments_rank(std::span<const argument> arguments,
                [[maybe_unused]] argument_resolution_options options = {}) {
-  if (arguments.size() != sizeof...(Arguments)) {
+  if (arguments.size() != sizeof...(Parameters)) {
     return argument_match_rank::none;
   }
 
   argument_match_rank result = argument_match_rank::exact;
   [[maybe_unused]] std::size_t index = 0;
   (([&] {
-     const argument_match_rank rank = argument_rank<Arguments>(arguments[index++], options);
+     const argument_match_rank rank = argument_rank<Parameters>(arguments[index++], options);
      if (rank == argument_match_rank::none) {
        result = argument_match_rank::none;
      } else if (rank == argument_match_rank::conversion && result == argument_match_rank::exact) {
@@ -83,21 +83,21 @@ arguments_rank(std::span<const argument> arguments,
   return result;
 }
 
-template <typename... Arguments>
+template <typename... Parameters>
 [[nodiscard]] caors::containers::vector<argument>
 prepare_arguments(std::span<const argument> arguments, caors::containers::vector<any>& owners,
                   argument_resolution_options options = {}) {
-  if (arguments.size() != sizeof...(Arguments)) {
+  if (arguments.size() != sizeof...(Parameters)) {
     return {};
   }
 
   caors::containers::vector<argument> result{memory::allocator<argument>{options.scratch_resource}};
-  result.reserve(sizeof...(Arguments));
+  result.reserve(sizeof...(Parameters));
   [[maybe_unused]] std::size_t index = 0;
   bool succeeded = true;
   (([&] {
      argument prepared =
-         prepare_argument<Arguments>(arguments[index++], options, owners, arguments.size());
+         prepare_argument<Parameters>(arguments[index++], options, owners, arguments.size());
      if (!prepared) {
        succeeded = false;
        return;

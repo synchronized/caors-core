@@ -34,29 +34,29 @@ struct const_member_getter_traits<Return (*)(const Class&) noexcept>
 
 template <typename Setter> struct member_setter_traits;
 
-template <typename Class, typename Return, typename Argument>
-struct member_setter_traits<Return (Class::*)(Argument)> {
+template <typename Class, typename Return, typename Parameter>
+struct member_setter_traits<Return (Class::*)(Parameter)> {
   using class_type = Class;
   using return_type = Return;
-  using argument_type = Argument;
-  using value_type = std::remove_cv_t<std::remove_reference_t<Argument>>;
+  using parameter_type = Parameter;
+  using value_type = std::remove_cv_t<std::remove_reference_t<Parameter>>;
 };
 
-template <typename Class, typename Return, typename Argument>
-struct member_setter_traits<Return (Class::*)(Argument) noexcept> {
+template <typename Class, typename Return, typename Parameter>
+struct member_setter_traits<Return (Class::*)(Parameter) noexcept> {
   using class_type = Class;
   using return_type = Return;
-  using argument_type = Argument;
-  using value_type = std::remove_cv_t<std::remove_reference_t<Argument>>;
+  using parameter_type = Parameter;
+  using value_type = std::remove_cv_t<std::remove_reference_t<Parameter>>;
 };
 
-template <typename Class, typename Return, typename Argument>
-struct member_setter_traits<Return (*)(Class&, Argument)>
-    : member_setter_traits<Return (Class::*)(Argument)> {};
+template <typename Class, typename Return, typename Parameter>
+struct member_setter_traits<Return (*)(Class&, Parameter)>
+    : member_setter_traits<Return (Class::*)(Parameter)> {};
 
-template <typename Class, typename Return, typename Argument>
-struct member_setter_traits<Return (*)(Class&, Argument) noexcept>
-    : member_setter_traits<Return (*)(Class&, Argument)> {};
+template <typename Class, typename Return, typename Parameter>
+struct member_setter_traits<Return (*)(Class&, Parameter) noexcept>
+    : member_setter_traits<Return (*)(Class&, Parameter)> {};
 
 template <typename Getter, typename Setter>
 struct accessor_types : const_member_getter_traits<Getter> {};
@@ -76,14 +76,14 @@ template <typename Getter, typename Setter> struct setter_modes {
                                             const value_type&>)
       return false;
     else
-      return std::is_reference_v<typename member_setter_traits<Setter>::argument_type> ||
+      return std::is_reference_v<typename member_setter_traits<Setter>::parameter_type> ||
              meta_copy_constructible<value_type>::value;
   }();
   static constexpr bool move_setter = [] {
     if constexpr (std::is_same_v<Setter, std::nullptr_t>)
       return false;
     else
-      return !std::is_lvalue_reference_v<typename member_setter_traits<Setter>::argument_type> &&
+      return !std::is_lvalue_reference_v<typename member_setter_traits<Setter>::parameter_type> &&
              std::is_invocable_v<Setter, typename member_setter_traits<Setter>::class_type&,
                                  value_type&&>;
   }();

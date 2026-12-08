@@ -15,23 +15,23 @@
 
 namespace caors::meta::registration {
 
-/** @brief 一条待写入的反射方法尾部默认参数。 */
+/** @brief 一条待写入的反射方法尾部默认实参。 */
 struct method_default_argument_entry {
   any value{};
 };
 
-/** @brief 一条待写入的反射方法参数名。参数名按从左到右的顺序追加。 */
+/** @brief 一条待写入的反射方法形参名。形参名按从左到右的顺序追加。 */
 struct method_parameter_name_entry {
   string_name name{};
   error status{};
 };
 
-/** @brief 接管默认值。多个默认值从方法最右侧的参数开始向左依次登记。 */
+/** @brief 接管默认值。多个默认值从方法最右侧的形参开始向左依次登记。 */
 [[nodiscard]] inline method_default_argument_entry default_argument(any value) {
   return method_default_argument_entry{std::move(value)};
 }
 
-/** @brief 复制原生值作为尾部默认参数，注册时检查其类型是否与对应形参匹配。 */
+/** @brief 复制原生值作为尾部默认实参，注册时检查其类型是否与对应形参匹配。 */
 template <typename Value>
 [[nodiscard]] method_default_argument_entry default_argument(Value&& value) {
   using value_type = std::remove_cvref_t<Value>;

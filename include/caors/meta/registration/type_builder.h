@@ -38,29 +38,29 @@ struct member_object_pointer_traits<Property Class::*> {
 
 template <typename Member> struct member_function_pointer_traits;
 
-template <typename Class, typename Return, typename... Arguments>
-struct member_function_pointer_traits<Return (Class::*)(Arguments...)> {
+template <typename Class, typename Return, typename... Parameters>
+struct member_function_pointer_traits<Return (Class::*)(Parameters...)> {
   using class_type = Class;
   using return_type = Return;
   static constexpr bool is_const = false;
 };
 
-template <typename Class, typename Return, typename... Arguments>
-struct member_function_pointer_traits<Return (Class::*)(Arguments...) const> {
+template <typename Class, typename Return, typename... Parameters>
+struct member_function_pointer_traits<Return (Class::*)(Parameters...) const> {
   using class_type = Class;
   using return_type = Return;
   static constexpr bool is_const = true;
 };
 
-template <typename Class, typename Return, typename... Arguments>
-struct member_function_pointer_traits<Return (Class::*)(Arguments...) noexcept> {
+template <typename Class, typename Return, typename... Parameters>
+struct member_function_pointer_traits<Return (Class::*)(Parameters...) noexcept> {
   using class_type = Class;
   using return_type = Return;
   static constexpr bool is_const = false;
 };
 
-template <typename Class, typename Return, typename... Arguments>
-struct member_function_pointer_traits<Return (Class::*)(Arguments...) const noexcept> {
+template <typename Class, typename Return, typename... Parameters>
+struct member_function_pointer_traits<Return (Class::*)(Parameters...) const noexcept> {
   using class_type = Class;
   using return_type = Return;
   static constexpr bool is_const = true;
@@ -193,17 +193,17 @@ public:
   }
 
   /** @brief 登记可由运行期参数调用的原生构造签名。 */
-  template <typename... Arguments> type_builder& constructor() {
+  template <typename... Parameters> type_builder& constructor() {
     if (status_)
       return *this;
-    if constexpr (std::is_constructible_v<value_type, Arguments...> &&
+    if constexpr (std::is_constructible_v<value_type, Parameters...> &&
                   std::is_nothrow_destructible_v<value_type> &&
-                  ((!std::is_volatile_v<std::remove_reference_t<Arguments>> &&
-                    !(std::is_rvalue_reference_v<Arguments> &&
-                      std::is_const_v<std::remove_reference_t<Arguments>>)) &&
+                  ((!std::is_volatile_v<std::remove_reference_t<Parameters>> &&
+                    !(std::is_rvalue_reference_v<Parameters> &&
+                      std::is_const_v<std::remove_reference_t<Parameters>>)) &&
                    ...)) {
       if (!pending_.add_construction(
-              meta::detail::construction_data::make_constructor<value_type, Arguments...>(
+              meta::detail::construction_data::make_constructor<value_type, Parameters...>(
                   *pending_.resource())))
         status_ = {meta::registration_errc::duplicate_component};
     } else {
