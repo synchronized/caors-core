@@ -51,13 +51,20 @@ TEST_CASE("make_any 在最终地址构造对象并区分存储资源和业务指
 #if CAORS_HAS_EXCEPTIONS
 TEST_CASE("make_any 构造失败时回收已分配的存储", "[meta]") {
   struct failed_value {
-    explicit failed_value(int code) { throw code; }
+    explicit failed_value(int code) {
+      if (code != 0)
+        throw code;
+    }
     failed_value(failed_value&&) = delete;
     ~failed_value() {}
   };
   caors::tracking_resource storage;
   CHECK_THROWS_AS(caors::meta::make_any<failed_value>(std::allocator_arg, &storage, 7), int);
   CHECK(storage.statistics().allocation_count == 1);
+  CHECK(storage.statistics().bytes_in_use == 0);
+  auto recovered = caors::meta::make_any<failed_value>(std::allocator_arg, &storage, 0);
+  REQUIRE(recovered.try_cast<failed_value>());
+  recovered.reset();
   CHECK(storage.statistics().bytes_in_use == 0);
 }
 #endif
