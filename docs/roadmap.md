@@ -21,7 +21,7 @@ CAORS 独立 Web 平台已交付；Gneiss 联调继续由关联计划跟踪，�
 
 ## Foundation 重构主线
 
-下一目标为 [v0.10.0 完整架构调整](versions/v0.10.0.md)，先验证模块依赖和独立消费，再按[开发计划](plans/greenfield-architecture.md)完成其余模块及整版验收。
+下一目标为 [v0.10.0 完整架构调整](versions/v0.10.0.md)，模块依赖与独立消费验证已完成，正在进行[整版验收](records/2026-12-08-v0-10-0-acceptance.md)。
 
 M00–M08 已随 [v0.9.0](versions/v0.9.0.md) 发布，包含 Platform MVP。M09 由 Gneiss 在实际接入时验证场景读入、异步资源、Jobs 更新和世界销毁。任务边界与前置条件见[开发计划](plans/foundation-redesign.md)。
 
