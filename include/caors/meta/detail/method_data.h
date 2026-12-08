@@ -117,7 +117,7 @@ struct method_data final {
                                                argument_resolution_options options = {}) const;
 
   [[nodiscard]] CAORS_API bool add_default_argument(any value);
-  [[nodiscard]] CAORS_API bool add_parameter_name(string_name name);
+  [[nodiscard]] CAORS_API bool add_parameter_name(string_name parameter_name);
 
 private:
   template <typename Arg>
