@@ -3,7 +3,7 @@
 
 #include "caors/memory.h"
 #include "caors/meta.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -109,7 +109,7 @@ TEST_CASE("meta type creation - explicit factory and default construction are in
           "[meta][type_creation]") {
   caors::meta::registry test_registry;
   const caors::error status =
-      caors::registration::type_<meta_factory_create_type>(test_registry,
+      caors::meta::registration::type_<meta_factory_create_type>(test_registry,
                                                            "caors.test.meta.factory_create")
           .factory(&construct_meta_factory_create_type, &destroy_meta_factory_create_type)
           .commit();
@@ -137,7 +137,7 @@ TEST_CASE("meta type creation - explicit factory and default construction are in
 TEST_CASE("meta type creation - value initializes a type without a registered constructor",
           "[meta][type_creation]") {
   caors::meta::registry test_registry;
-  const caors::error status = caors::registration::type_<meta_default_create_type>(
+  const caors::error status = caors::meta::registration::type_<meta_default_create_type>(
                                   test_registry, "caors.test.meta.default_create")
                                   .commit();
   CHECK_FALSE(status);
@@ -156,7 +156,7 @@ TEST_CASE("meta type creation - value initializes a type without a registered co
 
 TEST_CASE("meta type creation - reports non constructible types", "[meta][type_creation]") {
   caors::meta::registry test_registry;
-  const caors::error status = caors::registration::type_<meta_missing_create_type>(
+  const caors::error status = caors::meta::registration::type_<meta_missing_create_type>(
                                   test_registry, "caors.test.meta.missing_create")
                                   .commit();
   CHECK_FALSE(status);
@@ -170,7 +170,7 @@ TEST_CASE("meta type creation - reports non constructible types", "[meta][type_c
 
 TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_creation]") {
   caors::meta::registry test_registry;
-  const caors::error status = caors::registration::type_<meta_resource_factory_create_type>(
+  const caors::error status = caors::meta::registration::type_<meta_resource_factory_create_type>(
                                   test_registry, "caors.test.meta.resource_factory_create")
                                   .factory(&construct_meta_resource_factory_create_type,
                                            &destroy_meta_resource_factory_create_type)
@@ -201,7 +201,7 @@ TEST_CASE("meta type creation - keeps factory resource ownership", "[meta][type_
 
 TEST_CASE("meta type creation - uses registered constructor arguments", "[meta][type_creation]") {
   caors::meta::registry test_registry;
-  const caors::error status = caors::registration::type_<meta_constructor_create_type>(
+  const caors::error status = caors::meta::registration::type_<meta_constructor_create_type>(
                                   test_registry, "caors.test.meta.constructor_create")
                                   .constructor<int>()
                                   .commit();
@@ -231,7 +231,7 @@ TEST_CASE("meta type creation - uses registered constructor arguments", "[meta][
 
 TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][type_creation]") {
   caors::meta::registry test_registry;
-  const caors::error status = caors::registration::type_<meta_rvalue_constructor_create_type>(
+  const caors::error status = caors::meta::registration::type_<meta_rvalue_constructor_create_type>(
                                   test_registry, "caors.test.meta.rvalue_constructor_create")
                                   .constructor<int&&>()
                                   .commit();
@@ -261,7 +261,7 @@ TEST_CASE("meta type creation - supports rvalue constructor arguments", "[meta][
 TEST_CASE("meta type creation - selects constructor and factory independently",
           "[meta][type_creation]") {
   caors::meta::registry test_registry;
-  const caors::error status = caors::registration::type_<meta_factory_constructor_priority_type>(
+  const caors::error status = caors::meta::registration::type_<meta_factory_constructor_priority_type>(
                                   test_registry, "caors.test.meta.factory_constructor_priority")
                                   .factory(&construct_meta_factory_constructor_priority_type,
                                            &destroy_meta_factory_constructor_priority_type)
@@ -294,7 +294,7 @@ TEST_CASE("同参数数量的构造签名按类型与引用权限选择", "[meta
     int value;
   };
   caors::meta::registry registry;
-  REQUIRE_FALSE(caors::registration::type_<picked>(registry, "local.picked")
+  REQUIRE_FALSE(caors::meta::registration::type_<picked>(registry, "local.picked")
                     .constructor<int&>()
                     .constructor<float&&>()
                     .commit());
@@ -335,7 +335,7 @@ TEST_CASE("歧义的构造签名保留右值实参", "[meta][type_creation]") {
     explicit picked(const int&) {}
   };
   caors::meta::registry registry;
-  REQUIRE_FALSE(caors::registration::type_<picked>(registry, "local.ambiguous")
+  REQUIRE_FALSE(caors::meta::registration::type_<picked>(registry, "local.ambiguous")
                     .constructor<const int&>()
                     .constructor<int&&>()
                     .commit());

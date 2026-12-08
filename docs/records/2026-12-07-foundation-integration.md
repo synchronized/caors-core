@@ -356,3 +356,9 @@ Windows 共享库和单线程 Emscripten 静态库分别从新安装包构建原
 ### 类型声明名、组合名与注册名
 
 Windows x64 clang-cl 共享 Release 通过 Meta 的 type、registry、builder、module_lifetime 及 Registration 的 type_builder 五组测试。构造新用例时只预先驻留别名并锁定当前用量：用该别名注册容器成功，无上下文查询无法驻留原生组合名；恢复额度后，无上下文查询取得组合名，注册代仍返回原别名。现有用例同时覆盖声明冲突、两个注册代命名同一容器、编译器拼写兜底及额度恢复。单线程 Emscripten 静态 Release 的协议测试通过。[命名边界用例](../../tests/meta/type/type_test.cpp)
+
+### Meta 注册接口与安装消费
+
+Windows x64 的 clang-cl 共享 Release 构建通过 39 项公共头、Meta、注册、数学反射及序列化测试。独立工程从新安装的 SDK 注册结构体并按名查询其属性，同时检查旧顶级注册头已移除。四个受迁移影响的基准源文件通过编译。
+
+单线程 Web 静态 Release 安装包在独立工程中仅包含 `caors/meta/registration.h`，经批次提交结构体和枚举，在 Node 中按类型查询枚举并读取已登记的属性句柄。此次验证覆盖注册接口迁移，整版验收仍按版本计划执行。

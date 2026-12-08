@@ -5,7 +5,7 @@
 
 #include "caors/meta.h"
 #include "caors/meta/error.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/serialization.h"
 
 #include <catch2/catch_all.hpp>

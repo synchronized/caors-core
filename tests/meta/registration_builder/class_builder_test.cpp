@@ -10,7 +10,7 @@ using namespace test_meta;
 
 TEST_CASE("类型注册可以使用已声明的名称", "[meta]") {
   caors::meta::registry registry;
-  REQUIRE_FALSE(caors::registration::type_<named_field_value>(registry).commit());
+  REQUIRE_FALSE(caors::meta::registration::type_<named_field_value>(registry).commit());
   CHECK(registry.find_type<named_field_value>().name() == "caors.test.meta.named_field_value");
 }
 
@@ -49,7 +49,7 @@ using namespace test_meta;
 TEST_CASE("meta - registration builder infers built-in field types", "[meta]") {
   caors::meta::registry test_registry;
   const caors::error result =
-      caors::registration::type_<builder_actor>(test_registry, "caors.test.meta.builder_actor")
+      caors::meta::registration::type_<builder_actor>(test_registry, "caors.test.meta.builder_actor")
           .property("id", &builder_actor::id)
           .property("health", &builder_actor::health)
           .commit();
@@ -87,7 +87,7 @@ TEST_CASE("meta - registration builder resolves explicitly registered C++ field 
   require_registered_type<test_meta::named_field_value>(test_registry,
                                                         "caors.test.meta.named_field_value");
 
-  REQUIRE(caors::registration::type_<test_meta::named_field_owner>(
+  REQUIRE(caors::meta::registration::type_<test_meta::named_field_owner>(
               test_registry, "caors.test.meta.named_field_owner")
               .property("value", &test_meta::named_field_owner::value)
               .commit() == caors::error{});
@@ -113,11 +113,11 @@ using namespace test_meta;
 
 TEST_CASE("meta - registration builder resolves registered C++ field types", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<inventory>(test_registry, "caors.test.meta.inventory")
+  REQUIRE(caors::meta::registration::type_<inventory>(test_registry, "caors.test.meta.inventory")
               .property("count", &inventory::count)
               .commit() == caors::error{});
 
-  REQUIRE(caors::registration::type_<inventory_holder>(test_registry,
+  REQUIRE(caors::meta::registration::type_<inventory_holder>(test_registry,
                                                        "caors.test.meta.inventory_holder")
               .property("items", &inventory_holder::items)
               .commit() == caors::error{});

@@ -7,7 +7,7 @@
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -91,7 +91,7 @@ struct indirect_value_holder {
 
 template <typename T>
 void require_registered_type(caors::meta::registry& registry, std::string_view name) {
-  REQUIRE(type_result_ok(caors::registration::type_<T>(registry, name).commit()));
+  REQUIRE(type_result_ok(caors::meta::registration::type_<T>(registry, name).commit()));
 }
 
 inline void require_value_test_meta(caors::meta::registry& registry) {

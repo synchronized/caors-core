@@ -487,7 +487,7 @@ template <typename... Conventions> struct builder_state {
  * @brief 通过成员访问约定构建外部协议。
  *
  * `add_convention<Dispatch, Signature>` 增加一个成员访问约定，`build` 生成可直接用于
- * `registration::type_<T>("name").capability(Capability::model<T>::make())` 和
+ * `meta::registration::type_<T>(registry, "name").capability(Capability::model<T>::make())` 和
  * `any_ref::capability<Capability>()` 的 capability 类型。
  */
 class builder {

@@ -21,7 +21,7 @@ Base 状态入口是 `caors/base/error.h`。Meta 与序列化分别提供 `caors
 `commit()`、`validate()` 和批量注册返回的状态保留最先报告的失败。一个注册调用既可能遇到 Meta 身份冲突，也可能遇到序列化字段校验失败。旧代码中的 `status.domain()` 和 `status.value() == caors::errc::…` 应合为带分类的比较。单独的 `value()` 是该分类内的数字，不能用于跨分类判等。
 
 ```cpp
-caors::error status = caors::registration::type_<actor>(registry, "game.actor").commit();
+caors::error status = caors::meta::registration::type_<actor>(registry, "game.actor").commit();
 if (status == caors::meta::registration_errc::duplicate_name) {
   // 处理已被其他类型使用的名称。
 }

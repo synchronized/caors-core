@@ -2,7 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/meta/error.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/serialization/metadata.h"
 
 #if defined(CAORS_OBJECT_FACTORY_H_) || defined(CAORS_OBJECT_REGISTRY_H_)
@@ -83,15 +83,15 @@ struct batch_validate_after_existing_type {
 
 TEST_CASE("registration batch - commits type and enum in order", "[registration]") {
   caors::meta::registry test_registry;
-  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
+  caors::meta::registration::batch_builder batch = caors::meta::registration::batch(test_registry);
 
   batch.type_<batch_actor>("caors.test.registration.batch.actor")
       .property("id", &batch_actor::id, caors::serialization::field{})
       .metadata(caors::serialization::record{});
 
   batch.enum_<batch_state>("caors.test.registration.batch.state")(
-      caors::registration::value("idle", batch_state::idle),
-      caors::registration::value("running", batch_state::running));
+      caors::meta::registration::value("idle", batch_state::idle),
+      caors::meta::registration::value("running", batch_state::running));
 
   REQUIRE(batch.size() == 2);
   REQUIRE(batch.commit() == caors::error{});
@@ -119,11 +119,11 @@ TEST_CASE("registration batch - commits type and enum in order", "[registration]
 TEST_CASE("registration batch - stops at first failed item and records diagnostic",
           "[registration]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<batch_duplicate_type>(
+  REQUIRE(caors::meta::registration::type_<batch_duplicate_type>(
               test_registry, "caors.test.registration.batch.duplicate")
               .commit() == caors::error{});
 
-  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
+  caors::meta::registration::batch_builder batch = caors::meta::registration::batch(test_registry);
   batch.type_<batch_duplicate_type>("caors.test.registration.batch.duplicate");
   batch.type_<batch_after_failure_type>("caors.test.registration.batch.after_failure");
 
@@ -131,15 +131,15 @@ TEST_CASE("registration batch - stops at first failed item and records diagnosti
   REQUIRE(status);
   CHECK(status == caors::meta::registration_errc::duplicate_id);
 
-  const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
+  const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
-  CHECK(diagnostic->kind == caors::registration::batch_item_kind::type);
+  CHECK(diagnostic->kind == caors::meta::registration::batch_item_kind::type);
   CHECK(diagnostic->index == 0);
   CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_type>());
   CHECK(diagnostic->name == caors::identity::string_name{"caors.test.registration.batch.duplicate"});
   CHECK(diagnostic->status == status);
   CHECK(batch.has_diagnostic());
-  CHECK(batch.failed_kind() == caors::registration::batch_item_kind::type);
+  CHECK(batch.failed_kind() == caors::meta::registration::batch_item_kind::type);
   CHECK(batch.failed_index() == 0);
   CHECK(batch.failed_type_id() == caors::type_id_of<batch_duplicate_type>());
   CHECK(batch.failed_name() == caors::identity::string_name{"caors.test.registration.batch.duplicate"});
@@ -153,7 +153,7 @@ TEST_CASE("registration batch - stops at first failed item and records diagnosti
 TEST_CASE("registration batch - records enum item failure and stops following items",
           "[registration]") {
   caors::meta::registry test_registry;
-  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
+  caors::meta::registration::batch_builder batch = caors::meta::registration::batch(test_registry);
   batch.enum_<batch_duplicate_enum>("caors.test.registration.batch.duplicate_enum")
       .value("same", batch_duplicate_enum::first)
       .value("same", batch_duplicate_enum::second);
@@ -163,9 +163,9 @@ TEST_CASE("registration batch - records enum item failure and stops following it
   REQUIRE(status);
   CHECK(status == caors::meta::registration_errc::duplicate_name);
 
-  const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
+  const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
-  CHECK(diagnostic->kind == caors::registration::batch_item_kind::enumeration);
+  CHECK(diagnostic->kind == caors::meta::registration::batch_item_kind::enumeration);
   CHECK(diagnostic->index == 0);
   CHECK(diagnostic->id == caors::type_id_of<batch_duplicate_enum>());
   CHECK(diagnostic->name ==
@@ -181,7 +181,7 @@ TEST_CASE("registration batch - records enum item failure and stops following it
 TEST_CASE("registration batch - explicit context registers into local registry", "[registration]") {
   caors::meta::registry test_registry;
   caors::meta::registry registry;
-  caors::registration::batch_builder batch = caors::registration::batch(registry);
+  caors::meta::registration::batch_builder batch = caors::meta::registration::batch(registry);
 
   batch.type_<batch_context_type>("caors.test.registration.batch.context_type")
       .property("value", &batch_context_type::value);
@@ -198,12 +198,12 @@ TEST_CASE("registration batch - explicit context registers into local registry",
 
 TEST_CASE("registration batch - keeps prior commits when a later item fails", "[registration]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<batch_lifecycle_duplicate_type>(
+  REQUIRE(caors::meta::registration::type_<batch_lifecycle_duplicate_type>(
               test_registry, "caors.test.registration.batch.lifecycle_duplicate")
               .property("old_value", &batch_lifecycle_duplicate_type::old_value)
               .commit() == caors::error{});
 
-  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
+  caors::meta::registration::batch_builder batch = caors::meta::registration::batch(test_registry);
   batch.type_<batch_lifecycle_first_type>("caors.test.registration.batch.lifecycle_first")
       .property("value", &batch_lifecycle_first_type::value);
   batch.type_<batch_lifecycle_duplicate_type>("caors.test.registration.batch.lifecycle_duplicate")
@@ -214,9 +214,9 @@ TEST_CASE("registration batch - keeps prior commits when a later item fails", "[
   REQUIRE(status);
   CHECK(status == caors::meta::registration_errc::duplicate_id);
 
-  const caors::registration::batch_diagnostic* diagnostic = batch.diagnostic();
+  const caors::meta::registration::batch_diagnostic* diagnostic = batch.diagnostic();
   REQUIRE(diagnostic != nullptr);
-  CHECK(diagnostic->kind == caors::registration::batch_item_kind::type);
+  CHECK(diagnostic->kind == caors::meta::registration::batch_item_kind::type);
   CHECK(diagnostic->index == 1);
 
   const caors::meta::type first_type = test_registry.find_type<batch_lifecycle_first_type>();
@@ -235,7 +235,7 @@ TEST_CASE("registration batch - keeps prior commits when a later item fails", "[
 TEST_CASE("registration batch - validate_all catches batch-local duplicates without commit",
           "[registration]") {
   caors::meta::registry test_registry;
-  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
+  caors::meta::registration::batch_builder batch = caors::meta::registration::batch(test_registry);
   batch.type_<batch_validate_duplicate_first_type>(
       "caors.test.registration.batch.validate_duplicate");
   batch.type_<batch_validate_duplicate_second_type>(
@@ -245,7 +245,7 @@ TEST_CASE("registration batch - validate_all catches batch-local duplicates with
   REQUIRE(status);
   CHECK(status == caors::meta::registration_errc::duplicate_name);
   CHECK(batch.failed_index() == 1);
-  CHECK(batch.failed_kind() == caors::registration::batch_item_kind::type);
+  CHECK(batch.failed_kind() == caors::meta::registration::batch_item_kind::type);
   CHECK_FALSE(test_registry.find_type<batch_validate_duplicate_first_type>());
   CHECK_FALSE(test_registry.find_type<batch_validate_duplicate_second_type>());
 }
@@ -253,11 +253,11 @@ TEST_CASE("registration batch - validate_all catches batch-local duplicates with
 TEST_CASE("registration batch - validate_all catches registry conflicts before partial commit",
           "[registration]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<batch_validate_existing_type>(
+  REQUIRE(caors::meta::registration::type_<batch_validate_existing_type>(
               test_registry, "caors.test.registration.batch.validate_existing")
               .commit() == caors::error{});
 
-  caors::registration::batch_builder batch = caors::registration::batch(test_registry);
+  caors::meta::registration::batch_builder batch = caors::meta::registration::batch(test_registry);
   batch.type_<batch_validate_after_existing_type>(
       "caors.test.registration.batch.validate_after_existing");
   batch.type_<batch_validate_existing_type>("caors.test.registration.batch.validate_existing");

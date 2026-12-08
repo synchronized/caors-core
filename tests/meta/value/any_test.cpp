@@ -89,7 +89,7 @@ TEST_CASE("meta any - fields expose copied runtime values", "[meta]") {
   caors::meta::registry test_registry;
   require_value_test_meta(test_registry);
 
-  REQUIRE(caors::registration::type_<reflected_value_holder>(
+  REQUIRE(caors::meta::registration::type_<reflected_value_holder>(
               test_registry, "caors.test.meta.value_reflected_holder")
               .property("value", &reflected_value_holder::value)
               .property("readonly", &reflected_value_holder::readonly)
@@ -172,7 +172,7 @@ TEST_CASE("meta any - noncopyable fields return invalid values", "[meta]") {
   require_value_test_meta(test_registry);
 
   REQUIRE(
-      caors::registration::type_<move_only_value>(test_registry, "caors.test.meta.move_only_value")
+      caors::meta::registration::type_<move_only_value>(test_registry, "caors.test.meta.move_only_value")
           .property("value", &move_only_value::value)
           .commit() == caors::error{});
 

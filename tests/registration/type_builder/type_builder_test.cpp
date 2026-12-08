@@ -7,7 +7,7 @@
 #if CAORS_HAS_EXCEPTIONS
 #include "../../failing_resource.h"
 #endif
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/serialization/error.h"
 
 #include "caors/meta/method.h"
@@ -57,7 +57,7 @@ TEST_CASE("registration - type builder registers reflected fields and serializat
   REQUIRE(fallback_value_ops != nullptr);
 
   const caors::error status =
-      caors::registration::type_<registration_actor>(test_registry, "caors.test.registration.actor")
+      caors::meta::registration::type_<registration_actor>(test_registry, "caors.test.registration.actor")
           .property("value", &registration_actor::value, caors::serialization::field{})
           .method("set_value", &registration_actor::set_value)
           .metadata(caors::serialization::record{})
@@ -94,7 +94,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
     int second = 0;
   };
 
-  REQUIRE(caors::registration::type_<duplicate_actor>(test_registry,
+  REQUIRE(caors::meta::registration::type_<duplicate_actor>(test_registry,
                                                       "caors.test.registration.duplicate")
               .property("first", &duplicate_actor::first, caors::serialization::field{})
               .metadata(caors::serialization::record{})
@@ -106,7 +106,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
   REQUIRE_FALSE(static_cast<bool>(old_meta_type.find_property("second")));
 
   const caors::error duplicate_status =
-      caors::registration::type_<duplicate_actor>(test_registry,
+      caors::meta::registration::type_<duplicate_actor>(test_registry,
                                                   "caors.test.registration.duplicate")
           .property("second", &duplicate_actor::second, caors::serialization::field{})
           .metadata(caors::serialization::record{})
@@ -131,7 +131,7 @@ TEST_CASE("registration - duplicate type builder commit does not mutate register
 
 TEST_CASE("registration - type builder validate does not publish type", "[registration]") {
   caors::meta::registry test_registry;
-  auto builder = caors::registration::type_<registration_validate_type>(
+  auto builder = caors::meta::registration::type_<registration_validate_type>(
       test_registry, "caors.test.registration.validate_type");
   builder.property("value", &registration_validate_type::value, caors::serialization::field{})
       .metadata(caors::serialization::record{});
@@ -146,7 +146,7 @@ TEST_CASE("registration - type builder validate does not publish type", "[regist
 TEST_CASE("registration - type builder rejects repeated field annotations before publish",
           "[registration]") {
   caors::meta::registry test_registry;
-  auto builder = caors::registration::type_<duplicate_field_annotation_actor>(
+  auto builder = caors::meta::registration::type_<duplicate_field_annotation_actor>(
       test_registry, "caors.test.registration.duplicate_field_annotation");
   builder
       .property("value", &duplicate_field_annotation_actor::value, caors::serialization::field{},
@@ -162,7 +162,7 @@ TEST_CASE("registration - type builder validate reports frozen registry", "[regi
   caors::meta::registry registry;
   REQUIRE(registry.freeze() == caors::error{});
 
-  auto builder = caors::registration::type_<registration_frozen_validate_type>(
+  auto builder = caors::meta::registration::type_<registration_frozen_validate_type>(
       registry, "caors.test.registration.frozen_validate");
   builder.property("value", &registration_frozen_validate_type::value);
 
@@ -182,7 +182,7 @@ TEST_CASE("Schema 注册分配失败时撤销所有索引，再次注册可成�
     tests::failing_resource resource;
     meta::registry registry{meta::registry_options{.internal_resource = &resource}};
     auto make = [&] {
-      auto builder = registration::type_<registration_validate_type>(registry, name);
+      auto builder = meta::registration::type_<registration_validate_type>(registry, name);
       builder.guid(id)
           .property("value", &registration_validate_type::value, caors::serialization::field{})
           .metadata(caors::serialization::record{});

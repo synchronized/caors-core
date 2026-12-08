@@ -11,7 +11,7 @@
 #include "caors/identity/type_name.h"
 #include "caors/meta.h"
 #include "caors/meta/error.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/serialization.h"
 #include "caors/serialization/error.h"
 
@@ -276,7 +276,7 @@ template <typename T, typename Member>
 void require_serializable_property_type(caors::meta::registry& registry, std::string_view type_name,
                                         std::string_view property_name, Member member) {
   REQUIRE(registration_result_ok(
-      caors::registration::type_<T>(registry, type_name)
+      caors::meta::registration::type_<T>(registry, type_name)
           .property(property_name, member)
           .metadata(caors::serialization::record{caors::serialization::record_policy::all})
           .commit()));
@@ -284,7 +284,7 @@ void require_serializable_property_type(caors::meta::registry& registry, std::st
 
 inline void require_serializable_actor_metadata(caors::meta::registry& registry) {
   REQUIRE(registration_result_ok(
-      caors::registration::type_<serializable_actor>(registry, "caors.test.serialization.actor")
+      caors::meta::registration::type_<serializable_actor>(registry, "caors.test.serialization.actor")
           .property("id", &serializable_actor::id)
           .property("health", &serializable_actor::health)
           .property("active", &serializable_actor::active)

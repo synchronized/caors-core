@@ -534,7 +534,7 @@ if (root) {
 
 ```cpp
 caors::error status =
-    caors::registration::type_<actor>(registry, "game.actor")
+    caors::meta::registration::type_<actor>(registry, "game.actor")
         .property("id", &actor::id, caors::serialization::field{})
         .property("health", &actor::health, caors::serialization::field{})
         .metadata(caors::serialization::record{})

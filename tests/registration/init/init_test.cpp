@@ -3,7 +3,7 @@
 
 #include "caors/meta.h"
 #include "caors/meta/error.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -18,7 +18,7 @@ struct enabled {};
 
 caors::error register_deferred_actor(caors::meta::registry& registry) {
   const caors::error status =
-      caors::registration::type_<deferred_actor>(registry, "caors.test.init.deferred_actor")
+      caors::meta::registration::type_<deferred_actor>(registry, "caors.test.init.deferred_actor")
           .commit();
   if (status) {
     return status;
@@ -35,7 +35,7 @@ TEST_CASE("registration - meta registry init runs registrations without becoming
   REQUIRE(registry.add_registration(register_deferred_actor).succeeded());
   CHECK_FALSE(registry.find_type<deferred_actor>());
 
-  REQUIRE(caors::registration::type_<init_actor>(registry, "caors.test.init.actor").commit() ==
+  REQUIRE(caors::meta::registration::type_<init_actor>(registry, "caors.test.init.actor").commit() ==
           caors::error{});
   const caors::meta::type type = registry.find_type<init_actor>();
   REQUIRE(type.valid());
@@ -50,7 +50,7 @@ TEST_CASE("registration - meta registry init runs registrations without becoming
   CHECK(other.find_type<deferred_actor>());
   CHECK_FALSE(registry.frozen());
 
-  REQUIRE(caors::registration::type_<late_actor>(registry, "caors.test.init.late")
+  REQUIRE(caors::meta::registration::type_<late_actor>(registry, "caors.test.init.late")
               .metadata(enabled{})
               .commit() == caors::error{});
   const caors::meta::type late_type = registry.find_type<late_actor>();

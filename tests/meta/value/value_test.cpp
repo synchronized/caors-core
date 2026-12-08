@@ -34,7 +34,7 @@ struct runtime_value_actor {
 
 TEST_CASE("meta value - integrates with property and method runtime APIs", "[meta]") {
   caors::meta::registry registry;
-  REQUIRE(type_result_ok(caors::registration::type_<runtime_value_actor>(
+  REQUIRE(type_result_ok(caors::meta::registration::type_<runtime_value_actor>(
                              registry, "caors.test.meta.runtime_value_actor")
                              .property("hp", &runtime_value_actor::hp)
                              .property("speed", &runtime_value_actor::speed)

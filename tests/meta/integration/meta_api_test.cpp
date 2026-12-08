@@ -3,7 +3,7 @@
 
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -64,7 +64,7 @@ enum class meta_api_state {
 TEST_CASE("meta api - class builder registers properties and methods", "[meta][api]") {
   caors::meta::registry registry;
   const caors::error status =
-      caors::registration::type_<meta_api_actor>(registry, "caors.test.meta.api.actor")
+      caors::meta::registration::type_<meta_api_actor>(registry, "caors.test.meta.api.actor")
           .property("health", &meta_api_actor::health)
           .method("add_health", &meta_api_actor::add_health)
           .commit();
@@ -105,7 +105,7 @@ TEST_CASE("meta api - class builder registers properties and methods", "[meta][a
 
 TEST_CASE("meta api - cached property and method handles support hot loops", "[meta][api]") {
   caors::meta::registry registry;
-  const caors::error status = caors::registration::type_<meta_api_cached_owner>(
+  const caors::error status = caors::meta::registration::type_<meta_api_cached_owner>(
                                   registry, "caors.test.meta.api.cached_owner")
                                   .property("health", &meta_api_cached_owner::health)
                                   .method("add_health", &meta_api_cached_owner::add_health)
@@ -141,7 +141,7 @@ TEST_CASE("meta api - cached property and method handles support hot loops", "[m
 TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
   caors::meta::registry registry;
   const caors::error status =
-      caors::registration::enum_<meta_api_state>(registry, "caors.test.meta.api.state").commit();
+      caors::meta::registration::enum_<meta_api_state>(registry, "caors.test.meta.api.state").commit();
   CHECK_FALSE(status);
 
   caors::meta::type type = registry.find_type<meta_api_state>();
@@ -152,7 +152,7 @@ TEST_CASE("meta api - enum builder registers enum type", "[meta][api]") {
 
 TEST_CASE("meta api - instance reads writes and calls reflected members", "[meta][api]") {
   caors::meta::registry registry;
-  const caors::error status = caors::registration::type_<meta_api_instance_owner>(
+  const caors::error status = caors::meta::registration::type_<meta_api_instance_owner>(
                                   registry, meta_api_instance_owner::registered_name)
                                   .property("health", &meta_api_instance_owner::health)
                                   .method("add_health", &meta_api_instance_owner::add_health)
@@ -216,7 +216,7 @@ TEST_CASE("meta api - instance handles invalid and missing members", "[meta][api
 TEST_CASE("meta api - const instance is read only", "[meta][api]") {
   caors::meta::registry registry;
   const caors::error status =
-      caors::registration::type_<meta_api_const_owner>(registry, "caors.test.meta.api.const_owner")
+      caors::meta::registration::type_<meta_api_const_owner>(registry, "caors.test.meta.api.const_owner")
           .property("health", &meta_api_const_owner::health)
           .method("add_health", &meta_api_const_owner::add_health)
           .method("read_health", &meta_api_const_owner::read_health)

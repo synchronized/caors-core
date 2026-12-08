@@ -7,7 +7,7 @@
 #include "caors/memory/arena_resource.h"
 #include "caors/memory/size_class_pool.h"
 #include "caors/memory/tracking.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <ctrack.hpp>
 
@@ -30,7 +30,7 @@ template <std::size_t Index> struct registry_resource_type {
 template <std::size_t Index> [[nodiscard]] bool register_resource_type(meta::registry& registry) {
   using value_type = registry_resource_type<Index>;
   const std::string name = "caors.benchmark.registry.resource." + std::to_string(Index);
-  return registration::type_<value_type>(registry, name)
+  return meta::registration::type_<value_type>(registry, name)
       .property("value", &value_type::value, caors::serialization::field{})
       .method("get_value", &value_type::get_value)
       .metadata(caors::serialization::record{})

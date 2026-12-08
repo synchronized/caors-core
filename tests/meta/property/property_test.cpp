@@ -28,7 +28,7 @@ struct compiled_property_actor {
 
 TEST_CASE("meta - compiled property accessor hides node storage", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<compiled_property_actor>(
+  REQUIRE(caors::meta::registration::type_<compiled_property_actor>(
               test_registry, "caors.test.meta.compiled_property_actor")
               .property("value", &compiled_property_actor::value)
               .property("readonly_value", &compiled_property_actor::readonly_value)
@@ -97,7 +97,7 @@ using namespace test_meta;
 
 TEST_CASE("meta - property view describes field layout", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<field_layout_actor>(test_registry,
+  REQUIRE(caors::meta::registration::type_<field_layout_actor>(test_registry,
                                                          "caors.test.meta.field_layout_actor")
               .property("health", &field_layout_actor::health)
               .commit() == caors::error{});
@@ -125,7 +125,7 @@ TEST_CASE("旧注册入口拒绝同一属性上的重复领域注解", "[meta]")
     int priority;
   };
   caors::meta::registry registry;
-  auto builder = caors::registration::type_<actor>(registry, "game.actor");
+  auto builder = caors::meta::registration::type_<actor>(registry, "game.actor");
   builder.property("priority", &actor::priority, editor_range{0, 100}, editor_range{1, 100});
   CHECK(builder.commit() == caors::meta::registration_errc::duplicate_component);
   CHECK_FALSE(registry.find_type<actor>());
@@ -204,7 +204,7 @@ using namespace test_meta;
 
 TEST_CASE("meta - property view reads and writes field values", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<read_write_actor>(test_registry,
+  REQUIRE(caors::meta::registration::type_<read_write_actor>(test_registry,
                                                        "caors.test.meta.read_write_actor")
               .property("id", &read_write_actor::id)
               .property("health", &read_write_actor::health)
@@ -285,7 +285,7 @@ struct serialized_alias_property_actor {
 
 TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<accessor_property_actor>(
+  REQUIRE(caors::meta::registration::type_<accessor_property_actor>(
               test_registry, "caors.test.meta.accessor_property_actor")
               .property("health", &accessor_property_actor::get_health,
                         &accessor_property_actor::set_health)
@@ -330,7 +330,7 @@ TEST_CASE("meta - property view supports getter setter properties", "[meta]") {
 
 TEST_CASE("meta - property value write string parse conversion is explicit", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<property_conversion_actor>(
+  REQUIRE(caors::meta::registration::type_<property_conversion_actor>(
               test_registry, "caors.test.meta.property_conversion_actor")
               .property("value", &property_conversion_actor::value)
               .property("enabled", &property_conversion_actor::enabled)
@@ -369,7 +369,7 @@ TEST_CASE("meta - property value write string parse conversion is explicit", "[m
 
 TEST_CASE("meta - property value write keeps accessor write access explicit", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<failing_setter_property_actor>(
+  REQUIRE(caors::meta::registration::type_<failing_setter_property_actor>(
               test_registry, "caors.test.meta.failing_setter_property_actor")
               .property("value", &failing_setter_property_actor::get_value,
                         &failing_setter_property_actor::set_value)
@@ -395,7 +395,7 @@ TEST_CASE("meta - property value write keeps accessor write access explicit", "[
 
 TEST_CASE("meta - property value write string parse supports named scalars and enum", "[meta]") {
   caors::meta::registry test_registry;
-  auto enum_builder = caors::registration::enum_<property_conversion_state>(
+  auto enum_builder = caors::meta::registration::enum_<property_conversion_state>(
       test_registry, "caors.test.meta.property_conversion_state");
   enum_builder.value("idle", property_conversion_state::idle)
       .value("running", property_conversion_state::running)
@@ -404,7 +404,7 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
   REQUIRE((enum_result == caors::error{} ||
            enum_result == caors::meta::registration_errc::duplicate_id));
 
-  REQUIRE(caors::registration::type_<property_conversion_extended_actor>(
+  REQUIRE(caors::meta::registration::type_<property_conversion_extended_actor>(
               test_registry, "caors.test.meta.property_conversion_extended_actor")
               .property("label", &property_conversion_extended_actor::label)
               .property("guid", &property_conversion_extended_actor::guid)
@@ -451,7 +451,7 @@ TEST_CASE("meta - property value write string parse supports named scalars and e
 
 TEST_CASE("meta - serialization field alias does not become property name", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<serialized_alias_property_actor>(
+  REQUIRE(caors::meta::registration::type_<serialized_alias_property_actor>(
               test_registry, "caors.test.meta.serialized_alias_property_actor")
               .property("value", &serialized_alias_property_actor::value,
                         caors::serialization::field{.name = "v"})
@@ -482,7 +482,7 @@ using namespace test_meta;
 TEST_CASE("meta - property view rejects writes to readonly fields", "[meta]") {
   caors::meta::registry test_registry;
   REQUIRE(
-      caors::registration::type_<readonly_actor>(test_registry, "caors.test.meta.readonly_actor")
+      caors::meta::registration::type_<readonly_actor>(test_registry, "caors.test.meta.readonly_actor")
           .property("id", &readonly_actor::id)
           .commit() == caors::error{});
 
@@ -506,7 +506,7 @@ using namespace test_meta;
 
 TEST_CASE("meta - type view stores and finds fields", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<stored_fields_actor>(test_registry,
+  REQUIRE(caors::meta::registration::type_<stored_fields_actor>(test_registry,
                                                           "caors.test.meta.stored_fields_actor")
               .property("id", &stored_fields_actor::id)
               .property("health", &stored_fields_actor::health)

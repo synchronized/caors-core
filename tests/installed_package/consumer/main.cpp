@@ -29,6 +29,7 @@
 #include "caors/meta/cap/sequence/model.h"
 #include "caors/meta/cap/sequence/std.h"
 #include "caors/meta/native_type_ops.h"
+#include "caors/meta/registration.h"
 #include "caors/meta/registry_builder.h"
 #include "caors/platform/shared_library.h"
 #include "caors/serialization.h"
@@ -38,6 +39,11 @@
 #include "caors/version.h"
 #include "removed_io_api.h"
 #include <glm/glm.hpp>
+
+#if __has_include(<caors/registration.h>) || __has_include(<caors/registration/type_builder.h>) || \
+    __has_include(<caors/registration/enum_builder.h>) || __has_include(<caors/registration/batch.h>)
+#error "安装包仍包含旧顶级类型注册头"
+#endif
 
 #if __has_include(<caors/core/type_identity.h>) || __has_include(<caors/error.h>) || \
     __has_include(<caors/result.h>) || \
@@ -335,6 +341,13 @@ int main() {
     std::cerr << "安装头文件与链接库版本不一致\n";
     return 1;
   }
+
+  caors::meta::registry direct_registry;
+  if (caors::meta::registration::type_<consumer_record>(direct_registry, "consumer.record")
+          .property("id", &consumer_record::id)
+          .commit() ||
+      !direct_registry.find_type<consumer_record>().find_property("id"))
+    return 1;
 
   namespace ser = caors::serialization;
   caors::meta::registry_builder types;

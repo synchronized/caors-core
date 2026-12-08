@@ -5,7 +5,7 @@
 #include "caors/meta/cap/enumeration.h"
 #include "caors/meta/cap/owned_object.h"
 #include "caors/meta/registry_builder.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 #if CAORS_HAS_EXCEPTIONS

@@ -5,7 +5,7 @@
 #include "caors/identity/type_guid.h"
 #include "caors/meta.h"
 #include "caors/meta/cap/scalar/model.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -158,7 +158,7 @@ TEST_CASE("meta registry - local registry isolates registered type data", "[meta
   REQUIRE(static_type);
   CHECK_FALSE(registry.find_type(static_type.id()));
 
-  REQUIRE(caors::registration::type_<context_local_type>(registry, "caors.test.meta.context.local")
+  REQUIRE(caors::meta::registration::type_<context_local_type>(registry, "caors.test.meta.context.local")
               .commit() == caors::error{});
 
   const caors::meta::type local = registry.find_type<context_local_type>();
@@ -189,7 +189,7 @@ TEST_CASE("meta registry - 类型化元数据只在所属注册表可见", "[met
   caors::meta::registry registry;
 
   const context_capability capability{42};
-  REQUIRE(caors::registration::type_<context_capability_type>(registry,
+  REQUIRE(caors::meta::registration::type_<context_capability_type>(registry,
                                                               "caors.test.meta.context.capability")
               .metadata(capability)
               .commit() == caors::error{});
@@ -209,10 +209,10 @@ TEST_CASE("meta registry - static identity is shared by independent registries",
   caors::meta::registry first_registry;
   caors::meta::registry second_registry;
 
-  REQUIRE(caors::registration::type_<context_identity_type>(first_registry,
+  REQUIRE(caors::meta::registration::type_<context_identity_type>(first_registry,
                                                             "caors.test.meta.context.identity")
               .commit() == caors::error{});
-  REQUIRE(caors::registration::type_<context_identity_type>(second_registry,
+  REQUIRE(caors::meta::registration::type_<context_identity_type>(second_registry,
                                                             "caors.test.meta.context.identity")
               .commit() == caors::error{});
 

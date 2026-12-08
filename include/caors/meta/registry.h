@@ -6,7 +6,6 @@
 #include "caors/base/export.h"
 #include "caors/meta/detail/type/parent_cast_ops.h"
 #include "caors/meta/error.h"
-#include "caors/meta/registration.h"
 #include "caors/meta/type.h"
 
 #include <atomic>
@@ -22,12 +21,6 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::meta {
-
-class registry;
-
-} // namespace caors::meta
-
 namespace caors::meta::detail {
 
 class registry_state;
@@ -37,14 +30,19 @@ struct type_data;
 
 } // namespace caors::meta::detail
 
-namespace caors::registration {
+namespace caors::meta::registration {
 
 template <typename T> class enum_builder;
 template <typename T> class type_builder;
 
-} // namespace caors::registration
+} // namespace caors::meta::registration
 
 namespace caors::meta {
+
+class registry;
+
+/** @brief 向执行回调的注册表登记类型。 */
+using registration_fn = error (*)(registry&);
 
 /** @brief registry 创建选项。 */
 struct registry_options {
@@ -98,8 +96,8 @@ public:
   [[nodiscard]] memory::memory_resource* internal_resource() const noexcept;
 
 private:
-  template <typename T> friend class ::caors::registration::enum_builder;
-  template <typename T> friend class ::caors::registration::type_builder;
+  template <typename T> friend class ::caors::meta::registration::enum_builder;
+  template <typename T> friend class ::caors::meta::registration::type_builder;
   friend class detail::registry_access;
   friend class registry_builder;
 

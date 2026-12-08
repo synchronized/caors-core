@@ -18,7 +18,7 @@
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
 #include "caors/meta/value/any.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/serialization/cap/codec.h"
 #include "fixture.h"
 
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
   if (!first || !second || !failure)
     return fail("无法加载跨库反射测试模块");
   caors::meta::registry registry{};
-  if (caors::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
+  if (caors::meta::registration::type_<host_primary_type>(registry, "caors.test.plugin.host_primary")
           .commit()) {
     return fail("host primary 类型注册失败");
   }

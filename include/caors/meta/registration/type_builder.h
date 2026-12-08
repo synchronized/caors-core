@@ -14,16 +14,15 @@
 #include "caors/meta/method_registration.h"
 #include "caors/meta/property.h"
 #include "caors/meta/resolve.h"
-#include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
-#include "caors/registration/detail/property.h"
+#include "caors/meta/detail/registration/property.h"
 
 #include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
 
-namespace caors::registration {
+namespace caors::meta::registration {
 
 template <typename T> class type_builder;
 
@@ -440,4 +439,4 @@ template <typename T> [[nodiscard]] type_builder<T> type_(meta::registry& regist
   return type_<T>(registry, identity::declared_type_name<T>());
 }
 
-} // namespace caors::registration
+} // namespace caors::meta::registration

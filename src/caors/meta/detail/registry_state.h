@@ -9,7 +9,6 @@
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/build_diagnostic.h"
 #include "caors/meta/detail/type/data.h"
-#include "caors/meta/registration.h"
 #include "caors/meta/registry.h"
 #include "module/data.h"
 

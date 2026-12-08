@@ -13,8 +13,8 @@
 #include "caors/memory/unique_ptr.h"
 #include "caors/meta/error.h"
 #include "caors/meta/registry.h"
-#include "caors/registration/enum_builder.h"
-#include "caors/registration/type_builder.h"
+#include "caors/meta/registration/enum_builder.h"
+#include "caors/meta/registration/type_builder.h"
 
 #include <cstddef>
 #include <memory>
@@ -23,7 +23,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::registration {
+namespace caors::meta::registration {
 
 /** @brief 批量注册项类型。 */
 enum class batch_item_kind {
@@ -284,4 +284,4 @@ private:
   return batch_builder{registry};
 }
 
-} // namespace caors::registration
+} // namespace caors::meta::registration

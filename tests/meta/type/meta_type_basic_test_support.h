@@ -6,7 +6,7 @@
 #include "caors/identity/type_guid.h"
 #include "caors/meta.h"
 #include "caors/meta/value.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 #include "caors/identity/type_name.h"
 #include "caors/identity/type_name.h"
 

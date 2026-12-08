@@ -196,7 +196,7 @@ struct local_element {
 TEST_CASE("显式位置视图保留局部注册表和只读元素", "[meta]") {
   caors::meta::registry registry;
   REQUIRE_FALSE(
-      caors::registration::type_<local_element>(registry, "local.position_element").commit());
+      caors::meta::registration::type_<local_element>(registry, "local.position_element").commit());
   std::pair<const local_element, int> pair{{7}, 3};
   auto pair_ref = caors::meta::make_any_ref(caors::meta::resolve<decltype(pair)>(registry), pair);
   auto pair_view =

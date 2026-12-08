@@ -4,7 +4,7 @@
 #include "caors/memory/resource.h"
 #include "caors/memory/tracking.h"
 #include "caors/meta/error.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -32,8 +32,8 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
   using namespace caors;
   meta::registry registry;
   constexpr auto id = guid::literal("b728d8f3-f03b-4178-a972-adcbc7459350");
-  REQUIRE_FALSE(registration::type_<actor>(registry, "test.actor").guid(id).commit());
-  REQUIRE_FALSE(registration::type_<player>(registry, "test.player")
+  REQUIRE_FALSE(meta::registration::type_<actor>(registry, "test.actor").guid(id).commit());
+  REQUIRE_FALSE(meta::registration::type_<player>(registry, "test.player")
                     .parent<actor>()
                     .factory(&create_player, &destroy_player)
                     .commit());
@@ -51,7 +51,7 @@ TEST_CASE("显式注册的普通 C++ 基类可从工厂创建的完整对象调�
     CHECK(resource.statistics().bytes_in_use > 0);
   }
   CHECK(resource.statistics().bytes_in_use == 0);
-  CHECK(registration::type_<first_base>(registry, "test.unrelated").guid(id).commit() ==
+  CHECK(meta::registration::type_<first_base>(registry, "test.unrelated").guid(id).commit() ==
         meta::registration_errc::duplicate_guid);
   CHECK(registry.find_type(id).id() == type_id_of<actor>());
 }
@@ -61,15 +61,15 @@ TEST_CASE("只读和可写地址沿同一条登记路径转换到虚基类", "[m
   meta::registry registry;
   const auto ranked = type_id_of<ranked_player>();
   const auto parent = type_id_of<actor>();
-  REQUIRE_FALSE(registration::type_<actor>(registry, "test.actor").commit());
-  REQUIRE_FALSE(registration::type_<virtual_player>(registry, "test.virtual_player")
+  REQUIRE_FALSE(meta::registration::type_<actor>(registry, "test.actor").commit());
+  REQUIRE_FALSE(meta::registration::type_<virtual_player>(registry, "test.virtual_player")
                     .parent<actor>()
                     .commit());
-  REQUIRE_FALSE(registration::type_<ranked_player>(registry, "test.ranked_player")
+  REQUIRE_FALSE(meta::registration::type_<ranked_player>(registry, "test.ranked_player")
                     .parent<virtual_player>()
                     .commit());
   REQUIRE_FALSE(
-      registration::type_<player>(registry, "test.logical_player").parent(parent).commit());
+      meta::registration::type_<player>(registry, "test.logical_player").parent(parent).commit());
 
   const bool frozen = GENERATE(false, true);
   CAPTURE(frozen);

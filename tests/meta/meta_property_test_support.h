@@ -11,7 +11,7 @@
 #include "caors/meta.h"
 #include "caors/meta/cap/intrinsic_traits.h"
 #include "caors/meta/error.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -331,7 +331,7 @@ constexpr auto view_actor_guid = caors::guid::from_bytes(
 [[nodiscard]] inline caors::meta::type
 require_property_traits_owner_meta(caors::meta::registry& registry) {
   const caors::error status =
-      caors::registration::type_<field_traits_owner>(registry, "caors.test.meta.field_traits_owner")
+      caors::meta::registration::type_<field_traits_owner>(registry, "caors.test.meta.field_traits_owner")
           .property("value", &field_traits_owner::value)
           .property("color", &field_traits_owner::color)
           .property("raw", &field_traits_owner::raw)
@@ -354,7 +354,7 @@ require_property_traits_owner_meta(caors::meta::registry& registry) {
 
 template <typename T>
 void require_registered_type(caors::meta::registry& registry, std::string_view name) {
-  const caors::error status = caors::registration::type_<T>(registry, name).commit();
+  const caors::error status = caors::meta::registration::type_<T>(registry, name).commit();
   REQUIRE((status == caors::error{} || status == caors::meta::registration_errc::duplicate_id));
 }
 

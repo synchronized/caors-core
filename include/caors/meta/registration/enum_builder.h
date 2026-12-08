@@ -7,7 +7,6 @@
 #include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/resolve.h"
-#include "caors/meta/registration.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registry.h"
 
@@ -16,7 +15,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace caors::registration {
+namespace caors::meta::registration {
 
 template <typename T> class enum_builder;
 template <typename T> class enum_value_bind;
@@ -249,4 +248,4 @@ template <typename T>
   return enum_builder<T>{registry, name};
 }
 
-} // namespace caors::registration
+} // namespace caors::meta::registration

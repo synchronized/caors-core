@@ -8,7 +8,7 @@
 #include "caors/meta/detail/property/data.h"
 #include "caors/meta/property_accessor.h"
 #include "caors/meta/registry.h"
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <algorithm>
 #include <array>
@@ -82,7 +82,7 @@ template <std::size_t Index>
   std::array<char, 64> name{};
   const std::string_view type_name =
       make_type_name(name, "caors.benchmark.wrapper.property.", Index);
-  return registration::type_<sample_type>(registry, type_name)
+  return meta::registration::type_<sample_type>(registry, type_name)
       .property("member", &sample_type::member)
       .property("accessor", &sample_type::get_accessor, &sample_type::set_accessor)
       .property_readonly("readonly", &sample_type::get_readonly)
@@ -95,7 +95,7 @@ template <std::size_t Index> [[nodiscard]] error register_method_sample(meta::re
   using binary_const_method = int (sample_type::*)(int, int) const noexcept;
   std::array<char, 64> name{};
   const std::string_view type_name = make_type_name(name, "caors.benchmark.wrapper.method.", Index);
-  return registration::type_<sample_type>(registry, type_name)
+  return meta::registration::type_<sample_type>(registry, type_name)
       .method("add", static_cast<unary_method>(&sample_type::add))
       .method("add", static_cast<binary_const_method>(&sample_type::add))
       .method("reset", &sample_type::reset)

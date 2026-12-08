@@ -4,7 +4,7 @@
 #include "caors/serialization/metadata.h"
 #include "support/benchmark_support.h"
 
-#include "caors/registration.h"
+#include "caors/meta/registration.h"
 
 #include <ctrack.hpp>
 
@@ -42,7 +42,7 @@ void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iteratio
   }
 
   caors::meta::registry primary_registry{};
-  if (caors::registration::type_<registry_lookup_primary_type>(primary_registry,
+  if (caors::meta::registration::type_<registry_lookup_primary_type>(primary_registry,
                                                                "caors.benchmark.registry.primary")
           .property("value", &registry_lookup_primary_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_primary_type::get_value)
@@ -56,7 +56,7 @@ void benchmark_meta_lookup(caors::meta::registry& registry, std::size_t iteratio
   const caors::type_id primary_id = primary_type.id();
 
   caors::meta::registry frozen_registry;
-  if (caors::registration::type_<registry_lookup_frozen_type>(frozen_registry,
+  if (caors::meta::registration::type_<registry_lookup_frozen_type>(frozen_registry,
                                                               "caors.benchmark.registry.frozen")
           .property("value", &registry_lookup_frozen_type::value, caors::serialization::field{})
           .method("get_value", &registry_lookup_frozen_type::get_value)

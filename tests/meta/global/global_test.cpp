@@ -6,7 +6,7 @@
 using namespace caors::tests::meta_registry;
 TEST_CASE("meta - global registry stores base type information", "[meta]") {
   caors::meta::registry registry;
-  CHECK(caors::registration::type_<base_actor_type>(registry, "caors.test.meta.base_actor")
+  CHECK(caors::meta::registration::type_<base_actor_type>(registry, "caors.test.meta.base_actor")
             .commit() == caors::error{});
 
   auto type = registry.find_type("caors.test.meta.base_actor");

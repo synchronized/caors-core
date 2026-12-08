@@ -4,13 +4,14 @@
 #pragma once
 
 #include "caors/meta/detail/property/model.h"
+#include "caors/meta/registry.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 #include <type_traits>
 
-namespace caors::registration::detail {
+namespace caors::meta::registration::detail {
 
 template <typename T>
 [[nodiscard]] bool property_type_matches_name(const meta::registry& context,
@@ -88,4 +89,4 @@ make_accessor_property_data(string_name name, Getter getter, Setter setter,
           0};
 }
 
-} // namespace caors::registration::detail
+} // namespace caors::meta::registration::detail

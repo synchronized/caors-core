@@ -41,13 +41,13 @@ static_assert(std::is_nothrow_move_constructible_v<caors::meta::property_accesso
 
 TEST_CASE("meta type - global registry checks parent relationship", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<relation_parent_type>(test_registry,
+  REQUIRE(caors::meta::registration::type_<relation_parent_type>(test_registry,
                                                            "caors.test.type.relation_parent")
               .commit() == caors::error{});
   const auto parent = test_registry.find_type("caors.test.type.relation_parent");
   REQUIRE(parent);
 
-  REQUIRE(caors::registration::type_<relation_child_type>(test_registry,
+  REQUIRE(caors::meta::registration::type_<relation_child_type>(test_registry,
                                                           "caors.test.type.relation_child")
               .parent(parent.id())
               .commit() == caors::error{});
@@ -69,7 +69,7 @@ TEST_CASE("meta type - global registry checks parent relationship", "[meta]") {
 using namespace caors::tests::meta_type_registry;
 TEST_CASE("meta type - global registry finds types by C++ type", "[meta]") {
   caors::meta::registry test_registry;
-  REQUIRE(caors::registration::type_<cpp_sample_type>(test_registry, "caors.test.type.cpp_sample")
+  REQUIRE(caors::meta::registration::type_<cpp_sample_type>(test_registry, "caors.test.type.cpp_sample")
               .commit() == caors::error{});
 
   auto type = test_registry.find_type<cpp_sample_type>();
@@ -88,7 +88,7 @@ TEST_CASE("meta type - global registry finds types by stable guid", "[meta]") {
   const auto guid = caors::guid::parse("7b458821-d56a-4133-a5a6-90a8661ee474");
   REQUIRE(guid.has_value());
 
-  REQUIRE(caors::registration::type_<guid_parent_type>(test_registry, "caors.test.type.guid_parent")
+  REQUIRE(caors::meta::registration::type_<guid_parent_type>(test_registry, "caors.test.type.guid_parent")
               .guid(*guid)
               .commit() == caors::error{});
 
@@ -105,10 +105,10 @@ TEST_CASE("meta type - global registry finds types by stable guid", "[meta]") {
 using namespace caors::tests::meta_type_registry;
 TEST_CASE("meta type - global registry registers and finds types", "[meta]") {
   caors::meta::registry test_registry;
-  CHECK(caors::registration::type_<registry_parent_type>(test_registry,
+  CHECK(caors::meta::registration::type_<registry_parent_type>(test_registry,
                                                          "caors.test.type.registry_parent")
             .commit() == caors::error{});
-  CHECK(caors::registration::type_<registry_parent_type>(test_registry,
+  CHECK(caors::meta::registration::type_<registry_parent_type>(test_registry,
                                                          "caors.test.type.registry_parent")
             .commit() == caors::meta::registration_errc::duplicate_id);
 
@@ -133,27 +133,27 @@ TEST_CASE("meta type - global registry registers and finds types", "[meta]") {
 using namespace caors::tests::meta_type_registry;
 TEST_CASE("meta type - global registry reports registration errors", "[meta]") {
   caors::meta::registry test_registry;
-  CHECK(caors::registration::type_<error_child_type>(test_registry,
+  CHECK(caors::meta::registration::type_<error_child_type>(test_registry,
                                                      "caors.test.type.missing_parent_child")
             .parent(caors::type_id{std::numeric_limits<std::uint64_t>::max()})
             .commit() == caors::meta::registration_errc::missing_parent);
   CHECK_FALSE(test_registry.find_type<error_child_type>());
 
   REQUIRE(
-      caors::registration::type_<error_parent_type>(test_registry, "caors.test.type.error_parent")
+      caors::meta::registration::type_<error_parent_type>(test_registry, "caors.test.type.error_parent")
           .commit() == caors::error{});
 
-  CHECK(caors::registration::type_<error_child_type>(test_registry, "caors.test.type.error_parent")
+  CHECK(caors::meta::registration::type_<error_child_type>(test_registry, "caors.test.type.error_parent")
             .commit() == caors::meta::registration_errc::duplicate_name);
 
   const auto guid = caors::guid::parse("c9e7a3da-2cc0-4048-97ef-d9327f71b09e");
   REQUIRE(guid.has_value());
-  REQUIRE(caors::registration::type_<duplicate_guid_owner_type>(test_registry,
+  REQUIRE(caors::meta::registration::type_<duplicate_guid_owner_type>(test_registry,
                                                                 "caors.test.type.guid_owner")
               .guid(*guid)
               .commit() == caors::error{});
 
-  CHECK(caors::registration::type_<duplicate_guid_type>(test_registry,
+  CHECK(caors::meta::registration::type_<duplicate_guid_type>(test_registry,
                                                         "caors.test.type.duplicate_guid")
             .guid(*guid)
             .commit() == caors::meta::registration_errc::duplicate_guid);
@@ -203,7 +203,7 @@ TEST_CASE("meta registry 内部资源可注入并在销毁时释放外层状态"
     }};
     const caors::memory_statistics baseline = tracking.statistics();
 
-    REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
+    REQUIRE_FALSE(caors::meta::registration::type_<overlay_reflected_type>(
                       registry, "caors.test.meta.memory_domain_baseline")
                       .property("value", &overlay_reflected_type::value)
                       .method("get_value", &overlay_reflected_type::get_value)
@@ -228,7 +228,7 @@ TEST_CASE("显式注册表各自拥有登记数据和资源") {
     caors::meta::registry first{{.internal_resource = &first_tracking}};
     caors::meta::registry second{{.internal_resource = &second_tracking}};
 
-    REQUIRE_FALSE(caors::registration::type_<overlay_reflected_type>(
+    REQUIRE_FALSE(caors::meta::registration::type_<overlay_reflected_type>(
                       first, "caors.test.meta.isolated_registry")
                       .commit());
     CHECK(first.find_type<overlay_reflected_type>());
@@ -291,28 +291,28 @@ TEST_CASE("init 校验注册表，之后仍可追加类型") {
   caors::meta::registry registry;
 
   REQUIRE_FALSE(
-      caors::registration::type_<overlay_init_type>(registry, "caors.test.meta.init").commit());
+      caors::meta::registration::type_<overlay_init_type>(registry, "caors.test.meta.init").commit());
   REQUIRE_FALSE(registry.init());
 
   CHECK(registry.find_type<overlay_init_type>());
   CHECK(registry.size() == 1);
   CHECK_FALSE(registry.frozen());
   CHECK_FALSE(
-      caors::registration::type_<overlay_init_late_type>(registry, "caors.test.meta.init_late")
+      caors::meta::registration::type_<overlay_init_late_type>(registry, "caors.test.meta.init_late")
           .commit());
 }
 
 TEST_CASE("meta registry 显式 freeze 拒绝后续写入") {
   caors::meta::registry registry{};
 
-  REQUIRE_FALSE(caors::registration::type_<overlay_explicit_freeze_type>(
+  REQUIRE_FALSE(caors::meta::registration::type_<overlay_explicit_freeze_type>(
                     registry, "caors.test.meta.explicit_freeze")
                     .commit());
   REQUIRE_FALSE(registry.freeze());
   CHECK(registry.frozen());
   CHECK_FALSE(registry.freeze());
   CHECK(registry.find_type<overlay_explicit_freeze_type>());
-  CHECK(caors::registration::type_<overlay_explicit_freeze_late_type>(
+  CHECK(caors::meta::registration::type_<overlay_explicit_freeze_late_type>(
             registry, "caors.test.meta.explicit_freeze_late")
             .commit() == caors::error{caors::meta::registration_errc::frozen});
 

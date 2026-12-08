@@ -35,6 +35,7 @@ target_link_libraries(game PRIVATE caors::memory caors::containers)
 | `core/arena_resource.h`、`core/memory_block.h`、`core/resource_budget.h` | `memory/arena_resource.h`、`memory/memory_block.h`、`memory/memory_budget.h` | 使用 `caors::memory`；字节预算类型改名为 `memory_budget`。 |
 | `core/value/` 下的 `value.h`、`builder.h`、`numeric.h`、`path.h`、`patch.h`；`core/identified_sequence.h` | `data/` 下的同名头 | 值、路径、补丁和稳定身份序列使用 `caors::data`。 |
 | `core/connection.h`、`core/signal.h`、`core/sink.h` | `events/` 下的同名头 | 连接、信号和订阅视图使用 `caors::events`。 |
+| `registration.h`、`registration/{type_builder,enum_builder,batch}.h` | `meta/registration.h`、`meta/registration/` 下的同名头 | 将 `caors::registration::` 改为 `caors::meta::registration::`。延迟登记的回调类型 `meta::registration_fn` 由 `meta/registry.h` 提供。[类型注册](type-registration.md) |
 | `math/registration.h`、`registration/math.h` | 编辑反射用 `integration/math_meta.h`，数学存档用 `serialization/math_records.h` | 编辑器请求 `math_meta`，在构建注册代时调用 `caors::integration::register_math_types(builder)`。需要恢复原生数学对象的游戏请求 `math_serialization`，每代调用一次 `caors::serialization::register_math_records(builder)`。[数学登记与存档](../reference/math.md) |
 
 ## 核对游戏侧行为
