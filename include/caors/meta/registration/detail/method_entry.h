@@ -7,9 +7,9 @@
 #include "caors/meta/error.h"
 #include "caors/meta/registration/method_options.h"
 
-namespace caors::meta::detail {
+namespace caors::meta::registration::detail {
 
-template <typename M> error apply_method_entry(method_data& method, M&& entry) {
+template <typename M> error apply_method_entry(meta::detail::method_data& method, M&& entry) {
   using entry_type = std::remove_cvref_t<M>;
   if constexpr (std::same_as<entry_type, registration::method_parameter_name_entry>) {
     if (entry.status)
@@ -24,4 +24,4 @@ template <typename M> error apply_method_entry(method_data& method, M&& entry) {
     return method.mutable_metadata().template emplace<M>(std::forward<M>(entry));
 }
 
-} // namespace caors::meta::detail
+} // namespace caors::meta::registration::detail

@@ -5,7 +5,7 @@
 
 #include "caors/meta/detail/property/conversion.h"
 #include "caors/meta/detail/property_data.h"
-#include "caors/meta/detail/property/traits.h"
+#include "caors/meta/detail/property/accessor_traits.h"
 #include "caors/meta/value/detail/any_construction.h"
 
 #include <functional>
@@ -43,6 +43,7 @@ result<void> call_setter(Setter setter, Owner& host, Value&& value) {
   }
 }
 
+// GCC 12 需要从具体的访问器类型取出 setter，再传入调用模板。
 template <typename Accessors> auto property_setter(const void* state) noexcept {
   if constexpr (std::is_empty_v<Accessors>)
     return Accessors::set;

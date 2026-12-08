@@ -10,13 +10,13 @@
 #include "caors/meta/cap/owned_object/contract.h"
 #include "caors/meta/detail/construction/model.h"
 #include "caors/meta/detail/method/model.h"
-#include "caors/meta/detail/registration/binding.h"
-#include "caors/meta/detail/property/model.h"
+#include "caors/meta/registration/detail/binding.h"
+#include "caors/meta/detail/property/make_property_ops.h"
 #include "caors/identity/string_name.h"
-#include "caors/meta/detail/registration/method_entry.h"
+#include "caors/meta/registration/detail/method_entry.h"
 #include "caors/meta/registration/enumeration.h"
 #include "caors/meta/registration/extension_builder.h"
-#include "caors/meta/detail/registration/proxy.h"
+#include "caors/meta/registration/detail/proxy.h"
 #include "caors/meta/registry_ref.h"
 
 #include <type_traits>
@@ -156,7 +156,7 @@ public:
     /** @brief 为本代安装完整协议绑定，覆盖固有绑定。重复登记同一协议返回错误。 */
     template <typename C> type_registration& capability(cap::binding<C> binding) {
       if (can_edit())
-        status_ = meta::detail::add_binding(pending_, std::move(binding));
+        status_ = registration::detail::add_binding(pending_, std::move(binding));
       return *this;
     }
     /** @brief 使用协议对 T 的默认适配或指定 Traits 构造完整绑定。 */
@@ -262,7 +262,8 @@ public:
                    ? error{}
                    : error{registration_errc::invalid_field};
       } else if constexpr (Target == detail::proxy_target::method) {
-        return meta::detail::apply_method_entry(pending_.method_at(index), std::forward<M>(entry));
+        return registration::detail::apply_method_entry(pending_.method_at(index),
+                                                        std::forward<M>(entry));
       } else if constexpr (Target == detail::proxy_target::property) {
         auto& metadata = pending_.property_at(index).mutable_metadata();
         return metadata.template emplace<M>(std::forward<M>(entry));

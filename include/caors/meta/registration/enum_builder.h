@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/registration/binding.h"
+#include "caors/meta/registration/detail/binding.h"
 #include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/error.h"
 #include "caors/meta/resolve.h"
@@ -73,7 +73,7 @@ public:
     requires meta::cap::contract<C>
   enum_builder& capability(meta::cap::binding<C> binding) {
     if (!status_)
-      status_ = meta::detail::add_binding(pending_, std::move(binding));
+      status_ = detail::add_binding(pending_, std::move(binding));
     return *this;
   }
 
@@ -109,7 +109,7 @@ public:
       return status_;
     }
 
-    status_ = meta::detail::add_binding(pending_, std::move(values_));
+    status_ = detail::add_binding(pending_, std::move(values_));
     if (status_)
       return status_;
     status_ = registry_->commit_type(std::move(pending_));

@@ -8,14 +8,14 @@
 #include "caors/meta/detail/method/model.h"
 #include "caors/meta/detail/type/descriptor_model.h"
 #include "caors/meta/detail/type/parent_cast_ops.h"
-#include "caors/meta/detail/registration/binding.h"
+#include "caors/meta/registration/detail/binding.h"
 #include "caors/meta/detail/type/access.h"
 #include "caors/meta/error.h"
-#include "caors/meta/detail/registration/method_entry.h"
+#include "caors/meta/registration/detail/method_entry.h"
 #include "caors/meta/property.h"
 #include "caors/meta/resolve.h"
 #include "caors/meta/registry.h"
-#include "caors/meta/detail/registration/property.h"
+#include "caors/meta/registration/detail/property.h"
 
 #include <optional>
 #include <string_view>
@@ -128,8 +128,8 @@ public:
     if (const auto position = add_method(name, member)) {
       auto apply = [&](auto&& entry) {
         if (!status_)
-          status_ = meta::detail::apply_method_entry(pending_.method_at(*position),
-                                                     std::forward<decltype(entry)>(entry));
+          status_ = detail::apply_method_entry(pending_.method_at(*position),
+                                               std::forward<decltype(entry)>(entry));
       };
       (apply(std::forward<Entries>(entries)), ...);
     }
@@ -188,7 +188,7 @@ public:
     requires meta::cap::contract<C>
   type_builder& capability(meta::cap::binding<C> binding) {
     if (!status_)
-      status_ = meta::detail::add_binding(pending_, std::move(binding));
+      status_ = detail::add_binding(pending_, std::move(binding));
     return *this;
   }
 

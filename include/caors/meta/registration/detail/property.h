@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "caors/meta/detail/property/model.h"
+#include "caors/meta/detail/property/make_property_ops.h"
 #include "caors/meta/registry.h"
 
 #include <cstddef>
