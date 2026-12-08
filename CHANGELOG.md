@@ -103,7 +103,7 @@
 - Math 新增浮点向量与四元数的 `try_normalize`。零输入和非有限分量返回空，有限非零输入按最大绝对分量缩放后求单位方向。[数学接口](docs/reference/math.md)
 - CMake 支持按需请求 Base、Platform、Memory、Containers、Identity、Core、Data 和 Math。Math 和聚合入口提供 GLM 编译配置，其余七个组件支持在消费端禁用 GLM 查找。[安装与组件接入](docs/guides/build.md#安装)
 
-- `guid::v4()` 改为返回 `result<guid, std::error_code>`。显式声明 optional 的调用方需更新返回类型，宿主和插件应一起重新编译。[GUID](docs/reference/core.md#guid)
+- Identity 用 `caors::error` 传递错误。`guid::v4()` 返回 `result<guid>`，`string_name::try_intern(text)` 返回 `result<string_name>`，`string_name::set_limits()` 返回 `error`。显式声明返回类型的调用方需更新签名，宿主和插件应一起重新编译。[GUID](docs/reference/core.md#guid)
 - 宿主、插件注册和显式允许驻留的存档恢复共用可调整的名称额度。[名称表](docs/reference/core.md#string_name)
 - 新增带结构工作预算的 `data::diff`，超限返回可重试错误。[补丁参考](docs/reference/data.md)
 

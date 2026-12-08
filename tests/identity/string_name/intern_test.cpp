@@ -109,7 +109,7 @@ TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节
   REQUIRE_FALSE(string_name::set_limits({baseline.entries + 1, baseline.text_bytes + 5}));
   auto denied = string_name::try_intern(names[0]);
   REQUIRE_FALSE(denied);
-  CHECK(denied.error() == std::errc::no_buffer_space);
+  CHECK(denied.error().code() == std::errc::no_buffer_space);
   caors::error status;
   CHECK_FALSE(string_name::try_intern("", status));
   REQUIRE_FALSE(status);
@@ -136,7 +136,7 @@ TEST_CASE("共享名称表的最后一个名额只发布一次，条数与字节
   CHECK(string_name::try_intern(winner, status) == winner);
   CHECK_FALSE(status);
   CHECK(string_name::try_intern({})->empty());
-  CHECK(string_name::set_limits({baseline.entries, baseline.text_bytes}) ==
+  CHECK(string_name::set_limits({baseline.entries, baseline.text_bytes}).code() ==
         std::errc::invalid_argument);
   auto full = string_name::statistics();
   CHECK(full.entries == baseline.entries + 1);

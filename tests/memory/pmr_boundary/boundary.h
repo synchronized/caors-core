@@ -33,7 +33,7 @@ using rows = std::pmr::vector<std::pair<std::pmr::string, std::pmr::string>>;
 #else
 #define CAORS_PMR_PROBE_API __attribute__((visibility("default")))
 #endif
-CAORS_PMR_PROBE_API caors::result<caors::identity::string_name, std::error_code>
+CAORS_PMR_PROBE_API caors::result<caors::identity::string_name>
 intern_name(std::string_view text);
 CAORS_PMR_PROBE_API caors::result<caors::memory::memory_tag, std::error_code>
 try_tag(std::string_view name);

@@ -104,14 +104,14 @@ private:
   friend class registry_builder;
   extension_builder(const std::shared_ptr<detail::extension_queue>& queue,
                     const detail::type_descriptor& native,
-                    result<string_name, std::error_code> name,
+                    result<string_name> name,
                     caors::memory::memory_resource& resource)
       : queue_(queue), resource_(&resource),
         batch_(memory::make_unique<detail::extension_batch>(
             &resource, native, name.value_or(string_name{}),
             containers::vector<detail::extension_entry>(
                 0, memory::allocator<detail::extension_entry>{resource}))),
-        status_(name ? error{} : error{name.error()}) {}
+        status_(name ? error{} : name.error()) {}
 
   bool editable() {
     if (!status_ && (!batch_ || queue_.expired()))

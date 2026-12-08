@@ -2,6 +2,7 @@
 // Copyright (c) 2026 CAORS contributors
 
 #include "caors/base/config.h"
+#include "caors/identity/string_name.h"
 #include "caors/memory/heap.h"
 
 #include <cerrno>
@@ -33,6 +34,17 @@ int main() {
   if (statistics({}).allocation_count != before.allocation_count)
     return 2;
   heap_deallocate(heap_allocate(64, 64));
+
+  // 表初始化后只让新名称的分配失败，核对错误分类并验证可以重试。
+  constexpr auto new_name = "game.streaming.name.for.native.allocation.failure";
+  (void)caors::string_name::statistics();
+  attempts = 0;
+  fail_at = 1;
+  const auto denied = caors::string_name::try_intern(new_name);
+  fail_at = 0;
+  if (denied || denied.error().code() != std::make_error_code(std::errc::not_enough_memory) ||
+      caors::string_name::find(new_name) || !caors::string_name::try_intern(new_name))
+    return 6;
 
   // 依次令每个底层申请失败，直至故障位置越过最后一次申请。
   const auto initial = memory_tag_table_statistics();

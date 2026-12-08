@@ -54,7 +54,7 @@ target_link_libraries(game PRIVATE caors::memory caors::containers)
 - **查询反射类型**时，将 `caors/meta/query.h` 改为 `caors/meta/resolve.h`。游戏通过冻结代的 `resolve<T>()` 取得原生或已登记视图，用 `resolve(guid)` 查找存档中的已登记类型。注册代码将 `meta::find<T>(registry)`、`meta::find(registry, key)` 和 `meta::is_a(registry, id, base)` 分别改为 `registry.find_type<T>()`、`registry.find_type(key)` 和 `registry.is_a(id, base)`。直接包含过 `caors/meta/member_range.h` 来遍历基类或嵌套类型的代码改为包含 `caors/meta/type.h`。[类型查询](../reference/meta.md)
 - **查询直接基类**时，将 `type.parent()` 和 `type.parent_id()` 改为 `const auto bases = type.bases();`。原来要求唯一基类的代码先判断 `bases.size() == 1`，再用 `bases.front()` 或 `bases.front().id()`。展示多继承关系时遍历整个范围。曾调用这两个旧接口的宿主和插件需要重新编译。
 - **选择构造或工厂签名**时，包含 `caors/meta/construction.h`，用 `auto ctor = type.find_construction(source, args);` 接收可选句柄。成功后用 `ctor->invoke(...)` 调用。将依赖连续存储的 `std::span<const construction>` 或 `.data()` 改为遍历 `type.constructions()`，需要保存单个签名时按值复制。宿主与插件须随 Runtime 一起重编译。
-- **生成 GUID** 时，`guid::v4()` 从 `std::optional<guid>` 改为 `result<guid, std::error_code>`。先检查成功分支；取熵失败时可用 `error()` 将平台错误返回给上层。
+- **生成 GUID** 时，`guid::v4()` 从 `std::optional<guid>` 改为 `result<guid>`。`string_name::try_intern(text)` 同样使用默认错误类型，返回 `result<string_name>`。失败时可直接传回 `error()`，标准库调用方用 `error().code()` 取得原始分类和值。`string_name::set_limits()` 直接返回 `caors::error`，需要标准错误码时调用其 `code()`。
 - **跨插件使用同一个自定义 C++ 类型**时，由宿主调用 `declare_shared_type<T>()` 签发类型键，插件在首次取得该类型编号前调用 `bind_shared_type<T>(key)`。仅登记供插件自己使用的类型可保持私有。[插件接入](plugin-integration.md)
 - **查看内存面板**时，单个标签的分配次数和释放次数读到 `UINT64_MAX` 均表示至少这么多次。计数到顶后，游戏仍可继续分配和释放。[标签统计与额度](../reference/memory.md#标签与分配归属)
 - **验证存档**时，用本版支持的格式和 Schema 生成样本，再由新构建读取。v0.9.0 历史存档兼容不在本版交付范围。需要验证原生类型恢复、任务排空及模块卸载时，可运行仓内场景宿主。[可运行示例](../../examples/serialization/scene/host.cpp)

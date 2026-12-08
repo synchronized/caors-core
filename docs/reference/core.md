@@ -55,7 +55,7 @@ if (existing && *existing == actor) {
 
 空文本对应空名称，`find("")` 返回含空名称的 optional。未登记的非空文本返回 `std::nullopt`。文本可以包含零字节。相同字节在同一共享 Runtime 内对应同一条目；名称和 `view()` 借用的字符在 Runtime 存活期间有效。宿主与动态库需要链接同一份 Runtime。持久化时保存文本。
 
-宿主与插件共享同一份名称额度，默认 1,048,576 个非空名称、64 MiB 文本。条目按文本原始长度计费，重复名称和空名免费。`statistics()` 可读取用量，`set_limits()` 可设置两项上限，低于现有用量会返回 `invalid_argument`。处理可能增长的输入时使用 `try_intern()`，额度用尽返回 `no_buffer_space`。提高上限后可重试；已经取得的名称和视图继续有效。
+宿主与插件共享同一份名称额度，默认 1,048,576 个非空名称、64 MiB 文本。条目按文本原始长度计费，重复名称和空名免费。`statistics()` 可读取用量，`set_limits()` 设置两项上限并返回 `caors::error`，低于现有用量时报告 `invalid_argument`。处理可能增长的输入时使用 `try_intern(text)`，返回 `result<string_name>`。额度用尽时 `error().code()` 为 `no_buffer_space`，启用异常时分配失败为 `not_enough_memory`。提高上限后可重试；已经取得的名称和视图继续有效。
 
 连续注册多个名称时可使用 `string_name::try_intern(text, status)`，传入初始成功的 `caors::error`。首次失败会写入原始错误，随后使用同一状态的调用直接返回空名。空文本也返回空名，以 `status` 判断成功；需要单独重试时使用新的成功状态。
 
@@ -76,7 +76,7 @@ auto text = id.format_to(buffer); // 视图的有效期取决于 buffer
 
 `literal()` 在编译期检查文本。`parse()` 接受同样的 8-4-4-4-12 格式，允许大小写十六进制，失败时返回 `std::nullopt`。`from_bytes()` 按调用方给定的字节顺序构造。`format_to()` 输出 36 个小写标准格式字符，末尾不写零。需要拥有文本时使用 `string()`。
 
-`v4()` 返回 `result<guid, std::error_code>`，失败时可通过 `error()` 取得平台取熵错误。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
+`v4()` 返回 `result<guid>`，取熵失败时 `error().code()` 给出平台的原始错误码。`v5()` 将命名空间的 16 字节与名称的原始字节顺次输入 SHA-1，相同输入得到同一标识。名称可含零字节，文本编码与规范化由调用方决定。[RFC 9562 示例](https://www.rfc-editor.org/rfc/rfc9562.html#appendix-A)
 
 类型注册、资源引用和存档使用同一个 `caors::guid` 值类型。声明稳定类型身份时应显式指定 GUID，例如 `caors::guid::literal("5ed39a97-7b20-4d87-86ac-e62a4a615b10")`。nil 表示未指定身份。改名时可以保留原 GUID，进程内查询继续使用 `type_id`。
 

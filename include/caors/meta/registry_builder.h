@@ -274,8 +274,8 @@ public:
     }
 
     type_registration(const std::shared_ptr<registry>& target, identity::guid guid,
-                      result<string_name, std::error_code> name)
-        : status_(name ? error{} : error{name.error()}), registry_(target),
+                      result<string_name> name)
+        : status_(name ? error{} : name.error()), registry_(target),
           pending_(type_id_of<T>(), name.value_or(string_name{}),
                    target ? target->internal_resource() : nullptr) {
       if (status_)
@@ -324,7 +324,7 @@ public:
 
 private:
   // 仅登记与扩展采用编译器拼写兜底，驻留失败直接传回调用方。
-  template <typename T> static result<string_name, std::error_code> default_registration_name() {
+  template <typename T> static result<string_name> default_registration_name() {
     auto name = detail::resolve_native_name<T>({});
     if (name && !*name)
       return string_name::try_intern(identity::compiler_type_name<T>());

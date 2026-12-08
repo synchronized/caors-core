@@ -380,7 +380,7 @@ TEST_CASE("DLL 普通堆分配由宿主线程释放并记回原标签") {
 
 TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
   constexpr std::string_view text = "caors.test.pmr.concurrent.shared.name";
-  caors::result<caors::identity::string_name, std::error_code> remote;
+  caors::result<caors::identity::string_name> remote;
   std::barrier start{2};
   std::jthread worker{[&] {
     start.arrive_and_wait();
@@ -402,7 +402,7 @@ TEST_CASE("DLL 与宿主并发驻留同名时共享不可变字节") {
   REQUIRE(pmr_probe::intern_name(text).value() == local);
   auto denied = pmr_probe::intern_name("caors.test.dll.over.limit");
   REQUIRE_FALSE(denied);
-  CHECK(denied.error() == std::errc::no_buffer_space);
+  CHECK(denied.error().code() == std::errc::no_buffer_space);
   CHECK_FALSE(caors::string_name::find("caors.test.dll.over.limit"));
 }
 

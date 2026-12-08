@@ -100,12 +100,11 @@ template <typename T> [[nodiscard]] std::string native_type_name_text() {
 
 /** @brief 校验注册代给出的名称，或驻留原生默认名。缓存只保存与注册代无关的非空名称。 */
 template <typename T>
-[[nodiscard]] result<string_name, std::error_code>
-resolve_native_name(string_name proposed) noexcept {
+[[nodiscard]] result<string_name> resolve_native_name(string_name proposed) noexcept {
   const auto declared = identity::declared_type_name<T>();
   if (proposed) {
     if (!declared.empty() && proposed != declared)
-      return unexpected{make_error_code(registration_errc::inconsistent_type)};
+      return unexpected<error>{registration_errc::inconsistent_type};
     return proposed;
   }
   static constinit std::atomic<string_name> cached{};
@@ -121,7 +120,7 @@ resolve_native_name(string_name proposed) noexcept {
     return name;
 #if CAORS_HAS_EXCEPTIONS
   } catch (const std::bad_alloc&) {
-    return unexpected{std::make_error_code(std::errc::not_enough_memory)};
+    return unexpected<error>{std::make_error_code(std::errc::not_enough_memory)};
   }
 #endif
 }

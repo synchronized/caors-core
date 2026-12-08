@@ -72,7 +72,7 @@ public:
     return {limits_, entries_.size(), bytes_};
   }
 
-  std::error_code set_limits(name_limits limits) {
+  error set_limits(name_limits limits) {
     std::lock_guard lock(mutex_);
     if (limits.max_entries < entries_.size() || limits.max_text_bytes < bytes_)
       return std::make_error_code(std::errc::invalid_argument);
@@ -113,15 +113,15 @@ string_name string_name::intern(std::string_view name) {
   if (stored)
     return *stored;
 #if CAORS_HAS_EXCEPTIONS
-  if (stored.error() == std::errc::not_enough_memory)
+  if (stored.error().code() == std::errc::not_enough_memory)
     throw std::bad_alloc{};
-  throw std::system_error(stored.error());
+  throw std::system_error(stored.error().code());
 #else
   std::abort();
 #endif
 }
 
-result<string_name, std::error_code> string_name::try_intern(std::string_view name) {
+result<string_name> string_name::try_intern(std::string_view name) {
   if (name.empty())
     return string_name{};
 #if CAORS_HAS_EXCEPTIONS
@@ -129,10 +129,10 @@ result<string_name, std::error_code> string_name::try_intern(std::string_view na
 #endif
     if (auto* stored = table::instance().intern(name))
       return string_name{stored};
-    return unexpected{std::make_error_code(std::errc::no_buffer_space)};
+    return unexpected<error>{std::make_error_code(std::errc::no_buffer_space)};
 #if CAORS_HAS_EXCEPTIONS
   } catch (const std::bad_alloc&) {
-    return unexpected{std::make_error_code(std::errc::not_enough_memory)};
+    return unexpected<error>{std::make_error_code(std::errc::not_enough_memory)};
   }
 #endif
 }
@@ -150,7 +150,7 @@ string_name string_name::try_intern(std::string_view name, error& status) {
 
 name_table_stats string_name::statistics() { return table::instance().statistics(); }
 
-std::error_code string_name::set_limits(name_limits limits) {
+error string_name::set_limits(name_limits limits) {
   return table::instance().set_limits(limits);
 }
 

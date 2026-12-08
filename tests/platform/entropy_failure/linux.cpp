@@ -53,6 +53,6 @@ int main() {
 
   fail_at = calls + 1;
   auto id = caors::guid::v4();
-  check(!id && id.error() == failed.error(), "UUIDv4 丢失了平台取熵错误");
+  check(!id && id.error().code() == failed.error(), "UUIDv4 丢失了平台取熵错误");
   check(caors::guid::v4().has_value(), "熵源恢复后仍不能生成标识");
 }
