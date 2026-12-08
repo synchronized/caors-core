@@ -133,7 +133,7 @@ observer 采用轻量 context + noexcept 函数指针；分配成功/释放事�
 | 复制/移动赋值 | 目标资源 | 不等价移动可能部分修改源 |
 | swap | 等价资源 | 不等价为前置条件违反 |
 
-标准容器 alias 无法拦截不等价 allocator 的成员 swap；其行为按标准前置条件，不允许声称会自动拒绝。可提供 `checked_swap` helper 在调用前验证，深交换另行设计，不伪装常量复杂度。自定义容器可显式检查。
+v0.10 沿用标准容器的 swap 前置条件。调用方若无法静态保证资源等价，应先比较两端的 `get_allocator()`，仅在相等时交换。本版不增加 `checked_swap`。
 
 首版保证同一套分配器内的嵌套传播。插件需要将容器及其字符串放入私有堆时，给 `caors::vector<caors::string>` 或 `std::pmr::vector<std::pmr::string>` 的外层构造函数显式传入该资源。CAORS 复用 C++20 `std::uninitialized_construct_using_allocator`，包括 pair 成员以及声明兼容 allocator 的用户类型。普通复制会选择各体系的默认资源；需要复制到插件私有堆时，复制构造必须显式传入目标 allocator。
 
@@ -144,6 +144,8 @@ observer 采用轻量 context + noexcept 函数指针；分配成功/释放事�
 `containers::vector/string/deque/list/map/set/unordered_map/unordered_set` 优先 alias 到 STL + CAORS allocator，保留标准复杂度、失效与异常语义。不得为了统一命名包装全部 STL；默认 hash/equal 使用标准契约，持久哈希不依赖它。公共头自包含，不依赖 Core/Identity。提供显式 resource 构造示例，不使用全局 using namespace。跨资源赋值不保证强异常安全，依标准容器和元素能力声明。
 
 ## 12. 专用容器（C-SPECIAL）
+
+`static_vector` 和 `ring_buffer` 为后续候选。下表保存候选语义，[版本计划](../greenfield-architecture.md#候选能力的延期条件)维护恢复条件。
 
 | 类型 | 候选语义 | 失效与成本 |
 |---|---|---|
@@ -173,9 +175,9 @@ slot_map handle 由容器定义，不依赖 Identity/Core。句柄包含 32 位 
 | V-M08 | budget 并发额度守恒、ticket 移动、外壳先销毁 |
 | V-C01 | allocator traits、跨资源复制/移动/赋值、等价 swap |
 | V-C02 | nested uses_allocator、pair、用户构造异常、默认资源选择 |
-| V-C03 | small/static_vector 非平凡元素、N=0、溢出、异常与失效 |
+| V-C03 | small_vector 非平凡元素、N=0、溢出、异常与失效；static_vector 部分延期 |
 | V-C04 | slot_map stale handle、跨域、代数耗尽、移动与异常 |
-| V-C05 | ring_buffer wraparound、满空、非平凡析构 |
+| V-C05 | 延期至 ring_buffer 立项后验证回绕、满空和非平凡析构 |
 | V-PERF | 对比 STL/PMR 基线：分配吞吐、p50/p99、峰值保留、碎片、观测开关成本 |
 
 基准记录平台、编译器、优化级别、线程数、分配分布、随机种子和资源配置；阈值待真实引擎负载确定。测试应覆盖 sanitizer 可用平台及故障注入，不以 debug 断言替代 release 行为验证。

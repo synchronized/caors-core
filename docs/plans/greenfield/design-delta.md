@@ -23,7 +23,7 @@ updated: 2026-12-06
 | Core | SBO 限制 noexcept move；冻结消除可写别名 | 契约强化 | 安全移动与不可变；可能增加堆分配/复制 | P14 |
 | Memory | 独立 bootstrap、跟踪失败回滚 | 机制强化 | 避免递归；独立后端维护成本 | P01 |
 | Memory | checkpoint、virtual arena、budget ticket | 候选能力 | 临时分配与预算控制；生命周期与平台复杂度 | P11/P13 |
-| Containers | 嵌套传播、checked_swap | 契约强化 | 分配归属准确；模板与兼容性成本 | P02 |
+| Containers | 嵌套传播、等价分配器的 swap | 契约强化 | 分配归属准确；模板与兼容性成本 | P02 |
 | Containers | slot_map 域及 generation 退休 | 候选能力 | 失效检测；句柄尺寸与容量成本 | P13 |
 | Platform | VM、拓扑、线程能力 | 候选扩展 | 引擎底层控制；平台适配成本 | P11 |
 | Data | 保留 f32/f64、特殊浮点与 Tagged；明确逻辑相等及路径 | 保留与契约补齐 | 无损表达；格式复杂度 | P12 |

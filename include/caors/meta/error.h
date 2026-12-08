@@ -15,7 +15,7 @@ enum class registration_errc {
   invalid_field = 3,
   missing_type = 4,
   not_found = 5,
-  already_exists = 6,
+  // 6 已退役，保留给旧诊断。
   duplicate_id = 7,
   duplicate_name = 8,
   duplicate_guid = 9,

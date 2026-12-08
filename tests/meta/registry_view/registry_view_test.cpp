@@ -9,6 +9,13 @@
 
 using namespace test_meta;
 
+TEST_CASE("Meta 保留已退役注册错误的数字诊断", "[meta]") {
+  using caors::meta::registration_errc;
+  STATIC_REQUIRE(static_cast<int>(registration_errc::not_found) == 5);
+  STATIC_REQUIRE(static_cast<int>(registration_errc::duplicate_id) == 7);
+  CHECK(caors::meta::error_category().message(6) == "already exists");
+}
+
 TEST_CASE("meta - registration builder commits explicit meta type", "[meta]") {
   caors::meta::registry_builder builder;
   const caors::error status =

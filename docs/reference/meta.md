@@ -760,7 +760,7 @@ if (view) view->set(1, 1, 42);
 `CAORS_META_DEF_FREE_TYPE_DISPATCH(dispatch_type, facade_method, function_pointer)`，第三个参数通常写
 `&function_name`，生成的 facade 方法名由第二个参数决定。底层也提供
 `caors::meta::cap::proxy::free_function_dispatch<&function_name>` 作为函数来源扩展点，但它本身不生成具名 facade
-方法，普通用户优先使用宏。
+方法，普通用户优先使用宏。扩展模板可以通过约定的 `dispatch_type` 取得分派类型，通过 `convention_ops::slot_type<I>` 取得第 I 个槽位的类型。
 当前版本不处理重载自动选择，遇到重载成员时仍需要后续更完整的 Proxy DSL 或显式 model。
 手写协议同样使用完整 Binding 登记，可以携带针对每个注册类型的只读配置。
 

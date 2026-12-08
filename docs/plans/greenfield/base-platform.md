@@ -95,7 +95,7 @@ checked_add/mul/sub 返回显式溢出状态，禁止先执行有符号溢出再
 | 虚拟内存 | virtual_memory.h | reserve/commit/decommit/release |
 | 随机源 | random.h | 系统熵，失败显式返回 |
 | 时间 | clock.h | 仅系统特有计时能力 |
-| 线程 | thread.h, thread_affinity.h | 命名、亲和性等底层操作 |
+| 线程 | 亲和性候选 | 线程绑定的恢复条件见[版本计划](../greenfield-architecture.md#候选能力的延期条件) |
 | 动态库 | shared_library.h | 句柄所有权、符号借用 |
 
 所有普通 API 位于 `caors::platform`，OS 实现在 src/caors/platform/{windows,linux,macos,emscripten}/，不暴露 OS 命名空间。公共接口避免 native OS 头文件泄漏。
@@ -138,7 +138,7 @@ query_report 包含 required、written、complete；空 span 可用于容量查�
 
 ### 3.7 线程与动态库（P-THREAD / P-DLL）
 
-线程操作不创建调度器，不决定 worker 数量；亲和性变更失败须报告，不默认静默降级。线程名称明确编码、截断和平台限制。动态库句柄 move-only，符号地址借用库代码寿命；宿主保证所有回调、对象、注册代、任务均结束后才关闭。显式 close 报告错误，析构不抛异常；加载路径和搜索策略显式，避免默认不安全搜索路径。函数符号转换依平台契约实现，不宣称任意对象指针与函数指针转换可移植。Platform 不承担插件发现、热重载或 ABI 协商。
+线程操作不创建调度器，不决定 worker 数量；亲和性变更失败须报告，不默认静默降级。v0.10 的线程命名限定在线程池。游戏通过 `execution::thread_pool_options::thread_name` 提供调试名称，Execution 内部完成平台调用。动态库句柄 move-only，符号地址借用库代码寿命；宿主保证所有回调、对象、注册代、任务均结束后才关闭。显式 close 报告错误，析构不抛异常；加载路径和搜索策略显式，避免默认不安全搜索路径。函数符号转换依平台契约实现，不宣称任意对象指针与函数指针转换可移植。Platform 不承担插件发现、热重载或 ABI 协商。
 
 ## 4. 构建与依赖契约
 

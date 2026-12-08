@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace {
@@ -192,6 +193,14 @@ using builder_matrix_capability =
                                                            void(std::size_t, std::size_t, int)>::
             add_type_convention<test_builder_create, builder_proxy_matrix()>::add_type_convention<
                 test_builder_make, builder_proxy_matrix()>::build;
+
+using matrix_factory_dispatch = cap::proxy::free_function_dispatch<&make_builder_proxy_matrix>;
+using matrix_factory_convention =
+    cap::proxy::indexed_type_convention<0, matrix_factory_dispatch, builder_proxy_matrix()>;
+static_assert(matrix_factory_dispatch::member<builder_proxy_matrix> == &make_builder_proxy_matrix);
+static_assert(std::is_same_v<matrix_factory_convention::dispatch_type, matrix_factory_dispatch>);
+static_assert(std::is_same_v<cap::proxy::convention_ops<matrix_factory_convention>::slot_type<0>,
+                             cap::proxy::type_convention_slot<builder_proxy_matrix()>>);
 
 } // namespace
 

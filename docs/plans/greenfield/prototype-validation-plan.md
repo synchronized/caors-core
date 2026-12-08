@@ -53,7 +53,7 @@ P05 可并行；P00 先建立最小构建脚手架，再随其他实验补充消
 [同体系传播原型](../../records/2026-12-06-greenfield-p02.md)已通过。
 
 - 假设：候选 allocator 可满足 v0.04 传播契约且不必重写 STL。
-- 实验：两个不等价资源 A/B、两个可互相释放的等价资源；vector<string>、map 的 pair、move-only 元素、small_vector；普通/显式资源复制构造、移动构造、复制/移动赋值、合法 swap、checked_swap 拒绝、扩容异常。
+- 实验：两个不等价资源 A/B、两个可互相释放的等价资源；vector<string>、map 的 pair、move-only 元素、small_vector；普通/显式资源复制构造、移动构造、复制/移动赋值、等价资源 swap、不等价资源在交换前比较分配器、扩容异常。
 - 通过：所有分配均由期望资源记录，嵌套 string 与 pair 构造传播正确；跨资源移动不错误接管；释放字节与对齐匹配；失败满足声明保证。禁止直接执行不等价 allocator 的标准 swap（UB）。
 - 对照：std::pmr::polymorphic_allocator 与候选 allocator；如需要 scoped allocator 或自定义 construct，说明对标准兼容性及 ABI 的影响。
 

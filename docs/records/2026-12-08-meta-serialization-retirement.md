@@ -21,12 +21,12 @@
 
 `field_reader` 和 `field_writer` 各移除了字典、条目、键和值的八个 `begin/end` 回调。随之删除 JSON 读端的字典扫描与上下文栈，以及 MessagePack 写端的字典阶段状态。自定义后端迁移见[变更记录](../../CHANGELOG.md#unreleased)。
 
-## 需要决定的公开接口
+## 已确认的公开接口取舍
 
-| 候选 | 代码证据与建议 |
+| 候选 | 决定与依据 |
 | --- | --- |
-| `meta::registration_errc::already_exists` | 值为 6，Meta 仅在错误分类中把它转成文本。实际冲突返回具体的重复项错误。建议移除枚举名并保留数值空位；若需让仅存数字的诊断继续显示旧文本，可保留该数字到文本的映射。序列化的同名错误在 Plan 编译与 Map 恢复中均有返回点。 |
-| `cap::proxy` 中的 `dispatch_type`、`slot_type`、`free_function_dispatch` | 仓内没有按这些名字读取别名或实例化适配器。前两者供模板作者做类型查询，后者是反射参考中明确列出的自由函数扩展入口。建议本轮保留，待确定是否只支持通过具名 facade 宏扩展时一起取舍。 |
+| `meta::registration_errc::already_exists` | 值为 6，Meta 仅在错误分类中把它转成文本。实际冲突返回具体的重复项错误。已移除枚举名，数值 6 留空，旧诊断仍显示原文本。序列化的同名错误在 Plan 编译与 Map 恢复中均有返回点。 |
+| `cap::proxy` 中的 `dispatch_type`、`slot_type`、`free_function_dispatch` | 保留为公开的模板扩展接口。前两者供调用方查询分派类型和槽位类型，后者提供自由函数来源。[Proxy 编译期用例](../../tests/meta/capability/capability_test.cpp)覆盖这三种用法。 |
 
 字段后端接口可对照[读入](../../include/caors/serialization/detail/field_reader.h)和[写出](../../include/caors/serialization/detail/field_writer.h)。逻辑 Map 分别见 [JSON 值编码](../../src/caors/serialization/json/value_json.cpp)、[MessagePack 值编码](../../src/caors/serialization/messagepack/value_messagepack.cpp)和 [Plan 恢复](../../src/caors/serialization/plan/plan_restore.cpp)。
 
@@ -37,6 +37,8 @@
 - `registry::validate_type`、`commit_type`、`stage_type` 分别用于预检、检查依赖后直接发布和暂存候选。分阶段注册允许先声明引用、到构建时统一验证；合并三个入口会掩盖这个区别。
 
 ## 本机验证
+
+候选接口定稿后，在 `a11a6d38` 基线上重建 Windows x64 clang-cl 共享 Release，运行全部 132 项 CTest 通过。注册视图用例检查旧数值 6 的诊断文本及相邻错误码；能力用例在编译期检查自由函数来源、分派类型和槽位类型。
 
 Windows clang-cl Release 构建成功。覆盖 Meta、注册、序列化、组件消费、插件寿命、公共头和场景宿主的 44 项 CTest 全部通过，另有 2 项头文件依赖检查通过。Emscripten 静态 Release 通过 `caors.web.protocol`。本次验证使用当前头文件重新构建调用模块；旧二进制插件兼容性未验证。
 
